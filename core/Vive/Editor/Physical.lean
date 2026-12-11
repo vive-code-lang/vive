@@ -62,31 +62,32 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
   let mut parens : List (Thunk (Option LabelLookup)) := []
   let start := doc.map.site (Document.offset doc.map bounds.start)
   let stop := doc.map.site (Document.offset doc.map bounds.end)
-  for line in [start.line:stop.line+1] do
-    let row := doc.row line
-    for j in [:row.size] do
-      let t := row[j]!
-      if line == start.line && t.column < start.column then continue
-      if line == stop.line && t.column ≥ stop.column then break
-      let typed := row[j+1]?.any (·.text == ":")
-      if t.text == "(" then
-        unless line == start.line && t.column == start.column do
-          parens := (Thunk.mk fun _ => labelsAt t) :: parens
-      else if t.text == ")" then parens := parens.drop 1
-      else if t.text == "." && j > 0 && j + 1 < row.size then
-        if let some binding := index.qualifiedSlot? p row[j-1]! row[j+1]! then
-          sites := sites.push binding
-      else if typed then
-        if let some labels := parens.head?.bind (·.get) then
-          let stop := doc.stop t
-          let (name,start) := if j > 0 && row[j-1]!.text == "." then doc.before stop else (t.text,doc.start t)
-          if let some (label,formal) := labels name then
-            sites := sites.push ⟨label,⟨start,stop⟩⟩
-            if let some actual := row[j+2]? then
-              if !formal.live && p.locals.any (·.name == actual.text) then
-                names := remember names actual true
-            continue
-      names := remember names t typed
+  -- Labels and their values can span lines inside a call.
+  let tokens := (doc.rows.extract (start.line-1) stop.line).flatten
+  for j in [:tokens.size] do
+    let t := tokens[j]!
+    let line := t.line
+    if line == start.line && t.column < start.column then continue
+    if line == stop.line && t.column ≥ stop.column then break
+    let typed := tokens[j+1]?.any (·.text == ":")
+    if t.text == "(" then
+      unless line == start.line && t.column == start.column do
+        parens := (Thunk.mk fun _ => labelsAt t) :: parens
+    else if t.text == ")" then parens := parens.drop 1
+    else if t.text == "." && j > 0 && j + 1 < tokens.size then
+      if let some binding := index.qualifiedSlot? p tokens[j-1]! tokens[j+1]! then
+        sites := sites.push binding
+    else if typed then
+      if let some labels := parens.head?.bind (·.get) then
+        let stop := doc.stop t
+        let (name,start) := if j > 0 && tokens[j-1]!.text == "." then doc.before stop else (t.text,doc.start t)
+        if let some (label,formal) := labels name then
+          sites := sites.push ⟨label,⟨start,stop⟩⟩
+          if let some actual := tokens[j+2]? then
+            if !formal.live && p.locals.any (·.name == actual.text) then
+              names := remember names actual true
+          continue
+    names := remember names t typed
   let first := fun key => names[key]?.map Prod.fst
   let labels := Surface.Frame.inputLabels ((index.calls.find? p.sourceName).bind (·.frame.logical))
   let mut idx := index

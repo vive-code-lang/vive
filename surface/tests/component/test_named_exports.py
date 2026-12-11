@@ -175,6 +175,12 @@ class NamedExports(unittest.TestCase):
         with self.assertRaisesRegex(Diagnostic, 'S_UNSUPPORTED'):
             request('emit-core', path='state.vive', source=branded, entry='f', inputs=[3])
 
+    def test_protocol_main_still_requires_its_live_input(self):
+        source = ('import channel\nproc main in val x:word out?:word @tx ok x out err x out\n'
+                  '  set out x\n  channel.close-tx\n  return ok\nend\n')
+        with self.assertRaisesRegex(Diagnostic, 'S_INPUT'):
+            request('emit-core', path='input.vive', source=source, entry='main', inputs=[])
+
     def test_generated_callers_keep_protocol_grants_and_refusal_results(self):
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory) / 'generated.vive'
