@@ -21,6 +21,12 @@ def collect (read : TokenReader α) : Fuel → Tokens → List α × Tokens
 
 def many (read : TokenReader α) (ts : Tokens) := collect read (.length ts) ts
 
+/-- Read the last two arguments of a call through its closing parenthesis. -/
+def argumentPair (read : TokenReader α) : TokenReader (α × α) := fun ts => do
+  let (x,.symbol "," :: ts) ← read ts | none
+  let (y,.symbol ")" :: rest) ← read ts | none
+  return ((x,y),rest)
+
 /-- Read one item. After a comma, the continuation decides whether the
     final separator can precede the closing delimiter. -/
 @[inline] def commaSep (close : String) (cons : α → β → β) (empty : β)
