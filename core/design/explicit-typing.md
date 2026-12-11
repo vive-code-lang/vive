@@ -206,3 +206,12 @@ share its name index. For example, `slice.read` selects the
 destination, slice and index and decodes the byte layout.
 [`resolve_iff`](../../proofs/lean/ViveProofs/CoreSyntax/StorageOp/Resolver/Complete.lean)
 relates successful resolution to the specified operation on those slots.
+
+When the lexical scope matches the graph environment,
+[`Matched.bytes`](../Vive/Core/Check/OperandTypes/Bytes.lean) proves the
+slot bounds and operand types of that result. For other ordinary
+instructions, [`Matched.ordinary`](../Vive/Core/Check/OperandTypes/Ordinary.lean)
+selects the proof for the corresponding reader. Synthetic loan endings,
+bank commands and library protocols also need a successful flow step.
+[`Resolved.check`](../Vive/Core/Check/OperandTypes/Reached.lean) combines
+that step with the bounds established during resolution.
