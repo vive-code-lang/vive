@@ -210,6 +210,12 @@ returns `choose(pair(a,b))` as `Result[Digit,Digit]`. That contract lets
 
 With inputs `[3,8]`, the result is 8. An annotation is useful if the result has no typed caller and its body only returns a tag or a number. Keep explicit types and modes when ownership crosses the call. See [private value inference](spec/SPEC.md#s-infer-004).
 
+In a logical procedure, a named signature can supply word types
+to a private helper. For example, after `signature Bounds(x high:word)`,
+`private fn relay: Bounds` can call `within(x high)?` to supply both
+types for `private fn within(n limit)`. With `..cfg:Bounds` as the
+input group, write `within(cfg.x cfg.high)?`.
+
 ## Read both exits of a procedure
 
 A *place* is a typed location that can hold a value or be vacant. The signature describes its state at entry and on each exit. Consider `pair` in the [logical call examples](../core/tests/integration/source_forms/logical_calls.vive). The file sets the default place type to `word`.

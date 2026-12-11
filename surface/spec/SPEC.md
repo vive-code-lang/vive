@@ -426,6 +426,10 @@ A private helper reads the same preceding signatures as a fully typed
 procedure. After `signature edit: saved:word`, a private header
 `remember(value, saved)` declares an edited word for `saved`. A physical
 caller can determine the missing type of `value` (VC-004, VC-012).
+The input types of `private fn relay: Bounds` come from `Bounds`.
+If `Bounds` contains `..limits:Pair`, a member such as `limits.high`
+is a direct formal place. It can supply type evidence just like a
+separately written input.
 A logical call can omit a trailing defaulted input. A parameter written
 `limit:word=7` supplies its declared type to the component. A parameter
 written `limit=7` still needs its type from a declaration or a caller
@@ -433,8 +437,8 @@ that supplies the argument.
 
 The private-call extension accepts a separate body containing bare direct
 parenthesized call statements, optionally followed by `?`. A call such as
-`within(x cap)?` can separate plain formal names with spaces. Each actual MUST be a
-direct authored formal place; the existing `edit`, `move` and `&` spellings may
+`within(x limits.high)?` can separate formal places with spaces. Each actual
+MUST be a direct authored formal place. The existing `edit`, `move` and `&` spellings may
 mark it, but ordinary call binding still checks the authored mode. It does not
 admit arbitrary expression calls, assignments of call results, `invoke`, nested
 or compound calls. Both sides of each participating new private edge MUST have

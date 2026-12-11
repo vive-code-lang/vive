@@ -43,7 +43,11 @@ private fn relay(x)
             refused = self.check(path)
             self.assertNotEqual(refused.returncode, 0)
             self.assertIn('unresolved private type hole', refused.stderr)
-            path.write_text(inferred + 'private fn supply(x bound:word)\n  limit(x bound)?\n')
+            path.write_text(inferred + """pub signature Pair(x bound:word)
+signature Inputs(..limits:Pair)
+private fn supply: Inputs
+  limit(limits.x limits.bound)?
+""")
             grounded = self.check(path)
             self.assertEqual(grounded.returncode, 0, grounded.stderr)
 

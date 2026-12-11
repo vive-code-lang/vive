@@ -366,14 +366,18 @@ exactly <code>word</code>; exact conflicting contracts or unresolved cells MUST 
 procedure. After <code>signature edit: saved:word</code>, a private header
 <code>remember(value, saved)</code> declares an edited word for <code>saved</code>. A physical
 caller can determine the missing type of <code>value</code> (VC-004, VC-012).
+The input types of <code>private fn relay: Bounds</code> come from <code>Bounds</code>.
+If <code>Bounds</code> contains <code>..limits:Pair</code>, a member such as <code>limits.high</code>
+is a direct formal place. It can supply type evidence just like a
+separately written input.
 A logical call can omit a trailing defaulted input. A parameter written
 <code>limit:word=7</code> supplies its declared type to the component. A parameter
 written <code>limit=7</code> still needs its type from a declaration or a caller
 that supplies the argument.</p>
 <p>The private-call extension accepts a separate body containing bare direct
 parenthesized call statements, optionally followed by <code>?</code>. A call such as
-<code>within(x cap)?</code> can separate plain formal names with spaces. Each actual MUST be a
-direct authored formal place; the existing <code>edit</code>, <code>move</code> and <code>&amp;</code> spellings may
+<code>within(x limits.high)?</code> can separate formal places with spaces. Each actual
+MUST be a direct authored formal place. The existing <code>edit</code>, <code>move</code> and <code>&amp;</code> spellings may
 mark it, but ordinary call binding still checks the authored mode. It does not
 admit arbitrary expression calls, assignments of call results, <code>invoke</code>, nested
 or compound calls. Both sides of each participating new private edge MUST have

@@ -4,6 +4,7 @@ import Vive.Source.Word
 import Vive.Source.Comments.Spans
 import Vive.Surface.Frame.Logical.Header
 import Vive.Surface.Frame.Logical.Inputs
+import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Elaboration.Problem
 import Vive.Core.IR.Word
 
@@ -19,19 +20,15 @@ private def unmarked : List String → List String
   | "private" :: rest | "policy" :: rest | "pub" :: rest => rest
   | words => words
 
-private structure Parameter where
-  token : Token
-  annotation : Option String
-  deriving Inhabited
-
 private structure Header where
   name : Token
   line : Nat
-  params : Array Parameter
+  types : Array (Option String)
   inputs : Array Nat
   required : Nat
-  holes : Array Nat
+  holes : Array (Nat × Token)
   positions : Std.HashMap String Nat
+  groups : InputGroups
   deriving Inhabited
 
 private inductive Evidence where
@@ -49,75 +46,75 @@ private structure Equality where
 private def physical (spelling : String) : Ty :=
   if spelling == "word" then .rawWord else .named spelling
 
-/-- The grouped reader retains the source site of every omission.
-    Vacant places and taken inputs require a type at that site. -/
-private inductive InputProfile where
-  | group (name : Token) (params : Array Parameter)
+/-- Only an incomplete input list needs an overlay. Typed groups keep
+    their declaration, and each omission retains its own source site. -/
+private inductive Omissions where
+  | places (unknown : Array Token)
   | required (place : Token)
 
-private def inputs (defaults : Frame.PlaceTypes) : Parse InputProfile := do
-  expect "private"; expect "fn"
-  let name ← peek
-  let (spelling,_) ← Frame.procedureName
-  unless spelling == name.text do
-    syntaxError name "private type inference requires a monomorphic procedure name"
+private def omissions (defaults : Frame.PlaceTypes) : Parse Omissions := do
   expect "("
-  let mut params := #[]
+  let mut unknown := #[]
   while (← peek).text != ")" do
-    let mode ← Frame.Logical.parameterMode .inputs
-    let first ← peek
-    let (names,annotation) ← if Frame.Logical.opensInput first (← peekAt 1) then do
-      let token ← if first.text == ".." then peekAt 1 else pure first
-      let p ← Frame.Logical.openedParameter [")"] .inputs mode defaults
-      pure ([token],some p.ty)
-    else do
-      let stop := ["=",")"]
-      let names ← Frame.Logical.parameterNamesWith stop placeToken
-      let ty ← Frame.Logical.annotation stop
-      discard Frame.Logical.integerDefault?
-      pure (names,ty)
-    for token in names do
-      let ty := annotation <|> defaults.lookup token.text
-      if ty.isNone && ["out","take"].contains mode then return .required token
-      params := params.push ⟨token,ty⟩
+    if ← accept "<inputs>" then
+      discard placeToken
+      expect "("
+      discard <| Frame.Logical.parameters [")"] .inputs defaults
+      expect ")"
+    else if ["<captured>","&"].contains (← peek).text then
+      discard <| Frame.Logical.parameterGroup [")"] .inputs defaults
+    else
+      let mode ← Frame.Logical.parameterMode .inputs
+      if Frame.Logical.opensInput (← peek) (← peekAt 1) then
+        discard <| Frame.Logical.openedParameter [")"] .inputs mode defaults
+      else
+        let stop := ["=",")"]
+        let names ← Frame.Logical.parameterNamesWith stop placeToken
+        let ty ← Frame.Logical.annotation stop
+        discard Frame.Logical.integerDefault?
+        if ty.isNone then
+          for token in names do
+            if (defaults.lookup token.text).isSome then continue
+            if ["out","take"].contains mode then return .required token
+            unknown := unknown.push token
     unless ← accept "," do break
   expect ")"
-  return .group name params
+  return .places unknown
 
 private def selected (path text : String) (line : Nat) (signatures : Frame.Logical.Signatures)
     (defaults : Frame.PlaceTypes) : Except String (Option Header) := do
-  let tokens := (← Frame.Logical.prepareHeader path (← lexFrame path text line)).tokens
+  let prepared ← Frame.Logical.prepareHeader path (← lexFrame path text line)
+  let tokens ← Frame.Logical.substitute path prepared.tokens signatures defaults ""
+  let index := Frame.Logical.nameIndex tokens
   let start := Frame.Logical.argumentStart tokens
-  if tokens[start]?.any (fun t => [":","%"].contains t.text) || tokens[start+1]?.any (·.text == "%") then
-    return none
-  let tokens ← Frame.Logical.InputGroup.expand path signatures defaults tokens
+  if tokens[start+1]?.any (·.text == "%") then return none
   let read := fun types => (Pass.finish (Frame.Logical.parseHeader (some path) types) {path,tokens}).map Prod.fst
-  let .ok (profile,_) := Pass.finish (inputs defaults) {path,tokens}
-    | return ← (read defaults).map fun _ => none
-  let (name,params) ← match profile with
-    | .group n ps => pure (n,ps)
-    | .required t => failAt path t.toSite "S_SYNTAX" "result and custody parameter types must remain explicit"
-  -- Record omissions before the Core frame adds flow-typed results.
-  let mut holes := #[]
-  let mut temporary := defaults
-  for p in params, i in [:params.size] do
-    if p.annotation.isNone then
-      holes := holes.push i
-      temporary := {temporary with named := temporary.named.insert p.token.text "word"}
-  -- Placeholders expose only the authored frame; missing solver cells stay open.
-  let checked ← read temporary
+  if tokens[index+1]?.any (·.text == "<") then return ← (read defaults).map fun _ => none
+  let name := tokens[index]!
+  let unknown ← if defaults.defaultType.isSome then pure #[] else
+    match Pass.finish (omissions defaults) {path,tokens,pos := start} with
+    | .ok (.required t,_) => failAt path t.toSite "S_SYNTAX" "result and custody parameter types must remain explicit"
+    | .ok (.places slots,_) => pure slots
+    | .error _ => pure #[]
+  let named := unknown.foldl (fun m t => m.insert t.text "word") defaults.named
+  let checked ← read {defaults with named}
   unless checked.expression.isEmpty do
-    if holes.isEmpty then return none
+    if unknown.isEmpty then return none
     failAt path name.toSite "S_UNSUPPORTED" "inferred private helpers require a separate body"
-  let mut all := params
+  -- The frame keeps the source order, then appends fresh exit places.
+  -- Provisional words locate the missing inputs but supply no evidence.
+  let mut types := #[]
+  let mut holes := #[]
   let mut positions : Std.HashMap String Nat := {}
-  for p in params, i in [:params.size] do
-    positions := positions.insert p.token.text i
   for f in checked.declaration.procedure.get!.frame.formals do
-    unless positions.contains f.name do
-      let token := (tokens.find? (·.text == f.name)).getD name
-      positions := positions.insert f.name all.size
-      all := all.push ⟨token,f.type⟩
+    let i := types.size
+    positions := positions.insert f.name i
+    if let some t := unknown[holes.size]? then
+      if f.name == t.text then
+        holes := holes.push (i,t)
+        types := types.push none
+        continue
+    types := types.push f.type
   let mut live := #[]
   let mut required := 0
   for input in checked.inputs do
@@ -125,7 +122,7 @@ private def selected (path text : String) (line : Nat) (signatures : Frame.Logic
       failAt path name.toSite "S_SIGNATURE" "logical input is absent from its authored frame"
     live := live.push i
     if input.defaultValue?.isNone then required := live.size
-  return some ⟨name,line,all,live,required,holes,positions⟩
+  return some ⟨name,line,types,live,required,holes,positions,checked.inputGroups⟩
 
 private def top (text : String) : Bool := Rows.topLevel text.toSubstring
 
@@ -249,7 +246,14 @@ private def graph (path : String) (spans : Comments.Spans) (hs : Array Header)
         reachable := reachable.push next
   return active
 
-private def directCall (path : String) (tokens : Array Token) : Except String (Token × Array Token) := do
+private def formal? (groups : InputGroups) (arg : Expr) : Option Token := do
+  if let .name t := arg then return t
+  let (.name root,fields) := Frame.fieldPath arg | none
+  let name ← groups.members[".".intercalate (root.text :: fields)]?
+  return {root with text := name}
+
+private def directCall (path : String) (tokens : Array Token) (groups : InputGroups) :
+    Except String (Token × Array Token) := do
   let parse : Parse Expr := do
     let e ← Surface.expression
     expect "<eof>"
@@ -263,7 +267,7 @@ private def directCall (path : String) (tokens : Array Token) : Except String (T
     let arg := match arg with
       | .unary op e => if ["edit","move","&"].contains op.text then e else arg
       | _ => arg
-    let .name actual := arg |
+    let some actual := formal? groups arg |
       failAt path arg.site "S_UNSUPPORTED" "private graph arguments require direct formal places"
     actuals := actuals.push actual
   return (target,actuals)
@@ -316,14 +320,14 @@ private def constraints (path : String) (spans : Comments.Spans) (hs : Array Hea
         let occurrence := tokens.find? (fun t =>
           (byName[Frame.symbolText t]?.map active.contains).getD false)
         if let some occurrence := occurrence then
-          let (target,actuals) ← directCall path tokens
+          let (target,actuals) ← directCall path tokens hs[from_]!.groups
           let some which := byName[Frame.symbolText target]? |
             failAt path occurrence.toSite "S_UNSUPPORTED" "selected helper used outside the direct call target"
           let h := hs[which]!
           -- The new graph edge profile infers words only. Keep explicitly
           -- non-word/owning frames on the ordinary fully annotated path.
           for node in #[hs[from_]!,h] do
-            unless node.params.all (fun p => p.annotation.all (· == "word")) do
+            unless node.types.all (·.all (· == "word")) do
               failAt path target.toSite "S_UNSUPPORTED" "private graph calls require word formal contracts"
           unless h.required <= actuals.size && actuals.size <= h.inputs.size do
             failAt path target.toSite "S_SIGNATURE" "private helper call arity differs from its authored inputs"
@@ -346,7 +350,7 @@ private def constraints (path : String) (spans : Comments.Spans) (hs : Array Hea
     let some which := byName[target.text]? |
       failAt path occurrence.toSite "S_UNSUPPORTED" "selected helper used outside the direct call target"
     let h := hs[which]!
-    unless actuals.size == h.params.size do
+    unless actuals.size == h.types.size do
       failAt path target.toSite "S_SIGNATURE" "private helper call arity differs from its authored frame"
     for i in [:actuals.size] do
       let actual := actuals[i]!
@@ -382,7 +386,7 @@ def infer (path source : String) (groups : Frame.InputScope := {}) : Except Stri
   let solve : Elaboration.Solve (Std.HashMap Nat Frame.PlaceTypes) := do
     let mut cells : Array (Array Elaboration.Var) := #[]
     for h in hs do
-      cells := cells.push (← h.params.mapM fun p => Elaboration.fresh (p.annotation.map physical))
+      cells := cells.push (← h.types.mapM fun ty => Elaboration.fresh (ty.map physical))
     for eq in equalities do
       let evidence ← match eq.evidence with
         | .ground ty => Elaboration.fresh (some ty)
@@ -393,12 +397,11 @@ def infer (path source : String) (groups : Frame.InputScope := {}) : Except Stri
       if !active.contains j then continue
       let h := hs[j]!
       let mut overlay : Frame.PlaceTypes := {}
-      for i in h.holes do
-        let p := h.params[i]!
-        let ty ← Elaboration.known p.token.toSite cells[j]![i]! "unresolved private type hole; annotate explicitly"
+      for (i,t) in h.holes do
+        let ty ← Elaboration.known t.toSite cells[j]![i]! "unresolved private type hole; annotate explicitly"
         unless ty == .rawWord do
-          Elaboration.atSite p.token.toSite "S_UNSUPPORTED" "only exact physical word input types can be inferred"
-        overlay := {overlay with named := overlay.named.insert p.token.text "word"}
+          Elaboration.atSite t.toSite "S_UNSUPPORTED" "only exact physical word input types can be inferred"
+        overlay := {overlay with named := overlay.named.insert t.text "word"}
       result := result.insert h.line overlay
     return result
   return (← Pass.finish solve {env := {},path}).1
