@@ -41,21 +41,15 @@ theorem fresh (raw : runOp policy s m (.lendOctets i src) = .ok out)
     simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Array.getElem?_push]
 
 theorem window (parent : valid m view) (formed : view.window start count = some child) :
-    valid m child := by
-  obtain ⟨same,_,bounded⟩ := ByteView.window_within formed
-  unfold valid at *
-  rw [same]
-  exact ⟨parent.1,Nat.le_trans bounded parent.2.1,parent.2.2⟩
+    valid m child :=
+  (ByteView.window_within formed).backed parent
 
 theorem argument {j : Nat} (prepared : prepareCall s args windows = .ok (some (actual,parents)))
     (atArg : args[j]? = some i) (selected : actual[j]? = some (some (.byteView child)))
     (backed : ∀ parent, s[i]! = some (.byteView parent) → valid m parent) :
     valid m child := by
-  obtain ⟨value,source,same,_,bounded⟩ := prepare_byte_view prepared atArg selected
-  have parent := backed value source
-  unfold valid at *
-  rw [same]
-  exact ⟨parent.1,Nat.le_trans bounded parent.2.1,parent.2.2⟩
+  obtain ⟨value,source,part⟩ := prepare_byte_view prepared atArg selected
+  exact part.backed (backed value source)
 
 /-- Arbitrary changes to the store leave self-contained descriptors intact. -/
 theorem immutable (held : v.region = .immutable data) (before : valid m v) : Unchanged m n v := by

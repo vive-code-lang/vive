@@ -292,6 +292,7 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
     for w in windows do word w.start; word w.count
     let callee ← findProc p name
     let bindings := args.zip callee.args
+    let roots : CallRoots callee args := {}
     let success := callee.exitNames true
     let refusal := callee.exitNames false
     let mut yes := s
@@ -300,7 +301,7 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
       requireState d s actual formal.live
       mutableLoans scope pc s bindings actual formal
       if let some named := formal.origins then
-        let held ← callLoan scope s available callee args actual formal named
+        let held ← callLoan scope s available callee args actual formal named roots
         yes := if success.contains formal.name then yes.set! actual held else mark yes actual false
         no := if refusal.contains formal.name then no.set! actual held else mark no actual false
       else if !formal.ty.isBorrowed then

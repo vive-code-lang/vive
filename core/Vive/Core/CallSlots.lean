@@ -1,4 +1,5 @@
 import Init.Data.Array.Lemmas
+import Vive.Analysis.Indexed
 
 /-! Move between caller slots and the callee's contiguous argument prefix. -/
 namespace Vive.Core.CallSlots
@@ -13,22 +14,10 @@ theorem gather_eq [Inhabited α] (slots : Array α) (args : List Nat) :
   simp [Array.emptyWithCapacity]
 
 @[inline] def restore [Inhabited α] (saved : Array α) (args : List Nat) (returned : Array α) : Array α :=
-  go args 0 saved
-where
-  go : List Nat → Nat → Array α → Array α
-    | [], _, s => s
-    | i :: rest, j, s => go rest (j + 1) (s.set! i returned[j]!)
-
+  Analysis.Indexed.foldl args saved fun rows j i => rows.set! i returned[j]!
 
 theorem restore_eq [Inhabited α] (saved : Array α) (args : List Nat) (returned : Array α) :
     args.zipIdx.foldl (fun (s : Array α) (i,j) => s.set! i returned[j]!) saved =
-      restore saved args returned := by
-  have go (xs : List Nat) (j : Nat) (s : Array α) :
-      (xs.zipIdx j).foldl (fun (s : Array α) (i,k) => s.set! i returned[k]!) s =
-        restore.go returned xs j s := by
-    induction xs generalizing j s with
-    | nil => rfl
-    | cons i rest ih => exact ih (j + 1) (s.set! i returned[j]!)
-  exact go args 0 saved
+      restore saved args returned := rfl
 
 end Vive.Core.CallSlots

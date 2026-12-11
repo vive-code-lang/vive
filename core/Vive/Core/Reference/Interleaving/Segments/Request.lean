@@ -50,7 +50,7 @@ theorem Call.receives (ok : c.at e a) (mem : w.memory = e.memory 0)
   obtain ⟨banks,s,staged,rfl⟩ := ok
   rw [Hosted.Invocation.selected site (prepare_empty _ _) v.target.resolve v.external_]
   have args := (e.args c.current.slots v.args).symm.trans (congrArg e.slots v.gathered)
-  change (List.map (fun i => (c.actual e banks s).frame.slots[i]!) v.args).toArray = _ at args
+  change gatherArgs (c.actual e banks s).frame.slots v.args = _ at args
   rw [args,offered]
   refine ⟨_,rfl,banks,s,staged,?_⟩
   simp only [after_,Cursor.goto,Cursor.actual,Point.frame,Provider.resume]

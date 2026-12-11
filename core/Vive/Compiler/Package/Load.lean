@@ -210,7 +210,7 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
   let localFiles := overlay.isNone && r.contract.isNone && r.providers.isEmpty &&
     (r.logicalModules.getD []).isEmpty && r.sources.all relativeSource &&
     files.localImports && files.aliases.isEmpty && files.surfaceModules.isEmpty && files.frames.isEmpty
-  return ⟨files,modules.toList,distinct.toList,localFiles,direct,lexical,← IO.ofExcept (unionBy published Prod.fst)⟩
+  return ⟨files,modules.toList,distinct.toList,localFiles,direct,lexical,← IO.ofExcept (unionBy published Prod.fst toJson)⟩
 
 def SourceRequest.logicalFiles (r : SourceRequest) :=
   (r.logicalModules.getD []).flatMap fun spec => spec.interface.toList ++ spec.core.getD [] ++ spec.surface.getD []
@@ -239,7 +239,7 @@ structure LoadedSources where
 
 /-- Apply the same key and collision rules to imported and queried templates. -/
 def readTemplates (items : Templates) : Result Templates := do
-  let unique ← unionBy items Prod.fst
+  let unique ← unionBy items Prod.fst toJson
   for (key,f) in unique do
     unless (Source.templateName? key f).isSome do
       throw s!"invalid package template key '{key}'"

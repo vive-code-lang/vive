@@ -40,11 +40,11 @@ theorem adapters (ok : lowerProc records scope ids edits n pairs bound src = .ok
     rw [inputs.shape]
     simp only [All,List.forall_mem_map]
     intro kind _
-    cases kind with
-    | split => exact ⟨.split,rfl⟩
-    | splitChild => exact ⟨.nested,rfl⟩
-    | ranges => exact ⟨.outer,rfl⟩
-    | rangesChild => exact ⟨.inner,rfl⟩
+    match kind with
+    | .owner .split => exact ⟨.split,rfl⟩
+    | .child .split => exact ⟨.nested,rfl⟩
+    | .owner .ranges => exact ⟨.outer,rfl⟩
+    | .child .ranges => exact ⟨.inner,rfl⟩
 
 def editPC : EditOwner → Nat
   | .buffer | .child | .ownedArray _ => 4

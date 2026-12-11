@@ -32,7 +32,9 @@ private def block (ctx : Context) : Tokens → Option (Block × Tokens)
     return (.transfer ⟨[],[],← ctx.continueAt⟩,rest)
   | .name "return" :: .name "true" :: .symbol ";" :: rest => some (.ret true,rest)
   | .name "return" :: .name "false" :: .symbol ";" :: rest => some (.ret false,rest)
-  | rest => do
+  | rest => operation rest
+where
+  operation (rest : Tokens) : Option (Block × Tokens) := do
     if let some (site,tail) := invocation rest then return (.call site,tail)
     let (f,tail) ← fragment rest
     return (.transfer f,tail)
@@ -119,22 +121,28 @@ private def point (ctx : Context) (enclosing : List Context) (label : String) (t
 
 abbrev Contents (B V : Type) := List V × List (String × B)
 
-private def flow : Nat → Context → List Context → Tokens → Option (Contents Block Variable)
+private abbrev BodyReader := Context → List Context → Tokens → Option (Contents Block Variable)
+
+private def labeled (read : BodyReader) (ctx : Context) (stack : List Context) (label : String) (after : Tokens) :
+    Option (Contents Block Variable) := do
+  guard (Lexer.identifier label)
+  if let some (r,rs) := Ordered.Region.parse after {} label then
+    let .name fallback :: .symbol ":" :: _ := rs | none
+    let f ← r.setup? fallback
+    let inside ← counted (← ctx.visible) r
+    let (scope,body) ← read inside [] (r.body ++ [.symbol "}"])
+    let (vars,tail) ← read ctx stack rs
+    let first := [(label,Block.transfer f),(r.condition,Block.transfer r.test)]
+    return (r.declarations ++ scope ++ vars,first ++ body ++ ((r.next,.transfer r.advance) :: tail))
+  let p ← point ctx stack label after
+  let (vars,blocks) ← read p.current p.enclosing p.rest
+  return (p.locals ++ vars,(label,p.body) :: blocks)
+
+private def flow : Nat → BodyReader
   | _,_,[],[.symbol "}"] => some ([],[])
   | k+1,_,ctx :: outer,.symbol "}" :: rest => flow k ctx outer rest
-  | k+1,ctx,stack,.name label :: .symbol ":" :: after => do
-    guard (Lexer.identifier label)
-    if let some (r,rs) := Ordered.Region.parse after {} label then
-      let .name fallback :: .symbol ":" :: _ := rs | none
-      let f ← r.setup? fallback
-      let inside ← counted (← ctx.visible) r
-      let (scope,body) ← flow k inside [] (r.body ++ [.symbol "}"])
-      let (vars,tail) ← flow k ctx stack rs
-      let first := [(label,Block.transfer f),(r.condition,Block.transfer r.test)]
-      return (r.declarations ++ scope ++ vars,first ++ body ++ ((r.next,.transfer r.advance) :: tail))
-    let p ← point ctx stack label after
-    let (vars,blocks) ← flow k p.current p.enclosing p.rest
-    return (p.locals ++ vars,(label,p.body) :: blocks)
+  | k+1,ctx,stack,.name label :: .symbol ":" :: after =>
+    labeled (flow k) ctx stack label after
   | k+1,ctx,stack,.symbol "{" :: .name "goto" :: .name dst :: .symbol ";" :: ts => do
     let [stem,_] := dst.splitOn "_motion_first_" | none
     flow k {ctx with region := some stem} (ctx :: stack) ts

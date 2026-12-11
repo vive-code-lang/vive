@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Tables.Lookup
+import ViveProofs.Renderer.Workers
 import ViveProofs.Renderer.Workers.Parameters
 
 /-! Exact table lookups in the emitted C worker. Its one mutable word

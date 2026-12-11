@@ -6,9 +6,10 @@ import Vive.Analysis.Links
     chains emitted in descending program order. -/
 namespace Vive.Analysis.Backward
 
-abbrev Transfer := Nat → Array Nat → Nat
+abbrev Transfer (α : Type := Nat) := Nat → Array α → α
 
-def walk (transfer : Transfer) (preds : Links) (pending : List Nat) (live : Array Nat) : Array Nat :=
+def walk [BEq α] [Inhabited α] (transfer : Transfer α)
+    (preds : Links) (pending : List Nat) (live : Array α) : Array α :=
   match pending with
   | [] => live
   | pc :: rest =>
@@ -24,8 +25,10 @@ def frontier (n : Nat) (preds : Links) : List Nat :=
     match preds[pc]! with | [reader] => reader > pc | _ => false
   back ++ straight.reverse
 
-@[inline] def solve (n : Nat) (reads : Nat → List Nat) (transfer : Transfer) : Array Nat :=
+/-- Start from the default row or propagate new demands through a prior solution. -/
+@[inline] def solve [BEq α] [Inhabited α] (n : Nat) (reads : Nat → List Nat) (transfer : Transfer α)
+    (initial : Array α := Array.replicate n default) : Array α :=
   let preds := Links.transpose n reads
-  walk transfer preds (frontier n preds) (Array.replicate n 0)
+  walk transfer preds (frontier n preds) initial
 
 end Vive.Analysis.Backward

@@ -97,9 +97,9 @@ theorem matched_internal (valid : Valid u g.keys w extra) (site : w.proc.code[pc
     have internal := Option.isNone_iff_eq_none.mp dest.internal
     have form : call.form child.worker := link.1.1
     obtain ⟨ready,room,slots⟩ := entered link.1 held
-    let childFrame := frame child.proc (SlotTransfer.actuals s xs)
+    let childFrame := frame child.proc (gatherArgs s xs)
     refine ⟨.next childFrame (continuation w pc s xs y n :: ks) mem,?_,?_⟩
-    · simp [advance,site,SlotTransfer.prepare,resolved,internal,childFrame,continuation,bind,Except.bind,pure,Except.pure]
+    · simp [advance,site,prepare_empty,resolved,internal,childFrame,continuation,bind,Except.bind,pure,Except.pure]
     · simp only [Body.step,read,Body.enter,dst,form,ready,true_and,↓reduceIte,dest.start]
       exact .running dest dest.accepts.1 room (.enter room) (slots.restrict dest.accepts.2)
         (.push valid size held link site read path (.refl _ _) parents)

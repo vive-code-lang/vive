@@ -15,7 +15,7 @@ variable {b : Bridge p texts} {claims : List Transfers.Formal} {i j : Nat} {s : 
 abbrev Stored (f : Member p texts) := Aligned f.worker f.worker.address
 abbrev Before (b : Bridge p texts) (notes : Typing.Notes) := Supplied (b.mask notes b.pc)
 
-abbrev input (b : Bridge p texts) (s : Slots) := entrySlots b.callee.proc (actuals s b.args)
+abbrev input (b : Bridge p texts) (s : Slots) := entrySlots b.callee.proc (gatherArgs s b.args)
 abbrev copied (b : Bridge p texts) (store : Store) := b.site.transferred b.callee.worker.params b.caller.worker.address store
 def privateFrame (b : Bridge p texts) (store : Store) : Store :=
   fun i => if i < b.callee.worker.params.length then copied b store i else b.callee.worker.storage [] i
@@ -55,7 +55,7 @@ theorem entered (valid : b.Valid notes claims types) (live : Stored b.caller sto
 
 theorem aligned (valid : b.Valid notes claims types) (live : Stored b.caller store s) (ready : Before b notes s) :
     Stored b.callee (privateFrame b store) (input b s) := by
-  have count : (actuals s b.args).size = b.callee.worker.params.length := by simp [arity valid]
+  have count : (gatherArgs s b.args).size = b.callee.worker.params.length := by simp [arity valid]
   have idx := indexedMember b.callee
   refine ⟨fun hit => entry_bound b.callee.entry.2.1 count hit,?_⟩
   intro j v var

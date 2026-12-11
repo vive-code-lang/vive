@@ -134,17 +134,25 @@ def scale (v : ByteView) (width : Nat) := {v with length := v.length * width}
 
 @[simp] theorem bytes (v : ByteView) : scale v 1 = v := by simp [scale]
 
-theorem narrowed {width : Nat} (region : v.region = outer.region) (lo : outer.start ≤ v.start)
-    (hi : v.start + v.length ≤ outer.start + outer.length) (address : covers (scale v width) r pos) :
-    covers (scale outer width) r pos := by
-  simp only [covers,scale] at address ⊢
-  refine ⟨region.symm.trans address.1,by omega,?_⟩
-  cases width
-  · simp at address; omega
-  · rename_i count
-    have full := Nat.mul_le_mul_right count (show v.length ≤ outer.length by omega)
-    simp only [Nat.mul_succ] at address ⊢
+theorem scaled (h : ByteOrigin.Within v w) (a b : Nat) (pos : 0 < a) (bound : b ≤ a) :
+    ByteOrigin.Within (scale v a) (scale w b) := by
+  refine ⟨h.region, h.lower, ?_⟩
+  have lower := h.lower
+  have upper := h.upper
+  change w.start + w.length * b ≤ v.start + v.length * a
+  have limit := Nat.mul_le_mul_left w.length bound
+  cases a with
+  | zero => contradiction
+  | succ n =>
+    have scaled := Nat.mul_le_mul_right n (show w.length ≤ v.length by omega)
+    simp only [Nat.mul_succ] at limit ⊢
     omega
+
+theorem narrowed {width : Nat} (part : ByteOrigin.Within outer v) (address : covers (scale v width) r pos) :
+    covers (scale outer width) r pos := by
+  cases width with
+  | zero => simp [covers,scale] at address; omega
+  | succ n => exact covers.inside (scaled part _ _ (Nat.succ_pos n) (Nat.le_refl _)) address
 
 theorem refused_immutable (view : readByteView s dst = .ok v)
     (read : readArg s index = .ok i) (immutable : ¬v.external) :
@@ -243,7 +251,7 @@ theorem opened {opening : ObjectShape.Opening} (raw : runOp policy s mem (.objec
       ∀ r i, covers (scale v opening.childStride) r i → covers (scale p opening.parentStride) r i := by
   rcases openedRange raw with same | ⟨p,v,view,write,region,lower,upper⟩
   · exact .inl same
-  · exact .inr ⟨p,v,view,write,fun _ _ hit => covers.inside (x := scale v opening.childStride) region lower upper hit⟩
+  · exact .inr ⟨p,v,view,write,fun _ _ hit => covers.inside (x := scale v opening.childStride) ⟨region,lower,upper⟩ hit⟩
 
 theorem projectedRange (raw : runOp policy s mem (.object (.project dst src index pr)) = .ok out)
     (room : pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size) :
@@ -266,6 +274,6 @@ theorem projected (raw : runOp policy s mem (.object (.project dst src index pr)
       ∀ r i, covers (scale v pr.layout.size) r i → covers (scale p pr.parent.layout.size) r i := by
   rcases projectedRange raw room with same | ⟨p,v,view,write,region,lower,upper⟩
   · exact .inl same
-  · exact .inr ⟨p,v,view,write,fun _ _ hit => covers.inside (x := scale v pr.layout.size) region lower upper hit⟩
+  · exact .inr ⟨p,v,view,write,fun _ _ hit => covers.inside (x := scale v pr.layout.size) ⟨region,lower,upper⟩ hit⟩
 
 end Vive.Core.Reference.Interleaving.Objects

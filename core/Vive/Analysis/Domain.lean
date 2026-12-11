@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! A finite-height inference domain. A successful merge is the least
     upper bound; a conflict excludes every possible common upper bound.

@@ -129,13 +129,6 @@ private def NamedConstructor.infer {m : Type → Type} [Monad m] [MonadLiftT (Ex
 
 def contextualConstructor (name : String) := name == "." || name == "[]"
 
-/-- Byte tables borrow each row into storage local to this declaration. -/
-def Callables.descriptorTable? (calls : Callables) (ty : Option String) (e : Expr) : Option (String × List Expr) := do
-  let .call {text := "[]", ..} items := e | none
-  let type ← ty
-  guard (calls.storageType? type == some (.slice .bytes))
-  return (type,items.toList)
-
 /-- A concrete array supplies the element type even through a local alias. -/
 def constructorType? (shapes : RecordShapes) (calls : Callables) (name : String)
     (expected : Option String) : Option (String × ConstructorFields) := do

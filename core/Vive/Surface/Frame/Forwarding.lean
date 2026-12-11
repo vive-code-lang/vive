@@ -6,6 +6,14 @@ import Vive.Surface.Frame.Range
     The editor and both call readers use the same position and override rules. -/
 namespace Vive.Surface.Frame
 
+/-- Signature splices publish a qualified path for each independent
+    slot. Call labels and diagnostics use that path. -/
+def inputLabels (target : Option Source.LogicalCall) : Std.HashMap String String :=
+  ((target.bind (·.inputPaths?)).getD []).foldl
+    (fun names (slot,path) => names.insert slot (".".intercalate path)) {}
+
+def inputLabel (names : Std.HashMap String String) (slot : String) := names.getD slot slot
+
 /-- Align the explicit prefix and suffix with the declaration. Only the
     fields between them need a synthesized operand. -/
 def expandRangeM (site : Token) (args : List α) (fields : List β)
@@ -22,16 +30,24 @@ def expandRange (site : Token) (args : List α) (fields : List β)
 def forwardPlaces (site : Token) (args fields : List α) (spelling : α → String) :=
   expandRange site args fields (fun arg => spelling arg == "..") (fun _ field => field)
 
-def missingForwardedPlace (key : String) := s!"no visible place '{key}' to forward"
+inductive ForwardError where
+  | missing
+  | ambiguous (selected : String)
+
+/-- Explain a failed lookup with the authored name, even when the
+    receiving signature uses an internal slot for that group member. -/
+def ForwardError.message (key : String) : ForwardError → String
+  | .missing => s!"no visible place '{key}' to forward"
+  | .ambiguous selected => s!"ambiguous '{key}' between '{selected}' and local '{key}', supply a named operand"
 
 /-- A result can acquire a fresh name. A live input needs a visible
     place or a default supplied by its declaration. -/
 def forwardRole (site : Token) (key : String) (live : Bool)
-    (place : String → α) (fallback? : String → Option α) : Compile α :=
+    (place : String → α) (fallback? : String → Option α) (label : String → String := id) : Compile α :=
   if key == anonymousResult then problem site "supply the anonymous result positionally"
   else do
     if live && !(← get).cursor.hasPlace key then
-      (fallback? key).elim (problem site (missingForwardedPlace key)) pure
+      (fallback? key).elim (problem site (ForwardError.message (label key) .missing)) pure
     else pure (place key)
 
 /-- Physical forwarding can introduce vacant destinations in a logical fn.

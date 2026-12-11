@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Lines.Projection.Prefix
 import ViveProofs.CoreSyntax.Headers.Codes
-import Vive.Source.Module
+import Vive.Source.Module.Collections
 
 /-! Even a deferred code declaration read directly from a byte cursor
     supplies only words from individual physical lines. -/

@@ -15,6 +15,7 @@ open Scheduler (visit)
 open Interference (Source Chain Normal)
 open Interference.Full (Stock Handler Included Free Reached isolated)
 open Vive.Compiler.Correspondence.Scheduling (phase)
+open Vive.Compiler.Service.Launch (Query)
 
 private def quiet (p : Checked) (a : Activation) :=
   a.frame.proc.code[a.frame.pc]?.any (isolated p) && decide (question a {} = .fixed)
@@ -46,8 +47,8 @@ private theorem includes (p : Checked) (cfg : RunOptions) (admitted : Bool) : In
   have none_ := of_decide_eq_true (Bool.and_eq_true_iff.mp ok).2
   cases ran.symm.trans (quiet.free ok ran w)
   let fresh : World := {w with memory := {}}
-  have eq : restrict (question a fresh.memory) {} = restrict (question a fresh.memory) cfg := by
-    simp only [fresh,none_,restrict]
+  have eq : (question a fresh.memory).read {} = (question a fresh.memory).read cfg := by
+    simp only [fresh,none_,Query.read,Query.tests,List.map_nil]
   have move := quiet.free ok ran fresh
   rw [agrees eq] at move
   exact quiet.free ok move w

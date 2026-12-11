@@ -51,19 +51,18 @@ def search : Nat → List State → Option Nat
 
 variable {defs cfg started goal}
 
-/-- Relaxing the final observation cannot change a successful layer. -/
+/-- A weaker invariant or final observation preserves a successful search. -/
 def Goal.Relaxes (after before : Goal) :=
-  after.always = before.always ∧ ∀ s, before.finish s → after.finish s
+  (∀ s, before.always s → after.always s) ∧ ∀ s, before.finish s → after.finish s
 
-theorem Goal.Relaxes.refl (goal : Goal) : goal.Relaxes goal := ⟨rfl,fun _ h => h⟩
+theorem Goal.Relaxes.refl (goal : Goal) : goal.Relaxes goal := ⟨fun _ h => h,fun _ h => h⟩
 
 private theorem Node.relax {before after : Goal} (h : after.Relaxes before)
     (ok : Node.inspect cfg before node = some xs) : Node.inspect cfg after node = some xs := by
   unfold Node.inspect at ok ⊢
-  rw [h.1]
   split at ok <;> try contradiction
   rename_i safe
-  simp only [safe,if_true]
+  simp only [h.1 _ safe,if_true]
   obtain ⟨children,found,passed⟩ := Option.bind_eq_some.mp ok
   rw [found]
   cases children with
@@ -82,6 +81,20 @@ theorem Goal.Relaxes.layer {before after : Goal} (h : after.Relaxes before)
     obtain ⟨tail,rest_,out⟩ := Option.bind_eq_some.mp more
     simp only [Scheduling.layer,Node.relax h passed,ih rest_]
     exact out
+
+theorem Goal.Relaxes.search (h : after.Relaxes before)
+    (hit : search defs cfg started before fuel states = some k) :
+    search defs cfg started after fuel states = some k := by
+  induction fuel generalizing states k with
+  | zero => cases states <;> exact hit
+  | succ fuel ih =>
+    cases states with
+    | nil => exact hit
+    | cons s states =>
+      obtain ⟨next,step,tail⟩ := Option.bind_eq_some.mp hit
+      obtain ⟨cost,ran,out⟩ := Option.bind_eq_some.mp tail
+      simp only [Scheduling.search,h.layer step,bind,Option.bind,ih ran]
+      exact out
 
 theorem checked (ok : (Node.ofState defs started s).inspect cfg goal = some xs)
     (next : ∀ t ∈ xs, Resolves defs cfg started goal k t) :

@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Decimal
-import Vive.Core.IR.Integer.Powers
 import Vive.Core.IR.Word
 import Vive.Core.Result
 
@@ -13,13 +12,27 @@ structure IntRep where
   width : IR.WordWidth
   deriving Inhabited, Repr, DecidableEq
 
-attribute [local csimp] shiftPowers_eq
+/-! Value bounds for fixed-width integers, including the wider C targets. -/
+namespace IntegerBounds
+
+@[simp] abbrev pow2 (width : Nat) : Int := 2 ^ width
+
+@[inline] private def bit (width : Nat) : Int := Int.ofNat (1 <<< width)
+
+@[csimp] private theorem pow2_eq_bit : pow2 = bit := by
+  funext width
+  simp [pow2,bit,Nat.shiftLeft_eq,Int.natCast_pow]
+
+@[simp] abbrev lower (signed : Bool) (width : Nat) : Int := if signed then -(pow2 (width - 1)) else 0
+@[simp] abbrev upper (signed : Bool) (width : Nat) : Int := pow2 (if signed then width - 1 else width) - 1
+
+end IntegerBounds
 
 namespace IntRep
 
 def bits (r : IntRep) := r.width.bits
-def lower (r : IntRep) : Int := if r.signed then -(2 ^ (r.bits - 1)) else 0
-def upper (r : IntRep) : Int := 2 ^ (if r.signed then r.bits - 1 else r.bits) - 1
+def lower (r : IntRep) : Int := IntegerBounds.lower r.signed r.bits
+def upper (r : IntRep) : Int := IntegerBounds.upper r.signed r.bits
 def spelling (r : IntRep) := (if r.signed then "i" else "u") ++ toString r.bits
 def ctype (r : IntRep) := (if r.signed then "int" else "uint") ++ toString r.bits ++ "_t"
 
@@ -32,7 +45,7 @@ def ofName? : String → Option IntRep
 
 /-- Interpret the low bits in two's complement for signed representations. -/
 def decode (r : IntRep) (raw : UInt64) : Int :=
-  (Int.ofNat raw.toNat - r.lower) % (2 ^ r.bits) + r.lower
+  (Int.ofNat raw.toNat - r.lower) % IntegerBounds.pow2 r.bits + r.lower
 
 end IntRep
 
@@ -121,7 +134,8 @@ def IntOp.eval (op : IntOp) (x y : UInt64) : Option UInt64 := do
     | .sub | .wrapSub => a - b
     | .mul | .wrapMul => a * b
     | .div => a.tdiv b | .rem => a.tmod b | .neg => -a
-    | .shiftL | .shl => a * 2 ^ shift | .shiftR | .shr => a / 2 ^ shift
+    | .shiftL | .shl => a * IntegerBounds.pow2 shift
+    | .shiftR | .shr => a / IntegerBounds.pow2 shift
     | .band => (x &&& y).toNat | .bor => (x ||| y).toNat | .xor => (x ^^^ y).toNat
     | .eq => if a == b then 1 else 0
     | .lt => if a < b then 1 else 0

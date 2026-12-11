@@ -7,7 +7,7 @@ namespace ViveProofs.Packages.Codec.Memo
 open Lean (Json ToJson FromJson fromJson? toJson)
 open Vive.Core
 
-open Vive.Compiler.Package (command admitRequest AdmissionRequest Admitted admitSources)
+open Vive.Compiler.Package (command admitRequest AdmissionRequest Admitted admitSources readImage)
 open Vive.Compiler.Package.MemoFile (Contents load)
 open Text.Files (attempt attempted fetch)
 open Diagnostics.Editor (Returned)
@@ -29,7 +29,7 @@ private theorem call (input output : String) : command ["admit",input,output] = 
   rfl
 
 def Inputs (path : String) (request : AdmissionRequest) (deps : List Image) (c : Contents) (u v : IO.RealWorld) :=
-  ∃ s t, Returned (fetch path) u request s ∧ Returned (request.imports.mapM fetch) s deps t ∧ Returned (load request.previous) t c v
+  ∃ s t, Returned (fetch path) u request s ∧ Returned (request.imports.mapM readImage) s deps t ∧ Returned (load request.previous) t c v
 
 theorem Inputs.coherent (h : Inputs path req deps c u v) : Coherent c := by
   obtain ⟨_,_,_,_,ran⟩ := h
@@ -37,7 +37,7 @@ theorem Inputs.coherent (h : Inputs path req deps c u v) : Coherent c := by
 
 theorem Inputs.serialized (h : Inputs path req deps c u v) : Serialized deps := by
   obtain ⟨_,_,_,read_,_⟩ := h
-  obtain ⟨_,_,loaded⟩ := (Text.Files.all ..).mp read_
+  obtain ⟨_,_,loaded⟩ := (Text.Files.images ..).mp read_
   exact Text.serialized loaded
 
 theorem command_iff (input output : String) :

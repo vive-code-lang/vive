@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std.Data.HashSet.Lemmas
 import ViveProofs.Grammar.Chart.Query
 
 namespace ViveProofs.Grammar.Chart

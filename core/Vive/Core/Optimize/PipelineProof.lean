@@ -38,8 +38,10 @@ private theorem worker_properties (member : w ∈ CallBounds.plan graph) :
     let facts := Planning.context graph root inputs effects workers options policy choices
     PlanFacts graph root inputs effects options
       (facts.plan ⟨w, Loops.discover w.proc, base⟩) := by
-  refine { member, bounds := ⟨_,_,rfl,rfl,rfl,rfl,rfl⟩, tags := rfl, words := ?_,
+  refine { member, bounds := ⟨_,_,rfl,rfl,rfl,rfl,rfl⟩, tags := ?_, words := ?_,
            compaction := ⟨?_,rfl⟩, restores := rfl, knownCells := rfl, fresh := rfl }
+  · change (if options.variants then Variants.decisions graph.records else fun _ => #[]) w.proc = _
+    split <;> rfl
   · -- Reduce the fields before comparing the two folds over loop tests.
     simp only [WordPlan,Planning.Context.plan,Id.run,pure,Pure.pure,Planning.context,wordInputs,and_self]
   intro bad

@@ -118,7 +118,7 @@ private def leafOperands (site : Site) (cmp : Comparison) (a b : String) : Read 
     if let some ty ← floatPlace? a then return ("eq",← ambient site ty operator [l,r] "word" none,"1")
   if operator == "eq" then
     if let some ty ← typeOf a then
-      if ty == "str" then return ("str-eq", a, b)
+      if (← read).source.environment.shapes.hostType? ty == some .text then return ("str-eq", a, b)
       let shape := (← read).calls.comparableSequence?
       if let some left := shape ty then
         let some right := (← typeOf b).bind shape | throw "expected a second sequence"

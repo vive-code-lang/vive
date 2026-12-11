@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Workers
+import ViveProofs.Renderer.Workers.Execution
 
 /-! Bind a scalar worker to automatic storage at a call site. Each
     declared object occupies one distinct position in the private store.
