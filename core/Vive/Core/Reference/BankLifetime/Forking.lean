@@ -14,7 +14,7 @@ theorem exchange {a b c : Table} : Flow (pair a (pair b c)) n (pair b (pair a c)
 
 theorem gather_picked (ss : Slots) (ids : List Nat) : Picked ss ids (gatherArgs ss ids) := by
   intro j i sel
-  have at_ := Range.gather_actual (s := ss) sel
+  have at_ := gatherArgs_slot (s := ss) sel
   simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,at_,Grows.same]
 
 variable {l r : List Nat} {s : Slots} {banks : Array System.Row} {tail : Table}

@@ -68,9 +68,7 @@ private theorem Layout.selected {j : Nat} (shape : Layout xs ws plan) (unique : 
   obtain ⟨slot,_⟩ := shape.place _ _ arg
   cases window : a.window with
   | none =>
-    have eq := (prepare_plain ran (shape.plain arg window)).1
-    simp only [List.getElem?_toArray,List.getElem?_map,slot,Option.map_some] at eq
-    simp [read,window,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,eq]
+    simp [read,window,prepare_value ran (shape.plain arg window) slot]
   | some entry =>
     obtain ⟨w,guard⟩ := entry
     obtain ⟨hit,rfl,_⟩ := shape.window arg window

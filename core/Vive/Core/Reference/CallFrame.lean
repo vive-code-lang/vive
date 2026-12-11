@@ -23,6 +23,16 @@ def gatherArgs [Inhabited α] (slots : Array α) (args : List Nat) : Array α :=
 @[simp] theorem gatherArgs_size [Inhabited α] (slots : Array α) (args : List Nat) :
     (gatherArgs slots args).size = args.length := by simp [gatherArgs]
 
+/-- A gathered formal reads its corresponding caller slot. -/
+theorem gatherArgs_slot [Inhabited α] {s : Array α} {ids : List Nat} {i j : Nat}
+    (pos : ids[j]? = some i) : (gatherArgs s ids)[j]? = some s[i]! := by
+  simp [gatherArgs,pos]
+
+theorem gatherArgs_value [Inhabited α] {i j : Nat} (s : Array α) (ids : List Nat) (pos : ids[j]? = some i) :
+    (gatherArgs s ids)[j]! = s[i]! := by
+  rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,gatherArgs_slot pos]
+  rfl
+
 def restoreArgs [Inhabited α] (saved : Array α) (args : List Nat) (returned : Array α) : Array α :=
   args.zipIdx.foldl (fun (s : Array α) (i,j) => s.set! i returned[j]!) saved
 
@@ -97,6 +107,18 @@ private def initialLocal (args : Slots) (s : Slot) : Option Value :=
 
 def entrySlots (p : CheckedProc) (args : Slots) : Slots :=
   args ++ p.decl.locals.toArray.map (initialLocal args)
+
+/-- Local initialization preserves every formal, including vacant outputs. -/
+theorem entrySlots_arg {q : CheckedProc} {args : Slots} (room : i < args.size) :
+    (entrySlots q args)[i]? = args[i]? := by rw [entrySlots,Array.getElem?_append_left room]
+
+theorem entrySlots_value {q : CheckedProc} {args : Slots} (room : i < args.size) :
+    (entrySlots q args)[i]! = args[i]! := by
+  simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,entrySlots_arg room]
+
+theorem entrySlots_actual {q : CheckedProc} {s : Slots} {xs : List Nat} {i j : Nat} (pos : xs[j]? = some i) :
+    (entrySlots q (gatherArgs s xs))[j]? = some s[i]! := by
+  rw [entrySlots_arg (by simpa using (List.getElem?_eq_some_iff.mp pos).1),gatherArgs_slot pos]
 
 /-- A local without a byte initializer contributes a vacant cell to the
 new frame. An out-of-range slot also reads as vacant. -/

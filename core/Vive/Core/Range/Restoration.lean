@@ -6,15 +6,6 @@ import Vive.Analysis.ListCounts
 namespace Vive.Core.Range
 open Reference Analysis
 
-/-- A gathered formal reads its corresponding caller slot. -/
-theorem gather_actual [Inhabited α] {s : Array α} {ids : List Nat} {i j : Nat}
-    (actual : ids[j]? = some i) : (gatherArgs s ids)[j]? = some s[i]! := by
-  simp [gatherArgs,actual]
-
-theorem gather_at [Inhabited α] {i j : Nat} (s : Array α) (ids : List Nat) (actual : ids[j]? = some i) :
-    (gatherArgs s ids)[j]! = s[i]! := by
-  simp [gatherArgs,actual]
-
 theorem set_other {s : Slots} (d : Nat) (v : Option Value) :
     ∀ j, j ∉ [d] → (s.set! d v)[j]? = s[j]? := by
   intro j h
@@ -131,7 +122,7 @@ theorem restore_gathered [Inhabited α] {saved target : Array α} {ids : List Na
     restoreArgs saved ids (gatherArgs target ids) = target := by
   apply restore_eq same outside
   intro i j inside last
-  rw [gather_at target _ last.1,getElem!_pos target i inside,getElem?_pos target i inside]
+  rw [gatherArgs_value target _ last.1,getElem!_pos target i inside,getElem?_pos target i inside]
 
 theorem restore_gather [Inhabited α] (saved : Array α) (ids : List Nat) :
     restoreArgs saved ids (gatherArgs saved ids) = saved :=

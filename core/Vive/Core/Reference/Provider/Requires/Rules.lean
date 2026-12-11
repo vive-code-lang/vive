@@ -138,9 +138,6 @@ theorem Binding.reply (b : Binding p name leaf) (resolved : p.findProc? name = s
     obtain ⟨_,_,rfl⟩ := staged
     exact ⟨rfl,by simp [commit_at b.key,b.live,b.kept]⟩
 
-theorem entry_at (q : CheckedProc) (args : Slots) (h : i < args.size) : (entrySlots q args)[i]! = args[i]! := by
-  rw [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_left h,← CallInventory.value_eq_join]
-
 structure Body (p : Checked) (name : String) (code : List Instr) (locals : Nat) where
   proc : CheckedProc
   found : p.findProc? name = some proc

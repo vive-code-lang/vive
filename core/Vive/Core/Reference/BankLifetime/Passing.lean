@@ -45,7 +45,7 @@ theorem dispatch (allowed : Passable rs.size ids) (apart : ∀ i ∈ ids, i ∉ 
     have member := List.mem_of_getElem? actual
     have room := allowed.2 i member
     have present : rs[i]? = some r := by
-      rw [Range.gather_actual actual,getElem!_pos rs i room] at bank
+      rw [gatherArgs_slot actual,getElem!_pos rs i room] at bank
       rw [getElem?_pos rs i room]; exact bank
     refine ⟨i,⟨r,ss[i]!⟩,frame_get.mpr ⟨apart _ member,present,rfl⟩,actual,?_⟩
     cases slot

@@ -92,7 +92,7 @@ theorem tie.prepared {ins : List Nat} {i j : Nat} (key : ins[j]? = some i) (h : 
         actual[w.position]! = some (.byteView child) ∧ WindowSlice s w v child) :
     actual[j]? = some (some a.encode) := by
   by_cases direct : plain ws j
-  · rw [(prepare_plain ran direct).1,List.getElem?_toArray,List.getElem?_map,key]
+  · rw [prepare_actual ran direct key]
     exact congrArg some (occupied (h.1 direct))
   simp [plain] at direct
   obtain ⟨w,mem,eq⟩ := direct
