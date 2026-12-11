@@ -11,48 +11,63 @@ private abbrev Facts := List (Nat × Location)
 
 private def meet (a b : Facts) : Facts := a.filter fun (i,loc) => b.lookup i == some loc
 
-private def written (op : Op) : List Nat :=
-  op.foldOperands [] (fun xs role i => match role with
+/-- A bank cleanup also invalidates places outside the explicit operands. -/
+private def writes? (kept : InputPlan) : Op → Option (List Nat)
+  | .bank .cleanup => none
+  | .call name _ args _ => some (kept.writes name args)
+  | op => some <| op.foldOperands [] (fun xs role i => match role with
     | .write | .update | .take | .clear => i :: xs
     | _ => xs) (fun xs _ => xs)
 
-private structure Transfer where
-  writes : List Nat := []
-  /-- A field projection extends its parent's path when the parent is known. -/
-  borrow : Option (Nat × Location) := none
-  clearAll : Bool := false
+private inductive Transfer where
+  | forget (writes : List Nat)
+  | borrow (dst : Nat) (loc : Location)
+  | clear
   deriving Inhabited
 
-private def transfer (kept : InputPlan) (op : Op) : Transfer := match op with
-  | .borrow dst src path => ⟨[dst],some (dst,⟨src,path⟩),false⟩
-  | .call name _ args _ => {writes := kept.writes name args}
-  | .bank .cleanup => {clearAll := true}
-  | _ => {writes := written op}
+private def Transfer.ofWrites (tracked : Array Bool) : Option (List Nat) → Transfer
+  | none => .clear
+  | some ids => .forget (ids.filter (tracked[·]!))
+
+private def transfer (kept : InputPlan) (tracked : Array Bool) : Instr → Transfer
+  | .step (.borrow dst src path) .. => .borrow dst ⟨src,path⟩
+  | .step op .. => Transfer.ofWrites tracked (writes? kept op)
+  | _ => .forget []
 
 private def retained (writes : List Nat) (facts : Facts) :=
   facts.filter fun (i,loc) => !writes.contains i && !writes.contains loc.base
 
-/-- Wide releases and calls can invalidate many outstanding places. -/
-private def indexed (writes : List Nat) (facts : Facts) :=
-  if (writes.drop 3).isEmpty || (facts.drop 3).isEmpty then retained writes facts else
-    let slots := Std.HashSet.ofList writes
-    facts.filter fun (i,loc) => !slots.contains i && !slots.contains loc.base
+/-- A single write compares homes directly. Index wide calls and releases. -/
+private def indexed (writes : List Nat) (facts : Facts) : Facts := match writes with
+  | [] => facts
+  | [slot] => facts.filter fun (i,loc) => i != slot && loc.base != slot
+  | _ =>
+    if (writes.drop 3).isEmpty || (facts.drop 3).isEmpty then retained writes facts else
+      let slots := Std.HashSet.ofList writes
+      facts.filter fun (i,loc) => !slots.contains i && !slots.contains loc.base
 
 @[csimp] private theorem retained_eq : retained = indexed := by
   funext writes facts
   unfold indexed
   split
-  · rfl
-  · simp only [retained, Std.HashSet.contains_ofList]
+  · simp [retained]
+  · unfold retained
+    congr 1
+    funext ⟨i,loc⟩
+    apply Bool.eq_iff_iff.mpr
+    simp
+  · split
+    · rfl
+    · simp only [retained, Std.HashSet.contains_ofList]
 
-private def Transfer.apply (t : Transfer) (facts : Facts) : Facts := Id.run do
-  if t.clearAll then return []
-  let out := if t.writes.isEmpty then facts else retained t.writes facts
-  let some (dst,loc) := t.borrow | return out
-  if loc.path.indirect then
-    if let some parent := facts.lookup loc.base then
-      return (dst,parent.extend loc.path.fieldsRev) :: out
-  return (dst,loc) :: out
+private def Transfer.apply (t : Transfer) (facts : Facts) : Facts :=
+  match t with
+  | .clear => []
+  | .forget writes => retained writes facts
+  | .borrow dst loc =>
+    let parent := if loc.path.indirect then facts.lookup loc.base else none
+    let loc := parent.elim loc (·.extend loc.path.fieldsRev)
+    (dst,loc) :: retained [dst] facts
 
 /-- An ordinary call can replace actuals on either exit. A failed
     window preflight made no call. -/
@@ -63,9 +78,13 @@ private def Transfer.send (t : Transfer) (before : Facts) (call : Bool)
 
 private def origins (p : CheckedProc) (kept : InputPlan) : Option (Array (Option Facts)) := do
   guard <| p.code.any fun i => i matches .step (.borrow ..) ..
-  let transfers := p.code.map fun i => match i with
-    | .step op .. => transfer kept op
-    | _ => {}
+  -- Every place fact names a loan and a base from a borrow. Ordinary
+  -- scalar assignments to unrelated slots preserve all such facts.
+  let tracked := p.code.foldl (init := Array.replicate p.graph.fixedInputs.size false) fun slots ins =>
+    match ins with
+    | .step (.borrow dst src _) .. => (slots.set! dst true).set! src true
+    | _ => slots
+  let transfers := p.code.map (transfer kept tracked)
   Vive.Analysis.forward p.code.size [] meet fun pc before =>
     let ins := p.code[pc]!
     transfers[pc]!.send before (ins matches .step (.call ..) ..) (SSA.successors ins)
@@ -257,9 +276,8 @@ private def capturedFields (p : CheckedProc) (kept : InputPlan) (stable : Nat �
   let mut writes := Array.replicate slots.get.size 0
   for ins in p.code do
     let .step op .. := ins | continue
-    let t := transfer kept op
-    if t.clearAll then return #[]
-    for i in t.writes do writes := writes.modify i (· + 1)
+    let some changed := writes? kept op | return #[]
+    for i in changed do writes := writes.modify i (· + 1)
   return copies.filter fun (_,i) => writes[i]! == 1
 
 def lower (p : CheckedProc) (kept : InputPlan) (summary : String → CallSummary)
