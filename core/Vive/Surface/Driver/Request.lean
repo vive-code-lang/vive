@@ -158,10 +158,8 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
   let opts ← loadOptions r
   let path' := FilePath.mk path
   let supplied := opts.source <|> opts.files[path]? <|> (path'.fileName.bind (opts.files[·]?))
-  let path ← if op == "signature" && supplied.isNone then do
-    let std ← ModuleGraph.bundledFile path path' opts.files
-    pure (std.getD path').toString
-  else pure path
+  let path ← if supplied.isNone then FilePath.toString <$> ModuleGraph.entryPath path' opts.files else pure path
+  let supplied := supplied <|> opts.files[path]?
   let entry ← match supplied with
     | some text => pure (some text)
     | none => try pure (String.fromUTF8? (← Source.readRegularFile path)) catch _ => pure none
@@ -171,7 +169,7 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
     if Source.isPhysicalSource text then return ← FrameRequest.handle path text op r
   if op == "authoring-graph" then return ← authoring op r
   let standalone := (opts.features.getObjValAs? Bool "isolated_failure_scopes").toOption.getD false
-  let graph ← ModuleGraph.load path opts.source opts.files standalone (if supplied.isNone then entry else none)
+  let graph ← ModuleGraph.load path supplied opts.files standalone (if supplied.isNone then entry else none)
   if !graph.frames.isEmpty then
     let text := graph.modules[0]!.source
     if op == "signature" then

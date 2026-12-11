@@ -213,7 +213,26 @@ For a physical module, `api` includes the entry slots and both exit clauses
 of each public procedure and method. Equivalent grouped and individually
 typed slots contribute the same frame to the fingerprint.
 
-Omit `--entry` to see the procedures in `signatures` and any visible
+To inspect a library directly, use the spelling from the import. A
+local `std/search.vive` in the working directory takes precedence.
+With the bundled libraries, these commands select the value function
+over `Words` and the Core procedure over a `span`, respectively.
+
+<!-- vive:run -->
+```sh
+./vive signature std.search --entry lower
+./vive signature std/search.vive --entry lower_bound
+```
+
+`check`, `run` and `export` use the same lookup. For example, the
+bundled `bits_expand_msb8` returns `1` when only the high bit is set.
+
+<!-- vive:run -->
+```sh
+./vive run std/bit_unpack.vive bits_expand_msb8 128
+```
+
+Omit `--entry` from `signature` to see the procedures in `signatures` and any visible
 published input groups, declaration families and fragments in `templates`. You can
 query a library before instantiating anything.
 

@@ -198,6 +198,11 @@ count, a byte and a word on refusal. Each failure name denotes its own
 place, so `code:u8` leaves the type of `count` unchanged. Commas are optional
 after a type annotation.
 
+Inside parentheses you can write `fn mix(x:u8 y z:word=1)`. The byte
+is required. Both words default to one. A type, default, field selection
+or signature splice ends an input group. Keep a comma to end an untyped
+group or before `&role`. See the [integer decoder](../core/std/leb128_read.vive).
+
 ### Give success results a default
 
 Put related results in the final group of the signature. For example,
@@ -457,6 +462,10 @@ To pass a different step without writing `meter.counter.step`, use
 `if try invoke advance(.., step: 1)`. In a frame call to a visible
 procedure, put the overrides immediately after `..` in declaration
 order. You can rename an output on either exit the same way.
+When you supply the entire frame, you can omit `..` and name the
+trailing places. For `fn read(x:word) -> value:word ! code:word`,
+`if try read(x, value: n, code: reason)` binds `n` on success and
+`reason` on refusal.
 
 Use `if !try` when you want to handle refusal next to the call.
 For example, `if !try invoke advance(..) return 0` takes the early
@@ -542,6 +551,10 @@ In `install`, the slot type supplies `Counts`. A place later in the
 argument list or a typed result can supply the type too. Calls still
 evaluate their inputs from left to right. If a later expression refuses,
 the caller disposes of a fresh owner that has yet to transfer.
+
+When you specify type arguments, give the complete list in declaration
+order. For example, `map_init<word,word>(n)?` supplies both `K` and `V`.
+If the count is wrong, the diagnostic shows the expected parameter list.
 
 A consuming parameter can take a literal, an arithmetic result or
 an indexed read directly. Passing `rows[i]` reads a copy and transfers
@@ -683,6 +696,13 @@ For a single local, use `x := expression` to infer its type or
 `x:T := expression` to supply it. For example, `weight:f64 := 16`
 initializes a floating-point local. `let weight:f64 = 16` does the
 same thing. Put a jump label on its own line before a fresh binding.
+
+To start several locals with the same value, group their names before
+the type. `left right:u8 := sample(edit pos)?` calls `sample` once and
+copies its result. You can also write `let left right:u8 = sample(edit pos)?`.
+To update both later, write `left = right = sample(edit pos)?`. If the
+call refuses, both places keep their old values. Edits to `pos` still
+take effect. A value shared this way must permit copying.
 
 Use `:=` to introduce several locals with different types in one scope.
 A single call can supply all the results. Initializers can still use the
@@ -927,9 +947,17 @@ variant Token = End | Letter byte:u8
 
 fn letter(n:word): Token
   return Letter(n)?
+
+fn code(take token:Token): word
+  match token
+    End => return 256
+    Letter(..) => return word(byte)
 ```
 
 `letter(255)` produces `Letter(255)`. `letter(256)` refuses.
+In a match, `Letter(..)` binds `byte` by its declared name for this arm.
+For a larger case, `Data(first, .., last)` renames the two ends and
+keeps the declared names in between.
 
 ### Borrow or copy record fields
 
@@ -1833,7 +1861,9 @@ Use a named row to read one of its columns. For example,
 `::Scan.cost`. Opening the members with `codes: IOAction::*` also
 allows `Scan.cost`. For a computed row, write `IOAction.cost[index]`.
 The index is evaluated once. A local place called `IOAction` takes
-precedence. You can still name the generated table `IOAction_cost`.
+precedence. The qualified member `IOAction::Scan.cost` always reads
+the declared cost. To index a local place called `IOAction_cost`, write
+`IOAction_cost[IOAction::Scan]`.
 
 `Poll` and `Check` take the default mode and have distinct row
 numbers 0 and 1. `Scan` overrides `mode` in its declared position.
@@ -2020,7 +2050,8 @@ for each declared field. Use `(field, index)` for the zero-based position.
 Each copy is checked against the actual field type.
 
 For numbered names, `static for i in ..4` binds `i` to 0, 1, 2 and
-3. Write `w{i}` to select `w0` through `w3` in order. For the next
+3. Write `w{i}` to select `w0` through `w3` in order. Use `1..4`
+to start at `w1`. The upper bound is always exclusive. For the next
 word in a ring, use `w{(i + 1) % 4}`. Without a name, `{(4 * i)}`
 supplies a constant byte offset. Start the calculation with `{(` and
 use literals, static bindings or a selected code family’s length.
@@ -2315,6 +2346,8 @@ See the [signed samples and byte flags](../core/tests/integration/packages/recor
 Use `==` or `!=` on two byte ranges, including quoted byte literals.
 For example, `guard data[..4] == "RIFF"` checks a four-byte prefix.
 It refuses if the window is too short or any byte differs.
+To measure a literal or take its suffix, count decoded bytes.
+`"é.\0".len` is 4, and `"é.\0"[2..]` selects the dot and the zero byte.
 
 You can also compare typed integer windows. For example,
 use one function for different element widths.
@@ -3022,7 +3055,8 @@ A visible procedure or constructor of the same name takes precedence.
 A floating parameter can take a computed constant such as
 `static(7 / 2)`. Each whole or fractional decimal literal takes the
 parameter’s floating precision. The compiler rounds each step and passes
-the result, here 3.5, as a literal. See the [rounding
+the result, here 3.5, as a literal. Use `sqrt` and `fma` inside `static`
+to compute constants such as `static(sqrt(2))` in either policy. See the [rounding
 examples](../core/design/ieee/README.md).
 
 ## Parameter access and writeback
@@ -3368,8 +3402,8 @@ a caller's `..body` block also keep their original meaning. Inside
 `instructions`, a supplied block can use `static if`, `static for` and
 `static let`. An assembly fragment can select its `..body` at most once.
 
-The wildcard picks up bare `=` and `:=` targets, typed `name:T :=`
-bindings, `let` names, initialized
+The wildcard picks up bare `=` and `:=` targets, every name in a
+typed binding such as `a b:T := value`, the first group in a `let`, initialized
 `using` names, explicit `place name = root` aliases, loop binders and
 `static let` names. To keep an output available by its usual name, add
 a parameter such as `out=out`. A place only written by a call needs an

@@ -115,16 +115,16 @@ def staticFloat (t : Token) : Compile Bool := do
   unless (← callTarget t.text) == "static" do return false
   intrinsicAvailable "static"
 
-def floatIntrinsic? (name : String) : Compile (Option Nat) := do
-  let some arity := Source.floatIntrinsicArity? name | return none
-  return if ← intrinsicAvailable name then some arity else none
+def floatIntrinsic? (name : String) : Compile (Option Source.FloatIntrinsic) := do
+  let some op := Source.FloatIntrinsic.ofName? name | return none
+  return if ← intrinsicAvailable name then some op else none
 
 /-- A floating expression with no typed operand can use a peer's precision. -/
 def contextualFloat : Expr → Compile Bool
   | .name t => pure t.isDecimal
   | .call t ⟨args⟩ => do
     if ← staticFloat t then return true
-    if (Source.floatIntrinsicArity? t.text).isNone then return false
+    if (Source.FloatIntrinsic.ofName? t.text).isNone then return false
     unless (← floatIntrinsic? (← callTarget t.text)).isSome do return false
     for arg in args do
       unless (decimalAtom? arg).isSome || (← contextualFloat arg) do return false
@@ -173,7 +173,7 @@ def bitField? (typeOf : Expr → Compile String) (e : Expr) : Compile (Option (S
 
 def indexedTable? (base : Expr) : Compile (Option TableRead) := do
   let some (root,field) := tableBase? base | return none
-  if (← nameType root.text).isSome then return none
+  if !root.isColumn && (← nameType root.text).isSome then return none
   let st ← get
   match st.codes.indexedTable? (fun k => st.tables[k]?) root field with
   | .error msg => problem root msg

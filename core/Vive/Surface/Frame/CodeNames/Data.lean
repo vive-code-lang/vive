@@ -65,7 +65,9 @@ def Codes.column? (codes : Codes) (name : String) : Except String (Option TableK
   | _ => throw s!"ambiguous byte column '{name}'. Write Family.column[index]"
 
 def tableBase? : Expr → Option (Token × Option String)
-  | .name t => some (t,none)
+  | .name t =>
+    if let .column col := t.role then some ({t with text := col.family},some col.field)
+    else some (t,none)
   | .field (.name t) field => some (t,some field.text)
   | _ => none
 
@@ -94,8 +96,9 @@ def Codes.indexedTable? (codes : Codes) (known : String → Option TableKind)
     let some kind := known target.text | return none
     if kind matches .bytes _ then return none
     return some {target,kind}
-  let key := group.family ++ "." ++ field
-  let target := {root with text := group.family ++ "_" ++ field}
+  let col : ColumnName := ⟨group.family,field⟩
+  let key := col.qualified
+  let target := {root with text := col.table}
   if let some kind := known key then return some {target,kind}
   let some kind ← group.columnKind? target.text | throw s!"unknown column '{field}' in code family '{root.text}'"
   return some {target,kind,cache? := some key}

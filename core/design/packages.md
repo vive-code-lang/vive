@@ -307,6 +307,11 @@ If either implementation can run workers in parallel, put `!{spawn}` after
 the result type in the shared declaration. The [package checker](../Vive/Compiler/Package/Load.lean)
 reads that effect from the worker ABI, even when the body is reused.
 
+Use the short module name or its package-qualified spelling, such as
+`import packets.packet as p`. File and package imports share one set of qualifiers.
+If two imports use the same qualifier for different paths, give them
+distinct aliases and qualify each call with the one you intend.
+
 In a physical file, `import` and `implements` can also be members of a code family. The package loader leaves those rows intact and ignores declarations inside multiline Surface comments.
 
 By default a returned `Result.Err` travels on the success continuation as a tag and payload. The packet interface explicitly maps the two Core exits of `read` to constructors.
@@ -687,9 +692,10 @@ eight. Both loops expand in declaration order. A literal list such as
 `[Red, Blue]` selects a subset. Use braces to insert part of a name,
 as in `Color::Dark{name}`.
 
-Use `static for i in ..4` to bind the decimal ordinals 0, 1, 2
-and 3. The limit is a nonnegative integer literal. `..0` emits no
-rows. The same source works in `static expand` inside a procedure.
+Use `static for i in ..4` to select 0, 1, 2 and 3, or `1..4` to
+start at 1. The bounds must be nonnegative integer literals after
+substitution. A start at or above the limit emits no rows. The same
+selection works in `static expand` inside a procedure.
 
 To bind several names, give each row one cell per name. A comma
 separates rows, and the opening bracket can end the first line.

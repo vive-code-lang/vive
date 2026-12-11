@@ -17,9 +17,16 @@ end Vive.IEEE.Binary
 
 namespace Vive.Source
 
-def floatIntrinsicArity? : String → Option Nat
-  | "sqrt" => some 1
-  | "fma" => some 3
+inductive FloatIntrinsic where
+  | sqrt | fma
+
+def FloatIntrinsic.ofName? : String → Option FloatIntrinsic
+  | "sqrt" => some .sqrt
+  | "fma" => some .fma
   | _ => none
+
+def FloatIntrinsic.arity : FloatIntrinsic → Nat
+  | .sqrt => 1
+  | .fma => 3
 
 end Vive.Source

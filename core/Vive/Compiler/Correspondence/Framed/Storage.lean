@@ -208,8 +208,7 @@ private def readSnapshot (edits : Expr → Bool) (site : Site) (src : Expr) (sel
       else discard <| projection src (some item)
     else
       discard <| (selector.element?.getD selector.toInput).eval (some item)
-    let wire := Expr.field (.name (src.site.token item)) (site.token fmt.raw)
-    withPackedPlace wire false fun root op => do
+    withPackedSource (.name (src.site.token item)) false fun root op => do
       effect site op [bits,root,← position,fmt.raw] .propagate
     effect site "clear" [item]
 
