@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.NameIndex
+import Vive.Source.Signature.ResultTypes
 import Vive.Frontend.Capabilities
 import Vive.Core.Aliases
 import Vive.Core.Check.CallAccess
@@ -33,12 +33,15 @@ def slot (resolve : Resolve) (params : List String) (location token : String) : 
   let (name, vacant) ← SourceSlots.storageSlotName raw
   slotType resolve params location name spelling (!vacant)
 
-def argument (resolve : Resolve) (params : List String) (loc : String)
-    (signature : Source.Signature) (edits : Std.HashSet String) (formal : Source.Formal) : Result Slot := do
-  let type := formal.type <|> signature.resultType formal.name
-  let spelling := type.getD "word"
+@[inline] def argument (resolve : Resolve) (params : List String) (loc : String)
+    (typeOf : Source.Formal → Option String) (edits : Std.HashSet String) (formal : Source.Formal) : Result Slot := do
+  let spelling := (typeOf formal).getD "word"
   let binding := if edits.contains formal.name then some (FormalBinding.edit formal.name) else none
   return {(← slotType resolve params loc formal.name spelling formal.live) with brand := formal.brand, binding}
+
+def arguments (resolve : Resolve) (params : List String) (loc : String)
+    (signature : Source.Signature) (edits : Std.HashSet String) : Result (List Slot) :=
+  signature.withTypes fun typeOf => signature.formals.mapM (argument resolve params loc typeOf edits)
 
 def exitSlot (token : String) : Result (String × Option String) :=
   match token.splitOn ":" with
@@ -145,7 +148,7 @@ def read (resolve : Resolve) (imports : List Vive.Std.Library) (loc origin name 
   let declaration ← declaredProc name
   let params := declaration.params
   let edits := Std.HashSet.ofList ((signature.logical.map (·.edits)).getD [])
-  let args ← signature.formals.mapM (argument resolve params loc signature edits)
+  let args ← arguments resolve params loc signature edits
   let find ← byName args
   checkDefaults signature find
   let yes ← exitNames resolve params find signature.entry signature.ok

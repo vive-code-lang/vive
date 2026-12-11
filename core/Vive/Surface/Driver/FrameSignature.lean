@@ -86,7 +86,7 @@ private def shownOrigins (scope : Callables) (target : String) (c : Callable) : 
   if c.frame.logical.isNone then return c
   let d := if target.contains '<' then (scope.find? (Source.Targets.name target)).getD c else c
   let .ok aliases := scope.aliasScope.elim (pure {}) (·.get) | return c
-  let .ok args := d.frame.formals.mapM (Frontend.Header.argument aliases.resolve d.typeParams "" d.frame {}) | return c
+  let .ok args := Frontend.Header.arguments aliases.resolve d.typeParams "" d.frame {} | return c
   let inferred := inferredLoanTypes c.frame (Frontend.Header.resultOrigins d.frame args)
   if inferred.isEmpty then return c
   let types := Std.HashMap.ofList (inferred.map fun (f,t) => (f.name,t))

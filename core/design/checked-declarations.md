@@ -101,6 +101,15 @@ This keeps a wide signature from searching both name lists per slot.
 The [lookup proof](../Vive/Core/IR/Declarations.lean) equates each bit
 with membership in the authored list.
 
+For the physical slot's type, the
+[signature reader](../Vive/Source/Signature/ResultTypes.lean) gives an
+explicit input type precedence. For a bare slot it looks for the first
+non-vacant type annotation on that name, searching `ok` before `err`.
+Layout inference and header checking share this rule. Signature display
+also uses the header reader to infer loan origins.
+When several slots need a lookup, the reader indexes the annotations once
+per pass. Lean proves that the index preserves the direct search result.
+
 When a call expands a field group, each argument still names one slot.
 The [binder](../Vive/Core/Check/Elaboration/Calls.lean) shares a
 [name index](../Vive/Core/Check/SlotNames.lean) across calls in a procedure.
@@ -130,6 +139,15 @@ pairwise compatible in source order. `checkWindowArgs_iff` additionally
 requires each actual slot to satisfy its formal type.
 `conflict_sorted` shows that skipping the sort when starts are already in
 order preserves the result of the full, stable sort and sweep.
+
+On refusal, the checker scans the operands in both directions by window
+start. Each sweep can identify one participant in a conflicting pair.
+The checker takes the earliest participant in source order and looks
+for its first incompatible successor. The
+[diagnostic proof](../Vive/Core/Check/CallTyping/WindowDiagnostics.lean)
+establishes `firstConflict_eq`, which equates this result with searching
+each operand's successors in source order. `firstConflict_none_iff`
+shows that every refused sweep has a witness.
 
 A scoped position also needs its original descriptor. For multiple windows,
 the checker indexes projected formal names only if the callee has a
