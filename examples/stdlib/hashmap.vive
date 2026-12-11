@@ -28,23 +28,19 @@ exercise(edit map:h.Map) -> Report {
 }
 
 pub run() -> Report {
-  match h.init(6) {
-    Err(_) => return InitRefused();
-    Ok(map) => {
-      report := exercise(map);
-      // Each arm receives the owner it must release.
-      match h.into_iter(map) {
-        Err(rejected) => {
-          _ := h.release(rejected);
-        }
-        Ok(into) => {
-          length := h.into_len(into);
-          _ := h.release_into(into);
-          Ok(size) := length else return Unexpected();
-          if size != 1 return Unexpected();
-        }
-      }
-      return report;
+  Ok(map) := h.init(6) else return InitRefused();
+  report := exercise(map);
+  // Each arm receives the owner it must release.
+  match h.into_iter(map) {
+    Err(rejected) => {
+      _ := h.release(rejected);
+    }
+    Ok(into) => {
+      length := h.into_len(into);
+      _ := h.release_into(into);
+      Ok(size) := length else return Unexpected();
+      if size != 1 return Unexpected();
     }
   }
+  return report;
 }

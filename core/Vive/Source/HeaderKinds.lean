@@ -11,7 +11,7 @@ def publicImport (row : Substring) : Bool :=
   (RowHead.after? row "pub").any fun tail => startsWord tail "import" || startsWord tail "imports"
 
 def fileGroupDirective (row : Substring) : Bool :=
-  startsWord row "imports" || publicImport row
+  startsWord row "imports" || startsWord row "providers" || publicImport row
 
 def Bodies.isPlaceDeclaration (s : Substring) :=
   RowHead.begins s ["defaults"] || RowHead.begins s ["places"] || (s.dropPrefix? "places:".toSubstring).isSome

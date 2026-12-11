@@ -2,7 +2,6 @@
 import Vive.Core.Result.Attach
 import Vive.Compiler.ValueABI
 import Vive.Compiler.ValueABI.Results.Sources
-import Vive.Compiler.Load
 import Vive.Compiler.Correspondence.Sources.Files
 import Vive.Core.Native
 import ViveProofs.ABI.Tuple.Publication
@@ -76,8 +75,9 @@ structure File (files : Vive.Source.Files) (r : Request) where
   certificate : Certificate body input r
 
 def certify (files : Vive.Source.Files) (r : Request) : Result (File files r) := do
-  let ⟨input, loaded⟩ ← Result.attach (Vive.Compiler.fromFiles files)
-  match member : fileCatalog files input r.name with
+  let src := FileSource.of files
+  let ⟨input,loaded⟩ ← Result.attach src.check
+  match member : src.catalog input r.name with
   | .ok (some (.value body)) =>
     return ⟨input,loaded,body,member, ← check body input r⟩
   | .error e => throw e

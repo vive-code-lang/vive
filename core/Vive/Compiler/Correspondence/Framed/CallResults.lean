@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.CallInputs
+import Vive.Compiler.Correspondence.Framed.ChildForward
 import Vive.Surface.Frame.CallRole
 
 /-! Calls have one ordered physical frame and two publication plans.
@@ -209,6 +210,9 @@ private def CallFrame.accepted (cs : CallFrame) (site : Site) : Read CallOutputs
 def Callee.symbol (callee : Callee) (ctx : Context) :=
   (ctx.localCalls[callee.target.text]?).elim callee.target.text (·.target)
 
+def Callee.workerSignature (c : Callee) (ctx : Context) :=
+  ChildForward.signature ctx.source (c.symbol ctx)
+
 def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Destination))
     (expected : Option String := none) (edge : Option Core.Check.Continuation := none) : Read (List String) := do
   let declared := (← get).newlyDeclared
@@ -219,7 +223,9 @@ def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Dest
   unless results.names = callee.signature.successResults.map (·.name) ∧
       CallOutputs.roles span.failure? = failureRoles callee.signature results dest.isSome do
     throw "logical call result arity"
-  let plan := InvocationPlan.mk callee.written (callee.symbol (← read)) frame.signature.frame supplied.val results span.failure? span.span.1 span.span.2
+  let ctx ← read
+  let plan := InvocationPlan.mk callee.written (callee.symbol ctx) (callee.workerSignature ctx frame.signature.frame)
+    supplied.val results span.failure? span.span.1 span.span.2
   modify fun s => {s with program := {s.program with calls := s.program.calls.push plan}}
   return results.results
 

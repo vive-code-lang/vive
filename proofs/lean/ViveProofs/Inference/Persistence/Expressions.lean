@@ -11,6 +11,7 @@ open Vive.Surface Vive.Surface.Elaboration
 
 local instance : Expressions.Steps Building := by
   constructor
+  case defaultType => intros; exact Building.mk (Progress.fixed rfl rfl rfl rfl) rfl
   case branches => intro α; exact branches_keep
   case generate => exact generate_keeps
   all_goals intros

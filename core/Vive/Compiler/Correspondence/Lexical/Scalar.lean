@@ -213,26 +213,30 @@ private def checkedRead (types : Surface.TypeEnv) (fn : Surface.CheckedFunction)
   let some ty := (fn.exprs[site.key]?).bind Surface.ExprInfo.conversion? | return raw
   return .cast false (← Domain.read types ty) raw
 
-/-- A wrapped calculation discards high bits and restores the signed
-    representation. Shift counts are independent of the data signedness. -/
-private def fixedWrap? (rep : Core.IntRep) (op : Surface.IntegerOp)
+/-- Keep the low data bits and restore the sign of a signed integer. -/
+def Scalar.lowBits (rep : Core.IntRep) (x : Scalar) : Scalar :=
+  if rep.width == .u64 then x
+  else if rep.signed then .wordOp (.ashr rep.width) x (.lit 0)
+  else .wordOp .band x (.lit rep.upper.toNat.toUInt64)
+
+def Scalar.maskedCount (rep : Core.IntRep) (k : Scalar) : Scalar :=
+  if rep.width == .u64 then k
+  else .wordOp .band k (.lit (rep.bits-1).toUInt64)
+
+/-- Signed and narrow data use their own width. The unsigned word already
+    has wrapping operators in the ordinary word interpretation. -/
+def Scalar.fixedWrap? (rep : Core.IntRep) (op : Surface.IntegerOp)
     (lhs rhs : Scalar) : Option Scalar := do
   if !op.wraps || (!rep.signed && rep.width == .u64) then none
-  let mask := Scalar.lit rep.upper.toNat.toUInt64
-  let reduce := fun x =>
-    if rep.width == .u64 then x
-    else if rep.signed then Scalar.wordOp (.ashr rep.width) x (.lit 0)
-    else .wordOp .band x mask
-  let count := if rep.width == .u64 then rhs
-    else Scalar.wordOp .band rhs (.lit (rep.bits-1).toUInt64)
+  let reduce := Scalar.lowBits rep
   match op with
   | .wrapAdd => return reduce (.wordOp .add lhs rhs)
   | .wrapSub => return reduce (.wordOp .sub lhs rhs)
   | .wrapMul => return reduce (.wordOp .mul lhs rhs)
-  | .wrapShiftL => return reduce (.wordOp .shl lhs count)
+  | .wrapShiftL => return reduce (.wordOp .shl lhs (Scalar.maskedCount rep rhs))
   | .wrapShiftR =>
     if rep.signed then return .wordOp (.ashr rep.width) lhs rhs
-    return .wordOp .shr (reduce lhs) count
+    return .wordOp .shr (reduce lhs) (Scalar.maskedCount rep rhs)
   | _ => none
 
 def Pattern.choose (p : Pattern) (yes no : Scalar) : Scalar :=
@@ -279,7 +283,7 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
     let d ← Domain.read types ty
     if let some rep := types.integerRep? ty then
       if let some operator := Surface.IntegerOp.parse? op.text then
-        if let some value := fixedWrap? rep operator lhs rhs then return .restrict d value
+        if let some value := Scalar.fixedWrap? rep operator lhs rhs then return .restrict d value
         if (operator matches .shiftL | .shiftR) && rep.bits < 64 then
           rhs := .restrict (.atom ⟨0,(rep.bits-1).toUInt64,false⟩) rhs
     return .restrict d (.binary op.text lhs rhs d.signed)

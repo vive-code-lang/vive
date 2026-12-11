@@ -2,7 +2,7 @@
 import ViveProofs.Typing.Producer.Protocol.Callback.Lowered
 import Vive.Core.Check.Visibility
 import Vive.Core.Check.Permissions
-import Vive.Compiler.Load
+import Vive.Compiler.Check
 
 /-! Lexical checking preserves callback ownership, fresh external headers and the visibility of explicit faults. -/
 namespace ViveProofs.Typing.Producer.Protocol

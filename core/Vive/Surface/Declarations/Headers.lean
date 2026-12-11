@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Intrinsic
+import Vive.Surface.Syntax.Bounds
 import Vive.Surface.Syntax.Declarations
 import Vive.Surface.Syntax.Lists
 
@@ -9,14 +9,17 @@ import Vive.Surface.Syntax.Lists
 namespace Vive.Surface.Parser
 open scoped Pass.Recursion
 
+def wholeInterval? (name next : Token) : Option Core.IntRep :=
+  if next.text == "." then none else Intrinsic.integer? name.text
+
 def parseDomain (n : Token) : Parse DeclValue := do
   expect "="
-  if let some rep := Intrinsic.integer? (← peek).text then
+  if let some bounds := wholeInterval? (← peek) (← peekAt 1) then
     discard take
     expect ";"
-    return .domain rep.lower rep.upper
-  let low ← signedNumber
-  let high ← if ← accept ".." then signedNumber else pure low
+    return .domain bounds.lower bounds.upper
+  let low ← declaredInteger
+  let high ← if ← accept ".." then declaredInteger else pure low
   expect ";"
   if low > high then parseError n "S_DOMAIN" "domain lower bound exceeds upper bound"
   if (low < 0 && (low < -(2^63) || high >= 2^63)) || high >= 2^64 then

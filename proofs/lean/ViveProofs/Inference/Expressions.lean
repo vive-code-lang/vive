@@ -17,6 +17,7 @@ class Steps (r : Problem → Problem → Prop) : Prop where
   known : ∀ s v msg, Relates r (Elaboration.known s v msg)
   combine : ∀ s a b, Relates r (Elaboration.combine s a b)
   unify : ∀ s a b, Relates r (Elaboration.unify s a b)
+  defaultType : ∀ q site v ty, r q {q with defaults := q.defaults.push (q.path,site,v,ty)}
   specify : ∀ s v ty, Relates r (Elaboration.specify s v ty)
   require : ∀ c, Relates r (Elaboration.require c)
   lookup : ∀ t, Relates r (Elaboration.lookup t)
@@ -137,6 +138,7 @@ private theorem readers :
       | with_reducible apply Steps.branches
       | flow_step Relates.bind
   all_goals first
+    | apply Steps.defaultType (r := r)
     | exact arm _ _ (by assumption)
     | solve_by_elim only [*]
 

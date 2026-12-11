@@ -51,12 +51,18 @@ fn caller(value) -> a b c
 signature X x
 signature Y y
 struct Triple x y:word fee:word=3
-private fn score(..one:X, ..two:Y, fee=5) => one.x + two.y + fee
+private fn score(..one:X, ..two:Y, fee=5, scale=1) => one.x + two.y + fee * scale
 fn caller ..left:X ..right:Y fee -> a b c
-  row := Triple(..left, ..right)
-  return row.fee, score(..left, ..right)?, score(..left, ..right, y: 11)?
+  if fee
+    row := Triple(..left, ..right)
+    return row.fee, score(..left, ..right)?, score(..left, ..right, y: 11)?
+  picked := Triple(..left, ..right, fee: 7)
+  first := score(..left, ..right, 6, scale: 2)?
+  last := score(..left, ..right, two.y: 11, scale: picked.fee)?
+  return picked.fee, first, last
 """, [WORD, WORD, WORD])
         assert observe(fn, 4, 5, 100) == (3, 14, 20)
+        assert observe(fn, 4, 5, 0) == (7, 21, 50)
         self.check_framed()
 
     def test_field_initializers(self):
@@ -145,8 +151,9 @@ fn caller(n:word) -> value a b:word
         fn = self.export("""variant Maybe<T> = Empty | Some value:T derive copy forget
 struct Receiver base:word
 sealed variant Held anchored Receiver = Present field:ref<word>
-type View = Held
-private fn hold(p:&Receiver) -> item:View@p
+type View<T> = Held
+private fn hold(p:&Receiver) -> item:View<word>@p
+  if p.base return View.Present(&p.base)
   return Held.Present(&p.base)
 private fn Empty(self:&Receiver) -> n:word
   return self.base
@@ -159,7 +166,19 @@ fn caller(n:word) -> x y z:word
       return Maybe.Empty()? +% 3, y, 0
 """, [WORD])
         assert observe(fn, 4) == (7, 4, 0)
+        assert observe(fn, 0) == (3, 0, 0)
         self.check_framed()
+
+    def test_imported_case_errors(self):
+        (self.work / "model.vive").write_text("module model;\npub variant Item<T> { Empty, Value(v:T) }\n")
+        for binding, reason in [
+            ("item := db.Item.Missing()", "unknown db.Item alternative 'Missing'"),
+            ("item := db.Item.Empty()", "cannot infer 'T' for 'db.Item'"),
+            ("item := db.Item.Value(1, 2)", "'db.Item.Value' expects 1 field"),
+            ("item:db.Item<word> := Value(1, 2)", "'Value' expects 1 field"),
+        ]:
+            self.source.write_text(f"import model as db\nfn caller():word\n  {binding}\n  return item.tag\n")
+            self.assert_rejected([VIVE, "check", self.source], reason)
 
     def test_inferred_record(self):
         source = """struct Pair<T> left right:T

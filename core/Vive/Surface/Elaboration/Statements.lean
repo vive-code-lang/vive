@@ -127,9 +127,13 @@ def outcome (e : Expr) : Solve Ty := do
   | .patternBind tag names e otherwise =>
     let ty ← outcome e
     let env := (← get).env
-    if (Ownership.coreType? env ty).isSome || env.hasResident ty then
-      atSite tag.toSite "S_RESOURCE" "scalar pattern bindings cannot discard resource alternatives"
-    if (env.alternatives ty).size < 2 then atSite tag.toSite "S_MATCH" "refutable pattern bindings require at least two alternatives"
+    let cases := env.alternatives ty
+    if env.hasResident ty then
+      atSite tag.toSite "S_RESOURCE" "a borrowed resident requires a lexical match arm"
+    if env.isLinear ty then
+      if let some (name,_) := cases.find? (fun arm => arm.1 != tag.text && arm.2.any env.isLinear) then
+        atSite tag.toSite "S_RESOURCE" s!"use match to handle the owner in '{name}'"
+    if cases.size < 2 then atSite tag.toSite "S_MATCH" "refutable pattern bindings require at least two alternatives"
     let pending := (← get).pending
     unless ← nested (block otherwise (by simp; omega)) do atSite tag.toSite "S_CONTROL" "pattern binding else must return, break or continue on every path"
     modify fun q => {q with pending}

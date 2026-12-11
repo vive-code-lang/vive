@@ -37,20 +37,16 @@ resource FindWord;
 find_word(view vec:Vector,index:Count)->Result[FindWord,Empty] = vector_get[word];
 
 pub find(view vec:Vector,key:Value)->Search {
-  match len(vec) {
-    Err(_) => return ReadRefused();
-    Ok(length) => {
-      index:Count := 0;
-      while index<length {
-        match find_word(vec,index) {
-          Err(_) => return ReadRefused();
-          Ok(resident) => { if resident.value==key { return Found(index); } }
-        }
-        index += 1;
-      }
-      return Missing();
+  Ok(length) := len(vec) else return ReadRefused();
+  index := 0;
+  while index<length {
+    match find_word(vec,index) {
+      Err(_) => return ReadRefused();
+      Ok(resident) => { if resident.value==key return Found(index); }
     }
+    index++;
   }
+  return Missing();
 }
 
 pub replace(edit vec:Vector,index:Count,item:Value)->Result[Value,Empty] = vector_replace_word;
