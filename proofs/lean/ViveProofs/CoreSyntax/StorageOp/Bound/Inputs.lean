@@ -6,7 +6,6 @@ import Vive.Core.ValueInputs.Origin
     and relocate source labels while keeping their formal profile. -/
 namespace ViveProofs.CoreSyntax.StorageOp.Bound
 open Vive.Core Prepared
-open Result (bind_ok forIn_inv)
 
 private theorem stages (h : Ready d) (run : StagedResults.expand d = .ok q) : Ready q := by
   cases StagedResults.origin run with
@@ -26,18 +25,13 @@ private theorem stages (h : Ready d) (run : StagedResults.expand d = .ok q) : Re
     exact src.slots.args _ (members k)
 
 private theorem copies (h : Ready d) (run : ValueInputs.copyInputs d ns = .ok q) : Ready q := by
-  obtain ⟨⟨cs,init⟩,loop,run⟩ := bind_ok run
-  cases run
-  have fresh : Inventory cs.toList := by
-    apply forIn_inv loop (fun x => Inventory x.1.toList) (by simp [Inventory])
-    intro n _ state _ old ok
-    split at ok <;> try contradiction
-    split at ok <;> try contradiction
-    cases ok
-    apply Inventory.push old
+  obtain ⟨args,_,_,rfl⟩ := ValueInputs.copy_origin run
+  have fresh : Inventory (args.map ValueInputs.localCopy) := by
+    intro s mem
+    obtain ⟨_,_,rfl⟩ := List.mem_map.mp mem
     right; reserved_word "(value"
   exact ⟨⟨h.context.slots.args.append (h.context.slots.locals.append fresh),h.context.bindings,
-    Addresses.move h.context.labels (fun i => i + init.size)⟩,h.regular,h.flat,h.scalar⟩
+    Addresses.move h.context.labels (fun i => i + ns.length)⟩,h.regular,h.flat,h.scalar⟩
 
 theorem values (h : Ready d) (run : ValueInputs.expand d = .ok q) : Ready q := by
   obtain ⟨_,stage,more⟩ := ValueInputs.expansion run

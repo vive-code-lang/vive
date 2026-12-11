@@ -30,17 +30,7 @@ private theorem unstaged (ok : Issuable d) (run : StagedResults.expand d = .ok o
   simp [Ground,heads] at words
 
 theorem copied (ok : Issuable d) (run : copyInputs d keys = .ok out) : Issuable out := by
-  obtain ⟨⟨copies,init⟩,loop,done⟩ := bind_ok run
-  have intro_ := forIn_inv loop (fun v => ∀ r ∈ v.2, Fresh r) (by simp) (by
-    rintro name _ ⟨ls,lines⟩ _ before step
-    split at step <;> try contradiction
-    split at step <;> try contradiction
-    cases step
-    intro l mem
-    rcases Array.mem_push.mp mem with hit|rfl
-    · exact before _ hit
-    · simp [Fresh,Line.words,Vive.Source.Instruction.words,heads])
-  cases done
+  obtain ⟨_,_,_,rfl⟩ := copy_origin run
   refine ⟨ok.1,?_⟩
   rcases ok.2 with native|ordinary
   · exact .inl native
@@ -50,21 +40,19 @@ theorem copied (ok : Issuable d) (run : copyInputs d keys = .ok out) : Issuable 
     exact fun _ mem => List.mem_append_left _ mem
   intro l mem
   rcases Array.mem_append.mp mem with new|old
-  · exact .inr (intro_ _ new)
+  · obtain ⟨_,_,rfl⟩ := List.mem_map.mp (Array.mem_toArray.mp new)
+    exact .inr (by simp [entryCopy,Fresh,Line.words,Vive.Source.Instruction.words,heads])
   · exact .inl old
 
 theorem recheckInputs (ok : Issuable d) (run : ValueInputs.recheck d = .ok out) : Issuable out := by
   unfold ValueInputs.recheck at run
   split at run
   · rw [unstaged ok run]; exact ok
-  obtain ⟨_,first,run⟩ := bind_ok run
+  obtain ⟨_,first,more⟩ := ValueInputs.expansion run
   cases unstaged ok first
-  repeat' first
-    | exact copied ok run
-    | cases Except.ok.inj run; exact ok
-    | simp only [pure_bind] at run
-    | split at run
-    | contradiction
+  rcases more with ⟨_,rfl⟩|⟨_,copy⟩
+  · exact ok
+  · exact copied ok copy
 
 private theorem ordinary_map (spec : MapSpec) (d : Proc) :
     Issuable {(spec.elaborate d.name d.origin d.location d.isPrivate) with sourceName := d.sourceName} := by

@@ -65,8 +65,7 @@ theorem staged (ok : StagedResults.expand d = .ok out) : Kept d out := by
       · exact Array.mem_push.mpr (.inl old)
 
 theorem copies (ok : ValueInputs.copyInputs d names = .ok out) : Kept d out := by
-  obtain ⟨⟨_,_⟩,_,ok⟩ := bind_ok ok
-  cases Except.ok.inj ok
+  obtain ⟨_,_,_,rfl⟩ := ValueInputs.copy_origin ok
   exact ⟨rfl,fun row mem _ => ⟨row,Array.mem_append.mpr (.inr mem),rfl⟩⟩
 
 theorem generated (ok : ValueInputs.addGenerated d names = .ok out) : Kept d out := by
