@@ -232,10 +232,11 @@ fn retained(dx dy:word) -> x y:word
     run(*driver, "test", "demo")
     run(*driver, "run", "demo", "--bin", "scores", status=16)
     run(*driver, "test", "foreign")
-    for divisor, value in [(0, 9), (1, 9), (4, 4)]:
-        output = run(*driver, "run", "ratio", "--entry", "rate.bounded",
-                     "--inputs", 17, divisor, 9)
-        expect(("rate.bounded", divisor), json.loads(output), {"status": "ok", "result": value})
+    for mode, key in [((), "result"), (("surface",), "value")]:
+        for divisor, value in [(0, 9), (1, 9), (4, 4)]:
+            output = run(*driver, *mode, "run", "ratio", "--entry", "rate.bounded",
+                         "--inputs", 17, divisor, 9)
+            expect(("rate.bounded", divisor, key), json.loads(output), {"status": "ok", key: value})
     data = bytes(range(256)) * 9
     (directory / "sample").write_bytes(data)
     expect("show", run(*driver, "run", "show", "--", "sample"), data)
