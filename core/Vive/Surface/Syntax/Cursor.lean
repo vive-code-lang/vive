@@ -1,0 +1,208 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Syntax.Scope
+import Vive.Surface.Lexer.ASCII
+import Vive.Surface.Pass.Recursion
+
+/-! The token stream and its lexical context. Reading names and literals
+    does not require the recursive expression or statement grammar. -/
+namespace Vive.Surface
+
+structure Cursor where
+  values? : Option ValueNames := none
+  usedMembers : Std.HashMap String Token := {}
+  path : String
+  tokens : Array Token
+  pos : Nat := 0
+  recordHeads : Bool := false
+  statementHeads : StatementHeads := {}
+  placeNames : Std.HashSet String := {}
+  procedureNames : Std.HashMap String String := {}
+  collectedCalls : Option (List String) := none
+  logicalFrame : Bool := false
+  fieldNames : NamedPlaces := {}
+  scalarEndpoint? : String → NumericMember → Option ScalarEndpoint := fun _ _ => none
+  frameHeaders : Frame.HeaderScope := {}
+  deriving Inhabited
+
+def Cursor.placeExpr (c : Cursor) (t : Token) : Expr :=
+  match c.fieldNames[t.text]? with
+  | none => .name t
+  | some path => path.expression t
+
+def Cursor.hasPlace (c : Cursor) (name : String) :=
+  c.placeNames.contains name || c.procedureNames.contains name
+
+/-- A place shadows a type in a dotted expression. -/
+@[inline] def Cursor.endpoint? (c : Cursor) (root field : String) (typeName : Unit → String) : Option ScalarEndpoint :=
+  if !c.logicalFrame then none else
+    (NumericMember.named? field).bind fun member =>
+      if c.hasPlace root then none else c.scalarEndpoint? (typeName ()) member
+
+open scoped Pass.Recursion
+
+abbrev Parse := Pass Cursor
+
+@[inline] def peekAt (n : Nat := 0) : Parse Token := do
+  let c ← get
+  return (c.tokens[c.pos+n]?).getD c.tokens.back!
+
+@[inline] def peek : Parse Token := do
+  let c ← get
+  if h : c.pos < c.tokens.size then return c.tokens[c.pos] else return c.tokens.back!
+@[inline] def take : Parse Token := do let t ← peek; modify fun s => {s with pos := s.pos+1}; return t
+@[inline] def accept (spelling : String) : Parse Bool := do
+  if (← peek).text != spelling then return false
+  modify fun c => {c with pos := c.pos+1}; return true
+
+def parseError (t : Token) (code msg : String) : Parse α := do
+  liftM <| failAt (← get).path t.toSite code msg
+
+def syntaxError (t : Token) (msg : String) : Parse α := parseError t "S_SYNTAX" msg
+
+def expect (spelling : String) : Parse Unit := do
+  unless ← accept spelling do syntaxError (← peek) s!"expected {spelling}, found {(← peek).text}"
+
+def Parser.fieldLabel : Parse Token := do
+  let label ← take
+  unless Identifier.valid label.text do syntaxError label "expected a field name"
+  return label
+
+def identifier : Parse Token := do
+  let t ← take
+  unless validName t.text || (← get).hasPlace t.text do
+    syntaxError t s!"expected an identifier, found '{t.text}'"
+  return t
+
+/-- Read the maximal dotted suffix of a previously accepted name. -/
+def referenceFields (root : String) : Parse String := do
+  let mut name := root
+  while ← accept "." do name := name ++ "." ++ (← identifier).text
+  return name
+
+def reference : Parse Token := do
+  let start ← identifier
+  return {start with text := ← referenceFields start.text}
+
+def typeRef : Parse TypeRef := do
+  if (← peek).text == "host" && validName (← peekAt 1).text then
+    discard take
+    let n ← reference
+    if ["[","<"].contains (← peek).text then parseError (← peek) "S_UNSUPPORTED" "host types require a monomorphic reference"
+    return .host n
+  let n ← reference
+  unless ← accept "[" do return .named n
+  if n.text != "Result" then parseError (← peek) "S_UNSUPPORTED" "only scalar Result contracts are supported"
+  let ok ← reference
+  if (← peek).text == "[" then parseError (← peek) "S_UNSUPPORTED" "nested Result payloads are not supported"
+  expect ","
+  let err ← reference
+  if (← peek).text == "[" then parseError (← peek) "S_UNSUPPORTED" "nested Result payloads are not supported"
+  expect "]"
+  return .result ok err
+
+def Parser.power (s : String) : Nat :=
+  if s == "<<%" || s == ">>%" then 9 else if s.utf8ByteSize > 2 then 0 else
+  match s.front with
+  | '|' => if s == "||" then 1 else 6
+  | '&' => if s == "&&" then 2 else 8
+  | '=' | '!' => if s == "==" || s == "!=" then 3 else 0
+  | '<' | '>' => if s == "<<" || s == ">>" then 9 else 4
+  | '^' => 7
+  | '+' | '-' => if s == "->" then 0 else 10
+  | '*' | '/' | '%' => 11
+  | _ => 0
+
+def number (t : Token) : Parse Nat := do
+  let raw := t.text
+  let some n := number.value? raw | syntaxError t "invalid numeric literal"
+  return n
+
+/-- A local or a field alias takes precedence over a code import. -/
+abbrev Cursor.shadows (c : Cursor) (name : String) := c.hasPlace name || c.fieldNames.contains name
+
+def Cursor.openedMember? (c : Cursor) (name : String) : Except String (Option Nat) :=
+  if c.shadows name then .ok none
+  else if let some symbols := c.values? then symbols.find? name else .ok none
+
+/-- Record a bare value so the finished procedure can check for
+    conflicting physical storage declared later in its body. -/
+private abbrev remember (t : Token) : Parse Unit :=
+  modify fun c => {c with usedMembers := c.usedMembers.insert t.text t}
+
+private abbrev imported (t : Token) (n : Nat) := Expr.literal {t with text := toString n} n
+
+def openedLiteral? (t : Token) : Parse (Option Expr) := do
+  match (← get).openedMember? t.text with
+  | .ok none => return none
+  | .ok (some n) =>
+    remember t
+    return some (imported t n)
+  | .error msg => syntaxError t msg
+
+def openedColumn? (symbols : ValueNames) (key field : Token) : Parse (Option Expr) := do
+  if (← get).shadows key.text then return none
+  match symbols.column? key.text field.text with
+  | .ok none => return none
+  | .ok (some (table,n)) =>
+    remember key
+    return some (.index (.name (key.toSite.token table)) field.toSite (imported key n))
+  | .error msg => syntaxError key msg
+
+def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) (after := c.pos) : Expr := Id.run do
+  if !fields.isEmpty then
+    let typeName := fun () => (callName root fields.pop).text
+    if let some value := c.endpoint? root.text fields.back!.text typeName then
+      -- A raw endpoint is already a word. Keep the bit selector
+      -- on that word when a subscript follows its final field.
+      if fields.back!.text == "bits" && c.tokens[after]?.any (·.text == "[") then
+        return .field (value.expr root) fields.back!
+      return value.expr root
+    -- Keep the longest resolved endpoint (such as f32.nan.bits)
+    -- before applying representation selectors in source order.
+    if fields.size > 1 && (EncodingPart.ofName? fields.back!.text).isSome &&
+        c.logicalFrame && !c.hasPlace root.text then
+      for drop in [1:fields.size] do
+        let n := fields.size - drop
+        unless (EncodingPart.ofName? fields[n]!.text).isSome do break
+        let typeName := fun () => (callName root (fields.extract 0 (n-1))).text
+        if let some v := c.endpoint? root.text fields[n-1]!.text typeName then
+          return (fields.extract n fields.size).foldl .field (v.expr root)
+  return fields.foldl .field (c.placeExpr root)
+
+/-- Count each closing angle against an outstanding opener. A token
+    spelling a right shift can close two nested argument lists. -/
+def Parser.angleDepth (prior word : String) (depth : Nat) : Option Nat :=
+  match word with
+  | "<" => some (depth+1)
+  | ">" => match depth with | d+1 => some d | _ => none
+  | "&" => if ["<",","].contains prior then some depth else none
+  | ">>" => match depth with | d+2 => some d | _ => none
+  | _ => if Identifier.valid word || word.front.isDigit || [",",".","-"].contains word then some depth else none
+
+/-- Look ahead through balanced arguments. A call begins exactly at
+    the first parenthesis following the last closing angle. -/
+def Parser.angleEnd (tokens : Array Token) (pos depth : Nat) : Option Nat :=
+  if h : pos < tokens.size then
+    match Parser.angleDepth tokens[pos-1].text tokens[pos].text depth with
+    | none => none
+    | some 0 => if tokens[pos+1]?.any (·.text == "(") then some (pos+1) else none
+    | some (n+1) => Parser.angleEnd tokens (pos+1) (n+1)
+  else none
+termination_by tokens.size - pos
+
+/-- Form a specialized callee from the consumed tokens, at the root
+    name's source location. Failed lookahead leaves the comparison
+    operator for the expression reader. -/
+def Parser.applicationName (root : Token) : Parse Token := do
+  let c ← get
+  if !c.logicalFrame || (← peek).text != "<" then return root
+  let some pos := Parser.angleEnd c.tokens (c.pos+1) 1 | return root
+  let words := (c.tokens.extract c.pos pos).toList.map (·.text)
+  set {c with pos}
+  return {root with text := root.text ++ String.join words}
+
+@[inline] def Parser.recordCall (name : Token) : Parse Unit := do
+  if let some calls := (← get).collectedCalls then
+    modify fun st => {st with collectedCalls := some (name.text :: calls)}
+
+end Vive.Surface

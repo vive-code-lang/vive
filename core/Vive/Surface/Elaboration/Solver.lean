@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Pass
 import Vive.Surface.Elaboration.Numeric
 import Vive.Surface.Elaboration.Unification
 
@@ -16,20 +17,6 @@ structure Signature where
   params : Array (Token × Var × ParamMode)
   /-- One monomorphic identity shared by the body and all callers. -/
   result : Var
-  deriving Inhabited
-
-/-- A validated private numeric header. Its binder never enters ground Ty or
-    ordinary monomorphic signatures; each call requests its own closed instance. -/
-structure NumericTemplate where
-  path : String := ""
-  decl : Decl := default
-  binder : Token := default
-  arity : Nat := 0
-  /-- None names this call's binder; some is an already validated closed scalar. -/
-  parameterTypes : Array (Option Ty) := #[]
-  /-- None shares the numeric binder; some is the validated fixed Bool result.
-      Lexical binder identity takes precedence over the spelling Bool. -/
-  resultType : Option Ty := none
   deriving Inhabited
 
 /-- Retarget only after this occurrence's numeric cell is known. Site alone is

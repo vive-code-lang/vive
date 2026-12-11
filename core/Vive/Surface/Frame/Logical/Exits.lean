@@ -1,27 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Source.Syntax
+import Vive.Surface.Frame.Pending
 import Vive.Surface.Frame.Scalar
 import Vive.Surface.Frame.TypePolicy
 
-/-! The signature fixes result positions, defaults and ownership on each
-    exit before the body is read. -/
+/-! Complete the values of an explicit return from the procedure's
+    declared result defaults. -/
 namespace Vive.Surface.Frame
-
-structure LogicalExits where
-  qualifier : String := ""
-  floatParam : Option String := none
-  arithmetic : ArithmeticMode := .checked
-  success : List String
-  resultDefaults : List Int := []
-  failure : List String
-  clearSuccess : List String
-  clearFailure : List String
-  readOnly : Std.HashSet String
-  declaration : Source.Line
-  openings : List PlaceBinding := []
-  inputGroups : Source.InputGroups := {}
-  headers : HeaderScope := {}
-  deriving Inhabited
 
 def LogicalExits.defaultsAfter (x : LogicalExits) (ok : Bool) (count : Nat) :=
   if ok && !x.resultDefaults.isEmpty then defaultSuffix (x.success.length - count) x.resultDefaults else []

@@ -42,37 +42,25 @@ def fileGroup? (r : Rows.Row) : Option (Array FileImport) :=
     #[{dep with public_ := true}]
   | _ => none
 
-def FileImport.fromRow (hidden : Std.HashSet Nat) (r : Rows.Row) : Option FileImport :=
-  if (r.slice.trimLeft.dropPrefix? "import".toSubstring).isSome && !hidden.contains r.number then
+def FileImport.fromRow (r : Rows.Row) : Option FileImport :=
+  if (r.slice.trimLeft.dropPrefix? "import".toSubstring).isSome then
     FileImport.parse? r.number (lineTokens r.slice)
   else none
 
-def FileImport.batch? (hidden : Std.HashSet Nat) (r : Rows.Row) : Option (Array FileImport) :=
-  let group := if fileGroupDirective r.slice && !hidden.contains r.number then fileGroup? r else none
-  group <|> (FileImport.fromRow hidden r).map (fun dep => #[dep])
+def FileImport.batch? (r : Rows.Row) : Option (Array FileImport) :=
+  let group := if fileGroupDirective r.slice then fileGroup? r else none
+  group <|> (FileImport.fromRow r).map (fun dep => #[dep])
 
-/-- An unindented member of a code family may itself be named `imports`. -/
-def FileImport.scan (source : String) (hidden : Std.HashSet Nat) (c : Rows.Cursor)
-    (codes : Bool) (out : Array FileImport) : Array FileImport :=
-  if _h : c.byte < source.utf8ByteSize then
-    let row := c.row source
-    let next := codeRegion codes row.slice (hidden.contains row.number)
-    let deps := if codes then out else match FileImport.batch? hidden row with
-      | none => out
-      | some ds => out ++ ds
-    FileImport.scan source hidden row.after next deps
-  else out
-termination_by source.utf8ByteSize - c.byte
-decreasing_by
-  have := Rows.lineEnd_ge source c.byte
-  simp only [row,Rows.Cursor.row,Rows.Row.after]
-  omega
+@[inline] def FileImport.append (out : Array FileImport) (row : Rows.Row) :=
+  match FileImport.batch? row with
+  | none => out
+  | some ds => out ++ ds
 
 /-- Import order is preserved in snapshots, including through file aliases. -/
 def fileImports (source : String) (unit : Option Module) : Array FileImport :=
   match unit with
   | some m => m.declarations.filterMap fun d => FileImport.parse? d.header.number d.words
-  | none => FileImport.scan source (Comments.hidden source) {} false #[]
+  | none => Rows.foldVisible source FileImport.append #[]
 
 /-- Files have lexical names even outside a package. A named import presents
     only its public procedure contracts. Type identity is independent of the

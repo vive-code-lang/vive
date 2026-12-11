@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Column
-import Vive.Surface.Syntax
+import Vive.Surface.Syntax.Cursor
 
 /-! One common projection and predicate, selected lazily for each
     written operand. The reduction is one parenthesized expression. -/

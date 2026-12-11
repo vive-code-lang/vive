@@ -29,13 +29,13 @@ def Plan.report (p : Plan) (experimental : Bool) := Lean.Json.mkObj [
 private structure Context where
   fn : CheckedFunction
   ownership : FunctionPlan
-  model : Model
+  types : TypeEnv
 
 /-- Identities of resolved variables and calls are part of expression equality. -/
 private partial def sameReturn (c : Context) (a b : Expr) : Bool := Id.run do
   let some x := c.fn.exprs[a.site.key]? | return false
   let some y := c.fn.exprs[b.site.key]? | return false
-  if x.type != y.type || c.model.linear x.type then return false
+  if x.type != y.type || c.types.isLinear x.type then return false
   match a,b with
   | .name p,.name q =>
     let some u := c.fn.origins[p.toSite.key]? | return false
@@ -65,7 +65,7 @@ private def tail? (c : Context) (xs : Array Stmt) : Option Tail := do
   let duties ← c.ownership.entries[bound.toSite.key]?
   let duty ← duties.find? fun d => d.source.toSite.key == owner.toSite.key
   guard duty.policy.isSome
-  guard (c.model.finalizers[duty.ty.spelling]? == some close.text)
+  guard (c.types.finalizer? duty.ty == some close.text)
   return ⟨close,owner,result,#[bound.toSite,at_]⟩
 
 /-- These are exactly the expression shapes admitted by tail? and sameReturn. -/
@@ -134,16 +134,14 @@ private def origins (file : UnitSource) (rewrites : Array Rewrite) : Except Stri
     if wanted.contains tok.toSite.key then ends := ends.insert tok.toSite.key stop
   return rewrites.map (origin file ends)
 
-def plan (checked : CheckedModule) (owners : Array Ownership.Plan) (files : Array UnitSource) : Except String Plan := do
-  let plans := Std.HashMap.ofList <| (files.zip owners).toList.map fun (file,p) => (file.label,p)
+def plan (checked : CheckedModule) (owners : Plans) (files : Array UnitSource) : Except String Plan := do
   let mut functions := {}
   let mut changesByPath : Std.HashMap String (Array Rewrite) := {}
   for f in checked.functions do
     let .function decl := f.decl.value | continue
     let .statements body := decl.body | continue
-    let some group := plans[f.path]? | continue
-    let some owned := group.functions[f.decl.name.text]? | continue
-    let (stmts,changes) := (share ⟨f,owned,group.model⟩ body).run {exprs := f.exprs}
+    let some owned := owners[f.decl.name.text]? | continue
+    let (stmts,changes) := (share ⟨f,owned,checked.types⟩ body).run {exprs := f.exprs}
     if changes.rewrites.isEmpty then continue
     let fn := {f with exprs := changes.exprs, decl := {f.decl with value := .function {decl with body := .statements stmts}}}
     functions := functions.insert f.decl.name.text fn

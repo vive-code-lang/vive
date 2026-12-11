@@ -21,10 +21,10 @@ private def dutyJson (d : Duty) : Json :=
 /-- Use declaration and source order, independently of the hash tables used during analysis. -/
 private def failures (p : Program) : Array Json := Id.run do
   let mut rows := #[]
-  for (path,m) in p.units, plan in p.ownership do
+  for (path,m) in p.units do
     for d in m.declarations do
       let name := d.name.text
-      let some f := plan.functions[name]? | continue
+      let some f := p.ownership[name]? | continue
       let ordered := f.failures.toList.mergeSort fun a b => a.1.1 < b.1.1 || (a.1.1 == b.1.1 && a.1.2 ≤ b.1.2)
       for ((line,column),exit) in ordered do
         rows := rows.push <| Json.mkObj [("source",toJson path),("function",toJson name),
@@ -86,11 +86,10 @@ mutual
 end
 
 private def scopeCost (p : Program) : Nat := Id.run do
-  let plans := Std.HashMap.ofList <| (p.units.zip p.ownership).toList.map (fun ((name,_),plan) => (name,plan))
   let mut cost := 0
   for f in p.checked.functions do
     let .function {body := .statements stmts,..} := f.decl.value | continue
-    let plan := (plans[f.path]?.bind fun group => group.functions[f.decl.name.text]?).getD {}
+    let plan := p.ownership.getD f.decl.name.text {}
     cost := cost + blockCost ⟨f,p.checked.types,plan⟩ stmts
   return cost
 
