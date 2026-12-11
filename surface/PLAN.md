@@ -49,6 +49,8 @@ The [original requirements](../docs/vive/05-requirements.md), [backlog](../docs/
 
 The [frontend study](../benchmarks/results/2026-11-16-surface-frontend-cutover/README.md) compares standalone, package and framed programs. The [scaling study](../benchmarks/results/2026-11-14-linear-compiler/README.md) separates checking, rebuilding and export. For a new optimization, time the stage that does the extra work and check the complete command on the same workload. In particular, retargeting an import can change the dependencies of a failed lookup even when the name stays missing. The [lookup experiment](../docs/research/math-corpus-coverage/experiments.md#refresh-a-missing-surface-lookup-after-retargeting) supplies a two-edit correctness case for reuse.
 
+For [independent return diagnostics](tests/editing/diagnostic-islands/README.md#reuse-one-parsed-module), the opt-in observer can parse a module once while still checking every eligible return. Before changing the editor default, compare the end-to-end cost on real editing workloads, including startup, and require exact agreement on diagnostics, source freshness and which callers were not checked.
+
 ## Value-use contracts and call transport
 
 Start with the [Surface–Core interface](CORE_INTERFACE.md) when changing how values cross a call. Check when an argument is copied, which place a loan refers to, and who owns each value on return or refusal. The [transport review](../docs/research/value-use-and-call-transport.md) and [Core plan](../core/design/value-transport-plan.md) explain how these rules constrain optimization. Use the [design notes](design/README.md) for the rationale behind individual mechanisms and the [testing guide](TESTING.md) to choose an independent observation.

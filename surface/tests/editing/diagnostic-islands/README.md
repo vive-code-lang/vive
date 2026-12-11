@@ -67,3 +67,52 @@ caller-plus-leaf check captured both complete original declarations,
 kept a shadowing parameter valid, and refused a real same-length edit
 between the leaf and caller checks. Three repaired Reference executions,
 seven local-call fences, and the opt-in CLI passed.
+
+## Reuse one parsed module
+
+`--snapshot` parses the captured source once and uses those located
+declarations for the whole-module check and every isolated check. It
+retains all domains and selects the original target, plus the original
+leaf for a caller. Every selected module goes through `Frontend.admit`;
+no type result, failure, or syntax tree is cached for a later observation.
+A blocked caller still gets no check. The report, profile gates and
+final freshness guard are the same as for the default masking observer.
+
+From the repository root, with the checkout's Surface driver and its Lean
+modules built using the pinned toolchain:
+
+```sh
+python3 -B -m surface.tools.diagnostic_islands --snapshot --single-call surface/tests/editing/diagnostic-islands/dependent.vive
+python3 -B surface/tests/editing/diagnostic-islands/compare.py --extra-functions 20 --rounds 3
+```
+
+The research process is [Snapshot.lean](Snapshot.lean), launched with
+`lake env lean --run` from `core/`. Alternatively, `--adapter FILE` takes
+a trusted executable that starts that adapter with the source-matched Lean
+imports. The comparison also accepts `--surface-compiler FILE` for the
+independent native driver's `serve` protocol. Neither flag selects a shell
+command. There are no changes to the compiler's public protocol.
+
+[The comparison](compare.py) adds independent returns to `dependent.vive`.
+Each arm observes the same bytes, name, and revision. Before timing, it
+checks coordinates, ordinary errors, blocked and healthy rows against
+authored expectations. Every measured report must equal the independent
+default observer's entire report. The experiment also exercises a
+same-length changed revision, a real write during selection, parse and
+profile refusals and the no-call profile.
+
+The JSON receipt contains raw paired samples, separately for blocked,
+changed, failed-caller and healthy inputs. One process serves both arms;
+each input has an unrecorded warm-up pair, then the first arm alternates.
+`parses`, `parsedBytes` and `parseNs` count and time parser invocations
+(UTF-8 bytes, monotonic nanoseconds). The overlay control models the two
+initial syntax parses, then reparses the full source or actual whitespace
+overlay for each check. It does not time the production driver's graph
+filesystem walk, wire outline serialization or physical-source dispatch.
+`checks` counts real frontend admissions; `checkedDecls` counts declarations
+submitted, including domains and the whole module, not declarations proven
+before a failure. `checkNs` times admission, excluding subset selection.
+`wallNs` spans the whole Python observation, including capture, hash, IPC,
+profiling, checks and freshness validation, but not process startup, oracle
+checks, fixture writes or Core execution. Compare paired samples within
+one case and build; these are not editor latency or application benchmarks.

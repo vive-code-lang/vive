@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """Opt-in read-only localization for closed scalar returns and one local call."""
 import argparse
+from contextlib import contextmanager
 import json
 from pathlib import Path
+import subprocess
 import sys
 from typing import NamedTuple
 
@@ -142,7 +144,9 @@ def ordinary(path, source):
     return None
 
 
-def _isolated_failure(path, source, functions, target, callee):
+def _overlay(source, functions, target, callee):
+    if target is None:
+        return source
     parts = []
     cursor = 0
     for other in functions:
@@ -152,23 +156,80 @@ def _isolated_failure(path, source, functions, target, callee):
         parts.extend((source[cursor:start], ''.join(c if c in '\r\n\t' else ' ' for c in source[start:end])))
         cursor = end
     parts.append(source[cursor:])
-    return ordinary(path, ''.join(parts))
+    return ''.join(parts)
 
 
-def inspect(path, *, expected=None, single_call=False):
-    """Report actual checker errors, not inferred types or errors from blocked callers."""
-    path = Path(path).absolute()
-    data, info = edit.read_source(path)
-    canonical = path.resolve(strict=True)
-    revision = edit.revision(data)
-    if expected is not None and revision != expected:
-        raise edit.EditError('E_STALE', 'source changed; inspect again')
-    source = data.decode('utf-8')
-    outline = native_frontend.request('authoring-parse', path=str(canonical), source=source)
+@contextmanager
+def _cold(path, source):
+    outline = native_frontend.request('authoring-parse', path=str(path), source=source)
     require(not outline['imports'], 'imports and provider graphs are not independent return islands')
-    tree = native_frontend.request('parse', path=str(canonical), source=source)
-    functions = profile(tree, source, single_call=single_call)
-    first_failure = ordinary(canonical, source)
+    tree = native_frontend.request('parse', path=str(path), source=source)
+
+    def check(functions, target=None, callee=None):
+        return ordinary(path, _overlay(source, functions, target, callee))
+
+    yield tree, check
+
+
+class StudyAdapter:
+    """Private ordered pipe. No capture or checked result survives an observation."""
+
+    def __init__(self, process):
+        self.process = process
+        self.last_costs = None
+
+    def request(self, op, **fields):
+        self.process.stdin.write(json.dumps(dict(op=op, **fields), ensure_ascii=False) + '\n')
+        self.process.stdin.flush()
+        line = self.process.stdout.readline()
+        if not line:
+            raise RuntimeError(f'diagnostic adapter exited with status {self.process.wait()}')
+        response = json.loads(line)
+        if 'result' in response:
+            return response['result']
+        error = response['error']
+        if error['status'] == 'rejected':
+            raise native_frontend.Diagnostic(error['diagnostic'])
+        raise RuntimeError(error['message'])
+
+    @contextmanager
+    def observation(self, path, source, reuse):
+        self.last_costs = None
+        opened = self.request('begin', path=str(path), source=source, reuse=reuse)
+        capture = opened['capture']
+
+        def check(functions, target=None, callee=None):
+            if not reuse:
+                return self.request('overlay', capture=capture, source=_overlay(source, functions, target, callee))
+            if target is None:
+                return self.request('whole', capture=capture)
+            names = [target.name, callee.name] if callee else [target.name]
+            return self.request('select', capture=capture, names=names)
+
+        try:
+            yield opened['tree'], check
+        finally:
+            self.last_costs = self.request('end', capture=capture)
+
+
+@contextmanager
+def study_adapter(executable=None):
+    root = native_frontend.ROOT
+    fixture = root / 'surface/tests/editing/diagnostic-islands/Snapshot.lean'
+    command = ([Path(executable).resolve(strict=True)] if executable is not None else
+               ['lake', 'env', 'lean', '--run', fixture])
+    with subprocess.Popen(command, cwd=root / 'core', stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          text=True, encoding='utf-8') as process:
+        if process.stdout.readline().strip() != '{"ready":1}':
+            raise RuntimeError('diagnostic adapter did not send the ready record')
+        yield StudyAdapter(process)
+        process.stdin.close()
+        if code := process.wait():
+            raise RuntimeError(f'diagnostic adapter exited with status {code}')
+
+
+def _findings(canonical, functions, check):
+    first_failure = check(functions)
     by_name = {target.name: target for target in functions}
     findings = {}
     # Check leaves before the one permitted caller, then restore authored order.
@@ -186,8 +247,8 @@ def inspect(path, *, expected=None, single_call=False):
                 row['blocked_ancestors'] = list(target.sites[at])
                 findings[target.name] = row
                 continue
-        # A healthy callee remains in the saved source overlay; no guessed signature or stub is substituted.
-        error = _isolated_failure(canonical, source, functions, target, callee)
+        # Both arms keep a healthy callee's complete authored declaration.
+        error = check(functions, target, callee)
         if target.call is not None:
             row['check_status'] = 'failed' if error is not None else 'passed'
         if error is not None:
@@ -202,6 +263,26 @@ def inspect(path, *, expected=None, single_call=False):
     require((first_failure is None and all(row['diagnostic'] is None for row in rows)) or
             (first_failure is not None and first_failure in (row['diagnostic'] for row in rows)),
             'ordinary module result does not match the isolated profile')
+    return first_failure, rows
+
+
+def inspect(path, *, expected=None, single_call=False, snapshot=False, adapter=None):
+    """Report actual checker errors, not inferred types or errors from blocked callers."""
+    if snapshot and adapter is None:
+        with study_adapter() as process:
+            return inspect(path, expected=expected, single_call=single_call, snapshot=True, adapter=process)
+    path = Path(path).absolute()
+    data, info = edit.read_source(path)
+    canonical = path.resolve(strict=True)
+    revision = edit.revision(data)
+    if expected is not None and revision != expected:
+        raise edit.EditError('E_STALE', 'source changed; inspect again')
+    source = data.decode('utf-8')
+    observation = _cold(canonical, source) if adapter is None else adapter.observation(canonical, source, snapshot)
+    with observation as (tree, check):
+        require(not tree['imports'], 'imports and provider graphs are not independent return islands')
+        functions = profile(tree, source, single_call=single_call)
+        first_failure, rows = _findings(canonical, functions, check)
     current, now = edit.read_source(path)
     if path.resolve(strict=True) != canonical or current != data or (
             now.st_dev, now.st_ino, now.st_mtime_ns, now.st_ctime_ns) != (
@@ -217,9 +298,18 @@ def main():
     parser.add_argument('source', type=Path)
     parser.add_argument('--expect', help='optional exact source revision')
     parser.add_argument('--single-call', action='store_true', help='require exactly one checked local scalar edge')
+    parser.add_argument('--snapshot', action='store_true', help='reuse one parsed module only for this observation')
+    parser.add_argument('--adapter', type=Path, help='executable for the private --snapshot adapter protocol')
     options = parser.parse_args()
+    if options.adapter and not options.snapshot:
+        parser.error('--adapter requires --snapshot')
     try:
-        row = inspect(options.source, expected=options.expect, single_call=options.single_call)
+        if options.snapshot:
+            with study_adapter(options.adapter) as adapter:
+                row = inspect(options.source, expected=options.expect, single_call=options.single_call,
+                              snapshot=True, adapter=adapter)
+        else:
+            row = inspect(options.source, expected=options.expect, single_call=options.single_call)
     except edit.EditError as error:
         print(json.dumps(dict(status='rejected', code=error.code, message=str(error))), file=sys.stderr)
         return 2

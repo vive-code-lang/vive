@@ -334,11 +334,13 @@ Provider refresh failures and stale source must still stop the observation.
 The [independent return observer](research/math-corpus-coverage/experiments.md#localize-independent-surface-return-failures)
 reports one ordinary failure per closed return. The [local-call extension](research/math-corpus-coverage/experiments.md#distinguish-one-blocked-local-caller)
 preserves the actual leaf and records `not-run` for a blocked caller.
-Both edits and the caller's latent errors were checked in isolation and
-against the ordinary module. Next measure the repeated parse/check cost
-on a scaled module and preserve exact reports across a reused parsed
-snapshot before admitting more than one edge. Do not recover a value or
-add provider support on the strength of this single-edge pilot.
+The [parsed snapshot comparison](../surface/tests/editing/diagnostic-islands/README.md#reuse-one-parsed-module)
+retains the original declarations for one observation. It compares complete
+reports, including source coordinates, with the masking observer. This
+removes repeated parsing, not repeated checking. Before considering a
+default change, measure the whole command on representative editor inputs
+with the compiled driver. Do not widen the one-edge boundary, infer a
+value for a failed expression or use a snapshot after its revision changes.
 
 ### 6. Core: prove one projection step against the actual Reference machine
 
