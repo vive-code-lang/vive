@@ -97,8 +97,8 @@ def surface_probe(root, binary, lake, args, env):
             print(lowered.stderr, file=sys.stderr, end='')
             lowered.check_returncode()
         report['surfaceExportProcessNs'] = time.perf_counter_ns() - start
+        mapped = json.loads(mapping.read_text())
         if args.line is not None:
-            mapped = json.loads(mapping.read_text())
             lines = core.read_text().splitlines()
             report['mappedInstructions'] = [
                 dict(row, instruction=lines[row['core_line']-1].strip())
@@ -106,7 +106,7 @@ def surface_probe(root, binary, lake, args, env):
                 and (not row.get('source') or Path(row['source']).resolve() == source
                      or row['source'] == source.name)]
         report['stage'] = 'core-probe'
-        command = core_command(binary, args, core, 'surface_export', snapshot, c_file)
+        command = core_command(binary, args, core, mapped['core_entry'], snapshot, c_file)
         result = subprocess.run(command, env=env, stdout=subprocess.PIPE, text=True)
         if not result.stdout.strip():
             result.check_returncode()

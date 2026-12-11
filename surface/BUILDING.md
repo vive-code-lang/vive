@@ -146,14 +146,15 @@ Use `--opt s` for size optimization and `--link-layout compact` for the compact 
 
 ## Export runtime inputs
 
-Use `emit-core-export` when you want to inspect or compile the lowered procedure yourself. Omitting `--inputs` leaves the count as a runtime parameter. `--map` records the originating Surface locations.
+Use `emit-core-export` to inspect or compile a procedure with runtime inputs. Its `--map` file records the exported name in `core_entry` and the originating Surface locations in `mappings`. Use `core_entry` when passing generated files to Core tools.
 
 ```sh
 out=$(mktemp -d)
 ./vive emit-core-export surface/spec/examples/sum.vive --entry sum_to \
   --output "$out/sum.vive" --map "$out/sum.map.json"
 ./vive check "$out/sum.vive"
-./vive export "$out/sum.vive" surface_export vive_sum_to > "$out/sum.c"
+entry=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["core_entry"])' < "$out/sum.map.json")
+./vive export "$out/sum.vive" "$entry" vive_sum_to > "$out/sum.c"
 ```
 
 `sum_to` is the Surface name, `surface_export` the emitted Core name, and `vive_sum_to` the symbol selected for C. Here `nativeC export` emits `bool vive_sum_to(uint64_t x0, uint64_t *result)`. On success it writes the result and returns true. A trap returns false and leaves the output untouched. A successful Boolean false writes zero and returns true. The [direct export contract](CORE_INTERFACE.md#direct-runtime-scalar-export) covers structured results, and the [native manual](../core/tools/native.md) covers C and Rust bindings.
