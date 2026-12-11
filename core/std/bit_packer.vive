@@ -2,7 +2,7 @@
 
 # The accumulator owns up to 31 pending low bits and the index of the next
 # whole output word. Finishing or cancelling consumes it.
-resource LEBitWriter next:word cache:word held:word
+resource LEBitWriter next cache held:word
 
 places: word
 

@@ -1,8 +1,8 @@
 import owned_deque.vive
 
 # The half-open logical interval belongs to this cursor until it closes.
-resource DequeIterMut<T> deq:Deque<T> first:word end:word
-resource DequeIterMutVisit<T> entry:DequeEntry<T> first:word end:word
+resource DequeIterMut<T> deq:Deque<T> first end:word
+resource DequeIterMutVisit<T> entry:DequeEntry<T> first end:word
 
 places: word
 

@@ -6,7 +6,7 @@ import word_ranges.vive
 # Degree five. Each node holds at most nine entry indices and ten children.
 # A node handle is its word offset; zero denotes a missing child. Entry
 # indices are stable across every split and merge. Only indices move in nodes.
-private record BTreeMap<K,V> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word
+private record BTreeMap<K,V> nodes:owner entries:slots<KeyValue<K,V>> links:owner root top_node free_node top free:word
 
 places: word
 
@@ -535,7 +535,7 @@ static for (kind, value) in [(first, 0), (last, 1)]
 
 # A cursor owns the tree while it holds node positions. A visit keeps its
 # resident key private while the caller holds the corresponding mutable value.
-private record BTreeCursor<K,V> tree:BTreeMap<K,V> path:owner depth:word reverse:word
+private record BTreeCursor<K,V> tree:BTreeMap<K,V> path:owner depth reverse:word
 private record BTreeVisit<K,V> cursor:BTreeCursor<K,V> slot:word read key:K
 
 namespace tree
@@ -763,7 +763,7 @@ fn btree_cursor_close<K,V> take cur -> tree ! cur
 # Entry tickets own their map. A vacant ticket can reuse the saved insertion
 # point because no mutation can intervene between lookup and insertion.
 private record BTreeOccupied<K,V> tree:BTreeMap<K,V> slot:word read key:K
-private record BTreeVacant<K,V> tree:BTreeMap<K,V> node:word pos:word read key:K
+private record BTreeVacant<K,V> tree:BTreeMap<K,V> node pos:word read key:K
 
 # On a hit the caller keeps its incoming key; the occupied ticket owns the
 # distinct resident. On a miss the vacant ticket owns the incoming key.
@@ -966,7 +966,7 @@ static for (kind, typeName) in [(occupied, Occupied), (vacant, Vacant)]
 # shared map without storing another tree pointer. Handles are slot+1, so zero
 # marks exhaustion even when slot zero holds a resident.
 private record TreeSide path:owner depth:word
-private record BTreeRange<K,V> anchored BTreeMap<K,V> front:TreeSide back:TreeSide first:word last:word
+private record BTreeRange<K,V> anchored BTreeMap<K,V> front:TreeSide back:TreeSide first last:word
 
 namespace tree
 
@@ -1349,7 +1349,7 @@ private record BTreePairs
 private record BTreeValues
 private record BTreeFull
 private record BTreeBounded
-private record TreeMutPosition front:TreeSide back:TreeSide first:word last:word
+private record TreeMutPosition front:TreeSide back:TreeSide first last:word
 resource BTreeIterMut<K,V,M,S> tree:BTreeMap<K,V> position:TreeMutPosition left:word
 resource BTreeMutEntry<K,V,M,S> iter:BTreeIterMut<K,V,M,S> slot:word key:K
 
@@ -1461,7 +1461,7 @@ fn close<K,V,M,S>(take iter:BTreeIterMut<K,V,M,S>) -> tree ! iter
   drop(position)
 
 # A directional reader reserves one stack and visits only the requested end.
-private record BTreeReadCursor<K,V> anchored BTreeMap<K,V> side:TreeSide handle:word reverse:word
+private record BTreeReadCursor<K,V> anchored BTreeMap<K,V> side:TreeSide handle reverse:word
 
 # An already-exhausted reader holds its view without allocating a traversal path.
 namespace btree_read
@@ -1515,7 +1515,7 @@ fn next<K,V> ..Reader edit cursor -> pair
 
 # The consumed tree's free-slot links become two disjoint traversal stacks.
 # Each side walks the original nodes; only slots.take changes occupancy.
-resource BTreeIntoIter<K,V> nodes:owner entries:slots<KeyValue<K,V>> path:owner root:word split:word front:word back:word
+resource BTreeIntoIter<K,V> nodes:owner entries:slots<KeyValue<K,V>> path:owner root split front back:word
 
 namespace btree_into
 
@@ -1727,8 +1727,8 @@ private fn tree_repack edit nodes links edit head, count edit root top
 # Ordered retains leave the cursor's original node index intact while the
 # predicate runs. Each retained slot links to the previous retained slot.
 # One linear rebuild after the first removal replaces only the node index.
-private record BTreeRetain<K,V> cursor:BTreeCursor<K,V> head:word removed:word
-private record BTreeRetainVisit<K,V> position:BTreeVisit<K,V> head:word removed:word
+private record BTreeRetain<K,V> cursor:BTreeCursor<K,V> head removed:word
+private record BTreeRetainVisit<K,V> position:BTreeVisit<K,V> head removed:word
 
 namespace btree
 

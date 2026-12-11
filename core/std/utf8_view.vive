@@ -4,7 +4,7 @@ import utf16_unit.vive
 
 # Only checked character boundaries are packed. The two numbers refer to
 # this exact shared string and carry no native pointer of their own.
-private record Utf8Str anchored Utf8String first:word stop:word
+private record Utf8Str anchored Utf8String first stop:word
 
 places: word
 
@@ -280,7 +280,7 @@ fn str_split_at_checked ..Text mid -> left right:Utf8Str@text
     pack left lo cut
     pack right cut2 hi
 
-private record Utf8Chars anchored Utf8String start:word front:word back:word
+private record Utf8Chars anchored Utf8String start front back:word
 
 fn str_chars text edit view -> chars
   with edit view as ..
@@ -356,7 +356,7 @@ static for step _ in IterSteps
 
 # The byte interval remains tied to this exact string. Zero denotes no pending
 # low surrogate. The UTF-8 character cursor supplies checked scalar decoding.
-private record Utf16Encoding anchored Utf8String front:word back:word pending:word
+private record Utf16Encoding anchored Utf8String front back pending:word
 
 fn str_encode_utf16 text edit view -> iter:Utf16Encoding@text
   with edit view as ..
@@ -411,7 +411,7 @@ fn encode_size_hint text edit iter:Utf16Encoding@text -> lower upper
 
 # Byte iteration may land inside a character. Its cursor cannot be used as a
 # character iterator or passed as a boundary witness.
-private record Utf8ByteIter anchored Utf8String front:word back:word
+private record Utf8ByteIter anchored Utf8String front back:word
 
 namespace utf8
 
@@ -507,7 +507,7 @@ private fn ascii_space val octet -> yes
 
 # Each cache holds the five-whitespace mask for one aligned word in the
 # immutable string. Front and back keep independent positions when mixed.
-private record AsciiLaneCache base:word mask:word
+private record AsciiLaneCache base mask:word
 
 private fn empty_ascii_cache() -> cache:AsciiLaneCache
   base, mask = 0xffffffffffffffff, 0
@@ -596,7 +596,7 @@ static for (operation, value, flag) in [(utf8_str_trim_ascii_start, 1, 0), (utf8
   fn operation: str_trim_signature
     trim_ascii_edges .. value flag part ?
 
-private record Utf8AsciiWords anchored Utf8String front:word back:word forward:AsciiLaneCache backward:AsciiLaneCache
+private record Utf8AsciiWords anchored Utf8String front back:word forward:AsciiLaneCache backward:AsciiLaneCache
 
 fn utf8_str_split_ascii_whitespace text edit view -> iter:Utf8AsciiWords@text
   let fcache bcache:AsciiLaneCache
@@ -651,7 +651,7 @@ fn str_as_bytes ..Text -> part:slice<u8>
 
 # Each line and its iterator borrow the original UTF-8 string. The remaining
 # half-open interval includes its trailing newline until that line is yielded.
-private record Utf8Lines anchored Utf8String front:word back:word
+private record Utf8Lines anchored Utf8String front back:word
 
 fn str_lines text edit view -> iter
   unpack view ..
@@ -872,7 +872,7 @@ static for (kind, variant) in [(left, start), (right, end)]
   fn utf8_str_trim_{kind}: str_trim_signature
     invoke utf8_str_trim_{variant}(text, view, part) ?
 
-private record Utf8Whitespace anchored Utf8String front:word back:word
+private record Utf8Whitespace anchored Utf8String front back:word
 
 fn utf8_str_split_whitespace text edit view -> iter:Utf8Whitespace@text
   unpack view ..

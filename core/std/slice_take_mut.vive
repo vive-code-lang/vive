@@ -1,7 +1,7 @@
 import slice_chunks_mut.vive
 import slice_edit.vive
 
-private record SliceTakeBounds first:word end:word
+private record SliceTakeBounds first end:word
 resource SliceTakeMut<T> data:buffer<T> bounds:SliceTakeBounds
 private variant SliceOneSided = To stop:word | Through last:word | From first:word
 

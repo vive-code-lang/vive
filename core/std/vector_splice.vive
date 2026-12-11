@@ -3,7 +3,7 @@ import vector_transfer.vive
 
 # The removed interval always fits in one drain. A larger donor can hold all
 # displaced owners. An empty donor or a suffix needs only the original drain.
-resource VectorSplice<T> removed:VectorDrain<T> other:Vector<T> cut:word install:word
+resource VectorSplice<T> removed:VectorDrain<T> other:Vector<T> cut install:word
 
 places: word
 
