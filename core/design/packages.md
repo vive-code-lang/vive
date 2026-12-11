@@ -303,6 +303,10 @@ checked package headers and skips native planning and compilation.
 
 Each declaration has one implementation. `pub valid(view input:Bytes, index:Word) -> Bool;` can be defined with `implements valid(input, index) {` in [Surface](../tests/integration/packages/mixed/policy.vive) or `implements valid in input index answer?` in [Core](../tests/integration/packages/mixed/policy-core.vive). The [paired test](../tests/integration/packages/mixed_check.py) switches implementations while keeping both callers. Without an interface file, a typed public Surface definition supplies its signature. A declaration without `pub` stays inside its module.
 
+If either implementation can run workers in parallel, put `!{spawn}` after
+the result type in the shared declaration. The [package checker](../Vive/Compiler/Package/Load.lean)
+reads that effect from the worker ABI, even when the body is reused.
+
 By default a returned `Result.Err` travels on the success continuation as a tag and payload. The packet interface explicitly maps the two Core exits of `read` to constructors.
 
 ```text

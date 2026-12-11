@@ -8,13 +8,7 @@ import Vive.Source.Embedded
 
 namespace Vive.Core.Native.Scan
 
-private def Kernel.sources : Kernel → Source.Texts
-  | .find | .rfind => [("byte_search.vive", Sources.byteSearch), ("word_byte_lanes.vive", Sources.wordByteLanes)]
-  | .finite => [("ieee_bits.vive", Sources.ieeeBits), ("ieee_formats.vive", Sources.ieeeFormats)]
-  | .ascii | .equal => [("byte_scans.vive", Sources.byteScans)]
-
-private def compileKernel (k : Kernel) : Result String := do
-  let graph ← Compiler.fromFiles (← Source.Files.embedded k.sources)
+private def compileKernel (k : Kernel) (graph : Checked) : Result String := do
   let root := k.root
   let some proc := graph.procs.find? (·.decl.name == root) | throw s!"missing scan kernel '{root}'"
   let inputs := proc.decl.args.zipIdx.filterMap fun (s,i) => if s.live then some i else none
@@ -23,16 +17,23 @@ private def compileKernel (k : Kernel) : Result String := do
   let defs ← WorkerBody.render (l.planWorkers (PreparedTables.empty.words l.graph) (fun _ => none)) none (fun _ => pure [])
   return String.intercalate "\n" (("#define vv_scan_body_entry " ++ l.toModule.symbol root) :: defs)
 
-/-- Compile a selected library worker once per compiler process, sharing its
-    result across exports. Unused kernels never enter the optimizer. -/
-@[noinline] private def delayed (k : Kernel) : Thunk (Result String) :=
-  Thunk.mk fun _ => compileKernel k
+/-- Related scans share a checked library. Delay both admission and
+    specialization until an export needs the worker. -/
+@[noinline] private def library (texts : Source.Texts) : Thunk (Result Checked) :=
+  Thunk.mk fun _ => do Compiler.fromFiles (← Source.Files.embedded texts)
 
-private def asciiKernel := delayed .ascii
-private def equalKernel := delayed .equal
-private def findKernel := delayed .find
-private def rfindKernel := delayed .rfind
-private def finiteKernel := delayed .finite
+private def scans := library [("byte_scans.vive", Sources.byteScans)]
+private def search := library [("byte_search.vive", Sources.byteSearch), ("word_byte_lanes.vive", Sources.wordByteLanes)]
+private def floating := library [("ieee_bits.vive", Sources.ieeeBits), ("ieee_formats.vive", Sources.ieeeFormats)]
+
+private def worker (input : Thunk (Result Checked)) (k : Kernel) : Thunk (Result String) :=
+  input.map (·.bind (compileKernel k))
+
+private def asciiKernel := worker scans .ascii
+private def equalKernel := worker scans .equal
+private def findKernel := worker search .find
+private def rfindKernel := worker search .rfind
+private def finiteKernel := worker floating .finite
 
 private def kernel : Kernel → Thunk (Result String)
   | .ascii => asciiKernel
