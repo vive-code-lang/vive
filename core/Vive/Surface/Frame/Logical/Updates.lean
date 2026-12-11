@@ -3,7 +3,7 @@ import Vive.Surface.Frame.Logical.Calls
 import Vive.Surface.Frame.Logical.Layout.Line
 import Vive.Surface.Frame.Operands
 
-/-! Normalize bindings and field updates before the typed statement
+/-! Normalize field and unit updates before the typed statement
     reader and its independent correspondence reader. Each operand keeps
     its source tokens so name resolution happens at the individual write. -/
 namespace Vive.Surface.Frame.Logical.Updates
@@ -154,28 +154,9 @@ private def unitUpdate (ts : Array Token) (i : Nat) : Bool :=
   (op.text == "+" || op.text == "-") && ts[i+1]?.any (fun t =>
     t.text == op.text && t.line == op.line && t.column == op.endColumn) && ts[i+2]?.any (·.text == ";")
 
-/-- A group ending in `:T :=` initializes each new name from one value.
-    A leading statement keyword such as `using` has its own reader. -/
-def typedBinding (c : Cursor) : Bool :=
-  let next := c.pos+1
-  let stop := Calls.through c.tokens.size (fun j => placeName c.tokens[j]!.text) next
-  (typedInitializer? c.tokens (stop-1)).isSome &&
-    (stop == next || !Calls.reserved.contains c.tokens[c.pos]!.text)
-
-/-- Only a closure head needs spelling as `let` before reading its block. -/
-private def closureBinding? (ts : Array Token) (i : Nat) : Option Nat := do
-  guard (atHead ts i)
-  let eq ← if Layout.Line.word ts (i+1) ":=" then some (i+1) else typedInitializer? ts i
-  guard (Layout.Line.functionBody ts (eq+1))
-  return eq
-
 def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token) : Except String (Array Token) :=
   if i < ts.size then
-    if let some eq := closureBinding? ts i then
-      let acc := (out ++ ts.extract copied i).push (ts[i]!.toSite.token "let")
-      let acc := (acc ++ ts.extract i eq).push ((tokenAt ts eq).toSite.token "=")
-      scan path ts (max (i+1) (eq+1)) (eq+1) acc
-    else if ts[i]!.text == "." && ts[i+1]?.any (·.text == "=") then
+    if ts[i]!.text == "." && ts[i+1]?.any (·.text == "=") then
       let start := statementStart ts i
       match callAssignment i {path,tokens:=ts,pos:=start,logicalFrame:=true} with
       | .error e _ => .error e

@@ -179,7 +179,10 @@ mutual
     let next := (← peekAt 1).text
     let logical := (← get).logical
     let form ← if next == "." then dottedStore else pure .other
-    if Logical.Updates.typedBinding (← get).cursor then localPlaces true
+    let cursor := (← get).cursor
+    let typed := typedBinding? cursor
+    if logical.isSome && Closure.starts cursor typed then Closure.read (fun slot => compileBody contents slot)
+    else if typed.isSome then localPlaces true
     else if next == ":" then
       let n ← name; expect ":"
       let s ← get
@@ -224,9 +227,7 @@ mutual
       discard <| declare binding "bytes" (some symbol.text)
     else if logical.isSome && t.text == "edit" && placeName next then
       Closure.read (fun slot => compileBody contents slot)
-    else if t.text == "let" && next != "(" then
-      if logical.isSome && (← Closure.starts) then Closure.read (fun slot => compileBody contents slot)
-      else localPlaces
+    else if t.text == "let" && next != "(" then localPlaces
     else if logical.isSome && t.text == "using" && next != "(" then
       discard take
       let failureOnly := (← peek).text == "on" && (← peekAt 1).text == "fail"

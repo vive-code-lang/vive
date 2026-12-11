@@ -67,12 +67,6 @@ def scopedValue (parser : Parse Expr) : Parse Expr := do
 def valueExpression (minimum : Nat := 1) : Parse Expr :=
   scopedValue (Surface.expression minimum)
 
-/-- A physical frame can also declare a local table of byte descriptors. -/
-def localInitializer : Parse Expr := do
-  if !(← get).logicalFrame && (← peek).text == "[" then
-    return ← Surface.Parser.brackets valueExpression
-  valueExpression
-
 /-- An explicit zero already has a type at its destination. Other
     ranges take their width and field names from the destination list. -/
 private def expandsAt (n : Nat) : Parse Bool := do
