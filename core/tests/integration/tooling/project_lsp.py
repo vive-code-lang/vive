@@ -154,8 +154,8 @@ surface = ["logical.vive"]
   set out {value}
   return ok
 end
-proc {name} in arg:word out?:word ok = out err =
-  call h arg out ?
+proc {name} in h:word out?:word ok = out err =
+  call h h out ?
   return ok
 end
 """
@@ -177,13 +177,14 @@ end
         }),
         ask(5, "definition", "left", 5, 7),
         ask(6, "definition", "right", 5, 7),
-        message("shutdown", id=7), message("exit"),
+        ask(7, "definition", "left", 5, 9),
+        message("shutdown", id=8), message("exit"),
     ]
     proc = subprocess.run([SERVER, "--project", project], input=b"".join(stream), capture_output=True)
     assert proc.returncode == 0, proc.stderr
     values = {m["id"]: m["result"] for m in replies(BytesIO(proc.stdout)) if "id" in m}
     for id, name, line, column in [(2, "left", 0, 13), (3, "right", 0, 13), (4, "logical", 1, 0),
-                                   (5, "left", 0, 13), (6, "right", 0, 5)]:
+                                   (5, "left", 0, 13), (6, "right", 0, 5), (7, "left", 4, 13)]:
         expected_range = {"start": at(line, column), "end": at(line, column + 1)}
         assert values[id] == {"uri": doc(name)["uri"], "range": expected_range}, values[id]
 
