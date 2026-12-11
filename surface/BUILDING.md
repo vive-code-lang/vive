@@ -201,7 +201,7 @@ out=$(mktemp -d)
   --entries increase flip choose at -o "$out/lib"
 ```
 
-Bundled value modules select their Core providers automatically. The builder stages all selected providers together. A project copy of a module takes precedence over the bundled file and does not select a provider. Pass `--core-library FILE` to replace the whole selection with your own provider. Try the [two bundled providers](tests/build/library-provider-group/README.md#build-with-bundled-providers) or [explicit provider](tests/build/library-provider/README.md) examples.
+Bundled value modules select their Core providers automatically. The builder stages all selected providers together. A relative import can refer to a file in that same provider tree. A project copy of a module takes precedence over the bundled file and does not select a provider. Pass `--core-library FILE` to replace the whole selection with your own provider. Try the [two bundled providers](tests/build/library-provider-group/README.md#build-with-bundled-providers) or [explicit provider](tests/build/library-provider/README.md) examples.
 
 The running Surface compiler checks and reloads the providers by default. To run a separate declaration query, use `--core-query interpreted` or `--core-query compiled`. Setting `--lake PATH` or `LAKE` also selects a separate query and defaults to interpreted mode.
 
