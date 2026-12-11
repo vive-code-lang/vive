@@ -181,6 +181,14 @@ def Frame.declaration (f original : Frame) (p : CheckedProc) : Result Proc := do
             resolvedCall := old.resolvedCall, literalTable := old.literalTable,
             isolatedCall := old.isolatedCall, effectLimit := old.effectLimit}
           pure (line, !op.mayFail)
+        | false, .step (.call name types ..) .. =>
+          let (line,_) ← edited old.location b.instruction
+          -- A linked private name can lie outside the source grammar.
+          -- New operands keep the target only if its symbol is unchanged.
+          let bound := match line.content with
+            | .invoke c => c.target == name
+            | _ => false
+          pure ({line with resolvedCall := if bound then some types else none}, false)
         | _, _ => edited old.location b.instruction
     for item in ← b.lines f.name pc line infallible do body := body.push item
   -- The blocks already include entry copies and result publication.
