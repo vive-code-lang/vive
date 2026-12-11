@@ -1,3 +1,4 @@
+import Vive.Core.Optimize.EffectSummary
 import Vive.Core.SSA.Build
 import Vive.Core.Optimize.Loops.Motion
 
@@ -14,7 +15,7 @@ private def motion (occupied : Nat) : Motion.Plan := Id.run do
     step 5 (.bin .add 0 (.reg 0) (.lit 1)), .jump 0, .ret true]
   let p := CheckedProc.ofCode decl code #[] (Array.replicate code.size occupied)
   let region := (discover p).regions[0]!
-  let defs := Definitions.build p
+  let defs := Definitions.build p (.standalone p)
   return Motion.select defs region (defs.facts region)
 
 -- The two invariant values form a DAG. The third scratch word advances
