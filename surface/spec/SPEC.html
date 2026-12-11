@@ -2129,8 +2129,8 @@ installs a cleanup after each successful acquisition. If the second
 acquisition fails, the first pin is released.</p>
 <p>A row can supply a floating literal such as <code>1.25</code> or a dotted place such as <code>arg.stamp</code>. Substitution retains the literal spelling or the full symbol as one token. A code selected with <code>::</code> takes a member name or <code>*</code>. A qualified member and its projection, such as <code>Span::Last.stop</code> or <code>Span::Last.mask</code>, form one cell or template argument. <a href="../../core/Vive/Surface/Frame/Family/Binding.lean">Row binding</a></p>
 <p>Static substitution accepts a symbolic cell or wildcard
-for a bare member in <code>row.field</code> or <code>Code::field</code>. Other cells leave
-that selector as written. In <code>static for bits in [4]</code>, <code>value.bits[..bits]</code>
+for a bare member in <code>row.field</code>, <code>Code::field</code> or <code>field: value</code>.
+Other cells leave that name as written. In <code>static for bits in [4]</code>, <code>value.bits[..bits]</code>
 reads the low four bits. The same rule applies to static directives,
 generated procedures and expanded fragments.
 <code>row.{field}</code> explicitly substitutes the cell.
@@ -2196,7 +2196,11 @@ For <code>codes Level = First=8 Last=3</code>, <code>static n := Level.len</code
 Static rows can supply the whole property. Inside
 <code>static for prop in [Level.len u8.max]</code>, <code>static n := prop</code> binds 2
 in the first copy and 255 in the second. A number bound to <code>len</code>
-leaves <code>Level.len</code> unchanged.</p>
+leaves <code>Level.len</code> unchanged.
+A bare name after <code>.</code> or <code>::</code>, or before a single label colon, accepts
+a symbolic alias. After <code>static Last := 1</code>, <code>maskof(Level, Last: Last)</code>
+sets bit 3. Use explicit interpolation to include a number in a spelling,
+as in <code>Level::Item{i}</code>.</p>
 <p>The word initializer uses the expression grammar of a logical procedure. It admits integer and Boolean literals, word operators, nested <code>if … then … else …</code>, and membership in sets and intervals. For example, <code>x in Op::[Read Write]</code> compares with two assigned values and <code>x in Op::*</code> uses the full family. An evaluated step must fit in an unsigned 64-bit word. Explicit wrapping operators retain their usual meaning. A file's arithmetic mode does not change this rule. The reader parses both conditional arms, then evaluates only the selected arm. <code>&amp;&amp;</code> and <code>||</code> short-circuit. An evaluated path cannot read a runtime value or call a procedure.</p>
 <p>An initializer can read the <a href="#fixed-integers-and-ranges">numeric properties</a>
 of a built-in type after substitution of enclosing static bindings.

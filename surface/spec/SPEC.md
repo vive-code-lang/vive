@@ -2534,8 +2534,8 @@ acquisition fails, the first pin is released.
 A row can supply a floating literal such as `1.25` or a dotted place such as `arg.stamp`. Substitution retains the literal spelling or the full symbol as one token. A code selected with `::` takes a member name or `*`. A qualified member and its projection, such as `Span::Last.stop` or `Span::Last.mask`, form one cell or template argument. [Row binding](../../core/Vive/Surface/Frame/Family/Binding.lean)
 
 Static substitution accepts a symbolic cell or wildcard
-for a bare member in `row.field` or `Code::field`. Other cells leave
-that selector as written. In `static for bits in [4]`, `value.bits[..bits]`
+for a bare member in `row.field`, `Code::field` or `field: value`.
+Other cells leave that name as written. In `static for bits in [4]`, `value.bits[..bits]`
 reads the low four bits. The same rule applies to static directives,
 generated procedures and expanded fragments.
 `row.{field}` explicitly substitutes the cell.
@@ -2623,6 +2623,10 @@ Static rows can supply the whole property. Inside
 `static for prop in [Level.len u8.max]`, `static n := prop` binds 2
 in the first copy and 255 in the second. A number bound to `len`
 leaves `Level.len` unchanged.
+A bare name after `.` or `::`, or before a single label colon, accepts
+a symbolic alias. After `static Last := 1`, `maskof(Level, Last: Last)`
+sets bit 3. Use explicit interpolation to include a number in a spelling,
+as in `Level::Item{i}`.
 
 The word initializer uses the expression grammar of a logical procedure. It admits integer and Boolean literals, word operators, nested `if … then … else …`, and membership in sets and intervals. For example, `x in Op::[Read Write]` compares with two assigned values and `x in Op::*` uses the full family. An evaluated step must fit in an unsigned 64-bit word. Explicit wrapping operators retain their usual meaning. A file's arithmetic mode does not change this rule. The reader parses both conditional arms, then evaluates only the selected arm. `&&` and `||` short-circuit. An evaluated path cannot read a runtime value or call a procedure.
 

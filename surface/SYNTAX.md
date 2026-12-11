@@ -1993,9 +1993,11 @@ called `Stop`.
 
 Use the same masks during expansion. With the `Event` declaration
 above, `static bits := maskof(Event Resume Stop)` binds 132.
-Conditions must be static too. If a binding shares a member's name,
-write `static {Stop} := 1` and `maskof(Event, Stop: {Stop})` to
-substitute only the condition.
+Conditions must be static too. After `static Stop := 1`,
+`maskof(Event, Stop: Stop)` uses the name before the colon and
+the number after it. To keep bare `Stop` elsewhere, as in
+`maskof(Event Stop)`, bind `static {Stop} := 1` and use
+`{Stop}` where you want the number.
 
 Use a conditional mask when a flag comes from a narrow field.
 
