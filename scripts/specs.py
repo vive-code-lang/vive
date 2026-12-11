@@ -11,12 +11,13 @@ import subprocess
 import sys
 from urllib.parse import unquote, urlsplit, urlunsplit
 
-from documentation import Page, check_html_links
+from documentation import PageLinks, check_html_links
 from spec_grammar import Grammar
 
 ROOT = Path(__file__).resolve().parents[1]
 SHARED = ROOT / 'docs/spec'
 LAYERS = ('surface', 'core')
+REFERENCES = {ROOT / layer / 'spec/SPEC.md' for layer in LAYERS}
 EBNF = 'surface/spec/grammar.ebnf'
 
 
@@ -95,7 +96,7 @@ class Edition:
             text = block(text, 'sources', sources)
         return text
 
-    def render(self, layer, *, atlas=None):
+    def render(self, layer, *, publish_link=None):
         import markdown
 
         manifest, lock = self.manifest, self.lock
@@ -126,14 +127,10 @@ class Edition:
             target = (base / unquote(parsed.path)).resolve()
             if not target.is_relative_to(ROOT):
                 raise ValueError(f'nonportable spec link: {url}')
-            rel = target.relative_to(ROOT)
-            if rel.as_posix() in [f'{name}/spec/SPEC.md' for name in LAYERS]:
+            if publish_link is not None:
+                return publish_link(target, parsed, base.relative_to(ROOT))
+            if target in REFERENCES:
                 target = target.with_suffix('.html')
-            elif atlas and target in atlas:
-                target = ROOT / atlas[target]
-            elif atlas:
-                kind = 'tree' if target.is_dir() else 'blob'
-                return urlunsplit(('https', 'github.com', f'/vive-code-lang/vive/{kind}/main/{rel.as_posix()}', parsed.query, parsed.fragment))
             return urlunsplit(('', '', relative(target, base), parsed.query, parsed.fragment))
 
         content = re.sub(r'(href|src)="([^"]+)"', lambda m: m[1] + '="' + html.escape(link_target(m[2]), quote=True) + '"', content)
@@ -239,9 +236,10 @@ def checked_readers(edition, grammar, ids):
         assert len(found) == len(ids) and {s.upper() for s in found} == ids, f'{layer}: missing/duplicate contract rules'
         for anchor in found:
             assert f'<a id="{anchor}"></a>\n### {anchor.upper()} - ' in expected, f'{layer}: {anchor} must lead to its own heading'
-        page = Page(edition.render(layer))
+        rendered = edition.render(layer)
+        page = PageLinks(rendered)
         outputs[base / 'SPEC.md'] = expected
-        outputs[base / 'SPEC.html'] = page.content
+        outputs[base / 'SPEC.html'] = rendered
         pages[base / 'SPEC.html'] = page
         assert all(count <= 1 for count in page.ids.values()), f'{layer}: duplicate HTML IDs'
         for match in re.finditer(r'```vive\n([\s\S]*?)\n```', expected):

@@ -21,9 +21,9 @@ from package_downloads import package_downloads
 from build_mascot_motion import build_motion
 from build_yuzu_studio import render_yuzu_studio
 from build_readme_preview import render_readme
-from specs import Edition
+from specs import Edition, REFERENCES
 from build_theme import THEME, build as build_theme
-from documentation import documentation_sources, local_links, maintained_guides, read_page, source_target
+from documentation import documentation_sources, maintained_guides, render_markdown, source_target
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / 'docs/vive'
@@ -32,7 +32,6 @@ SPEC_DOCS = ROOT / 'docs/spec'
 SITE = ROOT / 'site'
 HOME = ROOT / 'docs/README.md'
 README = ROOT / 'README.md'
-REFERENCES = {ROOT / layer / 'spec/SPEC.md' for layer in ('surface', 'core')}
 # The atlas preserves these collections independently of the current guide navigation.
 ATLAS_COLLECTIONS = (ROOT / 'docs', SURFACE, ROOT / 'tests', ROOT / 'experiments',
                      ROOT / 'core/bench/scalar-inputs/host-reads',
@@ -220,51 +219,58 @@ def local_resource(target):
     return relative
 
 
-def spec_resources(source):
-    resources = {}
-    for _, target, _ in local_links(source):
-        resource = local_resource(target)
-        if resource is not None:
-            resources[target] = resource
-    return resources
+def document_url(source):
+    if source == README:
+        return Path('readme.html')
+    if source in REFERENCES:
+        return source.relative_to(ROOT).with_suffix('.html')
+    return article_path(source).with_suffix('.html')
 
 
-def rewrite_links(content, source, destination, document_urls, missing_evidence):
-    """Resolve links from the Markdown source, then relativize them for the reader."""
-    def rewrite(match):
-        url = urlsplit(html.unescape(match[3]))
-        if url.scheme or url.netloc or not url.path:
-            return match[0]
-        path = unquote(url.path)
-        historical_root = '/root/code/vive-code-lang/'
-        if path.startswith(historical_root):
-            path = '/' + path.removeprefix(historical_root)
-            line = re.fullmatch(r'(.+):(\d+)', path)
-            if line:
-                path = line[1]
-                url = url._replace(fragment='L' + line[2])
-        target = source_target(source, path)
-        target = missing_evidence.get(target, target)
+class SiteLinks:
+    """Publish links from guides and the paired specification into one site tree."""
+
+    def __init__(self, sources, missing_evidence):
+        self.documents = {source: document_url(source) for source in sources}
+        if len(set(self.documents.values())) != len(self.documents):
+            raise ValueError('Documentation sources collide at a generated URL')
+        self.missing_evidence = missing_evidence
+        self.resource = functools.cache(local_resource)
+
+    def publish(self, target, url, folder):
+        target = self.missing_evidence.get(target, target)
         if isinstance(target, str):
-            link = urlsplit(target)._replace(query=url.query, fragment=url.fragment).geturl()
-        elif target.is_relative_to(ROOT):
-            output = None
-            if not re.fullmatch(r'L\d+(?:-L\d+)?', url.fragment):
-                output = document_urls.get(target)
-                if output is None:
-                    output = local_resource(target)
-            if output is None:
-                kind = 'tree' if target.is_dir() else 'blob'
-                path = f'/{REPO}/{kind}/main/' + quote(target.relative_to(ROOT).as_posix())
-                link = urlunsplit(('https', 'github.com', path, url.query, url.fragment))
-            else:
-                path = quote(posixpath.relpath(output, destination.parent))
-                link = urlunsplit(('', '', path, url.query, url.fragment))
-        else:
-            return match[0]
-        return match[1] + match[2] + html.escape(link, quote=True) + match[2]
+            return urlsplit(target)._replace(query=url.query, fragment=url.fragment).geturl()
+        if not re.fullmatch(r'L\d+(?:-L\d+)?', url.fragment):
+            output = self.documents.get(target) or self.resource(target)
+            if output is not None:
+                path = quote(posixpath.relpath(output, folder))
+                return urlunsplit(('', '', path, url.query, url.fragment))
+        kind = 'tree' if target.is_dir() else 'blob'
+        path = f'/{REPO}/{kind}/main/' + quote(target.relative_to(ROOT).as_posix())
+        return urlunsplit(('https', 'github.com', path, url.query, url.fragment))
 
-    return re.sub(r"""(<[a-zA-Z][^>]*?\s(?:href|src)\s*=\s*)(["'])(.*?)\2""", rewrite, content)
+    def rewrite(self, content, source, destination):
+        """Resolve links from the Markdown source, then relativize them for the reader."""
+        def rewrite(match):
+            url = urlsplit(html.unescape(match[3]))
+            if url.scheme or url.netloc or not url.path:
+                return match[0]
+            path = unquote(url.path)
+            historical_root = '/root/code/vive-code-lang/'
+            if path.startswith(historical_root):
+                path = '/' + path.removeprefix(historical_root)
+                line = re.fullmatch(r'(.+):(\d+)', path)
+                if line:
+                    path = line[1]
+                    url = url._replace(fragment='L' + line[2])
+            target = source_target(source, path)
+            if not target.is_relative_to(ROOT):
+                return match[0]
+            link = self.publish(target, url, destination.parent)
+            return match[1] + match[2] + html.escape(link, quote=True) + match[2]
+
+        return re.sub(r"""(<[a-zA-Z][^>]*?\s(?:href|src)\s*=\s*)(["'])(.*?)\2""", rewrite, content)
 
 
 def publish_recovered_evidence():
@@ -317,14 +323,6 @@ if (['#achievements','#binary-size','#research','#language','#defradb','#try-it'
 </script>"""
 
 
-def document_url(source):
-    if source == README:
-        return Path('readme.html')
-    if source in REFERENCES:
-        return source.relative_to(ROOT).with_suffix('.html')
-    return article_path(source).with_suffix('.html')
-
-
 def published_record(source):
     return (source == ROOT / 'HANDOVER.md'
             or (source.name != 'WORK_LOG.md' and any(source.is_relative_to(folder)
@@ -366,19 +364,16 @@ def build():
     documents = documentation_sources()
     guides = set(maintained_guides(documents))
     sources = [p for p in documents if p in guides or published_record(p)]
-    document_urls = {source: document_url(source) for source in sources}
-    if len(set(document_urls.values())) != len(document_urls):
-        raise ValueError('Documentation sources collide at a generated URL')
+    links = SiteLinks(sources, missing_evidence)
     for source in sources:
         if source in REFERENCES:
             continue
-        url = document_urls[source]
+        url = links.documents[source]
         maintained = source in guides
         kind = article_kind(source, maintained)
-        page = read_page(source)
-        body = page.content
+        body, toc = render_markdown(source)
         if source == README:
-            content = rewrite_links(body, source, url, document_urls, missing_evidence)
+            content = links.rewrite(body, source, url)
             (SITE / url).write_text(render_readme(content))
             continue
 
@@ -393,20 +388,20 @@ def build():
         destinations = (url, Path('index.html')) if source == HOME else (url,)
         for destination in destinations:
             prefix = '../' * (len(destination.parts) - 1)
-            content = rewrite_links(body, source, destination, document_urls, missing_evidence)
+            content = links.rewrite(body, source, destination)
             content = content.replace('<table>', '<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable data table"><table>').replace('</table>', '</table></div>')
             if destination == Path('index.html'):
                 content += ATLAS_SECTIONS
             output = SITE / destination
             output.parent.mkdir(parents=True, exist_ok=True)
             output.write_text(shell(title, content, prefix, relative.with_suffix('').as_posix(), kind,
-                                    page.toc, archive=source.is_relative_to(DOCS)))
+                                    toc, archive=source.is_relative_to(DOCS)))
     edition = Edition()
     for layer in edition.markdown:
         source = ROOT / layer / 'spec'
         destination = SITE / layer / 'spec'
         shutil.copytree(source, destination)
-        content = edition.render(layer, atlas=spec_resources(source / 'SPEC.md') | document_urls)
+        content = edition.render(layer, publish_link=links.publish)
         (destination / 'SPEC.html').write_text(content)
         main = re.search(r'<main\b[^>]*>(.*?)</main>', content, flags=re.S)[1]
         index.insert(0, search_entry(f'Vive {layer.title()} language specification', f'{layer}/spec/SPEC.html',
