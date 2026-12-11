@@ -48,6 +48,22 @@ def bundledFile (label : String) (project : FilePath) (files : Std.HashMap Strin
     if ← path.pathExists then return some (← IO.FS.realPath path)
   return none
 
+def entryLabel (name : String) : String :=
+  if name.startsWith "std." && !name.endsWith ".vive" &&
+      (name.splitOn ".").all (Identifier.valid · true) then name.replace "." "/" ++ ".vive"
+  else name
+
+/-- A direct command can name a standard module exactly as a caller imports
+    it. Dotted names use lexical lookup, and file paths use Core lookup. -/
+def entryPath (path : FilePath) (files : Std.HashMap String String := {}) : IO FilePath := do
+  let name := path.toString
+  let label := entryLabel name
+  unless standardLabel label do return path
+  let lexical := label != name
+  if lexical && (files.contains name || (← path.pathExists)) then return path
+  let target := (← IO.currentDir) / label
+  return (← bundledFile label target files lexical).getD (FilePath.mk label)
+
 /-- The lexical reader keeps the source selected for the parser and
     any independently read disk contents used for freshness checks. -/
 def filesystem (entry : FilePath) (source : Option String) (files : Std.HashMap String String)

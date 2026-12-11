@@ -24,7 +24,7 @@ structure LoadOptions extends Frontend.Options where
 private def LoadOptions.providerFiles (options : LoadOptions) (graph : ModuleGraph) : IO (List FilePath) := do
   unless options.providers.isEmpty do
     let dir ← IO.currentDir
-    return options.providers.map (dir / ·)
+    return ← options.providers.mapM fun file => do return dir / (← ModuleGraph.entryPath file)
   if options.providerInterface.isSome then return []
   return (← ModuleGraph.libraries).providers graph
 
