@@ -45,7 +45,7 @@ theorem dispatch (allowed : Passable rs.size ids) (apart : ∀ i ∈ ids, i ∉ 
     have member := List.mem_of_getElem? actual
     have room := allowed.2 i member
     have present : rs[i]? = some r := by
-      rw [Range.gather_actual actual,getElem!_pos rs i room] at bank
+      rw [gatherArgs_slot actual,getElem!_pos rs i room] at bank
       rw [getElem?_pos rs i room]; exact bank
     refine ⟨i,⟨r,ss[i]!⟩,frame_get.mpr ⟨apart _ member,present,rfl⟩,actual,?_⟩
     cases slot
@@ -76,7 +76,7 @@ theorem Picked.recover {us : Slots} (inputs : Picked ss ids args) (matching : Re
     exact ⟨xs,original,Nat.le_trans extent more⟩
   · have same : (restoreArgs (moveArgs ss ids) ids us)[i]! = (moveArgs ss ids)[i]! := by
       simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Range.restore_unpassed _ _ _ _ here]
-    rw [same,Ownership.move_at,if_neg here]
+    rw [same,moveArgs_value,if_neg here]
     exact .same _
 
 /-- Restore each forwarded position from its matching formal slot.

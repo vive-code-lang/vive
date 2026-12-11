@@ -10,11 +10,14 @@ abbrev ProcInstance.reachableFromRoots := @Analysis.Reachable.reachableFromRoots
 def ProcInstance.reachableFrom (root : ProcInstance) (callees : ProcInstance → Result (List ProcInstance)) :=
   ProcInstance.reachableFromRoots [root] callees
 
+abbrev Checked.indexedInstances (p : Checked) (index : Std.HashMap String CheckedProc)
+    (methods : MethodReader) (roots : List ProcInstance) :=
+  ProcInstance.reachableFromRoots roots (fun i => p.indexedCallees index i methods.select)
+
 /-- Specialization and optimization visit the same concrete call instances.
     Each traversal indexes its own checked revision once. -/
 def Checked.instancesFrom (p : Checked) (roots : List ProcInstance) : Result (List ProcInstance) :=
-  let byName := p.proceduresByName
-  ProcInstance.reachableFromRoots roots (p.indexedCallees byName)
+  p.indexedInstances p.proceduresByName (p.methodReader roots.length) roots
 
 def Checked.reachableInstances (p : Checked) (entry : String) : Result (List ProcInstance) :=
   p.instancesFrom [⟨entry,[]⟩]
@@ -36,7 +39,7 @@ abbrev Checked.instanceReader (p : Checked) : InstanceReader :=
       match find name with
       | none => .error s!"unknown procedure '{name}'"
       | some q => .ok q
-    instancesFrom := fun roots => ProcInstance.reachableFromRoots roots (p.indexedCallees index) }
+    instancesFrom := fun roots => p.indexedInstances index (p.methodReader roots.length) roots }
 
 @[csimp] private theorem instanceReader_eq : Checked.instanceReader = indexedReader := by
   funext p

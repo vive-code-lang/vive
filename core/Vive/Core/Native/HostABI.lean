@@ -1,4 +1,3 @@
-import Vive.Analysis.Membership
 import Vive.Core.HostEntry
 import Vive.C.Word
 import Vive.Core.Requirements.Structural
@@ -8,7 +7,7 @@ import Vive.Core.ByteLayout
 import Vive.Core.CLayout.Types
 import Vive.Core.Native.HostABI.Arguments
 import Vive.Core.Native.HostABI.Ranges
-import Vive.Core.Native.Module
+import Vive.Core.Native.HostABI.Worker
 import Vive.Core.Native.Object
 import Vive.Core.Native.Target
 import Vive.Core.Optimize.LoadRunPlan
@@ -118,13 +117,6 @@ structure Wrapper extends Interface where
   inlineBorrowed : String := ""
   snapshots : List Ty := []
 
-/-- Bank setup and its optional leading argument must agree on every entry. -/
-def bankFrame (banked : Bool) (n : Nat) : List String × List String :=
-  if !banked then ([],[]) else
-  let banks := if n == 0 then "NULL" else "(struct vive_row *[]){" ++
-    String.intercalate ", " ((List.range n).map fun i => s!"&rows[{i}]") ++ "}"
-  ([s!"  struct vive_row rows[{max 1 n}];",s!"  vive_init(rows, {n});"], [banks])
-
 private def acquisition (banked workspace : Bool) : String × List String :=
   let acquire := if workspace then "vv_workspace_snapshot(&x0, workspace, data, count)" else "vv_owner_from(&x0, data, count)"
   if banked then
@@ -180,14 +172,6 @@ def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : String)
     some (hostHeaderStart symbol ++ hostInclude ++ "\n" ++ cLinkage (signature ++ ";") ++ "#endif\n") else none
   return {code := definition entry embedded signature ++ " {\n" ++ String.intercalate "\n" lines ++ "\n" ++ finish ++ "\n}",
           signature, prototype? := some api, typedHeader, emitHeader := !embedded}
-
-/-- All host entries place the bank before the worker's formal parameters.
-    The checked input plan determines which arguments travel by value. -/
-@[inline] def workerInvocation (m : Module) (name : String) (bankArgs : List String)
-    (formals : List α) (index : α → Nat) (actual : α → Bool → String) : String :=
-  let slots := Analysis.withMembers formals.length (m.inputs.getD name []) fun byValue =>
-    formals.map fun a => actual a (byValue (index a))
-  m.symbol name ++ "(" ++ String.intercalate ", " (bankArgs ++ slots) ++ ")"
 
 def workerCall (m : Module) (name : String) (formals : List (Slot × Nat))
     (bankArgs : List String) (prepared := false) (loans : Std.HashSet String := {}) : String :=

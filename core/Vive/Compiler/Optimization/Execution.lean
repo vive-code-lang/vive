@@ -47,23 +47,25 @@ private theorem Evidence.parameters
 
 private theorem Evidence.atSite (prior : Provider.Prefix p policy oracle a args mem host f ks m t)
     (paired : Saved source p cert.workers.entries n f.proc.decl.args.length seed (exits p f.proc) ks ls) :
-    Holds (shapes source p f.proc f.pc seed) f.slots := by
+    Possible source p f.proc seed f.pc ∧ Holds (shapes source p f.proc f.pc seed) f.slots := by
   obtain ⟨start,saved,path⟩ := prior.current supply
   have count := cert.basis.arity left inputs saved
-  have facts := WordFlow.onVisitState (visited path) count (cert.parameters left inputs saved paired)
+  obtain ⟨possible,facts⟩ := WordFlow.onVisitState (visited path) count (cert.parameters left inputs saved paired)
+  refine ⟨possible,?_⟩
   constructor
   · exact cert.basis.atSite left inputs ⟨start,saved,path⟩
-  · exact facts.1
+  · exact facts.words
   · exact Loans.onVisit (visited path) count
-  · exact Cells.onVisit (visited path) count
+  · exact facts.cells
   · exact Intervals.onVisit (visited path) count (cert.parameters left inputs saved paired)
-  · exact facts.2
+  · exact facts.fields
 
 theorem Evidence.holds (prior : Provider.Prefix p policy oracle a args mem host f ks m t) :
     Ready source p cert.workers.entries n f ks ls policy m := by
-  intro seed paired pc s n path
-  have here := cert.atSite (f := ⟨f.proc,pc,s⟩) left inputs supply (path.follow prior) paired
-  exact here
+  intro seed paired
+  refine ⟨(cert.atSite left inputs supply prior paired).1,?_⟩
+  intro pc s n path
+  exact (cert.atSite (f := ⟨f.proc,pc,s⟩) left inputs supply (path.follow prior) paired).2
 
 private theorem Evidence.transferWaiting (prior : Provider.Prefix p policy oracle a args mem host f ks m t)
     (segment : Segment p policy f ks m h hs ahead) (pair : Active source p cert.workers.entries n h hs g ls)

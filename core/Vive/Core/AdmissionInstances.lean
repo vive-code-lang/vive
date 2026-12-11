@@ -3,7 +3,7 @@ import Vive.Analysis.Associations
 import Vive.Analysis.NameIndex
 import Vive.Identifier.Fresh
 import Vive.Core.SSA.Build
-import Vive.Core.Instantiation.Selection
+import Vive.Core.Instantiation.MethodIndex
 import Vive.Core.TypeBindings
 
 /-! The source checker normally propagates a generic body's resource, worker
@@ -37,20 +37,18 @@ def nameInstances (p : Checked) (instances : List ProcInstance) : Names := Id.ru
 def Aliases.rename (named : Aliases) (inst : ProcInstance) : ProcInstance :=
   (named.lookup inst).elim inst fun name => ⟨name,[]⟩
 
-def callTarget (methods : MethodTable) (named : Aliases) (inst : ProcInstance) (symbolic : Bool) : ProcInstance :=
-  match methods.lookup inst.name with
-  | none => named.rename inst
-  | some b =>
-    let receiver := if symbolic then ProcedureBindings.fixedReceiver? else ProcedureBindings.receiverTarget?
-    match b.choose inst.types receiver with
-    | .exact target => ⟨target,[]⟩
-    | .forward target => named.rename target
-    | .original | .missing => named.rename inst
+def callTarget (methods : MethodTable) (named : Aliases) (inst : ProcInstance) (symbolic : Bool)
+    (choice := methods.choice) : ProcInstance :=
+  let receiver := if symbolic then ProcedureBindings.fixedReceiver? else ProcedureBindings.receiverTarget?
+  match choice inst receiver with
+  | .exact target => ⟨target,[]⟩
+  | .forward target => named.rename target
+  | .original | .missing => named.rename inst
 
 def calls (methods : MethodTable) (named : Aliases) (bindings : List (String × Ty))
-    (ins : Instr) (symbolic := false) : Instr := match ins with
+    (ins : Instr) (symbolic := false) (choice := methods.choice) : Instr := match ins with
   | .step (.call callee types args windows) yes no =>
-    let target := callTarget methods named (.ofCall callee types bindings) symbolic
+    let target := callTarget methods named (.ofCall callee types bindings) symbolic choice
     .step (.call target.name target.types args windows) yes no
   | ins => ins
 
@@ -58,6 +56,14 @@ structure Dispatch where
   methods : MethodTable
   names : Aliases
   signatures : SSA.Signatures
+  index : {table : MethodIndex // table = methods.direct}
+
+abbrev Dispatch.reader (d : Dispatch) := d.methods.direct
+
+@[inline] private def fromIndex (d : Dispatch) := d.index.val
+
+@[csimp] private theorem reader_eq : Dispatch.reader = fromIndex :=
+  funext fun d => d.index.property.symm
 
 /-- All bodies in the safety graph see the same checked declarations, including
     callbacks from other packages. Each instance has its concrete formal types.
@@ -69,11 +75,11 @@ structure Dispatch where
     if let some q := source[inst.name]? then
       let bindings := q.decl.params.zip inst.types
       sigs := sigs.insert symbol (SSA.signature q.decl (·.subst bindings))
-  return ⟨p.methods, .ofList named, sigs⟩
+  return ⟨p.methods, .ofList named, sigs, ⟨p.methods.index named.length, rfl⟩⟩
 
 def Dispatch.unchanged (d : Dispatch) (previous : SSA.Signatures) : Instr → Bool
   | .step (.call name types ..) .. =>
-      (d.methods.lookup name).isNone && (d.names.lookup ⟨name,types⟩).isNone &&
+      (d.reader.lookup name).isNone && (d.names.lookup ⟨name,types⟩).isNone &&
         decide (previous[name]? = d.signatures[name]?)
   | _ => true
 
@@ -83,7 +89,8 @@ def bindCalls (dispatch : Dispatch) (bindings : List (String × Ty)) (p : Checke
   let graph := if bindings.isEmpty && p.code.all (dispatch.unchanged p.graph.calls) then
     p.graph.withCalls dispatch.signatures
   else
-    let code := p.code.map fun ins => calls dispatch.methods dispatch.names bindings ins (!p.decl.params.isEmpty)
+    let code := p.code.map fun ins =>
+      calls dispatch.methods dispatch.names bindings ins (!p.decl.params.isEmpty) dispatch.reader.choice
     SSA.build p.decl code dispatch.signatures
   {p with graph}
 

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Array
 import Vive.Core.Native.Prepare
 import Vive.Core.Optimize.Elision.Retention
 import Lean.Data.Json
@@ -12,7 +13,7 @@ def callFits (p : Array CheckedProc) (names : Std.HashMap String Nat) : Instr â†
 
 def linked (l : Lowering) :=
   let ps := l.graph.procs.toArray
-  l.graph.procs.zipIdx.all fun (q,i) =>
+  Analysis.Indexed.all l.graph.procs fun i q =>
     l.procedureIds[q.decl.name]? == some i && (q.decl.nativeLeaf.isNone || q.code.isEmpty) && q.code.all (callFits ps l.procedureIds)
 
 def localBodies (p : Checked) := p.procs.all (Â·.decl.nativeLeaf.isNone)
@@ -57,7 +58,7 @@ structure Report where
     or full-only PC is counted once, separately from the ordinary sites. -/
 def inspect (l : Lowering) : Report :=
   let counts := l.workerFrames.foldl (init := ({} : Std.TreeMap String Nat)) fun rows w =>
-    w.proc.code.toList.zipIdx.foldl (init := rows) fun rows (op,pc) =>
+    Analysis.Indexed.foldlArray w.proc.code rows fun rows pc op =>
       if (Optimizer.Access.atInstr op).isNone then rows else
       let key := (w.bounds[pc]?.getD .unknown).producer
       rows.insert key (rows.getD key 0 + 1)

@@ -678,6 +678,10 @@ def main():
         selector_shadowing(work)
         packed_words(work)
         package_calls(work)
+        # The second return argument still names the second place after a named first.
+        frame.write_text(SOURCE.read_text().replace('low = x & 15, high = x >> 4', 'high = x & 15, x >> 4'))
+        rejected = subprocess.run([BIN/'vive', 'check', frame], capture_output=True, text=True)
+        assert rejected.returncode == 1 and "duplicate return destination 'high'" in rejected.stderr, rejected
         # Consuming an affine input on both paths invalidates a later release.
         frame.write_text(SOURCE.read_text().replace('ref.local(key, item);',
                                                      'drop(box);\n  ref.local(key, item);'))

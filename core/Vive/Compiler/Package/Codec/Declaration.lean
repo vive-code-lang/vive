@@ -6,7 +6,7 @@ import Vive.Core.IR.Declarations
 /-! Package transport for native leaves, physical procedure declarations and their entry contracts. -/
 namespace Vive
 open Lean
-open scoped Compiler.Package.WordCodec
+open scoped Compiler.Package.TreeCodec Compiler.Package.WordCodec
 
 deriving instance ToJson, FromJson for Core.Assembly.Arch
 deriving instance ToJson, FromJson for Core.Assembly.Register

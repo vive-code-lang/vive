@@ -28,7 +28,7 @@ theorem instances (p : Checked) (roots : List ProcInstance) : (graph p).instance
   rw [Instances.instances_eq,Instances.instances_eq,funext (targets p)]
 
 theorem concrete (p : Checked) (entry : String) : concreteInstances (graph p) entry = concreteInstances p entry := by
-  simp only [concreteInstances,pick,then_map,Checked.reachableInstances,instances]
+  simp only [concreteInstances,discover,Checked.instanceReader,pick,then_map,instances]
   rfl
 
 theorem code (q : CheckedProc) : (worker q).code = q.code := rfl

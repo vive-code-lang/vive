@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.BitMask
-import Vive.Analysis.NameIndex
-import Vive.Core.DeferredIndex
+import Vive.Core.Check.LenderNames
 import Vive.Core.IR.ExitMasks
 import Vive.Core.IR.Operands
 
@@ -26,8 +25,8 @@ open BitMask (bit)
 
 export Vive.BitMask (without)
 
-private def Edge.define (e : Edge) (i : Nat) (live : Bool) : Edge :=
-  ⟨e.written ||| bit i, if live then e.live ||| bit i else e.live⟩
+private def Edge.define (e : Edge) (mask : BitMask) (live : Bool) : Edge :=
+  ⟨e.written ||| mask, if live then e.live ||| mask else e.live⟩
 
 abbrev maskOf := BitMask.ofList
 
@@ -45,34 +44,37 @@ private def parentLinks (slots : Array Slot) : Op → List (Nat × Nat)
   | _ => []
 
 private def primitiveUses (slots : Array Slot) (op : Op) : Uses :=
-  let read := fun (u : Uses) i => {u with read := u.read ||| bit i}
-  let info := op.foldOperands ({} : Uses) (fun u role i => match role with
-    | .read | .address | .actual => read u i
-    | .update => {(read u i) with yes := u.yes.define i true}
-    | .write => {u with yes := u.yes.define i true}
-    | .take => {(read u i) with yes := u.yes.define i false}
-    | .clear => {u with yes := u.yes.define i false}) (fun u _ => u)
+  let info := op.foldOperands ({} : Uses) (fun u role i =>
+    let mask := bit i
+    match role with
+    | .read | .address | .actual => {u with read := u.read ||| mask}
+    | .update => {u with read := u.read ||| mask, yes := u.yes.define mask true}
+    | .write => {u with yes := u.yes.define mask true}
+    | .take => {u with read := u.read ||| mask, yes := u.yes.define mask false}
+    | .clear => {u with yes := u.yes.define mask false}) (fun u _ => u)
   let parents := (parentLinks slots op).filter fun (i,_) => slots[i]!.ty.isLoan && slots[i]!.origins.isNone
   {info with parents}
 
 def uses (callees : Std.HashMap String Proc) (d : Proc) (slots : Array Slot) : Instr → Uses
   | .ret ok => d.withExitMask ok d.args.length fun kept =>
-    {read := d.args.zipIdx.foldl (fun bits (s,i) =>
-      if kept s.name then bits ||| bit i else bits) 0}
+    {read := Analysis.Indexed.foldl d.args 0 fun bits i s =>
+      if kept s.name then bits ||| bit i else bits}
   | .step (.call name _ args windows) .. =>
     let callee := callees.get! name
     let bindings := callee.args.zip args
-    let bound := deferredIndex fun _ => Analysis.NameIndex.first (·.1.name) bindings
-    callee.withExitMasks args.length fun yes no => Id.run do
+    let width := args.length
+    let bound := callee.boundLenders width bindings
+    callee.withExitMasks width fun yes no => Id.run do
       let mut info : Uses := {}
       for (formal,i) in bindings do
-        if formal.live then info := {info with read := info.read ||| bit i}
-        info := {info with yes := info.yes.define i (yes formal.name), no :=
-          if windows.isEmpty then info.no.define i (no formal.name) else
-            {info.no with live := info.no.live ||| (if no formal.name then bit i else 0)}}
+        let mask := bit i
+        if formal.live then info := {info with read := info.read ||| mask}
+        info := {info with yes := info.yes.define mask (yes formal.name), no :=
+          if windows.isEmpty then info.no.define mask (no formal.name) else
+            {info.no with live := info.no.live ||| (if no formal.name then mask else 0)}}
         if slots[i]!.origins.isNone then
           for n in formal.roots do
-            if let some parent := (bound.get.get n).map Prod.snd then
+            if let some parent := bound.get n then
               info := {info with parents := (i,parent) :: info.parents}
       return info
   | .step (.endLoans loans) .. =>

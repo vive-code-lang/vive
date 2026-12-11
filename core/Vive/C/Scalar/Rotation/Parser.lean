@@ -36,7 +36,7 @@ def tokenize (w : WordWidth) (left : Bool) (profile : Profile) (src : String) : 
   expand symbol profile.native (← Lexer.tokenize active)
 
 namespace Parser
-open Scalar.Parser (expression action jump fragment)
+open Scalar.Parser (expression argumentPair action jump fragment)
 
 private def startDecl (t : CType) (i : Nat) : Tokens → Option Tokens
   | .name "const" :: .name type_ :: .name id :: .symbol "=" :: ts => do
@@ -68,8 +68,7 @@ private def lane (w : WordWidth) (left : Bool) (tokens : Tokens) : Option (Lane 
   let ts ← startDecl (ty w) 7 tokens
   if let .name name :: .symbol "(" :: rest := ts then
     if name == builtin w left then
-      let (v,.symbol "," :: rest) ← expression (scope 8) rest | none
-      let (k,.symbol ")" :: .symbol ";" :: tail) ← expression (scope 8) rest | none
+      let ((v,k),.symbol ";" :: tail) ← argumentPair (expression (scope 8)) rest | none
       return (.builtin left v k,tail)
   let (v,.symbol ";" :: tail) ← expression (scope 8) ts | none
   return (.scalar v,tail)

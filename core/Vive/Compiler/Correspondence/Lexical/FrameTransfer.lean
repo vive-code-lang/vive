@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Bank
-import Vive.Core.Reference.Operations
+import Vive.Core.Reference.CallFrame
 
 /-! Transport the symbolic places across a local call. Input gathering
     and return writeback follow the declared operand order, so a

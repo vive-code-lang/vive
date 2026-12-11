@@ -111,7 +111,7 @@ end")
   let copy ← IO.ofExcept (g.procedure "copy_pixel")
   let some memory := AccessSummary.project? effects "copy_pixel" #[{},{},{}] | throw (IO.userError "lost copy")
   check (memory.accesses == #[⟨0,⟨some 2,0⟩,1,false⟩,⟨1,⟨some 2,0⟩,1,true⟩]) "copy footprint lost its source"
-  let backing := effects.backings copy #[0,1]
+  let backing := effects.backings copy.slotTable #[0,1]
   check (backing.separationAt 0 false 0 1 == .guard 0 1) "overlapping host arguments need a guard"
 
 private def siblingReturns : IO Unit := do

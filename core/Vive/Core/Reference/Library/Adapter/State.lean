@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Execution
+import Vive.Core.Range.Restoration
 
 /-! Symbolic values for following compiled adapters. A library proof
     supplies the interpretation of its parameters, intermediate results
@@ -94,11 +95,11 @@ theorem Env.enter (e : Env W V) (s : Template W V) (vacant : VacantLocals q n) :
   simp [slots,Template.enter,value]
 
 def Template.gather (s : Template W V) (args : List Nat) : Template W V :=
-  (args.map fun i => s[i]!).toArray
+  gatherArgs s args
 
 theorem Env.args (e : Env W V) (s : Template W V) (args : List Nat) :
-    e.slots (s.gather args) = (args.map fun i => (e.slots s)[i]!).toArray := by
-  simp only [Env.read,Template.gather]
+    e.slots (s.gather args) = gatherArgs (e.slots s) args := by
+  simp only [Template.gather,gatherArgs,Env.read]
   simp [slots,List.map_map,Function.comp_def]
 
 def Template.clear (s : Template W V) (args : List Nat) :=
@@ -113,22 +114,15 @@ theorem Env.clear (e : Env W V) (s : Template W V) (args : List Nat) :
     rw [ih,put]
     rfl
 
-def Template.restore (s : Template W V) (args : List Nat) (out : Template W V) :=
-  args.zipIdx.foldl (fun ss (i,j) => ss.set! i out[j]!) (s.clear args)
+/-- Each actual is overwritten by its last corresponding result. -/
+def Template.restore (s : Template W V) (args : List Nat) (out : Template W V) : Template W V :=
+  restoreArgs s args out
 
 theorem Env.restore_slots (e : Env W V) (s out : Template W V) (args : List Nat)
     (values : ∀ k < args.length, returned[k]! = (e.slots out)[k]!) :
     e.slots (s.restore args out) = restoreArgs (moveArgs (e.slots s) args) args returned := by
-  have slots (ss : Template W V) (is : List Nat) (k : Nat) (h : k + is.length ≤ args.length) :
-      e.slots ((is.zipIdx k).foldl (fun t (i,j) => t.set! i out[j]!) ss) =
-        (is.zipIdx k).foldl (fun t (i,j) => t.set! i returned[j]!) (e.slots ss) := by
-    induction is generalizing ss k with
-    | nil => rfl
-    | cons i is ih =>
-      simp only [List.zipIdx_cons,List.foldl_cons]
-      rw [ih _ _ (by simp at h; omega),put,values k (by simp at h; omega),Env.read]
-  rw [Template.restore,slots _ args 0 (by simp),clear]
-  rfl
+  rw [Range.restore_moved,Template.restore]
+  exact Range.restore_map e.value s args out fun k h => (values k h).trans (e.read out k)
 
 theorem Env.restore (e : Env W V) (s out : Template W V) (args : List Nat) (enough : args.length ≤ out.size)
     (values : Prefix (e.slots out) returned) :

@@ -15,7 +15,7 @@ abbrev Gate.childArgs (g : Gate p q dir n) := g.inputs g.site.right
 
 theorem fetched {slots : Slots} {arm : Parallel.Arm} {j : Nat} (hit : arm.slots[j]? = some i) :
     (Interleaving.gather slots arm)[j]? = some slots[i]! :=
-  Range.gather_actual hit
+  gatherArgs_slot hit
 
 theorem Gate.nextWindow {j : Nat} (g : Gate p q dir n) (hit : g.site.left.slots[j]? = some 0) :
     (g.nextArgs parent pivot rest)[j]? = some (view (left dir parent pivot)) := by

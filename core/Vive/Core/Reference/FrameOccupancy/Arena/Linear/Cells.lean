@@ -90,7 +90,7 @@ theorem Ledger.finish (h : Ledger (some (id,xs)) m (plus (count d s) outside_))
   · have no : ∀ j ∈ registers d, (s.set! src none)[j]! = none := by
       intro j member
       change (moveArgs s [src])[j]! = none
-      rw [move_at]
+      rw [moveArgs_value]
       split <;> first | rfl | exact spare j member (by simp_all)
     simp only [plus,alone,nothing,expected,skip away,vacant no,Nat.add_zero]
 

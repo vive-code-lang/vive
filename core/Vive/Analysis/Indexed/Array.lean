@@ -29,4 +29,48 @@ private theorem prepend_eq (items : Array α) (f : Nat → α → List β)
   funext α β items f
   simp [flatMapArray,flatMapDirect,prepend_eq]
 
+/-- Fold the elements in order, passing the array index to each step. -/
+abbrev foldlArray (items : Array α) (init : β) (step : β → Nat → α → β) : β :=
+  items.toList.zipIdx.foldl (fun acc (x,i) => step acc i x) init
+
+@[specialize] private def walk (items : Array α) (step : β → Nat → α → β) (i : Nat) (acc : β) : β :=
+  if h : i < items.size then walk items step (i+1) (step acc i items[i]) else acc
+termination_by items.size - i
+
+private theorem walk_eq (items : Array α) (step : β → Nat → α → β) (i : Nat) (acc : β) :
+    walk items step i acc = ((items.toList.drop i).zipIdx i).foldl (fun s (x,j) => step s j x) acc := by
+  rw [walk]
+  split
+  · rename_i yes
+    have in_ : i < items.toList.length := by simpa using yes
+    rw [walk_eq,List.drop_eq_getElem_cons in_,List.zipIdx_cons,List.foldl_cons]
+    rfl
+  · have done : items.toList.length ≤ i := by simp; omega
+    simp [List.drop_eq_nil_of_le done]
+termination_by items.size - i
+
+@[inline] private def foldlDirect (items : Array α) (init : β) (step : β → Nat → α → β) :=
+  walk items step 0 init
+
+@[csimp] private theorem foldlArray_eq : @foldlArray.{u,v} = @foldlDirect.{u,v} := by
+  funext α β items init step
+  simpa [foldlArray,foldlDirect] using (walk_eq items step 0 init).symm
+
+/-- Select entries without first materializing their ordinal pairs. -/
+abbrev filterMapArray (items : Array α) (f : Nat → α → Option β) : List β :=
+  items.toList.zipIdx.filterMap fun (x,i) => f i x
+
+@[inline] private def collect (items : Array α) (f : Nat → α → Option β) :=
+  flatMapArray items fun i x => (f i x).toList
+
+@[csimp] private theorem filterMapArray_eq : @filterMapArray.{u,v} = @collect.{u,v} := by
+  funext α β items f
+  unfold filterMapArray collect flatMapArray
+  generalize items.toList.zipIdx = xs
+  induction xs with
+  | nil => rfl
+  | cons pair xs ih =>
+    obtain ⟨x,i⟩ := pair
+    cases h : f i x <;> simp [h,ih]
+
 end Vive.Analysis.Indexed
