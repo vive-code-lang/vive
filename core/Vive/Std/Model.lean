@@ -35,13 +35,7 @@ theorem closed_return {id : Nat} {t : Ctx} (rep : (model cap tk id).rep (territo
     (noEnds : t.1.2 = {}) (observed : t.2.1 = some .observed)
     (settled : t.2.2 = some .settled) : Closed tk id x g := by
   obtain ⟨receipts,once⟩ := System.receipts_on_return rep.1.1 noOwner
-  have channel := rep.1.2
-  have tx := channel.link .tx rfl
-  have rx := channel.link .rx rfl
-  rw [noEnds] at tx rx
-  have ends : g.1.2.ends = {} := by
-    cases he : g.1.2.ends with
-    | mk a b => simp [he,Channel.Rights.has] at tx rx; simp [tx,rx]
+  have ends := (Channel.Fits.ends rep.1.2).trans noEnds
   have pub : Frame.Rep (AtomicLibrary.model tk) g.2.1 (some ()) (some .observed) x.2.1 :=
     observed ▸ rep.2.1
   have ext : Frame.Rep (ProtocolLibrary.model id) g.2.2 (some true) (some .settled) x.2.2 :=

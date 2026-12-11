@@ -7,15 +7,16 @@ import shutil
 import subprocess
 import sys
 
-from cache import file_stamps, stamp
-from compiler import execute
-from manifest import SDK_ROOT, STDLIB, encode
-from native_build_inputs import LinkerInputs, compiler_environment, linker_environment, read_dependencies, response_inputs
+from ..native_build_inputs import LinkerInputs, compiler_environment, driver_inputs, linker_environment, read_dependencies
+from .cache import file_stamps, files_current, metadata_key, stamp
+from .compiler import execute
+from .manifest import SDK_ROOT, STDLIB, encode
 
 RUNTIME = SDK_ROOT / "runtime"
 # A worker can occupy different positions in different archives. Do not embed
 # its temporary unit number in the object file.
 GENERATED_INPUT = ("-x", "c", "-")
+NATIVE_SOURCES = (".c", ".C", ".cc", ".cpp", ".cxx", ".m", ".mm", ".S")
 
 
 def apple_target(target):
@@ -45,48 +46,33 @@ def boot_session():
         return None
 
 
-def option_key(flags):
-    responses = response_inputs(flags, Path.cwd())
+def driver_options(flags):
+    options, responses = driver_inputs(flags, Path.cwd())
     if responses is None:
         # An unreadable response may have nested inputs. Let the driver run.
-        return [flags, os.urandom(16).hex()]
-    return [flags, file_stamps(responses)] if responses else flags
+        return options, [flags, os.urandom(16).hex()]
+    key = [flags, file_stamps(responses)] if responses else flags
+    return options, key
 
 
-def compiler_settings(args, sdk_headers, wheel):
-    cc = shutil.which(args.cc)
-    if not cc:
-        raise ValueError(f"C compiler {args.cc!r} was not found")
-    base = ["-std=c11", "-fPIC", "-O3" if args.profile == "release" else "-O0"]
-    flags = []
-    if args.thinlto:
-        flags.append("-flto=thin")
-    if args.target:
-        flags.append("--target=" + args.target)
-    if sdk_headers:
-        flags.extend(["-iquote", str(SDK_ROOT)])
-    flags.extend(args.cflag)
-    native_flags = [*base, "-I", str(RUNTIME), *flags]
-    flag_key = option_key(base + flags if wheel else native_flags)
-    env = compiler_environment()
-    native_config = [cc, stamp(cc), flag_key, platform.system(), platform.machine(),
-                     env.pop("MACOSX_DEPLOYMENT_TARGET"), env.pop("SDKROOT"),
-                     wheel or file_stamps(sorted(RUNTIME.glob("*.h")))]
-    if any(value is not None for value in env.values()):
-        native_config.append(env)
-    # The same compiler and flags can target different CPUs on two hosts.
-    if any(f.partition("+")[0] in ("-march=native", "-mcpu=native", "-mtune=native")
-           for f in (*args.cflag, *args.ldflag)):
-        native_config.append(boot_session() or os.urandom(16).hex())
-    return cc, native_flags, native_config
+def forced_headers(session, cc, flags, key):
+    """Ask the preprocessor which files it includes before reading generated C."""
+    headers = session.store.json("forced-headers", key)
+    if headers is None or not files_current(headers):
+        depfile = session.work / "forced.d"
+        execute([cc, *flags, "-M", "-MF", depfile, "-MT", "unit", *GENERATED_INPUT], stdin=subprocess.DEVNULL)
+        headers = file_stamps(read_dependencies(depfile))
+        session.store.save("forced-headers", key, encode(headers))
+    return headers
 
 
-def runtime_sources(root, program, exports, indices):
+def runtime_sources(project, program, exports):
+    root = project.packages[-1]
     sources = {Path(name).name: [] for name in ("os", "sync", "owned_channel", "native/host_storage")
                if f"std@1/{name}.vive" in root.trusted}
     if program:
         name = exports.roots[0]["name"]
-        signature = indices[root.key].get("proc/" + name)
+        signature = project.index(root).get("proc/" + name)
         if not signature:
             raise ValueError(f"unknown public program entry {program!r}")
         formals = signature[0]["args"]
@@ -98,10 +84,12 @@ def runtime_sources(root, program, exports, indices):
 
 
 class Toolchain:
-    def __init__(self, args, packages, wheel):
+    def __init__(self, args, packages, session):
         root = packages[-1]
         self.args = args
-        self.link_key = option_key(args.ldflag)
+        link_options, self.link_key = driver_options(args.ldflag)
+        self.link_sources = {str(Path(s)) for s in link_options | set(map(str, args.provider_object))
+                             if not s.startswith("-") and s.endswith(NATIVE_SOURCES)}
         if args.kind != "static" and (paths := linker_environment()):
             self.link_key = [self.link_key, paths]
         self.linux = "linux" in args.target if args.target else sys.platform == "linux"
@@ -115,11 +103,45 @@ class Toolchain:
         self.sdk_headers = [path for pkg in packages if pkg.sdk and pkg.path != STDLIB
                             for path in pkg.path.parent.rglob("*.h")]
         located = args.debug_info or any(f.startswith("-g") for f in args.cflag)
-        self.wheel = None if root.headers or self.sdk_headers or located else wheel
+        self.wheel = None if root.headers or self.sdk_headers or located else session.wheel
         if args.action in ("emit", "loops"):
             self.cc, self.flags, self.config = None, [], None
         else:
-            self.cc, self.flags, self.config = compiler_settings(args, self.sdk_headers, self.wheel)
+            self.cc, self.flags, self.config = self.compiler_settings(session, link_options)
+
+    def compiler_settings(self, session, link_options):
+        args = self.args
+        cc = shutil.which(args.cc)
+        if not cc:
+            raise ValueError(f"C compiler {args.cc!r} was not found")
+        base = ["-std=c11", "-fPIC", "-O3" if args.profile == "release" else "-O0"]
+        flags = []
+        if args.thinlto:
+            flags.append("-flto=thin")
+        if args.target:
+            flags.append("--target=" + args.target)
+        if self.sdk_headers:
+            flags.extend(["-iquote", str(SDK_ROOT)])
+        flags.extend(args.cflag)
+        native_flags = [*base, "-I", str(RUNTIME), *flags]
+        options, flag_key = driver_options(base + flags if self.wheel else native_flags)
+        env = compiler_environment()
+        native_config = [cc, stamp(cc), flag_key, platform.system(), platform.machine(),
+                         env.pop("MACOSX_DEPLOYMENT_TARGET"), env.pop("SDKROOT"),
+                         self.wheel or file_stamps(sorted(RUNTIME.glob("*.h")))]
+        if any(value is not None for value in env.values()):
+            native_config.append(env)
+        # The same compiler and flags can target different CPUs on two hosts.
+        if any(f.partition("+")[0] in ("-march=native", "-mcpu=native", "-mtune=native")
+               for f in options | link_options):
+            native_config.append(boot_session() or os.urandom(16).hex())
+        if any(f.startswith(("-include", "-imacros")) for f in options):
+            includes = ["-iquote", self.quote_dir] if self.quote_dir else []
+            key = metadata_key([native_config, includes])
+            native_config.append(forced_headers(session, cc, native_flags + includes, key))
+        # Each object and receipt needs the same options and runtime file stamps.
+        # Encode that identity once instead of repeating it in every SQLite key.
+        return cc, native_flags, metadata_key(native_config)
 
     @property
     def target(self):
@@ -137,7 +159,8 @@ class Toolchain:
         with obj.with_suffix(".c").open("rb") as source:
             execute([self.cc, *self.flags, *includes, "-c", *GENERATED_INPUT, "-o", obj], stdin=source)
         if includes:
-            return file_stamps(p.absolute() for p in read_dependencies(depfile))
+            # Relative -I and CPATH entries are resolved from the caller's directory.
+            return file_stamps(read_dependencies(depfile))
 
     def runtime_objects(self, session, sources, header):
         if not sources:
@@ -163,6 +186,38 @@ class Toolchain:
         with ThreadPoolExecutor() as pool:
             yield from pool.map(compile_runtime, sources.items())
 
+    def link_current(self, store, key):
+        if not self.link_inputs:
+            return True
+        files = store.json("link-files", key)
+        return files is not None and self.link_sources.issubset(files) and files_current(files)
+
+    def run_link(self, command, dest):
+        if not self.link_inputs:
+            execute(command)
+            return None
+        depfile = dest.with_suffix(".d")
+        if self.link_sources:
+            command.extend(["-MD", "-MF", depfile, "-MT", "provider"])
+        command.extend(self.link_inputs.flags(dest))
+        with self.link_inputs.stdout(dest) as trace:
+            execute(command, stdout=trace, env={**os.environ, "TMPDIR": dest.parent})
+        try:
+            # Preserve relative -L and LIBRARY_PATH entries for the next invocation.
+            paths = self.link_inputs.files(dest, Path("."))
+            if self.link_sources:
+                # A driver may compile several sources but report only
+                # the last one's dependencies in its single depfile.
+                compiled = read_dependencies(depfile) if depfile.is_file() else []
+                if not self.link_sources.issubset(map(str, compiled)):
+                    raise ValueError("compiler did not report all linked source inputs")
+                paths.extend(compiled)
+            return file_stamps(paths)
+        except ValueError as error:
+            # A partial report or mixed diagnostics leave a usable binary.
+            print(f"vive package: cannot reuse this link ({error})", file=sys.stderr)
+            return None
+
     def link(self, work, objects, public):
         args = self.args
         products, inputs = {}, None
@@ -183,17 +238,7 @@ class Toolchain:
                     linker_flags.append("-Wl,--version-script=" + str(symbols))
                 linker_flags.append("-shared")
             command = [self.cc, *linker_flags, *objects, *args.provider_object, "-pthread", "-lm", *args.ldflag, "-o", dest]
-            if self.link_inputs:
-                command.extend(self.link_inputs.flags(dest))
-                with self.link_inputs.stdout(dest) as trace:
-                    execute(command, stdout=trace, env={**os.environ, "TMPDIR": work})
-                try:
-                    inputs = file_stamps(self.link_inputs.files(dest, Path.cwd()))
-                except ValueError as error:
-                    # --verbose and --print-memory-usage mix diagnostics into the trace.
-                    print(f"vive package: cannot reuse this link ({error})", file=sys.stderr)
-            else:
-                execute(command)
+            inputs = self.run_link(command, dest)
             if args.debug_info and self.darwin:
                 dsym = work / "symbols.dSYM"
                 execute(["dsymutil", dest, "-o", dsym])

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Elaboration.Bindings
 import ViveProofs.Inference.Origins.Scope
 
 /-! Composition of lexical scope changes, including restoration after a nested expression or block. -/

@@ -14,9 +14,9 @@ private theorem find_decls {qs : List CheckedProc} {ds : List Proc}
     cases ds <;> by_cases yes : p.decl.name = name <;> simp_all
     exact ih hit
 
-private theorem views_decls {qs : List CheckedProc} {ds : List Proc} {xs : List (ProcInstance × String)}
-    (ok : xs.mapM (view dispatch (qs.zip ds)) = .ok rows) :
-    ∃ ys, xs.mapM (view dispatch (qs.zip (qs.map (·.decl)))) = .ok ys ∧ ys.unzip.1 = rows.unzip.1 := by
+private theorem views_decls {p : Checked} {ds : List Proc} {xs : List (ProcInstance × String)}
+    (ok : xs.mapM (view dispatch (bodyIndex p ds)) = .ok rows) :
+    ∃ ys, xs.mapM (view dispatch (bodyIndex p (p.procs.map (·.decl)))) = .ok ys ∧ ys.unzip.1 = rows.unzip.1 := by
   induction xs generalizing rows with
   | nil => cases ok; exact ⟨[], rfl, rfl⟩
   | cons row xs ih =>
@@ -32,7 +32,7 @@ private theorem views_decls {qs : List CheckedProc} {ds : List Proc} {xs : List 
     next q d hit =>
       cases Except.ok.inj found
       refine ⟨(instantiate dispatch q inst sym,q.decl) :: ys, ?_, by simpa using same⟩
-      simp [view, find_decls hit, ran, bind, Except.bind, pure, Except.pure]
+      simp [view, bodyIndex, Analysis.NameIndex.first, find_decls hit, ran, bind, Except.bind, pure, Except.pure]
     next => contradiction
 
 /-- Replacing source annotations with checked declarations preserves successful instance selection. -/

@@ -503,7 +503,7 @@ def Evaluator.callOperands (eval : Evaluator) (target : Token) : Compile CallArg
   let projections ← args.filterMapM fun a => operandProjection? target a.value
   let buffers := (← get).bufferWindows
   let known ← lookupCall target
-  if known.any (hasBufferInputs buffers) || !projections.isEmpty || hasResidentName (← get).cursor.fieldNames args ||
+  if known.any (bindsFrameInputs buffers args) || !projections.isEmpty || hasResidentName (← get).cursor.fieldNames args ||
       args.any (fun a => a.mode?.isSome || a.label?.isSome || (a.value matches .resident ..)) then
     let some c := known | problem target "call modes, named operands and indexed edits require a visible signature"
     formals := c.frame.formals.toArray

@@ -1,5 +1,7 @@
 import Vive.Core.WindowTransfer
-import Vive.Analysis.Flow
+import Vive.Core.Range.Search
+import Vive.Analysis.Flow.Graph
+import Vive.Analysis.Flow.Solver
 
 namespace Vive.Core.Window
 
@@ -43,24 +45,12 @@ def Config.edges (p : Config) (ins : Instr) := ins.mapEdges .keep (fun ok op => 
 
 def Config.graph (p : Config) (proc : CheckedProc) := proc.code.map p.edges
 
-def Step (g : Array (List (Nat × Action))) (pc : Nat) (x : State) (dst : Nat) (y : State) :=
-  ∃ a, (dst,a) ∈ g[pc]?.getD [] ∧ a.permits x y
+abbrev Step (g : Analysis.FlowGraph Action) := g.Step Action.permits
 
-private def advance (p : Config) (g : Array (List (Nat × Action))) (pc : Nat) (f : Facts) :=
-  (g[pc]?.getD []).map fun (dst,a) =>
+private def solve (p : Config) (g : Analysis.FlowGraph Action) :=
+  Analysis.forward g.size (empty p.slots) join (g.transfer fun dst a f =>
     let next := a.apply p.slots f
-    (dst, if dst == p.header then p.rebase next else next)
-
-private def solve (p : Config) (g : Array (List (Nat × Action))) :=
-  Analysis.forward g.size (empty p.slots) join (advance p g)
-
-private theorem advance_sound {p : Config} (valid : Valid f x) (step : Step g pc x dst y) :
-    ∃ out, (dst,out) ∈ advance p g pc f ∧ Valid out y := by
-  obtain ⟨a,member,permitted⟩ := step
-  refine ⟨_,List.mem_map.mpr ⟨(dst,a),member,rfl⟩,?_⟩
-  split
-  · exact p.rebase_sound (Action.apply_sound valid permitted)
-  · exact Action.apply_sound valid permitted
+    if dst == p.header then p.rebase next else next)
 
 def supported : Instr → Bool
   | .step op .. => match op with
@@ -82,21 +72,6 @@ def Plan.admits (plan : Plan proc) (pc owner : Nat) (idx : Arg) :=
   owner == plan.config.span && (match idx with | .reg i => i == plan.config.probe | _ => false) &&
     (plan.table[pc]?).join.any fun f => f.positive && role f idx == .upper
 
-theorem Plan.in_bounds {plan : Plan proc} (visit : Analysis.Visit (Step (plan.config.graph proc)) start pc x)
-    (admitted : plan.admits pc owner idx = true) : (x.arg idx).toNat < x.length := by
-  obtain ⟨f,found,b,n,fit⟩ := Analysis.facts_on_visit plan.closed (empty_sound (x := start))
-    (fun joined valid => beq_iff_eq.mp joined ▸ join_right valid) advance_sound visit
-  change (plan.table[pc]?).join = some f at found
-  have evidence := (Bool.and_eq_true_iff.mp admitted).2
-  simp only [found,Option.any_some] at evidence
-  obtain ⟨positive,tag⟩ := Bool.and_eq_true_iff.mp evidence
-  have index := role_sound fit idx
-  rw [beq_iff_eq.mp tag] at index
-  change (x.arg idx).toNat ≤ b + n / 2 at index
-  have nonempty := fit.2.1 positive
-  have total := fit.1
-  omega
-
 private def addBase (half : Nat) : Instr → Option (Nat × Nat)
   | .step (.bin .add dst (.reg l) (.reg r)) .. =>
     if r == half then some (dst,l) else if l == half then some (dst,r) else none
@@ -107,19 +82,19 @@ private def guardCount (size : Nat) : Instr → Bool
   | _ => false
 
 private def candidate (proc : CheckedProc) (supportedCode : proc.code.all supported = true) (half size : Nat) : Option (Plan proc) := do
-  let code := proc.code.toList
+  let code := proc.code
   code.findSome? fun ins => do
     let (probe,base) ← addBase half ins
     let span ← code.findSome? fun stmt => do
       let .step (.load _ s (.reg i)) .. := stmt | none
       guard (i == probe && (proc.decl.slots[s]?).any (·.ty == .span))
       return s
-    let (_,header) ← code.zipIdx.find? fun (ins,_) => guardCount size ins
+    let header ← code.findIdx? (guardCount size)
     let p : Config := ⟨span,base,size,probe,header,proc.decl.slots.length⟩
     match hit : solve p (p.graph proc) with
     | some table =>
       let plan : Plan proc := ⟨p,supportedCode,rfl,table,hit⟩
-      guard (code.zipIdx.any fun (stmt,pc) => match stmt with
+      guard (Range.Search.anySite code fun pc stmt => match stmt with
         | .step (.load _ s idx) .. => plan.admits pc s idx | _ => false)
       return plan
     | none => none
@@ -128,8 +103,8 @@ private def candidate (proc : CheckedProc) (supportedCode : proc.code.all suppor
     before building any proof tables. Register names and lexical adjacency
     play no role in the proof. -/
 def select (proc : CheckedProc) : Option (Plan proc) := do
-  guard (proc.code.size ≤ 96 && proc.decl.slots.length ≤ 32)
-  proc.code.toList.findSome? fun stmt => do
+  guard (Range.Search.eligible proc)
+  proc.code.findSome? fun stmt => do
     let .step (.bin .shr half (.reg size) (.lit 1)) .. := stmt | none
     if supportedCode : proc.code.all supported = true then candidate proc supportedCode half size else none
 

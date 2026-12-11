@@ -46,8 +46,7 @@ private theorem envelope (rows : List Value) :
   simp
 
 private theorem fields (q : CheckedProc) (rest : List (String × Value)) :
-    Label.read? (object ([("procedure",encode q.decl.name),("sourceName",encode q.decl.sourceName),
-      ("location",encode q.decl.location)] ++ rest)) = some (Label.ofProc q) := rfl
+    Label.read? (object (entryLabel q.decl ++ rest)) = some (Label.ofProc q) := rfl
 
 theorem ensures_if {c : Prop} [Decidable c] {x y : Result α} :
     Result.Ensures f (if c then x else y) ↔ (c → Result.Ensures f x) ∧ (¬c → Result.Ensures f y) := by
@@ -60,7 +59,7 @@ theorem entries_labels (ok : entries p roots evidence brief = .ok output) :
   rw [envelope]
   refine projected run ?_
   intro q
-  simp only [ensures_if,Result.ensures_bind,Result.ensures_pure,Prod.forall,fields,
+  simp only [EntryReader.read,ensures_if,Result.ensures_bind,Result.ensures_pure,Prod.forall,fields,
     implies_true,and_true]
 
 def procedures? (output : Value) : Option (List String) :=

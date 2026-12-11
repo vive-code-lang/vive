@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Program
 import ViveProofs.CoreSyntax.Dispatch.Binding
 
 /-! Shape of an indexed call in a checked graph. PCs can move

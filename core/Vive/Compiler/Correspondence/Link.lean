@@ -12,10 +12,6 @@ def instruction (rename : Renaming) : Instr → Instr
   | .step (.call n ts args windows) yes no => .step (.call (rename n) ts args windows) yes no
   | other => other
 
-def target : Instr → Option String
-  | .step (.call n ..) .. => some n
-  | _ => none
-
 theorem entrySlots_eq (h : SameFrame a.decl b.decl) (args : Slots) :
     entrySlots a args = entrySlots b args := by
   let init := fun (source : Option ByteSource) => (source.bind (initialView args)).map Value.byteView

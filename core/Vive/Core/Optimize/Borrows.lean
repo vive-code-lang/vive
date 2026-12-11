@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.Build
-import Vive.Analysis.Flow
+import Vive.Analysis.Flow.Solver
 import Vive.Core.Optimize.CallIndex
 import Vive.Core.Optimize.Loops.Info
 
@@ -208,7 +208,7 @@ private def borrowedSnapshots (p : CheckedProc) (slots : Array Slot)
         let first := if args.any (fun i => slots[i]!.placeHome.isSome) then pc else max start p.graph.heads[pc]!
         for i in args, pos in [:args.length] do
           if slots[i]!.ty.isLoan then
-            let indexed := (s.indexedReads?.getD 0).testBit pos
+            let indexed := (s.indexedReads?.getD 0).contains pos
             if !indexed && !s.readOnly then uses := uses.modify i (· + 1)
             runs := runs.modify i fun | .unused => .once (if indexed then first else pc) pc | _ => .repeated
     let mut dst? := none
@@ -249,7 +249,7 @@ private def borrowedSnapshots (p : CheckedProc) (slots : Array Slot)
     loop that has already observed it before entry. -/
 private def capturedFields (p : CheckedProc) (kept : InputPlan) (stable : Nat → Bool) :
     Array (Nat × Nat) := Id.run do
-  let slots := Thunk.mk fun _ => p.decl.slots.toArray
+  let slots := p.decl.indexedSlots
   let args := p.decl.args.length
   let info := Thunk.mk fun _ => Loops.discover p
   -- Charge the added scalar live ranges to the original instruction and slot counts.

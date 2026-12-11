@@ -59,7 +59,7 @@ theorem supplied {path : Routes cfg} (layout : Layout cfg) (source : Supplied cf
     exact ⟨v,(ViveProofs.Optimization.Parameters.inputs rs).mpr (List.mem_map_of_mem (f:=Prod.snd) place),eq,
       expand_input layout (origins _ _ place)⟩
 
-theorem column_pc (p : Parameter) (norm) : (p.column norm).1 = p.block := by
+theorem column_pc (p : Parameter) (norm) : (p.column norm).block = p.block := by
   unfold Parameter.column
   split <;> rfl
 

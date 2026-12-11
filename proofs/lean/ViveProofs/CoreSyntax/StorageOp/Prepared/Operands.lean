@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Elaboration.Place
 import ViveProofs.CoreSyntax.StorageOp.Prepared.Fields
-import Vive.Core.Check.Elaboration
 
 /-! Place operands select a declared field or receive a private
     borrowed or copied slot before their instruction. -/

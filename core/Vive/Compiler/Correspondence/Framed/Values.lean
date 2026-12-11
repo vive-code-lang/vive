@@ -139,8 +139,11 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
       if let some n := Surface.Frame.decimalAtom? e then
         let ty := (← dst.mapM floatPlace?).join
         if n.isDecimal || ty == some "f32" || ty == some "f64" then return ← decimal n.toSite e dst
-      if let some number := negative? e then
+      if let some n := Surface.Frame.negatedInteger? e then
+        let number := "-" ++ toString n
         if (← fixedDestination? dst).isSome then return ← put t.toSite dst number
+        if n != 0 && dst.isNone && expected.isNone && (← read).source.body.logical.isSome then
+          return ← put t.toSite (some (← temporary "i64")) number
       let v ← if contextualFloat (← read) input.term then input.toInput.number input.toInput dst else input.toInput.word
       minus t v dst expected
     | other => throw s!"unsupported unary operator '{other}'"
@@ -238,6 +241,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
       else castInto token.toSite out (← arg.word)
   if Surface.Frame.wordConstructor target then
     let [arg] := args | throw "expected one word conversion input"
+    if Surface.Frame.integerAtom arg.term then return ← arg.readAs dst (some "word")
     let called ← arg.produce?.elim (pure none) (·.word? dst)
     let fixedInput ← if called.isNone then fixed (← arg.typeHint) else pure false
     if called.isNone && !fixedInput && !(arg.term matches .binary ..) then
@@ -260,7 +264,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
         return ← ambient token.toSite p (target ++ "_first") [x,y] p dst
       let s := token.toSite
       return ← receiveNumber s ty dst expected fun out => do
-        let (x,y) ← a.pair b (some out)
+        let (x,y) ← a.pair b (some out) (compared := true)
         let (y,x) ← integerOperands s y x
         let (op,l,r) ← operands s ⟨.lt,false,false⟩ x y
         let (u,v) := if target == "min" then (x,y) else (y,x)
@@ -344,8 +348,13 @@ private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Boo
   if (floatIntrinsic? (← read) target).isSome then return ← floatInputType args
   if Surface.Frame.extremum target && intrinsic (← read) target then
     return (← extremumType? target args).getD "word"
-  unless producing do return ← typeFor e
-  let some callee ← callee? t (args.head?.map Input.term) | return ← typeFor e
+  let fallback := do
+    if t.text == "[]" then return ← arrayType args
+    if let some (ty,.named record) ← constructorType? t.text none then
+      if record.needsInference then return (← recordItems t.toSite args ty record).1
+    typeFor e
+  unless producing do return ← fallback
+  let some callee ← callee? t (args.head?.map Input.term) | return ← fallback
   let mut c := callee.signature
   unless c.typeParams.isEmpty do
     let inputs := (← liftM (callee.arguments args)).actuals

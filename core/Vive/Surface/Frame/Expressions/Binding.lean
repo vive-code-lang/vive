@@ -257,13 +257,17 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       if let [out] := call.successResults then
         if let some ty := out.type then
           if ty == "f32" || ty == "f64" then return ty
-    if let some (ty,_) := constructorType? (← get).shapes (← get).calls t.text none then return ty
+    if t.text == "[]" then return ← arrayType (bindingHint true) t args
+    if let some (ty,.named record) := constructorType? (← get).shapes (← get).calls t.text none then
+      if record.needsInference then return (← recordItems (bindingHint true) t args ty record).1
+      return ty
   | .unary op arg =>
     if op.text == "&" then
       if projecting && (producer? arg).isSome then
         return "ref<" ++ unanchored (← bindingType arg) ++ ">"
       if let some path ← borrowedPath? op arg then return "ref<" ++ path.ty ++ ">"
       return ← (← resolvePlace op arg).borrowType op
+    if negativeAtom e && (← get).logical.isSome then return "i64"
     if op.text == "move" then return (← transfer op arg).2.2
     if op.text == "~" then return ← bindingHint true arg
     if op.text == "-" || (projecting && op.text == "edit") then return ← bindingType arg

@@ -2,7 +2,7 @@
 import Vive.Core.SSA.Build
 import Vive.Compiler.Package.Codec
 import Vive.Compiler.Package.MaskDeltas
-import Vive.Core.Requirements.Graph
+import Vive.Core.Requirements.Uses
 import Vive.Core.Optimize.CallSummary
 
 /-! The compiler cache stores resolved instructions and checked frame facts.
@@ -12,7 +12,7 @@ namespace Vive
 open Lean
 
 deriving instance ToJson, FromJson for Core.Requirements.Property
-deriving instance ToJson, FromJson for Core.Requirements.Application
+deriving instance ToJson, FromJson for Core.ProcInstance
 deriving instance ToJson, FromJson for Core.Requirements.Predicate
 deriving instance ToJson, FromJson for Core.Requirements.Origin
 deriving instance ToJson, FromJson for Core.Requirements.Use

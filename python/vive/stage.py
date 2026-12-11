@@ -46,7 +46,8 @@ def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | N
     wheel = distribution("vive-compiler")
     licenses = wheel.locate_file(f"vive_compiler-{wheel.version}.dist-info/licenses")
     tools = vive.runtime.parent / "tools"
-    inputs = [Path(__file__), Path(vive.__file__), vive.compiler, tools / "native_build_inputs.py"]
+    inputs = [Path(__file__), Path(vive.__file__), vive.compiler,
+              tools / "__init__.py", tools / "native_build_inputs.py"]
     if symbols:
         with tempfile.TemporaryDirectory() as tmp:
             generated = Path(tmp)

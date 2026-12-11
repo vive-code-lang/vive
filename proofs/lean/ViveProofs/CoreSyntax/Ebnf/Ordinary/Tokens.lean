@@ -11,17 +11,15 @@ open Vive.Source (Declaration Line statement)
 open Grammar (Rules)
 open Grammar.Rule (ref)
 
-private def vacancyName (w : String) := match w.toList.reverse with
-  | '?'::xs => [String.mk xs.reverse,"?"]
-  | _ => [w]
+private def trailing (marker w : String) :=
+  if w.endsWith marker then [w.dropRight marker.length,marker] else [w]
 
-private theorem vacancy_packs (w : String) : pack (vacancyName w) = w := by
-  unfold vacancyName
+private theorem trailing_packs (marker w : String) : pack (trailing marker w) = w := by
+  unfold trailing
   split
-  · rename_i xs eq
-    have e := congrArg List.reverse eq
+  · rename_i suffix
     apply String.ext
-    simpa [pack,String.toList] using e.symm
+    simpa [pack] using ((Text.endsWith_dropRight w marker).mp suffix).symm
   · exact pack_one _
 
 private def state (name : String) := match name.splitOn "." with
@@ -37,8 +35,8 @@ private theorem state_packs (s : String) : pack (state s) = s := by
   · exact pack_one _
 
 private def annotated (w : String) := match w.splitOn ":" with
-  | [n,t] => if n.startsWith "@" then [n ++ ":",t] else vacancyName n ++ [":",t]
-  | _ => [w]
+  | [n,t] => if n.startsWith "@" then [n ++ ":",t] else trailing "?" n ++ [":",t]
+  | _ => trailing "?" w
 
 private theorem annotation_packs (w : String) : pack (annotated w) = w := by
   unfold annotated
@@ -47,13 +45,13 @@ private theorem annotation_packs (w : String) : pack (annotated w) = w := by
     have e := ((Text.splitOn_two w ':').mp eq).1.symm
     split
     · apply String.ext; simpa [pack,String.toList] using e
-    · rw [pack_append,vacancy_packs]
+    · rw [pack_append,trailing_packs]
       apply String.ext; simpa [pack,String.toList] using e
-  · exact pack_one _
+  · exact trailing_packs _ _
 
 def splitWord (header : Bool) (w : String) := match w.toList with
   | '%' :: xs => "%" :: state (String.mk xs)
-  | _ => if header then annotated w else Restricted.terminals w
+  | _ => if header then (Vive.Source.Signature.groupWords w).flatMap annotated else Restricted.terminals w
 
 theorem split_packs (header : Bool) (w : String) : pack (splitWord header w) = w := by
   unfold splitWord
@@ -63,7 +61,8 @@ theorem split_packs (header : Bool) (w : String) : pack (splitWord header w) = w
     rw [pack_append,pack_one,state_packs]
     exact congrArg String.mk eq.symm
   · split
-    · exact annotation_packs w
+    · rw [List.flatMap,pack_flatten]
+      simp [List.map_map,Function.comp_def,annotation_packs,groupWords_pack]
     · exact Restricted.preserves w
 
 private theorem original (header : Bool) (ws : List String) : (ws.map (splitWord header)).map pack = ws := by

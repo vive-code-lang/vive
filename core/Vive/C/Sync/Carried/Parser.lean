@@ -69,11 +69,15 @@ private def transfers : Block → Bool
   | .set writes _ => writes.all fun (_,v) => (v matches .word _ | .cell _)
   | _ => false
 
-def parse (u : TranslationUnit) (ty : TypeInfo) (body : String) :=
-  (Lock.parseFor ty.name (layout u.declarations ty) u.declarations body).filter fun c =>
+private def parseWith (u : TranslationUnit) (ty : TypeInfo) (l : Layout) (body : String) :=
+  (Lock.parseFor ty.name l u.declarations body).filter fun c =>
     c.syntax_.blocks.all fun (_,b) => transfers b
 
-def program (u : TranslationUnit) (ty : TypeInfo) : Program := u.definitions.filterMap (parse u ty)
+def parse (u : TranslationUnit) (ty : TypeInfo) :=
+  parseWith u ty (layout u.declarations ty)
+
+def program (u : TranslationUnit) (ty : TypeInfo) : Program :=
+  u.definitions.filterMap (parseWith u ty (layout u.declarations ty))
 
 theorem definition (found : Callback.Workers.find (program u ty) sym = some w) :
     ∃ text ∈ u.definitions, parse u ty text = some w := List.mem_filterMap.mp (List.mem_of_find?_eq_some found)

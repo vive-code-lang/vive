@@ -8,11 +8,16 @@ Result with explicit singleton payload domains.
 
 `candidate.vive` consumes the incoming duty. `candidate-trap.vive` then takes
 a real `n + 1` domain failure in `Done = 0..0`. `candidate-values.vive` uses
-checked locals and branches before consumption. Arithmetic/conversion, other
-calls and early exits that could abandon a pending duty reject. Literals, copies
-and comparisons of already checked values introduce no failure edge. After
-consumption, ordinary closed-value work retains its normal guards. The rule is
-conservative: even constant arithmetic before consumption remains unsupported.
+checked locals and branches before consumption. Surface rejects checked
+arithmetic and numeric conversions while the duty is live, even for constant
+operands. Literals, copies and comparisons of checked values have no refusal
+edge. A bitwise operation or shift can also run there if it needs no guard.
+For example, `~n` on a full word is safe. On a domain of `0..10`, move
+`~n` after the terminal so a range failure can return without losing the duty.
+
+After consumption the usual guards apply. In `n + close_ready(slot,ready)?`,
+the terminal settles the duty before addition. If it refuses, propagation
+returns before adding.
 
 Emit and admit a private unit through the normal authoring command:
 

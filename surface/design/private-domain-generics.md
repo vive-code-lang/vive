@@ -2,17 +2,14 @@
 
 An ordinary private helper with omitted input types has one signature shared
 by its callers. To use a single body at several nominal domains, declare a
-numeric parameter such as `[T]` on a brace function. At each call, the
+numeric parameter such as `[T]` on a value function. At each call, the
 arguments and the expected result constrain a fresh `T`. [Numeric scheme rule](../spec/SPEC.md#s-infer-003) · [Complete example](../tests/inference/private-numeric-generics/candidate.vive)
 
 ```vive
-max[T](a:T,b:T)->T {
-  if a<b { return b; }
-  return a;
-}
-pub run_count(a:Count,b:Count)->Count { return max(a,b); }
-pub run_byte(a:Byte,b:Byte)->Byte { return max(a,b); }
-pub run_twin(a:Twin,b:Twin)->Twin { return max(a,b); }
+max[T](a b:T)->T => if a<b then b else a;
+pub run_count(a b:Count)->Count => max(a,b);
+pub run_byte(a b:Byte)->Byte => max(a,b);
+pub run_twin(a b:Twin)->Twin => max(a,b);
 ```
 
 Here `Count` and `Twin` both span 0 through 2, yet their declarations are

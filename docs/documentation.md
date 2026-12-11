@@ -98,6 +98,11 @@ python3 scripts/check_agent_guide.py
 Vive agent guide examples passed.
 ```
 
+To test a [wheel](../python/README.md) in an isolated Python environment, run
+`python -I scripts/check_agent_guide.py --installed` with that environment's
+interpreter. This checks the guide calls through the wheel's Reference and
+package commands and compiles both the C and C++20 callers with its runtime.
+
 To inspect the files, pass `--extract` and a new directory. Pass `--native`
 to compare native C with Reference and run the C++20 caller. The latter
 checks a successful empty range and a refused read just beyond the end. For changes to

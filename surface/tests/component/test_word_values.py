@@ -42,17 +42,26 @@ class WordValues(unittest.TestCase):
         self.assertEqual(checked.functions['small']['access'], {'input': 'view'})
         self.assertEqual(checked.observation['domains']['Word'], [0, str(2**64 - 1)])
 
-    def test_word_read_uses_the_immediate_argument_domain(self):
+    def test_checked_reads_take_argument_and_arithmetic_domains(self):
         for operand in ('input[index]', 'input.len'):
             source = self.source(f'bounded({operand})')
             source += ' bounded(value:Value)->Value { return value; }'
             direct = self.checked(source)
             explicit = self.checked(source.replace(f'bounded({operand})', f'bounded(Value({operand}))'))
             self.assertEqual(export(direct, 'run')[0], export(explicit, 'run')[0])
-        self.refuses(self.source('input[index] + 1'), 'S_UNSUPPORTED')
-        self.refuses(self.source('input.len + 1'), 'S_VIEW')
+        for read in ('input[index]', 'input.len'):
+            direct = self.checked(self.source(f'{read} & 1'))
+            explicit = self.checked(self.source(f'Value({read}) & 1'))
+            self.assertEqual(export(direct, 'run')[0], export(explicit, 'run')[0])
         self.refuses(self.source('Value(input.length)'), 'S_TYPE')
         self.refuses(self.source('Value(input[index][0])'), 'S_UNSUPPORTED')
+
+    def test_extent_comparison_and_selected_byte_have_independent_domains(self):
+        source = self.source('input[index]', root='view input:Bytes').replace(
+            'return input[index];', 'if index < input.len { return input[index]; } return 0;')
+        explicit = source.replace('input.len', 'Index(input.len)').replace('input[index]', 'Value(input[index])')
+        self.assertEqual(export(self.checked(source), 'run')[0], export(self.checked(explicit), 'run')[0])
+        self.refuses(source.replace('index < input.len', 'input[index] == 0'), 'S_INFERENCE')
 
     def test_index_has_independent_numeric_contract(self):
         self.refuses(self.source('Value(input[index])', position='index:Bool'), 'S_TYPE')
@@ -73,8 +82,11 @@ class WordValues(unittest.TestCase):
     def test_projection_does_not_make_a_storable_or_returned_view(self):
         self.refuses(self.source('Value(input[index])').replace(
             'return Value(input[index]);', 'copy:=input; return Value(input[index]);'), 'S_VIEW')
-        self.refuses(self.source('Value(input[index])').replace(
-            'return Value(input[index]);', 'copy:=input[index]; return Value(copy);'), 'S_UNSUPPORTED')
+        source = self.source('copy').replace('return copy;', 'copy:=input[index]; return copy;')
+        direct = self.checked(source)
+        explicit = self.checked(source.replace('input[index]', 'Value(input[index])'))
+        self.assertEqual(export(direct, 'run')[0], export(explicit, 'run')[0])
+        self.refuses(source.replace('return copy;', 'return 0;'), 'S_INFERENCE')
 
     def test_scalar_and_record_len_names_still_have_ordinary_meaning(self):
         source = ('module scalar; pub domain Value=0..255; '

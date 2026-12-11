@@ -56,6 +56,20 @@ class NativeLibraryPublication(unittest.TestCase):
             self.assertEqual(caught.exception.code,'S_STALE')
             self.assertFalse((root/'bundle').exists())
 
+    def test_override_of_bundled_entry_during_publication_is_stale(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.object(Path, 'cwd', return_value=root):
+                plan = export_groups.prepare('std.words', ['total'])
+            output = root / 'bundle'
+            local = root / 'std/words.vive'
+            with self.assertRaises(export_groups.ExportGroupError) as error:
+                with export_groups.publication(plan, output, plan['manifest']):
+                    local.parent.mkdir()
+                    local.write_bytes(plan['logical'].read_bytes())
+            self.assertEqual(error.exception.code, 'S_STALE')
+            self.assertFalse(output.exists())
+
     def test_marker_failure_retires_only_owned_prefix(self):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory);_,plan=self.project(root)

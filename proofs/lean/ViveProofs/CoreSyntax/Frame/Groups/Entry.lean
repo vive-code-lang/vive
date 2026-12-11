@@ -28,8 +28,20 @@ theorem valid_entry (h : Header.Entry ws items) : ∀ f ∈ items, WellFormed f 
   | nil => simp
   | ordinary _ x _ ih | value _ x _ ih => exact List.forall_mem_cons.mpr ⟨valid_item x,ih⟩
 
+theorem valid_typed (h : Header.TypedEntry mode ws slots) : ∀ f ∈ slots, WellFormed (.slot f) := by
+  induction h with
+  | done => simp
+  | value _ ih => exact ih
+  | typed _ slot _ _ ih => exact List.forall_mem_cons.mpr ⟨valid_item slot,ih⟩
+  | share _ name _ ih => exact List.forall_mem_cons.mpr ⟨⟨name.1,(ih _ (.head _)).2⟩,ih⟩
+
 theorem valid_header (h : Header.Frame ws sig) : ∀ f ∈ sig.entry, WellFormed f := by
-  cases h with | frame _ _ _ places => exact valid_entry places
+  cases h with
+  | frame _ _ _ places => exact valid_entry places
+  | grouped _ _ places =>
+    intro f mem
+    obtain ⟨arg,here,rfl⟩ := List.mem_map.mp mem
+    exact valid_typed places.slots arg here
 
 def Spec (fs : List Frame) (ns : MemberNames) (word : String) (out : List Field) :=
   ∃ u, Chosen fs word u ∧ out = fields ns u

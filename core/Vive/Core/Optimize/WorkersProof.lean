@@ -21,7 +21,7 @@ theorem frames_routed (ran : Optimizer.run graph root fresh policy options ctx =
   exact ⟨_,(run_planned ran exists_).1,called⟩
 
 theorem select_routed (all : ∀ f ∈ candidates, Frame.Routed f graph)
-    (member : w ∈ select graph summaries candidates reader_ prepared) : w.toFrame.Routed graph := by
+    (member : w ∈ select summaries candidates tables) : w.toFrame.Routed graph := by
   obtain ⟨_,chosen,rfl⟩ := List.mem_map.mp member
   obtain ⟨frame,origin,rfl⟩ := List.mem_map.mp chosen
   exact all frame origin

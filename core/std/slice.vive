@@ -2,9 +2,7 @@ import owned_vector.vive
 
 places: word
 
-places item:&T@data
-places data:T[]
-places view:T[]@data
+places item:&T@data data:T[] view:T[]@data
 
 arithmetic wrapping
 

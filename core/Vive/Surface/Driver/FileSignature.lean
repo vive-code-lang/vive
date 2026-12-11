@@ -1,21 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Driver.AuthoredFrames
 import Vive.Surface.Driver.FrameInput
 import Vive.Surface.Driver.FrameSignature
 import Vive.Surface.Driver.ScalarSignature
 
 namespace Vive.Surface.Driver
 open Lean Frame
-
-/-- Several generated workers can point to one value declaration, including
-    a private name from a dependency. Expose only its lexical spellings. -/
-private def valueSites (p : Frontend) : Std.HashSet (String × Nat × Nat) := Id.run do
-  let mut sites := {}
-  for unit in p.graph.modules do
-    for d in unit.parsed.declarations do
-      let .function fn := d.value | continue
-      if fn.body matches .framed .. then continue
-      sites := sites.insert (unit.path,d.name.line,d.name.column)
-  return sites
 
 /-- The shared index includes the file's own definitions. They shadow imports
     during expansion. Let the usual lexical lookup choose among the rest. -/
@@ -38,15 +28,14 @@ private def fileSignatures (files : Source.Files) (only : Option String) (fronte
   let groups := env.inputTemplates
   let forms := visibleTemplates imports path only ++ visibleTemplates groups path (only.map Logical.publicKey)
   let values := (frontend?.map fun p => scalarSignatureInfos {toFrontend := p} only).getD #[]
-  let sites := Thunk.mk fun _ => (frontend?.map valueSites).getD {}
-  let lowered := fun c : Callable => sites.get.contains (c.origin.file.getD path,c.origin.number,c.origin.column)
+  let authored := AuthoredFrames.ofFiles files frontend? path scope
+  let types := sourceTypeNames scope
   let infos ← match only with
-    | none => pure <| scope.toList.toArray.filterMap fun (name,c) =>
-        if lowered c then none else some (frameSignatureInfo scope name c)
+    | none => pure <| authored.entries.toArray.map fun (name,c) => frameSignatureInfo scope name c types
     | some target => do
       if !values.isEmpty then pure #[]
       else if let some c ← scope.lookup target then
-        pure (if lowered c then #[] else #[frameSignatureInfo scope target c])
+        pure (if authored.visible (Source.Targets.name target) c then #[frameSignatureInfo scope target c types] else #[])
       else if !forms.isEmpty then pure #[]
       else if let some why := scope.privateReason? (Source.Targets.name target) then
         failAt path (Site.atPosition 1 1) "S_VISIBILITY" why
@@ -58,8 +47,8 @@ private def fileSignatures (files : Source.Files) (only : Option String) (fronte
   let report ← signatureReport path (if forms.isEmpty then only else none) (infos ++ values)
   return withTemplates report forms fun f => if f.file == path then "local" else "imported"
 
-def mixedSignatures (path text : String) (r : Json) : IO Json := do
-  let (files,values?) ← FrameRequest.capture path text r
+def mixedSignatures (path : String) (source : FileInput) (r : Json) : IO Json := do
+  let (files,values?) ← FrameRequest.capture path source r
   IO.ofExcept (fileSignatures files (string? r "entry") values?)
 
 end Vive.Surface.Driver

@@ -23,7 +23,7 @@ def branch (e : TypeEnv) (ord : Nat) (v : String × Array Ty) : Arm :=
   ⟨v.1,ord,fieldsAt e 1 (numbered v.2),payload e.width v.2⟩
 
 theorem arms_eq (e t) : arms e t = (e.alternatives t).mapIdx (branch e) := by
-  unfold arms
+  unfold arms caseLayouts
   congr 1
   funext i v
   let fs := fieldsAt e 1 (numbered v.2)

@@ -24,7 +24,7 @@ private theorem literal (b : Bool) : Simple (toString b) (.literal .int (value b
   cases k with
   | zero => contradiction
   | succ k =>
-    change Vive.C.Scalar.Parser.head (k+1) {} (.name (toString b) :: tail) = _
+    change Vive.C.Scalar.Parser.head (.count (k+1)) {} (.name (toString b) :: tail) = _
     rw [Operands.bare after.1]
     cases b <;> rfl
 

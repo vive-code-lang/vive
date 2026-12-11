@@ -4,11 +4,11 @@ from functools import cached_property
 import json
 import os
 import re
-
-import distribution
 from pathlib import Path
 import subprocess
 import tomllib
+
+from . import distribution
 
 SDK_ROOT = Path(__file__).resolve().parents[2]
 STDLIB = SDK_ROOT / "std" / "vive.toml"

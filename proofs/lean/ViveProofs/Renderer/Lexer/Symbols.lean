@@ -17,6 +17,11 @@ def Alone (x : Char) (tail : List Char) :=
 @[simp] theorem alone_nil : Alone x [] := by simp [Alone]
 @[simp] theorem alone_cons : Alone x (y::rest) ↔ pair x y ∉ outside ∧ pair x y ∉ pairTokens := by simp [Alone]
 
+private theorem compound (h : pair c d ∈ outside ++ pairTokens) :
+    (spaces d || continuesName d) = false :=
+  (by decide : ∀ p ∈ outside ++ pairTokens,
+    p.toList.getLast?.any (fun y => spaces y || continuesName y) = false) _ h
+
 private theorem permitted (h : p ∈ pairTokens) : p ∉ outside :=
   (by decide : ∀ p ∈ pairTokens, p ∉ outside) _ h
 
@@ -53,22 +58,22 @@ private theorem single (c : Char) (cs : List Char) (h : Alone c cs) :
   | cons d ds =>
     obtain ⟨out,pair_⟩ := h d rfl
     unfold pair at out pair_
-    simp [symbol,guard,out,pair_]
-    split <;> rfl
+    cases stop : spaces d || continuesName d <;> simp [symbol,guard,out,pair_,stop] <;> split <;> rfl
 
 private theorem paired (ok : pair c d ∈ pairTokens) :
     symbol c (d::cs) = some (if ((pair c d == "<<" || pair c d == ">>") && cs.head? == some '=') then
       (.symbol (pair c d ++ "="),cs.drop 1) else (.symbol (pair c d),cs)) := by
+  have more := compound (List.mem_append.mpr (Or.inr ok))
   have safe := permitted ok
   unfold pair at ok safe
   cases cs with
-  | nil => simp [symbol,ok,safe,pair]
+  | nil => simp [symbol,more,ok,safe,pair]
   | cons x xs =>
     by_cases h : x = '='
     · subst x
-      simp [symbol,ok,safe,pair]
+      simp [symbol,more,ok,safe,pair]
       split <;> rfl
-    · simp [symbol,ok,safe,pair,h]
+    · simp [symbol,more,ok,safe,pair,h]
 
 theorem symbol_iff : symbol c cs = some (token,rest) ↔ Symbol c cs token rest := by
   constructor
@@ -85,8 +90,9 @@ theorem symbol_iff : symbol c cs = some (token,rest) ↔ Symbol c cs token rest 
     | cons d tail =>
       have safe : pair c d ∉ outside := by
         intro bad
+        have more := compound (List.mem_append.mpr (Or.inl bad))
         unfold pair at bad
-        simp [symbol,bad] at h
+        simp [symbol,more,bad] at h
       have ok : pair c d ∈ pairTokens := Classical.byContradiction fun no => one (alone_cons.mpr ⟨safe,no⟩)
       rw [paired ok] at h
       split at h

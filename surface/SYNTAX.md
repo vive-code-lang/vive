@@ -57,6 +57,9 @@ Use `word`, `u8`, `u16`, `u32`, `u64`, `i8`, `i16`, `i32`, `i64`
 and `bool` directly. Integer widths set the checked range. For a
 [signed difference of two bytes](spec/examples/value-widths.vive),
 convert both inputs to `i16` before subtracting.
+For a byte `x:u8`, `word(~x)` flips eight bits before widening.
+`~word(x)` flips all 64 bits. A named domain such as `domain Octet = u8;`
+sets the interval and keeps the 64-bit carrier.
 
 <!-- vive:run -->
 ```sh
@@ -70,6 +73,20 @@ convert both inputs to `i16` before subtracting.
 `i16(a - b)` would trap when `a < b` because the subtraction uses
 `u8`. Use `domain` for a distinct named interval. For borrowed inputs,
 write `view src:bytes`, `edit dst:bytes` or `view values:words`.
+
+In a module of value functions, records accept the same integer and
+Boolean types. Write `record Interval { lo hi:u8; }` to group
+fields with one type. The [interval example](spec/examples/value-record.vive)
+passes `Interval(lo, hi)` to a helper that reads the two fields.
+
+<!-- vive:run -->
+```sh
+./surface/vive run surface/spec/examples/value-record.vive --entry between --inputs '[3,1,4]'
+```
+
+```json
+{"status":"ok","value":true}
+```
 
 The [first program](../docs/first-program.md) returns a single number. For a single return, write `=> expression;` in place of `{ return expression; }`.
 In the [complete example](spec/examples/concise.vive), the public signature
@@ -160,9 +177,11 @@ pub domain Index = 0..65535;
 pub at(view data:Bytes, i:Index)->Digit { return data[i]; }
 ```
 
-Likewise, `n:Index := data.len;` checks the length against `Index`. In an
-unannotated local, write `n := Index(data.len);`. For arithmetic, choose
-the domain before computing, as in `Digit(data[i]) + 1`.
+`n:Index := data.len;` checks the length against `Index`. In
+`total += data[i];` the byte must fit the domain of `total` before
+addition. An unannotated local can take its type from a later use.
+If the domain is ambiguous, choose it explicitly, as in `Digit(data[i]) == 0`.
+Keep `Digit(data[i])` when widening to another domain if the digit check matters.
 [Checked reads](spec/SPEC.md#s-library-018)
 
 For a domain covering the entire unsigned word, `x <<% k` and `x >>% k`
@@ -174,7 +193,11 @@ See the [domain rules](spec/SPEC.md#vc-001) for checked arithmetic, the [outcome
 
 ### Infer private parameter and result types
 
-In the [pair example](spec/examples/private-value-returns.vive), `pair(a,b) { return Pair(a,b); }` needs no type annotations. The constructor names the record and its two fields have type `Digit`. The public caller supplies `Result[Digit,Digit]` when it returns `choose(pair(a,b))`. That tells `choose` which outcome its `Ok` and `Err` belong to.
+In the [pair example](spec/examples/private-value-returns.vive),
+`pair(a b) => Pair(a,b);` takes two inputs. The record constructor gives
+both inputs type `Digit` and the result type `Pair`. The public caller
+returns `choose(pair(a,b))` as `Result[Digit,Digit]`. That contract lets
+`choose` use `Ok` and `Err` in the two arms of its conditional.
 
 <!-- vive:run -->
 ```sh
@@ -226,6 +249,15 @@ Inside parentheses you can write `fn mix(x:u8 y z:word=1)`. The byte
 is required. Both words default to one. A type, default, field selection
 or signature splice ends an input group. Keep a comma to end an untyped
 group or before `&role`. See the [integer decoder](../core/std/leb128_read.vive).
+
+Without parentheses, write `fn add x:word step:word=1 -> word = x +% step`.
+`add(5)?` returns 6. The [bitmap operations](../core/std/bitmap.vive)
+declare an optional input before `=>`.
+
+The same defaults work in C bindings. With
+`extern c add(x:word step:word=1) -> word = add_step`, `add(x)?`
+passes both `x` and one to `add_step`. See the
+[typed provider and C client](../core/tests/integration/object_providers/README.md).
 
 ### Give success results a default
 
@@ -279,9 +311,16 @@ a call or a constructor on the next line. A nested group can wrap too.
     min(limit, x + 1))?
 ```
 
+In this indented file, `fn width` exports the procedure. You can also
+write `pub fn width`. In an ordinary braced module, write `pub fn`
+to export a procedure.
+
 `private ordered` declares a helper visible in this module.
 `private fn ordered` means the same thing. Keep `fn` when generating
 a name that might itself be a declaration keyword such as `table`.
+If a qualified call such as `math.ordered(x, y)?` names a private
+helper, the diagnostic points to its declaration. Call a public
+wrapper from the importing file.
 
 A parenthesized signature can give its trailing integer inputs a
 literal default. In `fn fault(kind:word, detail:word=0)`, a call to
@@ -293,7 +332,10 @@ contains only `kind`, `fault(..p)?` uses that same default.
 `fault(..p detail: pc)?` overrides it. A range over a record still
 requires each selected field. For a single named result, a binding
 such as `sold = quote(..)?` selects the logical inputs and their defaults.
-A physical invocation supplies its full frame.
+A physical invocation supplies its full frame. In a braced `proc`,
+`(val x y:word, low? high?:word)` passes two words by value and
+reserves two vacant words. Keep the comma between groups and put
+`?` on each vacant slot. [Physical frame example](spec/SPEC.md#physical-frame-procedures)
 
 In a logical call, you can name inputs after any positional inputs.
 Write each name once, in declaration order. With
@@ -483,12 +525,16 @@ To pass a different step without writing `meter.counter.step`, use
 `if try invoke advance(.., step: 1)`. In a frame call to a visible
 procedure, put the overrides immediately after `..` in declaration
 order. You can rename an output on either exit the same way.
-When you supply the entire frame, you can omit `..` and name the
-trailing places. For `fn read(x:word) -> value:word ! code:word`,
-`if try read(x, value: n, code: reason)` binds `n` on success and
-`reason` on refusal. A tested method such as
-`if try meter.read(x, value: n, code: reason)` also accepts these labels.
-Its inputs use the usual method defaults.
+You can also name trailing operands without `..`. Supply every destination.
+For `fn read(x:word, scale:word=2) -> value:word ! code:word`,
+`if try read(x, value: n, code: reason)` uses scale 2 and binds `n` on
+success or `reason` on refusal. With `if try read(x, .., value: n, code: reason)`,
+a visible `scale` takes precedence over 2. The same defaults and labels
+work in a tested method such as `if try meter.read(x, value: n, code: reason)`.
+
+Pass scalar literals directly to typed inputs. For a procedure that
+takes `tag:u8`, `scale:f32` and `ready:bool` and returns a single
+value, write `if try decode(0xff, 2.5, true, result)`.
 
 Use `if !try` when you want to handle refusal next to the call.
 For example, `if !try invoke advance(..) return 0` takes the early
@@ -523,9 +569,10 @@ two literals in a known integer type. A generic call can infer that type
 from another argument or the result. Both literals must fit.
 
 If `sample` is an `i16`, `pick := if enabled then sample else -1`
-infers `i16`. With a floating arm, a decimal literal takes that arm's
-precision. Only the selected arm runs. Integer arms with nonnegative
-domains still select a `word` unless you supply a destination type.
+infers `i16`. With two integer literals, `step := if enabled then -7 else 2`
+infers `i64` because one value is negative. Integer arms with nonnegative
+domains infer `word` unless you supply a destination type. A decimal
+literal takes the precision of a floating arm. Only the selected arm runs.
 
 A call inside a loop can introduce a scalar local in its result position.
 Here each visit to `read_small` starts with a vacant `part`. On refusal
@@ -723,6 +770,7 @@ same thing. Put a jump label on its own line before a fresh binding.
 To start several locals with the same value, group their names before
 the type. `left right:u8 := sample(edit pos)?` calls `sample` once and
 copies its result. You can also write `let left right:u8 = sample(edit pos)?`.
+In a physical `proc`, end a local declaration with `;`.
 To update both later, write `left = right = sample(edit pos)?`. If the
 call refuses, both places keep their old values. Edits to `pos` still
 take effect. A value shared this way must permit copying.
@@ -844,8 +892,13 @@ operand immediately after the range replaces that field's read. Put
 multiple overrides in declaration order.
 
 When a result, field or argument already declares the record type,
-write `.(…)` to use that type. Keep the name when the constructor
-supplies the type, as in `row := Sample<word>(17, .., 2)`.
+write `.(…)` to use that type. To bind a fresh local, keep the name.
+With `low` and `high` both declared `u16`, `row := Sample(17, .., 2)`
+creates a `Sample<u16>`. A typed place can also determine a literal's
+type in another field. If the places leave a parameter open, Vive uses
+the ordinary types of the remaining expressions. Specify the type
+arguments when they conflict or a parameter has no field.
+
 Add `?` to check integer fields against their declared ranges.
 
 ```vive
@@ -857,8 +910,10 @@ This refuses if `low` or `high` exceeds 65,535 or `scale` exceeds 255.
 An expression with typed operands finishes in its own arithmetic domain
 before the result is converted. A refusal skips the remaining fields.
 
-For a fixed array, put one value per element in brackets. The type can
-come from a local, field, parameter or result. With
+For a fixed array, put one value per element in brackets. A fresh
+`ids := [1 2 3]` creates a `word[3]`. With `n:u16`, `row := [7 n]`
+creates a `u16[2]`. If the element types differ, specify the array type.
+A local, field, parameter or result can also supply it. With
 `struct Sample values:u16[2]`, write `let sample:Sample = .([7 9])`.
 To replace the pair together, write `sample.values = [left right]?`.
 If either conversion refuses, the previous pair stays in the field.
@@ -2527,6 +2582,11 @@ for a shared slice. For example, `u8[4][2]` holds two four-byte rows.
 names the input that keeps the slice alive. In an explicit type argument
 on a call, write `sizeof<array<u8,4>>()` or use a named alias.
 
+For a borrowed host schema, write `host Group rows:Row[]` or indent the
+typed fields below `host Group`. In a braced module, use
+`pub host Group { rows:Row[]; }`. Each `group.rows[i]` borrows a `Row`
+and refuses if `i` is outside the slice. [Host fields and callbacks](spec/SPEC.md#borrowing-application-records-in-framed-procedures)
+
 To keep a native region borrowed after a helper returns, name the
 retained owner on each result, as in `rows:mutview<u32>@book`.
 The helper may reach the allocation through `edit book.page`.
@@ -2795,6 +2855,10 @@ and the literal have the same ordering as their full word values,
 so the compiler can test them directly. A type whose range includes
 negative numbers keeps its signed comparison.
 
+Without a receiving type, `delta := -4` and `low := i64.min` bind an
+`i64`. A negative integer literal also makes a comparison such as
+`-1 < 0` signed. For an all-ones word mask, use `word.max`.
+
 Vive evaluates inputs in order. In `digits(state, word(x))`, the
 conversion cannot change `state`. In `digits(state, word(Tick(edit state)))`,
 the first input keeps its original value because `Tick` can change it.
@@ -2870,8 +2934,8 @@ exponent with `sample.bits[23,8]` and its fraction with
 `sample.bits[..23]`. The same selectors work on integers and
 words. On a word, `x.bits` reads `x` itself. Each selector returns a
 word. Use a constant width from 0 through 64.
-To read the bits of a numeric limit, first give the limit a type.
-For example, `i64(i64.min).bits` is `0x8000000000000000`.
+You can read the bits of a numeric limit directly.
+For example, `i64.min.bits` is `0x8000000000000000`.
 [Bit positions and shift checks](spec/SPEC.md#select-bits-of-a-scalar)
 
 Select a range first when the **whole record** must fit.
@@ -3086,8 +3150,9 @@ to round the product plus the addend once. For example,
 A visible procedure or constructor of the same name takes precedence.
 
 A floating parameter can take a computed constant such as
-`static(7 / 2)`. Each whole or fractional decimal literal takes the
-parameter’s floating precision. The compiler rounds each step and passes
+`static(7 / 2)`. A generic parameter can take its precision from
+another input or the declared result. Each whole or fractional decimal
+literal takes the parameter’s floating precision. The compiler rounds each step and passes
 the result, here 3.5, as a literal. Use `sqrt` and `fma` inside `static`
 to compute constants such as `static(sqrt(2))` in either policy. See the [rounding
 examples](../core/design/ieee/README.md).
@@ -3280,6 +3345,13 @@ Earlier edits to its other fields survive. See
 Assigning to a scalar value parameter changes the helper's copy. The scalar bridge also snapshots each word passed to a Core provider, including repeated uses of one local. The provider can write these copies on either exit. The caller sees the declared payload through the result. The [writeback cases](tests/libraries/writeback/README.md) exercise both exits.
 
 Use `pair:&WordPair` to lend a record for reading. The type `&T` spells `ref<T>`, including when `T` has arguments such as `PairStorage<word,word>`. Use `edit pair:WordPair` to let the callee change the record. A result `value:&word@pair` names the input that backs the returned reference. In the same [source file](../core/tests/integration/source_forms/logical_calls.vive), `bump` edits the first field. `first_field` then lends that field to `recover_owned`, which copies the word before dropping the references and the record.
+
+To copy a shared scalar, give the destination its value type.
+For `src:&i16`, write `let value:i16 = src` or return the value directly
+with `fn read(src:&i16): i16 = src`. The reference stays live.
+An ordinary input can lend its value to that helper.
+For example, `fn copy(n:i16): i16 = read(&n)?` keeps `n` read-only.
+[Integer reference example](../core/tests/integration/source_forms/logical_calls/arguments.py)
 
 An assignment can follow several record fields. For example, with `edit b:Box`,
 `b.left.len +%= b.left.capacity` updates the length in the

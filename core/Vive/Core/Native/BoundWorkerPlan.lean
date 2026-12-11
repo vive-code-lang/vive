@@ -26,7 +26,7 @@ structure Caller where
   arity : Nat := proc.decl.args.length
   stable : Nat → Bool := fun _ => true
   accepts : Nat → Bool := fun _ => true
-  slots : Thunk (Array Slot) := Thunk.mk fun _ => proc.decl.slots.toArray
+  slots : Thunk (Array Slot) := proc.decl.indexedSlots
   forwards : Thunk Bool := Thunk.mk fun _ => edit?.isSome || (CallPlacement.forwardTarget? proc true).isSome
   views : Thunk (Std.HashSet Nat) := callViews proc
   loops : Thunk (Nat → Bool) := Thunk.mk fun _ =>

@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Schedule
 import Vive.Core.Optimize.Loops.Lanes.Pitched
-import Vive.Core.Optimize.Loops.Lanes
 
 /-! Match a selected seed, update and final map across consecutive loops. -/
 namespace Vive.Core.Loops
@@ -30,7 +29,7 @@ def Plans.columns? (plans : Plans p stored) (effects : EffectPlan) (choice : Sel
       let inner ← plans.info.atHeader? h
       guard (inner.members.any fun pc => p.code[pc]! matches .step (.scalar _ (.binary ..)) ..)
       let f ← plans.facts[plans.info.directOwners[h]!]?
-      Lanes.compile? effects p h inner.members (Lanes.unitCursors f)
+      Lanes.compile? effects p h inner.members f.unitCursors
     let tile ← seed.seededTile? update parent
     let last ← tile.nextMap?
     let next ← choice.lanesAt? last

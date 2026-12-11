@@ -233,7 +233,7 @@ def scriptFrom (s : Source) (input : Checked) (name origin : String) (locals : A
     | some p => do
       let body ← p.original?.mapM fun _ => read {s with inst := [],slice? := none}
       p.expand s.inst name body
-  let procs := input.procs.map (·.decl)
+  let procs := s.families ++ input.procs.map (·.decl)
   let p : Program := {records := input.records,procs}
   scriptOf p input.methods d origin uses reads predicates counts s.literals
 

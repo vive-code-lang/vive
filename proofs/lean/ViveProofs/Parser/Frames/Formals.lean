@@ -1,46 +1,44 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Declaration
-import ViveProofs.Parser.Frames.Stream
+import ViveProofs.Parser.Frames.Slots
 
 /-! The by-value marker is contextual. A field named val is recorded
     as one word when a vacancy, type, or separator follows it. -/
 namespace ViveProofs.Parser.Frames
 open Vive.Surface (Cursor)
-open Vive.Surface.Frame (formalWords readFormals parseWord)
-open Declarations (Parens parens_iff)
-open Operands (Word word_iff)
+open Vive.Surface.Frame (formalWords readFormals formalSlots)
 
 def Valued (s : Cursor) := (token s).text = "val" ∧ (token s 1).text ∉ ["?",":",",",")"]
 
 inductive Formal (s : Cursor) : List String → Cursor → Prop
-  | plain (no : ¬Valued s) (word : Word [",",")"] s name t) : Formal s [name] t
-  | valued (mode : Valued s) (word : Word [",",")"] (advance s) name t) : Formal s ["val",name] t
+  | plain (no : ¬Valued s) (fields : Slots s names t) : Formal s names t
+  | valued (mode : Valued s) (fields : Slots (advance s) names t) :
+      Formal s (names.flatMap (fun n => ["val",n])) t
 
 theorem Valued.live (h : Valued s) (live : Live s) : Live (advance s) := live.take (by simp [h.1])
 
 private theorem raw : Reads formalWords s xs t ↔
-    (¬Valued s ∧ ∃ name, Reads (parseWord [",",")"]) s name t ∧ [name] = xs) ∨
-    (Valued s ∧ ∃ name, Reads (parseWord [",",")"]) (advance s) name t ∧ ["val",name] = xs) := by
-  simp [formalWords,reads_ite,Valued,and_assoc,exists_and_left,or_comm]
+    (¬Valued s ∧ Reads formalSlots s xs t) ∨
+    (Valued s ∧ ∃ ns, Reads formalSlots (advance s) ns t ∧ ns.flatMap (fun n => ["val",n]) = xs) := by
+  simp [formalWords,reads_ite,Valued,and_assoc,exists_and_left]
+  exact or_comm
 
 theorem Formal.read (h : Formal s xs t) : Reads formalWords s xs t := by
   cases h with
-  | plain no w => exact raw.mpr (.inl ⟨no,_,w.reads,rfl⟩)
-  | valued yes w => exact raw.mpr (.inr ⟨yes,_,w.reads,rfl⟩)
+  | plain no fields => exact raw.mpr (.inl ⟨no,fields.read⟩)
+  | valued yes fields => exact raw.mpr (.inr ⟨yes,_,fields.read,rfl⟩)
 
 theorem Formal.span (h : Formal s xs t) : Span s t := by
   cases h with
-  | plain _ w => exact (Operands.progress w.reads).1
-  | valued _ w => exact Span.advance.trans (Operands.progress w.reads).1
+  | plain _ fields => exact fields.span
+  | valued _ fields => exact Span.advance.trans fields.span
 
 theorem formal_transfer : Transfer (Reads formalWords) Formal := by
   intro s xs t live read
-  rcases raw.mp read with ⟨no,n,w,rfl⟩ | ⟨yes,n,w,rfl⟩
-  · have word := (word_iff live).mp w
-    exact ⟨.plain no word,word.ended live⟩
-  · have start := yes.live live
-    have word := (word_iff start).mp w
-    exact ⟨.valued yes word,word.ended start⟩
+  rcases raw.mp read with ⟨no,slots⟩ | ⟨yes,_,slots,rfl⟩
+  · obtain ⟨fields,after⟩ := slots_transfer live slots
+    exact ⟨.plain no fields,after⟩
+  · obtain ⟨fields,after⟩ := slots_transfer (yes.live live) slots
+    exact ⟨.valued yes fields,after⟩
 
 def Formals (s : Cursor) (words : List String) (t : Cursor) :=
   ∃ xs, Parens Formal s xs t ∧ xs.flatten = words

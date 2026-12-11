@@ -159,6 +159,12 @@ backedge to it. This lets pending arrivals at a join inside the loop
 merge before another pass around the loop. If two paths are invalid,
 the first diagnostic follows this visit order.
 
+[The merge](../Vive/Core/Check/Join.lean) stops immediately when both
+paths share one immutable frame. For distinct frames it starts merging
+at the first slot whose incoming state the earlier visit cannot absorb.
+[The proof](../Vive/Core/Check/JoinProof.lean) shows that skipping this
+prefix preserves the result and the first error of a full scan.
+
 The [priority queue](../Vive/Analysis/OrderedWorklist.lean) merges sorted
 runs of pending edges. For any priority function its proof relates the
 implementation to a single list ordered by that function, including
@@ -187,9 +193,29 @@ exit exactly when some closed plan justifies it. The solver considers all
 syntactic paths to the exit. A property that depends on a particular runtime
 value or an opaque implementation may therefore be unavailable.
 
-The ordinary compiler uses the proven [type formation](../Vive/Core/Typing/Type.lean)
-and [loan origin](../Vive/Core/Loans.lean) decisions. The typing reader
-starts at the resolved graph, assuming its layouts, primitive semantics,
+The compiler [checks declarations](../Vive/Core/Check/Declarations.lean)
+before resolving procedure bodies. A declared slot, a
+[temporary slot introduced by a call](../Vive/Core/Check/WorkingSlots.lean)
+and a type used in a layout query pass the same
+[slot type check](../Vive/Core/Check/SlotType.lean). A typed view requires
+a storable element type and a C object layout for that element.
+[`validType_iff` and `validTy_iff`](../Vive/Core/Typing/Type.lean) equate
+the recursive type check with `Typing.Formed` for a supplied record lookup
+and for the program's record table. [Loan checking](../Vive/Core/Loans.lean)
+tracks the backing place separately.
+
+When a record derives `copy`, `forget` or `share`, [declaration admission](../Vive/Core/Check/Derivations.lean)
+remembers the field types it has already checked for each permission.
+`Box<word>` and `Box<owner>` are distinct specializations.
+[`Derivations.add_correct`](../Vive/Core/Check/DerivationsProof.lean)
+equates each decision with a fresh structural check and shows why the
+updated set is safe to reuse in the same record scope. On refusal, the
+diagnostic names the first type that lacks the permission. For example,
+if `Box<T>` stores a `T` and derives `copy`, a record containing a
+`Box<owner>` cannot derive `copy`. The diagnostic identifies `owner`.
+Remove `copy` from the outer record and move or borrow that record.
+
+The typing reader starts at the resolved graph, assuming its layouts, primitive semantics,
 host and imported contracts, and concrete body selection. Open type
 parameters retain their structural requirements. An overridable method's
 default body cannot justify omitting a refusal edge for every implementation.
@@ -197,3 +223,12 @@ default body cannot justify omitting a refusal edge for every implementation.
 guarantee to the body selected at a concrete call. The result checks the
 mask producer's output on this graph. Resolver completeness, execution
 behavior and machine code require their own evidence.
+
+To trace an operation before graph typing, start with the
+[operand catalog](../Vive/Source/StorageOps.lean). The framed frontend
+and [Core instruction dispatch](../Vive/Core/Check/Resolve/Opcode.lean)
+share its name index. For example, `slice.read` selects the
+[byte reader](../Vive/Core/Check/Resolve/Bytes.lean), which binds the
+destination, slice and index and decodes the byte layout.
+[`resolve_iff`](../../proofs/lean/ViveProofs/CoreSyntax/StorageOp/Resolver/Complete.lean)
+relates successful resolution to the specified operation on those slots.

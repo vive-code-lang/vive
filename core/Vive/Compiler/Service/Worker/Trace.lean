@@ -42,10 +42,12 @@ theorem same (e : Effect α) (s : Domain) (ready : Ready s (questions e)) (has :
         ready _ (.tail _ (.head _)) cfg has
       simp only [Effect.run,C.Service.Body.admits,Option.all,a,bne,d]
 
-private abbrev Next (s : Domain) (from_ : RunOptions → α) (goal : RunOptions → β) :=
-  ∀ d x, Refines d s → Fixed d from_ x → Build d goal
+/-- A driver can establish that the rest of the execution stays at the
+    same state throughout the current launch domain. -/
+abbrev QuietReader (d : Driver α) := (s : Domain) → (x : α) →
+  Option (PLift (∀ cfg, s.has cfg → ∀ tick fuel, d.walk cfg tick fuel (some x) = some x))
 
-private def loop (D : Driver α) (done : Next domain f goal)
+private def loop (D : Driver α) (quiet : QuietReader D) (done : Continue domain f goal)
     (tick fuel : Nat) (at_ : Option α) (s : Domain) (sub : Refines s domain)
     (valid : ∀ cfg, s.has cfg → f cfg = D.walk cfg tick fuel at_) : Build s goal :=
   match fuel,at_ with
@@ -54,13 +56,17 @@ private def loop (D : Driver α) (done : Next domain f goal)
     | none => done s (some x) sub (fun c ok => by simpa only [Driver.walk,h] using valid c ok)
     | some op =>
       resolve s (questions op) fun t smaller known =>
-        loop D done (tick+1) k (op.run t.value) t (fun c ok => sub c (smaller c ok))
-          (fun c ok => by simpa only [Driver.walk,h,same op t known ok] using valid c (smaller c ok))
+        have refined : Refines t domain := fun c ok => sub c (smaller c ok)
+        match quiet t x with
+        | some stay => done t (some x) refined (fun c ok =>
+            (valid c (smaller c ok)).trans (stay.down c ok _ _))
+        | none => loop D quiet done (tick+1) k (op.run t.value) t refined
+            (fun c ok => by simpa only [Driver.walk,h,same op t known ok] using valid c (smaller c ok))
   | 0,x => done s x sub (fun c ok => by simpa only [Driver.walk] using valid c ok)
   | _+1,none => done s none sub valid
 
-def choices (d : Driver α) (input : C.Service.Inputs) (n : Nat) (scope : Domain)
-    (done : Next scope (fun cfg => d.walk cfg 0 n (d.start input)) goal) : Build scope goal :=
-  loop d done 0 n (d.start input) scope (fun _ h => h) (fun _ _ => rfl)
+def choices {d : Driver α} (quiet : QuietReader d) (input : C.Service.Inputs) (n : Nat) (scope : Domain)
+    (done : Continue scope (fun cfg => d.walk cfg 0 n (d.start input)) goal) : Build scope goal :=
+  loop d quiet done 0 n (d.start input) scope (fun _ h => h) (fun _ _ => rfl)
 
 end Vive.Compiler.Service.Worker

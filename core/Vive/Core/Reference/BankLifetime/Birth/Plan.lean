@@ -44,11 +44,11 @@ private def positionsAt (p : Checked) (q : CheckedProc) : Instr → List Nat
     instruction. Body checks validate the proposed positions on every
     edge, including the continuations of every worker combination. -/
 def forecast (p : Checked) (q : CheckedProc) : Array (List Nat) :=
-  let here := q.code.map (fun ins => (positionsAt p q ins).foldl (fun mask i => mask ||| (1 <<< i)) 0)
+  let here := q.code.map (fun ins => BitMask.ofList (positionsAt p q ins))
   let masks := backwardBits q.code fun pc after =>
     q.code[pc]!.successors.foldl (fun acc i => acc ||| after[i]!) here[pc]!
   let slots := List.range q.decl.slots.length
-  masks.map (fun mask => if mask == 0 then [] else slots.filter mask.testBit)
+  masks.map (fun mask => BitMask.select mask slots)
 
 def pending (p : Checked) (q : CheckedProc) (pc : Nat) := (forecast p q)[pc]!
 

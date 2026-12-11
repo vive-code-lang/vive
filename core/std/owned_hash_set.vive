@@ -19,15 +19,9 @@ fn set_init<K> ?set:HashSet<K> reserve -> set
 
 places left right set:HashSet<K>
 signature Reader edit set:&HashSet<K>
-places iter:HashSetAlgebra<K>
-places cursor:HashSetCursor<K>
-places drain:HashSetDrain<K>
-places scan:HashSetFilter<K>
-places probe:HashSetProbe<K>
-places item key stored:K
-places meta:owner
-places query:ref<K>
-places cells:slots<K>
+places iter:HashSetAlgebra<K> cursor:HashSetCursor<K>
+places drain:HashSetDrain<K> scan:HashSetFilter<K> probe:HashSetProbe<K>
+places item key stored:K meta:owner query:ref<K> cells:slots<K>
 
 fn set_len<K>(&set) -> n = set.cells.len
 

@@ -119,7 +119,7 @@ def productHead (row : Substring) : Bool := Id.run do
   if RowHead.begins r ["variant"] || RowHead.begins r ["sealed","variant"] then
     let words := lineTokens r
     return words.any Frame.TypeNames.hasNotation || (words.dropWhile (· != "derive")).contains "zero"
-  unless RowHead.begins r ["record"] || RowHead.begins r ["resource"] do return false
+  unless RowHead.begins r ["record"] || RowHead.begins r ["resource"] || RowHead.begins r ["host"] do return false
   let _ :: _ :: tail := lineTokens r | return false
   if tail.any (fun w => w.contains '=' || Frame.TypeNames.hasNotation w) then return true
   let members := recordMembers tail

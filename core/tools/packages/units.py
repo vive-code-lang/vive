@@ -5,12 +5,11 @@ import json
 from pathlib import Path
 import time
 
-import c_abi
-from cache import files_current
-from compiler import write
-from manifest import encode
-import planning
-from toolchain import GENERATED_INPUT
+from . import c_abi, planning
+from .cache import files_current
+from .compiler import write
+from .manifest import encode
+from .toolchain import GENERATED_INPUT
 
 
 @dataclass
@@ -54,9 +53,9 @@ class ObjectPlan:
         self.objects = objects
         self.placement = placement
         self.workers = units
-        self.cleanup = {n: obj for n, (_, _, obj) in linked.items()} | units if linked else units
+        cleanup = {n: w.spec for n, w in linked.items()} | units if linked else units
         self.protected = planning.fp_companions(units, linked, pack)
-        self.masked = planning.cleanup_masks(self.cleanup)
+        self.masked = planning.cleanup_masks(cleanup)
         self.layouts = planning.worker_frames(units)
         self.rows, self.public_rows = planning.computed_rows(objects, units)
 

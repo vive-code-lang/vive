@@ -16,9 +16,9 @@ structure Origin where
 
 structure Sources where
   moduleName : String
-  document? : String → Option Document
-  origin? : String → Option Origin
-  multiple : Bool
+  document? : String → Option Document := fun _ => none
+  origin? : String → Option Origin := fun _ => none
+  multiple : Bool := false
 
 private def paramJson : Ty → Json
   | .host name => Json.mkObj [("host",toJson name)]
@@ -135,25 +135,51 @@ private def Selection.use (x : Selection) (env : TypeEnv) (work : List Ty) : Sel
     | _ => pure ()
   return out
 
-/-- Close a function's checked calls and types; retain unselected signatures without their source bodies. -/
-def describe (s : Sources) (m : CheckedModule) (q : ContextQuery) :
+private inductive Member where
+  | value (f : CheckedFunction)
+  | scheme (s : NumericScheme)
+  | frame (f : FrameMember)
+
+/-- A projection supplies types to a value caller. Its body and callees
+    belong to the original place procedure, even through an import alias. -/
+private def valueBodies (m : CheckedModule) (frames : CheckedFrames) : CheckedModule :=
+  let functions := m.functions.filterMap fun f =>
+    if f.decl.value matches .function {body := .framed ..,..} then none
+    else some {f with calls := f.calls.map frames.selector}
+  let numericSchemes := m.numericSchemes.map fun f => {f with calls := f.calls.map frames.selector}
+  {m with functions, numericSchemes}
+
+/-- Select bodies across the value and frame call graphs, keeping each
+    declaration's own input, result and failure contracts. -/
+def describe (s : Sources) (m : CheckedModule) (q : ContextQuery) (frames? : Option CheckedFrames := none) :
     Except String (Json × Array String) := do
+  let m := if let some frames := frames? then valueBodies m frames else m
+  let frames := (frames?.map (·.members)).getD {}
   let byName := Std.HashMap.ofList (m.functions.toList.map fun f => (f.decl.name.text,f))
   let schemes := Std.HashMap.ofList (m.numericSchemes.toList.map fun scheme => (scheme.decl.name.text,scheme))
   let lookup := fun name => do
-    if let some scheme := schemes[name]? then return Sum.inl scheme
-    let some f := byName[name]? | throw s!"E_ENTRY: function does not exist: {name}"
+    if let some f := frames[name]? then return Member.frame f
+    if let some scheme := schemes[name]? then return Member.scheme scheme
+    let some f := byName[name]? |
+      throw s!"E_ENTRY: {if frames?.isSome then "procedure" else "function"} does not exist: {name}"
     unless hasBody f do throw s!"E_ENTRY: binding declaration has no Surface body: {name}"
-    return Sum.inr f
+    return Member.value f
   let bodies ← q.select lookup fun
-    | .inl scheme => scheme.calls.toList.filter (fun n => byName.contains n || schemes.contains n)
-    | .inr f => f.calls.toList.filter (fun n => (byName[n]?).any hasBody)
-  let boundaries : Driver.Object := [("signatures","not behavior summaries"),
-    ("custody","no flow-sensitive obligation map"),("core_admission","not-run")]
+    | .frame f => f.calls.toList
+    | .scheme scheme => scheme.calls.toList.filter (fun n => byName.contains n || schemes.contains n || frames.contains n)
+    | .value f => f.calls.toList.filter (fun n => (byName[n]?).any hasBody || frames.contains n)
+  let framed := frames.contains q.entry
+  let boundaries : Driver.Object := if framed then
+      [("core_admission","checked"),("calls","direct checked targets")]
+    else [("signatures","not behavior summaries"),("custody","no flow-sensitive obligation map"),
+      ("core_admission",if frames?.isSome then "checked" else "not-run")]
   unless q.structured do return (q.description s.moduleName boundaries,#[])
   let mut selection : Selection := {}
   let mut templates : Std.HashMap String (Array String × Bool) := {}
   for name in bodies do
+    if let some f := frames[name]? then
+      selection := {selection with functions := (selection.functions.insert name).insertMany f.calls}
+      continue
     if let some scheme := schemes[name]? then
       templates := templates.insert name (#[],true)
       if let .function fn := scheme.decl.value then
@@ -173,6 +199,10 @@ def describe (s : Sources) (m : CheckedModule) (q : ContextQuery) :
     let name := queue.head!
     queue := queue.tail
     if seen.contains name then continue
+    if let some f := frames[name]? then
+      seen := seen.insert name
+      rows := (name,← f.render (bodies.contains name))::rows
+      continue
     let some f := byName[name]? | continue
     seen := seen.insert name
     let previous := selection.functions
@@ -190,10 +220,14 @@ def describe (s : Sources) (m : CheckedModule) (q : ContextQuery) :
     let row ← templateRow s origin instances selected
     let row := if schemes.contains name then row.setObjVal! "checking" (toJson "per-closed-instance") else row
     templateRows := (name,row)::templateRows
-  let mut fields := [("domains",Json.mkObj selection.domains),("sums",Json.mkObj selection.sums),
-    ("resources",Json.mkObj selection.resources),("functions",Json.mkObj rows),
-    ("callers",toJson ((m.functions.filter fun f => f.calls.contains q.entry).map (·.decl.name.text) |>.qsort)),
-    ("omitted_functions",toJson (m.functions.size-seen.size))]
+  let mut callers := (m.functions.filter fun f => f.calls.contains q.entry).map (·.decl.name.text)
+  for (name,f) in frames do
+    if f.calls.contains q.entry then callers := callers.push name
+  let mut fields := [("functions",Json.mkObj rows),("callers",toJson callers.qsort),
+    ("omitted_functions",toJson (m.functions.size+frames.size-seen.size))]
+  if !framed || !selection.types.isEmpty then
+    fields := [("domains",Json.mkObj selection.domains),("sums",Json.mkObj selection.sums),
+      ("resources",Json.mkObj selection.resources)] ++ fields
   unless templateRows.isEmpty do fields := ("templates",Json.mkObj templateRows)::fields
   unless selection.records.isEmpty do fields := ("records",Json.mkObj selection.records)::fields
   let hostRoots := selection.types.toList.filterMap fun t => match t with | .host n => some n | _ => none

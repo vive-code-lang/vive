@@ -4,7 +4,7 @@ import signed_arithmetic.vive
 places: word
 
 # Displacement to cell count - 1 from cell zero, with modular arithmetic.
-method wrapping_last_offset<T> in count:T stride:T offset?:T ok = offset err =
+method wrapping_last_offset<T>(count stride offset?:T) ok = offset err =
 static for integer in [word i64]
   private fn offset_{integer} count stride:integer -> offset:integer = (count -% 1) *% stride
   bind wrapping_last_offset<integer> offset_{integer}

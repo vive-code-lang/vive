@@ -25,7 +25,8 @@ private theorem invalid (p : Program) (s : Check.OperandScope) : (Check.resolveO
   have no : "fault".contains '.' = false := by
     rw [Text.contains_false_iff]
     decide
-  simp [Check.resolveOp,no]
+  have outside : Vive.Source.StorageOp.group? "fault" = none := rfl
+  simp [Check.resolveOp,Check.resolveOrdinaryOp,no,outside]
   rfl
 
 private theorem primitive (legal : Decode.Primitive p s words op types table) : words ≠ ["fault"] := by

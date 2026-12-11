@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Collection.Scalar
-import Vive.Core.RepeatedStoreBounds
+import Vive.Core.CopyBytes.Access
 
 /-! A packed field is written iff its whole width lies in writable storage
     and the unsigned payload fits that width. A rejected write

@@ -65,13 +65,22 @@ def Instances.step (sources : Array (String × ParsedModule)) (templates : Std.H
     return .yield (← plan.resolve sources templates calls[plan.cursor])
   return .done plan
 
+def Inferred.addWorker (state : Std.HashSet String × Array String) (_ : Nat × Nat) (name : String) :=
+  let (seen,calls) := state
+  let (found,seen) := seen.containsThenInsert name
+  (seen,if found then calls else calls.push name)
+
+/-- Retain ordinary edges first, then each distinct worker in the order of the site map. -/
+def Inferred.workerCalls (targets : SiteMap String) (calls : Array String) :=
+  if targets.isEmpty then calls else
+  (targets.fold Inferred.addWorker (Std.HashSet.ofList calls.toList,calls)).2
+
 /-- Replace template calls at the same sites used by type inference. -/
 def Inferred.specialize (row : Inferred) (templates : Std.HashMap String NumericTemplate)
     (replacements : SiteMap String) : Inferred :=
   let exprs := row.exprs.fold (fun acc site info =>
     acc.insert site (info.1,match replacements[site]? with | some name => some (.procedure name) | none => info.2)) {}
-  let calls := row.calls.filter (!templates.contains ·)
-  let calls := replacements.fold (fun cs _ name => if cs.contains name then cs else cs.push name) calls
+  let calls := Inferred.workerCalls replacements (row.calls.filter (!templates.contains ·))
   {row with exprs,calls}
 
 def Instances.emit (plan : Instances) (templates : Std.HashMap String NumericTemplate) (row : Inferred) :

@@ -10,7 +10,6 @@ open Vive.Core
 
 namespace Client
 variable {lib : Inventory files}
-local instance : DecidableEq ProcInstance := fun a b => decidable_of_iff ((a == b) = true) beq_iff_eq
 structure Root (input : Checked) (name : String) where
   graph : Checked
   names : List (ProcInstance × String)

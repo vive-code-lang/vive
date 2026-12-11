@@ -17,7 +17,7 @@ def Edge (name : String) : Prop := name = "ok" ∨ name = "err"
 
 inductive Exit (s : Cursor) : ExitDecl → Cursor → Prop
   | build (edge : Edge (token s).text) (live : NameGroup (advance s) ls u)
-      (eq : (token u).text = "=") (tag : Name (advance u) name v) (payload : NameGroup v ps t)
+      (eq : (token u).text = "=") (tag : LocatedName (advance u) name v) (payload : NameGroup v ps t)
       (coverage : Covers ls ps) : Exit s ⟨token s,ls,name,ps⟩ t
 
 inductive Exits (s : Cursor) : Array ExitDecl → Cursor → Prop
@@ -32,7 +32,7 @@ private theorem different {old : Option Token} :
 
 theorem exit_iff : Reads (parseExit previous) s out t ↔
     Exit s out t ∧ previous.map (·.text) ≠ some out.edge.text := by
-  simp [parseExit, name_iff, -reads_identifier, optionalNames_iff, reads_ite,
+  simp [parseExit, locatedName_iff, -reads_identifier, optionalNames_iff, reads_ite,
     different, covers_iff, and_assoc, exists_and_left]
   constructor
   · rintro ⟨head,fresh,ls,u,live,eq,name,v,tag,ps,w,payload,cover,rfl,rfl⟩

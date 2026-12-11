@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Elaboration.Bindings
 import Vive.Surface.Elaboration.Calls
 import Vive.Surface.Lanes
 
@@ -107,13 +108,11 @@ def reserve (call : Token) (arg : Expr) (roots : Roots) (type? : Option Ty) : So
       if source.any (· matches .view _) then atSite a.site "S_VIEW" "an incoming view is available only as a view call argument"
       if source.isNone then modify fun st => {st with defaults := st.defaults.push (st.path,t.toSite,v,ty)}
       unless source == some .rawWord do require (.numeric a.site v)
-      return ← note t.toSite (← fresh (some ty)) (some (.convert ty))
+      return ← note t.toSite (← fresh (some ty)) (some .convert)
     else atSite t.toSite "S_ARITY" "domain conversion expects one argument"
   | .template template =>
-    if template.arity != args.size then
-      atSite t.toSite "S_ARITY" s!"{t.text} expects {template.arity} arguments"
-    if template.parameterTypes.size != template.arity then
-      atSite t.toSite "S_UNSUPPORTED" "numeric template parameter plan is incomplete"
+    if args.size != template.parameterTypes.size then
+      atSite t.toSite "S_ARITY" s!"{t.text} expects {template.parameterTypes.size} arguments"
     if functionName.isEmpty then
       atSite t.toSite "S_UNSUPPORTED" "numeric template call requires an enclosing checked function"
     -- Only binder actuals and a binder-valued result share this numeric cell.
