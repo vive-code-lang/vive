@@ -49,13 +49,7 @@ theorem activity (go : take d p cfg policy i (w,h) (.active a) b = .ok (u,n,k)) 
     exact .ordinary ok
   · rename_i off
     simp only [off,↓reduceIte]
-    unfold Hosted.advance at go
-    cases v : Hosted.observe d p cfg policy a w h <;> simp only [v,Except.map] at go
-    · contradiction
-    rename_i report
-    have := report.property
-    rw [Except.ok.inj go] at this
-    exact this
+    exact Hosted.observed go
 
 private theorem no_issue (go : Interference.advance p cfg policy (thread a) m = .ok v) :
     (engine poll).ask p a.frame = none := by
