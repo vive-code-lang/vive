@@ -115,8 +115,11 @@ shows both Core names.
 
 For file-backed providers, the Surface request server reads the sources and
 resolves imports on each check. It can reuse the last checked declarations
-when the roots, file contents and import targets agree. It checks the client
-and its requested permissions each time.
+when the roots, file contents and import targets agree. Public queries and
+source checks share that result. A source-only request can defer checking
+provider bodies until a caller needs the public interface. An internal
+`--within` query runs separately. The server checks the client and its
+requested permissions each time.
 
 A saved interface retains the published method bindings, requirements and
 record layouts. Core checks the selected implementation in the linked program.

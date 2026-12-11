@@ -79,7 +79,7 @@ private def reply (selected : Except String Json) : IO Json := do
 /-- The file list and the selected bodies must describe the same admission.
     For mixed modules, check physical declarations before projecting value bodies. -/
 private def snapshotContext (path : String) (obj : Json) (options : Program.LoadOptions)
-    (session? : Option Provider.Session) : IO Json := do
+    (session? : Option Core.Declarations.Session) : IO Json := do
   let text ← Driver.stringField obj "source"
   let q ← IO.ofExcept (query obj)
   let (answer,files) ← if Source.isPhysicalSource text then do
@@ -99,7 +99,7 @@ private def snapshotContext (path : String) (obj : Json) (options : Program.Load
   return (value.setObjVal! "files" (files.filesJson lib)).setObjVal! "imports" files.imports
 
 /-- File revisions and publication belong to the editor; admission and source locations use the shared frontend. -/
-def request (operation : String) (obj : Json) (session? : Option Provider.Session := none) : IO Json := do
+def request (operation : String) (obj : Json) (session? : Option Core.Declarations.Session := none) : IO Json := do
   if operation == "authoring-operations" then
     let provider ← IO.ofExcept <| Provider.Catalog.ofJson (← IO.ofExcept <| obj.getObjVal? "providerInterface")
     for name in (← IO.ofExcept <| obj.getObjValAs? (Array String) "entries") do
