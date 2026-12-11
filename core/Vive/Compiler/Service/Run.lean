@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Service.Trace
-import Vive.Core.Reference.Interleaving.Waiting.Network.Completion
+import Vive.Core.Reference.Interleaving.Authority.Service
 
 /-! Expose the exact observations of the public service interpreter,
 with its prepared grants, vacant slots, byte data and fixed budget. -/
@@ -28,7 +28,7 @@ theorem reads (entry : Vive.Compiler.Service.entry g.declineAssembly = .ok (q,gr
       let p := g.declineAssembly
       let s := Scheduler.boot q (args q) grants (memory p) 17
       report q (Schedule.run p cfg (policy cfg) s.1 s.2 (List.range' 0 100000)) := by
-  obtain ⟨rfl,_⟩ := Waiting.Network.entry_inputs entry
+  obtain rfl := (Authority.entry_spec entry).issued
   simp only [run,entry,bind,Except.bind]
   rw [Schedule.execute_eq]
   simp only [←List.range_eq_range',report,memory,args,policy]

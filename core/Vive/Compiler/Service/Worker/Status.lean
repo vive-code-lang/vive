@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Service.Worker.Trace
-import Vive.Compiler.Service.Wrapper.Verify
+import Vive.Compiler.Service.Wrapper.Worker
 
 /-!
 # Public response at a fixed budget

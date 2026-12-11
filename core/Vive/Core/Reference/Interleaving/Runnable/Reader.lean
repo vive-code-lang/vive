@@ -1,12 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Runnable.Operands
 import Vive.Core.Reference.Interleaving.Authority.Plan
-import Vive.Core.Reference.Scheduler.Execution
+import Vive.Core.Reference.Interleaving.Runnable.Grants
 
 /-! Entry grants, initial scheduler state and evidence required for progress. -/
 namespace Vive.Core.Reference.Interleaving.Runnable
-
-def grants (q : CheckedProc) := Runtime.Service.Grants.ofEntry q.decl.capabilities.entry.model
 
 def boot (q : CheckedProc) (args : Slots) (mem : Memory) := Scheduler.boot q args (grants q) mem 17
 

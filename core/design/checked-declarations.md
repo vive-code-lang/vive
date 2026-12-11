@@ -495,6 +495,10 @@ next turn, it proves that both choices give the same transition and
 checks it once. The [effect reader](../Vive/C/Service/Body/Scheduling/Shield.lean)
 checks sibling storage, publication and required launch failure against
 the same successor state.
+The [launch option reader](../Vive/Compiler/Service/Worker/Schedules/Options.lean)
+shares native turns across launches until a quiet worker needs a Reference
+response. It proves that resuming at that layer preserves the result and
+selector budget of a fresh search for each configuration.
 
 To check **which shared input supplies a returned window**, run the
 [Lean example](../../proofs/lean/checks/SharedResult.lean) after `make proof`.
