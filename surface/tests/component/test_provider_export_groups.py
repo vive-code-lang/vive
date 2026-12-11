@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, check, export
+from surface.tests.native import Diagnostic, Provider, bind_inputs, check, export, load
 from surface.tools import export_groups
 
 ROOT=Path(__file__).resolve().parents[3]
@@ -56,6 +56,18 @@ pub run(n:N)->N {
         _, helper = emitted_names()
         provider.interface['procedures'].append(dict(name=helper))
         self.assertNotIn(helper, emitted_names())
+
+    def test_imported_procedures_cannot_replace_generated_entries(self):
+        provider = library()
+        procedures = provider.interface['procedures']
+        procedures.extend(dict(procedures[0], name=n) for n in ('main', 'surface_export'))
+        program = load(FIXTURE / 'source.vive', provider)
+        with self.assertRaisesRegex(RuntimeError, 'surface_export.*--export-name'):
+            export(program, 'run')
+        core, _ = export(program, 'run', export_name='run_client')
+        self.assertIn('proc run_client ', core)
+        with self.assertRaisesRegex(RuntimeError, 'main.*private'):
+            bind_inputs(program, 'run', [5])
 
     def test_truthy_flags_and_missing_library_do_not_grant_authority(self):
         for value in [True,1,'yes']:
