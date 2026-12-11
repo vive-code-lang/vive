@@ -1,26 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CallFrame.Model
-import Vive.Core.Optimize.ReturnBounds
+import Vive.Core.Optimize.CallSummary
 import Vive.Core.Check.CallAccess
 
-namespace Vive.Core
-
-/-- On success, two returned byte windows cover disjoint parts of one input. -/
-structure LoanSplit where
-  parent : Nat
-  left : Nat
-  right : Nat
-  deriving BEq, Repr, Inhabited
-
-namespace LoanSplit
-
-/-- Only the last writeback supplies an actual. Window formals restore
-    their original parent descriptor on both exits. -/
-def output? (args : List Nat) (ws : List CallWindow) (i : Nat) : Option Nat :=
-  if ws.any (·.position == i) then none else ReturnBounds.actual? args i
-
-def actual? (s : LoanSplit) (args : List Nat) (ws : List CallWindow) : Option LoanSplit := do
-  return ⟨← args[s.parent]?, ← output? args ws s.left, ← output? args ws s.right⟩
+namespace Vive.Core.LoanSplit
 
 inductive Phase where
   | input | issued | lost
@@ -86,5 +69,4 @@ def infer (lookup : String → Option CheckedProc) (p : CheckedProc) : Option Lo
   guard (s.checked (s.issues lookup) p)
   return s
 
-end LoanSplit
-end Vive.Core
+end Vive.Core.LoanSplit

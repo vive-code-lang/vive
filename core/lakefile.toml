@@ -1,6 +1,6 @@
 name = "vive"
 version = "0.1.0"
-defaultTargets = ["Vive", "vive", "nativeC", "nativeOwn", "packageCore", "surfaceCompiler"]
+defaultTargets = ["Vive", "vive", "viveCoverage", "nativeC", "nativeOwn", "packageCore", "surfaceCompiler"]
 
 [[require]]
 name = "viveSourceIO"
@@ -88,6 +88,10 @@ root = "host.HostMain"
 [[lean_exe]]
 name = "vive"
 root = "FrontendMain"
+
+[[lean_exe]]
+name = "viveCoverage"
+root = "CoverageMain"
 
 [[lean_exe]]
 name = "nativeC"
