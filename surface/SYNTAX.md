@@ -2815,8 +2815,10 @@ and refuses if `i` is outside the slice. You can name the borrow with
 Write `view row := group.rows[i]` when you want the compiler to require a
 host record or slice at this binding. If `view` is the name of a tuple
 result, separate it from the next name, as in `view, n := pair()?`.
-A copy such as `saved := rows` borrows the same records. After a callback
-that can replace them, project `group.rows` again.
+Fields and slice elements are read-only. To edit a scalar locally, copy
+it with `amount := row.amount`. A copy such as `saved := rows` borrows
+the same records. To update the original, call the host. After a callback
+that can replace the records, project `group.rows` again.
 [Host fields and callbacks](spec/SPEC.md#borrowing-application-records-in-framed-procedures)
 
 To keep a native region borrowed after a helper returns, name the
