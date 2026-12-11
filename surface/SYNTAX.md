@@ -2086,7 +2086,8 @@ Use commas if you qualify individual values, as in
 
 An explicit code can use a nonnegative built-in scalar member.
 For example, `codes Edge = Prefix=u8.max Next Last=word.max` assigns
-255, 256 and the largest unsigned word.
+255, 256 and the largest unsigned word. A member assignment can have
+spaces around `=`, as in `Prefix = u8.max`.
 
 Write `codes Mode =` to put member names on indented rows. For a
 catalog with metadata, put `columns` after its C and lookup options.
