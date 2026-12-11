@@ -11,18 +11,20 @@ npm ci --prefix editors/vive
 code --extensionDevelopmentPath="$PWD/editors/vive" core/tests/integration/tooling/middle.vive
 ```
 
-The development window should highlight `middle.vive`. To enable navigation in a trusted workspace, install Python 3.11+ and the [Core toolchain](../../core/README.md#try-it), then build the server.
+The development window should highlight `middle.vive`. To enable navigation in a trusted workspace, [install the compiler wheel](../../python/README.md#install-the-compiler). With its Python environment active, run `command -v vive`. In VS Code User Settings, set `vive.languageServer.path` to that absolute path and `vive.languageServer.arguments` to `["lsp"]`.
+
+To use a checkout build, install Python 3.11+ and the [Core toolchain](../../core/README.md#try-it). Build the server, set `vive.languageServer.path` to the printed path and leave the arguments empty.
 
 ```sh
 ./dev build viveLsp
 printf '%s\n' "$PWD/core/.lake/build/bin/viveLsp"
 ```
 
-In User Settings, search for `vive.languageServer.path` and enter the printed path. Run **Developer: Reload Window**. In [middle.vive](../../core/tests/integration/tooling/middle.vive), use **Go to Definition** on `increment` in `a.increment(x)`. It should open the declaration in [arithmetic.vive](../../core/tests/integration/tooling/arithmetic.vive). If you see highlighting alone, check the server path, workspace trust and that the file is open from disk.
+Run **Developer: Reload Window**. In [middle.vive](../../core/tests/integration/tooling/middle.vive), use **Go to Definition** on `increment` in `a.increment(x)`. It should open the declaration in [arithmetic.vive](../../core/tests/integration/tooling/arithmetic.vive). If you see highlighting alone, check the server settings, workspace trust and that the file is open from disk.
 
 ### Install the extension
 
-For regular use, build a VSIX with Node.js 22 or later and npm. The package includes the grammar and VS Code client. Keep the built server in its checkout so it can locate the package resolver.
+For regular use, build a VSIX with Node.js 22 or later and npm. The package includes the grammar and VS Code client. Keep the compiler in its Python environment or checkout so it can locate the package resolver.
 
 ```sh
 stage=$(mktemp -d)
@@ -43,15 +45,15 @@ You can also select the resulting file in **Extensions → Install from VSIX**. 
 
 Choose the source context before starting a session. In VS Code, set `vive.languageServer.arguments` in User Settings and reload the window. Replace the example paths with absolute paths.
 
-| Source context | `vive.languageServer.arguments` |
-| --- | --- |
-| Standalone file and its imports | `[]` |
-| Standalone value or mixed module with an explicit Core provider | `["--core-library", "/path/to/provider.vive"]` |
-| Package with a `vive.toml` manifest | `["--project", "/path/to/project"]` |
+| Source context | Installed `vive` | Built `viveLsp` |
+| --- | --- | --- |
+| Standalone file and its imports | `["lsp"]` | `[]` |
+| Standalone value or mixed module with an explicit Core provider | `["lsp", "--core-library", "/path/to/provider.vive"]` | `["--core-library", "/path/to/provider.vive"]` |
+| Package with a `vive.toml` manifest | `["lsp", "--project", "/path/to/project"]` | `["--project", "/path/to/project"]` |
 
 Append `"--feature", "NAME"` for each enabled package feature. A project session invokes the build's Python manifest resolver at startup. Reload after editing a manifest or replacing an archive. Source dependencies allow navigation into implementations. Object-only dependencies supply signatures.
 
-**Other LSP clients** can launch the built `core/.lake/build/bin/viveLsp` directly with the same arguments. From a checkout, `./vive lsp` launches it over standard input and output. For a mixed-language example, configure the client to launch `./vive lsp --project core/tests/integration/packages/mixed` from the repository root. In [client.vive](../../core/tests/integration/packages/mixed/client.vive), follow `packet.valid` to the Surface body in [policy.vive](../../core/tests/integration/packages/mixed/policy.vive), then follow `read` to the Core body in [reader.vive](../../core/tests/integration/packages/mixed/reader.vive).
+**Other LSP clients** can run `vive lsp` from the wheel or `./vive lsp` from a checkout over standard input and output. For a mixed-language example, launch `vive lsp --project core/tests/integration/packages/mixed` from the repository root. In [client.vive](../../core/tests/integration/packages/mixed/client.vive), follow `packet.valid` to the Surface body in [policy.vive](../../core/tests/integration/packages/mixed/policy.vive), then follow `read` to the Core body in [reader.vive](../../core/tests/integration/packages/mixed/reader.vive).
 
 The server checks open buffers together, including the selected Core provider and its imports. A package module can import a new sibling file before you save it. Renaming a declaration in an unsaved buffer updates its callers' diagnostics. Closing the buffer restores the disk version for the next check. In a braced module, `--core-library` selects the same provider for value and place functions. Inspection checks each proposed line against the captured provider and its imports.
 
@@ -62,7 +64,7 @@ The server checks open buffers together, including the selected Core provider an
 | Document symbols and references | Declarations in the selected file for symbols, uses across open documents for references. On a Surface module name, references include the qualifiers its importers chose. A package qualifier links to the module header in its interface or, if none is declared, the first Surface file in the manifest. This includes modules containing only frame procedures. |
 | Diagnostics | The first compiler error for each checked root, reported at its source location. |
 
-For [bundled value modules](../../surface/std/README.md), leave the server arguments empty. In a mixed module, `import std.utf8;` lets you navigate from `utf8.valid` to the selected module’s definition. A line-based Core file uses `import std.utf8`. In Core, `m` in `call m.f` follows the import even if the file also declares `proc m`. References to `f` include qualified calls in open importers.
+For [bundled value modules](../../surface/std/README.md), use the standalone file settings. In a mixed module, `import std.utf8;` lets you navigate from `utf8.valid` to the selected module’s definition. A line-based Core file uses `import std.utf8`. In Core, `m` in `call m.f` follows the import even if the file also declares `proc m`. References to `f` include qualified calls in open importers.
 
 In the [B-tree library](../../core/std/btree.vive), use **Go to Definition** on `len` inside `read_len`. Both are in `namespace btree`. A member named `namespace` inside a `codes` block leaves this scope unchanged. The outline shows `btree_len` and selects `len` in the source. **Find All References** follows short and full names across open files, including [names selected by `calls`](../../surface/SYNTAX.md#select-calls-from-a-procedure-family). For procedures generated by `static for`, a definition selects the template name, while references distinguish the generated procedures.
 
@@ -89,6 +91,8 @@ omitted inputs. **Find All References** includes calls through the receiver.
 
 A marker such as `??send` asks what fits at that point in a draft. Try this procedure with two exits. On refusal, the caller gets the owner back in `x`. On success, the owner moves from `x` to `y`.
 
+Run `vive holes` with the wheel or `./vive holes` with a built checkout. Use `./dev holes` to build the checkout server before the query.
+
 ```sh
 draft=$(mktemp -d)
 cat > "$draft/route.vive" <<'VIVE'
@@ -99,9 +103,9 @@ fn route(take x:owner, flag:word) -> y:owner ! x
     return ??send
 VIVE
 
-./dev holes "$draft/route.vive"
-./dev holes "$draft/route.vive" --fill send 'move x'
-./dev holes "$draft/route.vive" --fill send 'move x' --fill keep x
+vive holes "$draft/route.vive"
+vive holes "$draft/route.vive" --fill send 'move x'
+vive holes "$draft/route.vive" --fill send 'move x' --fill keep x
 ```
 
 | Query | What to look for in the JSON |
