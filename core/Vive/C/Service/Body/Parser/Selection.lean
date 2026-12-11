@@ -43,4 +43,20 @@ structure Selection where
 def select (u : C.TranslationUnit) (profile : Vive.C.Service.Profile) : Selection :=
   ⟨profile.observe,u.declarations.filterMap (original profile),u.definitions.filterMap (original profile)⟩
 
+/-- Share source-line preparation while selecting the original declarations
+    and definitions separately under each profile. -/
+structure Selection.Reader (u : C.TranslationUnit) where
+  read : Profile → Selection
+  same : ∀ p, read p = select u p
+
+def Selection.prepare (u : C.TranslationUnit) : Selection.Reader u :=
+  let declarations := u.declarations.map sourceLines
+  let definitions := u.definitions.map sourceLines
+  let read (p : Profile) : Selection :=
+    ⟨p.observe,declarations.filterMap (fromLines p),definitions.filterMap (fromLines p)⟩
+  ⟨read,fun p => by
+    dsimp only [read,declarations,definitions,select]
+    rw [List.filterMap_map,List.filterMap_map]
+    rfl⟩
+
 end Vive.C.Service.Body.Parser
