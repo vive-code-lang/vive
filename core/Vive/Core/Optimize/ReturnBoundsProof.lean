@@ -6,6 +6,7 @@ import Vive.Core.Difference.Reference
 import Vive.Core.Optimize.Elision.Provider
 import Vive.Core.ByteInputsProof
 import Std.Data.TreeMap.Lemmas
+import Std.Data.TreeSet.Lemmas
 
 namespace Vive.Core.ReturnBounds
 open Reference
@@ -47,6 +48,30 @@ theorem Proofs.returned_checked (d : Proofs p calls inputs) (member : f ∈ d.re
     cases width : [8,6,4,3,2].find? fits with
     | none => exact fit
     | some k => exact List.find?_some width
+
+/-- Without a local gap search, the first rows cover every pair that
+    could pass all returns. Widths still come from the ordinary replay. -/
+theorem Certificate.carriedPairs_complete (c : Certificate p calls inputs)
+    (hit : f ∈ (Proofs.mk (GapPlan.forSites p #[]) (some c)).returned ok pairs) :
+    {f with width := 1} ∈ c.carriedPairs (exits p true) (exits p false) := by
+  have empty : GapPlan.forSites p #[] = {} := rfl
+  rw [empty] at hit
+  have all := (Bool.and_eq_true_iff.mp (Proofs.returned_checked _ hit)).2
+  cases pcs : exits p ok with
+  | nil => simp [Proofs.returned,pcs] at hit
+  | cons pc rest =>
+    have seen := List.all_eq_true.mp all pc (by simp [pcs])
+    simp [Proofs.atPC,GapPlan.Plan.proves,GapPlan.Plan.proveGap,proves] at seen
+    obtain ⟨g,mem,strong⟩ := seen
+    have first : g ∈ (exits p ok).head?.elim [] c.atPC := by simpa [pcs] using mem
+    simp only [Fact.stronger,Bool.and_eq_true,beq_iff_eq] at strong
+    unfold carriedPairs
+    apply List.mem_map.mpr
+    refine ⟨(f.view,f.index),?_,rfl⟩
+    rw [Std.TreeSet.mem_toList,Std.TreeSet.mem_ofList,List.contains_iff_mem]
+    apply List.mem_map.mpr
+    refine ⟨g,?_,by simp [strong.1.1,strong.1.2]⟩
+    cases ok <;> simp [first]
 
 /-- With no incoming promises, a successful refutation preserves the
     result of every possible local search, including a more precise one. -/
