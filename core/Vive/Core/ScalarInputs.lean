@@ -140,22 +140,31 @@ private def requestedInput {p : Checked} (ctx : Forwarding p) (cache : Requests 
     simp [Id.run,acceptsReadOnly,Option.isNone_iff_eq_none.mp leaf,yes]
   · exact yes
 
-/-- Inspection queries all live scalar formals of a call. Share the same
-    write footprint and forwarding evidence as input admission. -/
-def withReadOnlyInputs (p : Checked) (q : CheckedProc) (use : (Nat → Bool) → α) : α :=
+/-- A batch of inspections shares procedure lookup and forwarding evidence. -/
+structure Reader (p : Checked) where
+  context : { ctx : Forwarding p // ctx = .indexed p } := ⟨_,rfl⟩
+  cache : Requests p := ⟨_,rfl⟩
+
+/-- Share the same write footprint and forwarding evidence as input admission. -/
+def withReadOnlyInputs (p : Checked) (q : CheckedProc) (use : (Nat → Bool) → α) (reader : Reader p := {}) : α :=
   let args := q.decl.args.toArray
   let share := deferredIndex fun _ =>
     let inputs := q.decl.args.zipIdx.filter fun (a,_) => a.live && a.ty.isScalar
     sharedCalls q inputs Prod.snd
-  use (requestedInput (.indexed p) ⟨_,rfl⟩ q args share (localWrites p q args.size))
+  use (requestedInput reader.context.val reader.cache q args share (localWrites p q args.size))
 
-theorem withReadOnlyInputs_eq (p : Checked) (q : CheckedProc) (use : (Nat → Bool) → α) :
-    withReadOnlyInputs p q use = use (fun i => acceptsReadOnly p q i (.indexed p)) := by
+theorem withReadOnlyInputs_eq (p : Checked) (q : CheckedProc) (use : (Nat → Bool) → α) (reader : Reader p) :
+    withReadOnlyInputs p q use reader = use (fun i => acceptsReadOnly p q i (.indexed p)) := by
   unfold withReadOnlyInputs
-  simp only [List.size_toArray]
+  simp only [List.size_toArray,reader.context.property]
   congr 1
   funext i
   exact requestedInput_eq _ _ _ _
+
+/-- Positions which accept a read-only scalar actual. -/
+def Reader.positions {p : Checked} (reader : Reader p) (q : CheckedProc) : List Nat :=
+  withReadOnlyInputs p q (reader := reader) fun allowed =>
+    q.decl.args.zipIdx.filterMap fun (s,i) => if s.live && s.ty.isScalar && allowed i then some i else none
 
 /-- Ordinary logical inputs and explicit physical reads request the same
     scalar effect check. Non-scalars retain their resource and view rules.
