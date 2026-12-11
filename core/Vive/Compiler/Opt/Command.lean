@@ -19,7 +19,8 @@ private def loops (p : Checked) (r : Request) (options : Optimizer.Options) : IO
   return String.intercalate "\n" (← lines.get).toList
 
 /-- Select the input once, then observe the requested pass settings independently. -/
-private def observation (p : Checked) (r : Request) : IO (Optimizer.Options → IO String) := do
+private def observation (entry : Root) (r : Request) : IO (Optimizer.Options → IO String) := do
+  let p := entry.program
   if r.emit == "c" || r.stage == "c" then
     return fun options => IO.ofExcept (cSource p {r with options})
   if r.emit == "reference" then
@@ -29,7 +30,7 @@ private def observation (p : Checked) (r : Request) : IO (Optimizer.Options → 
     return fun _ => pure result
   if r.stage == "loops" then return loops p r
   let r := if r.emit == "bounds" then {r with stage := "bounds"} else r
-  let selection ← IO.ofExcept (Selection.resolve p r.root r.worker)
+  let selection ← IO.ofExcept (entry.select r.worker)
   return fun options => do
     let result ← IO.ofExcept (selection.inspect {r with options})
     return if r.json then (toJson result).pretty else result.text r.site.isSome options.differenceBounds
@@ -49,7 +50,7 @@ private def ProbeFailure.sameSymptom (a b : ProbeFailure) : Bool :=
     (x.kind != "native-exit" || x.actual == y.actual) &&
     (x.kind != "status" || x.expected == y.expected)
 
-private def accept (r : Request) (expected : Option BoundDecision) (s : Snapshot) (p : Checked) : IO (Option Snapshot) := do
+private def accept (r : Request) (expected : Option BoundDecision) (s : Snapshot) (entry : Root) : IO (Option Snapshot) := do
   if let some oracle := r.oracle then
     return ← IO.FS.withTempDir fun dir => do
       let path := dir / "candidate.vir"
@@ -58,15 +59,38 @@ private def accept (r : Request) (expected : Option BoundDecision) (s : Snapshot
       if result.exitCode > 1 then throw (IO.userError s!"oracle failed ({result.exitCode}): {result.stderr}")
       return if result.exitCode == 0 then some s else none
   if r.predicate == "mismatch" then
+    let p := entry.program
     unless (HostCall.prepare p r.root r.inputs >>= fun abi => abi.reference p r.root).isOk do return none
     let (_, some failure) ← probe p r | return none
     if let some previous := s.probe?.bind (·.failure) then
       unless previous.sameSymptom failure do return none
     return some (s.withProbe r.toProbeInput (some failure))
-  let .ok rows := boundDecisions p r | return none
+  let .ok rows := entry.boundDecisions r | return none
   let keep := rows.any fun row => row.proved == (r.predicate == "proved") &&
     expected.all fun want => row.producer == want.producer && row.required == want.required
   return if keep then some s else none
+
+private def updateSnapshot (mode : String) (input : ProgramInput) (r : Request) : IO Snapshot := do
+  let s ← IO.ofExcept (input.capture r)
+  let linked ← IO.ofExcept s.link
+  let r ← if input matches .snapshot _ then IO.ofExcept (linked.resolveWorker r) else pure r
+  let (s,linked) ← match mode with
+    | "refresh" => pure ({s with frames := linked.frames},linked)
+    | "edit" => do
+      let some replacement := r.replacement | throw (IO.userError "supply --replace INSTRUCTION")
+      pure (← IO.ofExcept (s.edit linked r replacement),linked)
+    | "reduce" => do
+      unless r.site.isSome || r.oracle.isSome || r.predicate == "mismatch" do throw (IO.userError "select a bounds symptom with --at or supply --oracle")
+      let checked ← IO.ofExcept (linked.admit s.frames)
+      let (r,expected) ← if r.oracle.isSome || r.predicate == "mismatch" then pure (r,none) else do
+        let [site] ← IO.ofExcept (checked.boundDecisions r)
+          | throw (IO.userError "select one access for reduction")
+        pure ({r with site := some site.location},some site)
+      minimize s linked checked (accept r expected)
+    | _ => pure (s,linked)
+  let result ← IO.ofExcept (linked.admit s.frames)
+  discard <| IO.ofExcept result.concrete.get
+  return s
 
 private def readRequest (root : String) (saved : Option Snapshot) (flags : List String) : IO Request := do
   let input := ((saved.bind (·.probe?)).map (·.toProbeInput)).getD {}
@@ -98,30 +122,18 @@ def run (args : List String) : IO UInt32 := do
     let native ← Compiler.exportOptions ["vive_probe"] r.nativeFlags
     if saved.isSome && !native.modules.isEmpty then throw (IO.userError "module choices belong to capture")
     let r := {r with trusted := native.trusted}
-    let r ← if let some s := saved then IO.ofExcept (s.resolveWorker r) else pure r
     let start ← IO.monoNanosNow
     let input ← if let some s := saved then pure (ProgramInput.snapshot s)
       else pure <| ProgramInput.files (← CommandSource.capture path native.modules).files
     if ["repro","refresh","edit","reduce"].contains mode then
       let some out := r.output | throw (IO.userError "supply --out FILE.vir")
-      let s ← IO.ofExcept (input.capture r)
-      let s ← if mode == "refresh" then IO.ofExcept s.refresh else if mode == "edit" then do
-        let some replacement := r.replacement | throw (IO.userError "supply --replace INSTRUCTION")
-        IO.ofExcept (s.edit r replacement)
-      else if mode == "reduce" then do
-        unless r.site.isSome || r.oracle.isSome || r.predicate == "mismatch" do throw (IO.userError "select a bounds symptom with --at or supply --oracle")
-        let (r,expected) ← if r.oracle.isSome || r.predicate == "mismatch" then pure (r,none) else do
-          let [site] ← IO.ofExcept (boundDecisions (← IO.ofExcept s.admit) r)
-            | throw (IO.userError "select one access for reduction")
-          pure ({r with site := some site.location},some site)
-        minimize s (accept r expected)
-      else pure s
-      discard <| IO.ofExcept ((← IO.ofExcept s.admit).reachable root)
+      let s ← updateSnapshot mode input r
       writeSnapshot s out
       IO.println out.toString
       return (0 : UInt32)
     unless ["inspect","compare","replay","probe"].contains mode do throw (IO.userError usage)
-    let p ← IO.ofExcept input.admit
+    let (r,entry) ← IO.ofExcept (input.admit r)
+    let p := entry.program
     let result ← if mode == "probe" then do
       let admissionNs := (← IO.monoNanosNow) - start
       let capture ← if let some out := r.saveCase then do
@@ -139,7 +151,7 @@ def run (args : List String) : IO UInt32 := do
     else do
       if mode == "compare" && !flags.contains "--without" then
         throw (IO.userError "select an optional pass with --without")
-      let observe ← observation p r
+      let observe ← observation entry r
       if mode == "compare" then diff (← observe {}) (← observe r.options)
       else observe r.options
     if let some out := r.output then IO.FS.writeFile out (result ++ "\n") else IO.println result

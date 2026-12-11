@@ -283,7 +283,7 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
       let r : RunRequest ← read input
       let units ← r.packages.mapM (fun f => read (α := Unit) f)
       let checked ← IO.ofExcept (link units)
-      let selected ← IO.ofExcept (Opt.Selection.resolve checked r.root)
+      let selected ← IO.ofExcept ({program := checked, name := r.root} : Opt.Root).select
       pure (toJson (← IO.ofExcept selected.input))
     | "plan" => return ← discard (planRequest input output)
     | "loops" => do

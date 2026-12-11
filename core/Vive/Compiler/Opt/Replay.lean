@@ -177,26 +177,26 @@ private def FrameSlot.agrees (issued saved : FrameSlot) : Bool :=
 
 /-- The checked module images and the frames they issue before any block edits. -/
 structure Snapshot.Linked where
-  source : Checked
-  graph : Checked
+  entry : Root
   frames : Array Frame
 
 def Snapshot.link (s : Snapshot) : Result Snapshot.Linked := do
-  let source ← s.source
-  let graph ← source.reachable s.root
-  return ⟨source,graph,graph.procs.toArray.map frameOf⟩
+  let program ← s.source
+  let concrete ← program.reachableNamed s.root
+  let entry : Root := {program, name := s.root, concrete := Thunk.pure (.ok concrete)}
+  return ⟨entry,concrete.1.procs.toArray.map frameOf⟩
 
 deriving instance DecidableEq for ResidentCall
 
-def Snapshot.Linked.admit (linked : Snapshot.Linked) (frames : Array Frame) : Result Checked := do
-  let graph := linked.graph
+def Snapshot.Linked.admit (linked : Snapshot.Linked) (frames : Array Frame) : Result Root := do
+  let (graph,_) ← linked.entry.concrete.get
   unless frames.map (·.name) == linked.frames.map (·.name) do
     throw "concrete closure disagrees with the linked declarations; use opt refresh after editing a module"
   let mut edits : Std.HashMap String Proc := {}
   for f in frames, p in graph.procs, original in linked.frames do
     unless original.slots.length == f.slots.length && (original.slots.zip f.slots).all (fun (a,b) => a.agrees b) do throw s!"{f.name}: frame disagrees with its linked declaration"
     if original.blocks != f.blocks then edits := edits.insert f.name (← f.declaration original p)
-  if edits.isEmpty then return linked.source
+  if edits.isEmpty then return linked.entry
   let procs ← (graph.procs.zip linked.frames.toList).mapM fun (p,frame) => do
     if let some changed := edits[p.decl.name]? then return changed
     if !p.decl.stagedResults.isEmpty || !p.decl.valueInputs.isEmpty then
@@ -210,13 +210,14 @@ def Snapshot.Linked.admit (linked : Snapshot.Linked) (frames : Array Frame) : Re
       let other ← result.procedure p.decl.name
       unless p.code = other.code do
         throw s!"{p.decl.name}: readmission changed an untouched worker; edit the linked declaration"
-  return result
+  return {program := result, name := linked.entry.name}
 
-def Snapshot.admit (s : Snapshot) : Result Checked := do
-  (← s.link).admit s.frames
-
-def Snapshot.refresh (s : Snapshot) : Result Snapshot := do
-  return {s with frames := (← s.link).frames}
+/-- A saved graph uses concrete symbols, even for requests that name
+    the original generic worker. Resolve that name before applying edits. -/
+def Snapshot.Linked.resolveWorker (linked : Snapshot.Linked) (r : Request) : Result Request := do
+  if r.worker.isNone then return r
+  let chosen ← linked.entry.select r.worker
+  return {r with worker := some chosen.worker}
 
 /-- Keep the exact loaded module images until the probe finishes so a failing
     case can capture them even if the on-disk sources changed during compilation. -/
@@ -224,9 +225,12 @@ inductive ProgramInput where
   | files (images : Source.Files)
   | snapshot (graph : Snapshot)
 
-def ProgramInput.admit : ProgramInput → Result Checked
-  | .files images => Compiler.fromFiles images
-  | .snapshot s => s.admit
+def ProgramInput.admit (input : ProgramInput) (r : Request) : Result (Request × Root) := do
+  match input with
+  | .files images => return (r, {program := ← Compiler.fromFiles images, name := r.root})
+  | .snapshot s =>
+    let linked ← s.link
+    return (← linked.resolveWorker r, ← linked.admit s.frames)
 
 private def captureFiles (files : Source.Files) (source : Checked) (root : String) : Result Snapshot := do
   let frames := (← source.reachable root).procs.toArray.map frameOf
@@ -247,13 +251,8 @@ def ProgramInput.capture (input : ProgramInput) (r : Request) (checked : Option 
   if (s.probe?.map (·.toProbeInput)).getD {} == r.toProbeInput then return s
   return s.withProbe r.toProbeInput
 
-def Snapshot.resolveWorker (s : Snapshot) (r : Request) : Result Request := do
-  if r.worker.isNone then return r
-  let chosen ← Selection.resolve (← s.source) r.root r.worker
-  return {r with worker := some chosen.worker}
-
-def Snapshot.edit (s : Snapshot) (r : Request) (replacement : String) : Result Snapshot := do
-  let chosen ← Selection.resolve (← s.source) r.root r.worker
+def Snapshot.edit (s : Snapshot) (linked : Snapshot.Linked) (r : Request) (replacement : String) : Result Snapshot := do
+  let chosen ← linked.entry.select r.worker
   let name := chosen.worker
   let p ← chosen.graph.procedure name
   let some i := s.frames.findIdx? (·.name == name) | throw s!"unknown concrete worker {name}"

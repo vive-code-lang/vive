@@ -26,11 +26,9 @@ private def bypass (blocks : Array Block) (first stop : Nat) : Option (Array Blo
 
 /-- Accept only readmitted candidates that exhibit the original observation.
     Try large contiguous removals first, then individual instructions. -/
-def minimize (input : Snapshot) (accept : Snapshot → Checked → IO (Option Snapshot)) : IO Snapshot := do
-  let mismatch := IO.userError "input does not exhibit the requested symptom"
-  let .ok original := input.link | throw mismatch
-  let .ok checked := original.admit input.frames | throw mismatch
-  let some initial ← accept input checked | throw mismatch
+def minimize (input : Snapshot) (original : Snapshot.Linked) (checked : Root)
+    (accept : Snapshot → Root → IO (Option Snapshot)) : IO (Snapshot × Snapshot.Linked) := do
+  let some initial ← accept input checked | throw (IO.userError "input does not exhibit the requested symptom")
   let mut result := initial
   let mut linked := original
   -- Shrink the declaration witnesses first. Refreshing them regenerates the
@@ -51,7 +49,7 @@ def minimize (input : Snapshot) (accept : Snapshot → Checked → IO (Option Sn
           if changed then
             let trial := {result with modules := result.modules.modify m fun v => {v with lines}}
             if let .ok next := trial.link then
-              if let some accepted ← accept {trial with frames := next.frames} next.source then
+              if let some accepted ← accept {trial with frames := next.frames} next.entry then
                 result := accepted
                 linked := next
           i := i+size
@@ -70,6 +68,6 @@ def minimize (input : Snapshot) (accept : Snapshot → Checked → IO (Option Sn
               continue
         i := i+size
       size := size / 2
-  return result
+  return (result,linked)
 
 end Vive.Compiler.Opt

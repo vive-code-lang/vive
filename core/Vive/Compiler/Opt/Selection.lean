@@ -13,8 +13,17 @@ structure Selection where
   worker : String
   instances : List (String × String)
 
-def Selection.resolve (source : Checked) (root : String) (worker : Option String := none) : Result Selection := do
-  let (graph,names) ← source.reachableNamed root
+/-- Concrete names and bodies belong to one root of one checked program.
+    A frame edit that changes the program gets its own specialization. -/
+structure Root where
+  program : Checked
+  name : String
+  concrete : Thunk (Result (Checked × List (ProcInstance × String))) :=
+    Thunk.mk fun _ => program.reachableNamed name
+
+def Root.select (entry : Root) (worker : Option String := none) : Result Selection := do
+  let root := entry.name
+  let (graph,names) ← entry.concrete.get
   let name := worker.getD root
   let resolved ← if (graph.findProc? name).isSome then pure name else
     match names.filter (fun (i,_) => i.spelling == name || i.name == name) with

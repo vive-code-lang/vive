@@ -71,8 +71,8 @@ private def Selection.plan (s : Selection) (r : Request) (trace : Bool) : Result
 
 /-- Reduction needs the same bounds decisions as inspection, without
     constructing predecessor histories, SSA text or JSON. -/
-def boundDecisions (source : Checked) (r : Request) : Result (List BoundDecision) := do
-  let s ← Selection.resolve source r.root r.worker
+def Root.boundDecisions (entry : Root) (r : Request) : Result (List BoundDecision) := do
+  let s ← entry.select r.worker
   let w ← s.plan r false
   let sites := accessSites w.proc (← selected w.proc r.site)
   let slot := SSA.slotName w.proc.decl.slots.toArray
