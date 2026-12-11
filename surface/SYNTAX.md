@@ -3291,6 +3291,9 @@ For `src:&i16`, write `let value:i16 = src` or return the value directly
 with `fn read(src:&i16): i16 = src`. The reference stays live.
 An ordinary input can lend its value to that helper.
 For example, `fn copy(n:i16): i16 = read(&n)?` keeps `n` read-only.
+An integer local, result or read-only argument can also receive a wider
+value. For example, `fn widen(src:&i16): i32 = src` preserves the sign.
+To narrow a value, write `fn narrow(src:&u16): u8 = u8(src)?`.
 [Integer reference example](../core/tests/integration/source_forms/logical_calls/arguments.py)
 
 An assignment can follow several record fields. For example, with `edit b:Box`,

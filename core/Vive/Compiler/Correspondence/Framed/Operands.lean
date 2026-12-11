@@ -570,9 +570,19 @@ def openWholeView (site : Site) (src ty : String) (op := "view.open") (lengthOp 
   effect site op [dst,src,"0",n] .propagate
   return dst
 
-def castInto (site : Surface.Site) (dst src : String) : Read Unit := do
-  let fit := (← read).source.environment.shapes.integerFit (← typeOf src) (← typeOf dst)
-  if fit matches .identity then discard <| put site (some dst) src
-  else integerInto site fit.promotion? dst src
+def readInteger (site : Site) (dst src : String) (r : Surface.Frame.IntegerRead) : Read Unit := do
+  if r.fit matches .identity then
+    discard <| put site (some dst) src
+    return
+  let value ← r.referent?.elim (pure src) fun ty => do
+    let cell ← temporary ty
+    effect site "dup" [cell,src]
+    return cell
+  integerInto site r.fit.promotion? dst value
+
+def castInto (site : Site) (dst src : String) : Read Unit := do
+  let ctx ← read
+  let r := ctx.source.environment.shapes.integerRead ctx.calls.storageType? (← typeOf src) (← typeOf dst)
+  readInteger site dst src r
 
 end Vive.Compiler.Correspondence.Framed

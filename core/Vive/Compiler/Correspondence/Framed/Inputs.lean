@@ -147,9 +147,10 @@ def Input.readAs (x : Input) (dst : Option String) (expected : Option String := 
     if let some ty := (← dst.mapM typeOf).join <|> expected then
       let shapes := (← read).source.environment.shapes
       if shapes.isInteger ty then
-        if let some domain := shapes.widening? (← x.typeHint) ty then
+        let r := shapes.integerRead (← read).calls.storageType? (some (← x.typeHint)) (some ty)
+        if r.implicit then
           let out ← result dst ty
-          integerInto x.term.site (some domain) out (← x.eval none)
+          readInteger x.term.site out (← x.eval none) r
           return out
   if dst.isNone && expected.isSome then
     if let some app := x.produce? then return ← app.produce expected

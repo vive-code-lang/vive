@@ -504,6 +504,24 @@ fn caller(src:&Delta, low:&u8) -> signed byte less:word
         assert observe(fn, c.byref(c.c_int16(-300)), c.byref(c.c_uint8(255))) == (WORD(-300).value, 255, 1)
         self.check_framed()
 
+    def test_convert_integer_reference(self):
+        source = """type Delta = i16
+private fn read(src:&Delta): i32 = src
+private fn add(x y:i32): i32 = x + y
+fn caller(low:&Delta, high:&u16) -> a b c:word
+  x := read(low)?
+  y := add(low high)?
+  z := u8(high)?
+  return x.bits y.bits z
+"""
+        fn = self.export(source, [c.POINTER(c.c_int16), c.POINTER(c.c_uint16)])
+        low = c.byref(c.c_int16(-300))
+        assert observe(fn, low, c.byref(c.c_uint16(255))) == (WORD(-300).value, WORD(-45).value, 255)
+        assert not fn(low, c.byref(c.c_uint16(256)), *(c.byref(WORD()) for _ in range(3)))
+        self.check_framed()
+        self.source.write_text(source.replace("z := u8(high)?", "z:u8 := high"))
+        self.assert_rejected([VIVE, "check", self.source], "u8", "u16")
+
     def test_lend_read_only_scalar(self):
         fn = self.export("""private fn read(src:&word): word = src
 private fn add(x y:word): word

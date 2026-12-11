@@ -105,10 +105,19 @@ def openWholeView (site : Site) (src ty : String) (op := "view.open") (lengthOp 
   emit site [op,dst,src,"0",n,"?"]
   return dst
 
+def readInteger (site : Site) (dst src : String) (r : IntegerRead) : Compile Unit := do
+  if r.fit matches .identity then
+    discard <| assignSlot site (some dst) src
+    return
+  let value ← r.referent?.elim (pure src) fun ty => do
+    let cell ← freshSlot ty
+    emit site ["dup",cell,src]
+    return cell
+  integerInto site r.fit.promotion? dst value
+
 def castInto (site : Site) (dst src : String) : Compile Unit := do
-  let fit := (← get).shapes.integerFit (← placeType src) (← placeType dst)
-  if fit matches .identity then discard <| assignSlot site (some dst) src
-  else integerInto site fit.promotion? dst src
+  let s ← get
+  readInteger site dst src (s.shapes.integerRead s.calls.storageType? (← placeType src) (← placeType dst))
 
 /-- A typed operation owns its arithmetic domain. Publish a total
     promotion only once the operation has produced a value. -/

@@ -243,14 +243,15 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     let [arg] := args | throw "expected one word conversion input"
     if Surface.Frame.integerAtom arg.term then return ← arg.readAs dst (some "word")
     let called ← arg.produce?.elim (pure none) (·.word? dst)
-    let fixedInput ← if called.isNone then fixed (← arg.typeHint) else pure false
-    if called.isNone && !fixedInput && !(arg.term matches .binary ..) then
+    let convert ← if called.isSome then pure false
+      else pure (ctx.source.environment.shapes.convertsToWord ctx.calls.storageType? (← arg.typeHint))
+    if called.isNone && !convert && !(arg.term matches .binary ..) then
       let d ← arg.eval dst
       if dst.isSome then return d else return ← boolWord token.toSite d
-    let dest ← if fixedInput then pure (some (← result dst)) else pure dst
+    let dest ← if convert then pure (some (← result dst)) else pure dst
     let x ← called.elim arg.word pure
     if dest == some x then return x
-    if fixedInput || (← fixedDestination? (some x)).isSome then
+    if convert || (← fixedDestination? (some x)).isSome then
       let d ← result dest
       castInto token.toSite d x
       return d
