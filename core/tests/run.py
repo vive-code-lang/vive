@@ -108,7 +108,7 @@ SUITES = {
     'core-packages': [
         *package_clients('check.py', 'native_*.py'),
         *package_clients('edit_plans.py', 'plan_*.py'),
-        python('packages/scoped_imports.py', 'packageCore'),
+        *package_clients('scoped_imports.py', 'import_*.py'),
         python('packages/returned_indices.py', 'packageCore'),
         *package_clients('mixed_check.py', 'interop_*.py'),
         python('packages/framed_files.py', 'nativeC', 'surfaceCompiler', 'vive',
