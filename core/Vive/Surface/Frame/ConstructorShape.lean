@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.TypeGrowth.Variables
-import Vive.Surface.Frame.OperandHints
+import Vive.Surface.Frame.CallScope.Storage
+import Vive.Surface.Frame.Numeric
 
 /-! Resolve constructor and destination types for lowering and source correspondence. -/
 namespace Vive.Surface.Frame
@@ -70,87 +70,6 @@ private def NamedConstructor.contextArgs? (c : NamedConstructor) (calls : Callab
   let formal ← (calls.typeScope.resolveApp [] c.name (c.shape.parameters.map Core.Ty.var)).toOption
   let bindings ← formal.receiverBindings? target
   c.shape.parameters.mapM fun p => (bindings.lookup p).map Core.Ty.spelling
-
-/-- A known place or computed value supplies the type of the other
-    elements. Shared octet views make a local table of byte descriptors. -/
-def OperandHints.arrayType {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
-    (h : OperandHints m α) (values : List α) : m String := do
-  let known := values.filterMap (h.declared ∘ h.term)
-  let types ← if known.isEmpty then do
-    let peers := values.filter fun v => !h.literal v
-    (if peers.isEmpty then values else peers).mapM h.ordinary
-    else pure known
-  let resolve : Except String String := do
-    let first :: rest := types | throw "a fixed array needs at least one element"
-    let scope ← h.calls.aliasScope.elim (pure {}) (·.get)
-    let elementType := fun spelling => do
-      let ty ← scope.resolve h.calls.parameters (unanchored spelling)
-      if ty.isByteView && ty != .bytes then throw "a byte table needs an immutable bytes view for each row"
-      return if ty matches .slice .octet | .view false .octet then Core.Ty.bytes else ty
-    let element ← elementType first
-    for next in rest do
-      if first == next then continue
-      let other ← elementType next
-      unless element == other do
-        throw s!"declare an array type for elements of both '{element.spelling}' and '{other.spelling}'"
-    if element == .bytes then return "slice<bytes>"
-    return (Core.Ty.array values.length element).spelling
-  liftM resolve
-
-/-- Match declared places by the same structural rule as a generic call.
-    Fields still missing type arguments use their ordinary expression types.
-    Read no operands and leave a literal's type to a sibling when possible. -/
-private def NamedConstructor.infer {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
-    (c : NamedConstructor) (h : OperandHints m α) (fields : List (String × String))
-    (values : List α) : m (List Core.Ty) := do
-  let calls := h.calls
-  let scope ← liftM <| calls.aliasScope.elim (pure {}) (·.get)
-  let bind := fun bindings formal ty => do
-    let actual ← scope.resolve calls.parameters (unanchored ty)
-    Core.Check.inferCallBinding c.name bindings formal actual
-  let mut bindings := []
-  let mut computed := #[]
-  let mut literals := #[]
-  for ((_,f),value) in fields.zip values do
-    let formal ← liftM <| scope.resolve c.shape.parameters (unanchored f)
-    if let some ty := h.declared (h.term value) then
-      bindings ← liftM <| bind bindings formal ty
-    else if h.literal value then literals := literals.push (formal,value)
-    else computed := computed.push (formal,value)
-  for peers in [computed, literals] do
-    let known := bindings
-    for (formal,value) in peers do
-      if (Core.TypeGrowth.variables formal).any (fun (p,_) => (known.lookup p).isNone) then
-        bindings ← liftM <| bind bindings formal (← h.ordinary value)
-  liftM <| c.shape.parameters.mapM (m := Except String) fun p => do
-    let some t := bindings.lookup p
-      | throw s!"cannot infer '{p}' for '{c.name}'. Declare the result type or supply type arguments"
-    return t
-
-private def NamedConstructor.fieldCountError (c : NamedConstructor) (fields : List (String × String))
-    (supplied : Nat) : String :=
-  let name := c.name ++ (c.tag.map ("." ++ ·)).getD ""
-  let unit := if fields.length == 1 then "field" else "fields"
-  let missing := (fields[supplied]?.map fun f => s!". Missing '{f.1}'").getD ""
-  s!"'{name}' expects {fields.length} {unit}, found {supplied}{missing}"
-
-/-- Expand by declared field name before specializing the field types.
-    Neither specialization nor inference evaluates a field or its index. -/
-@[inline] def NamedConstructor.prepare {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
-    (c : NamedConstructor) (ty : String) (hints : OperandHints m α)
-    (expand : List (String × String) → List (String × Int) → m (List α)) :
-    m (String × List (α × String)) := do
-  let fields ← liftM <| c.shape.fields c.name c.tag
-  let values ← expand fields c.shape.constructorDefaults
-  unless values.length == fields.length do
-    liftM (.error (c.fieldCountError fields values.length) : Except String Unit)
-  let (ty,args) ← if c.needsInference then do
-    let args ← c.infer hints fields values
-    pure ((Core.Ty.named c.name args).spelling,args.map Core.Ty.spelling)
-    else pure (ty,c.args)
-  let bindings ← liftM <| bindTypeArguments c.name c.shape.parameters args
-  let fields ← liftM <| specializeFields bindings fields
-  return (ty,values.zip (fields.map Prod.snd))
 
 def contextualConstructor (name : String) := name == "." || name == "[]"
 

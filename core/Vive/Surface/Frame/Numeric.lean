@@ -131,6 +131,8 @@ def integerAtom : Expr → Bool
   | .literal .. | .unary { text := "-", .. } (.literal ..) => true
   | _ => false
 
+def numericAtom (e : Expr) := integerAtom e || (decimalAtom? e).isSome
+
 private def untyped : Expr → Bool
   | .literal .. | .boolean .. | .unary _ (.literal ..) => true
   | .call t ⟨[e]⟩ => wordConstructor t.text && untyped e
