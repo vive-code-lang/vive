@@ -343,7 +343,7 @@ The editors share an advisory lock within a checkout. They stage and synchronize
 | The process stops or its reply is lost | Read the destination files and inspect again. A replacement can be visible before its reply. An abrupt exit can leave a `.NAME.edit-*` temporary beside a source file. |
 | `status: applied` with `durability: unconfirmed` | The rename succeeded and directory synchronization failed. Check the visible file before retrying. |
 
-The single-body writer requires a regular entry file with one hard link and refuses a symlink as the entry. Separate checkouts have separate locks. Coordinate writes to shared source files.
+Read-only `context` accepts a regular entry with multiple hard links, as in some Python wheel installations. The single-body writer requires a regular entry file with one hard link and refuses a symlink as the entry. Separate checkouts have separate locks. Coordinate writes to shared source files.
 
 ## Independent checks
 

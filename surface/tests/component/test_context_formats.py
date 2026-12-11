@@ -139,6 +139,7 @@ class ContextFormats(unittest.TestCase):
             local = Path(directory)/'std/search.vive'
             local.parent.mkdir()
             local.write_text('module std.search; pub lower(x:Bool)->Bool {return x;}')
+            (Path(directory)/'shared.vive').hardlink_to(local)
             self.assertEqual(inspect('std.search', 'lower')['result'], 'Bool')
 
     def test_visible_alias_selects_the_same_body_as_the_reported_callee(self):

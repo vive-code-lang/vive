@@ -11,8 +11,9 @@ sys.path.insert(0, str(ROOT))
 from surface.tools import core_interface
 from surface.tools.native_frontend import Diagnostic, entry_path, request
 from surface.tools.json_wire import encode
-from surface.tools.edit import EditError, read_source, source_revision, revision_scope
+from surface.tools.edit import EditError, source_revision, revision_scope
 from surface.tools.authored_source import checked_context
+from surface.tools.source_file import NotRegularFile, open_regular
 
 
 def describe(checked, entry, expand=(), dependencies=False):
@@ -37,7 +38,11 @@ def inspect(path, entry, expand=(), library=None, dependencies=False, output_for
     if output_format not in ('structured', 'source', 'auto'):
         raise EditError('E_ARGUMENT', 'context format must be structured, source or auto')
     path = entry_path(path, Path.cwd())
-    data, _ = read_source(path)
+    try:
+        with open_regular(path) as (stream, _):
+            data = stream.read()
+    except NotRegularFile as error:
+        raise EditError('E_FILE', str(error)) from error
     graph, root, selected = checked_context(
         path, data, entry, library, expand, dependencies, output_format,
         experimental_lexical=experimental_lexical, experimental_failure_scopes=experimental_failure_scopes)
