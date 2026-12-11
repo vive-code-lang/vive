@@ -63,6 +63,11 @@ The [binary search](../Vive/Analysis/PartitionPoint.lean) finds the first
 rank at or beyond each endpoint. Reports still show original instruction
 numbers.
 
+When following an entry condition back through a join, the planner
+[looks up](../Vive/Core/SSA/Arguments.lean) just the parameters used
+by the condition. Each lookup equals the corresponding entry in
+the simultaneous transfer.
+
 Loop facts, entry checks and schedule validation share a slot array
 for each worker. Lane and affine candidates also use it during selection.
 The [indexed frame](../Vive/Core/SlotTable.lean) carries a proof that

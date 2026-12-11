@@ -79,7 +79,7 @@ private inductive Goal where
   | window (view : Nat) (base count scale : SSA.Value)
   deriving BEq, Hashable, Inhabited
 
-private def Goal.map (f : SSA.Value → SSA.Value) : Goal → Goal
+@[inline] private def Goal.map (f : SSA.Value → SSA.Value) : Goal → Goal
   | .order a b => .order (f a) (f b)
   | .window v a b scale => .window v (f a) (f b) (f scale)
 
@@ -180,21 +180,21 @@ mutual
   private partial def before (c : Context p) (pc : Nat) (g : Goal) : StateM Memo Bool := do
     if g.mentions .vacant then return false
     if g.closed || (demand? p pc g).any c.gaps.proves then return true
-    if let some old := (← get).answers[(pc,g)]? then return old
+    let key := (pc,g)
     let m ← get
+    if let some old := m.answers[key]? then return old
     if m.remaining == 0 then return false
     -- A cyclic premise supplies no proof. Independent incoming edges must
     -- each supply a finite derivation of the same requested fact.
-    set {m with answers := m.answers.insert (pc,g) false, remaining := m.remaining-1}
+    set {m with answers := m.answers.insert key false, remaining := m.remaining-1}
     let incoming := c.edges.get.predecessors[pc]!
     let known ← if incoming.isEmpty then pure false else incoming.allM fun e => onEdge c pc e g
-    modify fun m => {m with answers := m.answers.insert (pc,g) known}
+    if known then modify fun m => {m with answers := m.answers.insert key true}
     return known
 
   private partial def onEdge (c : Context p) (dst : Nat) (edge : SSA.Edge) (goal : Goal) : StateM Memo Bool := do
-    let args := p.graph.edgeArguments edge
     let g := goal.map fun v => match v with
-      | .param pc _ => if pc == dst then (args.lookup v).getD v else v
+      | .param pc _ => if pc == dst then (p.graph.edgeArgument? edge v).getD v else v
       | _ => v
     if g.mentions .vacant then return false
     if g.closed then return true
@@ -306,8 +306,7 @@ private def survey (c : Context p) (r : Region) (f : Facts p) (already : Nat →
   -- Discover predecessor queries using only the facts already in hand.
   let preliminary := if c.gaps.additional.isNone then c else {c with gaps := {c.gaps with additional := none}}
   let (out,memo) := (action preliminary).run start
-  if memo.answers.isEmpty then return (#[], fun _ => out)
-  if c.gaps.additional.isNone then return (#[], fun _ => out)
+  if memo.answers.isEmpty || c.gaps.additional.isNone then return (#[], fun _ => out)
   let uses := memo.answers.toArray.filterMap fun ((pc,g),_) => demand? p pc g
   let exhausted := memo.remaining == 0
   return (uses, fun gaps =>
