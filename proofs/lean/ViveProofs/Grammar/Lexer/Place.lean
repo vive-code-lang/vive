@@ -16,7 +16,7 @@ def keywordAt (ts : Array Token) (i : Nat) := if spelling ts i == "pub" then i+1
 def PhysicalProc (ts : Array Token) (i : Nat) :=
   spelling ts (keywordAt ts i) = "proc" ∧ spelling ts (keywordAt ts i + 1) ≠ "("
 
-def NamedHeads := ["fn","signature","extern","struct","packed","variant","type","private","mobile","policy","interface","impl","dynamic"]
+def NamedHeads := ["fn","signature","extern","host","struct","packed","variant","type","private","mobile","policy","interface","impl","dynamic"]
 def RecordMarkers := ["<","anchored","paired","derive","align","repr","allocator","dispose"]
 
 def RecordHead (ts : Array Token) (j : Nat) (scalar : Bool) (field : String → Prop) :=

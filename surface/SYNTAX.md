@@ -2581,6 +2581,11 @@ for a shared slice. For example, `u8[4][2]` holds two four-byte rows.
 names the input that keeps the slice alive. In an explicit type argument
 on a call, write `sizeof<array<u8,4>>()` or use a named alias.
 
+For a borrowed host schema, write `host Group rows:Row[]` or indent the
+typed fields below `host Group`. In a braced module, use
+`pub host Group { rows:Row[]; }`. Each `group.rows[i]` borrows a `Row`
+and refuses if `i` is outside the slice. [Host fields and callbacks](spec/SPEC.md#borrowing-application-records-in-framed-procedures)
+
 To keep a native region borrowed after a helper returns, name the
 retained owner on each result, as in `rows:mutview<u32>@book`.
 The helper may reach the allocation through `edit book.page`.

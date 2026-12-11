@@ -7174,12 +7174,12 @@ open.
 
 #### Borrowing application records in framed procedures
 
-In a framed module, declare or import a `host` record with the fields the procedure needs. Here, a group contains rows, and each row has an embedded detail. The helper reads that detail through the incoming borrow.
+Declare or import a `host` record with the fields the procedure needs. Put typed groups on the header or on indented lines. In a braced module, write `pub host Group { rows:Row[]; }`. The field types `Row[]`, `slice<Row>` and `slice.Row` select the same borrowed sequence. Here, a group contains rows, and each row has an embedded detail. The helper reads that detail through the incoming borrow.
 
 ```vive
 host Detail amount:word ready:bool
 host Row label:str detail:Detail visits:word
-host Group rows:slice.Row
+host Group rows:Row[]
 
 fn checked_amount(val detail:Detail) -> amount:word ! amount
   amount = detail.amount

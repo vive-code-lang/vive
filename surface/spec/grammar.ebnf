@@ -563,8 +563,9 @@ dimension = dimension-term, { ( "+" | "-" ), dimension-term } ;
 dimension-term = dimension-atom, { ( "*" | "/" | "%" ), dimension-atom } ;
 dimension-atom = INT | code-value | code-name, ".", "len" | "(", dimension, ")" ;
 object-view = ( "view" | "mutview" ), "<", place-type, ">" ;
-place-type = integer-type | range-type | array-type | object-view | "&", place-type
-           | ( place-path | family-name ), [ "<", place-type, { ",", place-type }, ">" ] ;
+place-type = "&", place-type | place-type-base, { "[", [ dimension ], "]" } ;
+place-type-base = integer-type | range-type | array-type | object-view
+                | ( place-path | family-name ), [ "<", place-type, { ",", place-type }, ">" ] ;
 place-path = CORE-NAME, { ".", CORE-NAME } ;
 place-parameters = "<", place-parameter, { ",", place-parameter }, ">" ;
 place-parameter = CORE-NAME, [ ":", CORE-NAME ] ;
@@ -578,7 +579,8 @@ empty-field = CORE-NAME, ":", ( signed-integer | CORE-NAME, ".", CORE-NAME ) ;
 place-field = CORE-NAME, ":", place-type ;
 struct-header = [ "mobile" ], "struct", place-name, [ "align", INT ] ;
 record-header = "record", place-name, record-layout, [ anchor | "paired", CORE-NAME, CORE-NAME ]
-              | "resource", place-name, record-layout, [ anchor ] ;
+              | "resource", place-name, record-layout, [ anchor ]
+              | "host", CORE-NAME ;
 (* GROUP-NAME is an unquoted identifier excluding read, order, repr, align, allocator, anchored, paired, vtable and derive.
    GROUP-TAIL is an unquoted identifier excluding derive. *)
 selected-field = CORE-NAME, "(", ( "*" | GROUP-TAIL, { GROUP-TAIL } ), ")", ":", place-type ;

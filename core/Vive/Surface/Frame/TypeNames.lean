@@ -87,9 +87,12 @@ def expandNotation (ty : String) : String := Id.run do
   let value := ty.takeWhile (· != '@')
   return explicitType value.length value ++ ty.drop value.length
 
+/-- Nominal declarations after lowering struct and packed headers. -/
+abbrev dataKinds := ["type","record","variant","resource","host"]
+
 def declared? (d : Source.Declaration) : Option String := do
   let (_,_,kind :: name :: _) := Source.recordModifiers d.header.words | none
-  guard (["type","record","variant","resource","host"].contains kind)
+  guard (dataKinds.contains kind)
   return Source.Targets.name name
 
 def erase (s : TypeNames) (name : String) : TypeNames :=
@@ -211,7 +214,7 @@ private def dataTypes (ty call : String → String) (kind : String) (tail : List
 def dataNotation (words : List String) : List String := Id.run do
   unless words.any hasNotation do return words
   let (_,_,kind :: _ :: tail) := Source.recordModifiers words | return words
-  if !["record","variant","type","resource"].contains kind then return words
+  unless dataKinds.contains kind do return words
   return words.take (words.length - tail.length) ++ dataTypes expandNotation expandNotation kind tail
 
 /-- Resolve types before publishing a frame. Imported callers and the
