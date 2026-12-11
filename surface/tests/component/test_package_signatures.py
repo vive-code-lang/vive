@@ -354,7 +354,8 @@ class PackageSignatures(unittest.TestCase):
             (owner / 'source.vive').write_text('module source; pub domain N=0..7; pub id(x:N)->N {return x;}')
             (owner / 'relay.vive').write_text('module relay; import source as other; '
                 'pub id(x:other.N)->other.N {return x;} pub pick = other.id();')
-            self.invoke(folder, 'pack', owner, '-o', folder / 'owner.vpkg', '--body', '*')
+            self.invoke(folder, 'pack', owner, '-o', folder / 'owner.vpkg',
+                        '--body', 'source.id', '--body', 'relay.pick')
             for member, local, original, dep in (
                 ('id', 'source', 'owner.source', 'path="../owner"'),
                 ('pick', 'owner.source', 'source', 'artifact="../owner.vpkg"'),
