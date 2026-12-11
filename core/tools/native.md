@@ -156,6 +156,10 @@ when the archive changes, even if the Rust signatures stay the same.
 Omit `--library` to keep independent exports side by side. For one module
 on standard output, use `export SOURCE PROCEDURE`.
 
+With `--members`, exports to the same library directory share the
+compiled layout probe. Every export still runs the probe with its target
+compiler and flags to generate the matching accessors and Rust library.
+
 For Cargo, `nativeC bind-rust FILE OUT_DIR PROCEDURE C_SYMBOL` emits a Rust interface and the matching C worker. Compile that C with `runtime/` headers for Cargo's target and profile. See the [DefraDB build](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/build_bindings.rs).
 
 - Add `--host super::Binding` immediately after `bind-rust` to give the concrete host accessors and layout constants direct symbols. Follow it with `--members FILE` to map fields, for example `Row.label name` or `Row.ready phase is u16 super::Phase::Ready`. Rust checks types and supplies offsets. For unlisted fields, the [host adapter](../Vive/HostView/Rust/Adapter.lean) calls trait accessors.
