@@ -3,6 +3,7 @@ import ViveProofs.Concurrency.External.Receipt
 import ViveProofs.Concurrency.External.Observed
 import ViveProofs.Concurrency.External.Custody
 import Vive.Compiler.Load
+import Vive.Core.KeyLower
 
 /-! # Local progress at foreign calls from a source entry
 

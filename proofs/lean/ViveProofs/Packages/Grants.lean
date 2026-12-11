@@ -44,7 +44,7 @@ theorem describes (h : grantSite (StorageProvider.required? p.records) q = .ok r
   dsimp only
   rw [mem_eraseDups,List.mem_append]
   apply or_congr
-  · unfold Provider
+  · unfold Provider CheckedProc.providerGrants
     cases q.decl.nativeLeaf with
     | none => simp
     | some w => cases w <;> simp

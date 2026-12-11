@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Names
 import Vive.Compiler.Correspondence.Framed.EditCall.Relay
-import Vive.Surface.Frame.Closure
+import Vive.Surface.Frame.Closure.Environment
 
 /-! The lexical plan for a lifted frame keeps the visible candidates
     and the modes requested while reading the child. Its signature is
