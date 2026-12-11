@@ -99,7 +99,7 @@ def prepare (path source : String) (imports : TemplateScope)
   let input := Source.Comments.templateRows source
   let masked := Source.Comments.templateMask input
   let families ← Collection.scope path input.1 masked imports
-  let out ← run path input.1 masked families {books := {codes}}
+  let out ← run path input.1 masked families {books := {groups := codes}}
   return ⟨families,input.2,out.expanded,out.output.rows,out.collections path⟩
 
 end FamilyPass

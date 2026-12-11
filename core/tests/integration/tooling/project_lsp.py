@@ -333,6 +333,20 @@ fn observe(x:word) -> y:word = x.read()?
         assert values[12]["range"]["start"] == at(0, 3), values[12]
         assert values[14]["range"]["start"] == at(19, len("private fn ")), values[14]
 
+    # Header discovery for a manifest root must see its unsaved imports.
+    manifest.write_text('[package]\nname="buffers"\nversion="1"\n'
+                        '[[module]]\nname="app"\ncore=["caller.vive"]\n')
+    (project / "caller.vive").write_text("fn use(x:word) -> word = x\n")
+    use = "fn use(x:word) -> word = plus(x)?"
+    for values in both_modes([
+        message("initialize", {"capabilities": {}}, 1),
+        open_file("fresh", "fn plus(x:word) -> word = x +% 17\n"),
+        open_file("caller", "imports fresh\n" + use + "\n"),
+        ask(2, "definition", "caller", 1, use.index("plus")),
+        message("shutdown", id=3), message("exit"),
+    ]):
+        assert values[2]["uri"] == doc("fresh")["uri"], values[2]
+
     # Lowering replaces the child inputs with one owner and two bounds each.
     manifest.write_text('[package]\nname="cuts"\nversion="1"\nsources=["cuts.vive"]\n')
     public = "fn choose(edit left right:mutslice<word>) -> count:word = right.len"

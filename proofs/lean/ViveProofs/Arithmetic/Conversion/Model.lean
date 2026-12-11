@@ -59,7 +59,7 @@ theorem enter (supplied : Inputs rs q.decl args) : Model (inputs args) (initial 
   obtain ⟨v, hit, typed⟩ := supplied.stored _ _ seen present
   rw [CallInventory.value_eq_join] at hit
   have arg : i < args.size := supplied.arity.symm ▸ (List.getElem?_eq_some_iff.mp seen).1
-  rw [entrySlots, Array.getElem?_append_left arg, hit, initial_value hit typed ty]
+  rw [entrySlots_arg arg, hit, initial_value hit typed ty]
 
 theorem Model.replace (model : Model vars tbl slots relation) (i : Nat) (expr : Option Expression) (v : Option Value)
     (ok : ∀ t, expr = some t → relation t v) : Model vars (tbl.set! i expr) (slots.set! i v) relation := by

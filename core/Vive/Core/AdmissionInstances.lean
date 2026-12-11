@@ -56,14 +56,7 @@ structure Dispatch where
   methods : MethodTable
   names : Aliases
   signatures : SSA.Signatures
-  index : {table : MethodIndex // table = methods.direct}
-
-abbrev Dispatch.reader (d : Dispatch) := d.methods.direct
-
-@[inline] private def fromIndex (d : Dispatch) := d.index.val
-
-@[csimp] private theorem reader_eq : Dispatch.reader = fromIndex :=
-  funext fun d => d.index.property.symm
+  index : MethodIndex methods
 
 /-- All bodies in the safety graph see the same checked declarations, including
     callbacks from other packages. Each instance has its concrete formal types.
@@ -75,11 +68,11 @@ abbrev Dispatch.reader (d : Dispatch) := d.methods.direct
     if let some q := source[inst.name]? then
       let bindings := q.decl.params.zip inst.types
       sigs := sigs.insert symbol (SSA.signature q.decl (·.subst bindings))
-  return ⟨p.methods, .ofList named, sigs, ⟨p.methods.index named.length, rfl⟩⟩
+  return ⟨p.methods, .ofList named, sigs, p.methods.index named.length⟩
 
 def Dispatch.unchanged (d : Dispatch) (previous : SSA.Signatures) : Instr → Bool
   | .step (.call name types ..) .. =>
-      (d.reader.lookup name).isNone && (d.names.lookup ⟨name,types⟩).isNone &&
+      (d.index.read.lookup name).isNone && (d.names.lookup ⟨name,types⟩).isNone &&
         decide (previous[name]? = d.signatures[name]?)
   | _ => true
 
@@ -90,7 +83,7 @@ def bindCalls (dispatch : Dispatch) (bindings : List (String × Ty)) (p : Checke
     p.graph.withCalls dispatch.signatures
   else
     let code := p.code.map fun ins =>
-      calls dispatch.methods dispatch.names bindings ins (!p.decl.params.isEmpty) dispatch.reader.choice
+      calls dispatch.methods dispatch.names bindings ins (!p.decl.params.isEmpty) dispatch.index.read.choice
     SSA.build p.decl code dispatch.signatures
   {p with graph}
 

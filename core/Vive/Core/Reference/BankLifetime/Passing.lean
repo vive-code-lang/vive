@@ -1,12 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.BankLifetime.Rules
 import Vive.Core.Reference.BankLifetime.Arguments
 import Vive.Core.Reference.BankLifetime.Arrange
 
 namespace Vive.Core.Reference.BankLifetime
 open System (Row)
-
-def Passable (width : Nat) (ids : List Nat) := ids.Nodup ∧ ∀ i ∈ ids, i < width
-instance (width ids) : Decidable (Passable width ids) := by unfold Passable; infer_instance
 
 variable {ids skip : List Nat} {ss args parked : Slots} {rs : Array Row} {i j : Nat}
 

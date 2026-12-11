@@ -1,14 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Copies.Active
 import ViveProofs.Scheduling.Admission.Host
-import Vive.Compiler.Correspondence.Scheduling.Host
+import Vive.Core.Reference.Interleaving.Invocation
 
 namespace ViveProofs.Scheduling.Copies
 open Vive.Core Reference
 open Relabel
 
 open Interleaving
-open Vive.Compiler.Correspondence.Scheduling (advance_iff)
+open Hosted (advance_iff)
 open Admission (gate mandatory)
 namespace Projection
 variable (b : Projection copies original) {d : Hosted.Driver σ}

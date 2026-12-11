@@ -55,7 +55,8 @@ inductive Choice (root : String) (f : Member p texts) (pc : Nat) : Instr → C.V
 
   | prefixScan (check : Native.ViewC.Prefix.Ready f pc t) : Choice root f pc ins (.prefixScan t) ⟨t.fallback,t.fallback⟩
 
-def choice? (root : String) (f : Member p texts) (pc : Nat) (ins : Instr) (b : C.Views.Block) : Option {t // Choice root f pc ins b t} :=
+def choice? (f : Member p texts) (words : Incoming p root f.proc) (pc : Nat) (ins : Instr) (b : C.Views.Block) :
+    Option {t // Choice root f pc ins b t} :=
   -- The C block selects the rule. Only some rules constrain the source instruction.
   match b,ins with
   | .seeking t,_ => do return ⟨_,.seeking (← Native.ViewC.Seeking.check f pc t)⟩
@@ -67,7 +68,7 @@ def choice? (root : String) (f : Member p texts) (pc : Nat) (ins : Instr) (b : C
   | .copying t,.step (.cmp .lt (.reg i) (.reg j)) .. => do
     return ⟨_,.copying (← copyCheck? f t i j)⟩
   | .rectangle t,_ => do return ⟨_,.rectangle (← rectangleCheck? f pc t)⟩
-  | .affine t,_ => do return ⟨_,.affine (← affineCheck? root f pc t)⟩
+  | .affine t,_ => do return ⟨_,.affine (← affineCheck? f words pc t)⟩
   | .mapping t,.step (.cmp .lt (.reg i) (.reg j)) .. => do
     return ⟨_,.mapping (← mapCheck? f t i j)⟩
   | .fill t,.step (.cmp .lt (.reg i) j) .. => do

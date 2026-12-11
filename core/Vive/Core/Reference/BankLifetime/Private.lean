@@ -56,7 +56,7 @@ theorem enter (q : CheckedProc) (width : rs.size = args.size) :
     by_cases room : i < rs.size
     · rw [Scheduler.privateBanks_left room] at at_
       have before : args[i]! = y.value := by
-        simpa only [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_left (width ▸ room)] using slot
+        simpa only [entrySlots_value (width ▸ room)] using slot
       exact .inl ⟨y,Table.frame_get.mpr ⟨by simp,at_,before⟩,.same _ _⟩
     · have outside : rs.size ≤ i := by omega
       obtain ⟨inside,row⟩ := Scheduler.privateBank outside at_

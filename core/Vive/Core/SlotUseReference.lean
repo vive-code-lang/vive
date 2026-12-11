@@ -1,3 +1,4 @@
+import Vive.Core.IR.Operands.Laws
 import Vive.Core.SlotUse
 import Vive.Core.RangeFacts
 import Vive.Core.Reference.Primitive.Eval

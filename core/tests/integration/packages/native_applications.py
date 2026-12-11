@@ -45,8 +45,8 @@ fn decimal()
     command("test", 1)
     command("run", 43)
     src.write_text("import std/ascii.vive\n" + src.read_text())
-    error = invoke(app, work / "cache", "check", success=False)
-    assert 'Remove the file import' in error and '"ascii" in std.modules' in error, error
+    error = invoke(app, work / "cache", "check", error='Remove the file import')
+    assert '"ascii" in std.modules' in error, error
 
 
 def platform_programs(work):
@@ -63,8 +63,8 @@ def value_imports(work):
     manifest = project / "vive.toml"
     source = manifest.read_text()
     manifest.write_text(source.partition("[[module]]")[0])
-    error = invoke(project, cache, "check", success=False)
-    assert '"std.order"' in error and '[[module]]' in error, error
+    error = invoke(project, cache, "check", error='"std.order"')
+    assert '[[module]]' in error, error
     manifest.write_text(source)
     built = invoke(project, cache, "build", "--kind", "shared", "-o", work / "text.so")
     length = ctypes.CDLL(built["output"]).vive_length

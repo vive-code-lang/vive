@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Provider.Errors
 import Vive.Surface.Operations.Provider
 import Vive.Surface.Types
 
@@ -75,7 +76,7 @@ def prepareDuties (catalog : Option Provider.Catalog) (sources : Array (String Ã
     (env : TypeEnv) : Except String Duties := do
   unless env.resources.toList.any (fun (n,f) => f.isNone && !env.residents.contains n) do return {}
   let (path,m) := sources[0]!
-  let some catalog := catalog | failAt path m.name.toSite "S_LIBRARY" "a pending duty requires a checked Core terminal"
+  let some catalog := catalog | Provider.required path m.name.toSite "a pending duty requires a checked Core terminal"
   let mut duties : Duties := {}
   for (path,m) in sources do
     for d in m.declarations do

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Form
-import Vive.C.Objects.Layout
+import Vive.C.Scalar.Lexer
+import Vive.Core.IR.Object
 
 namespace Vive.C.Objects
 namespace Declarations
@@ -22,7 +23,7 @@ private def fields (ordinal : Nat) (tokens : Tokens) : Option (List Field × Tok
   match tokens with
   | .name "union" :: .symbol "{" :: .name ty :: .name primary :: .symbol ";" ::
     .name alt :: .name alias :: .symbol ";" :: .symbol "}" :: .symbol ";" :: rest => do
-    guard (ty == alt && primary == "f" ++ toString ordinal && alias.startsWith "field_")
+    guard (ty == alt && primary == memberName ordinal && alias.startsWith "field_")
     let (fs,ts) ← fields (ordinal+1) rest
     return (⟨ty,.indexed (alias.drop 6)⟩ :: fs,ts)
   | .name ty :: .name name :: .symbol ";" :: rest => do

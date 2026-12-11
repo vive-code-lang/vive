@@ -140,11 +140,12 @@ private theorem included (ran : q.reachableMask = .ok bits) (visited : ProcFlow.
 
 def Complete (root : String) (all : List (Member p u)) (f : Member p u) := ∀ pc, ProcFlow.Visited f.proc.code pc → Landing root all f pc
 
-private def certifyBody (ctx : Thunk (ViewC.Group.Extents p root)) (all : List (Member p u)) (f : Member p u) : Result (PLift (Complete root all f)) := do
+private def certifyBody (ctx : ViewC.Group.AccessContext p root) (all : List (Member p u))
+    (f : Member p u) : Result (PLift (Complete root all f)) := do
   match ran : f.proc.reachableMask with
   | .error why => throw why
   | .ok _ =>
-    let plan := ViewC.Group.accessPlan ctx (ScalarC.Workers.bounds f.proc)
+    let plan := ctx.plan (ScalarC.Workers.bounds f.proc)
     let cases_ ← Certification.all (check all f {} plan) (positions f.proc)
     return ⟨fun pc visited => cases_.down pc (included ran visited)⟩
 
@@ -167,8 +168,7 @@ def inspect (p : Checked) (root symbol : String) (u : C.TranslationUnit) : Resul
   match first : all.find? (·.key == (root,symbol)) with
   | none => throw "missing root worker"
   | some f =>
-    let ctx := Thunk.mk fun _ => ViewC.Group.extents p root
-    let valid ← Certification.all (certifyBody ctx all) all
+    let valid ← Certification.all (certifyBody (ViewC.Group.accessContext p root) all) all
     return ⟨forms,all,f,List.mem_of_find?_eq_some first,by simpa using List.find?_some first,valid.down⟩
 
 variable (im : Image p root sym u)

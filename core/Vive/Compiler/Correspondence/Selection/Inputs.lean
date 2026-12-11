@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.NameIndex
+import Vive.Analysis.NameIndex.Group
 import Vive.Compiler.Correspondence.ProviderEquality
 import Vive.Compiler.Correspondence.Selection.Instances
 import Vive.Compiler.Package.Frames
@@ -19,39 +19,20 @@ def standalone (input : Checked) : Inputs :=
   {definition := fun n => (input.findProc? n).map Package.Body.pack,
    bindings := input.methods, records := input.records}
 
-/-- Preserve every candidate in submission order. A declaration or
-    a mismatched contract cannot hide a later matching definition. -/
-private abbrev byName (rows : List Package.Member) : Analysis.NameIndex (List Package.Member) :=
-  ⟨fun name => rows.filter (·.signature.name == name)⟩
-
-private def grouped (rows : List Package.Member) : Analysis.NameIndex (List Package.Member) :=
-  let index := rows.foldr (fun m (acc : Std.HashMap String (List Package.Member)) =>
-    let key := m.signature.name
-    acc.insert key (m :: (acc[key]?).getD [])) (.emptyWithCapacity rows.length)
-  ⟨fun n => (index[n]?).getD []⟩
-
-@[csimp] private theorem byName_eq : byName = grouped := by
-  funext rows
-  unfold byName grouped
-  congr 1
-  funext name
-  generalize rows.length = capacity
-  induction rows with
-  | nil => simp
-  | cons row rest ih =>
-    simp only [List.foldr_cons,List.filter_cons,Std.HashMap.getElem?_insert]
-    by_cases same : row.signature.name = name <;> simp [same,ih]
-
 private def definition (m : Package.Member) : Option Package.Body :=
   m.body.filter fun body => decide (SameContract m.signature body.decl)
 
+/-- Preserve submission order and resolve each kind of candidate on first
+    use. A declaration or mismatched contract cannot hide a definition. -/
 def packages (units : List Package.Unit) : Inputs :=
-  let entries := byName (units.flatMap (·.members))
-  let body := fun name => (entries.get name).findSome? definition
-  let external := fun name => (entries.get name).find? (·.body.isNone)
-  ⟨body,units.flatMap (·.methods),(units.flatMap (·.records)).eraseDups,external⟩
+  let entries := Analysis.NameIndex.group (fun m : Package.Member => m.signature.name)
+    (units.flatMap (·.members)) fun candidates =>
+      (Thunk.mk fun _ => candidates.findSome? definition, Thunk.mk fun _ => candidates.find? (·.body.isNone))
+  ⟨fun n => (entries.get n).1.get, units.flatMap (·.methods), (units.flatMap (·.records)).eraseDups,
+   fun n => (entries.get n).2.get⟩
 
-private theorem owner {units : List Package.Unit} (h : m ∈ (byName (units.flatMap (·.members))).get name) :
+private theorem owner {units : List Package.Unit}
+    (h : m ∈ (units.flatMap (·.members)).filter (·.signature.name == name)) :
     ∃ u ∈ units, m ∈ u.members ∧ m.signature.name = name := by
   obtain ⟨members,matches_⟩ := List.mem_filter.mp h
   obtain ⟨u,unit,member⟩ := List.mem_flatMap.mp members

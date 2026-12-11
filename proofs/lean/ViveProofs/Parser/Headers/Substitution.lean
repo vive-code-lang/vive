@@ -4,28 +4,39 @@ import ViveProofs.Parser.Headers.Procedure
 import ViveProofs.Parser.Headers.Arithmetic
 import ViveProofs.Parser.Declarations.Module
 
-/-! Named signatures replace the reference and its colon. Qualification
-    changes only the declared name spelling and preserves both its
-    location and the last token of the array. -/
+/-! Replacing a named signature preserves its exits and the body's
+    source sites. Qualification changes only the declared name. -/
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token)
-open Vive.Surface.Frame.Logical (Signatures groupTokens? namedPrefix expandNamed qualify substitute nameIndex argumentStart)
+open Vive.Surface.Frame.Logical (Signatures groupTokens? namedPrefix namedBody expandNamed qualify substitute nameIndex argumentStart)
 open Direct (word word_test)
 open Declarations (except_bind_ok)
 
+theorem namedBody_at : (namedBody ts)[j]? = ts[j]?.map
+    (fun t => if j = 0 ∧ t.text = "=>" then { t with text := "=" } else t) := by
+  by_cases first : j = 0
+  · subst j; simp [namedBody,Array.getElem?_modify]
+  · simp [namedBody,Array.getElem?_modify,first,Ne.symm first]
+
+theorem namedBody_site {j : Nat} : ((namedBody ts)[j]?).map (·.toSite) = (ts[j]?).map (·.toSite) := by
+  rw [namedBody_at]
+  cases ts[j]? with
+  | none => rfl
+  | some t => by_cases h : j = 0 ∧ t.text = "=>" <;> simp [h]
+
 def Replaced (table : Signatures) (defaults : Vive.Surface.Frame.PlaceTypes) (tokens : Array Token) (i : Nat) (out : Array Token) :=
   if word tokens i = some ":" then
-    ∃ sig, (groupTokens? table defaults tokens[i+1]! = some sig ∧ word tokens (i+2) ≠ some "=>") ∧
+    ∃ sig, groupTokens? table defaults tokens[i+1]! = some sig ∧
       ¬(word tokens (nameIndex tokens+1) = some "<" ∧ word sig 0 = some "<") ∧
-      out = namedPrefix tokens i sig ++ tokens.extract (i+2) tokens.size
+      out = namedPrefix tokens i sig ++ namedBody (tokens.extract (i+2) tokens.size)
   else out = tokens
 
 theorem replaced_iff : expandNamed path table defaults tokens i = .ok out ↔ Replaced table defaults tokens i out := by
   unfold expandNamed Replaced
   simp only [Bool.and_eq_true,word_test]
   by_cases mark : word tokens i = some ":"
-  · cases eq : groupTokens? table defaults tokens[i+1]! <;> by_cases arrow : word tokens (i+2) = some "=>" <;>
-      simp [mark,eq,arrow,pure,Except.pure,bind,Except.bind,Vive.Surface.failAt]
+  · cases eq : groupTokens? table defaults tokens[i+1]! <;>
+      simp [mark,eq,pure,Except.pure,bind,Except.bind,Vive.Surface.failAt]
     split
     · rename_i both
       simp [both.1,both.2]

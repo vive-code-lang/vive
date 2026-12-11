@@ -39,11 +39,22 @@ private theorem lane (hit : Lanes.resolve? t alias = some u) : t.toSite = u.toSi
   split at hit <;> cases hit
   rfl
 
+private theorem constructor_site (hit : NameRewrite.constructor? find t = some u) : t.toSite = u.toSite := by
+  simp only [NameRewrite.constructor?,bind,Option.bind_eq_some] at hit
+  obtain ⟨_,_,_,_,_,_,done_⟩ := hit
+  cases Option.some.inj done_; rfl
+
 private theorem call (done_ : Resolve.callName names scope_ t = .ok u) : t.toSite = u.toSite := by
   unfold Resolve.callName at done_
   cases found : Lanes.resolve? t (scope_.imports.contains "lane") <;> simp only [found] at done_
   case some => cases done_; exact lane found
   simp only [pure_bind] at done_
+  cases read : Resolve.member names scope_ t <;> simp only [read] at done_
+  case error =>
+    split at done_
+    · rename_i tag picked
+      cases done_; exact constructor_site picked
+    · contradiction
   obtain ⟨⟨mod,n,d⟩,_,done_⟩ := Vive.Core.Result.bind_ok done_
   dsimp only at done_
   cases d <;> repeat' first | (cases done_; rfl) | contradiction | split at done_

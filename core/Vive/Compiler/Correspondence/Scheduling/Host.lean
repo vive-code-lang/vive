@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Scheduling.Visit
-import Vive.Core.Reference.Interleaving.Host
+import Vive.Core.Reference.Interleaving.Invocation
 
 /-! A provider can return an effect, suspend the call, or reject it.
     Compare answers at corresponding native leaves with equal arguments
@@ -48,87 +48,11 @@ theorem Replies.byLeaf (cert : Certificate p q root pace) (d : NativeLeaf → Sl
     | error => rfl
     | ok => exact ⟨rfl,rfl⟩
 
-private theorem success (ran : Scheduler.active p cfg policy a w = .ok (t,v)) :
-    Hosted.advance first p cfg policy a (w,s) = .ok (t,v,s) := by
-  unfold Hosted.advance Hosted.observe
-  split <;> simp_all [Except.map]
-
-private def ordinary : Option Instr → Prop
-  | some (.step (.call ..) ..) => False
-  | _ => True
-
-private theorem miss {a : Activation} (ran : Scheduler.active p cfg policy a w = .error e)
-    (h : ordinary a.frame.proc.code[a.frame.pc]?) : Hosted.advance first p cfg policy a (w,s) = .error e := by
-  unfold Hosted.advance Hosted.observe
-  split
-  · simp_all
-  · split <;> simp_all [ordinary,Except.map]
-
-private def deliver (a : Activation) (w : World) (args : List Nat) (parents : List (Nat × ByteView))
-    (yes no : Nat) (reply : Option Effect × σ) : Task × World × σ :=
-  match reply with
-  | (none,host) => (.active a,w,host)
-  | (some out,host) => (.active {a with frame := Provider.resume a.frame args parents yes no out},
-      {w with memory := out.mem},host)
-
-private theorem dispatch {a : Activation} (ran : Scheduler.active p cfg policy a w = .error e)
-    (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts args windows) yes no))
-    (worker : p.findProc? name = some child) :
-    Hosted.advance first p cfg policy a (w,s) =
-      match prepareCall a.frame.slots args windows,child.decl.nativeLeaf with
-      | .ok (some (values,parents)), some _ =>
-        (first child.decl values w.memory s).map (deliver a w args parents yes no)
-      | _,_ => .error e := by
-  have looked : Machine.findProc p name = .ok child := by simp only [Machine.findProc,worker]
-  unfold Hosted.advance Hosted.observe
-  dsimp only
-  split
-  · simp_all
-  · rename_i why failure
-    cases Except.error.inj (failure.symm.trans ran)
-    split
-    · rename_i found
-      cases Option.some.inj (site.symm.trans found)
-      split
-      · rename_i slots parents other prepared resolved
-        cases Except.ok.inj (looked.symm.trans resolved)
-        split
-        · split <;> simp_all only [Except.map,deliver]
-        · simp_all only [Except.map]
-      · rename_i denied
-        split
-        · rename_i prepared _
-          exact (denied _ _ _ prepared looked).elim
-        · rfl
-    · rename_i absent
-      exact (absent _ _ _ _ _ _ site).elim
-
-private theorem delivered (event : Hosted.Activity first p cfg policy a w h t v k) :
-    Hosted.advance first p cfg policy a (w,h) = .ok (t,v,k) := by
-  have missing {name ts args ws yes no vals parents child leaf}
-      (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts args ws) yes no))
-      (prep : prepareCall a.frame.slots args ws = .ok (some (vals,parents)))
-      (found : Machine.findProc p name = .ok child) (native : child.decl.nativeLeaf = some leaf) :
-      ∃ e, Scheduler.active p cfg policy a w = .error e := by
-    simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,prep,found,native,bind,Except.bind,pure,Except.pure,throw]
-  cases event with
-  | ordinary h => exact success h
-  | waiting at_ prep found native done | returned at_ prep found native done =>
-    obtain ⟨_,miss⟩ := missing at_ prep found native
-    rw [dispatch miss at_ (by rw [Checked.findProc?_eq]; exact Interleaving.procedure found),prep,native]
-    simp [done,deliver,Except.map]
-
 /-- Each provider receipt or wait represents the selected worker's
     actual next step, including the updated provider state. -/
 theorem advance_iff :
-    Hosted.advance first p cfg policy a (w,h) = .ok (t,v,k) ↔ Hosted.Activity first p cfg policy a w h t v k := by
-  refine ⟨?_,delivered⟩
-  unfold Hosted.advance
-  cases Hosted.observe first p cfg policy a w h with
-  | error => intro impossible; contradiction
-  | ok event =>
-    obtain ⟨⟨_,_,_⟩,act⟩ := event
-    intro same; cases Except.ok.inj same; exact act
+    Hosted.advance first p cfg policy a (w,h) = .ok (t,v,k) ↔ Hosted.Activity first p cfg policy a w h t v k :=
+  Hosted.advance_iff
 
 section
 variable {cert : Certificate p q root pace}
@@ -144,7 +68,10 @@ private theorem call_reply (pair : Activations p cert.scope a b)
     Advance p cert.scope (States rel) (Hosted.advance first p cfg policy a (w,s))
       (Hosted.advance second q cfg policy b (w,t)) := by
   obtain ⟨x,u,left,right,body⟩ := cert.lookup name inside
-  rw [dispatch missL one left,dispatch missR two right,←pair.slots,←body.header.2.2.1]
+  have getL : Machine.findProc p name = .ok x := by simp only [Machine.findProc,left]
+  have getR : Machine.findProc q name = .ok u := by simp only [Machine.findProc,right]
+  rw [Hosted.Invocation.dispatch missL one getL,Hosted.Invocation.dispatch missR two getR,
+    ←pair.slots,←body.header.2.2.1]
   split
   · rename_i slots parents _ _ native
     have declined := no (cert.external left right native (body.header.2.2.1.symm.trans native))
@@ -157,7 +84,7 @@ private theorem call_reply (pair : Activations p cert.scope a b)
     | some out =>
       cases pair with
       | at_ _ saved =>
-        unfold deliver Provider.resume
+        unfold Hosted.Invocation.applied Hosted.Invocation.resume Provider.resume
         dsimp only
         cases out.ok
         · exact ⟨.active (.at_ declined saved),rfl,hosts'⟩
@@ -170,17 +97,20 @@ private theorem retry (pair : Activations p cert.scope a b) (rule : Ready p cert
     (missR : Scheduler.active q cfg policy b w = .error e) :
     Advance p cert.scope (States rel) (Hosted.advance first p cfg policy a (w,s))
       (Hosted.advance second q cfg policy b (w,t)) := by
+  let ordinary (ins : Option Instr) := ∀ name ts xs ws y n, ins ≠ some (.step (.call name ts xs ws) y n)
   have simple (left : ordinary a.frame.proc.code[a.frame.pc]?) (right : ordinary b.frame.proc.code[b.frame.pc]?) :
       Advance p cert.scope (States rel) (Hosted.advance first p cfg policy a (w,s))
-        (Hosted.advance second q cfg policy b (w,t)) := by rw [miss missL left, miss missR right]; rfl
+        (Hosted.advance second q cfg policy b (w,t)) := by
+    rw [Hosted.Invocation.unhandled missL left,Hosted.Invocation.unhandled missR right]
+    rfl
   cases rule with
   | @work op _ _ _ _ l r _ attrs y n =>
-    unfold Call at attrs
-    split at attrs
+    rcases Machine.call_or_primitive op with ⟨_,_,_,_,rfl⟩ | plain
     · exact call_reply pair hosts replies missL missR l r attrs.1 y n
-    · apply simple <;> simp only [l,r,ordinary] <;> split <;> simp_all
+    · apply simple <;> simp only [l,r,ordinary]
+      all_goals rintro _ _ _ _ _ _ found; cases found; exact plain _ _ _ _ rfl
   | jump l r _ | ret l r | fault l r | fork l r _ _ _ _ _ =>
-    exact simple (by rw [l]; trivial) (by rw [r]; trivial)
+    apply simple <;> simp only [l,r,ordinary] <;> rintro _ _ _ _ _ _ found <;> cases found
 
 theorem advanceReady (pair : Activations p cert.scope a b) (rule : Ready p cert.scope a b) (hosts : rel s t)
     (replies : Replies cert first second rel) :
@@ -193,7 +123,7 @@ theorem advanceReady (pair : Activations p cert.scope a b) (rule : Ready p cert.
   · rename_i x y
     obtain ⟨task,next⟩ := x
     obtain ⟨other,world⟩ := y
-    rw [success left,success right]
+    rw [Hosted.Invocation.ordinary left,Hosted.Invocation.ordinary right]
     exact ⟨aligned.1,aligned.2,hosts⟩
 
 /-- The launch predicate is consulted only at a conditional dispatch.
@@ -208,9 +138,9 @@ def Policies (cert : Certificate p q root pace) (left right : Activation → Boo
 private theorem conditional_eq (rule : Ready p scope a b) : conditional a = conditional b := by
   cases rule with
   | fork l r _ _ workers _ _ => simp [conditional,l,r,workers.2.2.2.2.2.2.1]
-  | work l r notFork _ _ _ =>
-    simp only [conditional,l,r]
-    split <;> first | contradiction | split <;> simp_all
+  | @work op _ _ _ _ l r notFork _ _ _ =>
+    rw [conditional,conditional,l,r]
+    cases op <;> first | rfl | contradiction
   | jump l r _ | ret l r | fault l r => simp [conditional,l,r]
 
 private theorem deny_eq (pair : Activations p cert.scope a b) (rule : Ready p cert.scope a b) (admit : Policies cert f g) :
@@ -224,7 +154,8 @@ theorem selectReady (pair : Activations p cert.scope a b) (rule : Ready p cert.s
     (replies : Replies cert first second rel) (admit : Policies cert f g) :
     Advance p cert.scope (States rel) (Hosted.select first p cfg policy f a (w,s))
       (Hosted.select second q cfg policy g b (w,t)) := by
-  simp only [Hosted.select,metadata_eq]
+  dsimp only [Hosted.select]
+  rw [metadata_eq,metadata_eq]
   change Advance _ _ _ (if conditional a && !(f a) then _ else _) (if conditional b && !(g b) then _ else _)
   rw [deny_eq pair rule admit]
   split
@@ -263,6 +194,6 @@ theorem selectedJump {launch : Activation → Bool} (hit : a.frame.proc.code[a.f
     Hosted.select first p cfg policy launch a (w,s) =
       .ok (.active {a with frame := {a.frame with pc := dst}},w,s) := by
   simp only [Hosted.select,hit,Bool.false_and,Bool.false_eq_true,if_false]
-  exact success (jump hit)
+  exact Hosted.Invocation.ordinary (jump hit)
 
 end Vive.Compiler.Correspondence.Scheduling

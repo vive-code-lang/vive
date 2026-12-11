@@ -1,26 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.Layouts
 import Vive.Core.Reference.FrameOccupancy.Backing
 import Vive.Core.Reference.FrameOccupancy.Facts
 
 namespace Vive.Core.Reference.Interleaving.Objects
 open FrameOccupancy.Composition
-
-/-- Check the layout actually stored in the instruction, including the
-    extent of each product member and the arity of nested arrays. -/
-def fits (rs : List Record) (shape : ObjectShape) (ty : Layout) : Bool :=
-  match shape, ty with
-  | .scalar t,k => layout rs t == k
-  | .array _ elem,.product ts =>
-    ts.length * elem.layout.size ≤ shape.layout.size && ts.all (fun t => fits rs elem (layout rs t))
-  | .product _ fields,.product ts =>
-    ((fields.attach.zip shape.layout.offsets).zip ts).all fun ((field,off),t) =>
-      off + field.val.layout.size ≤ shape.layout.size && fits rs field.val (layout rs t)
-  | _,_ => false
-termination_by sizeOf shape
-decreasing_by
-  · simp; omega
-  · have := List.sizeOf_lt_of_mem field.property
-    simp; omega
 
 private theorem fold (xs : List α) (data : ByteArray) (f : ByteArray → α → ByteArray) (i : Nat)
     (same : ∀ x ∈ xs, ∀ a, (f a x).data[i]? = a.data[i]?) : (xs.foldl f data).data[i]? = data.data[i]? := by
@@ -129,24 +113,6 @@ theorem outside {obj : ObjectShape} (typed : Shaped rs ty item) (size : fits rs 
     (data : ByteArray) (off pos : Nat) (apart : pos < off ∨ off + obj.layout.size ≤ pos) :
     (writeObject obj data off item).data[pos]? = data.data[pos]? :=
   untouched typed size data off pos (fun hit => by have := hit.inside; omega)
-
-def scale (v : ByteView) (width : Nat) := {v with length := v.length * width}
-
-@[simp] theorem bytes (v : ByteView) : scale v 1 = v := by simp [scale]
-
-theorem scaled (h : ByteOrigin.Within v w) (a b : Nat) (pos : 0 < a) (bound : b ≤ a) :
-    ByteOrigin.Within (scale v a) (scale w b) := by
-  refine ⟨h.region, h.lower, ?_⟩
-  have lower := h.lower
-  have upper := h.upper
-  change w.start + w.length * b ≤ v.start + v.length * a
-  have limit := Nat.mul_le_mul_left w.length bound
-  cases a with
-  | zero => contradiction
-  | succ n =>
-    have scaled := Nat.mul_le_mul_right n (show w.length ≤ v.length by omega)
-    simp only [Nat.mul_succ] at limit ⊢
-    omega
 
 theorem narrowed {width : Nat} (part : ByteOrigin.Within outer v) (address : covers (scale v width) r pos) :
     covers (scale outer width) r pos := by

@@ -37,22 +37,14 @@ private theorem leftFault : settle name pc ks cut .fault c = some .fault := by c
 
 private theorem rightFault : settle name pc ks cut c .fault = some .fault := by cases c <;> rfl
 
-private theorem survives {l r : Task}
-    (lf : ∀ x h b, l ≠ .returned (.fault x) h b)
-    (rf : ∀ x h b, r ≠ .returned (.fault x) h b)
-    (merge : ∀ x s h b y t i c, l = .returned (.returned x s) h b → r ≠ .returned (.returned y t) i c) :
-    ongoing l ∨ ongoing r := by
-  cases l <;> try exact .inl rfl
-  rename_i stop held banks
-  cases stop <;> try exact (lf _ _ _ rfl).elim
-  cases r <;> try exact .inr rfl
-  rename_i term grants rows
-  cases term
-  · exact (merge _ _ _ _ _ _ _ _ rfl rfl).elim
-  · exact (rf _ _ _ rfl).elim
-
-private theorem live {t : Task} (working : ∀ s h b, t ≠ .returned s h b) : ongoing t := by
-  cases t <;> first | exact (working _ _ _ rfl).elim | rfl
+private theorem ongoing_child (l r : Task) :
+    ((branches l r).leftAt tick → ongoing l) ∧ ((branches l r).rightAt tick → ongoing r) := by
+  cases l
+  case' returned stop _ _ => cases stop
+  all_goals
+    cases r
+    case' returned stop _ _ => cases stop
+  all_goals simp [branches,Branch.leftAt,Branch.rightAt,ongoing]
 
 theorem visit {store : σ → Store} (local_ : Observes plan id cfg pause store next)
     (ready : Ready plan id (store w) d q t) (pending_ : ongoing t)
@@ -62,32 +54,20 @@ theorem visit {store : σ → Store} (local_ : Observes plan id cfg pause store 
   | active ks point => exact local_ (.active ks point) ran
   | done | fault => contradiction
   | joining member ks fam joined l r il ir =>
-    rw [Scheduler.visit.eq_def] at ran
-    dsimp only at ran
-    split at ran
-    · cases ran
-      exact .inl (settled leftFault)
-    · cases ran
-      exact .inl (settled rightFault)
-    · obtain ⟨_,raw,done_⟩ := Result.bind_ok ran
-      cases done_
+    cases join_step ran with
+    | faultLeft => exact .inl (settled leftFault)
+    | faultRight => exact .inl (settled rightFault)
+    | joined raw =>
       have result := joinReader raw
       refine .inl (settled ?_)
       simp only [cursor,settle,result,Option.map]
       rfl
-    · rename_i lf rf merge
-      have survives_ := survives lf rf merge
-      split at ran <;> try split at ran
-      all_goals try contradiction
-      all_goals obtain ⟨⟨_,_⟩,run,finish⟩ := Result.bind_ok ran
-      all_goals cases finish
-      all_goals simp (disch := assumption) only [blocked,Authority.selected, *, Bool.false_eq_true, ↓reduceIte]
-      all_goals first
-        | refine (il ?_ run).left
-        | refine (ir ?_ run).right
-      all_goals first
-        | apply live; assumption
-        | rcases survives_ with h | h <;> first | exact h | contradiction
+    | left chosen run =>
+      rw [blocked,Authority.selected_join,Branch.pick_left chosen]
+      exact (il ((ongoing_child _ _).1 chosen) run).left
+    | right chosen run =>
+      rw [blocked,Authority.selected_join,Branch.pick_right chosen]
+      exact (ir ((ongoing_child _ _).2 chosen) run).right
 
 theorem ordinaryVisit : Observes plan id cfg pause World.protocols (Scheduler.active p cfg policy) := by
   intro a w d q u v live ran

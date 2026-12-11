@@ -11,7 +11,14 @@ def readAt (path : System.FilePath) (site : Option String) (action : IO α) : IO
   try action catch e =>
     throw <| IO.userError ((site.map (· ++ ": ") |>.getD "") ++ s!"cannot load {path}: {e}")
 
+structure ImportContext where
+  site : Option String := none
+  providers : List System.FilePath := []
+
 structure Snapshot extends Files where
+  /-- Only explicit selections and paths reached with distinct selections need tracking. -/
+  inherited : Std.HashMap String (List System.FilePath) := {}
+  revisits : List (String × ImportContext) := []
   seen : Std.HashSet String := {}
   /-- A command may already have parsed its first root and lexical imports. -/
   entryGraph? : Option Surface.ModuleGraph := none
@@ -19,12 +26,14 @@ structure Snapshot extends Files where
   entryValues? : Option Surface.Frontend := none
 
 def Snapshot.resolve (input : Snapshot) (choices : Implementations)
-    (requested : System.FilePath) (site : Option String) (bundled : Option System.FilePath := none) :
+    (requested : System.FilePath) (site : Option String) (bundled : Option Surface.ModuleGraph.ResolvedFile := none) :
     IO (Snapshot × System.FilePath) := do
-  let physical ← bundled.elim (readAt requested site (Surface.ModuleGraph.overlayPath requested)) pure
+  let physical ← bundled.elim (readAt requested site (Surface.ModuleGraph.overlayPath requested))
+    (fun file => pure (System.FilePath.mk file.path))
   let selected := (choices[physical.toString]?).elim physical System.FilePath.mk
   if requested == selected then return (input, selected)
-  return ({input with aliases := input.aliases.push (requested.toString,selected.toString)}, selected)
+  let aliases := input.aliases.push (requested.toString,selected.toString)
+  return ({input with aliases := bundled.elim aliases (fun file => file.record aliases selected.toString)}, selected)
 
 /-- The library label and requested path before any bundled fallback.
     Dotted names resolve from the module root, paths from beside the caller. -/
@@ -47,11 +56,8 @@ def Snapshot.fetch (path : System.FilePath) (supplied : Std.HashMap String Strin
 
 def Snapshot.withImports (s : Snapshot) (path : String) (graph : Surface.ModuleGraph) : Snapshot :=
   let docs := graph.modules.foldl (fun docs u => docs.insert u.path u.source) s.lexicalTexts 1
-  {s with lexicalTexts := docs,surfaceCaptures := s.surfaceCaptures.insert path graph.capture}
-
-structure ImportContext where
-  site : Option String := none
-  providers : List System.FilePath := []
+  {s with lexicalTexts := docs,surfaceCaptures := s.surfaceCaptures.insert path graph.capture,
+          aliases := s.aliases ++ graph.libraryAliases}
 
 structure Dependencies where
   imports : Array FileImport
@@ -88,7 +94,7 @@ def Snapshot.parseImports (path : System.FilePath) (base : Snapshot) (source : S
       input := {input with frames := input.frames.insert path.toString (frameRoot graph)}
     if graph.frames.isEmpty || graph.modules.size > 1 || !context.providers.isEmpty then
       input := input.withImports path.toString graph
-    if graph.frames.isEmpty || hasValueFunctions graph then
+    if graph.checksValues then
       let roots ← graph.selectProviders context.providers
       let imports := graphImports graph ++ providerImports roots
       let localImports := input.localImports && imports.all (fun dep => siblingFile dep.name)
@@ -98,14 +104,18 @@ def Snapshot.parseImports (path : System.FilePath) (base : Snapshot) (source : S
   return ({input with localImports},⟨imports,none,providers⟩)
 
 open scoped Vive.Analysis.IOOrder in
-def Snapshot.visit (path : System.FilePath) (prior : Snapshot) (supplied : Std.HashMap String String) (choices : Implementations)
+def Snapshot.collect (path : System.FilePath) (prior : Snapshot) (supplied : Std.HashMap String String) (choices : Implementations)
     (context : ImportContext := {}) : IO Snapshot := do
-  if prior.seen.contains path.toString then return prior
+  if prior.seen.contains path.toString then
+    let revisits := if prior.inherited.getD path.toString [] == context.providers then prior.revisits
+      else (path.toString,context) :: prior.revisits
+    return {prior with revisits}
   let source ← Snapshot.fetch path supplied context.site
   let base := {prior with seen := prior.seen.insert path.toString, texts := (path.toString, source) :: prior.texts}
   let (initial,⟨imports,values,providers⟩) ← Snapshot.parseImports path base source supplied context
   let frame := initial.frames[path.toString]?
-  let mut input := initial
+  let mut input := {initial with inherited :=
+    if context.providers.isEmpty then initial.inherited else initial.inherited.insert path.toString context.providers}
   for dep in imports do
     let request := importPath path (frame.bind (·.sourceModule)) dep.name
     let bundled ← Surface.ModuleGraph.bundledFile request.1 request.2 supplied (!FileImport.isPath dep.name)
@@ -114,7 +124,7 @@ def Snapshot.visit (path : System.FilePath) (prior : Snapshot) (supplied : Std.H
     let deps := resolved.dependencies.alter path.toString (fun edges => some (child.toString :: edges.getD []))
     -- An implementation checks its own imports independently of its clients.
     let inherited := if dep.kind == .provider then [] else providers
-    input ← Snapshot.visit child {resolved with dependencies := deps} supplied choices ⟨atLine,inherited⟩
+    input ← Snapshot.collect child {resolved with dependencies := deps} supplied choices ⟨atLine,inherited⟩
   if let some graph := values then
     let files := if imports.isEmpty then input.toFiles else {input.toFiles with texts := input.texts.reverse}
     if graph.frames.isEmpty then
@@ -125,6 +135,50 @@ def Snapshot.visit (path : System.FilePath) (prior : Snapshot) (supplied : Std.H
     return {input with frames := input.frames.insert path.toString m,entryValues?}
   return input
 partial_fixpoint
+
+/-- One physical declaration has one provider selection. Follow alternate
+    routes through the completed import graph, including cycles. Provider
+    implementations own their imports and never inherit a client's selection. -/
+private def Snapshot.checkProviders (s : Snapshot) (choices : Implementations) : IO Unit := do
+  if s.revisits.isEmpty then return
+  let docs := s.lexicalTexts.insertMany s.texts
+  let mut pending := s.revisits.reverse
+  let mut seen : Std.HashSet (String × List String) := {}
+  repeat
+    let (file,context) :: rest := pending | break
+    pending := rest
+    let key := (file,context.providers.map (·.toString))
+    if s.inherited.getD file [] == context.providers || seen.contains key then continue
+    seen := seen.insert key
+    let text := docs[file]!
+    let graph? ← match s.surfaceCaptures[file]? with
+      | some c => pure (some (← IO.ofExcept (Surface.ModuleGraph.restore c docs)))
+      | none =>
+        if !Surface.Preamble.present text then pure none else do
+          let (_,_,front) ← IO.ofExcept (frameWithValues file text (some file))
+          pure (front.map (·.graph))
+    if let some graph := graph? then
+      if graph.checksValues then
+        let selected := (s.providerRoots file (graphImports graph).size).eraseDups
+        let roots ← graph.selectProviders context.providers
+        let requested ← roots.mapM fun path => do
+          let (_,physical) ← s.resolve choices path context.site
+          return physical.toString
+        if requested.eraseDups != selected then
+          let source := context.site.getD file
+          throw (IO.userError s!"{source}: conflicting providers for '{file}' ({selected} and {requested}). Use the same provider selection on both import paths.")
+        if graph.frames.isEmpty then continue
+    let edges := s.importsAt file text
+    let own := edges.filterMap fun (dep,path) => if dep.kind == .provider then some (System.FilePath.mk path) else none
+    let providers := (context.providers ++ own.toList).eraseDups
+    for (dep,path) in edges.reverse do
+      if dep.kind != .provider then pending := (path,{context with providers}) :: pending
+
+def Snapshot.visit (path : System.FilePath) (prior : Snapshot) (supplied : Std.HashMap String String) (choices : Implementations)
+    (context : ImportContext := {}) : IO Snapshot := do
+  let input ← Snapshot.collect path prior supplied choices context
+  input.checkProviders choices
+  return input
 
 def Snapshot.capture (paths : List System.FilePath) (supplied : Texts) (choices : Implementations)
     (initial : Snapshot := {}) (providers : List System.FilePath := []) : IO Snapshot := do
@@ -167,11 +221,13 @@ private def physicalImports (source : String) (modules : Std.HashSet String) : S
 /-- A mixed package binds explicit raw declarations before replacing its
     `implements` headers from the shared interface. Imported input groups
     contribute the same typed slots in this pass and in the body reader. -/
-def declarationHeaders (sources : Texts) (choices : Implementations)
+def declarationHeaders (sources : Texts) (choices : Implementations) (overlay : Std.HashMap String String)
     (templates : Surface.Frame.DeclarationFamilies := {}) (modules : Std.HashSet String := {}) :
     IO (Std.HashMap String Surface.Frame.Callables) := do
   let mut roots := []
-  let mut supplied := []
+  -- The capture prefers earlier entries. Mask manifest imports in the
+  -- roots while keeping unsaved versions of their physical dependencies.
+  let mut supplied := overlay.toList
   for (file,src) in sources.reverse do
     let (text,imports) := physicalImports src modules
     supplied := (file,text)::supplied

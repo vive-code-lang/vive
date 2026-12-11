@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Sync.Scheduled.History
+import Vive.C.Sync.Scheduled.Observation
+import Vive.C.Sync.Runtime.Service
 
 /-! Recover the chronological native journal from the runtime’s own physical call log. A graph using only atomic providers preserves its shared table. Every entry in its scheduled log is the actual request and reply of a completed primitive and carries that primitive's lower-level memory-order events. -/
 namespace Vive.C.Sync.Scheduled

@@ -1,44 +1,14 @@
 """Compare integer oracles against typed Reference calls and native C."""
-from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor
 import ctypes as c
-from dataclasses import dataclass
-from pathlib import Path
 import sys
-import tempfile
 
-from check import CORE, HERE, SOURCE, workers
+from check import CORE, HERE, SOURCE
 
 sys.path.insert(0, str(CORE.parent))
-from core.tests.integration.reference_cases import Call, check_calls
+from core.tests.integration.scalar_cases import Probe, check_probes
 
 i8, i16, i32, i64 = c.c_int8, c.c_int16, c.c_int32, c.c_int64
 u8, u16, u32, u64 = c.c_uint8, c.c_uint16, c.c_uint32, c.c_uint64
-
-
-@dataclass
-class Probe:
-    name: str
-    inputs: list[type]
-    output: type
-    cases: list[tuple]
-    source: Path = SOURCE
-    native_only: tuple[tuple, ...] = ()
-
-
-def native(root, source, probes):
-    functions = workers(root, source, *(p.name for p in probes))
-    for probe, fn in zip(probes, functions, strict=True):
-        fn.argtypes, fn.restype = [*probe.inputs, c.POINTER(probe.output)], c.c_bool
-        for *args, expected in (*probe.cases, *probe.native_only):
-            result = probe.output(73)
-            ok = fn(*args, c.byref(result))
-            assert (ok, result.value) == (expected is not None, expected if ok else 73), (probe.name, args)
-
-
-def reference(source, probes):
-    calls = [Call(probe.name, tuple(args), value) for probe in probes for *args, value in probe.cases]
-    check_calls(source, calls, CORE)
 
 
 def residue_windows():
@@ -207,20 +177,5 @@ def probes():
         yield from byte_lanes(name, lanes)
 
 
-def main():
-    groups = defaultdict(list)
-    for probe in probes():
-        groups[probe.source].append(probe)
-    with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor() as pool:
-        jobs = []
-        for source, group in groups.items():
-            jobs.append(pool.submit(native, Path(tmp), source, group))
-            jobs.append(pool.submit(reference, source, group))
-        for job in jobs:
-            job.result()
-    count = sum(len(p.cases) for group in groups.values() for p in group)
-    print(f'Reference and native C matched {count} integer inputs.')
-
-
 if __name__ == '__main__':
-    main()
+    check_probes(SOURCE, probes())

@@ -10,6 +10,8 @@ From the repository root, install the [Core toolchain](../../../README.md#try-it
 
 The suite builds its tools and runs linked calls, the generated corpus and the read-only and writable foreign-view fixtures. `make test-core-differential` selects the same clients. Set `CC` to choose a compiler. On success the corpus prints the input count and one observation count for each of the three execution paths.
 
+For a change to linked calls, select the [admission checks](../linked_calls/admission.py), [private banks](../linked_calls/banks.py), [C exports](../linked_calls/exports.py) or [FIFO services](../linked_calls/services.py) by path. For example, `./dev check differential --match linked_calls/banks.py` exercises allocation denial, launch refusal, mutual tail calls and owner receipts. The same clients are part of `./dev check calls`.
+
 ## Read the three results
 
 | Stage in a failure report | What runs |

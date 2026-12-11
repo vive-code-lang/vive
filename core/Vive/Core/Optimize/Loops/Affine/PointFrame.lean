@@ -64,14 +64,15 @@ theorem Visited.size (past : Visited p policy es start t) : t.size = start.size 
 
 private theorem opaque_refusal (op : Op) :
     writes .opaque op false = some [] ∨ writes .opaque op false = writes .opaque op true := by
-  cases op <;> try first | exact .inl rfl | exact .inr rfl
+  cases op
   case borrow dst source path =>
     cases path with | mk root _ => cases root <;> exact .inr rfl
   case bank bank =>
     cases bank <;> first | exact .inl rfl | exact .inr rfl
   case call =>
     right
-    simp [writes,Frames.callWrites,Frames.opaque,Thunk.get]
+    simp only [writes,Frames.opaque_callWrites]
+  all_goals first | exact .inl rfl | exact .inr rfl
 
 private theorem writes_op {p : CheckedProc} {ok : Bool} (site : p.code[pc]? = some (.step op yes no))
     (read : writes? p (.site pc) = some ds) (away : i ∉ ds) :

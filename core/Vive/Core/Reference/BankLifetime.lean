@@ -6,6 +6,11 @@ import Vive.Core.Reference.BankLifetime.Unsaved.Schedule
 /-!
 # Retained locators and the Core scheduler
 
+The executable checks live under `Vive.Core.Reference.BankLifetime`.
+Import its `Reader` module for `Linked.certify`, `Birth.Plan` for
+`Birth.Supports` or `Unsaved.Analysis` for `Unsaved.BeforeSave`.
+This module collects their scheduler proofs.
+
 VC-006 gives a weak locator meaning through a realm and a current owner.
 `BankLifetime.capture` observes the same physical row that `runBank`
 passes to `System.exec`. `has_iff` recovers the actual slot, token and

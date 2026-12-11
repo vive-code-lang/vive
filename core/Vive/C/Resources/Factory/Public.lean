@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Resources.Factory.Evaluation
-import Vive.C.Scalar.Adapter
+import Vive.C.Scalar.Adapter.Parser
+import Vive.C.Scalar.Adapter.Transfer
 
 namespace Vive.C.Resources.Factory
 open Scalar (Store Adapter Status)

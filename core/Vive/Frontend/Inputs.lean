@@ -29,7 +29,7 @@ structure Inputs where
 /-- Attach the authored file and line to a Core instruction. The
     declaration and its reconstructed lexical commands share this address. -/
 def locatedLine (path : String) (ln : Vive.Source.Line) : Line :=
-  { location := s!"{ln.file.getD path}:{ln.number}", content := ln.content }
+  { location := Vive.Source.lineLocation (some (ln.file.getD path)) ln.number, content := ln.content }
 
 def locatedHeader (path : String) (d : Vive.Source.Declaration) : Line :=
   {locatedLine path d.header with issuedIn := d.issuedIn path}

@@ -138,7 +138,7 @@ private theorem qualified (symbol : String) (bare : Bool) : Ends (Frame.Family.q
       exact fields.span
     resolve Total.After.repeatedEnd, tail, adv
   unfold Frame.Family.qualified
-  resolve indexed
+  resolve indexed, Total.After.referenceFields
 
 private theorem value (bare := false) : Ends (Frame.Family.value bare) := by
   intro base term
@@ -187,7 +187,9 @@ theorem argument_end (bare := false) : Ends (Frame.DeclarationFamily.argument ba
   | none => exact grouped "[" "]" argumentRow bare term s earlier
   | some part =>
     rcases part with ⟨j,w⟩
-    exact ⟨rfl,Nat.le_of_lt (composed found).progress⟩
+    have moved : Span s {s with pos := j} := ⟨rfl,Nat.le_of_lt (composed found).progress⟩
+    have fields := Total.After.referenceFields term w _ (earlier.trans moved)
+    exact Total.Outcome.prepend moved fields
 
 theorem valueSpan_end (bare) : Ends (Frame.DeclarationFamily.valueSpan bare) := by
   intro base term s earlier

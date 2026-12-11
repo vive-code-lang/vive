@@ -50,13 +50,13 @@ structure Traversal (x : PathRead) (p : Frame.Order.Program) (q : CheckedProc) (
   route : Indexed.Residents.Route p q stop leaf copy ty src first rest
   at_ : Coincides copy slot path
 
-private def traverse (x : PathRead) (p : Frame.Order.Program) (q : CheckedProc) (stop slot : Nat) (path : Core.PlacePath) :
+private def traverse (x : PathRead) (sites : Indexed.Sites p q)
+    (stop slot : Nat) (path : Core.PlacePath) :
     Result (Traversal x p q stop slot path) := do
   let ⟨xs,exact_,coords⟩ ← Indexed.resolve p.script x.selectors
   match xs,exact_,coords with
   | [],_,_ => throw "missing first grant subscript"
   | first::rest,labels,coords =>
-    let sites ← Indexed.sites p q
     let base ← Indexed.Residents.origin x p q sites first.value.ready
     let ty := (FieldLoan.owner (Indexed.Views.kind q base.val)).2
     let fields := (rest.getLast?.getD first).fields
@@ -71,8 +71,9 @@ def CarrierOf (scope : PlaceScope) (e : Surface.Expr) (i : NamedInput) (p : Fram
   (lexicalPath? p scope e).isNone = true → Nonempty (Received e i p q stop slot path) ∨
     Nonempty (Opened e i p q stop slot path) ∨ ∃ x : PlaceRead scope e i, Nonempty (Traversal x.toPathRead p q stop slot path)
 
-def source (scope : PlaceScope) (e : Surface.Expr) (i : NamedInput) (grant : Grant) (p : Frame.Order.Program)
-    (q : CheckedProc) (stop slot : Nat) (path : Core.PlacePath) : Result (PLift (CarrierOf scope e i p q stop slot path)) := do
+def source (scope : PlaceScope) (e : Surface.Expr) (i : NamedInput) (grant : Grant)
+    (sites : Indexed.Sites p q) (stop slot : Nat) (path : Core.PlacePath) :
+    Result (PLift (CarrierOf scope e i p q stop slot path)) := do
   if direct : (lexicalPath? p scope e).isNone then
     let literal := literalSource (parent e) grant
     if !literal && (producer? (parent e)).isSome then
@@ -85,7 +86,7 @@ def source (scope : PlaceScope) (e : Surface.Expr) (i : NamedInput) (grant : Gra
       let r ← opened e i p q stop slot path
       return ⟨fun _ => .inr (.inl ⟨r⟩)⟩
     let x ← readPath scope e i grant
-    let ok ← traverse x.toPathRead p q stop slot path
+    let ok ← traverse x.toPathRead sites stop slot path
     return ⟨fun _ => .inr (.inr ⟨x,⟨ok⟩⟩)⟩
   else return ⟨fun no => (direct no).elim⟩
 

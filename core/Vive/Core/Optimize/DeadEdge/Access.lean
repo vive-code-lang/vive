@@ -11,6 +11,7 @@ variable {q : CheckedProc}
 def frames (g : Checked) (q : CheckedProc) := Frames.prepare (CallFrame.bodies g) {} q
 
 private theorem supplied : Frames.Supplied g (frames g q) grant := by
+  unfold frames Frames.prepare
   refine ⟨?_,Frames.authorized⟩
   change InputPlan.Held g {} grant
   constructor <;> simp [InputPlan.Agrees,InputPlan.Retained]

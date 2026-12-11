@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.JoinStep
+import Vive.Core.Reference.Interleaving.SelectStep
 import Vive.Core.Reference.Interleaving.CallStep
 import Vive.Core.Reference.Interleaving.DataStep
 import Vive.Core.Reference.Interleaving.HostStep
@@ -88,27 +90,13 @@ private theorem active (ok : Aligned a) (ran : Scheduler.active p cfg policy a w
 
 private theorem select (ok : Aligned a) (ran : Hosted.select driver p cfg policy admit a (w,h) = .ok (t,v,n)) :
     Widths t := by
-  have stock (ran : Hosted.advance driver p cfg policy a (w,h) = .ok (t,v,n)) : Widths t := by
-    unfold Hosted.advance Except.map at ran
-    split at ran <;> try contradiction
-    rename_i pair _
-    have move := pair.property
-    rw [Except.ok.inj ran] at move
-    cases move with
+  cases Hosted.select_step ran with
+  | refused => exact ok
+  | advanced _ event =>
+    cases event with
     | ordinary took => exact active ok took
     | waiting => exact ok
     | returned => exact ⟨by simpa only [Provider.resume,restoreArgs_size,moveArgs_size] using ok.1,ok.2⟩
-  unfold Hosted.select at ran
-  split at ran
-  · split at ran
-    · unfold Except.map at ran
-      split at ran <;> try contradiction
-      rename_i pair chose
-      obtain ⟨_,_⟩ := pair
-      cases ran
-      exact active ok chose
-    · exact stock ran
-  · exact stock ran
 
 theorem Widths.step (width : Widths t) (ran : Hosted.step driver p cfg policy tick (w,h) t admit = .ok (u,v,n)) :
     Widths u := by
@@ -117,20 +105,11 @@ theorem Widths.step (width : Widths t) (ran : Hosted.step driver p cfg policy ti
   | returned => cases ran; trivial
   | joining a site cut left right il ir =>
     obtain ⟨ok,l,r⟩ := width
-    rw [Hosted.step,Scheduler.visit.eq_def] at ran
-    dsimp only at ran
-    split at ran
-    · cases ran; trivial
-    · cases ran; trivial
-    · obtain ⟨_,_,done⟩ := Result.bind_ok ran
-      cases done
-      exact ⟨by simpa only [restoreArgs_size] using ok.1,ok.2⟩
-    · split at ran
-      all_goals try split at ran
-      all_goals
-        obtain ⟨⟨_,_,_⟩,one,done⟩ := Result.bind_ok ran
-        cases done
-        first | exact ⟨ok,il l one,r⟩ | exact ⟨ok,l,ir r one⟩
+    cases join_step ran with
+    | faultLeft | faultRight => trivial
+    | joined => exact ⟨by simpa only [restoreArgs_size] using ok.1,ok.2⟩
+    | left _ one => exact ⟨ok,il l one,r⟩
+    | right _ one => exact ⟨ok,l,ir r one⟩
 
 theorem Widths.run (width : Widths t) (ran : Hosted.run driver p cfg policy t (w,h) ticks admit = .ok (u,v,n)) :
     Widths u := by

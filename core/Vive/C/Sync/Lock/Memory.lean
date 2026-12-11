@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Sync.Lock.Requests
-import Vive.C.Sync.Shared.Operands
 import Vive.C.Sync.Shared.Admissible
 import Vive.C.Resources.Growth.Cycle
 

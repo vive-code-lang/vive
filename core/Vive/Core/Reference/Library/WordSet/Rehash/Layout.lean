@@ -12,11 +12,11 @@ def layout (d : Bool) (r : Input) (s : Slots) (row cells dir : Value) (i j : UIn
   ⟨pc d,frame d (fun n => s[n]!) (some row) (some r.t.dir.owner) (word (mask r.t.cap)) (word r.t.top.toUInt64)
     (word (r.t.links vacant)) (word r.cap.toUInt64) (some cells) (some dir) (word (mask r.cap))
     (word (dirs r.cap).toUInt64) (word i) (word j),mem⟩
-private theorem render (d : Bool) (r : Input) (t : Table) (row : Image) (i k s m) (src cells dir : Obj)
+private theorem render (d : Bool) (r : Input) (t : Table) (row : Image) (i k s m) (source rows directory : Obj)
     (a b : Number Mark) (n) (saved : Slots) :
     let e := vars r t row i k s m
-    (mid d src cells dir (.word a) (.word b) n).eval (e.withSaved saved)=
-      layout d r saved (e.object src) (e.object cells) (e.object dir) (e.number a) (e.number b) (m n) := by
+    (mid d source rows directory (.word a) (.word b) n).eval (e.withSaved saved)=
+      layout d r saved (e.object source) (e.object rows) (e.object directory) (e.number a) (e.number b) (m n) := by
   cases d <;> simp only [Flow.Site.eval,mid,layout,frame,Env.slots,List.map_toArray,List.map_cons,List.map_nil] <;> rfl
 
 theorem state (x : Cursor d) : scheme.invariant.state (visit x) =

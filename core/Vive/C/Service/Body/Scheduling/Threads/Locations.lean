@@ -32,35 +32,38 @@ def enclosing (address : Path) (owner : Option Path) : Task → Path → Option 
 
 def owner (t : Task) (p : Path) := enclosing [] none t p
 
-def Older (at_ : Path) (owner : Option Path) := ∀ p, owner = some p → p.length < at_.length
+/-- The path to the descendant crosses the right arm of this
+    live parallel scope. -/
+def Encloses (task : Task) (key path : Path) :=
+  ∃ scope l r rest, task.locate key = some (.joined scope l r) ∧
+    scope.parallel ∧ path = key ++ true :: rest
 
-private theorem older {path : Path} (h : Older start par) :
-    Older (start++path) (enclosing start par t path) := by
-  induction path generalizing par start t with
-  | nil => simpa [enclosing] using h
-  | cons b more ih =>
-    have grow : Older (start++[b]) par := by
-      intro p hp
-      have := h p hp
-      simp only [List.length_append,List.length_singleton]
-      omega
-    have fresh : Older (start++[b]) (some start) := by
-      intro p hp
-      cases Option.some.inj hp
-      simp
-    have len : Older (start++b::more) par := by
-      intro p hp
-      have := h p hp
-      simp only [List.length_append,List.length_cons]
-      omega
-    cases t <;> first | exact len | skip
-    rename_i s l r
-    unfold enclosing
-    have parent : Older (start++[b]) (if b && s.parallel then some start else par) := by split <;> assumption
-    simpa only [List.append_assoc,List.singleton_append] using ih (t := if b then r else l) parent
+private theorem enclosing_path {task : Task} {path : Path}
+    (hit : enclosing start par task path = some owner_) :
+    par = some owner_ ∨ ∃ key, owner_ = start ++ key ∧ Encloses task key path := by
+  induction path generalizing task start par with
+  | nil => exact .inl (by simpa [enclosing] using hit)
+  | cons b bs ih =>
+    cases task <;> try exact .inl hit
+    rename_i scope l r
+    unfold enclosing at hit
+    rcases ih hit with outer | ⟨key,equal,h,ll,rr,rest,site,parallel,inside⟩
+    · split at outer
+      · rename_i born
+        obtain ⟨rfl,parallel⟩ := Bool.and_eq_true_iff.mp born
+        exact .inr ⟨[],by simpa using outer.symm,scope,l,r,bs,rfl,parallel,rfl⟩
+      · exact .inl outer
+    · refine .inr ⟨b::key,by simpa only [List.append_assoc,List.singleton_append] using equal,
+        h,ll,rr,rest,site,parallel,by simp [inside]⟩
 
-theorem owner_shorter (h : owner task path = some ancestor) : ancestor.length < path.length :=
-  older (start := []) (par := none) (t := task) (path := path) (by intro p eq; cases eq) ancestor h
+theorem owner_site (hit : owner task path = some key) : Encloses task key path := by
+  rcases enclosing_path hit with bad | ⟨_,rfl,nested⟩
+  · contradiction
+  · exact nested
+
+theorem owner_shorter (h : owner task path = some ancestor) : ancestor.length < path.length := by
+  obtain ⟨_,_,_,_,_,_,rfl⟩ := owner_site h
+  simp
 
 theorem not_self : owner task path ≠ some path := fun h => Nat.lt_irrefl _ (owner_shorter h)
 

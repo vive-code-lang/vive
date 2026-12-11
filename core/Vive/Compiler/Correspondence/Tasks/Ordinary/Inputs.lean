@@ -18,7 +18,8 @@ def localView (row : Homes) (s : Slot) : Option Cell := do
 def enter (q : CheckedProc) (row : Homes) := row ++ q.decl.locals.toArray.map (localView row)
 
 private theorem alias_value (known : Knows v row args) (h : localView row local_ = some x) :
-    (local_.byteSource.bind (initialView args)).map Reference.Value.byteView = some (x.get v) := by
+    initialLocal args local_ = some (x.get v) := by
+  unfold initialLocal
   cases init : local_.byteSource with
   | none => simp [localView,init] at h
   | some from_ =>
@@ -42,9 +43,9 @@ theorem entered (known : Knows v row args) : Knows v (enter q row) (entrySlots q
     exact Partition.entered (known.cell _ _ hit)
   · have ge : args.size ≤ i := Nat.le_of_not_gt hi
     have bound : row.size ≤ i := known.size.symm ▸ ge
-    rw [enter,Array.getElem?_append_right bound,Array.getElem?_map,known.size] at hit
-    rw [entrySlots,Array.getElem?_append_right ge,Array.getElem?_map]
-    cases src : q.decl.locals.toArray[i-args.size]? with
+    rw [enter,Array.getElem?_append_right bound,Array.getElem?_map,known.size,List.getElem?_toArray] at hit
+    rw [entrySlots_local ge]
+    cases src : q.decl.locals[i-args.size]? with
     | none => simp [src] at hit
     | some s =>
       rw [src] at hit

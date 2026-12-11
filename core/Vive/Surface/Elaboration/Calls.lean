@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Identifier.Qualified
 import Vive.Surface.Elaboration.Problem
 
 /-! Private-input discovery and body checking use the same call head. A
@@ -19,10 +20,12 @@ inductive Target where
   | procedure (header : Signature)
   | unknown
 
-def Scope.tag? (s : Scope) (expected : Option Ty) (t : Token) : Option (Ty × Nat) := do
-  let ty ← expected
-  let i ← (s.env.alternatives ty).findIdx? (·.1 == t.tagName)
+private def alternative? (env : TypeEnv) (ty : Ty) (tag : String) : Option (Ty × Nat) := do
+  let i ← (env.alternatives ty).findIdx? (·.1 == tag)
   return (ty,i)
+
+def Scope.tag? (s : Scope) (expected : Option Ty) (t : Token) : Option (Ty × Nat) := do
+  alternative? s.env (← expected) t.tagName
 
 def First (env : TypeEnv) (t : Token) (ty : Ty) (i : Nat) :=
   let alts := env.alternatives ty
@@ -44,6 +47,36 @@ theorem tag_iff (s : Scope) (expected : Option Ty) (t : Token) (ty : Ty) (i : Na
       cases (s.env.alternatives actual).findIdx? (·.1 == t.tagName) <;> simp
     · cases (s.env.alternatives actual).findIdx? (·.1 == t.tagName) <;> simp [eq]
 
+/-- A linked constructor names its canonical sum and keeps the authored
+    qualified spelling. A single-file call still has its lexical owner. -/
+def qualifiedSum? (t : Token) : Option (String × String) :=
+  match t.role with
+  | .sumTag source => some (t.text,Identifier.short source)
+  | .ordinary => Identifier.qualified t.text
+  | _ => none
+
+def qualifiedTag? (env : TypeEnv) (t : Token) : Option (Ty × Nat) := do
+  let (owner,tag) ← qualifiedSum? t
+  alternative? env (.named owner) tag
+
+def Qualified (env : TypeEnv) (t : Token) (ty : Ty) (i : Nat) :=
+  ∃ owner tag, qualifiedSum? t = some (owner,tag) ∧ ty = .named owner ∧ First env (t.toSite.token tag) ty i
+
+theorem qualified_iff (s : Scope) (t : Token) (ty : Ty) (i : Nat) :
+    qualifiedTag? s.env t = some (ty,i) ↔ Qualified s.env t ty i := by
+  cases name : qualifiedSum? t with
+  | none => simp [qualifiedTag?,Qualified,name]
+  | some pair =>
+    obtain ⟨owner,tag⟩ := pair
+    have eq : qualifiedTag? s.env t = s.tag? (some (.named owner)) (t.toSite.token tag) := by
+      rw [qualifiedTag?, name]
+      rfl
+    rw [eq, tag_iff]
+    simp only [Qualified,name,Option.some.injEq,Prod.mk.injEq]
+    constructor
+    · rintro ⟨h,hit⟩; exact ⟨owner,tag,⟨rfl,rfl⟩,h.symm,hit⟩
+    · rintro ⟨_,_,⟨rfl,rfl⟩,h,hit⟩; exact ⟨h.symm,hit⟩
+
 def Scope.numeric (s : Scope) (t : Token) :=
   s.env.converts t || s.binder? == some (s.env.asType t.text)
 
@@ -51,19 +84,21 @@ def Scope.numeric (s : Scope) (t : Token) :=
   let ty := s.env.asType t.text
   if s.env.isRecord ty then .record ty
   else if s.numeric t then .conversion ty
+  else if let some (ty,i) := qualifiedTag? s.env t then .alternative ty i
   else match s.templates[t.text]? with
     | some d => .template d
     | none => match s.signatures[t.text]? with
       | some f => .procedure f
       | none => .unknown
 
-/-- An ordinary name denotes its record, domain, template or procedure,
-    in that priority. A declared type never resolves as a callable. -/
+/-- A name denotes its record, domain, qualified alternative, template
+    or procedure, in that priority. A declared type never resolves as a callable. -/
 def Named (s : Scope) (t : Token) (target : Target) : Prop :=
   let ty := s.env.asType t.text
-  let ordinary := s.env.isRecord ty = false ∧ s.numeric t = false
+  let ordinary := s.env.isRecord ty = false ∧ s.numeric t = false ∧ qualifiedTag? s.env t = none
   match target with
-  | .alternative .. => False
+  | .alternative result i => s.env.isRecord ty = false ∧ s.numeric t = false ∧
+      Qualified s.env t result i
   | .record r => s.env.isRecord ty ∧ ty = r
   | .conversion d => s.env.isRecord ty = false ∧ s.numeric t ∧ ty = d
   | .template d => ordinary ∧ s.templates[t.text]? = some d
@@ -74,8 +109,11 @@ private theorem declared_iff (s : Scope) (t : Token) (target : Target) :
     s.declared t = target ↔ Named s t target := by
   cases rec_ : s.env.isRecord (s.env.asType t.text)
   · cases num : s.numeric t
-    · cases tem : s.templates[t.text]? <;> cases sig : s.signatures[t.text]? <;>
-        cases target <;> simp [Named,Scope.declared,rec_,num,tem,sig]
+    · cases tag : qualifiedTag? s.env t with
+      | some pair => cases pair; cases target <;> simp [Named,Scope.declared,rec_,num,← qualified_iff s t,tag]
+      | none =>
+        cases tem : s.templates[t.text]? <;> cases sig : s.signatures[t.text]? <;>
+          cases target <;> simp [Named,Scope.declared,rec_,num,← qualified_iff s t,tag,tem,sig]
     · cases target <;> simp [Named,Scope.declared,rec_,num]
   · cases target <;> simp [Named,Scope.declared,rec_]
 

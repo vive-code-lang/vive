@@ -4,6 +4,7 @@ import Vive.C.Service.Body.Scheduling.Checker
 import Vive.C.Service.Body.Scheduling.Solo
 import Vive.C.Service.Body.Scheduling.Publishing.Result
 import Vive.C.Service.Body.Scheduling.Shield
+import Vive.C.Service.Execution
 
 /-!
 # Public observations of a checked native schedule

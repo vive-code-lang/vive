@@ -14,24 +14,27 @@ namespace Vive.C.Service.Body.Scheduling.Threads
 def Child (s : State) (owner_ key : Path) :=
   ∃ h, live s key = some h ∧ h.parallel ∧ h.saved.owner = some owner_
 
-theorem Child.descends (ok : alive s) (edge : Child s x y) :
-    x.length < y.length ∧ (live s x).any Lease.parallel := by
-  obtain ⟨h,here,_,parent⟩ := edge
-  obtain ⟨_,active,from_,_⟩ := holds ok here
-  refine ⟨owner_shorter (from_.symm.trans parent),?_⟩
-  simpa [ancestor,parent] using active
+/-- Ownership records an actual enclosing parallel right arm. -/
+theorem Child.origin (edge : Child s x y) : Encloses s.1 x y := by
+  obtain ⟨_,here,_,parent⟩ := edge
+  exact owner_site ((live_origin here).1.symm.trans parent)
+
+theorem Child.descends (edge : Child s x y) : x.length < y.length ∧ (live s x).any Lease.parallel := by
+  obtain ⟨_,_,_,_,found,started,rfl⟩ := edge.origin
+  refine ⟨by simp,?_⟩
+  simpa only [live,atPath,found,Option.map,Option.any] using started
 
 inductive Below (s : State) : Path → Path → Prop
   | step (here : Child s x y) : Below s x y
   | chain (here : Child s x y) (further : Below s y z) : Below s x z
 
-theorem Below.descends (ok : alive s) (edge : Below s x y) : x.length < y.length := by
+theorem Below.descends (edge : Below s x y) : x.length < y.length := by
   induction edge with
-  | step here => exact (here.descends ok).1
-  | chain here _ ih => exact Nat.lt_trans (here.descends ok).1 ih
+  | step here => exact here.descends.1
+  | chain here _ ih => exact Nat.lt_trans here.descends.1 ih
 
-theorem Recorded.acyclic (run : Recorded defs input cfg pick k es s) (p : Path) : ¬Below s p p :=
-  fun loop => Nat.lt_irrefl _ (loop.descends run.live)
+theorem Recorded.acyclic (_run : Recorded defs input cfg pick k es s) (p : Path) : ¬Below s p p :=
+  fun loop => Nat.lt_irrefl _ loop.descends
 
 def pending (es : List Event) (p : Path) := ∀ e ∈ es, retired (e.use p) = none ∧ e.action.fatal = false
 
@@ -63,8 +66,7 @@ theorem Ledger.retains (log : Ledger p s es t) (active : s.map Entry.lease = som
 
 theorem History.borrowed (log : History defs s es t) (active : live s p = some h) (wait : pending es p) :
     live t p = some h ∧ ∀ i ∈ h.saved.cells, s.2.life[i]? = t.2.life[i]? := by
-  have alive_ : alive s := by cases log <;> first | assumption | apply Follows.before <;> assumption
   have held := (log.path p).retains active wait
-  exact ⟨held,fun _ => preserved alive_ log.stays active held⟩
+  exact ⟨held,fun _ => preserved active held⟩
 
 end Vive.C.Service.Body.Scheduling.Threads

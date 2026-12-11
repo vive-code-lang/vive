@@ -158,6 +158,9 @@ The reply in `applied.json` has `status: applied` and proof coverage for both pr
 | `move_to` | A different loaded file. May accompany `body`. The editor makes inherited logical arithmetic explicit when moving the definition. |
 | `delete: true` | Remove the definition. The proposed program must still supply configured package targets. |
 
+For `fn count x:word -> n:word, flags:word=u8.max => x`, set `body` to
+`=> x + 1` to change the first result. The default for `flags` remains 255.
+
 To test the current program, preview a plan with an empty `edits` object and your `checks`. Include the saved inspection as a second file if the tests depend on specific revisions. When no files change, the editor runs the checks on the current admitted program.
 
 The plan addresses declarations in loaded files. Make import or manifest changes through ordinary source editing before inspecting the resulting program.

@@ -148,7 +148,8 @@ def inputInitializer (ts : Array Token) (i : Nat) :=
 
 def bodyMarker (ts : Array Token) (i : Nat) (word : String) (results inputs : Bool) :=
   word == "=>" || (word == "=" &&
-    if inputs then !inputInitializer ts i else !results || afterDefault? ts i != some "!")
+    if inputs then !inputInitializer ts i
+    else !results || !(afterDefault? ts i).any (("!" :: bodyMarkers).contains ·))
 
 /-- Only a marker outside a parenthesized group or subscript can
     introduce an inline body or bind a foreign declaration. -/

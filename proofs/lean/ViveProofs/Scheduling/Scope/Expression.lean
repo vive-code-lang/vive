@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Scope.Observation
-import ViveProofs.Effects.Generation.Flow
+import ViveProofs.Effects.Generation.Relations
 
 namespace ViveProofs.Scheduling.Scope
 open Vive.Surface
@@ -12,7 +12,7 @@ open Effects.Generation (Relates)
     type. The lexical observations and their identities are projected
     independently of the unification store. -/
 structure Context where
-  locals : Std.HashMap String Local
+  locals : ScopedBindings Local
   pending : Std.HashSet String
   inside : Nat
   taskDepth : Nat

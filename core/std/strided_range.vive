@@ -28,7 +28,7 @@ fn byte_rows_envelope width count stride -> first span
 
 # Number of width-byte slots containing one or more starts in a run.
 # A large step never repeats a slot. A smaller step skips none.
-fn affine_slot_count origin count stride width -> :word
+fn affine_slot_count origin count stride width -> word
   if !count return 0
   guard width
   MeasureAxis 0 count stride back travel ..

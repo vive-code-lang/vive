@@ -38,7 +38,7 @@ theorem Encoded.entry (input : Encoded shape args 0) (size : args.size = q.decl.
   by_cases bound : i < q.decl.slots.length <;> simp [initial,Array.getElem?_ofFn,bound] at found
   obtain ⟨inside,rfl⟩ := found
   have h := input.atWord inside
-  simpa [entrySlots,Array.getElem?_append_left (show i < args.size by omega),Atom.get] using h
+  simpa [entrySlots_arg (show i < args.size by omega),Atom.get] using h
 
 structure Schema where
   inputs : Shape

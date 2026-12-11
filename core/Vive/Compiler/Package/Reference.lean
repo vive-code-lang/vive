@@ -21,12 +21,15 @@ def entryRanges (clients : List (String × Json)) (rules : List CallContract) : 
 
 /-- Package inputs arrive as raw carriers. The logical interface
     supplies the entry ranges before the worker is invoked. -/
-def runReference (p : Checked) (root : String) (inputs : List String) (ranges : List WordContract)
-    (fuel := 100000) : Result Lean.Json := do
-  let abi ← HostCall.prepare p root inputs
+def runPrepared (p : Checked) (root : String) (abi : HostCall) (ranges : List WordContract)
+    (fuel : Nat) : Result Lean.Json := do
   let words := abi.arguments.toArray.map (·.word?)
   if ranges.any (!·.accepts words) then return abi.refused
   abi.reference p root fuel
+
+def runReference (p : Checked) (root : String) (inputs : List String) (ranges : List WordContract)
+    (fuel := 100000) : Result Lean.Json := do
+  runPrepared p root (← HostCall.prepare p root inputs) ranges fuel
 
 abbrev BytePayloads := Std.HashMap String (Array UInt8)
 

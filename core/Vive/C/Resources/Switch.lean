@@ -25,8 +25,7 @@ structure Arm where
 def callField (ts : Tokens) : Option (FieldCall × Tokens) := do
   let (invoke,rest) ← Destructors.call ts
   let ⟨.field (.deref (.name p)) label,true⟩ := invoke.arg | none
-  let i ← (label.drop 1).toNat?
-  guard (memberName i = label)
+  let i ← memberIndex? label
   return (⟨p,i,invoke.target⟩,rest)
 
 private def branches : Nat → Tokens → Option (List Arm × Tokens)

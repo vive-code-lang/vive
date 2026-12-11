@@ -30,11 +30,13 @@ private abbrev unchanged : Edge :=
 def edges (len : Nat) (inputs : Frames) (ins : Instr) : List (Nat × Edge) :=
   ins.mapEdges unchanged fun ok op => .ofOp len inputs op ok
 
+@[inline] private def pending (len : Nat) (inputs : Frames) (ok : Bool) (op : Op) : Thunk Edge :=
+  Thunk.mk fun _ => ⟨Elision.writes inputs op ok,Thunk.pure (Rule.instruction len op ok)⟩
+
 /-- Search tries reductions first. Delay each predecessor's frame
     effects and rules together until its first use. -/
 @[inline] def pendingEdges (len : Nat) (inputs : Frames) (ins : Instr) : List (Nat × Thunk Edge) :=
-  ins.mapEdges (Thunk.pure unchanged) fun ok op =>
-    Thunk.mk fun _ => ⟨Elision.writes inputs op ok,Thunk.pure (Rule.instruction len op ok)⟩
+  ins.mapEdges (Thunk.pure unchanged) (pending len inputs)
 
 theorem pendingEdges_eq (len : Nat) (inputs : Frames) (ins : Instr) :
     (pendingEdges len inputs ins).map (fun (dst,e) => (dst,e.get)) = edges len inputs ins := by
@@ -57,11 +59,28 @@ private theorem sameBounds_eq (h : sameBounds op) :
   unfold sameBounds at h
   split at h <;> first | contradiction | rfl
 
-@[inline] def searchEdges (len : Nat) (inputs : Frames) (ins : Instr) :=
+def searchEdges (len : Nat) (inputs : Frames) (ins : Instr) :=
   coalesceEdges (pendingEdges len inputs ins) fun _ _ =>
     match ins with
     | .step op .. => sameBounds op
     | _ => false
+
+@[inline] private def directEdges (len : Nat) (inputs : Frames) (ins : Instr) : List (Nat × Thunk Edge) :=
+  match ins with
+  | .step op y n =>
+    (y,pending len inputs true op) ::
+      if y == n && sameBounds op then [] else [(n,pending len inputs false op)]
+  | _ => pendingEdges len inputs ins
+
+/-- Avoid allocating the delayed effect of an identical exit. -/
+@[csimp] private theorem searchEdges_eq : searchEdges = directEdges := by
+  funext len inputs ins
+  cases ins with
+  | step op y n =>
+    simp only [directEdges,searchEdges,coalesceEdges,pendingEdges,Instr.mapEdges,
+      IR.Instruction.mapEdges]
+    split <;> rfl
+  | _ => rfl
 
 theorem mem_searchEdges : edge ∈ (searchEdges len inputs ins).map (fun (dst,e) => (dst,e.get)) ↔
     edge ∈ edges len inputs ins := by

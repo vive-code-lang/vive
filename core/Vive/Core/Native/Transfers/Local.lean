@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Instructions
 import Vive.Core.Native.Transfers.Return
+import Vive.Core.Reference.Machine
 
 /-! Vacant places have no observable value. Native storage need not
     clear them. The host supplies the interpretation of C lvalues. -/

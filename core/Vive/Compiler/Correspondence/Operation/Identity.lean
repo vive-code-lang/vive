@@ -90,7 +90,7 @@ theorem Certificate.identity (cert : Certificate c p q) (kept : cert.retains)
   obtain ⟨rest,taken,allowed⟩ := cert.follows arity seen
   have hold : (Atom.input (rootPosition c.frame)).value ⟨entrySlots q args,calls⟩ = some v := by
     simp only [Atom.value]
-    rw [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_left (present live),←CallInventory.value_eq_join,live]
+    rw [entrySlots_value (present live),live]
   exact ⟨rest,taken,allowed,taken.carries kept hold rfl seen.retainsInputs allowed⟩
 
 theorem Certificate.originalRoot (cert : Certificate c p q) (kept : cert.retains)

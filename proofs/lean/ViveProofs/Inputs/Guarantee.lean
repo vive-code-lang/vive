@@ -19,7 +19,7 @@ variable {g : Checked} {q : CheckedProc} {n : String} {i : Nat} {args : Slots}
 
 private theorem initial (ok : Guarantee g n q i) (arity : q.decl.args.length = args.size) :
     (entrySlots q args)[i]? = args[i]? := by
-  rw [entrySlots,Array.getElem?_append_left (arity ▸ ok.bound)]
+  rw [entrySlots_arg (arity ▸ ok.bound)]
 
 theorem Guarantee.returned (ok : Guarantee g n q i) (arity : q.decl.args.length = args.size) (provided : Supplies g o (n,i))
     (run : Provider.Execution g policy o (Machine.frame q args) [] m state (.returned tag out) mem final) :
