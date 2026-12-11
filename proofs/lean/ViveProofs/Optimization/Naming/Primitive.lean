@@ -1,30 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Optimization.Naming.Fixed
-import Vive.Core.Typing.Traversal
+import ViveProofs.Optimization.Naming.Roles
 import Vive.Core.IR.Traversal
 
 /-! An untouched home appears only in non-writing roles at a primitive instruction. -/
 namespace ViveProofs.Optimization.Naming
 open Vive.Core SSA SSA.Builder
-def Primitive : Vive.Core.Op → Prop
-  | .call .. | .bank .cleanup => False
-  | _ => True
-
-def Changes : IR.Role → Prop
-  | .write | .take | .clear | .update => True
-  | _ => False
-
-def Local (xs : List (IR.Role × Nat)) := ∀ j, (.actual,j) ∉ xs
-
-set_option maxHeartbeats 1200000 in
-theorem Primitive.local_ (op : Vive.Core.Op) (h : Primitive op) : Local (Typing.operands op).1 := by
-  intro j
-  cases op <;> try contradiction
-  case' destination arg | object arg | host arg | protocol arg | bank arg | scalar _ arg => cases arg
-  case' caseOf _ _ _ b | returnOctets _ _ b => cases b
-  case' openWindow w => obtain ⟨a,b,c,d,s⟩ := w; cases s
-  all_goals simp [Typing.Traversal.operands_eq,Operation.traverse,ScalarOp.traverse,Option.mapM,StateT.run_bind,StateT.run_pure,
-    Typing.Traversal.recordSlot_run,Typing.Traversal.recordArg_run,Typing.Traversal.slots_run,Typing.Traversal.args_run] <;> split <;> simp
 
 private theorem local_tail (h : Local (p::xs)) : Local xs := fun j mem => h j (List.mem_cons_of_mem _ mem)
 
