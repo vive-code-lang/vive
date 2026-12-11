@@ -50,7 +50,7 @@ structure Builder where
   {b with slots := b.slots.push s, positions := b.positions.push s}
 
 def Builder.index (b : Builder) (name : String) : Result Nat :=
-  b.positions.val[name]?.elim (.error s!"unknown slot '{name}'") .ok
+  requireSlot name b.positions.val[name]?
 
 /-- Bind the child slots of an opened product, reusing prior exposures. -/
 def Builder.expose (b : Builder) (records : List Record) (d : Proc) (root : Nat) :
