@@ -125,24 +125,24 @@ private def providerIndex (s : Callables) (names : List ProviderAlias) : Provide
   return index
 
 private def providerNames (s : Callables) (method : String) (receiver : Core.Ty) : List ProviderAlias :=
-  s.memberNames fun members =>
-    let group := members.providers.getD method {}
-    match group.index? with
-    | none => group.names
-    | some delayed =>
-      let index := delayed.get
-      let typed := (index.exacts.getD receiver []).merge (index.heads.getD receiver.headHash []) (·.1 ≥ ·.1)
-      (typed.merge index.anyType (·.1 ≥ ·.1)).map Prod.snd
+  s.memberNames fun members => Id.run do
+    let names := members.providers.getD method []
+    unless names matches _ :: _ :: _ do return names
+    let some delayed := members.indexes.get[method]? | return names
+    let index := delayed.get
+    let typed := (index.exacts.getD receiver []).merge (index.heads.getD receiver.headHash []) (·.1 ≥ ·.1)
+    return (typed.merge index.anyType (·.1 ≥ ·.1)).map Prod.snd
 
-/-- One lazy index per overloaded method, shared by procedures in the same file. -/
+/-- A file that uses no overloaded method can share the imported aliases
+    without traversing every group. Prepare each receiver index on demand. -/
 def indexProviders (s : Callables) : Callables :=
   let scope (members : MemberNames) :=
-    members.providers.fold (fun (out : MemberNames) method group =>
-      let names := group.names
-      if names matches _ :: _ :: _ then
-        let index := Thunk.mk fun _ => s.providerIndex names
-        {out with providers := out.providers.insert method {names, index? := some index}}
-      else out) members
+    let groups := members.providers
+    let indexes := Thunk.mk fun _ =>
+      groups.fold (fun (out : Std.HashMap String (Thunk ProviderIndex)) method names =>
+        if names matches _ :: _ :: _ then out.insert method (Thunk.mk fun _ => s.providerIndex names)
+        else out) {}
+    {members with indexes}
   {s with members := scope s.members,
           package := s.package.map fun p => {p with members := p.members.map scope} }
 

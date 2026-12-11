@@ -27,18 +27,16 @@ structure ProviderIndex where
   heads : Std.HashMap UInt64 (List (Nat × ProviderAlias)) := {}
   anyType : List (Nat × ProviderAlias) := []
 
-structure MethodGroup where
-  names : List ProviderAlias := []
-  index? : Option (Thunk ProviderIndex) := none
-
 structure MemberNames where
   protocols : Std.HashMap String (List InterfaceAlias) := {}
-  providers : Std.HashMap String MethodGroup := {}
-  deriving Inhabited
+  providers : Std.HashMap String (List ProviderAlias) := {}
+  indexes : Thunk (Std.HashMap String (Thunk ProviderIndex)) := Thunk.pure {}
+
+instance : Inhabited MemberNames := ⟨{}⟩
 
 def MemberNames.addProvider (ns : MemberNames) (method name origin : String) : MemberNames :=
-  let names := (ns.providers.getD method {}).names
-  {ns with providers := ns.providers.insert method {names := ⟨name,origin⟩ :: names}}
+  let names := ns.providers.getD method []
+  {protocols := ns.protocols, providers := ns.providers.insert method (⟨name,origin⟩ :: names)}
 
 def MemberNames.add (ns : MemberNames) (name : String) (c : Callable) : MemberNames := Id.run do
   if let some method := c.frame.providerMethod? then
@@ -53,8 +51,7 @@ def MemberNames.add (ns : MemberNames) (name : String) (c : Callable) : MemberNa
     only after the lexical scope is complete. -/
 def MemberNames.withLocals (shared own : MemberNames) : MemberNames :=
   let protocols := own.protocols.fold (fun m k names => m.insert k (names ++ m.getD k [])) shared.protocols
-  let providers := own.providers.fold (fun m k group =>
-    m.insert k {names := group.names ++ (m.getD k {}).names}) shared.providers
+  let providers := own.providers.fold (fun m k names => m.insert k (names ++ m.getD k [])) shared.providers
   {protocols,providers}
 
 /-- Scope updates share the package lookups. A function field
