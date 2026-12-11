@@ -13,13 +13,13 @@ def interface():
             formal('h',{'kind':'nominal','name':'H','arguments':[]},(True,False,False)),
             formal('error',{'kind':'word'},(False,False,True))])])
 
-def bind(data, parameters=('take h:H',)):
+def bind(data, parameters=('take h:H',), result='Result[Done,Code]'):
     source = f"""module bindings;
 domain Code=0..63;
 domain Done=0..0;
 resource H using discard;
 discard(take h:H)->Result[Done,Code];
-finish({','.join(parameters)})->Result[Done,Code];
+finish({','.join(parameters)})->{result};
 pub run()->Done{{return 0;}}
 """
     # A distinct stable finalizer keeps the physical finish frame under test
@@ -46,10 +46,27 @@ class OwnerBindings(unittest.TestCase):
         self.assertEqual([(f['name'], f['type'], f['entry'], f['ok'], f['err']) for f in p['formals']],
                          [('h', 'H', True, False, False), ('error', 'word', False, False, True)])
 
-    def test_both_exits_must_consume(self):
-        for exit in ('ok','err'):
-            data=interface();data['procedures'][0]['formals'][0][exit]=True
-            with self.subTest(exit=exit),self.assertRaises(Diagnostic):bind(data)
+    def test_surviving_take_needs_a_field_on_that_exit(self):
+        for tag in ('Ok', 'Err'):
+            data = interface()
+            formals = data['procedures'][0]['formals']
+            formals[0][tag.lower()] = True
+            args = ('take ticket:H',)
+            with self.subTest(tag=tag):
+                with self.assertRaisesRegex(Diagnostic, f"{tag} .*taken input 'h'"):
+                    bind(data, args)
+                if tag == 'Err':
+                    # Return the handle in place of the error word.
+                    formals.pop()
+                result = 'Result[H,Code]' if tag == 'Ok' else 'Result[Done,H]'
+                plan = bind(data, args, result)
+                self.assertEqual(plan[tag.lower()]['outputs'], plan['inputs'])
+
+    def test_retained_edit_cannot_supply_a_fresh_owner(self):
+        data = interface()
+        data['procedures'][0]['formals'][0].update(ok=True, err=True)
+        with self.assertRaisesRegex(Diagnostic, "Ok needs an owner.*H"):
+            bind(data, ('edit ticket:H',), 'Result[H,Code]')
 
     def test_wrong_nominal_or_loan_cannot_bind(self):
         for field,value in [('ty',{'kind':'nominal','name':'Other','arguments':[]}),('loanFrom','error'),('loanFromAny',['a','b']),('pairedFrom',['a','b'])]:
