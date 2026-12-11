@@ -18,19 +18,16 @@ variable {lib : Installed text} {e : Runtime.Choices} {h k : Host}
 variable {f : Ref p}
 variable {s : Scenario} {old : Value} {j : Shared.External} {w : World} {cfg : Options}
 
-def frame (full expected : Slots) := full.toList.take expected.size = expected.toList
-
 private theorem output {v : Head p} {t : Thread} (yes : result r d v) (at_ : v.at (world (x.withMem mem)) t) :
-    ∃ xs bs, t = .returned (.returned d.ok xs) noGrants bs ∧ frame xs (slots x r d.ok) := by
+    ∃ xs bs, t = .returned (.returned d.ok xs) noGrants bs ∧ Prefix (slots x r d.ok) xs := by
   cases v
   · contradiction
   · rename_i ok cs
     obtain ⟨rfl,eq⟩ := of_decide_eq_true yes
     obtain ⟨bs,rfl⟩ := at_
     refine ⟨_,bs,rfl,?_⟩
-    unfold frame slots
     rw [cells]
-    simp only [Env.slots,Array.size_map,Array.toList_map,←List.map_take,eq]
+    exact (world x).prefix eq
 
 def Receipt (q : Core.CheckedProc) (x : Sample) (s : Scenario) (retries : Nat) (lib : Installed text)
     (e : Services) (p : Core.Checked) (cfg : Options) (banks : Array System.Row) (admit : Permit) (clk : Clock) (w : World) (h : Host)
@@ -39,7 +36,7 @@ def Receipt (q : Core.CheckedProc) (x : Sample) (s : Scenario) (retries : Nat) (
   ∃ n xs bs v k,
     Hosted.run (driver lib e) p cfg x.policy (entry q x s.role banks) (w,h) (span clk 0 n) admit =
       .ok (.returned (.returned s.decision.ok xs) noGrants bs,v,k) ∧
-    frame xs (slots x s.role s.decision.ok) ∧ v.memory = finalMem x.policy x.mem s.role s.decision ∧
+    Prefix (slots x s.role s.decision.ok) xs ∧ v.memory = finalMem x.policy x.mem s.role s.decision ∧
     k.heap = table ∧ journal k = journal h ++ commands.filterMap (note x) ∧ k.words = h.words ∧
     Stream lib e x ⟨x.mem,h⟩ commands ⟨v.memory,k⟩
 
