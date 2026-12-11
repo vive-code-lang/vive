@@ -60,65 +60,87 @@ private def arm (s : Source) (input : Checked) (origin target : String) : Result
   if leaf.decl.nativeLeaf.isNone then return (n,ts)
   return ((← providerArm input origin leaf).val,ts)
 
-/-- The continuation of the right worker depends on the left outcome.
-    A launch refusal has a fifth destination and calls neither worker. -/
-private def parallel (s : Source) (input : Checked) (d : Proc) (line : Core.Line) (words : List String) : Result Proc := do
+/-- The right worker has distinct continuations for the two outcomes
+    of the left. A launch refusal goes directly to the fifth label. -/
+private structure Join where
+  left : String
+  leftArgs : List String
+  right : String
+  rightArgs : List String
+  yes : Check.Continuation
+  no : Check.Continuation
+  unstarted : String
+
+private def Join.read (words : List String) : Result Join := do
   let (left,rest) ← Vive.Source.splitClause "|" words
   let (right,exits) ← Vive.Source.splitClause "->" rest
   let [yy,yn,ny,nn,unstarted] := exits | throw "missing join outcomes"
   let l::xs := left | throw "missing left worker"
   let r::ys := right | throw "missing right worker"
-  let (d,a) := Vive.Frontend.parallelInputs d [] xs line
-  let (d,b) := Vive.Frontend.parallelInputs d xs ys line
-  let left ← arm s input d.origin l
-  let right ← arm s input d.origin r
+  return ⟨l,xs,r,ys,.branch yy yn,.branch ny nn,unstarted⟩
+
+private def parallel (s : Source) (input : Checked) (d : Proc) (line : Core.Line) (words : List String) : Result Proc := do
+  let j ← Join.read words
+  let (d,a) := Vive.Frontend.parallelInputs d [] j.leftArgs line
+  let (d,b) := Vive.Frontend.parallelInputs d j.leftArgs j.rightArgs line
+  let left ← arm s input d.origin j.left
+  let right ← arm s input d.origin j.right
   let start := d.body.size
   let worker := fun (i : Nat) => s!"(worker {start+i})"
   let labels := (List.range' 1 3).map fun i => (worker i,start+i)
-  let gate := {line with content := ["parallel dispatch","->",worker 1,unstarted]}
+  let gate := {line with content := ["parallel dispatch","->",worker 1,j.unstarted]}
   let d := {d with labels := labels ++ d.labels, body := d.body.push gate}
   let d ← appendResolved d line left (a ++ ["->",worker 2,worker 3])
-  let d ← appendResolved d line right (b ++ ["->",yy,yn])
-  appendResolved d line right (b ++ ["->",ny,nn])
+  let d ← appendResolved d line right (b ++ j.yes.words)
+  appendResolved d line right (b ++ j.no.words)
+
+private def emit (d : Proc) (line : Core.Line) : Proc :=
+  {d with body := d.body.push line}
+
+private def appendStatement (s : Source) (input : Checked) (d : Proc) (location : String)
+    (words : List String) : Result Proc := do
+  let op :: args := words | return d
+  let raw : Core.Line := {location,content := .text words}
+  match op with
+  | "tabulate" =>
+    let (width,size) ← match args with
+      | [size] => pure (none,size)
+      | [storage,size] => do pure (some (← Core.tableWidth storage),size)
+      | _ => return emit d raw
+    let some count := size.toNat? | throw "invalid table extent"
+    return {d with tabulate := some {width,count,sourceName := d.name,location}}
+  | "match" =>
+    let value :: arms := args | return emit d raw
+    Syntax.Variants.matchValue input.records d raw value arms
+  | "parallel" => parallel s input d raw args
+  | "tail" =>
+    let yes := s!"(tail {d.body.size} ok)"
+    let no := s!"(tail {d.body.size} err)"
+    let d ← appendCall s d {raw with tailCall := true} (args ++ ["->",yes,no])
+    return {d with labels := (yes,d.body.size) :: (no,d.body.size+1) :: d.labels,
+                   body := d.body ++ #[{raw with content := ["return","ok"]},{raw with content := ["return","err"]}]}
+  | "call" => appendCall s d raw args
+  | "call.isolated" => appendCall s d {raw with isolatedCall := true} args
+  | _ =>
+    if ["split.call","ranges.call","edit.call"].contains op then
+      let target :: actuals := args | return emit d raw
+      let (name,types) ← s.invocation target
+      return emit d {raw with content := .text (op :: name :: actuals),resolvedCall := some types}
+    if (Vive.Source.LayoutQuery.fromOp? op).isSome then
+      let _ :: spelling :: _ := args | throw "missing layout type"
+      let types ← s.typeArguments [s.types.resolve spelling]
+      return emit d {raw with resolvedCall := some types}
+    if op.startsWith "call.permit[" then
+      let limit ← Syntax.callLimit d op (args.drop 1)
+      appendCall s d {raw with effectLimit := some limit} args
+    else return emit d raw
 
 private def appendLine (s : Source) (input : Checked) (d : Proc) (line : Vive.Source.Line) : Result Proc := do
   let line := Frontend.locatedLine d.origin line
   let line ← ByteFields.resolveLine s.byteFields (FieldProjection.recordReceiver d) line
   let (label,words) := Vive.Source.statement line.words
   let d := label.elim d fun n => {d with labels := (n,d.body.size) :: d.labels}
-  let raw : Core.Line := {location := line.location,content := .text words}
-  match words with
-  | [] => return d
-  | ["tabulate",size] =>
-    let some count := size.toNat? | throw "invalid table extent"
-    return {d with tabulate := some {width := none,count,sourceName := d.name,location := line.location}}
-  | ["tabulate",storage,size] =>
-    let width ← Core.tableWidth storage
-    let some count := size.toNat? | throw "invalid table extent"
-    return {d with tabulate := some {width,count,sourceName := d.name,location := line.location}}
-  | "match" :: value :: arms => Syntax.Variants.matchValue input.records d raw value arms
-  | "parallel" :: arms => parallel s input d raw arms
-  | "tail" :: args =>
-    let yes := s!"(tail {d.body.size} ok)"
-    let no := s!"(tail {d.body.size} err)"
-    let d ← appendCall s d {raw with tailCall := true} (args ++ ["->",yes,no])
-    return {d with labels := (yes,d.body.size) :: (no,d.body.size+1) :: d.labels,
-                   body := d.body ++ #[{raw with content := ["return","ok"]},{raw with content := ["return","err"]}]}
-  | "split.call" :: target :: args | "ranges.call" :: target :: args | "edit.call" :: target :: args =>
-    let (name,types) ← s.invocation target
-    let line := {raw with content := .text (words.head! :: name :: args),resolvedCall := some types}
-    return {d with body := d.body.push line}
-  | "call" :: args => appendCall s d raw args
-  | "call.isolated" :: args => appendCall s d {raw with isolatedCall := true} args
-  | op :: args =>
-    if (Vive.Source.LayoutQuery.fromOp? op).isSome then
-      let _ :: spelling :: _ := args | throw "missing layout type"
-      let types ← s.typeArguments [s.types.resolve spelling]
-      return {d with body := d.body.push {raw with resolvedCall := some types}}
-    if op.startsWith "call.permit[" then
-      let limit ← Syntax.callLimit d op (args.drop 1)
-      appendCall s d {raw with effectLimit := some limit} args
-    else return {d with body := d.body.push raw}
+  appendStatement s input d line.location words
 
 private def markAt (start : Bool) (i : Nat) := s!"(expression {start} {i})"
 
