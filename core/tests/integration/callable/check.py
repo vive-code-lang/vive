@@ -58,6 +58,9 @@ def closures(work):
 
 
 def implementations(work):
+    for worker, promised in [("payload", True), ("special", True), ("helper", False)]:
+        report = subprocess.check_output([BIN / "vive", "inspect", HERE / "promises.vive", worker, "0"])
+        assert json.loads(report)["effects"]["deadlockFree"] is promised, worker
     generic = HERE / "generic.vive"
     compare(work, generic, "exercise", [((0,), 0), ((42,), 42)])
     reject(work, generic.read_text().replace("type Item = T;", "type Item = word;"),

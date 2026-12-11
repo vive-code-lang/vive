@@ -15,6 +15,7 @@ import ViveProofs.CoreSyntax.Linked.LibraryOrigin
 import ViveProofs.CoreSyntax.Layouts.Cuts
 import ViveProofs.CoreSyntax.Protocol.Cut
 import ViveProofs.CoreSyntax.Linked.FileWorker
+import ViveProofs.CoreSyntax.Policy.Inheritance
 import ViveProofs.CoreSyntax.Policy.Origin.Original
 import ViveProofs.CoreSyntax.Policy.Transport.Payload
 import ViveProofs.CoreSyntax.Policy.Binding.Compiler

@@ -1,5 +1,6 @@
 import Vive.Core.IR.Program
 import Vive.Core.Methods.Diagnostic
+import Vive.Core.Methods.Promises
 import Vive.Core.Requirements.Predicate
 import Vive.Core.Check.SlotType
 import Vive.Core.SourceScope
@@ -135,23 +136,5 @@ def link (p : Program) (scope : ProcedureScope) (imported : MethodTable := []) :
     table := (name, implementations) :: table.filter (fun row => row.1 != name)
   unless table.isEmpty do checkGroups scope table
   return table
-
-/-- A promised method applies to each implementation, including generated
-    closures and receivers that are specialized after the binding is linked. -/
-def inheritPromises (p : Checked) : Checked := Id.run do
-  if p.methods.isEmpty then return p
-  let mut todo := p.procs.filterMap fun q => if q.decl.deadlockFree then some q.decl.name else none
-  if todo.isEmpty then return p
-  let mut promised := Std.HashSet.ofList todo
-  repeat
-    let name :: rest := todo | break
-    todo := rest
-    let some b := p.methods.lookup name | continue
-    for target in b.implementations do
-      unless promised.contains target do
-        promised := promised.insert target
-        todo := target :: todo
-  return {p with procs := p.procs.map fun q =>
-    if promised.contains q.decl.name then {q with decl := {q.decl with deadlockFree := true}} else q}
 
 end Vive.Core.Methods
