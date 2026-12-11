@@ -707,7 +707,23 @@ and replaces the same slot still needs its incoming value.
 
 The planner shares the backing table across pairs of views and
 consecutive candidates that request the same slots in the same order.
-Each candidate checks separation at its own entry.
+Each candidate checks separation at its own entry. For a proposed change
+of order, the [schedule](../Vive/Core/Optimize/Loops/Affine/Schedule.lean)
+constructs an integer conflict system for each pair of accesses to the
+same view that includes a write. The
+[solver](../Vive/Core/Optimize/Loops/Affine/Solver.lean) must prove each
+system empty. It first eliminates coordinates in source order. If that
+fails, it starts again from the same integer inequalities and chooses
+the coordinate with the fewest pairs of positive and negative
+coefficients. A one-sided coordinate needs no combinations. If both
+attempts fail, the report gives the first refusal. The renderer consumes
+the plan without importing the elimination algorithm.
+
+The [point checker](../Vive/Core/Optimize/Loops/Affine/Point.lean)
+builds each stage’s instruction sequence once. It collects the changed
+slots, then replays the sequence to check that every address has a
+matching guard. It treats calls as opaque. Under that rule, the
+[success footprint covers both exits](../Vive/Core/Optimize/Loops/Affine/PointFrame.lean).
 
 For a dynamic split, the best scalar alternative may already express
 each unresolved access as a complete cell at the loop counter. The
@@ -1449,8 +1465,10 @@ value through an argument or if another final value cannot be recovered.
 successful byte borrow attached to its allocation. A nested window adds
 its start to its parent’s offset. A row selected by a signed pitch
 keeps its width, but its offset can vary. This matters when rows
-overlap. The generated code checks separation unless the known ranges
-or the caller’s loans already establish it.
+overlap. The [separation query](../Vive/Core/Optimize/Loops/Backing/Descriptor.lean)
+uses the known ranges and the caller’s loans. The table retains the
+slot types used by the analysis, with a proof that they match the
+checked declaration. Unresolved byte views need a runtime check.
 
 For a counted byte append, the compiler first checks capacity and separation from
 the source. It can skip the separation test for a fresh allocation.
