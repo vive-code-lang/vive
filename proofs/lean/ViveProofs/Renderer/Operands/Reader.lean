@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Operands.Syntax
-import ViveProofs.Text.Suffix
 
 /-! Local equations of the scalar C expression reader used
     when composing generated operands and guard expressions. -/
@@ -64,8 +63,11 @@ private theorem simple (valid : Valid name_) (free : scope.tables.lookup name_ =
     (scalar : scope.product ≠ some name_) :
     primary scope (.name name_ :: ts) = fields (.load (Vive.C.Scalar.Parser.lookup scope name_)) ts := by
   have bad := (identifier_iff.mp valid.ok).2.1
+  have ordinary : macroType? name_ = none := by
+    unfold macroType?
+    split <;> first | rfl | exact (bad (by decide)).elim
   rw [primary]
-  · simp [valid.ok,guard,free,scalar]
+  · simp [ordinary,valid.ok,guard,free,scalar]
   all_goals intros; subst name_; exact bad (by decide)
 
 theorem bare (after : Standalone ts) :
@@ -109,35 +111,13 @@ theorem cast (ty_ : CType.parse? spelling = some ty) (inner : head (.count n) sc
   rw [Fuel.count,head,ty_,inner]
   rfl
 
-private theorem constant_no_helper (name : String) (literal : name = "UINT32_C" ∨ name = "UINT64_C" ∨ name = "INT64_C") :
-    Vive.C.Scalar.WordHelper.Kind.parse? name = none := by
-  have suffix (s p : String) : s.endsWith p ↔ List.IsSuffix p.toList s.toList := by
-    rw [Text.endsWith_iff]
-    exact exists_congr fun _ => eq_comm
-  have shift : Vive.C.Scalar.SignedShift.width? name = none := by
-    simp only [Vive.C.Scalar.SignedShift.width?,suffix]
-    rcases literal with rfl | rfl | rfl <;> decide
-  have packed : Vive.C.Scalar.Packed.parse? name = none := by
-    rcases literal with rfl | rfl | rfl <;> rfl
-  unfold Vive.C.Scalar.WordHelper.Kind.parse?
-  rw [shift,packed]
-  rfl
-
 theorem constant32_head (i n : Nat) (ts : Tokens) :
     head (.count (n+1)) scope (.name "UINT32_C" :: .symbol "(" :: .number i :: .symbol ")" :: ts) =
-      fields (.literal .u32 i) ts := by
-  rw [Fuel.count,head,readCall,constant_no_helper _ (Or.inl rfl)]
-  · obtain ⟨names,tables,on⟩ := scope
-    cases on <;> change (fields (.literal .u32 i) ts >>= pure) = _ <;> exact bind_pure _
-  all_goals simp
+      fields (.literal .u32 i) ts := bind_pure _
 
 theorem constant_head (i n : Nat) (ts : Tokens) :
     head (.count (n+1)) scope (.name "UINT64_C" :: .symbol "(" :: .number i :: .symbol ")" :: ts) =
-      fields (.literal .u64 i) ts := by
-  rw [Fuel.count,head,readCall,constant_no_helper _ (.inr (.inl rfl))]
-  · obtain ⟨names,tables,on⟩ := scope
-    cases on <;> change (fields (.literal .u64 i) ts >>= pure) = _ <;> exact bind_pure _
-  all_goals simp
+      fields (.literal .u64 i) ts := bind_pure _
 
 theorem maximum (after : Standalone ts) : head (.count (n+1)) scope (.name "UINT8_MAX" :: ts) =
     some (.literal .int 255,ts) := by
@@ -155,11 +135,7 @@ theorem infixed (rule : infix? op = some (power,f)) (notCond : op ≠ "?") (avai
 
 theorem signed_head (i n : Nat) (ts : Tokens) :
     head (.count (n+1)) scope (.name "INT64_C" :: .symbol "(" :: .number i :: .symbol ")" :: ts) =
-      fields (.literal .i64 i) ts := by
-  rw [Fuel.count,head,readCall,constant_no_helper _ (.inr (.inr rfl))]
-  · obtain ⟨names,tables,on⟩ := scope
-    cases on <;> change (fields (.literal .i64 i) ts >>= pure) = _ <;> exact bind_pure _
-  all_goals simp
+      fields (.literal .i64 i) ts := bind_pure _
 
 theorem number_head (fits : i < 2^31) :
     head (.count (n+1)) scope (.number i :: ts) = fields (.literal .int i) ts := by

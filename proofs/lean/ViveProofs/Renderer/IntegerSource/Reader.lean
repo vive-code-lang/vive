@@ -64,7 +64,7 @@ private theorem builtin_call (ok : builtin? id_ = some op) (rest : Tokens) :
   | zero => rfl
   | succ k =>
     rw [builtin_primary ok,bind_pure]
-    rcases forms ok with rfl|rfl|rfl <;> simp [primary,bad,guard]
+    rcases forms ok with rfl|rfl|rfl <;> simp [primary,macroType?,bad,guard]
 
 theorem branch_test (h : expression ctx input = some (x,.symbol ")" :: next))
     (j : jump next = some (label,rest)) : branch ctx input = some (.branch x label,rest) := by

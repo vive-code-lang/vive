@@ -39,19 +39,28 @@ def fields (value : Expr) : Tokens → Option (Expr × Tokens)
     fields (.load (.outer (.field (.deref obj) id))) rest
   | rest => some (value,rest)
 
+/-- These standard C macros construct integer literals, even though their
+    token sequences have the same shape as a call. -/
+def macroType? : String → Option CType
+  | "UINT32_C" => some .u32
+  | "UINT64_C" => some .u64
+  | "INT64_C" => some .i64
+  | _ => none
+
+private def macroLiteral (ty : CType) : Tokens → Option (Expr × Tokens)
+  | .number n :: .symbol ")" :: rest => fields (.literal ty n) rest
+  | _ => none
+
 def primary (scope : Scope) : Tokens → Option (Expr × Tokens)
-  | .name "UINT32_C" :: .symbol "(" :: .number n :: .symbol ")" :: rest =>
-    fields (.literal .u32 n) rest
-  | .name "UINT64_C" :: .symbol "(" :: .number n :: .symbol ")" :: rest =>
-    fields (.literal .u64 n) rest
-  | .name "INT64_C" :: .symbol "(" :: .number n :: .symbol ")" :: rest =>
-    fields (.literal .i64 n) rest
   | .name "CHAR_BIT" :: rest => some (.literal .int 8,rest)
   | .name "UINT8_MAX" :: rest => some (.literal .int 255,rest)
   | .name "UINT16_MAX" :: rest => some (.literal .int 65535,rest)
   | .name "true" :: rest => some (.literal .int 1,rest)
   | .name "false" :: rest => some (.literal .int 0,rest)
   | .name id :: rest => do
+    if let some ty := macroType? id then
+      let .symbol "(" :: args := rest | none
+      return ← macroLiteral ty args
     guard (Lexer.identifier id && (scope.tables.lookup id).isNone)
     let value := Expr.load (lookup scope id)
     if scope.product == some id then
@@ -90,6 +99,7 @@ def unary? : String → Option Unary
 
 def readCall (expr : Tokens → Option (Expr × Tokens)) (scope : Scope) (id : String) (ts : Tokens) :
     Option (Expr × Tokens) := do
+  if let some ty := macroType? id then return ← macroLiteral ty ts
   if id == "vv_select" || id == "vv_select32" then
     let (test,.symbol "," :: ts) ← expr ts | none
     let (yes,.symbol "," :: ts) ← expr ts | none
