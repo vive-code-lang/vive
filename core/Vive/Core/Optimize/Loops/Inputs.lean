@@ -3,7 +3,7 @@ import Vive.Core.Optimize.Loops.Info
 import Vive.Analysis.Flow
 import Vive.Core.Optimize.Loops.Incoming
 import Vive.Core.Optimize.Constants
-import Vive.Core.SSA.Substitution
+import Vive.Core.SSA.Retained
 
 namespace Vive.Core.Loops
 

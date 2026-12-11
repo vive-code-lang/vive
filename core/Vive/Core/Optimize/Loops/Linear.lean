@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.SSA.IR
+import Vive.Core.IR.Word
+import Vive.Core.SSA.Names
 
 namespace Vive.Core.Loops
 
@@ -30,7 +31,7 @@ private def plus (a b : Linear) : Option Linear := match a.atom,b.atom with
   | _,none => some {a with offset := a.offset + b.offset}
   | some v,some w => if v == w then some (make a.atom (a.scale+b.scale) (a.offset+b.offset)) else none
 
-def binary (op : Bin) (a b : Linear) : Option Linear := match op with
+def binary (op : IR.Bin) (a b : Linear) : Option Linear := match op with
   | .add => plus a b
   | .sub => plus a (times b (-1))
   | .mul => if a.atom.isNone then some (times b a.offset)

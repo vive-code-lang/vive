@@ -3,6 +3,18 @@ import Vive.Core.SSA.IR
 
 namespace Vive.Core.SSA
 
+def Graph.edgeArguments (g : Graph) (edge : Edge) : List (Value × Value) := Id.run do
+  let dst ← match edge with
+    | .entry => pure 0
+    | .from pc exit =>
+      let some ins := g.frame[pc]? | return []
+      let some target := (successors ins).find? (·.2 == exit) | return []
+      pure target.1
+  let params := g.parametersAt[dst]?.getD []
+  if let first :: _ := params then
+    if !first.edges.contains edge then return []
+  return params.map fun p => (p.value,p.onEdge edge)
+
 abbrev Environment := Std.HashMap Value UInt64
 
 def Environment.read (env : Environment) : Value → Option UInt64
