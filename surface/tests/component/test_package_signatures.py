@@ -79,7 +79,10 @@ class PackageSignatures(unittest.TestCase):
                     '  set left 1\n  set shared 2\n  set extra 0\n  return ok\n'
                     'no:\n  set shared 4\n  set last {}\n  return err\nend\n')
             (folder/'body.vive').write_text(body.format(7))
-            self.invoke(folder, 'check', folder)
+            for flag,tag,payload in [('true','Good',[{'fst':1,'snd':2},0]),
+                                     ('false','Bad',[{'fst':4,'snd':7}])]:
+                out = self.invoke(folder, 'run', folder, '--surface', '--entry', 'sample.read', '--inputs', flag)
+                self.assertEqual(out, dict(status='ok', value=dict(tag=tag, payload=payload)))
             (folder/'body.vive').write_text(body.format(42))
             self.assertIn('cannot establish err word', self.invoke(folder, 'check', folder, expected=1))
 

@@ -1,15 +1,23 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Driver.Wire
 import Vive.Surface.Layout
+import Vive.Compiler.HostCall
 
 namespace Vive.Surface.Driver
 open Lean
 
+/-- A public call can use a checked function or an admitted package header. -/
+structure ValueEntry where
+  path : String
+  name : Token
+  params : Array (String × Ty)
+  result : Ty
+
 /-- Flatten one source value in the same order as its callable layout.
     Inactive outcome lanes are zero even if the inactive domain excludes zero. -/
-private partial def appendInput (types : TypeEnv) (fn : CheckedFunction) (name : String)
+private partial def appendInput (types : TypeEnv) (fn : ValueEntry) (name : String)
     (ty : Ty) (value : Json) (inputs : Array String) : Except String (Array String) := do
-  let site := fn.decl.name.toSite
+  let site := fn.name.toSite
   let reject := fun why => inputError fn.path site (name ++ " " ++ why)
   if ty matches .view _ then
     let .str text := value | reject "expects a view input"
@@ -38,8 +46,9 @@ private partial def appendInput (types : TypeEnv) (fn : CheckedFunction) (name :
   let word ← bindWord types fn.path site name ty value
   return inputs.push (toString word)
 
-def bindInputs (types : TypeEnv) (fn : CheckedFunction) (args : Array Json) : Except String (List String) := do
-  unless args.size == fn.params.size do wrongInputCount fn args.size
+def ValueEntry.bind (fn : ValueEntry) (types : TypeEnv) (args : Array Json) : Except String (List String) := do
+  unless args.size == fn.params.size do
+    inputError fn.path fn.name.toSite (inputArityError fn.name.text (fn.params.toList.map Prod.fst) args.size)
   let mut inputs := #[]
   for (name,ty) in fn.params, v in args do
     inputs ← appendInput types fn name ty v inputs
@@ -58,5 +67,14 @@ partial def observeValue (types : TypeEnv) (ty : Ty) (words : Array Int)
     let some arm := (Layout.arms types ty)[tag]? | throw s!"invalid {ty.spelling} tag from Core"
     return json [("tag",toJson arm.tag),("payload",.arr (← arm.fields.mapM read))]
   observeWord types ty words[offset]!.toNat
+
+def ValueEntry.observe (fn : ValueEntry) (types : TypeEnv) (out : Compiler.HostCall.Observation) :
+    Except String Json := do
+  let result ← if out.ok then do
+    let value ← observeValue types fn.result out.words
+    pure (json [("status","ok"),("value",value)])
+  else pure (json [("status","trap")])
+  if out.regions.isEmpty then return result
+  return result.setObjVal! "mutableBytes" (toJson out.regions)
 
 end Vive.Surface.Driver

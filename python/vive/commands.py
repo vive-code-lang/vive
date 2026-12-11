@@ -8,6 +8,8 @@ USAGE = """Usage: vive COMMAND ...
   run FILE [NAME [VALUE ...]]        Run main or a Core procedure in Reference
   run FILE|PROJECT --entry NAME --inputs VALUE...
                                      Call a named entry with arguments in order
+  surface run PROJECT --entry MODULE.FUNCTION --inputs VALUE...
+                                     Use declared values for a package function
   run PROJECT [--bin NAME] [-- ARGS...]
   build FILE -o PATH [--entry NAME] [--inputs VALUE...]
   build PROJECT | test PROJECT | lock PROJECT | deps PROJECT
@@ -48,10 +50,11 @@ def dispatch(args: list[str], *, checkout: bool = False) -> tuple[str, list[str]
             return "package", args[1:]
         if command in ("test", "lock", "deps"):
             return "package", args
-        if command in _PROJECT:
-            path = Path(args[1]) if len(args) > 1 and not args[1].startswith("-") else Path(".")
-            if path.is_dir() or path.suffix in (".toml", ".vpkg"):
-                return "package", args
+    value_call = explicit == "surface" and command == "run"
+    if command in _PROJECT and (explicit is None or value_call):
+        path = Path(args[1]) if len(args) > 1 and not args[1].startswith("-") else Path(".")
+        if path.is_dir() or path.suffix in (".toml", ".vpkg"):
+            return "package", (["--surface", *args] if value_call else args)
 
     if not checkout and (command in _CHECKOUT_CORE or command in _CHECKOUT_SURFACE):
         raise SystemExit(f"vive {command} requires a source checkout.")

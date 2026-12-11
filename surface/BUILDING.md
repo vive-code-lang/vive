@@ -28,7 +28,7 @@ After `./dev build`, start with `./vive check` on a file or project. The install
 | A client with an explicit Core provider | `./vive check FILE --core-library LIB` | The Surface driver checks the bindings and reports `core_admission`. |
 | A package, manifest or archive | `./vive check PROJECT` | The package driver checks the project and its dependencies. |
 
-Use `run FILE --entry NAME --inputs VALUE...` to call a Surface entry. Supply arguments in declaration order. A scalar result appears in `value`. A trap sets `status` to `trap` and exits 1. A [package call](../core/design/packages.md#build-and-run-an-application) accepts the same flags and reports `result`.
+Use `run FILE --entry NAME --inputs VALUE...` to call a Surface entry. Supply arguments in declaration order. A scalar result appears in `value`. A trap sets `status` to `trap` and exits 1. Use `surface run PROJECT` for the same value format on a public package function. An ordinary [package call](../core/design/packages.md#build-and-run-an-application) takes the physical arguments and reports `result`.
 
 `run FILE NAME VALUE...` runs a Core procedure. Pass decimal integers, `hex:0123` for bytes or `span:10,20` for words in argument order. Read `status` and `result` even when the command exits 0. A single result is an integer. Zero or several results form an array. Completed byte edits appear in `mutableBytes` on either exit. See [named results](../core/bench/host-results/README.md#compare-success-refusal-and-fault). Omit the name to run Core's `main`.
 
@@ -82,7 +82,7 @@ The same input forms work for framed procedures. This [procedure](../core/spec/e
 {"status":"ok","result":[4294967296,256],"value":[4294967296,256]}
 ```
 
-Standalone file commands also accept one JSON array. The same inputs are `--inputs '["hex:000100000000",0]'`. In a JSON array for a value function, quote integers whose magnitude exceeds 2⁵³ − 1.
+Typed file and package calls also accept one JSON array. The same inputs are `--inputs '["hex:000100000000",0]'`. In a JSON array for a value function, quote integers whose magnitude exceeds 2⁵³ − 1.
 
 If a typed call has the wrong number of inputs, `S_INPUT` lists the parameters in order and shows how many values you supplied. Each record or alternative counts as one input. A value function names the parameter or record field when a scalar has the wrong type. An invalid word or view in a framed call also reports `S_INPUT` at the selected declaration. These errors exit 2 before running a call, emitting Core or building an executable.
 
@@ -112,6 +112,21 @@ To pass a copyable record or alternative as an argument, give `--inputs` the sam
 ```json
 {"status":"ok","value":{"tag":"Ok","payload":[{"left":7,"ready":true}]}}
 ```
+
+## Call a package function by its declared types
+
+Use `signature` to find the qualified name. This [package policy](../core/tests/integration/packages/mixed/policy.vive) returns a `Bool` after reading a word.
+
+<!-- vive:run -->
+```sh
+./vive surface run core/tests/integration/packages/mixed --entry packet.valid --inputs hex:01000000 0
+```
+
+```json
+{"status":"ok","value":true}
+```
+
+Records and alternatives use the same JSON forms as file calls. A package function can map its two physical exits to two constructors. Both return a tagged value. An input outside its declared range traps before the call. Use `run PROJECT` for a physical frame or to inspect the raw carriers.
 
 ## Build a fixed-input executable
 
