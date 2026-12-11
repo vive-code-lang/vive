@@ -158,6 +158,13 @@ fn delta(x:i16, flag:word): i16
 
 
 def scalar(path):
+    path.write_text("variant State = Done | Active\n"
+                    "fn size(input:bytes, bag:&buffer<u8>, state:&State): word = ??value\n")
+    value, = query(path)
+    assert {"input.len", "input.stride", "bag.capacity", "state.tag"} <= options(value).keys()
+    assert "input.capacity" not in options(value)
+    assert not query(path, value="bag.capacity")
+
     path.write_text("fn offset(): range<-9,-2,i8> = ??shift\nfn zero(): f32 = ??amount\n")
     offset, zero = query(path)
     assert "-2" in options(offset) and "0.0" in options(zero)
