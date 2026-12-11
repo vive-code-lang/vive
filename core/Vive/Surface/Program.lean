@@ -28,11 +28,9 @@ structure LoadOptions extends Frontend.Options where
   files : Std.HashMap String String := {}
 
 private def LoadOptions.providerFiles (options : LoadOptions) (graph : ModuleGraph) : IO (List FilePath) := do
-  unless options.providers.isEmpty do
-    let dir ← IO.currentDir
-    return ← options.providers.mapM fun file => do return dir / (← ModuleGraph.entryPath file options.providerBuffers)
-  if options.providerInterface.isSome then return []
-  return (← ModuleGraph.libraries).providers graph
+  let roots ← ModuleGraph.providerPaths options.providers options.providerBuffers
+  if options.providerInterface.isSome then return roots
+  graph.selectProviders roots
 
 private def LoadOptions.catalog (options : LoadOptions) (graph : ModuleGraph) (roots : List FilePath)
     (session? : Option Core.Declarations.Session) : IO (Option Provider.Catalog × Array String) := do
