@@ -475,7 +475,10 @@ The input types of `private fn relay: Bounds` come from `Bounds`.
 If `Bounds` contains `..limits:Pair`, a member such as `limits.high`
 is a direct formal place. It can supply type evidence just like a
 separately written input.
-A logical call can omit a trailing defaulted input. A parameter written
+A logical call can omit trailing defaults or name later inputs in
+declaration order. For example, `limit(limits.x, ceiling:limits.bound)?`
+can skip a defaulted `floor` before `ceiling`. The supplied place
+determines the type of the named input. A parameter written
 `limit:word=7` supplies its declared type to the component. A parameter
 written `limit=7` still needs its type from a declaration or a caller
 that supplies the argument.

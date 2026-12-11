@@ -283,6 +283,9 @@ to a private helper. For example, after `signature Bounds(x high:word)`,
 `private fn relay: Bounds` can call `within(x high)?` to supply both
 types for `private fn within(n limit)`. With `..cfg:Bounds` as the
 input group, write `within(cfg.x cfg.high)?` or `within cfg.x cfg.high ?`.
+You can name a trailing input, as in `within(cfg.x, limit:cfg.high)?`.
+The supplied place determines the type of `limit` even when you skip
+another input with a default.
 
 ## Read both exits of a procedure
 

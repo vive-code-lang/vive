@@ -30,7 +30,8 @@ class PrivateCallGraph(unittest.TestCase):
     def test_omitted_default_supplies_no_type_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'limit.vive'
-            text = """private fn limit(x:word ceiling:word=8)
+            text = """private fn limit(x:word floor:word=0 ceiling:word=8)
+  guard floor <= x
   guard x <= ceiling
 private fn relay(x)
   limit(x)?
@@ -46,7 +47,7 @@ private fn relay(x)
             path.write_text(inferred + """pub signature Pair(x bound:word)
 signature Inputs(..limits:Pair)
 private fn supply: Inputs
-  limit(limits.x limits.bound)?
+  limit(limits.x, ceiling:limits.bound)?
 """)
             grounded = self.check(path)
             self.assertEqual(grounded.returncode, 0, grounded.stderr)
@@ -133,7 +134,7 @@ fn probe x:word -> word = independent(x)?
             path.write_text('''private fn lower(edit n)
   if n
     n -%= 1
-    again(edit n)?
+    again(n:edit n)?
 
 private fn again(edit n)
   lower edit n ?

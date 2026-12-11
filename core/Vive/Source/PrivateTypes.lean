@@ -6,6 +6,7 @@ import Vive.Surface.Frame.Logical.Header
 import Vive.Surface.Frame.Logical.Inputs
 import Vive.Surface.Frame.Logical.Calls
 import Vive.Surface.Frame.Operands.Paths
+import Vive.Surface.Frame.Range
 import Vive.Surface.Elaboration.Problem
 import Vive.Core.IR.Word
 
@@ -25,7 +26,8 @@ private structure Header where
   name : Token
   line : Nat
   types : Array (Option String)
-  inputs : Array Nat
+  liveSlots : Array Nat
+  inputs : List Frame.Logical.Parameter
   required : Nat
   holes : Array (Nat × Token)
   positions : Std.HashMap String Nat
@@ -123,7 +125,7 @@ private def selected (path text : String) (line : Nat) (signatures : Frame.Logic
       failAt path name.toSite "S_SIGNATURE" "logical input is absent from its authored frame"
     live := live.push i
     if input.defaultValue?.isNone then required := live.size
-  return some ⟨name,line,types,live,required,holes,positions,checked.inputGroups⟩
+  return some ⟨name,line,types,live,checked.inputs,required,holes,positions,checked.inputGroups⟩
 
 private def top (text : String) : Bool := Rows.topLevel text.toSubstring
 
@@ -282,7 +284,7 @@ private def formal? (groups : InputGroups) (arg : Expr) : Option Token := do
   return {root with text := name}
 
 private def directCall (path : String) (tokens : Array Token) (caller : Header) :
-    Except String (Token × Array Token) := do
+    Except String (Token × Array Expr) := do
   let parse : Parse Expr := do
     let e ← Surface.expression
     expect "<eof>"
@@ -294,15 +296,39 @@ private def directCall (path : String) (tokens : Array Token) (caller : Header) 
   let expression := match expression with | .propagate _ e => e | e => e
   let .call target args := expression |
     failAt path tokens[0]!.toSite "S_UNSUPPORTED" "expected a direct private helper call statement"
-  let mut actuals := #[]
-  for arg in args do
+  return (target,args)
+
+/-- Apply the ordinary positional prefix, ordered labels and defaults.
+    An omitted literal contributes no constraint to the private type graph. -/
+private def namedInputs (h : Header) (args : Array Expr) : Except String (List (Option Expr)) := do
+  let named := fun (e : Option Expr) => (e.bind Frame.namedArgument?).map fun (t,arg) => (t,some arg)
+  Frame.namedSuffix "input" h.inputs Frame.Logical.Parameter.label (args.toList.map some) named
+    (fun p => p.defaultValue?.map fun _ => none)
+
+private def connect (path : String) (caller callee : Header) (from_ which : Nat)
+    (target : Token) (args : Array Expr) (out : Array Equality) : Except String (Array Equality) := do
+  let edge : Nat → Expr → Except String Equality := fun slot arg => do
     let arg := match arg with
-      | .unary op e => if ["edit","move","&"].contains op.text then e else arg
+      | .unary op e => if transferWord op.text || op.text == "&" then e else arg
       | _ => arg
     let some actual := formal? caller.groups arg |
       failAt path arg.site "S_UNSUPPORTED" "private graph arguments require direct formal places"
-    actuals := actuals.push actual
-  return (target,actuals)
+    let some parameter := caller.positions[actual.text]? |
+      failAt path actual.toSite "S_INFERENCE" "private graph actual requires an authored formal place"
+    return ⟨which,slot,actual,.formal from_ parameter⟩
+  let mut out := out
+  if args.any (fun a => (Frame.namedArgument? a).isSome) then
+    let bound ← match namedInputs callee args with
+      | .ok xs => pure xs
+      | .error why => failAt path target.toSite "S_SIGNATURE" why
+    for arg in bound, slot in callee.liveSlots do
+      if let some value := arg then out := out.push (← edge slot value)
+  else
+    unless callee.required <= args.size && args.size <= callee.liveSlots.size do
+      failAt path target.toSite "S_SIGNATURE" "private helper call arity differs from its authored inputs"
+    for arg in args, slot in callee.liveSlots do
+      out := out.push (← edge slot arg)
+  return out
 
 private def constraints (path : String) (spans : Comments.Spans) (hs : Array Header) (names : Std.HashSet String)
     (byName : Std.HashMap String Nat) (byLine : Std.HashMap Nat Nat)
@@ -364,13 +390,7 @@ private def constraints (path : String) (spans : Comments.Spans) (hs : Array Hea
       for node in #[local_,h] do
         unless node.types.all (·.all (· == "word")) do
           failAt path target.toSite "S_UNSUPPORTED" "private graph calls require word formal contracts"
-      unless h.required <= actuals.size && actuals.size <= h.inputs.size do
-        failAt path target.toSite "S_SIGNATURE" "private helper call arity differs from its authored inputs"
-      for i in [:actuals.size] do
-        let actual := actuals[i]!
-        let some parameter := local_.positions[actual.text]? |
-          failAt path actual.toSite "S_INFERENCE" "private graph actual requires an authored formal place"
-        out := out.push ⟨which,h.inputs[i]!,actual,.formal from_ parameter⟩
+      out ← connect path local_ h from_ which target actuals out
       continue
     if caller && words.head? == some "locals" then
       let frame ← Signature.parse (Signature.words (sharedTypes (words.drop 1)) ["="] ["="])
