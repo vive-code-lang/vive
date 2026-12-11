@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Execution.Specialization.Tokens
 import ViveProofs.Text.Split
-import ViveProofs.Text.Prefix
+import ViveProofs.CoreSyntax.StorageOp.Direct
 
 /-! A structural spelling always enters the ordinary opcode resolver. -/
 namespace ViveProofs.Execution.Specialization
@@ -13,33 +13,7 @@ local macro "headCases " h:ident : tactic => `(tactic| (
   rcases member with eq|eq|eq|eq|eq|eq|eq|eq|eq|eq <;> rw [eq]
 ))
 
-private theorem integer_eq (h : name ∈ heads) : IntFn.parse? name = none := by headCases h <;> rfl
-
-private theorem initial_ (h : name ∈ heads) : name.toList.head? ≠ some 'l' ∧ name.toList.head? ≠ some 'f' := by headCases h <;> decide
-
-private theorem lane_eq (h : name ∈ heads) : IR.LaneOp.parse? name = none := by
-  cases got : IR.LaneOp.parse? name
-  · rfl
-  have bad := initial_ h
-  rw [(IR.LaneOp.parse?_iff ..).mp got,IR.LaneOp.spelling] at bad
-  exact (bad.1 rfl).elim
-
-private theorem float_eq (h : name ∈ heads) : name.startsWith "fp." = false := by
-  apply Bool.eq_false_iff.mpr
-  intro is_
-  obtain ⟨_,eq⟩ := (Text.startsWith_iff ..).mp is_
-  have bad := initial_ h
-  rw [eq] at bad
-  exact bad.2 rfl
-
-private theorem qualifier (h : name ∈ heads) :
-    (Vive.Std.Library.resolve (name.splitOn ".").head!).isOk = false ∧ (name.splitOn ".").head! ≠ "select" := by
-  have root_ : (name.splitOn ".").head! = String.mk (name.toList.takeWhile (· != '.')) :=
-    Text.Delimited.initial ((Text.splitOn_iff name '.').mp rfl)
-  rw [root_]
-  headCases h <;> decide
-
-private theorem bank_eq (h : name ∈ heads) : ["save","restore","copy","views","cleanup"].contains name = false := by
+private theorem direct (h : name ∈ heads) : CoreSyntax.StorageOp.Direct name := by
   headCases h <;> decide
 
 private theorem structural (h : name ∈ heads) :
@@ -48,7 +22,7 @@ private theorem structural (h : name ∈ heads) :
 
 theorem resolve_head (h : name ∈ heads) :
     resolveOp p d (name :: args) = resolveKeyOrWordOp p d (name :: args) := by
-  cases args <;> simp only [resolveOp,integer_eq h,lane_eq h,float_eq h,(qualifier h).1,List.headD_cons,bank_eq h,structural h,Bool.and_false,Bool.false_eq_true,↓reduceIte,pure_bind]
+  exact (direct h).ordinary.trans (structural h)
 
 private theorem sparse_bad (h : name ∈ heads) : resolveSparseOp records d (name :: args) = malformedInstruction (name::args) := by
   headCases h <;> rfl
@@ -65,8 +39,9 @@ private theorem cmp_bad (h : name ∈ heads) : wordCmp name = none := by headCas
 
 private theorem select_bad (h : name ∈ heads) (op) : name.splitOn "." ≠ ["select",op] := by
   intro eq
-  apply (qualifier h).2
-  rw [eq]
+  have no : CoreSyntax.StorageOp.root name ≠ "select" := by headCases h <;> decide
+  apply no
+  rw [←CoreSyntax.StorageOp.root_iff,eq]
   rfl
 
 private theorem from_head (h : words.headD "" ∈ heads) : (resolveStorageOp records d words).isOk = false := by

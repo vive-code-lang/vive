@@ -13,7 +13,7 @@ theorem Cases.avoids {known : String → Prop} (h : known k) (no : ¬ known n) :
 
 macro "select_cases " spec:ident " via " cases:ident " with " hyp:ident " on " k:ident : tactic =>
   `(tactic|
-    (expose_ordinary
+    (conv => lhs; lhs; expose_reader
      delta $spec
      delta $cases
      dsimp only
@@ -25,6 +25,8 @@ macro "select_cases " spec:ident " via " cases:ident " with " hyp:ident " on " k
 macro "inline_cases " spec:ident " via " cases:ident " with " hyp:ident " on " k:ident : tactic =>
   `(tactic|
     (rw [Active.ordinary $hyp]
+     simp only [Vive.Core.Check.resolveOrdinaryOp, List.headD_cons, Active.group $hyp (by simp [sections, moreOps]),
+       wordOps, dataOps, byteOps, arrayOps, referenceOps, bufferOps]
      select_cases $spec via $cases with $hyp on $k
      all_goals try rw [Active.refused $hyp]))
 

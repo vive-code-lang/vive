@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Decode.Words
 import ViveProofs.CoreSyntax.View.Bank
-import ViveProofs.Text.Prefix
+import ViveProofs.CoreSyntax.StorageOp.Direct
 
 /-! The main Core operation decoder dispatches the five bank
     instructions to the same reader used by the System frontend. -/
@@ -15,18 +15,6 @@ private theorem no_dot (h : name ∈ bankNames) : '.' ∉ name.toList := by
   simp only [bankNames,List.mem_cons,List.not_mem_nil,or_false] at h
   rcases h with rfl | rfl | rfl | rfl | rfl <;> decide
 
-private theorem no_int (h : name ∈ bankNames) : IntFn.parse? name = none := by
-  simp only [bankNames,List.mem_cons,List.not_mem_nil,or_false] at h
-  rcases h with rfl | rfl | rfl | rfl | rfl <;> rfl
-
-private theorem no_lane {name : String} (h : '.' ∉ name.toList) : IR.LaneOp.parse? name = none := by
-  cases parsed : IR.LaneOp.parse? name with
-  | none => rfl
-  | some op =>
-    rw [(IR.LaneOp.parse?_iff ..).mp parsed] at h
-    change '.' ∉ "lane.".toList ++ op.name.toList at h
-    exact (h (List.mem_append.mpr (.inl (by decide)))).elim
-
 private theorem no_float {name : String} (h : '.' ∉ name.toList) : name.startsWith "fp." = false := by
   apply Bool.eq_false_iff.mpr
   intro hit
@@ -37,11 +25,15 @@ private theorem no_float {name : String} (h : '.' ∉ name.toList) : name.starts
 theorem bank_reader (h : name ∈ bankNames) :
     Check.resolveOp p s (name :: args) =
       (do return .bank (← bankOperation (s.decl.slots.map (·.name)) (name :: args))) := by
+  have ungrouped : Vive.Source.StorageOp.group? name = none := by
+    cases hit : Vive.Source.StorageOp.group? name
+    · rfl
+    exact ((StorageOp.catalogName hit).2.2.2.2 h).elim
   have plain := no_dot h
   have dot := (Text.contains_false ..).mpr plain
   have bank : ["save","restore","copy","views","cleanup"].contains name := List.contains_iff_mem.mpr h
   cases args <;>
-    simp only [Check.resolveOp,no_int h,no_lane plain,no_float plain,pure_bind,bind_pure,
+    simp only [Check.resolveOp,ungrouped,no_float plain,pure_bind,bind_pure,
       dot,bank,List.headD_cons,Bool.false_and,Bool.false_eq_true,if_false,if_true]
 
 theorem resolve_bank_iff (h : name ∈ bankNames) : Check.resolveOp p s (name :: args) = .ok op ↔
