@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Compaction.Steps
-import Vive.Core.Reference.Primitive
+import Vive.Core.Reference.Primitive.Eval
 
 /-! Resolve the two slot roles of a compaction instruction and relate its
 logical reply to the complete Reference effect, including vacated slots. -/
