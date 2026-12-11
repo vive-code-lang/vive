@@ -2,6 +2,7 @@
 import Vive.ControlFlow
 import Vive.Core.Loans.Rebase
 import Vive.Core.Check.Flow.Masks
+import Vive.Core.Check.Flow.Targets
 import Vive.Analysis.OrderedWorklist
 import Vive.Core.Check.Refusals
 import Vive.Core.Requirements.Structural
@@ -51,19 +52,6 @@ structure Payload where
 abbrev Edge := Nat × Payload
 abbrev Tables (α : Type) := Array (Option Live) × Array (Option α)
 abbrev Summary (α : Type) := Nat → Live → Occupancy → Occupancy → α
-
-def countTargets (code : Array Instr) (counts : Array Nat) (ins : Instr) :=
-  let targets := ins.successors
-  let out := targets.foldl (fun rows dst => rows.modify dst (·+1)) counts
-  -- A back edge on the refusal path can queue a newer success
-  -- before the old one is visited, even with just one predecessor.
-  match targets with
-  | [yes,no] => if code[no]? matches some (.jump _) | some (.step ..) then out.modify yes (·+1) else out
-  | _ => out
-
-def predecessors (code : Array Instr) :=
-  let counts := code.foldl (countTargets code) (Array.replicate code.size 0)
-  if code.isEmpty then counts else counts.modify 0 (·+1)
 
 structure Config where
   code : Array Instr
