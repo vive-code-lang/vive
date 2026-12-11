@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Loops.Ordered.Guards
 import Vive.Core.Optimize.Loops.Lap
-import Vive.Core.Optimize.Loops.Facts
+import Vive.Core.Optimize.Loops.Summary
 import Vive.Core.SSA.WordFacts
 
 /-! Some algorithms store bounded digits in full words. Use the range on
@@ -9,20 +10,6 @@ import Vive.Core.SSA.WordFacts
 namespace Vive.Core.Loops.FieldRanges
 
 open SSA.WordFacts
-
-structure Probe where
-  pc : Nat
-  root : Nat
-  high : UInt64
-  fields : Std.HashSet Nat := {}
-  deriving Inhabited
-
-structure Plan where
-  inputs : List Nat := []
-  high : UInt64 := 0
-  probes : Std.HashMap Nat Probe := {}
-  cost : Nat := 0
-  deriving Inhabited
 
 private structure Domain where
   seeds : Cache := {}
@@ -115,16 +102,19 @@ private def tests (d : Domain) (s : Spine p) (bits : Nat) : Std.HashSet Nat := I
 
 /-- Use an ordered success path only. A refusing edge cannot bypass a
     probe and rejoin an unchecked computation. -/
-def select? (p : CheckedProc) (r : Region) (ctx : Thunk Context) (credited : Nat → Bool) :
-    Option (Plan × Std.HashSet Nat) := do
+private def checkedSpine? (p : CheckedProc) (r : Region) : Option (Spine p) := do
   guard (r.members.any (fun pc => p.code[pc]! matches .step (.pack ..) ..) &&
          r.members.any (fun pc => p.code[pc]! matches .step (.bin .mulHi ..) ..))
   let spine ← Spine.read? p r
   guard (spine.pcs.length + 2 == r.size)
-  for pc in spine.pcs do
-    guard (r.contains pc)
-    if let .step op yes no := p.code[pc]! then
-      guard (!(op matches .call ..) && (!op.canTakeFailure || !r.contains no || no == yes))
+  guard (spine.pcs.all fun pc => r.contains pc && match p.code[pc]! with
+    | .step op yes no => !(op matches .call ..) && (!op.canTakeFailure || no == yes || !r.contains no)
+    | _ => true)
+  return spine
+
+def select? (p : CheckedProc) (r : Region) (ctx : Thunk Context) (credited : Nat → Bool) :
+    Option (Plan × Std.HashSet Nat) := do
+  let spine ← checkedSpine? p r
   let d := (infer ctx.get spine).run' {}
   guard (!d.probes.isEmpty)
   let mut plan : Plan := {}

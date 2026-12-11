@@ -1,3 +1,4 @@
+import Vive.Analysis.Flow
 import Vive.Core.ReferenceFacts
 import Vive.Core.Compaction
 import Vive.Core.CursorBounds
@@ -6,6 +7,15 @@ import Vive.Core.ReferenceHistory
 
 namespace Vive.Core.CursorBounds
 open Reference
+
+theorem Certificate.in_bounds {c : Certificate proc}
+    (trace : Analysis.Visit (Step (c.config.graph proc)) start pc s)
+    (hit : c.admits pc cursor = true) : s.read < s.cursorLength := by
+  obtain ⟨fs,found,good⟩ := Analysis.FlowGraph.onVisit (meaning := Valid) c.closed (by simp [Valid])
+    join_right (fun valid permitted => Event.apply_sound valid permitted) trace
+  have use := (Bool.and_eq_true_iff.mp hit).2
+  simp only [found, Option.any_some] at use
+  exact inside_sound good use
 
 variable {c : Config} {s t : Slots} {i d : Nat}
 

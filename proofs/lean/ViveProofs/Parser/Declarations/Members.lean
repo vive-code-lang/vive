@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Declarations.Headers
 import ViveProofs.Parser.Declarations.Claims
-import ViveProofs.Parser.Declarations.Lists
+import ViveProofs.Parser.Lists.Syntax
 
 /-! Braced member lists. Records concatenate their semicolon-terminated
 fields. Variants use a comma between alternatives and may finish with one.
@@ -98,7 +98,7 @@ theorem members_iff {xs : Array (Token × β)} (ok : ∀ s x t, Reads p s x t �
   · rintro ⟨op,body,ordered,unique_,cl⟩
     exact ⟨op,_,_,body.steps ok rfl,cl,by simpa [ordered,keys] using unique_,rfl,Array.ext' ordered⟩
 
-theorem Interior.span (h : Interior r c s xs t) (move : Advancing r) : Span s t := by
+theorem Interior.span (h : Interior r c s xs t) (move : Framed r) : Span s t := by
   induction h with
   | finish => exact .refl
   | last _ _ item => exact move item
@@ -107,7 +107,7 @@ theorem Interior.span (h : Interior r c s xs t) (move : Advancing r) : Span s t 
     | bare => exact (move item).trans ih
     | comma => exact ((move item).trans .advance).trans ih
 
-theorem Members.span (h : Members r expand c s xs t) (move : Advancing r) : Span s t := by
+theorem Members.span (h : Members r expand c s xs t) (move : Framed r) : Span s t := by
   obtain ⟨_,body,_,_,_⟩ := h
   exact (Span.advance.trans (body.span move)).trans .advance
 
@@ -116,7 +116,7 @@ open Grammar.Rule (literal many optional)
 local infixr:60 " ⋅ " => Rule.seq
 
 theorem Interior.fields (h : Interior r false s xs t)
-    (move : Advancing r) (ok : Expresses r g shape) (plain : PlainNames s) :
+    (move : Framed r) (ok : Expresses r g shape) (plain : PlainNames s) :
     Syntax g (many shape) s t := by
   induction h with
   | finish => exact .none
@@ -126,7 +126,7 @@ theorem Interior.fields (h : Interior r false s xs t)
     exact (ok item plain).more (ih (plain.span (move item)))
 
 private theorem Interior.chain (h : Interior r true s xs t)
-    (move : Advancing r) (ok : Expresses r g shape) (plain : PlainNames s) (nonempty : xs ≠ []) :
+    (move : Framed r) (ok : Expresses r g shape) (plain : PlainNames s) (nonempty : xs ≠ []) :
     ∃ u v, Syntax g shape s u ∧ Syntax g (many (literal "," ⋅ shape)) u v ∧
       Syntax g (optional (literal ",")) v t := by
   induction h with
@@ -144,7 +144,7 @@ private theorem Interior.chain (h : Interior r true s xs t)
 def variantList (shape : Rule) := shape ⋅ many (literal "," ⋅ shape) ⋅ optional (literal ",")
 
 theorem Interior.variants (h : Interior r true s xs t)
-    (move : Advancing r) (ok : Expresses r g shape) (plain : PlainNames s) (nonempty : xs ≠ []) :
+    (move : Framed r) (ok : Expresses r g shape) (plain : PlainNames s) (nonempty : xs ≠ []) :
     Syntax g (variantList shape) s t := by
   obtain ⟨_,_,item,rest,comma⟩ := h.chain move ok plain nonempty
   exact item.seq (rest.seq comma)

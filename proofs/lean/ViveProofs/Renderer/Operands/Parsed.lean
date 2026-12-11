@@ -38,7 +38,7 @@ theorem ObjectCode.scoped (o : ObjectCode s ts p) (vis : Outer scope (root p)) :
     cases n with
     | zero => simp at fuel
     | succ _ =>
-      change Vive.C.Scalar.Parser.head (_+1) scope (.name id :: tail) = _
+      change Vive.C.Scalar.Parser.head (.count (_+1)) scope (.name id :: tail) = _
       rw [scoped_name name_ guard_ vis.1 vis.2.1,vis.2.2]
   | indirect o ih => exact (Receives.primary (ih vis) o.atom.nonempty o.notType).indirect.receives
   | group o ih => exact (Receives.primary (ih vis) o.atom.nonempty o.notType).receives
@@ -87,7 +87,7 @@ theorem ObjectCode.project (o : ObjectCode s ts p) (leaf : Valid name_)
   have outer := o.receives (n := total) (rest := .symbol "." :: .name name_ :: tail)
     (by simp [total]; omega) (by simp [Standalone])
   rw [member leaf,fields_end after] at outer
-  unfold object expression
+  unfold object expression Vive.C.Fuel.tokens
   rw [read_head outer,show total = (total-1)+1 by omega,suffixed end_]
   rfl
 

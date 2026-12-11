@@ -20,20 +20,14 @@ theorem Matched.bufferSlot (m : Matched d g) : Ensures (fun i => i < g.slots.siz
   intro t ty
   exact (ensures_pure _).mpr ⟨hi,t,ty⟩
 
-set_option maxHeartbeats 0 in
 theorem Matched.buffers (m : Matched d g) : Ensures (Typing.HasOperands g) (resolveBufferOp d words) := by
   opcodeCases resolveBufferOp
-  all_goals try simp only [bind_assoc,pure_bind]
-  all_goals
-    repeat' first
-      | exact ensures_throw _
-      | apply through m.bufferSlot; rintro i ⟨hi,t,ty⟩
-      | apply through m.bufferElem; intro t eq
-      | resolvedTerm m
-      | (split <;> try simp only [bind_assoc,pure_bind])
-      | apply (ensures_pure _).mpr
+  all_goals typedReads m
+    (Check.bufferSlot => apply through m.bufferSlot; rintro _ ⟨_,_,_⟩)
+    (Check.bufferElem => apply through m.bufferElem; intro _ _)
   all_goals apply operands
-  all_goals try simp_all [Typing.Shape,m.ty]
+  all_goals try dsimp only [Typing.Shape]
+  all_goals try simp_all [m.ty]
   all_goals repeat' first | assumption | rfl | constructor
 
 end Vive.Core.Check.OperandScope

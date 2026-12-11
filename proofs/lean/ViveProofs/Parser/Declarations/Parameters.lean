@@ -51,7 +51,7 @@ theorem mode_iff : Reads parseMode s m t ↔ Access s m t := by
     cases h <;> simp_all
 
 theorem paramGroup_iff : Reads (parseParamGroup pub) s ps t ↔ ParamGroup pub s ps t := by
-  simp [parseParamGroup, Vive.Surface.Parser.adjacentNames, mode_iff, manyWhile_iff name_iff, typeRef_iff, reads_ite, and_assoc, exists_and_left, -Array.map_append]
+  simp [parseParamGroup, Vive.Surface.Parser.adjacentNames, mode_iff, manyWhile_iff locatedName_iff, typeRef_iff, reads_ite, and_assoc, exists_and_left, -Array.map_append]
   constructor
   · rintro ⟨m,u,mode,id,ns,w,more,(⟨end_,priv,rfl,rfl⟩ | ⟨colon,ty,v,ct,origin⟩)⟩
     · exact .inferred mode id more priv end_

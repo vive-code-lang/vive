@@ -1,11 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Ordered.Clock
-import Vive.Core.Native.ScalarC.Words
+import Vive.C.Scalar.WordExpressions
 
 /-! At the for condition, the private lap comparison replaces the
     original comparison. The true edge enters an active iteration. -/
 namespace Vive.C.Scalar.Ordered
-open Core.Native.ScalarC.Workers (compare)
+open WordExpressions (compare)
 
 def readWord (p : Place) := Expr.load (.outer p)
 def Clock.test (c : Clock) := compare .lt (readWord c.lap) (readWord c.laps)

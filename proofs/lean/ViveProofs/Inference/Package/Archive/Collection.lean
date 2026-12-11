@@ -70,8 +70,8 @@ private theorem declarations {ds : List Decl}
     exact first.cons (ih more (first.cached cache))
 
 private theorem imported (h : Interface.collectImport p m i = .ok n) : n.schemes = m.schemes := by
-  unfold Interface.collectImport at h
-  repeat' first | split at h | contradiction | (cases h; rfl)
+  obtain ⟨_,_,eq⟩ := bind_ok h
+  cases eq; rfl
 
 private theorem imports {is : List ImportDecl} (h : is.foldlM (Interface.collectImport p) m = .ok n) :
     n.schemes = m.schemes := by

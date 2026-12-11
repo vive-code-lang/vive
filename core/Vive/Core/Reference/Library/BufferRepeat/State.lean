@@ -22,7 +22,7 @@ def begin_ (dst : Option Value) (n : UInt64) (v : Value) := slots dst n v none {
 def active (n : UInt64) (v : Value) (k : Nat) (r : Registers) := slots (some (buffer n v k)) n v none r
 def seeded (n : UInt64) (v : Value) := slots (some (buffer n v 0)) n v (some v) {}
 
-theorem Worker.entry (h : Worker q) : entrySlots q (args dst n v) = begin_ dst n v := by
+theorem Worker.entry (h : Worker q wordCopy) : entrySlots q (args dst n v) = begin_ dst n v := by
   rw [entry_vacant_locals h.vacant]
   rfl
 

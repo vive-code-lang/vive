@@ -10,7 +10,7 @@ namespace ViveProofs.Inference.Discovery.Watching
 open Vive.Surface Vive.Surface.Elaboration
 open Unification
 
-open PrivateInputs (Watch Agenda Snapshot Data initial)
+open PrivateInputs (Watch Agenda Snapshot Data initial startScan)
 
 private def register (item : Variable × Nat) (w : Watch) : Id (ForInStep Watch) :=
   if item.1.type.isNone then .yield (w.insert item.2 {}) else .yield w
@@ -51,21 +51,15 @@ theorem initial_ready (f : Forest) (count : Nat) (bound : Bounded f.nodes) :
   obtain ⟨rfl,ty⟩ := (live_iff ..).mp seen
   exact ⟨{},initial_entry f count _ (root_bound bound slot) ty⟩
 
-def start (ctx : Data) (work : Agenda) (n : Nat) (rest : List Nat)
-    (next : work.todo = n :: rest) : Snapshot work :=
-  ⟨{ctx with locals := {}, deferred := ctx.deferred.erase n},
-    ⟨{work with current := n, todo := rest, scheduled := work.scheduled.set! n false},
-      .inr ⟨rfl, by simp [next]⟩⟩⟩
-
 theorem Ready.pop {ctx : Data} (h : Ready n ctx.forest w) (next : w.todo = i :: rest) :
-    let q := start ctx w i rest next
+    let q := startScan ctx w i rest next
     Ready n q.forest q.pending.queue := by
   have flags : Sound (i::rest,w.scheduled) := by rw [←next]; exact h.flags
   exact ⟨removed flags,h.rooted⟩
 
 theorem PendingAt.pop {ctx : Data} (next : w.todo = j :: rest) (other : i ≠ j)
     (h : PendingAt ctx.forest w v i) :
-    let q := start ctx w j rest next
+    let q := startScan ctx w j rest next
     PendingAt q.forest q.pending.queue v i := by
   rcases h with hit | wait_
   · rw [next,List.mem_cons] at hit

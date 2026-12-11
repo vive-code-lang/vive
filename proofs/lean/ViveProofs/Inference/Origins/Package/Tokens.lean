@@ -17,23 +17,9 @@ open ViveProofs.Surface
 
 open Tokens (Input Pair Present Held)
 open ViveProofs.Parser
-open ViveProofs.Parser.Declarations (Item completeBodies Commas Name Parens)
+open ViveProofs.Parser.Declarations (Item completeBodies)
 open Grammar.Lexer (LocatedStream)
 open Effects.Package.Manifest (Read)
-
-private theorem name (h : Name s x v) (ctx : Input ts s) : Present ts x := by
-  cases h with | token ok => exact ctx.named ok
-
-private theorem tail (h : Commas Name s xs v) (ctx : Input ts s) : Held ts xs := by
-  induction h with
-  | stop => simp [Held]
-  | more _ t _ ih => exact (ih (ctx.step.next t.span)).add (name t ctx.step)
-
-private theorem params (h : Parens Name s xs v) (ctx : Input ts s) : Held ts xs := by
-  cases h with
-  | empty => simp [Held]
-  | items _ _ args _ =>
-    cases args with | first x xs => exact (tail xs (ctx.step.next x.span)).add (name x ctx.step)
 
 private theorem nominal (h : Declarations.Nominal tag s (.implements ps b) v) : False := by
   cases h <;> rename_i src <;> cases src
@@ -56,7 +42,7 @@ theorem item_pair (h : Item completeBodies file role s d v) (ctx : Input ts s) (
     | defined _ n args code =>
       cases decl
       have ctx := (ctx.next vis.span).step.next n.span
-      have formals := params args ctx
+      have formals := (Tokens.locatedName.parens args ctx).2
       rcases edge with ⟨seen,rfl⟩|path
       · exact (formals _ (Array.mem_toList.mpr seen)).self
       · exact Tokens.block_pair path (Tokens.block_ code (ctx.next (args.span (fun p => p.span)))).2.list

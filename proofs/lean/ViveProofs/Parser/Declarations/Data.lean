@@ -31,7 +31,7 @@ inductive Variant (s : Cursor) : (Token × Array TypeRef) → Cursor → Prop
       (args : Payload (advance s) ts u) : Variant s (token s,ts) u
 
 theorem field_iff (s x t) : Reads parseField s x t ↔ Field s x t := by
-  simp [parseField,adjacentNames,manyWhile_iff name_iff,typeRef_iff,reads_ite,and_assoc,exists_and_left,-Array.map_append]
+  simp [parseField,adjacentNames,manyWhile_iff locatedName_iff,typeRef_iff,reads_ite,and_assoc,exists_and_left,-Array.map_append]
   constructor
   · rintro ⟨notPub,id,ns,u,more,colon,ty,v,ct,semi,rfl,rfl⟩
     exact .typed notPub id more colon ct semi
@@ -91,7 +91,7 @@ theorem Variant.span (h : Variant s x t) : Span s t := by
   obtain ⟨_,_,payload⟩ := h
   exact Span.advance.trans payload.span
 
-theorem DataDecl.span (h : DataDecl c r expand ctor s v t) (ok : Advancing r) : Span s t := by
+theorem DataDecl.span (h : DataDecl c r expand ctor s v t) (ok : Framed r) : Span s t := by
   obtain ⟨body,_⟩ := h
   exact body.span ok
 

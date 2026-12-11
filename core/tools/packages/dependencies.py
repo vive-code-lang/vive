@@ -2,8 +2,8 @@
 from collections import defaultdict
 import re
 
-from images import admission_bodies, method_targets
-from manifest import encode
+from .images import admission_bodies, method_targets
+from .manifest import encode
 
 
 class Scope:

@@ -19,15 +19,9 @@ fn list_init<T> ?list:LinkedList<T> capacity -> list
   free = top = last = first = 0
   pack list ..
 
-places list:LinkedList<T>
-places cur:ListCursor<T>
-places scan:ListExtractIf<T>
-places iter:ListIterMut<T>
-places held:ListIterMutVisit<T>
-places visit:ListVisit<T>
-places item:T
-places links:owner
-places entries:slots<T>
+places list:LinkedList<T> cur:ListCursor<T> scan:ListExtractIf<T>
+places iter:ListIterMut<T> held:ListIterMutVisit<T> visit:ListVisit<T>
+places item:T links:owner entries:slots<T>
 
 fn list_len<T>(list:ref<LinkedList<T>>) -> count = list.entries.len
 

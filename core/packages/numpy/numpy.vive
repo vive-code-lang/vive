@@ -3,7 +3,7 @@ places: word
 
 private mobile record PyNDArray<T> open in views.vive read owner:PyRef
 
-private method numpy_dtype<T> in kind?:word ok kind err -
+private method numpy_dtype<T>(kind?:word) ok kind err -
 static for T in [u8 i8 u16 i16 u32 i32 u64 i64 f32 f64]
   extern c noescape numpy_dtype_{T}() -> kind = vive_numpy_{T} value
   private fn dtype_{T}() => numpy_dtype_{T}()?

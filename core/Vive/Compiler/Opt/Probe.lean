@@ -1,4 +1,5 @@
 import Vive.Compiler.Opt.ProbeCaller
+import Vive.Compiler.Opt.ProbeResult
 import Vive.Compiler.Opt.Request
 import Vive.Core.Native
 
@@ -16,7 +17,7 @@ private def checkedProcess (cmd : String) (args : Array String) : IO String := d
 
 /-- Exercise the public host ABI, including the refusal output sentinel. -/
 def probe (p : Checked) (r : Request) : IO (Json × Option ProbeFailure) := do
-  let abi ← IO.ofExcept (ProbeABI.prepare p r.root r.inputs)
+  let abi ← IO.ofExcept (HostCall.prepare p r.root r.inputs)
   let start ← IO.monoNanosNow
   let reference ← IO.ofExcept (abi.observeReference p r.root)
   let refTime ← IO.monoNanosNow

@@ -11,23 +11,13 @@ namespace ViveProofs.CoreSyntax.StorageOp.Floating
 open Vive.Core
 open Check (resolveOp)
 
-private theorem integer (h : Prefix "fp." k) : IntFn.parse? k = none := by
-  cases found : IntFn.parse? k with
-  | none => rfl
-  | some fn =>
-    rw [Integer.parse_iff.mp found] at h
-    exfalso; cases fn <;> revert h <;> decide
-
-private theorem lane (h : Prefix "fp." k) : IR.LaneOp.parse? k = none := by
-  cases found : IR.LaneOp.parse? k with
-  | none => rfl
-  | some op =>
-    rw [(IR.LaneOp.parse?_iff ..).mp found] at h
-    exfalso; cases op <;> revert h <;> decide
-
 theorem checked_iff (tag : Prefix "fp." key) :
     resolveOp p s (key::dst::args) = .ok op ↔ Meaning s key dst args op := by
-  simp only [resolveOp,integer tag,lane tag,tag.starts,↓reduceIte,pure_bind,bind_pure,resolve_iff]
+  cases hit : Vive.Source.StorageOp.group? key with
+  | none => simp only [resolveOp,List.headD_cons,hit,tag.starts,↓reduceIte,bind_pure,resolve_iff]
+  | some group =>
+    have selected := (catalogName hit).2.2.1.mpr (float_root tag.starts)
+    simp only [resolveOp,List.headD_cons,hit,selected,resolve_iff]
 
 theorem syntax_iff (r : Ebnf.StorageOp.Link g) (tag : Prefix "fp." key) (names : Names s) :
     resolveOp p s (key::dst::args) = .ok op ↔

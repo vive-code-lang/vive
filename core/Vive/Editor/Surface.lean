@@ -15,17 +15,19 @@ private def argumentLabels (s : Surface.Driver.SignatureInfo) : List String :=
   if let some frame := s.frame then frame.entry else
     let implicit := if s.kind == "logical" then "read" else "val"
     s.parameters.map fun p =>
-      let mode := if p.mode == implicit then "" else p.mode ++ " "
+      let mode := if p.mode == implicit then "" else if p.mode == "read" then "view " else p.mode ++ " "
       mode ++ p.name ++ ": " ++ p.type ++ (p.default?.map (fun n => " = " ++ toString n)).getD ""
 
 def signatureText (s : Surface.Driver.SignatureInfo) : String := Id.run do
-  let params := if s.typeParams.isEmpty then "" else "<" ++ String.intercalate "," s.typeParams ++ ">"
+  let params := if s.typeParams.isEmpty then "" else
+    let names := String.intercalate "," s.typeParams
+    if s.kind == "function" then "[" ++ names ++ "]" else "<" ++ names ++ ">"
   let name := s.name ++ params
   let names := String.intercalate ", "
   if let some frame := s.frame then
     return s!"{name}({names frame.entry}) ok({names frame.ok}) err({names frame.err})"
   let args := argumentLabels s
-  let effects := if s.effects.isEmpty then "" else " uses " ++ names s.effects
+  let effects := if s.effects.isEmpty then "" else " !{" ++ names s.effects ++ "}"
   let outcome := fun arrow (slots : List (String × String)) =>
     if slots.isEmpty then "" else arrow ++ names (slots.map fun (n,ty) =>
       if s.kind == "logical" && !n.isEmpty then n ++ ": " ++ ty else ty)
@@ -35,49 +37,12 @@ def Symbol.signature (s : Symbol) (sig : Surface.Driver.SignatureInfo) : Symbol 
   let shown := if sig.kind == "logical" then {sig with frame := none} else sig
   {s with detail := signatureText shown, parameters := (argumentLabels shown).toArray}
 
-private structure OpenCall where
-  name : String
-  paren : Token
-  argument : Nat
-  explicit : Bool
-
-/-- Find the innermost open call, skipping balanced argument expressions
-    and optional concrete type arguments. -/
-private def Index.openCall (i : Index) (p : Position) : Option OpenCall := do
-  let mut nesting := 0
-  let mut argument := 0
-  let mut target := none
-  for line in [:p.line+1] do
-    for t in (i.doc.row (p.line+1-line)).reverse do
-      if i.doc.start t ≥ p then continue
-      if let some paren := target then
-        if t.text == ">" || t.text == ">>" then nesting := nesting + t.text.length
-        else if nesting > 0 then
-          if t.text == "<" then nesting := nesting - 1
-        else
-          guard (Identifier.valid t.text)
-          let name := (i.doc.before (i.doc.stop t)).1
-          let start := t.column + t.text.length - name.length
-          let prior := (i.doc.row t.line).findRev? (·.column < start)
-          -- A closing bracket can end a permit list before the callee.
-          let explicit := prior.any fun w => ["invoke","try","isolated","]"].contains w.text
-          return ⟨name,paren,argument,explicit⟩
-      else
-        match t.text with
-        | ")" | "]" => nesting := nesting + 1
-        | "(" => if nesting == 0 then target := some t else nesting := nesting-1
-        | "[" => nesting := nesting-1
-        | "," => if nesting == 0 then argument := argument+1
-        | ";" | "{" | "}" => failure
-        | _ => pure ()
-  failure
-
 open Surface in
 /-- Preserve source positions through the same group and range expansion as a
     call. A forwarded operand can cover several formals. Highlight the first. -/
 private def Document.parameter? (d : Document) (p : Position) (site : OpenCall)
     (fields : List Source.Formal) : Option Nat := do
-  let head := (site.name.splitOn ".").getLast!
+  let head := Identifier.short site.name
   let mut raw := #[site.paren.toSite.token head, site.paren]
   let mut depth := 0
   for l in [site.paren.line:p.line+2] do
@@ -111,16 +76,15 @@ private def Document.parameter? (d : Document) (p : Position) (site : OpenCall)
   mapped.findIdx? (·.1 == point)
 
 def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : Option Json := do
-  let site ← i.openCall p
-  let mut s ← i.visible? p site.name <|> previous.bind (·.visible? p site.name)
-  guard (s.kind == .function)
+  let site ← i.doc.openCall p
+  let at_ := i.doc.start site.callee
+  let mut s ← i.callee? at_ site.name <|> previous.bind (·.callee? at_ site.name)
   let mut active := site.argument
   let calls := if i.error.isSome then (previous.getD i).calls else i.calls
   let key := if s.name == site.name then s.target else site.name
   if let some c := calls.find? key then
     if site.explicit then
-      let frame := Surface.Frame.TypeNames.signature i.typeNames c.frame
-      let info := Surface.Driver.frameSignatureInfo calls site.name {c with frame}
+      let info := Surface.Driver.frameSignatureInfo calls site.name c i.typeNames
       s := s.signature {info with kind := "physical"}
       if c.frame.formals.length == c.frame.entry.length then
         active := (i.doc.parameter? p site c.frame.formals).getD active
@@ -158,13 +122,17 @@ def surfaceHeader (doc : Document) (graph : Surface.ModuleGraph) : Index := Id.r
   let scope := Surface.Resolve.Names.collect graph
   let root := scope.modules[graph.root]!
   let mut idx : Index := {doc,files := Std.HashMap.ofList graph.logicalFiles.toList}
-  for (qualifier,mod) in ("",graph.root) :: root.imports.toList do
+  let imports := root.unit.parsed.imports.toList.map fun i => (i.alias.text,i.path)
+  for (qualifier,site) in ("",root.unit.parsed.name) :: imports do
+    let mod := site.text
     let m := scope.modules[mod]!
     let d := if m.unit.path == doc.path then doc else Document.parse m.unit.path m.unit.source
     let pre := if qualifier.isEmpty then "" else qualifier ++ "."
-    let modName := m.unit.parsed.name
-    let moduleSym := d.symbol modName .module ("module " ++ modName.text)
-    if !qualifier.isEmpty then idx := idx.add qualifier moduleSym
+    let moduleSym := d.moduleSymbol m.unit.parsed.name
+    -- The module name is written at the header or import path. Only
+    -- the imported qualifier remains in scope throughout the file.
+    idx := idx.bind moduleSym (doc.span (site,site))
+    idx := idx.qualifier qualifier (some moduleSym)
     for (name,raw) in m.declarations do
       unless qualifier.isEmpty || raw.isPublic do continue
       if qualifier.isEmpty then idx := idx.noteBody raw

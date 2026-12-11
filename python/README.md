@@ -678,13 +678,16 @@ python3 -m pip wheel --no-deps ./python -w "$scratch/wheels"
 python3 -m venv "$scratch/test"
 "$scratch/test/bin/python" -m pip install --no-index --find-links="$scratch/wheels" vive-compiler
 CC=clang "$scratch/test/bin/python" -I python/smoke.py
+CC=clang CXX=clang++ "$scratch/test/bin/python" -I scripts/check_agent_guide.py --installed
 ```
 
 The [smoke test](smoke.py) builds a package twice, calls it with borrowed
 bytes and checks an installed library import. It rebuilds a C++ client
 after a Surface edit and moves its staged sources for an offline build.
+The [guide runner](../scripts/check_agent_guide.py) exercises the programs in
+[Writing Vive](../docs/agent-guide.md) with the installed compiler and runtime.
 [Wheel CI](../.github/workflows/wheels.yml)
-runs the test outside the checkout on each native host before uploading the
+runs the smoke test outside the checkout on each native host before uploading the
 artifact. The three platform wheels share a Git version and include the
 Vive and Lean license notices.
 

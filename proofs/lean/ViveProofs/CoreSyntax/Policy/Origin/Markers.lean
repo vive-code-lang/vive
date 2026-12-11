@@ -6,7 +6,6 @@ import ViveProofs.CoreSyntax.Policy.Sites
     safety analysis. Elaboration can move a call to a later PC. -/
 namespace ViveProofs.CoreSyntax.Policy.Origin
 open Vive.Core
-open Requirements (Application)
 open Effects (Permit)
 open Inventory (Limited)
 
@@ -41,7 +40,7 @@ theorem markers_iff : m ∈ markers p ↔ Pending p m := by
 
 structure Issue where
   src : Marker
-  app : Application
+  app : ProcInstance
   places : List Nat
 
 def Issued (q : CheckedProc) (t : Issue) :=

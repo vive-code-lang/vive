@@ -2,7 +2,7 @@
 import Vive.Core.Native.Instructions
 import Vive.Core.Native.Debug
 import Vive.Core.Optimize.StructuredLoop.Plan
-import Vive.Core.Optimize.CountedAccess
+import Vive.Core.Optimize.CountedAccess.Plan
 
 open Vive.C (Statement label go)
 

@@ -6,10 +6,10 @@ import ViveProofs.CoreSyntax.StorageOp.ReferenceOp.Place
     local or carries a declared origin. -/
 namespace ViveProofs.CoreSyntax.StorageOp.ReferenceOp
 open Vive.Core
-open Check (resolveOrdinaryOp)
+open Check (resolveReferenceOp)
 open Header (bind_iff)
 
-theorem borrow_iff : resolveOrdinaryOp p s ("borrow.place"::dst::src::keys) = .ok op ↔
+theorem borrow_iff : resolveReferenceOp p s ("borrow.place"::dst::src::keys) = .ok op ↔
     Borrow p.records s dst src keys op := by
   constructor
   · intro ok
@@ -23,7 +23,7 @@ theorem borrow_iff : resolveOrdinaryOp p s ("borrow.place"::dst::src::keys) = .o
     refine bind_iff.mpr ⟨i,name,?_⟩
     simp [Fields.route_iff.mpr route,ref_iff.mpr loan,bind,Except.bind,pure,Except.pure]
 
-theorem field_iff : resolveOrdinaryOp p s ["ref.field",dst,src,key] = .ok op ↔
+theorem field_iff : resolveReferenceOp p s ["ref.field",dst,src,key] = .ok op ↔
     Field p.records s dst src key op := by
   constructor
   · intro ok

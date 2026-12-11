@@ -12,7 +12,7 @@ open Lean.Lsp (Range TextEdit)
 inductive Kind where
   | value
   | exit (ok : Bool)
-  | assign (name : String)
+  | assign (name : String) (inputLabel? : Option String)
   | statement
   deriving Inhabited, BEq
 
@@ -24,6 +24,8 @@ structure Hole where
   mask : TextEdit
 
 private def adjacent (a b : Token) := a.line == b.line && a.column + a.text.length == b.column
+
+private def initializerLabel (marker : String) := marker ++ "_inputs"
 
 /-- Exclusive end of a marker, including its optional adjacent name. -/
 private def markerEnd? (ts : Array Token) (i : Nat) : Option Nat := do
@@ -85,23 +87,36 @@ private def Marker.mask (m : Marker) (doc : Document) (tokens : Array Token) (br
         "\n" ++ String.mk (List.replicate (row[0]!.column + 1) ' ') ++ suspension
         else suspension
       pure (Kind.exit (prior.text == "return"),prior,last,text)
-    else if same && !raw && prior.text == "=" then do
-      if depth == 0 && (braced || (explicitHeader row).any (·.text == "fn")) then
-        if braced then
-          let some semi := next | throw s!"{name}: missing ';'"
-          pure (.exit true,prior,semi, "{ " ++ suspension ++ "; }")
-        else pure (.exit true,prior,last,"\n  " ++ suspension)
+    else if same && !raw && depth == 0 && (prior.text == "=" || (!braced && prior.text == "=>")) &&
+        (braced || (explicitHeader row).any (·.text == "fn")) then do
+      if braced then
+        let some semi := next | throw s!"{name}: missing ';'"
+        pure (.exit true,prior,semi, "{ " ++ suspension ++ "; }")
       else
-        let mut head := i-2
-        while head > 0 && !["{",";","}"].contains tokens[head-1]!.text &&
-            (braced || tokens[head-1]!.line == a.line) do head := head-1
-        let first := tokens[head]!
-        if first.text == "let" then
-          let nextLine := if braced then "; " else "\n" ++ String.mk (List.replicate (first.column-1) ' ')
-          pure (.assign tokens[head+1]!.text,prior,last,nextLine ++ suspension)
-        else
-          let target := tokens[i-2]!
-          pure (.assign target.text,target,last,suspension)
+        -- Keep the arrow that declares the anonymous result.
+        let first := if prior.text == "=>" then a else prior
+        pure (.exit true,first,last,"\n  " ++ suspension)
+    else if same && !raw && ["=",":="].contains prior.text then do
+      let mut head := i-2
+      while head > 0 && !["{",";","}"].contains tokens[head-1]!.text &&
+          (braced || tokens[head-1]!.line == a.line) do head := head-1
+      let first := tokens[head]!
+      if prior.text == ":=" || first.text == "let" then
+        if prior.text == ":=" && tokens[head+1]!.text != ":" then
+          throw s!"{name}: use 'name:Type := ??' or 'let name:Type = ??' for a local initializer"
+        let target := if prior.text == ":=" then first else tokens[head+1]!
+        let declared := doc.map.source.extract (Document.offset doc.map (doc.start target))
+          (Document.offset doc.map (doc.start prior))
+        -- The initializer sees the enclosing bindings. The new local
+        -- supplies the destination and its type after the declaration.
+        let before := initializerLabel marker
+        let newline := "\n" ++ String.mk (List.replicate (first.column-1) ' ')
+        let text := before ++ ":" ++ (if braced then " " else newline) ++ "let " ++ declared ++
+          (if braced then "; " else newline) ++ suspension
+        pure (.assign target.text (some before),first,last,text)
+      else
+        let target := tokens[i-2]!
+        pure (.assign target.text none,target,last,suspension)
     else if !same || ["{",";","}"].contains prior.text then
       pure (.statement,a,last,suspension)
     else throw s!"{name}: select a return, fail, assignment, or whole statement"
@@ -123,7 +138,7 @@ def discover (doc : Document) : Except String (Array Hole) := do
     if names.contains name then throw s!"duplicate hole '{name}'"
     names := names.insert name
     let mut marker := s!"_vive_hole_{holes.size}"
-    while occupied.contains marker do marker := marker ++ "_"
+    while occupied.contains marker || occupied.contains (initializerLabel marker) do marker := marker ++ "_"
     occupied := occupied.insert marker
     holes := holes.push (← m.mask doc tokens braced name marker)
   return holes

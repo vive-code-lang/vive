@@ -90,6 +90,14 @@ class HostSlices(unittest.TestCase):
     def test_each_host_path_step_requires_its_schema_and_kind(self):
         for row in self.cases['refused']:
             with self.subTest(case=row['id']):
+                inferred = {'N06-bare-length': ('count', 'order.conditions.len'),
+                            'N07-bare-word': ('words', 'store.rows[position(n)].value')}
+                if row['id'] in inferred:
+                    entry, read = inferred[row['id']]
+                    source = source_for(row)
+                    with self.checked(source) as direct, self.checked(source.replace(read, f'Wide({read})', 1)) as explicit:
+                        self.assertEqual(export(direct, entry)[0], export(explicit, entry)[0])
+                    continue
                 if row['id'] == 'N05-second-host-index':
                     with self.checked(source_for(row)) as checked:
                         export(checked, 'run', calls='shared')

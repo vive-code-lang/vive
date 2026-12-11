@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.Fairness.Period
-import ViveProofs.Concurrency.External
+import ViveProofs.Concurrency.External.Audit
 
 /-! # Service of an individual worker
 

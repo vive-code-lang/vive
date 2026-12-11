@@ -133,9 +133,9 @@ def isModule (source : String) : Bool :=
   explicitModule source ||
     ((Preamble.name? source false).isSome && (lexFrame "" source 1).toOption.any typedHeads)
 
-def moduleName (path source : String) : Except String String :=
+def moduleName (path source : String) : String :=
   match Preamble.name? source <|> Preamble.name? source false with
-  | some name => pure name
-  | none => pure (((_root_.System.FilePath.mk path).fileStem).getD path)
+  | some name => name
+  | none => ((_root_.System.FilePath.mk path).fileStem).getD path
 
 end Vive.Surface.Frame

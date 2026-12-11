@@ -51,7 +51,7 @@ theorem MethodTable.Unbound.absent {table : MethodTable} (h : table.Unbound) (ok
   have family : row.familyTarget? req.types = none := by
     simp only [ProcedureBindings.familyTarget?,empty,Bool.false_eq_true,↓reduceIte]
     split <;> rfl
-  simp only [MethodTable.select,found,recv,family] at ok
+  simp only [MethodTable.select,ProcedureBindings.choose,found,recv,family] at ok
   simp [empty,throw] at ok
 
 theorem Methods.link_unbound (hit : link p scope [] = .ok table) (h : p.bindings = []) : table.Unbound := by

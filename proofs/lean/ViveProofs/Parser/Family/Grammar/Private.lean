@@ -8,6 +8,14 @@ namespace ViveProofs.Parser.Family
 open Vive.Surface
 open Grammar.Lexer
 
+theorem privateName_iff (word : String) : Frame.privateName word ↔ word.startsWith Vive.Identifier.privatePrefix := by
+  simp only [Frame.privateName,Vive.Identifier.privateName,Bool.and_eq_true,beq_iff_eq]
+  refine ⟨And.right,fun h => ⟨?_,h⟩⟩
+  obtain ⟨tail,mark⟩ := (Text.startsWith_iff ..).mp h
+  have first := Text.Suffix.start word
+  rw [mark] at first
+  exact first.char
+
 private theorem outside (h : Lexeme mode ('#' :: tail)) : False := by
   cases h with
   | name n => exact (by unfold Grammar.Lexical.Initial; decide : ¬Grammar.Lexical.Initial '#') n.1
@@ -23,7 +31,7 @@ theorem private_inaccessible {word : String} (h : word = "<eof>" ∨ Lexeme mode
   intro valid
   rcases h with rfl | h
   · exact (by decide : ¬Frame.privateName "<eof>") valid
-  have starts : word.startsWith "#`local_" := valid
+  have starts := (privateName_iff word).mp valid
   obtain ⟨_,prefix_⟩ := (Text.startsWith_iff ..).mp starts
   rw [prefix_] at h
   exact outside h
@@ -31,7 +39,7 @@ theorem private_inaccessible {word : String} (h : word = "<eof>" ∨ Lexeme mode
 theorem private_unquoted {word : String} (h : ThroughQuote '`' (word.toList ++ ['`'])) :
     ¬Frame.privateName word := by
   intro valid
-  have starts : word.startsWith "#`local_" := valid
+  have starts := (privateName_iff word).mp valid
   obtain ⟨rest,prefix_⟩ := (Text.startsWith_iff ..).mp starts
   rw [prefix_] at h
   change ThroughQuote '`' ('#' :: '`' :: 'l' :: _) at h

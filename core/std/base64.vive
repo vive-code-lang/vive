@@ -3,8 +3,7 @@
 
 places: word
 
-places alphabet src table:bytes
-places dst:mutbytes
+places alphabet src table:bytes dst:mutbytes
 
 namespace base64
 

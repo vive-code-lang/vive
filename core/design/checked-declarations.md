@@ -43,7 +43,16 @@ For example, `lake -q exe declarations --snapshot std/utf8.vive std/byte_order.v
 checks the two libraries together. When you supply several files, `roots`
 lists their canonical paths in command order and `entry` names the first one.
 The loader preserves each file’s private scope and includes each dependency
-once in `sources`.
+once in `sources`. If a requested import resolves to a different path, both
+queries also return `aliases` as ordered `[requested, selected]` path pairs.
+For example, a symlink can switch between two already loaded files without
+changing `sources`. Compare `aliases` as well when checking freshness.
+
+When a typed module uses namespace directories above its own folder, the
+queries include those base directories in `moduleRoots`. To relocate the
+files, keep their paths relative to those directories. For example, a provider
+called `maths.numbers.root` can import its sibling `maths.numbers.leaf`
+by name if both files keep their `maths/numbers/` prefix.
 
 All modes write one JSON object on success (exit 0). In checked modes, a
 parser or checker rejection anywhere in the linked program, even in an
@@ -56,8 +65,12 @@ the declaration module.
 
 ```sh
 lake build Vive.Core.Declarations
-lake env lean --run tools/declarations.lean examples/resource/cursor.vive
+VIVE_LIBRARY_ROOT=.. lake env lean --run tools/declarations.lean examples/resource/cursor.vive
 ```
+
+When invoking Lean directly from `core/`, set `VIVE_LIBRARY_ROOT` to the
+checkout root so the loader can find both `core/std` and `surface/std`.
+The Surface query commands supply the location automatically.
 
 For [file queries](../Vive/Core/Declarations/Projection.lean), import
 `Vive.Core.Declarations` in Lean. Use `fromFile path` for the public view
@@ -89,13 +102,22 @@ The [lookup proof](../Vive/Core/IR/Declarations.lean) equates each bit
 with membership in the authored list.
 
 When a call expands a field group, each argument still names one slot.
-The [binder](../Vive/Core/Check/Elaboration.lean) shares a
+The [binder](../Vive/Core/Check/Elaboration/Calls.lean) shares a
 [name index](../Vive/Core/Check/SlotNames.lean) across calls in a procedure.
-It adds entries as it creates literals, loans and discarded outputs.
+The [frame builder](../Vive/Core/Check/Elaboration/Builder.lean) adds
+entries as it creates literals, loans and discarded outputs.
 Type inference and permission checks then read the current slot array
-by position. The [lookup proofs](../Vive/Core/Check/Arguments.lean)
+by position. The [lookup proofs](../Vive/Core/Check/CallTyping/Arguments.lean)
 show that these reads give the same types and call decisions as a
-direct lookup in the declaration.
+direct lookup in the declaration. For a whole-slot call the checker counts
+an actual directly when only one formal needs a unique slot. It builds a
+count table only when several formals need uniqueness. `checkCallArgs_eq`
+proves that either path returns the same first error as individual checks in
+declaration order. The
+[permission proof](../Vive/Core/Check/CallTyping/Access.lean) identifies the
+exclusive views a shared formal may borrow. For projected arguments, the
+[window proof](../Vive/Core/Check/CallTyping/Windows.lean) shows that a
+successful sweep admits only pairwise compatible operands in source order.
 
 A trap has its own unwind path. Error pairing, cleanup before an early
 return and the choice of finalizer belong to the frontend and library.
@@ -236,6 +258,10 @@ whether a caller always receives a result. For example, `map_reserve`
 uses a different bucket placement for word keys. Both placements
 return a position on every path.
 
+An open `policy fn` can have a binding that refuses even when its
+default always succeeds. Admission and `sourceProgram` keep a local
+loan live across the call if the refusal branch still needs it.
+
 **Exit 0 means the query ran.** Read each result you rely on. Full reports
 include `theorems`, `claims` and the applicable `assumptions`. On
 `unsupported`, `firstUnsupported` gives the reason and, when available,
@@ -261,6 +287,7 @@ before the result widens to a word.
 ```sh
 ./dev coverage examples/durable-kv/service --entries
 ./dev coverage examples/durable-kv/service service.main
+./dev coverage examples/durable-kv/service server.vive::workers --waits
 ./dev coverage core/std/tasks.vive --typing
 ./dev coverage core/std --recursive --typing --report /tmp/vive-types.jsonl
 ./dev coverage core/std/tests/sync/results.vive outcomes --waits
@@ -270,7 +297,7 @@ before the result widens to a word.
 | --- | --- |
 | `FILE` | Full reports for public declarations defined in the entry file. |
 | `PROJECT` or `--entries` | Compact inventory of locally defined concrete bodies, including private helpers. Use a named query to expand a row. |
-| `FILE PROCEDURE` or `PROJECT MODULE.MEMBER` | One entry with its selected bodies, including imported workers. Projects accept an unambiguous procedure name. |
+| `FILE PROCEDURE` or `PROJECT MEMBER` | One entry with its selected bodies, including imported workers. In a project, use the inventory's `procedure` or `sourceName`, a unique short name, or `path.vive::name` relative to the root manifest. Ambiguous names list the available choices. |
 | `--typing` | One typing decision for the linked declarations, including open generics. Read `typing.status`. |
 | `DIRECTORY --recursive` | Tracked `.vive` files as independent inputs. With `--typing`, one declaration decision per file. `--report PATH` saves one JSON line per file including failures. Query projects separately when a file needs package context. |
 | `FILE PROCEDURE --waits` or `PROJECT MEMBER --waits` | Interaction progress for the named concrete entry. |
@@ -291,6 +318,10 @@ claims and the default export.
 
 Use `--core-library PROVIDER` with a standalone Surface client to select
 its Core provider. It works with a named entry, `--entries` and `--typing`.
+For a standard library, use the same name as in an import. From the checkout
+root, `./dev coverage std.search bounds --core-library std/search.vive`
+selects the value module and its physical provider. A local `std/search.vive`
+in the working directory takes precedence over either bundled source.
 For packaged imports use a project query. See [provider examples](../../surface/design/inference-proof.md).
 
 Append `--host-types METADATA` to a file query to bind native layout facts
@@ -333,10 +364,31 @@ bodies, Core procedures, generated bodies and provider declarations.
 Both executions use the same external replies. An opaque declaration
 supplies a contract. Its code remains outside this proof.
 
+An exclusive child such as `right` in a `split.call` has a shared
+backing owner and its own start and count. For `right[i].count += n`,
+`sourceFramed` checks the [view used to read the row](../Vive/Compiler/Correspondence/Framed/Indexed/Residents/Origin.lean).
+It follows the same bounds, saved index and replacement through the
+[bounded editor](../Vive/Compiler/Correspondence/Framed/Indexed/Edits/Child.lean)
+on both exits. A call such as `append(edit row.values, &row.count)?`
+selects both fields of the same row in its handler.
+
 In `lane[i] = move i`, the index is saved before the move vacates `i`.
 The [copy analysis](../Vive/Compiler/Correspondence/Homes.lean) tracks
 the saved value through the move. This lets `sourceFramed` check a store
 that uses the destination of the move for both the index and the value.
+
+The [SSA builder](../Vive/Core/SSA/Builder.lean) preserves the identity
+of each size, alignment and view-stride query when it specializes a
+procedure. For instance, `sizeof<T>()` and `alignof<T>()` both yield
+2 for `u16`. `selectedLink` can still match a comparison of those
+two results to the comparison in the generic body.
+
+A private `product<T:float>` can appear twice in the selected graph.
+`sourceProgram` binds its original signature to each requested precision,
+whether the call spells `product<f32>(x, y)?` or infers the precision
+from the operands. This also applies to a `proc` with an embedded
+`surface frame` body. The `workers.framed` count includes both bodies
+when the entry reaches both binary32 and binary64 implementations.
 
 For a signed conversion such as `f32(i32.from_bits(x))`, `sourceFramed`
 checks the operations that recover the unsigned magnitude, round it once
@@ -367,7 +419,8 @@ and run options, a proved entry has matching live workers, saved calls, grants,
 memory and release records. Hosted runs require corresponding launch decisions
 and provider replies, including waits. The [built-in runner](../Vive/Compiler/Correspondence/Scheduling/Execute.lean)
 agrees at every fuel budget. The comparison erases PCs and fault location text.
-For a converted byte extent followed by a scope, `sourceTaskWindows` reads
+A mutable scope can use either `end := Count(data.len);` or
+`end:Count := data.len;` for its checked extent. `sourceTaskWindows` reads
 the unsigned domains, endpoints and worker identities from the checked
 Surface declaration. It follows the selected caller symbolically and checks
 every nested partition and fork. The Reference scheduler returns false at
@@ -442,6 +495,22 @@ one row. The scheduling check compares the actual worker actions and edges.
 | `protocolRetirement` | With fresh grants at `main`, both exits checked and the fault classification verified, every reported stop retires the grants. A transaction or publication excludes explicit faults. The [custody proof](../../proofs/lean/ViveProofs/Protocols/Reference/Custody.lean) accounts for one live transaction owner or one receipt across parked callers and workers. The [request grammar](../Vive/Protocol/Completion.lean) requires reconciliation after an uncertain attempt and before a retry. When delivery succeeds but the acknowledgment is lost, the remaining operations are reconciliation and settlement as applied, interspersed with cancellation polls. This assumes definitive reconciliation. |
 | `workerSafety`, `isolation` | The [verdicts](../Vive/Compiler/Coverage/Policies.lean) decide whether every procedure reachable from a concrete root by calls or callbacks satisfies its [effect policy](../std/sync.md). The query analyzes the selected bodies in a module that also registers other methods. [Storage restrictions](../Vive/Core/CallEffects/Storage/Resolve.lean) follow nested type arguments and record fields to their provider. A [refuted static policy](../../proofs/lean/ViveProofs/Diagnostics/Policies.lean) carries the policy name and a path in `firstUnsupported.path`. Each hop records a feasible call PC or a declared callback. The final diagnostic identifies the offending worker, its source name, location and reason. An instruction issue includes its PC and source words. |
 | `progress`, `projectedProgress` | Whether any reachable state can consist entirely of disabled waits and unfinished joins. [Opt in](../std/sync.md#check-for-deadlock) with `deadlock_free`, or inspect a concrete entry using `--waits`. Unknown waits can prevent certification. |
+
+For a service `main`, `serviceExecution` compares the public Reference reports
+before and after preparing the native workers. `serviceWorker` compares the
+Reference outcome with the parsed C worker. Check `pendingProfiles` for
+launches still pending at the 100,000-tick budget. The [Reference](../Vive/Compiler/Service/Trace.lean)
+and [parsed C](../Vive/Compiler/Service/Worker/Waiting.lean) readers can finish
+a profile early when every selectable worker is waiting and all options those
+waits observe are fixed. Each reader proves that every remaining tick
+preserves its entire state.
+
+For `independent` pthread creation, the [all-order search](../Vive/C/Service/Body/Scheduling/Creation.lean)
+covers both success and refusal. When the reader rules out a fork on the
+next turn, it proves that both choices give the same transition and
+checks it once. The [effect reader](../Vive/C/Service/Body/Scheduling/Shield.lean)
+checks sibling storage, publication and required launch failure against
+the same successor state.
 
 To check **which shared input supplies a returned window**, run the
 [Lean example](../../proofs/lean/checks/SharedResult.lean) after `make proof`.
@@ -826,6 +895,11 @@ texts. `ofProgram` starts after expansion.
 
 ### Resolve generic requirements and returned loans
 
+If Vive cannot infer a call's type arguments, the diagnostic names the
+source procedure and the missing or conflicting parameter. For example,
+neither input of the [cached slice sorter](../bench/slice-bound-sort/README.md#cached-key-sorting)
+determines its key type. Supply the type arguments at the call.
+
 A helper using `ref.hash` on `ref<T>` requires `key(T)`. Passing `ref<A>`
 propagates `key(A)` to the caller. `keyParams` and `orderParams` include
 unconditional inferred and declared bounds in parameter order. A key
@@ -843,6 +917,10 @@ checks the layout after substituting the caller's type arguments.
 - A `binding` names a method and its type tuple. A known nominal receiver
   propagates the implementation's duties through private forwarding calls.
   For example, a vector comparator can require `same_vector_dedup_items<P,T>`.
+- When a worker’s safety depends on its type arguments, `workerSafe` names
+  the visible procedure and the types to check. In the [two-worker example](../tests/integration/requirements/workers.vive),
+  the public interface names `inspect` and reports `selectedCall` on `pair`
+  for the private worker. `--within` names both workers.
 - A `selectedCall` names an application to check once its types are known.
   An exact override can replace a receiver or default and remove its duties.
   For a private choice, the public row names the enclosing public procedure.

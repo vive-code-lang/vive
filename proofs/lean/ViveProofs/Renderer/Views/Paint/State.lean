@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.ViewC.Group.Paint
-import ViveProofs.Renderer.Views.Paint.Opening
+import Vive.C.Views.Paint.Route
+import ViveProofs.Renderer.Views.Operands
 
 /-! The ordinary fallback sees the private cursor in its index
     slot. The bulk worker retains its original slots until its

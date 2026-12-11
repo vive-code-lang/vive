@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.Prepared.Addresses
 import ViveProofs.CoreSyntax.Dispatch.Blocks
-import Vive.Core.Check.Declared.HomeCalls
+import Vive.Core.Result.Lists
 
 /-! Indexed dispatch emits its tests, calls and terminal
     returns at addresses with private dispatcher names. -/
@@ -36,10 +36,10 @@ private theorem installed (h : Context d) (run : expand s p pc line = .ok out) :
 theorem dispatched (h : Context d) (hit : Check.dispatch scope_ d = .ok q) : Context q := by
   unfold Check.dispatch at hit
   simp only [Std.Range.forIn'_eq_forIn'_range',bind_pure] at hit
-  apply Check.Homes.visit hit Context h
+  apply Result.forIn'_inv hit Context h
   intro pc _ state _ old step
   obtain ⟨_,blocks,step⟩ := Result.bind_ok step
   cases Except.ok.inj step
-  exact ⟨_,rfl,installed old (Check.atSource_ok blocks)⟩
+  exact installed old (Result.of_mapError blocks)
 
 end ViveProofs.CoreSyntax.StorageOp.Prepared
