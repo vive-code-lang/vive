@@ -62,7 +62,7 @@ local macro "consuming" extra:term,* : tactic =>
   `(tactic| cursor_motion Consumes.first, Consumes.next, Consumes.cond, Consumes.discard, Consumes.take,
     Consumes.expect, Consumes.identifier, Consumes.error, Consumes.syntaxError, advances_number, advances_application,
     advances_recordCall, advances_typeRef, advances_payloads, advances_close, advances_heads, forward.expression, forward.argument,
-    forward.block, forward.statement, forward.operators, forward.postfixes, $[$extra:term],*)
+    forward.block, forward.branchBody, forward.statement, forward.operators, forward.postfixes, $[$extra:term],*)
 
 theorem consumes_reference : Consumes reference := by
   unfold reference referenceFields

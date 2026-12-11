@@ -22,6 +22,20 @@ structure Change (p q : Parts) (lo hi : Cursor) : Prop where
   body : Lifts p.body q.body lo hi
   stmt : Lifts p.stmt q.stmt lo hi
 
+def Parts.branch (p : Parts) (s : Cursor) (xs : Array Stmt) (t : Cursor) :=
+  ((token s).text = "{" ∧ p.body s xs t) ∨
+  ((token s).text = "return" ∧ ∃ cmd, p.stmt s cmd t ∧ xs = #[cmd])
+
+theorem Change.branch (f : Change p q lo hi) : Lifts p.branch q.branch lo hi := by
+  rintro s x t (⟨kw,body⟩ | ⟨kw,cmd,read,eq⟩)
+  · exact (f.body body).map fun h => .inl ⟨kw,h⟩
+  · exact (f.stmt read).map fun h => .inr ⟨kw,cmd,h,eq⟩
+
+theorem reads_branch : Reads branchBody s xs t ↔ current.branch s xs t := by
+  rw [branchBody.eq_def]
+  simp only [reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
+  split <;> simp_all [Parts.branch,current,reads_bind,reads_pure,reads_syntaxError] <;> simp [eq_comm]
+
 inductive AssignmentOp : Cursor → Option Token → Cursor → Prop where
   | plain (eq : (token s).text = "=") : AssignmentOp s none (advance s)
   | compound (numeric : 5 ≤ priority (token s).text) (eq : (token (advance s)).text = "=") :
@@ -67,7 +81,7 @@ inductive Update (p : Parts) (name : Token) (s : Cursor) : Stmt → Cursor → P
       Update p name s (.assignField name (token (advance s))
         (key.elim v fun t => .binary t (.field (.name name) (token (advance s))) v)) (advance t)
   | outcome (payload : Payloads s bindings u) (eq : (token u).text = ":=") (rhs : p.value (advance u) x v)
-      (kw : (token v).text = "else") (failure : p.body (advance v) b t) :
+      (kw : (token v).text = "else") (failure : p.branch (advance v) b t) :
       Update p name s (.patternBind name bindings x b) t
   | annotated (colon : (token s).text = ":") (ty : TypeForm (advance s) annotation u)
       (eq : (token u).text = ":=") (rhs : p.value (advance u) x t) (semi : (token t).text = ";") :
@@ -93,7 +107,7 @@ theorem Change.update (f : Change p q lo hi) (name) :
       fun x => .field dot key eq x semi
   | outcome pattern eq val kw body =>
     exact (((f.value val).before (pattern.span.trans .advance)).after .advance).seq
-      (f.body body) fun a b => .outcome pattern eq a kw b
+      (f.branch body) fun a b => .outcome pattern eq a kw b
   | annotated colon ty eq val semi =>
     exact (((f.value val).before ((Span.advance.trans ty.span.1).trans .advance)).after .advance).map
       fun x => .annotated colon ty eq x semi
@@ -112,7 +126,7 @@ theorem namedUpdate_iff (other : (token s).text ∉ heads) :
   rw [statementFrom.eq_def]
   split <;> try solve | exfalso; apply other; simp_all [heads]
   simp only [accept_bind, reads_bind, reads_ite, reads_identifier, reads_peek, reads_take, reads_expect,
-    reads_syntaxError, reads_error, reads_pure, reads_assignment, payloads_iff, typeRef_iff, pure_bind,
+    reads_syntaxError, reads_error, reads_pure, reads_assignment, reads_branch, payloads_iff, typeRef_iff, pure_bind,
     and_assoc, exists_and_left, exists_eq_left']
   simp [NamedUpdate, and_assoc, exists_and_left]
   intro _ _ _

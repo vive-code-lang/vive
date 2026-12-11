@@ -75,7 +75,7 @@ theorem update_syntax (c : Children g p) (forms : Supplies g statementShapes) :
     have before := (Span.advance.trans payload.span).trans .advance
     obtain ⟨b,v⟩ := c.expr (plain.span before) expr
     have second := (before.trans b).trans .advance
-    obtain ⟨d,body⟩ := c.body (plain.span second) after
+    obtain ⟨d,body⟩ := c.branch forms (plain.span second) after
     have tree := (name.seq names).seq ((Syntax.literal op).seq (v.seq ((Syntax.literal kw).seq body)))
     exact ⟨second.trans d,ordinary forms (k := "outcome-binding") (by simp [kinds])
       (tree.grant (forms _ outcome (by simp [statementShapes])))⟩
