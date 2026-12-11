@@ -3,6 +3,7 @@ import Vive.Core.Check.CallTyping.Access
 import Vive.Core.Reference.Typing.Operands
 import Vive.Core.Reference.Typing.Rows
 import Vive.Core.Reference.FrameOccupancy.Operations
+import Vive.Core.Loans.Octets
 
 /-! Ordered writes in the logical transfer correspond to the actual
     interpreter's writes, including last-use clearing of several loans. -/
@@ -20,8 +21,7 @@ theorem clear_reverse (ids : List Nat) (f : Frame) :
   assign_perm (List.reverse_perm ids) (fun _ => .vacant) f
 
 theorem byte_of_lends (ok : Ty.lendsOctets t loan) : loan.isByteView := by
-  unfold Ty.lendsOctets at ok
-  split at ok <;> first | contradiction | rfl
+  rcases Ty.octet_view ok with ⟨rfl,_⟩ | ⟨rfl,_⟩ <;> rfl
 
 def Fresh [Resources] (m : Memory) (op : Op) :=
   ∀ dst src, op.lend? = some (dst,src) → Resources.bytes m.regions.size
