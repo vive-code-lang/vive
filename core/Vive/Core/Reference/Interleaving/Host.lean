@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.HostProfile
 import Vive.Core.Reference.Interleaving.Transfers
 import Vive.Core.Reference.Provider.Transport
 import Vive.Core.Reference.Provider.Ownership
@@ -8,8 +9,6 @@ import Vive.Core.Reference.Provider.Ownership
 namespace Vive.Core.Reference.Interleaving.Hosted
 open Scheduler (Activation Task World)
 open FrameOccupancy
-
-abbrev Driver (σ : Type) := Proc → Slots → Memory → σ → Result (Option Effect × σ)
 
 /-- Only a selected active frame may consult the host. A waiting
     provider has no effect on the frame, stack or Reference memory. -/
