@@ -184,6 +184,12 @@ requires each selected field. For a single named result, a binding
 such as `sold = quote(..)?` selects the logical inputs and their defaults.
 A physical invocation supplies its full frame.
 
+In a logical call, you can name inputs after any positional inputs.
+Write each name once, in declaration order. With
+`fn price(seed:word, fee:word=7, scale:word=2)`,
+`price(seed, scale: 5)?` uses a fee of 7 even if the caller has a local
+`fee`. Write `price(seed, .., scale: 5)?` to use that local.
+
 ### Give record fields a default
 
 An ordinary `record` or `struct` can declare the usual value of an

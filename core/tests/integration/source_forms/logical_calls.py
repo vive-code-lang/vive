@@ -334,6 +334,28 @@ fn caller(input) -> a b c
     check_framed(work)
 
 
+def check_named_call_inputs(work):
+    source = """defaults word wrapping
+private fn next(edit n) =>
+  n += 1
+  return n
+private fn price(seed, fee=7, scale=2) =>
+  seed * 100 + fee * 10 + scale
+fn caller(val seed) -> plain forwarded visits
+  fee = seed
+  plain = price(seed, scale: next(n: edit seed)?)?
+  forwarded = price(.., scale: seed)?
+  visits = seed
+"""
+    fn = export(work, source, [WORD])
+    check_framed(work)
+    assert observe(fn, 3) == (374, 434, 4)
+    rejected = work / "missing.vive"
+    rejected.write_text(source.replace("price(seed, scale:", "price(scale:"))
+    result = subprocess.run([CORE / ".lake/build/bin/vive", "check", rejected], capture_output=True)
+    assert result.returncode == 1 and b"missing required input 'seed'" in result.stderr, result.stderr
+
+
 def check_forwarded_defaults(work):
     (work / "rates.vive").write_text("""defaults word wrapping
 fn price(x, delta:i16=-1, fee=7) =>
@@ -5107,7 +5129,7 @@ def main():
         check_indexed_methods, check_tested_method, check_signed_coordinates,
         check_indexed_places, check_mutable_child_place, check_computed_places, check_indexed_header,
         check_indexed_octets, check_byte_positions, check_nested_cursor, check_captured_window, check_slot_header,
-        check_default_inputs, check_forwarded_defaults, check_default_results, check_repeated_result, check_widened_frame, check_computed_frame, check_forwarded_results, check_vacant_tuple_paths, check_result_index, check_resident_windows, check_indexed_edit, check_projected_capture,
+        check_default_inputs, check_named_call_inputs, check_forwarded_defaults, check_default_results, check_repeated_result, check_widened_frame, check_computed_frame, check_forwarded_results, check_vacant_tuple_paths, check_result_index, check_resident_windows, check_indexed_edit, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals, check_integer_complement,
         check_word_conditions, check_type_policy, check_fragment_locals, check_repeated_fragments, check_fragment_defaults, check_family_defaults, check_declared_family_defaults, check_ambient_mode, check_prefix_count,
         check_paired_traversal, check_filtered_traversal, check_record_comparisons,
