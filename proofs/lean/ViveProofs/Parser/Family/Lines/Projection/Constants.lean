@@ -3,9 +3,7 @@ import Vive.Surface.Frame.ColumnTypes
 import ViveProofs.Parser.Family.Lines.Text
 import ViveProofs.CodeColumns.Scope.Members
 import ViveProofs.CodeColumns.Scope.Qualification
-import ViveProofs.Text.Trim
 import ViveProofs.Text.Pattern
-import ViveProofs.Text.Suffix
 
 /-! A completed column declaration copies its names and values
     from complete fields or their prefixes and suffixes. -/
@@ -20,18 +18,6 @@ def Raw (rows : Array Line) := ∀ x ∈ rows.toList, Written x.words
 private def Fields (xs : List (String × Option String)) :=
   ∀ p ∈ xs, Single p.1 ∧ ∀ v, p.2 = some v → Single v
 
-private theorem rest (ok : Single s) (n : Nat) : Single (s.drop n) := by
-  change '\n' ∉ (s.drop n).data
-  rw [Text.drop_eq]
-  exact fun m => ok (List.mem_of_mem_drop m)
-
-private theorem left (ok : Single s) (p) : Single (s.takeWhile p) := by
-  rw [Text.takeWhile]
-  intro m
-  apply ok
-  rw [←List.takeWhile_append_dropWhile (l:=s.toList) (p:=p)]
-  exact List.mem_append_left _ m
-
 private theorem cols (data : Written xs) : Fields (constants xs) := by
   fun_induction constants xs <;> rw [constants] <;> try assumption
   · simp [Fields]
@@ -41,11 +27,11 @@ private theorem cols (data : Written xs) : Fields (constants xs) := by
     exact ⟨⟨key,by simpa using value⟩,by apply_assumption; exact tail⟩
   · obtain ⟨one,tail⟩ := List.forall_mem_cons.mp data
     unfold Fields
-    refine List.forall_mem_cons.mpr ⟨⟨left one _,?_⟩,by apply_assumption; exact tail⟩
+    refine List.forall_mem_cons.mpr ⟨⟨one.takeWhile _,?_⟩,by apply_assumption; exact tail⟩
     intro v eq
     split at eq
     · contradiction
-    · cases eq; exact rest one _
+    · cases eq; exact one.drop _
 
 private theorem split_cell (ok : Single source) : Written (splitCell source) := by
   unfold splitCell
@@ -55,8 +41,8 @@ private theorem split_cell (ok : Single source) : Written (splitCell source) := 
   split
   · simpa [Written] using ok
   · rw [Written,List.forall_mem_cons]
-    refine ⟨(left ok _).append (by decide : Single ":"),?_⟩
-    simpa using rest ok _
+    refine ⟨(ok.takeWhile _).append (by decide : Single ":"),?_⟩
+    simpa using ok.drop _
 
 private theorem split_cells {cells : List String} (h : Written cells) : Written (cells.flatMap splitCell) := by
   intro word hit
@@ -73,7 +59,7 @@ private theorem fallback (m : Single member) (h : Single raw) :
     Single (defaultValue member raw) := by
   unfold defaultValue
   split
-  · exact left m _
+  · exact m.takeWhile _
   · exact h
 
 private theorem merged {width : Nat} (m : Single member) (h : Fields ps) (valid : Written xs) :
@@ -160,7 +146,7 @@ private theorem group_input (parts : Bool) (key : Single member) (src : Written 
     Written (groupInput parts member xs) := by
   unfold groupInput
   split
-  · exact grouped (left key _) src True.intro
+  · exact grouped (key.takeWhile _) src True.intro
   · exact src
 
 

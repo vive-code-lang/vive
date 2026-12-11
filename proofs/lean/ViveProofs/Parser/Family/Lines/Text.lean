@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Text.Join
+import ViveProofs.Text.Trim
 import ViveProofs.Wire.Decimal
 import ViveProofs.Grammar.Identifier
 import Vive.Surface.Frame.Origins
@@ -22,6 +23,18 @@ instance (s : String) : Decidable (Single s) := inferInstanceAs (Decidable ('\n'
 theorem Single.append (a : Single x) (b : Single y) : Single (x ++ y) := by
   change '\n' ∉ x.toList ++ y.toList
   exact fun h => (List.mem_append.mp h).elim a b
+
+theorem Single.drop (ok : Single s) (n : Nat) : Single (s.drop n) := by
+  change '\n' ∉ (s.drop n).data
+  rw [Text.drop_eq]
+  exact fun m => ok (List.mem_of_mem_drop m)
+
+theorem Single.takeWhile (ok : Single s) (p) : Single (s.takeWhile p) := by
+  rw [Text.takeWhile]
+  intro m
+  apply ok
+  rw [←List.takeWhile_append_dropWhile (l:=s.toList) (p:=p)]
+  exact List.mem_append_left _ m
 
 theorem Written.join (h : Written xs) (clean : Single sep) : Single (String.intercalate sep xs) := by
   induction xs with

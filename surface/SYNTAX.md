@@ -2369,6 +2369,7 @@ its `.mask` or its unsigned columns. The compiler resolves these
 names before evaluating the expression. To use the spelling of a
 member in a template, write `static let op = nameof(Op, tag)`. If
 the tag belongs to `Op::Copy`, then `{op}` expands to `Copy`.
+A number bound to `len` leaves the property in `Opcode.len` unchanged.
 
 Test several values with `static if tag in Op::[Copy Add]`. The same
 condition accepts a whole family (`tag in Op::*`), a literal set or an

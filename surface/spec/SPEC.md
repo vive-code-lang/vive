@@ -2452,7 +2452,10 @@ code family. The count is independent of their assigned integers.
 For `codes Level = First=8 Last=3`, `static n := Level.len` binds 2.
 Static rows can supply the whole property. Inside
 `static for prop in [Level.len u8.max]`, `static n := prop` binds 2
-in the first copy and 255 in the second.
+in the first copy and 255 in the second. In a logical expression or a
+static directive, a number bound to `len` leaves `Level.len` unchanged.
+A bare member after `.` or `::` accepts a symbolic alias. Use explicit
+interpolation to include a number in its spelling, as in `Level::Item{i}`.
 
 The word initializer uses the expression grammar of a logical procedure. It admits integer and Boolean literals, word operators, nested `if … then … else …`, and membership in sets and intervals. For example, `x in Op::[Read Write]` compares with two assigned values and `x in Op::*` uses the full family. An evaluated step must fit in an unsigned 64-bit word. Explicit wrapping operators retain their usual meaning. A file's arithmetic mode does not change this rule. The reader parses both conditional arms, then evaluates only the selected arm. `&&` and `||` short-circuit. A runtime value or a call on an evaluated path is an error.
 

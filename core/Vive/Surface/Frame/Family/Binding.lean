@@ -100,13 +100,11 @@ def memberSite (ts : Array Token) (i : Nat) :=
     | ":" => i > 1 && ts[i-2]!.text == ":"
     | _ => false
 
-/-- A symbolic row cell may supply a bare member. Forwarded places
-    start with their root, which can be a private fragment name. -/
-def memberSpelling (value : String) :=
-  Lexer.letter (Lexer.byteAt value 0) || privateName value || value == "*"
-
-def memberBinding? (env : Substitution.Bindings) (key : String) :=
-  env[key]?.filter memberSpelling
+/-- Bare member positions accept symbolic aliases. Explicit interpolation
+    also admits numeric bindings inside a generated spelling. -/
+def bindAt (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (name : String) :=
+  if memberSite ts i && !name.contains '{' then (memberBinding? env name).getD name
+  else bindName env name
 
 /-- Instantiate one row while translating columns into the containing
     scope. A binder consumes its matching private member tag. -/
@@ -121,10 +119,6 @@ def bindRow (names values : Array String) (removed : Nat) (template : Array Toke
       match memberBinding? env key with
       | none => {t with column}
       | some text => {t with column,text,role := .ordinary}
-    | _ =>
-      let text := if memberSite template i && !t.text.contains '{' then
-          (memberBinding? env t.text).getD t.text
-        else bindName env t.text
-      {t with column,text}
+    | _ => {t with column,text := bindAt env template i t.text}
 
 end Vive.Surface.Frame

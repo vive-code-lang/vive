@@ -63,18 +63,25 @@ fn caller(n:word) -> x y total:word
     def test_selected_static_properties(self):
         fn = self.export("""codes Color = White=4 Black=1
 static codes Meta =
-  static for label prop in [High u8.max, Count Color.len]
-    static value := prop
-    label=value
-fn caller -> count limit total:word
-  sum := 0
-  static for prop in [Color.len u16.max]
-    static n := prop
-    static if prop > 1
-      sum +%= n
-  return Meta::Count, Meta::High, sum
+  static len := 3
+  static White := 8
+  static if Color::White < White && Color.len < len
+    static for label prop in [High u8.max, Count Color.len]
+      static value := prop
+      label=value
+family Read len White
+  fn caller -> count limit total:word
+    sum := Color::White
+    static for i in ..len
+      sum +%= i
+    static for prop in [Color.len u16.max]
+      static n := prop
+      static if prop > 1
+        sum +%= n
+    return Meta::Count, Meta::High, sum
+instantiate Read(3, 8)
 """, [])
-        assert observe(fn) == (2, 255, 65537)
+        assert observe(fn) == (2, 255, 65544)
 
     def test_computed_static_bounds(self):
         fn = self.export("""codes Level = A B C
