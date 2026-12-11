@@ -696,7 +696,13 @@ and replaces the same slot still needs its incoming value.
 
 The planner shares the backing table across pairs of views and
 consecutive candidates that request the same slots in the same order.
-Each candidate checks separation at its own entry.
+Each candidate checks separation at its own entry. For a proposed change
+of order, the [schedule](../Vive/Core/Optimize/Loops/Affine/Schedule.lean)
+constructs an integer conflict system for each pair of accesses to the
+same view that includes a write. The
+[solver](../Vive/Core/Optimize/Loops/Affine/Solver.lean) must prove each
+system empty. The renderer consumes the resulting plan without importing
+the elimination algorithm.
 
 For a dynamic split, the best scalar alternative may already express
 each unresolved access as a complete cell at the loop counter. The

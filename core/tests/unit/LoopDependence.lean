@@ -1,4 +1,4 @@
-import Vive.Core.Optimize.Loops.Affine.Schedule
+import Vive.Core.Optimize.Loops.Affine.Solver
 
 open Vive.Core.Loops.Affine
 
