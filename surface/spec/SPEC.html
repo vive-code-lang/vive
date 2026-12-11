@@ -322,11 +322,12 @@ refusal. Self-writes and mutation followed by restoration require <code>edit</co
 the existing conservative certificate. Unknown or unproved effects do not gain
 readonly permission. A <code>val</code> input retains its independent local-copy rule.
 Explicit Core <code>proc</code> and physical named-frame contracts retain their semantics.</p>
-<p>The frontend carries requested readonly positions to Core admission; those
-requests MUST NOT count as evidence. Concrete generic instances, including programs without a method table, and
-imported worker permissions use the existing checked scalar-effect boundary. Older
-compiled images without the mandatory metadata require rebuilding. Genuine
-logical writers must declare <code>edit</code>; this changes no physical argument layout.
+<p>Each source slot records its access mode. Core numbers readonly requests
+after expanding the frame. Requests MUST NOT count as evidence. Concrete
+generic instances, including programs without a method table, and imported
+worker permissions use the checked scalar-effect boundary. Rebuild compiled
+images without source slot modes. Logical writers must declare <code>edit</code>.
+The physical argument layout stays the same.
 <a href="../tests/readonly-effects/CONTRACT.md">Independent effect controls</a></p>
 <h3 id="infer-private-word-parameters-from-their-callers">Infer private word parameters from their callers</h3>
 <p>In a plain Core-facing file, a local monomorphic private helper MAY omit word

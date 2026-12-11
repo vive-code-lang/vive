@@ -3835,6 +3835,11 @@ archive=$(mktemp -d)
 
 Place the archive beside the client directory and change the dependency to `wire = { artifact = "../wire.vpkg" }`. The interface and native objects are trusted compiler outputs. Editable sources and VIR go through admission.
 
+Each saved source slot carries a `mode` of `place`, `read` or `value`.
+Core derives the required readonly positions from those slots after
+expanding the layout. Repack older archives that lack slot modes from
+source with `vive package pack`.
+
 An [archive](../Vive/Compiler/Package/Image.lean) carries its dependencies' declarations and native workers,
 including a worker first called by a later client. For example, two
 libraries can import the same type alias. An application can use the
