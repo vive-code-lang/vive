@@ -1131,13 +1131,14 @@ pins the complete policy when moving a procedure between files. The
 native grant still belongs to the module that emits the ambient operation.
 [Family example](../../core/tests/integration/packages/ambient/formulas.vive)
 
-In a logical expression, write a floating decimal with a fractional part or exponent, such as `0.98` or `5.89e-3`. A floating destination, operand or parameter selects the precision. An unannotated floating decimal local defaults to `f64`. A whole base-ten literal also takes a concrete `f32` or `f64` precision from its target, peer operand, known parameter or typed column. Hexadecimal words and arithmetic with only integer operands follow the integer rules. An ambient formula uses its declared precision. The compiler rounds the exact decimal once at that precision to nearest with ties to even. Underflow is gradual, overflow yields signed infinity and `-0.0` preserves its sign. The native caller’s rounding mode applies to subsequent ambient operations. [Floating literals](../../core/design/ieee/README.md) · [Literal cases](../../core/tests/integration/ieee_bits/check.py)
+In a logical expression, write a floating decimal with a fractional part or exponent, such as `0.98` or `5.89e-3`. A floating destination, operand or parameter selects the precision. An unannotated floating decimal local defaults to `f64`. A whole base-ten literal also takes a concrete `f32` or `f64` precision from its target, peer operand, known parameter or typed column. Hexadecimal words and arithmetic with only integer operands follow the integer rules. An ambient formula uses its declared precision even for a whole base-ten literal. The compiler rounds the exact decimal once at that precision to nearest with ties to even. Underflow is gradual, overflow yields signed infinity and `-0.0` preserves its sign. The native caller’s rounding mode applies to subsequent ambient operations. [Floating literals](../../core/design/ieee/README.md) · [Literal cases](../../core/tests/integration/ieee_bits/check.py)
 
 Use `static(expr)` in a logical procedure to evaluate a floating
-expression at compile time. It accepts decimal literals, parentheses,
+expression at compile time. It accepts whole or fractional decimal literals, parentheses,
 unary minus and binary `+`, `-`, `*` and `/`. Each literal and operation
 rounds to the context's precision, nearest with ties to even.
-For example, `static((16777216.0 + 1.0) - 16777216.0)` yields zero
+For example, `static(7 / 2)` yields 3.5. The expression
+`static((16777216 + 1) - 16777216)` yields zero
 in `f32` and one in `f64`. A variable or call inside the expression
 is an error. A declaration named `static` in scope takes precedence.
 The result has the same native behavior as a literal. It raises no

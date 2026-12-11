@@ -17,7 +17,7 @@ OPS = ('eq', 'lt', 'le', 'min_number', 'max_number')
 def static_scope(work):
     native = CORE/'.lake/build/bin/nativeC'
     src = work/'scope.vive'
-    for expr in ('x + 1.0', 'read()?', '1.0 % 2.0', '1 + 2.0'):
+    for expr in ('x + 1.0', 'read()?', '1.0 % 2.0', '0x1 + 2.0'):
         src.write_text(f'fn read() -> v:f64 = 0.0\nfn use(x:f64) -> v:f64 = static({expr})\n')
         p = subprocess.run([native, 'export', src, 'use', 'vive_use'], capture_output=True)
         assert p.returncode and b'static expects decimal literals' in p.stderr, p.stderr
@@ -45,6 +45,7 @@ def literals(work):
         (32, "1.000000059604644775390625", 0x3f800000),
         (32, "1.00000005960464477539062500001", 0x3f800001),
         (32, "7.01e-46", 1),
+        (32, "18014399583223809", 0x5a800001),
         (64, "9.6", 0x4023333333333333),
         (64, "5E-324", 1),
         (64, "-0.0", 1 << 63),

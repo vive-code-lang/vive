@@ -284,7 +284,7 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
     let ty := ((← dest.mapM placeType).join <|> expected).bind (← get).shapes.floatName?
     if t.isDecimal || ty.isSome then
       let out ← dest.elim (freshSlot (ty.getD "f64")) pure
-      return ← floatConstant t e (some out) true
+      return ← floatConstant t e (some out)
   -- Reads widen into the receiver. Typed operations publish through scalarResult,
   -- and loans and edits retain their original place.
   if (dest.isSome || expected.isSome) && (e matches .name .. | .field .. | .index ..) then

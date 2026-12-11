@@ -104,7 +104,7 @@ def numeral (t : Token) (n : Nat) : Term :=
   let e := Expr.literal t n
   scalar e fun dst => do
     let ty := (← dst.mapM floatPlace?).join
-    if t.isBase10 && (ty == some "f32" || ty == some "f64") then return ← decimal t.toSite e dst true
+    if t.isBase10 && (ty == some "f32" || ty == some "f64") then return ← decimal t.toSite e dst
     put t.toSite dst (toString n)
 
 /-- Each inferred position chooses its own authored operand or the

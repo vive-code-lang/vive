@@ -6,18 +6,18 @@ Logical procedures and ambient formulas accept decimal literals such as `9.6`, `
 
 ```text
 fn scale x:f32 -> y:f32 = x * 0.98
-private ambient adjust f64.native_expr x0 * 4.8 + 9.6
+private ambient adjust f64.native_expr x0 * 2 + 9.6
 ```
 
 The compiler rounds the exact decimal once to the selected precision, nearest with ties to even. Underflow is gradual, overflow yields signed infinity and `-0.0` preserves its sign. The caller's rounding mode does not affect the literal. Subsequent operations in an ambient formula still follow the selected native policy.
 
-A whole decimal literal takes a known floating precision from a destination, a call parameter or the other operand. For example, `let x:f32 = 18014399583223809` rounds directly to binary32, and `x * 2` multiplies at that precision. A floating column accepts the same spelling. Write a decimal point or exponent to infer a float without a typed context. In `7 / 2` both operands are integers, giving the integer quotient 3. Hexadecimal literals and explicitly typed integer operands keep their integer types. Use `-0.0` to write negative zero explicitly.
+A whole decimal literal takes a known floating precision from a destination, a call parameter or the other operand. For example, `let x:f32 = 18014399583223809` rounds directly to binary32, and `x * 2` multiplies at that precision. Floating columns and ambient formulas accept the same spelling. Write a decimal point or exponent to infer a float without a typed context. Outside an ambient formula or `static`, `7 / 2` gives the integer quotient 3. Hexadecimal literals and explicitly typed integer operands keep their integer types. Use `-0.0` to write negative zero explicitly.
 
-In a logical procedure, use `static(expr)` to compute a floating constant at compile time. Specify decimal literals, parentheses, unary minus and the operators `+`, `-`, `*` and `/`. The expression cannot read a variable or call a procedure. A visible declaration named `static` takes precedence.
+In a logical procedure, use `static(expr)` to compute a floating constant at compile time. Use whole or fractional decimal literals, parentheses, unary minus and the operators `+`, `-`, `*` and `/`. The expression cannot read a variable or call a procedure. A visible declaration named `static` takes precedence.
 
 ```text
-fn third() -> value:f64 = static(1.0 / 3.0)
-fn rounded() -> value:f32 = static((16777216.0 + 1.0) - 16777216.0)
+fn third() -> value:f64 = static(1 / 3)
+fn rounded() -> value:f32 = static((16777216 + 1) - 16777216)
 ```
 
 As with decimal literals, the context selects `f32` or `f64`, with `f64` as the default. Each operation rounds to nearest with ties to even. In `rounded` the sum rounds back to 16777216, so the result is zero. At `f64` the same expression yields one.

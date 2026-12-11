@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Operands
+import Vive.IEEE
+import Vive.IEEE.Decimal
 
 /-! Typed scalar operators resolve against the declared or inferred
     places. Fixed-integer operations carry the failure behavior of the
@@ -25,19 +27,19 @@ private def floatOp : String → Option (String × IEEE.Binary)
 
 /-- A closed expression rounds each literal and each operation at the
     destination precision. No branch reads a place or invokes a call. -/
-private def decimalBits (p : IEEE.Precision) (atom : Bool) : Expr → Option (IEEE.Raw p)
-  | .name n | .literal n _ => if n.isDecimal || (atom && n.isBase10) then some (IEEE.ofDecimal p n.text) else none
-  | .unary t x => if t.text == "-" then (decimalBits p atom x).map (IEEE.negate p) else none
+private def decimalBits (p : IEEE.Precision) : Expr → Option (IEEE.Raw p)
+  | .name n | .literal n _ => if n.isBase10 then some (IEEE.ofDecimal p n.text) else none
+  | .unary t x => if t.text == "-" then (decimalBits p x).map (IEEE.negate p) else none
   | .binary t x y => do
     let (_,op) ← floatOp t.text
-    return op.apply p (← decimalBits p false x) (← decimalBits p false y)
+    return op.apply p (← decimalBits p x) (← decimalBits p y)
   | _ => none
 
-def decimal (site : Site) (e : Expr) (dst : Option String) (atom := false) : Read String := do
+def decimal (site : Site) (e : Expr) (dst : Option String) : Read String := do
   let slot ← result dst "f64"
   let some precision := (← typeOf slot).bind (← read).source.environment.shapes.floatPrecision?
     | throw "decimal requires a floating place"
-  let some bits := decimalBits precision atom e | throw "expected a closed decimal expression"
+  let some bits := decimalBits precision e | throw "expected a closed decimal expression"
   effect site "fp.from_bits" [slot, toString bits.toNat]
   return slot
 

@@ -2859,8 +2859,9 @@ yields 3 before the conversion. A transparent alias such as `type Sample = f32`
 also works as `Sample(x)`. A visible procedure of the same name takes precedence.
 
 A floating parameter can take a computed constant such as
-`static(1.0 / 3.0)`. The compiler rounds each step to the parameter's
-precision and passes the result as a literal. See the [rounding
+`static(7 / 2)`. Each whole or fractional decimal literal takes the
+parameter’s floating precision. The compiler rounds each step and passes
+the result, here 3.5, as a literal. See the [rounding
 examples](../core/design/ieee/README.md).
 
 ## Parameter access and writeback
