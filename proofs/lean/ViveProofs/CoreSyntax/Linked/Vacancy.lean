@@ -13,9 +13,22 @@ open Vive.Source (Exit Signature Procedure)
 
 private theorem replaces (n : Name key) (t : ResultToken raw key (some ty)) (r : String → String) :
     TypeNames.mapSlot r raw = key ++ ":" ++ r ty := by
-  have split_ : raw.splitOn ":" = [key,ty] := (Text.splitOn_iff _ ':').mpr t
-  obtain ⟨shape,_,_⟩ := Text.Delimited.two.mp t
-  simp [TypeNames.mapSlot,split_,(n.unmarked shape).1]
+  obtain ⟨shape,clean,_⟩ := Text.Delimited.two.mp t
+  have head : raw.takeWhile (· != ':') = key := by
+    rw [Text.takeWhile,←t.initial]; rfl
+  have distinct : key ≠ raw := by intro same; rw [same,shape] at clean; simp at clean
+  have tail : raw.drop (key.length + 1) = ty := by
+    apply String.ext
+    rw [Text.drop_eq]
+    change raw.toList.drop (key.toList.length + 1) = ty.toList
+    rw [shape,List.drop_append]; rfl
+  simp only [TypeNames.mapSlot,Text.front_iff _ '@' (by decide),←Protocol.marker,(n.unmarked shape).1,
+    head,beq_iff_eq,distinct,tail,Bool.false_eq_true,if_false]
+  split
+  · rename_i same
+    rw [same,String.append_assoc]
+    exact String.ext shape
+  · rfl
 
 theorem storage_type (n : Name key) (t : ResultToken raw key (some ty)) (names : TypeNames) :
     names.slot raw = key ++ ":" ++ names.resolve ty :=
