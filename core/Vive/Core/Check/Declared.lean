@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Declarations
 import Vive.Core.Check.Names
+import Vive.Core.Result.Lists
 import Vive.Core.Typing.Operands
 
 /-! Facts established before elaboration of any local body. -/
@@ -8,18 +9,6 @@ import Vive.Core.Typing.Operands
 namespace Vive.Core.Check
 
 open Result
-
-theorem forM_ok {xs : List α} {validate : α → Result Unit}
-    (done : xs.forM validate = .ok ()) (hit : x ∈ xs) : validate x = .ok () := by
-  induction xs with
-  | nil => contradiction
-  | cons y ys ih =>
-    change forM (y :: ys) validate = _ at done
-    rw [List.forM_cons] at done
-    obtain ⟨_,first,rest⟩ := bind_ok done
-    rcases List.mem_cons.mp hit with rfl | member
-    · exact first
-    exact ih rest member
 
 theorem declaration_local (done : checkDeclarations p locals concrete = .ok rs) (hit : d ∈ locals.getD p.procs) :
     checkLocal p concrete d = .ok () := by
