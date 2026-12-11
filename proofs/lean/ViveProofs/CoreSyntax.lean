@@ -285,8 +285,9 @@ with its exact element type and root. `Sparse.Resident` records
 the selected record and field, their visibility, and a distinct
 replacement of the instantiated field type. `Sparse.checked_iff`
 relates these meanings to the top-level `slots.` resolver.
-`StorageOp.fields` proves that each product field in an admitted
-frontend graph has a lexical name. `Sparse.frontend_iff` uses
+Import `ViveProofs.CoreSyntax.StorageOp.Nominals` for the
+frontend admission results. `StorageOp.fields` proves that each
+product field in an admitted graph has a lexical name. `Sparse.frontend_iff` uses
 that result to obtain the live grammar under the slot-name premise.
 
 `StorageOp.WordOp.primitive_iff`, `Compact.checked_iff` and

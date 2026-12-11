@@ -108,6 +108,28 @@ theorem sequence : Accepts g (.seq a b) ws ↔ ∃ xs ys, ws = xs ++ ys ∧ Acce
   · intro h; cases h with | seq x y => exact ⟨_,_,rfl,x,y⟩
   · rintro ⟨_,_,rfl,a,b⟩; exact .seq a b
 
+theorem series {P : α → Prop} {emit : α → List String}
+    (one : ∀ ws, Accepts g shape ws ↔ ∃ a, P a ∧ ws = emit a) :
+    Accepts g (Rule.many shape) ws ↔ ∃ xs, (∀ x ∈ xs, P x) ∧ ws = List.flatMap emit xs := by
+  constructor
+  · intro h
+    generalize eq : Rule.many shape = t at h
+    induction h with
+    | nil => exact ⟨[],by simp,rfl⟩
+    | more first _ _ ih =>
+      cases eq
+      obtain ⟨a,ok,rfl⟩ := (one _).mp first
+      obtain ⟨tail,all,rfl⟩ := ih rfl
+      exact ⟨a::tail,List.forall_mem_cons.mpr ⟨ok,all⟩,by simp⟩
+    | _ => cases eq
+  · rintro ⟨xs,all,rfl⟩
+    induction xs with
+    | nil => exact .nil
+    | cons x xs ih =>
+      obtain ⟨ok,rest⟩ := List.forall_mem_cons.mp all
+      rw [List.flatMap_cons]
+      exact .more ((one _).mpr ⟨x,ok,rfl⟩) (ih rest)
+
 theorem keyword : Accepts g (.seq (.literal s) right) ws ↔ ∃ rest, ws = s :: rest ∧ Accepts g right rest := by
   rw [sequence]
   simp only [literal_iff]
