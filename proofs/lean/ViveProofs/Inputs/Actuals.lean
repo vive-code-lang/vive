@@ -57,7 +57,7 @@ theorem drop (changed : List Nat) (xs : WordSlots) :
 
 theorem initial (q : CheckedProc) : Ready p (ScalarInputs.initial q) i ↔ Kind.word.initial q i := by
   unfold Ready ScalarInputs.initial Kind.initial Kind.eligible
-  simp only [allowedSlots_eq,Array.getElem?_mapIdx,List.getElem?_toArray]
+  simp only [withAllowedSlots_eq,Array.getElem?_mapIdx,List.getElem?_toArray]
   cases q.decl.args[i]?
   · simp
   rename_i slot
