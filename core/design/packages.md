@@ -3989,6 +3989,8 @@ writes the product and relinks on subsequent builds.
 | `optimized` and `objects` | The former lists recipes rendered to C. The latter lists generated units compiled to objects. A changed recipe can render identical C and reuse its object. |
 | `linked` | Object, provider or link inputs changed. Compiler identity, target, flags and runtime inputs also participate in cache selection. Concurrent builds publish through SQLite snapshots and retry if a consumed entry changes. |
 
+The driver starts the `seconds` and `check_seconds` timers just before it resolves the manifest. To include Python startup and imports in a comparison, time the whole command. Queries such as `check`, `interface` and `run --entry` skip loading the native build planner.
+
 Release builds can import a loop helper when it and its hot callees
 fit within the caller's original instruction count. Local word
 copies, folded constants, byte argument lengths, returns and loan
