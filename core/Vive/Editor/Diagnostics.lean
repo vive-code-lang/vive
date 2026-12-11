@@ -39,7 +39,7 @@ def Problem.read (error : String) : Problem := Id.run do
 open Surface.Frame in
 def Problem.atAddress (file : String) (line : Nat) (address : LocatedMessage.Address) (reason : String) : Problem :=
   match address with
-  | .declaration | .row => {file,line,message := reason}
+  | .row => {file,line,message := reason}
   | .token column =>
     -- Decode the Surface code and optional details independently of
     -- the file name, which can itself contain diagnostic separators.
