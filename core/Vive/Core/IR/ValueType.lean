@@ -108,6 +108,10 @@ def Ty.subst (t : Ty) (bindings : List (String × Ty)) : Ty := match t with
   | .slice e => .slice (e.subst bindings)
   | s => s
 
+theorem Ty.subst_empty (t : Ty) : t.subst [] = t := by
+  induction t using Ty.rec (motive_2 := fun xs => xs.map (·.subst []) = xs)
+  all_goals simp_all [Ty.subst]
+
 /-- Atomic spellings can encode internal identities when the type is
     embedded in a native symbol. Diagnostics use the source vocabulary. -/
 structure Ty.Spellings where

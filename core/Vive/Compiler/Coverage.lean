@@ -22,8 +22,6 @@ namespace Vive.Compiler.Coverage
 open Core
 open JsonOutput (Value encode object)
 
-def usage := "vive coverage FILE [PROCEDURE [--waits | --without PASS ...] | --typing | --entries] [--core-library PROVIDER] [--host-types METADATA]"
-
 open ProofReport
 
 def typingReport (graph : Checked) (root : String) (proof : TypeProof graph root) : Value :=

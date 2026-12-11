@@ -4,7 +4,7 @@ import Vive.Core.Native.FloatingC.Flow.Locations
 import Vive.Core.Native.ScalarC.Low
 import Vive.Core.Native.ScalarC.Division
 import Vive.Core.Native.ScalarC.Tables
-import Vive.Core.WordNarrow
+import Vive.Core.WordNarrow.Plan
 import Vive.Core.Typing
 
 /-!

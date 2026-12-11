@@ -2,7 +2,7 @@
 import Vive.Compiler.Entry
 import Vive.Core.SSA.Build
 import Vive.Runtime.Observation
-import Vive.Core.Reference.Scheduler
+import Vive.Core.Reference.Scheduler.Execution
 
 namespace Vive.Compiler.Service
 

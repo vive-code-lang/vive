@@ -58,6 +58,8 @@ optimizer and the verifier see the same worker plan as the emitter.
 
 When ordinary floating arithmetic is reachable, the native entry checks the thread’s controls before the first source effect. Supported x86-64 and AArch64 profiles require nearest-even rounding, gradual underflow and masked exceptions. Every synchronous foreign call in that execution restores the controls on success and refusal, even inside an integer helper in another native unit. Sticky exception flags remain observable. Bit-only exports can run without that arithmetic check. Private ambient operations deliberately observe the host rounding mode and have separate trust requirements. [Entry implementation](../../runtime/ieee_control.h) · [Pending x87 exception regression](../../bench/ieee/pending-x87.c) · [Ambient operations](../../spec/SPEC.md#vc-013)
 
+For an ambient formula, the [checker](../../Vive/IEEE/Formula/Check.lean) assigns a scalar type to each positional input and result. The [Core signature](../../Vive/Core/IR/AmbientSignature.lean) maps these types to slots. The [C renderer](../../Vive/IEEE/Formula/Render.lean) uses the same expression tree and preserves its grouping.
+
 ## Independent packed arithmetic
 
 A packed group performs the same operation on several independent loop iterations. [Clang's packed path](../../Vive/Core/Native/PackedLanes.lean) can keep the results of a group, including infinities and quiet NaNs, when every lane executes the same basic arithmetic at one precision. The supported operations are addition, subtraction, multiplication and division in binary32 or binary64. The memory ranges and refusal checks must admit the whole group.

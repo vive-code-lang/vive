@@ -1,6 +1,7 @@
 import Vive.SourceSlots
 import Vive.Source.Call
 import Vive.Core.ByteLayout
+import Vive.Core.IR.Declarations
 import Vive.Core.WordLiteral
 import Vive.Core.SourceScope
 
