@@ -1,15 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Declarations
-import Vive.Surface.Program
 import Vive.Surface.Provider.Inquiry
 import Vive.Surface.Operations.TypedUnit
 import Vive.Surface.Ownership.Product
 import Vive.Surface.Ownership.Reports
 import Vive.Surface.SyntaxJson
-import Vive.Surface.Authoring.Graph
 import Vive.Surface.Driver.FrameSignature
 import Vive.Surface.Driver.ScalarSignature
-import Vive.Surface.Driver.Interface
+import Vive.Surface.Driver.Module
 import Vive.Surface.Driver.Native
 import Vive.Surface.Driver.Frame
 
@@ -17,43 +15,10 @@ namespace Vive.Surface.Driver
 open Lean _root_.System
 
 def loadOptions (obj : Json) : IO Program.LoadOptions := do
-  let requested := string? obj "profile"
-  if let some name := requested then
+  if let some name := string? obj "profile" then
     unless ["control","readonly-bytes","scalar-0/readonly-bytes","scalar-0/internal-byte-views"].contains name do
       throw <| IO.userError s!"unknown Source profile '{name}'"
-  return {
-    provider := (string? obj "provider").map FilePath.mk
-    providerInterface := field? obj "providerInterface"
-    source := string? obj "source"
-    files := ← IO.ofExcept <| Authoring.fileOverrides obj
-    features := (field? obj "features").getD .null
-    providerOptions := (field? obj "providerOptions").getD .null
-    profile := requested
-  }
-
-def interface (p : Program) (opts : Program.LoadOptions) : Interface := Id.run do
-  let root := p.graph.modules[0]!.parsed
-  let single := p.graph.modules.size == 1
-  let mut names := {}
-  for d in root.declarations do
-    unless Resolve.isType d.value do continue
-    let qualified := root.name.text ++ "." ++ d.name.text
-    let name := if p.linked.origins.contains qualified then qualified else d.name.text
-    let standalone := match d.value with
-      | .domain .. => true
-      | .sum .. => !(p.checked.types.alternatives (.named name)).any fun (_,ts) => ts.any p.checked.types.isRecord
-      | _ => false
-    if d.isPublic || (single && standalone) then names := names.insert name
-  return {
-    moduleName := root.name.text
-    root
-    checked := p.checked
-    publicNames := p.linked.publicNames
-    publicTypes := names
-    provider := p.provider
-    internalBytes := opts.profile == some "scalar-0/internal-byte-views" ||
-      (opts.profile == some "control" && (opts.providerOptions.getObjValAs? Bool "experimentalByteViews").toOption.getD false)
-  }
+  IO.ofExcept (moduleOptions obj)
 
 private def outputDir (req : Json) : IO (Option FilePath) := do
   let dir := (string? req "outputDir").orElse fun _ => (field? req "providerOptions").bind (string? · "outputDirectory")

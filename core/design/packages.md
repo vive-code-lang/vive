@@ -387,10 +387,11 @@ instantiate Sum add
 fn run x y:f32 -> z:f32 = add(x, y)?
 ```
 
-In line-based source, write `imports arithmetic shapes` to load
-`arithmetic.vive` and `shapes.vive` from the importing file's directory.
-Each name has the same scope as an individual `import NAME.vive`, in the
-order written. Use `import` for paths, protocols and named modules.
+In line-based source, `imports arithmetic detail/shapes` loads
+`arithmetic.vive` and `detail/shapes.vive` relative to the importing file.
+The `.vive` suffix is optional on each member. Each file has the same
+scope as an individual import in the same position. Use `pub imports`
+to re-export the group and `import` for protocols and named modules.
 
 List each consumer in its module's `core` sources. The file import brings in the family without a separate manifest entry. A named module import alone exposes public declarations. Use `templates` to publish a family across packages. Each private instance belongs to its consumer, so the C compiler can inline the helper within that compilation unit.
 

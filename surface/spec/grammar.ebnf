@@ -22,7 +22,7 @@ ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">="
 local-names = ( "types" | "calls" ), path, ":", ( IDENT, { IDENT } | "*" ), NEWLINE
             | "private", "type", IDENT, "=", path, NEWLINE ;
 logical-declaration = local-names | ambient-declaration | logical-type-decl | code-declaration | numeric-table | code-default | column-default | static-code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
-                    | [ "pub" ], "imports", CORE-NAME, { CORE-NAME }, NEWLINE
+                    | [ "pub" ], "imports", frame-word, { frame-word }, NEWLINE
                     | "pub", "import", frame-word, NEWLINE
                     | "namespace", [ CORE-NAME ], NEWLINE
                     | "namespace", CORE-NAME, "for", CORE-NAME, NEWLINE

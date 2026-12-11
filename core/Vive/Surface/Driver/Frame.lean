@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Module
-import Vive.Surface.Program
+import Vive.Surface.Driver.FrameInput
 import Vive.Surface.Driver.Native
 import Vive.Surface.Driver.Fingerprint
 import Vive.Compiler.Opt.ProbeABI
@@ -9,23 +8,6 @@ import Vive.Source.Targets
 namespace Vive.Surface.Driver.FrameRequest
 open Lean _root_.System
 
-structure Input where
-  name : String
-  root : Source.Module
-  files : Source.Files
-  checked : Core.Checked
-
-/-- Capture physical file imports through the same loader as Core and package clients. -/
-def capture (path : FilePath) (text : String) (r : Json) : IO Source.Files := do
-  let entry ← ModuleGraph.overlayPath ((← IO.currentDir) / path)
-  let dir := entry.parent.getD "."
-  let mut supplied := [(entry.toString,text)]
-  if let some obj := field? r "files" then
-    for (name,value) in (← IO.ofExcept obj.getObj?).fold (fun xs k v => (k,v)::xs) [] do
-      let actual ← ModuleGraph.overlayPath (dir / name)
-      unless actual == entry do supplied := (actual.toString, ← IO.ofExcept value.getStr?) :: supplied
-  Source.load entry supplied
-
 def parse (path : FilePath) (text : String) (r : Json) : IO Json := do
   let files ← capture path text r
   let (origin,source) :: _ := files.texts | throw (IO.userError "missing frame module")
@@ -33,13 +15,6 @@ def parse (path : FilePath) (text : String) (r : Json) : IO Json := do
   let name ← IO.ofExcept (Frame.moduleName path.toString text)
   return json [("profile","frame"),("module",name),("declarations",.arr <| m.declarations.map fun d =>
     json [("words",toJson d.header.words),("body",toJson (d.body.map (·.words)))])]
-
-private def load (path : FilePath) (text : String) (r : Json) : IO Input := do
-  let files ← capture path text r
-  let modules ← IO.ofExcept files.modules
-  let checked ← IO.ofExcept (Compiler.check modules)
-  let some root := modules.head? | throw (IO.userError "missing frame module")
-  return ⟨← IO.ofExcept (Frame.moduleName path.toString text),root,files,checked⟩
 
 private def entryDecl (i : Input) (name : String) : Except String Source.Declaration := do
   let some d := i.root.declarations.find? (·.procedure.any (·.name == name)) |
@@ -106,31 +81,15 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
   let ds := if alias == name then declarations else declarations.push (forward root alias)
   return Export.render alias ds
 
-/-- Physical file imports share the same captured paths as recursive Core loading. -/
 private def graph (i : Input) : IO Json := do
-  let root := _root_.System.FilePath.mk i.root.file.get!
-  let dir := root.parent.getD "."
-  let mut files := #[]
-  let texts := Std.HashMap.ofList i.files.sourceTexts
-  let mut links := #[(root.fileName.getD "",root.toString)]
-  for (path,_) in i.files.texts do
-    if let some m := i.files.declaredModule? path then
-      for d in m.declarations do
-        if let ["import",dep] := d.words then
-          if dep.endsWith ".vive" || dep.contains '/' then
-            let logical := (FilePath.mk path).parent.getD "." / dep
-            let target ← ModuleGraph.overlayPath logical
-            links := links.push (Program.relativeImport logical dir,target.toString)
-  for (path,text) in i.files.sourceTexts do
-    if !links.any (fun (_,p) => p == path) then links := links.push (Program.relativeImport path dir,path)
-  for (logical,physical) in links do
-    files := files.push (json [("logical",logical),("path",physical),("source",texts.get! physical)])
+  let sources := i.sources
+  let libraries ← ModuleGraph.libraries
   let functions := i.root.declarations.filterMap fun d => d.procedure.map fun p =>
     json [("name",json [("text",p.name),("line",toJson d.header.number),("column",toJson d.header.column)]),
           ("public",toJson (!d.isPrivate)),("body",.null)]
-  let outline := json [("module",i.name),("functions",.arr functions),("imports",toJson i.root.imports)]
-  return json [("root",outline),("files",.arr files),("limits",json []),
-               ("capture",toJson (⟨root.fileName.getD "",links⟩ : ModuleCapture))]
+  let outline := json [("module",i.name),("functions",.arr functions),("imports",sources.imports)]
+  return json [("root",outline),("files",sources.filesJson libraries),("limits",json []),
+               ("capture",toJson sources.capture)]
 
 private def directory (r : Json) : IO FilePath := do
   ModuleGraph.overlayPath ((← IO.currentDir) / (string? r "outputDir").getD ".")

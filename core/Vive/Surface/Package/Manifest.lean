@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Package.Reexports
 import Vive.Surface.Package.Manifest.Declarations
+import Vive.Source.Module
 
 /-! Acquire files in manifest order. Each successful read supplies
     its canonical path and text to the same declaration collector. -/

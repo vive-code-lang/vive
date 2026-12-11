@@ -1872,9 +1872,12 @@ and primitive operations take priority. If two opened families supply
 To split a namespace across files, put `pub imports steps` in
 `lane.vive`. A file with `imports lane` and `namespace lane` can
 then call `advance(x)?` when `steps.vive` declares `lane_advance`.
-For a relative path, write `pub import detail/steps.vive`. With
-ordinary `imports steps`, callers through `lane.vive` can still use
+With ordinary `imports steps`, callers through `lane.vive` can still use
 the full name `lane_advance`. Private declarations stay private.
+
+Groups also accept relative paths, as in `pub imports detail/steps shapes`.
+The `.vive` suffix is optional on each file. The standalone
+[job scan](../core/examples/collect_once.vive) uses `imports std/bitmap`.
 
 You can publish families and fragments the same way. A local or directly
 imported template takes precedence. If two public paths lead to the same

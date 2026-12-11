@@ -9,11 +9,6 @@ import Vive.Surface.SyntaxJson
 namespace Vive.Surface.Driver
 open Lean
 
-def typeJson : Ty → Json
-  | .result ok err => json [("Result",.arr #[typeJson ok,typeJson err])]
-  | .host n => json [("host",n)]
-  | ty => toJson ty.spelling
-
 /-- Tooling provenance for a checked closed instance, not a public generic API. -/
 def templateInstanceJson (origin : TemplateOrigin) : Json :=
   json [("declaration",toJson origin.declaration),("binder",toJson origin.binder),
