@@ -96,7 +96,9 @@ Windows are half-open. `input[first..last]` starts at `first` and ends just befo
 
 ## Manage an owned collection
 
-Receive the owner with an explicit `match` or a binding such as `Ok(vec) := v.init(4) else return InitRefused();`. The [vector client](../../examples/stdlib/vector.vive) releases the owner after running its checks. A `view` lets a procedure read it, an `edit` lets the procedure change it, and a `take` transfers it. Each branch that owns a collection must pass it on or consume it with `release`. Check the payload on each arm when transferring ownership. For example, `deque.drain` returns a drain on success and the original deque on refusal. [Composing resource calls](../BUILDING.md#compose-resource-and-value-modules)
+Receive the owner with `match` or a binding such as `Ok(vec) := v.init(4) else return InitRefused();`. A `view` lets a procedure read the collection, an `edit` lets it make changes, and a `take` transfers ownership. Check what each arm owns. For example, `deque.drain` returns a drain on success and the original deque on refusal. [Composing resource calls](../BUILDING.md#compose-resource-and-value-modules)
+
+Each branch must transfer or release every collection it owns. The [vector client](../../examples/stdlib/vector.vive) releases one vector with `_ := v.release(vec);`. If a second `init` refuses, you still own the first vector. Release it before returning. To release two vectors, use `right_done := v.release(right);` and `left_done := v.release(left);`. In a braced value function, `_ :=` binds a local, so using it twice in the same scope gives `S_DUPLICATE`.
 
 ### Owned word vectors
 
