@@ -19,6 +19,15 @@ def begins (s : Substring) : List String → Bool
 
 end RowHead
 
+private def startsWord (row : Substring) (word : String) : Bool :=
+  (row.dropPrefix? word.toSubstring).any (fun rest => rest.isEmpty || rest.front.isWhitespace)
+
+def publicImport (row : Substring) : Bool :=
+  (RowHead.after? row "pub").any fun tail => startsWord tail "import" || startsWord tail "imports"
+
+def fileGroupDirective (row : Substring) : Bool :=
+  startsWord row "imports" || publicImport row
+
 def Bodies.isPlaceDeclaration (s : Substring) :=
   RowHead.begins s ["defaults"] || RowHead.begins s ["places"] || (s.dropPrefix? "places:".toSubstring).isSome
 
