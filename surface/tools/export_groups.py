@@ -1,5 +1,6 @@
 """Bounded pure export groups through the normal Surface checker and emitters."""
 import argparse
+from contextlib import contextmanager, suppress
 import json
 import os
 from pathlib import Path
@@ -70,40 +71,53 @@ def prepare(source, entries, *, calls='inline', bundle=False, library=None,
     return plan
 
 
-def publish(plan,destination):
-    destination=Path(destination).absolute();fresh(plan)
-    # Exclusive directory creation preserves existing files, empty directories
-    # and symlinks. All products have already passed source checking/emission.
+@contextmanager
+def publication(plan, destination, manifest, *, recheck=None):
+    """Create bundle members exclusively. Linking the manifest commits the bundle."""
+    fresh(plan)
     destination.mkdir()
-    owned=[]
+    owned = []
+
+    def create(name):
+        path = destination / name
+        stream = path.open('xb')
+        owned.append(path)
+        return stream
+
+    pending = destination / '.manifest.pending'
     try:
-        for name,text in plan['files'].items():
-            path=destination/name
-            with path.open('x',encoding='utf-8') as file:
-                owned.append(path);file.write(text)
-        pending=destination/'.manifest.pending'
-        with pending.open('x',encoding='utf-8') as file:
-            owned.append(pending);file.write(json.dumps(plan['manifest'],indent=2)+'\n')
+        yield create
+        with create(pending.name) as stream:
+            stream.write((json.dumps(manifest, indent=2) + '\n').encode('utf-8'))
+        if recheck:
+            recheck()
         fresh(plan)
-        manifest=destination/'manifest.json'
-        # Atomic no-replace completion marker. It cannot expose a partly
-        # written JSON manifest or replace another process's marker.
-        os.link(pending,manifest);owned.append(manifest)
+        os.link(pending, destination / 'manifest.json')
     except BaseException:
         for path in reversed(owned):
-            try:path.unlink(missing_ok=True)
-            except OSError:pass
-        try:destination.rmdir()
-        except OSError:pass
+            with suppress(OSError):
+                path.unlink()
+        with suppress(OSError):
+            destination.rmdir()
         raise
-    # Completion has committed. A leftover pending hard link is harmless; do
-    # not report a completed group as failed for this cosmetic cleanup.
-    try:pending.unlink()
-    except OSError:pass
-    return dict(status='emitted-core-exports',profile=plan['manifest']['profile'],output_dir=str(destination),
-        manifest='manifest.json',entries=[p['entry'] for p in plan['manifest']['entries']],
-        revision=plan['manifest']['revision'],core_admission=plan['manifest']['core_admission'],
-        **({'core_module':plan['manifest']['core_module']} if 'core_module' in plan['manifest'] else {}))
+    # Readers may already see the manifest. A leftover hard link is harmless.
+    with suppress(OSError):
+        pending.unlink()
+
+
+def publish(plan, destination):
+    destination = Path(destination).absolute()
+    manifest = plan['manifest']
+    with publication(plan, destination, manifest) as create:
+        for name, text in plan['files'].items():
+            with create(name) as stream:
+                stream.write(text.encode('utf-8'))
+    receipt = dict(status='emitted-core-exports', profile=manifest['profile'], output_dir=str(destination),
+                   manifest='manifest.json', entries=[p['entry'] for p in manifest['entries']],
+                   revision=manifest['revision'], core_admission=manifest['core_admission'])
+    if 'core_module' in manifest:
+        receipt['core_module'] = manifest['core_module']
+    return receipt
 
 
 def main(argv=None):

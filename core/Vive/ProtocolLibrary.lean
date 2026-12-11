@@ -1,4 +1,4 @@
-import Vive.Protocol.Types
+import Vive.Protocol.Rules
 import Vive.Language
 import Vive.TaskProtocol
 
@@ -23,24 +23,6 @@ structure Global where
   deriving Repr, DecidableEq
 
 abbrev Local := Option Nat
-abbrev Arms := Option Ty × Option Ty
-
-private def arms (o : Interface.Outcomes Phase) : Arms :=
-  ((o.after true).map Ty.live, (o.after false).map Ty.live)
-
-def primRule : Op → Ty → Option Arms
-  | .invoke a, .live p => (api.rule p a).map arms
-  | .finish r, .live p => if api.finish p r then some (some .settled, none) else none
-  | .poll, t => some (some t, some t)
-  | _, _ => none
-
-/-- The owner moves into the callee or left child. The sibling's empty frame
-    can execute ordinary instructions while the transaction is pending. -/
-def rules : Language.Rules Ty Op Unit where
-  prim := primRule
-  split _ t := some (t, .empty)
-  join _ l r := if r = .empty then some l else none
-  fits a b := decide (a = b)
 
 def effect : Op → Local → Global → Event → Option (Effect Local Global)
   | .invoke a, some id, g, e =>

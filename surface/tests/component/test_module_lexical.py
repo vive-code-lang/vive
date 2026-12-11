@@ -6,12 +6,42 @@ import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, export, load
+from surface.tools.native_frontend import request
 
 
 HERE = Path(__file__).resolve().parents[1]/'modules/lexical'
 
 
 class ModuleLexical(unittest.TestCase):
+    def test_sum_declaration_and_value_names(self):
+        source = """module counts;
+domain N = 0..10;
+record Counts { sum:N; }
+sum Change { Keep, Add(N) }
+sum(row:Counts, delta:Change) -> N {
+    return match delta { Keep => row.sum; Add(x) => row.sum + x; };
+}
+pub report(n:N) -> N {
+    sum := sum(Counts(4), Add(n));
+    return sum;
+}
+"""
+        result = request('run', path='<source>', source=source, entry='report', inputs=[3])
+        self.assertEqual(result['observation']['value'], 7)
+
+    def test_field_named_sum_does_not_select_value_records(self):
+        source = """module counts;
+record Count { value:word; }
+record Stats { sum:Count; }
+pub fn report(n:word) -> result:word {
+    row := Stats(Count(n));
+    unpack(row, item);
+    unpack(item, result);
+}
+"""
+        result = request('run', path='<source>', source=source, entry='report', inputs=[9])
+        self.assertEqual(result['observation']['value'], 9)
+
     def test_dependency_scalar_names_remain_lexical(self):
         for root in ('entry.vive','clean.vive'):
             checked=load(HERE/root)

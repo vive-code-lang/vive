@@ -78,7 +78,9 @@ The query’s exit code tells you whether it ran. Each proof has its own verdict
 
 Given an accepted program, a represented entry, a valid initial world and primitives satisfying their library laws, every finite prefix of the [modeled scheduler](Vive/Model/Scheduler.lean) retains a typing for running tasks, suspended callers and returned children. A completed return satisfies its declared exit. A blocked peer can keep an obligation live indefinitely. [Progress checks](std/sync.md#check-for-deadlock) address the separate question of whether work can advance.
 
-The [common theorem](Vive/Language.lean) composes with [library laws](Vive/Link.lean). For instance, [allocation history](Vive/StandardHistory.lean) accounts for each issued buffer by its live holder or release receipt. The [view model](Vive/ViewOrder.lean) justifies disjoint accesses. The [publication model](Vive/AtomicLibrary.lean) ties a read to an acquire that observes the matching release. The [host resource theorem](Vive/HostCompilerProof.lean) concerns the acquisitions, transfers and releases in its checked host plan. Each theorem has its own representation and premises.
+The [grant checker](Vive/Core/Check/Capabilities.lean) maps each protocol instruction to an operation on the [standard context](Vive/Std/Rules.lean). Its [protocol rules](Vive/Protocol/Rules.lean) say which permissions each reachable exit retains. The [standard model](Vive/Std/Model.lean) proves that the linked runtime obeys these same rules. Compiler modules that only check permissions can import `Vive.Model.Encoding` without loading the runtime or scheduler proofs.
+
+The [common theorem](Vive/Language.lean) composes with [library laws](Vive/Link.lean). For instance, [allocation history](Vive/StandardHistory.lean) accounts for each issued buffer by its live holder or release receipt. The [view checker](Vive/Memory/Check.lean) admits compatible loans. The [view model](Vive/ViewOrder.lean) and [native lowering proof](Vive/NativeViews/Proof.lean) relate the emitted access sequence to the final store of each legal interleaving. The [publication model](Vive/AtomicLibrary.lean) ties a read to an acquire that observes the matching release. The [host resource theorem](Vive/HostCompilerProof.lean) concerns the acquisitions, transfers and releases in its checked host plan. Each theorem has its own representation and premises.
 
 ## Source algorithms and native support
 
@@ -86,7 +88,9 @@ Start an algorithm in the [checked library](std/README.md). For example, [compac
 
 ## Implications for generated code
 
-The [native module](Vive/Core/Native/Module.lean) selects procedures reachable from the export root. Each [worker](Vive/Core/Native/WorkerBody.lean) uses a plan for its concrete instance. A callable wrapper validates host arguments and publishes the declared outputs. A [borrowed binding](Vive/Core/Native/BorrowedABI.lean) must preserve the caller’s original backing storage. For executable builds, host exports and target-specific instructions, see the [native manual](tools/native.md).
+The [native module](Vive/Core/Native/Module.lean) selects procedures reachable from the export root. The [worker planner](Vive/Core/Native/WorkerSelection.lean) selects the bodies for each concrete instance. A callable wrapper validates host arguments and publishes the declared outputs. A [borrowed binding](Vive/Core/Native/BorrowedABI.lean) must preserve the caller’s original backing storage. For executable builds, host exports and target-specific instructions, see the [native manual](tools/native.md).
+
+Start at the [worker renderer](Vive/Core/Native/WorkerBody.lean) to trace an optimization into C. Ordinary and specialized bodies use the same [instruction renderer](Vive/Core/Native/Instructions.lean). A checked step names [success and refusal edges](Vive/Core/Native/Edges.lean). [Word operations](Vive/Core/Native/Instructions/Words.lean) can fold a comparison or combine adjacent instructions. [Calls](Vive/Core/Native/Instructions/Calls.lean) also handle fault cleanup and parallel joins. The [C statement renderer](Vive/C/Statement.lean) resolves jump targets after the worker has all its blocks.
 
 An expression such as `Envelope(7, Loaded(move data))` can construct
 the payload directly in the returned envelope. The [emitter](Vive/Core/Native/Emitter.lean)

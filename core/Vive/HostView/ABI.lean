@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Slot
 import Vive.HostView.Projection
 
 /-! Resolve host operations against one representation per translation unit. -/

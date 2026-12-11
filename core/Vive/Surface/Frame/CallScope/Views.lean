@@ -7,6 +7,58 @@ namespace Vive.Surface.Frame
 
 namespace Callables
 
+/-- Bare indices and single-item loops over these carriers both read words. -/
+def wordView? (calls : Callables) (ty : String) : Option String :=
+  match calls.storageType? ty with
+  | some .bytes | some .mutbytes => some "bytes"
+  | some .span => some "span"
+  | some .owner => some "owner"
+  | some (.ref .owner) => some "ref"
+  | _ => none
+
+private structure WindowSources where
+  names : Array String := #[]
+  roots : Std.HashSet String := {}
+  projected : Bool := false
+
+private def windowSources? (place : String → String) : Expr → WindowSources → Option WindowSources
+  | .call {text := "if word", ..} ⟨[_,yes,no]⟩, acc => do
+    windowSources? place no (← windowSources? place yes acc)
+  | .window e .., acc => windowSources? place e acc
+  | .index e .., acc | .field e _, acc => windowSources? place e {acc with projected := true}
+  | .name n, acc =>
+    let path := place n.text
+    let name := path.takeWhile fun c => c != '.' && c != '['
+    let acc := {acc with projected := acc.projected || name != path}
+    if acc.roots.contains name then some acc else
+      some {acc with names := acc.names.push name, roots := acc.roots.insert name}
+  | _, _ => none
+
+/-- Collect the distinct lenders in arm order, then check the live inputs once.
+    Issuance checks the actual projection without executing the other arms. -/
+def initialType (calls : Callables) (sig : Source.Signature) (place : String → String)
+    (lookup : String → Option String) (ty : String) (e : Expr) : String := Id.run do
+  unless (e matches .call {text := "if word", ..} _) && !ty.contains '@' do return ty
+  let some target := calls.storageType? ty | return ty
+  unless target matches .bytes | .slice _ do return ty
+  let some sources := windowSources? place e {} | return ty
+  let mut pending := sources.roots
+  let mut anchor := target != .bytes && sources.projected
+  for f in sig.entry do
+    if pending.isEmpty then break
+    let .slot input := f | continue
+    unless input.live && pending.contains input.name do continue
+    let some src := input.type.bind calls.storageType? | return ty
+    if target == .bytes then
+      unless src == .bytes || src.storedByteRoot do return ty
+      anchor := anchor || src.storedByteRoot
+    else unless target.acceptsLoanOrigin src do return ty
+    pending := pending.erase input.name
+  for name in pending do
+    unless target == .bytes && ((lookup name).bind calls.storageType? matches some (.ref _)) do return ty
+    anchor := true
+  return if anchor then ty ++ "@" ++ String.intercalate "|" sources.names.toList else ty
+
 def packetField? (s : Callables) (fmt : Core.PackedFormat) (key : String) : Option Core.PackedField := do
   let .packet id := fmt | none
   let fields ← s.packets[id.val]?

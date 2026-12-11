@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Signature
 import Vive.Source.Syntax
 import Vive.Core.IR.Declarations
 
@@ -131,13 +132,12 @@ def Declaration.frameWords (d : Declaration) : List String :=
 /-- Reconstruct the physical contract for a generated logical worker. The
     structured signature keeps logical modes and ordered results as well. -/
 def Declaration.worker (site : Line) (name : String) (sig : Signature) (body : Array Line) : Declaration :=
-  let clause := fun (xs : List String) => if xs.isEmpty then ["-"] else xs
   let inputs := sig.entry.flatMap fun
     | .slot f => (if f.byValue then ["val"] else []) ++
       [f.name ++ (if f.live then "" else "?") ++ (f.type.map (":" ++ ·)).getD ""]
     | f => [f.entryToken]
-  let exit := fun (e : Exit) => clause ((if e.inheritEntry then ["="] else []) ++ e.fields)
-  let words := ["private","proc",name,"in"] ++ clause inputs ++ ["ok"] ++ exit sig.ok ++ ["err"] ++ exit sig.err
+  let exit := fun (e : Exit) => if e.inheritEntry then "=" :: e.fields else e.fields
+  let words := ["private","proc",name] ++ Signature.words inputs (exit sig.ok) (exit sig.err)
   {header := {site with content := .text words}, body, procedure := some ⟨name,sig,false⟩}
 
 end Vive.Source

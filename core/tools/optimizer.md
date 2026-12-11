@@ -126,6 +126,13 @@ covers success and refusal.
 | `loops` | Candidate loop implementations, selections and reasons |
 | `c` | Complete C translation unit for the reachable export named `vive_probe` |
 
+The [graph rewrite](../Vive/Core/Optimize/Rewrite.lean) ends at `calls`.
+If a protocol in the original graph would prevent a host call,
+[Reference admission](../Vive/Core/Reference/Callable.lean) checks whether
+that protocol is still reachable after the default rewrite. Reference
+executes the original workers. [Native planning](../Vive/Core/Optimize/Pipeline.lean)
+computes bounds and loop schedules for the retained workers.
+
 For `guards`, `boundsAvailableInProduction` identifies a certificate already available to native lowering. Inspection can compute additional bounds on demand. For `loops`, the candidate's `index` identifies it in saved profiles and `width` distinguishes lane choices. A selected byte fold or record read reports `readView`, `publishes`, `exit` and `fallback`. A record also reports `shortRow`. A complete exit names the target or returned values. A scalar exit names the point where checked execution resumes.
 
 For an indexed read, the loop report gives the table prefix the keys
@@ -249,7 +256,7 @@ Continue in the same shell. Reduction should succeed, and probing the reduced ca
 ./dev opt probe "$out/short.vir"
 ```
 
-`--save-case` captures the admitted program and inputs before execution, then adds the first difference on failure. It records the expectation, disabled passes and active loop profile, as does `opt repro`. Supply `-- INPUTS...` to try new inputs or `--expect null` to clear a saved expectation. `VIVE_LOOP_PROFILE` overrides a saved profile. Replay uses the current runtime and `CC`.
+`--save-case` captures the admitted program and inputs before execution, then adds the first difference on failure. It records the expectation, disabled passes and active loop profile, as does `opt repro`. Both `./dev probe` and `./dev opt probe` reuse the saved inputs and expectation by default. Supply `-- INPUTS...` to try new inputs. To compare just the two executors on the reduced case, run `./dev probe "$out/short.vir" --expect null`. This clears the expectation for this run. `VIVE_LOOP_PROFILE` overrides a saved profile. Replay uses the current runtime and `CC`.
 
 ### Interpret the timing fields
 
@@ -275,4 +282,4 @@ Use `--surface` to lower a Surface entry and map a source line back to checked C
 
 The driver saves the generated Core, source map, checked snapshot, C and JSON report in a fresh directory. `--out-dir DIR` chooses the parent and `--save-case FILE.vir` sets the snapshot path. Use `--core-library FILE` to supply a provider or `--calls shared` to investigate helper boundaries. With `--line N`, mapped comparisons also carry guard decisions and operand bounds. Replay a reported guard with `./dev opt replay SNAPSHOT --through guards --at PC`. The snapshot captures the resulting Core. To test a frontend change, rerun the Surface probe from the authored source. `surfaceExportProcessNs` includes frontend launch and loading.
 
-For regression checks, run `./dev check optimizer` for the optimizer tools or `./dev check bounds` for byte bounds. `./dev check surface --test surface.tests.component.test_shifts` selects a named unittest in the invoking Python environment. Broad Surface discovery restores archived research fixtures and uses the authoring suite's pinned environment. See the [test guide](../../surface/TESTING.md) and `./dev check --help`.
+Run `./dev check optimizer bounds` to exercise the optimizer tools and byte bounds in one build. To rerun only the optimizer decisions on the checked fixture, use `./dev check optimizer --match Decisions.lean`. For Surface shifts, run `./dev check surface --test component.test_shifts`. See the [test map](../../docs/repository-architecture.md#test-locations-and-entry-points) and [Surface test guide](../../surface/TESTING.md).
