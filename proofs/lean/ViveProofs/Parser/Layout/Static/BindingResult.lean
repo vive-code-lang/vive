@@ -36,7 +36,9 @@ private theorem Plain.terminal (h : Plain ts) (site : Site) : Terminal (ts.push 
   · obtain ⟨live,rfl⟩ := Array.getElem?_eq_some_iff.mp hit
     simp [h i live]; omega
 
-private theorem Plain.marked (h : Plain ts) : Plain (Frame.Logical.markedInputs ts) := by
+private theorem Plain.arguments (h : Plain ts) : Plain (Frame.StaticWord.arguments ts) := by
+  unfold Frame.StaticWord.arguments
+  split <;> try exact h
   intro i hi
   have hit := Array.mem_toList_iff.mpr (Array.getElem_mem (xs:=Frame.Logical.markedInputs ts) hi)
   rcases (Separators.marked ts).member hit with original | ⟨_,_,word,mode,eq⟩
@@ -49,7 +51,7 @@ private theorem Plain.marked (h : Plain ts) : Plain (Frame.Logical.markedInputs 
 private theorem termResult (h : Plain ts) (site : Site) :
     Result path (Pass.finish (expression <* expect "<eof>") (input path ts site)) := by
   let s := input path ts site
-  have source : Total.Input s := ⟨h.marked.terminal _,by simp [Named,Total.marker_invalid,s,input,Cursor.hasPlace]⟩
+  have source : Total.Input s := ⟨h.arguments.terminal _,by simp [Named,Total.marker_invalid,s,input,Cursor.hasPlace]⟩
   have term := source.readers.value 1 (by decide)
   have read : After s (expression <* expect "<eof>") := by
     change After s (expression >>= fun e => expect "<eof>" >>= fun _ => pure e)

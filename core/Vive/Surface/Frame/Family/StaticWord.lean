@@ -138,11 +138,15 @@ decreasing_by
     | exact Nat.lt_of_le_of_lt (operand_size ..) (Nat.lt_of_lt_of_le
         (Array.sizeOf_lt_of_mem (Array.getElem_mem (xs:=args) i.isLt)) (by simp))
 
+/-- Only a mask call can contain positional columns in a static word. -/
+def arguments (ts : Array Token) :=
+  if ts.any (·.text == "maskof") then Logical.markedInputs ts else ts
+
 /-- Read the same expression grammar used for a logical procedure. -/
 def value (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token) (site : Site) : Except String Int := do
   let eof := (tokens.back?.map Token.toSite).getD site
   let (e,_) ← Pass.finish (expression <* expect "<eof>")
-    {path,tokens := (Logical.markedInputs tokens).push (eof.token "<eof>"), logicalFrame := true}
+    {path,tokens := (arguments tokens).push (eof.token "<eof>"), logicalFrame := true}
   eval books path e
 
 def column (codes : Codes) (group : CodeGroup) (table : String) (index : Nat) : Except String String := do
