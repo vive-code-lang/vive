@@ -1,6 +1,8 @@
 # Checked body edits
 
 Start with the state of the program and the files you need to change.
+The [Python wheel](../python/README.md#inspect-edit-and-export-a-function)
+includes `vive edit`, `vive context` and `vive package inspect`.
 
 | Task | Tool | What a successful check covers |
 | --- | --- | --- |

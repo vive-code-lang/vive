@@ -235,6 +235,7 @@ If inference would give `count` the field’s narrower type, it tries
 
 A numeric update such as `count = count + step` can become `count += step`.
 Adding or subtracting one can become `count++` or `count--`.
+In a braced procedure the edit keeps the terminating semicolon.
 An explicit wrapping addition keeps `+%=`. The tool leaves
 `count = count * 31 + step` alone because `count *= 31 + step` would
 add before multiplying.

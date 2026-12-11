@@ -81,6 +81,27 @@ profile and `vive ssa FILE PROCEDURE` to inspect the checked graph.
 [Surface build and export](../surface/BUILDING.md) covers call and input
 forms. Run `vive --help` for commands available in the wheel.
 
+## Inspect, edit and export a function
+
+Use `vive context choice.vive --entry choose --format auto` to see the
+checked function in context. For a [checked edit](../surface/EDITING.md),
+run `vive edit inspect choice.vive --entry choose`. Supply its revision
+and a new body in `vive edit apply choice.vive --entry choose --expect REV --body-file BODY`.
+
+On Linux, build a [callable shared library](../surface/BUILDING.md#build-a-callable-linux-library)
+in a new directory.
+
+```sh
+vive build-lib choice.vive --entry choose --export-name vive_choose -o choice-lib
+```
+
+Include `choice-lib/vive_choose.h` and link `choice-lib/libvive.so`.
+To emit several Core files and source maps together, use `vive emit-core-exports`.
+Use `vive core-api` to inspect their physical declarations. Install Git
+for the source revisions used by `context`, `edit`, `emit-core-exports`
+and `build-lib`. The external `--lake` and `--core-query` options
+require a source checkout.
+
 ## Send several file requests
 
 Use `vive serve` to keep the frontend open for newline-delimited JSON.

@@ -21,9 +21,10 @@ class Modules(unittest.TestCase):
             root.write_text("module root; import helpers;\n"
                             "pub fn surface_link_0(val n:word)->value:word { value = 42; }\n"
                             "pub run(flag:Bool)->Bool { return helpers.identity(flag); }")
-            for entry, value in [("run", 1), ("surface_link_0", 42)]:
-                outcome = request("run", path=root, entry=entry, inputs=[1])["observation"]
-                self.assertEqual((outcome["status"], outcome["value"]), ("ok", value))
+            run = request("run", path=root, entry="run", inputs=[True])["observation"]
+            self.assertEqual(run, {"status": "ok", "value": True})
+            frame = request("run", path=root, entry="surface_link_0", inputs=[1])["observation"]
+            self.assertEqual(frame, {"status": "ok", "value": 42, "result": 42})
 
     def test_concise_body_returns_the_selected_imported_outcome(self):
         source = """module entry;

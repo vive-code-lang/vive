@@ -22,7 +22,7 @@ Read `profiles[].plan.offers` for the requested worker.
 | `laneOutput.offset`, `width` and `scale` | The first touched byte is 1 and the last is 5, so the writes span five bytes including the gap. Successive records start eight bytes apart. |
 | `guards` | The call needs all eight bytes of each window, including byte 7. The grouped path tests that the windows fit and that every lane can commit. If a test fails, scalar execution resumes at the original loop header for the uncommitted group. |
 
-Two [regression inputs](../tests/integration/typed_lanes/check.py) show why the write order and window size both matter. For source bytes `1..33` and `reject = 19`, records 1–18 complete. Record 19 contains `00 13` at offsets 4–5 and still has its original byte at offset 1. With a 167-byte destination and no matching marker, 20 records fit. The last seven bytes could hold both fields, but the call refuses before writing either field because the window is short.
+Two [regression inputs](../tests/integration/typed_lanes/maps.py) show why the write order and window size both matter. For source bytes `1..33` and `reject = 19`, records 1–18 complete. Record 19 contains `00 13` at offsets 4–5 and still has its original byte at offset 1. With a 167-byte destination and no matching marker, 20 records fit. The last seven bytes could hold both fields, but the call refuses before writing either field because the window is short.
 
 ## From a checked graph to a schedule
 
@@ -452,7 +452,7 @@ source order. If the read layouts differ, the caller can pick the
 loop once and check the span required by that arm.
 
 With just 67 bytes for 17 four-byte reads, the caller falls back to
-the checked loop. It [writes 16 words before refusing](../tests/integration/typed_lanes/check.py).
+the checked loop. It [writes 16 words before refusing](../tests/integration/typed_lanes/maps.py).
 `alternating_width` changes the flag after each write, so it tests
 the flag on each iteration.
 
@@ -979,7 +979,7 @@ weighted bytes when the C compiler exposes that vector operation.
 Three rounds leave one byte per eight flags. Smaller masks use the
 compiler's Boolean vector conversion or pack eight flags at a time.
 Both preserve the bit order of the scalar loop. Define `VV_LANES_PORTABLE` for a
-[comparison without vector extensions](../tests/integration/typed_lanes/check.py).
+[comparison without vector extensions](../tests/integration/typed_lanes/words.py).
 
 [The mixed reduction](../tests/integration/typed_lanes/maps.vive)
 also records the smallest and largest unsigned values. The planner
@@ -1090,7 +1090,7 @@ most negative integer and when another output is already live.
 For a 64-bit input, rounding first to binary64 can change the binary32
 result. The [runtime](../runtime/ieee_lanes.h) uses a direct packed
 conversion where available and a scalar conversion for wide values
-elsewhere. [Boundary cases](../tests/integration/typed_lanes/check.py)
+elsewhere. [Boundary cases](../tests/integration/typed_lanes/maps.py)
 
 For an unsigned 16-bit value, `min(x ((0 -% x) & 65535))` computes
 the magnitude of the signed interpretation. The native loop uses this
@@ -1855,7 +1855,7 @@ Every skipped add is +0 + +0 under the admitted floating-point controls.
 A negative zero or any NaN enters the ordered updates, and a scalar
 replay starts from the original index and seeds.
 [Zero-prefix proof](../Vive/Core/Optimize/Loops/StreamFoldProof.lean),
-[seeded cases](../tests/integration/typed_lanes/check.py)
+[seeded cases](../tests/integration/typed_lanes/maps.py)
 
 Each stream may start at its own constant byte offset, including
 overlapping windows of one input. The largest offset in each view and
@@ -1895,7 +1895,7 @@ can preserve observable payloads.
 [lane order](../Vive/Core/Optimize/Loops/StreamFoldProof.lean),
 [masked NaN proof](../Vive/Core/Optimize/Loops/Lanes/FrontierProof.lean),
 [register groups](../Vive/Core/Native/RepeatedLanes.lean),
-[reversed and short rows](../tests/integration/typed_lanes/check.py)
+[reversed and short rows](../tests/integration/typed_lanes/maps.py)
 
 ## What additional loop structure buys
 
@@ -1925,7 +1925,7 @@ From `core/`, check the selection and the observable behavior separately. The fi
 
 ```sh
 python3 tests/integration/loop_report.py
-python3 tests/integration/typed_lanes/check.py
+python3 tests/integration/typed_lanes/maps.py
 ```
 
 When adding an offer kind, give it a public spelling and register it in
@@ -1936,6 +1936,6 @@ with the label, guards and lane outputs. The
 [text and JSON renderers](../Vive/Core/Optimize/Loops/Report.lean)
 combine that description with the selection and the region facts.
 
-For a new schedule, update its [report case](../tests/integration/loop_report.py) and add a [behavioral case](../tests/integration/typed_lanes/check.py) that would distinguish a wrong continuation from the source execution. Use the [optimizer workflow](../tools/optimizer.md) to isolate a pass, compare emitted C or reduce a failure.
+For a new schedule, update its [report case](../tests/integration/loop_report.py). Add an input to the [map](../tests/integration/typed_lanes/maps.py), [word](../tests/integration/typed_lanes/words.py) or [Sobel](../tests/integration/typed_lanes/sobel.py) client where resuming at the wrong iteration would change a result or a byte in memory. From the repository root, `./dev check loops --test core/tests/integration/typed_lanes/check.py` runs all three. Select a single client by replacing `check.py` with its filename. Use the [optimizer workflow](../tools/optimizer.md) to isolate a pass, compare emitted C or reduce a failure.
 
 Measure the cost that matters to the change. The [range-planning harness](../../benchmarks/studies/core/range_planning/README.md) separates discovery, analysis, selection, rendering and complete Core export. Clang or rustc compilation has its own clock. The [native suite](../../benchmarks/README.md) measures execution of generated code. For original measurements and controls, see [loop unification](../../benchmarks/results/2026-11-03-unified-loops/README.md) and [typed maps and transfers](../../benchmarks/results/2026-11-03-typed-loop-bodies/README.md).
