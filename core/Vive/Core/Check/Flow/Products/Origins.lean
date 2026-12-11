@@ -47,11 +47,6 @@ theorem state (known : s[i]! = .loan src) : s[i]? = some (.loan src) := by
 private theorem projection (h : Matched c g) (r : Record) :
     r.rootProjection? c.program.records = r.rootProjection? g.records := by
   unfold Record.rootProjection?
-  cases r.anchorField <;> cases r.anchor <;> try rfl
-  rename_i field root
-  cases root <;> try rfl
-  rename_i n args
-  change (findDecl? c.program.records Record.name n).bind _ = (findDecl? g.records Record.name n).bind _
   rw [h.records]
 
 theorem Matched.payloads (h : Matched c g) (ok : checkPayloads c s root fields kind = .ok ())

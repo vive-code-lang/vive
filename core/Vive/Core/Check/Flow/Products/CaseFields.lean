@@ -48,7 +48,7 @@ theorem Schema.tagged (schema : Schema g) (bound : Bounded g dst ids)
     contradiction
   have parent := schema.scoped bound.1 named (Typing.payload_owns good)
   rw [ty,Typing.namedRoots read] at parent
-  have single : r.anchor.isSome := parent.resolve_right (by simp [Record.pairRoots?,Record.pairIndices?,pair])
+  have single : r.anchor.isSome := parent.resolve_right (by simp [Record.pairRoots?,ScopedRecords.unpaired pair])
   refine ⟨⟨n,args,r,ty,read,flags⟩,by rw [ty,Typing.namedRoot read]; exact single,fun i hit owns origins_ => ?_⟩
   obtain ⟨f,member,eq⟩ := each_ i hit
   have pos := schema.scoped (bound.2 i hit) origins_ owns

@@ -31,7 +31,7 @@ theorem exclusive_constructor {g : Env} {f : Frame} (allowed : ScopedRecords.can
   intro holds
   have loan := (constructor_loans allowed other present holds).2.1
   change (g.ty i).isByteView = true at loan
-  cases ty : g.ty i <;> simp [ty,Ty.mutablePosition,Ty.scopeRoot?,Ty.isByteView] at position loan
+  cases ty : g.ty i <;> simp [ty,Ty.mutablePosition,Ty.scopeRoot?,ScopedRecords.root?,Ty.isByteView] at position loan
 
 theorem inject_exclusive (checked : Obligations g f (.inject dst tag ids))
     (mutable_ : (g.ty dst).mutablePosition g.records) (named : g.roots dst = some src) :

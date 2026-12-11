@@ -13,8 +13,10 @@ def findProc (p : Program) (name : String) : Result Proc :=
 def findRecord (p : Program) (name : String) : Result Record :=
   requireRecord name (findDecl? p.records Record.name name)
 
-theorem findRecord_iff : findRecord p n = .ok r ↔ findDecl? p.records Record.name n = some r := by
-  unfold findRecord requireRecord
-  cases findDecl? p.records Record.name n <;> simp
+theorem requireRecord_iff : requireRecord n found = .ok r ↔ found = some r := by
+  cases found <;> simp [requireRecord]
+
+theorem findRecord_iff : findRecord p n = .ok r ↔ findDecl? p.records Record.name n = some r :=
+  requireRecord_iff
 
 end Vive.Core.Check

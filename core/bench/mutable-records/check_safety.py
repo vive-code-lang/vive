@@ -61,9 +61,12 @@ proc subject in data:mutbytes held:Cursor@data x:word ok data held err =
   inject other At x
   drop other""", "requires sole access to its descriptor"),
     "call-second": ("proc subject in a:mutbytes s:Position@a x:word ok a s err =\n  locals other:Position@a\n  call make a x other ?\n  drop other", "mutable byte call would bypass a live record position"),
-    "two-inputs": ("proc subject in a:mutbytes x:Position@a y:Position@a ok = err =", "simultaneously live mutable positions"),
-    "two-success": ("proc subject in a:mutbytes x?:Position@a y?:Position@a ok a x y err a", "simultaneously live mutable positions"),
-    "two-refusals": ("proc subject in a:mutbytes x?:Position@a y?:Position@a ok a err a x y", "simultaneously live mutable positions"),
+    "two-inputs": ("proc subject in a:mutbytes x:Position@a y:Position@a ok = err =",
+        "simultaneously live mutable positions 'x' and 'y' share 'a' at entry"),
+    "two-success": ("proc subject in a:mutbytes x?:Position@a y?:Position@a ok a x y err a",
+        "simultaneously live mutable positions 'x' and 'y' share 'a' on success"),
+    "two-refusals": ("proc subject in a:mutbytes x?:Position@a y?:Position@a ok a err a x y",
+        "simultaneously live mutable positions 'x' and 'y' share 'a' on refusal"),
 }
 observed = {}
 control = out / "separate-and-transfer.vive"
