@@ -115,8 +115,8 @@ int main(void) {
     # their last successful executable and cache generation usable.
     last = lib.read_bytes()
     wire.write_text(wire.read_text().replace("index:word", "index:word extra:word", 1))
-    reason = invoke(app, cache, "build", "-o", lib, success=False)
-    assert lib.read_bytes() == last and reason
+    invoke(app, cache, "build", "-o", lib, error="'wire_read' expects 4 arguments")
+    assert lib.read_bytes() == last
     wire.write_text(original)
     restored, lib = build("restored")
     readers(lib, "little", 4)
@@ -152,10 +152,10 @@ int main(void) {
             out.writestr(name, data)
     (work / "invalid.vpkg").replace(work / "wire.vpkg")
     for reason in (
-        invoke(app, cache, "build", "-o", lib, success=False),
-        invoke(work / "wire.vpkg", cache, "signature", "--entry", "wire_read", success=False),
+        invoke(app, cache, "build", "-o", lib, error="Signature.entry"),
+        invoke(work / "wire.vpkg", cache, "signature", "--entry", "wire_read", error="Signature.entry"),
     ):
-        assert "Signature.entry" in reason and "vive package pack" in reason, reason
+        assert "vive package pack" in reason, reason
 
     invoke(source/"wire", cache, "pack", "-o", work/"wire.vpkg", "--no-summaries")
     with ZipFile(work/"wire.vpkg") as ar:
@@ -237,7 +237,7 @@ fn bias(x, delta:Byte={n}) => x +% word(delta)
     # The declared range is checked even when the caller supplies every input.
     src = caller / "lib.vive"
     src.write_text(src.read_text().replace("inc:Input=1", "inc:Input=256").replace("value()?", "value(1)?"))
-    assert "default 256" in invoke(caller, cache, "check", success=False)
+    invoke(caller, cache, "check", error="default 256")
 
 
 def policies(work):
@@ -301,8 +301,7 @@ fn network [deadlock_free]()
         (original[:original.index("fn peer")] + "fn peer(tx:word,rx:word)\n  sender tx rx ?\n", "circular wait"),
     ]:
         pack(alternative)
-        diagnostic = invoke(app, cache, "check", success=False)
-        assert reason in diagnostic, diagnostic
+        invoke(app, cache, "check", error=reason)
 
 
 def shared_banks(work):
@@ -341,8 +340,8 @@ end
             invoke(app, cache, "check")
         else:
             for store in (cache, work/"bank-fresh"):
-                reason = invoke(app, store, "check", success=False)
-                assert "shares its auxiliary bank" in reason and "split.b" in reason, reason
+                reason = invoke(app, store, "check", error="shares its auxiliary bank")
+                assert "split.b" in reason, reason
 
 
 def reordered_records(work):
@@ -426,11 +425,9 @@ def receiver_methods(work):
     assert receiver[0]["orderParams"] == ["T"], receiver
     assert "discard@" not in json.dumps(api) and "settle@" not in json.dumps(api)
     invoke(provider, work/"receiver-cache", "pack", "-o", work/"ordered.vpkg")
-    error = invoke(client, work/"receiver-cache", "check", success=False)
-    assert "does not satisfy the order bound" in error, error
+    invoke(client, work/"receiver-cache", "check", error="does not satisfy the order bound")
     implementation.write_text(original.replace("  drop item", "  locals pending:U\n  move item pending"))
-    error = invoke(client, work/"receiver-cache", "check", success=False)
-    assert "requires explicit transfer or disposal" in error, error
+    invoke(client, work/"receiver-cache", "check", error="requires explicit transfer or disposal")
     implementation.write_text(original)
     invoke(provider, work/"receiver-cache", "pack", "-o", work/"policies.vpkg")
     manifest.write_text(manifest.read_text().replace('path="../policies"', 'artifact="../policies.vpkg"'))
@@ -439,8 +436,7 @@ def receiver_methods(work):
     archive = work/"policies.vpkg"
     permissive = archive.read_bytes()
     shutil.copyfile(work/"ordered.vpkg", archive)
-    error = invoke(client, work/"receiver-cache", "check", success=False)
-    assert "does not satisfy the order bound" in error, error
+    invoke(client, work/"receiver-cache", "check", error="does not satisfy the order bound")
     archive.write_bytes(permissive)
 
     with (client/"lib.vive").open("a") as source:
@@ -451,8 +447,7 @@ proc unsettle in p:ref<Policy> item:Pending out?:word ok p out err p
   return ok
 end
 """)
-    error = invoke(client, work/"receiver-cache", "check", success=False)
-    assert "has no implicit disposer" in error, error
+    invoke(client, work/"receiver-cache", "check", error="has no implicit disposer")
 
 
 if __name__ == "__main__":

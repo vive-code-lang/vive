@@ -1,8 +1,7 @@
 """Link a catalog through source imports and an archived provider."""
 import subprocess
 
-from check import run
-from mixed_check import command
+from check import invoke, run
 
 
 def package_codes(tmp):
@@ -200,8 +199,8 @@ fn reported() -> value:word
 import labels.vive
 instantiate Select selected
 """ + reporting)
-    assert command('run', tags, cache, '--entry', 'reported') == {'status': 'ok', 'result': 3334}
-    assert command('run', tags, cache, '--entry', 'selected') == {'status': 'ok', 'result': 33}
+    assert invoke(tags, cache, 'run', '--entry', 'reported') == {'status': 'ok', 'result': 3334}
+    assert invoke(tags, cache, 'run', '--entry', 'selected') == {'status': 'ok', 'result': 33}
     (app/'vive.toml').write_text('[package]\nname="dispatch"\nversion="1"\n'
         '[dependencies]\ntags={artifact="../tags.vpkg"}\n[exports]\nsize="vive_size"\n'
         'read_kind="vive_read"\nknown="vive_known"\nsubset="vive_subset"\nrank="vive_rank"\nspell="vive_spell"\nreplay="vive_replay"\nroute="vive_route"\ncolor_id="vive_color"\nsample="vive_sample"\n')
@@ -323,8 +322,8 @@ int main(int argc, char **argv) {
     original = getter.read_text()
     for default, name, absent in (('bright', 'bright', 'Yellow'), ('..', 'Yellow', 'bright'), ('bright', 'bright', 'Yellow')):
         getter.write_text(original.replace('key=bright', 'key=' + default))
-        command('pack', tags, cache, '-o', tmp/'tags.vpkg')
-        command('build', app, cache, '--kind', 'static', '--header', tmp/'tags.h', '-o', tmp/'libtags.a')
+        invoke(tags, cache, 'pack', '-o', tmp/'tags.vpkg')
+        invoke(app, cache, 'build', '--kind', 'static', '--header', tmp/'tags.h', '-o', tmp/'libtags.a')
         for cc in ('cc', 'c++'):
             subprocess.run([cc, tmp/'use.c', tmp/'libtags.a', '-o', tmp/'use'], check=True)
             subprocess.run([tmp/'use', name, absent], check=True)
@@ -332,67 +331,67 @@ int main(int argc, char **argv) {
     source = app/'lib.vive'
     valid = source.read_text()
     source.write_text(valid.replace('{part}::tag.value', 'Labels::First.ordinal'))
-    command('check', app, cache, error="expected a bytes column 'Labels::First.ordinal'")
+    invoke(app, cache, 'check', error="expected a bytes column 'Labels::First.ordinal'")
     source.write_text(valid.replace('{part}::tag.value', 'Pieces::Absent.value'))
-    command('check', app, cache, error="unknown code 'Pieces::Absent'")
+    invoke(app, cache, 'check', error="unknown code 'Pieces::Absent'")
     source.write_text(valid.replace('..Labels.label', '..Labels.ordinal'))
-    command('check', app, cache, error="expected a bytes column 'Labels.ordinal'")
+    invoke(app, cache, 'check', error="expected a bytes column 'Labels.ordinal'")
     source.write_text(valid.replace('..Labels.label', '..ReplayKey.text'))
-    command('check', app, cache, error="unknown code family 'ReplayKey'")
+    invoke(app, cache, 'check', error="unknown code family 'ReplayKey'")
     source.write_text(valid + 'codes: Channel, Labels\nfn ambiguous() -> tag:word\n  static for member in [First]\n    tag = ::member\n')
-    command('check', app, cache, error="ambiguous code '::First'")
+    invoke(app, cache, 'check', error="ambiguous code '::First'")
     for invalid, error in (('::[Missing]', "unknown code 'Kind::Missing'"),
                            ('Missing::[]', "unknown code family 'Missing'")):
         source.write_text(valid.replace('Kind::[]', invalid))
-        command('check', app, cache, error=error)
+        invoke(app, cache, 'check', error=error)
     source.write_text(valid.replace('nameof(row.f)', 'nameof(row.Missing)'))
-    command('check', app, cache, error="unknown field 'Missing'")
+    invoke(app, cache, 'check', error="unknown field 'Missing'")
     source.write_text(valid + 'fn hidden(r:ref<Hidden>) -> n:word = kind_decode(nameof(r.Large))?\n')
-    command('check', app, cache, error="unknown record 'Hidden'")
+    invoke(app, cache, 'check', error="unknown record 'Hidden'")
     source.write_text(valid)
 
     codes = tags/'codes.vive'
     original = codes.read_text()
     palette.write_text("import codes.vive\n" + colors)
-    command('check', tags, cache, error="unknown code family or record 'ColorDark'")
+    invoke(tags, cache, 'check', error="unknown code family or record 'ColorDark'")
     palette.write_text(colors)
     codes.write_text(original.replace('imports palette getter', 'import getter.vive'))
-    command('check', tags, cache, error="unknown code family or record 'ColorDark'")
+    invoke(tags, cache, 'check', error="unknown code family or record 'ColorDark'")
     row = next(n for n, text in enumerate(original.splitlines(), 1) if '(Low Floor)' in text)
     codes.write_text(original.replace('(Low Floor)', '(Low Low)'))
-    command('check', tags, cache, error=f"line {row}: duplicate code 'Limit::Low'")
+    invoke(tags, cache, 'check', error=f"line {row}: duplicate code 'Limit::Low'")
     codes.write_text(original)
     getter = tags/'getter.vive'
     original = getter.read_text()
     getter.write_text(original.replace('Light=17', 'Light=17 Extra=3'))
-    command('check', tags, cache, error="duplicate value 3 in 'Groups'")
+    invoke(tags, cache, 'check', error="duplicate value 3 in 'Groups'")
     getter.write_text(original.replace('  Yellow\n', '  Black\n'))
-    command('check', tags, cache, error="duplicate code 'Index::Black'")
+    invoke(tags, cache, 'check', error="duplicate code 'Index::Black'")
     getter.write_text(original.replace('columns key', 'columns kind'))
-    command('check', tags, cache, error="missing type for code column 'kind'")
+    invoke(tags, cache, 'check', error="missing type for code column 'kind'")
     getter.write_text(original.replace('= Large fallback', '= MultiwordTestCode fallback'))
-    command('check', tags, cache, error="Channel_kind: 'Kind::MultiwordTestCode' does not fit u8")
+    invoke(tags, cache, 'check', error="Channel_kind: 'Kind::MultiwordTestCode' does not fit u8")
     for value, error in (('ky', "fragment 'ky': expected a quoted byte literal"),
                          (r'"\x4" "1"', 'expected two hex digits')):
         getter.write_text(original.replace('"io/" ..', '"io/" ' + value))
-        command('check', tags, cache, error=error)
+        invoke(tags, cache, 'check', error=error)
     for key, error in ((r'"\xff\x41\07"', "duplicate"), ('""', "empty")):
         getter.write_text(original.replace('label = one', 'label = ' + key))
-        command('check', tags, cache, error=error + " lookup key")
+        invoke(tags, cache, 'check', error=error + " lookup key")
     for invalid in ('1e-', '0x80000000', '1/0', '-2/-3', '1.5/3'):
         getter.write_text(original.replace('Zero -0.0', 'Zero ' + invalid))
-        command('check', tags, cache, error="Sample_gain: expected a decimal f32 literal")
+        invoke(tags, cache, 'check', error="Sample_gain: expected a decimal f32 literal")
     for cells, label in (('missing: Small Other', 'missing'), ('fallback: Other', 'fallback'),
                          ('kind: Small kind: Large Other', 'kind'), ('Other label:', 'label'),
                          ('Other label: "one" kind: Small', 'kind')):
         getter.write_text(original.replace('First Small Other', 'First ' + cells))
-        command('check', tags, cache, error=f"'{label}:'")
+        invoke(tags, cache, 'check', error=f"'{label}:'")
     row = original.splitlines().index('  First Small Other') + 1
     for value, error in (("MultiwordTestCode", f"line {row}: Channel_kind: 'Kind::MultiwordTestCode' does not fit u8"),
                          ("Absent", "unknown code 'Kind::Absent'"),
                          ("Channel::Second", "expected a member of 'Kind'")):
         getter.write_text(original.replace('First Small', 'First ' + value))
-        command('check', tags, cache, error=error)
+        invoke(tags, cache, 'check', error=error)
 
 
 if __name__ == "__main__":
