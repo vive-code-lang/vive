@@ -575,6 +575,8 @@ For `fn read(x:word, scale:word=2) -> value:word ! code:word`,
 success or `reason` on refusal. With `if try read(x, .., value: n, code: reason)`,
 a visible `scale` takes precedence over 2. The same defaults and labels
 work in a tested method such as `if try meter.read(x, value: n, code: reason)`.
+Names such as `view` can denote a field in `page.view` or a fresh
+destination in `if try page.read(value: view)`.
 
 For `fn process(take msg:Packet) -> msg ! msg`, both exits give the
 owner back. Test the call with `if try process(move msg)`. In the
