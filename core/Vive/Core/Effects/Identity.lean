@@ -15,6 +15,7 @@ def one (s : Identity) : Value := if s == .unknown then [] else [([],s)]
 /-- A sparse overlay on a record. The most specific written field takes
     precedence over a containing value, including when its identity was lost. -/
 def atPath (v : Value) (path : List Nat) : Identity := Id.run do
+  if let [([],src)] := v then return src.project path
   let mut best := 0
   let mut source := Identity.unknown
   for (key,id) in v do
@@ -38,6 +39,10 @@ def replace (v : Value) (path : List Nat) (replacement : Value) : Value :=
 
 def common (a b : Value) : Value := Id.run do
   if a == b then return a
+  -- Neither an unknown value nor two unequal whole origins can retain a known field.
+  match a,b with
+  | [],_ | _,[] | [([],_)],[([],_)] => return []
+  | _,_ => pure ()
   let keys := ((a++b).map Prod.fst).eraseDups.mergeSort (fun x y =>
     x.length < y.length || (x.length == y.length && compare x y != .gt))
   let mut result := []
@@ -52,14 +57,15 @@ def Identity.actual (args : Array Value) (pc : Nat) : Identity → Identity
   | .fresh sites => .fresh (pc :: sites)
   | other => other
 
-def applyValue (args : Array Value) (pc : Nat) (v : Value) : Value := Id.run do
-  let mut actual := []
-  for (path,id) in v.mergeSort (fun x y => x.1.length ≤ y.1.length) do
-    let x := match id with
-      | .input i fields => select args[i]! fields
-      | _ => one (id.actual args pc)
-    actual := replace actual path x
-  return actual
+def applyValue (args : Array Value) (pc : Nat) (v : Value) : Value :=
+  let resolve (id : Identity) := match id with
+    | .input i fields => select args[i]! fields
+    | _ => one (id.actual args pc)
+  match v with
+  | [([],id)] => resolve id
+  | _ =>
+    let fields := v.mergeSort (fun x y => x.1.length ≤ y.1.length)
+    fields.foldl (fun actual (path,id) => replace actual path (resolve id)) []
 
 def Event.actual (args : Array Value) (pc : Nat) (e : Event) : Event :=
   {e with resource := e.resource.actual args pc, mode := e.mode.actual args pc}
@@ -84,24 +90,24 @@ def setPlace (addresses : Addresses) (state : State) (slot : Nat) (value : Value
 
 /-- Unknown writes lose identity. Only representation-preserving operations
     establish a name for a later provider event. -/
-def transfer (addresses : Addresses) (state : State) (op : Op) : State := Id.run do
-  let get_ := getPlace addresses state
+def transfer (addresses : Addresses) (state : State) (op : Op) : State :=
+  let read := getPlace addresses state
   let put := setPlace addresses
-  let clear := fun (s : State) (role : IR.Role) slot =>
+  let clear (s : State) (role : IR.Role) slot :=
     if role matches .write | .take | .clear | .update then put s slot [] else s
-  let changed := op.foldOperands state clear fun s _ => s
+  let forget (op : Op) := op.foldOperands state clear fun s _ => s
   match op with
-  | .set dst (.lit n) => return put changed dst (one (.literal n.toNat))
-  | .set dst (.reg src) | .scalar dst (.copy src) | .move src dst =>
-    return put changed dst (get_ src)
+  | .set dst (.lit n) => put state dst (one (.literal n.toNat))
+  | .set dst (.reg src) | .scalar dst (.copy src) => put state dst (read src)
   | .scalar dst (.project src p) | .borrow dst src p =>
-    return put changed dst (select (get_ src) p.fieldsRev.reverse)
+    put state dst (select (read src) p.fieldsRev.reverse)
+  | .move src dst => put (forget op) dst (read src)
   | .pack dst fields =>
-    let value := fields.zipIdx.flatMap fun (src,i) => (get_ src).map fun (path,id) => (i::path,id)
-    return put changed dst value
+    let value := fields.zipIdx.flatMap fun (src,i) => (read src).map fun (path,id) => (i::path,id)
+    put (forget op) dst value
   | .unpack src fields =>
-    return fields.zipIdx.foldl (fun s (dst,i) => put s dst (select (get_ src) [i])) changed
-  | _ => return changed
+    fields.zipIdx.foldl (fun s (dst,i) => put s dst (select (read src) [i])) (forget op)
+  | _ => forget op
 
 def Provider.fresh (c : Provider) := c.wait == .newLock || c.wait == .open
 

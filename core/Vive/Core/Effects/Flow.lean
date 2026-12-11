@@ -15,8 +15,19 @@ private def entry (d : Proc) : State :=
 
 private def merge (a b : State) := a.zipWith common b
 
+/-- Common exit masks list every formal in declaration order. -/
+private def allReturned : List Slot → List String → Bool
+  | [], _ => true
+  | slot :: args, name :: names => slot.name == name && allReturned args names
+  | _, [] => false
+
 private def output (d : Proc) (input : State) (success : Bool) : State :=
-  d.args.toArray.mapIdx fun i slot => if d.liveOnExit success slot then input[i]! else []
+  let names := if success then d.yes else d.no
+  if names.isEmpty then Array.replicate d.args.length []
+  else if allReturned d.args names then input.extract 0 d.args.length
+  else
+    let live := d.exitNames success
+    d.args.toArray.mapIdx fun i slot => if live.contains slot.name then input[i]! else []
 
 private def unknown (d : Proc) (kept : List Nat) : Flow :=
   let input := d.args.toArray.mapIdx fun i s =>
