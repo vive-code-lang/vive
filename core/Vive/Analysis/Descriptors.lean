@@ -115,9 +115,7 @@ theorem stable_next (ok : stable s stmt = true) (step : Next stmt x y) : descrip
   cases step with
   | system actual => exact stableOp_sound ok actual
   | call width returned =>
-    have kept : _ ≤ s := of_decide_eq_true ok
-    simp [descriptor, List.getElem?_append_right (width ▸ kept),
-      List.getElem?_append_right (returned ▸ kept), width, returned]
+    simp only [descriptor, (CallEffects.PreservesSuffix.append width returned).row s (of_decide_eq_true ok)]
   | jump | branch | selfTail => rfl
   | fork => cases ok
   | @library linked _ _ _ _ notSystem =>

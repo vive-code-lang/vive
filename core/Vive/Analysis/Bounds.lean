@@ -110,58 +110,29 @@ theorem proves_inBounds (admitted : proves facts s i last = true) (valid : Holds
     cases hv
     exact ⟨row,e,c,_,found,owner,rfl,by omega⟩
 
-private def depends (f : Fact) (dst : Nat) : Bool :=
-  match f with
-  | .access s (.reg i) _ | .floor s (.reg i) => s == dst || i == dst
-  | .access s _ _ | .length s _ | .floor s _ => s == dst
+/-- A fact survives a write or a call when the owner and all word operands
+used to state it survive. -/
+@[inline] private def Fact.retained (kept : Nat → Bool) : Fact → Bool
+  | .length s _ => kept s
+  | .access s i _ | .floor s i => kept s && i.onRegister kept
 
-private def forget (dst : Nat) (facts : Facts) := facts.filter (!depends · dst)
+private def forget (dst : Nat) (facts : Facts) := facts.filter (Fact.retained (· != dst))
 
-private def Fact.retained (writes : List Nat) : Fact → Bool
-  | .length s _ => !writes.contains s
-  | .access s i _ | .floor s i => !writes.contains s && CallEffects.keeps writes i
-
-private theorem retained_sound (valid : Holds facts x) (frame : CallEffects.Preserves writes x y) :
-    Holds (facts.filter (Fact.retained writes)) y := by
+private theorem retained_sound (valid : Holds facts x) (same : ∀ j, kept j → y[j]? = x[j]?) :
+    Holds (facts.filter (Fact.retained kept)) y := by
   intro f member
-  obtain ⟨found,retained⟩ := List.mem_filter.mp member
+  obtain ⟨found, retained⟩ := List.mem_filter.mp member
   have holds := valid f found
   cases f with
-  | length s n =>
-    have same : s ∉ writes := by simpa [Fact.retained, List.contains_iff_mem] using retained
-    simpa only [Fact.holds, LengthIs, frame.row s same] using holds
+  | length s n => simpa only [Fact.holds, LengthIs, same s retained] using holds
   | access s i last | floor s i =>
-    obtain ⟨owner,index⟩ := Bool.and_eq_true_iff.mp retained
-    have same : s ∉ writes := by simpa [List.contains_iff_mem] using owner
-    simpa only [Fact.holds, InBounds, AtLeast, LengthIs, frame.row s same, frame.arg index] using holds
+    obtain ⟨owner, index⟩ := Bool.and_eq_true_iff.mp retained
+    simpa only [Fact.holds, InBounds, AtLeast, LengthIs, same s owner,
+      CallEffects.arg_unchanged index same] using holds
 
 private theorem forget_sound (valid : Holds facts x)
-    (unchanged : ∀ j, j ≠ dst → y[j]? = x[j]?) : Holds (forget dst facts) y := by
-  intro f member
-  obtain ⟨mem, keep⟩ := List.mem_filter.mp member
-  have holds := valid f mem
-  cases f with
-  | length s n =>
-    have other : s ≠ dst := by simpa [depends] using keep
-    obtain ⟨row,e,cells,hit,owner,size⟩ := holds
-    exact ⟨row,e,cells,(unchanged _ other).trans hit,owner,size⟩
-  | access s idx last =>
-    obtain ⟨row,e,cells,v,hit,owner,value,bound⟩ := holds
-    have other : s ≠ dst := by
-      intro same; subst s; cases idx <;> simp [depends] at keep
-    refine ⟨row,e,cells,v,(unchanged _ other).trans hit,owner,?_,bound⟩
-    cases idx with
-    | lit => exact value
-    | reg i =>
-      have separate : i ≠ dst := by simpa [depends, other] using keep
-      simpa [Vive.Core.IR.Arg.eval, getWord?, unchanged _ separate] using value
-
-  | floor s a =>
-    have other : s ≠ dst := by intro same; subst s; cases a <;> simp [depends] at keep
-    have argOther : a ≠ .reg dst := by intro same; rw [same] at keep; simp [depends] at keep
-    obtain ⟨v,n,value,⟨r,e,c,hit,owner,size⟩,le⟩ := holds
-    exact ⟨v,n,(eval_other argOther unchanged).trans value,
-      ⟨r,e,c,(unchanged _ other).trans hit,owner,size⟩,le⟩
+    (unchanged : ∀ j, j ≠ dst → y[j]? = x[j]?) : Holds (forget dst facts) y :=
+  retained_sound valid fun j h => unchanged j (bne_iff_ne.mp h)
 
 private theorem insert_sound (valid : Holds facts x) (new : f.holds x) : Holds (facts.insert f) x :=
   fun g hg => (List.mem_insert_iff.mp hg).elim (fun eq => eq ▸ new) (valid g)
@@ -341,7 +312,7 @@ private def Effect.transfer (used : Nat → Arg → Bool) : Effect → Facts →
   | .unchanged, f => f
   | .system op b, f => transferOp op f b used
   | .frame writes observed, f =>
-    let kept := f.filter (Fact.retained writes)
+    let kept := f.filter (Fact.retained (!writes.contains ·))
     observed.elim kept (kept.insert ·)
   | .unknown, _ => []
 
@@ -351,7 +322,7 @@ private theorem Effect.sound (effect : Effect) (valid : Holds facts x) (taken : 
   | unchanged => exact taken ▸ valid
   | system op b => obtain ⟨env,step⟩ := taken; exact transferOp_sound valid step
   | frame writes observed =>
-    have kept := retained_sound valid taken.1
+    have kept := retained_sound valid taken.1.untouched
     cases observed with
     | none => exact kept
     | some f => exact insert_sound kept (taken.2 f rfl)

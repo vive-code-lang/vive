@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Flow.Graph
 import Vive.Analysis.Flow.Solver
-import Vive.Core.IR.Word
+import Vive.Core.IR.Arg
 
 namespace Vive.Analysis.ForwardLoads
 open Core.IR
@@ -18,12 +18,8 @@ abbrev Facts := List Cell
 
 private def join (a b : Facts) : Facts := a.filter (b.contains ·)
 
-@[inline] def keeps (stable : Nat → Bool) : Arg → Bool
-  | .reg i => stable i
-  | .lit _ => true
-
 @[inline] def Cell.retained (stable : Nat → Bool) (c : Cell) :=
-  stable c.owner && keeps stable c.index && keeps stable c.value
+  stable c.owner && c.index.onRegister stable && c.value.onRegister stable
 
 def forget (dst : Nat) (facts : Facts) := facts.filter (Cell.retained (· != dst))
 
@@ -43,7 +39,7 @@ def Effect.apply (effect : Effect) (facts : Facts) : Facts :=
   | .frame writes => facts.filter (Cell.retained (!writes.contains ·))
   | .load dst s i =>
     let kept := forget dst facts
-    if s != dst && keeps (· != dst) i then kept.insert ⟨s, i, .reg dst⟩ else kept
+    if s != dst && i.onRegister (· != dst) then kept.insert ⟨s, i, .reg dst⟩ else kept
   | .store s i a => (forget s facts).insert ⟨s, i, a⟩
   | .unknown => []
 

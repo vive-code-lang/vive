@@ -195,7 +195,7 @@ theorem write_slot_effect (classified : writeSlot? op = some dst)
 def AtLeast (x : State) (slot : Nat) (a : Arg) : Prop :=
   ∃ v n, a.eval x = some v ∧ LengthIs x slot n ∧ v.toNat ≤ n
 
-theorem eval_other {a : Arg} {dst : Nat} {x y : State} (other : a ≠ .reg dst) (rows : ∀ j, j ≠ dst → y[j]? = x[j]?) :
+private theorem eval_other {a : Arg} {dst : Nat} {x y : State} (other : a ≠ .reg dst) (rows : ∀ j, j ≠ dst → y[j]? = x[j]?) :
     a.eval y = a.eval x := by
   cases a with
   | lit => rfl

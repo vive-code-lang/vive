@@ -6,6 +6,7 @@ import Vive.Analysis.Flow
 namespace Vive.Analysis.ForwardLoads
 
 open System Language
+open CallEffects (arg_unchanged)
 
 private def transferOp (op : Op) (ok : Bool) : Effect :=
   match op with
@@ -46,12 +47,6 @@ private def HoldsCell (f : Cell) (x : State) := ∀ index v,
 
 private def Holds (facts : Facts) (x : State) := ∀ f ∈ facts, HoldsCell f x
 
-private theorem arg_unchanged (test : keeps kept a) (stable : ∀ j, kept j → y[j]? = x[j]?) :
-    a.eval y = a.eval x := by
-  cases a with
-  | lit => rfl
-  | reg j => simp [Vive.Core.IR.Arg.eval, getWord?, stable j test]
-
 private theorem retained_sound (valid : Holds facts x) (stable : ∀ j, kept j → y[j]? = x[j]?) :
     Holds (facts.filter (Cell.retained kept)) y := by
   intro f member index v hi hv
@@ -78,11 +73,11 @@ private theorem load_sound (valid : Holds facts x)
   | false => exact changed.2 rfl ▸ valid
   | true =>
     have kept := forget_sound valid changed.1
-    change Holds (if s != dst && keeps (· != dst) i then
+    change Holds (if s != dst && i.onRegister (· != dst) then
       (forget dst facts).insert ⟨s, i, .reg dst⟩ else forget dst facts) y
     split
     · rename_i independent
-      have ⟨separate, idx⟩ : s ≠ dst ∧ keeps (· != dst) i := by simpa using independent
+      have ⟨separate, idx⟩ : s ≠ dst ∧ i.onRegister (· != dst) := by simpa using independent
       apply insert_sound kept
       intro index v hi hv
       have indexBefore := (arg_unchanged idx (fun j h => changed.1 j (bne_iff_ne.mp h))).symm.trans hi
@@ -131,9 +126,7 @@ private theorem effect_sound (e : Bounds.Effect) (valid : Holds facts x) (taken 
   cases e with
   | unchanged => exact taken ▸ valid
   | unknown => exact empty
-  | frame writes _ =>
-    exact retained_sound valid fun i kept =>
-      taken.1.row i (by simpa [List.contains_iff_mem] using kept)
+  | frame writes _ => exact retained_sound valid taken.1.untouched
   | system op b =>
     obtain ⟨env,step⟩ := taken
     cases op <;> try first
