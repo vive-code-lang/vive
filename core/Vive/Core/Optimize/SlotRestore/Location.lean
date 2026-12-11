@@ -130,4 +130,19 @@ theorem indexed_after (loc : h.indexedAfter? idx op ok = some g) (before : Locat
   · exact ⟨following loc before keep move, unchangedWord (by assumption) keep⟩
   · contradiction
 
+theorem keeps_overwrites (known : overwrites? op ok = some slots) (i : Nat) :
+    CallFrame.keeps {} i ok op = !slots.contains i := by
+  unfold overwrites? at known
+  split at known <;> try contradiction
+  change ScalarInputs.written ok op = some slots at known
+  simp [CallFrame.keeps_empty,ScalarInputs.clobbers,known]
+
+theorem holder_overwrites (known : overwrites? op ok = some slots) (h : Holder) :
+    h.payload? op ok = h.after? op ok ∧
+    h.after? op ok = if slots.contains h.slot then none else some h := by
+  have kept := keeps_overwrites known h.slot
+  unfold overwrites? at known
+  split at known <;> try contradiction
+  simp [Holder.payload?,Holder.after?,Holder.relocated?,kept, *]
+
 end Vive.Core.SlotRestore

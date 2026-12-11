@@ -106,11 +106,22 @@ def remember (facts : List Fact) : Option Fact → List Fact
 def carry (op : Op) (ok : Bool) (f : Fact) : Option Fact := do
   return {f with table := ← f.table.indexedAfter? f.index op ok}
 
+def survives (writes : List Nat) (f : Fact) :=
+  !writes.contains f.table.slot && f.index.onRegister (fun i => !writes.contains i)
+
+/-- Share the write summary across the keys and places of all facts. -/
+def carryAll (op : Op) (ok : Bool) (facts : List Fact) :=
+  if facts.isEmpty then [] else
+    match SlotRestore.overwrites? op ok with
+    | some [] => facts
+    | some writes => facts.filter (survives writes)
+    | none => facts.filterMap (carry op ok)
+
 /-- A lookup tests the input place. A length is measured into a fresh
     register. Follow both by the same write and relocation analysis. -/
 def next (used : Demand) (op : Op) (ok : Bool) (facts : List Fact) :=
   let ready := remember facts (observe? used op ok)
-  let saved := ready.filterMap (carry op ok)
+  let saved := carryAll op ok ready
   remember saved (derive? used op ok saved)
 
 def edges (q : CheckedProc) (used : Demand) (pc : Nat) (facts : List Fact) :=
