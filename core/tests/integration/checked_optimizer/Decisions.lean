@@ -97,8 +97,7 @@ private def predicates (source : Checked) : IO Unit := do
     let .ok _ := Vive.Compiler.Optimization.inspectGraph graph compiled.graph name
       | throw (IO.userError s!"unproved branch after literal choice in {name}")
 
-def main (args : List String) : IO Unit := do
-  let [path] := args | throw (IO.userError "expected a Core fixture")
+def BoundsTests.decisions (path : String) : IO Unit := do
   projections ((System.FilePath.mk path).withFileName "snapshots.vive")
   arrayTaps ((System.FilePath.mk path).withFileName "../typed_lanes/maps.vive")
   let source ← Vive.Compiler.load path

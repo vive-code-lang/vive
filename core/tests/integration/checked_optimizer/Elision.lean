@@ -372,7 +372,7 @@ private def wholeRows : IO Unit := do
     check ((Native.ByteTable.plan p fun _ => none).isEmpty == (n != 2))
       "whole-array loans share a table width exactly when their counts agree"
 
-def main : IO Unit := do
+def BoundsTests.elision : IO Unit := do
   wholeRows
   selectedBytes
   narrowStores

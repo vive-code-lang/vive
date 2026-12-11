@@ -100,13 +100,15 @@ def logical_clients():
         yield python(script, *targets, replay=replay)
 
 
-def loop_plan(path, *args):
-    return compiled(path, 'loopPlans', *args, replays=(INTEGRATION / 'loop_plans/Replay.lean',))
+def compiled_clients(target, driver):
+    def client(path, *args):
+        return compiled(path, target, *args, replays=(INTEGRATION / driver,))
+    return client
 
 
-def program_test(reader, *args):
-    return compiled(f'tooling/{reader}.lean', 'surfacePrograms', *args,
-                    replays=(INTEGRATION / 'tooling/ProgramTests.lean',))
+loop_plan = compiled_clients('loopPlans', 'loop_plans/Replay.lean')
+program_test = compiled_clients('surfacePrograms', 'tooling/ProgramTests.lean')
+bounds_test = compiled_clients('optimizerBounds', 'checked_optimizer/BoundsTests.lean')
 
 
 def lane_clients():
@@ -128,16 +130,18 @@ LINKED_CALLS = [
 ]
 CORRESPONDENCE = [
     unit('CoreTyping'), unit('ReferenceOwnership'),
-    program_test('SurfacePrograms'), program_test('Correspondence', 'correspondence'),
-    program_test('Linking', 'linking'), program_test('NativeTransfers', 'transfers'),
+    program_test('tooling/SurfacePrograms.lean'),
+    program_test('tooling/Correspondence.lean', 'correspondence'),
+    program_test('tooling/Linking.lean', 'linking'),
+    program_test('tooling/NativeTransfers.lean', 'transfers'),
 ]
 REFERENCE_CASES = 'referenceCases'
 IEEE = INTEGRATION / 'ieee_bits/check.py'
 INTEGERS = INTEGRATION / 'integers/check.py'
 CALLBACK_OWNERSHIP = compiled('foreign_callback/Ownership.lean', 'callbackOwnership')
-ELISION = compiled('checked_optimizer/Elision.lean', 'optimizerElision')
-DECISIONS = compiled('checked_optimizer/Decisions.lean', 'optimizerDecisions',
-                     'tests/integration/checked_optimizer/accesses.vive')
+ELISION = bounds_test('checked_optimizer/Elision.lean', 'elision')
+DECISIONS = bounds_test('checked_optimizer/Decisions.lean', 'decisions',
+                        'tests/integration/checked_optimizer/accesses.vive')
 
 # Unit checks run during the build. Each client declares its executables and
 # Lean entry points so a focused run uses the same prerequisites as a suite.
