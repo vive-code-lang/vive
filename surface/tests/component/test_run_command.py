@@ -89,6 +89,8 @@ class RunCommand(unittest.TestCase):
             # Just above the binary32 midpoint. Rounding through binary64 loses the last digit.
             out = json.loads(subprocess.check_output([*run, '1.0000000596046447753906250001', '-0.0']))
             self.assertEqual(out['result'], [0x3f800001, 1 << 63])
+            out = json.loads(subprocess.check_output([*run, '[0e-100, "-0.0"]']))
+            self.assertEqual(out['result'], [0, 1 << 63])
             out = json.loads(subprocess.check_output([*run, 'bits:0xff800001', 'bits:0x7ff123456789abcd']))
             self.assertEqual(out['result'], [0xff800001, 0x7ff123456789abcd])
             for bad in ('bits:4294967296', '-'):
