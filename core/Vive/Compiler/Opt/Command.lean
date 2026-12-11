@@ -11,10 +11,10 @@ open Core Lean
 
 def usage := "vive opt (inspect|compare|repro|replay|refresh|edit|reduce|probe) FILE [ROOT] [--proc NAME] [--at PC|line:N|SOURCE] [--through STAGE] [--without PASS] [--emit ssa|bounds|c|reference] [--out FILE] [--keep proved|kept|mismatch] [--expect JSON] [--save-case FILE.vir] [--oracle EXECUTABLE] [--json] [-- INPUTS...]"
 
-private def loops (p : Checked) (r : Request) (options : Optimizer.Options) : IO String := do
+private def loops (entry : Root) (r : Request) (options : Optimizer.Options) : IO String := do
   let lines ← IO.mkRef #[]
   let request : LoopReport.Request := {root := r.root, instanceName := r.worker, json := r.json, trusted := r.trusted}
-  let status ← LoopReport.runChecked p request r.policy options (fun line => lines.modify (·.push line))
+  let status ← LoopReport.runChecked entry request r.policy options (fun line => lines.modify (·.push line))
   unless status == 0 do throw (IO.userError "loop inspection failed")
   return String.intercalate "\n" (← lines.get).toList
 
@@ -28,7 +28,7 @@ private def observation (entry : Root) (r : Request) : IO (Optimizer.Options →
       if let .ok abi := HostCall.prepare p r.root r.inputs then return (← abi.reference p r.root).compress
       Compiler.reference p (r.root :: r.inputs)
     return fun _ => pure result
-  if r.stage == "loops" then return loops p r
+  if r.stage == "loops" then return loops entry r
   let r := if r.emit == "bounds" then {r with stage := "bounds"} else r
   let selection ← IO.ofExcept (entry.select r.worker)
   return fun options => do
