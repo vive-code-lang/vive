@@ -159,6 +159,25 @@ private def closingAt (src : Core.Program) (body : Proc)
       unless body.liveOnExit false slot do no := no.push (.clear i)
   return {yes, no}
 
+/-- Core keeps field partitions open between instructions. Rebuild
+    its plan in slot order to close the retained formals at each exit. -/
+private def Closing.restore (c : Closing) (src : Core.Program) (body : Proc)
+    (slots : Array Slot) : Result Closing := do
+  let mut builder : Check.PlaceOperands.Builder := {slots := #[]}
+  for slot in slots do
+    match slot.placeHome with
+    | none => builder := builder.push slot
+    | some (root,0) => builder := (← builder.expose src.records body root).1
+    | some _ => pure ()
+  let mut yes := c.yes
+  let mut no := c.no
+  for (slot,i) in body.args.zipIdx do
+    unless builder.plan.contains i do continue
+    let packs := (Check.PlaceOperands.parts builder.plan i true).toArray
+    if body.liveOnExit true slot then yes := yes ++ packs
+    if body.liveOnExit false slot then no := no ++ packs
+  return {yes, no}
+
 def frameReply (ctx : Context) (q : CheckedProc) (decl : Source.Declaration)
     (hole : Hole) (site : Compiler.Inspect.Site) : Result Reply := do
   let kind := hole.kind
@@ -193,6 +212,7 @@ def frameReply (ctx : Context) (q : CheckedProc) (decl : Source.Declaration)
     let places := Check.Places.ofSlots slots
     let actions := (decl.labelCleanup?.bind (·.lookup hole.marker)).getD []
     let closing ← closingAt ctx.src body actions logical
+    let closing ← if places.isSome then closing.restore ctx.src body slots else pure closing
     let f : Frame := {
       src := ctx.src, worker := q, pc := site.pc, body, live, held := site.held.getD {}, slots, available, labels, places
       loans := Check.PlaceLoans.ofState places slots live
