@@ -586,6 +586,16 @@ Write `let mask:u32 = if enabled then u32.max else 0` to choose between
 two literals in a known integer type. A generic call can infer that type
 from another argument or the result. Both literals must fit.
 
+With `fn first<T>(a b:T) -> value:T = a`, write
+`item := first(9, u16(n))?`. The second argument supplies the type
+of the first. Likewise, `first(1.5, f32(2))?` uses `f32` for both.
+The compiler reads the types first and evaluates arguments in order.
+
+An inferred arithmetic local keeps the chosen width. With `item:u16`
+and `fn second<T>(a b:T) -> value:T = b`, `v := second(9, item)? +% 1`
+binds a `u16`. Write `v:word := second(9, item)? +% 1` to widen the
+sum before later arithmetic. The first addition still uses `u16`.
+
 If `sample` is an `i16`, `pick := if enabled then sample else -1`
 infers `i16`. With two integer literals, `step := if enabled then -7 else 2`
 infers `i64` because one value is negative. Integer arms with nonnegative
@@ -895,7 +905,8 @@ an existing destination keeps its type. A fresh destination is a
 
 When building a record, use `..` for fields with matching local
 names. Append a scalar literal to supply the same literal to those
-fields. For example, these constructors use the declared field order.
+fields. Positional operands follow declaration order. If you supply
+too few fields, the diagnostic names the first missing field.
 
 ```vive
 record Sample<T> tag:word low high:T scale:u8 derive copy forget
@@ -918,10 +929,10 @@ multiple overrides in declaration order.
 When a result, field or argument already declares the record type,
 write `.(…)` to use that type. To bind a fresh local, keep the name.
 With `low` and `high` both declared `u16`, `row := Sample(17, .., 2)`
-creates a `Sample<u16>`. A typed place can also determine a literal's
-type in another field. If the places leave a parameter open, Vive uses
-the ordinary types of the remaining expressions. Specify the type
-arguments when they conflict or a parameter has no field.
+creates a `Sample<u16>`. If no place determines a type argument, a
+computed field can supply it. For example, `Sample(17, 0, u16(n), 2)`
+uses `u16` for both `low` and `high`. Give the type arguments when
+the inferred types conflict or a parameter has no field.
 
 Add `?` to check integer fields against their declared ranges.
 
@@ -936,7 +947,8 @@ before the result is converted. A refusal skips the remaining fields.
 
 For a fixed array, put one value per element in brackets. A fresh
 `ids := [1 2 3]` creates a `word[3]`. With `n:u16`, `row := [7 n]`
-creates a `u16[2]`. If the element types differ, specify the array type.
+creates a `u16[2]`. In `[f32(2), 1.5]` the second element takes the
+first element's precision. Specify the array type if typed elements disagree.
 A local, field, parameter or result can also supply it. With
 `struct Sample values:u16[2]`, write `let sample:Sample = .([7 9])`.
 To replace the pair together, write `sample.values = [left right]?`.
@@ -1041,8 +1053,12 @@ A variant gives each case a zero-based ordinal. In the
 Reordering cases changes their ordinals. Use a `codes` family with
 explicit values when numbers must stay fixed across revisions.
 
-The destination type selects the variant. As with a record, append `?` to
-check each integer field before evaluating the next one.
+Use the case name when the destination selects the variant. To infer a
+fresh local's type, name the family too, as in `t := Token.Letter(n)?`.
+Append `?` to check each integer field before evaluating the next one.
+For `variant Maybe<T> = Empty | Some value:T`, `m := Maybe.Some(n)`
+infers `T` from `n`. For an empty case, write `m:Maybe<u16> := Empty()`
+or `m := Maybe.Empty<u16>()`.
 
 ```vive
 variant Token = End | Letter byte:u8
@@ -3288,8 +3304,13 @@ regions. This captures the descriptors from left to right into a table
 local to the call. The original regions stay borrowed through the last
 derived read. A helper taking `bytes[]` can receive `rows` directly.
 
-You can include quoted bytes directly, as in
-`rows:bytes[] := ["OK", payload]`. Read `rows[i].len`, `rows[i][j]`
+With `payload:bytes`, `rows := ["OK", payload]` infers `bytes[]`.
+A shared `u8[]` slice can also supply a row. With a stored
+`data:u8[4]`, `copies := [data]` copies the array. To borrow it,
+write `rows := [data[..]]` or `rows:bytes[] := [data]`.
+An empty table needs a declared type, as in `rows:bytes[] := []`.
+
+Read `rows[i].len`, `rows[i][j]`
 or `rows[i].u32le[0]` without naming the row. Each expression looks
 up the row once. If `i` is out of range, `j` is never evaluated.
 

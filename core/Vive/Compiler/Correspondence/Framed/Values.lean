@@ -358,20 +358,17 @@ private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Boo
   let fallback := do
     if t.text == "[]" then return ← arrayType args
     if let some (ty,.named record) ← constructorType? t.text none then
+      if record.tag.isSome then
+        if (← callee? t (args.head?.map Input.term)).isSome then return ← typeFor e
       if record.needsInference then return (← recordItems t.toSite args ty record).1
+      if record.tag.isSome then return ty
     typeFor e
   unless producing do return ← fallback
   let some callee ← callee? t (args.head?.map Input.term) | return ← fallback
-  let mut c := callee.signature
-  unless c.typeParams.isEmpty do
-    let inputs := (← liftM (callee.arguments args)).actuals
-    let mut evidence := #[]
-    for (f,x) in c.inputs.zip inputs do
-      evidence := evidence.push (f, ← x.typeHint true)
-    let .ok resolved := (← read).calls.inferExpression c evidence none | return ← typeFor e
-    c := resolved
-  let [out] := c.successResults | return ← typeFor e
-  return (out.type <|> c.frame.resultType out.name).getD "word"
+  let hints := operandHints (← read) (← get)
+  let operands : Read (List Input) := do return (← liftM (callee.arguments args)).actuals
+  let some ty ← hints.producedType? callee.signature operands | return ← typeFor e
+  return ty
 
 private def selectionHint (e : Expr) (ty : String) : Read String := do
   let ctx ← read

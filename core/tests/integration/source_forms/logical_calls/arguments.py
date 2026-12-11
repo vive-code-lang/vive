@@ -230,6 +230,41 @@ fn caller(flag:word) -> result current changed:word
         assert observe(fn, 0) == (0, 8, 1)
         self.check_framed()
 
+    def test_computed_literal_context(self):
+        source = """type Id<T> = T
+private fn first<T>(a b:Id<T>) -> value:T = a
+private fn last<T>(a b:Id<T>) -> value:T = b
+private fn next(edit seen:word, n:word) -> item:u16
+  seen++
+  return u16(n)?
+fn caller(n:word) -> seen total fraction:word
+  seen = 0
+  on fail return seen 11 12
+  item := last(a: 9, b: next(edit seen, n)?)?
+  row := [first(1.5, f32(2))?, 2.5]
+  return seen, word(item +% 1), row[0].bits
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 65535) == (1, 0, 0x3fc00000)
+        assert observe(fn, 65536) == (1, 11, 12)
+        self.check_framed()
+
+        bad = self.work / "bad.vive"
+        bad.write_text(source.replace("a: 9,", "a: 65536,"))
+        self.assert_rejected([VIVE, "check", bad], "outside u16")
+
+    def test_generic_result_width(self):
+        fn = self.export("""private fn second<T>(a b:T) -> value:T = b
+fn caller(n:word) -> narrow wide original:word
+  item := u16(n)?
+  u := second(9, item)? +% 1
+  w:word := second(9, item)? +% 1
+  return word(u +% 1), w +% 1, word(item)
+""", [WORD])
+        assert observe(fn, 65534) == (0, 65536, 65534)
+        assert observe(fn, 65535) == (1, 1, 65535)
+        self.check_framed()
+
     def test_generic_order(self):
         fn = self.export("""private fn first<A,T>(owner:A, n y:T) -> value:T = n
 private fn keep<A,T>(owner:A, edit n:T, next:T) -> saved:T

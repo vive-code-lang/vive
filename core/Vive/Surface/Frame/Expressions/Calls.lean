@@ -392,9 +392,7 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
     let results ← match dests with
       | some ds => ds.toList.mapM Destination.expectedType
       | none => pure [expected]
-    let s ← get
-    pure <| s.calls.nestedHints callee args.toList s.shapes
-      (fun n => s.shapes.placeType? s.types (s.path n)) results
+    (operandHints (← get) (bindingHint true)).nestedHints callee args.toList results
   else pure {}
   -- A result may borrow a later input, so evaluate all supplied actuals
   -- before allocating vacant result storage and substituting loan origins.

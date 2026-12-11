@@ -84,21 +84,6 @@ def ResolvedCall.operands (call : ResolvedCall) : Compile (Array Expr) := do
     problem t s!"{t.text} expects {inputs.length} inputs"
   return args
 
-/-- Resolve a producer's scalar context before evaluating its inputs.
-    Final admission uses the actual places at the call's operand position. -/
-private def ResolvedCall.resultHint? (call : ResolvedCall) (typeOf : Expr → Compile String) : Compile (Option String) := do
-  let mut c := call.callee
-  unless c.typeParams.isEmpty do
-    let args ← call.operands
-    let mut evidence := #[]
-    for (f,e) in c.inputs.zip args.toList do
-      let ty ← typeOf e
-      evidence := evidence.push (f,ty)
-    let .ok resolved := (← get).calls.inferExpression c evidence none | return none
-    c := resolved
-  let [out] := c.successResults | return none
-  return out.type <|> c.frame.resultType out.name
-
 namespace Expressions
 
 def intrinsicAvailable (name : String) : Compile Bool := do
@@ -252,13 +237,16 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
     if let some ty ← numericConstructor? target then return ty
     if projecting then
       if let some call ← resolveCall? t args then
-        if let some ty ← call.resultHint? bindingType then return ty
+        let hints := operandHints (← get) bindingType
+        if let some ty ← hints.producedType? call.callee (Array.toList <$> call.operands) then return ty
     if let .ok (some call) := (← get).calls.lookup target then
       if let [out] := call.successResults then
         if let some ty := out.type then
           if ty == "f32" || ty == "f64" then return ty
     if t.text == "[]" then return ← arrayType (bindingHint true) t args
     if let some (ty,.named record) := constructorType? (← get).shapes (← get).calls t.text none then
+      if record.tag.isSome then
+        if (← resolveCall? t args).isSome then return "word"
       if record.needsInference then return (← recordItems (bindingHint true) t args ty record).1
       return ty
   | .unary op arg =>

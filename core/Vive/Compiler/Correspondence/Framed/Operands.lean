@@ -220,7 +220,11 @@ def typeFor : Expr → Read String
       if let [out] := call.successResults then
         if let some ty := out.type then
           if ty == "f32" || ty == "f64" then return ty
-    return ((← constructorType? t.text none).map Prod.fst).getD "word"
+    -- A qualified tag also looks like a receiver call. The complete
+    -- operand reader decides that role before using the family type.
+    if let some (ty,.named record) ← constructorType? t.text none then
+      if record.tag.isNone then return ty
+    return "word"
   | _ => pure "word"
 where
   floatFor : List Expr → Read String

@@ -597,11 +597,23 @@ types. A concrete type argument supplies missing type information.</p>
 <p>An enclosing generic call can specialize the input type of a nested
 call, constructor, integer literal or integer conditional expression.
 It uses the declared types of sibling places, including later arguments,
-and known success destinations. An integer literal must fit the receiving
-domain, even in the unselected arm of a conditional. Only the selected
+and known success destinations. If a bare numeric literal still needs
+a type, the ordinary type of a computed argument can determine the
+shared type parameter. With <code>fn first&lt;T&gt;(a b:T) -&gt; value:T = a</code>,
+<code>item := first(9, u16(n))?</code> infers <code>u16</code>, and
+<code>first(1.5, f32(2))?</code> infers <code>f32</code>. The same rule applies to
+named inputs and transparent aliases. An integer literal must fit the
+receiving domain, even in the unselected arm of a conditional. Only the selected
 arm evaluates. Reading a type does not evaluate an index, acquire a loan
 or transfer a value. Inputs still evaluate in source order. The checker
 verifies the complete call with the actual types and modes.</p>
+<p>The same specialization determines the result type in an arithmetic
+expression. With <code>fn second&lt;T&gt;(a b:T) -&gt; value:T = b</code> and
+<code>item:u16</code>, <code>v := second(9, item)? +% 1</code> binds a <code>u16</code>. If
+<code>item</code> is 65,534, <code>v</code> is 65,535 and <code>v +% 1</code> is zero. Declaring
+<code>v:word := second(9, item)? +% 1</code> widens the result of the
+<code>u16</code> addition. Then <code>v +% 1</code> yields 65,536.
+<a href="../../core/tests/integration/source_forms/logical_calls/arguments.py">Width and wrapping example</a></p>
 <p>A consuming input can take a computed value. For example, <code>xs[i]</code>
 reads a copy under the ordinary indexed access rules and transfers
 that copy. It leaves <code>xs[i]</code> in place. Passing an existing local or
@@ -1303,16 +1315,27 @@ For example, <code>fn bounds(low high:word) -&gt; span:Span = .(..)</code> fills
 from its field names. A declared field or a concrete procedure input can
 also supply the type of a nested constructor. Use the record name when
 introducing a local whose type comes from its initializer.</p>
-<p>A named generic record constructor can infer its type arguments. With
+<p>Use a bare case name when the expected type supplies the variant.
+A qualified case such as <code>Offset.Shift(first, last)</code> also names the
+family and can introduce a local with <code>:=</code>. The family uses the same
+visible type names and aliases as an annotation. The matching destination
+supplies any required borrow origin, even through an alias. Callable names and
+record constructors keep their ordinary precedence. A qualifier grants
+no access to private or sealed constructors. <code>Offset::Shift</code> reads
+the case's ordinal. Explicit type arguments follow the case name, as
+in <code>Offset.Reset&lt;u16&gt;()</code>.</p>
+<p>Named records and qualified cases can infer their type arguments. With
 <code>struct Pair&lt;T&gt; left right:T</code> and <code>n:u16</code>, <code>p := Pair(7, n)</code> creates
 a <code>Pair&lt;u16&gt;</code>. The constructor uses explicit type arguments when
 present. Otherwise a declared destination can determine the type,
 including through a transparent alias. Without that context, Vive
 expands field names, ranges and defaults, then matches declared places
 to their field types by the same structural rule as a generic call.
-For parameters still undetermined, it uses the ordinary types of the
-remaining field expressions. For example, <code>Pair(7, 8)</code> infers
-<code>Pair&lt;word&gt;</code>. Repeated bindings must agree. If a parameter is absent
+For each remaining parameter, computed fields supply their ordinary
+types. Bare numeric literals take the resulting type or supply their
+ordinary types if the parameter is still unknown. <code>Pair(7, 8)</code>
+infers <code>Pair&lt;word&gt;</code>, and <code>Pair(7, u16(8))</code> infers <code>Pair&lt;u16&gt;</code>.
+Bindings at each step must agree. If a parameter is absent
 from all fields or the types conflict, supply the full type list or
 declare the destination type. Inference evaluates no field and leaves
 transfers and refusals unchanged.
@@ -1322,14 +1345,15 @@ take exactly <code>n</code> positional expressions, in increasing index order. A
 nested field, parameter, result or concrete alias can supply the
 element type and length. Without an expected type, a nonempty bracket
 list infers its length from the number of elements. Declared places
-supply a common element type. When none is present, the ordinary
-expression types must agree. With <code>n:u16</code>, <code>row := [7 n]</code> creates
+supply a common element type. Without a declared place, computed
+elements supply that type before bare numeric literals, as for
+generic fields. With <code>n:u16</code>, <code>row := [7 n]</code> creates
 a <code>u16[2]</code>, and <code>grid := [row, [1 2]]</code> creates a <code>u16[2][2]</code>.
 Specify an array type to resolve conflicting types.
 In brackets, a comma may follow each expression.
 An operator continues the preceding expression, so write
-<code>[x, -y]</code> for two elements. A local <code>bytes[]</code> declaration uses the
-same list syntax to borrow rows into a descriptor table.
+<code>[x, -y]</code> for two elements. Shared byte rows form a local <code>bytes[]</code>
+descriptor table, with or without a declared type.
 Each array operand uses the ordinary field conversion, copy or explicit
 move. <code>[v0, v1, ...]?</code> and <code>.(...)?</code> check integer conversions. The constructor packs its result
 after all operands succeed. Refusal skips later operands and preserves
@@ -4704,7 +4728,12 @@ A call can borrow the table during that invocation. The row data may
 come from an input, but the list of descriptors is local. Naming an
 input as the list's lender or returning a slice of this table fails
 the declared-origin check.</p>
-<p>A quoted literal can supply a row, as in <code>parts:bytes[] := ["OK", tail]</code>.
+<p>A nonempty list whose inferred element is <code>bytes</code> or a shared octet
+slice or view creates a local <code>bytes[]</code> table. With <code>tail:bytes</code>,
+<code>parts := ["OK", tail]</code> borrows two rows. A stored octet array
+<code>data:u8[4]</code> supplies an array element by value in <code>copies := [data]</code>.
+To borrow it as a row, use <code>parts := [data[..]]</code> or declare the table
+type with <code>parts:bytes[] := [data]</code>. An empty table needs a declared type.
 Transparent aliases of <code>bytes</code> and of the table keep the same borrowing
 rules. For <code>rows:bytes[]</code>, use <code>rows[i].len</code>, <code>rows[i].stride</code>,
 <code>rows[i][j]</code> or a packed read such as <code>rows[i].u32le[0]</code>. Each

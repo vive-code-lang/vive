@@ -508,7 +508,7 @@ fn flag() -> n:word = maskof(Color, Red)
     invoke(app)
     extra.write_text("struct Lanerow first:word\n")
     assert "keys@1" not in invoke(app)["admitted_packages"]
-    for name, reason in [("Key", "Key"), ("SignalKey", "Key"), ("Lanemaskof", "wrong number of record fields")]:
+    for name, reason in [("Key", "Key"), ("SignalKey", "Key"), ("Lanemaskof", "expects 1 field, found 2")]:
         extra.write_text(f"struct {name} second:word\n")
         for cache in ("cache", "cold"):
             invoke(app, cache=cache, error=reason)
