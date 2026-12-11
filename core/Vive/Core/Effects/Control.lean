@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.CallFrame
 import Vive.Core.CallSlots
 import Vive.Core.Effects.Identity
 import Vive.Core.Effects.Progress.Network
 import Vive.Core.Parallel.Site
+import Vive.Core.ScalarInputs.Forwarding
 
 /-! The interaction semantics uses physical Core slots, return addresses
     and the scheduler's own fork sites. It never consumes an inferred
@@ -38,7 +38,9 @@ def erase (slots : Slots) (indices : List Nat) : Slots :=
   indices.foldl (fun s i => s.set! i .opaque) slots
 
 def keep (slots : Slots) (op : Op) (ok : Bool) : Slots :=
-  slots.mapIdx fun i name => if CallFrame.keeps {} i ok op then name else .opaque
+  match ScalarInputs.clobbers ok op with
+  | some changed => erase slots changed
+  | none => Array.replicate slots.size .opaque
 
 /-- Identity-preserving primitives cannot take their refusal edge. The
     other primitives contribute both exits and their distinct write sets. -/

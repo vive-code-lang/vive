@@ -29,14 +29,6 @@ private structure Valid (s : LoanSplit) (p : Checked) (issues : Op → Bool) (r 
   local_ : ∀ {name ts xs ws q}, issues (.call name ts xs ws) → p.findProc? name = some q → q.decl.nativeLeaf = none
   scheduled : ∀ {d op u ok v}, Provider.Observed d op u ok v → issues op = false
 
-private theorem skipped {xs : List Nat} (keep : CallFrame.keeps {} j ok (.call n ts xs ws)) :
-    (restoreArgs (moveArgs u xs) xs out)[j]? = u[j]? := by
-  apply Range.call_other
-  intro used
-  obtain ⟨k,at_⟩ := List.mem_iff_getElem?.mp used
-  have := List.all_eq_true.mp keep (j,k) (List.mem_zipIdx_iff_getElem?.mpr at_)
-  simp at this
-
 private theorem succeeds {issues : Op → Bool} (s : LoanSplit) (valid : Valid s p issues r) (test : s.checked issues q)
     (history : Provider.History p policy supply q start pc returned)
     (exit : q.code[pc]? = some (.ret true)) : Holds s r start returned .issued := by
@@ -84,12 +76,12 @@ private theorem succeeds {issues : Op → Bool} (s : LoanSplit) (valid : Valid s
     | scheduled _ site obs ih =>
       exact edge _ site ih (fun _ h => CallFrame.scheduled_frame obs h) (by simp [valid.scheduled obs])
     | call _ site prep found run exitAt ih _ =>
-      apply edge _ site ih (fun _ h => skipped h)
+      apply edge _ site ih (fun _ h => CallFrame.unpassed h)
       intro ok h
       rw [ok] at exitAt
       exact valid.result h (.call prep (by rwa [Checked.findProc?_eq]) run exitAt)
     | native _ site prep found leaf _ ih =>
-      apply edge _ site ih (fun _ h => skipped h)
+      apply edge _ site ih (fun _ h => CallFrame.unpassed h)
       intro _ h
       rw [valid.local_ h (by rwa [Checked.findProc?_eq])] at leaf
       contradiction
