@@ -104,7 +104,7 @@ def Check.openPayload (scope : TransferScope) (s : Live) (src : Nat) (fields : L
     if let .named n _ := (slot src).ty then
       let r ← findRecord p n
       if keepsOwner r || r.isScoped then
-        state := state.set! src (.partitioned ((List.range s.size).filter (s[src]!.retains ·)) (keepsOwner r))
+        state := state.set! src (.partitioned (SlotState.orderedParents s.size s[src]!.parents) (keepsOwner r))
   return fields.foldl (fun a i => mark a i true) state
 
 /-- Establish the retained origins of positions and borrowed fields. -/

@@ -238,6 +238,10 @@ when direct traversal cannot settle the query.
 [`CoveredBy.check_iff`](../Vive/Core/Loans.lean) equates this decision
 with the inductive rule, including for cycles.
 
+When merging read loans or opening a record in place, the checker keeps
+each immediate parent once in slot order. [`orderedParents_eq`](../Vive/Core/Check/ParentOrder.lean)
+proves that ordering just those parents agrees with scanning the whole frame.
+
 The [lender lookup](../Vive/Core/Check/LenderNames.lean)
 selects the first matching argument in declaration order. Loan checks
 read that argument's type and lifetime. Method comparisons use its

@@ -59,14 +59,25 @@ theorem SlotState.mem_parents (state : SlotState) :
   rename_i origin
   cases origin <;> simp [LoanOrigin.roots,or_assoc,List.contains_iff_mem]
 
-private def SlotState.joinedParents (left right : SlotState) (size : Nat) :=
-  ((Std.HashSet.ofList (left.parents ++ right.parents)).toList.filter (· < size)).mergeSort
+/-- Immediate parents in frame order, with each valid slot retained once. -/
+def SlotState.orderedParents (size : Nat) (parents : List Nat) :=
+  match parents with
+  | [] => []
+  | [p] => if p < size then [p] else []
+  | _ => ((Std.HashSet.ofList parents).toList.filter (· < size)).mergeSort
+
+theorem SlotState.mem_orderedParents : i ∈ orderedParents size ps ↔ i ∈ ps ∧ i < size := by
+  unfold orderedParents
+  split
+  · simp
+  · split <;> simp_all
+  · simp [Std.HashSet.mem_toList,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList]
 
 /-- Both incoming states must be live read loans. Slot order gives their
     union a canonical representation independent of predecessor order. -/
 def SlotState.joinReads? (left right : SlotState) (size : Nat) : Option SlotState :=
   if left.isRead && right.isRead then
-    match joinedParents left right size with
+    match orderedParents size (left.parents ++ right.parents) with
     | [] => none
     | first :: rest => some (fromOrigins first rest)
   else none
@@ -81,13 +92,13 @@ theorem SlotState.joinReads_retains (merged : joinReads? left right size = some 
     (valid : i < size) : joined.retains i = true ↔ left.retains i = true ∨ right.retains i = true := by
   unfold joinReads? at merged
   split at merged
-  · generalize members : joinedParents left right size = parents at merged
+  · generalize members : orderedParents size (left.parents ++ right.parents) = parents at merged
     cases parents with
     | nil => simp at merged
     | cons first rest =>
       have eq : fromOrigins first rest = joined := Option.some.inj merged
       rw [← eq, fromOrigins_retains, ← members]
-      simp [joinedParents,valid,Std.HashSet.mem_toList,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList,List.contains_iff_mem,mem_parents]
+      simp [mem_orderedParents,valid,mem_parents]
 
   · contradiction
 
