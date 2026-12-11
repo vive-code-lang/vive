@@ -167,6 +167,10 @@ declaration from the current frame.
 The [literal index](../Vive/Core/ByteLiterals.lean) serves two scopes.
 Within a procedure, `Locals.bind_eq` proves that equal decoded bytes
 reuse the first unlinked descriptor, including its source location.
+[`Builder.byte_binding`](../Vive/Core/Check/Elaboration/CallStages.lean)
+connects a quoted checker operand to the
+[source binding theorem](../../proofs/lean/ViveProofs/Compiler/ByteLiterals/Binding.lean)
+and preserves decoding errors.
 After checking, [`intern_eq`](../Vive/Core/ByteLiterals/Order.lean)
 proves that shared region numbers follow first occurrence in procedure
 and local-slot order. Each index stores one payload directly until
