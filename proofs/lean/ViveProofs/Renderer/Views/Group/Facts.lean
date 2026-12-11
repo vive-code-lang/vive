@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.ViewC.Group.Image
+import Vive.Core.Native.ViewC.Group.History
+import Vive.Core.Native.ViewC.Group.Routing
 import ViveProofs.Renderer.Views.Active
 
 /-! Recover the positional binding for each formal input and the
