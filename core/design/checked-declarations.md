@@ -171,6 +171,10 @@ temporary slots. The last result remains visible.
 [`materialize_keeps`](../Vive/Core/Check/Elaboration/CallStages.lean)
 lets a proof establish a frame property for each kind of decision
 and carry it through the entire call.
+The checker and [native argument emitter](../Vive/Core/Native/Arguments.lean)
+visit each actual and formal together. The [indexed traversal proofs](../Vive/Analysis/Indexed/Monadic.lean)
+equate these direct walks with pairing and numbering the inputs first.
+They preserve operand order and the first failure.
 
 For a whole-slot call the checker counts an actual directly when only
 one formal needs a unique slot. When several formals need uniqueness,

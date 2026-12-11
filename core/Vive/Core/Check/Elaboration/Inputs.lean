@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Monadic
 import Vive.Core.Aliases
 import Vive.Core.Check.Elaboration.Builder
 import Vive.Core.Check.Arguments
@@ -35,19 +36,15 @@ def Operand.actual? : Operand → Option (Nat × Option CallWindow)
 /-- Bind literals and field places before reading any ordinal. This lets
     inference process all operands in one shared frame. -/
 @[inline] def bindNames (records : List Record) (frames : Frames visible d) (callee : Proc) (line : Line)
-    (b : Builder) (tokens : List String) : Result (Builder × Array (Option String)) := do
+    (b : Builder) (tokens : List String) : Result (Builder × Array (Option String)) :=
   let values := Std.HashSet.ofList callee.valueInputs
-  let mut bound : Builder × Array (Option String) := (b,#[])
-  for (token,formal) in tokens.zip callee.args do
-    if token == "_" && !frames.scope.contains "_" then
-      bound := (bound.1,bound.2.push none)
-    else
-      let (base,window) := splitActual token
-      let (state,root) ← bound.1.literal d line base
-      let (places,place) ← PlaceOperands.actual records d line state.toBuilder root (some formal)
-        (values.contains formal.name) frames.declared
-      bound := ({state with toBuilder := places},bound.2.push (some (place ++ window)))
-  return bound
+  Analysis.Indexed.foldPairsM tokens callee.args (b,#[]) fun bound _ token formal => do
+    if token == "_" && !frames.scope.contains "_" then return (bound.1,bound.2.push none)
+    let (base,window) := splitActual token
+    let (state,root) ← bound.1.literal d line base
+    let (places,place) ← PlaceOperands.actual records d line state.toBuilder root (some formal)
+      (values.contains formal.name) frames.declared
+    return ({state with toBuilder := places},bound.2.push (some (place ++ window)))
 
 /-- Name and window lookup uses only the indexed slots. -/
 @[inline] def Frames.actual (f : Frames visible d) (b : Builder) :=
@@ -58,7 +55,7 @@ def Operand.actual? : Operand → Option (Nat × Option CallWindow)
 @[inline] def Frames.operands (frames : Frames visible d) (b : Builder) (boundNames : Array (Option String)) :
     Result (List Operand) :=
   let actual := frames.actual b
-  boundNames.toList.zipIdx.mapM fun (word,pos) => do
+  Analysis.Indexed.mapArrayM boundNames fun pos word => do
     let some n := word | return .discard
     let (i,w) ← actual n pos
     return .place n i w

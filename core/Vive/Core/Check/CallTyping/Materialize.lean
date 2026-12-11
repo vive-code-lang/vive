@@ -43,7 +43,7 @@ theorem materialize (ok : Ready p scope ms d visible b)
   rw [current.1.frame] at pending
   obtain ⟨ts,_,rest⟩ := bind_ok rest
   obtain ⟨filled,loop,rest⟩ := bind_ok rest
-  simp only [materializeArgs,bind_pure] at loop
+  simp only [materializeArgs,Vive.Analysis.Indexed.foldPairsM,bind_assoc,pure_bind] at loop
   let start : CallArgs := {builder := firstB}
   have init : Working firstB start := ⟨rfl,rfl,.initial _⟩
   have done := fill (Working firstB) (fun st => st.builder.slots.size) CallArgs.actuals init pending loop (by

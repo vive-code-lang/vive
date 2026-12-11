@@ -34,25 +34,6 @@ def sourceType (caller : CheckedProc) (i : Nat) : Result Ty :=
   | some slot => .ok slot.ty
   | none => .error "missing source slot"
 
-private theorem pairArguments_eq (xs : List Nat) (ys : List Slot)
-    (f : Nat → Nat → Slot → Result Argument) :
-    pairArguments xs ys f = (xs.zip ys).zipIdx.mapM (fun ((i,s),j) => f j i s) := by
-  let atPos := fun ((i,s),j) => f j i s
-  have go (xs : List Nat) (ys : List Slot) (plan : Array Argument) :
-      pairArguments.go f xs ys plan =
-        (((xs.zip ys).zipIdx plan.size).mapM atPos).map (plan.toList ++ ·) := by
-    induction xs generalizing ys plan with
-    | nil => simp [pairArguments.go,Except.map,pure,Except.pure]
-    | cons i xs ih =>
-      cases ys with
-      | nil => simp [pairArguments.go,Except.map,pure,Except.pure]
-      | cons s ys =>
-        simp only [pairArguments.go,List.zip_cons_cons,List.zipIdx_cons,List.mapM_cons]
-        cases h : f plan.size i s <;> simp [atPos,h,bind,Except.bind,ih,Except.map]
-        split <;> rfl
-  have same (r : Result (List Argument)) : r.map (fun x => x) = r := by cases r <;> rfl
-  simpa [pairArguments,atPos,same] using go xs ys #[]
-
 structure Layout (xs : List Nat) (ws : List CallWindow) (plan : List Argument) : Prop where
   size : plan.length = xs.length
   place : ∀ j : Nat, ∀ a, plan[j]? = some a →
@@ -64,7 +45,7 @@ theorem layout (prepared : arguments types views values formals xs ws = .ok plan
     (arity : xs.length = formals.length) :
     Layout xs ws plan ∧ ∀ j : Nat, ∀ a, plan[j]? = some a →
       (formals[j]?).map (fun s => s.ty) = some a.ty ∧ a.byValue = values.contains j := by
-  simp only [arguments,Analysis.withMembers,withRepeatedSlots,pairArguments_eq] at prepared
+  simp only [arguments,Analysis.withMembers,withRepeatedSlots,Analysis.Indexed.mapPairsM] at prepared
   have count : plan.length = xs.length := by simpa [arity] using Result.mapM_length prepared
   have each (j : Nat) (a : Argument) (hit : plan[j]? = some a) :
       (xs[j]? = some a.slot ∧ a.window = (ws.find? (·.position == j)).map fun w => (w,w.needsBounds xs ws)) ∧

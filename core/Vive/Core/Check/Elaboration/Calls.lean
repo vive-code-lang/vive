@@ -147,17 +147,14 @@ def CallArgs.issue (args : CallArgs) (line : Line) (pc : Nat) (edge : Continuati
 /-- Materialize the typed operands in formal order. Temporary descriptors
     and unused results belong to this invocation. -/
 def materializeArgs (records : List Record) (callee : Proc) (name : String) (types : List Ty)
-    (line : Line) (pc : Nat) (edge : Continuation) (b : Builder) (operands : List Operand) : Result CallArgs := do
-  let mut args : CallArgs := {builder := b}
+    (line : Line) (pc : Nat) (edge : Continuation) (b : Builder) (operands : List Operand) : Result CallArgs :=
   -- Byte windows of one lender must share a descriptor for separation checks.
   let roots := deferredIndex fun _ => callee.args.foldl (init := ({} : Std.HashSet String))
     fun seen arg => arg.roots.foldl (·.insert ·) seen
-  let bound := (operands.zip callee.args).zipIdx
-  let last := deferredIndex fun _ => ResultSlots.latest byteOutput bound
-  for ((operand,formal),pos) in bound do
+  let last := deferredIndex fun _ => ResultSlots.latest byteOutput (operands.zip callee.args).zipIdx
+  Analysis.Indexed.foldPairsM operands callee.args {builder := b} fun args pos operand formal => do
     let mode ← selectStorage records callee name types roots last args.builder.slots formal pos operand
-    args := args.issue line pc edge pos operand mode
-  return args
+    return args.issue line pc edge pos operand mode
 
 /-- Match-bound results use the names of the materialized lenders. -/
 @[inline] def CallArgs.rebindResults (args : CallArgs) (tokens : List String)
