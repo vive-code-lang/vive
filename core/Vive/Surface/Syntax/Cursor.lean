@@ -33,6 +33,12 @@ def Cursor.placeExpr (c : Cursor) (t : Token) : Expr :=
 def Cursor.hasPlace (c : Cursor) (name : String) :=
   c.placeNames.contains name || c.procedureNames.contains name
 
+/-- Field labels and vacant arguments can be place names before any
+    local of that name exists. Expression heads still use `hasPlace`
+    to distinguish bound names from operators and literals. -/
+@[inline] def Cursor.acceptsName (c : Cursor) (name : String) :=
+  (if c.logicalFrame then Identifier.valid name else validName name) || c.hasPlace name
+
 /-- A place shadows a type in a dotted expression. -/
 @[inline] def Cursor.endpoint? (c : Cursor) (root field : String) (typeName : Unit → String) : Option ScalarEndpoint :=
   if !c.logicalFrame then none else
@@ -70,7 +76,7 @@ def Parser.fieldLabel : Parse Token := do
 
 def identifier : Parse Token := do
   let t ← take
-  unless validName t.text || (← get).hasPlace t.text do
+  unless (← get).acceptsName t.text do
     syntaxError t s!"expected an identifier, found '{t.text}'"
   return t
 

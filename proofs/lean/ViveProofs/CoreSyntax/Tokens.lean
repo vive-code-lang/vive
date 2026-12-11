@@ -19,7 +19,7 @@ private theorem words_step (s : String) (stop : Nat) (valid : stop ≤ s.utf8Byt
         else let j := wordEnd s stop valid i {}
              scan.words s stop valid j (s.extract ⟨i⟩ ⟨j⟩ :: acc)
       else acc.reverse := by
-  rw [scan.words.eq_1]
+  rw [scan.words.eq_def]
   by_cases inside : i < stop
   · rw [dif_pos inside, if_pos inside, scanByte_eq]
     simp only [whitespace_iff, show ascii '(' = 40 from rfl, show ascii ')' = 41 from rfl,

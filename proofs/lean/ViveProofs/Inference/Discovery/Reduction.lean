@@ -120,7 +120,10 @@ def perform (name : Token) (env : TypeEnv) (target : Calls.Target) (args : Array
       for arg in args do discard <| probe arg (some v)
       return v
     return ← allocate
-  | _ => allocate
+  | .alternative ty i =>
+    for arg in args, field in (env.alternatives ty)[i]!.2 do
+      discard <| probe arg (some (← allocate (some field)))
+    fixed ty expected
 
 theorem probe_selected {q : Snapshot old} {target : Calls.Target} (single : Unambiguous (language q) name)
     (head : Calls.Named (language q).calls name target) (expected : Option Var) (defer : Bool) :
@@ -143,7 +146,6 @@ theorem probe_selected {q : Snapshot old} {target : Calls.Target} (single : Unam
     simp only [probe.eq_5, state_bind, state_get, direct, Bool.and_false, Bool.false_eq_true, ↓reduceIte,
       state_pure, select]
     cases target with
-    | alternative _ _ => exact head.elim
     | unknown => simp only [perform]; split <;> rfl
     | _ => rfl
   | some i =>
@@ -151,7 +153,6 @@ theorem probe_selected {q : Snapshot old} {target : Calls.Target} (single : Unam
     simp only [probe.eq_4, state_bind, state_get, direct, Bool.and_false, Bool.false_eq_true, ↓reduceIte,
       state_pure, select]
     cases target with
-    | alternative _ _ => exact head.elim
     | unknown => simp only [perform]; split <;> rfl
     | _ => rfl
 

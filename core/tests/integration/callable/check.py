@@ -58,6 +58,15 @@ def closures(work):
 
 
 def implementations(work):
+    defaults = work / "defaults.vive"
+    defaults.write_text("""module methods;
+interface Reader { read self:&Self step:word=5 -> word; }
+pub fn add(n:word) -> word {
+    using c:Reader := fn => n +% step;
+    return c.read()? +% c.read(3)?;
+}
+""")
+    compare(work, defaults, "add", [((3,), 14)])
     promises = HERE / "promises.vive"
     for worker, promised in [("current", True), ("locked", True), ("helper", False)]:
         report = subprocess.check_output([BIN / "vive", "inspect", promises, worker, "0"])
@@ -101,12 +110,25 @@ def main(work):
     compare(work, SOURCE, "dynamic_fold", [
         ((0, 17, 25), 42), ((1, 17, 25), 25), ((0, high, 1), None), ((1, high, 1), high),
     ])
-    fn = export(work, SOURCE, "sum_bytes", [c.c_char_p, c.c_size_t])
-    for data in [b"", bytes(range(256))]:
-        result = WORD()
-        assert fn(data, len(data), c.byref(result)) and result.value == sum(data)
-
     (work / "accumulate.vive").write_text((CORE / "std/accumulate.vive").read_text())
+    generic = (HERE / "generic.vive").read_text().replace("Read.item(&c)", "Hidden.item(&c)")
+    (work / "generic.vive").write_text(generic + """
+interface Hidden { type Item; fn item(self:ref<Self>) -> borrowed:ref<Item>@self; }
+impl<T> Hidden for Cell<T> { type Item = T; item = payload; }
+""")
+    client = work / "client.vive"
+    # Only g.Read is both visible to the client and implemented for g.Cell.
+    client.write_text((HERE / "client.vive").read_text() + """
+interface Read { fn item(self:&Self) -> value:word; }
+pub interface Hidden { fn item(self:&Self) -> value:word; }
+""")
+    compare(work, client, "generic", [((42,), 42)])
+    for fixture, entry in ((SOURCE, "sum_bytes"), (client, "run")):
+        fn = export(work, fixture, entry, [c.c_char_p, c.c_size_t])
+        for data in [b"", bytes(range(256))]:
+            result = WORD()
+            assert fn(data, len(data), c.byref(result)) and result.value == sum(data)
+
     source = SOURCE.read_text().replace("../../../std/accumulate.vive", "accumulate.vive")
     receiver = source.replace("Accumulate.push(edit state,", "state.push(")
     reject(work, receiver, "calls Accumulate: push")

@@ -84,7 +84,7 @@ def reserve (call : Token) (arg : Expr) (roots : Roots) (type? : Option Ty) : So
   match (scope.select ty? t).val with
   | .alternative result i =>
     let fields := (env.alternatives result)[i]!.2
-    if args.size != fields.size then atSite t.toSite "S_ARITY" s!"{t.text} expects {fields.size} payloads"
+    if args.size != fields.size then atSite t.toSite "S_ARITY" s!"{t.tagName} expects {fields.size} payloads"
     for _mem : a in args, f in fields do
       if let .call nested _ := a then
         if let some callee := signatures[nested.text]? then
@@ -136,7 +136,9 @@ def reserve (call : Token) (arg : Expr) (roots : Roots) (type? : Option Ty) : So
     if tags.contains t.tagName then
       if ty?.isNone then atSite t.toSite "S_INFERENCE" "constructor requires a closed outcome context"
       if ty?.any env.isOutcome then atSite t.toSite "S_TYPE" s!"{t.tagName} is not an alternative of the expected outcome"
-    atSite t.toSite "S_NAME" s!"unknown function {t.text}"
+    if let some (owner,_) := qualifiedSum? t then
+      if env.sums.contains owner then atSite t.toSite "S_NAME" s!"unknown alternative {t.tagName}"
+    atSite t.toSite "S_NAME" s!"unknown function {t.tagName}"
   | .procedure f => procedure t args f value place
 
 end Vive.Surface.Elaboration.Calls

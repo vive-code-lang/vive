@@ -11,7 +11,7 @@ namespace ViveProofs.Inference.Discovery.Conditional
 open Vive.Surface Vive.Surface.Elaboration
 open Unification PrivateInputs
 
-abbrev Variables := Std.HashMap String Var
+abbrev Variables := ScopedBindings Var
 
 def names (vars : Variables) (σ : Assignment) : Names := fun k => vars[k]?.map σ
 
@@ -30,7 +30,7 @@ theorem Frame.names (h : Frame n lang vars) : Captures n (Conditional.names vars
 theorem Frame.insert (h : Frame n lang vars) (slot : v < n) (k : String) : Frame n lang (vars.insert k v) := by
   refine ⟨h.headers,?_⟩
   intro name v' hit
-  rw [Std.HashMap.getElem?_insert] at hit
+  rw [Std.TreeMap.getElem?_insert] at hit
   split at hit
   · cases Option.some.inj hit
     exact slot
@@ -53,10 +53,8 @@ theorem Incoming.inputs (h : Incoming n lang vars q) : Inputs lang vars.keys q :
     rw [h.locals] at hit
     exact Nat.lt_of_lt_of_le (h.frame.locals k i hit) h.size
   · intro k mem
-    have known_ := Std.HashMap.mem_keys.mp mem
-    rw [Std.HashMap.mem_iff_contains,Std.HashMap.contains_eq_isSome_getElem?] at known_
     rw [h.locals]
-    exact Option.isSome_iff_exists.mp known_
+    exact Option.isSome_iff_exists.mp (Std.TreeMap.mem_iff_isSome_getElem?.mp (Std.TreeMap.mem_keys.mp mem))
 
 theorem Incoming.names (h : Incoming n lang vars q) : named q = Conditional.names vars := by
   unfold named Conditional.names

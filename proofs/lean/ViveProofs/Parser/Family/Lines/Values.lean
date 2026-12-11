@@ -63,7 +63,8 @@ private theorem selections (q : Indices bare stem s v t) (head : Single stem) (h
 private theorem qualified (q : Qualified bare stem s v t) (head : Single stem) (h : Stream s) : Single v := by
   unfold Qualified at q
   split at q
-  · rw [←q.2.2.1]; exact (head.append (by decide : Single "::")).append h.advance.advance.here
+  · obtain ⟨_,_,_,fields,rfl⟩ := q
+    exact dotted fields h.advance.advance.advance ((head.append (by decide : Single "::")).append h.advance.advance.here)
   · exact selections q head h
 
 theorem value (v : Value s w t bare) (h : Stream s) : Single w := by
@@ -132,7 +133,8 @@ private theorem actual (v : Argument packed s w t) (h : Stream s) : Single w := 
   unfold Argument at v
   split at v
   · rename_i hit
-    obtain ⟨rfl,_⟩ := v
+    obtain ⟨_,fields,rfl⟩ := v
+    apply dotted fields (h.span ⟨rfl,Nat.le_of_lt (composed hit).progress⟩)
     cases composed hit with
     | single name => exact joinedName h name
     | qualified first _ _ last => exact ((joinedName h first).append (by decide : Single "::")).append (joinedName h last)

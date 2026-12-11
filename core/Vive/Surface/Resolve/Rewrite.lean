@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Identifier.Qualified
+import Vive.Surface.Syntax.Declarations
 import Vive.Surface.Syntax.Scope
 
 namespace Vive.Surface
@@ -9,6 +11,14 @@ structure NameRewrite where
   call : Token → Except String Token
   annotation : Token → Except String Token
   selector : Expr → Token → Except String TokenRole := fun _ t => pure t.role
+
+/-- A qualified sum constructor shares the owner's type identity. Keep the
+    full source spelling so an unrelated expected sum cannot capture its tag. -/
+def NameRewrite.constructor? (find : Token → Option (String × Decl)) (t : Token) : Option Token := do
+  let (owner,_) ← Identifier.qualified t.text
+  let (key,decl) ← find {t with text := owner}
+  guard (decl.value matches .sum _)
+  return {t with text := key, role := .sumTag t.text}
 
 /-- Qualify a possible type without claiming the root of a value projection.
     Only the expression checker knows the local bindings at this use. -/

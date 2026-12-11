@@ -86,8 +86,21 @@ def more (group : Group) : Parse Bool := do
 
 def cells (group : Group) : Parse (Array Nat) := Family.series (cell group) (more group)
 
+inductive Access where
+  | edit | move
+  deriving Inhabited
+
+def Access.spelling : Access → String
+  | .edit => "edit"
+  | .move => "move"
+
+/-- A cell can start a new argument and inherit its group's access mode. -/
+inductive Separator where
+  | none | comma | inherit (mode : Access)
+  deriving Inhabited
+
 inductive Prefix where
-  | start | value | head (mode : String) | tail (mode : String)
+  | start | value | head (mode : Access) | tail (mode : Access)
   | packed (cuts : List Nat)
   deriving Inhabited
 
@@ -133,16 +146,19 @@ def start? (ts : Array Token) (i : Nat) (s : Scope) (top : Bool) : Option Group 
   else if top && s.selection == 0 && resultHead ts i then some (.results ts[i]!.line)
   else none
 
-def step (p : Prefix) (i : Nat) (word : String) : Prefix × List String :=
+def step (p : Prefix) (i : Nat) (word : String) : Prefix × Separator :=
   match p with
-  | .packed (k::rest) => if k == i then (.packed rest,[","]) else (p,[])
-  | .start => if word == "edit" || word == "move" then (.head word,[]) else (.value,[])
-  | .head m => if Identifier.valid word then (.tail m,[]) else (.value,[])
+  | .packed (k::rest) => if k == i then (.packed rest,.comma) else (p,.none)
+  | .start =>
+    if word == "edit" then (.head .edit,.none)
+    else if word == "move" then (.head .move,.none)
+    else (.value,.none)
+  | .head m => if Identifier.valid word then (.tail m,.none) else (.value,.none)
   | .tail m =>
-    if word == "." then (.head m,[])
-    else if Identifier.valid word then (.tail m,[",",m])
-    else (.value,[])
-  | _ => (.value,[])
+    if word == "." then (.head m,.none)
+    else if Identifier.valid word then (.tail m,.inherit m)
+    else (.value,.none)
+  | _ => (.value,.none)
 
 /-- A closing delimiter resumes the enclosing list on its new physical
     line, where a comma can start another run of positional results. -/
@@ -152,24 +168,26 @@ def Scope.resume (s : Scope) (line : Nat) :=
   else s
 
 def enter (ts : Array Token) (i : Nat) (s : Scope) (outer : List Scope) :
-    Scope × List Scope × List String :=
+    Scope × List Scope × Separator :=
   let word := ts[i]!.text
   let s := current ts i s
   if word == "(" then
     let call := s.selection == 0 && called ts[i-1]!.text
     let scope := if call then beginning .arguments ts (i+1) else {}
-    (scope, {s with head := .value}::outer, [])
-  else if word == "[" then ({}, s::outer, [])
-  else if word == ")" || word == "]" then ((outer.headD {}).resume ts[i]!.line, outer.drop 1, [])
-  else if let some group := start? ts i s outer.isEmpty then (beginning group ts (i+1), outer, [])
+    (scope, {s with head := .value}::outer, .none)
+  else if word == "[" then ({}, s::outer, .none)
+  else if word == ")" || word == "]" then ((outer.headD {}).resume ts[i]!.line, outer.drop 1, .none)
+  else if let some group := start? ts i s outer.isEmpty then (beginning group ts (i+1), outer, .none)
   else
     let (p,m) := step s.head i word
     ({s with head := p}, outer, m)
 
-def write (t : Token) (marks : List String) (out : Array Token) : Array Token :=
-  match marks with
-  | [] => out.push t
-  | word::more => write t more (out.push (t.toSite.token word))
+def write (t : Token) (before : Separator) (out : Array Token) : Array Token :=
+  let marks := match before with
+    | .none => out
+    | .comma => out.push (t.toSite.token ",")
+    | .inherit mode => (out.push (t.toSite.token ",")).push (t.toSite.token mode.spelling)
+  marks.push t
 
 def expand (ts : Array Token) (rest : List Token) (i : Nat)
     (out : Array Token) (s : Scope) (outer : List Scope) : Array Token :=

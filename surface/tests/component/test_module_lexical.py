@@ -128,7 +128,7 @@ pub fn read(n:word) -> out:word {
 }
 """)
             mode = 'pub sum Mode { Count(Bool), Idle } '
-            (root/'modes.vive').write_text('module modes; ' + mode + 'pub current() -> Mode { return Idle(); }')
+            (root/'modes.vive').write_text('module modes; ' + mode)
             record = 'pub record Count { value:word; } '
             imported = 'import modes as m; ' + record
             for body in (record, record + 'pub ready() -> Bool { return true; }',
@@ -149,6 +149,28 @@ pub fn read(n:word) -> out:word {
                     'pub read(n:word)->word { c := Count(n); return c.value; }')
                 result = request('run', path=str(root/'types.vive'), entry='read', inputs=[9])
                 self.assertEqual(result['observation']['value'], 9)
+
+    def test_data_import_keeps_transitive_place_calls(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root/'inner.vive').write_text('module inner; pub fn copy(n:word) -> out:word { out=n; }')
+            (root/'data.vive').write_text('module data; import inner as i; pub domain Tag=u8; '
+                'pub read(n:word) -> word => i.copy(n);')
+            limits = root/'limits.vive'
+            limits.write_text('module limits; pub domain Limit = u16;')
+            (root/'modes.vive').write_text('module modes; import limits as l; import data as d; '
+                'pub sum Mode { Count(d.Tag), Timed(l.Limit) }')
+            path = root/'app.vive'
+            frame = 'module app; import modes as m; pub fn echo(n:word) -> out:word { out=n; }'
+            path.write_text(frame + ' pub start() -> m.Mode => Count(7);')
+            result = request('run', path=str(path), entry='start', inputs=[])
+            self.assertEqual(result['observation']['value'], {'tag':'Count', 'payload':[7]})
+            # The intermediate namespace checks its types even with a place-only client.
+            path.write_text(frame)
+            limits.write_text('module limits; pub sum Limit { Invalid(Missing) }')
+            with self.assertRaises(Diagnostic) as caught:
+                request('run', path=str(path), entry='echo', inputs=[9])
+            self.assertEqual(caught.exception.code, 'S_TYPE')
 
     def test_dependency_scalar_names_remain_lexical(self):
         for root in ('entry.vive','clean.vive'):

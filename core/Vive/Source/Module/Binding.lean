@@ -48,29 +48,23 @@ def Files.headerScopes (files : Files) (sources : List ExpandedSource) (types : 
     | some bound => bound.get
     | none => {types := types file, inputs? := some {imports := templates}}
 
-private def Files.nominalIndex (files : Files) (sources : List ExpandedSource) :
-    Std.HashMap String (List String) := Id.run do
-  let mut index : Std.HashMap String (List String) := {}
-  for input in sources do
-    let names := files.typeInventory input.file (Thunk.mk fun _ => input.expansion?.elim input.source (·.source))
-    for n in names.nominal do index := index.insert n (input.file :: index.getD n [])
-  return index
-
 private def nominalProvider? (seed : Surface.Frame.Callables)
-    (index : Thunk (Std.HashMap String (List String))) (paths : Option ImportPaths)
+    (index : Thunk NominalIndex) (paths : Option ImportPaths)
     (name : String) : Option String :=
-  if seed.knowsType name || (index.get.getD name []).any (fun origin =>
-      paths.any (·.contains origin)) then some name else none
+  if seed.knowsType name then some name
+  else index.get.lookup? (fun origin => paths.any (·.contains origin)) name
 
 /-- Build the index once per package and share it across file readers.
     Keep the thunk outside the function that selects the current file. -/
 structure NominalScope where
-  index : Thunk (Std.HashMap String (List String))
+  index : Thunk NominalIndex
   visible : Std.HashMap String ImportPaths
 
 def Files.nominalScope (files : Files) (sources : List ExpandedSource)
     (scopes : List (String × ImportPaths)) : NominalScope :=
-  ⟨Thunk.mk fun _ => files.nominalIndex sources, .ofList scopes⟩
+  let index := Thunk.mk fun _ => files.nominalIndex sources ExpandedSource.file
+    (fun input => input.expansion?.elim input.source (·.source))
+  ⟨index,.ofList scopes⟩
 
 def Files.headerTypes (files : Files) (scope : NominalScope) (seed : Surface.Frame.Callables)
     (types : String → Surface.Frame.TypeNames) (dimensions : Std.HashMap String Surface.Frame.TypeNames)
@@ -173,15 +167,27 @@ structure HeaderProviders where
 def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
     (symbol : String → String → String) (available : FamilyMap)
     (drafts : List (String × HeaderDraft)) : Except String HeaderProviders := do
-  let providers : HeaderProviders ← drafts.foldlM (init := {calls := seed}) fun out (file,draft) => do
+  let initial : HeaderProviders × Array (FileNames × Surface.Frame.Associations) := ({calls := seed},#[])
+  let (providers,pending) ← drafts.foldlM (init := initial) fun (out,pending) (file,draft) => do
     let provider ← draft.provider
-    let rename := (files.names[file]?).elim (symbol file) fun names => (symbol file) ∘ names.declarationSymbol
+    let lexical := files.names[file]?
+    let rename := lexical.elim (symbol file) fun names => (symbol file) ∘ names.declarationSymbol
     let header := {provider with calls := {}, families := available.getD file {}}
-    return {calls := out.calls.publish provider.calls rename,
-            headers := out.headers.insert file header,
-            codes := out.codes.addProvider file provider,
-            shapes := provider.shapes.direct.fold (fun index n s => index.insert n (file,s)) out.shapes}
-  return {providers with calls := providers.calls.bindAliases}
+    let (publicCalls,pending) :=
+      if provider.calls.associated.isEmpty then (provider.calls,pending) else
+      match lexical with
+      | none => (provider.calls,pending)
+      | some names => ({provider.calls with associated := {}}, pending.push (names,provider.calls.publicBindings))
+    return ({calls := out.calls.publish publicCalls rename,
+             headers := out.headers.insert file header,
+             codes := out.codes.addProvider file provider,
+             shapes := provider.shapes.direct.fold (fun index n s => index.insert n (file,s)) out.shapes},pending)
+  -- Resolve each group's qualifier in the file that wrote it, now that
+  -- every public method has a stable declaration.
+  let calls := providers.calls.bindAliases
+  let associated := pending.foldl (fun acc (names,groups) =>
+    Surface.Frame.Interface.index (names.interfaces calls) groups acc) calls.associated
+  return {providers with calls := {calls with associated}}
 
 /-- Public aliases can name types that the defining file's header pass
     has not seen yet. Reuse the body's reachability walk to resolve them. -/

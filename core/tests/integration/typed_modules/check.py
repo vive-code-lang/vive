@@ -70,6 +70,13 @@ def typed_path_scopes(work):
     app.write_text('imports bridge high\nimport low as l\n'
                    'fn choose(x:word) -> word = l.value(x)?\n')
     run_native_and_reference(work, app, 'choose', [(1, 3)])
+    app.write_text('import "low.vive" as a.b\nfn choose(x:word) -> word = x\n')
+    error = subprocess.run([BIN / 'vive', 'check', app], capture_output=True, text=True)
+    assert error.returncode and "invalid import qualifier 'a.b'" in error.stderr, error
+    (work / 'qualified.vive').write_text('import low as l\n')
+    app.write_text('imports qualified\nfn choose(x:word) -> word = l.value(x)?\n')
+    error = subprocess.run([BIN / 'vive', 'check', app], capture_output=True, text=True)
+    assert error.returncode and "qualified name 'l.value'" in error.stderr, error
 
     read = 'fn read_cell(item:Cell) -> word = item.b\n'
     for paths in ['low high', 'high low']:
