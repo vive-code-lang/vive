@@ -35,6 +35,14 @@ private def returns (p : Checked) (t : Table) : Std.HashMap String (Row × Row) 
       exits := exits.insert child (extend yes (wants y),extend no (wants n))
   return exits
 
+/-- Propagate the current exit and callee demands back through one worker. -/
+private def localDemands (q : CheckedProc) (t : Table) (now : Points) : Points :=
+  let transfer := fun pc labels =>
+    let points := {now with labels}
+    extend (points.atPC pc) (points.required t q.code[pc]!)
+  let labels := Analysis.Backward.solve q.code.size (fun pc => q.code[pc]!.successors) transfer now.labels
+  {now with labels}
+
 private def propagate (p : Checked) (s : State) : State :=
   let t := table s
   let out := returns p t
@@ -42,8 +50,7 @@ private def propagate (p : Checked) (s : State) : State :=
     let name := q.decl.name
     let now := t name
     let (yes,no) := out.getD name (now.success,now.refusal)
-    let labels := q.code.mapIdx fun pc ins => extend (now.atPC pc) (required t name ins)
-    (name,⟨labels,yes,no⟩)
+    (name,localDemands q t ⟨now.labels,yes,no⟩)
 
 private def iterate (p : Checked) : Nat → State → State
   | 0,s => s

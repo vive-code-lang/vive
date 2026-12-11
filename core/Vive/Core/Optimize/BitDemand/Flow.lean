@@ -68,15 +68,17 @@ structure Table where
 
 instance : CoeFun Table (fun _ => String → Points) := ⟨fun t name => t.procedures.getD name {}⟩
 
-def required (t : Table) (name : String) (ins : Instr) : Need :=
-  let d := fun pc => Row.need ((t name).atPC pc)
+def Points.required (points : Points) (t : Table) (ins : Instr) : Need :=
+  let d := fun pc => Row.need (points.atPC pc)
   match ins with
   | .fault => empty
-  | .ret ok => Row.need ((t name).after ok)
+  | .ret ok => Row.need (points.after ok)
   | .jump pc => d pc
   | .step (.call callee _ args []) yes no =>
     passing args (Row.need ((t callee).atPC 0)) (parked args (union (d yes) (d no)))
   | .step op yes no => uses (d yes) (d no) op
+
+abbrev required (t : Table) (name : String) := (t name).required t
 
 abbrev Reads := String → Nat → ByteLayout → Footprint
 

@@ -230,7 +230,10 @@ covers the needed bits and lies inside the original read. The
 [read plan](../Vive/Core/Optimize/BitDemand/Plan.lean) gives the renderer
 the original layout, physical layout, byte offset and result shift.
 The [independent audit](../Vive/Core/Optimize/BitDemand/Audit.lean)
-checks selected windows using demands on mutable slots.
+uses the [backward worklist](../Vive/Analysis/Backward.lean) to propagate
+slot demands within each worker, then exchanges masks across calls until
+they stabilize. It checks every site's demands and selected window
+against the resulting table.
 
 For example, masking a four-byte field with
 `0x00ff00ff` leaves the load intact so the native compiler can combine
