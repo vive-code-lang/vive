@@ -101,12 +101,19 @@ def main(work):
     compare(work, SOURCE, "dynamic_fold", [
         ((0, 17, 25), 42), ((1, 17, 25), 25), ((0, high, 1), None), ((1, high, 1), high),
     ])
-    fn = export(work, SOURCE, "sum_bytes", [c.c_char_p, c.c_size_t])
-    for data in [b"", bytes(range(256))]:
-        result = WORD()
-        assert fn(data, len(data), c.byref(result)) and result.value == sum(data)
-
     (work / "accumulate.vive").write_text((CORE / "std/accumulate.vive").read_text())
+    (work / "generic.vive").write_text((HERE / "generic.vive").read_text())
+    client = work / "client.vive"
+    # The client's unrelated Read must not claim g.Cell's implementation.
+    client.write_text((HERE / "client.vive").read_text() +
+                      "\ninterface Read { fn item(self:&Self) -> value:word; }\n")
+    compare(work, client, "generic", [((42,), 42)])
+    for fixture, entry in ((SOURCE, "sum_bytes"), (client, "run")):
+        fn = export(work, fixture, entry, [c.c_char_p, c.c_size_t])
+        for data in [b"", bytes(range(256))]:
+            result = WORD()
+            assert fn(data, len(data), c.byref(result)) and result.value == sum(data)
+
     source = SOURCE.read_text().replace("../../../std/accumulate.vive", "accumulate.vive")
     receiver = source.replace("Accumulate.push(edit state,", "state.push(")
     reject(work, receiver, "calls Accumulate: push")

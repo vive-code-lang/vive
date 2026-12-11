@@ -61,7 +61,7 @@ def boundMember? (s : Callables) (ty method : String) (receiver : Core.Ty) : Exc
       for member in s.interfaceNames protocol do
         let some (n,c) := s.memberProcedure? protocol method member | continue
         unless s.associated.entries.contains (c.memberKey r) ||
-            (s.package.isNone && s.associated.entries.contains (.group protocol r)) do continue
+            (s.package.isNone && member.qualifier == protocol && s.associated.entries.contains (.group protocol r)) do continue
         let key := c.memberKey exact
         if let some (other,prior) := found then
           if other != key then
