@@ -762,7 +762,9 @@ type arguments on frame calls. For example, <code>sizeof&lt;u8[4]&gt;()</code> a
 <code>sizeof&lt;array&lt;u8,4&gt;&gt;()</code> both return 4. A count in a call can use
 unparenthesized arithmetic such as <code>u16[Width.len+1]</code>. For a grouped
 count, declare <code>type Row = u8[(Width.len + 1) * 2]</code> and use <code>Row</code> in the
-call. Spaces around operators and parentheses are optional.
+call. Spaces around operators and parentheses are optional. Each
+integer in a count is a single token. Write <code>u8[12]</code> for twelve octets
+or <code>u8[1 + 2]</code> for three. The value <code>[1 2]</code> contains two elements.
 Aliases and fields in a braced module use the same exact arithmetic.
 They can reference a code family visible through file imports. Given
 <code>codes Width = First=3 Last=7</code> in an imported file,

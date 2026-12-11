@@ -2817,7 +2817,8 @@ For a typed view, you can declare `type Item<T> = Row<T>` before
 
 In a type annotation, use `T[n]` for an array of `n` items and `T[]`
 for a shared slice. For example, `u8[4][2]` holds two four-byte rows.
-Counts can use hexadecimal or digit separators, as in `u8[0x10]` or `u8[1_024]`.
+Keep each integer together. Counts can use hexadecimal or digit separators,
+as in `u8[0x10]` or `u8[1_024]`.
 `&u8[4]` borrows one complete row. A return type such as `u8[]@row`
 names the input that keeps the slice alive. Use the same notation in
 calls. For example, `sizeof<u8[4]>()` returns 4, and

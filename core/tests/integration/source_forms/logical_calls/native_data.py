@@ -103,6 +103,15 @@ pub record Grid { cells:Tile[Width.len]; }
         fn = self.export("import tiles as t\nfn caller -> size:word = sizeof<t.Grid>()\n", [])
         assert observe(fn)[0] == 20
 
+    def test_count_token_boundaries(self):
+        file = self.work / "split.vive"
+        for source in (
+            "fn caller(n:word):word = sizeof<u8[1 2]>() +% n",
+            "type Row = u8[12+3]\nfn caller(row:&array<u8,1 2+3>):word = row.len",
+        ):
+            file.write_text(source + "\n")
+            self.assert_rejected([NATIVE, "export", file, "caller", "vive_caller"], "operator")
+
     def test_trailing_dimensions(self):
         fn = self.export("""places: word
 codes Lane
