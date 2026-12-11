@@ -3,7 +3,6 @@
 import argparse
 from functools import cache
 import html
-from html.parser import HTMLParser
 import json
 import os
 from pathlib import Path
@@ -12,6 +11,7 @@ import subprocess
 import sys
 from urllib.parse import unquote, urlsplit, urlunsplit
 
+from documentation import Page, check_html_links
 from spec_grammar import Grammar
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -177,22 +177,6 @@ class Edition:
 </body></html>\n'''
 
 
-class References(HTMLParser):
-    def __init__(self, text):
-        super().__init__()
-        self.ids = []
-        self.links = []
-        self.feed(text)
-
-    def handle_starttag(self, tag, attrs):
-        values = dict(attrs)
-        if 'id' in values:
-            self.ids.append(values['id'])
-        for field in ('href', 'src'):
-            if values.get(field):
-                self.links.append(values[field])
-
-
 def check(*, readers_only=False, write=False):
     edition = Edition()
     manifest, lock, features = edition.manifest, edition.lock, edition.features
@@ -238,9 +222,8 @@ def check(*, readers_only=False, write=False):
             pass
         else:
             raise AssertionError('grammar probe accepted a malformed source control')
-    pages = {layer: References(rendered[layer]) for layer in LAYERS}
-    references = {ROOT / layer / 'spec/SPEC.html': set(page.ids) for layer, page in pages.items()}
-    for layer, page in pages.items():
+    pages = {}
+    for layer in LAYERS:
         base = ROOT / layer / 'spec'
         expected = edition.markdown[layer]
         assert (base / 'SPEC.md').read_text() == expected, f'{layer}: stale generated Markdown appendices; run --write'
@@ -249,21 +232,14 @@ def check(*, readers_only=False, write=False):
         assert len(found) == len(ids) and {s.upper() for s in found} == ids, f'{layer}: missing/duplicate contract rules'
         for anchor in found:
             assert f'<a id="{anchor}"></a>\n### {anchor.upper()} - ' in expected, f'{layer}: {anchor} must lead to its own heading'
-        assert len(page.ids) == len(references[base / 'SPEC.html']), f'{layer}: duplicate HTML IDs'
-        for url in dict.fromkeys(page.links):
-            parsed = urlsplit(unquote(url))
-            if parsed.scheme or parsed.netloc:
-                continue
-            target = (base / parsed.path).resolve() if parsed.path else base / 'SPEC.html'
-            assert target.is_relative_to(ROOT) and target.exists(), (layer, url)
-            if parsed.fragment and target.suffix == '.html':
-                if target not in references:
-                    references[target] = set(References(target.read_text()).ids)
-                assert parsed.fragment in references[target], (layer, url)
+        page = Page(rendered[layer])
+        pages[base / 'SPEC.html'] = page
+        assert all(count <= 1 for count in page.ids.values()), f'{layer}: duplicate HTML IDs'
         for source in re.findall(r'```vive\n([\s\S]*?)\n```', expected):
             if source.startswith('module '):
                 grammar.accepts(source)
         assert '/home/' not in expected and '.local/' not in expected, 'private machine context in public spec'
+    check_html_links(ROOT, pages)
     resources = edition.markdown['surface']
     assert set(re.findall(r'\| (RP-\d+) ', resources)) == {f'RP-{n:02}' for n in range(1, 25)}, 'resource coverage lost'
     for fixture in manifest['fixtures']:
