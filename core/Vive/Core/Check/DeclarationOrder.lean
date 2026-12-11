@@ -24,9 +24,9 @@ def fieldInstances (records : String → Option Record) (caller : String) (edges
   t.foldNamed (fun es name args =>
     TypeGrowth.add es caller name (((records name).map Record.params).getD []) args) edges
 
-private def recordGrowthError (names : Std.HashMap String Record) (e : TypeGrowth.Edge) : String := Id.run do
+private def recordGrowthError (names : String → Option Record) (e : TypeGrowth.Edge) : String := Id.run do
   let detail := TypeGrowth.why e
-  let some r := names[e.src.1]? | return detail
+  let some r := names e.src.1 | return detail
   let some field := r.fields.find? fun f => (fieldInstances names r.name [] f.ty).contains e | return detail
   let issue := s!"{detail} in field '{r.name}.{field.name}'"
   return field.location.elim issue fun loc => s!"{loc}: {issue}"
