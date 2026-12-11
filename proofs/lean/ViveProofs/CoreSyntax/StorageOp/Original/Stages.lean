@@ -15,13 +15,13 @@ private theorem noBlock (h : Unchanged d.body) (ok : Check.Dispatch.expand s d p
 private theorem dispatch (h : Unchanged d.body) (run : Check.dispatch s d = .ok q) : q = d := by
   unfold Check.dispatch at run
   simp only [Std.Range.forIn'_eq_forIn'_range',bind_pure] at run
-  apply Check.Homes.visit run (· = d) rfl
+  apply Result.forIn'_inv run (· = d) rfl
   intro pc _ prev _ same step
   obtain ⟨_,op,step⟩ := Result.bind_ok step
   have empty := noBlock h (Check.atSource_ok op) (Array.getElem_mem _)
   cases empty
   cases step
-  exact ⟨_,rfl,same⟩
+  exact same
 
 private theorem matching (h : Unchanged d.body) : Check.matchCalls rs scope d = .ok (d,{}) := by
   have off : d.body.any (fun l => l.words.head? == some "match call") = false :=

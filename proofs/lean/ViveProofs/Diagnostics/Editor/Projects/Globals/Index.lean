@@ -13,7 +13,7 @@ private theorem ending (doc : Document) (spec : PackageInput) (img : PackageImag
     ∃ idx ps, Project.frameIndex doc spec img deps a disk = (Project.privateHeaders idx img).frames ps := by
   unfold Project.frameIndex
   index_loops
-  generalize (forIn (deps ++ [img]) (MProd.mk _ _) _ : Id (MProd Index Symbols)) = pair
+  generalize (forIn (deps ++ [img]) (MProd.mk _ _) _ : Id (MProd Index SymbolCatalog)) = pair
   obtain ⟨idx,syms⟩ := pair
   dsimp only
   split <;> exact ⟨_,_,rfl⟩

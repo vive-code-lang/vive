@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Effects
-import Vive.Core.Optimize.Loops.Iteration
 import Vive.Core.Optimize.Loops.Linear
 import Vive.Core.Optimize.IndexedAccess
 import Vive.Core.StoredWordPlan
@@ -45,12 +44,6 @@ private def Definitions.accesses (d : Definitions p) (r : Region) : Array Nat :=
       if d.accessSites[mid]!.1 < key then lo := mid+1 else hi := mid
     return lo
   return ((d.accessSites.extract (lower r.first) (lower r.stop)).map Prod.snd).qsort (· < ·)
-
-/-- Values with one definition outside the given natural loop. -/
-def invariant (r : Region) : SSA.Value → Bool
-  | .input _ | .literal _ | .boolean _ => true
-  | .result pc .. | .param pc _ => !r.contains pc
-  | .vacant => false
 
 private structure Paths where
   members : Std.HashSet Nat := {}
@@ -190,13 +183,6 @@ def entryGuards (p : CheckedProc) (r : Region) : Array (Nat × UInt64) := Id.run
       unless guards.contains g do guards := guards.push g
   return guards
 
-structure Recurrence where
-  value : SSA.Value
-  home : Nat
-  initial : List (SSA.Edge × SSA.Value)
-  step : Int
-  deriving Repr, Inhabited
-
 private def Projection.recurrence? (q : Projection p) (param : SSA.Parameter) :
     StateM Cache (Option Recurrence) := do
   let some home := param.value.home? | return none
@@ -296,16 +282,6 @@ private def Projection.span? (q : Projection p) (recurs : Array Recurrence) (pc 
   let offset := if x.atom.isNone then Int.ofNat x.offset.toNat else Linear.signed x.offset
   return some ⟨pc,a.owner,a.width,base,Linear.signed x.scale,offset,step⟩
 
-structure Facts (p : CheckedProc) where
-  effects : Thunk RegionEffects := Thunk.mk fun _ => {}
-  recurrences : Array Recurrence := #[]
-  trip : Option Trip := none
-  sites : Array Nat := #[]
-  accesses : Array Span := #[]
-  guards : List (Nat × UInt64) := []
-
-instance : Inhabited (Facts p) := ⟨{}⟩
-
 abbrev StepCache := Std.HashMap (Nat × SSA.Value) (Option Linear)
 
 /-- Project only the rate relative to the counted column. Every nonliteral
@@ -348,22 +324,6 @@ def Facts.readStep? {p : CheckedProc} (f : Facts p) (r : Region) (pc : Nat) :
   let some index := index | return none
   let rate ← column? p r (.param r.header trip.counter) index
   return rate.map fun x => Linear.signed x.scale * trip.step
-
-def Span.writes (s : Span) (p : CheckedProc) : Bool :=
-  p.code[s.pc]! matches .step (.store ..) .. | .step (.byteStore ..) ..
-
-/-- Match each access in the region to its inferred span. Both lists are in
-    instruction order. Some sites lack a span until a variant is selected. -/
-@[inline] def Facts.foldAccesses {p : CheckedProc} (f : Facts p) (init : α)
-    (visit : α → Nat → Optimizer.Access → Bool → α) : α := Id.run do
-  let mut cursor := 0
-  let mut out := init
-  for pc in f.sites do
-    let some access := Optimizer.Access.streamAt p pc | continue
-    let known := f.accesses[cursor]?.any (·.pc == pc)
-    if known then cursor := cursor + 1
-    out := visit out pc access known
-  return out
 
 /-- Guarded specialization substitutes only values defined outside this loop
     and available in the nominated frame home at the header. -/

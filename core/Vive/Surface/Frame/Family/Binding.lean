@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.Header
 import Vive.Surface.Frame.Family.StaticWord
 import Vive.Surface.Frame.Substitution
 
@@ -40,7 +41,7 @@ private def selectorEnd (ts : Array Token) (start : Nat) :=
   match ts[start]?.map (·.text) with
   | some "[" => Template.bracketEnd ts start 0
   | some ".." => start + 2
-  | _ => start + 1
+  | _ => if ts[start+1]?.any (Family.explicitRange ts[start]!) then start + 3 else start + 1
 
 /-- Only nested braced binders shadow interpolation. Their table is
     selected in the outer scope, which still supplies bare names. -/
@@ -128,7 +129,7 @@ private def selectorWords (text : String) : List String :=
 /-- Each part carries the position of the substituted name. Give the
     last part its width to preserve adjacency to the next token. -/
 def selectorParts (t : Token) : List Token :=
-  if Family.indexedCell t.text then
+  if Family.pathCell t.text '[' then
     let words := selectorWords t.text
     let count := words.length
     words.mapIdx fun i text => {t with text, width := if i+1 == count then t.width else 0}
@@ -136,7 +137,7 @@ def selectorParts (t : Token) : List Token :=
   else [t]
 
 def selectPaths (ts : Array Token) : Array Token :=
-  if ts.any (fun t => privateMember t || Family.indexedCell t.text) then
+  if ts.any (fun t => privateMember t || Family.pathCell t.text '[') then
     match ts.back? with
     | none => ts
     | some marker => (ts.pop.toList.flatMap selectorParts).toArray.push marker

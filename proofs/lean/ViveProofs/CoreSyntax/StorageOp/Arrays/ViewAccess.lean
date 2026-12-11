@@ -1,19 +1,19 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.Arrays.Views
-import Vive.Core.Check.Resolve
+import Vive.Core.Check.Resolve.Arrays
 import ViveProofs.CoreSyntax.StorageOp.Guards
 
 /-! Indexed access uses the object shape of the view element.
     A write requires a mutable view and a matching item slot. -/
 namespace ViveProofs.CoreSyntax.StorageOp.Arrays
 open Vive.Core
-open Check (resolveOrdinaryOp)
+open Check (resolveArrayOp)
 open SystemOp (typed_iff word_iff)
 open Header (bind_iff)
 
 private theorem viewing (ty : Ty) : ty.isTypedView ↔ ∃ w t, ty = Ty.view w t := by cases ty <;> simp [Ty.isTypedView]
 
-theorem length_iff : resolveOrdinaryOp p s ["view.len",a,b] = .ok op ↔ Length s a b op := by
+theorem length_iff : resolveArrayOp p s ["view.len",a,b] = .ok op ↔ Length s a b op := by
   constructor
   · intro h
     obtain ⟨j,source,more⟩ := bind_iff.mp h
@@ -28,7 +28,7 @@ theorem length_iff : resolveOrdinaryOp p s ["view.len",a,b] = .ok op ↔ Length 
     refine bind_iff.mpr ⟨j,src,?_⟩
     simp [ty,typed_iff.mpr dst,bind,Except.bind,pure,Except.pure]
 
-theorem read_iff : resolveOrdinaryOp p s ["view.read",a,b,n] = .ok op ↔ Read p.records s a b n op := by
+theorem read_iff : resolveArrayOp p s ["view.read",a,b,n] = .ok op ↔ Read p.records s a b n op := by
   constructor
   · intro h
     obtain ⟨j,parent,more⟩ := bind_iff.mp h
@@ -45,7 +45,7 @@ theorem read_iff : resolveOrdinaryOp p s ["view.read",a,b,n] = .ok op ↔ Read p
     exact bind_iff.mpr ⟨i,typed_iff.mpr out,bind_iff.mpr ⟨x,word_iff.mpr index,
       bind_iff.mpr ⟨obj,Reference.ObjectCodec.generated decl,rfl⟩⟩⟩
 
-theorem write_iff : resolveOrdinaryOp p s ["view.write",a,n,b] = .ok op ↔ Write p.records s a n b op := by
+theorem write_iff : resolveArrayOp p s ["view.write",a,n,b] = .ok op ↔ Write p.records s a n b op := by
   constructor
   · intro h
     obtain ⟨i,dst,more⟩ := bind_iff.mp h

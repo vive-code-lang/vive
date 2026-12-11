@@ -3,7 +3,7 @@ imports slice_stable_by slice_unstable_by
 private record NaturalSliceOrder
 
 private fn natural_compare<T:ord>(policy:ref<NaturalSliceOrder>, edit left right:ref<T>) -> result:Ordering
-  invoke order_refs left right result ?
+  order_refs .. ?
 bind compare_by<NaturalSliceOrder,_> natural_compare
 
 places child:mutslice<T>

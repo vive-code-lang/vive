@@ -1,34 +1,32 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.Active
 
-/-! Match the production reader to the subset for a catalog
-    section. An unrelated opcode is excluded by the section
-    hypothesis. Selected cases share opcode and operand splits. -/
+/-! Match a selected reader to its independent meaning by splitting
+    opcodes and operands together. -/
 namespace ViveProofs.CoreSyntax.StorageOp
 
 def Tagged (c : Section) (ws : List String) := ∃ key args, ws = key::args ∧ Active c key
 
-theorem Cases.avoids {known : String → Prop} (h : known k) (no : ¬ known n) : k ≠ n :=
-  fun e => no (e ▸ h)
-
-macro "select_cases " spec:ident " via " cases:ident " with " hyp:ident " on " k:ident : tactic =>
+macro "select_cases " spec:ident " via " cases:ident " on " k:ident : tactic =>
   `(tactic|
     (conv => lhs; lhs; expose_reader
      delta $spec
      delta $cases
      dsimp only
-     repeat' first
-       | rw [dif_neg (Cases.avoids $hyp (by decide))]
-       | (apply Cases.tag <;> intro c <;> try subst $k)
+     repeat' (apply Cases.tag <;> intro c <;> try subst $k)
      all_goals repeat' (apply Cases.args <;> try (intro hd rest))))
+
+theorem malformed_iff : Vive.Core.Check.malformedInstruction ws = .ok op ↔ False :=
+  iff_false_intro (by intro h; cases h)
 
 macro "inline_cases " spec:ident " via " cases:ident " with " hyp:ident " on " k:ident : tactic =>
   `(tactic|
     (rw [Active.ordinary $hyp]
      simp only [Vive.Core.Check.resolveOrdinaryOp, List.headD_cons, Active.group $hyp (by simp [sections, moreOps]),
        wordOps, dataOps, byteOps, arrayOps, referenceOps, bufferOps]
-     select_cases $spec via $cases with $hyp on $k
-     all_goals try rw [Active.refused $hyp]))
+     select_cases $spec via $cases on $k
+     all_goals try simp only [Deferred.key_refused (Active.excluded $hyp),
+       Deferred.word_refused (Active.excluded $hyp), malformed_iff]))
 
 macro "opcode_cases " spec:ident " via " cases:ident " on " k:ident : tactic =>
   `(tactic|
@@ -54,9 +52,10 @@ theorem Cases.operands {xs : List String} {goal base : Prop} {next : String → 
   · exact fun apply_ => ⟨fun eq => by subst xs; exact apply_,fun _ _ eq => by subst xs; exact apply_⟩
   · rintro ⟨a,b⟩; cases xs <;> first | exact a rfl | exact b _ _ rfl
 
-macro "form_cases " spec:ident " via " cases:ident " on " ws:ident " as " h:ident : tactic =>
+macro "form_cases " spec:ident " via " cases:ident " in " group:ident " on " ws:ident " as " h:ident : tactic =>
   `(tactic|
-    (rcases ($ws:ident) with _ | ⟨k,t⟩
+    (have domain : [$group] ⊆ sections := by simp [sections,moreOps]
+     rcases ($ws:ident) with _ | ⟨k,t⟩
      · exact False.elim
      opcode_cases $spec via $cases on k
      all_goals repeat' first
@@ -66,6 +65,6 @@ macro "form_cases " spec:ident " via " cases:ident " on " ws:ident " as " h:iden
           case' left => intro eq; subst_vars
           case' right => intro v vs eq; subst_vars)
      all_goals intro $h:ident
-     all_goals apply form_of_operands))
+     all_goals apply form_of_operands domain))
 
 end ViveProofs.CoreSyntax.StorageOp

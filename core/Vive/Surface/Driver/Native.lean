@@ -21,9 +21,15 @@ def executionJson (r : Json) (product : Export.Product) (observation : Json) : J
 def checkProduct (p : Export.Product) : IO Core.Checked := do
   let path : FilePath := "<generated>"
   let root : Source.Module := {file := some path.toString, declarations := p.declarations}
-  if root.imports.isEmpty then return ← IO.ofExcept (Compiler.check [root])
-  let overlay := Std.HashMap.ofList [(path.toString,p.text)]
-  let snapshot ← Source.Snapshot.visit path {} overlay {}
+  unless root.declarations.any (·.words.head? == some "import") do
+    return ← IO.ofExcept (Compiler.check [root])
+  -- Headers belong to the generated unit for import visibility. Keep the
+  -- authored body locations and the already tokenized import paths.
+  let declarations := root.declarations.map fun d => {d with header := {d.header with file := root.file}}
+  let unit : Frame.Pending := {unit := {root with declarations}}
+  let frames := Std.HashMap.ofList [(path.toString,unit)]
+  let overlay := Std.HashMap.ofList [(path.toString,"")]
+  let snapshot ← Source.Snapshot.visit path {frames} overlay {}
   let files := {snapshot.toFiles with texts := snapshot.texts.reverse}
   IO.ofExcept do Compiler.fromFiles (← files.bindFrameImports)
 

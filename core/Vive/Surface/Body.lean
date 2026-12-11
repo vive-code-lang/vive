@@ -35,10 +35,7 @@ private partial def statements (xs : Array Stmt) : Emit Bool := do
         | _ => pure none
       publish s (← valueInto expr dest)
       falls := false
-    | .bind t _ e =>
-      let v ← value e
-      bindResult t v
-      unless (← read).assigned.contains t.text do forwardFacts (← findVar t).name v.operand
+    | .bind t _ e => bindResult t (← value e)
     | .assign t e =>
       let prior ← findVar t
       if prior.immutable then problem t.toSite "S_CONTROL" "count iteration indices cannot be assigned"
@@ -167,7 +164,7 @@ def compileBody (path : String) (types : TypeEnv) (fn : CheckedFunction) (layout
   let c : Context := {
     path, name := fn.decl.name.text, peers := {}, reserved, result := layout.outputs[0]?.getD ""
     assigned, types, fn := some fn, layout, links, providers, procedureNames, ownerOperands
-    hasOwners := !types.resources.isEmpty || !types.ownerTypes.isEmpty || !types.privateCarriers.isEmpty
+    hasOwners := types.hasOwners
     hasHosts := fn.params.any fun (_,t) => t matches .host _ | .hostSlice _
   }
   let (entryChecks,b) ← Pass.finish (compile.run c) {observed := if observe then some {} else none}

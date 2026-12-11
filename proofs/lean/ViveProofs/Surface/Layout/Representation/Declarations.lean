@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Surface.Layout.Representation.Frontend
+import ViveProofs.Surface.Layout.Representation.Metrics
 import ViveProofs.Effects.Link.Directory.Inventory
 
 /-! Every authored record and sum has a nonempty list of fields

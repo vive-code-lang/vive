@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Parser
 import Vive.C.Views.Worker.Variables
 
 /-! Read a conditional transfer into a bounded copy. The

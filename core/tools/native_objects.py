@@ -10,7 +10,7 @@ import tempfile
 import time
 
 from native_build_inputs import (
-    LinkerInputs, compiler_environment, current, linker_environment, read_dependencies, remember, response_inputs, stamp,
+    LinkerInputs, compiler_environment, current, driver_inputs, linker_environment, read_dependencies, remember, stamp,
 )
 
 
@@ -25,7 +25,7 @@ def _build(output, command, dependencies, lookup=stamp, *, cwd=None, stdout=None
     recipe = [str(cwd), executable, argv, environment]
     receipt = output.parent / ".vive" / (output.name + ".build.json")
     started = time.time_ns()
-    responses = response_inputs(argv, cwd)
+    _, responses = driver_inputs(argv, cwd)
     if responses:
         recipe.append(list(map(str, responses)))
     if responses is not None and current(receipt, recipe, lookup=lookup):

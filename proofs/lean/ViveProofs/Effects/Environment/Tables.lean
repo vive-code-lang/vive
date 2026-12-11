@@ -24,11 +24,6 @@ theorem declare (env : TypeEnv) (d : Decl) : (Elaboration.Environment.declare en
   unfold Elaboration.Environment.declare
   split <;> rfl
 
-theorem frame (pass : Elaboration.Environment.admitFrame path env d = .ok out) : out.signatures = env.signatures := by
-  unfold Elaboration.Environment.admitFrame at pass
-  dsimp only at pass
-  repeat' first | (cases Except.ok.inj pass; rfl) | contradiction | obtain ⟨_,_,pass⟩ := bind_ok pass | split at pass
-
 theorem register_unlisted (ok : Elaboration.Environment.register path env d = .ok out) (free : Unlisted n d) :
     out.signatures[n]? = env.signatures[n]? := by
   unfold Elaboration.Environment.register at ok
@@ -69,11 +64,7 @@ private theorem fold {f : α → β → Except String α} {read : α → γ} {xs
 
 theorem prepare_unlisted (ok : Elaboration.Environment.prepare env row = .ok out)
     (clear : ∀ d ∈ row.2.declarations, Unlisted k d) : out.signatures[k]? = env.signatures[k]? := by
-  obtain ⟨path,u⟩ := row
-  obtain ⟨mid,in_,rest⟩ := bind_ok ok
-  have before : mid.signatures = env.signatures := fold (read := TypeEnv.signatures) in_ (fun _ _ _ _ => frame)
-  rw [←before]
-  exact fold (read := fun e : TypeEnv => e.signatures[k]?) rest (fun _ h _ _ pass => register_unlisted pass (clear _ h))
+  exact fold (read := fun e : TypeEnv => e.signatures[k]?) ok (fun _ h _ _ pass => register_unlisted pass (clear _ h))
 
 theorem prepare (ok : Elaboration.Environment.prepare env row = .ok out)
     (clear : ∀ d ∈ row.2.declarations, Free k d) : out.signatures[k]? = env.signatures[k]? :=

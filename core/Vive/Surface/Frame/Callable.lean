@@ -154,9 +154,9 @@ def editorExit (c : Callable) (inputs : List Source.Formal) (ok := true) : Sourc
     let kept := inputs.filterMap fun f => if f.live && !moved.contains f.name then some f.name else none
     ⟨false,kept ++ results⟩
 
-def specialize (c : Callable) (args : List String) : Except String Callable := do
-  unless args.length == c.typeParams.length do throw "wrong number of call type arguments"
-  let typeOf := specializeAnnotation (c.typeParams.zip args)
+def specialize (c : Callable) (args : List String)
+    (name := (c.frame.member.map (·.name)).getD "call") : Except String Callable := do
+  let typeOf := specializeAnnotation (← bindTypeArguments name c.typeParams args)
   let entry ← c.frame.entry.mapM fun
     | .slot f => do pure (Source.Field.slot {f with type := ← f.type.mapM typeOf})
     | other => pure other

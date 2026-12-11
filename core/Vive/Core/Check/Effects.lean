@@ -6,6 +6,8 @@ import Vive.Core.Check.SlotEffects
 namespace Vive.Core
 open Check
 
+attribute [local simp] requireExclusive requireFresh requireAvailable
+
 /-- While a scoped value keeps a view slot live, the checker admits no edge
     that drops the slot, moves it in either direction, or opens a new slice into it. -/
 theorem Check.held_view_excludes_transfer (p : Program) (d : Proc) (s : Array SlotState)

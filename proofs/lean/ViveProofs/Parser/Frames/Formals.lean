@@ -8,7 +8,6 @@ namespace ViveProofs.Parser.Frames
 open Vive.Source (SlotMode)
 open Vive.Surface (Cursor)
 open Vive.Surface.Frame (formalWords readFormals formalSlots formalMode?)
-open Declarations (Parens parens_iff)
 
 def Marked (s : Cursor) (mode : SlotMode) :=
   CoreSyntax.Header.Marker (token s).text mode ∧ (token s 1).text ∉ ["?",":",",",")"]

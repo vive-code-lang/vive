@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Header
+import Vive.Surface.Frame.Family.Cells
 import ViveProofs.Parser.Cursor
 
 /-! Nonempty lists in the family header. Each item is followed by

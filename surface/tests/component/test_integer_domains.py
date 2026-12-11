@@ -4,6 +4,13 @@ from surface.tests.native import Diagnostic, check, export
 
 
 class IntegerDomains(unittest.TestCase):
+    def test_one_integer_declares_a_singleton(self):
+        source = "module sentinel; pub domain Missing = -1; pub miss()->Missing { return -1; }"
+        self.assertEqual(check(source).api("miss")["domains"], {"Missing": [-1, -1]})
+        with self.assertRaises(Diagnostic) as error:
+            check(source.replace("return -1", "return 0"))
+        self.assertEqual(error.exception.code, "S_CONSTANT")
+
     def test_checked_conversion_keeps_the_same_api_and_core(self):
         source = """module bounds;
 pub domain Offset = i16;

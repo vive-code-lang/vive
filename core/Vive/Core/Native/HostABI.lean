@@ -1,3 +1,4 @@
+import Vive.Analysis.Membership
 import Vive.Core.HostEntry
 import Vive.C.Word
 import Vive.Core.Requirements.Structural
@@ -99,6 +100,21 @@ private def definition (entry : Proc) (embedded : Bool) (signature : String) : S
   -- A separately linked worker owns dispatch in its own translation unit.
   if embedded || (entry.nativeLeaf matches some (.linked _)) then signature else specialize signature
 
+/-- Admission and storage shared by an entry and its prepared companions. -/
+structure FrameOptions where
+  protectCancellation : Bool
+  invalidInputs : List String := []
+  reborrow : List Nat := []
+  sharedFrame : Bool := false
+  storageDeclared : Bool := false
+
+structure WrapperOptions extends FrameOptions where
+  form : Form := .ordinary
+  embedded : Bool := false
+  byValue : Bool := false
+  workspace : Bool := false
+  cleanupFP : Bool := false
+
 structure Wrapper extends Interface where
   code : String
   typeExtents : List TypeExtent := []
@@ -106,10 +122,12 @@ structure Wrapper extends Interface where
   inlineBorrowed : String := ""
   snapshots : List Ty := []
 
-def bankFrame (n : Nat) : List String × String :=
+/-- Bank setup and its optional leading argument must agree on every entry. -/
+def bankFrame (banked : Bool) (n : Nat) : List String × List String :=
+  if !banked then ([],[]) else
   let banks := if n == 0 then "NULL" else "(struct vive_row *[]){" ++
     String.intercalate ", " ((List.range n).map fun i => s!"&rows[{i}]") ++ "}"
-  ([s!"  struct vive_row rows[{max 1 n}];",s!"  vive_init(rows, {n});"], banks)
+  ([s!"  struct vive_row rows[{max 1 n}];",s!"  vive_init(rows, {n});"], [banks])
 
 private def acquisition (banked workspace : Bool) : String × List String :=
   let acquire := if workspace then "vv_workspace_snapshot(&x0, workspace, data, count)" else "vv_owner_from(&x0, data, count)"
@@ -138,9 +156,11 @@ def copiedFinish (call : String) (protect mayFault banked workspace : Bool) (dis
 /-- The copied-owner ABI lends a private word buffer to the procedure and
     publishes its word only on success. Either ordinary exit returns custody. -/
 def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : String)
-    (protect mayFault ieee embedded byValue workspace : Bool) (frames : Frames) : Result Wrapper := do
+    (options : WrapperOptions) (mayFault ieee : Bool) (frames : Frames) : Result Wrapper := do
+  let workspace := options.workspace
+  let embedded := options.embedded
   let banked := frames.banked entry.name
-  if byValue then throw "copied-buffer exports publish one word through a result pointer"
+  if options.byValue then throw "copied-buffer exports publish one word through a result pointer"
   entry.checkHostEntry (entry.args.take 2)
   let owner :: result :: scratch := entry.args | throw "buffer export needs an owner and a vacant word result"
   unless entry.params.isEmpty && owner.live && owner.ty == .owner && !result.live && result.ty == .word &&
@@ -149,14 +169,11 @@ def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : String)
     unless entry.liveOnExit ok owner && entry.liveOnExit ok result && scratch.all (!entry.liveOnExit ok ·) do
       throw "both exits of a buffer export must return its owner and result with vacant scratch"
   let args := entry.args.zipIdx
-  let (bankInit, bankArgs) := if banked then
-      let (init, banks) := bankFrame args.length
-      (init, [banks])
-    else ([], [])
+  let (bankInit, bankArgs) := bankFrame banked args.length
   let actuals := bankArgs ++ args.map (fun (_,i) => s!"&x{i}")
   let invoke := target ++ "(" ++ String.intercalate ", " actuals ++ ")"
   let dispose := if banked then frames.dispose entry.name "rows" 0 args.length else []
-  let finish := copiedFinish invoke protect mayFault banked workspace dispose
+  let finish := copiedFinish invoke options.protectCancellation mayFault banked workspace dispose
   let lines := ["  if (!result || (count && !data)) return false;"] ++
     (if ieee then ["  if (!vv_ieee_admitted()) return false;"] else []) ++ bankInit ++
     args.map (fun (s,i) => "  " ++ layout.ctype s.ty ++ s!" x{i};")
@@ -177,19 +194,24 @@ def checkSymbol (symbol : String) (runtimeLinked : Bool) : Result Unit := do
       "branch", "cancel", "ack", "delivered", "channel_io_ok", "config", "report_rows", "report"]
     if runtime.contains (symbol.drop 5) then throw s!"export symbol '{symbol}' is reserved by the native runtime"
 
+/-- All host entries place the bank before the worker's formal parameters.
+    The checked input plan determines which arguments travel by value. -/
+@[inline] def workerInvocation (m : Module) (name : String) (bankArgs : List String)
+    (formals : List α) (index : α → Nat) (actual : α → Bool → String) : String :=
+  let slots := Analysis.withMembers formals.length (m.inputs.getD name []) fun byValue =>
+    formals.map fun a => actual a (byValue (index a))
+  m.symbol name ++ "(" ++ String.intercalate ", " (bankArgs ++ slots) ++ ")"
+
 def workerCall (m : Module) (name : String) (formals : List (Slot × Nat))
-    (banks : String) (prepared := false) (loans : Std.HashSet String := {}) : String :=
-  let values := Std.HashSet.ofList (m.inputs.getD name [])
-  let slots := formals.map fun (s, i) =>
-    if isState s.ty then stateArgument s.ty i (values.contains i)
-    else if (Snapshot.type? m.layout s).isSome then Snapshot.argument i s (values.contains i)
+    (bankArgs : List String) (prepared := false) (loans : Std.HashSet String := {}) : String :=
+  workerInvocation m name bankArgs formals Prod.snd fun (s, i) byValue =>
+    if isState s.ty then stateArgument s.ty i byValue
+    else if (Snapshot.type? m.layout s).isSome then Snapshot.argument i s byValue
     else
       let arg := s!"x{i}"
       let bound := prepared && s.live && hasDescriptor s.ty && !loans.contains arg
       let place := if bound then "frame->" ++ arg else arg
-      if Object.edited s || values.contains i then place else "&" ++ place
-  let args := (if m.frames.banked name then [banks] else []) ++ slots
-  m.symbol name ++ "(" ++ String.intercalate ", " args ++ ")"
+      if Object.edited s || byValue then place else "&" ++ place
 
 /-- Admission precedes every handoff. A taken carrier lends its storage
     to the worker and recovers its disposer only on a live return. -/
@@ -214,86 +236,103 @@ def frameBinding (m : Module) (entry : Proc) (part := BoundPart.whole) : StateBi
   let status := if fault && !retire.isEmpty then ["  int state_status;"] else []
   { prepare := status ++ state.prepare ++ save, take, retire }
 
-/-- Emit the host checks and publish the results after a successful call. -/
-def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
-    (protectCancellation embedded byValue : Bool) (workspace := false)
-    (invalidInputs : List String := []) (form : Form := .ordinary) (reborrow : List Nat := [])
-    (sharedFrame storageDeclared := false) (cleanupFP := false) : Result Wrapper := do
-  let layout := module.layout
-  let target := module.symbol proc.decl.name
-  let mayFault := module.faulty.contains proc.decl.name
-  let banked := module.frames.banked proc.decl.name
-  let entry := proc.decl
-  checkEdits module proc
-  checkSymbol symbol (banked || entry.args.head?.any fun s => s.live && s.ty == .owner)
-  if entry.args.head?.any (fun s => s.live && s.ty == .owner) then
-    if workspace && (mayFault || !OwnerHeaders.fixed proc 0) then
-      throw "workspace input requires a stable owner header and ordinary exits"
-    return ← copiedBuffer layout entry symbol target protectCancellation mayFault module.entryFP embedded byValue workspace module.frames
-  if workspace then throw "workspace export requires a copied owner input"
-  let outputs ← entry.hostSuccessResults true
+private structure Activation where
+  prepare : List String
+  locals : List String
+  finish : String
+
+/-- A forwarding entry checks its frame without invoking a worker. The
+    direct entry and its inline projection share this setup and publication. -/
+private def activation (module : Module) (entry : Proc) (options : WrapperOptions)
+    (publication : Publication) (host : Arguments) (state : StateBinding) : Activation :=
+  let banked := module.frames.banked entry.name
+  let mayFault := module.faulty.contains entry.name
   let args := entry.args.zipIdx
-  let publication := Publication.ofSlots symbol byValue outputs
-  let host ← Arguments.prepare module.graph layout entry publication form reborrow
-  let snapshotStates := host.snapshotStates layout
-  let descriptors := host.descriptors layout false
-  let (bankInit,banks) := bankFrame args.length
-  -- Dispatch validates the frame. Execution masks cancellation through publication.
-  let dispatch := form == .bound .dispatch
-  let execute := form == .bound .execute
-  let part := if dispatch || sharedFrame then BoundPart.dispatch else if execute then .execute else .whole
-  let invocation := workerCall module entry.name args banks form.prepared host.loans
-  let state := frameBinding module entry part
+  let (bankInit,bankArgs) := bankFrame banked entry.args.length
+  let invocation := workerCall module entry.name args bankArgs options.form.prepared host.loans
   let status := Publication.Status.of mayFault (!state.retire.isEmpty)
-  let locals := args.flatMap fun (s,i) => Snapshot.localArg layout host.owned s i
-  let ret := publication.resultType.getD "bool"
-  let results := publication.pointers.map (·.name)
-  let minimum := if module.fixedReads then LoadRuns.entryMinimum? proc else none
-  let site := if form == .site then some (CallSite.plan host.owned host.views results (minimum.map (·.source))) else none
-  let symbolName := if form == .site then "vv_site_" ++ symbol else symbol
-  let abi := host.parameters ++ host.destinations
-  let params := if site.isSome then Parameter.pointer ("struct " ++ CallSite.name symbol ++ " *") "site" :: abi else abi
-  let api : Prototype := ⟨symbolName, ret, params⟩
-  let signature := api.declare embedded
-  let typeDecl := if byValue then
-    resultType symbol (publication.fields.map fun l => "  " ++ layout.ctype l.carrier ++ " " ++ l.name ++ ";")
-    else ""
-  let failure := publication.decline
-  let dispose := if banked then module.frames.dispose entry.name "rows" 0 args.length else []
+  let locals := args.flatMap fun (s,i) => Snapshot.localArg module.layout host.owned s i
+  let dispose := if banked then module.frames.dispose entry.name "rows" 0 entry.args.length else []
   -- A disposer has no caller to handle a preflight refusal. Run it in
   -- the required mode and restore controls before reenabling cancellation.
-  let enter := if cleanupFP then
+  let enter := if options.cleanupFP then
       ["  vv_ieee_control prior_fp = vv_ieee_save();"] ++
       (if module.entryFP then ["  vv_ieee_restore(vv_ieee_defaults(prior_fp));"] else []) ++ state.take
     else state.take
   let retire := state.retire ++ dispose
-  let leave := if cleanupFP then retire ++ ["  vv_ieee_restore(prior_fp);"] else retire
-  let finish := publication.finish status invocation protectCancellation banked leave enter
+  let leave := if options.cleanupFP then retire ++ ["  vv_ieee_restore(prior_fp);"] else retire
+  let finish := publication.finish status invocation options.protectCancellation banked leave enter
+  let binding := state.prepare ++ bankInit
+  ⟨binding,locals,finish⟩
+
+/-- Emit the host checks and publish the results after a successful call. -/
+def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
+    (options : WrapperOptions) : Result Wrapper := do
+  let {toFrameOptions, form, embedded, byValue, workspace, cleanupFP} := options
+  let {protectCancellation, invalidInputs, reborrow, sharedFrame, storageDeclared} := toFrameOptions
+  let layout := module.layout
+  let entry := proc.decl
+  let copied := entry.args.head?.any fun s => s.live && s.ty == .owner
+  checkEdits module proc
+  checkSymbol symbol (module.frames.banked entry.name || copied)
+  if copied then
+    let target := module.symbol entry.name
+    let mayFault := module.faulty.contains entry.name
+    if workspace && (mayFault || !OwnerHeaders.fixed proc 0) then
+      throw "workspace input requires a stable owner header and ordinary exits"
+    return ← copiedBuffer layout entry symbol target options mayFault module.entryFP module.frames
+  if workspace then throw "workspace export requires a copied owner input"
+  let outputs ← entry.hostSuccessResults true
+  let publication := Publication.ofSlots symbol byValue outputs
+  let host ← Arguments.prepare module.graph layout entry publication form reborrow
+  let snapshotStates := host.snapshotStates layout
+
+  -- Dispatch validates the frame. Execution masks cancellation through publication.
+  let dispatch := form == .bound .dispatch
+  let execute := form == .bound .execute
+  let part := if dispatch || sharedFrame then BoundPart.dispatch else if execute then .execute else .whole
+  let state := frameBinding module entry part
+  let invoke := fun (_ : Unit) => activation module entry options publication host state
+  let results := publication.pointers.map (·.name)
+  let minimum := if module.fixedReads then LoadRuns.entryMinimum? proc else none
+  let abi := host.parameters ++ host.destinations
+  let failure := publication.decline
   let values := (invalidInputs.map fun test => "  if (" ++ test ++ ") return " ++ failure ++ ";") ++
     (if module.entryFP && !cleanupFP then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else [])
-  let binding := state.prepare ++ (if banked then bankInit else [])
   let frame := fun (_ : Unit) =>
     let slots := entry.args.toArray
     BoundFrame.ofParams symbol abi (fun i => layout.ctype slots[i]!.ty) host.loans
   if form.prepared then
     let b := frame ()
-    let ranges := bindRanges layout host.owned host.views results module.fixedReads minimum b.sameAddresses
-    let prepare := ranges ++ descriptors ++ b.save ++
-      ["  frame->owner = (uintptr_t)frame;", "  return true;"]
-    let bind := b.bindSignature ++ " {\n" ++ String.intercalate "\n" prepare ++ "\n}\n"
-    let current := host.descriptors layout true
+    let bind := if execute then "" else
+      let ranges := bindRanges layout host.owned host.views results module.fixedReads minimum b.sameAddresses
+      let prepare := ranges ++ host.descriptors layout false ++ b.save ++
+        ["  frame->owner = (uintptr_t)frame;", "  return true;"]
+      b.bindSignature ++ " {\n" ++ String.intercalate "\n" prepare ++ "\n}\n"
     let admit := values ++ host.refinements
     let code := if dispatch then
         let run := b.live ++ b.load host.dispatchInputs.contains ++ admit ++ state.prepare
         snapshotStates ++ (if sharedFrame then "" else b.declaration storageDeclared) ++ bind ++ b.runSignature ++
           " {\n" ++ String.intercalate "\n" run ++ "\n" ++ b.forward
       else
+        let active := invoke ()
+        let current := host.descriptors layout true
         let head := if execute then definition entry false b.executeSignature
                     else bind ++ definition entry false b.runSignature
-        let run := (if execute then b.load else b.live ++ b.load ++ admit) ++ current ++ binding ++ locals
-        snapshotStates ++ b.declareStorage storageDeclared ++ head ++ " {\n" ++ String.intercalate "\n" run ++ "\n" ++ finish
+        let run := (if execute then b.load else b.live ++ b.load ++ admit) ++ current ++ active.prepare ++ active.locals
+        snapshotStates ++ b.declareStorage storageDeclared ++ head ++ " {\n" ++ String.intercalate "\n" run ++ "\n" ++ active.finish
     return {code, snapshots := host.snapshots, signature := if execute then b.executeSignature else b.runSignature,
             typedHeader := if execute then none else some (b.header protectCancellation), emitHeader := !execute}
+  let ret := publication.resultType.getD "bool"
+  let site := if form == .site then some (CallSite.plan host.owned host.views results (minimum.map (·.source))) else none
+  let symbolName := if form == .site then "vv_site_" ++ symbol else symbol
+  let params := if site.isSome then Parameter.pointer ("struct " ++ CallSite.name symbol ++ " *") "site" :: abi else abi
+  let api : Prototype := ⟨symbolName, ret, params⟩
+  let signature := api.declare embedded
+  let typeDecl := if byValue then
+    resultType symbol (publication.fields.map fun l => "  " ++ layout.ctype l.carrier ++ " " ++ l.name ++ ";")
+    else ""
+  let descriptors := host.descriptors layout false
   let ranges := match site with
     | none => guardHostRanges layout host.owned host.views results (publication.lanes.all (·.carrier == .word))
         module.fixedReads minimum failure
@@ -310,16 +349,24 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
       let test := if e.whenTrue then test else "!(" ++ test ++ ")"
       s!"  if ({test}) return true;"
     else []
-  let run := fun start ranges =>
-    start ++ String.intercalate "\n" (admit ranges ++ early ++ binding ++ descriptors ++ locals) ++ "\n" ++ finish
+  let run := fun (active : Activation) start ranges =>
+    start ++ String.intercalate "\n" (admit ranges ++ early ++ active.prepare ++ descriptors ++ active.locals) ++ "\n" ++ active.finish
   let data := site.elim "" fun p => p.storage symbol ++ "\n"
   let head := data ++ typeDecl ++ definition entry embedded signature ++ " {\n"
-  let code := if sharedFrame then
+  let project := form == .ordinary && !byValue && !outputs.isEmpty &&
+    outputs.all (fun (s,_) => s.ty.isLoan || layout.isPublicObject s.ty)
+  let projectionRanges := if embedded && project then
+    some (guardHostRanges layout host.owned host.views [] false module.fixedReads minimum failure)
+    else none
+  let (code,localRun) := if sharedFrame then
       let b := frame ()
       let decl := if form == .ordinary then b.declaration storageDeclared else ""
-      snapshotStates ++ decl ++ head ++
+      let forward := snapshotStates ++ decl ++ head ++
         String.intercalate "\n" (admit ranges ++ state.prepare ++ descriptors ++ b.temporary) ++ "\n" ++ b.forward
-    else run (snapshotStates ++ head) ranges
+      (forward, projectionRanges.map fun rs => run (invoke ()) "" rs)
+    else
+      let active := invoke ()
+      (run active (snapshotStates ++ head) ranges, projectionRanges.map (run active ""))
   let (typedHeader,typeExtents) := Id.run do
     if let some p := site then return (some (p.header symbol signature protectCancellation),[])
     unless byValue || host.needsHostTypes || !host.objects.isEmpty do return (none,[])
@@ -337,11 +384,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let emitHeader := !embedded && (typedHeader.isSome || adapts)
   let adapter := if adapts then borrowed symbol ret abi embedded form
     else if form == .ordinary then borrowedName symbol embedded else ""
-  let adapter := if form == .ordinary && !byValue && !outputs.isEmpty &&
-      outputs.all (fun (s,_) => s.ty.isLoan || layout.isPublicObject s.ty) then
-    let localRun := if embedded then
-      some (run "" (guardHostRanges layout host.owned host.views [] false module.fixedReads minimum failure))
-      else none
+  let adapter := if project then
     let widths := host.inputs.map fun arg => match arg with
       | .object _ ty => floatWidth ty
       | _ => 0
@@ -357,15 +400,13 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
 /-- A companion shares the standard admission, invocation and publication
     rules. Only flat address ranges can be reused across calls. -/
 def companion (form : Form) (m : Module) (proc : CheckedProc) (symbol : String)
-    (protectCancellation : Bool) (invalidInputs : List String) (reborrow : List Nat := [])
-    (sharedFrame storageDeclared := false) : Result (String × String) := do
+    (options : FrameOptions) : Result (String × String) := do
   if proc.decl.args.any (fun s => (s.ty matches .owner | .host _) ||
       (form == .site && s.ty == .slice .bytes)) then
     let reason := if form == .site then "a call site requires flat borrowed inputs"
       else "a bound call cannot retain a copied owner or host view"
     throw s!"{symbol}: {reason}"
-  let w ← exportWrapper m proc symbol protectCancellation false false
-    (invalidInputs := invalidInputs) (form := form) (reborrow := reborrow) (sharedFrame := sharedFrame) (storageDeclared := storageDeclared)
+  let w ← exportWrapper m proc symbol {toFrameOptions := options, form}
   return (w.code, w.publicHeader)
 
 end Vive.Core.Native.HostABI

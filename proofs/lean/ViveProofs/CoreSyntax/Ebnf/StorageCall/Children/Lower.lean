@@ -29,7 +29,7 @@ private theorem mapped {scope : ProcedureScope} {d : Proc} {line : Line} {r : Re
       · simp only [if_neg own,lowerLine.get]
         cases spans.find? (·.name == parent) <;> rfl
   all_goals
-    cases id_ : ids.lookup callee.name with
+    cases id_ : ids[callee.name]? with
     | none => rfl
     | some worker =>
       simp only [Option.bind_some]

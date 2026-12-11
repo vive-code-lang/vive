@@ -1,100 +1,98 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.Build
 import Vive.Analysis.Flow.Solver
+import Vive.Core.Optimize.Borrows.Projection
 import Vive.Core.Optimize.CallIndex
 import Vive.Core.Optimize.Loops.Info
 
 namespace Vive.Core.Borrows
 
-/-- The original object, or a path into it. Equal contents in another home
-    never make it a substitute for this address. -/
-structure Location where
-  base : Nat
-  path : PlacePath := {}
-  deriving BEq, Inhabited, Repr
-
 private abbrev Facts := List (Nat × Location)
 
 private def meet (a b : Facts) : Facts := a.filter fun (i,loc) => b.lookup i == some loc
 
-private def written (op : Op) : List Nat :=
-  op.foldOperands [] (fun xs role i => match role with
+/-- A bank cleanup also invalidates places outside the explicit operands. -/
+private def writes? (kept : InputPlan) : Op → Option (List Nat)
+  | .bank .cleanup => none
+  | .call name _ args _ => some (kept.writes name args)
+  | op => some <| op.foldOperands [] (fun xs role i => match role with
     | .write | .update | .take | .clear => i :: xs
     | _ => xs) (fun xs _ => xs)
 
-private structure Transfer where
-  writes : List Nat := []
-  /-- A field projection extends its parent's path when the parent is known. -/
-  borrow : Option (Nat × Location) := none
-  clearAll : Bool := false
+private inductive Transfer where
+  | forget (writes : List Nat)
+  | borrow (dst : Nat) (loc : Location)
+  | clear
   deriving Inhabited
 
-private def transfer (kept : InputPlan) (op : Op) : Transfer := match op with
-  | .borrow dst src path => ⟨[dst],some (dst,⟨src,path⟩),false⟩
-  | .call name _ args _ => {writes := kept.writes name args}
-  | .bank .cleanup => {clearAll := true}
-  | _ => {writes := written op}
+private def Transfer.ofWrites (tracked : Array Bool) : Option (List Nat) → Transfer
+  | none => .clear
+  | some ids => .forget (ids.filter (tracked[·]!))
+
+private def transfer (kept : InputPlan) (tracked : Array Bool) : Instr → Transfer
+  | .step (.borrow dst src path) .. => .borrow dst ⟨src,path⟩
+  | .step op .. => Transfer.ofWrites tracked (writes? kept op)
+  | _ => .forget []
 
 private def retained (writes : List Nat) (facts : Facts) :=
   facts.filter fun (i,loc) => !writes.contains i && !writes.contains loc.base
 
-/-- Wide releases and calls can invalidate many outstanding places. -/
-private def indexed (writes : List Nat) (facts : Facts) :=
-  if (writes.drop 3).isEmpty || (facts.drop 3).isEmpty then retained writes facts else
-    let slots := Std.HashSet.ofList writes
-    facts.filter fun (i,loc) => !slots.contains i && !slots.contains loc.base
+/-- A single write compares homes directly. Index wide calls and releases. -/
+private def indexed (writes : List Nat) (facts : Facts) : Facts := match writes with
+  | [] => facts
+  | [slot] => facts.filter fun (i,loc) => i != slot && loc.base != slot
+  | _ =>
+    if (writes.drop 3).isEmpty || (facts.drop 3).isEmpty then retained writes facts else
+      let slots := Std.HashSet.ofList writes
+      facts.filter fun (i,loc) => !slots.contains i && !slots.contains loc.base
 
 @[csimp] private theorem retained_eq : retained = indexed := by
   funext writes facts
   unfold indexed
   split
-  · rfl
-  · simp only [retained, Std.HashSet.contains_ofList]
+  · simp [retained]
+  · unfold retained
+    congr 1
+    funext ⟨i,loc⟩
+    apply Bool.eq_iff_iff.mpr
+    simp
+  · split
+    · rfl
+    · simp only [retained, Std.HashSet.contains_ofList]
 
-private def Transfer.apply (t : Transfer) (facts : Facts) : Facts := Id.run do
-  if t.clearAll then return []
-  let out := if t.writes.isEmpty then facts else retained t.writes facts
-  let some (dst,loc) := t.borrow | return out
-  if loc.path.indirect then
-    if let some parent := facts.lookup loc.base then
-      return (dst,{parent with path := parent.path.extend loc.path.fieldsRev}) :: out
-  return (dst,loc) :: out
+private def Transfer.apply (t : Transfer) (facts : Facts) : Facts :=
+  match t with
+  | .clear => []
+  | .forget writes => retained writes facts
+  | .borrow dst loc =>
+    let parent := if loc.path.indirect then facts.lookup loc.base else none
+    let loc := parent.elim loc (·.extend loc.path.fieldsRev)
+    (dst,loc) :: retained [dst] facts
 
-/-- Intersect exact places on incoming edges. An ordinary call can replace
-    actuals on either exit. A failed window preflight made no call. -/
+/-- An ordinary call can replace actuals on either exit. A failed
+    window preflight made no call. -/
+private def Transfer.send (t : Transfer) (before : Facts) (call : Bool)
+    (edges : List (Nat × SSA.Exit)) : List (Nat × Facts) :=
+  let after := t.apply before
+  edges.map fun (dst,exit) => (dst, if exit == .success || (call && exit == .refusal) then after else before)
+
 private def origins (p : CheckedProc) (kept : InputPlan) : Option (Array (Option Facts)) := do
   guard <| p.code.any fun i => i matches .step (.borrow ..) ..
-  let transfers := p.code.map fun i => match i with
-    | .step op .. => transfer kept op
-    | _ => {}
+  -- Every place fact names a loan and a base from a borrow. Ordinary
+  -- scalar assignments to unrelated slots preserve all such facts.
+  let tracked := p.code.foldl (init := Array.replicate p.graph.fixedInputs.size false) fun slots ins =>
+    match ins with
+    | .step (.borrow dst src _) .. => (slots.set! dst true).set! src true
+    | _ => slots
+  let transfers := p.code.map (transfer kept tracked)
   Vive.Analysis.forward p.code.size [] meet fun pc before =>
     let ins := p.code[pc]!
-    let after := transfers[pc]!.apply before
-    (SSA.successors ins).map fun (dst,exit) => (dst, match exit,ins with
-      | .preflight,_ => before
-      | .refusal,.step (.call ..) .. => after
-      | .refusal,_ => before
-      | _,_ => after)
+    transfers[pc]!.send before (ins matches .step (.call ..) ..) (SSA.successors ins)
 
 private def whole (facts : Facts) (loan : Nat) : Option Nat := do
   let loc ← facts.lookup loan
   guard (!loc.path.indirect && loc.path.fieldsRev.isEmpty)
   return loc.base
-
-/-- Observations that can read through a shared loan of the entire storage object. -/
-def observeStorage (resolve : Nat → Option Nat) : Op → Option Op
-  | .len d r => return .len d (← resolve r)
-  | .load d r i => return .load d (← resolve r) i
-  | .capacity d r => return .capacity d (← resolve r)
-  | .slen d r => return .slen d (← resolve r)
-  | .scap d r => return .scap d (← resolve r)
-  | .sfind d r i n => return .sfind d (← resolve r) i n
-  | .smask d r i => return .smask d (← resolve r) i
-  | .shas r i => return .shas (← resolve r) i
-  | .borrowCell d r i => return .borrowCell d (← resolve r) i
-  | .openSpan d r i n => return .openSpan d (← resolve r) i n
-  | .openSlice d r i n => return .openSlice d (← resolve r) i n
-  | _ => none
 
 private def observation (slots : Array Slot) (facts : Facts) : Op → Option Op
   | .borrow dst loan ⟨true,fields⟩ => do
@@ -158,23 +156,24 @@ private def liveAddresses (p : CheckedProc) (body : Array Instr) (refs : Array B
         todo := parent :: todo
   return live
 
-/-- No reference can leave the call, and no effect can distinguish the
-    address of a copied value from that of its immutable source. -/
-private def observer? (p : CheckedProc) (slots : Array Slot) (summary : String → CallSummary)
-    (op : Op) : Option CallSummary := do
-  let .call name _ args [] := op | none
+/-- Restrict the call to scalars and shared reference inputs so that
+    no reference can leave it. -/
+private def sharedSummary? (p : CheckedProc) (slots : Array Slot) (summary : String → CallSummary)
+    (name : String) (args : List Nat) : Option CallSummary := do
   let formals ← p.graph.calls[name]?
   for i in args, f in formals do
     guard (f.sharedReference || slots[i]!.ty.isScalar)
-  let s := summary name
-  guard (s.readOnly || (s.indexedReads?.isSome && s.readOnlyForShared))
-  return s
+  return summary name
 
-private inductive UseAtCall where
-  | unused
-  | once (start pc : Nat)
-  | repeated
-  deriving Inhabited
+private structure UseAtCall where
+  first : Nat
+  pc : Nat
+  formal : Nat
+  effects : Thunk (Option CallSummary)
+
+private def UseAtCall.permits (use : UseAtCall) (immutable : Bool) : Bool :=
+  use.effects.get.any fun s =>
+    (immutable && s.readOnly) || (s.readOnlyForShared && s.indexedReads?.any (·.contains use.formal))
 
 /-- Redirect a private snapshot to its source place when every observer sees
     the value at the original read. A shared incoming reference is immutable
@@ -195,22 +194,24 @@ private def borrowedSnapshots (p : CheckedProc) (slots : Array Slot)
   if loans.isEmpty then return {}
   let mut uses := Array.replicate slots.size 0
   let mut sources : Std.HashMap Nat (Nat × Location) := {}
-  let mut runs := Array.replicate slots.size UseAtCall.unused
+  let mut calls := Array.replicate slots.size ([] : List UseAtCall)
   let mut start := 0
   for s in slots do
     if let some (parent,_) := s.placeHome then uses := uses.modify parent (· + 1)
   for h : pc in [:p.code.size] do
     let .step op .. := p.code[pc] | continue
-    let observer := observer? p slots summary op
-    if let some s := observer then
-      if let .call _ _ args _ := op then
-        -- An actual bound to a field can overwrite its enclosing value.
-        let first := if args.any (fun i => slots[i]!.placeHome.isSome) then pc else max start p.graph.heads[pc]!
-        for i in args, pos in [:args.length] do
-          if slots[i]!.ty.isLoan then
-            let indexed := (s.indexedReads?.getD 0).contains pos
-            if !indexed && !s.readOnly then uses := uses.modify i (· + 1)
-            runs := runs.modify i fun | .unused => .once (if indexed then first else pc) pc | _ => .repeated
+    if let .call name _ args [] := op then
+      -- An actual bound to a field can overwrite its enclosing value.
+      let first := if args.any (fun i => slots[i]!.placeHome.isSome) then pc else max start p.graph.heads[pc]!
+      -- Demand the callee's effects only for otherwise eligible snapshots.
+      let effects := Thunk.mk fun _ => sharedSummary? p slots summary name args
+      for i in args, formal in [:args.length] do
+        if slots[i]!.ty.isLoan then
+          calls := calls.modify i (⟨first,pc,formal,effects⟩ :: ·)
+        else
+          uses := uses.modify i (· + 1)
+      start := pc + 1
+      continue
     let mut dst? := none
     match op with
     | .scalar dst (.project src path) =>
@@ -226,10 +227,7 @@ private def borrowedSnapshots (p : CheckedProc) (slots : Array Slot)
     if op matches .endLoans .. then continue
     if let .drop i := op then
       if slots[i]!.ty.isLoan then continue
-    uses := op.foldOperands uses
-      (fun counts role i =>
-        if observer.isSome && role == .actual && slots[i]!.ty.isLoan then counts
-        else counts.modify i (· + 1))
+    uses := op.foldOperands uses (fun counts _ i => counts.modify i (· + 1))
       (fun counts arg => match arg with | .reg i => counts.modify i (· + 1) | .lit .. => counts)
   let mut found := {}
   for (src,dst,atLoan) in loans do
@@ -239,9 +237,10 @@ private def borrowedSnapshots (p : CheckedProc) (slots : Array Slot)
       let some (atCopy,origin) := sources[src]? | continue
       let immutable := origin.path.indirect && origin.base < n && slots[origin.base]!.sharedReferenceInput
       unless immutable do
-        let .once first atCall := runs[dst]! | continue
-        unless aggregate src && first ≤ atCopy && atCopy < atLoan && atLoan < atCall do continue
-      found := found.insert src origin
+        let [use] := calls[dst]! | continue
+        unless aggregate src && use.first ≤ atCopy && atCopy < atLoan && atLoan < use.pc do continue
+      if calls[dst]!.all (·.permits immutable) then
+        found := found.insert src origin
   return found
 
 /-- A single producer of a vacant local supplies its value wherever the
@@ -258,13 +257,13 @@ private def capturedFields (p : CheckedProc) (kept : InputPlan) (stable : Nat �
   let mut copies := #[]
   for h : pc in [:p.code.size] do
     let .step (.scalar dst (.project root path)) .. := p.code[pc] | continue
-    unless root < args && stable root do continue
+    if root ≥ args then continue
     let input := if path.indirect then slots.get[root]!.sharedReferenceInput else p.graph.fixedInputs[root]!
     unless input && slots.get[dst]!.ty == .word do continue
     let key := (root,path.indirect,path.fieldsRev)
     if let some (start,home) := seen[key]? then
       if p.occupiedAt pc home then
-        if pc - start > budget then continue
+        if pc - start > budget || !stable root then continue
         let loops := info.get
         let some region := loops.directOwners[pc]?.bind (loops.regions[·]?) | continue
         if region.contains start then continue
@@ -277,9 +276,8 @@ private def capturedFields (p : CheckedProc) (kept : InputPlan) (stable : Nat �
   let mut writes := Array.replicate slots.get.size 0
   for ins in p.code do
     let .step op .. := ins | continue
-    let t := transfer kept op
-    if t.clearAll then return #[]
-    for i in t.writes do writes := writes.modify i (· + 1)
+    let some changed := writes? kept op | return #[]
+    for i in changed do writes := writes.modify i (· + 1)
   return copies.filter fun (_,i) => writes[i]! == 1
 
 def lower (p : CheckedProc) (kept : InputPlan) (summary : String → CallSummary)
@@ -292,7 +290,7 @@ def lower (p : CheckedProc) (kept : InputPlan) (summary : String → CallSummary
   let mut changed := !fields.isEmpty
   let some states := origins p kept
     | return if changed then p.withCode code (kept.getD · []) else p
-  let slots := p.decl.slots.toArray
+  let slots := p.decl.indexedSlots.get
   let snapshots := borrowedSnapshots p slots summary
   for h : pc in [:p.code.size] do
     let .step op yes no := p.code[pc] | continue

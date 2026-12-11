@@ -2,6 +2,7 @@
 import Vive.InputArity
 import Vive.Source.Signature
 import Vive.Source.Targets
+import Vive.Source.PathLiteral
 import Vive.Identifier.Fresh
 import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Export.Retained
@@ -28,9 +29,8 @@ structure Input where
   preamble : Array Declaration := #[]
   /-- All public provider symbols participate in explicit export-name checks. -/
   reserved : Std.HashSet String := {}
-  /-- Provider names visible in the emitted unit constrain private helper naming. -/
+  /-- Public procedures of providers actually imported into the emitted unit. -/
   imported : Std.HashSet String := {}
-  hostSchemas : Bool := false
   authored : Option (Std.HashSet String) := none
   calls : CallPlan.Calls := {}
   entryChecks : Std.HashMap String Std.Range := {}
@@ -67,7 +67,9 @@ private def renderWords (result? : Option String) (words : List String) : String
   String.intercalate " " words
 
 private def renderHeader (name : Option String) (d : Declaration) : String := Id.run do
-  let words := d.header.words
+  let words := match d.header.words with
+    | "import" :: path :: tail => "import" :: PathLiteral.render path :: tail
+    | other => other
   let some proc := d.procedure | return renderWords name words
   let (pre,rest) := words.span (· != "(")
   let "(" :: rest := rest | return renderWords name words
@@ -196,8 +198,8 @@ def emitPlan (input : Input) (g : Graph) (entry : String) (named : Bool) (mode :
 def outputName (input : Input) (g : Graph) (symbol : Option String) : Except String String :=
   let entry := symbol.getD "surface_export"
   if !Identifier.valid entry then .error "--export-name requires one ASCII identifier"
-  else if input.reserved.contains entry && (input.hostSchemas || symbol.isSome) then
-    .error ((if symbol.isSome then "--export-name" else "default export name") ++ " collides with a public Core provider procedure")
+  else if (if symbol.isSome then input.reserved else input.imported).contains entry then
+    .error s!"'{entry}' collides with a public Core provider procedure. Choose another --export-name."
   else if symbol.isSome && input.authored.any (!·.contains entry) && g.decls.contains entry then
     .error "--export-name collides with a generated worker"
   else .ok entry
@@ -251,6 +253,8 @@ def wordMain (target : String) (root : Declaration) (args : Array UInt64) : Exce
     as a native caller. The driver validates source-level JSON values and nominal types. -/
 def bindWords (input : Input) (args : Array UInt64) : Except String Product := do
   let g ← buildGraph input
+  if input.imported.contains "main" then
+    throw "Standalone execution needs 'main'. Rename the provider's 'main' or make it private."
   let mut internal := "_surface_bound"
   while input.reserved.contains internal do internal := internal ++ "_"
   let exported ← g.callable input .inline (some internal)

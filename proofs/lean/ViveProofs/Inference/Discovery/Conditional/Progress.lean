@@ -12,7 +12,7 @@ namespace ViveProofs.Inference.Discovery.Conditional
 open Vive.Surface Vive.Surface.Elaboration
 open Unification PrivateInputs
 
-open Watching (typeAt type_iff PendingAt Scheduled start)
+open Watching (typeAt type_iff PendingAt Scheduled)
 
 def Clause.done (f : Forest) (w : Agenda) (job : Nat) : Clause → Prop
   | .fact p => Implies (Fits f.nodes) p
@@ -36,7 +36,7 @@ theorem Done.later (g : Growth q z) (active : Scheduled q.pending.queue) (size :
     · exact .inr ⟨t,Watching.known_later g.retains found,fun σ fit => has σ (g.retains σ fit)⟩
 
 theorem Done.pop {ctx : Data} (done_ : Done ctx.forest w job cs) (next : w.todo = i :: rest) (other : job ≠ i) :
-    let q := start ctx w i rest next
+    let q := startScan ctx w i rest next
     Done q.forest q.pending.queue job cs := by
   dsimp only
   intro c mem

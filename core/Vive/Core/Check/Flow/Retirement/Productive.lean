@@ -82,7 +82,7 @@ private theorem dropping (hit : transfer scope pc held_ s (.drop j) = .ok out) :
   obtain ⟨_,act,_⟩ := Result.bind_ok hit
   obtain ⟨_,need,_⟩ := Result.bind_ok act
   obtain ⟨_,_,free⟩ := Result.bind_ok need
-  dsimp only at free
+  unfold requireAvailable at free
   split at free <;> try contradiction
   exact Bool.eq_false_iff.mpr (by assumption)
 

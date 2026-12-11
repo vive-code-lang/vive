@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Grammar.Modules
-import ViveProofs.Grammar.Read
+import ViveProofs.Grammar.MixedParser
+import ViveProofs.Grammar.Edition
 import ViveProofs.Specification
 import ViveProofs.Grammar.Lexer
 
@@ -14,18 +15,6 @@ supplies precedence, name resolution and interpretation of the syntax.
 -/
 
 namespace ViveProofs.Grammar
-
-structure Edition (ebnf : String) where
-  rules : Rules
-  grammar : read ebnf = .ok rules
-  keywords : DeclaredKeywords rules
-
-def readEdition (ebnf : String) : Except String (Edition ebnf) := do
-  match h : read ebnf with
-  | .error reason => throw reason
-  | .ok g =>
-    if declared : DeclaredKeywords g then return ⟨g, h, declared⟩
-    throw "the EBNF 'reserved-word' production differs from the Surface lexical rules"
 
 /-- Syntax and the compiler’s proof refer to the same source string. -/
 structure Certificate (ebnf text root : String) extends Edition ebnf where

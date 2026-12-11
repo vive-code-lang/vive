@@ -1,0 +1,335 @@
+"""Sequence windows, captured bounds and resident edits."""
+import ctypes as c
+import unittest
+
+from caller import BYTE, Caller, NATIVE, OUT, WORD, observe
+
+
+class Windows(Caller):
+    def test_selected_window(self):
+        source = """places: word
+type Wire = bytes<f32be>
+struct Step value:word
+
+private step edit cut -> result:Step
+  cut += 1
+  return Step(cut)
+private fn measure(left:Wire, a, right:Wire, b) -> code
+  return left.len * 1000 + a * 100 + right.len * 10 + b
+private fn borrow(data:Wire) -> row:bytes@data = data.bytes
+private fn lend(data:Wire) -> row:Wire@data = data[..]
+
+fn caller(data:Wire) -> code bits size
+  cut := 1
+  result = measure(lend(data)?[..cut], step(edit cut)?.value, borrow(data)?.f32be[..cut], step(edit cut)?.value)?
+  value := 1.0 + borrow(data)?.f32be[..1][0]
+  return result, value.bits, cut
+"""
+        fn = self.export(source, [BYTE, c.c_size_t])
+        data = (c.c_uint8 * 8)(0x3f, 0x80)
+        assert observe(fn, data, len(data)) == (1223, 0x40000000, 3)
+        self.check_framed()
+
+    def test_resident_windows(self):
+        fn = self.export("""places: word
+
+private fn step(edit i, mode) =>
+  i += 1
+  guard mode != 1
+  return mode
+
+private fn mark(prefix:bytes, edit suffix:mutbytes, mode)
+  suffix[0] = prefix[0]
+  guard mode != 2
+
+private fn stamp(value, edit suffix:mutbytes)
+  suffix[0] = value
+
+fn caller(index cut mode) -> result low high
+  let rows:array<array<u8,4>,2> = ..0
+  rows[0][0] = 11
+  rows[1][0] = 22
+  i = index
+  on fail goto finish
+  if mode == 4
+    invoke stamp(i, edit rows[i][step(edit i, cut)?..]) ?
+  else if mode == 5
+    stamp(i, edit rows[i][step(edit i, cut)?..])?
+  else if mode == 3
+    invoke mark rows[i][..cut] rows[i][cut..] mode ?
+  else
+    mark(rows[i][..cut], edit rows[i][cut..], step(edit i, mode)?)?
+  i += 10
+  finish:
+  return i, word(rows[0][2]), word(rows[1][2])
+""", [WORD, WORD, WORD])
+        assert observe(fn, 0, 2, 0) == (11, 11, 0)
+        assert observe(fn, 1, 2, 1) == (2, 0, 0)
+        assert observe(fn, 1, 2, 2) == (2, 0, 22)
+        assert observe(fn, 1, 2, 3) == (11, 0, 22)
+        # Both select row 1. Only the logical call snapshots i before the cut.
+        assert observe(fn, 1, 2, 4) == (12, 0, 2)
+        assert observe(fn, 1, 2, 5) == (12, 0, 1)
+        assert observe(fn, 0, 5, 0) == (0, 0, 0)
+        self.check_framed()
+
+    def test_captured_window(self):
+        fn = self.export("""record Row repr C values:word[2] derive copy forget
+type Writable<T> = mutview<T>
+private fn change rows:Writable<Row>, i:word -> :word
+  rows[0].values[1] = 17
+  return i
+
+fn caller data:mutbytes i:word -> old now:word
+  let rows:Writable<Row>
+  view.open rows data 0 1 ?
+  let select = fn() -> value:word
+    return change(rows, i)?
+  return rows[0].values[select()?], rows[0].values[1]
+""", [BYTE, c.c_size_t, WORD])
+        row = (WORD * 2)(0, 42)
+        assert observe(fn, c.cast(row, BYTE), c.sizeof(row), 1)[:2] == (42, 17)
+        self.check_framed()
+
+    def test_returned_windows(self):
+        fn = self.export("""private fn split(src:bytes, cut past:word) -> front back:bytes
+  return src[..cut], src[cut..past]
+private fn relay(src:bytes, cut past:word) -> left right:bytes
+  before after := split(src, cut, past)?
+  return before, after
+fn caller(src:bytes, cut past:word) -> first second byte:word
+  a b := relay(src, cut, past)?
+  return a.len, b.len, b[0]
+""", [BYTE, c.c_size_t, WORD, WORD])
+        data = (c.c_uint8 * 4)(4, 8, 12, 16)
+        assert observe(fn, data, 4, 2, 4) == (2, 2, 12)
+        # Only the second grant is out of bounds.
+        outputs = [WORD(n) for n in (7, 8, 9)]
+        assert not fn(data, 4, 2, 5, *(c.byref(out) for out in outputs))
+        assert [out.value for out in outputs] == [7, 8, 9]
+        self.check_framed()
+
+    def test_partial_window(self):
+        fn = self.export("""places: word
+private fn first edit calls, rows:word[] -> total ! total
+  calls +%= 1
+  total = 17
+  total = rows[0]
+private fn head edit calls, input:word[], n =>
+  return first(edit calls, input[..n])?
+fn caller input:word[], n -> success value calls
+  calls = 0
+  if try head(calls input n got)
+    return 1 got calls
+  return 0 0 calls
+""", [OUT, WORD, WORD])
+        rows = (WORD * 1)(42)
+        assert observe(fn, rows, 1, 1) == (1, 42, 1)
+        assert observe(fn, rows, 1, 0) == (0, 0, 1)
+        assert observe(fn, rows, 1, 2) == (0, 0, 0)
+        self.check_framed()
+
+    def test_buffer_inputs(self):
+        fn = self.export("""places: word
+mobile record Bank rows:buffer<word>
+private fn count<T> rows:T[] => rows.len
+private fn grow edit rows:buffer<word> =>
+  value = 9
+  buffer.put rows value ?
+  return rows.len
+private fn read rows:word[], length => rows.len + length
+private fn both a b:word[] => 100 * a.len + 10 * b.len + a[0] + b[b.len-1]
+fn caller seed -> marked forwarded result
+  using bank := Bank(..0)
+  buffer.reserve bank.rows 4 ?
+  guard count(..bank)? == 0
+  first = seed
+  buffer.put bank.rows first ?
+  one = read(&bank.rows, grow(edit bank.rows)?)?
+  two = read(..bank, grow(edit bank.rows)?)?
+  guard count(bank.rows[..1])? == 1
+  invoke both(bank.rows, bank.rows[..grow(edit bank.rows)?], total)?
+  return one two total
+""", [WORD])
+        assert observe(fn, 7) == (3, 5, 356)
+        self.check_framed()
+
+        # A temporary descriptor lasts for this call, with ordinary alias checks.
+        path = self.work / "loan.vive"
+        declarations = """places: word
+private fn select rows:word[] -> result:&word@rows
+  result = &rows[0]
+private fn edit_and_read edit owner:buffer<word>, rows:word[] => rows.len
+fn caller n =>
+  using rows:buffer<word> = ..0
+"""
+        for body, reason in [
+            ("  item := select(rows)?\n  return word(item)", "cannot escape the call"),
+            ("  return edit_and_read(edit rows, rows)?", "live read span or reference"),
+        ]:
+            path.write_text(declarations + body + "\n")
+            self.assert_rejected([NATIVE, "export", path, "caller", "vive_caller"], reason)
+
+    def test_whole_windows(self):
+        fn = self.export("""places: word
+record Row pair:array<word,2> derive copy forget
+fn next(edit i) -> n
+  n = i
+  i +%= 1
+fn width(xs:slice<word>) -> n = xs.len
+fn marked(xs:slice<word>, offset) -> n = xs.len + offset
+fn write(edit dst:mutbytes, n)
+  dst[0] = n
+fn caller(edit dst:mutbytes) -> a b c
+  let rows:array<Row,1> = ..0
+  i := 0
+  n := width(rows[next(edit i)?].pair[..])?
+  part := width(rows[0].pair[..next(edit i)?])?
+  j := 0
+  guard marked(rows[next(edit j)?].pair[j..], next(edit j)?)? == 2, j == 2
+  pair := rows[0].pair[..]
+  invoke width pair[0,part] used ?
+  invoke write(edit dst[..],n)?
+  seen := dst[..]
+  return i, n, seen.len + used
+""", [BYTE, c.c_size_t])
+        data = (c.c_uint8 * 3)(7, 8, 9)
+        assert observe(fn, data, len(data)) == (2, 2, 4)
+        assert list(data) == [2, 8, 9]
+        assert not fn(None, 0, *(c.byref(WORD()) for _ in range(3)))
+        self.check_framed()
+
+    def test_packed_window_edit(self):
+        source = """places: word
+packed Samples runs:u24be last:u8[8]
+private fn middle(edit data:mutbytes<Samples>, count) -> cells:mutbytes<u24be>@data
+  return edit data[3,count].runs
+private fn advance(edit cells:mutbytes<u24be>, before)
+  cells[0] += cells.bytes.len - before
+private fn step(edit n) -> before
+  before = n
+  n = n +% 1
+fn caller(edit data:mutbytes<Samples>, count) -> accepted visits value
+  i := 0
+  on fail return 0, i, 0
+  data[step(edit i)?,count].runs[step(edit i)?] += step(edit i)?
+  data[0,count].runs[1] += 1
+  data[0,count].last = i
+  advance(edit data[3,4].runs, step(edit i)?)?
+  cells := middle(edit data, 4)?
+  return 1, i, cells[0]
+"""
+        fn = self.export(source, [BYTE, c.c_size_t, WORD])
+        data = (c.c_uint8 * 9)()
+        assert observe(fn, data, 9, 10) == (0, 1, 0)
+        assert observe(fn, data, 9, 5) == (0, 2, 0)
+        assert observe(fn, data, 9, 9) == (1, 4, 4)
+        assert bytes(data) == bytes([0, 0, 0, 0, 0, 4, 0, 0, 3])
+        self.check_framed()
+
+    def test_nested_window(self):
+        source = """places: word
+packed Block samples:u24be
+private fn tick(edit visits) -> next
+  visits += 1
+  return visits
+private fn write_one(edit dst:mutbytes<u24be>, value)
+  dst[0] = value
+fn caller(edit data:mutbytes<Block>, size index) -> total steps last
+  visits := 0
+  on fail return 0, visits, 0
+  write_one(edit data[1,size].samples[index,1], tick(edit visits)?)?
+  total = 0
+  for sample in data[visits,size].samples
+    total += sample
+    visits += 1
+  return total, visits, data[1,size].samples[index,1].bytes[2]
+"""
+        fn = self.export(source, [BYTE, c.c_size_t, WORD, WORD])
+        data = (c.c_uint8 * 8)(*range(8))
+        # The byte clip and checked product precede tick. The call checks
+        # the final interval after evaluating its remaining operands.
+        assert observe(fn, data, 8, 8, 0) == (0, 0, 0)
+        assert observe(fn, data, 8, 7, 2**64 // 3 + 1) == (0, 0, 0)
+        assert observe(fn, data, 8, 7, 2) == (0, 1, 0)
+        assert list(data) == list(range(8))
+        assert observe(fn, data, 8, 7, 1) == (0x010204, 3, 1)
+        assert list(data) == [0, 1, 2, 3, 0, 0, 1, 7]
+        self.check_framed()
+
+    def test_endpoint_window(self):
+        source = """places: word
+packed Block samples:u24be
+private fn tick(edit visits) -> next
+  visits += 1
+  return visits
+private fn measured(xs:bytes<u24be>, stamp) -> n = xs.len + stamp
+fn caller [wrapping] (row:Block, start stop) -> n steps sum
+  visits := start
+  on fail return 0, visits, 0
+  used := measured(row.samples[tick(edit visits)?..stop], tick(edit visits)?)?
+  invoke measured(row.samples[stop..], 0, tail) ?
+  for x in row.samples[stop..]
+    tail += x
+  return used, visits, tail
+"""
+        fn = self.export(source, [BYTE, c.c_size_t, WORD, WORD])
+        data = (c.c_uint8 * 8)(*range(8))
+        # The start and order check precede the second tick. Final fit follows it.
+        assert observe(fn, data, 8, 2**64 - 1, 2) == (0, 2**64 - 1, 0)
+        assert observe(fn, data, 8, 0, 0) == (0, 1, 0)
+        assert observe(fn, data, 8, 0, 3) == (0, 2, 0)
+        assert observe(fn, data, 8, 0, 1) == (2, 2, 0x030406)
+        assert observe(fn, data, 8, 0, 2) == (3, 2, 0)
+        self.check_framed()
+
+    def test_mutable_child_place(self):
+        fn = self.export("""places: word
+mobile record Row count:word values:buffer<word>
+type Window = mutslice<Row>
+
+private append(edit values:buffer<word>, prior:&word) =>
+  let n:word
+  ref.word n prior
+  buffer.reserve values 1 ?
+  buffer.put values n ?
+  values[0]
+
+private observe(edit count:word, edit row:&Row)
+  count += row.count
+
+private visit(edit left right:Window, n index:word) =>
+  place row = right[index]
+  row.count += n
+  let shared:slice<Row>
+  slice.view shared right ?
+  let read:word = 0
+  if try observe read &shared[index]
+    drop shared
+  else
+    drop shared
+    fail
+  guard read == row.count
+  if n & 1 then return append(edit row.values, &row.count)?
+  if try append row.values &row.count result then return result
+  fail
+
+fn caller(n index:word) -> first last appended:word
+  using rows:buffer<Row> = ..0
+  buffer.reserve rows 2 ?
+  for i in ..2
+    using on fail row := Row(i ..0)
+    buffer.put rows row ?
+  let count:word
+  if try split.call(visit, rows, 1, n, index, count)
+    return rows[0].count, rows[1].count, count
+  fail
+""", [WORD, WORD])
+        for n in (11, 22):
+            assert observe(fn, n, 0) == (0, n + 1, n + 1)
+        assert not fn(11, 1, *(c.byref(WORD()) for _ in range(3)))
+        self.check_framed()
+
+
+if __name__ == "__main__":
+    unittest.main()

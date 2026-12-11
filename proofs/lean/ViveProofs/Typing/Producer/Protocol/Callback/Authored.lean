@@ -41,7 +41,7 @@ theorem Authored.map (ok : Authored d) (args locals : Slot → Slot)
 open Vive.Frontend Syntax
 
 def ProviderTarget (leaf : Option NativeLeaf) :=
-  (∃ n, leaf = some (.external n) ∨ leaf = some (.indirect n)) ∨ ∃ a b, leaf = some (.region a b)
+  (∃ n, leaf = some (.external n) ∨ leaf = some (.indirect n)) ∨ ∃ op, leaf = some (.region op)
 
 def RawHeader (raw : RawProc) := Unlinked raw.nativeLeaf ∧ (raw.callback ≠ none → ProviderTarget raw.nativeLeaf)
 

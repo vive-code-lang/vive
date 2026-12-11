@@ -1,25 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Transition.Storage
 import Vive.Core.Reference.FrameOccupancy.Slices
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Ownership
 
 variable {resources : Resources}
-
-private def copyable (rs : List Record) (row : Facts) (buf : Nat) (src : Option Nat) : Bool :=
-  match row[buf]! with
-  | .data (.buffer t) =>
-    disposable rs (Fact.store (layout rs t)) && src.all fun i => decide (row[i]!.fits (.slice t))
-  | _ => false
-
-def copyTarget : Op → Option (Nat × Option Nat)
-  | .copyWithin buf .. | .extendWithin buf .. => some (buf,none)
-  | .appendSlice buf src | .copyFromSlice buf _ _ src => some (buf,some src)
-  | _ => none
-
-def copies (rs : List Record) (row : Facts) (op : Op) : Option Edges := do
-  let (buf,src) ← copyTarget op
-  if copyable rs row buf src then some ⟨row,some row⟩ else none
 
 private theorem extract (xs : Array Value) (items : ∀ v ∈ xs, Shaped rs k v) :
     ∀ v ∈ xs.extract lo hi, Shaped rs k v := by
@@ -83,7 +69,6 @@ theorem copies_effect (seen : Matches rs args a s) (raw : runOp policy s m op = 
           have same : (ys.toSubarray lo hi).array = ys := by unfold Array.toSubarray; split <;> split <;> rfl
           rwa [same]
     · cases more; exact ⟨seen,fun _ => unchanged _ _⟩
-
 
 theorem copies_sound (seen : Matches rs args a s)
     (raw : runOp policy s m op = .ok out) (check : copies rs a op = some e) :

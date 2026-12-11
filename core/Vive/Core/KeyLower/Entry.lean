@@ -43,7 +43,7 @@ private structure CloneShape (name : String) (source d : Proc) : Prop where
   types : argumentTypes d = argumentTypes source
   layout : declaredPorts d = declaredPorts source
 
-private theorem clone_shape (run : clone p names fallback ⟨root,[]⟩ root key = .ok d)
+private theorem clone_shape (run : clone (.build p names key) fallback ⟨root,[]⟩ root = .ok d)
     (found : p.procedure root = .ok q) (leaf : q.decl.nativeLeaf = none) (empty : q.decl.params = []) :
     CloneShape root q.decl d := by
   unfold clone at run

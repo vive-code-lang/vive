@@ -20,6 +20,9 @@ private theorem sequence {xs : List String} {nil : Result β} {cons : String →
     Ensures Q (@List.rec _ (fun _ => Result β) nil cons xs) := by
   cases xs <;> first | exact a | apply b
 
+private theorem reject_bind (msg : String) (k : α → Result β) :
+    (throw msg >>= k) = throw msg := rfl
+
 open Lean Meta Elab Tactic
 
 /-- Postcondition on a resolver branch with all of its bound arguments. -/
@@ -100,12 +103,12 @@ elab "readerCases" : tactic => withMainContext do
   let reader := (← getMainTarget).appArg!.getAppFn.constName!
   evalTactic (← `(tactic| opcodeCases $(mkIdent reader)))
 
-macro "sectionCases " decl:ident " using " rest:term : tactic => `(tactic| (
+macro "sectionCases " decl:ident " using " rest:tacticSeq : tactic => `(tactic| (
   unfold $decl
   split
   all_goals first
-    | exact $rest
-    | (readerCases; case fallback => exact $rest)
+    | (readerCases; case fallback => $rest)
+    | $rest
 ))
 
 syntax readRule := "(" ident " => " tacticSeq ")"
@@ -117,7 +120,7 @@ elab "readStep" rules:readRule* : tactic => withMainContext do
   let target ← getMainTarget
   unless target.isAppOf ``Ensures do throwError "expected a resolver postcondition"
   let action := target.appArg!
-  let split_ ← `(tactic| split <;> try simp only [bind_assoc,pure_bind])
+  let split_ ← `(tactic| split <;> try simp only [bind_assoc,pure_bind,reject_bind])
   if action.isAppOf ``Pure.pure then
     return ← evalTactic (← `(tactic| apply (ensures_pure _).mpr))
   let input := if action.isAppOf ``Bind.bind then action.appFn!.appArg! else action
@@ -130,5 +133,41 @@ elab "readStep" rules:readRule* : tactic => withMainContext do
     if let `(readRule| ($decl:ident => $body:tacticSeq)) := rule then
       if (← resolveGlobalConstNoOverload decl) == fn then return ← evalTactic body
   evalTactic (← `(tactic| apply ensures_bind.mpr; intro _ _))
+
+/-- Remove unreachable continuations before splitting any decisions.
+    Keep the requested witnesses from successful operand reads. -/
+macro "readSteps" rules:readRule* : tactic => `(tactic| (
+  try simp only [bind_assoc,pure_bind,reject_bind,malformedInstruction]
+  repeat' readStep $rules*
+))
+
+/-- Retain the bounds and types established by lexical operand reads.
+    Specific rules can refine an operand or handle a storage descriptor. -/
+macro "typedReads" m:ident rules:readRule* : tactic => `(tactic| (
+  readSteps $rules*
+    (OperandScope.index => apply through (Matched.checkedIndex $m); rintro _ ⟨_,_⟩)
+    (OperandScope.typed => apply through (Matched.checkedTyped $m); rintro _ ⟨_,_⟩)
+    (OperandScope.word => apply through (Matched.checkedWord $m); intro _ _)
+    (OperandScope.loan => apply through (Matched.checkedLoan $m); rintro _ ⟨_,_⟩)
+    (OperandScope.ref => apply through (Matched.checkedRef $m); rintro _ ⟨_,_⟩)
+))
+
+/-- Interpret local slot facts in the final typing environment. -/
+macro "operandsOf" m:ident rules:readRule* : tactic => `(tactic| (
+  typedReads $m $rules*
+    (expectTy => apply through (Matched.checksType $m); intro _ _)
+    (Check.refElem => apply through (Matched.refElem $m); intro _ _)
+  all_goals try contradiction
+  all_goals try simp only [Matched.ty $m,Matched.origins $m,Matched.args $m] at *
+  all_goals try split
+))
+
+/-- Direct operations have a shape determined by their slot types. -/
+macro "directOperands" : tactic => `(tactic| (
+  operandShape
+  try dsimp only [Typing.Shape,Typing.Object,Typing.Host,Typing.Scalar]
+  try simp_all [Ty.isExclusiveView,Ty.isBorrowed,show (Ty.slice .word).isIntegerSlice = true from rfl]
+  repeat' first | assumption | rfl | constructor
+))
 
 end Vive.Core.Check.OperandScope

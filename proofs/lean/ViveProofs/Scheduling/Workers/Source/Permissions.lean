@@ -52,7 +52,7 @@ private theorem length (h : Expression p x y) : editLength fn mode x f = editLen
 
 theorem read (h : Expression p x y) (sites : Sites p) : Read env fn mode x ↔ Read env fn mode y := by
   cases h <;> try rfl
-  case field _ e => simp only [Read,typed e sites,root e,edit_root e]
+  case field e => simp only [Read,typed e sites,root e,edit_root e]
   case index e _ => simp only [Read,typed e sites,root e,edit_root e]
 
 private theorem arms (h : Paired (ViveProofs.Surface.Rewrite.ValueArm p) xs ys) :
@@ -69,7 +69,7 @@ private theorem operands_pair (h : Expression p x y) : Paired (Expression p) (op
   case call _ n args => exact ⟨n,args⟩
   case matchValue e n rows => exact (Paired.one e).append (arms ⟨n,rows⟩)
   case binary a b => exact Paired.two a b
-  case' field _ e => rw [length e]; split
+  case' field e => rw [length e]; split
   all_goals first | exact Paired.one (by assumption) | exact ⟨rfl,by simp [ViveProofs.Surface.Rewrite.Each]⟩
 
 theorem readable (h : Expression p x y) (sites : Sites p) : Readable env fn mode x ↔ Readable env fn mode y :=

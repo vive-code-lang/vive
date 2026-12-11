@@ -34,7 +34,7 @@ fn get_bytes<V> ..BytesQuery -> value:&V
   get_key_value_bytes .. ?
 
 fn copy_bytes<V> map:&HashMap<PackedBytes,V>, query:bytes -> value:V
-  invoke map_get_bytes map query found ?
+  map_get_bytes map query found ?
   dup value found
 
 namespace map_remove

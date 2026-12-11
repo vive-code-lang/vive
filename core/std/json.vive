@@ -2,13 +2,12 @@
 imports ascii utf8
 
 places: word
-places src:bytes
-places dst:mutbytes
+places src:bytes dst:mutbytes
 namespace json
 
 # Include both quotation marks. Validate before publishing the first byte.
 fn quoted_len src -> size
-  invoke utf8_validate src valid error ?
+  utf8_validate .. ?
   count = 2
   for byte in src
     if byte < 32
@@ -91,7 +90,7 @@ fn unquote src at edit dst -> next size
   byte = src[pos]?
   pos +%= 1
   if byte == 34
-    invoke utf8_validate dst[0,written] valid error ?
+    utf8_validate dst[0,written] valid error ?
     return pos, written
   guard byte >= 32
   if byte == 92

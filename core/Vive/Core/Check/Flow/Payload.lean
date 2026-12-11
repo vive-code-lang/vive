@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Flow.Presence
 import Vive.Core.Check.PlaceLoans.Build
-import Vive.Core.Check.Flow.Merged
+import Vive.Core.Check.FlowTrace
 import Vive.Core.Check.Flow.Promotion
 
 /-! The slot array, parent indices and both masks stay synchronized at entry,
@@ -102,7 +103,7 @@ theorem Carries.child (input : Carries c v) (layout : Layout c) (width : row.siz
   refine ⟨⟨width,placed⟩,?_,occupied,?_⟩
   · intro enabled
     simp only [Flow.child,enabled,if_true]
-    exact (input.indexed enabled).after (width.trans input.shape.width.symm) edit.outside
+    exact (input.indexed enabled).after edit.width edit.outside
   change Agrees true (if c.places.isSome then afterOccupancy v.cleanup row op true else afterOccupancy v.occupancy row op) row
   split
   · exact afterOccupancy_agrees input.cleanup edit.outside
@@ -115,10 +116,9 @@ theorem Sent.carries (layout : Layout c) (initial : Carries c input)
   | finish | fault => simp
   | jump => simpa
   | @step op a b yes no h =>
-    obtain ⟨aw,bw⟩ := outcomes_width initial.shape.width h
     obtain ⟨left,right⟩ := outcomes_edits initial.shape.width h
-    have aReady := initial.child layout aw left
-    have bReady := initial.child layout bw right
+    have aReady := initial.child layout (left.width.trans initial.shape.width) left
+    have bReady := initial.child layout (right.width.trans initial.shape.width) right
     unfold branches
     split <;> simp [aReady,bReady]
 

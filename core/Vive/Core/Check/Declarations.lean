@@ -1,7 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Membership
 import Vive.Core.Requirements.Predicate
 import Vive.Core.Check.ByteMap
+import Vive.Core.Check.Parameters
 import Vive.Core.Check.WorkingSlots
+import Vive.Core.Check.Derivations
 import Vive.Core.StorageProvider
 import Vive.Core.Foreign
 import Vive.Core.Foreign.Storage
@@ -68,7 +71,7 @@ def Check.checkProjections (p : Program) (r : Record) : Result Unit := do
 /-- The case table partitions the flattened fields into named payloads. -/
 def Check.checkCases (r : Record) : Result Unit := do
   if r.cases.isEmpty then return
-  unique s!"case in '{r.name}'" (r.cases.map Prod.fst)
+  Identifier.distinct "case" (r.cases.map Prod.fst) (fun n => s!"{r.name}.{n}")
   let total := (r.cases.map Prod.snd).sum
   unless total == r.fields.length do
     throw s!"variant '{r.name}' declares {total} payload fields but contains {r.fields.length}"
@@ -77,21 +80,21 @@ def Check.checkRecord (p : Program) (find : String → Result Record) (r : Recor
   if reservedTypeName r.name then throw s!"reserved record name '{r.name}'"
   checkParams r.params
   checkAttributes find r
-  unique s!"field in '{r.name}'" (r.fields.map (·.name))
+  Identifier.distinct "field" (r.fields.map (·.name)) (fun n => s!"{r.name}.{n}")
   checkProjections p r
   checkCases r
   r.fields.forM fun f => atSource (f.location.getD s!"{r.name}.{f.name}") (checkField p find r f)
 
-def Check.indexedRecord (names : Std.HashMap String Record) (n : String) : Result Record :=
-  names[n]?.elim (.error s!"unknown record '{n}'") .ok
+def Check.indexedRecord (names : String → Option Record) (n : String) : Result Record :=
+  (names n).elim (.error s!"unknown record '{n}'") .ok
 
 def Check.checkRecords (p : Program) : Result (List Record) := do
-  unique "record name" (p.records.map (·.name))
-  let names := Std.HashMap.ofList (p.records.map fun r => (r.name,r))
+  let index ← Analysis.NameIndex.checked "record name" Record.name p.records
+  let names := index.get
   p.records.forM (checkRecord p (indexedRecord names))
   orderRecords p.records names
 
-private theorem checkRecords_perm (checked : checkRecords p = .ok sorted) : sorted.Perm p.records := by
+theorem Check.checkRecords_perm (checked : checkRecords p = .ok sorted) : sorted.Perm p.records := by
   unfold checkRecords at checked
   obtain ⟨_, _, checked⟩ := Result.bind_ok checked
   obtain ⟨_, _, sorted⟩ := Result.bind_ok checked
@@ -116,21 +119,21 @@ def Check.checkCallbackHeader (p : Program) (d : Proc) : Result Unit := do
 
 def Check.checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result Unit := do
   checkParams d.params
-  unique "type constraint" (d.keyParams ++ d.orderParams)
+  Identifier.distinct "type constraint" (d.keyParams ++ d.orderParams)
   for n in d.keyParams ++ d.orderParams do
     unless d.params.contains n do throw s!"unknown constrained type parameter '{n}'"
-  unique "slot name" (d.slots.map (·.name))
+  Identifier.distinct "slot name" (d.slots.map (·.name))
   checkSlotDeclarations p d
-  let formals := Std.HashSet.ofList (d.args.map (·.name))
-  for names in [d.yes, d.no] do
-    unique "argument in return signature" names
-    for name in names do
-      unless formals.contains name do throw s!"unknown return argument '{name}'"
+  Analysis.withMembers d.args.length (d.args.map (·.name)) fun formal => do
+    for names in [d.yes, d.no] do
+      Identifier.distinct "argument in return signature" names
+      for name in names do
+        unless formal name do throw s!"unknown return argument '{name}'"
   for s in d.args do
     completeType s.ty
     if !s.live && s.ty.isHostBorrow && (d.liveOnExit true s || d.liveOnExit false s) then
       throw "borrowed host values cannot escape as results"
-  unique "label" (d.labels.map Prod.fst)
+  Identifier.distinct "label" (d.labels.map Prod.fst)
   for (name, pc) in d.labels do
     unless pc < d.body.size do throw s!"label '{name}' has no instruction"
   if d.nativeLeaf matches some (.linked _) then
@@ -212,7 +215,9 @@ def Check.checkDisposalWorker (p : Program) (r : Record) (concreteImage : Bool) 
 
 def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := none) (concreteImage := false) : Result (List Record) := do
   let records ← checkRecords p
-  let mut objects := ObjectShape.Admissions.start records
+  let index := RecordIndex.prepare records
+  let mut objects := ObjectShape.Admissions.start index
+  let mut derived : Derivations := {}
   for r in records do
     checkDisposer r
     checkDisposalWorker p r concreteImage
@@ -220,7 +225,7 @@ def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := n
       unless Foreign.isCSymbol a.allocate && Foreign.isCSymbol a.release && a.allocate != a.release do
         throw s!"'{r.name}': allocator needs distinct allocation and release symbols valid in C"
     if !r.vtable.isEmpty then
-      unique "interface member" (r.vtable.map Prod.fst)
+      Identifier.distinct "interface member" (r.vtable.map Prod.fst)
       for (member,slots) in r.vtable do
         unless Identifier.valid member do throw s!"invalid open interface method name '{member}'"
         for (ty,mode) in slots do
@@ -230,8 +235,8 @@ def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := n
         throw s!"'{r.name}': repr C requires a public ordinary product"
       objects ← objects.require (.named r.name (r.params.map Ty.var))
     for use in r.derives do
-      unless ((Ty.named r.name (r.params.map Ty.var)).useParams records use).isSome do
-        throw s!"'{r.name}' cannot derive {repr use} from its fields"
+      derived ← (derived.add index.get use (.named r.name (r.params.map Ty.var))).mapError
+        fun ty => s!"'{r.name}' cannot derive {use.spelling} because '{ty}' lacks that permission"
   let declarations := localBodies.getD p.procs
   if let some instances := ObjectShape.instances? records then
     let roots := records.flatMap (fun r => r.fields.map (·.ty)) ++

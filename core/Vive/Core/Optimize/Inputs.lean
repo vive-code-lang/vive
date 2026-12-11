@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed
 import Vive.Core.ByteInputs
-import Vive.Core.ScalarInputs.Plan
+import Vive.Core.ScalarInputs.Rules
 import Vive.Core.Optimize.CallIndex
 
 namespace Vive.Core.InputPlan
@@ -13,7 +14,7 @@ def boundary (plan : InputPlan) (p : CheckedProc) : InputPlan :=
   match p.decl.nativeLeaf with
   | some (.linked worker) => plan.insert p.decl.name worker.retained
   | _ =>
-    let refs := p.decl.args.zipIdx.filterMap fun (s,i) => if s.sharedReferenceInput then some i else none
+    let refs := Analysis.Indexed.filterMap p.decl.args fun i s => if s.sharedReferenceInput then some i else none
     more plan (p.decl.name,refs)
 
 def analyze (p : Checked) : InputPlan :=

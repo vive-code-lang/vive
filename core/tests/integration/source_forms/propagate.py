@@ -70,6 +70,8 @@ def main():
                         "-o", work / "host"], check=True)
         subprocess.run([work / "host"], check=True)
         for old, new, failing_line, error in [
+            ("call acquire mode owned ?", "call acquire mode owned -> joined\njoined:\n  return err",
+             "return err", "'owned' at join. The slot is live on one path and vacant on another"),
             ("owner.load result owned 0 else cleanup", "owner.load result owned 0 ?", "owner.load result owned 0 ?",
              "'owned' must be vacant when '?' returns err from procedure 'work'"),
             ("ok = result err =", "ok = result err = result", "call acquire mode owned ?", "'result' is not definitely live"),
@@ -85,7 +87,7 @@ def main():
             assert run.returncode and f"{path}:{line}:" in run.stderr and error in run.stderr, run.stderr
         long_refusal_chain(path)
     print("propagated refusal through 16384 guards, owner transfer/drop, fault unwinding "
-          "and five source-located rejections passed")
+          "and six source-located rejections passed")
 
 
 if __name__ == "__main__":

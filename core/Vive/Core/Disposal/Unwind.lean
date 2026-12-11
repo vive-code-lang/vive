@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Requirements.Structural
 import Vive.Core.Disposal
-import Vive.Core.Requirements.Closure
+import Vive.Core.Requirements.Inference
+import Vive.Core.Result.Lists
 
 /-! Implicit disposal at a recorded drop or caller unwind site. The full proof target imports
 this module separately from the native compiler. -/
@@ -102,19 +103,20 @@ private theorem local_types {proc : CheckedProc} {site : Analysis.Site} {t : Ty}
     apply List.mem_append.mpr
     exact wanted.elim (fun h => Or.inl (dropped_member h)) (fun h => Or.inr (kept_member tr h))
 
+theorem Admitted.inferred (ok : Admitted p instances)
+    (enabled : p.records.any (fun r => r.isResource || r.isHostOwned) = true) :
+    ∃ table, Nonempty (Requirements.Inference p instances [] table) := by
+  obtain ⟨rows,checked⟩ := ok
+  obtain ⟨_,member,resource⟩ := List.any_eq_true.mp enabled
+  exact ⟨rows,(Requirements.inference_iff (Requirements.on_resource member resource)).mp checked⟩
+
 theorem checked_summaries {p : Checked} {instances : List ProcInstance} {faulty : CallRestrictions}
     (enabled : p.records.any (fun r => r.isResource || r.isHostOwned) = true)
     (accepted : Admitted p instances) (restrictions : p.callRestrictions instances .noFault = .ok faulty) :
     ∃ known, Analysis.Solution p faulty known := by
-  obtain ⟨rows,ok⟩ := accepted
-  unfold Requirements.infer Requirements.needsInference at ok
-  simp only [enabled,Bool.true_or,if_true] at ok
-  obtain ⟨actual,restr,rest⟩ := Result.bind_ok ok
-  obtain rfl := Except.ok.inj (restrictions.symm.trans restr)
-  obtain ⟨workers,_,rest⟩ := Result.bind_ok rest
-  obtain ⟨bodies,prepared,finished⟩ := Result.bind_ok rest
-  obtain ⟨facts,closed⟩ := Requirements.solved finished
-  exact ⟨_,workers,bodies,facts,prepared,closed,rfl⟩
+  obtain ⟨_,⟨r⟩⟩ := accepted.inferred enabled
+  obtain rfl := Except.ok.inj (restrictions.symm.trans r.effects)
+  exact ⟨_,r.workers,r.bodies,r.facts,r.prepared,r.least.2.1,rfl⟩
 
 /-- Local disposal obligations contribute their actual parameters to the inferred row. -/
 theorem checked_local_argument {p : Checked} {proc : CheckedProc} {sites : List Analysis.Site}
@@ -125,7 +127,7 @@ theorem checked_local_argument {p : Checked} {proc : CheckedProc} {sites : List 
     ∃ row, (proc.decl.name,row) ∈ known ∧
       ∃ deps, t.dropParams p.records = some deps ∧ ∀ n ∈ deps, n ∈ proc.decl.params → n ∈ row := by
   obtain ⟨_,bs,fs,prepared,closed,rfl⟩ := inferred
-  obtain ⟨b,hb,ready⟩ := Requirements.mapM_member prepared declared
+  obtain ⟨b,hb,ready⟩ := Result.mapM_keeps prepared declared
   have use := (Requirements.prepared_uses ready body).1 chosen selected (chosen.dispose proc t)
     (List.mem_append_right _ (List.mem_map_of_mem wanted))
   obtain ⟨localFacts,reduced,inBody⟩ := use
@@ -157,7 +159,7 @@ theorem checked_closed_conditional_slot {p : Checked} {proc : CheckedProc} {s : 
     ∃ deps, proc.decl.slots[i]!.ty.dropParams p.records = some deps := by
   obtain ⟨workers, bs, fs, prepared, closed, _⟩ := inferred
   change (Analysis.context p faulty workers).isConcrete proc.decl.name = true at concrete
-  obtain ⟨b, hb, ready⟩ := Requirements.mapM_member prepared declared
+  obtain ⟨b, hb, ready⟩ := Result.mapM_keeps prepared declared
   have held : proc.decl.slots[i]!.ty ∈ s.held proc passed :=
     List.mem_map_of_mem (List.mem_filter.mpr ⟨onUnwind, by simpa [List.contains_iff_mem] using kept⟩)
   obtain ⟨_, reduced, included⟩ := Requirements.closed_guard_site closed ready hb body selected guarded held
@@ -188,7 +190,7 @@ theorem checked_call_argument {p : Checked} {proc : CheckedProc} {sites : List A
     ∃ needed, (proc.decl.name,needed) ∈ known ∧
       ∃ deps, t.dropParams p.records = some deps ∧ ∀ n ∈ deps, n ∈ proc.decl.params → n ∈ needed := by
   obtain ⟨_,bs,fs,prepared,closed,rfl⟩ := inferred
-  obtain ⟨b,hb,ready⟩ := Requirements.mapM_member prepared declared
+  obtain ⟨b,hb,ready⟩ := Result.mapM_keeps prepared declared
   obtain ⟨f,hf,atCallee,goal⟩ := Analysis.lookup_has required
   have nonempty : binds ≠ [] := by rintro rfl; cases bound
   let c : Requirements.Call := ⟨proc.decl.name,proc.decl.body[chosen.pc]!.location,binds⟩

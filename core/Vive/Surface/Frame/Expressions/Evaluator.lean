@@ -64,13 +64,20 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest : Option Stri
     let peer ← bindingType other
     if let some peer := (← get).shapes.floatName? peer then
       return ← eval.value e (some (← freshSlot (ty.getD peer)))
-  if let .unary sign (.literal _ n) := e then
-    if sign.text == "-" && ((← dest.mapM integerType?).join.isSome || (← isFixedInteger (← bindingHint true other))) then
+  if let some n := negatedInteger? e then
+    if (← dest.mapM integerType?).join.isSome ||
+        (!integerAtom other && (← isFixedInteger (← bindingHint true other))) then
       return "-" ++ toString n
+    return ← eval.wordInput e
   eval.word e
 
 def Evaluator.pair (eval : Evaluator) (lhs rhs : Expr) (dest : Option String := none) (compared := false)
     (mixed := false) : Compile (String × String) := Observe.group do
+  -- Comparisons take their integer domain from an operand. A typed
+  -- arithmetic destination can supply it without storing either literal.
+  if (compared || dest.isNone) && signedLiterals lhs rhs && (← get).logical.isSome then
+    let first ← eval.value lhs (some (← freshSlot "i64"))
+    return (first, ← eval.intOperand rhs lhs (some first))
   let input := fun (e other : Expr) => do
     if compared then
       if ← (← get).shapes.wordTest bindingType e other then return ← eval.wordInput e
@@ -186,6 +193,13 @@ private def selectFrom (slot : Expr) : Expr → Expr
   | .window base site start count => .window (selectFrom slot base) site start count
   | _ => slot
 
+/-- A literal byte argument needs a descriptor when later selectors
+    refer to its extent or address. Reuse any existing result place. -/
+def Evaluator.valuePlace (eval : Evaluator) (e : Expr) : Compile String := do
+  let value ← eval.value e
+  if value.startsWith "\"" then return ← assignSlot e.site (some (← freshSlot "bytes")) value
+  return value
+
 /-- Lower the producer once, at its usual operand position. Every
     subsequent projection reads the slot supplied on success. -/
 def Evaluator.selectProducer (eval : Evaluator) (e : Expr) (source : Expr × Expr) : Compile Expr := do
@@ -198,7 +212,7 @@ def Evaluator.selectProducer (eval : Evaluator) (e : Expr) (source : Expr × Exp
     | some call => do
       let #[result] ← eval.callResults call (some #[.temporary]) | problem call.target "expected one result in this position"
       pure result
-    | none => eval.value producer
+    | none => eval.valuePlace producer
   return selectFrom (.name (producer.site.token slot)) e
 
 def Evaluator.prepareSelection (eval : Evaluator) (e : Expr) : Compile Expr :=
@@ -247,7 +261,7 @@ def Evaluator.application? (eval : Evaluator) (e : Expr) (expected dest : Option
     let expected ← match dest with
       | some dst => placeType dst
       | none => pure expected
-    construct? eval.payload t args expected dest checked
+    construct? eval.payload (bindingHint true) t args expected dest checked
   | _ => return none
 
 end Vive.Surface.Frame.Expressions

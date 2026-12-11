@@ -119,20 +119,25 @@ def templateRows (source : String) :=
   let input := inspect source
   (((input.templateText source).splitOn "\n").toArray,input.hidden)
 
+def templateMask (input : Array String × Std.HashSet Nat) :=
+  input.2.insertMany (Catalog.literalRows input.1 id input.2)
+
 end Comments
 
 namespace Rows
 
 @[inline] def visibleStep (hidden : Std.HashSet Nat) (step : α → Row → α)
-    (state : Bool × α) (row : Row) : Bool × α :=
-  let (codes,acc) := state
-  let masked := hidden.contains row.number
-  (codeRegion codes row.slice masked, if codes || masked then acc else step acc row)
+    (state : Option Catalog × α) (row : Row) : Option Catalog × α :=
+  if hidden.contains row.number then state
+  else match Catalog.position state.1 row.slice with
+    | .member => state
+    | .terminator => (none,state.2)
+    | .outside => (catalogAt? row.slice, step state.2 row)
 
-/-- Discover directives in source order. Multiline comment continuations
-    and code-family members through their closing `end` are invisible. -/
+/-- Discover directives in source order, excluding multiline comment
+    continuations and the bodies of explicit and indented code families. -/
 @[inline] def foldVisible (source : String) (step : α → Row → α) (init : α) : α :=
-  (foldl source (visibleStep (Comments.hidden source) step) {} (false,init)).2
+  (foldl source (visibleStep (Comments.hidden source) step) {} (none,init)).2
 
 inductive Section where
   | declarations

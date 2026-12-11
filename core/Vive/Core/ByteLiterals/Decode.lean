@@ -1,13 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Result
+import Vive.Core.ByteLiterals.Hex
 
 namespace Vive.Core.ByteLiterals
-
-def hex (c : Char) : Option Nat := do
-  if '0' ≤ c && c ≤ '9' then return c.toNat - '0'.toNat
-  let c := c.toLower
-  if 'a' ≤ c && c ≤ 'f' then return 10 + c.toNat - 'a'.toNat
-  none
 
 /-- Each of the short escapes supplies a single byte. -/
 def shortEscape : Char → Option UInt8

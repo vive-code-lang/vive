@@ -8,27 +8,27 @@ import ViveProofs.Packages.BankWrites.Conflicts
 namespace ViveProofs.Packages.Plans
 open Vive.Core Vive.Compiler.Package
 
-variable {separate : Std.HashSet String}
+variable {config : LinkConfig}
 open ViveProofs.Packages.Units (Row)
-open ViveProofs.Packages.Layout (Names Links Summaries)
+open ViveProofs.Packages.Layout (Names Links)
 open ViveProofs.Packages.Products (Included)
 
-structure Certificate (p : Checked) (exports : List Export) (trusted : List String) (o : RecipeOptions)
-    (objects : Links) (archive : Names) (closed : Bool) (selection : Option Selection) (out : LinkPlan)
-    (l : Placement) (workers hosts : List Row) : Prop where
-  prepared : Placement.prepare p exports trusted o.summaries objects archive closed selection o.separate o.inlineCalls = .ok l
-  units : Products.Assembled l exports o out workers hosts
+structure Certificate (p : Checked) (exports : List Export) (trusted : List String) (config : LinkConfig)
+    (out : LinkPlan) (l : Placement) (workers hosts : List Row) : Prop where
+  prepared : Placement.prepare p exports trusted config = .ok l
+  units : Products.Assembled l exports config.recipes out workers hosts
 
-variable {p : Checked} {exports : List Export} {trusted : List String} {summaries : Summaries}
-  {optimize : Bool} {objects : Links} {archive : Names} {debugDirs? : Option (List (String × String))}
-  {closed : Bool} {selection : Option Selection} {out : LinkPlan} {l : Placement} {o : RecipeOptions}
+variable {p : Checked} {exports : List Export} {trusted : List String}
+  {objects : Links} {archive : Names}
+  {closed : Bool} {out : LinkPlan} {l : Placement} {o : RecipeOptions}
   {ws hs : List Row} {n : String} {r : Recipe}
 
-theorem Certificate.layout (h : Certificate p exports trusted o objects archive closed selection out l ws hs) :
-    Layout.Derived l p exports trusted o.summaries objects archive closed selection := Layout.derived h.prepared
+theorem Certificate.layout (h : Certificate p exports trusted config out l ws hs) :
+    Layout.Derived l p exports trusted config.recipes.summaries config.objects config.archive config.closed config.selection :=
+  Layout.derived h.prepared
 
-theorem planned (ran : plan p exports trusted summaries optimize objects archive debugDirs? closed selection separate = .ok out) :
-    ∃ l ws hs, Certificate p exports trusted ⟨summaries,optimize,debugDirs?,separate⟩ objects archive closed selection out l ws hs := by
+theorem planned (ran : plan p exports trusted config = .ok out) :
+    ∃ l ws hs, Certificate p exports trusted config out l ws hs := by
   obtain ⟨layout,prepared,issued⟩ := Result.bind_ok ran
   obtain ⟨ws,hs,units⟩ := Products.linked issued
   exact ⟨layout,ws,hs,prepared,units⟩
@@ -38,17 +38,14 @@ theorem planned (ran : plan p exports trusted summaries optimize objects archive
 theorem compiled {request : LinkRequest} {units : List Vive.Compiler.Package.Unit}
     (ran : request.compile units = .ok out) :
     ∃ program placement workers hosts, link units = .ok program ∧
-      Certificate program request.exports request.trusted (request.options units)
-        (.ofList request.objectCalls) (.ofList request.archiveWorkers) request.closed request.selection
-        out placement workers hosts := by
+      Certificate program request.exports request.trusted (request.config units) out placement workers hosts := by
   obtain ⟨program,linked,plan⟩ := Result.bind_ok ran
   obtain ⟨placement,workers,hosts,cert⟩ := planned plan
   exact ⟨program,placement,workers,hosts,linked,cert⟩
 
-theorem accepts : (∃ out, plan p exports trusted summaries optimize objects archive debugDirs? closed selection separate = .ok out) ↔
-    let options : RecipeOptions := ⟨summaries,optimize,debugDirs?,separate⟩
-    ∃ l ws hs, Placement.prepare p exports trusted summaries objects archive closed selection separate options.inlineCalls = .ok l ∧
-      Products.Produced l exports options ws hs := by
+theorem accepts : (∃ out, plan p exports trusted config = .ok out) ↔
+    ∃ l ws hs, Placement.prepare p exports trusted config = .ok l ∧
+      Products.Produced l exports config.recipes ws hs := by
   constructor
   · rintro ⟨_,hit⟩
     obtain ⟨l,ready,linked⟩ := Result.bind_ok hit
@@ -56,12 +53,12 @@ theorem accepts : (∃ out, plan p exports trusted summaries optimize objects ar
     exact ⟨l,ws,hs,ready,h.toProduced⟩
   · rintro ⟨l,ws,hs,ok,made⟩
     obtain ⟨out,ran⟩ := Products.accepted.mpr ⟨ws,hs,made⟩
-    exact ⟨out,by unfold plan; dsimp only; rw [ok]; exact ran⟩
+    exact ⟨out,by unfold plan; rw [ok]; exact ran⟩
 
 /-- The source read list is exact even for polymorphic and recursive
     dependencies. The set of roots is supplied by the host or its slice. -/
-theorem reads (ran : plan p exports trusted summaries optimize objects archive debugDirs? closed selection separate = .ok out) :
-    n ∈ out.reads ↔ ∃ i, Instances.Needed p ((rootsFor selection exports).map Instances.concrete) i ∧ i.name = n := by
+theorem reads (ran : plan p exports trusted config = .ok out) :
+    n ∈ out.reads ↔ ∃ i, Instances.Needed p ((rootsFor config.selection exports).map Instances.concrete) i ∧ i.name = n := by
   obtain ⟨_,_,_,h⟩ := planned ran
   rw [h.units.sources,h.layout.reads]
 
@@ -79,7 +76,7 @@ def Runtime (g : Checked) (hostOnly : Bool) (banks : List String) (n : String) :
   ((hostOnly = false ∨ n ∈ banks) ∧ Environment.Requires g n 0) ∨ Environment.Requires g n 3
 
 namespace Certificate
-variable (h : Certificate p exports trusted o objects archive closed selection out l ws hs)
+variable (h : Certificate p exports trusted config out l ws hs)
 include h
 
 theorem worker_request : Worker out n ↔ n ∈ l.entries := by
@@ -90,13 +87,15 @@ theorem worker_request : Worker out n ↔ n ∈ l.entries := by
     obtain ⟨r,u,order,hit,cert⟩ := h.units.worker mem
     exact ⟨r,hit.1,cert.internal,cert.symbol⟩
 
-theorem workers : Worker out n ↔ Layout.Candidate l.workers l.convention exports objects closed selection n ∧ Layout.Requested selection n :=
+theorem workers : Worker out n ↔
+    Layout.Candidate l.workers l.convention exports config.objects config.closed config.selection n ∧
+      Layout.Requested config.selection n :=
   h.worker_request.trans h.layout.selected
 
-theorem host_request : e ∈ l.hosts exports ↔ Selected exports selection e := by
+theorem host_request : e ∈ l.hosts exports ↔ Selected exports config.selection e := by
   simp only [Placement.hosts,List.mem_filter,Bool.and_eq_true,h.layout.mask,Layout.wanted_iff,Selected]
 
-theorem hosts : Host out n ↔ ∃ entry, Selected exports selection entry ∧ entry.symbol = n := by
+theorem hosts : Host out n ↔ ∃ entry, Selected exports config.selection entry ∧ entry.symbol = n := by
   constructor
   · rintro ⟨r,m,host,rfl⟩
     obtain ⟨e,used,_,_,cert⟩ := h.units.publicEntry m host
@@ -140,29 +139,30 @@ theorem bank_writes (member : (n,b) ∈ out.facts) (defined : suppliedLeaf l.wor
   exact ⟨abi,(h.fact.mp member).2 ▸ shape,fun i => positions.symm ▸ BankWrites.required_iff ran⟩
 
 theorem banks : n ∈ out.bankRoots ↔ BankRoots.Required out.nodes
-    (BankRoots.sources l.workers objects) (hostOnly closed exports archive) selection n := by
+    (BankRoots.sources l.workers config.objects) (config.hostOnly exports) config.selection n := by
   rw [h.units.banks,h.units.nodes,h.layout.required]
 
-theorem runtime : l.convention.runtime n ↔ Runtime l.workers.graph (hostOnly closed exports archive) out.bankRoots n := by
+theorem runtime : l.convention.runtime n ↔ Runtime l.workers.graph (config.hostOnly exports) out.bankRoots n := by
   rw [Runtime,h.units.banks,h.layout.runtime]
 
 theorem native (mem : r ∈ out.units) (internal : r.host = false) :
-    Layout.Candidate l.workers l.convention exports objects closed selection r.symbol ∧ Layout.Requested selection r.symbol ∧
-      (r.runtime ↔ Runtime l.workers.graph (hostOnly closed exports archive) out.bankRoots r.symbol) ∧
-      (r.freshBanks ↔ hostOnly closed exports archive ∧ r.symbol ∉ out.bankRoots) ∧
-      ∃ u order, Included out r u ∧ WorkerRecipe.Certificate l o r.symbol r u order := by
+    Layout.Candidate l.workers l.convention exports config.objects config.closed config.selection r.symbol ∧
+      Layout.Requested config.selection r.symbol ∧
+      (r.runtime ↔ Runtime l.workers.graph (config.hostOnly exports) out.bankRoots r.symbol) ∧
+      (r.freshBanks ↔ config.hostOnly exports ∧ r.symbol ∉ out.bankRoots) ∧
+      ∃ u order, Included out r u ∧ WorkerRecipe.Certificate l config.recipes r.symbol r u order := by
   obtain ⟨chosen,u,order,pair,cert⟩ := h.units.internal mem internal
   obtain ⟨parent,request⟩ := h.layout.selected.mp chosen
   exact ⟨parent,request,by rw [cert.runtime,h.runtime],by rw [cert.fresh,h.units.banks,h.layout.fresh],u,order,pair,cert⟩
 
 theorem external (mem : r ∈ out.units) (host : r.host) :
-    ∃ e, Selected exports selection e ∧
-      (r.runtime ↔ Runtime l.workers.graph (hostOnly closed exports archive) out.bankRoots (HostRecipe.root l e) ∨
-        HostRecipe.owner l e) ∧ ∃ u, Included out r u ∧ HostRecipe.Certificate l o e r u := by
+    ∃ e, Selected exports config.selection e ∧
+      (r.runtime ↔ Runtime l.workers.graph (config.hostOnly exports) out.bankRoots (HostRecipe.root l e) ∨
+        HostRecipe.owner l e) ∧ ∃ u, Included out r u ∧ HostRecipe.Certificate l config.recipes e r u := by
   obtain ⟨e,chosen,u,pair,cert⟩ := h.units.publicEntry mem host
   exact ⟨e,h.host_request.mp chosen,by rw [cert.runtime,h.runtime],u,pair,cert⟩
 
-theorem omitted (skip : ¬Layout.Requested selection n) : ∀ r ∈ out.units, r.symbol ≠ n := by
+theorem omitted (skip : ¬Layout.Requested config.selection n) : ∀ r ∈ out.units, r.symbol ≠ n := by
   intro r mem same
   cases host : r.host
   · exact skip (h.workers.mp ⟨r,mem,host,same⟩).2
@@ -170,7 +170,7 @@ theorem omitted (skip : ¬Layout.Requested selection n) : ∀ r ∈ out.units, r
     exact skip (name ▸ used.2.2)
 
 
-theorem host_binding (picked : Selected exports selection e) :
+theorem host_binding (picked : Selected exports config.selection e) :
     e.name ∈ out.reads ∧ ∃ src body, p.findProc? e.name = some src ∧
       l.workers.root e.name = workerSymbol p.records src (Instances.concrete e.name) ∧
       l.workers.byName[l.workers.root e.name]? = some body := by
@@ -180,19 +180,19 @@ theorem host_binding (picked : Selected exports selection e) :
   rw [h.units.sources,b.reads_iff]
   exact ⟨⟨_,need,rfl⟩,rest⟩
 
-theorem selected_entry (picked : Selected exports selection e) :
-    ∃ source r u, p.findProc? e.name = some source ∧ Included out r u ∧ HostRecipe.Certificate l o e r u ∧
+theorem selected_entry (picked : Selected exports config.selection e) :
+    ∃ source r u, p.findProc? e.name = some source ∧ Included out r u ∧ HostRecipe.Certificate l config.recipes e r u ∧
       r.root = workerSymbol p.records source (Instances.concrete e.name) := by
   obtain ⟨_,src,_,find,symbol,_⟩ := h.host_binding picked
   obtain ⟨r,u,pair,cert⟩ := h.units.host (h.host_request.mpr picked)
   exact ⟨src,r,u,find,pair,cert,by rw [cert.entry,HostRecipe.root,Workers.exportRoot,symbol]⟩
 
-theorem public_entry (selected : Selected exports selection e) (_bound : e.name ∈ rootsFor selection exports) :
-    ∃ source r u, p.findProc? e.name = some source ∧ Included out r u ∧ HostRecipe.Certificate l o e r u ∧
+theorem public_entry (selected : Selected exports config.selection e) (_bound : e.name ∈ rootsFor config.selection exports) :
+    ∃ source r u, p.findProc? e.name = some source ∧ Included out r u ∧ HostRecipe.Certificate l config.recipes e r u ∧
       r.root = workerSymbol p.records source (Instances.concrete e.name) :=
   h.selected_entry selected
 
-theorem stateless (entry : Selected exports selection e) (inline : e.headerInline) :
+theorem stateless (entry : Selected exports config.selection e) (inline : e.headerInline) :
     ∀ n, HostRecipe.Needed l e n → HostRecipe.Stateless l e n := by
   obtain ⟨_,_,_,cert⟩ := h.units.host (h.host_request.mpr entry)
   intro n needed
@@ -200,8 +200,8 @@ theorem stateless (entry : Selected exports selection e) (inline : e.headerInlin
 
 end Certificate
 
-theorem published (ran : plan p exports trusted summaries optimize objects archive debugDirs? closed selection separate = .ok out) :
-    Host out n ↔ ∃ e, Selected exports selection e ∧ e.symbol = n :=
+theorem published (ran : plan p exports trusted config = .ok out) :
+    Host out n ↔ ∃ e, Selected exports config.selection e ∧ e.symbol = n :=
   let ⟨_,_,_,h⟩ := planned ran; h.hosts
 
 /-- Every selected host is bound to a concrete source in the reads,
@@ -218,7 +218,7 @@ theorem compiled_host {req : LinkRequest} (ran : req.compile us = .ok out) :
 
 /-- A full request always binds its host root. Its public recipe retains
     the caller's external symbol and the exact declared scalar bounds. -/
-theorem host_origin (ran : plan p exports trusted summaries optimize objects archive debugDirs? closed none separate = .ok out)
+theorem host_origin (ran : plan p exports trusted ⟨o,objects,archive,closed,none⟩ = .ok out)
     (entry : e ∈ exports) (host : e.host) :
     ∃ source r, p.findProc? e.name = some source ∧ r ∈ out.units ∧ r.host ∧ r.symbol = e.symbol ∧
       r.entryRanges = e.entryRanges ∧ r.root = workerSymbol p.records source (Instances.concrete e.name) := by
@@ -228,7 +228,7 @@ theorem host_origin (ran : plan p exports trusted summaries optimize objects arc
 
 /-- Local replacements required by a prebuilt object have their own
     recipe, including private definitions with one source caller. -/
-theorem referenced (h : Certificate p exports trusted o objects archive closed none out l ws hs)
+theorem referenced (h : Certificate p exports trusted ⟨o,objects,archive,closed,none⟩ out l ws hs)
     (member : n ∈ l.workers.index.definitions) (provided : objects.isEmpty = false)
     (ref : Objects.Reference l.workers.byName (.ofList l.workers.index.definitions) objects n) : Worker out n :=
   h.worker_request.mpr (Layout.referenced h.layout member provided ref)

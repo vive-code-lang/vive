@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ValueInputs.Origin
 import ViveProofs.Packages.Codec.Issued.Bound
 import ViveProofs.CoreSyntax.Linked.Identifiers
 
@@ -21,26 +22,14 @@ def Assigned (xs : List Proc) (d : Proc) := Private d ∨ (d.isPrivate = false �
 
 private def identity (d : Proc) := (d.isPrivate,site d)
 
-private theorem staged (done : StagedResults.expand d = .ok r) : identity r = identity d := by
-  simp only [StagedResults.expand,pure_bind] at done
-  repeat' first | split at done | contradiction | obtain ⟨_,_,done⟩ := bind_ok done
-  all_goals cases done; rfl
-
-private theorem value (ok : ValueInputs.expand d = .ok q) : identity q = identity d := by
-  obtain ⟨_,before,ok⟩ := bind_ok ok
-  have original := staged before
-  simp only [pure_bind] at ok
-  repeat' first | split at ok | contradiction | obtain ⟨_,_,ok⟩ := bind_ok ok
-  all_goals cases ok;exact original
-
 theorem expansion (done : expandInput false d = .ok q) : q.isPrivate = d.isPrivate ∧ site q = site d := by
   apply Prod.mk.inj
   change identity q = identity d
-  simp only [expandInput,Bool.false_eq_true,↓reduceIte] at done
+  simp only [expandInput,initialFrame,Bool.false_eq_true,↓reduceIte] at done
   split at done
   · split at done <;> cases done <;> rfl
-  have copy := value (Check.atSource_ok done)
-  exact copy
+  rw [ValueInputs.expand_preserved (Check.atSource_ok done)]
+  rfl
 
 private theorem visible (ok : Check.WorkerOrigin xs q) (origins : ∀ d ∈ xs, Visible src d) : Visible src q := by
   cases ok with

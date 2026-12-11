@@ -13,33 +13,18 @@ open Unification
 open PrivateInputs (Watch Agenda Pending)
 
 theorem subscribed (p : Pending old) (r : Var) : Signal p.queue (p.subscribe r).queue .unchanged := by
-  unfold Pending.subscribe
-  dsimp only
-  split
-  · exact .refl _
-  · rename_i ds hit
-    refine ⟨rfl,fun _ h => h,id,?_⟩
-    intro _ i prev seen
-    unfold Follows revise
-    dsimp only [Pending.keep]
-    rw [Std.HashMap.getElem?_insert]
-    by_cases eq : r = i
-    · subst i
-      cases Option.some.inj (hit.symm.trans seen)
-      refine ⟨ds.insert p.queue.current,by simp,?_⟩
-      intro j old_
-      exact Std.HashSet.mem_insert.mpr (.inr old_)
-    · simp only [beq_iff_eq,eq,↓reduceIte,seen]
-      exact ⟨prev,rfl,fun _ h => h⟩
+  refine ⟨rfl,fun _ h => h,id,?_⟩
+  intro _ i prev seen
+  unfold Follows revise
+  dsimp only [Pending.subscribe,Pending.keep]
+  by_cases eq : r = i
+  · subst i
+    exact ⟨prev.insert p.queue.current,by simp [seen],fun _ h => Std.HashSet.mem_insert.mpr (.inr h)⟩
+  · exact ⟨prev,by simp [Std.HashMap.getElem?_modify,eq,seen],fun _ h => h⟩
 
 theorem listens (p : Pending old) {r : Var} (seen : p.queue.watch[r]? = some ds) :
-    ∃ readers, (p.subscribe r).queue.watch[r]? = some readers ∧ p.queue.current ∈ readers := by
-  unfold Pending.subscribe
-  dsimp only
-  split
-  · rename_i no; rw [no] at seen; cases seen
-  rename_i more hit
-  exact ⟨more.insert p.queue.current,by simp [Pending.keep],Std.HashSet.mem_insert_self⟩
+    ∃ readers, (p.subscribe r).queue.watch[r]? = some readers ∧ p.queue.current ∈ readers :=
+  ⟨ds.insert p.queue.current,by simp [Pending.subscribe,Pending.keep,seen],Std.HashSet.mem_insert_self⟩
 
 private theorem away (p : Pending old) (k r : Var) (ne : k ≠ r) :
     (p.wake k).queue.watch[r]? = p.queue.watch[r]? := by

@@ -102,7 +102,7 @@ def main():
         run('forwarder-positive', [CORE/'.lake/build/bin/vive', 'check', client])
         _, error = run('raw-host-export', [CORE/'.lake/build/bin/nativeC', 'export', client,
             'fixture_finish', 'vive_forbidden'], 1)
-        assert 'slice' in error or 'word' in error
+        assert 'host entry requires concrete scalar results' in error, error
         report['boundary_rejections'].append('raw-host-export')
         foreign = out/'split-zero/foreign.vive'
         foreign.write_text('import forwarder.vive\n'+forward.replace('fixture_finish', 'external_finish'))

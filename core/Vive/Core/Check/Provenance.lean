@@ -28,8 +28,6 @@ private theorem lower_records (done : ExclusiveSlices.lower p hs external name r
 
 theorem Methods.inherit_records : (Methods.inheritPromises p).records = p.records := by
   unfold Methods.inheritPromises
-  split <;> try rfl
-  simp only [pure_bind]
   split <;> rfl
 
 theorem ByteLiterals.intern_records : (ByteLiterals.intern p).records = p.records := by

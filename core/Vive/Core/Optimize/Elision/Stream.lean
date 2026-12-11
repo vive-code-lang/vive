@@ -9,8 +9,9 @@ open Loops
 private abbrev Incoming := Std.HashMap Nat (List (Nat × Arc))
 
 private def incoming (p : CheckedProc) (members : PCs) (fixed : Guards) (inputs : Frames) : Incoming :=
+  let slots := p.decl.slots.length
   members.toList.foldl (init := {}) fun out pc =>
-    (guardedArcs p.decl.slots.length p.code[pc]! fixed inputs).foldl (init := out) fun acc (dst,e) =>
+    (guardedArcs slots p.code[pc]! fixed inputs).foldl (init := out) fun acc (dst,e) =>
       if members.contains dst then acc.insert dst ((pc,e) :: acc.getD dst []) else acc
 
 private partial def trace (edges : Incoming) (head : Nat) (active : List Nat) (given : Guards)
@@ -29,7 +30,7 @@ def certify (p : CheckedProc) (head : Nat) (members : PCs) (given : Guards) (vie
   let candidate := fun (narrow : Bool) => do
     let edges := incoming p members (if narrow then given else []) inputs
     let rows ← demands.foldlM (fun rows (pc,g) => trace edges head [] given rows pc g) {}
-    if h : closed p head members given rows views narrow inputs then some (Trace.mk rows narrow h) else none
+    if h : Closed p head members given rows views narrow inputs then some (Trace.mk rows narrow h) else none
   (candidate false).orElse fun _ => if given.isEmpty then none else candidate true
 
 def Test.read? (p : CheckedProc) (t : Trip) (flip : Bool) : Option (Test p t) :=
@@ -42,7 +43,7 @@ def Test.read? (p : CheckedProc) (t : Trip) (flip : Bool) : Option (Test p t) :=
   | _ => none
 
 private def schedule (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Guards)
-    (spans : List Span) (inputs : Frames) (control : controls p t head members) (fitted : Arithmetic) (flip : Bool) :
+    (spans : List Span) (inputs : Frames) (control : Controls p t head members) (fitted : Arithmetic) (flip : Bool) :
     Option (Schedule p head members t given spans inputs fitted) := do
   let test ← Test.read? p t flip
   let fields ← spans.mapM fun s => (fieldAt p s).map (s.pc,·)
@@ -53,17 +54,17 @@ private def schedule (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (
   let cert ← certify p head members given (spans.map (·.view))
     ((t.test,test.counter) :: (t.test,test.limit) :: demands) inputs
   if hit : test.counter ∈ cert.rows.getD t.test [] ∧ test.limit ∈ cert.rows.getD t.test [] ∧
-      spans.all (records p cert.rows) ∧ fitted.all (Fitted.recorded p t.test indexed cert.rows) then
+      Indexed p cert.rows spans ∧ RecordedFactors p t.test indexed cert.rows fitted then
     return ⟨test,control,cert,⟨hit.1,hit.2.1⟩,hit.2.2.1,by
       cases fitted with
-      | nil => rfl
+      | nil => intro item member; contradiction
       | cons _ _ => exact hit.2.2.2⟩
   none
 
 def check (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Guards)
     (spans : List Span) (inputs : Frames) (fitted : Arithmetic := []) :
     Option (Schedule p head members t given spans inputs fitted) :=
-  if control : controls p t head members then
+  if control : Controls p t head members then
     let tryOrder := schedule p head members t given spans inputs control fitted
     (tryOrder false).orElse fun _ => tryOrder true
   else none

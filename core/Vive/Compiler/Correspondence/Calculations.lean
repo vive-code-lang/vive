@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Order
 import Vive.Compiler.Correspondence.Trace
 
@@ -84,12 +85,8 @@ private def certifyUse (read : Fetch) (size : Nat) (u : WordUse) : Result (PLift
     else throw s!"word operator {u.operator} at {u.start} has different operands, guards or result"
 
 def certifyUses (read : Fetch) (size : Nat) :
-    (uses : List WordUse) → Result (PLift (∀ use ∈ uses, use.Valid read size))
-  | [] => .ok ⟨by simp⟩
-  | u::us => do
-    let first ← certifyUse read size u
-    let rest ← certifyUses read size us
-    return ⟨by simpa using And.intro first.down rest.down⟩
+    (uses : List WordUse) → Result (PLift (∀ use ∈ uses, use.Valid read size)) :=
+  Certification.all (certifyUse read size)
 
 /-- Run the next k primitive effects, stopping on the first refusal. -/
 def Attempt (read : Fetch) (policy : RunPolicy) :

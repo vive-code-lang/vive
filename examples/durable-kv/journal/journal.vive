@@ -33,8 +33,7 @@ fn recover(edit file:Stream, edit table:db.Index, edit packet:mutbytes) {
     invoke os_read_full_at(file,packet,16,body,got,error)?;
     if got != body { break; }
     size = 16 +% body;
-    let view:bytes;
-    bytes.window(view,packet,0,size)?;
+    let view:bytes = packet[0,size]?;
     end = size -% 4;
     invoke codec.verify(view,end)?;
     invoke codec.request(view,request)?;
@@ -47,7 +46,7 @@ fn recover(edit file:Stream, edit table:db.Index, edit packet:mutbytes) {
       Get(key) => { drop key; fail; }
       Stop => { fail; }
     }
-    offset = offset + size;
+    offset += size;
     drop n,body,got;
   }
   // A short tail follows the last complete record. Complete but corrupt
@@ -59,18 +58,13 @@ fn recover(edit file:Stream, edit table:db.Index, edit packet:mutbytes) {
 
 pub fn open(path:bytes, edit packet:mutbytes) -> store:Store {
   invoke os_open(path,1,file,error)?;
-  invoke os_lock(file,error) else close;
-  invoke os_sync(file,error) else close;
-  invoke os_sync_parent(path,error) else close;
-  invoke db.init(table) else close;
-  if try invoke recover(file,table,packet) {
-    store = Store(move file,move table,0);
-    return;
-  }
-  drop(table);
-close:
-  invoke os_close(file,ignored) either;
-  fail;
+  on fail { invoke os_close(file,ignored) either; }
+  invoke os_lock(file,error)?;
+  invoke os_sync(file,error)?;
+  invoke os_sync_parent(path,error)?;
+  using on fail table := db.init()?;
+  invoke recover(file,table,packet)?;
+  store = Store(move file,move table,0);
 }
 
 pub fn close(take store:Store) {
@@ -85,7 +79,7 @@ fn missing(edit response:mutbytes) -> size:word {
   return 12;
 }
 
-fn lookup(table:ref<db.Index>, packet:bytes, take key:codec.Utf8Key@packet,
+fn lookup(table:&db.Index, packet:bytes, take key:codec.Utf8Key@packet,
           edit response:mutbytes) -> size:word {
   if try invoke db.get(table,packet,key,value,revision) {
     n = value.len;
@@ -102,14 +96,14 @@ fn lookup(table:ref<db.Index>, packet:bytes, take key:codec.Utf8Key@packet,
 // through the exact file projection that issued the sync evidence.
 record Receipt anchored Store via file { proof:SyncedWrite; }
 
-fn commit(store:ref<Store>, packet:bytes) -> receipt:Receipt@store {
+fn commit(store:&Store, packet:bytes) -> receipt:Receipt@store {
   file = &store.file;
   invoke os_write_pending(file,packet,written,error)?;
   invoke os_sync_written(file,written,synced,error)?;
   pack(receipt,synced);
 }
 
-fn acknowledge(store:ref<Store>, take receipt:Receipt@store, edit response:mutbytes) {
+fn acknowledge(store:&Store, take receipt:Receipt@store, edit response:mutbytes) {
   revision = store.table.sequence;
   drop receipt;
   response.u16le[0] = 0;
@@ -138,6 +132,6 @@ pub fn execute(edit store:Store, packet:bytes, take request:codec.Request@packet
     }
   }
 failed:
-  with edit store { store.failed = 1; }
+  store.failed = 1;
   fail;
 }

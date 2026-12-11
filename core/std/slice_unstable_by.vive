@@ -2,8 +2,7 @@ imports indexed_heap indexed_select three_way_partition order_policy indexed_sor
 
 places: word
 
-places child:mutslice<T>
-places policy:ref<P>
+places child:mutslice<T> policy:ref<P>
 
 namespace child
 
@@ -110,9 +109,9 @@ private fn extreme<P,T> edit data:slice<T> edit policy val n wanted -> position
   while i < n
     slice.get candidate data i ?
     slice.get current data best else release_candidate
-    invoke compare_by policy candidate current compared else release_both
+    compare_by policy candidate current compared else release_both
     drop current, candidate
-    invoke order_code compared tag ?
+    order_code compared tag ?
     select.eq best tag wanted i best
     drop(tag)
     i +%= 1
@@ -147,7 +146,7 @@ fn slice_select_nth_unstable_by<P,T> edit child edit policy val rank
     interior:
     zero = 0
     budget = n +% n
-    select.lt budget budget n 18446744073709551615 budget
+    select.lt budget budget n word.max budget
     child_select_range .. zero n rank budget ?
   return
   failed:

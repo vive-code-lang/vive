@@ -3,6 +3,8 @@ import Vive.Surface.Ownership.Shape
 
 namespace Vive.Surface.Ownership
 
+def pendingTrapMessage := "a modeled trap cannot abandon a pending duty; consume it before this operation"
+
 /-- A scoped failure can keep its primary error or replace it with a terminal's error.
     Explicitly consuming an owner removes its obligation under either policy. -/
 inductive FailurePolicy where

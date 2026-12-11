@@ -23,9 +23,7 @@ fn map_init<K,V> ?map:HashMap<K,V> reserve -> map
   AllocateBuckets hm_buckets
   pack map ..
 
-places map:HashMap<K,V>
-places key stored:K
-places entry:MapEntry<K,V>
+places map:HashMap<K,V> key stored:K entry:MapEntry<K,V>
 signature: value:V
 places query:ref<K>
 
@@ -75,7 +73,7 @@ fn reserve<K,V> edit map, additional
     need = cells.len + additional
     cap = mask +% 1
     hm_buckets .. ?
-    invoke hm_rehash .. cap ?
+    hm_rehash .. cap ?
 
 fn shrink_to<K,V> edit map, minimum
   with edit map as ..
@@ -85,7 +83,7 @@ fn shrink_to<K,V> edit map, minimum
       need = max(live, minimum)
       cap = 0
       hm_buckets .. ?
-      invoke hm_rehash .. cap ?
+      hm_rehash .. cap ?
 
 fn shrink_to_fit<K,V> edit map
   invoke shrink_to map 0 ?
@@ -107,13 +105,13 @@ namespace
 # On an occupied key the policy borrows the resident value and edits the
 # proposal. Refusal returns the key and current proposal without changing
 # the map. A missing key inserts the proposal directly.
-method map_merge_values<P,V> in resident:ref<V> proposal:V ok = err =
+method map_merge_values<P,V>(resident:ref<V> proposal:V) ok = err =
 
 fn map_merge<P,K,V> edit map take key value ! key value
   with edit map as ..
     if try hm_probe(..)
       old = &bucket.value
-      invoke map_merge_values<P,V> old value ?
+      map_merge_values<P,V> old value ?
       drop old, bucket
       slots.exchange_field cells pos value value ?
       drop value, key
@@ -129,7 +127,7 @@ bind map_merge_values<ReplaceValue,_> replace_value
 namespace map for HashMap
 
 fn put<K,V> edit map take key value ! key value
-  invoke map_merge<ReplaceValue,K,V> map key value ?
+  map_merge<ReplaceValue,K,V> .. ?
 
 fn insert<K,V> edit map take key value -> inserted ! key value
   with edit map as ..
@@ -334,7 +332,7 @@ fn remove_entry_by<P,K,V> edit map ..ByteSearch -> stored value
 namespace
 # A miss succeeds with found = 0. On either callback outcome all three
 # arguments keep their edits. Only the value is lent out of the bucket.
-method map_edit_value<A,S,V> in item:V state:S args:A ok = err =
+method map_edit_value<A,S,V>(item:V state:S args:A) ok = err =
 
 fn map_edit<K,V,S,A> edit map:HashMap<K,V>, edit key:K, edit state:S, edit args:A -> found:word
   with edit map as ..

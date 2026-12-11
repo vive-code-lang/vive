@@ -35,7 +35,7 @@ structure Facts (p : Checked) (out : LinkPlan) (standalone : Bool) (symbol name 
   imported : suppliedLeaf p.records src.decl = none →
     ∃ abi, b.body.decl.nativeLeaf = some (.linked abi) ∧ Import p out standalone symbol name abi
 
-variable (h : Plans.Certificate p es trusted opts objects archive closed selection out l ws hs)
+variable (h : Plans.Certificate p es trusted config out l ws hs)
     (plain : out.specialized = false) (mono : Resolution.Concrete p)
 include h plain
 
@@ -55,7 +55,7 @@ private theorem resolve (m : sym ∈ l.entries) :
 
 include mono in
 theorem fact (m : (sym,v) ∈ out.facts) :
-    ∃ n src, Facts p out (hostOnly closed es archive) sym n src v := by
+    ∃ n src, Facts p out (config.hostOnly es) sym n src v := by
   obtain ⟨n,q,src,eq,raw,leaf⟩ := resolve h plain (h.worker_request.mp (h.fact.mp m).1)
   obtain ⟨_,_,b⟩ := h.layout.sources
   have empty := reused h plain
@@ -76,7 +76,7 @@ theorem fact (m : (sym,v) ∈ out.facts) :
     have subset : [n] ⊆ l.workers.reads := by simpa using live
     rw [prepare_iff h.layout.prepared empty subset]
     simp only [←all sep]; rfl
-  have banked : abi.banks ↔ Banked p out (hostOnly closed es archive) n sym := by
+  have banked : abi.banks ↔ Banked p out (config.hostOnly es) n sym := by
     rw [banks,h.layout.banked,←h.units.banks,flag]
     rfl
   have ordered : Grants.Ordered abi.grants := by
@@ -88,7 +88,7 @@ theorem fact (m : (sym,v) ∈ out.facts) :
 
 include mono in
 theorem internal {r : Recipe} (mem : r ∈ out.units) (worker : r.host = false) :
-    ∃ n src, Binding p out r.symbol n src ∧ (r.runtime ↔ Runtime p out (hostOnly closed es archive) n r.symbol) := by
+    ∃ n src, Binding p out r.symbol n src ∧ (r.runtime ↔ Runtime p out (config.hostOnly es) n r.symbol) := by
   obtain ⟨in_,_,_,_,recipe⟩ := h.units.internal mem worker
   obtain ⟨n,q,src,eq,_⟩ := resolve h plain in_
   obtain ⟨_,_,b⟩ := h.layout.sources

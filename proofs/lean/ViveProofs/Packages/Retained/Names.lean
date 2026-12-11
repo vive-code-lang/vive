@@ -61,7 +61,7 @@ theorem worker_names (b : NativeWorkers.Basis p ns grants pub w g prov) (plain :
   have same := Reselection.exclusive b plain a ma q mq eq
   rw [same]
 
-theorem plain_names (h : Plans.Certificate p es trust opts obj pub mode sel out l ws hs)
+theorem plain_names (h : Plans.Certificate p es trust config out l ws hs)
     (plain : out.specialized = false) : Distinct l.workers.graph := by
   obtain ⟨_,_,b⟩ := h.layout.sources
   exact worker_names b (by simpa [h.units.specialized] using plain)

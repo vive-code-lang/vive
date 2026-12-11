@@ -46,8 +46,8 @@ theorem marked {named : Names} (within : Within (named.map Prod.fst) reads) : ma
 
 theorem names {named : Names} (cover : Instances.Covers p roots (named.map Prod.fst)) (within : Within (named.map Prod.fst) reads) (nameAt : Nat → String)
     (key : Keys.Kind → Ty → String) :
-    named.mapM (fun (i,s) => KeyLower.clone p named nameAt i s key) =
-      named.mapM (fun (i,s) => KeyLower.clone q named nameAt i s key) := by
+    named.mapM (fun (i,s) => KeyLower.clone (.build p named key) nameAt i s) =
+      named.mapM (fun (i,s) => KeyLower.clone (.build q named key) nameAt i s) := by
   apply mapM_same
   rintro ⟨i,s⟩ member
   exact h.clone cover within (List.mem_map.mpr ⟨(i,s),member,rfl⟩)
@@ -114,7 +114,9 @@ theorem specialize (scan : p.instancesFrom (roots.map Instances.concrete) = .ok 
       have eq : p.procedure name = q.procedure name := h.find (root name hit)
       simp only [eq]
     · funext _
-      simp only [scan,next,bind,Except.bind,h.source within,h.generated cover within]
+      have source := h.source within
+      unfold sourceGraph? at source
+      simp only [scan,next,bind,Except.bind,source,h.generated cover within]
 
 theorem specialized (ran : p.specializeRoots roots = .ok (graph,named)) (within : Within (Instances.inventory graph named) reads) :
     q.specializeRoots roots = .ok (graph,named) := (h.specialize (Instances.specialized ran) within).symm.trans ran

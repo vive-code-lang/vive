@@ -8,7 +8,7 @@ open Mapped.Body (Vars)
 open Scalar (Tokens Expr)
 open Scalar.Parser (jump)
 
-abbrev Parse (α : Type) := Tokens → Option (α × Tokens)
+abbrev Parse := Scalar.TokenReader
 
 def slot (vs : Vars) : Parse Nat := fun ts => do
   let (p,ts) ← Mapped.Body.Parser.place ts
@@ -34,6 +34,13 @@ private def toClose (k : Prefix) : Parse Prefix
   | .symbol ")" :: .symbol ";" :: ts => some (k,ts)
   | _ => none
 
+private def transferOwner (vs : Vars) : Parse Prefix := fun ts => do
+  let (i,.symbol "=" :: ts) ← slot vs ts | none
+  guard (vs.type? i == some .owner)
+  let (j,.symbol ";" :: ts) ← slot vs ts | none
+  guard (vs.type? j == some .owner)
+  return (.transfer i j,ts)
+
 def effect (vs : Vars) : Parse Prefix
   | .name "vv_owner_drop" :: .symbol "(" :: ts => do
     let (src,ts) ← pointer vs ts
@@ -56,12 +63,7 @@ def effect (vs : Vars) : Parse Prefix
   | .name "vive_txn_finish" :: .symbol "(" :: ts => do
     let (done,ts) ← flag ts
     toClose (.commit done) ts
-  | ts => do
-    let (i,.symbol "=" :: ts) ← slot vs ts | none
-    guard (vs.type? i == some .owner)
-    let (j,.symbol ";" :: ts) ← slot vs ts | none
-    guard (vs.type? j == some .owner)
-    return (.transfer i j,ts)
+  | ts => transferOwner vs ts
 
 private def empty : String → Option Request
   | "vive_channel_peer_closed" => some .closed

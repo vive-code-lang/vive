@@ -37,7 +37,7 @@ static for step _ in IterSteps
     cells = &heap.cells
     let inner
     with edit iter as ..
-      invoke vector_iter_{step} cells inner item ?
+      vector_iter_{step} cells inner item ?
 
 # A drain owns the heap until the caller recovers its empty storage.
 resource HeapDrain<T> inner:VectorDrain<T>
@@ -51,7 +51,7 @@ fn drain_len<T> drain:&HeapDrain<T> -> count = vector_drain_len(edit drain.inner
 
 static for step _ in IterSteps
   fn drain_{step}<T> edit drain -> item
-    invoke vector_drain_{step} drain.inner item ?
+    vector_drain_{step} drain.inner item ?
 
 # A refused close returns the drain with its remaining elements.
 static for operation in [finish_empty close]
@@ -130,7 +130,7 @@ fn append<T> edit heap donor:BinaryHeap<T>
         a_fits = total <= a.capacity
         b_fits = total <= b.capacity
         if a_fits > b_fits || (a_fits == b_fits && n >= m)
-          invoke extend a b .. ?
+          extend a b .. ?
           return
         invoke extend b a m n total ?
       invoke swap a b ?

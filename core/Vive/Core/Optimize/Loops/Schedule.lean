@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.Select
+import Vive.Core.Optimize.Loops.Selection
+import Vive.Core.Optimize.Loops.Summary
 import Vive.Core.Optimize.Loops.Storage.Plan
 
 /-! Plans and observations for one checked worker. -/
@@ -23,14 +24,6 @@ structure Plans (p : CheckedProc) (stored : StoredWord.Plan p) where
 
 def Plans.remainingNeeds (plans : Plans p stored) (loop : CountedAccess.Loop p stored) :=
   loop.needs.filter fun need => !plans.entryProducts.contains (loop.head,need)
-
-def Facts.knownLaps (f : Facts p) : Option Nat := do
-  let trip ← f.trip
-  let .lit limit := trip.limit | none
-  let rec ← f.recurrences.find? (·.home == trip.counter)
-  let (_, .literal first) ← rec.initial.head? | none
-  guard (rec.initial.all fun (_,v) => v == .literal first)
-  trip.count? first.toNat limit.toNat
 
 /-- An ordinary nested loop can keep its checked side exits inside a C
     loop. A constant outer trip lets LLVM specialize inner bounds. Match

@@ -156,11 +156,11 @@ omit b plain in
 def Owner (q : CheckedProc) := q.decl.args.head?.any (·.ty == .owner)
 
 omit b plain in
-theorem public_host (cert : Plans.Certificate p es trust opts objs archive closed sel out l ws hs)
+theorem public_host (cert : Plans.Certificate p es trust config out l ws hs)
     (plain : out.specialized = false) (mono : Resolution.Concrete p)
     (m : r ∈ out.units) (host : r.host) :
-    ∃ e key q, Plans.Selected es sel e ∧ (r.root,r.symbol) = (key,e.symbol) ∧ Binding p out key e.name q ∧
-        (r.runtime ↔ Runtime p out (hostOnly closed es archive) e.name key ∨ Owner q) := by
+    ∃ e key q, Plans.Selected es config.selection e ∧ (r.root,r.symbol) = (key,e.symbol) ∧ Binding p out key e.name q ∧
+        (r.runtime ↔ Runtime p out (config.hostOnly es) e.name key ∨ Owner q) := by
   obtain ⟨e,picked,runs,_,_,spec⟩ := cert.external m host
   obtain ⟨_,_,proof⟩ := cert.layout.sources
   have simple : l.workers.named = [] := by simpa [cert.units.specialized] using plain

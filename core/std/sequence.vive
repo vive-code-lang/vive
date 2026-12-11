@@ -22,7 +22,7 @@ fn seq_with_capacity(%Deque.capacity) -> %Deque
   slot = 8
   while !(index <= slot)
     guard slot < 1152921504606846976 else refused
-    slot = slot * 2
+    slot *= 2
   alloc data slot else refused
   mask = slot - 1
   cursor = slot = head = length = index = value = 0
@@ -45,21 +45,21 @@ namespace seq
 
 fn push_back(%Deque)
   if !(length <= mask)
-    invoke grow() ?
+    grow()?
   slot = head + length
-  slot = slot & mask
+  slot &= mask
   store data slot value ?
-  length = length + 1
+  length += 1
   return
 
 fn push_front(%Deque)
   if !(length <= mask)
-    invoke grow() ?
-  head = head - 1
-  head = head & mask
+    grow()?
+  head -= 1
+  head &= mask
   slot = head
   store data slot value ?
-  length = length + 1
+  length += 1
   return
 
 private fn position(%Deque)
@@ -69,14 +69,14 @@ private fn position(%Deque)
   fail
 
 fn get(%Deque)
-  invoke position() ?
+  position()?
   load value data slot ?
   return
 
 namespace
 
 fn seq_set(%Deque)
-  invoke seq_position() ?
+  seq_position()?
   store data slot value ?
   return
 
@@ -119,7 +119,7 @@ fn vec_with_capacity(%Vector.capacity) -> %Vector
 fn vec_push(%Vector)
   store data length value -> appended, grow
   grow:
-  invoke seq_grow() ?
+  seq_grow()?
   store data length value ?
   appended:
   length += 1

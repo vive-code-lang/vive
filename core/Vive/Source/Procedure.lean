@@ -70,7 +70,7 @@ def Declaration.foreignBinding (d : Declaration) : Except String ForeignBinding 
     unless mode == .noescape do d.header.problem "region requires nounwind noescape"
     let extent :: body := sig | d.header.problem "expected region ADDRESS EXTENT"
     let (callback,frame) := ForeignBinding.readCallback body
-    return ⟨← read frame,.region first extent,mode,callback,none,none⟩
+    return ⟨← read frame,.region (.ofFields first extent),mode,callback,none,none⟩
   let target ← ForeignBinding.readTarget d.header kind first
   let (callback,sig) := ForeignBinding.readCallback sig
   let (effect,sig) := ForeignBinding.readEffect sig

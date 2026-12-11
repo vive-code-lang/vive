@@ -214,7 +214,7 @@ The response reports `core_admission: not-run`. Follow the edit with an [executi
 | --- | --- |
 | One file without imports | Git blob identity of the exact bytes |
 | Module with imports | Loaded relative paths and exact Surface texts, including private bodies and unused imports |
-| Explicit `--core-library` | Surface sources plus the ordered canonical paths and exact texts of all loaded provider files, including Surface imports linked into one Core module |
+| Explicit `--core-library` | Surface sources, ordered provider paths and exact texts, and the targets of redirected imports, including Surface files linked into one Core module |
 
 A private helper can change behavior while its public signature stays the same. Inspect again when a covered source changes. The revision excludes the toolchain, foreign implementations and tests.
 
@@ -251,7 +251,22 @@ Use a [signature query](README.md#find-how-to-call-a-procedure) for call syntax.
 | `--core-library FILE` | Check provider declarations in the same frontend request as the client. Resource context includes declared access modes and trap finalizers. |
 | `--core-query interpreted` or `--core-query compiled` | Read declarations for `--core-library` with a separate Lake tool. `--lake PATH` or `LAKE` also selects an external query and defaults to interpreted mode. |
 
+To follow a standard library call into its provider, use the same module
+and file spellings as [`signature`](BUILDING.md#inspect-a-call). A local
+`std/search.vive` takes precedence. With the bundled library, the first
+command shows the value function and the second shows its Core provider.
+
+```sh
+./vive context std.search --entry lower
+./vive context std/search.vive --entry lower_bound
+```
+
 The context query uses the same source snapshot for the selected bodies and the revision. When a Core file imports a value module, the snapshot includes the Core providers selected by that module. If the query reports `S_STALE`, a file or an import changed during the query. For example, a new local library can take precedence over a bundled one. Inspect again to read the new source.
+
+Use the names in the report with `--entry` and `--expand`. The query also
+accepts visible import aliases. For example, after `import units as u`,
+`--entry u.inc` selects the imported `inc` definition. The returned `entry`
+is its key in `functions`, even when several aliases name the same function.
 
 You can select a private helper or a concrete template instance. The query reports module visibility separately from root exports. Its revision covers Surface source even when a provider supplies checked declarations. Use [provider-bound inspection](#explicit-provider-bound-command) to obtain a revision covering both sources. Read provider implementations and caller bodies separately when behavior depends on them. For resource protocols, consult the [resource guide](RESOURCES.md) for duties across control-flow paths.
 
@@ -265,11 +280,30 @@ For a logical `fn` or physical `proc`, the query checks the linked Core program 
 
 Each logical parameter lists its name, type, passing mode and, when declared, its default as a decimal string. The `arm` entry takes a `Job`. Its `success` role is `ok:Accepted` and its `failure` role is `error:Rejected`. For a physical procedure, `frame` lists the declared entry and exit slots. `header` and `body` preserve the authored spelling when the procedure has its own definition. For a generated procedure, inspect the indicated source or use `--format source`.
 
-Use the names in `calls` with `--entry` or `--expand`. Imported procedures use selectors such as `helper.vive::step` to distinguish private names in different files. A relative path can include `..` when an import lives above the entry directory. `--dependencies` follows direct checked calls. It does not predict which implementation a dynamic call will choose.
+Imported procedures use selectors such as `helper.vive::step` to distinguish private names in different files. A relative path can include `..` when an import lives above the entry directory. `--dependencies` follows direct checked calls. It does not predict which implementation a dynamic call will choose.
+
+In a [mixed module](../core/tests/integration/typed_modules/mixed.vive),
+`--dependencies` follows calls in both directions. Here the logical `test`
+calls the value function `round`, which calls the private logical `next`.
+
+```sh
+./vive context core/tests/integration/typed_modules/mixed.vive --entry test --dependencies
+```
+
+The reply includes the `Temp` domain, the value signature of `round` and
+the logical success roles of `next`. Selecting `round` also checks the
+linked Core program. A value-only file that imports a place procedure
+uses the same check.
 
 ## Checked callable requirements
 
-Compact signatures include `effects` when the checked contract requires them. A public `spawn` bound remains a caller obligation even when the current body never spawns. Private requirements can be inferred transitively. For pure and explicitly empty effects, the compact report omits the field and the canonical API records the annotation distinction.
+For value functions, `signature` and structured `context` include `effects` when the checked contract requires them. In the [effects fixture](tests/queries/package-signatures/effects-source.vive), both `run` and its private callee `relay` require `spawn`.
+
+```sh
+./vive context surface/tests/queries/package-signatures/effects-source.vive --entry run
+```
+
+A public `spawn` bound remains a caller obligation even when the current body never spawns. Private requirements can be inferred transitively. For pure and explicitly empty effects, the compact report omits the field and the canonical API records the annotation distinction.
 
 Use `./vive package signature ROOT --entry MODULE.MEMBER` for a public logical Surface contract in a source package or root `.vpkg`. The package is admitted before selection. The result includes numeric binders and import or call hints. See the [package signature example](README.md#find-how-to-call-a-procedure).
 

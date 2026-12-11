@@ -20,13 +20,6 @@ def Relative (w : String) :=
 theorem relative_iff : (s.endsWith ".vive" && (System.FilePath.mk s).isRelative) ↔ Relative s := by
   simp only [Bool.and_eq_true,Text.endsWith_iff,Relative]
 
-def Dotted (w : String) := ∃ parts, Text.Delimited '.' w.toList parts ∧ ∀ n ∈ parts, Name n
-
-theorem dotted_iff : (w.splitOn ".").all (Vive.Identifier.valid · true) ↔ Dotted w := by
-  have split_ (ps) : w.splitOn "." = ps ↔ Text.Delimited '.' w.toList ps := Text.splitOn_iff w '.'
-  simp only [Dotted,←split_]
-  simp [Name,Grammar.Lexical.name_iff]
-
 theorem builtin_iff : Library.resolve n = .ok l ↔ n = l.name :=
   library_resolve_iff
 
@@ -52,6 +45,7 @@ theorem item_iff : importItem loc dep = .ok item ↔ Bare dep item := by
 
 inductive Line : List String → Prop where
   | lib (library : Library) : Line ["import",library.name]
+  | named (valid : Named n) : Line ["import",n]
   | file (path : Path n) : Line ["import",n]
   | parameter (id_ : Name n) : Line ["import","proc",n]
   | qualified (name : Path n ∨ Dotted n) (alias : Name a) : Line ["import",n,"as",a]
@@ -65,13 +59,16 @@ theorem singular (ws) : Directive ("import" :: ws) ↔ Line ("import" :: ws) := 
   · generalize e : "import" :: ws = terms at group
     cases group <;> simp at e
 
-theorem bare_iff : (Line ["import",n] ∧ (Path n → Relative n)) ↔ ∃ item, importItem loc n = .ok item := by
+theorem bare_iff : (Line ["import",n] ∧ (Path n → Relative n)) ↔
+    Named n ∨ ∃ item, importItem loc n = .ok item := by
   constructor
   · rintro ⟨h,relative⟩
     cases h with
-    | lib l => exact ⟨_,item_iff.mpr (.inl ⟨l,rfl,rfl⟩)⟩
-    | file p => exact ⟨_,item_iff.mpr (.inr ⟨relative p,rfl⟩)⟩
-  · rintro ⟨_,read⟩
+    | named ok => exact .inl ok
+    | lib l => exact .inr ⟨_,item_iff.mpr (.inl ⟨l,rfl,rfl⟩)⟩
+    | file p => exact .inr ⟨_,item_iff.mpr (.inr ⟨relative p,rfl⟩)⟩
+  · rintro (ok | ⟨_,read⟩)
+    · exact ⟨.named ok,fun p => (ok.1 p).elim⟩
     rcases item_iff.mp read with ⟨l,rfl,_⟩ | ⟨p,_⟩
     · exact ⟨.lib l,fun h => (library l h).elim⟩
     · exact ⟨.file (.inl p.1),fun _ => p⟩
@@ -83,10 +80,12 @@ def Target (d : FileImport) :=
 
 theorem listed_iff (read : FileImport.parse? n ws = some d) : Line ws ↔ Target d := by
   cases (form_iff n).mp read with
+  | named ok => exact ⟨fun _ => ⟨.inr ok.2.2,ok.2.2.last⟩,fun _ => .named ok⟩
   | direct p =>
     constructor
     · intro h; cases h with
       | lib l => exact (library l p).elim
+      | named ok => exact (ok.1 p).elim
       | file ok => exact ok
     · exact .file
   | aliased =>

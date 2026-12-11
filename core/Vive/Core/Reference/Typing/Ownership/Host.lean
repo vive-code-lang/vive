@@ -3,6 +3,7 @@ import Vive.Core.Reference.Typing.Ownership.Simple
 import Vive.Core.Reference.FrameOccupancy.Balance
 import Vive.Core.Reference.Typing.Host
 import Vive.Core.Typing.Outputs
+import Vive.Core.Loans.Shared
 
 /-! Host projections read scalar or borrowed fields from their nominal record or slice. -/
 

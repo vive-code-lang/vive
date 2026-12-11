@@ -70,7 +70,7 @@ theorem restore_both (h : Match env policy a.proc b.proc pc full s ls rs)
   | nil =>
     apply Related.next
     refine ⟨h.seen.next after (.tail _ (.head _)),h.width,?_,?_,?_,h.history.step (.scheduled after .missing)⟩
-    · simpa [physical] using h.banks
+    · simpa using h.banks
     · rw [pop_keys,pop_keys,h.same]
     · rw [pop_keys]; exact h.fresh.failed found saved_
   | cons v tail =>

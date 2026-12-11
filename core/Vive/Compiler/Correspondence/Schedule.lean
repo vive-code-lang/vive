@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Script
 import Vive.Compiler.Correspondence.Origins
 import Vive.Core.Check.LoanLiveness
+import Vive.Core.Check.Refusals
 
 /-! Select the concrete callees and instruction sequence of a resolved
     script. Physical placement produces a separate worker to compare. -/
@@ -85,11 +86,8 @@ theorem Schedule.halt {i : Nat} (l : Schedule s c graph) (hit : l.code[i]? = som
 /-- The physical placement pass proposes an implementation. The ordered
     source proof checks moves and operand reads against the earlier schedule. -/
 def Script.interpret (s : Script) (c : Selection.Context) (graph : Checked) : Result CheckedProc := do
-  let input := c.linked
   let (d,code) := Check.PlaceOperands.lower s.products s.scope s.frame s.raw.code
-  let without := Std.HashSet.ofList (input.procs.filterMap fun q =>
-    if q.decl.linkageOrigin.isNone && q.decl.withoutRefusal q.code then some q.decl.name else none)
-  let (d,code) := Check.LoanLiveness.elaborate s.scope.publics without d code
+  let (d,code) := Check.LoanLiveness.elaborate s.scope.publics c.linked.withoutErr d code
   let raw := {s.raw with decl := d,code}
   let inst := ProcInstance.mk d.name []
   let ops ← code.zipIdx.mapM fun (ins,pc) =>
