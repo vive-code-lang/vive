@@ -3579,6 +3579,26 @@ For example, `domain Delta = i16;` is equivalent to
 bounds. The new domain has its own nominal identity and uses the same
 word transport as the explicit interval.
 
+In a monomorphic value function, `T.min` and `T.max` give the inclusive
+bounds of a visible integer domain. An import can supply the type, as in
+`clock.Tick.max`. A local value at the first name takes precedence over
+the type or import, including when a record has a field named `min` or
+`max`.
+
+A bound follows the [integer literal checks](../../proofs/lean/ViveProofs/Inference/Package/Intervals/Folding/Traversal.lean)
+in its numeric context. Without a contextual domain, it supplies `T`.
+When two bounds supply distinct domains, give the expression a domain or
+convert an operand. For example, `u16.max > u16(u8.max)` compares both
+bounds as `u16`. The following function returns 255.
+
+```vive
+pub domain Delta = i16;
+pub width()->Delta { return Delta(i8.max) - i8.min; }
+```
+
+The [record projection theorem](../../proofs/lean/ViveProofs/Inference/Bodies/Records/Term.lean)
+covers either selector when the receiver is a typed value.
+
 <a id="s-numeric-001"></a>
 
 **S-NUMERIC-001 — Nonnegative domains.** The bounds MUST satisfy

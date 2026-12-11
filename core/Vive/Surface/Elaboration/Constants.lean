@@ -93,7 +93,13 @@ mutual
       if let some .convert := (← get).exprs[e.site.key]?.bind (·.call) then
         return ← finish e (values[0]?.join) true
       return none
-    | .field r _ | .propagate _ r | .awaitTask _ r => discard <| foldExpr r; return none
+    | .field r key =>
+      let c ← get
+      if let some n := c.types.bound? (c.exprs[r.site.key]?.map ExprInfo.type) key.text then
+        return ← literal e n
+      discard <| foldExpr r
+      return none
+    | .propagate _ r | .awaitTask _ r => discard <| foldExpr r; return none
     | .index r _ i => discard <| foldExpr r; discard <| foldExpr i; return none
     | .window r _ lo hi => discard <| foldExpr r; discard <| foldExpr lo; discard <| foldExpr hi; return none
     | .matchValue _ value arms =>

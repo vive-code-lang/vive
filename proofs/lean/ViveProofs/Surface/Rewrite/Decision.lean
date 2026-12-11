@@ -11,6 +11,7 @@ open Vive.Surface
 structure Implements (r : NameRewrite) (p : Policy) : Prop where
   call : ∀ t u, r.call t = .ok u ↔ p.call t u
   annotation : ∀ t u, r.annotation t = .ok u ↔ p.annotation t u
+  selector : r.selector = p.selector
 
 theorem optional_iff (h : Implements r p) (x y : Option Token) :
     x.mapM r.annotation = .ok y ↔ Optional p.annotation x y := by
@@ -32,7 +33,7 @@ private theorem tree (h : Implements r p) :
     | unfold NameRewrite.stmt
     | unfold NameRewrite.statementArm
     | unfold NameRewrite.valueArm
-  all_goals simp (disch := assumption) only [bind_ok, pure_ok, h.call, optional_iff h,
+  all_goals simp (disch := assumption) only [bind_ok, pure_ok, h.call, h.selector, optional_iff h,
     children (Expression p), children (Statement p), children (CaseArm p), children (ValueArm p), Paired, and_assoc]
   all_goals try unfold Specifies at *
   all_goals try simp only [*]
@@ -60,10 +61,10 @@ theorem block_iff (h : Implements r p) (xs ys : Array Stmt) :
 /-- Use the exact callback decisions, for properties of the tree
     that hold under every successful choice of names. -/
 def observed (r : NameRewrite) : Policy :=
-  ⟨fun t u => r.call t = .ok u, fun t u => r.annotation t = .ok u⟩
+  ⟨fun t u => r.call t = .ok u, fun t u => r.annotation t = .ok u,r.selector⟩
 
 theorem observing (r : NameRewrite) : Implements r (observed r) :=
-  ⟨fun _ _ => Iff.rfl, fun _ _ => Iff.rfl⟩
+  ⟨fun _ _ => Iff.rfl, fun _ _ => Iff.rfl,rfl⟩
 
 theorem block (ok : xs.mapM r.stmt = .ok ys) : Block (observed r) xs ys :=
   (block_iff (observing r) xs ys).mp ok

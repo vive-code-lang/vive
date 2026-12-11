@@ -1,7 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Types
+import Vive.Surface.Syntax.Scope
 
 namespace Vive.Surface
+
+def TypeEnv.bound? (types : TypeEnv) (ty : Option Ty) (key : String) : Option Int := do
+  let member ← NumericMember.named? key
+  let interval ← types.domain (← ty)
+  member.bound? interval.lower interval.upper
 
 /-- Conditions on the chosen domain [lower, upper]. There is no default
     domain. A negative lower bound selects signed 64-bit transport. -/

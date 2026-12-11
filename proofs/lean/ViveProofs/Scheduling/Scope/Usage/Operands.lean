@@ -26,10 +26,36 @@ theorem propagates_uses (arg : Checks (ofExpr e) (Elaboration.expression e)) :
     | exact arg
     | usage_step
 
+private theorem endpoint_idle {root : Expr} (h : endpointType? q root key = some ty) : ofExpr root = idle := by
+  unfold endpointType? at h
+  obtain ⟨_,head,_⟩ := Option.bind_eq_some.mp h
+  unfold endpointHead? at head
+  split at head
+  · split at head <;> simp_all [ofExpr]
+  · contradiction
+
+theorem field_checks (root : Checks (ofExpr (.field e t)) (place (.field e t))) :
+    Checks (ofExpr (.field e t)) (expressionCore (.field e t) expected) := by
+  unfold expressionCore
+  apply Checks.before Still.get
+  intro q
+  cases h : endpointType? q e t with
+  | none =>
+    apply Checks.after root
+    intro v
+    exact projected_still _ _ _
+  | some ty =>
+    rw [ofExpr,endpoint_idle h]
+    preserve
+
 theorem field_place (root : Checks (ofExpr e) (place e)) :
     Checks (ofExpr (.field e t)) (plainPlace env (.field e t)) := by
   rw [ofExpr,plainPlace]
-  repeat' first | exact root | usage_step
+  apply Checks.before Still.get
+  intro q
+  cases hit : endpointType? q e t with
+  | none => repeat' first | exact root | usage_step
+  | some _ => rw [endpoint_idle hit]; preserve
 
 theorem index_place (root : Checks (ofExpr e) (place e)) (idx : Checks (ofExpr pos) (Elaboration.expression pos)) :
     Checks (ofExpr (.index e t pos)) (plainPlace env (.index e t pos)) := by

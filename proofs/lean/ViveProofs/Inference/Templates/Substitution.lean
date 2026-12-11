@@ -24,8 +24,9 @@ theorem replaces_iff (binder : String) (arg : Ty) (t u : Token) :
     Replaces binder arg t u ↔ substitute binder arg t = u := by
   by_cases eq : t.text = binder <;> simp [Replaces, substitute, eq, Site.token] <;> exact eq_comm
 
-def substitution (binder : String) (arg : Ty) : Rewrite.Policy :=
-  ⟨Replaces binder arg, Replaces binder arg⟩
+def substitution (binder : String) (arg : Ty) : Rewrite.Policy where
+  call := Replaces binder arg
+  annotation := Replaces binder arg
 
 theorem sites (binder : String) (arg : Ty) : Rewrite.Sites (substitution binder arg) := by
   rintro a b (⟨_,rfl⟩ | ⟨_,rfl⟩) <;> rfl

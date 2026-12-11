@@ -174,6 +174,12 @@ or name a fixed width, as in `domain Delta = i16;`. Each declaration gives
 the integers a distinct type. Even if two domains have the same bounds, use
 an explicit conversion to pass a value from one to the other.
 
+Read the inclusive limits as `Count.min` and `Count.max`. For example,
+`n == Count.max` tests the last count. The same syntax works with a built-in
+integer (`i8.min`) or an imported domain (`clock.Tick.max`). A local value
+named `clock` takes precedence, so the last expression would read its
+record fields instead.
+
 Write `total += amount;` for `total = total + amount;`. A single numeric
 record field can also be updated. For example, `row.total -= price + fee;`
 subtracts the sum of `price` and `fee`. Read the previous value once and

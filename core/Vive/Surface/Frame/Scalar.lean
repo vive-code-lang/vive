@@ -44,12 +44,9 @@ def scalarMember? (resolve : String → Option Core.Ty)
       return if raw then .integer bits else .floating p bits
     | _ => none
   let d ← scalar.intDomain?
-  match member with
-  | .lower | .upper =>
-    let n := if member matches .lower then d.lo else d.hi
-    return .integer (if raw then n % (UInt64.size : Int) else n)
-  | .signed => return .integer (if d.rep.signed then 1 else 0)
-  | _ => none
+  if member matches .signed then return .integer (if d.rep.signed then 1 else 0)
+  let n ← member.bound? d.lo d.hi
+  return .integer (if raw then n % (UInt64.size : Int) else n)
 
 /-- Declarations can select an integer-valued property of a built-in type
     before there is a local scope or a typed expression. -/

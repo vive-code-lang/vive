@@ -34,6 +34,8 @@ inductive TokenRole where
   | numeric
   /-- A qualified input slot carries the path used in the caller's source. -/
   | groupInput (path : String)
+  /-- A type visible at a dotted endpoint. A local value still takes precedence. -/
+  | endpoint (owner : String)
   deriving Inhabited, Repr, DecidableEq
 
 structure Token extends Site where

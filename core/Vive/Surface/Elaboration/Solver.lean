@@ -67,7 +67,7 @@ def apply (s : Store) (hint : Conversion) : Except String Store :=
   let (path,site,v,ty) := hint
   match s.solve (.exact v ty) with
   | .ok store => .ok store
-  | .error _ => failAt path site "S_INFERENCE" "ambiguous conversion operand contract; add an annotation"
+  | .error _ => failAt path site "S_INFERENCE" "conflicting operand domains; annotate the value or convert an operand"
 
 def solve (s : Store) (ds : Array Conversion) : Except String Store :=
   let (store,hints) := ds.foldl collect (s,[])

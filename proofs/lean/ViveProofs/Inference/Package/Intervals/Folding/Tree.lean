@@ -36,7 +36,11 @@ mutual
       if let some .convert := g.target e.site.key then
         return ← store g e (values[0]?.join) true
       return none
-    | .field r _ | .propagate _ r | .awaitTask _ r => discard <| term g r; return none
+    | .field r key =>
+      if let some n := g.types.bound? (g.typeAt r.site.key) key.text then return ← literal g e n
+      discard <| term g r
+      return none
+    | .propagate _ r | .awaitTask _ r => discard <| term g r; return none
     | .index r _ i => discard <| term g r; discard <| term g i; return none
     | .window r _ lo hi => discard <| term g r; discard <| term g lo; discard <| term g hi; return none
     | .matchValue _ x arms =>

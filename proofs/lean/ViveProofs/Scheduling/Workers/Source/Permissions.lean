@@ -47,7 +47,8 @@ private theorem root (h : Expression p x y) : ReadRoot fn x ↔ ReadRoot fn y :=
 
 private theorem edit_root (h : Expression p x y) : EditRoot fn x ↔ EditRoot fn y := by cases h <;> simp [EditRoot]
 
-private theorem length (h : Expression p x y) : editLength fn mode x f = editLength fn mode y f := by
+private theorem length (h : Expression p x y) :
+    editLength fn mode x f = editLength fn mode y {f with role := p.selector x f} := by
   cases h <;> simp [editLength,editName]
 
 theorem read (h : Expression p x y) (sites : Sites p) : Read env fn mode x ↔ Read env fn mode y := by

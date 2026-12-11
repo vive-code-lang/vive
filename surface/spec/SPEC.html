@@ -3160,6 +3160,21 @@ For example, <code>domain Delta = i16;</code> is equivalent to
 <code>domain Delta = -32768..32767;</code>. The name after <code>=</code> specifies only the
 bounds. The new domain has its own nominal identity and uses the same
 word transport as the explicit interval.</p>
+<p>In a monomorphic value function, <code>T.min</code> and <code>T.max</code> give the inclusive
+bounds of a visible integer domain. An import can supply the type, as in
+<code>clock.Tick.max</code>. A local value at the first name takes precedence over
+the type or import, including when a record has a field named <code>min</code> or
+<code>max</code>.</p>
+<p>A bound follows the <a href="../../proofs/lean/ViveProofs/Inference/Package/Intervals/Folding/Traversal.lean">integer literal checks</a>
+in its numeric context. Without a contextual domain, it supplies <code>T</code>.
+When two bounds supply distinct domains, give the expression a domain or
+convert an operand. For example, <code>u16.max &gt; u16(u8.max)</code> compares both
+bounds as <code>u16</code>. The following function returns 255.</p>
+<pre><code class="language-vive">pub domain Delta = i16;
+pub width()-&gt;Delta { return Delta(i8.max) - i8.min; }
+</code></pre>
+<p>The <a href="../../proofs/lean/ViveProofs/Inference/Bodies/Records/Term.lean">record projection theorem</a>
+covers either selector when the receiver is a typed value.</p>
 <p><a id="s-numeric-001"></a></p>
 <p><strong>S-NUMERIC-001 — Nonnegative domains.</strong> The bounds MUST satisfy
 0 ≤ lo ≤ hi ≤ 2⁶⁴ − 1. Both <code>word</code> and <code>u64</code> specify this entire interval.
