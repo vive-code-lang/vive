@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Package.Interface
+import Vive.Surface.Package.Archive.Header
 import Vive.Surface.Ownership.Model
 
 /-! Publish the checked types and resident loan origins of a package.
