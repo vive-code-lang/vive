@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.ReturnSyntax
 import Vive.Compiler.Correspondence.Framed.CallLocations
-import Vive.Compiler.Correspondence.Lifetimes
+import Vive.Compiler.Correspondence.Frame.Availability
 
 /-! Follow one operand of a written return tuple through evaluation
     and publication to its named result on the selected exit. -/
@@ -59,8 +59,9 @@ abbrev Valid (c : Capture) (p : Frame.Order.Program) (q : CheckedProc) (last : N
 def Checked (s : Frame.Order.Program) (q : CheckedProc) (ok : Bool) (last : Nat) (x : ReturnedPlace) : Prop :=
   ∃ c, resolve s.script x = .ok c ∧ named q ok x.destination c.destination ∧ c.Valid s q last
 
-def certify (s : Frame.Order.Program) (q : CheckedProc) (ok : Bool) (last : Nat) (x : ReturnedPlace) :
-    Result (PLift (Checked s q ok last x)) := do
+def certify (s : Frame.Order.Program) (q : CheckedProc) (ok : Bool) (last : Nat) (x : ReturnedPlace)
+    (checks : Lifetime.Checks s q := .prepare s q) : Result (PLift (Checked s q ok last x)) := do
+  letI (r : Lifetime) : Decidable (r.Available s q) := checks.available r
   match found : resolve s.script x with
   | .error e => throw e
   | .ok c =>

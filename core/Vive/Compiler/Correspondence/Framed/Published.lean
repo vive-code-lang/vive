@@ -36,13 +36,14 @@ def Verified (r : Returned ok es) (p : Frame.Order.Program) (q : CheckedProc) : 
   ∃ last, r.returnPC p.script = .ok last ∧ p.read last = some (.ret ok) ∧ r.Ordered p.script ∧
     ∀ x ∈ r.values, Capture.Checked p q ok last x
 
-def verify (r : Returned ok es) (p : Frame.Order.Program) (q : CheckedProc) : Result (PLift (r.Verified p q)) := do
+def verify (r : Returned ok es) (p : Frame.Order.Program) (q : CheckedProc) (checks : Frame.Lifetime.Checks p q) :
+    Result (PLift (r.Verified p q)) := do
   match h : r.returnPC p.script with
   | .error reason => throw reason
   | .ok last =>
     if ret : p.read last = some (.ret ok) then
       if order : r.Ordered p.script then
-        let verified ← Certification.all (Capture.certify p q ok last) r.values
+        let verified ← Certification.all (Capture.certify p q ok last · checks) r.values
         return ⟨⟨last,h,ret,order,verified.down⟩⟩
       else throw "tuple operands or publications are out of order"
     else throw "expected the declared outcome after publication"
