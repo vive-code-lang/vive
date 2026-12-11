@@ -162,6 +162,29 @@ def main(project):
         assert values[3]["uri"] == doc("arithmetic")["uri"] and values[3]["range"]["start"] == at(2, 4)
         assert values[4]["uri"] == doc("middle")["uri"] and values[4]["range"]["start"] == at(5, 4)
 
+    # Labels name the provider's places even when a destination repeats
+    # the label or an earlier type annotation.
+    exits = ") -> value:word ! word:word {"
+    call = "  if try a.read(x:x, value:value, word:word) {"
+    (project / "arithmetic.vive").write_text("module arithmetic;\npub fn read(\n  x:word\n"
+        f"{exits}\n  if !x {{ fail 9; }}\n  return x;\n}}\n")
+    (project / "middle.vive").write_text("module middle;\nimport arithmetic as a;\npub fn use(x:word) -> word {\n"
+        f"{call}\n    return value;\n  }}\n  return word;\n}}\n")
+    for values in both_modes([
+        message("initialize", {"capabilities": {}}, 1), open_file("arithmetic"), open_file("middle"),
+        ask(2, "definition", "middle", 3, call.index("x:")),
+        ask(3, "definition", "middle", 3, call.index("word:")),
+        ask(4, "definition", "middle", 6, len("  return ")),
+        ask(5, "references", "arithmetic", 3, exits.index("value"), context={"includeDeclaration": False}),
+        ask(6, "references", "middle", 4, len("    return "), context={"includeDeclaration": False}),
+        message("shutdown", id=7), message("exit"),
+    ]):
+        for n, file, start in [(2, "arithmetic", at(2, 2)), (3, "arithmetic", at(3, exits.index("word:"))),
+                               (4, "middle", at(3, call.rindex("word")))]:
+            assert values[n]["uri"] == doc(file)["uri"] and values[n]["range"]["start"] == start, values[n]
+        assert [r["range"]["start"] for r in values[5]] == [at(3, call.index("value"))], values[5]
+        assert [r["range"]["start"] for r in values[6]] == [at(4, len("    return "))], values[6]
+
     # With only frame procedures, the compiler retains no value module.
     (project / "arithmetic.vive").write_text("module arithmetic;\npub fn increment(x:word) -> y:word { return x +% 1; }\n")
     (project / "middle.vive").write_text("module middle;\nimport arithmetic as a;\n"
