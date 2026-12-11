@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Syntax
-import Vive.Core.ByteLiterals
+import Vive.Core.ByteLiterals.Decode
 
 /-! Source expansion for a table with a companion offset table.
     Each payload row contributes one cumulative endpoint, located
