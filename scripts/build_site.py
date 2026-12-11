@@ -148,10 +148,14 @@ def search_entry(title, url, content, kind, maintained):
 
     content = re.sub(r'<(script|style)\b[^>]*>[\s\S]*?</\1>', '', content)
     content = re.sub(r'^\s*<h1\b[^>]*>.*?</h1>', '', content, flags=re.S)
-    headings = re.findall(r'<h[23]\b[^>]*>(.*?)</h[23]>', content, flags=re.S) if maintained else []
+    headings, anchors = [], []
+    if maintained:
+        for fragment, heading in re.findall(r'<h[23]\b[^>]*\sid="([^"]+)"[^>]*>(.*?)</h[23]>', content, flags=re.S):
+            headings.append((html.unescape(fragment), plain(heading)))
+        anchors = [html.unescape(anchor) for anchor in re.findall(r'<a\b[^>]*\s(?:name|id)="([^"]+)"', content)]
     primary = kind in ('Maintained guide', 'Maintained specification')
     return dict(title=title, url=url, kind=kind, maintained=maintained, primary=primary,
-                headings=[plain(heading) for heading in headings], text=plain(content))
+                headings=headings, anchors=anchors, text=plain(content))
 
 
 def shell(title, content, prefix='', active='', article_label='', toc='', *, archive=False):

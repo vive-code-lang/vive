@@ -55,18 +55,23 @@
       name: row.title.toLowerCase(),
       terms: (row.title + ' ' + row.url.split('/').pop().replace(/\.html$/, '')).toLowerCase(),
       body: row.text.toLowerCase(),
-      headings: row.headings.map(heading => heading.toLowerCase()),
+      headings: row.headings.map(([id, label]) => ({id, label, name: label.toLowerCase()})),
     }));
   }
   function findPages(index, query, words) {
     const matchesTopic = text => words.every(word => text.includes(word));
+    const fragment = query.replace(/^#/, '');
     const matches = [];
     for (const row of index) {
-      if (!words.every(word => row.terms.includes(word) || row.body.includes(word))) continue;
+      const anchor = row.anchors.find(id => id.toLowerCase() === fragment);
+      if (!anchor && !words.every(word => row.terms.includes(word) || row.body.includes(word))) continue;
       const titleHits = words.filter(word => row.name.includes(word)).length;
-      matches.push({row, titleHits, topic: matchesTopic(row.terms) || row.headings.some(matchesTopic)});
+      const titleMatch = matchesTopic(row.terms);
+      const heading = titleMatch ? null : row.headings.find(section => matchesTopic(section.name));
+      matches.push({row, titleHits, anchor, heading, topic: titleMatch || Boolean(heading)});
     }
     matches.sort((a, b) =>
+      Number(b.anchor !== undefined) - Number(a.anchor !== undefined) ||
       Number(b.row.name === query) - Number(a.row.name === query) ||
       Number(b.topic) - Number(a.topic) ||
       Number(b.row.primary) - Number(a.row.primary) ||
@@ -89,14 +94,16 @@
       const found = findPages(index, query, words);
       if (!found.length) { message('No matching pages. Try a command, language rule or study title.'); return; }
       results.replaceChildren();
-      for (const {row} of found) {
+      for (const {row, anchor, heading} of found) {
         const a = document.createElement('a'); a.href = base + row.url;
+        if (anchor || heading) a.hash = anchor || heading.id;
         const kind = document.createElement('b'); kind.className = 'result-kind'; kind.textContent = row.kind;
         const strong = document.createElement('strong'); strong.textContent = row.title;
         const small = document.createElement('small');
-        const at = row.body.indexOf(query);
-        const start = Math.max(0, (at < 0 ? row.body.indexOf(words[0]) : at) - 45);
-        small.append(kind, ' · ', row.text.slice(start, start + 160));
+        const at = row.body.indexOf(anchor?.toLowerCase() || query);
+        const match = at < 0 ? row.body.indexOf(words[0]) : at;
+        const start = Math.max(0, match - (anchor ? 0 : 45));
+        small.append(kind, ' · ', heading?.label || row.text.slice(start, start + 160));
         a.append(strong, small); results.append(a);
       }
     } catch {

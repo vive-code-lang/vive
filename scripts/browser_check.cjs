@@ -53,6 +53,17 @@ async function checkReader(browser) {
   await spec.press('Enter');
   await page.waitForURL(origin + '/surface/spec/SPEC.html');
 
+  for (const [query, route, id] of [
+    ['SF-001', '/docs/surface/FEATURES.html', 'sf-001'],
+    ['check what the reader sees', '/docs/documentation.html', 'check-what-the-reader-sees'],
+  ]) {
+    await page.goto(origin);
+    await page.locator('#search').fill(query);
+    await page.locator('#search-results a').first().press('Enter');
+    await page.waitForURL(origin + route + '#' + id);
+    assert.equal(await page.locator('#' + id).count(), 1);
+  }
+
   await page.goto(origin);
   await page.locator('#search').fill('18. Rust');
   const history = page.locator('#search-results a[href$="018-rust.html"]');
