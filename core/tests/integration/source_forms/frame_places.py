@@ -63,12 +63,6 @@ fn adjusted(val x:word) -> err:word
     run_cases(physical, 'adjusted', work, [(0, bits), (2**64 - 1, bits - 1)])
 
 
-def check_framed(path, name):
-    report = subprocess.check_output([BIN/'vive', 'coverage', path, name])
-    proof = json.loads(report)['exports'][0]['proofs']['sourceFramed']
-    assert proof['status'] == 'proved', proof['firstUnsupported']
-
-
 def named_exits(work):
     path = work / 'named.vive'
     path.write_text("""defaults word wrapping
