@@ -281,6 +281,8 @@ Two modules can each declare a private `helper`. To edit a call's operands, keep
 
 If a layout or template source line changed, replay names the worker and reports the slot, slot counts or line numbers that differ. Keep the original and run `./dev opt refresh FILE.vir --out NEW.vir`. Refresh rebuilds every frame from the embedded modules. Reapply any block edits to the new file and check that the symptom still occurs.
 
+[Refresh draft 490 cases](../../docs/migration.md#refresh-a-saved-optimizer-case) that use `nameof(Kind, i)` with a run-time index, even if replay accepts them. The name table can now use narrower offsets. Saved block instructions may still read the old width.
+
 When the saved blocks match the linked declarations, the reducer tries removing groups of declarations, then smaller line ranges. It uses procedure headers from the checked program to group the lines in each module. Removed lines stay blank so the retained instructions keep their original locations. Each source candidate must pass admission and reproduce the symptom with freshly generated frames. Finally, the reducer removes blocks and checks each candidate against the last accepted declarations. If the input already has graph edits, reduction starts with the edited blocks and keeps the source intact.
 
 With `--keep mismatch`, the reducer runs Reference first. If the expectation rules out the saved symptom, it skips the native build. It runs both executors on each accepted candidate. An oracle can run `core/.lake/build/bin/vive opt replay PATH ROOT` directly.

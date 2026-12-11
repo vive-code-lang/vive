@@ -565,9 +565,14 @@ Ordinary `./vive run PROJECT` commands keep the package result format.
 
 ### Refresh a saved optimizer case
 
-If replay of an old `.vir` reports “frame disagrees with its linked
-declaration”, “unknown instruction template” or “template source line
-differs”, keep the original. Run
+Refresh draft 490 `.vir` cases that look up code names at run time,
+even if replay accepts them. For `nameof(Kind, i)`, an old block
+can still read eight bytes per offset from a table that now stores
+one byte per offset. A previously successful lookup can refuse.
+
+Also refresh if replay reports “frame disagrees with its linked
+declaration”, “unknown instruction template” or “template source
+line differs”. Keep the original. Run
 `./dev opt refresh OLD.vir --out NEW.vir` to regenerate the frames
 from the embedded sources. Reapply any intended block edits to
 `NEW.vir`, run `./dev opt replay NEW.vir --json` and check that
