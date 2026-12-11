@@ -228,6 +228,8 @@ For a [private duty](tests/operations/retire/README.md) or [operation](tests/ope
 
 For several public procedures, use `emit-core-exports` with a repeated `--entry` and a fresh `--output-dir`. Add `--bundle` to generate one importing Core module. The manifest lists the Core entry names and map files. Each export supports `--calls inline`, `shared` or `auto`. See [call sharing](CALL_SHARING.md) to interpret the selection.
 
+A module can export both value and place procedures. Select a replacement for the bundled providers with `--core-library FILE`. The exported Core refers to the selected files by paths relative to the output directory. A bundle also refers to the original module. Keep these sources available when compiling the exports.
+
 A bundled value module selects its Core providers automatically. Use `--core-library FILE` to select your own provider for the whole group. Keep the provider files in place after emission. The generated Core imports them by relative path, and the manifest records their `provider_revision` separately from the Surface source `revision`.
 
 This example exports both bounds of a sorted search. The second entry returns the index after the last 3.

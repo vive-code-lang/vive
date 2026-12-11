@@ -19,7 +19,7 @@ theorem locals_eq (d : Proc) (slots : Array Slot) :
     intro i hi _
     have bound : i < slots.size := by simpa using hi
     simp [getElem!_pos slots i bound]
-  rw [localLoans,ordered,List.filterMap_map,←List.filterMap_eq_filter]
+  rw [localLoans,Vive.Analysis.Indexed.filterMapArray,ordered,List.filterMap_map,←List.filterMap_eq_filter]
   rfl
 
 def ends (p : Plan) (pc dst : Nat) (e : Edge) :=

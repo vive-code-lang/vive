@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Tables
 import Vive.Compiler.Package.Reference
 import Vive.Compiler.Package.Codec.Source
 import Vive.Identifier.Qualified
@@ -47,7 +48,7 @@ private def returnedValue (layout : Surface.ProcedureLayout) (ok : Bool)
   let some exits := layout.exits |
     return (ok,report.outputs.toArray.map fun (_,n) => Int.ofNat n.toNat)
   let edge := (exits.find? (·.success == ok)).get!
-  let positions := Std.HashMap.ofList (layout.frame.formals.zipIdx.map fun (s,i) => (s.name,i))
+  let positions := Analysis.Indexed.positions layout.frame.formals (·.name)
   let payload ← edge.payload.mapM fun name => do
     let word ← Reference.readInteger slots (.reg (positions.get! name))
     return Int.ofNat word.toNat

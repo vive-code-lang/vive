@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Project.Linked
-import Vive.Compiler.Coverage.Input
+import Vive.Compiler.Coverage.Provider
 import Vive.Compiler.Entries
 import Vive.Compiler.Inspect
 import Vive.Core.Declarations
@@ -14,15 +14,15 @@ open Compiler.Inspect
 private def inspectClient (files : Source.Files) (client : Surface.ModuleGraph)
     (entry selector : String) (trials : List String) (shorten : Bool) : Core.Result JsonOutput.Value := do
   let provider ← Compiler.Coverage.ProviderSource.admit files
-  let input ← provider.bind client
-  let name ← Compiler.Entries.inFile input.program input.root entry
+  let input ← provider.link client
+  let name ← Compiler.Entries.inFile input.program client.modules[0]!.path entry
   let sources := client.modules.toList.map fun u => (u.path,u.source)
   let site ← point sources input.program name selector
   let docs := Std.HashMap.ofList sources
   let admit : String → Core.Result Core.Checked := fun line => do
     let (path,text) ← site.replaceLine line
     let changed ← Surface.ModuleGraph.restore client.capture (docs.insert path text)
-    return (← provider.bind changed).program
+    return (← provider.link changed).program
   let site := if shorten then Id.run (site.shorten input.program admit) else site
   return site.report (trials.map fun line => site.trial line (admit line))
 
@@ -70,15 +70,19 @@ def inspect (doc : Document) (texts : Std.HashMap String String) (project : Opti
       let site ← if shorten then site.shorten graph (admit true) else pure site
       let reports ← trials.mapM fun line => do return site.trial line (← admit false line)
       return site.report reports
+  let inspectFiles := fun (files : Source.Files) => IO.ofExcept do
+    let graph ← Compiler.fromFiles files
+    let name ← Compiler.Entries.inFile graph doc.path entry files.surfaceModules[doc.path]?
+    atSite files graph name selector trials shorten
   if let some library := library? then
     if Surface.Preamble.present doc.map.source then
       let client ← Surface.ModuleGraph.load doc.path (some doc.map.source) texts
+      let providers ← Surface.ModuleGraph.providerPaths [library] texts
       if client.frames.isEmpty then
-        let files ← Source.load library texts.toList
+        let files ← Source.loadRoots providers texts.toList
         return ← IO.ofExcept (inspectClient files client entry selector trials shorten)
-  let files ← Source.load doc.path texts.toList
-  let graph ← IO.ofExcept (Compiler.fromFiles files)
-  let name ← IO.ofExcept (Compiler.Entries.inFile graph doc.path entry files.surfaceModules[doc.path]?)
-  IO.ofExcept (atSite files graph name selector trials shorten)
+      let (files,_) ← Source.loadEntry doc.path texts.toList (some client) providers
+      return ← inspectFiles files
+  inspectFiles (← Source.load doc.path texts.toList)
 
 end Vive.Editor

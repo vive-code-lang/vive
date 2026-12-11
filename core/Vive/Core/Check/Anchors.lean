@@ -16,7 +16,7 @@ private theorem projections_checked (done : checkRecord p find r = .ok ()) : che
   obtain ⟨_,_,done⟩ := bind_ok done
   obtain ⟨_,_,done⟩ := bind_ok done
   obtain ⟨_,ok,_⟩ := bind_ok done
-  exact ok
+  exact atSource_ok ok
 
 theorem projection_anchors (checked : checkProjections p r = .ok ()) : Typing.Anchors r := by
   unfold checkProjections at checked

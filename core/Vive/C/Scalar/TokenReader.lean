@@ -21,22 +21,30 @@ def collect (read : TokenReader α) : Fuel → Tokens → List α × Tokens
 
 def many (read : TokenReader α) (ts : Tokens) := collect read (.length ts) ts
 
+/-- Read one item. After a comma, the continuation decides whether the
+    final separator can precede the closing delimiter. -/
+@[inline] def commaSep (close : String) (cons : α → β → β) (empty : β)
+    (read : TokenReader α) (more : TokenReader β) : TokenReader β := fun ts => do
+  let (x,.symbol sep :: rest) ← read ts | none
+  if sep == close then return (cons x empty,rest)
+  guard (sep == ",")
+  let (xs,rest) ← more rest
+  return (cons x xs,rest)
+
 /-- Read a nonempty comma-separated list through its closing parenthesis. -/
 def parameters (read : TokenReader α) : TokenReader (List α) := fun ts =>
   go (.length ts) ts
 where
   go : Fuel → TokenReader (List α)
     | .done, _ => none
-    | .more next, ts => do
-      let (param, rest) ← read ts
-      match rest with
-      | .symbol ")" :: tail => return ([param], tail)
-      | .symbol "," :: tail =>
-        let (params, tail) ← go (next ()) tail
-        return (param :: params, tail)
-      | _ => none
+    | .more next, ts => commaSep ")" List.cons [] read (fun rest => go (next ()) rest) ts
 
-/-- Calls can have an empty argument list. Function definitions spell it `void`. -/
+/-- Prototypes and definitions spell an empty parameter list `void`. -/
+def formals (read : TokenReader α) : TokenReader (List α)
+  | .name "void" :: .symbol ")" :: rest => some ([],rest)
+  | ts => parameters read ts
+
+/-- Calls can have an empty argument list. -/
 def arguments (read : TokenReader α) : TokenReader (List α)
   | .symbol ")" :: rest => some ([],rest)
   | ts => parameters read ts

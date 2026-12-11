@@ -26,10 +26,8 @@ private def Member.children (f : Member p texts) : List Key :=
     return (name,site.symbol)
 
 def gather (p : Checked) (texts : List String) (name symbol : String)
-    (index : Worker.Index texts := DefinitionIndex.prepare Parser.parseWorker texts) : Result (List (Member p texts)) := do
-  let get := fun key => member p texts key index
-  let keys ← reachableFromRoots [(name,symbol)] (fun k => (get k).map Member.children)
-  keys.mapM get
+    (index : Worker.Index texts := DefinitionIndex.prepare Parser.parseWorker texts) : Result (List (Member p texts)) :=
+  collectFromRoots [(name,symbol)] (member p texts · index) (·.map Member.children) (·.toOption.toList)
 
 private def seeds (members : List (Member p texts)) : List Transfers.Formal :=
   let called := members.flatMap Member.children
@@ -71,25 +69,27 @@ private def checkCall (notes : Typing.Notes) (claims : List Transfers.Formal) (m
     | .isFalse _ => throw s!"{f.key.1}:{pc}: unproved transfer to {child.key.1} or its return edges"
 
 private def inspect (notes : Typing.Notes) (claims : List Transfers.Formal) (members : List (Member p texts))
-    (f : Member p texts) [DecidablePred (· ∈ f.pcs)] (plan : Workers.Bounds f.proc)
+    (f : Member p texts) (frame : Workers.Frame f.proc f.worker f.pcs)
     (pc : Nat) (i : Instr) (body : Block) : Result (PLift (Rule notes claims members f pc i body)) :=
   match i,body with
   | .step (.call n ts args []) y z,.call site => checkCall notes claims members f pc site n ts args y z
   | ins,block =>
-    match Workers.checkRule plan pc f.worker f.pcs ins block with
+    match Workers.checkRule frame pc ins block with
     | some h => .ok ⟨.scalar h.down⟩
     | none => .error s!"{f.key.1}:{pc}: unproved C block or successor"
 
 private def checkPoint {e : Extra p texts} (read : Reader e) (notes : Typing.Notes) (claims : List Transfers.Formal) (members : List (Member p texts))
-    (f : Member p texts) (plan : Workers.Bounds f.proc) (targets : Workers.Targets f.worker f.pcs) (pc : Nat) :
+    (f : Member p texts) (frame : Workers.Frame f.proc f.worker f.pcs) (pc : Nat) :
     Result (PLift (Point notes claims members f pc e)) :=
-  letI := targets.present
-  match a : f.proc.code[pc]?, targets.blocks.read (C.label pc) with
+  match a : f.proc.code[pc]?, frame.targets.blocks.read (C.label pc) with
   | some i,some ⟨block,b⟩ => do
     if let some proof ← read notes f pc i block then return ⟨i,block,a,b,.inr proof.down⟩
-    let plain ← inspect notes claims members f plan pc i block
+    let plain ← inspect notes claims members f frame pc i block
     return ⟨i,block,a,b,.inl plain.down⟩
   | _,_ => .error s!"{f.key.1}:{pc}: missing worker block"
+
+private def Member.frame (f : Member p texts) : Workers.Frame f.proc f.worker f.pcs :=
+  .prepare f.worker.labelIndex f.pcs ⟨f.entry.2.1,f.entry.2.2.2.2⟩
 
 abbrev Member.Projection (f : Member p texts) := {c : Low.Certificate f.proc f.worker // c.pcs = f.pcs}
 
@@ -98,7 +98,7 @@ abbrev Member.Projection (f : Member p texts) := {c : Low.Certificate f.proc f.w
     root has its own certificate in the individual worker reader. -/
 def Member.projected? (f : Member p texts) (root : Key) : Option f.Projection :=
   if f.key == root || Workers.hasCalls f.proc || !f.worker.locals.any (·.ty == .u32) then none
-  else (Low.certifyAt f.proc f.worker f.pcs).toOption
+  else (Low.certifyFrame f.frame).toOption
 
 private def checkBody {e : Extra p texts} (read : Reader e) (root : Key) (notes : Typing.Notes)
     (claims : List Transfers.Formal) (members : List (Member p texts)) (f : Member p texts) :
@@ -106,8 +106,7 @@ private def checkBody {e : Extra p texts} (read : Reader e) (root : Key) (notes 
   match f.projected? root with
   | some _ => .ok ⟨fun no => by cases no⟩
   | none => do
-    let targets := Workers.Targets.prepare f.worker.labelIndex f.pcs
-    let blocks ← Certification.all (checkPoint read notes claims members f (Workers.bounds f.proc) targets) f.pcs
+    let blocks ← Certification.all (checkPoint read notes claims members f f.frame) f.pcs
     return ⟨fun _ => blocks.down⟩
 
 structure Image (p : Checked) (name symbol : String) (u : C.TranslationUnit) (notes : Typing.Notes)

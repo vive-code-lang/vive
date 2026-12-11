@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed
+import Vive.Analysis.Membership
 import Vive.C.Statement.Render
 import Vive.Core.CLayout.Types
 import Vive.Core.Native.CallOperands
@@ -25,17 +27,13 @@ private def terminal? : Instr → Option Bool
   | .ret ok => some ok
   | _ => none
 
-/-- The table forwards the caller's value through the ordinary linked ABI.
-    In particular a read-only reborrow would need its own descriptor. -/
+/-- A table entry can forward a supplied value of the exact formal type.
+    A read-only reborrow changes the type and needs its own descriptor. -/
 private def Emitter.forwardsValues (e : Emitter) (callee : CheckedProc) (args : List Nat) : Bool :=
-  let values := Std.HashSet.ofList (e.inputs[callee.decl.name]?.getD [])
-  let repeated := repeatedSlots args
-  (args.zip callee.decl.args).zipIdx.all fun ((i,formal),pos) =>
-    match e.typeAt i with
-    | .ok ty =>
-      let actual := wholeArgument e.callViews (values.contains pos) repeated i formal ty
-      ty == formal.ty && e.supplied.val.contains i && (actual.passing matches .value)
-    | .error _ => false
+  let values := e.inputs[callee.decl.name]?.getD []
+  Analysis.withMembers values.length values fun byValue =>
+    Analysis.Indexed.all (args.zip callee.decl.args) fun pos (i,formal) =>
+      byValue pos && e.supplied.val.contains i && (e.typeAt i).toOption.any (· == formal.ty)
 
 @[noinline] private def Emitter.selectedLink? (e : Emitter) (direct : String → Bool)
     (pc : Nat) : Option SelectedLink := do

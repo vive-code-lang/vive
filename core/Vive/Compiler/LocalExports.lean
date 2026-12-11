@@ -40,35 +40,36 @@ private def localGroup (dir : System.FilePath) (inlineRoots : List String) (with
 
 private def sharedProviders (units : List ExportNames) (checkName : String → Result Unit) :
     Result (List (String × Core.Native.Provider)) := do
-  let mut known : Std.HashMap String Core.Native.Provider := {}
-  let mut ordered := #[]
-  for unit in units do
-    for (name,params) in unit.providers do
-      checkName name
-      if let some prior := known[name]? then
-        unless prior == params do throw s!"foreign C symbol '{name}' has incompatible declarations across exports"
-      else
-        known := known.insert name params
-        ordered := ordered.push (name,params)
-  return ordered.toList
+  let frame := units.any (·.frameRuntime)
+  -- Another root can introduce runtime.h or link its function definitions.
+  if frame then
+    for unit in units do
+      unless unit.frameRuntime do Core.Native.HostABI.checkSymbol unit.symbol true
+  let check := fun name (shape : Core.Native.Provider) => do
+    checkName name
+    if frame && shape != .header && Core.Native.HostABI.runtimeSymbol name true then
+      throw s!"foreign C symbol '{name}' is reserved by the native runtime"
+  Core.Native.Provider.collect check (units.flatMap (·.providers)) "declarations across exports"
 
 /-- The external roots and all their providers share the library's C
     symbol namespace even when emitted into separate translation units. -/
 def checkExternalProviders (units : List ExportNames) : Result Unit := do
-  if units.length < 2 || !units.any (fun u => !u.providers.isEmpty) then return
+  if units.length < 2 || !units.any (fun u => u.frameRuntime || !u.providers.isEmpty) then return
   let names := units.foldl (fun (seen : Std.HashSet String) u => seen.insert u.symbol) {}
   discard <| sharedProviders units fun name => do
     if names.contains name then throw s!"foreign C symbol '{name}' conflicts with a public export in this batch"
 
 /-- Several individually admitted roots must also agree on the names and
     provider declarations that share file scope in the host translation unit. -/
-def localHeader (units : List ExportNames) (hostPrototypes : Bool) : Result String := do
+def localHeader (units : List ExportNames) (hostPrototypes : Bool) (reserved : List String := []) : Result String := do
   let symbols := units.map (·.symbol)
-  unless (Std.HashSet.ofList symbols).size == symbols.length do throw "local export symbols must be distinct"
+  let names := Std.HashSet.ofList symbols
+  unless names.size == symbols.length do throw "local export symbols must be distinct"
+  let names := reserved.foldl (·.insert ·) names
   let stems := symbols.map embeddedPrefix
   let ieee := units.any (·.usesIeeeRuntime)
   let providers ← sharedProviders units fun name => do
-    if symbols.contains name || (name.startsWith "vv_local_" && stems.any (name.startsWith ·)) then
+    if names.contains name || (name.startsWith "vv_local_" && stems.any (name.startsWith ·)) then
       throw s!"foreign C symbol '{name}' conflicts with a local export or its private identifiers"
     if ieee && Core.Native.fpRuntimeSymbol name then
       throw s!"foreign C symbol '{name}' conflicts with the scalar runtime"

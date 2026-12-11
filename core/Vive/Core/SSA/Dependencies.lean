@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.IR
+import Vive.Core.DeferredIndex
 
 namespace Vive.Core.SSA
 
@@ -54,46 +55,58 @@ private structure Node where
   homes : Links Nat := {}
   neighbors : Links Dependency := {}
 
-structure Dependencies where
-  private nodes : Std.HashMap Dependency Node := {}
-  private observations : Std.HashMap Nat (List Observation) := {}
+private abbrev Nodes := Std.HashMap Dependency Node
+private abbrev Observations := Std.HashMap Nat (List Observation)
 
-private def Dependencies.connect (s : Dependencies) (operands : List (Option (Dependency × Nat))) : Dependencies :=
+structure Dependencies where
+  private nodes : Thunk Nodes
+  private observations : Observations
+
+-- Share the hash table update across unary, binary and join operands.
+@[noinline] private def Nodes.connect (s : Nodes) (operands : List (Option (Dependency × Nat))) : Nodes :=
   let used := operands.reduceOption
-  let nodes := used.foldl (fun nodes (v,home) => nodes.alter v fun old =>
+  used.foldl (fun nodes (v,home) => nodes.alter v fun old =>
     -- Unpack both fields before extending either set. Retaining the old
     -- node would force Lean to copy a shared set on every insertion.
     let ⟨homes,previous⟩ := old.getD {}
     let neighbors := used.foldl (fun seen (other,_) =>
       if other == v then seen else seen.insert other) previous
-    some {homes := homes.insert home,neighbors}) s.nodes
-  {s with nodes}
+    some {homes := homes.insert home,neighbors}) s
 
-/-- Dependencies of word differences and guards. Multiple definitions of a
-    source slot meet only through actual SSA arguments to the same block. -/
-def Dependencies.build (g : Graph) : Dependencies := Id.run do
-  let mut graph : Dependencies := {}
+/-- Multiple definitions of a source slot meet only through actual SSA
+    arguments to the same block. -/
+private def Nodes.build (g : Graph) : Nodes := Id.run do
+  let mut graph : Nodes := {}
   for p in g.parameters do
     let some home := p.value.home? | continue
     let out := some (Dependency.value p.value, home)
     for input in p.inputs do
       graph := graph.connect [out, (name? input).map (·,input.home?.getD home)]
-  let observe := fun (s : Dependencies) (extent : Nat) (m : Observation) =>
-    {s with observations := s.observations.alter extent fun ms => some (m :: ms.getD [])}
-  for h : pc in [:g.sites.size] do
-    let site := g.sites[pc]
+  for site in g.sites do
     match site.instruction with
-    | .step (.len d buf) .. =>
-      graph := observe graph buf.home ⟨pc,some d.home,destination d⟩
-    | .step (.openWindow ⟨d,_,_,count,_⟩) .. =>
-      let size := source site count
-      graph := observe graph d.home ⟨pc,size.map Prod.snd,size⟩
     | .step (.set d a) .. => graph := graph.connect [destination d,source site a]
     | .step (.bin .add d a b) .. | .step (.bin .sub d a b) .. =>
       graph := graph.connect [destination d,source site a,source site b]
     | .step (.cmp _ a b) .. => graph := graph.connect [source site a,source site b]
     | _ => pure ()
   return graph
+
+/-- Query extent observations before building the def-use links. Requests
+    for unmeasured extents need no traversal of word definitions. -/
+def Dependencies.build (g : Graph) : Dependencies := Id.run do
+  let mut extents : Observations := {}
+  let observe := fun (s : Observations) (extent : Nat) (m : Observation) =>
+    s.alter extent fun ms => some (m :: ms.getD [])
+  for h : pc in [:g.sites.size] do
+    let site := g.sites[pc]
+    match site.instruction with
+    | .step (.len d buf) .. =>
+      extents := observe extents buf.home ⟨pc,some d.home,destination d⟩
+    | .step (.openWindow ⟨d,_,_,count,_⟩) .. =>
+      let size := source site count
+      extents := observe extents d.home ⟨pc,size.map Prod.snd,size⟩
+    | _ => pure ()
+  return ⟨deferredIndex (fun _ => Nodes.build g),extents⟩
 
 private def addHomes (limit : Nat) (initial : Std.HashSet Nat) (homes : List Nat) :
     Std.HashSet Nat × Bool := Id.run do
@@ -103,11 +116,10 @@ private def addHomes (limit : Nat) (initial : Std.HashSet Nat) (homes : List Nat
     words := words.insert i
   return (words,true)
 
+def Dependencies.observes (s : Dependencies) (extent : Nat) := s.observations.contains extent
+
 /-- Project SSA names onto their allocated homes. Keep the usable prefix
     when the projection fills up. Facts about omitted homes remain unknown. -/
-def Dependencies.observes (s : Dependencies) (extents : Std.HashSet Nat) :=
-  extents.toList.any s.observations.contains
-
 def Dependencies.slice (s : Dependencies) (extents : Std.HashSet Nat) (roots : List Dependency)
     (homes : Std.HashSet Nat) (limit : Nat) : Std.HashSet Nat × Bool := Id.run do
   if homes.size > limit then return (homes,false)
@@ -123,7 +135,7 @@ def Dependencies.slice (s : Dependencies) (extents : Std.HashSet Nat) (roots : L
     todo := rest
     unless seen.contains v do
       seen := seen.insert v
-      let node := s.nodes.getD v {}
+      let node := s.nodes.get.getD v {}
       let (next,covered) := addHomes limit words node.homes.order
       unless covered do return (next,false)
       words := next

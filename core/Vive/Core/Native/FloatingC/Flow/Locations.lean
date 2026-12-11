@@ -24,6 +24,19 @@ def locations (q : CheckedProc) (w : Worker) : Places :=
   if q.decl.slots.length = w.vars.length then (w.vars[·]?)
   else fun i => if i < q.decl.slots.length then ScalarC.Workers.binding w i else none
 
+/-- Select the slot layout once per worker. In a complete frame,
+    every operand and destination indexes the same declaration array. -/
+def indexedLocations (q : CheckedProc) (w : Worker) : {vs : Places // vs = locations q w} :=
+  let count := q.decl.slotCount
+  let vars := w.vars
+  if h : count = vars.length then
+    let cells := vars.toArray
+    ⟨(cells[·]?), by funext i; simp [locations,Proc.slots_length,count,vars,cells,h]⟩
+  else
+    let slots := ScalarC.Workers.indexedBinding w
+    ⟨fun i => if i < count then slots.val i else none, by
+      simp [locations,Proc.slots_length,count,vars,h,slots.property]⟩
+
 def homes (vars : Places) : ScalarC.Homes :=
   ⟨fun i => (vars i).map Variable.place, fun i => (vars i).any (·.ty == .i64)⟩
 

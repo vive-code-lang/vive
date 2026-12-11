@@ -96,7 +96,7 @@ instance (q) : Decidable (Program q) := by unfold Program; infer_instance
 theorem Program.start (law : Program q) (arity : args.size = q.decl.args.length)
     (size : args.size ≤ base.nextBank) (ready : Ready args) : Prefix (start base q args grants) := by
   refine ⟨⟨?_,law.1,rfl⟩,initial_valid size ready⟩
-  simpa [Program,width,arity,Proc.slots,start,Scheduler.privateBanks,System.initial,Machine.frame] using law
+  simpa [Program,width,arity,Proc.slots,start,Machine.frame] using law
 
 theorem Program.prefix (law : Program q) (arity : args.size = q.decl.args.length)
     (size : args.size ≤ base.nextBank) (ready : Ready args)

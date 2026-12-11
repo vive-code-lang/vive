@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std.Data.TreeSet.Basic
+import Vive.Analysis.OrderedQueue
 
 namespace Vive.Analysis
 
@@ -58,11 +58,12 @@ opaque iterate [BEq α] (size : Nat) (entry : α) (merge : Nat → Nat → α �
     (transfer : Nat → α → List (Nat × α)) : Nat × Option (Array (Option α)) :=
   runWorklist size entry merge transfer [0] (fun | [] => none | pc :: rest => some (pc,rest)) List.cons
 
-/-- Preserve source-order widening without linearly searching the pending PCs. -/
+open Worklist.Ordered (Queue) in
+/-- Widen in increasing PC order. The worklist's membership mask
+    ensures that each pending instruction occurs only once. -/
 opaque iterateInSourceOrder [BEq α] (size : Nat) (entry : α) (merge : Nat → Nat → α → α → α)
     (transfer : Nat → α → List (Nat × α)) : Nat × Option (Array (Option α)) :=
-  runWorklist size entry merge transfer (({} : Std.TreeSet Nat).insert 0)
-    (fun pending => pending.min?.map fun pc => (pc,pending.erase pc)) (fun pc q => q.insert pc)
+  runWorklist size entry merge transfer (Queue.singleton 0) (Queue.pop id) (Queue.insert id)
 
 /-- Unreached labels have no facts. Exhaustion abandons the entire analysis;
     a partially visited CFG must never license removal of a check. -/

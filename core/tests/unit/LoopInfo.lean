@@ -49,10 +49,10 @@ private def dag := discover <| CheckedProc.ofCode default
 #guard dag.regions.isEmpty && dag.irreducible.isEmpty
 
 -- Both paths join at 7 before the common tail. Block 9 is unreachable.
-#guard Vive.ControlFlow.acyclicJoins? #[[4,5],[6],[3],[7],[1],[2],[7],[8],[],[9]] ==
+#guard Vive.ControlFlow.acyclicJoins? #[[4,5],[6],[3],[7],[1],[2],[7],[8],[],[9]] 0 ==
   some #[7,6,3,7,1,2,7,8,10,10]
-#guard Vive.ControlFlow.acyclicJoins? #[[1,3],[2],[],[4],[]] == some #[5,2,5,4,5]
-#guard (Vive.ControlFlow.acyclicJoins? #[[1],[2,0],[]]).isNone
+#guard Vive.ControlFlow.acyclicJoins? #[[0],[2,3],[],[4],[]] 1 == some #[5,5,5,4,5]
+#guard (Vive.ControlFlow.acyclicJoins? #[[1],[2,0],[]] 0).isNone
 
 private def refusedCall : Bool := Id.run do
   let args : List Slot := [{name := "data", ty := .bytes, live := true},

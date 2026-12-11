@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.ExclusiveSlices.GroupOrigin
+import Vive.Core.ExclusiveSlices.Emission
 
 /-! Every callable produced by exclusive-child lowering takes ordinary
     formals. Its first argument is the backing owner if it has children. -/
@@ -121,60 +121,20 @@ private theorem group_all (done : lowerProc records scope ids edits n pairs boun
 theorem worker_params (run : lowerProc records scope ids edits n pairs bound d = .ok group) :
     group.worker.params = d.params := (group_all run).1
 
-theorem optionalHead {P : Proc → Prop} (flag : Bool) (op : Proc) (ops : List Proc)
-    (head : P op) (rest : ∀ d ∈ ops, P d) :
-    ∀ d ∈ (if flag then op :: ops else ops), P d := by
-  split
-  · exact List.forall_mem_cons.mpr ⟨head,rest⟩
-  · exact rest
-
-private theorem retagged (ops : List Proc) (ns : String) (h : ∀ d ∈ ops, NoChildren d) :
-    ∀ d ∈ (if ns.isEmpty then ops else ops.map fun q =>
-      if q.origin == "<mutslice>" then {q with origin := ns ++ "/<mutslice>"} else q), NoChildren d := by
-  split
-  · exact h
-  · intro d mem
-    obtain ⟨v,hit,rfl⟩ := List.mem_map.mp mem
-    split <;> exact h v hit
-
-private theorem regular_of_none (d : Proc) (no : ∀ s ∈ d.args, ¬(element? s.ty).isSome) : NoChildren d := by
-  unfold NoChildren children
-  cases xs : d.args with
-  | nil => rfl
-  | cons s rest =>
-    have h := no s (by simp [xs])
-    simp [h]
-
 theorem lower_noChildren (done : lower p hs ext pkg retain = .ok (q,ws,a,rs)) :
     ∀ d ∈ q.procs, NoChildren d := by
-  simp only [lower,pure_bind] at done
-  split at done
-  · obtain ⟨_,_,done⟩ := bind_ok done
-    obtain ⟨_,_,done⟩ := bind_ok done
-    obtain ⟨_,_,done⟩ := bind_ok done
-    obtain ⟨⟨_,edits⟩,added,done⟩ := bind_ok done
-    obtain ⟨_,_,done⟩ := bind_ok done
-    obtain ⟨groups,run,done⟩ := bind_ok done
-    have workers : ∀ d ∈ groups.flatMap Group.members, NoChildren d := by
-      intro d inside
-      obtain ⟨g,mem,hit⟩ := List.mem_flatMap.mp inside
-      obtain ⟨_,_,made⟩ := mapM_produced run mem
-      exact (group_all made).2 d hit
-    have edited : ∀ d ∈ edits.map Prod.fst, NoChildren d := by
-      intro d inside
-      obtain ⟨pair,mem,rfl⟩ := List.mem_map.mp inside
-      exact edit_all added pair mem
-    cases done
-    rw [List.forall_mem_append]
-    refine ⟨optionalHead _ _ _ (by rfl) (retagged _ _ ?_),workers⟩
-    simp only [List.forall_mem_cons,List.forall_mem_append]
-    refine ⟨by rfl,?_,edited⟩
-    split
-    · simp only [List.mem_singleton,forall_eq]; rfl
-    · simp
-  · rename_i no
-    cases done
-    simp only [Bool.or_eq_true,List.any_eq_true,not_or,not_exists,not_and] at no
-    exact fun d mem => regular_of_none d (no.1 d mem)
+  cases emission done with
+  | unchanged plain => exact plain
+  | expanded _ _ _ _ added groups ops =>
+    intro d inside
+    rcases List.mem_append.mp inside with op | member
+    · cases ops _ op with
+      | kernel ok => exact ok.plain
+      | editor hit =>
+        rw [placed_shape]
+        exact edit_all added _ hit
+    obtain ⟨g,mem,hit⟩ := List.mem_flatMap.mp member
+    obtain ⟨_,_,made⟩ := mapM_produced groups mem
+    exact (group_all made).2 d hit
 
 end Vive.Core.ExclusiveSlices

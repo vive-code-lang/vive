@@ -32,15 +32,18 @@ private def accessReports (w : Procedure) (trace : Optimizer.Inspection w.proc)
   return sites.map fun (a,q) =>
     let pc := q.pc
     let proof := w.bounds[pc]!
+    -- Only detailed reports replay compressed certificates. Reuse them
+    -- for both the incoming facts and their history.
+    let certs := if pcs.isSome then trace.differences.certificatesFor q.high q.low else []
     let (history,groups) :=
       if pcs.isNone then ([],[])
       else if proof matches .simplified then (accessEvidence p slot trace.frames trace.accesses preds pc a,[])
-      else evidence p slot trace.differences q
+      else evidence p slot certs q
     { toBoundDecision := decision w slot q
       source := String.intercalate " " p.decl.body[pc]!.words
       guarded := w.inBounds pc .guarded, full := w.inBounds pc .full
       availableProof := proof.producer, evidence := history, certifiedGroups := groups
-      facts := if pcs.isSome then (facts slot trace.differences q).eraseDups else []
+      facts := (facts slot certs q).eraseDups
       predecessors := preds[pc]!.eraseDups }
 
 private def wordGuards (w : Procedure) (pcs : Option (List Nat)) := Id.run do

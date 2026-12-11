@@ -22,6 +22,34 @@ theorem inferredFrom_closed (lookup : Bodies) (needs : List Formal) :
   · exact empty
   · exact (Scheduling.initial (lookup:=lookup) (distinct lookup needs)).closed
 
+private def settle (lookup : Bodies) (plan : Plan) : Plan :=
+  match _found : plan.toList.find? (fun k => !checks lookup plan k) with
+  | none => plan
+  | some k => settle lookup (plan.erase k)
+termination_by plan.size
+decreasing_by exact erase_smaller _ (Std.HashSet.mem_toList.mp (List.mem_of_find?_eq_some _found))
+
+/-- With an arbitrary reverse index, remove any remaining failed claims.
+    The generated index already produces a closed plan. -/
+def solve (lookup : Bodies) (back : Parents) (plan : Plan) (pending : List Claim) (queued : Plan) :=
+  settle lookup (drain lookup back plan pending queued)
+
+theorem solve_closed : closed lookup (solve lookup back plan todo queued) := by
+  have finish (p : Plan) : closed lookup (settle lookup p) := by
+    fun_induction settle lookup p
+    · rename_i h
+      rw [settle,h]
+      simpa [closed,List.all_eq_true,List.find?_eq_none] using h
+    · rename_i h ih
+      rw [settle,h]; exact ih
+  exact finish _
+
+theorem settled (ok : closed lookup (drain lookup back plan todo queued)) :
+    solve lookup back plan todo queued = drain lookup back plan todo queued := by
+  have h : (drain lookup back plan todo queued).toList.find? (fun k => !checks lookup (drain lookup back plan todo queued) k) = none := by
+    simpa [closed,List.all_eq_true,List.find?_eq_none] using ok
+  rw [solve,settle,h]
+
 /-- The inferred set is exactly the result of running the solver
     with terminal validation on its generated index. -/
 theorem inferFrom_eq (lookup : Bodies) (needs : List Formal) :

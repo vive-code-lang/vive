@@ -46,6 +46,9 @@ def indices (q : CheckedProc) (labels : List String) : List Nat :=
   Analysis.withMembers q.code.size (labels.map name) fun member =>
     (List.range q.code.size).filter fun i => member (C.label i)
 
+/-- Read the proposed source PC of a physical entry. -/
+def headerPC? (entry : String) := ((name entry).drop 1).toNat?
+
 structure Region (q : CheckedProc) (w : Worker) where
   entry : String
   head : Nat
@@ -55,7 +58,7 @@ structure Region (q : CheckedProc) (w : Worker) where
   declared : Iteration.Declared w.vars (cells.getD []) lanes
   fetch : w.fetch entry = some (carrier gate cells)
   assigned : name entry = C.label head
-  belongs : ∀ i ∈ List.range q.code.size, name entry = C.label i → i = head
+  numbered : headerPC? entry = some head
   separate : gate.yes ≠ gate.no
   labels : List String
   start : w.entry ∉ labels
@@ -70,17 +73,17 @@ private def group (label : String) := match label.splitOn "_" with
 
 private def check (q : CheckedProc) (w : Worker) (entry : String) (d : Dispatch) (cells : Option (List Memo))
     (found : w.fetch entry = some (carrier d cells)) : Option (Region q w) := do
-  let head ← ((name entry).drop 1).toNat?
+  let ⟨head,numbered⟩ ← (headerPC? entry).attach
   let k ← group d.yes
   let labels := (w.blocks.map Prod.fst).filter (group · == some k)
-  if shape : name entry = C.label head ∧ (∀ i ∈ List.range q.code.size, name entry = C.label i → i = head) ∧
-      d.yes ≠ d.no ∧ w.entry ∉ labels ∧ fence w labels entry d.yes head cells then
+  if shape : name entry = C.label head ∧ d.yes ≠ d.no ∧
+      w.entry ∉ labels ∧ fence w labels entry d.yes head cells then
     match ok : Schedule.parse? w.vars d.toGuard with
     | some spec =>
       guard (cells.isSome || !spec.windows.isEmpty)
       let lanes ← Iteration.declared? w.vars (cells.getD [])
       let cert ← inspect? q head (indices q labels) spec (lanes.val.flatMap Iteration.Field.lanes)
-      return ⟨entry,head,d,cells,lanes,lanes.property,found,shape.1,shape.2.1,shape.2.2.1,labels,shape.2.2.2.1,shape.2.2.2.2,spec,ok,cert⟩
+      return ⟨entry,head,d,cells,lanes,lanes.property,found,shape.1,numbered,shape.2.1,labels,shape.2.2.1,shape.2.2.2,spec,ok,cert⟩
     | none => none
   else none
 

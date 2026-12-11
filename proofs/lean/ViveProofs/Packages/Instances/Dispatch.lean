@@ -42,7 +42,7 @@ private theorem active {p : Checked} {r : CallRestrictions} (enabled : r.openEff
     (select : p.selectMethod req = .ok i) :
     r.callEffect req.name req.types = r.bodyEffect f i.name i.types := by
   have selected := Resolution.requested select
-  unfold MethodTable.select ProcedureBindings.choose at selected
+  unfold MethodTable.select MethodTable.choice ProcedureBindings.choose at selected
   simp only [CallRestrictions.callEffect,ProcedureBindings.choose,Id.run,enabled,stored]
   cases branch : p.methods.lookup req.name <;> simp only [branch] at selected
   · cases selected; rfl

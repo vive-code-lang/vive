@@ -17,15 +17,9 @@ structure Settings where
   ordinary : Defines → String → Option String := fun _ line => some line
 
 private inductive Mode where
-  | code | line | block | quote (delim : Char)
-
-/-- Remove each continued line and normalize the remaining CRLF pairs
-    before recognizing comments, delimiters and escapes. -/
-private def splice : List Char → List Char → List Char
-  | [], acc => acc.reverse
-  | '\\' :: '\n' :: rest, acc | '\\' :: '\r' :: '\n' :: rest, acc => splice rest acc
-  | '\r' :: '\n' :: rest, acc => splice rest ('\n' :: acc)
-  | c :: rest, acc => splice rest (c :: acc)
+  | code | slash
+  | line | block | star
+  | quote (delim : Char) | escape (delim : Char)
 
 private structure Lines where
   row : String := ""
@@ -35,20 +29,39 @@ private structure Lines where
   if c == '\n' then { done := lines.row :: lines.done }
   else { lines with row := lines.row.push c }
 
+@[inline] private def ordinary (c : Char) (lines : Lines) : Mode × Lines :=
+  if c == '/' then (.slash,lines)
+  else (if c == '"' || c == '\'' then .quote c else .code,lines.push c)
+
+/-- Delay each potential delimiter until the next unspliced character. -/
+@[inline] private def Mode.take (mode : Mode) (c : Char) (lines : Lines) : Option (Mode × Lines) :=
+  match mode with
+  | .code => some (ordinary c lines)
+  | .slash =>
+    if c == '/' then some (.line,lines.push ' ')
+    else if c == '*' then some (.block,lines.push ' ')
+    else some (ordinary c (lines.push '/'))
+  | .line => if c == '\n' then some (.code,lines.push c) else some (.line,lines)
+  | .block | .star =>
+    if c == '/' && (mode matches .star) then some (.code,lines)
+    else if c == '*' then some (.star,lines)
+    else some (.block,if c == '\n' then lines.push c else lines)
+  | .quote q =>
+    if c == '\n' then none
+    else some (if c == q then .code else if c == '\\' then .escape q else mode,lines.push c)
+  | .escape q => some (.quote q,lines.push c)
+
+/-- Normalize CRLF and remove continuations before passing each character
+    to the comment and quote reader. A splice leaves its mode unchanged. -/
 private def strip : List Char → Mode → Lines → Option (List String)
-  | [], .code, acc | [], .line, acc => some (acc.row :: acc.done).reverse
-  | [], _, _ => none
-  | '/' :: '*' :: rest, .code, acc => strip rest .block (acc.push ' ')
-  | '/' :: '/' :: rest, .code, acc => strip rest .line (acc.push ' ')
-  | c :: rest, .code, acc => strip rest (if c == '"' || c == '\'' then .quote c else .code) (acc.push c)
-  | '\n' :: rest, .line, acc => strip rest .code (acc.push '\n')
-  | _ :: rest, .line, acc => strip rest .line acc
-  | '*' :: '/' :: rest, .block, acc => strip rest .code acc
-  | '\n' :: rest, .block, acc => strip rest .block (acc.push '\n')
-  | _ :: rest, .block, acc => strip rest .block acc
-  | '\\' :: c :: rest, .quote q, acc => strip rest (.quote q) ((acc.push '\\').push c)
-  | '\n' :: _, .quote _, _ => none
-  | c :: rest, .quote q, acc => strip rest (if c == q then .code else .quote q) (acc.push c)
+  | [],.code,acc | [],.line,acc => some (acc.row :: acc.done).reverse
+  | [],.slash,acc => some (acc.row.push '/' :: acc.done).reverse
+  | [],_,_ => none
+  | '\\' :: '\n' :: rest,mode,acc | '\\' :: '\r' :: '\n' :: rest,mode,acc => strip rest mode acc
+  | '\r' :: rest@('\n' :: _),mode,acc => strip rest mode acc
+  | c :: rest,mode,acc => do
+    let (mode,acc) ← mode.take c acc
+    strip rest mode acc
 
 /-- Signed decimal constants have the same value with or without a long
     suffix in a preprocessing condition. Scalar expressions keep their
@@ -170,7 +183,7 @@ private def Scan.step (p : Settings) (s : Scan) (text : String) : Option Scan :=
 /-- Preserve the physical newlines outside continuations, even inside
     block comments. The last line may be empty. -/
 def sourceLines (header : String) : Option (List String) :=
-  strip (splice header.toList []) .code {}
+  strip header.toList .code {}
 
 /-- Reuse spliced, comment-free lines with the current macro definitions. -/
 def selectLines (p : Settings) (defines : Defines) (lines : List String) : Option Source := do

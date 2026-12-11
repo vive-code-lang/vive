@@ -43,7 +43,7 @@ structure Plan (p : Reach.Procedure) where
   table : Array (Option Cursor.Facts)
   closed : Cursor.solve domain (region.graph (Bounds.graph p.source)) (guard.seed domain) = some table
 
-def Plan.elides (plan : Plan p) (pc : Nat) (stmt : Constants.Statement) :=
+def Plan.elides (plan : Plan p) (pc : Nat) (stmt : Statement) :=
   plan.region.contains pc && Cursor.admitted plan.domain (plan.table[pc-plan.region.first]?).join stmt
 
 /-- The guarded copy includes its header. The closed solver therefore

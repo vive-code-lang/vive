@@ -17,9 +17,8 @@ private def Member.children (skip : String → Bool) (f : Member p texts) : List
     return ((name,site.symbol),[])
 
 def members (p : Checked) (texts : List String) (root : Key) (skip : String → Bool := fun _ => false)
-    (idx := C.Views.Program.index texts) : Result (List (Member p texts)) := do
+    (idx := C.Views.Program.index texts) : Result (List (Member p texts)) :=
   let get := fun k : Version => member p idx k.1 k.2
-  let keys ← reachableFromRoots [(root,[])] (fun k => (get k).map (Member.children skip))
-  keys.mapM get
+  collectFromRoots [(root,[])] get (·.map (Member.children skip)) (·.toOption.toList)
 
 end Vive.Core.Native.ViewC.Group

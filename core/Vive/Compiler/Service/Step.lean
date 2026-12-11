@@ -17,9 +17,10 @@ open Vive.Std (Operation)
 private instance : Inhabited Vive.System.Row := ⟨Vive.System.Row.empty 0⟩
 
 def protocol : Operation → Query
-  | .channel _ | .sendWord .. | .recvWord .. => .channel
-  | .publication _ => .publication
-  | .transaction _ => .transaction
+  | .channel (.send ..) | .channel (.recv ..) | .sendWord .. | .recvWord .. => .channel
+  | .transaction .poll => .cancel
+  | .transaction (.invoke .submit) => .submit
+  | _ => .fixed
 
 private def need : Policy.Question → Query
   | .request .. => .allocator
@@ -53,17 +54,39 @@ private theorem frame (h : (preflight a w.memory).read c = (preflight a w.memory
   · rename_i triple
     obtain ⟨i,_,_⟩ := triple
     obtain ⟨exact_,key⟩ := Query.bank_agrees h
-    simp only [Scheduler.advanceFrame,policy,lookup,exact_,key]
+    simp only [Scheduler.advanceFrame,lookup,key]
+    simp only [policy,exact_]
 
 private theorem hasBranch (h : Query.branch.read c = Query.branch.read d) : c.branch = d.branch :=
   (List.cons.inj h).1
 
+/-- Agreement on the queried flags fixes the entire protocol effect.
+    Both the scheduler and the wait detector observe this effect. -/
+theorem effect_agrees {op : Operation} (h : (protocol op).read c = (protocol op).read d)
+    (held : Standard.Local) (state : Standard.Shared 3) :
+    (Standard.runtime 1 Standard.ticket).prim op.model held state c.event =
+      (Standard.runtime 1 Standard.ticket).prim op.model held state d.event := by
+  cases op
+  case' channel action => cases action
+  case' transaction cmd =>
+    cases cmd
+    case' invoke action => cases action
+  all_goals cases c; cases d
+  all_goals simp only [protocol,Query.read,Query.tests,List.map_cons,List.map_nil,Test.response,Flag.read,List.cons.injEq,and_true] at h
+  all_goals try obtain ⟨rfl,rfl⟩ := h
+  all_goals subst_vars; try rfl
+  all_goals rcases held with ⟨base,pub,_ | ⟨_ | _⟩⟩ <;> rfl
+
 private theorem command {op : Operation} (h : (protocol op).read c = (protocol op).read d) :
     Scheduler.runProtocol c a w op.model y n = Scheduler.runProtocol d a w op.model y n := by
-  cases op <;> cases c <;> cases d <;>
-    simp only [protocol,Query.read,Query.tests,List.map_cons,List.map_nil,Test.read,Flag.read,List.cons.injEq,and_true] at h
-  all_goals try {rcases h with ⟨rfl,rfl,rfl⟩; rfl}
-  all_goals subst_vars; try rfl
+  cases op
+  case sendWord | recvWord =>
+    have eq : c.channelIO = d.channelIO := (List.cons.inj h).1
+    cases c; cases d; cases eq; rfl
+  all_goals
+    have eq := effect_agrees h (([],a.held.1.2),a.held.2) w.protocols
+    simp only [Scheduler.runProtocol,Vive.Std.ProtocolOp.model,pure,Except.pure,bind,Except.bind] at eq ⊢
+    rw [eq]
 
 theorem active (h : (question a w.memory).read c = (question a w.memory).read d) :
     Scheduler.active p c (policy c admitted) a w = Scheduler.active p d (policy d admitted) a w := by
