@@ -14,13 +14,14 @@ def frames (graph : Checked) (procedures : List Procedure) (inputs : InputPlan)
   let products := RecordFields.products graph
   let direct := CallBounds.directCalls <| procedures.filterMap fun w =>
     if banked w.proc.decl.name then none else some w.toWorker
-  let finite := Loops.Worker.finite graph procedures inputs finiteInputs fun name => procedures.any fun w =>
-    w.proc.decl.name == name && w.ranges.guarded.isEmpty && w.stores.isNone && !faulty.contains name && !banked name
+  let finite := Loops.Worker.finite graph procedures inputs finiteInputs fun w =>
+    let name := w.proc.decl.name
+    w.ranges.guarded.isEmpty && w.stores.isNone && !faulty.contains name && !banked name
   procedures.map fun w =>
     let name := w.proc.decl.name
     {toProcedure := w, banked := banked name, valueInputs := inputs.getD name [], direct := direct.getD name [],
      recordFields := if Parallel.hasGate w.proc || banked name then {} else RecordFields.plans graph products w.proc w.lowCandidates,
-     finiteCaller := finite.callers.find? (·.name == name), finiteRow := finite.rows.find? (·.name == name)}
+     finiteCaller := finite.callers[name]?, finiteRow := finite.rows[name]?}
 
 private def Frame.profileSelections (e : Frame) (offers : Array (Loops.Offer e.proc e.storedWords)) (v : WorkerVariant) :=
   let goals : List Loops.Goal := [.size,.speed]
@@ -51,12 +52,9 @@ private def Frame.select (e : Frame) (graph : Checked) (effects : EffectPlan) (r
 def select (graph : Checked) (effects : EffectPlan) (frames : List Frame) (read : TableReader)
     (prepared : LinearByteFold.PreparedKernels) : List WorkerPlan :=
   let workers := frames.map fun frame => frame.select graph effects read prepared
-  let finite := workers.filterMap fun w => w.finiteRow.map (·.name)
+  let finite := Std.HashSet.ofList (workers.filterMap fun w => w.finiteRow.map (·.name))
   workers.map fun w =>
-    let caller := w.finiteCaller.bind fun c =>
-      let calls := c.calls.filter (fun (_,name) => finite.contains name)
-      if calls.isEmpty then none else some {c with calls}
-    {w with finiteCaller := caller}
+    {w with finiteCaller := w.finiteCaller.bind (·.restrict finite.contains)}
 
 theorem frames_member (member : w ∈ frames graph procedures inputs banked faulty finite) :
     w.toProcedure ∈ procedures := by

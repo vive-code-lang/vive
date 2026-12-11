@@ -1185,6 +1185,14 @@ The [loop policy](../Vive/Core/Optimize/Loops/Policy.lean) lists the offer kinds
 | `version`, `strip`, `affine` | [Clone under stronger bounds](../Vive/Core/Optimize/Versions/Plan.lean), fit an inclusive strided read, or reorder a nest after checking its dependencies. |
 | `counterCycle`, `countShifts`, `linearFold`, `record` | Summarize a counter exit, shift count, linear byte transition, or words observable on record validation and refusal. |
 
+The [finite FMA planner](../Vive/Core/Optimize/FiniteFma.lean)
+decodes each shared eight-lane helper once. The first matching call
+sets the caller's two input views and loop bound. Only calls with
+those same inputs and bound can use the specialization, and only if
+the corresponding worker keeps its finite variant. The
+[protected-buffer comparison](../bench/optimizer/finite-fma/README.md)
+exercises the optimized and fallback paths.
+
 For a packed-byte map, the [identity arm](../Vive/Core/Optimize/Loops/Elements/Plan.lean)
 bypasses the mapper when the input and output have equal widths and the
 mapper preserves the sample. An arm can require a zero context or disjoint

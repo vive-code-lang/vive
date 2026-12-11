@@ -10,7 +10,7 @@ namespace Vive.Core.Loops.Worker
 /-- A worker can be specialized for finite inputs only when the callers that
     issue the guarded call and the callee that executes it use the same ABI. -/
 def finite (graph : Checked) (workers : List Optimizer.Procedure) (inputs : InputPlan) (supported : Bool)
-    (eligible : String → Bool) : FiniteFma.Plan := Id.run do
+    (eligible : Optimizer.Procedure → Bool) : FiniteFma.Plan := Id.run do
   unless supported do return {}
   let byName := Std.HashMap.ofList (workers.map fun w => (w.proc.decl.name, w))
   let headers := fun name => (byName[name]?).elim #[] (fun w => w.loops.info.regions.map (·.header))
@@ -22,12 +22,7 @@ def finite (graph : Checked) (workers : List Optimizer.Procedure) (inputs : Inpu
       let .reg limit := t.limit | none
       guard ((w.proc.decl.args[limit]?).any fun s => s.ty == .word && s.live)
       return limit
-  let candidates := FiniteFma.build graph inputs headers enclosing
-  let rows := candidates.rows.filter fun row => eligible row.name
-  let callers := candidates.callers.filterMap fun caller =>
-    let calls := caller.calls.filter fun (_, name) => rows.any (·.name == name)
-    if calls.isEmpty then none else some {caller with calls}
-  return ⟨rows, callers⟩
+  return FiniteFma.build graph inputs headers enclosing fun name => byName[name]?.any eligible
 
 /-- These alternatives depend on a worker's visible outputs or its specialized
     call context. All other alternatives come directly from the checked body. -/
