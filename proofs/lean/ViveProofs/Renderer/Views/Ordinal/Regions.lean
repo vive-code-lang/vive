@@ -24,7 +24,7 @@ theorem choose (old : Running q w policy loc pc s cs) (here : Attached w loc pc)
     Running q w policy dst pc s cs := by
   intro r mem _ valid
   rcases fence_ r fetch edge mem with ⟨src,gate,taken⟩ | ⟨prior,_⟩
-  · have head := r.belongs pc (List.mem_range.mpr valid) (src ▸ here.marked)
+  · have head := header_site r.numbered (src ▸ here.marked)
     cases cells : r.cells <;> rw [cells] at gate
     · obtain ⟨x,y,k,ok⟩ := enabled r gate taken
       exact ⟨s,0,x,y,k,size,ok,head.symm ▸ .enter,by simp [Cells,cells]⟩
