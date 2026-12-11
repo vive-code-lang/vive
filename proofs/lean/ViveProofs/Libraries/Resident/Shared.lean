@@ -74,8 +74,8 @@ theorem Layout.reply (g : Layout p q) {w : Window} (valid : w.Valid xs) (a : i <
   apply Produces.returns
   let body := g.body
   refine Produces.start body (n := 10) (s := w.sharedBank xs i j) ?_ rfl
-  refine At.write (body.site 0) 8 i.toUInt64 rfl ?_
-  refine At.write (body.site 1) 9 j.toUInt64 rfl ?_
+  refine At.set (body.site 0) i.toUInt64 rfl ?_
+  refine At.set (body.site 1) j.toUInt64 rfl ?_
   refine borrow (body.site 2) valid a rfl rfl ?_
   refine borrow (body.site 3) valid b rfl rfl ?_
   refine At.call g.cmp (body.site 4) (·.set 7 (tag r)) ran rfl (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_

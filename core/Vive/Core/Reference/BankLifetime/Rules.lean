@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
 import Vive.Core.Check.SlotNames
-import Vive.Core.ValueInputs
+import Vive.Core.ValueInputs.Cleanup
 import Vive.Core.Reference.FrameOccupancy.Layout
 
 /-! Static tests for the origin of direct array owners. Both the linked
@@ -55,7 +55,20 @@ instance (d xs i) : Decidable (kept d xs i) := by unfold kept; infer_instance
 def Cleans (d : Proc) (width : Nat) :=
   ∀ i : Fin width, kept d d.slots.zipIdx i.val ∨ i.val ∈ ValueInputs.cleanup d
 
-instance (d width) : Decidable (Cleans d width) := by unfold Cleans; infer_instance
+-- Check each slot once, without rebuilding the kept and cleared lists.
+instance (d width) : Decidable (Cleans d width) :=
+  let slots := d.slots.toArray
+  decidable_of_iff (∀ i : Fin width, slots[i.val]?.any fun s =>
+    ValueInputs.bankType s.ty || ValueInputs.retained d i.val) (by
+    unfold Cleans
+    apply forall_congr'
+    intro i
+    simp only [slots, List.getElem?_toArray, kept, List.zipIdx_map_snd, ← List.range_eq_range',
+      List.mem_range, ValueInputs.mem_cleanup]
+    by_cases inside : i.val < d.slots.length
+    · simp only [inside, true_and, getElem?_pos d.slots i.val inside, Option.any_some, ValueInputs.clears]
+      cases ValueInputs.retained d i.val <;> simp
+    · simp [inside, getElem?_neg d.slots i.val inside])
 
 def bank (d : Proc) (width : Nat) : IR.Bank → Bool
   | .cleanup => decide (Cleans d width)

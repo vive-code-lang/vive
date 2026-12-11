@@ -30,7 +30,7 @@ theorem loop (t : Trees) (g : Layout p q t.a.projection) (w : Bool) (i : Nat) (c
     (s : Bank) : At p pol q 10 2 m (slot t w i i c s) (post t w i c m) := by
   refine testZero (g.body.site 2) (left_fit t.a i) rfl ?_ ?_
   · intro zero_
-    refine At.write (g.body.site 13) 4 1 rfl ?_
+    refine At.set (g.body.site 13) 1 rfl ?_
     exact finish g true ⟨fun _ => Trees.empty (spent_of zero_),fun _ => rfl⟩ s
   intro pos
   have lt := live_of pos
@@ -39,7 +39,7 @@ theorem loop (t : Trees) (g : Layout p q t.a.projection) (w : Bool) (i : Nat) (c
   refine At.branch (g.body.site 8) (yes=w) (by cases yes <;> cases w <;> rfl) ?_ ?_
   · intro expected
     have eq : t.holds w i 0 ↔ t.holds w (i+1) 0 := by rw [Trees.cons lt,←hit,expected];simp
-    refine At.compute (g.body.site 9) 2 (decrement lt) rfl (At.jump (g.body.site 10) ?_)
+    refine At.bin (g.body.site 9) (decrement lt) rfl (At.jump (g.body.site 10) ?_)
     have more (bank : Bank) : At p pol q 10 2 m (slot t w (i+1) (i+1) d bank) (post t w i c m) :=
       (loop t g w (i+1) d next_ bank).weaken fun _ _ _ => transfer eq same
     exact At.rebase more rfl
@@ -48,7 +48,7 @@ theorem loop (t : Trees) (g : Layout p q t.a.projection) (w : Bool) (i : Nat) (c
       intro holds
       have claim := hit.trans (holds i (Nat.le_refl _) lt)
       cases yes <;> cases w <;> contradiction
-    refine At.write (g.body.site 11) 4 0 rfl (At.jump (g.body.site 12) ?_)
+    refine At.set (g.body.site 11) 0 rfl (At.jump (g.body.site 12) ?_)
     have done_ (bank : Bank) : At p pol q 10 14 m ((slot t w i (i+1) d bank).put 4 0) (post t w i c m) :=
       (finish g false (by simp [answer,no]) bank).weaken fun _ _ _ => transfer Iff.rfl same
     exact At.rebase done_ rfl
@@ -63,7 +63,7 @@ theorem worker (t : Trees) (g : Layout p q t.a.projection) (w : Bool) :
   obtain ⟨_,out,mid,ran,got⟩ := Cursor.Open.start (pol:=pol) (m:=m) g.start_Job t.a 0 t.left
   have proof : Produces p pol (Machine.frame q (args t w 0 none)) m (spec t pol w m) := by
     refine Produces.start g.body (n:=10) (s:=base t w 0 Bank.empty) ?_ rfl
-    refine At.write (g.body.site 0) 8 0 rfl ?_
+    refine At.set (g.body.site 0) 0 rfl ?_
     refine At.call g.start_ (g.body.site 1) (·.set 5 (out.map (path t.a 0))) ran rfl (by exact Nat.le_refl 3)
       (restore_set (by simp) rfl) ?_
     cases out with

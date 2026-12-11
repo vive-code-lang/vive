@@ -203,15 +203,11 @@ private theorem applied (path : String) (inputs : Header) (ts : Array Token) (br
   split
   · exact ⟨.refl,rfl⟩
   · rename_i live
-    simp only [Array.isEmpty,decide_eq_true_eq] at live
+    simp only [Array.isEmpty,Bool.or_eq_true,decide_eq_true_eq,not_or] at live
     have run (contexts : Nat → Vive.Source.InputGroups) : Result path ts
         (write path contexts ts 0 (Array.mkEmpty ts.size)) :=
       emitted path contexts ts _ 0 (by omega) (by change Traced ts.toList []; simp [Traced])
-    split
-    · exact run _
-    · split
-      · exact ⟨.refl,rfl⟩
-      · exact run _
+    split <;> exact run _
 
 theorem sites (ok : Frame.Logical.InputGroup.bind path inputs ts braced = .ok out) :
     Traced ts.toList out.toList ∧ out.back? = ts.back? := by

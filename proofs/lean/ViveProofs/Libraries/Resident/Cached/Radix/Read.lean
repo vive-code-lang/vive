@@ -57,7 +57,7 @@ theorem worker {v : KeySort.Rows} (b : Body q code 3) (h : IsWord v) (low : i < 
   apply Produces.returns
   let s := ((Bank.empty.set 0 v.slot).set 1 (reg i)).set 2 init
   refine Produces.start b (n:=6) (s:=s) ?_ rfl
-  refine At.write (b.site 0) 5 i.toUInt64 rfl ?_
+  refine At.set (b.site 0) i.toUInt64 rfl ?_
   refine KeySort.Rows.borrow (b.site 1) v low rfl rfl ?_
   refine Keys.take (b.site 2) (v.ready i low).1 rfl ?_
   rw [h.read low]

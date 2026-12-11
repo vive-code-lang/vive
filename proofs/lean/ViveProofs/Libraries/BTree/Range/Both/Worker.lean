@@ -20,7 +20,7 @@ def init (l h : Mark v) (u : Bank) := ((base l h u).set 6 none).set 7 none
 
 private theorem begin_ (yes : compatible l h) (u : Bank) : PC p q pol m l h x z 6 (init l h u) := by
   obtain ⟨_,out,mid,ran,got⟩ := Seek.worker (m:=m) (pol:=pol) g.lower (l.query false) cut.front tree
-  refine At.write (g.body.site 6) 10 0 rfl ?_
+  refine At.set (g.body.site 6) 0 rfl ?_
   refine At.call g.low (g.body.site 7) (fun b => (b.set 6 (out.map Tape.value)).set 7 (stored v 0 x.lo out))
     ran rfl (by exact Nat.le_refl 6) (restore_pair (by simp) (by simp) rfl) ?_
   cases out with
@@ -76,7 +76,7 @@ theorem worker : ∃ cost s mem, Returns p pol cost (Machine.frame q (args l h x
   obtain ⟨_,r,cmp,tag⟩ := g.rank pol m _ _ l.valid h.valid
   have proof : Produces p pol (Machine.frame q (args l h x none)) m (post l h x pol m (needed v z)) := by
     refine Produces.start g.body (n:=11) (s:=init l h Bank.empty) ?_ rfl
-    refine At.write (g.body.site 0) 8 1 rfl ?_
+    refine At.set (g.body.site 0) 1 rfl ?_
     refine At.call g.cmp (g.body.site 1) (·.put 8 r) cmp rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
     exact guard_ g tree cut tag
   obtain ⟨cost,_,_,_,run_,out,rfl,rfl,post⟩ := proof

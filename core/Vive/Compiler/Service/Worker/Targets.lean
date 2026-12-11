@@ -63,27 +63,28 @@ private def find (key : Selection) : Cache c → Option (Selected c key)
   | [] => none
   | ⟨origin,proof⟩::more => if h : origin = key then some (h ▸ proof) else find key more
 
-private def cached (c : Product p trusted opts) (key : Selection) (cache : Cache c) :
+private def cached (c : Product p trusted opts) (answers : Responses c.graph) (key : Selection) (cache : Cache c) :
     Result (Selected c key × Cache c) := do
   if let some hit := find key cache then return (hit,cache)
   let m := fromSelection c.unit key
-  let labels ← Worker.certify c m
+  let labels ← Worker.checkOrders c m {} answers
   let main := labels.image.body
   let pthreads := Threads.inspection m.defs main key.definitions
   let protocols := (Channel.inspection m.defs main).zip (Transaction.inspection m.defs main)
-  let (effects,creation,threads,fifo,txn) ← Worker.checkEffects c m labels.image (pthreads.zip protocols)
+  let (effects,creation,threads,fifo,txn) ← Worker.checkEffects c m labels.image (pthreads.zip protocols) answers
   let checked := Pair.mk labels effects creation threads fifo txn
   return (checked,⟨key,checked⟩::cache)
 
 /-- Normalize the worker sources and the caller once. Every valid
     caller image names the sole entry in the unit. -/
-private structure Input (unit : C.TranslationUnit) extends Selection.Reader unit where
+private structure Input (unit : C.TranslationUnit) (g : Checked) extends Selection.Reader unit where
+  answers : Responses g
   main : Option C.Service.Parser.Lines
   source : main = (Wrapper.entries unit).head?.bind C.Preprocessor.sourceLines
 
-private def check (c : Product p trusted opts) (input : Input c.unit) (target : Profile) (cache : Cache c) :
+private def check (c : Product p trusted opts) (input : Input c.unit c.graph) (target : Profile) (cache : Cache c) :
     Result (Evidence c target × Cache c) := do
-  let (pair,cache) ← cached c (input.read target) cache
+  let (pair,cache) ← cached c input.answers (input.read target) cache
   let orders : Selected c (select c.unit target) := input.same target ▸ pair
   match found : C.Service.Parser.wrapperLines (input.main.bind target.preprocessLines) with
   | .error msg => throw msg
@@ -98,7 +99,7 @@ private def check (c : Product p trusted opts) (input : Input c.unit) (target : 
 
 abbrev Family (c : Product p trusted opts) := (profile : Profile) → Evidence c profile
 
-private def each (c : Product p trusted opts) (input : Input c.unit) (seen : Cache c) :
+private def each (c : Product p trusted opts) (input : Input c.unit c.graph) (seen : Cache c) :
     (xs : List Profile) → Result (∀ profile ∈ xs, Evidence c profile)
   | [] => .ok (fun _ mem => False.elim (List.not_mem_nil mem))
   | x::xs => do
@@ -108,7 +109,7 @@ private def each (c : Product p trusted opts) (input : Input c.unit) (seen : Cac
 
 def certify (c : Product p trusted opts) : Result (Family c) := do
   let main := (Wrapper.entries c.unit).head?.bind C.Preprocessor.sourceLines
-  let input : Input c.unit := ⟨Selection.prepare c.unit,main,rfl⟩
+  let input : Input c.unit c.graph := ⟨Selection.prepare c.unit,responses c.graph,main,rfl⟩
   let all ← each c input [] Profile.all
   return fun k => all k k.listed
 

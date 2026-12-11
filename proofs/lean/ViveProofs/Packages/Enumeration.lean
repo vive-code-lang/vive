@@ -30,15 +30,6 @@ theorem mapM_exists {f : α → Result β} {xs : List α} :
     rw [List.forall_mem_cons,←ih,List.mapM_cons]
     cases f x <;> cases xs.mapM f <;> simp [bind,Except.bind,pure,Except.pure]
 
-theorem visits {read : α → Result Unit} (xs : List α) :
-    xs.forM read = .ok () ↔ ∀ x ∈ xs, read x = .ok () := by
-  induction xs with
-  | nil => simp [pure,Except.pure]
-  | cons x xs ih =>
-    change (read x >>= fun _ => xs.forM read) = .ok () ↔ _
-    rw [List.forall_mem_cons,←ih]
-    cases read x <;> simp [bind,Except.bind]
-
 theorem mapM_value {read : α → Result β} {p : α → Prop} {f : α → β}
     (ok : ∀ x y, read x = .ok y ↔ p x ∧ y = f x) (xs : List α) :
     xs.mapM read = .ok bs ↔ (∀ x ∈ xs, p x) ∧ bs = xs.map f := by

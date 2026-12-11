@@ -24,7 +24,7 @@ include g after
 private theorem complete_ (t : Indices) (hold : r.holds t) (bins : Holds t r.bins 256 (r.processed 256))
     (s : Bank) : PC p pol q 49 m (r.here t s) P := by
   have cur : r.cursors t 0 := fun i low => by rw [bins i low]; simp [cursor,Round.processed,Round.total_,low]
-  refine At.write (g.body.site 49) 8 0 rfl ?_
+  refine At.set (g.body.site 49) 0 rfl ?_
   exact At.rebase (scatter g r after 0 (Nat.zero_le _) t hold cur (fun _ h => by omega)) rfl
 
 private theorem sums (k : Nat) (lt : k < 256) (t : Indices) (hold : r.holds t)
@@ -44,11 +44,11 @@ private theorem sums (k : Nat) (lt : k < 256) (t : Indices) (hold : r.holds t)
       unfold Round.processed
       split <;> split <;> first | rfl | omega)
   have summed : v.toUInt64 + h.toUInt64 = (r.total_ (k+1)).toUInt64 := (add _ _).trans (congrArg Nat.toUInt64 below_step.symm)
-  refine At.compute (g.body.site 43) 16 (add r.bins k) rfl ?_
+  refine At.bin (g.body.site 43) (add r.bins k) rfl ?_
   refine load (g.body.site 44) t rfl rfl room fits count_ ?_
   refine Indices.store (g.body.site 45) t (j:=v) rfl rfl rfl room fits ?_
-  refine At.compute (g.body.site 46) 18 summed rfl ?_
-  refine At.compute (g.body.site 47) 14 (inc k) rfl ?_
+  refine At.bin (g.body.site 46) summed rfl ?_
+  refine At.bin (g.body.site 47) (inc k) rfl ?_
   refine testLE (g.body.site 48) (show 256 < UInt64.size by decide) (show k+1 < UInt64.size by unfold UInt64.size; omega) rfl rfl ?_ ?_
   · intro stop
     have eq : k+1 = 256 := by omega
@@ -59,7 +59,7 @@ termination_by 256-k
 
 theorem prescan (t : Indices) (hold : r.holds t) (bins : Holds t r.bins 256 (count r.d r.n))
     (s : Bank) : PC p pol q 41 m (r.here t s) P := by
-  refine At.write (g.body.site 41) 14 0 rfl ?_
+  refine At.set (g.body.site 41) 0 rfl ?_
   refine At.compute (g.body.site 42) 18 (congrArg Nat.toUInt64 (below_zero (d:=r.d) (n:=r.n)).symm) rfl ?_
   exact At.rebase (sums g r after 0 (by decide) t hold (fun i low => by rw [bins i low]; simp [Round.processed])) rfl
 

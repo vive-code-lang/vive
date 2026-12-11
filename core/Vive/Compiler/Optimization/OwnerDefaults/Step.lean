@@ -4,7 +4,7 @@ import Vive.Compiler.Optimization.OwnerDefaults.Frames
 /-! Lockstep execution of the Reference machine with a patch at
     a reviewed allocation. Each step agrees on memory and diagnostics. -/
 namespace Vive.Compiler.Optimization.OwnerDefaults
-open Core Reference Machine ParallelReturn
+open Core Reference Machine
 
 variable {p : Site} {d : Patch} {q : CheckedProc} {g : Checked}
 

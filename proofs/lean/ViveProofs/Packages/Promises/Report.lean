@@ -76,7 +76,7 @@ private theorem requested (before : Wire.Object.Fields) (keys : Keys) :
     ((keys.getD []).forM fun n =>
       if ((Json.mkObj before).getObjVal? n).isOk then pure () else (throw s!"no public procedure {n}" : Result _root_.Unit)) =
         .ok () ↔ keys.getD [] ⊆ before.map Prod.fst := by
-  rw [visits]
+  rw [Result.forM_ok_iff]
   simp [pure,Except.pure,throw,contains,List.subset_def]
 
 def sources (keys : Keys) (ms : Modules) := offers (ms.flatMap (schemes (want keys)))

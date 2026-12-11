@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Tables
 import Vive.Surface.Provider.Carriers
 import Vive.Surface.Resident.Syntax
 
@@ -143,7 +144,7 @@ def prepareResidents (c : Catalog) (sources : Array (String × ParsedModule))
   if candidates.isEmpty then return (env,{})
   let ordinary := {env with resources := env.resources.filter (fun _ finalizer => finalizer.isSome)}
   let owners ← resourceTypes c ordinary decls sources[0]!
-  let wanted := Std.HashMap.ofList (candidates.toList.map fun (_,d) => (d.name.text,d))
+  let wanted := Analysis.toMapArray candidates fun (_,d) => (d.name.text,d)
   let mut roles := env.residents
   let mut producers := env.residentProducers
   let mut plans : Plans := {}

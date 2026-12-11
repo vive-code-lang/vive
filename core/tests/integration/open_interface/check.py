@@ -118,7 +118,7 @@ fn run(port:ref<Port>, data:bytes) -> sent:bytes@data
     for text, reason in [
         ("dynamic Port\n  ready(num:word)\n", "bad.vive:2:3: S_SYNTAX: the first method input must be Self or ref<Self>"),
         (src.replace("self:ref<Self>", "edit self:Self"), "shared ref<Self>"),
-        (src.replace("n:word", "edit n:word"), "'active': open edits require"),
+        (src.replace("n:word", "edit n:word"), "'Decoder.active' (word): open edits require"),
         (src.replace("n:word) -> ready:bool", "take data:buffer<Value>) ! data"), "both exits"),
         (src.replace("input:bytes) -> weight:Value", "input:ref<Value>) -> weight:ref<Value>@input"), "borrow the receiver"),
         (src + "pub fn fake(d:Decoder) {}", "borrowed interface receiver"),

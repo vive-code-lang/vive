@@ -34,14 +34,14 @@ theorem hit {P : Prop} (yes : P) (s : Bank) :
     At p pol q 16 24 m (state a x cur prev s) (Slices.decision (args a x) m P) := by
   let b := z.cmp.body
   refine At.clear (b.site 24) 4 rfl ?_
-  refine At.write (b.site 15) 2 1 rfl (At.jump (b.site 16) ?_)
+  refine At.set (b.site 15) 1 rfl (At.jump (b.site 16) ?_)
   exact publish z true (by simp [yes])
 include z in
 theorem miss (no : ¬P) (s : Bank) :
     At p pol q 16 22 m (state a x cur prev s) (Slices.decision (args a x) m P) := by
   let b := z.cmp.body
   refine At.clear (b.site 22) 4 rfl ?_
-  refine At.write (b.site 17) 2 0 rfl ?_
+  refine At.set (b.site 17) 0 rfl ?_
   exact publish z false (by simp [no])
 private def entry (a : Arena) (x : Value) := (Bank.empty.set 0 (some a.pack)).set 1 (some x)
 private def unpack (a : Arena) (x : Value) : Bank :=
@@ -62,9 +62,9 @@ theorem begin {a : Arena} (body : ∀ s,At p pol q 16 5 m (state a x a.front 0 s
   refine Produces.start b (s:=entry a x) (n:=16) ?_ rfl
   refine At.advance (ok:=true) (after:=m) (t:=unpack a x) (b.site 0) (split_ a x) ?_
   refine At.advance (ok:=true) (after:=m) (t:=(unpack a x).set 4 (IndexedSort.ref x)) (b.site 1) rfl ?_
-  refine At.write (b.site 2) 12 a.front rfl ?_
-  refine At.write (b.site 3) 13 1 rfl ?_
-  refine At.write (b.site 4) 14 0 rfl ?_
+  refine At.set (b.site 2) a.front rfl ?_
+  refine At.set (b.site 3) 1 rfl ?_
+  refine At.set (b.site 4) 0 rfl ?_
   exact At.rebase body rfl
 end Membership
 

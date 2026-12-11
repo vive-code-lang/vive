@@ -39,8 +39,8 @@ variable {w : Window}
 theorem publish (g : Layout p q) (run_ : Span w lo hi k back) (tmp : Option Value) (s : Bank) :
     PC p pol q (finish back) m ((state w lo hi k s).set 6 tmp) (result w lo hi m) := by
   have sites := g.sites back
-  refine At.write sites.cut 4 k.toUInt64 rfl ?_
-  refine At.write sites.flag 5 (bit back) rfl ?_
+  refine At.set sites.cut k.toUInt64 rfl ?_
+  refine At.set sites.flag (bit back) rfl ?_
   exact At.finish sites.ret_ (args w lo hi (some (k,back))) rfl ⟨some (k,back),rfl,rfl,rfl,run_⟩
 
 theorem deny (g : Layout p q) (refused : w.mayRefuse) (prefix_ : Prefix (args w lo hi none) (packed 11 s)) :

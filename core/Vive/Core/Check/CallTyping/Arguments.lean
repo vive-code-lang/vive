@@ -1,6 +1,7 @@
 import Vive.Core.Check.CallTyping.Access
 import Vive.Core.Check.Arguments
 import Vive.Core.Check.CallTyping.Windows
+import Vive.Core.Result.Lists
 
 /-! Argument checks establish each slot's permissions and preserve position roots.
     Indexed multiplicity checks preserve refusal order. -/
@@ -53,17 +54,7 @@ theorem checkCallArgs_member {d : Caller} {indices : List Nat} {args : List (Nat
     (ok : checkCallArgs d indices args = .ok ()) :
     ∀ a ∈ args, checkCallArg d indices a.1 a.2 = .ok () := by
   rw [checkCallArgs_eq] at ok
-  change (args.forM fun (i,t) => checkCallArg d indices i t) = .ok () at ok
-  induction args with
-  | nil => simp
-  | cons a rest ih =>
-    change (checkCallArg d indices a.1 a.2 >>= fun _ => rest.forM fun (i,t) => checkCallArg d indices i t) = .ok () at ok
-    cases h : checkCallArg d indices a.1 a.2 with
-    | error e => rw [h] at ok; cases ok
-    | ok u =>
-      cases u
-      rw [h] at ok
-      exact List.forall_mem_cons.mpr ⟨h, ih ok⟩
+  exact Result.forM_ok_iff.mp ok
 
 /-- An admitted nominal argument has the declared name and all its type arguments,
     and the argument list uses its slot exactly once. Its field layout is irrelevant. -/

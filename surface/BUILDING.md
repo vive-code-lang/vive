@@ -28,7 +28,7 @@ After `./dev build`, start with `./vive check` on a file or project. The install
 | A client with an explicit Core provider | `./vive check FILE --core-library LIB` | The Surface driver checks the bindings and reports `core_admission`. |
 | A package, manifest or archive | `./vive check PROJECT` | The package driver checks the project and its dependencies. |
 
-If a standalone client reports a missing provider, pass its Core library with `--core-library FILE`. The [resident lookup](RESOURCES.md#follow-two-owners-through-a-lookup) shows a client and its provider together.
+If a standalone client reports a missing provider, pass its Core library with `--core-library FILE`. For example, the [private forwarding client](tests/operations/split/forwarding-candidate.vive) reports `S_LIBRARY` at `finish` without its [owned-read provider](../core/bench/resource/owned-read/protocol.vive). The [resident lookup](RESOURCES.md#follow-two-owners-through-a-lookup) shows a client and its provider together.
 
 Use `run FILE --entry NAME --inputs VALUE...` to call a Surface entry. Supply arguments in declaration order. A scalar result appears in `value`. A trap sets `status` to `trap` and exits 1. Use `surface run PROJECT` for the same format on a public module entry. An ordinary [package call](../core/design/packages.md#build-and-run-an-application) takes the physical arguments and reports `result`.
 

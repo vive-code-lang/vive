@@ -112,7 +112,7 @@ def lowerLinked (p : Frontend) (targets : Std.HashMap String String := {}) : Exc
   let functions := p.checked.functions.filter fun f => !targets.contains f.decl.name.text
   let program := {p.toPipeline with checked := {p.checked with functions}}
   let groups ← program.lowerUnits layouts
-  let paths := Std.HashMap.ofList (graph.modules.toList.map fun m => (m.label,m.path))
+  let paths := graph.pathsByLabel
   let mut declarations := #[]
   for (label,group) in groups do
     let path := paths.getD label label

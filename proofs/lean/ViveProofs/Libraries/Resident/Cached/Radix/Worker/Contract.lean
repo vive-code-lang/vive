@@ -39,12 +39,12 @@ theorem worker {v : Rows} (g : Layout p q) (key : IsWord v) (nonempty : 0 < v.n)
       Result v pol m out after := by
   have proof : Produces p pol (Machine.frame q (args v none)) m (answer v pol m) := by
     refine Produces.start g.body (n:=21) (s:=Bank.empty.set 0 v.slot) ?_ (inputs v)
-    refine At.write (g.body.site 0) 20 0 rfl ?_
+    refine At.set (g.body.site 0) 0 rfl ?_
     refine At.write (g.body.site 1) 4 v.n.toUInt64 rfl ?_
     refine testLE (g.body.site 2) v.limit (show 9223372036854775679 < UInt64.size by decide) rfl rfl ?_ ?_
     · intro fits
-      refine At.compute (g.body.site 3) 5 (add v.n v.n) rfl ?_
-      refine At.compute (g.body.site 4) 6 (add (v.n+v.n) 256) rfl ?_
+      refine At.bin (g.body.site 3) (add v.n v.n) rfl ?_
+      refine At.bin (g.body.site 4) (add (v.n+v.n) 256) rfl ?_
       refine g.keyAt.call key (g.body.site 5) (init:=none) nonempty rfl rfl ?_
       refine allocate (g.body.site 6) rfl (show 0 < space v.n by unfold space; omega) (space_fits.1 fits) ?_ ?_
       · intro granted

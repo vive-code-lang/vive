@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Tables
 import Vive.Editor.Holes.Match
 import Vive.Surface.Authoring.Sites
 
@@ -66,7 +67,7 @@ private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
   let p := input.checked
   let idx? := input.project?.bind (·.index? doc)
   let (peers,decls) ← bindings input doc idx?
-  let marks := Std.HashMap.ofList (holes.toList.map fun h => (h.marker,h))
+  let marks := Analysis.toMapArray holes fun h => (h.marker,h)
   let mut points := #[]
   let mut edges := []
   let mut unfinished := []

@@ -62,7 +62,7 @@ theorem worker (g : Layout p q) (ok : Ready v x s) (b : Bool) :
     let init := ((Bank.empty.set 0 (loan v)).set 1 (some (wrap (Iter.image v x s)))).put 2 (dir b)
     apply Produces.returns
     refine Produces.start g.body (n:=8) (s:=init) ?_ rfl
-    refine At.write (g.body.site 0) 7 (dir b) rfl ?_
+    refine At.set (g.body.site 0) (dir b) rfl ?_
     refine At.borrow (g.body.site 1) v.object rfl ?_
     refine Records.unpack (g.body.site 2) [Iter.image v x s] rfl ?_
     refine At.advance (g.body.site 3) (ok:=!b) (t:=Records.scatter ((init.put 7 (dir b)).set 6 (ref v.object)) 1 [4] [Iter.image v x s])

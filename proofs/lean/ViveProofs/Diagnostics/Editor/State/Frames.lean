@@ -35,7 +35,7 @@ theorem retaining_anchors {f : α → Index → Id (ForInStep Index)} {xs : List
 
 private def marks (i : Index) := (entries i,i.globals)
 
-private theorem indexed (idx : Index) : marks (idx.frameSlots p bounds) = marks idx := by
+private theorem indexed (idx : Index) : marks (idx.frameSlots p bounds lookup) = marks idx := by
   unfold Index.frameSlots; index_loops
   apply retaining marks
   · rintro ⟨name,pc⟩ i
@@ -46,12 +46,12 @@ private theorem indexed (idx : Index) : marks (idx.frameSlots p bounds) = marks 
     · apply fixed marks
       intro s i; simp only [Id.run]; split <;> rfl
 
-@[simp] theorem slots_entries (idx : Index) : entries (idx.frameSlots p bounds) = entries idx := congrArg Prod.fst (indexed idx)
+@[simp] theorem slots_entries (idx : Index) : entries (idx.frameSlots p bounds lookup) = entries idx := congrArg Prod.fst (indexed idx)
 
-@[simp] theorem slots_anchors (idx : Index) : anchors (idx.frameSlots p bounds) = anchors idx :=
+@[simp] theorem slots_anchors (idx : Index) : anchors (idx.frameSlots p bounds lookup) = anchors idx :=
   congrArg Prod.fst (slots_entries idx)
 
-@[simp] theorem slots_globals (idx : Index) : (idx.frameSlots p bounds).globals = idx.globals := congrArg Prod.snd (indexed idx)
+@[simp] theorem slots_globals (idx : Index) : (idx.frameSlots p bounds lookup).globals = idx.globals := congrArg Prod.snd (indexed idx)
 
 theorem keptFirst {f : α → MProd Index β → Id (ForInStep (MProd Index β))} {xs : List α}
     (stay : ∀ a s, (f a s).run.value.1.doc = s.1.doc) :
@@ -90,7 +90,7 @@ theorem keptFirst {f : α → MProd Index β → Id (ForInStep (MProd Index β))
 @[simp] theorem headers (idx : Index) : (idx.headers docs names visibleCalls).doc = idx.doc :=
   congrArg Anchors.doc (headers_anchors idx)
 
-@[simp] theorem slots (idx : Index) : (idx.frameSlots p bounds).doc = idx.doc :=
+@[simp] theorem slots (idx : Index) : (idx.frameSlots p bounds lookup).doc = idx.doc :=
   congrArg Anchors.doc (slots_anchors idx)
 
 @[simp] theorem frames (idx : Index) : (idx.frames procs).doc = idx.doc :=

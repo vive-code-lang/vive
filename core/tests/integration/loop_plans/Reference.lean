@@ -2,7 +2,8 @@ import Vive.Core.Optimize.EffectSummary
 import Vive.Core.Optimize.Loops.Facts
 import Vive.Compiler.Load
 import Vive.Core.Optimize.Loops.Lanes
-import Vive.Core.Optimize.Loops.Lanes.Proof
+import Vive.Core.Optimize.Loops.Lanes.Evaluation
+import Vive.Core.Reference.Machine
 
 open Vive.Core Vive.Core.Reference
 

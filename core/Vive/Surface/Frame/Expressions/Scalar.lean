@@ -260,7 +260,10 @@ def arithmetic (t : Token) (x y : String) (dest : Option String := none)
       let compute := fun dst a b => emit s ([opcode,dst,a,b] ++ if checked then ["?"] else [])
       return ← scalarResult s ty dest expected fun dst => do
         if (IntegerOp.shift? t.text).isSome then
-          types.shift checked ty left right dst x y freshSlot (integerInto s) compute
+          let shift := if types.isWord ty then fun out a b => do
+            discard <| Observe.calculate t a b (wordArithmetic s op a b (some out) false)
+          else compute
+          types.shift checked ty left right dst x y freshSlot (integerInto s) shift
         else compute dst x y
   Observe.calculate t x y (wordArithmetic s op x y dest test)
 

@@ -140,8 +140,8 @@ private theorem excludes_source (h : permitted neg s) : ¬ projected s := by
   · simp [projected,yes]
   · simp [projected,no]
 
-theorem fieldLabel_iff : Reads Parser.fieldLabel s x t ↔
-    Vive.Identifier.valid (token s).text ∧ token s = x ∧ advance s = t := by
+theorem fieldLabel_iff (spelling : Token → Token) : Reads (Parser.fieldLabel spelling) s x t ↔
+    Vive.Identifier.valid (spelling (token s)).text ∧ spelling (token s) = x ∧ advance s = t := by
   simp [Parser.fieldLabel,reads_bind,reads_take,reads_ite,reads_pure,reads_syntaxError,and_assoc]
 
 /-- Labels describe the callee. Every component uses field-name
@@ -176,9 +176,13 @@ private theorem labelFields_iff : Reads (dottedFields Parser.fieldLabel name) s 
   rw [eq,loop_iff]
   exact Steps.congr (fun _ _ _ _ => labelStep_iff)
 
+theorem operandName_self (t : Token) (plain : ¬Vive.Identifier.privateName t.text) :
+    t.operandName = t := by
+  cases role : t.role <;> simp [Token.operandName,role,plain]
+
 def OperandLabel (s : Cursor) (key : Token × Token) (t : Cursor) :=
-  ∃ text u, Vive.Identifier.valid (token s).text ∧ Steps LabelField (token s).text (advance s) text u ∧
-    (token u).text = ":" ∧ key = ({token s with text},token u) ∧ t = advance u
+  ∃ text u, Vive.Identifier.valid (token s).operandName.text ∧ Steps LabelField (token s).operandName.text (advance s) text u ∧
+    (token u).text = ":" ∧ key = ({(token s).operandName with text},token u) ∧ t = advance u
 
 theorem OperandLabel.span (h : OperandLabel s key t) : Span s t := by
   obtain ⟨_,_,_,fields,_,_,rfl⟩ := h

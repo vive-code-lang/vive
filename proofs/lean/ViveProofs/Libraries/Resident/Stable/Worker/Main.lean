@@ -45,8 +45,8 @@ theorem worker : ∃ fuel ok ys after, Returns p pol fuel (Machine.frame q (w.ch
     (w.childArgs ys) after ∧ Outcome w pol m ys ok after := by
   have out : Produces p pol (Machine.frame q (w.childArgs w.initial)) m (result w pol m) := by
     refine Produces.start g.body (n := 14) (s := w.child w.initial Bank.empty) ?_ rfl
-    refine At.write (g.body.site 0) 13 0 rfl ?_
-    refine At.write (g.body.site 1) 12 w.n.toUInt64 rfl ?_
+    refine At.set (g.body.site 0) 0 rfl ?_
+    refine At.set (g.body.site 1) w.n.toUInt64 rfl ?_
     refine openSlice (g.body.site 2) valid rfl rfl rfl ?_
     exact At.rebase (first g valid cmp) rfl
   obtain ⟨fuel,ok,_,after,ran,ys,rfl,post⟩ := out

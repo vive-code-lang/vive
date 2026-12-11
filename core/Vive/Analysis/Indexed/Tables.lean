@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Indexed
 import Vive.Analysis.Associations
+import Vive.Analysis.Tables
 
 namespace Vive.Analysis.Indexed
 
@@ -34,15 +35,8 @@ abbrev toMap (items : List α) (entry : Nat → α → κ × β) :=
 
 @[csimp] private theorem toMap_eq : @toMap = @insertAll := by
   funext κ α β eq hash items entry
-  have build (xs : List (κ × β)) (m : Std.HashMap κ β) :
-      m.insertMany xs = xs.foldl (fun t x => t.insert x.1 x.2) m := by
-    induction xs generalizing m with
-    | nil => simp
-    | cons kv ks ih =>
-      cases kv
-      rw [Std.HashMap.insertMany_cons,ih,List.foldl_cons]
   change Std.HashMap.insertMany ∅ _ = _
-  rw [build,List.foldl_map]
+  rw [insertMany_foldl,List.foldl_map]
   rfl
 
 /-- Associate each key with its last position, as in HashMap.ofList. -/

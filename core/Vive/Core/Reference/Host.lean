@@ -1,3 +1,4 @@
+import Vive.Core.Reference.Host.Input
 import Vive.Core.HostEntry
 import Vive.Core.SSA.Build
 import Vive.Core.KeyLower
@@ -7,12 +8,6 @@ import Vive.Core.Reference.ObjectCodec.Carrier
 /-! Host entries for the reference machine prepare checked procedures and run
     them with scalar, borrowed or opaque inputs. -/
 namespace Vive.Core
-
-/-- External buffers are borrowed, not allocations owned by the program. -/
-inductive HostInput where
-  | boolean (b : Bool) | text (s : String) | record (name : String) (fields : List HostInput) | slice (items : List HostInput)
-  | word (n : UInt64) | span (words : Subarray UInt64) | bytes (data : ByteArray) | mutbytes (data : ByteArray)
-  | fp (p : IEEE.Precision) (bits : IEEE.Raw p)
 
 structure RunReport where
   ok : Bool
@@ -79,55 +74,6 @@ def prepareHostEntry (p : Checked) (name : String) : Result HostEntry := do
   let vacant ← proc.decl.hostEntryResults (byteSlices := true)
   let outputs := proc.decl.withHostExit true vacant.length fun live => vacant.filter fun (s,_) => live s
   return ⟨p, proc, outputs, (proc.decl.args.filter (·.live)).length, .select p⟩
-
-/-- Bind a host value against its checked declaration. Nested strings share
-    the call's byte-region table, and record fields follow declaration order. -/
-def bindHostInput (p : Checked) (ty : Ty) (input : HostInput)
-    (regions : Array ByteArray) : Result (Value × Array ByteArray) := do
-  let bytes := fun (data : ByteArray) => (Value.byteView ⟨regions.size,0,data.size⟩, regions.push data)
-  match ty, input with
-  | .word, .word n => return (.word n,regions)
-  | .integer _, .word n | .octet, .word n =>
-    let d := ty.intDomain?.get!
-    let value := d.rep.decode n
-    unless intWord value == n && d.contains value do throw s!"host integer is outside {ty.spelling}"
-    return (integerValue d n,regions)
-  | .span, .span words => return (.span words,regions)
-  | .bytes, .bytes data | .packedBytes false _, .bytes data
-  | .mutbytes, .mutbytes data | .packedBytes true _, .mutbytes data => return bytes data
-  | .boolean, .boolean b => return (.word (if b then 1 else 0),regions)
-  | .host .text, .text s => return bytes s.toUTF8
-  | .host (.record name), .record actual fields =>
-    let some r := p.records.find? (·.name == name) | throw s!"unknown host record '{name}'"
-    unless name == actual && fields.length == r.fields.length do throw s!"expected the fields of '{name}'"
-    let mut values := []
-    let mut memory := regions
-    for pair in r.fields.zip fields do
-      let (v,next) ← bindHostInput p pair.1.ty pair.2 memory
-      values := v :: values
-      memory := next
-    return (.reference (.record values.reverse),memory)
-  | _, .slice items =>
-    let some elem := ty.hostElement? | throw s!"expected {ty.spelling} host input"
-    let mut values := #[]
-    let mut memory := regions
-    for item in items do
-      let (v,next) ← bindHostInput p elem item memory
-      values := values.push v
-      memory := next
-    return (.slice values 0 values.size,memory)
-  | .fp p, .fp q bits =>
-    unless p == q do throw s!"expected {p.spelling} host input"
-    return (.fp q bits,regions)
-  | _, _ => throw s!"expected {ty.spelling} host input"
-termination_by sizeOf input
-decreasing_by
-  · simp_wf
-    have := List.sizeOf_lt_of_mem (List.of_mem_zip ‹(pair.1, pair.2) ∈ r.fields.zip fields›).2
-    omega
-  · simp_wf
-    have := List.sizeOf_lt_of_mem ‹item ∈ items›
-    omega
 
 /-- Construct the fresh argument frame and its external byte regions. -/
 @[inline] def HostEntry.bind (entry : HostEntry) (inputs : List HostInput) : Result (Slots × Memory) := do

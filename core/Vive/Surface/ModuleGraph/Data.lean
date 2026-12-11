@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Tables
 import Vive.Surface.ModuleGraph.Capture
 import Vive.Surface.Frame.Pending
 import Vive.Surface.Syntax.Declarations
@@ -44,6 +45,9 @@ def hasValueFunctions (graph : ModuleGraph) : Bool :=
     types. Only a place unit without value functions uses the frame alone. -/
 def checksValues (graph : ModuleGraph) : Bool :=
   !graph.frames.contains graph.root || graph.hasValueFunctions
+
+def pathsByLabel (g : ModuleGraph) : Std.HashMap String String :=
+  Analysis.toMapArray g.modules fun m => (m.label,m.path)
 
 def capture (g : ModuleGraph) : ModuleCapture := ⟨g.modules[0]!.label,g.logicalFiles⟩
 
