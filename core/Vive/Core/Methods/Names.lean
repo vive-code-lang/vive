@@ -50,10 +50,11 @@ private theorem link_invariant (done : link p scope imports = .ok methods)
     inv methods := by
   unfold link at done
   obtain ⟨table,loop,last⟩ := bind_ok done
-  have yes : inv table.table := by
-    refine ProcedureScope.scan_prefix (prior := []) (state := (Rows.of imports).append _) (fun _ s => inv s.table) ?_ start loop
+  have yes : inv table.rows.table := by
+    refine ProcedureScope.scan_prefix (prior := []) (state := Registry.of ((Rows.of imports).append _))
+      (fun _ s => inv s.rows.table) ?_ start loop
     intro prior d before out ok step
-    obtain ⟨⟨key,impls⟩,one,step⟩ := bind_ok step
+    obtain ⟨⟨_,_⟩,one,step⟩ := bind_ok step
     have unpack {α : Type} {r : Result α} {v : α} {loc} (h : problemAt loc r = .ok v) : r = .ok v := by
       cases r <;> cases h; rfl
     obtain ⟨q,found,selected⟩ := bind_ok (unpack one)
