@@ -60,9 +60,7 @@ def Substitution.sweep (initial : Substitution) (ps : Array Parameter) : Tracked
   return aliases
 
 def Substitution.simplify (initial : Substitution) (parameters : Array Parameter) : Substitution :=
-  if parameters.isEmpty then initial else
-    let aliases := (initial.sweep parameters).val
-    aliases.map fun _ v => aliases.resolve v
+  if parameters.isEmpty then initial else (initial.sweep parameters).compress.val
 
 private def retainBinding (aliases : Substitution) (arg : Option Binding) : Substitution := Id.run do
   let some (.value _ (some input) yes no) := arg | return aliases
