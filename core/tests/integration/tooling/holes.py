@@ -140,6 +140,28 @@ fn choose ..left:Row ..right:Row => ??n
             assert not query(path, make=fill)
 
 
+def constructors(path):
+    path.write_text("""variant Result<T> = Empty | Some payload:T lo hi:word
+fn present<T>(take item:T, lo hi:word) -> out:Result<T> ! item = ??wrap
+fn absent() -> out:Result<owner> = ??nothing
+""")
+    present, absent = query(path)
+    assert list(options(present)) == ["Some(move item, ..)"]
+    assert list(options(absent)) == ["Empty()"]
+    assert not query(path, wrap="Some(move item, ..)", nothing="Empty()")
+
+    pair = "private record Pair x y:i16\n"
+    (path.parent / "pair.vive").write_text(pair)
+    make = "fn make(x:&i16, y:i16) -> out:Pair = ??both\n"
+    path.write_text(pair + make)
+    hole, = query(path)
+    assert ".(..)" in options(hole)
+    assert not query(path, both=".(..)")
+    path.write_text("import pair.vive\n" + make)
+    hole, = query(path)
+    assert not options(hole)
+
+
 def large_draft(path):
     # A late marker used to overflow the stack while scanning ordinary tokens.
     helpers = "".join(f"fn f{i}(x:word) -> y:word = x\n" for i in range(1024))
@@ -270,6 +292,7 @@ if __name__ == "__main__":
         path = root / "entry.vive"
         split(path)
         calls(path)
+        constructors(path)
         large_draft(path)
         local_places(path)
         scalar(path)
