@@ -32,6 +32,41 @@ theorem Traced.indexed (given : Traced g q) : Indexed g q := by
 
 private abbrev Sourced (g : Checked) := {q : CheckedProc // Traced g q}
 
+/-- A previous specialization of the caller may have removed the call.
+    Preserve every other instruction and both of the call's continuations. -/
+private def redirect (code : Array Instr) (target : Nat × String) : Array Instr :=
+  let (pc,name) := target
+  match code[pc]! with
+  | .step (.call _ ty args win) yes no => code.set! pc (.step (.call name ty args win) yes no)
+  | _ => code
+
+private theorem redirect_sites (targets : List (Nat × String)) (code : Array Instr) :
+    Optimizer.SourcePC code (targets.foldl redirect code) := by
+  induction targets generalizing code with
+  | nil => exact .refl _
+  | cons t rest ih =>
+    apply Optimizer.SourcePC.trans _ (ih (redirect code t))
+    obtain ⟨pc,name⟩ := t
+    simp only [redirect]
+    split <;> first | exact .step | exact .refl _
+
+private def Sourced.patch (s : Sourced g) (targets : List (Nat × String))
+    (calls : SSA.Signatures) (inputs : InputPlan) : Sourced g :=
+  let p := s.val
+  let code := targets.foldl redirect p.code
+  ⟨{p with graph := SSA.build p.decl code calls (inputs.getD · [])}, by
+    obtain ⟨q,mem,src,prior,_⟩ := s.property
+    exact ⟨q,mem,src,(prior.trans (redirect_sites targets p.code)).trans (.built ..),.built ..⟩⟩
+
+/-- An in-place specialization keeps its name. Only clones change call
+    targets and need a new signature index, shared by every edited caller. -/
+private def link (existing : List (Sourced g)) (clones : Array (Sourced g))
+    (redirects : Std.HashMap String (List (Nat × String))) (inputs : InputPlan) : List (Sourced g) :=
+  if clones.isEmpty then existing else
+    let all := existing ++ clones.toList
+    let calls := SSA.signatures (all.map (·.val.decl))
+    all.map fun s => redirects[s.val.decl.name]?.elim s fun sites => s.patch sites calls inputs
+
 private def issued (code : List (Instr × Nat)) : Nat :=
   code.foldl (fun n (ins,_) => n + Loops.Work.issued ins) 0
 
@@ -81,15 +116,15 @@ private def refine (q : CheckedProc) (inputs : InputPlan) (entries : List Group)
     dynamic site, only expose fixed selectors that forward one checked call. -/
 def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run do
   if g.procs.length < 2 then return ⟨g,{}⟩
-  let classes := CallIndex.forRoot g root
+  let names := g.proceduresByName
+  let classes := CallIndex.forRoot g root names
   let mut known : SharedInputs := {}
   let mut available := []
   let mut needed : Std.HashSet String := {}
   let mut chosen : Std.HashMap String Choice := {}
   let mut replace : Std.HashMap String (Sourced g) := {}
-  let mut redirect : Std.HashMap (String × Nat) String := {}
+  let mut redirects : Std.HashMap String (List (Nat × String)) := {}
   let mut newWorkers : Array (Sourced g) := #[]
-  let mut names := Std.HashSet.ofList (g.procs.map (·.decl.name))
   let mut work := g.procs.foldl (fun n p => n+p.code.size) 0
   for member : q in g.procs do
     let name := q.decl.name
@@ -149,11 +184,11 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
       let mut target := name
       if !shared then
         target := name ++ "_context_" ++ toString newWorkers.size
-        while names.contains target do target := target ++ "_"
-        names := names.insert target
+        while names.contains target || chosen.contains target do target := target ++ "_"
         let worker := {v.worker with decl := {v.worker.decl with name := target}}
         newWorkers := newWorkers.push ⟨worker,q,member,by simp [worker,v.original],v.positions,v.source⟩
-        for site in v.group.sites do redirect := redirect.insert (site.caller.decl.name,site.pc) target
+        for site in v.group.sites do
+          redirects := redirects.alter site.caller.decl.name fun prior => some ((site.pc,target) :: prior.getD [])
       else
         replace := replace.insert name ⟨v.worker,q,member,by rw [v.original],v.positions,v.source⟩
       needed := v.group.requireCallers known needed
@@ -167,16 +202,7 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
       chosen := chosen.insert name ⟨name,group.arguments,group.count,original,original⟩
       needed := group.requireCallers known needed
   let existing := g.procs.attach.map fun ⟨p,member⟩ => replace.getD p.decl.name ⟨p,p,member,rfl,.refl _,.self⟩
-  let all := existing ++ newWorkers.toList
-  let signatures := SSA.signatures (all.map (·.val.decl))
-  let patched := Std.HashSet.ofList (redirect.toList.map (fun entry => entry.1.1))
-  let procs := all.map fun source => Id.run do
-    let p := source.val
-    unless patched.contains p.decl.name do return p
-    let changed := p.code.mapIdx fun i ins => match ins,redirect[(p.decl.name,i)]? with
-      | .step (.call _ ty args win) yes no,some target => .step (.call target ty args win) yes no
-      | _,_ => ins
-    return {p with graph := SSA.build p.decl changed signatures (inputs.getD · [])}
+  let procs := (link existing newWorkers redirects inputs).unattach
   return ⟨{g with procs},chosen⟩
 
 private def Retains (g : Checked) (p : Plan) := ∀ q ∈ p.graph.procs, Traced g q
@@ -187,26 +213,14 @@ private theorem preserve {g : Checked} {test : Prop} [Decidable test] {rest : Pl
   · exact fun q h => ⟨q,h,rfl,.refl _,.self⟩
   · exact kept
 
-private theorem patch (s : Sourced g) {test : Prop} [Decidable test] (edits : Optimizer.SourcePC s.val.code code) :
-    Traced g (if test then {s.val with graph := SSA.build s.val.decl code calls inputs} else s.val) := by
-  split
-  · obtain ⟨q,mem,src,prior,_⟩ := s.property
-    exact ⟨q,mem,src,(prior.trans edits).trans (.built ..),.built _ _ _ _⟩
-  · exact s.property
-
 theorem traced (member : q ∈ (prepare g root inputs).graph.procs) : Traced g q := by
   suffices Retains g (prepare g root inputs) from this _ member
   unfold prepare
   apply preserve
   apply preserve
   intro w hit
-  obtain ⟨s,_,rfl⟩ := List.mem_map.mp hit
-  apply patch s
-  apply Optimizer.SourcePC.map
-  intro pc ins h
-  split at h
-  · cases h
-  · rfl
+  obtain ⟨source,_⟩ := List.mem_unattach.mp hit
+  exact source
 
 theorem indexed (member : q ∈ (prepare g root inputs).graph.procs) : Indexed g q := (traced member).indexed
 
