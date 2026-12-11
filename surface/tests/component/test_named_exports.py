@@ -128,6 +128,16 @@ class NamedExports(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "provider's 'main'"):
                 request('emit-core', entry='go', inputs=[8], source=source, **scope)
 
+    def test_group_retains_each_entry_of_a_named_interface_module(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = ROOT / 'core/tests/integration/callable/generic.vive'
+            generic, concrete = request('export-group', path=path, outputDir=directory,
+                                        entries=['round_trip<T>', 'exercise'])['entries']
+            target = Path(directory) / 'unit.vive'
+            request('check', path=target, source=generic['core'])
+            run = request('run', path=target, source=concrete['core'], entry='exercise', inputs=[12])
+            self.assertEqual(run['observation']['result'], 12)
+
     def test_peer_access_stays_with_the_original_file(self):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory) / 'source files'
