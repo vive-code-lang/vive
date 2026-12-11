@@ -125,7 +125,7 @@ def infer (plan : Thunk CallFrame.Plan) (q : CheckedProc) (params : Corresponden
   solve plan q (seed params)
 
 theorem onVisit (path : Analysis.Visit (CallFrame.SizedStep plan.get q policy) start pc slots)
-    (arity : start.size = q.decl.slots.length) (initial : Correspondence.Frame.Homes.Holds params start) :
+    (initial : Correspondence.Frame.Homes.Holds params start) :
     Holds (Flow.row (infer plan q params) pc) slots := by
   obtain ⟨row,found,h⟩ := reached path (started initial)
   have lookup : Flow.row (infer plan q params) pc = (atPC (solve plan q (seed params)) pc).getD [] := by

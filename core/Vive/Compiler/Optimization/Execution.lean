@@ -57,7 +57,7 @@ private theorem Evidence.atSite (prior : Provider.Prefix p policy oracle a args 
   · exact facts.words
   · exact Loans.onVisit (visited path) count
   · exact facts.cells
-  · exact Intervals.onVisit (visited path) count (cert.parameters left inputs saved paired)
+  · exact Intervals.onVisit (visited path) (cert.parameters left inputs saved paired)
   · exact facts.fields
 
 theorem Evidence.holds (prior : Provider.Prefix p policy oracle a args mem host f ks m t) :

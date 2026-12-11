@@ -44,7 +44,7 @@ theorem observations (path : Analysis.Visit (RawStep b policy) start pc s)
   have facts := (WordFlow.onVisitState held arity words).2
   exact ⟨⟨#[],Tags.matched (Tags.tracker.onVisitWith held arity init Tags.joined) size⟩,
     facts.words, Loans.onVisit held arity, facts.cells,
-    Intervals.onVisit held arity words,facts.fields⟩
+    Intervals.onVisit held words,facts.fields⟩
 
 open Visibility in
 theorem unmasked (eq : Agree [] s t) : s = t := by
