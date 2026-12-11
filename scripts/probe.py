@@ -82,7 +82,7 @@ def surface_probe(root, binary, args, env):
     parent = args.out_dir.resolve() if args.out_dir else None
     if parent:
         parent.mkdir(parents=True, exist_ok=True)
-    directory = Path(tempfile.mkdtemp(prefix='vive-probe-', dir=parent))
+    directory = Path(tempfile.mkdtemp(prefix='vive-probe-', dir=parent)).resolve()
     print(f'Probe artifacts in {directory}', file=sys.stderr)
     core = directory/'entry.vive'
     mapping = directory/'source-map.json'

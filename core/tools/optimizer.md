@@ -348,7 +348,7 @@ Use `--line N` to map a line in a value function or a framed procedure to checke
   --line 11 --assembly --expect '{"status":"ok","result":2}'
 ```
 
-The driver saves the generated Core, source map, checked snapshot, C and JSON report in a fresh directory. `--line`, `--assembly`, `--out-dir`, `--core-library` and `--calls` each request a mapped export. Use `--surface` alone to retain the same artifacts with default options. `--out-dir DIR` chooses the parent and `--save-case FILE.vir` sets the snapshot path.
+The driver saves the generated Core, source map, checked snapshot, C and JSON report in a fresh directory. `--line`, `--assembly`, `--out-dir`, `--core-library` and `--calls` each request a mapped export. Use `--surface` alone to retain the same artifacts with default options. `--out-dir DIR` chooses the parent and `--save-case FILE.vir` sets the snapshot path. Reported paths follow symbolic links in the temporary directory so they match Core’s source locations.
 
 If a tool fails, open `report.json` for the last `stage`, the tool's `exitCode` and any `diagnostic` it wrote to stderr. A completed comparison can still fail. Check `firstMismatch` and `firstDifference` alongside `reference` and `native`.
 

@@ -19,9 +19,9 @@ def opt(*args, fail=False, status=0):
     return result.stdout
 
 
-def dev_probe(*args, cwd=None):
+def dev_probe(*args, cwd=None, env=None):
     run = subprocess.run([sys.executable, CORE.parent/'dev', 'probe', *args],
-                         capture_output=True, text=True, cwd=cwd)
+                         capture_output=True, text=True, cwd=cwd, env=env)
     assert run.returncode == 0, (run.stderr, run.stdout)
     return json.loads(run.stdout)
 
@@ -300,9 +300,13 @@ def surface_import_snapshot(tmp):
     links = tmp/'links'
     links.mkdir()
     (links/alias.name).symlink_to(imported)
+    scratch = tmp/'scratch'
+    scratch.symlink_to(links, target_is_directory=True)
     mapped = dev_probe(alias.name, 'apply', '3', '--line', '1', '--calls', 'shared',
-                       '--out-dir', tmp, cwd=links)
-    assert {row['source'] for row in mapped['mappedInstructions']} == {imported.name}
+                       cwd=links, env={**os.environ, 'TMPDIR': str(scratch)})
+    rows = mapped['mappedInstructions']
+    assert {row['source'] for row in rows} == {imported.name}
+    assert any(row['guard']['rightUpper'] == 31 for row in rows if 'guard' in row), rows
     snapshot = tmp / 'surface.vir'
     opt('repro', source, 'enter', '--out', snapshot)
     original = opt('inspect', source, 'enter', '--through', 'input')
