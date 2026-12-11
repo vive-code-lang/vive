@@ -9,7 +9,7 @@ import Vive.Source.ValueContracts
 namespace Vive.Source
 
 private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : FrameInterface := {}) :
-    Except String Module := do
+    Except String (Module × Surface.Frame.Callables) := do
   let env := imports.includeProvider (← FrameInterface.ofModule p.unit)
   let calls := env.calls.indexProviders
   let mut declarations := #[]
@@ -29,7 +29,7 @@ private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : Fr
     let (seen,group) := if body?.isSome then helpers.collect group else (helpers,group)
     helpers := seen
     declarations := declarations ++ group
-  return {p.unit with declarations}
+  return ({p.unit with declarations},calls)
 
 def hasEmbedded (src : String) :=
   Rows.any src Braced.starts
@@ -87,7 +87,7 @@ def parse (source : String) (file : Option String := none) : Except String Modul
   if Surface.Frame.isModule source then
     let path := file.getD "<source>"
     let (_,frame,_) ← frameWithValues path source file
-    return ← lowerFrame frame path
+    return (← lowerFrame frame path).1
   if isSurface source then
     let path := file.getD "<source>"
     let parsed ← Surface.parseModule path source
@@ -96,17 +96,23 @@ def parse (source : String) (file : Option String := none) : Except String Modul
 
 /-- Preserve logical package origins when relabeling an already admitted module. -/
 def Files.moduleAt (files : Files) (path text : String) (origin : Option (String → String) := none) : Except String Module := do
-  let m ← match files.frames[path]? with
-    | some frame => lowerFrame frame path (files.frameImports.getD path {})
-    | none =>
-      if let some linked := files.surfaceModules[path]? then pure linked.unit
-      else if let some imports := files.frameImports[path]? then
-        parseCore text (some path) imports files.preparedFrames[path]?
-      else parse text (some path)
+  let (m,lowered) ← match files.frames[path]? with
+    | some frame => do
+      let (m,calls) ← lowerFrame frame path (files.frameImports.getD path {})
+      pure (m,some calls)
+    | none => do
+      let m ← if let some linked := files.surfaceModules[path]? then pure linked.unit
+        else if let some imports := files.frameImports[path]? then
+          parseCore text (some path) imports files.preparedFrames[path]?
+        else parse text (some path)
+      pure (m,none)
   if origin.isNone then
     if let some env := files.frameImports[path]? then
-      let own := (files.preparedFrames[path]?.map (·.scope.calls)).getD {}
-      let calls := env.calls.withLocals own
+      let calls := match lowered with
+        | some calls => calls
+        | none =>
+          if let some local_ := files.preparedFrames[path]? then env.calls.withLocals local_.scope.calls
+          else env.calls
       for d in m.declarations do
         for ln in d.body do
           for target in Targets.ofInstruction ln.content do
