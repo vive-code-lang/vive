@@ -648,7 +648,7 @@ private fn keys<T>(row:ref<Sizes<T>>) -> result:word
     n = 100 * n + kind_decode(label)?
   return n
 fn reported() -> value:word
-  gain := Calibration_value[1]
+  gain := Calibration.value[1]
   loss := adjustment[0]
   guard gain.bits == 0x3f800001 && loss.bits == 0x8000000000000000
   guard Calibration_group[1] == 65535 && Calibration_offset[1] == 32000
@@ -742,9 +742,9 @@ fn route name:bytes -> kind:word
   guard channel(Channel_label[id])? == id
   return Channel_kind[id]
 fn sample(id:word) -> gain:word, delay:word
-  note = Sample_note[id]
+  note = Sample.note[id]
   guard note.len == (id != 0)
-  x = Sample_gain[id]
+  x = Sample.gain[id]
   y = Sample_delay[id]
   return x.bits, y.bits
 """ + reporting.replace('reported', 'replay').replace('ReportedKey','ReplayKey'))

@@ -144,15 +144,17 @@ def bitField? (typeOf : Expr → Compile String) (e : Expr) : Compile (Option (S
   let start := if first matches .literal {text := "..", ..} 0 then none else some first
   return some (field.toSite,.field value field,start,width)
 
-def tableKind? (t : Token) : Compile (Option TableKind) := do
-  if (← nameType t.text).isSome then return none
-  if let some kind := (← get).tables[t.text]? then return some kind
-  match (← get).codes.column? t.text with
-  | .error msg => problem t msg
+def indexedTable? (base : Expr) : Compile (Option TableRead) := do
+  let some (root,field) := tableBase? base | return none
+  if (← nameType root.text).isSome then return none
+  let st ← get
+  match st.codes.indexedTable? (fun k => st.tables[k]?) root field with
+  | .error msg => problem root msg
   | .ok none => return none
-  | .ok (some kind) =>
-    modify fun s => {s with tables := s.tables.insert t.text kind}
-    return some kind
+  | .ok (some item) =>
+    if let some key := item.cache? then
+      modify fun s => {s with tables := s.tables.insert key item.kind}
+    return some item
 
 private def isProducer : Expr → Bool
   | .propagate _ (.call ..) => true
@@ -205,11 +207,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       if let some (_,ty) ← byteProjection? e (some owner) then return ty.spelling
   | .index base .. =>
     if let some (_,fmt) ← cellLayout? base then return fmt.valueType
-    if let .name t := base then
-      match ← tableKind? t with
-      | some (.floating p) => return p.spelling
-      | some (.bytes _) => return "bytes"
-      | _ => pure ()
+    if let some item ← indexedTable? base then return item.valueType
     if let some ty ← fieldType? base then
       if let some (_,elem) := (← get).shapes.indexed? ty then return elem
     if let some path ← indexedPath? e then return path.ty

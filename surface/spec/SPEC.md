@@ -1787,7 +1787,7 @@ An optional trailing `lookup read_color` declares `fn read_color name:bytes -> t
 
 ### Attach columns to a code family
 
-Under `columns`, each data row gives a name and one value per varying attribute. The row’s tag is its zero-based position. Put a sparse wire identifier in a numeric column. For example, with the `Event` declaration above, `Action::Begin` is 0 and `Action_event[Action::Begin]` is 32.
+Under `columns`, each data row gives a name and one value per varying attribute. The row’s tag is its zero-based position. Put a sparse wire identifier in a numeric column. For example, with the `Event` declaration above, `Action::Begin` is 0 and `Action.event[Action::Begin]` is 32.
 
 ```text
 codes Action c VIVE_CODES_ACTION lookup action
@@ -1798,17 +1798,17 @@ end
 
 fn event_for name:bytes -> code:word
   row = action(name)?
-  return Action_event[row]
+  return Action.event[row]
 ```
 
 A named member supplies its index to a declared column of its own family.
-`Action::Begin.cost` reads `Action_cost[Action::Begin]` and yields 40.
+`Action::Begin.cost` reads `Action.cost[Action::Begin]` and yields 40.
 The same rule applies to floating-point and byte columns. Relative
 `::Begin.cost` selects its family under `codes:`, and `Begin.cost`
 works for an opened member. Resolve the member by name before selecting
 the column. A local binding takes precedence over an opened name.
 If the member name is ambiguous, qualify it with its family. The
-`Family::Member.mask` form denotes the member's bit mask. Use `Family_mask[index]`
+`Family::Member.mask` form denotes the member's bit mask. Use `Family.mask[index]`
 for a column called `mask`.
 
 An attributed row can start with a nonempty parenthesized group of names.
@@ -1868,7 +1868,12 @@ number and the field must have type `bytes`. Both pieces can use loop
 bindings, as in `(Kind::tag.annotation ..Arg{kind}.label)`. The resulting cell is a literal for
 indexing, lookup and export. [Example](../SYNTAX.md#share-column-types-across-tables) · [Splice order](../../proofs/lean/ViveProofs/Parser/Family/Projection/Splice.lean)
 
-Indexed columns follow their family through direct and transitive imports. Each unsigned column generates a `Family_column` table in source row order. The procedure `event_for` returns 255 on `"End"` and refuses on an unknown name. A `bytes` column takes a [physical byte literal](#s-lex-001), including embedded zero and hexadecimal escapes. A logical procedure can index the column as `Family_column[row]` to borrow the selected literal as immutable `bytes`. The index is evaluated once. An out-of-range index refuses. An existing place or numeric table with the same spelling takes precedence. If two visible byte columns share that spelling, the reference is ambiguous. The exported header records the exact bytes. A C macro row carries the member name, dense index and all attributes in schema order. A byte attribute supplies a C string literal there. [C++ example](../../core/design/packages.md#attach-attributes-to-named-codes)
+Write `Family.column[row]` in a logical procedure to read an attribute by index.
+A local place named `Family` takes precedence. Otherwise the family follows
+the same visibility and short-name rules as a qualified member. The index
+is evaluated once. An out-of-range read refuses.
+
+Each unsigned column generates a `Family_column` table in source row order. The procedure `event_for` returns 255 on `"End"` and refuses on an unknown name. A `bytes` column takes a [physical byte literal](#s-lex-001), including embedded zero and hexadecimal escapes. Indexing borrows the selected literal as immutable `bytes`. The spelling `Family_column[row]` also works. For that spelling, a place or numeric table of the same name takes precedence over a byte column. If two byte columns have that name, use the dotted form to select the family. The exported header records the exact bytes. A C macro row carries the member name, dense index and all attributes in schema order. A byte attribute supplies a C string literal there. [C++ example](../../core/design/packages.md#attach-attributes-to-named-codes)
 
 Write `codes Action c VIVE_CODES_ACTION lookup action by label` to select the `label:bytes` column as the lookup key. With this header, `event_for` returns 255 on `"end stream"`. Each key must be nonempty and distinct after decoding the literal. UTF-8 text and escapes contribute their exact bytes, including zero and values outside UTF-8. Lookup compares the complete sequence and returns the row number. A miss refuses with the output vacant. Other byte columns can contain empty or repeated labels. [All-input lookup theorem](../../proofs/lean/ViveProofs/Codes/Lookup.lean) · [Column keys](../../proofs/lean/ViveProofs/Codes/Lookup/Labels.lean)
 
@@ -2343,7 +2348,9 @@ A literal table can derive row boundaries for a logical caller. For example, `pr
 A [numeric table](../../core/design/packages.md#attach-attributes-to-named-codes)
 uses the zero-based row index as its key. With `table Price` and
 `columns unit:f32 group:u16`, each row supplies both values.
-`Price_unit[i]` returns an `f32` and `Price_group[i]` returns a word.
+`Price.unit[i]` returns an `f32` and `Price.group[i]` returns a word.
+When `Price` names neither a place nor a code family, these expressions
+select the visible numeric tables `Price_unit` and `Price_group`.
 `table Rate f64` accepts several values on one line. Each value takes
 one index. Floating cells round directly to the declared precision.
 `private table` keeps the generated names in their defining file.

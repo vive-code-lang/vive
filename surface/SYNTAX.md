@@ -1697,9 +1697,9 @@ codes FrameTime columns seconds:f64
 Use a named row to read one of its columns. For example,
 `IOAction::Scan.cost` reads 12. Within `codes: IOAction`, write
 `::Scan.cost`. Opening the members with `codes: IOAction::*` also
-allows `Scan.cost`. In each form the selected member supplies the
-index into `IOAction_cost`. For a computed index, write
-`IOAction_cost[index]`.
+allows `Scan.cost`. For a computed row, write `IOAction.cost[index]`.
+The index is evaluated once. A local place called `IOAction` takes
+precedence. You can still name the generated table `IOAction_cost`.
 
 `Poll` and `Check` take the default mode and have distinct row
 numbers 0 and 1. `Scan` overrides `mode` in its declared position.

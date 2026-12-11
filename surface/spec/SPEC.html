@@ -1481,7 +1481,7 @@ macro checks needs an explicit name.</p>
 <p>The optional <code>c VIVE_CODES_COLOR</code> emits an X-macro in the package’s C header. Its name must begin with <code>VIVE_CODES_</code>, contain a suffix and exclude consecutive underscores. For this family, <code>VIVE_CODES_COLOR(ITEM)</code> expands to <code>ITEM(Red, 0) ITEM(Green, 1) ITEM(Blue, 2)</code>. The generated macro and the Vive expressions use the same order. The family is available through file imports and archived package dependencies. <a href="../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller">C and C++ example</a> · <a href="../../core/tests/integration/packages/mixed_check.py">Archive client</a></p>
 <p>An optional trailing <code>lookup read_color</code> declares <code>fn read_color name:bytes -&gt; tag:word</code> in the current namespace. It returns the assigned value of a complete, case-sensitive name. An empty input, a partial name, an embedded zero byte or another unknown spelling refuses with the result vacant. A requested lookup compares literal words for small vocabularies. When the compiler can reduce dependent probes within the current storage budget, it selects one candidate using a directory and packed rows, then compares the complete name against a byte table. The sorted bucket search uses four tables. Each private table fits the 65,536-element limit. <a href="../../core/Vive/Surface/Frame/Family/Lookup.lean">Lookup strategy</a> · <a href="../../core/Vive/Surface/Frame/Family/Lookup/Single.lean">Single-candidate placement</a> · <a href="../../core/std/code_lookup.vive">Search bodies</a></p>
 <h3 id="attach-columns-to-a-code-family">Attach columns to a code family</h3>
-<p>Under <code>columns</code>, each data row gives a name and one value per varying attribute. The row’s tag is its zero-based position. Put a sparse wire identifier in a numeric column. For example, with the <code>Event</code> declaration above, <code>Action::Begin</code> is 0 and <code>Action_event[Action::Begin]</code> is 32.</p>
+<p>Under <code>columns</code>, each data row gives a name and one value per varying attribute. The row’s tag is its zero-based position. Put a sparse wire identifier in a numeric column. For example, with the <code>Event</code> declaration above, <code>Action::Begin</code> is 0 and <code>Action.event[Action::Begin]</code> is 32.</p>
 <pre><code class="language-text">codes Action c VIVE_CODES_ACTION lookup action
   columns event:u8&lt;Event&gt; cost:u16 label:bytes
   Begin Start 40 &quot;begin stream&quot;
@@ -1490,16 +1490,16 @@ end
 
 fn event_for name:bytes -&gt; code:word
   row = action(name)?
-  return Action_event[row]
+  return Action.event[row]
 </code></pre>
 <p>A named member supplies its index to a declared column of its own family.
-<code>Action::Begin.cost</code> reads <code>Action_cost[Action::Begin]</code> and yields 40.
+<code>Action::Begin.cost</code> reads <code>Action.cost[Action::Begin]</code> and yields 40.
 The same rule applies to floating-point and byte columns. Relative
 <code>::Begin.cost</code> selects its family under <code>codes:</code>, and <code>Begin.cost</code>
 works for an opened member. Resolve the member by name before selecting
 the column. A local binding takes precedence over an opened name.
 If the member name is ambiguous, qualify it with its family. The
-<code>Family::Member.mask</code> form denotes the member's bit mask. Use <code>Family_mask[index]</code>
+<code>Family::Member.mask</code> form denotes the member's bit mask. Use <code>Family.mask[index]</code>
 for a column called <code>mask</code>.</p>
 <p>An attributed row can start with a nonempty parenthesized group of names.
 <code>(Begin Resume) Start 40</code> expands to <code>Begin Start 40</code> followed by
@@ -1546,7 +1546,11 @@ Include separators in the contributing cells. To insert one cell, use
 number and the field must have type <code>bytes</code>. Both pieces can use loop
 bindings, as in <code>(Kind::tag.annotation ..Arg{kind}.label)</code>. The resulting cell is a literal for
 indexing, lookup and export. <a href="../SYNTAX.md#share-column-types-across-tables">Example</a> · <a href="../../proofs/lean/ViveProofs/Parser/Family/Projection/Splice.lean">Splice order</a></p>
-<p>Indexed columns follow their family through direct and transitive imports. Each unsigned column generates a <code>Family_column</code> table in source row order. The procedure <code>event_for</code> returns 255 on <code>"End"</code> and refuses on an unknown name. A <code>bytes</code> column takes a <a href="#s-lex-001">physical byte literal</a>, including embedded zero and hexadecimal escapes. A logical procedure can index the column as <code>Family_column[row]</code> to borrow the selected literal as immutable <code>bytes</code>. The index is evaluated once. An out-of-range index refuses. An existing place or numeric table with the same spelling takes precedence. If two visible byte columns share that spelling, the reference is ambiguous. The exported header records the exact bytes. A C macro row carries the member name, dense index and all attributes in schema order. A byte attribute supplies a C string literal there. <a href="../../core/design/packages.md#attach-attributes-to-named-codes">C++ example</a></p>
+<p>Write <code>Family.column[row]</code> in a logical procedure to read an attribute by index.
+A local place named <code>Family</code> takes precedence. Otherwise the family follows
+the same visibility and short-name rules as a qualified member. The index
+is evaluated once. An out-of-range read refuses.</p>
+<p>Each unsigned column generates a <code>Family_column</code> table in source row order. The procedure <code>event_for</code> returns 255 on <code>"End"</code> and refuses on an unknown name. A <code>bytes</code> column takes a <a href="#s-lex-001">physical byte literal</a>, including embedded zero and hexadecimal escapes. Indexing borrows the selected literal as immutable <code>bytes</code>. The spelling <code>Family_column[row]</code> also works. For that spelling, a place or numeric table of the same name takes precedence over a byte column. If two byte columns have that name, use the dotted form to select the family. The exported header records the exact bytes. A C macro row carries the member name, dense index and all attributes in schema order. A byte attribute supplies a C string literal there. <a href="../../core/design/packages.md#attach-attributes-to-named-codes">C++ example</a></p>
 <p>Write <code>codes Action c VIVE_CODES_ACTION lookup action by label</code> to select the <code>label:bytes</code> column as the lookup key. With this header, <code>event_for</code> returns 255 on <code>"end stream"</code>. Each key must be nonempty and distinct after decoding the literal. UTF-8 text and escapes contribute their exact bytes, including zero and values outside UTF-8. Lookup compares the complete sequence and returns the row number. A miss refuses with the output vacant. Other byte columns can contain empty or repeated labels. <a href="../../proofs/lean/ViveProofs/Codes/Lookup.lean">All-input lookup theorem</a> · <a href="../../proofs/lean/ViveProofs/Codes/Lookup/Labels.lean">Column keys</a></p>
 <p>A left-margin <code>columns: mode:u8&lt;Mode&gt; count:u16</code> supplies types for
 subsequent code tables in this file. For example, <code>columns count mode=Slow</code>
@@ -1942,7 +1946,9 @@ edit. <a href="../../core/tests/integration/object_views/access.vive">Worked cal
 <p>A <a href="../../core/design/packages.md#attach-attributes-to-named-codes">numeric table</a>
 uses the zero-based row index as its key. With <code>table Price</code> and
 <code>columns unit:f32 group:u16</code>, each row supplies both values.
-<code>Price_unit[i]</code> returns an <code>f32</code> and <code>Price_group[i]</code> returns a word.
+<code>Price.unit[i]</code> returns an <code>f32</code> and <code>Price.group[i]</code> returns a word.
+When <code>Price</code> names neither a place nor a code family, these expressions
+select the visible numeric tables <code>Price_unit</code> and <code>Price_group</code>.
 <code>table Rate f64</code> accepts several values on one line. Each value takes
 one index. Floating cells round directly to the declared precision.
 <code>private table</code> keeps the generated names in their defining file.
