@@ -71,7 +71,9 @@ For parser, inference and diagnostic changes, run the [frontend tests](../tests/
 python3 -m unittest discover -s tests -p test_numeric_domains.py
 ```
 
-For generated-code changes, run `python3 scripts/verify_domains.py` on Linux with both build targets and Node.js available. The [differential check](../scripts/verify_domains.py) compares arithmetic, conversions and traps with an independent oracle across all three profiles. It writes scratch under `experiments/out/domain-verification/` and refreshes the tracked `docs/vive/results/domain-frontend.json`. The broader `./vive verify` also checks the original arithmetic fixtures, resource fixtures and atlas, and refreshes `docs/vive/results/verification.json`.
+For generated-code changes, run `python3 scripts/verify_domains.py` on Linux with both build targets and Node.js available. The [differential check](../scripts/verify_domains.py) compares arithmetic, conversions and traps with an independent oracle across all three profiles. Expected native traps must terminate with `SIGILL` or `SIGTRAP`. The check writes scratch under `experiments/out/domain-verification/`, prints the report and refreshes the tracked `docs/vive/results/domain-frontend.json`.
+
+The broader `./vive verify` also checks the original arithmetic fixtures, resource fixtures and atlas, and refreshes `docs/vive/results/verification.json`. It prints one JSON summary with the domain check counts under `domain_frontend`.
 
 To replay the Wasm checks without rebuilding, keep those modules in place and run the [checker](../experiments/wasm-check.mjs) on the saved cases.
 

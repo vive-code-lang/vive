@@ -11,6 +11,11 @@ def no_core():
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
 
 
+def require_trap(status, case, stderr=""):
+    if status not in (-signal.SIGILL, -signal.SIGTRAP):
+        raise RuntimeError(f"{case} did not trap (exit status {status})\n{stderr}".rstrip())
+
+
 def must_trap(fn, *args):
     pid = os.fork()
     if pid == 0:
@@ -20,8 +25,7 @@ def must_trap(fn, *args):
         fn(*args)
         os._exit(0)
     _, status = os.waitpid(pid, 0)
-    if not os.WIFSIGNALED(status) or os.WTERMSIG(status) not in (signal.SIGILL, signal.SIGTRAP):
-        raise RuntimeError(f"{fn.__name__}{args} did not trap (wait status {status})")
+    require_trap(os.waitstatus_to_exitcode(status), f"{fn.__name__}{args}")
 
 
 def wasm_fixture(path, cases, exports=None):

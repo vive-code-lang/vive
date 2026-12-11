@@ -111,7 +111,8 @@ pub fn boundary(n:Small)->bool{return n<100;}
     git_base=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     report=dict(git_base=git_base,scope='Numeric-domain frontend milestone: Linux shared libraries and bare Wasm; no automatic narrow storage, full compiler or database parity claim',native_valid_checks=native_checks,native_sampled_traps=native_traps,wasm_all_case_checks=wasm_checks,profiles=['dev','size','speed'],artifacts=artifacts,semantics=['checked domain arithmetic and signed division/remainder','intermediate overflow preserved','validated incoming ABI values and explicit narrowing','short circuit','full-range explicit wrapping','private helpers excluded from default exports'])
     (ROOT/'docs/vive/results/domain-frontend.json').write_text(json.dumps(report,indent=2)+'\n')
-    print(json.dumps(report,indent=2));return report
+    return report
 
 
-if __name__=='__main__':main()
+if __name__ == '__main__':
+    print(json.dumps(main(), indent=2))

@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 import sys
-from support import products, run, tape
+from support import check_retain, products, run, tape
 
 here = Path(__file__).resolve().parent
 issuer, out = map(Path,sys.argv[1:])
@@ -66,8 +66,7 @@ for kind,proc in enumerate(("map_case","set_case")):
             assert ok==0 and attempts==case[-1]+1 and not image,(proc,case,result[:8])
             if j%11==0: refs.append((kind,*case,0,*image))
             print("denied",*case,attempts,*image,file=raw)
-    (path/"reference.tsv").write_text(tape(refs))
-    ref=run(["lean","--run",here/"Reference.lean",src,path/"reference.tsv"]).strip()
+    ref = check_retain(issuer, src, path, refs)
     summary[proc]=dict(histories=len(cases),caught_predicate_panics=panics,removed=removes,
                        searches=lookups,allocation_denials=len(denied),reference=ref)
     print(proc,summary[proc],flush=True)

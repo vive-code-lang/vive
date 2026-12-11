@@ -9,8 +9,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'experiments'))
 from compiler import compile_source, build, Diagnostic
-from numeric_checks import check_wasm, no_core, wasm_fixture
+from numeric_checks import check_wasm, no_core, require_trap, wasm_fixture
 from resources import check as resource_check, fixtures
+
+
+def run_trap(path, profile, timeout, *args):
+    result = subprocess.run(
+        [str(ROOT/'vive'), 'numeric', 'run', str(path), *args, '--profile', profile],
+        capture_output=True, text=True, timeout=timeout, preexec_fn=no_core)
+    require_trap(result.returncode, f'{path.name} ({profile})', result.stderr)
 
 
 def main():
@@ -76,8 +83,7 @@ def main():
     for profile in ('dev','size','speed'):
         for name, body in cases:
             file=out/(name+'.vive');file.write_text('pub fn kernel(n:i64)->i64 {'+body+'}')
-            result=subprocess.run([str(ROOT/'vive'),'numeric','run',str(file),'--input','1','--profile',profile],capture_output=True,text=True,timeout=10,preexec_fn=no_core)
-            assert result.returncode < 0, (profile,name,result.returncode,result.stderr)
+            run_trap(file, profile, 10, '--input', '1')
             successful.append(profile+':'+name)
             artifact=out/(name+'-'+profile+'.wasm')
             build(file,'wasm',profile,artifact)
@@ -90,8 +96,7 @@ def main():
         assert json.loads(result)['result']==7
         successful.append(profile+':short-circuit')
         ordered=out/'left-to-right.vive';ordered.write_text('fn fail()->i64{return 1/0;} fn spin()->i64{while true {} return 0;} pub fn kernel(n:i64)->i64{return fail()+spin();}')
-        result=subprocess.run([str(ROOT/'vive'),'numeric','run',str(ordered),'--profile',profile],capture_output=True,text=True,timeout=5,preexec_fn=no_core)
-        assert result.returncode<0, ('evaluation order',profile,result.returncode)
+        run_trap(ordered, profile, 5)
         successful.append(profile+':left-to-right')
     check_wasm(out, wasm, timeout=10)
     report=dict(inventory=100,dossiers=100,pros=47,cons=44,requirements=24,matrix=91,
@@ -99,8 +104,10 @@ def main():
                 scope='Research integrity and arithmetic subset; full proposed semantics unimplemented')
     (docs/'results/verification.json').write_text(json.dumps(report,indent=2)+'\n')
     from verify_domains import main as verify_numeric_domains
-    domain_report=verify_numeric_domains()
-    print(json.dumps(dict(report,domain_frontend=dict(native_valid_checks=domain_report['native_valid_checks'],native_sampled_traps=domain_report['native_sampled_traps'],wasm_all_case_checks=domain_report['wasm_all_case_checks'])),indent=2))
+    domain_report = verify_numeric_domains()
+    counts = ('native_valid_checks', 'native_sampled_traps', 'wasm_all_case_checks')
+    report['domain_frontend'] = {key: domain_report[key] for key in counts}
+    print(json.dumps(report, indent=2))
 
 
 if __name__ == '__main__': main()

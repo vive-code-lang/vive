@@ -6,11 +6,24 @@ import json
 import os
 import random
 import subprocess
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
 MAX = (1 << 64) - 1
+NO_DENIAL = 1_000_000
+sys.path.insert(0, str(CORE.parent))
+from core.bench.host_oracle import check_history, word_view
+from core.tests.integration.reference_cases import Call
+
+
+def map_call(n, mode, prune, lo, hi, bounds, mask, limit, api, denied, ok, *words):
+    dst, after = word_view(words, 4 + 3 * n)
+    return Call("mutable_image", (n, mode, prune, lo, hi, bounds, mask, limit, api, dst),
+                len(words) if ok else None, after=after, fuel=3_000_000,
+                deny=-1 if denied == NO_DENIAL else denied)
+
 
 def run(argv, rows=None):
     tape = "" if rows is None else "".join(" ".join(map(str,row))+"\n" for row in rows)
@@ -136,7 +149,7 @@ def qualify(out, issuer):
                 checks["rejected_bounds"]+=not image[0]
                 print(*case,-1,ok,*image,file=raw)
                 if n<=23 and offset%37==0:
-                    references.append((*case,1000000,ok,*image))
+                    references.append((*case, NO_DENIAL, ok, *image))
         for shape in shapes:
             if shape[0] not in (1,9,23): continue
             for api,mask in itertools.product((3,4,5),(0,MAX,0xb54d)):
@@ -176,8 +189,8 @@ def qualify(out, issuer):
                     print(*case,denied,ok,*image,file=raw)
                     if shape[0]<=9 and (denied==0 or ok and not image[0] and api==0):
                         references.append((*case,denied,ok,*image))
-    (out/"reference.tsv").write_text("".join(" ".join(map(str,row))+"\n" for row in references))
-    checks["reference"]=run(["lean","--run",HERE/"Reference.lean",HERE/"history.vive",out/"reference.tsv"]).strip()
+    count = check_history(issuer, HERE / "history.vive", out, ((r, map_call(*r)) for r in references))
+    checks["reference"] = f"{count} complete mutable map frames"
     checks["rejected_sources"]=reject_examples(out, issuer)
     checks.update(source=run(["git","-C",CORE,"rev-parse","HEAD"]).strip(),
                   issuer=run(["git","-C",issuer,"rev-parse","HEAD"]).strip(),rust=version)
