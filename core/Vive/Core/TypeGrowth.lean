@@ -1,3 +1,4 @@
+import Vive.Analysis.Indexed
 import Vive.ControlFlow
 import Vive.Core.TypeGrowth.Variables
 
@@ -34,8 +35,9 @@ def index (es : List Edge) := es.foldl endpoints (Std.HashMap.emptyWithCapacity 
 def connect (ids : IDs) (graph : Network) (e : Edge) := graph.modify ids[e.src]! (ids[e.dst]! :: ·)
 def graph (ids : IDs) (es : List Edge) := es.foldl (connect ids) (Array.replicate ids.size [])
 
-def record (xs : Array Nat) (item : List Nat × Nat) := item.1.foldl (fun out v => out.set! v item.2) xs
-def labels (n : Nat) (trees : List (List Nat)) := trees.zipIdx.foldl record (Array.replicate n 0)
+@[inline] def record (xs : Array Nat) (item : List Nat × Nat) := item.1.foldl (fun out v => out.set! v item.2) xs
+def labels (n : Nat) (trees : List (List Nat)) :=
+  Analysis.Indexed.foldl trees (Array.replicate n 0) fun out i vertices => record out (vertices,i)
 
 def bad (ids : IDs) (out : Array Nat) (e : Edge) := e.grows && out[ids[e.src]!]! == out[ids[e.dst]!]!
 
