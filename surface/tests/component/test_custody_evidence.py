@@ -9,7 +9,6 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parents[2]
@@ -241,7 +240,7 @@ def load_tests(loader, tests, pattern):
     from surface.tests.component import test_custody_inspection as base
     from surface.tools import custody_inspection
     cls = cases(base, custody_inspection)
-    return unittest.TestSuite(cls(name) for name in NAMES)
+    return loader.suiteClass(cls(name) for name in loader.getTestCaseNames(cls) if name in NAMES)
 
 
 def main():
