@@ -23,6 +23,7 @@ private structure Header where
   params : Array Parameter
   inputs : Array Nat
   holes : Array Nat
+  positions : Std.HashMap String Nat
   deriving Inhabited
 
 private inductive Evidence where
@@ -98,17 +99,20 @@ private def selected (path text : String) (line : Nat) (signatures : Frame.Logic
     if holes.isEmpty then return none
     failAt path name.toSite "S_UNSUPPORTED" "inferred private helpers require a separate body"
   let mut all := params
-  let names := Std.HashSet.ofList (params.toList.map (·.token.text))
+  let mut positions : Std.HashMap String Nat := {}
+  for p in params, i in [:params.size] do
+    positions := positions.insert p.token.text i
   for f in checked.declaration.procedure.get!.frame.formals do
-    unless names.contains f.name do
+    unless positions.contains f.name do
       let token := (tokens.find? (·.text == f.name)).getD name
+      positions := positions.insert f.name all.size
       all := all.push ⟨token,f.type⟩
   let mut live := #[]
   for input in checked.inputs do
-    let some i := all.findIdx? (·.token.text == input.name) |
+    let some i := positions[input.name]? |
       failAt path name.toSite "S_SIGNATURE" "logical input is absent from its authored frame"
     live := live.push i
-  return some ⟨name,line,all,live,holes⟩
+  return some ⟨name,line,all,live,holes,positions⟩
 
 private def top (text : String) : Bool := Rows.topLevel text.toSubstring
 
@@ -178,8 +182,7 @@ private def primitive (path : String) (tokens : Array Token) (start : Nat)
   unless args.length == 3 do
     failAt path token.toSite "S_UNSUPPORTED" "expected a direct scalar word primitive"
 
-private def callFree (path text : String) (line : Nat) (names : Std.HashSet String) : Except String Unit := do
-  let tokens ← lexFrame path text line
+private def callFree (path : String) (tokens : Array Token) (names : Std.HashSet String) : Except String Unit := do
   let parentheses := tokens.any (·.text == "(")
   let mut operation : Option Nat := none
   for i in [:tokens.size-1] do
@@ -313,11 +316,11 @@ private def constraints (path : String) (spans : Comments.Spans) (hs : Array Hea
             failAt path target.toSite "S_SIGNATURE" "private helper call arity differs from its authored inputs"
           for i in [:actuals.size] do
             let actual := actuals[i]!
-            let some parameter := hs[from_]!.params.findIdx? (·.token.text == actual.text) |
+            let some parameter := hs[from_]!.positions[actual.text]? |
               failAt path actual.toSite "S_INFERENCE" "private graph actual requires an authored formal place"
             out := out.push ⟨which,h.inputs[i]!,actual,.formal from_ parameter⟩
           continue
-        callFree path text line names
+        callFree path tokens names
         continue
     if caller && words.head? == some "locals" then
       let frame ← Signature.parse (Signature.words (sharedTypes (words.drop 1)) ["="] ["="])
