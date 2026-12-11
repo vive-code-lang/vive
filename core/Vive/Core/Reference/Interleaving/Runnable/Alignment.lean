@@ -93,25 +93,20 @@ private theorem primitive (ok : Aligned a) (site : a.frame.proc.code[a.frame.pc]
       | split at ran
 
 private theorem frame (ok : Aligned a) (ran : Scheduler.advanceFrame p cfg policy a w = .ok (t,v)) : Widths t := by
-  have initial := ran
-  unfold Scheduler.advanceFrame at ran
-  dsimp only at ran
-  cases allocated : Scheduler.allocation? a.frame.proc.decl a.frame.proc.code[a.frame.pc]! <;> simp only [allocated] at ran
-  case' some pair =>
-    obtain ⟨i,n,issue⟩ := pair
-    split at ran
-    · cases ran; exact ok
-  all_goals
-    obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-    obtain ⟨_,step,done⟩ := Result.bind_ok ran
-    cases InstructionStep.observed step with
-    | fault => cases done; trivial
-    | ret site => exact ret ok site initial
-    | refused site _ | call site _ _ _ => exact call ok site initial
+  cases v
+  cases Scheduler.frame_step ran with
+  | denied _ => exact ok
+  | stop _ => trivial
+  | next move =>
+    generalize eq : Machine.Next.next _ _ _ = result at move
+    cases InstructionStep.observed move with
+    | fault => cases eq
+    | ret site => exact ret ok site ran
+    | refused site _ | call site _ _ _ => exact call ok site ran
     | jump site =>
-      simp only [hit site,Scheduler.allocation?] at allocated done
-      first | contradiction | (cases done; exact ok)
-    | op site raw => exact primitive ok site raw initial
+      simp only [Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,pure_bind] at ran
+      cases ran; exact ok
+    | op site raw => exact primitive ok site raw ran
 
 private theorem active (ok : Aligned a) (ran : Scheduler.active p cfg policy a w = .ok (t,v)) : Widths t := by
   have initial := ran
