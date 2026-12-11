@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import CoreTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/resources/scoped-duty-matches'
@@ -14,10 +14,7 @@ CASES = json.loads((PACKET / 'CASES.json').read_text())
 FENCES = json.loads((PACKET / 'FENCES.json').read_text())
 
 
-class ScopedDutyMatches(unittest.TestCase):
-    core_admits = previous.UnchangedScalarMatch.core_admits
-    provider = previous.UnchangedScalarMatch.provider
-
+class ScopedDutyMatches(CoreTestCase):
     def test_controls_and_candidates_keep_exact_entry_APIs_and_Core(self):
         with tempfile.TemporaryDirectory() as directory:
             directory = Path(directory)

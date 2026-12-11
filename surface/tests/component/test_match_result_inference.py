@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import CoreTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/match-result-inference'
@@ -15,10 +15,7 @@ POSITIVES = json.loads((PACKET / 'POSITIVES.json').read_text())
 FENCES = json.loads((PACKET / 'FENCES.json').read_text())
 
 
-class MatchResultInference(unittest.TestCase):
-    core_admits = previous.UnchangedScalarMatch.core_admits
-    provider = previous.UnchangedScalarMatch.provider
-
+class MatchResultInference(CoreTestCase):
     def check_entry(self, checked, entry, api, directory, label):
         fingerprint = hashlib.sha256(json.dumps(
             api, sort_keys=True, separators=(',', ':')).encode()).hexdigest()

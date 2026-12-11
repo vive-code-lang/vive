@@ -5,11 +5,10 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
-import unittest
 
 from benchmarks.build import lake_for
 from surface.tests.native import Diagnostic, Provider, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import ProviderTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT/'surface/tests/stdlib/hashmap'
@@ -23,21 +22,8 @@ CAPACITY = ROOT/'surface/tests/stdlib/hashmap-capacity'
 CLEARING = ROOT/'surface/tests/stdlib/hashmap-clearing'
 
 
-class StandardHashmap(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
-    @classmethod
-    def setUpClass(cls):
-        temporary = tempfile.TemporaryDirectory(prefix='vive-hashmap-tests-')
-        cls.addClassCleanup(temporary.cleanup)
-        cls.directory = Path(temporary.name)
-        cls._provider = None
-
-    def setUp(self):
-        if type(self)._provider is None:
-            type(self)._provider = self.provider(CORE, self.directory)
-        self.library = type(self)._provider
+class StandardHashmap(ProviderTestCase):
+    provider_path = CORE
 
     def test_direct_and_wire_Core_properties_discharge_without_erasing_other_authority(self):
         snapshot = self.directory/'actual-interface.json'

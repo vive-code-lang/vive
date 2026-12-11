@@ -2,19 +2,16 @@
 from pathlib import Path
 import shutil
 import tempfile
-import unittest
 
 from surface.tests.native import Diagnostic, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import CoreTestCase
 from surface.tools import edit
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT/'surface/tests/concurrency/disjoint-byte-modules'
 
 
-class DisjointByteModules(unittest.TestCase):
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
+class DisjointByteModules(CoreTestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(prefix='vive-disjoint-byte-modules-')
         self.addCleanup(temporary.cleanup)

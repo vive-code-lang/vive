@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import CoreTestCase
 
 ROOT=Path(__file__).resolve().parents[3]
 PACKET=ROOT/'surface/tests/resources/ordinary-duty-matches'
@@ -14,11 +14,9 @@ CASES=json.loads((PACKET/'CASES.json').read_text())
 FENCES=json.loads((PACKET/'FENCES.json').read_text())
 
 
-class OrdinaryDutyMatches(unittest.TestCase):
+class OrdinaryDutyMatches(CoreTestCase):
     # Reuse provider snapshots and actual Core admission, without inheriting or
     # duplicating the earlier cohort's unittest methods.
-    core_admits=previous.UnchangedScalarMatch.core_admits
-    provider=previous.UnchangedScalarMatch.provider
 
     def test_both_frozen_actors_preserve_API_and_actual_Core_for_both_entries(self):
         with tempfile.TemporaryDirectory() as directory:
