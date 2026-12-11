@@ -174,7 +174,7 @@ theorem Certificate.lifetime {root : CheckedProc} (cert : Certificate source p n
   | begin => exact ⟨same fun a => (a.entry _ _).symm,.same rfl rfl⟩
   | next prior step ih =>
     have done := cert.balance resolved inputs (prior.current host.1) (ih.1.funded funds) host step
-    exact ⟨ih.1.trans done,ih.2.trans (received durable step)⟩
+    exact ⟨ih.1.trans done,ih.2.trans (Ownership.received durable step)⟩
 
 /-- Concrete ordinary execution needs no host assumptions. In either
     return or fault, every surviving identity is issued and unreleased. -/

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Requirements.Structural
 import Vive.Core.Disposal
-import Vive.Core.Requirements.Closure
+import Vive.Core.Requirements.Inference
 import Vive.Core.Result.Lists
 
 /-! Implicit disposal at a recorded drop or caller unwind site. The full proof target imports
@@ -109,7 +109,7 @@ theorem checked_summaries {p : Checked} {instances : List ProcInstance} {faulty 
     ∃ known, Analysis.Solution p faulty known := by
   obtain ⟨rows,ok⟩ := accepted
   unfold Requirements.infer Requirements.needsInference at ok
-  simp only [enabled,Bool.true_or,if_true] at ok
+  simp only [enabled, Bool.true_or, if_true, Requirements.Context.forInference_eq, bind_assoc, pure_bind] at ok
   obtain ⟨actual,restr,rest⟩ := Result.bind_ok ok
   obtain rfl := Except.ok.inj (restrictions.symm.trans restr)
   obtain ⟨workers,_,rest⟩ := Result.bind_ok rest
