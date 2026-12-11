@@ -115,6 +115,7 @@ CORRESPONDENCE = [
 REFERENCE_CASES = 'referenceCases'
 IEEE = INTEGRATION / 'ieee_bits/check.py'
 INTEGERS = INTEGRATION / 'integers/check.py'
+ELISION = compiled('checked_optimizer/Elision.lean', 'optimizerElision')
 DECISIONS = compiled('checked_optimizer/Decisions.lean', 'optimizerDecisions',
                      'tests/integration/checked_optimizer/accesses.vive')
 
@@ -130,7 +131,7 @@ SUITES = {
         lean(CORE / 'std/tests/sync/Arena.lean'),
         python('tooling/programs.py', 'viveCoverage'),
         compiled('integers/Rendered.lean', 'renderedIntegers'), lean('foreign_callback/Ownership.lean'),
-        lean('checked_optimizer/Elision.lean'), NETWORK_CHECK,
+        ELISION, NETWORK_CHECK,
     ],
     'core-packages': [
         *package_clients('check.py', 'native_*.py'),
@@ -165,7 +166,7 @@ SUITES = {
     'core-byte-integration': [
         DECISIONS, python('fixed_byte_reads.py', 'nativeC', REFERENCE_CASES),
         python('named_byte_fields.py', 'nativeC', 'declarations', imports('named_byte_fields.lean')),
-        lean('checked_optimizer/Elision.lean'),
+        ELISION,
     ],
     'core-optimizer': [
         DECISIONS,
