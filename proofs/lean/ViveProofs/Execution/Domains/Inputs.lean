@@ -48,7 +48,7 @@ private theorem suppliedValue (h : Binding rs ty x start v added) (forms : HostP
       exact ok.2)
     rw [List.map_fst_zip (by simp [arity])] at items
     refine .mk atom (.reference (.mk True.intro ?_))
-    simpa [layout,declared,owned,empty,Record.fieldsAt,Disposal.subst_empty,Function.comp_def] using items
+    simpa [layout,declared,owned,empty,Record.fieldsAt,Ty.subst_empty,Function.comp_def] using items
   case slice elem _ vs _ ty xs shape _ ih =>
     have kind : SlotType rs ps elem := by
       unfold Ty.hostElement? at shape

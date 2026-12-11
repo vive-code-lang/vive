@@ -3,7 +3,6 @@ import Vive.Core.Typing.Delta
 import Vive.Core.Reference.FrameOccupancy.Host
 import Vive.Core.Reference.FrameOccupancy.ArrayPrefix
 import Vive.Core.Reference.Typing.Simple
-import Vive.Core.Disposal.Specialization
 import Vive.Core.Loans.Shared
 
 /-! Host records carry the borrowed product declared by the provider.
@@ -20,7 +19,7 @@ theorem host_field_layout (forms : RecordForms g.records) (shape : Host g (.fiel
   have found : g.records.find? (·.name == name) = some r := by simpa [Env.record, findDecl?] using hit
   obtain ⟨owned, empty⟩ := (forms _ (List.mem_of_find?_eq_some found)).view view
   have ts : (r.fieldsAt []).map (·.ty) = r.fields.map (·.ty) := by
-    simp [Record.fieldsAt, List.map_map, Function.comp_def, Disposal.subst_empty]
+    simp [Record.fieldsAt, List.map_map, Function.comp_def, Ty.subst_empty]
   refine ⟨r.fields.map (·.ty), ?_, by simp [pos, kind]⟩
   simp only [layout, found, owned, Bool.false_eq_true, ↓reduceIte, empty, ts]
 

@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.FrameOccupancy.Host
 import Vive.Core.Reference.Provider.Ownership
-import Vive.Core.Disposal.Specialization
 
 namespace Vive.Core.Reference.Provider
 open FrameOccupancy.Composition hiding host
@@ -72,7 +71,7 @@ theorem Incoming.callback {target : Proc} {now : Slots} (h : Incoming records d 
     (done : Outputs records target (callbackArgs now tail) ok slots) :
     Incoming records d entry (now.set! 0 slots[0]!) := by
   obtain ⟨self,ctx,recv,slot,ty,kind,held,retained⟩ := Foreign.callback_context checked
-  simp only [List.zip_nil_right,Disposal.subst_empty] at ty
+  simp only [List.zip_nil_right,Ty.subst_empty] at ty
   have root : self.origins = none := by simpa [recv] using unanchored
   have value := done.formal recv
   simp only [result,retained.onExit,if_true] at value
