@@ -221,6 +221,10 @@ def ExprInfo.conversion? (info : ExprInfo) : Option Ty :=
 
 abbrev SiteMap (α : Type) := Std.HashMap (Nat × Nat) α
 
+/-- Block entry retains the visible bindings. A persistent tree shares
+    unchanged paths when an inner block introduces or shadows a name. -/
+abbrev ScopedBindings (α : Type) := Std.TreeMap String α
+
 def Site.key (s : Site) :=
   if s.ordinal == 0 then (s.line, s.column) else (0, s.ordinal)
 

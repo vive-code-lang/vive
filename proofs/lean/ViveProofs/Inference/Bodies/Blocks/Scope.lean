@@ -26,7 +26,7 @@ private def put (q : Problem) (t : Token) (v : Var) (idx param : Bool) :=
 private theorem available (ready : Ready q) (lt : v < q.store.size) : Ready (put q t v idx param) := by
   refine ⟨ready.valid,ready.boolean,ready.anchors,?_⟩
   intro n l eq
-  simp only [put,Std.HashMap.getElem?_insert] at eq
+  simp only [put,Std.TreeMap.getElem?_insert] at eq
   split at eq
   · cases Option.some.inj eq; exact lt
   · exact ready.bindings _ _ eq
@@ -34,7 +34,8 @@ private theorem available (ready : Ready q) (lt : v < q.store.size) : Ready (put
 private theorem installed (q t v idx param σ) : world (put q t v idx param) σ = install (world q σ) t.text (σ v) idx := by
   unfold world install
   congr 1 <;> funext k <;>
-    simp only [named,put,Std.HashMap.getElem?_insert,Std.HashSet.contains_insert] <;> split <;> rfl
+    simp only [named,put,Std.TreeMap.getElem?_insert,Std.compare_eq_iff_eq,beq_iff_eq,
+      Std.HashSet.contains_insert] <;> split <;> rfl
 
 private theorem push {t : Token} (read : track t.toSite q = .ok () z) (ok : z.scope.contains t.text = false) :
     Elaboration.bind t v idx param q = .ok () (put z t v idx param) := by

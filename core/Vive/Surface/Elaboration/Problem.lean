@@ -71,7 +71,7 @@ structure Problem where
   tags : Std.HashSet String := {}
   constraints : Array (String × Constraint) := #[]
   defaults : Array Conversion := #[]
-  locals : Std.HashMap String Local := {}
+  locals : ScopedBindings Local := {}
   scope : Std.HashSet String := {}
   exprs : SiteMap (Var × Option CallTarget) := {}
   bindings : SiteMap Var := {}

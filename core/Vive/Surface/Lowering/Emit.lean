@@ -124,7 +124,7 @@ def Cleanup.hasScopes (c : Cleanup) := c.owners.any (·.onError.isSome)
 
 structure Build extends Cleanup where
   observed : Option Frame.Observed := none
-  vars : Std.HashMap String Binding := {}
+  vars : ScopedBindings Binding := {}
   scope : Std.HashSet String := {}
   mutableHomes : Std.HashSet String := {}
   locals : Array String := #[]

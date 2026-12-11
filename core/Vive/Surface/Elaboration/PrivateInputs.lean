@@ -80,7 +80,7 @@ structure Data where
   signatures : Std.HashMap String Signature
   templates : Std.HashMap String NumericTemplate := {}
   types : TypeEnv
-  locals : Std.HashMap String Var := {}
+  locals : ScopedBindings Var := {}
   forest : Unification.Forest
   tags : Std.HashSet String
   deferred : Std.HashMap Nat (List (Var × Var)) := {}
@@ -115,7 +115,7 @@ def annotate (ty : Option Token) : Discover old (Option Var) := do
   if let some t := ty then return some (← allocate (some ((← get).types.annotation t.text)))
   return none
 
-abbrev Scope := Unification.Forest × Std.HashMap String Var
+abbrev Scope := Unification.Forest × ScopedBindings Var
 
 @[inline] def declare (typeAt : Nat → Option Ty) (state : Scope) (name : Token × Nat) : Scope :=
   if name.1.text == "_" then state else
