@@ -1,4 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Entries
+import Vive.Analysis.NameIndex
+import Vive.Analysis.Unique
 import Vive.Core.SSA.Physical
 import Vive.Compiler.Rendered.Literals
 import Vive.Compiler.Optimization.Arguments
@@ -42,11 +45,12 @@ def propose (p : Checked) (root symbol : String) (unit : C.TranslationUnit)
 
 def arguments (graph : Checked) (root : String) (choices : List Optimization.Worker) : List Optimization.Worker :=
   let inputs := Loops.Inputs.build graph root
+  let workers := Analysis.NameIndex.first Optimization.Worker.name choices
   graph.procs.map fun q =>
     let name := q.decl.name
-    let worker := (choices.find? (·.name == name)).getD (.ordinary name)
-    let params := (inputs.arguments name).toList.zipIdx.filterMap fun (v,i) => v.map (i,·)
-    {worker with parameters := (worker.parameters ++ params).eraseDups}
+    let worker := (workers.get name).getD (.ordinary name)
+    let params := Analysis.Indexed.entries (inputs.arguments name) id
+    {worker with parameters := Analysis.unique (worker.parameters ++ params)}
 
 /-- Reconstruct from the actual supplied definitions, optionally recovering
     jumps left after specializing a comparison. -/

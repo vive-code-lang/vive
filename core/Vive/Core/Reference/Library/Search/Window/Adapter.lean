@@ -155,7 +155,7 @@ private def primitive (q : Query) (state : State) (op : Op) (s : Frame) (m : Nat
     if h : s.object? src = some .parent then
       return ⟨true,s.set! dst (arg .size),m,fun x => by
         have size : readLength ((env q x).slots s) src = .ok x.parent.size := by
-          simp only [readLength,Env.held _ h,bind,Except.bind]; rfl
+          unfold readLength; rw [Env.held _ h]; rfl
         simp only [runOp,size,Env.put,bind,Except.bind,pure,Except.pure]; rfl⟩
     none
   | .openSpan _ src first count =>

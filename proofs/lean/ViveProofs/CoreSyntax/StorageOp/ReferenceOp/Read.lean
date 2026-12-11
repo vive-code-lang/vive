@@ -105,11 +105,12 @@ private theorem choose (s : OperandScope) (i : Nat) (dst : String) (ks : List St
 
 theorem read_iff : resolveReferenceOp p s ("read.place"::dst::src::keys) = .ok op ↔
     Read p.records s dst src keys op := by
+  let fields := (s.projection src keys).2
   constructor
   · intro ok
     obtain ⟨i,name,rest⟩ := bind_iff.mp ok
-    exact ⟨i,name,(choose s i dst keys _ (copy_iff p.records s dst i keys)).mp rest⟩
+    exact ⟨i,name,(choose s i dst fields _ (copy_iff p.records s dst i fields)).mp rest⟩
   · rintro ⟨i,name,read⟩
-    exact bind_iff.mpr ⟨i,name,(choose s i dst keys _ (copy_iff p.records s dst i keys)).mpr read⟩
+    exact bind_iff.mpr ⟨i,name,(choose s i dst fields _ (copy_iff p.records s dst i fields)).mpr read⟩
 
 end ViveProofs.CoreSyntax.StorageOp.ReferenceOp

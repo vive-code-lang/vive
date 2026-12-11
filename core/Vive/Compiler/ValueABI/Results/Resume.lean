@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ValueABI.Results.Actuals
 import Vive.Compiler.ValueABI.Results.Join
-import Vive.Core.Reference.InstructionStep
+import Vive.Core.Reference.CallExecution
 
 /-!
 # Resuming a value caller
@@ -44,34 +44,6 @@ theorem resumed (h : Known s slots w) (call : Invocation args schema.inputs.widt
   rw [subst_sound (projected k.env (by simpa [k.env.size] using call.inside)) plan]
   exact (returned call enc).pass schema.result
 
-/-- A successful execution that starts under a saved caller returns
-to that caller with strictly less fuel. -/
-private theorem under_caller (run : exec g pol fuel f (localStack ++ [continuation]) m =
-    .ok (.returned status slots,final)) :
-    ∃ ok out j mid, j < fuel ∧ exec g pol fuel f localStack m = .ok (.returned ok out,mid) ∧
-      exec g pol j (continuation.resume ok out) [] mid = .ok (.returned status slots,final) := by
-  induction fuel generalizing f localStack m with
-  | zero => cases run
-  | succ fuel ih =>
-    have next := Machine.advance_stack g pol f localStack m [continuation]
-    cases step : advance g pol f localStack m with
-    | error e => simp [exec,next,step,bind,Except.map,Except.bind] at run
-    | ok r =>
-      rw [step] at next
-      cases r with
-      | stop reason after =>
-        cases reason with
-        | fault _ => simp [exec,next,Machine.stacked,Except.map,bind,Except.bind,pure,Except.pure] at run
-        | returned b out =>
-          refine ⟨b,out,fuel,after,Nat.lt_succ_self _,?_,?_⟩
-          · simp [exec,step,bind,Except.bind,pure,Except.pure]
-          · simpa [exec,next,Machine.stacked,Except.map,bind,Except.bind] using run
-      | next f' ks mem =>
-        have later : exec g pol fuel f' (ks ++ [continuation]) mem = .ok (.returned status slots,final) := by
-          simpa [exec,next,Machine.stacked,Except.map,bind,Except.bind] using run
-        obtain ⟨b,out,j,mid,less,done,rest⟩ := ih later
-        exact ⟨b,out,j,mid,Nat.lt_succ_of_lt less,by simpa [exec,step,bind,Except.bind] using done,rest⟩
-
 /-- Split the actual successful machine execution into the invocation
 and the resumed caller. Refusing callees can also reach a caller's
 success; they resume at its failure successor. -/
@@ -91,7 +63,10 @@ theorem split_call (site : caller.proc.code[caller.pc]? = some (.step (.call nam
   | zero => cases body
   | succ fuel =>
     rw [exec,opened] at body
-    obtain ⟨ok,out,j,mid,small,called,rest⟩ := under_caller (localStack := []) (continuation := continuation) body
-    exact ⟨ok,out,fuel,mid,j,Nat.lt_succ_of_lt small,called,rest⟩
+    obtain ⟨n,lt,stop,mid,path,rest⟩ := Span.separate (ks := []) (outer := [continuation]) body
+    cases stop with
+    | fault => simp [stacked] at rest
+    | returned ok out =>
+      exact ⟨ok,out,n+1,mid,fuel-(n+1),by omega,path.exec_stop (Nat.le_refl _),rest⟩
 
 end Vive.Compiler.ValueABI.Results

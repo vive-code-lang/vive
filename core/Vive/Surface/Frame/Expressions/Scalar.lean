@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteLiterals.Decode
+import Vive.Core.FieldProjection
 import Vive.Source.Float
 import Vive.Surface.Frame.Expressions.Emit
 import Vive.Surface.Frame.Observe
@@ -95,7 +96,7 @@ def zeroOperands (site : Site) (x : String) : Compile (String × String) := do
 
 private def comparisonField (site : Site) (row ty : String) (path : List String) (borrow : Bool) : Compile String := do
   let slot ← freshSlot (if borrow then "ref<" ++ ty ++ ">" else ty)
-  emit site ([if borrow then "borrow.place" else "read.place",slot,row] ++ path)
+  emit site (Core.FieldProjection.words slot row path borrow)
   return slot
 
 private def leafOperands (site : Site) (cmp : Comparison) (x y : String) : Compile (String × String × String) := do

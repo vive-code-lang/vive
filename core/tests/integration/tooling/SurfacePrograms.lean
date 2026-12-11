@@ -791,7 +791,7 @@ fn refusal val n -> pos old ! pos old
     let some x := row.result.values.head? | throw (IO.userError "missing first operand")
     let last ← IO.ofExcept (row.result.returnPC b.script)
     let lost := {x with saved := x.place}
-    if (Framed.Capture.certify (Frame.Expansion.source b) q row.spec.1 last lost).isOk then
+    if (Framed.Capture.certify (.prepare (Frame.Expansion.source b) q) row.spec.1 last lost).isOk then
       throw (IO.userError s!"{n}: accepted an operand without its declared staging copy")
 
 /-- Moving a lexical read marker after an editing operand changes

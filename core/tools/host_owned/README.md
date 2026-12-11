@@ -90,7 +90,9 @@ method Queue push queue_push queue
 `Value` aliases the provider's Rust type. `Queue` is a generated owner of the
 Core deque. The [procedure declarations](../../examples/host_owned/owners.vive)
 determine how the renderer passes the receiver and which values appear in each
-result tuple.
+result tuple. Several methods may select the same procedure. Each selects
+its own receiver, so a method returning a loan must still select the receiver
+that backs it.
 
 | Receiver in the selected procedure | Rust method |
 | --- | --- |
@@ -98,6 +100,11 @@ result tuple.
 | Shared reference to the owner | `&self`. A returned loan such as `queue.front()` borrows this receiver. |
 | Live owner returned on both exits | `&mut self`. The wrapper writes the owner back in place on success and refusal. |
 | Live owner consumed on at least one exit | `self`. An exit that retains the receiver returns it in the tuple. |
+
+In `item?:HostValue`, `?` marks an empty slot on entry. At the end of a
+`call`, `?` returns through the enclosing procedure’s `err` exit if the
+callee refuses. The Pair routines use `else` where they must repack the
+container before returning.
 
 Read `ok` and `err` in the declaration separately. For `queue_push`, `ok queue
 err queue item` gives `Call::Success(())` or `Call::Refused((item,))` and
@@ -108,6 +115,10 @@ occupied, the worker has already inserted the first value. This is why the
 caller checks the returned tuple before deciding what to retry. See
 [entry outcomes](PROVIDER.md#entry-outcomes) for the raw ABI and the
 [slot API](PROVIDER.md#call-with-reusable-slots) for caller-owned storage.
+
+A `reachable foreign leaf` refusal names the source procedure, even when
+a generic helper calls it. For C providers, see the
+[ordinary native export and its trust grants](../native.md).
 
 ## Bind a provider
 

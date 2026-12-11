@@ -63,15 +63,21 @@ private def Condition.distinctKey (a b : Condition) : Bool :=
 private def Condition.hasExtent (t : Condition) : Bool :=
   (t.left matches .extent _) || (t.right matches .extent _)
 
-/-- State along the default lap at the first test of each possible key.
-    Earlier tests on distinct literals have already taken their false edge. -/
-structure LapEntry where
-  lap : Lap
+/-- Position in a lap and the branch facts accumulated before it. -/
+structure LapCursor where
   pc : Nat
   visited : Nat := 0
   present : Array Nat := #[]
   endpoint : Bool := false
   branched : Bool := false
+
+@[inline] private def LapCursor.advance (s : LapCursor) (pc : Nat) :=
+  {s with pc, visited := s.visited+1}
+
+/-- Capture the frame at the first comparison or call for each split key.
+    During the walk the frame can change independently of the cursor. -/
+structure LapEntry extends LapCursor where
+  lap : Lap
 
 inductive Arm where
   | fallback
@@ -236,71 +242,67 @@ def Traversal.run? (walk : Traversal p) (start : Lap) (arm : Option Arm)
   let (entry,trace) : LapEntry × SplitTrace := match arm with
     | some (.matching test atTest) => (atTest,{cases := #[(test,atTest)]})
     | _ => ({lap := start,pc := walk.first},{})
-  let mut endpoint := entry.endpoint
-  let mut present := entry.present
-  let mut choices := #[]
-  let mut decision := trace
-  let mut lap := entry.lap
-  let mut branched := entry.branched
-  let mut pc := entry.pc
   let origin := entry.visited
   let helpers := entry.lap.mapperSteps
-  let mut visited := origin
+  let mut lap := entry.lap
+  let mut cursor := entry.toLapCursor
+  let mut choices := #[]
+  let mut decision := trace
   for _ in [origin:count] do
+    let pc := cursor.pc
     if pc == head then break
-    visited := visited + 1
     guard (inside pc)
     match ← p.code[pc]? with
-    | .jump dst => pc := dst
+    | .jump dst => cursor := cursor.advance dst
     | .step (.cmp c x y) next other =>
       let t := Test.mk c (← lap.read x) (← lap.read y) true
-      if let some taken := t.constant? then pc := if taken then next else other
-      else if next == other then pc := next
-      else if inside next && !inside other then
-        lap ← lap.test c x y true
-        pc := next
-      else if inside other && !inside next then
-        lap ← lap.test c x y false
-        pc := other
+      if let some taken := t.constant? then
+        cursor := cursor.advance (if taken then next else other)
+        continue
+      if next == other then
+        cursor := cursor.advance next
+        continue
+      let success := inside next
+      let refusal := inside other
+      if success != refusal then
+        lap ← lap.test {t with takeTrue := success}
+        cursor := cursor.advance (if success then next else other)
       else if ordinal.any t.ordinalZero then
         let (result,finish) ← Helpers.branchAt? walk.effects p slots walk.post pc lap
         guard (inside finish)
         lap := result
-        pc := finish
+        cursor := cursor.advance finish
       else if let some (result,finish,view) := lap.endRead? t ty p.code[other]! then
-        guard (inside next && inside other)
+        guard (success && refusal)
         lap := result
-        pc := finish
-        present := present.push view
-        endpoint := true
+        cursor := {cursor.advance finish with present := cursor.present.push view, endpoint := true}
       -- Select the arm before its first ambient operation. A later
       -- pure branch can join the arithmetic through a selection.
       else if let some test := (Condition.ofTest? lap.body t).filter
           (fun test => if arm.isNone then !test.hasExtent else !lap.body.ambient) then
         if let some path := arm then
-          let (take,tests) ← path.follow? decision test
-            ⟨lap,next,visited,present,endpoint,branched⟩ budget
+          let taken := cursor.advance next
+          let (take,tests) ← path.follow? decision test ⟨taken,lap⟩ budget
           decision := tests
-          pc := if take then next else other
+          cursor := if take then taken else {taken with pc := other}
         else if let some (result,choice,join) := lap.chooseRead? p ty test next other then
           lap := result
+          cursor := cursor.advance join
           choices := choices.push choice
-          pc := join
         else
           guard joinStore
           let (result,finish) ← Helpers.branchAt? walk.effects p slots walk.post pc lap true
           guard (inside finish)
           lap := result
-          pc := finish
+          cursor := cursor.advance finish
       else if let some (result,finish) := Helpers.branchAt? walk.effects p slots walk.post pc lap then
         guard (inside finish)
         lap := result
-        pc := finish
+        cursor := cursor.advance finish
       else
-        guard (inside next && inside other)
-        branched := true
-        present := present.push (← t.equalExtent? lap.body (.literal 0))
-        pc := other
+        guard (success && refusal)
+        let view ← t.equalExtent? lap.body (.literal 0)
+        cursor := {cursor.advance other with present := cursor.present.push view, branched := true}
     | .step (.call name _ actuals windows) next _ =>
       if let some expanded := Helpers.expand walk.effects name lap actuals windows (allowAmbient := true) then
         lap := expanded
@@ -309,22 +311,22 @@ def Traversal.run? (walk : Traversal p) (start : Lap) (arm : Option Arm)
         let want := path matches .matching ..
         let (nextLap,test) ← Helpers.expandEntry? walk.effects name lap actuals windows want
         let condition ← Condition.ofTest? nextLap.body test
-        let (take,tests) ← path.follow? decision condition
-          ⟨lap,pc,visited-1,present,endpoint,branched⟩ budget
+        let (take,tests) ← path.follow? decision condition ⟨cursor,lap⟩ budget
         guard (take == want)
         decision := tests
         lap := nextLap
-      pc := next
+      cursor := cursor.advance next
     | .step op next _ =>
       if let .borrowCell loan view key := op then
         if onCell.isNone then
           let (result,finish) ← walk.cellImage? lap next loan view key
           lap := result
-          pc := finish
+          cursor := cursor.advance finish
           continue
       lap ← (onCell.bind fun f => f lap op) <|> lap.primitive ty op
-      pc := next
+      cursor := cursor.advance next
     | _ => return ← none
+  let ⟨pc,visited,present,endpoint,branched⟩ := cursor
   guard (pc == head && (!lap.body.reads.isEmpty || lap.body.wordStore?.isSome))
   guard (!branched || !lap.body.terms.any Term.changesFPStatus)
   let work := decision.work + (visited-origin) + (helpers-lap.mapperSteps)

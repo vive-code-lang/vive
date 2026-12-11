@@ -189,18 +189,14 @@ structure Holds (state : State) (s : Slots) : Prop where
   cells : Cells.Holds state.cells s
 
 private def meet (old out : State) : State :=
-  ⟨Homes.intersect old.words out.words, old.fields.filter out.fields.contains, old.cells.filter out.cells.contains⟩
-
-private theorem included {old out : List α} [BEq α] [LawfulBEq α]
-    (same : old.filter out.contains = old) (hit : x ∈ old) : x ∈ out := by
-  rw [←same] at hit
-  exact List.contains_iff_mem.mp (List.mem_filter.mp hit).2
+  ⟨Homes.intersect old.words out.words,
+    Analysis.FactRules.join old.fields out.fields, Analysis.FactRules.join old.cells out.cells⟩
 
 private theorem merged (same : meet old out == old) (valid : Holds out s) : Holds old s := by
   have eq := eq_of_beq same
   exact ⟨Homes.intersected (beq_iff_eq.mpr (congrArg State.words eq)) valid.words,
-    fun x hit => valid.fields x (included (congrArg State.fields eq) hit),
-    fun x hit => valid.cells x (included (congrArg State.cells eq) hit)⟩
+    Analysis.FactRules.joined (beq_iff_eq.mpr (congrArg State.fields eq)) valid.fields,
+    Analysis.FactRules.joined (beq_iff_eq.mpr (congrArg State.cells eq)) valid.cells⟩
 
 private def carry (live : Nat → Bool) (state : State) : State :=
   ⟨Homes.filter live state.words, FieldWords.keep live state.fields, Cells.keep live state.cells⟩
@@ -243,10 +239,7 @@ private def update (eligible : Bool) (loans : Thunk Loans.Facts) (plan : Thunk C
 private def outgoing (eligible : Bool) (loans : Thunk Loans.Facts) (plan : Thunk CallFrame.Plan)
     (size : Nat) (facts : State) (op : Op) (y n : Nat) :=
   let folded := fold loans facts op
-  let edge := fun ok => (if ok then y else n, update eligible loans plan size facts op folded ok)
-  match outcome folded with
-  | some ok => [edge ok]
-  | none => [edge true,edge false]
+  Flow.branches y n (outcome folded) (update eligible loans plan size facts op folded)
 
 def advance (eligible : Bool) (loans : Loans.Table) (plan : Thunk CallFrame.Plan) (code : Array Instr)
     (width pc : Nat) (facts : State) : List (Nat × State) :=
@@ -278,12 +271,7 @@ private theorem transition (places : Loans.Holds (Loans.atPC loans pc).get s) (v
         exact ⟨words,FieldWords.refined places raw words saved.fields,Cells.observed raw valid.2.words saved.cells⟩
     refine ⟨_,?_,arity,next⟩
     simp only [advance,site,outgoing,←Proc.slots_length,←valid.1,point,folded]
-    cases h : outcome (fold (Loans.atPC loans pc) facts op) with
-    | none => cases out.ok <;> simp
-    | some ok =>
-      have e := possible reduced h
-      subst ok
-      exact List.mem_cons_self
+    exact Flow.mem_branches fun _ h => possible reduced h
   | @denied op _ _ y site may =>
     refine ⟨carry (survives plan op false) facts,?_,arity,carried valid.2 (fun _ _ => rfl)⟩
     simp only [advance,site]

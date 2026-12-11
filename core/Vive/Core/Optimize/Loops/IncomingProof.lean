@@ -10,14 +10,17 @@ open Reference
 def length (s : Slots) (i : Nat) := (readLength s i).toOption.getD 0
 
 theorem length_congr (eq : s[i]?.join = t[j]?.join) : length s i = length t j := by
-  simp only [length,readLength,liveAt,eq]
+  unfold length readLength liveAt
+  rw [eq]
   cases t[j]?.join <;> rfl
 
 theorem bytes_length (read : readByteView s i = .ok v) : length s i = v.length := by
   obtain ⟨x,live,done⟩ := Result.bind_ok read
   cases x <;> try contradiction
   cases done
-  simp [length,readLength,live,Except.toOption,pure,bind,Except.pure,Except.bind]
+  unfold length readLength
+  rw [live]
+  rfl
 
 private def Valid (kept : List Nat) (row : Extents) (s : Slots) :=
   ∀ i n, (i,n) ∈ row → i ∈ kept ∧ n ≤ length s i
@@ -197,7 +200,11 @@ private theorem materialized (path : Analysis.Visit (RawStep proc policy) start 
       · rename_i sized
         have enough := List.all_eq_true.mp sized window member
         have checked := window_bound path (bounds := bounds) (size := n) (by simpa [loc] using enough) read
-        simpa [length,readLength,liveAt,entered,slot,size,bind,pure,Except.bind,Except.pure,Except.toOption] using checked
+        have bytes : readByteView (entrySlots callee values) j = .ok child := by
+          unfold readByteView liveAt
+          rw [entered,slot]
+          rfl
+        simpa [bytes_length bytes,size] using checked
       · contradiction
 
 private theorem enter_call (check : closed prog root inputs rows floors)

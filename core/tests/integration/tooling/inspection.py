@@ -42,6 +42,17 @@ def package_selectors(root):
     assert query("coverage", root, "first_call") == query("coverage", root, "first.first_call")
 
 
+def sibling_layout(root):
+    root.mkdir()
+    (root / "vive.toml").write_text('[package]\nname = "layout"\nversion = "1"\nsources = ["read.vive"]\n')
+    (root / "row.vive").write_text("private record Row open in read.vive value:word\n")
+    (root / "read.vive").write_text(
+        "imports row\nfamily Readers\n  fn first(item:&Row) -> n:word = item.value\n"
+        "instantiate Readers\nfn twice(item:&Row) -> n:word = first(item)? +% item.value\n")
+    row, = query("coverage", root, "twice")["exports"]
+    assert row["proofs"]["sourceProgram"]["status"] == "proved", row
+
+
 def policy_loan(path):
     default = """places: word
 policy fn digest<T>(key:T) -> result
@@ -213,11 +224,33 @@ pub accumulate(n:Count) -> Count {
     expect("accumulate", 14, "if n > 3 { x--; }")
 
 
+def conditional_values(root):
+    path = root / "sizes.vive"
+    path.write_text("""module sizes;
+import std.vector as v;
+pub size(view xs:v.Vector, empty:bool) -> v.Count {
+  Ok(n) := v.len(xs) else return 0;
+  x := if empty then 0 else n;
+  return x;
+}
+pub first(view src:bytes) -> word {
+  x := if word(src.len) == 0 then 7 else word(src[0]);
+  return x;
+}
+""")
+    for name in ("size", "first"):
+        row, = query("coverage", path, name)["exports"]
+        proof = row["proofs"]["sourceLexical"]
+        assert proof["status"] == "proved" and proof["direction"] == "equivalence", proof
+
+
 def check():
     with tempfile.TemporaryDirectory() as directory:
         package_selectors(Path(directory))
+        sibling_layout(Path(directory) / "layout")
         policy_loan(Path(directory) / "fallback.vive")
         compact_bindings(Path(directory))
+        conditional_values(Path(directory))
     # Both files instantiate DequeScope. Only the root's private wrap is visible.
     file = "std/owned_deque.vive"
     wrap, = query("coverage", file, "deque_wrap")["exports"]

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.BankLifetime.Rules
+import Vive.Identifier.Distinct
 import Vive.Core.Reference.Interleaving.Instructions
 import Vive.Core.Parallel.Site
 import Vive.Core.IR.ControlFlow
@@ -7,6 +8,8 @@ import Vive.BitMask.Indices
 
 namespace Vive.Core.Reference.BankLifetime
 namespace Birth
+
+attribute [local instance] decideDistinct
 
 variable {p : Checked} {q : CheckedProc} {pc i : Nat}
 
@@ -21,8 +24,8 @@ private def mayIssue (i : Nat) : Instr → Bool
 
 /-- The caller can reserve a vacant owner parameter for the callee's
     first introduction. Each supplied live owner already has a name. -/
-def vacancies (q : CheckedProc) := (List.range q.decl.args.length).filter fun i =>
-  q.decl.args[i]?.any (fun a => !a.live && a.ty == Ty.owner) && q.code.any (mayIssue i)
+def vacancies (q : CheckedProc) := Analysis.Indexed.filterMap q.decl.args fun i arg =>
+  if !arg.live && arg.ty == Ty.owner && q.code.any (mayIssue i) then some i else none
 
 def requested (p : Checked) (name : String) := ((p.findProc? name).map vacancies).getD []
 
@@ -46,7 +49,7 @@ def forecast (p : Checked) (q : CheckedProc) : Array (List Nat) :=
   let here := q.code.map (fun ins => BitMask.ofList (positionsAt p q ins))
   let masks := backwardBits q.code fun pc after =>
     q.code[pc]!.successors.foldl (fun acc i => acc ||| after[i]!) here[pc]!
-  masks.map (BitMask.indices q.decl.slots.length)
+  masks.map (BitMask.indices q.decl.slotCount)
 
 def pending (p : Checked) (q : CheckedProc) (pc : Nat) := (forecast p q)[pc]!
 
@@ -59,11 +62,6 @@ instance (ids rs) : Decidable (Away ids rs) := by unfold Away; infer_instance
 def Transfer (p : Checked) (q : CheckedProc) (ids : List Nat) :=
   ids.Nodup ∨ ids.all (nonOwning p q) = true
 instance (p q ids) : Decidable (Transfer p q ids) := by unfold Transfer; infer_instance
-
-def Fits (p : Checked) (q : CheckedProc) (name : String) (ids : List Nat) :=
-  (∀ i ∈ ids, i < q.decl.slots.length) ∧
-    (p.findProc? name).map (fun callee => callee.decl.args.length) = some ids.length
-instance (p q name ids) : Decidable (Fits p q name ids) := by unfold Fits; infer_instance
 
 def Grants (ids req wait : List Nat) :=
   ∀ i ∈ positionsOf ids req, i ∈ wait ∧ ids.Nodup

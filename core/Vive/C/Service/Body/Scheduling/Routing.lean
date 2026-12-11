@@ -22,8 +22,9 @@ def initialChild (defs : Definitions) (started : Bool) (scope : Scope) (w : Worl
     (peer : Task) : Effect (Option Turn) :=
   match scope.enter defs w right peer with
   | none => .fixed none
-  | some (scope,child) =>
-    let put := fun (task,w) => Turn.move (scope.replace right peer task,w)
+  | some (pair,child) =>
+    let claimed := {scope with pair}
+    let put := fun (task,w) => Turn.move (claimed.replace right peer task,w)
     match scope.granularity with
     | .effect => .fixed (some (put (bootAt .effect child)))
     | .label => (active .label defs started child).map <| Option.map fun turn => put (turn.apply (boot child))

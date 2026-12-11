@@ -221,13 +221,10 @@ private theorem project_live (mask : Mask) (read : liveAt s i = .ok v)
 
 private theorem project_length (mask : Mask) (read : readLength s src = .ok n) :
     readLength (project mask s) src = .ok n := by
-  cases hit : s[src]? with
-  | none => simp [readLength,liveAt,hit,bind,Except.bind,throw,MonadExceptOf.throw] at read
-  | some val =>
-    cases val with
-    | none => simp [readLength,liveAt,hit,bind,Except.bind,throw,MonadExceptOf.throw] at read
-    | some v =>
-      cases v <;> simp [project,projectCell,readLength,liveAt,hit,bind,pure,Except.bind,Except.pure,throw,MonadExceptOf.throw] at read ⊢ <;> exact read
+  obtain ⟨v,live,sized⟩ := Result.bind_ok read
+  have fixed : projectCell mask src (some v) = some v := by
+    cases v <;> first | rfl | contradiction
+  exact (readLength_congr ((project_live mask live fixed).trans live.symm)).trans read
 
 /-- A successful primitive interpreter step on narrowed locals has the same
     edge, memory and projected output frame. This includes primitive refusal. -/

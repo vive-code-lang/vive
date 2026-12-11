@@ -33,9 +33,16 @@ structure Expansion (commands : Result Script) (ctx : Selection.Context) (graph 
 abbrev Expansion.source (t : Expansion commands ctx graph q) : Order.Program :=
   ⟨t.script,ctx,graph,t.schedule⟩
 
+/-- Share the alignment and operand indexes until all written sites are
+    checked. Only the expansion is retained in a translation. -/
+structure CheckedCommands (commands : Result Script) (ctx : Selection.Context) (graph : Checked) (q : CheckedProc) where
+  body : Expansion commands ctx graph q
+  positions : Order.Positions body.source q
+  lifetimes : Lifetime.Checks body.source q
+
 def certifyCommands (ctx : Selection.Context) (graph : Checked) (q : CheckedProc)
     (commands : Result Script) (bindings : Bindings ctx.linked graph := {}) :
-    Result ((body : Expansion commands ctx graph q) × Order.Positions body.source q × Lifetime.Checks body.source q) := do
+    Result (CheckedCommands commands ctx graph q) := do
   match commands with
   | .error e => throw e
   | .ok script =>
@@ -64,7 +71,7 @@ structure Translation (s : Source) (ctx : Selection.Context) (graph : Checked) (
 def translate (s : Source) (ctx : Selection.Context) (graph : Checked) (q : CheckedProc)
     (bindings : Bindings ctx.linked graph := {}) : Result (Translation s ctx graph q) := do
   let frame ← contract s q
-  let ⟨body,_⟩ ← certifyCommands ctx graph q (readScript s ctx.linked q.decl.name q.decl.origin bindings.scope) bindings
+  let body := (← certifyCommands ctx graph q (readScript s ctx.linked q.decl.name q.decl.origin bindings.scope) bindings).body
   return ⟨by rwa [bindings.unique] at body,frame⟩
 
 def simple (input graph : Checked) (named : Selection.Names) : Selection.Context :=

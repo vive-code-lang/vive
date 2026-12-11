@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Core.IR.Program
 import Vive.Core.Check.SlotNames
 import Vive.Core.ValueInputs.Cleanup
@@ -82,6 +83,19 @@ instance (d width) : Decidable (Cleans d width) :=
   | .move i j => i < width && j < width
   | .bank op => bank d width op
   | act => ordinary act
+
+/-- Both bank certificates require an in-frame position for every
+    argument and a linked callee with exactly this arity. -/
+def Fits (p : Checked) (q : CheckedProc) (name : String) (ids : List Nat) :=
+  (∀ i ∈ ids, i < q.decl.slots.length) ∧
+    (p.findProc? name).map (fun callee => callee.decl.args.length) = some ids.length
+
+instance (p q name ids) : Decidable (Fits p q name ids) :=
+  let width := q.decl.slotCount
+  letI := Certification.decideAll (P := fun i => i < width) ids
+  decidable_of_iff ((∀ i ∈ ids, i < width) ∧ (p.findProc? name).any (·.decl.args.length == ids.length)) (by
+    unfold Fits
+    cases p.findProc? name <;> simp [width, Proc.slots_length])
 
 def Passable (width : Nat) (ids : List Nat) := ids.Nodup ∧ ∀ i ∈ ids, i < width
 instance (width ids) : Decidable (Passable width ids) := by unfold Passable; infer_instance

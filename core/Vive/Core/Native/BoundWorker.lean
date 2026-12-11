@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Array
 import Vive.Core.Native.BoundWorkerPlan
 import Vive.Core.Native.CallOperands
 import Vive.Core.Native.WorkerPrototype
@@ -117,7 +118,7 @@ private def consumers (plan : Selection) (direct : String → Bool) (layouts : F
   return {plan with entries := result.toList, declarations := declarations.toList.map Prod.snd ++ plan.declarations}
 
 private def standalone (root : WorkerPlan) := plain root && root.proc.decl.nativeLeaf.isNone &&
-  (root.graph.residentEdits.lookup root.proc.decl.name).isNone && !root.proc.code.zipIdx.any (fun (_,pc) =>
+  (root.graph.residentEdits.lookup root.proc.decl.name).isNone && !Analysis.Indexed.anyArray root.proc.code (fun pc _ =>
     root.frames.tails[(root.proc.decl.name,pc)]? matches some .sameABI)
 
 private def produce (root : WorkerPlan) (sig : String) (w : LinkedWorker)

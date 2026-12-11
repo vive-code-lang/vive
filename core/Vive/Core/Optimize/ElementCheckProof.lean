@@ -53,10 +53,7 @@ private theorem decision (raw : runOp policy s m op = .ok out) (query : lookup? 
 private def measure (root : Value) := readLength #[some root] 0
 
 private theorem measuring (hit : liveAt s table = .ok root) :
-    readLength s table = measure root := by
-  unfold measure readLength
-  rw [hit]
-  rfl
+    readLength s table = measure root := readLength_congr hit
 
 private def Reflects (root : Value) (pos : UInt64) : Claim → Prop
   | .tested ok => (resident root pos.toNat).isSome = ok
@@ -321,7 +318,8 @@ private theorem measured_cell (raw : runOp policy s m (.borrowCell dst table idx
   obtain ⟨_,_,next⟩ := Result.bind_ok raw
   obtain ⟨_,source,done⟩ := Result.bind_ok next
   cases Except.ok.inj (source.symm.trans read)
-  simp only [readLength,read,bind,Except.bind,pure,Except.pure] at measured
+  unfold readLength at measured
+  rw [read] at measured
   dsimp only at done
   split at done <;> try contradiction
   all_goals cases measured

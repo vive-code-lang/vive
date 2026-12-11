@@ -16,24 +16,35 @@ structure Env where
   slots : Array Slot
   plan : CallFrame.Plan
 
-abbrev Env.ofLookup (p : Checked) (plan : CallFrame.Plan)
-    (find : String → Option CheckedProc) (d : Proc) : Env :=
-  let quiet := fun n => (find n).any (fun q => q.decl.fixedExit q.code)
-  ⟨p.records,fun n => (find n).map (·.decl),
-    fun n => quiet n && (p.methods.lookup n).all (·.fixedExits quiet),
-    d,d.slots.toArray,plan⟩
+abbrev Env.ofLookup (p : Checked) (plan : CallFrame.Plan) (callee : String → Option Proc)
+    (quiet : String → Bool) (methods : String → Option ProcedureBindings) (d : Proc) : Env :=
+  ⟨p.records,callee,fun n => quiet n && (methods n).all (·.fixedExits quiet),d,d.slots.toArray,plan⟩
 
 def env (p : Checked) (d : Proc) (plan : CallFrame.Plan) : Env :=
-  Env.ofLookup p plan p.findProc? d
+  Env.ofLookup p plan (fun n => (p.findProc? n).map (·.decl))
+    (fun n => (p.findProc? n).any (fun q => q.decl.fixedExit q.code)) (p.methods.lookup ·) d
 
-/-- Share a first-match procedure index over a batch of workers. -/
+/-- Keep the first declaration for each name and check its refusal status
+    once. The shared table does not retain instruction arrays. -/
 def environments (p : Checked) (plan : CallFrame.Plan) :
     {get : Proc → Env // get = (env p · plan)} :=
-  let procs := deferredIndex fun _ => p.proceduresByName
-  let find := fun name => procs.get[name]?
-  ⟨Env.ofLookup p plan find, by
-    have same : find = p.findProc? := funext p.proceduresByName_eq
-    rw [same]; rfl⟩
+  let header := fun q : CheckedProc => (q.decl,q.decl.fixedExit q.code)
+  let procs := deferredIndex fun _ => p.indexByName header
+  let lookup := fun name => procs.get[name]?
+  let callee := fun name => (lookup name).map Prod.fst
+  let quiet := fun name => (lookup name).any Prod.snd
+  let methods := Analysis.Associations.ofList p.methods
+  ⟨Env.ofLookup p plan callee quiet methods.lookup, by
+    have eq n : lookup n = (p.findProc? n).map header := p.indexByName_eq header n
+    have found : callee = (fun n => (p.findProc? n).map (·.decl)) := by
+      funext name
+      simp only [callee,eq,Option.map_map]
+      rfl
+    have exit : quiet = (fun n => (p.findProc? n).any (fun q => q.decl.fixedExit q.code)) := by
+      funext name
+      simp only [quiet,eq]
+      cases p.findProc? name <;> rfl
+    rw [found,exit]; rfl⟩
 
 def Env.slot (g : Env) (i : Nat) := g.slots[i]?.getD default
 def Env.ty (g : Env) (i : Nat) := (g.slot i).ty

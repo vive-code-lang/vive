@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Collection
 import Vive.Core.Native.FloatingC.Ambient.Catalog
 import Vive.Compiler.RenderedFloating
 
@@ -41,20 +42,15 @@ theorem IssuedWith.covers (h : IssuedWith cert p l root) (selected : p.findProc?
   obtain ⟨⟨_,c⟩,_,rfl⟩ := List.mem_map.mp needed
   exact ⟨c⟩
 
-private def collect {α : String → Type} (read : ∀ n, Result (α n)) :
-    (ns : List String) → Result {xs : List (Σ name, α name) // xs.map Sigma.fst = ns}
-  | [] => .ok ⟨[],rfl⟩
-  | n::ns => do
-    let c ← read n
-    let ⟨xs,eq⟩ ← collect read ns
-    return ⟨⟨n,c⟩::xs,congrArg (n::·) eq⟩
-
 def inspectWith (lookup : Lookup cert) (p : Checked) (l : Native.Lowering) (root : String) : Result (IssuedWith cert p l root) :=
   match h : l.render with
   | .error e => .error e
   | .ok u => do
     let fetch := lookup p u.definitions
-    let ⟨leaves,complete⟩ ← collect (fun n => fetch n (l.toModule.symbol n)) (names p)
+    let ⟨leaves,complete⟩ ← Certification.inventory (β := EntryWith cert p l u) (origin := Sigma.fst)
+        (xs := names p) fun name => do
+      let c ← fetch name (l.toModule.symbol name)
+      return ⟨⟨name,c⟩,rfl⟩
     return ⟨u,h,leaves,complete⟩
 
 abbrev Entry := EntryWith Certificate

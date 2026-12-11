@@ -86,7 +86,7 @@ cut:
   return err
 end
 """),
-        ('affine-payload', "'dialog_send' requires mobile type argument 'Local'", """
+        ('affine-payload', "call 'dialog_send': 'Local' is not mobile", """
 resource Local handle:word
 type Affine = SessionNext<Request,Local,SessionEnd>
 proc bad in p:DialogPeer<DialogSend<DialogEnd>,Affine,SessionEnd> msg:SessionMessage<Request,Local> wait:word n?:Done ok wait n err =

@@ -110,9 +110,8 @@ private theorem next (s : State q (.active a)) (plan : BeforeSave q)
       unfold Unsaved.simple at simple
       split at simple
       · rename_i i _
-        cases got : liveAt a.frame.slots i <;>
-          simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,runOp,got,bind,Except.bind,pure,Except.pure] at ran
-        split at ran <;> cases ran
+        obtain ⟨_,rfl⟩ := dropped site ran
+        split
         · exact .active rfl stack yes (banks.closed i)
         · exact .active rfl stack yes banks
       · simp [Scheduler.active,hit site,pure,Except.pure] at ran

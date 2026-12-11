@@ -35,7 +35,7 @@ private theorem reply (plan : Inspected p rule P World.nextBank (Scheduler.activ
   | returned site prepared resolved native delivered =>
     rename_i ps _ _ _
     have held := ok _ _ (Interleaving.Hosted.found resolved) (by simp [native]) _ _ _ _ _ delivered
-    have args := (picked prepared).recover (held.trans (parents ps _)) (ready.code.calls site).1.1
+    have args := (picked prepared).recover (held.trans (parents ps _)) (ready.code.calls site).1
     exact ⟨.live (ready.here rfl ((ready.code.edges site).1.within _) rfl rfl rfl),
       (Table.Flow.frame args.evolution).left _⟩
 

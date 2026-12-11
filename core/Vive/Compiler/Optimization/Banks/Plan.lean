@@ -60,10 +60,21 @@ def Pair (a : CheckedProc) (facts : Frame.Homes.Facts) (k : Nat) (x : Arg) (next
   unfold Pair Frame.Homes.sameWord
   split <;> infer_instance
 
+def Allocation (facts : Frame.Homes.Facts) (d : Nat) (count : Arg) (y n : Nat) : Instr → Prop
+  | .step (.alloc k size) yes no => k = d ∧ yes = y ∧ no = n ∧ Frame.Homes.sameWord facts count size
+  | _ => False
+
+@[macro_inline] instance : Decidable (Allocation facts d count y n after) := by
+  unfold Allocation Frame.Homes.sameWord
+  split <;> infer_instance
+
 def Rule (env : Methods) (a b : CheckedProc) (pc : Nat) (full : Mask) (before after : Instr) : Prop :=
   match before with
-  | .ret _ | .jump _ | .step .choice .. | .step (.alloc ..) .. | .step (.fromWords ..) .. | .step (.move ..) .. => before = after
+  | .ret _ | .jump _ | .step .choice .. => before = after
+  | .step (.alloc d size) y n => Allocation (aliases b pc) d size y n after
+  | .step (.fromWords ..) .. | .step (.move ..) .. => before = after
   | .step (.reserve d _) .. => before = after ∧ (a.decl.slots[d]!.ty == Ty.owner) ∧ (b.decl.slots[d]!.ty == Ty.owner)
+  | .step (.bank (.copy d _ src ..)) .. => before = after ∧ d < a.decl.slots.length ∧ src < a.decl.slots.length
   | .step (.bank .cleanup) .. => before = after ∧ ValueInputs.bankLayout a.decl = ValueInputs.bankLayout b.decl
   | .step (.bank (.save k x)) y _ => k < a.decl.slots.length ∧ ((env.fixed = false ∧ Pair a (aliases b pc) k x y after) ∨ Kept (aliases b pc) k x y after)
   | .step (.bank (.restore d k)) _ n =>

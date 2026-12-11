@@ -12,19 +12,17 @@ variable {pc i j y n k d : Nat} {held : Standard.Local} {ls rs : Rows} {flag : B
 variable {full : Mask}
 
 def denied (cfg : Runtime.Service.RunOptions) (k : Identity) (fresh := true) :=
-  !cfg.allocation || cfg.deny == some (k.bank,k.next) || (fresh && decide (k.next ≥ 2^64-1))
+  Scheduler.deniesAllocation cfg k.bank k.next fresh
 
 def issued (rows : Rows) (i : Nat) :=
-  let b := rows[i]!
-  rows.set! i {b with next := b.next+1,val := .owner b.next #[]}
+  rows.set! i (Scheduler.issuedRow rows[i]!)
 
 def ticket (w : World) (id : Nat) (k : Identity) :=
   {w with allocations := w.allocations.insert id (k.bank,k.next)}
 
 def issue (rows : Rows) (d : Nat) (w : World) (s : Slots) : Rows × World :=
-  match s[d]! with
-  | some (.owner id _) => (issued rows d,ticket w id (key rows[d]!))
-  | _ => (rows,w)
+  let receipt := Scheduler.issueOwner rows d w.allocations s[d]!
+  (receipt.1,{w with allocations := receipt.2})
 
 @[simp] theorem issued_size : (issued ls d).size = ls.size := by simp [issued]
 
@@ -36,10 +34,13 @@ private theorem bumped : keys (issued ls d) = (keys ls).set d (bump (key ls[d]!)
 
 theorem issue_eq (matches_ : keys ls = keys rs) (h : s[d]! = (t : Slots)[d]!) :
     keys (issue ls d w s).1 = keys (issue rs d w t).1 ∧ (issue ls d w s).2 = (issue rs d w t).2 := by
-  unfold issue
+  unfold issue Scheduler.issueOwner
+  dsimp only
   rw [h]
   split
-  · simp only [bumped,matches_,read_key matches_,and_self]
+  · change keys (issued ls d) = keys (issued rs d) ∧
+      ticket w _ (key ls[d]!) = ticket w _ (key rs[d]!)
+    simp only [bumped,matches_,read_key matches_,and_self]
   · exact ⟨matches_,rfl⟩
 
 private theorem saved_stacks (before : Empty (keys ls) full) : Empty (keys (issued ls d)) full := by
@@ -72,29 +73,26 @@ theorem alloc_tick (site : a.proc.code[pc]? = some (.step op y n)) (kind : Alloc
   rw [active_tick]
   have alloc : allocation? a.proc.decl (.step op y n) = some (d,n,fresh) := by
     cases kind <;> simp only [allocation?, *, ↓reduceIte]
-  cases kind <;> simp only [atFrame,Scheduler.active,hit site,Scheduler.advanceFrame,Machine.advance,site,alloc,denied,key]
+  cases kind <;> simp only [atFrame,Scheduler.active,hit site,Scheduler.advanceFrame,Machine.advance,site,alloc,Scheduler.allocationDenied,denied,key]
   all_goals
     split
     · rfl
     · cases run : runOp policy s w.memory _ with
       | error msg => simp [run,pure,Except.pure,Except.toOption,bind,Except.bind]
       | ok e =>
-        simp [run,issued,issue,state,atFrame,ticket,key,bind,Except.bind,pure,Except.pure,Except.toOption]
-        all_goals
-          cases e.slots[d]! with
-          | none => rfl
-          | some v => cases v <;> rfl
+        simp [run,issue,state,atFrame,bind,Except.bind,pure,Except.pure,Except.toOption]
 
-theorem allocate (h : Match env policy a.proc b.proc pc full s ls rs) (before : a.proc.code[pc]? = some (.step op y n))
-    (after : b.proc.code[pc]? = some (.step op y n)) (left_ : Allocates a.proc.decl op d fresh)
-    (right_ : Allocates b.proc.decl op d fresh) : Move env p q cfg policy i j a b pc s held ls rs w := by
+theorem allocate (h : Match env policy a.proc b.proc pc full s ls rs) (before : a.proc.code[pc]? = some (.step src y n))
+    (after : b.proc.code[pc]? = some (.step op y n)) (left_ : Allocates a.proc.decl src d fresh)
+    (right_ : Allocates b.proc.decl op d fresh)
+    (inputs : runOp policy s w.memory src = runOp policy s w.memory op) : Move env p q cfg policy i j a b pc s held ls rs w := by
   have failed : n ∈ Instr.successors (.step op y n) := by cases right_ <;> exact .tail _ (.head _)
   have local_ : directRoute env (.step op y n) := by cases right_ <;> rfl
   have clean (to_ : Nat) : dirty env b.proc full (.step op y n) to_ = full := by cases right_ <;> rfl
   have may : MayDeny op := by cases right_ <;> constructor
   have eq := read_key (d := d) h.same
   left
-  rw [alloc_tick before left_,alloc_tick after right_,eq]
+  rw [alloc_tick before left_,alloc_tick after right_,eq,inputs]
   split
   · have seen := h.seen.next after failed local_
     rw [clean] at seen
@@ -107,14 +105,17 @@ theorem allocate (h : Match env policy a.proc b.proc pc full s ls rs) (before : 
     have size := run_size run
     cases fresh
     · exact .next (h.keep seen size (.op after run) rfl rfl)
-    simp only [Except.toOption,Option.bind,issue,↓reduceIte]
-    cases e.slots[d]! with
-    | none => exact .next (h.keep seen size (.op after run) rfl rfl)
-    | some v =>
-      cases v <;> try exact .next (h.keep seen size (.op after run) rfl rfl)
-      rw [eq]
-      apply Related.next
-      refine ⟨seen,size.trans h.width,by rw [size,h.banks,issued_size],?_,saved_stacks h.fresh,h.history.step (.op after run)⟩
-      rw [bumped,bumped,eq,h.same]
+    let l := issue ls d {w with memory := e.mem} e.slots
+    let r := issue rs d {w with memory := e.mem} e.slots
+    have same : keys l.1 = keys r.1 ∧ l.2 = r.2 := issue_eq h.same rfl
+    have width : l.1.size = ls.size := Scheduler.issueOwner_size
+    have empty : Empty (keys l.1) full := by
+      dsimp only [l,issue]
+      rcases Scheduler.issueOwner_rows ls d w.allocations e.slots[d]! with made | ⟨unchanged,_⟩
+      · rw [made]; exact saved_stacks h.fresh
+      · rw [unchanged]; exact h.fresh
+    change Related env policy a b (state a _ e.slots held l.1 l.2) (state b _ e.slots held r.1 r.2)
+    rw [same.2]
+    exact .next ⟨seen,size.trans h.width,by rw [size,h.banks,width],same.1,empty,h.history.step (.op after run)⟩
 
 end Vive.Compiler.Optimization.Banks

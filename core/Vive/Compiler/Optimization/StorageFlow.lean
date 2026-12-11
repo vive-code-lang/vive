@@ -42,12 +42,7 @@ private theorem updated (known : Holds tracker.meaning fs s) (same : ∀ i, surv
 
 private def advance (plan : Thunk CallFrame.Plan) (code : Array Instr)
     (width pc : Nat) (fs : List α) : List (Nat × List α) :=
-  match code[pc]? with
-  | some (.jump j) => [(j,fs)]
-  | some (.step op y n) =>
-    let edge := tracker.update plan width fs op
-    [(y,edge true),(n,edge false)]
-  | _ => []
+  (code[pc]?).elim [] fun ins => ins.mapEdges fs fun ok op => tracker.update plan width fs op ok
 
 private theorem member {code : Array Instr} (site : code[pc]? = some (.step op y n)) (ok : Bool) :
     ((if ok then y else n),tracker.update plan width fs op ok) ∈ tracker.advance plan code width pc fs := by

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.InstructionStep
+import Vive.Core.Reference.CallExecution
 import ViveProofs.Concurrency.Serial.Family
 
 /-! Split a completed serial call at the return of the callee. Its
@@ -8,26 +8,11 @@ import ViveProofs.Concurrency.Serial.Family
 namespace ViveProofs.Concurrency.Serial
 open Vive.Core Reference Machine ParallelReturn
 
-private theorem cut (quiet : Quiet p name) (family : Within (Interference.Member p name) f stack)
-    (run : exec p policy fuel f (stack ++ saved::tail) m = .ok (result,z)) :
-    ∃ k rest result_ out v, k+rest = fuel ∧ exec p policy k f stack m = .ok (.returned result_ out,v) ∧
-      exec p policy rest (saved.resume result_ out) tail v = .ok (result,z) := by
-  induction fuel generalizing f stack m with
-  | zero => contradiction
-  | succ n ih =>
-    rw [exec,Machine.advance_stack] at run
-    cases h : advance p policy f stack m <;> simp only [h,Except.map,bind,Except.bind] at run
-    · contradiction
-    rename_i next
-    have after := family.follow (p := p) (fun mem site child => mem.invokes site child) h
-    cases next with
-    | stop result_ v =>
-      cases result_ with
-      | fault => obtain ⟨q,member,issue⟩ := after; exact (issue (quiet q member)).elim
-      | returned tag out => exact ⟨1,n,tag,out,v,by omega,by rw [exec,h]; rfl,run⟩
-    | next g ks v =>
-      obtain ⟨k,left,tag,out,after,total,before,end_⟩ := ih after run
-      exact ⟨k+1,left,tag,out,after,by omega,by rw [exec,h]; exact before,end_⟩
+private theorem followed (closed : Closed p P) (path : Span p policy n x y) :
+    Within.after P x → Within.after P y := by
+  induction path with
+  | nil => exact id
+  | next step _ ih => exact fun before => ih (Within.follow before closed step)
 
 def restored (f : Frame) (arm : Parallel.Arm) (pc : Nat) (out : Slots) :=
   {f with pc,slots := restoreArgs (moveArgs f.slots arm.slots) arm.slots out}
@@ -49,7 +34,13 @@ theorem invocation {arm : Parallel.Arm} (quiet : Quiet p arm.name)
     split at move
     · contradiction
     cases move
-    obtain ⟨k,r,o,s,v,len,one,two⟩ := cut (stack := []) quiet ⟨⟨_,.root List.mem_cons_self,call⟩,by simp⟩ rest
-    exact ⟨_,k,r,o,s,v,rfl,by omega,one,two⟩
+    obtain ⟨k,lt,stop,v,path,after⟩ := Span.separate (ks := []) rest
+    cases stop with
+    | fault =>
+      have closed : Closed p (Interference.Member p arm.name) := fun mem site child => mem.invokes site child
+      obtain ⟨q,member,issue⟩ := followed closed path ⟨⟨_,.root List.mem_cons_self,call⟩,by simp⟩
+      exact (issue (quiet q member)).elim
+    | returned tag out =>
+      exact ⟨_,k+1,fuel-(k+1),tag,out,v,rfl,by omega,path.exec_stop (Nat.le_refl _),after⟩
 
 end ViveProofs.Concurrency.Serial

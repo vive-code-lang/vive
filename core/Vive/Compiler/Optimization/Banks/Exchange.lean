@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Banks.Saved
 
-/-! Moving a slot exchanges the two physical banks. Mark both
-positions as possibly holding a saved word after the exchange. -/
+/-! Moving a slot exchanges the two physical banks. Swapping two
+empty stacks cannot introduce a saved word. -/
 namespace Vive.Compiler.Optimization.Banks
 open Core Reference Scheduler
 open Interleaving (hit)
@@ -21,11 +21,34 @@ theorem move_tick (site : a.proc.code[pc]? = some (.step (.move src dst) y n)) :
 theorem swap_keys (same : keys ls = keys rs) : keys (swapped ls src dst) = keys (swapped rs src dst) := by
   simp only [swapped,keys_set,same,read_key same]
 
-theorem Empty.swap (was : Empty (keys ls) full) : Empty (keys (swapped ls src dst)) (src :: dst :: full) := by
+private theorem Empty.unmarked (was : Empty (keys ls) full) (absent : i ∉ full) :
+    (key ls[i]!).saved = [] := by
+  by_cases inside : i < ls.size
+  · exact was i _ absent (by simp [keys,getElem!_pos ls i inside,getElem?_pos ls i inside])
+  · rw [getElem!_neg ls i inside]; rfl
+
+private theorem Empty.set (was : Empty rows full) (empty : cell.saved = []) :
+    Empty (rows.set slot cell) full := by
   intro i row absent hit
-  simp only [List.mem_cons,not_or] at absent
-  simp only [swapped,keys_set,List.getElem?_set_ne (Ne.symm absent.1),List.getElem?_set_ne (Ne.symm absent.2.1)] at hit
-  exact was _ _ absent.2.2 hit
+  by_cases eq : slot = i
+  · subst i
+    have bound : slot < rows.length := by simpa using (List.getElem?_eq_some_iff.mp hit).1
+    rw [List.getElem?_set_self bound] at hit
+    cases hit
+    exact empty
+  · rw [List.getElem?_set_ne eq] at hit
+    exact was i row absent hit
+
+theorem Empty.swap (was : Empty (keys ls) full) : Empty (keys (swapped ls src dst)) (swappedMarks full src dst) := by
+  simp only [swapped,keys_set,swappedMarks]
+  split
+  · intro i row absent hit
+    simp only [List.mem_cons,not_or] at absent
+    rw [List.getElem?_set_ne (Ne.symm absent.2.1),List.getElem?_set_ne (Ne.symm absent.1)] at hit
+    exact was _ _ absent.2.2 hit
+  · rename_i absent
+    obtain ⟨l,r⟩ := not_or.mp absent
+    exact (was.set (was.unmarked r)).set (was.unmarked l)
 
 theorem exchange (h : Match env policy a.proc b.proc pc full s ls rs)
     (before : a.proc.code[pc]? = some (.step (.move src dst) y n))

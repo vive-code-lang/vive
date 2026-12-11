@@ -146,7 +146,7 @@ private structure Replay where
 /-- An editor needs the scope that chose fresh worker names. The compiled
     headers already contain those generated workers. -/
 private def replay? (files : Source.Files) (names : Option Surface.Package.Names)
-    (path src : String) : Result (Option Replay) := do
+    (origin : String → String) (path src : String) : Result (Option Replay) := do
   let imports := files.frameImports.getD path {}
   if let some frame := files.frames[path]? then
     let own ← Source.FrameInterface.ofModule frame.unit
@@ -154,8 +154,15 @@ private def replay? (files : Source.Files) (names : Option Surface.Package.Names
   let raw := files.preparedFrames.getD path {}
   if raw.headers.isEmpty && !Source.hasEmbedded src then return none
   let capture := Surface.Package.FramedText.ofFile src raw (files.names.getD path {}) imports.tables names
+  -- Match the package labels in Files.moduleAt. Classify family rows before
+  -- relabeling so a supplied filename cannot acquire local authority.
+  let expansion := capture.expansion.map fun e =>
+    {e with localFamilyFile := none, sites := e.sites.map fun site =>
+      {site with file := if site.file == e.localFamilyFile then none else site.file.map origin}}
+  let headers := capture.headers.map fun _ h =>
+    {h with declaration.header.file := h.declaration.header.file.map origin}
   let bodyInputs? := if raw.expansion.isNone && capture.owner?.isNone then some (imports,raw) else none
-  return some ⟨imports.includeProvider raw.localScope,some {capture with bodyInputs?}⟩
+  return some ⟨imports.includeProvider raw.localScope,some {capture with headers, expansion, bodyInputs?}⟩
 
 private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.HashMap String String))
     (root : System.FilePath) (choices : Source.Implementations) (dependencies : Surface.Frame.Callables)
@@ -202,7 +209,7 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
       modules := modules.push {m with declarations := m.declarations ++ values.map (locate m.file)}
     else modules := modules.push m
     if overlay.isSome then
-      if let some replay ← IO.ofExcept (replay? files names path src) then
+      if let some replay ← IO.ofExcept (replay? files names origin path src) then
         let key := origin path
         lexical := lexical.insert key replay.lexical
         if let some text := replay.direct? then direct := direct.insert key text

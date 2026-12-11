@@ -219,6 +219,32 @@ end
     subprocess.run([BIN / 'vive', 'check', app], check=True)
 
 
+def field_markers(work):
+    source = work / 'fields.vive'
+    source.write_text("""private record Cell<T> else:T derive copy forget
+private fn lend<T>(page:ref<Cell<T>>) -> item:ref<T>@page
+  item = &page.else
+fn updated(x:word) -> word
+  page := Cell(Cell(x))
+  old := page.else.else
+  page.else.else = x +% 1
+  item := lend(&page)?
+  return old +% item.else
+proc copied in val x:word result?:word ok = result err =
+  locals p:Cell<word> q:Cell<word>
+  pack p x
+  add p.else p.else 1
+  read.place q p else failed
+  set result q.else
+  return ok
+failed:
+  return err
+end
+""")
+    run_native_and_reference(work, source, 'updated', [(4, 9), (2**64 - 1, 2**64 - 1)])
+    run_native_and_reference(work, source, 'copied', [(4, 5)])
+
+
 def selected_providers(work):
     surface = CORE.parent / 'surface/vive'
     mixed = HERE / 'selected.vive'
@@ -371,6 +397,7 @@ if __name__ == '__main__':
         shared_providers(work)
         typed_path_scopes(work)
         imported_marker_names(work)
+        field_markers(work)
         ordinary(work)
         iteration(work)
         consumed_anchors(work)

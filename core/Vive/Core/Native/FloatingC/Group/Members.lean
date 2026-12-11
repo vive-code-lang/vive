@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Membership
 import Vive.C.Scalar.DefinitionIndex
 import Vive.C.Floating.Program
 import Vive.Core.Native.FloatingC.Wiring
@@ -55,20 +56,19 @@ def read (p : Checked) (u : C.TranslationUnit) (index : Index u.definitions) (ke
   | .error why => throw why
 
 def gather (p : Checked) (u : C.TranslationUnit) (key : Key) (ordinary : Key → Bool := fun _ => true)
-    (index : Index u.definitions := .prepare _ u.definitions) : Result (List (Member p u)) := do
+    (index : Index u.definitions := .prepare _ u.definitions) : Result (List (Member p u)) :=
   let types := Typing.Family.prepare p key.1
-  let found ← Analysis.Reachable.foldFromRoots [key] (fun k => read p u index k types.select)
-    (fun m => m.map (fun f => (children f).filter ordinary)) (fun ms m => m :: ms) []
-  found.value.reverse.mapM id
+  Analysis.Reachable.collectFromRoots [key] (fun k => read p u index k types.select)
+    (fun m => m.map (fun f => (children f).filter ordinary)) (·.toOption.toList)
 
 def seeds (members : List (Member p u)) : List Transfers.Formal :=
   let calls := members.flatMap fun f => f.pcs.filterMap f.request
-  let called := calls.map Request.key
-  let values := members.flatMap fun f =>
-    if f.key ∈ called then f.worker.params.zipIdx.filterMap fun (v,j) => if v.pointer then none else some (f.key.1,j)
-    else []
-  let keys := members.map Member.key
-  let copies := calls.flatMap fun r => if r.key ∈ keys then r.site.copies.map (fun (j,_) => (r.name,j)) else []
+  let values := Analysis.withMembers members.length (calls.map Request.key) fun called =>
+    members.flatMap fun f =>
+      if called f.key then f.worker.params.zipIdx.filterMap fun (v,j) => if v.pointer then none else some (f.key.1,j)
+      else []
+  let copies := Analysis.withMembers calls.length (members.map Member.key) fun ordinary =>
+    calls.flatMap fun r => if ordinary r.key then r.site.copies.map (fun (j,_) => (r.name,j)) else []
   values ++ copies
 
 def returns (f : Member p u) (ok : Bool) :=

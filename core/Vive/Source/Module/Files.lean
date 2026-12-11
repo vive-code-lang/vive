@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Tables
+import Vive.Core.DeferredIndex
 import Vive.Source.FileNames
 import Vive.Source.Reachable
 import Vive.Source.FrameSource
@@ -194,8 +196,8 @@ def Files.bindFileNames (files : Files) : Except String Files := do
   let imports := files.moduleImports
   let providers := files.moduleNames imports
   let exported := fun file => (providers[file]?).filter (·.qualified)
-  let declared := Thunk.mk fun _ => Std.HashMap.ofList (files.texts.map fun (file,src) =>
-    (file, Thunk.mk fun _ => files.typeInventory file (Thunk.pure src)))
+  let declared := Core.deferredIndex fun _ => Analysis.toMap files.texts fun (file,src) =>
+    (file, Thunk.mk fun _ => files.typeInventory file (Thunk.pure src))
   let mut linked := {files with names := files.openedProcedures imports providers}
   for (file,rows) in imports do
     let own := exported file

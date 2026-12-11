@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Collection
 import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Segments
 import Vive.Compiler.Correspondence.Framed.Windows.Read
@@ -68,14 +69,6 @@ private def one (plan : Plan) (checks : Frame.Lifetime.Checks p q) (inv : Invoca
     | .error e,_ | _,.error e => .error e
   | _ => .error s!"missing window parent '{at_.parent}'"
 
-private def bindViews (plan : Plan) (checks : Frame.Lifetime.Checks p q) (inv : Invocation) :
-    (xs : List View) → Result {bs : List Binding // bs.map Binding.view = xs ∧ ∀ b ∈ bs, b.Checked plan p q inv}
-  | [] => .ok ⟨[],rfl,by simp⟩
-  | x::xs => do
-    let h ← one plan checks inv x
-    let tail_ ← bindViews plan checks inv xs
-    return ⟨h.val::tail_.val,by simp [h.property.1,tail_.property.1],List.forall_mem_cons.mpr ⟨h.property.2,tail_.property.2⟩⟩
-
 abbrev Layout (plan : Plan) (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc)
     (inv : Invocation) (rows : List Binding) :=
   (InvocationPlan.namedCall plan.target src p inv).toOption = some (InvocationPlan.Invocation.operation inv) ∧
@@ -97,7 +90,7 @@ def Plan.check (plan : Plan) (src : Frame.Source) (checks : Frame.Lifetime.Check
   match found : plan.call p.script with
   | .error e => throw e
   | .ok inv =>
-    let ⟨rows,origin,detail⟩ ← bindViews plan checks inv plan.args.views
+    let ⟨rows,origin,detail⟩ ← Certification.collect (one plan checks inv) plan.args.views
     if same : (InvocationPlan.namedCall plan.target src p inv).toOption = some (InvocationPlan.Invocation.operation inv) then
       if uses : rows.map Binding.window = inv.windows ∧ (inv.windows.map (·.position)).Nodup then
         if ordered : (samples rows).Pairwise (fun x y => x.ready ≤ y.first) then

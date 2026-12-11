@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.FieldProjection
 import Vive.Surface.Frame.CallScope.Views
 import Vive.Surface.Frame.CodeNames.Data
 import Vive.Surface.Frame.InputEdits
@@ -68,7 +69,7 @@ def Place.borrow (p : Place) (t : Token) (dest : Option String) : Compile String
     | none => freshSlot (← p.borrowType t)
   let through := (← placeType p.root).any (← get).calls.reborrows
   if p.fields.isEmpty && !through then emit t.toSite ["ref.local",out,p.root]
-  else emit t.toSite (["borrow.place",out,p.root] ++ p.fields)
+  else emit t.toSite (Core.FieldProjection.words out p.root p.fields (borrow := true))
   return out
 
 /-- Resolve the source of a transfer. Moving a sole field consumes its
@@ -272,7 +273,7 @@ def residentPlace (e : Expr) (path : IndexedPath) (index : Expr → Compile Stri
     let mut parent := place.root
     if !place.fields.isEmpty then
       parent ← freshSlot (← place.borrowType (site.token "["))
-      emit site (["borrow.place",parent,place.root] ++ place.fields)
+      emit site (Core.FieldProjection.words parent place.root place.fields (borrow := true))
       loans := parent :: loans
     let target := if i+1 == path.steps.size && step.fields.isEmpty then dest else none
     let cell ← borrowIndexed site step.kind step.elem parent (← index step.index) target

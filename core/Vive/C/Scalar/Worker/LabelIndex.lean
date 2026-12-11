@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.NameIndex
+import Vive.Analysis.Associations
 import Vive.C.Scalar.Syntax
 
 namespace Vive.C.Scalar.Worker
@@ -14,18 +14,10 @@ structure LabelIndex (w : Worker B V) where
 def LabelIndex.short (labels : List α) := (labels[8]?).isNone
 
 def labelIndex (w : Worker B V) : LabelIndex w :=
-  if LabelIndex.short w.blocks then ⟨w.fetch,rfl⟩ else
-  let rows := Analysis.NameIndex.first Prod.fst w.blocks
-  ⟨fun label => (rows.get label).map Prod.snd, by
-    funext label
-    change (w.blocks.find? (·.1 == label)).map Prod.snd = w.blocks.lookup label
-    induction w.blocks with
-    | nil => rfl
-    | cons row rest ih =>
-      obtain ⟨name,block⟩ := row
-      by_cases eq : name = label
-      · simp [List.lookup_cons,eq]
-      · simp [List.lookup_cons,eq,beq_eq_false_iff_ne.mpr (Ne.symm eq),ih]⟩
+  if LabelIndex.short w.blocks then ⟨w.fetch,rfl⟩
+  else
+    let rows := Analysis.Associations.table w.blocks
+    ⟨(rows[·]?), funext (Analysis.Associations.lookup_table w.blocks)⟩
 
 def LabelIndex.read {w : Worker B V} (labels : LabelIndex w) (label : String) :
     Option {block : B // w.fetch label = some block} :=

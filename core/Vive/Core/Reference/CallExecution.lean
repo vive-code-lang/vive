@@ -6,26 +6,49 @@ import Vive.Core.Reference.Destruction.Unwind
 /-! Execute a checked call on the caller's stack. -/
 namespace Vive.Core.Reference.Machine
 
-/-- A terminating run takes at least one step and at most its fuel.
-    Appending an outer stack lifts the same instructions up to the
-    return to that stack or the fault that unwinds it. -/
+/-- Lifting keeps the number of instructions, including the return
+    to the enclosing stack or the fault that unwinds it. -/
+theorem Span.on_stack (path : Span p policy n x y) (outer : List Continuation) :
+    Span p policy n (stacked outer x) (stacked outer y) := by
+  induction path with
+  | nil => exact .nil
+  | next edge _ ih => exact .next (by rw [advance_stack,edge]; rfl) ih
+
+/-- Split a completed execution at the first stop of the inner stack.
+    If the stop resumes an outer caller, it receives exactly the
+    instruction budget left after the inner span. -/
+theorem Span.separate (done : exec p policy fuel f (ks ++ outer) m = .ok result) :
+    ∃ n < fuel, ∃ out after, Span p policy (n+1) (.next f ks m) (.stop out after) ∧
+      match stacked outer (.stop out after) with
+      | .next g tail mem => exec p policy (fuel - (n+1)) g tail mem = .ok result
+      | .stop reason final => (reason,final) = result := by
+  induction fuel generalizing f ks m with
+  | zero => contradiction
+  | succ fuel ih =>
+    rw [exec,advance_stack] at done
+    cases ran : advance p policy f ks m <;> simp only [ran,Except.map,bind,Except.bind] at done
+    · contradiction
+    rename_i step
+    cases step with
+    | stop out after =>
+      refine ⟨0,by omega,out,after,.next ran .nil,?_⟩
+      cases stop : stacked outer (.stop out after) with
+      | stop => rw [stop] at done; exact Except.ok.inj done
+      | next => rw [stop] at done; exact done
+    | next g ps mem =>
+      obtain ⟨n,lt,out,after,path,rest⟩ := ih done
+      refine ⟨n+1,by omega,out,after,.next ran path,?_⟩
+      rw [Nat.succ_sub_succ_eq_sub]
+      exact rest
+
+/-- A terminating run takes at least one step and at most its fuel. -/
 theorem Span.completed (done : exec p policy fuel f ks m = .ok (outcome,after))
     (outer : List Continuation) :
     ∃ n < fuel, Span p policy (n+1) (.next f (ks ++ outer) m)
       (stacked outer (.stop outcome after)) := by
-  induction fuel generalizing f ks m with
-  | zero => contradiction
-  | succ fuel ih =>
-    obtain ⟨step,ran,rest⟩ := Result.bind_ok done
-    have lifted := advance_stack p policy f ks m outer
-    rw [ran] at lifted
-    cases step with
-    | stop out state =>
-      obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Except.ok.inj rest)
-      exact ⟨0,by omega,.next lifted .nil⟩
-    | next g ps mid =>
-      obtain ⟨n,bound,path⟩ := ih rest
-      exact ⟨n+1,by omega,.next lifted path⟩
+  have run : exec p policy fuel f (ks ++ []) m = .ok (outcome,after) := by simpa using done
+  obtain ⟨n,lt,out,_,path,stop⟩ := Span.separate run
+  cases out <;> cases stop <;> exact ⟨n,lt,path.on_stack outer⟩
 
 /-- A complete callee run resumes its saved caller with the remaining fuel
     or releases the suspended frames in order, preserving the fault. -/

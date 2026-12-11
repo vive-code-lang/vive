@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Source.Module.Files
 import Vive.Source.Module.Frame
 import Vive.Source.Module.Index
@@ -70,7 +71,8 @@ def projectedCodes (file src : String) (families : Surface.Frame.TemplateScope)
   match expandFrame file src families codes with
   | .ok (some e) =>
     let groups := codeHeaders file (Headers.groups e.source) (fun _ => true) (some e)
-    let nominal := Thunk.mk fun _ => Std.HashSet.ofArray (LocalNames.inventory e.source (Comments.hidden e.source)).nominal
+    let nominal := Core.deferredIndex fun _ =>
+      Std.HashSet.ofArray (LocalNames.inventory e.source (Comments.hidden e.source)).nominal
     {groups with nominal? := fun n => if nominal.get.contains n then some n else none}
   | _ => {}
 

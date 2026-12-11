@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.FieldProjection
 import Vive.Surface.Frame.ByteTable
 import Vive.Surface.Frame.CodeNames
 import Vive.Surface.Frame.Expressions.Evaluator
@@ -85,7 +86,7 @@ private def Evaluator.readPath (eval : Evaluator) (e : Expr) (path : IndexedPath
     else
       let (place,loans) ← residentPlace e path eval.coordinateInput
       if place.fields.isEmpty then emit e.site ["dup",out,place.root]
-      else emit e.site (["read.place",out,place.root] ++ place.fields)
+      else emit e.site (Core.FieldProjection.words out place.root place.fields)
       for loan in loans do emit e.site ["drop",loan]
   else
     let (item,fields) := fieldPath e
@@ -96,7 +97,7 @@ private def Evaluator.readPath (eval : Evaluator) (e : Expr) (path : IndexedPath
       emit s ["clear",row]
     else
       let row ← eval.word item
-      emit e.site (["read.place",out,row] ++ fields)
+      emit e.site (Core.FieldProjection.words out row fields)
       emit e.site ["clear",row]
   return out
 
@@ -195,7 +196,7 @@ def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
   if descriptorField field.text && (← indexedPath? base).isSome then
     let src ← eval.value (.unary {field with text := "&"} base)
     let out ← resultPlace dest
-    emit field.toSite ["read.place",out,src,field.text]
+    emit field.toSite (Core.FieldProjection.words out src [field.text])
     emit field.toSite ["drop",src]
     return out
   if field.text == "stride" then
@@ -233,11 +234,11 @@ def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
     -- A declared field remains readable after a sibling has moved.
     if (← fieldType? e).isNone then
       let view ← freshSlot (← place.borrowType field)
-      emit field.toSite (["borrow.place",view,place.root] ++ place.fields)
-      emit field.toSite ["read.place",r,view,field.text]
+      emit field.toSite (Core.FieldProjection.words view place.root place.fields (borrow := true))
+      emit field.toSite (Core.FieldProjection.words r view [field.text])
       emit field.toSite ["drop",view]
       return r
-  emit field.toSite (["read.place",r,place.root] ++ place.fields ++ [field.text])
+  emit field.toSite (Core.FieldProjection.words r place.root (place.fields ++ [field.text]))
   return r
 
 def Evaluator.readIndex (eval : Evaluator) (e base : Expr) (s : Site) (idx : Expr)

@@ -18,9 +18,9 @@ private theorem queued {s : Scope} :
   cases s.enter defs w side peer with
   | none => simp [Effect.run]
   | some pair =>
-    obtain ⟨scope,child⟩ := pair
+    obtain ⟨banks,child⟩ := pair
     dsimp only
-    cases scope.granularity
+    cases s.granularity
     · rw [Effect.run_map]
       intro wait_
       obtain ⟨turn,_,bad⟩ := Option.map_eq_some'.mp wait_

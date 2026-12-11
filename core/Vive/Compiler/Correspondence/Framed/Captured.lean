@@ -57,9 +57,9 @@ abbrev Valid (c : Capture) (p : Frame.Order.Program) (q : CheckedProc) (last : N
 def Checked (s : Frame.Order.Program) (q : CheckedProc) (ok : Bool) (last : Nat) (x : ReturnedPlace) : Prop :=
   ∃ c, resolve s.script x = .ok c ∧ named q ok x.destination c.destination ∧ c.Valid s q last
 
-def certify (s : Frame.Order.Program) (q : CheckedProc) (ok : Bool) (last : Nat) (x : ReturnedPlace)
-    (checks : Lifetime.Checks s q := .prepare s q) : Result (PLift (Checked s q ok last x)) := do
-  letI (r : Lifetime) : Decidable (r.Available s q) := checks.available r
+def certify (checks : Lifetime.Checks s q) (ok : Bool) (last : Nat) (x : ReturnedPlace) :
+    Result (PLift (Checked s q ok last x)) := do
+  letI := checks.available
   match found : resolve s.script x with
   | .error e => throw e
   | .ok c =>

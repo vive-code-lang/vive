@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.PlaceOperands.Plan
+import Vive.Core.Check.Continuation
 import Vive.Core.DeferredIndex
 import Vive.Core.Requirements.Structural
 import Vive.Core.SourceScope
@@ -117,8 +118,7 @@ def Builder.project (b : Builder) (site : Line) (token name : String) (fields : 
     (ty : Ty) (borrow : Bool) : Builder × String :=
   let temp := FieldProjection.actual token (site.words[1]?.getD "") b.slots.size
   let slot : Slot := {name := temp, ty := if borrow then .ref ty else ty, location := some site.location}
-  let op := if borrow then "borrow.place" else "read.place"
-  let line := {site with content := [op,temp,name] ++ fields}
+  let line := {site with content := FieldProjection.words temp name fields borrow}
   ({b.push slot with before := b.before.push line},temp)
 
 def Builder.borrow (b : Builder) (site : Line) (token : String) (ty : Ty) : Builder × String :=
@@ -186,8 +186,7 @@ def resolvePlaces (records : List Record) (d : Proc) (line : Line) (b : Builder)
   if let [op,dst,arg] := line.words then
     if ["ref.local","set","dup"].contains op && !FieldProjection.candidate dst then
       if let some (root,fields) := FieldProjection.path? arg then
-        let read := if op == "ref.local" then "borrow.place" else "read.place"
-        return (b,{line with content := [read,dst,root] ++ fields})
+        return (b,{line with content := FieldProjection.words dst root fields (op == "ref.local")})
   let cmd :: args := line.words | return (b,line)
   -- The source already names its root and fields separately. Open only
   -- the destination, whose dotted name becomes the new field slot.
@@ -235,14 +234,9 @@ def finish (d : Proc) (b : Builder) (lines : Array Line) : Expansion := Id.run d
   let normalized := if b.plan.products.isEmpty then lines else lines.map fun l => Id.run do
     let op :: name :: root :: fields := l.words | return l
     unless op == "read.place" || op == "borrow.place" do return l
-    let mut base := root
-    let mut tail := fields
-    for component in fields do
-      let child := base ++ "." ++ component
-      unless b.positions.val.contains child do break
-      base := child
-      tail := tail.drop 1
-    return {l with content := [op,name,base] ++ tail}
+    let (path,edge) := Continuation.split fields
+    let (base,tail) := FieldProjection.home b.positions.val.contains root path
+    return {l with content := op :: name :: base :: (tail ++ edge)}
   let added := (b.slots.extract d.slots.length b.slots.size).toList
   return ⟨{d with locals := d.locals ++ added, body := normalized}, added⟩
 

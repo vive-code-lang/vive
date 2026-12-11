@@ -69,7 +69,7 @@ proc cursors in start:word next:word result?:word ok = result err =
   set count 3
   call add_cursor batch next count else local
   call buffer_channel<DbCursor> tx rx else local
-  parallel consumer rx sum | producer tx batch -> done failed failed failed unstarted
+  parallel producer tx batch | consumer rx sum -> done failed failed failed unstarted
 done:
   set result sum
   return ok

@@ -526,6 +526,7 @@ size, alignment and destructor symbol. The destructor is trusted.
 | `typing` | Do the recorded occupancy, loans, permissions, obligations and grants agree with an independent, terminating [Core type checker](explicit-typing.md)? |
 | `sourceTyping`, `sourceContract` | Do the [resolved value annotations](../../surface/design/inference-proof.md) or the framed signature agree with the checked types and exits? |
 | `sourceEvaluation`, `sourceOwnership` | Does this entry preserve expression order and checked arithmetic? Who owns the outputs on each return? |
+| `sourceLexical` | Does the selected worker agree with the resolved value function on finite outcomes? Check `direction` for equivalence or a Reference-to-source proof. In `x := if test then a else b;`, the [pattern reader](../Vive/Compiler/Correspondence/Lexical/Pattern.lean) selects the arm by the Boolean value. Only that arm is evaluated, including in a function that borrows a collection. |
 | `sourceFramed` | Does the [framed reader](../Vive/Compiler/Correspondence/Framed/Storage.lean) recover the operations of the selected procedure and its helpers from their lexical bodies? For an [indexed read](../Vive/Compiler/Correspondence/Framed/Indexed/Recording.lean) it follows each loan or snapshot. For a packed write it checks the editor, including which row, window, layout and value it uses, and the arguments retained on both exits. |
 | `sourceTables` | Does each selected literal table have the width and elements decoded from its declaration? A lookup returns the element at a valid index and refuses with the original index outside the table. The report counts table workers and words. [Lookup theorem](../../proofs/lean/ViveProofs/Tables.lean) |
 | `sourceTraversal` | Does each recorded `for` range deliver consecutive indices, bytes, span elements or the decoded source line at the selected table key to its body? The report counts the sites and the selected workers containing them. An interruption visits a prefix. A false guard exhausts the half-open interval. In a typed [scheduled worker tree](../../proofs/lean/ViveProofs/Traversal/Scheduled.lean), the range history applies to each active frame, suspended caller and completed child. [Traversal theorem](../../proofs/lean/ViveProofs/Traversal.lean) |
@@ -756,6 +757,12 @@ preserves the entire state for every launch in that profile. Both a disabled
 wait and a jump to the current label can satisfy this test. The Reference
 scheduler still counts the jump as a non-waiting turn.
 
+The [parsed worker reader](../Vive/Compiler/Service/Worker/Trace.lean)
+can also skip whole periods of a loop. It does so when the complete
+state recurs and every selector chooses the same effect at each step
+in the period. It runs the remaining ticks and proves that they give
+the same state as the full prefix for every launch represented here.
+
 The [Reference order checker](../../proofs/lean/ViveProofs/Concurrency/Communication/Service/Options.lean)
 and both readers share the same [launch domains](../Vive/Compiler/Service/Scope.lean).
 The readers split a profile only on the [options queried by an instruction](../Vive/Compiler/Service/Step.lean).
@@ -789,7 +796,10 @@ representative with the same effect, route and parked peers.
 For `independent` pthread creation, the [all-order search](../Vive/C/Service/Body/Scheduling/Creation.lean)
 covers both success and refusal. When the reader rules out a fork on the
 next turn, it proves that both choices give the same transition and
-checks it once. The [effect reader](../Vive/C/Service/Body/Scheduling/Shield.lean)
+checks it once. At effect granularity, entering a queued child only
+binds its inputs and updates the bank reservation. At label granularity
+the child can also run its first transfer, which may be a fork.
+The [effect reader](../Vive/C/Service/Body/Scheduling/Shield.lean)
 checks sibling storage, publication and required launch failure against
 the same successor state.
 The [launch option reader](../Vive/Compiler/Service/Worker/Schedules/Options.lean)
@@ -914,6 +924,15 @@ graph with the same status, public argument slots, memory and provider
 state. This includes memory after a fault unwinds the caller stack. The
 [source theorem](../../proofs/lean/ViveProofs/Optimization/Graph.lean)
 extends the result through validated source expansion.
+
+For scheduled collection runs, `selectedExecution` can use the
+[bank reader](../Vive/Compiler/Optimization/Banks/Plan.lean).
+An allocation size can become a constant if both operands read the
+same word. The destination, denial decision and both successors must
+agree. Copying a range preserves the bank identities and saved words.
+Moving between two empty stacks leaves both empty. Try
+`./dev coverage core/bench/collections/vector.vive main` or the
+[map example](../bench/collections/map.vive).
 
 The [validator](../Vive/Compiler/Optimization.lean) first aligns
 reachable actions. For [substitutions and constant folding](../Vive/Compiler/Optimization/Words.lean),

@@ -4,51 +4,37 @@ import pair.vive
 # The host alone registers one exact Rust type, target geometry and drop shim.
 opaque HostValue
 
-proc queue_new in queue?:Deque<HostValue> cap:word ok queue cap err cap
-  call deque_init<HostValue> queue cap else refused
+proc queue_new(queue?:Deque<HostValue> cap:word) ok queue cap err cap
+  call deque_init<HostValue> queue cap ?
   return ok
-refused:
-  return err
 end
 
-proc queue_push in queue:Deque<HostValue> item:HostValue ok queue err queue item
-  call deque_push_back<HostValue> queue item else refused
+proc queue_push(queue:Deque<HostValue> item:HostValue) ok queue err queue item
+  call deque_push_back<HostValue> queue item ?
   return ok
-refused:
-  return err
 end
 
-proc queue_pop in queue:Deque<HostValue> item?:HostValue ok queue item err queue
-  call deque_pop_front<HostValue> queue item else refused
+proc queue_pop(queue:Deque<HostValue> item?:HostValue) ok queue item err queue
+  call deque_pop_front<HostValue> queue item ?
   return ok
-refused:
-  return err
 end
 
-proc queue_front in queue:ref<Deque<HostValue>> item?:ref<HostValue>@queue ok queue item err queue
-  call deque_front<HostValue> queue item else absent
+proc queue_front(queue:ref<Deque<HostValue>> item?:ref<HostValue>@queue) ok queue item err queue
+  call deque_front<HostValue> queue item ?
   return ok
-absent:
-  return err
 end
 
-proc pair_new in pair?:Pair<HostValue> ok pair err -
-  call pair_prepare<HostValue> pair else refused
+proc pair_new(pair?:Pair<HostValue>) ok pair err -
+  call pair_prepare<HostValue> pair ?
   return ok
-refused:
-  return err
 end
 
-proc pair_insert in pair:Pair<HostValue> first:HostValue second:HostValue ok pair err pair second
-  call pair_fill<HostValue> pair first second else refused
+proc pair_insert(pair:Pair<HostValue> first second:HostValue) ok pair err pair second
+  call pair_fill<HostValue> pair first second ?
   return ok
-refused:
-  return err
 end
 
-proc pair_take in pair:Pair<HostValue> item?:HostValue ok pair item err pair
-  call pair_take_first<HostValue> pair item else absent
+proc pair_take(pair:Pair<HostValue> item?:HostValue) ok pair item err pair
+  call pair_take_first<HostValue> pair item ?
   return ok
-absent:
-  return err
 end

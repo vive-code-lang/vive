@@ -8,6 +8,11 @@ namespace Vive.Core.Optimizer.Elision
 open Reference
 open Loops.Incoming (length bytes_length length_congr)
 
+private theorem owner_length (live : liveAt s i = .ok (.owner epoch cells)) : length s i = cells.size := by
+  unfold length readLength
+  rw [live]
+  rfl
+
 /-- The two kinds of resizable containers have no indexed access in this
     plan. Reserving their capacity cannot authorize a read of a live element.
     All indexed views (including borrowed slices) use their actual length. -/
@@ -179,9 +184,9 @@ theorem instruction_sound (raw : runOp policy s mem op = .ok out) (shape : slots
       | some value =>
         rw [slot] at fit
         cases value <;> try contradiction
-        case owner =>
-          simp only [length,readLength,liveAt,slot,bind,Except.bind,pure,Except.pure,Except.toOption,Option.getD_some]
-          simpa using fit
+        case owner id xs =>
+          have live : liveAt out.slots d = .ok (.owner id xs) := by unfold liveAt; rw [slot]
+          simpa [owner_length live] using fit
         all_goals simp; omega
     · simp
   · rename_i d arg
@@ -195,8 +200,8 @@ theorem instruction_sound (raw : runOp policy s mem op = .ok out) (shape : slots
       intro _
       rw [operand read,made]
       apply Int.le_trans _ (Int.ofNat_le.mpr (length_le _ _))
-      simp only [length,readLength,liveAt_set_self (s := s) (i := d) (by omega)]
-      simp [bind,Except.bind,pure,Except.pure,Except.toOption]
+      rw [owner_length (liveAt_set_self (s := s) (i := d) (by omega) _)]
+      simp
     · simp
   · rename_i d items
     split
@@ -208,8 +213,8 @@ theorem instruction_sound (raw : runOp policy s mem op = .ok out) (shape : slots
       intro _
       rw [Form.eval_literal,made]
       apply Int.le_trans _ (Int.ofNat_le.mpr (length_le _ _))
-      simp only [length,readLength,liveAt_set_self (s := s) (i := d) (by omega)]
-      simp [bind,Except.bind,pure,Except.pure,Except.toOption,count]
+      rw [owner_length (liveAt_set_self (s := s) (i := d) (by omega) _)]
+      simp [count]
     · simp
   · rename_i d x
     split
@@ -283,7 +288,7 @@ theorem instruction_sound (raw : runOp policy s mem op = .ok out) (shape : slots
       split at done
       · cases done; cases ok
       · apply accessed read
-        simp only [length,readLength,live,pure,bind,Except.bind,Except.pure,Except.toOption,Option.getD_some]
+        rw [owner_length live]
         omega
   · rename_i d owner i layout
     split
@@ -323,7 +328,7 @@ theorem instruction_sound (raw : runOp policy s mem op = .ok out) (shape : slots
       split at done
       · cases done; cases ok
       · apply accessed read
-        simp only [length,readLength,live,pure,bind,Except.bind,Except.pure,Except.toOption,Option.getD_some]
+        simp only [length,readLength_of_slice live,Except.toOption,Option.getD_some]
         omega
   · simp
 

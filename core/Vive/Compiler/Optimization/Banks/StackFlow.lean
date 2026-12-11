@@ -21,13 +21,16 @@ structure Methods where
 
 abbrev Methods.bound (m : Methods) (q : CheckedProc) := m.mark q.decl.name
 
+def swappedMarks (full : Mask) (src dst : Nat) :=
+  if src ∈ full ∨ dst ∈ full then src :: dst :: full else full
+
 def dirty (env : Methods) (q : CheckedProc) (old : Mask) (op : Instr) (dest : Nat) : Mask :=
   match op with
   | .step (.bank (.save k _)) .. => k :: old
   | .step (.bank (.restore _ k)) y _ => if dest = y then old else old.filter (· != k)
   | .step (.bank .cleanup) .. => old.filter (ValueInputs.retained q.decl)
   | .step (.call ..) .. => env.bound q ++ old
-  | .step (.move s d) .. => s :: d :: old
+  | .step (.move s d) .. => swappedMarks old s d
   | _ => old
 
 /-- Gates start both workers or take the unstarted edge. The two
@@ -131,9 +134,15 @@ private theorem after (h : Covers full held) : Covers (dirty env q full i j) (di
   · exact filtered h
   · intro i member
     exact List.mem_append.mpr ((List.mem_append.mp member).imp_right (h i))
-  · intro i member
-    simp only [List.mem_cons] at member ⊢
-    exact member.imp_right (Or.imp_right (h i))
+  · unfold swappedMarks
+    split <;> split
+    · intro i member
+      simp only [List.mem_cons] at member ⊢
+      exact member.imp_right (Or.imp_right (h i))
+    · exact fun i member => .tail _ (.tail _ (h i member))
+    · rename_i empty touched
+      exact (empty (touched.imp (h _) (h _))).elim
+    · exact h
   · exact h
 
 private theorem marked (h : Covers full held) : Covers (marks env q full i j both) (marks env q held i j both) := by

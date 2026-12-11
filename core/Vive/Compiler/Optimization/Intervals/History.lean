@@ -49,20 +49,15 @@ private theorem possible (h : Holds fs s) (raw : runOp policy s m op = .ok out) 
 def advance (plan : Thunk CallFrame.Plan) (q : CheckedProc) (pc : Nat) (fs : Row) : List (Nat × Row) :=
   match q.code[pc]? with
   | some (.jump j) => [(j,fs)]
-  | some (.step op y n) =>
-    let edge := fun ok => ((if ok then y else n),update plan fs op ok)
-    match predict fs op with
-    | some ok => [edge ok]
-    | none => [edge true,edge false]
+  | some (.step op y n) => Flow.branches y n (predict fs op) (update plan fs op)
   | _ => []
 
 private theorem move (site : q.code[pc]? = some (.step op y n)) (step : Holds (update plan fs op ok) t)
     (go : j = if ok then y else n) (ok_ : ∀ b, predict fs op = some b → ok = b) :
     ∃ f, (j,f) ∈ advance plan q pc fs ∧ Holds f t := by
   refine ⟨_,?_,step⟩
-  cases same : predict fs op
-  · cases ok <;> simp [advance,go,site,same]
-  · simp [advance,go,site,same,ok_ _ same]
+  simp only [advance,go,site]
+  exact Flow.mem_branches ok_
 
 theorem transition (valid : Holds fs s) (edge : CallFrame.Step plan.get q policy pc s j t) :
     ∃ f, (j,f) ∈ advance plan q pc fs ∧ Holds f t := by

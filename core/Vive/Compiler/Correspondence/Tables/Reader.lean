@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Collection
 import Vive.Compiler.Correspondence.Tables.Lookup
 
 /-! Read the retained declaration of each selected literal worker.
@@ -33,16 +34,10 @@ abbrev Item (pool : Pool) (graph : Checked) (named : Selection.Names) :=
 abbrev Inventory (pool : Pool) (graph : Checked) (named : Selection.Names) :=
   {entries : List (Item pool graph named) // entries.map Sigma.fst = names graph}
 
-private def collect (pool : Pool) (graph : Checked) (named : Selection.Names) : (ns : List String) →
-    Result {entries : List (Item pool graph named) // entries.map Sigma.fst = ns}
-  | [] => .ok ⟨[],rfl⟩
-  | name::ns => do
-    let entry ← (certify pool graph named name).mapError (fun e => s!"{name}: {e}")
-    let others ← collect pool graph named ns
-    return ⟨⟨name,entry⟩::others.val, by simp [others.property]⟩
-
 def inventory (pool : Pool) (graph : Checked) (named : Selection.Names) : Result (Inventory pool graph named) :=
-  collect pool graph named (names graph)
+  Certification.inventory (xs := names graph) fun name => do
+    let entry ← (certify pool graph named name).mapError (fun e => s!"{name}: {e}")
+    return ⟨⟨name,entry⟩,rfl⟩
 
 /-- A member of the inventory provides the retained source module,
     declaration, selected name and execution certificate for the actual

@@ -11,7 +11,7 @@ namespace Vive.Compiler.Optimization.Flow
 open Core Reference Correspondence.Frame
 
 def retention (p : Checked) : CallFrame.Plan :=
-  let needs := p.procs.flatMap fun q => q.decl.args.zipIdx.filterMap fun (arg,i) =>
+  let needs := p.procs.flatMap fun q => Analysis.Indexed.filterMap q.decl.args fun i arg =>
     if arg.live then some (q.decl.name,i) else none
   CallFrame.inferFrom (CallFrame.bodies p) needs
 
@@ -43,6 +43,20 @@ theorem scheduled (obs : Provider.Observed d op s ok t) (survived : survives pla
   cases obs <;> try rfl
   case cleared => contradiction
   all_goals apply Range.set_other; simpa [survives,ne_comm] using survived
+
+/-- A known comparison contributes one edge. Otherwise keep both
+    transfers, even if their destinations coincide. -/
+@[inline] def branches (yes no : Nat) (prediction : Option Bool) (step : Bool → α) :=
+  let edge := fun ok => (if ok then yes else no, step ok)
+  match prediction with
+  | some ok => [edge ok]
+  | none => [edge true,edge false]
+
+theorem mem_branches {step : Bool → α} (possible : ∀ b, prediction = some b → ok = b) :
+    ((if ok then yes else no), step ok) ∈ branches yes no prediction step := by
+  cases prediction with
+  | none => cases ok <;> simp [branches]
+  | some b => simp [branches,possible b rfl]
 
 def Valid (holds : α → Slots → Prop) (q : CheckedProc) (fs : α) (s : Slots) :=
   s.size = q.decl.slots.length ∧ holds fs s

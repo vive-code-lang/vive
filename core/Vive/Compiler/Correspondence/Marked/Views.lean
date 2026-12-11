@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ReferenceFacts
 import Vive.Compiler.Correspondence.Marked.Value
 
 /-! Exact temporary views used as arguments of owning calls. A borrow
@@ -9,10 +10,8 @@ open Core Reference
 
 theorem Agrees.length {size : Nat} (agree : Agrees env regs s) (value : readLength s i = .ok size) :
     Atom.value env (.length regs[i]!) = some (.word size.toUInt64) := by
-  obtain ⟨v, live, length⟩ := Result.bind_ok value
-  have same : readLength #[some v] 0 = .ok size := by
-    simp only [readLength, show liveAt #[some v] 0 = .ok v from rfl, bind, Except.bind]
-    exact length
+  obtain ⟨v,live,_⟩ := Result.bind_ok value
+  have same : readLength #[some v] 0 = .ok size := (readLength_congr live).symm.trans value
   simp [Atom.value, agree.live live, same, Except.toOption]
 
 theorem Agrees.borrow (agree : Agrees env regs s) (value : readPlace s i ⟨false,[]⟩ = .ok owner) :

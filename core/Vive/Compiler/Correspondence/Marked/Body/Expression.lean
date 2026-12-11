@@ -4,9 +4,6 @@ import Vive.Compiler.Correspondence.Marked.Body.Arithmetic
 
 namespace Vive.Compiler.Correspondence.Marked.Body
 
-def truth (d : Datum) : Action Bool := do
-  test ⟨.eq, ← word d, .literal 1⟩
-
 def boolean (b : Bool) := Datum.atom (.literal (if b then 1 else 0))
 
 private def bits : String → Option Core.IR.Bin

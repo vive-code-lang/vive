@@ -48,7 +48,7 @@ private theorem write_permits (p : Config) (shape : p.slots = s.size) (d : Nat)
     have different : d ≠ p.span := by simpa using other
     have inBounds : d < s.size := by simpa [shape] using inside
     refine ⟨?_,?_,?_⟩
-    · simp [project, readLength, liveAt, Array.set!_eq_setIfInBounds, different]
+    · simp only [project, readLength_congr (liveAt_set_other different)]
     · intro j ne
       simp [project, readArg, liveAt, Array.set!_eq_setIfInBounds, Ne.symm ne]
     · simpa [project, readArg, liveAt, Array.set!_eq_setIfInBounds,

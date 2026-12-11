@@ -182,6 +182,24 @@ private def methodJson (entry : Entry) : JsonOutput.Value :=
     ("allocation_free", encode allocationFree),
     ("slots", encode (entry.args.map slotJson))]
 
+/-- Aliases share the optimized worker but keep their own receiver, symbol and
+    wrapper. Release the lowering after the final alias of each procedure. -/
+private def emitUnits (layout : Layout) (plans : List Entry) : Result (List (String × String) × Bool) := do
+  let last := Std.HashMap.ofList (plans.map fun e => (e.root.method.proc, e.raw))
+  let mut workers : Std.HashMap String Lowering := {}
+  let mut units := #[]
+  let mut frameRuntime := false
+  for e in plans do
+    let proc := e.root.method.proc
+    let l ← match workers[proc]? with
+      | some l => pure l
+      | none => Lowering.prepare e.root.program proc layout.namePrefix false (hostLayout := some layout)
+    workers := if last[proc]! == e.raw then workers.erase proc else workers.insert proc l
+    let code ← l.owningUnit e.raw (wrapper l e)
+    units := units.push (e.file, code)
+    frameRuntime := frameRuntime || l.frames.runtime
+  return (units.toList, frameRuntime)
+
 def bundle (p : Checked) (config : String) : Result (List (String × String)) := do
   let (owners, roots) ← select p config
   let types := owners.map (·.ty) ++ roots.flatMap (fun r => r.program.procs.flatMap (·.decl.slots.map (·.ty)))
@@ -196,11 +214,7 @@ def bundle (p : Checked) (config : String) : Result (List (String × String)) :=
       layout.hosts.find? fun (_, host) => generated host.dropSymbol
     if let some (_, host) := conflict then
       throw s!"host destructor '{host.dropSymbol}' conflicts with a generated owning API definition"
-  let units ← plans.mapM fun e => do
-    let l ← Lowering.prepare e.root.program e.root.method.proc layout.namePrefix false (hostLayout := some layout)
-    let code ← l.owningUnit e.raw (wrapper l e)
-    return ((e.file, code), l.frames.runtime)
-  let frameRuntime := units.any (·.2)
+  let (units, frameRuntime) ← emitUnits layout plans
   if let some (_, host) := layout.hosts.find? (fun (_, b) => HostABI.runtimeSymbol b.dropSymbol frameRuntime) then
     throw s!"host destructor '{host.dropSymbol}' is reserved by the native runtime"
   let runtime := if frameRuntime then [("frame-runtime.c", "#include \"runtime.c\"\n")] else []
@@ -227,6 +241,6 @@ def bundle (p : Checked) (config : String) : Result (List (String × String)) :=
   return [("own_layout.h", "#include \"vive_core.h\"\n#include <string.h>\n" ++ header ++ "\n"),
     ("own_drop.c", "#include \"own_layout.h\"\n" ++ String.intercalate "\n" dropBodies ++ "\n"),
     ("geometry.c", "#include \"own_layout.h\"\n#include <stdio.h>\nint main(void) {\n" ++ String.intercalate "\n" geometry ++ "\n  printf(\"@word %zu %zu\\n\", sizeof(uint64_t), _Alignof(uint64_t));\n  printf(\"@loan %zu %zu\\n\", sizeof(void *), _Alignof(void *));\n" ++ byteGeometry ++ "  return 0;\n}\n"),
-    ("manifest.json", manifest.pretty)] ++ units.map Prod.fst ++ runtime
+    ("manifest.json", manifest.pretty)] ++ units ++ runtime
 
 end Vive.Core.Native.HostOwning

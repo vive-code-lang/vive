@@ -28,32 +28,19 @@ private theorem call (ds : Mask) (q : CheckedProc) (i : Nat) :
       | _ => rfl
 
 private theorem mapped_edge (ds : Mask) (q : CheckedProc) (i : Nat) (ins : Instr) :
-    Parallel.Site.forbidden s (mapped ds q i ins,i) = Parallel.Site.forbidden s (ins,i) := by
+    Parallel.Site.forbidden s i (mapped ds q i ins) = Parallel.Site.forbidden s i ins := by
   unfold mapped; split
   · unfold suppress; split <;> rfl
   · rfl
 
-private theorem outside_iff : Parallel.outside q s ↔
-    ∃ ins i, q.code[i]? = some ins ∧ s.forbidden (ins,i) := by
-  unfold Parallel.outside
-  rw [List.any_eq_true]
-  constructor
-  · rintro ⟨⟨ins,i⟩,h,ok⟩
-    exact ⟨ins,i,by simpa using List.mk_mem_zipIdx_iff_getElem?.mp h,ok⟩
-  · rintro ⟨ins,i,h,ok⟩
-    exact ⟨(ins,i),List.mk_mem_zipIdx_iff_getElem?.mpr (by simpa using h),ok⟩
-
 private theorem outside (ds : Mask) (q : CheckedProc) (s : Parallel.Site) :
     Parallel.outside (ds.proc q) s = Parallel.outside q s := by
-  apply Bool.eq_iff_iff.mpr
-  rw [outside_iff,outside_iff]
-  constructor
-  · rintro ⟨_,i,h,ok⟩
-    rw [cell] at h
-    obtain ⟨ins,hit,rfl⟩ := Option.map_eq_some.mp h
-    exact ⟨ins,i,hit,(mapped_edge ds q i ins) ▸ ok⟩
-  · rintro ⟨ins,i,h,ok⟩
-    exact ⟨mapped ds q i ins,i,by rw [cell,h];rfl,by rw [mapped_edge]; exact ok⟩
+  apply Parallel.outside_congr
+  intro i
+  rw [cell]
+  cases q.code[i]? with
+  | none => rfl
+  | some ins => exact mapped_edge ds q i ins
 
 /-- Suppression preserves all edges and all calls. Unmodified
     launch instructions have the same checked parallel site. -/

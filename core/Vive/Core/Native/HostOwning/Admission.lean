@@ -144,19 +144,22 @@ private def admitSlot (p : Checked) (owners : Owners) (name : String)
         else if s.live then .controlInput else .controlOutput)
   return ⟨s, i, apiType, caller, ok, err⟩
 
-private def signature (p : Checked) (owners : Owners) (proc : String) : Result Signature := do
-  let lowered ← lowerKeys p proc
+private def signature (owners : Owners) (reader : RootReader) (proc : String) : Result Signature := do
+  let (lowered, named) ← reader.select proc
   let faulty ← lowered.faultingProcs
   if faulty.contains proc then
     throw s!"{proc}: reachable post-lowering Fault path (including callees); owning export refused"
   for f in lowered.procs do
     if f.decl.nativeLeaf.isSome then
-      throw s!"{proc}: reachable foreign leaf '{f.decl.name}' is outside first owning profile"
+      let leaf := ((InstanceNames.originals named).get f.decl.name).spelling
+      throw s!"{proc}: reachable foreign leaf '{leaf}' is outside first owning profile"
   let d := (← lowered.procedure proc).decl
   unless !d.isPrivate && d.params.isEmpty do throw "owning entry must be public and concrete"
   let args ← d.withExitMasks d.args.length fun ok err =>
-    d.args.mapIdxM fun i s => admitSlot p owners d.name s i (ok s.name) (err s.name)
-  return ⟨lowered,args⟩
+    d.args.mapIdxM fun i s => admitSlot lowered owners d.name s i (ok s.name) (err s.name)
+  -- Selection resolved every call. Unbound source methods outside the closure
+  -- must not count as faulty workers when preparing the owning unit.
+  return ⟨{lowered with methods := []},args⟩
 
 private def Signature.bind (sig : Signature) (owner : Owner) (method : Method) : Result Root := do
   let args := sig.args
@@ -178,9 +181,10 @@ private def Signature.bind (sig : Signature) (owner : Owner) (method : Method) :
     share key lowering and slot checks but select their receivers separately. -/
 def select (p : Checked) (config : String) : Result (List Owner × List Root) := do
   let (owners, methods) ← parseConfig p config
-  return (owners.ordered.toList, ← resolve owners methods {} #[])
+  let reader : RootReader := if methods.length > 1 then p.rootReader else ⟨p.reachableNamed⟩
+  return (owners.ordered.toList, ← resolve owners reader methods {} #[])
 where
-  resolve (owners : Owners) : List Method → Std.HashMap String Signature → Array Root → Result (List Root)
+  resolve (owners : Owners) (reader : RootReader) : List Method → Std.HashMap String Signature → Array Root → Result (List Root)
     | [], _, roots => pure roots.toList
     | method :: rest, known, roots => do
       let some owner := owners.byName[method.owner]? | throw "unknown API owner"
@@ -188,9 +192,9 @@ where
       let (sig,known) ← match known[method.proc]? with
         | some sig => pure (sig,known)
         | none => do
-          let sig ← signature p owners method.proc
+          let sig ← signature owners reader method.proc
           pure (sig,known.insert method.proc sig)
       let root ← sig.bind owner method
-      resolve owners rest known (roots.push root)
+      resolve owners reader rest known (roots.push root)
 
 end Vive.Core.Native.HostOwning

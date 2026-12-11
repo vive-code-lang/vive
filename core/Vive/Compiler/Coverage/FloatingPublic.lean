@@ -73,7 +73,8 @@ private def formula (a : Artifact graph root action) : List String × List Strin
 private def describe (a : Artifact graph root action) : Value :=
   let w := a.call.image
   let ops := (w.primitives.map C.Floating.Primitive.spelling).eraseDups
-  let forward := decide w.Forward
+  let budget := w.budget?
+  let forward := budget.isSome
   let strict := a.call.adapter.strict
   let common := !a.path.isDirect && !a.call.image.singleResult && a.common?.isSome
   let (more, claims) := postconditions a
@@ -88,7 +89,8 @@ private def describe (a : Artifact graph root action) : Value :=
     if strict then "A failed IEEE control preflight returns before invoking the worker"
       else "The bit operations agree with the reference on any numerical host"] ++
     (if a.stable then ["Each admitted host return agrees with a permitted source execution, including any quiet arithmetic NaN"] else []) ++
-    (if a.stable && forward then [s!"Every legal invocation terminates within {w.budget} labeled worker steps, including calls and returns"] else []) ++ claims ++ details ++
+    (if a.stable then budget.toList.map fun steps =>
+      s!"Every legal invocation terminates within {steps.val} labeled worker steps, including calls and returns" else []) ++ claims ++ details ++
     (if common then ["The selected and optimized formulas have identical sets of permitted result bits and statuses"] else [])
   let assumptions := [
     "The arguments have their declared types, and the destination is a writable object of the declared carrier type",

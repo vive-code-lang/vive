@@ -32,9 +32,6 @@ structure Valid (start s : Slots) (env : Env) : Prop where
 
 variable {start s t : Slots} {env next : Env} {term : Word}
 
-private theorem length_frame (same : s[i]? = t[i]?) : readLength s i = readLength t i := by
-  simp [readLength,liveAt,same]
-
 theorem Valid.arg (valid : Valid start s env) (known : env.arg a = some term) :
     (readArg s a).toOption = term.eval start := by
   cases a with
@@ -135,7 +132,7 @@ theorem advance_run (valid : Valid start s env) (accepted : advance? env op obse
     by_cases orig : env.original view = true
     · simp [orig] at known
       subst term
-      have measured : readLength start view = .ok n := (length_frame (valid.original orig)).symm.trans read
+      have measured : readLength start view = .ok n := (readLength_frame (valid.original orig)).symm.trans read
       simp [Word.eval,measured,Except.toOption]
     · simp [orig] at known
   case cmp cmp a b =>

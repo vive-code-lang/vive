@@ -45,7 +45,8 @@ private def optimized (chain : RenderedFloating.Chain graph l root) : Value :=
   counted body [("blocks", encode image.body.pcs.length), ("primitives", encode names), ("optimized", encode true)]
 
 private def mixed (graph : Checked) (l : Native.Lowering) (root : String) (required : Bool)
-    (product : Result (Rendered.Emitted l)) : Option Value :=
+    (workers : Thunk (Result (RenderedFloating.Workers l))) : Option Value :=
+  let product := workers.get
   match RenderedFloating.Group.inspect graph l root product with
   | .error why =>
     match RenderedFloating.inspect graph l root product with
@@ -54,16 +55,16 @@ private def mixed (graph : Checked) (l : Native.Lowering) (root : String) (requi
   | .ok issued =>
     let image := issued.image
     let names := (image.primitives.map C.Floating.Primitive.spelling).eraseDups
-    let forward := decide image.Forward
+    let budget := image.budget?
     let exact := image.singleResult
     let primary := if names.isEmpty then "issued_bits" else if exact then "issued_unique" else "issued_required"
     let relation := [primary, "Paired.of_native", "Agreement.defined"] ++
-      (if exact then ["Paired.of_return"] else []) ++ (if forward then ["Paired.terminates"] else [])
+      (if exact then ["Paired.of_return"] else []) ++ (if budget.isSome then ["Paired.terminates"] else [])
     let claims := ["The emitted C call group agrees on every finite prefix with a permitted execution of the selected typed Core workers",
       "Each C control label identifies its corresponding Core instruction, and every initialized numeric slot agrees",
       "Each modeled return has the same status and declared output types"] ++
       (if exact then ["The numerical result is unique. Completed runs match the deterministic reference in both directions"] else []) ++
-      (if forward then [s!"Every argument tuple returns within {image.budget} steps, including nested calls and returns"] else [])
+      (if let some steps := budget then [s!"Every argument tuple returns within {steps.val} steps, including nested calls and returns"] else [])
     let (laws, results) := if exact then resultFacts image.proc else ([], [])
     let body := proved (relation.map ("ViveProofs.Renderer.Floating.Group." ++ ·) ++ laws) (claims ++ results)
       (assumptions names ++ ["Integer expressions use the scalar C model and specified word helpers"])
@@ -76,10 +77,11 @@ def renderedFloating? (graph : Checked) (l : Native.Lowering) (root : String)
   let q ← graph.findProc? root
   guard (RenderedFloating.Group.usesFloating graph q)
   let product := worker.get
-  if let some report := mixedServices? graph l root product then return report
+  let workers := Thunk.mk fun _ => RenderedFloating.Workers.read l product
+  if let some report := mixedServices? graph l root workers then return report
   let direct := RenderedFloating.Group.hasSlots q
   if !direct || (Reference.FloatingSequence.certify graph.records q).isNone then
-    return ← mixed graph l root direct product
+    return ← mixed graph l root direct workers
   match Native.FloatingC.inspect graph l root product with
   | .error why => return unsupported graph root none why
   | .ok checked =>

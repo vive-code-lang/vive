@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ReferenceFacts
 import Vive.Core.Reference.Library.Adapter.State
 import Vive.C.Objects.Managed.Symbolic.Bounds
 
@@ -64,7 +65,7 @@ def observe (s : Template) (i : Nat) (op : Slots → Result α) (at_ : ReadThrou
   | .ok x => some ⟨x,fun e => (at_ _ _ ((eqn e).trans (eqn rep).symm)).trans h⟩
 
 def length (s : Template) (i : Nat) :=
-  observe s i (fun xs => readLength xs i) (by intro s t h; simp only [readLength, *])
+  observe s i (fun xs => readLength xs i) (fun _ _ h => readLength_congr h)
 
 def buffer (s : Template) (i : Nat) :=
   observe s i (fun xs => readBuffer xs i) (by intro s t h; simp only [readBuffer, *])

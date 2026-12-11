@@ -14,7 +14,23 @@ open Reference
 def extent (s : Slots) (i : Nat) := (readLength s i).toOption.getD UInt64.size
 
 private theorem extent_eq (same : t[i]? = s[i]?) : extent t i = extent s i := by
-  simp [extent,readLength,liveAt,same]
+  simp only [extent,readLength_frame same]
+
+private theorem byte_extent (view : liveAt s i = .ok (.byteView bytes)) : extent s i = bytes.length := by
+  unfold extent readLength
+  rw [view]
+  rfl
+
+private theorem byte_window (s : Slots) (i : Nat) (bytes : ByteView) (fit : bytes.length ≤ UInt64.size) :
+    bytes.length ≤ extent (s.set! i (some (.byteView bytes))) i := by
+  by_cases inside : i < s.size
+  · rw [byte_extent (liveAt_set_self inside _)]
+    exact Nat.le_refl _
+  · have vacant : (s.set! i (some (.byteView bytes)))[i]? = none := by
+      simp [Array.set!_eq_setIfInBounds,inside]
+    unfold extent readLength liveAt
+    rw [vacant]
+    exact fit
 
 open Analysis.Difference (Value Values rename_sound)
 
@@ -81,10 +97,8 @@ private theorem operation_valid (names : Names) (old : Values) (ran : runOp poli
     · simp only [ByteView.window,if_neg outside] at raw
       cases raw
       let child : ByteView := {parent with start := if n.toNat == 0 then parent.start else parent.start + start.toNat, length := n.toNat}
-      have length : n.toNat ≤ extent (s.set! d (some (.byteView child))) d := by
-        by_cases inside : d < s.size
-        · simp [extent,readLength,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside,child,Except.toOption,bind,Except.bind,pure,Except.pure]
-        · simpa [extent,readLength,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self,inside,Except.toOption,bind,Except.bind,pure,Except.pure] using Nat.le_of_lt (UInt64.toNat_lt n)
+      have length : n.toNat ≤ extent (s.set! d (some (.byteView child))) d :=
+        byte_window s d child (Nat.le_of_lt (UInt64.toNat_lt n))
       cases count with
       | lit k =>
         change Except.ok k = _ at read
@@ -276,10 +290,10 @@ theorem Plan.byte_fits {layout : ByteLayout} (plan : Plan proc) (reach : Reachab
   cases index with
   | lit k =>
     cases read
-    simpa [values,extent,readLength,view,Except.toOption,bind,Except.bind,pure,Except.pure] using
+    simpa [values,byte_extent view] using
       plan.gap_sound trace (show plan.proveGap pc (.extent owner) .zero (v.toNat + layout.bytes) = true from admit)
   | reg i =>
-    simpa [values,Range.seen read,extent,readLength,view,Except.toOption,bind,Except.bind,pure,Except.pure] using
+    simpa [values,Range.seen read,byte_extent view] using
       plan.gap_sound trace (show plan.proveGap pc (.extent owner) (.word i) layout.bytes = true from admit)
 
 theorem Plan.octet_fits {layout : ByteLayout} (plan : Plan proc) (reach : Reachable prog policy root args initial proc pc s)
@@ -287,23 +301,14 @@ theorem Plan.octet_fits {layout : ByteLayout} (plan : Plan proc) (reach : Reacha
     (view : liveAt s owner = .ok (.slice cells first stop)) (read : readArg s (.reg index) = .ok v) :
     v.toNat + layout.bytes ≤ stop - first := by
   obtain ⟨_,trace⟩ := reach.history
-  simpa [values,Range.seen read,extent,readLength,view,Except.toOption,bind,Except.bind,pure,Except.pure]
-    using plan.gap_sound trace admit
+  simpa [values,Range.seen read,extent,readLength_of_slice view,Except.toOption] using
+    plan.gap_sound trace admit
 
 theorem Plan.words_fit (plan : Plan proc) (trace : History prog policy proc start pc s)
     (admit : plan.proveGap pc (.extent owner) (.word index) 1 = true)
     (words : readWords s owner = .ok xs) (read : readArg s (.reg index) = .ok v) : v.toNat < xs.size := by
-  have bound := plan.gap_sound trace admit
-  have length : extent s owner = xs.size := by
-    cases found : liveAt s owner with
-    | error => simp [readWords,found,bind,Except.bind] at words
-    | ok value =>
-      cases value <;> simp [extent,readLength,readWords,found,bind,Except.bind,pure,Except.pure,Except.toOption] at words ⊢
-      all_goals try (subst xs; simp [Array.toSubarray,Subarray.size])
-      case reference r =>
-        cases r <;> simp [bind,Except.bind,pure,Except.pure] at words ⊢
-        subst xs; simp [Array.toSubarray,Subarray.size]
-  simpa [values,Range.seen read,length] using bound
+  simpa [values,Range.seen read,extent,readLength_of_readWords words,Except.toOption] using
+    plan.gap_sound trace admit
 
 theorem Plan.reference_load {layout : ByteLayout} (p : Plan proc)
     (reach : Reachable prog policy root args initial proc pc s)

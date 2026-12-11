@@ -122,7 +122,7 @@ private theorem advance (auth : ActiveGrants p cfg w a)
     simpa only [Scheduler.active,hit site] using safe
   | choice =>
     apply ordinary
-    rw [Scheduler.active,hit site]; rfl
+    simp only [Scheduler.active,hit site]; rfl
   | primitive plain ran => exact ordinary (primitive site plain ran)
 
 theorem select (auth : ActiveGrants p cfg w a)

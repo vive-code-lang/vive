@@ -25,9 +25,9 @@ private def compareWorkers (c : Product p trusted opts) (model : Backend) (sched
     (w : Wrapper.Image c.unit c.workers model.observe) (answers : Responses c.graph)
     (alone : Certificate c (soloAt schedule.granularity) model → α)
     (joined : Certificate c (orderAt schedule.granularity id) model → α) : Result α := do
-  if let .ok solo := compare c (soloAt schedule.granularity) model w answers soloStationary then
+  if let .ok solo := compare c (soloAt schedule.granularity) model w answers soloReader then
     return alone solo
-  let checked ← compare c (orderAt schedule.granularity id) model w answers sessionStationary
+  let checked ← compare c (orderAt schedule.granularity id) model w answers sessionReader
   return joined checked
 
 private def successfulStarts (answers : Responses c.graph) (checked : Certificate c (orderAt schedule.granularity id) model) : Orders c model schedule :=

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Collection
 import Vive.Compiler.Correspondence.Framed.IndexedSyntax
 import Vive.Compiler.Correspondence.Framed.Windows.Read
 import Vive.Compiler.Correspondence.Phases
@@ -35,18 +36,14 @@ abbrev Prepared (store : Store) (p : Frame.Order.Program) (q : CheckedProc) (a :
     Capture.operand p.script store.item = .ok (.reg a.item) ∧
     a.phases.Valid p ∧ ∀ i ∈ a.indices, i.Valid p q a.rhs.ready
 
-def resolve (s : Frame.Script) : (rows : List (Coordinate × List String)) →
-    Result {xs : List Index // xs.map Index.syntax = rows ∧ ∀ x ∈ xs, x.coordinate.Known s x.value}
-  | [] => .ok ⟨[],rfl,by simp⟩
-  | (coord,fields)::rows => do
+def resolve (s : Frame.Script) (rows : List (Coordinate × List String)) :
+    Result {xs : List Index // xs.map Index.syntax = rows ∧ ∀ x ∈ xs, x.coordinate.Known s x.value} :=
+  Certification.collect (xs := rows) fun (coord,fields) =>
     match h : coord.resolve s with
-    | .error e => throw e
+    | .error e => .error e
     | .ok value =>
-      if source : coord.direct?.all (· == coord.value) then
-        let x := Index.mk coord fields value
-        let more ← resolve s rows
-        return ⟨x::more.val, by simp [Index.syntax,x,more.property.1], List.forall_mem_cons.mpr ⟨⟨h,source⟩,more.property.2⟩⟩
-      else throw "an index has a different lexical value"
+      if source : coord.direct?.all (· == coord.value) then .ok ⟨⟨coord,fields,value⟩,rfl,h,source⟩
+      else .error "an index has a different lexical value"
 
 def prepare (store : Store) (checks : Frame.Lifetime.Checks p q) :
     Result {a // Prepared store p q a} := do

@@ -39,8 +39,9 @@ theorem frame_data (site : a.frame.proc.code[a.frame.pc]? = some (.step op yes n
     clear ran move
     cases op <;> try contradiction
     all_goals dsimp only [Scheduler.allocation?,bind,Except.bind,pure,Except.pure] at done
-    all_goals repeat' first
-      | solve | cases done; exact .applied raw (by simp)
-      | split at done <;> rename_i eq <;> try cases eq <;> try contradiction
+    case' reserve i _ =>
+      cases owner : a.frame.proc.decl.slots[i]!.ty == Ty.owner <;>
+        simp only [owner,Bool.false_eq_true,↓reduceIte] at done
+    all_goals cases done; exact .applied raw (by simp <;> split <;> simp)
 
 end Vive.Core.Reference.Interleaving

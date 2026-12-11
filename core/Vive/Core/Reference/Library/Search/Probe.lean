@@ -26,7 +26,7 @@ private theorem size_ok (h : readLength s i = .ok n) : extent s i = n.toUInt64 :
   simp [read,write,readArg,liveAt,Array.set!_eq_setIfInBounds,h]
 
 @[simp] theorem same (s : Slots) (h : i ≠ j) : extent (write s i w) j = extent s j := by
-  simp [extent,write,readLength,liveAt,Array.set!_eq_setIfInBounds,h]
+  simp only [extent,write,readLength_congr (liveAt_set_other h)]
 
 def effect (s t : Slots) (dst y n : Nat) : Op → Prop
   | .set k a => dst = y ∧ t = write s k (read s a)
