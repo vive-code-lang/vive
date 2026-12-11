@@ -32,6 +32,11 @@ def target (name : String) (callee : CheckedProc) : Target :=
   | some (.external symbol) => .external symbol
   | _ => .procedure name
 
+@[inline] def Target.providedBy (dst : Target) (q : CheckedProc) : Bool :=
+  match dst, q.decl.nativeLeaf with
+  | .external wanted, some (.external symbol) => symbol == wanted
+  | _, _ => false
+
 structure Condition where
   test : IR.Cmp
   lhs : Adapter.Number Scalar
