@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Frontend
 import Vive.Compiler.Correspondence.Selection
+import Vive.Core.Check.Arguments
 
 namespace Vive.Compiler.Correspondence
 open Core
