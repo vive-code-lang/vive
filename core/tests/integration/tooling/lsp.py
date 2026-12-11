@@ -59,7 +59,8 @@ def session(work):
             "textDocument": doc(name), "position": at(line, col), **kw
         }, id))
 
-    middle = (work / "middle.vive").read_text().replace("return ", "/* 🍋 */ return ")
+    middle = (work / "middle.vive").read_text().replace("module middle;", "module middle; /* α 🌿 */")
+    middle = middle.replace("return ", "/* 🍋 */ return ")
     col = utf16("  /* 🍋 */ return a.")
     open_file("middle", middle)
     open_file("entry")

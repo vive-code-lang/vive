@@ -94,7 +94,7 @@ def Server.notify (s : Server) (out : IO.FS.Stream) (method : String) (params : 
     let path := f.index.doc.path
     let map := Document.applyChanges arg.contentChanges f.index.doc.map
     let version := arg.textDocument.version?.getD f.version
-    let f := {f with version, index := {doc := Document.parse path map.source}}
+    let f := {f with version, index := {doc := Document.ofMap path map}}
     ({s with docs := s.docs.insert path f} : Server).refresh out (some path)
   | "textDocument/didClose" =>
     let arg : Lean.Lsp.DidCloseTextDocumentParams ← IO.ofExcept (fromJson? params)
@@ -175,7 +175,7 @@ def Server.bodyEdit (s : Server) (params : Json) : IO Json := do
   let map := Document.applyChange doc.map (.rangeChange range text)
   let files := s.texts.insert doc.path map.source
   let project ← s.project.mapM (·.refresh files (some doc.path))
-  let updated ← validate (Document.parse doc.path map.source) files {s with project}
+  let updated ← validate (Document.ofMap doc.path map) files {s with project}
   if let some e := updated.error then throw (IO.userError e)
   let edit : Lean.Lsp.TextEdit := {range,newText := text}
   let change := Json.mkObj [("textDocument",toJson arg),("edits",toJson #[edit])]

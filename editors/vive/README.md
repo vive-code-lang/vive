@@ -120,6 +120,8 @@ Use `--fill` to try an expression of your own. While a hole remains, the checker
 
 Each Vive request takes a `textDocument` with the open file's `uri` and current `version`. A stale version returns an error. Positions and ranges follow LSP's zero-based lines and UTF-16 character offsets. The server evaluates proposals against the open buffers, and the client decides when to apply returned edits.
 
+Count UTF-16 units from the start of the line. For example, `🍋` occupies two units. The [package edit command](../../surface/EDITING.md#try-shorter-spellings-in-a-package) counts Unicode scalars from the start of the file, so the same character advances its offset by one.
+
 | Request | Additional parameters | Result |
 | --- | --- | --- |
 | `vive/holes` | Optional `fills` object mapping names to replacement strings | The same hole report as the CLI, with proposed edits and ranges relative to the original buffer. Standard completion checks the same draft and computes suggestions only for the marker at the cursor. |
