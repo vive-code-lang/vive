@@ -7,7 +7,6 @@ import ViveProofs.CoreSyntax.Header.Names
     of named arms therefore recovers the identical ordered arms. -/
 namespace ViveProofs.CoreSyntax.Ebnf.StorageCall
 open Vive.Core (Proc Record Line Result)
-open Vive.Core.Syntax.Variants (alternatives matchValue)
 open Vive.Source (splitClause)
 open Header (Split splitClause_iff)
 open Physical.Nominal (Sections sections_iff)

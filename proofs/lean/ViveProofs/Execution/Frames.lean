@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Core.Reference.FrameOccupancy.Composition.Sound
 
 /-!
 # Frames and loan origins during calls (VC-002, VC-004, VC-005)

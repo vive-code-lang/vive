@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Motion.Linear
-import Vive.Core.Optimize.Loops.Motion
+import Vive.Core.Optimize.Loops.IterationProof
 import ViveProofs.Renderer.Motion.Facts
 
 /-! Interpret a private affine equation over the two physical word

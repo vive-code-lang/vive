@@ -122,7 +122,7 @@ In the typed CPU profile, this rule supersedes graph-wide exclusions, caller cou
 ```vive
 frame module digits;
 
-proc split(val x:word, low?:word, high?:word) ok(=, low, high) err(=, low) {
+proc split(val x:word, low? high?:word) ok(=, low, high) err(=, low) {
   if x == 0 {
     return err(low = 7);
   }
@@ -130,11 +130,15 @@ proc split(val x:word, low?:word, high?:word) ok(=, low, high) err(=, low) {
 }
 ```
 
-Here `val x:word` passes a word by value. The question marks declare `low` and `high` vacant on entry. Each exit lists the live places its caller will observe. The `=` includes the live entry places. For input zero, this procedure takes the failure continuation with `low` initialized to 7 and `high` still vacant. Word assignments on an exit evaluate their right-hand sides before writing any destinations. A procedure that has already initialized its outputs can finish with `return ok;` or `return err;`. Core checks the resulting places against that exit even when a branch or call has changed their state. [VC-003](#vc-003)
+Here `val x:word` passes a word by value. `low? high?:word` declares two vacant words. Within a group, the type and any leading `val` apply to each name. A vacancy marker applies only to the name it follows. Separate groups with commas. Each exit lists the live places its caller will observe. The `=` includes the live entry places. For input zero, this procedure takes the failure continuation with `low` initialized to 7 and `high` still vacant. Word assignments on an exit evaluate their right-hand sides before writing any destinations. A procedure that has already initialized its outputs can finish with `return ok;` or `return err;`. Core checks the resulting places against that exit even when a branch or call has changed their state. [VC-003](#vc-003)
 
 A procedure can declare a type parameter, use it in the physical layout, and call another procedure with an explicit type argument. An invocation such as `invoke take_payload<word>(box, item) else clean;` binds the caller's places to the target's frame. Core checks the instantiated types, transfer of the owning `box`, and which places are live at `clean`. It also checks operation calls such as `ref.local(key, item);` and `drop(key);` against the ordinary loan and release rules. Use explicit place operations for moves, borrows and resource construction. Scalar expression assignment computes a value. [VC-004](#vc-004) · [VC-005](#vc-005) · [Worked generic owner and split-exit example](../../core/tests/integration/source_forms/frame_places.vive)
 
 Ordinary value modules may include a physical `proc` with live word or view inputs and one fresh word on success. It uses the ordinary expression call convention. Use a logical `fn` or a frame module for other physical signatures. A frame module may import another physical file, including a file containing ordinary Surface source. A package can bind a frame module's definitions to its shared logical interface and checks the physical entry and exit sets against that interface.
+
+The public `api` of a physical module includes the frame of each public
+`proc` and `method`. A method's declared inputs and both exits contribute
+to the module fingerprint. Typed groups expand to individual slots.
 
 Physical declarations use Core's existing carrier types, ownership and requirement inference. Word expressions and structured control in a physical body lower to ordinary Core operations. The declared frame can carry several borrowed inputs, multiple results, or no value result. The caller still has to satisfy Core's aliasing, liveness and capability rules at each operation. Target-specific instructions and foreign calls retain their existing provider, target and trust boundaries. [VC-001](#vc-001) · [VC-006](#vc-006) · [VC-013](#vc-013)
 
@@ -164,7 +168,9 @@ that omit it when those callers are rebuilt.
 
 A private logical procedure can start with `private` and its name. For instance, `private identity n => n` declares the same procedure as `private fn identity n => n`. Use the explicit `fn` if the name starts with a declaration keyword such as `table`, or with a quoted token. The same rule applies in braced modules.
 
-A logical procedure can publish one value without giving its destination a name. `fn identity n => n` uses the module’s `places:` default as the result type. An indented body can follow `=>` on the next line. A colon after parenthesized inputs specifies the result type, as in `fn identity(n:word): word` or `fn empty(): Row`. The form `-> :Type` also works with bare inputs. Both typed forms accept an indented body or an expression introduced by `=`. An unannotated `-> Row` always names a place, even if `Row` is a visible type. An explicit refusal clause can follow the result type. An expression call receives the value normally. A frame call supplies its destination by position, as in `if try identity(.., answer)`. The destination is vacant on entry and becomes live on success.
+A logical procedure can return one anonymous value. Write `fn identity n:word -> word = n`, or use `fn identity n => n` when `places: word` supplies the type. An indented body can follow either header. An explicit refusal clause can follow a written result type. An expression call receives the value. A frame call supplies its destination by position, as in `if try identity(.., answer)`. That destination is vacant on entry and live only on success.
+
+For a single bare name after `->`, a parameter or named place default takes precedence. Otherwise a builtin type such as `word` or a name starting with an uppercase letter such as `Row` denotes an anonymous result type. Other bare names denote output places. A compound type such as `Box<T>`, `u8[]` or `&Row@src` is anonymous. A list of outputs always names places. Write `-> :Type` or, after parenthesized inputs, `): Type` to force a type, including a lowercase alias. Write `-> bytes:word` to keep an output named `bytes` whose type is `word`. These distinctions apply before nominal type resolution. [Pixel encoder](../../core/examples/byte_pixels.vive)
 
 With several named results, the last outermost line may supply the
 values in order. A comma after the first expression begins a tuple.
@@ -1246,7 +1252,7 @@ base count` expands as `struct Span tag:u8 base count:word`. An explicit
 annotation supplies the type of its whole group. Named defaults in
 `signature:` and `places name:T` apply to procedures only.
 
-A place record can share an explicit type across consecutive fields. In `record Address repr C base count next:word tag:u8`, the first three fields are words in the order written. The same form works in resource declarations. It uses no place defaults and preserves constructor arguments and native layout. In a braced frame declaration, write `base count next:word;` as one group. Every semicolon ends a typed group. Leading `read` and `order` markers apply to every field in that group. A readable field of an imported private type is also readable through an indexed element. Such a projection preserves the declared type arguments and grants no right to write, construct or unpack the record. After the first bare field name, a marker or layout keyword such as `read` or `paired` names another field in the group. At the start of a group, annotate such a field directly. A field named `derive` always needs its own annotation. Value records and variant payloads keep their existing syntax. [Core field names and grouping](../../core/spec/SPEC.md#records-and-recursive-storage)
+A place record can share an explicit type across consecutive fields. In `record Address repr C base count next:word tag:u8`, the first three fields are words in the order written. The same form works in resource declarations. It uses no place defaults and preserves constructor arguments and native layout. In a braced frame declaration, write `base count next:word;` as one group. Every semicolon ends a typed group. Leading `read` and `order` markers apply to every field in that group. A readable field of an imported private type is also readable through an indexed element. Such a projection preserves the declared type arguments and grants no right to write, construct or unpack the record. After the first bare field name, a marker or layout keyword such as `read` or `paired` names another field in the group. At the start of a group, annotate such a field directly. A field named `derive` always needs its own annotation. [Core field names and grouping](../../core/spec/SPEC.md#records-and-recursive-storage)
 
 In an indented logical `struct` or its single-line form, `..Fields:u8` declares a group of byte fields at that position. Name an earlier or imported static table or code family and supply the type. The labels come from the first table column or the family’s member names, in declaration order. The collection must be unambiguous and each label must be a valid field name. Ordinary field markers, scope and uniqueness rules apply. Reordering the labels changes both the positional constructor and the native layout. [Pixel encoder](../../core/examples/byte_pixels.vive)
 
@@ -1386,6 +1392,8 @@ and occupancy rules apply on each exit.
 A storage place exposes its element count as `.len`. Growable buffers and sparse slots also expose `.capacity` in elements. The receiver's checked type chooses the operation. A type alias such as `type Backing<T> = slots<T>` therefore has both properties. A record with fields named `len` or `capacity` reads its declared fields. After moving `b.left.spare`, the disjoint fields `b.left.len` and `b.left.capacity` remain available. A mutable slice child reports its own window length. The same property expression applies to a borrowed buffer or sparse store and to a store opened from a record. A nested selection such as `drain.entries.cells.len` measures the resident store. An expression such as `&entry.state.key` borrows the original key. Inside `with edit`, a nested path starts at the opened field. Core checks visibility and loan origin for the entire path.
 
 `pack(tree, ..)` and `unpack(tree, ..)` use the record's field names as the local places in declaration order. Explicit operands before and after the range supply their corresponding places. When unpacking a local record or an open record from a direct import, a fresh destination acquires its field’s type. A provider can export an alias of an open record declared earlier in that provider. An existing destination retains its place, including a declared borrow origin.
+
+A named variant payload can share a type within a case. In `variant Offset<T> = Reset | Shift first last:T`, the two `Shift` fields have type `T`. The type never crosses a case boundary. A braced declaration uses `Shift(first last:T)`. Each comma ends a group. A type on its own still names one anonymous field by its position after expansion. For example, `Shift(first last:T, word)` names `first`, `last` and `field2` in order. The fields retain the same types, permissions and positions as when each is annotated separately. [Constructor and match example](../../core/tests/integration/typed_modules/offsets.vive)
 
 A record or variant constructor expression uses the same field order. With `Sample(17, .., 2)`, the explicit operands supply the first and last fields. The compiler looks up each intervening field by name in the current scope. In `Sample(17, ..row, 2)`, those field names come from the receiving `Sample` and their values come from `row`. Write a scalar literal after the dots, as in `Sample(17, ..0, 2)`, to supply that literal to each intervening field. A constructor takes at most one range. The expanded operands keep their ordinary types, evaluation order and copy requirements. Write `move` explicitly for a field that transfers ownership. A literal range cannot repeat a call or other computation.
 
@@ -2746,7 +2754,8 @@ frame-declaration = braced-declaration | [ "private" | "policy" ], ( frame-proce
 frame-import = "import", ( STRING | frame-word ), [ "as", CORE-NAME ], ";" ;
 frame-procedure = "proc", frame-word, [ "cold" ], "(", [ frame-formal, { ",", frame-formal } ], ")",
                   "ok", frame-arguments, "err", frame-arguments, frame-block ;
-frame-formal = [ "val" ], frame-word ;
+frame-formal = [ "val" ], ( frame-word | frame-slot, { frame-slot }, ":", frame-word ) ;
+frame-slot = CORE-NAME, [ "?" ] ;
 frame-directive = frame-word, frame-arguments, ( ";" | "{", { frame-word, frame-arguments, ";" }, "}" )
                 | "codes", frame-arguments, "{", { ( frame-word | "(", code-name, { code-name }, ")" ), frame-arguments, ";" }, "}" ;
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
@@ -2816,8 +2825,13 @@ parenthesized-inputs = "(", ( [ named-input, { ",", named-input }, [ ",", input-
 procedure-inputs = parenthesized-inputs | named-input, { [ "," ], named-input } ;
 grouped-signature = procedure-inputs, [ logical-exits ]
                   | parenthesized-inputs, ":", frame-word, [ logical-refusal ] ;
-logical-exits = "->", ( ":", frame-word | named-outputs ), [ logical-refusal ]
+(* A single bare name denotes a declared place first, then a builtin
+   or capitalized type, otherwise a named output. A leading colon forces a type. *)
+logical-exits = "->", ( logical-result-type | named-outputs ), [ logical-refusal ]
               | logical-refusal ;
+logical-result-type = ":", frame-word
+                    | [ "&" ], ( place-path | family-name ), [ frame-type-arguments ],
+                      { "[", [ dimension ], "]" }, [ "@", place-path, { "|", place-path } ] ;
 named-outputs = logical-output, { [ "," ], logical-output }
               | required-output, { required-output }, logical-output, "=", signed-integer ;
 required-output = logical-output, "," | output-names, ":", plain-frame-word ;
@@ -3037,7 +3051,9 @@ packed-field = CORE-NAME, ":", CORE-NAME, [ "[", INT, "]" ] ;
 struct-field = record-field | field-prefix, "..", CORE-NAME, ":", place-type, [ field-initializer ]
              | default-fields, field-initializer ;
 struct-fields = struct-field, { struct-field }, [ default-fields ] | default-fields ;
-place-case = CORE-NAME, [ "(", place-field, { ",", place-field }, ")" ] ;
+payload-fields = { CORE-NAME }, place-field ;
+payload-item = payload-fields | place-type ;
+place-case = CORE-NAME, [ "(", payload-item, { ",", payload-item }, ")" ] ;
 logical-type-decl = indented-interface | indented-impl | indented-dynamic | indented-variant | [ "private" ], [ "mobile" ], record-header,
                     ( { record-field }, [ permissions ], NEWLINE
                     | NEWLINE, INDENT, { record-field, { record-field }, NEWLINE },
@@ -3113,7 +3129,7 @@ dynamic-cases = place-field, { ( "," | ";" ), place-field } ;
 indented-dynamic = [ "private" ], dynamic-header, NEWLINE,
                    [ INDENT, dynamic-cases, { NEWLINE, dynamic-cases }, [ "," | ";" ], NEWLINE, DEDENT ] ;
 indented-variant = [ "private" | "sealed" ], "variant", place-name, [ anchor ], "=",
-                   CORE-NAME, { place-field }, { "|", CORE-NAME, { place-field } }, [ permissions ], NEWLINE ;
+                   CORE-NAME, { payload-fields }, { "|", CORE-NAME, { payload-fields } }, [ permissions ], NEWLINE ;
 ```
 <!-- grammar:end -->
 
@@ -7473,7 +7489,7 @@ The [release checks](../../docs/spec/CPU.md#release-checks) run these clients. T
 | [bfloat16](../../core/tests/integration/bfloat16/check.py) | [VC-001](#vc-001) |
 | [packed-words](../../core/tests/integration/typed_lanes/check.py) | [VC-001](#vc-001), [VC-015](#vc-015), [VC-016](#vc-016) |
 | [octet-loans](../../core/std/tests/byte_buffer/check.py) | [VC-004](#vc-004), [VC-005](#vc-005), [VC-006](#vc-006) |
-| [typed-modules](../../core/tests/integration/typed_modules/check.py) | [VC-004](#vc-004), [VC-005](#vc-005), [VC-007](#vc-007), [VC-012](#vc-012) |
+| [typed-modules](../../core/tests/integration/typed_modules/check.py) | [VC-003](#vc-003), [VC-004](#vc-004), [VC-005](#vc-005), [VC-007](#vc-007), [VC-012](#vc-012) |
 | [typed-packages](../../core/tests/integration/typed_modules/packages.py) | [VC-003](#vc-003), [VC-005](#vc-005), [VC-012](#vc-012), [VC-015](#vc-015) |
 | [open-interfaces](../../core/tests/integration/open_interface/check.py) | [VC-005](#vc-005), [VC-012](#vc-012), [VC-013](#vc-013) |
 | [callables](../../core/tests/integration/callable/check.py) | [VC-003](#vc-003), [VC-004](#vc-004), [VC-005](#vc-005), [VC-008](#vc-008), [VC-012](#vc-012) |

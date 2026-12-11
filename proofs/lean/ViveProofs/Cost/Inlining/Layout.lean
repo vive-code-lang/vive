@@ -15,12 +15,19 @@ def slots (d : Declaration) (isRoot : Bool) := formals d isRoot + homes d.body.t
 theorem weighted {f : α → Nat} (hk : List.Sublist xs ys) : weight f xs ≤ weight f ys := by
   induction hk <;> simp only [Worklist.weight_nil,Worklist.weight_cons] at * <;> omega
 
+private theorem group_length (word : α → String) (applyType : α → String → String)
+    (xs : List α) (last : String) : (groupTypes word applyType xs last).length = xs.length := by
+  unfold groupTypes
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp only [List.foldr_cons,List.length_cons,ih]
+
 private theorem pushed (xs ns : List String) :
-    (xs.foldl (fun acc x => if x != "-" then x :: acc else acc) ns).length =
+    ((sharedTypes (xs.filter (· != "-"))).reverseAux ns).length =
       ns.length + (xs.filter (· != "-")).length := by
-  induction xs generalizing ns with
-  | nil => simp
-  | cons x xs ih => simp only [List.foldl_cons,ih,List.filter_cons]; split <;> simp_all <;> omega
+  rw [List.reverseAux_eq,List.length_append,List.length_reverse,Nat.add_comm]
+  unfold sharedTypes
+  split <;> simp [group_length]
 
 theorem leading (ls : Array Line) (i : Nat) (names : List String) :
     (leadingLocals ls i names).1.length ≤ names.length + homes (ls.toList.drop i) := by

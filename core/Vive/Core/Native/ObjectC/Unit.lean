@@ -1,11 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ObjectC.Linked
 import Vive.Core.Native.Lowering
-import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Certification
+import Vive.Certification.Traversal
 
 namespace Vive.Core.Native.ObjectC
-open Reference.FrameOccupancy.Composition (Failure)
-abbrev Check := Except Failure
 
 structure Site where
   pc : Nat
@@ -32,39 +31,27 @@ def Complete (e : Emitter) (u : C.TranslationUnit) :=
 def Covers (l : Lowering) (u : C.TranslationUnit) :=
   ∀ f ∈ l.workerFrames, Complete (l.emitter f) u
 
-def visit {P : α → Prop} (test : (v : α) → Check (PLift (P v))) :
-    (xs : List α) → Check (PLift (∀ v ∈ xs, P v))
-  | [] => .ok ⟨by simp⟩
-  | v :: xs => do
-    let head ← test v
-    let rest ← visit test xs
-    return ⟨by
-      intro x h
-      rcases List.mem_cons.mp h with rfl | more
-      · exact head.down
-      · exact rest.down _ more⟩
-
-def validateWorker (t : Index u) (e : Emitter) : Check (PLift (Complete e u)) := do
+def validateWorker (t : Index u) (e : Emitter) : Certification.Result (PLift (Complete e u)) := do
   let name := e.proc.decl.name
   match found : sites e.proc with
   | .error why => .error ⟨name,none,why⟩
   | .ok xs =>
-    let proof ← visit (P := Has e u) (fun s =>
+    let proof ← Certification.all (P := Has e u) (fun s =>
       match link t (e.toModule.symbol name) e s.pc s.op s.yes s.no with
       | .error msg => .error ⟨name,some s.pc,msg⟩
       | .ok c => .ok ⟨⟨c⟩⟩) xs
     return ⟨⟨xs,found,proof.down⟩⟩
 
-def validate (l : Lowering) (u : C.TranslationUnit) : Check (PLift (Covers l u)) :=
+def validate (l : Lowering) (u : C.TranslationUnit) : Certification.Result (PLift (Covers l u)) :=
   let t := prepare u
-  visit (fun f => validateWorker t (l.emitter f)) l.workerFrames
+  Certification.all (fun f => validateWorker t (l.emitter f)) l.workerFrames
 
 structure Issued (l : Lowering) where
   unit : C.TranslationUnit
   rendered : l.render = .ok unit
   workers : Covers l unit
 
-def verify (l : Lowering) (root : String) : Check (Issued l) :=
+def verify (l : Lowering) (root : String) : Certification.Result (Issued l) :=
   match h : l.render with
   | .error why => .error ⟨root,none,why⟩
   | .ok u => do return ⟨u,h,(← validate l u).down⟩

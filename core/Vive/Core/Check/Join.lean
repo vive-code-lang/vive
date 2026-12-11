@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.SlotEffects
+import Vive.Core.Check.Live
+import Vive.Core.Requirements.Structural
 
 /-! Join two arrival states at a control-flow site. Equal slots preserve
     their identity; different read loans retain their possible parents. -/
@@ -37,11 +38,37 @@ namespace Vive.Core.Check
   else .ok (if changed then some result else none)
 termination_by slots.size - i
 
-/-- `none` means that the incoming state leaves the previous join unchanged. -/
+/-- Locate the first slot that needs a merge without carrying an output frame. -/
+@[specialize] def joinLive.firstPending (slots : Array Slot)
+    (old incoming : Fin slots.size → SlotState) (i : Nat) : Nat :=
+  if h : i < slots.size then
+    if absorbsArrival slots i (old ⟨i,h⟩) (incoming ⟨i,h⟩) then
+      firstPending slots old incoming (i + 1)
+    else i
+  else slots.size
+termination_by slots.size - i
+
+private theorem firstPending_self (slots : Array Slot) (read : Fin slots.size → SlotState)
+    (i : Nat) : joinLive.firstPending slots read read i = slots.size := by
+  by_cases h : i < slots.size
+  · have same (v : SlotState) : absorbsArrival slots i v v :=
+      Bool.or_eq_true_iff.mpr (.inr (decide_eq_true rfl))
+    rw [joinLive.firstPending, dif_pos h, if_pos (same _), firstPending_self]
+  · rw [joinLive.firstPending, dif_neg h]
+termination_by slots.size - i
+
+/-- `none` means that the arrival leaves the old join unchanged. Shared
+    frames skip the search. Otherwise resume at the first pending slot. -/
 def joinLive (slots : Array Slot) (old incoming : Live) : Result (Option Live) :=
   if h : slots.size ≤ old.size ∧ slots.size ≤ incoming.size then
-    joinLive.scan slots (fun i => old[i.val]'(by omega)) (fun i => incoming[i.val]'(by omega))
-      0 false old
+    let a := fun i : Fin slots.size => old[i.val]'(by omega)
+    let b := fun i : Fin slots.size => incoming[i.val]'(by omega)
+    let first := Thunk.mk fun _ => joinLive.firstPending slots a b 0
+    if withPtrEq old incoming (fun _ => first.get == slots.size) (by
+      intro eq
+      subst incoming
+      exact beq_iff_eq.mpr (firstPending_self slots a 0)) then .ok none
+    else joinLive.scan slots a b first.get false old
   else
     joinLive.scan slots (fun i => old[i.val]!) (fun i => incoming[i.val]!)
       0 false old

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Entry
+import Vive.Surface.Frame.Statements
 import Vive.Surface.Preamble
 
 namespace Vive.Surface.Frame
@@ -19,9 +20,8 @@ def elaborateDeclaration (calls : Callables) (shapes : RecordShapes) (d : Source
       let defaults := String.join (fields.map fun (k,n) => ", " ++ k ++ ": " ++ toString n)
       pure (" = .(..0" ++ defaults ++ ")","")
     | "variant" =>
-      let arms := (Source.recordMembers tail).fields
-      let arms := if arms.head? == some "=" then arms.drop 1 else arms
-      let some (tag :: payload) := (Core.Syntax.Variants.alternatives arms).head?
+      let arms := Core.Syntax.Variants.declaredArms (Source.recordMembers tail).fields
+      let some (tag :: payload) := arms.head?
         | d.header.problem "derive zero needs a variant case"
       let params ← if payload.isEmpty then pure [] else shapes.fields ty (some tag)
       let args := params.zipIdx.map fun ((_,t),i) => (s!"item{i}",t)

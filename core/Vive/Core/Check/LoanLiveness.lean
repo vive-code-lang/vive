@@ -9,19 +9,20 @@ namespace Vive.Core.Check.LoanLiveness
 /-- Reads before an operation and definitions on each exit. Failure of a primitive
     preserves its inputs. Calls use the callee's two occupancy signatures. -/
 structure Edge where
-  written : Nat := 0
-  live : Nat := 0
+  written : BitMask := 0
+  live : BitMask := 0
   deriving Inhabited
 
 structure Uses where
-  read : Nat := 0
+  read : BitMask := 0
   yes : Edge := {}
   no : Edge := {}
   parents : List (Nat × Nat) := []
   deriving Inhabited
 
-private def bit (i : Nat) := 1 <<< i
-def without (set removed : Nat) := set ^^^ (set &&& removed)
+open BitMask (bit)
+
+export Vive.BitMask (without)
 
 private def Edge.after (e : Edge) (bits : Nat) : Nat :=
   without bits e.written ||| e.live
@@ -29,7 +30,7 @@ private def Edge.after (e : Edge) (bits : Nat) : Nat :=
 private def Edge.define (e : Edge) (i : Nat) (live : Bool) : Edge :=
   ⟨e.written ||| bit i, if live then e.live ||| bit i else e.live⟩
 
-def maskOf (indices : List Nat) := indices.foldl (fun b i => b ||| bit i) 0
+abbrev maskOf := BitMask.ofList
 
 def uses (callees : Std.HashMap String Proc) (d : Proc) (slots : Array Slot) : Instr → Uses
   | .ret ok => {read := d.args.zipIdx.foldl (fun bits (s,i) =>
@@ -86,11 +87,11 @@ namespace Positions
 abbrev Arrival := Nat × Nat
 abbrev Table := Array (Option Nat)
 
-def select (slots : Array Slot) (tracked : Nat) := slots.toList.zipIdx.foldl (fun bits (s,i) =>
-  if tracked.testBit i && !s.ty.isLoan && s.origins.isSome then bits ||| bit i else bits) 0
+def select (slots : Array Slot) (tracked : BitMask) := slots.toList.zipIdx.foldl (fun bits (s,i) =>
+  if tracked.contains i && !s.ty.isLoan && s.origins.isSome then bits ||| bit i else bits) 0
 
-def entry (d : Proc) (positions : Nat) := d.args.zipIdx.foldl (fun bits (s,i) =>
-  if s.live && positions.testBit i then bits ||| bit i else bits) 0
+def entry (d : Proc) (positions : BitMask) := d.args.zipIdx.foldl (fun bits (s,i) =>
+  if s.live && positions.contains i then bits ||| bit i else bits) 0
 
 structure Projection where
   can : Op → Bool
@@ -152,11 +153,11 @@ open Vive.Analysis.BitClosure (close)
 /-- A successor already includes every required parent. Losing a
     single slot preserves closure if none of its children survive. -/
 @[inline] def retained (children : Analysis.Links) (seed old : Nat) :=
-  let keep := old &&& seed
+  let keep : BitMask := old &&& seed
   if keep == old then old else
     let removed := old ^^^ keep
     let i := removed.log2
-    if removed == 1 <<< i && (children.neighbors i).all (!keep.testBit ·) then keep else 0
+    if removed == bit i && (children.neighbors i).all (!keep.contains ·) then keep else 0
 
 def transfer (canRefuse : Op → Bool) (code : Array Instr) (info : Array Uses)
     (parents children : Analysis.Links) (pc : Nat) (live : Array Nat) :=
@@ -200,8 +201,8 @@ def bindingEffects (p : Program) (d : Proc) (code : Array Instr) (holder : Nat) 
     let u := uses callees d slots ins
     ins.edges none fun _ ok =>
       let e := if ok then u.yes else u.no
-      if e.live.testBit holder then (if u.read.testBit holder then none else some true)
-      else if e.written.testBit holder then some false else none
+      if e.live.contains holder then (if u.read.contains holder then none else some true)
+      else if e.written.contains holder then some false else none
 
 def locateBindings (d : Proc) (code : Array Instr) (pc holder : Nat) (edges : Array (List (Nat × Option Bool))) :
     List String := Id.run do
@@ -245,10 +246,10 @@ def canRefuse (withoutErr : Std.HashSet String) : Op → Bool
 def localLoans (d : Proc) (slots : Array Slot) := slots.toList.zipIdx.filterMap fun (s,i) =>
   if i ≥ d.args.length && s.ty.isLoan && s.byteSource.isNone then some i else none
 
-def restrictParents (tracked : Nat) (parents : Analysis.Links) : Analysis.Links :=
-  parents.mapIdx fun i roots => if tracked.testBit i then roots.filter tracked.testBit else []
+def restrictParents (tracked : BitMask) (parents : Analysis.Links) : Analysis.Links :=
+  parents.mapIdx fun i roots => if tracked.contains i then roots.filter tracked.contains else []
 
-def Uses.narrow (tracked : Nat) (u : Uses) : Uses :=
+def Uses.narrow (tracked : BitMask) (u : Uses) : Uses :=
   let narrow := fun (e : Edge) => {written := e.written &&& tracked, live := e.live &&& tracked : Edge}
   {u with read := u.read &&& tracked, yes := narrow u.yes, no := narrow u.no}
 
@@ -292,30 +293,6 @@ def plan (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet String) (
   let (live,first) := holdUntilJoin code info (liveBefore canRefuse code info parents children)
   {slots,locals,mask,lenders,canRefuse,info,live,first}
 
-private abbrev loanIds (bits : Nat) (ids : List Nat) := ids.filter bits.testBit
-
-/-- Extract each word once instead of shifting an arbitrary-precision mask per slot. -/
-private def byWord (bits : Nat) (ids : List Nat) :=
-  let n := bits.log2/32 + 1
-  if bits < 2^32 || (ids.drop n).isEmpty then ids.filter bits.testBit else
-    let words := Array.ofFn fun k : Fin n => (bits >>> (32*k.val)).toUInt32
-    ids.filter fun i => if h : i/32 < words.size then words[i/32].toNat.testBit (i%32) else bits.testBit i
-
-@[csimp] private theorem loanIds_eq : loanIds = byWord := by
-  funext bits ids
-  simp only [byWord]
-  split
-  · rfl
-  unfold loanIds
-  congr 1
-  funext i
-  split
-  · rw [Array.getElem_ofFn]
-    change bits.testBit i = ((bits >>> (32*(i/32))) % 2^32).testBit (i%32)
-    rw [Nat.testBit_mod_two_pow,Nat.testBit_shiftRight]
-    simp [show i%32 < 32 by omega,show 32*(i/32) + i%32 = i by omega]
-  · rfl
-
 /-- Prepend a release at the end of the current graph, pointing to
     the previous destination. A returned descriptor points to
     the lifetime end or a previously inserted return. -/
@@ -323,7 +300,7 @@ def Plan.edge (p : Plan) (d : Proc) (pc dst : Nat) (e : Edge)
     (ops : Array Instr) (lines : Array Line) : Nat × Array Instr × Array Line :=
   let ends := p.mask &&& without (e.after p.live[pc]!) p.live[dst]!
   if ends == 0 then (dst,ops,lines) else
-    let loans := loanIds ends p.locals
+    let loans := BitMask.select ends p.locals
     let line := {location := d.body[pc]!.location, content := "end loans" :: loans.map (p.slots[·]!.name) : Line}
     let next := (ops.size,ops.push (.step (.endLoans loans) dst dst),lines.push line)
     if p.lenders.isEmpty then next else

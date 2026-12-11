@@ -23,7 +23,7 @@ def Property.duty : Property → Duty
 @[simp] theorem Property.duty_property (k : Property) : k.duty.property = k := by cases k <;> rfl
 @[simp] theorem duty_round (k : Duty) : k.property.duty = k := by cases k <;> rfl
 
-def settles (ctx : Context) (caller : String) (app : Application) : Bool :=
+def settles (ctx : Context) (caller : String) (app : ProcInstance) : Bool :=
   match ctx.faults.callEffect app.name app.types with
   | .safe => false
   | .excluded => true

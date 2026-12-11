@@ -1,21 +1,15 @@
-import Vive.Core.IR.Word
-import Vive.Language
+import Vive.System.Rules
+import Vive.System.ViewRuntime
+import Vive.Language.Runtime
 import Vive.BitCount
-import Vive.SystemViewCheck
 
 namespace Vive.System
 
-abbrev Ctx := List Kind
 abbrev State := List Row
-abbrev Cut := Nat
 
 def shape (x : State) : Ctx := x.map (Val.kind ∘ Row.val)
 def banks (x : State) := x.map Row.bank
 def initial (n : Nat) : State := (List.range n).map Row.empty
-
-export Vive.Core.IR (Arg Cmp)
-
-abbrev Bin := Vive.Core.IR.Bin
 
 def trailingZeros (v : Word) : Word :=
   BitEnd.low.count v
@@ -27,57 +21,6 @@ def getWord? (x : State) (i : Nat) : Option Word := do
 def _root_.Vive.Core.IR.Arg.eval (x : State) : Arg → Option Word
   | .lit v => some v
   | .reg i => getWord? x i
-
-def _root_.Vive.Core.IR.Arg.typed (t : Ctx) : Arg → Bool
-  | .lit _ => true
-  | .reg i => t[i]? == some .word
-
-inductive Op where
-  | set (dst : Nat) (value : Arg)
-  | ctz (dst : Nat) (value : Arg)
-  | bin (fn : Bin) (dst : Nat) (a b : Arg)
-  | test (cmp : Cmp) (a b : Arg)
-  | allocate (dst : Nat) (length : Arg)
-  | grow (slot : Nat) (length : Arg)
-  | load (dst slot : Nat) (index : Arg)
-  | store (slot : Nat) (index value : Arg)
-  | copy (dst : Nat) (offset : Arg) (src : Nat) (start count : Arg)
-  | move (src dst : Nat)
-  | release (slot : Nat)
-  | clear (slot : Nat)
-  | cleanup
-  | save (slot : Nat) (value : Arg)
-  | restore (dst slot : Nat)
-  | views (slot : Nat) (body : Memory.Program)
-  deriving Repr
-
-def writable (t : Ctx) (i : Nat) := t[i]?.any (· != .owner)
-def present (t : Ctx) (i : Nat) := t[i]?.isSome
-
-def checkOp (op : Op) (t : Ctx) : Option (Option Ctx × Option Ctx) :=
-  let yes (s : Ctx) := (some s, none)
-  let both (s : Ctx) := (some s, some t)
-  match op with
-  | .set d a => if writable t d && a.typed t then some (yes (t.set d .word)) else none
-  | .ctz d a => if writable t d && a.typed t then some (yes (t.set d .word)) else none
-  | .bin _ d a b => if writable t d && a.typed t && b.typed t then some (yes (t.set d .word)) else none
-  | .test _ a b => if a.typed t && b.typed t then some (both t) else none
-  | .allocate d n => if t[d]? == some .vacant && n.typed t then some (both (t.set d .owner)) else none
-  | .grow s n => if t[s]? == some .owner && n.typed t then some (both t) else none
-  | .load d s i => if writable t d && t[s]? == some .owner && i.typed t then some (both (t.set d .word)) else none
-  | .store s i a => if t[s]? == some .owner && i.typed t && a.typed t then some (both t) else none
-  | .copy d offset s start count =>
-    if t[d]? == some .owner && t[s]? == some .owner && offset.typed t && start.typed t && count.typed t
-      then some (both t) else none
-  | .move s d => do
-    let k ← t[s]?
-    if k != .vacant && t[d]? == some .vacant then some (yes ((t.set s .vacant).set d k)) else none
-  | .release s => if t[s]? == some .owner then some (yes (t.set s .vacant)) else none
-  | .clear s => if writable t s then some (yes (t.set s .vacant)) else none
-  | .cleanup => some (yes (t.map fun _ => .vacant))
-  | .save s a => if present t s && a.typed t then some (yes t) else none
-  | .restore d s => if writable t d && present t s then some (both (t.set d .word)) else none
-  | .views s p => if t[s]? == some .owner && viewStructuralOK p then some (both t) else none
 
 def putWord (x : State) (i : Nat) (v : Word) := x.modify i fun r => {r with val := .word v}
 
@@ -155,15 +98,6 @@ def exec (op : Op) (x : State) (env : Bool) : Option (Bool × State) := do
       | some out => return (true, x.set s out)
       | none => return (false, x)
 
-def divide (n : Nat) (xs : List α) : Option (List α × List α) :=
-  if n ≤ xs.length then some (xs.take n, xs.drop n) else none
-
-def rules : Language.Rules Ctx Op Cut where
-  prim := checkOp
-  split := divide
-  join _ a b := some (a ++ b)
-  fits := (· == ·)
-
 def runtime : Language.Runtime State Op Cut Bool Unit where
   prim op x _ e := (exec op x e).map (fun (b, y) => .next b y ())
   split := divide
@@ -174,16 +108,5 @@ structure Rep (d : List Nat) (t : Ctx) (x : State) : Prop where
   bankPerm : (banks x).Perm d
   unique : d.Nodup
   accounted : ∀ r ∈ x, Accounted r
-
-/-- Territories consist of bank names. Fresh allocations in either child use
-epochs in its own banks. Splitting does not duplicate the issuer of any identity. -/
-def Family (_ : Cut) (d left right : List Nat) : Prop := d.Perm (left ++ right) ∧ d.Nodup
-
-def model : Language.Model (List Nat) Ctx State Cut Unit where
-  rep d t x _ := Rep d t x
-  world _ := True
-  family := Family
-  acts _ _ _ := True
-  tolerates _ _ _ := True
 
 end Vive.System

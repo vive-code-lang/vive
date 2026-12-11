@@ -200,6 +200,11 @@ whether the selected edits preserve the checked program.
 
 ## Check proof coverage
 
+Use `./dev coverage` to build and run the proof reader for the current checkout.
+If you call `core/.lake/build/bin/vive coverage` directly, build both tools with
+`./dev build vive viveCoverage` after changing the compiler. The separate reader
+keeps proof dependencies out of routine `vive` builds.
+
 With a file path alone, `coverage` reports its public procedures and those it re-exports through `pub import` or `pub imports`. Add a name to query one of these procedures or a private helper defined in the requested file.
 
 From the repository root, query one named [deque operation](../std/owned_deque.vive).
@@ -411,6 +416,20 @@ one row. The scheduling check compares the actual worker actions and edges.
 | `protocolRetirement` | With fresh grants at `main`, both exits checked and the fault classification verified, every reported stop retires the grants. A transaction or publication excludes explicit faults. The [custody proof](../../proofs/lean/ViveProofs/Protocols/Reference/Custody.lean) accounts for one live transaction owner or one receipt across parked callers and workers. The [request grammar](../Vive/Protocol/Completion.lean) requires reconciliation after an uncertain attempt and before a retry. When delivery succeeds but the acknowledgment is lost, the remaining operations are reconciliation and settlement as applied, interspersed with cancellation polls. This assumes definitive reconciliation. |
 | `workerSafety`, `isolation` | The [verdicts](../Vive/Compiler/Coverage/Policies.lean) decide whether every procedure reachable from a concrete root by calls or callbacks satisfies its [effect policy](../std/sync.md). The query analyzes the selected bodies in a module that also registers other methods. [Storage restrictions](../Vive/Core/CallEffects/Storage/Resolve.lean) follow nested type arguments and record fields to their provider. A [refuted static policy](../../proofs/lean/ViveProofs/Diagnostics/Policies.lean) carries the policy name and a path in `firstUnsupported.path`. Each hop records a feasible call PC or a declared callback. The final diagnostic identifies the offending worker, its source name, location and reason. An instruction issue includes its PC and source words. |
 | `progress`, `projectedProgress` | Whether any reachable state can consist entirely of disabled waits and unfinished joins. [Opt in](../std/sync.md#check-for-deadlock) with `deadlock_free`, or inspect a concrete entry using `--waits`. Unknown waits can prevent certification. |
+
+For a service `main`, `serviceExecution` compares the public Reference reports
+before and after preparing the native workers. `serviceWorker` compares the
+Reference outcome with the parsed C worker. Check `pendingProfiles` for
+launches still pending at the 100,000-tick budget. The [Reference](../Vive/Compiler/Service/Trace.lean)
+and [parsed C](../Vive/Compiler/Service/Worker/Waiting.lean) readers can finish
+a profile early when every selectable worker is waiting and all options those
+waits observe are fixed. Each reader proves that every remaining tick
+preserves its entire state.
+
+For `independent` pthread creation, the [all-order search](../Vive/C/Service/Body/Scheduling/Creation.lean)
+covers both success and refusal. When the reader rules out a fork on the
+next turn, it proves that both choices give the same transition and
+checks it once.
 
 To check **which shared input supplies a returned window**, run the
 [Lean example](../../proofs/lean/checks/SharedResult.lean) after `make proof`.
@@ -881,18 +900,18 @@ checks cursor exits, error payloads, returned loans, shadowing, visible
 fields, source snapshots and rejection of an invalid imported private body.
 
 The [visibility theorems](../bench/declarations/Visibility.lean) characterize
-the [access rules](../Vive/Core/IR/Declarations.lean) for every module and
+the [access rules](../Vive/Core/IR/Record.lean) for every module and
 for an external caller. Host ownership rules out both operations.
 `localOpen` requires an empty method table. Only the declaring module
 may open a private record or resource. `localRead` grants permission when
 the caller may open the record or the field is explicitly readable.
 
-To check the deque edits and proof verdicts above, build both query tools
+To check the deque edits and proof verdicts above, build the query tools
 and run the [tooling regression](../tests/integration/tooling/inspection.py)
 from `core/`.
 
 ```sh
-lake build vive viveLsp
+lake build vive viveCoverage viveLsp
 python3 tests/integration/tooling/inspection.py
 ```
 

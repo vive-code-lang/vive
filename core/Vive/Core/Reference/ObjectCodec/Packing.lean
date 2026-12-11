@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.ObjectCodec.Bits
-import Vive.Core.Reference.Primitive
+import Vive.Core.Reference.Views
 
 namespace Vive.Core.Reference.ObjectCodec
 /-- The packed word of a single object scalar. -/

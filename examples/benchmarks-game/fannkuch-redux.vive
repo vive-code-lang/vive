@@ -34,12 +34,9 @@ private fn flips(order:slice<word>, edit scratch) -> count
 fn fannkuch_redux(edit out:Stream, n)
   guard n > 0
   let permutation scratch rotations:buffer<word>
-  buffer.init permutation n ?
-  on fail drop(permutation)
-  buffer.init scratch n ?
-  on fail drop(scratch)
-  buffer.init rotations n ?
-  on fail drop(rotations)
+  static expand dest in [permutation, scratch, rotations]
+    buffer.init dest n ?
+    on fail drop(dest)
   for i in 0..n
     x = i
     buffer.put permutation x ?

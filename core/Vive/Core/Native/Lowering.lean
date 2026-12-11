@@ -6,11 +6,6 @@ import Vive.Core.Tabulate
 
 namespace Vive.Core.Native
 
-def Lowering.protocolOps (l : Lowering) : List Vive.Std.Operation :=
-  l.graph.procs.flatMap fun proc => proc.code.toList.filterMap fun
-    | .step (.protocol op) .. => some op
-    | _ => none
-
 def Lowering.definitions (l : Lowering) (inlineRoot : Option InlineRoot := none)
     (tables : PreparedTables := .empty) (prepared : LinearByteFold.PreparedKernels := fun _ => none)
     (wrappers : List String := []) (direct : String → Bool := fun _ => false)

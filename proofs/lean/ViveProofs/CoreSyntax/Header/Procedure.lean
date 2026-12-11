@@ -78,10 +78,9 @@ theorem ordinary_iff (normal : d.words.head? ≠ some "foreign") :
     exact shape
   · rintro ⟨safe, body, head, frame⟩
     apply (parse_head head).mpr
-    have first : body.head? = some "in" := by
+    have first : body.head? = some "in" ∨ body.head? = some "(" := by
       generalize h : p.frame = f at frame
-      cases frame
-      rfl
-    cases safe <;> cases c : p.cold <;> simp [modifiers, starts, strip, first, frame]
+      cases frame <;> simp
+    rcases first with first | first <;> cases safe <;> cases c : p.cold <;> simp [modifiers, starts, strip, first, frame]
 
 end ViveProofs.CoreSyntax.Header

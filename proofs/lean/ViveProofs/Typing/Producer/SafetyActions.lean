@@ -28,7 +28,7 @@ theorem mapped_fault (m : ReadMap) (ins : Instr) (no : keyOperand? ins = none) (
 
 private theorem read_type {g : Env} (m : ReadMap) (typed : m.Typed g.slots) (i) : g.ty (m.slot i) = g.ty i := by
   have ok := typed.places i
-  unfold ReadMap.typeAt at ok
+  unfold Slot.typeAt? at ok
   unfold Env.ty Env.slot
   cases a : g.slots[m.slot i]? <;> cases b : g.slots[i]? <;> simp_all
 

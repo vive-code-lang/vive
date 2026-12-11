@@ -72,13 +72,13 @@ private def resolve (plans : Cache d) (c : Change) : Checked d c :=
   | some ⟨source,plan⟩ => if matchKey : source = c then matchKey ▸ plan else checked d c
   | none => checked d c
 
-private abbrev Graph := Array (List (Nat × Action))
+private abbrev Graph := FlowGraph Action
 
 private def prepare (plans : Cache d) (g : Bounds.Graph) : Graph :=
   g.map fun edges => edges.map fun (dst, effect) => (dst, (resolve plans (change effect)).action)
 
-private def transfer (g : Graph) (post : Kernel) (pc : Nat) (facts : Facts) : List (Nat × Facts) :=
-  (g[pc]?.getD []).map fun (dst,action) => (dst, action.eval post facts)
+private def transfer (g : Graph) (post : Kernel) :=
+  FlowGraph.transfer g fun _ action facts => action.eval post facts
 
 def solve (d : Domain) (g : Bounds.Graph) (entry : Facts := #[]) :=
   forward g.size entry join (transfer (prepare (cache d g) g) (closure d))

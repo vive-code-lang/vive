@@ -73,6 +73,19 @@ def main():
     assert any(o.get("tiling", {}).get("shuffleTile") for o in selected(binary, rgba, "transpose_rgba"))
 
     with TemporaryDirectory() as tmp:
+        maps = Path(tmp) / "maps.vive"
+        maps.write_text("""private proc mix in sample:word bias:word ok = err =
+  xor sample sample bias
+  return ok
+end
+map widen u8 u16be mix with word
+map swap u16le u16be mix with word
+""")
+        for root, identity in [("widen", False), ("swap", True)]:
+            offer, = selected(binary, maps, root)
+            assert ("identity arm" in offer["recipe"]) == identity
+            assert ("identity arm requires context = 0" in offer["guards"]) == identity
+
         rows = Path(tmp) / "rows.vive"
         # All rows are edge strips. A single rectangle preflight still wins.
         rows.write_text("""defaults word wrapping

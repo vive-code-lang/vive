@@ -21,7 +21,7 @@ theorem entry_value {q : CheckedProc} (actual : prepareCall s args windows = .ok
   rw [Array.getElem?_append_left within] at enters
   obtain ⟨i,passed,cell⟩ := prepare_whole_source actual (by simp) enters
   refine ⟨i,passed,has_iff.mpr ?_⟩
-  rw [slot_eq_join] at cell
+  rw [CallInventory.value_eq_join] at cell
   cases hit : s[i]? <;> simp [hit] at cell
   rw [cell]
 
@@ -45,7 +45,7 @@ theorem received (q : CheckedProc) (pos : args[j]? = some i) (last : i ∉ args.
   rw [has_iff] at value
   have bound : i < s.size := by simpa [restoreArgs_size,moveArgs_size] using (Array.getElem?_eq_some_iff.mp value).1
   have got := Provider.resume_at ⟨q,0,s⟩ args parents 0 0 ⟨true,slots,{}⟩ pos last bound
-  simp only [Provider.resume,value,Option.some.injEq,slot_eq_join] at got
+  simp only [Provider.resume,value,Option.some.injEq,CallInventory.value_eq_join] at got
   apply fromParent (parents := parents)
   rw [has_iff]
   cases hit : (restoreParents parents slots)[j]? <;> simp [hit] at got
