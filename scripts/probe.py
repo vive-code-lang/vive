@@ -15,12 +15,13 @@ def parse_probe(prog, args, argv):
     parser.add_argument('words', nargs='*')
     parser.add_argument('--without', action='append', default=[])
     parser.add_argument('--benchmark', help='also time a named suite workload against C++ and Rust')
-    parser.add_argument('--surface', action='store_true', help='lower a Surface source entry before probing')
-    parser.add_argument('--calls', choices=('inline', 'shared'), help='Surface helper lowering')
-    parser.add_argument('--core-library', type=Path, help='Core provider for the Surface entry')
-    parser.add_argument('--out-dir', type=Path, help='retain the Surface map, checked graph and probe report here')
-    parser.add_argument('--line', type=int, help='show Core instructions mapped to this Surface line')
-    parser.add_argument('--assembly', action='store_true', help='retain compiler assembly for this Surface probe')
+    export = parser.add_argument_group('source mapping', 'Each option requests a mapped source export.')
+    export.add_argument('--surface', action='store_true', help='retain the lowered Core and source map')
+    export.add_argument('--calls', choices=('inline', 'shared', 'auto'), help='Surface helper lowering')
+    export.add_argument('--core-library', type=Path, help='Core provider for the Surface entry')
+    export.add_argument('--out-dir', type=Path, help='parent directory for the probe artifacts')
+    export.add_argument('--line', type=int, help='show Core instructions mapped to this source line')
+    export.add_argument('--assembly', action='store_true', help='retain compiler assembly')
     parser.add_argument('--expect', type=json.loads, default=argparse.SUPPRESS, metavar='JSON',
                         help='expected Core observation, or null to clear a saved expectation')
     parser.add_argument('--save-case', type=Path, metavar='FILE.vir',
@@ -29,11 +30,10 @@ def parse_probe(prog, args, argv):
     parser.parse_intermixed_args(argv[:delimiter], namespace=args)
     args.words.extend(argv[delimiter + 1:])
     args.replace_inputs = bool(args.words) or delimiter < len(argv)
+    args.surface = args.surface or args.assembly or any(
+        value is not None for value in (args.calls, args.core_library, args.out_dir, args.line))
     if args.root is None and (args.surface or not args.file.endswith('.vir')):
-        parser.error('source probes require a procedure name')
-    if not args.surface and (args.assembly or any(
-            value is not None for value in (args.calls, args.core_library, args.out_dir, args.line))):
-        parser.error('Surface probe options require --surface')
+        parser.error('source probes require the authored file and a procedure name')
 
 
 def core_command(binary, args, source, entry, snapshot, c_file=None):
@@ -98,6 +98,8 @@ def surface_probe(root, binary, lake, args, env):
             lowered.check_returncode()
         report['surfaceExportProcessNs'] = time.perf_counter_ns() - start
         mapped = json.loads(mapping.read_text())
+        if 'call_selection' in mapped:
+            report['callSelection'] = mapped['call_selection']
         if args.line is not None:
             lines = core.read_text().splitlines()
             report['mappedInstructions'] = [
