@@ -2,6 +2,7 @@
 import Vive.Compiler.Package.Codec.Type
 import Vive.Compiler.Package.Codec.Width
 import Vive.Core.IR.Object
+import Vive.IEEE.Formula
 import Vive.Memory.Syntax
 
 /-! Structured package codecs for recursive native metadata and memory instructions. -/

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.AmbientSignature
 import Vive.Source.Ambient.Formula
 
 /-! Signatures and checked expressions for private native floating declarations. -/

@@ -1,4 +1,5 @@
-import Vive.IEEE
+import Vive.IEEE.Encoding
+import Vive.IEEE.Sqrt
 
 namespace Vive.IEEE
 
