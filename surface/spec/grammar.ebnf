@@ -72,7 +72,7 @@ projected-row = ( projected-name | "(", projected-name, { projected-name }, ")" 
                 NEWLINE, INDENT, projected-rows, DEDENT ;
 code-rows = code-row, { code-row } ;
 code-row = code-member, { code-member }, NEWLINE | INDENT, code-rows, DEDENT ;
-code-member = code-name, [ "=", INT ] ;
+code-member = code-name, [ "=", ( INT | scalar-member ) ] ;
 code-name = IDENT | reserved-word ;
 code-value = code-name, relative-code ;
 relative-code = ":", ":", ( code-name | family-name ) ;

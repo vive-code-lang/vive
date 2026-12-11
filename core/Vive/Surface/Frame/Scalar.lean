@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.TypeSyntax
+import Vive.Core.WordLiteral
 import Vive.IEEE.Bits
 import Vive.Surface.Syntax.Scope
 
@@ -55,6 +56,11 @@ def integerMember? (raw : String) : Option Int := do
   let member ← NumericMember.named? key.trim
   let .integer n ← scalarMember? Core.TypeExpr.builtinAtom ty.trim member | none
   return n
+
+/-- Read a literal or built-in property in a code or attribute declaration. -/
+def integerConstant? (raw : String) : Except String (Option Int) := do
+  if let some n ← Core.wordLiteral? raw then return some (.ofNat n.toNat)
+  return integerMember? raw
 
 /-- Offsets are relative to the stored representation, before sign extension
     to a word. A selection ending at bit 64 needs no mask. -/

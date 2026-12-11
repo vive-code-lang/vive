@@ -2004,6 +2004,10 @@ Use commas if you qualify individual values, as in
 
 ### Share column types across tables
 
+An explicit code can use a nonnegative built-in scalar member.
+For example, `codes Edge = Prefix=u8.max Next Last=word.max` assigns
+255, 256 and the largest unsigned word.
+
 Write `codes Mode =` to put member names on indented rows. For a
 catalog with metadata, put `columns` after its C and lookup options.
 Both forms end at dedent or at the end of the file. They work with

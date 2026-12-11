@@ -1647,7 +1647,7 @@ For example, <code>array&lt;u32,Color.len*Answer.len&gt;</code> has six elements
 <code>array&lt;u32,Color::Blue&gt;</code> has two. Keep the expression together in a
 single-line record declaration. In a type, <code>Color.len</code> always denotes the
 family size. <code>Color::count</code> requires a member named <code>count</code>.</p>
-<p>Write <code>Name=value</code> with no spaces around the equals sign to specify a wire value. Use a decimal or hexadecimal unsigned word. An explicit value can be smaller than the preceding one. Each bare name takes the next value. All values in a family must be distinct and fit in 64 bits, including the successor of an explicit value. <code>tag in Family::*</code> tests membership in the full set. <code>tag in Family::[First, Last]</code> means <code>tag in [Family::First, Family::Last]</code>. Every listed name must belong to the visible family. Names may repeat. <code>tag in Family::[]</code> requires a visible family and always returns false after evaluating the subject. A compact half-open range requires a representable upper endpoint. Sparse values and the largest word can be tested by listing the individual values.</p>
+<p>Write <code>Name=value</code> with no spaces around the equals sign to specify a wire value. Use a decimal or hexadecimal unsigned word or a nonnegative integer-valued property of a built-in scalar. For example, <a href="../../python/examples/cpython/lib.vive"><code>Last=word.max</code></a> assigns the largest word. An explicit value can be smaller than the preceding one. Each bare name takes the next value. All values in a family must be distinct and fit in 64 bits, including the successor of an explicit value. <code>tag in Family::*</code> tests membership in the full set. <code>tag in Family::[First, Last]</code> means <code>tag in [Family::First, Family::Last]</code>. Every listed name must belong to the visible family. Names may repeat. <code>tag in Family::[]</code> requires a visible family and always returns false after evaluating the subject. A compact half-open range requires a representable upper endpoint. Sparse values and the largest word can be tested by listing the individual values.</p>
 <pre><code class="language-text">codes Event c VIVE_CODES_EVENT
   Start=0x20 Pause Resume
   Stop=0xff
@@ -2423,7 +2423,7 @@ projected-row = ( projected-name | &quot;(&quot;, projected-name, { projected-na
                 NEWLINE, INDENT, projected-rows, DEDENT ;
 code-rows = code-row, { code-row } ;
 code-row = code-member, { code-member }, NEWLINE | INDENT, code-rows, DEDENT ;
-code-member = code-name, [ &quot;=&quot;, INT ] ;
+code-member = code-name, [ &quot;=&quot;, ( INT | scalar-member ) ] ;
 code-name = IDENT | reserved-word ;
 code-value = code-name, relative-code ;
 relative-code = &quot;:&quot;, &quot;:&quot;, ( code-name | family-name ) ;
