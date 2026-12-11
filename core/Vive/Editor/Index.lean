@@ -64,6 +64,19 @@ def Index.visible? (i : Index) (p : Position) (name : String) : Option Symbol :=
   let b := i.locals.findRev? fun b => b.symbol.name == name && contains b.scope p
   b.map (·.symbol) <|> i.globals[name]?
 
+/-- A slot may share a name with a procedure. In a call, only
+    procedure bindings compete with the enclosing global. -/
+def Index.callee? (i : Index) (p : Position) (name : String) : Option Symbol :=
+  let b := i.locals.findRev? fun b => b.symbol.kind == .function && b.symbol.name == name && contains b.scope p
+  b.map (·.symbol) <|> (i.globals[name]?).filter (·.kind == .function)
+
+def Index.tokenScope (i : Index) (p : Position) (t : Token) (word : String)
+    (names : SymbolLookup) : SymbolLookup := fun key => do
+  let s ← names key
+  if key == word && s.kind == .variable && i.doc.isCallee t then
+    return (i.callee? p key).getD s
+  return s
+
 def Index.lookup? (i : Index) (visible : SymbolLookup) (name : String) : Option Symbol := do
   if let some s := visible name then return s
   let base :: fields := name.splitOn "." | none
@@ -128,7 +141,8 @@ def Index.resolveToken? (i : Index) (t : Token) (p : Position) : Option (Symbol 
   if let some s := i.uses[r.start]? then return (s,r)
   guard (Identifier.valid t.text)
   let (name,start) := i.doc.before r.end
-  let s ← i.lookup? (i.memberScope i.doc (i.visible? p) name start) name
+  let scope := i.tokenScope p t name (i.visible? p)
+  let s ← i.lookup? (i.memberScope i.doc scope name start) name
   return (s,⟨start,r.end⟩)
 
 def Index.resolve? (i : Index) (p : Position) : Option (Symbol × Range) := do
