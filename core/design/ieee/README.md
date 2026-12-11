@@ -51,7 +51,10 @@ echo 'fn affine(a b c:f32): f32 = a * b + c' > "$d/float.vive"
 {"status":"ok","result":1082130432}
 ```
 
-The same command with `1.5 2 1` produces the same result.
+Use `1.5 2 1` for the same result. To compare Reference and native
+execution on a negative input, run `./dev probe "$d/float.vive" affine -1.5e+0 2 1`.
+Both return `3221225472`, the binary32 bits of −2.0.
+
 For negative zero use `-0.0`. For a NaN payload use `bits:WORD`
 with an unsigned decimal or hexadecimal word. A pattern wider than
 the parameter is an input error. C and borrowing Rust bindings

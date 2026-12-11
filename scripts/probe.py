@@ -7,9 +7,11 @@ import sys
 import tempfile
 import time
 
+from core.tools import input_parser
+
 
 def parse_probe(prog, args, argv):
-    parser = argparse.ArgumentParser(prog=prog)
+    parser = input_parser(prog)
     parser.add_argument('file', help='Vive source or saved .vir case')
     parser.add_argument('root', nargs='?', help='procedure name, inferred from a .vir case')
     parser.add_argument('words', nargs='*')
