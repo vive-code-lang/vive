@@ -3599,6 +3599,11 @@ transfers the callable and refusal leaves it live for cleanup.
 For one expression, use `using task:Read := fn => saved`. The method
 supplies the input names and result type. A single fresh result stays
 anonymous, so a method result named `saved` cannot hide the capture.
+To rename the inputs of a method with one fresh result, write
+`fn(x, y) => expression`. Their types follow the method's input order.
+Write `edit` or `take` on inputs that need those modes.
+The [loan example](../core/tests/integration/source_forms/logical_calls/declarations.py)
+uses `fn(x, y) => &x` to borrow the first input.
 Without a body, `value:word := fn` reads an ordinary place named `fn`.
 Private names follow the usual place rules. For example, `clz hi n`
 can introduce a word, and `each [hi mid]` can read both private places.

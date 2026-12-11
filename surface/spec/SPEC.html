@@ -2798,7 +2798,8 @@ logical-line = ( conditional-rule | logical-locals | parallel-call, [ frame-succ
                  | static-binding
                  | static-bytes
                  | &quot;until&quot;, logical-condition | &quot;goto&quot;, CORE-NAME | CORE-NAME, &quot;:&quot; | logical-value ), NEWLINE ;
-logical-control = ordered-assignment | logical-inline | logical-alternate | ( fragment-call | direct-fragment-call | lexical-head | indexed-edit | region-edit | logical-using | &quot;on&quot;, &quot;fail&quot; | &quot;with&quot;, &quot;ambient&quot; | logical-opening
+logical-control = ordered-assignment | logical-inline | logical-alternate | ( fragment-call | direct-fragment-call | lexical-head | scoped-function, lexical-value-body
+                    | indexed-edit | region-edit | logical-using | &quot;on&quot;, &quot;fail&quot; | &quot;with&quot;, &quot;ambient&quot; | logical-opening
                     | &quot;retry&quot; | &quot;repeat&quot;, [ logical-value ] | &quot;if&quot;, logical-condition | &quot;else&quot;, [ &quot;if&quot;, logical-condition ] | &quot;while&quot;, logical-condition
                     | logical-iteration
                     | &quot;static&quot;, ( &quot;for&quot; | &quot;expand&quot; ), family-parameters, &quot;in&quot;, ( family-body-rows | code-name ) ),
@@ -2934,10 +2935,12 @@ braced-provider = &quot;extern&quot;, &quot;c&quot;, [ provider-mode ], place-na
                   [ provider-effect ], &quot;;&quot; ;
 parallel-call = &quot;parallel&quot;, frame-word, frame-arguments, &quot;|&quot;, frame-word, frame-arguments ;
 lexical-function = ( lexical-head, frame-block | lexical-expression ), &quot;;&quot; ;
-lexical-binding = ( &quot;let&quot;, CORE-NAME, [ &quot;:&quot;, place-type ], &quot;=&quot; | CORE-NAME, [ &quot;:&quot;, place-type ], &quot;:=&quot;
-                  | &quot;using&quot;, [ &quot;on&quot;, &quot;fail&quot; ], CORE-NAME, &quot;:&quot;, place-type, ( &quot;:=&quot; | &quot;=&quot; ) ), [ &quot;move&quot; ], &quot;fn&quot; ;
+scoped-function = &quot;using&quot;, [ &quot;on&quot;, &quot;fail&quot; ], CORE-NAME, &quot;:&quot;, place-type, ( &quot;:=&quot; | &quot;=&quot; ), [ &quot;move&quot; ], &quot;fn&quot; ;
+lexical-binding = ( &quot;let&quot;, CORE-NAME, [ &quot;:&quot;, place-type ], &quot;=&quot; | CORE-NAME, [ &quot;:&quot;, place-type ], &quot;:=&quot; ), [ &quot;move&quot; ], &quot;fn&quot;
+                | scoped-function ;
 lexical-head = lexical-binding, [ braced-signature | [ procedure-inputs ], &quot;=&gt;&quot; ] ;
-lexical-expression = lexical-binding, ( braced-signature, &quot;=&quot; | [ procedure-inputs ], &quot;=&gt;&quot; ), logical-body-results ;
+lexical-value-body = ( braced-signature, &quot;=&quot; | [ procedure-inputs ], &quot;=&gt;&quot; ), logical-body-results ;
+lexical-expression = lexical-binding, lexical-value-body ;
 logical-statement = braced-assignment | conditional-rule, &quot;;&quot; | ( logical-binding | logical-chain | logical-locals ), &quot;;&quot; | logical-cleanup, &quot;;&quot; | static-bytes, &quot;;&quot; | &quot;with&quot;, &quot;ambient&quot;, frame-block
                   | &quot;match&quot;, logical-value, &quot;{&quot;, place-arm, { place-arm }, &quot;}&quot; | lexical-function | parallel-call, [ frame-successors | &quot;either&quot; ], &quot;;&quot;
                   | ( &quot;return&quot; | &quot;fail&quot; ), [ logical-results ], &quot;;&quot;
@@ -5715,7 +5718,10 @@ The callable and its captures must permit disposal and remain live
 on every exit that runs the cleanup.
 Both forms allow <code>=</code> in place of <code>:=</code>. An indented function body belongs
 to the stored callable. Subsequent statements in the enclosing block
-can use the callable until its scope ends.</p>
+can use the callable until its scope ends.
+If an expression on the declaration line supplies the complete
+function body, indent the caller's statements to limit the cleanup
+scope to those statements.</p>
 <p>With no explicit parameter list, <code>fn =&gt;</code> inherits the stored callable's
 method inputs and exits. For example, <code>using read:Sample := fn =&gt; input</code>
 can implement <code>fn get(self:ref&lt;Self&gt;, input:u8) -&gt; value:u8</code> without a
@@ -5725,6 +5731,14 @@ name. Supply multiple results in method order, as in
 <code>fn =&gt; input, input +% 1</code>.
 <a href="../../core/tests/integration/callable/implement.vive">Capturing an outer name</a>
 · <a href="../../core/tests/integration/callable/generic.vive">Returning a generic owner</a></p>
+<p>For a method with one fresh result, an explicit input list such as
+<code>fn(x, y) =&gt; &amp;x</code> can rename the parameters. Their method types apply
+in declaration order. Written annotations and named place types take
+precedence. Write the input modes in the list. The result takes its
+type from the method, including the loan source under its local name.
+For a method returning <code>ref&lt;word&gt;@first</code>, the example borrows the first
+input <code>x</code>. Borrowing <code>y</code> fails the origin check.
+<a href="../../core/tests/integration/source_forms/logical_calls/declarations.py">Renamed inputs and result loan</a></p>
 <h4 id="inspecting-a-checked-declaration">Inspecting a checked declaration</h4>
 <p><code>./surface/vive core-api FILE</code> uses the running Surface compiler to obtain Core’s public <a href="../../core/spec/SPEC.html#declaration-queries">checked declaration query</a>. Standard names and paths follow the same project and bundled library lookup as <code>signature</code>. Use <code>./std/</code> to require a local file. Add <code>--within</code> for the entry file’s lexical view. Repeat <code>--select NAME</code> to return only the named procedures and the types they depend on. Selection preserves declaration order and happens after Core checks the entire graph. <a href="../tests/interfaces/README.md#query-adapter">Query examples and toolchain options</a></p>
 <p>Use <code>./dev coverage FILE PROCEDURE</code> or <code>./dev coverage PROJECT MODULE.MEMBER</code> to inspect proofs and assumptions for one entry. For a resolved graph and selected input-preservation plan, Core's typing decision succeeds exactly when its rules admit a derivation. The Surface decision covers resolved value annotations. Separate certificates relate expanded source, selected bodies and Reference execution. Lexical expansion, external replies and native rendering have separate trust boundaries. For an unfinished expression, the editor can report its type and exit duties using a typed hole. Executable builds require the completed body. <a href="../../core/design/checked-declarations.md#check-proof-coverage">Proof coverage</a> · <a href="../../core/design/explicit-typing.md">Core typing decision</a> · <a href="../design/inference-proof.md">Surface decision</a> · <a href="../../editors/vive/README.md#typed-holes">Typed holes</a></p>

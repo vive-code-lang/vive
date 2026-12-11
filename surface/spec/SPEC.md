@@ -3210,7 +3210,8 @@ logical-line = ( conditional-rule | logical-locals | parallel-call, [ frame-succ
                  | static-binding
                  | static-bytes
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
-logical-control = ordered-assignment | logical-inline | logical-alternate | ( fragment-call | direct-fragment-call | lexical-head | indexed-edit | region-edit | logical-using | "on", "fail" | "with", "ambient" | logical-opening
+logical-control = ordered-assignment | logical-inline | logical-alternate | ( fragment-call | direct-fragment-call | lexical-head | scoped-function, lexical-value-body
+                    | indexed-edit | region-edit | logical-using | "on", "fail" | "with", "ambient" | logical-opening
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | logical-iteration
                     | "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | code-name ) ),
@@ -3346,10 +3347,12 @@ braced-provider = "extern", "c", [ provider-mode ], place-name, braced-signature
                   [ provider-effect ], ";" ;
 parallel-call = "parallel", frame-word, frame-arguments, "|", frame-word, frame-arguments ;
 lexical-function = ( lexical-head, frame-block | lexical-expression ), ";" ;
-lexical-binding = ( "let", CORE-NAME, [ ":", place-type ], "=" | CORE-NAME, [ ":", place-type ], ":="
-                  | "using", [ "on", "fail" ], CORE-NAME, ":", place-type, ( ":=" | "=" ) ), [ "move" ], "fn" ;
+scoped-function = "using", [ "on", "fail" ], CORE-NAME, ":", place-type, ( ":=" | "=" ), [ "move" ], "fn" ;
+lexical-binding = ( "let", CORE-NAME, [ ":", place-type ], "=" | CORE-NAME, [ ":", place-type ], ":=" ), [ "move" ], "fn"
+                | scoped-function ;
 lexical-head = lexical-binding, [ braced-signature | [ procedure-inputs ], "=>" ] ;
-lexical-expression = lexical-binding, ( braced-signature, "=" | [ procedure-inputs ], "=>" ), logical-body-results ;
+lexical-value-body = ( braced-signature, "=" | [ procedure-inputs ], "=>" ), logical-body-results ;
+lexical-expression = lexical-binding, lexical-value-body ;
 logical-statement = braced-assignment | conditional-rule, ";" | ( logical-binding | logical-chain | logical-locals ), ";" | logical-cleanup, ";" | static-bytes, ";" | "with", "ambient", frame-block
                   | "match", logical-value, "{", place-arm, { place-arm }, "}" | lexical-function | parallel-call, [ frame-successors | "either" ], ";"
                   | ( "return" | "fail" ), [ logical-results ], ";"
@@ -5952,6 +5955,9 @@ on every exit that runs the cleanup.
 Both forms allow `=` in place of `:=`. An indented function body belongs
 to the stored callable. Subsequent statements in the enclosing block
 can use the callable until its scope ends.
+If an expression on the declaration line supplies the complete
+function body, indent the caller's statements to limit the cleanup
+scope to those statements.
 
 With no explicit parameter list, `fn =>` inherits the stored callable's
 method inputs and exits. For example, `using read:Sample := fn => input`
@@ -5962,6 +5968,15 @@ name. Supply multiple results in method order, as in
 `fn => input, input +% 1`.
 [Capturing an outer name](../../core/tests/integration/callable/implement.vive)
 · [Returning a generic owner](../../core/tests/integration/callable/generic.vive)
+
+For a method with one fresh result, an explicit input list such as
+`fn(x, y) => &x` can rename the parameters. Their method types apply
+in declaration order. Written annotations and named place types take
+precedence. Write the input modes in the list. The result takes its
+type from the method, including the loan source under its local name.
+For a method returning `ref<word>@first`, the example borrows the first
+input `x`. Borrowing `y` fails the origin check.
+[Renamed inputs and result loan](../../core/tests/integration/source_forms/logical_calls/declarations.py)
 
 #### Inspecting a checked declaration
 

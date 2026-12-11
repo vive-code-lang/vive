@@ -484,6 +484,23 @@ fn caller(Key:word) -> a b c:word
             path.write_text(source + "fn caller(key:Key) -> y:word = 1\n")
             self.assert_rejected([VIVE, "check", path], "Key")
 
+    def test_contextual_loan_source(self):
+        source = """interface Pick
+  fn get(self:ref<Self>, first second:ref<word>) -> view:ref<word>@first
+fn caller(n:word) -> observed original other:word
+  using pick:Pick := fn(x, y) => &x
+  m := n +% 3
+  borrowed := pick.get(&n, &m)?
+  ref.word(observed, borrowed)
+  drop(borrowed)
+  return observed n m
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 7) == (7, 7, 10)
+        self.check_framed()
+        self.source.write_text(source.replace("=> &x", "=> &y"))
+        self.assert_rejected([VIVE, "check", self.source], "must derive from 'x'")
+
     def test_local_calls(self):
         (self.work / "lane.vive").write_text("""calls lane: *
 struct LanePacket value:word

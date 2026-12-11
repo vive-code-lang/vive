@@ -55,6 +55,22 @@ def resolve (site : Source.Line) (spec stem : String) (params : List String) : C
 def retains (e : Environment) (exit_ : Source.Exit) :=
   exit_.inheritEntry || exit_.fields.contains e.call.inputs.head!.name
 
+private def outputs (e : Environment) :=
+  let self := e.call.inputs.head!.name
+  e.call.successResults.filter (·.name != self)
+
+/-- The adapter passes inputs in declaration order. Bind their types and
+    the result's lenders under the worker's own parameter names. -/
+def expressionScope (e : Environment) (scope : HeaderScope) (names : List String) : HeaderScope := Id.run do
+  let [out] := e.outputs | return scope
+  if out.live then return scope
+  let inputs := e.call.inputs.tail!.zip names
+  let aliases := Std.HashMap.ofList (inputs.map fun (input,n) => (input.name,n))
+  let bind := fun ty => mapAnchors ty (fun n => aliases.getD n n)
+  let mut named := scope.defaults.named.insert anonymousResult (bind out.type.get!)
+  for (input,n) in inputs do named := named.insertIfNew n (bind input.type.get!)
+  return {scope with defaults := {scope.defaults with named}}
+
 /-- A contextual closure inherits the method's inputs and exits except for
     the receiver. With `=>`, a single fresh result is anonymous, so its
     method name cannot hide a capture. A returned input keeps its name. -/
@@ -62,7 +78,7 @@ def header (e : Environment) (site : Source.Line) (name : String)
     (expression? : Option (Array Token) := none) : Logical.Header :=
   let f := e.call.frame
   let self := e.call.inputs.head!.name
-  let outputs := e.call.successResults.filter (·.name != self)
+  let outputs := e.outputs
   let key := match outputs with
     | [out] => if expression?.isSome && !out.live then
         fun n => if n == out.name then anonymousResult else n

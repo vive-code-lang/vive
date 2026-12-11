@@ -45,7 +45,7 @@ theorem arrowType_iff :
 
 def Results (types : ExitTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
   if (token s).text = "=>" then
-    ∃ ty, types.defaults.defaultType = some ty ∧ [{name := anonymousResult, ty}] = ps ∧ s = t
+    ∃ ty, types.defaults.lookup anonymousResult = some ty ∧ [{name := anonymousResult, ty}] = ps ∧ s = t
   else if (token s).text = "->" then
     if (token (advance s)).text = ":" then TypedResult (advance (advance s)) ps t
     else (ArrowType types (advance s) ∧ TypedResult (advance s) ps t) ∨
@@ -56,7 +56,7 @@ def Results (types : ExitTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) 
 theorem results_iff : Reads (results types) s ps t ↔ Results types s ps t := by
   unfold Results
   by_cases value : (token s).text = "=>"
-  · cases ht : types.defaults.defaultType <;> simp [results,value,ht,and_assoc,exists_and_left]
+  · cases ht : types.defaults.lookup anonymousResult <;> simp [results,value,ht,and_assoc,exists_and_left]
   by_cases arrow : (token s).text = "->"
   · by_cases colon : (token (advance s)).text = ":" <;>
       simp [results,value,arrow,colon,accept_bind,typeWord_iff,← arrowType_iff,TypedResult,NamedResults,
