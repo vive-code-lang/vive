@@ -86,12 +86,32 @@ private def packetSymbols (doc : Document) (name : Token) (entries : Core.Packed
     fields := fields.insert key (doc.symbol t .field detail)
   return fields
 
+/-- A lowered receiver call retains the source column and the selected
+    target. Storage types alone cannot recover an alias-specific method. -/
+private def Index.methodUse? (idx : Index) (line : Source.Line) : Option (Position × Symbol) := do
+  let .ok (some call) := line.content.call? | none
+  let tokens := idx.doc.row line.number
+  let pos ← tokens.findIdx? (·.column == line.column)
+  guard (tokens[pos+1]?.any (·.text == "."))
+  let (name,next) ← (Surface.reference.finish {path := idx.doc.path,tokens,pos}).toOption
+  guard (tokens[next.pos]?.any fun t => t.text == "(" || t.text == "<")
+  let member ← tokens[next.pos-1]?
+  let point := idx.doc.start member
+  guard ((idx.callee? point name.text).isNone)
+  let key := Source.Targets.name call.target
+  let sym ← idx.callee? point key
+  return (point,{sym with name := key})
+
 def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
     (units : List Source.Module) (types : List Core.Record) (origin : String) : Index := Id.run do
   let mut idx := index
   let records := Std.HashMap.ofList (types.map fun r => (r.name,r))
   for unit in units do
     for d in unit.declarations do
+      if d.procedure.isSome && d.header.file == some origin then
+        for line in d.body do
+          if let some (point,sym) := idx.methodUse? line then
+            idx := {idx with uses := idx.uses.insert point sym}
       let (_,_,words) := Source.recordModifiers d.header.words
       let kind :: n :: _ := words | continue
       unless ["type","record","resource","variant","opaque","host","frame"].contains kind do continue

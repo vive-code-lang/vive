@@ -3,7 +3,6 @@ import Lean.Data.Lsp.LanguageFeatures
 import Vive.Identifier.Qualified
 import Vive.Editor.Document
 import Vive.Surface.Syntax
-import Vive.Surface.Frame.CallScope.Methods
 import Vive.Surface.Frame.CallScope.Views
 
 namespace Vive.Editor
@@ -104,21 +103,14 @@ def Index.lookup? (i : Index) (visible : SymbolLookup) (name : String) : Option 
     owner := (owner.bind fun s => (i.fields[s.typeName]?).bind (·[f]?)) <|> visible path
   owner
 
-/-- An imported name wins over receiver syntax. For a named place or
-    field, use the same method lookup as the compiler. -/
+/-- Prefer an imported name. Otherwise use the selected receiver call
+    from lowering, including during an edit of its arguments. -/
 def Index.resolveCall? (i : Index) (callee : Token) (name : String) : Option (String × Symbol) := do
   let p := i.doc.start callee
   if let some s := i.callee? p name then return (name,s)
-  guard (name.contains '.')
-  let typeOf := fun key => do
-    let place ← i.lookup? (i.visible? p) key
-    guard (place.kind == .variable || place.kind == .field)
-    return place.typeName
-  let find := fun key => (i.callee? p key).map fun _ => key
-  let result : Except String _ := i.calls.receiverTarget? {callee with text := name} {path := i.doc.path,tokens := #[]}
-    (pure ∘ typeOf) (fun _ => pure none) (pure ∘ find)
-  let some (_,target) ← result.toOption | none
-  return (target,← i.callee? p target)
+  let s ← i.uses[p]?
+  guard (s.kind == .function && (i.doc.before (i.doc.stop callee)).1 == name)
+  return (s.name,s)
 
 def recordName : Core.Ty → String
   | .ref t => recordName t
@@ -177,8 +169,6 @@ def Index.resolveToken? (i : Index) (t : Token) (p : Position) (visible : Symbol
   if let some s := i.uses[r.start]? then return (s,r)
   guard (Identifier.valid t.text)
   let (name,start) := i.doc.before r.end
-  if name.contains '.' && i.doc.isCallee t then
-    if let some (_,s) := i.resolveCall? t name then return (s,⟨start,r.end⟩)
   let scope := i.tokenScope p t name visible
   let s ← i.lookup? (i.memberScope i.doc scope name start) name
   return (s,⟨start,r.end⟩)
@@ -199,14 +189,12 @@ def Index.references (i : Index) (target : Symbol) (definition : Location) : Arr
   let same := fun (s : Symbol) => s.target == target.target && s.location == some definition
   let mut names := Std.HashSet.ofList [Identifier.short target.name]
   for (n,s) in i.globals do
-    unless same s do continue
-    let short := Identifier.short n
-    names := names.insert short
-    -- Either part of Type_method may itself contain underscores.
-    -- Receiver lookup below decides which suffixes actually refer here.
-    if s.kind == .function then
-      let parts := short.splitOn "_"
-      for j in [1:parts.length] do names := names.insert ("_".intercalate (parts.drop j))
+    if same s then names := names.insert (Identifier.short n)
+  if target.kind == .function then
+    for (p,s) in i.uses do
+      unless same s do continue
+      if let some t := (i.doc.row (p.line + 1)).find? (fun t => i.doc.start t == p) then
+        names := names.insert t.text
   let bindings := i.locals.filter fun b => same b.symbol
   for b in bindings do names := names.insert (Identifier.short b.symbol.name)
   let localVariable := target.kind == .variable

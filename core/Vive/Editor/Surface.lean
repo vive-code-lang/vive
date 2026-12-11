@@ -111,7 +111,8 @@ def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : O
   let mut active := site.argument
   let checked := if i.error.isSome then previous.getD i else i
   let calls := checked.calls
-  let key := if s.name == name then s.target else name
+  let receiver := name != site.name
+  let key := if !receiver && s.name == name then s.target else name
   if let some c := calls.find? key then
     let sites := i.doc.argumentSites? p site
     let physical := site.explicit || sites.any (fun a => c.namesDestination a.labels)
@@ -120,7 +121,6 @@ def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : O
       s := s.signature {info with kind := "physical"}
     let fields := if physical then c.frame.formals else c.inputs
     if fields.length == s.parameters.size then
-      let receiver := name != site.name
       let written := if receiver then c.inputs.drop 1 ++ fields.filter (!·.live) else fields
       active := (sites.bind (·.parameter? checked p site written c.frame.logical)).getD active
       if receiver then

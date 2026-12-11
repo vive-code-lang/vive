@@ -170,6 +170,12 @@ def session(work):
     ask(95, "signatureHelp", "groups", 16, method.index("why"))
     ask(96, "signatureHelp", "groups", 17, len("    return task.item.n("))
     ask(97, "references", "groups", 12, len("private fn "), context={"includeDeclaration": False})
+    row = "  return id.read()? + x.read()?"
+    open_file("ids", "defaults word wrapping\ntype ID = word\n"
+              "private fn ID_read(x:ID) => x + 3\nprivate fn word_read(x:word) => x + 7\n"
+              f"fn result x =>\n  let id:ID = x\n{row}\n")
+    ask(98, "definition", "ids", 6, row.index("read"))
+    ask(99, "definition", "ids", 6, row.rindex("read"))
     open_file("owner", "private record State open in sibling.vive read count:word held:word\n")
     for n, file in [(31, "sibling"), (32, "reader")]:
         open_file(file, "imports owner\nfn size(item:&State) -> n:word\n  return item.count\n")
@@ -266,6 +272,7 @@ def session(work):
     assert values[95]["activeParameter"] == 3, values[95]
     assert values[96]["activeParameter"] == 1, values[96]
     assert {r["range"]["start"]["line"] for r in values[97]} == {16, 17}, values[97]
+    assert [values[n]["range"]["start"]["line"] for n in (98, 99)] == [2, 3]
     assert values[30]["contents"]["value"] == values[27]["signatures"][0]["label"]
     assert values[29]["activeParameter"] == 2 and len(values[29]["signatures"][0]["parameters"]) == 4
     reports = [m["params"] for m in messages if m.get("method") == "textDocument/publishDiagnostics"]
