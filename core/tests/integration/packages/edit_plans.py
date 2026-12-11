@@ -3,6 +3,7 @@ import ctypes
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 import json
+import os
 from pathlib import Path
 import shutil
 import sqlite3
@@ -30,6 +31,41 @@ def emit(work, cache, *flags):
     info = json.loads(subprocess.check_output(
         [driver, "package", "emit", work, "--cache", work / cache, "-o", out, *flags]))
     return info["planned"], {p.name: p.read_bytes() for p in out.iterdir() if p.is_file()}
+
+
+def toolchain_edits(work):
+    """Nested compiler options and linker inputs affect different build stages."""
+    (work / "vive.toml").write_text('[package]\nname="flags"\nversion="1"\n'
+                                    '[exports]\nlevel="vive_level"\n[native]\n'
+                                    'trust=["flags@1/lib.vive"]\nheaders={"flags@1/lib.vive"="level.h"}\n')
+    (work / "lib.vive").write_text("extern c number() -> n:word = const LEVEL value\n"
+                                   "fn level(x:word) -> n:word = x +% number()?\n")
+    (work / "level.h").write_text("#include <offset.h>\nunsigned extra(void);\n#define LEVEL (BASE + OFFSET + extra())\n")
+    for offset in (0, 4):
+        directory = work / str(offset)
+        directory.mkdir()
+        (directory / "offset.h").write_text(f"#define OFFSET {offset}\n")
+    extra = work / "extra.c"
+    extra.write_text("unsigned extra(void) { return EXTRA; }\n")
+    compiler, nested, linker = (work / name for name in ("cc", "nested flags", "ld"))
+    compiler.write_text(f'@"{nested}"')
+    nested.write_text("-DBASE=1")
+    linker.write_text(f'"{extra}" -DEXTRA=10')
+
+    def compile_package(offset=0):
+        return json.loads(subprocess.check_output([
+            driver, "build", work, "--cache", work / "cache", f"--cflag=@{compiler}", f"--ldflag=@{linker}"
+        ], env={**os.environ, "CPATH": str(work / str(offset))}))
+
+    compile_package()
+    assert compile_package()["cache_hit"]
+    nested.write_text("-DBASE=2")
+    assert compile_package()["objects"]
+    linker.write_text(f'"{extra}" -DEXTRA=20')
+    linked = compile_package()
+    assert linked["linked"] and not linked["objects"]
+    redirected = compile_package(offset=4)
+    assert value(ctypes.CDLL(redirected["output"]), "level", 3) == (True, 29)
 
 
 def repeated_calls(work):
@@ -1631,6 +1667,8 @@ if __name__ == "__main__":
         literal_division(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-outcomes-") as tmp:
         nested_outcomes(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-toolchain-") as tmp:
+        toolchain_edits(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-edit-") as tmp:
         shared(Path(tmp))
         loop(Path(tmp))

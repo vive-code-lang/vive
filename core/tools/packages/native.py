@@ -54,7 +54,7 @@ class NativeBuild:
     def library_inputs(self):
         """Inputs beyond the checked plan that can change a linked library or its header."""
         args, exports, workers, tools = self.args, self.exports, self.workers, self.tools
-        key = encode([self.root.key, tools.config, args.kind, args.program, args.ldflag,
+        key = encode([self.root.key, tools.config, args.kind, args.program, tools.link_key,
                       [str(p) for p in args.provider_object]])
         inputs = [file_stamps(args.provider_object), tools.runtime_inputs(self.sources), tools.headers, tools.quote_dir]
         if self.data.versions:
