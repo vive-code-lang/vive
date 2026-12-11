@@ -83,7 +83,7 @@ def attached (ts : Array Token) (i : Nat) :=
   (adjacent ts i || !sameLine ts (i-1) i) && match ts[i]!.text with
     | "{" => Template.hole ts i
     | "}" => i ≥ 2 && Template.hole ts (i-2)
-    | text => !["?","->",";"].contains text
+    | text => !["?","->",";",":="].contains text
 
 def symbol (ts : Array Token) (i : Nat) := placeName ts[i]!.text || Template.hole ts i
 

@@ -849,6 +849,11 @@ The same groups work in explicit returns on either exit, as in
 <code>return 1 row.low row.high</code> and <code>fail start stop, length - start</code>.
 If the first destination is a statement keyword, use commas throughout
 its list, as in <code>read, write = flags(x)?</code>.</p>
+<p>For one local in a logical procedure, <code>x:T := expression</code> supplies
+the same type and lexical scope as <code>let x:T = expression</code>. The
+initializer can read an outer <code>x</code>. End a label's line at the colon
+before a fresh binding. On one line, <code>label: x := value</code> binds a
+local named <code>label</code> with type <code>x</code>.</p>
 <p>In a logical procedure, <code>a b := p(x)?</code> binds both results in the
 current lexical scope. In <code>a b := u16(x), u32(y)</code>, the expressions
 supply the types. They evaluate from left to right with the enclosing
@@ -1245,9 +1250,11 @@ putting it back. <a href="../SYNTAX.md#edit-an-arm-of-a-nested-variant">Example<
 <h3 id="scoped-disposal">Scoped disposal</h3>
 <p>In a logical <code>fn</code>, <code>using name := expression</code> binds a local and
 registers its disposal after initialization succeeds. Use
-<code>using name:Type = expression</code> to supply a destination type. Write <code>using name</code>
-to register an existing place. An indented body gives either form its
-own scope. Without a body, the enclosing block sets the lifetime.
+<code>using name:Type := expression</code> or <code>using name:Type = expression</code>
+to supply the local's type. <code>using name = expression</code> assigns to a
+place before registering it. <code>using name</code> registers an initialized
+place. An indented body gives any of these forms its own scope.
+Without a body, the enclosing block sets the lifetime.
 On leaving the scope, Vive runs the registered drops in reverse order.
 A return evaluates its results first.
 An explicit <code>fail</code> also closes active scopes. <code>break</code>, <code>continue</code> and
@@ -1269,13 +1276,11 @@ at that point, and end any conflicting loans. Use a refusal handler
 instead when success moves the owner elsewhere. An explicit jump to
 a named label uses its written edge and must satisfy the destination's
 ownership obligations.</p>
-<p><code>using on fail name := expression</code> binds the result and installs
-<code>on fail drop(name)</code> after successful initialization. Write
-<code>using on fail name:Type = expression</code> for an explicitly typed binding,
-<code>using on fail name = expression</code> for an ordinary assignment, or
-<code>using on fail name</code> for an existing place. An indented body sets the
-handler’s scope. The ordinary refusal handler rules apply. On success
-the caller still owns the place and can transfer it.</p>
+<p><code>using on fail</code> accepts the same bindings, assignments and initialized
+places as <code>using</code>. It installs <code>on fail drop(name)</code> after successful
+initialization. An indented body sets the handler’s scope. The ordinary
+refusal handler rules apply. On success the caller still owns the
+place and can transfer it.</p>
 <h3 id="transfer-a-fresh-owner">Transfer a fresh owner</h3>
 <p>Pass a constructor or single-result call directly to a <code>take</code> parameter
 when the caller has no use for a returned owner.</p>
@@ -2545,8 +2550,8 @@ logical-place-call = [ call-policy ], logical-operation, logical-operand, { logi
 direct-fragment-call = IDENT, (fragment-start | &quot;[&quot;, [ family-lines ], &quot;]&quot;, [ &quot;,&quot; ], (fragment-start | frame-value-argument)), { [ &quot;,&quot; ], ( frame-value-argument | fragment-start | family-rows ) } ;
 fragment-start = family-constant | &quot;&amp;&quot;, family-symbol | argument-range ;
 logical-condition = logical-value | [ &quot;!&quot; ], &quot;try&quot;, ( frame-call | parallel-call | logical-place-call ) ;
-logical-using = &quot;using&quot;, [ &quot;on&quot;, &quot;fail&quot; ], CORE-NAME, [ ( &quot;:=&quot; | &quot;:&quot;, frame-word, &quot;=&quot; ), logical-value ]
-              | &quot;using&quot;, &quot;on&quot;, &quot;fail&quot;, CORE-NAME, &quot;=&quot;, logical-value ;
+logical-binding = CORE-NAME, &quot;:&quot;, plain-frame-word, &quot;:=&quot;, logical-value ;
+logical-using = &quot;using&quot;, [ &quot;on&quot;, &quot;fail&quot; ], CORE-NAME, [ [ &quot;:&quot;, plain-frame-word ], ( &quot;:=&quot; | &quot;=&quot; ), logical-value ] ;
 logical-cleanup = ( &quot;drop&quot; | &quot;clear&quot; ), CORE-NAME, { &quot;,&quot;, CORE-NAME } | logical-using ;
 static-bytes = &quot;static&quot;, &quot;bytes&quot;, CORE-NAME, [ &quot;as&quot;, CORE-NAME ] ;
 (* Each initialized local binds one destination. *)
@@ -2560,7 +2565,7 @@ logical-line = ( conditional-rule | &quot;let&quot;, ( &quot;..&quot;, CORE-NAME
                  | ( &quot;read&quot; | &quot;write&quot; ), CORE-NAME, &quot;[&quot;, logical-field-offset, &quot;]&quot;, logical-field-group, { logical-field-group }
                  | ( frame-assignment | destination-names, &quot;=&quot;, logical-results ), [ &quot;or&quot;, &quot;return&quot;, [ logical-results ] ]
                  | CORE-NAME, &quot;=&quot;, CORE-NAME, &quot;=&quot;, { CORE-NAME, &quot;=&quot; }, logical-value
-                 | ( CORE-NAME | opened-place ), &quot;:=&quot;, logical-values
+                 | logical-binding | ( CORE-NAME | opened-place ), &quot;:=&quot;, logical-values
                  | CORE-NAME, &quot;,&quot;, CORE-NAME, { &quot;,&quot;, CORE-NAME }, &quot;:=&quot;, logical-results
                  | destination-names, &quot;:=&quot;, logical-results
                  | logical-places | logical-update | logical-unit-update | logical-call-update | member-writes
@@ -2712,7 +2717,7 @@ lexical-binding = &quot;let&quot;, CORE-NAME, [ &quot;:&quot;, place-type ], &qu
 lexical-head = lexical-binding, [ braced-signature | [ procedure-inputs ], &quot;=&gt;&quot; ] ;
 lexical-expression = lexical-binding, ( braced-signature, &quot;=&quot;, logical-body-results
                      | [ procedure-inputs ], &quot;=&gt;&quot;, logical-value ) ;
-logical-statement = braced-assignment | conditional-rule, &quot;;&quot; | logical-cleanup, &quot;;&quot; | static-bytes, &quot;;&quot; | &quot;with&quot;, &quot;ambient&quot;, frame-block
+logical-statement = braced-assignment | conditional-rule, &quot;;&quot; | logical-binding, &quot;;&quot; | logical-cleanup, &quot;;&quot; | static-bytes, &quot;;&quot; | &quot;with&quot;, &quot;ambient&quot;, frame-block
                   | &quot;match&quot;, logical-value, &quot;{&quot;, place-arm, { place-arm }, &quot;}&quot; | lexical-function | parallel-call, [ frame-successors | &quot;either&quot; ], &quot;;&quot;
                   | ( &quot;return&quot; | &quot;fail&quot; ), [ logical-results ], &quot;;&quot;
                   | ( &quot;break&quot; | &quot;continue&quot; ), &quot;;&quot;

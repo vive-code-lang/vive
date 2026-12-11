@@ -664,7 +664,7 @@ mutual
       if failureOnly then discard take; discard take
       let place ← peek
       let op := (← peekAt 1).text
-      if op == ":=" || failureOnly && op == "=" then assignLocals (← name)
+      if op == ":=" || op == "=" then assignLocals (← name)
       else
         discard name
         if let some ty ← localType then
