@@ -1,9 +1,23 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Syntax
 import ViveProofs.Parser.Movement
+import ViveProofs.Parser.Region
 
 namespace ViveProofs.Parser
 open Vive.Surface Lean.Order
 open scoped Pass.Recursion
+
+abbrev ReadExpr : ExprRule := fun m => Reads (expression m)
+
+private theorem advances_literal? (t : Token) : Advances (openedLiteral? t) := by
+  unfold openedLiteral?
+  apply Advances.bind _ _ Advances.get
+  intro _
+  split <;> cursor_motion advances_useMember
+
+theorem advances_setMember (t : Token) : Advances (Vive.Surface.Parser.setMember t) := by
+  unfold Vive.Surface.Parser.setMember
+  cursor_motion advances_literal?, advances_number, Option.forall, and_self
 
 private theorem all_admissible {α β : Type} [CCPO β] {P : β → Prop} (h : admissible P) :
     admissible (fun f : α → β => ∀ a, P (f a)) :=

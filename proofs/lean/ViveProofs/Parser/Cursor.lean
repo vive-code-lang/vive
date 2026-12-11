@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Syntax
+import Vive.Surface.Syntax.Cursor
 import ViveProofs.Parser.Pass
 
 /-! The parser consumes located tokens from one array. The next position

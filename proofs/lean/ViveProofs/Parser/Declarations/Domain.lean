@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Number
 import Vive.Surface.Declarations.Headers
 import ViveProofs.Arithmetic.Admission
 import ViveProofs.Parser.Syntax
@@ -34,11 +35,8 @@ inductive Signed (s : Cursor) : Int → Cursor → Prop
   | negative (minus : (token s).text = "-") (value : Integer (token (advance s)).text n) :
     Signed s (-(Int.ofNat n)) (advance (advance s))
 
-@[local simp] private theorem reads_number : Reads (number x) s n t ↔ Integer x.text n ∧ s = t :=
-  finish_iff.symm.trans (Grammar.Lexical.number_iff ..)
-
 theorem signed_iff : Reads signedNumber s n t ↔ Signed s n t := by
-  simp only [signedNumber, reads_bind, reads_take, reads_number, reads_pure, and_assoc,
+  simp only [signedNumber, reads_bind, reads_take, integer_read, reads_pure, and_assoc,
     exists_and_left, exists_eq_left']
   simp [and_assoc, exists_and_left, exists_eq_left']
   constructor

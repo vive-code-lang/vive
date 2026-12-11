@@ -4,8 +4,8 @@ import ViveProofs.Grammar.Lexer.Numbers
 import ViveProofs.Text.Prefix
 
 /-! Bridge the scalar spelling of an integer token to the byte-based
-    grammar used to specify its value. The token chosen by the production
-    scanner can always be decoded by the production numeric reader. -/
+    grammar used to specify its value. The scanner takes the longest
+    prefix that spells an integer in the selected radix. -/
 namespace ViveProofs.Grammar.Lexer
 open ViveProofs.Text
 open Vive.Surface.Lexer
@@ -120,10 +120,6 @@ theorem numeral_iff (text : String) : Numeral text.toList ↔ ∃ n, Lexical.Int
       exact decoded 0 start digits
     · rintro ⟨_, d⟩
       exact .decimal (spelled d start)
-
-theorem numeral_reader (t : Vive.Surface.Token) (cursor : Vive.Surface.Cursor) :
-    Numeral t.text.toList ↔ ∃ n, (Vive.Surface.number t).finish cursor = .ok (n, cursor) := by
-  simp only [Lexical.number_iff, and_true, numeral_iff]
 
 /-- No longer prefix of this input can be decoded as an integer. -/
 theorem longest_decodable (h : Suffix s pos (c :: cs)) (first : Digit false c)
