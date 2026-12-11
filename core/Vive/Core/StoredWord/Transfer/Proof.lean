@@ -225,26 +225,36 @@ theorem transfer_value (raw : runOp policy s m (.scalar d (.integer f a b)) = .o
   rw [Nat.mod_eq_of_lt fits]
   exact bound
 
-private theorem forget_valid (slots : List Nat) (outside : ∀ i code, facts.get? i = some code →
-    i ∉ slots → Range.word t i ≤ decode code) : Valid (forget facts slots) t := by
-  induction slots generalizing facts with
-  | nil => intro i code hit; exact outside i code hit (by simp)
-  | cons j rest ih =>
-    apply ih
-    intro i code hit notRest
-    rw [Frame.get_put] at hit
-    obtain ⟨prior,found,rfl⟩ := Option.map_eq_some.mp hit
-    by_cases same : j = i
-    · simp only [if_pos same,decode]
-      exact word_le_max _
-    · simpa [same] using outside i prior found (by simp [Ne.symm same,notRest])
+theorem get_forget (facts : Frame) (written : List Nat) (i : Nat) :
+    (forget facts written).get? i = (facts.get? i).map (fun old => if i ∈ written then 0 else old) := by
+  induction written generalizing facts with
+  | nil => simp [forget]
+  | cons dst rest ih =>
+    simp only [forget, ih, Frame.get_put, Option.map_map, Function.comp_def]
+    by_cases eq : dst = i
+    · simp [eq]
+    · simp [eq, Ne.symm eq]
+
+/-- Replacing a learned bound has the same effect at every slot as first
+    clearing all written slots, even if a write list repeats an index. -/
+theorem get_replace (facts : Frame) (slots : List Nat) (dst code i : Nat) :
+    ((forget facts (slots.erase dst)).put dst code).get? i = ((forget facts slots).put dst code).get? i := by
+  simp only [Frame.get_put, get_forget, Option.map_map, Function.comp_def]
+  by_cases same : i = dst
+  · simp [same]
+  · simp only [List.mem_erase_of_ne same]
 
 /-- Forgetting the written slots is sound even if their replacements are arbitrary. -/
 theorem Valid.kept (valid : Valid facts s) (same : ∀ i, i ∉ written → t[i]? = s[i]?) :
-    Valid (forget facts written) t :=
-  forget_valid written fun i code hit outside => by
-    rw [Range.word_eq (same i outside)]
-    exact valid i code hit
+    Valid (forget facts written) t := by
+  intro i code hit
+  rw [get_forget] at hit
+  obtain ⟨old,found,rfl⟩ := Option.map_eq_some.mp hit
+  by_cases cleared : i ∈ written
+  · simp only [if_pos cleared,decode]
+    exact word_le_max _
+  · rw [if_neg cleared,Range.word_eq (same i cleared)]
+    exact valid i old found
 
 private theorem with_bound (valid : Valid facts s) (known : Range.word s slot ≤ cap) :
     Valid (facts.put slot (encode cap)) s := by
@@ -272,7 +282,10 @@ theorem Valid.step (valid : Valid facts s)
   | none => simpa [transfer,picked,kept] using retained
   | some pair =>
     obtain ⟨dst,cap⟩ := pair
-    simpa [transfer,picked,kept] using with_bound retained (known dst cap picked)
+    intro i code hit
+    apply with_bound retained (known dst cap picked) i code
+    cases writes : Range.writtenSlots ok op <;>
+      simpa only [transfer,picked,writes,get_replace,kept] using hit
 
 theorem Valid.primitive (valid : Valid facts s) (raw : runOp policy s m op = .ok out) :
     Valid (transfer facts op out.ok) out.slots :=
