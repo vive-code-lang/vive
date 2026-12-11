@@ -253,6 +253,10 @@ a call or a constructor on the next line. A nested group can wrap too.
     min(limit, x + 1))?
 ```
 
+In this indented file, `fn width` exports the procedure. You can also
+write `pub fn width`. In an ordinary braced module, write `pub fn`
+to export a procedure.
+
 `private ordered` declares a helper visible in this module.
 `private fn ordered` means the same thing. Keep `fn` when generating
 a name that might itself be a declaration keyword such as `table`.

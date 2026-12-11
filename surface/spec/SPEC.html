@@ -151,6 +151,7 @@ error. Record field ranges and <code>..0</code> keep their own rules. A physical
 invocation and the native interface
 still use the complete frame. Changing a default changes calls
 that omit it when those callers are rebuilt.</p>
+<p>In an indented file, <code>fn</code> and <code>pub fn</code> both export a procedure. In an ordinary braced module, <code>fn</code> is local and <code>pub fn</code> exports the procedure. <a href="../../core/tests/integration/source_forms/logical_calls.vive">Imported procedures</a></p>
 <p>A private logical procedure can start with <code>private</code> and its name. For instance, <code>private identity n =&gt; n</code> declares the same procedure as <code>private fn identity n =&gt; n</code>. Use the explicit <code>fn</code> if the name starts with a declaration keyword such as <code>table</code>, or with a quoted token. The same rule applies in braced modules.</p>
 <p>A logical procedure can return one anonymous value. Write <code>fn identity n:word -&gt; word = n</code>, or use <code>fn identity n =&gt; n</code> when <code>places: word</code> supplies the type. An indented body can follow either header. An explicit refusal clause can follow a written result type. An expression call receives the value. A frame call supplies its destination by position, as in <code>if try identity(.., answer)</code>. That destination is vacant on entry and live only on success.</p>
 <p>For a single bare name after <code>-&gt;</code>, a parameter or named place default takes precedence. Otherwise a builtin type such as <code>word</code> or a name starting with an uppercase letter such as <code>Row</code> denotes an anonymous result type. Other bare names denote output places. A compound type such as <code>Box&lt;T&gt;</code>, <code>u8[]</code> or <code>&amp;Row@src</code> is anonymous. A list of outputs always names places. Write <code>-&gt; :Type</code> or, after parenthesized inputs, <code>): Type</code> to force a type, including a lowercase alias. Write <code>-&gt; bytes:word</code> to keep an output named <code>bytes</code> whose type is <code>word</code>. These distinctions apply before nominal type resolution. <a href="../../core/examples/byte_pixels.vive">Pixel encoder</a></p>
@@ -2468,7 +2469,7 @@ frame-statement = logical-statement | frame-local | frame-exit | frame-condition
 frame-guard = &quot;guard&quot;, logical-values, [ &quot;else&quot;, CORE-NAME | &quot;-&gt;&quot;, CORE-NAME, &quot;,&quot;, CORE-NAME ], &quot;;&quot; ;
 (* After &quot;private&quot; alone the name begins with an identifier outside the declaration keywords. *)
 logical-introducer = [ &quot;private&quot; | &quot;policy&quot; ], &quot;fn&quot; | &quot;private&quot; ;
-logical-procedure = logical-introducer, frame-word, [ &quot;cold&quot; ], [ &quot;open&quot;, &quot;in&quot;, frame-word ], [ progress ],
+logical-procedure = ( logical-introducer | &quot;pub&quot;, &quot;fn&quot; ), frame-word, [ &quot;cold&quot; ], [ &quot;open&quot;, &quot;in&quot;, frame-word ], [ progress ],
                     [ &quot;[&quot;, arithmetic-mode, &quot;]&quot; ],
                     ( ( logical-signature | grouped-signature | logical-frame-states | &quot;:&quot;, CORE-NAME ),
                       ( &quot;=&quot;, logical-body-results, NEWLINE | logical-body )

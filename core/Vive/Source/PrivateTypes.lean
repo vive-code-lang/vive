@@ -12,6 +12,10 @@ namespace Vive.Source.PrivateTypes
 
 open Surface
 
+private def unmarked : List String → List String
+  | "private" :: rest | "policy" :: rest | "pub" :: rest => rest
+  | words => words
+
 private structure Parameter where
   token : Token
   annotation : Option String
@@ -127,7 +131,7 @@ private def headers (path : String) (spans : Comments.Spans) (groups : Frame.Inp
     unless header do continue
     let words := Source.tokens text
     if words.isEmpty then continue
-    let raw := if ["private","policy"].contains words.head! then words.drop 1 else words
+    let raw := unmarked words
     let short := Bodies.shortHead text.toSubstring
     if short || ["fn","proc"].contains (raw.head!) then
       if let some name := raw[if short then 0 else 1]? then
@@ -276,7 +280,7 @@ private def constraints (path : String) (spans : Comments.Spans) (hs : Array Hea
       continue
     let words := Source.tokens text
     if words.isEmpty then continue
-    let raw := if ["private","policy","pub"].contains words.head! then words.drop 1 else words
+    let raw := unmarked words
     let fileGroup := fileGroupDirective row
     if top text && (fileGroup || ["import","include"].contains words.head! || raw.head?.any (["extern","foreign"].contains ·)) then
       let ts ← lexFrame path text line
