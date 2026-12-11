@@ -260,6 +260,15 @@ mutual
   def block : Parse (Array Stmt) := Parser.braces statement
   partial_fixpoint
 
+  /-- A single return has the same local scope as a braced branch. -/
+  def branchBody : Parse (Array Stmt) := do
+    let t ← peek
+    match t.text with
+    | "{" => block
+    | "return" => return #[← statement]
+    | _ => syntaxError t "expected a block or explicit return"
+  partial_fixpoint
+
   def statement : Parse Stmt := do
     let t ← peek
     Parser.locatedStatement t (← statementFrom t)
@@ -274,12 +283,12 @@ mutual
     | "if" =>
       discard take
       let cond ← expression
-      let yes ← block
+      let yes ← branchBody
       let mut no := #[]
       if ← accept "else" then
         if (← peek).text == "if" then
           no := #[← statement]
-        else no ← block
+        else no ← branchBody
       return .branch cond yes no
     | "while" =>
       discard take; let e ← expression; return .loop e (← block)
@@ -307,13 +316,7 @@ mutual
       discard take
       let e ← expression
       let arms ← Parser.matchArms fun tag payload _ => do
-        let body ← if (← peek).text == "{" then block else do
-          unless (← peek).text == "return" do
-            syntaxError (← peek) "expected a block or explicit return after '=>'"
-          -- The omitted braces still introduce the same logical arm scope.
-          let terminal ← statement
-          pure #[terminal]
-        return (tag,payload,body)
+        return (tag,payload,← branchBody)
       return .matchValue t e arms
     | "(" =>
       discard take
@@ -338,14 +341,14 @@ mutual
         return .assignField name field (Parser.updated op (.field (.name name) field) e)
       if (← peek).text == "(" then
         let names ← Parser.patternPayloads; expect ":="; let e ← expression; expect "else"
-        return .patternBind name names e (← block)
+        return .patternBind name names e (← branchBody)
       let ty ← if ← accept ":" then do
         let first ← peek; let annotation ← typeRef; pure <| some {first with text := annotation.spelling}
         else pure none
       if ← accept ":=" then
         let e ← expression
         if ty.isNone then
-          if ← accept "else" then return .patternBind name #[] e (← block)
+          if ← accept "else" then return .patternBind name #[] e (← branchBody)
         expect ";"
         return .bind name ty e
       if ty.isSome then syntaxError name "type annotation requires a binding"

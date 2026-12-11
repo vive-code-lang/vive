@@ -121,6 +121,12 @@ around a conditional used as an operand, as in
 
 A function can also return a `Result` with a different payload type for each alternative. In the [match example](spec/examples/returned-match.vive), the helper `choose(n:N) -> Result[N,Code]` returns `Ok(n)` when `n` is positive and `Err(0)` when `n` is zero. Its caller uses `match` to select an expression and bind the payload. Only the selected expression runs.
 
+To continue with the payload, write `Ok(count) := read(ready) else return 0;`.
+The [pattern binding example](spec/examples/pattern-bindings.vive) returns
+zero on refusal and uses `count` on success. A single `return` can also
+stand alone after an `if` condition, an `else` or a match arrow. Use braces
+for other branch bodies.
+
 `sum Choice { Empty, Item(N) }` declares a type. You can also name a
 function `sum`, bind `sum := a + b;` or read a field with `row.sum`.
 

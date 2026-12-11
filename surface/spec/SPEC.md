@@ -3005,7 +3005,7 @@ implementation = "impl", type, "for", type, "{", { function }, "}" ;
 block = "{", { statement }, "}" ;
 statement = host-capture | failure-binding | outcome-binding | record-binding | binding | assignment | return | conditional | loop | count-iteration | iteration | match | scope
           | "break", ";" | "continue", ";" | "unsafe", block | expression, ";" ;
-outcome-binding = IDENT, [ "(", pattern-binding, { ",", pattern-binding }, ")" ], ":=", expression, "else", block ;
+outcome-binding = IDENT, [ "(", pattern-binding, { ",", pattern-binding }, ")" ], ":=", expression, "else", branch-body ;
 record-binding = "(", pattern-binding, ",", [ pattern-binding, { ",", pattern-binding }, [ "," ] ], ")", ":=", expression, ";" ;
 failure-binding = "using", ( "keep" | "replace" ), IDENT, ":=", expression, ";" ;
 binding = [ "using" ], IDENT, [ ":", type ], ":=", expression, ";" ;
@@ -3019,12 +3019,13 @@ matched-result = "match", expression, "{", returned-arm, { returned-arm }, "}", 
 returned-arm = pattern, "=>", expression, ";" ;
 match-value = "match", expression, "{", match-value-arm, { match-value-arm }, "}" ;
 match-value-arm = IDENT, [ "(", pattern-binding, { ",", pattern-binding }, ")" ], "=>", expression, ";" ;
-conditional = "if", expression, block, [ "else", ( block | conditional ) ] ;
+branch-body = block | return ;
+conditional = "if", expression, branch-body, [ "else", ( branch-body | conditional ) ] ;
 loop = "while", expression, block ;
 count-iteration = "for", IDENT, "in", [ "0" ], "..", expression, block ;
 iteration = [ "parallel" ], "for", [ mode ], IDENT, [ ",", IDENT ], "in", expression, block ;
 match = "match", expression, "{", arm, { arm }, "}" ;
-arm = pattern, "=>", ( block | return ) ;
+arm = pattern, "=>", branch-body ;
 pattern = "_" | INT | "true" | "false" | path, [ "(", pattern-binding, { ",", pattern-binding }, ")" ] ;
 pattern-binding = IDENT | "_" ;
 scope = "scope", IDENT, block ;
@@ -4321,7 +4322,7 @@ Postfix `?` evaluates its Result operand once. For `Ok(value)`, the enclosing ex
 <a id="s-outcome-007"></a>
 **S-OUTCOME-001 through S-OUTCOME-007 - Closed alternatives and refutable patterns.** A nominal `sum` declares distinct cases in order and must contain at least one case. Each case declares an ordered payload, which may be empty. The expected type determines which constructor a name denotes. A helper's name must differ from every alternative of its own result type. A qualified call selects its declared target. Construction evaluates payloads in source order. A trap in any payload prevents publication of the result.
 
-Copying a sum preserves its tag and payload independently of later assignments. A `match` evaluates its operand once and handles each alternative exactly once, in any order. A pattern binds exactly as many fields as the case declares, and the bindings are local to the arm. Use `_` to ignore a copyable field. A refutable binding such as `Ok(n) := helper() else { return Err(0); }` makes `n` available to the continuation on success. The other path must return or transfer control to an enclosing loop.
+Copying a sum preserves its tag and payload independently of later assignments. A `match` evaluates its operand once and handles each alternative exactly once, in any order. A pattern binds exactly as many fields as the case declares, and the bindings are local to the arm. Use `_` to ignore a copyable field. A refutable binding such as `Ok(n) := helper() else return Err(0);` makes `n` available to the continuation on success. The other path must return or transfer control to an enclosing loop. In a value function, an `if` or `else` branch, a match arm and the `else` of a refutable binding can each use a single explicit return. Its semicolon closes the return, and its scope is the same as a block containing that return.
 
 At a value-function export, the tag is the zero-based declaration index. Storage following the tag has room for the widest payload. A sum of nullary cases occupies just the tag. The caller supplies valid active leaves and zero inactive padding. The wrapper stages the output in the same nominal layout. Public inputs require explicit contracts. A private input can use exact [monomorphic inference](#s-infer-002). [Alternative examples](../tests/structured/README.md)
 
