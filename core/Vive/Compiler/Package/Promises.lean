@@ -74,14 +74,18 @@ def schemeOffer (scheme : Surface.Package.SourceScheme) : Json :=
 
 def publicName (d : Core.Proc) := if d.linkageOrigin.isSome then d.sourceName else d.name
 
+/-- A saved contract includes permissions that physical occupancy cannot distinguish. -/
+def logicalShape? (frame : Source.Signature) : Option Json := do
+  let layout ← frame.logical
+  let edits := (frame.formals.filter (·.mode == .edit)).map (·.name)
+  return (toJson layout).setObjVal! "edits" (toJson edits)
+
 def headerShapes (u : Compiler.Package.Unit) : Std.HashMap String Json := Id.run do
   let mut shapes := {}
   for module in u.headers do
     for header in module.declarations do
       let some proc := header.procedure | continue
-      let some layout := proc.frame.logical | continue
-      let edits := (proc.frame.formals.filter (·.mode == .edit)).map (·.name)
-      let shape := (toJson layout).setObjVal! "edits" (toJson edits)
+      let some shape := logicalShape? proc.frame | continue
       shapes := shapes.insert (Source.Targets.name proc.name) shape
   return shapes
 

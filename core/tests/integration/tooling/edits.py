@@ -83,6 +83,21 @@ def logical_bodies(directory):
         batch.apply(root, plan)
 
 
+def callee_permission(directory):
+    root = directory/'permission.vive'
+    # The physical caller and slot occupancy stay valid under either permission.
+    source = ('fn observe(edit n:word) -> out:word = n\n'
+              'proc go in val n:word out?:word ok = out err =\n'
+              '  call observe n out ?\n  return ok\nend\n')
+    root.write_text(source)
+    plan = batch.inspect(root, ['go'])
+    calls = plan['edits']['permission.vive::go']['expect']['calls']
+    assert calls['permission.vive::observe']['logical']['edits'] == ['n']
+    root.write_text(source.replace('edit n', 'n'))
+    failure = rejected(root, 'E_STALE', plan, coverage=False)
+    assert failure['conflicts'][0]['changed'] == ['calls']
+
+
 def templates():
     path = ROOT/'surface/tests/inference/private-numeric-generics/candidate.vive'
     # A caller of one specialization pins the whole authored callee.
@@ -199,6 +214,7 @@ if __name__ == '__main__':
         directory = Path(tmp).resolve()
         scalar(directory)
         logical_bodies(directory)
+        callee_permission(directory)
         templates()
         movement(directory)
         packages(directory)
