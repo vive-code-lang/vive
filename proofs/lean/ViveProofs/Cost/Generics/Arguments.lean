@@ -64,10 +64,10 @@ def preferred? (worker : Proc) (methods : MethodTable) (env : Env) : Option (Lis
   return receiver :: family.types args
 
 def choose (worker : Proc) (methods : MethodTable) (env : Env) :=
-  (preferred? worker methods env).elim (Check.inferredCallTypes worker.name worker.params env) Except.ok
+  (preferred? worker methods env).elim (Check.inferredCallTypes worker.sourceName worker.params env) Except.ok
 
 def result (worker : Proc) (methods : MethodTable) (es : List Event) :=
-  ((read [] es).mapError (issue worker.name)).bind (choose worker methods)
+  ((read [] es).mapError (issue worker.sourceName)).bind (choose worker methods)
 
 private theorem next {action : Result α} {left right : α → Result β} (same : ∀ x, left x = right x) :
     (action >>= left) = action.bind right := by rw [funext same]; rfl
@@ -207,10 +207,10 @@ theorem ordinary_iff {worker : Proc} (normal : worker.interfaceMember = none) (g
   rw [call_iff,consistent_iff]
   simp [generic,Selected,no,exists_and_right]
 
-/-- An unannotated generic reports the first inconsistent request
-    before consulting the method table. -/
+/-- An unannotated generic reports the source name and first inconsistent
+    request before consulting the method table. -/
 theorem conflict {worker : Proc} (generic : worker.params ≠ []) (bad : ConflictAt [] (observations worker caller args) n a b) :
-    Check.callTypes worker caller [] args methods = .error (diagnostic worker.name n a b) := by
+    Check.callTypes worker caller [] args methods = .error (diagnostic worker.sourceName n a b) := by
   simp [reader,generic,result,first_conflict.mpr bad,issue,Except.mapError,Except.bind]
 
 /-- Binding work in the argument reader before selecting a tuple. -/

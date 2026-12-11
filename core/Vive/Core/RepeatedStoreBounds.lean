@@ -1,3 +1,4 @@
+import Vive.Core.ByteLayout.Bounds
 import Vive.Core.Optimize.RepeatedStores
 import Vive.Core.CopyBytes.Access
 import Vive.Core.ReferenceFacts
@@ -9,7 +10,7 @@ open Reference
 
 private theorem room {first len n : Nat} {layout : ByteLayout} (beginning : first ≤ len)
     (fits : n ≤ (len-first) / layout.bytes) : first+n*layout.bytes ≤ len := by
-  have width : 0 < layout.bytes := by cases layout <;> decide
+  have width := layout.width.1
   have prod := (Nat.le_div_iff_mul_le width).mp fits
   omega
 
@@ -153,7 +154,7 @@ private theorem Loop.lap (loop : Loop proc head) (program : Checked) (stack : Li
       exec program policy fuel ⟨proc,if left-1 == 0 then loop.finish else head,
         loop.exitSlots s (first+loop.layout.bytes).toUInt64 (left-1)⟩ stack
         (writeField view m first value loop.layout) := by
-  have w : 0 < loop.layout.bytes := by cases loop.layout <;> decide
+  have w := loop.layout.width.1
   have encoded : first.toUInt64.toNat = first := by
     rw [UInt64.toNat_ofNat',Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (by omega : first ≤ view.length) wordSize)]
   have one : 1 ≤ (view.length-first)/loop.layout.bytes := (Nat.le_div_iff_mul_le w).mpr (by omega)
@@ -199,7 +200,7 @@ theorem Loop.exec_complete (loop : Loop proc head) (program : Checked) (stack : 
   induction n generalizing first s m with
   | zero => omega
   | succ n ih =>
-    have width : 0 < loop.layout.bytes := by cases loop.layout <;> decide
+    have width := loop.layout.width.1
     rw [Nat.succ_mul] at inside
     have inFirst : first+loop.layout.bytes ≤ view.length := by omega
     have sub : (n+1).toUInt64 - 1 = n.toUInt64 := by

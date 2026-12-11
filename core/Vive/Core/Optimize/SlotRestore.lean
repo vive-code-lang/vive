@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Flow.Solver
 import Vive.Core.Optimize.SlotRestore.Projection
 
 namespace Vive.Core.SlotRestore
