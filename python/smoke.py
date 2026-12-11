@@ -179,6 +179,7 @@ def exercise(work):
     shutil.copyfile(FIXTURES / "typed_modules/std_map.vive", src)
     subprocess.run([sys.executable, "-I", "-m", "vive", "check", src], check=True)
     stage_native(work, package, src)
+    check_standalone(work)
     check_std_import(work)
     channel_layouts(work)
     check_replacements(work)
@@ -186,6 +187,23 @@ def exercise(work):
     resize_owner(work)
     package_cleanup(work)
     print("Mixed package, warm cache, borrowed bytes, C++ ownership, staged build, installed map and IEEE rows passed.")
+
+
+def check_standalone(work):
+    source = work / "choice.vive"
+    source.write_text("""module choice;
+domain Count = 0..100;
+pub choose(first: Bool, x: Count, y: Count) -> Count {
+    if first { return x; }
+    return y;
+}
+""")
+    cli = [sys.executable, "-I", "-m", "vive"]
+    call = [source, "--entry", "choose", "--inputs", "[false,34,52]"]
+    assert json.loads(subprocess.check_output([*cli, "run", *call]))["value"] == 52
+    program = work / "choice"
+    subprocess.run([*cli, "build", *call, "--output", program], check=True)
+    assert json.loads(subprocess.check_output([program]))["rows"][0]["word"] == 52
 
 
 def check_std_import(work):
@@ -205,9 +223,10 @@ def check_std_import(work):
     assert info["calls"][0]["text"] == "byte_lookup_rows(src, table, width, rows, count, pitch, edit dst)"
 
     values = work / "values.vive"
-    values.write_text("module values; import std.order as o; pub domain N=0..9; "
-                      "pub larger(a:N,b:N)->N {return o.max(a,b);}")
-    assert signature(values, "larger")["success"][0]["type"] == "values.N"
+    values.write_text("module values; import std.order as o; import std.bytes as b; "
+                      "pub greatest(view x:Bytes,view y:Bytes)->b.Count {return o.max(b.compare(x,y),b.Count(1));}")
+    assert signature(values, "greatest")["success"][0]["type"] == "std.bytes.Count"
+    subprocess.run([sys.executable, "-I", "-m", "vive", "check", values], cwd=work, check=True)
 
     draft.write_text("""import std/byte_translate.vive
 places: word

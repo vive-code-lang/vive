@@ -127,6 +127,7 @@ class Graph(CapturedFiles):
         snapshot = request('authoring-graph', path=Path(path).absolute(), source=proposed, **self.options)
         super().__init__(path, original, snapshot['files'])
         self.capture = snapshot['capture']
+        self.inferred_providers = tuple(map(Path, snapshot.get('inferredProviders', ())))
         self.root = Module.from_outline(self.entry, proposed, snapshot['root'])
 
     def selection(self, entry, library=None, *, expand=(), dependencies=False,

@@ -3,7 +3,7 @@ import Vive.Std.GrantSyntax
 import Vive.Compiler.Inspect.Replacements
 import Vive.Compiler.Correspondence.Link
 import Vive.Core.DebugInfo
-import Vive.Core.Declarations.Projection
+import Vive.Core.Declarations.Encoding
 
 /-! Point queries use the same slot and grant transfers as admission. Candidate
     lines are checked in separate copies of the captured import closure. -/
