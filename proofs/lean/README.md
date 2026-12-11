@@ -117,6 +117,8 @@ Follow a declaration to its exact hypotheses. For a link under `core/Vive/`, imp
 
 ## Extend the specification
 
+During an edit, run `./dev build --changed` from the checkout root to build the edited Core and specification modules together. To exercise one reader, select its client in [`checks/`](checks/). For example, in `proofs/lean/` run `lake lean checks/ModuleGraph.lean -- --error=hasSorry`. Lake builds the client’s imports before it checks replay of a shared file, a cycle and a missing document.
+
 Choose a clause and profile. State its observable behavior and hypotheses over the compiler’s syntax or machine states, and prove the property for the artifact the compiler selects. For a source example, add a file in `checks/` that loads the maintained source and exercises the reader. Make the proof reachable from its family’s entry module. If that import would create a cycle, import the proof from the [library entry point](ViveProofs.lean). Link the declaration here and run `make proof`, which checks that the kernel audit reaches every source module.
 
 The library also checks the [interval model](ViveProofs/Domains.lean) and [simulation of binary Turing machines by an unbounded two-stack machine](ViveProofs/Turing.lean). The [Lean 4.35 checkpoint](../../docs/vive/19-lean-core.md) records their original verification.
