@@ -177,9 +177,9 @@ def main():
     batch = commands.add_parser('edit', help='inspect, preview or apply checked definition edits', add_help=False)
     batch.add_argument('args', nargs=argparse.REMAINDER)
     signature = commands.add_parser('signature', help='show the inferred Surface signature as JSON')
-    signature.add_argument('file', type=Path)
+    signature.add_argument('file')
     signature.add_argument('name', nargs='?', help='select a procedure or source template')
-    signature.add_argument('--core-library', type=Path, help='Core provider for the Surface source')
+    signature.add_argument('--core-library', help='Core provider for the Surface source')
     probe = commands.add_parser('probe', add_help=False, help='compare Reference and native host results')
     args, rest = parser.parse_known_args()
     if args.command == 'probe':

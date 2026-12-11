@@ -321,6 +321,8 @@ typed slots contribute the same frame to the fingerprint.
 
 To inspect a library directly, use the spelling from the import. A
 local `std/search.vive` in the working directory takes precedence.
+Use `./std/search.vive` to require that file. This also applies to
+`./dev signature`, mapped probes and their `--core-library` arguments.
 With the bundled libraries, these commands select the value function
 over `Words` and the Core procedure over a `span`, respectively.
 

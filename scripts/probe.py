@@ -21,7 +21,7 @@ def parse_probe(prog, args, argv):
     export = parser.add_argument_group('source mapping', 'Each option requests a mapped source export.')
     export.add_argument('--surface', action='store_true', help='retain the lowered Core and source map')
     export.add_argument('--calls', choices=('inline', 'shared', 'auto'), help='Surface helper lowering')
-    export.add_argument('--core-library', type=Path, help='Core provider for the Surface entry')
+    export.add_argument('--core-library', help='Core provider for the Surface entry')
     export.add_argument('--out-dir', type=Path, help='parent directory for the probe artifacts')
     export.add_argument('--line', type=int, help='show Core instructions mapped to this source line')
     export.add_argument('--assembly', action='store_true', help='retain compiler assembly')

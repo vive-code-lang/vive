@@ -259,8 +259,9 @@ Use a [signature query](README.md#find-how-to-call-a-procedure) for call syntax.
 
 To follow a standard library call into its provider, use the same module
 and file spellings as [`signature`](BUILDING.md#inspect-a-call). A local
-`std/search.vive` takes precedence. With the bundled library, the first
-command shows the value function and the second shows its Core provider.
+`std/search.vive` takes precedence. Write `./std/search.vive` to require
+the local file, including with `--core-library`. With the bundled library,
+the first command shows the value function and the second shows its Core provider.
 
 ```sh
 ./vive context std.search --entry lower

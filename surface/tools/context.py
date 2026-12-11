@@ -9,7 +9,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from surface.tools import core_interface
-from surface.tools.native_frontend import Diagnostic, request
+from surface.tools.native_frontend import Diagnostic, entry_path, request
 from surface.tools.json_wire import encode
 from surface.tools.edit import EditError, read_source, source_revision, revision_scope
 from surface.tools.authored_source import checked_context
@@ -36,12 +36,8 @@ def inspect(path, entry, expand=(), library=None, dependencies=False, output_for
             experimental_lexical=False, experimental_failure_scopes=False):
     if output_format not in ('structured', 'source', 'auto'):
         raise EditError('E_ARGUMENT', 'context format must be structured, source or auto')
-    path = Path(path)
-    try:
-        data, _ = read_source(path)
-    except FileNotFoundError:
-        path = Path(request('entry-path', path=path, directory=Path.cwd()))
-        data, _ = read_source(path)
+    path = entry_path(path, Path.cwd())
+    data, _ = read_source(path)
     graph, root, selected = checked_context(
         path, data, entry, library, expand, dependencies, output_format,
         experimental_lexical=experimental_lexical, experimental_failure_scopes=experimental_failure_scopes)
@@ -63,13 +59,13 @@ def inspect(path, entry, expand=(), library=None, dependencies=False, output_for
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='vive context', description=__doc__)
-    parser.add_argument('source', type=Path)
+    parser.add_argument('source')
     parser.add_argument('--entry', required=True)
     parser.add_argument('--expand', action='append', default=[], help='also include this function body')
     parser.add_argument('--dependencies', action='store_true', help='include reachable Surface callee bodies in one reply')
     parser.add_argument('--format', choices=('structured', 'source', 'auto'), default='structured',
                         help='source returns all checked files; auto chooses the shorter UTF-8 reply')
-    parser.add_argument('--core-library', type=Path)
+    parser.add_argument('--core-library')
     parser.add_argument('--lake')
     parser.add_argument('--core-query', choices=('interpreted', 'compiled'),
                         help='use an external declaration query instead of the running compiler')
@@ -82,9 +78,10 @@ def main(argv=None):
         library = None
         if args.core_library:
             engine = core_interface.provider_engine(args.core_query, args.lake)
+            provider = entry_path(args.core_library, Path.cwd())
             interface = None if engine == 'surface' else core_interface.query(
-                args.core_library, lake=args.lake, engine=engine)
-            library = core_interface.ProviderSource(args.core_library, interface)
+                provider, lake=args.lake, engine=engine)
+            library = core_interface.ProviderSource(provider, interface)
         result = inspect(args.source, args.entry, args.expand, library, args.dependencies, args.format)
         print(serialized(result))
         return 0
