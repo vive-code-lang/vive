@@ -145,26 +145,30 @@ structure Reader (p : Checked) where
   context : { ctx : Forwarding p // ctx = .indexed p } := ⟨_,rfl⟩
   cache : Requests p := ⟨_,rfl⟩
 
-/-- Share the same write footprint and forwarding evidence as input admission. -/
-def withReadOnlyInputs (p : Checked) (q : CheckedProc) (use : (Nat → Bool) → α) (reader : Reader p := {}) : α :=
-  let args := q.decl.args.toArray
-  let share := deferredIndex fun _ =>
-    let inputs := q.decl.args.zipIdx.filter fun (a,_) => a.live && a.ty.isScalar
-    sharedCalls q inputs Prod.snd
-  use (requestedInput reader.context.val reader.cache q args share (localWrites p q args.size))
+/-- The shared reader computes exactly the ordinary scalar permissions. -/
+abbrev Reader.withInputs {p : Checked} (_reader : Reader p) (q : CheckedProc) (use : (Nat → Bool) → α) : α :=
+  use (fun i => acceptsReadOnly p q i (.indexed p))
 
-theorem withReadOnlyInputs_eq (p : Checked) (q : CheckedProc) (use : (Nat → Bool) → α) (reader : Reader p) :
-    withReadOnlyInputs p q use reader = use (fun i => acceptsReadOnly p q i (.indexed p)) := by
-  unfold withReadOnlyInputs
-  simp only [List.size_toArray,reader.context.property]
+/-- A retained word certificate can answer every query. Compute the local
+    write footprint only if the caller asks for an individual permission. -/
+private def preparedInputs {p : Checked} (reader : Reader p) (q : CheckedProc) (use : (Nat → Bool) → α) : α :=
+  let facts := deferredIndex fun _ =>
+    let args := q.decl.args.toArray
+    let share := deferredIndex fun _ =>
+      let inputs := q.decl.args.zipIdx.filter fun (a,_) => a.live && a.ty.isScalar
+      sharedCalls q inputs Prod.snd
+    (args,share,localWrites p q args.size)
+  use fun i =>
+    let (args,share,writes) := facts.get
+    requestedInput reader.context.val reader.cache q args share writes i
+
+@[csimp] private theorem withInputs_eq : @Reader.withInputs = @preparedInputs := by
+  funext α p reader q use
+  unfold Reader.withInputs preparedInputs
+  simp only [deferredIndex,Thunk.get,List.size_toArray,reader.context.property]
   congr 1
   funext i
-  exact requestedInput_eq _ _ _ _
-
-/-- Positions which accept a read-only scalar actual. -/
-def Reader.positions {p : Checked} (reader : Reader p) (q : CheckedProc) : List Nat :=
-  withReadOnlyInputs p q (reader := reader) fun allowed =>
-    q.decl.args.zipIdx.filterMap fun (s,i) => if s.live && s.ty.isScalar && allowed i then some i else none
+  exact (requestedInput_eq _ _ _ _).symm
 
 /-- Ordinary logical inputs and explicit physical reads request the same
     scalar effect check. Non-scalars retain their resource and view rules.

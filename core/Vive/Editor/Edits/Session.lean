@@ -45,7 +45,7 @@ private def index (input : Program) : Except String Json := do
     let mut facts := [
       ("public",toJson (!p.isPrivate)),("withoutRefusal",toJson (effects.withoutErr.contains p.name)),
       ("byteBankWrites",toJson (effects.byteBankWrites.getD p.name [])),
-      ("readOnly",toJson (scalars.positions q))] ++
+      ("readOnly",toJson (Compiler.Package.scalarPermissions graph q [] scalars))] ++
       (effects.permissions q (p.params.map Core.Ty.var)).map fun (n,v) => (n,toJson v)
     if p.capabilities.used then facts := ("grants",toJson p.capabilities) :: facts
     if let some f := d.bind (·.procedure) then
