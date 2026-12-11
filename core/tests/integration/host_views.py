@@ -22,9 +22,14 @@ def main():
              "sum_pairs", "vive_sum_pairs", "guarded", "vive_guarded", "dynamic", "vive_dynamic", "stored", "vive_stored",
              "observe_field", "vive_observe_field", "observe_status", "vive_observe_status", "guarded", "vive_value", "--value-root", "vive_value",
              "--value-root", "vive_observe_status"], check=True)
+        rust = [CORE / "tools/rust_host.py", "export-many", "--lib-dir", out, "--library", "hosts"]
+        # The Rust driver distinguishes these workers even though their Rust interfaces match.
+        run([*rust, source, "dynamic", out / "guarded.rs"], check=True)
+        original = (out / "guarded.rs").stat().st_mtime_ns
         rust_exports = [(source, name, out / f"{name}.rs")
-                        for name in ("sum_pairs", "guarded", "dynamic", "split_status", "observe_status", "scan_status", "window_status", "equal_names")]
-        run([CORE / "tools/rust_host.py", "export-many", *(arg for entry in rust_exports for arg in entry)], check=True)
+                        for name in ("guarded", "dynamic", "sum_pairs", "split_status", "observe_status", "scan_status", "window_status", "equal_names")]
+        run([*rust, *(arg for entry in rust_exports for arg in entry)], check=True)
+        assert (out / "guarded.rs").stat().st_mtime_ns == original
         with (out / "concrete.rs").open("w") as binding:
             run([CORE / "tools/rust_host.py", "export", source, "dynamic", "--host", "super::Observed"],
                 stdout=binding, check=True)
@@ -51,7 +56,7 @@ def main():
             run([*compile_c, opt, "-I", out, FIXTURES / "host_driver.c",
                  *objects, "-o", out / "c-driver"], check=True)
             run([out / "c-driver"], check=True)
-        run([CORE / "tools/rust_host.py", "rustc", "--edition=2021", "-Awarnings", FIXTURES / "host_driver.rs",
+        run([CORE / "tools/rust_host.py", "rustc", "--edition=2021", "-Awarnings", "-L", out, FIXTURES / "host_driver.rs",
              "-C", f"link-arg={out / 'vive_value.o'}", "-C", f"link-arg={out / 'runtime.o'}",
              "-C", "link-arg=-pthread", "-o", out / "rust-driver"],
             env={**os.environ, "VIVE_TEST_EXPORTS": str(out)}, check=True)
