@@ -1,15 +1,82 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Service.Query
+import Vive.Compiler.Service.Launch
+import Vive.Core.Reference.Policy.Frame
 import Vive.Compiler.Correspondence.Scheduling.Routing
 
-/-! Resolve the query of the worker reached through the scheduler’s
-nested fork selector at the specified tick. -/
+/-! Determine the launch decisions read by one active instruction,
+    then follow the scheduler’s nested fork selector to that worker. -/
 namespace Vive.Compiler.Service.Launch
 open Vive.Core Reference
 open Scheduler (Activation Task World)
 open Vive.Runtime.Service (RunOptions)
 open Correspondence
 open Scheduling (Branch)
+open Vive.Std (Operation)
+
+private instance : Inhabited Vive.System.Row := ⟨Vive.System.Row.empty 0⟩
+
+def protocol : Operation → Query
+  | .channel _ | .sendWord .. | .recvWord .. => .channel
+  | .publication _ => .publication
+  | .transaction _ => .transaction
+
+private def need : Policy.Question → Query
+  | .request .. => .allocator
+  | _ => .fixed
+
+def preflight (a : Activation) (m : Memory) :=
+  match Scheduler.allocation? a.frame.proc.decl a.frame.proc.code[a.frame.pc]! with
+  | some (i,_,_) => Query.bank (a.banks[i]!.bank,a.banks[i]!.next)
+  | none => need (Policy.question a.frame m)
+
+def question (a : Activation) (m : Memory) : Query :=
+  match a.frame.proc.code[a.frame.pc]! with
+  | .step (.protocol cmd) .. => protocol cmd
+  | .step (.bank _) .. | .step .choice .. => .branch
+  | .step .joinStart .. => .fixed
+  | _ => preflight a m
+
+variable {c d : RunOptions} {a : Activation} {w : World}
+
+private theorem readonly (h : (need k).read c = (need k).read d) :
+    k.answer (policy c admitted) = k.answer (policy d admitted) := by
+  cases k <;> try rfl
+  have eq : c.allocation = d.allocation := (List.cons.inj h).1
+  simp only [policy,eq]
+
+private theorem frame (h : (preflight a w.memory).read c = (preflight a w.memory).read d) :
+    Scheduler.advanceFrame p c (policy c admitted) a w = Scheduler.advanceFrame p d (policy d admitted) a w := by
+  cases lookup : Scheduler.allocation? a.frame.proc.decl a.frame.proc.code[a.frame.pc]! <;> simp only [preflight,lookup] at h
+  · have next := Policy.advance (g := p) (stack := a.stack) (readonly (admitted := admitted) h)
+    simp only [Scheduler.advanceFrame,lookup,next]
+  · rename_i triple
+    obtain ⟨i,_,_⟩ := triple
+    obtain ⟨exact_,key⟩ := Query.bank_agrees h
+    simp only [Scheduler.advanceFrame,policy,lookup,exact_,key]
+
+private theorem hasBranch (h : Query.branch.read c = Query.branch.read d) : c.branch = d.branch :=
+  (List.cons.inj h).1
+
+private theorem command {op : Operation} (h : (protocol op).read c = (protocol op).read d) :
+    Scheduler.runProtocol c a w op.model y n = Scheduler.runProtocol d a w op.model y n := by
+  cases op <;> cases c <;> cases d <;>
+    simp only [protocol,Query.read,Query.tests,List.map_cons,List.map_nil,Test.read,Flag.read,List.cons.injEq,and_true] at h
+  all_goals try {rcases h with ⟨rfl,rfl,rfl⟩; rfl}
+  all_goals subst_vars; try rfl
+
+theorem active (h : (question a w.memory).read c = (question a w.memory).read d) :
+    Scheduler.active p c (policy c admitted) a w = Scheduler.active p d (policy d admitted) a w := by
+  generalize pc : a.frame.proc.code[a.frame.pc]! = ins
+  simp only [question,pc] at h
+  simp only [Scheduler.active,pc]
+  cases ins <;> try exact frame h
+  case step op _ _ =>
+    cases op <;> try exact frame h
+    case protocol => exact command h
+    case bank => simp only [Scheduler.runBank,hasBranch h]
+    case choice => rw [hasBranch h]
+    case joinStart => rfl
 
 def selected (m : Memory) (i : Nat) : Task → Query
   | .active a => question a m
@@ -22,7 +89,7 @@ def selected (m : Memory) (i : Nat) : Task → Query
 
 /-- A tick's configuration query determines the entire scheduler step,
 including a diagnostic or a wait. -/
-theorem step_same {w : World} (eq : restrict (selected w.memory i t) c = restrict (selected w.memory i t) d) :
+theorem step_same {w : World} (eq : (selected w.memory i t).read c = (selected w.memory i t).read d) :
     Scheduler.step p c (policy c admitted) i w t = Scheduler.step p d (policy d admitted) i w t := by
   induction t generalizing i with
   | active => exact active eq

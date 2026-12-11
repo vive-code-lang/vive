@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Service.Query
+import Vive.Core.Result
 
 /-! All selected workers see the same launch configuration. Split
     only unresolved decisions. In particular, a denial of one bank
@@ -8,12 +9,6 @@ namespace ViveProofs.Concurrency.Communication.Service
 open Vive.Core (Result)
 open Vive.Runtime.Service (RunOptions)
 open Vive.Compiler.Service
-
-export Vive.Compiler.Service.Launch (Key Query restrict)
-
-namespace Query
-export Vive.Compiler.Service.Launch.Query (fixed branch allocator bank channel transaction publication)
-end Query
 
 abbrev Applicable (scope : Launch.Domain) (P : RunOptions → Prop) := ∀ c, scope.has c → P c
 
@@ -26,9 +21,9 @@ private def split : Launch.Split (fun scope => Result (PLift (Applicable scope P
       · exact no.down cfg ((Launch.Domain.choice s unset _).mpr ⟨ok,answer⟩)
       · exact yes.down cfg ((Launch.Domain.choice s unset _).mpr ⟨ok,answer⟩)⟩
 
-def branch (scope : Launch.Domain) (q : Query)
+def branch (scope : Launch.Domain) (q : Launch.Query)
     (cont : (part : Launch.Domain) →
-      Applicable part (fun c => restrict q c = restrict q part.value) → Result (PLift (Applicable part P))) :
+      Applicable part (fun c => q.read c = q.read part.value) → Result (PLift (Applicable part P))) :
     Result (PLift (Applicable scope P)) :=
   Launch.divide split scope q.tests fun part _ known =>
     cont part fun _ ok => Launch.Query.answer known ok
