@@ -2,7 +2,7 @@
 import Vive.Editor.Index
 import Vive.Surface.Driver.FrameSignature
 import Vive.Surface.Frame.Logical.Inputs
-import Vive.Surface.Frame.Operations
+import Vive.Surface.Frame.Forwarding
 import Vive.Surface.Driver.ScalarSignature
 
 namespace Vive.Editor
