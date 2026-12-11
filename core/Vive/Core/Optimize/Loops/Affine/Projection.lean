@@ -232,13 +232,12 @@ private def axisWord (dim : Dimension) (i : Nat) : Word :=
   ⟨some (Index.coordinate i),dim.maximum.elim (UInt64.size-1) (·-1)⟩
 
 private def initial (p : CheckedProc) (region : Loops.Region) (known : List (Nat × UInt64)) : Projection :=
-  let initial := (Array.range p.decl.slots.length).map fun i =>
-    match p.graph.valueAt? region.header i with
-    | some (.literal n) => Word.literal n.toNat
-    | some (.input _) => {address := some {base := some i}}
-    | some (.result pc ..) | some (.param pc _) =>
-      if region.contains pc then {} else {address := some {base := some i}}
-    | _ => ({} : Word)
+  let empty := Array.replicate p.decl.slots.length ({} : Word)
+  let initial := (p.graph.bindingsAt region.header).foldl (init := empty) fun ws i v =>
+    match v with
+    | .literal n => ws.set! i (Word.literal n.toNat)
+    | .boolean _ | .vacant => ws
+    | _ => if invariant region v then ws.set! i {address := some {base := some i}} else ws
   ⟨known.foldl (fun ws (i,n) => ws.set! i (Word.literal n.toNat)) initial,#[]⟩
 
 private def applySite (p : CheckedProc) (effects : EffectPlan) (q : Projection) (pc : Nat) : Except String Projection := do
@@ -475,11 +474,11 @@ private def order? (r : Region) : Option Kind := do
     input context first, and spend at most two extra projections per nest. -/
 private def contexts (p : CheckedProc) (effects : EffectPlan) (region : Loops.Region) (known : List (Nat × UInt64)) :=
   Id.run do
-    let homes := p.graph.bindingsAt region.header
-    let changed := (used p effects region.members).2
+    let homes := deferredIndex fun _ => p.graph.bindingsAt region.header
+    let changed := deferredIndex fun _ => (used p effects region.members).2
     let live := fun i => p.occupiedAt region.header i
-    let stable := fun i => live i && !changed.contains i
-    let known := known.filter fun (i,_) => live i && (stable i || (homes[i]?).any (invariant region))
+    let stable := fun i => live i && !changed.get.contains i
+    let known := known.filter fun (i,_) => live i && (stable i || (homes.get[i]?).any (invariant region))
     for pc in region.members do
       let .step (.cmp .eq a b) yes no := p.graph.sites[pc]!.instruction | continue
       unless yes != no && region.contains yes && region.contains no do continue
@@ -490,7 +489,7 @@ private def contexts (p : CheckedProc) (effects : EffectPlan) (region : Loops.Re
       let some (v,k) := pair | continue
       let actual := p.graph.sites[pc]!.homes.lookup v
       let source := (actual.filter stable).orElse fun _ =>
-        if invariant region v then (homes.toList.find? (fun (i,atHeader) => live i && atHeader == v)).map Prod.fst
+        if invariant region v then (homes.get.toList.find? (fun (i,atHeader) => live i && atHeader == v)).map Prod.fst
         else none
       let some i := source | continue
       if (known.lookup i).isSome then continue

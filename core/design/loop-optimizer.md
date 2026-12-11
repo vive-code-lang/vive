@@ -687,7 +687,9 @@ narrower fields, the planner can use this evidence to scatter the
 fields into separate rows without testing each pair before the loop.
 
 [Affine planning](../Vive/Core/Optimize/Loops/Affine/Projection.lean)
-shares the backing table across pairs of views and consecutive candidates
+starts from the SSA bindings at the loop header. It uses the same
+[invariant values](../Vive/Core/Optimize/Loops/Summary.lean) as recurrence
+analysis. It shares the backing table across pairs of views and consecutive candidates
 that request the same slots in the same order. Each candidate checks
 separation at its own entry.
 
