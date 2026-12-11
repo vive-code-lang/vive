@@ -103,7 +103,7 @@ entry-item = formal | frame-ref | capability ;
 signature-list = "-" | entry-item, { entry-item } ;
 exit-item = NAME, [ ":", TYPE ] | frame-ref | capability ;
 exit-list = "-" | "=", { exit-item } | exit-item, { exit-item } ;
-typed-slot-group = [ "val" ], { NAME, [ "?" ] }, NAME, [ "?" ], ":", TYPE, [ "," ] ;
+typed-slot-group = [ "val" | "read" ], { NAME, [ "?" ] }, NAME, [ "?" ], ":", TYPE, [ "," ] ;
 procedure = [ "private" ], "proc", NAME, [ "cold" ], [ "deadlock_free" ],
             ( "in", signature-list | "(", { typed-slot-group }, ")" ),
             "ok", exit-list, "err", exit-list, NL, { line }, "end", NL ;
@@ -1109,6 +1109,12 @@ argument.
   whitespace or a comma. In `(n:range<1,99>,out?:word)`, the first
   comma belongs to the type and the second starts a new group.
   A trailing comma is optional. `()` is an empty entry.
+- `(read x y:word, out?:word)` requires both live inputs to pass
+  the same readonly check as ordinary logical inputs. Core verifies
+  scalar effects on both exits, including calls. Non-scalar places
+  retain their resource and view rules. Omit `read` to allow an
+  in-place update, or use `val` for a private copy. If a live slot
+  itself is named `read` or `val`, attach its type as in `read:word`.
 - With `in`, each annotation applies to one slot. `in x y:word`
   starts `x` vacant and `y` live. `(x y:word)` starts both live.
   Use `in` for untyped places, frame references and protocol grants.

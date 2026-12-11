@@ -94,10 +94,12 @@ end
         lookup = method_api(path, "(key item?:T) ok = item err =")
         assert lookup == method_api(path, " in key:T item?:T ok = item err =")
         assert lookup["fingerprint"] != method_api(path, "(key item?:T) ok = item err = item")["fingerprint"]
+        assert lookup["fingerprint"] != method_api(path, "(read key:T,item?:T) ok = item err =")["fingerprint"]
         bounded = method_api(path, " in key:range<1,99> item?:T ok = item err =")
         assert bounded == method_api(path, "(key:range<1,99>,item?:T) ok = item err =")
         reject(path, REPEATED_INPUT.replace("first second:word", "first first:word"),
                "duplicate argument name 'first'")
+        reject(path, "proc f(read x y:word) ok = err =\n  set x y\n  return ok\nend\n", "requires edit")
         path.write_text(REPEATED_INPUT)
         actual = subprocess.check_output([VIVE, "run", path, "keep", "42"], text=True)
         assert json.loads(actual) == {"status": "ok", "result": 42}, actual

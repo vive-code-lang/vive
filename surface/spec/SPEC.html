@@ -129,7 +129,7 @@ proc split(val x:word, low? high?:word) ok(=, low, high) err(=, low) {
   return ok(low = x &amp; 15, high = x &gt;&gt; 4);
 }
 </code></pre>
-<p>Here <code>val x:word</code> passes a word by value. <code>low? high?:word</code> declares two vacant words. Within a group, the type and any leading <code>val</code> apply to each name. A vacancy marker applies only to the name it follows. Separate groups with commas. Each exit lists the live places its caller will observe. The <code>=</code> includes the live entry places. For input zero, this procedure takes the failure continuation with <code>low</code> initialized to 7 and <code>high</code> still vacant.</p>
+<p>Here <code>val x:word</code> passes a word by value. <code>low? high?:word</code> declares two vacant words. Within a group, the type and any leading <code>val</code> apply to each name. A vacancy marker applies only to the name it follows. A group such as <code>read x y:word</code> requires checked readonly access to both inputs. Separate groups with commas. Each exit lists the live places its caller will observe. The <code>=</code> includes the live entry places. For input zero, this procedure takes the failure continuation with <code>low</code> initialized to 7 and <code>high</code> still vacant.</p>
 <p>On either exit, assignments evaluate their right-hand sides in the declared destination types before writing any destinations. For example, with live bytes <code>a</code> and <code>b</code>, <code>return ok(a = b, b = u8(n)?);</code> keeps both values if the conversion refuses. Write <code>move source</code> or <code>move(source)</code> to consume a named place during evaluation. For example, <code>return ok(first = move second, second = move first);</code> swaps two owners without copying either one. A procedure that has already initialized its outputs can finish with <code>return ok;</code> or <code>return err;</code>. Core checks the resulting places against that exit even when a branch or call has changed their state. <a href="#vc-003">VC-003</a></p>
 <p>A procedure can declare a type parameter, use it in the physical layout, and call another procedure with an explicit type argument. An invocation such as <code>invoke take_payload&lt;word&gt;(box, item) else clean;</code> binds the caller's places to the target's frame. Core checks the instantiated types, transfer of the owning <code>box</code>, and which places are live at <code>clean</code>. It also checks operation calls such as <code>ref.local(key, item);</code> and <code>drop(key);</code> against the ordinary loan and release rules. Use explicit place operations for moves, borrows and resource construction. Scalar expression assignment computes a value. <a href="#vc-004">VC-004</a> · <a href="#vc-005">VC-005</a> · <a href="../../core/tests/integration/source_forms/frame_places.vive">Worked generic owner and split-exit example</a></p>
 <p>Ordinary value modules may include a physical <code>proc</code> with live word or view inputs and one fresh word on success. It uses the ordinary expression call convention. Use a logical <code>fn</code> or a frame module for other physical signatures. A frame module may import another physical file, including a file containing ordinary Surface source. A package can bind a frame module's definitions to its shared logical interface and checks the physical entry and exit sets against that interface.</p>
@@ -330,7 +330,8 @@ readonly effect contract. Explicit physical operations and calls obey the same
 refusal. Self-writes and mutation followed by restoration require <code>edit</code> under
 the existing conservative certificate. Unknown or unproved effects do not gain
 readonly permission. A <code>val</code> input retains its independent local-copy rule.
-Explicit Core <code>proc</code> and physical named-frame contracts retain their semantics.</p>
+A physical <code>proc</code> requests the same check with <code>read</code> in a typed input group.
+Unmarked physical places keep their existing write-back rules.</p>
 <p>Each source slot records its access mode. Core numbers readonly requests
 after expanding the frame. Requests MUST NOT count as evidence. Concrete
 generic instances, including programs without a method table, and imported
@@ -2532,7 +2533,7 @@ frame-declaration = braced-declaration | [ &quot;private&quot; | &quot;policy&qu
 frame-import = &quot;import&quot;, ( STRING | frame-word ), [ &quot;as&quot;, CORE-NAME ], &quot;;&quot; ;
 frame-procedure = &quot;proc&quot;, frame-word, [ &quot;cold&quot; ], &quot;(&quot;, [ frame-formal, { &quot;,&quot;, frame-formal } ], &quot;)&quot;,
                   &quot;ok&quot;, frame-arguments, &quot;err&quot;, frame-arguments, frame-block ;
-frame-formal = [ &quot;val&quot; ], ( frame-word | frame-slot, { frame-slot }, &quot;:&quot;, frame-word ) ;
+frame-formal = [ &quot;val&quot; | &quot;read&quot; ], ( frame-word | frame-slot, { frame-slot }, &quot;:&quot;, frame-word ) ;
 frame-slot = CORE-NAME, [ &quot;?&quot; ] ;
 frame-directive = frame-word, frame-arguments, ( &quot;;&quot; | &quot;{&quot;, { frame-word, frame-arguments, &quot;;&quot; }, &quot;}&quot; )
                 | &quot;codes&quot;, frame-arguments, &quot;{&quot;, { ( frame-word | &quot;(&quot;, code-name, { code-name }, &quot;)&quot; ), frame-arguments, &quot;;&quot; }, &quot;}&quot; ;
