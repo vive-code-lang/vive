@@ -1197,8 +1197,10 @@ the same output byte even if the full sum wraps. The
 operations up to the mask. A wide intermediate shared inside
 the loop keeps the entire chain at its original width. A right shift needs a
 separate range proof because it can move high bits into the result.
-[Word identities](../Vive/Core/LowWordBounds.lean) justify truncating
-modular arithmetic. Overflow tests still observe the original words.
+The [word identities](../Vive/Core/LowWordBounds.lean) justify truncating
+modular arithmetic. The [bitwise width rule](../Vive/Core/LowWord/Bitwise.lean)
+requires one operand to fit for AND, and both operands for OR and XOR.
+Overflow tests still observe the original words.
 
 For a typed `u32` counter, `i +%= 1` already defines which bits
 survive. The [C emitter](../Vive/Core/Native/Integer.lean) evaluates
