@@ -30,24 +30,37 @@ def load (path : FilePath) (text : String) (r : Json) : IO Input := do
   let some root := modules.head? | throw (IO.userError "missing frame module")
   return ⟨← IO.ofExcept (Frame.moduleName path.toString text),root,files,checked⟩
 
-/-- Physical file imports share the same captured paths as recursive Core loading. -/
-def Input.sources (i : Input) : IO Authoring.CapturedSources := do
-  let root := _root_.System.FilePath.mk i.root.file.get!
+/-- Use the loader's saved edges. Resolving a symlink again here could
+    associate the checked text with a different destination. -/
+def Input.sources (i : Input) : Authoring.CapturedSources := Id.run do
+  let root := FilePath.mk i.root.file.get!
   let dir := root.parent.getD "."
-  let texts := Std.HashMap.ofList i.files.sourceTexts
   let label := root.fileName.getD ""
   let mut links := #[(label,root.toString)]
-  for (path,_) in i.files.texts do
-    if let some m := i.files.declaredModule? path then
-      for d in m.declarations do
-        if let ["import",dep] := d.words then
-          if dep.endsWith ".vive" || dep.contains '/' then
-            let logical := (FilePath.mk path).parent.getD "." / dep
-            let target ← ModuleGraph.overlayPath logical
-            links := links.push (Program.relativeImport logical dir,target.toString)
-  let linked := Std.HashSet.ofList (links.toList.map (·.2))
-  for (path,_) in i.files.sourceTexts do
-    unless linked.contains path do links := links.push (Program.relativeImport path dir,path)
-  return ⟨⟨label,links⟩,texts,toJson i.root.imports⟩
+  let mut libraries : Std.HashMap String (String × Option String) := {}
+  for (path,src) in i.files.texts do
+    if let some capture := i.files.surfaceCaptures[path]? then
+      let parent := (FilePath.mk path).parent.getD "."
+      for (name,target) in capture.logicalFiles do
+        if name == capture.entry then continue
+        let logical := Source.relativeImport (parent / name) dir
+        links := links.push (logical,target)
+        if ModuleGraph.standardLabel name then libraries := libraries.insert logical (name,some parent.toString)
+    let edges := i.files.dependencies.getD path []
+    if edges.isEmpty then continue
+    -- Value modules have lexical imports above and inferred provider
+    -- roots here. The latter have no authored file import to pair with.
+    if i.files.surfaceModules.contains path then
+      for target in edges.reverse do
+        links := links.push (Source.relativeImport target dir,target)
+      continue
+    let owner := i.files.frames[path]?.bind (·.sourceModule)
+    let deps := Source.fileImports src (i.files.declaredModule? path)
+    for (dep,target) in Source.importBindings deps edges do
+      let (name,requested) := Source.importPath path owner dep.name
+      let logical := Source.relativeImport requested dir
+      links := links.push (logical,target)
+      if ModuleGraph.standardLabel name then libraries := libraries.insert logical (name,none)
+  return ⟨⟨label,links⟩,Std.HashMap.ofList i.files.sourceTexts,toJson i.root.imports,libraries⟩
 
 end Vive.Surface.Driver.FrameRequest

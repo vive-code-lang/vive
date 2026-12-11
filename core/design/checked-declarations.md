@@ -59,11 +59,14 @@ lake build Vive.Core.Declarations
 lake env lean --run tools/declarations.lean examples/resource/cursor.vive
 ```
 
-Lean clients import `Vive.Core.Declarations`. Use `fromFile path` for the
-public view and `withinFile path` for lexical scope. `ofSource sources`
-accepts loaded texts, and `ofProgram program` accepts a parsed program.
-Pass `(some origin)` to either to select a module's scope. See the
-[projection and CLI implementation](../Vive/Core/Declarations/Projection.lean).
+For [file queries](../Vive/Core/Declarations/Projection.lean), import
+`Vive.Core.Declarations` in Lean. Use `fromFile path` for the public view
+and `withinFile path` for lexical scope. For a [stored snapshot](../Vive/Core/Declarations/Snapshot.lean),
+import `Vive.Core.Declarations.Snapshot` and use `ofFiles files` to retain
+import edges or `ofSource sources` for a list of texts. For a parsed
+program, import [`Vive.Core.Declarations.Checked`](../Vive/Core/Declarations/Checked.lean)
+and call `ofProgram program`. These three pure queries accept
+`(some origin)` to select a module's scope.
 
 ## Interpret exit occupancy
 
@@ -202,6 +205,14 @@ whether the selected edits preserve the checked program.
 
 ## Check proof coverage
 
+Use `./dev coverage` to build and run the proof reader for the current checkout.
+If you call `core/.lake/build/bin/vive coverage` directly, build both tools with
+`./dev build vive viveCoverage` after changing the compiler. The separate reader
+keeps proof dependencies out of routine compiler and language server builds.
+It also runs project queries and checks proposed batch edits. For a project,
+pass its directory, manifest or archive. Repeat `--feature NAME` to select
+features when resolving its sources and dependencies.
+
 With a file path alone, `coverage` reports its public procedures and those it re-exports through `pub import` or `pub imports`. Add a name to query one of these procedures or a private helper defined in the requested file.
 
 From the repository root, query one named [deque operation](../std/owned_deque.vive).
@@ -262,7 +273,7 @@ before the result widens to a word.
 | `FILE PROCEDURE` or `PROJECT MODULE.MEMBER` | One entry with its selected bodies, including imported workers. Projects accept an unambiguous procedure name. |
 | `--typing` | One typing decision for the linked declarations, including open generics. Read `typing.status`. |
 | `DIRECTORY --recursive` | Tracked `.vive` files as independent inputs. With `--typing`, one declaration decision per file. `--report PATH` saves one JSON line per file including failures. Query projects separately when a file needs package context. |
-| `FILE PROCEDURE --waits` | Interaction progress for the named concrete entry. |
+| `FILE PROCEDURE --waits` or `PROJECT MEMBER --waits` | Interaction progress for the named concrete entry. |
 | `FILE PROCEDURE --without PASS` | Check the selected public C export. Repeat `--without PASS` to disable more passes. The report lists the symbol, disabled passes and applicable `renderedExport`, `renderedViews` or `renderedHost` claims. |
 
 For a loop whose optimized C is outside the reader’s vocabulary, check
@@ -776,7 +787,7 @@ not establish whole-program equivalence to machine code.
 ## Read the JSON interface
 
 The [interface types](../Vive/Core/Declarations/Interface.lean) define the
-information available to a frontend. The [projection](../Vive/Core/Declarations/Projection.lean)
+information available to a frontend. The [encoder](../Vive/Core/Declarations/Encoding.lean)
 defines the JSON field names and when optional fields appear. File queries
 visit the entry module first, then imports depth first in source order.
 Shared and cyclic imports appear once at first visit. Procedures and nominals
@@ -884,12 +895,12 @@ for an external caller. Host ownership rules out both operations.
 may open a private record or resource. `localRead` grants permission when
 the caller may open the record or the field is explicitly readable.
 
-To check the deque edits and proof verdicts above, build both query tools
+To check the deque edits and proof verdicts above, build the query tools
 and run the [tooling regression](../tests/integration/tooling/inspection.py)
 from `core/`.
 
 ```sh
-lake build vive viveLsp
+lake build vive viveCoverage
 python3 tests/integration/tooling/inspection.py
 ```
 

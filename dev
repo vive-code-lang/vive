@@ -11,6 +11,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent
 CORE = ROOT / 'core'
+SURFACE_TESTS = ROOT / 'surface/tests'
 sys.path.insert(0, str(ROOT))
 
 TOOLS = ['vive', 'nativeC', 'packageCore', 'surfaceCompiler', 'declarations']
@@ -33,6 +34,13 @@ def lake_target(target):
     path = (ROOT / target).resolve()
     base = CORE / 'tests' if path.is_relative_to(CORE / 'tests/unit') else CORE
     return '+' + '.'.join(path.relative_to(base).with_suffix('').parts)
+
+
+def surface_target(name):
+    path = ROOT / name
+    if path.suffix == '.py' and path.is_relative_to(SURFACE_TESTS):
+        return '.'.join(path.relative_to(SURFACE_TESTS).with_suffix('').parts)
+    return name.removeprefix('surface.tests.')
 
 
 CORE_SUITES = {
@@ -61,8 +69,8 @@ def main():
     check.add_argument('layer', choices=[*CORE_SUITES, 'surface', 'optimizer'])
     check.add_argument('more', nargs='*', metavar='LAYER', help='additional Core or stdlib suites sharing this build')
     check.add_argument('--match', help='run only Surface unittest names matching this pattern')
-    check.add_argument('--test', metavar='MODULE[.CLASS[.METHOD]]',
-                       help='run one Surface unittest target in the current Python environment')
+    check.add_argument('--test', nargs='+', action='extend', default=[], metavar='TARGET',
+                       help='run Surface unittest names or test files together')
     for name, description in [('opt', 'build the optimizer CLI and forward its arguments'),
                               ('inspect', 'show state and try calls at a Core source line or PC'),
                               ('coverage', 'report checks, proofs and native trust per Core procedure')]:
@@ -129,6 +137,43 @@ def parse_probe(prog, args, argv):
         parser.error('Surface probe options require --surface')
 
 
+def surface_python(run, python):
+    environment = ROOT / '.research-cache/dev/surface'
+    executable = environment / 'bin/python'
+    if not executable.exists():
+        run([python, '-m', 'venv', environment])
+    requirements = ROOT / 'surface/authoring/requirements.txt'
+    installed = environment / 'requirements.txt'
+    pins = requirements.read_bytes()
+    if not installed.exists() or installed.read_bytes() != pins:
+        run([executable, '-m', 'pip', 'install', '--quiet', '--disable-pip-version-check',
+             '-r', requirements], stdout=sys.stderr)
+        installed.write_bytes(pins)
+    return executable
+
+
+def check_surface(args, run, env, lake, python):
+    # Receiver fixtures compare canonical paths, including their temporary roots.
+    env['TMPDIR'] = str(Path(tempfile.gettempdir()).resolve())
+    selection = [surface_target(name) for name in args.test]
+    unit = selection and all(name.startswith('unit.') for name in selection)
+    if not unit:
+        (ROOT / '.local/object-model-research').mkdir(parents=True, exist_ok=True)
+        python = surface_python(run, python)
+    if not selection and not args.match:
+        run(['make', 'test-surface', f'PYTHON={python}'])
+        return
+
+    targets = ['surfaceCompiler'] if unit else TOOLS
+    run([lake, 'build', *targets], CORE)
+    env['PYTHONPATH'] += os.pathsep + str(SURFACE_TESTS)
+    if not selection:
+        run([python, ROOT / 'scripts/artifacts.py', 'restore', 'research'])
+        selection = ['discover', '-s', SURFACE_TESTS, '-p', 'test_*.py']
+    match = ['-k', args.match] if args.match else []
+    run([python, '-m', 'unittest', *selection, *match])
+
+
 def run_command(args, parser, resolved, tools):
     env = os.environ.copy()
     env['PATH'] = str(tools) + os.pathsep + env['PATH']
@@ -149,19 +194,19 @@ def run_command(args, parser, resolved, tools):
             return
         run([resolved, 'build', *dict.fromkeys(map(lake_target, targets or TOOLS))], CORE)
         return
-    if args.command == 'coverage' and args.args[1:2] == ['--recursive']:
-        run([resolved, '--quiet', '--log-level=error', 'build', 'vive'], CORE, stdout=sys.stderr)
-        run([sys.executable, CORE/'tools/proof_inventory.py', args.args[0], *args.args[2:]], Path.cwd())
-        return
-    project_coverage = args.command == 'coverage' and args.args and (
-        Path(args.args[0]).is_dir() or Path(args.args[0]).suffix in ('.toml', '.vpkg'))
-    if project_coverage and len(args.args) < 2:
-        args.args.append('--entries')
-    if args.command in ('edit', 'holes') or project_coverage:
-        run([resolved, '--quiet', '--log-level=error', 'build', 'viveLsp'], CORE, stdout=sys.stderr)
-        command = ([CORE/'.lake/build/bin/viveLsp', '--' + args.command] if args.command != 'edit'
-                   else [sys.executable, '-m', 'surface.tools.batch_edit'])
-        run([*command, *args.args], Path.cwd())
+    if args.command in ('coverage', 'edit', 'holes'):
+        target = 'viveLsp' if args.command == 'holes' else 'viveCoverage'
+        run([resolved, '--quiet', '--log-level=error', 'build', target], CORE, stdout=sys.stderr)
+        binary = CORE/'.lake/build/bin'/target
+        if args.command == 'edit':
+            command = [sys.executable, '-m', 'surface.tools.batch_edit', *args.args]
+        elif args.command == 'holes':
+            command = [binary, '--holes', *args.args]
+        elif args.args[1:2] == ['--recursive']:
+            command = [sys.executable, CORE/'tools/proof_inventory.py', args.args[0], *args.args[2:]]
+        else:
+            command = [binary, *args.args]
+        run(command, Path.cwd())
         return
     if args.command == 'package':
         run([resolved, 'build', 'packageCore'], CORE)
@@ -184,32 +229,7 @@ def run_command(args, parser, resolved, tools):
         if args.more:
             parser.error('combinable layers are ' + ', '.join(CORE_SUITES))
         if args.layer == 'surface':
-            # Receiver fixtures compare canonical paths, including their temporary roots.
-            env['TMPDIR'] = str(Path(tempfile.gettempdir()).resolve())
-            (ROOT/'.local/object-model-research').mkdir(parents=True, exist_ok=True)
-            environment = ROOT/'.research-cache/dev/surface'
-            surface_python = environment/'bin/python'
-            if not surface_python.exists():
-                run([python, '-m', 'venv', environment])
-            run([surface_python, '-m', 'pip', 'install', '--quiet', '--disable-pip-version-check',
-                 '-r', ROOT/'surface/authoring/requirements.txt'], stdout=sys.stderr)
-            python = str(surface_python)
-            if args.test or args.match:
-                targets = ['surfaceCompiler'] if (args.test or '').startswith('unit.') else TOOLS
-                run([resolved, 'build', *targets], CORE)
-            if args.test:
-                env['PYTHONPATH'] += os.pathsep + str(ROOT/'surface/tests')
-                selection = [python, '-m', 'unittest', args.test]
-                if args.match:
-                    selection.extend(['-k', args.match])
-                run(selection)
-                return
-            if args.match:
-                run([python, ROOT/'scripts/artifacts.py', 'restore', 'research'])
-                run([python, '-m', 'unittest', 'discover', '-s', 'surface/tests', '-p', 'test_*.py',
-                     '-k', args.match])
-                return
-            run(['make', 'test-surface', f'PYTHON={python}'])
+            check_surface(args, run, env, resolved, python)
             return
         if args.layer == 'optimizer':
             run([resolved, 'build', 'vive', 'nativeC', 'packageCore'], CORE)
@@ -232,7 +252,7 @@ def run_command(args, parser, resolved, tools):
         run(command, Path.cwd())
         return
     binary = CORE/'.lake/build/bin/vive'
-    if args.command in ('opt', 'inspect', 'coverage'):
+    if args.command in ('opt', 'inspect'):
         run([binary, args.command, *args.args], Path.cwd())
     else:
         flags = [item for name in args.without for item in ('--without', name)]

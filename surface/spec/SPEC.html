@@ -359,11 +359,13 @@ EBML leaf and physical observers. <a href="../tests/inference/private-package/eb
 and <a href="../tests/inference/private-call-graph/CONTRACT.md">private-call contract</a>
 keep their distinct qualification cohorts. The scalar accessors expose the helper status, marker and width separately. On refusal, the reported values include partial writes. The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#physical-frame-procedures">qualification record</a> identifies tool revisions, input histories and the observed accessor results.</p>
 <h3 id="resolve-names-and-bind-foreign-procedures">Resolve names and bind foreign procedures</h3>
-<p>In line-based source, <code>imports bounds rows</code> at the left margin loads
-<code>bounds.vive</code> and <code>rows.vive</code> from beside the importing file. Each name
-has the visibility of an individual file import in the same position.
-<code>imports channel</code> selects <code>channel.vive</code>. Use the singular form for
-an explicit path or alias. Write grouped imports outside templates.</p>
+<p>In line-based source, <code>imports bounds detail/rows</code> at the left margin
+loads <code>bounds.vive</code> and <code>detail/rows.vive</code> relative to the importing
+file. A group accepts sibling names and relative paths, each with an
+optional <code>.vive</code> suffix. It has the same visibility and order as the
+individual file imports. <code>imports channel</code> loads <code>channel.vive</code>.
+Use <code>import</code> for a protocol or module alias. Write file groups outside
+templates.</p>
 <p>In a file-based program, a procedure can call its own declarations and the
 public procedures in its transitive file imports. Importing two files from a
 third file gives each its own scope. To supply a procedure at composition
@@ -1002,7 +1004,7 @@ outputs become available on success. The ordinary
 checks the places and exits. <a href="../SYNTAX.md#update-a-stored-record">Syntax</a>
 and <a href="../../core/tests/integration/source_forms/logical_calls.py">checked example</a>.</p>
 <h3 id="open-records-and-borrow-their-fields">Open records and borrow their fields</h3>
-<p>An ordinary private record can name a sibling file that implements additional operations on its fields. In <code>row.vive</code>, write <code>private record Row open in edit-row.vive value:word</code>. In <code>edit-row.vive</code>, use <code>pub imports row</code> to give callers the original API and add operations that construct, open or edit <code>Row</code>. Importing <code>row.vive</code> alone loads just the original implementation. The grant applies to declarations authored in the named sibling of the same package, including a local anchored position, when the record is in the compilation scope. It imports neither file. Imported declaration families, clients of either file and equally named files elsewhere retain ordinary caller permissions. The stem follows the <code>imports</code> naming rule. <a href="../../core/tests/integration/packages/scoped_imports.py">Package example</a> · <a href="../../core/spec/SPEC.html#named-frames-and-private-representations">Core visibility rules</a></p>
+<p>An ordinary private record can name a sibling file that implements additional operations on its fields. In <code>row.vive</code>, write <code>private record Row open in edit-row.vive value:word</code>. In <code>edit-row.vive</code>, use <code>pub imports row</code> to give callers the original API and add operations that construct, open or edit <code>Row</code>. Importing <code>row.vive</code> alone loads just the original implementation. The grant applies to declarations authored in the named sibling of the same package, including a local anchored position, when the record is in the compilation scope. It imports neither file. Imported declaration families, clients of either file and equally named files elsewhere retain ordinary caller permissions. The stem must be a <code>CORE-NAME</code>. <a href="../../core/tests/integration/packages/scoped_imports.py">Package example</a> · <a href="../../core/spec/SPEC.html#named-frames-and-private-representations">Core visibility rules</a></p>
 <p>To share a private procedure with one sibling, add <code>open in</code> after
 the procedure name and any type parameters. For example, <code>row.vive</code>
 can declare <code>private adjust open in edit-row.vive x:word -&gt; y:word = x +% 1</code>.
@@ -2103,7 +2105,7 @@ ambient-operator = &quot;+&quot; | &quot;-&quot; | &quot;*&quot; | &quot;/&quot;
 local-names = ( &quot;types&quot; | &quot;calls&quot; ), path, &quot;:&quot;, ( IDENT, { IDENT } | &quot;*&quot; ), NEWLINE
             | &quot;private&quot;, &quot;type&quot;, IDENT, &quot;=&quot;, path, NEWLINE ;
 logical-declaration = local-names | ambient-declaration | logical-type-decl | code-declaration | numeric-table | code-default | column-default | static-code-declaration | &quot;import&quot;, ( &quot;proc&quot;, CORE-NAME | frame-word ), NEWLINE
-                    | [ &quot;pub&quot; ], &quot;imports&quot;, CORE-NAME, { CORE-NAME }, NEWLINE
+                    | [ &quot;pub&quot; ], &quot;imports&quot;, frame-word, { frame-word }, NEWLINE
                     | &quot;pub&quot;, &quot;import&quot;, frame-word, NEWLINE
                     | &quot;namespace&quot;, [ CORE-NAME ], NEWLINE
                     | &quot;namespace&quot;, CORE-NAME, &quot;for&quot;, CORE-NAME, NEWLINE
@@ -5114,7 +5116,7 @@ pub copy_file(view input: files.Path, view output: files.Path)
 </tbody>
 </table></div>
 <p>If a <code>std.</code> import has no project file or editor overlay, the loader searches the installed <a href="../std/README.md">value modules</a> and then the Core library. A project file with the wrong module name is an error. An indented file import such as <code>import std/vector.vive</code> still selects the Core library when the local file is absent.</p>
-<p>In the Surface driver, a bundled value module selects its installed Core provider. The loader checks all selected roots in one import closure. An explicit <code>--core-library</code> replaces the whole selection. A project copy of a module can declare the same name without selecting that provider. Emitted Core files import the selected roots.</p>
+<p>A bundled value module selects its installed Core provider. The loader checks all selected roots in one import closure. A project copy of a module can declare the same name without selecting that provider. An explicit <code>--core-library</code> in a Surface command replaces the whole selection. An emitted Core file imports the selected roots. Direct Core admission records the same roots as dependencies for replay.</p>
 <p>Imports precede declarations. A qualified name selects a public member of the bound module. Prelude and local names are unqualified. A qualifier named <code>core</code> follows ordinary lookup when it names an import. Duplicate qualifiers, duplicate public names within a module and ambiguous names are errors. Native grants belong to the host contract.</p>
 <p>A nominal type is identified by its declaring module and member. Through aliases, a diamond of imports or a relocated source tree, every path to that declaration yields the same type. Two domains with equal numeric bounds but different declarations have distinct identities. Header inference expands local and imported aliases using the same substitutions as final type checking. A public alias such as <code>Index&lt;T&gt;</code> can name a map of records while preserving the identity and loan origins of its contents. Physical and logical procedures use the same defining identities for local types and explicit specializations.</p>
 <p>The loader reads each canonical file once, checks every incoming module name and retains the authored paths for edit freshness. It distinguishes files currently being loaded from completed imports. A lexical import cycle, conflicting identity, missing file, mismatched module declaration or symlink escape refuses admission. The checker visits every loaded declaration. Calls may be mutually recursive when the signatures close the inference region.</p>

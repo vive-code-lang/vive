@@ -56,6 +56,29 @@ def scalar(directory):
     rejected(root, plan, 'E_ENTRY')
 
 
+def logical_bodies(directory):
+    root = directory/'defaults.vive'
+    root.write_text('places: word\nprivate fn step(x:word, bump:word=1) -> r:word\n'
+                    '  return x + bump\nfn go x => step(x)?\n')
+    plan = batch.inspect(root, ['step', 'go'])
+    plan['edits']['defaults.vive::step']['body'] = '  return x + bump + 1'
+    plan['edits']['defaults.vive::go']['body'] = '=> step(x + 2)?'
+    plan['checks'] = [case('go', [3], 7)]
+    batch.apply(root, plan)
+    root.write_text('module sample;\nprivate fn step(x:word, bump:word=1) -> r:word = x + bump;\n'
+                    'pub fn go(x:word) -> y:word = step(x)?;\n')
+    plan = batch.inspect(root, ['step'])
+    plan['edits']['defaults.vive::step']['body'] = '= x + bump + 1;'
+    plan['checks'] = [case('go', [3], 5)]
+    batch.apply(root, plan)
+    root.write_text('places: word\nfn count tag -> len, flags=5 = tag\n'
+                    'fn go x =>\n  n, flags = count(x)?\n  return n + flags\n')
+    plan = batch.inspect(root, ['count'])
+    plan['edits']['defaults.vive::count']['body'] = '= tag + 1'
+    plan['checks'] = [case('go', [3], 9)]
+    batch.apply(root, plan)
+
+
 def templates():
     path = ROOT/'surface/tests/inference/private-numeric-generics/candidate.vive'
     plan = batch.inspect(path, ['max'])
@@ -145,6 +168,7 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp).resolve()
         scalar(directory)
+        logical_bodies(directory)
         templates()
         movement(directory)
         packages(directory)
