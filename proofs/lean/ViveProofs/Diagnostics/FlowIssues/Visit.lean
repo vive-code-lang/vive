@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Flow.Walk
 import ViveProofs.Diagnostics.FlowIssues.Emission
 
 /-! Each rejected visit has one structured cause at its current input and prior state. -/
