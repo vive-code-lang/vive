@@ -32,13 +32,17 @@ def run_cases(path, name, work, cases=CASES):
 
 def emitted_result(work):
     source = work / 'anonymous.vive'
-    source.write_text("""static table Deltas
-  5
-  12
+    source.write_text(r"""codes Bias columns amount:f32 label:bytes
+  Half 1/2 "half"
+  NegativeZero -0.0 "\x00"
+static table Steps
+  0
+  1
 private fn next(result:word) -> word
   result_ := 0
-  static for step in Deltas
-    result_ +%= step
+  static for step in Steps
+    amount := Bias_amount[step]
+    result_ ^= amount.bits
   result +% result_
 private fn borrow<T>(src:&T) -> &T = &src
 fn adjusted(val x:word) -> err:word
@@ -49,7 +53,8 @@ fn adjusted(val x:word) -> err:word
     physical = work / 'physical.vive'
     subprocess.run([BIN/'surfaceCompiler', 'emit-core-export', source, '--entry', 'adjusted',
                     '--output', physical], check=True)
-    run_cases(physical, 'adjusted', work, [(0, 17), (2**64 - 1, 16)])
+    bits = 0x3f000000 ^ 0x80000000
+    run_cases(physical, 'adjusted', work, [(0, bits), (2**64 - 1, bits - 1)])
 
 
 def imported_split(work):
