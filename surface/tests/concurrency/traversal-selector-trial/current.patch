@@ -1,0 +1,464 @@
+diff --git a/core/Vive/Surface/Annotation/Statements.lean b/core/Vive/Surface/Annotation/Statements.lean
+--- a/core/Vive/Surface/Annotation/Statements.lean
++++ b/core/Vive/Surface/Annotation/Statements.lean
+@@ -33,6 +33,16 @@
+ abbrev Launch (c : Context) (vars : Locals) (decl : Option Token) (target : Token) (call : Expr) :=
+   decl.isNone ∧ vars.group = some target.text ∧ (c.label call matches some (some (.procedure _)))
+ 
++/-- Reconcile the selected physical input with the authored binding. Visitor
++    admission belongs to the module checker, which has the visitor body. -/
++def traversalSite (c : Context) (key root visitor : Token) : Bool := Id.run do
++  let some fact := c.fn.traversals[key.toSite.key]? | return false
++  let .function decl := c.fn.decl.value | return false
++  let some param := decl.params[fact.rootParam]? | return false
++  return param.mode == .edit && c.fn.params[fact.rootParam]? == some (root.text,.view .mutableBytes) &&
++    c.fn.origins[root.toSite.key]?.map (·.toSite.key) == some param.name.toSite.key &&
++    fact.visitor == visitor.text && c.fn.calls.contains fact.visitor && c.fn.effects.contains "spawn"
++
+ inductive Block (c : Context) : Locals → List Stmt → Prop where
+   | empty : Block c vars []
+   | refuse : Block c vars [.ret site none]
+@@ -41,6 +51,9 @@
+   | task (valid : parent c.env c.fn.result)
+       (body : Block c {vars with group := some name.text} nested.toList) (rest : Block c vars xs) :
+       Block c vars (.taskScope name nested :: xs)
++  | traverse (site : traversalSite c key root visitor)
++      (bound : Binding c root (.view .mutableBytes)) (found : Refers c vars root (.view .mutableBytes))
++      (rest : Block c vars xs) : Block c vars (.traverse key root visitor :: xs)
+   | launch (worker : launch? e = some (target,call)) (valid : Launch c vars decl target call)
+       (payload : Typed c vars call) (rest : Block c (vars.insert n (c.type call) true) xs) :
+       Block c vars (.bind n decl e :: xs)
+@@ -103,6 +116,11 @@
+     let body ← block c {vars with group := some name.text} nested.toList
+     let rest ← block c vars xs
+     return ⟨.task valid.down body.down rest.down⟩
++  | .traverse key root visitor :: xs =>
++    let valid ← require key.toSite "traversal does not match its checked selector and root"
++      (traversalSite c key root visitor ∧ Binding c root (.view .mutableBytes) ∧ Refers c vars root (.view .mutableBytes))
++    let rest ← block c vars xs
++    return ⟨.traverse valid.down.1 valid.down.2.1 valid.down.2.2 rest.down⟩
+   | .capture n e :: xs =>
+     let value ← derive c vars e
+     let ok ← require n.toSite "capture must preserve the host path type"
+diff --git a/core/Vive/Surface/Authoring/Sites.lean b/core/Vive/Surface/Authoring/Sites.lean
+--- a/core/Vive/Surface/Authoring/Sites.lean
++++ b/core/Vive/Surface/Authoring/Sites.lean
+@@ -38,6 +38,7 @@
+   | .transfer tok => tok.text | .matchValue .. => "match" | .patternBind .. => "pattern_bind"
+   | .usingOwner .. => "failure_scope" | .unpack .. => "unpack" | .capture .. => "view"
+   | .store .. => "store" | .assignField .. => "assign_field" | .taskScope .. => "scope"
++  | .traverse .. => "traverse"
+ 
+ private structure SiteState where
+   bindings : Array Binding := #[]
+@@ -104,7 +105,7 @@
+   | .store _ a b => #[a,b]
+   | .ret _ e => e.toArray
+   | .branch e .. | .loop e _ | .count _ e _ | .patternBind _ _ e _ | .matchValue _ e _ => #[e]
+-  | .taskScope .. | .transfer _ => #[]
++  | .taskScope .. | .transfer _ | .traverse .. => #[]
+ 
+ private def noteStatement (ix : Index) (env : Env) (loop : Loop) (st : Stmt) :
+     StateM SiteState (Json × Option (Array Binding)) := do
+diff --git a/core/Vive/Surface/Body.lean b/core/Vive/Surface/Body.lean
+--- a/core/Vive/Surface/Body.lean
++++ b/core/Vive/Surface/Body.lean
+@@ -26,6 +26,11 @@
+       let some alive ← Aggregate.statement? value statements st | problem st.site "S_UNSUPPORTED" "statement requires a declared aggregate, owner, provider or task"
+       falls := alive
+     | .capture name expr => hostCapture value name expr
++    | .traverse keyword .. =>
++      let site := keyword.toSite
++      let some fact := (← read).fn.bind (fun f => f.traversals[site.key]?) |
++        problem site "S_TRAVERSAL" "missing a checked standalone traversal site"
++      Concurrency.traverseStatement site fact
+     | .taskScope group block =>
+       falls ← Concurrency.concurrencyStatement value statements group block
+     | .ret s none => jump s (← refusal); falls := false
+diff --git a/core/Vive/Surface/Concurrency/Admission.lean b/core/Vive/Surface/Concurrency/Admission.lean
+--- a/core/Vive/Surface/Concurrency/Admission.lean
++++ b/core/Vive/Surface/Concurrency/Admission.lean
+@@ -135,6 +135,10 @@
+   let mut todo : Array TaskCall := #[]
+   for fn in m.functions do
+     unless fn.effects.contains "spawn" do continue
++    -- The selector, unlike a task scope, does not make its caller's other
++    -- calls into workers. Check only the named visitor in editable mode.
++    for (_,site) in fn.traversals do
++      todo := todo.push (site.visitor,fn.decl.name.toSite,fn.path,true)
+     let some body := checkedStatements fn | continue
+     let (first,firstEdit) ← scanScopes m.types fn body
+     let some site := first | continue
+diff --git a/core/Vive/Surface/Concurrency/Dispatch.lean b/core/Vive/Surface/Concurrency/Dispatch.lean
+--- a/core/Vive/Surface/Concurrency/Dispatch.lean
++++ b/core/Vive/Surface/Concurrency/Dispatch.lean
+@@ -202,6 +202,44 @@
+   let status ← match l.status with | some t => pure t | none => localSlot "?:word"
+   return ⟨target,extra ++ left.actuals ++ right.actuals,l.outputs ++ r.outputs,some status⟩
+ 
++/-- Width-one Plan cut, at most one structured join. A worker refusal
++    propagates after the join; only an unstarted launch may replay serially. -/
++def traverseStatement (s : Site) (fact : TraversalSite) : Emit Unit := do
++  let c ← read
++  let some #[root] := c.layout.inputs[fact.rootParam]? |
++    problem s "S_TRAVERSAL" "missing the admitted traversal root's physical slot"
++  let some visitor := c.links[fact.visitor]? |
++    problem s "S_TRAVERSAL" "missing the admitted traversal visitor's physical frame"
++  let loan := match fact.plan.input with
++    | .write => ":mutbytes"
++    | .read => ":bytes"
++  let walk ← helperName "traverse_walk"
++  helper s walk ["lane" ++ loan,"base:word"] []
++    [["locals","len:word","offset:word","logical:word","ignored:word"],
++     ["bytes.len","len","lane"],["set","offset","0"],["loop:"],
++     ["lt","offset","len","else","done"],["add","logical","base","offset"],
++     ["call",visitor.name,"lane[offset,1]","logical","ignored","else","failed"],
++     ["drop","ignored"],["add","offset","offset","1"],["jump","loop"],
++     ["done:"],["return","ok"],["failed:"],["return","err"]]
++  let dispatch ← helperName "traverse_dispatch"
++  helper s dispatch ["left" ++ loan,"right" ++ loan,"right_base:word"] ["started"]
++    [["locals","origin:word"],["set","origin","0"],
++     ["parallel",walk,"left","origin","|",walk,"right","right_base","->",
++      "joined","failed","failed","failed","unstarted"],
++     ["joined:"],["set","started","1"],["return","ok"],
++     ["unstarted:"],["set","started","0"],["return","ok"],["failed:"],["return","err"]]
++  let run ← helperName "traverse"
++  helper s run ["parent" ++ loan] []
++    [["locals","len:word","mid:word","tail:word","started:word","origin:word"],
++     ["bytes.len","len","parent"],["lt","1","len","else","serial"],
++     ["shr","mid","len","1"],["sub","tail","len","mid"],
++     ["call",dispatch,"parent[0,mid]","parent[mid,tail]","mid","started","else","failed"],
++     ["eq","started","1","->","done","serial"],["serial:"],["set","origin","0"],
++     ["call",walk,"parent","origin","else","failed"],
++     ["done:"],["return","ok"],["failed:"],["return","err"]]
++  emitInvocation s run [root] (.otherwise (← refusal))
++  modify fun b => {b with bounds := b.bounds.afterWrite}
++
+ def concurrencyStatement (eval : Expr → Emit Value) (statements : Array Stmt → Emit Bool)
+     (group : Token) (body : Array Stmt) : Emit Bool := do
+   let c ← read
+diff --git a/core/Vive/Surface/Concurrency/Traversal.lean b/core/Vive/Surface/Concurrency/Traversal.lean
+new file mode 100644
+--- /dev/null
++++ b/core/Vive/Surface/Concurrency/Traversal.lean
+@@ -0,0 +1,56 @@
++-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import Vive.Surface.Concurrency.Admission
++
++namespace Vive.Surface.Concurrency.Traversal
++
++private def visitorOK (m : CheckedModule) (fn : CheckedFunction) : Bool := Id.run do
++  let .function decl := fn.decl.value | return false
++  let #[cell,index] := decl.params | return false
++  let #[(_, .view .mutableBytes), (_, indexTy)] := fn.params | return false
++  let some domain := m.types.domain indexTy | return false
++  unless cell.mode == .edit && index.mode == .value && domain.lower == 0 && domain.upper == Int.ofNat (UInt64.size - 1) &&
++      fn.result == indexTy && (decl.effects.getD #[]).isEmpty && (decl.implementationEffects.getD #[]).isEmpty &&
++      fn.effects.isEmpty && fn.calls.isEmpty && fn.templateOrigin.isNone && decl.exits.isEmpty do return false
++  let .statements #[.store target (.literal _ 0) (.literal _ byte), .ret _ (some (.name answer))] := decl.body
++    | return false
++  return byte ≤ 255 && origin fn target == some cell.name.toSite.key && origin fn answer == some index.name.toSite.key
++
++/-- Resolve one top-level selector against closed, checked Source. Do not seed
++    effects until the exact input authority and fitted visitor have been established. -/
++def admit (m : CheckedModule) (enabled : Bool) : Except String CheckedModule := do
++  unless m.functions.any (fun fn => (checkedStatements fn).any (·.any (· matches .traverse ..))) do
++    return m
++  let members := checkedIndex m.functions
++  let functions ← m.functions.mapM fun fn => do
++    let .function decl := fn.decl.value | return fn
++    let .statements body := decl.body | return fn
++    let sites := body.filterMap fun st => match st with
++      | .traverse key root visitor => some (key,root,visitor)
++      | _ => none
++    let some (key,root,target) := sites[0]? | return fn
++    unless enabled && m.types.resources.isEmpty && m.types.ownerTypes.isEmpty && m.types.hosts.isEmpty do
++      failAt fn.path key.toSite "S_TRAVERSAL" "traverse requires the standalone non-owning value profile"
++    unless sites.size == 1 && !body.any (fun stmt => !(scopes stmt).isEmpty) && fn.templateOrigin.isNone do
++      failAt fn.path key.toSite "S_TRAVERSAL" "one traversal site without a task scope is supported per function"
++    let roots := (decl.params.zip fn.params).zipIdx.filterMap fun ((param,(_,ty)),i) =>
++      if param.mode == .edit && ty == .view .mutableBytes then some (param.name,i) else none
++    let #[ (formal,rootParam) ] := roots |
++      failAt fn.path root.toSite "S_VIEW" "traverse requires exactly one incoming edit Bytes formal"
++    unless origin fn root == some formal.toSite.key &&
++        (decl.params.zip fn.params).all (fun (param,(_,ty)) => param.mode == .edit && ty == .view .mutableBytes ||
++          param.mode == .value && m.types.isScalar ty) do
++      failAt fn.path root.toSite "S_VIEW" "traverse requires its original edit Bytes formal and only scalar value peers"
++    let some visitor := members[target.text]? |
++      failAt fn.path target.toSite "S_TRAVERSAL" "visitor must name a checked function in this module"
++    unless visitor.path == fn.path && !visitor.decl.isPublic && visitorOK m visitor do
++      failAt fn.path target.toSite "S_TRAVERSAL"
++        "visitor must be private (edit Bytes, full unsigned word) -> same word, storing one literal byte at zero and returning the index"
++    let some plan := Vive.ScopedTraversal.check .write |
++      failAt fn.path key.toSite "S_TRAVERSAL" "mutable traversal plan refused"
++    let site : TraversalSite := ⟨rootParam, visitor.decl.name.text, plan⟩
++    let calls := if fn.calls.contains site.visitor then fn.calls else fn.calls.push site.visitor
++    let effects := if fn.effects.contains "spawn" then fn.effects else fn.effects.push "spawn"
++    return {fn with traversals := fn.traversals.insert key.toSite.key site, calls, effects}
++  return {m with functions}
++
++end Vive.Surface.Concurrency.Traversal
+diff --git a/core/Vive/Surface/Driver/Options.lean b/core/Vive/Surface/Driver/Options.lean
+--- a/core/Vive/Surface/Driver/Options.lean
++++ b/core/Vive/Surface/Driver/Options.lean
+@@ -19,6 +19,7 @@
+   opt : String := "2"
+   debug : Bool := false
+   debugInfo : Bool := false
++  experimentalOneJoin : Bool := false
+   lake : Option String := none
+   coreQuery : Option String := none
+   deriving Inhabited
+@@ -31,6 +32,7 @@
+   | [] => return o
+   | "--debug" :: rest => flags {o with debug := true} rest
+   | "--debug-info" :: rest => flags {o with debugInfo := true} rest
++  | "--experimental-one-join" :: rest => flags {o with experimentalOneJoin := true} rest
+   | "--within" :: _ => throw "--within requires core-api"
+   | "--inputs" :: rest => do
+     let (values,rest) := rest.span argument
+@@ -80,10 +82,11 @@
+ def Options.request (o : Options) : Json :=
+   let dir := o.output.map fun f => (f.parent.getD ".").toString
+   let options := [("entry",o.entry),("provider",o.provider),("exportName",o.exportName),("outputDir",dir)]
++  let features := if o.experimentalOneJoin then [("features", Json.mkObj [("experimental_one_join", toJson true)])] else []
+   Json.mkObj ([("operation",toJson o.operation),("path",toJson o.path),
+     ("inputs",toJson o.inputs),("calls",toJson o.calls),
+     ("debug",toJson o.debug),("debugInfo",toJson o.debugInfo),
+     ("observationOnly",toJson o.sourceMap.isNone),("includeMap",toJson o.sourceMap.isSome)] ++
+-    options.filterMap fun (n,v) => v.map (fun s => (n,toJson s)))
++    features ++ options.filterMap fun (n,v) => v.map (fun s => (n,toJson s)))
+ 
+ end Vive.Surface.Driver
+diff --git a/core/Vive/Surface/Elaboration/Statements.lean b/core/Vive/Surface/Elaboration/Statements.lean
+--- a/core/Vive/Surface/Elaboration/Statements.lean
++++ b/core/Vive/Surface/Elaboration/Statements.lean
+@@ -141,6 +141,10 @@
+   | .capture t e =>
+     unless capturePrefix do atSite t.toSite "S_UNSUPPORTED" "host captures require a leading function declaration prefix"
+     bind t (← hostCapture e)
++  | .traverse _ root _ =>
++    let binding ← lookup root
++    unless binding.parameter && (← known root.toSite binding.var) == .view .mutableBytes do
++      atSite root.toSite "S_VIEW" "traverse requires its original incoming edit Bytes formal"
+   | .taskScope group body =>
+     let q ← get
+     settled group.toSite
+@@ -168,6 +172,8 @@
+   let mut capturePrefix := top
+   for _mem : st in xs do
+     if terminal then atSite (((← get).heads[st.site.key]?).map (·.toSite) |>.getD st.site) "S_UNSUPPORTED" "unreachable statements are outside scalar-0"
++    if !top && (st matches .traverse ..) then
++      atSite st.site "S_TRAVERSAL" "traverse must be at function scope"
+     unless st matches .capture .. do capturePrefix := false
+     terminal ← statement st capturePrefix (fun block _lt => statements block)
+   return terminal
+diff --git a/core/Vive/Surface/Framed.lean b/core/Vive/Surface/Framed.lean
+--- a/core/Vive/Surface/Framed.lean
++++ b/core/Vive/Surface/Framed.lean
+@@ -102,6 +102,10 @@
+     let body ← match parsed[i]? with
+       | some body => pure body
+       | none => Prod.fst <$> parseBody path source line
++    -- Physical bodies do not enter the standalone traversal admission pass.
++    if let some site := body.findSome? (fun st => match st with
++        | .traverse keyword .. => some keyword.toSite | _ => none) then
++      failAt path site "S_TRAVERSAL" "traverse requires a standalone value function"
+     let fn ← checker.check path decl body
+     -- Every physical return is a word. A task parent must return a Result.
+     if !fn.effects.isEmpty then Concurrency.validate {types := env,functions := #[fn]}
+diff --git a/core/Vive/Surface/Frontend.lean b/core/Vive/Surface/Frontend.lean
+--- a/core/Vive/Surface/Frontend.lean
++++ b/core/Vive/Surface/Frontend.lean
+@@ -38,6 +38,13 @@
+   let units := graph.modules.map fun u => (u.label,u.parsed)
+   let entry := graph.modules[0]!
+   let lexical := Profiles.Graph.ofModules units
++  let requested := (options.features.getObjValAs? Bool "experimental_one_join").toOption.getD false
++  let traversal := requested && units.size == 1 && entry.parsed.imports.isEmpty && provider.isNone && options.profile.isNone
++  if let some (unit,site) := lexical.site? (·.facts.traversal) then
++    unless requested do
++      failAt unit.path site "S_TRAVERSAL" "traverse requires explicit one-join opt-in"
++    unless traversal do
++      failAt unit.path site "S_TRAVERSAL" "traverse requires a standalone value function without imports or providers"
+   let failureScopes ← Profiles.FailureScopes.admitGraph lexical options.features
+   for dep in graph.modules.extract 1 graph.modules.size do
+     Operations.checkImport dep.label dep.parsed
+@@ -60,7 +67,8 @@
+     unless linked.origins.contains n do failAt entry.label entry.parsed.name.toSite "S_RESOURCE" s!"unknown single-owner function '{name}'"
+     singleOwner := singleOwner.insert n
+   let context : TypeEnv := {contextualPositions := mode == .normal && options.profile != some "scalar-0/internal-byte-views"}
+-  let pipeline <- Pipeline.checkUnits linked.units context provider linked.publicDeclarations {} singleOwner options.refusalEvidence
++  let pipeline ← Pipeline.checkUnits linked.units context provider linked.publicDeclarations {} singleOwner
++    options.refusalEvidence (traversal := traversal)
+   let mut linked := linked
+   for f in pipeline.checked.functions do
+     if let some origin := f.templateOrigin then
+diff --git a/core/Vive/Surface/Ownership/Check.lean b/core/Vive/Surface/Ownership/Check.lean
+--- a/core/Vive/Surface/Ownership/Check.lean
++++ b/core/Vive/Surface/Ownership/Check.lean
+@@ -234,6 +234,7 @@
+       flow := next
+     | .capture _ e => flow ← eval c locals flow e
+     | .store _ i e => flow ← eval c locals (← eval c locals flow i) e
++    | .traverse .. => problem c s "traverse is outside the owning Source profile" "S_TRAVERSAL"
+     | .taskScope _ body =>
+       unless flow.stack.isEmpty do problem c s "scalar task scope cannot retain a live owner"
+       let some next ← block c locals flow body | return none
+diff --git a/core/Vive/Surface/Ownership/Reports.lean b/core/Vive/Surface/Ownership/Reports.lean
+--- a/core/Vive/Surface/Ownership/Reports.lean
++++ b/core/Vive/Surface/Ownership/Reports.lean
+@@ -79,7 +79,7 @@
+     | .loop e b | .count _ e b => return 1 + expr e + block b
+     | .matchValue _ e arms => return arms.foldl (fun n (_,_,b) => n + block b + 1) (1 + expr e)
+     | .taskScope _ b => return 1 + block b
+-    | .ret _ none | .transfer _ => return 1
++    | .ret _ none | .transfer _ | .traverse .. => return 1
+ 
+   private partial def blockCost (c : Cost) (body : Array Stmt) : Nat :=
+     body.foldl (fun n s => n + stmtCost c s) 0
+diff --git a/core/Vive/Surface/Pipeline.lean b/core/Vive/Surface/Pipeline.lean
+--- a/core/Vive/Surface/Pipeline.lean
++++ b/core/Vive/Surface/Pipeline.lean
+@@ -3,6 +3,7 @@
+ import Vive.Surface.Elaboration
+ import Vive.Surface.Effects
+ import Vive.Surface.Concurrency.Admission
++import Vive.Surface.Concurrency.Traversal
+ import Vive.Surface.Ownership.Check
+ import Vive.Surface.Ownership.Signatures
+ import Vive.Surface.Provider.Prepare
+@@ -14,14 +15,17 @@
+ def checkUnits (units : Array (String × ParsedModule)) (imports : TypeEnv := {})
+     (provider : Option Provider.Catalog := none) (publicNames : Std.HashSet String := {})
+     (externals : Std.HashSet String := {}) (singleOwner : Std.HashSet String := {})
+-    (refusalEvidence := false) (externalParams : Array (String × String × Array ParamDecl) := #[]) :
++    (refusalEvidence := false) (externalParams : Array (String × String × Array ParamDecl) := #[])
++    (traversal := false) :
+     Except String Pipeline := do
+   let headers ← Elaboration.environment units imports
+   if !headers.resources.isEmpty then
+     Ownership.Signatures.admit headers units publicNames
+   let (types,providers) ← Provider.prepareModule units headers provider externals
+   let types ← Ownership.Signatures.imported types externalParams
+-  let mut checked <- Effects.check (<- Elaboration.checkPrepared units types externals publicNames) publicNames
++  let typed ← Elaboration.checkPrepared units types externals publicNames
++  let selected ← Concurrency.Traversal.admit typed traversal
++  let mut checked ← Effects.check selected publicNames
+   Concurrency.validate checked
+   let mut ownership : Ownership.Plans := {}
+   if !checked.types.resources.isEmpty then
+diff --git a/core/Vive/Surface/Profiles/Facts.lean b/core/Vive/Surface/Profiles/Facts.lean
+--- a/core/Vive/Surface/Profiles/Facts.lean
++++ b/core/Vive/Surface/Profiles/Facts.lean
+@@ -8,6 +8,7 @@
+ structure BodyFacts where
+   count : Option Site := none
+   subscript : Option Site := none
++  traversal : Option Site := none
+   windowCalls : Array (Token × Site × Bool) := #[]
+   markers : Nat := 0
+   loop : Bool := false
+@@ -40,6 +41,7 @@
+     | .loop e body => body.foldl stmtFacts (exprFacts {s with loop := true} e)
+     | .patternBind _ _ e body => body.foldl stmtFacts (exprFacts s e)
+     | .taskScope _ body => body.foldl stmtFacts s
++    | .traverse t .. => {s with traversal := s.traversal <|> some t.toSite}
+     | .matchValue _ e arms => arms.foldl (fun a arm => arm.2.2.foldl stmtFacts a) (exprFacts s e)
+     | .transfer _ => s
+ end
+diff --git a/core/Vive/Surface/Resolve/Rewrite.lean b/core/Vive/Surface/Resolve/Rewrite.lean
+--- a/core/Vive/Surface/Resolve/Rewrite.lean
++++ b/core/Vive/Surface/Resolve/Rewrite.lean
+@@ -76,6 +76,7 @@
+     | .assignField n f e => do return .assignField n f (← r.expr e)
+     | .capture n e => do return .capture n (← r.expr e)
+     | .taskScope n b => do return .taskScope n (← b.mapM r.stmt)
++    | .traverse t root visitor => do return .traverse t root (← r.call visitor)
+     | .usingOwner p n e => do return .usingOwner p n (← r.expr e)
+     | tr@(.transfer _) => pure tr
+   termination_by st => sizeOf st
+diff --git a/core/Vive/Surface/Syntax/Tree.lean b/core/Vive/Surface/Syntax/Tree.lean
+--- a/core/Vive/Surface/Syntax/Tree.lean
++++ b/core/Vive/Surface/Syntax/Tree.lean
+@@ -59,6 +59,7 @@
+     | assignField (name field : Token) (value : Expr)
+     | capture (name : Token) (value : Expr)
+     | taskScope (group : Token) (body : Array Stmt)
++    | traverse (keyword root visitor : Token)
+     | usingOwner (policy name : Token) (value : Expr)
+     deriving Inhabited, Repr
+ end
+@@ -84,7 +85,7 @@
+   | .branch e .. | .loop e _ => e.site
+   | .bind t .. | .assign t _ | .store t .. | .count t .. | .transfer t | .matchValue t .. |
+     .patternBind t .. | .unpack t .. | .assignField t .. | .capture t _ | .taskScope t _ |
+-    .usingOwner t .. => t.toSite
++    .usingOwner t .. | .traverse t .. => t.toSite
+ 
+ abbrev StatementHeads := Std.HashMap (Nat × Nat) Token
+ 
+diff --git a/core/Vive/Surface/Syntax.lean b/core/Vive/Surface/Syntax.lean
+--- a/core/Vive/Surface/Syntax.lean
++++ b/core/Vive/Surface/Syntax.lean
+@@ -315,6 +315,17 @@
+   partial_fixpoint
+ 
+   def statementFrom (t : Token) : Parse Stmt := do
++    if t.text == "traverse" then
++      let c ← get
++      if (← peekAt 2).text == "with" && c.acceptsName (← peekAt 1).text then
++        if c.logicalFrame then
++          parseError t "S_TRAVERSAL" "traverse requires a standalone value function"
++        discard take
++        let root ← identifier
++        expect "with"
++        let visitor ← reference
++        expect ";"
++        return .traverse t root visitor
+     match t.text with
+     | "return" =>
+       discard take
+diff --git a/core/Vive/Surface/SyntaxJson.lean b/core/Vive/Surface/SyntaxJson.lean
+--- a/core/Vive/Surface/SyntaxJson.lean
++++ b/core/Vive/Surface/SyntaxJson.lean
+@@ -70,6 +70,7 @@
+     | .unpack _ ns v => node "unpack" [("names",tokens ns),("value",expression heads v)]
+     | .capture n v => node "capture" [("name",token n),("value",expression heads v)]
+     | .taskScope n body => node "scope" [("group",token n),("body",statements heads body)]
++    | .traverse t root visitor => node "traverse" [("keyword",token t),("root",token root),("visitor",token visitor)]
+     | .usingOwner p n v => node "using" [("policy",token p),("name",token n),("value",expression heads v)]
+ 
+   partial def statements (heads : StatementHeads) (ss : Array Stmt) : Json := .arr (ss.map (statement heads))
+diff --git a/core/Vive/Surface/Types.lean b/core/Vive/Surface/Types.lean
+--- a/core/Vive/Surface/Types.lean
++++ b/core/Vive/Surface/Types.lean
+@@ -1,5 +1,6 @@
+ -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+ import Std.Data.TreeMap.Basic
++import Vive.ScopedTraversal
+ import Vive.Surface.Host.Fields
+ import Vive.Surface.Intrinsic
+ import Vive.Surface.Syntax.Declarations
+@@ -246,6 +247,13 @@
+ 
+ def TemplateOrigin.declaration (o : TemplateOrigin) := o.source.name.text
+ 
++/-- The checked selector carries the formal's position, not the spelling of
++    the actual. Lowering resolves this position in the caller's own frame. -/
++structure TraversalSite where
++  rootParam : Nat
++  visitor : String
++  plan : Vive.ScopedTraversal.Plan
++
+ structure CheckedFunction where
+   path : String
+   decl : Decl
+@@ -259,6 +267,7 @@
+   templateOrigin : Option TemplateOrigin := none
+   residentSites : SiteMap ResidentSite := {}
+   residentReturns : SiteMap ResidentReturnSite := {}
++  traversals : SiteMap TraversalSite := {}
+   deriving Inhabited
+ 
+ def CheckedFunction.info (f : CheckedFunction) (e : Expr) := f.exprs.get! e.site.key

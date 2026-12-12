@@ -277,6 +277,44 @@ refuses both as traversal visitors at `mark` (`S_TRAVERSAL`, 11:24).
 Duplicating the same writable actual at a call, storing a window, passing
 a read-only root and omitting `spawn` are separate refusals. Do not widen
 this rule to `Result` visitors, captures, imports, arbitrary loop bodies or
-nested splits. A current-tree port needs its own explicit opt-in admission
-and rejection tests, then the [paired spec change procedure](../../../../docs/spec/README.md#a-change-to-either-language);
-these runs change neither VC-014 nor the Plan theorem.
+nested splits. Neither the archived nor current trial changes VC-014 or
+the Plan theorem.
+
+## Current-source opt-in port
+
+The [port](../../concurrency/traversal-selector-trial/current.patch) applies
+to `5fd3d4ef159cb86bcb60736e70474ad723a0ea31`, not the archived base
+above. The standalone driver requires `--experimental-one-join`. Without
+the flag the candidate locates `S_TRAVERSAL` at `traverse`; the unchanged
+Linux shipping compiler from `5381906282` instead reports `S_SYNTAX`.
+`traverse` remains an ordinary binding name with either flag setting.
+The [package control](../../concurrency/traversal-selector-trial/PackageGate.lean)
+calls the same pipeline as package preparation without granting the feature.
+
+In a separate checkout at that base, set `t` to the absolute path of the
+trial directory **from the revision containing the experiment** and set
+`SCRATCH` to a fresh directory. With the pinned Lean toolchain:
+
+```sh
+git apply --check "$t/current.patch" && git apply "$t/current.patch"
+(cd core && lake build surfaceCompiler nativeC vive)
+c="$PWD/core"
+python3 -B "$t/admit.py" --current-port --candidate "$c/.lake/build/bin/surfaceCompiler" \
+  --output "$SCRATCH/admission"
+(cd core && lake env lean --run "$t/PackageGate.lean" "$t/window.vive")
+for mode in shared inline; do
+  python3 -B "$t/execute.py" --program "$SCRATCH/admission/$mode.vive" \
+    --tools-core "$c" --lean "$(command -v lean)" --cc clang-18 \
+    --output "$SCRATCH/run-$mode" || exit 1
+done
+```
+
+The [current receipt](../../concurrency/traversal-selector-trial/current-qualification.json)
+used fresh Lean imports and the real interpreted driver instead of linked
+executables. Sixteen admission commands matched, including nine located
+refusals. Against each newly emitted Core product, 14 Reference and 28
+native observations matched; GDB recorded 799 incoming visitor calls per
+product. Both narrowed-index mutants produced three wrong indices despite
+correct bytes. Native refusal tests ran as an ordinary Linux user; root
+in a single-UID build namespace cannot switch to `nobody` for that control.
+This qualifies the opt-in experiment, not its cost or its adoption.

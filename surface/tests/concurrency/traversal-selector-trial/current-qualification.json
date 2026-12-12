@@ -1,0 +1,166 @@
+{
+  "base": "5fd3d4ef159cb86bcb60736e70474ad723a0ea31",
+  "patch_sha256": "1edd37e72bd6685ab1b6fbfdefe41aacd7b0440538462b40da78ced240b7bfb0",
+  "build": "Lean 4.19.0, fresh transitive imports of SurfaceMain and NativeMain; source I/O linked from the same checkout. Driver executed using lean --run.",
+  "shipping_control": {
+    "source": "5381906282877b20108874a9dca625b0ff98beca",
+    "linux_compiler_sha256": "9e5f9d1ffeb3346eeca308a4fa0b1c8cd2c20bd1fec4d8d234051ceee442370f",
+    "diagnostic": {
+      "source": "window.vive",
+      "message": "expected =, found data",
+      "line": 11,
+      "column": 14,
+      "code": "S_SYNTAX"
+    }
+  },
+  "admission": [
+    {
+      "case": "selector disabled by default",
+      "exit": 2,
+      "diagnostic": {
+        "source": "window.vive",
+        "message": "traverse requires explicit one-join opt-in",
+        "line": 11,
+        "column": 5,
+        "code": "S_TRAVERSAL"
+      }
+    },
+    {
+      "case": "ordinary identifier opt-in=False",
+      "exit": 0
+    },
+    {
+      "case": "ordinary identifier opt-in=True",
+      "exit": 0
+    },
+    {
+      "case": "window",
+      "exit": 0
+    },
+    {
+      "case": "public shared-call export",
+      "exit": 0
+    },
+    {
+      "case": "prior-index ordinary export",
+      "exit": 0
+    },
+    {
+      "case": "after-write ordinary export",
+      "exit": 0
+    },
+    {
+      "case": "prior-index",
+      "exit": 2,
+      "diagnostic": {
+        "source": "prior-index.vive",
+        "message": "visitor must be private (edit Bytes, full unsigned word) -> same word, storing one literal byte at zero and returning the index",
+        "line": 11,
+        "column": 24,
+        "code": "S_TRAVERSAL"
+      }
+    },
+    {
+      "case": "after-write",
+      "exit": 2,
+      "diagnostic": {
+        "source": "after-write.vive",
+        "message": "visitor must be private (edit Bytes, full unsigned word) -> same word, storing one literal byte at zero and returning the index",
+        "line": 11,
+        "column": 24,
+        "code": "S_TRAVERSAL"
+      }
+    },
+    {
+      "case": "overlapping-actuals",
+      "exit": 2,
+      "diagnostic": {
+        "source": "overlapping-actuals.vive",
+        "message": "exclusive or word-span arguments require distinct incoming roots",
+        "line": 20,
+        "column": 16,
+        "code": "S_VIEW"
+      }
+    },
+    {
+      "case": "escaping-window",
+      "exit": 2,
+      "diagnostic": {
+        "source": "escaping-window.vive",
+        "message": "windows are call-local view arguments",
+        "line": 20,
+        "column": 18,
+        "code": "S_VIEW"
+      }
+    },
+    {
+      "case": "readonly",
+      "exit": 2,
+      "diagnostic": {
+        "source": "readonly.vive",
+        "message": "traverse requires its original incoming edit Bytes formal",
+        "line": 11,
+        "column": 14,
+        "code": "S_VIEW"
+      }
+    },
+    {
+      "case": "missing-spawn",
+      "exit": 2,
+      "diagnostic": {
+        "source": "missing-spawn.vive",
+        "message": "function requires explicit spawn authority",
+        "line": 17,
+        "column": 5,
+        "code": "S_EFFECT"
+      }
+    },
+    {
+      "case": "imports",
+      "exit": 2,
+      "diagnostic": {
+        "source": "imports.vive",
+        "message": "traverse requires a standalone value function without imports or providers",
+        "line": 12,
+        "column": 5,
+        "code": "S_TRAVERSAL"
+      }
+    },
+    {
+      "case": "nested",
+      "exit": 2,
+      "diagnostic": {
+        "source": "nested.vive",
+        "message": "traverse must be at function scope",
+        "line": 11,
+        "column": 15,
+        "code": "S_TRAVERSAL"
+      }
+    },
+    {
+      "case": "public inline export",
+      "exit": 0
+    }
+  ],
+  "package_gate": "selector refused without standalone opt-in; ordinary identifier accepted",
+  "execution": {
+    "shared": {
+      "core_sha256": "00a82e4ae1c23ac076919705f90d0e88a2f434cb2f6ee15a21a9d417dce04b89",
+      "observation_sha256": "e01f9a607a529469875bd45640473aaa02ec743be3cdd49798dc220d58f7bfd8",
+      "reference_rows": 14,
+      "native_rows": 28,
+      "visitor_entries": 799,
+      "narrowed_wrong_indices": 3
+    },
+    "inline": {
+      "core_sha256": "f11a669ec7ee13e27f9d9ee0f01bb8ba21ae8dcf8ed196683dd28d6874ca9909",
+      "observation_sha256": "e01f9a607a529469875bd45640473aaa02ec743be3cdd49798dc220d58f7bfd8",
+      "reference_rows": 14,
+      "native_rows": 28,
+      "visitor_entries": 799,
+      "narrowed_wrong_indices": 3
+    }
+  },
+  "native": "Linux x86_64, Clang 18.1.8 -O0/-O2, GDB 15.2 at -O0; unprivileged RLIMIT_NPROC refusal.",
+  "scope": "Standalone experimental named literal-store visitor only; no shipped grammar, performance result, revised specification or native correctness proof."
+}

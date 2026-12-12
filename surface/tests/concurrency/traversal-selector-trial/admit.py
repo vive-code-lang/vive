@@ -20,14 +20,16 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--candidate', type=Path, required=True)
     ap.add_argument('--output', type=Path, required=True)
+    ap.add_argument('--current-port', action='store_true', help='exercise the explicitly gated current-source candidate')
     args = ap.parse_args()
     out = args.output.resolve()
     out.mkdir()
     cli = args.candidate.resolve(strict=True)
     rows = []
 
-    def invoke(case, *argv, expected=0):
-        p = subprocess.run([cli, *argv], capture_output=True, text=True, timeout=60)
+    def invoke(case, *argv, expected=0, enable=True):
+        flags = ['--experimental-one-join'] if args.current_port and enable else []
+        p = subprocess.run([cli, *argv, *flags], capture_output=True, text=True, timeout=60)
         if p.returncode != expected:
             raise ValueError(f'{case}: expected exit {expected}, got {p.returncode}: {p.stderr or p.stdout}')
         row = dict(case=case, exit=p.returncode)
@@ -38,13 +40,25 @@ def main():
 
     path = HERE / 'window.vive'
     text = path.read_text()
+    if args.current_port:
+        invoke('selector disabled by default', 'check', path, expected=2, enable=False)
+        refused = rows[-1]['diagnostic']
+        if refused['code'] != 'S_TRAVERSAL' or 'explicit one-join opt-in' not in refused['message']:
+            raise ValueError(('default admission', refused))
+        identifier = out / 'identifier.vive'
+        identifier.write_text('module old; domain W=0..10; pub run(x:W)->W { traverse := x; return traverse; }\n')
+        for enabled in (False, True):
+            result = json.loads(invoke(f'ordinary identifier opt-in={enabled}', 'run', identifier,
+                                       '--entry', 'run', '--inputs', '7', enable=enabled))
+            if result != {'status': 'ok', 'value': 7}:
+                raise ValueError(('ordinary identifier', result))
     record = json.loads(invoke('window', 'check', path))
     if record['core_admission'] != 'not-run':
         raise ValueError('unexpected Surface check contract')
     generated, mapping = out / 'shared.vive', out / 'map.json'
     invoke('public shared-call export', 'emit-core-export', path, '--entry', 'run', '--calls', 'shared',
            '--export-name', 'traverse', '--output', generated, '--map', mapping)
-    if generated.read_bytes() != (HERE / 'emitted.vive').read_bytes():
+    if not args.current_port and generated.read_bytes() != (HERE / 'emitted.vive').read_bytes():
         raise ValueError('public export differs from retained Core')
     site_line = next(i for i, s in enumerate(text.splitlines(), 1) if SITE in s)
     physical = generated.read_text().splitlines()
@@ -80,6 +94,14 @@ def main():
     reject('escaping-window', saved, 'S_VIEW', 'saved :=', '[', 'call-local')
     reject('readonly', change(text, 'walk(empty:Index,edit data', 'walk(empty:Index,view data'), 'S_VIEW', SITE, 'data', 'original incoming edit Bytes')
     reject('missing-spawn', change(text, ' !{spawn}', ''), 'S_EFFECT', 'pub run(', 'run', 'requires explicit spawn authority')
+    if args.current_port:
+        (out / 'sibling.vive').write_text('module sibling; pub domain W=0..10;\n')
+        reject('imports', change(text, 'module traversal_window;', 'module traversal_window;\nimport sibling as sib;'),
+               'S_TRAVERSAL', SITE, 'traverse', 'without imports or providers')
+        reject('nested', change(text, SITE, 'if true { '+SITE+' }'),
+               'S_TRAVERSAL', SITE, 'traverse', 'function scope')
+        invoke('public inline export', 'emit-core-export', path, '--entry', 'run', '--calls', 'inline',
+               '--export-name', 'traverse', '--output', out / 'inline.vive')
     (out / 'admission.json').write_text(json.dumps(rows, indent=2) + '\n')
     print(f'{len(rows)} matched Surface commands; {sum(bool(r["exit"]) for r in rows)} located refusals')
 

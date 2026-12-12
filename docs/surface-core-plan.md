@@ -19,11 +19,11 @@ For [#75](https://github.com/vive-code-lang/vive/issues/75), the
 [archived selector trial](../surface/tests/libraries/scoped-traversal-bridge/README.md#try-the-saved-selector-on-an-authored-subwindow-75)
 now distinguishes a subwindow's logical index from its offset in the parent.
 It also distinguishes a failed join after a visible write from a refused
-launch before either worker starts. Use those tests as the acceptance cases
-for a current opt-in port. The historical compiler patch applies to its
-published base, not to current `main`; the parser, checked-site representation
-and lowering need a source-level port. Do not enable the historical grammar
-by default or infer that arbitrary fallible visitors qualify.
+launch before either worker starts. The [current-source port](../surface/tests/libraries/scoped-traversal-bridge/README.md#current-source-opt-in-port)
+passes those cases for both inline and shared calls with an explicit opt-in.
+It leaves the shipping grammar and package pipeline unchanged. Before
+promoting it, qualify a real caller that benefits from this narrow visitor
+and review the paired specs. No evidence here admits fallible visitors.
 
 ## When the change crosses layers
 

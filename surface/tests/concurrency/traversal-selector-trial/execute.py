@@ -53,6 +53,8 @@ def main():
     parser.add_argument('--lean', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--cc', default='clang')
+    parser.add_argument('--program', type=Path, default=HERE / 'emitted.vive',
+                        help='actual shared or inline export; defaults to the archived shared export')
     parser.add_argument('--gdb', default='gdb')
     args = parser.parse_args()
     core = args.tools_core.resolve(strict=True)
@@ -62,7 +64,7 @@ def main():
     out.mkdir()
     env = {**os.environ, 'LEAN_PATH': os.pathsep.join(str(core / p) for p in
            ('.lake/build/lib/lean', 'runtime/source_io/.lake/build/lib/lean'))}
-    saved = (HERE / 'emitted.vive').read_text()
+    saved = args.program.read_text()
     sizes = [(n, False) for n in (0, 1, 2, 3, 4, 7, 261)] + [(n, True) for n in (2, 3, 7, 261)]
     treatments = [
         ('emitted', saved, sizes),
@@ -78,7 +80,7 @@ def main():
         run([binary / 'vive', 'check', program])
         unit = run([binary / 'nativeC', 'export', program, 'traverse', 'vive_traverse'])
         (work / 'unit.c').write_text(unit)
-        visitor, = re.findall(r'\b(vv_p_\d+)\(\(vv_mutbytes\)\s*\{[^}]*\},\s*\w+,\s*&\w+\)', unit)
+        visitor, = re.findall(r'\b(vv_p_\d+)\((?:VV_LITERAL)?\(vv_mutbytes\)\s*\{[^}]*\},\s*\w+,\s*&\w+\)', unit)
         inputs = work / 'cases.json'
         inputs.write_text(json.dumps([dict(size=n, deny=d) for n, d in cases]))
         ref = json.loads(run([args.lean, '--run', HERE / 'Reference.lean', program, inputs], env=env))
