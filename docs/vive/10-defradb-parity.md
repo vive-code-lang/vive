@@ -258,6 +258,35 @@ pair-iteration construct **for this consumer**. It does not add a public
 secondary index to the Vive service, establish cross-store compatibility,
 or test crash recovery or retained versions.
 
+To check the saved row summaries without starting a database, run:
+
+```sh
+r=docs/vive/results
+python3 -B experiments/defra_compare_duplicate_roles.py \
+  "$r/defradb-duplicate-label-20261211.json" "$r/defradb-rust-duplicate-label-20261211.json"
+```
+
+The [comparator](../../experiments/defra_compare_duplicate_roles.py) uses
+the original and sibling roles, not equal literal IDs across engines. It
+requires the same corpus revision and checks each engine against the expected
+six reads and two persisted multisets. Two engines making the same mistake
+must still fail. Equality queries have no ordering contract; the explicit
+`seq ASC` query does. This does not authenticate a receipt, reparse a dump,
+recheck index fetches or attribute execution to Vive.
+
+**Proposed port comparison, not yet run:** the [installer and build
+instructions](https://github.com/vive-code-lang/defradb/blob/878c07f2efde6d79c19943f4041d1a754576fda6/ports/defradb/integration.md#build-the-port)
+pin upstream Rust `76e33a06`, not release `27342659`. Compare a stock CLI
+and an installed CLI built from that *same* upstream revision and Cargo
+profile in separate targets. Record both hashes, the installer revision
+and selected replacements. `--native-core core` selects the
+[patched document-key constructors](https://github.com/vive-code-lang/defradb/blob/878c07f2efde6d79c19943f4041d1a754576fda6/ports/defradb/doc_index_key/upstream.patch).
+The existing [bidirectional cross-open probe](https://github.com/vive-code-lang/defradb/blob/878c07f2efde6d79c19943f4041d1a754576fda6/ports/defradb/tests/upstream/storage_reopen.py)
+accepts these two binaries. Its indexed lookups establish database behavior,
+not which worker executed. Capture an actual `vive_doc_index_key` call in a
+separate instrumented run before attributing the operation to Vive. Do not
+weaken the stock-release digest checks to admit an installed CLI.
+
 ## Feature-equivalence manifest
 
 | Area | Observable contract / fixture family | Required comparison |
