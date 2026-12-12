@@ -1,0 +1,165 @@
+{
+  "profile": "go-v1.2.0-two-live-documents-one-indexed-label",
+  "status": "observed",
+  "release_build": "linux_x86_64, go1.26.10, -tags=explorer,telemetry, vcs.modified=true",
+  "engine_revision": "e152b5cab59d80c3e199a38de8231ff64cc35b2a",
+  "engine_sha256": "b8ee87e06f98101561914ce4dc2654d0ac6aa7b7d158f3a26200e8f0dc8d3f50",
+  "reader_release": "v4.9.6",
+  "reader_sha256": "ad2667263393fa7d5cb112e795a1c32daf146ebd1ec770d33089768db3f10ced",
+  "corpus_revision": "878c07f2efde6d79c19943f4041d1a754576fda6",
+  "server_exits": [
+    {
+      "stage": "create",
+      "signal": "SIGINT",
+      "exit": 0,
+      "forced": false
+    },
+    {
+      "stage": "update",
+      "signal": "SIGINT",
+      "exit": 0,
+      "forced": false
+    },
+    {
+      "stage": "verify",
+      "signal": "SIGINT",
+      "exit": 0,
+      "forced": false
+    }
+  ],
+  "index_fetches": {
+    "pre-index": 0,
+    "both-indexed": 2,
+    "first-reopen": 2,
+    "second-reopen-shared": 1,
+    "second-reopen-after": 1
+  },
+  "collection_id": "bafyreigqwvu2d255krebfm6myrykn2g26if2i6p7oby2pcypj43fcd6sp4",
+  "sole_index": {
+    "Name": "by_label",
+    "ID": 1,
+    "Fields": [
+      {
+        "Name": "label",
+        "Descending": false
+      }
+    ],
+    "Kind": 0,
+    "KindDescription": {
+      "Unique": false,
+      "Fields": [
+        {
+          "Name": "label",
+          "Descending": false
+        }
+      ]
+    },
+    "Unique": false
+  },
+  "reads": {
+    "pre-index": [
+      {
+        "_docID": "bae-d5d80e2a-d27d-5971-8297-35e5dd29b3f6",
+        "label": "shared",
+        "seq": 1
+      }
+    ],
+    "both-indexed": [
+      {
+        "_docID": "bae-d5d80e2a-d27d-5971-8297-35e5dd29b3f6",
+        "label": "shared",
+        "seq": 1
+      },
+      {
+        "_docID": "bae-0d3f58e6-7c4f-5716-9863-37d3ecfec855",
+        "label": "shared",
+        "seq": 2
+      }
+    ],
+    "first-reopen": [
+      {
+        "_docID": "bae-d5d80e2a-d27d-5971-8297-35e5dd29b3f6",
+        "label": "shared",
+        "seq": 1
+      },
+      {
+        "_docID": "bae-0d3f58e6-7c4f-5716-9863-37d3ecfec855",
+        "label": "shared",
+        "seq": 2
+      }
+    ],
+    "second-reopen-shared": [
+      {
+        "_docID": "bae-0d3f58e6-7c4f-5716-9863-37d3ecfec855",
+        "label": "shared",
+        "seq": 2
+      }
+    ],
+    "second-reopen-after": [
+      {
+        "_docID": "bae-d5d80e2a-d27d-5971-8297-35e5dd29b3f6",
+        "label": "after",
+        "seq": 1
+      }
+    ],
+    "second-reopen-ordered": [
+      {
+        "_docID": "bae-d5d80e2a-d27d-5971-8297-35e5dd29b3f6",
+        "label": "after",
+        "seq": 1
+      },
+      {
+        "_docID": "bae-0d3f58e6-7c4f-5716-9863-37d3ecfec855",
+        "label": "shared",
+        "seq": 2
+      }
+    ]
+  },
+  "physical_scope": "latest visible collection-1/index-1 keys; epoch 1 only",
+  "active_postings": {
+    "first-stop": [
+      {
+        "label": "shared",
+        "doc_id": "bae-d5d80e2a-d27d-5971-8297-35e5dd29b3f6",
+        "posting_key_hex": "642f892f892f892f0673686172656400012f89",
+        "short_to_doc_key_hex": "732f642f732f89",
+        "doc_ref_hex": "8989",
+        "alias_value": "bae-d5d80e2a-d27d-5971-8297-35e5dd29b3f6"
+      },
+      {
+        "label": "shared",
+        "doc_id": "bae-0d3f58e6-7c4f-5716-9863-37d3ecfec855",
+        "posting_key_hex": "642f892f892f892f0673686172656400012f8a",
+        "short_to_doc_key_hex": "732f642f732f8a",
+        "doc_ref_hex": "898a",
+        "alias_value": "bae-0d3f58e6-7c4f-5716-9863-37d3ecfec855"
+      }
+    ],
+    "second-stop": [
+      {
+        "label": "after",
+        "doc_id": "bae-d5d80e2a-d27d-5971-8297-35e5dd29b3f6",
+        "posting_key_hex": "642f892f892f892f06616674657200012f89",
+        "short_to_doc_key_hex": "732f642f732f89",
+        "doc_ref_hex": "8989",
+        "alias_value": "bae-d5d80e2a-d27d-5971-8297-35e5dd29b3f6"
+      },
+      {
+        "label": "shared",
+        "doc_id": "bae-0d3f58e6-7c4f-5716-9863-37d3ecfec855",
+        "posting_key_hex": "642f892f892f892f0673686172656400012f8a",
+        "short_to_doc_key_hex": "732f642f732f8a",
+        "doc_ref_hex": "898a",
+        "alias_value": "bae-0d3f58e6-7c4f-5716-9863-37d3ecfec855"
+      }
+    ]
+  },
+  "rejected_in_memory_controls": [
+    "lost-original-shared-key",
+    "duplicated-expected-original-role",
+    "extra-copy-of-expected-role",
+    "stale-original-shared-key",
+    "swapped-final-id-roles",
+    "crossed-reverse-docref"
+  ]
+}

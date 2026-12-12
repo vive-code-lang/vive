@@ -74,7 +74,7 @@ def postings(snapshot, collection, expected):
                          short_to_doc_key_hex=forward.hex(), doc_ref_hex=doc_ref.hex(),
                          alias_value=doc.decode()))
     actual = sorted((row['label'], row['doc_id']) for row in rows)
-    require(actual == sorted(expected.items()), 'active posting set differs from logical document roles')
+    require(actual == sorted(expected), 'active posting set differs from logical document roles')
     return rows
 
 
@@ -99,7 +99,7 @@ def observe(reader, root):
     original, inserted = (docs[role]['_docID'] for role in ('original', 'inserted'))
     require(original != inserted, 'expected different document IDs')
     stages = [('first-stop', {'before':original}), ('second-stop', {'after':original,'other':inserted})]
-    snapshots = {stage: postings(Snapshot(reader, root / stage), collection, expected) for stage, expected in stages}
+    snapshots = {stage: postings(Snapshot(reader, root / stage), collection, expected.items()) for stage, expected in stages}
     return dict(engine_revision=REVISION, engine_sha256=ENGINE, reader_sha256=READER,
                 expected_corpus_revision='878c07f2efde6d79c19943f4041d1a754576fda6',
                 logical_history=report['logical_history'], indexed_work=report['indexed_work'],
