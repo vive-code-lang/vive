@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module posting_key;
+pub domain Word = 0..18446744073709551615;
+pub sum Posting { Unsupported, Found(Word,Word,Word) }
+
+// Input is exactly the ID suffix. Zero is not a stored document ID.
+short_id(view suffix:Bytes)->Word {
+    n := Word(suffix.len);
+    if n == 0 { return 0; }
+    tag := Word(suffix[0]);
+    if tag < 137 || tag > 253 { return 0; }
+    if tag <= 245 {
+        if n != 1 { return 0; }
+        return tag - 136;
+    }
+    width := tag - 245;
+    if n - 1 != width { return 0; }
+    if Word(suffix[1]) == 0 { return 0; }
+    value:Word := 0;
+    for i in 0..width {
+        value = (value << 8) | Word(suffix[i + 1]);
+    }
+    if value <= 109 { return 0; }
+    return value;
+}
+
+// Only the nonunique ascending field of collection/index/epoch 1.
+// Found(encoded label end, decoded label length, node-local document short ID).
+pub inspect(view key:Bytes)->Posting {
+    n := Word(key.len);
+    if n < 13 { return Unsupported(); }
+    if Word(key[0]) != 100 || Word(key[1]) != 47 || Word(key[2]) != 137 || Word(key[3]) != 47 { return Unsupported(); }
+    if Word(key[4]) != 137 || Word(key[5]) != 47 || Word(key[6]) != 137 || Word(key[7]) != 47 || Word(key[8]) != 6 { return Unsupported(); }
+    pos:Word := 9;
+    length:Word := 0;
+    while pos < n {
+        if Word(key[pos]) == 0 {
+            if n - pos < 2 { return Unsupported(); }
+            escape := Word(key[pos + 1]);
+            if escape == 1 {
+                if n - pos < 4 { return Unsupported(); }
+                if Word(key[pos + 2]) != 47 { return Unsupported(); }
+                id := short_id(key[pos + 3..n]);
+                if id == 0 { return Unsupported(); }
+                return Found(pos,length,id);
+            }
+            if escape != 255 { return Unsupported(); }
+            pos = pos + 1;
+        }
+        pos = pos + 1;
+        length = length + 1;
+    }
+    return Unsupported();
+}
