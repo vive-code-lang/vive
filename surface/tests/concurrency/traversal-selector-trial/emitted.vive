@@ -1,0 +1,110 @@
+proc traverse in v1:mutbytes v0?:word ok v1 v0 err v1
+  locals _s0:word _s4:word _s5:word _s6:word _s7:word _s8:word _s9?:word _s10:word _s11:word _s12:word _s13:word _s14:word _s15:word
+  bytes.len _s0 v1
+  lt _s0 2 else _s2
+_s1:
+_s3:
+  set v0 256
+  return ok
+_s2:
+  set _s4 256
+  sub _s5 _s0 1
+  le 1 _s5 else _refused
+  bytes.len _s6 v1
+  le _s5 _s6 else _refused
+  sub _s7 _s5 1
+  set _s8 0
+  call surface_fn_2 _s4 v1[1,_s7] _s8 _s9 else _refused
+  set _s10 _s9
+  clear _s9
+  bytes.load _s11 v1 0 else _refused
+  add _s12 _s10 _s11
+  le _s10 _s12 else _refused
+  sub _s13 _s0 1
+  bytes.load _s14 v1 _s13 else _refused
+  add _s15 _s12 _s14
+  le _s12 _s15 else _refused
+  set v0 _s15
+  return ok
+_refused:
+  return err
+end
+private proc surface_fn_1 in v1:mutbytes val v2:word v0?:word ok v1 v2 v0 err v1 v2
+  bytes.store v1 0 173 else _refused
+  set v0 v2
+  return ok
+_refused:
+  return err
+end
+private proc surface_fn_2 in val v1:word v2:mutbytes val v3:word v0?:word ok v1 v2 v3 v0 err v1 v2 v3
+  locals _s1:word _s2:word _s3:word _s4?:word _s5:word _s8:word _s9:word
+  call walk_traverse v2 else _refused
+_s0:
+  bytes.len _s1 v2
+  add _s2 _s1 v3
+  le _s1 _s2 else _refused
+  set _s3 _s2
+  call surface_fn_3 _s3 _s4 else _refused
+  set _s5 _s4
+  clear _s4
+  eq _s5 0 else _s7
+_s6:
+  set v0 v1
+  return ok
+_s7:
+  sub _s8 _s5 1
+  bytes.load _s9 v2 _s8 else _refused
+  set v0 _s9
+  return ok
+_refused:
+  return err
+end
+private proc walk_traverse in parent:mutbytes ok = err =
+  locals len:word mid:word tail:word started:word origin:word
+  bytes.len len parent
+  lt 1 len else serial
+  shr mid len 1
+  sub tail len mid
+  call walk_traverse_dispatch parent[0,mid] parent[mid,tail] mid started else failed
+  eq started 1 -> done serial
+serial:
+  set origin 0
+  call walk_traverse_walk_1 parent origin else failed
+done:
+  return ok
+failed:
+  return err
+end
+private proc walk_traverse_dispatch in left:mutbytes right:mutbytes right_base:word started?:word ok = started err =
+  locals origin:word
+  set origin 0
+  parallel walk_traverse_walk_1 left origin | walk_traverse_walk_1 right right_base -> joined failed failed failed unstarted
+joined:
+  set started 1
+  return ok
+unstarted:
+  set started 0
+  return ok
+failed:
+  return err
+end
+private proc surface_fn_3 in val v1:word v0?:word ok v1 v0 err v1
+  set v0 v1
+  return ok
+end
+private proc walk_traverse_walk_1 in lane:mutbytes base:word ok = err =
+  locals len:word offset:word logical:word ignored:word
+  bytes.len len lane
+  set offset 0
+loop:
+  lt offset len else done
+  add logical base offset
+  call surface_fn_1 lane[offset,1] logical ignored else failed
+  drop ignored
+  add offset offset 1
+  jump loop
+done:
+  return ok
+failed:
+  return err
+end

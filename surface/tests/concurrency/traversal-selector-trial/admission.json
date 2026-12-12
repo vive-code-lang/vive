@@ -1,0 +1,84 @@
+[
+  {
+    "case": "window",
+    "exit": 0
+  },
+  {
+    "case": "public shared-call export",
+    "exit": 0
+  },
+  {
+    "case": "prior-index ordinary export",
+    "exit": 0
+  },
+  {
+    "case": "after-write ordinary export",
+    "exit": 0
+  },
+  {
+    "case": "prior-index",
+    "exit": 2,
+    "diagnostic": {
+      "source": "prior-index.vive",
+      "message": "visitor must be private (edit Bytes, full unsigned word) -> same word, storing one literal byte at zero and returning the index",
+      "line": 11,
+      "column": 24,
+      "code": "S_TRAVERSAL"
+    }
+  },
+  {
+    "case": "after-write",
+    "exit": 2,
+    "diagnostic": {
+      "source": "after-write.vive",
+      "message": "visitor must be private (edit Bytes, full unsigned word) -> same word, storing one literal byte at zero and returning the index",
+      "line": 11,
+      "column": 24,
+      "code": "S_TRAVERSAL"
+    }
+  },
+  {
+    "case": "overlapping-actuals",
+    "exit": 2,
+    "diagnostic": {
+      "source": "overlapping-actuals.vive",
+      "message": "exclusive or word-span arguments require distinct incoming roots",
+      "line": 20,
+      "column": 16,
+      "code": "S_VIEW"
+    }
+  },
+  {
+    "case": "escaping-window",
+    "exit": 2,
+    "diagnostic": {
+      "source": "escaping-window.vive",
+      "message": "windows are call-local view arguments",
+      "line": 20,
+      "column": 18,
+      "code": "S_VIEW"
+    }
+  },
+  {
+    "case": "readonly",
+    "exit": 2,
+    "diagnostic": {
+      "source": "readonly.vive",
+      "message": "traverse requires its original incoming edit Bytes formal",
+      "line": 11,
+      "column": 14,
+      "code": "S_VIEW"
+    }
+  },
+  {
+    "case": "missing-spawn",
+    "exit": 2,
+    "diagnostic": {
+      "source": "missing-spawn.vive",
+      "message": "function requires explicit spawn authority",
+      "line": 17,
+      "column": 5,
+      "code": "S_EFFECT"
+    }
+  }
+]

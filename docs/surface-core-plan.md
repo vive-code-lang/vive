@@ -15,6 +15,16 @@ For the application, authoring and traversal decisions, start with the current e
 | Can the one-join selector's 64-bit arithmetic represent every valid logical index? | [Word-to-Plan proof](../core/bench/concurrency/TraversalWords.lean) | Yes, for its width-one split and in-bounds walks, including high-bit lengths. This does not admit the selector: the shipping wheel at `5381906282` rejects `traverse data with mark;` from prototype `1a7745fa1` with `S_SYNTAX`, while the existing identifier `traverse` checks, lowers and returns `7` on input `7`. |
 | Can a diagnostic query reuse a parsed module? | The [Surface diagnostic study](#5-surface-separate-recovery-evidence-from-a-repair-suggestion) and [local-call fixtures](../surface/tests/editing/diagnostic-islands/README.md) | Compare complete diagnostics and query cost on the same inputs with fresh and reused parsing. A caller blocked by a failed dependency still needs a distinct report. |
 
+For [#75](https://github.com/vive-code-lang/vive/issues/75), the
+[archived selector trial](../surface/tests/libraries/scoped-traversal-bridge/README.md#try-the-saved-selector-on-an-authored-subwindow-75)
+now distinguishes a subwindow's logical index from its offset in the parent.
+It also distinguishes a failed join after a visible write from a refused
+launch before either worker starts. Use those tests as the acceptance cases
+for a current opt-in port. The historical compiler patch applies to its
+published base, not to current `main`; the parser, checked-site representation
+and lowering need a source-level port. Do not enable the historical grammar
+by default or infer that arbitrary fallible visitors qualify.
+
 ## When the change crosses layers
 
 1. Start with the caller. Identify an observable value, refusal, mutation or cleanup that the program needs. The [collection cases](#1-restore-collision-and-cleanup-evidence) show how to specify those observations independently of the provider.

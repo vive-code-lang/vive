@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module traversal_window;
+domain Index = 0..18446744073709551615;
+
+mark(edit cell:Bytes,logical:Index)->Index {
+    cell[0]=173;
+    return logical;
+}
+
+walk(empty:Index,edit data:Bytes,bias:Index)->Index {
+    traverse data with mark;
+    len := walk_traverse_walk(Index(data.len) + bias);
+    if len == 0 { return empty; }
+    return Index(data[len - 1]);
+}
+
+pub run(edit data:Bytes)->Index !{spawn} {
+    len := Index(data.len);
+    if len < 2 { return 256; }
+    visited := walk(256,data[1..len - 1],0);
+    return visited + Index(data[0]) + Index(data[len - 1]);
+}
+
+pub single(edit data:Bytes,logical:Index)->Index {
+    return mark(data,logical);
+}
+
+pub walk_traverse_walk(n:Index)->Index { return n; }

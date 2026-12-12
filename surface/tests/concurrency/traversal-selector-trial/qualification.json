@@ -1,0 +1,286 @@
+{
+  "platform": "Linux 6.18.58.1-microsoft-standard-WSL2 x86_64 GNU/Linux",
+  "selector": "1a7745fa15a251ff9624af7d638dfdb7de371d95",
+  "source_base": "c2e0c8910151b1bd934efecb9de934e23c58c984",
+  "candidate_vive_tree": "5c3ebc76c937173dccb2202d0efc89acea6fd191",
+  "tooling": {
+    "lean": "4.19.0",
+    "clang": "18.1.8",
+    "gdb": "15.2",
+    "core_checker_sha256": "f09cd1118a6a258cb1649600881b27c6f88214963a7aff89180d79d82a27c90d",
+    "native_exporter_sha256": "02913c0ef0c9ea37138074bc8bc9c6913a728cd0b8a5fd5456adf374ac9e92fe"
+  },
+  "emitted_sha256": "03f4c3c7af42afe5a57422581c1167a768bb042b575ef51438b18f1b6cd41788",
+  "source_map_sha256": "2d21584bc6cc9d397b84a7c94ba6df5ab603c24b6c696d8ac85cd0b714ae98e5",
+  "reference_cases": 14,
+  "native_cases": 28,
+  "observed_visitor_entries": 799,
+  "treatments": [
+    {
+      "treatment": "emitted",
+      "size": 0,
+      "deny": false,
+      "opt": 0,
+      "launch": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputs": [
+        256
+      ],
+      "entries": 0,
+      "wrong_indices": 0
+    },
+    {
+      "treatment": "emitted",
+      "size": 1,
+      "deny": false,
+      "opt": 0,
+      "launch": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputs": [
+        256
+      ],
+      "entries": 0,
+      "wrong_indices": 0
+    },
+    {
+      "treatment": "emitted",
+      "size": 2,
+      "deny": false,
+      "opt": 0,
+      "launch": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputs": [
+        315
+      ],
+      "entries": 0,
+      "wrong_indices": 0
+    },
+    {
+      "treatment": "emitted",
+      "size": 3,
+      "deny": false,
+      "opt": 0,
+      "launch": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputs": [
+        269
+      ],
+      "entries": 1,
+      "wrong_indices": 0
+    },
+    {
+      "treatment": "emitted",
+      "size": 4,
+      "deny": false,
+      "opt": 0,
+      "launch": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "outputs": [
+        306
+      ],
+      "entries": 2,
+      "wrong_indices": 0
+    },
+    {
+      "treatment": "emitted",
+      "size": 7,
+      "deny": false,
+      "opt": 0,
+      "launch": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "outputs": [
+        417
+      ],
+      "entries": 5,
+      "wrong_indices": 0
+    },
+    {
+      "treatment": "emitted",
+      "size": 261,
+      "deny": false,
+      "opt": 0,
+      "launch": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "outputs": [
+        343
+      ],
+      "entries": 259,
+      "wrong_indices": 0
+    },
+    {
+      "treatment": "emitted",
+      "size": 2,
+      "deny": true,
+      "opt": 0,
+      "launch": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputs": [
+        315
+      ],
+      "entries": 0,
+      "wrong_indices": 0
+    },
+    {
+      "treatment": "emitted",
+      "size": 3,
+      "deny": true,
+      "opt": 0,
+      "launch": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputs": [
+        269
+      ],
+      "entries": 1,
+      "wrong_indices": 0
+    },
+    {
+      "treatment": "emitted",
+      "size": 7,
+      "deny": true,
+      "opt": 0,
+      "launch": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        11
+      ],
+      "outputs": [
+        417
+      ],
+      "entries": 5,
+      "wrong_indices": 0
+    },
+    {
+      "treatment": "emitted",
+      "size": 261,
+      "deny": true,
+      "opt": 0,
+      "launch": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        11
+      ],
+      "outputs": [
+        343
+      ],
+      "entries": 259,
+      "wrong_indices": 0
+    },
+    {
+      "treatment": "narrow",
+      "size": 261,
+      "deny": false,
+      "opt": 0,
+      "launch": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "outputs": [
+        343
+      ],
+      "entries": 259,
+      "wrong_indices": 3
+    },
+    {
+      "treatment": "right-wrote",
+      "size": 7,
+      "deny": false,
+      "opt": 0,
+      "launch": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "outputs": [
+        777
+      ],
+      "entries": 3,
+      "wrong_indices": 0
+    },
+    {
+      "treatment": "right-wrote",
+      "size": 7,
+      "deny": true,
+      "opt": 0,
+      "launch": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        11
+      ],
+      "outputs": [
+        417
+      ],
+      "entries": 5,
+      "wrong_indices": 0
+    }
+  ]
+}

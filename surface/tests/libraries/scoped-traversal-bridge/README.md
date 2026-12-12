@@ -218,3 +218,65 @@ lean --run bench/defradb-slices/Emit.lean > "$obj/generated.rs" &&
 The current plan compiled and the two generated Rust files matched exactly
 (SHA-256 `085535039e810b90b30984b32b6d740d8fcd0ee1318997fced83370480527aa1`).
 This comparison covers this renderer and plan, not the whole compiler.
+
+## Try the saved selector on an authored subwindow (#75)
+
+This [opt-in trial](../../concurrency/traversal-selector-trial/window.vive)
+uses the actual saved Surface selector from `1a7745fa15`, not the Rust
+bridge above. It is **not syntax in the current Surface edition**. The public
+`run` lends its interior window to `walk`, which writes `traverse data with
+mark;`. `mark` is a private, effect-free named function: store one literal
+byte at cell zero, then return the unmodified full-word index. The public
+caller needs `spawn`; it reads its two guard bytes after the call. The
+original input of *this traversal* starts at public offset 1, so the visitor
+for public offset 257 must receive index 256, not 257 or zero.
+
+**Two separate replays.** The [admission client](../../concurrency/traversal-selector-trial/admit.py)
+requires the candidate frontend. It checks source, emits the public `run`
+with shared calls, compares the exact retained Core, checks the source map,
+and checks six [located refusals](../../concurrency/traversal-selector-trial/admission.json).
+The [execution client](../../concurrency/traversal-selector-trial/execute.py)
+needs no candidate frontend. It feeds those [emitted bytes](../../concurrency/traversal-selector-trial/emitted.vive)
+to the Core checker, Reference and C exporter. Neither client substitutes
+its own parser, lowering or scheduler.
+
+```sh
+t=surface/tests/concurrency/traversal-selector-trial
+python3 -B "$t/execute.py" --tools-core "$PREBUILT_CORE" --lean "$LEAN" \
+  --output "$SCRATCH/execution"
+python3 -B "$t/admit.py" --candidate "$CANDIDATE_SURFACE_COMPILER" \
+  --output "$SCRATCH/admission"
+```
+
+Use fresh output paths; the Linux execution needs pthreads, Clang and GDB
+with Python. To obtain the candidate frontend without relying on an
+unpublished Git object, apply the [compiler-only patch](../../concurrency/traversal-selector-trial/candidate.patch)
+in a **separate** checkout of `c2e0c8910151b1bd934efecb9de934e23c58c984`.
+The restored `core/Vive` tree ID is `5c3ebc76c937173dccb2202d0efc89acea6fd191`.
+Build only `surfaceCompiler` there with the pinned Lean 4.19.0 when space
+permits. For this trial 558 imports of that `SurfaceMain` were elaborated in
+tmpfs and `lean --run` ran its real CLI with `POSIXLY_CORRECT=1`; old cached
+Surface imports alone lacked `RecordShapes.project`. The Core execution
+tools were prebuilt, not taken to be fresh builds of that checkout.
+
+The [Linux receipt](../../concurrency/traversal-selector-trial/qualification.json)
+covers 14 Reference outcomes and 28 native outcomes (`-O0`, `-O2`).
+At `-O0` the debugger observed 799 visitor entries across 14 unordered
+tapes. A low-eight-bit **Core** mutant kept bytes and result 343 on the
+261-byte public input, but three actual indices were wrong. A second Core
+mutant let the right worker write once and then fail on the seven-byte
+input: three visits, one join, retained writes, no retry, output sentinel
+777 untouched. On actual `pthread_create` refusal the same mutant instead
+made five foreground visits, no child start, and returned 417. Core mutants
+are not admitted Surface visitors.
+
+**Development direction:** keep this named-total selector as the bounded
+port target. The standalone prior-byte/index rewrite and the write-then-`Err`
+visitor can each be exported as ordinary functions, but the candidate
+refuses both as traversal visitors at `mark` (`S_TRAVERSAL`, 11:24).
+Duplicating the same writable actual at a call, storing a window, passing
+a read-only root and omitting `spawn` are separate refusals. Do not widen
+this rule to `Result` visitors, captures, imports, arbitrary loop bodies or
+nested splits. A current-tree port needs its own explicit opt-in admission
+and rejection tests, then the [paired spec change procedure](../../../../docs/spec/README.md#a-change-to-either-language);
+these runs change neither VC-014 nor the Plan theorem.
