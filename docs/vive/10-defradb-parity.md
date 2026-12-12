@@ -15,7 +15,7 @@ The [pinned Rust manifest](https://github.com/sourcenetwork/defradb.rs/blob/5398
 
 ## Proposed first workflow for #25
 
-Use the existing [write and reopen history](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/tests/upstream/storage_reopen.py)
+Use the [separate-store replay](https://github.com/vive-code-lang/defradb/blob/878c07f2efde6d79c19943f4041d1a754576fda6/ports/defradb/tests/upstream/indexed_reopen_stock.py)
 as the starting corpus for [the joint oracle decision](https://github.com/vive-code-lang/vive/issues/25).
 It creates `Entries { seq: Int, label: String }`, inserts `(1, before)` and
 creates an index on `label`. After closing and reopening, it updates that
@@ -64,8 +64,95 @@ Clang 18.1.8 exited 0. The [configured document example](https://github.com/vive
 each exited 0 against that service. They observed a stable ID and updated
 value after reopen, no journal change after a refused batch, successful batch
 values after reopen, and rejection of duplicate physical collection ownership.
-The Go and Rust indexed comparison still needs the approved binaries and
-engine-specific observations.
+The Go and Rust release probes below concern the indexed history, not that service.
+
+### Release pair for the owners to decide
+
+For the **compatibility** lane, the full Linux x86-64 Go v1.0.0-rc1 and Rust
+v0.20.0 release CLIs both completed the history, including the two active
+posting sets. The Go binary was used as downloaded; the **observer**, not the
+engine, needed a one-line change. For the **current release** lane, Go v1.2.0
+completed the logical history and indexed work but did not qualify the physical
+observations with this observer. Neither result is full acceptance.
+
+| Upstream release | Tag commit | Download checked (SHA-256) |
+| --- | --- | --- |
+| [Go v1.0.0-rc1](https://github.com/sourcenetwork/defradb/releases/tag/v1.0.0-rc1) | `668b59dc3f2632061d2f85a262e8615db3a004eb` | `defradb_1.0.0-rc1_linux_x86_64`: `49474d6062c6952aef1742dea191b9aea34aacc5b8a9abdd1054a61d387f931c` |
+| [Go v1.2.0](https://github.com/sourcenetwork/defradb/releases/tag/v1.2.0) | `e152b5cab59d80c3e199a38de8231ff64cc35b2a` | `defradb_1.2.0_linux_x86_64`: `b8ee87e06f98101561914ce4dc2654d0ac6aa7b7d158f3a26200e8f0dc8d3f50` |
+| [Rust v0.20.0](https://github.com/sourcenetwork/defradb.rs/releases/tag/v0.20.0) | `27342659b06960e3a3f86c2c8117aa86755e0198` | `defra_v0.20.0_linux_amd64.tar.gz`: `654ecc7e48c88744a2d0bb3bd4697de95eec6b806b258c4ee2a639a871236c29`; extracted `defra`: `c86682aa7c65bfca1759279159d24717264f479d187d56574a01a1c2b4b0ac99` |
+
+The Go executables matched their releases' checksum files. `go version -m`
+reported the matching tag commits **and `vcs.modified=true` on both**.
+The checksums identify the upstream-distributed bytes; the dirty-tree marker
+does not invalidate that identity, but reproducing those bytes from a clean
+tag checkout is a separate, untested claim. rc1 used
+Go 1.25.5 with `playground,telemetry`; v1.2.0 used Go 1.26.10 with
+`explorer,telemetry`. The Rust archive matched the GitHub release asset digest;
+its source-tree state and build flags were not independently established.
+The [Rust release README](https://github.com/sourcenetwork/defradb.rs/blob/27342659b06960e3a3f86c2c8117aa86755e0198/README.md)
+names Go rc1, but the [release's parity-job and FFI pins](https://github.com/sourcenetwork/defradb.rs/blob/27342659b06960e3a3f86c2c8117aa86755e0198/crates/defra-version/src/lib.rs)
+are distinct: the Go engine pin resolves to `53f0e76a32d1761e3396a88ce607ebc3e37baa5a`
+(no release tag specified), and the FFI test client is `c4b4e2c623b8c25e22f7972370bf2ffdcdfd30d1`.
+Neither is a synonym for the measured rc1 binary.
+
+**Replay the compatibility pair.** Use Python 3.11+ on Linux, the assets above
+(check `sha256sum` before executing), and a checkout of `vive-code-lang/defradb`
+at `878c07f2efde6d79c19943f4041d1a754576fda6`. From its root, set `work`
+to an absolute scratch directory containing the executable Go asset and the
+extracted Rust `defra`. Choose fresh output paths; the runner starts local
+servers and stops each before inspecting its disposable store copy. The
+[Go observer](https://github.com/vive-code-lang/defradb/blob/878c07f2efde6d79c19943f4041d1a754576fda6/ports/defradb/tests/upstream/go_index_postings.py)
+expects an empty string as posting payload; rc1 dumps JSON `null`. Make a
+release-specific copy with that exact check. Do not loosen the key or ID checks.
+
+```sh
+d=ports/defradb/tests/upstream
+cp "$d/indexed_reopen_stock.py" "$d/http_replication.py" "$work/"
+sed "s/match is not None and value == ''/match is not None and value is None/" \
+  "$d/go_index_postings.py" > "$work/rc1_postings.py"
+chmod +x "$work/rc1_postings.py"
+echo "e14dd31cdcf45925cb2184b34f00db3155bb45583bada11630eb0d556b131a65  $work/rc1_postings.py" | sha256sum -c - || exit 1
+python3 "$d/indexed_reopen_stock.py" "$work/defradb_1.0.0-rc1_linux_x86_64" \
+  --engine go --source-revision 668b59dc3f2632061d2f85a262e8615db3a004eb \
+  --source-state modified --build-flag=-tags=playground,telemetry \
+  --posting-observer "$work/rc1_postings.py" --output "$work/go-rc1"
+python3 "$d/indexed_reopen_stock.py" "$work/defra" --engine rust \
+  --source-revision 27342659b06960e3a3f86c2c8117aa86755e0198 --source-state unknown \
+  --posting-observer "$d/rust_index_postings.py" --output "$work/rust-release"
+```
+
+The [machine-readable receipts](results/defradb-stock-reopen-20261211.json)
+summarize the runs dated December 11, 2026 in the producer's UTC−05:00
+logs (December 12 UTC). Both compatibility replays exited 0 (`observed`): each reported fetches
+`[0,1,1,1,1]`, a sole `by_label` index, the expected post-update rows and
+stable original ID, the two expected active posting sets by document role,
+and three clean shutdowns. The literal IDs differed across these releases.
+Go's two snapshot nodes and dump commands, and the two
+[Rust observer](https://github.com/vive-code-lang/defradb/blob/878c07f2efde6d79c19943f4041d1a754576fda6/ports/defradb/tests/upstream/rust_index_postings.py)
+dumps, exited 0. With the original Go observer rc1 exited 1 at the first
+posting check; without an observer it exited 2 (`partial`).
+
+**Why the current lane remains open.** On v1.2.0 the unchanged runner exited 1:
+`client index new` rejected `--no-keyring`. Dropping that flag from client
+commands only (keeping it on `start`) gave exit 2 without the observer: the
+same five fetch counts, correct rows and IDs across both reopens, three clean
+shutdowns. `index list` returned one `Entries` entry with `Description.Name`
+equal to `by_label`; the runner expects `Name` at the top level and therefore
+did not qualify index identity. With the client flag removed from the snapshot
+dump as well, the observer exited 1: the index metadata now includes `Kind`
+and `KindDescription`, and the dump renders the posting's encoded document
+short ID as a replacement character, not the literal document ID. Do not infer
+the physical mapping from the successful query. A current-lane observer needs
+a byte-preserving read of the closed Badger copy and a verified short-ID
+mapping at both shutdowns.
+
+**Decision requested in [#25](https://github.com/vive-code-lang/vive/issues/25):**
+name the corpus and observer maintainer in the port repository, and choose
+whether published release bytes suffice for this compatibility lane or whether
+clean builds at the named source pins are required. Keep the current lane
+partial until the new observer is qualified. These probes do not inspect
+retained versions or tombstones, establish cross-store format compatibility,
+or replace the full feature manifest.
 
 ## Feature-equivalence manifest
 

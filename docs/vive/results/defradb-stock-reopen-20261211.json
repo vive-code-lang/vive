@@ -1,0 +1,210 @@
+{
+  "platform": "linux-x86_64",
+  "scope": "Separate-store indexed reopen; no acceptance or clean-source reproducibility claim.",
+  "corpus_repository": "https://github.com/vive-code-lang/defradb",
+  "corpus_revision": "878c07f2efde6d79c19943f4041d1a754576fda6",
+  "engines": {
+    "go-rc1": {
+      "release": "v1.0.0-rc1",
+      "tag_commit": "668b59dc3f2632061d2f85a262e8615db3a004eb",
+      "executable_sha256": "49474d6062c6952aef1742dea191b9aea34aacc5b8a9abdd1054a61d387f931c",
+      "declared_source_state": "modified",
+      "recorded_flags": ["-tags=playground,telemetry"]
+    },
+    "rust": {
+      "release": "v0.20.0",
+      "tag_commit": "27342659b06960e3a3f86c2c8117aa86755e0198",
+      "executable_sha256": "c86682aa7c65bfca1759279159d24717264f479d187d56574a01a1c2b4b0ac99",
+      "declared_source_state": "unknown",
+      "recorded_flags": [],
+      "archive_sha256": "654ecc7e48c88744a2d0bb3bd4697de95eec6b806b258c4ee2a639a871236c29"
+    },
+    "go-current": {
+      "release": "v1.2.0",
+      "tag_commit": "e152b5cab59d80c3e199a38de8231ff64cc35b2a",
+      "executable_sha256": "b8ee87e06f98101561914ce4dc2654d0ac6aa7b7d158f3a26200e8f0dc8d3f50",
+      "declared_source_state": "modified",
+      "recorded_flags": ["-tags=explorer,telemetry"]
+    }
+  },
+  "runner_sha256": {
+    "stock": "725bce04726875dccc8844a8630f1be6463ae92e83fe69115bf4b1362a96bfd5",
+    "go-current-client": "798acb6c971a665db95435bc26ead339c53ee90bb883a9b6832ffdbe0db4b7c9"
+  },
+  "observer_sha256": {
+    "go": "cad733af1c491769a8476fb618d7e4a9c7499ffbeefc8b5ff9b9096335416397",
+    "rust": "cd4ecd473efcfe5cc6164916df2403ab1a0bfbe501998bd2fd6ade54f1235f4e",
+    "go-rc1-null": "e14dd31cdcf45925cb2184b34f00db3155bb45583bada11630eb0d556b131a65",
+    "go-current-client": "ce088c758af1012cc65c24c2432621ae2ae3e4ed1ebc2e7589bc76cb5ec01ab9"
+  },
+  "adapter_deltas": {
+    "go-rc1-null": "Require value is None rather than empty string in the posting check; no change to key or identity checks.",
+    "go-current-client": "Remove --no-keyring from Go client index/dump invocations only. Keep the server flag and all assertions unchanged."
+  },
+  "runs": [
+    {
+      "engine": "go-rc1",
+      "runner": "stock",
+      "observer": "go",
+      "exit": 1,
+      "status": "failed",
+      "logical_history": "unqualified",
+      "index_identity": "unqualified",
+      "indexed_work": "unqualified",
+      "active_postings": "unqualified",
+      "index_fetches": [0, 1],
+      "server_exits": [0],
+      "command_exits": {
+        "create-index": 0,
+        "list-indexes": 0,
+        "first-stop-postings": 1
+      },
+      "failure": "first-stop-postings exited 1",
+      "cause": "unexpected Go posting encoding"
+    },
+    {
+      "engine": "go-rc1",
+      "runner": "stock",
+      "observer": null,
+      "exit": 2,
+      "status": "partial",
+      "logical_history": "passed",
+      "index_identity": "sole-listed-index",
+      "indexed_work": "passed",
+      "active_postings": "unqualified",
+      "index_fetches": [0, 1, 1, 1, 1],
+      "server_exits": [0, 0, 0],
+      "command_exits": {
+        "create-index": 0,
+        "list-indexes": 0
+      }
+    },
+    {
+      "engine": "go-rc1",
+      "runner": "stock",
+      "observer": "go-rc1-null",
+      "exit": 0,
+      "status": "observed",
+      "logical_history": "passed",
+      "index_identity": "sole-listed-index",
+      "indexed_work": "passed",
+      "active_postings": "passed",
+      "index_fetches": [0, 1, 1, 1, 1],
+      "server_exits": [0, 0, 0],
+      "command_exits": {
+        "create-index": 0,
+        "list-indexes": 0,
+        "first-stop-postings": 0,
+        "second-stop-postings": 0
+      },
+      "snapshots": [
+        {
+          "stage": "first-stop",
+          "active": {
+            "before": "bae-e9ca808b-af6b-5426-9d81-a0575d2d2f2a"
+          },
+          "dump_exit": 0,
+          "snapshot_server_exit": 0
+        },
+        {
+          "stage": "second-stop",
+          "active": {
+            "after": "bae-e9ca808b-af6b-5426-9d81-a0575d2d2f2a",
+            "other": "bae-b6a3312c-062d-5bb7-ac83-ef1a52f65e6c"
+          },
+          "dump_exit": 0,
+          "snapshot_server_exit": 0
+        }
+      ]
+    },
+    {
+      "engine": "rust",
+      "runner": "stock",
+      "observer": "rust",
+      "exit": 0,
+      "status": "observed",
+      "logical_history": "passed",
+      "index_identity": "sole-listed-index",
+      "indexed_work": "passed",
+      "active_postings": "passed",
+      "index_fetches": [0, 1, 1, 1, 1],
+      "server_exits": [0, 0, 0],
+      "command_exits": {
+        "first-stop-postings": 0,
+        "second-stop-postings": 0
+      },
+      "snapshots": [
+        {
+          "stage": "first-stop",
+          "active": {
+            "before": "bae-4e5ea1b7-4c69-514d-a0b0-34e8ac5470e0"
+          },
+          "dump_exit": 0
+        },
+        {
+          "stage": "second-stop",
+          "active": {
+            "after": "bae-4e5ea1b7-4c69-514d-a0b0-34e8ac5470e0",
+            "other": "bae-fb6d2512-9c01-54c3-908d-c228df792e41"
+          },
+          "dump_exit": 0
+        }
+      ]
+    },
+    {
+      "engine": "go-current",
+      "runner": "stock",
+      "observer": "go",
+      "exit": 1,
+      "status": "failed",
+      "logical_history": "unqualified",
+      "index_identity": "unqualified",
+      "indexed_work": "unqualified",
+      "active_postings": "unqualified",
+      "index_fetches": [0],
+      "server_exits": [0],
+      "command_exits": {
+        "create-index": 1
+      },
+      "failure": "create-index exited 1",
+      "cause": "Error: unknown flag: --no-keyring"
+    },
+    {
+      "engine": "go-current",
+      "runner": "go-current-client",
+      "observer": "go-current-client",
+      "exit": 1,
+      "status": "failed",
+      "logical_history": "unqualified",
+      "index_identity": "unqualified",
+      "indexed_work": "unqualified",
+      "active_postings": "unqualified",
+      "index_fetches": [0, 1],
+      "server_exits": [0],
+      "command_exits": {
+        "create-index": 0,
+        "list-indexes": 0,
+        "first-stop-postings": 1
+      },
+      "failure": "first-stop-postings exited 1",
+      "cause": "unexpected Go collection or index metadata"
+    },
+    {
+      "engine": "go-current",
+      "runner": "go-current-client",
+      "observer": null,
+      "exit": 2,
+      "status": "partial",
+      "logical_history": "passed",
+      "index_identity": "unqualified",
+      "indexed_work": "passed",
+      "active_postings": "unqualified",
+      "index_fetches": [0, 1, 1, 1, 1],
+      "server_exits": [0, 0, 0],
+      "command_exits": {
+        "create-index": 0,
+        "list-indexes": 0
+      }
+    }
+  ]
+}
