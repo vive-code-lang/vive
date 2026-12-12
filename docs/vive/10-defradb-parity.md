@@ -49,10 +49,9 @@ The historical pins above and the Rust-port pin refer to different builds.
 The [bounded Vive document service](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/natural_rest_server/README.md)
 provides a separate write/reopen control with checked schema, document
 operations and query projection behind a C HTTP and journal host. It has no
-public secondary-index route or indexed predicate. Use it to trace the
-available Surface, Core and host behavior while the baseline owners decide
-whether to extend it or use the indexed Rust-hosted port for the first slice.
-The selected common history, pins and corpus owner are pending joint approval.
+public secondary-index route or indexed predicate. Keep it as a control;
+the indexed Rust-hosted port is the selected development target. This
+selection does not grant the service an index or establish full acceptance.
 The [stock evidence map](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/tests/upstream/INDEXED-REOPEN.md)
 maps the existing Rust cross-open assertions to the observations each stock
 engine needs to supply.
@@ -66,7 +65,7 @@ value after reopen, no journal change after a refused batch, successful batch
 values after reopen, and rejection of duplicate physical collection ownership.
 The Go and Rust release probes below concern the indexed history, not that service.
 
-### Release pair for the owners to decide
+### Selected release controls and their limits
 
 For the **compatibility** lane, the full Linux x86-64 Go v1.0.0-rc1 and Rust
 v0.20.0 release CLIs both completed the history, including the two active
@@ -145,14 +144,15 @@ short ID as a replacement character, not the literal document ID. Do not infer
 the physical mapping from the successful query. Instead, observe the two
 closed stores independently as described below.
 
-**Decision requested in [#25](https://github.com/vive-code-lang/vive/issues/25):**
-name the corpus and observer maintainer in the port repository, and choose
-whether published release bytes suffice for this compatibility lane or whether
-clean builds at the named source pins are required. For v1.2.0, decide whether
-the separate byte-preserving observer below should be maintained with the
-port corpus. Neither the release replays nor that observer inspect retained
-versions or tombstones, establish cross-store format compatibility, or replace
-the full feature manifest.
+**Development decision for [#25](https://github.com/vive-code-lang/vive/issues/25):**
+use the checksum-identified release bytes for stock compatibility, and the
+byte-preserving observer for v1.2.0. Do not require a clean-source rebuild to
+replay a stock release, or treat a release hash as proof of reproducible
+compilation. The Vive integration workstream maintains the two local readers,
+role comparison and receipts; use the port corpus at its pinned revision
+without assuming its maintainers have accepted new ownership. A port corpus
+transfer or wider acceptance decision is separate. The observations exclude
+retained versions, tombstones and cross-store format compatibility.
 
 ### Check v1.2.0 postings without interpreting lossy log output
 
@@ -274,7 +274,7 @@ must still fail. Equality queries have no ordering contract; the explicit
 `seq ASC` query does. This does not authenticate a receipt, reparse a dump,
 recheck index fetches or attribute execution to Vive.
 
-**Proposed port comparison, not yet run:** the [installer and build
+**Selected port comparison, not yet run here:** the [installer and build
 instructions](https://github.com/vive-code-lang/defradb/blob/878c07f2efde6d79c19943f4041d1a754576fda6/ports/defradb/integration.md#build-the-port)
 pin upstream Rust `76e33a06`, not release `27342659`. Compare a stock CLI
 and an installed CLI built from that *same* upstream revision and Cargo
@@ -283,9 +283,11 @@ and selected replacements. `--native-core core` selects the
 [patched document-key constructors](https://github.com/vive-code-lang/defradb/blob/878c07f2efde6d79c19943f4041d1a754576fda6/ports/defradb/doc_index_key/upstream.patch).
 The existing [bidirectional cross-open probe](https://github.com/vive-code-lang/defradb/blob/878c07f2efde6d79c19943f4041d1a754576fda6/ports/defradb/tests/upstream/storage_reopen.py)
 accepts these two binaries. Its indexed lookups establish database behavior,
-not which worker executed. Capture an actual `vive_doc_index_key` call in a
-separate instrumented run before attributing the operation to Vive. Do not
-weaken the stock-release digest checks to admit an installed CLI.
+not which worker executed. The [native entry witness](../../surface/tests/algorithms/storage-uvarint/document-index/README.md#observe-calls-to-the-ports-native-worker)
+distinguishes zero calls from real calls through the unchanged Rust binding.
+Use it in a separate instrumented candidate run with startup, query and dump
+observations distinguished. Keep role comparisons on uninstrumented runs and
+never relax stock-release digest checks to admit the installed CLI.
 
 ## Feature-equivalence manifest
 

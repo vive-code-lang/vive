@@ -9,9 +9,10 @@ For the application, authoring and traversal decisions, start with the current e
 | Question | Start with | What the experiment needs to establish |
 | --- | --- | --- |
 | Can a Vive caller distinguish two index postings for the same label? | The [stock duplicate-label history](vive/results/defradb-duplicate-label-20261211.json) and the [two checked Vive callers](../surface/tests/algorithms/defradb-posting-key/pairs/README.md) | Yes for the Go v1.2.0 format: both callers preserve both document IDs in order and distinguish the moved posting from the surviving sibling. The Surface treatment uses existing borrowed windows and `std.bytes.equal`; do not add a pair iterator for this case. Cross-engine checks must compare logical document roles, not raw IDs. |
-| Does the proposed traversal cover a visitor that needs both the prior byte and its full index? | The [indexed rewrite and refusal controls](../surface/tests/libraries/scoped-traversal-bridge/indexed-rewrite/check.py) | A round trip alone is insufficient: two incorrect index treatments restore every byte. Require independent first-pass bytes around the split, the original logical index, and evidence of what ran before a refusal. The private bridge is not a public selector. |
+| Does the proposed traversal cover a visitor that needs both the prior byte and its full index? | The [indexed rewrite and refusal controls](../surface/tests/libraries/scoped-traversal-bridge/indexed-rewrite/check.py) | The private bridge covers this case. For the first selector trial, use the narrower named **total** visitor, not a callback with arbitrary failure. Keep first-pass witnesses around the split and distinguish no-start fallback from failure after a visit. |
 | Is the cohort being scored the one its owners registered? | The [registration binding](../surface/authoring/acceptance/README.md#before-a-real-cohort) | Before the first request, retain the registration and its digest independently. At scoring, supply both; a self-consistent file created after seeing attempts is not evidence of a freeze. |
 | Would every execution reach the original operation if the optimizer moved it earlier? | The [Core motion study](#6-core-prove-one-projection-step-against-the-actual-reference-machine) and [placement fixtures](../core/tests/integration/loop_plans/motion-placement.vive) | Distinguish an exit that bypasses the operation, a cycle that can avoid it, an intervening call of unknown duration and a changed operand. Even if every path reaches the operation, moving it can change which failure a caller sees first. |
+| Can the one-join selector's 64-bit arithmetic represent every valid logical index? | [Word-to-Plan proof](../core/bench/concurrency/TraversalWords.lean) | Yes, for its width-one split and in-bounds walks, including high-bit lengths. This does not admit the selector: the shipping wheel at `5381906282` rejects `traverse data with mark;` from prototype `1a7745fa1` with `S_SYNTAX`, while the existing identifier `traverse` checks, lowers and returns `7` on input `7`. |
 | Can a diagnostic query reuse a parsed module? | The [Surface diagnostic study](#5-surface-separate-recovery-evidence-from-a-repair-suggestion) and [local-call fixtures](../surface/tests/editing/diagnostic-islands/README.md) | Compare complete diagnostics and query cost on the same inputs with fresh and reused parsing. A caller blocked by a failed dependency still needs a distinct report. |
 
 ## When the change crosses layers
@@ -134,16 +135,22 @@ The [paired consumer replay](../surface/tests/algorithms/defradb-posting-key/pai
 now uses those real Go key bytes, not just two synthetic IDs. The
 [Rust release replay](vive/results/defradb-rust-duplicate-label-20261211.json)
 independently found the same logical roles and multiplicities in Regolith.
-Do not repeat these release histories to decide public syntax. The next
-application decision is whether to adopt the release pins and physical
-observers, and which Vive service will own the indexed-query path. Neither
-these two runs nor the Vive byte consumers are a complete database port.
+Use the release pins and physical observers for stock compatibility and the
+Rust-hosted indexed port for the next application run. The [execution witness](../surface/tests/algorithms/storage-uvarint/document-index/README.md#observe-calls-to-the-ports-native-worker)
+qualifies the actual Rust binding and Core worker independently. Next, run
+same-pin stock and installed CLIs and identify which operation entered that
+worker. Neither the linked key client nor the stock-engine receipts answer
+that question.
 Measure deployment size and performance only on matched capabilities.
 
 The [registration structure check](../surface/authoring/acceptance/README.md#before-a-real-cohort)
 can validate the planned roster before model attempts. The bounded Vive service
 has a fresh write/reopen receipt linked from the proposed DefraDB workflow.
-The independent roster and joint oracle decision still need their owners.
+Register a common per-treatment attempt cap before collecting data. The
+[v2 accountant](../surface/authoring/acceptance/README.md#before-a-real-cohort)
+keeps over-budget attempts and costs but disqualifies the sample. An independent
+task custodian and qualified meters are still necessary; a reviewed design
+alone cannot replace them.
 
 ### 4. Close the paired specification
 
