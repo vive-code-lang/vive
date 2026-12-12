@@ -8,7 +8,7 @@ For the application, authoring and traversal decisions, start with the current e
 
 | Question | Start with | What the experiment needs to establish |
 | --- | --- | --- |
-| Can a Vive caller distinguish two index postings for the same label? | The [Go posting reader and replay](../surface/tests/algorithms/defradb-posting-key/README.md) and the [stock database history](vive/10-defradb-parity.md#proposed-first-workflow-for-25) | Test one label shared by two live documents, then update only one and reopen. Compare the multiset of `(label, document)` pairs, not distinct labels, counts alone or identical numeric IDs across engines. Retain the independent closed-store observer. |
+| Can a Vive caller distinguish two index postings for the same label? | The [stock duplicate-label history](vive/results/defradb-duplicate-label-20261211.json) and the [two checked Vive callers](../surface/tests/algorithms/defradb-posting-key/pairs/README.md) | Yes for the Go v1.2.0 format: both callers preserve both document IDs in order and distinguish the moved posting from the surviving sibling. The Surface treatment uses existing borrowed windows and `std.bytes.equal`; do not add a pair iterator for this case. Cross-engine checks must compare logical document roles, not raw IDs. |
 | Does the proposed traversal cover a visitor that needs both the prior byte and its full index? | The [indexed rewrite and refusal controls](../surface/tests/libraries/scoped-traversal-bridge/indexed-rewrite/check.py) | A round trip alone is insufficient: two incorrect index treatments restore every byte. Require independent first-pass bytes around the split, the original logical index, and evidence of what ran before a refusal. The private bridge is not a public selector. |
 | Is the cohort being scored the one its owners registered? | The [registration binding](../surface/authoring/acceptance/README.md#before-a-real-cohort) | Before the first request, retain the registration and its digest independently. At scoring, supply both; a self-consistent file created after seeing attempts is not evidence of a freeze. |
 | Would every execution reach the original operation if the optimizer moved it earlier? | The [Core motion study](#6-core-prove-one-projection-step-against-the-actual-reference-machine) and [placement fixtures](../core/tests/integration/loop_plans/motion-placement.vive) | Distinguish an exit that bypasses the operation, a cycle that can avoid it, an intervening call of unknown duration and a changed operand. Even if every path reaches the operation, moving it can change which failure a caller sees first. |
@@ -128,10 +128,13 @@ The [write, reopen and indexed-read history](vive/10-defradb-parity.md#proposed-
 now has stock physical observations and a bounded Vive service control. The
 [Surface projection](../surface/tests/algorithms/defradb-posting-key/README.md)
 also reads three actual Go keys; it is not the database or the independent
-observer. Extend the history with duplicate labels before selecting pair-result
-syntax. Verify the unaffected document survives reindexing of its neighbor,
-including its physical binding after reopen. The leads must still approve
-both pins, expected behavior, corpus and artifact owners before a parity claim.
+observer. In the [duplicate-label experiment](../experiments/defra_duplicate_label.py)
+the sibling's posting and its mapping survived a change to the original.
+The [paired consumer replay](../surface/tests/algorithms/defradb-posting-key/pairs/README.md)
+now uses those real key bytes, not just two synthetic IDs. Run the same logical
+history on the proposed Rust release, keeping its physical observer and local
+ID scheme independent. The leads must still approve both pins, expected
+behavior, corpus and artifact owners before a parity claim.
 Measure deployment size and performance only on matched capabilities.
 
 The [registration structure check](../surface/authoring/acceptance/README.md#before-a-real-cohort)

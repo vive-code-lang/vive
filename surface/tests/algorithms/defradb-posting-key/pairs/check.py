@@ -31,6 +31,20 @@ def cases():
     yield Case('stock-after-other', stock['after'], stock['other'], different)
     yield Case('stock-other-self', stock['other'], stock['other'], (1, 2, 2))
 
+    # Select physical keys by the independent API document ID, not the shared label.
+    history = json.loads((receipt.parent / 'defradb-duplicate-label-20261211.json').read_bytes())
+    ids = [r['_docID'] for r in sorted(history['reads']['both-indexed'], key=lambda r: r['seq'])]
+    def for_id(stage, ident):
+        row, = (r for r in history['active_postings'][stage] if r['doc_id'] == ident)
+        return bytes.fromhex(row['posting_key_hex'])
+    original, sibling = (for_id('first-stop', ident) for ident in ids)
+    updated, survivor = (for_id('second-stop', ident) for ident in ids)
+    yield Case('stock-before-shared', original, sibling, (1, 1, 2))
+    yield Case('stock-before-shared-reversed', sibling, original, (1, 2, 1))
+    yield Case('stock-after-split', updated, survivor, different)
+    yield Case('stock-original-moved', original, updated, different)
+    yield Case('stock-sibling-survived', sibling, survivor, (1, 2, 2))
+
     # Remaining operands are synthetic, with explicit wire labels and canonical ID suffixes.
     def key(encoded_label, id_hex):
         return bytes.fromhex('642f892f892f892f06') + encoded_label + b'\0\x01/' + bytes.fromhex(id_hex)
@@ -117,9 +131,12 @@ def replay(compiler, cc, work):
     subprocess.run([compiler, 'surface', 'check', source], check=True)
     # Imported Surface module filenames must match the declared module names.
     shutil.copyfile(source, work / 'posting_key.vive')
+    (work / 'std').mkdir()
+    shutil.copyfile(ROOT / 'surface/std/bytes.vive', work / 'std/bytes.vive')
+    provider = ['--core-library', ROOT / 'core/std/byte_order.vive']
     client = work / 'posting_pair.vive'
     shutil.copyfile(HERE.parent / client.name, client)
-    subprocess.run([compiler, 'surface', 'check', client], check=True)
+    subprocess.run([compiler, 'surface', 'check', client, *provider], check=True)
     # Translate the independent Core protocol to the named sum's declaration order.
     tags = {1: 3, 2: 2, 3: 0, 4: 1}
     surface_rows = [r._replace(expected=(tags[r.expected[0]], *r.expected[1:])) for r in rows]
@@ -134,7 +151,7 @@ def replay(compiler, cc, work):
             observe(compiler, cc, program, probes)
         authored = work / f'{mode}-surface.vive'
         subprocess.run([compiler, 'surface', 'emit-core-export', client, '--entry', 'compare',
-                        '--export-name', 'posting_pair', '--calls', mode, '--output', authored], check=True)
+                        '--export-name', 'posting_pair', '--calls', mode, *provider, '--output', authored], check=True)
         observe(compiler, cc, authored, surface_rows)
     print(f'{len(rows)} pairs per caller: {len(rows)*2} Reference, {len(rows)*4} native each; '
           '2 distinct mutants distinguished: 4 Reference, 8 native witnesses')
