@@ -63,3 +63,17 @@ This uses the real `lsp` stdio protocol, with two persistent servers, not the AP
 Compare complete target diagnostics with independent expectations and fresh full-text opens. Reject stale versioned body edits both ways. For the dependency control, open an importer with its provider absent; opening an unsaved provider must clear the unchanged importer's error, and closing it must restore that error. An unrelated erroneous peer's unchanged diagnostic may be omitted or republished, never silently changed. Count publications rather than assuming they measure compiler invocations.
 
 Pursue a narrower refresh **experiment**, not a default change, only if both states' third-lowest paired broken/healthy latency ratio exceeds 1.25 and each median latency difference exceeds 1 ms. Otherwise park this case. In either outcome, preserve the missing-provider control; an incomplete failed graph is not evidence of independence.
+
+### Compare publication only
+
+The [baseline](../../../results/2026-12-12-editor-refresh/README.md) justified testing the [publication-only candidate](publication-only.patch). It changes one decision *after* validation: on a targeted refresh, always publish the changed buffer's current version, but notify peers only when their aggregated diagnostics change. Keep the import graph, missing-provider retry and full refresh unchanged.
+
+In two clean copies of the same source, apply `git apply benchmarks/studies/surface/module_graph/publication-only.patch` to the candidate copy only. Build the same native executable in both: use the [wheel recipe](../../../../python/README.md) and its `vive/libexec/vive/bin/compiler`, or a Lean entry which dispatches `"lsp" :: args` to `Vive.Editor.command args`. Use identical compilers and flags. From the control checkout run:
+
+```sh
+python3 -B benchmarks/studies/surface/module_graph/publication_compare.py /path/to/ordinary /path/to/candidate
+```
+
+Two blocks use fresh server pairs, reversing process launch order, healthy/broken peer order and initial timed arm. Each state gets twelve matched pairs per block after warm-up. Require exact diagnostic contents, target versions even for unchanged text, full save refreshes, and missing-provider open/close recovery. The expected traffic is nine vs one publication for eight erroneous peers, one vs one for healthy peers. Also run the original `diagnostic_refresh.py` on each binary for fresh-open and stale-edit oracles.
+
+For a latency-driven adoption recommendation, require the tenth of twelve ordered candidate/ordinary ratios below 0.90 **and** a median saving of at least 0.15 ms in both broken-peer edit states in each block. Reject adoption if healthy-peer medians regress by more than 0.10 ms. Reducing notifications alone does not establish lower latency. If the gate fails, retain the experiment without changing production or inferring a safe skip from a failed import graph.

@@ -1,0 +1,15 @@
+diff --git a/core/Vive/Editor/Server.lean b/core/Vive/Editor/Server.lean
+--- a/core/Vive/Editor/Server.lean
++++ b/core/Vive/Editor/Server.lean
+@@ -66,7 +66,10 @@ def Server.refresh (server : Server) (out : IO.FS.Stream) (changed : Option Strin
+       let previous := if idx.error.isNone then some idx else f.previous
+       let diagnostic ← idx.error.mapM (report idx s)
+       s := {s with docs := s.docs.insert path {f with index := idx,previous,diagnostic}}
+-      publish := publish.insert f.uri
++      -- Publish the new buffer version even when its diagnostics compare equal.
++      -- A full refresh keeps its explicit publications; unchanged peers in a
++      -- targeted refresh still publish below if the aggregated diagnostics differ.
++      if changed.all (· == path) then publish := publish.insert f.uri
+   let mut issues : Std.HashMap String (Array Json) := {}
+   for (_,f) in s.docs do
+     if let some (uri,problem) := f.diagnostic then
