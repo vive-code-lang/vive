@@ -13,6 +13,22 @@ python3 bench/concurrency/task-observations/check.py --cc gcc
 
 The [client](task-observations/client.vive) starts workers in two scopes. An observation identifies one child in its original scope. Discarding the observation leaves the scope responsible for joining the worker. The [provider](task-observations/host.c) tracks the joins, including a retry after an injected refusal. The runner reports source checks, missing grants, native histories and joined workers. Pass `--output DIRECTORY` to keep its diagnostics and generated C. [Task observations](task-observations/README.md)
 
+## Does a full-width traversal index wrap?
+
+The [width-one selector proof](TraversalWords.lean) compares the exact
+`Bin.eval` word operations to the natural-number [Plan](../../Vive/ScopedTraversal.lean).
+For every `UInt64` length, shifting right by one yields the Plan's midpoint,
+including lengths with the high bit set. Subtracting that midpoint yields
+the right extent. Within either checked subrange, adding the local offset to
+the base produces the original index without wrap; advancing the cursor by
+one is also exact, even at the last visit. The strict visit bound matters:
+an exhausted cursor is not another visit.
+
+From `core/`, run `lake build +Vive.Core.IR.Word +Vive.ScopedTraversal` and
+`lake env lean bench/concurrency/TraversalWords.lean`. This is an arithmetic
+refinement for the one-join experiment, not a proof that a frontend emits
+these operations or that a native worker visited a particular cell.
+
 ## Choose a fixture by the handoff
 
 | Question | Fixture |
