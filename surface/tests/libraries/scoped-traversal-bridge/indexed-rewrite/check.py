@@ -39,6 +39,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--tools-core', type=Path, required=True)
     parser.add_argument('--lake', type=Path, required=True)
+    parser.add_argument('--wheel-compiler', type=Path,
+                        help='use this shipped compiler for Surface admission, Core check and native export')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--cc', default='clang-18')
     args = parser.parse_args()
@@ -58,6 +60,13 @@ def main():
     try:
         compiler, checker, exporter, declarations = (tools_core / '.lake/build/bin' / name for name in
                                                       ('surfaceCompiler', 'vive', 'nativeC', 'declarations'))
+        if args.wheel_compiler:
+            wheel = args.wheel_compiler.resolve(strict=True)
+            frontend, check_core, native_core = [wheel, 'surface'], [wheel], [wheel]
+            binaries = [wheel]
+        else:
+            frontend, check_core, native_core = [compiler], [checker], [exporter]
+            binaries = [compiler, checker, exporter, declarations]
         emitter = CORE / 'bench/defradb-slices/Emit.lean'
         actor = emitter.with_name('spawn_refusal.c')
         provider = HERE.parents[1] / 'mutable-bytes/provider.vive'
@@ -67,7 +76,7 @@ def main():
         paths = [Path(__file__).resolve(), source, HERE/'host.rs', HERE/'cases.json', provider,
                  reference, emitter, actor, CORE/'Vive/ScopedTraversal.lean',
                  tools_core/'.lake/build/lib/lean/Vive/ScopedTraversal.olean',
-                 *sorted((CORE/'runtime').glob('*.h')), lake, compiler, checker, exporter, declarations]
+                 *sorted((CORE/'runtime').glob('*.h')), lake, *binaries]
         report['input_sha256'] = {str(path): digest(path) for path in paths}
         for label, cwd in [('revision', ROOT), ('tool_checkout', tools_core)]:
             report[label] = run(label, ['git', 'rev-parse', 'HEAD'], cwd=cwd).stdout.decode().strip()
@@ -75,8 +84,10 @@ def main():
             report[name] = run(name, [binary, '--version']).stdout.decode().splitlines()[0]
         cpus = sorted(os.sched_getaffinity(0))[:4]
         require(len(cpus) == 4, 'the launch packet requires four CPUs')
-        options = ['--core-library', provider, '--core-query', 'compiled', '--lake', lake]
-        run('source', [compiler, 'check', source, *options], cwd=tools_core)
+        options = ['--core-library', provider]
+        if not args.wheel_compiler:
+            options += ['--core-query', 'compiled', '--lake', lake]
+        run('source', [*frontend, 'check', source, *options], cwd=tools_core)
         mutation = 'prior ^ mask'
         original = source.read_text()
         require(original.count(mutation) == 1, 'ignore-prior mutation site differs')
@@ -90,11 +101,11 @@ def main():
 
         def export(mode, entry, path, label):
             core = out / (label + '.core')
-            run(label+'-emit', [compiler, 'emit-core-export', path, '--entry', entry, '--export-name', entry,
+            run(label+'-emit', [*frontend, 'emit-core-export', path, '--entry', entry, '--export-name', entry,
                                 '--calls', mode, *options, '--output', core], cwd=tools_core)
-            run(label+'-check', [checker, 'check', core])
+            run(label+'-check', [*check_core, 'check', core])
             symbol = 'vive_' + entry
-            result = run(label+'-export', [exporter, 'export', core, entry, symbol]).stdout
+            result = run(label+'-export', [*native_core, 'export', core, entry, symbol]).stdout
             require(re.search(rb'^bool ' + symbol.encode() + rb'\(uint8_t \*\w+, size_t \w+, uint64_t \w+, '
                               rb'uint64_t \*\w+, uint64_t \*\w+\) \{$', result, re.M), 'unexpected pointer ABI')
             unit = out / (label+'.c')

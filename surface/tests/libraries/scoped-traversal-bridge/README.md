@@ -185,3 +185,16 @@ Both wrong-index round trips nevertheless restored all 4,099 bytes.
 The initial replay exited 1 at the first native export: the requested C
 symbol lacked the required `vive_` prefix. No native run completed on that
 attempt.
+
+For a shipped-compiler comparison, add `--wheel-compiler "$compiler"` and
+choose a fresh output directory. That executable performs Surface and Core
+admission and C export. The specified Lean checkout still supplies the
+Reference observer's imports and the scoped Rust host renderer in **both**
+treatments. This isolates a compiler change; it is not a rebuild of the
+entire host stack at the wheel revision.
+
+On the Linux wheel from `5381906282`, and separately on the checkout tools
+above, all 69 commands exited 0. All 26 native byte tapes, launch counts,
+and 20 Reference observations agreed across treatments, including the
+three one-pass mismatch counts. This exercises the private visitor bridge;
+it changes no public traversal rule.
