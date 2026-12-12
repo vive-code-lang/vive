@@ -49,3 +49,17 @@ for host in xeon-first xeon m5; do
     python3 benchmarks/studies/surface/module_graph/reader.py "$packet/$host/receipts.jsonl"
 done
 ```
+
+## Measure diagnostics in the persistent editor
+
+Does having eight unrelated erroneous buffers open, rather than eight healthy buffers of the same shape, materially increase the time to diagnose or repair a ninth buffer? Use the native Linux wheel compiler with the same revision as the fixtures. From the repository root:
+
+```sh
+python3 -B benchmarks/studies/surface/module_graph/diagnostic_refresh.py /path/to/wheel/vive/libexec/vive/bin/compiler
+```
+
+This uses the real `lsp` stdio protocol, with two persistent servers, not the API process above or the snapshot observer. Each edits the same private helper in `left.vive`, then restores it, without touching disk. Peer modules are renamed copies. Eight is a sensitivity case, not a measured editor workload distribution. After one warm-up edit and repair, alternate treatment order for twelve pairs. Time from sending the pre-encoded incremental update through decoding its following document-symbol response: a barrier after all diagnostic publications. Includes pipe transport, client decoding, and that query; excludes startup, file open, validation by the harness, and display.
+
+Compare complete target diagnostics with independent expectations and fresh full-text opens. Reject stale versioned body edits both ways. For the dependency control, open an importer with its provider absent; opening an unsaved provider must clear the unchanged importer's error, and closing it must restore that error. An unrelated erroneous peer's unchanged diagnostic may be omitted or republished, never silently changed. Count publications rather than assuming they measure compiler invocations.
+
+Pursue a narrower refresh **experiment**, not a default change, only if both states' third-lowest paired broken/healthy latency ratio exceeds 1.25 and each median latency difference exceeds 1 ms. Otherwise park this case. In either outcome, preserve the missing-provider control; an incomplete failed graph is not evidence of independence.
