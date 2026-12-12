@@ -198,3 +198,23 @@ above, all 69 commands exited 0. All 26 native byte tapes, launch counts,
 and 20 Reference observations agreed across treatments, including the
 three one-pass mismatch counts. This exercises the private visitor bridge;
 it changes no public traversal rule.
+
+The renderer output was also checked against current source rather than
+assuming that an older `.olean` still emits the same host. From `core/`,
+with the pinned Lean 4.19.0 `lean` on PATH, a new empty scratch directory
+`$obj`, and `$run` pointing to the wheel treatment's output:
+
+```sh
+export LEAN_PATH="$obj"
+mkdir -p "$obj/Vive/Memory"
+for module in Vive/Memory/Syntax Vive/Memory/Check Vive/Memory/Runtime \
+              Vive/Memory/Spans Vive/Memory/Events Vive/ScopedTraversal; do
+  lean -o "$obj/$module.olean" "$module.lean" || exit 1
+done
+lean --run bench/defradb-slices/Emit.lean > "$obj/generated.rs" &&
+  cmp "$obj/generated.rs" "$run/generated.rs"
+```
+
+The current plan compiled and the two generated Rust files matched exactly
+(SHA-256 `085535039e810b90b30984b32b6d740d8fcd0ee1318997fced83370480527aa1`).
+This comparison covers this renderer and plan, not the whole compiler.
