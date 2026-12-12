@@ -9,8 +9,9 @@ need to select, qualify and freeze the private tasks for [issue #76](https://git
 
 ## Capability and oracle readiness
 
-Ask an independent author to select at least 24 fresh tasks, starting with
-four in each family and including both generation and repair in the roster.
+Shahzad / Surface and the joint evaluation owner should commission an
+independent task author and grader owners to qualify at least 24 fresh tasks,
+starting with four in each family and including generation and repair.
 Choose inputs and expected observations before seeing token counts. Use the
 public examples to identify the required capabilities. Keep the study tasks
 and hidden answers with the grader owners.
@@ -51,8 +52,8 @@ Retain every known subtotal.
   [normalize the saved receipt](README.md#normalize-a-claude-code-receipt).
   Check that the aggregate and the selected model agree on uncached input,
   cache creation, cache reads and output.
-- For GLM, collect the CLI and gateway views of **the same request** for
-  cold, cached and interrupted calls. Record the resolved model, exact
+- For GLM, the CLI operator and gateway operator must capture both views of
+  **the same request** for cold, cached and interrupted calls. Record the resolved model, exact
   versions and a correlation key confirmed by the gateway. Use the
   [receipt inspector](README.md#inspect-a-glm-gateway-receipt) to check the
   reported counters, then reconcile their meanings before assigning them to
@@ -61,6 +62,25 @@ Retain every known subtotal.
 
 For the limits observed with earlier configurations, see the
 [November 2026 probes](#provider-probes-in-november-2026).
+
+### What the scalar guidance receipts establish
+
+In the [length-matched scalar study](../../tests/editing/typed-draft/README.md#length-matched-scalar-comparison-registration-not-a-model-result),
+all 22 Claude processes exited 0. Each response's four aggregate counters
+agreed with its sole model row, whose key and canonical name both identified
+`claude-sonnet-4-6`. In total: 44 uncached input, 23,736 cache creation, zero
+cache read and 319 output tokens. Zero cache reads do not exercise a cache hit.
+
+The [collector](../../tests/editing/typed-draft/check.py) retained both counter
+objects from the same response, not the exact CLI stdout. The acceptance
+adapter requires that stdout and is pinned to `claude-opus-5-5`. None of the
+22 rows qualifies as an adapter input or a held-out Surface/Core pair. Do not
+recreate the envelope or rerun the scalar study. For the intended configuration,
+the Claude operator should first look for retained original stdout and its
+recorded exit. If unavailable, only an authorized non-roster preflight can
+supply them: redirect each invocation's stdout directly to a new private file,
+record its exit before running the adapter, and retain partial or empty files
+on interruption. A successful Claude check does not reconcile GLM.
 
 ## Freeze the experiment
 
