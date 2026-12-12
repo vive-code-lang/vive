@@ -64,11 +64,16 @@ object in the final cohort file.
 
 | Registration field | Value |
 | --- | --- |
-| `schema_version`, `source_scope` | `1`, `"complete-authored-closure"` |
+| `schema_version`, `source_scope` | `2`, `"complete-authored-closure"` |
 | `revision`, `grader_revision`, `treatment_revisions` | 40-character lowercase Git revisions for the plan, grader and each of `surface` and `core` |
 | `tasks` | At least 24 tasks with unique `id`, Git `revision`, `family` and `mode`. Cover `scalar`, `collections`, `resources`, `concurrency`, `foreign` and `maintenance`. Include both `generation` and `repair`. |
 | `models`, `source_tokenizers` | Two or more unique IDs in each list. Record the model settings and tokenizer versions they identify in the frozen plan. |
 | `repetitions`, `minimum_accepted_per_treatment` | Positive integers. The success floor applies to each language within each model, across all tasks and repetitions. |
+| `max_attempts_per_task` | Positive integer. Each model, language, task and repetition gets this many attempts, including the initial request and any failures or retries. |
+
+Version 1 did not require a machine-checked attempt limit. Replay an older
+study with its pinned accountant; do not edit its frozen registration or infer
+a limit from observed attempts. Choose the limit before freezing a new study.
 
 ```sh
 python3 -m surface.authoring.acceptance.accounting "$study/registration.json" \
@@ -206,10 +211,15 @@ Read `models[].conditions` to see which check failed for each configuration.
 
 | Check | What must hold within one model |
 | --- | --- |
-| Complete accounting | Every planned task finished, every attempt has all four usage counts and no attempt followed acceptance. |
+| Complete accounting | Every planned task finished, every attempt has all four usage counts, no row exceeds `max_attempts_per_task` and no attempt followed acceptance. |
 | Success | Both languages meet the registered floor, each family has at least one jointly accepted pair and Surface succeeds wherever Core succeeds. |
 | Source cost | The median Surface/Core ratio over jointly accepted pairs is at most 0.50 for each source tokenizer. |
 | Provider cost | The median ratio over jointly accepted pairs and the failure-inclusive ratio are each at most 0.50. |
+
+An over-budget row stays in the report with all observed costs and grader
+decisions, even a success on the extra attempt. Its `protocol_violations`
+entry makes the sample gate fail; exit 0 still means the tape was readable
+and valid for accounting. Token and time budgets require separate audits.
 
 For the failure-inclusive ratio, divide **all tokens spent / tasks accepted**
 for Surface by the same quantity for Core. In the synthetic example, changing

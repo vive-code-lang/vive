@@ -91,7 +91,7 @@ registration.
 | --- | --- |
 | Tasks and graders | Git revisions and paths for tasks, hidden tests, handwritten controls, treatment builds, library contracts, primers, tools and graders. Specify what the model can retrieve. Keep answers and controls outside its context. |
 | Models and tokenizers | At least two distinct model configurations and two named, versioned source tokenizers. Record provider, model, settings, effort, CLI/API versions and the observable backend version. Disclose residual model drift. |
-| Run order and budgets | Repetitions, deterministic ordering that alternates which treatment goes first within pairs, attempt/token/time budgets, stopping rules and success floors. |
+| Run order and budgets | Repetitions, deterministic ordering that alternates which treatment goes first within pairs, the same `max_attempts_per_task` for both languages, token and time budgets, stopping rules and success floors. Count every request against the attempt limit, including failures. |
 | Setup and reuse | Define cold setup and finite reuse counts. Charge task-specific source, declarations and adapters to the side that needs them. Report shared library implementation and API exposure consistently. An adapter may expose a contract. The authored program must perform the task. |
 | Analysis | Define success and non-inferiority criteria, paired uncertainty analysis and the sampling unit. Repetitions on one task share that task. Report results by model and family. |
 

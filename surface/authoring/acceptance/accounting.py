@@ -44,7 +44,7 @@ def number(value):
 def registration_plan(registration):
     """Validate declared design only; a hash/revision is not a freeze attestation."""
     require(type(registration) is dict, 'registration must be an object')
-    require(type(registration['schema_version']) is int and registration['schema_version'] == 1,
+    require(type(registration['schema_version']) is int and registration['schema_version'] == 2,
             'unsupported registration format')
     def revision(value):
         return type(value) is str and re.fullmatch('[0-9a-f]{40}', value)
@@ -73,6 +73,8 @@ def registration_plan(registration):
     require(len(encodings) >= 2 and len(set(encodings)) == len(encodings), 'name two versioned source tokenizers')
     repeats = registration['repetitions']
     require(type(repeats) is int and repeats > 0, 'register a positive repetition count')
+    limit = registration.get('max_attempts_per_task')
+    require(type(limit) is int and limit > 0, 'register a positive integer max_attempts_per_task')
     require(registration['source_scope'] == 'complete-authored-closure', 'count the complete authored closure')
     minimum = registration['minimum_accepted_per_treatment']
     require(type(minimum) is int and 1 <= minimum <= len(tasks)*repeats,
@@ -125,6 +127,9 @@ def evaluate(registration, records):
             attempts = row['attempts']
             require(type(attempts) is list and all(type(a) is dict for a in attempts),
                     'attempts must be an object list')
+            if len(attempts) > registration['max_attempts_per_task']:
+                state['protocol_violations'].append(dict(task=task, repetition=repetition,
+                    reason='attempt limit exceeded', observed=len(attempts), limit=registration['max_attempts_per_task']))
             state['started'] += bool(attempts)
             state['finished'] += row['finished']
             if not attempts:
@@ -281,6 +286,7 @@ def check_registration(registration):
                 tasks_by_family={family: sum(task['family'] == family for task in tasks.values())
                                  for family in FAMILIES},
                 model_configurations=len(models), repetitions=repeats,
+                max_attempts_per_task=registration['max_attempts_per_task'],
                 planned_records=len(tasks) * len(models) * repeats * len(LANGUAGES),
                 language_acceptance_established=False)
 

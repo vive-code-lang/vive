@@ -16,10 +16,10 @@ def fixture():
     tasks = [dict(id=f'{family}-{i}', revision='2'*40, family=family, mode='generation' if i < 2 else 'repair')
              for family in ('scalar', 'collections', 'resources', 'concurrency', 'foreign', 'maintenance')
              for i in range(4)]
-    registration = dict(schema_version=1, tasks=tasks, models=['synthetic-A', 'synthetic-B'],
+    registration = dict(schema_version=2, tasks=tasks, models=['synthetic-A', 'synthetic-B'],
                         revision='1'*40, grader_revision='3'*40,
                         treatment_revisions=dict(surface='4'*40, core='5'*40),
-                        repetitions=1, source_tokenizers=ENCODINGS,
+                        repetitions=1, max_attempts_per_task=2, source_tokenizers=ENCODINGS,
                         source_scope='complete-authored-closure', minimum_accepted_per_treatment=23)
     records = []
     for model in registration['models']:
@@ -82,6 +82,52 @@ class AcceptanceAccounting(unittest.TestCase):
                 self.assertFalse(model['conditional_sample_gate'])
                 if status != 'submitted':
                     self.assertEqual(model['treatments']['surface']['records'][0]['attempts'][0]['status'], status)
+
+    def test_core_retry_improves_ratio_but_cannot_rescue_an_over_budget_run(self):
+        registration, rows = fixture()
+        registration['max_attempts_per_task'] = 1
+        rows[0]['attempts'][0]['usage']['output'] += 1
+        self.assertFalse(self.report(rows, registration)['models'][0]['conditions']['ratios_at_most_half'])
+        attempts = rows[1]['attempts']
+        attempts.insert(0, dict(attempts[0], accepted=False, status='provider-error'))
+        report = self.report(rows, registration)
+        model = report['models'][0]
+        self.assertAlmostEqual(model['failure_inclusive_ratio'], 241 / 500)
+        self.assertTrue(model['conditions']['ratios_at_most_half'])
+        core = model['treatments']['core']
+        self.assertEqual(core['protocol_violations'], [dict(task=rows[1]['task'], repetition=0,
+            reason='attempt limit exceeded', observed=2, limit=1)])
+        self.assertEqual((core['known_provider_tokens'], core['accepted']), (500, 24))
+        self.assertFalse(report['conditional_sample_gate'])
+        self.assertTrue(report['models'][1]['conditional_sample_gate'])
+
+        registration['max_attempts_per_task'] = 2
+        self.assertTrue(self.report(rows, registration)['conditional_sample_gate'])
+
+    def test_surface_retry_is_charged_and_subject_to_the_same_limit(self):
+        registration, rows = fixture()
+        registration['max_attempts_per_task'] = 1
+        for row in rows:
+            if row['language'] == 'surface':
+                row['attempts'][0]['usage']['output'] -= 1
+        attempts = rows[0]['attempts']
+        attempts.insert(0, dict(attempts[0], accepted=False, status='timeout'))
+        report = self.report(rows, registration)
+        model = report['models'][0]
+        self.assertTrue(model['conditions']['ratios_at_most_half'])
+        surface = model['treatments']['surface']
+        self.assertEqual((surface['known_provider_tokens'], surface['accepted']), (225, 24))
+        self.assertEqual(surface['protocol_violations'][0]['reason'], 'attempt limit exceeded')
+        self.assertFalse(report['conditional_sample_gate'])
+
+    def test_registration_requires_a_positive_integer_attempt_cap_not_an_implicit_default(self):
+        registration, _ = fixture()
+        del registration['max_attempts_per_task']
+        for fields in ({}, *({'max_attempts_per_task': v} for v in (None, False, True, -1, 0, 1.0, '2'))):
+            with self.subTest(fields=fields), self.assertRaisesRegex(ValueError, 'max_attempts_per_task'):
+                accounting.check_registration(registration | fields)
+        with self.assertRaisesRegex(ValueError, 'unsupported registration format'):
+            accounting.check_registration(registration | {'schema_version': 1})
 
     def test_zero_accepted_is_undefined_cost_and_a_failed_condition(self):
         registration, rows = fixture()
@@ -254,10 +300,10 @@ class AcceptanceAccounting(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(json.loads(valid.read_text()), {
                 'scope': 'registration-structure', 'status': 'valid',
-                'registration_sha256': 'b015fbae180871ad7a0226d0c7e9110ce097fae5b3e2dc6537f44bbf98819cb0',
+                'registration_sha256': '0fd5d3e2d97d2b7cc42d893edfd697da5a0f0d07c5309854b2f2086412c2a47c',
                 'tasks_by_family': {'scalar': 4, 'collections': 4, 'resources': 4,
                                     'concurrency': 4, 'foreign': 4, 'maintenance': 4},
-                'model_configurations': 2, 'repetitions': 3, 'planned_records': 288,
+                'model_configurations': 2, 'repetitions': 3, 'max_attempts_per_task': 2, 'planned_records': 288,
                 'language_acceptance_established': False,
             })
             registration['tasks'].pop()
@@ -284,7 +330,7 @@ class AcceptanceAccounting(unittest.TestCase):
     def test_cli_frozen_match_commits_to_plan_not_attempts(self):
         registration, rows = fixture()
         registration['policy'] = dict(labels=['first', '\u03bb'], threshold=0.1, access=1)
-        expected = 'a9eea2999586b6324def2dc158bda6eea223e54caba784999ff7dd0039bedc7d'
+        expected = 'f6b1accb543b2499a18ffa5e0b6578a9cc907719fbee9c80a3c5850fbec414b7'
         with TemporaryDirectory() as directory:
             frozen, cohort = Path(directory)/'registration.json', Path(directory)/'cohort.json'
             frozen.write_text(json.dumps(dict(registration=registration), sort_keys=True, indent=4)
@@ -334,6 +380,7 @@ class AcceptanceAccounting(unittest.TestCase):
             frozen.write_text(json.dumps(dict(registration=registration)))
             for field, value in [('family', 'maintenance'), ('mode', 'repair'),
                                  ('minimum_accepted_per_treatment', 22), ('ordered', ['reuse', 'cold']),
+                                 ('max_attempts_per_task', 3),
                                  ('access', True), ('access', 1.0), ('policy', {}), ('extra', None)]:
                 changed = deepcopy(registration)
                 if field in ('mode', 'family'):
