@@ -1,0 +1,75 @@
+{
+  "engine_revision": "e152b5cab59d80c3e199a38de8231ff64cc35b2a",
+  "engine_sha256": "b8ee87e06f98101561914ce4dc2654d0ac6aa7b7d158f3a26200e8f0dc8d3f50",
+  "reader_sha256": "ad2667263393fa7d5cb112e795a1c32daf146ebd1ec770d33089768db3f10ced",
+  "expected_corpus_revision": "878c07f2efde6d79c19943f4041d1a754576fda6",
+  "logical_history": "passed",
+  "indexed_work": "passed",
+  "runner_index_identity": "unqualified",
+  "runner_active_postings": "unqualified",
+  "index_fetches": [
+    0,
+    1,
+    1,
+    1,
+    1
+  ],
+  "server_exits": [
+    0,
+    0,
+    0
+  ],
+  "collection_id": "bafyreigqwvu2d255krebfm6myrykn2g26if2i6p7oby2pcypj43fcd6sp4",
+  "sole_index": {
+    "Name": "by_label",
+    "ID": 1,
+    "Fields": [
+      {
+        "Name": "label",
+        "Descending": false
+      }
+    ],
+    "Kind": 0,
+    "KindDescription": {
+      "Unique": false,
+      "Fields": [
+        {
+          "Name": "label",
+          "Descending": false
+        }
+      ]
+    },
+    "Unique": false
+  },
+  "physical_scope": "latest visible keys under 642f892f892f; only epoch 1 observed",
+  "active_postings": {
+    "first-stop": [
+      {
+        "label": "before",
+        "doc_id": "bae-4e5ea1b7-4c69-514d-a0b0-34e8ac5470e0",
+        "posting_key_hex": "642f892f892f892f066265666f726500012f89",
+        "short_to_doc_key_hex": "732f642f732f89",
+        "doc_ref_hex": "8989",
+        "alias_value": "bae-4e5ea1b7-4c69-514d-a0b0-34e8ac5470e0"
+      }
+    ],
+    "second-stop": [
+      {
+        "label": "after",
+        "doc_id": "bae-4e5ea1b7-4c69-514d-a0b0-34e8ac5470e0",
+        "posting_key_hex": "642f892f892f892f06616674657200012f89",
+        "short_to_doc_key_hex": "732f642f732f89",
+        "doc_ref_hex": "8989",
+        "alias_value": "bae-4e5ea1b7-4c69-514d-a0b0-34e8ac5470e0"
+      },
+      {
+        "label": "other",
+        "doc_id": "bae-fb6d2512-9c01-54c3-908d-c228df792e41",
+        "posting_key_hex": "642f892f892f892f066f7468657200012f8a",
+        "short_to_doc_key_hex": "732f642f732f8a",
+        "doc_ref_hex": "898a",
+        "alias_value": "bae-fb6d2512-9c01-54c3-908d-c228df792e41"
+      }
+    ]
+  }
+}

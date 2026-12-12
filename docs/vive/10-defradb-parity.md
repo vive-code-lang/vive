@@ -132,7 +132,7 @@ Go's two snapshot nodes and dump commands, and the two
 dumps, exited 0. With the original Go observer rc1 exited 1 at the first
 posting check; without an observer it exited 2 (`partial`).
 
-**Why the current lane remains open.** On v1.2.0 the unchanged runner exited 1:
+**Why the original current-lane runner stayed partial.** On v1.2.0 the unchanged runner exited 1:
 `client index new` rejected `--no-keyring`. Dropping that flag from client
 commands only (keeping it on `start`) gave exit 2 without the observer: the
 same five fetch counts, correct rows and IDs across both reopens, three clean
@@ -142,17 +142,81 @@ did not qualify index identity. With the client flag removed from the snapshot
 dump as well, the observer exited 1: the index metadata now includes `Kind`
 and `KindDescription`, and the dump renders the posting's encoded document
 short ID as a replacement character, not the literal document ID. Do not infer
-the physical mapping from the successful query. A current-lane observer needs
-a byte-preserving read of the closed Badger copy and a verified short-ID
-mapping at both shutdowns.
+the physical mapping from the successful query. Instead, observe the two
+closed stores independently as described below.
 
 **Decision requested in [#25](https://github.com/vive-code-lang/vive/issues/25):**
 name the corpus and observer maintainer in the port repository, and choose
 whether published release bytes suffice for this compatibility lane or whether
-clean builds at the named source pins are required. Keep the current lane
-partial until the new observer is qualified. These probes do not inspect
-retained versions or tombstones, establish cross-store format compatibility,
-or replace the full feature manifest.
+clean builds at the named source pins are required. For v1.2.0, decide whether
+the separate byte-preserving observer below should be maintained with the
+port corpus. Neither the release replays nor that observer inspect retained
+versions or tombstones, establish cross-store format compatibility, or replace
+the full feature manifest.
+
+### Check v1.2.0 postings without interpreting lossy log output
+
+The [physical receipt](results/defradb-current-postings-20261211.json) records
+`before -> original` at the first shutdown and exactly `after -> original`,
+`other -> inserted` at the second. This is a separate observation: the
+capture runner still exited **2**, the [offline verifier](../../experiments/defra_current_postings.py)
+exited **0**. It did not alter the stock Go executable or promote the runner's
+unqualified fields.
+
+Use a clean Linux scratch directory, Python 3.11+, and `unshare -Urn` support.
+From the Vive root set `vive=$PWD`, `port` to the absolute path of the port
+checkout pinned above, and `work` to an absolute scratch directory. Place the
+verified full Go v1.2.0 executable in `$work` under its release filename.
+Use the Linux amd64 [Badger v4.9.6 release](https://github.com/dgraph-io/badger/releases/tag/v4.9.6),
+matching the [engine dependency](https://github.com/sourcenetwork/defradb/blob/e152b5cab59d80c3e199a38de8231ff64cc35b2a/go.mod).
+The reader's [pinned implementation](https://github.com/dgraph-io/badger/blob/fbd8d2eefad8be8757249767255faf989945b599/badger/cmd/info.go)
+prints keys in hex and exact values as byte lists. It starts a debug listener;
+the verifier isolates it in a private network namespace. No build is needed.
+
+```sh
+set -eu
+cd "$work"
+asset=badger-linux-amd64.tar.gz
+curl -fsSLo "$asset" "https://github.com/dgraph-io/badger/releases/download/v4.9.6/$asset"
+echo "1e4a63fe7a296e3294b1de15b6e66c0acd4745fa5a455cec0a6939213fd2657d  $asset" | sha256sum -c -
+tar -xzf "$asset" badger-linux-amd64
+echo 'ad2667263393fa7d5cb112e795a1c32daf146ebd1ec770d33089768db3f10ced  badger-linux-amd64' | sha256sum -c -
+echo 'b8ee87e06f98101561914ce4dc2654d0ac6aa7b7d158f3a26200e8f0dc8d3f50  defradb_1.2.0_linux_x86_64' | sha256sum -c -
+chmod +x defradb_1.2.0_linux_x86_64
+d="$port/ports/defradb/tests/upstream"
+cp "$d/http_replication.py" .
+sed -e "/^ *flags = /s/'--no-keyring', //" \
+    -e '/^    def postings(stage,/a\        import shutil; shutil.copytree(store / "data", output / stage)' \
+    "$d/indexed_reopen_stock.py" > capture.py
+echo '90b22e8194cd59764faa6fa820620f4962611f457ba2e31adeb31f0790e3543f  capture.py' | sha256sum -c -
+rc=0
+python3 capture.py "$work/defradb_1.2.0_linux_x86_64" --engine go \
+  --source-revision e152b5cab59d80c3e199a38de8231ff64cc35b2a --source-state modified \
+  --build-flag=-tags=explorer,telemetry --output "$work/current" || rc=$?
+test "$rc" -eq 2
+python3 "$vive/experiments/defra_current_postings.py" "$work/badger-linux-amd64" "$work/current" > current.json
+cmp current.json "$vive/docs/vive/results/defradb-current-postings-20261211.json"
+```
+
+The capture removes only the unsupported *client* flag and copies closed
+`data` directories at the two existing observer boundaries. The verifier
+enumerates the latest visible keys of each copy in read-only mode. It checks
+the sole `Entries.by_label` catalog entry against the persisted schema, then
+enumerates **every** visible key under the collection-1/index-1 prefix. Only
+epoch 1 occurred. The [index key](https://github.com/sourcenetwork/defradb/blob/e152b5cab59d80c3e199a38de8231ff64cc35b2a/internal/keys/datastore_index.go)
+contains collection, index, epoch, encoded label and document short ID, in that
+order. The [ID mapping](https://github.com/sourcenetwork/defradb/blob/e152b5cab59d80c3e199a38de8231ff64cc35b2a/internal/keys/systemstore_doc_id.go)
+`s/d/s/<short>` supplies the literal ID; `s/d/p/<literal>` must return the
+exact [DocRef bytes](https://github.com/sourcenetwork/defradb/blob/e152b5cab59d80c3e199a38de8231ff64cc35b2a/internal/keys/systemstore_doc_ref.go)
+for that same collection and short ID. The separate `s/d/r/<short>/<literal>`
+alias key must also contain that literal ID. The final comparison uses the
+logical roles from this run, not IDs copied from the expected receipt.
+
+In negative controls on the second snapshot, swapping the expected document
+roles, hiding the `other` posting, or adding the old `before` posting from the
+first snapshot each failed the set comparison. Substituting the original
+document's reverse DocRef for the inserted one's failed the DocRef check.
+These controls changed verifier inputs in memory, not the Badger stores.
 
 ## Feature-equivalence manifest
 

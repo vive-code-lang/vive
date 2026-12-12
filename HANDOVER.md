@@ -68,7 +68,7 @@ draft or review in isolation. No shared Git hold applies.
 | Persistent LSP | The publication-only patch sent one report instead of nine. No latency adoption. | **VERIFIED**: [192 timed updates and matched controls](benchmarks/results/2026-12-12-editor-publication/README.md). |
 | Scalar repair | The length-matched control and arithmetic example each solved the same five of eight tasks. | **VERIFIED**: [22 graded and metered attempts](docs/research/math-corpus-coverage/experiments.md#compare-equal-length-executed-examples-on-new-tasks); not the #76 cohort. |
 | Mutable traversal | The private bridge's exact-index control detected the wrong visitor argument even when all final bytes matched. | **VERIFIED** saved receipt: [14 Reference observations and 49,180 visits](surface/tests/libraries/scoped-traversal-bridge/README.md#index-observation-for-the-public-plan-selector); historical prebuilt tools, not public admission. |
-| Stock database controls | Go v1.0.0-rc1 and Rust v0.20.0 both observed the two active posting sets. Current Go v1.2.0 passed the logical history and indexed work in the first stock comparison, but not physical identity. | **VERIFIED**: [seven cases and a repeat of both compatibility commands](docs/vive/10-defradb-parity.md#release-pair-for-the-owners-to-decide). Stock release bytes, not a clean-source build or a parity decision. |
+| Stock database controls | Go v1.0.0-rc1 and Rust v0.20.0 both observed the two active posting sets. Current Go v1.2.0 passed logical reopen and indexed work; a separate reader verified the physical sets and both directions of the ID mapping. | **VERIFIED**: [compatibility receipts](docs/vive/10-defradb-parity.md#release-pair-for-the-owners-to-decide) and [current-release byte reader](docs/vive/10-defradb-parity.md#check-v120-postings-without-interpreting-lossy-log-output). The original current runner still exited 2; no clean-build or full parity claim. |
 | Build capacity | In this replay Linux had 711 GiB free and Windows about 9 GiB. | **VERIFIED** with `df -h / /mnt/c`. Recheck before building; retain the disk reserve. |
 
 Expect a clean implementation worktree after publication. The earlier
@@ -190,9 +190,9 @@ the bounded classifier is not a termination or native refinement theorem.
    leads whether to adopt the [measured Go rc1/Rust v0.20.0 release pair](docs/vive/10-defradb-parity.md#release-pair-for-the-owners-to-decide)
    or require clean builds, and who will maintain the corpus and posting
    observer. Do not rerun the successful compatibility lane to answer an
-   ownership question. Current Go requires a byte-preserving short-ID
-   observer on both closed store copies. Keep the application acceptance
-   decision and FFmpeg qualification separate.
+   ownership question. The v1.2.0 byte reader now checks both closed store
+   copies; decide whether the port's corpus maintainer will own it. Keep
+   the application acceptance decision and FFmpeg qualification separate.
 
 The [paired specification closeout](docs/surface-core-plan.md#4-close-the-paired-specification)
 records reader parity, deliberate source review, current-tool evidence and
