@@ -24,6 +24,11 @@ passes those cases for both inline and shared calls with an explicit opt-in.
 It leaves the shipping grammar and package pipeline unchanged. Before
 promoting it, qualify a real caller that benefits from this narrow visitor
 and review the paired specs. No evidence here admits fallible visitors.
+The [descending-key measurements](../benchmarks/results/2026-12-12-descending-keys/README.md)
+rule out one fresh worker per field on the four measured populations. Keep
+the byte complement serial. Only the whole-corpus ordered batch approached
+a useful split; measure actual bulk index creation and verify identical
+ordered postings before adopting a batch policy. This is not a syntax gate.
 
 ## When the change crosses layers
 

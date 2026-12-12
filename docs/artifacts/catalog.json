@@ -1,4 +1,14 @@
 {
+  "descending-keys": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "descending-keys-20261212.tar.gz",
+      "source_revision": "7bf3b316c531769e720af82cf500624c47ff82ff",
+      "directory": "benchmarks/results/2026-12-12-descending-keys",
+      "bytes": 51163,
+      "tracked_members": ["LICENSE", "NOTICE"]
+    }
+  ],
   "scalar-guidance-results": [
     {
       "tag": "evidence-2026-11-05",

@@ -339,6 +339,7 @@ python3 -B "$t/descending.py" --rust-source "$DEFRADB_RS_GIT" \
   --candidate "$c/.lake/build/bin/surfaceCompiler"
 ```
 
-This is a semantic counterexample, not a performance result. Do not promote
-the literal selector for this caller. Compare a serial complement against
-the stock loop on real key sizes before proposing any parallel syntax.
+The [size and scheduling study](../../../../benchmarks/results/2026-12-12-descending-keys/README.md)
+ran the serial complement and a real split on complete string-index
+populations. Keep one field serial. Parallel bulk index creation is a
+separate question; this caller does not justify promoting the selector.
