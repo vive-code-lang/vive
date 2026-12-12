@@ -451,6 +451,23 @@ The proof uses the actual admitted instructions and all seven slots.
 This receipt does not cover a complete shared branch, failing or
 consuming calls, effects, or correctness of native code generation.
 
+**Shared branch extension.** On compiler base `5fd3d4ef15`, the same
+receiver exited 0 for five generated shapes: three complete inline and two
+complete shared frames. Each reachable return now supplies evidence for
+both retained inputs and its actual result slot. The branch combines that
+evidence using the same unsigned comparison as the checked Reference step.
+For `compare_branch`, the wrapper restores `[a,b,r,a,b,a,b]` and the original
+memory, with `r = 17` if signed `a > b` and `29` otherwise.
+
+The run matched 177 Surface, 295 Core Reference and 590 native observations,
+including signed extrema and equality. Six positive whole-slot observations
+and four retained-input mutants exercised the shared cases. Two mutants
+corrupted different inputs on opposite branch exits; the public result was
+right on both paths. The affected slot was wrong only on the activated path.
+All ten earlier wrong-result mutants and both join controls still passed
+their expectations. All four axiom reports contained only `propext`,
+`Classical.choice` and `Quot.sound`. Native observations are not a native proof.
+
 ## Preview a scalar Surface return without executable holes
 
 The [read-only preview](../../../surface/tools/typed_draft.py) binds one

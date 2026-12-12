@@ -23,6 +23,7 @@ PAIRS = list(itertools.product(range(-3, 4), repeat=2)) + [
     (MINIMUM, MINIMUM + 1), (MAXIMUM, MAXIMUM - 1),
 ]
 RESULTS = {'value': (1, 0), 'branch': (17, 29), 'join': (17, 29)}
+SHARED_WORKER_REFUSAL = 'shared signed worker does not preserve the retained formals and expected result'
 
 
 def signed_cases(kind):
@@ -100,12 +101,12 @@ def certify(lean, wrapper, env, ir, entry, kind, mode, *, reject_prefix=None):
         assert result.returncode == 0 and lines[-1] == f'certified {entry} {mode}', (
             ir, result.returncode, result.stdout, result.stderr)
         assert full == (mode == 'inline'), result.stdout
-        assert shared == (mode == 'shared' and kind == 'value'), result.stdout
+        assert shared == (mode == 'shared'), result.stdout
     return full, shared
 
 
-def observe_slots(lean, wrapper, env, ir, a, b):
-    result = subprocess.run([lean, '--run', '--', wrapper, 'observe-shared-slots', ir, 'compare_value',
+def observe_slots(lean, wrapper, env, ir, entry, a, b):
+    result = subprocess.run([lean, '--run', '--', wrapper, 'observe-shared-slots', ir, entry,
                              str(a & MAX), str(b & MAX)], cwd=CORE, env=env, text=True,
                             capture_output=True, timeout=30)
     assert result.returncode == 0, (result.stdout, result.stderr)
@@ -157,14 +158,14 @@ def overwrite_restored_output(text):
     return wrapper + end + worker
 
 
-def change_worker_exit(text, replacement, *, mutable_formal=None):
+def change_worker_exit(text, replacement, *, mutable_formal=None, output_operand='_s2'):
     wrapper, end, worker = text.partition('\nend\n')
     assert end and worker.startswith('private proc '), text
     if mutable_formal:
         # A val formal writes its private copy, not the passed physical slot.
         worker, count = re.subn(rf'(?m)^(private proc [^\n]*)\bval ({mutable_formal}:word\b)', r'\1\2', worker)
         assert count == 1, text
-    worker, count = re.subn(r'(?m)^([ \t]*)set v0 _s2$', replacement, worker)
+    worker, count = re.subn(rf'(?m)^([ \t]*)set v0 {re.escape(output_operand)}$', replacement, worker)
     assert count == 1, text
     return wrapper + end + worker
 
@@ -187,12 +188,14 @@ def controls(lean, certify_export, work, exports):
         ir = work / (name + '.vive')
         ir.write_text(mutate(exports[kind, mode].read_text()))
         prefix = 'signed predicate mismatch:' + (' inline Reference projection' if mode == 'inline' else '')
-        if name == 'swapped-actuals':
+        if name in ('swapped-actuals', 'swapped-branch-actuals'):
             prefix = 'shared frame requires ordered copied inputs'
         elif name == 'overwrite-restored-output':
             prefix = 'shared wrapper must return directly from the restored output'
         elif name == 'wrong-worker-result':
-            prefix = 'shared signed worker does not preserve the retained formals and expected result'
+            prefix = SHARED_WORKER_REFUSAL
+        elif name == 'swapped-destinations':
+            prefix = SHARED_WORKER_REFUSAL + ': wrong result'
         certify_export(ir, entry, kind, mode, reject_prefix=prefix)
         want = RESULTS[kind][int(a <= b)]
         assert bad != want, name
@@ -204,17 +207,45 @@ def controls(lean, certify_export, work, exports):
 def controls_retained(certify_export, observe, work, original):
     pairs = [(0, 0), (2, -1), (MINIMUM, MAXIMUM)]
     for a, b in pairs:
-        assert observe(original, a, b) == [a & MAX, b & MAX, int(a > b), a & MAX, b & MAX, a & MAX, b & MAX]
+        assert observe(original, 'compare_value', a, b) == [
+            a & MAX, b & MAX, int(a > b), a & MAX, b & MAX, a & MAX, b & MAX]
     for formal, other, want in [('v1', 'v2', [2, 1, 1, 1, 1, 2, 1]), ('v2', 'v1', [2, 1, 1, 2, 2, 2, 1])]:
         altered = work / f'clobbered-worker-{formal}.vive'
         altered.write_text(change_worker_exit(original.read_text(), rf'\1set v0 _s2\n\1set {formal} {other}',
                                              mutable_formal=formal))
         certify_export(altered, 'compare_value', 'value', 'shared',
-                       reject_prefix='shared signed worker does not preserve the retained formals and expected result')
+                       reject_prefix=SHARED_WORKER_REFUSAL)
         # The ordinary result and unrelated caller inputs stay correct. Only a
         # restored copy changes, so output-only tests cannot detect either mutant.
-        assert observe(altered, 2, 1) == want
+        assert observe(altered, 'compare_value', 2, 1) == want
     return len(pairs)
+
+
+def controls_branch_retained(certify_export, observe, work, original):
+    entry = 'compare_branch'
+    # Distinct words on both paths expose a wrong copy even on the false edge;
+    # equality also guards the strict comparison independently.
+    cases = [(MAXIMUM, MINIMUM, 17), (MINIMUM, MAXIMUM, 29), (MAXIMUM, MAXIMUM, 29)]
+    def frame(a, b, result):
+        return [a & MAX, b & MAX, result, a & MAX, b & MAX, a & MAX, b & MAX]
+    for a, b, result in cases:
+        assert observe(original, entry, a, b) == frame(a, b, result)
+
+    source = original.read_text()
+    for exit_word, formal, other, slot in [(17, 'v1', 'v2', 3), (29, 'v2', 'v1', 4)]:
+        altered = work / f'clobbered-branch-{exit_word}-{formal}.vive'
+        altered.write_text(change_worker_exit(source, rf'\g<0>\n\1set {formal} {other}',
+                                              mutable_formal=formal, output_operand=str(exit_word)))
+        # Successful Reference execution proves admission. The public result is
+        # unchanged on both paths; only the selected exit corrupts one passed slot.
+        for a, b, result in cases[:2]:
+            want = frame(a, b, result)
+            if result == exit_word:
+                want[slot] = (b if slot == 3 else a) & MAX
+            assert observe(altered, entry, a, b) == want, (altered, a, b, want)
+        certify_export(altered, entry, 'branch', 'shared',
+                       reject_prefix=SHARED_WORKER_REFUSAL + ': retained input changed')
+    return len(cases)
 
 
 def controls_join(lean, certify_export, work):
@@ -258,12 +289,13 @@ def verify(lean, work):
     mutants = controls(lean, certify_export, work, exports)
     shape_rows = controls_join(lean, certify_export, work)
     shared_rows = controls_retained(certify_export, observe, work, exports['value', 'shared'])
+    shared_rows += controls_branch_retained(certify_export, observe, work, exports['branch', 'shared'])
     print(axioms_report)
     print(f'Signed predicate: {source_rows} Surface-driver, {reference_rows} checked Core Reference, '
           f'{native_rows} native; {len(exports)} certified shapes, {inline_frames} complete inline frames, '
-          f'{shared_frames} complete shared frame; '
+          f'{shared_frames} complete shared frames; '
           f'{mutants} wrong-result mutants; two-way join fence ({shape_rows} observations); '
-          f'{shared_rows} full-slot positives and two retained-input mutants')
+          f'{shared_rows} full-slot positives and four retained-input mutants (two branch-specific)')
 
 
 if __name__ == '__main__':

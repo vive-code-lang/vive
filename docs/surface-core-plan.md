@@ -404,8 +404,9 @@ result restoration, direct return, both retained arguments, all four
 unpassed caller slots, and unchanged memory. The seven-slot result includes
 two private value copies absent from emitted Core text. Independent controls
 distinguish a correct output with one corrupted copy from a correct full
-frame. The shared branch retains only the local site theorem. Consumed inputs,
-refusals, effects, and native correctness are outside this receipt.
+frame. The shared branch now proves both exits of the generated worker,
+including preservation of both passed inputs. Consumed inputs, refusals,
+effects and native correctness remain outside the theorem.
 
 The [bounded anticipation classifier](../core/tests/integration/loop_plans/ValidateMotion.lean)
 separates a terminal bypass, a source-avoiding cycle, a call without a

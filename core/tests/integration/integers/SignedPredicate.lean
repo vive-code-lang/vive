@@ -240,11 +240,26 @@ private def resolved (s : Slots) (x : Arg) : Result {w // arg s x = .ok w} :=
   | .ok w => .ok ⟨w,rfl⟩
   | .error msg => .error msg
 
+private def wordValue (w : UInt64) : Option Reference.Value := some (.word w)
+
+private theorem imageFormal (exits : Slots) (i : Nat) (w : Word)
+    (stored : exits[i]? = some (some w)) (a b : UInt64) :
+    (image a b exits)[i]! = wordValue (w.eval a b) := by
+  rw [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?]
+  simp [image, stored, wordValue]
+
+/-- The exact three slots consumed by `restoreArgs`. The result expression
+    may differ across edges; the two retained input values may not. -/
+private structure SharedExit (out : Nat) (exitSlots : UInt64 → UInt64 → Reference.Slots)
+    (expression : Word) : Type where
+  slots : ∀ a b, (exitSlots a b)[0]! = wordValue a ∧ (exitSlots a b)[1]! = wordValue b ∧
+    (exitSlots a b)[out]! = wordValue (expression.eval a b)
+
 open Reference.Machine in
 private structure InlineRun (q : CheckedProc) (out pc fuel : Nat) (s : Slots) where
   expression : Word
   exitSlots : UInt64 → UInt64 → Reference.Slots
-  straightExit : Option {exits : Slots // ∀ a b, exitSlots a b = image a b exits}
+  sharedExit : Option (SharedExit out exitSlots expression)
   straightReads : Option (List (Nat × Word))
   joined : Bool
   run : ∀ p policy mem a b, exec p policy fuel ⟨q, pc, image a b s⟩ [] mem =
@@ -256,7 +271,7 @@ private def InlineRun.prepend (tail : InlineRun q out to fuel updated)
     (step : ∀ p policy mem a b, advance p policy ⟨q, pc, image a b s⟩ [] mem =
       .ok (.next ⟨q, to, image a b updated⟩ [] mem)) :
     InlineRun q out pc (fuel+1) s :=
-  ⟨tail.expression, tail.exitSlots, tail.straightExit, tail.straightReads, tail.joined,
+  ⟨tail.expression, tail.exitSlots, tail.sharedExit, tail.straightReads, tail.joined,
     fun p policy mem a b => by simp [exec, step, bind, Except.bind, tail.run], tail.readOutput⟩
 
 open Reference.Machine in
@@ -273,8 +288,15 @@ private def projectInline (q : CheckedProc) (out pc fuel : Nat) (seen : List Nat
     let some located := q.code[pc]?.attach | throw "inline proof reached a missing instruction"
     match located with
     | ⟨.ret true, found⟩ =>
-      let ⟨w, read⟩ ← resolved s (.reg out)
-      return ⟨w, fun a b => image a b s, some ⟨s, fun _ _ => rfl⟩, some [], false, fun _ _ _ _ _ => by
+      let some ⟨some w, stored⟩ := s[out]?.attach | throw s!"unbound projected slot {out}"
+      have atOut := Option.mem_def.mp stored
+      have read : arg s (.reg out) = .ok w := by simp [arg, slot, atOut]
+      let sharedExit : Option (SharedExit out (fun a b => image a b s) w) :=
+        if h : s[0]? = some (some Word.a) ∧ s[1]? = some (some Word.b) then
+          some ⟨fun a b => ⟨imageFormal s 0 .a h.1 a b, imageFormal s 1 .b h.2 a b,
+            imageFormal s out w atOut a b⟩⟩
+        else none
+      return ⟨w, fun a b => image a b s, sharedExit, some [], false, fun _ _ _ _ _ => by
         simp [exec, advance, Option.mem_def.mp found, bind, Except.bind, pure, Except.pure],
         imageRead read⟩
     | ⟨.jump to, found⟩ =>
@@ -327,7 +349,14 @@ private def projectInline (q : CheckedProc) (out pc fuel : Nat) (seen : List Nat
         | some ts, some fs => yes != no && ts.any fun (site, w) =>
             fs.any fun (other, v) => site == other && w != v
         | _, _ => false
-      return ⟨.choose u v t.expression f.expression, exits, none, none, joined,
+      let sharedExit : Option (SharedExit out exits (.choose u v t.expression f.expression)) :=
+        match t.sharedExit, f.sharedExit with
+        | some et, some ef => some ⟨fun a b => by
+            by_cases take : Cmp.eval .lt (u.eval a b) (v.eval a b) = true
+            · simpa only [exits, Word.eval, if_pos take] using et.slots a b
+            · simpa only [exits, Word.eval, if_neg take] using ef.slots a b⟩
+        | _, _ => none
+      return ⟨.choose u v t.expression f.expression, exits, sharedExit, none, joined,
         fun p policy mem a b => by
           by_cases take : Cmp.eval .lt (u.eval a b) (v.eval a b) = true <;>
             simp [exits, exec, advance, Option.mem_def.mp found, Reference.runOp, imageRead reads a b,
@@ -378,8 +407,6 @@ private def certifyInline (proc : CheckedProc) (out aIdx bIdx : Nat) (yes no : U
 
 #print axioms certifyInline
 
-private def wordValue (w : UInt64) : Option Reference.Value := some (.word w)
-
 private def sharedInputs (a b : UInt64) : Reference.Slots := #[wordValue a, wordValue b, none]
 
 private def sharedBefore (a b : UInt64) : Reference.Slots :=
@@ -397,12 +424,6 @@ private theorem sharedRestore (returned : Reference.Slots) (a b result : UInt64)
   simp only [Reference.restoreArgs, List.zipIdx_cons, List.zipIdx_nil, List.foldl_cons,
     List.foldl_nil, Nat.reduceAdd, first, second, output]
   rfl
-
-private theorem imageFormal (exits : Slots) (i : Nat) (w : Word)
-    (stored : exits[i]? = some (some w)) (a b : UInt64) :
-    (image a b exits)[i]! = wordValue (w.eval a b) := by
-  rw [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?]
-  simp [image, stored, wordValue]
 
 open Reference Reference.Machine in
 private theorem nextExec (program : Checked) (policy : RunPolicy) (fuel : Nat)
@@ -490,22 +511,23 @@ private theorem sharedResume (program : Checked) (policy : RunPolicy) (caller ca
 open Reference Reference.Machine in
 private structure SharedCertificate (program : Checked) where
   caller : CheckedProc
+  yes : UInt64
+  no : UInt64
   complete : ∀ policy mem a b,
     exec program policy 70 (frame caller (sharedInputs a b)) [] mem =
-      .ok (.returned true (sharedAfter a b (if signedWord b < signedWord a then 1 else 0)), mem)
+      .ok (.returned true (sharedAfter a b (if signedWord b < signedWord a then yes else no)), mem)
 
 open Reference Reference.Machine in
 /-- Qualify the one generated wrapper. Checked admission creates two private
     value copies in addition to the call's named actuals. The result is
     restored into the vacant actual; `sharedAfter` fixes all seven slots. -/
-private def certifyShared (program : Checked) (caller : CheckedProc) :
+private def certifyShared (program : Checked) (caller : CheckedProc) (yes no : UInt64) :
     Result (SharedCertificate program) := do
   if vacant : Reference.VacantLocals caller 4 then
-    let expected := specification 1 0
     let lookup (pc : Nat) : Option Instr := caller.code[pc]?
     match call : lookup 4, saveFirst : lookup 0, saveSecond : lookup 1,
         first : lookup 2, second : lookup 3, stop : lookup 5 with
-    | some (.step (.call name [] [3,4,2] []) 5 no),
+    | some (.step (.call name [] [3,4,2] []) 5 _),
         some (.step (.set 5 (.reg 0)) 1 _), some (.step (.set 6 (.reg 1)) 2 _),
         some (.step (.set 3 (.reg 0)) 3 _), some (.step (.set 4 (.reg 1)) 4 _),
         some (.ret true) => do
@@ -517,12 +539,11 @@ private def certifyShared (program : Checked) (caller : CheckedProc) :
             let count := callee.decl.locals.length
             let inputs : Slots := #[some .a, some .b, none]
             let run ← projectInline callee 2 0 64 [] (inputs ++ Array.replicate count none)
-            let some ⟨exits, exactExits⟩ := run.straightExit
-              | throw "shared scalar worker must have one straight return"
-            if formals : exits[0]? = some (some .a) ∧ exits[1]? = some (some .b) ∧
-                exits[2]? = some (some expected) then
-              return ⟨caller, fun policy mem a b => by
-                let result := if signedWord b < signedWord a then (1 : UInt64) else 0
+            if h : run.expression = specification yes no then
+              let some preserved := run.sharedExit
+                | throw "shared signed worker does not preserve the retained formals and expected result: retained input changed"
+              return ⟨caller, yes, no, fun policy mem a b => by
+                let result := if signedWord b < signedWord a then yes else no
                 have entry : frame callee (sharedInputs a b) =
                     ⟨callee, 0, image a b (inputs ++ Array.replicate count none)⟩ := by
                   have empty : Reference.VacantLocals callee count := ⟨rfl, vacantWorker⟩
@@ -534,16 +555,13 @@ private def certifyShared (program : Checked) (caller : CheckedProc) :
                   exact run.run program policy mem a b
                 have restored : restoreArgs (moveArgs (sharedBefore a b) [3,4,2]) [3,4,2]
                     (run.exitSlots a b) = sharedAfter a b result := by
-                  rw [exactExits]
-                  apply sharedRestore
-                  · exact imageFormal exits 0 .a formals.1 a b
-                  · exact imageFormal exits 1 .b formals.2.1 a b
-                  · rw [imageFormal exits 2 expected formals.2.2 a b,
-                      certifiedProjection expected 1 0 rfl a b]
+                  obtain ⟨left, right, output⟩ := preserved.slots a b
+                  exact sharedRestore _ a b result left right (by
+                    simpa only [certifiedProjection run.expression yes no h a b] using output)
                 exact (sharedPrelude program policy caller mem a b vacant saveFirst saveSecond first second).trans
                   (sharedResume program policy caller callee a b result mem _ call stop resolved ordinary
                     worked restored)⟩
-            else throw "shared signed worker does not preserve the retained formals and expected result"
+            else throw "shared signed worker does not preserve the retained formals and expected result: wrong result"
           else throw "shared worker proof requires vacant locals"
         else throw "shared worker proof excludes native leaves"
     | some (.step (.call _ [] [3,4,2] []) 5 _), _, _, _, _, some (.ret true) =>
@@ -561,17 +579,17 @@ private def accept (program : Checked) (entry kind mode : String) :
   let out ← wordFrame proc
   let inputs := proc.decl.args.zipIdx.filter (·.1.live)
   let [(_,a),(_,b)] := inputs | throw "expected two ordered word inputs"
-  let shared ← if mode == "shared" && kind == "value" then do
-      unless a == 0 && b == 1 && out == 2 do throw "shared wrapper uses a different formal order"
-      pure (some (← certifyShared program proc))
-    else pure none
-  let initial := (Array.replicate proc.decl.slots.length none).set! a (some Word.a) |>.set! b (some Word.b)
-  let frame ← project program proc out 0 64 initial
   let expected ← match kind with
     | "value" => pure ((1 : UInt64),(0 : UInt64))
     | "branch" | "join" => pure ((17 : UInt64),(29 : UInt64))
     | _ => throw "expected value, branch or join"
   let (yes,no) := expected
+  let shared ← if mode == "shared" && (kind == "value" || kind == "branch") then do
+      unless a == 0 && b == 1 && out == 2 do throw "shared wrapper uses a different formal order"
+      pure (some (← certifyShared program proc yes no))
+    else pure none
+  let initial := (Array.replicate proc.decl.slots.length none).set! a (some Word.a) |>.set! b (some Word.b)
+  let frame ← project program proc out 0 64 initial
   let [site] := frame.sites | throw "expected one witnessed predicate site"
   unless site.isBranch == (kind != "value") do
     throw "expected the selected value/branch lowering route"
