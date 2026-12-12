@@ -83,7 +83,8 @@ private def execute (graph : ModuleGraph) : IO Json := do
     throw (IO.userError "expected a nullary numeric result")
   let input ← IO.ofExcept <| p.exportInput "run" (some (← IO.currentDir))
   let prod ← IO.ofExcept <| Export.bindWords input #[]
-  Driver.runCore prod p.checked.types fn.result
+  let checked ← Driver.checkExecutableProduct prod {}
+  IO.ofExcept (Driver.runCore checked p.checked.types fn.result)
 
 private def revalidate (names : Resolve.Names) (scope : Resolve.Scope) (site : Token) (dep : Dependency)
     (old : Option Receipt) : Bool × Receipt :=
