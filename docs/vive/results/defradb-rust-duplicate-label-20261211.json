@@ -1,0 +1,165 @@
+{
+  "profile": "rust-v0.20.0-two-live-documents-one-indexed-label",
+  "status": "observed",
+  "engine_revision": "27342659b06960e3a3f86c2c8117aa86755e0198",
+  "engine_sha256": "c86682aa7c65bfca1759279159d24717264f479d187d56574a01a1c2b4b0ac99",
+  "source_state": "unknown",
+  "build_flags": "unknown",
+  "corpus_revision": "878c07f2efde6d79c19943f4041d1a754576fda6",
+  "observer_sha256": "cd4ecd473efcfe5cc6164916df2403ab1a0bfbe501998bd2fd6ade54f1235f4e",
+  "server_exits": [
+    {
+      "stage": "create",
+      "signal": "SIGTERM",
+      "exit": 0,
+      "forced": false
+    },
+    {
+      "stage": "update",
+      "signal": "SIGTERM",
+      "exit": 0,
+      "forced": false
+    },
+    {
+      "stage": "verify",
+      "signal": "SIGTERM",
+      "exit": 0,
+      "forced": false
+    }
+  ],
+  "index_fetches": {
+    "pre-index": 0,
+    "both-indexed": 2,
+    "first-reopen": 2,
+    "second-reopen-shared": 1,
+    "second-reopen-after": 1
+  },
+  "sole_index": {
+    "name": "by_label",
+    "collection": "Entries",
+    "fields": [
+      {
+        "name": "label",
+        "direction": "ASC"
+      }
+    ],
+    "unique": false,
+    "kind": {
+      "Kind": 0,
+      "KindDescription": {
+        "Unique": false
+      }
+    }
+  },
+  "reads": {
+    "pre-index": [
+      {
+        "_docID": "bae-d5d80e2a-d27d-5971-8297-35e5dd29b3f6",
+        "label": "shared",
+        "seq": 1
+      }
+    ],
+    "both-indexed": [
+      {
+        "_docID": "bae-d5d80e2a-d27d-5971-8297-35e5dd29b3f6",
+        "label": "shared",
+        "seq": 1
+      },
+      {
+        "_docID": "bae-0d3f58e6-7c4f-5716-9863-37d3ecfec855",
+        "label": "shared",
+        "seq": 2
+      }
+    ],
+    "first-reopen": [
+      {
+        "_docID": "bae-d5d80e2a-d27d-5971-8297-35e5dd29b3f6",
+        "label": "shared",
+        "seq": 1
+      },
+      {
+        "_docID": "bae-0d3f58e6-7c4f-5716-9863-37d3ecfec855",
+        "label": "shared",
+        "seq": 2
+      }
+    ],
+    "second-reopen-shared": [
+      {
+        "_docID": "bae-0d3f58e6-7c4f-5716-9863-37d3ecfec855",
+        "label": "shared",
+        "seq": 2
+      }
+    ],
+    "second-reopen-after": [
+      {
+        "_docID": "bae-d5d80e2a-d27d-5971-8297-35e5dd29b3f6",
+        "label": "after",
+        "seq": 1
+      }
+    ],
+    "second-reopen-ordered": [
+      {
+        "_docID": "bae-d5d80e2a-d27d-5971-8297-35e5dd29b3f6",
+        "label": "after",
+        "seq": 1
+      },
+      {
+        "_docID": "bae-0d3f58e6-7c4f-5716-9863-37d3ecfec855",
+        "label": "shared",
+        "seq": 2
+      }
+    ]
+  },
+  "physical_scope": "visible rendered Regolith collection-1/index-1 keys and reverse document keys",
+  "closed_store_observations": {
+    "first-stop": {
+      "dump_exit": 0,
+      "active": [
+        {
+          "label": "shared",
+          "id": "bae-d5d80e2a-d27d-5971-8297-35e5dd29b3f6"
+        },
+        {
+          "label": "shared",
+          "id": "bae-0d3f58e6-7c4f-5716-9863-37d3ecfec855"
+        }
+      ],
+      "posting_lines": [
+        "[Datastore] d/\u0001/\u0001/\u0006shared\u0000\u0001/\u0001 (0 bytes)",
+        "[Datastore] d/\u0001/\u0001/\u0006shared\u0000\u0001/\u0002 (0 bytes)"
+      ],
+      "reverse_mapping_lines": [
+        "[Systemstore] s/d/r/\u0001/bae-d5d80e2a-d27d-5971-8297-35e5dd29b3f6 (40 bytes)",
+        "[Systemstore] s/d/r/\u0002/bae-0d3f58e6-7c4f-5716-9863-37d3ecfec855 (40 bytes)"
+      ]
+    },
+    "second-stop": {
+      "dump_exit": 0,
+      "active": [
+        {
+          "label": "after",
+          "id": "bae-d5d80e2a-d27d-5971-8297-35e5dd29b3f6"
+        },
+        {
+          "label": "shared",
+          "id": "bae-0d3f58e6-7c4f-5716-9863-37d3ecfec855"
+        }
+      ],
+      "posting_lines": [
+        "[Datastore] d/\u0001/\u0001/\u0006after\u0000\u0001/\u0001 (0 bytes)",
+        "[Datastore] d/\u0001/\u0001/\u0006shared\u0000\u0001/\u0002 (0 bytes)"
+      ],
+      "reverse_mapping_lines": [
+        "[Systemstore] s/d/r/\u0001/bae-d5d80e2a-d27d-5971-8297-35e5dd29b3f6 (40 bytes)",
+        "[Systemstore] s/d/r/\u0002/bae-0d3f58e6-7c4f-5716-9863-37d3ecfec855 (40 bytes)"
+      ]
+    }
+  },
+  "rejected_in_memory_controls": [
+    "lost-original-shared-key",
+    "duplicated-sibling-instead-of-original",
+    "extra-copy-of-sibling-key",
+    "stale-original-shared-key",
+    "crossed-final-reverse-mapping"
+  ]
+}

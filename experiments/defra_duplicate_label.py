@@ -10,30 +10,14 @@ prints the checked receipt to stdout only on success.
 """
 import argparse
 from functools import cache
-from hashlib import file_digest
 import json
 from pathlib import Path
 from shutil import copytree
-import sys
 from types import SimpleNamespace
 
 from defra_current_postings import ENGINE, INDEX, READER, REVISION, Snapshot, postings, require
 
-CORPUS = '878c07f2efde6d79c19943f4041d1a754576fda6'
-CORPUS_FILES = {
-    'indexed_reopen_stock.py': '725bce04726875dccc8844a8630f1be6463ae92e83fe69115bf4b1362a96bfd5',
-    'http_replication.py': 'c0b69cb9e5ed7c92603cda253262dd4bd3253b5c16312128de0fcb36e940875e',
-}
-FIELDS = '_docID seq label'
-
-
-def verified(path, digest):
-    with path.open('rb') as stream:
-        require(file_digest(stream, 'sha256').hexdigest() == digest, f'wrong digest: {path}')
-
-
-def pairs(rows):
-    return [(r['label'], r['_docID']) for r in rows]
+from defra_duplicate_history import CORPUS, history, pairs, verified
 
 
 def physical(reader, out, collection, initial, final):
@@ -77,84 +61,27 @@ def physical(reader, out, collection, initial, final):
 def run(engine, reader, corpus, out):
     verified(engine, ENGINE)
     verified(reader, READER)
-    for name, digest in CORPUS_FILES.items():
-        verified(corpus / name, digest)
-    sys.path.insert(0, str(corpus))
-    from indexed_reopen_stock import execution_fetches, request, server
-
-    out.mkdir()
-    store = out / 'store'
-    store.mkdir()
-    processes, fetches, reads = [], {}, {}
-
-    def lifetime(stage):
-        return server(engine, 'go', store, out, processes, stage)
-
-    def call(route, body=None, *, method='POST'):
-        response = request(endpoint, route, body, method=method)
-        with (out / 'http.jsonl').open('a') as log:
-            print(json.dumps(dict(method=method, route=route, request=body, response=response)), file=log)
-        return response
-
-    def query(text, field):
-        body = call('graphql', {'query': text})
-        require(not body.get('errors') and isinstance(body['data'][field], list), f'bad response: {body}')
-        return body['data'][field]
-
-    def insert(seq):
-        label = 'shared'
-        row, = query('mutation { add_Entries(input:{seq:%d,label:"shared"}) { %s } }' % (seq, FIELDS), 'add_Entries')
-        require(row == dict(_docID=row['_docID'], seq=seq, label=label) and row['_docID'], 'bad inserted row')
-        return row
-
-    def lookup(stage, label, expected, *, indexed=True):
-        text = '{ Entries(filter:{label:{_eq:%s}}) { %s } }' % (json.dumps(label), FIELDS)
-        # Equality has no contractual order. Preserve multiplicity; check ordering separately below.
-        rows = sorted(query(text, 'Entries'), key=lambda r: r['seq'])
-        require(rows == expected, f'{stage}: wrong rows: {rows}')
-        reads[stage] = rows
-        n = execution_fetches(call('graphql', {'query': 'query @explain(type: execute) ' + text}))
-        require(n == (len(expected) if indexed else 0), f'{stage}: wrong index fetches: {n}')
-        fetches[stage] = n
-
     route = 'collections/Entries/indexes'  # v1.2.0 http/client_collection.go: NewIndex, ListIndexes
-    with lifetime('create') as (endpoint, _):
-        call('collections', 'type Entries { seq: Int label: String }')
-        original = insert(1)
-        lookup('pre-index', 'shared', [original], indexed=False)
+
+    def create_index(call):
         created = call(route, {'Name': 'by_label', 'Ordered': INDEX['KindDescription']})
         require(created == INDEX, 'unexpected created index')
-        sibling = insert(2)
-        require(sibling['_docID'] != original['_docID'], 'inserts reused a document ID')
+
+    def list_index(call):
         catalog, = call(route, method='GET')
         require(catalog['CollectionName'] == 'Entries' and catalog['Description'] == INDEX and
                 catalog['Execution']['Subject'] == '1' and catalog['Execution']['Status'] == 3, 'unexpected index listing')
-        initial = [original, sibling]
-        lookup('both-indexed', 'shared', initial)
-    copytree(store / 'data', out / 'first-stop')
+        return catalog
 
-    with lifetime('update') as (endpoint, _):
-        lookup('first-reopen', 'shared', initial)
-        updated, = query('mutation { update_Entries(docID:%s,input:{label:"after"}) { %s } }' %
-                         (json.dumps(original['_docID']), FIELDS), 'update_Entries')
-        require(updated == {**original, 'label': 'after'}, 'unexpected updated row')
-        final = [updated, sibling]
-    copytree(store / 'data', out / 'second-stop')
-
-    with lifetime('verify') as (endpoint, _):
-        lookup('second-reopen-shared', 'shared', [sibling])
-        lookup('second-reopen-after', 'after', [updated])
-        rows = query('{ Entries(order:{seq:ASC}) { %s } }' % FIELDS, 'Entries')
-        require(rows == final, f'wrong final ordered rows: {rows}')
-        reads['second-reopen-ordered'] = rows
-
+    catalog, exits, fetches, reads = history(
+        'go', engine, corpus, out, create_index=create_index, list_index=list_index,
+        checkpoint=lambda store, dest: copytree(store / 'data', dest))
     collection = catalog['Execution']['CollectionID']
-    active, controls = physical(reader, out, collection.encode(), initial, final)
+    active, controls = physical(reader, out, collection.encode(), reads['first-reopen'], reads['second-reopen-ordered'])
     return dict(profile='go-v1.2.0-two-live-documents-one-indexed-label', status='observed',
                 release_build='linux_x86_64, go1.26.10, -tags=explorer,telemetry, vcs.modified=true',
                 engine_revision=REVISION, engine_sha256=ENGINE, reader_release='v4.9.6', reader_sha256=READER,
-                corpus_revision=CORPUS, server_exits=[{k: p[k] for k in ('stage', 'signal', 'exit', 'forced')}
-                                                    for p in processes],
+                corpus_revision=CORPUS, server_exits=exits,
                 index_fetches=fetches, collection_id=collection, sole_index=INDEX,
                 reads=reads, physical_scope='latest visible collection-1/index-1 keys; epoch 1 only',
                 active_postings=active, rejected_in_memory_controls=controls)
