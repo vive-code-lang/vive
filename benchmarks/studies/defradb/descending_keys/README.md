@@ -23,6 +23,7 @@ between the caller and one fresh scoped child. Test widths 16, 128, 512
 and the entire corpus, including the final partial batch. The serial and
 parallel arms both allocate, fill, consume and drop the ordered output.
 Each seed checks every output against its input's oracle before timing four
-paired blocks of four complete passes. Empty and singleton batches are
-correctness controls, not timed observations. This does not model database
+paired blocks: 64 passes for the whole-corpus batch, four for smaller
+batches. Empty and singleton batches are correctness controls, not timed
+observations. This does not model database
 commit, ordering between transactions, a worker pool, or retries.

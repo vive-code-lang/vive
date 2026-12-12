@@ -68,17 +68,18 @@ fn batches(data: &[Row], width: usize) {
         }
     }
     let expected: usize = data.iter().map(|(_, d)| d.len() + d[4] as usize).sum();
+    let passes = if width == data.len() { 64 } else { 4 };
     for block in 0..4 { for step in 0..2 {
         let arm = (block+step)%2;
         let start = Instant::now();
         let mut sum = 0;
-        for _ in 0..4 { for rows in data.chunks(width) {
+        for _ in 0..passes { for rows in data.chunks(width) {
             let out = black_box(encode_batch(black_box(rows), arm == 1));
             sum += out.iter().map(|d| d.len() + d[4] as usize).sum::<usize>();
         }}
         let elapsed = start.elapsed().as_nanos();
-        assert_eq!(sum, expected*4);
-        println!("{block} {arm} {elapsed} {}", data.len()*4);
+        assert_eq!(sum, expected*passes);
+        println!("{block} {arm} {elapsed} {}", data.len()*passes);
     }}
 }
 fn main() {
