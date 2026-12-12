@@ -131,10 +131,13 @@ also reads three actual Go keys; it is not the database or the independent
 observer. In the [duplicate-label experiment](../experiments/defra_duplicate_label.py)
 the sibling's posting and its mapping survived a change to the original.
 The [paired consumer replay](../surface/tests/algorithms/defradb-posting-key/pairs/README.md)
-now uses those real key bytes, not just two synthetic IDs. Run the same logical
-history on the proposed Rust release, keeping its physical observer and local
-ID scheme independent. The leads must still approve both pins, expected
-behavior, corpus and artifact owners before a parity claim.
+now uses those real Go key bytes, not just two synthetic IDs. The
+[Rust release replay](vive/results/defradb-rust-duplicate-label-20261211.json)
+independently found the same logical roles and multiplicities in Regolith.
+Do not repeat these release histories to decide public syntax. The next
+application decision is whether to adopt the release pins and physical
+observers, and which Vive service will own the indexed-query path. Neither
+these two runs nor the Vive byte consumers are a complete database port.
 Measure deployment size and performance only on matched capabilities.
 
 The [registration structure check](../surface/authoring/acceptance/README.md#before-a-real-cohort)

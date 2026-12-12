@@ -218,6 +218,46 @@ first snapshot each failed the set comparison. Substituting the original
 document's reverse DocRef for the inserted one's failed the DocRef check.
 These controls changed verifier inputs in memory, not the Badger stores.
 
+### Does changing one posting preserve its same-label sibling?
+
+The [same logical history](../../experiments/defra_duplicate_history.py)
+ran on stock [Go v1.2.0](results/defradb-duplicate-label-20261211.json)
+and [Rust v0.20.0](results/defradb-rust-duplicate-label-20261211.json).
+Insert the original, create nonunique `by_label`, then insert the sibling
+with the *same* label. Reopen, update only the original, reopen again.
+Lookups must return the exact document identities, not just a set of labels.
+The separate closed-store readers must find the same logical multiset.
+
+| Observation | Go / Badger | Rust / Regolith |
+| --- | --- | --- |
+| First closed store | `shared -> original`, `shared -> sibling` | Same two roles, checked independently |
+| Second closed store | `after -> original`, `shared -> sibling` | Same two roles, checked independently |
+| Indexed fetches: pre-index, indexed, first reopen, then both final lookups | `0,2,2,1,1` | `0,2,2,1,1` |
+| Clean service shutdowns | 3, exit 0 | 3, exit 0; both offline dumps also exit 0 |
+| Negative controls detected | 6, including a crossed reverse DocRef | 5, including duplicate and crossed mappings |
+
+With the verified releases and pinned port corpus above, use **new** output
+directories. The Go observer reads raw keys; the Rust observer parses
+rendered Regolith lines. Do not give Rust dumps to the Go key decoder.
+
+```sh
+d="$port/ports/defradb/tests/upstream"
+python3 -B experiments/defra_duplicate_label.py "$work/defradb_1.2.0_linux_x86_64" \
+  "$work/badger-linux-amd64" "$d" "$work/go-duplicate" > "$work/go-duplicate.json"
+python3 -B experiments/defra_rust_duplicate_label.py "$work/defra" \
+  "$d" "$work/rust-duplicate" > "$work/rust-duplicate.json"
+```
+
+Both commands exited 0. The [Vive consumers](../../surface/tests/algorithms/defradb-posting-key/pairs/README.md)
+then compared actual Go keys. An authored Surface caller needs only two
+borrowed windows, `std.bytes.equal` and a named result carrying both IDs.
+An independently written direct-Core caller provided the comparison; the
+oracle rejected a length-only comparison and loss of the second ID in
+two mutated callers. This removes the proposed need for a new
+pair-iteration construct **for this consumer**. It does not add a public
+secondary index to the Vive service, establish cross-store compatibility,
+or test crash recovery or retained versions.
+
 ## Feature-equivalence manifest
 
 | Area | Observable contract / fixture family | Required comparison |
