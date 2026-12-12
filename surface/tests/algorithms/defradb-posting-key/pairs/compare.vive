@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+proc posting_pair in left:bytes right:bytes kind?:word left_id?:word right_id?:word ok left right kind left_id right_id err left right
+  locals ltg?:word lend?:word llen?:word ldoc?:word rtg?:word rend?:word rlen?:word rdoc?:word pos:word lbyte:word rbyte:word
+  call surface_export left ltg lend llen ldoc else fault
+  call surface_export right rtg rend rlen rdoc else fault
+  eq ltg 1 else rejected_left
+  eq rtg 1 else rejected_right
+  eq lend rend else different
+  set pos 9
+compare:
+  lt pos lend else same
+  bytes.load lbyte left pos else fault
+  bytes.load rbyte right pos else fault
+  eq lbyte rbyte else different
+  add pos pos 1
+  jump compare
+same:
+  set kind 1
+  set left_id ldoc
+  set right_id rdoc
+  return ok
+different:
+  set kind 2
+  jump no_ids
+rejected_left:
+  set kind 3
+  jump no_ids
+rejected_right:
+  set kind 4
+no_ids:
+  set left_id 0
+  set right_id 0
+  return ok
+fault:
+  return err
+end

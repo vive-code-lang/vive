@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module posting_pair;
+import posting_key as key;
+pub sum Pair { InvalidLeft, InvalidRight, Different, Equal(key.Word,key.Word) }
+
+pub compare(view left:Bytes,view right:Bytes)->Pair {
+    Found(left_end,_,left_id) := key.inspect(left) else { return InvalidLeft(); }
+    Found(right_end,_,right_id) := key.inspect(right) else { return InvalidRight(); }
+    if left_end != right_end { return Different(); }
+    i:key.Word := 9;
+    while i < left_end {
+        if key.Word(left[i]) != key.Word(right[i]) { return Different(); }
+        i = i + 1;
+    }
+    return Equal(left_id,right_id);
+}
