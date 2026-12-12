@@ -1,0 +1,13 @@
+{
+  "neutral_example": "module selectors;\npub domain Tiles = -6..6;\npub domain Word = 0..18446744073709551615;\npub left_value(x:Tiles,y:Tiles) -> Tiles { return x; }\npub right_value(x:Tiles,y:Tiles) -> Tiles { return y; }\npub forward(n:Word) -> Word { return n; }\npub fixed(n:Word) -> Word { return 2; }\n",
+  "trial": [
+    ["near", "nextpair", "n:T", "T", "n", "Advance by two; trap on overflow.", "n+2", [0,1,2,null,null]],
+    ["near", "retreat", "n:T", "T", "n", "Decrease by two; trap on underflow.", "n-2", [null,null,-2,-1,0]],
+    ["near", "firsthigh", "n:T", "T", "n", "Increase by one in T, then decrease by one. Keep the intermediate trap.", "(n+1)-1", [-2,-1,0,1,null]],
+    ["near", "firstlow", "n:T", "T", "n", "Subtract one in T before adding two. Preserve both bound checks.", "(n-1)+2", [null,0,1,2,null]],
+    ["transfer", "outside", "n:T", "Bool", "false", "Report whether n is strictly outside the closed interval from negative one to one.", "if n < -1 then true else n > 1", [true,false,false,false,true]],
+    ["transfer", "floorvalue", "n:T", "T", "n", "Return zero for negative samples and the original sample otherwise.", "if n < 0 then 0 else n", [0,0,0,1,2]],
+    ["transfer", "magnitude", "n:T", "T", "n", "Return the distance from zero for either sign.", "if n < 0 then -n else n", [2,1,0,1,2]],
+    ["transfer", "mirrorflag", "flag:Bool,n:T", "T", "n", "Reflect n about zero only when flag is set; otherwise preserve the input.", "if flag then -n else n", [-2,-1,0,1,2,2,1,0,-1,-2]]
+  ]
+}
