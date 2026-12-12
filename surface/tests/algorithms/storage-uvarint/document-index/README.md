@@ -29,6 +29,34 @@ native O0/O3 in both call modes. The host command selects `stock`, `core`,
 constructors and keeps the upstream alias suffix builder and key consumers.
 It also calls the selected route's individual ascending encoder and decoder.
 
+### Observe calls to the port's native worker
+
+`--native-core` in the [pinned Rust port installer](https://github.com/vive-code-lang/defradb/blob/878c07f2efde6d79c19943f4041d1a754576fda6/ports/defradb/port.py)
+selects a handwritten Core worker and a Rust binding, not the Surface client
+above. To distinguish *linked* from *executed*, use a Linux x86-64 host with
+Clang, Rust, GDB and permission to trace a child process:
+
+```sh
+python3 -B surface/tests/algorithms/storage-uvarint/document-index/trace-key.py \
+  --compiler "$wheel_compiler"
+```
+
+The [probe](trace-key.py) retrieves the exact two port blobs from local Vive
+Git history and compiles the worker through the wheel's normal native exporter.
+It links the unchanged port binding into a small Rust client. The same client
+runs with and without a GDB entry breakpoint. The empty input proves zero
+hits with the symbol still present. For all nine nonempty packet rows the
+breakpoint must observe each expected unsigned `(id, alias)` pair in order,
+and the emitted key bytes must match both the literals and the untraced run.
+Wheel `5381906282`, Clang 18.1.8: zero hits for zero requests and nine hits
+for nine requests, both traced processes exited 0.
+
+The [entry trace](trace-worker.gdb) can also run on a symbol-bearing installed
+CLI for a controlled process lifetime. It reports hit arguments and process
+exit; keep operational traces private. This probe did not execute a query,
+start DefraDB, or test whether the installed CLI actually routes a query
+through that worker. Startup-only or dump-only hits do not establish that.
+
 The historical pre-admission control at `432303ab9` rejects the three-module client with
 `S_VIEW` during checking. The two-module codec remains usable. The stock and
 handwritten Core host routes each passed 26 Rust tests on Darwin arm64.
