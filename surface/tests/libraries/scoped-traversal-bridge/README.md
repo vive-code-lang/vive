@@ -318,3 +318,27 @@ product. Both narrowed-index mutants produced three wrong indices despite
 correct bytes. Native refusal tests ran as an ordinary Linux user; root
 in a single-UID build namespace cannot switch to `nobody` for that control.
 This qualifies the opt-in experiment, not its cost or its adoption.
+
+### Does the literal visitor fit a real descending-key encoder?
+
+No for DefraDB's [`encode_bytes_descending`](https://github.com/sourcenetwork/defradb.rs/blob/76e33a06a85d4e5108a59f2aac92070df70e51de/crates/storage/src/encoding/bytes.rs#L35-L42).
+Even an empty payload has two distinct terminator bytes. Keeping the
+prefix intact, the encoder must change `00 01` to `ff fe`. No single
+constant store can do both. The callback needs the old byte, not the index.
+
+The [applicability test](../../concurrency/traversal-selector-trial/descending.py)
+compiles the pinned stock encoder functions and constants, not a rewritten
+codec. Five ascending/descending pairs cover an empty payload, escaping,
+`ff`, mixed bytes and all byte values. A nonempty prefix and the marker are
+checked separately from the transformed tail. The complement body exports
+as an ordinary Surface callback but the candidate rejects it as a traversal
+visitor at `mark`. Reproduce with the current candidate described above:
+
+```sh
+python3 -B "$t/descending.py" --rust-source "$DEFRADB_RS_GIT" \
+  --candidate "$c/.lake/build/bin/surfaceCompiler"
+```
+
+This is a semantic counterexample, not a performance result. Do not promote
+the literal selector for this caller. Compare a serial complement against
+the stock loop on real key sizes before proposing any parallel syntax.
