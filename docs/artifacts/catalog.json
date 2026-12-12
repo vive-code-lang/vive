@@ -1,4 +1,40 @@
 {
+  "scalar-guidance-results": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "scalar-guidance-results-20261212.tar.gz",
+      "source_revision": "5ed5d960cffbfb28a78bd237bebeffb1178abc53",
+      "directory": "surface/tests/editing/typed-draft",
+      "bytes": 11423
+    }
+  ],
+  "scalar-guidance-qualification": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "scalar-guidance-qualification-20261212.tar.gz",
+      "source_revision": "5ed5d960cffbfb28a78bd237bebeffb1178abc53",
+      "directory": "surface/tests/editing/typed-draft",
+      "bytes": 889
+    }
+  ],
+  "traversal-index": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "traversal-index-20261212.tar.gz",
+      "source_revision": "607ee43b8eba828f7fc5bf589a701b68515952e4",
+      "directory": "surface/tests/libraries/scoped-traversal-bridge",
+      "bytes": 58821
+    }
+  ],
+  "editor-publication": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "editor-publication-20261212.tar.gz",
+      "source_revision": "0efb707daedd6223e5711a3d58e6b0cd5e9640e2",
+      "directory": "benchmarks/results/2026-12-12-editor-publication",
+      "bytes": 32520
+    }
+  ],
   "editor-refresh": [
     {
       "tag": "evidence-2026-11-05",

@@ -246,11 +246,9 @@ python3 -B surface/tests/editing/typed-draft/check_matched.py \
 Exit 0: 16 accepted controls, 90 observations, 16 rejected controls;
 7 shared conversion, 12 arithmetic and 4 neutral example observations.
 The report pins the packet, runner, imported graders and compiler.
-**No model calls.** CLI `2.1.331` is required. The existing `$0.50`
-per-request API cap is not a
-zero-overage guarantee (maximum 32 requests); authentication and a cap
-are not authorization to spend. Only after an operator verifies covered
-usage with no billable overflow and authorizes the run, use a new report
-and add `--subscription-only-commit "$frozen_full_sha"` at that clean
-revision. Record the freeze SHA alongside the receipts. No new model
-acceptance, comparative cost, latency or transfer effect is measured.
+Qualification made no model calls. The subsequent
+[frozen cohort](../../../../docs/research/math-corpus-coverage/experiments.md#compare-equal-length-executed-examples-on-new-tasks)
+completed at `5ed5d960cf`: both arms accepted the same five tasks. Do not
+repeat generation to restore the results. Use `python3 scripts/artifacts.py
+restore scalar-guidance-results scalar-guidance-qualification --from release`
+from the repository root. Raw responses remain private.

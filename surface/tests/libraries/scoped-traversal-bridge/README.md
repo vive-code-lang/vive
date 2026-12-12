@@ -98,3 +98,8 @@ workers respectively. This qualifies the private bridge observer, not a
 current compiler build or a Surface selector for a public writable Plan.
 [#75](https://github.com/vive-code-lang/vive/issues/75) still needs an agreed
 admission point and the same argument check through that interface.
+
+Restore the [index and default/holdout observations](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/traversal-index-20261212.tar.gz)
+with `python3 scripts/artifacts.py restore traversal-index --from release`.
+Inspect `.runs["final-index"]` in `traversal-index.json` for command exits,
+Reference rows, visits and detected zero-argument mismatches.

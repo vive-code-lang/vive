@@ -554,9 +554,34 @@ restores through `surface-payload-repair-cohorts`. Packet SHA-256:
 transcript SHA-256:
 `f7fa129f318157e16c97f0155640cfcccea5648f283f4629c6792003e8474a7f`.
 
-Four-arm follow-ups are unnecessary until a larger held-out cohort
-replicates the simple example effect. Keep the example out of spec
-defaults in the meantime.
+### Compare equal-length executed examples on new tasks
+
+The [frozen registration](https://github.com/vive-code-lang/vive/blob/5ed5d960cffbfb28a78bd237bebeffb1178abc53/surface/tests/editing/typed-draft/README.md#length-matched-scalar-comparison-registration-not-a-model-result)
+compared the same arithmetic example with an executed, equally long neutral
+example. Each arm received the same conversion example, writer, hidden
+full-domain oracle, feedback rule, and at most one repair. Four tasks tested
+near transfer; four had different problem shapes. The control matches
+bytes, not provider tokenization. Compiler qualification exited 0: 16 valid
+controls accepted, 16 mutations rejected, 90 task and 23 example observations.
+
+On `claude-sonnet-4-6`, low effort, both arms accepted the **same five of
+eight tasks**, on the first attempt and after repair. Both passed all four
+near tasks and the interval-membership task. Neither repaired clamping,
+magnitude or conditional reflection. No discordant pairs; no replication
+of the earlier advantage on this comparator. Neither a population-level
+equivalence claim nor evidence for a new operator or default prompt.
+
+| Arm | Requests | Input / cache creation / cache read / output tokens | Request time (s) | Reported USD |
+| --- | ---: | ---: | ---: | ---: |
+| Neutral | 11 | 22 / 11833 / 0 / 155 | 29.164 | 0.073389 |
+| Arithmetic | 11 | 22 / 11903 / 0 / 164 | 28.794 | 0.073944 |
+
+All 22 responses had a grade and meter; runner exit 0. Reported USD is
+not a billing statement. See the [per-attempt results](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/scalar-guidance-results-20261212.tar.gz)
+(`scalar-guidance-results` restore group) and the separate
+[qualification receipt](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/scalar-guidance-qualification-20261212.tar.gz)
+(`scalar-guidance-qualification`). No further arms or reruns of this frozen
+cohort; keep examples optional.
 
 ## Localize independent Surface return failures
 
