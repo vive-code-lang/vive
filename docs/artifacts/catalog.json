@@ -1,4 +1,13 @@
 {
+  "editor-refresh": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "editor-refresh-20261212.tar.gz",
+      "source_revision": "1d67c6a124808e01664393533479a602ba9bbc6b",
+      "directory": "benchmarks/results/2026-12-12-editor-refresh",
+      "bytes": 4772
+    }
+  ],
   "surface-compiled-edit": [
     {
       "tag": "evidence-2026-11-05",

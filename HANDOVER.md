@@ -126,13 +126,16 @@ Check fresh board claims before starting another experiment.
 
 ## 7. First action and roadmap
 
-**Surface: keep the current default.** The [compiled fresh-process experiment](benchmarks/results/2026-12-11-surface-compiled-edit/README.md)
-already covered the failed private helper and its repair. Do not repeat it
-as evidence for a persistent editor. If an editor client actually retains
-a native process, first specify its session lifetime, typical modules and
-edits. Then compare that lifecycle with equivalent reports and the same
-mid-edit freshness controls. Without that client, park this optimization
-and select an open item from the owning plan.
+**Editor: test whether suppressing unchanged publications is enough.** The
+[persistent LSP experiment](benchmarks/results/2026-12-12-editor-refresh/README.md)
+found eight erroneous unrelated peers added about 1 ms to a private edit
+and repair; their reports were identical to earlier publications. Start
+with publication-only deduplication, preserving target version changes.
+Compare the same workload against the unmodified binary on the same host.
+Do not skip revalidation based on an incomplete import graph: opening an
+unsaved missing provider cleared the unchanged importer's error, and
+closing it restored the error. This is not a change to the Surface CLI
+snapshot default or evidence that its prototype speeds up the editor.
 
 **Core: no new placement rule follows from this result.** If a real worker
 needs to move a fallible operation, record the expected observable write
