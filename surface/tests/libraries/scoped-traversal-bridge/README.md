@@ -130,3 +130,58 @@ check, not a compiler run. Recover the preserved objects if needed, agree
 on the public profile first, then port it against the current frontend and
 regenerate the paired specifications. Do not apply the old editions or
 count the private bridge as a public-selector pass.
+
+## Rewriting bytes, not just observing indices
+
+The [indexed rewrite](indexed-rewrite/rewrite.vive) masks a byte with the
+low two bytes of its logical index: `byte ^ low ^ high`. Running it again
+with the same index restores the original. This is reversible byte
+processing, not encryption or a unique encoding of a full-word index.
+
+* **Serial Surface:** `rewrite` loops over the span and calls `visit` on a
+  one-byte subspan. Starting at logical origin 253, the entire first
+  result must be `[253, 1, 85, 84, 17, 131, 252, 4]`. The checker then
+  supplies the *observed* bytes to the inverse, on both Reference and
+  native. At index 256, direct Reference calls map 85 to 84 and 255 to 254.
+* **Private bridge:** the generated Rust traversal supplies offsets; the
+  host adds origin 253 and calls the exported Surface `visit`. With four
+  CPUs the 4,099-byte slice splits into 2,050 and 2,049 cells. The
+  [packet](indexed-rewrite/cases.json) fixes literal input/output pairs at
+  indices 255 and 256, either side of the cut, and the last byte. A separate
+  byte-division oracle checks the full intermediate tape. The inverse must
+  restore every byte. Each pass has fresh worker counters; the host checks
+  one callback per cell, both result words and unvisited guard cells. Both
+  passes run with ordinary launches, root refusal, and one worker started
+  before nested refusals.
+* **Negative controls:** on that last launch history, pass either zero or
+  the low eight bits to the visitor, or compile a visitor that ignores
+  the loaded byte. Compare the actual first pass with the same normal
+  oracle. The two index faults must still restore the original bytes on
+  their second pass: checking the round trip alone would miss them.
+
+Run this experiment independently of the earlier constant-store study.
+Use the same Linux prerequisites and a fresh scratch directory:
+
+```sh
+python3 -B surface/tests/libraries/scoped-traversal-bridge/indexed-rewrite/check.py \
+  --tools-core /path/to/prebuilt/core --lake /path/to/lake \
+  --output /tmp/vive-indexed-rewrite
+```
+
+`report.json` records both call modes, stage exits, command lines, source
+and tool digests, worker counts and per-control mismatch counts. Each
+native stdout is a binary byte tape including its four guards. This is
+not a public Surface selector for a writable Plan; that decision remains
+with [#75](https://github.com/vive-code-lang/vive/issues/75).
+
+At source base `9f387a513f`, the corrected replay exited 0 (69 subprocesses
+at exit 0, 20 Reference observations, 26 native passes). It used the
+prebuilt tools in checkout `c2e0c8910`, Lean 4.19.0, Clang 18.1.8 and
+rustc 1.87.0; it did not rebuild the current compiler. Both call modes
+observed worker attempts/starts of 3/3, 1/0 and 3/1 on both passes. In
+each mode the zero, truncated and ignored-prior controls disagreed with
+the normal intermediate tape at 4,083, 4,096 and 3,586 slots respectively.
+Both wrong-index round trips nevertheless restored all 4,099 bytes.
+The initial replay exited 1 at the first native export: the requested C
+symbol lacked the required `vive_` prefix. No native run completed on that
+attempt.

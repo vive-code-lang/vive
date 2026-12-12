@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module indexed_rewrite;
+domain Byte = 0..255;
+domain Code = 0..31;
+domain Index = 0..18446744073709551615;
+byte_length(edit input:Bytes)->Result[Index,Code];
+load_byte(edit input:Bytes,index:Index)->Result[Byte,Code];
+store_byte(edit input:Bytes,index:Index,value:Byte)->Result[Byte,Code];
+
+pub visit(edit cell:Bytes,logical:Index)->Result[Byte,Code] {
+    prior := load_byte(cell,0)?;
+    mask := Byte((logical ^ (logical >> 8)) & 255);
+    return store_byte(cell,0,prior ^ mask);
+}
+
+pub rewrite(edit data:Bytes,origin:Index)->Result[Index,Code] {
+    size := byte_length(data)?;
+    for offset in 0..size {
+        written := visit(data[offset..offset+1],origin+offset)?;
+    }
+    return Ok(size);
+}

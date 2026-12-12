@@ -1,0 +1,22 @@
+{
+  "origin": 253,
+  "input_tile": [0, 255, 170, 85, 17, 128, 254, 1],
+  "serial_after": [253, 1, 85, 84, 17, 131, 252, 4],
+  "prefix": [19, 203],
+  "suffix": [7, 247],
+  "length": 4099,
+  "witnesses": [
+    {"offset": 2, "logical": 255, "prior": 170, "after": 85},
+    {"offset": 3, "logical": 256, "prior": 85, "after": 84},
+    {"offset": 4, "logical": 257, "prior": 17, "after": 17},
+    {"offset": 2049, "logical": 2302, "prior": 255, "after": 9},
+    {"offset": 2050, "logical": 2303, "prior": 170, "after": 93},
+    {"offset": 2051, "logical": 2304, "prior": 85, "after": 92},
+    {"offset": 4098, "logical": 4351, "prior": 170, "after": 69}
+  ],
+  "launches": [
+    {"id": "ordinary", "budget": 3, "attempts": 3, "started": 3},
+    {"id": "root-refused", "budget": 0, "attempts": 1, "started": 0},
+    {"id": "nested-refused", "budget": 1, "attempts": 3, "started": 1}
+  ]
+}
