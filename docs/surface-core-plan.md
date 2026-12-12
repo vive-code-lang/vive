@@ -308,10 +308,11 @@ authoritative. The [four fresh payload pairs](research/math-corpus-coverage/expe
 tied at 2/4 first-attempt and 3/4 final. Leave typed context opt-in.
 The [executed arithmetic example](research/math-corpus-coverage/experiments.md#compare-an-executed-checked-arithmetic-example)
 beat diagnostics alone on four new tasks (4/4 versus 2/4 final).
-Next preregister a larger held-out comparison with a length-matched
-control and report the outcome by model and by non-example-shaped task.
-Keep the writer, feedback, and hidden tests fixed. The pilot supports
-investigating guidance, not changing grammar or default preview.
+The [length-matched trial](research/math-corpus-coverage/experiments.md#compare-equal-length-executed-examples-on-new-tasks)
+completed with identical outcomes in both arms: four of four near tasks
+and one of four transfer tasks accepted. Do not promote the earlier
+four-pair observation into a guidance or syntax default; the comparator
+matters. Keep the checked writer and independent behavior grader.
 
 ### 5. Surface: separate recovery evidence from a repair suggestion
 
@@ -341,6 +342,10 @@ removes repeated parsing, not repeated checking. The [compiled edit and repair](
 preserved the reports but missed the threshold for changing the default.
 Keep the one-edge boundary. Do not recover a value for a failed expression
 or reuse a snapshot after its revision changes.
+In the [persistent language server](../benchmarks/results/2026-12-12-editor-publication/README.md),
+suppressing unchanged reports cut notifications from nine to one but did
+not meet the latency gate. Keep production publication and revalidation
+unchanged. Missing import graphs cannot establish independence.
 
 ### 6. Core: prove one projection step against the actual Reference machine
 

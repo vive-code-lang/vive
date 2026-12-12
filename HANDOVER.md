@@ -1,6 +1,6 @@
 # Vive recovery checkpoint
 
-Refreshed 2026-12-11. Use sections 2-7 to pick up work. The dated logs
+Refreshed 2026-12-12 UTC. Use sections 2-7 to pick up work. The dated logs
 after section 12 preserve evidence and decisions, not a second work queue.
 
 ## 1. Project and workstream
@@ -21,6 +21,10 @@ and the Surface single-edge diagnostic snapshot comparison. Neither changes
 the language contract or asks for a new grammar or optimizer default.
 The follow-up requested a verified run "with the compiled Surface driver";
 the startup-inclusive edit and repair are complete, not queued.
+The subsequent instruction was to continue until all experiments were complete.
+The eligible paper follow-ups and receiver checks below have run. Do not
+reinterpret an open interface, acceptance decision or missing historical
+archive as permission to manufacture evidence or replay a frozen model cohort.
 
 Work autonomously, preserve the already recovered Pi-Sol history, publish
 qualified changes separately on `main`, and retire task-owned scratch. The
@@ -52,13 +56,16 @@ draft or review in isolation. No shared Git hold applies.
 
 | Workstream | Current state | Provenance and boundary |
 | --- | --- | --- |
-| Implementation base | Both fixtures use compiler source `85384239a322172ee82c9e17260a7694889e8a54`. | **VERIFIED** by `git rev-parse HEAD` in the clean implementation worktree before editing. Fetch current `origin/main` at pickup. |
+| Compiler revisions | Historical classifier/snapshot fixtures used `85384239a3`; the new editor comparison used `65aee0f91c`. The scalar cohort used the Linux wheel from `5381906282`. | **VERIFIED**: binary digests and run scopes are linked below. Fetch current `origin/main` at pickup. |
 | Local checkouts | Implementation worktree: `/home/shahzad/~~/vive-current`. The original `/home/shahzad/~~/vive` at `c2e0c89101` and `/home/shahzad/~~/vive-count-four` at `725f6afbb8` were both clean. | **VERIFIED** by `git status --porcelain` and `git rev-parse --short HEAD` in each checkout. Preserve the historical checkouts. |
 | Shared signed Core frame | Published for successful scalar shared `compare_value`. Checks actual Reference return, all physical caller slots and unchanged memory. Shared branch has only a local theorem. | **VERIFIED** publication and source. **CLAIMED** from the [producing receipt](docs/research/math-corpus-coverage/experiments.md#prove-the-generated-shared-signed-reference-frame), not rerun: exit 0, 177 Surface, 295 Reference and 590 native observations. No native theorem. |
 | Core loop motion | `ec4cb5ee22` distinguishes eight anticipation/permission controls and does not move any fallible operation. | **VERIFIED**: focused runner exit 0, including guarded and peeled workers, 13 Reference, 52 untouched native and 13 instrumented histories, plus four Reference and eight native division decisions. [Receipt](docs/research/math-corpus-coverage/experiments.md#distinguish-anticipation-from-permission). |
 | Surface diagnostics | `70c9b228d8` reuses one parse per observation; all eligible admissions still run. | **VERIFIED**: original regression and scaled comparison both exited 0. Across 12 timed pairs on a 24-function module the complete reports matched, including the blocked caller. [Timing boundary and samples](docs/research/math-corpus-coverage/experiments.md#reuse-a-parsed-module-without-reusing-diagnostics). The separate arithmetic-guidance cohort was not rerun. |
 | Compiled Surface edit | `5a2aaa63c3` compares fresh native processes on the named-export example at compiler source `d468b69e3b`. | **VERIFIED**: [48 observed reports and four stale refusals](benchmarks/results/2026-12-11-surface-compiled-edit/README.md); unchanged reports and repaired execution. Neither state met the performance threshold. |
-| Build capacity | At setup Linux had 711 GiB free and the backing Windows volume had 11 GiB free. Use the pinned Lean 4.19.0 with checked-out compiler sources, not an unrelated cached compiler. | **VERIFIED** with `df -h / /mnt/c`. Recheck before building. |
+| Persistent LSP | The publication-only patch sent one report instead of nine. No latency adoption. | **VERIFIED**: [192 timed updates and matched controls](benchmarks/results/2026-12-12-editor-publication/README.md). |
+| Scalar repair | The length-matched control and arithmetic example each solved the same five of eight tasks. | **VERIFIED**: [22 graded and metered attempts](docs/research/math-corpus-coverage/experiments.md#compare-equal-length-executed-examples-on-new-tasks); not the #76 cohort. |
+| Mutable traversal | The private bridge's exact-index control detected the wrong visitor argument even when all final bytes matched. | **VERIFIED** saved receipt: [14 Reference observations and 49,180 visits](surface/tests/libraries/scoped-traversal-bridge/README.md#index-observation-for-the-public-plan-selector); historical prebuilt tools, not public admission. |
+| Build capacity | In this replay Linux had 711 GiB free and Windows about 9 GiB. | **VERIFIED** with `df -h / /mnt/c`. Recheck before building; retain the disk reserve. |
 
 Expect a clean implementation worktree after publication. The earlier
 interpreted replay built 867 matched imports; the subsequent compiled
@@ -67,6 +74,10 @@ The compiled regression, scaled control and startup-inclusive runner
 exited 0. No public syntax, optimizer policy or editor default changed.
 
 ## 5. Latest deliveries
+
+- `0efb707dae`: matched native publication-only comparison; no production patch.
+- `607ee43b8e`: constant-byte visitor exposes a wrong logical index across ordinary and refused launches.
+- `5ed5d960cf`: frozen equal-length scalar guidance comparison; all eight pairs completed.
 
 - `ec4cb5ee22`: distinguishes anticipation from motion permission. A shared
   suffix is not an avoiding cycle, and all-path reach does not justify
@@ -118,24 +129,18 @@ Provider-backed search queries (S-LIBRARY-044) are qualified at Source `9d75688d
 
 ## 6. In flight
 
-Both research fixtures and their focused checks are complete. The raw
-Surface timing asset was restored and compared byte-for-byte before
-cleanup. The temporary compiler namespace and task scratch are retired;
-no agent, job handle or build cache is needed to pick up this work.
-Check fresh board claims before starting another experiment.
+No experiment process needs to be resumed. The native comparison, cohort,
+private bridge controls and comparator replay finished. Recheck the
+coordination board for the November 24 private archive transfer or an owner
+decision on #25, #75 or #76 before starting work on those gates.
 
 ## 7. First action and roadmap
 
-**Editor: test whether suppressing unchanged publications is enough.** The
-[persistent LSP experiment](benchmarks/results/2026-12-12-editor-refresh/README.md)
-found eight erroneous unrelated peers added about 1 ms to a private edit
-and repair; their reports were identical to earlier publications. Start
-with publication-only deduplication, preserving target version changes.
-Compare the same workload against the unmodified binary on the same host.
-Do not skip revalidation based on an incomplete import graph: opening an
-unsaved missing provider cleared the unchanged importer's error, and
-closing it restored the error. This is not a change to the Surface CLI
-snapshot default or evidence that its prototype speeds up the editor.
+**First action: check for the historical November 24 count-four packet or
+a recorded owner decision (items 2-5 below).** Without either, do not
+repeat completed experiments. The [publication-only comparison](benchmarks/results/2026-12-12-editor-publication/README.md)
+reduced duplicate reports but missed the latency gate. The length-matched
+guidance cohort tied on every task. Keep both defaults unchanged.
 
 **Core: no new placement rule follows from this result.** If a real worker
 needs to move a fallible operation, record the expected observable write
@@ -149,18 +154,24 @@ the bounded classifier is not a termination or native refinement theorem.
    needs a matched executable replay; do not redo Pi-Sol's producing run.
    Replay scalar first, then bits, divmod, shifts, counts, product, outcomes
    and records on a matched host. Preserve outcome cohorts, portable product
-   repeats and mutation exits. Then qualify the disjoint-byte comparator;
-   its prior generated-C replay and saved Reference rows are not a matched
-   current-tool run. Review nested payloads, anchored loans and drain
-   resources against a concrete client.
-2. Retain the raw count-four receipts and verify the saved reader. Keep
-   the original guard-only failures separate from the passing replays.
+   repeats and mutation exits. The separate direct Core disjoint-byte comparator
+   **is complete**: verified 14 current Reference rows against the independent
+   tape; the receiver reported 32 fresh O0/O2 native observations, including
+   four genuine Linux launch refusals. Private packet digest
+   `b5bef183c8147375f5ccb2c21116df72b2871aa8794e4f6cb643ccf104274572`.
+   No new signed receiver integration warranted a numerical rerun.
+2. November 14 count-four archives: saved readers both exited 0 without
+   target reruns. November 24: the aggregate records three original guard
+   failures and three corrected passes. The six raw reports and original
+   reader were requested from their custodian, not received. Verify the
+   transferred bytes and replay that reader; do not substitute November 14.
 3. For [#75](https://github.com/vive-code-lang/vive/issues/75), agree on the
    writable Plan admission point. Start with one edit Bytes span, one named
    total visitor, a scoped single-cell loan and original logical index, and
-   join before restoring the parent. Qualify Reference and native behavior
-   with refusal fallback, read-only, overlap and escape controls. A separate
-   outcome policy is needed for early stop.
+   join before restoring the parent. The private exact-index mutant kept the
+   same bytes but failed the argument oracle. Run that oracle plus refusal,
+   read-only, overlap and escape controls through the agreed public selector.
+   The bridge did not establish a public admission point or early-stop policy.
 4. In parallel, continue [#76](https://github.com/vive-code-lang/vive/issues/76).
    Establish disjoint usage counters and failure handling, then freeze the
    independent tasks, graders, libraries, models and budgets before measuring.
@@ -266,8 +277,8 @@ python3 -B surface/tests/editing/diagnostic-islands/compare.py --extra-functions
 
 ## 12. Decisions requiring owners
 
-Neither completed experiment needs a user decision. A change to Core
-placement policy or the public interface requires Core review. Recheck the issues:
+The bounded research deliveries need no additional user decision. The
+historical raw transfer and project acceptance gates are distinct. Recheck:
 Jeff/Core owns writable Plan admission (`#75`); the DefraDB owners approve
 the baseline and parity oracle (`#25`); the evaluation owners freeze the
 cohort roster and metering (`#76`). Host maintenance remains an owner action.
