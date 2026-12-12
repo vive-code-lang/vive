@@ -4,9 +4,12 @@ Provider-metered input/cache/output counts already include model-visible tools.
 Visible-text tokenizer counts are separate instruments and must not be added.
 """
 import argparse
+from decimal import Decimal, InvalidOperation
 from fractions import Fraction
+from hashlib import sha256
 from itertools import product
 import json
+from math import isfinite
 from pathlib import Path
 import re
 from statistics import median
@@ -282,22 +285,78 @@ def check_registration(registration):
                 language_acceptance_established=False)
 
 
+class _DecimalToken:
+    """Keep original digits until the registration encoder needs this number."""
+    __slots__ = ('text',)
+
+    def __init__(self, text):
+        self.text = text
+
+    def as_float(self):
+        value = float(self.text)
+        try:
+            exact = isfinite(value) and Decimal(self.text) == Decimal(repr(value))
+        except InvalidOperation:
+            exact = False
+        require(exact, 'JSON decimal does not round-trip as a finite number')
+        return value if value else 0.0
+
+
+def _read_evidence(path, *, binding):
+    return decode(path.read_text(encoding='utf-8'), parse_float=_DecimalToken if binding else float)
+
+
+def _registration_bytes(registration):
+    return json.dumps(registration, sort_keys=True, separators=(',', ':'), ensure_ascii=False,
+                      allow_nan=False, default=_DecimalToken.as_float).encode('utf-8')
+
+
+def _registration_binding(registration, args):
+    require(args.registration_sha256 is None or args.frozen_registration is not None,
+            '--registration-sha256 requires the separate --frozen-registration file')
+    canonical = _registration_bytes(registration)
+    digest = sha256(canonical).hexdigest()
+    binding = dict(registration_sha256=digest)
+    if args.frozen_registration is not None:
+        require(not args.input.samefile(args.frozen_registration),
+                'frozen registration must be a separate input file')
+        frozen = _read_evidence(args.frozen_registration, binding=True)
+        require(type(frozen) is dict and set(frozen) == {'registration'},
+                'frozen file must contain only the registration object under "registration"')
+        require(canonical == _registration_bytes(frozen['registration']),
+                'registration differs from the separate frozen registration')
+        if args.registration_sha256 is not None:
+            require(digest == args.registration_sha256,
+                    'registration SHA-256 differs from the expected commitment')
+        binding.update(frozen_registration_match=True,
+                       expected_sha256_checked=args.registration_sha256 is not None)
+    return binding
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('input', type=Path, help='JSON containing the registration and, for accounting, the records')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--registration-only', action='store_true', help='validate the declared design before collecting records')
+    parser.add_argument('--frozen-registration', type=Path, metavar='FILE',
+                        help='compare the complete registration with this separate registration.json')
+    parser.add_argument('--registration-sha256', metavar='HEX',
+                        help='also require this externally saved lowercase SHA-256 (needs --frozen-registration)')
     args = parser.parse_args()
-    if args.output.exists() or args.output.resolve() == args.input.resolve():
+    if args.output.exists() or any(args.output.resolve() == path.resolve()
+                                   for path in (args.input, args.frozen_registration) if path is not None):
         parser.error('output must be a new path; preserve the original registration and receipts')
     code = 0
     try:
-        data = decode(args.input.read_text())
+        bind = args.registration_only or args.frozen_registration is not None or args.registration_sha256 is not None
+        data = _read_evidence(args.input, binding=bind)
+        binding = _registration_binding(data['registration'], args) if bind else {}
         if args.registration_only:
             result = check_registration(data['registration'])
         else:
             result = evaluate(data['registration'], data['records'])
-    except (ValueError, KeyError, TypeError) as error:
+        result.update(binding)
+    except (OSError, ValueError, KeyError, TypeError, RecursionError) as error:
         scope = 'registration-structure' if args.registration_only else 'accounting-only'
         result = dict(scope=scope, status='invalid-evidence', error=str(error),
                       conditional_sample_gate=False, language_acceptance_established=False)

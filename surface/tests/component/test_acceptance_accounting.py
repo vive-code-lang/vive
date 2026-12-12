@@ -254,6 +254,7 @@ class AcceptanceAccounting(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(json.loads(valid.read_text()), {
                 'scope': 'registration-structure', 'status': 'valid',
+                'registration_sha256': 'b015fbae180871ad7a0226d0c7e9110ce097fae5b3e2dc6537f44bbf98819cb0',
                 'tasks_by_family': {'scalar': 4, 'collections': 4, 'resources': 4,
                                     'concurrency': 4, 'foreign': 4, 'maintenance': 4},
                 'model_configurations': 2, 'repetitions': 3, 'planned_records': 288,
@@ -266,6 +267,117 @@ class AcceptanceAccounting(unittest.TestCase):
             report = json.loads(invalid.read_text())
             self.assertEqual((report['scope'], report['status']), ('registration-structure', 'invalid-evidence'))
             self.assertIn('24 unique tasks', report['error'])
+
+    def run_cli(self, source, *options, exit_code=0):
+        with TemporaryDirectory(dir=source.parent) as directory:
+            output = Path(directory)/'report.json'
+            run = subprocess.run([sys.executable, accounting.__file__, source, '--output', output, *options],
+                                 capture_output=True, text=True, timeout=10)
+            self.assertEqual(run.returncode, exit_code, run.stderr)
+            report = json.loads(output.read_text())
+            self.assertFalse(report['language_acceptance_established'])
+            if exit_code == 2:
+                self.assertEqual(report['status'], 'invalid-evidence')
+                self.assertFalse(report['conditional_sample_gate'])
+            return report
+
+    def test_cli_frozen_match_commits_to_plan_not_attempts(self):
+        registration, rows = fixture()
+        registration['policy'] = dict(labels=['first', '\u03bb'], threshold=0.1, access=1)
+        expected = 'a9eea2999586b6324def2dc158bda6eea223e54caba784999ff7dd0039bedc7d'
+        with TemporaryDirectory() as directory:
+            frozen, cohort = Path(directory)/'registration.json', Path(directory)/'cohort.json'
+            frozen.write_text(json.dumps(dict(registration=registration), sort_keys=True, indent=4)
+                              .replace('"threshold": 0.1', '"threshold": 1e-1'))
+            self.assertEqual(self.run_cli(frozen, '--registration-only')['registration_sha256'], expected)
+            options = ['--frozen-registration', frozen, '--registration-sha256', expected]
+            cohort.write_text(json.dumps(dict(registration=registration, records=rows), ensure_ascii=False))
+            report = self.run_cli(cohort, *options)
+            self.assertEqual(report['scope'], 'accounting-only')
+            self.assertTrue(report['frozen_registration_match'] and report['expected_sha256_checked'])
+            self.assertTrue(report['conditional_sample_gate'])
+            self.assertEqual(report['registration_sha256'], expected)
+            rows[0]['attempts'][0]['accepted'] = False
+            cohort.write_text(json.dumps(dict(registration=registration, records=rows)))
+            changed = self.run_cli(cohort, *options)
+            self.assertEqual(changed['registration_sha256'], expected)
+            self.assertTrue(changed['frozen_registration_match'])
+            self.assertFalse(changed['conditional_sample_gate'])
+            self.assertEqual(changed['models'][0]['treatments']['surface']['accepted'], 23)
+            file_only = self.run_cli(cohort, '--frozen-registration', frozen)
+            self.assertTrue(file_only['frozen_registration_match'])
+            self.assertFalse(file_only['expected_sha256_checked'])
+
+    def test_cli_precision_check_applies_only_to_committed_registration(self):
+        registration, rows = fixture()
+        literal = '0.123456789012345678901234567890'
+        rows[0]['attempts'][0]['observed_latency'] = 'decimal-token'
+        with TemporaryDirectory() as directory:
+            frozen, cohort = Path(directory)/'registration.json', Path(directory)/'cohort.json'
+            frozen.write_text(json.dumps(dict(registration=registration)))
+            tape = json.dumps(dict(registration=registration, records=rows))
+            cohort.write_text(tape.replace('"decimal-token"', literal))
+            for options in ([], ['--frozen-registration', frozen]):
+                with self.subTest(options=options):
+                    self.assertTrue(self.run_cli(cohort, *options)['conditional_sample_gate'])
+            registration['policy'] = 'decimal-token'
+            cohort.write_text(json.dumps(dict(registration=registration, records=rows))
+                              .replace('"decimal-token"', literal))
+            self.assertTrue(self.run_cli(cohort)['conditional_sample_gate'])
+            self.assertIn('round-trip', self.run_cli(cohort, '--registration-only', exit_code=2)['error'])
+
+    def test_cli_frozen_rejects_plan_drift_even_at_identical_revisions(self):
+        registration, rows = fixture()
+        registration['policy'] = {'ordered': ['cold', 'reuse'], 'access': 1}
+        with TemporaryDirectory() as directory:
+            frozen, cohort = Path(directory)/'registration.json', Path(directory)/'cohort.json'
+            frozen.write_text(json.dumps(dict(registration=registration)))
+            for field, value in [('family', 'maintenance'), ('mode', 'repair'),
+                                 ('minimum_accepted_per_treatment', 22), ('ordered', ['reuse', 'cold']),
+                                 ('access', True), ('access', 1.0), ('policy', {}), ('extra', None)]:
+                changed = deepcopy(registration)
+                if field in ('mode', 'family'):
+                    changed['tasks'][0][field] = value
+                elif field in ('ordered', 'access'):
+                    changed['policy'][field] = value
+                else:
+                    changed[field] = value
+                cohort.write_text(json.dumps(dict(registration=changed, records=rows)))
+                with self.subTest(field=field, value=value):
+                    report = self.run_cli(cohort, '--frozen-registration', frozen, exit_code=2)
+                    self.assertIn('differs from the separate frozen registration', report['error'])
+
+    def test_cli_commitment_requires_both_actual_file_and_matching_content(self):
+        registration, rows = fixture()
+        with TemporaryDirectory() as directory:
+            frozen, cohort = Path(directory)/'registration.json', Path(directory)/'cohort.json'
+            frozen.write_text(json.dumps(dict(registration=registration)))
+            cohort.write_text(json.dumps(dict(registration=registration, records=rows)))
+            digest = self.run_cli(frozen, '--registration-only')['registration_sha256']
+            for options, reason in [
+                    (['--registration-sha256', digest], 'requires the separate'),
+                    (['--frozen-registration', frozen, '--registration-sha256', '0'*64], 'expected commitment'),
+                    (['--frozen-registration', cohort], 'separate input file')]:
+                with self.subTest(reason=reason):
+                    self.assertIn(reason, self.run_cli(cohort, *options, exit_code=2)['error'])
+            frozen.write_text(json.dumps({'registration_sha256': digest}))
+            self.assertIn('registration object', self.run_cli(
+                cohort, '--frozen-registration', frozen, '--registration-sha256', digest, exit_code=2)['error'])
+
+    def test_cli_refuses_ambiguous_numbers_keys_and_strings_in_frozen_metadata(self):
+        registration, rows = fixture()
+        registration['policy'] = {'limit': 0.1}
+        with TemporaryDirectory() as directory:
+            frozen, cohort = Path(directory)/'registration.json', Path(directory)/'cohort.json'
+            plan = json.dumps(dict(registration=registration))
+            cohort.write_text(json.dumps(dict(registration=registration, records=rows)))
+            for literal, reason in [('0.1, "limit": 0.1', 'duplicate JSON key'), ('NaN', 'nonfinite'),
+                                    ('Infinity', 'nonfinite'), ('1e400', 'finite number'),
+                                    ('0.10000000000000001', 'round-trip'), ('"\\ud800"', 'surrogates')]:
+                frozen.write_text(plan.replace('"limit": 0.1', f'"limit": {literal}'))
+                with self.subTest(literal=literal):
+                    report = self.run_cli(cohort, '--frozen-registration', frozen, exit_code=2)
+                    self.assertIn(reason, report['error'])
 
     def test_post_acceptance_attempt_is_retained_and_flags_protocol(self):
         registration, rows = fixture(); rows[0]['attempts'].append(deepcopy(rows[0]['attempts'][0]))

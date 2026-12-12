@@ -13,5 +13,6 @@ def invalid_constant(_):
     raise ValueError('nonfinite JSON constant')
 
 
-def decode(raw):
-    return json.loads(raw, object_pairs_hook=unique_object, parse_constant=invalid_constant)
+def decode(raw, *, parse_float=float):
+    return json.loads(raw, object_pairs_hook=unique_object, parse_constant=invalid_constant,
+                      parse_float=parse_float)

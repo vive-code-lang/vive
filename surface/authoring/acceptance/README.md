@@ -22,16 +22,21 @@ separate.
 <!-- vive:run -->
 ```sh
 sample=$(mktemp -d)
-python3 - <<'PY' > "$sample/cohort.json"
-import json
+python3 - "$sample" <<'PY'
+import json, sys
+from pathlib import Path
 from surface.tests.component.test_acceptance_accounting import fixture
 
 registration, records = fixture()
-print(json.dumps({"registration": registration, "records": records}))
+root = Path(sys.argv[1])
+(root / "registration.json").write_text(json.dumps({"registration": registration}))
+(root / "cohort.json").write_text(json.dumps({"registration": registration, "records": records}))
 PY
-python3 -m surface.authoring.acceptance.accounting "$sample/cohort.json" \
+python3 -m surface.authoring.acceptance.accounting "$sample/registration.json" \
   --registration-only --output "$sample/plan.json"
+sha=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["registration_sha256"])' "$sample/plan.json")
 python3 -m surface.authoring.acceptance.accounting "$sample/cohort.json" \
+  --frozen-registration "$sample/registration.json" --registration-sha256 "$sha" \
   --output "$sample/report.json"
 cat "$sample/plan.json"
 ```
@@ -75,6 +80,26 @@ with the reviewed roster. Verify the actual Git objects, model settings,
 grader behavior and library access before collecting the first attempt. The
 two treatment IDs are fixed. A comparison across additional policies or
 cold/reuse conditions needs distinct condition identities in its design.
+
+Keep the reviewed `registration.json` separately from the cohort. Save the
+`registration_sha256` from `plan-check.json` in an independently retained
+record. At accounting time, take the expected digest from that record, not
+from the cohort under review.
+
+The commitment is SHA-256 of the **registration object only**, not its file
+bytes, wrapper, or attempt records. For a decoded registration `r`, the bytes
+are Python 3's `json.dumps(r, sort_keys=True, separators=(',', ':'),
+ensure_ascii=False, allow_nan=False).encode('utf-8')`, without a newline.
+This sorts object keys at every level and preserves array order, JSON types
+and all fields, including study-specific policy and model settings. String
+escapes and whitespace do not affect identity; strings are not Unicode
+normalized. Duplicate keys, lone surrogates in a commitment and nonfinite
+numbers are invalid. Integer tokens stay integers; tokens with a fraction
+or exponent stay floats (`1` differs from `1.0`, which matches `1e0`).
+Zero signs are normalized within each type. A decimal **in a commitment**
+must retain its exact decimal value when read as a float and printed with
+Python's `repr`; use a string for a setting needing more precision. This
+precision check does not apply to attempts or to unpinned final accounting.
 
 ## Normalize a Claude Code receipt
 
@@ -151,6 +176,28 @@ Exit 0 means the record is valid for accounting. Missing planned rows,
 duplicate identities, mismatched revisions, duplicate JSON keys and nonfinite
 constants yield exit 2 with `status: invalid-evidence` when a report can be
 written. Read `error` to locate the defect.
+
+To compare against the reviewed plan as well, set `registered_sha256` to the
+independently saved digest and write a new report:
+
+```sh
+python3 -m surface.authoring.acceptance.accounting "$study/cohort.json" \
+  --frozen-registration "$study/registration.json" \
+  --registration-sha256 "$registered_sha256" --output "$study/compared-report.json"
+```
+
+`--frozen-registration` requires a separate file containing only the
+`registration` member. Exit 0 with `frozen_registration_match: true` means
+the two complete registrations match, even in fields the accountant does
+not interpret. `--registration-sha256` also checks the expected 64 lowercase
+hex digits; it cannot substitute for the file. A different registration or
+digest is invalid evidence (exit 2). Without the digest, the two files are
+still compared but `expected_sha256_checked` is `false`. Without either
+flag the final report checks only the supplied cohort, as before.
+
+A match does not establish when or by whom the plan was frozen, independent
+authorship, or the authenticity of the attempts. Changing attempts alone
+can change the numerical gates without changing the registration digest.
 
 ## Accounting rules
 
