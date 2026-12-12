@@ -25,6 +25,9 @@ The subsequent instruction was to continue until all experiments were complete.
 The eligible paper follow-ups and receiver checks below have run. Do not
 reinterpret an open interface, acceptance decision or missing historical
 archive as permission to manufacture evidence or replay a frozen model cohort.
+The next instruction was to coordinate the remaining decisions with the
+other agents and keep committing along the way. Publish each verified
+workstream independently; a delivered request is not an owner decision.
 
 Work autonomously, preserve the already recovered Pi-Sol history, publish
 qualified changes separately on `main`, and retire task-owned scratch. The
@@ -65,6 +68,7 @@ draft or review in isolation. No shared Git hold applies.
 | Persistent LSP | The publication-only patch sent one report instead of nine. No latency adoption. | **VERIFIED**: [192 timed updates and matched controls](benchmarks/results/2026-12-12-editor-publication/README.md). |
 | Scalar repair | The length-matched control and arithmetic example each solved the same five of eight tasks. | **VERIFIED**: [22 graded and metered attempts](docs/research/math-corpus-coverage/experiments.md#compare-equal-length-executed-examples-on-new-tasks); not the #76 cohort. |
 | Mutable traversal | The private bridge's exact-index control detected the wrong visitor argument even when all final bytes matched. | **VERIFIED** saved receipt: [14 Reference observations and 49,180 visits](surface/tests/libraries/scoped-traversal-bridge/README.md#index-observation-for-the-public-plan-selector); historical prebuilt tools, not public admission. |
+| Stock database controls | Go v1.0.0-rc1 and Rust v0.20.0 both observed the two active posting sets. Current Go v1.2.0 passed the logical history and indexed work in the first stock comparison, but not physical identity. | **VERIFIED**: [seven cases and a repeat of both compatibility commands](docs/vive/10-defradb-parity.md#release-pair-for-the-owners-to-decide). Stock release bytes, not a clean-source build or a parity decision. |
 | Build capacity | In this replay Linux had 711 GiB free and Windows about 9 GiB. | **VERIFIED** with `df -h / /mnt/c`. Recheck before building; retain the disk reserve. |
 
 Expect a clean implementation worktree after publication. The earlier
@@ -129,10 +133,11 @@ Provider-backed search queries (S-LIBRARY-044) are qualified at Source `9d75688d
 
 ## 6. In flight
 
-No experiment process needs to be resumed. The native comparison, cohort,
-private bridge controls and comparator replay finished. Recheck the
-coordination board for the November 24 private archive transfer or an owner
-decision on #25, #75 or #76 before starting work on those gates.
+No frozen model cohort or compiler build needs to be resumed. Separate
+workstream threads on the project board cover the November 24 evidence
+transfer and issues #25, #75 and #76. Consult the issue comments as well as
+the board before starting or repeating an experiment. Request an identified
+reviewer or a recorded deferral when the decision owner is unavailable.
 
 ## 7. First action and roadmap
 
@@ -165,26 +170,29 @@ the bounded classifier is not a termination or native refinement theorem.
    failures and three corrected passes. The six raw reports and original
    reader were requested from their custodian, not received. Verify the
    transferred bytes and replay that reader; do not substitute November 14.
-3. For [#75](https://github.com/vive-code-lang/vive/issues/75), agree on the
-   writable Plan admission point. Start with one edit Bytes span, one named
-   total visitor, a scoped single-cell loan and original logical index, and
-   join before restoring the parent. The private exact-index mutant kept the
-   same bytes but failed the argument oracle. Run that oracle plus refusal,
-   read-only, overlap and escape controls through the agreed public selector.
-   The bridge did not establish a public admission point or early-stop policy.
-4. In parallel, continue [#76](https://github.com/vive-code-lang/vive/issues/76).
-   Establish disjoint usage counters and failure handling, then freeze the
-   independent tasks, graders, libraries, models and budgets before measuring.
-   Both matched median ratios must be at most 0.50. Retain failure-inclusive
-   cost and independent behavior and success checks.
-   Follow the [registration protocol](surface/authoring/acceptance/REGISTRATION.md).
-5. For [#25](https://github.com/vive-code-lang/vive/issues/25), obtain joint
-   approval of maintained Go and Rust baselines and the parity oracle. Run
-   the write/reopen/indexed-read workflow and use its actual gaps to select the
-   next resource, concurrency or host connector. Keep FFmpeg qualification
-   separate. The [Surface and Core plan](docs/surface-core-plan.md) records
-   feature order and the [parity guide](docs/vive/10-defradb-parity.md) records
-   the candidate application workflow.
+3. For [#75](https://github.com/vive-code-lang/vive/issues/75), the Surface
+   and Core owners must choose whether to port the preserved standalone
+   `traverse data with mark;` prototype, select another interface, or defer.
+   Its fixture comparator applied at `0bc0789439`, but the selector patch
+   failed on 13 paths. The candidate drops the visitor return; retain the
+   actual entry-argument tape, zero and truncation mutations, exact loan
+   bounds and no-retry-after-join checks. See the [port note](surface/tests/libraries/scoped-traversal-bridge/README.md#choosing-a-public-admission-point).
+4. For [#76](https://github.com/vive-code-lang/vive/issues/76), the joint
+   evaluation owners need independent task and grader custodians. Freeze
+   the private roster and qualify meters before generation. The 22 scalar
+   responses passed all 88 same-response counter comparisons, but none is
+   original stdout from the pinned Opus configuration. GLM still needs
+   confirmed same-request cold, cached and interrupted observations.
+   Apply all three registered 0.50 ceilings, including failure-inclusive
+   tokens per accepted task, plus independent behavior and success checks.
+   See the [registration protocol](surface/authoring/acceptance/REGISTRATION.md#report-without-hiding-the-difficult-cases).
+5. For [#25](https://github.com/vive-code-lang/vive/issues/25), ask both
+   leads whether to adopt the [measured Go rc1/Rust v0.20.0 release pair](docs/vive/10-defradb-parity.md#release-pair-for-the-owners-to-decide)
+   or require clean builds, and who will maintain the corpus and posting
+   observer. Do not rerun the successful compatibility lane to answer an
+   ownership question. Current Go requires a byte-preserving short-ID
+   observer on both closed store copies. Keep the application acceptance
+   decision and FFmpeg qualification separate.
 
 The [paired specification closeout](docs/surface-core-plan.md#4-close-the-paired-specification)
 records reader parity, deliberate source review, current-tool evidence and
