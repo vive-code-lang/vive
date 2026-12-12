@@ -71,19 +71,30 @@ matched and its final bytes differed from the frozen short case.
 
 ## Index observation for the public Plan selector
 
-The bridge tape records the index supplied by the traversal host, not what
-the visitor receives. The visitor uses `logical & 15`, so final bytes do not
+The fallible bridge tape records the index supplied by the traversal host, not
+what the visitor receives. That visitor uses `logical & 15`, so final bytes do not
 distinguish every wrong index: passing 0 at slot 16 produces the same byte as
 passing 16. The retained holdout tapes match all 8,195 host visits and the
 launch counts in both call modes; that verifies the existing bridge observer,
 not the public selector's argument routing.
 
-For [#75](https://github.com/vive-code-lang/vive/issues/75), check the exact
-logical argument at the checked visitor boundary independently of the final
-bytes. Keep the original indices across the uneven split and both launch
-refusal paths; check once-per-slot visitation, boundary canaries and parent
-access after the join. Use a total visitor whose store does not depend on the
-index so an admitted zero-index mutation can keep the final bytes unchanged
-but must fail the argument check. Keep the existing fallible visitor and
-its refusal cases as separate bridge controls. This is a qualification plan,
-not a new admission or execution result.
+Add `--index-control` to the replay command above and choose a fresh output
+directory. This runs a separate [checked visitor](index-visitor.vive): on
+each one-byte loan it stores 42 and returns the logical argument unchanged.
+The native oracle compares that returned word against the physical slot
+number **after the join**, independently of the store and host-recorded
+index. A second build changes just the argument passed at the call to zero.
+Its bytes, canaries, visit counts, host indices and worker outcomes must
+still match, while its returned word must differ at every nonzero index.
+
+On Linux at base `65aee0f91`, using prebuilt tools from checkout
+`c2e0c8910`, the runner exited 0: 42 command exits 0, three expected Rust
+refusals at exit 1 and one expected Surface refusal at exit 2. Inline and
+shared modes each passed seven direct Reference calls, including the maximum
+word, and five native cases. Across both modes the unmodified bridge observed
+49,180 visits; eight mutant runs isolated 49,172 wrong arguments. The three
+8,195-cell cases in each mode observed 3/3, 1/0 and 3/1 attempted/started
+workers respectively. This qualifies the private bridge observer, not a
+current compiler build or a Surface selector for a public writable Plan.
+[#75](https://github.com/vive-code-lang/vive/issues/75) still needs an agreed
+admission point and the same argument check through that interface.

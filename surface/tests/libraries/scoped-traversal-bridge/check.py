@@ -43,6 +43,8 @@ def main():
     parser.add_argument('--lake', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--cc', default='clang-18')
+    parser.add_argument('--index-control', action='store_true',
+                        help='observe the checked visitor argument independently of the stored byte')
     args = parser.parse_args()
     tools_core, lake, out = (path.resolve() for path in (args.tools_core, args.lake, args.output))
     out.mkdir(parents=True)
@@ -73,6 +75,11 @@ def main():
         packet = json.loads((HERE/'CASES.json').read_text())
         holdout = json.loads((HERE/'HOLDOUT.json').read_text())
         cases = [*packet['cases'], holdout]
+        source = HERE/'visitor.vive'
+        if args.index_control:
+            source = HERE/'index-visitor.vive'
+            cases = [c for c in packet['cases'] if c['id'] != 'visitor-refusal-then-complete']
+            report['profile'] = 'private-bridge-index-control'
         cpus = sorted(os.sched_getaffinity(0))[:packet['host_workers']]
         require(len(cpus) == packet['host_workers'], 'the frozen launch matrix needs four available CPUs')
         binaries = tools_core / '.lake/build/bin'
@@ -82,7 +89,7 @@ def main():
         emitter = CORE / 'bench/defradb-slices/Emit.lean'
         actor = CORE / 'bench/defradb-slices/spawn_refusal.c'
         reference = ROOT / 'surface/tests/libraries/byte-stores/Reference.lean'
-        inputs = [Path(__file__).resolve(), HERE/'visitor.vive', HERE/'CASES.json', HERE/'HOLDOUT.json', HERE/'host.rs',
+        inputs = [Path(__file__).resolve(), source, HERE/'CASES.json', HERE/'HOLDOUT.json', HERE/'host.rs',
                   provider, emitter, actor, reference, CORE/'Vive/ScopedTraversal.lean', plan, lake,
                   *sorted((CORE/'runtime').glob('*.h')), *tools.values()]
         report['input_sha256'] = {str(path):digest(path) for path in inputs}
@@ -94,6 +101,11 @@ def main():
         generated = run('render', [lake,'env','lean','--run',emitter], cwd=tools_core)
         (out/'generated.rs').write_text(generated.stdout)
         (out/'host.rs').write_bytes((HERE/'host.rs').read_bytes())
+        if args.index_control:
+            host = (out/'host.rs').read_text()
+            actual = '1, index as u64, &mut tag'
+            require(host.count(actual) == 1, 'visitor argument selector changed')
+            (out/'zero_index.rs').write_text(host.replace(actual, '1, 0, &mut tag'))
         readonly = out/'Readonly.lean'
         readonly.write_text('import Vive.ScopedTraversal\n#eval (Vive.ScopedTraversal.check .read).isSome\n')
         observed = run('readonly-plan', [lake,'env','lean',readonly], cwd=tools_core).stdout.strip()
@@ -109,7 +121,6 @@ def main():
         run('actor', [args.cc,'-std=c11','-c',actor,'-o',out/'actor.o'])
         run('actor-archive', ['ar','rcs',out/'librefusal.a',out/'actor.o'])
         options = ['--core-library',provider,'--core-query','compiled','--lake',lake]
-        source = HERE/'visitor.vive'
         run('source-check', [tools['surfaceCompiler'],'check',source,*options], cwd=tools_core)
         readonly_source = out/'readonly-source.vive'
         original = source.read_text()
@@ -120,7 +131,12 @@ def main():
         code = json.loads(refused.stderr)['diagnostic']['code']
         require(code == 'S_VIEW', 'readonly Source diagnostic differs')
         report['controls']['source_readonly'] = code
-        direct = [row for case in cases if 'input' in case or 'overrides' in case for row in reference_rows(case)]
+        if args.index_control:
+            direct = [(dict(id=str(i), bytes=[17], inputs=[i], mutable=True),
+                       dict(id=str(i), bytes=[42], words=[0,i], ok=True, fault=None, elements_held=0))
+                      for i in (0, 1, 16, 4097, 4098, 8194, 2**64-1)]
+        else:
+            direct = [row for case in cases if 'input' in case or 'overrides' in case for row in reference_rows(case)]
         tape = out/'reference-input.json'
         tape.write_text(json.dumps([offered for offered, _ in direct]))
         for mode in ('inline', 'shared'):
@@ -142,11 +158,18 @@ def main():
             obj = out/(mode+'.o')
             run(mode+'-cc', [args.cc,'-std=c11','-O2','-I',CORE/'runtime','-c',unit,'-o',obj])
             bin_path = out/(mode+'.bin')
-            run(mode+'-rustc', ['rustc','--edition=2021','-O','host.rs','-o',bin_path,
-                 f'-Lnative={out}','-lstatic:+whole-archive=refusal',f'-Clink-arg={obj}',
-                 '-Clink-arg=-Wl,--wrap=pthread_create'], cwd=out)
+            link = [f'-Lnative={out}','-lstatic:+whole-archive=refusal',f'-Clink-arg={obj}',
+                    '-Clink-arg=-Wl,--wrap=pthread_create']
+            run(mode+'-rustc', ['rustc','--edition=2021','-O','host.rs','-o',bin_path,*link], cwd=out)
+            if args.index_control:
+                mutant = out/(mode+'-zero.bin')
+                run(mode+'-rustc-zero', ['rustc','--edition=2021','-O','zero_index.rs','-o',mutant,*link], cwd=out)
             for case in cases:
-                before, after, words = expected(case)
+                if args.index_control:
+                    before = case['input'] if 'input' in case else [i % 97 for i in range(case['length'])]
+                    after, words = [42]*len(before), [[0,i] for i in range(len(before))]
+                else:
+                    before, after, words = expected(case)
                 offered = packet['prefix'] + before + packet['suffix']
                 result = run(mode+'-'+case['id'], ['taskset','-c',','.join(map(str,cpus)),bin_path,case['budget']],
                              stdin=' '.join(map(str,offered)))
@@ -157,6 +180,16 @@ def main():
                 rows += [[v,0,0,0,0,0] for v in packet['suffix']]
                 require(observed == [events,*rows], f'{mode}/{case["id"]}: visit, custody or launch observation differs')
                 report['native'].append(dict(mode=mode, case=case['id'], callbacks=len(before), launches=events))
+                if args.index_control and len(before) > 1:
+                    changed = run(mode+'-zero-'+case['id'],
+                                  ['taskset','-c',','.join(map(str,cpus)),mutant,case['budget']],
+                                  stdin=' '.join(map(str,offered)))
+                    wrong = [list(map(int,line.split())) for line in changed.stdout.splitlines()]
+                    # Change only the checked visitor's result word; all host-recorded indices,
+                    # stores, visit counts, canaries and launch outcomes must still match.
+                    zeros = [events, *[r[:-1]+[0] for r in rows]]
+                    require(wrong == zeros and wrong != observed, 'wrong-index fault not isolated')
+                    report['native'][-1]['zero_argument_mismatches'] = len(before)-1
         require(all(digest(path) == report['input_sha256'][str(path)] for path in inputs),
                 'a checked input or tool changed during replay')
         report['status'] = 'passed'
