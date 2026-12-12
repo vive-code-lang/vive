@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module descending_keys;
+domain Count = 0..18446744073709551615;
+pub complement(edit data:Bytes)->Count {
+    n := Count(data.len);
+    for i in 0..n { data[i] = Count(data[i]) ^ 255; }
+    return n;
+}

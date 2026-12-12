@@ -6,6 +6,7 @@ Choose the operation you want to observe. The [DefraDB port guide](https://githu
 | --- | --- | --- |
 | How does a generated policy affect a query node? | [Query node](query_node_linker/README.md) | Fresh and initialized Rust nodes with handwritten or generated policies. |
 | Does creating an index change how a persisted row is found? | [Index materialization](#create-and-reopen-an-index) | One index-creation request over 65 documents and separate query checks across a restart. |
+| Is one worker per descending string key worthwhile? | [Descending keys](descending_keys/README.md) | Complete per-field encoding on public music metadata and DefraDB writer labels; no server or storage engine timing. |
 | Can the stock and substituted servers replicate each other's writes? | [HTTP replication](rust76_replication/README.md) | A functional check of the four writer/replica pairings. |
 | Does an acknowledged document update survive a process kill? | [Durable patches](#patch-a-document-and-reopen-the-store) | One loopback PATCH at a time and a separate run of the framed journal client. |
 

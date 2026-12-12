@@ -212,6 +212,13 @@ argv = ["python3", "benchmarks/studies/defradb/index_materialization.py"]
 
 [[study]]
 area = "defradb"
+id = "defradb-descending-keys"
+purpose = "Compare stock, serial, one-child and fused encoders on public string-index workloads."
+cwd = "."
+argv = ["python3", "-B", "benchmarks/studies/defradb/descending_keys/run.py"]
+
+[[study]]
+area = "defradb"
 id = "defradb-rust76-http-replication"
 purpose = "Check documents and replica state in four stock and substituted writer/replica pairings as an application smoke test."
 cwd = "."
