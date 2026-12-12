@@ -11075,3 +11075,5 @@ Interface review at `c5a555af1fc07a9c177a09f238bf620364a42eec`: Reviewed VC-009 
 Interface review at `5b54cc6de4267a390b1e92d80f81709b233f1de0`: Reviewed draft 491 source, slot access and package changes across the compiler, interface readers, runtime headers, proof modules and their independent clients.
 
 Interface review at `caea8723c6df46b5be1aca2260d70bd88c0aac60`: Reviewed VC-001 and VC-019. Consecutive code names retain word offsets. Strided tags use compact offsets. The spelling proof, saved frames, three benchmark proof clients, the library reader and the independent diagnostic comparison now use the reviewed compiler interfaces.
+
+Interface review at `7918dcf5febd3f099ad5c60884e7e325369ddca3`: Reviewed the paired byte stores and lookup experiment. The byte stores use the shared region updater. The lookup experiment checks the program before execution. The compiler and language rules are unchanged.

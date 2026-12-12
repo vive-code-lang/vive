@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "caea8723c6df46b5be1aca2260d70bd88c0aac60",
+  "reviewed_commit": "7918dcf5febd3f099ad5c60884e7e325369ddca3",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -24365,7 +24365,13 @@
     },
     {
       "path": "surface/tests/editing/diagnostic-islands/compiled_edit.py"
+    },
+    {
+      "path": "core/tools/LookupRefresh.lean"
+    },
+    {
+      "path": "docs/research/math-corpus-coverage/check_lookup_refresh.py"
     }
   ],
-  "review_reason": "Reviewed VC-001 and VC-019. Consecutive code names retain word offsets. Strided tags use compact offsets. The spelling proof, saved frames, three benchmark proof clients, the library reader and the independent diagnostic comparison now use the reviewed compiler interfaces."
+  "review_reason": "Reviewed the paired byte stores and lookup experiment. The byte stores use the shared region updater. The lookup experiment checks the program before execution. The compiler and language rules are unchanged."
 }
