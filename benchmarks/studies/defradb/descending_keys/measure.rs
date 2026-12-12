@@ -39,12 +39,57 @@ fn encode(arm: usize, input: &[u8]) -> Vec<u8> {
 fn decode_hex(s: &str) -> Vec<u8> {
     (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i+2], 16).unwrap()).collect()
 }
+
+type Row = (Vec<u8>, Vec<u8>);
+fn encode_batch(data: &[Row], split_work: bool) -> Vec<Vec<u8>> {
+    let mut out = vec![Vec::new(); data.len()];
+    let fill = |rows: &[Row], results: &mut [Vec<u8>]| {
+        for ((raw, _), dst) in rows.iter().zip(results) { *dst = encode(1, raw); }
+    };
+    if split_work && data.len() >= 2 {
+        let cut = data.len()/2;
+        let (left, right) = data.split_at(cut);
+        let (front, back) = out.split_at_mut(cut);
+        std::thread::scope(|s| {
+            let child = s.spawn(|| fill(right, back));
+            fill(left, front);
+            child.join().unwrap();
+        });
+    } else { fill(data, &mut out); }
+    out
+}
+
+fn batches(data: &[Row], width: usize) {
+    for rows in data.chunks(width).chain([&data[..0], &data[..1]]) {
+        for parallel in [false, true] {
+            let out = encode_batch(rows, parallel);
+            assert_eq!(out.len(), rows.len());
+            assert!(out.iter().zip(rows).all(|(d, (_, wanted))| d == wanted));
+        }
+    }
+    let expected: usize = data.iter().map(|(_, d)| d.len() + d[4] as usize).sum();
+    for block in 0..4 { for step in 0..2 {
+        let arm = (block+step)%2;
+        let start = Instant::now();
+        let mut sum = 0;
+        for _ in 0..4 { for rows in data.chunks(width) {
+            let out = black_box(encode_batch(black_box(rows), arm == 1));
+            sum += out.iter().map(|d| d.len() + d[4] as usize).sum::<usize>();
+        }}
+        let elapsed = start.elapsed().as_nanos();
+        assert_eq!(sum, expected*4);
+        println!("{block} {arm} {elapsed} {}", data.len()*4);
+    }}
+}
 fn main() {
     let mut text = String::new(); io::stdin().read_to_string(&mut text).unwrap();
     let data: Vec<_> = text.lines().map(|line| {
         let (raw, expected) = line.split_once(':').unwrap(); (decode_hex(raw), decode_hex(expected))
     }).collect();
     assert!(!data.is_empty());
+    if let Some(width) = std::env::args().nth(1) {
+        return batches(&data, width.parse().unwrap());
+    }
     let controls = [vec![], vec![0], vec![255], vec![0,0,255], (0..=255).collect()];
     // These independent edge rows are not part of the workload distribution.
     for input in controls {

@@ -15,3 +15,14 @@ curl -fsSL https://raw.githubusercontent.com/lerocha/chinook-database/7f67772503
 The driver rejects a database hash mismatch. It compiles the original encoder and its constants from Git and exports the serial complement through both native tools. The independent Python oracle escapes zero and complements the entire result; all four arms must match every byte for every row before timing. Empty, zero, `ff`, mixed and all-byte cases also run against stock. Wall time includes constructing the prefix, growth, transformation, consuming the result and dropping it. Retrieval, shuffle, compilation and oracle comparisons are outside the clock. Each seed shuffles the entire cohort; four blocks rotate arm order. Short operations repeat 64 full passes per block and the split runs one, all normalized by keys processed. Each timed pass checks a consumed-output checksum.
 
 Use the per-seed/block paired ratios, not a ratio of independently selected best times. A large consistent loss rules out that treatment here. A small serial or fused difference on one host is grounds for a separate layout and application check, not a language change. [Measured result](../../../results/2026-12-12-descending-keys/README.md).
+
+Add `--batch` to compare another scheduling boundary on all 3,503 tracks.
+Both arms use the same serial Vive encoder per key and return a vector of
+encoded keys in input order. One arm runs serially; one splits the *keys*
+between the caller and one fresh scoped child. Test widths 16, 128, 512
+and the entire corpus, including the final partial batch. The serial and
+parallel arms both allocate, fill, consume and drop the ordered output.
+Each seed checks every output against its input's oracle before timing four
+paired blocks of four complete passes. Empty and singleton batches are
+correctness controls, not timed observations. This does not model database
+commit, ordering between transactions, a worker pool, or retries.

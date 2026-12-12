@@ -67,12 +67,16 @@ def main():
         ap.add_argument('--' + arg, type=Path, required=True)
     ap.add_argument('--rustc', default='rustc')
     ap.add_argument('--cc', default='clang')
+    ap.add_argument('--batch', action='store_true', help='compare ordered serial and split batches of track names')
     args = ap.parse_args()
     c = args.tools_core.resolve(); bin_dir = c / '.lake/build/bin'
-    report = {'defradb': REV, 'chinook_sha256': CHINOOK, 'seeds': SEEDS, 'arms': ARMS,
+    arms = ['serial_batch', 'split_batch'] if args.batch else ARMS
+    report = {'defradb': REV, 'chinook_sha256': CHINOOK, 'seeds': SEEDS, 'arms': arms,
               'unit': 'one complete descending field encode, including prefix construction, output allocation and drop',
               'host': platform.uname().release + ' ' + platform.machine(), 'rustc': call(args.rustc, '--version').strip(),
               'cc': call(args.cc, '--version').splitlines()[0], 'compiler_sha256': {}, 'cohorts': {}}
+    if args.batch:
+        report['unit'] = 'one field in an ordered batch, including output container, optional worker, join and drop'
     with tempfile.TemporaryDirectory(prefix='vive-descending-key-sizes-') as tmp:
         w = Path(tmp); ir = w / 'generated.vive'; obj = w / 'generated.o'; exe = w / 'measure'
         for name in ['surfaceCompiler', 'nativeC']:
@@ -85,21 +89,25 @@ def main():
         (w / 'stock.rs').write_text(producer(args.rust_source))
         shutil.copyfile(HERE / 'measure.rs', w / 'measure.rs')
         call(args.rustc, '--edition=2021', '-O', w / 'measure.rs', '-C', f'link-arg={obj}', '-o', exe)
-        for name, corpus in inputs(args.chinook, args.rust_source):
+        populations = ((n, c, None) for n, c in inputs(args.chinook, args.rust_source))
+        if args.batch:
+            table, tracks, _ = next(populations)
+            populations = ((f'{table}/{width}', tracks, width) for width in (16, 128, 512, len(tracks)))
+        for name, corpus, width in populations:
             # Independent oracle for the complete encoded bytes, escape zero first.
             records = [(v, bytes.fromhex('a5000707') + bytes(255-x for x in v.replace(b'\0', b'\0\xff') + b'\0\1')) for v in corpus]
             lengths = [len(d)-4 for _, d in records]; samples = []
             for seed in SEEDS:
                 order = records.copy(); random.Random(seed).shuffle(order)
-                rows = call(exe, text=''.join(f'{v.hex()}:{d.hex()}\n' for v, d in order))
+                rows = call(exe, *([str(width)] if width else []), text=''.join(f'{v.hex()}:{d.hex()}\n' for v, d in order))
                 for line in rows.splitlines():
                     block, arm, ns, ops = map(int, line.split())
-                    samples.append([seed, block, ARMS[arm], ns, ops])
-            by_arm = {arm: {(seed, block): ns/ops for seed, block, a, ns, ops in samples if a == arm} for arm in ARMS}
+                    samples.append([seed, block, arms[arm], ns, ops])
+            by_arm = {arm: {(seed, block): ns/ops for seed, block, a, ns, ops in samples if a == arm} for arm in arms}
             keys = {(s, b) for s in SEEDS for b in range(4)}
-            if len(samples) != len(keys)*4 or any(rows.keys() != keys for rows in by_arm.values()):
+            if len(samples) != len(keys)*len(arms) or any(rows.keys() != keys for rows in by_arm.values()):
                 raise ValueError('incomplete paired samples')
-            ratios = {a: [by_arm[a][k]/by_arm['stock'][k] for k in sorted(keys)] for a in ARMS[1:]}
+            ratios = {a: [by_arm[a][k]/by_arm[arms[0]][k] for k in sorted(keys)] for a in arms[1:]}
             report['cohorts'][name] = {'rows': len(records), 'raw_bytes': observed(map(len, corpus)),
                 'encoded_tail_bytes': observed(lengths), 'tail_histogram': sorted(collections.Counter(lengths).items()),
                 'median_ns_per_key': {a: round(statistics.median(d.values()), 2) for a, d in by_arm.items()},
