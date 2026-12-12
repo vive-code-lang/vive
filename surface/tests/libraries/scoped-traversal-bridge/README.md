@@ -103,3 +103,30 @@ Restore the [index and default/holdout observations](https://github.com/vive-cod
 with `python3 scripts/artifacts.py restore traversal-index --from release`.
 Inspect `.runs["final-index"]` in `traversal-index.json` for command exits,
 Reference rows, visits and detected zero-argument mismatches.
+
+### Choosing a public admission point
+
+The owners of [#75](https://github.com/vive-code-lang/vive/issues/75) have
+a concrete choice: port the retained standalone `traverse data with mark;`
+prototype, select another interface, or defer public admission. The prototype
+is narrower than a general total callback: it checks one private visitor
+that stores a literal at cell zero and returns the original full-word index.
+The caller supplies one incoming `edit Bytes` span and explicit spawn
+authority. A launch that starts neither child may fall back to serial; a
+joined worker refusal must not repeat any writes.
+
+For a port, observe the argument **at visitor entry**. The prototype drops
+the visitor's return, so the private bridge's returned-word oracle cannot
+be copied into the public caller. The retained prototype uses an `-O0`
+debugger tape of offset, extent, argument and worker identity. Keep the zero
+and 8-bit truncation mutants, including indices above 255. At `-O2`, final
+bytes and launch counts alone do not establish exact argument delivery.
+
+At integration base `0bc0789439`, `git diff <commit>^ <commit> | git apply
+--check` exited 0 for the retained comparator `bebdb86e5` and 1 for the
+selector `1a7745fa1`. The latter patch no longer matches the Surface parser,
+admission, lowering and specification files. This is a patch applicability
+check, not a compiler run. Recover the preserved objects if needed, agree
+on the public profile first, then port it against the current frontend and
+regenerate the paired specifications. Do not apply the old editions or
+count the private bridge as a public-selector pass.
