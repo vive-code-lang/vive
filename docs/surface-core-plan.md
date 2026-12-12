@@ -4,10 +4,13 @@ Use this plan when a source-level change needs a corresponding Core behavior or 
 
 ## Where to resume
 
-The [research handover](../HANDOVER.md#7-first-action-and-roadmap) identifies two independent experiments. Consult the latest [experiment record](research/math-corpus-coverage/experiments.md) before starting either. Each has a different observation that would justify the next step.
+For the application, authoring and traversal decisions, start with the current experiments below. The [research experiment record](research/math-corpus-coverage/experiments.md) retains the separate diagnostic and optimizer studies; neither is a prerequisite for evaluating the application.
 
 | Question | Start with | What the experiment needs to establish |
 | --- | --- | --- |
+| Can a Vive caller distinguish two index postings for the same label? | The [Go posting reader and replay](../surface/tests/algorithms/defradb-posting-key/README.md) and the [stock database history](vive/10-defradb-parity.md#proposed-first-workflow-for-25) | Test one label shared by two live documents, then update only one and reopen. Compare the multiset of `(label, document)` pairs, not distinct labels, counts alone or identical numeric IDs across engines. Retain the independent closed-store observer. |
+| Does the proposed traversal cover a visitor that needs both the prior byte and its full index? | The [indexed rewrite and refusal controls](../surface/tests/libraries/scoped-traversal-bridge/indexed-rewrite/check.py) | A round trip alone is insufficient: two incorrect index treatments restore every byte. Require independent first-pass bytes around the split, the original logical index, and evidence of what ran before a refusal. The private bridge is not a public selector. |
+| Is the cohort being scored the one its owners registered? | The [registration binding](../surface/authoring/acceptance/README.md#before-a-real-cohort) | Before the first request, retain the registration and its digest independently. At scoring, supply both; a self-consistent file created after seeing attempts is not evidence of a freeze. |
 | Would every execution reach the original operation if the optimizer moved it earlier? | The [Core motion study](#6-core-prove-one-projection-step-against-the-actual-reference-machine) and [placement fixtures](../core/tests/integration/loop_plans/motion-placement.vive) | Distinguish an exit that bypasses the operation, a cycle that can avoid it, an intervening call of unknown duration and a changed operand. Even if every path reaches the operation, moving it can change which failure a caller sees first. |
 | Can a diagnostic query reuse a parsed module? | The [Surface diagnostic study](#5-surface-separate-recovery-evidence-from-a-repair-suggestion) and [local-call fixtures](../surface/tests/editing/diagnostic-islands/README.md) | Compare complete diagnostics and query cost on the same inputs with fresh and reused parsing. A caller blocked by a failed dependency still needs a distinct report. |
 
@@ -115,18 +118,21 @@ independent tasks, graders, equivalent Core and Surface capabilities, model
 versions, token counting and budgets before the next new public feature slice.
 Follow the [registration protocol](../surface/authoring/acceptance/REGISTRATION.md)
 and keep held-out tasks with the evaluation owners until execution. Include
-failed attempts and repairs in total cost. Both matched source and complete
-agent-task median ratios must be at most 0.50. Also report failure-inclusive
-cost per accepted task and task success.
+failed attempts and repairs in total cost. For each model, each required
+Surface/Core ratio must be at most 0.50: paired median source cost for each
+tokenizer, paired median provider cost, and failure-inclusive cost per
+accepted task. Report success floors and undefined ratios separately.
 
 The DefraDB leads jointly own [baseline and oracle agreement](https://github.com/vive-code-lang/vive/issues/25).
-Approve the maintained Go and Rust pins, parity corpus, expected behavior and
-artifact owners. Then choose one workflow. The first candidate is the
-[write, reopen and indexed-read history](vive/10-defradb-parity.md#proposed-first-workflow-for-25). Trace the exercised Surface, Core and host paths and
-compare actual outcomes and persisted state against the agreed oracle. Use
-that workflow to select any pair-result, resource, concurrency or host
-connector work. Measure full deployment size and performance on matched
-capability bundles. FFmpeg retains its own qualification and performance lane.
+The [write, reopen and indexed-read history](vive/10-defradb-parity.md#proposed-first-workflow-for-25)
+now has stock physical observations and a bounded Vive service control. The
+[Surface projection](../surface/tests/algorithms/defradb-posting-key/README.md)
+also reads three actual Go keys; it is not the database or the independent
+observer. Extend the history with duplicate labels before selecting pair-result
+syntax. Verify the unaffected document survives reindexing of its neighbor,
+including its physical binding after reopen. The leads must still approve
+both pins, expected behavior, corpus and artifact owners before a parity claim.
+Measure deployment size and performance only on matched capabilities.
 
 The [registration structure check](../surface/authoring/acceptance/README.md#before-a-real-cohort)
 can validate the planned roster before model attempts. The bounded Vive service
@@ -144,8 +150,8 @@ close the implementation or application plan. Keep each gate explicit:
 | Reader parity | Run `python3 scripts/specs.py --write` after authored changes and retain both Markdown/HTML editions. Preserve VC/SF/RP IDs and the SSH example. Match advertised facade signatures and provider names to source. |
 | Reviewed interface | Compare the publishing revision with `docs/spec/sources.lock.json`; classify changes to authority, exits, interpretation, availability and native/host entry separately from implementation-only changes. Reconcile both texts and record the review before advancing the lock. |
 | Current executable evidence | Run the applicable Core and CPU suites from the [spec workflow](spec/README.md#normal-commands). Run the signed and comparator receivers in [handover order](../HANDOVER.md#7-first-action-and-roadmap) on matching tools. Keep expected refusals, actual status and output, source/tool identities, and native host and target with the report. |
-| Public mutable traversal | [#75](https://github.com/vive-code-lang/vive/issues/75) still needs a jointly selected admission point and executed positive and negative cases. Retain the serial composition, private bridge and Core Plan as distinct profiles until then. |
-| Programme acceptance | [#25](https://github.com/vive-code-lang/vive/issues/25) requires the joint DefraDB oracle and run; [#76](https://github.com/vive-code-lang/vive/issues/76) requires registered metering, held-out tasks and both measured cost gates. Neither can be closed by a spec conformance report. |
+| Public mutable traversal | [#75](https://github.com/vive-code-lang/vive/issues/75) needs a jointly selected admission point. Decide whether a checked single-cell operation returning a result fits the total-visitor contract before porting syntax; specify refusal before launch separately from failure after a visitor ran. Do not retry a partially applied rewrite. |
+| Programme acceptance | [#25](https://github.com/vive-code-lang/vive/issues/25) needs the joint oracle and run; [#76](https://github.com/vive-code-lang/vive/issues/76) needs qualified meters, independent held-out tasks, success floors and the three measured cost ratios per model. Neither can be closed by spec conformance. |
 
 The D341/C353 paired check passed through `5097d87c5a`. The source lock
 still names `0301ce5e0b`. Intersect `git diff --name-only 0301ce5e0b
@@ -156,7 +162,7 @@ the passing reader as approval:
 | Scope | Locked paths | Boundary and evidence to review |
 | --- | ---: | --- |
 | Core compiler and IEEE runtime | 10 | Closed nonfaulting calls must not acquire a fault-case loan requirement (VC-002/005). Review guarded loop and record transformations separately from native layout, strict square root, floating flags and host admission (VC-013). Use the maintained requirement, ordered-loop and IEEE checks. |
-| Surface compiler | 13 | Review exact anchored authority and parent identity (VC-005), one-root task capture (VC-008), and provider leaf composition (VC-012). The binder and deque `.value` probes for [#517](https://github.com/vive-code-lang/vive/issues/517) passed using Lean bytecode; the executable-backed component suites are still due. |
+| Surface compiler | 13 | Review exact anchored authority and parent identity (VC-005), one-root task capture (VC-008), and provider leaf composition (VC-012). For [#517](https://github.com/vive-code-lang/vive/issues/517), both unmodified executable-backed suites passed at `90065bab72` using wheel `5381906282` (identical Core tree): one carrier test and five iterator tests, both processes exit 0, no skips. The bare same-carrier producer rejects with `S_LIBRARY`; anchored `.value` rejects with `S_RESOURCE`. This closes that regression, not the other lock reviews. |
 | Standard libraries and their reference | 5 | Review deque drain/consume, map destruction and vector resize/dedup against the actual selected provider declarations. A shared carrier does not merge nominal ownership or finalizers. Keep the producing fixture revisions. |
 | Executable fixture sources | 3 | Review object storage and typed lanes against their independent expectations, including the unlocked files below. Distinguish behavior-preservation runs from proof that a native optimization was selected. |
 | Surface facade and client | 4 | Check `surface/std/{deque,hashmap,vector}.vive` and `surface/tests/stdlib/hashmap-remove-entry/application.vive` against exact provider custody, exits and the producing fixture revision. |
