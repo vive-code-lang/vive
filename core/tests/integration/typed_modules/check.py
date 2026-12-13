@@ -248,7 +248,7 @@ pub fn mix(x:word):word
 """)
     run_native_and_reference(work, client, "mix", [(258, 260)])
     source = provider.read_text()
-    for site in ("cell:Mark<Arg>", "step<Arg>", "extract(x:Mark<Arg>"):
+    for site in ("cell:Mark<Arg>", "step<Arg>", "x:Mark<Arg>"):
         provider.write_text(source.replace(site, site.replace("Arg", "ClientWord")))
         error = subprocess.run([BIN / "vive", "check", client], capture_output=True, text=True)
         assert error.returncode == 1 and "'ClientWord' is not in the template" in error.stderr, error
