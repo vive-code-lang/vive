@@ -493,6 +493,9 @@ def owned_collections():
                            ("subset", "set_is_subset"), ("present", "set_contains")):
         assert proofs[caller]["status"] == "proved" and proofs[caller]["operation"] == worker
     assert proofs["absent"] is None and proofs["held"] is None
+    # update starts with map_init but has a larger argument frame.
+    update, = query("coverage", "tests/integration/objects/storage.vive", "update")["exports"]
+    assert "librarySemantics" not in update["proofs"]
     # The interpreted hash calls follow their key setup in newly allocated PCs.
     collection, = query("coverage", "examples/owned-collections.vive", "main")["exports"]
     service = collection["proofs"]["serviceExecution"]

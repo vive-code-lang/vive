@@ -204,6 +204,7 @@ structure CheckedReturn (e : World I W V) (p : Checked) (q : CheckedProc)
 @[nospecialize] def Reader.check [DecidableEq W] [DecidableEq V] {e : World I W V} (r : Reader e p)
     (q : CheckedProc) (args out : Template W V) (ok : Bool) (guardOnly := false) (start final := 0) :
     Option (CheckedReturn e p q args out ok guardOnly start final) := do
+  guard (args.size == q.decl.args.length)
   let answer ← r.summarize? q args start
   let complete ← answer.finish? ok out final
   if h : guardOnly = true → answer.guardOnly = true then

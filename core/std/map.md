@@ -152,9 +152,10 @@ From the repository root, run
 Read `proofs.librarySemantics` in the export row. The first call selects a
 candidate [map](../Vive/Core/Reference/Library/WordMap/Methods.lean) or
 [set](../Vive/Core/Reference/Library/WordSet/Methods.lean) contract. The
-reader checks the caller's exits, slot contents, memory effects and
-Reference instruction bound, including any steps before the call. It
-requires word keys and word map values. For example, `obtain` returns
+candidate must account for every argument slot, including vacant outputs.
+The reader then checks the caller's exits, slot contents, memory effects
+and Reference instruction bound, including any steps before the call.
+These models require word keys and word map values. For example, `obtain` returns
 the resident word or inserts the proposal. Its caller keeps the proposal
 on both exits and also keeps the key if insertion fails. A `try_insert`
 caller keeps its offer on a duplicate or failed growth. On a set hit,
