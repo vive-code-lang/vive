@@ -281,7 +281,9 @@ As in `api`, an entry in `domains` gives inclusive `bounds` for an interval or
 `storage` for a fixed-width domain. A visible caller alias such as `u.Count`
 is the key. The `nominals` array describes records, variants and resources
 with their readable fields and cases in declaration order. Opaque fields
-and internal task tickets stay hidden.
+and internal task tickets stay hidden. For a transparent type used in a
+signature, `aliases` gives its parameters and resolved type. A named
+packed view exposes its field layouts in `packets`.
 
 To inspect a standard module, use its dotted name. The file spelling
 `std/search.vive` checks the working directory first, and

@@ -210,6 +210,51 @@ pub fn report():Report => Report.Empty()
                     (path.parent / 'shapes.vive').write_text(types.replace(old, new))
                     self.assertNotEqual(query()['fingerprint'], api['fingerprint'])
 
+    def test_selected_alias_includes_accessible_packet_projections(self):
+        wire = """packed P key:u16le item:u8[9007199254740993]
+pub type Words = bytes<P>
+pub bytefields Header 3 tail:u16be@1
+"""
+        client = 'pub import wire as w (Words, Header)\npub fn key(xs:Words):word => word(xs.key[0])\n'
+        with tempfile.TemporaryDirectory() as directory:
+            path = write_files(Path(directory), {'entry.vive': client, 'wire.vive': wire})
+            layout = path.with_name('wire.vive')
+            first = request('api', path=path, entry='key')
+            packet, = first['packets']
+            self.assertEqual(first['aliases']['Words']['resolved']['kind'], f'bytes<{packet}>')
+            self.assertEqual(first['packets'][packet]['item']['offsetBytes'], '9007199254740993')
+            self.assertNotIn('byteLayouts', first)
+            header, = request('api', path=path)['byteLayouts']
+            self.assertEqual(header['fields'][0]['offsetBytes'], 1)
+            call = dict(path=path, entry='key', inputs=['hex:0102'])
+            self.assertEqual(request('run', **call)['observation']['result'], 513)
+            layout.write_text(wire.replace('u16le', 'u16be'))
+            self.assertNotEqual(request('api', path=path, entry='key')['fingerprint'], first['fingerprint'])
+            self.assertEqual(request('run', **call)['observation']['result'], 258)
+            layout.write_text('pub ' + wire)
+            visible = request('api', path=path, entry='key')
+            self.assertIn('w.P', visible['packets'])
+            self.assertEqual(visible['aliases']['Words']['resolved']['kind'], 'bytes<w.P>')
+            self.assertEqual(context.inspect(path, 'key')['aliases'], visible['aliases'])
+
+    def test_generic_alias_target_and_parameter_scope_affect_only_selected_frames(self):
+        src = """pub type T = u16
+pub type Row<A> = A[2]
+pub fn f<T>(x:Row<T>):word => 0
+pub fn g(x:Row<T>):word => 0
+"""
+
+        def query(entry, text):
+            return request('api', path='aliases.vive', source=text, entry=entry)
+
+        generic = query('f<T>', src)
+        self.assertEqual(list(generic['aliases']), ['Row'])
+        self.assertEqual(generic['aliases']['Row']['params'], ['A'])
+        wider = src.replace('u16', 'u32')
+        self.assertEqual(query('f<T>', wider), generic)
+        self.assertNotEqual(query('g', wider)['fingerprint'], query('g', src)['fingerprint'])
+        self.assertNotEqual(query('f<T>', src.replace('[2]', '[3]'))['fingerprint'], generic['fingerprint'])
+
     def test_parallel_call_reports_logical_ownership_and_both_exits(self):
         result = context.inspect(ROOT/'core/std/tests/sync/results.vive', 'outcomes', expand=['arm'])
         self.assertEqual(result['functions']['outcomes']['calls'], ['arm'])

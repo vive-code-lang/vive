@@ -27,6 +27,7 @@ structure Input where
   dependencies : List Source.Module
   files : Source.Files
   providers : List String
+  declarations : Frontend.SourceDeclarations
   checked : Core.Checked
   entries : Thunk Source.Module
   physical : Thunk Physical
@@ -115,10 +116,11 @@ def moduleName (files : Source.Files) (path : FilePath) : String :=
 def load (path : FilePath) (source : String) (r : Json) : IO Input := do
   let (files,providers) ← capture path source r
   let modules ← admitted files files.modules
-  let program := (← admitted files (Frontend.declarations modules)).program
+  let declarations ← admitted files (Frontend.declarations modules)
+  let program := declarations.program
   let checked ← admitted files (Core.check program)
   let some root := modules.head? | throw (IO.userError "missing frame module")
-  return ⟨moduleName files path,root,modules.tail,files,providers,checked,
+  return ⟨moduleName files path,root,modules.tail,files,providers,declarations,checked,
     Thunk.mk (fun _ => publicView files root modules.tail),
     Thunk.mk (fun _ =>
       -- A lowered header omits import proc. Keep the declarations that

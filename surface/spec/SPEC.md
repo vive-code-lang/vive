@@ -188,11 +188,19 @@ readable `fields`, `alternatives` and their `payload` types keep their
 declared order. A sealed variant can expose its cases while
 `constructible` is false. Hidden fields do not contribute their types.
 
-A module query includes its exported integer domains, records, variants
-and resources. The API prefers a public name for each type. Selecting an
-entry limits the query and its fingerprint to that entry and the types
-visible through it. Reordering exposed fields or cases changes the
-fingerprint. The response omits each empty collection.
+The `aliases` object gives the type parameters (`params`) and the
+`resolved` Core type for each transparent alias in the selected frame.
+A named packed view exposes its projections in `packets`, even through
+an alias. Each field gives its `layout`. A scalar at a fixed location
+also gives `offsetBytes`. The `byteLayouts` array describes public
+`bytefields` declarations, including the extent and each field's offset,
+width and byte order.
+
+A module query includes every exported type. The API prefers a public
+name for each type. Selecting an entry limits the query and its
+fingerprint to that entry and the types visible through it. Changing a
+reachable alias target, packed layout or the order of exposed fields or
+cases changes the fingerprint. The response omits each empty collection.
 
 Physical declarations use Core's existing carrier types, ownership and requirement inference. Word expressions and structured control in a physical body lower to ordinary Core operations. The declared frame can carry several borrowed inputs, multiple results, or no value result. The caller still has to satisfy Core's aliasing, liveness and capability rules at each operation. Target-specific instructions and foreign calls retain their existing provider, target and trust boundaries. [VC-001](#vc-001) · [VC-006](#vc-006) · [VC-013](#vc-013)
 

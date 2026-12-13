@@ -40,8 +40,7 @@ private def Procedure.nameTypes (p : Procedure) (ty : Ty → Ty) (protocols : So
     defaultOverrides := rows p.defaultOverrides
     requirements := p.requirements.map fun u => {u with goal := u.goal.map ty app, selectedBody := u.selectedBody.map app} }
 
-def Nominal.nameTypes (r : Nominal) (name : String → String) : Nominal :=
-  let ty := typeName name
+private def Nominal.nameTypes (r : Nominal) (ty : Ty → Ty) : Nominal :=
   {r with
     fields := r.fields.map fun f => {f with ty := ty f.ty}
     alternatives := r.alternatives.map fun (n,ts) => (n,ts.map ty)
@@ -75,10 +74,14 @@ def Nominal.references (r : Nominal) :=
     r.anchor.toList ++ r.anchorView?.toList ++ r.pairedRoots?.toList.flatMap (fun (a,b) => [a,b])
 
 /-- Follow checked alias bodies, signatures and accessible fields. -/
+def typeClosure (nominals : List Nominal) (scope : TypeScope) : List String → Source.Reachable.Paths :=
+  let edges := Std.HashMap.ofList (nominals.map fun n => (n.name, n.references))
+  fun names =>
+    let aliases := names.filterMap fun key => (scope.alias? key).map Prod.snd
+    Source.Reachable.visit edges {} (names ++ typeReferences aliases)
+
 def Interface.reachableTypes (i : Interface) (names : List String) (scope : TypeScope) :=
-  let aliases := names.filterMap fun key => (scope.alias? key).map Prod.snd
-  let edges := Std.HashMap.ofList (i.nominals.map fun n => (n.name, n.references))
-  Source.Reachable.visit edges {} (names ++ typeReferences aliases ++ i.procedures.flatMap Procedure.references)
+  typeClosure i.nominals scope (names ++ i.procedures.flatMap Procedure.references)
 
 /-- Expose the selected declarations and the shapes needed to read their
     signatures. An unrelated sibling in the same file adds no new type. -/
@@ -88,15 +91,14 @@ def Interface.nameTypes (i : Interface) (members : Source.FileExports) (scope : 
   if members.nominals.isEmpty && protocols.isEmpty && i.nominals.isEmpty && i.byteLayouts.isEmpty then return i
   let labels := members.nominals.labels
   let names := Source.preferredNames members.nominals
-  let label := fun key => names.getD key key
-  let ty := typeName label
+  let ty := typeName (fun key => names.getD key key)
   let seen := i.reachableTypes names.keys scope
   let expose := fun key => if seen.contains key then
     match labels key with | [] => [key] | ns => ns
     else []
   let procedures := i.procedures.map (·.nameTypes ty protocols)
   let nominals := i.nominals.flatMap fun r =>
-    let named := r.nameTypes label
+    let named := r.nameTypes ty
     (expose r.name).map fun name => {named with name}
   let layouts := i.byteLayouts.flatMap fun r => (expose r.name).map fun name => {r with name}
   return ⟨procedures,nominals,layouts⟩

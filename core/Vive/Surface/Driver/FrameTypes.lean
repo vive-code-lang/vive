@@ -8,42 +8,71 @@ import Vive.Surface.Driver.FrameInput
 namespace Vive.Surface.Driver.FrameRequest
 open Lean
 
-/-- Index the checked graph once for an entire export group. Opaque fields
-    contribute only the types a caller is allowed to inspect. -/
+private def names : Core.TypeExpr → List String
+  | .integer _ => []
+  | .array _ item => names item
+  | .app n args => n :: args.flatMap names
+
+/-- A transparent alias disappears from the checked type. Retain any
+    spelling in the published frame, including inside a type argument. -/
+def frameAliases (i : Input) : List String → Source.Signature → List Core.Ty :=
+  let calls := i.files.publicCalls
+  if !calls.aliases.any (fun l => l.words matches ["type",_,"=",_]) then fun _ _ => []
+  else fun params sig => sig.formals.flatMap fun f => Id.run do
+    let some source := f.type | return []
+    let .ok ty := Core.TypeExpr.read (Frame.unanchored source) | return []
+    return (names ty).filterMap fun n =>
+      if !params.contains n && (calls.typeScope.alias? n).isSome then some (.named n []) else none
+
+private def packet (fields : Core.PackedFields) : Json := json <| fields.toList.map fun (name,f) =>
+  let info := json [("layout",toJson f.format.spelling)]
+  (name,f.offset.elim info fun n => info.setObjVal! "offsetBytes" (integerJson n))
+
+private def aliasInfo (name : String → String) (key : String) (params : List String) (ty : Core.Ty) :
+    String × Json := Id.run do
+  match ty with
+  | .integer (.interval n lo hi) =>
+    if n == key then return ("domains",json [("bounds",.arr #[integerJson lo,integerJson hi])])
+  | .integer (.fixed n rep) =>
+    if n == key then return ("domains",json [("storage",toJson rep.spelling)])
+  | _ => pure ()
+  let resolved := Core.Declarations.typeJsonAs name ty
+  return ("aliases",json [("params",toJson params),("resolved",Core.Declarations.asJson integerJson resolved)])
+
+/-- Index the external view once for the entire export group. The edges
+    include readable fields and cases. Opaque fields have no outgoing edges. -/
 def reachableTypes (i : Input) (types : Frame.TypeNames) (whole : Bool) :
     List Core.Ty → List (String × Json) :=
   let declared := i.checked.records.map (Core.Declarations.nominal i.checked.records none)
-  let edges := Std.HashMap.ofList <| declared.map fun r => (r.name, r.references)
-  let scope := i.files.publicCalls.typeScope
+  let calls := i.files.publicCalls
+  let scope := calls.typeScope
+  let closure := Core.Declarations.typeClosure declared scope
   let exported := if whole then (i.files.exports.getD i.root.file.get! {}).nominals else {}
-  let aliases := exported.labels
+  let labels := exported.labels
   let preferred := fun key => types.bindings.getD key key
-  let spellings := fun key => preferred key :: (aliases key).erase (preferred key)
-  let records := Std.HashMap.ofList <| declared.map fun r =>
-    let render := Thunk.mk fun _ =>
-      let named := r.nameTypes preferred
-      (spellings r.name).map fun name =>
-        (name, Core.Declarations.asJson integerJson (JsonOutput.encode {named with name}))
-    (r.name,render)
+  let encode := Core.Declarations.asJson integerJson
+  let records := declared.map fun r =>
+    (r.name,("nominals",Thunk.mk fun _ => encode (Core.Declarations.nominalJsonAs preferred r)))
+  let layouts := i.declarations.byteLayouts.map fun l =>
+    (l.name,("byteLayouts",Thunk.mk fun _ => encode (JsonOutput.encode l)))
+  let indexed := Std.HashMap.ofList (records ++ layouts)
+  let info? := fun key => do
+    if let some (kind,row) := indexed[key]? then return (kind,row.get)
+    if let some p := calls.packets[key]? then return ("packets",packet p)
+    let (params,ty) ← scope.alias? key
+    return aliasInfo preferred key params ty
   let roots := exported.values
-  let bodies := roots.filterMap fun key => (scope.alias? key).map Prod.snd
   fun args => Id.run do
-    let reached := Source.Reachable.visit edges {} (roots ++ Core.Declarations.typeReferences (bodies ++ args))
-    let mut domains := []
-    let mut nominals := #[]
+    let reached := closure (roots ++ Core.Declarations.typeReferences args)
+    let mut groups : Std.HashMap String (List (String × Json)) := {}
     for key in reached do
-      if let some r := records[key]? then
-        for row in r.get do nominals := nominals.push row
-      let some (_, ty) := scope.alias? key | continue
-      let info ← match ty with
-        | .integer (.interval _ lo hi) => pure (json [("bounds", .arr #[integerJson lo, integerJson hi])])
-        | .integer (.fixed _ rep) => pure (json [("storage", toJson rep.spelling)])
-        | _ => continue
-      for name in spellings key do
-        domains := (name,info) :: domains
-    let fields := if domains.isEmpty then [] else [("domains",json domains)]
-    if nominals.isEmpty then return fields
-    let ordered := nominals.qsort fun a b => a.1 < b.1
-    return ("nominals",.arr (ordered.map Prod.snd)) :: fields
+      let some (kind,info) := info? key | continue
+      for name in preferred key :: (labels key).erase (preferred key) do
+        groups := groups.alter kind fun rows => some ((name,info) :: rows.getD [])
+    return groups.toList.map fun (kind,rows) =>
+      if kind == "nominals" || kind == "byteLayouts" then
+        let ordered := rows.toArray.qsort fun a b => a.1 < b.1
+        (kind,.arr (ordered.map fun (name,row) => row.setObjVal! "name" (toJson name)))
+      else (kind,json rows)
 
 end Vive.Surface.Driver.FrameRequest

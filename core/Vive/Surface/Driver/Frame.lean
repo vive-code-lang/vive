@@ -51,11 +51,15 @@ private def Input.typeLabel (i : Input) (symbol : String) : Option String :=
 
 private def frameTypes (i : Input) (types : Frame.TypeNames) (whole : Bool) :
     Array Source.Declaration → List (String × Json) :=
-  let frames := Std.HashMap.ofList (i.checked.procs.map fun p => (p.decl.name, p.decl.args))
+  let frames := Std.HashMap.ofList (i.declarations.program.procs.map fun p => (p.name,p))
   let describe := reachableTypes i types whole
+  let aliases := frameAliases i
   fun ds => describe <| ds.toList.flatMap fun d =>
-    let key := i.symbol (Source.Targets.name d.procedure.get!.name)
-    (frames.getD key []).map (·.ty)
+    let proc := d.procedure.get!
+    let key := i.symbol (Source.Targets.name proc.name)
+    match frames[key]? with
+    | none => []
+    | some p => p.args.map (·.ty) ++ aliases p.params proc.frame
 
 /-- Physical slots retain access modes and exit masks. When a logical
     transfer reuses a slot, those masks alone cannot identify the results. -/

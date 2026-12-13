@@ -135,6 +135,7 @@ def checkedFrames (i : Input) (files : CapturedSources) (structured : Bool) : Ex
     else resolve path name
   let types := fun (selected bodies : Std.HashSet String) =>
     let labels := docs.get.types
+    let aliases := frameAliases i
     -- Include named intermediates from visible bodies. Compiler-only
     -- carriers such as task observation tickets have no source label.
     let named := fun (slot : Core.Slot) =>
@@ -144,7 +145,10 @@ def checkedFrames (i : Input) (files : CapturedSources) (structured : Bool) : Ex
       let name := names.get! p.decl.name
       if !selected.contains name then [] else
       let locals := if bodies.contains name then p.decl.locals.filter named else []
-      (p.decl.args ++ locals).map (·.ty)
+      let file := p.decl.issuedIn.getD p.decl.origin
+      let env := docs.get.scopes[file]?.bind (·.get.toOption)
+      let c := env.bind (·.own[p.decl.sourceName]?)
+      (p.decl.args ++ locals).map (·.ty) ++ c.elim [] fun d => aliases d.typeParams d.frame
     reachableTypes i labels false roots
   return ⟨members,selector,types⟩
 

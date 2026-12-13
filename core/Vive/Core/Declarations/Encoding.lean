@@ -10,33 +10,37 @@ open JsonOutput (Value Encode encode object)
 private def unary (kind : String) (element : Value) : Value :=
   object [("kind", encode kind), ("element", element)]
 
-def typeJson (t : Ty) : Value := match t with
-  | .host (.record name) => object [("kind", .string "host-record"), ("name", encode name)]
-  | .host (.slice elem) => unary "host-slice" (typeJson (.host elem.type))
+def typeJsonAs (label : String → String) (t : Ty) : Value := match t with
+  | .host (.record name) => object [("kind", .string "host-record"), ("name", encode (label name))]
+  | .host (.slice elem) => unary "host-slice" (typeJsonAs label (.host elem.type))
   | .var name => object [("kind", .string "parameter"), ("name", encode name)]
   | .integer (.fixed name rep) =>
-    object [("kind", .string "domain"), ("name", encode name), ("storage", encode rep.spelling)]
+    object [("kind", .string "domain"), ("name", encode (label name)), ("storage", encode rep.spelling)]
   | .integer (.interval name lo hi) =>
-    object [("kind", .string "domain"), ("name", encode name), ("bounds", encode (lo,hi))]
-  | .named "mutslice" [e] => unary "mutslice" (typeJson e)
-  | .named name args => object [("kind", .string "nominal"), ("name", encode name),
-      ("arguments", .array (args.map typeJson))]
-  | .view w e => unary (if w then "mutview" else "view") (typeJson e)
-  | .array n e => object [("kind", .string "array"), ("count", encode n), ("element", typeJson e)]
-  | .arrayPrefix n e => object [("kind", .string "arrayPrefix"), ("count", encode n), ("element", typeJson e)]
-  | .buf e => unary "buffer" (typeJson e)
-  | .slots e => unary "slots" (typeJson e)
-  | .destinations e => unary "destinations" (typeJson e)
-  | .destination e => unary "destination" (typeJson e)
-  | .cell e => unary "cell" (typeJson e)
-  | .compact e => unary "compact" (typeJson e)
-  | .ref e => unary "ref" (typeJson e)
-  | .slice e => unary "slice" (typeJson e)
+    object [("kind", .string "domain"), ("name", encode (label name)), ("bounds", encode (lo,hi))]
+  | .named "mutslice" [e] => unary "mutslice" (typeJsonAs label e)
+  | .named name args => object [("kind", .string "nominal"), ("name", encode (label name)),
+      ("arguments", .array (args.map (typeJsonAs label)))]
+  | .view w e => unary (if w then "mutview" else "view") (typeJsonAs label e)
+  | .array n e => object [("kind", .string "array"), ("count", encode n), ("element", typeJsonAs label e)]
+  | .arrayPrefix n e => object [("kind", .string "arrayPrefix"), ("count", encode n), ("element", typeJsonAs label e)]
+  | .buf e => unary "buffer" (typeJsonAs label e)
+  | .slots e => unary "slots" (typeJsonAs label e)
+  | .destinations e => unary "destinations" (typeJsonAs label e)
+  | .destination e => unary "destination" (typeJsonAs label e)
+  | .cell e => unary "cell" (typeJsonAs label e)
+  | .compact e => unary "compact" (typeJsonAs label e)
+  | .ref e => unary "ref" (typeJsonAs label e)
+  | .slice e => unary "slice" (typeJsonAs label e)
+  | .packedBytes w (.packet name) =>
+    object [("kind", encode ((if w then "mutbytes" else "bytes") ++ "<" ++ label name.val ++ ">"))]
   | .host .text | .boolean | .word | .octet | .integer (.structural _) | .fp _ | .owner | .span | .bytes | .mutbytes | .packedBytes .. =>
     object [("kind", encode t.spelling)]
 decreasing_by
   · cases elem <;> simp [HostView.Element.type]
   all_goals decreasing_tactic
+
+def typeJson := typeJsonAs id
 
 private instance : Encode Ty := ⟨typeJson⟩
 
@@ -94,24 +98,32 @@ instance : Encode Procedure := ⟨fun p => object <|
   (if p.defaultOverrides.isEmpty then [] else [("defaultOverrides", encode p.defaultOverrides)]) ++
   (if p.requirements.isEmpty then [] else [("requirements", .array (p.requirements.map (requirement p.explainRequirements)))])⟩
 
-instance : Encode ReadableField := ⟨fun f => object [("name", encode f.name), ("ty", encode f.ty)]⟩
+private def fieldJson (ty : Ty → Value) (f : ReadableField) :=
+  object [("name", encode f.name), ("ty", ty f.ty)]
+
+instance : Encode ReadableField := ⟨fieldJson typeJson⟩
 
 instance : Encode StorageAllocator := ⟨fun a =>
   object [("allocate", encode a.allocate), ("release", encode a.release)]⟩
 
-instance : Encode Nominal := ⟨fun n => object <|
-  [("name", encode n.name), ("params", encode n.params), ("resource", encode n.resource),
-   ("hostOwned", encode n.hostOwned), ("anchor", encode n.anchor),
-   ("constructible", encode n.constructible), ("fields", encode n.fields)] ++
-  (if n.reprC then [("repr",encode "C")] else []) ++ optional "alignment" n.alignment ++
-  optional "allocator" n.allocator ++ optional "disposer" n.disposer ++
-  (if n.openMethods.isEmpty then [] else [("openMethods",encode n.openMethods)]) ++
-  (if n.hostView then [("hostView", encode true)] else []) ++
-  (if n.alternatives.isEmpty then [] else [("alternatives",.array (n.alternatives.map fun (tag,ts) =>
-    object [("name",encode tag),("payload",encode ts)]))]) ++
-  (if n.uses.isEmpty then [] else [("derives",encode n.uses)]) ++
-  optional "anchorView" n.anchorView? ++ optional "anchorField" n.anchorField? ++
-  optional "pairedRoots" n.pairedRoots? ++ optional "pairedFields" n.pairedFields?⟩
+def nominalJsonAs (label : String → String) (n : Nominal) : Value :=
+  letI : Encode Ty := ⟨typeJsonAs label⟩
+  letI : Encode ReadableField := ⟨fieldJson (typeJsonAs label)⟩
+  object <|
+    [("name", encode n.name), ("params", encode n.params), ("resource", encode n.resource),
+     ("hostOwned", encode n.hostOwned), ("anchor", encode n.anchor),
+     ("constructible", encode n.constructible), ("fields", encode n.fields)] ++
+    (if n.reprC then [("repr",encode "C")] else []) ++ optional "alignment" n.alignment ++
+    optional "allocator" n.allocator ++ optional "disposer" n.disposer ++
+    (if n.openMethods.isEmpty then [] else [("openMethods",encode n.openMethods)]) ++
+    (if n.hostView then [("hostView", encode true)] else []) ++
+    (if n.alternatives.isEmpty then [] else [("alternatives",.array (n.alternatives.map fun (tag,ts) =>
+      object [("name",encode tag),("payload",encode ts)]))]) ++
+    (if n.uses.isEmpty then [] else [("derives",encode n.uses)]) ++
+    optional "anchorView" n.anchorView? ++ optional "anchorField" n.anchorField? ++
+    optional "pairedRoots" n.pairedRoots? ++ optional "pairedFields" n.pairedFields?
+
+instance : Encode Nominal := ⟨nominalJsonAs id⟩
 
 instance : Encode ByteField := ⟨fun f => object
   [("name", encode f.name), ("offsetBytes", encode f.offset.toNat), ("widthBytes", encode f.layout.bytes),
