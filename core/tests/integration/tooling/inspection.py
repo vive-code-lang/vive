@@ -25,11 +25,11 @@ def inspect(file, procedure, statement, *trials):
 def package_selectors(root):
     manifest = '[package]\nlanguage = "1"\nname = "checks"\nversion = "1"\n'
     for module in ("first", "second"):
-        manifest += f'[[module]]\nname = "{module}"\nsurface = ["{module}.vive"]\n'
+        manifest += f'[[module]]\nname = "{module}"\nsources = ["{module}.vive"]\n'
         (root / f"{module}.vive").write_text(
-            f"module {module}; pub domain Num = 0..9;\n"
-            "adjust(n: Num) -> Num { return n; }\n"
-            f"pub {module}_call(n: Num) -> Num {{ return adjust(n); }}\n")
+            "pub domain Num = 0..9\n"
+            "fn adjust(n:Num):Num => n\n"
+            f"pub fn {module}_call(n:Num):Num => adjust(n)?\n")
     (root / "vive.toml").write_text(manifest)
     result = subprocess.run([VIVE, "coverage", root, "adjust"], text=True, capture_output=True)
     assert result.returncode == 1 and "ambiguous" in result.stderr, result
@@ -45,28 +45,28 @@ def package_selectors(root):
 def sibling_layout(root):
     root.mkdir()
     (root / "vive.toml").write_text('[package]\nlanguage = "1"\nname = "layout"\nversion = "1"\nsources = ["read.vive"]\n')
-    (root / "row.vive").write_text("private record Row open in read.vive value:word\n")
+    (root / "row.vive").write_text("pub opaque record Row open in read.vive value:word\n")
     (root / "read.vive").write_text(
-        "imports row\nfamily Readers\n  fn first(item:&Row) -> n:word = item.value\n"
-        "instantiate Readers\nfn twice(item:&Row) -> n:word = first(item)? +% item.value\n")
+        "import row (Row)\nfamily Readers\n  fn first(item:&Row):word => item.value\n"
+        "instantiate Readers\npub fn twice(item:&Row):word => first(item)? +% item.value\n")
     row, = query("coverage", root, "twice")["exports"]
     assert row["proofs"]["sourceProgram"]["status"] == "proved", row
 
 
 def policy_loan(path):
     default = """places: word
-policy fn digest<T>(key:T) -> result
+pub policy fn digest<T>(key:T) -> result
   result = 1
 """
-    binding = """private fn reject(key:word) -> result
+    binding = """fn reject(key:word) -> result
   guard key > 2
   result = 7
 bind digest<word> reject
 """
-    caller = """fn go(val value, seed) -> result
+    caller = """pub fn go(val value, seed) -> result
   let peer:ref<word>
   ref.local peer value
-  if try digest(seed, result)
+  if try invoke digest(seed, result)
     return
   ref.word result peer
 """
@@ -253,22 +253,19 @@ fn accumulate(n:word):word
 
 def conditional_values(root):
     path = root / "sizes.vive"
-    path.write_text("""module sizes;
-import std.vector as v;
-pub size(view xs:v.Vector, empty:bool) -> v.Count {
-  Ok(n) := v.len(xs) else return 0;
-  x := if empty then 0 else n;
-  return x;
-}
-pub first(view src:bytes) -> word {
-  x := if word(src.len) == 0 then 7 else word(src[0]);
-  return x;
-}
+    path.write_text("""import std.owned_vector (Vector, vector_len)
+pub fn size(xs:&Vector<word>, empty:bool):word
+  if !try invoke vector_len(xs, n) return 0
+  x := if empty then 0 else n
+  return x
+pub fn first(src:bytes):word
+  x := if src.len == 0 then 7 else word(src[0])
+  return x
 """)
     for name in ("size", "first"):
         row, = query("coverage", path, name)["exports"]
-        proof = row["proofs"]["sourceLexical"]
-        assert proof["status"] == "proved" and proof["direction"] == "equivalence", proof
+        for key in ("sourceFramed", "sourceEvaluation"):
+            assert row["proofs"][key]["status"] == "proved", row["proofs"][key]
 
 
 def check():
@@ -339,19 +336,19 @@ def transaction_service():
         # An ordinary procedure can return its incoming transaction.
         # The service entry requires both exits to settle that transaction.
         live = Path(tmp) / "live.vive"
-        live.write_text("import transaction\nproc main in @txn:fresh ok @txn:fresh err @txn:fresh\n  return ok\nend\n")
+        live.write_text("import std.transaction\npub proc main in @txn:fresh ok @txn:fresh err @txn:fresh\n  return ok\nend\n")
         row, = query("coverage", live, "main")["exports"]
         assert row["proofs"]["protocolExecution"]["status"] == "proved"
         assert row["proofs"]["protocolRetirement"]["status"] == "unsupported"
         # The first call of a one-slot join uses the name of a library method with a different arity.
         caller = Path(tmp) / "caller.vive"
         caller.write_text("""places: word
-private fn shared_release(n) -> v
+fn shared_release(n) -> v
   return 22
-private fn idle()
+fn idle()
   return
-fn enclosing() -> n
-  shared_release(1, n) either
+pub fn enclosing() -> n !{spawn}
+  invoke shared_release(1, n) either
   invoke parallel idle() | idle() -> done, done, done, done, done
   done:
   return n
