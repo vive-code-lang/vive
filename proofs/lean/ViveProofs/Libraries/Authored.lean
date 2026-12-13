@@ -371,7 +371,7 @@ constructors with their exact representability checks.
     in logical order. Early close takes at most seven Reference
     instructions plus eight per original moved across a gap.
 
-    `DequeTransfer` covers the checked word append and split workers,
+    `DequeTransfer` covers the checked append and split workers for arbitrary residents,
     including capacity selection, refused allocation and every move
     between the two circular backings. `Family.restore` appends a
     newly split suffix back into the prefix. This recovers the original

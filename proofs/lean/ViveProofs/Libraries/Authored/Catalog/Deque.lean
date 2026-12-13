@@ -50,12 +50,12 @@ def reserve (q : Reserve.Operation) (mode : String) : Rule :=
   ⟨model "Reserve.Operation.spec" ("Reserves the additional room with "++mode++" growth") alloc account (input:=residents),
     _,.counted,q.spec (α:=Reference.Value) true,fun p proc => Reserve.worker? p proc q Reference.Value⟩
 def append := rule "ViveProofs.Libraries.Authored.DequeTransfer.Append.spec"
-  "Two valid word rings with independently wrapped allocations"
+  "Two valid rings of arbitrary residents with independently wrapped allocations"
   "Concatenates the sequences, retaining the emptied donor's head and capacity"
   "An unrepresentable length or allocation denial preserves both rings"
   "Accounts for receiver growth before moving any resident" "donor length"
   DequeTransfer.Append.spec DequeTransfer.Append.read?
-def splitOff := rule "ViveProofs.Libraries.Authored.DequeTransfer.Split.spec" ring
+def splitOff := rule "ViveProofs.Libraries.Authored.DequeTransfer.Split.spec" residents
   "Keeps the prefix in place and returns the suffix in a fresh ring"
   "An invalid position or allocation denial retains the entire ring"
   "Accounts for the suffix allocation and preserves the split index" "suffix length"
@@ -149,8 +149,6 @@ def discard := project (model "Drain.discard" "Consumes remaining items, closes 
   "remaining items and shorter side of the gap" cursor) (scalar 1) Drain.discard Drain.Dispose.releasePaths
 
 def base : String → Option Rule
-  | "deque_append" => some append
-  | "deque_split_off" => some splitOff
   | "deque_len" => some (read .len "Returns the length" (scalar 1 true))
   | "deque_capacity" => some (read .capacity "Returns the capacity" (scalar 1 true))
   | "deque_get" => some (read .get "Returns a shared reference to the indexed word" (borrow 2))
@@ -182,6 +180,8 @@ def base : String → Option Rule
   | _ => none
 
 def get : Registry
+  | "deque_append",[_] => some append
+  | "deque_split_off",[_] => some splitOff
   | "deque_truncate",[_] => some (resize .cut "Keeps at most the requested prefix")
   | "deque_clear",[_] => some clear
   | "deque_resize_copy",[ty] =>

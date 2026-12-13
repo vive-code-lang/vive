@@ -62,6 +62,10 @@ For arbitrary Reference values, the [reserve proofs](../Vive/Core/Reference/Libr
 cover both growth policies. `preserves` proves that growth
 retains the ordered sequence and refusal retains the ring and held memory.
 `exact_cap` gives the capacity after successful exact reservation.
+The [split and append proof](../../proofs/lean/ViveProofs/Libraries/Authored/DequeTransfer/Family.lean)
+shows that appending a successfully split suffix back to its prefix
+restores the original ring and leaves the new allocation empty.
+The rejoin requires no further allocation.
 The [insertion](../Vive/Core/Reference/Library/WordDeque/Insert/Model.lean),
 [indexed removal](../Vive/Core/Reference/Library/WordDeque/Remove/Model.lean)
 and [pop](../Vive/Core/Reference/Library/WordDeque/Pop/Model.lean) models

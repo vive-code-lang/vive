@@ -72,6 +72,7 @@ run_cmd
     discard <| IO.ofExcept (model.certify req)
 
   let deque ← IO.ofExcept (discover (← Vive.Source.load "../../core/std/owned_deque.vive"))
+  discard <| IO.ofExcept (DequeTransfer.certify deque .owner)
   for (name,ty) in [("deque_clear",Vive.Core.Ty.owner),
                     ("deque_resize_copy",.word),("deque_resize_copy",pair)] do
     let req ← IO.ofExcept (deque.query name [ty])

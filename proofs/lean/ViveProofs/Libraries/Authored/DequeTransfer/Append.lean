@@ -21,7 +21,7 @@ def code (reserve move : String) : List Instr :=
    .step (.pack 1 [2,3]) 11 11,
    .ret false]
 structure Kernel (p : Checked) (q : CheckedProc) where
-  reserve : Library.Worker p (Reserve.Worker p · .reserve)
+  reserve : Library.Worker p (Reserve.Worker p · .reserve Value)
   move : Library.Worker p (Loop.Kernel p)
   body : Body q (code reserve.name move.name) 7
 
@@ -32,9 +32,9 @@ local notation "num" => word a.donor.len.toUInt64
 local notation "size" => word a.space.deq.len.toUInt64
 local notation "end_" => word (Nat.toUInt64 (a.space.deq.head+a.space.deq.len))
 local notation "mem" => a.space.mem
-def opened (v : Ring) (n : Option Value) : Slots :=
+def opened (v : Ring Value) (n : Option Value) : Slots :=
   #[some v.owner,none,some (orig).image.storage,word (orig).head.toUInt64,n,none,none,none,none]
-def stage (s d : Ring) (pos len : Option Value) : Slots :=
+def stage (s d : Ring Value) (pos len : Option Value) : Slots :=
   #[none,none,some s.image.storage,word s.head.toUInt64,num,some d.image.storage,word d.head.toUInt64,pos,len]
 def moved := a.stage a.empty a.combined end_ size
 
@@ -90,7 +90,7 @@ theorem executes : a.spec.runs p q ((cost g).bound a.spec.units) := by
   rw [fuel]; exact call.before ((step (g.body.site 0) unpack).trans (step (g.body.site 1) len))
 
 def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) := do
-  let reserve ← Library.Worker.find? p q 2 (Reserve.worker? p · .reserve)
+  let reserve ← Library.Worker.find? p q 2 (Reserve.worker? p · .reserve Value)
   let move ← Library.Worker.find? p q 6 (Loop.inspect? p)
   let g := Kernel.mk reserve move (←body? q (code reserve.name move.name) 7).down
   return ⟨cost g,executes g⟩

@@ -26,7 +26,7 @@ structure Kernel (p : Checked) (q : CheckedProc) where
   move : Library.Worker p (Loop.Kernel p)
   body : Body q (code init.name move.name) 7
 
-variable (g : Kernel p q) (r : Request)
+variable (g : Kernel p q) (r : Request Value)
 local notation "len" => word r.deq.len.toUInt64
 local notation "num" => word (Nat.toUInt64 (size r))
 local notation "pos" => word (Nat.toUInt64 (r.deq.head+cut r))
@@ -34,7 +34,7 @@ local notation "new" => Init.Request.result (init r)
 local notation "mem" => Init.Request.final (init r)
 def opened (n k out : Option Value) : Slots :=
   #[none,word r.a,out,some r.deq.image.storage,word r.deq.head.toUInt64,n,k,none,none,none]
-def stage (src dst : Ring) (i : Option Value) : Slots :=
+def stage (src dst : Ring Value) (i : Option Value) : Slots :=
   #[none,word r.a,none,some src.image.storage,word src.head.toUInt64,len,num,some dst.image.storage,word dst.head.toUInt64,i]
 def moved (d : Ring) := stage r (before r) (suffix r d) pos
 
@@ -49,20 +49,21 @@ private theorem publish (d : Ring) : Returns p r.policy 3 ⟨q,8,moved r d⟩ me
   exact ⟨out,(step (g.body.site 8) x).trans ((step (g.body.site 9) y).trans (ret (g.body.site 10))),rfl⟩
 
 private theorem send (ok : fits r) (h : new=some d) :
-    ([3,9,7,8,6].map fun i => (stage r r.deq d pos)[i]!).toArray=(move r ok h).args := by
-  have z : d.len=0 := congrArg Ring.len (Init.Request.success h).1
+    ([3,9,7,8,6].map fun i => (stage r r.deq (fresh d) pos)[i]!).toArray=(move r ok h).args := by
+  have z : (fresh d).len=0 := rfl
   simp only [Run.args,Run.slots,Run.end_,move,z,Nat.add_zero];rfl
 private theorem receive (ok : fits r) (h : new=some d) :
-    restoreArgs (stage r r.deq d pos) [3,9,7,8,6] (move r ok h).output=moved r d := by
-  have z : d.len=0 := congrArg Ring.len (Init.Request.success h).1
+    restoreArgs (stage r r.deq (fresh d) pos) [3,9,7,8,6] (move r ok h).output=moved r d := by
+  have z : (fresh d).len=0 := rfl
   rw [Run.output,joined r ok h]
   simp only [Run.slots,Run.end_,move,z,Nat.add_zero];restoreDeque
 
 include g in
 theorem successful (ok : fits r) (h : new=some d) :
     Returns p r.policy (Loop.fuel (size r)+6) ⟨q,5,opened r len num (some d.owner)⟩ mem true (output r (some d)) mem := by
-  let f := stage r r.deq d
-  have unpack : runOp r.policy (opened r len num (some d.owner)) mem (.unpack 2 [7,8])=.ok ⟨true,f none,mem⟩ := rfl
+  let f := stage r r.deq (fresh d)
+  have unpack : runOp r.policy (opened r len num (some d.owner)) mem (.unpack 2 [7,8])=.ok ⟨true,f none,mem⟩ := by
+    rw [←fresh_owner r h]; rfl
   have at_ : runOp r.policy (f none) mem (.bin .add 9 (.reg 4) (.reg 1))=.ok ⟨true,f pos,mem⟩ := by
     rw [show (r.deq.head+cut r).toUInt64=r.deq.head.toUInt64+r.a by simp [cut]];rfl
   have sub := Loop.executes (pol:=r.policy) (m:=mem) g.move.cert (move r ok h)

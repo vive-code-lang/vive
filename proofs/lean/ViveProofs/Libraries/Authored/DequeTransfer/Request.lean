@@ -8,16 +8,16 @@ import Vive.Core.Reference.Library.WordDeque.Init.Model
 namespace ViveProofs.Libraries.Authored.DequeTransfer
 open Vive.Core Reference Library WordDeque
 
-structure Append extends Request where
-  donor : Ring
+structure Append extends Request Value where
+  donor : Ring Value
   original : donor.Valid
 
 namespace Append
 variable (a : Append)
-def need : Request := {a.toRequest with a:=a.donor.len.toUInt64}
+def need : Request Value := {a.toRequest with a:=a.donor.len.toUInt64}
 def space := Reserve.result a.need false
 def combined := {a.space.deq with items:=a.deq.items++a.donor.items}
-def empty : Ring := {a.donor with items:=[]}
+def empty : Ring Value := {a.donor with items:=[]}
 def args : Slots := #[some a.deq.owner,some a.donor.owner]
 def output : Slots := if a.space.ok then #[some a.combined.owner,some a.empty.owner] else a.args
 def spec : Adapter.Call := ⟨a.args,a.mem,a.policy,a.donor.len,a.space.ok,a.output,a.space.mem⟩
@@ -34,13 +34,20 @@ theorem rest (ok) : (a.move ok).rest=a.empty := rfl
 end Append
 
 namespace Split
-variable (s : Request)
+variable (s : Request Value)
 abbrev cut := s.a.toNat
 abbrev fits := cut s ≤ s.deq.len
 abbrev size := s.deq.len-cut s
 def init : Init.Request := ⟨(size s).toUInt64,s.policy,s.mem⟩
 def before := {s.deq with items:=s.deq.items.take (cut s)}
-def suffix (d : Ring) := {d with items:=s.deq.items.drop (cut s)}
+/-- Initialization allocates vacant slots. Its empty owner has the same
+    representation for every resident type. -/
+def fresh (d : Ring) : Ring Value := ⟨d.cap,d.head,[]⟩
+theorem fresh_owner (h : (init s).result=some d) : (fresh d).owner=d.owner := by
+  have nil_ : d.items=[] := congrArg Ring.items (Init.Request.success h).1
+  simp [fresh,Ring.owner,Ring.image,Ring.len,Image.storage,Image.cells,nil_]
+
+def suffix (d : Ring) := {fresh d with items:=s.deq.items.drop (cut s)}
 def args : Slots := #[some s.deq.owner,word s.a,none]
 def output : Option Ring → Slots
   | none => args s
@@ -49,15 +56,14 @@ def spec : Adapter.Call :=
   if fits s then ⟨args s,s.mem,s.policy,size s,(init s).result.isSome,output s (init s).result,(init s).final⟩
   else ⟨args s,s.mem,s.policy,size s,false,args s,s.mem⟩
 def move (ok : fits s) (h : (init s).result=some d) : Run :=
-  ⟨s.deq,d,cut s,s.valid,(Init.Request.success h).2.1,ok,by
+  let valid := (Init.Request.success h).2.1
+  ⟨s.deq,fresh d,cut s,s.valid,⟨valid.fits,valid.head,Nat.zero_le _⟩,ok,by
     have space := (Init.Request.success h).2.2.1
-    have len : d.len=0 := congrArg Ring.len (Init.Request.success h).1
+    have len : (fresh d).len=0 := rfl
     have low : size s<2^64 := Nat.lt_of_le_of_lt (Nat.sub_le ..) s.valid.length
     rw [len,Nat.zero_add]
     change (size s).toUInt64.toNat≤_ at space
     rwa [UInt64.toNat_ofNat_of_lt' low] at space⟩
-theorem joined (ok : fits s) (h : (init s).result=some d) : (move s ok h).joined=suffix s d := by
-  have empty : d.items=[] := congrArg Ring.items (Init.Request.success h).1
-  simp [move,Run.joined,suffix,empty]
+theorem joined (ok : fits s) (h : (init s).result=some d) : (move s ok h).joined=suffix s d := rfl
 end Split
 end ViveProofs.Libraries.Authored.DequeTransfer

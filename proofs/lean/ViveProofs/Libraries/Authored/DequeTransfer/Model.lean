@@ -5,11 +5,11 @@ import Vive.Core.Reference.Library.WordDeque.Index
     donor. The receiver is always an ordinary ring. Their heads,
     capacities and wrap points are independent. -/
 namespace ViveProofs.Libraries.Authored.DequeTransfer
-open Vive.Core.Reference.Library.WordDeque
+open Vive.Core.Reference Library.WordDeque
 
 structure Run where
-  src : Ring
-  dst : Ring
+  src : Ring Value
+  dst : Ring Value
   cut : Nat
   origin : src.Valid
   target : dst.Valid
@@ -21,9 +21,9 @@ variable (r : Run)
 abbrev count := r.src.len-r.cut
 def rest := {r.src with items := r.src.items.take r.cut}
 def joined := {r.dst with items := r.dst.items ++ r.src.items.drop r.cut}
-def donor (i : Nat) : Image := ⟨r.src.cap,r.src.len-i,fun j =>
+def donor (i : Nat) : Image Value := ⟨r.src.cap,r.src.len-i,fun j =>
   if r.cut ≤ r.src.offset j ∧ r.src.offset j < r.cut+i then none else r.src.image.cell j⟩
-def dest (i : Nat) : Ring := {r.dst with items := r.dst.items ++ (r.src.items.drop r.cut).take i}
+def dest (i : Nat) : Ring Value := {r.dst with items := r.dst.items ++ (r.src.items.drop r.cut).take i}
 def item (i : Nat) := r.src.get (r.cut+i)
 
 theorem source (h : i<r.count) : r.cut+i<r.src.len := by unfold count at h;omega
