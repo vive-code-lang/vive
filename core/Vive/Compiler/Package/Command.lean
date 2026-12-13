@@ -270,9 +270,9 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
     | "admit" => admitRequest input output
     | "source-contract" => do
       let r : SourceRequest ← read input
-      let loaded ← loadSources r [] none
+      let loaded ← loadSources r [] none (retainReaderTypes := true)
       let admitted ← loaded.admit r [] []
-      pure (SourceContract.describe admitted loaded.files.publicCalls.typeScope)
+      IO.ofExcept (SourceContract.describe admitted loaded.files)
     | "inspect-edits" => do
       let request : EditRequest ← read input
       let edits ← read (α := Array Inspect.Replacement) request.edits

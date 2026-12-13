@@ -434,6 +434,17 @@ pub fragment Copy(v, place dest)
     assert old["types"]["Schema"]["fieldDefaults"] != changed["types"]["Schema"]["fieldDefaults"]
     assert not old["templates"]["Copy"]["requires_body"] and changed["templates"]["Copy"]["requires_body"]
 
+    # A generated header uses the defining file's defaults and private aliases.
+    typed = "type Width = u16\nsignature: x:Width\npub family Typed name\n  pub fn name(x):word => word(x)\n"
+    old = capture(typed)
+    assert capture("\n" + typed) == old
+    assert capture(typed.replace("signature:", "places"))["templates"] != old["templates"]
+    assert capture(typed.replace("u16", "u32"))["referencedTypes"] != old["referencedTypes"]
+    group = "record Item n:u16\nrecord Row a b:Item\npub signature Read x.a(n):&Row\n"
+    old = capture(group)
+    assert capture(group.replace("u16", "u32"))["referencedTypes"] != old["referencedTypes"]
+    assert capture(group.replace("x.a(n)", "x.b(n)"))["templates"] != old["templates"]
+
     # Callers can project both fields without importing the two record names.
     tree = "record Leaf n:word\nrecord Branch child:Leaf\npub type Tree = Branch\n"
     old = capture(tree)

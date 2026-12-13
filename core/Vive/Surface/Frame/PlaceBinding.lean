@@ -58,7 +58,7 @@ private def selectFields (calls : Callables) (shapes : RecordShapes) (start : Na
     path := path.append step ty
   return path
 
-private def PlaceBinding.spelling (b : PlaceBinding) : String :=
+def PlaceBinding.spelling (b : PlaceBinding) : String :=
   b.items.foldl (fun path (i,fields) =>
     let position := match i with
       | .name t => t.text

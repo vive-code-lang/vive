@@ -6,6 +6,7 @@ import Vive.Source.Targets
 import Vive.Surface.Frame.Family.Collection
 import Vive.Surface.Frame.CallScope
 import Vive.Surface.Frame.Logical.Header
+import Vive.Surface.Frame.PlaceBinding
 import Vive.Surface.Driver.SignatureJson
 import Vive.Surface.Driver.Origins
 
@@ -175,15 +176,22 @@ private def templateParameter (spell : String → String) (f : TemplateFormal) :
     ty.toList.map (fun t => ("type",toJson (spell t))) ++
     f.default?.toList.map (fun v => ("default",toJson v))
 
+def reportOpening (facts : Json) (selection : Option PlaceBinding) : Json :=
+  selection.elim facts fun op =>
+    let path := op.spelling
+    let row := if path == op.target.text then facts else facts.setObjVal! "path" path
+    match op.names with
+    | .fields xs => row.setObjVal! "opens" (toJson xs)
+    | .alias name => row.setObjVal! "binds" name.text
+    | .remaining _ => row
+
 private def groupParameters (inputs : PublishedInputs) (types : TypeNames) (spell : String → String) : Array Json :=
   let known := Logical.indexPlaces inputs.val
   let paths : Paths := .ofList ((Logical.Schema.inputPaths? inputs.val).getD [])
   inputs.val.toArray.map fun p =>
     let (name,ty) := display paths p.name (types.resolve (Logical.Schema.resolveType known p))
     let param : SignatureParameter := ⟨name,spell ty,if p.mode == "" then "read" else p.mode,p.defaultValue?⟩
-    match p.opening?.map PlaceBinding.names with
-    | some (.fields xs) => param.report.setObjVal! "opens" (toJson xs)
-    | _ => param.report
+    reportOpening param.report p.opening?
 
 def templateSchema (f : DeclarationFamily) (types : TypeNames := {}) (spell : String → String := id) : Json :=
   let (kind,params) := match f.inputs? with

@@ -505,7 +505,10 @@ To look up a shared input group, run
 The `splice` form shows what to put in the header. Each parameter gives
 its mode, resolved type and any literal default. A parameter with
 `opens` names the fields it brings into the body. An empty list opens
-all fields. The query lists published groups. A local `signature` takes
+all fields. A nested or indexed selection gives its `path`. For example,
+`row.left(n):&Pair` opens `n` at `row.left`. Selecting `row.left.n`
+directly gives that full path and `binds` the name `n`.
+The query lists published groups. A local `signature` takes
 precedence in headers that follow it.
 
 For [grouped inputs](../core/examples/page_log.vive), the suggested

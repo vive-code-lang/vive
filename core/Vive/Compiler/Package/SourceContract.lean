@@ -5,6 +5,7 @@ import Vive.Compiler.Package.Slices
 import Vive.Core.Declarations.Checked
 import Vive.Core.Declarations.Json
 import Vive.Core.Declarations.Names
+import Vive.Source.Module.Files
 import Vive.Surface.Driver.FrameSignature
 
 /-! Caller-visible facts for reviewing an entire standard module, including
@@ -106,13 +107,50 @@ private def dataName? (d : Source.Declaration) : Option String := do
 private def rows (names : Source.Symbols) (lookup : String → Option Json) : Json :=
   Json.mkObj (names.toList.filterMap fun (name,symbol) => (lookup symbol).map (name,·))
 
+private def roleFacts (r : Surface.Frame.PlaceTypes) : Json :=
+  let named := r.named.toList.map fun (name,ty) =>
+    let row := Json.mkObj <| [("type",toJson ty),("edit",toJson (r.editInputs.contains name))] ++
+      Json.opt "local" r.forBody.named[name]?
+    (name,Surface.Driver.reportOpening row r.inputOpenings[name]?)
+  Json.mkObj <| Json.opt "default" r.defaultType ++ [("named",Json.mkObj named)]
+
+/-- Template types can still contain parameters. Follow their bound
+    constructors, including aliases inside a reference or an array. -/
+private def constructors : TypeExpr → List String
+  | .app n args => n :: args.flatMap constructors
+  | .array _ t => constructors t
+  | .integer _ => []
+
+private def templateFacts (files : Source.Files) (selected : Source.Symbols) : Result (Json × List String) := do
+  let wanted := Std.HashSet.ofList selected.values
+  let mut facts : Std.HashMap String Json := {}
+  let mut types := []
+  for (file,names) in files.names do
+    let defs := files.families.getD file {}
+    let groups := (files.frameImports.getD file {}).ownInputs
+    for (name,symbol) in names.own.templates do
+      unless wanted.contains symbol do continue
+      let some f := defs[name]? <|> groups[name]? | continue
+      let mut row := (Surface.Driver.templateSchema f).mergeObj <| Json.mkObj [
+        ("name",toJson symbol),("arithmetic",toJson f.arithmetic),("assembly",toJson f.assembly)]
+      if let some g := f.inputs? then types := g.val.map (·.ty) ++ types
+      unless f.roles.isEmpty do
+        let bindings := (files.readerInputs?.map (·.bindings file)).get!
+        let roles ← bindings.enter (.family f.arithmetic f.definitionId f.roles) {}
+        row := row.setObjVal! "roles" (roleFacts roles)
+        types := roles.defaultType.toList ++ roles.named.values ++ types
+      facts := facts.insert symbol row
+  let roots := (types.filterMap fun t => (TypeExpr.read t).toOption).flatMap constructors
+  return (rows selected fun symbol => facts[symbol]?,roots)
+
 /-- Numeric tables, including offsets, lower to checked lookup workers.
     Package headers retain at most the schema of these tables. -/
 private def cells (m : Member) : Option WordTable := do
   let .step (.lookup _ table) .. ← (← m.body).code[0]? | none
   return table
 
-def describe (a : Admitted) (scope : TypeScope) : Json := Id.run do
+def describe (a : Admitted) (files : Source.Files) : Result Json := do
+  let scope := files.publicCalls.typeScope
   let u := a.product.image
   let visible := exports a.sources.scope
   let mut frames : Std.HashMap String Source.Declaration := {}
@@ -153,7 +191,8 @@ def describe (a : Admitted) (scope : TypeScope) : Json := Id.run do
   let shapes := u.records.map (Declarations.nominal u.records none)
   let api : Declarations.Interface := ⟨procedures,shapes,[]⟩
   let published := Std.HashSet.ofList visible.nominals.values
-  let reachable := api.reachableTypes published.toList scope
+  let (templates,roots) ← templateFacts files visible.templates
+  let reachable := api.reachableTypes (published.toList ++ roots) scope
   let referenced := reachable.toList.filterMap fun symbol => do
     guard (!published.contains symbol)
     return (symbol,← typeContract symbol)
@@ -170,10 +209,6 @@ def describe (a : Admitted) (scope : TypeScope) : Json := Id.run do
     return (index,← table index)
   let methods := rows visible.nominals fun symbol =>
     visible.inherent[symbol]?.map fun names => rows names fun worker => member worker <|> slice worker
-  let families := Std.HashMap.ofList a.sources.templates
-  let templates := rows visible.templates fun symbol => families[symbol]?.map fun f =>
-    (Surface.Driver.templateSchema f).mergeObj <| Json.mkObj [
-      ("name",toJson symbol),("arithmetic",toJson f.arithmetic),("assembly",toJson f.assembly)]
   return Json.mkObj [
     ("procedures",rows visible.procedures member),("slices",rows visible.procedures slice),
     ("types",rows visible.nominals typeContract),("referencedTypes",Json.mkObj referenced),
