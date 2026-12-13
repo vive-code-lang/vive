@@ -1,14 +1,14 @@
-private table denominators u8
+table denominators u8
   0x02 0 5
 end
 
-private proc coefficient in x:word ok = err =
+proc coefficient in x:word ok = err =
   tabulate u8 2
   add x x 3
   return ok
 end
 
-proc main in out?:word ok out err -
+pub proc main in out?:word ok out err -
   locals d:word q:word r:word x:word
   set d 0
   call denominators d else failed

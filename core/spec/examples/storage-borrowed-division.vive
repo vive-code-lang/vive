@@ -1,4 +1,4 @@
-proc divide in n:word divisor:word out?:word ok = out err =
+pub proc divide in n:word divisor:word out?:word ok = out err =
   locals observer:ref<word> q:word
   ref.local observer n
   divmod q n n divisor else refused
