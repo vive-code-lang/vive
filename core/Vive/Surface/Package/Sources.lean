@@ -30,7 +30,7 @@ def Inputs.bindBodies (i : Inputs) (files : Source.Files) (published : Prepared)
       origins := origins.insert symbol (i.identity ++ "/" ++ owner)
       if d.isPrivate then
         hidden := hidden.insert symbol
-        internal := internal.insert owner ((internal.getD owner {}).insert n call)
+        internal := internal.insert owner ((internal.getD owner {}).insert symbol call)
   for (path,src) in files.texts do
     let some owner := i.owners[path]? | continue
     let some members := pending[owner]? | continue

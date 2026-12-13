@@ -184,7 +184,10 @@ any order. Positional arguments bind consecutive inputs starting at
 the first. Name a later input to skip an earlier default. Every skipped
 or trailing input without an argument must have a default.
 With bare `..`, required inputs take the caller’s visible places by
-name. Optional inputs take their declared defaults. Write `fee: fee`
+public path. For a qualified input such as `price.base`, the caller
+can supply that path through an input group or a record named `price`.
+Generated slot names do not participate in lookup.
+Optional inputs take their declared defaults. Write `fee: fee`
 to pass a visible place for an optional role. With `..p`, a record or
 named input group supplies its visible members. A missing optional
 member takes the declared default. A named override wins in both
@@ -253,10 +256,9 @@ A dotted path identifies the whole signature. Given a binding `q.Read`,
 `fn copy:q.Read` uses it as a signature, `..q.Read` splices its inputs
 and `..left:q.Read` prefixes those inputs with `left.`. An import
 qualifier names the provider and does not prefix the input roles.
-Lenders refer to the resulting input paths. A local signature takes
-precedence over an imported group. Direct and public imports follow
-declaration family visibility, including diamond imports and ambiguity
-between distinct inherited providers. Input group dependencies must
+Lenders refer to the resulting input paths. A group and a declaration
+family with the same name can be selected or re-exported together.
+Each use picks the appropriate definition. Input group dependencies must
 be acyclic. A package template root exports the resolved parameters
 to source and archive consumers. [Input group examples](../SYNTAX.md#share-a-signature-across-procedures)
 
@@ -365,7 +367,7 @@ supplies the optional input and the second starts the body. A default
 also works at the end of a named input signature and before `=>` or
 `!`. See the [bitmap operations](../../core/std/bitmap.vive).
 
-`places: word` sets the type of subsequent unannotated logical parameters, results and locals in that module. An explicit annotation takes precedence, followed by a named place declaration, then the module default. A named frame such as `proc seq_init(%Deque.empty) -> %Deque` uses the existing ordered fields and private names of the Core frame. Each omitted exit preserves the incoming frame state. A trailing `cold` before the opening parenthesis retains the worker placement hint.
+`places: word` supplies a default type for unannotated logical parameters, results and locals in the enclosing namespace or file. An explicit annotation takes precedence, followed by a named place declaration, then the module default. A named frame such as `proc seq_init(%Deque.empty) -> %Deque` uses the existing ordered fields and private names of the Core frame. Each omitted exit preserves the incoming frame state. A trailing `cold` before the opening parenthesis retains the worker placement hint.
 
 In `places left right:word ready:bool`, the annotation closes the group of
 names sharing its type. A comma between typed groups is optional.
@@ -584,7 +586,18 @@ the file's `namespace` directives. [Two providers with local Row types](../../co
 
 In the same file, `calls lane: advance observe` selects `lane_advance` and `lane_observe` under the names `advance` and `observe`. Resolve each target in the original procedure scope, including visible imports. A missing or private imported target, a repeated name or a name already in scope is an error, even for an unused binding. The short name applies to calls in the file, including explicit type arguments and `invoke`. A nested function shadows the binding within its own scope. Importers and generated interfaces see the original procedure names. [Typed call examples](../../core/tests/integration/source_forms/logical_calls/declarations.py)
 
-`namespace lane` qualifies each subsequent logical procedure in the file. For example, `fn advance(x)` declares `lane_advance`. A short procedure call in this scope first resolves to a visible procedure in `lane`, then to its enclosing module. Existing fully qualified names address the same procedures, including from Core and importing modules. A bare `namespace` resumes unqualified declarations. Places, types, labels, record fields, and an external provider's C symbol retain their declared names. An imported module does not inherit the caller's namespace.
+`namespace lane` qualifies the logical procedures in its indented body. For example, `pub fn advance(x)` in this block publishes `lane_advance`. Nested names append to the enclosing prefix. An unnamed `namespace` retains the prefix. The body inherits the enclosing place types, arithmetic policy and code selections. Dedenting restores those settings. A short call first resolves to a visible procedure with the active prefix, then to its unqualified name. Fully qualified names work across groups and files. Places, types, labels, record fields and an external provider's C symbol keep their declared names.
+
+```vive
+places: word
+namespace lane
+  places: u8
+  arithmetic wrapping
+  pub fn next(n) -> result => n + 1
+pub fn next(n) -> result => n + 1
+```
+
+`lane_next(255)?` yields zero. `next(255)?` yields 256. Each import uses the defaults and prefixes of its defining file. [Nested and generated groups](../../core/tests/integration/source_forms/logical_calls/native_calls.py)
 
 A file selects receiver methods independently of ordinary procedure names. For example, `methods lane_advance as advance, Reader.read` selects exactly those two procedures for `.advance(…)` and `.read(…)`. See [Methods and associated types](#methods-and-associated-types).
 
@@ -1170,6 +1183,9 @@ The same groups work in explicit returns on either exit, as in
 `return 1 row.low row.high` and `fail start stop, length - start`.
 If the first destination is a statement keyword, use commas throughout
 its list, as in `read, write = flags(x)?`.
+`permit[i] = n` is an indexed write. A place named `permit` leaves
+`permit[] invoke f(x)?` unchanged. Likewise, `return [a, b]` and
+`fail [a, b]` provide array values even when those keywords name places.
 
 For one local, `x:T := expression` supplies the type of the new place. The
 initializer can read an outer `x`. End a label's line at the colon
@@ -1252,7 +1268,7 @@ use the mode in effect at their definition sites. Instantiation leaves the
 caller's arithmetic policy unchanged. An operand called `wrapping` is an
 ordinary argument. [Source examples](../../core/tests/integration/source_forms/logical_calls/families.py)
 
-Logical procedures use checked word arithmetic by default. A file can select `arithmetic wrapping` or `arithmetic checked` for subsequent logical procedure bodies. The setting applies to unary minus, addition, subtraction, multiplication and shifts, including compound assignments. Wrapping operations use unsigned 64-bit results modulo 2⁶⁴ and take the shift count modulo 64. The explicit wrapping operator forms retain their meaning in either setting. Division by zero, byte bounds, call outcomes and ownership keep their existing checking rules. An imported procedure follows the setting in its own source file.
+Logical procedures use checked word arithmetic by default. A file can select `arithmetic wrapping` or `arithmetic checked` for logical procedure bodies in its scope. The setting applies to unary minus, addition, subtraction, multiplication and shifts, including compound assignments. Wrapping operations use unsigned 64-bit results modulo 2⁶⁴ and take the shift count modulo 64. The explicit wrapping operator forms retain their meaning in either setting. Division by zero, byte bounds, call outcomes and ownership keep their existing checking rules. An imported procedure follows the setting in its own source file.
 
 An indented or braced logical procedure can update a writable local, field, indexed element or field of an element with a numeric operator. For example, `total *= scale + 1;` in a braced procedure multiplies `total` by the entire sum. It evaluates the indices once from left to right, reads the selected value, evaluates the right operand, then writes the result at the saved indices under the ordinary type and arithmetic rules. A refused read skips the right operand. Refusal preserves earlier effects and does not publish the replacement. Whitespace calls begin with a named operation and separate operands. In a static body, `invoke {op} {value} out ?` substitutes the target and operand before call resolution. [Update grammar](../../proofs/lean/ViveProofs/Parser/Layout/Emission/Update.lean)
 
@@ -2181,7 +2197,7 @@ For a signed decimal in a floating column, the [rounding proof](../../proofs/lea
 
 ### Expand declarations at compile time
 
-A top-level `fragment Name(parameters)` defines a reusable sequence of source lines. An indented `expand Name(arguments)` inserts them at the call site before locals and control flow are elaborated. Parameters and arguments follow the declaration-family substitution rules. A fragment can use the caller's places, labels, arithmetic mode and refusal continuation. A file can expand fragments visible through its direct imports and their public imports. A fragment can expand another visible fragment. Recursive expansion is rejected at the recursive use. Within an assembly leaf, an ordinary `|` line retains its assembler text exactly. In a family, static expansion or fragment, start a line with `|>` to substitute a braced integer or identifier. With `width` bound to 16, `|> movq ${width}, %[result]` uses the immediate `$16`. Bare assembler words are literal. Inside an assembly leaf, an `instructions` header also accepts indented lines with literal registers and punctuation. Those lines keep their operands and comments even when a name matches a template parameter. An `expand` call inside the block uses the enclosing template bindings for the fragment name and its arguments. An optional register role in that header, such as `instructions sum:%xmm0`, substitutes the literal register for a whole operand named `@sum` in the block. A marked role can also occupy a complete component in an address such as `(%rax,@index,4)` or a brace suffix such as `@sum{@mask}`. With `instructions .. sum:%xmm0`, a bare `sum` operand also names that register. Write `sum:!%xmm0` to declare `xmm0` as a clobber of the current target at the same time. [Register roles](../../core/spec/SPEC.md#native-assembly) A bare parameter named `instructions` still substitutes as usual. [Assembly templates](../../core/tools/native.md) Execution and native-library exports use the owning procedure's existing frame.
+A top-level `fragment Name(parameters)` defines a reusable sequence of source lines. An indented `expand Name(arguments)` inserts them at the call site before locals and control flow are elaborated. Parameters and arguments follow the declaration-family substitution rules. A fragment can use the caller's places, labels, arithmetic mode and refusal continuation. A file can expand its own fragments or a public fragment under a qualified or selected name. A fragment can expand another visible fragment. Recursive expansion is rejected at the recursive use. Within an assembly leaf, an ordinary `|` line retains its assembler text exactly. In a family, static expansion or fragment, start a line with `|>` to substitute a braced integer or identifier. With `width` bound to 16, `|> movq ${width}, %[result]` uses the immediate `$16`. Bare assembler words are literal. Inside an assembly leaf, an `instructions` header also accepts indented lines with literal registers and punctuation. Those lines keep their operands and comments even when a name matches a template parameter. An `expand` call inside the block uses the enclosing template bindings for the fragment name and its arguments. An optional register role in that header, such as `instructions sum:%xmm0`, substitutes the literal register for a whole operand named `@sum` in the block. A marked role can also occupy a complete component in an address such as `(%rax,@index,4)` or a brace suffix such as `@sum{@mask}`. With `instructions .. sum:%xmm0`, a bare `sum` operand also names that register. Write `sum:!%xmm0` to declare `xmm0` as a clobber of the current target at the same time. [Register roles](../../core/spec/SPEC.md#native-assembly) A bare parameter named `instructions` still substitutes as usual. [Assembly templates](../../core/tools/native.md) Execution and native-library exports use the owning procedure's existing frame.
 
 A template name can be a dotted path in the visible scope, as in
 `instantiate layout.Rows` or `expand layout.Count(row)`. The whole path
@@ -2531,7 +2547,7 @@ takes effect immediately, even if a later statement faults. An
 [`edit.call` on a mutable view](../../core/spec/SPEC.md#editing-and-forwarding-a-mutable-child) writes
 its snapshot back only on an ordinary exit.
 
-A declaration family starts in the [word arithmetic mode](#select-word-arithmetic-and-floating-precision) in effect at its definition. To change the mode of declarations following a loop, write the arithmetic directive after the loop. For example, a family defined under `arithmetic wrapping` computes `0 - 1` as the maximum word even when the importing file uses checked arithmetic. A directive inside the family applies to subsequent declarations in that instance. After instantiation, the importing module resumes its own mode. A statement fragment uses the mode of the procedure that expands it. [Importer and family cases](../../core/tests/integration/source_forms/logical_calls/native_templates.py)
+A declaration family starts in the [word arithmetic mode](#select-word-arithmetic-and-floating-precision) in effect at its definition. Use a separate indented namespace to change the policy of a group of procedures. For example, a family defined under `arithmetic wrapping` computes `0 - 1` as the maximum word even when the importing file uses checked arithmetic. A directive inside the family applies to subsequent declarations in that instance. After instantiation, the importing module resumes its own mode. A statement fragment uses the mode of the procedure that expands it. [Importer and family cases](../../core/tests/integration/source_forms/logical_calls/native_templates.py)
 
 Write `static name := expression` or `static let name = expression` to bind a Boolean, an unsigned word, a code member’s name or a byte literal. Both forms work in logical procedures, declaration families, generated tables, projected codes and assembly directives. In either form, `{name}` restricts substitution to explicit interpolation. The initializer can refer to enclosing template parameters and earlier static bindings. The binding is visible to the following statements at the same or deeper indentation, up to the end of the enclosing block. An inner binding can shadow a name and use its outer value in the initializer. This substitution adds no runtime scope or storage.
 
@@ -2860,7 +2876,6 @@ logical-declaration = "methods", method, { ",", method }, NEWLINE
                     | fragment-header, NEWLINE,
                       INDENT, ( logical-statements | projected-rows | generated-rows ), DEDENT
                     | family-member
-                    | "pub", "signature", place-name, procedure-inputs, NEWLINE
                     | literal-table
                     | family-header, NEWLINE,
                       INDENT, family-declaration, { family-declaration }, DEDENT
@@ -2948,12 +2963,13 @@ family-declaration = family-member | logical-type-decl | ambient-declaration
                    | "static", "if", logical-value, NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT,
                      [ "static", "else", NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT ] ;
 arithmetic-mode = ( "checked" | "wrapping" | "trap" ), [ "ambient" ] ;
-family-member = logical-procedure | logical-provider | "arithmetic", arithmetic-mode, NEWLINE
+family-member = logical-procedure | [ "pub" ], "proc", place-name, [ "cold" ], masked-signature, logical-body
+                    | logical-provider | "arithmetic", arithmetic-mode, NEWLINE
                     | "defaults", frame-word, arithmetic-mode, NEWLINE
                     | "places", ( ":", frame-word | typed-groups ), NEWLINE
                     | signature-declaration, NEWLINE ;
-signature-declaration = "signature", ( [ "edit" ], ":", typed-role, { [ "," ], typed-role }
-                                  | place-name, [ "cold" ], logical-signature ) ;
+signature-declaration = "signature", [ "edit" ], ":", typed-role, { [ "," ], typed-role }
+                      | [ "pub" ], "signature", place-name, [ "cold" ], ( logical-signature | masked-signature ) ;
 typed-role = typed-names | place-selection, ":", frame-word ;
 typed-groups = typed-names, { [ "," ], typed-names } ;
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
@@ -3123,8 +3139,9 @@ path = IDENT, { ".", IDENT } ;
 frame-module = "frame", "module", path, ";", { frame-declaration } ;
 frame-declaration = braced-declaration | [ "private" | "policy" ], ( frame-procedure | frame-import | frame-directive ) ;
 frame-import = "import", ( STRING | frame-word ), [ "as", CORE-NAME ], ";" ;
-frame-procedure = "proc", frame-word, [ "cold" ], "(", [ frame-formal, { ",", frame-formal } ], ")",
-                  "ok", frame-arguments, "err", frame-arguments, frame-block ;
+frame-procedure = "proc", frame-word, [ "cold" ], masked-signature, frame-block ;
+masked-signature = "(", [ frame-formal, { ",", frame-formal } ], ")",
+                   "ok", frame-arguments, "err", frame-arguments ;
 frame-formal = [ "val" | "read" | "edit" ], ( frame-word | frame-slot, { frame-slot }, ":", frame-word ) ;
 frame-slot = CORE-NAME, [ "?" ] ;
 frame-directive = frame-word, frame-arguments, ( ";" | "{", { frame-word, frame-arguments, ";" }, "}" )
@@ -3151,7 +3168,7 @@ frame-part = CORE-NAME | family-name | computed-word | INT | BYTE-STRING | FLOAT
            | "[", "]" | "[", frame-word, { ",", frame-word }, "]" | "[", frame-window, "]" ;
 frame-type-arguments = "<", frame-word, { ",", frame-word }, ">" ;
 frame-block = "{", { frame-statement }, "}" ;
-frame-statement = logical-statement | frame-exit | frame-conditional | frame-guard | "while", logical-value, frame-block
+frame-statement = logical-statement | frame-exit, ";" | frame-conditional | frame-guard | "while", logical-value, frame-block
                 | "goto", CORE-NAME, ";" | CORE-NAME, ":" | frame-block
                 | CORE-NAME, ":=", logical-value, ";" | frame-operation ;
 frame-guard = "guard", logical-values, [ "else", CORE-NAME | "->", CORE-NAME, ",", CORE-NAME ], ";" ;
@@ -3326,7 +3343,7 @@ logical-locals = "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
 (* A complete statement after then occupies a branch-local block. *)
 logical-inline = [ "else" ], "if", logical-condition, "then", logical-line ;
 logical-alternate = "else", logical-line ;
-logical-line = ( conditional-rule | logical-locals | "invoke", parallel-call, [ frame-successors | "either" ] | logical-place-call, [ frame-successors ]
+logical-line = ( frame-exit | conditional-rule | logical-locals | "invoke", parallel-call, [ frame-successors | "either" ] | logical-place-call, [ frame-successors ]
                  | "..", "body" (* once inside a statement fragment *)
                  | fragment-call | lexical-expression
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
@@ -3387,7 +3404,7 @@ match-subject = logical-value, [ "as", code-name ] | "try", frame-call | paralle
 logical-arm = ( outcome, [ ",", outcome ] | CORE-NAME, place-bindings | logical-label, { "|", logical-label } | BYTE-STRING, { "|", BYTE-STRING } | "_" ), "=>",
               ( logical-line | logical-body-results, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-conditional = "if", logical-condition, frame-block, [ "else", ( frame-block | frame-conditional ) ] ;
-frame-exit = "return", ( "ok" | "err" ), [ "(", [ frame-output, { ",", frame-output } ], ")" ], ";" ;
+frame-exit = "return", ( "ok" | "err" ), [ "(", [ frame-output, { ",", frame-output } ], ")" ] ;
 frame-output = [ CORE-NAME, "=" ], ( logical-value | "move", ( CORE-NAME | "(", CORE-NAME, ")" ) ) ;
 frame-operation = frame-call, [ frame-successors | "either" | "or", "retry" ], ";" ;
 frame-successors = "?" | "else", CORE-NAME | "->", CORE-NAME, { ",", CORE-NAME } ;
@@ -5599,7 +5616,7 @@ A generic implementation such as `impl<T> Read for Cell<T>` applies the receiver
 
 A receiver call `pair.advance(n)?` supplies `pair` as the first input. The file can select a declaration with `methods steps.increment as advance` or `methods Counter.advance` when `Counter` is an interface. A comma separates selections. Without `as`, the last component of the selected name becomes the method name. An unknown, inaccessible or repeated selection is an error at the directive, even if unused. A selection applies only to receiver calls in this file. It takes precedence over any inherent method and fixes the declaration before type checking. An incompatible receiver is an error. [Imported receiver tests](../../core/tests/integration/packages/import_methods.py)
 
-Without a selection, a [dynamic receiver](#choosing-a-dynamic-implementation) or an interface-typed closure supplies the methods of its declared contract. A nominal type `Pair` can have an inherent procedure `Pair_advance` declared by its owner. A shared reference or transparent alias uses the same nominal identity. A helper in the caller, a procedure named after an alias and an additional interface implementation cannot change this lookup. A module qualifier or a reserved instruction such as `owner.grow` keeps its meaning.
+Without a selection, a [dynamic receiver](#choosing-a-dynamic-implementation) or an interface-typed closure supplies the methods of its declared contract. A nominal type `Pair` can have an inherent procedure `Pair_advance` declared by its owner. A shared reference or transparent alias uses the same nominal identity. Re-exporting the type with `pub import layout (Pair as Row)` preserves its public inherent methods. A caller can use `row.advance(n)?` without a separate import of `Pair_advance`. A helper in the caller, a procedure named after an alias and an additional interface implementation cannot change this lookup. A module qualifier or a reserved instruction such as `owner.grow` keeps its meaning.
 
 With `methods Accumulate.push`, a generic helper can write `state.push(n)?`. The qualified call is `Accumulate.push(edit state, n)?`. Explicit type arguments in `state.push<Total, word>(n)?` specialize the selected procedure. Otherwise Vive infers them from the receiver, its associated types and the arguments.
 
@@ -6558,8 +6575,8 @@ reports the declaration site, ordered parameters, text defaults, capture
 types, whether an indented body is required, and an `instantiate` or
 `expand` call. A published input group has kind `signature`, a
 header splice and the parameter types, loan paths, modes, literal
-defaults and field openings from its declaration. Actual arguments are checked at expansion. Local names
-shadow imports. Ambiguous re-exports have no template row. A visible
+defaults and field openings from its declaration. Actual arguments are checked at expansion. Imported template rows
+use the names visible in the entry file. A visible
 procedure and template of the same name can both appear under `--entry`,
 in `signatures` and `templates` respectively. For a private imported name,
 the diagnostic can identify the declaring file and its visibility. A

@@ -310,6 +310,5 @@ pub fn signed_zip(edit dst:mutbytes, left right:i64[], count:word)
     dst.u64le[@8 *% i] = left[i].bits -% right[i].bits
 
 pub fn sample_runs(edit dst:mutbytes, offsets:i64[], indexed:word)
-  let at col:word
   expand IndexedRowRuns offsets 12 2 24 5 2 row col at indexed 3
     dst[3*row + col/2] = at.bits[..8]

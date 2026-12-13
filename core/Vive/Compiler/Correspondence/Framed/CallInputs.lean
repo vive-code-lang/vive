@@ -104,13 +104,13 @@ def numeral (t : Token) (n : Nat) : Term :=
 
 /-- Each inferred position chooses its own authored operand or the
     selected field, lexical place or literal. No evaluation happens here. -/
-def Input.inferred (names : Surface.NamedPlaces)
+def Input.inferred (names : Surface.NamedPlaces) (groups : Source.InputGroups)
     (fields : Expr → Option Surface.Frame.RecordShape) (given : List Input)
     (site : Surface.Site) (target : Option Source.LogicalCall := none) :
     String → (Expr → String) → Bool → Input :=
   let cursor : Surface.Cursor := {path := "", tokens := #[], fieldNames := names}
   let gap? := given.find? (fun arg => arg.spelling == "..")
-  let select := gap?.map fun gap => (gap,Surface.Frame.operandSources gap.term fields target)
+  let select := gap?.map fun gap => (gap,Surface.Frame.operandSources gap.term fields target groups (some ∘ cursor.placeExpr))
   let named := given.filterMap fun arg => do
     let (label,value) ← Surface.Frame.namedArgument? arg.term
     return (label.text,{arg with term := value})
@@ -154,7 +154,7 @@ def Callee.grouped (c : Callee) (given : List Input) : Core.Result (List Input) 
   return given
 
 private def Callee.inferredInputs (c : Callee) (grouped : List Input) : List Input :=
-  let field := Input.inferred c.fieldNames c.views.fields grouped c.target.toSite c.signature.frame.logical
+  let field := Input.inferred c.fieldNames c.inputGroups c.views.fields grouped c.target.toSite c.signature.frame.logical
   c.signature.inputs.map (fun f => field f.name (c.views.forwardedMode c.signature f) f.byValue)
 
 private def Callee.positionalInputs (c : Callee) (given : List Input) : List Input :=

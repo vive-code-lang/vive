@@ -121,6 +121,7 @@ structure Scope where
   shapes : Surface.Frame.RecordShapes
   defaults : Surface.Frame.PlaceTypes
   qualifier : String
+  parents : List (String × Surface.Frame.PlaceTypes)
 
 def visible (hidden : Std.HashSet Nat) (row : Source.Rows.Row) :=
   !hidden.contains row.number && Source.Rows.topLevel row.slice
@@ -143,20 +144,24 @@ def Scope.observe (environment : Source.FrameInterface) (file : String) (hidden 
     | _ => none
   let places := if Source.Bodies.isPlaceDeclaration row.slice then
     Surface.Frame.Logical.placeTypes file row.number row.slice.toString s.defaults else .ok s.defaults
-  let namespace_ := if Source.Bodies.isNamespace row.slice then
-    Source.Bodies.namespacePrefix file row.number row.slice else .ok s.qualifier
+  let scope ← if Source.Bodies.isNamespace row.slice then do
+      let qualifier := s.qualifier ++ (← Source.Bodies.namespacePrefix file row.number row.slice)
+      pure {s with qualifier, parents := (s.qualifier,s.defaults) :: s.parents}
+    else if Source.Bodies.isNamespaceEnd row.slice then do
+      let (qualifier,defaults) :: parents := s.parents | throw "unexpected namespace dedent"
+      pure {s with qualifier,defaults,parents}
+    else pure {s with defaults := ← places}
   return {
+    scope with
     arithmetic := (Surface.Frame.arithmeticMode? row.slice).getD s.arithmetic
     imports := library.toList ++ s.imports
-    shapes := s.shapes.declare d
-    defaults := ← places
-    qualifier := ← namespace_}
+    shapes := s.shapes.declare d}
 
 def preceding (schemas : Thunk (Result Layouts)) (environment : Source.FrameInterface)
     (file : String) (hidden : Std.HashSet Nat) (prior : Array Source.Rows.Row) : Result Scope := do
   let variants := (← schemas.get).privateVariants.getD file []
   let shapes := variants.foldl Surface.Frame.RecordShapes.add environment.shapes
-  prior.foldlM (Scope.observe environment file hidden) ⟨.checked,[],shapes,{},""⟩
+  prior.foldlM (Scope.observe environment file hidden) ⟨.checked,[],shapes,{},"",[]⟩
 
 /-- Pair each row with the scope immediately before it. A bad directive
     affects only later rows. -/

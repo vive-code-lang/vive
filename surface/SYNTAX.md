@@ -254,6 +254,12 @@ splice. For `fn charge(fee:word=7, edit total:word)`, write
 `charge(total: edit sum)?` or supply both positions with
 `charge(7, edit sum)?`. Positional inputs never skip a slot.
 
+For `fn quote(..price:Rate)` with required `base` and optional `fee`,
+`quote(..)?` reads `price.base` and uses the default for `fee`.
+The caller can declare `price` as an input group or a local record.
+`quote(..order)?` instead selects `order.price.base` and, when
+present, `order.price.fee`.
+
 ### Give record fields a default
 
 A `record` or `resource` can declare the usual value of an
@@ -1436,12 +1442,12 @@ them. Parentheses and commas also work, as in
 
 To share the queues across files, put
 `pub signature Queues edit left right:slots<Job>` in `queues.vive`.
-After `imports queues`, a worker can take `..Queues` directly.
+After `import queues as q (Queues)`, a worker can take `..Queues` directly.
 With a qualified binding `q.Queues`, write `fn visit(..q.Queues)`.
 To name the inputs `work.left` and `work.right`, use
 `fn visit(..work:q.Queues)`. The name of the group is still `q.Queues`.
 The declaring file supplies the types, modes, field selections and
-argument defaults. Use `pub imports queues` to re-export the group.
+argument defaults. Use `pub import queues (Queues)` to re-export the group.
 For a [packed library](../core/design/packages.md#publish-source-templates),
 list the exporting file under `templates`.
 
@@ -1608,7 +1614,7 @@ fn increment(edit p:Pair, n:word)
 
 methods increment as advance
 pub fn total(n:word):word
-  let p:Row = Pair(1, 2)
+  p:Row := Pair(1, 2)
   p.advance(n)?
   return p.read()?
 ```
@@ -1619,6 +1625,10 @@ unchanged. The alias `Row` shares `Pair`’s methods, so `p.read()?` borrows
 `&p` for `Pair_read`. Use `rows[i].advance(n)?` for an indexed pair.
 The caller evaluates `i` once before `n`. A shared reference cannot make
 that edit. To transfer the receiver, name the function and pass `move p`.
+
+If this file exports `Pair` and `Pair_read`, a client can select the
+type with `import layout (Pair as Row)` and use `row.read()?`.
+Re-exporting `Row` carries the original public method with it.
 
 Use `if try row.receive(move msg)` to test a method’s outcome.
 For a physical destination, name the procedure and supply the receiver
@@ -2169,6 +2179,11 @@ must resolve, even one you have yet to use. If a dependency removes
 `lane_observe` or introduces its own `observe`, a cached build
 reports the conflict just as a fresh build would.
 
+Indent procedures under `namespace lane` to prefix their names with
+`lane_`. Nested namespaces append to the prefix. An unnamed `namespace`
+keeps the enclosing prefix. Each block inherits the file or parent
+block’s place types and arithmetic. Dedenting restores them.
+
 ### Import and re-export a name
 
 Use the qualifier to keep two providers distinct. You can select
@@ -2193,6 +2208,11 @@ an exact file relative to the caller, even for `"std/bitmap.vive"`.
 For a filename such as `"my steps.vive"`, choose a qualifier with
 `as steps`. A public import lists the names callers should see.
 A private declaration cannot be selected or re-exported.
+
+Mark a template for export with `pub family`, `pub fragment` or
+`pub asm fragment`. The marker applies to the template name. Each
+generated declaration has its own visibility. Use a qualified binding
+as in `instantiate layout.Rows` or `expand layout.Count(row)`.
 
 ### Visit and copy record fields
 

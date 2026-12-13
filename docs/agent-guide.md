@@ -1112,7 +1112,7 @@ Groups flatten in order. `source.origin` selects one place, `..source` three. `r
 
 | Context | Meaning of the range |
 | --- | --- |
-| `f(..)?` | Forward required names. Optional inputs use defaults. Write `item: move item` for a transfer. |
+| `f(..)?` | Forward required paths such as `price.base` from a group or record. Optional inputs use defaults. Write `item: move item` for a transfer. |
 | `f(a, .., z)?` | Fill the gap. Keep the comma before z. |
 | `f(..row, n: limit)?`, `invoke f(..row, out)?` | Read fields by path (`row.group.x`) or use defaults. Labels override. Name frame destinations. |
 | `f(..0)?`, `return ..0` | Initialize each missing place independently. |
@@ -1369,7 +1369,7 @@ Input 40 yields 15 and 40. Export with `pub`. Fragments require `expand` and sha
 - Inline forms `a:word[4] := [static for i in ..4 => base + i]` and `rows:bytes[] := [static for i in ..4 => data[i,1]]` evaluate once per selected row, in order until refusal. `v{i}` names an earlier binding.
 - `static for i in 1..4` scopes 1, 2, 3 separately. `1..=4` includes 4. Try `..Color.len` or `..(2 * n)`. Use `lane{i}`, `{(4 * i)}` or `row.{field}`. In `static for bits in [4]`, `x.bits[..bits]` reads four low bits. Bind shifts outside braces. `static expand` keeps generated locals in one scope.
 - Iterate rows, tables or codes. Use `static wide := n > 1`, `static if wide`, `static else`. `instantiate Family(word)` emits declarations and preserves the caller’s arithmetic policy.
-- `namespace wire` publishes `fn read` as `wire_read`. Bare `namespace` resets it. Importers select `calls wire: read write`. Independently, `namespace types Cloud` prefixes subsequent types and codes once per file. Local `Point` becomes `CloudPoint`. Shorten with `types Cloud: Point`.
+- Indent `pub fn read` under `namespace wire` to publish `wire_read`. Dedenting restores the enclosing namespace, place types and arithmetic. An unnamed `namespace` groups defaults without changing names. Importers select `calls wire: read write`. Independently, `namespace types Cloud` prefixes subsequent types and codes once per file. Local `Point` becomes `CloudPoint`. Shorten with `types Cloud: Point`.
 
 ## 12. Write a native command and join work
 

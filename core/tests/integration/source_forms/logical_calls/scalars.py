@@ -321,8 +321,9 @@ fn caller(seed) -> low next changed
 signature: tag:u8
 places item:u16
 pub fn caller(n:word) -> value width narrow:word
-  let tag = n
-  let item = 65535
+  let tag, item
+  tag = n
+  item = 65535
   return tag, tag + 1, word(item +% 1)
 """, [WORD])
         assert observe(fn, 65535) == (65535, 65536, 0)

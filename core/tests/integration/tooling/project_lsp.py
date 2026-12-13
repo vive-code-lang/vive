@@ -302,27 +302,27 @@ pub proc score(val x:word, out?:word) ok(=,out) err(=) { return ok(out = adjust(
 
     # Short procedure names shadow the enclosing file only in their namespace.
     manifest.write_text('[package]\nlanguage = "1"\nname = "names"\nversion = "1"\nsources = ["names.vive"]\n')
-    names = """fn value(x:word) -> y:word = x
+    names = """fn value(x:word) -> y:word => x
 namespace alpha
-fn value(value:word) -> y:word = value
-fn one(value:word) -> y:word = value(value)?
-namespace
-fn two(x:word) -> y:word = alpha_value(x)?
-fn three(x:word) -> y:word = value(x)?
+  fn value(value:word) -> y:word => value
+  fn one(value:word) -> y:word => value(value)?
+
+fn two(x:word) -> y:word => alpha_value(x)?
+fn three(x:word) -> y:word => value(x)?
 namespace numbers
-static for i in [1, 2]
-  fn pick{i}(x:word) -> y:word = x
-fn probe(x:word) -> y:word = pick1(pick2(x)?)?
-namespace
+  static for i in [1, 2]
+    fn pick{i}(x:word) -> y:word => x
+  fn probe(x:word) -> y:word => pick1(pick2(x)?)?
+methods word_read as read
 calls numbers: pick2
 calls alpha: one
-fn last(x:word) -> y:word = pick2(one(x)?)?
+fn last(x:word) -> y:word => pick2(one(x)?)?
 codes Tags
 namespace alpha
 end
-fn plain(x:word) -> y:word = value(x)?
-private fn word_read(x:word) -> y:word = x
-fn observe(x:word) -> y:word = x.read()?
+fn plain(x:word) -> y:word => value(x)?
+fn word_read(x:word) -> y:word => x
+fn observe(x:word) -> y:word => x.read()?
 """
     (project / "names.vive").write_text(names)
     col = names.splitlines()[3].index("value(")
@@ -330,21 +330,21 @@ fn observe(x:word) -> y:word = x.read()?
     stream = [
         message("initialize", {"capabilities": {}}, 1), open_file("names"),
         ask(2, "definition", "names", 3, col),
-        ask(3, "references", "names", 2, 3, context={"includeDeclaration": False}),
+        ask(3, "references", "names", 2, 5, context={"includeDeclaration": False}),
         ask(4, "signatureHelp", "names", 3, col + len("value(")),
         ask(5, "documentSymbol", "names", 0, 0),
         ask(6, "definition", "names", 10, first),
         ask(7, "references", "names", 10, first, context={"includeDeclaration": False}),
         ask(8, "definition", "names", 14, names.splitlines()[14].index("pick2")),
         ask(9, "definition", "names", 14, names.splitlines()[14].index("one(")),
-        ask(10, "references", "names", 2, 9, context={"includeDeclaration": False}),
+        ask(10, "references", "names", 2, 11, context={"includeDeclaration": False}),
         ask(11, "definition", "names", 3, col + len("value(")),
         ask(12, "definition", "names", 18, names.splitlines()[18].index("value(")),
         ask(14, "definition", "names", 20, names.splitlines()[20].index("read(")),
         message("shutdown", id=13), message("exit"),
     ]
     for values in both_modes(stream):
-        declared = {"start": at(2, 3), "end": at(2, 8)}
+        declared = {"start": at(2, 5), "end": at(2, 10)}
         assert values[2] == {**doc("names"), "range": declared}, values[2]
         assert [r["range"]["start"] for r in values[3]] == [
             at(3, col), at(5, names.splitlines()[5].index("alpha_value"))], values[3]
@@ -352,14 +352,14 @@ fn observe(x:word) -> y:word = x.read()?
         outline = {s["name"]: s for s in values[5]}
         assert outline["alpha_value"]["selectionRange"] == declared
         assert outline["numbers_pick1"]["range"] == outline["numbers_pick2"]["range"]
-        assert values[6]["range"] == {"start": at(9, 5), "end": at(9, 12)}, values[6]
+        assert values[6]["range"] == {"start": at(9, 7), "end": at(9, 14)}, values[6]
         assert [r["range"]["start"] for r in values[7]] == [at(10, first)], values[7]
         assert values[8] == values[6], values[8]
-        assert values[9]["range"]["start"] == at(3, 3), values[9]
+        assert values[9]["range"]["start"] == at(3, 5), values[9]
         assert [r["range"]["start"] for r in values[10]] == [at(2, names.splitlines()[2].rindex("value"))]
         assert values[11]["range"]["start"] == at(3, names.splitlines()[3].index("value:"))
         assert values[12]["range"]["start"] == at(0, 3), values[12]
-        assert values[14]["range"]["start"] == at(19, len("private fn ")), values[14]
+        assert values[14]["range"]["start"] == at(19, 3), values[14]
 
     # Header discovery for a manifest root must see its unsaved imports.
     manifest.write_text('[package]\nlanguage="1"\nname="buffers"\nversion="1"\n'

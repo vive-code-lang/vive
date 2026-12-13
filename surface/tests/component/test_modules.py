@@ -341,12 +341,12 @@ pub proc update(?second, edit counter, ?first) -> first second ! first
   counter = counter +% 1
   return counter, 3
 """,
-            'bridge.vive': """import provider.vive
+            'bridge.vive': """import provider
 places: word
 pub proc forward(?second, edit counter, ?first) -> first second ! first
   TODO
 """,
-            'entry.vive': """import bridge.vive
+            'entry.vive': """import bridge
 pub fn run(x:word):word
   counter := x
   TODO
@@ -356,8 +356,8 @@ pub fn run(x:word):word
 """,
         }
         with tempfile.TemporaryDirectory() as directory:
-            for caller, target, form in [('bridge.vive', 'update', 'assignment'),
-                                         ('entry.vive', 'forward', 'explicit')]:
+            for caller, target, form in [('bridge.vive', 'provider.update', 'assignment'),
+                                         ('entry.vive', 'bridge.forward', 'explicit')]:
                 report = request('signature', path=str(Path(directory) / caller), files=files, entry=target)
                 sig, = report['signatures']
                 self.assertEqual(sig['parameters'][0]['mode'], 'edit')

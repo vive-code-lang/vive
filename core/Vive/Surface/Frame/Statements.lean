@@ -213,6 +213,15 @@ private def dottedStore (logical : Bool) : Compile Bool := do
   | "[" => return true
   | op => return logical && (IntegerOp.parse? op).isSome && (← peekAt (i+1)).text == "="
 
+/-- Brackets can also introduce an array on an exit or grants on an invocation.
+    An assignment selects an indexed place even when its name is a keyword. -/
+private def indexedStore (c : Cursor) (name : String) : Bool :=
+  if name != "permit" && !Logical.Layout.Line.exitWord name then true
+  else
+    let stop := Logical.Calls.through c.tokens.size
+      (fun i => ![";", "="].contains c.tokens[i]!.text) (c.pos+2)
+    c.tokens[stop]?.any (·.text == "=")
+
 mutual
   private partial def statement : Compile Unit := do
     refreshSelections
@@ -240,9 +249,7 @@ mutual
     else if logical.isSome && Logical.Updates.writesPlace (← get).cursor t.text next then store
     else if next == ":=" || next == "=" then assignLocals (← name)
     else if logical.isSome && (← assignOpened?) then pure ()
-    else if t.text == "permit" && next == "[" && !(← get).cursor.hasPlace t.text then operation
-    else if (next == "." && (← dottedStore logical.isSome)) || next == "[" &&
-        (logical.isNone || !Logical.Layout.Line.exitWord t.text || (← get).cursor.hasPlace t.text) then
+    else if (next == "." && (← dottedStore logical.isSome)) || (next == "[" && indexedStore cursor t.text) then
       store
     else if logical.isSome && ["drop","clear"].contains t.text && next != "(" then readCleanup t
     else if logical.any (!·.masked) && Logical.Layout.Line.exitWord t.text then

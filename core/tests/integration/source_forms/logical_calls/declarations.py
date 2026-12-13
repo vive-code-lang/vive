@@ -482,6 +482,28 @@ fn caller(n:word) -> tag:word size value:word
         self.source.write_text(source.replace("prior count =", "prior cout ="))
         self.assert_rejected([VIVE, "check", self.source], "unknown place 'cout'")
 
+    def test_bracketed_statement_keywords(self):
+        fn = self.export("""fn bump(edit x:word)
+  x +%= 2
+fn pair(n:word) -> row:array<word,2> ! row
+  return := 11
+  fail := 13
+  if n == 0
+    fail [fail, 17]
+  return [return, n]
+pub fn caller(edit permit:mutbytes, n:word) -> a b c:word
+  permit[0] = 3
+  seed := permit[0]
+  permit[] invoke bump(seed)?
+  if try invoke pair(n, row)
+    return seed, row[0], row[1]
+  return seed, row[1], row[0]
+""", [BYTE, c.c_size_t, WORD])
+        data = (c.c_uint8 * 1)()
+        assert observe(fn, data, 1, 0) == (5, 17, 13)
+        assert observe(fn, data, 1, 9) == (5, 11, 9)
+        self.check_framed()
+
     def test_grouped_initializer(self):
         fn = self.export("""private fn bump(edit n:word) -> value:u8
   n +%= 1
@@ -657,11 +679,10 @@ fn other_advance(x:word) -> n:word = 50
         fn = self.export(imports + """types Lane: Packet
 calls lane: advance echo
 namespace other
-fn lane_advance(x:word) -> n:word = 100
-fn apply(x:word) -> n:word = advance(x)?
-fn choose(x:word) -> n:word = apply(x)?
-namespace
-fn caller(x:word) -> a b c:word
+  fn lane_advance(x:word) -> n:word => 100
+  fn apply(x:word) -> n:word => advance(x)?
+  fn choose(x:word) -> n:word => apply(x)?
+pub fn caller(x:word) -> a b c:word
   first := other_choose(x)?
   let second:word
   invoke advance first second ?
@@ -693,7 +714,7 @@ fn update(edit x)
   x +%= 1
 fn clear(x) -> y => x
 namespace scope
-pub fn read(x) -> y => clear(x)?
+  pub fn read(x) -> y => clear(x)?
 """)
         src = self.work / "client.vive"
         header = "import provider.vive\nplaces: word\npub fn client(val x) -> a b\n"
