@@ -1,6 +1,8 @@
-import ../../std/slice_clone.vive
+import std.owned_vector (Vector)
+import std.slice (vector_slice)
+import std.slice_clone as s
 
-private proc fill in vec:Vector<owner> count:word base:word ok = err =
+proc fill in vec:Vector<owner> count:word base:word ok = err =
   locals i:word tag:word tail:word value:owner
   set i 0
 next:
@@ -19,21 +21,21 @@ done:
   return ok
 end
 
-private proc collect in view:slice<owner> scan:SliceClone<owner>@view limit:word retry:word dest?:Vector<owner> completed:word ok view limit retry dest completed err view scan limit retry completed
-  locals slot:SliceCloneSlot<owner>@view item:ref<owner> clone:owner tag:word tail:word old:word
+proc collect in view:slice<owner> scan:s.SliceClone<owner>@view limit:word retry:word dest?:Vector<owner> completed:word ok view limit retry dest completed err view scan limit retry completed
+  locals slot:s.SliceCloneSlot<owner>@view item:ref<owner> clone:owner tag:word tail:word old:word
   set completed 0
 next:
-  call slice_clone_finish<owner> view scan dest -> done pending
+  call s.slice_clone_finish<owner> view scan dest -> done pending
 pending:
   lt completed limit else partial
-  call slice_clone_next<owner> view scan slot item else partial
+  call s.slice_clone_next<owner> view scan slot item else partial
   eq retry 0 -> copy retry_one
 retry_one:
   ref.load old item 0 else release
   drop item
 cancel_retry:
-  call slice_clone_cancel<owner> view slot scan else cancel_retry
-  call slice_clone_next<owner> view scan slot item else partial
+  call s.slice_clone_cancel<owner> view slot scan else cancel_retry
+  call s.slice_clone_next<owner> view scan slot item else partial
   ref.load tag item 0 else release
   eq tag old else release
 copy:
@@ -41,7 +43,7 @@ copy:
   ref.load tail item 1 else release
   owner.from clone tag tail else release
   drop item
-  call slice_clone_put<owner> view slot clone scan else refused_clone
+  call s.slice_clone_put<owner> view slot clone scan else refused_clone
   add completed completed 1
   jump next
 refused_clone:
@@ -50,9 +52,9 @@ refused_clone:
 release:
   drop item
 cancel:
-  call slice_clone_cancel<owner> view slot scan else cancel
+  call s.slice_clone_cancel<owner> view slot scan else cancel
 partial:
-  call slice_clone_into_partial<owner> view scan dest -> done failed
+  call s.slice_clone_into_partial<owner> view scan dest -> done failed
 done:
   return ok
 failed:
@@ -61,8 +63,8 @@ end
 
 # Report the destination length, number of completed clones, or its content
 # digest after dropping the original vector. The two backings are independent.
-proc owners in n:word first:word stop:word extend:word prefix:word limit:word retry:word report:word result?:word ok = result err =
-  locals src:Vector<owner> dest:Vector<owner> root:ref<Vector<owner>> view:slice<owner> scan:SliceClone<owner>@view value:owner base:word copied:word length:word h:word tag:word
+pub proc owners in n:word first:word stop:word extend:word prefix:word limit:word retry:word report:word result?:word ok = result err =
+  locals src:Vector<owner> dest:Vector<owner> root:ref<Vector<owner>> view:slice<owner> scan:s.SliceClone<owner>@view value:owner base:word copied:word length:word h:word tag:word
   buffer.init src n else refused
   set base 0
   call fill src n base else discard_src
@@ -70,13 +72,13 @@ proc owners in n:word first:word stop:word extend:word prefix:word limit:word re
   call vector_slice<owner> root first stop view else invalid
   eq extend 0 -> fresh previous
 fresh:
-  call slice_to_vec<owner> view scan else discard_view
+  call s.slice_to_vec<owner> view scan else discard_view
   jump copy
 previous:
   buffer.init dest prefix else discard_view
   set base 64
   call fill dest prefix base else discard_dest
-  call vector_extend_from_slice<owner> view dest scan else discard_dest
+  call s.vector_extend_from_slice<owner> view dest scan else discard_dest
 copy:
   set copied 0
   call collect view scan limit retry dest copied else unfinished
@@ -106,7 +108,7 @@ malformed:
   drop dest
   return err
 unfinished:
-  call slice_clone_into_partial<owner> view scan dest else unfinished
+  call s.slice_clone_into_partial<owner> view scan dest else unfinished
 discard_dest:
   drop dest
 discard_view:

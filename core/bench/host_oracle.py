@@ -36,14 +36,21 @@ def rust_profiles(output, oracle, sources, includes, cc, rustc):
     return profiles
 
 
-def worker_symbol(issuer, source, entry, callee, *, env=None):
-    """Find a uniquely specialized C worker by its source procedure."""
+def worker_symbols(issuer, source, entry, callees, *, env=None):
+    """Find unique specializations from a single native plan."""
     # nativeC numbers C workers in the same plan order as the instance report.
     vive = issuer / ".lake/build/bin/vive"
-    report = subprocess.check_output([vive, "loops", source, entry, "--proc", callee, "--json"], env=env)
+    report = subprocess.check_output([vive, "loops", source, entry, "--proc", callees[0], "--json"], env=env)
     instances = json.loads(report)["sourceInstances"]
-    worker, = (f"vv_p_{i}" for i, item in enumerate(instances) if item["source"] == callee)
-    return worker
+    result = {}
+    for callee in callees:
+        worker, = (f"vv_p_{i}" for i, item in enumerate(instances) if item["source"] == callee)
+        result[callee] = worker
+    return result
+
+
+def worker_symbol(issuer, source, entry, callee, *, env=None):
+    return worker_symbols(issuer, source, entry, [callee], env=env)[callee]
 
 
 def worker_declaration(unit, symbol):

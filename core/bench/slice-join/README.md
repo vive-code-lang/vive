@@ -22,6 +22,11 @@ python3 bench/slice-join/check.py "$PWD" "$out/words"
 python3 bench/slice-join/held_check.py "$PWD" "$out/owners"
 ```
 
+To measure the two join workers, also build `loopPlans` and run
+`python3 bench/slice-join/profile.py "$PWD" "$out/cost"`. The script
+selects each worker by its source name using `vive loops`. It needs
+Clang 18, Clang++ 18 and Valgrind.
+
 ## Original join instructions
 
 Clang 18.1.3 compiled the word provider, the generic clone cursor instantiated at word, and the matched C++ provider with O3 and x86-64-v3. Rust used 1.88.0 at the same target. Each caller constructs the same nested rows, enters its actual join worker, then independently drains and checks the complete result. The inclusive Callgrind region starts at the named worker and includes result allocation. Input construction and output verification are outside that worker. [Instruction counts](results/instructions.tsv) · [Worker binding and replay](profile.py)

@@ -11,7 +11,10 @@ import sys
 here=Path(__file__).resolve().parent
 core=here.parents[1]
 out,issuer=map(Path,sys.argv[1:]);out.mkdir()
-bins=issuer/".lake/build/bin";worker=core/"bench/slice-match/query-only/Worker.lean"
+bins=issuer/".lake/build/bin"
+sys.path.insert(0, str(core.parent))
+from core.bench.host_oracle import worker_declaration, worker_symbols
+from core.tests.integration.reference_cases import Call, check_calls
 cc=os.environ.get("CC","clang-18");rust=os.environ.get("RUSTC","rustc")
 mask=(1<<64)-1
 
@@ -34,15 +37,17 @@ def digest(tags):
 
 def mark(unit,src):
     names=("slice_to_vec","vector_extend_from_slice","slice_clone_next","slice_clone_put","slice_clone_cancel","slice_clone_finish","slice_clone_into_partial")
-    symbols={name:run("lean","--run",worker,src,"owners",name).strip() for name in names}
+    symbols=worker_symbols(issuer,src,"owners",names)
     def body(name):
-        return re.search(r"^static inline (?:bool|int) "+symbols[name]+r"\([^\n]+\) \{\n.*?^\}",unit,re.M|re.S)[0]
+        signature,_,_=worker_declaration(unit,symbols[name])
+        return re.search(r"^"+re.escape(signature)+r" \{\n.*?^\}",unit,re.M|re.S)[0]
     scan=re.search(r"(vv_type_\d+) \*restrict a1",body("slice_to_vec"))[1]
     slot=re.search(r"(vv_type_\d+) \*restrict a2",body("slice_clone_next"))[1]
     header=f'typedef {scan} Scan;\ntypedef {slot} Slot;\n#include "observe.inc"\n'
-    unit,count=re.subn(r"(?m)^(?=static inline (?:bool|int) vv_p_0\()",lambda _:header,unit,count=1);assert count==1
-    hooks=("begin_clone(a0,a1);","begin_clone(a0,a2);","next_original(a0,a2,*a3);","put_clone(a0,a2,a3);",
-           "cancel_clone(a2);","finish_clone(a0,a2);","finish_clone(a0,a2);")
+    entry,_,_=worker_declaration(unit,"vv_p_0")
+    unit=unit.replace(entry+";",header+entry+";",1)
+    hooks=("begin_clone(a0,a1);","begin_clone(&a0,a2);","next_original(&a0,a2,*a3);","put_clone(&a0,a2,a3);",
+           "cancel_clone(a2);","finish_clone(&a0,a2);","finish_clone(&a0,a2);")
     for name,hook in zip(names,hooks,strict=True):
         old=body(name);assert old.count("return true;")==1
         unit=unit.replace(old,old.replace("return true;",hook+" return true;"))
@@ -112,11 +117,12 @@ def owner_model(c,deny):
     return (1,h,calls),events,marks,(size,len(clones))
 
 
-def reference(src,entry,args,deny,expected):
-    flags=["--deny-allocation",str(deny)] if deny>=0 else []
-    actual=json.loads(run(bins/"nativeC","reference",src,entry,*map(str,args),*flags,"--fuel","3000000"))
-    assert actual==dict(status="ok" if expected[0] else "err",result=expected[1] if expected[0] else None),(entry,args,deny,actual,expected)
-    return actual
+def reference(directory,src,samples,extra=()):
+    calls=[Call(src.stem,args+extra,value if ok else None,deny=deny,fuel=3_000_000)
+           for args,deny,(ok,value,_) in samples]
+    checked=check_calls(src,calls,issuer)
+    rows=[(args,deny,row) for (args,deny,_),row in zip(samples,checked,strict=True)]
+    (directory/"reference.json").write_text(json.dumps(rows)+"\n")
 
 
 version=run(rust,"--version").strip();assert version.startswith("rustc 1.88.0 ")
@@ -136,8 +142,8 @@ refs=[];denials=0
 for i,((c,d),line) in enumerate(zip(wtrials,wraw,strict=True)):
     expected=word_model(c,d);assert tuple(map(int,line.split()))==expected,(c,d,line,expected)
     denials+=d>=0 and word_model(c,-1)[0] and not expected[0]
-    if i%47==0 or c[3]==mask and d==-1:refs.append((c,d,reference(src,"words",c,d,expected)))
-(w/"reference.json").write_text(json.dumps(refs)+"\n")
+    if i%47==0 or c[3]==mask and d==-1:refs.append((c,d,expected))
+reference(w,src,refs)
 word_summary=dict(rust=len(gold),native_histories=len(wraw),allocation_refusals=denials,reference=len(refs))
 print("words",word_summary,flush=True)
 
@@ -177,8 +183,8 @@ with gzip.open(d/"observed.tsv.gz","wt",compresslevel=2) as f:
         counts["original_releases"]+=len(events)
         if deny>=0 and not want[0] and owner_model(c,-1)[0][0]:counts["setup_refusals"]+=1
         if deny>=0 and marked[0] and marked[2]<owner_model(c,-1)[2][2]:counts["clone_refusals"]+=1
-        if i%63==0 or deny>=0 and i%17==0:refs.append((c,deny,reference(src,"owners",(*c,0),deny,want)))
-(d/"reference.json").write_text(json.dumps(refs)+"\n")
+        if i%63==0 or deny>=0 and i%17==0:refs.append((c,deny,want))
+reference(d,src,refs,(0,))
 owners_summary=dict(rust=len(rgold),rust_clone_panics=panics,native_reports=len(native),native_histories=len(trials),reference=len(refs),**counts)
 print("owners",owners_summary,flush=True)
 (out/"qualification.json").write_text(json.dumps(dict(source=run("git","-C",core,"rev-parse","HEAD").strip(),issuer=run("git","-C",issuer,"rev-parse","HEAD").strip(),rust=version,words=word_summary,owners=owners_summary),indent=2)+"\n")

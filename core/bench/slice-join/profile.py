@@ -8,6 +8,8 @@ import subprocess
 import sys
 
 here=Path(__file__).resolve().parent
+sys.path.insert(0,str(here.parents[2]))
+from core.bench.host_oracle import worker_declaration, worker_symbol
 issuer,out=map(Path,sys.argv[1:])
 out.mkdir()
 bins=issuer/".lake/build/bin"
@@ -38,15 +40,13 @@ def native(role,target,include):
     src=target/"caller.vive";text=(here/"cost.vive.in").read_text()
     text=text.replace("@LIBRARY@",os.path.relpath(here.parents[1]/"std/slice_join.vive",target))
     text=text.replace("@GENERIC@",(here/"generic.vive.in").read_text() if role=="generic" else "")
-    src.write_text(text.replace("@JOIN@","join_generic" if role=="generic" else "slice_join_words"))
+    callee="join_generic" if role=="generic" else "slice_join_words"
+    src.write_text(text.replace("@JOIN@",callee))
     checked=run([bins/"vive","check",src]).strip()
     body=run([bins/"nativeC","export",src,"measure_join","vive_measure_join"])
     (target/"unit.c").write_text(body)
-    args="const vv_slice *restrict a0, const vv_slice *restrict a1, vv_buffer *restrict a2"
-    prefix=r"static inline(?: |\n#if .+\n__attribute__\(\(always_inline\)\)\n#endif\n)"
-    signatures=re.findall(r"^("+prefix+r"bool (vv_p_[0-9]+)\("+re.escape(args)+r"\));$",body,re.M)
-    assert len(signatures)==1,(role,signatures)
-    signature,symbol=signatures[0]
+    symbol=worker_symbol(issuer,src,"measure_join",callee)
+    signature,_,args=worker_declaration(body,symbol)
     lines=body.splitlines(keepends=True)
     head=signature.splitlines()[-1]
     calls=[i for i,l in enumerate(lines) if symbol+"(" in l and not l.startswith(head)]

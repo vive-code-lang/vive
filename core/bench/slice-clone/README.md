@@ -6,4 +6,11 @@ The Rust 1.88 cases include 186 actual clone panics. During native replay, 654 c
 
 On the `943f4c94` issuer at 65,536 owners, a full deep clone took 16,320,891 instructions inside the collection loop versus 16,648,407 for Clang++. Both arms reserve destination capacity before this region. A single direct copy of 65,536 words took 852,327 instructions versus 524,727. The word region includes destination allocation. [Instruction counts](results/clang-clone.tsv)
 
-From `core`, set `RUSTC` to Rust 1.88, `CC` to Clang with its sanitizer runtime, and `LEAN_PATH` to the built issuer libraries. Run `python3 bench/slice-clone/check.py OUT/core ISSUER`, `python3 bench/slice-clone/held_check.py OUT/held ISSUER` and `python3 bench/slice-clone/measure.py ISSUER OUT/cost`. Use fresh absolute output paths. The last command uses Clang 18, Clang++ 18 and Valgrind.
+From `core`, run `lake build vive nativeC loopPlans referenceCases` and select Rust 1.88 with `RUSTC`. Set `CC` to a C compiler with its sanitizer runtime. The observer looks up the selected workers in one `vive loops` report. Use fresh output directories. The instruction comparison also needs Clang 18, Clang++ 18 and Valgrind.
+
+```sh
+out=$(mktemp -d)
+python3 bench/slice-clone/check.py "$out/core" "$PWD"
+python3 bench/slice-clone/held_check.py "$out/held" "$PWD"
+python3 bench/slice-clone/measure.py "$PWD" "$out/cost"
+```

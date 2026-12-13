@@ -4,20 +4,21 @@ from pathlib import Path
 import csv
 import json
 import os
-import re
 import subprocess as sp
 import sys
 
 issuer,out=map(Path,sys.argv[1:]);out.mkdir()
 here=Path(__file__).resolve().parent
 core=here.parents[1]
+sys.path.insert(0,str(core.parent))
+from core.bench.host_oracle import outline_worker, worker_symbol
+from core.tests.integration.reference_cases import Call, check_calls
 sys.path.insert(0,str(core/'bench/owned-vector'))
 from scoped_ir import read
 bins=issuer/'.lake/build/bin'
 flags=['-O3','-march=x86-64-v3']
 cc,cxx='/usr/bin/clang-18','/usr/bin/clang++-18'
 mask=2**64-1
-worker=core/'bench/slice-match/query-only/Worker.lean'
 
 def run(args):
     p=sp.run(args,text=True,capture_output=True)
@@ -68,10 +69,8 @@ int main(int argc,char**argv) {{
     (d/'check.stdout').write_text(run([bins/'vive','check',src]))
     unit=run([bins/'nativeC','export',src,kind,'vive_clone_cost'])
     (d/'pristine.c').write_text(unit)
-    orig=run(['lean','--run',worker,src,kind,operation]).strip()
-    outlined,count=re.subn(r'\b'+orig+r'\(',region+'(',unit);assert count>=3
-    outlined,count=re.subn(r'static inline (bool|int) '+region+r'\(',r'__attribute__((noinline)) \1 '+region+'(',outlined)
-    assert count==2
+    orig=worker_symbol(issuer,src,kind,operation)
+    outlined=outline_worker(unit,orig,region)
     (d/'outlined.c').write_text(outlined)
     for role,source in [('pristine',d/'pristine.c'),('vive',d/'outlined.c'),('clang',here/'cost.cpp')]:
         compiler=cxx if role=='clang' else cc
@@ -84,10 +83,10 @@ int main(int argc,char**argv) {{
                 actual=int(run([d/role,*map(str,case)]))
                 assert actual==gold(kind,case),(kind,role,label,case,actual)
                 checks.append((kind,role,label,case,actual))
-    for n in (0,7):
-        for label,case in cases(kind,n):
-            actual=json.loads(run([bins/'nativeC','reference',src,kind,*map(str,case),'--fuel','3500000']))
-            assert actual==dict(status='ok',result=gold(kind,case));refs.append((kind,label,case,actual))
+    samples=cases(kind,0)+cases(kind,7)
+    calls=[Call(kind,case,gold(kind,case),fuel=3_500_000) for _,case in samples]
+    checked=check_calls(src,calls,issuer)
+    refs.extend((kind,label,case,row) for (label,case),row in zip(samples,checked,strict=True))
     for n in (4096,65536):
         for label,case in cases(kind,n):
             row=dict(kind=kind,n=n,operation=label)

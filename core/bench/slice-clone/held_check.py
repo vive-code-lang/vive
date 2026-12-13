@@ -7,6 +7,8 @@ import subprocess as sp
 import sys
 
 here=Path(__file__).resolve().parent;core=here.parents[1]
+sys.path.insert(0,str(core.parent))
+from core.tests.integration.reference_cases import Call, check_calls
 out,issuer=map(Path,sys.argv[1:]);out.mkdir();bins=issuer/".lake/build/bin";src=here/"held.vive"
 def run(*args,data=None):
     p=sp.run(args,input=data,capture_output=True,text=True)
@@ -51,12 +53,10 @@ for i,(r,line) in enumerate(zip(trials,raw.splitlines(),strict=True)):
     assert tuple(map(int,(ok,value,attempts)))==status and [tuple(map(int,e.split(","))) for e in actual]==events,(r,line,status,events)
     releases+=len(events)
     if r[-1]==-1 or i%11==0:
-        args=["--deny-allocation",str(r[-1])] if r[-1]>=0 else []
-        got=json.loads(run(bins/"nativeC","reference",src,"held",*map(str,r[:2]),*args,"--fuel","3000000"))
-        assert got==dict(status="ok" if status[0] else "err",result=status[1] if status[0] else None)
-        refs.append((r,got))
-(out/"reference.json").write_text(json.dumps(refs)+"\n")
-lib=os.path.relpath(core/"std/slice_clone.vive",out)
+        refs.append(Call("held",r[:2],status[1] if status[0] else None,deny=r[-1],fuel=3_000_000))
+checked=check_calls(src,refs,issuer)
+rows=[((*call.args,call.deny),row) for call,row in zip(refs,checked,strict=True)]
+(out/"reference.json").write_text(json.dumps(rows)+"\n")
 duty=os.path.relpath(here/"duty.vive",out)
 bad={
     "crossed-source":("scoped record belongs to a different view","""proc bad in a:slice<word> b:slice<word> scan:SliceClone<word>@a ok a b err a b
@@ -81,7 +81,10 @@ end"""),
 }
 diagnostics=[]
 for label,(expected,source) in bad.items():
-    path=out/(label+".vive");path.write_text(f"import {lib}\nimport {duty}\n"+source+"\n")
+    path=out/(label+".vive")
+    path.write_text('import std.owned_vector (Vector)\n'
+                    'import std.slice_clone (SliceClone, SliceCloneSlot, slice_clone_next, slice_clone_put, slice_repeat_word)\n'
+                    f'import "{duty}" (Duty)\n' + source + "\n")
     p=sp.run([bins/"vive","check",path],text=True,capture_output=True);(out/(label+".stderr")).write_text(p.stderr)
     diagnostics.append((label,p.returncode,expected,p.stderr))
 assert all(rc!=0 and target in message.lower() for _,rc,target,message in diagnostics),diagnostics
