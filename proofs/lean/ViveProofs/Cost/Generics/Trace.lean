@@ -215,7 +215,7 @@ theorem first_conflict : read seed es = .error (n,a,b) ↔ ConflictAt seed es n 
     rfl
 
 def diagnostic (worker n : String) (a b : Ty) :=
-  s!"spell the type arguments for '{worker}' ('{n}' matches both '{a.spelling}' and '{b.spelling}')"
+  s!"'{n}' in '{worker}' matches both '{a.spelling}' and '{b.spelling}'. Use the same type for every occurrence of '{n}'."
 
 theorem error_iff : Check.inferCallBinding worker seed p t = .error msg ↔
     ∃ n a b, ConflictAt seed (trace p t) n a b ∧ msg = diagnostic worker n a b := by

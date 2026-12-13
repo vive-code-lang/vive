@@ -4,7 +4,11 @@ The [library](library/source.vive) defines `maximum<T:integer>(a b:T):T`.
 It makes no concrete calls. Each client chooses its own types for `T`.
 For example, the [count client](client_count/source.vive) uses both its
 public `Count` and its private `Secret`. Their bounds are identical.
-One call must still pass arguments of the same type.
+One call must still pass arguments of the same type. For a
+[mixed call](controls/mixed-nominals.vive), the diagnostic names both
+`Count` and `Other`. Pass `b` directly to keep both arguments as
+`Count`. If you have an `Other` value, `Count(value)` checks the
+conversion.
 
 From the repository root, pack the library and run an isolated client.
 

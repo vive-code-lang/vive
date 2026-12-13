@@ -71,7 +71,8 @@ class PackageNumericSchemes(PackageCase):
             source = client / 'source.vive'
             with self.offline(root):
                 shutil.copyfile(CONTROLS / 'mixed-nominals.vive', source)
-                self.assertIn('matches both', self.invoke(root, 'check', client, expected=1))
+                error = self.invoke(root, 'check', client, expected=1)
+                self.assertRegex(error, r"matches both '.*Count' and 'Other'")
             shutil.copyfile(CONTROLS / 'private-scheme.vive', library / 'source.vive')
             with self.offline(root, body='*'):
                 text = (PACKET / 'client_count/source.vive').read_text()

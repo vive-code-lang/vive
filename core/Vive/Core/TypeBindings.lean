@@ -66,7 +66,7 @@ open TypeBindings (collect collectMany)
 def Check.inferCallBinding (name : String) (bindings : List (String × Ty)) (formal actual : Ty) :
     Result (List (String × Ty)) :=
   (collect bindings formal actual).mapError fun (param, previous, ty) =>
-    s!"spell the type arguments for '{name}' ('{param}' matches both '{previous.spelling}' and '{ty.spelling}')"
+    s!"'{param}' in '{name}' matches both '{previous.spelling}' and '{ty.spelling}'. Use the same type for every occurrence of '{param}'."
 
 /-- The concrete receiver fixes these caller parameters on the selected method edge.
     Check the full type after inference, including constructors which yield no bindings. -/

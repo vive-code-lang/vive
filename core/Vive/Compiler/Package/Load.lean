@@ -34,7 +34,8 @@ abbrev OpenTables := List String → IO (List Member)
 
 /-- Display the defining package and spelling of each declaration on refusal. Only replace
     complete identifiers belonging to the loaded modules. -/
-private def moduleDiagnostic (scope : Surface.Package.Scope) (message : String) : String := Id.run do
+private def moduleDiagnostic (scope : Surface.Package.Scope) (files : Std.HashMap String Source.FileNames)
+    (message : String) : String := Id.run do
   let mut names : Std.HashMap String String := {}
   for (_,m) in scope.modules do
     let owner := if m.name.isEmpty then m.origin else m.origin ++ "."
@@ -42,17 +43,17 @@ private def moduleDiagnostic (scope : Surface.Package.Scope) (message : String) 
       for (name,id) in members do
         if id == Surface.Package.memberName m.package m.name name then
           names := names.insert id (owner ++ name)
-  return Diagnostic.render names message
+  return Diagnostic.render (Diagnostic.localNominals files {} names) message
 
 /-- The package builder and editor admit the same units. Only an editor
     supplies an overlay and retains located syntax. -/
 def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : List Unit)
     (old : List (String × Previous)) (openTables? : Option OpenTables := none) (summaries := true) : IO Admitted := do
-  let ⟨_,modules,paths,localFiles,prepared,editor⟩ := loaded
+  let ⟨files,modules,paths,localFiles,prepared,editor⟩ := loaded
   let check := fun dep source headers => admitDeclared r.identity ⟨old,r.memoRecords⟩
     prepared.origins prepared.hidden (r.dataSymbols.getD [])
     dep source headers summaries
-  let report := moduleDiagnostic prepared.scope
+  let report := moduleDiagnostic prepared.scope files.names
   let result ← match openTables? with
     | none => IO.ofExcept ((withDeclarations modules deps check).mapError report)
     | some supply => do

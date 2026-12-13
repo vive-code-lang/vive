@@ -15,16 +15,13 @@ def render (names : Source.Symbols) (message : String) : String := Id.run do
       word := ""
   return out ++ names.getD word word
 
-/-- Prefer the spelling available at the error site. A public alias can
-    hide its constituent types. Qualify those names only if ambiguous. -/
-def file (files : Source.Files) (message : String) : String := Id.run do
-  let site := files.texts.findSome? fun (path,_) => if message.startsWith (path ++ ":") then some path else none
-  let path := site.getD ((files.texts.head?.map Prod.fst).getD "")
-  let visible := (files.names.getD path {}).nominals
-  let mut names := visible.fold (init := ({} : Source.Symbols)) fun ids label key =>
-    if ids[key]?.any (· < label) then ids else ids.insert key label
+/-- Give each remaining nominal its source spelling. Qualify private
+    names only when another declaration would look the same. -/
+def localNominals (files : Std.HashMap String Source.FileNames) (visible known : Source.Symbols) :
+    Source.Symbols := Id.run do
+  let mut names := known
   let mut hidden : Std.HashMap String (List (String × String)) := {}
-  for (provider,scope) in files.names do
+  for (provider,scope) in files do
     for (label,key) in scope.own.nominals do
       unless names.contains key do
         hidden := hidden.alter label fun prior => some ((provider,key) :: prior.getD [])
@@ -32,6 +29,17 @@ def file (files : Source.Files) (message : String) : String := Id.run do
     let short := owners.length == 1 && !visible.contains label
     for (provider,key) in owners do
       names := names.insert key (if short then label else provider ++ "::" ++ label)
+  return names
+
+/-- Prefer the spelling available at the error site. A public alias can
+    hide its constituent types. Qualify those names only if ambiguous. -/
+def file (files : Source.Files) (message : String) : String := Id.run do
+  let site := files.texts.findSome? fun (path,_) => if message.startsWith (path ++ ":") then some path else none
+  let path := site.getD ((files.texts.head?.map Prod.fst).getD "")
+  let visible := (files.names.getD path {}).nominals
+  let known := visible.fold (init := ({} : Source.Symbols)) fun ids label key =>
+    if ids[key]?.any (· < label) then ids else ids.insert key label
+  let names := localNominals files.names visible known
   let location := site.getD ""
   return location ++ render names (message.drop location.length)
 
