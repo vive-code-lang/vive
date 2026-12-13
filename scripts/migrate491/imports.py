@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import re
 
-from . import braced, collections, packages, products
+from . import braced, collections, packages, products, providers
 
 
 def used_names(src):
@@ -160,7 +160,7 @@ def rewrite(src):
     groups = list(_groups(src, lines))
     imports = [r for _, rows in groups for r in rows]
     dependencies = getattr(src, "dependency_imports", {})
-    if not imports and not dependencies:
+    if not imports and not dependencies and not src.libraries:
         _local(src, lines, directives, bindings)
         return
     info = src.bindings
@@ -216,10 +216,21 @@ def rewrite(src):
     for row in imports:
         lines.pop(row["line"], None)
     _local(src, lines, directives, local)
+    # Delegates need the original definition, including its type arguments.
+    # Use the same lexical qualifier as other imports and avoid introducing
+    # a second binding for the authored wrapper or resource alias.
+    # The draft's physical call set also includes delegates of imported modules.
+    needed.difference_update(p["callee"].partition("<")[0] for p in src.provider_plans.values())
+    references = []
+    for plan, role, member in providers.references(src):
+        name = member.partition("<")[0]
+        needed.discard(name)
+        if path := provider(name):
+            references.append((plan, role, member, path))
     for name in sorted(needed - published - bindings.keys()):
         if path := provider(name):
             selected[path].add(spelling(path, name, name))
-    written = set()
+    written = {}
 
     def item(row):
         path = row["path"]
@@ -241,7 +252,7 @@ def rewrite(src):
 
         if path in written:
             return emit(())
-        written.add(path)
+        written[path] = alias
         if not public[path]:
             return emit(selected[path])
         result = emit([spelling(path, n, n) for n in public[path]], "pub ")
@@ -259,9 +270,12 @@ def rewrite(src):
 
     # Keep authored aliases. Implicit package imports share the same pool of
     # qualifiers, even when two selected modules have the same short name.
-    missing = sorted(dependencies.keys() - written)
-    if missing:
-        rows = [item({"path": module, "module": module}) for module in missing]
+    missing = sorted(dependencies.keys() - written.keys())
+    if missing or extra:
+        rows = [item(row) for row in extra.values()]
+        rows.extend(item({"path": module, "module": module}) for module in missing)
         text = "\n".join(rows)
         pos = next(t.end for t in src.tokens if t.text == ";") if src.braced else src.tokens[0].start
         src.replace(pos, pos, "\n" + text if src.braced else text + "\n", order=-2)
+    for plan, role, member, path in references:
+        plan[role] = written[path] + "." + member

@@ -112,6 +112,7 @@ class Module:
             case "resource" if self.resources.get(name) in self.plans:
                 plan = self.plans[self.resources[name]]
                 ty = plan["formals"][plan["inputs"][0]]["type"]
+                ty = plan.get("resourceType", ty)
                 return "" if ty == name else f"{visibility}type {name} = {ty}"
             case "function" | "implements":
                 return Function(self, d).render(visibility, spawn, policy)
@@ -527,8 +528,6 @@ def rewrite(src):
         return
     assignments.initializers(src, braced.statements(src.tokens))
     report = src.request({"operation": "migration"})
-    public = {d["name"]["text"] for d in report["tree"]["declarations"] if d["kind"] == "resource" and d["public"]}
-    providers.rewrite(src, public)
     report["providers"] = src.provider_plans
     module = Module(report, src.signatures)
     module.names = {t.text for t in src.tokens}

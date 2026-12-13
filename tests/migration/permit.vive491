@@ -3,8 +3,8 @@ domain Small = 0..2;
 pub resource Permit using close;
 domain Zero = 0..0;
 relay(n:word)->Result[word,Zero] = identity[word];
-pub open(n:word)->Result[Permit,word] = create_permit;
-pub close(take permit:Permit)->Result[word,word] = close_permit;
+pub open(n:word)->Result[Permit,word] = create_permit[word];
+pub close(take permit:Permit)->Result[word,word] = close_permit[word];
 keep(n:word, abort:bool)->Result[word,word] {
     using keep permit := open(n);
     small := Small(n);

@@ -356,7 +356,8 @@ def check(draft, vive):
                 path.rename(path.with_name("client.vive"))
                 shutil.copyfile(HERE / "permit-relay.vive491", path)
                 library = Path(tmp) / "library.vive"
-                shutil.copyfile(HERE / "permit-provider.vive491", library)
+                library.write_text('import "storage.vive"\n')
+                shutil.copyfile(HERE / "permit-provider.vive491", Path(tmp) / "storage.vive")
                 options = ["--core-library", str(library)]
             old = draft / "core/.lake/build/bin/surfaceCompiler"
             for compiler in (old, vive):

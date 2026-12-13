@@ -1,49 +1,26 @@
 """Bind a command-selected draft provider at the caller's source site."""
-import json
-import os
 
 
 class Review(ValueError):
     pass
 
 
-def rewrite(src, public=()):
-    if not src.libraries:
+def references(src):
+    """The checked callee and owner type can come from different files."""
+    if not src.provider_plans:
         return
-    imports = {row["path"]: row["alias"] for row in src.imports}
-    exports = dict(src.bindings["exports"])
-    origins = dict(src.bindings["origins"])
-    delegated = {p["callee"].partition("<")[0] for p in src.provider_plans.values()}
-    used = set(src.bindings["used"]) - delegated
-    names = {t.text for t in src.tokens}
-    lines = []
-    for path in src.libraries:
-        if path in imports:
+    tree = src.request({"operation": "migration"})["tree"]
+    finalizers = {d["finalizer"]["text"] for d in tree["declarations"]
+                  if d["kind"] == "resource" and d["finalizer"]}
+    for name, plan in src.provider_plans.items():
+        scope, _, member = name.rpartition(".")
+        if scope and scope != tree["module"]["text"]:
             continue
-        alias = "provider"
-        while alias in names:
-            alias += "_"
-        names.add(alias)
-        imports[path] = alias
-        label = json.dumps(os.path.relpath(path, src.path.parent), ensure_ascii=False)
-        selected = sorted(n for n in exports.get(path, ()) if n in used and
-                          origins.get(n, path) == path)
-        private = [n for n in selected if n not in public]
-        suffix = " (" + ", ".join(private) + ")" if private else ""
-        lines.append(f"import {label} as {alias}{suffix}")
-        lines.extend(f"pub type {name} = {alias}.{name}" for name in selected if name in public)
-    for p in src.provider_plans.values():
-        callee = p["callee"]
-        alias = imports.get(origins.get(callee.partition("<")[0]))
-        if alias:
-            p["qualified"] = alias + "." + callee
-    if lines:
-        if src.braced:
-            end = next(t.end for t in src.tokens if t.text == ";")
-            src.replace(end, end, "\n" + "\n".join(lines))
-        else:
-            start = src.tokens[0].start
-            src.replace(start, start, "\n".join(lines) + "\n", order=-10)
+        yield plan, "qualified", plan["callee"]
+        if member in finalizers:
+            owner = plan["formals"][plan["inputs"][0]]
+            if owner["ty"]["kind"] == "nominal":
+                yield plan, "resourceType", owner["type"]
 
 
 def target(plan):

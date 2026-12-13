@@ -1,8 +1,8 @@
-resource Permit number:word
-fn create_permit(val n:word) -> permit:Permit ! code:word
+resource Permit<Brand> number:word
+fn create_permit<Brand>(val n:word) -> permit:Permit<Brand> ! code:word
   if n == 0 fail 1
-  return Permit(n)
-fn close_permit(take permit:Permit) -> done:word ! code:word
+  return Permit<Brand>(n)
+fn close_permit<Brand>(take permit:Permit<Brand>) -> done:word ! code:word
   unpack(permit,n)
   if n == 2 fail 2
   return 0

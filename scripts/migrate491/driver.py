@@ -11,7 +11,7 @@ import tomllib
 
 from . import (assignments, builtins, byte_index, call_order, calls, captures, collections, conditions, forwarding, imports,
                interfaces, literals, loops, methods, namespaces, native, numbers, packages, parallel, policies,
-               products, providers, returns, signatures, spawn, substitutions, templates, values)
+               products, returns, signatures, spawn, substitutions, templates, values)
 from .build import ROOT, observer
 from .draft import observe_files
 from .edits import Source
@@ -28,7 +28,6 @@ def rewrite(src):
         rule.rewrite(src)
     if src.braced:
         return values.rewrite(src)
-    providers.rewrite(src)
     for rule in LINE_RULES:
         rule.rewrite(src)
     return ()
