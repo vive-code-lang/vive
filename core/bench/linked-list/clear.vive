@@ -1,57 +1,29 @@
 import payload (list_fill, list_pop_fold)
-import std.linked_list (LinkedList, list_clear, list_init, list_is_empty, list_release_empty)
+import std.linked_list (list_clear, list_init, list_is_empty, list_release_empty)
 
-proc fold_empty in list:LinkedList<owner> h:word ok = err =
-  locals root:ref<LinkedList<owner>> empty:word
-  ref.local root list
-  call list_is_empty<owner> root empty -> read invalid
-read:
-  drop root
-  mul h h 33
-  add h h empty
-  return ok
-invalid:
-  drop root
-  return err
-end
+places: word
+arithmetic wrapping
 
 # Fill from both ends, open holes, reuse them, clear twice, then reuse the arena.
-pub proc list_clear_history in n:word mode:word result?:word ok = result err =
-  locals list:LinkedList<owner> cap:word half:word end:word i:word back:word h:word
-  add cap n 2
-  call list_init<owner> list cap else refused
-  set h 7
-  call fold_empty list h else discard
-  call list_fill list 0 n mode else discard
-  shr half n 1
-  set i 0
-remove:
-  lt i half else use_holes
-  xor back i mode
-  and back back 1
-  call list_pop_fold list back h else discard
-  add i i 1
-  jump remove
-use_holes:
-  add end n half
-  call list_fill list n end mode else discard
-  call fold_empty list h else discard
-  call list_clear<owner> list else discard
-  call list_clear<owner> list else discard
-  call fold_empty list h else discard
-  add cap end half
-  add cap cap 1
-  call list_fill list end cap mode else discard
-  call fold_empty list h else discard
-  call list_clear<owner> list else discard
-  call fold_empty list h else discard
-  call list_release_empty<owner> list else discard
-  set result h
-  return ok
-discard:
-  call list_clear<owner> list -> release release
-release:
-  drop list
-refused:
-  return err
-end
+pub fn list_clear_history n mode -> result
+  list := list_init<owner>(n + 2)?
+  on fail
+    invoke list_clear list either
+    drop list
+  h := 7 * 33 + list_is_empty(&list)
+  list_fill(edit list, 0, n, mode)?
+  half := n >> 1
+  for i in ..half
+    list_pop_fold(edit list, (i ^ mode) & 1, edit h)?
+  stop := n + half
+  list_fill(edit list, n, stop, mode)?
+  h = h * 33 + list_is_empty(&list)
+  list_clear(edit list)?
+  list_clear(edit list)?
+  h = h * 33 + list_is_empty(&list)
+  list_fill(edit list, stop, stop + half + 1, mode)?
+  h = h * 33 + list_is_empty(&list)
+  list_clear(edit list)?
+  h = h * 33 + list_is_empty(&list)
+  list_release_empty(move list)?
+  return h

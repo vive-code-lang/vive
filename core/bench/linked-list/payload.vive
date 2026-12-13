@@ -1,108 +1,43 @@
-import std.linked_list (LinkedList, ListCursor, ListVisit, list_cursor, list_cursor_close, list_cursor_open, list_cursor_step, list_pop_back, list_pop_front, list_push_back, list_push_front, list_visit_close)
+import std.linked_list (LinkedList, list_cursor, list_cursor_close, list_cursor_open, list_cursor_step, list_pop_back, list_pop_front, list_push_back, list_push_front, list_visit_close)
 
-proc list_add in list:LinkedList<owner> id:word front:word ok = err =
-  locals data:owner other:word
-  xor other id 90
-  owner.from data id other else refused
-  eq front 0 -> back first
-back:
-  call list_push_back<owner> list data -> done retained
-first:
-  call list_push_front<owner> list data -> done retained
-done:
-  return ok
-retained:
-  drop data
-refused:
-  return err
-end
+places: word
+places list:LinkedList<owner>
+arithmetic wrapping
 
-pub proc list_fill in list:LinkedList<owner> first:word end:word mode:word ok = err =
-  locals i:word front:word
-  set i first
-again:
-  lt i end else done
-  and front i mode
-  call list_add list i front else refused
-  add i i 1
-  jump again
-done:
-  return ok
-refused:
-  return err
-end
+pub fn list_fill edit list, first stop mode
+  for i in first..stop
+    using on fail data := owner.from(i, i ^ 90)?
+    if i & mode == 0
+      list_push_back(edit list, move data)?
+    else
+      list_push_front(edit list, move data)?
 
-proc list_observe in data:owner h:word modify:word ok = err =
-  locals id:word other:word
-  owner.load id data 0 else invalid
-  owner.load other data 1 else invalid
-  mul h h 33
-  add h h id
-  mul h h 33
-  add h h other
-  eq modify 0 -> done edit
-edit:
-  xor other other 7
-  owner.store data 1 other else invalid
-done:
-  return ok
-invalid:
-  return err
-end
+pub fn list_pop_fold edit list, back edit h
+  let data:owner
+  if back == 0
+    data = list_pop_front(edit list)?
+  else
+    data = list_pop_back(edit list)?
+  using data
+  h = (h * 33 + data[0]) * 33 + data[1]
 
-pub proc list_pop_fold in list:LinkedList<owner> back:word h:word ok = err =
-  locals data:owner modify:word
-  eq back 0 -> front last
-front:
-  call list_pop_front<owner> list data -> observe absent
-last:
-  call list_pop_back<owner> list data -> observe absent
-observe:
-  set modify 0
-  call list_observe data h modify else bad
-  drop data
-  return ok
-bad:
-  drop data
-absent:
-  return err
-end
+# A full scan edits each owner before restoring the visit. A front
+# observation restores the unchanged owner and stops at the first visit.
+fn walk edit list, reverse full edit h
+  cur := list_cursor(move list, reverse)?
+  while try invoke list_cursor_open(move cur, visit, data)
+    on fail fault()
+    tail := data[1]
+    h = (h * 33 + data[0]) * 33 + tail
+    if full != 0
+      data[1] = tail ^ 7
+    cur = list_visit_close(move visit, move data)?
+    if full == 0 break
+    if !try list_cursor_step(edit cur, reverse) break
+  if !try invoke list_cursor_close(move cur, list) then fault()
 
-pub proc list_scan in list:LinkedList<owner> reverse:word h:word ok = err =
-  locals cur:ListCursor<owner> visit:ListVisit<owner> data:owner modify:word
-  call list_cursor<owner> list reverse cur else refused
-  set modify 1
-again:
-  call list_cursor_open<owner> cur visit data else close
-  call list_observe data h modify else invalid
-  call list_visit_close<owner> visit data cur else invalid
-  call list_cursor_step<owner> cur reverse -> again close
-close:
-  call list_cursor_close<owner> cur list else bad
-  return ok
-invalid:
-  fault
-bad:
-  fault
-refused:
-  return err
-end
+pub fn list_scan edit list, reverse edit h
+  walk(edit list, reverse, 1, edit h)?
 
-pub proc list_front_fold in list:LinkedList<owner> h:word ok = err =
-  locals cur:ListCursor<owner> visit:ListVisit<owner> data:owner forward:word modify:word
-  set forward 0
-  call list_cursor<owner> list forward cur else refused
-  call list_cursor_open<owner> cur visit data else close
-  set modify 0
-  call list_observe data h modify else bad_visit
-  call list_visit_close<owner> visit data cur else bad_visit
-close:
-  call list_cursor_close<owner> cur list else bad_cur
-  return ok
-bad_visit:
-  fault
-bad_cur:
-  fault
-refused:
-  return err
-end
+pub fn list_front_fold edit list edit h
+  walk(edit list, 0, 0, edit h)?

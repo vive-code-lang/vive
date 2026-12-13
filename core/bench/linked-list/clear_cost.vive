@@ -1,40 +1,22 @@
 import payload (list_fill, list_pop_fold)
-import std.linked_list (LinkedList, list_clear, list_init, list_is_empty, list_release_empty)
+import std.linked_list (list_clear, list_init, list_is_empty, list_release_empty)
 
-extern c proc meter = text_meter in active:word sample:word ok = err =
+extern c fn meter(active sample:word) = text_meter
+places: word
+arithmetic wrapping
 
-pub proc clear_region in n:word mode:word holes:word result?:word ok = result err =
-  locals list:LinkedList<owner> root:ref<LinkedList<owner>> cap:word half:word i:word end:word back:word h:word empty:word
-  add cap n 1
-  call list_init<owner> list cap else refused
-  set h n
-  call list_fill list 0 n mode else discard
-  shr half n 1
-  select.eq half holes 0 0 half
-  set i 0
-remove:
-  lt i half else refill
-  and back i 1
-  call list_pop_fold list back h else discard
-  add i i 1
-  jump remove
-refill:
-  add end n half
-  call list_fill list n end mode else discard
-  call meter 1 0 else discard
-  call list_clear<owner> list else discard
-  call meter 0 h else discard
-  ref.local root list
-  call list_is_empty<owner> root empty else held
-  drop root
-  call list_release_empty<owner> list else discard
-  mul h h 33
-  add result h empty
-  return ok
-held:
-  drop root
-discard:
-  drop list
-refused:
-  return err
-end
+pub fn clear_region n mode holes -> result
+  list := list_init<owner>(n + 1)?
+  using on fail list
+  h := n
+  list_fill(edit list, 0, n, mode)?
+  half := if holes == 0 then 0 else n >> 1
+  for i in ..half
+    list_pop_fold(edit list, i & 1, edit h)?
+  list_fill(edit list, n, n + half, mode)?
+  meter(1, 0)?
+  list_clear(edit list)?
+  meter(0, h)?
+  empty := list_is_empty(&list)
+  list_release_empty(move list)?
+  return h * 33 + empty

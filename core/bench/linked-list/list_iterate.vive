@@ -1,149 +1,61 @@
 import payload (list_fill)
-import std.linked_list (LinkedList, ListIter, list_init, list_iter, list_iter_len, list_iter_next, list_iter_next_back, list_len, list_pop_back, list_pop_front, list_push_back)
-import std.list_into_iter (ListIntoIter, list_into_iter, list_into_len, list_into_next, list_into_next_back, list_into_remaining)
+import std.linked_list (LinkedList, list_init, list_iter, list_iter_len, list_iter_next, list_iter_next_back, list_len, list_pop_back, list_pop_front, list_push_back)
+import std.list_into_iter (list_into_iter, list_into_len, list_into_next, list_into_next_back, list_into_remaining)
 
-proc observe in data:ref<owner> left:word h:word ok = err =
-  locals id:word guard:word
-  ref.load id data 0 ?
-  ref.load guard data 1 ?
-  mul h h 33
-  add h h id
-  mul h h 33
-  add h h guard
-  mul h h 33
-  add h h left
-  return ok
-end
+places: word
+arithmetic wrapping
 
-proc held in item:owner left:word h:word ok left h err left h
-  locals view:ref<owner>
-  ref.local view item
-  call observe view left h else bad
-  drop view
-  drop item
-  return ok
-bad:
-  drop view
-  drop item
-  return err
-end
+fn observe data:&owner, left edit h
+  h = ((h * 33 + data[0]) * 33 + data[1]) * 33 + left
 
-proc read_pass in view:ref<LinkedList<owner>> mixed:word h:word ok = err =
-  locals iter:ListIter<owner>@view item:ref<owner> i:word side:word left:word
-  call list_iter<owner> view iter ?
-  set i 0
-step:
-  and side i mixed
-  eq side 0 -> front back
-front:
-  call list_iter_next<owner> view iter item -> visit done
-back:
-  call list_iter_next_back<owner> view iter item -> visit done
-visit:
-  call list_iter_len<owner> view iter left else bad
-  call observe item left h else bad
-  drop item
-  drop left
-  add i i 1
-  jump step
-done:
-  drop iter
-  return ok
-bad:
-  fault
-end
+fn read_pass view:&LinkedList<owner>, mixed edit h
+  using iter := list_iter(view)?
+  i := 0
+  while true
+    let item:&owner
+    if (i & mixed) == 0
+      if !try invoke list_iter_next(view, edit iter, item) break
+    else
+      if !try invoke list_iter_next_back(view, edit iter, item) break
+    using item
+    on fail fault()
+    observe(item, list_iter_len(view, iter), edit h)?
+    i += 1
 
-proc consume in list:LinkedList<owner> n:word mode:word h:word ok n mode h err n mode h
-  locals iter:ListIntoIter<owner> item:owner i:word count:word side:word left:word
-  call list_into_iter<owner> list iter else bad_list
-  shr count n 2
-  select.eq count mode 4 n count
-  set i 0
-step:
-  lt i count else stop
-  and side i 1
-  eq side 0 -> front back
-front:
-  call list_into_next<owner> iter item -> visit bad_iter
-back:
-  call list_into_next_back<owner> iter item -> visit bad_iter
-visit:
-  call list_into_len<owner> iter left else bad_item
-  call held item left h else bad_iter
-  drop left
-  add i i 1
-  jump step
-stop:
-  eq mode 6 -> recover discard
-discard:
-  drop iter
-  return ok
-recover:
-  call list_into_remaining<owner> iter list -> drain drain
-drain:
-  call list_pop_back<owner> list item else done
-  call list_len<owner> list left else bad_remaining
-  call held item left h else bad_list
-  drop left
-  jump drain
-done:
-  drop list
-  return ok
-bad_item:
-  drop item
-bad_iter:
-  drop iter
-  return err
-bad_remaining:
-  drop item
-bad_list:
-  drop list
-  return err
-end
+fn consume take list:LinkedList<owner>, n mode edit h
+  iter := list_into_iter(move list)
+  using on fail iter
+    count := if mode == 4 then n else n >> 2
+    for i in ..count
+      let item:owner
+      if (i & 1) == 0
+        item = list_into_next(edit iter)?
+      else
+        item = list_into_next_back(edit iter)?
+      using item
+      observe(&item, list_into_len(&iter), edit h)?
+  if mode == 6
+    using rest := list_into_remaining(move iter)
+    while try invoke list_pop_back(edit rest, item)
+      using item
+      observe(&item, list_len(&rest), edit h)?
+  else
+    drop iter
 
-pub proc list_iterate_run in n:word mode:word result?:word ok = result err =
-  locals list:LinkedList<owner> view:ref<LinkedList<owner>> item:owner zero:word turns:word h:word mixed:word passes:word
-  set zero 0
-  call list_init<owner> list n ?
-  call list_fill list zero n zero else bad
-  shr turns n 2
-rotate:
-  eq turns 0 -> open turn
-turn:
-  call list_pop_front<owner> list item else bad
-  call list_push_back<owner> list item else bad_item
-  sub turns turns 1
-  jump rotate
-open:
-  set h 7
-  eq mode 0 -> done kind
-kind:
-  lt mode 4 -> read move
-read:
-  ref.local view list
-  select.eq passes mode 1 1 16
-  select.eq mixed mode 3 1 0
-again:
-  call read_pass view mixed h else bad_view
-  sub passes passes 1
-  eq passes 0 else again
-  drop view
-  jump done
-move:
-  call consume list n mode h else refused
-  set result h
-  return ok
-done:
-  drop list
-  set result h
-  return ok
-bad_item:
-  drop item
-bad:
-  drop list
-refused:
-  return err
-bad_view:
-  drop view
-  jump bad
-end
+pub fn list_iterate_run n mode -> result
+  list := list_init<owner>(n)?
+  using on fail list
+    list_fill(edit list, 0, n, 0)?
+    repeat n >> 2
+      list_push_back(edit list, list_pop_front(edit list)?)?
+  h := 7
+  if mode < 4
+    using list
+    if mode == 0 return h
+    using view := &list
+    mixed := if mode == 3 then 1 else 0
+    repeat if mode == 1 then 1 else 16
+      read_pass(view, mixed, edit h)?
+  else
+    consume(move list, n, mode, edit h)?
+  return h
