@@ -335,10 +335,10 @@ def unary (scope : Scope) (path : String) (op : Token) (x : Expr) (arg : Plan) :
   let h := unaryHint op x arg.hint
   ⟨h,fun ctx => do
     let r ← h.resolve path op ctx
-    let n ← arg.run (if op.text == "!" || negativeAtom (.unary op x) then none else some r)
+    let n ← arg.run (if op.text == "!" || integerAtom (.unary op x) then none else some r)
     if op.text == "!" then return if n == 0 then 1 else 0
     if op.text == "~" then r.result (some .unrestricted) path op ((if r.rep.signed then -1 else r.rep.upper) - n)
-    else if negativeAtom (.unary op x) then checkRep path op.toSite r.rep (-n)
+    else if integerAtom (.unary op x) then checkRep path op.toSite r.rep (-n)
     else if op.text == "-" then r.apply (scope.operator? op) path op 0 n
     else failAt path op.toSite "S_SYNTAX" "expected a constant word operator"⟩
 

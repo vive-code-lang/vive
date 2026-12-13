@@ -242,12 +242,12 @@ def EvaluatesIn (books : Frame.StaticWord.Scope) (path : String)
   | .boolean _ b,v => (if b then 1 else 0) = v
   | .unary op e,v =>
     ∃ r, (hint books (.unary op e)).resolve path op context = .ok r ∧
-    ∃ x, EvaluatesIn books path (if op.text == "!" || Frame.negativeAtom (.unary op e) then none else some r) e x ∧
+    ∃ x, EvaluatesIn books path (if op.text == "!" || Frame.integerAtom (.unary op e) then none else some r) e x ∧
       if op.text = "!" then (if x = 0 then 1 else 0) = v
       else if op.text = "~" then
         let n := (if r.rep.signed then -1 else r.rep.upper) - x
         Eligible r (some .unrestricted) ∧ r.domain.contains n ∧ n = v
-      else if Frame.negativeAtom (.unary op e) then FitsRep r.rep (-x) ∧ -x = v
+      else if Frame.integerAtom (.unary op e) then FitsRep r.rep (-x) ∧ -x = v
       else op.text = "-" ∧ Computed (books.operator? op) r path op 0 x v
   | .binary op lhs rhs,v =>
     ∃ r, (dataHint books (books.operator? op) (hint books lhs) (hint books rhs)).resolve path op (if (books.operator? op).isSome || Frame.extremum op.text then context else none) = .ok r ∧
@@ -301,8 +301,8 @@ theorem evalIn_iff : (plan books path e).run ctx = .ok v ↔ EvaluatesIn books p
     · simp only [beq_iff_eq,neg,↓reduceIte,pure,Except.pure,Except.ok.injEq]
     by_cases inv : op.text = "~"
     · simp [inv,result_iff]
-    by_cases negative : Frame.negativeAtom (.unary op e) <;>
-      by_cases minus : op.text = "-" <;> simp [neg,inv,negative,minus,checkRep_iff,apply_iff,failAt]
+    by_cases atom : Frame.integerAtom (.unary op e) <;>
+      by_cases minus : op.text = "-" <;> simp [neg,inv,atom,minus,checkRep_iff,apply_iff,failAt]
   | case4 op a b left right =>
     rw [plan,EvaluatesIn]
     simp only [binary,plan_hint]

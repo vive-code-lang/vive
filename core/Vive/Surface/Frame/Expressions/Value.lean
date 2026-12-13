@@ -88,9 +88,12 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
     return ← (← resolvePlace op arg).borrow op dest
   if op.text == "-" then
     if let .literal _ n := arg then
-      if (← dest.mapM integerType?).join.isSome then return ← assignSlot op.toSite dest ("-" ++ toString n)
-      if n != 0 && dest.isNone && expected.isNone then
-        return ← assignSlot op.toSite (some (← freshSlot "i64")) ("-" ++ toString n)
+      match (← get).shapes.negativeType? n ((← dest.mapM placeType).join <|> expected) with
+      | .error why => syntaxP <| parseError op "S_TYPE" why
+      | .ok none => pure ()
+      | .ok (some ty) =>
+        let dst ← if let some dst := dest then pure dst else freshSlot ty
+        return ← assignSlot op.toSite (some dst) ("-" ++ toString n)
   if op.text == "~" then
     let x ← if contextualInteger arg then eval.intOperand arg arg dest else eval.numberInput arg false
     let context := (← dest.mapM placeType).join <|> expected

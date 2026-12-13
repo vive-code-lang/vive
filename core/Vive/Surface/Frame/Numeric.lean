@@ -299,6 +299,15 @@ def integerAtom (e : Expr) := (e matches .literal ..) || (negatedInteger? e).isS
 def immediateNumber (e : Expr) := integerAtom e || (e matches .boolean ..)
 def negativeAtom (e : Expr) := (negatedInteger? e).any (· != 0)
 
+/-- A negative integer literal is exact, even in a wrapping expression. -/
+def RecordShapes.negativeType? (shapes : RecordShapes) (n : Nat)
+    (context : Option String) : Except String (Option String) := do
+  let some ty := context | return if n == 0 then none else some "i64"
+  if shapes.fixedInteger ty then return some ty
+  if n != 0 && shapes.isWord ty then
+    throw s!"literal -{n} is outside word. To negate a word, write -word({n})."
+  return none
+
 /-- Two integer literals need a signed domain if either is negative. -/
 def signedLiterals (a b : Expr) :=
   (negativeAtom a && integerAtom b) || (negativeAtom b && integerAtom a)

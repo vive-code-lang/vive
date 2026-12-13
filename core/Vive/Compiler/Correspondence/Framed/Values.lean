@@ -140,10 +140,10 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
         let ty := (← dst.mapM floatPlace?).join
         if n.isDecimal || ty.isSome then return ← decimal n.toSite e dst
       if let some n := Surface.Frame.negatedInteger? e then
-        let number := "-" ++ toString n
-        if (← fixedDestination? dst).isSome then return ← put t.toSite dst number
-        if n != 0 && dst.isNone && expected.isNone then
-          return ← put t.toSite (some (← temporary "i64")) number
+        let context := (← dst.mapM typeOf).join <|> expected
+        if let some ty ← liftM ((← read).source.environment.shapes.negativeType? n context) then
+          let out ← if let some out := dst then pure out else temporary ty
+          return ← put t.toSite (some out) ("-" ++ toString n)
       let v ← input.toInput.number input.toInput dst
       minus t v dst expected
     | other => throw s!"unsupported unary operator '{other}'"

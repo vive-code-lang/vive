@@ -87,6 +87,17 @@ pub fn caller(x:u64, key:word, ch:i16) -> listed bounded quoted:word
         assert observe(fn, 255, 2**64-1)[:2] == (0, 0)
         self.check_framed()
 
+    def test_negative_literal_and_word_negation(self):
+        source = """type Band = range<20,40,u8>
+pub fn caller [wrapping] (x:word) -> below stepped raw:word
+  static before := word(-0 < Band(20))
+  return before, x + -word(1), word.from_bits(-1)
+"""
+        assert observe(self.export(source, [WORD]), 1) == (1, 0, 2**64 - 1)
+        self.check_framed()
+        self.source.write_text(source.replace("-word(1)", "-1"))
+        self.assert_rejected([VIVE, "check", self.source], "literal -1 is outside word")
+
     def test_static_integer_width(self):
         source = """pub fn caller() -> low stride signed:word
   static byte := u8(255) +% 1
@@ -510,7 +521,7 @@ pub fn caller():word
 
     def test_negative_literal_domains(self):
         fn = self.export("""fn mask [wrapping] -> value:word
-  value = -1 + -1
+  value = (-1 + -1).bits
 pub fn caller(x:i8) -> total high bits:word
   sum:range<-9,-2> := -1 + -1
   digit := if x < 0 then -7 else x

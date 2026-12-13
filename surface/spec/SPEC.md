@@ -4835,7 +4835,11 @@ A narrower integer destination cannot replace the domain of an explicit
 and `x := i32(word(n))` refuses them. `x:i32 := word(n)` is invalid.
 [Signed conversion example](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 
-A typed literal must fit. Checked arithmetic, shifts and casts preserve
+A typed literal must fit, even under `[wrapping]`. In a word expression,
+`-1` is outside the unsigned domain. Write `-word(1)` to negate a word
+under the procedure’s arithmetic policy, or `word.from_bits(-1)` for
+the signed literal’s 64-bit encoding. The integer literal `-0` denotes zero.
+Checked arithmetic, shifts and casts preserve
 the destination on refusal, including a zero divisor, an unrepresentable
 result or an invalid shift count. Signed quotient truncates toward zero.
 Signed right shift extends the sign bit. Comparisons respect the operands'
