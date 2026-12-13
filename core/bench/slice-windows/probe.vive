@@ -1,6 +1,7 @@
-import ../../std/slice_windows.vive
+import std.owned_vector (Vector)
+import std.slice_windows (SliceWindows, slice_windows, slice_windows_len, slice_windows_next, slice_windows_next_back)
 
-private proc window_sum in w:slice<owner> h:word ok = err =
+proc window_sum in w:slice<owner> h:word ok = err =
   locals i:word n:word item:ref<owner> id:word tail:word
   slice.len n w
   mul h h 33
@@ -28,7 +29,7 @@ end
 
 # An iterator may be returned on the error exit. It still has the exact
 # descriptor supplied for data.
-private proc on_error<T> in data:slice<T> width:word it?:SliceWindows<T>@data ok data width err data width it
+proc on_error<T> in data:slice<T> width:word it?:SliceWindows<T>@data ok data width err data width it
   call slice_windows<T> data width it -> made declined
 made:
   return err
@@ -36,7 +37,7 @@ declined:
   return ok
 end
 
-proc windows_trace in n:word first:word length:word width:word pattern:word h?:word ok = h err =
+pub proc windows_trace in n:word first:word length:word width:word pattern:word h?:word ok = h err =
   locals vec:Vector<owner> box:owner i:word second:word data:slice<owner> iter:SliceWindows<owner>@data w:slice<owner> held:slice<owner> bits:word which:word count:word
   buffer.init vec n else refused
   set i 0

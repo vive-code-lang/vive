@@ -1,6 +1,6 @@
-import windows.vive
+import windows (WindowCursor, window_begin, window_next, window_inverted)
 
-proc probe in start:word size:word index:word out?:word ok = out err =
+pub proc probe in start:word size:word index:word out?:word ok = out err =
   locals buf:buffer<word> parent:slice<word> view:slice<word> sibling:slice<word> pos:WindowCursor<word>@view moved:WindowCursor<word>@view item:ref<word> i:word x:word
   buffer.init buf 4 ?
   set i 0
@@ -43,7 +43,7 @@ end
 
 # A callee returns a position on refusal. Once the position is dropped its
 # local descriptor can be rebound to an empty, one-past-end window.
-proc reopen in out?:word ok out err -
+pub proc reopen in out?:word ok out err -
   locals buf:buffer<word> view:slice<word> pos:WindowCursor<word>@view item:ref<word> x:word zero:word
   buffer.init buf 1 ?
   set x 71
@@ -76,7 +76,7 @@ bad_word:
   jump bad_buf
 end
 
-private proc chosen in left:slice<word> right:slice<word> side:word out?:word ok = out err =
+proc chosen in left:slice<word> right:slice<word> side:word out?:word ok = out err =
   locals view:slice<word> pos:WindowCursor<word>@view item:ref<word>
   eq side 0 else from_right
   slice.open view left 0 1 else absent
@@ -100,7 +100,7 @@ absent:
   return err
 end
 
-proc branch in side:word out?:word ok = out err =
+pub proc branch in side:word out?:word ok = out err =
   locals buf:buffer<word> left:slice<word> right:slice<word> x:word
   buffer.init buf 2 ?
   set x 12

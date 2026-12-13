@@ -1,11 +1,11 @@
-private proc add in item:word ok = err =
+proc add in item:word ok = err =
   add item item 1
   return ok
 end
-proc witness in child:mutslice<word> ok = err =
+pub proc witness in child:mutslice<word> ok = err =
   return ok
 end
-proc wrong in vec:slice<word> ok = err =
+pub proc wrong in vec:slice<word> ok = err =
   edit.call add vec 0 ?
   return ok
 end

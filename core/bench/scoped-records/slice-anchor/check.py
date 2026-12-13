@@ -40,7 +40,7 @@ def misuse_cases(tmp):
     ]
     # A call with a vacant returned slice cannot use the cursor's live view as its result.
     sub = """
-private proc subslice<T> in src:slice<T> child?:slice<T>@src ok = child err =
+proc subslice<T> in src:slice<T> child?:slice<T>@src ok = child err =
   slice.open child src 0 0 ?
   return ok
 end
@@ -54,15 +54,15 @@ end
         p = run([TOOLS / 'vive', 'check', path])
         assert p.returncode == 1 and reason in p.stderr, (name, reason, p.stderr)
     declarations = [
-        ('borrowed-field', 'private record Bad<T> field:slice<T>', 'borrowed slice cannot be stored'),
-        ('borrowed-element', 'private record Bad<T> items:buffer<slice<T>>', 'borrowed slice cannot be stored'),
-        ('borrowed-anchor-element', 'private record Bad<T> anchored slice<ref<T>> offset:word', 'borrowed reference cannot be stored'),
-        ('stored-position', 'private record Bad<T> item:WindowCursor<T>', 'cannot be stored'),
+        ('borrowed-field', 'record Bad<T> field:T[]', 'borrowed slice cannot be stored'),
+        ('borrowed-element', 'record Bad<T> items:buffer<T[]>', 'borrowed slice cannot be stored'),
+        ('borrowed-anchor-element', 'opaque record Bad<T> anchored slice<ref<T>> offset:word', 'borrowed reference cannot be stored'),
+        ('stored-position', 'record Bad<T> item:WindowCursor<T>', 'cannot be stored'),
         ('borrowed-parameter-rebind', """proc rebind in view:slice<word> ok = err =
   slice.open view view 0 0 ?
   return ok
 end""", 'borrowed parameter cannot be rebound'),
-        ('repeated-paired-field', 'private record Bad<T> paired left left left:WindowCursor<T> right:WindowCursor<T>', 'paired record requires'),
+        ('repeated-paired-field', 'opaque record Bad<T> paired left left left:WindowCursor<T> right:WindowCursor<T>', 'paired record requires'),
     ]
     for name, declaration, reason in declarations:
         path = tmp / (name + '.vive')
@@ -70,7 +70,7 @@ end""", 'borrowed parameter cannot be rebound'),
         p = run([TOOLS / 'vive', 'check', path])
         assert p.returncode == 1 and reason in p.stderr, (name, reason, p.stderr)
     entry = tmp / 'host.vive'
-    entry.write_text('import windows.vive\nproc boundary in view:slice<word> pos?:WindowCursor<word>@view ok = pos err =\n'
+    entry.write_text('import windows (WindowCursor, window_begin)\npub proc boundary in view:slice<word> pos?:WindowCursor<word>@view ok = pos err =\n'
                      '  locals start:word\n  set start 0\n  call window_begin<word> view start pos ?\n  return ok\nend\n')
     accepted([TOOLS / 'vive', 'check', entry])
     refused = run([TOOLS / 'nativeC', 'export', entry, 'boundary', 'vive_boundary'])
@@ -103,7 +103,7 @@ def file_cases(tmp, cc, flags):
 def main(args):
     source = HERE / 'probe.vive'
     accepted([TOOLS / 'vive', 'check', source])
-    nominals = json.loads(accepted([TOOLS / 'declarations', source]))['nominals']
+    nominals = json.loads(accepted([TOOLS / 'declarations', HERE / 'windows.vive']))['nominals']
     position = next(n for n in nominals if n['name'] == 'WindowCursor')
     assert position['anchorView'] == {'kind': 'slice', 'element': {'kind': 'parameter', 'name': 'T'}}
     assert not position['constructible'] and not position['fields']

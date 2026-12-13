@@ -1,13 +1,13 @@
-import ../../std/slice_natural_order.vive
+import std.slice_natural_order (slice_sort)
 
 record SortItem order rank:word identity:word
 
-private proc order_items in child:mutslice<SortItem> spare:mutslice<SortItem> ok = err =
+proc order_items in child:mutslice<SortItem> spare:mutslice<SortItem> ok = err =
   call slice_sort child ?
   return ok
 end
 
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals buf:buffer<SortItem> item:SortItem rank:word identity:word h:word
   buffer.init buf 3 ?
   set rank 2

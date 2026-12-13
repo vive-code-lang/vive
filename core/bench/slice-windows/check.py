@@ -18,7 +18,7 @@ from core.tests.integration.reference_cases import Call, check_calls, native_row
 
 
 def refusals(tmp):
-    imported="import "+os.path.relpath(CORE/"std/slice_windows.vive",tmp)+"\n"
+    imported = "import std.owned_vector (Vector)\nimport std.slice_windows (SliceWindows, slice_windows, slice_windows_len)\n"
     # Distinct source descriptors can point to the same backing and have exactly
     # the same bounds, including the empty range.
     prefix=("proc bad in vec:Vector<word> width:word ok = err =\n"
@@ -32,12 +32,12 @@ def refusals(tmp):
         (prefix+"  drop left\n  fault"+exits,"live read span or reference"),
         (prefix.replace("count:word","count:word copied:SliceWindows<word>@right")+"  move it copied\n  fault"+exits,
          "different view"),
-        ("record Escape range:slice<word>\nproc bad in x:Escape ok x err x\n  return ok\nend\n",
+        ("record Escape range:word[]\nproc bad in x:Escape ok x err x\n  return ok\nend\n",
          "borrowed slice cannot be stored"),
     ]
     # A nested descriptor has its own slot, even when a sibling names the
     # same interior element. The error exit keeps this exact source too.
-    nested=("private proc on_error in data:slice<word> width:word it?:SliceWindows<word>@data "
+    nested=("proc on_error in data:slice<word> width:word it?:SliceWindows<word>@data "
             "ok data width err data width it\n"
             "  call slice_windows<word> data width it -> made refused\nmade:\n  return err\n"
             "refused:\n  return ok\nend\n"
