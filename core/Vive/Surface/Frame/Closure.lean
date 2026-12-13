@@ -76,7 +76,7 @@ private def lexical (t : Token) (target : String) (c : Callable) (captures : Lis
     actuals := actuals.push (actual,cap.mode)
   modify fun s => {s with
     scope := s.scope.insert t.text
-    calls := s.calls.insert t.text c
+    calls := s.calls.insertLocal t c
     cursor := localName s.calls s.cursor t
     localCalls := s.localCalls.insert t.text ⟨target,actuals.toList⟩}
 

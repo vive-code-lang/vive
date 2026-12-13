@@ -2427,6 +2427,9 @@ A template name can be a dotted path in the visible scope, as in
 `instantiate layout.Rows` or `expand layout.Count(row)`. The whole path
 identifies the template. Literal template calls, procedure calls and
 constructors use the defining file's bindings, including private helpers.
+A local function in a generated procedure shadows a helper of the same
+name, even under a namespace. A nested fragment's literal call keeps
+the fragment's binding.
 Code members and static row selectors follow the same rule at declaration
 time and in procedure bodies. A procedure, type, code family or table from the same
 `instantiate` takes precedence within its namespace. A generated code family

@@ -7,6 +7,26 @@ from caller import BYTE, Caller, NATIVE, VIVE, WORD, observe
 
 
 class NativeTemplates(Caller):
+    def test_generated_local_function(self):
+        (self.work / "firm.vive").write_text("""fn inner(x:word):word => x +% 10
+fragment Apply(place dst, value:word)
+  dst = inner(value)?
+pub family Read
+  namespace wire
+    pub fn outer(value:word) -> direct shared:word
+      inner := fn(x:word):word => x
+      expand Apply(shared, value)
+      return inner(value)?, shared
+""")
+        fn = self.export("""import firm (Read)
+fn inner(x:word):word => x +% 20
+instantiate Read
+pub fn caller(x:word) -> local helper client:word
+  a b := wire_outer(x)?
+  return a, b, inner(x)?
+""", [WORD])
+        self.assertEqual(observe(fn, 3), (3, 13, 23))
+
     def test_fragment_forwarding_scope(self):
         source = """fn update(edit n:word):word
   n +%= 1

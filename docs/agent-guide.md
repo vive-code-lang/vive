@@ -1278,7 +1278,7 @@ pub fn count(start delta:word) -> value:word
   return add(first)?
 ```
 
-The closure edits its captured `n`. Inputs 2 and 3 give 5 then 10. Moving a capture vacates it across calls. Keep its backing live.
+The closure edits its captured `n`. Inputs 2 and 3 give 5 then 10. Moving a capture vacates it across calls. Keep its backing live. Local functions keep their names inside generated namespaces.
 
 ## 11. Generate repeated code from one source
 

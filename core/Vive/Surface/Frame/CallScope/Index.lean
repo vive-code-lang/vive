@@ -220,7 +220,7 @@ def resolveTarget (s : Callables) (qualifier spelling : String) : String × Opti
     shadow a built-in operator in a template. -/
 def definitionProcedure? (s : Callables) (qualifier name : String) (owner : ModuleSite)
     (scope : Source.FileExports) (localWorker := false) : Option String :=
-  let member := if owner.inputs?.isSome || name.startsWith qualifier then name else qualifier ++ name
+  let member := if localWorker || owner.inputs?.isSome || name.startsWith qualifier then name else qualifier ++ name
   let member := (s.memberTarget? member).getD member
   let shadowed := localWorker && owner.inputs?.isSome && !Identifier.privateName name
   if !shadowed && s.issued member owner then some member else
@@ -271,6 +271,13 @@ def lookup (s : Callables) (target : String) : Except String (Option Callable) :
 
 def insert (s : Callables) (name : String) (c : Callable) :=
   {s with own := s.own.insert name c, protocols := addProtocol s.protocols name c}
+
+/-- A lexical worker keeps the binding’s provider and instance under
+    its local name, independently of the lifted procedure’s name. -/
+def insertLocal (s : Callables) (t : Token) (c : Callable) :=
+  let worker := (s.owner? t.toSite).elim c fun owner =>
+    {c with origin.file := some owner.file,instance? := owner.instance?}
+  s.insert t.text worker
 
 def hide (s : Callables) (name : String) (line : Source.Line) :=
   {s with hidden := s.hidden.insert name line}

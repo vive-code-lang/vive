@@ -13,6 +13,12 @@ open Surface.Frame (Callables ModuleSite TypeNames interfaceTarget? qualifiedMem
 open Source (FileNames)
 open Source.Targets (name bound)
 
+theorem issued_worker (s : Callables) (t : Surface.Token) (worker : Surface.Frame.Callable)
+    (owner candidate : ModuleSite) (authored : s.owner? t.toSite = some owner) :
+    (s.insertLocal t worker).issued t.text candidate ↔
+      owner.file = candidate.file ∧ owner.instance? = candidate.instance? := by
+  simp [Callables.insertLocal,Callables.insert,Callables.issued,authored]
+
 def Sibling (s : Callables) (owner : ModuleSite) (name : String) :=
   ∃ key c, s.firstTarget? name none = some (key,c) ∧ s.issued key owner
 
