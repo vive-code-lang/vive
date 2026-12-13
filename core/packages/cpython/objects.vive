@@ -1,51 +1,51 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-imports threads
+import "threads.vive" (py_ensure_gil)
 places: word
 
 # Hold the GIL through disposal. A handle is borrowed from its owner.
-private mobile record PyRef dispose clobbers_fp c vive_cpython_release read handle:word derive zero
-extern c noescape retain object -> raw = Py_XNewRef(PyObject*) nonnull
+pub opaque mobile record PyRef dispose clobbers_fp c vive_cpython_release read handle:word derive zero
+extern c noescape fn retain object -> raw = Py_XNewRef(PyObject*) nonnull
 
-fn py_adopt(raw=0) -> PyRef = .(raw)
-fn py_retain raw -> PyRef = .(retain(raw)?)
-fn py_detach take ref:PyRef -> raw
+pub fn py_adopt(raw=0):PyRef => .(raw)
+pub fn py_retain(raw):PyRef => .(retain(raw)?)
+pub fn py_detach take ref:PyRef -> raw
   unpack ref raw
 
-fn py_release take ref:PyRef
+pub fn py_release take ref:PyRef
   drop ref
 
 # Hold the GIL while inspecting a Python stack, including owner disposal.
-extern c noescape trace_type source -> kind = Py_TYPE(PyObject*) nonnull
-extern c noescape trace_type_name kind -> raw = .tp_name(const PyTypeObject*) nonnull
-extern c noescape trace_label raw -> label = PyUnicode_FromString(const char*) nonnull
-extern c noescape exception_trace value -> trace = vive_cpython_traceback(PyObject*) nullable
-extern c noescape traceback_next trace -> next = .tb_next(const PyTracebackObject*) nullable
-extern c noescape traceback_frame trace -> frame = .tb_frame(const PyTracebackObject*) nonnull
-extern c noescape previous_frame frame -> previous = PyFrame_GetBack(PyFrameObject*) nullable
-extern c noescape trace_code frame -> code = PyFrame_GetCode(PyFrameObject*) nonnull
-extern c noescape trace_line frame -> line:i32 = PyFrame_GetLineNumber(PyFrameObject*) value
-extern c noescape trace_file code -> file = .co_filename(const PyCodeObject*) nonnull
-extern c noescape trace_function code -> name = .co_name(const PyCodeObject*) nonnull
+extern c noescape fn trace_type source -> kind = Py_TYPE(PyObject*) nonnull
+extern c noescape fn trace_type_name kind -> raw = .tp_name(const PyTypeObject*) nonnull
+extern c noescape fn trace_label raw -> label = PyUnicode_FromString(const char*) nonnull
+extern c noescape fn exception_trace value -> trace = vive_cpython_traceback(PyObject*) nullable
+extern c noescape fn traceback_next trace -> next = .tb_next(const PyTracebackObject*) nullable
+extern c noescape fn traceback_frame trace -> frame = .tb_frame(const PyTracebackObject*) nonnull
+extern c noescape fn previous_frame frame -> previous = PyFrame_GetBack(PyFrameObject*) nullable
+extern c noescape fn trace_code frame -> code = PyFrame_GetCode(PyFrameObject*) nonnull
+extern c noescape fn trace_line frame -> line:i32 = PyFrame_GetLineNumber(PyFrameObject*) value
+extern c noescape fn trace_file code -> file = .co_filename(const PyCodeObject*) nonnull
+extern c noescape fn trace_function code -> name = .co_name(const PyCodeObject*) nonnull
 
-fn py_type_name(object): PyRef
+pub fn py_type_name(object): PyRef
   label := trace_type_name(trace_type(object)?)?
-  py_adopt(trace_label(label)?)?
-fn py_exception_traceback(value): PyRef = py_adopt(exception_trace(value)?)?
+  return py_adopt(trace_label(label)?)?
+pub fn py_exception_traceback(value): PyRef => py_adopt(exception_trace(value)?)?
 
 # The last traceback entry is the innermost recorded frame.
-fn py_traceback_innermost(val trace): PyRef
-  !trace => py_adopt()?
-  next = traceback_next(trace)?
-  while next
+pub fn py_traceback_innermost(val trace): PyRef
+  if trace == 0 return py_adopt()?
+  next := traceback_next(trace)?
+  while next != 0
     trace = next
     next = traceback_next(trace)?
-  py_retain(traceback_frame(trace)?)?
+  return py_retain(traceback_frame(trace)?)?
 
-fn py_caller_frame(frame): PyRef = py_adopt(previous_frame(frame)?)?
+pub fn py_caller_frame(frame): PyRef => py_adopt(previous_frame(frame)?)?
 
 # The Unicode filename and function name borrow the retained code object.
-private mobile record PyFrameLocation code:PyRef read filename function:word read line:i32
-fn py_frame_location(frame): PyFrameLocation
+pub opaque mobile record PyFrameLocation code:PyRef read filename function:word read line:i32
+pub fn py_frame_location(frame): PyFrameLocation
   using on fail code := py_adopt(trace_code(frame)?)?
   line := trace_line(frame)?
   filename := trace_file(code.handle)?
@@ -53,17 +53,17 @@ fn py_frame_location(frame): PyFrameLocation
   return .(move code, filename function line)
 
 # Keep the original exception before calling Python again.
-private mobile record PyError kind:PyRef read value:PyRef trace:PyRef
+pub opaque mobile record PyError kind:PyRef read value:PyRef trace:PyRef
 # The carrier may outlive the attached scope. Moving it never touches Python.
-private mobile record PySharedError dispose via release_shared_error kind:word read value:word trace:word
-pub extern c noescape py_pending() -> kind = PyErr_Occurred nullable
-extern c noescape fetch_error -> kind value trace = vive_cpython_fetch_error(out:PyObject**, out:PyObject**, out:PyObject**) void
-extern c noescape restore_error kind value trace = PyErr_Restore(PyObject*, PyObject*, PyObject*) void
-extern c noescape retain_part item -> raw = Py_XNewRef(PyObject*) nullable
+pub opaque mobile record PySharedError dispose via release_shared_error kind:word read value:word trace:word
+pub extern c noescape fn py_pending() -> kind = PyErr_Occurred nullable
+extern c noescape fn fetch_error -> kind value trace = vive_cpython_fetch_error(out:PyObject**, out:PyObject**, out:PyObject**) void
+extern c noescape fn restore_error kind value trace = PyErr_Restore(PyObject*, PyObject*, PyObject*) void
+extern c noescape fn retain_part item -> raw = Py_XNewRef(PyObject*) nullable
 
-fn py_save_error() -> PyError
-  kind value trace = fetch_error()?
-  guard kind
+pub fn py_save_error():PyError
+  kind value trace := fetch_error()?
+  guard kind != 0
   return PyError(py_adopt(kind), py_adopt(value), py_adopt(trace))
 
 # Restoring a changed exception can run Python. Keep the original
@@ -72,160 +72,160 @@ static for Type kind value trace in [
   PyError kind.handle value.handle trace.handle,
   PySharedError kind value trace
 ]
-  fn {Type}_raise error:&Type
+  pub fn {Type}_raise error:&Type
     restore_error(retain_part(error.{kind})?, retain_part(error.{value})?, retain_part(error.{trace})?)?
     fail
 
 # A new error from the reporting body supersedes the saved exception.
-fragment PyReportError exception local saved
+pub fragment PyReportError syntax exception local saved
   using saved := py_save_error()?
     exception := saved.value.handle
     ..body
     saved.raise()?
 
 # Restore the calling thread's raised instance, including an empty indicator.
-extern c noescape take_raised() -> error = PyErr_GetRaisedException nullable
-extern c noescape restore_raised error = PyErr_SetRaisedException(PyObject*) void
-private record PyException dispose via restore_raised error:word
+extern c noescape fn take_raised() -> error = PyErr_GetRaisedException nullable
+extern c noescape fn restore_raised error = PyErr_SetRaisedException(PyObject*) void
+pub opaque record PyException dispose via restore_raised error:word
 
-fn py_preserve_error() -> PyException = .(take_raised()?)
+pub fn py_preserve_error():PyException => .(take_raised()?)
 
 # A shared pin can lose its last reference during detached native work.
-fn py_release_shared handle
-  if !handle return
+pub fn py_release_shared handle
+  if handle == 0 return
   using gil := py_ensure_gil()?
   using pending := py_preserve_error()?
   using owner := py_adopt(handle)
 
-fn py_share_error take saved:PyError -> PySharedError
+pub fn py_share_error(take saved:PyError):PySharedError
   unpack saved kind value trace
   return .(py_detach(move kind)?, py_detach(move value)?, py_detach(move trace)?)
 
-fn py_recover_error take saved:PySharedError -> PyError
+pub fn py_recover_error(take saved:PySharedError):PyError
   unpack saved kind value trace
   return .(py_adopt(kind), py_adopt(value), py_adopt(trace))
 
-private release_shared_error kind value trace
+fn release_shared_error kind value trace
   using gil := py_ensure_gil()?
   using on fail saved := PyError(py_adopt(kind), py_adopt(value), py_adopt(trace))
-  if try py_save_error pending
+  if try invoke py_save_error pending
     using pending
     drop saved
     # Raising the preserved error refuses by design. Disposal succeeds.
-    PyError_raise(&pending) either
+    invoke PyError_raise(&pending) either
     return
   drop saved
 
 # Keep the owner through the current scope and name its raw handle.
-fragment Hold item owner:expr
+pub fragment Hold syntax item owner
   using owner
   item := owner.handle
 
 # The expression must supply a new reference.
-fragment Adopt item raw:expr
+pub fragment Adopt syntax item raw
   expand Hold item py_adopt(raw)
 
-extern c noescape text data:bytes -> raw = PyUnicode_FromStringAndSize(const char*) nonnull
-fn py_text data:bytes -> PyRef = .(text(data)?)
+extern c noescape fn text data:bytes -> raw = PyUnicode_FromStringAndSize(const char*) nonnull
+pub fn py_text(data:bytes):PyRef => .(text(data)?)
 
 static for name api in [item PyObject_GetItem, attr PyObject_GetAttr, call PyObject_CallOneArg]
-  extern c noescape get_{name} object arg -> raw = api(PyObject*, PyObject*) nonnull
-  fn py_{name} object arg -> PyRef = .(get_{name}(object arg)?)
+  extern c noescape fn get_{name} object arg -> raw = api(PyObject*, PyObject*) nonnull
+  pub fn py_{name}(object arg):PyRef => .(get_{name}(object arg)?)
 
-fn py_field object, name:bytes -> PyRef
+pub fn py_field(object, name:bytes):PyRef
   using key := py_text(name)?
   return py_attr(object key.handle)?
 
-fragment HoldField item source key
+pub fragment HoldField syntax item syntax source syntax key
   expand Hold item py_field(source, key)?
 
 # A range borrows its storage from the immutable object held by the view.
-private mobile record PyBytesView read owner:PyRef address size:word derive zero
-pub extern region PyBytesView_bytes(view:&PyBytesView) -> data:u8[]@view = address size
+pub opaque mobile record PyBytesView read owner:PyRef address size:word derive zero
+pub extern region fn PyBytesView_bytes(view:&PyBytesView) -> data:u8[]@view = address size
 
-extern c noescape acquired_utf8 source -> address size = PyUnicode_AsUTF8AndSize(PyObject*, out:Py_ssize_t*) nonnull
-extern c noescape acquired_binary source -> address size = PyBytes_AsStringAndSize(PyObject*, out:char**, out:Py_ssize_t*) zero
-extern c noescape duplicate data:bytes -> raw = PyBytes_FromStringAndSize(const char*) nonnull
-extern c noescape copy_range address size -> raw = PyBytes_FromStringAndSize(const char*) nonnull
-extern c noescape mutable_data source -> address = PyByteArray_AsString(PyObject*) nonnull
-extern c noescape mutable_size source -> size = PyByteArray_GET_SIZE(PyObject*) value
+extern c noescape fn acquired_utf8 source -> address size = PyUnicode_AsUTF8AndSize(PyObject*, out:Py_ssize_t*) nonnull
+extern c noescape fn acquired_binary source -> address size = PyBytes_AsStringAndSize(PyObject*, out:char**, out:Py_ssize_t*) zero
+extern c noescape fn duplicate data:bytes -> raw = PyBytes_FromStringAndSize(const char*) nonnull
+extern c noescape fn copy_range address size -> raw = PyBytes_FromStringAndSize(const char*) nonnull
+extern c noescape fn mutable_data source -> address = PyByteArray_AsString(PyObject*) nonnull
+extern c noescape fn mutable_size source -> size = PyByteArray_GET_SIZE(PyObject*) value
 
 # CPython stores compact ASCII in place, followed by its terminator.
-pub extern c noescape py_exact_text source -> yes = PyUnicode_CheckExact(PyObject*) value
-extern c noescape compact_ascii source -> yes = PyUnicode_IS_COMPACT_ASCII(PyObject*) value
-private fn inline_text source => py_exact_text(source)? && compact_ascii(source)?
-extern c noescape inline_binary source -> yes = PyBytes_CheckExact(PyObject*) value
+pub extern c noescape fn py_exact_text source -> yes = PyUnicode_CheckExact(PyObject*) value
+extern c noescape fn compact_ascii source -> yes = PyUnicode_IS_COMPACT_ASCII(PyObject*) value
+fn inline_text source => py_exact_text(source)? != 0 && compact_ascii(source)? != 0
+extern c noescape fn inline_binary source -> yes = PyBytes_CheckExact(PyObject*) value
 
 static for read valid data length in [
   utf8 inline_text PyUnicode_DATA PyUnicode_GET_LENGTH,
   binary inline_binary PyBytes_AS_STRING PyBytes_GET_SIZE
 ]
-  extern c noescape {read}_data source -> address = data(PyObject*) nonnull
-  extern c noescape {read}_size source -> size = length(PyObject*) value
-  private fn read source -> address size
-    if valid(source)? return {read}_data(source)?, {read}_size(source)?
+  extern c noescape fn {read}_data source -> address = data(PyObject*) nonnull
+  extern c noescape fn {read}_size source -> size = length(PyObject*) value
+  fn read source -> address size
+    if valid(source)? != 0 return {read}_data(source)?, {read}_size(source)?
     return acquired_{read}(source)?
 
 # Compare an identifier without constructing a Python string. The length
 # check also excludes a longer key with an embedded zero.
-extern c noescape compare_bytes address, text:bytes -> order = memcmp(const void*, const void*) value
-fn py_same_ascii source, name:bytes =>
-  inline_text(source)? && utf8_size(source)? == name.len && !compare_bytes(utf8_data(source)?, name)?
+extern c noescape fn compare_bytes address, text:bytes -> order = memcmp(const void*, const void*) value
+pub fn py_same_ascii(source, name:bytes):word
+  return inline_text(source)? != 0 && utf8_size(source)? == name.len && compare_bytes(utf8_data(source)?, name)? == 0
 
-fn py_view_utf8 source -> PyBytesView
+pub fn py_view_utf8(source):PyBytesView
   using on fail owner := py_retain(source)?
-  address size = utf8(source)?
+  address size := utf8(source)?
   return .(move owner, ..)
 
-fn py_adopt_bytes raw -> PyBytesView
+pub fn py_adopt_bytes(raw):PyBytesView
   using on fail owner := py_adopt(raw)
-  if !raw return .(move owner, ..0)
-  address size = binary(raw)?
+  if raw == 0 return .(move owner, ..0)
+  address size := binary(raw)?
   return .(move owner, ..)
 
-fn py_view_bytes source -> PyBytesView = py_adopt_bytes(retain(source)?)?
+pub fn py_view_bytes(source):PyBytesView => py_adopt_bytes(retain(source)?)?
 
-fn py_copy_bytes data:bytes -> PyBytesView = py_adopt_bytes(duplicate(data)?)?
+pub fn py_copy_bytes(data:bytes):PyBytesView => py_adopt_bytes(duplicate(data)?)?
 
-fn py_copy_bytearray source -> PyBytesView
-  address = mutable_data(source)?
+pub fn py_copy_bytearray(source):PyBytesView
+  address := mutable_data(source)?
   return py_adopt_bytes(copy_range(address, mutable_size(source)?)?)?
 
-fn PyBytesView_take_owner edit view:PyBytesView -> owner:PyRef
+pub fn PyBytesView_take_owner edit view:PyBytesView -> owner:PyRef
   unpack view owner address size
   view = .(py_adopt(), ..0)
 
-fn py_detach_view take view:PyBytesView -> owner address size
+pub fn py_detach_view take view:PyBytesView -> owner address size
   unpack view pin address size
   unpack pin owner
 
 # PyList_SetItem steals the new reference even when it raises.
-extern c noescape replace list index value = PyList_SetItem(PyObject*, _, PyObject*) zero
-fn py_replace list index take value:PyRef
-  raw = py_detach(move value)?
-  guard raw
+extern c noescape fn replace list index value = PyList_SetItem(PyObject*, _, PyObject*) zero
+pub fn py_replace list index take value:PyRef
+  raw := py_detach(move value)?
+  guard raw != 0
   replace(list index raw)?
 
-pub extern c noescape py_is_dict source -> ok = PyDict_Check(PyObject*) value
-pub extern c noescape py_dict_next dict cursor -> next key value = PyDict_Next(PyObject*, inout:Py_ssize_t*, out:PyObject**, out:PyObject**) nonzero
-pub extern c noescape py_dict_set dict key value = PyDict_SetItem(PyObject*, PyObject*, PyObject*) zero
-pub extern c noescape py_append list value = PyList_Append(PyObject*, PyObject*) zero
-extern c noescape new_dict() -> raw = PyDict_New nonnull
-extern c noescape get_iterator source -> raw = PyObject_GetIter(PyObject*) nonnull
-extern c noescape advance_iterator iterator -> raw = PyIter_Next(PyObject*) nullable
-extern c noescape sequence_item source index -> raw = PySequence_GetItem(PyObject*) nonnull
+pub extern c noescape fn py_is_dict source -> ok = PyDict_Check(PyObject*) value
+pub extern c noescape fn py_dict_next dict cursor -> next key value = PyDict_Next(PyObject*, inout:Py_ssize_t*, out:PyObject**, out:PyObject**) nonzero
+pub extern c noescape fn py_dict_set dict key value = PyDict_SetItem(PyObject*, PyObject*, PyObject*) zero
+pub extern c noescape fn py_append list value = PyList_Append(PyObject*, PyObject*) zero
+extern c noescape fn new_dict() -> raw = PyDict_New nonnull
+extern c noescape fn get_iterator source -> raw = PyObject_GetIter(PyObject*) nonnull
+extern c noescape fn advance_iterator iterator -> raw = PyIter_Next(PyObject*) nullable
+extern c noescape fn sequence_item source index -> raw = PySequence_GetItem(PyObject*) nonnull
 
-fn py_dict(): PyRef = .(new_dict()?)
-fn py_list(): PyRef = .(new_list(0)?)
-fn py_at(source index): PyRef = .(sequence_item(source index)?)
-fn py_iter(source): PyRef = .(get_iterator(source)?)
-fn py_next(iterator): PyRef
+pub fn py_dict(): PyRef => .(new_dict()?)
+pub fn py_list(): PyRef => .(new_list(0)?)
+pub fn py_at(source index): PyRef => .(sequence_item(source index)?)
+pub fn py_iter(source): PyRef => .(get_iterator(source)?)
+pub fn py_next(iterator): PyRef
   raw := advance_iterator(iterator)?
-  guard raw || !py_pending()?
-  .(raw)
+  guard raw != 0 || py_pending()? == 0
+  return .(raw)
 
 # A vacant step marks exhaustion. A raised exception refuses instead.
-fragment PyIter item source:word local it
+pub fragment PyIter syntax item source:word local it
   using {it} := py_iter(source)?
     while 1
       expand Hold item py_next({it}.handle)?
@@ -233,7 +233,7 @@ fragment PyIter item source:word local it
       ..body
 
 # Keep the key set stable. Python may replace values during the body.
-fragment PyEntries key value dict:word local held pos after k v
+pub fragment PyEntries syntax key syntax value dict:word local held pos after k v
   using {held} := py_retain(dict)?
     {pos} = 0
     while try py_dict_next({held}.handle {pos}, {after} {k} {v})
@@ -244,94 +244,96 @@ fragment PyEntries key value dict:word local held pos after k v
 
 # The private partial sequence owns its populated prefix. Keeping it
 # untracked hides its empty slots from GC inspection during callbacks.
-private mobile record PyBuilder owner:PyRef count used:word
+pub opaque mobile record PyBuilder owner:PyRef count used:word
 places row:PyBuilder
-extern c noescape new_tuple count -> raw = PyTuple_New nonnull
-extern c noescape new_list count -> raw = PyList_New nonnull
-extern c noescape untrack raw = PyObject_GC_UnTrack(PyObject*) void
-extern c noescape track raw = PyObject_GC_Track(PyObject*) void
-extern c noescape put raw index value = vive_cpython_store(PyObject*, _, PyObject*) void
-extern c noescape prior raw index -> value = PySequence_Fast_GET_ITEM(PyObject*) nonnull
+extern c noescape fn new_tuple count -> raw = PyTuple_New nonnull
+extern c noescape fn new_list count -> raw = PyList_New nonnull
+extern c noescape fn untrack raw = PyObject_GC_UnTrack(PyObject*) void
+extern c noescape fn track raw = PyObject_GC_Track(PyObject*) void
+extern c noescape fn put raw index value = vive_cpython_store(PyObject*, _, PyObject*) void
+extern c noescape fn prior raw index -> value = PySequence_Fast_GET_ITEM(PyObject*) nonnull
 
-fn py_begin count tuple -> row
-  raw = if tuple then new_tuple(count)? else new_list(count)?
-  if count then untrack(raw)?
+pub fn py_begin count tuple -> row
+  let raw:word
+  raw = if tuple != 0 then new_tuple(count)? else new_list(count)?
+  if count != 0 then untrack(raw)?
   row = .(py_adopt(raw)?, count 0)
 
-fn PyBuilder_put edit row take value:PyRef
-  if row.used >= row.count || !value.handle
+pub fn PyBuilder_put edit row take value:PyRef
+  if row.used >= row.count || value.handle == 0
     drop value
     fail
   put(row.owner.handle row.used, py_detach(move value)?)?
   row.used += 1
 
-fn PyBuilder_adopt edit row, raw
+pub fn PyBuilder_adopt edit row, raw
   row.put(py_adopt(raw))?
 
-fn PyBuilder_retain edit row, raw
+pub fn PyBuilder_retain edit row, raw
   row.put(py_retain(raw)?)?
 
-fn PyBuilder_repeat edit row, index
+pub fn PyBuilder_repeat edit row, index
   guard index < row.used
   row.retain(prior(row.owner.handle index)?)?
 
 # The scalar reader borrows its argument. Boxing transfers a new reference.
-extern c noescape box_i64 value:i64 -> raw = PyLong_FromLongLong nonnull
-extern c noescape box_word value -> raw = PyLong_FromUnsignedLongLong nonnull
-extern c noescape box_bool flag -> raw = vive_cpython_bool nonnull
-extern c noescape box_float value:f64 -> raw = PyFloat_FromDouble nonnull
+extern c noescape fn box_i64 value:i64 -> raw = PyLong_FromLongLong nonnull
+extern c noescape fn box_word value -> raw = PyLong_FromUnsignedLongLong nonnull
+extern c noescape fn box_bool flag -> raw = vive_cpython_bool nonnull
+extern c noescape fn box_float value:f64 -> raw = PyFloat_FromDouble nonnull
 
-method py_read<T>(raw:word value?:T) ok = value err =
-method py_box<T>(value:T owner?:PyRef) ok = owner err =
+pub method py_read<T>(raw:word value?:T) ok = value err =
+pub method py_box<T>(value:T owner?:PyRef) ok = owner err =
 
-extern c noescape type_error() -> kind = vive_cpython_type_error nonnull
-extern c noescape overflow() -> kind = vive_cpython_overflow nonnull
-extern c noescape set_error kind, text:bytes = PyErr_SetString(PyObject*, data:const char*) void
+extern c noescape fn type_error() -> kind = vive_cpython_type_error nonnull
+extern c noescape fn overflow() -> kind = vive_cpython_overflow nonnull
+extern c noescape fn set_error kind, text:bytes = PyErr_SetString(PyObject*, data:const char*) void
 
-fn py_signature_error()
-  if !py_pending()? then set_error(type_error()?, "expected one value for each named parameter")?
+pub fn py_signature_error()
+  if py_pending()? == 0 then set_error(type_error()?, "expected one value for each named parameter")?
   fail
 
-extern c noescape signed_long raw -> value:i64 = PyLong_AsLongLong(PyObject*) value
-extern c noescape unsigned_long raw -> value = PyLong_AsUnsignedLongLong(PyObject*) value
-extern c noescape is_integer raw -> yes = PyLong_Check(PyObject*) value
-extern c noescape as_index raw -> value = PyNumber_Index(PyObject*) nonnull
+extern c noescape fn signed_long raw -> value:i64 = PyLong_AsLongLong(PyObject*) value
+extern c noescape fn unsigned_long raw -> value = PyLong_AsUnsignedLongLong(PyObject*) value
+extern c noescape fn is_integer raw -> yes = PyLong_Check(PyObject*) value
+extern c noescape fn as_index raw -> value = PyNumber_Index(PyObject*) nonnull
 
-private fn read_i64 raw -> value:i64
+fn read_i64 raw -> value:i64
   x := signed_long(raw)?
-  guard x != -1 || !py_pending()?
+  guard x != -1 || py_pending()? == 0
   return x
 
-private fn read_word raw -> value
-  if is_integer(raw)?
+fn read_word raw -> value
+  let x:word
+  if is_integer(raw)? != 0
     x = unsigned_long(raw)?
   else
     expand Adopt index as_index(raw)?
     x = unsigned_long(index)?
-  guard x != word.max || !py_pending()?
+  guard x != word.max || py_pending()? == 0
   return x
 
-extern c noescape truth raw -> flag:i64 = PyObject_IsTrue(PyObject*) value
-extern c noescape real raw -> value:f64 = PyFloat_AsDouble(PyObject*) value
-private fn read_bool raw -> value:bool
+extern c noescape fn truth raw -> flag:i64 = PyObject_IsTrue(PyObject*) value
+extern c noescape fn real raw -> value:f64 = PyFloat_AsDouble(PyObject*) value
+fn read_bool raw -> value:bool
   flag := truth(raw)?
   guard flag >= 0
   value = flag != 0
-private fn read_float raw -> value:f64
+fn read_float raw -> value:f64
   x := real(raw)?
-  guard !py_pending()?
+  guard py_pending()? == 0
   return x
-private fn make_bool value:bool -> PyRef = .(box_bool(value)?)
-private fn make_float value:f64 -> PyRef = .(box_float(value)?)
+fn make_bool(value:bool):PyRef => .(box_bool(value)?)
+fn make_float(value:f64):PyRef => .(box_float(value)?)
 bind py_read<bool> read_bool
 bind py_read<f64> read_float
 bind py_box<bool> make_bool
 bind py_box<f64> make_float
 
-extern c noescape py_items raw start -> items = vive_cpython_items(PyObject*) nonnull
-extern c noescape install items index raw = vive_cpython_install(void*, _, PyObject*) void
+extern c noescape fn py_items raw start -> items = vive_cpython_items(PyObject*) nonnull
+extern c noescape fn install items index raw = vive_cpython_install(void*, _, PyObject*) void
 
-method PyBuilder_extend<T>(row:PyBuilder values:slice<T>) ok = err =
+pub method PyBuilder_extend<T>(row:PyBuilder values:slice<T>) ok = err =
 # A byte flag selects a Boolean singleton. An integer selects the same
 # signedness for a single value and a repeated run in a sequence.
 static for Type Wide make integer in [
@@ -339,32 +341,32 @@ static for Type Wide make integer in [
   i8 i64 box_i64 1, i16 i64 box_i64 1, i32 i64 box_i64 1, i64 i64 box_i64 1,
   u8 word box_word 1, u16 word box_word 1, u32 word box_word 1, u64 word box_word 1, word word box_word 1
 ]
-  static if integer
-    private fn convert_{Type} raw -> value:Type
+  static if integer != 0
+    fn convert_{Type} raw -> value:Type
       n := read_{Wide}(raw)?
       on fail set_error(overflow()?, "integer outside the parameter's range")?
       value = Type(n)
-    private fn make_{Type} value:Type -> PyRef = .(make(Wide(value))?)
+    fn make_{Type}(value:Type):PyRef => .(make(Wide(value))?)
     bind py_read<Type> convert_{Type}
     bind py_box<Type> make_{Type}
     bind PyBuilder_extend<Type> {make}_{Type}
 
   # Only built-in scalar conversions run while the private pointer is live.
   # The first reference pins each run. Commit the same prefix on refusal.
-  private fn {make}_{Type} edit row, values:Type[]
-    start = row.used
-    limit = min(values.len, row.count - start)
-    i = 0
-    if limit
-      items = py_items(row.owner.handle start)?
+  fn {make}_{Type} edit row, values:Type[]
+    start := row.used
+    limit := min(values.len, row.count - start)
+    i := 0
+    if limit != 0
+      items := py_items(row.owner.handle start)?
       span := values[..limit]
       on fail row.used = start + i
       while i < span.len
         value := span[i]
-        raw = make(Wide(value))?
+        raw := make(Wide(value))?
         install(items i, raw)?
         i++
-        static if integer
+        static if integer != 0
           while i < span.len
             if span[i] != value break
             install(items i, retain(raw)?)?
@@ -372,49 +374,50 @@ static for Type Wide make integer in [
       row.used = start + i
     # Like adopt, convert a distinct excess integer before refusing a full row.
     if i < values.len
-      static if integer
-        if !i || values[i - 1] != values[i]
+      static if integer != 0
+        if i == 0 || values[i - 1] != values[i]
           using excess := py_adopt(make(Wide(values[i]))?)
       fail
 
-fn PyBuilder_extend_bools edit row, values:u8[] = box_bool_u8(..)?
+pub fn PyBuilder_extend_bools edit row, values:u8[]
+  box_bool_u8(..)?
 
-fn PyBuilder_finish edit row -> owner:PyRef
-  guard row.owner.handle && row.used == row.count
-  if row.count then track(row.owner.handle)?
+pub fn PyBuilder_finish edit row -> owner:PyRef
+  guard row.owner.handle != 0 && row.used == row.count
+  if row.count != 0 then track(row.owner.handle)?
   unpack row owner count used
   row = .(py_adopt()?, 0 0)
 
 # Each declared spelling occupies one tuple cell, in source order.
-family PyFieldNames Fields create lookup
-  fn create() -> :PyRef
+pub family PyFieldNames Fields create lookup
+  pub fn create():PyRef
     using names := py_begin(Fields.len 1)?
     static for field in Fields
       names.put(py_text(nameof(Fields Fields::field))?)?
     return names.finish()?
 
-  private fn {lookup}_index tag:word -> :word
+  fn {lookup}_index(tag:word):word
     static for index, field in Fields
       if tag == Fields::field return index
     fail
 
-  fn lookup names tag:word -> :PyRef
+  pub fn lookup(names tag:word):PyRef
     index = {lookup}_index(tag)?
     return py_tuple_item(names index)?
 
-extern c noescape column keys index -> raw = PyTuple_GetItem(PyObject*) nonnull
-fn py_tuple_item keys index -> PyRef = py_retain(column(keys index)?)?
+extern c noescape fn column keys index -> raw = PyTuple_GetItem(PyObject*) nonnull
+pub fn py_tuple_item(keys index):PyRef => py_retain(column(keys index)?)?
 
 # A declared projection returns the peer's value while the caller holds it.
-pub extern c noescape py_project object key -> value = vive_cpython_project(PyObject*, _, out:uint64_t*) nonzero
-extern c noescape make_instance context key source -> raw = vive_cpython_make(PyObject*) nonnull
-fn py_make context key source -> PyRef = .(make_instance(context key source)?)
+pub extern c noescape fn py_project object key -> value = vive_cpython_project(PyObject*, _, out:uint64_t*) nonzero
+extern c noescape fn make_instance context key source -> raw = vive_cpython_make(PyObject*) nonnull
+pub fn py_make(context key source):PyRef => .(make_instance(context key source)?)
 
 # A global belongs to the extension instance and participates in Python GC.
-pub extern c noescape py_set_global context key value = vive_cpython_set_global(PyObject*, _, PyObject*) nonzero
-extern c noescape get_global context key -> value = vive_cpython_global(PyObject*) nonnull
-fn py_global context key -> PyRef = .(get_global(context key)?)
+pub extern c noescape fn py_set_global context key value = vive_cpython_set_global(PyObject*, _, PyObject*) nonzero
+extern c noescape fn get_global context key -> value = vive_cpython_global(PyObject*) nonnull
+pub fn py_global(context key):PyRef => .(get_global(context key)?)
 
 # A bound callback retains its receiver until the callable is released.
-extern c noescape bind_callback self key -> raw = vive_cpython_bind(PyObject*) nonnull
-fn py_bind self key -> PyRef = .(bind_callback(self key)?)
+extern c noescape fn bind_callback self key -> raw = vive_cpython_bind(PyObject*) nonnull
+pub fn py_bind(self key):PyRef => .(bind_callback(self key)?)
