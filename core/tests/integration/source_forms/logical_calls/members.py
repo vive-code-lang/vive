@@ -96,20 +96,20 @@ pub fn caller(x:word) -> a b c:word
 
     def test_opened_inputs(self):
         source = """places: word
-struct Span low high:word
+record Span repr C low high:word derive copy forget
 signature Steps(n)
-private fn width ..span:&Span -> size = high - low
-private fn Span_trim(edit ..span:Span, ..Steps) -> left
-  let size = fn(src:ref<Span>) -> count
+fn width ..span:&Span -> size => high - low
+fn Span_trim(edit ..span:Span, ..Steps) -> left
+  size := fn(src:ref<Span>) -> count
     return width(&src)?
-  let start = fn(span:word)
+  start := fn(span:word)
     low = span
   start(n)?
   return size(&span)?
-fn caller(n) -> first last accepted
+pub fn caller(n) -> first last accepted
   span := Span(0, 7)
   on fail return span.low, span.high, 0
-  left = span.trim(n)?
+  left := span.trim(n)?
   return span.low, left, 1
 """
         fn = self.export(source, [WORD])
@@ -117,18 +117,18 @@ fn caller(n) -> first last accepted
         assert observe(fn, 8) == (8, 7, 0)
         self.check_framed()
         fn = self.export("""places: word
-struct Entry value count step total tag:word
+record Entry repr C value count step total tag:word derive copy forget
 type Snapshot = Entry
-private fn advance(edit lhs.value:Entry, edit ..source:Snapshot, edit rhs(count):Entry, step) -> total
+fn advance(edit lhs.value:Entry, edit ..source:Snapshot, edit rhs(count):Entry, step) -> total
   value += step
   count += tag
   tag += 1
   total = source.total + tag
-fn caller(n) -> first second summary
+pub fn caller(n) -> first second summary
   lhs := Entry(..0)
   rhs := Entry(..0)
   source := Entry(11 22 33 44 55)
-  result = advance(edit lhs, edit source, edit rhs, n)?
+  result := advance(edit lhs, edit source, edit rhs, n)?
   return lhs.value, rhs.count, result
 """, [WORD])
         assert observe(fn, 6) == (6, 55, 100)
@@ -153,12 +153,12 @@ fn caller(n) -> first second summary
 
     def test_opened_locals(self):
         source = """places: word
-struct Span low high
-struct Result value
-private fn make n -> out:Span
-  guard n
+record Span repr C low high derive copy forget
+record Result repr C value derive copy forget
+fn make n -> out:Span
+  guard n != 0
   return Span(n, n + 2)
-fn caller n -> first last marker
+pub fn caller n -> first last marker
   on fail return 0, 0, 7
   span(low) := make(n)?
   low += 1
@@ -182,24 +182,24 @@ fn caller n -> first last marker
 
     def test_selected_inputs(self):
         source = """places: word
-struct Range<T,U> low high:T bias:U
+record Range<T,U> repr C low high:T bias:U derive copy forget
 type Span = Range<word,word>
-struct Box span:Span
+record Box repr C span:Span derive copy forget
 signature: source:&Range<word,word> span Bounds:Span
 places low take:word edit high:word
 signature Bounds(span(low high):&Span)
-private fn width ..Bounds bias -> size = high - low + bias
-private fn adjustment(..source) -> amount = bias
-private fn trim edit span(low bias) high -> left
-  let start = fn(span:word)
+fn width ..Bounds bias -> size => high - low + bias
+fn adjustment(..source) -> amount => bias
+fn trim edit span(low bias) high -> left
+  start := fn(span:word)
     low = span
     bias += 1
   start(high)?
   return width(&span, adjustment(&span)?)?
-fn caller(n) -> first last adjustment
+pub fn caller(n) -> first last adjustment
   box := Box(Span(0, 7, 1))
   on fail return box.span.low, box.span.high, box.span.bias
-  size = trim(edit box.span, n)?
+  size := trim(edit box.span, n)?
   return box.span.low, size, box.span.bias
 """
         fn = self.export(source, [WORD])
@@ -209,25 +209,26 @@ fn caller(n) -> first last adjustment
 
     def test_selected_members(self):
         (self.work / "window.vive").write_text("""places: word
-struct Cell payload
-struct Window
+pub record Cell repr C payload derive copy forget
+pub record Window repr C
   span(*):Bounds<Cell>
   marker
-struct Bounds<T> first:T limit:word
-type Span = Bounds<Cell>
-fn lend(row:&Window) -> cell:&Cell@row = &row.first
+  derive copy forget
+pub record Bounds<T> repr C first:T limit:word derive copy forget
+pub type Span = Bounds<Cell>
+pub fn lend(row:&Window) -> cell:&Cell@row => &row.first
 """)
-        source = """import window.vive
+        source = """import "window.vive" (Window, Cell, Bounds, lend)
 places: word
-struct Target limit:word
-private fn score limit marker n => limit + marker * n
-private fn from_row(row(limit):&Window, n) => score(..row, n)?
-private fn adjust(edit row(limit):Window, n)
+record Target repr C limit:word derive copy forget
+fn score limit marker n => limit + marker * n
+fn from_row(row(limit):&Window, n) => score(..row, n)?
+fn adjust(edit row(limit):Window, n)
   limit += n
 methods bump
-private fn bump(edit cell:Cell)
+fn bump(edit cell:Cell)
   cell.payload++
-fn caller(n) -> value bound result
+pub fn caller(n) -> value bound result
   row := Window(Bounds<Cell>(Cell(3), 7), 11)
   adjust(edit row, n)?
   let rows:Window[2]
@@ -250,18 +251,18 @@ fn caller(n) -> value bound result
 
         bad = self.work / "bad.vive"
         for program, diagnostic in [
-            ("struct Bad span(first):Span first:word", "duplicate record field"),
-            ("struct Bad a(first):Span b(first):Span", "duplicate record field"),
-            ("struct Bad span(*):Span limit:word", "duplicate record field"),
-            ("struct Bad a(*):Span b(limit):Span", "duplicate record field"),
-            ("struct Bad span(missing):Span", "no field 'missing'"),
-            ("struct Target payload:word\nfn ranges(row:&Window) -> x:Target = Target(..row)",
+            ("record Bad span(first):Span first:word", "duplicate record field"),
+            ("record Bad a(first):Span b(first):Span", "duplicate record field"),
+            ("record Bad span(*):Span limit:word", "duplicate record field"),
+            ("record Bad a(*):Span b(limit):Span", "duplicate record field"),
+            ("record Bad span(missing):Span", "no field 'missing'"),
+            ("record Target payload:word\nfn ranges(row:&Window) -> x:Target => Target(..row)",
              "has no field 'payload'"),
             ("fn conflict(edit row:Window) -> x:word\n"
          "  cell := lend(&row)?\n  row.span.first.payload = 0\n  return cell.payload",
              "overlaps a live loan"),
         ]:
-            bad.write_text("import window.vive\n" + program + "\n")
+            bad.write_text('import "window.vive" (Window, Span, lend)\n' + program + "\n")
             self.assert_rejected([VIVE, "check", bad], diagnostic)
 
     def test_opened_members(self):
@@ -273,12 +274,12 @@ codes Signal
   off=8
 end
 codes: Light::*, Signal
-struct Row x go:word
-private fn go(n) -> value = n + 1
-private fn other() -> n
+record Row repr C x go:word derive copy forget
+fn go(n) -> value => n + 1
+fn other() -> n
   codes: Signal::* Light
   return off
-fn caller(x) -> early local fixed
+pub fn caller(x) -> early local fixed
   row := Row(.., go: wait)
   set row(go: go)?
   first := go(row.go)?
@@ -287,9 +288,9 @@ fn caller(x) -> early local fixed
   marker := other()?
   text := nameof(Light, wait)
   guard text.len == 4
-  second = x
-  if x
-    let go:word = go + x
+  second := x
+  if x != 0
+    go:word := go + x
     second = go
   return first, second, code + band + marker
 """
@@ -302,18 +303,18 @@ fn caller(x) -> early local fixed
 codes Light = go=3 wait=4
 codes Signal = off=8
 codes: * Light Signal
-fn caller(x) -> mixed qualified explicit
+pub fn caller(x) -> mixed qualified explicit
   return x in [go, off, 9], x in Light::[go, wait], x in [::wait, Signal::off]
 """
         flat = members.replace("[go, off, 9]", "[go off 9]").replace("[go, wait]", "[go wait]")
         numeric = """places: word
-fn caller(x) -> mixed qualified explicit
+pub fn caller(x) -> mixed qualified explicit
   return x in [3 0x8 9], x in [3 4], x in [4 8]
 """
         expanded = """places: word
 codes Task = first_stage=3 wait=4 off=8
 codes: Task::*
-fn caller(x) -> mixed qualified explicit
+pub fn caller(x) -> mixed qualified explicit
   static expand k n in [first_stage 9]
     mixed = x in [k off n]
   return mixed, x in ::[first_stage wait], x in [wait off]
@@ -333,19 +334,19 @@ fn caller(x) -> mixed qualified explicit
         jumping = """places: word
 codes Marker = idle
 codes: Marker::*
-fn caller(x) -> value a b
+pub fn caller(x) -> value a b
   goto start
   done:
   return routed, 0, 0
   start:
-  routed = x
+  routed := x
   goto done
 """
         assert observe(self.export(jumping, [WORD]), 11) == (11, 0, 0)
         file = self.source
         for text, diagnostic in [
             (jumping.replace("idle", "idle routed"), "Use '::routed' or rename the place"),
-            (source.replace("  if x\n    let go:word", "  let go:word").replace("    second = go", "  second = go"),
+            (source.replace("  if x != 0\n    go:word", "  go:word").replace("    second = go", "  second = go"),
              "Use '::go' or rename the place"),
             (source.replace("Light::*, Signal", "Light, Signal"), "'wait'"),
             (source.replace("return off", "return wait"), "'wait'"),
@@ -359,7 +360,7 @@ fn caller(x) -> value a b
             (flat.replace("go off 9", "3off"), "expected ,"),
             (flat.replace("go off 9", "go, off 9"), "expected ,"),
             (flat.replace("go off 9", "go Signal::off"), "expected ,"),
-            (members.replace("fn caller(x)", "struct Row go:word\nfn caller(x, ..row:Row)"), "expected a literal set member"),
+            (members.replace("pub fn caller(x)", "record Row go:word\npub fn caller(x, ..row:Row)"), "expected a literal set member"),
             (members.replace("Signal = off=8", "Signal = off=8 go=3"), "ambiguous code 'go'"),
             (jumping.replace("idle", "idle routed").replace("return routed,", "return x in [routed],"),
              "Use '::routed' or rename the place"),
@@ -368,22 +369,24 @@ fn caller(x) -> value a b
             self.assert_rejected([NATIVE, "export", file, "caller", "vive_caller"], diagnostic)
 
     def test_imported_pair_selectors(self):
-        (self.work / "selectors.vive").write_text("""mobile record Pair a:word b:word
+        (self.work / "selectors.vive").write_text("""pub mobile record Pair a:word b:word
 type PairSource = &Pair
-fn Pair_lower(pair:ref<Pair>) -> field:ref<word>@pair, tag:word
+pub fn Pair_lower(pair:ref<Pair>) -> field:ref<word>@pair, tag:word
   return &pair.a, 1
-fn lower(source:PairSource) -> first:&word@source, side:word = source.lower()?
-fn upper(pair:PairSource) -> field:ref<word>@pair, tag:word
+pub fn lower(source:PairSource) -> first:&word@source, side:word => source.lower()?
+pub fn upper(pair:PairSource) -> field:ref<word>@pair, tag:word
   return &pair.b, 2
 """)
-        fn = self.export("""import selectors.vive
+        fn = self.export("""import "selectors.vive" (Pair, lower, upper)
 places: word
-fn caller(val x) -> selected side original
-  a = x +% 1
-  b = x +% 9
+pub fn caller(val x) -> selected side original
+  a := x +% 1
+  b := x +% 9
   let pair:Pair
   pack(pair, a, b)
-  view = &pair
+  view := &pair
+  let field:&word
+  let tag:word
   on fail goto cleanup
   if x == 0
     field, tag = lower(view)?
