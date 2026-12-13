@@ -120,7 +120,7 @@ run_cmd
     if (Grammar.recognize grammar "logical-inline" "branch" source .logical).isOk then
       throwError "recognized an incomplete inline statement '{source}'"
 
-  let start := "fn choose(p q:word) -> x:word\n  x = 0\n  "
+  let start := "fn choose(p q:bool) -> x:word\n  x = 0\n  "
   discard <| IO.ofExcept (Vive.Source.parse (start ++ "if p then x = if q then 3 else 4"))
   for control in ["if p then while q", "if p then if q then x = 3"] do
     if (Vive.Source.parse (start ++ control)).isOk then

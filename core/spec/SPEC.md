@@ -4189,23 +4189,9 @@ An ordinary refusal carries the live places of its exit. A fault unwinds through
 
 ##### Exporting a Surface entry
 
-The scalar `emit-core-export` route produces a public `surface_export` with
-runtime word inputs and one vacant result. It retains input words on both
-exits, checks their source domains and clears scalar scratch before returning.
-A source trap returns Core `err`, so the C wrapper returns false and preserves
-the result pointer. A successful source boolean false publishes zero with
-C status true. A source `Result` error can likewise be a successful return
-of a tagged value. The pure word entry uses the runtime headers and can link
-without `runtime.c`.
+`emit-core-export` preserves the selected entry's physical contract. `--export-name` can expose it under a new name. The forwarding worker transfers the same slots and grants to the selected procedure. The native wrapper has a separate public symbol and publishes the outputs of the selected exit.
 
-Select `--export-name NAME` to name the public procedure. The frontend checks
-the name against provider exports, including unused ones, and makes generated
-helpers private to their own modules. Each root of a grouped export retains
-its own ABI and grants. A captured provider group must reproduce the selected
-APIs and binding plans after relocation, and Surface checks the original and
-staged sources before publishing. The library builder packages the selected
-wrappers and headers. Its compact ELF policy affects linking.
-[Named roots](../../surface/spec/SPEC.md#s-export-001) · [Library builds](../../surface/spec/SPEC.md#s-build-002) · [Captured provider groups](../../surface/spec/SPEC.md#s-build-005) · [Compact layout](../../surface/spec/SPEC.md#s-build-008)
+For the [word caller](../../surface/spec/SPEC.md#read-a-callable-result), ordinary refusal preserves the fresh success-only result. A Boolean false or an error tag can be returned successfully. An editable input can still contain earlier writes on refusal. [Named exports](../../surface/spec/SPEC.md#s-export-001) · [Grouped exports](../../surface/spec/SPEC.md#s-export-002) · [Library builds](../../surface/spec/SPEC.md#s-build-002)
 
 ## Scoped traversal API
 
