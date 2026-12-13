@@ -135,7 +135,8 @@ def rewrite(src):
             src.replace(tokens[1].start, tokens[1].end, "std." + tokens[1].text)
     groups = list(_groups(src, lines))
     imports = [r for _, rows in groups for r in rows]
-    if not imports:
+    dependencies = getattr(src, "dependency_imports", {})
+    if not imports and not dependencies:
         _local(src, lines, directives, bindings)
         return
     info = src.bindings
@@ -145,7 +146,7 @@ def rewrite(src):
     own = set(exports.get(str(src.path), ()))
     needed = set(info["used"]) - own
     available = {row["path"]: _visible(row["path"], exports, edges) for row in imports}
-    selected = defaultdict(set)
+    selected = defaultdict(set, dependencies)
     public = defaultdict(set)
     published = set()
     for row in imports:
@@ -202,6 +203,8 @@ def rewrite(src):
         alias = row.get("alias") or default
         if not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", alias):
             alias = "lib"
+        if aliases.get(alias, path) != path and "module" in row:
+            alias = row["module"].removeprefix("std.").replace(".", "_")
         while aliases.get(alias, path) != path:
             alias += "_"
         aliases[alias] = path
@@ -229,3 +232,12 @@ def rewrite(src):
             extra.clear()
         end = tokens[-1].start if src.braced else tokens[-1].end
         src.replace(tokens[0].start, end, "\n".join(rewritten))
+
+    # Keep authored aliases. Implicit package imports share the same pool of
+    # qualifiers, even when two selected modules have the same short name.
+    missing = sorted(dependencies.keys() - written)
+    if missing:
+        rows = [item({"path": module, "module": module}) for module in missing]
+        text = "\n".join(rows)
+        pos = next(t.end for t in src.tokens if t.text == ";") if src.braced else src.tokens[0].start
+        src.replace(pos, pos, "\n" + text if src.braced else text + "\n", order=-2)

@@ -74,6 +74,15 @@ def archived(source, directory, files):
         (directory / name).write_bytes(original)
 
 
+def rounding(work, draft, vive):
+    """Portable and native flushed_f32 workers need distinct qualifiers."""
+    app = work / "rounding"
+    archived("core/tests/integration/packages/ambient", app, ("client.vive", "formulas.vive", "vive.toml"))
+    assert main(["--write", str(app)], draft=draft, vive=vive) == 0
+    values = run(vive, "run", app, "--entry", "constants")["result"]
+    assert list(map(int, values)) == [0, 0x3ff0000000000000, 0x8000000000000000, 0x7ff8000000000000]
+
+
 def aliased_values(work, draft, vive):
     root = work / "modules"
     archived("surface/tests/modules/fixtures", root,
@@ -167,6 +176,7 @@ def check(draft, vive):
         packages(Path(tmp), draft, vive)
         projected_task(Path(tmp), draft, vive)
         value_results(Path(tmp), draft, vive)
+        rounding(Path(tmp), draft, vive)
         scopes.replay(Path(tmp), draft, vive)
         prefixes(Path(tmp), draft, vive)
         aliased_values(Path(tmp), draft, vive)

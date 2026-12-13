@@ -97,13 +97,7 @@ def import_dependencies(src, routes):
             member = renamed(src, origin, name)
             src.dependency_names[name] = choices[origin] + "." + member
             selected[choices[origin]].add(member if member == name else f"{member} as {name}")
-    if selected:
-        pos = src.tokens[0].start
-        if src.braced:
-            pos = next(t.end for t in src.tokens if t.text == ";")
-        rows = [f"import {package} ({', '.join(sorted(names))})" for package, names in sorted(selected.items())]
-        text = "\n".join(rows)
-        src.replace(pos, pos, "\n" + text if src.braced else text + "\n", order=-2)
+    src.dependency_imports = selected
     return {key[4:] for key in selected if key.startswith("std.")}
 
 
