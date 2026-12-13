@@ -446,6 +446,8 @@ fields of the `Decoder` and `Encoder` records it generates.
 For its readers, open `selections`. The loop over the three formats
 shows one heading named `{Read}_{name}`. Substituting `decode_compact`
 and `bf16` gives `decode_compact_bf16`.
+The same view shows the typed inputs and exits of a generated
+`asm fn` or a worker with an `= core` body.
 Look under `expansions` for each known nested fragment’s input modes,
 types and names supplied by `..`. If the helper requires `word[N]`
 and the caller supplies `Sizes.len`, the type shows that caller’s count.

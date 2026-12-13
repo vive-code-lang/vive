@@ -348,11 +348,14 @@ The input types resolve code reads in annotations and explicit syntax
 arguments using the file that supplied each name. An explicit argument
 replaces the default. A default naming an input signature contributes
 its shape under `signatures` when the header uses it.
-For a declaration family, `headers` lists readable direct `fn` and `proc`
+For a declaration family, `headers` lists readable direct `fn`, `proc` and `asm fn`
 declarations in body order. Each gives its `name`, `header` kind,
 visibility, input and exit roles, defaults and physical frame. Template
 parameters stand for themselves. The reader uses earlier signatures
 and resolves names supplied by defaults in their original scope.
+For a role signature with an `= core` body, the heading retains the
+caller's result labels. A name given to an anonymous result inside
+that body stays local.
 If a heading needs additional syntax to resolve, query the instantiated
 worker for its contract.
 `data` lists direct type, code and static table declarations the reader can resolve

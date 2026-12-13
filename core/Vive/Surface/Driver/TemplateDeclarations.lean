@@ -121,7 +121,7 @@ private def spelling (row name : String) := Id.run do
   unless row.contains '{' do return name
   let raw := (Source.nominalHeader (Source.nominalTokens row.toSubstring)).2
   let words := (Source.recordModifiers raw).2.2
-  let key := words[if words.head? == some "static" then 2 else 1]?.getD ""
+  let key := words[if words.head?.any (["asm","static"].contains ·) then 2 else 1]?.getD ""
   let key := key.takeWhile fun c => c != '<' && c != ':' && c != '('
   let root := name.takeWhile (· != '<')
   return if key.contains '{' && key != "{" ++ root ++ "}" then key ++ name.drop root.length else name

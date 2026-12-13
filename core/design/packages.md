@@ -4168,6 +4168,9 @@ such as `static for suffix in Keys` shows the `rows` of a known
 collection and the heading pattern, such as `{name}{suffix}`.
 Removing `A` from a private `Keys` changes these rows and can break
 an existing call to `calcA` after `instantiate Build calc`.
+An `asm fn` heading shows the roles a caller passes to the leaf.
+A heading bound to Core instructions keeps its source result labels,
+including anonymous results.
 For a call to a known fragment, look under `expansions`. Each entry
 lists the helper’s ordered `inputs`. An input includes its mode and any
 type annotation after substituting known syntax arguments. For example,

@@ -211,7 +211,7 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
     !(b.providers a.site.1).isEmpty || a.refs?.any (·.any fun (file,_) => !(b.providers file).isEmpty)
   let candidate := fun (row : Substring) =>
     let starts := Frame.FamilyDirective.starts row.trimLeft
-    starts "expand" || (!f.statements && (starts "pub" || starts "fn" || starts "proc" || starts "signature"))
+    starts "expand" || (!f.statements && (["pub","fn","proc","asm","signature"].any starts))
   let products := !f.statements && f.body.any fun s => dataHead s.toSubstring.trimLeft
   unless groups || typed || products || f.body.any (fun s => candidate s.toSubstring) do return ()
   let mut local_ := fixedInputs f b passed f.parameters.size
@@ -278,11 +278,17 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
       let closure := head.text == "fn" && tail[0]?.any (fun n => ["(",":"].contains n.text)
       let pre := if closure then #[head,head.toSite.token "_"] else #[head]
       let public_ := i == 1 && ts[0]!.text == "pub"
-      let emitted := !f.statements && !closure && head.text != "signature" && (i == 0 || public_)
-      let ts := if emitted then ts else pre ++ tail
+      let assembly := i == 1 && head.text == "fn" && Source.Headers.assemblyPrefix ts
+      let emitted := !f.statements && !closure && head.text != "signature" && (i == 0 || public_ || assembly)
+      let ts := if emitted && !assembly then (Source.Headers.coreBody? ts).elim ts (·.header ts)
+        else pre ++ tail
       if typed || emitted then
-        if let .ok h := Frame.Logical.parseTokens f.file none ts env.signatures env.defaults then
-          if emitted then modify fun r => {r with headers := r.headers.push (j,head.text,public_,h)}
+        let header := Frame.Logical.parseTokens f.file none ts env.signatures env.defaults
+        let header := if assembly then header.bind (Source.Headers.assemblyHeader ts) else header
+        if let .ok h := header then
+          if emitted then
+            let form := if assembly then "asm fn" else head.text
+            modify fun r => {r with headers := r.headers.push (j,form,public_,h)}
           if typed then
             let p := h.declaration.procedure.get!
             let annotations := p.frame.formals.filterMap (·.type)

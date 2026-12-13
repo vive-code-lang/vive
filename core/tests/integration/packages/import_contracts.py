@@ -558,6 +558,22 @@ pub family Make name enabled=1
     old = capture(selected)["templates"]
     for edit in (("A B", "B"), ("== 1", "== 0"), ("n:word", "n:u8")):
         assert capture(selected.replace(*edit))["templates"] != old
+    leaves = """pub family Build name
+  asm fn {name}Native n:word -> y:word
+    target x86_64
+    instructions
+      movq %[n], %[y]
+  end
+  pub fn {name}(x:word=3):word = core(out)
+    set out 7
+    return ok
+  end
+"""
+    old = capture(leaves)
+    assert capture(leaves.replace("out", "value")) == old
+    assert capture(leaves.partition(" = core(")[0] + " => 7\n") == old
+    for edit in (("n:word", "n:u8"), ("=3", "")):
+        assert capture(leaves.replace(*edit))["templates"] != old["templates"]
     output = "type Width = u16\npub signature Read():Width\n"
     assert capture(output)["referencedTypes"] != capture(output.replace("u16", "u32"))["referencedTypes"]
     group = "record Item n:u16\nrecord Row a b:Item\npub signature Read x.a(n):&Row\n"
