@@ -77,7 +77,7 @@ run_cmd do
   IO.println s!"Certified {count} expression handlers across {formulaClients.length} maintained clients."
 
 run_cmd do
-  let clients := [("ambient_f32/operations","evaluate"),("ambient_f32/wide","evaluate64")] ++ formulaClients.filter (·.1 == "ambient_groups/groups")
+  let clients := [("ambient_f32/wide","evaluate64")] ++ formulaClients.filter (·.1 == "ambient_groups/groups")
   for (path,name) in clients do
     let files ← Vive.Source.load s!"../../core/tests/integration/{path}.vive"
     let t ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.certifyFile files name)
@@ -115,23 +115,26 @@ run_cmd do
 
 run_cmd do
   let service : Vive.Source.Files := { texts := [("mixed.vive",serviceProgram)] }
-  let operations ← Vive.Source.load "../../core/tests/integration/ambient_f32/operations.vive"
   let groups ← Vive.Source.load "../../core/tests/integration/ambient_groups/groups.vive"
   let wide ← Vive.Source.load "../../core/tests/integration/ambient_f32/wide.vive"
-  for (files,root) in [(wide,"evaluate64"),(service,"observe"),(operations,"evaluate"),(groups,"below_bits")] do
+  for (files,root) in [(wide,"evaluate64"),(service,"observe"),(groups,"below_bits")] do
     let request : Vive.Compiler.Rendered.Request := { symbol := "vive_entry", options.trusted := files.texts.map Prod.fst }
     let public_ ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.certifyFile files root request)
     let t := public_.artifact.call
     IO.println s!"Certified public {root}, input arity {t.arity}, worker count {t.image.members.length}."
 
 run_cmd do
-  let files ← Vive.Source.load "../../core/tests/integration/ambient_f32/policy.vive"
-  let worker ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile files "policy")
-  let req : Vive.Compiler.Rendered.Request := { symbol := "vive_policy", options.trusted := files.texts.map Prod.fst }
-  let public_ ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.optimizedFile files "policy" req)
-  let image := public_.proof.artifact.call.image
-  unless image.primitives.isEmpty && worker.issued.artifact.image.primitives.isEmpty do throwError "unexpected ordinary IEEE operation"
-  IO.println s!"Certified the original policy source through optimized C worker and public entry ({image.root.pcs.length} root sites)."
+  for (file,root) in [("policy","policy"),("operations","evaluate")] do
+    let files ← Vive.Source.load s!"../../core/tests/integration/ambient_f32/{file}.vive"
+    let worker ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile files root)
+    let req : Vive.Compiler.Rendered.Request := { symbol := "vive_" ++ root, options.trusted := files.texts.map Prod.fst }
+    let public_ ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.optimizedFile files root req)
+    let image := public_.proof.artifact.call.image
+    let body := worker.issued.artifact.image
+    unless image.primitives.isEmpty && body.primitives.isEmpty do throwError "unexpected ordinary IEEE operation"
+    if root == "evaluate" then
+      unless decide body.Forward do throwError "expected a termination certificate for {root}"
+    IO.println s!"Certified {root} through optimized C worker and public entry ({image.root.pcs.length} root sites)."
 
 run_cmd do
   let text := String.intercalate "\n" [
