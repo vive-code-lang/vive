@@ -32,8 +32,8 @@ private def writeOrigin {p : Checked} (ctx : Forwarding p) (proc : CheckedProc) 
     let some pc := worker.code.findIdx? (fun op => !permits formals pos op) | continue
     let line := worker.decl.body[pc]!
     let input := worker.decl.args[pos]!.name
-    return s!"'{line.words.head!}' at {line.location} may write '{input}' in '{name}'."
-  return s!"'{proc.decl.name}' may write its entry value."
+    return s!"'{line.words.head!}' at {line.location} may write '{input}' in '{worker.decl.sourceName}'."
+  return s!"'{proc.decl.sourceName}' may write its entry value."
 
 /-- Argument checks and declared-input checks see the same program. Keep
     the forwarding graph lazy and share it across both phases. -/
@@ -190,7 +190,7 @@ def checkRequiredReadOnly (program : Checked) (cache : Requests program := ⟨_,
 def requireReadOnly {p : Checked} (ctx : Forwarding p) (cache : Requests p)
     (target : CheckedProc) (share : Bool) (position : Nat) (actual : String) : Result Unit :=
   if requested ctx cache share target position then .ok ()
-  else .error s!"{actual} requires a verified read-only scalar parameter. '{target.decl.name}.{target.decl.args[position]!.name}' may write back. {writeOrigin ctx target position} Supply a distinct writable place for this argument."
+  else .error s!"{actual} requires a verified read-only scalar parameter. '{target.decl.sourceName}.{target.decl.args[position]!.name}' may write back. {writeOrigin ctx target position} Supply a distinct writable place for this argument."
 
 def candidateCalls (caller : CheckedProc) (slotCount firstLiteral : Nat) : List (Nat × ProcInstance × List Nat) := Id.run do
   let mut calls := []
