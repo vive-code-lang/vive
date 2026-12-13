@@ -110,12 +110,16 @@ def collection_owners(work, draft, vive):
     direct, bag = work / "direct", work / "bag"
     archived("surface/tests/collections/direct", direct, ("identities.surface.vive", "deque.surface.vive"))
     archived("surface/tests/collections/opaque", bag, ("bag.vive", "probe.vive"))
+    views = work / "views"
+    archived("surface/tests/resources/nominal-views", views, ("candidate.vive",))
     old = draft / "core/.lake/build/bin/surfaceCompiler"
     identity = direct / "identities.surface.vive"
     for file, storage, inputs, result in (
         (identity, "owned_vector", ["7"], 7),
         (bag / "probe.vive", "owned_vector", ["3", "1"], {"tag": "Observed", "payload": [3]}),
         (direct / "deque.surface.vive", "owned_deque", ["3", "7", "9", "false"], {"tag": "Ok", "payload": [583]}),
+        (views / "candidate.vive", "owned_deque", ["7", "1", "11", "22"],
+         {"tag": "Complete", "payload": [110, 2, 1122]}),
     ):
         provider = ["--core-library", str(draft / "core/std" / (storage + ".vive"))]
         entry = ["--entry", "run", "--inputs", *inputs]

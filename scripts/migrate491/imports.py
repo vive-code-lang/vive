@@ -223,10 +223,11 @@ def rewrite(src):
     needed.difference_update(p["callee"].partition("<")[0] for p in src.provider_plans.values())
     references = []
     for plan, role, member in providers.references(src):
-        name = member.partition("<")[0]
+        name, opening, args = member.partition("<")
         needed.discard(name)
         if path := provider(name):
-            references.append((plan, role, member, path))
+            target = collections.renamed(src, path, name) + opening + args
+            references.append((plan, role, target, path))
     for name in sorted(needed - published - bindings.keys()):
         if path := provider(name):
             selected[path].add(spelling(path, name, name))
