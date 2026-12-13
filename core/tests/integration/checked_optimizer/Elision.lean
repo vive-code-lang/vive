@@ -114,7 +114,7 @@ end"
 /-- A failed extent proof cannot hide a guard added between loops.
     Each store also has its own preceding read as evidence. -/
 private def repeatedBounds : IO Unit := do
-  let body := "  for i in ..count\n    pos = 4 *% i\n    data.u32le[@pos] = data.u32le[@pos] ^ key\n"
+  let body := "  for i in ..count\n    pos := 4 *% i\n    data.u32le[@pos] = data.u32le[@pos] ^ key\n"
   let g ← IO.ofExcept (Vive.Compiler.fromSource (
     "fn run(edit data:mutbytes, count key:word)\n" ++ body ++ body ++ body ++
     "  guard count <= data.len >> 2\n" ++ body))
@@ -223,7 +223,7 @@ private def bodylessKeep (g : Checked) : Checked :=
 /-- Payload writes keep the bound. Exchanging owners or replacing the
     helper with a linked declaration invalidates this same loop offer. -/
 private def loopCall : IO Unit := do
-  let source := "private proc keep in table:owner other:owner ok = err =
+  let source := "proc keep in table:owner other:owner ok = err =
   locals temp:owner
   store table 0 1 else exchange
   return ok
@@ -303,7 +303,7 @@ end")
     worker with the same signature can replace them on either return. -/
 private def specializedCall : IO Unit := do
   let weave ← IO.FS.readFile "bench/optimizer/call-bounds/weave.vive"
-  let helper := "private proc keep in src:owner dst:owner ok = err =
+  let helper := "proc keep in src:owner dst:owner ok = err =
   locals tmp:owner
   move dst tmp
   move src dst
@@ -334,8 +334,8 @@ private def independentEdits : IO Unit := do
 private def narrowStores : IO Unit := do
   let g ← IO.ofExcept (Vive.Compiler.fromSource
     "fn narrow(x:u16, edit dst:mutbytes)\n  dst.u16le[0] = word(x)\n\
-     fn offset(x:word, table:bytes[], edit dst:mutbytes)\n  key = x & 65535\n  row := table[0]\n  dst.u16le[@row.len] = key\n\
-     fn block(x:word, edit dst:mutbytes)\n  base = x & 65532\n  for i in ..4\n    dst.u16le[@2*i] = base + (i & 3)")
+     fn offset(x:word, table:bytes[], edit dst:mutbytes)\n  key := x & 65535\n  row := table[0]\n  dst.u16le[@row.len] = key\n\
+     fn block(x:word, edit dst:mutbytes)\n  base := x & 65532\n  for i in ..4\n    dst.u16le[@2*i] = base + (i & 3)")
   for name in ["narrow", "offset", "block"] do
     let p ← IO.ofExcept (g.procedure name)
     let plan := StoredWord.analyze p
@@ -352,9 +352,9 @@ private def selectedBytes : IO Unit := do
 fn masks(a:bytes, edit d:mutbytes, key n:word)
   for i in ..n
     x := a[i]
-    d[i] =
-      key == 11 => x ^ 15
-      key == 7 => x & 240
+    d[i] = match key
+      11 => x ^ 15
+      7 => x & 240
       _ => x | 9")
   let pr ← IO.ofExcept (run g "masks")
   let some w := pr.procedures.find? (·.proc.decl.name == "masks") | throw (IO.userError "masks")
@@ -364,8 +364,8 @@ fn masks(a:bytes, edit d:mutbytes, key n:word)
 
 private def wholeRows : IO Unit := do
   for n in [2,3] do
-    let g ← IO.ofExcept (Vive.Compiler.fromSource s!"fn pick(a:&u8[2], b:&u8[{n}], i:word) -> :word
-  let rows:bytes[] = [a[..] b[..]]
+    let g ← IO.ofExcept (Vive.Compiler.fromSource s!"fn pick(a:&u8[2], b:&u8[{n}], i:word):word
+  rows:bytes[] := [a[..] b[..]]
   row := rows[i]
   return row.len")
     let p ← IO.ofExcept (g.procedure "pick")
