@@ -1706,6 +1706,7 @@ pub fn length(src:bytes) -> n:word {
 `verify` issues a Body for a complete version-1 frame. `pack` and `unpack` transfer descriptors with their origin. End loans before editing or freeing storage. Borrowing a local’s owned field borrows the **local**.
 
 **Primitives take slots or literals.** Stage computed arguments first.
+
 For `proc split(val x:word, a? b?:word) ok(=, a, b) err(=, a)`, indent the body. Write `return ok(a = x, b = x >> 4)` or `return err(a = 7)`. Both retain `x`. Refusal leaves `b` vacant.
 
 `ref<T>@a|b` lists **possible** lenders. Keep both live. For two **required** roots declare `opaque record Side anchored bytes length:word` and `opaque record Pair paired left right left right:Side`. Roles precede fields. With `x:Side@a` and `y:Side@b` use `pack pos x y` for `pos:Pair@a&b`. Pass both roots in order as bare slots. `anchored Store via file` identifies storage within a particular store. Validate contents before packing receipts.
