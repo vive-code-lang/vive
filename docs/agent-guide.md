@@ -145,7 +145,7 @@ Read only places live on every path. Restore loans and owners before looping. Fr
 
 | Need | Expression or rule |
 | --- | --- |
-| Checked conversion | `T(x)`. Widening into a containing integer domain can be implicit. |
+| Checked conversion | `T(x)`. Same-sign widening can be implicit. Convert explicitly between `word` and `u64`. |
 | A wide intermediate | Convert an operand **before** the operation. `word(x + 1)` still adds at the type of `x`. |
 | Wrap at operand width | `+%`, `-%`, `*%`, `<<%`, `>>%`. Shift counts wrap modulo the data width. |
 | A bit pattern | `u8.from_bits(x)` keeps the low byte. `i8.from_bits(255)` is −1. `u8(x)` refuses for 256. |
@@ -157,7 +157,7 @@ Read only places live on every path. Restore loans and owners before looping. Fr
 
 `&&`, `||` and `if test then x else y` skip unselected operands. `min` and `max` evaluate all operands left to right. Selections keep the common type. For `b:u8`, `max(b, 255) +% 1` yields 0. `delta := -2` defaults to i64.
 
-`+ - *`, unary minus and shifts check by default. Zero divisors refuse. Signed division truncates toward zero, arithmetic right shift rounds down. Signed minimum divided by −1 overflows. Its remainder is zero. Group comparisons like `(a < b) == expected`. `& | ^` operate on bits, `!` negates a condition. Compare signed and unsigned in a common domain.
+`+ - *`, unary minus and shifts check by default. Zero divisors refuse. Signed division truncates toward zero, arithmetic right shift rounds down. Signed minimum divided by −1 overflows. Its remainder is zero. Group comparisons like `(a < b) == expected`. `& | ^` operate on bits, `!` negates a condition. For `b:u8` and `n:i16`, write `i16(b) < n`.
 
 Set `arithmetic checked`, `wrapping` or `trap` for subsequent functions. Override after the name, e.g. `fn f [checked]`. Under `[trap]`, failed integer operations and conversions fault past `on fail`. Bounds still refuse.
 

@@ -344,7 +344,7 @@ private fn Next(edit log:mutbytes, count:i32) -> value:i32
   return count
 
 fn caller(edit log:mutbytes, route take_count, base:i8, count:i32) -> a b c
-  let row:Header<u16> = Header(.., base +% 1, 255 +% 1, if take_count then Next(edit log, count)? else u16(7))?
+  let row:Header<u16> = Header(.., base +% 1, 255 +% 1, if take_count then Next(edit log, count)? else 7)?
   return word(row.route) + word(row.offset), row.wrapped.bits, word(row.count)
 """, [BYTE, c.c_size_t, WORD, WORD, c.c_int8, c.c_int32])
         log = (c.c_uint8 * 1)()

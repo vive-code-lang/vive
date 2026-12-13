@@ -631,7 +631,7 @@ private fn read(src:&Delta): i32 = src
 private fn add(x y:i32): i32 = x + y
 fn caller(low:&Delta, high:&u16) -> a b c:word
   x := read(low)?
-  y := add(low high)?
+  y := add(low, i32(high))?
   z := u8(high)?
   return x.bits y.bits z
 """

@@ -2830,8 +2830,8 @@ floating environment and requires the module's ambient grant.
 
 ### Widen a value and keep the original arithmetic
 
-A declared integer destination can accept a narrower integer when
-every value of its type fits. Here both the comparison and the assignment
+A declared integer destination can accept a narrower integer of
+the same signedness when every value fits. Here the comparison and assignment
 widen `floor` to `i16`. Neither can refuse.
 
 ```vive
@@ -2842,14 +2842,14 @@ fn raise_floor(floor:i8, score:i16) -> result:i16
 ```
 
 Two typed operands can also share an integer domain for arithmetic
-and bitwise operations. In `(raw + 1) + base`, if `raw` is a `u8`
+and bitwise operations. In `i16(raw + 1) + base`, if `raw` is a `u8`
 and `base` an `i16`, the inner addition still refuses at 255.
 Its result then widens to `i16` for the outer addition. A literal,
 a shift count or a wider assignment target leaves the operand’s
 domain unchanged. A call with a literal argument still supplies its
 result type. For `v:u8` equal to 255, `1 +% v` yields 0 and `word(1) +% v`
-yields 256. For equal bounds with different representations,
-arithmetic keeps the left operand’s type. Wrapping and bitwise
+yields 256. When bounds and signedness agree, choose the wider
+representation. Convert explicitly between `u64` and `word`. Wrapping and bitwise
 operations still require an unrestricted result.
 
 If `result` is an `i16`, write `result = floor +% 1`. The addition
