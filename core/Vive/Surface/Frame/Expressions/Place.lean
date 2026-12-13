@@ -214,19 +214,22 @@ def packedIndex? (base index : Expr) : Compile (Option PackedIndex) := do
   let scalar := (fmt.filter (!·.isPacket)).getD (.integer .u8)
   return access src (base.site.token scalar.spelling) (PackedLayout.ofFormat scalar) none
 
-/-- A full window on a fixed array selected from an object view lends
+/-- A window on a fixed array selected from an object view lends
     the original field. Bare indexed edits use a resident snapshot. -/
 structure ArrayWindow where
   path : IndexedPath
   elem : Core.Ty
 
-def arrayWindow? (e : Expr) : Compile (Option ArrayWindow) := do
-  let arg := match e with | .unary { text := "edit", .. } a => a | _ => e
-  let .window parent _ (.literal _ 0) (.name { text := "..", .. }) := arg | return none
-  let some path ← indexedPath? parent | return none
+def IndexedPath.arrayWindow? (path : IndexedPath) : Compile (Option ArrayWindow) := do
   unless path.steps[0]?.any (·.kind == "view") do return none
   let some (.array _ elem) := (← get).calls.storageType? path.ty | return none
   return some ⟨path,elem⟩
+
+def arrayWindow? (e : Expr) : Compile (Option ArrayWindow) := do
+  let arg := match e with | .unary { text := "edit", .. } a => a | _ => e
+  let .window parent .. := arg | return none
+  let some path ← indexedPath? parent | return none
+  path.arrayWindow?
 
 inductive IndexedAction where
   | read | write | project (mutable : Bool)
@@ -326,7 +329,8 @@ def borrowedPath? (t : Token) (e : Expr) : Compile (Option IndexedPath) := do
     problem t "expected an addressable resident"
   return some path
 
-def sharedSequence? (e : Expr) (formal : String) (index : Expr → Compile String) : Compile (Option String) := do
+def sharedSequence? (e : Expr) (formal : String) (index : Expr → Compile String)
+    (selected : Option IndexedPath := none) : Compile (Option String) := do
   unless (e matches .field .. | .index ..) &&
       ((← get).calls.storageType? formal).any (fun dst => dst.byteCarrier matches .bytes | .view false _ | .slice _) do
     return none
@@ -337,7 +341,7 @@ def sharedSequence? (e : Expr) (formal : String) (index : Expr → Compile Strin
     unless (← placeType path).any sequence do return none
     captureUse place.root .read
     return some path
-  let some path ← indexedPath? e | return none
+  let some path ← selected.elim (indexedPath? e) (pure ∘ some) | return none
   -- Granting an implicit loan changes what other arguments may edit.
   -- Keep the lexical boundary even when a value read could avoid a copy.
   unless sequence path.ty && !path.steps[0]?.any (·.kind == "view") &&

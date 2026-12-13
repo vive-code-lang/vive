@@ -305,9 +305,12 @@ private def parameter (scope : PlaceScope)
   if let some w := arg.window? then
     let edit := arg.term matches .unary {text := "edit", ..} _
     let saved := if mayWrite w.parent then {saved with slots := {}} else saved
-    if let some (p,elem) ← w.array? then
-      return ← issued (← w.lend e.site p elem edit none f.type) {indices := []} saved
-    let w ← if let some (.window _ site lo count) := selected then
+    let mut w := w
+    if let some (p,elem) ← arrayField? w.parent then
+      let view ← w.lend e.site p elem edit none f.type
+      if w.entire then return ← issued view {indices := []} saved
+      w := w.fromSlot view
+    w ← if let some (.window _ site lo count) := selected then
       let whole := {w with start := lo,readStart := pure "0",count}
       let keep := {w with acquire := fun _ => whole.open site false none}
       keep.prepared none
@@ -389,7 +392,7 @@ def Input.resident? (x : Input) (others : List Expr := []) : Read (Option EditCa
   let e := ((Surface.Frame.namedArgument? x.term).map Prod.snd).getD x.term
   let some path := EditCall.operand? others e | return none
   if let some w := x.window? then
-    if (← w.array?).isSome then return none
+    if (← arrayField? w.parent).isSome then return none
   return some path
 
 /-- Reuse a saved index only for the same store within the same parent.

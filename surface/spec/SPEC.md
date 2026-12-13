@@ -1836,12 +1836,13 @@ unavailable in parallel, isolated and permission-limited calls.
 After evaluating the arguments, private workers open the residents in order of first selection with [`edit.call`](../../core/spec/SPEC.md#editing-and-forwarding-a-mutable-child). A failed selection restores the earlier residents without calling the callee. Once the callee runs, each resident retains its edits on either ordinary exit. Other inputs may be taken on success if refusal returns them. Fresh outputs are available only on success.
 
 When `rows` is a typed view and `data` is a fixed array of `T`,
-`rows[i].data[..]` borrows the array in place. The inferred type is
-`view<T>`, or `mutview<T>` with `edit` and a mutable parent.
+`rows[i].data[..]` borrows the array in place. A cut such as
+`rows[i].data[j..]` or `rows[i].data[j,n]` is relative to that field.
+The inferred type is `view<T>`, or `mutview<T>` with `edit` and a mutable parent.
 An array of `u8` also accepts a declared `bytes` or `mutbytes` destination.
 Each subscript in the path is evaluated once, from left to right.
 Core checks and opens each projection at that point, before evaluating
-the next subscript or call argument. A write through the window remains
+the next subscript, cut or call argument. A write through the window remains
 visible on refusal and fault. A bare `edit rows[i].data` uses the row
 snapshot and has no writeback on fault.
 [Both forms and their exits](../../core/tests/integration/object_views/access.vive)

@@ -153,9 +153,12 @@ def Evaluator.readWindow (eval : Evaluator) (e parent : Expr) (site : Site)
     (first count : Expr) (dest expected : Option String) : Compile String := do
   let token := site.token "["
   let target ← dest.elim (pure none) placeType
+  let mut parent := parent
   if let some w ← arrayWindow? e then
-    return ← w.openView site eval.coordinateInput (e matches .unary ..) dest expected
-  let parent ← eval.cutSource parent (e matches .unary ..) target
+    if Callables.entireWindow first count then return ← w.openView site eval.coordinateInput (e matches .unary ..) dest expected
+    let src ← w.openView site eval.coordinateInput (e matches .unary ..) none (target <|> expected)
+    parent := .name (site.token src)
+  parent ← eval.cutSource parent (e matches .unary ..) target
   let from_ ← bindingType parent
   let some (op,ty) := (← get).calls.window? from_ (e matches .unary ..) target
     | problem token "expected a contiguous sequence and compatible window access"

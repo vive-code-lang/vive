@@ -97,6 +97,8 @@ def literalSource (e : Surface.Expr) (grant : Grant) : Bool :=
 def openingForm (e : Surface.Expr) (i : NamedInput) (op : Op) :=
   match fullMember? e i, op with
   | some fields, .object (.project _ _ _ pr) => pr.path == fields
+  | none, .object (.project _ _ _ pr) =>
+    Surface.Frame.clipped (parent e) || memberFields? e == some pr.path
   | none, .host (.get ..) => (parent e matches .index ..)
   | none, .openWindow _ =>
     Surface.Frame.clipped (parent e) || i.grant?.any (literalSource (parent e))

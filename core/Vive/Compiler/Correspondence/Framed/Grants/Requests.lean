@@ -22,13 +22,16 @@ def range? (expr : Surface.Expr) : Option (Surface.Expr × Surface.Expr) := matc
   | .window _ _ first count => some (first,count)
   | _ => none
 
-/-- A projected array has no separate cut operands. Its entire
-    interval comes from the successful object projection. -/
+def memberFields? (e : Surface.Expr) : Option (List String) := do
+  let .index _ _ _ fields ← Framed.PlacePath.parse (parent e) | none
+  return fields.reverse.map Surface.Token.text
+
+/-- A whole array field needs only the projection. A cut also
+    records its bounds relative to that descriptor. -/
 def fullMember? (e : Surface.Expr) (x : NamedInput) : Option (List String) := do
   let (i,n) ← range? e
   guard (Windows.entire i n && (x.grant?.bind Grant.extent?).isNone)
-  let .index _ _ _ fields ← Framed.PlacePath.parse (parent e) | none
-  return fields.reverse.map Surface.Token.text
+  memberFields? e
 
 def interval? (e : Surface.Expr) (x : NamedInput) :=
   if (fullMember? e x).isSome then none else range? e

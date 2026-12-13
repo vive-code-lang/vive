@@ -32,6 +32,7 @@ if __name__ == '__main__':
     prove(PACKED, 'duplicate')
     for name in ('history_read', 'copy_cell', 'field_windows', 'mark_split', 'split_pairs', 'read_pair', 'order_ties'):
         prove(SOURCE, name)
+    prove(SOURCE, 'field_suffix', 'sourceOwnership')
     prove(SOURCE, 'copy_entry', 'renderedObjects')
     for name in ('shift_entries', 'swap_pairs'):
         prove(SOURCE, name, 'selectedLink', 'workerSeparation', 'renderedObjects',

@@ -187,6 +187,11 @@ A procedure can return the projected field. In [`copy_history`](access.vive),
 `first_cell` returns a shared `view<i16>` of one cell. Finish reading
 that cell before editing the history again.
 
+In [`field_suffix`](access.vive), a conditional selects one array as
+a shared `view<u32>`. After its last read, `edit packets[row].data[1..]`
+lends a writable suffix. Index zero in the helper is index one in the
+original field. The same cut on `tags` lends `mutbytes`.
+
 In [`history_read`](access.vive), each subscript advances a counter.
 If the outer row is invalid, the inner subscript and later call argument
 never run. The framed reader checks these projections in order and

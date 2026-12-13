@@ -17,9 +17,11 @@ structure WindowRead where
   acquire : Option Surface.Site → Read String
   indexReads : Array (Read String) := #[]
 
+def WindowRead.fromSlot (x : WindowRead) (src : String) : WindowRead :=
+  {x with parent := .name (x.parent.site.token src), receiver := pure ⟨src,[]⟩}
+
 def WindowRead.prepared (x : WindowRead) (edit : Option Surface.Site) : Read WindowRead := do
-  let src ← x.acquire edit
-  return {x with parent := .name (x.parent.site.token src), receiver := pure ⟨src,[]⟩}
+  return x.fromSlot (← x.acquire edit)
 
 def WindowRead.cutSource (x : WindowRead) (edit : Bool) (target : Option String := none) : Read WindowRead := do
   if (← heldDescriptor? x.parent).isSome then return ← x.prepared none
@@ -47,7 +49,7 @@ def WindowRead.evaluate (x : WindowRead) (later : Bool) (saved : Windows.Saved) 
 def projectMember (site : Surface.Site) (dst root index : String) (fields : List String) : Read Unit :=
   effect site "view.project" ([dst,root,index] ++ fields) .propagate
 
-def WindowRead.array? (x : WindowRead) := arrayField? x.parent x.start x.count
+def WindowRead.entire (x : WindowRead) := Windows.entire x.start x.count
 
 /-- Each complete projection checks the current row before the next
     coordinate is read. The last descriptor stays live for its consumer. -/
@@ -77,8 +79,11 @@ def childSlice (site : Surface.Site) (src elem : String) (dst : Option String :=
 
 def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (dst : Option String) : Read String := do
   let target ← dst.elim (pure none) typeOf
-  if let some (p,elem) ← window.array? then return ← window.lend site p elem edit dst target
-  let window ← window.cutSource edit target
+  let mut window := window
+  if let some (p,elem) ← arrayField? window.parent then
+    if window.entire then return ← window.lend site p elem edit dst target
+    window := window.fromSlot (← window.lend site p elem edit none target)
+  window ← window.cutSource edit target
   let from_ ← typeFor window.parent
   let some (op,ty) := (← read).calls.window? from_ edit target | throw "expected a contiguous sequence"
   let w ← match ← byteProjection? window.parent with

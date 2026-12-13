@@ -157,8 +157,7 @@ def binaryType (op : Surface.Token) (a b : Expr) (lhs rhs : Read String) : Read 
   if op.text == "^" && shapes.boolean left && shapes.boolean right then return "bool"
   return shapes.operandType a b left right (Surface.Frame.commonArithmetic op.text)
 
-def arrayField? (parent first count : Expr) : Read (Option (Selected × Core.Ty)) := do
-  unless Windows.entire first count do return none
+def arrayField? (parent : Expr) : Read (Option (Selected × Core.Ty)) := do
   let some p ← selected? parent | return none
   unless p.steps[0]?.any (·.kind == "view") do return none
   let some (.array _ elem) := (← read).calls.storageType? p.ty | return none
@@ -170,8 +169,8 @@ def typeFor : Expr → Read String
   | .awaitTask _ arg => do
     let [result] := (← observation arg).results | throw "expected one task result"
     return (← typeOf result).getD "word"
-  | e@(.window x _ i n) | e@(.unary { text := "edit", .. } (.window x _ i n)) => do
-    if let some (_,elem) ← arrayField? x i n then
+  | e@(.window x ..) | e@(.unary { text := "edit", .. } (.window x ..)) => do
+    if let some (_,elem) ← arrayField? x then
       return (Core.Ty.view (e matches .unary ..) elem).spelling
     if let .field base {text := "bits", ..} := x then
       if (e matches .window ..) && (← encodingType? (← typeFor base)).isSome then return "word"

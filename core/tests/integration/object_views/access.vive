@@ -477,6 +477,15 @@ pub fn field_windows(edit raw:mutbytes, row i:word) -> result:word
   data := packets[row].data[..]
   return word(data[i])
 
+pub fn field_suffix(edit raw:mutbytes, row cut:word):word
+  let packets:mutview<Packet>
+  view.open packets raw 0 2 ?
+  src := if row == 0 then packets[0].data[..] else packets[row - 1].data[..]
+  prior := word(src[cut])
+  shade(edit packets[row].tags[1..])?
+  fill_field(edit packets[row].data[1..], 0)?
+  return prior
+
 pub fn field_snapshot(edit raw:mutbytes, row i:word) -> result:word
   let packets:mutview<Packet>
   view.open packets raw 0 2 ?

@@ -53,6 +53,13 @@ def inline_arrays(dll, probe):
     windows(initial, (2, 0), None, initial)
     windows(initial, (1, 3), None, changed + before[8:12] + tail)
     windows(initial, (1, 1), None, changed + before[8:12] + tail, fault=True)
+    suffix = probe('field_suffix', word, word, word)
+    changed = before[:4] + struct.pack('=I', 93) + before[8:13] + bytes([7]) + before[14:]
+    suffix(initial, (0, 1), struct.unpack('=I', before[4:8])[0], changed + before)
+    source = before[:8] + struct.pack('=I', 17) + before[12:]
+    suffix(source + before, (1, 2), 17, source + changed)
+    for args in [(2, 0), (1, 3), (1, 4)]:
+        suffix(initial, args, None, initial)
     snapshot = probe('field_snapshot', word, word, word)
     snapshot(initial, (1, 1), None, initial, fault=True)
     split = probe('mark_split', word, word)

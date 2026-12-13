@@ -211,15 +211,24 @@ def orderedLayout? {m} [Monad m] (s : Callables) (declared : Expr → m (Option 
 
 private def sharedElement? (ty : Core.Ty) := ty.sliceElement? <|> Core.ExclusiveSlices.element? ty
 
-private def sliceChoice? {m} [Monad m] (declared : Expr → m (Option Core.Ty)) :
+private def indexedSource? : Expr → Option Expr
+  | .field src _ => indexedSource? src
+  | .index src .. => indexedSource? src <|> some src
+  | _ => none
+
+private def windowChoice? {m} [Monad m] (declared : Expr → m (Option Core.Ty)) :
     Expr → m (Option Core.Ty)
   | .call {text := "if word", ..} ⟨[_,yes,no]⟩ => do
-    let some elem ← sliceChoice? declared yes | return none
-    return if (← sliceChoice? declared no) == some elem then some elem else none
-  | .window place .. => do return (← declared place).bind sharedElement?
-  | e@(.name _) => do
-    let some (.slice elem) ← declared e | return none
-    return some elem
+    let some ty ← windowChoice? declared yes | return none
+    return if (← windowChoice? declared no) == some ty then some ty else none
+  | .window place .. => do
+    let some ty ← declared place | return none
+    if let .view _ elem := ty then return some (.view false elem)
+    if let .array _ elem := ty then
+      if let some src := indexedSource? place then
+        if (← declared src) matches some (.view ..) then return some (.view false elem)
+    return (sharedElement? ty).map Core.Ty.slice
+  | e@(.name _) => do return (← declared e).filter (fun ty => ty matches .slice .. | .view ..)
   | _ => pure none
 
 /-- The selected arm produces one descriptor. Check only the place types
@@ -229,7 +238,7 @@ def heldDescriptor? {m} [Monad m] (s : Callables) (declared : Expr → m (Option
   unless e matches .index .. | .call {text := "if word", ..} _ do return none
   if let some (_,ty) ← s.byteReceiver? declared e then
     if ty.byteCarrier == .bytes then return some ty
-  return (← sliceChoice? declared e).map Core.Ty.slice
+  windowChoice? declared e
 
 def byteField? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
     (base : Expr) (name : String) (hint : Option String := none) : m (Option (Expr × ByteSelection)) := do
@@ -322,6 +331,9 @@ def argumentWindow? (s : Callables) (src : String) (f : Source.Formal) : Option 
   let (op,ty) ← s.window? src edit f.type
   return (op,(target.filter Core.Ty.isByteView).elim ty (·.spelling))
 
+def entireWindow (first count : Expr) :=
+  first matches .literal _ 0 && count matches .name {text := "..", ..}
+
 def fullWindow (arg : Expr) : Expr :=
   .window arg arg.site (.literalAt arg.site 0) (.name (arg.site.token ".."))
 
@@ -368,17 +380,17 @@ def wholeRead? (s : Callables) (ty target : String) : Option (String × String) 
 
 /-- In these units the implicit count covers the whole named descriptor. -/
 def wholeCut (s : Callables) (parent first count : Expr) (src dst op : String) (stride : Nat) : Bool :=
-  (parent matches .name _) && (first matches .literal _ 0) && (count matches .name {text := "..", ..}) &&
+  (parent matches .name _) && entireWindow first count &&
     stride == 1 && (s.wholeRead? src dst).any (·.2 == op)
 
 /-- A child lends from its own slice. A bare or explicitly shared
     buffer place supplies a window over its initialized elements. -/
-def InputViews.cut? (views : InputViews) (formal : Option String) (arg : Expr) : Option Expr := do
+@[inline] def InputViews.cut? (views : InputViews) (formal : Option String) (arg : Expr) : Option Expr := do
   if let .window parent site first count := arg then
     return .window (← views.childWindow? parent) site first count
-  guard (formal.any views.slice)
   let src := match arg with | .unary {text := "&", ..} place => place | _ => arg
   guard (src matches .name .. | .field .. | .index ..)
+  guard (formal.any views.slice)
   let ty ← views.calls.storageType? (← views.shapes.placeEvidence views.lookup src)
   guard (ty.referent matches .buf _)
   return fullWindow src

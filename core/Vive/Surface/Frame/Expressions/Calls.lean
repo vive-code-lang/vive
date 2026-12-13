@@ -58,12 +58,6 @@ private def callInputPlace? (t : Token) (callee : Callable) (f : Source.Formal)
   syntaxP <| Surface.parseError (site.token "") "S_CALL"
     s!"'{t.tagName}' declares '{formal}' at {← declarationSite callee.origin}.{issue}{hint}"
 
-private def windowOperand? (t : Token) (callee : Callable) (formal : Source.Formal)
-    (mode : String) (e : Expr) (index : Expr → Compile String) : Compile (Option String) := do
-  let some w ← arrayWindow? e | return none
-  discard <| callInputPlace? t callee formal e.site w.path.base mode
-  return some (← w.openView e.site index (mode == "edit") none formal.type)
-
 private def Destination.locate (d : Destination) (ty : String) : Compile String :=
   match d with
   | .temporary => do
@@ -312,29 +306,38 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
         names := names.insert f.name (← resolveOperand n)
         continue
     let bits := (← bitField? bindingType a).isSome
-    let range := if bits then none else some arg
-    let indexed := (fieldPath (residentRoot arg)).1 matches .index ..
+    let mut indexed := (fieldPath (residentRoot arg)).1 matches .index ..
+    let mut selected := none
+    let mut range := if bits then none else some arg
+    if indexed then
+      if let some (.window parent site first count) := range then
+        selected ← indexedPath? parent
+        if let some w ← selected.bindM IndexedPath.arrayWindow? then
+          discard <| callInputPlace? t callee f site w.path.base mode
+          let view ← w.openView site eval.coordinateInput (mode == "edit") none f.type
+          if mayEdit arg then saved := {}
+          if Callables.entireWindow first count then
+            names := names.insert f.name view
+            continue
+          range := some (.window (.name (site.token view)) site first count)
+          indexed := false
     let shared := mode == "&" && f.type.any (·.startsWith "ref<")
     let sibling := indexed && (shared || (mode.isEmpty && (range matches some (.window ..)))) &&
       args.any (editsResident arg shared)
-    if let some view ← windowOperand? t callee f mode arg eval.coordinateInput then
-      names := names.insert f.name view
-      if mayEdit arg then saved := {}
-      continue
     if (indexed && mode == "edit") || sibling then
       let (next,bounds) ← residents.add eval.coordinateInput t callee f arg mode (i < lastCut) saved
       residents := next
       saved := bounds
       names := names.insert f.name f.name
       continue
-    if let some (.window root site first count) := range then
+    if let some cut@(.window root site first count) := range then
       unless mode.isEmpty || mode == "edit" do
         problem (site.token "[") "expected a window argument with offset and count"
-      discard <| callInputPlace? t callee f a.site arg mode
+      discard <| callInputPlace? t callee f a.site cut mode
       let projected := (root matches .window ..) || (← heldDescriptor? root).isSome || (← byteProjection? root).isSome
       let name ← if projected then
         eval.valuePlace (if mode == "edit" then .unary (a.site.token "edit") root else root)
-      else if let some path ← sharedSequence? root (f.type.getD "") eval.coordinateInput then pure path else do
+      else if let some path ← sharedSequence? root (f.type.getD "") eval.coordinateInput selected then pure path else do
         let place ← resolvePlace (site.token "[") root
         captureUse place.root (callee.mode f)
         pure (String.intercalate "." (place.root :: place.fields))
