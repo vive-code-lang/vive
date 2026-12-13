@@ -197,7 +197,8 @@ pub fn run(n d:word) -> tag value high:word !{spawn}
         self.assertEqual(self.result(1, 2, 3, 4), {'status': 'ok', 'result': [0, 1013]})
 
         self.reject(source.replace(' !{spawn}', ''), '!{spawn}')
-        self.reject(source.replace('    Skip => return 0', ''), 'missing Skip')
+        self.reject(source.replace('    Skip => return 0', ''),
+                    f"{self.program.name}:5:3: S_SYNTAX: missing Event arm 'Skip'")
         wrong = source.replace('fn score', 'record Wrong first:word last:u8 derive copy forget\nfn score')
         self.reject(wrong.replace('Next(Row(', 'Next(Wrong('), 'Wrong')
 
