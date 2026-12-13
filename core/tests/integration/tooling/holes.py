@@ -30,11 +30,11 @@ def options(hole):
 
 def split(path):
     draft = """fn pick(take item:owner, flag:word) -> accepted:owner ! refused:owner
-  if flag
+  if flag != 0
     fail move item
   return move item
 
-fn use(take item:owner, flag:word) -> accepted:owner ! refused:owner
+pub fn use(take item:owner, flag:word) -> accepted:owner ! refused:owner
   if try invoke pick(item, flag, a, b)
     return ??yes
   else
@@ -63,7 +63,7 @@ fn use(take item:owner, flag:word) -> accepted:owner ! refused:owner
 
 def calls(path):
     path.write_text("""record Pair value:word
-fn read(box:ref<Pair>) -> output:ref<word>@box = &box.value
+fn read(box:ref<Pair>) -> output:ref<word>@box => &box.value
 fn loan(x:ref<Pair>,y:ref<Pair>) -> result:ref<word>@x
   return ??ref
 """)
@@ -76,10 +76,10 @@ fn loan(x:ref<Pair>,y:ref<Pair>) -> result:ref<word>@x
     assert not query(path, ref="read(x)?")
     query(path, ref="&y.value", reject="must derive from 'x'")
 
-    (path.parent / "pair.vive").write_text("private record Pair read value:i16 hidden:i16\n")
-    path.write_text("""import pair.vive
-fn borrow(src other:&i16) -> out:&i16@src = ??loan
-fn scalar(src:&Pair, value:&i16): i16 = ??field
+    (path.parent / "pair.vive").write_text("pub opaque record Pair read value:i16 hidden:i16\n")
+    path.write_text("""import pair (Pair)
+fn borrow(src other:&i16) -> out:&i16@src => ??loan
+fn scalar(src:&Pair, value:&i16): i16 => ??field
 """)
     loan, field = query(path)
     assert "&src" in options(loan) and "&other" not in options(loan)
@@ -87,12 +87,12 @@ fn scalar(src:&Pair, value:&i16): i16 = ??field
     assert not query(path, loan="&src", field="src.value")
     assert not query(path, loan="&src", field="value")
 
-    (path.parent / "pair.vive").write_text("""private record Pair<T> read key:T read data:slots<T> hidden:owner
-record Row<T> item:Pair<T>
+    (path.parent / "pair.vive").write_text("""pub opaque record Pair<T> read key:T read data:slots<T> hidden:owner
+pub record Row<T> item:Pair<T>
 """)
-    path.write_text("""import pair.vive
-fn borrow<T>(a b:&Row<T>) -> key:&T@a = ??key
-fn size<T>(src:&Row<T>) -> n:word = ??size
+    path.write_text("""import pair (Row)
+fn borrow<T>(a b:&Row<T>) -> key:&T@a => ??key
+fn size<T>(src:&Row<T>) -> n:word => ??size
 """)
     loan, size = query(path)
     assert "&a.item.key" in options(loan) and "&b.item.key" not in options(loan)
@@ -101,9 +101,9 @@ fn size<T>(src:&Row<T>) -> n:word = ??size
     assert not query(path, key="&a.item.key", size="src.item.data.capacity")
 
     path.write_text("""fn pass<T>(take x:T, flag:word) -> y:T ! x
-  if flag fail x
+  if flag != 0 fail x
   return move x
-private choose(take x:owner, flag:word) -> y:owner ! x = ??send
+fn choose(take x:owner, flag:word) -> y:owner ! x => ??send
 """)
     hole, = query(path)
     text = "pass(move x, flag)?"
@@ -112,7 +112,7 @@ private choose(take x:owner, flag:word) -> y:owner ! x = ??send
     assert call["bindings"][0]["err"] and not call["bindings"][0]["ok"]
     assert not query(path, send=text)
 
-    path.write_text("frame module keys; private choose(value:word) -> result:word = ??item;")
+    path.write_text("fn choose(value:word) -> result:word => ??item")
     hole, = query(path)
     assert "value" in options(hole)
     assert not query(path, item="value")
@@ -120,24 +120,24 @@ private choose(take x:owner, flag:word) -> y:owner ! x = ??send
     path.write_text("""fn duplicate<T>(x:T) -> y:T
   dup(y, x)
   return y
-fn borrow(x:owner) -> y:owner = ??copy
-fn use(x:word) -> y:word = ??use
+fn borrow(x:owner) -> y:owner => ??copy
+fn use(x:word) -> y:word => ??use
 """)
     copy, use = query(path)
     assert "duplicate(x)?" not in options(copy) and "duplicate(x)?" in options(use)
     query(path, copy="duplicate(x)?", reject="copying")
 
     generic = """method Choose<T>(value?:T) ok value err -
-fn pick<T>(x:&T) -> n:word = ??choice
-fn wrap<T>(x:&T) -> n:word = pick(x)?
+fn pick<T>(x:&T) -> n:word => ??choice
+fn wrap<T>(x:&T) -> n:word => pick(x)?
 """
     path.write_text(generic)
     assert options(query(path)[0])["Choose()?"]["requirements"]
     assert not query(path, choice="Choose()?")
-    path.write_text(generic + "fn use(x:&word) -> n:word = wrap(x)?\n")
+    path.write_text(generic + "fn use(x:&word) -> n:word => wrap(x)?\n")
     assert "Choose()?" not in options(query(path)[0])
 
-    path.write_text("import channel\nproc choose in x:word @tx ok x @tx err x\n  ??keep\nend\n")
+    path.write_text("import std.channel\npub proc choose in x:word @tx ok x @tx err x\n  ??keep\nend\n")
     hole, = query(path)
     assert hole["heldGrants"] == ["@tx"] and list(options(hole)) == ["return ok"]
     query(path, keep="return err", reject="grants")
@@ -163,10 +163,10 @@ pub proc choose(?out, x) -> out
     assert "y" in options(hole)
     assert not query(path, n="y")
 
-    queue = "private record Queue<T> size:word storage:buffer<T> derive zero\n"
+    queue = "pub opaque record Queue<T> size:word storage:buffer<T> derive zero\n"
     (path.parent / "queue.vive").write_text(queue)
-    for decl in (queue, "import queue.vive\n"):
-        path.write_text(decl + "fn empty() -> out:Queue<word> = ??make\n")
+    for decl in (queue, "import queue (Queue)\n"):
+        path.write_text(decl + "fn empty() -> out:Queue<word> => ??make\n")
         hole, = query(path)
         assert "call" in options(hole)["..0"]
         for fill in options(hole):
@@ -175,8 +175,8 @@ pub proc choose(?out, x) -> out
 
 def constructors(path):
     path.write_text("""variant Result<T> = Empty | Some payload:T lo hi:word
-fn present<T>(take item:T, lo hi:word) -> out:Result<T> ! item = ??wrap
-fn absent() -> out:Result<owner> = ??nothing
+fn present<T>(take item:T, lo hi:word) -> out:Result<T> ! item => ??wrap
+fn absent() -> out:Result<owner> => ??nothing
 """)
     present, absent = query(path)
     assert list(options(present)) == ["Some(move item, ..)"]
@@ -227,25 +227,25 @@ fn update(edit row:Row, x:word)
     assert "move row.box.saved.value" not in options(field)
     assert not query(path, value="row.box.saved.value")
 
-    pair = "private record Pair x y:i16\n"
+    pair = "pub opaque record Pair x y:i16\n"
     (path.parent / "pair.vive").write_text(pair)
-    make = "fn make(x:&i16, y:i16) -> out:Pair = ??both\n"
+    make = "fn make(x:&i16, y:i16) -> out:Pair => ??both\n"
     path.write_text(pair + make)
     hole, = query(path)
     assert ".(..)" in options(hole)
     assert not query(path, both=".(..)")
-    path.write_text("import pair.vive\n" + make)
+    path.write_text("import pair (Pair)\n" + make)
     hole, = query(path)
     assert not options(hole)
 
-    wrapper = "private record Wrapped<T> item:T\n"
-    take = "fn unwrap<T>(take box:Wrapped<T>) -> out:T ! box = ??item\n"
-    path.write_text(wrapper + take + "fn read(box:Wrapped<word>) -> n:word = ??value\n")
+    wrapper = "pub opaque record Wrapped<T> item:T\n"
+    take = "fn unwrap<T>(take box:Wrapped<T>) -> out:T ! box => ??item\n"
+    path.write_text(wrapper + take + "fn read(box:Wrapped<word>) -> n:word => ??value\n")
     item, value = query(path)
     assert "move box.item" in options(item) and "move box.item" not in options(value)
     assert not query(path, item="move box.item", value="box.item")
     (path.parent / "wrapped.vive").write_text(wrapper)
-    path.write_text("import wrapped.vive\n" + take)
+    path.write_text("import wrapped (Wrapped)\n" + take)
     hidden, = query(path)
     assert not options(hidden)
 
@@ -265,9 +265,9 @@ fn read(take a:owner, edit p:Pair) -> n:word ! a
 
     path.write_text("""record Box data:owner count:word
 record Row box:Box
-fn size(edit data:owner) -> n:word = data.len
+fn size(edit data:owner) -> n:word => data.len
 fn read(edit row:Row) -> out:word
-  n = size(edit row.box.data)?
+  n := size(edit row.box.data)?
   return ??answer
 """)
     hole, = query(path)
@@ -288,51 +288,69 @@ def file_imports(work):
     work.mkdir()
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="math"\nversion="1"\nsources=["app.vive"]\n'
                                     '[features.more]\nsources=["extra.vive"]\n')
-    (work / "extra.vive").write_text("fn inc(x:word) -> y:word = x +% 1\n")
+    (work / "extra.vive").write_text("pub fn inc(x:word) -> y:word => x +% 1\n")
     path = work / "app.vive"
-    draft = "fn solve(x:word) -> y:word = ??answer\n"
+    draft = "fn solve(x:word) -> y:word => ??answer\n"
     path.write_text(draft)
     context = ("--project", work, "--feature", "more")
-    assert "inc(x)?" not in options(query(path, *context)[0])
-    path.write_text("import extra.vive\n" + draft)
+    assert "inc(x)?" not in options(query(path, "--project", work)[0])
+    path.write_text("import extra (inc)\n" + draft)
     assert "inc(x)?" in options(query(path, *context)[0])
     assert not query(path, *context, answer="inc(x)?")
 
 
 def value_constructors(work):
     work.mkdir()
-    (work / "types.vive").write_text("""module types;
-pub domain N = 0..99;
-pub record Pair { low high:N; }
-pub sum Choice { Empty, Both(Pair) }
-pub empty() -> Choice => Choice.Empty();
+    (work / "types.vive").write_text("""pub domain N = 0..=99
+pub record Pair low high:N derive copy forget
+pub variant Choice = Empty | Both value:Pair derive copy forget
+pub fn empty():Choice => Choice.Empty()
 """)
-    (work / "helper.vive").write_text("module helper; import types as t; pub read(c:t.Choice) -> word => 7;")
+    (work / "helper.vive").write_text("""import types as t
+pub fn first():t.Choice => t.empty()?
+pub fn read(c:t.Choice):word => 7
+""")
     path = work / "client.vive"
-    path.write_text("""module client; import types as t; import types as data;
-pub pair(low high:t.N) -> t.Pair => ??pair;
-pub choose(p:t.Pair) -> t.Choice => ??choice;
-pub result(n:t.N) -> Result[t.N,t.N] => ??result;
+    path.write_text("""import types as t
+import types as data
+import std.result (Result)
+pub fn pair(low high:t.N):t.Pair => ??pair
+pub fn choose(p:t.Pair):t.Choice => ??choice
+pub fn result(n:t.N):Result<t.N,t.N> => ??result
 """)
-    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="pairs"\nversion="1"\n' + "".join(
-        f'[[module]]\nname="{name}"\nsurface=["{name}.vive"]\n' for name in ("client", "helper", "types")))
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="pairs"\nversion="1"\n[dependencies]\nstd={modules=["result"]}\n' + "".join(
+        f'[[module]]\nname="{name}"\nsources=["{name}.vive"]\n' for name in ("client", "helper", "types")))
     for context in ((), ("--project", work)):
         pair, choice, result = query(path, *context)
-        assert "t.Pair(low, high)" in options(pair)
-        assert {"t.Choice.Empty()", "t.Choice.Both(p)", "t.empty()"} <= options(choice).keys()
-        assert result["expected"][0]["type"] == "Result[t.N,t.N]"
+        assert pair["expected"][0]["type"] == "t.Pair" and ".(..)" in options(pair)
+        assert choice["expected"][0]["type"] == "t.Choice"
+        assert {"Empty()", "Both(p)", "t.empty()?"} <= options(choice).keys()
+        assert result["expected"][0]["type"] == "Result<t.N,t.N>"
         assert {"Ok(n)", "Err(n)"} <= options(result).keys()
-        assert not query(path, *context, pair="t.Pair(low, high)", choice="t.Choice.Both(p)", result="Err(n)")
-    path.write_text("module client; import helper as h; pub use() -> word => h.read(??choice);")
-    choice, = query(path, "--project", work)
+        assert not query(path, *context, pair=".(..)", choice="Both(p)", result="Err(n)")
+    path.write_text("""import helper as h
+pub fn use():word
+  elt := h.first()?
+  elt = ??choice
+  return h.read(elt)?
+""")
+    context = ("--project", work)
+    choice, = query(path, *context)
     assert choice["expected"][0]["type"] == "pairs.types.Choice"
-    assert not options(choice)
+    assert "Empty()" in options(choice) and "move elt" not in options(choice)
+    assert not query(path, *context, choice="Empty()")
+    # The expected type can name its provider without granting access to its tags.
+    provider = work / "types.vive"
+    provider.write_text(provider.read_text().replace("pub variant", "pub opaque variant"))
+    hidden, = query(path, *context)
+    assert "Empty()" not in options(hidden) and "elt" in options(hidden)
+    assert not query(path, *context, choice="elt")
 
 
 def large_draft(path):
     # A late marker used to overflow the stack while scanning ordinary tokens.
-    helpers = "".join(f"fn f{i}(x:word) -> y:word = x\n" for i in range(1024))
-    path.write_text(helpers + "fn last(x:word) -> y:word = ??pick\n")
+    helpers = "".join(f"fn step_{i}(x:word) -> y:word => x\n" for i in range(1024))
+    path.write_text(helpers + "fn last(x:word) -> y:word => ??pick\n")
     assert not query(path, pick="x")
 
 
@@ -340,7 +358,7 @@ def local_places(path):
     path.write_text("""places: word
 fn score(n) => ??body
 fn delta(x:i16, flag:word): i16
-  if flag
+  if flag != 0
     x:i16 := ??seed
     return x
   return x
@@ -350,16 +368,16 @@ fn delta(x:i16, flag:word): i16
     assert seed["expected"] == [dict(name="x", type="i16", origins=[])] and "x" in options(seed)
     assert not query(path, body="n", seed="x")
 
-    path.write_text("module scores; pub fn score(n:word) -> word => ??body;")
-    braced, = query(path)
-    assert "n" in options(braced) and not query(path, body="n")
+    path.write_text("pub fn score(n:word):word => ??body")
+    typed, = query(path)
+    assert "n" in options(typed) and not query(path, body="n")
 
     path.write_text("""fn test(flag:word,x:word) -> y:word
-  if flag
-    let x:bool = ??shadow
+  if flag != 0
+    x:bool := ??shadow
     return ??one
   else
-    let w = 2
+    w := 2
     ??two
 """)
     shadow, one, two = query(path)
@@ -373,37 +391,38 @@ fn delta(x:i16, flag:word): i16
 
 def scalar(path):
     path.write_text("variant State = Done | Active\n"
-                    "fn size(input:bytes, bag:&buffer<u8>, state:&State): word = ??value\n")
+                    "fn size(input:bytes, bag:&buffer<u8>, state:&State): word => ??value\n")
     value, = query(path)
     assert {"input.len", "input.stride", "bag.capacity", "state.tag"} <= options(value).keys()
     assert "input.capacity" not in options(value)
     assert not query(path, value="bag.capacity")
 
-    path.write_text("fn offset(): range<-9,-2,i8> = ??shift\nfn zero(): f32 = ??amount\n")
+    path.write_text("fn offset(): range<-9,-2,i8> => ??shift\nfn zero(): f32 => ??amount\n")
     offset, zero = query(path)
     assert "-2" in options(offset) and "0.0" in options(zero)
     assert not query(path, shift="-2", amount="0.0")
 
-    path.write_text("fn pair() -> left right:u8 = ??pair\n"
-                    "fn mixed() -> ok:bool delta:range<1,7,u8> = ??mixed\n")
+    path.write_text("fn pair() -> left right:u8 => ??pair\n"
+                    "fn mixed() -> ok:bool delta:range<1,7,u8> => ??mixed\n")
     pair, mixed = query(path)
     assert "..0" in options(pair) and "false, 1" in options(mixed)
     assert not query(path, pair="..0", mixed="false, 1")
 
     (path.parent / "helper.vive").write_text(
-        "module helper; pub domain N = 1..255;\n"
-        "aside(x:N) -> N { return x; } pub step(x:N) -> N { return aside(x); }")
-    path.write_text("module entry; import helper; pub go(x:helper.N) -> helper.N { return ??value; }")
+        "pub domain N = 1..=255\n"
+        "fn aside(x:N):N => x\npub fn step(x:N):N => aside(x)?\n")
+    path.write_text("import helper\npub fn go(x:helper.N):helper.N => ??value")
     value, = query(path)
-    assert value["expected"] == [dict(type="helper.N", bounds=[1, 255])]
-    assert set(options(value)) == {"x", "1", "helper.step(x)"}
-    query(path, value="false", reject="Bool")
-    assert not query(path, value="helper.step(x)")
+    domain, = value["expected"]
+    assert domain["type"] == "helper.N" and domain["bounds"] == [1, 255]
+    assert set(options(value)) == {"x", "1", "helper.step(x)?"}
+    query(path, value="false", reject="type bool")
+    assert not query(path, value="helper.step(x)?")
 
 
 def family(path):
-    path.write_text("""fn single(value:f32) -> n:word = 1
-fn both<T>(value:T) -> n:word = 0
+    path.write_text("""fn single(value:f32) -> n:word => 1
+fn both<T>(value:T) -> n:word => 0
 static for F in [f32, f64]
   fn choose_{F}(value:F) -> n:word
     return ??pick
@@ -426,10 +445,10 @@ def session(doc, draft, requests, *args):
 
 
 def cursor_completion(path):
-    draft = """fn ready(x:word) -> y:word = x
-fn waiting(x:word) -> y:word = ??later
-fn blocked(x:word) -> y:word = waiting(x)?
-fn choose(x:word) -> y:word = ??here
+    draft = """fn ready(x:word) -> y:word => x
+fn waiting(x:word) -> y:word => ??later
+fn blocked(x:word) -> y:word => waiting(x)?
+fn choose(x:word) -> y:word => ??here
 """
     doc = dict(uri=path.as_uri(), version=1)
     line = draft.splitlines()[3]
@@ -443,12 +462,12 @@ fn choose(x:word) -> y:word = ??here
 
 def provider(work):
     library = work / "library.vive"
-    library.write_text("import leaf.vive\n")
+    library.write_text("pub import leaf (read)\n")
     leaf = dict(uri=(work / "leaf.vive").as_uri(), version=1, languageId="vive",
-                text="fn read(n:word) -> out:word = n\n")
+                text="pub fn read(n:word) -> out:word => n\n")
     doc = dict(uri=(work / "client.vive").as_uri(), version=1)
-    draft = "module client; domain N=0..0; read(n:N)->Result[N,N]; pub run(n:N)->Result[N,N] => read(??arg);"
-    pos = at(0, draft.index("??arg"))
+    draft = "import proc read\npub fn run(n:word):word\n  arg:word := ??arg\n  return read(arg)?\n"
+    pos = at(2, draft.splitlines()[2].index("??arg"))
     results = session(doc, draft, [
         message("textDocument/didOpen", dict(textDocument=leaf)),
         message("textDocument/completion", dict(textDocument=doc, position=pos), 2),
@@ -463,13 +482,11 @@ def project(work):
     path = work / "policy.vive"
     original = path.read_text()
     doc = dict(uri=path.as_uri(), version=1)
-    draft = """module packet;
-implements valid(input, index) {
-    match read(input, index) {
-        Found(value) => { /* 🍋 ??ignored */ return ??yes; }
-        Short => { return ??no; }
-    }
-}
+    draft = """implements valid(input, index)
+  match try read(input, index)
+    ok(value) =>
+      /* 🍋 ??ignored */ return ??yes
+    err => return ??no
 """
     def ask(id, **fills):
         return message("vive/holes", dict(textDocument=doc, fills=fills), id)
@@ -481,7 +498,9 @@ implements valid(input, index) {
         message("vive/holes", dict(textDocument={**doc, "version": 0}), 6),
     ], "--project", work)
     yes, no = results[2]["result"]["holes"]
-    assert yes["visible"]["value"] == "packet.Word" and "value" not in no["visible"]
+    payload = yes["places"]["value"]
+    assert next(s for s in yes["slots"] if s["name"] == payload)["type"] == "word"
+    assert "value" not in no["places"]
     assert yes["range"]["start"] == pos
     assert not results[3]["result"]["admitted"] and results[4]["result"]["admitted"]
     assert len(results[4]["result"]["edits"]) == 2

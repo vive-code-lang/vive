@@ -113,7 +113,7 @@ Run `vive holes` with the wheel or `./vive holes` with a built checkout. Use `./
 ```sh
 draft=$(mktemp -d)
 cat > "$draft/route.vive" <<'VIVE'
-fn route(take x:owner, flag:word) -> y:owner ! x
+fn route(take x:owner, flag:bool) -> y:owner ! x
   if flag
     fail ??keep
   else
@@ -135,19 +135,19 @@ Each command starts from the saved draft and tries all its fills together in mem
 
 For a standalone file, add `--core-library FILE` to select its Core provider. For a package file, add `--project DIR` and any `--feature NAME` arguments. If a feature adds a source file, the caller still needs any required import to see its procedures in the suggestions. In the editor, completions and `vive/holes` use the session’s source context, including unsaved provider edits.
 
-Give each hole a unique name within its file. A bare `??` gets its one-based line and column as a name, such as `3:12`. In Surface value expressions, use a marker where the solver can infer a type.
+Give each hole a unique name within its file. A bare `??` gets its one-based line and column as a name, such as `3:12`.
 
-In a logical `fn`, replace an entire `return` or `fail` payload, the right-hand side of an assignment to a known place (including a field such as `row.box.count = ??n`) or the expression after the header’s `=` or `=>`. For example, `module scores; pub fn score(n:word) -> word => ??body;` offers `n` for the body. A marker can also replace a whole frame statement. For a new local, write `x:i16 := ??seed` or `let x:i16 = ??seed` to give the hole its expected type. The initializer can still read an outer `x`.
+Replace a whole expression or statement. In an `fn`, a hole can supply the entire `return` or `fail` payload, the right-hand side of an assignment such as `row.box.count = ??n`, or the body after `=>`. For example, `pub fn score(n:word):word => ??body` offers `n`. To ask for a call argument, first bind it with a type, as in `x:i16 := ??seed`. Then use `x` in the call. The initializer can still read an outer `x`.
 
-Read `expected` for the type and any required loan origins. Surface values expose visible bindings and numeric bounds. For frames, inspect `owners`, `heldGrants`, `requirements` and `places` to see which resources and bindings are in scope. Each slot lists `typePermissions` and whether it must be live on success (`requiredLive.ok`) or refusal (`requiredLive.err`). The [call inspection guide](../../core/design/checked-declarations.md#inspect-a-call) explains these fields.
+Read `expected` for the type, any named interval's `bounds` and required loan origins. Inspect `owners`, `heldGrants`, `requirements` and `places` for resources and bindings in scope. Each slot lists `typePermissions` and whether it must be live on success (`requiredLive.ok`) or refusal (`requiredLive.err`). The [call inspection guide](../../core/design/checked-declarations.md#inspect-a-call) explains these fields.
 
 In VS Code, put the cursor after `??send` and run **Trigger Suggest**. Accept `move x` to replace the whole marker. The server sends the marker as `filterText` and ranks the choices with `sortText`.
 
 Completions list matching locals, moves and loans first, followed by literals, members, constructors and single calls. For a single integer, the server suggests the value closest to zero in the expected range. When both zero and one fit, it offers both. For several scalar results, the server tries a tuple such as `false, 1` or a repeated literal such as `..0`. A word result can also use a collection’s `len`, `capacity` or `stride`, or a variant’s `tag`, when that member is readable. For a record, the same field can supply a scalar `src.value` or a loan `&src.value` depending on the required type and origin. Through a single readable nested record, the server also tries paths such as `&entry.state.key` and `map.cells.len`. A shared scalar input such as `n:&i16` can supply `n` for an `i16` result.
 
-For a record or tagged result, the server matches visible inputs by field name or unambiguous type. In a value function, it suggests constructors for copyable records, sums and `Result`. With `import types as t;`, a hole of type `t.Choice` can offer `t.Choice.Empty()` and `t.Choice.Both(p)` when `p` has the required type. For `Result[t.N,t.N]` and one input `n:t.N`, it offers `Ok(n)` and `Err(n)`.
+For a record or variant, the server matches visible inputs by field name or unambiguous type. A hole for a record can offer `.(..)` when its fields have matching inputs. A variant can offer `Empty()` and `Both(p)` when `p` is a copyable record. For `Result<t.N,t.N>` and one input `n:t.N`, the choices include `Ok(n)` and `Err(n)`.
 
-When more than one import names the same declaration, suggestions use the shortest alias and break ties alphabetically. An imported function can require a public type from a third module. In a project, the expected type then includes its declaring package and module, such as `pairs.types.Choice`. Import that module to see its constructors.
+If several imports name the same type, the report uses the shortest visible spelling and breaks ties alphabetically. A public procedure can carry a type from a third module. When no local name is available, the package report uses a qualified name such as `pairs.types.Choice`. An opaque type keeps its constructors private.
 
 In a frame, `Some(move item, ..)` can consume `item` and fill the remaining scalar fields by name. If this exit must consume `item`, an empty case such as `None()` will be absent. For a single-field wrapper, `move box.item` consumes the wrapper and returns its contents. When destructuring a record, suggestions prefer the local field binding. Without a local binding, a nested field keeps a source path such as `row.box.data`. Private fields stay private across imports.
 
@@ -157,7 +157,7 @@ The server matches call arguments by name, origin or unambiguous type and report
 
 If your signature includes `..left:Row`, completions can use inputs such as `left.offset` and `left.data.len`. The `places` table links qualified names to checked slots. When the caller provides the callee’s grouped inputs under the same names, a suggestion such as `size(..)?` forwards them.
 
-Use `--fill` to try an expression of your own. While a hole remains, the checker infers value types with placeholders and suspends unfinished frame paths. Filling a path can expose an error at a later join or caller. Only a complete draft goes through ordinary admission.
+Use `--fill` to try an expression of your own. While a hole remains, the checker suspends each unfinished path at its marker. Filling a path can expose an error at a later join or caller. Only a complete draft goes through ordinary admission.
 
 If a procedure family expands one marker into several workers, the report shows each worker’s types and effects. It offers only completion text that fits every expansion because a fill edits the template once.
 

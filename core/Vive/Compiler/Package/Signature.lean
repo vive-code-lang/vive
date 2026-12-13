@@ -59,13 +59,13 @@ def frameInfos (r : SignatureRequest) (modules : List Interface) : Result (List 
   let scope := Surface.Package.signatureScope r.identity modules
   let entries := r.selected modules
   let sources := Std.HashMap.ofList (entries.map fun (e,_) => (e.source.origin,e.source))
-  let types := sources.map fun _ m => Surface.Package.frameTypeNames scope m
+  let types := sources.map fun _ m => Surface.Package.frameTypeNames scope (some m)
   entries.mapM fun (e,line,p) => display types[e.source.origin]! e line p
 
 def forms (r : SignatureRequest) (modules : List Interface) : Result (List Surface.Driver.TemplateInfo) := do
   let defs := Std.HashMap.ofList (← readTemplates r.templates)
   let scope := Surface.Package.signatureScope r.identity modules
-  let types := scope.modules.map fun _ m => Thunk.mk fun _ => Surface.Package.frameTypeNames scope m
+  let types := scope.modules.map fun _ m => Thunk.mk fun _ => Surface.Package.frameTypeNames scope (some m)
   return (Surface.Package.exportedNames r.identity modules (·.exports.templates)).filterMap fun e => do
     let family ← defs[e.symbol]?
     guard (family.exported && !family.assembly)

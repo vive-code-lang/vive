@@ -10,24 +10,29 @@ open Identifier (short)
 
 /-- Resolve source spellings against the same imports and implementations as
     ordinary navigation. An unrelated private helper is never a candidate. -/
-private def spellings (p : Edits.Program) (doc : Document) (idx? : Option Index) : Result (Std.HashMap (String × Nat × String) String) := do
+private def spellings (p : Edits.Program) (doc : Document) (idx? : Option Index) :
+    Result (Std.HashMap (String × Nat × String) String × Surface.Frame.TypeNames) := do
   let choose := fun n (previous : Option String) => some (previous.elim n (Surface.Driver.preferredSpelling n))
   let mut names := {}
+  let mut types := {}
   if let .file _ files := p.admission then
     let scope ← files.callScope doc.path
+    types := Surface.Driver.fileTypeNames files scope
     for (n,c) in scope.toList do
       if let some path := c.modulePath then
         names := names.alter (path,c.origin.number,short n) (choose n)
   if let some idx := idx? then
+    types := idx.typeNames
     for (n,sym) in idx.globals do
       if (idx.calls.missingImport? n).isSome then continue
       let some location := sym.location | continue
       let some path := System.Uri.fileUriToPath? location.uri | continue
       names := names.alter (path.toString,location.range.start.line+1,short n) (choose n)
-  return names
+  return (names,types)
 
-private def bindings (p : Edits.Program) (doc : Document) (idx? : Option Index) : Result (Std.HashMap String Peer × Std.HashMap String Source.Declaration) := do
-  let names ← spellings p doc idx?
+private def bindings (p : Edits.Program) (doc : Document) (idx? : Option Index) :
+    Result (Std.HashMap String Peer × Std.HashMap String Source.Declaration × Surface.Frame.TypeNames) := do
+  let (names,types) ← spellings p doc idx?
   let declarations := p.declarations
   let mut peers := {}
   let mut local_ := {}
@@ -45,7 +50,7 @@ private def bindings (p : Edits.Program) (doc : Document) (idx? : Option Index) 
     let spelling? := if same || empty then some name else names[(physical,line,name)]?
     let some spelling := spelling? | continue
     peers := peers.insert q.decl.name ⟨spelling,q,c,empty⟩
-  return (peers,local_)
+  return (peers,local_,types)
 
 private def constraints (ctx : Context) (q : CheckedProc) :=
   (ctx.program.requirements.getD q.decl.name []).map (Declarations.requirement false)
@@ -66,7 +71,7 @@ private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
     (cursor? : Option Hole) : Result (Array Reply) := do
   let p := input.checked
   let idx? := input.project?.bind (·.index? doc)
-  let (peers,decls) ← bindings input doc idx?
+  let (peers,decls,types) ← bindings input doc idx?
   let marks := Analysis.toMapArray holes fun h => (h.marker,h)
   let effects ← Effects.ofChecked p
   let requirements := Requirements.Context.ofProgram p effects.faults (some effects.workers)
@@ -97,7 +102,7 @@ private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
     if dependent.contains name || target.worker.decl.capabilities.used then none else some target
   let ctx : Context := ⟨input,effects,requirements,Requirements.indexCalls generic,
     p.declarations,eligible.mergeSort (·.spelling < ·.spelling),
-    Std.HashSet.ofList (doc.rows.flatten.toList.map (·.text))⟩
+    Std.HashSet.ofList (doc.rows.flatten.toList.map (·.text)),types⟩
   let mut reports : Std.HashMap String (Array Reply) := {}
   for (q,decl,sites) in points do
     let states ← Compiler.Inspect.sites p q effects (sites.map Prod.fst)

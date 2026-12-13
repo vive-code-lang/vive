@@ -74,7 +74,7 @@ theorem frame_rows (done : r.frameInfos ms = .ok infos) :
     ∃ types, ∀ i, i ∈ infos ↔ Produced r ms types i := by
   let entries := r.selected ms
   let sources := Std.HashMap.ofList (entries.map fun (e,_) => (e.source.origin,e.source))
-  let types := sources.map fun _ m => frameTypeNames (signatureScope r.identity ms) m
+  let types := sources.map fun _ m => frameTypeNames (signatureScope r.identity ms) (some m)
   change entries.mapM (fun (e,line,p) => SignatureRequest.display types[e.source.origin]! e line p) = .ok infos at done
   refine ⟨types,fun i => ?_⟩
   rw [Core.Result.mapM_mem_iff done]

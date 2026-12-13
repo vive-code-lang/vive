@@ -23,6 +23,7 @@ structure Context where
   src : Core.Program
   peers : List Peer
   names : Std.HashSet String
+  types : Surface.Frame.TypeNames
 
 /-- Both clients need the checked text. Only a full hole report needs
     the callee's bindings, effects and residual requirements. -/
@@ -273,7 +274,10 @@ def frameReply (ctx : Context) (q : CheckedProc) (decl : Source.Declaration)
     let expected := dests.map fun i =>
       let s := body.slots[i]!
       let name := if let .assign n _ := kind then n else s.name
-      Json.mkObj [("name",toJson name),("type",toJson s.ty.spelling),("origins",toJson s.roots)]
+      let bounds := match s.ty with
+        | .integer (.interval _ lo hi) => [("bounds",toJson (JsonOutput.encode (lo,hi)))]
+        | _ => []
+      Json.mkObj ([("name",toJson name),("type",toJson (ctx.types.resolve s.ty.spelling)),("origins",toJson s.roots)] ++ bounds)
     let places := labels.toList.map (fun (slot,name) => (name,toJson slot)) ++
       aliases.map (fun (name,slot) => (name,toJson slot))
     [("expected",toJson expected),("places",Json.mkObj places),

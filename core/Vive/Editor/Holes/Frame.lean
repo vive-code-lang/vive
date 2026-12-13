@@ -115,7 +115,7 @@ private def Frame.accept (f : Frame) (dst : Nat)
       only := some (key,value)
   only
 
-/-- Packing consumes every field. Stage scalar reads in fresh slots so
+/-- Packing consumes every field. Stage reads in fresh slots so
     only explicit moves consume the original inputs. -/
 private def Frame.construct? (f : Frame) (dst : Nat)
     (tag : Option (String × Nat)) (fields : List Field) : Option String := do
@@ -126,16 +126,17 @@ private def Frame.construct? (f : Frame) (dst : Nat)
   let mut forward := 0
   for field in fields do
     let label := Identifier.short field.name
-    let (name,i) ← select label f.available fun i => do
+    let (name,i,copy) ← select label f.available fun i => do
       let slot := f.slots[i]!
-      if field.ty.isScalar then
-        guard (slot.ty.referent == field.ty)
-      else
-        guard (slot.ty == field.ty && !slot.ty.isBorrowed && i != dst && !operands.contains i &&
-          !f.worker.decl.requiredReadOnly.contains i)
-      return i
+      guard (slot.ty.referent == field.ty)
+      if field.ty.isScalar then return (i,true)
+      if f.worker.decl.requiredReadOnly.contains i then
+        guard (Ty.useParams f.src.records .duplicate field.ty == some [])
+        return (i,true)
+      guard (!slot.ty.isBorrowed && i != dst && !operands.contains i)
+      return (i,false)
     let slot := f.slots[i]!
-    if field.ty.isScalar then
+    if copy then
       let k := f.slots.size + copies.size
       let copy : Slot := {name := s!"#copy{k}", ty := field.ty}
       copies := copies.push copy
@@ -239,8 +240,11 @@ def Frame.simple (f : Frame) : Array String := Id.run do
     if i == dst && f.exits.isSome then options := options.push (n,none)
     else if projects && target.ty.referent == s.ty.referent then
       options := options.push (project n i {indirect := s.ty matches .ref _})
-    else if s.ty == target.ty && !s.ty.isBorrowed && !f.worker.decl.requiredReadOnly.contains i then
-      options := options.push ("move " ++ n,some (.move i dst))
+    else if s.ty == target.ty && !s.ty.isBorrowed then
+      if Ty.useParams f.src.records .duplicate target.ty == some [] then
+        options := options.push (n,some (Op.readPlace dst i target.ty {}))
+      if i != dst && !f.worker.decl.requiredReadOnly.contains i then
+        options := options.push ("move " ++ n,some (.move i dst))
     if target.ty == .word then
       for property in properties.names s.ty do
         if let .ok op := Check.resolveReferenceOp f.src operands.get ["read.place",target.name,s.name,property] then

@@ -21,16 +21,16 @@ def exportedNames (identity : String) (modules : List Interface)
 
 /-- Prefer the module’s own public aliases. Break ties by spelling so that
     importing the same type through two paths cannot make the display unstable. -/
-def frameTypeNames (scope : Scope) (here : Interface) : Frame.TypeNames := Id.run do
+def frameTypeNames (scope : Scope) (here? : Option Interface := none) : Frame.TypeNames := Id.run do
   let add := fun (types : Frame.TypeBindings) (qualifier : String) (m : Interface) =>
     m.nominals.fold (init := types) fun acc name symbol =>
       let label := qualifier ++ name
       acc.insert symbol ((acc[symbol]?).elim label (Driver.preferredSpelling label))
-  let own := add {} "" here
+  let own := here?.elim {} (add {} "")
   let mut others : Frame.TypeBindings := {}
   for (_,m) in scope.modules do
-    if m.origin == here.origin then continue
-    let qualifier := if m.package == here.package && !m.name.isEmpty then m.name else m.qualifiedName
+    if here?.any (·.origin == m.origin) then continue
+    let qualifier := if here?.any (·.package == m.package) && !m.name.isEmpty then m.name else m.qualifiedName
     others := add others (qualifier ++ ".") m
   return {bindings := others.insertMany own}
 
