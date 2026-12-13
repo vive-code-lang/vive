@@ -1458,6 +1458,8 @@ pub fn norm(a b:word):word
 
 **Pass incoming views** to `parallel`. For local windows call `both(src[..cut], src[cut..])?`, then launch inside `fn both(a b:bytes)`. Repeat incoming immutable `bytes` freely. Scalar reads and `val` aggregates with `copy forget` get separate snapshots. Give edits and transfers disjoint storage. Opaque and sealed types need compatible fields and `mobile` for transfer or `derive share` for sharing. Check provider thread safety. Cancellation cannot undo writes.
 
+A `scope` starts with `h := spawn square(n)?`. Consume each result once with `await h` after all workers join.
+
 ## 13. Write braced value functions
 
 Start with **`module name;`**, then imports. Export with `pub f(a b:N) -> N`, **without `fn`**. Separate groups and call arguments with commas. Use `=> expr;` for one return, `= target;` for a provider. Helper calls omit `?`.

@@ -5,6 +5,7 @@ import Vive.Surface.Frame.Open
 import Vive.Surface.Frame.Operations
 import Vive.Surface.Frame.Statements.Bindings
 import Vive.Surface.Frame.Statements.Match
+import Vive.Surface.Frame.Statements.Tasks
 
 /-! Elaborate procedure bodies. A lexical block joins structured control,
     typed place bindings, calls, match arms and refusal handlers. -/
@@ -266,6 +267,8 @@ mutual
       readMatch t (contents true) block
     else if logical.isSome && t.text == "case" && next != "(" then
       readCase t block
+    else if logical.isSome && t.text == "await" && placeName next then Tasks.await t
+    else if logical.isSome && t.text == "scope" && next == "{" then Tasks.scope t statement block
     else if logical.isSome && t.text == "retry" then retryBlock t block
     else if logical.isSome && t.text == "with" then withBlock contents block
     else if logical.isSome && ["(","<","."].contains next && (← procedureStatement?) then pure ()

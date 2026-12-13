@@ -66,13 +66,14 @@ structure ObservedFrame extends Observed where
 /-- The kind determines how a generated worker is found in its lexical
     parent. All resident edits, including packed writes, are exchanges. -/
 inductive WorkerKind where
-  | closure | ambient | exchange
+  | closure | ambient | exchange | task
   deriving BEq, Hashable
 
 def WorkerKind.label : WorkerKind → String
   | .closure => "closure"
   | .ambient => "ambient"
   | .exchange => "exchange"
+  | .task => "task"
 
 def editorKey (row : String) (fields : List (List String)) (packed : Option String) : String :=
   let key := "_".intercalate ((row :: fields.map (".".intercalate ·)).map Identifier.component)
@@ -95,7 +96,14 @@ structure WorkerName where
 
 abbrev WorkerNames := Std.HashMap (WorkerKind × String) WorkerName
 
+/-- Joined results are ordinary places. An independent empty, non-forgettable
+    product records the obligation to observe them along every ordinary path. -/
+structure Observation where
+  ticket : String
+  results : List String
+
 structure State where
+  observations : Std.HashMap String Observation := {}
   observed : Option ObservedFrame := none
   procedure : String := ""
   ambientArithmetic : Bool := false

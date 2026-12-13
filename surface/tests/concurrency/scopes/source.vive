@@ -1,25 +1,27 @@
-// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-module scoped_results;
-domain Number = 0..9999;
-domain Digit = 0..9;
-domain Failure = 0..0;
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+variant Digit = Present value:word | Missing code:word derive copy forget
+fn digit(n:word):word
+  guard n < 10
+  return n
 
-digit(n:Number)->Number { return Number(Digit(n)); }
-optional(n:Number)->Result[Number,Failure] {
-    if n == 0 { return Err(0); }
-    return Ok(digit(n));
-}
+fn optional(n:word):Digit
+  if n == 0
+    return Missing(0)
+  return Present(digit(n)?)
 
-pub run(a:Number,b:Number,c:Number,d:Number)->Result[Number,Failure] !{spawn} {
-    scope digits {
-        units := (spawn digits { return digit(a); })?;
-        tens := (spawn digits { return optional(b); })?;
-        hundreds := (spawn digits { return digit(c); })?;
-        thousands := digit(d);
-        upper := (await hundreds)*100 + thousands*1000;
-        match await tens {
-            Ok(n) => { return Ok(upper + n*10 + (await units)); }
-            Err(e) => { unused := await units; return Err(e); }
-        }
-    }
-}
+pub fn run(a b c d:word) -> tag value:word
+  scope
+    units := spawn digit(a)?
+    tens := spawn optional(b)?
+    hundreds := spawn digit(c)?
+    thousands := foreground digit(d)?
+    h := await hundreds
+    match await tens
+      Present(n) =>
+        u := await units
+        return 0, thousands * 1000 + h * 100 + n * 10 + u
+      Missing(e) =>
+        await units
+        return 1,e
+  else
+    return 1,0
