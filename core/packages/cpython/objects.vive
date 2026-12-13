@@ -227,16 +227,16 @@ pub fn py_next(iterator): PyRef
 # A vacant step marks exhaustion. A raised exception refuses instead.
 pub fragment PyIter syntax item source:word local it
   using {it} := py_iter(source)?
-    while 1
+    while true
       expand Hold item py_next({it}.handle)?
-      if !item then break
+      if item == 0 then break
       ..body
 
 # Keep the key set stable. Python may replace values during the body.
 pub fragment PyEntries syntax key syntax value dict:word local held pos after k v
   using {held} := py_retain(dict)?
-    {pos} = 0
-    while try py_dict_next({held}.handle {pos}, {after} {k} {v})
+    {pos} := 0
+    while try invoke py_dict_next({held}.handle {pos}, {after} {k} {v})
       {pos} = {after}
       expand Hold key py_retain({k})?
       expand Hold value py_retain({v})?
@@ -393,16 +393,16 @@ pub family PyFieldNames Fields create lookup
   pub fn create():PyRef
     using names := py_begin(Fields.len 1)?
     static for field in Fields
-      names.put(py_text(nameof(Fields Fields::field))?)?
+      names.put(py_text(nameof(Fields Fields::{field}))?)?
     return names.finish()?
 
   fn {lookup}_index(tag:word):word
     static for index, field in Fields
-      if tag == Fields::field return index
+      if tag == Fields::{field} return index
     fail
 
   pub fn lookup(names tag:word):PyRef
-    index = {lookup}_index(tag)?
+    index := {lookup}_index(tag)?
     return py_tuple_item(names index)?
 
 extern c noescape fn column keys index -> raw = PyTuple_GetItem(PyObject*) nonnull

@@ -11,21 +11,27 @@ without NumPy.
 ```toml
 [dependencies]
 numpy = { sdk = true }
+cpython = { sdk = true }
 
 [native]
 trust = ["numpy@1/numpy.vive", "cpython@1/objects.vive"]
 headers = { "numpy@1/numpy.vive" = "packages/numpy/numpy.h", "cpython@1/objects.vive" = "packages/cpython/objects.h" }
 ```
 
+The callback example selects `py_call` directly, so its manifest also lists
+`cpython` as a dependency.
+
 ## Keep an array through a callback
 
 ```vive
-places: word
+import numpy (numpy_exact)
+import cpython (py_call)
 
-fn inspect value callback -> count writable
+pub fn inspect(value callback:word) -> count writable:word
   using array := numpy_exact<u32>(value)?
   reply := py_call(callback array.owner.handle)?
   drop reply
+  let address:word
   address count writable = array.layout()?
 ```
 
@@ -65,11 +71,12 @@ A trusted Surface provider can return a one-dimensional view. Add
 `"packages/numpy/numpy.h"` in `native.headers`.
 
 ```vive
-places: word
-fn share source =>
+import numpy (numpy_detach, numpy_exact, numpy_view)
+
+pub fn share(source:word):word
   using array := numpy_exact<u32>(source)?
-  address count writable = array.layout()?
-  numpy_detach(numpy_view<u32>(address count array.owner.handle 1)?)?
+  address count writable := array.layout()?
+  return numpy_detach(numpy_view<u32>(address count array.owner.handle 1)?)?
 ```
 
 `numpy_view<T>(address count base readonly)?` returns a `PyNDArray<T>`

@@ -23,6 +23,7 @@ version = "1"
 sources = ["arrays.vive"]
 [dependencies]
 numpy = { sdk = true }
+cpython = { sdk = true }
 [native]
 signatures = "arrays_api"
 trust = ["numpy@1/numpy.vive", "numpy@1/views.vive", "cpython@1/objects.vive"]
@@ -34,26 +35,28 @@ trust = ["numpy@1/numpy.vive", "numpy@1/views.vive", "cpython@1/objects.vive"]
 procedures = "inspect convert empty strided share"
 ''')
     (work / "arrays.vive").write_text('''
+import cpython (py_call)
+import numpy (numpy_convert, numpy_detach, numpy_empty, numpy_exact, numpy_view)
 places: word
-fn inspect value callback -> address count writable
+pub fn inspect value callback -> address count writable
   using array := numpy_exact<u32>(value)?
   reply := py_call(callback array.owner.handle)?
   drop reply
   address count writable = array.layout()?
 
-fn share source =>
+pub fn share(source):word
   using array := numpy_exact<u32>(source)?
-  address count writable = array.layout()?
-  numpy_detach(numpy_view<u32>(address count array.owner.handle 1)?)?
+  address count writable := array.layout()?
+  return numpy_detach(numpy_view<u32>(address count array.owner.handle 1)?)?
 
-fn strided value -> rank base address count dense
+pub fn strided value -> rank base address count dense
   using array := numpy_convert<u32>(value, contiguous: 0)?
-  n = array.ndim()?
+  n := array.ndim()?
   base address count dense = array.backing()?
   rank = n
 
-fn empty count => numpy_detach(numpy_empty<u32>(count)?)?
-fn convert value => numpy_detach(numpy_convert<f32>(value, force: 1)?)?
+pub fn empty count => numpy_detach(numpy_empty<u32>(count)?)?
+pub fn convert value => numpy_detach(numpy_convert<f32>(value, force: 1)?)?
 ''')
     (work / "view.c").write_text('''
 #include "packages/numpy/numpy.h"

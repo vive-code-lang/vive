@@ -72,21 +72,21 @@ pub fn PyKeywords_bind(edit keys:PyKeywords, kw duplicate, name:bytes):PyRef
 
 # Finish matching before the caller converts any of the bound values.
 pub fragment PyArguments args kw syntax Names syntax required=Names.len syntax positional=Names.len syntax unnamed=0 syntax slot=field local n keys {pin}
-  n = py_args_count(args)?
-  guard n <= positional && (kw || n >= required)
+  n := py_args_count(args)?
+  guard n <= positional && (kw != 0 || n >= required)
   using keys := py_keywords(kw)?
   static expand i, field in Names
-    let {pin}{i}:PyRef = if i >= unnamed && keys.remaining then keys.bind(kw, i < n, nameof(Names Names::field))? else py_adopt()?
+    {pin}{i}:PyRef := if i >= unnamed && keys.remaining != 0 then keys.bind(kw, i < n, nameof(Names Names::{field}))? else py_adopt()?
     using {pin}{i}
     slot := if i < n then py_args_item(args i)? else {pin}{i}.handle
-    guard slot || i >= required
-  guard !keys.remaining
+    guard slot != 0 || i >= required
+  guard keys.remaining == 0
 
 # The target signature selects each conversion independently.
 pub family PyFunction entry target Names
-  pub fn entry module args kw
+  pub fn entry(module args kw:word):word
     on fail py_signature_error()?
     expand PyArguments args kw Names Names.len Names.len 0 value{i}
     on fail fail
     result := target(static for i, name in Names => py_read(value{i})?)?
-    py_detach(py_box(result)?)?
+    return py_detach(py_box(result)?)?
