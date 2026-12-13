@@ -93,7 +93,7 @@ def check_reference(source, provider, peer, policy, malformed, rows):
 def replay(work, draft=None):
     source, provider, peer = stage(work, draft)
     physical = provider.read_text()
-    for policy, cases in scopes.corpus()[0].items():
+    for policy, cases in scopes.histories().items():
         groups = defaultdict(list)
         for case in cases:
             groups[case.get('provider_variant') == scopes.BAD].append(case)

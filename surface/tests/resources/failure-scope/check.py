@@ -29,7 +29,8 @@ ADMISSION_SCOPE = ('Three additional frozen source neighbors, with actual native
     'Normal syntax remains closed; no imported-marker, native-refinement or whole-agent claim.')
 
 
-def corpus():
+def histories():
+    """Literal owner and finalizer observations, independent of the draft syntax."""
     original = json.loads((BASE / 'cases.json').read_text())['cases']
     indexed = {case['id']: case for case in original}
     keep = []
@@ -38,9 +39,13 @@ def corpus():
         case['expected'].update(kind=row['kind'], payload=row['payload'])
         keep.append(case)
     malformed = json.loads((HERE / 'finalizer-error-cases.json').read_text())['cases']
-    policies = {policy: deepcopy(original if policy == 'replace' else keep) +
-                [deepcopy(case) for case in malformed if case['policy'] == policy]
-                for policy in ('replace', 'keep')}
+    return {policy: (original if policy == 'replace' else keep) +
+                    [case for case in malformed if case['policy'] == policy]
+            for policy in ('replace', 'keep')}
+
+
+def corpus():
+    policies = histories()
     forms = {}
     template = (HERE / 'client.vive.in').read_text()
     neighbors = json.loads((HERE / 'source-neighbors.json').read_text())['cases']

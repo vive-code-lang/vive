@@ -1,50 +1,44 @@
-"""Failure-scope admission requires a checked provider; historical oracles remain fixed."""
-import json
+"""Check both exits of provider operations before accepting an owning client."""
+from importlib import import_module
 from pathlib import Path
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, load
+from surface.tools.native_frontend import Diagnostic, request
 
-HERE = Path(__file__).resolve().parents[1] / 'resources/failure-scope'
+replay = import_module("surface.tests.resources.failure-scope.modules.check")
 
 
 class FailureScopeGate(unittest.TestCase):
-    def test_malformed_finalizer_matrix_is_distinct_from_invalid_success(self):
-        corpus = json.loads((HERE / 'finalizer-error-cases.json').read_text())
-        self.assertEqual(len(corpus['cases']), 8)
-        keys = {(c['policy'], c['input'][4], c['input'][7]) for c in corpus['cases']}
-        self.assertEqual(keys, {(p,f,m) for p in ('keep','replace') for f in (1,3) for m in (1,3)})
-        for case in corpus['cases']:
-            self.assertEqual(case['provider_variant'], 'second-finalizer-error-5')
-            self.assertEqual((case['expected']['kind'], case['expected']['payload']), ('trap', None))
-            self.assertEqual(case['expected']['allocation_and_io'], [2,2,8,16,3,3,231,2,2])
-            self.assertEqual(case['expected']['events'][-2], 'release:2:11:refused')
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.source, self.provider, _ = replay.stage(Path(directory.name))
 
-    def test_explicit_failure_returns_have_both_policy_controls(self):
-        cases = json.loads((HERE / 'source-neighbors.json').read_text())['cases']
-        variants = {c['id']: c for c in cases if c['id'].startswith('explicit-return-')}
-        self.assertEqual(set(variants), {'explicit-return-keep', 'explicit-return-replace'})
-        for case in variants.values():
-            self.assertEqual(case['experimental'], 'admit')
-            self.assertTrue(any('return Err(e);' in new for _,new in case['edits']))
+    def test_missing_provider_cannot_supply_authority(self):
+        self.provider.unlink()
+        with self.assertRaises(Diagnostic) as error:
+            request("check", path=self.source)
+        self.assertEqual(error.exception.code, "S_IMPORT")
 
-    def test_marker_cannot_admit_without_checked_provider(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            path = Path(temporary) / 'candidate.vive'
-            path.write_text((HERE / 'client.vive.in').read_text())
-            with self.assertRaises(Diagnostic) as caught:
-                load(path)
-            self.assertEqual(caught.exception.code, 'S_LIBRARY')
+    def test_a_valid_provider_can_return_custody_on_refusal(self):
+        source = self.provider.read_text()
+        start, end = source.index("pub proc take_choice"), source.index("pub proc close_choice")
+        retains = """pub proc take_choice in owner:HeldChoice value?:word code?:word ok value err owner code
+  set code 2
+  return err
+end
+"""
+        self.provider.write_text(source[:start] + retains + source[end:])
+        request("check", path=self.provider)
+        # The caller assumed that take_choice consumed its input on both exits.
+        with self.assertRaisesRegex(Diagnostic, "'second' must be vacant"):
+            request("check", path=self.source)
 
-    def test_keep_expectations_name_real_histories_and_preserve_zero_error(self):
-        baseline = json.loads((HERE.parent / 'stored-choice/lossless/cases.json').read_text())
-        cases = {case['id']: case for case in baseline['cases']}
-        keep = json.loads((HERE / 'keep-cases.json').read_text())
-        self.assertEqual(len(keep['cases']), 10)
-        self.assertEqual(len({case['baseline_id'] for case in keep['cases']}), 10)
-        for case in keep['cases']:
-            self.assertIn(case['baseline_id'], cases)
-        zero = next(c for c in keep['cases'] if c['baseline_id'] == 'zero-primary-cleanup-refuses')
-        self.assertEqual((zero['kind'], zero['payload']), ('err', 0))
-        self.assertEqual(cases[zero['baseline_id']]['expected']['payload'], 3)
+    def test_early_success_must_settle_the_older_owner(self):
+        policy = self.source.with_name("policy.vive")
+        transfer = "          if try invoke p.take_choice(first"
+        policy.write_text(policy.read_text().replace(transfer, "          if x > 0 return Ok(17)\n" + transfer))
+        for operation in ("check", "emit-core-export"):
+            with self.subTest(operation=operation), self.assertRaisesRegex(Diagnostic, "'first' must be vacant"):
+                request(operation, path=self.source, entry="replace")

@@ -8,12 +8,18 @@ of range, the invocation refuses and `?` propagates the refusal.
 ```sh
 ./vive run surface/tests/resources/failure-scope/keep.vive --entry run --inputs 8
 python3 -m unittest surface.tests.component.test_failure_scope_loader
+python3 -m unittest surface.tests.component.test_failure_scope_gate surface.tests.component.test_failure_scope_experiment
 ```
 
 Input 8 returns a stored `Err(3)`. Input 10 refuses. To replace the earlier
 error instead, match the stored result and map the `Cleanup` payload into
 `Code`. The [two-owner example](modules/README.md) shows where to install an
 `on fail` handler and when to stop it before transferring an owner.
+
+The last two tests check caller custody on both exits and replay the
+49 two-owner histories with a scalar that shadows the second owner.
+They compare Reference results and allocation attempts. The
+[module replay](modules/README.md) also checks native effects.
 
 ## Earlier checked failure-scope experiment
 
