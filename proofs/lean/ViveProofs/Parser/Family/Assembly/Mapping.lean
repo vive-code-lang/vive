@@ -39,7 +39,7 @@ theorem Mapping.authored (h : Mapping row o out ps) : Mapping row {o with caller
   ⟨h.fragment,h.source,h.output,h.column⟩
 
 theorem Rendered.mapping (h : Rendered file o row indent env pad out) :
-    ∃ segs, Plan file o.number row indent env pad segs ∧ Mapping row o out segs := by
+    ∃ segs, Plan file o row indent env pad segs ∧ Mapping row o out segs := by
   obtain ⟨segs,layout,rfl⟩ := h
   exact ⟨segs,layout,fold_fragment _ _,layout.source,(fold_text segs ⟨"",o⟩).symm,fold_column segs o⟩
 

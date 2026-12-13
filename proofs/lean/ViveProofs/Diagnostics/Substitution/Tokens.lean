@@ -37,14 +37,14 @@ def label : Chars → Bool
     if c == ':' then !(cs.head? == some ':') && !(cs.head? == some '=')
     else if c.isWhitespace then label cs else false
 
-def token (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) : Segment :=
+def token (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (locals : Option Vive.Surface.Frame.LocalRow) : Segment :=
   let name := cs.takeWhile identifier
   if c == '#' || (c == '/' && cs.head? == some '/') then ⟨c::cs,none⟩
   else if c == '"' || c == '`' then ⟨c::quoted c cs,none⟩
   else if c.isAlpha || c == '_' then
     let key := String.mk (c::name)
     if (key == "b" || key == "be") && (cs.dropWhile identifier).head? == some '"' then ⟨c::name,none⟩
-    else ⟨c::name,q.binding? env key (fun _ => label (cs.dropWhile identifier))⟩
+    else ⟨c::name,q.binding? env key (fun _ => label (cs.dropWhile identifier)) locals (width (c::cs))⟩
   else if c == '{' then
     if (cs.dropWhile identifier).head? == some '}' then
       match interpolation env (String.mk name) (q == .attached) with
@@ -57,7 +57,7 @@ private theorem quoted_prefix (q : Char) (cs : Chars) : quoted q cs <+: cs := by
   fun_induction quoted <;> rw [quoted.eq_def] <;> simp_all
 
 theorem consumes (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) :
-    (token q env c cs).original ≠ [] ∧ (token q env c cs).original <+: (c::cs) := by
+    (token q env c cs locals).original ≠ [] ∧ (token q env c cs locals).original <+: (c::cs) := by
   have word : cs.takeWhile identifier <+: cs := ⟨_,List.takeWhile_append_dropWhile ..⟩
   have close (h : (cs.dropWhile identifier).head? = some '}') : cs.takeWhile identifier ++ ['}'] <+: cs := by
     obtain ⟨rest,eq⟩ := List.head?_eq_some_iff.mp h
@@ -81,8 +81,8 @@ inductive Replaced (env : Bindings) : Chars → String → Prop
   | braced (key : String) (hit : interpolation env key embedded = some v) :
       Replaced env ('{'::key.data ++ ['}']) v
 
-theorem symbol (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (matched : (token q env c cs).value? = some v) :
-    Replaced env (token q env c cs).original v := by
+theorem symbol (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (matched : (token q env c cs locals).value? = some v) :
+    Replaced env (token q env c cs locals).original v := by
   simp only [token] at *
   repeat' first | split | simp_all only [ite_true,ite_false,Bool.false_eq_true,reduceCtorEq,Option.some.injEq]
   · exact .bare _ (Option.filter_eq_some.mp matched).1
@@ -158,7 +158,7 @@ def Segment.atByte (t : Segment) (i : Nat) : Step :=
 /-- The actual UTF-8 scanner consumes precisely the model token and
     returns its character width and optional binding. -/
 theorem step_eq (q : Qualifier) (env : Bindings) (input : Suffix s i (c::cs)) :
-    step s env ⟨i⟩ q = (token q env c cs).atByte i := by
+    step s env ⟨i⟩ q locals = (token q env c cs locals).atByte i := by
   let j := i + c.utf8Size
   let name := cs.takeWhile identifier
   let more := cs.dropWhile identifier
@@ -171,7 +171,8 @@ theorem step_eq (q : Qualifier) (env : Bindings) (input : Suffix s i (c::cs)) :
   have full : s.extract ⟨i⟩ ⟨j + width name⟩ = String.mk (c::name) := by
     simpa [j,Nat.add_assoc] using withC.extract
   have close := isChar part.advance '}' (by decide)
-  simp only [step,token,input.char,next,isChar tail '/' (by decide),endName,part.extract,full,close,
+  have remaining : s.utf8ByteSize - i = width (c::cs) := by have := input.size; omega
+  simp only [step,token,remaining,input.char,next,isChar tail '/' (by decide),endName,part.extract,full,close,
     isChar part.advance '"' (by decide),label_eq part.advance]
   split
   · simp [Segment.atByte,String.endPos,input.size]

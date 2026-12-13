@@ -573,7 +573,7 @@ record Current cost:word derive copy forget
   text := ::Busy.label
   extra := 0
   static for item in [Busy]
-    extra += Mode::item.cost
+    extra += Mode::{item}.cost
   return Mode::Idle.cost + Price::Idle.cost + Idle.cost, rate.bits, text.len + ::Hold.cost + extra
 """
         fn = self.export(source, [WORD])
@@ -644,7 +644,7 @@ pub fn caller(input) -> ordinal selected both
   row := Row(input)
   bits := ::mask.mask | Attr::Red.mask
   static for item in [Read]
-    bits |= Signal::item.mask
+    bits |= Signal::{item}.mask
   return Signal::mask, bits, Attr.mask[::Red] ^ row.mask
 """
         fn = self.export(source, [WORD])

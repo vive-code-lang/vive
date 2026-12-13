@@ -6,10 +6,6 @@ import Vive.Surface.Frame.Family.Integer
     its selector delimiters before reading a static or runtime expression. -/
 namespace Vive.Surface.Frame
 
-/-- A bare member of a fragment can also be the name of a static
-    binder. Its inaccessible identity alone may bind the member. -/
-def privateMember (t : Token) := t.role matches .member _
-
 namespace Selector
 
 /-- Keep identifier characters, the private prefix and a marked index
@@ -35,11 +31,10 @@ def selectorParts (t : Token) : List Token :=
     let words := Selector.words t.text
     let count := words.length
     words.mapIdx fun i text => {t with text, width := if i+1 == count then t.width else 0}
-  else if privateMember t then [{t with role := .ordinary}]
   else [t]
 
 private def selected (ts : Array Token) :=
-  ts.any fun t => privateMember t || Family.operandCell t.text
+  ts.any fun t => Family.operandCell t.text
 
 /-- An initializer or a condition contains no trailing source marker. -/
 def selectOperands (ts : Array Token) :=

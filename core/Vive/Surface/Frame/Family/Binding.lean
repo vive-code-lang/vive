@@ -38,11 +38,8 @@ def memberSite (ts : Array Token) (i : Nat) :=
     | _ => false
   after || (ts[i+1]?.any (·.text == ":") && !ts[i+2]?.any (·.text == ":"))
 
-/-- Bare member positions accept symbolic aliases. Explicit interpolation
-    also admits numeric bindings inside a generated spelling. -/
-def bindAt (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (name : String) :=
-  if memberSite ts i && !name.contains '{' then (memberBinding? env name).getD name
-  else bindName env name
+def LocalMark.token (m : LocalMark) (t : Token) :=
+  {t with text := privateSymbol t.text, role := m.label?.elim t.role .spelling}
 
 namespace RowBinding
 
@@ -136,15 +133,20 @@ def firstKey (t : Token) :=
   | .composed ((0,width) :: _) => "{" ++ t.text.take width ++ "}"
   | _ => t.text
 
-/-- A binder consumes its matching private member tag. -/
-@[inline] def token (env : Substitution.Bindings) (ts : Array Token) (removed i : Nat) (t : Token) :=
+/-- Raw expansion can already have replaced an explicit hole by the
+    name of a surrounding binder. Preserve that substitution across
+    the later statement expansion, even when the two names agree. -/
+def literal (sources : Array RowOrigin) (ts : Array Token) (i : Nat) (t : Token) :=
+  memberSite ts i && !t.text.contains '{' && match t.role with
+  | .spelling _ => true
+  | .composed _ => false
+  | _ => !privateName t.text && !sources[t.sourceLine-1]?.any fun row =>
+    Replacement.supplied row.changes (t.sourceColumn-1)
+
+@[inline] def token (env : Substitution.Bindings) (removed : Nat) (t : Token) :=
   match t.role with
   | .composed parts => {composed env t parts with column := t.column-removed}
-  | .member key =>
-    match memberBinding? env key with
-    | none => translate t removed t.text
-    | some text => {t with column := t.column-removed,text,role := .ordinary}
-  | _ => translate t removed (bindAt env ts i t.text)
+  | _ => translate t removed (bindName env t.text)
 
 /-- The first part of a name supplies its scope. In `{provider}_read`
     that is the selected cell, in `read_{kind}` it is the template. -/
@@ -163,18 +165,20 @@ def locate (sites : RowSites) (env : Substitution.Bindings) (key : String) (t : 
 
 /-- Bind in source order without saving an environment for each token. -/
 def walk (ts : Array Token) (outer : Substitution.Bindings) (removed i : Nat)
-    (stack : List Scope) (out : Array Token) (sites : RowSites := {}) : Array Token :=
+    (stack : List Scope) (out : Array Token) (sites : RowSites := {}) (sources : Array RowOrigin := #[]) : Array Token :=
   if h : i < ts.size then
     let t := ts[i]
     let next := step ts outer stack i t
-    let emitted := token next.1 ts removed i t
-    walk ts outer removed (i+1) next.2 (out.push (locate sites next.1 (firstKey t) emitted)) sites
+    let emitted := if literal sources ts i t then translate t removed t.text
+      else locate sites next.1 (firstKey t) (token next.1 removed t)
+    walk ts outer removed (i+1) next.2 (out.push emitted) sites sources
   else out
 termination_by ts.size-i
 
 end RowBinding
 
-def bindRow (names values : Array String) (removed : Nat) (template : Array Token) (sites : RowSites := {}) :=
-  RowBinding.walk template (Substitution.environment names values) removed 0 [] (Array.mkEmpty template.size) sites
+def bindRow (names values : Array String) (removed : Nat) (template : Array Token)
+    (sites : RowSites := {}) (sources : Array RowOrigin := #[]) :=
+  RowBinding.walk template (Substitution.environment names values) removed 0 [] (Array.mkEmpty template.size) sites sources
 
 end Vive.Surface.Frame

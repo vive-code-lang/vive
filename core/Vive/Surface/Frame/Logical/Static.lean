@@ -67,7 +67,7 @@ def scope (i : Nat) (active : List Level) := active.dropWhile (·.stop <= i)
 /-- A copy needs new identities only if it contains private bindings.
     Names in scope at the selector still belong to their enclosing invocation. -/
 def copyScope (tables : Family.Scope) (line : Nat) (ts : Array Token) : Option PrivateRoots :=
-  if ts.any (fun t => privateName t.text || privateMember t) then some (tables.privateRoots line)
+  if ts.any (fun t => privateName t.text) then some (tables.privateRoots line)
   else none
 
 /-- Registered symbols are prefix-free (see `privateIndexed_address`).
@@ -77,9 +77,7 @@ def copyName (outer : PrivateRoots) (stamp key : String) : String :=
   else Identifier.privatePrefix ++ stamp ++ key.drop Identifier.privatePrefix.length
 
 def copyToken (outer : PrivateRoots) (stamp : String) (t : Token) : Token :=
-  match t.role with
-  | .member key => {t with role := .member (copyName outer stamp key)}
-  | _ => {t with text := copyName outer stamp t.text}
+  {t with text := copyName outer stamp t.text}
 
 def copiedBody (outer : Option PrivateRoots) (line n : Nat) (body : Array Token) :=
   if n == 0 || outer.isNone then body
@@ -134,7 +132,7 @@ def walk (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat
       let outer := if splice then copyScope tables anchor.line source else none
       let template := rowTemplate source
       let rows ← selection.rows.zipIdx.foldlM (fun acc (row,n) => do
-        let bound := bindRow selection.names row (body.shift+removed) template (selection.origins n)
+        let bound := bindRow selection.names row (body.shift+removed) template (selection.origins n) tables.sites
         let nested ← expand tables path (bound.push tokens.back!)
         return enclose acc anchor splice nested outer n) out
       walk tables path tokens body.stop active rows

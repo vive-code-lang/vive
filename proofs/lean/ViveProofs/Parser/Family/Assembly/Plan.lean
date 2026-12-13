@@ -19,12 +19,12 @@ private theorem begin_ (h : indent ≤ (spaces row).length) :
     (opening row indent pad).foldl emit ⟨"",o⟩ = initial o row indent pad := by
   simp [opening,emit,initial,mark,Nat.min_eq_left h]
 
-inductive Plan (file : String) (line : Nat) (row : String) (indent : Nat) (env : Bindings) (pad : String) : List Segment → Prop
-  | regular (plain : PlainRow row) : Plan file line row indent env pad (plan row indent env pad)
-  | interpolated (payload : Payload row raw) (parts : Parts false file line env (column row) raw (.ok ps)) :
-      Plan file line row indent env pad (opening row indent pad ++ ps)
+inductive Plan (file : String) (origin : RowOrigin) (row : String) (indent : Nat) (env : Bindings) (pad : String) : List Segment → Prop
+  | regular (plain : PlainRow row) : Plan file origin row indent env pad (plan row indent env pad origin.fragment)
+  | interpolated (payload : Payload row raw) (parts : Parts false file origin.number env (column row) raw (.ok ps)) :
+      Plan file origin row indent env pad (opening row indent pad ++ ps)
 
-theorem Plan.source (h : Plan file line row indent env pad p) : p.flatMap Segment.original = row.toList := by
+theorem Plan.source (h : Plan file origin row indent env pad p) : p.flatMap Segment.original = row.toList := by
   cases h with
   | regular _ => exact Diagnostics.Substitution.originals ..
   | interpolated src parts =>
@@ -32,7 +32,7 @@ theorem Plan.source (h : Plan file line row indent env pad p) : p.flatMap Segmen
     simp [opening,←List.append_assoc]
 
 def Rendered (file : String) (origin : RowOrigin) (row : String) (indent : Nat) (env : Bindings) (pad : String) (out : ExpandedRow) :=
-  ∃ p, Plan file origin.number row indent env pad p ∧ out = p.foldl emit ⟨"",origin⟩
+  ∃ p, Plan file origin row indent env pad p ∧ out = p.foldl emit ⟨"",origin⟩
 
 theorem rendered_iff (aligned_ : Aligned row indent) :
     expandLine file origin row indent env pad = .ok out ↔ Rendered file origin row indent env pad out := by

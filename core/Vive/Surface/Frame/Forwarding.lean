@@ -35,7 +35,7 @@ def State.role? (s : State) (label : Token) : Option Token := do
   let some inputs := s.fragment? label.toSite | return label
   if s.workerInput inputs label.text then return label
   let (text,marks) ← inputs.find? label.text
-  return Logical.markedName {label with text,role:=.forwarded} marks false
+  return Logical.markedName {label with text,role:=.forwarded} marks
 
 /-- A result can acquire a fresh name. Required inputs need a visible place. -/
 def State.forwardRole (s : State) (site : Token) (key : String) (live : Bool) (place : Token → α) : Compile α := do

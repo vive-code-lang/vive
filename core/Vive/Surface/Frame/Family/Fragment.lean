@@ -76,7 +76,7 @@ def captured (site : ExpandedRow) (env : Inputs) (v : DeclarationFamily.Capture)
   let before := site.text.take v.start
   let pad := indentation {site with text := before}
   let removed := before.length - pad.length
-  let scope := site.origin.fragment.getD ⟨site.text,{}⟩
+  let scope := site.origin.fragment.getD {source:=site.text,keys:={}}
   let key := (scope.source.drop (site.origin.column (pad.length+1)-1)).take removed
   let keys := match v.supplied? with
     | none => scope.keys
@@ -259,10 +259,10 @@ def hidden (p : FamilyPass.Prepared) : Std.HashSet Nat := .ofList (tableMask p)
 
 namespace Body
 
-def read (path : String) (p : FamilyPass.Prepared) : Except String (Batch × Blocks) :=
+def read (path : String) (p : FamilyPass.Prepared) (statements := true) : Except String (Batch × Blocks) :=
   if p.rows.any invokes then
     let mask := hidden p
-    let rows := p.rows.mapIdx fun i r => (r, ({root := i+1} : Active))
+    let rows := p.rows.mapIdx fun i r => (r, ({root := i+1,statements} : Active))
     collect path p rows.toList mask.contains 1 ⟨p.expanded,#[]⟩ none
   else .ok (⟨p.expanded,p.rows⟩,none)
 
@@ -310,8 +310,8 @@ def render (rs : Array ExpandedRow) (order : Option (Array (Placement rs.size)))
 
 end Body
 
-def finish (path : String) (p : FamilyPass.Prepared) : Except String (Option Expansion) := do
-  let (out,tree) ← Body.read path p
+def finish (path : String) (p : FamilyPass.Prepared) (statements := true) : Except String (Option Expansion) := do
+  let (out,tree) ← Body.read path p statements
   if !out.expanded then return none
   let order ← Body.place path out.rows tree
   return some (Expansion.pack (Body.render out.rows order))

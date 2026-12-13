@@ -13,7 +13,7 @@ open Vive.Core.Result (bind_ok)
 def Selected (codes : Codes) (path : String) (row : ExpandedRow)
     (env : Substitution.Bindings) (f : Family) :=
   ∃ ts, lex path row.text row.origin.number = .ok ts ∧
-    Staged.Loop (Thunk.pure (.ok codes)) path (rowTemplate ts) env f
+    Staged.Loop (Thunk.pure (.ok codes)) path (rowTemplate ts) env f codes.fragmentSites
 
 theorem selected_iff : select codes path row env = .ok f ↔ Selected codes path row env f := by
   simp only [select,selectTokens,Selected,Layout.bind_result,Staged.loop_iff]
@@ -30,7 +30,7 @@ inductive Choice (codes : Codes) (path : String) (lines : Array String) (row : E
       (family : Selected codes path ⟨Block.source lines (row.origin.number-1) stop,{number:=row.origin.number-1+1}⟩ env f) :
       Choice codes path lines row env previous (some (stop, .rows f none))
   | staged (key : (keyword? row).any (["let", "if", "else"].contains ·))
-      (use_ : Staged.Request path row.text row.origin.number env (Thunk.pure (.ok codes)) previous d) :
+      (use_ : Staged.Request path row.text row.origin.number env (Thunk.pure (.ok codes)) previous d codes.fragmentSites) :
       Choice codes path lines row env previous (some (row.origin.number, d))
 
 private theorem choice (h : action codes path lines r env prev = .ok d) (live : r.origin.number-1 < lines.size) :

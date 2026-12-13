@@ -36,15 +36,15 @@ theorem selectionInput_iff : selectionInput env s = .ok (start,arg) ↔ Input en
 
 /-- A whole list has its own token stream. Inline selectors use the
     authored row after binding the selector, leaving the prefix intact. -/
-def Loop (books : BookSource) (path : String) (ts : Array Token) (env : Bindings) (f : Frame.Family) :=
+def Loop (books : BookSource) (path : String) (ts : Array Token) (env : Bindings) (f : Frame.Family) (sources : Array Frame.RowOrigin := #[]) :=
   ∃ b t codes start arg rows last selected, LoopHead true false {path,tokens:=ts} b t ∧
-    Supply books env (selectionTokens env ts t.pos)[t.pos]!.text (Frame.Family.Range.computed (selectionTokens env ts t.pos) t.pos) codes ∧
-    Input env {t with tokens:=selectionTokens env ts t.pos} start arg ∧
+    Supply books env (selectionTokens sources env ts t.pos)[t.pos]!.text (Frame.Family.Range.computed (selectionTokens sources env ts t.pos) t.pos) codes ∧
+    Input env {t with tokens:=selectionTokens sources env ts t.pos} start arg ∧
     let scope := some (Frame.Family.Scope.inRows codes env)
     HeaderRows scope b.tuple b.fields.size start rows last ∧ (token last).text = "<eof>" ∧
       Delivered scope b start last rows selected ∧ {selected with argument? := arg} = f
 
-theorem loop_iff : Frame.FamilyDirective.loop books path ts env = .ok f ↔ Loop books path ts env f := by
+theorem loop_iff : Frame.FamilyDirective.loop books path ts env sources = .ok f ↔ Loop books path ts env f sources := by
   unfold Frame.FamilyDirective.loop Loop
   simp only [Layout.bind_result,Prod.exists,selectionScope_iff,selectionInput_iff,end_check,delivered_iff]
   simp only [finish_iff,loopHead_iff,pure,Except.pure,Except.ok.injEq,exists_and_left]
@@ -54,26 +54,28 @@ theorem loop_iff : Frame.FamilyDirective.loop books path ts env = .ok f ↔ Loop
   · rintro ⟨b,t,head,codes,ok,start,arg,src,rows,u,tail,eof,sel,delivery,eq⟩
     exact ⟨b,t,head,_,⟨codes,ok,rfl⟩,start,arg,src,sel,_,⟨u,⟨rows,tail,delivery⟩,eof,rfl⟩,eq⟩
 
-def Starts (path : String) (ts : Array Token) (env : Bindings) (books : BookSource) (previous : Option Bool) (d : Frame.FamilyDirective.Action) : Prop :=
+def Starts (path : String) (ts : Array Token) (env : Bindings) (books : BookSource) (previous : Option Bool) (d : Frame.FamilyDirective.Action)
+    (sources : Array Frame.RowOrigin := #[]) : Prop :=
   let start : Cursor := {path,tokens:=ts,pos:=2}
   match Frame.FamilyDirective.operation ts 0 with
   | "let" =>
     ∃ key t text, Layout.Static.BindingPrefix path ts 0 key t ∧
-      Layout.Static.Initializer books path (operands env ts t.pos) ts[0]!.toSite text ∧
+      Layout.Static.Initializer books path (operands sources env ts t.pos) ts[0]!.toSite text ∧
       Action.binding key text = d
   | "if" =>
-    ∃ n, Layout.Static.NamedValue books path (operands env ts 2) ts[0]!.toSite n ∧
+    ∃ n, Layout.Static.NamedValue books path (operands sources env ts 2) ts[0]!.toSite n ∧
       n.boolean ∧ Action.rows (whenEnabled (n.number != 0)) (some (n.number != 0)) = d
   | "else" =>
     (token start).text = "<eof>" ∧ ∃ b, previous = some (!b) ∧ Action.rows (whenEnabled b) none = d
-  | "for" => ∃ f, Loop books path ts env f ∧ Action.rows f none = d
+  | "for" => ∃ f, Loop books path ts env f sources ∧ Action.rows f none = d
   | _ => False
 
-def Request (path line : String) (n : Nat) (env : Bindings) (books : BookSource) (previous : Option Bool) (d : Frame.FamilyDirective.Action) : Prop :=
-  ∃ ts, Scanned path line n ts ∧ Starts path (Frame.rowTemplate ts) env books previous d
+def Request (path line : String) (n : Nat) (env : Bindings) (books : BookSource) (previous : Option Bool) (d : Frame.FamilyDirective.Action)
+    (sources : Array Frame.RowOrigin := #[]) : Prop :=
+  ∃ ts, Scanned path line n ts ∧ Starts path (Frame.rowTemplate ts) env books previous d sources
 
 theorem read_iff {d : Action} :
-    Frame.FamilyDirective.read path line n env books previous = .ok d ↔ Request path line n env books previous d := by
+    Frame.FamilyDirective.read path line n env books previous sources = .ok d ↔ Request path line n env books previous d sources := by
   unfold Frame.FamilyDirective.read Request
   rw [Layout.bind_result]
   simp only [scanned_iff]

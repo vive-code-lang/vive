@@ -231,7 +231,7 @@ arithmetic wrapping
 pub family Scorer(name, collection, ordinal)
   pub fn name(left:word) -> result:word
     right := left + 1
-    result = ordinal::name
+    result = ordinal::{name}
     static for value factor in collection
       result +%= value *% factor
 ''')

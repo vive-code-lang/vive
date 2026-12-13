@@ -29,7 +29,7 @@ private theorem slice {ts : Array Token} (h : first < last → last < ts.size) :
   exact ⟨t,present,.refl⟩
 
 private theorem parents (h : Selected codes path ts i (.family f) first body) :
-    Traced ts.toList.dropLast (pattern ts i levels f first body).origins :=
+    Traced ts.toList.dropLast (pattern ts i levels f first body codes.sites).origins :=
   Traced.cons (placed h.live) (slice h.bounds.2.2)
 
 private theorem copied (live : i+1 < ts.size) : Traced ts.toList.dropLast (copiedRow ts i levels).toList := by
@@ -57,12 +57,7 @@ private theorem copiedBody_sites (body : Array Token) :
   · intro t mem
     rw [Array.toList_map, ←List.map_dropLast] at mem
     obtain ⟨src,h,rfl⟩ := List.mem_map.mp mem
-    refine ⟨src,h,?_⟩
-    unfold Frame.Logical.Static.copyToken
-    generalize Frame.Logical.Static.copyName _ _ _ = fresh_
-    split
-    · exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
-    · exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
+    exact ⟨src,h,rfl,rfl,Nat.le_refl _,.inl rfl⟩
 
 private theorem enclosed (h : Pattern.Binds p row made)
     (nested : Traced (made.push p.marker).toList.dropLast body.toList.dropLast) :

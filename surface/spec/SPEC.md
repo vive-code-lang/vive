@@ -2074,7 +2074,7 @@ fn boundary tag:word -> yes:word = tag in Event::[Start, Stop]
 
 `known` accepts 32, 33, 34 and 255. `boundary` accepts only 32 and 255. `VIVE_CODES_EVENT(ITEM)` supplies these values in declaration order. If a wire value is sparse, use it as a key in a map or switch. The linked [family resolver](../../proofs/lean/ViveProofs/Imports/Visibility.lean) looks up the provider selected by each lexical binding. An alias preserves the provider’s assigned tags. [Admission and assignment](../../proofs/lean/ViveProofs/Codes/Header.lean) · [Membership](../../proofs/lean/ViveProofs/Codes/Membership.lean) · [Archive round trip](../../proofs/lean/ViveProofs/Codes/Archive.lean)
 
-A static row inside a logical procedure supplies whole names and parts of names. With `name` bound to `Red`, `Color::name` selects `Color::Red` and `shade_{name}(x)` calls `shade_Red(x)`. Nested rows can use qualified names from an outer row. [Static calls](../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller)
+A static row inside a logical procedure supplies whole names and parts of names. With `name` bound to `Red`, `Color::{name}` selects `Color::Red` and `shade_{name}(x)` calls `shade_Red(x)`. Nested rows can use qualified names from an outer row. [Static calls](../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller)
 
 A `static table` names literal rows for reuse in `static for`, `static expand` and `static codes`. Each indented line supplies one or more rows separated by commas. A row consists of space-separated cells or a parenthesized tuple. The first row establishes the width, and each selector binds that many fields. Use `_` for a field you want to skip. The compiler keeps repeated rows in source order and resolves symbols in the generated declarations or statements.
 
@@ -2112,7 +2112,7 @@ dependency order. Packages retain the resulting literal rows.
 
 A static list in a procedure or a `static codes` declaration can continue on later lines inside its brackets. Row expansion finishes before call parsing, so each interpolated procedure name sees the row that supplied it. [Multiline example](../../core/tests/integration/source_forms/logical_calls/native_templates.py)
 
-Inside a logical procedure, `static for name in Color` binds one name at a time from a visible code family. Expansion follows declaration order, including when the assigned integers are sparse or decrease. For the first row of `Color` above, `Color::name` and `Color::{name}` both select `Color::Red`. The call `shade_{name}(sample)` selects `shade_Red(sample)`. A literal list can select a subset.
+Inside a logical procedure, `static for name in Color` binds one name at a time from a visible code family. Expansion follows declaration order, including when the assigned integers are sparse or decrease. For the first row of `Color` above, `Color::{name}` selects `Color::Red`. The call `shade_{name}(sample)` selects `shade_Red(sample)`. A literal list can select a subset.
 
 A top-level loop accepts single names and tuples. It can select an earlier family from the same file, an imported literal family or a resolved family in a package header. A dependency can export generated code families, tables and nominal types. Each is available through an import qualifier or explicit selection. Within an import cycle, generated names from another file become available to procedure bodies after declaration expansion. Each row generates declarations, and the incoming arithmetic mode resumes after the loop. [Static code iteration](../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller)
 
@@ -2504,9 +2504,7 @@ own lines. When `key` names a private place, the bare member in
 `key: key` labels the private value with its authored name. In a
 declaration, `key:word` types the private place.
 [Private names and labels](../../proofs/lean/ViveProofs/Parser/Family/Fragment/Locals.lean)
-This rule excludes parameters and explicitly composed names. An enclosing
-static binder of that same private name can supply a member name in its
-scope. The `..` in a range or forwarded input does not
+To substitute a member, write `row.{key}` or `Code::{key}`. The `..` in a range or forwarded input does not
 introduce a member. With `local {key}`, bare `key` retains its
 ordinary meaning.
 A private key at the start of a name can take a literal or interpolated
@@ -2587,7 +2585,7 @@ end
 fn labels<T>(limits:&Limits<T>) -> result:word
   n := 0
   static for field in [high, low]
-    n = n * 10 + label_id(nameof(limits.field))?
+    n = n * 10 + label_id(nameof(limits.{field}))?
   return n
 ```
 
@@ -2604,12 +2602,11 @@ acquisition fails, the first pin is released.
 
 A row can supply a floating literal such as `1.25` or a dotted place such as `arg.stamp`. Substitution retains the literal spelling or the full symbol as one token. A code selected with `::` takes a member name or `*`. A qualified member and its projection, such as `Span::Last.stop` or `Span::Last.mask`, form one cell or template argument. [Row binding](../../core/Vive/Surface/Frame/Family/Binding.lean)
 
-Static substitution accepts a symbolic cell or wildcard
-for a bare member in `row.field`, `Code::field` or `field: value`.
-Other cells leave that name as written. In `static for bits in [4]`, `value.bits[..bits]`
+A bare field, code member or label keeps its spelling.
+To select the current cell, write `row.{field}`, `Code::{field}` or
+`{field}: value`. In `static for bits in [4]`, `value.bits[..bits]`
 reads the low four bits. The same rule applies to static directives,
 generated procedures and expanded fragments.
-`row.{field}` explicitly substitutes the cell.
 [Member substitution](../../proofs/lean/ViveProofs/Parser/Layout/Template/Binding.lean)
 
 Inside a literal family table, the brackets delimit the rows across physical lines. A comma separates successive rows and can precede a line break between tuple cells. In a procedure body the first or last cell can share its line with the adjacent bracket. At declaration level a multiline header ends the first line with `[` and begins the closing line with `]`. A trailing comma is allowed when the first row starts after the opening line and the closing bracket follows on its own line. Indentation after the table resumes from the header.
@@ -2704,8 +2701,7 @@ Static rows can supply the whole property. Inside
 `static for prop in [Level.len u8.max]`, `static n := prop` binds 2
 in the first copy and 255 in the second. A number bound to `len`
 leaves `Level.len` unchanged.
-A bare name after `.` or `::`, or before a single label colon, accepts
-a symbolic alias. After `static Last := true`, `maskof(Level, Last: Last)`
+After `static Last := true`, `maskof(Level, Last: Last)`
 sets bit 3. Use explicit interpolation to include a number in a spelling,
 as in `Level::Item{i}`.
 

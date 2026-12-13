@@ -20,7 +20,7 @@ def resume (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : 
     let enabled ← choose path ts[i]! i levels test
     walk codes path ts (if enabled then first else body.stop) (child ts i levels body test) acc
   | .family f => do
-    let next ← f.rows.zipIdx.foldlM (copy codes path (pattern ts i levels f first body)) acc
+    let next ← f.rows.zipIdx.foldlM (copy codes path (pattern ts i levels f first body codes.sites)) acc
     walk codes path ts body.stop (scope i levels) next
 
 private def ordinary (ts : Array Token) (i : Nat) :=

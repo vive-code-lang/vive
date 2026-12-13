@@ -229,23 +229,15 @@ def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope :=
   let body := #[s.token "return"] ++ h.expression
   prepareBody path (body.push (s.token "<eof>")) tables h.codeNames h
 
-/-- A static binder may still supply a private selector. Keep its
-    authored name available until that expansion is complete. -/
-def markedName (t : Token) (marks : LocalMarks) (defer : Bool) : Token := Id.run do
+def markedName (t : Token) (marks : LocalMarks) : Token := Id.run do
   if marks.isEmpty then return t
   if let [(0,mark)] := marks then
-    if mark.width == t.text.length then
-      match mark.use with
-      | .place => return {t with text := privateSymbol t.text}
-      | .label key => return {t with text := privateSymbol t.text,role := .spelling key}
-      | .member key =>
-        return if defer then {t with text := key,role := .member (privateSymbol t.text)}
-               else {t with text := key}
+    if mark.width == t.text.length then return mark.token t
   return RowBinding.compose t (marks.map fun (off,m) => (off,m.width)) id fun name => (privateSymbol name,true)
 
-def privateTokens (sites : Array RowOrigin) (ts : Array Token) (defer := false) : Array Token :=
+def privateTokens (sites : Array RowOrigin) (ts : Array Token) : Array Token :=
   if sites.isEmpty then ts else ts.map fun t =>
-    markedName t ((sites[t.line-1]?.map (·.privateMarks t.column t.text)).getD []) defer
+    markedName t ((sites[t.line-1]?.map (·.privateMarks t.column t.text)).getD [])
 
 def bodyTables (tables : Family.Scope) (sites : Array RowOrigin) : Family.Scope :=
   {tables with sites}
@@ -253,7 +245,7 @@ def bodyTables (tables : Family.Scope) (sites : Array RowOrigin) : Family.Scope 
 def Header.body (h : Header) (path source : String) (firstLine : Nat) (tables : Family.Scope := {})
     (sites : Array RowOrigin := #[]) : Except String ScopedBody := do
   let tokens ← lex path source firstLine
-  if h.expression.isEmpty then prepareBody path (privateTokens sites tokens true) (bodyTables tables sites) h.codeNames h
+  if h.expression.isEmpty then prepareBody path (privateTokens sites tokens) (bodyTables tables sites) h.codeNames h
   else if _extra : tokens.size > 1 then
     failAt path tokens[0].toSite "S_SYNTAX" "unexpected indented text after an inline body"
   else h.expressionBody path (bodyTables tables sites)

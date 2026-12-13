@@ -11,19 +11,19 @@ def Family.Scope.inRows (codes : Codes) (env : Substitution.Bindings) : Family.S
 
 namespace FamilyDirective
 
-def bindToken (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (t : Token) :=
-  {t with text := bindAt env ts i t.text}
+def bindToken (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (t : Token) :=
+  if RowBinding.literal sources ts i t then t else {t with text := bindName env t.text}
 
 /-- A condition or initializer occupies the rest of the physical row. -/
-def operands (env : Substitution.Bindings) (tokens : Array Token) (start : Nat) :=
+def operands (sources : Array RowOrigin) (env : Substitution.Bindings) (tokens : Array Token) (start : Nat) :=
   let fields := tokens.extract start (tokens.size-1)
-  fields.mapIdx (bindToken env fields)
+  fields.mapIdx (bindToken sources env fields)
 
 /-- Retain a collection name for the shared header reader. Values in
     a local literal or range still use the current row's bindings. -/
-def selectionTokens (env : Substitution.Bindings) (tokens : Array Token) (start : Nat) :=
+def selectionTokens (sources : Array RowOrigin) (env : Substitution.Bindings) (tokens : Array Token) (start : Nat) :=
   if Identifier.valid tokens[start]!.text && (Family.Range.dots? tokens start).isNone then tokens
-  else tokens.mapIdx fun i t => if i < start then t else bindToken env tokens i t
+  else tokens.mapIdx fun i t => if i < start then t else bindToken sources env tokens i t
 
 def selectionScope (books : DeclarationFamily.BookSource) (env : Substitution.Bindings)
     (name : String) (computed : Bool) : Except String Family.Scope := do
@@ -43,9 +43,9 @@ def selectionInput (env : Substitution.Bindings) (s : Cursor) : Except String (C
 /-- Bind the selector in the enclosing scope. The selected row then
     shadows that scope in its body, including braced-only names. -/
 def loop (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token)
-    (env : Substitution.Bindings) : Except String Family := do
+    (env : Substitution.Bindings) (sources : Array RowOrigin := #[]) : Except String Family := do
   let (b,c) ← Pass.finish (Family.loopHead true false) {path,tokens}
-  let ts := selectionTokens env tokens c.pos
+  let ts := selectionTokens sources env tokens c.pos
   let scope ← selectionScope books env ts[c.pos]!.text (Family.Range.computed ts c.pos)
   let (input,argument?) ← selectionInput env {c with tokens := ts}
   let (f,_) ← Pass.finish (b.select (some scope) <* expect "<eof>") input
@@ -58,22 +58,22 @@ inductive Action
 def whenEnabled (enabled : Bool) : Family := {names := #[], rows := if enabled then #[#[]] else #[]}
 
 def read (path line : String) (number : Nat) (env : Substitution.Bindings)
-    (books : DeclarationFamily.BookSource) (previous : Option Bool) : Except String Action := do
+    (books : DeclarationFamily.BookSource) (previous : Option Bool) (sources : Array RowOrigin := #[]) : Except String Action := do
   let tokens := rowTemplate (← lex path line number)
   match operation tokens 0 with
   | "let" =>
     let (key,c) ← StaticWord.binder path tokens 0
-    let value ← StaticWord.initializer books path (operands env tokens c.pos) tokens[0]!.toSite
+    let value ← StaticWord.initializer books path (operands sources env tokens c.pos) tokens[0]!.toSite
     return .binding key value
   | "if" =>
-    let n ← StaticWord.named books path (operands env tokens 2) tokens[0]!.toSite
+    let n ← StaticWord.named books path (operands sources env tokens 2) tokens[0]!.toSite
     let b ← n.condition path tokens[2]!.toSite
     return .rows (whenEnabled b) (some b)
   | "else" =>
     let _ ← Pass.finish (expect "<eof>") {path,tokens,pos := 2}
     let enabled ← StaticWord.otherwise path tokens[0]!.toSite previous
     return .rows (whenEnabled enabled) none
-  | "for" => return .rows (← loop books path tokens env) none
+  | "for" => return .rows (← loop books path tokens env sources) none
   | _ => failAt path tokens[1]!.toSite "S_SYNTAX" "expected an assembly selection or constant binding"
 
 end FamilyDirective

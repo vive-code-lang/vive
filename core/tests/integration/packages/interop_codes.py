@@ -111,7 +111,7 @@ pub codes Variant columns current = First kind:u8<Labels> = First
     reporting = """codes: Groups, Limit
 static codes ReportedKey lookup key_reported by text columns text:bytes
   static for (part,tag) in [(Pieces,Ending)]
-    (first second) (.. "/" ..Labels.label ..{part}.value {part}::tag.value)
+    (first second) (.. "/" ..Labels.label ..{part}.value {part}::{tag}.value)
 static for (member,wire,_,_) in Channel
   fn reported_{member}() -> n:word => wire
 fn reported_at_end(row: ref<array<word,Kind::Small>>) -> value:word => row[32]?
@@ -120,7 +120,7 @@ fn reported_count(rows:ref<array<Counts,Index.len>>) -> n:word => rows[2].cells[
 fn keys<T>(row:ref<Sizes<T>>) -> result:word
   n := 0
   static for f in [Large Small]
-    label := nameof(row.f)
+    label := nameof(row.{f})
     n = 100 * n + kind_decode(label)?
   return n
 pub fn reported() -> value:word
@@ -241,21 +241,21 @@ pub fn sample(id:word) -> gain:word, delay:word
 
     source = app/'lib.vive'
     valid = source.read_text()
-    source.write_text(valid.replace('{part}::tag.value', 'Labels::First.ordinal'))
+    source.write_text(valid.replace('{part}::{tag}.value', 'Labels::First.ordinal'))
     invoke(app, cache, 'check', error="expected a bytes column 'Labels::First.ordinal'")
-    source.write_text(valid.replace('{part}::tag.value', 'Pieces::Absent.value'))
+    source.write_text(valid.replace('{part}::{tag}.value', 'Pieces::Absent.value'))
     invoke(app, cache, 'check', error="unknown code 'Pieces::Absent'")
     source.write_text(valid.replace('..Labels.label', '..Labels.ordinal'))
     invoke(app, cache, 'check', error="expected a bytes column 'Labels.ordinal'")
     source.write_text(valid.replace('..Labels.label', '..ReplayKey.text'))
     invoke(app, cache, 'check', error="unknown code family 'ReplayKey'")
-    source.write_text(valid + 'codes: Channel, Labels\nfn ambiguous() -> tag:word\n  static for member in [First]\n    tag = ::member\n')
+    source.write_text(valid + 'codes: Channel, Labels\nfn ambiguous() -> tag:word\n  static for member in [First]\n    tag = ::{member}\n')
     invoke(app, cache, 'check', error="ambiguous code '::First'")
     for invalid, error in (('::[Missing]', "unknown code 'Kind::Missing'"),
                            ('Missing::[]', "unknown code family 'Missing'")):
         source.write_text(valid.replace('Kind::[]', invalid))
         invoke(app, cache, 'check', error=error)
-    source.write_text(valid.replace('nameof(row.f)', 'nameof(row.Missing)'))
+    source.write_text(valid.replace('nameof(row.{f})', 'nameof(row.Missing)'))
     invoke(app, cache, 'check', error="unknown field 'Missing'")
     source.write_text(valid + 'fn hidden(r:ref<Hidden>) -> n:word => kind_decode(nameof(r.Large))?\n')
     invoke(app, cache, 'check', error="unknown record 'Hidden'")

@@ -41,7 +41,7 @@ private theorem append (site out cells) :
 private theorem ordered (p : Pattern) (rows : List (Array String × Nat)) (acc : Array Token) :
     Items p rows acc.toList (rows.foldl (fun out row =>
       Frame.Logical.Static.Elements.append p.anchor.toSite out
-        (Frame.bindRow p.selection.names row.1 p.shift (Frame.rowTemplate p.source) (p.selection.origins row.2))) acc).toList := by
+        (Frame.bindRow p.selection.names row.1 p.shift (Frame.rowTemplate p.source) (p.selection.origins row.2) p.sources)) acc).toList := by
   induction rows generalizing acc with
   | nil => exact .done
   | cons row more ih =>
@@ -51,9 +51,9 @@ private theorem ordered (p : Pattern) (rows : List (Array String × Nat)) (acc :
     exact ih _
 
 theorem emission (head : Token) (f : Frame.Family) (source : Array Token) :
-    Items ⟨source,head,head,0,f,false⟩ f.rows.zipIdx.toList [] (emit head.toSite f source).toList := by
+    Items ⟨source,head,head,0,f,false,sources⟩ f.rows.zipIdx.toList [] (emit head.toSite f source sources).toList := by
   simpa only [emit,←Array.foldl_toList,Array.toList_empty] using
-    ordered ⟨source,head,head,0,f,false⟩ f.rows.zipIdx.toList #[]
+    ordered ⟨source,head,head,0,f,false,sources⟩ f.rows.zipIdx.toList #[]
 
 theorem Items.sites (h : Items p rows acc out) (prior : Traced p.origins acc) : Traced p.origins out := by
   have mark (text : String) : Traced p.origins [p.anchor.toSite.token text] :=
@@ -68,7 +68,7 @@ theorem Items.sites (h : Items p rows acc out) (prior : Traced p.origins acc) : 
     · exact (((prior.append (mark ",")).append (mark "(")).append bind.traced).append (mark ")")
 
 private theorem emitted {ts : Array Token} (live : i+1 < ts.size) :
-    Traced ts.toList (emit ts[i].toSite f (ts.extract first stop)).toList := by
+    Traced ts.toList (emit ts[i].toSite f (ts.extract first stop) sources).toList := by
   have part : Traced ts.toList (ts.extract first stop).toList := by
     intro t mem
     obtain ⟨j,inside,eq⟩ := Array.getElem_of_mem (Array.mem_toList_iff.mp mem)

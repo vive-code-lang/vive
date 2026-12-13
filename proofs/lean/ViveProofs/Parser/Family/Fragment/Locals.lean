@@ -17,7 +17,7 @@ def localValue (first : Nat) (active : Active) (i : Nat) :=
 
 def LocalBinding (u : Use) (first : Nat) (active : Active) (key value : String) (keys : LocalKeys) :=
   ∃ i, (key,i) ∈ u.privateKeys.toList.zipIdx ∧ value = localValue first active i ∧
-    keys[key]? = some { marks := [(0,{width:=value.length})], declared := true }
+    keys[key]? = some { marks := [(0,{width:=value.length})], declared := active.statements }
 
 /-- An added binding comes from a declared local and marks exactly its full spelling. -/
 theorem scoped_binding {u : Use} (bound : (u.scoped first active).bindings[key]? = some v) :
@@ -169,7 +169,7 @@ theorem marked_origin {source : LocalRow} (hit : source.mark? edits i = some mar
       e.start ≤ x ∧ x < e.start + e.inserted ∧
       ∃ name entry issued, source.keys[name]? = some entry ∧
         (key = name ∨ key = "{" ++ name ++ "}") ∧ (x-e.start,issued) ∈ entry.marks ∧
-        issued.width = mark.width ∧ source.annotate (source.source.drop j) key entry.declared issued = mark := by
+        issued.width = mark.width ∧ LocalMark.annotate (source.source.drop j) key entry.declared issued = mark := by
   induction edits generalizing i with
   | nil => cases hit
   | cons e rest ih =>
@@ -181,7 +181,7 @@ theorem marked_origin {source : LocalRow} (hit : source.mark? edits i = some mar
       obtain ⟨name,registered,key⟩ := lookup at_
       obtain ⟨u,v,eq,_⟩ := List.lookup_eq_some_iff.mp found
       refine ⟨[],e,rest,rfl,inside.1,inside.2,name,entry,issued,registered,key,by simp [eq],?_,rfl⟩
-      unfold LocalRow.annotate
+      unfold LocalMark.annotate
       repeat' first | split | rfl
     · have again : source.mark? rest (e.original i) = some mark := by
         by_cases left : i < e.start
@@ -193,18 +193,18 @@ theorem marked_origin {source : LocalRow} (hit : source.mark? edits i = some mar
 
 /-- A colon after a private root can introduce its type or label an
     operand. The label keeps the authored spelling and the place stays private. -/
-theorem private_label (t : Vive.Surface.Token) (name : String) (defer : Bool) :
-    let decl := Logical.markedName t [(0,{width := t.text.length, use := .label name})] defer
+theorem private_label (t : Vive.Surface.Token) (name : String) :
+    let decl := Logical.markedName t [(0,{width := t.text.length, label? := some name})]
     decl.text = privateSymbol t.text ∧ decl.operandName.text = name := by
   have hidden : Vive.Identifier.privateName (privateSymbol t.text) := by
     apply (privateName_iff _).mpr
     apply (Text.startsWith_iff ..).mpr
     exact ⟨(t.text.drop privateStem.length ++ "i").toList, by simp [privateSymbol,String.append_assoc]⟩
-  simp [Logical.markedName,Id.run,Vive.Surface.Token.operandName,hidden]
+  simp [Logical.markedName,LocalMark.token,Id.run,Vive.Surface.Token.operandName,hidden]
 
 theorem private_token {tokens : Array Vive.Surface.Token} {i : Nat} (at_ : tokens[i]? = some input)
-    (out : (Logical.privateTokens sites tokens defer)[i]? = some result) (changed : result ≠ input) :
-    ∃ mark, Layout.Marks.Marked sites input mark ∧ result = Logical.markedName input mark defer := by
+    (out : (Logical.privateTokens sites tokens)[i]? = some result) (changed : result ≠ input) :
+    ∃ mark, Layout.Marks.Marked sites input mark ∧ result = Logical.markedName input mark := by
   obtain ⟨t,here,selected⟩ := Layout.Marks.item.mp out
   cases Option.some.inj (here.symm.trans at_)
   rcases selected with ⟨w,seen,eq⟩ | ⟨_,eq⟩

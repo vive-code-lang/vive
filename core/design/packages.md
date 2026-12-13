@@ -824,7 +824,7 @@ pub fn event_length(tag:word):word
 
 If record fields double as external keys, use `nameof(row.field)` for the
 immutable byte spelling. In `static for field in [low, high]`, the call
-`emit(nameof(row.field), row.field)?` visits those fields in the written
+`emit(nameof(row.{field}), row.{field})?` visits those fields in the written
 order. Only the second argument reads the field value. The spelling must
 name a visible field even when the record comes from an archive.
 
@@ -843,7 +843,7 @@ static for name in Color
 
 pub fn shade(tag sample:word):word
   static for name in Color
-    if tag == Color::name
+    if tag == Color::{name}
       return shade_{name}(sample)?
   fail
 ```
@@ -2915,7 +2915,7 @@ fn pop_job(edit jobs:Jobs) -> key:word, body:Payload
 fn deadline(body:ref<Payload>) -> tick:word
   match body
     static for (choice, field) in [(Mark, tick), (Sweep, last)]
-      choice(item) => return item.field
+      choice(item) => return item.{field}
 ```
 
 In `unpack job key body`, each field moves to its own destination.

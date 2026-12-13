@@ -51,7 +51,7 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
 
 def selectTokens (codes : Codes) (path : String) (ts : Array Token) (env : Substitution.Bindings) :
     Except String Family :=
-  FamilyDirective.loop (Thunk.pure (.ok codes)) path (rowTemplate ts) env
+  FamilyDirective.loop (Thunk.pure (.ok codes)) path (rowTemplate ts) env codes.fragmentSites
 
 def select (codes : Codes) (path : String) (row : ExpandedRow) (env : Substitution.Bindings) :
     Except String Family := do
@@ -80,7 +80,7 @@ def action (codes : Codes) (path : String) (lines : Array String) (row : Expande
     let f ← selectTokens codes path ts env
     return some (stop, .rows f none)
   if FamilyDirective.staged key then
-    let d ← FamilyDirective.read path row.text row.origin.number env (Thunk.pure (.ok codes)) previous
+    let d ← FamilyDirective.read path row.text row.origin.number env (Thunk.pure (.ok codes)) previous codes.fragmentSites
     return some (row.origin.number, d)
   return none
 
@@ -109,14 +109,17 @@ def emit (grouped : Bool) (codes : Codes) (path : String) (lines : Array String)
     emit grouped codes path lines env margin next out test
 partial_fixpoint
 
-def bodyRows (lines : Array String) (first : Nat) : List ExpandedRow :=
+def bodyRows (lines : Array String) (first : Nat) (sources : Array RowOrigin := #[]) : List ExpandedRow :=
   (lines.toList.zipIdx first).filterMap fun (text,number) =>
-    if !FamilyBody.content text then none else some {text,origin:={number}}
+    if !FamilyBody.content text then none else
+    let fragment := if sources.isEmpty then none else sources[number-1]?.map fun row =>
+      {source:=text,keys:={},inputs:=row.changes : LocalRow}
+    some {text,origin:={number,fragment}}
 
 /-- Raw directives in a projected fragment keep the same selector
     origins as statement fragments, including forwarded operands. -/
 def fragmentScope (codes : Codes) (source : Expansion) : Codes :=
-  {codes with definition? := fun t => do
+  {codes with fragmentSites := source.sites, definition? := fun t => do
     let row ← source.sites[t.sourceLine-1]?
     let owner ← row.module? t.sourceColumn
     codes.declaration? owner}
@@ -127,9 +130,9 @@ def fragmentScope (codes : Codes) (source : Expansion) : Codes :=
 def contribution (grouped : Bool) (path : String) (families : TemplateScope) (codes : Codes)
     (row : ExpandedRow) (body : List ExpandedRow) : Except String (Array ExpandedRow) := do
   let prepared : FamilyPass.Prepared := ⟨families,false,(row :: body).toArray,Thunk.pure (.ok codes)⟩
-  let some source ← FamilyFragment.finish path prepared | return #[row]
+  let some source ← FamilyFragment.finish path prepared false | return #[row]
   let lines := (source.source.splitOn "\n").toArray
-  let members_ ← (emit grouped (fragmentScope codes source) path lines {} 2 (bodyRows lines 1) #[]).mapError
+  let members_ ← (emit grouped (fragmentScope codes source) path lines {} 2 (bodyRows lines 1 source.sites) #[]).mapError
     (source.locateError (some path))
   return members_.map fun r => {text:=r.text,origin:={number:=row.origin.number}}
 

@@ -11,9 +11,9 @@ def append (site : Site) (out item : Array Token) : Array Token :=
   let next := if out.isEmpty then out else out.push (site.token ",")
   ((next.push (site.token "(")) ++ item).push (site.token ")")
 
-def emit (site : Site) (f : Family) (body : Array Token) : Array Token :=
+def emit (site : Site) (f : Family) (body : Array Token) (sources : Array RowOrigin) : Array Token :=
   let template := rowTemplate body
-  f.rows.zipIdx.foldl (fun out (row,n) => append site out (bindRow f.names row 0 template (f.origins n))) #[]
+  f.rows.zipIdx.foldl (fun out (row,n) => append site out (bindRow f.names row 0 template (f.origins n) sources)) #[]
 
 def read (tables : Family.Scope) (path : String) (ts : Array Token) (i : Nat)
     (close : String) : Except String (Family × Nat × Nat) := do
@@ -35,7 +35,7 @@ def walk (tables : Family.Scope) (path : String) (ts : Array Token) (i : Nat)
     | none => walk tables path ts (i+1) (acc.push ts[i])
     | some close =>
       let (f,first,stop) ← read tables path ts i close
-      let cells := emit ts[i].toSite f (ts.extract first stop)
+      let cells := emit ts[i].toSite f (ts.extract first stop) tables.sites
       walk tables path ts (max (i+1) stop) (acc ++ cells)
   else return acc
 termination_by ts.size-i

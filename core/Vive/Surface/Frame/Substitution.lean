@@ -1,18 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.ByteLiterals.Decode
 import Vive.Surface.Frame.Family.Integer
 import Vive.Surface.Frame.Origins
-import Vive.Surface.Lexer.ASCII
 
 namespace Vive.Surface.Frame
-
-/-- A symbolic row cell may supply a bare member. Forwarded places
-    start with their root, which can be a private fragment name. -/
-def memberSpelling (value : String) :=
-  (Lexer.letter (Lexer.byteAt value 0) && !Core.ByteLiterals.binary value) || privateName value || value == "*"
-
-def memberBinding? (env : Substitution.Bindings) (key : String) :=
-  env[key]?.filter memberSpelling
 
 namespace Substitution
 
@@ -29,8 +19,14 @@ def Qualifier.after (q : Qualifier) (c : Char) : Qualifier :=
   else if c.isWhitespace then if q == .attached then .bare else q
   else if c.isAlpha || c == '_' || c == '{' then .attached else .bare
 
-@[inline] def Qualifier.binding? (q : Qualifier) (env : Bindings) (name : String) (label : Unit → Bool) :=
-  env[name]?.filter fun v => memberSpelling v || !(q == .dot || q == .code || label ())
+/-- Bare selectors are literal. A colon can also introduce the type
+    of a private local. Preserve its identity and let the operand reader
+    recover its authored spelling when the colon names an argument. -/
+@[inline] def Qualifier.binding? (q : Qualifier) (env : Bindings) (name : String) (label : Unit → Bool)
+    (locals : Option LocalRow) (remaining : Nat) :=
+  env[name]?.filter fun _ =>
+    (q != .dot && q != .code && (!label () || (locals.bind (·.keys[name]?)).any (·.declared))) ||
+      locals.any (·.supplied remaining)
 
 /-- A discarded column still occupies its position in the selected row. -/
 def columns (names values : Array String) : List (String × String) :=
@@ -86,7 +82,7 @@ structure Step where
 
 /-- Scan one token. A symbol or explicit {name} interpolation can name
     a binding. Comments, quoted bytes and backtick strings are copied. -/
-def step (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier) : Step :=
+def step (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier) (locals : Option LocalRow := none) : Step :=
   let c := s.get i
   let j := s.next i
   if c == '#' || (c == '/' && s.get j == '/') then {stop := s.endPos}
@@ -95,7 +91,7 @@ def step (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier) : Step :
     let stop := nameEnd s j
     let name := s.extract i stop
     if (name == "b" || name == "be") && s.get stop == '"' then {stop}
-    else ⟨stop, (q.binding? env name (fun _ => labelAt s stop)).map (fun v => (name.length,v))⟩
+    else ⟨stop, (q.binding? env name (fun _ => labelAt s stop) locals (s.utf8ByteSize-i.byteIdx)).map (fun v => (name.length,v))⟩
   else if c == '{' then
     let stop := nameEnd s j
     let name := s.extract j stop
@@ -107,7 +103,7 @@ def step (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier) : Step :
   else {stop := j}
 
 private theorem forward (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier)
-    (h : i.byteIdx < s.utf8ByteSize) : i.byteIdx < (step s env i q).stop.byteIdx := by
+    (h : i.byteIdx < s.utf8ByteSize) : i.byteIdx < (step s env i q locals).stop.byteIdx := by
   have one := s.lt_next i
   have word := nameEnd_forward s (s.next i)
   have bracket := s.lt_next (nameEnd s (s.next i))
@@ -120,7 +116,7 @@ private theorem forward (s : String) (env : Bindings) (i : String.Pos) (q : Qual
 def scan (s : String) (env : Bindings) (first i : String.Pos) (row : ExpandedRow)
     (q : Qualifier := .bare) : ExpandedRow :=
   if _h : i.byteIdx < s.utf8ByteSize then
-    let part := step s env i q
+    let part := step s env i q row.origin.fragment
     let next := q.after (s.get i)
     match part.value? with
     | none => scan s env first part.stop row next

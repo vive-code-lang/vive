@@ -69,6 +69,8 @@ theorem Pattern.Binds.traced (h : Pattern.Binds p row made) : Traced p.origins m
     exact Array.getElem_mem live
   refine ⟨_,List.mem_cons_of_mem _ raw,?_⟩
   unfold Template.locatedCopy
+  split
+  · exact ⟨rfl,rfl,Nat.sub_le _ _,.inl rfl⟩
   refine Located.trans ?_ (located ..)
   unfold Template.copy
   dsimp only

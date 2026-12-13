@@ -1462,7 +1462,7 @@ borrows a differently typed payload in each arm.
 ```vive
 match body
   static for choice field in [Mark tick, Sweep last]
-    choice(item) => return item.field
+    choice(item) => return item.{field}
 ```
 
 Each row supplies a case and a field. Commas separate the rows.
@@ -2351,6 +2351,8 @@ inside a literal loop, write the directive again after the loop.
 Put the position before a comma to number the values in a table.
 For `static for lane, field in [lo, hi]`, the first body uses `lane`
 0 with `field` set to `lo`, and the second uses 1 with `hi`.
+Use `row.{field}`, `Label::{field}` or `{field}: value` to substitute
+the selected name. A bare field, member or label keeps its spelling.
 To number rows with several fields, write
 `static expand i, field factor in [lo 2, hi 4]`.
 

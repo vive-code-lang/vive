@@ -77,8 +77,8 @@ private theorem schema {row : ExpandedRow} (input : Written lines.toList)
   · rwa [fields.1]
 
 private theorem leaf {r : ExpandedRow} (raw : Single text) (valid : Environment env)
-    (entry : r ∈ (Parser.Family.Projection.emittedRows grouped {text,origin:={number:=i}} k env).toList) : Single r.text := by
-  have one : Single (Vive.Surface.Frame.Substitution.instantiate {number:=i} text k env "  ").text := by
+    (entry : r ∈ (Parser.Family.Projection.emittedRows grouped {text,origin} k env).toList) : Single r.text := by
+  have one : Single (Vive.Surface.Frame.Substitution.instantiate origin text k env "  ").text := by
     unfold Single
     simp only [String.toList,output]
     exact ordinary raw (by decide : Single "  ") valid
@@ -157,7 +157,7 @@ theorem file (h : Parser.Family.Projection.Expansion path lines pos previous fs 
     rcases frag with rfl | ⟨src,ys,plan,y,hit,rfl⟩
     · exact leaf (rows _ (Array.mem_toList_iff.mpr (Array.getElem_mem hj))) valid entry
     · obtain ⟨r,mem,env,_,env_,_,entry⟩ := Parser.Family.Projection.origin plan (binds scope) (by intro k v eq; simp at eq) hit
-      obtain ⟨i,live,rfl⟩ := Parser.Family.Projection.physical_member mem
+      obtain ⟨i,live,_,rfl⟩ := Parser.Family.Projection.physical_member mem
       have text : Written (Parser.Family.Projection.physical src.source).toList := by
         simpa [Parser.Family.Projection.physical,Written,Single] using ((Text.splitOn_iff src.source '\n').mp rfl).clean
       change Single y.text

@@ -61,13 +61,14 @@ structure Pattern where
   shift : Nat
   selection : Frame.Family
   splice : Bool
+  sources : Array Frame.RowOrigin
 
-def pattern (ts : Array Token) (i : Nat) (levels : List Level) (f : Frame.Family) (first : Nat) (body : Region) : Pattern :=
+def pattern (ts : Array Token) (i : Nat) (levels : List Level) (f : Frame.Family) (first : Nat) (body : Region) (sources : Array Frame.RowOrigin) : Pattern :=
   ⟨ts.extract first body.stop,ts.back!,anchor ts i levels,body.shift + removed ts i levels,
-   f,ts[i+1]!.text != "for"⟩
+   f,ts[i+1]!.text != "for",sources⟩
 
 def Pattern.Binds (p : Pattern) (row : Array String × Nat) (out : Array Token) :=
-  Template.Instantiated p.selection.names row.1 p.shift p.source out (p.selection.origins row.2)
+  Template.Instantiated p.selection.names row.1 p.shift p.source out (p.selection.origins row.2) p.sources
 
 def Pattern.outer (p : Pattern) (codes : Frame.Family.Scope) :=
   if p.splice then Frame.Logical.Static.copyScope codes p.anchor.line p.source else none
@@ -78,7 +79,7 @@ def Pattern.block (p : Pattern) (codes : Frame.Family.Scope) (n : Nat) (ts : Arr
   else p.anchor.toSite.token "{" :: (ts.toList.dropLast ++ [p.anchor.toSite.token "}"])
 
 theorem Selected.smaller (s : Selected codes path ts i (.family f) first body)
-    (bind : (pattern ts i levels f first body).Binds values out) :
+    (bind : (pattern ts i levels f first body codes.sites).Binds values out) :
     (out.push ts.back!).size < ts.size := by
   have bound := Template.Instantiated.bound bind
   change out.size ≤ (ts.extract first body.stop).size at bound
@@ -109,7 +110,7 @@ inductive Walk : Frame.Family.Scope → String → Array Token → Nat → List 
       (tail : Walk codes path ts body.stop (child ts i levels body test) xs) :
       Walk codes path ts i levels xs
   | family (apply_ : Selected codes path ts i (.family f) first body)
-      (copies : Copies codes path (pattern ts i levels f first body) f.rows.zipIdx.toList chunks)
+      (copies : Copies codes path (pattern ts i levels f first body codes.sites) f.rows.zipIdx.toList chunks)
       (tail : Walk codes path ts body.stop (scope i levels) xs) :
       Walk codes path ts i levels (chunks ++ xs)
 

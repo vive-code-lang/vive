@@ -1330,7 +1330,7 @@ pub fn rgb(i:word): word
   return (word(p.red) << 16) | (word(p.green) << 8) | word(p.blue)
 ```
 
-`..Gains:u8` fixes field order. Named tables store literal cells. Inline lists see enclosing bindings. Use `p.{field}` inside `static for field in Color` or `static for (field, index) in Color`.
+`..Gains:u8` fixes field order. Named tables store literal cells. Inline lists see enclosing bindings. In `static for field in Color`, write `p.{field}`, `Code::{field}` or `{field}: value` to substitute a name. Bare fields, members and labels stay literal.
 
 `static for op n in [+% 1, *% 2]` with body `x op= n` adds one then doubles, wrapping both. Infix operators retain their normal precedence.
 

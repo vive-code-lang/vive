@@ -13,7 +13,7 @@ namespace Lines
 open Vive.Source (Line)
 namespace Projection
 open Vive.Surface (Token)
-open Vive.Surface.Frame (rowTemplate bindAt bindName memberBinding? memberSpelling)
+open Vive.Surface.Frame (rowTemplate bindName)
 open Vive.Surface.Frame.FamilyDirective (bindToken operands selectionTokens)
 open Parser.Layout.Template (letters preserved)
 open Parser.Family.Projection (Selected)
@@ -42,17 +42,11 @@ theorem rejoined (scan : Vive.Surface.lex p src n = .ok ts) : ∀ x ∈ (rowTemp
   · exact real.line _ bad rfl
 
 theorem boundToken {t : Token} (h : Environment env) (clean : Single t.text) :
-    Single (bindToken env ts i t).text := by
-  change Single (bindAt env ts i t.text)
-  unfold bindAt
+    Single (bindToken sources env ts i t).text := by
+  unfold bindToken
   split
-  · unfold memberBinding?
-    cases hit : env[t.text]? with
-    | none => exact clean
-    | some v =>
-      cases valid : memberSpelling v <;> simp [Option.filter,valid]
-      · exact clean
-      · exact h _ _ hit
+  · exact clean
+  change Single (bindName env t.text)
   unfold bindName
   split
   · rw [Std.HashMap.getD_eq_getD_getElem?]
@@ -64,7 +58,7 @@ theorem boundToken {t : Token} (h : Environment env) (clean : Single t.text) :
   · exact substituted_text clean h
 
 theorem operand (s : Scanned path line n ts) (h : Environment env)
-    (mem : t ∈ operands env (rowTemplate ts) start) : Single t.text := by
+    (mem : t ∈ operands sources env (rowTemplate ts) start) : Single t.text := by
   simp only [operands,←Array.mem_toList_iff,Array.toList_mapIdx,Array.toList_extract,
     List.extract_eq_drop_take] at mem
   obtain ⟨i,hi,rfl⟩ := List.mem_mapIdx.mp mem
@@ -79,7 +73,7 @@ private theorem supplied {nm : String} (s : Staged.Supply src env nm computed co
     exact init
 
 private theorem selector (s : Scanned path line n ts) (h : Environment env) (start : Nat) :
-    Stream {path,tokens := selectionTokens env (rowTemplate ts) start} := by
+    Stream {path,tokens := selectionTokens sources env (rowTemplate ts) start} := by
   unfold selectionTokens
   split
   · exact whole (rejoined (scanned_iff.mpr s))
@@ -92,7 +86,7 @@ private theorem selector (s : Scanned path line n ts) (h : Environment env) (sta
     · exact clean
     · exact boundToken h clean
 
-theorem loopValues (h : Staged.Loop books path (rowTemplate ts) env f) (scan : Scanned path line n ts)
+theorem loopValues (h : Staged.Loop books path (rowTemplate ts) env f sources) (scan : Scanned path line n ts)
     (available : Available books) (bounds : Environment env) : ∀ vs ∈ f.rows.toList, Written vs.toList := by
   obtain ⟨b,t,codes,start,_,_,_,sel,⟨_,_,_,head,_⟩,supply,src,rows,_,delivered,rfl⟩ := h
   have clean : Stream start := by
@@ -102,7 +96,7 @@ theorem loopValues (h : Staged.Loop books path (rowTemplate ts) env f) (scan : S
     · obtain ⟨_,read,rfl,_⟩ := src
       exact stream (scanned_iff.mp read)
     · obtain ⟨rfl,_⟩ := src
-      exact ⟨(selector scan bounds t.pos).safe⟩
+      exact ⟨(selector (sources:=sources) scan bounds t.pos).safe⟩
   change ∀ vs ∈ sel.rows.toList, Written vs.toList
   rw [delivered.value.2]
   apply positions b

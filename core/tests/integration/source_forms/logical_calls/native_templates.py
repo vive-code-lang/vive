@@ -50,6 +50,38 @@ pub fn caller(val n:word) -> changed original result:word
   return changed, n, result
 """, [WORD])
         self.assertEqual(observe(fn, 14), (5, 14, 5))
+    def test_literal_and_interpolated_members(self):
+        fn = self.export("""record Pair key other:word derive copy forget
+codes Signal = key=11 other=20
+codes Role = Busy=3
+fragment Select syntax member syntax row syntax dst
+  saved:word := row.{member}
+  dst += saved + Signal::{member}
+fragment Bits syntax dst
+  static Busy := true
+  static low := maskof(Role, Busy: Busy)
+  dst += low
+fragment Project
+  static Busy := true
+  static flags := maskof(Role, Busy: Busy)
+  static for key in [other]
+    {key} Signal::{key} flags: flags
+static codes Options columns cost:u8 flags:u8=0
+  expand Project
+pub fn caller() -> direct forwarded bits:word
+  guard Options::other.flags == 8 && Options::other.cost == 20
+  saved := 42
+  a := 0
+  b := 0
+  static for key in [other]
+    p := Pair(key: 1, {key}: 5)
+    a += p.key + p.{key} + Signal::key + Signal::{key}
+    expand Select(key, p, b)
+  expand Bits(saved)
+  return a, b, saved
+""", [])
+        self.assertEqual(observe(fn), (37, 25, 50))
+        self.check_framed("sourceProgram")
 
     def test_declaration_catalog_origins(self):
         (self.work / "book.vive").write_text("""static table Rows

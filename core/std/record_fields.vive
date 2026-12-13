@@ -34,5 +34,5 @@ pub family EqualFields name Row fields
 # Lend the payload of one alternative stored in an indexed row.
 pub family BorrowCase name Store field tag T
   pub fn name(entries:&Store, i:word) -> result:&T@entries
-    selected := &entries[i].field
+    selected := &entries[i].{field}
     case(selected, tag, result)?

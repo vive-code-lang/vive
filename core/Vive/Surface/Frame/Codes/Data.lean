@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Origins
 import Vive.Surface.Token
 import Vive.Source.Exports.Data
 import Vive.Surface.Frame.CodeNames.Pool
@@ -116,6 +117,7 @@ structure Codes where
   /-- A public column may refer to private labels in its defining module. -/
   provider? : String → Option CodeGroup := fun _ => none
   providerRows? : String → Option NamedRows := fun _ => none
+  fragmentSites : Array RowOrigin := #[]
   declaration? : String → Option Source.FileExports := fun _ => none
   definition? : Site → Option Source.FileExports := fun _ => none
   deriving Inhabited

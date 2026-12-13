@@ -51,7 +51,8 @@ private theorem part (ok : t.text ≠ "<eof>") (mem : u ∈ Frame.selectorParts 
     intro end_
     change (words t.text)[i] = "<eof>" at end_
     exact words_no_eof t.text (end_ ▸ List.getElem_mem inside)
-  · split at mem <;> obtain rfl := List.mem_singleton.mp mem <;> exact ok
+  · obtain rfl := List.mem_singleton.mp mem
+    exact ok
 
 theorem operands {ts : Array Token} (ok : ∀ t ∈ ts.toList, t.text ≠ "<eof>") :
     ∀ t ∈ (Frame.selectOperands ts).toList, t.text ≠ "<eof>" := by

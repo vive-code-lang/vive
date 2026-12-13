@@ -9,8 +9,8 @@ open Vive.Core.Result (bind_ok of_mapError)
 
 def physical (text : String) := (text.splitOn "\n").toArray
 
-theorem physical_member (h : row ∈ bodyRows lines 1) :
-    ∃ i, ∃ hi : i < lines.size, row = {text:=lines[i],origin:={number:=i+1}} := by
+theorem physical_member (h : row ∈ bodyRows lines 1 sources) :
+    ∃ i, ∃ hi : i < lines.size, ∃ fragment, row = {text:=lines[i],origin:={number:=i+1,fragment}} := by
   obtain ⟨⟨s,n⟩,hit,eq⟩ := List.mem_filterMap.mp h
   dsimp only at eq
   split at eq <;> try contradiction
@@ -20,13 +20,13 @@ theorem physical_member (h : row ∈ bodyRows lines 1) :
   cases rfl_
   obtain ⟨live,rfl⟩ := List.getElem?_eq_some_iff.mp source
   have bound : j < lines.size := by simpa using live
-  refine ⟨_,bound,?_⟩
+  refine ⟨_,bound,row.origin.fragment,?_⟩
   cases eq
   simp [Nat.add_comm]
 
 def FragmentPiece (grouped : Bool) (path : String) (codes : Codes) (parent r : ExpandedRow) :=
   r = parent ∨ ∃ src : Vive.Surface.Frame.Expansion, ∃ ys : List ExpandedRow,
-    Rows grouped (fragmentScope codes src) path (physical src.source) {} none 2 (bodyRows (physical src.source) 1) ys ∧
+    Rows grouped (fragmentScope codes src) path (physical src.source) {} none 2 (bodyRows (physical src.source) 1 src.sites) ys ∧
     ∃ y ∈ ys, r = {text:=y.text,origin:={number:=parent.origin.number}}
 
 theorem piece (h : contribution grouped path fs codes parent body = .ok rs) (mem : r ∈ rs.toList) :
@@ -40,7 +40,7 @@ theorem piece (h : contribution grouped path fs codes parent body = .ok rs) (mem
     cases h
     obtain ⟨ys,rows,eq⟩ := emitted (of_mapError done) (by
       intro r hit
-      obtain ⟨i,hi,rfl⟩ := physical_member hit
+      obtain ⟨i,hi,_,rfl⟩ := physical_member hit
       simpa using hi)
     have eq' : raw.toList = ys := eq
     rw [Array.toList_map,eq'] at mem

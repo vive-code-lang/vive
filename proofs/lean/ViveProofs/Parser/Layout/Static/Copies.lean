@@ -18,10 +18,10 @@ def Pattern.Ready (p : Pattern) (codes : Frame.Family.Scope) (path : String) :=
       Expansion codes path (bound.push p.marker) out)
 
 theorem Selected.ready (h : Selected codes path ts i (.family f) first body) (prior : Earlier path ts.size) :
-    (pattern ts i levels f first body).Ready codes path := fun bound => prior (h.smaller bound)
+    (pattern ts i levels f first body codes.sites).Ready codes path := fun bound => prior (h.smaller bound)
 
 def copy (codes : Frame.Family.Scope) (path : String) (p : Pattern) (out : Array Token) (row : Array String × Nat) := do
-  let bound := bindRow p.selection.names row.1 p.shift (rowTemplate p.source) (p.selection.origins row.2)
+  let bound := bindRow p.selection.names row.1 p.shift (rowTemplate p.source) (p.selection.origins row.2) p.sources
   let nested ← expand codes path (bound.push p.marker)
   return enclose out p.anchor p.splice nested (p.outer codes) row.2
 

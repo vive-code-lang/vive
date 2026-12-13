@@ -32,7 +32,7 @@ private theorem constant (v : Vive.Surface.Frame.StaticWord.Constant) : Single v
       repeat' first | exact ty | exact digits | apply Single.append | decide
     all_goals split <;> repeat' first | exact digits | apply Single.append | decide
 
-theorem directiveValues (read : Staged.Request path line n env books previous d) (h : Environment env) (available : Projection.Available books) : DirectiveValues d := by
+theorem directiveValues (read : Staged.Request path line n env books previous d sources) (h : Environment env) (available : Projection.Available books) : DirectiveValues d := by
   obtain ⟨ts,scan,start⟩ := read
   unfold Staged.Starts at start
   split at start
@@ -42,8 +42,8 @@ theorem directiveValues (read : Staged.Request path line n env books previous d)
     split at value
     · rename_i literal
       simp only [Bool.and_eq_true,beq_iff_eq] at literal
-      have live : 0 < (operands env (rowTemplate ts) t.pos).size := by rw [literal.1]; decide
-      rw [value.1,getElem!_pos (operands env (rowTemplate ts) t.pos) 0 live]
+      have live : 0 < (operands sources env (rowTemplate ts) t.pos).size := by rw [literal.1]; decide
+      rw [value.1,getElem!_pos (operands sources env (rowTemplate ts) t.pos) 0 live]
       exact Projection.operand scan h (Array.getElem_mem live)
     obtain ⟨v,_,assigned⟩ := value
     cases assigned with

@@ -54,44 +54,44 @@ theorem Marked.origin (h : Marked sites t parts) (hit : (off,m) ∈ parts) :
   | none => simp [marks,idx] at hit
   | some row => exact ⟨row,rfl,address (by simpa [marks,idx] using hit)⟩
 
-def token (sites : Array RowOrigin) (defer : Bool) (t : Token) :=
-  markedName t (marks sites t) defer
+def token (sites : Array RowOrigin) (t : Token) :=
+  markedName t (marks sites t)
 
 @[simp] theorem whole (t : Token) :
-    markedName t [(0,{width:=t.text.length})] defer = {t with text := privateSymbol t.text} := by
-  simp [markedName,Id.run]
+    markedName t [(0,{width:=t.text.length})] = {t with text := privateSymbol t.text} := by
+  simp [markedName,LocalMark.token,Id.run]
 
-@[simp] theorem site : (token sites defer t).toSite = t.toSite := by
+@[simp] theorem site : (token sites t).toSite = t.toSite := by
   unfold token markedName
   repeat' first | split | rfl
 
-theorem map : privateTokens sites ts defer = ts.map (token sites defer) := by
+theorem map : privateTokens sites ts = ts.map (token sites) := by
   unfold privateTokens
   split
   · rename_i h
     have e : sites = #[] := by simpa using h
     rw [e]
-    have same : token #[] defer = id := by funext t; simp [token,marks,markedName,Id.run]
+    have same : token #[] = id := by funext t; simp [token,marks,markedName,Id.run]
     simp [same]
   · rfl
 
-theorem item {i : Nat} : (privateTokens sites ts defer)[i]? = some u ↔ ∃ t, ts[i]? = some t ∧
-    ((∃ parts, Marked sites t parts ∧ markedName t parts defer = u) ∨ marks sites t = [] ∧ t = u) := by
+theorem item {i : Nat} : (privateTokens sites ts)[i]? = some u ↔ ∃ t, ts[i]? = some t ∧
+    ((∃ parts, Marked sites t parts ∧ markedName t parts = u) ∨ marks sites t = [] ∧ t = u) := by
   rw [map, Array.getElem?_map, Option.map_eq_some']
-  have eq (t : Token) : token sites defer t = u ↔
-      (∃ parts, Marked sites t parts ∧ markedName t parts defer = u) ∨ marks sites t = [] ∧ t = u := by
+  have eq (t : Token) : token sites t = u ↔
+      (∃ parts, Marked sites t parts ∧ markedName t parts = u) ∨ marks sites t = [] ∧ t = u := by
     by_cases empty : marks sites t = []
     · simp [Marked,token,empty,markedName,Id.run]
     · simp [Marked,token,empty,and_assoc]
   simp only [eq]
 
-theorem locations : Sites (Sites.From ts.toList) (privateTokens sites ts defer).toList := by
+theorem locations : Sites (Sites.From ts.toList) (privateTokens sites ts).toList := by
   rw [map,Array.toList_map]
   intro u mem
   obtain ⟨t,here,rfl⟩ := List.mem_map.mp mem
   exact ⟨t,here,site.symm⟩
 
-theorem marker (end_ : EndMarker ts) : EndMarker (privateTokens sites ts defer) := by
+theorem marker (end_ : EndMarker ts) : EndMarker (privateTokens sites ts) := by
   obtain ⟨t,last,eof⟩ := Option.map_eq_some'.mp end_
   have plain : "<eof>".length ≤ privateStem.length := by decide
   have no : marks sites t = [] := by

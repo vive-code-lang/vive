@@ -17,16 +17,10 @@ def Replacement.original (edit : Replacement) (offset : Nat) : Nat :=
   else if offset < edit.start + edit.inserted then edit.start
   else offset - edit.inserted + edit.removed
 
-/-- A member uses the authored spelling. Before a colon, the parser
-    chooses between a private declaration and a callee's label. -/
-inductive LocalUse where
-  | place
-  | member (name : String)
-  | label (name : String)
-
+/-- At a colon the parser distinguishes a private declaration from a label. -/
 structure LocalMark where
   width : Nat
-  use : LocalUse := .place
+  label? : Option String := none
 
 abbrev LocalMarks := List (Nat × LocalMark)
 
@@ -43,8 +37,8 @@ structure ModuleSite where
       invocation. This lookup travels with a deferred operand. -/
   inputs? : Option StatementInputs := none
 
-/-- A forwarded expression carries its marks. Only a fresh place can
-    introduce a literal member with its own name. -/
+/-- A forwarded expression carries its marks and lexical origins.
+    A fresh local can also appear in a typed declaration. -/
 structure LocalKey where
   marks : LocalMarks := []
   declared : Bool := false
@@ -71,6 +65,8 @@ def LocalKeys.find? (keys : LocalKeys) (key : String) : Option LocalKey :=
 structure LocalRow where
   source : String
   keys : LocalKeys
+  /-- Substitutions already made before projecting a fragment's rows. -/
+  inputs : List Replacement := []
 
 /-- The template owning a generated row. Replaying replacements in
     reverse order recovers the authored column of each token. -/
@@ -104,26 +100,9 @@ def Substitution.labelAt (s : String) (i : String.Pos) : Bool :=
 termination_by s.utf8ByteSize-i.byteIdx
 decreasing_by exact Nat.sub_lt_sub_left _h (s.lt_next i)
 
-/-- A member follows a single dot or paired colons. A double dot
-    introduces a range or forwarded inputs. -/
-private def selected (s : String) (i : String.Pos) : Bool :=
-  if _h : i = 0 then false else
-    let j := s.prev i
-    let c := s.get j
-    if c.isWhitespace then selected s j
-    else if c == '.' then j == 0 || s.get (s.prev j) != '.'
-    else c == ':' && j != 0 && s.get (s.prev j) == ':'
-termination_by i.byteIdx
-decreasing_by exact s.prev_lt_of_pos i _h
-
-/-- Only the declaring fragment can tag a bare private selector.
-    A passed field expression keeps a tag it already acquired. -/
-def LocalRow.annotate (scope : LocalRow) (suffix key : String) (declared : Bool) (mark : LocalMark) : LocalMark :=
-  if !declared || key.front == '{' || suffix.get ⟨key.utf8ByteSize⟩ == '{' then mark
-  else if selected scope.source ⟨scope.source.utf8ByteSize - suffix.utf8ByteSize⟩ then
-    {mark with use := .member key}
-  else if Substitution.labelAt suffix ⟨key.utf8ByteSize⟩ then
-    {mark with use := .label key}
+def LocalMark.annotate (suffix key : String) (declared : Bool) (mark : LocalMark) : LocalMark :=
+  if declared && key.front != '{' && Substitution.labelAt suffix ⟨key.utf8ByteSize⟩ then
+    {mark with label? := some key}
   else mark
 
 /-- Replay edits until the token starts inside a replacement. Return
@@ -139,13 +118,22 @@ def LocalRow.annotate (scope : LocalRow) (suffix key : String) (declared : Bool)
       inserted first e.removed (off-e.start)
     else Replacement.lookup rest (e.original off) literal inserted
 
+def Replacement.supplied (changes : List Replacement) (off : Nat) :=
+  Replacement.lookup changes off false fun _ _ offset => offset == 0
+
+/-- Removing the indentation leaves the UTF-8 suffix unchanged.
+    Count characters on the full row to recover the column. -/
+def LocalRow.supplied (row : LocalRow) (remaining : Nat) :=
+  !row.inputs.isEmpty &&
+    Replacement.supplied row.inputs (row.source.extract 0 ⟨row.source.utf8ByteSize - remaining⟩).length
+
 /-- A private root can continue into an adjacent literal suffix. -/
 def LocalRow.mark? (scope : LocalRow) (changes : List Replacement) (off : Nat) : Option LocalMark :=
   Replacement.lookup changes off none fun first width offset =>
     let suffix := scope.source.drop first
     let key := suffix.take width
     (scope.keys.find? key).bind fun entry =>
-      (entry.marks.lookup offset).map (scope.annotate suffix key entry.declared)
+      (entry.marks.lookup offset).map (LocalMark.annotate suffix key entry.declared)
 
 def RowOrigin.input? (o : RowOrigin) (key : String) : Option (String × LocalMarks) := do
   let text ← o.caller[key]?

@@ -21,7 +21,7 @@ def initial (origin : RowOrigin) (row : String) (indent : Nat) (pad : String) :=
 def column (row : String) := (spaces row).length + 3
 
 private theorem regular (src : PlainRow row) :
-    expandLine path origin row indent env pad = .ok ((plan row indent env pad).foldl emit ⟨"",origin⟩) := by
+    expandLine path origin row indent env pad = .ok ((plan row indent env pad origin.fragment).foldl emit ⟨"",origin⟩) := by
   unfold expandLine
   dsimp only
   rw [plainRow_iff.mpr src]
@@ -41,7 +41,7 @@ private theorem explicit (src : Payload row raw) :
 inductive Outcome (file : String) (o : RowOrigin) (row : String) (indent : Nat) (env : Bindings) (pad : String) :
     Except String ExpandedRow → Prop
   | ordinary (plain : PlainRow row) :
-      Outcome file o row indent env pad (.ok ((plan row indent env pad).foldl emit ⟨"",o⟩))
+      Outcome file o row indent env pad (.ok ((plan row indent env pad o.fragment).foldl emit ⟨"",o⟩))
   | assembly (payload : Payload row raw) (parts : Parts false file o.number env (column row) raw out) :
       Outcome file o row indent env pad (out.map (·.foldl emit (initial o row indent pad)))
 

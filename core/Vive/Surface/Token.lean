@@ -32,8 +32,8 @@ def ColumnName.qualified (col : ColumnName) := col.family ++ "." ++ col.field
 def ColumnName.worker (col : ColumnName) :=
   if col.field.contains '_' then s!"{col.table}_{col.field.length}" else col.table
 
-/-- Resolved names retain their authored spelling, the private binding of
-    a literal selector, or the family and field of a declared column. -/
+/-- Resolved names retain their authored spelling, the lexical site of
+    a qualified selector or the family and field of a declared column. -/
 inductive TokenRole where
   | ordinary
   /-- A receiver and its last selector can come from different modules. -/
@@ -43,7 +43,6 @@ inductive TokenRole where
   /-- The actual place for an explicitly forwarded template input. -/
   | forwarded
   | spelling (name : String)
-  | member (key : String)
   | column (name : ColumnName)
   /-- A resolved numeric name, including an intrinsic operator. -/
   | numeric

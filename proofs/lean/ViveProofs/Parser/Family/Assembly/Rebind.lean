@@ -33,8 +33,8 @@ theorem Parts.rebind (src : Parts false path line env col text (.ok ps)) (bind_ 
       obtain ⟨_,replacement⟩ := bind_ _ _ argument
       exact ⟨_,.parameter hole replacement ok⟩
 
-theorem Plan.rebind (src : Plan path line row k env pad ps) (bind_ : Subsumes env dstEnv) :
-    ∃ parts, Plan file ln row indent dstEnv padding_ parts := by
+theorem Plan.rebind (src : Plan path srcOrigin row k env pad ps) (bind_ : Subsumes env dstEnv) :
+    ∃ parts, Plan file dstOrigin row indent dstEnv padding_ parts := by
   cases src with
   | regular plain => exact ⟨_,.regular plain⟩
   | interpolated payload parts =>
@@ -61,13 +61,13 @@ theorem Supports.subsumes (h : Supports names env) (distinct : names.toList.Nodu
   | some x => exact h name (.inr (key_in _ x braced))
 
 def Symbolic (names : Array String) (row : String) :=
-  ∃ ps, Plan "" 1 row 0 (formals names) "" ps
+  ∃ ps, Plan "" {number:=1} row 0 (formals names) "" ps
 
 theorem Symbolic.fills (ok : Symbolic names row) (h : Supports names env) (distinct : names.toList.Nodup)
     (aligned_ : Aligned row indent) (o : RowOrigin) (file pad : String) :
     ∃ out, expandLine file o row indent env pad = .ok out ∧ Rendered file o row indent env pad out := by
   obtain ⟨_,plan⟩ := ok
-  obtain ⟨parts,spec⟩ := plan.rebind (h.subsumes distinct) (ln:=o.number) (file:=file) (indent:=indent) (padding_:=pad)
+  obtain ⟨parts,spec⟩ := plan.rebind (h.subsumes distinct) (dstOrigin:=o) (file:=file) (indent:=indent) (padding_:=pad)
   let reading : Rendered file o row indent env pad (parts.foldl Diagnostics.Substitution.emit ⟨"",o⟩) := ⟨parts,spec,rfl⟩
   exact ⟨_,(rendered_iff aligned_).mpr reading,reading⟩
 

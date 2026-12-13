@@ -18,9 +18,10 @@ def forwarded (origin : Option RowOrigin) (values : List Operand) : LocalKeys :=
 /-- Expand a default under the preceding parameters' final bindings, retaining
     the same private-name marks as an explicitly forwarded operand. -/
 def markedDefault (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (family : DeclarationFamily) :=
-  let row := Substitution.scan src env 0 0 ⟨"",{number := 0, file := some family.file, statement? := family.statement?, fragment := some {source:=src,keys}}⟩
+  let row := Substitution.scan src env 0 0 ⟨"",{number := 0}⟩
+  let origin := {row.origin with file := some family.file, statement? := family.statement?, fragment := some {source:=src,keys}}
   let ts := (lex "" row.text 0).toOption.getD #[]
-  let roles := ts.foldl (fun k t => tokenOrigin k row.origin t (t.column-1)) {}
+  let roles := ts.foldl (fun k t => tokenOrigin k origin t (t.column-1)) {}
   (row.text,roles)
 
 def preceding (f : DeclarationFamily) (bindings : Substitution.Bindings) (name : String) :=
@@ -65,6 +66,8 @@ def invoke (path : String) (r : ExpandedRow) (fs : TemplateScope) (statements :=
 /-- Root positions are physical ordinals after declarations expand.
     Nested positions belong to their provider's ordered body. -/
 structure Active where
+  /-- Only statement fragments can introduce typed places before a colon. -/
+  statements : Bool := true
   root : Nat
   parents : List ((String × Nat) × Nat) := []
   privateRoots : PrivateRoots := .pure {}
@@ -78,7 +81,7 @@ def Use.scoped (u : Use) (first : Nat) (active : Active) : Use :=
     let stem := privateStem ++ String.intercalate "_" address ++ "_"
     let (bindings,keys) := Analysis.Indexed.foldlArray names (u.bindings,u.keys) fun (bindings,keys) i key =>
       let value := stem ++ toString i
-      let entry := { marks := [(0,{width:=value.length})], declared := true : LocalKey }
+      let entry := { marks := [(0,{width:=value.length})], declared := active.statements : LocalKey }
       (bindings.insert key value, keys.insert key entry)
     let parent := active.privateRoots
     let privateRoots := Thunk.mk fun _ =>

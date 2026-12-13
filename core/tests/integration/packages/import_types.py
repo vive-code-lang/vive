@@ -145,7 +145,7 @@ static for label in {stem}Field
 fn row(x:word):Row
   pair:Pair := ..0
   static for label in Pair
-    pair.label = read_{{label}}(x)?
+    pair.{{label}} = read_{{label}}(x)?
   return Row(pair, .(5 7))
 """)
         invoke(pkg, "pack", "--profile", "release", "-o", root / (name + ".vpkg"))
