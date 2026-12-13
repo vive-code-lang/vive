@@ -529,9 +529,10 @@ def check(draft, vive):
                     expect_trap(compiler, path, "next", "4")
                 if name == "permit":
                     client = path.with_name("client.vive")
-                    run(compiler, "build", client, "-o", binary, "--entry", "score", *options, "--inputs", "3")
-                    denied = run(binary)
-                    assert denied["status"] == "err" and denied["rows"][0]["word"] is None, denied
+                    for entry, bad in (("score", "3"), ("bit", "2")):
+                        run(compiler, "build", client, "-o", binary, "--entry", entry, *options, "--inputs", bad)
+                        denied = run(binary)
+                        assert denied["status"] == "err" and denied["rows"][0]["word"] is None, denied
             if name == "buffer":
                 from core.tests.integration.reference_cases import Call, check_calls
                 check_calls(path, [Call("run", (7,), 0, deny=0, attempts=1),

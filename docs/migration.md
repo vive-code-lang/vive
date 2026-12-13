@@ -209,6 +209,12 @@ refuses, so `main` continues. Migration shares the body with a private
 `[checked]` function and routes nested calls through their checked
 entries. Conversions check domain bounds and preserve signed word bits.
 
+A delegated provider can carry a negative integer in a word slot.
+The [provider example](../tests/migration/permit.vive491) sends −1 as
+`i64(n).bits` and reads it back through `i64.from_bits`. For a Boolean
+payload, only 0 and 1 are valid. On `bit(2)`, draft Reference traps
+and draft native refuses. Both migrated targets refuse.
+
 If an imported call needs only a public domain conversion, the tool
 adds a private function to the caller. For example, it can import
 `arithmetic` and return `word(calculate(arithmetic.Word(x))?)` for

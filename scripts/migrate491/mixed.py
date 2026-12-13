@@ -8,21 +8,6 @@ from .providers import Review
 from .values import Module, fresh, reference
 
 
-def _convert(module, value, original, destination, spelling=str):
-    def signed(ty):
-        return ty in ("i8", "i16", "i32", "i64") or module.domains.get(module.target(ty), (0,))[0] < 0
-
-    if original == "word" and signed(destination):
-        return f"{spelling(destination)}(i64.from_bits({value}))"
-    if destination == "word" and signed(original):
-        return f"i64({value}).bits"
-    if destination == original:
-        return value
-    if destination == "bool":
-        return f"{value} != 0"
-    return f"{spelling(destination)}({value})"
-
-
 def _bridge(module, decl, proc, physical, frame, *, local=None, spelling=str):
     name = local or decl["name"]["text"]
     result = module.type(reference(decl["result"]))
@@ -39,9 +24,7 @@ def _bridge(module, decl, proc, physical, frame, *, local=None, spelling=str):
         roles.append({"name": label, "type": ty, "mode": "read" if mode == "view" else mode})
         labels.append(label)
         src, dest = (ty, slot["type"]) if physical else (slot["type"], ty)
-        if dest == "bool" and src != dest:
-            lines.append(f"  guard {label} <= 1")
-        args.append(_convert(module, label, src, dest, spelling))
+        args.append(module.slot_value(label, src, dest, spelling))
     header = f"fn {frame}({', '.join(params)})"
     caller, callee = (name, frame) if physical else (frame, name)
     lines.insert(0, f"implements {caller}({', '.join(labels)})")
@@ -63,7 +46,7 @@ def _bridge(module, decl, proc, physical, frame, *, local=None, spelling=str):
                 raise Review(f"adapt the {side} slot order of {name}")
             pattern = side + (f"({', '.join(live)})" if live else "")
             types = dict(zip(live, (slots[n] for n in outputs[side])))
-            parts = [_convert(module, n, types[n], module.type(t, checked=True))
+            parts = [module.slot_value(n, types[n], module.type(t, checked=True))
                      for n, t in zip(fields, module.tags[result][tag], strict=True)]
             lines.append(f"    {pattern} => return {result}.{tag}({', '.join(parts)})")
     else:
@@ -73,7 +56,7 @@ def _bridge(module, decl, proc, physical, frame, *, local=None, spelling=str):
         src, dest = (slots[output], result) if physical else (result, slots[output])
         if args == labels and src == dest:
             return None, None, roles, result
-        lines.append("  return " + _convert(module, call + "?", src, dest))
+        lines.append("  return " + module.slot_value(call + "?", src, dest))
         if local:
             header = f"fn {frame}({', '.join(params)}):{dest}"
             lines.pop(0)

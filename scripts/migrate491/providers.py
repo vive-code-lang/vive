@@ -57,7 +57,7 @@ def payload(fn, plan, args, tag, fields):
             live.append((value, fn.module.resources[ty], None))
             value = "move " + value
         elif ty != plan["formals"][i]["type"]:
-            value = f"{ty}({value})"
+            value = fn.module.slot_value(value, plan["formals"][i]["type"], ty)
             checks.append(len(values))
         values.append(value)
     # A returned owner still needs settlement if checking its sibling refuses.
@@ -94,7 +94,7 @@ def wrapper(fn, plan):
                 args[i] = name + ".backing"
         elif plan["formals"][i]["type"] == "word":
             saved = fn.fresh(name + "_arg")
-            value = name if fn.ty(ty) == "word" else f"word({name})"
+            value = fn.module.slot_value(name, fn.ty(ty), "word")
             fn.emit(1, f"{saved} := {value}")
             args[i] = saved
         else:

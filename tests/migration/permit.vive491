@@ -2,6 +2,9 @@ module client;
 domain Small = 0..2;
 pub resource Permit using close;
 domain Zero = 0..0;
+domain Delta = -2..2;
+echo(n:Delta)->Result[Delta,Zero] = identity[word];
+ready(n:word)->Result[Bool,Zero] = identity[word];
 relay(n:word)->Result[word,Zero] = identity[word];
 pub open(n:word)->Result[Permit,word] = create_permit[word];
 pub close(take permit:Permit)->Result[word,word] = close_permit[word];
@@ -24,7 +27,13 @@ pub score(n:word)->word {
     c := match replace(n, false) { Ok(x)=>0; Err(e)=>e; };
     return 100 * a + 10 * b + c;
 }
+pub bit(n:word)->bool {
+    return match ready(n) { Ok(found)=>found; Err(e)=>false; };
+}
 pub main()->word {
+    minus := -Delta(1);
+    same := match echo(minus) { Ok(d)=>d==minus; Err(e)=>false; };
+    if !same || !bit(1) || bit(0) return 0;
     total := score(0) + score(1) + score(2);
     return match relay(total) { Ok(n)=>n; Err(e)=>0; };
 }

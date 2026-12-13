@@ -110,6 +110,21 @@ class Module:
         return {"Word": "word", "Bool": "bool", "Words": "span", "words": "span",
                 "Bytes": "mutbytes" if mode == "edit" else "bytes"}.get(name, name)
 
+    def slot_value(self, value, original, destination, spelling=str):
+        """Translate the draft's word representation at a value boundary."""
+        def signed(ty):
+            return ty in ("i8", "i16", "i32", "i64") or self.domains.get(self.target(ty), (0,))[0] < 0
+
+        if original == "word" and signed(destination):
+            return f"{spelling(destination)}(i64.from_bits({value}))"
+        if destination == "word" and signed(original):
+            return f"i64({value}).bits"
+        if destination == original:
+            return value
+        if destination == "bool":
+            return f"range<0,1>({value}) != 0"
+        return f"{spelling(destination)}({value})"
+
     def owns(self, ty):
         if isinstance(ty, dict):
             return any(map(self.owns, ty.get("Result", ())))
