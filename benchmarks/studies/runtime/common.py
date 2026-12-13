@@ -18,6 +18,9 @@ def history(name, file):
     return module
 
 
+host_oracle = history("host_oracle", "host_oracle.py")
+
+
 class Native:
     def __init__(self, core, out, args):
         self.core, self.out, self.args = core.resolve(), out.resolve(), args
@@ -87,6 +90,10 @@ class Native:
     def export(self, name, source, proc, grants=()):
         flags = [a for grant in grants for a in ("--trust-foreign-module", grant)]
         return self.emit(name, ["export", self.entry(name, source), proc, "vive_" + name, *flags])
+
+    def workers(self, directory, name, source, proc, callees):
+        return host_oracle.issue_workers(self.core, directory, self.entry(name, source), proc,
+                                         "vive_" + name, callees, run=self.run)
 
     def sizes(self, path, symbol=None):
         data = {"file_bytes": path.stat().st_size}

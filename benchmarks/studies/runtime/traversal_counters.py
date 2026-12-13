@@ -6,7 +6,7 @@ import re
 import shutil
 import sys
 
-from common import HISTORY, ROOT, history
+from common import HISTORY, ROOT, history, host_oracle
 from collection_counters import binaries, heap_counts, heap_row
 
 CLOCK = HISTORY / "owned-vector"
@@ -303,8 +303,6 @@ def deque_region_guest(b, family):
     src = HISTORY / family
     client = history(family + "-client", family + "/client.py")
     root, export, procedure, region, labels = DEQUE_REGIONS[family]
-    resolver = b.core / "bench/slice-match/query-only/Worker.lean"
-    env = {**os.environ, "LEAN_PATH": str(b.core / ".lake/build/lib/lean")}
     counter = history("deque_scoped_ir", "owned-vector/scoped_ir.py")
     driver = b.out / "deque-host.c"
     driver.write_text(client.DRIVER)
@@ -314,18 +312,12 @@ def deque_region_guest(b, family):
         directory = b.out / kind
         directory.mkdir(exist_ok=True)
         subject = client.make(directory, kind)
-        unit = b.export(export, subject, root)
-        entry = b.entry(export, subject)
-        worker = b.run([b.args.lean, "--run", resolver, entry, root, procedure], env=env).stdout.strip()
-        code = unit.read_text()
-        signature = "static inline bool " + worker + "("
-        if code.count(signature) != 2:
-            raise ValueError(f"{procedure} did not resolve to a unique generated worker")
-        code = code.replace(signature, "__attribute__((noinline)) bool " + region + "(")
-        unit.write_text(code.replace(worker + "(", region + "("))
+        unit, workers = b.workers(directory, export, subject, root, [procedure])
+        marked = directory / "marked.c"
+        marked.write_text(host_oracle.outline_worker(unit.read_text(), workers[procedure], region))
         cpp_flags = ["-DOWNED"] if kind == "owner" else []
         rust_flags = (["-Ctarget-cpu=x86-64-v3"] if flags() else []) + (["--cfg", "owned"] if kind == "owner" else [])
-        bodies = {"vive": b.object(unit, kind + "-body", flags=flags()),
+        bodies = {"vive": b.object(marked, kind + "-body", flags=flags()),
                   "cpp": b.object(src / "cost.cpp", kind + "-cpp", cpp=True, flags=[*flags(), *cpp_flags]),
                   "rust": b.rust_library(src / "cost.rs", kind + "-rust", flags=rust_flags)}
         for arm, body in bodies.items():
@@ -351,8 +343,6 @@ def resident_slice(b, family):
     common = HISTORY / "slice-chunks/traversal"
     support = HISTORY / "slice-match/query-only"
     model = history(family + "-oracle", family + "/traversal/measure.py")
-    env = {**os.environ, "LEAN_PATH": str(b.core / ".lake/build/lib/lean")}
-    resolver = b.core / "bench/slice-match/query-only/Worker.lean"
     bridge = b.object(support / "bridge.c", "bridge", flags=flags())
     options = ["-DPREPARE=prepare_query", "-DKERNEL=run_query", *flags()]
     main = b.object(CLOCK / "driver.c", "driver", flags=options)
@@ -364,13 +354,11 @@ def resident_slice(b, family):
         directory = b.out / kind
         directory.mkdir(exist_ok=True)
         source = workload / "workload.vive"
-        unit = b.export(kind, source, kind)
+        unit, workers = b.workers(directory, kind, source, kind, ["traverse"])
         shutil.copyfile(unit, directory / "unit.c")
-        symbol = b.run([b.args.lean, "--run", resolver, b.entry(kind, source), kind, "traverse"],
-                       env=env).stdout.strip()
         body = b.object(common / "fixture.c", kind + "-body",
                         flags=[*flags(), "-I", directory, "-DOWNER=" + str(int(owner)),
-                               "-DTRAVERSE=" + symbol, "-DVIVE_OBSERVE=0"])
+                               "-DTRAVERSE=" + workers["traverse"], "-DVIVE_OBSERVE=0"])
         rust_flags = (["-Ctarget-cpu=x86-64-v3"] if flags() else []) + (["--cfg", "owner"] if owner else [])
         stock = b.rust_library(workload / "stock.rs", kind + "-rust", flags=rust_flags)
         bodies = {"vive": body, "rust": stock}

@@ -45,6 +45,12 @@ For set latency at 4,096 keys, run the growing and reserved cases together.
 
 Use `./benchmarks/bench coverage runtime-set-heap --details` to find the original set study and `python3 benchmarks/studies/runtime/run.py --help` for direct driver names. The [original guide](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/benchmarks/studies/runtime/README.md) describes the clock for each program, compiler, heap, instruction and handoff study. Follow the [frozen launcher](../../README.md#historical-performance-evidence) for the matching checkout and native case catalog. The [eight-lane resampler fixture](f32x8/README.md) retains its own source revision and license.
 
+### Inspect the code behind a counter
+
+Run `python3 benchmarks/studies/runtime/run.py boxed-instructions --out /tmp/boxed-counts` on Linux with Valgrind, a C compiler and Rust. Each payload directory keeps the C unit and `interface.json` from one Core export. The study gives the two conversion workers external, non-inlined definitions in `marked.c` so Callgrind can count each call. The counts apply to the marked build.
+
+`deque-drain-instructions` and `deque-filter-instructions` mark their measured workers the same way. `slice-iterator-counters` and `slice-chunk-counters` bind the original traversal worker to a prebuilt fixture using the same manifest. In all five studies, `commands.json` records the export and build commands.
+
 ### Reuse the native batch programs
 
 The historical `host` and `pipeline` studies each generate a 32-job index. The first run saves its binaries under `--out`. In the same compiler checkout, give that directory to `--batch-products` and choose a new `--out` to run the existing programs on a fresh input. The stage clock covers worker computation. The whole-process clock includes launch and file I/O. Both modes check every index byte. [Build and prepared-run receipts](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/core/prepared-batch-products.json.gz)

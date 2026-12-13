@@ -73,7 +73,7 @@ def main():
         cli.add_argument("--full-handoff", action="store_true", help="use all original shuffled permutation blocks")
         cli.add_argument("--handoff-calls", type=int, help="complete scored calls per child (4 quick, 128 full)")
     args = cli.parse_args()
-    if args.study in {"boxed-instructions", "choice-allocation", "choice-scalar", "cleanup"} and not shutil.which(args.lean):
+    if args.study in {"choice-allocation", "choice-scalar", "cleanup"} and not shutil.which(args.lean):
         sys.path.insert(0, str(ROOT))
         from benchmarks.build import lake_for
         args.lean = str(Path(lake_for(args.core, None)).with_name("lean"))

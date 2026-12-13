@@ -37,17 +37,22 @@ def rust_profiles(output, oracle, sources, includes, cc, rustc):
     return profiles
 
 
+def issue_workers(issuer, directory, source, entry, symbol, callees, *, env=None, run=subprocess.run):
+    """Keep the C unit and the manifest that assigns its private symbols together."""
+    manifest = directory / "interface.json"
+    run([issuer / ".lake/build/bin/nativeC", "export-many", "--interface", manifest,
+         source, directory, entry, symbol], check=True, env=env)
+    workers = json.loads(manifest.read_text())["exports"][0]["workers"]
+    names = {}
+    for callee in callees:
+        names[callee], = (w["symbol"] for w in workers if w["procedure"] == callee)
+    return directory / f"{symbol}.c", names
+
+
 def export_workers(issuer, source, entry, symbol, callees, env=None):
-    """Resolve the private symbols in the manifest issued alongside the C unit."""
     with TemporaryDirectory() as tmp:
-        manifest = Path(tmp) / "interface.json"
-        subprocess.run([issuer / ".lake/build/bin/nativeC", "export-many", "--interface", manifest,
-                        source, tmp, entry, symbol], check=True, env=env)
-        workers = json.loads(manifest.read_text())["exports"][0]["workers"]
-        names = {}
-        for callee in callees:
-            names[callee], = (w["symbol"] for w in workers if w["procedure"] == callee)
-        return (Path(tmp) / f"{symbol}.c").read_text(), names
+        unit, names = issue_workers(issuer, Path(tmp), source, entry, symbol, callees, env=env)
+        return unit.read_text(), names
 
 
 def worker_symbols(issuer, source, entry, callees, *, env=None):

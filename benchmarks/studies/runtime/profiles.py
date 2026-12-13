@@ -1,14 +1,13 @@
 """Count marked conversion instructions and profile complete Linux thread handoffs."""
 import os
 
-from common import HISTORY, ROOT, history
+from common import HISTORY, ROOT, history, host_oracle
 
 
 def boxed(b):
     src = HISTORY / "boxed-slice"
-    workers = b.core / "bench/slice-match/query-only/Worker.lean"
     scoped = history("callgrind_instructions", "owned-vector/scoped_ir.py")
-    env = {**os.environ, "LEAN_PATH": str(b.core / ".lake/build/lib/lean"), "LD_BIND_NOW": "1"}
+    env = {**os.environ, "LD_BIND_NOW": "1"}
     driver = b.out / "boxed-driver.c"
     driver.write_text("""#include <stdbool.h>
 #include <stdint.h>
@@ -21,19 +20,17 @@ int main(void) {
 """)
     rows = []
     for item, proc, extra in [("word", "boxed_word_cost", []), ("owner", "boxed_duty_cost", ["--cfg", "owned_duty"])]:
-        core = b.export("boxed", src / "trace.vive", proc)
-        # Resolve the original library declarations through the checked source
-        # graph. Worker numbering may legitimately change between compilers.
-        names = [b.run([b.args.lean, "--run", workers, b.entry("boxed", src / "trace.vive"), proc, name], env=env).stdout.strip()
-                 for name in ("vector_into_boxed_slice", "boxed_slice_into_vec")]
+        directory = b.out / item
+        directory.mkdir(exist_ok=True)
+        core, workers = b.workers(directory, "boxed", src / "trace.vive", proc,
+                                  ["vector_into_boxed_slice", "boxed_slice_into_vec"])
         code = core.read_text()
+        names = list(workers.values())
         for name in names:
-            original = "static inline bool " + name + "("
-            if original not in code:
-                raise ValueError(f"checked worker {name} is absent in generated code")
-            code = code.replace(original, "__attribute__((noinline)) static bool " + name + "(")
-        core.write_text(code)
-        obj = b.object(core, item + "-core")
+            code = host_oracle.outline_worker(code, name, name)
+        marked = directory / "marked.c"
+        marked.write_text(code)
+        obj = b.object(marked, item + "-core")
         rust = b.out / (item + "-rust.a")
         b.run([b.rust, "--edition=2021", "--crate-type=staticlib", "-Copt-level=3", "-Cpanic=abort",
                "--cfg", "boxed_markers", *extra, src / "cost.rs", "-o", rust])
