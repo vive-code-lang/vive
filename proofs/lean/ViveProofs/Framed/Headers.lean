@@ -11,8 +11,10 @@ open Vive.Core Vive.Core.Reference
 open Vive.Surface.Frame.Logical (Header)
 open Parser.Layout.Retained (AuthoredAt)
 
+/-- The header orders the written names. Return events use their physical
+    operand spellings, including the protected name for `else`. -/
 def destinations (header : Header) (ok : Bool) :=
-  if ok then header.outputs.map (·.name) else header.failure
+  (if ok then header.outputs.map (·.name) else header.failure).map Vive.SourceSlots.operandName
 
 theorem header_results {src : Frame.Source} (captured : AuthoredAt snapshot file codes row header src.body)
     (ok : Bool) : FrameOrigin.authored.outputs src ok = some (destinations header ok) := by
