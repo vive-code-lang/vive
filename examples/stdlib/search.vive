@@ -1,28 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Find a key's half-open range or its insertion index in sorted words.
-module stdlib_search;
-import std.search as s;
+module stdlib_search
+import std.search (binary_search, upper_bound)
 
-pub sum Report {
-  Bounds(s.Index,s.Index),
-  Found(s.Index),
-  Inserted(s.Index),
-  Unexpected
-}
+pub variant Report = Bounds first:word stop:word | Inserted index:word derive copy forget
 
-pub run(view input:Words, key:s.Value)->Report {
-  // bounds returns Missing(lower,upper) when the key is absent,
-  // Found(lower,upper) when present (lower < upper).
-  match s.bounds(input,key) {
-    Missing(lo,up) => {
-      // find returns Err(insertion_index) for a missing key.
-      match s.find(input,key) {
-        Err(pos) => { return Inserted(pos); }
-        Ok(_) => { return Unexpected(); }
-      }
-    }
-    Found(lo,up) => {
-      return Bounds(lo,up);
-    }
-  }
-}
+# A hit spans every duplicate. A miss returns the insertion point.
+pub fn run(input:span, key:word):Report
+  match try binary_search(edit input, key)
+    ok(first) => return Report.Bounds(first, upper_bound(edit input, key)?)
+    err(pos) => return Report.Inserted(pos)

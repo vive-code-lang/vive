@@ -1,36 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Build [5, 10, 20], remove the middle element and pop the last one.
-module stdlib_vector;
-import std.vector as v;
+module stdlib_vector
+import std.owned_vector (vector_init, vector_insert, vector_pop, vector_push, vector_remove)
 
-pub sum Report {
-  Ok(v.Count, v.Value),
-  InitRefused,
-  Unexpected
-}
+pub variant Report = Ok size first:word | InitRefused | Unexpected derive copy forget
 
-exercise(edit vec:v.Vector) -> Report {
-  Ok(_) := v.push(vec,10) else return Unexpected();
-  Ok(_) := v.push(vec,20) else return Unexpected();
-  Ok(_) := v.insert(vec,0,5) else return Unexpected();
-  Ok(first) := v.get(vec,0) else return Unexpected();
-  if first != 5 return Unexpected();
-  Ok(last) := v.get(vec,2) else return Unexpected();
-  if last != 20 return Unexpected();
-  Ok(middle) := v.remove(vec,1) else return Unexpected();
-  if middle != 10 return Unexpected();
-  Ok(remaining) := v.len(vec) else return Unexpected();
-  if remaining != 2 return Unexpected();
-  Ok(popped) := v.pop(vec) else return Unexpected();
-  if popped != 20 return Unexpected();
-  Ok(size) := v.len(vec) else return Unexpected();
-  if size != 1 return Unexpected();
-  return Ok(size,first);
-}
-
-pub run() -> Report {
-  Ok(vec) := v.init(4) else return InitRefused();
-  report := exercise(vec);
-  _ := v.release(vec);
-  return report;
-}
+# Build [5, 10, 20], remove the middle value and pop the tail.
+pub fn run():Report
+  on fail return Report.InitRefused()
+  using vec := vector_init<word>(4)?
+  on fail return Report.Unexpected()
+  vector_push(edit vec, 10)?
+  vector_push(edit vec, 20)?
+  vector_insert(edit vec, 0, 5)?
+  middle := vector_remove(edit vec, 1)?
+  last := vector_pop(edit vec)?
+  guard middle == 10, last == 20
+  return Report.Ok(vec.len, vec[0])
