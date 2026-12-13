@@ -36,15 +36,17 @@ namespace deque
     slots.init cells size ?
     pack deq ..
 
-pub fragment RingAdvance syntax pos cap
+# The capacity is a stable operand distinct from the writable position.
+# Read it directly at the wrap, including when the caller supplies a literal.
+pub fragment RingAdvance syntax pos syntax cap
   pos += 1
   select.eq pos pos cap 0 pos
 
-pub fragment RingPrevious syntax pos syntax head cap
+pub fragment RingPrevious syntax pos syntax head syntax cap
   select.eq pos head 0 cap head
   pos -= 1
 
-pub fragment RingPosition syntax pos syntax base syntax offset cap
+pub fragment RingPosition syntax pos syntax base syntax offset syntax cap
   pos = base + offset
   invoke deque_wrap pos cap either
 
