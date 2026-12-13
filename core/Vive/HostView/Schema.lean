@@ -6,6 +6,12 @@ namespace Vive.HostView
 
 open Core
 
+/-- The last component selects a field of a possibly qualified record. -/
+def projectedField? (name : String) : Option (String × String) := do
+  let parts := name.splitOn "."
+  guard (parts.length ≥ 2)
+  return (String.intercalate "." parts.dropLast, parts.getLast!)
+
 namespace Schema
 
 def recordName? : Ty → Option String

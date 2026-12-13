@@ -8,4 +8,4 @@ Row.label name array
 Row.detail values address
 Row.visits hits
 Detail.amount amount
-Detail.ready ready
+member_fields.Payload.ready ready

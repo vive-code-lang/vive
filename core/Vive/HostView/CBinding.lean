@@ -56,7 +56,7 @@ private def Binding.clause (binding : Binding) : List String → Except String B
     if binding.types.contains record then throw s!"duplicate C type for '{record}'"
     return {binding with types := binding.types.insert record (String.intercalate " " types)}
   | qualified :: path :: rest => do
-    let [record, member] := qualified.splitOn "." | throw s!"expected Record.field, got '{qualified}'"
+    let some (record, member) := projectedField? qualified | throw s!"expected Record.field, got '{qualified}'"
     let fields := binding.fields[record]?.getD {}
     if fields.contains member then throw s!"duplicate C projection for '{qualified}'"
     let path ← memberPath path
@@ -76,6 +76,26 @@ def Binding.parse (text : String) : Except String Binding := do
     let words := ((line.splitOn "#").head!.split Char.isWhitespace).filter (!·.isEmpty)
     binding ← (binding.clause words).mapError fun e => s!"C host binding line {i+1}: {e}"
   return {binding with headers := binding.headers.reverse}
+
+private def resolveKeys (names : Std.HashMap String String) (rows : Std.HashMap String α) :
+    Except String (Std.HashMap String α) := do
+  let mut resolved : Std.HashMap String α := {}
+  for (name,row) in rows do
+    let key := names.getD name name
+    if resolved.contains key then throw s!"duplicate C mapping for '{name}'"
+    resolved := resolved.insert key row
+  return resolved
+
+def Binding.resolve (b : Binding) (names : Std.HashMap String String) : Except String Binding := do
+  let mut fields : Std.HashMap String (Std.HashMap String Field) := {}
+  for (name,items) in b.fields do
+    let key := names.getD name name
+    let mut row := fields.getD key {}
+    for (member,field) in items do
+      if row.contains member then throw s!"duplicate C projection for '{name}.{member}'"
+      row := row.insert member field
+    fields := fields.insert key row
+  return {b with fields, types := ← resolveKeys names b.types, owners := ← resolveKeys names b.owners}
 
 /-- A single mapping may serve multiple export roots. Check the entire logical
     schema reachable from this root, including types of nested slice elements. -/

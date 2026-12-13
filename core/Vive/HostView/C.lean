@@ -115,7 +115,7 @@ def projectionChecks (namePrefix : String) (records : List Record) (binding : Op
           let ptr := if f.access matches .address then "&" ++ value else value
           pointsTo ptr [recordType namePrefix name binding]
         | _ => fitsWord value
-      let name := identifier r.name ++ "." ++ identifier field.name
+      let name := String.intercalate "." (((f.record.splitOn ".") ++ [field.name]).map identifier)
       checks := checks.push s!"_Static_assert({test}, \"incompatible C projection for {name}\");"
       if let .count n := f.access then
         checks := checks.push s!"_Static_assert({fitsWord (pathExpr src n)}, \"invalid C count for {name}\");"

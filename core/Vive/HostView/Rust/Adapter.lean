@@ -100,7 +100,7 @@ private def bound (host : Bindings) (symbol : String) : List String :=
     [attr r.stride, "static " ++ r.stride.toUpper ++ ": usize = core::mem::size_of::<<BoundHost as Host>::" ++ r.associated ++ ">();"] ++
     r.fields.flatMap fun f =>
       match f.member with
-      | some m => Rust.memberGetter symbol f.key r.name f.ty m
+      | some m => Rust.memberGetter symbol f.key r.associated f.ty m
       | none => [attr f.key, "unsafe extern \"C-unwind\" fn bound_" ++ f.key ++ "(p: *const u8) -> " ++ Rust.rawType f.ty ++
           " { unsafe { " ++ f.key ++ "::<BoundHost>(p) } }"]
 

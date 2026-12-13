@@ -51,12 +51,17 @@ private def memberShape? (record : String) (index : Nat) (fields : List FieldAcc
 
 private def methodPrefix (record : String) := record.toLower ++ "_"
 
+def labelType (label : String → String) : Ty → Ty
+  | .host (.record n) => .host (.record (label n))
+  | .host (.slice (.record n)) => .host (.slice (.record (label n)))
+  | t => t
+
 /-- Reserve names across the whole reachable schema, including fields supplied
     by concrete members. Switching to a direct getter leaves the other names intact. -/
-def bindings (schema : List Record) (requested : List Member) : Bindings := Id.run do
+def bindings (schema : List Record) (requested : List Member) (label : String → String) : Bindings := Id.run do
   let mut counts : Std.HashMap String Nat := {}
   for r in schema do
-    let stem := methodPrefix r.name
+    let stem := methodPrefix (label r.name)
     for f in r.fields do
       let key := stem ++ f.name
       counts := counts.insert key (counts.getD key 0 + 1)
@@ -64,20 +69,21 @@ def bindings (schema : List Record) (requested : List Member) : Bindings := Id.r
   let mut members := Array.replicate requested.length none
   let mut plans : Array RecordAccess := #[]
   for (r,i) in schema.zipIdx do
-    let stem := methodPrefix r.name
+    let publicName := label r.name
+    let stem := methodPrefix publicName
     let mut accessors : Array FieldAccess := #[]
     for (f,j) in r.fields.zipIdx do
       let name := stem ++ f.name
       let method := if counts[name]! == 1 then rustName name else
-        "ViveEsc_" ++ encodedName r.name ++ "__" ++ encodedName f.name
+        "ViveEsc_" ++ encodedName publicName ++ "__" ++ encodedName f.name
       let key := Projection.fieldKey i j
       let selected := byField.lookup (r.name,f.name)
       if let some (member,k) := selected then members := members.set! k (some (key,member))
-      accessors := accessors.push {key,ty := f.ty,method,member := selected.map Prod.fst}
+      accessors := accessors.push {key,ty := labelType label f.ty,method,member := selected.map Prod.fst}
     let fields := accessors.toList
     plans := plans.push {
-      name := r.name, associated := associated r.name, stride := Projection.strideKey i,
-      fields, shape := memberShape? r.name i fields }
+      name := r.name, associated := associated publicName, stride := Projection.strideKey i,
+      fields, shape := memberShape? publicName i fields }
   let records := plans.toList
   return {records,members := members.toList.filterMap id,shapes := records.filterMap (·.shape)}
 
@@ -112,9 +118,9 @@ def encode (value : String) : Ty → String
 def tagType (key : String) := "ViveTag_" ++ key
 
 /-- The Rust accessor checks the exact stored type and lends the original member. -/
-def memberGetter (symbol key record : String) (ty : Ty) (member : Member) : List String := Id.run do
+def memberGetter (symbol key owner : String) (ty : Ty) (member : Member) : List String := Id.run do
   let attr := fun suffix => "#[unsafe(export_name = \"" ++ symbol ++ "_" ++ key ++ suffix ++ "\")]"
-  let recordTy := "<BoundHost as Host>::" ++ associated record
+  let recordTy := "<BoundHost as Host>::" ++ owner
   let (storage, read) := match ty with
     | .host .text => ("self::alloc::string::String", "field.as_str()")
     | .host (.slice .text) => ("self::alloc::vec::Vec<self::alloc::string::String>", "field.as_slice()")

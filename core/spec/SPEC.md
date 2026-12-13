@@ -3163,6 +3163,11 @@ lake exe nativeC export-many --interface "$out/interface.json" \
 ```
 
 The binding describes the logical records in terms of existing C structs.
+C and Rust projection files resolve record names in the exporting file's
+scope. Here `import member_fields (Payload as Detail, Row, Group, checked_amount)`
+makes `Detail.ready` and `member_fields.Payload.ready` name the same field.
+Rust's generated trait uses the unqualified type name when available.
+If several aliases qualify, it uses the first in lexical order.
 
 ```text
 include members.h
@@ -3175,7 +3180,7 @@ Row.label name array
 Row.detail values address
 Row.visits hits
 Detail.amount amount
-Detail.ready ready
+member_fields.Payload.ready ready
 ```
 
 | Mapping | Meaning |

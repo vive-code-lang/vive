@@ -50,6 +50,20 @@ structure ExportGroup where
   sources : Array String
   withInterface : Bool
 
+/-- A projection names a type in the exporting file. Prefer an unqualified
+    import for Rust associated types, breaking ties in lexical order. -/
+private def rustRequest (names : Source.Symbols) (req : Core.Native.BorrowedABI.Request) :
+    Core.Native.BorrowedABI.Request := Id.run do
+  let members := req.members.map fun m => {m with record := names.getD m.record m.record}
+  let mut labels : Source.Symbols := {}
+  for (name,key) in names do
+    if let some prev := labels[key]? then
+      if prev.contains '.' == name.contains '.' then
+        if prev < name then continue
+      else if name.contains '.' then continue
+    labels := labels.insert key name
+  return {req with members, label := fun key => labels.getD key key}
+
 def ExportGroup.prepare (path : String) (selection : ExportSelection) (flags : List String) (withInterface := false)
     (binding : Option Core.Native.BorrowedABI.Request := none) : IO ExportGroup := do
   let options ← readExportOptions flags
@@ -60,8 +74,11 @@ def ExportGroup.prepare (path : String) (selection : ExportSelection) (flags : L
   let entries ← IO.ofExcept (selection.resolve file members graph)
   let symbols := entries.map Prod.snd
   options.validate symbols
+  let names := (input.names.getD input.texts.head!.1 {}).nominals
+  let binding := binding.map (rustRequest names)
+  let cBinding ← options.cBinding.mapM fun b => IO.ofExcept (b.resolve names)
   let emit ← IO.ofExcept (exporter graph symbols options.trusted options.valueRoots (← loopPolicy)
-    options.optimizer options.workspaceRoots binding options.cBinding withInterface)
+    options.optimizer options.workspaceRoots binding cBinding withInterface)
   let emit : Exporter := fun name symbol placement => do
     emit (← Entries.inFile graph file name members) symbol placement
   if !withInterface then return ⟨entries, emit, path, #[], false⟩
