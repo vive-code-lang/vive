@@ -1151,7 +1151,8 @@ A dynamic cut retains its bounds check and can refuse.
 
 For a shared `bytes` or `view<u8>` destination, `borrow.place` can also
 lend all initialized octets of a named `slice<u8>`, octet array or octet
-buffer, including a reference to the array or buffer. This total
+buffer, or the unread octets of a `compact<u8>` cursor. The array, buffer
+or cursor can also be a reference. This total
 [shared projection](../Vive/Core/Check/CallAccess.lean) keeps the lender
 live. Reference holds immutable octets. Native C points into the original
 storage. A returned loan still requires a compatible retained input.

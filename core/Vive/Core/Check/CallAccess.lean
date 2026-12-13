@@ -1,5 +1,6 @@
 import Vive.Core.IR.Declarations
 import Vive.Core.IR.Operation
+import Vive.Core.TypeBindings
 
 /-! Call permissions for whole slots and projected byte windows. -/
 namespace Vive.Core
@@ -61,8 +62,7 @@ def Ty.storedByteRoot (t : Ty) := t matches .ref _ | .slice .octet
 
 /-- A read-only projection can retain the lender’s octets through its loan. -/
 def Ty.sharesOctets (source target : Ty) : Bool :=
-  (target == .bytes || target == .view false .octet) &&
-    (source matches .slice .octet | .ref (.buf .octet) | .ref (.array _ .octet) | .buf .octet | .array _ .octet)
+  (target == .bytes || target == .view false .octet) && (inline source.sliceElement?).any (· == .octet)
 
 def Ty.isLoanResult (ty : Ty) : Bool := (ty matches .ref _ | .slice _) || ty.isWindow
 

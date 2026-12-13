@@ -82,7 +82,11 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       let expr := e.layout.viewABI.readField e.layout.hostViews (r src) record member index ty
       return edges.assign (r dst) expr
     | .shareBytes dst src =>
-      let extent := match (← e.typeAt src).referent with
+      let parent := (← e.typeAt src).referent
+      if parent matches .compact _ then
+        let ty := e.layout.ctype (← e.typeAt dst)
+        return edges.assign (r dst) ((← e.indexedStore src).unreadView ty)
+      let extent := match parent with
         | .array count _ => LoanExtent.fixed count none
         | _ => .slice
       Object.render e pc (.lend dst src extent .octet) yes no

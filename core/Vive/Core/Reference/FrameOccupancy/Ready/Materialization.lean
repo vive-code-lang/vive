@@ -52,6 +52,8 @@ theorem lendOctets_exact (read : liveAt slots i = .ok v) (source : OctetSource v
   cases source <;> simp only [lendOctets,read,bind,Except.bind,pure,Except.pure] at * <;> erw [ran]
 
 inductive SharedSource : Value → Subarray Value → Prop where
+  | cursor : SharedSource (.compact cap c) c.pending.toArray.toSubarray
+  | cursorRef : SharedSource (.reference (.compact cap c)) c.pending.toArray.toSubarray
   | ownedArray : SharedSource (.record fields) fields.toArray.toSubarray
   | ownedBuffer : SharedSource (.buffer cap values) values.toSubarray
   | array : SharedSource (.reference (.record fields)) fields.toArray.toSubarray

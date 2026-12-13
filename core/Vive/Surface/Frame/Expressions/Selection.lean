@@ -179,11 +179,7 @@ def Evaluator.readWindow (eval : Evaluator) (e parent : Expr) (site : Site)
   let (a,n,_) ← Observe.group (windowBounds eval.coordinateInput first width false {} stride)
   let dst ← dest.elim (freshSlot ty) pure
   let src ← child.elim (pure src) fun elem => childView site src elem.spelling
-  if Callables.needsSlice storage ((← placeType dst).bind (← get).calls.storageType?) then
-    let tmp ← freshSlot "slice<u8>"
-    emit site ["slice.open",tmp,src,a,n,"?"]
-    emit site [op,dst,tmp,"0",n,"?"]
-  else emit site [op,dst,src,a,n,"?"]
+  emit site [op,dst,src,a,n,"?"]
   return dst
 
 def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)

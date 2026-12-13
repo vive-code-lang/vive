@@ -50,6 +50,15 @@ pub fn peek(x:bytes)
   x[0] = 3
   return saved[0]
 """,
+            """pub fn observe(take x:compact<u8>):word
+  on fail drop(x)
+  saved:bytes := x
+  let item:u8
+  compact.next x item ?
+  result := saved[0]
+  drop(x)
+  return result
+""",
             """pub fn observe(edit x:u8[2]):word
   saved:bytes := x
   x[0] = 3

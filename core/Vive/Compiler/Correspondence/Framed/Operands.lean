@@ -309,11 +309,7 @@ private def byteLength (site : Site) (base : Expr) : Read (String × String) := 
 def openRange (site : Site) (op dst src first count : String) : Read Unit := do
   let ty := (← nameType src).bind (← read).calls.storageType?
   let op := Surface.Frame.Callables.projectedWindow ty op
-  if Surface.Frame.Callables.needsSlice ty ((← typeOf dst).bind (← read).calls.storageType?) then
-    let tmp ← temporary "slice<u8>"
-    effect site "slice.open" [tmp,src,first,count] .propagate
-    effect site op [dst,tmp,"0",count] .propagate
-  else effect site op [dst,src,first,count] .propagate
+  effect site op [dst,src,first,count] .propagate
 
 private def wholeSize (site : Site) (src : Expr) : Read (String × String) := do
   if let some (.array n _) := (← declaredType? src).map Core.Ty.referent then

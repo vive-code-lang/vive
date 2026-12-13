@@ -2,7 +2,7 @@
 import ctypes as c
 import unittest
 
-from caller import BYTE, Caller, NATIVE, OUT, VIVE, WORD, observe
+from caller import BYTE, CORE, Caller, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Windows(Caller):
@@ -43,6 +43,35 @@ pub fn caller(index:word) -> a b c:word
         assert observe(fn, 1) == (42, 42, 1)
         assert not fn(42, *(c.byref(WORD()) for _ in range(3)))
         self.check_framed('typing', 'sourceOwnership', 'byteAuthority')
+
+    def test_unread_octet_loans(self):
+        examples = CORE.parent / "surface/spec/examples/observations.vive"
+        fn = self.export(examples.read_text() + """
+fn prepare(start:word) -> cur:compact<u8>
+  let data:buffer<u8>
+  buffer.init data 3 ?
+  on fail drop(data)
+  for j in 1..4
+    item := u8(j)
+    buffer.put data item ?
+  compact.open cur data start ?
+
+fn first(src:bytes):word
+  if src.len == 0 return 0
+  return src[0]
+
+fn remaining<T>(xs:view<T>):word => xs.len
+
+pub fn caller(start i:word) -> direct selected width:word
+  using cur := prepare(start)?
+  if try invoke unread(&cur, i, tail, original)
+    return first(cur[i..])?, first(tail)?, tail.len
+  return 0, first(original)?, remaining<u8>(cur)?
+""", [WORD, WORD])
+        assert observe(fn, 1, 1) == (3, 3, 1)
+        assert observe(fn, 1, 3) == (0, 2, 2)
+        assert observe(fn, 3, 0) == (0, 0, 0)
+        self.check_framed("sourceOwnership", "typing", "byteAuthority")
 
     def test_word_subspan(self):
         fn = self.export("""places: word

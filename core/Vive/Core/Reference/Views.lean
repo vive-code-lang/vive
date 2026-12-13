@@ -53,6 +53,7 @@ def sharedOctets (value : Value) : Result ByteView := do
     | .slice xs first stop => pure (xs.toSubarray first stop)
     | .record fields | .reference (.record fields) => pure fields.toArray.toSubarray
     | .buffer _ xs | .reference (.buffer _ xs) => pure xs.toSubarray
+    | .compact _ c | .reference (.compact _ c) => pure c.pending.toArray.toSubarray
     | _ => throw "reference: expected shared octet storage"
   let data ← cells.foldlM pushOctet (ByteArray.emptyWithCapacity cells.size)
   return ⟨.immutable data.data,0,data.size⟩

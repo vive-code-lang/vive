@@ -43,6 +43,15 @@ def cell (s : IndexedStore) (index : String) (readOnly := false) : String :=
 
 def elementSize (s : IndexedStore) := s!"sizeof({s.layout.ctype s.elem})"
 
+/-- A fresh slice covers the live array, buffer or unread cursor range. -/
+def unreadView (s : IndexedStore) (ty : String) : String :=
+  let n := storageLength s.ty s.place
+  let data := match s.ty.referent with
+    | .array .. => s.place ++ ".data"
+    | .compact _ => s!"{n} ? (const uint8_t *){s.place}.storage.data + {s.place}.read * {s.elementSize} : NULL"
+    | _ => s!"{n} ? {s.place}.data : NULL"
+  "VV_LITERAL(" ++ ty ++ "){" ++ data ++ ", " ++ n ++ "}"
+
 def transfer (s : IndexedStore) := s.layout.transfer s.elem
 
 /-- Occupancy tests and updates must use the same representation. -/

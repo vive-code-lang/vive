@@ -21,7 +21,7 @@ private def viewOutput : Operand × Slot → Option Nat
   | _ => none
 
 private def loanType (callee : Proc) (types : List Ty) (src formal : Slot) (w : Option CallWindow) : Ty :=
-  if types.isEmpty || (w.isNone && !(src.ty.referent matches .array .. | .slice .. | .buf .. | .named ..)) then formal.ty
+  if types.isEmpty || (w.isNone && !(src.ty.referent matches .array .. | .slice .. | .buf .. | .compact .. | .named ..)) then formal.ty
   else formal.ty.subst (callee.params.zip types)
 
 /-- Span and slice projections open a local descriptor. Inline arrays also
@@ -63,7 +63,7 @@ structure CallArgs where
 private def elementForm? (src dst : Ty) (w : Option CallWindow) : Option LoanForm :=
   if PlaceOperands.lendsRange src dst then some .elements
   else if w.isNone && src.wholeView dst then some .place
-  else if dst.isByteView && (src.referent matches .array _ .octet) then some .bytes
+  else if dst.isByteView && (src.referent matches .array _ .octet | .compact .octet) then some .bytes
   else none
 
 /-- How the call passes a supplied place. The source name, ordinal

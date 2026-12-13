@@ -67,6 +67,10 @@ pub fn skip(src:bytes, i:word) -> tail:bytes ! original:bytes
   on fail fail src
   return src[i..]
 
+pub fn unread(src:&compact<u8>, i:word) -> tail:bytes ! original:bytes
+  on fail fail src
+  return src[i..]
+
 pub fn tagged(tag:&u8[2], src:u8[]) -> packet:bytes@src ! expected:bytes@tag
   on fail fail tag[..]
   guard src[..2] == tag[..]

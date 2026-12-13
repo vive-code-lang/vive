@@ -21,7 +21,7 @@ def HostOperands (rs : List Record) (row : Facts) : HostView.Op → Prop
   | .get _ src i => (row[src]!.kind matches some (.slice _)) ∧ WordOperand row i
   | .shareBytes _ i => (match row[i]!.kind with
     | some (.slice .octet) | some (.reference (.buf .octet)) | some (.reference (.array _ .octet))
-    | some (.buffer .octet) => true
+    | some (.buffer .octet) | some (.cursor .octet) | some (.reference (.compact .octet)) => true
     | some (.product ts) => ts.all (· == .octet)
     | _ => false) = true
   | .table _ _ rows => ∀ i ∈ rows, row[i]!.kind = some .bytes
@@ -30,35 +30,21 @@ def HostOperands (rs : List Record) (row : Facts) : HostView.Op → Prop
 instance (rs row op) : Decidable (HostOperands rs row op) := by
   cases op <;> unfold HostOperands <;> infer_instance
 
-private theorem arrayOctets {ts : List Ty} {vs : List Value} (shape : Shaped rs (.product ts) (.record vs))
-    (types : ts.all (· == .octet)) : ∀ cell ∈ vs.toArray, Shaped rs .octet cell := by
-  cases shape with
-  | product width each =>
-    intro cell hit
-    obtain ⟨j,bound,rfl⟩ := List.mem_iff_getElem.mp (Array.mem_toArray.mp hit)
-    have at_ : j < ts.length := by rw [width]; exact bound
-    apply Shaped.field (.product width each) (ty := .octet) (i := j)
-    · rw [List.getElem?_eq_getElem at_,beq_iff_eq.mp ((List.all_eq_true.mp types) _ (List.getElem_mem at_))]
-    · simp
-
 theorem Matches.sharedSource (seen : Matches rs args row slots) (ok : HostOperands rs row (.shareBytes d i)) :
     ∃ v cells, liveAt slots i = .ok v ∧ SharedSource v cells ∧ (∀ item ∈ cells.array, Shaped rs .octet item) := by
   simp only [HostOperands] at ok
   split at ok <;> try contradiction
   all_goals
     obtain ⟨_,read,shape⟩ := seen.operand (.inr (by assumption))
+    have cells := seen.backed (t := .octet) (by
+      unfold Composition.residentOf
+      rw [‹row[i]!.kind = _›]
+      first | rfl | simpa [elements,layout] using ok) read
     cases shape
-  · exact ⟨_,_,read,.slice,by rw [base_array]; assumption⟩
-  · rename_i item
-    cases item
-    exact ⟨_,_,read,.buffer,by rw [base_array]; assumption⟩
-  · rename_i item
-    cases item with
-    | product width each =>
-      exact ⟨_,_,read,.array,by rw [base_array]; exact arrayOctets (.product width each) (by simp)⟩
-  · exact ⟨_,_,read,.ownedBuffer,by rw [base_array]; assumption⟩
-  · rename_i width each
-    exact ⟨_,_,read,.ownedArray,by rw [base_array]; exact arrayOctets (.product width each) ok⟩
+    try cases ‹Shaped rs _ _›
+    apply Exists.intro
+    apply Exists.intro
+    exact ⟨read, by constructor, by rw [base_array]; exact cells⟩
 
 theorem Matches.runsHost (seen : Matches rs inputs row s) (ok : HostOperands rs row op) :
     ∃ out, runOp policy s mem (.host op) = .ok out := by

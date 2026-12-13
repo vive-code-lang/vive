@@ -96,8 +96,13 @@ theorem host_inputs (forms : RecordForms g.records)
   case shareBytes d i =>
     have src := (Bool.and_eq_true_iff.mp shape).2
     rw [HostOperands,refs]
+    unfold Ty.sliceElement? at src
     split at src <;> try contradiction
-    all_goals rename_i ty; rw [ty]; first | rfl | simp [layout,Fact.kind]
+    all_goals
+      rename_i ty
+      rw [ty]
+      cases eq_of_beq src
+      first | rfl | simp [layout,Fact.kind]
   case table d home rows =>
     intro i hit
     rw [refs.1 i hit,shape.2.2 i hit]

@@ -75,8 +75,7 @@ theorem element_iff : actual.elementLoan? formal records = some (extent,t) ↔ E
 
 /-- A shared projection retains the existing octets of the sequence. -/
 def shared (actual formal : Ty) : Bool :=
-  (formal == .bytes || formal == .view false .octet) &&
-    (actual matches .slice .octet | .ref (.buf .octet) | .ref (.array _ .octet) | .buf .octet | .array _ .octet)
+  (formal == .bytes || formal == .view false .octet) && actual.sliceElement?.any (· == .octet)
 
 theorem shared_eq : shared actual formal = actual.sharesOctets formal := rfl
 
