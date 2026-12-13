@@ -14,21 +14,24 @@ CORE = ROOT / 'core'
 model = import_module('surface.tests.resources.stack-four.model')
 
 
-def statement_control(source):
+def statement_control(source, parameters):
     """Move each two-arm selection to a helper that returns from a statement match."""
     lines = source.splitlines()
+    names = ','.join(name for name, _ in parameters)
+    inputs = ','.join(name + ':' + ty for name, ty in parameters)
     for ty in ('Choice', 'Pair'):
-        first = lines.index(f'      picked:{ty} := match probe(gate)?')
+        first = next(i for i, row in enumerate(lines) if row.startswith(f'      picked:{ty} := match '))
+        expression = lines[first].split(' := ', 1)[1]
         arms = lines[first + 1:first + 3]
-        lines[first:first + 3] = [f'      picked := select{ty}(gate)?']
-        lines += [f'fn select{ty}(gate:Gate):{ty}', '  match probe(gate)?']
+        lines[first:first + 3] = [f'      picked := select{ty}({names})?']
+        lines += [f'fn select{ty}({inputs}):{ty}', '  ' + expression]
         lines.extend('    ' + arm.strip().replace(' => ', ' => return ') for arm in arms)
     return '\n'.join(lines) + '\n'
 
 
-def observers(shape, prefix):
+def observers(shape, prefix, domains):
     return ''.join(f"""
-pub fn observe_{policy}(flow:{prefix}Flow, gate:{prefix}Gate) -> tag payload:word
+pub fn observe_{policy}(flow:{prefix}{domains[0]}, gate:{prefix}{domains[1]}) -> tag payload:word
   reply := {shape}_{policy}(flow,gate)?
   match reply
     Ok(value) => return 0,word(value)
@@ -47,19 +50,21 @@ def native_observer(work, path, provider):
     return binary
 
 
-def replay(test, packet, *, imported):
+def replay(test, packet, *, imported, worker=None, domains=('Flow', 'Gate'), parameters=(('gate', 'Gate'),)):
     cases = json.loads((packet / 'CASES.json').read_text())['rows']
-    worker = (SOURCE / 'worker.vive').read_text()
+    if worker is None:
+        worker = (SOURCE / 'worker.vive').read_text()
+    outlined = statement_control(worker, parameters)
     for shape in ('record', 'named'):
         profiles = []
-        for body in (worker, statement_control(worker)):
+        for body in (worker, outlined):
             with workspace() as work:
                 path = work / 'worker.vive'
                 path.write_text(body)
                 if imported:
                     path = work / 'entry.vive'
                     path.write_bytes((SOURCE / path.name).read_bytes())
-                path.write_text(path.read_text() + observers(shape, 'w.' if imported else ''))
+                path.write_text(path.read_text() + observers(shape, 'w.' if imported else '', domains))
                 provider = work / 'provider.vive'
                 provider.write_bytes((SOURCE / provider.name).read_bytes())
                 profiles.append(request('api', path=path))

@@ -1,37 +1,19 @@
 """Compound expressions preserve ownership and public return contracts."""
-import hashlib
 import json
 from pathlib import Path
-import tempfile
 import unittest
 
-from surface.tests.native import export, load
-from surface.tests.fixtures.core import CoreTestCase
-
-ROOT = Path(__file__).resolve().parents[3]
-PACKET = ROOT / 'surface/tests/resources/count-compound-scopes'
+from surface.tests.fixtures.compound_scopes import replay
 
 
-class CountCompoundScopes(CoreTestCase):
-    def test_counted_actors_preserve_exact_APIs_and_checked_Core(self):
-        apis = json.loads((PACKET / 'API-SELECTION.json').read_text())
-        with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            library = self.provider(ROOT / 'surface/tests/resources/stack-four/library.vive', directory)
-            for shape in ('record', 'named'):
-                for treatment in ('control', 'candidate'):
-                    checked = load(PACKET / f'{shape}-{treatment}.vive', library)
-                    for entry, literal in apis[shape].items():
-                        expected = dict(literal, fingerprint=hashlib.sha256(json.dumps(
-                            literal, sort_keys=True, separators=(',', ':')).encode()).hexdigest())
-                        with self.subTest(shape=shape, treatment=treatment, entry=entry):
-                            self.assertEqual(checked.api(entry), expected)
-                            for mode in ('inline', 'shared'):
-                                core, mapping = export(checked, entry, calls=mode)
-                                self.assertTrue(mapping)
-                                target = directory / f'{shape}-{treatment}-{entry}-{mode}.vive'
-                                target.write_text(core)
-                                self.core_admits(target)
+PACKET = Path(__file__).resolve().parents[1] / 'resources/count-compound-scopes'
+
+
+class CountCompoundScopes(unittest.TestCase):
+    def test_both_selected_payloads_preserve_cleanup_and_refusals(self):
+        worker = (PACKET / 'current.vive').read_text().replace('../compound-failure-scopes/', '')
+        replay(self, PACKET, imported=False, worker=worker, domains=('Count', 'Mode'),
+               parameters=(('step', 'Step'), ('mode', 'Mode')))
 
     def test_header_control_correction_preserves_all_other_frozen_recipes(self):
         original = json.loads((PACKET / 'ROUTE-CASES.json').read_text())

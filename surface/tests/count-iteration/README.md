@@ -28,6 +28,7 @@ Choose the test by the operation inside the loop. From the root, run `python3 -m
 | Endpoints through the full unsigned word, including early exits near the maximum | `surface.tests.component.test_full_word_counts` | [Full-word cases](full-word/README.md) |
 | Byte reads under a captured endpoint | `surface.tests.component.test_count_bytes` | [Byte cases](bytes/README.md) |
 | Reads through a word span or a helper window | `surface.tests.component.test_count_words` | [Word cases](words/README.md) |
+| Record and variant selection with two live leases | `surface.tests.component.test_count_compound_scopes` | [Typed actions](../resources/count-compound-scopes/current.vive) |
 | Acquiring or transferring a resource in the loop body | `surface.tests.component.test_iteration_local_transitions` | [Current custody rules](../../spec/SPEC.md#s-iter-004) |
 
 A count bounds the index relative to its endpoint. Each reached read still checks the actual span. An endpoint larger than the span can succeed on an early return and trap on a later read. A loop carrying owners must account for the live duties on every back edge and exit.
