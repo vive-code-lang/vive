@@ -52,7 +52,7 @@ private def profileReport (g : Checked) (l : Native.Lowering) (name : String) (p
 /-- Public C wrappers for a graph using typed objects. -/
 def objectExport? (g : Checked) (q : CheckedProc) (units : Products) : Option Value := do
   let objects := Native.ObjectC.applicable g
-  guard (objects || g.procs.any fun f => f.code.any fun ins => match ins with
+  guard (objects || localArrays g || g.procs.any fun f => f.code.any fun ins => match ins with
     | .step (.equalViews ..) .. => true
     | .step (.openWindow w) .. => w.series?.isNone
     | _ => false)

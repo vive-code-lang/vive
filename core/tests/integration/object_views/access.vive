@@ -93,6 +93,11 @@ pub fn latest(n:word) -> result:word
   if row.len == 0 return 17
   return word(item_at(row, 0)?)
 
+pub fn lookup_pair(i:word):word
+  rows := [[11 17], [31 37]]
+  on fail return 0
+  return rows[i >> 1][i & 1]
+
 pub fn read_pair(i:word) -> result:word
   let values:array<word,3>, pair:slice<word>
   array.fill values i

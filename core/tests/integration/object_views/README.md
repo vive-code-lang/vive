@@ -204,6 +204,11 @@ overflow check after reading the 16-bit field. The [worker proof](../../../../pr
 recovers that branch’s destination. The stored value still has to fit
 in 16 bits.
 
+[`lookup_pair`](access.vive) builds a table of two fixed pairs.
+The row and column select one of four words. A missing row returns
+zero. Its [C reader](../../../Vive/C/Objects/Locals/Parser.lean)
+checks the element indices in every initializer.
+
 In [`window_method`](access.vive), `packets[1..][row].u16(delta)?[0]`
 calls the edited packet’s method and reads its first result element.
 `packets[1..][row].tags.u16(order)[0]` reads an ordered pair of bytes.

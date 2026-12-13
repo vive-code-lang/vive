@@ -1186,6 +1186,13 @@ gives that destination on every visit. The [object worker proof](../../proofs/le
 rules out all incoming edges to the omitted refusal label. The packed
 write still checks that the sum fits in the field.
 
+With `lookup_pair`, the [C reader](../Vive/C/Objects/Locals/Parser.lean)
+follows the element stores that build a nested fixed array. The
+[construction proof](../Vive/Core/Native/ObjectC/Locals/Assembly.lean)
+uses their declared strides. This example has `renderedWorker` and
+`renderedExport`. It has no typed object instructions to report under
+`renderedObjects`.
+
 Try the same command with `window_method`. Core unpacks the packet
 into field slots. The C worker keeps the fields in place, increments
 the ID and copies the tags. The [member proof](../../proofs/lean/ViveProofs/Renderer/Objects/Member.lean)

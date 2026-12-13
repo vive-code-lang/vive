@@ -68,26 +68,31 @@ private def contributor (c : Code) (dst : Nat) (p : Scalar.Place) (t : String) (
   guard (slot != dst && v.ty == t)
   return ⟨slot,offset,← measure c t,Storage.named t⟩
 
-private def entries (c : Code) (dst : Nat) (p : Scalar.Place) :
-    List (Declarations.Field × Nat) → Tokens → Option (List Piece × Tokens)
-  | [],ts => some ([],ts)
-  | (f,off)::fs,ts => do
-    let (.field parent name,.symbol "=" :: ts) ← exterior ts | none
-    guard (decide (parent = p) && f.name == name)
-    let (src,.symbol ";" :: ts) ← exterior ts | none
-    let piece ← contributor c dst src f.type_ off
-    let (more,ts) ← entries c dst p fs ts
-    return (piece::more,ts)
-
-private def record (c : Code) (ts : Tokens) : Option Block := do
+/-- Consume a packed product in declaration order. Array elements
+    use the declared stride. Record members use their layout offsets. -/
+private def product (c : Code) (ts : Tokens) : Option Block := do
   let (.field p _,_) ← exterior ts | none
   let (dst,v) ← home c p
   guard (!v.constant)
   let shape ← Declarations.lookup c.registry v.ty
-  let .record _ fs := shape.form | none
-  guard (fs.length == shape.geometry.offsets.length)
-  let (pieces,rest) ← entries c dst p (fs.zip shape.geometry.offsets) ts
-  return .build dst shape.geometry.size pieces (← jump rest)
+  let entry (key ty : String) (suffix : Tokens) (off : Nat) (acc : List Piece × Tokens) := do
+    let (.field parent name,rest) ← exterior acc.2 | none
+    guard (decide (parent = p) && name == key)
+    let .symbol "=" :: rhs ← rest.dropPrefix? suffix | none
+    let (src,.symbol ";" :: tail) ← exterior rhs | none
+    let piece ← contributor c dst src ty off
+    return (piece :: acc.1,tail)
+  let mut acc := ([],ts)
+  match shape.form with
+  | .record _ fs =>
+    guard (fs.length == shape.geometry.offsets.length)
+    for f in fs, offset in shape.geometry.offsets do
+      acc ← entry f.name f.type_ [] offset acc
+  | .array ty n =>
+    let width ← measure c ty
+    for i in [:n] do
+      acc ← entry "data" ty [.symbol "[",.number i,.symbol "]"] (i*width) acc
+  return .build dst shape.geometry.size acc.1.reverse (← jump acc.2)
 
 private def fill (c : Code) (ts : Tokens) : Option Block := do
   let .name "for" :: _ := ts | none
@@ -138,7 +143,7 @@ def integer? (c : Code) : Machine.Block → Option Block
   | _ => none
 
 def parse (c : Code) (ts : Tokens) :=
-  indexed c ts <|> assign c ts <|> flag c ts <|> record c ts <|> fill c ts
+  indexed c ts <|> assign c ts <|> flag c ts <|> product c ts <|> fill c ts
 
 end Parser
 

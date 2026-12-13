@@ -231,6 +231,7 @@ def readings(probe):
 
 def scalar_reads(dll, calls):
     for name, cases in (('read_pair', ((1, 31), (2, 17))),
+                        ('lookup_pair', ((0, 11), (1, 17), (2, 31), (3, 37), (4, 0))),
                         ('latest', ((0, 17), (1, 0), (2, 31))),
                         ('split_pairs', ((0, 0), (1, 107), (2, 7), (3, 0))),
                         ('edit_pairs', ((0, 17), (1, 22), (2, 10)))):
