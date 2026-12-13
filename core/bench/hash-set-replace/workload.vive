@@ -1,139 +1,35 @@
+import "key.vive" (make_key)
 import std.owned_hash_set (HashSet, set_init, set_insert_if_absent, set_len, set_replace)
 
-# Whole lifecycles include table construction, optional replacement, and drop.
-proc hash_capacity in n:word mode:word cap?:word ok = cap err =
-  add cap n n
-  select.eq cap mode 6 n cap
-  return ok
-end
+places: word
+arithmetic wrapping
 
-proc replace_id in n:word i:word mode:word id?:word ok = id err =
-  locals mask:word rank:word odd:word
-  eq mode 2 -> permute plain
-permute:
-  sub mask n 1
-  mul rank i 4099
-  and rank rank mask
-  add id rank rank
-  return ok
-plain:
-  add id i i
-  eq mode 5 -> hot mixed
-hot:
-  set id 0
-  return ok
-mixed:
-  and odd i 1
-  select.eq odd mode 4 odd 1
-  select.eq odd mode 1 0 odd
-  add id id odd
-  return ok
-end
+# Modes 1, 2 and 5 hit. Mode 4 alternates hits and misses. Modes 3 and 6 miss.
+fn replace_id n i mode -> id
+  if mode == 5 return 0
+  if mode == 2 return 2 * (i * 4099 & (n - 1))
+  if mode == 1 return 2 * i
+  return 2 * i + (if mode == 4 then i & 1 else 1)
 
-proc replace_count<T:key> in set:HashSet<T> key:T h:word ok set h err set h
-  locals old:T flag:word
-  match call set_replace<T> set key else declined with None -> inserted | Some old -> replaced
-inserted:
-  set flag 0
-  jump count
-replaced:
-  drop old
-  set flag 1
-count:
-  mul h h 33
-  add h h flag
-  return ok
-declined:
-  drop key
-  return err
-end
+fn word_key id -> key => id
 
-pub proc replace_word in n:word mode:word h?:word ok = h err =
-  locals set:HashSet<word> cap:word i:word id:word key:word inserted:word size:word
-  call hash_capacity n mode cap ?
-  call set_init<word> set cap else empty
-  set id 0
-  set i 0
-fill:
-  lt i n else queries
-  add id i i
-  set key id
-  call set_insert_if_absent<word> set key inserted else bad_key
-  drop inserted
-  add i i 1
-  jump fill
-queries:
-  set h 7
-  eq mode 0 -> finish begin
-begin:
-  set i 0
-next:
-  lt i n else finish
-  drop id
-  call replace_id n i mode id else discard_result
-  set key id
-  call replace_count<word> set key h else discard_result
-  add i i 1
-  jump next
-finish:
-  call set_len<word> set size else discard_result
-  mul h h 33
-  add h h size
-  drop set
-  return ok
-discard_result:
-  drop h
-discard:
-  drop set
-empty:
-  return err
-bad_key:
-  drop key
-  jump discard
-end
+# Whole lifecycles include table construction, optional replacement and drop.
+family Lifecycle K key_of name
+  pub fn name n mode -> h
+    cap := if mode == 6 then n else 2 * n
+    using set:HashSet<K> := set_init(cap)?
+    for i in ..n
+      set_insert_if_absent(edit set, key_of(2 * i)?)?
+    result := 7
+    if mode != 0
+      for i in ..n
+        id := replace_id(..)?
+        match set_replace(edit set, key_of(id)?)?
+          None => result *= 33
+          Some(old) =>
+            drop old
+            result = result * 33 + 1
+    return result * 33 + set_len(&set)?
 
-pub proc replace_owner in n:word mode:word h?:word ok = h err =
-  locals set:HashSet<owner> cap:word i:word id:word key:owner inserted:word size:word tail:word
-  call hash_capacity n mode cap ?
-  call set_init<owner> set cap else empty
-  set id 0
-  set i 0
-fill:
-  lt i n else queries
-  add id i i
-  xor tail id 90
-  owner.from key id tail else discard
-  call set_insert_if_absent<owner> set key inserted else bad_key
-  drop inserted
-  add i i 1
-  jump fill
-queries:
-  set h 7
-  eq mode 0 -> finish begin
-begin:
-  set i 0
-next:
-  lt i n else finish
-  drop id
-  call replace_id n i mode id else discard_result
-  xor tail id 90
-  owner.from key id tail else discard_result
-  call replace_count<owner> set key h else discard_result
-  add i i 1
-  jump next
-finish:
-  call set_len<owner> set size else discard_result
-  mul h h 33
-  add h h size
-  drop set
-  return ok
-discard_result:
-  drop h
-discard:
-  drop set
-empty:
-  return err
-bad_key:
-  drop key
-  jump discard
-end
+instantiate Lifecycle word word_key replace_word
+instantiate Lifecycle owner make_key replace_owner

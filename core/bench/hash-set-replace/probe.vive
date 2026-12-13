@@ -1,107 +1,56 @@
-import std.owned_hash_set (HashSet, HashSetIntoIter, set_contains, set_init, set_insert_if_absent, set_into_iter, set_into_next, set_into_release_empty, set_len, set_replace, set_take)
+import "key.vive" (make_key)
+import std.owned_hash_set (HashSet, set_contains, set_init, set_insert_if_absent, set_into_iter, set_into_next, set_into_release_empty, set_len, set_replace, set_take)
 
-proc make_key in id:word key?:owner ok id key err id
-  locals tail:word
-  xor tail id 90
-  owner.from key id tail else refused
-  return ok
-refused:
-  return err
-end
+places: word
+places set:HashSet<owner>
+arithmetic wrapping
 
-# A returned equal key must still be present, whereas a refused insertion
-# returns the candidate and leaves its key absent.
-proc replace_one in set:HashSet<owner> id:word h:word ok = err =
-  locals key:owner present:word tag:word expected:word kind:word
-  call make_key id key else refused
-  match call set_replace<owner> set key else denied with None -> inserted | Some key -> replaced
-inserted:
-  set kind 1
-  jump record
-replaced:
-  set kind 2
-  set expected 1
-  jump inspect
-denied:
-  set kind 3
-  set expected 0
-inspect:
-  owner.load tag key 0 else bad_key
-  eq tag id else bad_key
-  call set_contains<owner> set key present else bad_key
-  eq present expected else bad_key
-  drop key
-record:
-  mul h h 33
-  add h h kind
-  mul h h 33
-  add h h id
-  return ok
-bad_key:
-  fault
-refused:
-  return err
-end
+# Inspect the exact allocation returned by replacement or refused insertion.
+fn verify(&set, take key:owner, id expected)
+  using key
+  on fail fault()
+  guard key[0] == id
+  guard set_contains(&set, &key)? == expected
 
-pub proc set_replace_trace in n:word reserve:word hole:word base:word stride:word rounds:word h?:word ok = h err =
-  locals set:HashSet<owner> iter:HashSetIntoIter<owner> key:owner old:owner i:word id:word inserted:word size:word total:word
-  call set_init<owner> set reserve else empty
-  set i 0
-fill:
-  lt i n else cut
-  mul id i 2
-  call make_key id key else discard
-  call set_insert_if_absent<owner> set key inserted else discard_key
-  drop inserted
-  add i i 1
-  jump fill
-cut:
-  lt hole n else initial
-  mul id hole 2
-  call make_key id key else discard
-  call set_take<owner> set key old else bad_hole
-  drop key
-  drop old
-initial:
-  set h 7
-  set id base
-  set i 0
-replace:
-  lt i rounds else finish
-  call replace_one set id h else discard_result
-  add id id stride
-  add i i 1
-  jump replace
-finish:
-  call set_len<owner> set size else discard_result
-  mul h h 33
-  add h h size
-  call set_into_iter<owner> set iter else discard_result
-  set total 0
-drain:
-  call set_into_next<owner> iter key else completed
-  owner.load id key 0 else bad_drain
-  add total total id
-  drop key
-  jump drain
-completed:
-  call set_into_release_empty<owner> iter else bad_iter
-  mul h h 33
-  add h h total
-  return ok
-discard_result:
-  drop h
-discard:
-  drop set
-empty:
-  return err
-discard_key:
-  drop key
-  jump discard
-bad_hole:
-  fault
-bad_drain:
-  fault
-bad_iter:
-  fault
-end
+fn replace_one(edit set, id) -> kind
+  key := make_key(id)?
+  match try set_replace(edit set, move key)
+    ok(displaced) =>
+      match displaced
+        None => return 1
+        Some(old) =>
+          verify(&set, move old, id, 1)?
+          return 2
+    err(key) =>
+      verify(&set, move key, id, 0)?
+      return 3
+
+fn drain(take set) -> total ! set
+  iter := set_into_iter(move set)?
+  on fail fault()
+  total = 0
+  while true
+    if !try invoke set_into_next(iter, key) break
+    using key
+    total += key[0]
+  set_into_release_empty(move iter)?
+
+pub fn set_replace_trace n reserve hole base stride rounds -> h
+  using on fail set:HashSet<owner> := set_init(reserve)?
+  for i in ..n
+    set_insert_if_absent(edit set, make_key(2 * i)?)?
+  if hole < n
+    key := make_key(2 * hole)?
+    on fail fault()
+    old := set_take(edit set, &key)?
+    drop key
+    drop old
+
+  result := 7
+  id := base
+  for _ in ..rounds
+    kind := replace_one(edit set, id)?
+    result = (result * 33 + kind) * 33 + id
+    id += stride
+  result = result * 33 + set_len(&set)?
+  return result * 33 + drain(move set)?

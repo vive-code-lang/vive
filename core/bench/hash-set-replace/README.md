@@ -2,6 +2,8 @@
 
 `set_replace` returns `None` on insertion or `Some(old)` after installing an equal key in the original dense slot. The refusal exit returns the offered key. Replacement and insertion use the same vacancy, free list and growth path. [Library](../../std/owned_hash_set.vive)
 
+The [probe](probe.vive) inspects the returned owner and checks membership after both replacement and refusal. It drains the set and folds the remaining key IDs into the digest. The [lifecycle workload](workload.vive) runs the same fill and replacement sequence with words and [two-word keys](key.vive).
+
 The [allocation check](measure.py) counts the directory and dense key slots separately. In the growth workload (mode 6), the filled set allocates a new directory and resizes its slot store. Rust allocates a second table. The check also counts the individual key allocations for both implementations.
 
 ## Earlier qualification
