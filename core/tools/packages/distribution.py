@@ -73,8 +73,8 @@ def assemble(project, objects, requested, *, summaries, target, sources, data, s
     logical = project.images.logical_interfaces(project.packages)
     if logical:
         unit["logical"] = logical
-        unit["clientSignatures"] = {n:s for image in images for n,s in image.get("clientSignatures",{}).items()}
-        unit["entryNames"] = {n: labels for image in images for n, labels in image.get("entryNames", {}).items()}
+    if shared := {n: s for image in images for n, s in image.get("clientSignatures", {}).items()}:
+        unit["clientSignatures"] = shared
     # Downstream table evaluation can call separately compiled helpers.
     index = project.call_index
     body_names = index.reachable(index.tables).union(requested)

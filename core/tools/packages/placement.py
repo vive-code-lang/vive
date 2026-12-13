@@ -127,11 +127,8 @@ def resolve_reborrows(exports, headers):
             name = sig["name"]
             if name not in pending:
                 continue
-            labels = image.get("entryNames", {}).get(name)
-            if labels is None:
-                source = dict(sig["sourceSlots"])
-                labels = [source.get(s["name"], s["name"]) for s in sig["args"]]
-            positions[name] = {label: i for i, label in enumerate(labels) if sig["args"][i]["live"]}
+            source = dict(sig["sourceSlots"])
+            positions[name] = {source.get(s["name"], s["name"]): i for i, s in enumerate(sig["args"]) if s["live"]}
         pending.difference_update(positions)
         if not pending:
             break
