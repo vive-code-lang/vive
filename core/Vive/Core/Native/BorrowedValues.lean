@@ -75,8 +75,8 @@ private def rustValues (records : List Record) (types : List Ty) (label : String
     ["#[allow(non_camel_case_types, non_snake_case)] pub mod values {"] ++ declarations ++ ["}"]}
 
 /-- Admit the inline layout once. Only Rust bindings need the source labels. -/
-def Values.prepare (p : Checked) (l : Layout) (inputs roots : List Ty) :
-    Result (List Object.Declaration × ((String → String) → Values)) := do
+def Values.prepare (p : Checked) (inputs roots : List Ty) :
+    Result (List Ty × ((String → String) → Values)) := do
   if roots.isEmpty && inputs.isEmpty then return ([],fun _ => {})
   unless inputs.isEmpty do
     let publicInputs := Foreign.snapshotRecords p.records (input := true)
@@ -86,6 +86,6 @@ def Values.prepare (p : Checked) (l : Layout) (inputs roots : List Ty) :
   for t in roots do
     unless Foreign.admitsSnapshot public_ t do throw "a value result needs public, copyable fields"
   let types := (← headerTypes p (inputs ++ roots)).filter (!·.isScalar)
-  return (← Object.hostDeclarations p l types false, rustValues p.records types)
+  return (types, rustValues p.records types)
 
 end Vive.Core.Native.BorrowedABI

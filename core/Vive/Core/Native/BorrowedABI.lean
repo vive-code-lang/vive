@@ -151,7 +151,8 @@ private def checkedOutputs (m : Module) (proc : CheckedProc) (request : Projecti
   if outputs.fields.any (·.1.ty.isLoan) then
     lenders ← HostABI.checkLenders m.graph.records decl {} (safeRust := true)
   let roots := outputs.fields.filterMap fun (s,_) => inlineValue? s.ty
-  let (layouts,values) ← Values.prepare m.graph m.layout inputs roots
+  let (types,values) ← Values.prepare m.graph inputs roots
+  let layouts ← Object.hostDeclarations m.graph m.layout types false
   return ⟨outputs, values request.label, layouts, lenders⟩
 
 def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Projection := {})

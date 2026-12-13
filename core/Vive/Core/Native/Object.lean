@@ -140,19 +140,25 @@ def hostDeclarations (p : Checked) (l : Layout) (types : List Ty)
     out := out.push (.named (l.ctype t) text)
   return out.toList ++ aliases p l types
 
-def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat)) :
+def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat))
+    (byValue := false) (snapshots : List Ty := []) (owners := false) :
     Result (List Declaration × List String) := do
   let roots := args.filterMap fun (s,_) => match s.ty with
     | .slice .bytes | .ref (.slots _) => none
     | .buf e | .ref (.buf e) | .view _ e | .slice e | .ref e => some e
     | .array .. | .named .. => some s.ty
     | _ => none
-  if roots.isEmpty then return ([],[])
+  if roots.isEmpty && snapshots.isEmpty then return ([],[])
   for t in roots do
     unless Foreign.isInterface p.records t do ObjectShape.validate p.records t
-  let aggregates ← aggregates p roots
-  let declarations ← hostDeclarations p l aggregates
-  return (declarations, ← (aggregates.filter l.isPublicObject).mapM (rustDeclaration p))
+  let direct ← aggregates p roots
+  -- Both dependency lists already precede their users.
+  let types := if direct.isEmpty then snapshots else if snapshots.isEmpty then direct else
+    let exposed := Std.HashSet.ofList direct
+    direct ++ snapshots.filter (!exposed.contains ·)
+  let cs ← hostDeclarations p l types (owners || !direct.all l.isPublicObject)
+  let rs ← if byValue then (direct.filter l.isPublicObject).mapM (rustDeclaration p) else pure []
+  return (cs,rs)
 
 def providerObjects (p : Checked) (l : Layout) (providers : List (String × Provider)) : Result (List String) := do
   let roots := providers.flatMap fun (_,provider) => provider.params.flatMap Foreign.Param.objectTypes

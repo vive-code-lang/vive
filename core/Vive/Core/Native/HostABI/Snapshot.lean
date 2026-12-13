@@ -50,18 +50,6 @@ def parameter (t : Ty) (owned shared : Bool) (name : String) : Parameter :=
     let cv := if shared then "const " else ""
     .wrapped (cv ++ carrier t owned ++ " *") (cv ++ "vv_val_" ++ label t) name
 
-def declarations (p : Checked) (l : Layout) (owned : Std.HashSet Ty) (roots : List Ty) : Result (List Object.Declaration) := do
-  if roots.isEmpty then return []
-  let l := {l with namePrefix := "vv_", separate := true}
-  unless owned.isEmpty do
-    let owners := roots.filter owned.contains
-    for t in owners do
-      unless Foreign.admitsOwner p.records t do throw (Foreign.ownerRefusal p.records t)
-    if (← reachableTypes p owners).any Ty.isBorrowed then
-      throw "persistent state cannot contain a call-scoped borrow"
-  let layouts ← Object.hostDeclarations p l (← headerTypes p roots) (!owned.isEmpty)
-  return layouts ++ carriers l roots owned.contains
-
 /-- Vacated or faulted carriers have no readable payload, even through Rust. -/
 private def rustSnapshot :=
   "#[repr(C)] pub struct Snapshot<T: Copy> { value: core::mem::MaybeUninit<T>, ready: u8 }
@@ -73,7 +61,7 @@ impl<T: Copy> Snapshot<T> {
 def objects (p : Checked) (l : Layout) (d : Proc) (owned : Std.HashSet Ty) (byValue : Bool) (roots : List Ty) (args : List (Slot × Nat)) :
     Result (List Object.Declaration × RustObjects) := do
   if roots.isEmpty then
-    let (cs,rs) ← Object.declarations p l args
+    let (cs,rs) ← Object.declarations p l args byValue
     return (cs,fun _ => rs)
   if byValue && !owned.isEmpty then throw "an owner uses the status ABI"
   for (s,i) in args do
@@ -88,18 +76,27 @@ def objects (p : Checked) (l : Layout) (d : Proc) (owned : Std.HashSet Ty) (byVa
         throw s!"'{s.name}' needs a mobile owner for a projected reference"
       else if owned.contains t && !d.isFreshSuccessResult s then
         throw s!"'{s.name}' must produce its owner only on success"
-  let (cs,rs) ← Object.declarations p l (args.filter fun (s,_) => (type? l s).isNone)
-  if byValue then
-    let inputs := args.filterMap fun (s,_) => if s.live then type? l s else none
-    let (layouts,values) ← BorrowedABI.Values.prepare p l inputs roots
-    let rust : RustObjects := fun label =>
-      let v := values (label d.origin)
-      let wrappers := roots.map fun t =>
-        "#[allow(non_camel_case_types)] pub type " ++ carrier t false ++ " = Snapshot<" ++ v.outer t ++ ">;"
-      rs ++ v.rust ++ (rustSnapshot :: wrappers)
-    let handles := carriers {l with namePrefix := "vv_", separate := true} roots owned.contains
-    return (cs ++ layouts ++ handles,rust)
-  return (cs ++ (← declarations p l owned roots),fun _ => rs)
+  unless owned.isEmpty do
+    let owners := roots.filter owned.contains
+    for t in owners do
+      unless Foreign.admitsOwner p.records t do throw (Foreign.ownerRefusal p.records t)
+    if (← reachableTypes p owners).any Ty.isBorrowed then
+      throw "persistent state cannot contain a call-scoped borrow"
+  let (types,values) ← if byValue then do
+      let inputs := args.filterMap fun (s,_) => if s.live then type? l s else none
+      let (types,values) ← BorrowedABI.Values.prepare p inputs roots
+      pure (types,some values)
+    else pure (← headerTypes p roots,none)
+  let direct := args.filter fun (s,_) => (type? l s).isNone
+  let (cs,rs) ← Object.declarations p l direct byValue types (!owned.isEmpty)
+  let rust : RustObjects := fun label => Id.run do
+    let some values := values | return rs
+    let v := values (label d.origin)
+    let wrappers := roots.map fun t =>
+      "#[allow(non_camel_case_types)] pub type " ++ carrier t false ++ " = Snapshot<" ++ v.outer t ++ ">;"
+    return rs ++ v.rust ++ (rustSnapshot :: wrappers)
+  let handles := carriers {l with namePrefix := "vv_", separate := true} roots owned.contains
+  return (cs ++ handles,rust)
 
 /-- At the C boundary, check only the active arm. Public products use
     their ordinary scalar checks. Inactive union members are unreadable. -/
