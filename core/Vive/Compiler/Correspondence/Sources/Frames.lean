@@ -27,11 +27,10 @@ def bindLayouts (schemas : Thunk (Result Layouts)) (file : String)
     (s : Frame.Source) : Result Frame.Source := do
   let layouts ← schemas.get
   let calls := {s.environment.calls with aliasScope := layouts.types <|> s.environment.calls.aliasScope}
-  let s := {s with literals := layouts.literals,byteFields := layouts.fields,
+  let s := {s with layouts := layouts.schemas,literals := layouts.literals,byteFields := layouts.fields,
                    families := layouts.families,environment := {s.environment with calls}}
   unless s.signature.entry.any (· matches .group _) ||
       (s.signature.ok.fields ++ s.signature.err.fields).any (·.startsWith "%") do return s
-  let s := {s with layouts := layouts.schemas}
   let decl ← s.expand file #[]
   let some p := decl.procedure | throw "missing framed declaration"
   let facts := (layouts.bindings[(file,p.name)]?).map (·.formals) |>.getD []
