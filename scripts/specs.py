@@ -208,7 +208,7 @@ def check_examples(grammar, manifest, ids):
     syntax = {}
     for example in sorted((ROOT / 'surface/spec/examples').glob('*.vive')):
         syntax[example.name] = grammar.check_example(example.read_text(), example.relative_to(ROOT))
-    for bad in ['module broken', 'module broken; pub f() { value = ; }', 'module broken; pub f() { return "\\q"; }']:
+    for bad in ['module broken', 'pub fn f(x:word)\n  value :=', r'pub fn f():bytes => "\q"']:
         try:
             grammar.accepts(bad)
         except ValueError:

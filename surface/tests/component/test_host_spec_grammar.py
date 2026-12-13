@@ -1,12 +1,10 @@
-"""Canonical grammar covers host spelling without claiming type admission."""
-import json
+"""Read complete Surface programs through the published EBNF."""
 from pathlib import Path
 import unittest
 
 from scripts.spec_grammar import Grammar
 
 ROOT = Path(__file__).resolve().parents[3]
-PLAN = json.loads((ROOT/'surface/tests/host-ordering/source-plan.json').read_text())
 
 
 class HostSpecGrammar(unittest.TestCase):
@@ -40,8 +38,8 @@ fn classify tag -> y
     return 4
 fn pair tag -> left right
   match tag
-    1 => 1, 2
-    _ => 3, 4
+    1 => return 1, 2
+    _ => return 3, 4
 """)
 
     def test_nominal_fields_and_substituted_precision_and_effect(self):
@@ -50,17 +48,16 @@ fn pair tag -> left right
 record Cursor order read key:word
 record Group order left order right:word
 record Mark order order:word
-private record Pos anchored bytes offset:word
-private record PairPos paired left right left:Pos right:Pos
-fn combine(a b:bytes, take x:Pos@a, take y:Pos@b) -> PairPos@a&b
+opaque record Pos anchored bytes offset:word
+opaque record PairPos paired left right left:Pos right:Pos
+fn combine(a b:bytes, take x:Pos@a, take y:Pos@b):PairPos@a&b
   return PairPos(move x, move y)
 resource Frame read owner:word
-sealed variant Choice = Empty | Present value:word derive copy forget
+pub sealed variant Choice = Empty | Present value:word derive copy forget
 places: word
 static for op in [exchange, fetch_add]
   extern c threadsafe fn {op}_raw id operand -> old ! old = vv_atomic_{op} nowait atomic.{op}@id
 """)
-        self.grammar.accepts("frame module demo; record Cursor { read order key: word; }")
         for text in ("record Cursor order order key:word", "ambient fn twice = p.native_expr x0 + x0"):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 self.grammar.accepts(text)
@@ -109,8 +106,8 @@ record Point ..Channels:u8
                 self.grammar.accepts("pub import " + path)
 
     def test_long_sequence_of_declarations(self):
-        declarations = "".join(f"domain T{i} = 0..1;\n" for i in range(1500))
-        self.grammar.accepts("module many;\n" + declarations + "pub f(x:T1499)->T1499 { return x; }")
+        declarations = "".join(f"domain T{i} = 0..=1\n" for i in range(1500))
+        self.grammar.accepts(declarations + "pub fn f(x:T1499):T1499 => x")
 
     def test_unknown_production_inside_a_group(self):
         with self.assertRaisesRegex(ValueError, r"rules\.ebnf:2:3: .*missing"):
@@ -130,37 +127,24 @@ fragment Scan()
 fn pick(take choice:Choice,n:word) -> out:word
   expand Scan()
   match choice
-    Left(x) => x
-    Right => 0
+    Left(x) => return x
+    Right => return 0
 """)
 
-    def test_canonical_grammar_covers_every_admitted_frozen_source_file(self):
-        for case in PLAN['cases']:
-            if case['candidate']['status'] != 'checked': continue
-            for name, text in case['files'].items():
-                with self.subTest(case=case['id'], file=name):
-                    self.assertGreater(self.grammar.accepts(text)['tokens'], 0)
+    def test_earlier_clients_still_parse(self):
+        for path in sorted((ROOT / 'core/tests/integration/compatibility/1.0').glob('*.vive')):
+            with self.subTest(file=path.name):
+                self.grammar.check_example(path.read_text(), path)
 
-    def test_host_remains_contextual_for_domains_functions_and_import_qualifiers(self):
-        self.assertNotIn('host', self.grammar.keywords)
-        for source in [
-            'module names; pub domain host=0..9; pub run(x:host)->host { return x; }',
-            'module names; domain N=0..9; host(x:N)->N { return x; }',
-            'module names; import lib.types as host; pub run(x:host.N)->host.Reply { return host.choose(x); }',
-        ]:
-            with self.subTest(source=source): self.grammar.accepts(source)
-
-    def test_identifier_reservations_follow_the_declaration_kind(self):
-        for name in ('as', 'move', 'sum', 'then', '_'):
-            with self.subTest(name=name):
-                self.grammar.accepts(f'module names; domain {name} = 0..9;')
-        for name in ('view', 'record'):
-            with self.subTest(name=name):
-                with self.assertRaises(ValueError):
-                    self.grammar.accepts(f'module names; domain {name} = 0..9;')
+    def test_host_stays_contextual(self):
+        self.grammar.accepts("""module names
+import lib.types as host
+pub fn run(x:host.N):host.Reply => host.choose(x)?
+""")
+        self.grammar.accepts("domain host = 0..=9\npub fn run(x:host):host => x")
 
     def test_escaped_backtick_stays_inside_one_symbol(self):
-        self.grammar.accepts(r'frame module symbols; proc `a\`b`() ok() err() {}')
+        self.grammar.accepts("pub proc `a\\`b`() ok() err()\n  return ok")
 
     def test_text_and_byte_escapes(self):
         source = 'pub fn run():word => consume({})?\n'
@@ -170,27 +154,40 @@ fn pick(take choice:Choice,n:word) -> out:word
             with self.subTest(token=token), self.assertRaises(ValueError):
                 self.grammar.accepts(source.format(token))
 
-    def test_physical_names_in_nested_expressions(self):
-        self.grammar.accepts('''module names;
-            fn pass(x:word) -> out:word { return x; }
-            fn run(view:word, sum:word) -> out:word {
-                return pass(pass(if view then sum else view)?)?;
-            }
-        ''')
+    def test_names_in_nested_expressions(self):
+        self.grammar.accepts("""fn pass(x:word) -> out:word => x
+pub fn run(view:word, sum:word) -> out:word
+  return pass(pass(if view > 0 then sum else view)?)?
+""")
 
-    def test_syntax_probe_does_not_conflate_host_types_with_admitted_lifetimes(self):
-        for identity in ('return-host-root', 'host-payload-in-named-outcome', 'host-payload-in-general-variant'):
-            case = next(row for row in PLAN['cases'] if row['id'] == identity)
-            self.assertEqual(case['candidate']['status'], 'rejected')
-            for text in case['files'].values(): self.grammar.accepts(text)
+    def test_statement_and_value_arms(self):
+        self.grammar.accepts("""pub fn classify(k:word):word
+  x := match k
+    0 => 3
+    _ =>
+      yield k + 1
+  match x
+    3 => return 5
+    _ => return x
+""")
+        for arm in ("3 => 5", "3 =>", "3 => { return 5; }"):
+            with self.subTest(arm=arm), self.assertRaises(ValueError):
+                self.grammar.accepts(f"fn f(x:word):word\n  match x\n    {arm}")
 
-    def test_host_references_are_monomorphic_and_do_not_declare_source_schemas(self):
-        for text in [
-            'module names; pub run(view input:host Order[Bool])->Bool { return true; }',
-            'module names; pub run(view input:host Order<Bool>)->Bool { return true; }',
-            'module names; host Order value:Bool; pub run()->Bool { return true; }',
-        ]:
-            with self.subTest(source=text), self.assertRaises(ValueError): self.grammar.accepts(text)
+    def test_identifier_reservations_follow_the_declaration_kind(self):
+        for name in ("as", "move", "sum", "then", "_"):
+            with self.subTest(name=name):
+                self.grammar.accepts(f"domain {name} = 0..=9")
+        for name in ("view", "record"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                self.grammar.accepts(f"domain {name} = 0..=9")
+
+    def test_complete_qualified_headers(self):
+        self.grammar.accepts("pub fn decode(tag:wire.Tag) -> main:word extra:i16=-2 bits:word=0b10 = core")
+        for text in ["fn mask(x:word):word = x", "pub fn mask(x:word) =>",
+                     "pub fn mask(x:word):word { return x; }", "module symbols;"]:
+            with self.subTest(source=text), self.assertRaises(ValueError):
+                self.grammar.accepts(text)
 
 
 if __name__ == '__main__':

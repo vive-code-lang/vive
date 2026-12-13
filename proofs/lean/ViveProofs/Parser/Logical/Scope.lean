@@ -37,7 +37,7 @@ def SpawnForm (g : Rules) (body : BlockRule) (s : Cursor) :=
   ∀ {b t}, keyword s = "spawn" → Named (advance s) (token (advance s)).text →
     body (advance (advance s)) b t →
       Span (advance (advance s)) t ∧ validName (token (advance s)).text ∧
-      AngleSyntax g (.ref "block") (advance (advance s)) t
+      AngleSyntax g (.ref "block") (advance (advance s)) t ∧ Grammar.Angles.Grants g "atom" ValueShapes.spawn
 
 /-- Conditions introduced by the surrounding lexical scope. The general
     form allows a proof for the specific specialized prefixes that occur

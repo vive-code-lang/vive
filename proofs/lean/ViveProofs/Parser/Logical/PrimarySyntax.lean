@@ -78,16 +78,16 @@ theorem head_syntax (read : Children g body child) (forms : Supplies g shapes) (
   all_goals try simp only [kw,Initial] at h
   all_goals try solve
     | obtain ⟨_,v,_⟩ := h
-      exact unary read scope kw ((common forms).get _ _ (by simp [expressionShapes])) v
+      exact unary read scope kw (forms.get _ _ (by simp [shapes])) v
   · obtain ⟨name,_,b,_⟩ := h
-    obtain ⟨span,id,block⟩ := scope.spawned .refl kw name b
+    obtain ⟨span,id,block,grant⟩ := scope.spawned .refl kw name b
     have valid : AngleSyntax g (Rule.token "IDENT") _ _ := .lexical id
     have form := (lit kw).seq (valid.seq block)
     exact ⟨(Span.advance.trans .advance).trans span,
-      .atom forms (form.grant ((common forms).get _ ValueShapes.spawn (by simp [expressionShapes])))⟩
+      .atom forms (form.grant grant)⟩
   all_goals try solve
     | obtain ⟨_,rfl⟩ := h
-      exact boolean forms kw ((common forms).get _ _ (by simp [expressionShapes]))
+      exact boolean forms kw (forms.get _ _ (by simp [shapes]))
   · obtain ⟨_,v,close,rfl⟩ := h
     obtain ⟨span,tree⟩ := read.full forms scope.advance v
     have list := tree.grant (forms.get "logical-values" value (by simp [shapes]))
@@ -103,12 +103,12 @@ theorem head_syntax (read : Children g body child) (forms : Supplies g shapes) (
     obtain ⟨_,rfl⟩ := h
     have fl : AngleSyntax g (Rule.token "FLOAT") s (advance s) :=
       .lexical ((Grammar.Lexical.float_iff _).mpr (scope.decimals.at mark))
-    exact ⟨.advance,.atom forms (fl.grant ((common forms).get _ _ (by simp [expressionShapes])))⟩
+    exact ⟨.advance,.atom forms (fl.grant (forms.get _ _ (by simp [shapes])))⟩
   split at h
   · obtain ⟨n,v,_,rfl⟩ := h
     have num : AngleSyntax g (Rule.token "INT") s (advance s) :=
       .lexical ((Grammar.Lexical.integer_iff _).mpr ⟨n,v⟩)
-    exact ⟨.advance,.atom forms (num.grant ((common forms).get _ _ (by simp [expressionShapes])))⟩
+    exact ⟨.advance,.atom forms (num.grant (forms.get _ _ (by simp [shapes])))⟩
   · exact callee_syntax read forms scope h
 
 private theorem indexing (start : (token s).text = "[") (part : AngleSyntax g Shapes.selection (advance s) u)

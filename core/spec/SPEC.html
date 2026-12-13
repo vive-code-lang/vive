@@ -158,7 +158,7 @@ relates these words to the Core directive and library readers.</p>
 <p><a id="c-lex-001"></a>
 <strong>C-LEX-001 - Lines and names.</strong> A Core file is UTF-8. Give each declaration header, instruction and <code>end</code> its own line. A label can occupy a line by itself or precede the instruction it names. An unquoted <code>#</code> starts a comment through the end of the line. Inside a <a href="#quoted-byte-arguments">quoted byte argument</a>, <code>#</code> is a data byte. Outside quotes and nested type arguments, the tokenizer splits on whitespace and treats each parenthesis as a token. Other punctuation stays with its token.</p>
 <p>Names are case-sensitive. The first character must satisfy Lean's <code>Char.isAlpha</code> or be <code>_</code>. Subsequent characters can satisfy <code>Char.isAlphanum</code> or be <code>_</code> or <code>-</code>. A <code>PERMIT-SEGMENT</code> names one part of an effect or a field projection. It begins with an ASCII letter or <code>_</code> and continues with ASCII letters, digits or <code>_</code>. The root after <code>@</code> accepts a full operand name or a decimal index. See the <a href="../Vive/Identifier.lean">identifier predicate</a> and <a href="../Vive/Source/LineLexer.lean">line tokenizer</a>.</p>
-<p><code>NL</code> is a line boundary after removing comments and empty lines. <code>NAT</code> is a nonnegative decimal literal accepted by <code>String.toNat?</code>. A <code>WORD-LITERAL</code> fits in 64 unsigned bits and uses decimal digits or a hexadecimal spelling beginning with <code>0x</code> or <code>0X</code>. A <code>DECIMAL-WORD</code> has the same bound and uses decimal digits. View indices and lengths are natural numbers. <code>TYPE</code> includes the typed storage forms. The <a href="#system-instructions">operation table</a> gives the arity of each System primitive.</p>
+<p><code>NL</code> is a line boundary after removing comments and empty lines. <code>NAT</code> is a nonnegative decimal literal accepted by <code>String.toNat?</code>. A <code>WORD-LITERAL</code> fits in 64 unsigned bits and uses decimal digits or a hexadecimal spelling beginning with <code>0x</code> or <code>0X</code>. A <code>DECIMAL-WORD</code> has the same bound and uses decimal digits. View indices and lengths are natural numbers. <code>TYPE</code> includes the typed storage forms. <code>ROLE-HEADER</code> is a <a href="../../surface/spec/SPEC.html#declare-inputs-and-the-two-exits">function or procedure header with typed roles</a>. The <a href="#system-instructions">operation table</a> gives the arity of each System primitive.</p>
 <pre><code class="language-ebnf">document = { import-line }, { frame | procedure } ;
 import-line = &quot;import&quot;, ( library | PATH, [ &quot;as&quot;, NAME ] | &quot;proc&quot;, NAME ), NL ;
 library = &quot;channel&quot; | &quot;publication&quot; | &quot;transaction&quot; ;
@@ -174,9 +174,10 @@ signature-list = &quot;-&quot; | entry-item, { entry-item } ;
 exit-item = NAME, [ &quot;:&quot;, TYPE ] | frame-ref | capability ;
 exit-list = &quot;-&quot; | &quot;=&quot;, { exit-item } | exit-item, { exit-item } ;
 typed-slot-group = [ &quot;val&quot; | &quot;read&quot; | &quot;edit&quot; ], { NAME, [ &quot;?&quot; ] }, NAME, [ &quot;?&quot; ], &quot;:&quot;, TYPE, [ &quot;,&quot; ] ;
-procedure = [ &quot;pub&quot; ], &quot;proc&quot;, NAME, [ &quot;cold&quot; ], [ &quot;deadlock_free&quot; ],
-            ( &quot;in&quot;, signature-list | &quot;(&quot;, { typed-slot-group }, &quot;)&quot; ),
-            &quot;ok&quot;, exit-list, &quot;err&quot;, exit-list, [ &quot;!{spawn}&quot; | &quot;!{}&quot; ], NL, { line }, &quot;end&quot;, NL ;
+procedure = ( raw-header | ROLE-HEADER, &quot;=&quot;, &quot;core&quot;, [ &quot;(&quot;, NAME, &quot;)&quot; ] ), NL, { line }, &quot;end&quot;, NL ;
+raw-header = [ &quot;pub&quot;, [ &quot;policy&quot; ] ], &quot;proc&quot;, NAME, [ &quot;cold&quot; ], [ &quot;deadlock_free&quot; ],
+             ( &quot;in&quot;, signature-list | &quot;(&quot;, { typed-slot-group }, &quot;)&quot; ),
+             &quot;ok&quot;, exit-list, &quot;err&quot;, exit-list, [ &quot;!{spawn}&quot; | &quot;!{}&quot; ] ;
 line = [ NAME, &quot;:&quot; ], [ instruction ], NL ;
 instruction = primitive, [ edges ]
             | &quot;jump&quot;, NAME | &quot;branch&quot;, NAME, NAME | &quot;return&quot;, ( &quot;ok&quot; | &quot;err&quot; ) | &quot;fault&quot;
@@ -235,7 +236,10 @@ cannot replace a built-in numeric conversion such as <code>u8</code>. <code>Cell
 one identity. <code>pub import low (Cell as Row)</code> gives callers of this
 file access to <code>Row</code> with the original layout, permissions and public
 inherent methods. Only the module declaring the type can supply those
-methods. Explicit receiver selections still apply in the caller.</p>
+methods. Explicit receiver selections still apply in the caller.
+For the import scope, <a href="../../proofs/lean/ViveProofs/CoreSyntax/Import/Nominals.lean"><code>stable_type</code> and <code>exact_type</code></a>
+show that a unique short selection binds the provider's nominal identity
+and that changes to unrelated exports leave its lookup unchanged.</p>
 <p>Physical procedures use the same names. After <code>import schema as s (Row as Item)</code>,
 <code>rows:slice.Item</code> and <code>row:s.Row</code> use the same host record. A selector such as
 <code>field amount row Item.amount</code> resolves the record and keeps the field name.</p>
@@ -253,6 +257,11 @@ file even when the caller uses a different name.
 instructions in the declaring file. It grants no initial protocol state
 to a caller. Protocol imports precede declarations.
 <a href="../Vive/Source/Imports.lean">Import reader</a> · <a href="../Vive/Source/Exports.lean">Export table</a></p>
+<p>The <a href="../../proofs/lean/ViveProofs/CoreSyntax/Import/Group.lean">source import proof</a>
+describes each qualifier, selection and re-export across continuation lines.
+The <a href="../../proofs/lean/ViveProofs/CoreSyntax/Import/Discover.lean">discovery proof</a>
+locates every file dependency in a visible declaration and proves that
+their line numbers are nondecreasing.</p>
 <p>The loader’s <a href="../Vive/Source/Reachable.lean">file traversal</a> includes the root and every reachable dependency, even in a cycle. On the recorded adjacency lists it removes the root from the worklist once plus one item per edge from each reachable file. Repeated entries count as repeated edges. <a href="../../proofs/lean/ViveProofs/Imports/Closure.lean">Reachability</a> · <a href="../../proofs/lean/ViveProofs/Imports/Cost.lean">Work bound</a></p>
 <p>To supply a procedure at composition
 time, put <code>import proc NAME</code> in the file that uses it. The selected provider's
@@ -341,7 +350,7 @@ enclosing assignment. Edits to the call’s inputs remain visible.</p>
 <h4 id="packed-fields">Packed fields</h4>
 <p><code>lane.OP dst a [b] k</code> supplies the static field width <code>k</code> last. Each unsigned field occupies 8, 16 or 32 bits, from the low end upward. Arithmetic wraps per field unless the operation saturates. Means use exact addition and round down for <code>avg</code> and up for <code>avg_up</code>. Logical shifts reduce a scalar count modulo the field width. Widening and packing name the narrower width. Reductions include all product bits and wrap at 64 bits. These total word operations have no memory effects. <a href="../std/packed-words.md">Operation table</a></p>
 <h4 id="floating-point-and-bf16-conversion">Floating point and BF16 conversion</h4>
-<p>In typed storage, <code>proc name&lt;T:float&gt;</code> declares an ordinary private procedure with one type parameter ranging over exactly <code>f32</code> and <code>f64</code>. Core substitutes each precision into its formals, locals and call type arguments, including nested storage types. Both concrete bodies must pass the ordinary instruction, exit and ownership checks even when neither is called. Within its defining module, a call selects one precision directly or forwards the parameter of another such family. Each native export lowers the bodies reachable from its concrete entry. <a href="../bench/declarations/finite-float.vive">Finite float example</a></p>
+<p>A declaration such as <code>fn biquad_mix&lt;T:float&gt;</code> defines a private procedure with one type parameter ranging over exactly <code>f32</code> and <code>f64</code>. Core substitutes each precision into its formals, locals and call type arguments, including nested storage types. Both concrete bodies must pass the ordinary instruction, exit and ownership checks even when neither is called. Within its defining module, a call selects one precision directly or forwards the parameter of another such family. Each native export lowers the bodies reachable from its concrete entry. <a href="../bench/declarations/finite-float.vive">Finite float example</a></p>
 <p>Import <a href="../std/bfloat16.vive">std.bfloat16</a> as <code>bf</code> to convert word encodings.
 <code>bf.widen_bits</code> places the low 16 bits in the high half of a binary32
 encoding and clears the low half, preserving NaN payloads.
@@ -481,6 +490,16 @@ caller's places for formal loan origins. The lowered call passes all
 physical places in frame order. Core checks each actual's type and
 authority, the two exit contexts and any live loans at the call.
 <a href="../../surface/spec/SPEC.html#resolved-frame-calls">Surface call form</a></p>
+<p>To implement the declared roles with Core instructions, append <code>= core</code>
+and end the instructions with <code>end</code>. For an anonymous success result,
+use <code>= core(name)</code> to name its slot inside the body. In this example,
+callers can pass the input by its label <code>result</code>. The success result
+has no label and occupies the second slot.</p>
+<pre><code class="language-vive">pub fn next(result:word):word = core(out)
+  add out result 1
+  return ok
+end
+</code></pre>
 <p>Surface lowers scoped disposal to ordinary <code>drop</code> instructions. Before
 entering a refusal handler it closes the scopes opened since registration
 in reverse order, interleaving disposal with record reassembly. The
@@ -1181,7 +1200,10 @@ on either return edge.</p>
 <p>An empty buffer or slot store uses its checked <code>init</code>
 operation with zero capacity. A private Surface product can grant an
 empty value through <code>derive zero</code>. A variant with this permission
-constructs the empty value of each payload field and injects its first case. Where a representation is hidden
+injects its first case. Named integer overrides in <code>derive zero</code> apply
+to that case, and each remaining field takes its own typed empty value.
+A trusted region edit that faults restores the same first case and overrides.
+Where a representation is hidden
 or requires special initializers, the fill calls a checked procedure
 from its declaring module. A constructor stages unnamed owned
 fields and drops them in reverse order on a later propagated refusal.
@@ -1191,12 +1213,16 @@ The same domain, ownership and borrow rules apply to the expanded operations.</p
 <p><code>repr C</code> fixes a record's object layout. Copy and forget are independent
 permissions. To request both for a C product, write
 <code>pub record Point repr C x y:word derive copy forget</code>.
-The checker verifies each requested permission on every field. Emitted
-Core text restores the published type name, the field defaults and any
-<code>derive zero</code> initializers. A physical call such as <code>call ..0&lt;Counter&gt; out ?</code>
+The checker verifies each requested permission on every field. Emitted type,
+static table and code family declarations preserve public visibility.
+Type headers also retain field defaults and any <code>derive zero</code> initializers. A physical call such as <code>call ..0&lt;Counter&gt; out ?</code>
 resolves the type, including aliases and generic arguments, to its
 declared empty constructor. Without the grant the call is rejected.
 The checked worker is internal to the declaration.</p>
+<p>Use <code>packed</code> to define a named layout on borrowed bytes and <code>pub packed</code>
+to publish it. The reader binds its fields to a byte-view schema. The
+declaration takes no product permissions. A transparent <code>type</code> alias can
+name the resulting view.</p>
 <p>In a line-oriented storage product, consecutive field names may share the type on the last name. For example, <code>record Cursor repr C start count:word tag:u8 derive copy forget</code> declares two word fields followed by one byte. Each field keeps its position, layout and permissions. Each group reaches Core with a typed final field. Surface resolves an omitted type from <code>places: T</code> and expands a group such as <code>..Channels:u8</code> in collection order. All names must be distinct across the product.</p>
 <p>A child field can expose the names of selected members. In <code>bounds(start limit):Span</code>, both <code>start</code> and <code>limit</code> must be fields of <code>Span</code>, and neither may name another field or selection of the parent. A lone <code>*</code> in <code>bounds(*):Span</code> selects every directly stored field in declaration order. It excludes projections declared by <code>Span</code>, and the same uniqueness and visibility rules apply. Storage and construction use the single <code>bounds</code> field. A Surface access to <code>page.limit</code> resolves to the same checked path as <code>page.bounds.limit</code>.</p>
 <p>A leading <code>read</code> or <code>order</code> applies to every name in the group. For example, <code>read a b:word c:u8</code> marks only <code>a</code> and <code>b</code> as readable. Existing restrictions on origins and field types apply to each expanded field. At the start of a group, write a field named <code>read</code>, <code>order</code>, <code>repr</code>, <code>align</code>, <code>allocator</code>, <code>anchored</code>, <code>paired</code> or <code>vtable</code> with its type, as in <code>read:word</code>. After the first bare field name, those words name fields until the type ends the group. In <code>x read paired y:word</code>, all four names denote ordinary fields. The bare word <code>derive</code> always introduces permissions. Write <code>derive:word</code> for a field with that name. <a href="#vc-003">Variant payloads</a> share types within each case. Vtable members require a type for each argument.</p>
@@ -2066,8 +2092,9 @@ kernel short return, durability or general native refinement.</p>
 <h4 id="package-contracts">Package contracts</h4>
 <p>Name a local manifest module directly. Name a dependency by its manifest
 key and append the module name for a named unit. Multiple keys for
-one provider preserve its declaration identities. An import can select
-only public members of that provider. Two imports that bind different
+one provider preserve its declaration identities. If a qualified dependency
+path denotes two different module origins, importing it MUST fail.
+An import can select only public members. Two imports that bind different
 providers to the same qualifier in one file MUST be rejected. Re-exported
 types preserve the defining provider’s public inherent methods. A packed
 template MUST retain the bindings of its defining file, including private
@@ -2771,11 +2798,10 @@ with <code>val</code> and declare scratch with <code>locals</code>. A procedure 
 a field, call a scalar helper and write to an owned buffer in the same
 checked graph. The following procedure reads one word from an application
 record.</p>
-<pre><code class="language-vive">host Point value:word
-proc read_point in val point:Point result?:word ok result:word err result:word
-  field result point Point.value
-  return ok
-end
+<pre><code class="language-vive">pub host Point value:word
+
+pub fn read_point(point:Point) -&gt; result:word ! result
+  return point.value
 </code></pre>
 <p>An indexed host path resolves every segment against the selected public schema. It can traverse multiple host-record slices before a scalar read, text comparison or leading capture. Evaluate each index after its receiver. Failure closes acquired handles in reverse order and settles only duties still live after the failing step. See <a href="../../surface/spec/SPEC.html#s-library-008">host selections</a>.</p>
 <p><a id="mapped-c-records"></a></p>
@@ -2786,7 +2812,12 @@ out=$(mktemp -d)
 lake exe nativeC export-many --interface &quot;$out/interface.json&quot; \
   &quot;$fixture/members.vive&quot; &quot;$out&quot; inspect vive_inspect --c-host &quot;$fixture/members.c-host&quot;
 </code></pre>
-<p>The binding describes the logical records in terms of existing C structs.</p>
+<p>The binding describes the logical records in terms of existing C structs.
+C and Rust projection files resolve record names in the exporting file's
+scope. Here <code>import member_fields (Payload as Detail, Row, Group, checked_amount)</code>
+makes <code>Detail.ready</code> and <code>member_fields.Payload.ready</code> name the same field.
+Rust's generated trait uses the unqualified type name when available.
+If several aliases qualify, it uses the first in lexical order.</p>
 <pre><code class="language-text">include members.h
 type Group struct batch
 type Row struct sample
@@ -2797,7 +2828,7 @@ Row.label name array
 Row.detail values address
 Row.visits hits
 Detail.amount amount
-Detail.ready ready
+member_fields.Payload.ready ready
 </code></pre>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
 <thead>
@@ -3704,7 +3735,7 @@ fields. A store still uses the linked package's disposer.
 <p>Package ABI grants are a set. Publication stores them in sorted order with duplicates removed. When a dependency diamond supplies the same member twice, the reader compares both grant lists under this normalization, including lists from earlier archives. Rebased calls follow the worker resolved at their own source site. Adding an export with the spelling of a private helper preserves a call’s original target. <a href="../../proofs/lean/ViveProofs/Packages/Grants.lean">Grant normalization</a> · <a href="../../proofs/lean/ViveProofs/Packages/Rebase/Body.lean">Rebased body</a></p>
 <p>Checked procedure archives can encode occupancy masks wider than 64 bits as <code>xor64</code>. Each row stores the words changed since the preceding mask. The <a href="../Vive/Compiler/Package/MaskDeltas.lean">inverse proof</a> recovers the original sequence. The reader also accepts dense masks. To supply an archive to a compiler predating <code>xor64</code>, pack the source with that compiler. <a href="../design/packages.md">Archive reuse</a></p>
 <p><code>nativeC export-many --interface FILE SOURCE OUT_DIR (PROCEDURE C_SYMBOL)... [flags]</code> writes a JSON report and a <code>C_SYMBOL.abi.h</code> header for each root alongside its C unit. The header contains the public wrapper and reachable provider declarations. <code>export-local --interface FILE</code> writes the report for all source groups and sends the embedded C to standard output. The leading <code>--interface</code> option can appear in either order with other leading options. Each group supplies its own grants, module selections and C host binding.</p>
-<p>In either command, <code>--public-prefix PREFIX</code> can replace the procedure and symbol pairs for a group. It selects public concrete procedures defined by the selected root module in declaration order. Imports, generic procedures, methods, private declarations and foreign or assembly leaves are excluded. Each symbol concatenates the prefix with the procedure name, replacing periods in the name with underscores. The usual symbol, signature and grant checks apply to every selected export. An unsupported export fails the group.</p>
+<p>In either command, <code>--public-prefix PREFIX</code> selects all public names of concrete procedures in the root module, including explicit re-exports. It visits workers in declaration order and sorts multiple public names of one worker alphabetically. Ordinary imports, private declarations, generic procedures, methods and foreign or assembly leaves are excluded. Each C symbol concatenates the prefix with the public name, replacing periods with underscores. The report retains the selected spelling in <code>procedure</code>. The usual symbol, signature and grant checks apply to every selected export. An unsupported export fails the group.</p>
 <p>The JSON report describes the generated C before optimization by the C
 compiler. Use the following fields to integrate the exports into a build.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
@@ -3949,7 +3980,8 @@ valid. Its failure must lead back to the corresponding checked execution.</p>
 <p>A table row also accepts the single token <code>be"..."</code> (<code>BE-QUOTED-BYTES</code>). Core decodes its contents as a <a href="#quoted-byte-arguments"><code>b"..."</code> byte literal</a>. The decoded bytes MUST fill the declared width exactly. The first byte occupies the most significant eight bits, independent of the target's byte order. For example, <code>be"(c) "</code> in a <code>u32</code> table denotes <code>0x28632920</code>. The trailing space supplies the low byte. This spelling is local to table rows. <a href="../bench/tabulate/literals.py">Checked table examples</a></p>
 <p>The optional header clause <code>offsets index index-width</code> declares a second table with the same visibility. Its first value is zero. Each subsequent entry is the number of elements through the end of the corresponding data row. A quoted byte sequence in a u8 table contributes its decoded length. An empty string can delimit an empty fragment. Blank and comment-only lines contribute no row. Both tables obey ordinary entry-count and width checks. For example, rows <code>"é"</code> and <code>7 8</code> produce endpoints <code>0 2 4</code>.</p>
 <p>The declaration defines a nongeneric, in-place word procedure. <code>call name index else outside</code> replaces an in-range index with its table value. An out-of-range lookup takes the refusal edge and preserves the index. A live read loan prevents overwriting the index. An unmarked table is local to its declaring module. Native code emits a read-only array and a bounds check. The checker records the lookup internally as <code>table.lookup</code>.</p>
-<p>A Surface row traversal calls the offsets worker for both endpoints before calling the payload worker. Renaming or re-exporting the payload retains the offsets worker from the defining file. The payload indices are absolute. For the second row above they are 2 and 3, while the loop body sees indices 0 and 1 and values 7 and 8.</p>
+<p>A Surface row traversal calls the offsets worker for both endpoints before calling the payload worker. Renaming or re-exporting the payload retains the offsets worker from the defining file. The payload indices are absolute. For the second row above they are 2 and 3, while the loop body sees indices 0 and 1 and values 7 and 8.
+When sharing a cursor with another collection or using explicit bounds, the row length is the difference between its endpoints. A visit at relative index <code>i</code> reads the payload at the lower endpoint plus <code>i</code>. An explicit range checks <code>i</code> against that row length before each read.</p>
 <h4 id="computed-tables">Computed tables</h4>
 <p>A procedure can request precomputed results with
 <code>tabulate width count</code> before its first instruction or label. The width is one of

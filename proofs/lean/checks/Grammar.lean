@@ -2,7 +2,6 @@
 import Lean
 import Vive.Source.Module.Reader
 import ViveProofs.Grammar.Edition
-import ViveProofs.Parser.Declarations.Source
 import ViveProofs.Grammar.Modules
 import ViveProofs.Parser.Logical.Certificate
 import ViveProofs.Parser.Layout.Emission.InlineSyntax
@@ -28,27 +27,24 @@ private def grammarCases : IO (Array System.FilePath) := do
 run_cmd
   let text ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
   let grammar := (← IO.ofExcept (Grammar.readEdition text)).rules
-  discard <| IO.ofExcept (Parser.Declarations.checkProgramRules grammar)
   let cases ← grammarCases
   for path in cases do
-    discard <| IO.ofExcept (Grammar.recognize grammar "program" path.toString (← IO.FS.readFile path))
+    discard <| IO.ofExcept (Grammar.recognize grammar "program" path.toString (← IO.FS.readFile path) .logical)
   IO.println s!"Checked Surface syntax for {cases.size} sources using {grammar.length} EBNF productions."
 
   let capture := "extern c noescape fn walk(src:bytes, edit dst:mutbytes) = scan via visit"
-  for (rule,profile,end_) in [("logical-provider",Grammar.Profile.logical,"\n"), ("braced-provider",.mixed,";")] do
-    let parse := fun args => Grammar.recognize grammar rule "callback" (capture ++ args ++ end_) profile
-    discard <| IO.ofExcept (parse "(src, dst)")
-    for bad in ["()", "(src,)", "(src, dst]"] do
-      if (parse bad).isOk then throwError "expected complete, nonempty callback captures"
-  for (rule, profile, decl) in [("logical-type-decl", Grammar.Profile.logical, "struct Window bounds(*):Span\n"),
-                                 ("braced-type", .mixed, "struct Window { bounds(*):Span; }")] do
-    let parse := fun keys => Grammar.recognize grammar rule "child fields" (decl.replace "*" keys) profile
-    discard <| IO.ofExcept (parse "*")
-    for bad in ["* first", "first *", ""] do
-      if (parse bad).isOk then throwError "expected a lone * or a nonempty list of field names"
+  let callback := fun args => Grammar.recognize grammar "logical-provider" "callback" (capture ++ args) .logical
+  discard <| IO.ofExcept (callback "(src, dst)")
+  for bad in ["()", "(src,)", "(src, dst]"] do
+    if (callback bad).isOk then throwError "expected complete, nonempty callback captures"
+  let fields := fun keys => Grammar.recognize grammar "logical-type-decl" "child fields"
+    ("record Window bounds(" ++ keys ++ "):Span") .logical
+  discard <| IO.ofExcept (fields "*")
+  for bad in ["* first", "first *", ""] do
+    if (fields bad).isOk then throwError "expected a lone * or a nonempty list of field names"
   for decl in ["record Pixel ..Channels:u8", "record Pixel\n  read order ..Image.Channels:u8 tag:u32"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-type-decl" "field group" decl .logical)
-  if (Grammar.recognize grammar "logical-type-decl" "missing group type" "struct Pixel ..Channels" .logical).isOk then
+  if (Grammar.recognize grammar "logical-type-decl" "missing group type" "record Pixel ..Channels" .logical).isOk then
     throwError "expected an explicit type for a collection of fields"
   let predicates ← IO.FS.readFile "../../core/tests/integration/source_forms/column_predicates.vive"
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "finite predicates" predicates .logical)
@@ -56,15 +52,16 @@ run_cmd
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "finite method predicates" methods .logical)
   let ordered ← IO.FS.readFile "../../core/tests/integration/source_forms/ordered_value.vive"
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "ordered value" ordered .logical)
-  for (rule, profile, end_) in [("logical-line", Grammar.Profile.logical, "\n"), ("logical-statement", .mixed, ";")] do
-    let parse := fun row => Grammar.recognize grammar rule "conditional result" (row ++ end_) profile
-    discard <| IO.ofExcept (parse "ready(x)? => x, y")
-    for bad in ["ready(x)? =>", "=> x, y"] do
-      if (parse bad).isOk then throwError "expected a condition and a result"
-  let tail := "h, w\n"
-  discard <| IO.ofExcept (Grammar.recognize grammar "logical-line" "final tuple" tail .logical)
-  let dimensions := "fn dimensions(x y:word) -> rows:u16, pixels:u32\n  h w := u16(y), u32(x)\n  " ++ tail
+  let dimensions := "fn dimensions(x y:word) -> rows:u16, pixels:u32\n  h w := u16(y), u32(x)\n  return h, w"
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "named results" dimensions .logical)
+  let arms := "fn f(x:word):word\n  return match x\n    0 => 9\n    _ => x"
+  discard <| IO.ofExcept (Grammar.recognize grammar "program" "selected value" arms .logical)
+  if (Grammar.recognize grammar "program" "missing value" (arms.replace "0 => 9" "0 =>") .logical).isOk then
+    throwError "expected a value in the selected match arm"
+  let imports := "pub import wire.steps (\n  Cell,\n  next as advance\n)"
+  discard <| IO.ofExcept (Grammar.recognize grammar "program" "selections" imports .logical)
+  if (Grammar.recognize grammar "program" "no continuation" (imports ++ ",\n  wire.keys (Key)") .logical).isOk then
+    throwError "continued an import after a newline outside its parentheses"
   let suffix ← IO.FS.readFile "../../core/tests/integration/source_forms/declared_results.vive"
   let typed := "kind:word width flags:word=0"
   for fields in [typed, "kind:word, width flags:word=0", "kind:word, width:word=0, flags:word=1"] do
@@ -74,7 +71,7 @@ run_cmd
       throwError "accepted ambiguous result defaults '{fields}'"
   for decl in ["pub dynamic Operation = Accumulate<word>", "variant Operation = Sum state:Total | Max state:Largest"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "dispatch" decl .logical)
-  for source in ["invoke f(mode, =>, edges) ?", "permit[read@input] f(input, 1, =>, status) ?"] do
+  for source in ["invoke f(mode, =>, edges) ?", "permit[read@input] invoke f(input, 1, =>, status) ?"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-line" "call" source .logical)
   for source in ["invoke f(mode, =>) ?", "invoke f(mode => edges) ?"] do
     if (Grammar.recognize grammar "logical-line" "call" source .logical).isOk then
@@ -82,11 +79,11 @@ run_cmd
 
   let schema ← IO.ofExcept (Parser.Logical.schema grammar)
   for expr in ["[Left Right 7]", "[1 -2]", "::[Left Right]", "Mode::[Left Right]"] do
-    discard <| IO.ofExcept (Grammar.recognize grammar "logical-membership-set" expr expr .value)
+    discard <| IO.ofExcept (Grammar.recognize grammar "logical-membership-set" expr expr .mixed)
   for expr in ["[1 + 2]", "[Left Right, 7]", "[Left Mode::Right]"] do
-    if (Grammar.recognize grammar "logical-membership-set" expr expr .value).isOk then
+    if (Grammar.recognize grammar "logical-membership-set" expr expr .mixed).isOk then
       throwError "accepted a compound or mixed-separator set '{expr}'"
-  for expr in ["first<word,word>(x,y)", "x in y +% 1 .. z", "x in y..=z", "first<word,ref<word>>(x,y)", "x < y >> (z)",
+  for expr in ["first<word,word>(x,y)", "x in y +% 1 .. z", "x in y..=z", "first<word,Item<word>>(x,y)", "x < y >> (z)",
       "Row(1, ..recorded.header, offset: advance(edit state)?, 2)", "read(.., count: limit)?", "Row(..0, count: width)",
       ".(.(..), 7)?", ".([3 5])", "[next(edit i)?, n]?"] do
     discard <| IO.ofExcept (Parser.Logical.certify schema.down "expression" expr)
@@ -128,16 +125,15 @@ run_cmd
     throwError "the logical update shape and numeric operator table must match the parser"
   for statement in ["count++", "slots[i].count--", "peak .= max(current)"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-line" "place update" (statement ++ "\n") .logical)
-    discard <| IO.ofExcept (Grammar.recognize grammar "logical-statement" "place update" (statement ++ ";") .mixed)
-  let alias := "private probe x:word -> out:word
+  let alias := "fn probe x:word -> out:word
   let total:word
   total = x
   static for n in [al]
     tot{n} +%= 1
   out = total"
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "alias" alias .logical)
-  let framed := "frame module keys; private choose(value:word) -> result:word = value;"
-  discard <| IO.ofExcept (Grammar.recognize grammar "frame-module" "private name" framed .mixed)
+  let framed := "module keys\npub proc choose(x:word, r?:word) ok(=,r) err(=)\n  r = x"
+  discard <| IO.ofExcept (Grammar.recognize grammar "program" "named file" framed .logical)
   for source in ["p.stamp += 1","xs[i].counter +%= 1"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-line" "update" source .logical)
   for invalid in ["out === 1","xs[i] &&= true"] do
@@ -152,7 +148,7 @@ run_cmd
   discard <| IO.ofExcept (Parser.Family.Form.checkTable forms.down "pairs" table 0 (by decide))
   let plain := #["static for x y in [", "  a 3, b 7,", "]"]
   discard <| IO.ofExcept (Parser.Family.Form.checkTable forms.down "grouped pairs" plain 0 (by decide))
-  for header in ["static for i in ..3", "static for pos, i in 2..5",
+  for header in ["static for i in Wire.Fields", "static for i in ..3", "static for pos, i in 2..5",
                  "static for n in [Span::Last.stop Span::First.mask]",
                  "static for i in Span::First..Span::Last.limit", "static for i in (skip + 1)..Color.len",
                  "static for i in ..(if n then n - 1 else 0)"] do
@@ -181,7 +177,7 @@ fn cost() -> total:word
   discard <| IO.ofExcept (Vive.Source.parse columns)
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "columns" columns .logical)
 
-  let labels := "fragment Labels suffix=\" patch\"
+  let labels := "fragment Labels static suffix=\" patch\"
   FIX fix (\"Apply\" suffix)
 static codes Actions columns label:bytes help:bytes
   expand Labels"
@@ -221,7 +217,7 @@ static codes Item =
   static for stem _ in Labels
     expand Items
       {stem}_small
-fn last() -> result:word = Item::right_small"
+fn last() -> result:word => Item::right_small"
   discard <| IO.ofExcept (Vive.Source.parse supplied)
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "supplied catalog rows" supplied .logical)
 
@@ -243,7 +239,8 @@ fn last() -> result:word = Item::right_small"
   discard <| IO.ofExcept (Vive.Source.parse continued)
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "continued" continued .logical)
 
-  for header in ["for i in ..limit", "for i in start..limit", "for i, v in rows over ..limit"] do
+  for header in ["for i in ..limit", "for i in start..limit", "for i, v in rows over ..limit",
+                 "for i, x place y in left[start..stop] edit right[first,count]"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-control" "range" (header ++ "\n  next = i") .logical)
 
   let terms ← IO.ofExcept (Grammar.read "program = term | \"pair\", term, term; term = \">\" | IDENT, [ \"<\", term, \">\" ];")

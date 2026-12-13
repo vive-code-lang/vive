@@ -24,7 +24,7 @@ abbrev args := ref "frame-value-arguments"
 abbrev spec := ref "frame-type-arguments"
 abbrev bound := ref "logical-bound"
 abbrev setItem := ref "logical-set-member"
-def binary := alt (ref "binary-op") (literal "{" ⋅ core ⋅ literal "}") ⋅ pref
+def binary := alt (ref "infix-op") (literal "{" ⋅ core ⋅ literal "}") ⋅ pref
 def numeric := ref "numeric-op" ⋅ pref
 def interval := bound ⋅ alt (literal "..") (literal "..=") ⋅ bound
 def member := literal "in" ⋅ alt (ref "logical-membership-set") interval
@@ -59,7 +59,9 @@ def set := literal "[" ⋅ optional list ⋅ literal "]"
 end Shapes
 
 open Shapes in
-def shapes : Rules := expressionShapes ++ [
+def shapes : Rules := ValueShapes.operators ++ [
+  ("prefix-op",literal "!"), ("prefix-op",literal "-"), ("prefix-op",literal "~"), ("prefix-op",literal "await"),
+  ("atom",Rule.token "INT"), ("atom",Rule.token "FLOAT"), ("atom",literal "true"), ("atom",literal "false"),
   ("prefix-op",literal "move"), ("prefix-op",literal "edit"), ("prefix-op",literal "&"),
   ("logical-value",expr), ("logical-bound",high), ("frame-prefix",pre), ("frame-window",window), ("frame-index",position),
   ("frame-primary",ref "atom"),
@@ -73,14 +75,17 @@ def shapes : Rules := expressionShapes ++ [
   ("frame-value-argument",labeled), ("frame-value-arguments",arguments)]
 
 namespace Shapes
-theorem common (forms : Supplies g shapes) : Supplies g expressionShapes :=
+theorem common (forms : Supplies g shapes) : Supplies g ValueShapes.operators :=
   ⟨fun n r h => forms.source n r (by simp [shapes,h]),fun n r h => forms.marked n r (by simp [shapes,h])⟩
 
-theorem binary_op (forms : Supplies g shapes) (h : 0 < priority word) : Grants g "binary-op" (literal word) :=
-  ⟨ValueShapes.binary_grant (common forms).source h,ValueShapes.binary_grant (common forms).marked h⟩
+theorem infix_op (forms : Supplies g shapes) (h : 0 < priority word) : Grants g "infix-op" (literal word) :=
+  ⟨ValueShapes.infix_grant (common forms).source h,ValueShapes.infix_grant (common forms).marked h⟩
 
-theorem numeric_op (forms : Supplies g shapes) (h : 5 ≤ priority word) : Grants g "numeric-op" (literal word) :=
-  ⟨ValueShapes.numeric_grant (common forms).source h,ValueShapes.numeric_grant (common forms).marked h⟩
+theorem numeric_op (forms : Supplies g shapes) (h : 5 ≤ priority word) : Grants g "numeric-op" (literal word) := by
+  have op : 0 < priority word := by omega
+  have granted : Grants g (ValueShapes.operatorKind (priority word)) (literal word) :=
+    ⟨ValueShapes.operator_grant (common forms).source op,ValueShapes.operator_grant (common forms).marked op⟩
+  simpa [ValueShapes.operatorKind,h] using granted
 
 /-- A sequence that can be placed in front of a continuation. -/
 def Series (g : Rules) (r : Rule) (s t : Cursor) :=
@@ -150,8 +155,8 @@ theorem Rest.operator (h : Chain g (power+1) (advance s) t) (forms : Supplies g 
   obtain ⟨u,base,tail⟩ := h
   have first : Rest g m s u := by
     have head := base.syntax forms
-    have plain : AngleSyntax g (ref "binary-op") s (advance s) :=
-      (AngleSyntax.literal rfl).grant (binary_op forms (by omega))
+    have plain : AngleSyntax g (ref "infix-op") s (advance s) :=
+      (AngleSyntax.literal rfl).grant (infix_op forms (by omega))
     refine ⟨Series.single (plain.left.seq head).left,?_,?_⟩
     · intro bound
       have num : AngleSyntax g (ref "numeric-op") s (advance s) :=

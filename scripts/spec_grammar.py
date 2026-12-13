@@ -26,10 +26,10 @@ SOURCE = re.compile(
     r'(?P<skip>\s+|#[^\n]*|//[^\n]*|/\*[\s\S]*?\*/)'
     r'|(?P<quoted>b?"(?:[^"\\\n]|\\(?:["\\nrt0]|x[0-9A-Fa-f]{2}|u\{[0-9A-Fa-f]+\}))*")'
     rf'|(?P<FLOAT>{DIGITS}(?:\.{DIGITS}(?:{EXPONENT})?|{EXPONENT}))'
-    rf'|(?P<INT>0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*|{DIGITS})'
+    rf'|(?P<INT>0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*|0b[01](?:_?[01])*|{DIGITS})'
     rf'|(?P<IDENT>{IDENT.pattern})'
     r'|(?P<literal>`(?:[^`\\\n]|\\[^\n])*`|@|\+%|-%|\*%|:=|->|=>|<<%|>>%|<<|>>|<=|>=|==|!=|&&|\|\||\.\.=?'
-    r'|[{}()\[\];:,.+*/%!=<>?&^|\-])'
+    r'|[{}()\[\];:,.+*/%!=<>?&^~|\-])'
 )
 
 
@@ -284,10 +284,7 @@ class Grammar:
 
     def accepts(self, source):
         """Earley recognition over the EBNF and located tokens."""
-        tokens = list(self.located(source))
-        head = [token.text for token in tokens[:2]]
-        braced = head[:1] == ['module'] or head == ['frame', 'module']
-        words = tokens if braced else layout(tokens)
+        words = layout(list(self.located(source)))
         queues = [[] for _ in range(len(words) + 1)]
         queues[0].append(('@start', ('program',), 0, 0))
         waiting = []
@@ -333,5 +330,5 @@ class Grammar:
                     queues[matches[symbol]].append((lhs, rhs, dot + 1, origin))
         if ('@start', ('program',), 1, 0) not in chart:
             near = [(token.kind, token.text) for token in words[furthest:furthest+4]]
-            raise SourceError(offset, f'Surface candidate syntax rejected near token {furthest}: {near}')
+            raise SourceError(offset, f'Surface syntax rejected near token {furthest}: {near}')
         return {'tokens': len(words), 'states': processed}
