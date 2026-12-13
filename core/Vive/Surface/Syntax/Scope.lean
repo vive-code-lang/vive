@@ -206,8 +206,14 @@ def PlaceTypes.forBody (p : PlaceTypes) : PlaceTypes :=
 def PlaceTypes.enter (p : PlaceTypes) :=
   {p with inherited := p.named, defaultHere := false}
 
-/-- Every parsed header retains its lexical signatures for local procedures. -/
-abbrev Logical.Signatures := Std.TreeMap String (Array Token)
+/-- A complete signature can have a caller-supplied suffix. Its
+    declared places keep their defaults when the enclosing group ends. -/
+structure Logical.SignatureTemplate where
+  tokens : Array Token
+  defaults : PlaceTypes := {}
+  names : List String := []
+
+abbrev Logical.Signatures := Std.TreeMap String Logical.SignatureTemplate
 
 structure HeaderScope where
   signatures : Logical.Signatures := {}

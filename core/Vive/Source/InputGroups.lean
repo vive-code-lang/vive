@@ -14,17 +14,18 @@ abbrev Captures := Std.HashMap Key Frame.PublishedInputs
 
 structure Provider where
   path : String
-  types : Frame.TypeNames
+  bindings : HeaderBindings
   directives : Array (Bool × Array Token)
   names : Frame.DeclarationFamilies
   locate : String → String
 
 def publicHead (s : Substring) := RowHead.begins s ["pub","signature"]
 
-def provider? (file source : String) (types : Frame.TypeNames) (expansion : Option Frame.Expansion) :
+def provider? (file source : String) (bindings : HeaderBindings) (expansion : Option Frame.Expansion) :
     Except String (Option Provider) := do
   let hidden := Comments.hidden source
-  let ctx : Headers.Context := {file := some file,types,hidden,locate := id,exportedOnly := true}
+  let bindings := expansion.elim bindings bindings.expanded
+  let ctx : Headers.Context := {bindings with file := some file,hidden,locate := id,exportedOnly := true}
   let select := fun (rows : Array (Bool × Rows.Row)) (r : Rows.Row) =>
     let places := Bodies.isPlaceDeclaration r.slice
     if places || Bodies.isSignatureDeclaration r.slice || Bodies.isNamespace r.slice || Bodies.isNamespaceEnd r.slice then
@@ -43,11 +44,11 @@ def provider? (file source : String) (types : Frame.TypeNames) (expansion : Opti
     names := names.insert (publicKey ts[2]!.text)
       {file,sourceSite?,exported := true,firstLine := site.number+1,parameters := #[],body := #[],indent := 0,statements := false,arithmetic := .checked}
   let locate := fun issue => expansion.elim issue fun e => e.locateError (some file) issue
-  return if names.isEmpty then none else some ⟨file,types,directives,names,locate⟩
+  return if names.isEmpty then none else some ⟨file,bindings,directives,names,locate⟩
 
 structure Plan where
   key : Key
-  types : Frame.TypeNames
+  bindings : HeaderBindings
   defaults : Frame.PlaceTypes
   tokens : Array Token
   dependencies : List (String × Key)
@@ -65,10 +66,11 @@ private def dependencies (file : String) (imports : Frame.TemplateScope) (key : 
         if d.inputs?.isNone then refs := (n,(d.file,key (publicKey n))) :: refs
     return refs
 
-/-- Private groups expand to tokens in order, as in the ordinary reader.
-    A public group keeps a reference to each typed group it includes. -/
+/-- Local groups can contribute inputs to a public declaration. Resolve
+    each against the defaults and earlier groups at its own definition. -/
 def Provider.plan (p : Provider) (imports : Frame.TemplateScope) (plans : Array Plan)
     (key : String → String) : Except String (Array Plan) := do
+  let typeName? := p.bindings.typeName?
   let mut plans := plans
   let mut defaults : Frame.PlaceTypes := {groups := InputTemplates.reader {imports}}
   let mut parents := []
@@ -82,9 +84,9 @@ def Provider.plan (p : Provider) (imports : Frame.TemplateScope) (plans : Array 
       defaults := parent
       parents := rest
     else if places then
-      defaults := (← Pass.finish (Frame.Logical.placeDefaults defaults) {path := p.path,tokens := ts}).1
+      defaults := (← Pass.finish (Frame.Logical.placeDefaults defaults) {path := p.path,tokens := ts,typeName?}).1
     else if Frame.Logical.isDefaults ts then
-      defaults := (← Pass.finish (Frame.Logical.signatureDefaults defaults) {path := p.path,tokens := ts}).1
+      defaults := (← Pass.finish (Frame.Logical.signatureDefaults defaults) {path := p.path,tokens := ts,typeName?}).1
     else
       let public_ := ts[0]!.text == "pub"
       let raw := if public_ then ts.eraseIdx! 0 else ts
@@ -92,10 +94,11 @@ def Provider.plan (p : Provider) (imports : Frame.TemplateScope) (plans : Array 
       let tokens ← Frame.Logical.signatureHeader p.path written
       let n := raw[1]!
       if signatures.contains n.text then failAt p.path n.toSite "S_SIGNATURE" s!"duplicate signature '{n.text}'"
-      if public_ then
-        plans := plans.push ⟨(p.path,key (publicKey n.text)),p.types,defaults,tokens,dependencies p.path imports key tokens,p.locate⟩
-        signatures := signatures.insert n.text (Frame.Logical.publicGroup n)
-      else signatures := signatures.insert n.text (tokens.extract 2 (tokens.size-1))
+      let sig := tokens.extract 2 (tokens.size-1)
+      if public_ || Frame.Logical.InputGroup.eligible sig then
+        plans := plans.push ⟨(p.path,key (publicKey n.text)),p.bindings,defaults,tokens,dependencies p.path imports key tokens,p.locate⟩
+        signatures := signatures.insert n.text {tokens := Frame.Logical.publicGroup n}
+      else signatures := signatures.insert n.text {tokens := sig}
   return plans
 
 def Plan.capture (p : Plan) (earlier : Captures) : Except String Frame.PublishedInputs := do
@@ -104,7 +107,7 @@ def Plan.capture (p : Plan) (earlier : Captures) : Except String Frame.Published
     let some inputs := earlier[key]? |
       failAt p.key.1 p.tokens[1]!.toSite "S_SIGNATURE" s!"cyclic signature '{key.2.drop 2}' from '{key.1}'"
     groups := {groups with own := groups.own.insert name inputs}
-  Frame.Logical.publishInputs p.key.1 p.tokens {p.defaults with groups} p.types.resolve
+  Frame.Logical.publishInputs p.key.1 p.tokens {p.defaults with groups} p.bindings.types.resolve p.bindings.typeName?
 
 def resolve (plans : Array Plan) : Except String Captures := do
   let ids := Std.HashMap.ofList (plans.toList.map (·.key)).zipIdx

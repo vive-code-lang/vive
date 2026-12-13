@@ -18,6 +18,10 @@ def Files.headerScopes (files : Files) (sources : List ExpandedSource) (types : 
     (templates : Surface.Frame.DeclarationFamilies) :
     Except String HeaderScopes := do
   let templates := templates.filter fun _ d => d.inputs?.isSome
+  let archived := files.templateBindings
+  let scopes := files.names
+  let names : String → Surface.Frame.TypeNames := fun file =>
+    ((scopes[file]?.map (·.nominals)) <|> (archived[file]?.map (·.nominals))).getD {}
   let mut providers : Array InputGroups.Provider := #[]
   let mut available : FamilyMap := {}
   for input in sources do
@@ -26,13 +30,9 @@ def Files.headerScopes (files : Files) (sources : List ExpandedSource) (types : 
     let text := e.elim input.source (·.source)
     unless Rows.any text InputGroups.publicHead do continue
     let locate := fun issue => e.elim issue fun v => v.locateError (some file) issue
-    let some p ← (InputGroups.provider? file text (types file) e).mapError locate | continue
+    let some p ← (InputGroups.provider? file text {types := types file,providers := names} e).mapError locate | continue
     providers := providers.push p
     available := available.insert file p.names
-  let archived := files.templateBindings
-  let scopes := files.names
-  let names : String → Surface.Frame.TypeNames := fun file =>
-    ((scopes[file]?.map (·.nominals)) <|> (archived[file]?.map (·.nominals))).getD {}
   if providers.isEmpty && templates.isEmpty then return fun file => {types := types file, providers := names}
   let select := files.templateScopes available templates
   let key := templateKey files

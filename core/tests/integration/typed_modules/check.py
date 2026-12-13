@@ -227,7 +227,11 @@ pub fragment Read(place dst, syntax Arg) local cell
   dst = cell.read<Arg>()?
 pub family Declare Arg
   fn item<Unit>(x:Mark<Unit>):Unit => x.n
-  pub fn extract(x:Mark<Arg>):Arg => item<Arg>(x)?
+  signature: x:Mark<Arg>
+  signature Marked x
+  pub signature Visible ..Marked
+  fn first(..Marked):Arg => item<Arg>(x)?
+  pub fn extract(..Visible):Arg => first(x)?
 """)
     client = work / "mix.vive"
     client.write_text("""import firm (Read)

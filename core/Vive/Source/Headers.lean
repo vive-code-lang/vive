@@ -280,7 +280,8 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     return if d.isPrivate then {s with privateTables := addTable s.privateTables d.words}
            else {s with tables := addTable s.tables d.words}
   if isPlaceDeclaration slice then
-    let (defaults,_) ← Pass.finish (Frame.Logical.placeDefaults s.defaults) {path := ctx.path,tokens := ← ctx.tokens r}
+    let (defaults,_) ← Pass.finish (Frame.Logical.placeDefaults s.defaults)
+      {path := ctx.path,tokens := ← ctx.tokens r,typeName? := ctx.typeName?}
     return {s with defaults}
   if Frame.ColumnTypes.starts slice then
     return {s with columnTypes := ← Frame.ColumnTypes.read (ctx.line r)}
@@ -288,7 +289,7 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     let names ← Frame.Logical.CodeScope.fileNames ctx.path (← ctx.tokens r)
     return {s with codeNames := names}
   if Bodies.isSignatureDeclaration slice then
-    let headers ← Frame.Logical.scopedSignature ⟨s.signatures,s.defaults⟩ ctx.path (← ctx.tokens r) ctx.types.resolve
+    let headers ← Frame.Logical.scopedSignature ⟨s.signatures,s.defaults⟩ ctx.path (← ctx.tokens r) ctx.types.resolve ctx.typeName?
     return {s with signatures := headers.signatures, defaults := headers.defaults}
   if starts Bodies.ambientWords then
     let header := ctx.line r

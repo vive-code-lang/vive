@@ -12,13 +12,14 @@ import ViveProofs.Parser.Headers.Defaults
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor lex)
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Header Signatures headerCursor parseTokens header)
+open Vive.Surface.Frame.Logical (Header Signatures headerCursor headerDefaults parseTokens header)
 
 def Tokens (path : String) (file : Option String) (ts : Array Token) (table : Signatures)
     (defaults : PlaceTypes) (qualifier : String) (out : Header) (shared : Array Token := #[])
     (types? : Option (Vive.Surface.Site → String → String) := none) :=
   ∃ prep, Preparation path ts prep ∧ ∃ norm, Substituted prep.tokens table defaults qualifier norm ∧
-    ∃ h t, Procedure (exported ts) file defaults (headerCursor path (Vive.Surface.Frame.Logical.InputGroup.prepend shared norm) types?) h t ∧
+    ∃ h t, Procedure (exported ts) file (headerDefaults prep.tokens table defaults)
+      (headerCursor path (Vive.Surface.Frame.Logical.InputGroup.prepend shared norm) types?) h t ∧
       Finished prep {h with headers := ⟨table,defaults⟩} out
 
 theorem parseTokens_iff : parseTokens path file ts table defaults qualifier shared types? = .ok result ↔
@@ -47,8 +48,10 @@ def Checked (defaults : PlaceTypes) (h : Header) :=
         h.inputs = (ps.schema defaults).inputs ∧ h.outputs = ps.outputs ∧ h.failure = ps.failure.map Prod.fst ∧
         q.frame.logical = some (contract ps))
 
-theorem Tokens.checked (h : Tokens path file ts table defaults qualifier out shared types?) : Checked defaults out := by
-  obtain ⟨_,_,_,_,_,_,proc,posted⟩ := h
+theorem Tokens.checked (h : Tokens path file ts table defaults qualifier out shared types?) :
+    ∃ prep, Preparation path ts prep ∧ Checked (headerDefaults prep.tokens table defaults) out := by
+  obtain ⟨prep,valid,_,_,_,_,proc,posted⟩ := h
+  refine ⟨prep,valid,?_⟩
   obtain ⟨p,i,o,e,expr⟩ := posted.keeps
   unfold Checked
   rw [p,i,o,e,expr]
@@ -62,8 +65,11 @@ theorem header_iff : header path file line text table defaults qualifier = .ok h
     Source path file line text table defaults qualifier h := by
   simp only [header,except_bind_ok_iff,Grammar.Lexer.lex_ok_iff,parseTokens_iff,Source,Scanned]
 
-theorem Source.checked (h : Source path file line text table defaults qualifier out) : Checked defaults out :=
-  let ⟨_,_,tokens⟩ := h; tokens.checked
+theorem Source.checked (h : Source path file line text table defaults qualifier out) :
+    ∃ ts prep, Scanned path line text ts ∧ Preparation path ts prep ∧ Checked (headerDefaults prep.tokens table defaults) out := by
+  obtain ⟨ts,scan,tokens⟩ := h
+  obtain ⟨prep,valid,read⟩ := tokens.checked
+  exact ⟨ts,prep,scan,valid,read⟩
 
 theorem Source.unique (x : Source path file line text table defaults qualifier a)
     (y : Source path file line text table defaults qualifier b) : a = b :=

@@ -15,10 +15,22 @@ def signatureHeader (path : String) (ts : Array Token) : Except String (Array To
     failAt path name.toSite "S_SIGNATURE" "expected a named procedure signature"
   return ts
 
+/-- Parameters of a generated declaration shadow identically named
+    types in the supplying file. -/
+def headerCursor (path : String) (tokens : Array Token) (typeName? : Option (Site → String → String)) : Cursor :=
+  let typeName? := typeName?.map fun resolve => Id.run do
+    let i := nameIndex tokens
+    unless tokens[i+1]?.any (·.text == "<") do return resolve
+    let .ok (name,_) _ := procedureName {path,tokens,pos := i} | return resolve
+    let .ok fn := Core.declaredProc name | return resolve
+    return fun (site : Site) n => if fn.params.contains n then n else resolve site n
+  {path,tokens,typeName?}
+
 /-- The header parser consumes the sentinel for a declaration and stops
     at the body marker for an implementation. Defaults belong to the header. -/
-def readSignature (path : String) (tokens : Array Token) (defaults : PlaceTypes) : Except String Header := do
-  let (h,c) ← Pass.finish (parseHeader none defaults) {path,tokens}
+def readSignature (path : String) (tokens : Array Token) (defaults : PlaceTypes)
+    (typeName? : Option (Site → String → String) := none) : Except String Header := do
+  let (h,c) ← Pass.finish (parseHeader none defaults) (headerCursor path tokens typeName?)
   unless c.pos == c.tokens.size do
     failAt path tokens[1]!.toSite "S_SIGNATURE" "signature cannot have a body"
   return h
@@ -37,7 +49,7 @@ private def captured (name : Token) : Array Token :=
   #[t "(",t "<captured>",name,t ")"]
 
 def groupTokens? (table : Signatures) (defaults : PlaceTypes) (name : Token) :=
-  table[name.text]? <|> (defaults.groups.find? name.text).map fun _ => captured name
+  table[name.text]?.map (·.tokens) <|> (defaults.groups.find? name.text).map fun _ => captured name
 
 def publicGroup (name : Token) := captured (name.toSite.token (publicKey name.text))
 
@@ -154,34 +166,48 @@ def signatureTokens (path : String) (ts : Array Token) (defaults : PlaceTypes) (
 def isDefaults (ts : Array Token) :=
   ts[1]?.any (·.text == ":") || ts[1]?.any (·.text == "edit") && ts[2]?.any (·.text == ":")
 
-def signatureScope (s : HeaderScope) (path : String) (ts : Array Token) :
+def HeaderScope.define (s : HeaderScope) (name : Token) (sig : Array Token) (h : Header) :
     Except String HeaderScope := do
-  if isDefaults ts then
-    let (defaults,_) ← Pass.finish (signatureDefaults s.defaults) {path,tokens := ts}
-    return {s with defaults}
-  let (n,sig) ← signatureTokens path ts s.defaults s.signatures
-  if s.signatures.contains n then
-    failAt path ts[0]!.toSite "S_SIGNATURE" s!"duplicate signature '{n}'"
-  return {s with signatures := s.signatures.insert n sig}
+  if InputGroup.eligible sig then
+    let inputs ← PublishedInputs.check h.inputs
+    let own := s.defaults.groups.own.insert (publicKey name.text) inputs
+    return {s with signatures := s.signatures.insert name.text {tokens := publicGroup name},
+                   defaults.groups.own := own}
+  let names := (h.inputs ++ h.outputs).map Parameter.name ++ h.failure
+  let stored := {tokens := sig, defaults := s.defaults, names}
+  return {s with signatures := s.signatures.insert name.text stored}
 
-def publishInputs (path : String) (tokens : Array Token) (defaults : PlaceTypes) (resolve : String → String) :
-    Except String PublishedInputs := do
+def signatureScope (s : HeaderScope) (path : String) (ts : Array Token)
+    (typeName? : Option (Site → String → String) := none) : Except String HeaderScope := do
+  if isDefaults ts then
+    let (defaults,_) ← Pass.finish (signatureDefaults s.defaults) {path,tokens := ts,typeName?}
+    return {s with defaults}
+  let written ← InputGroup.expand path s.signatures s.defaults ts
+  let tokens ← signatureHeader path written
+  let h ← readSignature path tokens s.defaults typeName?
+  let name := tokens[1]?.getD tokens.back!
+  if s.signatures.contains name.text then
+    failAt path ts[0]!.toSite "S_SIGNATURE" s!"duplicate signature '{name.text}'"
+  HeaderScope.define s name (tokens.extract 2 (tokens.size-1)) h
+
+def publishInputs (path : String) (tokens : Array Token) (defaults : PlaceTypes) (resolve : String → String)
+    (typeName? : Option (Site → String → String) := none) : Except String PublishedInputs := do
   unless InputGroup.eligible (tokens.extract 2 (tokens.size-1)) do
     failAt path tokens[1]!.toSite "S_SIGNATURE" "expected a nonempty signature with inputs only"
-  let h ← readSignature path tokens defaults
+  let h ← readSignature path tokens defaults typeName?
   PublishedInputs.check <| h.inputs.map fun p => if p.captured then p else {p with ty := resolve p.ty, captured := true}
 
-def scopedSignature (s : HeaderScope) (path : String) (ts : Array Token) (resolve : String → String := id) :
-    Except String HeaderScope := do
-  unless ts[0]?.any (·.text == "pub") do return ← signatureScope s path ts
+def scopedSignature (s : HeaderScope) (path : String) (ts : Array Token) (resolve : String → String := id)
+    (typeName? : Option (Site → String → String) := none) : Except String HeaderScope := do
+  unless ts[0]?.any (·.text == "pub") do return ← signatureScope s path ts typeName?
   let n := ts[2]!
   if s.signatures.contains n.text then failAt path n.toSite "S_SIGNATURE" s!"duplicate signature '{n.text}'"
-  let signatures := s.signatures.insert n.text (publicGroup n)
+  let signatures := s.signatures.insert n.text {tokens := publicGroup n}
   let key := publicKey n.text
   let groups := s.defaults.groups
   if (groups.find? key).isSome then return {s with signatures}
   let written ← InputGroup.expand path s.signatures s.defaults (ts.eraseIdx! 0)
-  let inputs ← publishInputs path (← signatureHeader path written) s.defaults resolve
+  let inputs ← publishInputs path (← signatureHeader path written) s.defaults resolve typeName?
   return ⟨signatures, {s.defaults with groups := {groups with own := groups.own.insert key inputs}}⟩
 
 def signature (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) (table : Signatures) :
@@ -233,23 +259,33 @@ def completeHeader (path : String) (tokens : Array Token) (p : Prepared) (h : He
     failAt path tokens[0]!.toSite "S_SIGNATURE" "foreign procedures take a signature and binding without a body or cold marker"
   return asForeign provider h
 
-/-- Parameters of a generated declaration shadow identically named
-    types in the supplying file. -/
-def headerCursor (path : String) (tokens : Array Token) (typeName? : Option (Site → String → String)) : Cursor :=
-  let typeName? := typeName?.map fun resolve => Id.run do
-    let i := nameIndex tokens
-    unless tokens[i+1]?.any (·.text == "<") do return resolve
-    let .ok (name,_) _ := procedureName {path,tokens,pos := i} | return resolve
-    let .ok fn := Core.declaredProc name | return resolve
-    return fun (site : Site) n => if fn.params.contains n then n else resolve site n
-  {path,tokens,typeName?}
+/-- Only the places supplied by the contract take its lexical roles.
+    Added results and the procedure's locals keep their own scope. -/
+def SignatureTemplate.bind (sig : SignatureTemplate) (defaults : PlaceTypes) :=
+  sig.names.foldl (init := defaults) fun d name =>
+    match sig.defaults.lookup name with
+    | none => d
+    | some ty =>
+      let editInputs := if sig.defaults.editInputs.contains name then d.editInputs.insert name else d.editInputs.erase name
+      let inputOpenings := match sig.defaults.inputOpenings[name]? with
+        | some op => d.inputOpenings.insert name op
+        | none => d.inputOpenings.erase name
+      {d with named := d.named.insert name ty,editInputs,inputOpenings}
+
+def headerDefaults (tokens : Array Token) (table : Signatures) (defaults : PlaceTypes) : PlaceTypes := Id.run do
+  if table.isEmpty then return defaults
+  let i := argumentStart tokens
+  unless tokens[i]?.any (·.text == ":") do return defaults
+  let (site,_) := signatureAt tokens (i+1)
+  return (table[site.text]?).elim defaults (·.bind defaults)
 
 def parseTokens (path : String) (file : Option String) (input : Array Token)
     (signatures : Signatures := {}) (defaults : PlaceTypes := {}) (qualifier := "")
     (shared : Array Token := #[]) (typeName? : Option (Site → String → String) := none) : Except String Header := do
   let prepared ← prepareHeader path input
   let tokens := InputGroup.prepend shared (← substitute path prepared.tokens signatures defaults qualifier)
-  let h := (← Pass.finish (parseHeader file defaults (input[0]?.any (·.text == "pub"))) (headerCursor path tokens typeName?)).1
+  let roles := headerDefaults prepared.tokens signatures defaults
+  let h := (← Pass.finish (parseHeader file roles (input[0]?.any (·.text == "pub"))) (headerCursor path tokens typeName?)).1
   completeHeader path tokens prepared {h with headers := ⟨signatures,defaults⟩}
 
 /-- The lexical type pass has already run for published inputs. -/

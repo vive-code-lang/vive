@@ -298,6 +298,27 @@ pub fn caller(seed:u8) -> a b c
         assert observe(fn, 255) == (256, 257, 0)
         self.check_framed()
 
+    def test_signature_scope(self):
+        fn = self.export("""places: word
+signature edit: x:word
+namespace
+  places: u8
+  signature: x:u8
+  signature Byte x
+  signature Step x -> y
+pub signature Visible ..Byte
+fn visible(..Visible):word => word(x +% 1)
+fn wide:Byte -> z
+  let work
+  work = word(x) + 1
+  return work
+fn step:Step => x +% 1
+pub fn caller(x:u8) -> a b c
+  return visible(x)?, wide(x)?, word(step(x)?)
+""", [c.c_uint8])
+        assert observe(fn, 255) == (0, 256, 0)
+        self.check_framed()
+
     def test_invalid_namespace_settings(self):
         for rows, error in [
             ("places: u8\nplaces: word", "duplicate places default"),
