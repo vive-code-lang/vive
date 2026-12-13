@@ -1,75 +1,77 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-imports objects
+import "objects.vive" (Hold, PyRef, py_adopt, py_box, py_detach, py_dict_next, py_exact_text, py_pending, py_read, py_retain, py_same_ascii, py_signature_error, py_text)
 places: word
 
-pub extern c noescape py_args_count args -> n = PyTuple_GET_SIZE(PyObject*) value
-extern c noescape tuple_index args index -> raw = PyTuple_GET_ITEM(PyObject*) nonnull
-pub extern c noescape py_keywords_count kw -> n = PyDict_GET_SIZE(PyObject*) value
-extern c noescape copy_keywords kw -> raw = PyDict_Copy(PyObject*) nonnull
-extern c noescape lookup kw key -> raw = PyDict_GetItemWithError(PyObject*, PyObject*) nullable
-extern c noescape remove_key kw key = PyDict_DelItem(PyObject*, PyObject*) zero
+pub extern c noescape fn py_args_count args -> n = PyTuple_GET_SIZE(PyObject*) value
+extern c noescape fn tuple_index args index -> raw = PyTuple_GET_ITEM(PyObject*) nonnull
+pub extern c noescape fn py_keywords_count kw -> n = PyDict_GET_SIZE(PyObject*) value
+extern c noescape fn copy_keywords kw -> raw = PyDict_Copy(PyObject*) nonnull
+extern c noescape fn lookup kw key -> raw = PyDict_GetItemWithError(PyObject*, PyObject*) nullable
+extern c noescape fn remove_key kw key = PyDict_DelItem(PyObject*, PyObject*) zero
 
-fn py_args_item args index =>
+pub fn py_args_item(args index):word
   guard index < py_args_count(args)?
-  tuple_index(args index)?
+  return tuple_index(args index)?
 
-fn py_positional args kw count
+pub fn py_positional args kw count
   guard py_args_count(args)? == count
-  guard !kw || !py_keywords_count(kw)?
+  guard kw == 0 || py_keywords_count(kw)? == 0
 
 # Work on a private copy. Retain a matching value before removing its key.
 # A dictionary comparison may run Python and reenter the caller.
-fn py_args_copy kw -> PyRef = py_adopt(copy_keywords(kw)?)?
+pub fn py_args_copy(kw):PyRef => py_adopt(copy_keywords(kw)?)?
 
-private fn match_name kw duplicate remove, name:bytes -> PyRef
+fn match_name(kw duplicate remove, name:bytes):PyRef
   expand Hold key py_text(name)?
-  raw = lookup(kw key)?
-  if !raw
-    guard !py_pending()?
+  raw := lookup(kw key)?
+  if raw == 0
+    guard py_pending()? == 0
     return py_adopt()?
-  guard !duplicate
+  guard duplicate == 0
   using on fail value := py_retain(raw)?
-  if remove then remove_key(kw key)?
+  if remove != 0 then remove_key(kw key)?
   return move value
 
-fn py_args_consume kw duplicate, name:bytes -> PyRef
-  if !py_keywords_count(kw)? return py_adopt()?
+pub fn py_args_consume(kw duplicate, name:bytes):PyRef
+  if py_keywords_count(kw)? == 0 return py_adopt()?
   return match_name(kw duplicate 1 name)?
 
 # String subclasses can run Python on comparison. Match those on a
 # private copy, with each lookup and removal in declaration order.
-private mobile record PyKeywords copy:PyRef cursor skips:word read remaining:word
-fn py_keywords kw -> PyKeywords
-  count = if kw then py_keywords_count(kw)? else 0
-  cursor = 0
+pub opaque mobile record PyKeywords copy:PyRef cursor skips:word read remaining:word
+pub fn py_keywords(kw):PyKeywords
+  let count:word
+  count = if kw != 0 then py_keywords_count(kw)? else 0
+  cursor := 0
+  let key value:word
   for i in ..count
     cursor key value = py_dict_next(kw cursor)?
-    if !py_exact_text(key)? return .(py_args_copy(kw)?, 0 0 count)
+    if py_exact_text(key)? == 0 return .(py_args_copy(kw)?, 0 0 count)
   return .(py_adopt(), 0 count count)
 
 # Each parameter name is unique. With exact strings, advance to the
 # match without making a Python key. Allow one traversal's worth of
 # misses across the entire call, then switch to dictionary lookup.
-fn PyKeywords_bind edit keys:PyKeywords, kw duplicate, name:bytes -> PyRef
-  if keys.copy.handle
+pub fn PyKeywords_bind(edit keys:PyKeywords, kw duplicate, name:bytes):PyRef
+  if keys.copy.handle != 0
     using on fail matched := py_args_consume(keys.copy.handle duplicate name)?
     keys.remaining = py_keywords_count(keys.copy.handle)?
     return move matched
-  if duplicate return py_adopt()?
-  while keys.skips
-    if !try py_dict_next(kw keys.cursor, next key raw)
+  if duplicate != 0 return py_adopt()?
+  while keys.skips != 0
+    if !try invoke py_dict_next(kw keys.cursor, next key raw)
       next key raw = py_dict_next(kw 0)?
     keys.cursor = next
-    if py_same_ascii(key name)?
+    if py_same_ascii(key name)? != 0
       keys.remaining -= 1
       return py_retain(raw)?
     keys.skips -= 1
   using on fail matched := match_name(kw 0 0 name)?
-  if matched.handle then keys.remaining -= 1
+  if matched.handle != 0 then keys.remaining -= 1
   return move matched
 
 # Finish matching before the caller converts any of the bound values.
-fragment PyArguments args:expr kw:expr Names required=Names.len positional=Names.len unnamed=0 slot=field local n keys {pin}
+pub fragment PyArguments args kw syntax Names syntax required=Names.len syntax positional=Names.len syntax unnamed=0 syntax slot=field local n keys {pin}
   n = py_args_count(args)?
   guard n <= positional && (kw || n >= required)
   using keys := py_keywords(kw)?
@@ -81,8 +83,8 @@ fragment PyArguments args:expr kw:expr Names required=Names.len positional=Names
   guard !keys.remaining
 
 # The target signature selects each conversion independently.
-family PyFunction entry target Names
-  fn entry module args kw =>
+pub family PyFunction entry target Names
+  pub fn entry module args kw
     on fail py_signature_error()?
     expand PyArguments args kw Names Names.len Names.len 0 value{i}
     on fail fail

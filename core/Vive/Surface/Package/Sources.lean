@@ -62,14 +62,11 @@ def fileMethods (files : Source.Files) (file : String) (src : Source.FrameSource
 def Inputs.publish (i : Inputs) (files : Source.Files) : Prepared := Id.run do
   let mut scope := i.scope
   let mut logical := []
-  let mut origins := {}
   for (key,m) in i.scope.modules do
     if m.package != i.identity then continue
     let m := {m with exports := files.moduleExports[m.name]!}
     scope := {scope with modules := scope.modules.insert key m}
     logical := (key,m.publish) :: logical
-    for (n,symbol) in m.core do
-      if symbol == memberName i.identity m.name n then origins := origins.insert symbol key
   let mut used : Std.HashSet String := {}
   for (_,deps) in files.dependencies do
     for dep in deps do
@@ -77,6 +74,6 @@ def Inputs.publish (i : Inputs) (files : Source.Files) : Prepared := Id.run do
       if scope.modules[key]!.package != i.identity then used := used.insert ("module/" ++ key)
   let methods := files.preparedFrames.fold (init := #[]) fun out file f =>
     (fileMethods files file f).fold (fun acc _ target => acc.push target) out
-  return {scope,origins,logical := Lean.Json.mkObj logical,uses := used.toList,methods}
+  return {scope,logical := Lean.Json.mkObj logical,uses := used.toList,methods}
 
 end Vive.Surface.Package

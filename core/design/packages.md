@@ -324,7 +324,10 @@ selects these entries for library builds and emission. See the
 
 List the files of a named module under `sources`. Each file can contain
 ordinary functions and handwritten Core procedures. A `pub` declaration
-is available to callers that import the module.
+is available to callers that import the module. The checker can use an
+ordinary function's body to rule out a refusal. If a separate interface
+declares the function, callers must handle both declared exits because
+the implementation can change.
 
 The [packet module](../tests/integration/packages/mixed/vive.toml)
 has a Core caller, a Surface policy and a Core reader. It also has a
