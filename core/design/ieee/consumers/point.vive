@@ -1,6 +1,6 @@
 # A Q32 nearest selector chooses the element. Transport through a typed scalar
 # must preserve all payload bits, including signed zero and signaling NaNs.
-proc swr_point_float_one in src:bytes dst:mutbytes selector:word width:word big:word result?:word ok = result err =
+pub proc swr_point_float_one in src:bytes dst:mutbytes selector:word width:word big:word result?:word ok = result err =
   locals p:word bits:word outbits:word sample32:f32 sample64:f64
   le big 1 ?
   shr p selector 32

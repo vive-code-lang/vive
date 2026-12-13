@@ -39,7 +39,7 @@ def check_runtime_names(work, native, run):
     roots = HERE / "sqrt.vive"
     ambient = work / "ambient-sqrt.vive"
     ambient.write_text(
-        "places: word\nambient fn square_root = f64.sqrt\nfn evaluate raw -> out\n"
+        "places: word\nambient fn square_root = f64.sqrt\npub fn evaluate raw -> out\n"
         "  let x y:f64\n  fp.from_bits x raw\n  invoke square_root x y ?\n  return y.bits\n")
     ambient_args = ["export-local", ambient, "evaluate", "vive_ambient", "--trust-foreign-module", ambient]
     ambient_code = run("ambient-root", [native, *ambient_args]).stdout
@@ -48,8 +48,8 @@ def check_runtime_names(work, native, run):
         provider = work / f"provider-{symbol}.vive"
         provider.write_text(
             f"extern c proc raw = {symbol} in n:word ok = err =\n"
-            "proc scalar in n:word out?:word ok = out err =\n  call raw n ?\n  set out n\n  return ok\nend\n"
-            "proc mixed in n:word out?:word ok = out err =\n  locals x:f32\n  fp.from_bits x n ?\n"
+            "pub proc scalar in n:word out?:word ok = out err =\n  call raw n ?\n  set out n\n  return ok\nend\n"
+            "pub proc mixed in n:word out?:word ok = out err =\n  locals x:f32\n  fp.from_bits x n ?\n"
             "  fp.sqrt x x\n  call raw n ?\n  fp.bits out x\n  return ok\nend\n")
         group = [native, *ambient_args, "--from", provider, "scalar", "vive_scalar",
                  "--trust-foreign-module", provider]
@@ -119,7 +119,8 @@ def run_tests(work, lean):
     cases = list(point_cases())
     requests = "".join(f"swr_point_float_one b:{view(src)} m:{view(dst)} {sel} {width} {big}\n"
                        for src, dst, sel, width, big in cases).encode()
-    probe = [lean.with_name("lake"), "env", lean, "--run", CORE / "design/ieee/MachineProbe.lean"]
+    probe = ["env", f"VIVE_LIBRARY_ROOT={CORE.parent}", lean.with_name("lake"), "env",
+             lean, "--run", CORE / "design/ieee/MachineProbe.lean"]
     reference = run("point-reference", [*probe, POINT], requests).stdout.decode().splitlines()
     pairs = [(1 << 31, 1 << 63), (0xff800001, 0x7ff0000000000001), (1, 1), (1 << 32, 7)]
     aggregate = "".join(f"vector_bits {low} {high}\n" for low, high in pairs).encode()
