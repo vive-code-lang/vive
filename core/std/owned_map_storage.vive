@@ -129,6 +129,11 @@ namespace map for HashMap
 fn put<K,V> edit map take key value ! key value
   map_merge<ReplaceValue,K,V> .. ?
 
+fn try_insert<K,V> edit map take key value ! key value
+  with edit map as ..
+    if try hm_probe(..) fail
+    hm_insert_at .. ?
+
 fn insert<K,V> edit map take key value -> inserted ! key value
   with edit map as ..
     if try hm_probe(..)
