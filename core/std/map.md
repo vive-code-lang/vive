@@ -149,7 +149,10 @@ Reference instruction bound, including any steps before the call. It
 requires word keys and word map values. For example, `obtain` returns
 the resident word or inserts the proposal. Its caller keeps the proposal
 on both exits and also keeps the key if insertion fails. A `try_insert`
-caller keeps its offer on a duplicate or failed growth.
+caller keeps its offer on a duplicate or failed growth. On a set hit,
+`replace` returns `Some` of the displaced word. Its sparse take and put
+restore the same word at the same index without changing the directory
+or allocating memory.
 The `absent` caller inverts the membership result, so the membership
 contract does not apply. The `held` caller stores owners, outside the
 word model. Both omit this field. See [proof coverage](../design/checked-declarations.md#check-proof-coverage)

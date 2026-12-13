@@ -13,7 +13,7 @@ inductive Mark where
   | key | cap | len | need | width | hash | pred | found | dirs | ptr | slot | next | addr | link | follow
   deriving DecidableEq
 inductive Data where
-  | row (moved : Bool) | dir (moved : Bool) | touched | linked | filled
+  | row (moved : Bool) | dir (moved : Bool) | touched | linked | filled | taken
   deriving DecidableEq
 abbrev Part := Payload Mark Data
 abbrev Slot := Symbol Mark Part
@@ -39,6 +39,7 @@ def values (p : Path b) (r : Request) : Env Mark Data :=
       | .row b' => (initial b b' r).row.storage | .dir b' => (initial b b' r).dir.owner
       | .touched => (Supply.firstEdit t r.key p.issued).owner
       | .linked => (Supply.changed t r.key p.issued).owner | .filled => (t.row.put u r.key).storage
+      | .taken => (r.t.row.take (idx r)).storage
     policy := r.policy
     memory m := if m=0 then r.mem else (proposal b r).mem
     units := r.t.top }

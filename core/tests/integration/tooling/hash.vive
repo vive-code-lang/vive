@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.map as table
 import std.set as members
+import std.option (Option)
 
 pub fn find(map:&table.Map<word,word> key:&word) -> value:&word@map
   value = table.get(map,key)?
@@ -10,6 +11,9 @@ pub fn obtain(edit map:table.Map<word,word> take key:word val proposal:word) -> 
 
 pub fn add(edit set:members.Set<word> take key:word) ! key
   invoke members.try_insert set key ?
+
+pub fn replace(edit set:members.Set<word> take key:word) -> old:Option<word> ! key
+  old = members.replace(edit set,move key)?
 
 pub fn pop(edit map:table.Map<word,word> key:&word) -> value:word
   value = table.remove(edit map,key)?

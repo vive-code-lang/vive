@@ -3,7 +3,7 @@ import Vive.Core.Reference.Library.Adapter.Projection
 import Vive.Core.Reference.Library.WordSet.Read.Provider
 import Vive.Core.Reference.Library.WordSet.Init.Provider
 import Vive.Core.Reference.Library.WordSet.Clear.Provider
-import Vive.Core.Reference.Library.WordSet.Write.Reader
+import Vive.Core.Reference.Library.WordSet.Write.Replace
 
 /-! Core word-set operations on their raw slot frames. -/
 namespace Vive.Core.Reference.Library.WordSet.Methods
@@ -35,6 +35,11 @@ def insert := write true (scalar 2 true [1])
 def tryInsert := write true {scalar 2 false [1] with status := .tag (.output 3) 1}
   "Stores a fresh key" "Refuses duplicate keys or failed growth, retaining the set and key" offered
 
+def replace := rule (raw++"Write.Replace.spec") setModel
+  "Returns Some of the displaced resident on a hit, or None when inserting a fresh key"
+  noSpace "Consumes the offer on success. A hit preserves the directory, row, capacity and memory"
+  "slots below high water mark" WordSet.Write.Replace.spec WordSet.Write.Replace.certify?
+
 def setRead (q : WordSet.Read.Provider.Op) (success : String) :=
   let refusal := match q with
     | .erase | .take | .get => "An absent key refuses with the set and query retained"
@@ -50,6 +55,7 @@ def get : Registry
   | "set_clear",[.word] => some setClear
   | "set_try_insert",[.word] => some tryInsert
   | "set_insert_if_absent",[.word] => some insert
+  | "set_replace",[.word] => some replace
   | "set_reserve",[.word] => some reserve
   | "set_len",[.word] => some (setRead .len "Returns the number of resident keys")
   | "set_capacity",[.word] => some (setRead .cap "Returns the sparse capacity")
