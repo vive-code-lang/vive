@@ -294,6 +294,12 @@ pub fn caller() -> a b c:word
             self.assertEqual(observe(fn), (10, 93, 5))
             self.check_framed("sourceProgram")
 
+        command = [NATIVE, "export", self.source, "caller", "vive_caller"]
+        self.source.write_text(source.replace("combine(..)?", "place arg(..)"))
+        self.assert_rejected(command, "duplicate local 'x'")
+        self.source.write_text(source.replace("place arg(..)\n  combine(..)?", "sum = x"))
+        self.assert_rejected(command, "unknown place 'x'")
+
     def test_fragment_field_ranges_use_inputs_and_locals(self):
         fn = self.export("""record Pair x y:word derive copy forget
 fragment Read(place row, place dst) local x

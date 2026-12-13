@@ -3405,6 +3405,10 @@ With `local x`, you can write `place row(..)` and pass `x` to
 `combine(..)?` without spelling it in the body. Each static copy
 gets its own private alias.
 
+`local x` reserves the name. If you read it before introducing a
+place, Vive reports `unknown place 'x'`. Use `place` for a field
+alias, `:=` to initialize a local, or `let` to declare a vacant slot.
+
 If the body calls a local function from the caller, pass its name
 as a `syntax` input. In this example the
 `..` in `next(..)` selects the fragment input named `n`.

@@ -17,14 +17,14 @@ def State.available (s : State) (name place : String) : Bool :=
   if s.cursor.hasPlace name || s.types.contains place then true
   else
     let root := place.takeWhile (· != '.')
-    !Identifier.valid root true || (root != place &&
+    !(Identifier.valid root true || privateName root) || (root != place &&
       (s.cursor.hasPlace root || s.types.contains root ||
        (s.calls.parameters.contains root && (place == root ++ ".min" || place == root ++ ".max"))))
 
 def unknownPlace (t : Token) : Compile α :=
   let hint := if t.text == "_" then "Name a discarded value to read it."
     else "Bind a new local with ':=' or declare it with 'let'."
-  syntaxP <| Surface.parseError t "S_NAME" s!"unknown place '{t.text}'. {hint}"
+  syntaxP <| Surface.parseError t "S_NAME" s!"unknown place '{t.operandName.text}'. {hint}"
 
 private def State.lastOperand (s : State) (name : String) (fallback : Token) : Token :=
   let root := name.takeWhile (· != '.')

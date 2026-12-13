@@ -75,7 +75,7 @@ def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : Record
       selectFields calls shapes prior (b.path.splitOn ".").tail!
     else do
       let root :: fields := base.splitOn "." | throw "expected a typed place"
-      let some ty := types[root]? | throw s!"unknown place '{b.target.text}'"
+      let some ty := types[root]? | throw s!"unknown place '{b.target.operandName.text}'"
       match shapes.projectWith (placeLayout? calls) ty fields with
       | .ok ty => pure (⟨ty,root,fields,[]⟩ : NamedPlace)
       | .error _ =>
