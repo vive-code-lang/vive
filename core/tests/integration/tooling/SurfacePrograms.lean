@@ -72,14 +72,13 @@ private def mixed : IO Unit := do
   let (g,names) ← IO.ofExcept (p.prepareRoots "tiny")
   let selected ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names "tiny")
   discard <| IO.ofExcept (Whole.certify (fileCatalog files p) selected)
-  let upper ← IO.ofExcept (p.procedure "upper")
-  for (ins,pc) in upper.code.zipIdx do
-    if let .step (.openScalar dst (.integer .lt) reads ns) .. := ins then
-      let compare := Selection.specializedScalar upper.decl [("T",.word)] pc dst (.integer .lt)
-      if (compare reads ns).isNone || (compare reads.reverse ns).isSome then
-        throw (IO.userError "lost the input order of a specialized comparison")
-      return
-  throw (IO.userError "missing generic comparison")
+  let reverse : Instr → Instr
+    | .step (.scalar dst (.integer ⟨.lt,r,d⟩ a b)) y z =>
+      .step (.scalar dst (.integer ⟨.lt,r,d⟩ b a)) y z
+    | ins => ins
+  let procs := g.procs.map fun q => Selection.physical q.decl (q.code.map reverse) q.cleanup q.occupancy
+  if (Selection.validate (Selection.standalone p) p {g with procs} names "tiny").isOk then
+    throw (IO.userError "lost the input order of a specialized comparison")
 
 /-- Changing an imported worker must invalidate every caller's evidence. -/
 private def mixedProvider : IO Unit := do
