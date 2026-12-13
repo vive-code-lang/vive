@@ -100,7 +100,7 @@ pub fn caller(row offset:word):word
             assert observe(fn, 1, 2)[0] == 17
             assert observe(fn, 1, 3)[0] == 102
             assert observe(fn, 2, 2)[0] == 103
-            self.check_framed("sourceResidentEdit")
+            self.check_framed("sourceResidentEdit", "sourceOwnership")
 
     def test_matched_refusal(self):
         source = """resource Job id:word
