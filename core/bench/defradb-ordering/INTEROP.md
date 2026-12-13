@@ -141,7 +141,9 @@ and field separately. Ordinary names keep their spelling; the generated trait
 is the binding interface. No name conversion runs in the compiled program.
 
 `host_check.py` compares original-name cases using local structural fixtures
-and port sources from `./benchmarks/bench inputs defradb`.
+and port sources from `./benchmarks/bench inputs defradb`. It runs
+[`vive migrate`](../../../docs/migration.md) on temporary copies of the
+ordering and key procedures before compiling their Rust bindings.
 `host_admission_check.py` exercises type, bounds-edge, write and borrow-escape
 rejections. Actual query-crate integration and root/child planner measurements
 are maintained separately by the DefraDB workstream. Prepared-input timing

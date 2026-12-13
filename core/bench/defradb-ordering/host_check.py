@@ -22,11 +22,16 @@ def build_host(core, rust_repo, output, rustc="rustc"):
     source = subprocess.check_output(["git", "show", f"{PIN}:{SOURCE}"], cwd=rust_repo, text=True)
     helper = source[source.index("pub fn can_be_ordered_by_index("):source.index("/// Equality-fixed scalar fields")]
     prelude = (HERE / "borrowed_harness.rs").read_text().split("fn main() {")[0].replace("__RUST_HELPER__", helper)
-    port = HERE.parents[2] / "ports/defradb/index_order_prefix"
+    root = HERE.parents[2]
+    port = root / "ports/defradb/index_order_prefix"
+    programs = [output.parent / name for name in ("ordering.vive", "keys.vive")]
+    for path in programs:
+        path.write_bytes((port / path.name).read_bytes())
+    subprocess.run([root / "vive", "migrate", "--write", *programs], check=True)
     libraries = output.parent / "rust-bindings"
     env = os.environ | {"RUSTC": str(rustc), "VIVE_RUST_LIB_DIR": str(libraries)}
     def emit(module, file, entry, *options):
-        binding = subprocess.check_output([core / "tools/rust_host.py", "export", port / file, entry, *options],
+        binding = subprocess.check_output([core / "tools/rust_host.py", "export", output.parent / file, entry, *options],
                                           env=env, text=True)
         return f"mod {module} {{\n{binding}\n}}\n"
     modules = [emit(name, "ordering.vive", "ordering_host", "--host", f"super::DirectHost<{policy}>",
