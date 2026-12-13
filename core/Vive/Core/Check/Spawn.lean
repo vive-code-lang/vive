@@ -23,7 +23,7 @@ def check (p : Checked) : Result Unit := do
   if names.isEmpty then return
   let needed := Std.HashSet.ofList names
   let some q := p.procs.find? fun q =>
-    !q.decl.spawn?.getD q.decl.isPrivate && needed.contains q.decl.name | return
+    q.decl.spawn? == some false && needed.contains q.decl.name | return
   throw (s!"{q.decl.location}: S_EFFECT: '{q.decl.sourceName}' requires " ++ "!{spawn}")
 
 end Vive.Core.Spawn
