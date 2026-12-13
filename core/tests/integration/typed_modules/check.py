@@ -95,7 +95,7 @@ pub fragment Join(syntax callback, place input)
   invoke parallel right(input, a) | callback(input, b)?
   return a +% b
 """)
-    (work / "firm.vive").write_text("""import middle
+    (work / "firm<%3C>.vive").write_text("""import middle
 method operation<T> in x:word y?:word ok = y err =
 fn right(x:word):word => x +% 1
 extern c threadsafe fn trusted(x:word):word = increment
@@ -125,7 +125,7 @@ pub family Both Key callback
     return ok
   end
 """)
-    (work / "ordered.vive").write_text("""import firm (Both)
+    (work / "ordered.vive").write_text("""import "firm<%3C>.vive" as firm (Both)
 method operation<T> in x:word y?:word ok = y err =
 fn right(x:word):word => x +% 17
 pub record Box data:word derive copy forget

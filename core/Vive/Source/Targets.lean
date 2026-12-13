@@ -7,10 +7,23 @@ namespace Vive.Source.Targets
 /-- An explicit receiver selection carries the site for diagnostics. -/
 abbrev Methods := Std.HashMap String (String × Line)
 
+private def marker := "#`worker_"
+
 /-- A resolved call carries the worker directly through lowering.
-    The marker cannot be written as a source identifier. -/
-def bound (target : String) := "#`worker_" ++ target
-def bound? (n : String) := (n.dropPrefix? (bound "")).map Substring.toString
+    The marker cannot be written as a source identifier. Quote an
+    embedded '<' so a file path cannot begin an application. The
+    leading '%' distinguishes encoded keys from literal paths. -/
+def bound (target : String) :=
+  let text := if target.front == '%' || target.contains '<' then
+      "%" ++ (target.replace "%" "%25").replace "<" "%3C"
+    else target
+  marker ++ text
+
+def bound? (n : String) : Option String := do
+  guard (n.front == marker.front && n.extract 0 marker.endPos == marker)
+  let text := n.extract marker.endPos n.endPos
+  if text.front == '%' then return ((text.drop 1).replace "%3C" "<").replace "%25" "%"
+  return text
 
 /-- Core callees are bare procedure names, optionally followed by type arguments. -/
 def name (word : String) := word.takeWhile (· != '<')
