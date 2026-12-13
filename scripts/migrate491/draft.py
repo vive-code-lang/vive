@@ -40,6 +40,7 @@ class Draft(Source):
         self.draft = draft
         self.files = {self.path: self}
         self.braced = report["braced"]
+        self.embedded = report["embedded"]
         self.inherited = report.get("inherited", {})
         self.libraries = self.inherited.get(str(self.path), [])
         self.provider_plans = report.get("providerPlans", {})

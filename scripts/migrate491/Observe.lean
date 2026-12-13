@@ -3,6 +3,7 @@ import Vive.Surface.Driver.FileSignature
 import Vive.Surface.Provider.Inquiry
 import Vive.Surface.Package.Signature
 import Vive.Compiler.Package.Load
+import Embedded
 import Imports
 import Spawn
 
@@ -142,6 +143,7 @@ private def fileReport (files : Source.Files) (checked : Core.Checked) (path sou
   return Json.mkObj [("labels",toJson labels), ("imports",.arr ((files.importsAt path source).map importInfo)),
     ("bindings", bindings files path checked source label exports),
     ("braced",toJson (Surface.Preamble.present source)), ("signatures",views),
+    ("embedded",← embedded files path source),
     ("tokens",.arr (ts.pop.map fun t => toJson [t.line,t.column,t.width])),
     ("separators",separators ts),
     ("columnInputs",toJson (columnInputs files path ts)),

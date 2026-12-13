@@ -72,6 +72,7 @@ class Module:
             self.modes[n] = modes
             if origin := f.get("template_instance"):
                 self.modes.setdefault(self.lexical(origin["declaration"]), modes)
+        self.workers = {}
         self.needs_result = False
 
     def target(self, name):
@@ -166,8 +167,9 @@ def fresh(names, name):
 
 
 class Function:
-    def __init__(self, module, decl):
+    def __init__(self, module, decl, destination=None):
         self.module, self.decl = module, decl
+        self.destination = destination
         self.name = decl["name"]["text"]
         self.worker = module.workers.get(self.name)
         self.binders = [t["text"] for t in decl.get("type_parameters", ())]
@@ -435,7 +437,10 @@ class Function:
                     self.scope(depth, s["body"])
                 case "ret":
                     if value is None:
-                        self.emit(depth, "fail")
+                        self.emit(depth, "return err" if self.destination else "fail")
+                    elif self.destination:
+                        self.value(depth, self.destination + " = ", value)
+                        self.emit(depth, "return ok")
                     else:
                         self.value(depth, "return ", value)
                 case "bind":
@@ -576,7 +581,6 @@ def prepare(src):
     module.decls = decls
     module.traps = traps
     module.default = min(traps) if traps and functions == traps and not report["frames"] else None
-    module.workers = {}
     return module
 
 

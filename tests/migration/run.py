@@ -27,6 +27,7 @@ OUTCOMES = {
     "conditions": 30,
     "delegation": 42,
     "domains": 28,
+    "embedded": 56,
     "empty_frames": 17,
     "field_reads": 411,
     "fragment_bindings": 64,

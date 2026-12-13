@@ -1,0 +1,31 @@
+arithmetic wrapping
+family Score name rate
+  proc name cold deadlock_free in val x:word y?:word ok = y err =
+    surface {
+      if x == 0 { return; }
+      return (rate / x) - 1;
+    }
+  end
+instantiate Score score 100
+instantiate Score bonus 40
+private proc adjust in n:word ok = err =
+  surface -> n {
+    return n + score(n);
+  }
+end
+proc choose in val x:word y?:word ok = y err =
+  surface frame {
+    if x == 0 { return err; }
+    invoke score(x, y)?;
+    return ok;
+  }
+end
+fn main():word
+  if try score(200, bad) fail
+  n := 0
+  if try invoke adjust(n)
+    fail
+  guard n == 0
+  n = 4
+  invoke adjust(n)?
+  return n + choose(5)? + bonus(4)?

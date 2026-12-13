@@ -165,6 +165,21 @@ def _layout(render, ts, header, vacant, interface):
     return "\n".join(lines)
 
 
+def embedded_frame(src, ts, header, marker, pad):
+    vacant = _implicit(src, ts)
+    notes = comments(src, ts[:marker + 3])
+
+    def body(render):
+        text = _layout(render, ts[marker:-1], lambda _: header, vacant, False)
+        text = text.replace("\n", "\n" + indent(notes, "  "), 1)
+        trailing = render(ts[-2].end, ts[-1].start).strip()
+        if trailing:
+            text += "\n" + indent(trailing, "  ")
+        return text.replace("\n", "\n" + pad)
+
+    src.replace(ts[0].start, ts[-1].end, body)
+
+
 def _alternatives(ts):
     first = depth = 0
     for i, t in enumerate(ts):
