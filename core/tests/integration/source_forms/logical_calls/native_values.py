@@ -3,10 +3,23 @@ import ctypes as c
 import os
 import unittest
 
-from caller import BYTE, Caller, SOURCE, WORD, observe
+from caller import BYTE, Caller, SOURCE, VIVE, WORD, observe
 
 
 class NativeValues(Caller):
+    def test_grouped_comparisons(self):
+        source = """pub fn caller(x:word, selected:bool) -> left right both:word
+  left = if (x < 3) == selected then 7 else 8
+  right = if selected == (x in 1..3) then 4 else 5
+  both = if 0 < x && x < 3 then 1 else 0
+"""
+        fn = self.export(source, [WORD, c.c_bool])
+        assert observe(fn, 0, True) == (7, 5, 0)
+        assert observe(fn, 2, False) == (8, 5, 1)
+        for test in ("x < 3", "x in 1..3"):
+            self.source.write_text(source.replace(f"({test})", test))
+            self.assert_rejected([VIVE, "check", self.source], "comparison operators require explicit grouping")
+
     def test_inline_statement(self):
         source = """places: word
 private fn accept(pos)

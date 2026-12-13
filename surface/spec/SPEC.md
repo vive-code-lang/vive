@@ -3601,7 +3601,24 @@ indented-variant = [ "private" | "sealed" ], "variant", place-name, [ anchor ], 
 ### Expression grouping and evaluation
 
 <a id="s-expr-001"></a>
-**S-EXPR-001 - Precedence.** From tightest to loosest: postfix calls/member/index/`?`; prefix `!`, `-`, `~`, `await`; `* / %`; `+ -`; `<< >>`; `&`; `^`; `|`; `..`; `< <= > >=`; `== !=`; `&&`; `||`. Arithmetic, numeric bitwise and shift operators associate left. Operators within either comparison precedence level do not chain: `a < b < c` and `a == b == c` require explicit grouping. Range operators likewise do not chain. Assignment is a statement. Operands, callees and arguments evaluate left to right; boolean conjunction and disjunction short-circuit. Named call arguments MUST follow positional arguments and MUST NOT repeat a parameter.
+**S-EXPR-001 - Precedence.** Each row binds more tightly than those below it.
+
+| Operation | Spelling |
+|---|---|
+| Postfix | Call, member, index, `?` |
+| Prefix | `!` `-` `~` `await` |
+| Product, quotient, remainder | `*` `*%` `/` `%` |
+| Sum, difference | `+` `+%` `-` `-%` |
+| Shifts | `<<` `>>` `<<%` `>>%` |
+| Bitwise AND | `&` |
+| Exclusive OR | `^` |
+| Bitwise OR | `\|` |
+| Range bounds | `..` `..=` |
+| Comparison, membership | `==` `!=` `<` `<=` `>` `>=` `in` |
+| Boolean AND | `&&` |
+| Boolean OR | `\|\|` |
+
+Arithmetic, bitwise and shift operators associate left. Comparisons, including membership, and ranges cannot chain. Write `a < b && b < c` to test two bounds or `(a < b) == expected` to compare a test result. Assignment is a statement. Operands, callees and arguments evaluate left to right. Boolean conjunction and disjunction short-circuit. Named call arguments MUST follow positional arguments and MUST NOT repeat a parameter.
 
 In `if test then a else b`, each arm is a full expression. Use
 `(if test then a else b) + c` to add `c` to the selected value.

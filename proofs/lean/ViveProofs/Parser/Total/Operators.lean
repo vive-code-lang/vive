@@ -14,8 +14,6 @@ private def isMember (logical : Bool) (s : Cursor) := logical && (token s).text 
 private def rank (logical : Bool) (s : Cursor) :=
   if isMember logical s then 4 else power (token s).text
 
-private def comparison (n : Nat) := n == 3 || n == 4
-
 private theorem zero (s : Cursor) (logical) (eof : (token s).text = "<eof>") : rank logical s = 0 := by
   simp [rank,isMember,eof]
   decide
@@ -32,13 +30,13 @@ private theorem run (term : Terminal base.tokens) (read : Readers base) (before 
     exact (After.pure lhs).start
   have live : (token s).text ≠ "<eof>" := fun eof => low (by rw [zero s logical eof]; exact pos)
   let power := rank logical s
-  by_cases repeated : (comparison power && seen.contains power) = true
+  by_cases repeated : (power == 4 && seen) = true
   · unfold rank isMember at low
-    unfold comparison power rank isMember at repeated
+    unfold power rank isMember at repeated
     simp only [low,repeated,↓reduceIte,pure_bind]
     exact (After.syntaxError _ _).start
   unfold rank isMember at low
-  unfold comparison power rank isMember at repeated
+  unfold power rank isMember at repeated
   simp only [low,repeated,Bool.false_eq_true,↓reduceIte,pure_bind]
   apply (After.discard _ After.take).start.bind
   intro _ u move
