@@ -1,4 +1,4 @@
-proc add_shifted in data:mutbytes displacement:word count:word result?:word ok = result err =
+pub proc add_shifted in data:mutbytes displacement:word count:word result?:word ok = result err =
   locals i:word write:word byte:word value:word
   set i 0
   set write displacement
@@ -15,7 +15,7 @@ done:
   return ok
 end
 
-proc read_written in data:mutbytes displacement:word count:word result?:word ok = result err =
+pub proc read_written in data:mutbytes displacement:word count:word result?:word ok = result err =
   locals i:word write:word byte:word value:word last:word
   set i 0
   set write displacement
@@ -35,7 +35,7 @@ done:
 end
 
 # A complete 16-bit read precedes each write, even at a one-byte displacement.
-proc copy_fields in data:mutbytes displacement:word count:word result?:word ok = result err =
+pub proc copy_fields in data:mutbytes displacement:word count:word result?:word ok = result err =
   locals i:word at:word target:word last:word next:word
   set i 0
   set last 999
@@ -55,7 +55,7 @@ done:
 end
 
 # This failure occurs after an observable store, including in the first lap.
-proc copy_until in data:mutbytes displacement:word count:word result?:word ok = result err =
+pub proc copy_until in data:mutbytes displacement:word count:word result?:word ok = result err =
   locals i:word at:word last:word
   set i 0
   set last 999
@@ -73,7 +73,7 @@ done:
 end
 
 # A large unrelated word can wrap on a later lap even when both byte views fit.
-proc copy_before_wrap in data:mutbytes bias:word count:word result?:word ok = result err =
+pub proc copy_before_wrap in data:mutbytes bias:word count:word result?:word ok = result err =
   locals i:word at:word sum:word last:word
   set i 0
   set last 999
@@ -92,7 +92,7 @@ done:
 end
 
 # Read and write overlapping streams of fields in their original lap order.
-proc copy_pitched in data:mutbytes pitch:word count:word result?:word ok = result err =
+pub proc copy_pitched in data:mutbytes pitch:word count:word result?:word ok = result err =
   locals i:word distance:word source:word target:word last:word
   set i 0
   set last 999
@@ -111,7 +111,7 @@ done:
 end
 
 # Each lap copies a two-byte field and leaves a two-byte gap.
-proc copy_strided in data:mutbytes displacement:word count:word result?:word ok = result err =
+pub proc copy_strided in data:mutbytes displacement:word count:word result?:word ok = result err =
   locals i:word at:word target:word last:word
   set i 0
   set last 999

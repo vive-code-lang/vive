@@ -1,4 +1,4 @@
-proc row_major in dst:mutbytes refusals:word first:word out?:word ok = out err =
+pub proc row_major in dst:mutbytes refusals:word first:word out?:word ok = out err =
   locals row:word col:word index:word bit:word value:word
   set row 0
 rows:
