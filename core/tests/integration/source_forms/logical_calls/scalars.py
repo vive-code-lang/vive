@@ -152,7 +152,8 @@ fn caller(x:i8) -> total high bits:word
         self.check_framed()
 
     def test_extremum_order(self):
-        fn = self.export("""defaults word wrapping
+        fn = self.export("""places: word
+arithmetic wrapping
 private fn max(edit trace:mutview<word>, id x) =>
   trace[0] = 10 * trace[0] + id
   if !x fail

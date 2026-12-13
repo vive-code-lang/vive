@@ -64,7 +64,8 @@ fn caller ..Rows -> count total complete
         assert out[0] == 6
         self.check_framed()
 
-        fn = self.export("""defaults word wrapping
+        fn = self.export("""places: word
+arithmetic wrapping
 type LE32 = bytes<u32le>
 signature Rows edit dst:mutbytes src:bytes first limit skip
 
@@ -100,7 +101,8 @@ fn caller n b limit
         self.assert_rejected([NATIVE, bad], "numeric range needs a single binder")
 
     def test_filtered_traversal(self):
-        fn = self.export("""defaults word wrapping
+        fn = self.export("""places: word
+arithmetic wrapping
 struct State live
 struct Row state(live):State value
 signature Scan rows:Row[] edit where:mutbytes
@@ -143,7 +145,8 @@ fn caller a_1 a_2:bytes -> count total last ! count total last
         assert observe(fn, src, 3, src, 2) == (3, 8, 2)
 
     def test_selected_place_traversal(self):
-        fn = self.export("""defaults word wrapping
+        fn = self.export("""places: word
+arithmetic wrapping
 struct Entry values:word[2]
 fn caller edit rows:mutview<Entry> first limit -> index count sum
   i = first

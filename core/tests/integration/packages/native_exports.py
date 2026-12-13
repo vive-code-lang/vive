@@ -12,7 +12,8 @@ def named_products(work):
     provider.mkdir()
     client.mkdir()
     manifest = '[package]\nname="planes"\nversion="1"\n[exports]\ndimensions="vive_dimensions"\n'
-    (provider/"lib.vive").write_text("""defaults word wrapping
+    (provider/"lib.vive").write_text("""places: word
+arithmetic wrapping
 struct Plane width:u8 signed field_signed f0 UINT64_MAX
 struct Palette rows:Plane[2]
 struct Scale kind:u8 factor:f32
@@ -27,7 +28,8 @@ fn dimensions seed -> :Palette
   array.fill rows plane
   return Palette(rows)
 """)
-    (client/"lib.vive").write_text("""defaults word wrapping
+    (client/"lib.vive").write_text("""places: word
+arithmetic wrapping
 struct Shelf palette:Palette scale:Scale stamp:f64
 fn shelf seed -> :Shelf
   return Shelf(dimensions(seed)?, Scale(3, 1.0), 0.0)

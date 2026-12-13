@@ -163,7 +163,7 @@ def separate_view(work):
                                     '[exports]\na="vive_a"\nb="vive_b"\n'
                                     '[native]\nseparate=["read.vive"]\n')
     (work / "lib.vive").write_text("""imports read
-defaults word checked
+places: word
 fn a n => first(n)?
 fn b n => first(n)?
 fn first n =>
@@ -171,7 +171,7 @@ fn first n =>
   byte_test(row[..n])?
 """)
     for i, expr in enumerate(("row[0] +% 1", "row[0] +% 2", "row.len")):
-        (work / "read.vive").write_text(f"defaults word checked\nfn byte_test row:bytes => {expr}\n")
+        (work / "read.vive").write_text(f"places: word\nfn byte_test row:bytes => {expr}\n")
         planned, files = emit(work, "cache")
         if i == 1:
             assert len(planned) == 1

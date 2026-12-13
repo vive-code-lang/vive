@@ -143,7 +143,8 @@ fn caller(input) -> a b c
         self.check_framed()
 
     def test_named_call_inputs(self):
-        source = """defaults word wrapping
+        source = """places: word
+arithmetic wrapping
 private fn next(edit n) =>
   n += 1
   return n
@@ -163,14 +164,16 @@ fn caller(val seed) -> plain forwarded visits
         self.assert_rejected([VIVE, "check", rejected], "missing required input 'seed'")
 
     def test_forwarded_defaults(self):
-        (self.work / "rates.vive").write_text("""defaults word wrapping
+        (self.work / "rates.vive").write_text("""places: word
+arithmetic wrapping
 fn price(x, delta:i16=-1, fee=7) =>
   100 * x + (delta.bits & 255) + fee
 fn bound(x, size=7) -> left right
   return x size
 """)
         fn = self.export("""imports rates
-defaults word wrapping
+places: word
+arithmetic wrapping
 struct Adjustment delta:i16
 private fn next edit x -> current
   x += 1
@@ -213,7 +216,8 @@ fn caller ..p:Input -> positional scoped custom
             ("x ..p:Fee =>\n  fee = 2\n  return cost(x, ..p ..)?", "ambiguous 'fee'"),
             ("fee => cost(..)?", "no visible place 'x'"),
         ]:
-            bad.write_text("""defaults word wrapping
+            bad.write_text("""places: word
+arithmetic wrapping
 struct Box x
 struct Bad x:word fee:Box
 signature Inputs x

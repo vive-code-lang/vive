@@ -98,7 +98,8 @@ fn caller(i:i8) -> accepted value visits
             self.check_framed()
 
     def test_computed_places(self):
-        fn = self.export("""defaults word wrapping
+        fn = self.export("""places: word
+arithmetic wrapping
 type LE16 = bytes<u16le>
 struct Cursor index
 
@@ -312,7 +313,8 @@ fn caller mode -> present found used
         self.check_framed()
 
     def test_indexed_edit(self):
-        fn = self.export("""defaults word wrapping
+        fn = self.export("""places: word
+arithmetic wrapping
 struct Pair points
 mobile record Cache rows:slots<Pair> edits:word
 fragment Bonus rows local {row}

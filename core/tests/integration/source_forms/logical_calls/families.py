@@ -85,7 +85,8 @@ fn caller val n -> forward reverse last
         assert observe(fn, 5) == (19, 21, 5)
         self.check_framed()
 
-        operators = """defaults word wrapping
+        operators = """places: word
+arithmetic wrapping
 static table Steps
   +% 1, (*%, 2), ^ 3
 fragment Apply table score
@@ -272,7 +273,8 @@ fn caller(index) -> first second used
                              ":2:18: S_SYNTAX: parenthesize a complete predicate list")
 
     def test_fragment_locals(self):
-        fn = self.export("""defaults word wrapping
+        fn = self.export("""places: word
+arithmetic wrapping
 struct Edge width delta
 codes Offset = delta=2
 fragment Add dst term copy=term
@@ -318,7 +320,8 @@ fn caller(n:word) -> first last kept:word
         self.check_framed()
 
     def test_repeated_fragments(self):
-        fn = self.export("""defaults word wrapping
+        fn = self.export("""places: word
+arithmetic wrapping
 fragment Sum dst item:expr local {tmp}
   {tmp} := item + 1
   dst += {tmp}
@@ -339,7 +342,8 @@ fn caller start -> total left right
     def test_fragment_defaults(self):
         (self.work / "catalog_rows.vive").write_bytes((CORE / "std/catalog_rows.vive").read_bytes())
         fn = self.export("""import catalog_rows.vive
-defaults word wrapping
+places: word
+arithmetic wrapping
 
 fragment Keep dst term copy=term
   dst = copy
