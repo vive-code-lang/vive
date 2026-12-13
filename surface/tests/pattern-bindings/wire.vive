@@ -1,0 +1,20 @@
+import program (Case, N, Read, Pair)
+domain Bit = 0..=1
+domain Padding = 0
+
+fn decode_read(tag value:word):Read
+  if Bit(tag) == 1 return Read.Ok(N(value))
+  pad := Padding(value)
+  return Read.Err()
+
+fn decode_pair(tag value bit:word):Pair
+  if Bit(tag) == 1 return Pair.Hit(N(value), Bit(bit) == 1)
+  number_pad := Padding(value)
+  bit_pad := Padding(bit)
+  return Pair.Miss()
+
+pub fn run(which n flag rt rn pt pn pb:word):N
+  return program.run(Case(which), N(n), Bit(flag) == 1, decode_read(rt, rn)?, decode_pair(pt, pn, pb)?)?
+
+pub fn control(which n flag rt rn pt pn pb:word):N
+  return program.control(Case(which), N(n), Bit(flag) == 1, decode_read(rt, rn)?, decode_pair(pt, pn, pb)?)?
