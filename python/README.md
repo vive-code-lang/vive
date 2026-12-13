@@ -50,16 +50,16 @@ editor drivers reuse that interpreter.
 
 ## Run a standalone program
 
-Save this Surface module as `choice.vive`.
+Save this function in `choice.vive`.
 
 ```vive
-module choice;
-domain Count = 0..100;
-pub choose(first:bool, x y:Count) -> Count => if first then x else y;
+pub type Count = range<0,100>
+pub fn choose(first:bool, x y:Count):Count
+  return if first then x else y
 ```
 
-`x y:Count` gives both inputs the domain `0..100`. The expression after
-`=>` returns `x` when `first` is true and `y` otherwise. Use `--entry`
+`x y:Count` accepts values from 0 through 100. The function
+returns `x` when `first` is true and `y` otherwise. Use `--entry`
 and pass the values in declaration order after `--inputs`.
 
 ```sh
@@ -67,7 +67,7 @@ vive check choice.vive
 vive run choice.vive --entry choose --inputs false 34 52
 ```
 
-The call returns `{"status":"ok","value":52}`. To compile an executable with
+The call returns `{"status":"ok","result":52}`. To compile an executable with
 those inputs fixed, run the following commands. The executable reports `52`
 in `rows[0].word`.
 
@@ -76,10 +76,9 @@ vive build choice.vive --entry choose --inputs false 34 52 -o choice
 ./choice
 ```
 
-`vive run choice.vive choose 0 34 52` calls the lowered Core procedure
-directly. Its integer result appears in `result`. Omit the procedure and
-arguments to run `main`. Use `vive surface check FILE` to see the source
-profile and `vive ssa FILE PROCEDURE` to inspect the checked graph.
+`vive run choice.vive choose false 34 52` is the short form. Omit the
+procedure and arguments to run `main`. Use `vive ssa FILE PROCEDURE`
+to inspect the checked graph.
 [Surface build and export](../surface/BUILDING.md) covers call and input
 forms. Run `vive --help` for commands available in the wheel.
 
@@ -91,7 +90,7 @@ both results. For the example above, verify `match` and the expected
 `reference.result` of 52.
 
 ```sh
-vive opt probe choice.vive choose -- 0 34 52
+vive opt probe choice.vive choose -- false 34 52
 vive coverage choice.vive --typing
 vive coverage choice.vive choose --waits
 ```
@@ -159,9 +158,9 @@ vive signature std.fold --entry ViewFold
 ```
 
 The first JSON report includes parameter modes, outcomes and the call
-`byte_lookup_rows(src, table, width, rows, count, pitch, edit dst)`.
+`byte_lookup_rows(src, table, width, rows, count, pitch, edit dst)?`.
 The second lists `ViewFold` under `templates`. It shows the required
-arguments for `instantiate ViewFold name Item State combine` and the
+arguments for `instantiate ViewFold(name, Item, State, combine)` and the
 default group width. [Try it on a row](../core/std/README.md#reduce-a-view-to-one-value).
 
 Use the dotted name for a [standard module](../core/std/README.md).
@@ -183,11 +182,11 @@ Once the file typechecks, ask the compiler to shorten a call.
 
 ```sh
 cat > decode.vive <<'VIVE'
-import std/byte_translate.vive
+import std.byte_translate (byte_lookup_rows)
 places: word
-struct Grid width:u8 rows count:u32 pitch
-fn decode src table:bytes shape:&Grid edit dst:mutbytes
-  byte_lookup_rows(src, table, word(shape.width), shape.rows, shape.count, shape.pitch, edit dst)?
+pub record Grid width:u8 rows count:u32 pitch
+pub fn decode src table:bytes shape:&Grid edit dst:mutbytes
+  byte_lookup_rows(src, table, shape.width, shape.rows, shape.count, shape.pitch, edit dst)?
 VIVE
 vive inspect decode.vive decode line:5 --shorten
 ```
@@ -404,7 +403,7 @@ The first command shows how Vive would optimize a standalone export.
 The second plans all exports, then reports the selected export's compilation
 units, imported helpers, external calls and loop plans. Use this form if the
 manifest supplies imports. A public helper may get its own unit even when
-it has no entry in `[exports]`. Use `private fn` for module-local helpers.
+it has no entry in `[exports]`. An unmarked `fn` stays local to its file.
 The native compiler still chooses which calls to inline and which loops
 to vectorize.
 
@@ -770,10 +769,8 @@ to `python -m vive.stage`. The depfile targets `OUTPUT/sources.cmake` and
 belongs on the generator machine. Declare the generated C and headers as
 additional outputs and use `restat = 1`.
 
-Adding a local `std/` file can replace a bundled import. CMake watches
-for that file. A depfile watches its nearest existing directory until
-the file exists, so adding other entries there can also trigger staging.
-For symlinks in a source path, both builds watch each destination and
+An explicit relative import can point to a symlink. CMake and Ninja
+watch each destination and
 the directory containing the link. Relative targets follow directory
 links before resolving `..`. Switching to an older destination still
 refreshes the generated code.
