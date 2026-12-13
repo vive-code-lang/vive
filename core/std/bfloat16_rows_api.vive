@@ -64,7 +64,6 @@ pub family BfloatLayouts Boxes Selectors Joins Splits
 
   # Each row of pairs expands to adjacent rows of low and high values.
   pub fn bf16_pairs_to_f32_flush_rows edit dst:mutbytes src:bytes columns:word
-    let at line out:word
     expand SplitWordPairs Splits line at out
       next := out +% line
       invoke bf16_to_f32_flush_words dst[out,line] src[at,line] 0 ?

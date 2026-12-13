@@ -1,0 +1,6 @@
+module digits;
+domain Small = i64.min..31;
+domain Octet = u8;
+invert(x:Small) -> Small => ~x + ~1;
+nibble(x:Octet) -> Octet => (x >> 2) & 15;
+pub main() -> word => word(invert(Small(-22))) + word(nibble(Octet(101)));

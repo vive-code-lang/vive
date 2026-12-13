@@ -192,7 +192,7 @@ namespace heap
           restore:
           compact.close cells cursor else restore
           fail
-        pack edit cursor
+        pack(edit, cursor)
 
   fn close_root<T> take cursor:compact<T> -> heap ! cursor
     let cells:buffer<T>
