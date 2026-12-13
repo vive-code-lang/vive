@@ -1,16 +1,17 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Lean.Data.Json.Parser
 import Vive.Compiler.Load
 import Vive.Compiler.Correspondence.Move
 import Vive.Compiler.Package.Admission
 open Vive Core Compiler.Correspondence
 
 private def library := "
-record Pair first:word second:word
-proc digest<T> in key:ref<T> h?:word ok = h err =
+pub record Pair first:word second:word
+pub proc digest<T> in key:ref<T> h?:word ok = h err =
   ref.hash h key
   return ok
 end
-proc emit in bytes:bytes h:word ok = err =
+pub proc emit in bytes:bytes h:word ok = err =
   eq h 0 -> yes no
 yes:
   return ok
@@ -20,7 +21,7 @@ end
 "
 
 private def client := "
-proc entry in p:ref<Pair> h?:word ok = h err =
+pub proc entry in p:ref<Pair> h?:word ok = h err =
   call digest p h ?
   call emit \"ok\" h else refused
   return ok

@@ -1,12 +1,23 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence
 import Vive.Compiler.Correspondence.Selection
+import Vive.Compiler.Entries
 import Vive.Compiler.Package.Load
 import Vive.Core.Typing
 import Vive.JsonOutput
 import Vive.Source.Module
 
 open Vive Core Compiler.Correspondence
+
+private def stdlib (names : List String) : Compiler.Package.SourceRequest :=
+  {identity := "std@1", directory := "std", sources := [],
+    logicalModules := some (names.map fun n => {name := n, sources := [n ++ ".vive"]})}
+
+private def imported (dep : Compiler.Package.Admitted) : IO (List Lean.Json) := do
+  return (← IO.ofExcept (Surface.Package.jsonPairs dep.sources.logical)).map Prod.snd
+
+private def stdRoutes (names : List String) : List (String × String) :=
+  names.map fun n => ("std." ++ n, "std@1/" ++ n)
 
 private def admit (files : Source.Files) : IO (FileSource × Checked) := do
   let src := FileSource.of files
@@ -70,7 +81,7 @@ private def testValues : IO Unit := do
 
 private def frames := "module example
 pub record Pair a:word b:word derive copy forget
-pub fn loan(x:ref<Pair>,y:ref<Pair>) -> ref:ref<word>@x
+pub fn loan(x:&Pair,y:&Pair) -> ref:&word@x
   return &x.a
 pub fn give(take src:owner) -> dst:owner
   return move src
@@ -189,7 +200,7 @@ pub fn run(edit n:word) -> answer:word
 private def testDeclarations : IO Unit := do
   let layout := "frame Counter n:word
 end
-fn next(%Counter)
+proc next(%Counter)
   n +%= 1
 "
   let (files,before) ← unit layout
@@ -219,18 +230,18 @@ private def testPacket : IO Unit := do
   let dir ← IO.currentDir
   let tables := "pub table sizes u8\n  3 4\nend\n"
   let body := "import \"tables.vive\" (sizes)
-private table widths u8
+table widths u8
   1 2
 end
 places: word
-fn encode edit msg:mutbytes start -> tail
-  at = start
+pub fn encode edit msg:mutbytes start -> tail
+  at := start
   if start == 0
     at = msg.write(at, \"a\")?
   else
     at = msg.write(at, \"payload\")?
-  size = sizes[start]
-  width = widths[start]
+  size := sizes[start]
+  width := widths[start]
   return at +% size +% width
 "
   let request : Compiler.Package.SourceRequest :=
@@ -239,11 +250,12 @@ fn encode edit msg:mutbytes start -> tail
   let a ← Compiler.Package.admitSources request [] [] (some overlay)
   let units := [a.product.image]
   let p ← IO.ofExcept (Compiler.Package.link units)
-  allClaims p (reportPackage units [a] p) ["encode"]
+  let entry ← IO.ofExcept (Compiler.Entries.select p.procs "packets" "encode")
+  allClaims p (reportPackage units [a] p) [entry]
   let edit := body.replace "write(at, \"payload\")" "write(0, \"payload\")"
   let changed ← Compiler.Package.admitSources request [] [] (some (overlay.insert (dir / "encode.vive").toString edit))
-  let (g,named) ← IO.ofExcept (p.prepareRoots "encode")
-  let selected ← IO.ofExcept <| Selection.validate (Selection.packages units) p g named "encode"
+  let (g,named) ← IO.ofExcept (p.prepareRoots entry)
+  let selected ← IO.ofExcept <| Selection.validate (Selection.packages units) p g named entry
   if (Whole.certify (packageCatalog [changed] p units) selected).isOk then
     throw (IO.userError "accepted a write at a different offset")
 
@@ -251,12 +263,13 @@ fn encode edit msg:mutbytes start -> tail
     output only after successful access. Changing byte order must fail. -/
 private def testLayout : IO Unit := do
   let src := "bytefields Header 6 count:u16be@4
-private fn read(data:bytes) -> n:word
+fn read(data:bytes) -> n:word
   stage(results)
   bytes.read n data Header.count ?
+  let extra:word
   set extra Header.extent
   return n +% extra
-fn decode(data:bytes) -> out:word = read(data)?
+fn decode(data:bytes) -> out:word => read(data)?
 "
   let (files,p) ← unit src
   allClaims p (report files p) ["decode"]
@@ -276,28 +289,37 @@ private def testMappedWindows : IO Unit := do
     of the split is reversed by a generic worker in another package. -/
 private def testSlices : IO Unit := do
   let dir ← IO.currentDir
-  let admit := fun name src deps =>
+  let admit := fun (src : String) =>
     let request : Compiler.Package.SourceRequest :=
-      {identity := name, directory := dir.toString,sources := ["lib.vive"]}
-    Compiler.Package.admitSources request deps [] (some (Std.HashMap.ofList [((dir / "lib.vive").toString,src)]))
-  let child := "private fn flip<T>(edit part:mutslice<T>, active:word)
-  if active
+      {identity := "cuts@1", directory := dir.toString,sources := [],
+        logicalModules := some [{name := "worker",sources := ["lib.vive"]}]}
+    Compiler.Package.admitSources request [] [] (some (Std.HashMap.ofList [((dir / "lib.vive").toString,src)]))
+  let child := "fn flip<T>(edit part:mutslice<T>, active:word)
+  if active != 0
     slice.reverse part ?
-fn change<T>(edit left right:mutslice<T>)
+pub fn change<T>(edit left right:mutslice<T>)
   flip(edit right, 1)?
 "
-  let dep ← admit "cuts@1" child []
-  let caller := "fn scan(edit data:buffer<word>, n:word)
+  let dep ← admit child
+  let caller := "import cuts.worker (change)
+pub fn scan(edit data:buffer<word>, n:word)
   split.call(change<word>, data, n) ?
 "
-  let app ← admit "user@1" caller [dep.product.image]
+  let imports ← imported dep
+  let req : Compiler.Package.SourceRequest := {
+    identity := "user@1",directory := dir.toString,sources := ["scan.vive"]
+    dependencyNames := some [("cuts.worker","cuts@1/worker")]
+    logicalImports := some imports}
+  let app ← Compiler.Package.admitSources req [dep.product.image] []
+    (some (Std.HashMap.ofList [((dir / "scan.vive").toString,caller)]))
   let units := [app.product.image,dep.product.image]
   let p ← IO.ofExcept (Compiler.Package.link units)
-  let (graph,named) ← IO.ofExcept (p.prepareRoots "scan")
-  let selected ← IO.ofExcept <| Selection.validate (Selection.packages units) p graph named "scan"
+  let entry ← IO.ofExcept (Compiler.Entries.select p.procs "cuts" "scan")
+  let (graph,named) ← IO.ofExcept (p.prepareRoots entry)
+  let selected ← IO.ofExcept <| Selection.validate (Selection.packages units) p graph named entry
   let whole ← IO.ofExcept (Whole.certify (packageCatalog [app,dep] p units) selected)
   discard <| IO.ofExcept (Framed.certify whole)
-  let edited ← admit "cuts@1" (child.replace "edit right, 1" "edit left, 1") []
+  let edited ← admit (child.replace "edit right, 1" "edit left, 1")
   if (Whole.certify (packageCatalog [app,edited] p units) selected).isOk then
     throw (IO.userError "accepted an edit on the other exclusive child")
 
@@ -361,11 +383,13 @@ private def testPackageNames : IO Unit := do
     library. The request decoder transfers a nested variant, and seal writes
     a header before borrowing the edited bytes to compute a checksum. -/
 private def testJournal : IO Unit := do
-  let std : Compiler.Package.SourceRequest := {
-    identity := "std@1",directory := "std",sources := ["crc32.vive","byte_buffer.vive","utf8.vive"]}
-  let dep ← Compiler.Package.admitSources std [] []
+  let names := ["crc32","byte_buffer","utf8"]
+  let dep ← Compiler.Package.admitSources (stdlib names) [] []
+  let imports ← imported dep
   let wire : Compiler.Package.SourceRequest := {
     identity := "wire@1",directory := "../examples/durable-kv/wire",sources := []
+    logicalImports := some imports
+    dependencyNames := some (stdRoutes names)
     logicalModules := some [{name := "wire",sources := ["wire.vive"]}]}
   let package ← Compiler.Package.admitSources wire [dep.product.image] [] (some {})
   let units := [package.product.image,dep.product.image]
@@ -375,7 +399,7 @@ private def testJournal : IO Unit := do
   IO.println s!"Verified source, ownership and whole-program proofs on {entries.length} KV wire definitions"
 
 private def testModes : IO Unit := do
-  let body := "(a:word,b:word) -> result:word = a + b"
+  let body := "(a:word,b:word) -> result:word => a + b"
   let (files,before) ← unit ("arithmetic wrapping\nfn plus " ++ body)
   allClaims before (report files before)
   let target := (← IO.currentDir) / "moved.vive"
@@ -388,25 +412,25 @@ private def testModes : IO Unit := do
       throw (IO.userError "moving the helper must preserve its resolved word arithmetic")
 
 private def providers := "
-record Policy
+pub record Policy
 method choose<P> in x:word dst?:word ok = dst err =
-private proc first in x:word dst?:word ok = dst err =
+proc first in x:word dst?:word ok = dst err =
   add dst x 9
   return ok
 end
-private proc second in x:word dst?:word ok = dst err =
+proc second in x:word dst?:word ok = dst err =
   add dst x 9
   return ok
 end
 bind choose<Policy> first
-proc relay<P> in x:word dst?:word ok = dst err =
+pub proc relay<P> in x:word dst?:word ok = dst err =
   call choose<P> x dst ?
   return ok
 end
 "
 
 private def caller := "
-proc use in x:word dst?:word ok = dst err =
+pub proc use in x:word dst?:word ok = dst err =
   call relay<Policy> x dst ?
   return ok
 end
@@ -455,17 +479,21 @@ private def testTargets : Result Unit := do
 -- The generic zero-filled buffer forces reification of the caller's
 -- octet-loan cleanup. Each cleanup edge keeps its original tick.
 private def testPlatformClock : IO Unit := do
-  let std ← Compiler.Package.admitSources
-    {identity := "std@1",directory := "std",sources := ["os.vive","byte_io.vive"]} [] []
+  let names := ["os","byte_io","byte_buffer"]
+  let std ← Compiler.Package.admitSources (stdlib names) [] []
+  let imports ← imported std
   let platform ← Compiler.Package.admitSources
-    {identity := "ostest@1",directory := "tests/integration/packages/platform",sources := ["lib.vive"]}
+    {logicalImports := some imports,
+     identity := "ostest@1",directory := "tests/integration/packages/platform",sources := ["lib.vive"],
+      dependencyNames := some (stdRoutes names)}
     [std.product.image] []
   let units := [std.product.image,platform.product.image]
   let linked ← IO.ofExcept (Compiler.Package.link units)
-  let (graph,names) ← IO.ofExcept (linked.prepareRoots "test_io")
-  let selected ← IO.ofExcept (Selection.validate (Selection.packages units) linked graph names "test_io")
+  let entry ← IO.ofExcept (Compiler.Entries.select linked.procs "platform" "test_io")
+  let (graph,names) ← IO.ofExcept (linked.prepareRoots entry)
+  let selected ← IO.ofExcept (Selection.validate (Selection.packages units) linked graph names entry)
   let whole ← IO.ofExcept (Whole.certify (packageCatalog [std,platform] linked units) selected)
-  discard <| IO.ofExcept (Scheduling.certify whole.meaning graph "test_io")
+  discard <| IO.ofExcept (Scheduling.certify whole.meaning graph entry)
 
 def ProgramTests.correspondence : IO Unit := do
   testPlatformClock

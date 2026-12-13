@@ -16,10 +16,11 @@ open Vive Core Compiler.Correspondence
   return x < y >> (z)
 " (some "shift.vive")).isOk
 
-#guard (Source.parse "fn id<T>(x:T) -> r:T
+#guard (Source.parse "record Box<T> value:T derive copy forget
+fn id<T>(x:T):T
   return x
-fn run(x:ref<word>) -> r:ref<word>
-  return id<ref<word>>(x)
+fn run(x:Box<word>):Box<word>
+  return id<Box<word>>(x)?
 " (some "nested.vive")).isOk
 
 private def unit (source : String) : IO (Source.Files × Checked) := do
@@ -133,19 +134,19 @@ fn first(view b:bytes):Word
   return Word(b[0])
 pub fn subview(view b:bytes, val i:word, val j:word):Word
   return first(b[i..j])?
-fn get(words:slice<word>):Word
+fn get(words:word[]):Word
   return Word(words[0])
-pub fn cut(words:slice<word>, val i:word, val j:word):Word
+pub fn cut(words:word[], val i:word, val j:word):Word
   return get(words[i..j])?"
 
-private def slice := "private record Vec data:buffer<u8>
+private def slice := "record Vec data:buffer<u8>
 places: word
-fn part edit vec:ref<Vec> val first count -> bytes:slice<u8>@vec
-  data = &vec.data
+fn part edit vec:&Vec val first count -> bytes:u8[]@vec
+  data := &vec.data
   slice.open bytes data first count ?
-fn octet edit vec:ref<Vec> val first count index -> result
-  let view:slice<u8>
-  data = &vec.data
+fn octet edit vec:&Vec val first count index -> result
+  let view:u8[]
+  data := &vec.data
   slice.open view data first count ?
   slice.read result view index u8 ?
 fn fresh val size other -> cells:owner
@@ -168,9 +169,9 @@ fn pair val x y:f64 -> left right
   a, b = x, y
   left, right = a.bits, b.bits
 fn agree val n -> result
-  a = 0
-  b = 0
-  c = 0
+  a := 0
+  b := 0
+  c := 0
   while a < n
     a +%= 1
     c = a
@@ -178,7 +179,7 @@ fn agree val n -> result
 host Row before:word after:word
 fn lookup val items:slice.Row val index -> result
   guard index < items.len
-  row = items[index]
+  row := items[index]
   return row.before
 "
 
@@ -285,6 +286,7 @@ private def packages : IO Unit := do
   let units := [a.product.image]
   let p ← IO.ofExcept (Compiler.Package.link units)
   for q in p.procs do
+    unless q.decl.params.isEmpty do continue
     let entry := q.decl.name
     let (g,named) ← IO.ofExcept (p.prepareRoots entry)
     let v ← IO.ofExcept (Selection.validate (Selection.packages units) p g named entry)
@@ -309,7 +311,7 @@ private def framedEdits (catalog : Catalog) (p : Checked)
 
 private def ownedArrayEdit : IO Unit := do
   let (arrays,p) ← unit "fn touch(edit x:owner, mode:word)
-  guard !mode
+  guard mode == 0
 fn edit_row(edit rows:owner[3], i mode:word)
   touch(edit rows[i], mode)?"
   let (g,ids) ← IO.ofExcept (p.prepareRoots "edit_row")
@@ -326,11 +328,11 @@ fn edit_row(edit rows:owner[3], i mode:word)
 
 private def framedSyntax : IO Unit := do
   let choice ← IO.FS.readFile "tests/integration/source_forms/local_choice.vive"
-  for source in [choice, choice.replace "=> if" "-> :word = if"] do
+  for source in [choice, choice.replace "fn(x) =>" "fn(x:word):word =>"] do
     let (file,p) ← unit source
     unless (← IO.ofExcept (runHostObserved p "main" [])).1.ok do throw (IO.userError "wrong local choice")
     let q ← IO.ofExcept (p.procedure "choose")
-    let some (.step (.call pick ..) ..) := (q.code[0]? : Option Instr) | throw (IO.userError "missing local choice")
+    let some (.step (.call pick ..) ..) := q.code.find? (· matches .step (.call ..) ..) | throw (IO.userError "missing local choice")
     framedEdits (fileCatalog file p) p [(pick,"==","!="),(pick,"3","5"),(pick,"-","-%")]
   let predicates ← IO.FS.readFile "tests/integration/source_forms/column_predicates.vive"
   let (file,p) ← unit predicates
@@ -352,12 +354,12 @@ private def framedSyntax : IO Unit := do
 pub fn once() -> value:f32 => static((16777216.0 + 1e0) - 16777216.0)"
   framedEdits (fileCatalog file program) program [("once","1e0","2e0")]
   for extra in ["out = 1","/*"] do
-    let source := "fn probe() -> out:word = 0\n  " ++ extra
+    let source := "fn probe() -> out:word => 0\n  " ++ extra
     if (Source.parse source).isOk then throw (IO.userError s!"discarded '{extra}' after an inline body")
   let family := "codes Kind
   Red
 end
-fn copy x:word -> y:word = x
+fn copy x:word -> y:word => x
 fn probe() -> out:word
   static for k in Kind
     invoke copy 7 out ?
@@ -402,7 +404,7 @@ fn probe() -> out:word
     static if small
       static let k = 0 -% 1
       out = k
-    static if k & 6 && T.min.bits > T.bit_mask
+    static if k & 6 != 0 && T.min.bits > T.bit_mask
       out = k
   return out"
   for bad in [bound.replace "1 / 0" "3 +",bound.replace "0 -% 1" "0 - 1",
@@ -411,7 +413,7 @@ fn probe() -> out:word
   let declarationLoop := "family Rows(items)
   static for name value in items
     static {answer} := value
-    fn name() -> out:word = {answer}
+    fn name() -> out:word => {answer}
 instantiate Rows([(probe, 7)])"
   let selected := "static\tfor(n,v) in [ /* rows
 ] inside comment
@@ -432,7 +434,7 @@ end
 codes Other
   Ready=1 Waiting=2
 end
-private fn waiting() -> n:word = ::Waiting
+fn waiting() -> n:word => ::Waiting
 fn probe(Ready:word) -> out:word
   codes: Choice
   guard waiting()? == Other::Waiting
@@ -442,33 +444,34 @@ fn probe(Ready:word) -> out:word
 end
 record Request level:word derive copy forget
 fn probe(row:Request) -> mask:word
-  place Ready = row.level, Signal = row.level
+  Ready := row.level != 0
+  Signal := row.level
   return maskof(Signal, Ready, Error: Ready)"
   framedEdits (fileCatalog flags p) p [("probe","Error","Ready")]
   let nestedProducer := "type Cells<T> = buffer<T>
-private fn empty<T>() -> data:Cells<T>
+fn empty<T>() -> data:Cells<T>
   buffer.init data 0 ?
-private fn through<T>(take item:T) -> item
+fn through<T>(take item:T) -> item
   return
-private fn count<T>(take extra:Cells<T>, edit first:Cells<T>, take bias:word) -> n:word
+fn count<T>(take extra:Cells<T>, edit first:Cells<T>, take bias:word) -> n:word
   n = first.len +% extra.len +% bias
   drop(extra)
 fn probe() -> out:word
-  using a:Cells<u8> = through(empty()?)?
+  using a:Cells<u8> := through(empty()?)?
   low, high := 2, 7
   return count(empty()?, edit a, max(low, high))?"
   for source in [family,table,call,columns,filtered,mixedRows,named,bound,declarationLoop,selected,scopedCodes,nestedProducer] do
     let (members,program) ← unit source
     framedEdits (fileCatalog members program) program [("probe","7","8")]
   let (scope,workers) ← unit "namespace\tns # local calls
-arithmetic\twrapping # increment modulo the word width
-fn\tincrement(val x:word) -> y:word
-  y = x + 1
-fn decrement(val x:word) -> y:word
-  y = x - 1
-fn probe(val x:word) -> y:word
-  y = increment(x)
-  y = y + 1"
+  arithmetic\twrapping # increment modulo the word width
+  fn\tincrement(val x:word) -> y:word
+    y = x + 1
+  fn decrement(val x:word) -> y:word
+    y = x - 1
+  fn probe(val x:word) -> y:word
+    y = increment(x)?
+    y = y + 1"
   framedEdits (fileCatalog scope workers) workers
     [("ns_probe","1","2"),("ns_probe","increment","decrement")]
   let files ← Source.load "tests/integration/source_forms/frame_places.vive"
@@ -481,18 +484,18 @@ record Box left:Pair y:word
 fn bump edit y -> old
   old = y
   y +%= 1
-fn inspect(input:ref<word>, ignored:word) -> out
+fn inspect(input:&word, ignored:word) -> out
   ref.word(out,input)
 fn coupled edit b:Box -> out
   return inspect(&b.left.x,bump(edit b.y)?)?
-fn first val x y -> out = x
+fn first val x y -> out => x
 fn projected edit b:Box -> out
   return first(b.left.x,bump(edit b.left.x)?)?
-fn together(wide:ref<Box>, part:ref<word>) -> out
+fn together(wide:&Box, part:&word) -> out
   ref.word(out,part)
   return out +% wide.left.x
 fn share edit b:Box -> out
-  old = bump(edit b.left.x)?
+  old := bump(edit b.left.x)?
   return together(&b,&b.left.x)?"
   framedEdits (fileCatalog borrowed holders) holders [("coupled","x","z"),("projected","x","z"),("share","x","z")]
   -- A missing final reassembly can leave the ordinary action
@@ -515,12 +518,12 @@ fn count val first last -> n
       break
     n +%= i
 fn swap bytes:mutbytes, big i j -> result
-  x = bytes.u16(big)[@i]?
+  x := bytes.u16(big)[@i]?
   bytes.u16(big)[@j] = x
   return x
 fn includes val x -> result
-  guard x in 0..255
-  y = x in \"abcd\" || x in [3, 4]
+  guard x in 0..=255
+  y := x in \"abcd\" || x in [3, 4]
   return if y then 1 else 0
 fn literal dst:mutbytes, pos -> result
   return dst.write(pos, \"abcdefghijk\")?"
@@ -573,17 +576,17 @@ fn update_first(edit rows:mutview<Grid>, i n:word) -> hi:word
   invoke update_row(edit rows[i,n],0,hi)?
 fn update(edit cell:Grid)
   cell.lo += 1
-fn choose(edit rows:array<array<Grid,2>,2>, i j:word)
+fn choose(edit rows:Grid[2][2], i j:word)
   update(edit rows[i][j])?"
   framedEdits (fileCatalog products p) p [("bump", "hi", "lo"),
     ("update_row", "1", "2"), ("update_first", "n", "i"), ("choose", "j", "i")]
-  let (rows,r) ← unit "type Rows = array<array<array<word,2>,2>,2>
-struct Row values:array<word,2>
+  let (rows,r) ← unit "type Rows = word[2][2][2]
+record Row repr C values:word[2] derive copy forget
 fn assign(edit rows[i](values):slots<Row>, i j item:word)
   values[j] = item
 fn assign_cell(edit row:cell<cell<Row>>, i j item:word)
   row[i][i].values[j] = item
-fn get(xs:view<word>, n:u8) -> x:word = xs[word(n)]
+fn get(xs:view<word>, n:u8) -> x:word => xs[word(n)]
 fn bump(edit rows:Rows, i:word, j:u8) -> k:u8
   rows[i][word(j)][word(j)] +%= 1
   return j
@@ -632,15 +635,15 @@ pub fn put(edit groups:buffer<Cell>, index:word) -> out:word
   let tables ← IO.ofExcept (Compiler.fromFiles rows)
   framedEdits (fileCatalog rows tables) tables [("caller", "letters", "values")]
 
-  let (owners,r) ← unit "private record Cell value:word
-private variant Status = Before n:word data:buffer<u8> | After n:word data:buffer<u8>
-private record Message body:Status
+  let (owners,r) ← unit "record Cell value:word
+variant Status = Before n:word data:buffer<u8> | After n:word data:buffer<u8>
+record Message body:Status
 places: word
 fn revise(edit message:Message)
   with edit message.body as Before(..)?
     guard n != 7
     n = 8
-fn phase(message:ref<Message>) -> phase:word
+fn phase(message:&Message) -> phase:word
   match &message.body
     Before(_,_) => return 1
     After(_,_) => return 2
@@ -683,28 +686,28 @@ fn pair(val n)
   unless actions == [("drop","second"),("pack","cell"),("drop","first")] do
     throw (IO.userError "scoped drops and record restoration ran out of order")
 
-  let (match_, cases) ← unit "private variant Choice = Full item:word | Empty
+  let (match_, cases) ← unit "variant Choice = Full item:word | Empty
 places: word
 fn choose val x -> result:Choice
   return Full(x)
 fn unpacked take item:Choice -> result
   match item
-    Full(x) => x
-    Empty => 0
+    Full(x) => return x
+    Empty => return 0
 fn category val x -> result
   match x
-    70 => 1
-    71 | 72 => 2
-    73 => 3
-    75 => 4
-    78 => 5
-    81 => 6
-    _ => 7
+    70 => return 1
+    71 | 72 => return 2
+    73 => return 3
+    75 => return 4
+    78 => return 5
+    81 => return 6
+    _ => return 7
 fn kind data:bytes -> result
   match data
-    \"XY\" => 1
-    \"Z\" => 2
-    _ => 3"
+    \"XY\" => return 1
+    \"Z\" => return 2
+    _ => return 3"
   framedEdits (fileCatalog match_ cases) cases [
     ("choose", "x", "1"), ("unpacked", "0", "1"), ("category", "73", "74"), ("kind", "1", "0")]
 
@@ -804,7 +807,7 @@ fn bump edit x -> previous
   x +%= 1
 
 fn conditional_bump edit x -> result
-  guard !(x == 0 || bump(edit x)? > 4), x else missed
+  guard !(x == 0 || bump(edit x)? > 4), x != 0 else missed
   return 1
   missed:
   return 0
@@ -823,18 +826,18 @@ fn observed edit x -> out
 fn tail edit x -> result
   return bump(edit x)?
 
-fn read_first(src:bytes) -> value = src[0]?
+fn read_first(src:bytes) -> value => src[0]?
 fn cut(src other:bytes, edit pos) -> value
   invoke read_first(src[pos,bump(edit pos)?],value)?
 
-fn slices(a b:bytes) -> value = a[0]? +% b[0]?
+fn slices(a b:bytes) -> value => a[0]? +% b[0]?
 fn cached(src other:bytes, edit pos) -> value
   invoke slices(src[0,pos],src[pos,bump(edit pos)?],value)?
 
 fn bounded(src:bytes, edit pos) -> out
-  total = 0
+  total := 0
   for i, octet in src over pos..bump(edit pos)? +% 2
-    if !octet break
+    if octet == 0 break
     total +%= octet
   return total
 
@@ -850,15 +853,15 @@ fn add(edit out:word, n:word)
   out +%= n
 fn widen(edit out:word, n:u8)
   add(..)?
-fn pick<T> val first:word, left right:T -> :T = if first then left else right
-fn step val back:word, stride:i64 -> :i64 = pick(back, -7, stride)?
+fn pick<T>(first:word, left right:T):T => if first != 0 then left else right
+fn step(back:word, stride:i64):i64 => pick(back, -7, stride)?
 
 record Counter total spare:word derive copy forget
 fn advance(edit counter:Counter, prior:word)
   counter.total = prior +% 1
 fn update(edit counter:Counter)
   advance(.., counter.total)?
-fn gap edit counter other:&Counter edit label:bytes -> out = counter.total -% other.total +% label[2]?
+fn gap edit counter other:&Counter edit label:bytes -> out => counter.total -% other.total +% label[2]?
 fn distance edit counter spare:Counter -> out
   return gap(.., edit spare, edit \"v.1\")?
 
@@ -869,22 +872,22 @@ fn times val x y:f64 -> result:f64
 fn plus val x y:i64 -> result:i64
   result = x +% y
 
-fn echo val x -> result = x
+fn echo val x -> result => x
 fn local_result val x -> result
-  if x
-    echo x item ?
+  if x != 0
+    item := echo(x)?
     result = item
   else
-    echo 2 item ?
+    item := echo(2)?
     result = item"
 
 /-- The left operand must already be saved when the call edits x. The
     tuple-returning call separately publishes its first result on refusal. -/
 private def framedCalls : IO Unit := do
-  for binding in ["let cells:Batch =", "let cells:Store =", "let cells spare:Batch\n  cells =", "cells :="] do
+  for binding in ["cells:Batch :=", "cells:Store :=", "let cells spare:Batch\n  cells =", "cells :="] do
     let (files,p) ← unit ("record Batch rows:buffer<word>
 type Store = Batch
-private fn make(n:word) -> store:Batch
+fn make(n:word) -> store:Batch
   let rows:buffer<word>
   buffer.init rows n ?
   store = Batch(move rows)
@@ -917,10 +920,10 @@ fn run(n:word) -> count:word
 
 private def octetEditor : IO Unit := do
   let (files,p) ← unit "type LE16 = bytes<u16le>
-struct Pair data spare:u8[4]
-struct Packet payload:Pair
-private fn first(xs:view<u8>) -> :u8 = xs[0]
-fn sample(src:&Packet, start count:word) -> :u8 = first(src.payload.data[start,count])?
+record Pair repr C data spare:u8[4] derive copy forget
+record Packet repr C payload:Pair derive copy forget
+fn first(xs:view<u8>) :u8 => xs[0]
+fn sample(src:&Packet, start count:word) :u8 => first(src.payload.data[start,count])?
 fn edit_pair(edit pairs:Pair[2], offset:word)
   pairs[1].data.LE16[0] += 3
   pairs[1].data.LE16[offset] = 7
