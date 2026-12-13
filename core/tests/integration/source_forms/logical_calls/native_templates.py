@@ -395,9 +395,20 @@ pub fn caller() -> a b c:word
 
         command = [NATIVE, "export", self.source, "caller", "vive_caller"]
         self.source.write_text(source.replace("combine(..)?", "place arg(..)"))
-        self.assert_rejected(command, "duplicate local 'x'")
+        self.assert_rejected(command, "caller.vive:6:13:", "duplicate local 'x'")
         self.source.write_text(source.replace("place arg(..)\n  combine(..)?", "sum = x"))
-        self.assert_rejected(command, "unknown place 'x'")
+        self.assert_rejected(command, "caller.vive:5:9:", "unknown place 'x'")
+
+    def test_missing_selected_place_points_to_the_fragment_input(self):
+        self.source.write_text("""fragment Fill(syntax names)
+  static expand k in names
+    {k} = 7
+pub fn caller():word
+  expand Fill([missing])
+  return 0
+""")
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                             "caller.vive:2:22:", "unknown place 'missing'")
 
     def test_fragment_field_ranges_use_inputs_and_locals(self):
         fn = self.export("""record Pair x y:word derive copy forget

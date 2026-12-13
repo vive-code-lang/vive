@@ -32,7 +32,7 @@ theorem declaration_line (e : Expansion) (decl : Declaration) (i : Nat) :
 theorem header (expanded : expandFrame file raw families codes = .ok (some e))
     (bad : frameHeaders e.source file exports (Vive.Source.HeaderBindings.expanded types e) id codes =
       Vive.Surface.failAt (file.getD "<source>") at_ code why)
-    (site : e.site? at_.line = some orig) :
+    (site : e.site? at_.sourceLine = some orig) :
     prepareFrame raw file families exports types codes =
       Vive.Surface.failAt ((orig.file <|> file).getD "<source>") (Address.mappedSite orig at_) code why := by
   simp only [prepareFrame,Vive.Source.expandedHeaders,expanded,bad,Address.surface e file at_ site,bind,Except.bind]
@@ -65,7 +65,7 @@ theorem captured (env : files.frameImports[path]? = some imports) (saved : files
 theorem fromFiles (snapshot : files.texts = before ++ (path,raw) :: after)
     (prior : before.mapM (moduleCheck files) = .ok results)
     (env : files.frameImports[path]? = some imports) (saved : files.preparedFrames[path]? = some prepared)
-    (expanded : prepared.expansion = some e) (site : e.site? at_.line = some orig)
+    (expanded : prepared.expansion = some e) (site : e.site? at_.sourceLine = some orig)
     (bad : coreBodies e.source (some path) imports prepared = Vive.Surface.failAt path at_ code why) :
     Vive.Compiler.fromFiles files configure =
       Vive.Surface.failAt (orig.file.getD path) (Address.mappedSite orig at_) code why := by

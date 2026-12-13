@@ -24,7 +24,7 @@ def Parser.wholeInterval? (name next : Token) : Option Core.IntRep :=
 def Parser.intervalWords (name : Token) (lo hi : Int) : Parse (List String) :=
   match Core.IntType.bounded name.text lo hi with
   -- The nominal reader strips pub and normalizes spacing. Point to the declaration.
-  | .error why => parseError {name with column := 1} "S_TYPE" why
+  | .error why => parseError {name with sourceColumn := 1} "S_TYPE" why
   | .ok _ => pure ["domain",name.text,"=",toString lo,"..=",toString hi]
 
 /-- Normalize endpoints as exact integers before choosing their carrier. -/

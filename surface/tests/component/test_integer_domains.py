@@ -48,7 +48,8 @@ pub fn f(n:Offset):Size => Size(n)
         invalid = source.replace("..0", "..=word.max")
         with self.assertRaisesRegex(Diagnostic, "exceeds i64") as caught:
             outcome(invalid)
-        self.assertEqual((caught.exception.code, caught.exception.token.line), ("S_TYPE", 1))
+        error = caught.exception
+        self.assertEqual((error.code, error.token.line, error.token.column), ("S_TYPE", 1, 1))
         with self.assertRaisesRegex(Diagnostic, "exceeds i64"):
             request("api", path="bounds.vive", source=invalid)
 

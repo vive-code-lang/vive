@@ -160,7 +160,7 @@ def Token.isDecimal (t : Token) :=
   t.isBase10 && (t.text.contains '.' || t.text.contains 'e' || t.text.contains 'E')
 
 def failAt (path : String) (site : Site) (code message : String) : Except String α :=
-  .error s!"{path}:{site.line}:{site.column}: {code}: {message}"
+  .error s!"{path}:{site.sourceLine}:{site.sourceColumn}: {code}: {message}"
 
 private def keywords : Std.HashSet String := .ofList ["module","import","pub","domain","resource","type","record","interface",
       "impl","const","view","edit","take","using","return","if","else","while","for","parallel","in","match",

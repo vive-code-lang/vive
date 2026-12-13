@@ -3478,6 +3478,9 @@ gets its own private alias.
 `local x` reserves the name. If you read it before introducing a
 place, Vive reports `unknown place 'x'`. Use `place` for a field
 alias, `:=` to initialize a local, or `let` to declare a vacant slot.
+A copied token keeps its written column in a Surface error.
+For example, in `static expand k in names` over a `syntax names`
+input, an unknown place selected by `{k}` points to `names`.
 
 If the body calls a local function from the caller, pass its name
 as a `syntax` input. In this example the
