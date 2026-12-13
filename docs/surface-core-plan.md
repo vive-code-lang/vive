@@ -371,16 +371,16 @@ evaluates around holes and captures closures for resumption. That is outside
 this proposal: a diagnostic has no executable value or ownership context.
 Provider refresh failures and stale source must still stop the observation.
 
-The [independent return observer](research/math-corpus-coverage/experiments.md#localize-independent-surface-return-failures)
-reports one ordinary failure per closed return. The [local-call extension](research/math-corpus-coverage/experiments.md#distinguish-one-blocked-local-caller)
-preserves the actual leaf and records `not-run` for a blocked caller.
-The [parsed snapshot comparison](../surface/tests/editing/diagnostic-islands/README.md#reuse-one-parsed-module)
-retains the original declarations for one observation. It compares complete
-reports, including source coordinates, with the masking observer. This
-removes repeated parsing, not repeated checking. The [compiled edit and repair](../benchmarks/results/2026-12-11-surface-compiled-edit/README.md)
+The [typed replay](../surface/tests/editing/diagnostic-islands/README.md)
+keeps one caller and its actual callee together. It checks independent
+failures at their original sites and reads the signatures during edits.
+The former [scalar observer](research/math-corpus-coverage/experiments.md#localize-independent-surface-return-failures)
+recorded `not-run` for a blocked caller. Its
+[compiled snapshot comparison](../benchmarks/results/2026-12-11-surface-compiled-edit/README.md)
 preserved the reports but missed the threshold for changing the default.
 Keep the one-edge boundary. Do not recover a value for a failed expression
 or reuse a snapshot after its revision changes.
+
 In the [persistent language server](../benchmarks/results/2026-12-12-editor-publication/README.md),
 suppressing unchanged reports cut notifications from nine to one but did
 not meet the latency gate. Keep production publication and revalidation
