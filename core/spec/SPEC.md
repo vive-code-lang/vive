@@ -164,8 +164,9 @@ escapes. For example, `import "caf\u{e9}.vive" as cafe` selects
 equates the decoded path to the sequence of scalars of that text literal.
 The module name resolves in the package or under the standalone module
 root. An explicit `module util.steps` declaration must agree with a
-named import. `std` selects the installed library. A local file cannot
-silently replace a standard module.
+named import. `std` selects the installed library. A direct command
+such as `vive signature std.search` selects that same module. Use
+an explicit file path to select a local copy.
 
 For example, `import low as l (Cell, read as get), high as h` selects
 the types `l.Cell`, `Cell` and `h.Cell` and the procedures `l.read`,

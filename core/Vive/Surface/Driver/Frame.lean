@@ -259,9 +259,9 @@ private def Input.caller (i : Input) (name : String) (inputs : Except String (Ar
 private def graph (path : FilePath) (text : String) (r : Json) : IO Json := do
   let (files,providers) ← capture path text r
   let sources := capturedSources files providers
-  let libraries ← ModuleGraph.libraries
+  let lib ← ModuleGraph.library
   let outline ← IO.ofExcept (Authoring.outline path.toString text)
-  return json [("profile","frame"),("root",outline),("files",sources.filesJson libraries),
+  return json [("profile","frame"),("root",outline),("files",sources.filesJson lib),
                ("capture",toJson sources.capture)]
 
 private def Input.reference (i : Input) (entry : String) (r : Json) : Except String Json := do

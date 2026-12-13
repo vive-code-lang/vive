@@ -35,6 +35,8 @@ def importPath (path : System.FilePath) (owner : Option String) (dep : FileImpor
   let dir := path.parent.getD "."
   (dep.label,(if dep.relative then dir else moduleRoot dir owner) / dep.label)
 
+def FileImport.standard (dep : FileImport) := !dep.relative && dep.name.startsWith "std."
+
 def Snapshot.fetch (path : System.FilePath) (supplied : Std.HashMap String String) (site : Option String) : IO String :=
   match supplied[path.toString]? with
   | some text => pure text
@@ -66,8 +68,8 @@ def Snapshot.visit (path : System.FilePath) (prior : Snapshot) (supplied : Std.H
       input := {input with dependencies := deps}
       continue
     let site := some s!"{path}:{dep.line}"
-    let request ← if !dep.relative && dep.name.startsWith "std." then do
-      pure ((← Surface.ModuleGraph.libraries).core / dep.label)
+    let request ← if dep.standard then do
+      pure ((← Surface.ModuleGraph.library) / dep.label)
     else pure (importPath path preamble.owner? dep).2
     let (resolved,child) ← input.resolve choices request site
     let deps := resolved.dependencies.alter path.toString (fun edges => some (child.toString :: edges.getD []))

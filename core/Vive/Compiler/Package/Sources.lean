@@ -29,8 +29,8 @@ structure SourceRequest where
   deriving FromJson
 
 private def outsideSource (identity path : String) : IO PUnit := do
-  let lib ← Surface.ModuleGraph.libraries
-  let dir := (lib.core / "std").toString ++ "/"
+  let lib ← Surface.ModuleGraph.library
+  let dir := (lib / "std").toString ++ "/"
   let reason := s!"{path}: source lies outside package '{identity}'."
   if path.startsWith dir && path.endsWith ".vive" then
     let name := ((path.drop dir.length).dropRight ".vive".length).replace "/" "."

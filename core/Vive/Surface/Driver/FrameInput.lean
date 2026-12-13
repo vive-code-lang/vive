@@ -126,7 +126,7 @@ def capturedSources (files : Source.Files) (providers : List String) : Authoring
   let dir := root.parent.getD "."
   let label := root.fileName.getD ""
   let mut links := #[(label,root.toString)]
-  let mut lookups : Std.HashMap (String × String) Authoring.LibraryLookup := {}
+  let mut standard : Std.HashMap (String × String) String := {}
   for (path,src) in files.texts do
     let imports := files.importsAt path src
     let owner := files.preambles[path]?.bind (·.owner?)
@@ -134,12 +134,11 @@ def capturedSources (files : Source.Files) (providers : List String) : Authoring
       let (name,requested) := Source.importPath path owner dep
       let logical := Source.relativeImport requested dir
       links := links.push (logical,target)
-      if ModuleGraph.standardLabel name then
-        lookups := lookups.insert (logical,target) ⟨name,!dep.relative,none⟩
+      if dep.standard then standard := standard.insert (logical,target) name
     if path == root.toString then
       for target in providers do
         links := links.push (Source.relativeImport target dir,target)
-  return ⟨⟨label,links⟩,Std.HashMap.ofList files.sourceTexts,toJson (files.preambles[root.toString]!.items.map (·.name)),lookups⟩
+  return ⟨⟨label,links⟩,Std.HashMap.ofList files.sourceTexts,toJson (files.preambles[root.toString]!.items.map (·.name)),standard⟩
 
 end FrameRequest
 end Vive.Surface.Driver

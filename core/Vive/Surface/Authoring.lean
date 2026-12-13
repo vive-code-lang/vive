@@ -40,7 +40,7 @@ def request (operation : String) (obj : Json) : IO Json := do
   let input ← Driver.FrameRequest.load path text obj
   let files := Driver.FrameRequest.capturedSources input.files input.providers
   let value ← reply (frameContext input files q)
-  let lib ← ModuleGraph.libraries
+  let lib ← ModuleGraph.library
   return (value.setObjVal! "files" (files.filesJson lib)).setObjVal! "imports" files.imports
 
 end Vive.Surface.Authoring

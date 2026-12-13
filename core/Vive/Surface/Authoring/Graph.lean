@@ -12,27 +12,18 @@ def fileOverrides (obj : Json) : Except String (Std.HashMap String String) := do
   (← fileData.getObj?).foldM (fun (files : Std.HashMap String String) name value =>
     return files.insert name (← value.getStr?)) {}
 
-/-- Named imports search both libraries. Only the lexical graph reader
-    requires the local path to stay inside its module root. -/
-structure LibraryLookup where
-  label : String
-  named : Bool
-  root : Option String
-
 /-- Source bytes and all the logical paths that resolved to them. -/
 structure CapturedSources where
   capture : ModuleCapture
   texts : Std.HashMap String String
   imports : Json
-  lookups : Std.HashMap (String × String) LibraryLookup := {}
+  standard : Std.HashMap (String × String) String := {}
 
-def CapturedSources.filesJson (s : CapturedSources) (lib : ModuleGraph.Libraries) : Json :=
+def CapturedSources.filesJson (s : CapturedSources) (lib : System.FilePath) : Json :=
   .arr <| s.capture.logicalFiles.map fun (logical,path) =>
     let row := Json.mkObj [("logical",toJson logical),("path",toJson path),("source",toJson (s.texts.get! path))]
-    let lookup := s.lookups.getD (logical,path) ⟨logical,true,some "."⟩
-    if ModuleGraph.standardLabel lookup.label then
-      let paths := (lib.paths lookup.label lookup.named).map System.FilePath.toString
-      (row.setObjVal! "fallbacks" (toJson paths)).setObjVal! "moduleRoot" (toJson lookup.root)
+    if let some label := s.standard[(logical,path)]? then
+      row.setObjVal! "library" (toJson (lib / label).toString)
     else row
 
 def parseRequest (op : String) (obj : Json) : IO Json := do

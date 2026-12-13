@@ -137,26 +137,25 @@ request returns `error` and leaves the session open. Close stdin to finish.
 
 ```sh
 printf '%s\n' \
-  '{"operation":"run","path":"std.search","entry":"lower","inputs":["span:1,3,6",3],"observationOnly":true}' \
-  '{"operation":"run","path":"std.search","entry":"lower","inputs":["span:1,3,6",4],"observationOnly":true}' \
+  '{"operation":"run","path":"std.search","entry":"lower_bound","inputs":["span:1,3,6",3],"observationOnly":true}' \
+  '{"operation":"run","path":"std.search","entry":"lower_bound","inputs":["span:1,3,6",4],"observationOnly":true}' \
   | vive serve
 ```
 
-The two `result.observation.value` fields are 1 and 2. Use `vive request`
+The two `result.observation.result` fields are 1 and 2. Use `vive request`
 for one request. See the [frontend protocol](../surface/BUILDING.md#call-the-frontend-from-a-tool)
 for generated text, maps and diagnostics.
 
 ## Look up a call
 
-Query a bundled module by its import path. A file at that path in your
-working directory takes precedence. When a framed file imports a library,
-Vive first looks beside that source file. `build`, `emit-core` and
-`emit-core-export` keep the same library selection when the output
+Query a standard module by its dotted name. Quoted file imports resolve
+beside their caller. `build`, `emit-core` and `emit-core-export`
+keep the same library selection when the output
 directory changes. Keep the selected sources available to compile emitted Core.
 
 ```sh
-vive signature std/byte_translate.vive --entry byte_lookup_rows
-vive signature std/fold.vive --entry ViewFold
+vive signature std.byte_translate --entry byte_lookup_rows
+vive signature std.fold --entry ViewFold
 ```
 
 The first JSON report includes parameter modes, outcomes and the call
@@ -165,14 +164,11 @@ The second lists `ViewFold` under `templates`. It shows the required
 arguments for `instantiate ViewFold name Item State combine` and the
 default group width. [Try it on a row](../core/std/README.md#reduce-a-view-to-one-value).
 
-Use the dotted name for a [value module](../surface/std/README.md).
-`vive signature std.search --entry lower` shows a `Words` input,
-a `Value` key and an `Index` result. The Core query
-`vive signature std/search --entry lower_bound` shows a `span`
-and its physical exits. Both queries first look for `std/search.vive`
-in the working directory. Use the same spelling with `check`, `run`
-and `export`. For example, `vive run std/bit_unpack.vive bits_expand_msb8 128`
-returns `{"status":"ok","result":1}` with the bundled library.
+Use the dotted name for a [standard module](../core/std/README.md).
+`vive signature std.search --entry lower_bound` shows its span, key and
+result. The command and `import std.search` both use the installed
+library. An explicit path such as `./std/search.vive` selects a local
+file. Try `vive run std.search lower_bound span:1,3,6 4`.
 
 In [a package](../core/design/packages.md#select-standard-modules),
 select `"search"` in `std.modules` and keep `import std.search`.

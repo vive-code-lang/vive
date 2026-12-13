@@ -65,16 +65,15 @@ class CapturedFiles:
         for row in rows:
             requested, actual = self.entry.parent/row['logical'], Path(row['path'])
             text = row['source']
-            # A named value import and a file import can share the local
-            # override path but select different files in the installation.
+            # A standard import and a quoted path can have the same
+            # short spelling while selecting different files.
             logical = requested
             if logical in self.files and self.files[logical][0] != actual:
                 logical = self.entry.parent / relpath(actual, self.entry.parent)
             self.files[logical] = (actual, original if actual == self.entry else text.encode('utf-8'))
             self._sources[actual] = text
-            if 'fallbacks' in row and not requested.exists():
-                root = self.entry.parent/row['moduleRoot'] if row['moduleRoot'] is not None else None
-                self._bundled[logical] = (requested, tuple(map(Path, row['fallbacks'])), root)
+            if 'library' in row:
+                self._bundled[logical] = Path(row['library'])
 
     def sources(self):
         return {relpath(logical if logical in self._bundled else actual, self.entry.parent):
@@ -91,11 +90,7 @@ class CapturedFiles:
         for logical, (actual, data) in self.files.items():
             requested = self.requested_entry if logical == self.entry else logical
             try:
-                if logical in self._bundled:
-                    local, paths, root = self._bundled[logical]
-                    if local.exists() or (root and not local.resolve().is_relative_to(root)):
-                        return False
-                    requested = next((p for p in paths if p.exists()), local)
+                requested = self._bundled.get(logical, requested)
                 if requested.resolve(strict=True) != actual:
                     return False
                 with open_regular(actual) as (source, _):
