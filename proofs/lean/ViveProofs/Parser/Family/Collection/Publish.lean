@@ -32,6 +32,8 @@ theorem Publishes.run (h : Publishes path lines statements s e) :
   unfold Entry.insert Entry.family
   rw [h.mode,h.roles]
 
+attribute [local irreducible] Vive.Source.RowHead.after?
+
 theorem publish_iff (live : s.pos < lines.size) : publish path lines stmt s = .ok next_ ↔
     ∃ e, Publishes path lines stmt s e ∧ e.insert path s = next_ := by
   constructor

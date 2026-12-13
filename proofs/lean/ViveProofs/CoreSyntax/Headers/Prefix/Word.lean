@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.HeaderKinds
+import ViveProofs.Grammar.Lexer.Ascii
 import ViveProofs.Text.StripPrefix
 import ViveProofs.Text.Replace.Match
 
@@ -7,7 +8,8 @@ import ViveProofs.Text.Replace.Match
     window. Its separator is a nonempty maximal whitespace run.
     The next window has the exact remaining source and offset. -/
 namespace ViveProofs.CoreSyntax.Headers.Prefix
-open Vive.Source.RowHead (after?)
+open Vive.Source.RowHead (after? firstByte)
+open Vive.Surface.Lexer (byteAt)
 open Text (Suffix window width)
 
 def Gap (xs : List Char) := xs.head?.any Char.isWhitespace
@@ -25,18 +27,24 @@ theorem Word.after (h : Word key raw used tail) (src : Suffix text at_ (raw++ext
   rw [←h.split,List.append_assoc] at src; exact src.advance
 
 private theorem gap (src : Suffix text i (xs++ys)) :
-    (!(window text i xs).isEmpty && (window text i xs).front.isWhitespace) ↔ Gap xs := by
-  simp only [Bool.and_eq_true,Bool.not_eq_true',Bool.eq_false_iff,ne_eq,Text.window_empty]
+    ((window text i xs).trimLeft.startPos != (window text i xs).startPos) ↔ Gap xs := by
+  rw [src.trimLeft_window]
   cases xs with
-  | nil => simp [Gap]
-  | cons c cs => rw [src.front_window]; simp [Gap]
+  | nil => simp [Gap,window]
+  | cons c cs =>
+    by_cases white : c.isWhitespace
+    · have live : (c::cs).takeWhile Char.isWhitespace ≠ [] := by simp [white]
+      have used := Text.width_pos live
+      simp only [window,bne_iff_ne,ne_eq,String.Pos.mk.injEq,Gap,List.head?_cons,Option.any_some,white,iff_true]
+      omega
+    · simp [window,Gap,white]
 
 private theorem afterWord (src : Suffix text i (xs++extra)) (eq : xs = pre++tail) :
     Suffix text (i+width pre) (tail++extra) := by
   rw [eq,List.append_assoc] at src; exact src.advance
 
 private theorem sameStart {key : String} (src : Suffix text i (raw++extra)) (word : raw = key.toList ++ rest) :
-    key.isEmpty || (window text i raw).front == key.front := by
+    key.isEmpty || firstByte (window text i raw) == byteAt key 0 := by
   cases key with
   | mk chars =>
     cases chars with
@@ -44,9 +52,9 @@ private theorem sameStart {key : String} (src : Suffix text i (raw++extra)) (wor
     | cons c cs =>
       change raw = c :: (cs ++ rest) at word
       subst raw
-      rw [src.front_window]
-      have front : (String.mk (c::cs)).front = c := (Suffix.start (String.mk (c::cs))).char
-      simp [front]
+      apply Bool.or_eq_true_iff.mpr
+      right
+      exact beq_iff_eq.mpr (src.byte.trans (Suffix.start (String.mk (c::cs))).byte.symm)
 
 private theorem bounded {key : String} (src : Suffix text i (raw++extra)) :
     key.endPos.byteIdx ≤ (window text i raw).bsize ∧ text.substrEq ⟨i⟩ key 0 key.endPos.byteIdx ↔
@@ -101,7 +109,8 @@ theorem after_iff (src : Suffix text i (raw++extra)) :
   · rintro ⟨right,hit,read⟩
     obtain ⟨rest,eq,rfl⟩ := (src.dropPrefix_window key).mp hit
     have field := afterWord src eq
-    simp only [gap field,field.trimLeft_window] at read
+    simp only [gap field] at read
+    rw [field.trimLeft_window] at read
     split at read
     next has =>
       cases read
@@ -111,6 +120,7 @@ theorem after_iff (src : Suffix text i (raw++extra)) :
   · rintro ⟨used,tail,⟨rest,eq,ok,rfl,rfl⟩,rfl⟩
     have field := afterWord src eq
     refine ⟨_,(src.dropPrefix_window key).mpr ⟨rest,eq,rfl⟩,?_⟩
-    simp only [(gap field).mpr ok,↓reduceIte,field.trimLeft_window,Text.width_append,Nat.add_assoc]
+    simp only [(gap field).mpr ok,↓reduceIte]
+    rw [field.trimLeft_window,Text.width_append,Nat.add_assoc]
 
 end ViveProofs.CoreSyntax.Headers.Prefix

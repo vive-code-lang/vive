@@ -142,6 +142,8 @@ private theorem advanced {books : Prefix} (h : books.advance path previous = .ok
   cases h
   rfl
 
+attribute [local irreducible] Vive.Source.RowHead.after?
+
 theorem expanded (h : CodeProjection.expand path lines pos previous books fs = .ok out) :
     Expansion path lines pos previous fs books out.books out.next out.rows.toList := by
   let layout := layoutAt lines pos

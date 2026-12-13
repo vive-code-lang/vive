@@ -83,7 +83,8 @@ end Vive.Source.LocalNames
 namespace Vive.Source.Bodies
 
 def isNamespace (s : Substring) :=
-  s.front == 'n' && (s == "namespace".toSubstring || RowHead.begins s ["namespace"])
+  RowHead.firstByte s == Surface.Lexer.ascii 'n' &&
+    (s == "namespace".toSubstring || RowHead.begins s ["namespace"])
 
 /-- The declaration renderer emits this row at a namespace dedent. -/
 def namespaceEnd := "end namespace"

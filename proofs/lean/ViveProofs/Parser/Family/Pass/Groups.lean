@@ -7,6 +7,7 @@ import Vive.Source.Headers
     the closing boundary restores the caller's settings. -/
 namespace ViveProofs.Parser.Family.Pass
 open Vive.Source
+open Vive.Surface.Lexer (ascii byteAt)
 open Vive.Surface.Frame (ExpandedRow GroupBoundary)
 open Vive.Surface.Frame.FamilyOutput (enter beginFamily dedent)
 
@@ -23,7 +24,7 @@ private theorem same (text : String) : (text.toSubstring == text.toSubstring) :=
   exact exact_
 
 private theorem blockHeader : Bodies.isNamespace "namespace".toSubstring := by
-  simp [Bodies.isNamespace,show "namespace".toSubstring.front = 'n' by decide,same]
+  simp [Bodies.isNamespace,show RowHead.firstByte "namespace".toSubstring = ascii 'n' by decide +kernel,same]
 
 private theorem flat (h : Output.Copies file b values rows) : Groups rows := by
   induction h with
@@ -73,10 +74,10 @@ theorem opened (ctx : Headers.Context) (s : Headers.Scope) (r : Rows.Row)
     next_.parents = s.toSettings :: s.parents ∧
     next_.arithmetic = (GroupBoundary.at ctx.sites r.number).mode s.arithmetic ∧
     ctx.toHeaderBindings.enter (GroupBoundary.at ctx.sites r.number) s.defaults = .ok next_.defaults := by
-  have n : r.slice.front = 'n' := beq_iff_eq.mp (Bool.and_eq_true_iff.mp header).1
+  have n : RowHead.firstByte r.slice = ascii 'n' := beq_iff_eq.mp (Bool.and_eq_true_iff.mp header).1
   have local_ : ¬ RowHead.begins r.slice ["import","proc"] := by
     simp [RowHead.begins,RowHead.after?,RowHead.dropPrefix?,n,
-      show "import".isEmpty = false by decide,show "import".front = 'i' by decide]
+      show "import".isEmpty = false by decide,show (ascii 'n' == byteAt "import" 0) = false by decide +kernel]
   unfold Headers.Context.ordinary at ok
   dsimp only at ok
   rw [if_neg local_,if_pos header] at ok
