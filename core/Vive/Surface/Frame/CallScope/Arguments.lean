@@ -137,7 +137,7 @@ def inferStorage (s : Callables) (c : Callable) (evidence : Array (Source.Formal
   -- An interface receiver fixes the associated types before the
   -- surrounding expression supplies a result context.
   if c.frame.member.isNone then
-    let matched ← c.inferStorage evidence s.associated s.captured (unresolved := some scope)
+    let matched ← c.inferStorage evidence s.associated s.captured (params := s.parameters) (unresolved := some scope)
     if matched.typeParams.isEmpty then return matched
   c.inferStorage evidence s.associated s.captured (← scope.get) s.parameters
 

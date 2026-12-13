@@ -89,7 +89,7 @@ private def NamedConstructor.contextArgs? (c : NamedConstructor) (shapes : Recor
     return c.args
   let formal ← (calls.typeScope.resolveApp [] c.family (c.shape.parameters.map Core.Ty.var)).toOption
   let bindings ← formal.receiverBindings? target
-  c.shape.parameters.mapM fun p => (bindings.lookup p).map Core.Ty.spelling
+  c.shape.parameters.mapM fun p => (bindings.lookup p).map calls.spelling
 
 def contextualConstructor (name : String) := name == "." || name == "[]"
 

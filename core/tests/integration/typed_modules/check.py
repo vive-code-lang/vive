@@ -153,9 +153,20 @@ fn middle() => echo<word>(.(65535))?
 record Sample<X> point:T value:X derive copy forget
 variant Reading = Here point:T | Missing derive copy forget
 type View<X> = &Sample<X>
+type Fixed = Sample<T>
+type Points = Point[2]
 fn clone(p:T):T => p
+fn unwrap<X>(item:Sample<X>):X => item.value
+domain N = u16
+type Limits = N[1]
+fn bump<N:integer>(edit n:u16, step:N)
+  limits:Limits := [65535]
+  n = n +% u16(word(limits[0] +% 1) + word(step))?
 fn score<T:integer>(sample(..):View<T>):word
-  rows:Point[2] := [clone(.(point.n))?, .(0)]
+  fixed:Fixed := Sample(.(65535), .(point.n))
+  first := unwrap(fixed)?
+  rows:Points := [clone(.(first.n))?, fixed.point]
+  bump<word>(edit rows[1].n, 1)?
   xs := rows[..]
   event := Reading.Here(xs[0])
   wide := fn(x:T):T => x +% 1
@@ -170,7 +181,7 @@ pub fn fixed_row(seed:word):word => read<word>(middle()?, seed)?
     run_native_and_reference(work, source, "fixed_row", [(9, 10), (65535, 65536)])
     result = subprocess.check_output([BIN / "vive", "coverage", source, "fixed_row"])
     row, = json.loads(result)["exports"]
-    for claim in ("sourceProgram", "sourceFramed"):
+    for claim in ("sourceProgram", "sourceFramed", "sourceResidentEdit"):
         assert row["proofs"][claim]["status"] == "proved", row["proofs"][claim]
 
 

@@ -224,7 +224,8 @@ declaring file’s types and roles. In a header, `row(..):Cell` opens one
 record and `..row:Cell` splices the input signature named `Cell`. These
 forms keep their meaning when an import supplies both names.
 A declared type in a field, alias target or procedure role keeps its
-identity in a consumer with a same-named type parameter. The
+identity in a consumer with a same-named type parameter. Constructors,
+generic calls and indexed edits preserve names supplied by aliases. The
 [scope rule](../../proofs/lean/ViveProofs/CoreSyntax/Headers/Frame.lean)
 excludes parameters of the declaration that supplied the type.
 The [type reader](../../proofs/lean/ViveProofs/CoreSyntax/Types/Resolve.lean)

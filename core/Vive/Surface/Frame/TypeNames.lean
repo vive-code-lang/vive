@@ -97,7 +97,9 @@ def captures (params : List String) (known : String → Bool) : TypeNames :=
   params.foldl (fun s n => if known n then s.insert n (Core.TypeExpr.nominalPrefix ++ n) else s) {}
 
 def spelling (s : TypeNames) (ty : Core.Ty) :=
-  if s.isEmpty then ty.spelling else ty.spell {nominal := fun n => s.getD n n}
+  if s.isEmpty then ty.spelling else
+    let name := fun n => s.getD n n
+    ty.spell {nominal := name, integer := fun d => d.name?.elim d.spelling name}
 
 /-- The parameters of a stored declaration are local to that declaration. -/
 def under (s : TypeNames) (params : List String) :=

@@ -165,7 +165,7 @@ def reborrows (calls : Callables) (ty : String) : Bool :=
 def residentType? (calls : Callables) (ty : String) : Option String := do
   match ← calls.storageType? ty with
   | .array _ elem | .buf elem | .slots elem | .cell elem | .view true elem | .named "mutslice" [elem] =>
-    return elem.spelling
+    return calls.spelling elem
   | _ => none
 
 def typeAt? (s : Callables) (site : Site) (name : String) : Option String := do

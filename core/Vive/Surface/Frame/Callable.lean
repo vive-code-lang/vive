@@ -235,7 +235,7 @@ def inferStorage (c : Callable) (evidence : Array (Source.Formal × String))
   if c.frame.member.isSome then
     if let some receiver := bindings.lookup "Self" then
       if let some types ← c.associated? associations captured receiver then return ← c.specialize types
-  let types := c.typeParams.map fun n => (bindings.lookup n).elim n Core.Ty.spelling
+  let types := c.typeParams.map fun n => (bindings.lookup n).elim n captured.spelling
   let resolved ← c.specialize types
   return {resolved with typeParams := c.typeParams.filter (fun n => (bindings.lookup n).isNone)}
 

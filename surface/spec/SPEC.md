@@ -597,7 +597,9 @@ Stored fields, variant payloads, alias targets and roles of other
 procedures retain their declared types. For example, given `type T = u16`
 and `record Row<X> low:T high:X`, `fn f<T:integer>(row:Row<T>)`
 sees a `u16` at `row.low` and its own parameter at `row.high`.
-Borrowing or opening the row preserves that distinction. In a host
+Borrowing or opening the row preserves that distinction. A generic
+call or an indexed edit through an alias keeps the record or integer
+domain named in the alias. In a host
 path such as `table.rows[i].value`, each intermediate record keeps
 its declared host type and the accessor belongs to that record.
 These rules also apply when a closure borrows a private signature
@@ -2310,7 +2312,11 @@ Named records and qualified cases can infer their type arguments. With
 `record Pair<T> repr C left right:T derive copy forget` and `n:u16`, `p := Pair(7, n)` creates
 a `Pair<u16>`. The constructor uses explicit type arguments when
 present. Otherwise a declared destination can determine the type,
-including through a transparent alias. Without that context, Vive
+including through a transparent alias. Given
+`record Point repr C n:word derive copy forget` and
+`type Fixed = Pair<Point>`, `p:Fixed := Pair(.(4), .(8))` uses the
+`Point` named in the alias even inside a procedure with a type parameter
+named `Point`. Without a destination, Vive
 expands field names, ranges and defaults, then matches declared places
 to their field types by the same structural rule as a generic call.
 For each remaining parameter, computed fields supply their ordinary
