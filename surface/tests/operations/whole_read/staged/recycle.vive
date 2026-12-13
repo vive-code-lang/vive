@@ -1,2 +1,0 @@
-module stage_recycle;
-finish_recycle = core.recycle();

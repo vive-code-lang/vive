@@ -1,9 +1,9 @@
 # Explicit stages for a complete read lifecycle
 
-This follow-up preserves the four desired outcomes and both refusals in the
-[original holdout](../cases.json). Core confirmed that a caller can keep resource
-states on separate control-flow edges. It cannot invent a later acknowledgement
-or return a general sum of arbitrary live frames behind one flat success exit.
+The [typed client](client.vive) supplies zero to `target_first`.
+Selective imports forward `late_ack` and `recycle` without new
+workers. The [driver](driver.vive.inc) stays inside the issuing module,
+where it can inspect the pending identity and backing word for the test.
 
 The checked driver calls `target_first`, `late_ack` and `recycle` separately.
 The caller holds the acknowledgement independently of the target call and passes
@@ -21,7 +21,28 @@ releases the one allocation. Allocation denial must preserve output sentinels.
 Wrong retirement labeling and a write before receipt validation are separate
 type-correct policy controls, not checker soundness failures.
 
-Both routes now execute. The independent hand-Core driver qualified at
+## Run the staged receiver
+
+From the repository root, run the component test or save the complete
+Reference and native observations in a fresh directory.
+
+```sh
+python3 -m unittest surface.tests.component.test_operation_forwarding
+CC=clang CFLAGS=-O2 python3 surface/tests/operations/whole_read/staged/check.py \
+  --artifacts "$(mktemp -d)"
+```
+
+Each run matches 24 Reference and 48 native histories across the original
+eight cases and both policy changes. Native runs cover successful and
+denied allocation. Both Core admission and native export reject missing
+acknowledgements, recycling too early and merging the two recycle exits.
+
+## Earlier qualification
+
+Use the [earlier driver and units](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/operations/whole_read/staged)
+with the revisions in the original reports.
+
+The independent hand-Core driver qualified at
 `e9a4ddda`; three separately generated private Surface forwarding units qualified
 at `c9c6c975`. The second route uses actual normal CLI check, API, context and
 emission commands. Its public-provider query happens before fixture observers
@@ -44,16 +65,3 @@ refusals. Core's independently authored
 [four-continuation client](../../../../../core/bench/resource/read-continuations/README.md)
 passes a separate 20 ordinary/20 denied-input matrix locally, including live
 handler-entry observations and machine call-custody witnesses.
-
-Run either route with matching committed sources and built Core tools:
-
-```sh
-.venv/bin/python surface/tests/operations/whole_read/staged/check.py \
-  --lake PATH --core-tools-built-from REV --artifacts FRESH_DIRECTORY
-# Add --surface-units for actual Surface forwarding units.
-```
-
-This remains a Core driver linked to Surface units, not one composed Surface
-program. Count the caller, adapters, handlers and complete context in later
-source comparisons. No broader source grammar, first-class resource sum,
-implicit cleanup or physical I/O guarantee is introduced.

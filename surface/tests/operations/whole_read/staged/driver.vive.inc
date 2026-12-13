@@ -1,7 +1,7 @@
 # Test instrumentation inside the provider's defining module, never a Surface grant.
-import client.vive
+import client (fixture_target, fixture_ack, fixture_recycle)
 
-private proc fixture_pending in slot:slice<word> both:Read<Both>@slot ack:Receipt<Ack>@slot value?:word identity?:word unused?:word ok = value identity unused err =
+proc fixture_pending(slot:slice<word>, both:Read<Both>@slot, ack:Receipt<Ack>@slot, value?:word, identity?:word, unused?:word) ok = value identity unused err =
   locals p:Permit data:buffer<word> resident:ref<word> n:word a:word
   unpack both p data
   buffer.borrow resident data 0 else missing
@@ -20,7 +20,7 @@ missing:
   return err
 end
 
-private proc fixture_late in slot:slice<word> late:LateAck@slot identity?:word ok = identity err =
+proc fixture_late(slot:slice<word>, late:LateAck@slot, identity?:word) ok = identity err =
   locals p:Permit n:word
   unpack late p
   unpack p n
@@ -30,7 +30,7 @@ private proc fixture_late in slot:slice<word> late:LateAck@slot identity?:word o
   return ok
 end
 
-private proc fixture_close in slot:slice<word> ready:Ready@slot identity?:word ok slot identity err slot identity
+proc fixture_close(slot:slice<word>, ready:Ready@slot, identity?:word) ok slot identity err slot identity
   locals p:Permit n:word
   unpack ready p
   unpack p n
@@ -38,7 +38,7 @@ private proc fixture_close in slot:slice<word> ready:Ready@slot identity?:word o
   return ok
 end
 
-proc fixture_observe in generation:word target_generation:word ack_generation:word path?:word backing_word?:word live_identity_generation?:word unused_ack_generation?:word ok generation target_generation ack_generation path backing_word live_identity_generation unused_ack_generation err generation target_generation ack_generation
+pub proc fixture_observe(generation:word, target_generation:word, ack_generation:word, path?:word, backing_word?:word, live_identity_generation?:word, unused_ack_generation?:word) ok generation target_generation ack_generation path backing_word live_identity_generation unused_ack_generation err generation target_generation ack_generation
   locals home:buffer<word> slot:slice<word> data:buffer<word> resident:ref<word> ready:Ready@slot op:Read<Submitted>@slot both:Read<Both>@slot late:LateAck@slot done:Settled@slot target:Receipt<Target>@slot ack:Receipt<Ack>@slot initial:word allow:word route:word value:word identity:word unused:word discarded:word
   buffer.init home 0 ?
   slice.open slot home 0 0 else no_slot

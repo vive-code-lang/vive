@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import unittest
 
+from surface.tests.operations.whole_read.staged.check import qualify
 from surface.tools.context import inspect
 from surface.tools.native_frontend import Diagnostic, request
 
@@ -19,6 +20,10 @@ def declarations(*args):
 
 
 class OperationForwarding(unittest.TestCase):
+    def test_staged_calls_preserve_duties_through_all_four_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            qualify(Path(directory))
+
     def test_both_exits_and_anchors_match_the_provider(self):
         roles = json.loads(CLIENT.with_name('roles.json').read_text())['procedures']
         provider = declarations(PROVIDER)

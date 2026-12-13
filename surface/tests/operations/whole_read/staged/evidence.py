@@ -4,7 +4,12 @@ from pathlib import Path
 import re
 
 from surface.tests.operations.retire.evidence import commands, passed
-from .check import HERE, PROFILES, ENVIRONMENT
+
+HERE = Path(__file__).resolve().parent
+PROFILES = {'clang_O0': ['-O0'], 'clang_O2': ['-O2'],
+            'sanitized': ['-O1', '-g', '-fsanitize=address,undefined',
+                          '-fno-sanitize-recover=all', '-fno-omit-frame-pointer']}
+ENVIRONMENT = {'ASAN_OPTIONS': 'detect_leaks=1', 'UBSAN_OPTIONS': 'halt_on_error=1'}
 
 
 def validate(record, *, surface_units=False):
