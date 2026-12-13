@@ -146,14 +146,22 @@ private def storeResident (t : Token) (root : String) (path : IndexedPath)
   emit t.toSite ["clear",value]
   return true
 
+/-- Read a saved coordinate in its physical slot. Place aliases keep this
+    slot under a private key even when an inner declaration shadows it. -/
+private def savedCoordinate (s : State) (site : Site) (slot : String) : Expr :=
+  if let some n := slot.toNat? then .literalAt site n
+  else
+    let fixed := "#" ++ slot
+    .name (site.forwarded (if s.bindings.contains fixed then fixed else slot))
+
 /-- Read the old value at the coordinates already evaluated for the write.
     Preserve field tokens and source sites, including the root's projections. -/
-private def selectedAt (indices : Array String) : Expr → Nat → Expr
-  | .field base f, n => .field (selectedAt indices base n) f
+private def selectedAt (s : State) (indices : Array String) : Expr → Nat → Expr
+  | .field base f, n => .field (selectedAt s indices base n) f
   | .index base site i, n =>
     let idx := if i matches .literal .. then i
-      else .name (i.site.token indices[n-1]!)
-    .index (selectedAt indices base (n-1)) site idx
+      else savedCoordinate s i.site indices[n-1]!
+    .index (selectedAt s indices base (n-1)) site idx
   | e, _ => e
 
 private def captureIndices (steps : Array IndexedStep) (later : Option Expr) : Compile (Array String) := do
@@ -178,7 +186,7 @@ private def withFieldWriter (t : Token) (source : Expr)
     let root ← resolvePlace t path.base
     let root ← writablePlace (t.toSite.token (".".intercalate (root.root :: root.fields)))
     let indices ← captureIndices path.steps none
-    let input := selectedAt indices selected indices.size
+    let input := selectedAt (← get) indices selected indices.size
     if path.steps[0]?.any (·.kind == "view") then
       if let .window _ site first width := source then
         let window := Expr.window input site first width
@@ -191,7 +199,7 @@ private def withFieldWriter (t : Token) (source : Expr)
       | .window _ site from_ width => do
         let width := windowCount input "" width true
         let (first,n,_) ← Observe.group (windowBounds evaluator.coordinateInput from_ width true {} 1)
-        let coord := fun s => s.toNat?.elim (Expr.name (site.token s)) (Expr.literalAt site)
+        let coord := savedCoordinate (← get) site
         let window := Expr.window input site (coord first) (coord n)
         evaluator.withPackedView window false fun _ _ => pure ()
         pure (window,first,n)
@@ -233,9 +241,10 @@ private def storeIndexed (t : Token) (lhs : Expr) (path : IndexedPath) (op : Opt
     let indices ← captureIndices steps rhs?
     let value ← freshSlot target
     if let some rhs := rhs? then
+      let st ← get
       let expr := match op with
         | none => rhs
-        | some o => .binary o (selectedAt indices lhs indices.size) rhs
+        | some o => .binary o (selectedAt st indices lhs indices.size) rhs
       expressionTo value expr
     else supply value
     return (indices,value)
@@ -300,13 +309,12 @@ def store (supply : String → Compile Unit) : Compile Unit := do
           pure (Expr.name (opening.toSite.token value))
       let mut expr := rhs
       if let some o := op then
-        let position := idx.toNat?.elim (.name (index.site.token idx)) (Expr.literalAt index.site)
+        let saved := savedCoordinate (← get)
+        let position := saved index.site idx
         let old := cell.elim (.index src site position) fun p =>
           let base := match endian with
             | none => Expr.field src p.tag
-            | some code =>
-              let selector := code.toNat?.elim (.name (p.tag.toSite.token code)) (Expr.literalAt p.tag.toSite)
-              .call p.tag.methodSuffix #[src,selector]
+            | some code => .call p.tag.methodSuffix #[src,saved p.tag.toSite code]
           Expr.index base site position.atByte
         expr := .binary o old rhs
       let v ← precision.elim (evaluator.wordInput expr) (floatPayload expr)

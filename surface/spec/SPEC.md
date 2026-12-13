@@ -1236,7 +1236,9 @@ to the field of the resulting place, including when the place holds a loan.
 Items separated by commas are introduced in order. A path starts at a typed
 root and follows fields and subscripts. A local binding evaluates each
 subscript expression once, from left to right, and captures the selected
-position. With `type LE16 = bytes<u16le>`, `place x = row.LE16[i + 1]`
+position. A compound update such as `low += 1` reads and writes that
+position even inside a fragment or a scope that reuses the index name.
+With `type LE16 = bytes<u16le>`, `place x = row.LE16[i + 1]`
 selects cell `i + 1`. `place y = row.u16le[@2 * i + 1]` selects the
 word at byte offset `2 * i + 1`. A procedure header takes an integer
 literal or a named word for each subscript. After `place pending = storage[0].mail[slot].preparing`,

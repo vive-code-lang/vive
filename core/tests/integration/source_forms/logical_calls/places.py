@@ -431,6 +431,22 @@ pub fn caller mode -> present found used
         assert observe(fn, 2) == (1, 40, 2)
         self.check_framed()
 
+    def test_captured_index_survives_inner_names(self):
+        fn = self.export("""fragment Count(place row)
+  row += 1
+pub fn caller(i:word) -> lo hi original:word
+  rows:word[2] := [10,20]
+  place entry = rows[i]
+  scope
+    i := 1
+    entry += 1
+    expand Count(entry)
+  return rows[0], rows[1], i
+""", [WORD])
+        assert observe(fn, 0) == (12, 20, 0)
+        assert observe(fn, 1) == (10, 22, 1)
+        self.check_framed("sourceProgram")
+
     def test_quoted_index_and_field_in_place_groups(self):
         fn = self.export("""record Cell view:word derive copy forget
 fn bump(edit left right:word)
