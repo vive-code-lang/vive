@@ -304,6 +304,12 @@ If the declaration returns values on refusal, check `reply.refused` before
 reading them. Faults and input rejection clear both flags. Supply a matching
 type for a product nested in the result just as for a by-value argument.
 
+For a [snapshot field](../core/tools/native.md#borrow-a-result-on-either-exit-from-c),
+register the whole carrier, for example `types={"vv_snapshot_Missing": Missing}`.
+Match the header’s `value` field and trailing `uint8_t ready`. On refusal,
+pass `C.byref(reply.out_reason)` to a consumer. A take can clear `ready`.
+Only a ready snapshot has a readable value.
+
 To borrow a slice or window, add
 [`packet` and its `BE16` alias](../surface/spec/examples/observations.vive)
 to `packet/reader.vive`. Add `packet = "vive_packet"` under `[exports]`.
