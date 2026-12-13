@@ -1,16 +1,41 @@
 # Checked standard byte operations
 
-[std.bytes](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/std/README.md) fills and reverses editable byte
-windows. A standalone `import std.bytes as b;` selects the bundled
-module and the Core provider for its comparison operations. See the
-[module guide](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/std/README.md#choose-a-module-and-provider)
-when using a project copy.
+[std.bytes](../../../../core/std/bytes.vive) fills a checked range and
+reverses a mutable view. The [client](client.vive) returns the length
+of the selected view. A byte outside 0 through 255 or an invalid
+window refuses without changing the buffer.
+
+<!-- vive:run -->
+```sh
+./vive run surface/tests/stdlib/bytes/client.vive --entry window_reverse --inputs hex:0102030405 1 4
+```
+
+```json
+{"status":"ok","result":3,"mutableBytes":[[1,4,3,2,5]]}
+```
+
+## Replay the cases
+
+```sh
+python3 surface/tests/stdlib/bytes/runtime.py /tmp/vive-bytes
+```
+
+Choose a fresh output directory. The [runner](runtime.py) checks
+[16 frozen cases](CASES.json) through the source and a relocated
+bundle. Reference reports the resulting bytes. Native C at `-O0`
+and `-O3` also checks the surrounding canaries and output slots.
+The observations go in `report.json`.
+
+## Earlier implementation
+
+The [original client, commands and receipts](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/stdlib/bytes/README.md)
+used the draft interface. The results below apply to that revision.
 
 The original fill and reverse tests used a local copy of the module
 before it declared comparison procedures. That copy needed no provider.
 
 The [contract](CONTRACT.md), [sixteen manual histories](CASES.json) and
-[client](client.vive) were frozen at `9461883d0` before the library implementation.
+[client](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/stdlib/bytes/client.vive) were frozen at `9461883d0` before the library implementation.
 They cover empty/singleton/odd/even/duplicate inputs, byte extremes, selected
 windows, malformed endpoints and invalid fill values. Both functions return the
 selected length. No bytes outside a valid window change; traps publish no result.
@@ -38,10 +63,7 @@ No speed, package-manager, native-refinement or whole-agent token claim follows.
 [Retained Linux evidence](EVIDENCE.md) and the independent Darwin relocated-project
 guide preserve exact sources, original failures and distinct neighboring modules.
 
-```sh
-python3 surface/tests/stdlib/bytes/runtime.py /tmp/vive-stdlib-bytes \
-  --head "$(git rev-parse HEAD)"
-```
+
 
 Use an unused output path and stable HEAD/compiler/tools. Core source, ABI,
 operations, runtime and reviewed lock are unchanged; this module composes the

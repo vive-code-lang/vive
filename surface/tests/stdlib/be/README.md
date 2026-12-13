@@ -1,44 +1,62 @@
 # Big-endian integer fields
 
-[std.be](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/std/be.vive) reads and writes an unsigned word in one through
-eight bytes. Vendor the import-free module at `std/be.vive` under the entry
-directory. A call reads or writes the leading field, so a caller can select an
-offset by lending an existing checked half-open window. Reads accept leading
-zeros. Writes pad with zeros and refuse a value that needs more bytes.
+[std.be](../../../../core/std/be.vive) shares `Width` and `WriteError`
+with [std.le](../le/README.md). To read a field at an offset,
+pass a byte subview and a checked width of 1 through 8.
 
-```vive
-module wire;
-import std.be as be;
-pub field(view input:Bytes)->Result[be.Word,be.Error] {
-    return be.read(input,be.Width(3));
-}
+The [test client](client.vive) selects the big-endian entries of a
+[shared observer](../wire.vive). A successful read reports zero and the
+field value. A successful write reports zero and the width. For a
+short view the client reports `1, 0`. A value that cannot fit
+reports `1, 1`. Both failures leave the bytes unchanged.
+
+<!-- vive:run -->
+```sh
+./vive run surface/tests/stdlib/be/client.vive --entry window_read --inputs hex:aa012345ff 1 4 3
 ```
 
-A short view returns `Err(0)`. A write to a sufficiently long view that cannot
-represent its value returns `Err(1)`. Both preserve all bytes. Supplying width
-zero or nine, or forming an invalid window, traps before the call and preserves
-the caller’s result sentinel. The [contract and field inputs](CONTRACT.md) were
-frozen at `cb4a7e567`. On Darwin, both ordinary Source call modes passed 106
-Reference and 212 native O0/O3 observations. The inputs include every width,
-wide words with high bits set, noncanonical padding, short prefixes and invalid
-windows.
+```json
+{"status":"ok","result":[0,74565]}
+```
 
-With the Core tools built, run the field and FORM cases against the current
-compiler and library checkout. The command vendors the selected sources in a
-temporary directory and removes its native products on exit.
+The [AIFF header reader](aiff.vive) uses fixed-width byte accesses.
+It accepts AIFF and AIFC headers and returns the payload length from
+the header. It does not check that the payload is present.
+
+<!-- vive:run -->
+```sh
+./vive run surface/tests/stdlib/be/aiff.vive --entry parse --inputs hex:464f524d0000000441494646
+```
+
+```json
+{"status":"ok","result":{"tag":"Header","payload":[0,0]}}
+```
+
+## Replay the cases
 
 ```sh
-python3 surface/tests/stdlib/be/check.py
+python3 surface/tests/stdlib/be/check.py /tmp/vive-be
 ```
 
-The same command passed on Linux x86-64 with a fresh Lean 4.19 Core build.
+The [runner](check.py) exercises 53 [field cases](cases.json) and
+11 [FORM headers](FORM.json) through the source and a relocated bundle.
+It checks Reference results, native output slots and the entire backing
+buffer with canaries at `-O0` and `-O3`. Choose a fresh output
+directory. The observations go in `report.json`.
+
+## Earlier implementation
+
+The [original client, commands and receipts](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/stdlib/be/README.md)
+used the draft interface. The results below apply to that revision.
+
+The draft replay passed on Linux x86-64 with a fresh Lean 4.19 Core build.
 Clang 18.1.3 and GCC 13.3 each produced 256 passing native observations from
 the same 64 field and FORM inputs, both Source call modes, and O0/O3. Each run
 also repeated the 128 Reference observations. [Linux build and compiler-specific receipts](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/be-linux-native-replay-20261113.tar.gz)
 
 ## DefraDB storage
 
-The [storage client](keys.vive) owns key markers, short encodings and width
+The [storage client](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/stdlib/be/keys.vive) owns key markers, short encodings and width
 selection. It gives each long payload to `std.be`. Its writer propagates a
 recoverable field error. Its Rust caller lends the original initialized Vec
 suffix and checks the selected complete-width outcome. The starting standalone
@@ -58,7 +76,7 @@ python3 surface/tests/algorithms/storage-uvarint/host.py /path/to/defradb.rs inl
 
 ## FFmpeg AIFF
 
-The [FORM policy](aiff.vive) reads the magic, declared size and kind as big-endian
+The [FORM policy](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/stdlib/be/aiff.vive) reads the magic, declared size and kind as big-endian
 32-bit fields. It accepts AIFF and AIFF-C, requires a declared size of at least
 four, and reports how many declared bytes follow the kind. Eleven independent
 headers passed in both call modes via Reference and Clang O0/O3.

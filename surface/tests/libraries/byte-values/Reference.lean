@@ -1,17 +1,28 @@
-import Vive.Compiler.Load
+import Vive.Compiler.CommandSource
 import Vive.Core.Run
 import Lean
 
 open Vive.Core Lean
 
 def main (args : List String) : IO UInt32 := do
-  let [source, entry, cases] := args
-    | IO.eprintln "expected source, entry, JSON inputs"; return 2
-  let program ← Vive.Compiler.load source
+  let (source, entry?, cases) ← match args with
+    | [source, entry, cases] => pure (source, some entry, cases)
+    | [source, cases] => pure (source, none, cases)
+    | _ => IO.eprintln "expected source, optional entry and JSON inputs"; return 2
+  let input ← Vive.Compiler.CommandSource.capture source
+  let program ← Vive.Compiler.checkFiles input.files
   let rows ← IO.ofExcept ((← IO.ofExcept (Json.parse (← IO.FS.readFile cases))).getArr?)
-  let prepared ← IO.ofExcept (prepareHostEntry program entry)
+  let mut cache : Std.HashMap String HostEntry := {}
   let mut observations : Array Json := #[]
   for row in rows do
+    let name ← entry?.elim (IO.ofExcept (row.getObjValAs? String "procedure")) pure
+    let prepared ← match cache[name]? with
+      | some entry => pure entry
+      | none => do
+        let symbol ← IO.ofExcept (input.resolve program name)
+        let entry ← IO.ofExcept (prepareHostEntry program symbol)
+        cache := cache.insert name entry
+        pure entry
     let id ← IO.ofExcept (row.getObjValAs? String "id")
     let octets ← IO.ofExcept (row.getObjValAs? (Array Nat) "bytes")
     let words ← IO.ofExcept (row.getObjValAs? (List Nat) "inputs")

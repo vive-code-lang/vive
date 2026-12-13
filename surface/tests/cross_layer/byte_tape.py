@@ -5,7 +5,8 @@ import json
 import os
 from pathlib import Path
 import subprocess
-import sys
+
+from surface.tests.cross_layer import view_clients
 
 ROOT = Path(__file__).resolve().parents[3]
 CORE = ROOT / "core"
@@ -39,10 +40,10 @@ def run(args, cwd=ROOT):
     return result.stdout
 
 
-def observe(library, entry, mode, *, report=None, save=None):
+def observe(library, entry, mode, *, report=None, save=None, symbol='vive_byte_tape'):
     byte, word = ctypes.c_uint8, ctypes.c_uint64
     byte_pointer = ctypes.POINTER(byte)
-    function = ctypes.CDLL(str(library)).vive_byte_tape
+    function = getattr(ctypes.CDLL(str(library)), symbol)
     function.restype = ctypes.c_bool
     function.argtypes = [byte_pointer, ctypes.c_size_t, *([word] * len(entry.cases[0].inputs)),
                          *([ctypes.POINTER(word)] * entry.outputs)]
@@ -71,37 +72,28 @@ def check(project, entries, work, *, lake, cc=None, report=None, save=None, tool
     """Use the frontend, Reference imports, native emitter and runtime from one Core checkout."""
     cc = cc or os.environ.get("CC", "clang")
     core = Path(tools_core).resolve() if tools_core is not None else CORE
-    tools = core / ".lake/build/bin"
-    frontend = tools / "surfaceCompiler"
-    run([frontend, "check", project])
-    for entry in entries:
-        for route in ("inline", "shared"):
-            out = work / route / entry.name
-            out.mkdir(parents=True)
-            program = out / "program.vive"
-            run([frontend, "emit-core-export", project, "--entry", entry.name,
-                 "--calls", route, "--output", program])
-            run([tools / "vive", "check", program])
-            tape = out / "inputs.json"
-            tape.write_text(json.dumps([dict(id=case.name, bytes=list(case.data), inputs=case.inputs,
-                                             mutable=entry.mutable) for case in entry.cases]))
-            rows = json.loads(run([lake, "env", "lean", "--run", REFERENCE, program, "surface_export", tape], core))
-            for case, actual in zip(entry.cases, rows, strict=True):
-                expected = case.reference()
-                if report is not None:
-                    report['reference'].append(dict(entry=entry.name, route=route, observed=actual,
-                                                    expected=expected))
-                    if save is not None:
-                        save()
-                if actual != expected:
-                    raise ValueError((entry.name, route, case.name, actual, expected))
-            unit = out / "export.c"
-            unit.write_text(run([tools / "nativeC", "export", program, "surface_export", "vive_byte_tape"]))
-            darwin = sys.platform == "darwin"
-            for opt in ("O0", "O3"):
-                library = out / (opt + (".dylib" if darwin else ".so"))
-                run([cc, "-std=c11", "-" + opt, "-fPIC", "-dynamiclib" if darwin else "-shared",
-                     "-I", core / "runtime", unit, "-o", library])
-                observe(library, entry, (route, opt), report=report, save=save)
-        count = len(entry.cases)
-        print(f"{entry.name}: {2 * count} Reference, {4 * count} native", flush=True)
+    work.mkdir(parents=True, exist_ok=True)
+    cases = [(entry, case) for entry in entries for case in entry.cases]
+    for route, program, names in view_clients.routes(project, [e.name for e in entries], work, core, run):
+        tape = work / (route + '.json')
+        tape.write_text(json.dumps([dict(id=case.name, bytes=list(case.data), inputs=case.inputs,
+                                         mutable=entry.mutable, procedure=names[entry.name])
+                                    for entry, case in cases]))
+        rows = json.loads(run(['env', f'VIVE_LIBRARY_ROOT={core.parent}', lake, 'env', 'lean', '--run',
+                               REFERENCE, program, tape], core))
+        for (entry, case), actual in zip(cases, rows, strict=True):
+            expected = case.reference()
+            if report is not None:
+                report['reference'].append(dict(entry=entry.name, route=route, observed=actual,
+                                                expected=expected))
+                if save is not None:
+                    save()
+            if actual != expected:
+                raise ValueError((entry.name, route, case.name, actual, expected))
+        for opt, library in view_clients.libraries(program, names, work/route, cc, core, run):
+            for entry in entries:
+                observe(library, entry, (route, opt), report=report, save=save, symbol='vive_' + entry.name)
+
+
+def main(projects):
+    view_clients.main(check, projects)

@@ -1,27 +1,19 @@
-// FORM header policy from the Vive FFmpeg AIFF port.
-module aiff_header;
-import std.be as be;
-pub domain Kind = 0..1;
-pub sum Form { Invalid, Header(Kind,be.Word) }
+# FORM header policy from the Vive FFmpeg AIFF port.
+pub domain Kind = 0..=1
+pub variant Form = Invalid | Header kind:Kind size:word derive copy forget
 
-pub parse(view input:Bytes)->Form {
-    if be.Word(input.len) < 12 { return Invalid(); }
-    match be.read(input,be.Width(4)) {
-        Err(fault) => { return Invalid(); }
-        Ok(magic) => { if magic != 0x464f524d { return Invalid(); } }
-    }
-    match be.read(input[4..8],be.Width(4)) {
-        Err(fault) => { return Invalid(); }
-        Ok(size) => {
-            if size < 4 { return Invalid(); }
-            match be.read(input[8..12],be.Width(4)) {
-                Err(fault) => { return Invalid(); }
-                Ok(tag) => {
-                    if tag == 0x41494646 { return Header(Kind(0),size-4); }
-                    if tag == 0x41494643 { return Header(Kind(1),size-4); }
-                    return Invalid();
-                }
-            }
-        }
-    }
-}
+pub fn parse(input:bytes):Form
+  if input.len < 12 return Invalid()
+  if input.u32be[@0] != 0x464f524d return Invalid()
+  size := word(input.u32be[@4])
+  if size < 4 return Invalid()
+  tag := input.u32be[@8]
+  if tag == 0x41494646 return Header(Kind(0), size - 4)
+  if tag == 0x41494643 return Header(Kind(1), size - 4)
+  return Invalid()
+
+pub fn observe(input:bytes) -> found:word kind:word size:word
+  form := parse(input)?
+  match form
+    Invalid => return 0, 0, 0
+    Header(format, payload) => return 1, word(format), payload

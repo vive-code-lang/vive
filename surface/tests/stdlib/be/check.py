@@ -1,15 +1,12 @@
-"""Check the vendored std.be module and its AIFF FORM consumer with their frozen answers."""
-import argparse
+"""Replay big-endian field operations and AIFF FORM headers against frozen answers."""
 import json
 from pathlib import Path
-import shutil
 import sys
-import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT))
-from surface.tests.cross_layer.byte_tape import Case, Entry, check
+from surface.tests.cross_layer.byte_tape import Case, Entry, main
 
 
 def field_entries():
@@ -42,23 +39,8 @@ def form_entry():
         data = bytes.fromhex(row["hex"])
         words = (1, *row["answer"]) if row["answer"] is not None else (0, 0, 0)
         cases.append(Case(row["id"], data, (), words, data))
-    return Entry("parse", False, 3, cases)
+    return Entry("observe", False, 3, cases)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--lake", default="lake")
-    parser.add_argument("--cc", help="native C compiler, defaults to CC or clang")
-    args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix="vive-std-be-") as directory:
-        root = Path(directory)
-        (root / "std").mkdir()
-        shutil.copyfile(ROOT / "surface/std/be.vive", root / "std/be.vive")
-        for name, entries in (("client", field_entries()), ("aiff", [form_entry()])):
-            project = root / (name + ".vive")
-            shutil.copyfile(HERE / project.name, project)
-            check(project, entries, root / name, lake=args.lake, cc=args.cc)
-
-
-if __name__ == "__main__":
-    main()
+if __name__ == '__main__':
+    main([(HERE/'client.vive', field_entries()), (HERE/'aiff.vive', [form_entry()])])

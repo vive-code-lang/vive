@@ -1,11 +1,36 @@
-# Little-endian fields, ordinary Vive
+# Little-endian integer fields
 
-`std.le` reads and writes leading fields of one through eight bytes. Its public
-Width, Word and Error domains remain distinct from std.be; callers convert
-explicitly when combining the modules. Pass a checked half-open window for an
-offset field. Short input/output is Err(0), a nonfitting value is Err(1), and
-short takes precedence. Both ordinary refusals leave the destination unchanged.
-Invalid widths or windows trap without publishing a result.
+[std.le](../../../../core/std/le.vive) shares its `Width` and
+`WriteError` with [std.be](../be/README.md). The
+[client](client.vive) and [observer](../wire.vive) retain the two
+scalar outputs of the frozen cases. An invalid width or subview
+refuses. A short view reports `1, 0` before checking whether the
+value fits. Overflow reports `1, 1`. Both leave the bytes unchanged.
+
+<!-- vive:run -->
+```sh
+./vive run surface/tests/stdlib/le/client.vive --entry window_write --inputs hex:ffffffff 1 4 2 4660
+```
+
+```json
+{"status":"ok","result":[0,2],"mutableBytes":[[255,52,18,255]]}
+```
+
+## Replay the cases
+
+```sh
+python3 surface/tests/stdlib/le/check.py /tmp/vive-le
+```
+
+The [runner](check.py) expands the [ten wire values and fifteen
+boundaries](CASES.json) into 55 cases. It checks the source and a
+relocated bundle in Reference and native C at `-O0` and `-O3`.
+Choose a fresh output directory. The observations go in `report.json`.
+
+## Earlier implementation
+
+The [original client, commands and receipts](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/stdlib/le/README.md)
+used the draft interface. The results below apply to that revision.
 
 The [contract and literal answers](CONTRACT.md) were frozen at `c4278b522` before
 the module implementation. Ten literal wire/value pairs expand into forty
@@ -42,15 +67,3 @@ python3 -O .research-cache/evidence/pattern-in-scope/stdlib-little-endian-linux-
   .research-cache/evidence/pattern-in-scope/stdlib-little-endian-linux-20261113
 ```
 
-```sh
-python3 surface/tests/stdlib/le/check.py /tmp/vive-stdlib-le \
-  --lake /path/to/lake --cc gcc
-```
-
-Use an unused output directory. The producer retains its generated products;
-retire native outputs after its process and downstream consumers finish.
-
-Both paired specifications were reviewed: these are ordinary library contracts
-under existing S-NUMERIC, S-ITER and S-MODULE-010 rules. No grammar, capability,
-Core operation, ABI, compatibility manifest or source-review lock changes.
-Application consumers, performance/size and whole-agent token gates stay separate.
