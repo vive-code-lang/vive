@@ -213,13 +213,12 @@ theorem operands_read (words : List String) : Reads (resolveOperands words) (·.
 
 /-- A source-selected field, tag or layout survives lexical resolution,
     including when its spelling is also bound as a shadowed local. -/
-theorem selector_kept (keep : Source.selector (words.headD "") i = true)
+theorem selector_kept (keep : (Source.operandRole words i != .place) = true)
     (run : resolveOperands words s = .ok args t) : args[i]? = words[i]? := by
   have h := operands_read words s
   rw [run] at h
   rw [h.1]
   simp only [Names.operands, List.getElem?_map, List.getElem?_zipIdx]
-  simp at keep
   cases words[i]? <;> simp [keep]
 
 theorem ref_field_read (dst src field : String) :

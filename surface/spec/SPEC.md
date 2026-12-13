@@ -1062,6 +1062,11 @@ An assignment `x = expr` requires a place in scope. A named output is already in
 
 `x := expr` binds a local in the current block. Its initializer sees the enclosing names. In a nested block, `x := tick(edit x)?` edits the outer `x` before binding the returned value to the inner `x`. To use one place across branches, declare `let x:T` in the enclosing block and assign `x` on each path that reaches a read. A fresh destination introduced by a physical call, primitive or packed read stays in its lexical block.
 
+In a frame operation, a local can shadow another place. Tags, field
+selectors, branch labels and tabulation layouts keep their written
+names. In `match(c, Done, n, ->, selected, |, Missing, ->, absent)`,
+only `c` and `n` name places, even if the block binds `Done` or `selected`.
+
 A tuple assignment evaluates its right-hand sides before publishing its destinations. Chained assignment, such as `left = right = step(x)?`, evaluates its expression once. On success it copies the same value to each place from right to left. The rightmost destination supplies the type for the expression. On refusal the chain performs no writes. Edits the callee made to explicit arguments remain visible. A bound fallible call such as `first, second = pair(x)?` publishes a declared error output into the corresponding caller destination before propagating refusal. `return` and `fail` select the physical continuation. On a value return the named outputs receive the supplied values. A fallible assignment may use `or return value` to recover locally.
 
 A comma-separated assignment can mix local names and nested record fields.

@@ -107,8 +107,11 @@ private def renameOperands (place label : String → String) : Source.Instructio
     let targets := Source.Targets.indices words
     .text <| words.zipIdx.map fun (w,i) =>
       if i == 0 then label w
-      else if op == "return" || targets.contains i || Source.selector op i then w
-      else label (place w)
+      else if op == "return" || targets.contains i then w
+      else match Source.operandRole words i with
+        | .selector => w
+        | .label => label w
+        | .place => label (place w)
 
 /-- In an unlabeled logical body only the local slot spellings and the
     generated jump labels are private. Keep declarations in order and let

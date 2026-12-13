@@ -155,9 +155,8 @@ def resolveArgument := mapArgument resolve
 
 def resolveOperands (words : List String) : Compile (List String) :=
   let targets := Source.Targets.indices words
-  let op := words.headD ""
   words.zipIdx.mapM fun (w, i) =>
-    if i == 0 || targets.contains i || Source.selector op i then pure w else resolveArgument w
+    if i == 0 || targets.contains i || Source.operandRole words i != .place then pure w else resolveArgument w
 
 def State.operand (st : State) :=
   readOperand st.calls st.cursor fun root => st.types.contains root || st.bindings.contains root

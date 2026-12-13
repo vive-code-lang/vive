@@ -4,15 +4,34 @@ import Vive.Source.LayoutQuery
 
 namespace Vive.Source
 
-/-- Field and tag names, layouts and boolean literals retain their
-    written spelling when a local binding shadows that name. Positions include the opcode at index zero. -/
-def selector (op : String) (index : Nat) : Bool :=
-  match op with
-  | "borrow.place" | "read.place" => index ≥ 3
-  | "view.project" => index ≥ 4
-  | "field" | "ref.field" | "slots.exchange_field" | "bytes.write" => index == 3
-  | "bytes.read" | "slice.read" => index == 4
-  | "inject" | "case" | "bool-set" => index == 2
-  | _ => LayoutQuery.typeOperand op index
+inductive OperandRole where
+  | place | selector | label
+  deriving DecidableEq, BEq
+
+/-- A match alternates case tags, payload destinations and branch
+    labels. Only the payload names refer to places in the current scope. -/
+private def armRole (words : List String) (i : Nat) : OperandRole := Id.run do
+  let before := words[i-1]?
+  if before == some "->" || (words.head? == some "case" && words[i-2]? == some "->") then return .label
+  if i == 2 || before == some "|" then return .selector
+  if words.head? == some "match" && words[1]? == some "call" then
+    if before == some "else" then return .label
+    if i == 1 || before == some "with" || words[i]? == some "with" || words[i]? == some "else" then return .selector
+  return .place
+
+/-- Positions include the opcode at zero. Targets are resolved separately. -/
+def operandRole (words : List String) (index : Nat) : OperandRole :=
+  let op := words.headD ""
+  if op == "match" || op == "case" then armRole words index
+  else
+    let fixed : Bool := match op with
+      | "borrow.place" | "read.place" => index ≥ 3
+      | "view.project" => index ≥ 4
+      | "field" | "ref.field" | "slots.exchange_field" | "bytes.write" => index == 3
+      | "bytes.read" | "slice.read" => index == 4
+      | "inject" | "bool-set" => index == 2
+      | "tabulate" | "stage" => true
+      | _ => LayoutQuery.typeOperand op index
+    if fixed then .selector else .place
 
 end Vive.Source

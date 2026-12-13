@@ -308,7 +308,7 @@ def failure : Read String := do (← get).scope.rescue.route
 private def captureModes (op : String) (args : List String) : Read Unit := do
   let callees := Source.Targets.indices (op :: args)
   for (arg, i) in args.zipIdx do
-    unless callees.contains (i+1) || Source.selector op (i+1) do mention arg
+    unless callees.contains (i+1) || Source.operandRole (op :: args) (i+1) != .place do mention arg
   match op, args with
   | "move", x :: _ | "drop", x :: _ | "clear", x :: _ => request x .take
   | "pack", _ :: fields | "inject", _ :: _ :: fields =>

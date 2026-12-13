@@ -354,6 +354,23 @@ pub fn caller(n) -> value bound result
             bad.write_text('import "window.vive" (Window, Span, lend)\n' + program + "\n")
             self.assert_rejected([VIVE, "check", bad], diagnostic)
 
+    def test_match_tags_and_labels_ignore_local_shadows(self):
+        fn = self.export("""variant Choice = Done n:word | Missing
+pub fn caller(x:word) -> a b c:word
+  if x != 0
+    Done := x
+    selected := x +% 1
+    choice := Choice.Done(x)
+    let n:word
+    match(choice, Done, n, ->, selected, |, Missing, ->, absent)
+    selected:
+    return n, Done, selected
+    absent:
+    return 0, Done, selected
+  return 0, 0, 0
+""", [WORD])
+        assert observe(fn, 7) == (7, 7, 8)
+
     def test_opened_members(self):
         source = """places: word
 codes Light

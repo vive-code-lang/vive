@@ -154,7 +154,7 @@ def arguments (ctx : Context) (env : Names) (op : String) (args : List String) :
   let callees := Source.Targets.indices (op :: args)
   args.zipIdx.map fun (n, i) =>
     if callees.contains (i+1) then resolveTarget ctx n
-    else if Source.selector op (i+1) then n
+    else if Source.operandRole (op :: args) (i+1) != .place then n
     else env.argument n
 
 def Operation.invokes (op : Operation) := !(op.policy matches .primitive)

@@ -56,10 +56,9 @@ def Names.argument (n : Names) (word : String) : String :=
     | _ => n.place word
 
 def Names.operands (env : Names) (words : List String) :=
-  let op := words.headD ""
   let targets := Source.Targets.indices words
   words.zipIdx.map fun (w, i) =>
-    if i == 0 || targets.contains i || Source.selector op i then w else env.argument w
+    if i == 0 || targets.contains i || Source.operandRole words i != .place then w else env.argument w
 
 structure Requests where
   outer : Std.HashSet String := {}
