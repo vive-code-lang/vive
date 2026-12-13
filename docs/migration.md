@@ -50,6 +50,10 @@ migration adds a tuple field for the indexed reads. In the example's
 initializer, `Weights::{key}` still uses `Tags_val` in the first row,
 while `key_indexed[0]` reads `Tags.val[0]`.
 
+Migration writes `0x` in code assignments and unsigned column
+literals, including defaults. In this example, `table=0X1` becomes
+`table=0x1`. The quoted bytes `"0X3"` remain intact.
+
 An indented code family now ends at the next declaration or at the
 end of the file. Migration removes a trailing `=` or a closing
 `end` and indents the rows. The

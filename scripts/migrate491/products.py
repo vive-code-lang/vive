@@ -1,14 +1,15 @@
 """Preserve draft data names, field permissions and C product layouts."""
-from itertools import groupby
+from itertools import groupby, pairwise
+import re
 
 
 def literal_table(row, k):
     return row[k].text == "table" and all(t.text != "static" for t in row[:k])
 
 
-def declarations(tokens):
+def declarations(src):
     """Visit declaration scopes, skipping bodies such as interface members."""
-    rows = [list(row) for _, row in groupby(tokens, key=lambda t: t.line)]
+    rows = [list(row) for _, row in groupby(src.tokens, key=lambda t: t.line)]
     i = 0
     while i < len(rows):
         row = rows[i]
@@ -28,11 +29,15 @@ def declarations(tokens):
         if kind in {"family", "]"} or (k + 1 < len(row) and row[k + 1].text == ":"):
             continue
         first = i
-        if literal_table(row, k):
-            # Draft literal rows could begin at the left margin.
-            while i < len(rows) and rows[i][0].text != "end":
+        explicit, _ = src.code_blocks.get(row[0].line, (False, False))
+        if literal_table(row, k) or explicit:
+            # Unindented data may contain names such as table or import.
+            while i < len(rows):
+                cells = rows[i]
                 i += 1
-            i += 1
+                if (len(cells) == 1 and cells[0].text == "end"
+                        and (not explicit or cells[0].column == row[0].column)):
+                    break
         else:
             while i < len(rows) and rows[i][0].column > row[0].column:
                 i += 1
@@ -80,10 +85,17 @@ def rewrite(src):
             for left, right in zip(row[1:], row[2:]):
                 src.replace(left.end, right.start, ", ")
             src.replace(row[-1].end, row[-1].end, ")")
-    for row, k, body in declarations(src.tokens):
+    for row, k, body in declarations(src):
         head, kind = row[0], row[k]
-        if literal_table(row, k):
+        table = literal_table(row, k)
+        if table:
             indent_rows(src, head, body)
+        if kind.text == "codes" or (table and body[0][0].text == "columns"):
+            # Draft Surface lexing split 0Xf into 0 and Xf.
+            for cells in [row, *body]:
+                for zero, suffix in pairwise(cells):
+                    if zero.text == "0" and zero.end == suffix.start and re.fullmatch(r"X[0-9a-fA-F]*", suffix.text):
+                        src.replace(suffix.start, suffix.start + 1, "x")
         if kind.text == "layouts":
             _, name, *pairs = src.text[head.start:row[-1].end].split()
             indent = " " * (head.column + 1)

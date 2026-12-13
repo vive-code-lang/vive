@@ -82,7 +82,7 @@ def _local(src, lines, directives, local):
     """Keep short type names as file-local aliases so fields and binders are unchanged."""
     if not local:
         return
-    decls = {row[k+1].text: (row[k].text, row[k+1:]) for row, k, _ in products.declarations(src.tokens)}
+    decls = {row[k+1].text: (row[k].text, row[k+1:]) for row, k, _ in products.declarations(src)}
     aliases = []
     for name, (kind, target) in list(local.items()):
         if kind != "types":

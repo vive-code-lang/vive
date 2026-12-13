@@ -1,17 +1,20 @@
 table Points
   columns size_in:u16
-  500
+  0X1f4
 end
-codes Tags columns val:u8 txt:bytes hi_val:bytes
-  A 3 "cat" "ABC"
+codes Tags columns val:u8=0X3 txt:bytes hi_val:bytes
+  A "0X3" "ABC"
 codes Tags_hi columns val:bytes
   A "12345"
-codes IndexNames = Tags_txt
-codes Weights = Tags_val=1 Points_size_in=2
+codes IndexNames
+Tags_txt
+table=0X1
+end
+codes Weights = Tags_val=0X1 Points_size_in=2
 static table Fields
   Tags_val
   Points_size_in
-private fn shadow(Tags_val:bytes):word => Tags_val[0]
+private fn shadow(Tags_val:bytes):word => Tags_val[1]
 fragment Read dst items=Tags_val
   dst = items[0]
 fn main():word
@@ -31,5 +34,5 @@ fn main():word
   static for key in Fields
     size += Weights::{key}
   amounts:word[2] := [static for (key, weight) in Weights => weight * key[0] + Weights::{key}]
-  size += amounts[0] + amounts[1]
-  return size + cost + shadow("X")?
+  size += amounts[0] + amounts[IndexNames::table]
+  return size + cost + shadow(Tags.txt[0])?
