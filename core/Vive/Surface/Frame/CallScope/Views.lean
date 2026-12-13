@@ -311,14 +311,20 @@ def InputViews.cut? (views : InputViews) (formal : Option String) (arg : Expr) :
   guard (ty.referent matches .buf _)
   return fullWindow src
 
-structure ViewReads where
+structure InputReads where
   first : Std.HashMap String Source.Formal := {}
   windows : Array (Nat × String × String) := #[]
 
+/-- Two reads may need distinct slots while the scalar type is still
+    abstract. Editing and consuming arguments keep their original places. -/
+def InputReads.repeated (reads : InputReads) (c : Callable) (f : Source.Formal) (src : String) : Bool :=
+  let input := fun x => c.mode x matches .read | .value
+  (reads.first[src]?).any input && input f
+
 /-- Reopen whole typed descriptors only at repeated shared positions.
     Resolve aliases and the caller's element type only on a repeat. -/
-def ViewReads.add (reads : ViewReads) (s : Callables) (c : Callable) (f : Source.Formal)
-    (types : Std.HashMap String String) (src : String) (pos : Nat) : ViewReads := Id.run do
+def InputReads.add (reads : InputReads) (s : Callables) (c : Callable) (f : Source.Formal)
+    (types : Std.HashMap String String) (src : String) (pos : Nat) : InputReads := Id.run do
   let formal := f.type.getD "word"
   if formal == "word" || formal == "bytes" then return reads
   let some prior := reads.first[src]? | return {reads with first := reads.first.insert src f}

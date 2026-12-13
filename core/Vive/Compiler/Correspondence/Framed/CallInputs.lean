@@ -235,7 +235,7 @@ private def Input.consumed (arg : Input) (hint : Option String) : Read String :=
   let ty ← hint.elim (arg.typeHint) pure
   arg.readAs (some (← temporary ty))
 
-private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : Source.Formal)
+private def argument (begin_ : String) (views : Surface.Frame.Callables.InputReads) (scope : PlaceScope) (c : Callable) (f : Source.Formal)
     (arg : Input) (hint : Option String) (later worker : Bool) (changes : Thunk (Core.Result InputEdits)) (i : Nat) :
     Read (NamedInput × Option Surface.Frame.ScalarRead) := do
   let finish (name : String) (read_ : Option InputRead) (held : Option Surface.Frame.ScalarRead) := do
@@ -270,7 +270,8 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
       pure ((← liftM changes.get).changesAfter i value)
     else pure false
   let retained := worker && aggregate && scope.types.contains value && !actual.any ((← read).calls.canForget scope.shapes)
-  if copy || capture || retained then
+  let repeated := generic && views.repeated c f value && actual.any (← read).isScalar
+  if copy || capture || retained || repeated then
     let start := (← get).program.commands.size
     let dst ← temporary (if copy then "word" else actual.getD "")
     effect arg.term.site (if copy then "set" else "dup") [dst, value]
@@ -278,7 +279,8 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
   let held ← hold arg.term value later
   finish held.saved trace (some held)
 
-private def parameter (scope : PlaceScope) (c : Callable) (f : Source.Formal) (arg : Input) (hint : Option String) (later worker : Bool)
+private def parameter (views : Surface.Frame.Callables.InputReads) (scope : PlaceScope)
+    (c : Callable) (f : Source.Formal) (arg : Input) (hint : Option String) (later worker : Bool)
     (changes : Thunk (Core.Result InputEdits)) (i : Nat) (saved : Windows.Saved) : Read (NamedInput × Windows.Saved) := do
   let first ← checkpoint arg.term.site
   let selected := arg.window?.bind (fun w => Surface.Frame.Callables.selectedWindow? w.parent)
@@ -324,7 +326,7 @@ private def parameter (scope : PlaceScope) (c : Callable) (f : Source.Formal) (a
     let ty := (← read).calls.storageType? (f.type.getD "")
     if ty.any (fun t => t.isWindow || (t matches .slice _)) then
       if let some src ← read_ then return ← issued src.name {indices := src.indices} next
-  let (v,seen) ← argument first scope c f arg hint later worker changes i
+  let (v,seen) ← argument first views scope c f arg hint later worker changes i
   return (v,{next with reads := seen.elim next.reads next.reads.push})
 
 abbrev Bindings := List (String × String)
@@ -523,7 +525,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let mut pending := args.countP edits
     let mut held : Windows.Saved := cuts?.getD {}
     let mut actual := #[]
-    let mut views : Surface.Frame.Callables.ViewReads := {}
+    let mut views : Surface.Frame.Callables.InputReads := {}
     let mut residents := #[]
     let outer := (← get).scope.rescue.closing
     let mut owners := #[]
@@ -548,7 +550,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           continue
       let hint := c.signature.inputHint f <|> hints[f.name]?
       let later := pending > 0 || (cuts?.isSome && arg.window?.isSome)
-      let (v, next) ← parameter scope c.signature f arg hint later cuts?.isSome changes actual.size held
+      let (v, next) ← parameter views scope c.signature f arg hint later cuts?.isSome changes actual.size held
       let saved := !ctx.calls.parameters.isEmpty && v.read?.any (fun r => r.access.isNone && r.place != v.actual)
       let retained := saved || (f.byValue && !scope.types.contains v.actual && (← get).types.contains v.actual)
       if retained || (c.signature.mode f == .take && Surface.Frame.computedInput arg.term) then

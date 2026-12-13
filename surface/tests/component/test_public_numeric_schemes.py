@@ -87,7 +87,7 @@ class PublicIntegers(unittest.TestCase):
             (folder / 'lane.vive').write_text('module lane\npub fn add<T:integer>(x y:T):T => x\n')
             path = folder / 'client.vive'
             path.write_text('import lane as other\n'
-                'fn twice<T:integer>(x:T):T => T(lane.add(word(other.add(x, T.min)?), word(x), 8))\n'
+                'fn twice<T:integer>(x:T):T => T(lane.add(word(other.add(x, x)?), word(x), 8))\n'
                 'pub fn run(x:word):word => twice(x)?\n')
             self.assertEqual(run(path, 'run', [255]), {'status': 'ok', 'result': 254})
 

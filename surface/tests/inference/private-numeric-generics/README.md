@@ -30,6 +30,20 @@ read-only input from the result.
 You get 1. Pass 3 and the increment exceeds `Count.max`. The call
 returns `err` and leaves the caller's input unchanged.
 
+## Read one argument more than once
+
+In [`triple`](repeated-read.vive), `sum(x, x, x)?` supplies the same
+integer to three read-only inputs. This works while its type is still
+a parameter and through a transparent type alias. In `increment(x, x)?`,
+the second parameter uses `val`, so incrementing it leaves the first
+argument unchanged. Editing two arguments requires distinct places.
+
+```sh
+./vive run surface/tests/inference/private-numeric-generics/repeated-read.vive --entry times_three --inputs '[3]'
+```
+
+You get 9. Passing 4 returns `err` because 12 exceeds `Count.max`.
+
 ## Replay the cases
 
 ```sh

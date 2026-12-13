@@ -38,14 +38,22 @@ class PrivateIntegers(unittest.TestCase):
                         result = {"status": "ok", "result": words[0]} if words else {"status": "trap"}
                         self.assertEqual(request("run", path=path, entry=name, inputs=inputs)["observation"], result)
 
-    def test_generic_value_parameter_can_change_its_private_copy(self):
-        path = GENERIC / "private-copy.vive"
+    def check_calls(self, path, rows):
         with tempfile.TemporaryDirectory() as directory:
-            lib = workers(Path(directory), path, {"delta"})
-            for n, value in ((2, 1), (3, None)):
-                result = {"status": "err" if value is None else "ok", "result": value}
-                self.assertEqual(request("run", path=path, entry="delta", inputs=[n])["observation"], result)
-                check_exports(self, lib, "delta", [n], [] if value is None else [value])
+            lib = workers(Path(directory), path, {entry for entry, _, _ in rows})
+            for entry, n, value in rows:
+                with self.subTest(entry=entry, n=n):
+                    result = {"status": "err" if value is None else "ok", "result": value}
+                    self.assertEqual(request("run", path=path, entry=entry, inputs=[n])["observation"], result)
+                    check_exports(self, lib, entry, [n], [] if value is None else [value])
+
+    def test_generic_value_parameter_can_change_its_private_copy(self):
+        self.check_calls(GENERIC / "private-copy.vive", [("delta", 2, 1), ("delta", 3, None)])
+
+    def test_repeated_scalar_reads_in_an_open_function(self):
+        self.check_calls(GENERIC / "repeated-read.vive", [
+            ("times_three", 3, 9), ("times_three", 4, None), ("difference", 8, 1), ("difference", 9, None),
+        ])
 
     def test_specializations_and_concrete_controls(self):
         for folder in (GENERIC, GENERIC / "arithmetic", GENERIC / "auxiliary", MATCH):

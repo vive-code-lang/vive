@@ -280,7 +280,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
   let mut names : Std.HashMap String String := {}
   let mut windows : Extents := {}
   let mut grants : Extents := {}
-  let mut views : Callables.ViewReads := {}
+  let mut views : Callables.InputReads := {}
   let mut saved := captures?.getD {}
   let last ← lastInputEdit args id
   -- A later worker can edit a cut. Capture it once for the whole group.
@@ -363,6 +363,9 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     if captures?.isSome && before.any (·.contains v) then
       let s ← get
       snap? := (← placeType v).filter (!s.calls.canForget s.shapes ·)
+    if !prior.calls.parameters.isEmpty && mode.isEmpty && views.repeated callee f v then
+      if let some ty ← placeType v then
+        if prior.calls.abstractInput ty && prior.isScalar ty then snap? := some ty
     if snap?.isNone && mode.isEmpty && i < last && (f.byValue || !(← get).calls.parameters.isEmpty) then
       if let some ty ← placeType v then
         if (f.byValue && !(← get).isScalar ty) || (← get).calls.abstractInput ty then
