@@ -6,6 +6,7 @@ namespace Vive.FrameCalls
 structure Slot where
   name : String
   brand : Option (String × Nat) := none
+  deriving DecidableEq
 
 structure Proc where
   name : String

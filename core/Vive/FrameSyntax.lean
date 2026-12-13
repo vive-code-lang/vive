@@ -108,14 +108,18 @@ def hidden (frames : List Frame) (caller : FrameCalls.Proc) (s : FrameCalls.Slot
 @[inline] def visible (frames : List Frame) (caller : FrameCalls.Proc) (s : FrameCalls.Slot) : String :=
   if (hidden frames caller s).isSome then "" else s.name
 
+/-- Every member has a distinct ordinal. In declaration order each
+    match removes the first remaining slot. -/
+def Frame.present (f : Frame) (caller : FrameCalls.Proc) :=
+  let members := caller.slots.filter fun s => s.brand.any (·.1 == f.name)
+  (members.foldl List.erase f.slots).isEmpty
+
 /-- Validate the brand of the complete cut before rendering a selected state. -/
 @[inline] def exitPart (frames : List Frame) (caller : FrameCalls.Proc) (w : String)
     (render : Use → List String := Use.tokens) : Result (List String) := do
   if "%".isPrefixOf w then
     let u ← resolve frames w
-    unless u.frame.fields.zipIdx.all (fun (field,i) =>
-        caller.slots.any (fun s => s.name == field.name && s.brand == some (u.frame.name,i))) do
-      throw s!"frame mismatch in result '{w}'"
+    unless u.frame.present caller do throw s!"frame mismatch in result '{w}'"
     return render u
   else
     let name := (w.splitOn ":").head!
