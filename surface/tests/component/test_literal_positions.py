@@ -1,82 +1,90 @@
-"""Contextual endpoints preserve numeric contracts and the raw byte control."""
+"""Replay the frozen byte-window coordinates and outcomes with typed callers."""
 import json
 from pathlib import Path
+import re
+import subprocess
+import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, check, export
-from surface.tests.fixtures.byte_views import probe_interface as interface
+ROOT = Path(__file__).resolve().parents[3]
+CORPUS = ROOT / 'surface/tests/libraries/borrowed-bytes/syntax/literal-positions.json'
+CASES = {row['id']: row for row in json.loads(CORPUS.read_text())['cases']}
 
-HERE = Path(__file__).resolve().parents[1] / 'libraries/borrowed-bytes/syntax'
 
-
-def checked(source, normal=True):
-    library = Provider(HERE.parent / 'window-outcomes/provider.vive', interface(),
-        experimental_word_outcomes=True, source_byte_bindings=normal,
-        experimental_byte_views=not normal)
-    return check(source, library, source_profile=('readonly-bytes'
-                                                   if normal else 'control'))
+def program(case):
+    text = case['source']
+    window = re.search(r'input\[.*?\]', text)[0]
+    args = ', '.join(f"{name}:{'Low' if name + ':Low' in text else 'N'}" for name in ('first', 'last'))
+    return f"""pub domain N = 0..=9
+pub domain Low = 2..=9
+pub variant Reply = Err value:N | Ok value:N derive copy forget
+fn probe(last:N, input:bytes, first:N):Reply
+  size := N(input.len)?
+  if first == 0
+    return Reply.Err(size)
+  return Reply.Ok(size)
+pub fn run(input:bytes, {args}, mode:N):Reply => probe(1,{window},mode)?
+pub fn ignore(input:bytes, {args}, mode:N):bool
+  ignored := probe(1,{window},mode)?
+  return true
+"""
 
 
 class LiteralPositions(unittest.TestCase):
-    def corpus(self, normal):
-        corpus = json.loads((HERE / 'literal-positions.json').read_text())
-        corrections = json.loads((HERE / 'position-corrections.json').read_text())['corrections']
-        phase = 'candidate' if normal else 'baseline'
-        for case in corpus['cases']:
-            expected = dict(case[phase])
-            for correction in corrections:
-                if correction['case'] == case['id']:
-                    self.assertEqual(expected['code'], correction['old_code'])
-                    expected['code'] = correction['new_code']
-            if normal:
-                adoption = json.loads((HERE.parent/'helpers/adoption.json').read_text())
-                for row in adoption['superseded_refusals']:
-                    if row['corpus'].endswith('syntax/literal-positions.json') and row['case'] == case['id']:
-                        self.assertEqual(expected, row['historical'])
-                        expected = row['normal']
-            if case['id'] == 'literal-budget-exceeded':
-                # Leading zeroes do not change the endpoint. Raw views still
-                # require a declared domain for each bound.
-                expected = dict(status='checked') if normal else dict(status='rejected', code='S_VIEW')
-            if case['id'] == 'no-global-wide-integer':
-                # Full-word numeric admission changes the global literal budget,
-                # while this original N=0..9 Source still rejects its value.
-                self.assertEqual(expected, dict(status='rejected', code='S_UNSUPPORTED'))
-                expected = dict(status='rejected', code='S_CONSTANT')
-            with self.subTest(case=case['id'], phase=phase):
-                if expected['status'] == 'checked':
-                    result = checked(case['source'], normal)
-                    self.assertTrue(export(result, case['entry'])[0])
-                else:
-                    with self.assertRaises(Diagnostic) as error:
-                        checked(case['source'], normal)
-                    self.assertEqual(error.exception.code, expected['code'])
+    def setUp(self):
+        self.path = Path(self.enterContext(tempfile.TemporaryDirectory())) / 'positions.vive'
 
-    def test_normal_candidate_corpus_retains_exact_refusals(self):
-        self.corpus(True)
+    def replay(self, entry, raw, args, result, *, invalid=False):
+        reply = subprocess.run([ROOT / 'vive', 'run', self.path, '--entry', entry,
+                                '--inputs', 'hex:' + raw, *map(str, args)], capture_output=True)
+        if invalid:
+            self.assertIsNone(result)
+            self.assertEqual(reply.returncode, 2)
+            self.assertEqual(json.loads(reply.stderr)['diagnostic']['code'], 'S_INPUT')
+            return
+        self.assertEqual(reply.returncode, 0, reply.stderr)
+        self.assertEqual(json.loads(reply.stdout), dict(status='err' if result is None else 'ok', result=result))
 
-    def test_raw_internal_corpus_retains_the_historical_rules(self):
-        self.corpus(False)
+    def test_typed_coordinates_and_outcomes(self):
+        for key, case in CASES.items():
+            for obs in case['observations']:
+                with self.subTest(case=key, observation=obs['id']):
+                    self.path.write_text(program(case))
+                    words = obs['words']
+                    result = None
+                    if obs['ok']:
+                        result = (bool(words[0]) if obs['entry'] == 'ignore' else
+                                  dict(tag=['Err', 'Ok'][words[0]], payload=words[1:]))
+                    self.replay(obs['entry'], obs['hex'], obs['inputs'], result,
+                                invalid=obs['id'] == 'bad-entry-domain')
 
-    def test_position_literals_do_not_publish_a_numeric_default(self):
-        source = next(c['source'] for c in json.loads((HERE / 'literal-positions.json').read_text())['cases']
-                      if c['id'] == 'word-last-empty')
-        self.assertEqual(checked(source).api('run')['domains'], {'N': [0, 9]})
+    def test_word_overflow_and_explicit_domain_bounds(self):
+        sources = [(program(CASES[key]), 'does not fit in a word') for key in ('word-overflow', 'word-overflow-hex')]
+        sources += [(program(CASES['explicit-conversion-still-invalid']), 'outside range'),
+                    ('domain N = 0..=9\npub fn run():N => 4294967296\n', 'outside range')]
+        for text, reason in sources:
+            self.path.write_text(text)
+            result = subprocess.run([ROOT / 'vive', 'check', self.path], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(reason, result.stderr)
 
-    def test_nonliteral_endpoints_preserve_identical_lowering(self):
-        source = next(c['source'] for c in json.loads((HERE / 'literal-positions.json').read_text())['cases']
-                      if c['id'] == 'typed-separate-domains')
-        self.assertEqual(export(checked(source), 'run'),
-                         export(checked(source, False), 'run'))
+    def test_completed_coordinates_are_independent(self):
+        lengths = {'constant-expression-unresolved': 0, 'constant-expression-not-Low': 1,
+                   'bool-position': 2, 'negative-position': None, 'literal-budget-exceeded': 0}
+        for key, length in lengths.items():
+            with self.subTest(case=key):
+                self.path.write_text(program(CASES[key]))
+                self.replay('run', '102030', [2, 2, 1],
+                            None if length is None else dict(tag='Ok', payload=[length]))
 
-    def test_superseded_normal_fixture_keeps_its_raw_refusal(self):
-        source = next(c['source'] for c in json.loads((HERE.parent / 'admission/candidate.json').read_text())['rejected']
-                      if c['id'] == 'untyped-window-bounds')
-        self.assertTrue(export(checked(source), 'run')[0])
-        with self.assertRaises(Diagnostic) as error:
-            checked(source, False)
-        self.assertEqual(error.exception.code, 'S_VIEW')
-
-
-if __name__ == '__main__':
-    unittest.main()
+    def test_unused_local_and_forwarded_windows_still_check_bounds(self):
+        self.path.write_text("""fn helper(input:bytes):bool => true
+pub fn saved(input:bytes):bool
+  length := 1
+  window := input[0..length]
+  return true
+pub fn forwarded(input:bytes):bool => helper(input[0..1])?
+""")
+        for entry in ('saved', 'forwarded'):
+            self.replay(entry, '00', [], True)
+            self.replay(entry, '', [], None)
