@@ -249,7 +249,7 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
     | "source-contract" => do
       let r : SourceRequest ← read input
       let admitted ← admitSources r [] []
-      IO.ofExcept (SourceContract.describe admitted)
+      pure (SourceContract.describe admitted)
     | "inspect-edits" => do
       let request : EditRequest ← read input
       let edits ← read (α := Array Inspect.Replacement) request.edits

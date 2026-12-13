@@ -3887,9 +3887,16 @@ The [release query](../../scripts/std_contract.py) admits each standard
 module as the sole selection in `std.modules`. It records the public
 declarations available through that selection, including defaults, ordered
 fields and exits, loan origins, generic requirements, method bindings,
-effects, provider trust, static rows and template parameters. A declaration
-can appear under several selectors. To inspect one, run
-`python3 scripts/std_contract.py option`.
+effects, provider trust, static rows and template parameters. Each line
+identifies a selector, a declaration kind and its public name. A `module`
+line records the selector even when it exports no declarations.
+
+A re-export appears under the name callers import. Its procedure facts
+include the defining owner and name in `definition`. A `methods` entry
+lists the inherent methods of an exported type, including those available
+through a type alias. Importing a helper into the module does not publish
+it. To inspect the portable and native CRC32 selections, run
+`python3 scripts/std_contract.py crc32 native.crc32`.
 
 For an exclusive-slice procedure, effect and permission positions count
 the public slots from zero. If the first parameter is an exclusive child

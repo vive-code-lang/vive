@@ -358,14 +358,15 @@ end
 
 def review_shapes(work):
     source = """pub record Schema<T> value:T n:word=1 derive copy forget
+pub fn Schema_count<T>(self:&Schema<T>):word => self.n
 pub fn choose<T>(left:&Schema<T>, right:&Schema<T>, n:word=0) -> result:&T@left
   result = &left.value
-pub fragment Copy v:expr dest
+pub fragment Copy(v, place dest)
   dest = v
 """
     request, report = work / "request", work / "report"
     request.write_text(json.dumps(dict(identity="review@1", directory=str(work), imports=[], providers=[],
-                                       sources=["lib.vive"], templates=["lib.vive"])))
+                                       sources=["lib.vive"])))
 
     def capture(text):
         (work / "lib.vive").write_text(text)
@@ -382,10 +383,17 @@ pub fragment Copy v:expr dest
     assert old["types"]["Schema"]["fieldDefaults"] != changed["types"]["Schema"]["fieldDefaults"]
     assert not old["templates"]["Copy"]["requires_body"] and changed["templates"]["Copy"]["requires_body"]
 
+    (work / "impl.vive").write_text(source)
+    forwarded = capture('pub import "impl.vive" (choose as pick, Schema as Box)\n')
+    assert list(forwarded["procedures"]) == ["pick"] and list(forwarded["types"]) == ["Box"]
+    assert not forwarded["templates"]
+    assert forwarded["procedures"]["pick"]["definition"] == ["review@1/impl.vive", "choose"]
+    assert forwarded["methods"]["Box"]["count"]["definition"] == ["review@1/impl.vive", "Schema_count"]
+
     # Split and range workers carry different numbers of private bounds.
-    forms = capture("""private foreign trusted threadsafe nounwind proc tick c custom nowait bump@key in key:word ok = err =
+    forms = capture("""extern c threadsafe fn tick(key:word) = custom nowait bump@key
 pub fn stamp(edit left right:mutslice<word>, edit key:word)
-  invoke tick key ?
+  tick(key)?
 """)["slices"]["stamp"]
     for effect in forms.values():
         assert effect["readOnly"] == [2]
