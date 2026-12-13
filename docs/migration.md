@@ -41,6 +41,12 @@ the same name, rename one and update its uses. If an import qualifier shares
 a name with a declared or imported value type or interface, use `as` to
 rename the qualifier and update references to that module.
 
+The tool gives a new import a distinct qualifier if the draft uses
+that name to write through a mutable byte view. If the draft already
+uses it as a module qualifier, rename the import and update its module
+references before migrating. Keep the view name on each byte write.
+[Example](../tests/migration/byte_writer.vive491)
+
 A draft `columns:` directive supplied types to subsequent tables.
 Migration puts the resolved types on each schema. In the
 [defaults example](../tests/migration/column_defaults.vive491),

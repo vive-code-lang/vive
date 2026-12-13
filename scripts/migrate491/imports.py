@@ -304,6 +304,12 @@ def rewrite(src):
         if path := provider(name):
             selected[path].add(spelling(path, name, name))
 
+    # A new qualifier must leave the draft's byte writes on their original views.
+    for start, name in src.trace("byte_writers"):
+        if aliases.setdefault(name, None):
+            src.review(start, f"The draft writes bytes through {name}. Rename the import "
+                       f"qualifier {name} and update its module references.")
+
     def item(row):
         path = row["path"]
         label, default = _provider(src, row)
