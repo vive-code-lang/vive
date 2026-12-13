@@ -2,8 +2,8 @@
 from itertools import groupby
 
 
-def _literals(src, index):
-    """Find the template default or positional cells supplying this binder."""
+def _bind(src, index, names):
+    """Qualify only the cells supplying this binder."""
     tokens = src.tokens
     name = tokens[index].text
     lines = groupby((tokens[i] for i in range(index, -1, -1)), key=lambda t: t.line)
@@ -14,14 +14,28 @@ def _literals(src, index):
         if row[0].column >= indent or row[0].text == "]":
             continue
         indent = row[0].column
+        if shared := src.named_columns.get((number, name)):
+            pos, field, rows = shared
+            # Other consumers can use these very same spellings as code labels.
+            for r in rows:
+                if target := names.get(r[field]):
+                    r[field] = target
+                    src.static_lists[tokens[pos].start] = rows
+            return
         if (number, name) in src.literal_columns:
-            return [tokens[i] for i in src.literal_columns[number, name]]
+            cells = [tokens[i] for i in src.literal_columns[number, name]]
+            break
         words = [t.text for t in row]
         if "fragment" in words[:2] or "family" in words[:2]:
-            return [row[j+2] for j in range(len(row)-2) if words[j:j+2] == [name, "="]]
-        if indent == 1:
+            cells = [row[j+2] for j in range(len(row)-2) if words[j:j+2] == [name, "="]]
             break
-    return ()
+        if indent == 1:
+            return
+    else:
+        return
+    for t in cells:
+        if target := names.get(t.text):
+            src.replace(t.start, t.end, target)
 
 
 def rewrite(src):
@@ -56,12 +70,10 @@ def rewrite(src):
         elif after == "{" and head.startswith(group + "_"):
             dot = start + len(group)
             src.replace(dot, dot + 1, ".")
-        elif after == "[" or (head == "{" and tokens[2].text == "}"):
+        elif selector != worker and (after == "[" or (head == "{" and tokens[2].text == "}")):
             if head == "{":
                 i += 1
-            if i not in choices:
-                choices[i] = _literals(src, i)
-            for token in choices[i]:
-                if token.text == worker:
-                    src.replace(token.start, token.end, selector)
+            choices.setdefault(i, {})[worker] = selector
+    for i, names in choices.items():
+        _bind(src, i, names)
     src.bindings["used"] = sorted(used)

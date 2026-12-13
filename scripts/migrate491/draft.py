@@ -50,7 +50,11 @@ class Draft(Source):
                               for label, file in self.labels.items() if Path(file).parent == draft / "surface/std"}
         self.bindings = report["bindings"]
         self.column_scopes = report["columns"], self.bindings["columns"]
-        self.literal_columns = {(line, name): cells for line, (name, cells) in report["literalColumns"]}
+        literals, named = report["literalColumns"]
+        self.literal_columns = {(line, name): cells for line, (name, cells) in literals}
+        self.named_columns = {(line, key): (pos, j, rows) for (line, pos), (keys, rows) in named
+                              for j, key in enumerate(keys)}
+        self.static_lists = {}
         self.origins = report["origins"]
         self.indents = {}
         self.arguments = {(file, line, col): (single, (Path(dest), row, offset))

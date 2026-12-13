@@ -6,7 +6,10 @@ codes Tags columns val:u8 txt:bytes hi_val:bytes
   A 3 "cat" "ABC"
 codes Tags_hi columns val:bytes
   A "12345"
-codes IndexNames = Tags_txt
+codes IndexNames = Tags_txt Tags_val Points_size_in
+static table Fields
+  Tags_val
+  Points_size_in
 private fn shadow(Tags_val:bytes):word => Tags_val[0]
 fragment Read dst items=Tags_val
   dst = items[0]
@@ -19,4 +22,8 @@ fn main():word
     (Tags_txt, Tags_txt),
   ]
     size += {names}[IndexNames::{key}].len
+  static for column in Fields
+    size += column[0]
+  static for key in Fields
+    size += IndexNames::{key}
   return size + cost + shadow("X")?

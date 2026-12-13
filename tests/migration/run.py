@@ -19,7 +19,7 @@ OUTCOMES = {
     "braced": 83,
     "call_order": 11,
     "collections": 65,
-    "columns": 629,
+    "columns": 1135,
     "conditions": 30,
     "delegation": 42,
     "domains": 28,

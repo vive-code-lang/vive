@@ -57,21 +57,27 @@ private def signatures (files : Source.Files) (path : String) (frontend? : Optio
   return .arr ((physical ++ values).map SignatureInfo.report)
 
 open Surface Surface.Frame in
-private def literalColumns (path : String) (tokens : Array Surface.Token) := Id.run do
+private def literalColumns (files : Source.Files) (path : String) (tokens : Array Surface.Token) := Id.run do
   let cell : Parse Nat := do
     let pos := (← get).pos
     discard Family.rowValue
     return pos
+  let env := (files.frameImports.getD path {}).includeProvider (files.preparedFrames.getD path {}).localScope
   let mut columns := #[]
+  let mut named := #[]
   for t in tokens, i in [:tokens.size] do
     unless t.text == "static" do continue
     let splice := tokens[i+1]?.any (·.text == "expand")
     let .ok (b,c) := Pass.finish (Family.loopHead true splice) {path,tokens,pos:=i} | continue
+    if let some (.table table) := env.codes.namedRows? tokens[c.pos]!.text then
+      if b.fields.size == table.width && table.rows.any (·.any (·.contains '_')) then
+        named := named.push ((t.line,c.pos),b.fields.map Family.unbraced,table.rows)
+      continue
     let .ok (rows,_) := Pass.finish (Family.literalWith b.fields.size cell) c | continue
     for (key,j) in b.fields.zipIdx do
       let cells := (rows.map (·[j]!)).filter fun pos => tokens[pos]!.text.contains '_'
       columns := columns.push (t.line,Family.unbraced key,cells)
-  return columns
+  return (columns,named)
 
 private def tokens (path source : String) : Except String (Array Surface.Token) := do
   let rows := (source.splitOn "\n").toArray
@@ -108,7 +114,7 @@ private def fileReport (files : Source.Files) (checked : Core.Checked) (path sou
     ("bindings", bindings files path checked source label exports),
     ("braced",toJson (Surface.Preamble.present source)), ("signatures",views),
     ("tokens",.arr (ts.pop.map fun t => toJson [t.line,t.column,t.width])),
-    ("literalColumns",toJson (literalColumns path ts)),
+    ("literalColumns",toJson (literalColumns files path ts)),
     ("procedures",toJson (own.map fun p => proc p.decl))]
 
 def report (root : String) (libraries : List String) : IO Json := do

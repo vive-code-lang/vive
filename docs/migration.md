@@ -37,7 +37,13 @@ fragment's default from `Tags_val` to `Tags.val`. A local byte view
 named `Tags_val` keeps its original subscript. In a static loop's
 literal list, migration updates the cells supplying the indexed name. The example's
 tuple becomes `(Tags.txt, Tags_txt)` because the second name selects
-a code member.
+a code member. A named static table can also supply both kinds of
+names. Migration copies its rows into a literal list at the loop
+that needs qualified columns. Other loops still use the original
+table. Later edits to that table will no longer affect the copied list.
+If a single binder supplies both a code member and a column in the
+same loop, split it into two tuple fields as in the example before
+running migration.
 
 If a standalone draft caller needed a provider on the command line, select that same file with `./vive migrate client.vive --core-library provider.vive`. Repeat `--core-library` for additional providers. An imported draft value module inherits the provider selection of its entry file. The patch names the providers in source imports and includes changes to their local files. Package manifests already select their providers.
 

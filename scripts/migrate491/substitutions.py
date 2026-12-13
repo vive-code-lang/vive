@@ -42,8 +42,7 @@ def rewrite(src):
     for pos, (name, decision) in src.trace("substitutions"):
         start = src.offset(*pos)
         if isinstance(decision, list):
-            literal = "[" + ", ".join(" ".join(row) for row in decision) + "]"
-            captures[start].add((name, literal))
+            captures[start].add((name, tuple(map(tuple, decision))))
         else:
             choices[start].add(decision)
 
@@ -56,8 +55,11 @@ def rewrite(src):
                 src.replace(t.start, t.end, lambda render, t=t: "{" + render(t.start, t.end) + "}")
         if t.start in captures:
             options = captures[t.start]
-            name, literal = next(iter(options))
+            name, rows = next(iter(options))
             if len(options) != 1 or name != t.text:
                 src.review(t.start, "specialize this table selector with its captured bindings")
             else:
-                src.replace(t.start, t.end, literal)
+                src.static_lists.setdefault(t.start, rows)
+        if t.start in src.static_lists:
+            literal = "[" + ", ".join(" ".join(row) for row in src.static_lists[t.start]) + "]"
+            src.replace(t.start, t.end, literal)
