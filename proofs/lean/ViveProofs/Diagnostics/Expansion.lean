@@ -53,12 +53,11 @@ theorem rejected (exp : prepared.expansion = some e)
     parseCore raw file imports (some prepared) = .error (e.locateError file msg) := by
   simp [parseCore,exp,bad,Except.mapError,bind,Except.bind,pure,Except.pure]
 
-theorem captured (ordinary : files.frames[path]? = none)
-    (env : files.frameImports[path]? = some imports) (saved : files.preparedFrames[path]? = some prepared)
+theorem captured (env : files.frameImports[path]? = some imports) (saved : files.preparedFrames[path]? = some prepared)
     (expanded : prepared.expansion = some e)
     (bad : coreBodies e.source (some path) imports prepared = .error msg) :
     moduleCheck files (path,raw) = .error (e.locateError (some path) msg) := by
-  simp [moduleCheck,Files.moduleAt,ordinary,env,saved,rejected expanded bad,bind,Except.bind]
+  simp [moduleCheck,Files.moduleAt,env,saved,rejected expanded bad,bind,Except.bind]
 
 /-- The primary error emitted for a generated token reaches the public
     compiler from the first failing file with its category and cause.
@@ -66,14 +65,13 @@ theorem captured (ordinary : files.frames[path]? = none)
     successful instructions. -/
 theorem fromFiles (snapshot : files.texts = before ++ (path,raw) :: after)
     (prior : before.mapM (moduleCheck files) = .ok results)
-    (ordinary : files.frames[path]? = none)
     (env : files.frameImports[path]? = some imports) (saved : files.preparedFrames[path]? = some prepared)
     (expanded : prepared.expansion = some e) (site : e.site? at_.line = some orig)
     (bad : coreBodies e.source (some path) imports prepared = Vive.Surface.failAt path at_ code why) :
     Vive.Compiler.fromFiles files configure =
       Vive.Surface.failAt (orig.file.getD path)
         {at_ with line := orig.number, column := orig.column at_.column} code why := by
-  have err := captured (raw := raw) ordinary env saved expanded bad
+  have err := captured (raw := raw) env saved expanded bad
   have issue := (Address.surface (α := Module) e (some path) at_ site code why)
   have path_eq : (orig.file <|> some path).getD "<source>" = orig.file.getD path := by cases orig.file <;> rfl
   rw [path_eq] at issue

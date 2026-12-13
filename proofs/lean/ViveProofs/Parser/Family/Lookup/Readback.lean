@@ -120,13 +120,39 @@ theorem Readback.expansion (r : Readback t o kernel) :
   have field := (r.prepared.selector o.header).2
   exact ⟨r.request,r.labels.toList,r.search,r.prepared,field.symm ▸ r.plan,(by simpa using r.library),rfl⟩
 
+/-- Only functions and code declarations receive the visibility prefix. -/
+private theorem unchanged (h : line.toList.head? ≠ some 'f' ∧ line.toList.head? ≠ some 'c') :
+    publish exported line = line := by
+  have noFn : ¬line.startsWith "fn " := by
+    intro starts
+    obtain ⟨_,eq⟩ := (Text.startsWith_iff ..).mp starts
+    exact h.1 (by rw [eq]; rfl)
+  have noCodes : ¬line.startsWith "codes " := by
+    intro starts
+    obtain ⟨_,eq⟩ := (Text.startsWith_iff ..).mp starts
+    exact h.2 (by rw [eq]; rfl)
+  simp [publish,noFn,noCodes]
+
+private theorem kept (cs : List Render.Column) :
+    (Render.renderedRows cs).map (publish exported) = Render.renderedRows cs := by
+  refine (List.map_congr_left ?_).trans (List.map_id _)
+  intro line member
+  obtain ⟨col,_,hit⟩ := List.mem_flatMap.mp member
+  apply unchanged
+  simp only [Render.Column.lines,List.mem_cons,List.not_mem_nil,or_false] at hit
+  rcases hit with rfl | rfl | rfl
+  · simp [Render.Column.header]
+    decide
+  · simp [Render.text]
+  · decide
+
 theorem Readback.prefix (r : Readback t o (.indexed indexed)) :
     r.output.take 12 = Render.renderedRows (Render.columns (groupName o.doc) r.labels) := by
   have selected : strategy r.labels = .indexed := match r.installed with | .indexed h _ => h
   have len := Render.emitted_size r.labels (groupName o.doc)
   unfold output emitted rendered
   simp only [Array.toArray_toList,selected,Bool.false_eq_true,↓reduceIte,List.append_assoc]
-  rw [←Render.emitted,←len,←Array.length_toList,List.take_left]
+  rw [←len,←Array.length_toList,←List.map_take,List.take_left,Render.emitted,kept]
 
 def Readback.tables (r : Readback t o (.indexed indexed)) : Tables t o r.labels indexed :=
   match r.installed with | .indexed _ tables => tables

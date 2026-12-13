@@ -51,11 +51,14 @@ def Supports (names : Array String) (env : HashMap String String) :=
 theorem Supports.subsumes (h : Supports names env) (distinct : names.toList.Nodup) :
     Subsumes (formals names) env := by
   intro name value used
-  have key_in (key) (hit : (formals names)[key]? = some value) : key ∈ names.toList := by
+  have key_in (key value : String) (hit : (formals names)[key]? = some value) : key ∈ names.toList := by
     have same : (names.map Vive.Surface.Frame.Family.unbraced).toList.length = names.toList.length := by simp
     obtain ⟨_,mem,_⟩ := ((bindings distinct same).2 key value).mp hit
     exact List.mem_of_getElem? mem
-  exact h name (used.keys.imp (key_in _) (key_in _))
+  obtain ⟨raw,hit,_⟩ := Option.map_eq_some.mp used.1
+  cases braced : (formals names)["{" ++ name ++ "}"]? with
+  | none => exact h name (.inl (key_in name raw (by simpa [braced] using hit)))
+  | some x => exact h name (.inr (key_in _ x braced))
 
 def Symbolic (names : Array String) (row : String) :=
   ∃ ps, Plan "" 1 row 0 (formals names) "" ps
