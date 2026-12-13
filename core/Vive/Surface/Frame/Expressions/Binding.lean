@@ -217,6 +217,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       if let some fmt ← cellFormat? (some ty) then return (PackedLayout.ofFormat fmt).valueType
       if let some (_,elem) := (← get).shapes.indexed? ty then return elem
   | .binary op x y =>
+    if (IntegerOp.shift? op.text).isSome then return ← bindingHint true x
     if (comparison? op.text).isNone then
       let operand := bindingHint (projecting || commonArithmetic op.text)
       return (← get).shapes.operandType x y (← operand x) (← operand y) (commonArithmetic op.text)

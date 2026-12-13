@@ -152,6 +152,7 @@ where
 
 def binaryType (op : Surface.Token) (a b : Expr) (lhs rhs : Read String) : Read String := do
   if (Surface.comparison? op.text).isSome then return "word"
+  if (Surface.IntegerOp.shift? op.text).isSome then return ← lhs
   return (← read).source.environment.shapes.operandType a b (← lhs) (← rhs) (Surface.Frame.commonArithmetic op.text)
 
 def arrayField? (parent first count : Expr) : Read (Option (Selected × Core.Ty)) := do

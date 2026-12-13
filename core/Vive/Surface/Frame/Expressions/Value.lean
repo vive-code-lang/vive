@@ -92,14 +92,16 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
       if n != 0 && dest.isNone && expected.isNone && (← get).logical.isSome then
         return ← assignSlot op.toSite (some (← freshSlot "i64")) ("-" ++ toString n)
   if op.text == "~" then
-    let x ← eval.value arg
-    let ty := (← placeType x).getD (if arg matches .boolean .. then "bool" else "word")
+    let x ← if contextualInteger arg then eval.intOperand arg arg dest else eval.value arg
+    let context := (← dest.mapM placeType).join <|> expected
+    let ty := ((← placeType x) <|> context).getD "word"
     let shapes := (← get).shapes
-    let some d := shapes.integerDomain? ty | problem op "bitwise complement requires an integer"
+    let some d := shapes.integerDomain? (if arg matches .boolean .. then "bool" else ty)
+      | problem op "bitwise complement requires an integer"
     let mask := if d.rep.signed then "-1" else toString d.rep.upper
     return ← arithmetic {op with text := "^"} x mask dest expected (shapes.isWord ty)
   let x ← if op.text == "!" then eval.wordInput arg
-    else if op.text == "-" && (← contextualFloat arg) then eval.intOperand arg arg dest else eval.word arg
+    else if op.text == "-" then eval.intOperand arg arg dest else eval.word arg
   match op.text with
   | "!" =>
     let r ← resultPlace dest
@@ -122,7 +124,7 @@ private def Evaluator.binary (eval : Evaluator) (e : Expr) (op : Token) (lhs rhs
     emit op.toSite ["bool-xor",dest.get!,x,y]
     return dest.get!
   let mixed := commonArithmetic op.text
-  let (x,y) ← eval.pair lhs rhs dest (comparison? op.text).isSome mixed
+  let (x,y) ← eval.pair lhs rhs dest (comparison? op.text).isSome mixed (IntegerOp.shift? op.text).isSome
   let (y,x) ← if mixed then
       (← get).shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger op.toSite)
     else pure (y,x)
@@ -242,7 +244,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
         if ty == "f32" || ty == "f64" then
           if (decimalAtom? a).isSome then discard <| eval.value a (some dst)
           else discard <| toFloat t.toSite ty (← eval.word a) (some dst)
-        else if a matches .literal .. | .unary { text := "-", .. } (.literal ..) then
+        else if contextualInteger a then
           discard <| eval.value a (some dst)
         else if (← eval.typedPredicate? a (some dst) none).isNone then
           castInto t.toSite dst (← eval.word a)

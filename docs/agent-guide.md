@@ -181,7 +181,7 @@ type Delta = range<-60,60,i16>
 fn change(x y:i16): Delta = Delta(i32(x) - i32(y))
 ```
 
-`pages` rounds up without `n + per_page - 1`. `fits` admits empty intervals at the end. `next_index(255)` gives 256, `next_byte(255)` gives 0. Typed operands can widen together. An untyped literal or shift count won’t widen x. In `(x + 1) + y` a wider y arrives too late.
+`pages` avoids `n + per_page - 1`. `fits` admits empty intervals at the end. `next_index(255)` gives 256, `next_byte(255)` gives 0. For `x:u8`, `x ^ ~0` flips eight bits. `step := 1 << x` shifts a word. In `(x + 1) + y`, a wider `y` cannot prevent byte overflow.
 
 In `std/bit_indices.vive`, `EachBit i mask` visits a snapshot’s set bits low to high. `DrainBits` clears before the body, `ScanBits` on advancing.
 

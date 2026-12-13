@@ -101,7 +101,7 @@ def RecordShapes.inputType (shapes : RecordShapes) (e : Expr) (f : Source.Formal
   let declared := f.type.getD "word"
   let target := hint.getD declared
   if target == declared || (shapes.floatPrecision? target).isSome then target
-  else if (integerAtom e || (e matches .call {text := "if word", ..} _)) && shapes.fixedInteger target then target
+  else if (contextualInteger e || (e matches .call {text := "if word", ..} _)) && shapes.fixedInteger target then target
   else declared
 
 def Callable.needsContext (c : Callable) (shapes : RecordShapes) (f : Source.Formal) : Expr → Bool
@@ -109,7 +109,7 @@ def Callable.needsContext (c : Callable) (shapes : RecordShapes) (f : Source.For
   | .propagate _ e => c.needsContext shapes f e
   | e =>
     let numeric := (decimalAtom? e).isSome || (e matches .binary .. | .unary {text := "-", ..} _)
-    integerAtom e || (computedInput e && c.mode f == .take) ||
+    contextualInteger e || (computedInput e && c.mode f == .take) ||
       (numeric && (c.inputHint f).all fun ty => (shapes.floatPrecision? ty).isSome)
 
 namespace Callables

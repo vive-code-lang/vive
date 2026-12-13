@@ -61,18 +61,26 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest : Option Stri
     let ty := (← dest.mapM floatType?).join
     if explicit then
       if let some ty := ty then return ← eval.value e (some (← freshSlot ty))
-    let peer ← bindingType other
+    let peer ← bindingHint true other
     if let some peer := (← get).shapes.floatName? peer then
       return ← eval.value e (some (← freshSlot (ty.getD peer)))
   if let some n := negatedInteger? e then
     if (← dest.mapM integerType?).join.isSome ||
         (!integerAtom other && (← isFixedInteger (← bindingHint true other))) then
       return "-" ++ toString n
-    return ← eval.wordInput e
+    return ← eval.word e none (dest.map fun _ => "word")
+  if !(integerAtom e) && contextualInteger e then
+    let ty ← if contextualInteger other then pure (← dest.mapM placeType).join
+      else pure (some (← bindingHint true other))
+    if let some t := ty.filter (← get).shapes.fixedInteger then
+      return ← eval.value e (some (← freshSlot t))
   eval.word e
 
 def Evaluator.pair (eval : Evaluator) (lhs rhs : Expr) (dest : Option String := none) (compared := false)
-    (mixed := false) : Compile (String × String) := Observe.group do
+    (mixed := false) (shifted := false) : Compile (String × String) := Observe.group do
+  if shifted then
+    let l ← holdBefore lhs (← eval.intOperand lhs lhs dest) rhs
+    return (l, ← eval.word rhs)
   -- Comparisons take their integer domain from an operand. A typed
   -- arithmetic destination can supply it without storing either literal.
   if (compared || dest.isNone) && signedLiterals lhs rhs && (← get).logical.isSome then

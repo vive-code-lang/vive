@@ -3184,7 +3184,11 @@ Each copy of the loop body uses the literals for its own format.
 Use `flags & ~mask` to clear the bits selected by `mask`.
 The complement keeps the operand’s width. With a `u8` called `b`,
 `word(~b)` flips eight bits and then widens. `~word(b)` flips all
-64 bits. With a signed integer, `~x` equals `-1 - x`.
+64 bits. Literal arithmetic takes its width from a typed peer or
+destination. For example, `b ^ ~0` uses the same mask as `b ^ 255`.
+A shift count is independent. In `step := 1 << b` the data defaults
+to a word, so `b = 8` gives 256. With a signed integer, `~x` equals
+`-1 - x`.
 The [library's finiteness test](../core/std/ieee_bits.vive) uses
 `F.inf.bits` to test for an all-ones exponent.
 

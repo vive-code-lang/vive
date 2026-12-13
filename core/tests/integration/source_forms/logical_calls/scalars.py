@@ -6,6 +6,16 @@ from caller import BYTE, Caller, HERE, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Scalars(Caller):
+    def test_contextual_integer_width(self):
+        fn = self.export("""fn first<T>(a b:T) -> value:T => a
+pub fn caller(x k:u8) -> mask stride wrapped:word
+  flipped := x ^ ~0
+  step := 1 << k
+  return flipped, step, first(255 +% 1, x)? + x
+""", [c.c_uint8, c.c_uint8])
+        assert observe(fn, 1, 8) == (254, 256, 1)
+        self.check_framed()
+
     def test_independently_typed_shift_count(self):
         source = """fn caller(x:i8,k:word) -> masked wide accepted:word
   on fail return 0 0 0

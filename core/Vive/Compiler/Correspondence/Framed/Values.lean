@@ -51,7 +51,8 @@ private def comparisonInput (t : Term) : Input :=
 
 private def calculateTerms (t : Token) (lhs rhs : Term) (dst : Option String) (test := false)
     (expected : Option String := none) : Read String := do
-  let (x, y) ← lhs.toInput.pair rhs.toInput dst (Surface.comparison? t.text).isSome (Surface.Frame.commonArithmetic t.text)
+  let (x, y) ← lhs.toInput.pair rhs.toInput dst (Surface.comparison? t.text).isSome
+    (Surface.Frame.commonArithmetic t.text) (Surface.IntegerOp.shift? t.text).isSome
   calculate t x y dst test expected
 
 /-- The mask names select codes, independently of any live places. Read
@@ -100,10 +101,12 @@ def Term.callInput (arg : Term) : Read Input := do
 
 private def complement (e : Expr) (t : Token) (input : Term) : Term :=
   let value := contextualScalar e fun expected dst => do
-    let a ← input.eval none
-    let ty := (← typeOf a).getD (if input.term matches .boolean .. then "bool" else "word")
+    let a ← if Surface.Frame.contextualInteger input.term then input.toInput.number input.toInput dst else input.eval none
+    let context := (← dst.mapM typeOf).join <|> expected
+    let ty := ((← typeOf a) <|> context).getD "word"
     let shapes := (← read).source.environment.shapes
-    let some d := shapes.integerDomain? ty | throw "expected an integer"
+    let some d := shapes.integerDomain? (if input.term matches .boolean .. then "bool" else ty)
+      | throw "expected an integer"
     let ones := toString (d.rep.decode (UInt64.ofNat (UInt64.size - 1)))
     let xor := {t with text := "^"}
     if shapes.isWord ty then arithmetic xor a ones dst
@@ -147,7 +150,7 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
         if (← fixedDestination? dst).isSome then return ← put t.toSite dst number
         if n != 0 && dst.isNone && expected.isNone && (← read).source.body.logical.isSome then
           return ← put t.toSite (some (← temporary "i64")) number
-      let v ← if contextualFloat (← read) input.term then input.toInput.number input.toInput dst else input.toInput.word
+      let v ← input.toInput.number input.toInput dst
       minus t v dst expected
     | other => throw s!"unsupported unary operator '{other}'"
 
@@ -239,7 +242,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
       return ← receiveNumber token.toSite ty dst expected fun out => do
         if ty == "f32" || ty == "f64" then
           discard <| floatConversion token.toSite ty arg (some out)
-        else if (arg.term matches .literal .. | .unary { text := "-", .. } (.literal ..)) ||
+        else if Surface.Frame.contextualInteger arg.term ||
             (Surface.Frame.predicateSyntax arg.term && (ctx.source.environment.shapes.predicateForm? ty).isSome) then
           discard <| arg.eval (some out)
         else castInto token.toSite out (← arg.word)
@@ -553,7 +556,7 @@ def term (e : Expr) : Term :=
       let a := term lhs
       let b := term rhs
       let hint := fun p =>
-        let producing := p || Surface.Frame.commonArithmetic t.text
+        let producing := p || Surface.Frame.commonArithmetic t.text || (Surface.IntegerOp.shift? t.text).isSome
         binaryType t lhs rhs (a.toInput.typeHint producing) (b.toInput.typeHint producing)
       {binary e t a b with hint? := some hint}
   | .call t args => invokeTerm e t (args.map term).toList
