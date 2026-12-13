@@ -1,4 +1,4 @@
-import "policies.vive" (constant_builder, refusing_builder, rotate_builder)
+import "policies.vive" (ConstantBuilder, RefusingBuilder, RotateBuilder, constant_builder, refusing_builder, rotate_builder)
 import std.hash_policy (
   PolicyMap, PolicySet, policy_map_get_key_value, policy_map_try_insert,
   policy_map_with_hasher, policy_set_get, policy_set_insert_if_absent, policy_set_take,

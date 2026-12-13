@@ -10,6 +10,8 @@ and growth reuses the saved digests. Removing a pair frees its slot.
 
 The [word histories](words.vive) share a signature for both builders.
 The [dual history](dual.vive) keeps two builders installed at once.
+These clients import the builder types by name so `vive loops` can select
+a worker such as `policy_find<word,word,RotateBuilder>`.
 The [constructor](constructor.vive) retries with the returned builder.
 The [owning cases](owners.vive) end each query before reading the resident
 loans. [Churn](churn.vive) refills holes and drains the remaining entries.

@@ -1,6 +1,6 @@
-import "policies.vive" (key_at, constant_builder, rotate_builder)
+import "policies.vive" (ConstantBuilder, RotateBuilder, constant_builder, key_at, rotate_builder)
 import std.hash_policy (
-  policy_hash, policy_map_get_key_value, policy_map_hasher, policy_map_reserve,
+  PolicyMap, policy_hash, policy_map_get_key_value, policy_map_hasher, policy_map_reserve,
   policy_map_take_entry, policy_map_try_insert, policy_map_with_capacity_and_hasher
 )
 
