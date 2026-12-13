@@ -329,6 +329,11 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     let [arg] := args | throw "expected one bit payload"
     let bits ← if ← floating ty then arg.wordInput else arg.word
     return ← fromRawBits token.toSite ty kind bits dst expected
+  if resolved.isIntrinsic && Surface.ownerAllocation target then
+    let values ← inputValues args
+    let out ← result dst "owner"
+    effect token.toSite target (out :: values) .propagate
+    return out
   if Surface.Frame.Callables.wordBuiltin resolved && intrinsicAvailable ctx resolved then
     return ← builtin token.toSite target (← inputValues args) dst
   if let some ty := ctx.numericConstructor? resolved then

@@ -238,7 +238,8 @@ Quote a procedure whose name matches an instruction in a statement
 or test, as in `` `set`(dst, n)? ``. In expressions, `lane.avg(n, 3, 8)`
 computes a packed average. To call `avg` through a module or receiver
 named `lane`, write `` lane.`avg`(n, 3, 8)? ``. The same rule keeps
-`T.from_bits(n)` available for scalar types.
+`T.from_bits(n)` available for scalar types and `owner.new(n)?` and
+`owner.from(x, y)?` for word allocations.
 [Examples](../core/tests/integration/source_forms/logical_calls/members.py)
 
 A signature can give read or `val` integer inputs a default.

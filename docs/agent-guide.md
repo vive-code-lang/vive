@@ -242,7 +242,7 @@ Within `with ambient`, covered floating operators use the host thread’s enviro
 | `invoke parse src y ?` | Pass places in declaration order. Replacing `?` with `else bad` branches on refusal. |
 | `invoke parse src y -> good, bad` | Choose both exits. `either` joins compatible states. |
 
-Logical calls pass live inputs. `invoke` adds vacant slots then fresh `->` and `!` places. `()` passes none. `..` matches names or groups as in `if try invoke read(..g, value:n, code:why)`. Defaults fill omissions. In statements and tests, quote procedures matching instructions, like `` `set`(x,y)? ``. In expressions, quote procedures matching `lane.avg` or `T.from_bits`.
+Logical calls pass live inputs. `invoke` adds vacant slots then fresh `->` and `!` places. `()` passes none. `..` matches names or groups as in `if try invoke read(..g, value:n, code:why)`. Defaults fill omissions. In statements and tests, quote procedures matching instructions, like `` `set`(x,y)? ``. In expressions, quote procedures matching `lane.avg`, `T.from_bits`, `owner.new` or `owner.from`.
 
 `bounds.vive`
 
@@ -760,19 +760,16 @@ Track owners by exit. A consuming procedure can return the same physical place.
 record Envelope serial:word body:owner
 
 fn make(serial value:word) -> packet:Envelope
-  let body:owner
-  owner.from body value ?
-  using on fail body
+  using on fail body := owner.from(value)?
   guard serial != 0
   return Envelope(serial, move body)
 
 pub fn inspect(serial value:word): word
   using packet := make(serial, value)?
-  data := &packet.body
-  return data[0]
+  return packet.body[0]
 ```
 
-`owner.from body value ?` allocates one word or leaves body vacant. Guard refusal frees it. Success transfers it into packet, dropped after evaluating the caller’s result. Validate cheap independent conditions before allocating.
+`owner.from(x, y)?` stores words in order. `owner.new(n)?` allocates `n` zero words. If the guard refuses, `make` frees `body`. Otherwise `packet` owns it until `inspect` returns. Check cheap independent conditions before allocating.
 
 | Lifetime needed | Pattern |
 | --- | --- |
@@ -799,11 +796,9 @@ fn offer(edit slot:Option<owner>, take item:owner) ! item
 
 pub fn exchange(first second:word): word
   using slot:Option<owner> := None()
-  let a b:owner
-  owner.from a first ?
-  using on fail a
+  using on fail a := owner.from(first)?
     offer(edit slot, move a)?
-  owner.from b second ?
+  b := owner.from(second)?
   if try offer(edit slot, move b)
     return 0
   using b

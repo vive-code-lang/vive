@@ -9,15 +9,21 @@ namespace Vive.Surface
 
 open scoped Pass.Recursion
 
+def ownerAllocation (name : String) := name == "owner.new" || name == "owner.from"
+
+def qualifiedIntrinsic (name : String) := ownerAllocation name || (Core.IR.LaneOp.parse? name).isSome
+
 /-- After reading the opening parenthesis, the previous component still
     has its written spelling. An explicit type application ends in `>`. -/
 def Cursor.expressionTarget (c : Cursor) (first root : Token) (members : Array Token) : Token := Id.run do
   let t := callName root members
   if members.isEmpty || first.text.front == '`' then return t
   let selector := (c.tokenAt (c.pos-2)).text
-  if (first.text == "lane" || (t.role matches .qualified _ (some "lane"))) && selector.front != '`' then
+  let builtinRoot := first.text == "lane" || first.text == "owner" ||
+    (t.role matches .qualified _ (some "lane") | .qualified _ (some "owner"))
+  if builtinRoot && selector.front != '`' then
     let name := (t.privateSpelling? t.text).getD t.text
-    if (Core.IR.LaneOp.parse? name).isSome then return {t with text := name, role := .intrinsic}
+    if qualifiedIntrinsic name then return {t with text := name, role := .intrinsic}
   if selector == "from_bits" then
     let owner := t.text.dropRight ".from_bits".length
     if let some name := c.encoding? t owner (c.hasPlace owner) then

@@ -970,6 +970,11 @@ Assigning a span in framed source lends its entire range with
 Only the selected arm evaluates its bounds.
 [Borrowing a span](../tests/integration/source_forms/logical_calls/windows.py)
 
+Surface value expressions `owner.new(n)?` and `owner.from(x, y)?` supply
+a vacant owner destination to the corresponding Core instruction. The
+count or initial words are evaluated before allocation. The refusal edge
+leaves that destination vacant.
+
 A Surface read of `row.data[i]` for an `owner` field borrows the field
 through the record and uses `ref.load` at word index `i`. An indexed write
 uses `owner.store` on the editable field. A compound update reads and writes

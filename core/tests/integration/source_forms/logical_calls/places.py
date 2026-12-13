@@ -6,6 +6,35 @@ from caller import BYTE, Caller, WORD, observe
 
 
 class Places(Caller):
+    def test_owner_allocation_saves_values_before_later_edits(self):
+        fn = self.export("""fn advance(edit pos:word):word
+  pos += 1
+  return pos
+pub fn caller(n:word):word
+  pos := n
+  on fail return 99
+  using data := owner.from(pos, advance(edit pos)?, pos)?
+  using zero := owner.new(data.len)?
+  return zero[2] + 100 * data[0] + 10 * data[1] + data[2]
+""", [WORD])
+        assert [observe(fn, n)[0] for n in (0, 4, 2**64 - 1)] == [11, 455, 99]
+        self.check_framed()
+
+    def test_owner_allocations_survive_colliding_exports(self):
+        (self.work / "fill.vive").write_text("pub fragment Fill place dst place n\n  dst = owner.from(n)?\n")
+        (self.work / "ops.vive").write_text("pub fn from(n:word):word => n +% 1\npub fn new(n:word):word => n +% 2\n")
+        fn = self.export("""import "fill.vive" (Fill)
+import "ops.vive" as owner
+pub fn caller(n:word):word
+  let data:owner
+  expand Fill data n
+  using data
+  using zero := owner.new(1)?
+  return data[0] +% zero[0] +% owner.`from`(n)? +% `owner.new`(n)?
+""", [WORD])
+        assert observe(fn, 7)[0] == 24
+        self.check_framed()
+
     def test_update_and_read_an_owner_field(self):
         fn = self.export("""record Row data:owner
 fn advance(edit pos:word):word
@@ -14,9 +43,7 @@ fn advance(edit pos:word):word
   return old
 fn read(row:&Row, i:word):word => row.data[i]
 pub fn caller(n i:word):word
-  let data:owner
-  owner.from data n i ?
-  using row := Row(move data)
+  using row := Row(owner.from(n, i)?)
   on fail return 99
   pos := i
   row.data[advance(edit pos)?] +%= pos

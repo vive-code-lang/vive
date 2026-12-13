@@ -1266,6 +1266,16 @@ Core checks which results are live on success and refusal. For example, after `i
 
 In a logical procedure, the offset and count in a frame call such as `invoke put(packet[16,keys],packet[at,values -% prefix],revision)?` are word expressions. The caller evaluates the coordinates once in source order under its own arithmetic mode. If a later coordinate edits an earlier input, the earlier value is preserved. After evaluating the operands, the caller checks the requested windows. An expression or window failure takes the caller's current failure continuation. It preserves explicit edits and offered places, and releases fresh disposable owners. A call test or named refusal branch handles only an entered callee. This rule applies to result calls, `invoke` and `match try`. [Arithmetic and evaluation order](../../core/tests/integration/source_forms/logical_calls/native_data.py)
 
+In value position, `owner.new(n)?` allocates `n` zero words.
+`owner.from(a, b)?` allocates one word per argument. Arguments evaluate
+left to right before allocation. Each word keeps the value read at its
+argument position, even if a later argument edits the same place.
+Refusal leaves the destination vacant.
+Assigning `data = owner.new(2)?` while `data` holds an owner is invalid.
+Both spellings keep their meaning if a module or receiver named `owner`
+adds a matching procedure. Write `` owner.`from`(x)? `` or
+`` owner.`new`(n)? `` to call that procedure.
+
 An `owner` field of a named record uses word indices. A shared record
 allows reads. An editable owner also allows writes and arithmetic updates.
 An out-of-bounds index refuses. The update saves the index before evaluating
@@ -1274,6 +1284,8 @@ the right operand.
 <!-- vive:check -->
 ```vive
 record Row data:owner
+
+pub fn pair(n:word):Row => Row(owner.from(n, n + 1)?)
 
 pub fn read(row:&Row, i:word):word => row.data[i]
 

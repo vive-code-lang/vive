@@ -115,7 +115,7 @@ private def templates (target : String) (c : Callable) (paths : Paths) (defaults
   let outputs := c.successResults.map destination
   -- A caller can use any module qualifier as a scalar type parameter.
   let bits := name.endsWith ".from_bits" && !name.contains '`'
-  let escape := (outputs.isEmpty && Frame.primitiveName name) || (Core.IR.LaneOp.parse? name).isSome || bits
+  let escape := (outputs.isEmpty && Frame.primitiveName name) || qualifiedIntrinsic name || bits
   let target := if escape then "`" ++ name ++ "`" else name
   let expr := call target (arguments c paths defaults) ++ "?"
   if outputs.isEmpty then return [("statement",expr),explicit]
