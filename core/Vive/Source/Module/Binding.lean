@@ -27,7 +27,7 @@ def Files.headerScopes (files : Files) (sources : List ExpandedSource) (types : 
     available := available.insert file p.names
   if providers.isEmpty && templates.isEmpty then return fun file => {types := types file}
   let index := Thunk.mk fun _ => templates.fold (fun idx n row => idx.insert n (row :: idx.getD n [])) (templateIndex available)
-  let published := files.templateProviders templates available edges index
+  let published := files.publishedTemplates available edges index
   let imports := Std.HashMap.ofList (files.texts.map fun (file,_) =>
     (file,Thunk.mk fun _ =>
       let providers := if (files.dependencies.getD file []).contains file then available.erase file else available
@@ -72,7 +72,7 @@ def Files.planHeaders (files : Files) (available : FamilyMap) (callers : List St
     (types : String → Surface.Frame.TypeNames := fun _ => {}) :
     Except String HeaderPlan := do
   let publicImports := Thunk.mk fun _ => files.publicImports
-  let published := files.templateProviders templates available publicImports
+  let published := files.publishedTemplates available publicImports
   let index := Thunk.mk fun _ => files.declarationIndex codes templates available published
   let families := fun file => files.importedFamilies available file templates published
   let imported := fun file => files.declarationCodes codes file index

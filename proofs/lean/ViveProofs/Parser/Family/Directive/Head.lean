@@ -145,10 +145,10 @@ def Assembly (row rest : List Char) := WithVisibility row (fun xs => Pair "asm" 
 theorem assembly_iff (h : Suffix src i (row ++ rest)) : assembly (window src i row) ↔ Assembly row rest :=
   head_iff h (fun s => pair s "asm" "fragment") _ (fun cut => pair_iff cut)
 
-def Applies (row rest : List Char) := Starts row "instantiate" ∨ Pair "defaults" ".." row rest
+def Applies (row _rest : List Char) := Starts row "instantiate"
 
 theorem applies_iff (h : Suffix src i (row ++ rest)) : applies (window src i row) ↔ Applies row rest := by
-  rw [applies,Applies,Bool.or_eq_true,starts_iff h,pair,pair_iff h]
+  exact starts_iff h
 
 def Statement (row rest : List Char) := WithVisibility row (Starts · "fragment") ∨ Assembly row rest
 

@@ -24,7 +24,7 @@ theorem qualified_packs : Preserves qualified :=
   Pieces.preserves (Pieces.preserves (Pieces.preserves (Pieces.preserves component_packs)))
 
 private def dotted (w : String) :=
-  w.contains '.' && !['%','@','"'].contains w.front && !vocabulary.token "GENERIC-NAME" w
+  w.contains '.' && !['%','@'].contains w.front && !Vive.Core.ByteLiterals.quoted w && !vocabulary.token "GENERIC-NAME" w
 
 /-- Brackets inside the literal are data. Expose only the bounds after
     the closing quote to the storage-call grammar. -/
@@ -45,7 +45,7 @@ def argument (w : String) :=
   match Window.parse w with
   | some v => v.parts
   | none =>
-    if w.front == '"' && w.back == ']' then quoted w
+    if Vive.Core.ByteLiterals.quoted w && w.back == ']' then quoted w
     else if dotted w then qualified w else Ordinary.splitWord false w
 
 theorem argument_packs (w : String) : pack (argument w) = w := by

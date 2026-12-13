@@ -6,9 +6,11 @@ from caller import Caller, NATIVE, SOURCE, VIVE, WORD, observe
 
 class Members(Caller):
     def test_opaque_payload_of_sealed_reply(self):
-        (self.work / "provider.vive").write_text("""pub opaque record Meter read stamp:word secret:word derive forget
-pub sealed variant Reply = Missing | Found meter:Meter derive forget
-pub fn query(x:word) -> reply:Reply => Reply.Found(Meter(x, 7))
+        (self.work / "provider.vive").write_text("""pub fn query(x:word) -> reply:Reply => Reply.Found(Alias<word>(x))
+type Alias<T> = Hidden<T>
+type Hidden<T> = Meter<T>
+pub sealed variant Reply = Missing | Found meter:Meter<word> derive forget
+pub opaque record Meter<T> read stamp:T secret:word=7 derive forget
 """)
         source = """import "provider.vive"
 pub fn caller(x:word) -> a b c:word
@@ -18,6 +20,7 @@ pub fn caller(x:word) -> a b c:word
     Found(m) => return 1, m.stamp, 0
 """
         assert observe(self.export(source, [WORD]), 19) == (1, 19, 0)
+        self.check_framed()
         self.source.write_text(source.replace("m.stamp", "m.secret"))
         self.assert_rejected([VIVE, "check", self.source], "private to its module")
 

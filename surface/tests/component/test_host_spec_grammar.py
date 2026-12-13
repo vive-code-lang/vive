@@ -152,17 +152,13 @@ fn pick(take choice:Choice,n:word) -> out:word
     def test_escaped_backtick_stays_inside_one_symbol(self):
         self.grammar.accepts(r'frame module symbols; proc `a\`b`() ok() err() {}')
 
-    def test_escapes_follow_the_operand_context(self):
-        text = 'module names; import "{}";'
-        physical = 'fn run(x:word) -> out:word\n  return consume("{}")\n'
-        for source in (text, physical):
-            self.grammar.accepts(source.format(r'café\0\\u{d800}'))
-        self.grammar.accepts(text.format(r'\u{1f309}'))
-        self.grammar.accepts(physical.format(r'\xff'))
-        for source, escape in ((text, r'\xff'), (text, r'\u{d800}'),
-                               (physical, r'\u{41}'), (physical, r'\x1')):
-            with self.subTest(escape=escape), self.assertRaises(ValueError):
-                self.grammar.accepts(source.format(escape))
+    def test_text_and_byte_escapes(self):
+        source = 'pub fn run():word => consume({})?\n'
+        for token in (r'"café\0\\u{d800}"', r'"\u{1f309}"', r'b"\xff"'):
+            self.grammar.accepts(source.format(token))
+        for token in (r'"\xff"', r'"\u{d800}"', r'b"\u{41}"', r'b"\x1"'):
+            with self.subTest(token=token), self.assertRaises(ValueError):
+                self.grammar.accepts(source.format(token))
 
     def test_physical_names_in_nested_expressions(self):
         self.grammar.accepts('''module names;

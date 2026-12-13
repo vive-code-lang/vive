@@ -27,7 +27,7 @@ def rangeArgument (e : Expr) := (operandRange? e).isSome || (namedArgument? e).i
     supplies an implicit length read. Its dots belong to the payload. -/
 def byteLiteralProperty? (base : Expr) (property : String) : Core.Result (Option Nat) := do
   let .name t := base | return none
-  unless t.text.front == '"' && (property == "len" || property == "stride") do return none
+  unless Core.ByteLiterals.quoted t.text && (property == "len" || property == "stride") do return none
   let bytes ← Core.ByteLiterals.decode t.text
   return some (if property == "len" then bytes.size else 1)
 

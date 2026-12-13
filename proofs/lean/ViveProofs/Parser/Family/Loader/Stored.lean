@@ -19,22 +19,21 @@ private theorem available (h : Installed before after_) : after_.availableFamili
 
 private theorem imports (h : Installed before after_) :
     after_.importedFamilies table path = before.importedFamilies table path := by
-  simp only [Files.importedFamilies,Files.templateProviders,Files.directFamilies,h.2.1,h.publicImports]
+  simp only [Files.importedFamilies,Files.publishedTemplates,Files.directFamilies,h.2.1,h.publicImports]
 
 def fileCodes (files : Files) (path : String) :=
   (files.bindFileNames.toOption.getD files).declarationCodes {} path
 
 /-- A textual source inventory needs no additional premise on imported rows. -/
-theorem text_books {f : Files} (frames : f.frames.isEmpty) (modules : f.surfaceModules.isEmpty)
+theorem text_books {f : Files} (frames : f.frames.isEmpty)
     (path : String) : Lines.Projection.Books (fileCodes f path) := by
-  have bind_ : f.bindFileNames = .ok f := by simp [Files.bindFileNames,frames,modules,pure,Except.pure]
+  have bind_ : f.bindFileNames = .ok f := by simp [Files.bindFileNames,frames,pure,Except.pure]
   unfold fileCodes
   rw [bind_]
   change Lines.Projection.Books (f.declarationCodes {} path)
   apply Lines.Projection.declarationCodes _ Lines.Projection.init
   intro file m h
-  simp [Files.declaredModule?,Std.HashMap.getElem?_of_isEmpty frames,
-    Std.HashMap.getElem?_of_isEmpty modules] at h
+  simp [Files.declaredModule?,Std.HashMap.getElem?_of_isEmpty frames] at h
 
 structure Stored (files : Files) (table : FamilyMap) (path src : String) (ty : Vive.Source.HeaderBindings) (p : FrameSource) : Prop where
   inventory : files.availableFamilies = .ok table

@@ -38,7 +38,7 @@ def bodyContext (file : Option String) (imports : FrameInterface) (prepared : Fr
   let interface := imports.includeProvider prepared.localScope
   let tables := prepared.privateTables.fold (fun m n t => m.insert n t) interface.tables
   {file,headers := prepared.headers,interfaces := prepared.interfaces,calls := interface.calls.indexProviders,
-   tables,codes := interface.codes,retain,sites := prepared.expansion.map (·.sites) |>.getD #[],
+   tables,codes := interface.codes,shapes := interface.shapes,retain,sites := prepared.expansion.map (·.sites) |>.getD #[],
    surfaceNotes := prepared.expansion.isSome || !prepared.headers.isEmpty || !prepared.interfaces.isEmpty}
 
 def FrameInterface.knowsType (s : FrameInterface) (name : String) : Bool :=
@@ -49,16 +49,11 @@ def FrameSource.checkNames (prepared : FrameSource) (imports : FrameInterface) :
   let hasCode := fun name => (prepared.scope.codes.group? name).isSome || (imports.codes.group? name).isSome
   prepared.localNames.check imports.knowsType hasCall hasCode
 
-/-- Child projections use the imported layout and the current file's
-    names for the nested record. -/
-def Bodies.Context.initialShapes (ctx : Bodies.Context) (imports : FrameInterface) (prepared : FrameSource) :=
-  imports.shapes.withChildNames (ctx.calls.childNames prepared.scope.calls)
-
 def coreBodies (source : String) (file : Option String) (imports : FrameInterface)
     (prepared : FrameSource) (retain : Bool) : Except String (Module × Embedded) := do
   prepared.checkNames imports
   let ctx := bodyContext file imports prepared retain
-  ctx.read source (ctx.initialShapes imports prepared)
+  ctx.read source ctx.shapes
 
 /-- Recover Surface blocks while they still carry tokens or authored text. -/
 def embeddedBodies (source file : String) (scope : FrameInterface) : Except String (Module × Embedded) := do

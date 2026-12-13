@@ -47,7 +47,8 @@ In this Surface example the producer can stop early, and the consumer reads
 exactly the elements the producer wrote.
 
 ```vive
-defaults word wrapping
+places: word
+arithmetic wrapping
 struct Item value tag
 
 fn probe(n stop:word) =>

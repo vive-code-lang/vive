@@ -11,19 +11,6 @@ namespace ViveProofs.Parser.Layout.Emission
 open Vive.Surface
 open Vive.Surface.Frame.Logical.Layout.Line
 
-def Command (ts : Array Token) (i stop : Nat) :=
-  let op := ts[i]!.text
-  let arg := ts[i+1]!.text
-  i+1 < stop ∧ (op = "invoke" ∨ op = "guard") ∧
-    ((Grammar.Lexical.Name arg false ∧ arg ≠ "in") ∨
-     (op = "guard" ∧ (arg.front.isDigit = true ∨ arg = "!" ∨ arg = "~")))
-
-theorem command_iff : Frame.Logical.Layout.invocationOrGuard ts i stop ↔ Command ts i stop := by
-  simp only [Frame.Logical.Layout.invocationOrGuard,Command,Bool.and_eq_true,Bool.or_eq_true,
-    beq_iff_eq,bne_iff_ne,decide_eq_true_eq,Grammar.Lexical.name_iff,or_assoc]
-
-instance : Decidable (Command ts i stop) := decidable_of_iff _ command_iff
-
 def Has (ts : Array Token) (i : Nat) (w : String) := (ts[i]?.map Token.text) = some w
 
 instance : Decidable (Has ts i w) := by unfold Has; infer_instance
@@ -44,7 +31,7 @@ theorem first_iff {ts : Array Token} : ts.findIdx? (·.text == w) = some i ↔ F
   simp only [Array.findIdx?_eq_some_iff_getElem,First,beq_iff_eq]
 
 def Arrow (ts : Array Token) (i : Nat) :=
-  if Has ts 1 "=>" then i = 1 else (Has ts 1 "|" ∨ Has ts 1 "(") ∧ First ts "=>" i
+  if Has ts 1 "=>" then i = 1 else ((Has ts 1 "|" ∨ Has ts 1 ",") ∨ Has ts 1 "(") ∧ First ts "=>" i
 
 theorem arrow_iff : arrow ts = some i ↔ Arrow ts i := by
   simp only [arrow,word_iff,Bool.or_eq_true,Arrow]
@@ -81,7 +68,7 @@ theorem storedHeader_iff : storedHeader ts ↔ StoredHeader ts := by
   simp [storedHeader,StoredHeader,usingName,word_iff,and_assoc]
 
 def Open (ts : Array Token) (deep : Bool) :=
-  Control ts ∨ Arrow ts (ts.size-1) ∨
+  Control ts ∨
   (deep = true ∧ ts[0]!.text = "edit" ∧ "as" ∈ ts.toList.map Token.text) ∨
   (deep = true ∧ (ts[0]!.text = "let" ∨ Has ts 1 ":" ∨ Has ts 1 ":=") ∧ "fn" ∈ ts.toList.map Token.text) ∨
   (deep = true ∧ ts[0]!.text = "using" ∧ ScopedBinding ts) ∨
@@ -91,8 +78,8 @@ private theorem marked (ts : Array Token) (keyword : String) : ts.any (·.text =
   rw [←Array.any_toList]
   simp only [List.any_eq_true,List.mem_map,beq_iff_eq]
 
-theorem pending_iff : pending ts deep (arrow ts) ↔ Open ts deep := by
-  simp only [Open,Control,pending,usingBlock_iff,marked,word_iff,arrow_iff,Bool.and_eq_true,Bool.or_eq_true,
+theorem pending_iff : pending ts deep ↔ Open ts deep := by
+  simp only [Open,Control,pending,usingBlock_iff,marked,word_iff,Bool.and_eq_true,Bool.or_eq_true,
     Bool.not_eq_true',beq_iff_eq,bne_iff_ne,List.contains_iff_mem,and_assoc,or_assoc]
   simp only [Bool.eq_false_iff,ne_eq,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq,word_iff,or_assoc]
 

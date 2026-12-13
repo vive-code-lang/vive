@@ -14,7 +14,7 @@ pub fn compute(seed:Seed) -> total:word {
         return right;
     };
     let both = fn() -> count:word {
-        parallel first(a) | second(b) ?;
+        invoke parallel first(a) | second(b) ?;
         return a +% b;
     };
     let subtotal = both()?;
@@ -29,7 +29,7 @@ pub fn settle(seed:word) -> total:word {
         with move job { return job.id; }
     };
     let increment = fn() -> result:word { return seed +% 1; };
-    if try parallel increment(a) | consume(b) {
+    if try invoke parallel increment(a) | consume(b) {
         return a +% b;
     }
     return consume()?;

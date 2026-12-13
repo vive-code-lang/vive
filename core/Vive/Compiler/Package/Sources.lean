@@ -132,7 +132,8 @@ private def templatesFor (files : Source.Files) (origin : String → String) (pa
   let definitions ← Surface.Frame.declarationFamilies path src
   let groups := env.ownInputs.map fun _ d =>
     {d with sourceSite? := d.sourceSite?.map fun (file,col) => (origin file,col)}
-  return (Surface.Frame.Collection.captureModes (origin path) (definitions.union groups) env.templates).toList
+  let file := origin path
+  return (definitions.union groups).toList.map fun (name,d) => (name,{d with file})
 
 private def locate (file : Option String) (d : Source.Declaration) :=
   let site := fun (l : Source.Line) => {l with file}

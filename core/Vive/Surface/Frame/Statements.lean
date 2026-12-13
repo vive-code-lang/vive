@@ -259,12 +259,11 @@ mutual
     else if logical.isSome && form == .field then store true
     else if t.text == "permit" && next == "[" && !(← get).cursor.hasPlace t.text then operation
     else if form == .indexed || next == "[" &&
-        (logical.isNone || !Logical.Terminal.exitHead t.text || (← get).cursor.hasPlace t.text) then
+        (logical.isNone || !Logical.Layout.Line.exitWord t.text || (← get).cursor.hasPlace t.text) then
       store false
     else if logical.isSome && ["drop","clear"].contains t.text && next != "(" then readCleanup t
-    else if logical.isSome && Logical.Terminal.exitHead t.text then
-      let call ← if t.text == Logical.Terminal.contextual then hasCall (← callTarget next) else pure false
-      logicalExit (← syntaxP (Logical.Terminal.readExit call)) logical.get!
+    else if logical.isSome && Logical.Layout.Line.exitWord t.text then
+      logicalExit (← take) logical.get!
     else if t.text == "return" && next != "(" then
       discard take; returns t.toSite
     else if t.text == "goto" && next != "(" then
@@ -288,13 +287,7 @@ mutual
       let prev := cursor.tokens[cursor.pos-1]!
       let at_ := if prev.text == ";" && prev.line == t.line && prev.column > t.column then prev else t
       problem at_ "unexpected ';'. End an indented statement at the newline. In a braced body, use one semicolon."
-    else if !(← structured? block itemBody) then
-      if let some l := logical then
-        let hyphenated := next == "-" && (← peekAt 1).column == t.endColumn
-        if !hyphenated && (next == ";" || (IntegerOp.parse? next).isSome || (comparison? next).isSome) then
-          logicalExit (t.toSite.token "return") l
-        else operation
-      else operation
+    else if !(← structured? block itemBody) then operation
 
   private partial def contents (armList := false) : Compile Unit := do
     expect "{"

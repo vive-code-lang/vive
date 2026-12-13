@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Statements
-import ViveProofs.Parser.Layout.ResultRules
 import ViveProofs.Parser.Layout.ColumnTest
 import ViveProofs.Parser.Layout.StaticWord
 import ViveProofs.Parser.Layout.Separators
@@ -23,27 +22,24 @@ open Vive.Surface.Frame.Logical (Header ScopedBody prepareBody placeCalls expand
 /-- An inline returned value is marked at the first expression token. -/
 def inlineBody (h : Header) :=
   let first := h.expression[0]!
-  let ret := if first.text == "if" || h.outputs.isEmpty then [] else [first.toSite.token "return"]
-  ret ++ h.expression.toList ++ [first.toSite.token "<eof>"]
+  [first.toSite.token "return"] ++ h.expression.toList ++ [first.toSite.token "<eof>"]
 
 inductive Input (h : Header) (path source : String) (firstLine : Nat) (sites : Array Frame.RowOrigin) : Array Token → Prop
   | physical (whole : h.expression.isEmpty = true) (tokens : Array Token)
       (read : Grammar.Lexer.Scan true path (.atPosition firstLine 1) source.toList (.ok tokens.toList))
-      (marked : Terminal.Indented h (privateTokens sites tokens true) raw) :
-      Input h path source firstLine sites raw
+      : Input h path source firstLine sites (privateTokens sites tokens true)
   | inline (whole : h.expression.isEmpty ≠ true) (trivia : Grammar.Lexer.Silent true source.toList) :
       Input h path source firstLine sites (inlineBody h).toArray
 
 theorem Input.marker (h : Input header path source firstLine sites raw) : EndMarker raw := by
   cases h with
-  | physical _ _ read marked =>
-    unfold EndMarker
-    rw [marked.sites.2]
+  | physical _ _ read =>
     exact Marks.marker (mixed_terminal (Grammar.Lexer.lexMixed_ok_iff.mpr read)).last
   | inline =>
     unfold EndMarker
     rw [←Array.getLast?_toList]
-    simp [inlineBody,Site.token]
+    simp only [List.toList_toArray,inlineBody,List.getLast?_append]
+    simp [Site.token]
 
 namespace CodeScope
 open Frame.Logical.CodeScope Static
@@ -260,23 +256,22 @@ def WrittenBody (path : String) (input : Array Token) (codes : Frame.Family.Scop
 
 def Prepared (path : String) (codes : Frame.Family.Scope) (names : List Frame.CodeSelection)
     (raw : Array Token) (result : ScopedBody) (inputs : Header) :=
-  ∃ bound placed expanded rules grouped resolved tokens, Frame.Logical.CodeScope.read path raw codes.codes names = .ok bound ∧
+  ∃ bound placed expanded grouped resolved tokens, Frame.Logical.CodeScope.read path raw codes.codes names = .ok bound ∧
     Calls.Expansion bound.2 0 (placed : Array Token).toList ∧
     Static.Expansion codes path placed expanded ∧
-    ResultRules.Expansion expanded false rules ∧
-    Frame.Logical.InputGroup.bind path inputs (Frame.selectPaths rules) = .ok grouped ∧
+    Frame.Logical.InputGroup.bind path inputs (Frame.selectPaths expanded) = .ok grouped ∧
     Frame.Logical.CodeScope.resolve path bound.1 grouped = .ok resolved ∧
     WrittenBody path (markedInputs resolved) codes tokens ∧
     (⟨tokens,Frame.Logical.CodeScope.symbols bound.1 tokens⟩ : ScopedBody) = result
 
 theorem prepare_iff : prepareBody path raw codes names inputs = .ok result ↔ Prepared path codes names raw result inputs := by
-  simp only [prepareBody,bind_assoc,pure_bind,bind_result,read_iff,Prepared,WrittenBody,←Calls.place_iff,←Static.expand_iff,ResultRules.expansion]
+  simp only [prepareBody,bind_assoc,pure_bind,bind_result,read_iff,Prepared,WrittenBody,←Calls.place_iff,←Static.expand_iff]
   simp [pure,Except.pure,and_assoc,exists_and_left]
   constructor
-  · rintro ⟨a,b,r,c,hc,j,hj,g,hg,d,hd,e,he,f,hf,end_⟩
-    exact ⟨a,b,r,c,hc,j,hj,g,hg,d,hd,f,⟨e,he,hf⟩,end_⟩
-  · rintro ⟨a,b,r,c,hc,j,hj,g,hg,d,hd,f,⟨e,he,hf⟩,end_⟩
-    exact ⟨a,b,r,c,hc,j,hj,g,hg,d,hd,e,he,f,hf,end_⟩
+  · rintro ⟨a,b,r,c,hc,g,hg,d,hd,e,he,f,hf,end_⟩
+    exact ⟨a,b,r,c,hc,g,hg,d,hd,f,⟨e,he,hf⟩,end_⟩
+  · rintro ⟨a,b,r,c,hc,g,hg,d,hd,f,⟨e,he,hf⟩,end_⟩
+    exact ⟨a,b,r,c,hc,g,hg,d,hd,e,he,f,hf,end_⟩
 
 namespace Arguments
 open Static
@@ -328,25 +323,22 @@ private theorem selection_sites (ts : Array Token) :
 theorem Prepared.sites (h : Prepared path codes names raw result inputs) :
     ∃ expanded, Static.Traced raw.toList expanded.toList ∧ expanded.back? = raw.back? ∧
       WrittenBody path expanded codes result.tokens := by
-  obtain ⟨body,placed,_,ts,_,words,_,scope,calls,sel,rules,group,resolve,braced,rfl⟩ := h
+  obtain ⟨body,placed,ts,_,words,_,scope,calls,sel,group,resolve,braced,rfl⟩ := h
   rw [←Calls.place_iff.mpr calls] at sel
   obtain ⟨origins,marker⟩ := CodeScope.sites scope
-  obtain ⟨ordered,lastRule⟩ := rules.sites
   obtain ⟨selected,suffix⟩ := selection_sites ts
   obtain ⟨members,ending⟩ := InputGroup.sites group
   obtain ⟨matched,before⟩ := CodeScope.resolved resolve
   obtain ⟨sites,last⟩ := Arguments.marked words
-  exact ⟨_,((((origins.trans (Calls.locations body.2)).trans (sel.all.trans ordered)).trans (selected.trans members)).trans matched).trans sites,
-    ((last.trans before).trans (ending.trans (suffix.trans lastRule))).trans (sel.terminal.trans ((Calls.terminal body.2).trans marker)),braced⟩
+  exact ⟨_,((((origins.trans (Calls.locations body.2)).trans sel.all).trans (selected.trans members)).trans matched).trans sites,
+    ((last.trans before).trans (ending.trans suffix)).trans (sel.terminal.trans ((Calls.terminal body.2).trans marker)),braced⟩
 
 theorem expression_iff (h : Header) : h.expressionBody path codes = .ok result ↔
     Prepared path codes h.codeNames (inlineBody h).toArray result h := by
   let site := h.expression[0]!.toSite
-  let ts := if h.expression[0]!.text == "if" || h.outputs.isEmpty then h.expression else #[site.token "return"] ++ h.expression
+  let ts := #[site.token "return"] ++ h.expression
   have same : (ts.push (site.token "<eof>")).toList = inlineBody h := by
-    unfold ts inlineBody site
-    dsimp only
-    split <;> simp_all
+    simp [ts,inlineBody,site]
   change prepareBody path (ts.push (site.token "<eof>")) codes h.codeNames h = .ok result ↔ _
   rw [←same,prepare_iff]
 
@@ -393,19 +385,18 @@ theorem body_iff (h : Header) : h.body path source firstLine codes sites = .ok r
   by_cases empty : h.expression.isEmpty = true
   · simp only [Frame.Logical.Header.body,if_pos empty,bind_result,lexFrame,Grammar.Lexer.lexMixed_ok_iff,prepare_iff]
     constructor
-    · rintro ⟨ts,read,raw,marked,prepared⟩
-      exact ⟨_,.physical empty ts read ((Terminal.indent_iff ..).mp marked),prepared⟩
+    · rintro ⟨ts,read,prepared⟩
+      exact ⟨_,.physical empty ts read,prepared⟩
     · rintro ⟨ts,read,prepared⟩
       cases read with
-      | physical _ raw read marked =>
-        exact ⟨raw,read,_,(Terminal.indent_iff ..).mpr marked,prepared⟩
+      | physical _ raw read => exact ⟨raw,read,prepared⟩
       | inline ne => contradiction
   · rw [inline_iff h empty]
     constructor
     · rintro ⟨trivia,done⟩; exact ⟨_,.inline empty trivia,done⟩
     · rintro ⟨ts,read,prepared⟩
       cases read with
-      | physical e _ _ _ => contradiction
+      | physical e _ _ => contradiction
       | inline _ trivia => exact ⟨trivia,prepared⟩
 
 /-- Association of the logical output names with the declaration

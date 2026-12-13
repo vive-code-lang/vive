@@ -189,8 +189,7 @@ private def workerCall (callArgs : Token → Compile CallArguments) : Compile (L
   return workerWords (← workerFrame site target c args)
 
 def operationHead (callArgs : Token → Compile CallArguments := fun _ => CallArguments.places <$> arguments) : Compile (Site × List String) := do
-  if (← peek).text != "parallel" || (← peekAt 1).text == "(" then return ← singleOperation callArgs
-  let site := (← take).toSite
+  let some site ← syntaxP parallelHead | singleOperation callArgs
   let left ← workerCall callArgs
   expect "|"
   let right ← workerCall callArgs

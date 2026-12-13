@@ -251,7 +251,7 @@ def computed (books : DeclarationFamily.BookSource) (path : String) (ts : Array 
     use. An unused binding still checks the literal. -/
 def initializer (books : DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) :
     Except String String :=
-  if ts.size == 1 && ts[0]!.text.startsWith "\"" then
+  if ts.size == 1 && Core.ByteLiterals.quoted ts[0]!.text then
     match Core.ByteLiterals.decode ts[0]!.text with
     | .ok _ => .ok ts[0]!.text
     | .error msg => failAt path ts[0]!.toSite "S_SYNTAX" msg

@@ -8,9 +8,9 @@ private fn choose(any:word[], index:word, first_value:word, b:word, all:word) =>
   place late = any[index]
   static for x in [first_value]
     if all return all [x b late] == Mode::Ready
-  any [first_value b late] == Mode::Ready
+  return any [first_value b late] == Mode::Ready
 private fn empty(a:Cell, b:Cell) =>
-  !any [a b].kind
+  return !any [a b].kind
 fn caller(data:word[], index:word, x:word, y:word, both:word) -> flag:word status:word cold:word
   cold = empty(Cell(x), Cell(y))?
   if try choose(data, index, x, y, both, value) return value, 1, cold

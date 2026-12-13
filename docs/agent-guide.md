@@ -145,7 +145,7 @@ Read only places live on every path. Restore loans and owners before looping. Fr
 
 | Need | Expression or rule |
 | --- | --- |
-| Checked conversion | `T(x)`. Widening into a containing integer domain can be implicit. |
+| Checked conversion | `T(x)`. Same-sign widening can be implicit. Convert explicitly between `word` and `u64`. |
 | A wide intermediate | Convert an operand **before** the operation. `word(x + 1)` still adds at the type of `x`. |
 | Wrap at operand width | `+%`, `-%`, `*%`, `<<%`, `>>%`. Shift counts wrap modulo the data width. |
 | A bit pattern | `u8.from_bits(x)` keeps the low byte. `i8.from_bits(255)` is −1. `u8(x)` refuses for 256. |
@@ -157,7 +157,7 @@ Read only places live on every path. Restore loans and owners before looping. Fr
 
 `&&`, `||` and `if test then x else y` skip unselected operands. `min` and `max` evaluate all operands left to right. Selections keep the common type. For `b:u8`, `max(b, 255) +% 1` yields 0. `delta := -2` defaults to i64.
 
-`+ - *`, unary minus and shifts check by default. Zero divisors refuse. Signed division truncates toward zero, arithmetic right shift rounds down. Signed minimum divided by −1 overflows. Its remainder is zero. Group comparisons like `(a < b) == expected`. `& | ^` operate on bits, `!` negates a condition. Compare signed and unsigned in a common domain.
+`+ - *`, unary minus and shifts check by default. Zero divisors refuse. Signed division truncates toward zero, arithmetic right shift rounds down. Signed minimum divided by −1 overflows. Its remainder is zero. Group comparisons like `(a < b) == expected`. `& | ^` operate on bits, `!` negates a condition. For `b:u8` and `n:i16`, write `i16(b) < n`.
 
 Set `arithmetic checked`, `wrapping` or `trap` for subsequent functions. Override after the name, e.g. `fn f [checked]`. Under `[trap]`, failed integer operations and conversions fault past `on fail`. Bounds still refuse.
 
@@ -291,17 +291,16 @@ fn mode(name:bytes) =>
     "w" | "write" => return 2
     _ => fail
 
-fn width(n) =>
-  n <= u8.max => 1
-  n <= u16.max => 2
-  n <= u32.max => 4
-  8
+pub fn width(n:word):word
+  if n <= u8.max return 1
+  if n <= u16.max return 2
+  if n <= u32.max return 4
+  return 8
 
-fn priority(urgent ready) -> rank
-  rank =
-    urgent => 3
-    ready => 2
-    _ => 1
+pub fn priority(urgent ready:word) -> rank:word
+  if urgent != 0 then rank = 3
+  else if ready != 0 then rank = 2
+  else rank = 1
 
 fn gcd(val a b) =>
   while b != 0
@@ -320,8 +319,8 @@ private fn clear(edit n)
 
 private fn tick(edit n, k)
   match k
-    0 => invoke clear(..)?
-    1 => clear(..)?
+    0 => clear(edit n)?
+    1 => return clear(edit n)?
   n++
 
 fn ticks(k) =>
@@ -331,9 +330,9 @@ fn ticks(k) =>
 ```
 
 - Indent under `if test`. Align `else` with `if`. Inline use `if test then x += 1`. Before `break`, `continue`, `fail` or `return` omit `then`.
-- `if test then x else y` selects a value. Standalone `test => a, b` returns on true. An anonymous result can end in a fallback expression. Final `f(x)?` drops partial results on refusal.
-- `dst[i] |= active => mask` updates and **continues**. False skips index and value. Indent alternatives under `dst[i] =` or `dst[i] |=`. First match wins. End with `_ =>` to initialize on every path.
-- `Tag => invoke f(..)?` **continues** on success. `Tag => f(..)?` **returns**, even for void calls. Indent statements below `Tag =>` to continue. `ticks(0)` gives 1, `ticks(1)` gives 0. Unmatched arms fall through. Use `|` for alternatives and `_ => fail` to refuse. Quoted arms match whole byte strings including zeroes.
+- `if test then x else y` selects a value. Write `if test return a, b` for an early exit. Write `return` on the last line too. `return f(x)?` drops partial results on refusal.
+- `if active then dst[i] |= mask` skips both index and value when false. Use `else if` to select the first matching update.
+- An inline arm and its indented spelling behave alike. In `tick`, arm 0 continues to the increment. Arm 1 returns after clearing. So `ticks(0)` gives 1 and `ticks(1)` gives 0. Unmatched integers and bytes fall through. Use `|` for alternatives and `_ => fail` to refuse. Quoted arms match whole byte strings including zeroes.
 - `x in a..b` excludes `b`, `x in a..=b` includes it, `x in [2 5 9]` tests a set. `x in "ABC"` tests a **single byte** against the three alternatives. `guard a, b` checks predicates in order.
 - `for i in ..n` starts at 0. Use `..=n` to include n, even `word.max`. `repeat n` omits the index. `repeat` with `until done` runs at least once. Backwards, decrement from n under `while i > 0` before indexing.
 - After `while 1` with all successes inside, end with `fail`. Implicit success would require live results.
@@ -342,7 +341,7 @@ fn ticks(k) =>
 
 ### Products, field names and edits
 
-`pub` exports the type name. `pub opaque record Item read id:word seal:word` exposes only id. Clients can match a `pub sealed variant`. `derive copy forget` needs both permissions on every field. Dispose records lacking `forget`. `repr C` includes padding. Equality ignores padding and needs visible, comparable fields. Records and resources allow `..Fields:T` and trailing `places:` defaults.
+Types can follow their callers. `pub` exports the type name. `pub opaque record Item read id:word seal:word` exposes only id. Clients can match a `pub sealed variant`. `derive copy forget` needs both permissions on every field. Dispose records lacking `forget`. `repr C` includes padding. Equality ignores padding and needs visible, comparable fields. Records and resources allow `..Fields:T` and trailing `places:` defaults.
 
 `region.vive`
 
@@ -424,7 +423,7 @@ Import `std/option.vive` for `Option<T>`, `Some(...)`, `None()`. `option_ref(&op
 
 ## 6. Parse and write bytes
 
-Borrow `bytes` or write through `edit dst:mutbytes`. Pass a literal directly or bind `src := "A\x00é"`. Here `src.len` is four bytes, no terminator. Compare whole views with `==` or `!=`. `src[i]` reads a word. `src[i] in ":"` tests for 58. Stores above 255 refuse. Mask explicitly for truncation.
+Borrow `bytes` or write through `edit dst:mutbytes`. `"\u{ff}"` is UTF-8 (C3 BF) and `b"\xff"` is one byte (FF). `.len` counts bytes without a terminator. Compare whole views with `==` or `!=`. `src[i]` reads a word. `src[i] in ":"` tests for 58. Stores above 255 refuse. Mask explicitly for truncation.
 
 ### Separate validation from commitment
 
@@ -697,7 +696,7 @@ imports std/segments std/slice_search
 
 fn first_mark(src:bytes, base count stride:word) -> index:word, found:word=0
   expand OffsetsFrom i at base count stride
-    src[at] => i, 1
+    if src[at] != 0 return i, 1
   return count
 
 fn nonempty_blocks(src:bytes width:word): word
@@ -939,7 +938,7 @@ fn last(): word
   return vector_pop(edit xs)?
 ```
 
-The set consumes duplicates. The vector keeps first occurrences, so popping gives 4. Popping an empty vector refuses.
+The set consumes duplicates, so popping gives 4. Empty pop refuses. `set_try_insert` returns duplicates on refusal. `set_replace` returns `None` or `Some(old)`, or refuses with the offer.
 
 | Generic vector operation | Contract |
 | --- | --- |
@@ -1369,7 +1368,7 @@ Input 40 yields 15 and 40. Use `pub family` or `pub fragment` to export a templa
 - `..body` inserts an indented block including its exits. `expand Foo(..)` and `instantiate Bar(..)` forward matching arguments. Pass `(base:word, delta:u8)` as one text argument.
 - Inline forms `a:word[4] := [static for i in ..4 => base + i]` and `rows:bytes[] := [static for i in ..4 => data[i,1]]` evaluate once per selected row, in order until refusal. `v{i}` names an earlier binding.
 - `static for i in 1..4` scopes 1, 2, 3 separately. `1..=4` includes 4. Try `..Color.len` or `..(2 * n)`. Use `lane{i}`, `{(4 * i)}` or `row.{field}`. In `static for bits in [4]`, `x.bits[..bits]` reads four low bits. Bind shifts outside braces. `static expand` keeps generated locals in one scope.
-- Iterate rows, tables or codes. Use `static wide := n > 1`, `static if wide`, `static else`. `instantiate Family(word)` emits declarations. `defaults ..Family word checked` imports defaults and sets arithmetic. Omit `checked` to inherit the policy.
+- Iterate rows, tables or codes. Use `static wide := n > 1`, `static if wide`, `static else`. `instantiate Family(word)` emits declarations and preserves the caller’s arithmetic policy.
 - `namespace wire` publishes `fn read` as `wire_read`. Bare `namespace` resets it. Importers select `calls wire: read write`. Independently, `namespace types Cloud` prefixes subsequent types and codes once per file. Local `Point` becomes `CloudPoint`. Shorten with `types Cloud: Point`.
 
 ## 12. Write a native command and join work
@@ -2009,7 +2008,7 @@ fn test_codes()
   fp := reader_address()?
   guard indirect(fp, 34)? == 2
   if try indirect(0, 34, unexpected) fail
-  guard channel("\x00")? == 0
+  guard channel("\0")? == 0
   if try channel("ab", value) fail
 ```
 
