@@ -650,7 +650,7 @@ or [a loan into an imported collection](RESOURCES.md#follow-two-owners-through-a
 
 ## Call the frontend from a tool
 
-The installed compiler supports both commands below as `vive request` and `vive serve`. In a source checkout, `./vive request` reads one JSON object from stdin. `./vive serve` reads one object per line and writes one response per line until stdin closes. Each request supplies its own path and options. Each response has a `result` or an `error` field. Check the field on every line of a persistent session.
+The installed compiler supports both commands below as `vive request` and `vive serve`. In a source checkout, `./vive request` reads one JSON object from stdin. `./vive serve` reads one object per line and writes one response per line until stdin closes. Each request supplies its own path and options. Each response is compact UTF-8 JSON with sorted object keys and a `result` or an `error` field. Check the field on every line of a persistent session.
 
 Set `source` to the unsaved entry text. In `files`, map dependency paths to their unsaved text. Include edits to indirect imports, such as a value module reached through a framed caller. To override physical imports or provider files, use absolute paths or keys relative to the entry directory. Checking, `run` and `build` use those edits for the current request only. If an edit has a syntax error, `error.token` reports the token at the diagnostic location in the edited text when one is available. If you compile emitted Core separately, its imports still refer to files on disk.
 
@@ -682,7 +682,7 @@ printf '%s\n' '{"operation":"run","path":"surface/spec/examples/sum.vive","entry
 ```
 
 ```json
-{"result":{"observation":{"status":"ok","result":66}}}
+{"result":{"observation":{"result":66,"status":"ok"}}}
 ```
 
 For a value-module `measure` request, `lowerNs` includes rendering the callable export and its source map. `coreBytes` gives the UTF-8 size of that export for each round.

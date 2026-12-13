@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Driver.ApiJson
 import Vive.Surface.Driver.Module
 
 namespace Vive.Surface.Driver
@@ -61,13 +62,13 @@ def protocol (handle : Json → IO Json) (serve : Bool) : IO UInt32 := do
       if line.isEmpty then break
       data := data ++ line
     let (code,r) ← rpc handle data
-    out.putStrLn r.compress
+    out.putStrLn (canonicalJson r)
     return code
   repeat
     let line ← input.getLine
     if line.isEmpty then break
     let (_,response) ← rpc handle line
-    out.putStrLn response.compress
+    out.putStrLn (canonicalJson response)
     out.flush
   return 0
 
