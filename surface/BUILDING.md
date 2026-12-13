@@ -318,7 +318,14 @@ out=$(mktemp -d)
 Pass `--core-library FILE` to select a separate procedure provider.
 See the [provider and client example](tests/component/test_provider_stage.py).
 
-The running Surface compiler checks and reloads the providers by default. To run a separate declaration query, use `--core-query interpreted` or `--core-query compiled`. Setting `--lake PATH` or `LAKE` also selects a separate query and defaults to interpreted mode.
+For `build-lib`, the running Surface compiler checks and reloads
+providers by default. To use a separate declaration reader, pass
+`--core-query interpreted` or `--core-query compiled`. Setting
+`--lake PATH` or `LAKE` also selects a separate reader and defaults to
+interpreted mode. These options also apply to `core-api`, `context` and
+`edit`. Direct source commands such as `check`, `run` and
+`emit-core-export` admit the client and provider together. Pass only
+`--core-library FILE` to select their provider.
 
 The builder copies the client and provider into one private tree. Each
 shared file has one copy, including dependencies in the installed library.

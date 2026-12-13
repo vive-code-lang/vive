@@ -33,7 +33,8 @@ def main():
         path=out/'report.tmp'; path.write_text(json.dumps(report,indent=2)+'\n'); path.replace(out/'report.json')
 
     def run(label,source,engine,selection=None,within=False,rejection=None,command='core-api',invalid=False):
-        argv=[ROOT/'surface/vive',command,source,'--lake',lake,'--core-query',engine]
+        argv=[ROOT/'surface/vive',command,source]
+        if command=='core-api': argv+=['--lake',lake,'--core-query',engine]
         for name in selection or []: argv+=['--select',name]
         if within: argv+=['--within']
         result=subprocess.run(list(map(str,argv)),cwd=ROOT,capture_output=True,text=True,timeout=180)

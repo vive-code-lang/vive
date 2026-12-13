@@ -6584,7 +6584,7 @@ The group contains one `libvive.so`. Each entry has its own `vive_<entry>` symbo
 #### Build with a checked Core provider
 
 <a id="s-build-003"></a>
-**S-BUILD-003 - Capture and stage the providers.** [Standard modules](../../core/std/modules.md) import the declarations they use. Select a separate provider for an interface with `--core-library FILE`. The running Surface compiler checks the selected providers by default. `--core-query interpreted` and `--core-query compiled` select a separate declaration query. `--lake PATH` or `LAKE` selects the external toolchain and defaults to interpreted mode.
+**S-BUILD-003 - Capture and stage the providers.** [Standard modules](../../core/std/modules.md) import the declarations they use. Select a separate provider for an interface with `--core-library FILE`. For `build-lib`, the running Surface compiler checks the selected providers by default. `--core-query interpreted` and `--core-query compiled` select a separate declaration query. `--lake PATH` or `LAKE` selects the external toolchain and defaults to interpreted mode.
 
 The provider profile covers ordinary word calls, scalar results and named outcomes, and retained readonly byte or word views. Each binding, including an unused declaration, must satisfy the provider contract. The selected entry must also satisfy the native value ABI. Ownership transfer, mutable or host carriers, stored Core variants, private operation units and native records require separate admission. Provider selection grants no foreign or assembly authority. For source emission, see [S-EXPORT-002](#s-export-002).
 

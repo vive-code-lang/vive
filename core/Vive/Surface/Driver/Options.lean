@@ -18,8 +18,6 @@ structure Options where
   opt : String := "2"
   debug : Bool := false
   debugInfo : Bool := false
-  lake : Option String := none
-  coreQuery : Option String := none
   deriving Inhabited
 
 def commands := ["check","api","signature","emit-core","emit-core-export","run","build"]
@@ -46,10 +44,6 @@ private partial def flags (o : Options) : List String → Except String Options
         unless ["0","2","s"].contains v do throw "expected --opt 0, 2 or s"
         pure {o with opt := v}
       | "--entries" | "--link-layout" => throw s!"{key} requires build-lib"
-      | "--core-query" => do
-        unless ["compiled","interpreted"].contains v do throw "expected --core-query compiled or interpreted"
-        pure {o with coreQuery := some v}
-      | "--lake" => pure {o with lake := some v}
       | "--select" => throw "--select requires core-api"
       | _ => throw s!"unknown option {key}"
     flags o rest
@@ -61,8 +55,6 @@ def options (args : List String) : Except String Options := do
   let o ← flags {operation := op,path} rest
   if o.exportName.isSome && op != "emit-core-export" then
     throw "--export-name is supported only by emit-core-export or build-lib"
-  if o.lake.isSome && o.provider.isNone then throw "--lake requires core-api, build-lib or --core-library"
-  if o.coreQuery.isSome && o.provider.isNone then throw "--core-query requires core-api, build-lib or --core-library"
   if (o.debug || o.debugInfo) && op != "build" then throw "--debug and --debug-info require build"
   if op == "build" && o.output.isNone then throw "build requires --output"
   if o.provider.isSome && op == "emit-core-export" && o.output.isNone then
