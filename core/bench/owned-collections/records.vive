@@ -1,82 +1,28 @@
-# Eight different keys share each group; four share each (group, first word).
+# Eight different keys share each group. Four share the first payload word.
 # Equal queries are independently allocated, so only content can identify keys.
 pub record Key group:word payload:owner
 pub record Value tag:word payload:owner
 
-proc make_payload in data?:owner lo:word hi:word ok data lo hi err lo hi
-  owner.from data lo hi else refused
-  return ok
-refused:
-  return err
-end
+arithmetic wrapping
 
-pub proc make_key in key?:Key i:word ok key i err i
-  locals data:owner group:word lo:word hi:word
-  shr group i 3
-  and lo i 1
-  shr hi i 1
-  and hi hi 3
-  call make_payload data lo hi -> pack_key refused
-pack_key:
-  pack key group data
-  return ok
-refused:
-  return err
-end
+fn make_payload lo hi:word -> data:owner
+  owner.from data lo hi?
 
-pub proc make_value in value?:Value i:word revision:word ok value i revision err i revision
-  locals data:owner tag:word salt:word lo:word hi:word
-  add salt revision 90
-  xor lo i salt
-  add hi i 17
-  add hi hi revision
-  add tag i 1000
-  add tag tag revision
-  call make_payload data lo hi -> pack_value refused
-pack_value:
-  pack value tag data
-  return ok
-refused:
-  return err
-end
+pub fn make_key(i:word):Key
+  return Key(i >> 3, make_payload(i & 1, (i >> 1) & 3)?)
 
-# Fold all the fields from a removed record; teardown of the other records is
-# timed too, but it does not expose implementation-specific iteration order.
-proc fold_fields in digest:word tag:word data:owner ok digest tag err digest tag
-  locals lo:word hi:word
-  owner.load lo data 0 -> second failed
-second:
-  owner.load hi data 1 -> fold failed
-fold:
-  mul digest digest 33
-  add digest digest tag
-  mul digest digest 33
-  add digest digest lo
-  mul digest digest 33
-  add digest digest hi
-  drop data
-  return ok
-failed:
-  drop data
-  return err
-end
+pub fn make_value(i revision:word):Value
+  return Value(i + 1000 + revision, make_payload(i ^ (revision + 90), i + 17 + revision)?)
 
-pub proc fold_key in digest:word key:Key ok digest err digest
-  locals group:word data:owner
-  unpack key group data
-  call fold_fields digest group data -> done failed
-done:
-  return ok
-failed:
-  return err
-end
+# Read both words before updating the digest. Teardown of surviving records
+# is timed too, but does not contribute any implementation-specific order.
+fn fold_fields(edit digest:word, tag:word, data:&owner)
+  digest = ((digest * 33 + tag) * 33 + data[0]) * 33 + data[1]
 
-pub proc fold_value in digest:word value:Value ok digest err digest
-  locals tag:word data:owner
-  unpack value tag data
-  call fold_fields digest tag data -> done failed
-done:
-  return ok
-failed:
-  return err
-end
+pub fn fold_key(edit digest:word, take key:Key)
+  using key
+  fold_fields(edit digest, key.group, &key.payload)?
+
+pub fn fold_value(edit digest:word, take value:Value)
+  using value
+  fold_fields(edit digest, value.tag, &value.payload)?
