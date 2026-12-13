@@ -165,7 +165,7 @@ def withParameters (route : TypeLookup) (name : String) :=
 
 def memberType (route : TypeLookup) (path ty : String) (line start : Nat) : Except String String := do
   let site := Site.atPosition line start
-  let bound ← if ty.any (fun c => c == '<' || c == '[' || c == '&' || c == '@') then do
+  let bound ← if ty.any (fun c => c == '<' || c == '[' || c == '&' || c == '@' || c == '`') then do
     let ts ← lex path ty line
     let args := ts.pop.toList.map fun t => {t with toSite := Site.atPosition line (start + t.column - 1)}
     pure (bindTypeNames route args)
@@ -218,12 +218,21 @@ private def fieldName (w : String) : String :=
     let name := w.takeWhile (· != ':')
     if name == w then w else memberName name ++ w.drop name.length
 
+/-- Domain names have their own token reader. Data headers share the
+    spelling of their constructor and type parameters with type uses. -/
+private def productName (kind name : String) :=
+  if (name.front == '`' || name.back == '>') && kind != "domain" then
+    Frame.TypeNames.expandNotation name else name
+
 /-- Complete groups on each line so a stray name or marker cannot
     change the next row. Nominal admission still resolves every type. -/
 private def productDeclaration (header : Line) (start : Cursor) (text : String)
     (defaultType : Option String) (codes : Frame.Codes) (indexOnly : Bool) (route? : Option TypeLookup) : Except String Declaration := do
   let (hidden,mobile,head) := recordModifiers header.words
-  let kind :: name :: rest := head | header.problem "expected a nominal declaration"
+  let kind :: raw :: rest := head | header.problem "expected a nominal declaration"
+  let name := productName kind raw
+  let header := if name == raw then header else
+    {header with content := .text (header.words.set (header.words.length-rest.length-1) name)}
   if kind == "type" && rest.head? == some "packed" then
     header.problem s!"write 'packed {name}' to declare a wire layout"
   if kind == "packed" && (hidden || mobile) then
@@ -275,7 +284,7 @@ def indentedProduct (file : Option String) (text : String) (first : Nat) (defaul
   let (words,route?) ← match route?,recordModifiers words with
     | _,(_,_, "packed" :: _) => pure (words,none)
     | some bind,(_,_,kind :: name :: tail) => do
-      let route := withParameters bind name
+      let route := withParameters bind (productName kind name)
       let typed ← memberTypes (some route) (file.getD "<source>") kind start raw (raw.length-tail.length)
       pure ((nominalHeader typed).2,some route)
     | _,_ => pure (words,none)

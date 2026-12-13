@@ -1940,6 +1940,13 @@ base count` expands as `record Span tag:u8 base count:word`. An explicit
 annotation supplies the type of its whole group. Named defaults in
 `signature:` and `places name:T` apply to procedures only.
 
+A record, resource, host type, variant, packed layout or type alias can
+quote its name. For example, ``record `slot-box`<T> value:T`` declares the type
+of ``item:`slot-box`<word>``. Backticks can also enclose a type
+parameter or a single name in an imported type path. Quoting preserves
+the name’s identity, scope and permissions. Built-in type names remain
+reserved.
+
 A typed or selected field can use a quoted name. For example,
 ``record Row `else`:word`` declares the field read by `` row.`else` ``.
 Quotes also work on typed variant payloads and packed fields.

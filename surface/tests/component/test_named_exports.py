@@ -91,6 +91,20 @@ pub fn run(x:word):word => pick(x)?
             self.assertEqual(result['observation']['result'], expected)
             self.assertEqual(self.replay(unit, x), result['observation'])
 
+    def test_quoted_type_names_survive_nested_specialization(self):
+        source = """type `Amount` = word
+record `slot-box`<`T`> value:`T` derive copy forget
+variant `Reply` = Row item:`slot-box`<Amount> | Empty
+pub fn run(n:word):word
+  x := Reply.Row(`slot-box`(n))
+  match x
+    Row(item) => return item.value
+    Empty => return 0
+"""
+        unit = request('emit-core-export', path='nested.vive', source=source, entry='run',
+                       outputDir=self.base)
+        self.assertEqual(self.replay(unit, 41)['result'], 41)
+
     def test_quoted_case_and_payload_keep_distinct_initializers(self):
         source = """variant Phase
   `derive` `else`:word=7

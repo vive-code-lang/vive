@@ -25,12 +25,11 @@ def select (site : Line) (methods : Targets.Methods) : Except String Targets.Met
     methods := methods.insert name (target,site)
   return methods
 
-def nominal? (line : Line) : Option String :=
-  let words := (nominalHeader line.words).2
-  match (recordModifiers words).2.2 with
-  | "dynamic" :: name :: _ => some (name.takeWhile fun c => c.isAlphanum || c == '_')
-  | "packed" :: name :: _ => some (name.splitOn "<").head!
-  | _ => TypeNames.declared? {header := {line with content := .text words}}
+private def nominal? (kind name : String) : Option String :=
+  match kind with
+  | "dynamic" => some (name.takeWhile fun c => c.isAlphanum || c == '_')
+  | "packed" => some (memberName (Targets.name name))
+  | _ => (TypeNames.declaredName? kind name).map memberName
 
 def nameCodes (published : String → String) (header : Line) : Line :=
   match header.words with
@@ -62,10 +61,11 @@ def Inventory.add (found : Inventory) (site : Line) (public_ : Bool) : Inventory
   | "table" :: name :: _ | "static" :: "table" :: name :: _ =>
     return {found with tables := found.tables.push (name,public_,site.number)}
   | _ =>
-    let some name := nominal? site | return found
-    let found := {found with nominal := found.nominal.push (name,public_,site.number)}
     let header := (nominalHeader site.words).2
-    let (_,_, "variant" :: _) := recordModifiers header | return found
+    let (_,_,kind :: raw :: _) := recordModifiers header | return found
+    let some name := nominal? kind raw | return found
+    let found := {found with nominal := found.nominal.push (name,public_,site.number)}
+    if kind != "variant" then return found
     let visible := public_ && header.head? != some "private"
     return {found with codes := found.codes.push (name,visible,site.number)}
 

@@ -31,14 +31,14 @@ def nominal? (s : TypeNames) (name : String) :=
 def getD (s : TypeNames) (name fallback : String) := (s.lookup? name).getD fallback
 
 open Lexer (ascii byteAt digit) in
-/-- Look for loans, dimensions and nondecimal or separated numerals
+/-- Look for quoted names, loans, dimensions and nondecimal or separated numerals
     in type arguments before allocating their expanded spelling. -/
 def hasNotation (ty : String) : Bool := scan 0 false
 where
   scan (i : Nat) (count : Bool) : Bool :=
     if h : i < ty.utf8ByteSize then
       let b := ty.getUtf8Byte i h
-      if b == ascii '&' || b == ascii '[' then true
+      if b == ascii '&' || b == ascii '[' || (b == ascii '`' && byteAt ty (i-1) != ascii '#') then true
       else if count && (b == ascii 'x' || b == ascii 'b' || b == ascii '_') && digit (byteAt ty (i-1)) then true
       else scan (i+1) (b == ascii '<' || b == ascii ',' || (count && (digit b || b == ascii '-' || b <= ascii ' ')))
     else false
@@ -64,9 +64,10 @@ private def explicitType : Nat → String → String
       let width := width.trim
       if width.isEmpty then return "slice<" ++ item ++ ">"
       return arrayType item width
-    let head := ty.takeWhile (· != '<')
-    if head == ty then return ty
-    let .ok args := Core.TypeExpr.applicationArgs ty head | return ty
+    let raw := ty.takeWhile (· != '<')
+    let head := if raw.contains '`' then ".".intercalate ((raw.splitOn ".").map Source.memberName) else raw
+    if raw == ty then return head
+    let .ok args := Core.TypeExpr.applicationArgs ty raw | return ty
     if head == "array" then
       if let [item,width] := args then return arrayType (explicitType fuel item) width
     return head ++ "<" ++ String.intercalate "," (args.map (explicitType fuel)) ++ ">"
@@ -80,10 +81,13 @@ def expandNotation (ty : String) : String := Id.run do
 /-- Nominal declarations after lowering packed headers. -/
 abbrev dataKinds := ["type","domain","record","variant","resource","host","opaque","bytefields"]
 
-def declared? (d : Source.Declaration) : Option String := do
-  let (_,_,kind :: name :: _) := Source.recordModifiers d.header.words | none
+def declaredName? (kind name : String) : Option String := do
   guard (dataKinds.contains kind)
   return if kind == "domain" then name.takeWhile (· != '=') else Source.Targets.name name
+
+def declared? (d : Source.Declaration) : Option String := do
+  let (_,_,kind :: name :: _) := Source.recordModifiers d.header.words | none
+  declaredName? kind name
 
 def erase (s : TypeNames) (name : String) : TypeNames :=
   {s with bindings := s.bindings.erase name, entryTypes := s.entryTypes.erase name}

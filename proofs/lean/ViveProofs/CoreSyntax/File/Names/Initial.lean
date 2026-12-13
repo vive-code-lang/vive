@@ -45,6 +45,7 @@ theorem nominal (hit : TypeNames.declared? d = some name) : Nominal d := by
   split at hit
   · rename_i v m kind n tail form
     refine ⟨_,_,_,_,_,form,?_⟩
+    unfold TypeNames.declaredName? at hit
     cases same : TypeNames.dataKinds.contains kind
     · rw [same] at hit; cases hit
     · exact List.contains_iff_mem.mp same
