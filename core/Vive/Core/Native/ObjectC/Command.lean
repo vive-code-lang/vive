@@ -23,7 +23,7 @@ abbrev Subview (pr : ObjectShape.Projection) :=
 def Inspectable : Op → Prop
   | .beginPrefix .. | .openPrefix .. | .closePrefix .. | .pushPrefix .. | .popPrefix ..
   | .lend .. | .restore .. => False
-  | .fill .. => True
+  | .reborrow .. | .fill .. => True
   | .view _ _ _ _ l => Geometric l.layout
   | .read _ _ _ s | .write _ _ _ s => Printable s
   | .project _ _ _ pr => Printable pr.parent ∧ Subview pr
@@ -49,6 +49,7 @@ def expected (h : ScalarC.Homes) (op : Op) (yes no : String) (mode : LoadMode) :
   match op with
   | .beginPrefix .. | .openPrefix .. | .closePrefix .. | .pushPrefix .. | .popPrefix ..
   | .lend .. | .restore .. => none
+  | .reborrow dst src => return .reborrow (← h.place dst) (← h.place src) yes
   | .fill dst src n => return .fill (← h.place dst) (← h.place src) n yes
   | .view dst src off count l =>
     return .window (← h.place dst) (← h.place src) (← h.arg off) (← h.arg count) l.layout.size l.layout.alignment l.mode yes no

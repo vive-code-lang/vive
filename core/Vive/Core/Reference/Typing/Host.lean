@@ -97,6 +97,16 @@ theorem Realizes.objects (st : Realizes g f s) (shape : Typing.Object g op)
     (ran : runOp policy s m (.object op) = .ok out) (pass : out.ok) (reads : Reads g f (.object op)) (fresh : Fresh m (.object op)) :
     Realizes g (result g f (.object op) true) out.slots := by
   cases op <;> reduce_writes
+  case reborrow d src =>
+    obtain ⟨_,held,done⟩ := Result.bind_ok ran
+    cases done
+    apply st.write (writeState_occupied _ _ _)
+    have same : layout g.records (g.ty d) = layout g.records (g.ty src) := by
+      obtain ⟨a,b⟩ | ⟨a,b⟩ | ⟨_,a,b⟩ := Ty.whole_types shape
+      · rw [window_layout a,window_layout b]
+      all_goals rw [a,b]
+    rw [same]
+    exact (st.slot src).typed _ (source_slot held)
   case lend i src n elem =>
     obtain ⟨_,_,_,_,_,rfl⟩ := ElementLoan.lent ran
     apply st.write (writeState_occupied _ _ _)

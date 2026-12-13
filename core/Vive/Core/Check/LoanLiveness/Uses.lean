@@ -34,6 +34,7 @@ abbrev maskOf := BitMask.ofList
     takes precedence over the link inferred from the instruction. -/
 private def parentLinks (slots : Array Slot) : Op → List (Nat × Nat)
   | .host (.shareBytes dst src) | .lendOctets dst src
+  | .object (.reborrow dst src)
   | .object (.lend dst src ..) | .object (.view dst src ..) | .object (.project dst src ..)
   | .borrow dst src _ | .borrowCell dst src _
   | .openSlice dst src .. | .openSpan dst src .. | .openWindow ⟨dst,src,_,_,_⟩

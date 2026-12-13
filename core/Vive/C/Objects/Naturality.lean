@@ -75,7 +75,7 @@ theorem Command.natural (env : Inputs α) (cmd : Command) :
   | fill dst src n y =>
     simp only [exec,Objects.fill,Inputs.map,bind,collect]
     cases (List.range n).mapM (fun _ => env.element src) <;> rfl
-  | window | project | read | write =>
+  | reborrow | window | project | read | write =>
     simp only [exec,bind,pipe,window_map,project_map,read_map,write_map,map_word,map_bytes]
     rfl
 

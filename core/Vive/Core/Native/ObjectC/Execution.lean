@@ -12,6 +12,14 @@ theorem execute (inputs : Operands h env slots m op) (ready : Inspectable op)
     (selected : expected h op yes no whole = some cmd) :
     Paired policy h yes no slots m op (cmd.exec env m.regions) := by
   cases inputs with
+  | whole ref input source =>
+    obtain ⟨a,at_,val⟩ := Option.bind_eq_some.mp input
+    obtain ⟨d,place,step⟩ := Option.bind_eq_some.mp selected
+    simp [at_] at step
+    cases step
+    refine ⟨_,_,?_,?_,.publish place (.whole source)⟩
+    · simp [runOp,objectOp,ref,ObjectOp.destination,bind,Except.bind,pure,Except.pure]
+    · simp [Command.exec,val]
   | fill ref input =>
     obtain ⟨a,at_,val⟩ := Option.bind_eq_some.mp input
     obtain ⟨d,place,step⟩ := Option.bind_eq_some.mp selected

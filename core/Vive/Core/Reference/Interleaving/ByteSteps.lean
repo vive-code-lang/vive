@@ -145,6 +145,19 @@ private theorem Watch.primitive {p : Checked} {k : Watch p.records} (was : k.kee
     · exact was j v (same ▸ live)
     rw [write] at live
     exact Watch.window was rights accept seen (by simpa using (fun r i h => covers.inside (r := r) (i := i) within h)) live
+  · rename_i dst src _ _ ins
+    cases ins
+    by_cases same : dst = j
+    · subst j
+      have parent := Objects.reborrowed raw live
+      have privateView : dst ∉ retires q := by simpa [List.contains_iff_mem] using accept
+      refine ⟨fun edit => ?_,fun h => (privateView h).elim⟩
+      simp only [grants,edit,Bool.not_true,Bool.false_or,Bool.and_eq_true,beq_iff_eq] at rights
+      rw [rights.2]
+      exact (was _ _ parent).1 rights.1
+    · obtain ⟨_,_,done⟩ := Result.bind_ok raw
+      cases done
+      exact was j v ((Ownership.set_other _ _ same).symm.trans live)
   · rename_i dst src _ _ repr _ _ ins
     cases ins
     rcases Objects.opened raw with same | ⟨parent,child,seen,write,within⟩

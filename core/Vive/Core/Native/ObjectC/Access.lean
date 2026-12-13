@@ -58,6 +58,14 @@ theorem Certificate.destination (c : Certificate e op y n text) : ((homes e).pla
       simp [expected,o,bind,Option.bind_eq_some] at h
   · rfl
 
+/-- The physical address and extent are identical even for an empty loan. -/
+theorem Certificate.lent (c : Certificate e (.reborrow d a) y n text)
+    (input : ((homes e).place a).bind env.descriptor = some v) (place : (homes e).place d = some p) :
+    c.run env m = some (C.Objects.assign m.regions y p (.descriptor v)) := by
+  obtain ⟨_,home,view⟩ := Option.bind_eq_some.mp input
+  rw [c.run_eq]
+  simp [expected,home,place,Command.exec,view]
+
 theorem Certificate.load (c : Certificate e (.read d a idx s) y n text)
     (access : Addressed e env a idx v i) (place : (homes e).place d = some p) :
     c.run env m = C.Objects.read m.regions p v i s.layout.size (copies c.mode s) (block s).checks y n env.uninitialized := by

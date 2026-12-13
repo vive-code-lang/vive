@@ -43,6 +43,7 @@ theorem Matched.references (m : Matched d g) (origin : d.decl.layoutSite = g.cal
       | (apply property <;> assumption)
       | (operandShape; exact ⟨by assumption, by rw [Typing.Env.record, ← lookup, ← show d.decl.origin = g.caller.origin from congrArg LayoutSite.file origin]; assumption⟩)
       | apply checkRead
+      | (operandShape; change (g.ty _).acceptsWholeLoan (g.ty _) = true; simp_all only [])
       | (operandShape; apply access)
       | (operandShape; assumption)
     all_goals try assumption

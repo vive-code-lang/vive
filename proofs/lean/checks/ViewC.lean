@@ -407,6 +407,19 @@ run_cmd
   if (read {raw.unit with definitions}).isSome then throwError "accepted exchanged byte literals"
 
 run_cmd
+  let input ← IO.ofExcept (Vive.Compiler.fromSource "pub fn two(edit a b:mutview<u16>) -> l:view<u16>@a, r:view<u16>@b
+  return a, b")
+  let r : Request := {symbol := "vive_two"}
+  let graph ← IO.ofExcept (Objects.specialize r input "two")
+  let worker ← IO.ofExcept (r.prepare graph "two")
+  let raw ← IO.ofExcept (r.emit input "two")
+  let accepts := fun unit => (Native.ObjectC.validate worker.lowering unit).isOk
+  unless accepts raw.unit do throwError "uncertified descriptor loans"
+  for field in [".len",".data",""] do
+    let definitions := raw.unit.definitions.map (·.replace ("(*a0)" ++ field) ("(*a1)" ++ field))
+    if accepts {raw.unit with definitions} then throwError "accepted another lender's descriptor"
+
+run_cmd
   let input ← Vive.Compiler.load "../../core/tests/integration/object_views/access.vive"
   let root := "copy_pairs"
   let r : Request := {symbol := "vive_entry"}

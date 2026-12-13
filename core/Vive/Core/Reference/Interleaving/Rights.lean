@@ -26,6 +26,8 @@ instance (rs d f xs) : Decidable (Delegates rs d f xs) := by unfold Delegates; i
 def grants (p : Checked) (q : CheckedProc) : Op → Bool
   | .object (.write d _ src shape) => editable q.decl d && width p.records q.decl d == shape.layout.size &&
       Objects.fits p.records shape (FrameOccupancy.Composition.layout p.records (Check.slotAt q.decl src).ty)
+  | .object (.reborrow d a) => !editable q.decl d ||
+      (editable q.decl a && width p.records q.decl d == width p.records q.decl a)
   | .object (.view d src _ _ repr) => !editable q.decl d ||
       (editable q.decl src && width p.records q.decl src == repr.parentStride && width p.records q.decl d == repr.childStride)
   | .object (.project d src _ pr) =>
@@ -46,6 +48,7 @@ def grants (p : Checked) (q : CheckedProc) : Op → Bool
 def accepts (p : Checked) (d : Proc) (temporary : List Nat) (i : Nat) : Instr → Bool
   | .step (.lendOctets ..) .. | .step (.object (.lend ..)) .. | .step (.endLoans ..) .. | .step (.drop _) .. | .step (.clear _) .. => true
   | .step (.openWindow w) .. => w.dst != i || !temporary.contains i
+  | .step (.object (.reborrow dst _)) ..
   | .step (.object (.view dst ..)) .. | .step (.object (.project dst ..)) .. => dst != i || !temporary.contains i
   | .step (.call name ts xs ws) y n => Schedule.preserves p d i (.step (.call name ts xs ws) y n) ||
       (!temporary.contains i && (p.findProc? name).any fun child =>

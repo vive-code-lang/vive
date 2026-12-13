@@ -819,8 +819,9 @@ A local loan ends after its last reachable use on each control-flow edge. A surv
 
 With a reference as its source and no field names,
 `borrow.place selected parent` lends the same referent through the
-parent. Surface spells this `selected = &parent`. The usual parent
-lifetime and origin checks apply.
+parent. Surface spells this `selected = &parent`. For a window, span or
+slice, Surface spells the [whole loan](#byte-windows-and-call-arguments)
+`selected = parent`. Both forms track the parent's lifetime and origin.
 
 Core spells projected reads and borrows as `read.place` and `borrow.place`. Both accept a writable record field as their destination. For example, `read.place p.serial other serial` reads the field `serial` through `other:ref<Packet>` and assigns it to `p.serial`. The checker verifies the destination type and, for a borrowed field, its declared origin. [Field resolution](../Vive/Core/Check/PlaceOperands.lean) · [Packet example](../tests/integration/objects/packets.vive)
 
@@ -959,8 +960,8 @@ typed store. A compound update reads its old value through the same
 descriptor at those indices. The indexed store proof retains the
 original range in the destination path.
 
-Assigning a span in framed source opens its entire range with `span.len`
-and `span.open`. A conditional can select a span or an owner window.
+Assigning a span in framed source lends its entire range with
+`borrow.place`. A conditional can select a span or an owner window.
 Only the selected arm evaluates its bounds.
 [Borrowing a span](../tests/integration/source_forms/logical_calls/windows.py)
 
@@ -1079,13 +1080,15 @@ with offset zero. The same rule applies to a typed sequence, with the
 count in elements. The existing lender and bounds checks apply on both
 shared and exclusive calls.
 
-To lend a whole window or slice, Surface reads its extent and
-immediately opens that many bytes or elements at offset zero.
-The [Reference identities](../../proofs/lean/ViveProofs/Surface/SharedResult.lean)
-show that this step succeeds with the same descriptor given a valid
-input and exact count. Its generated failure edge faults, so this
-implicit check never needs a source refusal payload. A dynamic cut
-still takes its declared refusal edge.
+Surface lends a whole window, slice or span with `borrow.place child parent`
+in one total step.
+The [Reference rule](../../proofs/lean/ViveProofs/Surface/SharedResult.lean)
+preserves the complete descriptor of a live parent. The checker
+enforces the lender, permission and lifetime of the loan. In the
+[`renderedObjects` profile](../design/checked-declarations.md#check-proof-coverage),
+[the certified C statement](../Vive/Core/Native/ObjectC/Access.lean)
+copies the parent address and length, even for an empty loan.
+A dynamic cut retains its bounds check and can refuse.
 
 `bytes.window child parent first width pitch rows index ?` selects a row
 from a strided layout. Row `j` starts at byte `first + j * pitch` and

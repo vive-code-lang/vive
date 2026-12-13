@@ -103,6 +103,11 @@ def render (e : Emitter) (pc : Nat) (op : ObjectOp Nat Arg) (yes no : Nat) : Res
   let moveCells := fun (dst src : String) => if dst == src then "" else s!"memcpy({dst}.data, {src}.data, sizeof({dst}.data)); "
   let reject := fun (test : String) => "if (" ++ test ++ ") " ++ go no ++ " "
   match op with
+  | .reborrow dst src =>
+    let t := e.layout.ctype (← e.typeAt dst)
+    let value := if t == e.layout.ctype (← e.typeAt src) then r src
+      else "VV_LITERAL(" ++ t ++ "){" ++ r src ++ ".data, " ++ r src ++ ".len}"
+    return r dst ++ " = " ++ value ++ "; " ++ go yes
   | .lend dst src n _ =>
     let ty ← e.typeAt dst
     let ptr := if ty.isExclusiveView then "uint8_t" else "const uint8_t"

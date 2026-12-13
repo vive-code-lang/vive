@@ -83,6 +83,13 @@ variable {g : Env}
 theorem State.objects (h : State g s) (shape : Typing.Object g op)
     (run : runOp policy s m (.object op) = .ok out) : Values g.records g.slots out.slots := by
   cases op
+  case reborrow dst src =>
+    obtain ⟨_,read,done⟩ := Result.bind_ok run
+    cases done
+    apply h.values.put
+    rcases Ty.whole_types shape with ⟨window,_⟩ | ⟨d,a⟩ | ⟨_,d,a⟩
+    · cases t : g.ty dst <;> rw [t] at window <;> first | contradiction | exact .plain rfl
+    all_goals rw [d,← a]; exact h.read read
   case read =>
     obtain ⟨_,_,next⟩ := Result.bind_ok run
     obtain ⟨_,_,done⟩ := Result.bind_ok next

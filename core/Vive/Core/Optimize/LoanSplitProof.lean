@@ -37,13 +37,15 @@ private theorem succeeds {issues : Op → Bool} (s : LoanSplit) (valid : Valid s
   let reached := fun (q : CheckedProc) (initial : Slots) pc (values : Slots) =>
     ∃ a, Reach [(0,Phase.input)] (s.next issues q.code) (pc,a) ∧ Holds s r initial values a
   have edge {q initial pc slots op y n t} (ok : Bool) (site : q.code[pc]? = some (.step op y n))
-      (ih : reached q initial pc slots)
+      (ih : reached q initial pc slots) (possible : ok ∨ negative op)
       (kept : ∀ i, CallFrame.keeps {} i ok op → t[i]? = slots[i]?)
       (issued : ok = true → issues op → Holds s r slots t .issued) :
       reached q initial (if ok then y else n) t := by
     obtain ⟨a,prior,known⟩ := ih
     refine ⟨s.step issues a op ok,.step prior (by simp [next,site];rfl) ?_,?_⟩
-    · cases ok <;> simp
+    · rcases possible with yes | no
+      · simp [yes]
+      · cases ok <;> simp [no]
     cases a with
     | lost => trivial
     | input =>
@@ -71,19 +73,23 @@ private theorem succeeds {issues : Op → Bool} (s : LoanSplit) (valid : Valid s
       obtain ⟨a,prior,known⟩ := ih
       exact ⟨a,.step prior (by simp [next,site];rfl) (by simp),known⟩
     | op _ site raw ih =>
-      exact edge _ site ih (fun _ h => CallFrame.primitive_frame raw h)
+      exact edge _ site ih ((runOp_outcome raw).imp_right fun h => by simp [negative,h])
+        (fun _ h => CallFrame.primitive_frame raw h)
         (fun ok h => valid.result h (.primitive (grant := supply) raw ok))
-    | denied _ site _ ih | windowRefused _ site _ ih =>
-      exact edge false site ih (fun _ _ => rfl) (by simp)
+    | denied _ site can ih =>
+      exact edge false site ih (.inr (by cases Provider.mayDeny can <;> rfl)) (fun _ _ => rfl) (by simp)
+    | windowRefused _ site _ ih =>
+      exact edge false site ih (.inr rfl) (fun _ _ => rfl) (by simp)
     | scheduled _ site obs ih =>
-      exact edge _ site ih (fun _ h => CallFrame.scheduled_frame obs h) (by simp [valid.scheduled obs])
+      exact edge _ site ih (by cases obs <;> first | exact .inl rfl | exact .inr rfl | simp [negative])
+        (fun _ h => CallFrame.scheduled_frame obs h) (by simp [valid.scheduled obs])
     | call _ site prep found run exitAt ih _ =>
-      apply edge _ site ih (fun _ h => CallFrame.unpassed h)
+      apply edge _ site ih (.inr rfl) (fun _ h => CallFrame.unpassed h)
       intro ok h
       rw [ok] at exitAt
       exact valid.result h (.call prep (by rwa [Checked.findProc?_eq]) run exitAt)
     | native _ site prep found leaf _ ih =>
-      apply edge _ site ih (fun _ h => CallFrame.unpassed h)
+      apply edge _ site ih (.inr rfl) (fun _ h => CallFrame.unpassed h)
       intro _ h
       rw [valid.local_ h (by rwa [Checked.findProc?_eq])] at leaf
       contradiction
@@ -146,6 +152,10 @@ private theorem lens (input output : Nat) :
   · intro policy grant op u v made executed
     unfold opens at made
     split at made
+    · simp only [Bool.and_eq_true,beq_iff_eq] at made
+      obtain ⟨rfl,rfl⟩ := made
+      cases executed with
+      | primitive raw _ => exact fun v held => ⟨v,Interleaving.Objects.reborrowed raw held,.refl v⟩
     · simp only [Bool.and_eq_true,beq_iff_eq] at made
       obtain ⟨rfl,rfl⟩ := made
       cases executed with | primitive raw ok => exact opened raw ok

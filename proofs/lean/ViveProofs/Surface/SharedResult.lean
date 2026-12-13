@@ -11,31 +11,11 @@ namespace ViveProofs.Surface.SharedResult
 open Vive.Core Vive.Compiler.Correspondence Framed Reference Frame.Order
 open FrameOccupancy.Composition (resident)
 
-/-- Opening a byte input with its full extent preserves even the empty descriptor. -/
-theorem whole_bytes (parent : readByteView s src = .ok view)
-    (width : readArg s count = .ok n) (extent : n.toNat = view.length) :
-    runOp policy s m (.openWindow ⟨dst,src,.lit 0,count,none⟩) =
-      .ok ⟨true,s.set! dst (some (.byteView view)),m⟩ := by
-  have zero : readArg s (.lit 0) = .ok 0 := rfl
-  simp [runOp,readWindowStart,parent,width,zero,extent,ByteView.window,bind,Except.bind,pure,Except.pure]
-
-/-- Keeping the element type preserves the original count and byte address. -/
-theorem whole_typed (parent : readByteView s src = .ok view)
-    (width : readArg s count = .ok n) (extent : n.toNat = view.length) :
-    runOp policy s m (.object (.view dst src (.lit 0) count ⟨layout,.same⟩)) =
-      .ok ⟨true,s.set! dst (some (.byteView view)),m⟩ := by
-  have zero : readArg s (.lit 0) = .ok 0 := rfl
-  simp [runOp,objectOp,parent,width,zero,extent,ObjectShape.Opening.byElement,bind,Except.bind,pure,Except.pure]
-  rfl
-
-/-- The same opening on a valid slice preserves its backing and both indices. -/
-theorem whole_slice (parent : liveAt s src = .ok (.slice xs lo hi))
-    (valid : lo ≤ hi) (bound : hi ≤ xs.size)
-    (width : readArg s count = .ok n) (extent : n.toNat = hi - lo) :
-    runOp policy s m (.openSlice dst src (.lit 0) count) =
-      .ok ⟨true,s.set! dst (some (.slice xs lo hi)),m⟩ := by
-  have zero : readArg s (.lit 0) = .ok 0 := rfl
-  simp [runOp,parent,width,zero,extent,Span.project,Subarray.size,Array.toSubarray,valid,bound,bind,Except.bind,pure,Except.pure]
+/-- A complete loan takes its descriptor unchanged and cannot refuse. -/
+theorem whole (parent : liveAt s src = .ok descriptor) :
+    runOp policy s m (.object (.reborrow dst src)) =
+      .ok ⟨true,s.set! dst (some descriptor),m⟩ := by
+  simp [runOp,objectOp,parent,bind,Except.bind,pure,Except.pure]
 
 structure Cursor where
   slot : Nat
@@ -44,6 +24,7 @@ structure Cursor where
 
 /-- One observed read. The flag distinguishes a retained image from its source. -/
 inductive Selection (s : Slots) : Op → Cursor → Cursor → Reference.Value → Reference.Value → Prop where
+  | whole : Selection s (.object (.reborrow dst src)) ⟨src,image⟩ ⟨dst,image⟩ raw raw
   | field (read : Custody.select raw path = .ok item) :
       Selection s (.borrow dst src path) ⟨src,false⟩ ⟨dst,false⟩ raw (.reference item)
   | cell (pos : readArg s index = .ok i) (read : resident raw i.toNat = some item) :
@@ -68,8 +49,18 @@ private theorem descriptor {s : Slots} (read : readByteView s src = .ok v) : liv
   split at get <;> cases get
   exact live
 
-private def transfer (op : Op) (ok : Bool) : Option (Transfer op ok) :=
+private def transfer (op : Op) (ok : Bool) (prior : Option Cursor) : Option (Transfer op ok) :=
   match op with
+  | .object (.reborrow dst src) =>
+    let image := prior == some ⟨src,true⟩
+    some ⟨⟨src,image⟩,⟨dst,image⟩,fun step bound => by
+      cases step with
+      | denied no => contradiction
+      | scheduled obs => cases obs
+      | primitive raw =>
+        obtain ⟨_,live,done⟩ := Result.bind_ok raw
+        cases done
+        exact ⟨_,_,rfl,live,.whole,liveAt_set_self bound _⟩⟩
   | .borrow dst src path => some ⟨⟨src,false⟩,⟨dst,false⟩,fun step bound => by
       cases step with
       | denied no => contradiction
@@ -191,6 +182,9 @@ theorem Trail.image (t : Trail g q policy initial root pc s log k v) (image : k.
   | act before site act edge slot ih =>
     rcases edge with ⟨rfl,step⟩|⟨rfl,rfl,_⟩
     · cases step <;> try contradiction
+      case whole =>
+        obtain ⟨_,value,issued⟩ := ih image
+        exact ⟨_,value,issued.extend (.refl _)⟩
       case retain read => exact ⟨_,rfl,.at_ before site act (by simp) read (.refl _)⟩
       case part _ _ part _ =>
         obtain ⟨_,eq,issued⟩ := ih rfl
@@ -214,7 +208,7 @@ private theorem fixed (h : q.code.all (untouched root)) (run : Actual g q policy
 
 private def tick (q : CheckedProc) (dst : Nat) (op : Op) (ok : Bool) (k : Option Cursor) : Option Cursor :=
   let keep := k.filter fun s => Frame.Homes.stable op s.slot
-  match transfer op ok with
+  match transfer op ok k with
   | none => keep
   | some link =>
     if link.dst.slot < q.decl.slots.length ∧ (k = some link.src ∨

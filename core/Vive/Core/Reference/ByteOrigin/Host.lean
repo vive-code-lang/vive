@@ -18,6 +18,12 @@ private theorem derived (from_ : ∀ v, Contains item v → Derived s[src]! v) :
   · exact ⟨src,by simp [sources,target],from_ v read.spec⟩
   · exact ⟨i,by simp [sources,other],.same old⟩
 
+theorem Routed.reborrow (raw : runOp policy s m (.object (.reborrow dst src)) = .ok out) :
+    Routed s out.slots i (sources dst src i) := by
+  obtain ⟨_,read,done⟩ := Result.bind_ok raw
+  cases done
+  exact derived (fun _ inside => .same ⟨_,source_slot read,inside⟩)
+
 theorem Routed.copy (raw : runOp policy s m (.scalar dst (.copy src)) = .ok out) :
     Routed s out.slots i (sources dst src i) := by
   obtain ⟨_,ran,done⟩ := Result.bind_ok raw

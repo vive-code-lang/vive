@@ -160,6 +160,16 @@ pub fn other():word
             subprocess.check_output([ROOT / "vive", "build", *args, *out["result"], "-o", program])
             self.assertEqual([r["word"] for r in json.loads(subprocess.check_output([program]))["rows"]], words)
 
+    def test_emitted_loan_preserves_both_exits(self):
+        with tempfile.TemporaryDirectory() as cwd:
+            out = Path(cwd) / "skip.vive"
+            subprocess.check_output([ROOT / "vive", "emit-core-export", CALLS, "--entry", "skip", "-o", out])
+            for i, expected in [(1, dict(status="ok", result="hex:bb")),
+                                (3, dict(status="err", result=None, error="hex:aabb"))]:
+                reply = subprocess.check_output([ROOT / "vive", "run", out, "--entry", "skip",
+                                                 "--inputs", "hex:aabb", str(i)])
+                self.assertEqual(json.loads(reply), expected)
+
     def test_map_matches_the_callable_without_scratch(self):
         call = dict(operation="run", path=str(CALLS), entry="replace", inputs=["hex:01", 0], observationOnly=False)
         mapped, plain = (r["result"] for r in serve([call, dict(call, includeMap=False)]))

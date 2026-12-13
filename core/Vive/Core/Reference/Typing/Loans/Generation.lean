@@ -11,6 +11,7 @@ open Typing
 inductive Makes : Op → Nat → Nat → Option LoanField → Prop
   | place : Makes (.borrow dst src path) dst src path.loanField
   | cell : Makes (.borrowCell dst src index_) dst src none
+  | whole : Makes (.object (.reborrow dst src)) dst src none
   | slice : Makes (.openSlice dst src a n) dst src none
   | compact : Makes (.compactLast dst src) dst src none
   | tag (field : i ∈ ids) : Makes (.caseOf src t ids true) i src none
@@ -20,6 +21,7 @@ variable {g : Env} {f : Frame} {i j k : Nat} {op : Op}
 theorem Direct.makes (d : Direct g op) (kind : readType (g.ty i)) (issue : Issues op i) :
     (∃ j path, Makes op i j path) ∨ ∃ home rows, op = .host (.table i home rows) := by
   cases op <;> try contradiction
+  case' object op => cases op <;> try contradiction
   case host op =>
     cases op <;> try contradiction
     cases issue
@@ -69,7 +71,7 @@ private theorem variant_read {t : Ty} (h : g.payload t tag true true = some fiel
   unfold Env.payload at h
   cases t <;> first | rfl | contradiction
 
-theorem Makes.kind (m : Makes op i j path) (sig : Signature g) (types : HasOperands g op)
+theorem Makes.kind (m : Makes op i j path) (kind : readType (g.ty i)) (sig : Signature g) (types : HasOperands g op)
     (loan : (g.ty j).isLoan) : readType (g.ty j) := by
   have shape := types.1
   cases m
@@ -83,6 +85,11 @@ theorem Makes.kind (m : Makes op i j path) (sig : Signature g) (types : HasOpera
     rw [←ty,same] at form
     rw [storable form] at loan
     contradiction
+  case whole =>
+    obtain ⟨window,_⟩ | ⟨span,_⟩ | ⟨_,_,src⟩ := Ty.whole_types shape
+    · rw [read_window kind] at window; contradiction
+    · rw [span] at kind; contradiction
+    · rw [src]; rfl
   case tag => exact variant_read shape.2
   all_goals
     have root := shape.1

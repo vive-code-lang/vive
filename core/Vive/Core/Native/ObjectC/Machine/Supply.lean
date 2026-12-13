@@ -74,6 +74,17 @@ theorem Store.supply (h : Match ctx base m slots c) (rule : ctx.object op)
     ObjectC.Operands ctx.homes (project f ctx c base) slots m op := by
   cases op with
   | beginPrefix | openPrefix | closePrefix | pushPrefix | popPrefix | fill | lend | restore => contradiction
+  | reborrow d a =>
+    obtain ⟨_,src,_⟩ := Result.bind_ok ran
+    obtain ⟨_,_,more⟩ := Option.bind_eq_some.mp parsed
+    obtain ⟨_,home,_⟩ := Option.bind_eq_some.mp more
+    obtain ⟨_,pos,item⟩ := h.live (Scope.bound home) src
+    have view := rule.2
+    generalize ctx.kind a = k at item view
+    cases item <;> try contradiction
+    refine .whole src ?_ .window
+    rw [home]
+    simp [project,Inputs.map,C.Objects.Machine.env,C.Objects.Machine.descriptor,location home pos]
   | view d a o l layout =>
     obtain ⟨old,src,raw⟩ := Result.bind_ok ran
     obtain ⟨start,off,raw⟩ := Result.bind_ok raw

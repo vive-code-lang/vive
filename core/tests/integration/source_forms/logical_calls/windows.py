@@ -540,7 +540,7 @@ pub fn caller(xs:span, mode start i:word) -> value width:word
         assert observe(fn, data, 3, 0, 9, 1)[:2] == (8, 3)
         assert observe(fn, data, 3, 1, 1, 0)[:2] == (41, 1)
         assert not fn(data, 3, 1, 3, 0, *(c.byref(WORD()) for _ in range(3)))
-        self.check_framed("typing", "sourceOwnership")
+        self.check_framed("typing", "sourceOwnership", "workerSafety")
 
     def test_shared_child_windows(self):
         fn = self.export("""fn span_count(a b:word[]):word

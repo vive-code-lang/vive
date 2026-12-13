@@ -57,6 +57,12 @@ decreasing_by
     syntax itself. An aggregate source is the lvalue enclosing the
     first copied member with the type named by the byte stride. -/
 def infer (reg : Registry) (w : Worker) : Fragment → Option Context
+  | .reborrow dst src .. => do
+    let target := (← binding reg w dst).ty
+    let source := (← binding reg w src).ty
+    guard ((target == source && ["vv_bytes","vv_mutbytes","vv_slice","vv_span"].contains target) ||
+      (target == "vv_bytes" && source == "vv_mutbytes"))
+    return .reborrow (target != source)
   | .fill .. => some .fill
   | .window dst _ _ _ ty .. => do return .window (← layout reg ty) (← binding reg w dst.dst).ty
   | .project dst _ _ addr .. => do return .project (← layout reg addr.unit) (← binding reg w dst.dst).ty

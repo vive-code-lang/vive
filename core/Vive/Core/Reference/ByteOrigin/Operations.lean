@@ -11,6 +11,7 @@ private theorem pathsRaw (selected : plainRoute p q out.ok i op = some ids) (ran
     Routed s out.slots i ids := by
   unfold plainRoute at selected
   split at selected
+  · cases selected; exact .reborrow ran
   · cases selected; exact .copy ran
   · cases selected; exact .hostTable ran
   · cases selected; exact .openSlice ran

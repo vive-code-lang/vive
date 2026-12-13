@@ -21,6 +21,20 @@ theorem Store.published (h : Match ctx base m slots c) (valid : ctx.object op) (
       exact loaded place valid.2.1 width image
   | descriptor d =>
     cases seen with
+    | @whole _ _ dst src descriptor =>
+      have fit : dst < slots.size := h.width.symm ▸ Nat.lt_of_lt_of_le (Scope.bound place) h.fits
+      have seen := Interleaving.Objects.reborrowed (v := x) run
+        (by simp [ObjectOp.destination,CallInventory.value_eq_join,fit])
+      rw [CallInventory.value_eq_join] at seen
+      have view := valid.2
+      cases kind : ctx.kind src <;> rw [kind] at view <;> try contradiction
+      simp only [ObjectOp.destination,valid.1,kind]
+      cases descriptor with
+      | window => exact .view (h.resident kind (occupiedCells.full seen))
+      | span | slice =>
+        obtain ⟨_,_,held⟩ := h.has (Scope.named kind) (occupiedCells.full seen)
+        rw [kind] at held
+        cases held
     | @window dst src off count layout =>
       have within := Interleaving.Objects.openedRange run
       simp only [ObjectOp.destination,valid.2.1]

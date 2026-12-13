@@ -83,6 +83,7 @@ def call (p : Checked) (row : Row) (name : String) (ids : List Nat) (i : Nat) : 
 def sources (dst src i : Nat) := if i = dst then [src,i] else [i]
 
 def plainRoute (p : Checked) (q : CheckedProc) (tag : Bool) (i : Nat) : Op → Option (List Nat)
+  | .object (.reborrow dst src)
   | .scalar dst (.copy src) => some (sources dst src i)
   | .host (.table dst _ rows) => some (if i = dst then rows else [i])
   | .openSlice dst src .. => some (sources dst src i)

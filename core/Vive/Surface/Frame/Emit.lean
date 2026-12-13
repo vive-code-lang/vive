@@ -70,17 +70,16 @@ private def failureTarget : Compile (Option String) := do
 def State.refusal? (s : State) : Option String :=
   ((Pass.finish failureTarget s).toOption.bind (·.1))
 
-/-- Route this operation to its own fault after evaluating its operands. -/
-@[inline] def withFault (site : Site) (action : Compile α) : Compile α := do
+/-- Select a fault only for the operation on already evaluated operands.
+    Leave the enclosing refusal handler in force for calls and bounds checks. -/
+@[inline] def numericChecks (site : Site) (checked : Bool) (action : Compile α) : Compile α := do
+  unless checked && (← get).logical.arithmetic.word == .trap do return ← action
   let saved := (← get).recoveryLabel
   let label ← freshLabel
   modify fun s => {s with recoveryLabel := some ⟨label,0⟩, faults := s.faults.push (site,label)}
   let result ← action
   modify fun s => {s with recoveryLabel := saved}
   return result
-
-@[inline] def numericChecks (site : Site) (checked : Bool) (action : Compile α) : Compile α := do
-  if checked && (← get).logical.arithmetic.word == .trap then withFault site action else action
 
 /-- Repeated uses can strengthen a shared capture to exclusive access or
     ownership. Only places resolved in the enclosing lexical scope participate. -/

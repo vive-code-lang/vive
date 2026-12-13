@@ -9,6 +9,7 @@ run_cmd
 pub fn choose(head:&Row, rows:&slots<buffer<u8>>, use i n:word):bytes@head|rows
   if use != 0
     whole:bytes := head.payload[..]
+    if use == 2 return whole
     return whole[1,n]
   return rows[i][..n]"
   let files : Vive.Source.Files := {texts := [("choose.vive",text)]}

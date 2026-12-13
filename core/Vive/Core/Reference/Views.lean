@@ -210,6 +210,7 @@ def objectOp (slots : Slots) (mem : Memory) (op : ObjectOp Nat Arg) : Result Eff
   let refused : Effect := ⟨false,slots,mem⟩
   let publish := fun dst v => Effect.mk true (slots.set! dst (some v)) mem
   match op with
+  | .reborrow dst src => return publish dst (← liveAt slots src)
   | .lend view root count elem =>
     let (v,updated) ← lendElements slots mem root count elem
     return ⟨true,slots.set! view (some (.byteView v)),updated⟩

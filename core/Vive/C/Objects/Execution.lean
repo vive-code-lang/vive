@@ -53,6 +53,7 @@ def write (mem : Memory) (v : View) (index : UInt64) (width : Nat) (moves : Copi
   return save mem yes v.region bytes
 
 def Command.exec (env : Inputs α) (mem : Memory) : Command → Option (Exit α)
+  | .reborrow dst src yes => do return assign mem yes dst (.descriptor (← env.descriptor src))
   | .fill dst src n yes => Objects.fill env mem dst src n yes
   | .window dst src off count width alignment mode yes no => do
     let v ← env.descriptor src

@@ -82,6 +82,7 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
     fresh dst; read src
     if (slot dst).ty.byteCarrier == .mutbytes then available src
     pure (s.set! dst (← borrowState scope s dst src))
+  | .object (.reborrow dst src)
   | .object (.lend dst src ..) => unchanged do
     fresh dst; read src
     if (slot dst).ty.isExclusiveView then available src

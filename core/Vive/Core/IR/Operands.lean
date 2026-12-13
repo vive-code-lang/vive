@@ -60,6 +60,7 @@ def repeatedSlots (args : List Nat) (slot : Nat) : Bool :=
   | .object (.closePrefix d a n) => return .object (.closePrefix (← s .write d) (← s .take a) n)
   | .object (.pushPrefix a e n) => return .object (.pushPrefix (← s .update a) (← s .take e) n)
   | .object (.popPrefix a e) => return .object (.popPrefix (← s .update a) (← s .write e))
+  | .object (.reborrow d a) => return .object (.reborrow (← s .write d) (← s .address a))
   | .object (.view d a i n shape) => return .object (.view (← s .write d) (← s .address a) (← w i) (← w n) shape)
   | .object (.project d a i shape) => return .object (.project (← s .write d) (← s .address a) (← w i) shape)
   | .object (.read d a i shape) => return .object (.read (← s .write d) (← s .read a) (← w i) shape)

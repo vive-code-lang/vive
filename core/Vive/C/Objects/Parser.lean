@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Loops
+import Vive.C.Views.Worker.Calls
 
 namespace Vive.C.Objects
 namespace Parser
@@ -111,10 +112,19 @@ def window : Tokens → Option Fragment
     return .window dst src off count ty mode yes no
   | _ => none
 
+private def reborrow (ts : Tokens) : Option Fragment := do
+  let (.outer dst,.symbol "=" :: ts) ← Scalar.Parser.object {} ts | none
+  let (arg,.symbol ";" :: ts) ← Views.Call.Parser.operand ts | none
+  let yes ← close ts
+  match arg with
+  | .actual ⟨src,false⟩ => return .reborrow dst src false yes
+  | .borrow false src => return .reborrow dst src true yes
+  | _ => none
+
 def fragment (ts : Tokens) : Option Fragment :=
   match indexed ts with
   | some (g,rest) => read g rest <|> project g rest <|> write g rest
-  | none => window ts <|> fill ts
+  | none => window ts <|> fill ts <|> reborrow ts
 
 def parse (text : String) := (Scalar.Lexer.tokenize text).bind fragment
 

@@ -103,6 +103,7 @@ def Destination (g : Env) : DestinationOp Nat Arg → Prop
 instance : Decidable (Destination g op) := by unfold Destination; split <;> infer_instance
 
 def Object (g : Env) : ObjectOp Nat Arg → Prop
+  | .reborrow d a => (g.ty d).acceptsWholeLoan (g.ty a)
   | .lend v a n t => (g.ty a).elementLoan? (g.ty v) g.records = some (n,t)
   | .restore a v n t edit => (g.ty a).elementLoan? (g.ty v) g.records = some (n,t) ∧ edit = (g.ty v).isExclusiveView
   | .fill d a n => g.ty d = .array n (g.ty a)

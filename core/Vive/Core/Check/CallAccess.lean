@@ -32,6 +32,26 @@ def Ty.acceptsByteWindow (target parent : Ty) : Bool :=
     (target.packedFormat?.isNone || parent.packedFormat?.isNone || target.packedFormat? == parent.packedFormat? ||
       (parent.packedFormat?.any PackedFormat.isPacket && !target.packedFormat?.any PackedFormat.isPacket))
 
+/-- A whole loan keeps the descriptor's units and cannot strengthen access. -/
+def Ty.acceptsWholeLoan (target parent : Ty) : Bool :=
+  match target, parent with
+  | .span, .span => true
+  | .slice t, .slice s => t == s
+  | .view .., .view .. => target.acceptsCallArg parent
+  | _, _ => target.isByteView && target.acceptsByteWindow parent
+
+theorem Ty.whole_types {dst src : Ty} (h : dst.acceptsWholeLoan src) :
+    (dst.isWindow ∧ src.isWindow) ∨ (dst = .span ∧ src = .span) ∨
+      ∃ elem, dst = .slice elem ∧ src = .slice elem := by
+  unfold Ty.acceptsWholeLoan at h
+  split at h
+  · exact .inr (.inl ⟨rfl,rfl⟩)
+  · cases eq_of_beq h
+    exact .inr (.inr ⟨_,rfl,rfl⟩)
+  · exact .inl ⟨rfl,rfl⟩
+  · simp only [Ty.acceptsByteWindow,Bool.and_eq_true] at h
+    exact .inl ⟨by simp [Ty.isWindow,h.1],by simp [Ty.isWindow,h.2.1.1]⟩
+
 @[simp] theorem Ty.carrier_isByteView (t : Ty) : t.byteCarrier.isByteView = t.isByteView := by
   cases t <;> try rfl
   case packedBytes w f => cases w <;> rfl

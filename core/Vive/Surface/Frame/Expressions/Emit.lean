@@ -70,11 +70,8 @@ def assignSlot (s : Site) (dest : Option String) (value : String) : Compile Stri
     emit s ["int.set",out,value]
     return out
   let ty := source.getD "word"
-  if let some (length,op) := (← get).calls.wholeRead? ty target then
-    let len ← freshWord
-    emit s [length,len,value]
-    -- No authored refusal can occur between reading the extent and reborrowing it.
-    withFault s (emit s [op,out,value,"0",len,"?"])
+  if ((← get).calls.wholeRead? ty target).isSome then
+    emit s ["borrow.place",out,value]
     return out
   let shapes := (← get).shapes
   let op := if shapes.boolean ty && !shapes.boolean target then "bool-word" else if ty != "word" then "dup" else "set"

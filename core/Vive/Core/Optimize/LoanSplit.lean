@@ -21,10 +21,15 @@ def step (s : LoanSplit) (issues : Op → Bool) (phase : Phase) (op : Op) (ok : 
     if CallFrame.keeps {} s.left ok op && CallFrame.keeps {} s.right ok op then .issued else .lost
   | .lost => .lost
 
+/-- Scheduled protocols can choose either continuation. Ordinary
+    operations only refuse on a feasible negative edge. -/
+def negative (op : Op) := op.canTakeFailure || (op matches .protocol _)
+
 def next (s : LoanSplit) (issues : Op → Bool) (code : Array Instr)
     (node : Nat × Phase) : Except String (List (Nat × Phase)) :=
   match code[node.1]? with
-  | some (.step op yes no) => .ok [(yes, s.step issues node.2 op true), (no, s.step issues node.2 op false)]
+  | some (.step op yes no) => .ok ((yes, s.step issues node.2 op true) ::
+      if negative op then [(no, s.step issues node.2 op false)] else [])
   | some (.jump j) => .ok [(j,node.2)]
   | some (.ret true) => if node.2 = .issued then .ok [] else .error ""
   | _ => .ok []
@@ -34,6 +39,7 @@ def checked (s : LoanSplit) (issues : Op → Bool) (p : CheckedProc) : Bool :=
     (Analysis.Reachable.reachableFromRoots [(0, Phase.input)] (s.next issues p.code)).isOk
 
 def opens (parent dst : Nat) : Op → Bool
+  | .object (.reborrow d a) => a == parent && d == dst
   | .openWindow w => w.source == parent && w.dst == dst
   | .object (.view d a (.lit k) _ ⟨_,.same⟩) => k == 0 && a == parent && d == dst
   | _ => false

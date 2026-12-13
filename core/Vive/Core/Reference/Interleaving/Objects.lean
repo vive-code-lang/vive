@@ -135,6 +135,16 @@ theorem write_external (raw : runOp policy s mem (.object (.write dst index src 
   rw [refused_immutable view read external] at raw
   cases raw; contradiction
 
+theorem reborrowed (raw : runOp policy s mem (.object (.reborrow dst src)) = .ok out)
+    (held : out.slots[dst]! = some v) : s[src]! = some v := by
+  obtain ⟨_,read,done⟩ := Result.bind_ok raw
+  cases done
+  by_cases bound : dst < s.size
+  · simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,bound] at held
+    cases held
+    exact source_slot read
+  simp [Array.set!_eq_setIfInBounds,Array.setIfInBounds,bound,getElem!_neg] at held
+
 theorem written (raw : runOp policy s mem (.object (.write dst index src shape)) = .ok out)
     (fit : fits rs shape ty) (typed : ∀ v, s[src]! = some v → Shaped rs ty v) :
     ∃ v, readByteView s dst = .ok v ∧ Confined (covers (scale v shape.layout.size)) mem out.mem := by

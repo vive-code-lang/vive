@@ -15,7 +15,10 @@ open Vive.Compiler.Correspondence.Framed
 def Borrow (rs : List Record) (s : OperandScope) (dst src : String) (keys : List String) (op : Op) :=
   let route := s.projection src keys
   ∃ i path ty, SystemOp.Place s route.1 i ∧ Fields.Route rs s.decl.layoutSite (s.slot i).ty route.2 path ty ∧
-    Args.one (fun j => Operation.borrow j i path) (Ref s dst ty) op
+    if route.2.isEmpty && ((s.slot i).ty.isView || (s.slot i).ty.isLoanDescriptor) then
+      ∃ j, SystemOp.Place s dst j ∧ Local s j ∧ (s.slot j).ty.acceptsWholeLoan (s.slot i).ty ∧
+        Operation.object (.reborrow j i) = op
+    else Args.one (fun j => Operation.borrow j i path) (Ref s dst ty) op
 
 def Copy (rs : List Record) (s : OperandScope) (out : String) (i : Nat) (keys : List String) (op : Op) :=
   ∃ path ty, Fields.Route rs s.decl.layoutSite (s.slot i).ty keys path ty ∧ Admits rs .duplicate ty ∧

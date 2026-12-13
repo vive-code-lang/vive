@@ -16,7 +16,7 @@ def ObjectOperands (row : Facts) : ObjectOp Nat Arg → Prop
     row[src]!.present = some true ∧ (extent = .slice → row[src]!.fits (.slice elem)) ∧
       ((extent matches .buffer _) → row[src]!.fits (.buffer elem))
   | .beginPrefix .. => True
-  | .openPrefix _ src _ | .fill _ src _ => row[src]!.present = some true
+  | .reborrow _ src | .openPrefix _ src _ | .fill _ src _ => row[src]!.present = some true
   | .closePrefix _ src _ | .popPrefix src _ => (row[src]!.kind matches some (.arrayPrefix ..))
   | .pushPrefix src item _ => (row[src]!.kind matches some (.arrayPrefix ..)) ∧ row[item]!.present = some true
   | .view _ src off count _ => row[src]!.fits .bytes ∧ WordOperand row off ∧ WordOperand row count
@@ -84,7 +84,7 @@ theorem Matches.runsObject (seen : Matches rs args row slots) (ok : ObjectOperan
     obtain ⟨_,item⟩ := seen.live ok.2
     simp only [runOp,objectOp,value,item,bind,Except.bind]
     split <;> exact ⟨_,rfl⟩
-  | openPrefix | fill =>
+  | reborrow | openPrefix | fill =>
     obtain ⟨_,value⟩ := seen.live ok
     simp [runOp,objectOp,value,bind,Except.bind,pure,Except.pure]
   | view =>

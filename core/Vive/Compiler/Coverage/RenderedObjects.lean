@@ -11,7 +11,7 @@ private def summary (l : Native.Lowering) (external_ profiles : Bool) : Value :=
   let base := "Vive.Core.Native.ObjectC."
   let names := ["Covers.linked","Covers.step","Linked.run","Linked.exec","Linked.projected","Linked.projectedBytes","ABI.Profile.typed",
     "ABI.Physical.geometry","ABI.Physical.selected","Covers.site","Captured.worker","Captured.eval","Captured.exec","Matches.status","Matches.storage",
-    "Matches.rejection","absolute","equivalent","copied","valid","Certificate.receive","Certificate.stored",
+    "Matches.rejection","absolute","equivalent","copied","valid","Certificate.lent","Certificate.receive","Certificate.stored",
     "Certificate.projected","Certificate.refusedProjection","Lens.reader","Lens.write","Lens.nested","Lens.reused",
     "Lens.sibling","Lens.commute"]
   let unit := if profiles then ["Vive.C.Preprocessor.Projection.selected","Vive.Compiler.Rendered.Objects.Configured.step"]

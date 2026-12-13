@@ -71,7 +71,7 @@ private theorem payload (ran : runOp policy s mem (.caseOf j code ids true) = .o
   obtain ⟨k,hit⟩ := List.getElem?_of_mem (List.of_mem_zip member).2
   exact ⟨_,source,.cell (index:=k+1) hit⟩
 
-theorem Makes.child (m : Makes op i j path) (shape : Shape g op) (read : readType (g.ty j))
+theorem Makes.child [Resources] (m : Makes op i j path) (frame : Realizes g f s) (shape : Shape g op) (read : readType (g.ty j))
     (ran : runOp policy s mem op = .ok out) (ok : out.ok = true) (empty : s[i]! = none)
     (held : out.slots[i]! = some v) : Child s j v := by
   cases m with
@@ -86,18 +86,32 @@ theorem Makes.child (m : Makes op i j path) (shape : Shape g op) (read : readTyp
     rw [effect] at held
     cases written_value held
     exact ⟨root,source,.cell at_⟩
+  | whole =>
+    obtain ⟨_,window⟩ | ⟨_,span⟩ | ⟨_,_,ty⟩ := Ty.whole_types shape
+    · rw [read_window read] at window; contradiction
+    · rw [span] at read; contradiction
+    have issued := ran
+    obtain ⟨_,old,done⟩ := Result.bind_ok ran
+    cases done
+    cases written_value held
+    have input := source_slot old
+    have value := (frame.slot j).typed _ input
+    rw [ty,FrameOccupancy.Composition.layout] at value
+    cases value
+    exact ⟨_,input,.whole input issued held⟩
   | slice => exact slice_read ran ok held
   | tag => exact payload ran empty held
   | compact =>
     have col := shape.1
     cases h : g.ty j <;> rw [h] at col read <;> contradiction
 
-theorem Makes.derived (m : Makes op i j path) (rule : Rule g f op) (empty : s[i]! = none)
+theorem Makes.derived [Resources] (m : Makes op i j path) (rule : Rule g f op)
+    (frame : Realizes g f s) (kind : readType (g.ty i)) (empty : s[i]! = none)
     (ran : runOp policy s mem op = .ok out) (ok : out.ok = true) : Derived g s out.slots [j] i := by
   intro base support value held
   have parent := support j (.head _)
-  have kind := m.kind rule.sig rule.types parent.1
-  obtain ⟨root,source,edge⟩ := m.child rule.types.1 kind ran ok empty held
+  have kind := m.kind kind rule.sig rule.types parent.1
+  obtain ⟨root,source,edge⟩ := m.child frame rule.types.1 kind ran ok empty held
   exact projected (parent.2 kind root source) edge
 
 theorem Links.primitive [Resources] (links : Links g f s) (rule : Rule g f op) (direct : Direct g op)
@@ -115,7 +129,7 @@ theorem Links.primitive [Resources] (links : Links g f s) (rule : Rule g f op) (
         have no := frame.presence (b:=false) (rule.creation direct.independent kind issue).2
         simpa using no
       have from_ := ((rule.reads.2.1 _ issue.port).2 rfl _ (Option.mem_toList.mpr made.source)).1
-      exact links.publish (src := .exact j path) kept (made.retained rule direct ran) (made.derived rule empty ran status) from_
+      exact links.publish (src := .exact j path) kept (made.retained rule direct ran) (made.derived rule frame kind empty ran status) from_
         (rule.published direct.independent kind issue made.source ne) kind ne
     · let src := LoanOrigin.choices home rows (none : Option LoanField)
       have source : writeRoots g (.host (.table i home rows)) i = some src := rfl

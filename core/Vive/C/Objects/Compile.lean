@@ -6,6 +6,7 @@ namespace Vive.C.Objects
 open Scalar (Expr Place)
 
 inductive Context where
+  | reborrow (shared : Bool)
   | fill
   | window (element : Layout) (descriptor : String)
   | project (element : Layout) (descriptor : String)
@@ -55,6 +56,7 @@ def checks (no : String) (f : Scope → α → Option Checks) (avoid : List Stri
     recovered from the text. Copies and tests retain their symbolic
     loop indices until execution. -/
 inductive Command where
+  | reborrow (dst src : Place) (yes : String)
   | fill (dst src : Place) (count : Nat) (yes : String)
   | window (dst src : Place) (off count : Expr) (width alignment : Nat) (mode : Core.ObjectShape.OpenMode) (yes no : String)
   | project (dst : Place) (g : Guard) (width : Nat) (tests : Checks) (offset count : Nat) (yes : String)
@@ -66,6 +68,9 @@ inductive Command where
     alignof operands, tests, binders, and both jump destinations. -/
 def compile (ctx : Context) (f : Fragment) : Option Command := do
   match ctx,f with
+  | .reborrow required,.reborrow dst src shared yes =>
+    guard (shared == required)
+    return .reborrow dst src yes
   | .fill,.fill dst src n yes => return .fill dst src n yes
   | .window l descriptor,.window dst src off count ty mode yes no =>
     guard (dst.type_ == descriptor && ty == l.name)

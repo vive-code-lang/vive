@@ -158,6 +158,10 @@ theorem named_write (slots : SlotTypes g) (nom : Nominals g) (typed : Shape g op
     rename_i child
     rw [supplied child] at pos
     contradiction
+  case object.reborrow d _ =>
+    obtain ⟨win,_⟩ | ⟨dst,_⟩ | ⟨_,dst,_⟩ := Ty.whole_types typed
+    · cases t : g.ty d <;> rw [t] at pos win <;> contradiction
+    all_goals rw [dst] at pos; contradiction
   case object.lend d _ _ _ =>
     have win := (Ty.elementLoan_spec typed).2.1
     cases t : g.ty d <;> rw [t] at pos win <;> contradiction

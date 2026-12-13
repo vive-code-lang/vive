@@ -15,6 +15,11 @@ def prove(source, name, *additional):
 
 
 def prove_indices(probe):
+    probe.write_text("""pub fn at(items:u16[], i:word) -> item:&u16 ! rest:u16[]
+  on fail fail items
+  return &items[i]
+""")
+    prove(probe, 'at', 'referenceFrame', 'workerSafety', 'renderedObjects')
     for index in ('next(edit c.at)?', 'sqrt(f32(next(edit c.at)?)).bits'):
         probe.write_text(f"""record Cursor at:word derive copy forget
 record Reader rows:slots<cell<word>> cursor:Cursor

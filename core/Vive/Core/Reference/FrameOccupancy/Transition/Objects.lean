@@ -44,6 +44,13 @@ decreasing_by
     simp; omega
 
 def objects (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Option Edges
+  | .object (.reborrow dst src) =>
+    if disposable rs a[dst]! ∧ disposable rs a[src]! then
+      let child := match a[src]!.kind with
+        | some (.slice t) => a[src]!.borrow (.slice t)
+        | _ => a[src]!
+      some {yes := a.set! dst child}
+    else none
   | .object (.lend dst ..) =>
     if disposable rs a[dst]! then some {yes := a.set! dst .bytes} else none
   | .object (.restore dst _ n t edit) =>

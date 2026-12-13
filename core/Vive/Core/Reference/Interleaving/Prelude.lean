@@ -391,6 +391,7 @@ inductive Setup (a : Shapes) : Op → Shapes → Bool → Prop where
       Setup a (.openSlice d i x y) (a.set! d (.slice t)) true
   | window (kind : a[i]!.origin?.isSome) (start : word a x) (count : word a y) :
       Setup a (.openWindow ⟨d,i,x,y,none⟩) (a.set! d a[i]!.narrow) true
+  | whole (kind : a[i]!.hasLength) : Setup a (.object (.reborrow d i)) (a.set! d a[i]!) false
   | objects (proj : Projection (fun x => word a x) op d i parent child) (kind : a[i]! = .bytes roots edit width)
       (src : max 1 width = parent) (dst : 1 ≤ child) :
       Setup a op (a.set! d (.bytes (roots.advance (Coordinate.ofOp op)) edit child)) true
@@ -415,6 +416,8 @@ def setup? (a : Shapes) : (op : Op) → Option {next : Shapes × Bool // Setup a
     | _ => none
   | .openWindow ⟨d,i,x,y,none⟩ => if h : a[i]!.origin?.isSome ∧ word a x ∧ word a y then
       some ⟨(a.set! d a[i]!.narrow,true),.window h.1 h.2.1 h.2.2⟩ else none
+  | .object (.reborrow d i) =>
+    if h : a[i]!.hasLength then some ⟨(a.set! d a[i]!,false),.whole h⟩ else none
   | .object (.view _ _ x y _) =>
     if ok : word a x ∧ word a y then project? (.window ok.1 ok.2) else none
   | .object (.project _ _ index field) =>
@@ -440,6 +443,11 @@ theorem Setup.sound (step : Setup row op next refuses) (h : Fit o row s) :
     · exact .inr ⟨rfl,by simp [runOp,readWindowStart,seen,hi,hn,cut,bind,Except.bind,pure,Except.pure]⟩
     · exact .inl ⟨_,by simp [runOp,readWindowStart,seen,hi,hn,cut,bind,Except.bind,pure,Except.pure] <;> rfl,
         h.put _ (narrow _ (ByteView.window_within cut))⟩
+  | @whole i d kind =>
+    obtain ⟨_,len⟩ := h.length kind
+    obtain ⟨v,live,_⟩ := Result.bind_ok len
+    exact .inl ⟨_,by simp [runOp,objectOp,live,bind,Except.bind,pure,Except.pure] <;> rfl,
+      h.put d (liveAt_iff.mp live ▸ h.slot i)⟩
   | @objects op d i parent child roots edit width proj kind src dst =>
     have cell := h.slot i
     rw [kind] at cell

@@ -176,6 +176,7 @@ def Scope.data (s : Scope) (i : Nat) : ObjectShape → Prop
 instance : Decidable (Scope.data s i t) := by unfold Scope.data; split <;> infer_instance
 
 def Scope.object (s : Scope) : ObjectC.Op → Prop
+  | .reborrow d a => s.kind d = s.kind a ∧ (s.kind a).descriptor
   | .view d a o c l => s.kind a = .view l.parentStride ∧ s.kind d = .view l.childStride ∧
       s.word o ∧ s.word c ∧ (l.byElement = false → l.layout.alignment ∈ s.alignments.align)
   | .project d a idx pr => s.kind a = .view pr.parent.layout.size ∧ s.kind d = .view pr.layout.size ∧ s.word idx

@@ -87,6 +87,10 @@ private theorem immediate (types : HasOperands g op) (write : (.write,i) ∈ (op
   case caseOf.true => exact one (all_ .address _ (by simp)) (.inl (payload shape.2 write))
   case destination.claim => exact one all_.1 (.inr (ticket shape))
   all_goals refine one all_.1 (.inl ?_)
+  case object.reborrow =>
+    obtain ⟨dst,_⟩ | ⟨dst,_⟩ | ⟨_,dst,_⟩ := Ty.whole_types shape
+    · exact window_loan dst
+    all_goals rw [dst]; rfl
   case object.lend => exact window_loan (Ty.elementLoan_spec shape).2.1
   case object.view | object.project => exact window_loan shape.1
   case openWindow.mk.none | openWindow.mk.some => exact byte_loan shape.2.1

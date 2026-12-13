@@ -43,7 +43,7 @@ theorem object_inputs (types : HasOperands g (.object op)) (reads : Reads g f (.
   have args := wordArgs types reads rfl
   have shape := types.1
   cases op <;> operand_facts at refs args <;> simp only [ObjectOperands, refs]
-  case openPrefix | fill => rfl
+  case reborrow | openPrefix | fill => rfl
   case closePrefix =>
     obtain ⟨_,_,kind,_⟩ := shape
     rw [kind]; rfl

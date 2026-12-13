@@ -18,7 +18,7 @@ def neededType (e : Emitter) : Op → Option Ty
   | .view d a _ _ l => viewElem ((types e).ty (if l.mode = .toBytes then a else d))
   | .project _ a .. => viewElem ((types e).ty a)
   | .beginPrefix .. | .openPrefix .. | .closePrefix .. | .pushPrefix .. | .popPrefix ..
-  | .lend .. | .restore .. => none
+  | .lend .. | .restore .. | .reborrow .. => none
   | .fill d .. | .read d .. | .write _ _ d _ => some ((types e).ty d)
 
 def Same (s : ObjectShape) : Op → Prop
@@ -26,7 +26,7 @@ def Same (s : ObjectShape) : Op → Prop
   | .project _ _ _ pr => s = pr.parent
   | .read _ _ _ t | .write _ _ _ t => s = t
   | .beginPrefix .. | .openPrefix .. | .closePrefix .. | .pushPrefix .. | .popPrefix ..
-  | .lend .. | .restore .. => False
+  | .lend .. | .restore .. | .reborrow .. => False
   | .fill _ _ n => match s with | .array m _ => n = m | _ => False
 
 instance : Decidable (Same s op) := by unfold Same; split <;> (try split) <;> infer_instance
@@ -78,7 +78,7 @@ def word : Arg → List Need
 def needed (e : Emitter) : Op → List Need
   | .beginPrefix .. | .openPrefix .. | .closePrefix .. | .pushPrefix .. | .popPrefix ..
   | .lend .. | .restore .. => []
-  | .fill d a _ => [typed e d true,typed e a false]
+  | .reborrow d a | .fill d a _ => [typed e d true,typed e a false]
   | .view d a o n _ => typed e d true :: typed e a false :: word o ++ word n
   | .project d a i _ | .read d a i _ => typed e d true :: typed e a false :: word i
   | .write d i a s => typed e d false :: (if (stage s).isSome then number a else typed e a false) :: word i
@@ -98,12 +98,14 @@ def FixedArray (table : Table) (e : Emitter) (dst src n : Nat) :=
 instance : Decidable (FixedArray table e dst src n) := by unfold FixedArray; infer_instance
 
 def Spec (table : Table) (e : Emitter) : Op → Type
+  | .reborrow .. => Unit
   | .fill d a n => PLift (FixedArray table e d a n)
   | op => Description table.objects e op
 
 def specification (table : Table) (e : Emitter) : (op : Op) → Option (Spec table e op)
   | .beginPrefix .. | .openPrefix .. | .closePrefix .. | .pushPrefix .. | .popPrefix ..
   | .lend .. | .restore .. => none
+  | .reborrow .. => some ()
   | .fill d a n => if h : FixedArray table e d a n then some ⟨h⟩ else none
   | .read d a i s => describe table.objects e (.read d a i s)
   | .write d i a s => describe table.objects e (.write d i a s)

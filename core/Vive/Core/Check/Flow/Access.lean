@@ -77,6 +77,7 @@ theorem duties (one : simple op) (roots : Typing.Plain.Unbound g) :
 
 def guard (ty : Nat → Ty) : Op → Option FrameLoan
   | .lendOctets dst src | .openWindow ⟨dst,src,_,_,_⟩ => if (ty dst).byteCarrier == .mutbytes then some (.exact src none) else none
+  | .object (.reborrow dst src)
   | .object (.lend dst src ..) | .object (.view dst src ..) => if (ty dst).isExclusiveView then some (.exact src none) else none
   | .object (.project dst src _ pr) => if (ty dst).isExclusiveView then some (.exact src (some (.range pr.range))) else none
   | _ => none

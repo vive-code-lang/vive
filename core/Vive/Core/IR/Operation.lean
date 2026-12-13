@@ -199,9 +199,11 @@ inductive ObjectOp (Slot Word : Type) where
   | pushPrefix (home item : Slot) (count : Nat)
   | popPrefix (home item : Slot)
   | beginPrefix (dst : Slot) (count : Nat)
+  | reborrow (dst src : Slot)
   deriving Repr, Inhabited
 
 def ObjectOp.destination : ObjectOp S W → S
+  | .reborrow dst _
   | .lend dst .. | .restore dst .. | .fill dst .. | .view dst .. | .project dst .. | .read dst .. | .write dst ..
   | .beginPrefix dst .. | .openPrefix dst .. | .closePrefix dst .. | .pushPrefix dst .. | .popPrefix dst .. => dst
 
@@ -337,7 +339,7 @@ def Op.readPlace (dst src : Nat) (ty : Ty) (path : PlacePath) : Op :=
 /-- Operations that accept explicit refusal propagation, even if an operand rules it out. -/
 def Operation.mayFail : Op → Bool
   | .destination op => (op matches .prepare .. | .claim ..)
-  | .object op => !(op matches .fill .. | .beginPrefix .. | .openPrefix .. | .lend .. | .restore ..)
+  | .object op => !(op matches .fill .. | .beginPrefix .. | .openPrefix .. | .lend .. | .restore .. | .reborrow ..)
   | .boolEq .. | .caseOf .. | .openWindow .. => true
   | .host op => op.mayFail
   | .cellStorage _ _ narrow => narrow

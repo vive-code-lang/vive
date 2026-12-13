@@ -17,11 +17,26 @@ theorem borrow_iff : resolveReferenceOp p s ("borrow.place"::dst::src::keys) = .
     simp only [show ("borrow.place" == "read.place") = false by decide, beq_self_eq_true,
       Bool.false_eq_true,↓reduceIte,pure_bind] at h
     obtain ⟨⟨path,t⟩,route,more⟩ := bind_iff.mp h
-    obtain ⟨j,loan,eq⟩ := bind_iff.mp more
-    exact ⟨i,path,t,name,Fields.route_iff.mp route,j,ref_iff.mp loan,Except.ok.inj eq⟩
-  · rintro ⟨i,path,t,name,route,j,loan,rfl⟩
+    refine ⟨i,path,t,name,Fields.route_iff.mp route,?_⟩
+    split <;> rename_i whole <;> simp only [whole,↓reduceIte] at more
+    · obtain ⟨j,place,ok⟩ := bind_iff.mp more
+      split at ok
+      · rename_i fit
+        obtain ⟨k,loan,eq⟩ := bind_iff.mp ok
+        obtain ⟨⟨dst,_⟩,local_⟩ := loan_iff.mp loan
+        cases Except.ok.inj (place.symm.trans dst)
+        exact ⟨j,place,local_,fit,Except.ok.inj eq⟩
+      · cases ok
+    · obtain ⟨j,loan,eq⟩ := bind_iff.mp more
+      exact ⟨j,ref_iff.mp loan,Except.ok.inj eq⟩
+  · rintro ⟨i,path,t,name,route,result⟩
     refine bind_iff.mpr ⟨i,name,?_⟩
-    simp [Fields.route_iff.mpr route,ref_iff.mpr loan,bind,Except.bind,pure,Except.pure]
+    split at result <;> rename_i whole
+    · obtain ⟨j,place,local_,fit,rfl⟩ := result
+      have loan := loan_iff.mpr (show Loan s dst (s.slot j).ty j from ⟨⟨place,rfl⟩,local_⟩)
+      simp [Fields.route_iff.mpr route,whole,show s.index dst = .ok j from place,fit,loan,bind,Except.bind,pure,Except.pure]
+    · obtain ⟨j,loan,rfl⟩ := result
+      simp [Fields.route_iff.mpr route,whole,ref_iff.mpr loan,bind,Except.bind,pure,Except.pure]
 
 theorem field_iff : resolveReferenceOp p s ["ref.field",dst,src,key] = .ok op ↔
     Field p.records s dst src key op := by

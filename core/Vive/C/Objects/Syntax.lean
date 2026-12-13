@@ -85,6 +85,7 @@ structure Publication where
     records both operands of each memcpy, each sizeof expression,
     all comparison constants and the scope of every loop. -/
 inductive Fragment where
+  | reborrow (dst src : Place) (shared : Bool) (yes : String)
   | fill (dst src : Place) (count : Nat) (yes : String)
   | window (dst : Publication) (src : Place) (off count : Expr) (unit : String) (mode : Core.ObjectShape.OpenMode) (yes no : String)
   | project (dst : Publication) (test : Guard) (validation : Option (Validation Inspection))

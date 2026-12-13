@@ -8,10 +8,19 @@ open C.Objects (View Inputs Assignment Exit)
 open ScalarC (Homes)
 open C.Scalar (Place)
 
+/-- Complete loans retain the physical descriptor. An element slice
+    keeps its source cells and both indices. `Certificate.lent`
+    identifies the published address with the incoming address. -/
+inductive Descriptor : Value → View → Prop where
+  | span {cells : Subarray UInt64} (extent : cells.size = v.length.toNat) : Descriptor (.span cells) v
+  | window : Descriptor (.byteView (logical v)) v
+  | slice (extent : hi-lo = v.length.toNat) : Descriptor (.slice xs lo hi) v
+
 /-- An exterior value published by a recovered object statement.
     Structure assignment is observed through its initialized members.
     The temporary may contain arbitrary padding. -/
 inductive Published : Op → Value → Assignment Value → Prop where
+  | whole (src : Descriptor x v) : Published (.reborrow d a) x (.descriptor v)
   | filled : Published (.fill d a n) (.record xs) (.array xs)
   | window : Published (.view d a o n l) (.byteView (logical v)) (.descriptor v)
   | projected : Published (.project d a i pr) (.byteView (logical v)) (.descriptor v)
@@ -62,6 +71,8 @@ def SourceAt (env : Inputs Value) (slots : Slots) (i : Nat) (p : Place) (s : Obj
     needed. An out-of-range write reaches its refusal before
     evaluating the source value. -/
 inductive Operands (h : Homes) (env : Inputs Value) (slots : Slots) (m : Memory) : Op → Prop where
+  | whole (ref : liveAt slots src = .ok x) (input : (h.place src).bind env.descriptor = some v) (source : Descriptor x v) :
+      Operands h env slots m (.reborrow dst src)
   | fill (ref : liveAt slots src = .ok x) (input : (h.place src).bind env.element = some x) :
       Operands h env slots m (.fill dst src n)
   | window (src : ViewAt h env slots a v) (start : WordAt h env slots off first) (length : WordAt h env slots n count)

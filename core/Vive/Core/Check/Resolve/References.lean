@@ -70,7 +70,12 @@ def resolveReferenceOp (p : Program) (d : OperandScope) (words : List String) : 
             unless size < UInt64.size do throw "view stride exceeds a word"
             return .set (← dst dstName) (.lit size.toUInt64)
     let (path,t) ← FieldProjection.resolve p.records d.decl.layoutSite ty fields
-    if op == "borrow.place" then return .borrow (← d.ref dstName t) src path
+    if op == "borrow.place" then
+      if fields.isEmpty && (ty.isView || ty.isLoanDescriptor) then
+        let target := (d.slot (← i dstName)).ty
+        unless target.acceptsWholeLoan ty do throw s!"cannot lend {ty.spelling} as {target.spelling}"
+        return .object (.reborrow (← d.loan dstName target) src)
+      return .borrow (← d.ref dstName t) src path
     Requirements.Property.duplicate.check p.records t
     return Op.readPlace (← d.typed dstName t) src t path
   | ["ref.local", a, b] =>

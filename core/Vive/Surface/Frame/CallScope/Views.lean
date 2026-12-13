@@ -405,21 +405,21 @@ def InputViews.childWindow? (v : InputViews) (parent : Expr) : Option Expr := do
   guard (v.calls.sliceInput true (← v.lookup n.text))
   return fullWindow parent
 
-/-- Assigning a window or slice descriptor borrows its full range. -/
-def wholeRead? (s : Callables) (ty target : String) : Option (String × String) :=
+/-- Assigning a window, span or slice descriptor borrows its full range. -/
+def wholeRead? (s : Callables) (ty target : String) : Option String :=
   if ty == "word" then none else
     match (s.storageType? ty).map Core.Ty.byteCarrier with
-    | some .bytes | some .mutbytes => some ("bytes.len","bytes.window")
-    | some (.slice _) => some ("slice.len","slice.open")
-    | some .span => some ("span.len","span.open")
+    | some .bytes | some .mutbytes => some "bytes.window"
+    | some (.slice _) => some "slice.open"
+    | some .span => some "span.open"
     | some (.view ..) =>
-      if (s.storageType? target).any Core.Ty.isTypedView then some ("view.len","view.open") else none
+      if (s.storageType? target).any Core.Ty.isTypedView then some "view.open" else none
     | _ => none
 
 /-- In these units the implicit count covers the whole named descriptor. -/
 def wholeCut (s : Callables) (parent first count : Expr) (src dst op : String) (stride : Nat) : Bool :=
   (parent matches .name _) && entireWindow first count &&
-    stride == 1 && (s.wholeRead? src dst).any (·.2 == op)
+    stride == 1 && s.wholeRead? src dst == some op
 
 /-- A child lends from its own slice. A bare or explicitly shared
     buffer place supplies a window over its initialized elements. -/

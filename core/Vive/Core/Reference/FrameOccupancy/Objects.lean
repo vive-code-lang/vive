@@ -230,6 +230,24 @@ theorem objects_sound (seen : Matches rs args a s)
   cases op <;> try contradiction
   case object op =>
     cases op <;> dsimp only [objects] at check
+    case reborrow dst src =>
+      split at check <;> cases check
+      rename_i clean
+      obtain ⟨_,read,done⟩ := Result.bind_ok raw
+      cases done
+      have input := source_slot read
+      refine ⟨seen.put dst ?_,fun _ => preserved fun key => key.replace ?_⟩
+      · have fact := input ▸ seen.slot src
+        split
+        · rename_i t kind
+          obtain ⟨_,eq,valid⟩ := Fact.shaped fact (.inr kind)
+          cases eq
+          cases valid with
+          | slice cells fit =>
+            exact Fact.project fact (.whole input raw (by
+              simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,within seen clean.1])) (.slice cells fit)
+        · exact fact
+      · rw [←input,omitted key (seen.slot dst) clean.1,omitted key (seen.slot src) clean.2]
     case lend dst _ _ _ =>
       split at check <;> cases check
       rename_i clean

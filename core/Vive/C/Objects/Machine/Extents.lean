@@ -27,7 +27,7 @@ local macro "strip " h:ident : tactic => `(tactic| (obtain ⟨_,_, $h:ident⟩ :
 
 theorem effects {env : Inputs α} (cmd : Command) (ran : cmd.exec env heap = some val) : extents val.regions = extents heap := by
   cases cmd <;> simp only [Command.exec] at ran
-  case fill => strip ran; cases ran; rfl
+  case reborrow | fill => strip ran; cases ran; rfl
   case window =>
     strip ran; strip ran; strip ran; strip ran
     split at ran <;> cases ran <;> rfl
