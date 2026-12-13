@@ -136,11 +136,12 @@ pub fn capacity(n:word):word
     Fresh(x) => return x
     Empty => return 91
 """
-        helper = 'fn relay(n:word) => if n == 0 then Offer.Empty() else Offer.Fresh(n)\n'
-        for body in (caller + helper, helper + caller):
-            check_probes(self.source(prefix + body), [
-                Probe('run', [Word], Word, [(0, 91), (3, 3)]),
-                Probe('capacity', [Word], Word, [(3, 3)])])
+        for helper in ('fn relay(n:word) => if n == 0 then Offer.Empty() else Offer.Fresh(n)\n',
+                       'fn relay(n:word):Offer => if n == 0 then Empty() else Fresh(n)\n'):
+            for body in (caller + helper, helper + caller):
+                check_probes(self.source(prefix + body), [
+                    Probe('run', [Word], Word, [(0, 91), (3, 3)]),
+                    Probe('capacity', [Word], Word, [(3, 3)])])
 
     def test_identical_layouts_do_not_unify_at_call_sites(self):
         self.refuses("""record Point x:word derive copy forget
