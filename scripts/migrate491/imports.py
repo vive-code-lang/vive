@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 
 from . import braced, collections, packages, products, providers
+from .values import fresh
 
 
 def used_names(src):
@@ -151,7 +152,25 @@ def _groups(src, lines):
             yield tokens, physical[line]
 
 
+def _insert(src, text):
+    pos = next(t.end for t in src.tokens if t.text == ";") if src.braced else src.tokens[0].start
+    src.replace(pos, pos, "\n" + text if src.braced else text + "\n", order=-2)
+
+
+def qualify(src, path, member, names):
+    """Name a public member used by a generated slot adapter."""
+    key = str(path)
+    if key not in src.qualifiers:
+        label, default = _provider(src, {"path": key})
+        names.update(src.qualifiers.values())
+        alias = fresh(names, default)
+        _insert(src, "import " + label + (" as " + alias if alias != default else ""))
+        src.qualifiers[key] = alias
+    return src.qualifiers[key] + "." + member
+
+
 def rewrite(src):
+    written = src.qualifiers = {}
     lines = {line: list(ts) for line, ts in groupby(src.tokens, key=lambda t: t.line)}
     bindings, directives = _selections(src, lines)
     collections.rewrite(src, bindings)
@@ -232,7 +251,6 @@ def rewrite(src):
     for name in sorted(needed - published - bindings.keys()):
         if path := provider(name):
             selected[path].add(spelling(path, name, name))
-    written = {}
 
     def item(row):
         path = row["path"]
@@ -276,8 +294,6 @@ def rewrite(src):
     if missing or extra:
         rows = [item(row) for row in extra.values()]
         rows.extend(item({"path": module, "module": module}) for module in missing)
-        text = "\n".join(rows)
-        pos = next(t.end for t in src.tokens if t.text == ";") if src.braced else src.tokens[0].start
-        src.replace(pos, pos, "\n" + text if src.braced else text + "\n", order=-2)
+        _insert(src, "\n".join(rows))
     for plan, role, member, path in references:
         plan[role] = written[path] + "." + member

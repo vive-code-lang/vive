@@ -202,6 +202,18 @@ def imported_frames(work, draft, vive):
     archived("core/tests/integration/checked_optimizer", root / "fields", ("member_fields.vive", "members.vive"))
     assert main(["--write", str(root / "fields/members.vive")], draft=draft, vive=vive) == 0
 
+    # The slot entry calls a value body whose domain lives in a third file.
+    tooling = root / "tooling"
+    archived("core/tests/integration/tooling", tooling, ("arithmetic.vive", "middle.vive", "entry.vive"))
+    entry, binary = tooling / "entry.vive", tooling / "compute"
+    args = ("--entry", "compute", "--inputs", str(2**64 - 1))
+    for compiler in (draft / "core/.lake/build/bin/surfaceCompiler", vive):
+        if compiler == vive:
+            assert main(["--write", str(entry)], draft=draft, vive=vive) == 0
+        assert run(compiler, "run", entry, *args)["result"] == 6
+        run(compiler, "build", entry, *args, "-o", binary)
+        assert run(binary)["rows"][0]["word"] == 6
+
 
 def imported_values(work, draft, vive):
     caller, provider = work / "buyer", work / "producer"

@@ -197,10 +197,13 @@ trapped. In [this example](../tests/migration/checked_slots.vive491),
 refuses, so `main` continues. Migration shares the body with a private
 `[checked]` function and routes nested calls through their checked
 entries. Conversions check domain bounds and preserve signed word bits.
-If the required entry belongs to another module, the tool asks for
-review, even for a call through a private helper. In the proposed 1.0
-source, choose whether to publish that checked entry and select it in
-each slot caller.
+
+If an imported call needs only a public domain conversion, the tool
+adds a private function to the caller. For example, it can import
+`arithmetic` and return `word(calculate(arithmetic.Word(x))?)` for
+a full-width unsigned domain. A private argument domain or a required
+checked entry in another module needs review. Decide which entry to
+make public and select it in each slot caller.
 
 ## Check native input modes
 

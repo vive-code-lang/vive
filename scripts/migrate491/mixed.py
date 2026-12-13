@@ -3,27 +3,27 @@ from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import braced
+from . import braced, imports
 from .providers import Review
 from .values import Module, fresh, reference
 
 
-def _convert(module, value, original, destination):
+def _convert(module, value, original, destination, spelling=str):
     def signed(ty):
-        return ty in ("i8", "i16", "i32", "i64") or module.domains.get(ty, (0,))[0] < 0
+        return ty in ("i8", "i16", "i32", "i64") or module.domains.get(module.target(ty), (0,))[0] < 0
 
     if original == "word" and signed(destination):
-        return f"{destination}(i64.from_bits({value}))"
+        return f"{spelling(destination)}(i64.from_bits({value}))"
     if destination == "word" and signed(original):
         return f"i64({value}).bits"
     if destination == original:
         return value
     if destination == "bool":
         return f"{value} != 0"
-    return f"{destination}({value})"
+    return f"{spelling(destination)}({value})"
 
 
-def _bridge(module, decl, proc, physical, frame, *, local=None):
+def _bridge(module, decl, proc, physical, frame, *, local=None, spelling=str):
     name = local or decl["name"]["text"]
     result = module.type(reference(decl["result"]))
     labels, args, params, roles = [], [], [], []
@@ -41,7 +41,7 @@ def _bridge(module, decl, proc, physical, frame, *, local=None):
         src, dest = (ty, slot["type"]) if physical else (slot["type"], ty)
         if dest == "bool" and src != dest:
             lines.append(f"  guard {label} <= 1")
-        args.append(_convert(module, label, src, dest))
+        args.append(_convert(module, label, src, dest, spelling))
     header = f"fn {frame}({', '.join(params)})"
     caller, callee = (name, frame) if physical else (frame, name)
     lines.insert(0, f"implements {caller}({', '.join(labels)})")
@@ -184,13 +184,18 @@ def _frame_target(src, tokens, op, target, frame):
     # The draft Core row contains the resolved target. Restrict the rewrite
     # to calls in the authoring frame, even on a line with other declarations.
     path, _, line = op["location"].rpartition(":")
-    sites = [t for a, t, b in zip(tokens, tokens[1:], tokens[2:])
-             if t.line == int(line) and t.text == target and a.text != "."
-             and (b.text == "(" or a.text == "call")]
+    parts = target.replace(".", " . ").split()
+    sites = []
+    for i in range(1, len(tokens) - len(parts)):
+        j = i + len(parts)
+        before = tokens[i - 1].text
+        if tokens[i].line == int(line) and before != "." and (tokens[j].text == "(" or before in ("call", "invoke")):
+            if [t.text for t in tokens[i:j]] == parts:
+                sites.append((tokens[i].start, tokens[j - 1].end))
     if path != str(src.path) or not sites:
         src.review(tokens[0].start, f"route the physical call to {target} through {frame}")
-    for site in sites:
-        src.replace(site.start, site.end, frame)
+    for start, end in sites:
+        src.replace(start, end, frame)
 
 
 def _slot_graph(files, modules, typed):
@@ -200,7 +205,7 @@ def _slot_graph(files, modules, typed):
         return path, modules[path].lexical(name) if path in modules else name
 
     edges = defaultdict(set)
-    uses = defaultdict(list)
+    uses = defaultdict(lambda: defaultdict(list))
     procs = {}
     for path, src in files.items():
         slots = {s["name"]: s["declaration"] for s in src.signatures
@@ -229,9 +234,43 @@ def _slot_graph(files, modules, typed):
                         continue
                     edges[caller].add(target)
                     if physical:
-                        uses[target].append((src, physical, op))
+                        offset = src.offset(physical["line"], physical["column"])
+                        uses[target][src].append((offset, op))
 
     return procs, uses, edges
+
+
+def _slot_entry(src, owner, module, decl, proc, names, target):
+    """Keep conversions in the caller. A checked worker stays with its body."""
+    name = decl["name"]["text"]
+    if not decl["result"] or any(not p["type"] for p in decl["params"]):
+        raise Review(f"supply the value and slot types of {name}")
+    if worker := module.workers.get(name):
+        if src is not owner:
+            raise Review(f"select a checked slot entry of {name} from {owner.path.name}")
+        target = worker.name
+
+    def spelling(ty):
+        key = module.target(ty)
+        if src is owner or key not in module.domains:
+            return ty
+        if key not in module.visible:
+            raise Review(f"adapt the private domain {ty} in {owner.path.name}")
+        alias, _, member = ty.rpartition(".")
+        path = owner.path
+        if alias:
+            label = module.imports[alias].replace(".", "/") + ".vive"
+            if label not in owner.labels:
+                raise Review(f"select the defining module of {ty} for the slot call")
+            path = owner.labels[label]
+        return imports.qualify(src, path, member, names)
+
+    frame = fresh(names, name + "_frame")
+    header, body, _, _ = _bridge(module, decl, proc, False, frame, local=target, spelling=spelling)
+    if not header:
+        return target
+    src.replace(len(src.text), len(src.text), "\n" + header + "\n" + body + "\n")
+    return frame
 
 
 def frame_entries(files, modules):
@@ -273,29 +312,27 @@ def frame_entries(files, modules):
                 elif child in module.workers:
                     worker.callees[child] = fresh(module.names, child + "_call"), module.workers[child].name
 
-    for k, clients in uses.items():
+    names = {path: module.names for path, module in modules.items()}
+    for k, callers in uses.items():
         path, name = k
         module = modules[path]
-        at, d = typed[k]
-        target = module.workers[name].name if name in module.workers else name
-        frame = fresh(module.names, name + "_frame")
-        try:
-            if not d["result"] or any(not p["type"] for p in d["params"]):
-                raise Review(f"supply the value and slot types of {name}")
-            header, body, _, _ = _bridge(module, d, procs[k], False, frame, local=target)
-        except Review as err:
-            files[path].review(at, str(err))
-            continue
-        if header:
-            src = files[path]
-            src.replace(len(src.text), len(src.text), "\n" + header + "\n" + body + "\n")
-            target = frame
-        if target == name:
-            continue
-        for src, site, op in clients:
-            offset = src.offset(site["line"], site["column"])
-            if src.path != path:
-                src.review(offset, f"select a checked slot entry of {name} from {path.name}")
-            else:
-                tokens = next(ts for ts in braced.declarations(src.tokens) if ts[0].start <= offset < ts[-1].end)
-                _frame_target(src, tokens, op, name, target)
+        at, decl = typed[k]
+        owner = files[path]
+        if name in module.workers:
+            callers.setdefault(owner, [])
+        for src, sites in callers.items():
+            if src.path not in names:
+                names[src.path] = {t.text for t in src.tokens}
+            written = name
+            alias = src.qualifiers.get(str(path))
+            if alias and dict(src.bindings["origins"]).get(name) != str(path):
+                written = alias + "." + name
+            try:
+                target = _slot_entry(src, owner, module, decl, procs[k], names[src.path], written)
+            except Review as err:
+                src.review(at if src is owner else sites[0][0], str(err))
+                continue
+            if target != written:
+                for offset, op in sites:
+                    tokens = next(ts for ts in braced.declarations(src.tokens) if ts[0].start <= offset < ts[-1].end)
+                    _frame_target(src, tokens, op, written, target)
