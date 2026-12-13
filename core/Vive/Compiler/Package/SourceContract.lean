@@ -161,7 +161,8 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
   let required := if u.methods.isEmpty then [] else view.declarations.requiredBindings entries reachable
   let bindings := required.map fun (d,b) =>
     let name := reference d
-    (name,view.bindings name b)
+    let choices := view.bindings name b
+    (name,if b.hasDefault then choices.setObjVal! "fallback" (view.target name d.name) else choices)
   let reachable := if required.isEmpty then reachable else
     let policies := required.map fun (d,_) => Declarations.procedure d.name d view.declarations false
     ({api with procedures := policies} : Declarations.Interface).reachableTypes reachable.toList scope

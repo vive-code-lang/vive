@@ -4118,7 +4118,9 @@ module. In both cases, `referencedBindings` reports the choices available
 through the selection. For example, `std.slice_natural_order` supplies
 an implementation of `slice_order_by.compare_by` for `NaturalSliceOrder`.
 Removing a binding can break a caller even if the generic’s parameters
-and requirements stay the same. A `methods` entry
+and requirements stay the same. If the method has its own body,
+`fallback` records its obligations for calls without an exact binding.
+A `methods` entry
 lists the inherent methods of an exported type, including those available
 through a type alias. Importing a helper into the module does not publish
 it. Numeric lookup tables report the stored width and values in `cells`.

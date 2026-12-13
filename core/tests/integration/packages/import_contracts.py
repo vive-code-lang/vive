@@ -508,6 +508,16 @@ pub fn ask<R,P>(n:word):word => forward<R,P>(n)?
     for s, before in old.items():
         assert bindings(s) != before
 
+    # visit<i8> falls back to first. An exact word override cannot discharge
+    # the fallback's integer range requirement for i8.
+    fallback = """fn first<T:integer>(n:T):word => if n == 1 then 1 else 0
+fn exact(n:word):word => 0
+bind first<word> exact
+pub fn visit<T>(n:T):word => first(n)?
+"""
+    old = capture(fallback)
+    assert capture(fallback.replace("== 1", "== 128"))["referencedBindings"] != old["referencedBindings"]
+
     (work / "policy.vive").write_text("""pub domain Digit = 0..=9
 pub family Reader(name)
   pub fn name(x:Digit):word => word(x)
