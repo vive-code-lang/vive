@@ -346,7 +346,7 @@ def Header.collections (h : Header) (codes : Codes) (shapes : RecordShapes) (typ
 
 def bodyCalls (calls : Callables) (sites : Array RowOrigin) : Callables :=
   if sites.isEmpty then calls else
-    {calls with module? := fun t => sites[t.line-1]?.bind (·.module? t.column)}
+    {calls with module? := fun t => sites[t.line-1]?.bind (·.module? t.sourceColumn)}
 
 def lower (path : String) (file : Option String) (h : Header) (source : String)
     (firstLine : Nat) (shapes : RecordShapes) (calls : Callables)

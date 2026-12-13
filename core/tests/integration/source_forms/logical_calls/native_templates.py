@@ -6,6 +6,26 @@ from caller import BYTE, Caller, NATIVE, VIVE, WORD, observe
 
 
 class NativeTemplates(Caller):
+    def test_nested_template_call_origins(self):
+        (self.work / "weigh.vive").write_text("""fn weight(x:word): word
+  return x * 11
+pub fragment Tally syntax callback syntax literal syntax supplied
+  static for x in 1..=2
+    static if x > 0
+      literal += weight(x)
+      supplied += callback(x)
+""")
+        fn = self.export("""import weigh (Tally)
+fn weight(x:word): word
+  return x * 3
+pub fn caller() -> local_cost supplied_cost total:word
+  a := 0
+  b := 0
+  expand Tally(weight, a, b)
+  return a, b, a + b
+""", [])
+        assert observe(fn) == (33, 9, 42)
+
     def test_static_boolean_bindings(self):
         source = """codes Mode = Wide=3
 pub fn caller(x:word) -> mask choice count:word

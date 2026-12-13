@@ -9,6 +9,8 @@ structure Site where
   column : Nat
   /-- Distinguishes generated siblings that share the same authored location. -/
   ordinal : Nat := 0
+  /-- Column before static blocks are dedented. Template origins use this position. -/
+  sourceColumn : Nat := column
   deriving Inhabited, Repr, DecidableEq
 
 def Site.atPosition (line column : Nat) : Site := {line,column}
