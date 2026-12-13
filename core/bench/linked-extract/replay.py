@@ -8,13 +8,19 @@ from core.bench.host_oracle import check_history, word_view
 from core.tests.integration.reference_cases import Call
 
 
-def reference(issuer, source, entry, out, rows):
-    def call(n, layout, mask, halt, limit, deny, ok, length, *events):
+def check_events(issuer, source, entry, out, rows, *, filename="reference.tsv"):
+    """Replay native.c's five scalar inputs, denial, result and full event image."""
+    def call(row):
+        deny, ok, length, *events = row[5:]
         dst, after = word_view(events, 80)
-        return Call(entry, (dst, n, layout, mask, halt, limit), length if ok else None,
+        return Call(entry, (dst, *row[:5]), length if ok else None,
                     after=after, fuel=1_000_000, deny=-1 if deny == 999 else deny)
 
-    count = check_history(issuer, source, out, ((row, call(*row)) for row in rows))
+    return check_history(issuer, source, out, ((row, call(row)) for row in rows), filename=filename)
+
+
+def reference(issuer, source, entry, out, rows):
+    count = check_events(issuer, source, entry, out, rows)
     return f"{count} linked list traces with complete custody and output images"
 
 def run(argv, stdin=None):

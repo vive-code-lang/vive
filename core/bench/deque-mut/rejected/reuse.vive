@@ -1,4 +1,4 @@
-import ../../../std/deque_iter_mut.vive
+import std.deque_iter_mut (DequeIterMut, DequeIterMutVisit, deque_iter_mut_next, deque_iter_mut_next_back)
 
 proc reuse in iter:DequeIterMut<owner> ok = err =
   locals held:DequeIterMutVisit<owner> item:owner other:DequeIterMutVisit<owner> second:owner

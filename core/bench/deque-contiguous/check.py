@@ -8,7 +8,7 @@ HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
 SHARED = HERE.parent / 'linked-extract'
 sys.path.insert(0, str(SHARED))
-from replay import run, tape, unpack
+from replay import check_events, run, tape, unpack
 
 
 def branch(cap, size, front):
@@ -93,10 +93,7 @@ def check(issuer, out):
                 else:
                     stats['next_allocation_denials'] += 1
                 print(*case, reject, *frame, drops, file=log)
-    ref = out / 'reference.tsv'
-    ref.write_text(tape(reference))
-    answer = run(['lean', '--run', SHARED / 'Reference.lean', source, ref, 'contiguous_case'])
-    stats['reference'] = int(answer.split()[0])
+    stats['reference'] = check_events(issuer, source, 'contiguous_case', out, reference)
     stats.update(source=run(['git', '-C', CORE, 'rev-parse', 'HEAD']).strip(),
                  issuer=run(['git', '-C', issuer, 'rev-parse', 'HEAD']).strip(), rust=rust, checked=checked)
     (out / 'qualification.json').write_text(json.dumps(stats, indent=2)+'\n')

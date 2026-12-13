@@ -1,4 +1,5 @@
-import ../../../std/deque_iter_mut.vive
+import std.deque_iter_mut (DequeIterMut, deque_iter_mut)
+import std.deque_storage (Deque)
 
 proc live_read in deq:Deque<word> ok = err =
   locals loan:ref<Deque<word>> iter:DequeIterMut<word>

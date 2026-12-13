@@ -1,9 +1,10 @@
-import ../../std/deque_iter_mut.vive
-import ../../std/deque_mut_slices.vive
+import std.deque_iter_mut (DequeIterMut, DequeIterMutVisit, deque_iter_mut, deque_iter_mut_close, deque_iter_mut_len, deque_iter_mut_next, deque_iter_mut_next_back, deque_iter_mut_put, deque_range_mut)
+import std.deque_storage (Deque, deque_init, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty)
+import std.deque_mut_slices (DequeMutSliceVisit, DequeMutSlices, deque_as_mut_slices, deque_mut_first_open, deque_mut_second_open, deque_mut_slices_close, deque_mut_slices_lengths, deque_mut_slices_put)
 
-resource Ticket payload:owner
+pub resource Ticket payload:owner
 
-private proc emit in out:mutbytes pos:word val kind:word val value:word ok = err =
+proc emit in out:mutbytes pos:word val kind:word val value:word ok = err =
   locals code:word at:word
   shl code kind 16
   or code code value
@@ -13,7 +14,7 @@ private proc emit in out:mutbytes pos:word val kind:word val value:word ok = err
   return ok
 end
 
-private proc settle_deque in deq:Deque<Ticket> ok - err -
+proc settle_deque in deq:Deque<Ticket> ok - err -
   locals item:Ticket box:owner
 next:
   call deque_pop_front<Ticket> deq item else empty
@@ -26,7 +27,7 @@ done:
   return ok
 end
 
-private proc build in val n:word val layout:word deq?:Deque<Ticket> ok deq err -
+proc build in val n:word val layout:word deq?:Deque<Ticket> ok deq err -
   locals i:word tag:word odd:word box:owner item:Ticket cap:word
   set cap n
   call deque_init<Ticket> deq cap ?
@@ -62,7 +63,7 @@ end
 
 # A nibble chooses front/back and in-place edit/replacement. Zero closes the
 # cursor. Every output includes the final residents in logical ring order.
-proc visit_case in out:mutbytes n:word layout:word start:word stop:word tape:word result?:word ok = result err =
+pub proc visit_case in out:mutbytes n:word layout:word start:word stop:word tape:word result?:word ok = result err =
   locals deq:Deque<Ticket> iter:DequeIterMut<Ticket> held:DequeIterMutVisit<Ticket> item:Ticket view:ref<DequeIterMut<Ticket>> box:owner new:owner tag:word value:word i:word len:word left:word pos:word op:word end:word
   set pos 0
   set i 0
@@ -153,7 +154,7 @@ failed:
   return err
 end
 
-proc runs_case in out:mutbytes n:word layout:word a:word b:word mode:word result?:word ok = result err =
+pub proc runs_case in out:mutbytes n:word layout:word a:word b:word mode:word result?:word ok = result err =
   locals deq:Deque<Ticket> pair:DequeMutSlices<Ticket> view:ref<DequeMutSlices<Ticket>> held:DequeMutSliceVisit<Ticket> item:Ticket box:owner new:owner i:word side:word order:word replace:word first:word second:word pos:word tag:word value:word kind:word
   call build n layout deq ?
   call deque_as_mut_slices<Ticket> deq pair else failed_deq

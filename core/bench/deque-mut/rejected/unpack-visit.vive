@@ -1,4 +1,5 @@
-import ../../../std/deque_mut_slices.vive
+import std.deque_mut_slices (DequeMutSliceVisit)
+import std.deque_storage (DequeEntry)
 
 proc wrong in held:DequeMutSliceVisit<word> ok = err =
   locals entry:DequeEntry<word> first:word second:word

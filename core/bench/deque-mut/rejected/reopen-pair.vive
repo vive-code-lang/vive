@@ -1,4 +1,4 @@
-import ../../../std/deque_mut_slices.vive
+import std.deque_mut_slices (DequeMutSliceVisit, DequeMutSlices, deque_mut_first_open, deque_mut_second_open, deque_mut_slices_put)
 
 proc wrong in pair:DequeMutSlices<word> ok = err =
   locals a:DequeMutSliceVisit<word> b:DequeMutSliceVisit<word> x:word y:word

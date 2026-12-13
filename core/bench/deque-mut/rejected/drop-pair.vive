@@ -1,4 +1,4 @@
-import ../../../std/deque_mut_slices.vive
+import std.deque_mut_slices (DequeMutSlices)
 
 proc wrong in pair:DequeMutSlices<word> ok - err -
   drop pair

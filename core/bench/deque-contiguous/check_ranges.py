@@ -9,7 +9,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 SHARED = HERE.parent/'linked-extract'
 sys.path.insert(0, str(SHARED))
-from replay import run, tape, unpack
+from replay import check_events, run, tape, unpack
 
 
 def check(issuer, out):
@@ -52,10 +52,7 @@ def check(issuer, out):
                     if j%149==0 and cap<=5:
                         refs.append((*case,999,1,len(words),*words))
                     print(*case, *frame, drops,file=log)
-    ref=out/'reference.tsv'
-    ref.write_text(tape(refs))
-    reply=run(['lean','--run',SHARED/'Reference.lean',src,ref,'occupied_case'])
-    stats['reference']=int(reply.split()[0])
+    stats['reference'] = check_events(issuer, src, 'occupied_case', out, refs)
     for tool, args in [('vive',['check',HERE/'borrowed.vive']), ('nativeC',['export',HERE/'borrowed.vive','wrong','held'])]:
         p=subprocess.run([bins/tool,*args],text=True,capture_output=True)
         assert p.returncode==1 and 'live read span or reference' in p.stderr,(tool,p.stderr)

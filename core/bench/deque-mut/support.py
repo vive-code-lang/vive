@@ -6,7 +6,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 SHARED = HERE.parent/'linked-extract'
 sys.path.insert(0,str(SHARED))
-from replay import run, tape, unpack
+from replay import check_events, run, tape, unpack
 
 
 def receivers(issuer, out, source, entry, symbol, rust_source):

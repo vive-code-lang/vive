@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
-from support import receivers, run, tape, unpack, SHARED
+from support import check_events, receivers, run, tape, unpack
 
 HERE = Path(__file__).resolve().parent
 WHOLE = (1<<64)-1
@@ -67,9 +67,7 @@ def check(issuer, out):
                     assert frame==[i+1,0] and sorted(drops)==sorted(d for d in original if d[0]<i)
                     counts['setup_denials']+=1
                     if i in (0,root_attempts-1):refs.append((*base,i,0,0))
-    ref=out/'reference.tsv';ref.write_text(tape(refs))
-    reply=run(['lean','--run',SHARED/'Reference.lean',source,ref,'runs_case'])
-    counts['reference']=int(reply.split()[0])
+    counts['reference'] = check_events(issuer, source, 'runs_case', out, refs)
     diag={}
     bins=issuer/'.lake/build/bin'
     for name,reason in [('forge-pair','is private to its module'),('unpack-visit','is private to its module'),

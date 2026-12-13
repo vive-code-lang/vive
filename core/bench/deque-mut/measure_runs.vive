@@ -1,8 +1,9 @@
-import ../../std/deque_mut_slices.vive
+import std.deque_mut_slices (DequeMutSliceVisit, DequeMutSlices, deque_as_mut_slices, deque_mut_first_open, deque_mut_second_open, deque_mut_slices_close, deque_mut_slices_lengths, deque_mut_slices_put)
+import std.deque_storage (Deque, deque_init, deque_pop_front, deque_push_back, deque_push_front)
 
-private foreign trusted nounwind proc mark c deque_mark in active:word ok = err =
+extern c proc mark = deque_mark in active:word ok = err =
 
-proc walk_runs in n:word wrapped:word stride:word reverse:word result?:word ok = result err =
+pub proc walk_runs in n:word wrapped:word stride:word reverse:word result?:word ok = result err =
   locals deq:Deque<word> pair:DequeMutSlices<word> held:DequeMutSliceVisit<word> view:ref<DequeMutSlices<word>> item:word i:word odd:word gate:word h:word first:word second:word side:word turn:word width:word
   call deque_init<word> deq n ?
   set i 0

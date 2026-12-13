@@ -1,8 +1,9 @@
-import ../../std/deque_iter_mut.vive
+import std.deque_iter_mut (DequeIterMut, DequeIterMutVisit, deque_iter_mut, deque_iter_mut_close, deque_iter_mut_next, deque_iter_mut_next_back, deque_iter_mut_put, deque_range_mut)
+import std.deque_storage (Deque, deque_init, deque_pop_front, deque_push_back, deque_push_front)
 
-private foreign trusted nounwind proc mark c deque_mark in active:word ok = err =
+extern c proc mark = deque_mark in active:word ok = err =
 
-proc walk_words in n:word wrapped:word interior:word direction:word result?:word ok = result err =
+pub proc walk_words in n:word wrapped:word interior:word direction:word result?:word ok = result err =
   locals deq:Deque<word> iter:DequeIterMut<word> held:DequeIterMutVisit<word> item:word i:word odd:word first:word stop:word gate:word h:word
   call deque_init<word> deq n ?
   set i 0

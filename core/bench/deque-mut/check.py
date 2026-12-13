@@ -6,10 +6,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
-SHARED = HERE.parent / 'linked-extract'
-sys.path.insert(0, str(SHARED))
-from replay import run, tape
-from support import receivers
+from support import check_events, receivers, run, tape
 
 WHOLE = (1 << 64) - 1
 
@@ -77,9 +74,7 @@ def check(issuer, out):
                     print(*row,original[0]+i,*frame,drops,file=log)
                     if n==5 and i in (0,length-1):denied_refs.append((*row,original[0]+i,1,len(frame)-2,*frame[2:]))
     for name,rows in [('reference',refs),('denied_reference',denied_refs)]:
-        path=out/(name+'.tsv');path.write_text(tape(rows))
-        reply=run(['lean','--run',SHARED/'Reference.lean',src,path,'visit_case']).strip()
-        counts[name]=int(reply.split()[0]);assert counts[name]==len(rows)
+        counts[name] = check_events(issuer, src, 'visit_case', out, rows, filename=name+'.tsv')
     diagnostics = {}
     for entry, reason in [('discard','no implicit disposer'), ('reuse','not definitely live'),
                           ('live_read','live read span or reference')]:

@@ -1,8 +1,8 @@
-import ../../std/owned_deque.vive
+import std.owned_deque (Deque, deque_init, deque_make_contiguous, deque_pop_front, deque_push_back, deque_push_front)
 
-private foreign trusted nounwind proc meter c rotation_meter in active:word ok = err =
+extern c proc meter = rotation_meter in active:word ok = err =
 
-proc contiguous_words in cap:word n:word front:word result?:word ok = result err =
+pub proc contiguous_words in cap:word n:word front:word result?:word ok = result err =
   locals deq:Deque<word> i:word item:word gate:word h:word
   call deque_init<word> deq cap ?
   set i 0

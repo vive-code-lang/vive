@@ -1,4 +1,5 @@
-import ../../../std/deque_mut_slices.vive
+import std.deque_mut_slices (DequeMutSlices)
+import std.deque_storage (Deque)
 
 proc wrong in deq:Deque<word> pair?:DequeMutSlices<word> ok pair err deq
   locals huge:word zero:word
