@@ -71,6 +71,7 @@ structure Callables where
   hidden : Std.HashMap String Source.Line := {}
   nominals : TypeNames := {}
   methods : Source.Targets.Methods := {}
+  reservedWorkers : Thunk (Std.HashSet String) := .pure {}
   typeOrigins : Std.HashMap String (List Source.Line) := {}
   package : Option PackageResolver := none
   members : MemberNames := {}
@@ -81,7 +82,8 @@ structure Callables where
   hostNames : List String := []
   aliasScope : Option (Thunk (Except String Core.TypeScope)) := none
   parameters : List String := []
-  deriving Inhabited
+
+instance : Inhabited Callables := ⟨{}⟩
 
 namespace Callables
 
@@ -170,6 +172,11 @@ def lexical (s : Callables) (name : String) :=
   s.own.contains name || s.fileScope.any (·.names.contains name) || s.peerCalls.contains name
 
 def contains (s : Callables) (name : String) := (s.find? name).isSome
+
+def freshWorker (s : Callables) (stem : String) := Id.run do
+  let mut name := stem
+  while s.reservedWorkers.get.contains name || s.contains name || s.hidden.contains name do name := name.push '_'
+  return name
 
 def wordBuiltin (name : String) :=
   ["min","max","clz","ctz","sext","sar","mulhi"].contains name || (Core.IR.LaneOp.parse? name).isSome
@@ -330,7 +337,7 @@ def withLocals (s declarations : Callables) :=
   let emptyOwners := s.emptyOwners.insertMany declarations.emptyOwners.toList
   let s := {s with own := declarations.own, emptyOwners, localFills := declarations.localFills,
                    bindings := declarations.bindings, members,nominals,
-                   methods := declarations.methods}
+                   methods := declarations.methods, reservedWorkers := declarations.reservedWorkers}
   {s with associated := s.indexImplementations s.firstMember? declarations.associated s.associated}
 
 def toList (s : Callables) : List (String × Callable) :=

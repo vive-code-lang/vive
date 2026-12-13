@@ -160,10 +160,9 @@ def State.workerName (s : State) (kind : WorkerKind) (suffix : String) (moduleKe
   let name := s.procedure.takeWhile (· != '<')
   let shared? := if kind == .ambient then some suffix
     else if s.calls.parameters.isEmpty then moduleKey? else none
-  let mut stem := match shared? with
+  let stem := s.calls.freshWorker <| match shared? with
     | some key => "_" ++ kind.label ++ "_module_" ++ key
     | none => workerPrefix kind name ++ suffix
-  while s.calls.contains stem do stem := stem ++ "_"
   let args := s.calls.parameters
   let target := if args.isEmpty then stem else stem ++ "<" ++ String.intercalate "," args ++ ">"
   return ⟨stem, stem ++ s.procedure.drop name.length, target⟩

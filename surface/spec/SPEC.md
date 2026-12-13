@@ -470,6 +470,11 @@ Here `total` in the helper inherits `edit total:word`. In the caller, `total := 
 
 ### Resolve names and bind foreign procedures
 
+Workers synthesized for ambient operators, closures, place updates,
+tasks and open dispatch are private to the lowering that issues them.
+An authored call cannot select an implicit worker by its generated name.
+The same spelling remains available for an explicit declaration.
+
 An import names a module or a quoted relative `.vive` file. Separate
 imports with commas. `as` gives a file-local qualifier. Without it,
 the qualifier is the last module component or the filename stem.

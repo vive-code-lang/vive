@@ -20,14 +20,14 @@ def start (text : String) (file : Option String) (exports : Bool) (types : Heade
     (codes : Codes) : Context :=
   {types with file,exportedOnly := exports,locate,hidden := Vive.Source.Comments.hidden text,imported := codes}
 
-def frame (out : State) : FrameSource :=
+def frame (text : String) (out : State) : FrameSource :=
   let s := out.scope
   {headers := out.headers,interfaces := out.interfaces,privateTables := s.privateTables,privateCases := s.privateCases,
-   scope := {calls := Vive.Source.bindFactories s.calls,shapes := s.shapes,tables := s.tables,codes := s.codes}}
+   scope := {calls := Vive.Source.bindWorkers text s.calls,shapes := s.shapes,tables := s.tables,codes := s.codes}}
 
 def Bound (text : String) (file : Option String) (exports : Bool) (types : HeaderBindings) (locate : Line → Line)
     (p : FrameSource) (codes : Codes) :=
-  ∃ out, Collection text (start text file exports types locate codes) out ∧ frame out = p
+  ∃ out, Collection text (start text file exports types locate codes) out ∧ frame text out = p
 
 theorem frameHeaders_iff :
     frameHeaders text file exports types locate codes = .ok p ↔ Bound text file exports types locate p codes := by

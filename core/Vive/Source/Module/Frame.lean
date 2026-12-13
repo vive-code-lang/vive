@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Identifier.Fresh
 import Vive.Source.Headers
 import Vive.Surface.Frame.Family
 import Vive.Surface.Frame.Heads
@@ -67,17 +66,29 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
       unless tables.contains n do tables := NumericTables.bind tables d
   return {calls,shapes,tables,codes}
 
-/-- Choose helper symbols in the defining file, after all authored names
-    are known. Callers inherit the choice through the nominal grant. -/
-def bindFactories (calls : Surface.Frame.Callables) : Surface.Frame.Callables := Id.run do
-  if calls.emptyOwners.isEmpty then return calls
-  let mut used := Std.HashSet.ofList (calls.own.keys ++ calls.hidden.keys)
-  let mut bound := calls
+/-- Include references as well as declarations when choosing private
+    worker names. A forward call cannot acquire an implicit worker.
+    All worker names begin with an underscore. Scan the expanded file
+    only when elaboration first needs a worker. -/
+private def workerNames (text : String) : Thunk (Std.HashSet String) := Thunk.mk fun _ => Id.run do
+  let mut used : Std.HashSet String := {}
+  let mut rest := text.toSubstring
+  while !rest.isEmpty do
+    let tail := rest.dropWhile (· != '_')
+    if tail.isEmpty then break
+    let word := tail.takeWhile (fun c => c.isAlphanum || c == '_')
+    if tail.startPos == 0 || !(text.get (text.prev tail.startPos)).isAlphanum then
+      used := used.insert word.toString
+    rest := {tail with startPos := word.stopPos}
+  return used
+
+/-- Callers inherit the selected empty-value worker through the nominal grant. -/
+def bindWorkers (text : String) (calls : Surface.Frame.Callables) : Surface.Frame.Callables := Id.run do
+  let mut bound := {calls with reservedWorkers := workerNames text}
   for (ty,name) in calls.emptyOwners do
-    let worker := Identifier.fresh used.inner '_' name
+    let worker := bound.freshWorker name
     bound := {bound with emptyOwners := bound.emptyOwners.insert ty worker}
     bound := bound.hide worker calls.typeOrigins[ty]!.head!
-    used := used.insert worker
   return bound
 
 def frameHeaders (source : String) (file : Option String) (exportedOnly := false)
@@ -87,7 +98,7 @@ def frameHeaders (source : String) (file : Option String) (exportedOnly := false
   let ctx : Headers.Context := {bindings with file,exportedOnly,locate,hidden,imported}
   let out ← Rows.foldM source ctx.step {} ctx.initial
   let s := out.scope
-  let calls := bindFactories s.calls
+  let calls := bindWorkers source s.calls
   let scope : FrameInterface := {calls,shapes := s.shapes,tables := s.tables,codes := s.codes}
   return {headers := out.headers,interfaces := out.interfaces,scope,privateTables := s.privateTables,
           privateCases := s.privateCases}

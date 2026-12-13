@@ -1,5 +1,6 @@
 """Compare the native operations with the host's floating environment."""
 from pathlib import Path
+import json
 import os
 import subprocess
 import tempfile
@@ -8,9 +9,27 @@ HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
 
 
+def check_worker_scope(work):
+    source = work / "add.vive"
+    operation = "pub fn add [checked ambient] (x y:f32):f32 => x + y\n"
+    source.write_text(operation)
+    tools = CORE / ".lake/build/bin"
+    printed = subprocess.check_output([tools / "surfaceCompiler", "emit-core-export", source,
+                                       "--entry", "add"], text=True)
+    name = next(row.split()[2] for row in printed.splitlines() if row.startswith("ambient fn "))
+    call = f"pub proc caller in x:f32 y:f32 out?:f32 ok = out err =\n  call {name} x y out ?\n  return ok\nend\n"
+    source.write_text(operation + call)
+    denied = subprocess.run([tools / "vive", "check", source], text=True, capture_output=True)
+    assert denied.returncode == 1 and f"unknown procedure '{name}'" in denied.stderr, denied.stderr
+    source.write_text(operation + call + f"pub fn {name}(x y:f32):f32 => x\n")
+    result = subprocess.check_output([tools / "vive", "run", source, "caller", "1", "2"])
+    assert json.loads(result) == {"status": "ok", "result": 0x3f800000}
+
+
 def main():
     with tempfile.TemporaryDirectory() as work:
         work = Path(work)
+        check_worker_scope(work)
         sources = [CORE / "bench/ieee/binary_rows.c"]
         binary = Path(work) / "probe"
         subprocess.run([CORE / ".lake/build/bin/nativeC", "bind-rust", HERE / "rows.vive",
