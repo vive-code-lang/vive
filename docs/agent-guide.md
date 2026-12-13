@@ -216,7 +216,7 @@ pub fn from_wire(bits:word): word
 
 `./vive run float.vive affine 1.5 2 1` returns 1082130432, the bits of 4.0. For exact inputs try `bits:0x3fc00000`.
 
-`F(n)` rounds an integer or float to `F:float`. `I(x)?` truncates toward zero and checks the integer range. Nonfinite floats refuse. `F.from_bits(raw)?` accepts all words at f64, up to `0xffffffff` at f32. Match precision. `q:f32 := static(7/2)` gives 3.5, `f32(7/2)` gives 3. `a*b+c` rounds twice, `fma(a,b,c)` once.
+`F(n)` rounds integers or floats to `F:float`. `I(x)?` truncates toward zero and checks the integer range. Nonfinite floats refuse. `F.from_bits(raw)?` takes a word, at most `0xffffffff` for f32. Typed operands set decimal precision. `q:f32 := static(7/2)` gives 3.5, `f32(7/2)` gives 3. `a*b+c` rounds twice, `fma(a,b,c)` once.
 
 Signed zeros compare equal. With NaNs only `!=` is true. On ties or NaNs, `min` and `max` preserve the first operand's bits. In `pub fn cap<F:float,G:float>(x:F):G => G(min(x,0.1))`, F sets the precision of 0.1, `F.inf` and `F.nan`. G converts the result.
 

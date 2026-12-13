@@ -6,6 +6,7 @@ import Vive.Surface.Syntax.Tree
 import Vive.Surface.IntegerOp
 import Vive.Core.WordLiteral
 import Vive.IEEE.Bits
+import Vive.Source.Float
 
 /-! Select operand domains and conversions from the visible scalar types. -/
 namespace Vive.Surface.Frame
@@ -259,6 +260,29 @@ def contextualInteger : Expr → Bool
   | .call {text := "if word", ..} ⟨[_,a,b]⟩ => contextualInteger a && contextualInteger b
   | .propagate _ arg => contextualInteger arg
   | _ => false
+
+/-- A decimal expression without a typed operand can take a peer's
+    precision. Name resolution distinguishes intrinsics from procedures. -/
+def floatContext {m : Type → Type} [Monad m] (constant builtin : Token → m Bool) (e : Expr) : m Bool := visit e
+where
+  visit : Expr → m Bool
+    | .name t => pure t.isDecimal
+    | .call {text := "if word", ..} ⟨[_,a,b]⟩ => do
+      return ((decimalAtom? a).isSome || (← visit a)) &&
+        ((decimalAtom? b).isSome || (← visit b))
+    | .call t ⟨args⟩ => do
+      if ← constant t then return true
+      unless (Source.FloatIntrinsic.ofName? t.text).isSome do return false
+      unless ← builtin t do return false
+      for arg in args do
+        unless (decimalAtom? arg).isSome || (← visit arg) do return false
+      return true
+    | .unary _ e => visit e
+    | .binary op a b => do
+      if (extremum op.text && (decimalAtom? a).isSome) || (← visit a) then
+        return (decimalAtom? b).isSome || (← visit b)
+      return (decimalAtom? a).isSome && (← visit b)
+    | _ => pure false
 
 private def untyped : Expr → Bool
   | .boolean .. => true

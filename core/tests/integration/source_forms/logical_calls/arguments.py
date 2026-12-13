@@ -515,6 +515,25 @@ pub fn caller() -> narrow wide sign:word
         assert observe(fn) == (0x3f800001, 0x3ff0000010000000, 0x80000000)
         self.check_framed()
 
+    def test_computed_peers_set_decimal_precision(self):
+        fn = self.export("""record Pair<T> a b:T derive copy forget
+fn same<T>(x:T):T => x
+fn first<T:float>(a b:T):T => a
+fn sample<F:float>(x:F) -> cell field rounded:word
+  grid := [[static(16777216 + 1 - 16777216), 2.5], [x + x, sqrt(x)]]
+  pair := Pair(sqrt(x), if x == 1 then 1.000000059604644775390626 else -0.0)
+  value := first(first(16777216.0 + 1.0 - 16777216.0, sqrt(x))?, same(x: 1)?)?
+  return grid[0][0].bits, pair.b.bits, value.bits
+pub fn caller(n:word) -> cell field rounded:word
+  if n == 0
+    defaults := [0, 2.5]
+    return sample(defaults[0])?
+  return sample(f32(n))?
+""", [WORD])
+        assert observe(fn, 1) == (0, 0x3f800001, 0)
+        assert observe(fn, 0) == (0x3ff0000000000000, 0x8000000000000000, 0x3ff0000000000000)
+        self.check_framed()
+
     def test_computed_constructor_context(self):
         fn = self.export("""record Cell repr C value:u16 derive copy forget
 record Pair<T> repr C a b:T derive copy forget

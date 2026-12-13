@@ -6,7 +6,6 @@ import Vive.Surface.Frame.Expressions.Place
 import Vive.Surface.Frame.Expressions.Constructor
 import Vive.Surface.Frame.Host
 import Vive.Surface.Bounds
-import Vive.Source.Float
 
 /-! Infer expression types and resolve calls without evaluating their operands. -/
 
@@ -90,39 +89,8 @@ def awaitResult (op : Token) (arg : Expr) : Compile (String × String) := do
   let [result] := obs.results | problem op "bind all task results together"
   return (obs.ticket, result)
 
-def intrinsicAvailable (t : Token) : Compile Bool := do
-  if t.isIntrinsic then return true
-  let s ← get
-  return !(← hasCall t.text) && (s.shapes.lookup? (s.calls.nominals.resolve t.text)).isNone
-
 def intrinsicReflection (t : Token) : Compile Bool :=
   if Callables.reflectionBuiltin t.text then intrinsicAvailable t else pure false
-
-def staticFloat (t : Token) : Compile Bool := do
-  unless t.text == "static" do return false
-  unless (← callAt t) == "static" do return false
-  intrinsicAvailable t
-
-def floatIntrinsic? (t : Token) : Compile (Option Source.FloatIntrinsic) := do
-  let some op := Source.FloatIntrinsic.ofName? t.text | return none
-  return if ← intrinsicAvailable t then some op else none
-
-/-- A floating expression with no typed operand can use a peer's precision. -/
-def contextualFloat : Expr → Compile Bool
-  | .name t => pure t.isDecimal
-  | .call t ⟨args⟩ => do
-    if ← staticFloat t then return true
-    unless (Source.FloatIntrinsic.ofName? t.text).isSome do return false
-    unless (← floatIntrinsic? {t with text := ← callAt t}).isSome do return false
-    for arg in args do
-      unless (decimalAtom? arg).isSome || (← contextualFloat arg) do return false
-    return true
-  | .unary _ e => contextualFloat e
-  | .binary op a b => do
-    if (extremum op.text && (decimalAtom? a).isSome) || (← contextualFloat a) then
-      return (decimalAtom? b).isSome || (← contextualFloat b)
-    return (decimalAtom? a).isSome && (← contextualFloat b)
-  | _ => pure false
 
 private def numberHint (hint : Compile String) : Compile String := do
   let ty ← hint

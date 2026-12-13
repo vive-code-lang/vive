@@ -2,6 +2,7 @@
 import Vive.Surface.Frame.Arguments
 import Vive.Surface.Frame.OperandHints
 import Vive.Surface.Frame.Expressions.Emit
+import Vive.Surface.Frame.Expressions.FloatConstant
 
 /-! Construct aggregates, retaining earlier fields if a later field refuses. -/
 
@@ -52,7 +53,7 @@ partial def zeroField (s : Site) (layout : ZeroShape) (dest : Option String := n
   return out
 
 def operandHints (ctx : State) (hint : Expr → Compile String) : OperandHints Compile Expr :=
-  ⟨ctx.calls,ctx.shapes,id,ctx.shapes.placeEvidence ctx.inputViews.lookup,hint⟩
+  ⟨ctx.calls,ctx.shapes,id,ctx.shapes.placeEvidence ctx.inputViews.lookup,hint,contextualFloat,callAt⟩
 
 private def fieldLift (t : Token) : MonadLiftT (Except String) Compile :=
   ⟨fun r => match r with | .ok x => pure x | .error why => problem t why⟩

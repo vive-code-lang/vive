@@ -1,10 +1,28 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.IEEE
 import Vive.IEEE.Decimal
-import Vive.Surface.Frame.Expressions.Binding
+import Vive.Surface.Frame.Parser
 
 /-! Round each step of a closed expression at the destination precision. -/
 namespace Vive.Surface.Frame.Expressions
+
+def intrinsicAvailable (t : Token) : Compile Bool := do
+  if t.isIntrinsic then return true
+  let s ← get
+  return !(← hasCall t.text) && (s.shapes.lookup? (s.calls.nominals.resolve t.text)).isNone
+
+def staticFloat (t : Token) : Compile Bool := do
+  unless t.text == "static" do return false
+  unless (← callAt t) == "static" do return false
+  intrinsicAvailable t
+
+def floatIntrinsic? (t : Token) : Compile (Option Source.FloatIntrinsic) := do
+  let some op := Source.FloatIntrinsic.ofName? t.text | return none
+  return if ← intrinsicAvailable t then some op else none
+
+def contextualFloat : Expr → Compile Bool :=
+  floatContext staticFloat fun t => do
+    return (← floatIntrinsic? {t with text := ← callAt t}).isSome
 
 private def constantBits (p : IEEE.Precision) (e : Expr) : Compile (IEEE.Raw p) := do
   match e with

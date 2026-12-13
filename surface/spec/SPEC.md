@@ -1697,9 +1697,14 @@ can combine several floating parameters with other type parameters.
 Arithmetic, comparisons and extrema on `T` use the caller’s precision.
 A transparent alias such as `type Sample<T> = T` keeps that precision.
 Decimal literals and each step of a closed `static` expression round
-at the selected width. A closed floating expression in a generic call
-can take its precision from another argument or the destination. Either
-may have a floating type parameter from the caller.
+at the selected width. When inferring a generic call, constructor or
+array, a declared destination or a typed operand fixes the precision
+before a decimal computation defaults to `f64`. That operand may itself
+be a computed value whose precision comes from the caller's floating
+type parameter. A nested generic result inferred from literals can take
+the same precision. With no other context, a decimal with a point or
+exponent supplies the `f64` default for whole decimal literals of the
+same type. Inference preserves evaluation order.
 
 `T.from_bits(raw)?` imports an exact encoding. At binary32 it refuses
 a word with nonzero upper bits. `T(x)` converts an integer or float

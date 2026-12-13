@@ -3522,6 +3522,13 @@ the result, here 3.5, as a literal. Use `sqrt` and `fma` inside `static`
 to compute constants such as `static(sqrt(2))` in either policy. See the [rounding
 examples](../core/design/ieee/README.md).
 
+An argument, record field or array element can also get its precision from
+a computed value of the same type. Given `x:f32`, the first element of
+`row := [static(16777216 + 1 - 16777216), sqrt(x)]` is zero. The addition
+rounds to `16777216` at the precision of `sqrt(x)`. With `x:f64`, the
+first element is one. Without a typed operand, `[0, 2.5]` holds two
+`f64` values. [Worked examples](../core/tests/integration/source_forms/logical_calls/arguments.py)
+
 ## Parameter access and writeback
 
 Use `set` to assign several fields of one record. A bare field takes its

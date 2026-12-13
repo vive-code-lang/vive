@@ -124,22 +124,9 @@ def floatIntrinsic? (ctx : Context) (t : Surface.Token) : Option Source.FloatInt
   guard (intrinsicAvailable ctx t)
   return op
 
-def contextualFloat (ctx : Context) : Expr → Bool
-  | .name t => t.isDecimal
-  | .call t ⟨args⟩ =>
-    let builtin := (ctx.targetAt t).toOption.any fun target =>
-      (floatIntrinsic? ctx {t with text := target}).isSome
-    staticFloat ctx t || (builtin && all args)
-  | .unary _ x => contextualFloat ctx x
-  | .binary op x y =>
-    if (Surface.Frame.extremum op.text && (Surface.Frame.decimalAtom? x).isSome) || contextualFloat ctx x then
-      (Surface.Frame.decimalAtom? y).isSome || contextualFloat ctx y
-    else (Surface.Frame.decimalAtom? x).isSome && contextualFloat ctx y
-  | _ => false
-where
-  all : List Expr → Bool
-    | [] => true
-    | a :: args => ((Surface.Frame.decimalAtom? a).isSome || contextualFloat ctx a) && all args
+def contextualFloat (ctx : Context) : Expr → Bool :=
+  Surface.Frame.floatContext (m := Id) (staticFloat ctx) fun t =>
+    (ctx.targetAt t).toOption.any fun target => (floatIntrinsic? ctx {t with text := target}).isSome
 
 def numberHint (hint : Read String) : Read String := do
   let ty ← hint
