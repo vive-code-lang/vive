@@ -25,7 +25,7 @@ private def counts (ref : Reference s c) (path text : String) (stage : Stage) : 
 private def failed (msg : String) := object [("status",encode "unrecognized"),("reason",encode msg)]
 
 private def preparation (ref : Reference s c) (path text : String) (imports : FrameInterface) (cache : Option FrameSource) :=
-  match ref.prepare path text imports.families (codes := imports.codes) with
+  match ref.prepare path text imports.templates (codes := imports.codes) with
   | .error why => failed why
   | .ok p =>
     let labels := match p.certificate with
