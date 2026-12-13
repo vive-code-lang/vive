@@ -1119,7 +1119,7 @@ Groups flatten in order. `source.origin` selects one place, `..source` three. `r
 | --- | --- |
 | `f(..)?` | Forward required paths such as `price.base` from a group or record. Optional inputs use defaults. Write `item: move item` for a transfer. |
 | `f(a, .., z)?` | Fill the gap. Keep the comma before z. |
-| `f(..row, n: limit)?`, `invoke f(..row, out)?` | Read fields by path (`row.group.x`) or use defaults. Labels override. Name frame destinations. |
+| `f(..row, n: limit)?`, `invoke f(..row, out)?` | Read fields by path (`row.group.x`) or use defaults. A shared loan allows other scalar reads. Labels override. Name frame destinations. |
 | `f(..0)?`, `return ..0` | Initialize each missing place independently. |
 | `signature Pair(edit a b:word)` | Splice `..Pair` into another input list. |
 | `signature Read(x:word): word` | Reuse with `fn peek:Read => x`. |

@@ -185,9 +185,16 @@ pub fn scoped(..bounds:Ends):word => width(bounds.low, bounds.high)?
 pub fn stored(n:word):word
   row := Request(Window(2, n))
   invoke width(3, 3, result: end)?
-  return width(row.bounds.low, row.bounds.high)? +% end
+  view := &row.bounds.low
+  invoke width(row.bounds.low, row.bounds.high, size)?
+  start:word := view
+  return width(row.bounds.low, row.bounds.high)? +% end +% size +% start
 """)
-    for entry, line, text in [("scoped", 5, ".."), ("stored", 8, "..3"), ("stored", 9, "..row")]:
+    assert query("run", path, "stored", "7")["result"] == 12
+    proof = query("coverage", path, "stored")["exports"][0]["proofs"]["sourceFramed"]
+    assert proof["status"] == "proved", proof["firstUnsupported"]
+    for entry, line, text in [("scoped", 5, ".."), ("stored", 8, "..3"),
+                              ("stored", 10, "..row"), ("stored", 12, "..row")]:
         edit = query("inspect", path, entry, f"line:{line}", "--shorten")["shorter"]
         assert edit["text"] == text and edit["trial"]["sameBody"]
     slots = query("inspect", path, "width", "0")["sites"][0]["slots"]

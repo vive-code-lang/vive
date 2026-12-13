@@ -879,6 +879,9 @@ a logical call, including nested projections, borrows and fresh typed
 zeros. Supply the vacant destinations explicitly. For example,
 `if try invoke read(..packet, value: n, code: reason)` selects inputs
 from `packet` and binds each exit to its named destination.
+Both an explicit field such as `packet.count` and a range can supply
+a read or `val` scalar while a shared loan of that field is live.
+Neither read takes apart the enclosing record.
 
 Without a range, labels can name a suffix of the frame. Supply all
 destinations and required inputs. Only a declared input default can

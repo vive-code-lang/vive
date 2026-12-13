@@ -333,6 +333,8 @@ required field needs an explicit argument.
 To bind the physical output of the same call, write
 `invoke count(..packet, result)?`. A record or literal range supplies
 live inputs. Pass a destination after the range or name it as an override.
+For a read or `val` scalar, `invoke read(pair.x, pair.y, out)?`
+can read both fields while a shared reference to `pair.y` is live.
 
 Ranges and overrides with simple values can share a group. For example,
 `count(.. limit: n)?` forwards the local `data` and supplies `n` for
