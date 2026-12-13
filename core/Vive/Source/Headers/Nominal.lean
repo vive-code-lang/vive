@@ -144,10 +144,45 @@ private def variantBody (line : Line) (words : List String) (defaultType : Optio
     return tag :: (← fieldGroup line payload defaultType codes)
   return "=" :: List.intercalate ["|"] arms
 
+private def memberType (route : TypeLookup) (path ty : String) (line start : Nat) : Except String String := do
+  let site := Site.atPosition line start
+  let bound ← if ty.any (fun c => c == '<' || c == '[' || c == '&' || c == '@') then do
+    let ts ← lex path ty line
+    let args := ts.pop.toList.map fun t => {t with toSite := Site.atPosition line (start + t.column - 1)}
+    pure (bindTypeNames route args)
+    else pure ((route site ty).elim (.error (site.token ty)) .ok)
+  match bound with
+  | .ok name => return name
+  | .error t => failAt path t.toSite "S_SYNTAX" s!"'{t.text}' is not in the template's defining scope"
+
+/-- Bind before completing a group or flattening an indented declaration.
+    Each type atom still has the column of its own template argument. -/
+private def memberTypes (route? : Option TypeLookup) (path kind : String)
+    (row : Row) (words : List String) (skip := 0) : Except String (List String) := do
+  let some route := route? | return words
+  let mut suffix := row.slice
+  let mut previous := ""
+  let mut column := 1
+  let mut result := []
+  for w in words, i in [0:words.length] do
+    let gap := (suffix.takeWhile Char.isWhitespace).bsize
+    column := column + gap
+    suffix := suffix.drop (gap+w.length)
+    let rhs := (kind == "type" && previous == "=") || (previous == "anchored" && !w.contains ':')
+    let offset := if rhs then 0 else (w.takeWhile (· != ':')).length + 1
+    if i >= skip && offset < w.length && w.front != '@' then
+      let ty := (w.drop offset).takeWhile (· != '=')
+      let bound ← memberType route path ty row.number (column + offset)
+      result := (if bound == ty then w else w.take offset ++ bound ++ w.drop (offset + ty.length)) :: result
+    else result := w :: result
+    column := column + w.length
+    previous := w
+  return result.reverse
+
 /-- Complete groups on each line so a stray name or marker cannot
     change the next row. Nominal admission still resolves every type. -/
 private def productDeclaration (header : Line) (start : Cursor) (text : String)
-    (defaultType : Option String) (codes : Frame.Codes) (indexOnly : Bool) : Except String Declaration := do
+    (defaultType : Option String) (codes : Frame.Codes) (indexOnly : Bool) (route? : Option TypeLookup) : Except String Declaration := do
   let (hidden,mobile,head) := recordModifiers header.words
   let kind :: name :: rest := head | header.problem "expected a nominal declaration"
   if kind == "type" && rest.head? == some "packed" then
@@ -161,7 +196,7 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
   let (fields,traits) ← Rows.foldM text (fun r (state : Array String × List String) => do
     if let some n := Surface.Lexer.noteRows? r.slice then
       return (state,r.after.extent (Bodies.afterNote r n))
-    let words := nominalTokens r.slice
+    let words ← memberTypes route? (header.file.getD "<source>") kind r (nominalTokens r.slice)
     let word :: _ := words | return (state,{})
     let line : Line := ⟨r.number,words,header.file,1⟩
     unless state.2.isEmpty do line.problem "derive must end the product"
@@ -191,14 +226,23 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
   completeHeader header (settings ++ body ++ members.derives ++ traits)
 
 def indentedProduct (file : Option String) (text : String) (first : Nat) (defaultType : Option String)
-    (codes : Frame.Codes := {}) (indexOnly := false) : Except String Declaration := do
+    (codes : Frame.Codes := {}) (indexOnly := false) (route? : Option TypeLookup := none) : Except String Declaration := do
   let start := ({number := first - 1} : Cursor).row text
   let raw := nominalTokens start.slice
   let (exported,words) := nominalHeader raw
   if raw[if exported then 1 else 0]? == some "private" then
     failAt (file.getD "<source>") (Site.atPosition first 1) "S_SYNTAX"
       "omit pub for a local type name. Use opaque record or opaque variant to hide its representation."
-  let d ← productDeclaration ⟨first,words,file,1⟩ start.after text defaultType codes indexOnly
+  let (words,route?) ← match route?,recordModifiers words with
+    | _,(_,_, "packed" :: _) => pure (words,none)
+    | some bind,(_,_,kind :: name :: tail) => do
+      let route := if !name.contains '<' then bind else
+        let params := (Core.declaredProc name).toOption.map (·.params)
+        fun site n => if params.any (·.contains n) then some n else bind site n
+      let typed ← memberTypes (some route) (file.getD "<source>") kind start raw (raw.length-tail.length)
+      pure ((nominalHeader typed).2,some route)
+    | _,_ => pure (words,none)
+  let d ← productDeclaration ⟨first,words,file,1⟩ start.after text defaultType codes indexOnly route?
   return {d with exported}
 
 end Vive.Source.Headers

@@ -2255,11 +2255,12 @@ of `task(x)` uses the binding of its own cell. The template can use
 a private `read` even if its client supplies a different `read` for
 `callback`. The first component of a generated name supplies its scope.
 For example, `{task}_native` uses the cell's scope and `native_{task}`
-uses the template's. In a procedure header or body, each type name
+uses the template's. In a generated record, variant, resource, alias,
+procedure header or body, each type name
 in an annotation or application uses the scope of the file that
 supplied it. This includes the type in `Unit.from_bits(x)`. A literal type
 missing from the template’s scope cannot bind to a client declaration.
-Pass such a type as an argument. A procedure’s type parameters shadow named types.
+Pass such a type as an argument. A declaration’s type parameters shadow named types.
 For example, if a fragment writes `cell:Mark<Arg> := Mark<Arg>(x)`
 and receives `Unit` for `Arg`, the defining file supplies `Mark`
 and the argument's file supplies `Unit`. The same rule applies to

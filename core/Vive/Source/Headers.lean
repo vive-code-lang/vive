@@ -144,7 +144,8 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
       let codes := {s.codes with
         inheritedRows? := fun n => s.privateCases.namedRows? n <|> ctx.imported.namedRows? n
         indirect := some fun n => s.privateCases.group? n <|> ctx.imported.group? n}
-      pure #[← indentedProduct ctx.file text first s.defaults.defaultType (Frame.Logical.CodeScope.withTypes codes ctx.types)]
+      pure #[← indentedProduct ctx.file text first s.defaults.defaultType (Frame.Logical.CodeScope.withTypes codes ctx.types)
+        (route? := ctx.typeName?)]
   if Frame.variantHead row then return (ctx.variant s ds[0]!, ds.map ctx.types.declaration)
   let ds := ds.map ctx.types.declaration
   let mut calls := s.calls

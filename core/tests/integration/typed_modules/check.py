@@ -254,6 +254,33 @@ pub fn mix(x:word):word
         assert error.returncode == 1 and "'ClientWord' is not in the template" in error.stderr, error
 
 
+def typed_generated_fields(work):
+    provider = work / "firm.vive"
+    provider.write_text("""pub type Unit = u16
+pub record Mark<T> n:T derive copy forget
+pub family Rows Elem
+  pub record Row<Incoming>
+    source:Unit
+    reply:Mark<Elem>
+    value:Incoming
+    derive copy forget
+  pub type Incoming = Unit
+""")
+    client = work / "sum_pair.vive"
+    client.write_text("""import firm (Rows)
+type Unit = u8
+pub record Mark<T> other:T derive copy forget
+instantiate Rows Unit
+pub fn sum_pair(x:word):word
+  pair := Row<word>(firm.Unit.from_bits(x), firm.Mark<Unit>(Unit.from_bits(x)), x)
+  return word(pair.source) +% word(pair.reply.n) +% word(Incoming.from_bits(pair.value))
+""")
+    run_native_and_reference(work, client, "sum_pair", [(257, 515)])
+    provider.write_text(provider.read_text().replace("pub type Unit = u16\n", ""))
+    error = subprocess.run([BIN / "vive", "check", client], capture_output=True, text=True)
+    assert error.returncode == 1 and "'Unit' is not in the template" in error.stderr, error
+
+
 def typed_instance_scopes(work):
     (work / "firm.vive").write_text("""pub record Mark old:word derive copy forget
 fn bump(n:word):word => n +% 1
@@ -607,6 +634,7 @@ if __name__ == '__main__':
         typed_template_paths(work)
         typed_helper_paths(work)
         typed_argument_origins(work)
+        typed_generated_fields(work)
         typed_instance_scopes(work)
         typed_receivers(work)
         typed_catalogs(work)

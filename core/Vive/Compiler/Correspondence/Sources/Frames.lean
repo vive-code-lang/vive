@@ -96,6 +96,7 @@ def Scope.observe (environment : Source.FrameInterface) (file : String) (hidden 
     let stop := Source.Rows.endIndented row.slice.str row.after
     let text := row.slice.str.extract row.slice.startPos ⟨stop.byte⟩
     Source.Headers.indentedProduct (some file) text row.number s.defaults.defaultType environment.codes
+      (route? := environment.calls.typeName?)
   else
     pure {header := ⟨row.number,Source.lineTokens row.slice,some file,1⟩}
   let d := environment.calls.nominals.declaration (← decl)
