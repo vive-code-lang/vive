@@ -104,14 +104,14 @@ def check_map(tmp, native, checker, cc):
         assert json.loads(ref) == dict(status='ok', result=h)
     assert outputs(exe, [(n,) for n in sizes]) == answers
     bad = tmp/'early-drop.vive'
-    text = source.read_text().replace('import ../../std/', f'import {os.path.relpath(CORE / "std", tmp)}/').replace(
-        'import ../borrowed_lookup/', f'import {os.path.relpath(HERE.parent / "borrowed_lookup", tmp)}/')
+    inputs = os.path.relpath(HERE.parent / 'borrowed_lookup/inputs.vive', tmp)
+    text = source.read_text().replace('"../borrowed_lookup/inputs.vive"', f'"{inputs}"')
     bad.write_text(text.replace('  call borrow_fold payload result else bad_payload',
                                 '  drop first\n  call borrow_fold payload result else bad_payload', 1))
     result = sp.run([checker, 'check', bad], capture_output=True, text=True)
     assert result.returncode == 1 and "'first' has a live read span or reference" in result.stderr, result
     wrong = tmp/'wrong-set.vive'
-    wrong.write_text(f'import {os.path.relpath(CORE/"std/btree_set.vive", tmp)}\n'
+    wrong.write_text('import std.btree_set (BTreeSet, btree_set_first)\n'
                      'proc wrong in a:ref<BTreeSet<word>> b:ref<BTreeSet<word>> key?:ref<word>@b '
                      'ok = key err =\n  call btree_set_first<word> a key ?\n  return ok\nend\n')
     result = sp.run([checker, 'check', wrong], capture_output=True, text=True)

@@ -1,6 +1,6 @@
-import ../../std/btree.vive
+import std.btree (BTreeMap, BTreeProjection, BTreeKeys, btree_keys, btree_keys_next)
 
-proc wrong in first:ref<BTreeMap<word,word>> other:ref<BTreeMap<word,word>> ok = err =
+pub proc wrong in first:ref<BTreeMap<word,word>> other:ref<BTreeMap<word,word>> ok = err =
   locals iter:BTreeProjection<word,word,BTreeKeys>@first key:ref<word>
   call btree_keys<word,word> first iter ?
   call btree_keys_next<word,word> other iter key else held

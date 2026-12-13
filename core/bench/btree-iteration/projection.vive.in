@@ -1,6 +1,7 @@
-import @WORD_MAP@
+import "@WORD_MAP@" (build_word_tree)
+import std.btree (BTreeMap, BTreeProjection, @MARKER@, btree_@GROUP@, btree_@GROUP@_next, btree_@GROUP@_next_back, btree_projection_try_clone, btree_projection_len)
 
-private proc take in root:ref<BTreeMap<word,word>> iter:BTreeProjection<word,word,@MARKER@>@root val op:word frame?:word ok = frame err =
+proc take in root:ref<BTreeMap<word,word>> iter:BTreeProjection<word,word,@MARKER@>@root val op:word frame?:word ok = frame err =
   locals reverse:word item:ref<word> value:word present:word n:word
   and reverse op 1
   eq reverse 0 -> front back
@@ -26,7 +27,7 @@ end
 
 # Every command writes the selected item, its presence and the exact length
 # after the read. A refused clone continues the suffix on the original.
-proc @ENTRY@ in keys:bytes plan:bytes val fork:word out:mutbytes written?:word ok = written err =
+pub proc @ENTRY@ in keys:bytes plan:bytes val fork:word out:mutbytes written?:word ok = written err =
   locals tree:BTreeMap<word,word> root:ref<BTreeMap<word,word>> original:BTreeProjection<word,word,@MARKER@>@root copy:BTreeProjection<word,word,@MARKER@>@root i:word count:word op:word target:word frame:word offset:word
   call build_word_tree keys tree ?
   ref.local root tree

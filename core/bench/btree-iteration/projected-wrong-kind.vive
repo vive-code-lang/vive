@@ -1,6 +1,6 @@
-import ../../std/btree.vive
+import std.btree (BTreeMap, BTreeProjection, BTreeKeys, btree_values_next)
 
-proc wrong in tree:ref<BTreeMap<word,word>> keys:BTreeProjection<word,word,BTreeKeys>@tree ok = err =
+pub proc wrong in tree:ref<BTreeMap<word,word>> keys:BTreeProjection<word,word,BTreeKeys>@tree ok = err =
   locals value:ref<word>
   call btree_values_next<word,word> tree keys value else missing
   drop value

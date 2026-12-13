@@ -1,7 +1,7 @@
-import ../../std/btree_set.vive
+import std.btree_set (BTreeSet, BTreeSetRange, btree_set_init, btree_set_len, btree_set_range, btree_set_range_all, btree_set_range_next, btree_set_range_next_back, btree_set_try_insert)
 
 # Consume exactly the interval, alternating ends only when requested.
-private proc walk in set:ref<BTreeSet<word>> range:BTreeSetRange<word>@set mixed:word h:word ok = err =
+proc walk in set:ref<BTreeSet<word>> range:BTreeSetRange<word>@set mixed:word h:word ok = err =
   locals key:ref<word> value:word back:word
   set back 0
 next:
@@ -21,7 +21,7 @@ done:
   return ok
 end
 
-private proc window in view:ref<BTreeSet<word>> lo:word hi:word mixed:word h:word ok = err =
+proc window in view:ref<BTreeSet<word>> lo:word hi:word mixed:word h:word ok = err =
   locals lower:ref<word> upper:ref<word> ls:word us:word range:BTreeSetRange<word>@view
   ref.local lower lo
   ref.local upper hi
@@ -41,7 +41,7 @@ broken:
   fault
 end
 
-proc set_ranges_run in n:word mode:word h?:word ok = h err =
+pub proc set_ranges_run in n:word mode:word h?:word ok = h err =
   locals set:BTreeSet<word> view:ref<BTreeSet<word>> range:BTreeSetRange<word>@view i:word key:word cap:word size:word half:word odd:word mask:word lo:word hi:word width:word mixed:word passes:word
   set cap 0
   call btree_set_init<word> set cap ?

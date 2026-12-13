@@ -1,6 +1,6 @@
-import ../../std/btree.vive
+import std.btree (BTreeMap, btree_init, btree_try_insert)
 
-proc build_word_tree in keys:bytes tree?:BTreeMap<word,word> ok = tree err =
+pub proc build_word_tree in keys:bytes tree?:BTreeMap<word,word> ok = tree err =
   locals capacity:word i:word key:word value:word
   bytes.len capacity keys
   call btree_init<word,word> tree capacity ?

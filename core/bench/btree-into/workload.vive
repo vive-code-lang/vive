@@ -1,6 +1,6 @@
-import into.vive
+import "into.vive"
 
-proc into_workload in n:word mode:word prune?:word pattern?:word limit?:word ok = prune pattern limit err =
+pub proc into_workload in n:word mode:word prune?:word pattern?:word limit?:word ok = prune pattern limit err =
   select.eq prune mode 5 1 0
   set pattern 0
   eq mode 2 -> reverse mixed

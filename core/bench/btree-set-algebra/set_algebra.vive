@@ -1,8 +1,8 @@
-import algebra.vive
+import "algebra.vive" (algebra)
 
 # Five adjacent modes share construction and destruction. The first skips the
 # iterator, followed by union, intersection, difference and symmetric difference.
-proc set_algebra_run in n:word mode:word result?:word ok = result err =
+pub proc set_algebra_run in n:word mode:word result?:word ok = result err =
   locals scenario:word variant:word op:word m:word size:word a0:word b0:word astep:word bstep:word flags:word limit:word
   divmod scenario variant mode 5 else bad
   select.eq op variant 0 5 variant

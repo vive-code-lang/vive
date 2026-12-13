@@ -1,6 +1,8 @@
-import word_map.vive
+import "word_map.vive" (build_word_tree)
+import std.btree (BTreeIter, BTreeMap, btree_iter, btree_iter_len, btree_iter_next, btree_iter_next_back, btree_iter_try_clone)
+import std.key_value (KeyValue)
 
-private proc take in root:ref<BTreeMap<word,word>> iter:BTreeIter<word,word>@root val op:word frame?:word ok = frame err =
+proc take in root:ref<BTreeMap<word,word>> iter:BTreeIter<word,word>@root val op:word frame?:word ok = frame err =
   locals reverse:word item:ref<KeyValue<word,word>> key:word value:word present:word n:word cell:ref<word>
   and reverse op 1
   eq reverse 0 -> front back
@@ -34,7 +36,7 @@ end
 
 # Every command writes the selected item, its presence and the exact length
 # after the read. A refused clone continues the suffix on the original.
-proc map_trace in keys:bytes plan:bytes val fork:word out:mutbytes written?:word ok = written err =
+pub proc map_trace in keys:bytes plan:bytes val fork:word out:mutbytes written?:word ok = written err =
   locals tree:BTreeMap<word,word> root:ref<BTreeMap<word,word>> original:BTreeIter<word,word>@root copy:BTreeIter<word,word>@root i:word count:word op:word target:word frame:word offset:word
   call build_word_tree keys tree ?
   ref.local root tree

@@ -1,6 +1,8 @@
-import workload.vive
+import "workload.vive" (into_workload)
+import "../btree-bounds/bounds.vive" (build_only)
+import "into.vive" (map_into_history)
 
-proc map_into_run in n:word mode:word result?:word ok = result err =
+pub proc map_into_run in n:word mode:word result?:word ok = result err =
   locals order:word prune:word pattern:word limit:word retry:word
   set order 1
   call into_workload n mode prune pattern limit ?

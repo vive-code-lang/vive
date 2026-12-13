@@ -1,6 +1,6 @@
-import ../../std/btree_set.vive
+import std.btree_set (BTreeSet, BTreeSetIter, btree_set_iter, btree_set_iter_next)
 
-proc wrong in a:ref<BTreeSet<word>> b:ref<BTreeSet<word>> ok = err =
+pub proc wrong in a:ref<BTreeSet<word>> b:ref<BTreeSet<word>> ok = err =
   locals iter:BTreeSetIter<word>@a key:ref<word>
   call btree_set_iter<word> a iter ?
   call btree_set_iter_next<word> b iter key else held

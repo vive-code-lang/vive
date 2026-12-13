@@ -1,6 +1,9 @@
-import ../btree-bounds/bounds.vive
+import "../btree-bounds/bounds.vive" (bounds_map_fixture, bounds_set_fixture)
+import std.btree (BTreeIntoIter, BTreeMap, btree_into_drop, btree_into_iter, btree_into_len, btree_into_next, btree_into_next_back, btree_into_release_empty)
+import std.btree_set (BTreeSet, BTreeSetIntoIter, btree_set_into_drop, btree_set_into_iter, btree_set_into_len, btree_set_into_next, btree_set_into_next_back, btree_set_into_release_empty)
+import std.key_value (KeyValue)
 
-private proc into_fold in pair:KeyValue<word,owner> h:word ok h err -
+proc into_fold in pair:KeyValue<word,owner> h:word ok h err -
   locals key:word data:owner first:word second:word
   unpack pair key data
   owner.load first data 0 else bad
@@ -21,7 +24,7 @@ end
 
 # mode chooses the insertion order, prune removes/reinserts into recycled slots.
 # At limit, empty-only close must refuse a nonempty iterator; retry then drains it.
-proc map_into_history in n:word mode:word prune:word pattern:word limit:word retry:word result?:word ok = result err =
+pub proc map_into_history in n:word mode:word prune:word pattern:word limit:word retry:word result?:word ok = result err =
   locals tree:BTreeMap<word,owner> iter:BTreeIntoIter<word,owner> view:ref<BTreeIntoIter<word,owner>> left:word i:word direction:word shift:word h:word pair:KeyValue<word,owner>
   call bounds_map_fixture n mode prune tree ?
   call btree_into_iter<word,owner> tree iter else bad_tree
@@ -83,7 +86,7 @@ bad_tree:
   return err
 end
 
-proc set_into_history in n:word mode:word prune:word pattern:word limit:word retry:word result?:word ok = result err =
+pub proc set_into_history in n:word mode:word prune:word pattern:word limit:word retry:word result?:word ok = result err =
   locals tree:BTreeSet<word> iter:BTreeSetIntoIter<word> view:ref<BTreeSetIntoIter<word>> left:word i:word direction:word shift:word h:word key:word
   call bounds_set_fixture n mode prune tree ?
   call btree_set_into_iter<word> tree iter else bad_tree

@@ -1,8 +1,10 @@
-import ../../std/btree_set.vive
+import std.btree_set (BTreeSet, SetRetain, SetRetainVisit, btree_set_init, btree_set_pop_first, btree_set_pop_last, btree_set_retain, btree_set_retain_finish, btree_set_retain_keep, btree_set_retain_key, btree_set_retain_next, btree_set_retain_remove, btree_set_try_insert)
+import std.btree (BTreeMap, BTreeRetain, BTreeRetainVisit, btree_copy, btree_init, btree_pop_first, btree_pop_last, btree_release_empty, btree_retain, btree_retain_finish, btree_retain_keep, btree_retain_key, btree_retain_next, btree_retain_remove, btree_try_insert)
+import std.key_value (KeyValue)
 
-import cases.vive
+import "cases.vive" (insertion_key, note)
 
-private proc build_map in n:word order:word tree?:BTreeMap<word,word> ok = tree err =
+proc build_map in n:word order:word tree?:BTreeMap<word,word> ok = tree err =
   locals i:word k:word v:word cap:word
   add cap n 2
   call btree_init<word,word> tree cap ?
@@ -21,7 +23,7 @@ failed:
   return err
 end
 
-proc map_case in out:mutbytes n:word order:word mask:word halt:word result?:word ok = result err =
+pub proc map_case in out:mutbytes n:word order:word mask:word halt:word result?:word ok = result err =
   locals tree:BTreeMap<word,word> scan:BTreeRetain<word,word> visit:BTreeRetainVisit<word,word> view:ref<BTreeRetainVisit<word,word>> key_view:ref<word> pair:KeyValue<word,word> key:word value:word id:word pos:word ordinal:word bit:word query:word count:word
   set pos 0
   set ordinal 0
@@ -108,7 +110,7 @@ bad_tree:
   return err
 end
 
-proc set_case in out:mutbytes n:word order:word mask:word halt:word result?:word ok = result err =
+pub proc set_case in out:mutbytes n:word order:word mask:word halt:word result?:word ok = result err =
   locals set:BTreeSet<word> scan:SetRetain<word> visit:SetRetainVisit<word> view:ref<SetRetainVisit<word>> key_view:ref<word> key:word id:word pos:word ordinal:word bit:word cap:word i:word
   set pos 0
   set ordinal 0

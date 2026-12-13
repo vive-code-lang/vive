@@ -1,8 +1,9 @@
-import ../../std/btree.vive
+import std.btree (BTreeIntoIter, BTreeMap, btree_init, btree_into_iter, btree_into_next, btree_into_next_back, btree_into_release_empty, btree_into_reuse_empty, btree_len, btree_pop_first, btree_release_empty, btree_try_insert)
+import std.key_value (KeyValue)
 
-resource IntoParcel contents:owner
+pub resource IntoParcel contents:owner
 
-private proc settle in pair:KeyValue<word,IntoParcel> h:word ok h err h
+proc settle in pair:KeyValue<word,IntoParcel> h:word ok h err h
   locals key:word parcel:IntoParcel data:owner id:word
   unpack pair key parcel
   unpack parcel data
@@ -17,7 +18,7 @@ done:
 end
 
 # Empty-only close refuses until every obligation has moved to the caller.
-proc pending in n:word reverse:word result?:word ok = result err =
+pub proc pending in n:word reverse:word result?:word ok = result err =
   locals tree:BTreeMap<word,IntoParcel> iter:BTreeIntoIter<word,IntoParcel> pair:KeyValue<word,IntoParcel> parcel:IntoParcel data:owner cap:word i:word key:word id:word h:word
   set cap 4
   call btree_init<word,IntoParcel> tree cap ?
@@ -62,7 +63,7 @@ end
 
 # A yielded parcel belongs to its caller. The tree can be recovered while
 # that parcel is still live, and the caller settles it after recovery.
-proc pending_reuse in rank:word value:word result?:word ok = result err =
+pub proc pending_reuse in rank:word value:word result?:word ok = result err =
   locals tree:BTreeMap<word,IntoParcel> iter:BTreeIntoIter<word,IntoParcel> held:KeyValue<word,IntoParcel> pair:KeyValue<word,IntoParcel> parcel:IntoParcel data:owner cap:word n:word h:word key:word id:word
   set key rank
   set id value

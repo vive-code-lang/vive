@@ -1,8 +1,10 @@
-import ../../std/btree_set.vive
+import std.btree_set (BTreeSet, BTreeSetIntoIter, btree_set_init, btree_set_into_drop, btree_set_into_iter, btree_set_into_next, btree_set_into_next_back, btree_set_try_insert)
+import std.btree (BTreeIntoIter, BTreeMap, btree_init, btree_into_drop, btree_into_iter, btree_into_next, btree_into_next_back, btree_try_insert)
+import std.key_value (KeyValue)
 
-record IntoKey rank:word tag:owner
+pub record IntoKey rank:word tag:owner
 
-private proc tagged_key in rank:word key?:IntoKey ok = key err =
+proc tagged_key in rank:word key?:IntoKey ok = key err =
   locals tag:owner id:word resident:word
   mul id rank 2
   owner.from tag id else bad
@@ -15,7 +17,7 @@ end
 
 # Both the resident key and value own a distinguishable allocation. Reserve may
 # be odd, smaller than the input (grow), or larger than the actual occupancy.
-proc tagged_map in n:word cap:word mask:word limit:word result?:word ok = result err =
+pub proc tagged_map in n:word cap:word mask:word limit:word result?:word ok = result err =
   locals tree:BTreeMap<IntoKey,owner> iter:BTreeIntoIter<IntoKey,owner> key:IntoKey value:owner pair:KeyValue<IntoKey,owner> id:word rank:word i:word count:word shift:word side:word h:word tag:owner
   call btree_init<IntoKey,owner> tree cap ?
   set i 0
@@ -69,7 +71,7 @@ failed:
   return err
 end
 
-proc tagged_set in n:word cap:word mask:word limit:word result?:word ok = result err =
+pub proc tagged_set in n:word cap:word mask:word limit:word result?:word ok = result err =
   locals tree:BTreeSet<IntoKey> iter:BTreeSetIntoIter<IntoKey> key:IntoKey rank:word i:word count:word shift:word side:word h:word tag:owner
   call btree_set_init<IntoKey> tree cap ?
   set i 0

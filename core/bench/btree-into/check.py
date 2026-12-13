@@ -103,13 +103,13 @@ def projection_custody(tmp, vive):
         ('btree', 'btree', 'BTreeIntoProjection', 'BTree'),
         ('owned_hash_map', 'map', 'HashMapIntoProjection', 'MapOnly'),
     ):
-        lib = os.path.relpath(CORE/'std'/(module+'.vive'), tmp)
         for side in ('keys', 'values'):
             for selected in ('Parcel', 'word'):
                 other = 'word' if selected == 'Parcel' else 'Parcel'
                 types = f'{selected},{other}' if side == 'keys' else f'{other},{selected}'
                 file = tmp/'project.vive'
-                file.write_text(f'import {lib}\nresource Parcel data:owner\n'
+                file.write_text(f'import std.{module} ({cursor}, {marker}{side.title()}, {prefix}_into_{side}_next)\n'
+                                'resource Parcel data:owner\n'
                                 f'proc step in it:{cursor}<{types},{marker}{side.title()}> item?:{selected} ok = item err =\n'
                                 f'  call {prefix}_into_{side}_next<{types}> it item ?\n  return ok\nend\n')
                 result = sp.run([vive, 'check', file], capture_output=True, text=True)
@@ -145,7 +145,7 @@ def check_resources(tmp, native, cc, sanitize):
             else:
                 assert ok == '0' and digest == '0' and int(count) == d+1
             total += 1
-    imported = f'import {os.path.relpath(CORE/"std/btree.vive", tmp)}\n'
+    imported = 'import std.btree (BTreeIntoIter, btree_into_drop)\n'
     for typ, operation, expected in [
         ('word', 'drop iter', 'has no implicit disposer'),
         ('Parcel', 'call btree_into_drop<word,Parcel> iter ?', 'has no implicit disposer'),

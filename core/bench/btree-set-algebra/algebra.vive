@@ -1,15 +1,15 @@
-import ../../std/btree_set.vive
+import std.btree_set (BTreeSet, BTreeSetAlgebra, BTreeSetIntoIter, btree_set_algebra_next, btree_set_algebra_size_hint, btree_set_algebra_try_clone, btree_set_difference, btree_set_init, btree_set_intersection, btree_set_into_iter, btree_set_into_next, btree_set_into_release_empty, btree_set_symmetric_difference, btree_set_try_insert, btree_set_union)
 
-resource AlgebraKey order rank:word payload:owner
+pub resource AlgebraKey order rank:word payload:owner
 
-private proc settle in key:AlgebraKey ok - err -
+proc settle in key:AlgebraKey ok - err -
   locals rank:word payload:owner
   unpack key rank payload
   drop payload
   return ok
 end
 
-private proc release_set in tree:BTreeSet<AlgebraKey> ok - err -
+proc release_set in tree:BTreeSet<AlgebraKey> ok - err -
   locals iter:BTreeSetIntoIter<AlgebraKey> key:AlgebraKey
 open:
   call btree_set_into_iter<AlgebraKey> tree iter else open
@@ -21,7 +21,7 @@ close:
   return ok
 end
 
-private proc build in n:word base:word step:word side:word reverse:word tree?:BTreeSet<AlgebraKey> ok = tree err =
+proc build in n:word base:word step:word side:word reverse:word tree?:BTreeSet<AlgebraKey> ok = tree err =
   locals i:word rank:word tag:word payload:owner key:AlgebraKey cap:word
   set cap 0
   call btree_set_init<AlgebraKey> tree cap ?
@@ -55,7 +55,7 @@ failed:
   return err
 end
 
-private proc fold in key:ref<AlgebraKey> h:word ok = err =
+proc fold in key:ref<AlgebraKey> h:word ok = err =
   locals rank:ref<word> data:ref<owner> x:word
   ref.field rank key rank
   ref.word x rank
@@ -73,7 +73,7 @@ bad:
   return err
 end
 
-private proc open_kind in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> op:word pos?:BTreeSetAlgebra<AlgebraKey>@a&b ok = pos err =
+proc open_kind in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> op:word pos?:BTreeSetAlgebra<AlgebraKey>@a&b ok = pos err =
   eq op 0 -> union intersection
 union:
   call btree_set_union<AlgebraKey> a b pos ?
@@ -93,7 +93,7 @@ sym:
   return ok
 end
 
-private proc read in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> op:word limit:word retry:word result?:word ok = result err =
+proc read in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> op:word limit:word retry:word result?:word ok = result err =
   locals pos:BTreeSetAlgebra<AlgebraKey>@a&b held:ref<AlgebraKey> item:ref<AlgebraKey> h:word i:word mark:word
   set h 7
   eq op 4 -> baseline open
@@ -161,7 +161,7 @@ bad:
   return err
 end
 
-proc algebra in n:word m:word base_a:word base_b:word step_a:word step_b:word op:word flags:word limit:word result?:word ok = result err =
+pub proc algebra in n:word m:word base_a:word base_b:word step_a:word step_b:word op:word flags:word limit:word result?:word ok = result err =
   locals left:BTreeSet<AlgebraKey> right:BTreeSet<AlgebraKey> a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> alias:ref<BTreeSet<AlgebraKey>> reverse:word side:word same:word retry:word
   and reverse flags 1
   set side 1
@@ -199,7 +199,7 @@ miss:
   return err
 end
 
-private proc clone_drain in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> pos:BTreeSetAlgebra<AlgebraKey>@a&b h:word ok a b h err a b h
+proc clone_drain in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> pos:BTreeSetAlgebra<AlgebraKey>@a&b h:word ok a b h err a b h
   locals item:ref<AlgebraKey>
 again:
   call btree_set_algebra_next<AlgebraKey> a b pos item else empty
@@ -215,7 +215,7 @@ bad:
   return err
 end
 
-private proc clone_tails in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> pos:BTreeSetAlgebra<AlgebraKey>@a&b copy:BTreeSetAlgebra<AlgebraKey>@a&b h:word ok a b h err a b h
+proc clone_tails in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> pos:BTreeSetAlgebra<AlgebraKey>@a&b copy:BTreeSetAlgebra<AlgebraKey>@a&b h:word ok a b h err a b h
   mul h h 33
   add h h 61
   call clone_drain a b pos h else bad
@@ -228,7 +228,7 @@ bad:
   return err
 end
 
-private proc read_clone in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> op:word limit:word retry:word result?:word ok = result err =
+proc read_clone in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> op:word limit:word retry:word result?:word ok = result err =
   locals pos:BTreeSetAlgebra<AlgebraKey>@a&b copy:BTreeSetAlgebra<AlgebraKey>@a&b held:ref<AlgebraKey> item:ref<AlgebraKey> h:word i:word
   set h 7
   set i 0
@@ -273,7 +273,7 @@ bad:
 end
 
 # Fork after each yield. Width zero performs the same scan without cloning.
-private proc read_forks in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> op:word width:word result?:word ok = result err =
+proc read_forks in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> op:word width:word result?:word ok = result err =
   locals pos:BTreeSetAlgebra<AlgebraKey>@a&b copy:BTreeSetAlgebra<AlgebraKey>@a&b held:ref<AlgebraKey> item:ref<AlgebraKey> h:word i:word
   set h 7
   call open_kind a b op pos ?
@@ -310,7 +310,7 @@ bad_held:
   return err
 end
 
-private proc clone_work in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> op:word limit:word retry:word result?:word ok = result err =
+proc clone_work in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> op:word limit:word retry:word result?:word ok = result err =
   locals kind:word
   lt op 4 -> once forks
 once:
@@ -322,7 +322,7 @@ forks:
   return ok
 end
 
-proc algebra_clone in n:word m:word base_a:word base_b:word step_a:word step_b:word op:word flags:word limit:word result?:word ok = result err =
+pub proc algebra_clone in n:word m:word base_a:word base_b:word step_a:word step_b:word op:word flags:word limit:word result?:word ok = result err =
   locals left:BTreeSet<AlgebraKey> right:BTreeSet<AlgebraKey> a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> alias:ref<BTreeSet<AlgebraKey>> reverse:word side:word same:word retry:word
   and reverse flags 1
   set side 1
@@ -360,7 +360,7 @@ miss:
   return err
 end
 
-private proc mix_hint in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> pos:BTreeSetAlgebra<AlgebraKey>@a&b h:word ok = err =
+proc mix_hint in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> pos:BTreeSetAlgebra<AlgebraKey>@a&b h:word ok = err =
   locals lo:word hi:word
   call btree_set_algebra_size_hint<AlgebraKey> a b pos lo hi ?
   mul h h 33
@@ -370,7 +370,7 @@ private proc mix_hint in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>>
   return ok
 end
 
-private proc hint_scan in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> op:word each:word result?:word ok = result err =
+proc hint_scan in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> op:word each:word result?:word ok = result err =
   locals pos:BTreeSetAlgebra<AlgebraKey>@a&b held:ref<AlgebraKey> h:word
   call open_kind a b op pos ?
   set h 7
@@ -395,7 +395,7 @@ end
 
 # An actual client queries once on opening or after each yield. Both arms
 # construct and explicitly settle the same two sets of payload-owning keys.
-proc hint_client_run in n:word mode:word result?:word ok = result err =
+pub proc hint_client_run in n:word mode:word result?:word ok = result err =
   locals kind:word op:word scenario:word each:word left:BTreeSet<AlgebraKey> right:BTreeSet<AlgebraKey> a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> na:word nb:word a0:word b0:word sa:word sb:word tag:word reverse:word
   divmod each kind mode 20 else bad
   divmod scenario op kind 4 else bad

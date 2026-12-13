@@ -58,7 +58,8 @@ def check_obligations(tmp, native, cc, sanitize):
                 assert line.split()==baseline and len(ids)==1
             count += 1
 
-    imported='import '+os.path.relpath(CORE/'std/btree_set.vive',tmp)+'\n'
+    imported = ('import std.btree (BTreeMap, BTreeIntoIter, btree_clear, btree_clear_reuse, btree_into_reuse_empty)\n'
+                'import std.btree_set (BTreeSet, btree_set_clear, btree_set_clear_reuse)\n')
     negatives = [
         ('map-drop', '''resource Parcel contents:owner
 proc wrong in map:BTreeMap<word,Parcel> ok map err map

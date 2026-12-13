@@ -1,6 +1,6 @@
-import ../../std/btree_set.vive
+import std.btree_set (BTreeSet, btree_set_first, btree_set_init, btree_set_is_disjoint, btree_set_is_empty, btree_set_is_subset, btree_set_is_superset, btree_set_last, btree_set_len, btree_set_take, btree_set_try_insert)
 
-private proc build in n:word base:word step:word reverse:word shrink:word set?:BTreeSet<word> ok = set err =
+proc build in n:word base:word step:word reverse:word shrink:word set?:BTreeSet<word> ok = set err =
   locals i:word rank:word key:word stored:word reserve:word
   set reserve 4
   call btree_set_init<word> set reserve ?
@@ -41,7 +41,7 @@ bad:
 end
 
 # Hold first across the lookup of last, including a singleton's two aliases.
-private proc ends in set:ref<BTreeSet<word>> h:word ok = err =
+proc ends in set:ref<BTreeSet<word>> h:word ok = err =
   locals first:ref<word> last:ref<word> word:word
   call btree_set_first<word> set first else empty
   call btree_set_last<word> set last else bad
@@ -64,7 +64,7 @@ bad:
   return err
 end
 
-private proc observe in a:ref<BTreeSet<word>> b:ref<BTreeSet<word>> alias:ref<BTreeSet<word>> op:word out?:word ok = out err =
+proc observe in a:ref<BTreeSet<word>> b:ref<BTreeSet<word>> alias:ref<BTreeSet<word>> op:word out?:word ok = out err =
   locals h:word n:word m:word empty:word
   set h 7
   eq op 0 -> base extrema
@@ -114,7 +114,7 @@ sizes:
   return ok
 end
 
-proc relations in n:word m:word a0:word b0:word step_a:word step_b:word flags:word op:word retry:word out?:word ok = out err =
+pub proc relations in n:word m:word a0:word b0:word step_a:word step_b:word flags:word op:word retry:word out?:word ok = out err =
   locals left:BTreeSet<word> right:BTreeSet<word> a:ref<BTreeSet<word>> b:ref<BTreeSet<word>> other_a:ref<BTreeSet<word>> order:word shrink:word
   and order flags 1
   and shrink flags 4
@@ -148,7 +148,7 @@ bad_left:
 end
 
 # Even modes build and drop the same inputs as the adjacent odd query mode.
-proc set_relations_run in n:word mode:word result?:word ok = result err =
+pub proc set_relations_run in n:word mode:word result?:word ok = result err =
   locals left:BTreeSet<word> right:BTreeSet<word> a:ref<BTreeSet<word>> b:ref<BTreeSet<word>> scenario:word active:word size:word base_a:word base_b:word step_a:word step_b:word descending:word zero:word passes:word yes:word h:word
   shr scenario mode 1
   and active mode 1

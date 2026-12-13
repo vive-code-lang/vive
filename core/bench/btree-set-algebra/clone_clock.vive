@@ -1,6 +1,6 @@
-import algebra.vive
+import "algebra.vive" (algebra, algebra_clone)
 
-proc clone_clock in n:word mode:word result?:word ok = result err =
+pub proc clone_clock in n:word mode:word result?:word ok = result err =
   locals scenario:word op:word m:word zero:word b:word step:word sb:word flags:word limit:word
   shr scenario mode 2
   and op mode 3

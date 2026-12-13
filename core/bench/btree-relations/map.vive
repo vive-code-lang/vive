@@ -1,8 +1,9 @@
-import ../../std/btree.vive
-import ../borrowed_lookup/inputs.vive
+import std.btree (BTreeMap, btree_first_key_value, btree_init, btree_is_empty, btree_last_key_value, btree_len, btree_try_insert)
+import std.key_value (KeyValue)
+import "../borrowed_lookup/inputs.vive" (borrow_fold, borrow_pair)
 
 # Both extremal entries stay live while their original value owners are read.
-proc map_ends in n:word result?:word ok = result err =
+pub proc map_ends in n:word result?:word ok = result err =
   locals tree:BTreeMap<word,owner> view:ref<BTreeMap<word,owner>> first:ref<KeyValue<word,owner>> last:ref<KeyValue<word,owner>> payload:ref<owner> reserve:word i:word key:word value:owner size:word empty:word expected:word
   set reserve 4
   call btree_init<word,owner> tree reserve ?

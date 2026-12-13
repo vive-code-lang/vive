@@ -97,7 +97,8 @@ for idx,(case,stop,created,(native,stock)) in enumerate(zip(denials,stops,maps,e
         references.append((kind,*case,stop[0],0,*image))
 reference = check_retain(issuer, src, out, references)
 
-library=os.path.relpath(here.parents[1]/"std/btree_set.vive",out)
+library = ("std.btree_set (SetRetain, SetRetainVisit, btree_set_retain_key, btree_set_retain_remove)"
+           if is_set else "std.btree (BTreeRetain, BTreeRetainVisit, btree_retain_key, btree_retain_remove)")
 loan_probe=f"""import {library}
 resource Duty order rank:word box:owner
 proc held_case in visit:BTreeRetainVisit<Duty,Duty> key?:Duty scan?:BTreeRetain<Duty,Duty> ok key scan err visit

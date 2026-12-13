@@ -1,4 +1,4 @@
-proc insertion_key in n:word order:word i:word key?:word ok = key err =
+pub proc insertion_key in n:word order:word i:word key?:word ok = key err =
   locals side:word half:word
   eq order 0 -> ascending other
 ascending:
@@ -21,7 +21,7 @@ right:
   return ok
 end
 
-proc note in out:mutbytes pos:word kind:word key:word value:word ok = err =
+pub proc note in out:mutbytes pos:word kind:word key:word value:word ok = err =
   locals bits:word at:word
   shl bits kind 60
   shl at key 32

@@ -1,10 +1,12 @@
-import ../../std/btree_set.vive
-import cases.vive
+import std.btree_set (BTreeSet, BTreeSetIntoIter, SetRetain, SetRetainVisit, btree_set_init, btree_set_into_iter, btree_set_into_next, btree_set_into_release_empty, btree_set_pop_first, btree_set_pop_last, btree_set_retain, btree_set_retain_finish, btree_set_retain_keep, btree_set_retain_key, btree_set_retain_next, btree_set_retain_remove, btree_set_try_insert)
+import std.btree (BTreeMap, BTreeRetain, BTreeRetainVisit, btree_init, btree_pop_first, btree_pop_last, btree_release_empty, btree_retain, btree_retain_finish, btree_retain_keep, btree_retain_key, btree_retain_next, btree_retain_remove, btree_try_insert)
+import std.key_value (KeyValue)
+import "cases.vive" (insertion_key, note)
 
 # Each key and each value carries a distinct duty. Comparisons use only rank.
-resource RetainItem order rank:word payload:owner
+pub resource RetainItem order rank:word payload:owner
 
-private proc make_item in rank:word tag:word item?:RetainItem ok = item err =
+proc make_item in rank:word tag:word item?:RetainItem ok = item err =
   locals r:word check:word data:owner
   xor check tag 90
   owner.from data tag check ?
@@ -13,14 +15,14 @@ private proc make_item in rank:word tag:word item?:RetainItem ok = item err =
   return ok
 end
 
-private proc settle in item:RetainItem ok - err -
+proc settle in item:RetainItem ok - err -
   locals rank:word data:owner
   unpack item rank data
   drop data
   return ok
 end
 
-private proc read_rank in item:ref<RetainItem> rank:word ok = err =
+proc read_rank in item:ref<RetainItem> rank:word ok = err =
   locals field:ref<word>
   ref.field field item rank
   ref.word rank field
@@ -28,7 +30,7 @@ private proc read_rank in item:ref<RetainItem> rank:word ok = err =
   return ok
 end
 
-private proc read_tag in item:ref<RetainItem> tag:word ok = err =
+proc read_tag in item:ref<RetainItem> tag:word ok = err =
   locals data:ref<owner>
   ref.field data item payload
   ref.load tag data 0 else failed
@@ -39,7 +41,7 @@ failed:
   return err
 end
 
-private proc mutate_value in item:RetainItem ordinal:word changed:word ok = err =
+proc mutate_value in item:RetainItem ordinal:word changed:word ok = err =
   locals rank:word data:owner tag:word check:word
   unpack item rank data
   owner.load tag data 0 else failed
@@ -56,7 +58,7 @@ failed:
   return err
 end
 
-private proc dispose_pair in key:RetainItem value:RetainItem ok - err -
+proc dispose_pair in key:RetainItem value:RetainItem ok - err -
   call settle key -> value_only value_only
 value_only:
   call settle value -> done done
@@ -64,7 +66,7 @@ done:
   return ok
 end
 
-private proc release_map in tree:BTreeMap<RetainItem,RetainItem> ok - err -
+proc release_map in tree:BTreeMap<RetainItem,RetainItem> ok - err -
   locals pair:KeyValue<RetainItem,RetainItem> key:RetainItem value:RetainItem
 next:
   call btree_pop_first<RetainItem,RetainItem> tree pair else empty
@@ -76,7 +78,7 @@ done:
   return ok
 end
 
-private proc insert_pair in tree:BTreeMap<RetainItem,RetainItem> rank:word ok = err =
+proc insert_pair in tree:BTreeMap<RetainItem,RetainItem> rank:word ok = err =
   locals key:RetainItem value:RetainItem tag:word
   add tag rank 1000
   call make_item rank tag key ?
@@ -92,7 +94,7 @@ failed:
   return err
 end
 
-proc held_case in out:mutbytes n:word order:word mask:word halt:word result?:word ok = result err =
+pub proc held_case in out:mutbytes n:word order:word mask:word halt:word result?:word ok = result err =
   locals tree:BTreeMap<RetainItem,RetainItem> scan:BTreeRetain<RetainItem,RetainItem> visit:BTreeRetainVisit<RetainItem,RetainItem> loan:ref<BTreeRetainVisit<RetainItem,RetainItem>> resident:ref<RetainItem> pair:KeyValue<RetainItem,RetainItem> key:RetainItem value:RetainItem pos:word i:word cap:word rank:word observed:word changed:word ordinal:word bit:word good:word
   set pos 0
   set i 0
@@ -191,7 +193,7 @@ refused:
   return err
 end
 
-private proc release_set in tree:BTreeSet<RetainItem> ok - err -
+proc release_set in tree:BTreeSet<RetainItem> ok - err -
   locals iter:BTreeSetIntoIter<RetainItem> key:RetainItem
 open:
   call btree_set_into_iter<RetainItem> tree iter else open
@@ -204,7 +206,7 @@ done:
   return ok
 end
 
-private proc insert_key in tree:BTreeSet<RetainItem> rank:word ok = err =
+proc insert_key in tree:BTreeSet<RetainItem> rank:word ok = err =
   locals key:RetainItem tag:word
   add tag rank 1000
   call make_item rank tag key ?
@@ -216,7 +218,7 @@ refused:
   return err
 end
 
-proc held_set_case in out:mutbytes n:word order:word mask:word halt:word result?:word ok = result err =
+pub proc held_set_case in out:mutbytes n:word order:word mask:word halt:word result?:word ok = result err =
   locals tree:BTreeSet<RetainItem> scan:SetRetain<RetainItem> visit:SetRetainVisit<RetainItem> loan:ref<SetRetainVisit<RetainItem>> resident:ref<RetainItem> key:RetainItem pos:word i:word cap:word rank:word tag:word ordinal:word bit:word good:word
   set pos 0
   set i 0

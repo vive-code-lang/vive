@@ -1,6 +1,6 @@
-import ../../std/btree_set.vive
+import std.btree_set (BTreeSet, BTreeSetAlgebra, btree_set_algebra_next, btree_set_algebra_size_hint, btree_set_algebra_try_clone, btree_set_difference, btree_set_init, btree_set_intersection, btree_set_symmetric_difference, btree_set_try_insert, btree_set_union)
 
-private proc make_set in n:word base:word step:word descending:word mask:word set?:BTreeSet<word> ok = set err =
+proc make_set in n:word base:word step:word descending:word mask:word set?:BTreeSet<word> ok = set err =
   locals i:word rank:word key:word cap:word bit:word stride:word
   set cap 0
   call btree_set_init<word> set cap ?
@@ -30,7 +30,7 @@ bad:
   return err
 end
 
-private proc open_hint in a:ref<BTreeSet<word>> b:ref<BTreeSet<word>> op:word pos?:BTreeSetAlgebra<word>@a&b ok = pos err =
+proc open_hint in a:ref<BTreeSet<word>> b:ref<BTreeSet<word>> op:word pos?:BTreeSetAlgebra<word>@a&b ok = pos err =
   eq op 0 -> union intersection
 union:
   call btree_set_union<word> a b pos ?
@@ -50,7 +50,7 @@ symmetric:
   return ok
 end
 
-private proc hint_at in a:ref<BTreeSet<word>> b:ref<BTreeSet<word>> op:word prefix:word clone:word result?:word ok = result err =
+proc hint_at in a:ref<BTreeSet<word>> b:ref<BTreeSet<word>> op:word prefix:word clone:word result?:word ok = result err =
   locals pos:BTreeSetAlgebra<word>@a&b copy:BTreeSetAlgebra<word>@a&b item:ref<word> lower:word upper:word lo:word hi:word count:word i:word
   call open_hint a b op pos ?
   set i 0
@@ -89,7 +89,7 @@ bad:
   return err
 end
 
-proc hint_probe in n:word m:word base_a:word base_b:word step_a:word step_b:word op:word flags:word prefix:word result?:word ok = result err =
+pub proc hint_probe in n:word m:word base_a:word base_b:word step_a:word step_b:word op:word flags:word prefix:word result?:word ok = result err =
   locals left:BTreeSet<word> right:BTreeSet<word> a:ref<BTreeSet<word>> b:ref<BTreeSet<word>> alias:ref<BTreeSet<word>> reverse:word same:word clone:word mask:word
   and mask flags 16
   and reverse flags 1

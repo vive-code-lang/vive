@@ -1,9 +1,12 @@
-import ../btree-bounds/bounds.vive
+import "../btree-bounds/bounds.vive" (bounds_map_fixture, bounds_set_fixture)
+import std.btree (BTreeIntoIter, BTreeMap, btree_clear, btree_clear_reuse, btree_init, btree_into_drop, btree_into_iter, btree_len, btree_try_insert)
+import std.btree_set (BTreeSet, BTreeSetIntoIter, btree_set_clear, btree_set_clear_reuse, btree_set_init, btree_set_into_drop, btree_set_into_iter, btree_set_len, btree_set_try_insert)
+import "../borrowed_lookup/inputs.vive" (borrow_pair)
 
 # Modes 0–5 build only, clear once, refill once, refill four times, refill a
 # fragmented tree twice, or clear four times with a small refill. Adding 8
 # selects ordered disposal plus fresh init. Adding 16 selects capacity reuse.
-private proc clear_plan in n:word mode:word fresh?:word rounds?:word prune?:word refill?:word ok = fresh rounds prune refill err =
+proc clear_plan in n:word mode:word fresh?:word rounds?:word prune?:word refill?:word ok = fresh rounds prune refill err =
   locals kind:word
   divmod fresh kind mode 8 else bad
   set refill n
@@ -37,7 +40,7 @@ bad:
   return err
 end
 
-private proc map_dispose in tree:BTreeMap<word,owner> ok - err -
+proc map_dispose in tree:BTreeMap<word,owner> ok - err -
   locals iter:BTreeIntoIter<word,owner>
   call btree_into_iter<word,owner> tree iter else bad
   call btree_into_drop<word,owner> iter ?
@@ -47,7 +50,7 @@ bad:
   return err
 end
 
-proc map_clear_run in n:word mode:word result?:word ok = result err =
+pub proc map_clear_run in n:word mode:word result?:word ok = result err =
   locals tree:BTreeMap<word,owner> fresh:word rounds:word prune:word refill:word order:word cap:word i:word r:word key:word size:word h:word data:owner
   call clear_plan n mode fresh rounds prune refill ?
   set order 1
@@ -96,7 +99,7 @@ bad_tree:
   return err
 end
 
-private proc set_dispose in tree:BTreeSet<word> ok - err -
+proc set_dispose in tree:BTreeSet<word> ok - err -
   locals iter:BTreeSetIntoIter<word>
   call btree_set_into_iter<word> tree iter else bad
   call btree_set_into_drop<word> iter ?
@@ -106,7 +109,7 @@ bad:
   return err
 end
 
-proc set_clear_run in n:word mode:word result?:word ok = result err =
+pub proc set_clear_run in n:word mode:word result?:word ok = result err =
   locals tree:BTreeSet<word> fresh:word rounds:word prune:word refill:word order:word cap:word i:word r:word key:word size:word h:word
   call clear_plan n mode fresh rounds prune refill ?
   set order 1
