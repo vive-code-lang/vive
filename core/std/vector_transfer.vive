@@ -1,8 +1,4 @@
 import std.owned_vector (Vector, vector_reserve)
-import std.dedup
-import std.sequence_resize
-
-places vec:Vector<T>
 
 # Both callers reserve the entire destination before moving any owner. Each
 # unread item therefore fits without allocating, and exhaustion closes the source.
@@ -25,7 +21,7 @@ namespace vector
     invoke move_reserved cursor vec donor -> done, done
     done:
 
-  pub fn split_off<T> edit vec edit at:word -> suffix:Vector<T>
+  pub fn split_off<T>(edit vec:Vector<T>, at:word) -> suffix:Vector<T>
     let cursor:compact<T>
     len := vec.len
     guard at <= len else refused

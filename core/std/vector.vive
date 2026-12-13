@@ -13,6 +13,7 @@ pub import std.owned_vector (
   vector_drop as drop, vector_release_empty as release_empty
 )
 pub import std.dedup (vector_dedup as dedup)
+pub import std.vector_transfer (vector_append as append, vector_split_off as split_off)
 pub import std.vector_iter (
   VectorIter as Iter, vector_iter as iter, vector_iter_clone as iter_clone,
   vector_iter_len as iter_len, vector_iter_next as iter_next, vector_iter_next_back as iter_next_back

@@ -167,6 +167,28 @@ to them. With [extra payload alignment](../tests/integration/allocators/README.m
 an allocation that uses `aligned_alloc` must clear every byte immediately.
 Measure first use and page faults before enabling this option across a package.
 
+## Split and rejoin a vector
+
+`std.vector.split_off` reads the cut position and returns an owned
+suffix. The position can be a literal or a shared input. An index
+beyond the length or a refused allocation leaves the vector intact.
+`append` moves the suffix back in order and retains the emptied donor's
+capacity. If growth fails, both vectors retain all their elements.
+
+<!-- vive:check -->
+```vive
+import std.vector as v
+
+pub fn main():word
+  using items := v.init<word>(2)?
+  v.push(edit items, 11)?
+  v.push(edit items, 23)?
+  using tail := v.split_off(edit items, 1)?
+  v.append(edit items, edit tail)?
+  guard tail.len == 0
+  return items[1]
+```
+
 ## Append or overwrite a range
 
 To append a byte view to an existing `buffer<u8>`, import
@@ -304,7 +326,7 @@ A `slice<T>` borrows a half-open interval. You can hold overlapping windows and 
 | Task | How to finish | Source and checks |
 | --- | --- | --- |
 | Reserve or shrink | `vector_reserve` and `vector_reserve_exact` take an **additional** element count. `vector_shrink_to` takes a capacity floor and `vector_shrink_to_fit` targets the current length. Refused allocation preserves every resident. | [Reserve and shrink](owned_vector.vive) · [Shrink checks](../bench/sequence-shrink/README.md) |
-| Append or split | `vector_append` leaves the donor empty with its backing. `vector_split_off` retains the prefix in place and returns the suffix. Both reserve the destination before moving the first element. | [Transfer](vector_transfer.vive) · [Refusal checks](../bench/vector-transfer/README.md) |
+| [Append or split](#split-and-rejoin-a-vector) | `vector_append` leaves the donor empty with its backing. `vector_split_off` retains the prefix in place and returns the suffix. Both reserve the destination before moving the first element. | [Transfer](vector_transfer.vive) · [Refusal checks](../bench/vector-transfer/README.md) |
 | Resize with a producer | `vector_resize_with` truncates a disposable suffix or reserves for the target length. `vector_resize_put` moves one item and reports how many remain. `vector_resize_finish` recovers the vector with every completed put if production stops early. | [Resize](vector_resize.vive) · [Producer checks](../bench/vector-resize/README.md) |
 | Consume both ends | `vector_into_iter` takes the vector. Each `vector_into_next` or `vector_into_next_back` transfers one owner. `vector_into_remaining` recovers unread elements in order. `vector_into_release_empty` frees exhausted storage. | [Consuming iterator](vector_into_iter.vive) · [Checks](../bench/vector-iteration/README.md) |
 | Drain an interval | `vector_drain` takes the vector for `[first, end)`. Take from either end, then `vector_drain_finish_empty` returns the original allocation with survivors in order. `vector_drain_close` drops unread disposable items for an early finish. Invalid bounds return the vector. Every successful open requires a finish or close, even for words. | [Drain](vector_into_iter.vive) · [Ownership checks](../bench/vector-drain/README.md) |
