@@ -1,3 +1,4 @@
-module application;
-import alpha as a;
-pub run(n:a.Wide,flag:Bool)->a.Wide { return a.run(n,flag); }
+module application
+import alpha as a
+
+pub fn run(n:a.Wide, flag:bool):a.Wide => a.run(n, flag)?

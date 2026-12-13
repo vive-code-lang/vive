@@ -1,14 +1,13 @@
 """Transfer a nominal resource to a public helper and replay the frozen histories."""
 import json
-import os
 from pathlib import Path
 import shutil
-import subprocess
 import tempfile
 import unittest
 
 from core.tests.integration.reference_cases import Call, check_calls
 from surface.tests.native import Diagnostic, request
+from surface.tests.modules.observe import check_export
 
 ROOT = Path(__file__).resolve().parents[3]
 CORE = ROOT / 'core'
@@ -63,17 +62,8 @@ class ModuleTake(unittest.TestCase):
                     calls.append(Call('observe', tuple(row['inputs']), result,
                                       deny=row['deny_allocation'], attempts=ref['allocation_attempts']))
                 check_calls(source, calls, CORE)
-                unit = subprocess.check_output([CORE / '.lake/build/bin/nativeC', 'export',
-                                                source, 'observe', 'vive_vector'])
-                (work / 'unit.c').write_bytes(unit)
-                tape = ''.join(' '.join(map(str, [*r['inputs'], r['deny_allocation']])) + '\n' for r in rows)
-                for opt in ('-O0', '-O2'):
-                    binary = work / 'observer'
-                    subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', opt, '-I', CORE / 'runtime',
-                                    '-I', work, ROOT / cases['observer'], '-o', binary], check=True)
-                    stdout = subprocess.check_output([binary], input=tape, text=True)
-                    self.assertEqual([json.loads(line) for line in stdout.splitlines()],
-                                     [r['native'] for r in rows])
+                check_export(work, 'observe', 'vive_vector', ROOT / cases['observer'],
+                             [([*r['inputs'], r['deny_allocation']], r['native']) for r in rows])
 
 
 if __name__ == '__main__':

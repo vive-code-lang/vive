@@ -1,16 +1,16 @@
-module alpha;
-pub domain Wide = 0..63;
-domain Count = 0..17;
-record Quad { left:Count; ready:Bool; bonus:Count; live:Bool; }
+module alpha
+pub domain Wide = 0..=63
+domain Count = 0..=17
+record Quad left:Count ready:bool bonus:Count live:bool derive copy forget
+record Unused mark:bool derive copy forget
 
-echo(value:Quad)->Quad { return value; }
+fn echo(val value:Quad):Quad => value
 
-pub run(n:Wide,flag:Bool)->Wide {
-    value := echo(Quad(Count(n),true,1,flag));
-    total:Wide := Wide(value.left) + Wide(value.bonus) + Wide(value.bonus);
-    if value.ready { total = total + 1; }
-    if value.live { total = total + 2; }
-    return total;
-}
-
-record Unused { mark:Bool; }
+pub fn run(n:Wide, flag:bool):Wide
+  value := echo(Quad(Count(n), true, 1, flag))?
+  total:Wide := Wide(value.left) + Wide(value.bonus) + Wide(value.bonus)
+  if value.ready
+    total = total + 1
+  if value.live
+    total = total + 2
+  return total

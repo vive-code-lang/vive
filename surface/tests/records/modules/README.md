@@ -1,5 +1,31 @@
 # Private records behind scalar module APIs
 
+[Alpha](alpha.vive) and [Beta](beta.vive) each define a private record
+named `Pair`. Their `echo` helpers snapshot the input before replacing
+it. The [importing client](source-collision.vive) calls both scalar
+wrappers without naming either record. Explicit `b.Wide(n)` converts
+the first module’s nominal input for the second.
+
+From the repository root, run the client and its component suite.
+
+```sh
+./vive run surface/tests/records/modules/source-collision.vive run 7 true
+python3 -m unittest surface.tests.component.test_record_modules
+```
+
+The call returns 8. The tests replay all twelve
+[literal histories](CASES.json) through Reference and the original
+[C observer](../observer.c) at O0 and O2. On a refused conversion the C
+output remains untouched. The other tests check private names, the lexical
+origins of both helpers and the effect of editing an unused declaration.
+
+## Draft qualification
+
+The following qualification, rejection recipes and earlier commands apply
+to the [draft sources](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/records/modules).
+The draft C observer labels an unsuccessful call `trap`. The corresponding
+Reference status in these clients is `err`.
+
 The [contract](CONTRACT.md) and [literal packet](CASES.json) are frozen before
 implementation. Libraries keep their record types, constructors and helpers
 private; public scalar wrappers retain the existing native ABI. Two private
