@@ -1523,7 +1523,7 @@ pub fn distance(a b:word):word
     Both(pair) => return pair.high - pair.low
 ```
 
-Pass payload fields in order. Qualify `Choice.Both` for type inference. Each arm binds its own payload. Even a one-line arm needs `return` to leave the function.
+Pass fields in order. With `Choice` expected, `Both` means `Choice.Both`. Quote `Both` to call a procedure. Use `return` to leave the function.
 
 ### Import a nominal type with its operations
 

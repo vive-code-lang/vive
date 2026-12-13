@@ -172,6 +172,23 @@ pub fn caller(n:word) -> x y z:word
         assert observe(fn, 0) == (3, 0, 0)
         self.check_framed()
 
+    def test_quoted_call_in_a_variant_context(self):
+        fn = self.export("""variant Report = Value payload:word derive copy forget
+fn Value(n:word):Report
+  guard n != 0
+  return Report.Value(n +% 1)
+fn read(take item:Report):word
+  match item
+    Value(v) => return v
+pub fn caller(n:word) -> bare chosen argument:word
+  x:Report := Value(n)
+  y:Report := if n == 0 then Report.Value(17) else `Value`(n)?
+  return read(move x)?, read(move y)?, read(`Value`(n +% 1)?)?
+""", [WORD])
+        assert observe(fn, 0) == (0, 17, 2)
+        assert observe(fn, 5) == (5, 6, 7)
+        self.check_framed()
+
     def test_imported_case_errors(self):
         (self.work / "model.vive").write_text("module model\npub variant Item<T> = Empty | Value v:T\n")
         for binding, reason in [

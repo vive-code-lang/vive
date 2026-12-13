@@ -71,11 +71,13 @@ def recordItems (site : Site) (args : List Input) (ty : String) (record : Surfac
     else pure args
   record.prepare ty (operandHints ctx s) expand
 
-def construct? (site : Site) (key : String) (args : List Input)
+def construct? (token : Surface.Token) (args : List Input)
     (expected dst : Option String) (checked := false) : Read (Option String) := do
+  let site := token.toSite
+  let key := token.text
   let expected := (← dst.mapM typeOf).join <|> expected
   let expected ← if key == "[]" && expected.isNone then some <$> arrayType args else pure expected
-  let some (ty, layout) ← constructorType? (site.token key) expected | do
+  let some (ty, layout) ← constructorType? token expected | do
     if Surface.Frame.contextualConstructor key then throw s!"unknown value constructor '{key}'"
     return none
   let (ty, tag, items) ← match layout with

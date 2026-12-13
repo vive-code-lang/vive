@@ -2317,8 +2317,11 @@ also supply the type of a nested constructor. Use the record name when
 introducing a local whose type comes from its initializer.
 
 Use a bare case name when the expected type supplies the variant.
-In an expression, a matching case takes precedence over a function or
-numeric conversion of the same name, including when followed by `?`.
+For an expected `Report`, `Value(n)?` constructs its `Value` case.
+Quote the name to select a lexical declaration, as in `` `Value`(n)? ``.
+Use `Report.Value(n)` to name the case explicitly, including when a
+case shares the name of a built-in operation.
+[Variant arguments and branches](../../core/tests/integration/source_forms/logical_calls/constructors.py)
 Each payload has its own expected type. For example, in
 `fn wrapped(n:N):Result<N,E> => Ok(Ok(n)?)` the outer `Ok` constructs
 the result. The inner `Ok` resolves in the context of `N`.

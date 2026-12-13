@@ -82,6 +82,8 @@ inductive TokenRole where
   | integer (type : String)
   /-- A contextual word retains its syntax until a reader selects a place. -/
   | privateWord (name : String)
+  /-- A quoted callee selects a lexical declaration. A template may bind it to a type. -/
+  | declared (name : String) (nominal : Bool)
   deriving Inhabited, Repr, DecidableEq
 
 /-- Both `..` and the shorthand `place row.x` can select a role by name. -/
@@ -103,7 +105,7 @@ structure Token extends Site where
 
 @[inline] def Token.isReceiver (t : Token) := t.role matches .receiver _
 @[inline] def Token.isIntrinsic (t : Token) := t.role matches .intrinsic
-@[inline] def Token.isConstructor (t : Token) := t.role matches .constructor | .integer _ | .fromBits _
+@[inline] def Token.isConstructor (t : Token) := t.role matches .constructor | .integer _ | .fromBits _ | .declared _ true
 
 def Site.token (s : Site) (text : String) : Token := {s with text}
 
@@ -125,7 +127,7 @@ def Token.widthThrough (t last : Token) := last.endColumn - t.column
 /-- Authored spelling after call qualification or place projection. -/
 @[inline] def Token.constructorName (t : Token) : Option String :=
   match t.role with
-  | .spelling name | .sumTag name => some name
+  | .spelling name | .sumTag name | .declared name _ => some name
   | _ => none
 
 def Token.tagName (t : Token) := t.constructorName.getD t.text
@@ -134,7 +136,7 @@ def Token.tagName (t : Token) := t.constructorName.getD t.text
 def Token.privateSpelling? (t : Token) (name : String) : Option String :=
   if Identifier.privateName name then
     match t.role with
-    | .spelling key => some key
+    | .spelling key | .declared key _ => some key
     | .qualified _ (some key) => some (key ++ name.dropWhile (· != '.'))
     | .composed [(0,m)] => m.spelling?.map (· ++ name.drop m.width)
     | _ => none

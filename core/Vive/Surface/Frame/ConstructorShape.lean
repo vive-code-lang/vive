@@ -41,11 +41,12 @@ private def qualifiedCase? (shapes : RecordShapes) (typeName : String → Option
   guard (shape.layout matches .variant _)
   return (ty,⟨family,some owner,shape,args,some tag⟩)
 
-/-- A case name belongs to the receiving variant, even when a lexical
-    procedure or scalar conversion has the same name. -/
-def contextualCase? (shapes : RecordShapes) (name : String) (expected : Option String) :
+/-- A bare case belongs to the receiving variant. Quotes select lexical declarations. -/
+def contextualCase? (shapes : RecordShapes) (t : Token) (expected : Option String) :
     Option (String × NamedConstructor) := do
   let ty ← expected
+  guard !(t.role matches .intrinsic | .declared ..)
+  let name := t.text
   let key := unanchored ty
   let (family,args) ← if key.back == '>' then (shapes.application key).toOption else some (key,[])
   let shape ← shapes.lookup? family
@@ -98,7 +99,7 @@ def constructorType? (shapes : RecordShapes) (calls : Callables) (token : Token)
     (expected : Option String) : Option (String × ConstructorFields) := do
   guard !(token.role matches .fromBits _)
   let name := token.text
-  if let some (ty,record) := contextualCase? shapes name expected then return (ty,.named record)
+  if let some (ty,record) := contextualCase? shapes token expected then return (ty,.named record)
   if name != "[]" then
     if let some (ty, record) := namedConstructor? shapes (calls.appliedAt? token) name expected then
       if let some target := expected then

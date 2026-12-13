@@ -153,7 +153,9 @@ def Callables.valueNames? (calls : Callables) (shapes : RecordShapes)
         return !scope.imports.contains root && calls.fileScope.any (·.qualifiers.contains root)
       guard (constructor || receiver)
       guard (calls.definitionProcedure? qualifier name owner scope (localWorker name)).isNone
-      return {t with role := if constructor then .constructor else .receiver t.selectorSite} }
+      let role : TokenRole := if !constructor then .receiver t.selectorSite else
+        match t.role with | .declared key _ => .declared key true | _ => .constructor
+      return {t with role} }
 
 def callAt (t : Token) : Compile String := do
   let st ← get

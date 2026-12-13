@@ -341,7 +341,7 @@ def Evaluator.input (eval : Evaluator) (e : Expr) (ty : Option String) (expected
 
 def Evaluator.inject? (eval : Evaluator) (t : Token) (args : Array Expr)
     (context dest : Option String) (checked : Bool) : Compile (Option String) := do
-  let some (ty,record) := contextualCase? (← get).shapes t.text context | return none
+  let some (ty,record) := contextualCase? (← get).shapes t context | return none
   return some (← construct eval.payload (bindingHint true) t args context dest checked ty (.named record))
 
 def Evaluator.callResult? (eval : Evaluator) (t : Token) (args : Array Expr)

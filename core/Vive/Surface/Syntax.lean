@@ -13,8 +13,7 @@ def ownerAllocation (name : String) := name == "owner.new" || name == "owner.fro
 
 def qualifiedIntrinsic (name : String) := ownerAllocation name || (Core.IR.LaneOp.parse? name).isSome
 
-/-- After reading the opening parenthesis, the previous component still
-    has its written spelling. An explicit type application ends in `>`. -/
+/-- Resolve reserved spellings after reading the full call target. -/
 def Cursor.expressionTarget (c : Cursor) (first root : Token) (members : Array Token) : Token := Id.run do
   let t := callName root members
   if first.text.front == '`' then return t
@@ -25,13 +24,14 @@ def Cursor.expressionTarget (c : Cursor) (first root : Token) (members : Array T
       else valueIntrinsic name
     if builtin then return {t with text := name, role := .intrinsic}
     return t
-  let selector := (c.tokenAt (c.pos-2)).text
+  let selector := members.back!
+  if selector.role matches .declared .. then return t
   let builtinRoot := first.text == "lane" || first.text == "owner" ||
     (t.role matches .qualified _ (some "lane") | .qualified _ (some "owner"))
-  if builtinRoot && selector.front != '`' then
+  if builtinRoot then
     let name := (t.privateSpelling? t.text).getD t.text
     if qualifiedIntrinsic name then return {t with text := name, role := .intrinsic}
-  if selector == "from_bits" then
+  if selector.text == "from_bits" then
     let owner := t.text.dropRight ".from_bits".length
     if let some name := c.encoding? t owner (c.hasPlace owner) then
       return {t with role := .fromBits name}

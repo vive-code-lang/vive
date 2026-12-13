@@ -291,20 +291,26 @@ def typeArguments (resolve? : Option TypeLookup) (args : List Token) : Except To
   | some resolve => bindTypeNames resolve args
   | none => .ok (String.join (args.map (·.callee.operandName.text)))
 
+/-- Keep the quote through type application and dotted selection. -/
+@[inline] def Token.callKey (root : Token) : Token :=
+  let t := root.placeKey.unquoted.callee
+  if root.text.front == '`' then
+    {t with role := .declared ((t.privateSpelling? t.text).getD t.tagName) t.isConstructor}
+  else t
+
 /-- Form a specialized name from the consumed tokens, at the root
     name's source location. Failed lookahead leaves the comparison
     operator for the expression reader. -/
 def Parser.applicationName (root : Token) : Parse Token := do
   let c ← get
   let next ← peek
-  let n := root.placeKey.unquoted
   let some pos := Parser.applicationEnd c.tokens c.pos root next
-    | return if next.text == "(" then n.callee else n
+    | return if next.text == "(" then root.callKey else root.placeKey.unquoted
   let args := (c.tokens.extract c.pos pos).toList
   Parser.checkTypeWords c.tokens c.pos pos
   let suffix ← typeSpelling (typeArguments c.typeName? args)
   set {c with pos}
-  let name := n.callee
+  let name := root.callKey
   return {name with text := name.text ++ suffix}
 
 end Vive.Surface
