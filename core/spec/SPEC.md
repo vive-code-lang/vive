@@ -79,6 +79,12 @@ From `core/`, run `lake exe vive run examples/split-view.vive`. The JSON observa
 
 The grammar below describes the shape of a line-oriented Core procedure, including the System operations used by the split-view example. The [typed storage](#vc-007) and [host](#vc-013) rules define additional types and operations. For a Surface body inside a Core procedure, see [file-authored procedures](#file-authored-procedures).
 
+`import-line` describes a lowered dependency. The [file reader](#importing-files-modules-and-procedures)
+binds source selections and re-exports, gives each provider its own row
+and renders module names as file paths. A protocol such as `std.channel`
+becomes the library word `channel`. The [import grammar proof](../../proofs/lean/ViveProofs/CoreSyntax/Ebnf/Imports.lean)
+relates these words to the Core directive and library readers.
+
 <a id="c-lex-001"></a>
 **C-LEX-001 - Lines and names.** A Core file is UTF-8. Give each declaration header, instruction and `end` its own line. A label can occupy a line by itself or precede the instruction it names. An unquoted `#` starts a comment through the end of the line. Inside a [quoted byte argument](#quoted-byte-arguments), `#` is a data byte. Outside quotes and nested type arguments, the tokenizer splits on whitespace and treats each parenthesis as a token. Other punctuation stays with its token.
 
@@ -88,10 +94,7 @@ Names are case-sensitive. The first character must satisfy Lean's `Char.isAlpha`
 
 ```ebnf
 document = { import-line }, { frame | procedure } ;
-import-line = ( "import", ( library | PATH, [ "as", NAME ] | "proc", NAME | MODULE, [ "as", NAME ] )
-              | "imports", ( NAME | PATH ), { NAME | PATH }
-              | "providers", ( NAME | PATH ), { NAME | PATH }
-              | "pub", ( "import", PATH | "imports", ( NAME | PATH ), { NAME | PATH } ) ), NL ;
+import-line = "import", ( library | PATH, [ "as", NAME ] | "proc", NAME ), NL ;
 library = "channel" | "publication" | "transaction" ;
 frame = "frame", NAME, field, { field }, NL, { frame-clause }, "end", NL ;
 frame-clause = ( "expose", { NAME } | "state", NAME, { NAME } ), NL ;
