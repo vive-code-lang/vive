@@ -3,7 +3,7 @@ import Vive.Analysis.Flow
 import Vive.Core.CallFrameProof
 import Vive.Core.Reference.FrameOccupancy.Inventory
 import Vive.Core.Reference.Interleaving.Objects
-import Vive.Core.Optimize.LoanSplitProof
+import Vive.Core.Reference.Interleaving.WindowSources
 
 namespace Vive.Core.Reference.Interleaving.Hosted
 open Objects
@@ -159,52 +159,29 @@ end Column
 
 namespace WindowFact
 
-private structure Plan (p : Checked) (q : CheckedProc) (pair : LoanSplit) where
-  left : Nat
-  right : Nat
-  sound : ∀ {policy grant start pc s}, Provider.History p policy grant q start pc s →
-    q.code[pc]? = some (.ret true) → (split (pair.left,left) (pair.right,right)).holds s
+private structure Grant (p : Checked) (q : CheckedProc) (xs : List Nat) (ws : List CallWindow) where
+  fact : WindowFact
+  sound : ∀ {policy grant s args parents pc values},
+    prepareCall s xs ws = .ok (some (args,parents)) →
+    Provider.History p policy grant q (entrySlots q args) pc values → q.code[pc]? = some (.ret true) →
+    fact.holds (restoreArgs (moveArgs s xs) xs (restoreParents parents values))
 
-private abbrev Search (p : Checked) := (q : CheckedProc) → (pair : LoanSplit) → Option (Plan p q pair)
-
-private def direct (p : Checked) : Search p := fun q pair =>
-  let n := width p.records q.decl pair.parent
-  if yes : pair.checked (pair.issues p.findProc? n) q then
-    some ⟨n,n,fun run exit region pos ⟨_,a,u⟩ ⟨_,b,v⟩ => LoanSplit.issued yes run exit _ _ a b region pos u v⟩
-  else none
-
-private def returned (find : Search p) (q : CheckedProc) (xs : List Nat) (ws : List CallWindow) : Option WindowFact := do
-  guard q.decl.nativeLeaf.isNone
-  let pair ← LoanSplit.candidate q.decl Ty.isWindow
-  let left ← LoanSplit.output? xs ws pair.left
-  let right ← LoanSplit.output? xs ws pair.right
-  let plan ← find q pair
-  return .split (left,plan.left) (right,plan.right)
-
-private theorem no_native (leaf : q.decl.nativeLeaf = some provider) (hit : returned find q xs ws = some fact) : False := by
-  simp [returned,guard,leaf] at hit
-  contradiction
-
-private theorem returned_ok {find : Search p} (ok : returned find q xs ws = some fact)
-    (prep : prepareCall s xs ws = .ok (some (args,parents)))
-    (body : Provider.History p policy grant q (entrySlots q args) pc values)
-    (exit : q.code[pc]? = some (.ret true)) :
-    fact.holds (restoreArgs (moveArgs s xs) xs (restoreParents parents values)) := by
-  simp only [returned,Option.bind_eq_bind,Option.bind_eq_some,Option.pure_def,Option.some.injEq] at ok
-  obtain ⟨_,_,_,_,_,left,_,right,plan,_,rfl⟩ := ok
-  intro r i ⟨v,l,u⟩ ⟨w,j,t⟩
-  exact plan.sound body exit r i ⟨v,LoanSplit.published left prep l,u⟩ ⟨w,LoanSplit.published right prep j,t⟩
+private abbrev Search (p : Checked) :=
+  (q : CheckedProc) → (xs : List Nat) → (ws : List CallWindow) → List (Grant p q xs ws)
 
 /-- Resolve a callee once per site, before dataflow iteration. -/
-private def returnedAt (find : Search p) : Instr → Option WindowFact
-  | .step (.call name _ xs ws) .. => (p.findProc? name).bind fun q => returned find q xs ws
-  | _ => none
+private def returnedAt (find : Search p) : Instr → List WindowFact
+  | .step (.call name _ xs ws) .. =>
+    match p.findProc? name with
+    | some q => if q.decl.nativeLeaf.isSome then [] else (find q xs ws).map Grant.fact
+    | _ => []
+  | _ => []
 
-@[inline] private def issued (p : Checked) (q : CheckedProc) (call : Option WindowFact)
-    (old : List WindowFact) (op : Op) : Option WindowFact :=
+@[inline] private def issued (p : Checked) (q : CheckedProc) (call : List WindowFact)
+    (old : List WindowFact) (op : Op) : List WindowFact :=
   match op with
   | .call .. => call
-  | _ => (Column.issued p q old op).map .column
+  | _ => ((Column.issued p q old op).map .column).toList
 
 /-- If the parent ends, follow a surviving field whose entire extent lies within it. -/
 @[inline] private def survivor (row : List WindowFact) (intact : Nat → Bool) (key : Nat × Nat) :=
@@ -248,14 +225,14 @@ private theorem retained_ok (h : Known row s) (same : ∀ i, intact i → t[i]? 
     obtain ⟨_,a,_,b,rfl⟩ := hit
     exact fun r pos x y => initial r pos (survives h same a x) (survives h same b y)
 
-@[inline] private def step (p : Checked) (q : CheckedProc) (call : Option WindowFact)
+@[inline] private def step (p : Checked) (q : CheckedProc) (call : List WindowFact)
     (old : List WindowFact) (op : Op) (ok : Bool) :=
   let live := if old.isEmpty then [] else
     match ScalarInputs.clobbers ok op with
     | none => []
     | some [] => old
     | some xs => old.filterMap (retained old fun i => !xs.contains i)
-  (if ok then issued p q call old op else none).toList ++ live
+  (if ok then issued p q call old op else []) ++ live
 
 /-- The second arm can start with the same frame as the first. -/
 @[inline] private def captures (q : CheckedProc) (ins : Option Instr) (row : List WindowFact) :=
@@ -266,7 +243,7 @@ private theorem retained_ok (h : Known row s) (same : ∀ i, intact i → t[i]? 
     | _ => []
   | _ => []
 
-private def edges (p : Checked) (q : CheckedProc) (calls : Array (Option WindowFact)) (pc : Nat) (row : List WindowFact) :=
+private def edges (p : Checked) (q : CheckedProc) (calls : Array (List WindowFact)) (pc : Nat) (row : List WindowFact) :=
   let ins := q.code[pc]?
   captures q ins row ++ CallFrame.outcomes ins row (step p q calls[pc]! row)
 
@@ -279,7 +256,7 @@ private def Edge (find : Search p) (q : CheckedProc) (pc : Nat) (s : Slots) (nex
 private theorem edge {find : Search p} (site : q.code[pc]? = some (.step op yes no))
     (possible : ok = true ∨ CallFrame.canRefuse op)
     (kept : ∀ i, CallFrame.keeps {} i ok op → t[i]? = s[i]?)
-    (write : ∀ row, Known row s → ok = true → ∀ c, issued p q (returnedAt find (.step op yes no)) row op = some c → c.holds t) :
+    (write : ∀ row, Known row s → ok = true → ∀ c ∈ issued p q (returnedAt find (.step op yes no)) row op, c.holds t) :
     Edge find q pc s (if ok then yes else no) t := by
   intro before h
   refine ⟨_,List.mem_append_right _ (CallFrame.outcome site possible),?_⟩
@@ -287,7 +264,7 @@ private theorem edge {find : Search p} (site : q.code[pc]? = some (.step op yes 
   rcases List.mem_append.mp seen with fresh | retained
   · split at fresh <;> try contradiction
     apply write before h ‹_› c
-    simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,site] using Option.mem_toList.mp fresh
+    simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,site] using fresh
   split at retained <;> try contradiction
   split at retained <;> try contradiction
   · rename_i untouched
@@ -310,12 +287,15 @@ private theorem visit (find : Search p) (h : Provider.History p policy grant q i
     unfold issued at hit
     split at hit
     · cases raw
-    · obtain ⟨_,seen,rfl⟩ := Option.map_eq_some.mp hit
+    · obtain ⟨_,seen,rfl⟩ := Option.map_eq_some.mp (Option.mem_toList.mp hit)
       exact Column.primitive known raw ok seen
   | scheduled obs => cases obs <;> simp [issued,Column.issued] at hit
-  | native found leaf => exact (no_native leaf (by simpa only [issued,returnedAt,found,Option.bind_some] using hit)).elim
+  | native found leaf => simp [issued,returnedAt,found,leaf,-Checked.findProc?_eq] at hit
   | call prep found run exit =>
-    exact returned_ok (by simpa only [issued,returnedAt,found,Option.bind_some] using hit) prep run exit
+    simp only [issued,returnedAt,found] at hit
+    split at hit <;> try contradiction
+    obtain ⟨claim,_,rfl⟩ := List.mem_map.mp hit
+    exact claim.sound prep run exit
 
 private def merge (a b : List WindowFact) := a.filter b.contains
 
@@ -339,36 +319,104 @@ private theorem checked (trace : Analysis.Visit (Edge find q) start pc s) : Know
       (by simp [Known]) joined (fun fact next => next _ fact) trace
     simpa [where_] using h
 
-/-- A wrapper may return narrower children with unequal element widths. -/
-private def adapted (find : Search p) : Search p := fun q pair =>
-  let l := width p.records q.decl pair.left
-  let r := width p.records q.decl pair.right
-  let table := solve find q
-  if pass : Analysis.Indexed.allArray q.code (fun pc ins => match ins with
-      | .ret true => (row table pc).any (pairs (pair.left,l) (pair.right,r))
-      | _ => true) then
-    some ⟨l,r,fun h exit => (checked (visit find h)).pair (Analysis.Indexed.allArray_at pass exit)⟩
-  else none
+@[inline] private def Grant.project (left : LoanSplit.output? xs ws i = some a) (right : LoanSplit.output? xs ws j = some b)
+    (sound : ∀ {policy grant start pc s}, Provider.History p policy grant q start pc s →
+      q.code[pc]? = some (.ret true) → (split (i,l) (j,r)).holds s) : Grant p q xs ws :=
+  ⟨.split (a,l) (b,r),fun prep body exit region pos ⟨v,x,u⟩ ⟨w,y,t⟩ =>
+    sound body exit region pos ⟨v,LoanSplit.published left prep x,u⟩ ⟨w,LoanSplit.published right prep y,t⟩⟩
 
-/-- Follow acyclic wrappers. Repeated procedure names cannot justify a new split. -/
-private def descend (p : Checked) (ancestors : List String) : Nat → Search p
-  | 0 => direct p
-  | k+1 => fun q pair =>
-    direct p q pair <|>
-      if ancestors.contains q.decl.name then none
-      else adapted (descend p (q.decl.name :: ancestors) k) q pair
+@[inline] private def direct (p : Checked) (q : CheckedProc) (xs : List Nat) (ws : List CallWindow)
+    (l r : Slot × Nat) : Option (Grant p q xs ws) := do
+  guard (l.1.ty == r.1.ty || width p.records q.decl l.2 == width p.records q.decl r.2)
+  let parent ← LoanSplit.parent? q.decl Ty.isWindow l.1 r.1
+  match left : LoanSplit.output? xs ws l.2, right : LoanSplit.output? xs ws r.2 with
+  | some _,some _ =>
+    let pair := LoanSplit.mk parent l.2 r.2
+    let n := width p.records q.decl parent
+    if ok : pair.checked (pair.issues p.findProc? n) q then
+      some (Grant.project (l:=n) (r:=n) left right fun body exit region pos ⟨_,x,u⟩ ⟨_,y,v⟩ =>
+        LoanSplit.issued ok body exit _ _ x y region pos u v)
+    else none
+  | _,_ => none
 
-private def search (p : Checked) := descend p [] p.procs.length
+/-- Check each lender once for all pairs of published outputs. -/
+private structure Output (p : Checked) (q : CheckedProc) (xs : List Nat) (ws : List CallWindow) where
+  index : Nat
+  slot : Nat
+  size : Nat
+  published : LoanSplit.output? xs ws index = some slot
+  source : Option {r // granted p q xs ws slot size = some r}
 
-def atPC (p : Checked) (q : CheckedProc) (pc : Nat) := row (solve (search p) q) pc
+private def Output.read (p : Checked) (q : CheckedProc) (xs : List Nat) (ws : List CallWindow)
+    (i : Nat) : Option (Output p q xs ws) :=
+  match hit : LoanSplit.output? xs ws i with
+  | none => none
+  | some slot =>
+    let n := width p.records q.decl i
+    some ⟨i,slot,n,hit,if ws.isEmpty then none else (granted p q xs ws slot n).attach⟩
+
+private def Output.apart (l r : Output p q xs ws) (ready : Windows xs ws) : Option (Grant p q xs ws) := do
+  let x ← l.source
+  let y ← r.source
+  if yes : x.val.apart y.val (fun _ _ => false) then
+    return ⟨.split (l.slot,l.size) (r.slot,r.size),by
+      intro policy grant s args parents pc values prep run exit region pos ⟨v,seen,u⟩ ⟨w,read,t⟩
+      have origins := granted_supplies ready exit prep run
+      rw [ByteOrigin.extent_scale] at u t
+      exact yes.excludes (by simp [Roots.sound])
+        (origins _ _ _ x.property _ _ _ seen u) (origins _ _ _ y.property _ _ _ read t)⟩
+  none
+
+/-- A common input can establish a pair directly. Otherwise try
+    the preflight or require the pair at every successful return. -/
+private def grants (find : Search p) (outputs : List (Slot × Nat)) : Search p := fun q xs ws => Id.run do
+  if let [l,r] := outputs then
+    if let some issued := direct p q xs ws l r then return [issued]
+  let table := Thunk.mk fun _ => solve find q
+  let rows := outputs.filterMap fun (_,i) => Output.read p q xs ws i
+  let valid := decide (Windows xs ws)
+  return rows.flatMap fun (l : Output p q xs ws) => rows.filterMap fun (r : Output p q xs ws) => do
+    guard (l.index < r.index)
+    if ok : valid then
+      if let some issued := l.apart r (of_decide_eq_true ok) then return issued
+    if pass : Analysis.Indexed.allArray q.code (fun pc ins => match ins with
+        | .ret true => (row table.get pc).any (pairs (l.index,l.size) (r.index,r.size))
+        | _ => true) then
+      return Grant.project (l:=l.size) (r:=r.size) l.published r.published fun body exit =>
+        (checked (visit find body)).pair (Analysis.Indexed.allArray_at pass exit)
+    none
+
+/-- The producing call uses each actual once. Follow outputs used
+    again by a call, a projection or the enclosing return. -/
+private def uses (p : Checked) (q : CheckedProc) (returned : List (Slot × Nat)) :=
+  slotCounts (returned.map Prod.snd ++ q.code.toList.flatMap fun
+    | .step (.call _ _ xs _) .. => xs
+    | .step op .. => ((Column.issued p q [] op).map Column.slot).toList
+    | _ => [])
+
+/-- Follow acyclic wrappers. Two outputs have only one possible pair. -/
+private def descend (p : Checked) (ancestors : List String) : Nat → CheckedProc → List (Slot × Nat) → Search p
+  | 0,_,_ => fun _ _ _ => []
+  | k+1,parent,needed =>
+    let counts := Thunk.mk fun _ => uses p parent needed
+    fun q xs ws =>
+      let outputs := LoanSplit.outputs q.decl Ty.isWindow
+      let outputs := if outputs.tail.tail.isEmpty then outputs
+        else outputs.filter fun (_,i) => xs[i]?.any (fun slot => counts.get.getD slot 0 > 1)
+      if outputs.tail.isEmpty || ancestors.contains q.decl.name then []
+      else grants (descend p (q.decl.name :: ancestors) k q outputs) outputs q xs ws
+
+private def search (p : Checked) (q : CheckedProc) := descend p [] p.procs.length q []
+
+def atPC (p : Checked) (q : CheckedProc) (pc : Nat) := row (solve (search p q) q) pc
 
 theorem observed (h : Provider.History p policy grant q start pc s) : Known (atPC p q pc) s :=
-  checked (visit (search p) h)
+  checked (visit (search p q) h)
 
 theorem arms (h : Provider.History p policy grant q start pc s)
     (fork : q.code[pc]? = some (.step .joinStart l no)) (left : q.code[l]? = some (.step op r n)) :
     Known (atPC p q l) s ∧ Known (atPC p q r) s := by
-  refine ⟨observed (.scheduled h fork .gate),checked ((visit (search p) h).next ?_)⟩
+  refine ⟨observed (.scheduled h fork .gate),checked ((visit (search p q) h).next ?_)⟩
   intro row known
   exact ⟨row,List.mem_append_left _ (by simp [captures,fork,left]),known⟩
 

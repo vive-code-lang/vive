@@ -12,33 +12,11 @@ namespace Vive.Core.Reference.Interleaving.Hosted
 def Incompatible (f : CheckedProc) (i : Nat) (g : CheckedProc) (j : Nat) :=
   Schedule.descriptor f i && editable f.decl i && Schedule.descriptor g j
 
-def Windows (xs : List Nat) (ws : List CallWindow) :=
-  (∀ w ∈ ws, w.position < xs.length) ∧ (ws.map (·.position)).Nodup
-
-instance (xs ws) : Decidable (Windows xs ws) := by unfold Windows; infer_instance
-
-structure InputRange where
-  slot : Nat
-  size : Nat
-  window? : Option CallWindow
-  coordinate : Coordinate
-
-abbrev Roots := InputRange → InputRange → Bool
-
 def Roots.inputs (rs : List Record) (q : CheckedProc) : Roots := fun x y =>
   Incompatible q x.slot q y.slot && x.size == width rs q.decl x.slot && y.size == width rs q.decl y.slot
 
 def Roots.available (rs : List Record) (q : CheckedProc) (facts : List WindowFact) : Roots :=
   fun a b => Roots.inputs rs q a b || facts.any (WindowFact.pairs (a.slot,a.size) (b.slot,b.size))
-
-/-- Distinct inputs inherit the caller's separation. For a repeated
-    actual, compare preflight windows or the fields of a common parent. -/
-def InputRange.apart (x y : InputRange) (roots : Roots) :=
-  x.window?.all (·.stride == x.size) = true ∧ y.window?.all (·.stride == y.size) = true ∧
-  if x.slot = y.slot then x.size = y.size ∧ (windowsApart x.window? y.window? ∨ x.coordinate.separate y.coordinate)
-  else roots x y = true
-
-instance (x y roots) : Decidable (InputRange.apart x y roots) := by unfold InputRange.apart; infer_instance
 
 abbrev InputRanges (n : Nat) := Fin n → Option InputRange
 
@@ -54,8 +32,6 @@ instance (roots f g cross) (xs : InputRanges n) (ys : InputRanges m) :
 
 def callRanges (rs : List Record) (f : CheckedProc) (xs : List Nat) (ws : List CallWindow) : InputRanges xs.length :=
   fun i => some ⟨xs[i],width rs f.decl i,Entry.window ws i,.unknown⟩
-
-abbrev Carrier := Nat → Nat → Option InputRange
 
 def field? (row : List WindowFact) : Carrier := fun slot size =>
   (Column.pick row slot size).map fun c => ⟨c.slot,c.size,none,c.coordinate⟩
@@ -80,9 +56,7 @@ def incoming (p : Checked) (parent : CheckedProc) : Carrier := fun slot size =>
 
 /-- Resolve unchanged descriptors before following returned grants. -/
 def returnedGrants (p : Checked) (parent child : CheckedProc) (xs : List Nat) (ws : List CallWindow) : Carrier :=
-  fun slot size => incoming p parent slot size <|>
-    (windowSource? p child xs ws slot size).map fun src =>
-      ⟨xs[src]!,width p.records child.decl src,Entry.window ws src,.unknown⟩
+  fun slot size => incoming p parent slot size <|> granted p child xs ws slot size
 
 def projected (p : Checked) (q : CheckedProc) (row : List WindowFact) : Carrier :=
   fun slot size => incoming p q slot size <|> field? row slot size <|> some ⟨slot,size,none,.unknown⟩

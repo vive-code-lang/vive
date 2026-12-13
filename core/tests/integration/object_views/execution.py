@@ -57,6 +57,11 @@ def inline_arrays(dll, probe):
     sides(envelope * 3, (2,), 3, painted + envelope + painted)
     sides(envelope * 3, (3,), None, envelope * 3)
     sides(envelope + malformed, (1,), None, envelope + malformed)
+    edges = probe('fork_edges', word)
+    cells = struct.pack('=5I', 1, 2, 3, 4, 5)
+    edges(cells[:8], (), None, cells[:8])
+    edges(cells[:16], (), None, struct.pack('=4I', 1, 73, 3, 4))
+    edges(cells, (), 1, struct.pack('=5I', 1, 73, 3, 4, 73))
 
     write = probe('edit_fields', word, word, word)
     left = struct.pack('=I', 11) + envelope[4:]

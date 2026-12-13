@@ -276,6 +276,11 @@ A helper narrows the data field before launching the workers.
 `dispatchEntry` follows both projections, and `workerSeparation`
 shows that neither worker can write into its sibling’s field.
 
+In `fork_edges`, a generic helper returns three mutable windows.
+The caller reads the middle length, then lends the last and first windows
+to two workers. A short last window can refuse while the worker on the
+first window still writes. The middle element stays unchanged.
+
 To lend the bytes of a range of rows, give `view.open` a byte destination.
 Both coordinates count **elements**. The resulting length counts **bytes**.
 For example, with `rows:mutview<u32>`, this lends bytes 8 through 19.

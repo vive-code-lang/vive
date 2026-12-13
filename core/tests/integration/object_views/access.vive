@@ -441,6 +441,16 @@ pub fn fork_sides(edit raw:mutbytes, cut:word):word !{spawn}
   mark_sides(edit front[0].packet.data[..], edit hi[0].packet.data[..])?
   return rows.len
 
+fn three_windows<T>(edit rows:mutview<T>) -> lo middle hi:mutview<T>
+  return rows[..2], rows[2..3], rows[3..]
+
+pub fn fork_edges(edit raw:mutbytes):word !{spawn}
+  rows := byte_view_mut<u32>(raw)?
+  lo middle hi := three_windows(edit rows)?
+  size := middle.len
+  invoke parallel set_data(edit hi) | set_data(edit lo)?
+  return size
+
 fn mark_fields(edit xs:mutview<u32>, edit tags:mutview<u8>) !{spawn}
   invoke parallel set_data(edit xs[1..]) | set_tags(edit tags)?
 

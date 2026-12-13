@@ -853,6 +853,14 @@ compare synchronous and parallel calls on padded records. A rejected
 cut never launches either worker. A launched sibling can still edit
 its range when the other refuses.
 
+In `fork_edges`, a generic helper returns three mutable windows of
+`u32`. The caller reads the middle length before dispatching on the
+outer two. The [separation check](../Vive/Core/Reference/Interleaving/FieldSource.lean)
+traces the windows used in calls, projections and returns. It checks
+that the byte ranges of the two workers stay disjoint through preflight,
+later slot changes and every successful return of a wrapper, using
+each window's own element width.
+
 The schedule check follows each reachable pair of instructions through calls,
 forks and all four join outcomes. It compares the grant cuts, bank layout,
 retained slots and launch conditions. At the same ticks with the same inputs

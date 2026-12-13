@@ -25,14 +25,6 @@ theorem ExclusiveArgs.preserves (safe : ExclusiveArgs rs q s) (same : SameSlots 
   rw [CallInventory.value_eq_join,same j rhs,← CallInventory.value_eq_join] at b
   exact safe i j ne views x y a b
 
-private def InputRange.hit (a : InputRange) (s : Slots) (region : ByteRegion) (pos : Nat) :=
-  ∃ parent x, s[a.slot]! = some (.byteView parent) ∧ Portion s parent x a.window? ∧
-    covers (Objects.scale x a.size) region pos ∧ ∃ v, a.coordinate.valid parent.start v ∧ covers v region pos
-
-private def Roots.sound (rule : Roots) (s : Slots) :=
-  ∀ a b, a.slot ≠ b.slot → rule a b → ∀ x y, s[a.slot]! = some (.byteView x) → s[b.slot]! = some (.byteView y) →
-    Native.Transfers.Separation.Apart (ByteOrigin.extent x a.size) (ByteOrigin.extent y b.size)
-
 private theorem ExclusiveArgs.roots (before : ExclusiveArgs rs q s) : (Roots.inputs rs q).sound s := by
   intro a b ne rule x y l r
   simp only [Roots.inputs,Bool.and_eq_true,beq_iff_eq] at rule
@@ -45,27 +37,6 @@ private theorem Known.roots (known : Known facts s) (before : ExclusiveArgs rs q
   rcases Bool.or_eq_true_iff.mp rule with inputs | issued
   · exact before.roots _ _ ne inputs _ _ l r
   exact fun rgn pos u v => known.pair issued rgn pos ⟨x,l,u⟩ ⟨y,r,v⟩
-
-private theorem InputRange.apart.excludes (rule : InputRange.apart a b roots)
-    (before : Roots.sound roots s) (left : a.hit s region pos) (right : b.hit s region pos) : False := by
-  obtain ⟨_,_,xAt,xView,u,_,here,first⟩ := left
-  obtain ⟨_,_,yAt,yView,v,_,there,last⟩ := right
-  obtain ⟨left,right,rule⟩ := rule
-  have aw w (h : a.window? = some w) : w.stride = a.size := by simpa [h] using left
-  have bw w (h : b.window? = some w) : w.stride = b.size := by simpa [h] using right
-  rw [← ByteOrigin.extent_scale] at u v
-  split at rule
-  next same =>
-    rw [same,yAt] at xAt
-    cases xAt
-    rw [rule.1] at u aw
-    rcases rule.2 with windows | fields
-    · exact xView.apart yView aw bw windows u v
-    · exact Coordinate.apart fields here there first last
-  next different =>
-    have x := u.inside (xView.within (fun w h => Nat.le_of_eq (aw w h)))
-    have y := v.inside (yView.within (fun w h => Nat.le_of_eq (bw w h)))
-    exact before a b different rule _ _ xAt yAt region pos x y
 
 private def Received (row : InputRanges n) (rs : List Record) (q : CheckedProc) (s args : Slots) :=
   args.size = n ∧ ∀ (i : Fin n) src, row i = some src → ∀ x r pos, args[i.val]! = some (.byteView x) →
@@ -95,10 +66,6 @@ def Distributed (rs : List Record) (a : Activation) (gate : Parallel.Site) (l r 
   let y := gather a.frame.slots gate.right
   Divided rs l x r y true ∧ Divided rs r y l x true
 
-private def Carrier.supplies (source : Carrier) (s t : Slots) :=
-  ∀ slot n src, source slot n = some src → ∀ v r pos, t[slot]! = some (.byteView v) →
-    covers (Objects.scale v n) r pos → src.hit s r pos
-
 private theorem Carrier.supplies.gather (supplied : Carrier.supplies source s t) :
     Received (source.worker rs f arm) rs f s (gather t arm) := by
   refine ⟨by simp [Interleaving.gather],?_⟩
@@ -117,28 +84,6 @@ private theorem IncomingSlots.supplies (inputs : IncomingSlots p q t) (same : Sa
   obtain ⟨held,value⟩ := inputs slot i v hit seen
   rw [CallInventory.value_eq_join,same i held,←CallInventory.value_eq_join] at value
   exact ⟨v,v,value,rfl,touch,_,True.intro,touch⟩
-
-private theorem suppliesReturned (windowed : Windows xs ws) (success : child.code[pc]? = some (.ret true))
-    (prep : prepareCall s xs ws = .ok (some (args,parents))) (body : Path p policy child (entrySlots child args) pc ret)
-    (eq : t = restoreArgs (moveArgs s xs) xs (restoreParents parents ret))
-    (inputs : (incoming p parent).supplies s t) : (returnedGrants p parent child xs ws).supplies s t := by
-  intro slot n src chosen v region pos seen touch
-  unfold returnedGrants at chosen
-  cases old : incoming p parent slot n with
-  | some input =>
-    simp only [old] at chosen
-    cases chosen
-    exact inputs slot n _ old v region pos seen touch
-  | none =>
-    simp only [old] at chosen
-    obtain ⟨j,hit,rfl⟩ := Option.map_eq_some.mp chosen
-    have grant := (Option.filter_eq_some.mp hit).2
-    simp only [Bool.and_eq_true,decide_eq_true_eq,beq_iff_eq] at grant
-    obtain ⟨u,actual,within⟩ := LoanSplit.returned grant.2 prep grant.1.1 body success v (eq ▸ seen)
-    rw [←grant.1.2] at touch
-    let i : Fin xs.length := ⟨j, grant.1.1⟩
-    obtain ⟨root,source,portion⟩ := Entry.projected prep windowed.1 windowed.2 i actual
-    exact ⟨root,u,by simpa [getElem!_pos xs j i.isLt] using source,portion,Objects.narrowed within touch,_,True.intro,touch⟩
 
 private theorem suppliesFields (facts : Known (WindowFact.atPC p q pc) s) :
     (field? (WindowFact.atPC p q pc)).supplies s s := by
@@ -203,7 +148,9 @@ private theorem granted_split (here : Live source p names policy root args a)
   have same : SameSlots a.frame.proc s a.frame.slots := fun _ held =>
     (Path.descriptor hist safe stable known held).trans (past.descriptor safe stable known held).symm
   have distinct := before.preserves (fun _ held => (same _ held).symm)
-  exact grants.split distinct.roots (suppliesReturned both success prep body eq (inputs.supplies same))
+  have issued := granted_supplies both success prep body
+  rw [←eq] at issued
+  exact grants.split distinct.roots ((inputs.supplies same).orElse issued)
 
 def Partitions.requires (plan : Partitions p names) (q : CheckedProc) (s : Slots) :=
   q.decl.name ∈ plan.reaches → ExclusiveArgs p.records q s
