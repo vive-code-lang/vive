@@ -88,7 +88,7 @@ def forwarding (methods : MethodTable) (tables : Index) : Formal → Result (Lis
     let inst ← methods.select call
     let some (proc,table) := tables[inst.name]? | throw s!"unknown procedure '{inst.name}'"
     let rows ← table.get
-    let children ← rows[i]!.mapError fun why => s!"'{inst.name}.{proc.decl.args[i]!.name}'. {why}"
+    let children ← rows[i]!.mapError fun why => s!"'{proc.decl.sourceName}.{proc.decl.args[i]!.name}'. {why}"
     let bindings := proc.decl.params.zip inst.types
     return children.map fun (child,j) => (child.subst bindings,j)
 

@@ -271,6 +271,15 @@ the application lists `disposeOnFault` with the caller's `parameter`.
 The parameter needs a disposer only if the selected worker can fault.
 A later call after the resource is consumed can have a different duty.
 
+Disjoint windows of one byte descriptor share its saved-word stack.
+An application can require `sharedBank` at each affected zero-based
+`position`. When present, `ifShared` names a caller input. The duty
+then applies only if that input shares its descriptor. Both indices
+count source slots.
+A function or choice lists `bodyBankWrites` for input
+stacks its instructions or ordinary callees may change. The selected
+method must leave shared stacks unchanged.
+
 A function or choice can list `faultFree`, `workerSafe` or `isolated`
 in `bodyExcludes` if its own instructions or ordinary callees rule
 out that guarantee. The scan stops at the next method selection.

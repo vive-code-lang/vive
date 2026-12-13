@@ -829,6 +829,44 @@ pub fn visit<A>(edit child:mutslice<word>, edit pair:Pair)
     after = capture(test.replace("== 1 ", "== 128 "))["slices"]["test"]
     assert all(before[form]["requires"] != after[form]["requires"] for form in before)
 
+    # Disjoint windows still share a saved-word stack. The default can
+    # write the independent descriptor, whichever position it occupies.
+    inputs = "child:mutslice<word> a:mutbytes b:mutbytes c:mutbytes"
+    model = f"""proc deliver<T> in {inputs} ok = err =
+  save c 19
+  return ok
+end
+proc other in {inputs} ok = err =
+  save b 19
+  return ok
+end
+bind deliver<u32> other
+pub proc windows<T> in child:mutslice<word> x:mutbytes y:mutbytes ok = err =
+  call deliver<T> child x[0,1] x[1,1] y ?
+  return ok
+end
+"""
+    client = work / "caller.vive"
+    client.write_text("""import lib (windows)
+pub proc answer in child:mutslice<word> a:mutbytes b:mutbytes ok = err =
+  call windows<word> child a b ?
+  return ok
+end
+""")
+    check = [ROOT / "vive", "check", client]
+    api = [ROOT / "vive", "api", work / "lib.vive"]
+    previous = capture(model)
+    binding = json.loads(subprocess.check_output(api))["bindings"]
+    subprocess.run(check, check=True, stdout=subprocess.DEVNULL)
+    call, = previous["slices"]["windows"][""]["applications"]
+    assert sorted(u["position"] for u in call["requires"] if "ifShared" not in u) == [1, 2]
+    assert {"kind": "sharedBank", "position": 3, "ifShared": 2} in call["requires"]
+    for changed in (model.replace("save c", "save b"), model.replace("x[1,1] y", "y x[1,1]")):
+        assert capture(changed) != previous
+        assert json.loads(subprocess.check_output(api))["bindings"] != binding
+        failure = subprocess.run(check, capture_output=True)
+        assert failure.returncode and b"shares its auxiliary bank with 'deliver." in failure.stderr, failure
+
     # Split and range workers carry different numbers of private bounds.
     forms = capture("""extern c threadsafe fn tick(key:word) = custom nowait bump@key
 pub fn stamp(edit left right:mutslice<word>, edit key:word)

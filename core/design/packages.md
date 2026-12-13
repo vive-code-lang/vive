@@ -4246,6 +4246,17 @@ For example, a caller can hold a resource across `work<A>`, consume
 it, then call `work<B>`. Only the first selection has to protect
 that resource. The report follows this duty through private helpers.
 
+Two views can share a descriptor's saved-word stack even if their
+byte ranges are disjoint. A `sharedBank` duty on an application names
+a zero-based `position` whose stack must stay unchanged. A duty with
+`ifShared` applies only when the caller shares the stack of the
+specified input. For example, `position: 2` with `ifShared: 1`
+means the method's third argument uses the second input's stack.
+For a default or a caller with further selections, `bodyBankWrites`
+lists inputs whose stacks the body or its ordinary callees may change.
+Compare this list with the exact target's `bankWrites`. The method's aggregate
+`bankWrites` can cover more positions than a particular selection.
+
 The `ensures` list accounts for all registered overrides. An unsafe override
 can keep `workerSafe` out of that list even if the default is safe to spawn.
 For a default or a caller that selects a method, `bodyExcludes` lists the

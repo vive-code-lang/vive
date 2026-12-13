@@ -42,22 +42,23 @@ private def View.requirements (v : View) (m : Member) (name : String) (source? :
     | .inr app | .inl (.binding app) => some app
     | _ => none
   let selections := v.applications m.signature.name
+  let defaultBody := (v.declarations.methods.lookup m.signature.name).any (·.hasDefault)
+  let ordinary := selections.isEmpty && !defaultBody
+  let banks := if ordinary then {} else v.selections.banks m.signature.name
   let duties := Core.deferredIndex fun _ => v.selections.permissions m.signature.name
   let apps := selections.filterMap fun app => do
-    let uses := duties.get.getD app []
+    let uses := Declarations.applicationRequirements (duties.get.getD app []) (banks.forwarded.getD app [])
     guard (!uses.isEmpty || !named.contains app)
     let row := toJson {app with name := reference v.declarations.procedures[app.name]!}
     if uses.isEmpty then return row
-    let permissions := uses.map fun u => toJson (Declarations.applicationRequirement u)
-    return row.setObjVal! "requires" (Promises.unique permissions)
-  let defaultBody := (v.declarations.methods.lookup m.signature.name).any (·.hasDefault)
-  let ordinary := selections.isEmpty && !defaultBody
+    return row.setObjVal! "requires" (Promises.unique (uses.map toJson))
   let blocked := if ordinary then [] else Declarations.bodyExcludes v.restrictions m.signature.name
   let guarded := if ordinary then m.workerSafe && !m.abi.isolated && !m.signature.isMethod
     else Declarations.checksResources v.restrictions m.signature.name
   let effects := if guarded && m.abi.resourceFlow.isNone then v.selections.effects m.signature.name else none
   ("requires",requires) :: (if apps.isEmpty then [] else [("applications",Promises.unique apps)]) ++
     (if blocked.isEmpty then [] else [("bodyExcludes",toJson blocked)]) ++
+    (if banks.writes.isEmpty then [] else [("bodyBankWrites",toJson banks.writes)]) ++
     Json.opt "bodyEffects" (effects.map fun es => Promises.unique (bodyEffects (source?.getD m.signature) es))
 
 /-- A re-export can expose a specialization without selecting its worker.

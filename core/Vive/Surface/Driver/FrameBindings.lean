@@ -40,9 +40,11 @@ def Input.bodyFields (i : Input) (calls : Core.Declarations.MethodSelections) :
   return fun n =>
     let worker := workers.getD n n
     let blocked := Core.Declarations.bodyExcludes policies worker
-    if blocked.isEmpty then [] else
+    let banks := (calls.banks n).writes
+    let writes := if banks.isEmpty then [] else [("bodyBankWrites",toJson banks)]
+    if blocked.isEmpty then writes else
     let effects := if Core.Declarations.checksResources policies worker then calls.effects n else none
-    ("bodyExcludes",toJson blocked) :: effects.toList.map fun es =>
+    writes ++ ("bodyExcludes",toJson blocked) :: effects.toList.map fun es =>
       ("bodyEffects",ordered (Compiler.bodyEffects i.requirements.get.2.procedures[n]! es))
 
 private def named (key : String) (name : Option String) :=
@@ -54,6 +56,7 @@ private structure Selection where
   types : List Core.Ty
   kind? : Option String := none
   uses : List Core.Requirements.Use := []
+  banks : List (Nat × Nat) := []
   position : Nat := 0
   body : List (String × Json) := []
 
@@ -67,9 +70,9 @@ private def Selection.describe (label : String → String) (workers : Source.Sym
   let fields := match s.kind? with
     | none =>
       let caller := named "caller" (s.public? <|> worker)
-      if s.uses.isEmpty then caller else
-        let duties := s.uses.map fun u => Core.Declarations.asJson integerJson (Core.Declarations.applicationRequirement u)
-        ("requires",ordered duties) :: caller
+      let duties := Core.Declarations.applicationRequirements s.uses s.banks
+      if duties.isEmpty then caller else
+        ("requires",ordered (duties.map (Core.Declarations.asJson integerJson))) :: caller
     | some kind =>
       let hidden := if s.public?.isSome then none else some s.worker
       ("kind",toJson kind) :: ("requires",obligations label s.uses hidden) :: named "worker" worker
@@ -177,10 +180,11 @@ def apiBindings (i : Input) (types : Frame.TypeNames) (whole : Bool) (ds : Array
     let hidden := if names.contains n then [] else p.params.zip (params p)
     for (a,j) in (view.applications n selections).zipIdx do
       if (view.methods.lookup a.name).isNone then continue
+      let banks := (selections.banks n).forwarded.getD a []
       let uses := duties.get.getD a []
       let uses := if hidden.isEmpty then uses else uses.map (·.subst hidden)
       let a := if hidden.isEmpty then a else a.subst hidden
-      let site : Selection := {worker := n, public? := names[n]?, types := a.types, uses, position := j}
+      let site : Selection := {worker := n, public? := names[n]?, types := a.types, uses, banks, position := j}
       calls := calls.alter a.name fun xs => some (site :: xs.getD [])
   let choice := fun (kind target : String) (ts : List Core.Ty) =>
     let p := view.procedures[target]!

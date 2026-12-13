@@ -92,6 +92,17 @@ def applicationRequirement (u : Requirements.Use) : Value :=
   | .disposeOnFault .. => object [("kind",encode "faultFree")]
   | _ => describeUse id false false u
 
+/-- A repeated descriptor already requires unconditional sharing. A
+    forwarded descriptor may acquire that condition from its caller. -/
+def applicationRequirements (uses : List Requirements.Use) (forwarded : List (Nat × Nat)) : List Value :=
+  let duties := uses.map applicationRequirement
+  if forwarded.isEmpty then duties else
+  let shared := uses.filterMap fun u => match u.goal with
+    | .sharedBank _ i => some i | _ => none
+  duties ++ forwarded.filterMap fun (input,position) =>
+    if shared.contains position then none else some <| object [
+      ("kind",encode "sharedBank"),("position",encode position),("ifShared",encode input)]
+
 def requirement := requirementAs id
 
 instance : Encode ReceiverBinding := ⟨fun b => object

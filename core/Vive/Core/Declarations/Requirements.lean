@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Associations
 import Vive.Analysis.Unique
+import Vive.Core.Check.BankEffects
 import Vive.Core.Declarations.Names
 import Vive.Core.DeferredIndex
 import Vive.Core.Effects.Flow
@@ -161,10 +162,38 @@ private def serves (types : Source.Reachable.Paths) (b : ProcedureBindings) :=
   let receiver := fun (t : Ty) => match t with | .named n _ => types.contains n | _ => false
   b.targets.any (·.1.head?.any receiver) || b.receivers.any (receiver ·.1) || b.families.any (types.contains ·.1)
 
+structure BankUse where
+  writes : List Nat := []
+  forwarded : Std.HashMap ProcInstance (List (Nat × Nat)) := {}
+
+/-- An ordinary write prevents a caller from sharing the stack of that
+    input. At a method boundary, the duty follows the selected position. -/
+private def bankUse (v : RequirementView) (tables : BankEffects.Index)
+    (source : String → String) (q : CheckedProc) : BankUse := Id.run do
+  let inst := ProcInstance.mk q.decl.name (q.decl.params.map Ty.var)
+  let position := fun n i => (v.frames[n]?).elim i (·.ordinary i)
+  let method := fun (a : ProcInstance) => (v.methods.lookup (source a.name)).isSome
+  let next := BankEffects.forwarding [] tables
+  let mut writes := []
+  let mut forwarded := {}
+  for (s,i) in q.decl.args.zipIdx do
+    unless s.ty.isView do continue
+    let input := position (source inst.name) i
+    -- Start inside the body, even when this worker is itself a default.
+    let reached := (next (inst,i)).bind fun roots =>
+      Analysis.Reachable.reachableFromRoots roots fun k => if method k.1 then .ok [] else next k
+    let .ok targets := reached | writes := input :: writes; continue
+    for (a,j) in targets do
+      unless method a do continue
+      let app := {a with name := source a.name}
+      forwarded := forwarded.alter app fun xs => some ((input,position app.name j) :: xs.getD [])
+  return ⟨writes.reverse,forwarded⟩
+
 structure MethodSelections where
   calls : String → List ProcInstance := fun _ => []
   permissions : String → Std.HashMap ProcInstance (List Use) := fun _ => {}
   effects : String → Option (Nat × List Effects.Event) := fun _ => none
+  banks : String → BankUse := fun _ => {}
 
 /-- Intersect a granted input path with the resource actually passed to
     the method. Leave a check on the enclosing call if an origin is open. -/
@@ -233,7 +262,7 @@ private def permissions (v : RequirementView) (via : ProcInstance → List ProcI
   let mut out := {}
   for u in pending (v.rows.getD name []) do
     let target := match u.selectedBody, u.goal with
-      | none, .disposeOnFault a _ => some a
+      | none, .disposeOnFault a _ | none, .sharedBank a _ => some a
       | _, _ => permissionCall? u
     let some call := target | continue
     let grants := deferredIndex fun _ => match u.goal with
@@ -245,9 +274,27 @@ private def permissions (v : RequirementView) (via : ProcInstance → List ProcI
           let limits := if call.name == app.name then [policy] else grants.get.getD app []
           if limits.isEmpty then [{u with goal := .workerSafe app}] else
             limits.map fun p => {u with goal := .restricted app (v.publicGrant app p)}
+        | .sharedBank .. => [ExclusiveSlices.frameUse (fun n => v.frames[n]?) u]
         | _ => [u]
       out := out.alter app fun xs => some (uses ++ xs.getD [])
   return out
+
+private def methodCalls (v : RequirementView) (sites : String → List (String × List Ty))
+    (project : ProcInstance → List Effects.Permit → Grants) (base : MethodSelections) : MethodSelections :=
+  let forward := fun (a : ProcInstance) => (v.procedures[a.name]?).elim [] fun d =>
+    if (v.methods.lookup a.name).isSome then [] else ProcInstance.atSites (sites a.name) (d.params.zip a.types)
+  -- Admission checked finite specialization. Visit swapped arguments on
+  -- recursive calls, then reuse this symbolic result for each caller.
+  let choices := v.procedures.map fun n d => Thunk.mk fun _ =>
+    let app := ProcInstance.mk n (d.params.map Ty.var)
+    let called := (app.reachableFrom fun a => .ok (forward a)).toOption.getD []
+    called.filter fun a => (v.methods.lookup a.name).isSome
+  let via := fun (a : ProcInstance) =>
+    if (v.methods.lookup a.name).isSome then [a] else
+    (choices[a.name]?).elim [] fun calls => calls.get.map (·.subst (v.procedures[a.name]!.params.zip a.types))
+  {base with
+    calls := fun name => (sites name).flatMap fun (n,ts) => via ⟨n,ts⟩
+    permissions := permissions v via project}
 
 /-- Follow checked calls up to the next method, including generated slice
     workers under their source names. Choices own their nested calls. -/
@@ -262,7 +309,12 @@ def RequirementView.checkedSelections (v : RequirementView) (p : Checked)
     let inst := ProcInstance.mk q.decl.name (q.decl.params.map Ty.var)
     (Effects.body ctx.get inst).map fun (flow,inputs) => ((q.decl.args.length,flow.effects),inputs)
   let effects := fun (n : String) => (facts.get[n]?.bind (·.get)).map Prod.fst
-  if p.methods.isEmpty then {effects} else
+  let tables := deferredIndex fun _ => BankEffects.index ctx.get.procs
+  let paths := deferredIndex fun _ => index.get.map fun _ q => Thunk.mk fun _ => bankUse v tables.get source q
+  let banks := fun (n : String) =>
+    if (v.procedures[n]?).any (fun d => !d.isMethod && d.args.any (·.ty.isView)) then
+      (paths.get[n]?.map (·.get)).getD {} else {}
+  if p.methods.isEmpty then {effects,banks} else
   let bodies := index.get
   let v := if names.isEmpty then v else
     {v with procedures := bodies.fold (fun out n q => out.insertIfNew n q.decl) v.procedures}
@@ -273,18 +325,7 @@ def RequirementView.checkedSelections (v : RequirementView) (p : Checked)
     match facts.get[a.name]?.bind (·.get) with
     | none => {}
     | some (_,inputs) => projected ctx.get source bodies[a.name]!.decl a.types inputs grants
-  let forward := fun (a : ProcInstance) => (v.procedures[a.name]?).elim [] fun d =>
-    if (v.methods.lookup a.name).isSome then [] else ProcInstance.atSites (sites a.name) (d.params.zip a.types)
-  -- Admission checked finite specialization. Visit swapped arguments on
-  -- recursive calls, then reuse this symbolic result for each caller.
-  let choices := v.procedures.map fun n d => Thunk.mk fun _ =>
-    let app := ProcInstance.mk n (d.params.map Ty.var)
-    let called := (app.reachableFrom fun a => .ok (forward a)).toOption.getD []
-    called.filter fun a => (v.methods.lookup a.name).isSome
-  let via := fun (a : ProcInstance) =>
-    if (v.methods.lookup a.name).isSome then [a] else
-    (choices[a.name]?).elim [] fun calls => calls.get.map (·.subst (v.procedures[a.name]!.params.zip a.types))
-  ⟨fun name => (sites name).flatMap fun (n,ts) => via ⟨n,ts⟩,permissions v via project,effects⟩
+  methodCalls v sites project {effects,banks}
 
 /-- Keep the instantiated selection keys before public spelling or a private
     implementation reduces the obligation to a check of the enclosing call. -/

@@ -30,7 +30,7 @@ def Prefix.forWorker (source : Proc) (arity : Nat) : Prefix :=
   let n := (ExclusiveSlices.children source).length
   ⟨n,arity - (source.args.length - n)⟩
 
-private def Prefix.ordinary (p : Prefix) (i : Nat) := i - p.physical + p.children
+def Prefix.ordinary (p : Prefix) (i : Nat) := i - p.physical + p.children
 
 def Prefix.positions (p : Prefix) (xs : List Nat) :=
   (if xs.contains 0 then List.range p.children else []) ++
