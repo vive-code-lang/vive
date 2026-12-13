@@ -32,7 +32,7 @@ class ScopedTasks(unittest.TestCase):
     def test_branches_and_repeated_scopes_reuse_only_joined_values(self):
         self.program.write_text("""fn selectDigit(n:word) -> first second:word
   return n,1
-pub fn run(n:word):word
+pub fn run(n:word):word !{spawn}
   total := 0
   for i in 0..n
     scope
@@ -62,7 +62,7 @@ fn len(x:bytes):word
   return x.len
 fn value(n:word):word
   return n
-pub fn run():word
+pub fn run():word !{spawn}
   data := "abcdefgh"
   pos := 2
   scope
@@ -119,7 +119,7 @@ pub fn run():word
         source = """record Pair lo:word hi:u8 derive copy forget
 fn same<T>(x:T):T
   return x
-pub fn run(n d:word) -> tag value high:word
+pub fn run(n d:word) -> tag value high:word !{spawn}
   scope
     a := spawn same(n)?
     b := spawn same(u8(d)?)?
@@ -135,7 +135,7 @@ pub fn run(n d:word) -> tag value high:word
         source = """fn read(data:span i:word):word
   return data[i]
 
-pub fn run(data:span) -> tag value:word
+pub fn run(data:span) -> tag value:word !{spawn}
   scope
     a := spawn read(data,0)?
     b := spawn read(data,1)?

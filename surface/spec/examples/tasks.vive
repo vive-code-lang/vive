@@ -1,6 +1,6 @@
 fn square(x:word):word => x * x
 
-pub fn norm3(a b c:word):word
+pub fn norm3(a b c:word):word !{spawn}
   scope
     first := spawn square(a)?
     second := spawn square(b)?
