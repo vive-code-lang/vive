@@ -52,7 +52,7 @@ theorem owned (k read ty name) : PreparedKeys (Keys.owned k read ty name) := by
 
 theorem integer_worker (k d name) : PreparedKeys (Keys.integerTraversal k d name) := by
   unfold Keys.integerTraversal
-  cases d.rep.signed <;> cases k
+  cases d.storage.rep.signed <;> cases k
   all_goals first
     | exact plainBlocks rfl
     | apply blocks (allow:=fun l => l == "leftBits") rfl
