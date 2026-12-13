@@ -63,26 +63,15 @@ private def api (i : Input) (name : Option String) : Except String Json := do
 private def entryInput (d : Source.Declaration) : Except String α → Except String α :=
   inputResult (d.header.file.getD "<source>") (Site.atPosition d.header.number d.header.column)
 
-/-- Reserve the bare linker name. Header bounds belong on the new
-    declaration, while the tail target takes only the type parameters. -/
-private def Physical.forward (m : Physical) (target : Source.Declaration) (alias : String) (qualifier := "") :
-    Except String Source.Declaration := do
-  let target := target.publicLabels
-  let proc := target.procedure.get!
-  let original ← Core.declaredProc proc.name
-  let name ← (SourceSlots.identifier (Source.Targets.name alias)).mapError ("--export-name: " ++ ·)
-  let symbol := name ++ proc.name.drop original.name.length
+private def exportName (target : Source.Declaration) (alias : String) : Except String String := do
+  let original := target.procedure.get!.name
+  let name := Source.Targets.name alias
+  unless Identifier.valid name do throw "--export-name needs a plain ASCII identifier"
+  Frame.Callable.checkName target.header name
+  let symbol := name ++ original.drop (Source.Targets.name original).length
   unless alias == name || alias == symbol do
-    throw s!"--export-name must keep the type parameters of {proc.name}. Use {name}."
-  -- A linked wrapper imports only the qualifier. A local projection
-  -- shares the original module's namespace.
-  if qualifier.isEmpty && m.occupied name then
-    failAt (m.root.file.getD "<source>") (Site.atPosition target.header.number target.header.column)
-      "S_DUPLICATE" s!"export name {name} is already in the module or its public imports"
-  return {
-    header := {target.header with content := ["proc", symbol] ++ target.frameWords}
-    body := #[{target.header with content := ["tail",Frame.Interface.applied (qualifier ++ original.name) original.params]}]
-    procedure := some {proc with name := symbol} }
+    throw s!"--export-name must keep the type parameters of {original}. Use {name}."
+  return symbol
 
 private def selectedProviders (i : Input) (out : FilePath) : Array Source.Declaration :=
   if i.providers.isEmpty then #[] else
@@ -91,7 +80,7 @@ private def selectedProviders (i : Input) (out : FilePath) : Array Source.Declar
 
 /-- Imported identities are relative to the generated file. Use the root's
     public spellings for types it exports, and relocate physical symbols
-    for other types in a forwarding signature or scalar local. -/
+    for other types in scalar locals. -/
 private def Input.linkedTypes (i : Input) (out : FilePath) : Frame.TypeNames := Id.run do
   let mut types := {}
   for (file,ns) in i.files.names do
@@ -103,21 +92,14 @@ private def Input.linkedTypes (i : Input) (out : FilePath) : Frame.TypeNames := 
     types := types.insert symbol ("_source." ++ name)
   return types
 
-private structure Imports where
-  providers : Array Source.Declaration
-  path : String
-  types : Frame.TypeNames
+private def Input.rootPath (i : Input) (out : FilePath) :=
+  Program.relativeImport (FilePath.mk i.root.file.get!) out
 
-private def Input.imports (i : Input) (out : FilePath) : Imports :=
-  ⟨selectedProviders i out, Program.relativeImport (FilePath.mk i.root.file.get!) out, i.linkedTypes out⟩
-
-/-- Builtin protocol imports are file-local. A forwarding file needs
-    the libraries named by the selected frame's three authority states. -/
-private def Physical.dependencies (m : Physical) (imports : Imports) (d : Source.Declaration) :
+/-- A generated main needs file-local protocol imports for its launch grants. -/
+private def Input.launchImports (i : Input) (out : FilePath) (d : Source.Declaration) (p : Core.Proc) :
     Array Source.Declaration := Id.run do
   let dep := fun path => ({header := {d.header with content := ["import",path]}} : Source.Declaration)
-  let mut ds := imports.providers.push {header := {d.header with content := ["import",imports.path,"as","_source"]}}
-  let p := m.locals[Source.Targets.name d.procedure.get!.name]!
+  let mut ds := (selectedProviders i out).push {header := {d.header with content := ["import",i.rootPath out,"as","_source"]}}
   let c := p.capabilities
   if c.used then
     let edges := [c.entry,c.yes,c.no]
@@ -214,11 +196,11 @@ private def render (i : Input) (entry : String) (ds : Array Source.Declaration) 
       written := written.push d
   return product written
 
-/-- Keep the local main callable under a fresh name, including its type parameters. -/
-private def renameMain (declarations : Array Source.Declaration) (inner : String) :
+/-- Rename a declaration and references to it, retaining generic arguments. -/
+private def rename (declarations : Array Source.Declaration) (before after : String) :
     Except String (Array Source.Declaration) := do
   let rename := fun (n : String) =>
-    if Source.Targets.name n == "main" then inner ++ n.drop "main".length else n
+    if Source.Targets.name n == before then after ++ n.drop before.length else n
   let rewrite := fun (line : Source.Line) =>
     {line with content := Id.run <| Source.Targets.mapInstruction line.content (pure ∘ rename)}
   declarations.mapM fun d => do
@@ -228,43 +210,51 @@ private def renameMain (declarations : Array Source.Declaration) (inner : String
     let name := rename p.name
     return if name == p.name then d else d.renameProcedure name
 
-private def Physical.linked (m : Physical) (imports : Imports) (d : Source.Declaration)
-    (name : String) : Except String Export.Product := do
-  let worker ← m.forward (imports.types.declaration d) name "_source."
-  return Export.render worker.procedure.get!.name ((m.dependencies imports d).push worker)
+/-- An imported procedure keeps the declaration and authority of its defining file. -/
+private def Input.linked (i : Input) (out : FilePath) : Source.Declaration → String → Export.Product :=
+  let path := i.rootPath out
+  let providers := selectedProviders i out
+  fun d alias =>
+    let row : Source.FileImport := {
+      name := path,relative := true,alias := some "_source",
+      line := d.header.number,kind := .publish,
+      selected := #[(Source.Targets.name d.procedure.get!.name,Source.Targets.name alias)]}
+    let pick := {header := {d.header with content := importWords row path} : Source.Declaration}
+    Export.render alias (providers.push pick)
 
-/-- Emit a portable frame or import the original defining context. -/
+/-- Emit a portable frame or publish one name from its original file. -/
 private def product (i : Input) (out : FilePath) (name : String) (alias : Option String) : Except String Export.Product := do
+  let root ← entryDecl i.entries.get name
+  let alias ← alias.elim (pure name) (exportName root)
+  if i.symbol name != name || i.physical.get.retainSource then return i.linked out root alias
   let physical := i.physical.get
-  let root ← entryDecl physical.entries name
-  let alias := alias.getD name
-  if physical.retainSource || i.symbol name != name then
-    return ← physical.linked (i.imports out) root alias
   let declarations := relocated i out physical.root.declarations
   if alias == name then return ← render i name declarations
-  let worker ← physical.forward root alias
-  render i worker.procedure.get!.name (declarations.push worker)
+  let key := Source.Targets.name alias
+  if physical.occupied key || (i.files.names.getD i.root.file.get! {}).procedures.contains key then
+    failAt i.root.file.get! (Site.atPosition root.header.number root.header.column)
+      "S_DUPLICATE" s!"export name {key} is already in the module or its public imports"
+  render i alias (← rename declarations (Source.Targets.name name) key)
 
 /-- Admit the caller beside the already resolved source declarations. Its
     printed form names the same worker through a lexical import if needed. -/
 private def Input.caller (i : Input) (name : String) (inputs : Except String (Array Json)) :
     Except String (Source.Module × (FilePath → Except String Export.Product)) := do
   let physical := i.physical.get
-  let root ← entryDecl physical.entries name
+  let root ← entryDecl i.entries.get name
   let symbol := i.symbol name
   let values ← entryInput root inputs
   let abi ← entryInput root (Compiler.HostCall.prepareWith i.checked symbol values.toList Compiler.HostCall.Argument.ofJson)
   let d := (← i.checked.entry symbol).decl
   let main ← entryInput root (scalarMain root.header d abi)
   let inner ← Export.boundName physical.imported physical.occupied "_frame_main"
-  let ds ← if physical.locals.contains "main" then renameMain physical.root.declarations inner
+  let ds ← if physical.locals.contains "main" then rename physical.root.declarations "main" inner
     else pure physical.root.declarations
   let captured := ds.push (main (if symbol == "main" then inner else symbol))
   return ({i.root with declarations := captured}, fun out =>
     if physical.retainSource || symbol != name then
-      let imports := i.imports out
-      let wrapper := imports.types.coreBody (main ("_source." ++ name))
-      .ok (Export.render "main" ((physical.dependencies imports root).push wrapper))
+      let wrapper := (i.linkedTypes out).coreBody (main ("_source." ++ name))
+      .ok (Export.render "main" ((i.launchImports out root d).push wrapper))
     else render i "main" (relocated i out captured))
 
 private def graph (i : Input) : IO Json := do
@@ -286,12 +276,10 @@ private def Input.reference (i : Input) (entry : String) (r : Json) : Except Str
   let bound ← entryInput decl (Compiler.HostCall.bindTyped host args)
   Compiler.HostCall.runTyped host bound
 
-/-- Physical projection preserves declaration positions. Each bundle worker
-    forwards the physical frame and describes its authored counterpart. -/
+/-- A bundle selects checked names without synthesizing procedure bodies. -/
 private def groupEntries (i : Input) (out : FilePath) (entries : Array String)
     (bundled mapped : Bool) : Except String (Array Json) := do
   let some first := entries[0]? | return #[]
-  let physical := i.physical.get
   let authored := i.entries.get
   let index := if entries.size == 1 then none else some (positions authored)
   let selected ← entries.mapM fun n => publicPosition authored n <| match index with
@@ -300,16 +288,15 @@ private def groupEntries (i : Input) (out : FilePath) (entries : Array String)
   let contract := frameApi i
   let describe := fun (row : Json) (n : String) (pos : Nat) =>
     row.mergeObj (json [("entry",n),("api",contract #[authored.declarations[pos]!])])
-  unless bundled || physical.retainSource || selected.any (· >= i.root.declarations.size) do
+  unless bundled || selected.any (· >= i.root.declarations.size) || i.physical.get.retainSource do
     -- Separate exports select different entries in the same relocated module.
     let doc := productJson (← product i out first none) mapped
     return (entries.zip selected).map fun (n,pos) => describe (doc.setObjVal! "core_entry" (toJson n)) n pos
-  let imports := i.imports out
-  let view := physical.entries
-  (entries.zip selected).mapIdxM fun idx (n,pos) => do
+  let publish := i.linked out
+  return (entries.zip selected).mapIdx fun idx (n,pos) =>
     let name := if bundled then s!"bundle_entry_{idx}" else n
-    let p ← physical.linked imports view.declarations[pos]! name
-    return describe (productJson p mapped) n pos
+    let p := publish authored.declarations[pos]! name
+    describe (productJson p mapped) n pos
 
 def handle (path : String) (source : String) (op : String) (r : Json) (mapped : Bool) : IO Json := do
   let i ← load path source r
