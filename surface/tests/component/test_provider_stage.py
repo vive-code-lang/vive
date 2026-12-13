@@ -1,12 +1,15 @@
 """Bounded provider relocation keeps captured bytes and lexical files separate."""
+from contextlib import closing
 from dataclasses import replace
+import os
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from surface.tools import provider_snapshot, provider_stage
-from surface.tools.edit import EditError
+from surface.tools import native_library, provider_snapshot, provider_stage
+from surface.tools.native_frontend import Frontend
 
 
 class ProviderStageTests(unittest.TestCase):
@@ -93,39 +96,61 @@ class ProviderStageTests(unittest.TestCase):
         self.assertEqual(marker.read_text(), 'preserve')
         self.assertEqual(list(self.destination.iterdir()), [marker])
 
-    def test_nested_bundled_imports_keep_their_private_installation(self):
-        self.provider.write_text(
-            'module root; import std.bytes as b; '
-            'pub equal(view x:Bytes,view y:Bytes)->Bool {return b.equal(x,y);}')
-        staged = provider_stage.stage_provider(self.provider, self.destination, engine='surface')
-        # A new project override affects only the original graph.
-        (self.source / 'std').mkdir()
-        (self.source / 'std/bytes.vive').write_text(
-            'module std.bytes; pub equal(view x:Bytes,view y:Bytes)->Bool {return false;}')
-        staged.check_staged(engine='surface')
-        with self.assertRaises(EditError) as error:
-            staged.original.require_current(mode='sources', engine='surface')
-        self.assertEqual(error.exception.code, 'E_STALE')
+    def prepare_client(self, entry, provider, name):
+        self.destination.mkdir()
+        options = SimpleNamespace(source=entry, core_library=provider, core_query=None, lake=None)
+        selection = native_library.Selection([name], ['vive_' + name], False)
+        original, plan, _, recheck = native_library.prepare(options, self.destination, selection)
+        recheck()
+        return original, plan
 
-    def test_siblings_imported_by_qualified_name_keep_their_namespace(self):
+    def result(self, plan, inputs):
+        [product] = plan['manifest']['entries']
+        env = dict(os.environ, VIVE_LIBRARY_ROOT=str(plan['library_root'])) if 'library_root' in plan else None
+        with closing(Frontend(env=env)) as reader:
+            call = reader.request('run', path=self.destination / product['core'],
+                                  source=plan['files'][product['core']],
+                                  entry=product['core_entry'], inputs=inputs)
+        return call['observation']['result']
+
+    def test_provider_and_client_keep_separate_installed_and_quoted_names(self):
+        self.provider.write_text('import std.search\n'
+                                 'pub fn bound(data:span, key:word):word => search.upper_bound(edit data,key)?\n')
+        (self.source / 'std').mkdir()
+        local = self.source / 'std/search.vive'
+        local.write_text('pub fn offset():word => 7\n')
+        entry = self.source / 'client.vive'
+        entry.write_text('import std.search, std.words\nimport "std/search.vive" as local\n'
+                         'import proc bound\n'
+                         'pub fn both(data:span, key:word):word\n'
+                         '  lo := search.lower_bound(edit data,key)?\n'
+                         '  return lo + bound(data,key)? + local.offset()? + words.total(data)?\n')
+        original, plan = self.prepare_client(entry, self.provider, 'both')
+        local.write_text('pub fn offset():word => 11\n')
+        self.assertFalse(original['graph'].unchanged())
+        self.assertTrue(plan['graph'].unchanged())
+        self.assertEqual(self.result(plan, ['span:1,3,3', 3]), 18)
+
+    def test_client_namespace_survives_a_sibling_provider(self):
         folder = self.source / 'maths' / 'numbers'
         folder.mkdir(parents=True)
         root = folder / 'root.vive'
-        root.write_text('module maths.numbers.root; import maths.numbers.leaf as leaf; '
-                        'pub fn run(x:word) -> y:word { invoke leaf.pick(x,y)?; }')
-        (folder / 'leaf.vive').write_text(
-            'module maths.numbers.leaf; pub fn pick(x:word) -> y:word { y = x; }')
-        staged = provider_stage.stage_provider(root, self.destination, engine='surface')
-        self.assertEqual(staged.staged.interface, staged.original.interface)
+        root.write_text('module maths.numbers.root\nimport maths.numbers.leaf\nimport proc step\n'
+                        'pub fn run(x:word):word => step(leaf.pick(x)?)?\n')
+        (folder / 'leaf.vive').write_text('module maths.numbers.leaf\npub fn pick(x:word):word => x\n')
+        provider = folder / 'step.vive'
+        provider.write_text('pub fn step(x:word):word => x + 1\n')
+        _, plan = self.prepare_client(root, provider, 'run')
+        self.assertEqual(self.result(plan, [21]), 22)
 
-    def test_value_imports_keep_their_namespace_when_all_sources_are_siblings(self):
+    def test_relative_import_keeps_a_siblings_named_dependencies(self):
         folder = self.source / 'util'
         folder.mkdir()
         root = folder / 'root.vive'
-        root.write_text('import leaf.vive as leaf\nfn flag() -> n:word = leaf.invert(0)?\n')
+        root.write_text('import "leaf.vive"\npub fn flag():bool => leaf.invert(false)?\n')
         (folder / 'leaf.vive').write_text(
-            'module util.leaf; import util.bits; pub invert(x:Bool) -> Bool => bits.flip(x);')
-        (folder / 'bits.vive').write_text('module util.bits; pub flip(x:Bool) -> Bool => !x;')
+            'module util.leaf\nimport util.bits\npub fn invert(x:bool):bool => bits.flip(x)?\n')
+        (folder / 'bits.vive').write_text('module util.bits\npub fn flip(x:bool):bool => !x\n')
         staged = provider_stage.stage_provider(root, self.destination, engine='surface')
         self.assertEqual(staged.staged.interface, staged.original.interface)
 

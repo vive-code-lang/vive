@@ -14,7 +14,6 @@ class StagedProvider:
     staged: provider_snapshot.ProviderSnapshot
     mapping: dict
     library_root: Path | None = None
-    source_root: Path | None = None
 
     def check_staged(self, **query):
         """Reload the staged closure before consuming its checked declarations."""
@@ -23,7 +22,7 @@ class StagedProvider:
         return self.staged.require_current(**query)
 
 
-def stage_provider(provider_path, directory, *, additional=(), source_root=None, lake=None, engine='interpreted', batch=None):
+def stage_provider(provider_path, directory, *, additional=(), client=None, lake=None, engine='interpreted', batch=None):
     """Copy captured bytes, then admit only the exact relocated Core closure.
 
     Core remains the import resolver. Absolute imports load outside this private
@@ -36,14 +35,18 @@ def stage_provider(provider_path, directory, *, additional=(), source_root=None,
         if path.resolve(strict=True) != Path(os.path.abspath(path)):
             raise ValueError('provider staging requires a nonsymlink entry path')
     original = provider_snapshot.capture(*requested, lake=lake, engine=engine, batch=batch)
-    paths = [Path(name) for name, _ in original.sources]
+    # An import and the chosen provider can reach the same checked file.
+    # Relocate both closures by physical identity, including installed std.
+    files = client.physical_files() if client is not None else {}
+    files.update(original.sources)
+    paths = list(map(Path, files))
     directory = Path(directory).absolute()
     directory.mkdir(mode=0o700)
     directory = directory.resolve(strict=True)
     # A dotted import can climb above the directory shared by all its files.
     bases = [path.parent for path in paths] + list(original.module_roots)
-    if source_root is not None:
-        bases.append(source_root)
+    if client is not None:
+        bases.extend(client.module_roots)
     root = installed_root()
     core = root if root == CORE else root / 'core'
     installed = any(path.is_relative_to(core / "std") for path in paths)
@@ -59,7 +62,7 @@ def stage_provider(provider_path, directory, *, additional=(), source_root=None,
         return directory / path.relative_to(common)
 
     mapping = {str(path): relocate(path) for path in paths}
-    for name, text in original.sources:
+    for name, text in files.items():
         target = mapping[name]
         target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with target.open('xb') as stream:
@@ -76,5 +79,4 @@ def stage_provider(provider_path, directory, *, additional=(), source_root=None,
             staged.aliases != redirects or
             any(not Path(name).is_relative_to(directory) for name, _ in staged.sources)):
         raise ValueError('provider staging requires the exact relocated source closure')
-    return StagedProvider(original, staged, mapping, library_root,
-                          relocate(source_root) if source_root is not None else None)
+    return StagedProvider(original, staged, mapping, library_root)

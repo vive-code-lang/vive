@@ -8,6 +8,7 @@ import unittest
 from surface.tests.native import Diagnostic, request
 from surface.tools import context
 from surface.tools.authored_source import Graph
+from surface.tools.native_frontend import entry_path
 
 
 HERE = Path(__file__).resolve().parents[1] / 'modules'
@@ -128,6 +129,25 @@ pub fn main():bool
             self.assertTrue(captured.unchanged())
             self.assertLessEqual(set(Graph(entry, entry.read_bytes()).physical_files()),
                                  set(captured.physical_files()))
+
+    def test_standard_name_and_local_file_select_different_inputs(self):
+        fields = dict(entry='lower_bound', inputs=['span:1,3,6', 4],
+                      files={'std/search.vive': 'pub fn lower_bound(data:span, key:word):word => 7\n'})
+        self.assertEqual(request('run', path='std.search', **fields)['observation']['result'], 2)
+        self.assertEqual(request('run', path='std/search.vive', **fields)['observation']['result'], 7)
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory)
+            installed = entry_path('std.search', project)
+            (project / 'std.search').touch()
+            self.assertEqual(entry_path('std.search', project), installed)
+
+    def test_collection_client_imports_share_the_checked_workers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            client = Path(directory) / 'client.vive'
+            shutil.copy(HERE.parents[2] / 'core/std/tests/queues/lib.vive', client)
+            outer = client.with_name('outer.vive')
+            outer.write_text('import "client.vive"\npub fn run():word\n  client.verify()?\n  return 7\n')
+            self.assertEqual(request('run', path=outer, entry='run')['observation']['result'], 7)
 
     def test_standard_import_and_quoted_namesake_keep_both_sources(self):
         with tempfile.TemporaryDirectory() as directory:
