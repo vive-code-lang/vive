@@ -20,7 +20,7 @@ structure Assembly.Certificate (g : Grammar.Rules) (hd : Line) (src : Array Line
 def Reference.readAssembly (r : Reference md) (hd : Line) (src : Array Line) :
     Result (Assembly.Certificate r.rules hd src) :=
   match eq : hd.words with
-  | "private"::"asm"::args =>
+  | "asm"::args =>
     match parse : RawProc.assembly hd args src with
     | .error e => .error e
     | .ok worker =>

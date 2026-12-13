@@ -8,7 +8,7 @@ import ViveProofs.Parser.Lists.Syntax
     signature precedes the callback and effect clauses. -/
 namespace ViveProofs.Parser.Headers.External
 open Vive.Surface (Token Cursor)
-open Vive.Surface.Frame.Logical (cPointer cCell cInput functionHint cABI callback effect providerTarget cBinding?)
+open Vive.Surface.Frame.Logical (cPointer cCell cInput functionHint cABI callback effect providerTarget)
 open Operands (Operand)
 open Grammar.Lexical (Name)
 
@@ -183,7 +183,7 @@ def Target (s : Cursor) (words : List String) (t : Cursor) :=
     | none => Name (token head).text false ∧ (token head).text = name ∧ arg = next
     | some op => ReadName op arg name next) ∧ ∃ abi v, ABI address next abi v ∧
     ∃ cb u, Callback v cb u ∧ ∃ mark, Effect u mark t ∧
-      ["c", name] ++ cb ++ mark ++ abi = words
+      [name] ++ cb ++ mark ++ abi = words
 
 theorem target_iff : Reads providerTarget s words t ↔ Target s words t := by
   by_cases addr : (token s).text = "*" <;>
@@ -198,20 +198,5 @@ def Assignment (ts : Array Token) (i : Nat) :=
 
 theorem assignment_iff : assignment? ts = some i ↔ Assignment ts i := by
   simp [assignment?,Assignment,←Direct.bodyMarker_iff]
-
-def Binding (ts : Array Token) (i : Nat) (n : Token) :=
-  Assignment ts i ∧ ts[i+1]? = some n ∧ Name n.text false
-
-theorem binding_iff : cBinding? ts = some (i,n) ↔ Binding ts i n := by
-  have opt {α β : Type} (a : Option α) (f : α → Option β) (b : β) :
-    a.bind f = some b ↔ ∃ x, a = some x ∧ f x = some b := by cases a <;> simp
-  unfold cBinding? Binding
-  simp [←assignment_iff,←Grammar.Lexical.name_iff,opt,and_assoc]
-  constructor
-  · rintro ⟨_,found,_,name,ok,rfl,rfl⟩; exact ⟨found,name,ok⟩
-  · rintro ⟨found,name,ok⟩; exact ⟨_,found,_,name,ok,rfl,rfl⟩
-
-theorem Binding.unique (a : Binding ts i x) (b : Binding ts j y) : i = j ∧ x = y :=
-  Prod.mk.inj (Option.some.inj ((binding_iff.mpr a).symm.trans (binding_iff.mpr b)))
 
 end ViveProofs.Parser.Headers.External

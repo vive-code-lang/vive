@@ -25,7 +25,10 @@ def codeHeaders (file : String) (rows : Array Headers.HeaderRow) (needed : Strin
     let (_,_,kind :: raw :: _) := recordModifiers head | return state
     let name := r.qualify (raw.splitOn "<").head!
     unless needed name do return state
-    if kind == "variant" then return (state.1.includeVariant ⟨r.number,head,file,1⟩ r.qualify,state.2)
+    if kind == "variant" then
+      let text := r.slice.str.extract r.slice.startPos ⟨(Rows.endIndented r.slice.str r.after).byte⟩
+      let .ok d := Headers.indentedProduct file text r.number none | return state
+      return (state.1.includeVariant d.header r.qualify,state.2)
     unless kind == "codes" do return state
     let .ok (_,raw) := Headers.codeDeclaration r.slice.str r.toRow.after ⟨r.number,catalogWords r.slice,file,1⟩ | return state
     let header : Line := ⟨r.number,["codes",name],file,1⟩

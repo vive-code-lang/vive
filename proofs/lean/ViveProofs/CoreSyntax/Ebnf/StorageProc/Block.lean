@@ -27,9 +27,9 @@ def Block (g : Rules) (hd : List String) (rows : List (List String)) :=
 theorem Link.block_iff (s : Link g) : Form g hd rows ↔ Block g hd rows :=
   ⟨fun h => ⟨h,s.written h⟩,And.left⟩
 
-theorem Link.procedure_iff (s : Link g) (d : Vive.Source.Declaration) :
+theorem Link.procedure_iff (s : Link g) (d : Vive.Source.Declaration) (authored : d.header.words = Vive.Source.visibleHeader ws) :
     (d.words.head? = some "proc" ∧ (d.parseProcedure >>= fun p => Vive.Core.declaredProc p.name).isOk) ∧
-      Contents g (d.body.toList.map Vive.Source.Line.words) ↔ Block g d.header.words (d.body.toList.map Vive.Source.Line.words) := by
-  rw [head_iff d]; exact s.block_iff
+      Contents g (d.body.toList.map Vive.Source.Line.words) ↔ Block g ws (d.body.toList.map Vive.Source.Line.words) := by
+  rw [head_iff d authored]; exact s.block_iff
 
 end ViveProofs.CoreSyntax.Ebnf.StorageProc

@@ -57,6 +57,7 @@ structure Contract (resolve : Resolve) (imports : List Vive.Std.Library) (loc fi
     name := n.name, params := n.params, keyParams := n.keyParams, orderParams := n.orderParams,
     floatFamily := n.floatFamily, isPrivate := private_, origin := file, location := loc,
     valueInputs := (s.formals.filter (·.byValue)).map (·.name), requiredReadOnly := s.requiredReadOnly,
+    takenInputs? := s.logical.map (·.consumed), spawn? := s.spawnBound private_,
     imports, capabilities := p.capabilities, args := p.args, yes := p.yes, no := p.no,
     locals := [], labels := [], body := #[] }
 
@@ -138,12 +139,12 @@ theorem Contract.typedAt (scope : TypeScope) (h : Contract scope.resolve imports
 /-- Compose both production header stages at a tokenized physical line.
     Frame declarations with lexical expansion start after that expansion.
     The resolver and imports are supplied by the module scope. -/
-theorem from_line {d : Vive.Source.Declaration} (normal : d.words.head? ≠ some "foreign")
+theorem from_line {d : Vive.Source.Declaration} (normal : d.words.head? ≠ some "extern")
     (boundary : LineBoundary text first stop)
-    (read : d.header.words = Vive.Source.lineTokens ⟨text,⟨first⟩,⟨stop⟩⟩) :
+    (read : d.header.words = Vive.Source.visibleHeader (Vive.Source.lineTokens ⟨text,⟨first⟩,⟨stop⟩⟩)) :
     (do let raw ← d.parseProcedure
         Vive.Frontend.Header.read resolve imports loc file raw.name d.isPrivate raw.frame) = .ok p ↔
-      ∃ ts raw name, Tokens text stop first ts ∧ Header.Physical (ts.map (Token.text text)) raw ∧
+      ∃ ts raw name, Tokens text stop first ts ∧ Header.Physical (Vive.Source.visibleHeader (ts.map (Token.text text))) raw ∧
         Contract resolve imports loc file raw.name d.isPrivate raw.frame name p := by
   rw [bind_iff]
   simp only [Header.parse_line_iff normal boundary read, read_iff]
@@ -156,21 +157,22 @@ theorem from_line {d : Vive.Source.Declaration} (normal : d.words.head? ≠ some
 /-- A complete character grammar for the ordinary header at an aligned
     physical line. Type resolution and grant admission use the supplied
     lexical scope. The declaration carries the direct physical tokens. -/
-theorem from_source {d : Vive.Source.Declaration} (normal : d.words.head? ≠ some "foreign")
+theorem from_source {d : Vive.Source.Declaration} (normal : d.words.head? ≠ some "extern")
     (cursor : Text.Suffix text first source)
-    (input : d.header.words = Vive.Source.lineTokens ⟨text,⟨first⟩,⟨Vive.Source.lineEnd text first⟩⟩) :
+    (input : d.header.words = Vive.Source.visibleHeader (Vive.Source.lineTokens ⟨text,⟨first⟩,⟨Vive.Source.lineEnd text first⟩⟩)) :
     (do let raw ← d.parseProcedure
         Vive.Frontend.Header.read resolve imports loc file raw.name d.isPrivate raw.frame) = .ok p ↔
       ∃ part rest words raw name, Unicode.FirstLine source part rest ∧ Unicode.Sentence part words ∧
-        Header.Physical words raw ∧ Contract resolve imports loc file raw.name d.isPrivate raw.frame name p := by
+        Header.Physical (Vive.Source.visibleHeader words) raw ∧ Contract resolve imports loc file raw.name d.isPrivate raw.frame name p := by
   rw [bind_iff]
   simp only [Header.physical_iff normal,read_iff]
   constructor
   · rintro ⟨raw,header,name,contract⟩
-    obtain ⟨part,rest,first,lex⟩ := (Unicode.lineWords_iff cursor).mp input.symm
+    rw [input] at header
+    obtain ⟨part,rest,first,lex⟩ := (Unicode.lineWords_iff cursor).mp rfl
     exact ⟨part,rest,_,raw,name,first,lex,header,contract⟩
   · rintro ⟨part,rest,words,raw,name,first,lex,header,contract⟩
-    have eq := input.trans ((Unicode.lineWords_iff cursor).mpr ⟨part,rest,first,lex⟩)
+    have eq := input.trans (congrArg Vive.Source.visibleHeader ((Unicode.lineWords_iff cursor).mpr ⟨part,rest,first,lex⟩))
     exact ⟨raw,eq.symm ▸ header,name,contract⟩
 
 /-- A raw physical header, including a trusted provider's procedure frame,
@@ -178,7 +180,7 @@ theorem from_source {d : Vive.Source.Declaration} (normal : d.words.head? ≠ so
     The provider contract itself is given by `Header.foreignBinding_iff`. -/
 theorem declared_source {d : Vive.Source.Declaration} (uncached : d.procedure = none)
     (cursor : Text.Suffix text first source)
-    (input : d.header.words = Vive.Source.lineTokens ⟨text,⟨first⟩,⟨Vive.Source.lineEnd text first⟩⟩) :
+    (input : d.header.words = Vive.Source.visibleHeader (Vive.Source.lineTokens ⟨text,⟨first⟩,⟨Vive.Source.lineEnd text first⟩⟩)) :
     (do let raw ← d.parseProcedure
         Vive.Frontend.Header.read resolve imports loc file raw.name d.isPrivate raw.frame) = .ok p ↔
       ∃ raw private_ name, Header.SourceHeader source raw private_ ∧

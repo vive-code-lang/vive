@@ -13,7 +13,7 @@ private proc fill in set:HashSet<owner> n:word holes:word ok = err =
 insert:
   lt i n else remove_setup
   call make_key i key else refused
-  call set_insert<owner> set key added else discard
+  call set_insert_if_absent<owner> set key added else discard
   drop added
   add i i 1
   jump insert
@@ -137,7 +137,7 @@ add_keys:
 refill_loop:
   le i n else drain
   call make_key i key else discard
-  call set_insert<owner> set key added else discard_key
+  call set_insert_if_absent<owner> set key added else discard_key
   add inserts inserts added
   drop added
   add i i 1

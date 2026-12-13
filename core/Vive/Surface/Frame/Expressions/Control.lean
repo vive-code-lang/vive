@@ -9,15 +9,6 @@ namespace Vive.Surface.Frame
 
 open Expressions
 
-private def receiverBranch? (yes no : String) : Compile Bool := do
-  let some (t,args,next) := testedMethod? (← get).cursor | return false
-  if t.indexedMethod?.isNone && (← hasCall (Source.Targets.name (← callTarget t.text))) then return false
-  let some call ← receiverCall? t args | return false
-  modify fun s => {s with cursor := next}
-  let (inputs,outputs) ← liftM (call.callee.testedInputs call.args)
-  discard <| evaluator.callResults {call with args := inputs} none (test? := some ⟨outputs,yes,no⟩)
-  return true
-
 def condition (yes no : String) : Compile Unit := do
   if (← get).logical.isSome then
     let negated := (← peek).text == "!"
@@ -28,7 +19,9 @@ def condition (yes no : String) : Compile Unit := do
         if negated then discard take
         discard take
         let (accepted,refused) := if negated then (no,yes) else (yes,no)
-        if ← receiverBranch? accepted refused then return
+        if let some call ← logicalCall? true then
+          discard <| evaluator.callResults call none (test? := some ⟨accepted,refused⟩)
+          return
         let (site,words) ← operationHead callOperands
         return ← emitBranch site words accepted refused
   evaluator.branch (← syntaxP valueExpression) yes no

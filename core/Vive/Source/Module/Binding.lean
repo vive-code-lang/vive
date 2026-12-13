@@ -217,8 +217,7 @@ def Files.bindHeaders (files : Files) (focus : Option String)
   let files := plan.files
   -- Repeated imports can offer different local names for one declaration.
   let seedCalls := ({} : Surface.Frame.Callables).publish seed
-  let members := {seedCalls.members with providers := seedCalls.members.providers.insertMany seed.members.providers}
-  let providers ← files.readProviders {seedCalls with members} symbol plan.sources plan.bindings
+  let providers ← files.readProviders seedCalls symbol plan.sources plan.bindings
   let files ← files.bindExports providers.own providers.public_ true
   let providers := providers.bindMethods files
   let imported := providers.imports files plan seed

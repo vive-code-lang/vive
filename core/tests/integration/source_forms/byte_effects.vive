@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# The public run ABI uses two result words for the tag and payload.
+pub fn byte_length(edit input:mutbytes):word => input.len
+
+pub fn load_byte(edit input:mutbytes, index:word) -> result:word ! result
+  on fail
+    fail 11
+  return input[index]
+
+pub fn store_byte(edit input:mutbytes, index value:word) -> result:word ! result
+  on fail
+    fail 7
+  input[index] = value
+  return value
+
+pub fn write_then_refuse(edit input:mutbytes, index value:word) -> result:word ! result
+  on fail
+    fail 7
+  input[index] = value
+  fail 19
+
+fn visit(edit cell:mutbytes, logical stop refuse:word) -> tag value:word
+  on fail return 1, 11
+  prior := cell[0]
+  next := prior +% logical +% 1
+  on fail return 1, 7
+  cell[0] = next
+  if refuse != 0 && logical == stop return 1, 19
+  return 0, next
+
+pub fn bridge(edit cell:mutbytes, logical:word) -> tag value:word
+  on fail return 1, 11
+  prior := cell[0]
+  next := prior +% (logical & 15) +% 1
+  on fail return 1, 7
+  cell[0] = next
+  return 0, next
+
+fn walk(edit input:mutbytes, first count stop refuse flow level:word) -> tag value:word
+  for offset in ..count
+    logical := first +% offset
+    if logical >= input.len return 1, 7
+    status result := visit(edit input[logical,1], logical, stop, refuse)?
+    if status != 0 return 1, result
+    if flow == 2
+      guard level <= 2
+  return 0, count
+
+pub fn run(edit input:mutbytes, first count stop refuse flow level:word) -> tag value:word
+  status result := walk(edit input, first, count, stop, refuse, flow, level)?
+  if status == 0 return 0, result
+  if flow == 1
+    match try store_byte(edit input, 0, 201)
+      err(code) => return 1, code
+      ok(written) =>
+        length := byte_length(edit input)?
+        return 0, length *% 100 +% result
+  return 1, result

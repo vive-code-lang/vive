@@ -139,10 +139,10 @@ mutual
   def expression (minimum : Nat := 1) : Parse Expr := do
     let t ← peek
     let c ← get
-    let spelling := if c.hasPlace t.text then "" else t.text
-    if c.logicalFrame && ["edit","move","&"].contains spelling && (← peekAt 1).text != "(" then
+    if c.logicalFrame && accessPrefix t.text (← peekAt 1).text then
       discard take
       return .unary t (← expression 12)
+    let spelling := if c.hasPlace t.text then "" else t.text
     let first ← Parser.primary t c.logicalFrame spelling
     let lhs ← Parser.postfix c.logicalFrame first
     Parser.operators c.logicalFrame minimum lhs

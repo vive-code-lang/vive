@@ -15,8 +15,8 @@ local macro "sources" : tactic => `(tactic| (
   all_goals repeat' first | exact True.intro | split
 ))
 
-private theorem integer_ : Ensures (Immediate g) (resolveInteger d fn dst inputs) := by
-  unfold resolveInteger
+private theorem integer_ : Ensures (Immediate g) (typedInteger d fn dst inputs) := by
+  unfold typedInteger resolveInteger
   sources
 
 private theorem lane_ : Ensures (Immediate g) (resolveLane d dst op inputs) := by

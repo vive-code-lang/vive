@@ -26,7 +26,7 @@ def main():
         invalid = (
             ("sequential", "threadsafe noescape", "noescape", "without the threadsafe contract"),
             ("escaping", "threadsafe noescape", "threadsafe", "foreign byte views require noescape"),
-            ("unmarked", "nounwind noescape", "nounwind", "foreign byte views require noescape"),
+            ("unmarked", "c noescape", "c", "foreign byte views require noescape"),
             ("immutable", "proc window in dst:mutbytes", "proc window in dst:bytes", "expected mutbytes, found bytes"),
             ("overlap", "dst[0,cut] dst[cut,1]", "dst[0,2] dst[1,2]", "cannot prove dst[0,2] and dst[1,2] disjoint"),
             ("lost_on_success", "ok = count err =", "ok mode count err =", "must remain live on both exits"),

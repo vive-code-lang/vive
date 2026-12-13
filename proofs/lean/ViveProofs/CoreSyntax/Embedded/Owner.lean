@@ -31,10 +31,10 @@ def Parsed (types : TypeNames) (line : Vive.Source.Line) (d : Declaration) :=
   ∃ p, Header.Declared (draft types line).header.words p ∧
     d = types.declaration {draft types line with procedure := some p}
 
-/-- A physical header's line tokens yield the exact retained
+/-- A physical header's visibility-normalized tokens yield the exact retained
     declaration when read in the loader's nominal environment. -/
 def Owner (ctx : Context) (r : Row) (d : Declaration) :=
-  ∃ ws, Unicode.Sentence r.slice.toString.toList ws ∧ Parsed ctx.calls.nominals (File.located ctx.file r ws) d
+  ∃ ws, File.Words none r ws ∧ Parsed ctx.calls.nominals (File.located ctx.file r ws) d
 
 theorem Owner.location (h : Owner ctx r d) :
     d.header.number = r.number ∧ d.header.column = 1 ∧ d.header.file = ctx.file := by

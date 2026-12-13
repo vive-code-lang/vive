@@ -87,7 +87,7 @@ def width (bound : Nat) : String :=
   | _ => "u64"
 
 def table (group suffix : String) (values : List Nat) (bound : Nat) :=
-  #[s!"private table {group}_{suffix} {width bound}", "  " ++ String.intercalate " " (values.map toString), "end"]
+  #[s!"table {group}_{suffix} {width bound}", "  " ++ String.intercalate " " (values.map toString), "end"]
 
 def Image.render (t : Image) (group : String) :=
   table group "names" (t.words.toList.map UInt64.toNat) (2^(8 * min 8 t.longest) - 1) ++

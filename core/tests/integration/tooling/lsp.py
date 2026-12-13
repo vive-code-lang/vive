@@ -148,9 +148,9 @@ def session(work):
     open_file("rates", "places: word\nfn rate(x, base fee=2) => x +% base +% fee\n" + rate)
     ask(36, "signatureHelp", "rates", 2, rate.index("5"))
     qualified = "fn probe ..left:Pair ..right:Pair => score(.., right.y: 5)?"
-    frame = "  score(seed 2 3, right.y: 4, value: result, code: why)?"
+    frame = "  invoke score(seed 2 3, right.y: 4, value: result, code: why)?"
     bundle = "fn bundle ..a:Pair ..b:Pair => score(..a, ..b, y: 6, 5)?"
-    method = "  if try task.item.n(v, why)"
+    method = "  if try invoke Box_n(task.item, value: v, code: why)"
     open_file("groups", "places: word\nsignature Pair x y\n"
               "fn score(..left:Pair, ..right:Pair, fee=3) -> value ! code\n"
               "  if !left.x fail 9\n  return left.x +% right.y +% fee\n"

@@ -57,13 +57,16 @@ private theorem at_loc (doc : Document text rows stop) (split : rows = pre ++ r 
   change rows[r.number-1]? = some r
   rw [n,split]; simp
 
+def HeaderAt (text : String) (file : Option String) (rows : List Row) (line : Line) :=
+  ∃ r, rows[line.number - 1]? = some r ∧ Authored text r ∧ line = headerAt file r
+
 def Positions (text : String) (file : Option String) (rows : List Row) (d : Declaration) :=
-  At text file rows d.header ∧
+  HeaderAt text file rows d.header ∧
       ∃ end_ : Row, rows[end_.number - 1]? = some end_ ∧ written end_ = ["end"] ∧
         ∀ ln ∈ d.body.toList, At text file rows ln ∧ d.header.number < ln.number ∧ ln.number < end_.number
 
 private theorem positions_of (doc : Document text rows stop) (split : rows = pre ++ head :: (body ++ last :: more))
-    (opening : d.header = lineAt file head) (lines : d.body.toList = retained file body) (close : written last = ["end"]) :
+    (opening : d.header = headerAt file head) (lines : d.body.toList = retained file body) (close : written last = ["end"]) :
     Positions text file rows d := by
   have headerPos : rows = pre ++ head :: (body ++ last :: more) := split
   have markerPos : rows = (pre ++ head :: body) ++ last :: more := by simp [split]
@@ -72,7 +75,12 @@ private theorem positions_of (doc : Document text rows stop) (split : rows = pre
   have closing : rows[last.number - 1]? = some last := by
     rw [finish,Nat.add_sub_cancel,markerPos]
     rw [List.getElem?_append_right (Nat.le_refl _)]; simp
-  refine ⟨by rw [opening]; exact at_loc doc headerPos, last,closing,close,?_⟩
+  have pos : HeaderAt text file rows d.header := by
+    rw [opening]
+    refine ⟨head,?_,(doc.position headerPos).2,rfl⟩
+    change rows[head.number-1]? = some head
+    rw [start,split]; simp
+  refine ⟨pos,last,closing,close,?_⟩
   intro ln mem
   obtain ⟨x,m,_,rfl⟩ := (body_line lines).mp mem
   obtain ⟨before,after,eq⟩ := List.append_of_mem m

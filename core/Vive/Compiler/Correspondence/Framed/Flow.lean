@@ -51,7 +51,7 @@ private def form (head : Phrase) (body : List Flow) (after : Tail) : Core.Result
       unless next.val.text == "if" do throw "unexpected conditional alternative"
       return ⟨some [choice test], after.rest⟩
     | "while", test => after.insert (.loop site test body)
-    | "let", _ | "edit", _ | "using", _ => after.insert (.letFn head body)
+    | "edit", _ | "using", _ => after.insert (.letFn head body)
     | "match", subject => after.insert (.dispatch site subject (flattenArms body []))
     | "case", pattern =>
       unless pattern.getLast?.any (·.val.text == "=>") do throw "expected case arrow"
@@ -82,7 +82,7 @@ private def returning? (value : Phrase) : Option Flow := do
 /-- Keep the marker in the header because `=>` declares an anonymous result. -/
 private def valueFunction? (words : Phrase) : Option Flow := do
   let ts := words.tokens.toArray
-  let eq ← ts.findIdx? (fun t => t.text == "=" || t.text == ":=")
+  let eq ← ts.findIdx? (·.text == ":=")
   guard (Surface.Frame.Logical.Layout.Line.functionBody ts (eq+1))
   let marker ← Surface.Frame.Logical.bodyMarker? (ts.extract (eq+1) ts.size) true
   let split := eq+1+marker+1
@@ -91,7 +91,7 @@ private def valueFunction? (words : Phrase) : Option Flow := do
 private def statement (words : Phrase) : Flow :=
   match words with
   | a :: b :: rest =>
-    if ["let","using"].contains a.val.text || [":",":="].contains b.val.text then (valueFunction? words).getD (.atom words)
+    if a.val.text == "using" || [":",":="].contains b.val.text then (valueFunction? words).getD (.atom words)
     else if a.val.text == "on" && b.val.text == "fail" then recovery a.val.toSite rest else .atom words
   | _ => .atom words
 
@@ -143,7 +143,7 @@ private def retry (site : Site) (body : Read Unit) : Read Unit := do
 private def openInputs : Read Unit := do
   if let some l := (← read).source.body.logical then l.openings.forM namePlace
 
-def interpret (flow : List Flow) (outer := false) : Read Unit :=
+def interpret (flow : List Flow) : Read Unit :=
   match flow with
   | [] => pure ()
   | head :: rest => do
@@ -155,9 +155,9 @@ def interpret (flow : List Flow) (outer := false) : Read Unit :=
       let ctx ← defineLocal (header.drop key) (openInputs *> interpret body)
       return ← withReader (fun _ => ctx) do
         if owned then atom (header.take (key+1))
-        interpret rest outer
+        interpret rest
     | .atom [] => pure ()
-    | .atom words => atom words (outer && rest.isEmpty)
+    | .atom words => atom words
     | .label token =>
       modify fun s => {s with pastLabel := true}
       mark token.val.toSite (Surface.Frame.symbolText token.val)
@@ -194,7 +194,7 @@ def interpret (flow : List Flow) (outer := false) : Read Unit :=
     | .retry site body => retry site (interpret body)
     | .handler site body => handler site (scopedBody (interpret body))
     | .recover target => install target
-    interpret rest outer
+    interpret rest
 
 def readFlow (source : Frame.Source) : Core.Result (List Flow) := do
   let some rows := block source.body.tokens | throw "expected a retained framed block"
@@ -206,7 +206,7 @@ def meaning (source : Frame.Source) (origin : String) (flow : List Flow) : Core.
     | some (declaration, signature) => {source with declaration, signature, enclosing := none}
   let (ctx, state) := initial enclosing origin
   let site := source.body.tokens[0]!.toSite
-  let (_, out) ← ((openInputs *> interpret flow true *> endBody site).run ctx).run state
+  let (_, out) ← ((openInputs *> interpret flow *> endBody site).run ctx).run state
   if source.enclosing.isNone then return out.program
   let key := source.declaration.procedure.get!.name
   let some (_, worker) := out.workers.find? (·.1 == key) | throw s!"missing lexical closure '{key}'"

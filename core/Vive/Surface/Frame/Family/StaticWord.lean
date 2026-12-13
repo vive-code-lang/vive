@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CodeColumns.Cells
 import Vive.Surface.Frame.CodeNames.Mask
+import Vive.Surface.Frame.Conditions
 import Vive.Surface.Frame.Family.Directive
 import Vive.Surface.Frame.Family.Paths
 import Vive.Surface.Frame.Family.Declarations
@@ -142,12 +143,54 @@ decreasing_by
 def arguments (ts : Array Token) :=
   if ts.any (·.text == "maskof") then Logical.markedInputs ts else ts
 
+structure Constant where
+  number : Int
+  boolean : Bool
+
+def Constant.spelling (v : Constant) : String :=
+  if v.boolean then toString (v.number != 0) else toString v.number
+
+def expectedBool (path : String) (at_ : Site) : Except String α :=
+  failAt path at_ "S_SYNTAX" "Expected a bool condition. Compare an integer with zero using != 0 or == 0."
+
+def Constant.condition (v : Constant) (path : String) (at_ : Site) : Except String Bool :=
+  if v.boolean then pure (v.number != 0) else expectedBool path at_
+
+/-- Check both arms without evaluating either. Numeric operations in an
+    unselected arm cannot refuse. Named operands supply mask conditions. -/
+def isBoolean : Expr → Except Site Bool
+  | .boolean .. => pure true
+  | .unary op x => do
+    let b ← isBoolean x
+    if op.text == "!" && !b then throw x.site
+    return op.text == "!"
+  | e@(.binary op x y) => do
+    let a ← isBoolean x
+    let b ← isBoolean y
+    if op.text == "&&" || op.text == "||" then
+      unless a do throw x.site
+      unless b do throw y.site
+    if op.text == ":" && !b then throw y.site
+    return predicateSyntax e || (op.text == "^" && a && b)
+  | .call t args => do
+    let types ← args.attach.mapM fun arg => isBoolean arg.val
+    if t.text == "if word" then
+      unless types[0]! do throw args[0]!.site
+      return types[1]! && types[2]!
+    return membership t.text
+  | _ => pure false
+termination_by e => sizeOf e
+decreasing_by
+  all_goals first | decreasing_tactic | have := Array.sizeOf_lt_of_mem arg.property; simp_wf; omega
+
 /-- Read the same expression grammar used for a logical procedure. -/
-def value (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token) (site : Site) : Except String Int := do
+def value (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token) (site : Site) : Except String Constant := do
   let eof := (tokens.back?.map Token.toSite).getD site
   let (e,_) ← Pass.finish (expression <* expect "<eof>")
     {path,tokens := (arguments tokens).push (eof.token "<eof>"), logicalFrame := true}
-  eval books path e
+  match isBoolean e with
+  | .ok b => return ⟨← eval books path e,b⟩
+  | .error at_ => expectedBool path at_
 
 def column (codes : Codes) (group : CodeGroup) (table : String) (index : Nat) : Except String String := do
   let some attrs := group.attributes | throw s!"missing column '{table}'"
@@ -167,7 +210,7 @@ def prepare (path : String) (ts : Array Token) (site : Site) : Except String (Ar
 /-- Resolve names with the same reader as a runtime expression.
     Qualified reads and selected family lengths use the enclosing vocabulary. -/
 def named (books : DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) :
-    Except String Int := do
+    Except String Constant := do
   let ts ← prepare path (selectOperands ts) site
   unless ts.any (·.text.contains ':') do return ← value books path ts site
   let codes ← Logical.CodeScope.atPath path (books.get.mapError fun msg => (site,msg))
@@ -181,7 +224,7 @@ def binder (path : String) (ts : Array Token) (i : Nat) :=
 def lineEnd (tokens : Array Token) (line i : Nat) :=
   (Logical.Rows.scan tokens line false i false (fun j => tokens[j]!.text != "<eof>")).1
 
-def atLine (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token) (site : Site) (start : Nat) : Except String (Int × Nat) := do
+def atLine (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token) (site : Site) (start : Nat) : Except String (Constant × Nat) := do
   let stop := lineEnd tokens site.line start
   return (← named books path (tokens.extract start stop) site,stop)
 
@@ -196,8 +239,8 @@ def nameOf? (ts : Array Token) : Option (Token × Nat) := do
 
 def computed (books : DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) :
     Except String String := do
-  let some (family,start) := nameOf? ts | return toString (← named books path ts site)
-  let n ← named books path (ts.extract start (ts.size-1)) site
+  let some (family,start) := nameOf? ts | return (← named books path ts site).spelling
+  let n := (← named books path (ts.extract start (ts.size-1)) site).number
   let codes ← Logical.CodeScope.atPath path (books.get.mapError fun msg => (site,msg))
   let some g := codes.group? family.text | failAt path family.toSite "S_SYNTAX" (Codes.unknownFamily family.text)
   let some spelling := g.spelling? (toString n)

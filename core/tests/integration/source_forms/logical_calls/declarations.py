@@ -420,7 +420,7 @@ fn caller(val n:word) -> a b c:word
 
         path = self.work / "invalid.vive"
         for text, diagnostic in [
-            ("resource Key serial:word\nfn caller()\n  let one two:Key = Key(1)\n  drop one,two\n",
+            ("resource Key serial:word\nfn caller()\n  one two:Key := Key(1)\n  drop one,two\n",
              "does not permit copying"),
             ("places: word\nfn caller(x)\n  left right:word := x, unused\n", "one initializer"),
         ]:
@@ -473,7 +473,7 @@ fn ring(x:word) -> result:Packet<word> = Packet(x, x +% 1)
 fn caller(x:word) -> a b c:word
   let left:Header = lane(x)?
   let right:RingPacket<word> = ring(x)?
-  return left.unwrap()?, right.first, right.second
+  return unwrap(&left)?, right.first, right.second
 """, [WORD])
         assert observe(fn, 19) == (20, 19, 20)
         self.check_framed()
@@ -608,7 +608,7 @@ fn caller(x:word) -> a b c:word
     def test_private_calls(self):
         (self.work / "provider.vive").write_text("""places: word
 fn pair(x) -> a b => x, x
-extern c field x -> value = test_field
+extern c fn field x -> value = test_field
 fn update(edit x)
   x +%= 1
 fn clear(x) -> y => x

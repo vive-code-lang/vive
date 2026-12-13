@@ -31,7 +31,8 @@ def FrameSource.localScope (s : FrameSource) : FrameInterface :=
     ds.foldl (fun layouts d =>
       let (hidden,_,words) := recordModifiers d.header.words
       if hidden || words.head? == some "resource" then layouts.declare d else layouts) shapes) s.scope.shapes
-  let codes := if s.privateCases.direct.isEmpty && s.privateCases.staticTables.isEmpty then s.scope.codes else s.privateCases.includeDirect s.scope.codes
+  let codes := if s.privateCases.direct.isEmpty && s.privateCases.staticTables.isEmpty then s.scope.codes
+    else s.privateCases.includeDirect s.scope.codes
   {s.scope with shapes,codes}
 
 end Vive.Source

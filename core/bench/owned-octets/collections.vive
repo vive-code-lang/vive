@@ -39,7 +39,7 @@ insert:
   bytes.load raw keys i else held
   u8.from_word key raw else held
   set value i
-  call map_insert<u8,word> map key value inserted else held
+  call map_insert_if_absent<u8,word> map key value inserted else held
   u8.from_word key raw else held
   set value i
   call btree_try_insert<u8,word> tree key value -> new duplicate

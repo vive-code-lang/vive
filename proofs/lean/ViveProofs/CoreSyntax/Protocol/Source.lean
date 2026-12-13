@@ -22,7 +22,7 @@ structure Original (text : String) (number : Nat) (libs : List Library) (g : Cap
   procedure : Procedure
   lead : List String
   clauses : Segments
-  tokens : Unicode.Sentence row.slice.toString.toList (lead ++ clauses.words)
+  tokens : Unicode.Sentence row.slice.toString.toList (Vive.Source.sourceHeader (lead ++ clauses.words))
   preamble : Preamble lead procedure
   delimiters : clauses.canonical
   frame : clauses.Forms procedure.frame
@@ -35,7 +35,10 @@ private theorem physical {n : Nat} (read : File.Document text rows stop)
   obtain ⟨⟨r,index,at_,eq⟩,_⟩ := site.positions read
   obtain ⟨pre,c,words,head,valid,frm⟩ := source_clauses parsed
   refine ⟨⟨r,by rw [←read.all] at index; simpa [number] using index,at_,p,pre,c,?_,head,valid,frm,(clauses_iff frm).mp auth⟩⟩
+  rw [eq] at parsed
   rw [←words,eq]
+  change Unicode.Sentence _ (Vive.Source.sourceHeader (Vive.Source.visibleHeader (File.written r)))
+  rw [parsed.spelled]
   exact (at_.words _).mp at_.written
 
 theorem moduleAt (input : Textual files path text) (read : files.moduleAt path text = .ok unit)

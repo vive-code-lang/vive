@@ -28,7 +28,7 @@ fn set_len<K>(&set) -> n = set.cells.len
 fn set_is_empty<K>(&set) -> empty
   empty = set.cells.len == 0
 
-fn set_capacity_ref<K>(&set) -> count
+fn set_capacity<K>(&set) -> count
   count = set.cells.capacity
 
 arithmetic wrapping
@@ -218,7 +218,7 @@ fn set_try_insert<K> edit set take key ! key
     if try set_find(.., item: key) fail
     invoke set_insert_at .. key ?
 
-fn set_insert<K> edit set take item -> inserted ! item
+fn set_insert_if_absent<K> edit set take item -> inserted ! item
   with edit set as ..
     let hash
     value.hash hash item

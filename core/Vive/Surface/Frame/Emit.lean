@@ -246,7 +246,6 @@ def State.procedureBody (s : State) (declaration : Source.Declaration) : Source.
     labelPlaces := s.labelPlaces
     labelCleanup? := if s.labelCleanup.isEmpty then none else some s.labelCleanup
     wordArithmetic := s.logical.map (·.arithmetic)
-    missingCalls? := if s.missingCalls.isEmpty then none else some s.missingCalls.toList
-    memberLookups? := if s.memberLookups.isEmpty then none else some s.memberLookups.toList}
+    missingCalls? := if s.missingCalls.isEmpty then none else some s.missingCalls.toList}
 
 end Vive.Surface.Frame

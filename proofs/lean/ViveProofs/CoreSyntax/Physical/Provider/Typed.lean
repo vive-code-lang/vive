@@ -12,7 +12,7 @@ open Vive.Frontend (Inputs Vocabulary procedure locatedLine decorate rawSignatur
 open Vive.Frontend.Inputs (classify worker)
 open Header (bind_iff)
 
-def Head (ws : List String) := ∃ args, ws = "foreign" :: args ∨ ws = "private" :: "foreign" :: args
+def Head (ws : List String) := ∃ args, ws = "extern" :: args ∨ ws = "private" :: "extern" :: args
 
 def pending (path : String) (d : Declaration) (b : ForeignBinding) : RawProc :=
   {header := locatedLine path d.header,name := b.procedure.name,sig := [],frame := some b.procedure.frame,

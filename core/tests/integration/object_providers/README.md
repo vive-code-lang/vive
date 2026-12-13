@@ -30,10 +30,10 @@ The [runner](check.py) compiles the worker once as C11 and links it to both C11 
 ```vive
 record Window repr C align 32 bias:i16 coefficients:array<i32,2> derive copy forget
 
-extern c make(seed:i16) -> output:Window = make_window
-extern c noescape scan(p:ref<Window>, data:slice<i16>, index:u8) -> sample:i32 = scan_window
-extern c noescape adjust(edit p:Window, edit tick:word, accept:word) -> sample:word = adjust_window
-extern c noescape publish(edit rows:mutview<Window>, accept:word) -> count:word = publish_windows
+extern c fn make(seed:i16) -> output:Window = make_window
+extern c noescape fn scan(p:ref<Window>, data:slice<i16>, index:u8) -> sample:i32 = scan_window
+extern c noescape fn adjust(edit p:Window, edit tick:word, accept:word) -> sample:word = adjust_window
+extern c noescape fn publish(edit rows:mutview<Window>, accept:word) -> count:word = publish_windows
 ```
 
 | Vive argument | What C receives |
