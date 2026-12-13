@@ -7,288 +7,192 @@ places text pattern:&Utf8String view:Utf8Str@text needle:Utf8Str@pattern
 
 arithmetic wrapping
 
+signature Pair text view pattern needle
+
 # Index into a view in search order. Reverse search uses the same factorization
 # and matcher over the reversed byte sequence, without allocating a reversal.
 fn search_byte text view val size reverse index -> value
-  at := (size - 1) - index
-  select.nz at reverse at index
-  value = utf8_str_byte(.., at)?
+  at := if reverse == 0 then index else size - 1 - index
+  return utf8_str_byte(text, view, at)?
 
 # Compute a maximal suffix in one lexical order. The larger of the two
 # suffix starts gives a critical factorization of the literal.
 fn maximal_suffix text view val n reverse greater -> cut period
-  let left offset p right:word
-  left, right, offset, p = 0, 1, 0, 1
-  next:
-  at := right + offset
-  guard at < n else done
-  a := search_byte(.., n, reverse, at)?
-  at = left + offset
-  b := search_byte(.., n, reverse, at)?
-  step := offset + 1
-  if a != b
-    if a < b
-      guard greater == 0 -> discard, replace
-    guard greater != 0 else replace
-    discard:
-    right += step
-    offset = 0
-    p = right - left
-    goto release
-    replace:
-    left = right
-    right++
-    offset, p = 0, 1
-    goto release
-  if step == p
-    right += step
-    offset = 0
-    goto release
-  offset = step
-  release:
-  drop b, a
-  goto next
-  done:
+  left, right, offset, p := 0, 1, 0, 1
+  while right + offset < n
+    a := search_byte(text, view, n, reverse, right + offset)?
+    b := search_byte(text, view, n, reverse, left + offset)?
+    step := offset + 1
+    if a == b
+      if step == p
+        right += step
+        offset = 0
+      else
+        offset = step
+    else
+      if (a < b) == (greater == 0)
+        right += step
+        p = right - left
+      else
+        left = right
+        right++
+        p = 1
+      offset = 0
   return left, p
 
-# A short period lets the scan remember an already matched prefix when it
-# shifts. For a long period, the two sides determine a safe lower bound.
+# After a short period shift remember the matched prefix. Otherwise the
+# larger side of the factorization sets the lower bound on the shift.
 fn search_factor pattern needle val n reverse -> cut shift memory
-  let a ap b bp
-  a, ap = maximal_suffix(pattern, needle, .., 0)?
-  b, bp = maximal_suffix(pattern, needle, .., 1)?
-  split := max(b, a)
-  select.lt period b a ap bp
-  tail := n - split
-  guard period <= tail else long
-  i := 0
-  while i < split
-    j := period + i
-    left := search_byte(pattern, needle, n, reverse, i)?
-    right := search_byte(pattern, needle, n, reverse, j)?
-    guard left == right else long
-    drop left, right
-    i++
-  cut, shift = split, period
-  memory = n - period
-  return
-  long:
-  cut = split
-  shift = max(split, tail)
-  shift++
-  memory = 0
+  a, ap := maximal_suffix(pattern, needle, n, reverse, 0)?
+  b, bp := maximal_suffix(pattern, needle, n, reverse, 1)?
+  split := max(a, b)
+  period := if b < a then ap else bp
+  if period <= n - split
+    i := 0
+    while i < split
+      left := search_byte(pattern, needle, n, reverse, i)?
+      right := search_byte(pattern, needle, n, reverse, period + i)?
+      if left != right break
+      i++
+    if i == split return split, period, n - period
+  return split, max(split, n - split) + 1, 0
 
-# The 64-bit filter may have collisions. A clear bit proves the byte is
-# absent from the entire needle, so the next possible start is one needle away.
+# Collisions are harmless. A clear bit rules out the entire needle.
 fn search_byte_set pattern needle val n -> bits
-  let i set_bits:word
-  i = set_bits = 0
-  while i < n
+  seen := 0
+  for i in ..n
     value := utf8_str_byte(pattern, needle, i)?
-    value &= 63
-    set_bits |= 1 << value
-    drop(value)
-    i++
-  bits = set_bits
+    seen |= 1 << (value & 63)
+  return seen
 
 # A match must contain the first pattern byte and every other pattern byte
 # at its own offset. If the first byte is already at the edge, try a different
 # one from the far side. Its first occurrence bounds the earliest possible
 # start without assuming anything about byte frequencies.
-fn first_possible text view pattern needle val size n reverse -> pos
+fn first_possible ..Pair val size n reverse -> pos
   first := search_byte(pattern, needle, n, reverse, 0)?
   at := utf8_str_find_byte(.., first, reverse)?
-  rank := size - 1 - at
-  select.nz rank reverse rank at
+  rank := if reverse == 0 then at else size - 1 - at
   if rank != 0 return rank
-  drop(at)
   index := n - 1
-  distinct:
-  guard index != 0 else edge
-  other := search_byte(pattern, needle, n, ..)?
-  if other == first
-    drop(other)
+  while index != 0
+    other := search_byte(pattern, needle, n, reverse, index)?
+    if other != first
+      hit := utf8_str_find_byte(text, view, other, reverse)?
+      rank = if reverse == 0 then hit else size - 1 - hit
+      if rank > index return rank - index
+      break
     index--
-    goto distinct
-  at = utf8_str_find_byte(.., other, reverse)?
-  rank = size - 1 - at
-  select.nz rank reverse rank at
-  guard index <= rank else edge
-  return rank - index
-  edge:
-  pos = 0
+  return 0
 
-fn critical_pair_start text view pattern needle val size n reverse cut lower -> pos
-  i := n - 2
-  i = min(cut, i)
-  next := i + 1
-  a := search_byte(pattern, needle, n, reverse, i)?
-  b := search_byte(pattern, needle, n, reverse, next)?
-  select.nz left reverse b a
-  select.nz right reverse a b
-  hit := utf8_str_find_pair(.., left, right, reverse)?
-  rank := size - 2 - hit
-  select.nz rank reverse rank hit
-  if i <= rank
-    rank -= i
-    pos = max(lower, rank)
-    return
-  pos = lower
+fn critical_pair_start ..Pair val size n reverse cut lower -> pos
+  i := min(cut, n - 2)
+  pair := if reverse == 0 then i else n - 2 - i
+  first := utf8_str_byte(pattern, needle, pair)?
+  second := utf8_str_byte(pattern, needle, pair + 1)?
+  hit := utf8_str_find_pair(text, view, first, second, reverse)?
+  rank := if reverse == 0 then hit else size - 2 - hit
+  if rank < i return lower
+  return max(lower, rank - i)
 
-fn literal_search text view pattern needle val reverse -> result
-  let cut shift saved, trial:Utf8Str@text
-  size := utf8_str_len(..)?
+fn literal_search ..Pair val reverse -> result
+  size := utf8_str_len(text, view)?
   n := utf8_str_len(pattern, needle)?
   guard n <= size
-  if n == 0
-    select.nz result reverse size 0
-    return
-  let a:word
+  if n == 0 return if reverse == 0 then 0 else size
   if n == 1
-    a = utf8_str_byte(pattern, needle, 0)?
-    return utf8_str_find_byte(.., a, reverse)?
-  let b:word
+    return utf8_str_find_byte(text, view, utf8_str_byte(pattern, needle, 0)?, reverse)?
   if n == 2
-    a = utf8_str_byte(pattern, needle, 0)?
-    b = utf8_str_byte(pattern, needle, 1)?
-    return utf8_str_find_pair(.., a, b, reverse)?
+    a := utf8_str_byte(pattern, needle, 0)?
+    b := utf8_str_byte(pattern, needle, 1)?
+    return utf8_str_find_pair(text, view, a, b, reverse)?
+
   last := size - n
-  let equal:word
   if reverse == 0
-    equal = utf8_str_starts_with(..)?
-    goto edge_result
-  equal = utf8_str_ends_with(..)?
-  edge_result:
-  if equal == 1
-    select.nz result reverse last 0
-    return
-  drop(equal)
+    if utf8_str_starts_with(..)? == 1 return 0
+  else
+    if utf8_str_ends_with(..)? == 1 return last
   pos := first_possible(..)?
   guard pos <= last
-  guard pos != 0 else next_candidate
-  start := last - pos
-  select.nz start reverse start pos
-  stop := start + n
-  invoke utf8_str_get .. start stop trial else next_candidate
-  if try invoke utf8_str_starts_with(text, trial, ..)
-    drop(trial)
-    guard equal == 1 else next_candidate
-    return start
-  drop(trial)
-  fail
-  next_candidate:
-  pos++
-  guard pos <= last
-  cut, shift, saved = search_factor(..)?
-  step := pos
-  drop(pos)
-  pos = critical_pair_start(.., step)?
+  if pos != 0
+    start := if reverse == 0 then pos else last - pos
+    let trial:Utf8Str@text
+    if try invoke utf8_str_get(text, view, start, start + n, trial)
+      using trial
+      if utf8_str_starts_with(text, trial, pattern, needle)? == 1 return start
+
+  guard pos < last
+  cut, shift, saved := search_factor(..)?
+  pos = critical_pair_start(.., pos + 1)?
   bits := search_byte_set(..)?
-  tail := n - 1
   memory := 0
-  candidate:
-  guard pos <= last
-  at := pos + tail
-  a = search_byte(.., at)?
-  a &= 63
-  bit := bits & 1 << a
-  drop(a)
-  if bit == 0
-    pos += n
-    memory = 0
-    goto candidate
-  i := max(cut, memory)
-  right:
-  guard i < n else check_left
-  at = pos + i
-  a = search_byte(.., at)?
-  b = search_byte(pattern, needle, n, reverse, i)?
-  if a == b
-    drop a, b
-    i++
-    goto right
-  drop a, b
-  pos += i - cut + 1
-  memory = 0
-  goto candidate
-  check_left:
-  i = cut
-  left:
-  guard memory < i else found
-  i--
-  at = pos + i
-  a = search_byte(.., at)?
-  b = search_byte(pattern, needle, n, reverse, i)?
-  if a == b
-    drop a, b
-    goto left
-  drop a, b
-  pos += shift
-  memory = saved
-  goto candidate
-  found:
-  at = last - pos
-  select.nz result reverse at pos
+  while pos <= last
+    byte := search_byte(text, view, size, reverse, pos + n - 1)?
+    if bits & (1 << (byte & 63)) == 0
+      pos += n
+      memory = 0
+      continue
+
+    # Compare the right side first. Only a complete right side permits
+    # a period shift and reuse of the matching prefix.
+    i := max(cut, memory)
+    while i < n
+      a := search_byte(text, view, size, reverse, pos + i)?
+      b := search_byte(pattern, needle, n, reverse, i)?
+      if a != b break
+      i++
+    if i < n
+      pos += i - cut + 1
+      memory = 0
+      continue
+    i = cut
+    while i > memory
+      a := search_byte(text, view, size, reverse, pos + i - 1)?
+      b := search_byte(pattern, needle, n, reverse, i - 1)?
+      if a != b break
+      i--
+    if i <= memory return if reverse == 0 then pos else last - pos
+    pos += shift
+    memory = saved
+  fail
 
 namespace utf8_str
   # Test the two edge alignments of a short literal using one checked word.
   # Eight-byte literals occupy the whole word and test only the nearer edge.
 
   pub fn short_edge text view val width key reverse -> index
-    guard 0 < width
-    size := len(..)?
-    guard width <= size
-    extra := word(width < size)
-    select.eq extra width 8 0 extra
+    size := len(text, view)?
+    guard 0 < width, width <= size
+    extra := word(width < 8 && width < size)
     count := width + extra
-    start := size - count
-    select.nz start reverse start 0
-    sample := read_short_word(.., start, count)?
+    start := if reverse == 0 then 0 else size - count
+    sample := read_short_word(text, view, start, count)?
     left := sample >> (extra << 3)
-    shift := 8 - width << 3
-    right := sample & (word.max >> shift)
-    select.nz near reverse right left
-    let offset:word
-    if near == key
-      select.nz offset reverse extra 0
-      goto found
-    guard extra != 0
-    select.nz other reverse left right
-    guard other == key
-    select.nz offset reverse 0 extra
-    found:
-    return start + offset
+    right := sample & (word.max >> ((8 - width) << 3))
+    if reverse == 0
+      if left == key return start
+      guard extra != 0, right == key
+      return start + 1
+    if right == key return start + extra
+    guard extra != 0, left == key
+    return start
 
-signature str_signature text view pattern needle -> at
+static for op reverse in [find 0, rfind 1]
+  pub fn utf8_str_{op} ..Pair -> at
+    return literal_search(.., reverse)?
 
-namespace
-  arithmetic checked
-  static for (kind, value) in [(find, 0), (rfind, 1)]
-    pub fn utf8_str_{kind}: str_signature
-      at = literal_search(.., value)?
-
-  pub fn utf8_str_contains text view pattern needle -> found
-    invoke utf8_str_find .. else absent
-    return 1
-    absent:
-    found = 0
-
-  fn split_literal_once text view pattern needle val reverse -> left right:Utf8Str@text
-    at := literal_search(..)?
-    n := utf8_str_len(pattern, needle)?
-    size := utf8_str_len(..)?
-    after := at +% n
-    invoke utf8_str_get .. 0 at left ?
-    if try invoke utf8_str_get(.., after, size, right) return
-    drop(left)
-    fail
+pub fn utf8_str_contains ..Pair -> found
+  match try utf8_str_find(..)
+    ok(_) => return 1
+    err => return 0
 
 pub static table Utf8Splits
   split 0, rsplit 1
 
-signature str_signatures text view pattern needle -> left right:Utf8Str@text
-namespace
-  arithmetic checked
-  static for kind backward in Utf8Splits
-    pub fn utf8_str_{kind}_once: str_signatures
-      invoke split_literal_once text view pattern needle backward left right?
+static for kind reverse in Utf8Splits
+  pub fn utf8_str_{kind}_once ..Pair -> left right:Utf8Str@text
+    at := literal_search(.., reverse)?
+    size := utf8_str_len(text, view)?
+    after := at + utf8_str_len(pattern, needle)?
+    using on fail left = utf8_str_get(text, view, 0, at)?
+    right = utf8_str_get(text, view, after, size)?
