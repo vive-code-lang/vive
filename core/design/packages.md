@@ -397,7 +397,11 @@ new = { package = "packets", version = "2", path = "../packets-v2" }
 ```
 
 `import old.packet as a` and `import new.packet as b` select different
-declarations. A re-export keeps the identity of the selected declaration.
+declarations. If both keys later resolve to the same version and path,
+both imports still work and refer to the same declarations. The
+[scope proof](../../proofs/lean/ViveProofs/Effects/Package/Scope.lean)
+traces each visible dependency to a manifest selection.
+A re-export keeps the identity of the selected declaration.
 Only direct dependencies are available by name. Re-exporting a nominal
 type also preserves its public inherent methods. If `Box` becomes `Cell`
 in a client, `row.read()` still selects the provider’s `Box_read` even

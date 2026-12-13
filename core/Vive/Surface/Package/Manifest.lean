@@ -36,17 +36,20 @@ def Inputs.symbol (i : Inputs) (path name : String) : String :=
     if i.identity == "std@1" then memberName i.identity ((file.dropRight 5).replace "/" ".") name
     else physicalName [i.identity,"",file,name]
 
-def importedScope (external : List Json) (dependencies : List (String × String)) : Result Scope := do
-  let aliases := Std.HashMap.ofList (dependencies.map Prod.swap)
-  let mut scope : Scope := {}
-  for value in external do
-    let m ← Interface.fromApi value
-    scope := {scope with modules := scope.modules.insert m.origin m}
-    if let some alias := aliases[m.package]? then
-      scope := {scope with names := scope.names.insert (m.under alias) m.origin}
-    else if let some name := aliases[m.origin]? then
-      scope := {scope with names := scope.names.insert name m.origin}
-  return scope
+def dependencyAliases (dependencies : List (String × String)) : Std.HashMap String (List String) :=
+  dependencies.foldl (init := {}) fun names (alias,key) =>
+    names.insert key (alias :: names.getD key [])
+
+/-- Direct dependencies name a package or one selected SDK module.
+    Several names can refer to the same provider. -/
+def Scope.importModule (s : Scope) (aliases : Std.HashMap String (List String)) (m : Interface) : Scope :=
+  let labels := (aliases.getD m.package []).map m.under ++ aliases.getD m.origin []
+  {modules := s.modules.insert m.origin m, names := labels.foldl (·.insert · m.origin) s.names}
+
+def importedScope (external : List Json) (dependencies : List (String × String)) : Result Scope :=
+  let aliases := dependencyAliases dependencies
+  external.foldlM (init := {}) fun s value => do
+    return s.importModule aliases (← Interface.fromApi value)
 
 def inputFiles (root : FilePath) (identity : String) (ordinary : List String)
     (specs : List ModuleSpec) (external : List Json) (dependencies : List (String × String)) : IO Inputs := do

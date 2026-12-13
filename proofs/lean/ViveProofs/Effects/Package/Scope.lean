@@ -1,217 +1,126 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Effects.Package.Names
+import Vive.Surface.Package.Manifest
 
-/-! A scope relates import spellings to module origins. Insertion
-    retains all prior origin keys, records the new module, and may
-    shadow a short spelling with a local one. -/
+/-! An image may carry a transitive dependency. A source import can name
+    it only through an explicit manifest key or a selected SDK module. -/
 namespace ViveProofs.Effects.Package
 open Vive.Surface.Package
 open Std (HashMap)
 
-def Known (s : Scope) (m : Interface) := s.modules[m.origin]? = some m
+private theorem alias_step (deps : List (String × String)) (prior : HashMap String (List String))
+    (name key : String) :
+    name ∈ (deps.foldl (fun tab (label,id) => tab.insert id (label :: tab.getD id [])) prior).getD key [] ↔
+      (name,key) ∈ deps ∨ name ∈ prior.getD key [] := by
+  induction deps generalizing prior with
+  | nil => simp
+  | cons item rest ih =>
+    obtain ⟨label,id⟩ := item
+    rw [List.foldl_cons,ih,HashMap.getD_insert]
+    by_cases eq : id = key
+    · subst id
+      simp [or_assoc,or_left_comm,or_comm]
+    · simp [eq,Ne.symm eq]
 
-def Covered (ms : HashMap String Interface) (names : HashMap String (List String)) :=
-  ∀ n, ∀ k ∈ names.getD n [], k ∈ ms
+theorem aliases_exact (deps : List (String × String)) (name key : String) :
+    name ∈ (dependencyAliases deps).getD key [] ↔ (name,key) ∈ deps := by
+  simp [dependencyAliases,alias_step]
 
-structure Coherent (s : Scope) : Prop where
-  origin : ∀ (k : String) (m : Interface), s.modules[k]? = some m → k = m.origin
-  names : Covered s.modules s.names
+private theorem installed (labels : List String) (prior : HashMap String String)
+    (name origin : String) :
+    (labels.foldl (fun tab n => tab.insert n origin) prior)[name]? =
+      if name ∈ labels then some origin else prior[name]? := by
+  induction labels generalizing prior with
+  | nil => simp
+  | cons n ns ih =>
+    rw [List.foldl_cons,ih,HashMap.getElem?_insert]
+    by_cases mem : name ∈ ns
+    · simp [mem]
+    · by_cases same : n = name
+      · simp [same,mem]
+      · simp [same,Ne.symm same,mem]
 
-theorem Coherent.empty : Coherent {} := ⟨by simp,by simp [Covered]⟩
+def Direct (deps : List (String × String)) (m : Interface) (name : String) : Prop :=
+  (name,m.origin) ∈ deps ∨ ∃ alias, (alias,m.package) ∈ deps ∧ m.under alias = name
 
-private theorem Covered.put (h : Covered ms entries) (key : String) (vs : List String) (fresh : ∀ k ∈ vs, k ∈ ms) :
-    Covered ms (entries.insert key vs) := by
-  intro n k mem
-  rw [HashMap.getD_insert] at mem
-  split at mem
-  · exact fresh _ mem
-  · exact h _ _ mem
+theorem import_selected (s : Scope) (deps : List (String × String)) (m : Interface) :
+    (s.importModule (dependencyAliases deps) m).names[name]? = some key ↔
+      (Direct deps m name ∧ m.origin = key) ∨ (¬Direct deps m name ∧ s.names[name]? = some key) := by
+  unfold Scope.importModule
+  rw [installed]
+  have direct : name ∈ ((dependencyAliases deps).getD m.package []).map m.under ++
+      (dependencyAliases deps).getD m.origin [] ↔ Direct deps m name := by
+    simp only [List.mem_append,List.mem_map,aliases_exact,Direct,or_comm]
+  split <;> rename_i yes
+  · simp [direct.mp yes]
+  · simp [mt direct.mpr yes]
 
-/-- The origin index lets a fresh provider skip the duplicate scan
-    without changing the list or its order. -/
-theorem Coherent.choices (h : Coherent s) (name origin : String) (qualified : Bool) :
-    s.dependencyChoices name origin qualified =
-      let choices := s.names.getD name []
-      let prior := (choices.head?.bind (s.modules[·]?)).any (·.qualifiedName == name)
-      if prior == qualified then choices.insert origin
-      else if qualified then [origin] else choices := by
-  unfold Scope.dependencyChoices
-  cases keys : s.names.getD name [] with
-  | nil => cases qualified <;> rfl
-  | cons first rest =>
-    by_cases present : s.modules.contains origin = true
-    · simp [present]
-    have fresh : origin ∉ first :: rest := by
-      intro mem
-      apply present
-      exact HashMap.mem_iff_contains.mp (h.names name origin (keys.symm ▸ mem))
-    simp [present,List.insert,fresh]
+private def step (deps : List (String × String)) (s : Scope) (j : Lean.Json) : Result Scope := do
+  return s.importModule (dependencyAliases deps) (← Interface.fromApi j)
 
-theorem Coherent.add (h : Coherent s) (m : Interface) (local_ : Bool) : Coherent (s.add m local_) := by
-  let ms := s.modules.insert m.origin m
-  let full := s.qualify m local_
-  have present : m.origin ∈ ms := by simp [ms]
-  have old : Covered ms s.names := by
-    intro n k mem
-    simp [ms,h.names n k mem]
-  have covered (name : String) (kind : Bool) :
-      ∀ k ∈ (if local_ then [m.origin] else s.dependencyChoices name m.origin kind), k ∈ ms := by
-    rw [h.choices]
-    dsimp only
-    split
-    · simp [present]
-    split
-    · unfold List.insert
-      split
-      · exact old name
-      · exact List.forall_mem_cons.mpr ⟨present,old name⟩
-    split
-    · simp [present]
-    · exact old name
-  have new_ : Covered ms full := by
-    unfold full Scope.qualify
-    dsimp only
-    split
-    · exact old
-    · exact old.put _ _ (covered _ _)
-  constructor
-  · intro k mod hit
-    change ms[k]? = some mod at hit
-    simp only [ms,HashMap.getElem?_insert] at hit
-    split at hit
-    · rename_i eq
-      cases Option.some.inj hit
-      exact (beq_iff_eq.mp eq).symm
-    · exact h.origin _ _ hit
-  exact new_.put _ _ (covered _ _)
+private theorem provenance (external : List Lean.Json) (prior : Scope)
+    (run : external.foldlM (step deps) prior = .ok s) (hit : s.names[name]? = some key) :
+    (∃ j ∈ external, ∃ m, Interface.fromApi j = .ok m ∧ m.origin = key ∧ Direct deps m name) ∨
+    prior.names[name]? = some key := by
+  induction external generalizing prior with
+  | nil => cases run; exact .inr hit
+  | cons j js ih =>
+    rw [List.foldlM_cons] at run
+    cases decoded : Interface.fromApi j with
+    | error e => simp [step,decoded,bind,Except.bind] at run
+    | ok m =>
+      simp only [step,decoded,bind,Except.bind,pure,Except.pure] at run
+      rcases ih _ run with ⟨k,mem,rest⟩|installed
+      · exact .inl ⟨k,List.mem_cons_of_mem _ mem,rest⟩
+      rcases (import_selected prior deps m).mp installed with ⟨label,eq⟩|⟨_,old⟩
+      · exact .inl ⟨j,List.mem_cons_self,m,decoded,eq,label⟩
+      · exact .inr old
 
-theorem Coherent.group (h : Coherent scope) (ms : List Interface) (local_ : Bool) :
-    Coherent (ms.foldl (fun s m => s.add m local_) scope) := by
-  induction ms generalizing scope with
-  | nil => exact h
-  | cons m _ ih => exact ih (h.add m local_)
+theorem imported_only (run : importedScope external deps = .ok s) (hit : s.names[name]? = some key) :
+    ∃ j ∈ external, ∃ m, Interface.fromApi j = .ok m ∧ m.origin = key ∧ Direct deps m name := by
+  rcases provenance external {} run hit with found|empty
+  · exact found
+  · simp at empty
 
-theorem known_add (s : Scope) (m : Interface) (local_ : Bool) : Known (s.add m local_) m := by
-  change (s.modules.insert m.origin m)[m.origin]? = some m
-  simp
+/-- A selected origin always indexes a module under its canonical key. -/
+def Registered (s : Scope) :=
+  ∀ (label key : String), s.names[label]? = some key →
+    ∃ m, s.modules[key]? = some m ∧ m.origin = key
 
-theorem Known.retain (know : Known s m) (other : m'.origin ≠ m.origin) : Known (s.add m' local_) m := by
-  change (s.modules.insert m'.origin m')[m.origin]? = some m
-  simpa [HashMap.getElem?_insert,other] using know
-
-theorem known_group (ms : List Interface) (distinct : (ms.map Interface.origin).Nodup) (here : m ∈ ms) :
-    Known (ms.foldl (fun s m => s.add m local_) scope) m := by
-  have keep (xs : List Interface) (no : m.origin ∉ xs.map Interface.origin) (s : Scope) (have_ : Known s m) :
-      Known (xs.foldl (fun s m => s.add m local_) s) m := by
-    induction xs generalizing s with
-    | nil => exact have_
-    | cons x xs ih =>
-      simp only [List.map_cons,List.mem_cons,not_or] at no
-      exact ih no.2 _ (have_.retain (Ne.symm no.1))
-  induction ms generalizing scope with
-  | nil => cases here
-  | cons head rest ih =>
-    obtain ⟨no,nd⟩ := List.nodup_cons.mp distinct
-    rcases List.mem_cons.mp here with rfl|tail
-    · exact keep _ no _ (known_add ..)
-    · exact ih nd tail
-
-def Locates (s : Scope) (name : String) (m : Interface) := s.names.getD name [] = [m.origin] ∧ Known s m
-
-theorem module_iff (ok : Coherent s) : s.module? n = .ok m ↔ Locates s n m := by
-  constructor
-  · intro run
-    unfold Scope.module? at run
-    split at run <;> try contradiction
-    rename_i key found
-    have has := ok.names n key (by rw [found]; simp)
-    have hit : s.modules[key]? = some m := by
-      rw [HashMap.getElem?_eq_some_getElem (h' := has)]
-      have eq := Except.ok.inj run
-      rw [HashMap.getElem!_eq_getD_default,HashMap.getD_eq_getD_getElem?,HashMap.getElem?_eq_some_getElem (h' := has)] at eq
-      exact congrArg some eq
-    cases ok.origin _ _ hit
-    exact ⟨found,hit⟩
-  · rintro ⟨found,hit⟩
-    simp [Scope.module?,found,HashMap.getElem!_eq_getD_default,HashMap.getD_eq_getD_getElem?,show s.modules[m.origin]? = some m from hit]
-    rfl
-
-private theorem longer (m : Interface) : m.qualifiedName ≠ m.name := by
-  intro eq
-  have size := congrArg String.length eq
-  simp [Interface.qualifiedName,show ".".length = 1 from rfl] at size
-
-private def Fresh (s : Scope) (name : String) :=
-  ∀ (k : String) (m : Interface), s.modules[k]? = some m → m.qualifiedName ≠ name
-
-private theorem Fresh.add (free : Fresh s name) (other : u.qualifiedName ≠ name) :
-    Fresh (s.add u false) name := by
-  intro k m hit
-  change (s.modules.insert u.origin u)[k]? = some m at hit
+theorem Registered.add (prior : Registered s) (m : Interface) (localModule : Bool) :
+    Registered (s.add m localModule) := by
+  intro label key hit
+  by_cases own : m.origin = key
+  · exact ⟨m,by simp [Scope.add,own],own⟩
+  let alias := if localModule then m.name else m.qualifiedName
+  change (s.names.insert alias m.origin)[label]? = some key at hit
   rw [HashMap.getElem?_insert] at hit
   split at hit
-  · cases Option.some.inj hit; exact other
-  · exact free k m hit
+  · exact False.elim (own (Option.some.inj hit))
+  obtain ⟨old,found,origin⟩ := prior label key hit
+  exact ⟨old,by simp [Scope.add,HashMap.getElem?_insert,own,found],origin⟩
 
-private theorem Fresh.install (free : Fresh s m.qualifiedName) : Locates (s.add m false) m.qualifiedName m := by
-  have unseen (k : String) : s.modules[k]?.any (·.qualifiedName == m.qualifiedName) = false := by
-    cases hit : s.modules[k]? with
-    | none => simp
-    | some u => simp [free k u hit]
-  refine ⟨?_, known_add s m false⟩
-  cases keys : s.names.getD m.qualifiedName [] <;>
-    simp [Scope.add,Scope.qualify,HashMap.getD_insert,(longer m).symm,Scope.dependencyChoices,keys,unseen]
+theorem Registered.importModule (prior : Registered s) (deps) (m : Interface) :
+    Registered (s.importModule (dependencyAliases deps) m) := by
+  intro label key hit
+  by_cases own : m.origin = key
+  · exact ⟨m,by simp [Scope.importModule,own],own⟩
+  obtain ⟨_,hit⟩ := ((import_selected s deps m).mp hit).resolve_left (fun h => own h.2)
+  obtain ⟨old,found,origin⟩ := prior label key hit
+  exact ⟨old,by simp [Scope.importModule,HashMap.getElem?_insert,own,found],origin⟩
 
-theorem Locates.keep_dependency (hit : Locates s m.qualifiedName m)
-    (owner : u.origin ≠ m.origin) (path : u.qualifiedName ≠ m.qualifiedName) :
-    Locates (s.add u false) m.qualifiedName m := by
-  refine ⟨?_, hit.2.retain owner⟩
-  have known : s.modules[m.origin]? = some m := hit.2
-  by_cases same : u.name = m.qualifiedName <;>
-    simp [Scope.add,Scope.qualify,HashMap.getD_insert,same,path,Scope.dependencyChoices,hit.1,known]
+private theorem registered (external : List Lean.Json) (ok : Registered prior)
+    (run : external.foldlM (step deps) prior = .ok s) : Registered s := by
+  induction external generalizing prior with
+  | nil => cases run; exact ok
+  | cons j js ih =>
+    rw [List.foldlM_cons] at run
+    cases decoded : Interface.fromApi j with
+    | error e => simp [step,decoded,bind,Except.bind] at run
+    | ok m =>
+      simp only [step,decoded,bind,Except.bind,pure,Except.pure] at run
+      exact ih (ok.importModule deps m) run
 
-/-- A unique dependency qualifier remains available in any insertion
-    order, including when another supplier has that short name. -/
-theorem dependency_module (ms : List Interface) (here : m ∈ ms)
-    (origins : (ms.map Interface.origin).Nodup) (paths : (ms.map Interface.qualifiedName).Nodup) :
-    (ms.foldl (fun s u => s.add u false) ({} : Scope)).module? m.qualifiedName = .ok m := by
-  apply (module_iff (Coherent.empty.group ..)).mpr
-  have keep (xs : List Interface) (t : Scope) (known : Locates t m.qualifiedName m)
-      (owner : m.origin ∉ xs.map Interface.origin) (path : m.qualifiedName ∉ xs.map Interface.qualifiedName) :
-      Locates (xs.foldl (fun s u => s.add u false) t) m.qualifiedName m := by
-    induction xs generalizing t with
-    | nil => exact known
-    | cons u xs ih =>
-      simp only [List.map_cons,List.mem_cons,not_or] at owner path
-      exact ih _ (known.keep_dependency (Ne.symm owner.1) (Ne.symm path.1)) owner.2 path.2
-  have fresh : Fresh {} m.qualifiedName := by simp [Fresh]
-  generalize ({} : Scope) = s at fresh ⊢
-  induction ms generalizing s with
-  | nil => cases here
-  | cons u ms ih =>
-    obtain ⟨origin,origins⟩ := List.nodup_cons.mp origins
-    obtain ⟨path,paths⟩ := List.nodup_cons.mp paths
-    rcases List.mem_cons.mp here with rfl | tail
-    · exact keep ms _ fresh.install origin path
-    · exact ih tail origins paths _ (fresh.add (fun eq => path (List.mem_map.mpr ⟨_,tail,eq.symm⟩)))
-
-theorem Locates.collision (hit : Locates s m.qualifiedName m)
-    (distinct : u.origin ≠ m.origin) (same : u.qualifiedName = m.qualifiedName) :
-    ((s.add u false).module? m.qualifiedName).toOption = none := by
-  have different : u.name ≠ m.qualifiedName := same ▸ (longer u).symm
-  have known : s.modules[m.origin]? = some m := hit.2
-  have tie : (s.add u false).names.getD m.qualifiedName [] = [u.origin,m.origin] := by
-    simp [Scope.add,Scope.qualify,HashMap.getD_insert,different,same,Scope.dependencyChoices,hit.1,known,List.insert,distinct]
-  rw [Scope.module?,tie]
-  rfl
-
-abbrev key (m : Interface) (name : String) := memberName m.package m.name name
-
-theorem same (left : Known s m) (right : Known s r) (eq : key m name = key r next) : m = r ∧ name = next := by
-  obtain ⟨pkg,mod,n⟩ := member_name_iff.mp eq
-  have origin : m.origin = r.origin := by simp [Interface.origin,pkg,mod]
-  unfold Known at left right
-  rw [origin] at left
-  exact ⟨Option.some.inj (left.symm.trans right),n⟩
+theorem imported_registered (run : importedScope external deps = .ok s) : Registered s :=
+  registered external (by simp [Registered]) run
 
 end ViveProofs.Effects.Package
