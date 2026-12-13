@@ -1,4 +1,4 @@
-import std.btree (BTreeMap, BTreeProjection, BTreeKeys, btree_values_next)
+import std.btree (BTreeMap, BTreeProjection, BTreeKeys, BTreeValues, btree_values_next)
 
 pub proc wrong in tree:ref<BTreeMap<word,word>> keys:BTreeProjection<word,word,BTreeKeys>@tree ok = err =
   locals value:ref<word>
