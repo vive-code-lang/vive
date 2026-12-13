@@ -1682,6 +1682,14 @@ The final scalar lap computes other observed values. If the span exceeds the des
 the original writes stop at the first incomplete cell and keep the
 earlier cells. [Ordered transfer examples](../tests/integration/ordered_loops/transfers.vive)
 
+A [bare worker](../tests/integration/checked_optimizer/HostViews.lean)
+can receive a view descriptor by address. A bulk copy or fill into a
+view checks that its writable bytes cannot overwrite a descriptor
+used on later iterations. On overlap, the original loop sees any new
+pointer or shorter length on its next access. The
+[native cases](../tests/integration/checked_optimizer/host_driver.c)
+exercise both effects.
+
 When copying bytes into a view or appending them to a buffer, a checked
 cast can preserve the original load. For example, `u8(b)` covers every
 value read by `for b in src` over `bytes`. A chain of casts can use the

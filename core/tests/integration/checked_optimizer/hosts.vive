@@ -147,6 +147,10 @@ pub fn fill_cells(edit dst:mutbytes, source:bytes, count:word)
   for i in ..count
     dst.LE64[i] = bits
 
+pub fn copy_cells(edit dst:mutbytes, source:bytes, count:word)
+  for i in ..count
+    dst.LE64[i] = source.LE64[i]
+
 type Label = str
 type Items<T> = T[]
 type Price = word

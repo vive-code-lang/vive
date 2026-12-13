@@ -114,6 +114,22 @@ static void check_cell_stores(void) {
     pattern.data = (const uint8_t *)&dst;
     assert(bare_fill_cells(&self.view, pattern, 2));
     assert(self.view.data == bytes && memcmp(bytes + 8, &dst, 8) == 0);
+
+    // Replacing the source pointer changes the second cell of a copy.
+    union { vv_bytes view; uint8_t room[16]; } src;
+    const uint8_t zeros[16] = {0};
+    vv_bytes replacement = {zeros, sizeof zeros};
+    src.view = (vv_bytes){(const uint8_t *)&replacement, sizeof replacement};
+    dst = (vv_mutbytes){src.room, sizeof src.room};
+    assert(bare_copy_cells(&dst, &src.view, 2));
+    assert(src.view.data == zeros && src.view.len == 0);
+
+    // The first store shrinks the destination. The second must refuse.
+    union { vv_mutbytes view; uint8_t room[24]; } short_view;
+    memset(short_view.room, 0x42, sizeof short_view.room);
+    short_view.view = (vv_mutbytes){short_view.room + offsetof(vv_mutbytes, len), 16};
+    assert(!bare_fill_cells(&short_view.view, replacement, 2));
+    assert(short_view.view.len == 0 && short_view.room[16] == 0x42);
 }
 
 int main(void) {

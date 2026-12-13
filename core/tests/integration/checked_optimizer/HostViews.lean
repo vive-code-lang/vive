@@ -23,7 +23,8 @@ def main (args : List String) : IO Unit := do
   let field ← bareWorker graph "observe_field"
   -- Pass the destination descriptor by address and the other two inputs by value.
   let cells ← bareWorker graph "fill_cells" (some (({} : InputPlan).insert "fill_cells" [1, 2]))
-  IO.FS.writeFile output (field ++ cells)
+  let copy ← bareWorker graph "copy_cells" (some (({} : InputPlan).insert "copy_cells" [2]))
+  IO.FS.writeFile output (field ++ cells ++ copy)
   for (name,guarded) in [("guarded",true),("dynamic",false)] do
     let plan ← IO.ofExcept (Optimizer.run (← IO.ofExcept (graph.reachable name)) name)
     let some worker := plan.procedures.find? (·.proc.decl.name == name) | throw (IO.userError name)

@@ -108,6 +108,23 @@ private def fieldProbe (e : Emitter) (c : Counted) (pc : Nat) (body : Statement)
   -- Insert after jump renaming. On a miss resume at the original checked PC.
   return "if (!(" ++ fitsWords fields probe.high ++ ")) " ++ go pc ++ " " ++ body
 
+private def outsideView (descriptor dst : String) :=
+  s!" && !vv_byte_ranges_overlap(&{descriptor}, sizeof({descriptor}), {dst}.data, {dst}.len)"
+
+/-- A bulk transfer keeps both pointers for all laps. A store through the
+    destination may change either descriptor passed by address. -/
+private def bulkDescriptors (e : Emitter) (bulk : Bulk) : String := Id.run do
+  let .view dst := bulk.destination | return ""
+  let check := fun view =>
+    let home := (e.sharedInput? view).getD view
+    if home < e.argumentCount && !e.supplied.val.contains home && !e.staged.val.contains home ||
+        e.fieldHomes.contains home then outsideView (e.place home) (e.place dst.view)
+    else ""
+  let dest := check dst.view
+  if let .copy src := bulk.transfer then
+    if src.view != dst.view then return dest ++ check src.view
+  return dest
+
 /-- Only one instruction writes memory in this fitted loop. Its byte field
     belongs to a caller-supplied descriptor. On entry, establish that the
     descriptor itself lies outside the writable view. The original path
@@ -134,7 +151,8 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
   let ranges := operands e
   let t := c.trip
   if let some bulk := c.bulk then
-    return Statement.join "\n" ["{ uint64_t laps;", "if (" ++ countedGuard ranges c minimum ++ ") {",
+    let guard := countedGuard ranges c minimum ++ bulkDescriptors e bulk
+    return Statement.join "\n" ["{ uint64_t laps;", "if (" ++ guard ++ ") {",
       bulkTransfer ranges t bulk, "}", "}"]
   let stem := s!"{label region.header}_ordered_{version}_"
   let block := fun pc : Nat => stem ++ toString pc
@@ -185,8 +203,7 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
         positions := positions.insert key name
         pure name
     sites := GuardedAccess.stream sites c holds field (some position)
-  let disjoint := descriptor.elim "" fun src =>
-    s!" && !vv_byte_ranges_overlap(&{src}, sizeof({src}), {src}.data, {src}.len)"
+  let disjoint := descriptor.elim "" fun src => outsideView src src
   let mut body : Array Statement := if split.isSome then clippedGuard ranges c else #[
     "{ uint64_t laps;", "if (" ++ countedGuard ranges c minimum ++ disjoint ++ ") {"]
   if let some src := descriptor then body := body.push s!"const vv_mutbytes {saved} = {src};"
