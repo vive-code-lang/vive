@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.File.Note
+import ViveProofs.CoreSyntax.File.Reader
 import ViveProofs.CoreSyntax.Import.Row
 import ViveProofs.CoreSyntax.File.Group
 import ViveProofs.CoreSyntax.File.Resume
@@ -28,7 +28,7 @@ def LogicalStep (text : String) (ctx : Context) (r : Row) (s t : State) (skip : 
   else Logical.Lowered ctx s text r t skip
 
 def Event (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent) : Prop :=
-  match directive ctx.headers ctx.interfaces r s.blocks.current ctx.surfaceNotes with
+  match directive ctx.headers ctx.interfaces r s.blocks.current with
   | none => PhysicalStep ctx r s t ∧ skip = {} ∧ ctx.requirePlain r.number r.number = .ok ()
   | some (.instructions d) =>
     match Vive.Source.AssemblyText.prepare r.slice with
@@ -40,7 +40,6 @@ def Event (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent
         t = {s with blocks.current := some {d with body}} ∧ skip = r.after.extent stop
   | some (.logical _) => LogicalStep text ctx r s t skip
   | some (.interface stop ds) => ds.foldlM (ctx.elaborate r) s = .ok t ∧ skip = r.after.extent stop
-  | some (.note n) => t = s ∧ skip = r.after.extent (Vive.Source.Bodies.afterNote r n)
   | some .fileGroup =>
     ∃ deps, ¬ctx.sites[r.number-1]?.any (fun site => !site.changes.isEmpty) ∧
       Import.Read FileImport.declaration ctx.path text r deps skip ∧
@@ -82,7 +81,7 @@ private theorem logical_eq (auth : Authored text r) (ctx : Context) :
 theorem event_iff (auth : Authored text r) (ctx : Context) :
     ctx.step r s = .ok (t,skip) ↔ Event text ctx r s t skip := by
   simp only [Context.step,Event]
-  cases route : directive ctx.headers ctx.interfaces r s.blocks.current ctx.surfaceNotes with
+  cases route : directive ctx.headers ctx.interfaces r s.blocks.current with
   | none =>
     cases raw : ctx.requirePlain r.number r.number with
     | error _ => simp [raw,bind,Except.bind]
@@ -118,7 +117,7 @@ theorem event_iff (auth : Authored text r) (ctx : Context) :
       rcases FileImport.parseRow FileImport.declaration ctx.path r with _ | ⟨_,_⟩ <;>
         simp [bind,Except.bind,pure,Except.pure,eq_comm,and_comm]
       simp [and_assoc,exists_and_left]
-    | note | metadata => simp [pure,Except.pure,eq_comm]
+    | metadata => simp [pure,Except.pure,eq_comm]
     | interface =>
       simp [bind_iff,pure,Except.pure,←and_assoc,exists_and_right]
       simp [eq_comm]

@@ -62,7 +62,7 @@ theorem AuthoredAt.forward (source : AuthoredAt capturedText ctx.path (h.collect
 
 theorem AuthoredAt.step (source : AuthoredAt capturedText ctx.path (h.collections (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals (Frame.Logical.bodyCalls ctx.calls ctx.sites) h) s.blocks.shapes ctx.calls.nominals) row h body)
     (headers : ctx.headers = capturedText.headers) (sites : ctx.sites = capturedText.sites)
-    (chosen : directive ctx.headers ctx.interfaces row s.blocks.current ctx.surfaceNotes = some (.logical head)) :
+    (chosen : directive ctx.headers ctx.interfaces row s.blocks.current = some (.logical head)) :
     ctx.step row s = run ctx s row h body := by
   simp only [Context.step,chosen,←CoreSyntax.Logical.header_selected chosen]
   exact source.forward sites (source.present headers)
@@ -71,7 +71,7 @@ theorem AuthoredAt.step (source : AuthoredAt capturedText ctx.path (h.collection
     both the token stream and the exit metadata of the retained body. -/
 theorem AuthoredAt.lower {ctx : Context} {s : State} (source : AuthoredAt capturedText ctx.path (h.collections (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals (Frame.Logical.bodyCalls ctx.calls ctx.sites) h) s.blocks.shapes ctx.calls.nominals) row h body)
     (headers : ctx.headers = capturedText.headers) (sites : ctx.sites = capturedText.sites)
-    (chosen : directive ctx.headers ctx.interfaces row s.blocks.current ctx.surfaceNotes = some (.logical head))
+    (chosen : directive ctx.headers ctx.interfaces row s.blocks.current = some (.logical head))
     (mode : h.arithmetic = ambient capturedText.text row.number)
     (ns : h.qualifier = prefixAt ctx.path capturedText.text row.number) :
     ctx.step row s = (do

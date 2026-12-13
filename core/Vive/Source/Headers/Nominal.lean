@@ -194,8 +194,6 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
     if words.head? == some "vtable" || words matches ["dynamic",_] then return words
     fieldGroup line words defaultType codes
   let (fields,traits) ← Rows.foldM text (fun r (state : Array String × List String) => do
-    if let some n := Surface.Lexer.noteRows? r.slice then
-      return (state,r.after.extent (Bodies.afterNote r n))
     let words ← memberTypes route? (header.file.getD "<source>") kind r (nominalTokens r.slice)
     let word :: _ := words | return (state,{})
     let line : Line := ⟨r.number,words,header.file,1⟩

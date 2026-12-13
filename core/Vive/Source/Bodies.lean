@@ -21,7 +21,6 @@ structure Context where
   tables : Surface.Frame.Tables
   codes : Surface.Frame.Codes
   shapes : Surface.Frame.RecordShapes
-  surfaceNotes : Bool := false
   sites : Array Surface.Frame.RowOrigin := #[]
 
 def Context.path (ctx : Context) := ctx.file.getD "<source>"
@@ -113,7 +112,7 @@ def Context.bindFields (ctx : Context) (row : Rows.Row) (current : Option Declar
   return {line with content := .text (line.words.take head ++ args)}
 
 def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
-  match directive ctx.headers ctx.interfaces row state.blocks.current ctx.surfaceNotes with
+  match directive ctx.headers ctx.interfaces row state.blocks.current with
   | some .fileGroup =>
     if ctx.sites[row.number-1]?.any (fun site => !site.changes.isEmpty) then
       Surface.failAt ctx.path (Surface.Site.atPosition row.number 1) "S_SYNTAX"
@@ -129,7 +128,6 @@ def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
     let blocks ← state.blocks.read ctx.calls.nominals ctx.file row (ctx.bindFields row state.blocks.current)
     return ({state with blocks},{})
   | some (.instructions decl) => ctx.instructions row state decl
-  | some (.note n) => return (state,row.after.extent (afterNote row n))
   | some .metadata => return (state,{})
   | some (.interface stop ds) => return (← ds.foldlM (ctx.elaborate row) state, row.after.extent stop)
   | some (.logical header) => ctx.logical row state header

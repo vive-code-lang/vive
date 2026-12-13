@@ -187,14 +187,13 @@ def close (site : ExpandedRow) (u : Use) (marker : Option Nat) (before children 
   | some items,some nested => some (items.push (branch site u marker nested))
   | _,_ => children
 
-def line (r : ExpandedRow) (index : Nat) (masked : Bool) (source : Option Source.Rows.Row) : Piece :=
-  let text := (source.map (·.slice)).getD r.text.toSubstring
-  .line r index (masked || !FamilyBody.content r.text || (Lexer.noteRows? text).isSome)
+def line (r : ExpandedRow) (index : Nat) (masked : Bool) : Piece :=
+  .line r index (masked || !FamilyBody.content r.text)
 
 /-- Record block boundaries while resolving each invocation once. The
     active path belongs to the provider of each individual row. -/
 def collect (path : String) (fs : FamilyPass.Prepared) (stack : List Pending)
-    (ignore : Nat → Bool) (notes : Array Source.Rows.Row) (at_ : Nat)
+    (ignore : Nat → Bool) (at_ : Nat)
     (out : Batch) (items : Blocks) : Except String (Batch × Blocks) := do
   match stack with
   | [] => return (out,items)
@@ -205,12 +204,12 @@ def collect (path : String) (fs : FamilyPass.Prepared) (stack : List Pending)
       let kids ← inserted u r (active.enter r u) []
       let marker := hole u
       let before := start items marker out.rows
-      let (next,children) ← collect path fs kids (fun _ => false) #[] 0 {out with expanded := true} (before.map fun _ => #[])
-      collect path fs rest ignore notes (at_+1) next (close r u marker before children)
+      let (next,children) ← collect path fs kids (fun _ => false) 0 {out with expanded := true} (before.map fun _ => #[])
+      collect path fs rest ignore (at_+1) next (close r u marker before children)
     else
       let rows := out.rows.push r
-      let next := items.map fun xs => xs.push (line r (rows.size-1) masked notes[at_-1]?)
-      collect path fs rest ignore notes (at_+1) {out with rows} next
+      let next := items.map fun xs => xs.push (line r (rows.size-1) masked)
+      collect path fs rest ignore (at_+1) {out with rows} next
 partial_fixpoint
 
 abbrev Item := Piece × Int
@@ -269,14 +268,11 @@ def hidden (p : FamilyPass.Prepared) :=
 
 namespace Body
 
-def notes (p : FamilyPass.Prepared) (mask : Std.HashSet Nat) :=
-  if mask.isEmpty then #[] else Source.Rows.all (Expansion.pack p.rows).source
-
 def read (path : String) (p : FamilyPass.Prepared) : Except String (Batch × Blocks) :=
   if p.rows.any invokes then
     let mask := hidden p
     let rows := p.rows.mapIdx fun i r => (r, ({root := i+1} : Active))
-    collect path p rows.toList mask.contains (notes p mask) 1 ⟨p.expanded,#[]⟩ none
+    collect path p rows.toList mask.contains 1 ⟨p.expanded,#[]⟩ none
   else .ok (⟨p.expanded,p.rows⟩,none)
 
 def closes (r : ExpandedRow) := r.origin.scopeMarker && r.text != "namespace"

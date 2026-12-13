@@ -12,8 +12,7 @@ def bodyContext (file : Option String) (imports : FrameInterface) (prepared : Fr
   let interface := imports.includeProvider prepared.localScope
   let tables := prepared.privateTables.fold (fun m n t => m.insert n t) interface.tables
   {file,headers := prepared.headers,interfaces := prepared.interfaces,calls := interface.calls,
-   tables,codes := interface.codes,shapes := interface.shapes,sites := prepared.expansion.map (·.sites) |>.getD #[],
-   surfaceNotes := prepared.expansion.isSome || !prepared.headers.isEmpty || !prepared.interfaces.isEmpty}
+   tables,codes := interface.codes,shapes := interface.shapes,sites := prepared.expansion.map (·.sites) |>.getD #[]}
 
 def FrameInterface.knowsType (s : FrameInterface) (name : String) : Bool :=
   s.calls.knowsType name || (s.shapes.lookup? name).isSome

@@ -24,20 +24,17 @@ abbrev Interfaces := Std.HashMap Nat (Nat × String.Pos × Array Declaration)
 inductive Directive where
   | instructions (owner : Declaration)
   | metadata
-  | note (following : Nat)
   | interface (until_ : Rows.Cursor) (declarations : Array Declaration)
   | logical (header : Surface.Frame.Logical.Header)
   | fileGroup
   | moduleHeader
 
-def directive (headers : Headers) (prepared : Interfaces) (row : Rows.Row) (current : Option Declaration) (surfaceNotes := false) : Option Directive := Id.run do
+def directive (headers : Headers) (prepared : Interfaces) (row : Rows.Row) (current : Option Declaration) : Option Directive := Id.run do
   let slice := row.slice
   if let some decl := current then
     if AssemblyText.header slice && decl.words.head? == some "asm" then
       return some (.instructions decl)
   else
-    if surfaceNotes then
-      if let some count := Surface.Lexer.noteRows? slice then return some (.note count)
     if fileGroupDirective slice then return some .fileGroup
     if RowHead.begins slice ["module"] then return some .moduleHeader
     if RowHead.begins slice ["import","proc"] then return some .metadata
@@ -58,9 +55,6 @@ def instructionSelector? (header : Rows.Row) : Option Rows.Row :=
 
 def selectsInstructions (row : Substring) :=
   AssemblyText.header row && (instructionSelector? ⟨0,row⟩).isSome
-
-def afterNote (r : Rows.Row) (count : Nat) :=
-  (Rows.seekBy r.slice.str (fun _ k => if k = 0 then none else some (k-1)) r.after count).1
 
 end Bodies
 end Vive.Source

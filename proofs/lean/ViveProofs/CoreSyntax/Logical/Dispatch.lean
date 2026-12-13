@@ -17,15 +17,14 @@ open CoreSyntax.Header (bind_iff)
 def headerAt (ctx : Context) (r : Row) := ctx.headers[r.number]!
 
 /-- A logical route carries the header registered at this exact source row. -/
-theorem registered (hit : Vive.Source.Bodies.directive headers prepared r cur flag = some (.logical head)) :
+theorem registered (hit : Vive.Source.Bodies.directive headers prepared r cur = some (.logical head)) :
     headers[r.number]? = some head := by
   unfold Vive.Source.Bodies.directive at hit
   cases cur <;> simp only [Id.run,pure_bind] at hit
   all_goals repeat' first | split at hit | cases hit
   all_goals assumption
 
-theorem header_selected (hit : Vive.Source.Bodies.directive (ctx : Context).headers ctx.interfaces r cur
-    ctx.surfaceNotes = some (.logical head)) : headerAt ctx r = head := by
+theorem header_selected (hit : Vive.Source.Bodies.directive (ctx : Context).headers ctx.interfaces r cur = some (.logical head)) : headerAt ctx r = head := by
   simp [headerAt,Std.HashMap.getElem!_eq_get!_getElem?,registered hit]
 
 def Body (ctx : Context) (s : State) (r : Row) (source : String) (group : Array Declaration) :=
@@ -66,7 +65,7 @@ theorem logical_iff (ctx : Context) (loc : File.Authored text row)
     simp [Vive.Source.Rows.Cursor.extent,Vive.Source.Rows.Cursor.advance,Nat.add_sub_cancel_left]
 
 theorem step_iff (ctx : Context) (loc : File.Authored text row)
-    (selected : Vive.Source.Bodies.directive ctx.headers ctx.interfaces row s.blocks.current ctx.surfaceNotes = some (.logical head))
+    (selected : Vive.Source.Bodies.directive ctx.headers ctx.interfaces row s.blocks.current = some (.logical head))
     (ordinary : UsesBody ctx row) :
     ctx.step row s = .ok (t,skip) ↔ Lowered ctx s text row t skip := by
   simp only [Context.step,selected,←header_selected selected]

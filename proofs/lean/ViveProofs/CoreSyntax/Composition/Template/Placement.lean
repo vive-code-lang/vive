@@ -30,7 +30,7 @@ private theorem started (seen : Array ExpandedRow) (live : i < seen.size) (h : P
   · exact h
 
 private theorem carry (ts : List Tree) (seen : Array ExpandedRow) (live : i < seen.size) (h : Present i out) :
-    Present i (pieces ts ignore notes j seen out) := by
+    Present i (pieces ts ignore j seen out) := by
   match ts with
   | [] => simpa [pieces] using h
   | .leaf r :: tail =>
@@ -47,7 +47,7 @@ private theorem carry (ts : List Tree) (seen : Array ExpandedRow) (live : i < se
     cases before with
     | none => exact carry kids seen live pre
     | some bs =>
-      generalize pieces _ _ _ _ _ _ = nested
+      generalize pieces _ _ _ _ _ = nested
       unfold close
       cases nested
       · simp [Present]
@@ -55,7 +55,7 @@ private theorem carry (ts : List Tree) (seen : Array ExpandedRow) (live : i < se
 termination_by sizeOf ts
 
 private theorem numbered (ts : List Tree) (seen : Array ExpandedRow) (k : Nat) (hit : ts[k]? = some (.leaf r)) :
-    Present (seen.size+(leaves (ts.take k)).length) (pieces ts ignore notes j seen out) := by
+    Present (seen.size+(leaves (ts.take k)).length) (pieces ts ignore j seen out) := by
   induction ts generalizing j seen out k with
   | nil => simp at hit
   | cons t tail ih =>
@@ -69,7 +69,7 @@ private theorem numbered (ts : List Tree) (seen : Array ExpandedRow) (k : Nat) (
       | some ps =>
         intro _ eq
         cases eq
-        let p := line r seen.size (ignore j) notes[j-1]?
+        let p := line r seen.size (ignore j)
         have hit : p ∈ (ps.push p).toList := by simp
         exact ⟨r,_,hit⟩
     | succ k =>

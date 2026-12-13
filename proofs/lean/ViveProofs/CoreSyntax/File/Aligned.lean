@@ -24,7 +24,7 @@ theorem Aligned.insert (p : Aligned text prepared) (h : CursorAt text stop) :
   · cases stop; cases pos; cases hit; exact h
   · exact p _ _ _ hit
 
-theorem interface_selected (h : directive headers ps r owner flag = some (.interface stop ds)) :
+theorem interface_selected (h : directive headers ps r owner = some (.interface stop ds)) :
     ps[r.number]? = some (stop.number,⟨stop.byte⟩,ds) := by
   unfold directive at h
   cases owner <;> simp only [Id.run,pure_bind] at h
@@ -64,7 +64,7 @@ decreasing_by exact c.progress ‹_›
 theorem Event.resume (p : Aligned text ctx.interfaces) (pos : Authored text r) (at_ : CursorAt text r.after)
     (h : Event text ctx r s t skip) : CursorAt text (r.after.advance skip) := by
   unfold Event at h
-  cases route : directive ctx.headers ctx.interfaces r s.blocks.current ctx.surfaceNotes with
+  cases route : directive ctx.headers ctx.interfaces r s.blocks.current with
   | none => rw [route] at h; rwa [h.2.1,no_advance]
   | some k =>
     rw [route] at h
@@ -75,12 +75,6 @@ theorem Event.resume (p : Aligned text ctx.interfaces) (pos : Authored text r) (
     | moduleHeader =>
       obtain ⟨_,read_,_⟩ := h
       exact read_.resume pos at_
-    | note n =>
-      rw [h.2]
-      apply at_.advance_to
-      unfold Vive.Source.Bodies.afterNote
-      rw [pos.source]
-      exact at_.seekBy _ _
     | metadata => rwa [h.2,no_advance]
     | interface stop ds =>
       have target := p _ stop ds (interface_selected route)

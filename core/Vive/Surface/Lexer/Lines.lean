@@ -49,19 +49,6 @@ def inspectLine (source : String) (pos column : Nat) (info : LineInfo) (origin :
 termination_by source.utf8ByteSize - pos
 decreasing_by have := i.property; omega
 
-def startsNote (r : Substring) :=
-  let s := r.trimLeft
-  (s.dropPrefix? "//".toSubstring).isSome || (s.dropPrefix? "/*".toSubstring).isSome
-
-/-- Number of following physical rows in a complete standalone
-    slash comment. Every lexical span up to the next exposed LF
-    must be trivia, including on the closing row. -/
-def noteRows? (row : Substring) : Option Nat := do
-  guard (startsNote row)
-  let info ← (inspectLine row.str row.startPos.byteIdx 1 {}).toOption
-  guard (!info.visible)
-  return info.count
-
 def joinedRows (source : String) (pos line column : Nat) :=
   (inspectLine source pos column {count:=line}).map LineInfo.count
 

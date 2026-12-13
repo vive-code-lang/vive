@@ -17,7 +17,7 @@ inductive Publication (text : String) (ctx : Context) (d : Declaration) : Prop w
       (member : item ∈ deps.toList)
       (generated : d = {header := ⟨item.line,item.words,ctx.file,1⟩})
 
-private theorem instructions_owner (hit : directive headers ps r cur flag = some (.instructions d)) : cur = some d := by
+private theorem instructions_owner (hit : directive headers ps r cur = some (.instructions d)) : cur = some d := by
   unfold directive at hit
   cases cur <;> simp only [Id.run,pure_bind] at hit
   all_goals repeat' first | split at hit | cases hit
@@ -28,7 +28,7 @@ private theorem Inventory.event {i : Nat} (h : Inventory (Publication text ctx) 
     (noInterface : ctx.interfaces[r.number]? = none)
     (step : Event text ctx r s t skip) : Inventory (Publication text ctx) t.blocks := by
   have pos := (lookup index).2
-  cases route : directive ctx.headers ctx.interfaces r s.blocks.current ctx.surfaceNotes with
+  cases route : directive ctx.headers ctx.interfaces r s.blocks.current with
   | none =>
     have read_ := (event_iff pos ctx).mpr step
     rw [Context.step,route] at read_
@@ -50,7 +50,7 @@ private theorem Inventory.event {i : Nat} (h : Inventory (Publication text ctx) 
       intro _ hit
       cases Option.some.inj hit
       exact h.owner d (instructions_owner route)
-    | metadata | note => rw [step.1]; exact h
+    | metadata => rw [step.1]; exact h
     | moduleHeader => obtain ⟨_,_,rfl⟩ := step; exact h
     | fileGroup =>
       obtain ⟨deps,_,read_,rfl⟩ := step
