@@ -21,15 +21,6 @@ def stride [Measure] (p : Checked) (q : CheckedProc) (i : Nat) :=
 theorem positive [Measure] (p : Checked) (q : CheckedProc) (i : Nat) : 0 < stride p q i := by
   unfold stride; split <;> omega
 
-/-- Normalize a descriptor's length while retaining its absolute
-    offset and region. A byte descriptor is already normalized. -/
-def extent (v : ByteView) (w : Nat) := if w = 1 then v else Objects.scale v w
-
-theorem extent_scale (v : ByteView) (w : Nat) : extent v w = Objects.scale v w := by
-  unfold extent; split <;> simp_all
-
-@[simp] theorem extent_one (v : ByteView) : extent v 1 = v := rfl
-
 def span [Measure] (p : Checked) (q : CheckedProc) (i : Nat) (v : ByteView) := extent v (stride p q i)
 
 def ordinary [Measure] (arg : Slot) := !Measure.physical || !arg.ty.isTypedView
@@ -50,11 +41,14 @@ theorem formalSlot {q : CheckedProc} {i : Nat} {s : Slot} (h : q.decl.args[i]? =
   have bound := (List.getElem?_eq_some_iff.mp h).1
   simp [Proc.slots, List.getElem?_append_left bound, h]
 
-def aligned [Measure] (p : Checked) (q child : CheckedProc) (ids : List Nat) :=
-  Analysis.Indexed.all ids fun j i => stride p q i == stride p child j
+def projected [Measure] (p : Checked) (q : CheckedProc) (ids : List Nat) (ws : List CallWindow) :=
+  ws.all fun w => w.stride ≤ stride p q ids[w.position]!
 
-theorem aligned_slot [Measure] (ok : aligned p q child ids) (at_ : ids[j]? = some i) :
+def aligned [Measure] (p : Checked) (q child : CheckedProc) (ids : List Nat) (ws : List CallWindow := []) :=
+  projected p q ids ws && Analysis.Indexed.all ids fun j i => stride p q i == stride p child j
+
+theorem aligned_slot [Measure] (ok : aligned p q child ids ws) (at_ : ids[j]? = some i) :
     stride p q i = stride p child j :=
-  beq_iff_eq.mp (List.all_eq_true.mp ok (i,j) (List.mem_zipIdx_iff_getElem?.mpr at_))
+  beq_iff_eq.mp (List.all_eq_true.mp (Bool.and_eq_true_iff.mp ok).2 (i,j) (List.mem_zipIdx_iff_getElem?.mpr at_))
 
 end Vive.Core.Reference.ByteOrigin

@@ -108,10 +108,9 @@ theorem Descends.trans (a : Descends x y) (b : Descends y z) : Descends x z := b
   obtain ⟨v,hv,parent⟩ := a p hp
   exact ⟨v,hv,parent.then child⟩
 
-private theorem opened (raw : runOp policy before m (.openWindow win) = .ok out) (ok : out.ok) :
-    Descends before[win.source]! out.slots[win.dst]! := by
-  rcases Interleaving.Hosted.window_effect raw with ⟨bad,_⟩ | ⟨v,child,_,read,write,inside⟩
-  · rw [bad] at ok; contradiction
+private theorem installed {src dst : Nat} {before : Slots} {out : Effect} (read : before[src]! = some (.byteView v))
+    (write : out.slots = before.set! dst (some (.byteView child))) (inside : ByteOrigin.Within v child) :
+    Descends before[src]! out.slots[dst]! := by
   intro w seen
   rw [write] at seen
   have bound := Ownership.inFrame seen
@@ -119,6 +118,27 @@ private theorem opened (raw : runOp policy before m (.openWindow win) = .ok out)
   simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,bound] at seen
   subst w
   exact ⟨v,read,inside⟩
+
+private theorem opened (raw : runOp policy before m (.openWindow win) = .ok out) (ok : out.ok) :
+    Descends before[win.source]! out.slots[win.dst]! := by
+  rcases Interleaving.Hosted.window_effect raw with ⟨bad,_⟩ | ⟨v,child,_,read,write,inside⟩
+  · rw [bad] at ok; contradiction
+  exact installed read write inside
+
+/-- A typed prefix changes only the length. It descends both as a
+    descriptor and when its length is converted to bytes. -/
+private theorem prefix_ (raw : runOp policy before m (.object (.view dst src (.lit 0) n ⟨layout,.same⟩)) = .ok out)
+    (ok : out.ok) : Descends before[src]! out.slots[dst]! := by
+  obtain ⟨v,read,step⟩ := Result.bind_ok raw
+  obtain ⟨_,zero,step⟩ := Result.bind_ok step
+  cases zero
+  obtain ⟨count,_,step⟩ := Result.bind_ok step
+  simp [ObjectShape.Opening.byElement,show (ObjectShape.OpenMode.same != .fromBytes) = true from rfl,
+    show (ObjectShape.OpenMode.same == .toBytes) = false from rfl] at step
+  split at step
+  · cases step; contradiction
+  · cases step
+    exact installed (readByteView_iff.mp read) rfl ⟨rfl,Nat.le_refl _,by simp; omega⟩
 
 private theorem lens (input output : Nat) :
     Valid ⟨input,output,output⟩ p (opens input output) (fun x y _ => Descends x y) := by
@@ -129,6 +149,9 @@ private theorem lens (input output : Nat) :
     · simp only [Bool.and_eq_true,beq_iff_eq] at made
       obtain ⟨rfl,rfl⟩ := made
       cases executed with | primitive raw ok => exact opened raw ok
+    · simp only [Bool.and_eq_true,beq_iff_eq] at made
+      obtain ⟨⟨rfl,rfl⟩,rfl⟩ := made
+      cases executed with | primitive raw ok => exact prefix_ raw ok
     · contradiction
   · cases seen <;> rfl
 private theorem published (result : output? xs ws j = some dst)
@@ -157,12 +180,12 @@ theorem returned (ok : lent q xs ws i dst)
   exact fun v held => law v (published (beq_iff_eq.mp hit) done held)
 
 private theorem narrowed {i parent : Nat} (prep : prepareCall s xs ws = .ok (some (actual,parents)))
-    (arg : xs[i]? = some parent) : Descends s[parent]! actual[i]! := by
+    (arg : xs[i]? = some parent) (bytes : ∀ w ∈ ws, w.position = i → w.stride = 1) : Descends s[parent]! actual[i]! := by
   intro child live
   have at_ : actual[i]? = some (some (.byteView child)) := by
     cases found : actual[i]? <;> simp [CallInventory.value_eq_join,found] at live
     simp [live]
-  exact prepare_byte_view prep arg at_
+  exact prepare_byte_view prep arg at_ (fun w hit at_ => Nat.le_of_eq (bytes w hit at_))
 
 /-- Each child is inside the original lender, even through further narrows.
     Distinct lenders alone would not prove disjointness. -/
@@ -189,18 +212,19 @@ private theorem splitCall (accepted : s.windows q xs a b)
     (exit : q.code[ret]? = some (.ret true)) :
     Holds s Children src (restoreArgs (moveArgs src xs) xs (restoreParents parents values)) .issued := by
   simp only [windows,Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq,bne_iff_ne] at accepted
-  obtain ⟨⟨⟨⟨ne,left⟩,right⟩,apart⟩,facts⟩ := accepted
+  obtain ⟨⟨⟨⟨⟨⟨aw,bw⟩,ne⟩,left⟩,right⟩,apart⟩,facts⟩ := accepted
+  have bytes : ∀ w ∈ [a,b], w.stride = 1 := by simp [aw,bw]
   have l := (List.getElem?_eq_some_iff.mp left).1
   have r := (List.getElem?_eq_some_iff.mp right).1
   have split : Split xs [a,b] a.position b.position :=
     ⟨by simp [l,r],by simp [ne],a,by simp,b,by simp,rfl,rfl,apart⟩
-  have separated := split.call (by simp [left,right]) prep
+  have separated := split.call (fun w hit _ => bytes w hit) (by simp [left,right]) prep
   rcases facts with ⟨x,y⟩ | ⟨x,y⟩
-  · exact separate separated (narrowed prep left) (narrowed prep right)
+  · exact separate separated (narrowed prep left (fun w hit _ => bytes w hit)) (narrowed prep right (fun w hit _ => bytes w hit))
       (returned x prep l run exit) (returned y prep r run exit)
   · have swapped : Separate args b.position a.position :=
       fun x y hx hy r i m n => separated y x hy hx r i n m
-    exact separate swapped (narrowed prep right) (narrowed prep left)
+    exact separate swapped (narrowed prep right (fun w hit _ => bytes w hit)) (narrowed prep left (fun w hit _ => bytes w hit))
       (returned x prep r run exit) (returned y prep l run exit)
 
 private theorem inspected (s : LoanSplit) : Valid s p (s.issues p.findProc?) Children := by
@@ -244,11 +268,13 @@ theorem actual_sound {s t : LoanSplit} (mapped : s.actual? xs ws = some t)
     (law : Children (entrySlots q args)[s.parent]! values[s.left]! values[s.right]!) :
     let out := restoreArgs (moveArgs u xs) xs (restoreParents parents values)
     Children u[t.parent]! out[t.left]! out[t.right]! := by
-  simp only [actual?,Option.bind_eq_bind,Option.bind_eq_some,Option.pure_def,Option.some.injEq] at mapped
-  obtain ⟨a,ha,b,hb,c,hc,rfl⟩ := mapped
+  simp only [actual?,guard,Option.bind_eq_bind,Option.bind_eq_some,Option.pure_def,Option.some.injEq] at mapped
+  obtain ⟨_,check,a,ha,b,hb,c,hc,rfl⟩ := mapped
+  split at check <;> try contradiction
+  rename_i bytes
   have bound : s.parent < args.size := by rw [prepare_size done]; exact (List.getElem?_eq_some_iff.mp ha).1
   rw [entrySlots_value bound] at law
-  have src := narrowed done ha
+  have src := narrowed done ha (fun w hit eq => by simpa [eq] using List.all_eq_true.mp bytes w hit)
   exact ⟨fun _ h => src.trans law.1 _ (published hb done h),
     fun _ h => src.trans law.2.1 _ (published hc done h),
     fun _ _ h j => law.2.2 _ _ (published hb done h) (published hc done j)⟩

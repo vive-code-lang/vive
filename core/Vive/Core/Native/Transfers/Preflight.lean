@@ -57,7 +57,7 @@ def read (s : Slots) (a : Argument) : Option Value := do
   let v ← (readByteView s a.slot).toOption
   let i ← (readArg s w.start).toOption
   let n ← (readArg s w.count).toOption
-  return .byteView {v with start := if n.toNat = 0 then v.start else v.start + i.toNat, length := n.toNat}
+  return .byteView {v with start := if n.toNat = 0 then v.start else v.start + i.toNat * w.stride, length := n.toNat}
 
 def enter (s : Slots) (plan : List Argument) := (plan.map (read s)).toArray
 

@@ -34,7 +34,7 @@ theorem borrowed_formal (sig : Signature (env p d plan)) (formal : d.args[j]? = 
   obtain ⟨_, yes, no_⟩ := rules.1 ⟨kind, by simp [no live]⟩
   cases ok <;> simp [Proc.liveOnExit, yes, no_]
 
-private theorem byte_borrowed (byte : Ty.isByteView ty) : ty.isBorrowed := by cases ty <;> first | rfl | contradiction
+private theorem window_borrowed (byte : Ty.isWindow ty) : ty.isBorrowed := by cases ty <;> first | rfl | contradiction
 
 private theorem parents (sig : Signature (env p d plan)) (app : Application g d [] xs ws)
     (prep : prepareCall s xs ws = .ok (some (values, views)))
@@ -45,7 +45,7 @@ private theorem parents (sig : Signature (env p d plan)) (app : Application g d 
   rw [pos]
   intro j window a hit
   obtain ⟨live, byte⟩ := window_formal app (List.mem_reverse.mp window) hit
-  exact ⟨(borrowed_formal sig hit (byte_borrowed byte)).2 live, byte⟩
+  exact ⟨(borrowed_formal sig hit (window_borrowed byte)).2 live, byte⟩
 
 private theorem capture_none : capture g d xs i slot ok = none ↔
     d.liveOnExit ok slot ∧ slot.origins = none ∧ slot.ty.isBorrowed := by

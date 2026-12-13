@@ -30,9 +30,9 @@ theorem Edge.fit (pos : e.plan[j]? = some a) : fits f g needed j a :=
 
 theorem Edge.window (pos : e.plan[j]? = some a) (win : a.window = some (w,test)) :
     let ctx := f.scope needed
-    ctx.kind a.slot = .view 1 ∧ ∃ t, (route ctx a).window = some t ∧
-      ctx.home a.slot = some t.parent ∧ ctx.words.arg w.start = some t.start ∧ ctx.words.arg w.count = some t.count := by
-  obtain ⟨kind,has⟩ := (show (f.scope needed).kind a.slot = .view 1 ∧ (literal (f.scope needed) a.slot w).isSome by
+    ctx.kind a.slot = .view w.stride ∧ ∃ t, (route ctx a).window = some t ∧
+      ctx.home a.slot = some t.parent ∧ ctx.words.arg w.start = some t.start ∧ ctx.words.arg w.count = some t.count ∧ t.stride = w.stride := by
+  obtain ⟨kind,has⟩ := (show (f.scope needed).kind a.slot = .view w.stride ∧ (literal (f.scope needed) a.slot w).isSome by
     simpa [availableWindow,win] using (e.fit pos).2.2.1)
   obtain ⟨t,lit⟩ := Option.isSome_iff_exists.mp has
   refine ⟨kind,t,by simp [route,win,lit],?_⟩
@@ -40,7 +40,7 @@ theorem Edge.window (pos : e.plan[j]? = some a) (win : a.window = some (w,test))
   obtain ⟨_,start,rest⟩ := Option.bind_eq_some.mp rest
   obtain ⟨_,count,v⟩ := Option.bind_eq_some.mp rest
   cases Option.some.inj v
-  exact ⟨home,start,count⟩
+  exact ⟨home,start,count,rfl⟩
 
 theorem Edge.retains (hist : Reference.History p policy g.proc (entrySlots g.proc (Transfers.enter s e.plan)) pc out) :
     Transfers.Holds (Transfers.demands xs e.plan) (Transfers.enter s e.plan) out := by

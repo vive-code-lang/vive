@@ -30,7 +30,7 @@ theorem agrees {r : Request p a} (port : Port r.callee.decl) (key : UInt64)
   have start := (receipt.exchange port.formal port.typed).1
   have atBuf := List.getElem?_eq_some_iff.mp port.formal
   obtain ⟨inside,eq⟩ := atBuf
-  have routed := r.routed.2 ⟨j,inside⟩ (by simp [j,eq,port.typed])
+  have routed := r.routed.2.2 ⟨j,inside⟩ (by simp [j,eq,port.typed])
   have bound : j < r.xs.length := r.routed.1.symm ▸ inside
   have arg : r.xs[j]? = some i := by simp [i,bound]
   have last := (Analysis.ListCounts.Last.of_once routed.1 arg).2

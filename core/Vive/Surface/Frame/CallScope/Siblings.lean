@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CallScope.Storage
 
-/-! A call may lend several disjoint byte ranges of the same parent.
+/-! A call may lend several disjoint ranges of the same parent.
     Its grant worker retains the inputs and returns one child per range. -/
 namespace Vive.Surface.Frame
 
@@ -16,9 +16,16 @@ def Callables.siblings (s : Callables) (sources : List String) (fields : List So
   for (f,i) in fields.zipIdx do
     let src := place i f
     if groups.contains src then
-      if let some ty := (f.type.bind s.storageType?).filter Core.Ty.isByteView then
+      if let some ty := (f.type.bind s.storageType?).filter Core.Ty.isWindow then
         groups := groups.modify src (·.push ⟨i,f.name,ty⟩)
   return groups.filter fun _ group => group.size > 1 && group.any (·.ty.isExclusiveView)
+
+/-- A generic formal determines the access mode. Its actual already
+    knows the concrete element type of a typed view. -/
+def Sibling.loans (group : Array Sibling) (actual : Option Core.Ty) : List Core.Ty :=
+  group.toList.map fun w => match w.ty, actual with
+    | .view edit _, some (.view _ elem) => .view edit elem
+    | ty, _ => ty
 
 /-- A whole view can accompany a disjoint empty window. Express both
     in the same units when issuing the sibling loans. -/

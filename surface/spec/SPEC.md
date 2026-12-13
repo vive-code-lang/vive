@@ -4953,7 +4953,7 @@ In a frame, `data[first..stop]` excludes `stop` and has length
 The inclusive form requires a last index. Either form defaults to start
 zero. The receiver, start and endpoint are evaluated once in that order.
 Reversed endpoints and an inclusive `word.max` refuse even in wrapping
-scopes. These checks and conversion to bytes precede later arguments.
+scopes. These checks and packed-cell conversions precede later arguments.
 As with `[first,count]`, an invocation checks the final range and
 loan separation after evaluating the remaining arguments. An empty
 window at the end is valid. For a packed scalar sequence, `.len`
@@ -4995,7 +4995,12 @@ the parent borrowed.
 A synchronous call, including an explicit `invoke`, can pass one
 `span` to several `span` readers. It can also pass one `view<T>` or
 `mutview<T>` to several shared `view<T>` parameters. They read the
-same descriptor after argument evaluation. Each reader and its
+same descriptor after argument evaluation. A typed window such as
+`rows[cut..]` counts elements and retains their type. A call can read
+`rows[..cut]` and edit `rows[cut..]` of one mutable view. Every window
+must fit before the callee runs. Both returns restore the full descriptor
+and retain completed writes. When several formals use one slot, including
+projections of that slot, each formal and its
 callees MUST leave the corresponding saved-word stack untouched.
 To give a helper a separate stack, bind `other := rows[..]` and pass
 `rows` and `other`. A returned loan keeps the parent borrowed. If
@@ -5308,7 +5313,7 @@ The parent keeps borrowed storage live until every started worker has joined. Wr
 
 Use `match parallel left(inputs) | right(inputs)` to bind both workers' exits. Prepare the left call, then the right. The workers join before the selected arm runs. Give each pair of ordinary exits and `unstarted` its own arm, in any order. Bind results just as in [a single call](#bind-the-two-exits-of-a-call).
 
-A worker can borrow a local byte view. For two edits of one parent, write `match parallel mark(edit bytes[..cut], 1) | mark(edit bytes[cut..], 2)`. The parent evaluates the coordinates in argument order and lends the ranges together before launch. A shared cut or disjoint literal ranges establish separation. Failure to acquire the loans runs the caller’s refusal handler. If a worker refuses after launch, its sibling can still write. [Joined window example](../../core/std/tests/sync/results.vive)
+A worker can borrow a byte view or a typed view. For two edits of one parent, write `match parallel mark(edit bytes[..cut], 1) | mark(edit bytes[cut..], 2)`. The parent evaluates the coordinates in argument order and lends the ranges together before launch. A shared cut or disjoint literal ranges establish separation. Failure to acquire the loans runs the caller’s refusal handler. If a worker refuses after launch, its sibling can still write. [Joined byte windows](../../core/std/tests/sync/results.vive) · [Typed record windows](../../core/tests/integration/object_views/access.vive)
 
 In the [two-job example](../../core/std/tests/sync/results.vive), the parent calls `arm(move a, left) | arm(move b, right)`. Each job becomes either an `Accepted` or a `Rejected` resource.
 

@@ -40,7 +40,7 @@ structure Bounds where
 
 def Bounds.args (b : Bounds) := (b.first.saved,b.count.saved)
 
-def Bounds.window (b : Bounds) (pos : Nat) : CallWindow := ⟨pos,b.first.saved,b.count.saved⟩
+def Bounds.window (b : Bounds) (pos stride : Nat) : CallWindow := ⟨pos,b.first.saved,b.count.saved,stride⟩
 
 structure Written (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat) (x : Surface.Expr) (b : Snapshot) : Prop where
   read_ : ∃ c : Coordinate, c.expr = x ∧ c.Known p.script b

@@ -12,25 +12,27 @@ open Renderer.Views.Group (Windows)
 variable {p : Checked} {u : C.TranslationUnit} {f g : Member p u} {site : C.Objects.Group.Invocation}
 variable {req : ObjectC.Machine.Requirements} {xs : List Nat} {ws : List CallWindow} (e : Edge f g req site xs ws y n)
 variable {s : Slots} {c : Cells} {a : Native.Argument} {j : Nat}
-open Renderer.Views.Group (projected)
 open FrameOccupancy.Composition (Inputs)
 open C.Objects.Group (Route)
 open C.Objects.Machine (Datum)
 open ObjectC (logical)
 
-private theorem child (v : C.Objects.View) (d : Live rs base m v 1) (i n : UInt64)
+open Renderer.Views.Group (projected)
+
+private theorem child (v : C.Objects.View) (d : Live rs base m v stride) (i n : UInt64)
     (fit : i.toNat + n.toNat ≤ v.length.toNat) :
-    logical (childView v i n) = projected (logical v) i n ∧ Live rs base m (childView v i n) 1 := by
+    logical (childView v i n stride) = projected (logical v) i n stride ∧ Live rs base m (childView v i n stride) stride := by
   obtain ⟨where_,size,other⟩ := d.resident.valid
   have lim := d.resident.extent
   simp only [Interleaving.Objects.scale,logical,Nat.mul_one,ByteRegion.get_stored] at size
-  have narrow : (v.start+i).toNat = v.start.toNat+i.toNat := by
-    rw [UInt64.toNat_add,Nat.mod_eq_of_lt (by omega)]
-  have same : logical (childView v i n) = projected (logical v) i n := by
+  have bound := Nat.mul_le_mul_right stride fit
+  rw [Nat.add_mul] at bound
+  have same : logical (childView v i n stride) = projected (logical v) i n stride := by
     by_cases z : n = 0
     · simp [childView,z,logical,projected]
     · have nz : n.toNat ≠ 0 := fun h => z (UInt64.toNat_inj.mp h)
-      simp [childView,z,nz,logical,projected,narrow]
+      simp [childView,z,nz,logical,projected]
+      exact Nat.mod_eq_of_lt (by omega)
   refine ⟨same,d.derived rfl ?_⟩
   rw [same]
   simp only [Interleaving.valid,Interleaving.Objects.scale,Nat.mul_one,projected,logical,ByteRegion.get_stored]
@@ -81,15 +83,15 @@ theorem supply (in_ : Inputs rs g.proc.decl (Transfers.enter s e.plan)) (ready :
       simpa [inside,getElem!_def] using h
   | some pair =>
     obtain ⟨w,_⟩ := pair
-    obtain ⟨kind,t,here,home,first,len⟩ := e.window pos win
+    obtain ⟨kind,t,here,home,first,len,width⟩ := e.window pos win
     obtain ⟨_,i,n,seen,off,count,room,range_⟩ := e.accepts pos win ready.1 ready.2 valid
     obtain ⟨d,rfl,live,view⟩ := st.view seen kind home
     have arg := ObjectC.Machine.Eval.word (base := fun _ => 0) (st.arg off first)
     have small := ObjectC.Machine.Eval.word (base := fun _ => 0) (st.arg count len)
     obtain ⟨same,next⟩ := child d live i n (by simp only [logical] at room range_; omega)
-    refine ⟨some (.descriptor (childView d i n)),by simp [Route.pass,here,view,arg,small],?_,by simp⟩
+    refine ⟨some (.descriptor (childView d i n w.stride)),by simp [Route.pass,here,view,arg,small,width],?_,by simp⟩
     intro v item
-    have value : Transfers.read s a = some (.byteView (projected (logical d) i n)) := by
+    have value : Transfers.read s a = some (.byteView (projected (logical d) i n w.stride)) := by
       simp [Transfers.read,win,seen,off,count,projected,Except.toOption]
     rw [value,←same] at item
     cases Option.some.inj item

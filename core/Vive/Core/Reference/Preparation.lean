@@ -5,12 +5,24 @@ import Vive.Core.ReferenceFacts
 /-! Argument preflight, byte-window projection and restoration. -/
 namespace Vive.Core.Reference
 
-theorem WindowSlice.within (slice : WindowSlice s w parent child) : ByteOrigin.Within parent child := by
-  obtain ⟨_,_,_,_,hit⟩ := slice
-  exact ByteView.window_within hit
+theorem WindowSlice.within (slice : WindowSlice s w parent child) (units : w.stride ≤ n) :
+    ByteOrigin.Within (ByteOrigin.extent parent n) (ByteOrigin.extent child n) := by
+  obtain ⟨i,k,_,_,hit⟩ := slice
+  unfold ByteView.window at hit
+  split at hit
+  · contradiction
+  rename_i fits
+  have room := Nat.mul_le_mul_right n (Nat.le_of_not_gt fits)
+  have advance := Nat.mul_le_mul_left i.toNat units
+  rw [Nat.add_mul] at room
+  cases hit
+  refine ⟨rfl,?_,?_⟩
+  · simp only [ByteOrigin.extent]; split <;> omega
+  · simp only [ByteOrigin.extent_length]
+    simp only [ByteOrigin.extent]; split <;> omega
 
 def windowRead (s : Slots) (w : CallWindow) :=
-  (w.position,readArg s w.start,readArg s w.count)
+  (w.position,readArg s w.start,readArg s w.count,w.stride)
 
 /-- Transport the gathered arguments through window preflight. The
     projection must commute with installing a narrowed byte view. -/
@@ -32,10 +44,10 @@ theorem prepare_map {s t : Slots} {args : List Nat} (project : Slots → Slots)
       | nil => cases eq
       | cons v rest =>
         simp only [List.map_cons,List.cons.injEq,windowRead,Prod.mk.injEq] at eq
-        obtain ⟨⟨place,start,count⟩,tail⟩ := eq
+        obtain ⟨⟨place,start,count,width⟩,tail⟩ := eq
         obtain ⟨parent,more⟩ := List.forall_mem_cons.mp views
         rw [place] at parent
-        simp only [prepareWindows,place,parent,start,count]
+        simp only [prepareWindows,place,parent,start,count,width]
         cases readByteView t args[v.position]! <;> try rfl
         cases readArg t v.start <;> try rfl
         cases readArg t v.count <;> try rfl
@@ -85,7 +97,7 @@ theorem prepare_regions (done : prepareCall s args windows = .ok (some (actual,p
       obtain ⟨v,child,read,slice,step⟩ := prepare_cons ran
       obtain ⟨head,rest⟩ := List.forall_mem_cons.mp permitted
       have parent := head _ read
-      have enclosed := slice.within.region
+      have enclosed : child.region = v.region := (slice.within (Nat.le_refl _)).region
       obtain ⟨children,applied,order,kept,inside,old⟩ :=
         ih _ _ step rest (List.forall_mem_cons.mpr ⟨parent,earlier⟩)
       exact ⟨(w.position,child) :: children,applied,by simp [order],by simpa [List.append_assoc] using kept,
@@ -301,16 +313,17 @@ theorem prepare_whole (prepared : prepareCall s args windows = .ok (some (actual
       fun _ hit => (prepare_plain prepared plain).2 _ hit rfl⟩
   · exact (whole x (Option.some.inj (held.symm.trans view))).elim
 
-/-- A live byte argument in the actual callee frame belongs to the caller's original
-    region and cannot address bytes before or past that caller's view. -/
+/-- The physical footprint of any live projected argument is inside
+    its parent when each cut advances by at most the descriptor width. -/
 theorem prepare_byte_view {s actual : Slots} {args : List Nat} {windows : List CallWindow}
     {parents : List (Nat × ByteView)} {i j : Nat} {child : ByteView} (done : prepareCall s args windows = .ok (some (actual,parents)))
-    (arg : args[j]? = some i) (live : actual[j]? = some (some (.byteView child))) :
-    ∃ parent, s[i]! = some (.byteView parent) ∧ ByteOrigin.Within parent child := by
-  rcases (projected_call done arg).2 with ⟨_,whole⟩ | ⟨w,_,v,_,_,held,seen,slice⟩
+    (arg : args[j]? = some i) (live : actual[j]? = some (some (.byteView child)))
+    (units : ∀ w ∈ windows, w.position = j → w.stride ≤ n) :
+    ∃ parent, s[i]! = some (.byteView parent) ∧ ByteOrigin.Within (ByteOrigin.extent parent n) (ByteOrigin.extent child n) := by
+  rcases (projected_call done arg).2 with ⟨_,whole⟩ | ⟨w,hit,v,_,pos,held,seen,slice⟩
   · exact ⟨child,Option.some.inj (whole.symm.trans live),.refl _⟩
   cases live.symm.trans seen
-  exact ⟨v,held,slice.within⟩
+  exact ⟨v,held,slice.within (units w hit pos)⟩
 
 def WindowInputs (slots : Slots) (xs : List Nat) (w : CallWindow) : Prop :=
   w.position < xs.length ∧ ∃ v i n, readByteView slots xs[w.position]! = .ok v ∧

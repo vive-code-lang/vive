@@ -56,7 +56,7 @@ theorem table : operands (.host (.table d h rows)) =
 def windowRegisters (w : CallWindow) := registers w.count ++ registers w.start
 
 private def recordWindow (w : CallWindow) : StateM Indices CallWindow := do
-  return ⟨w.position, ← recordArg w.start, ← recordArg w.count⟩
+  return ⟨w.position, ← recordArg w.start, ← recordArg w.count, w.stride⟩
 
 private theorem window_regs (ws : List CallWindow) (s : Indices) :
     (ws.mapM recordWindow).run s = (ws, (s.1, ws.reverse.flatMap windowRegisters ++ s.2)) := by

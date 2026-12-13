@@ -26,9 +26,9 @@ theorem carrier (size : start.size = q.decl.slots.length) (run : Actual p.graph 
 theorem entry (ok : prepareCall slots args ws = .ok (some (values,parents))) (callee : CheckedProc) :
     ∀ b ∈ xs, b.Passed slots seen (entrySlots callee values) := by
   intro b mem
-  obtain ⟨parent,first,count,coords,bound,stored⟩ := h.passed ok b mem
+  obtain ⟨parent,first,count,child,coords,bound,stored⟩ := h.passed ok b mem
   have size := (Array.getElem?_eq_some_iff.mp stored).1
-  exact ⟨parent,first,count,coords,bound,by rwa [entrySlots_arg size]⟩
+  exact ⟨parent,first,count,child,coords,bound,by rwa [entrySlots_arg size]⟩
 
 theorem restored (ok : prepareCall slots args ws = .ok (some (values,parents))) (mem : b ∈ xs)
     (size : values.size ≤ returned.size) :

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Elaboration.Inputs
+import Vive.Core.Check.Elaboration.Calls
 import ViveProofs.CoreSyntax.Types.Expression
 import ViveProofs.Text.Suffix
 
@@ -75,7 +75,7 @@ inductive Index (frame : Proc) : Option String × Nat → Operand → Prop
     element or byte loan changes the physical slot. -/
 inductive Projection : Operand → Actual → Prop
   | whole : Projection op (j,none)
-  | carry : Projection (.place name i w) (j,w)
+  | carry : Projection (.place name i w) (j,Elaboration.projection w stride)
 
 def Projected (input : (Operand × Slot) × Nat) := Projection input.1.1
 

@@ -63,6 +63,13 @@ fn increment(edit rows:mutview<Item<word>>, i:word) -> value:word
                            (fields.replace('y:array<u32', 'y:array<u16'), False),
                            (array_loan, True)):
         check(text, accepted)
+    typed = """fn fill(src:view<u32>, edit dst:mutview<u32>)
+  dst[0] = src[0]
+fn use(edit xs:mutview<u32>)
+  fill(xs[..2], edit xs[2..4])?
+"""
+    check(typed, True)
+    check(typed.replace("2..4", "1..4"), False, "cannot prove")
     check(array_loan.replace('return child.len', 'data[0] = 7\n  return child[0]'),
           False, 'live mutable window')
 

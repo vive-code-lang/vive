@@ -33,7 +33,8 @@ def grants (p : Checked) (q : CheckedProc) : Op → Bool
         (!editable q.decl d || (editable q.decl src && width p.records q.decl src == pr.parent.layout.size &&
           width p.records q.decl d == pr.layout.size))
   | .byteStore dst .. => editable q.decl dst && width p.records q.decl dst == 1
-  | .call name _ xs _ => (p.findProc? name).any (fun child => decide (Delegates p.records q.decl child xs))
+  | .call name _ xs ws => (p.findProc? name).any fun child =>
+      decide (Delegates p.records q.decl child xs ∧ ∀ w ∈ ws, w.stride = width p.records child.decl w.position)
   | .openWindow w => !editable q.decl w.dst ||
       (editable q.decl w.source && width p.records q.decl w.source == 1 && width p.records q.decl w.dst == 1)
   | .lendOctets dst src => !editable q.decl dst || q.decl.slots[src]?.any (·.ty == .buf .octet)
@@ -156,24 +157,26 @@ theorem Watch.entry {k : Watch rs} (ok : rights p q) (len : input.size = q.decl.
     exact ⟨fun h => (tracked.1 h).elim,fun h => (tracked.2 h).elim⟩
 
 theorem Watch.delegated {k : Watch rs} (before : k.keeps parent slots)
-    (via : Delegates rs parent.decl child xs) (prepared : prepareCall slots xs ws = .ok (some (actual,parents))) :
+    (via : Delegates rs parent.decl child xs ∧ ∀ w ∈ ws, w.stride = width rs child.decl w.position)
+    (prepared : prepareCall slots xs ws = .ok (some (actual,parents))) :
     ∀ pos, offers rs child actual k.view.region pos → k.writable pos := by
   rintro pos ⟨i,v,editable,read,address⟩
   rw [CallInventory.value_eq_join] at read
   have found := occupiedCells.full read
   have room : i < xs.length := (prepare_size prepared) ▸ (Array.getElem?_eq_some_iff.mp found).1
   have param := getElem?_pos xs i room
-  obtain ⟨outer,value,part⟩ := prepare_byte_view prepared param found
-  obtain ⟨grant,stride⟩ := via (xs[i],i) (List.mem_zipIdx_iff_getElem?.mpr param) editable
+  obtain ⟨outer,value,part⟩ := prepare_byte_view (n := width rs child.decl i) prepared param found
+    (fun w hit pos => by simp [via.2 w hit,pos])
+  obtain ⟨grant,stride⟩ := via.1 (xs[i],i) (List.mem_zipIdx_iff_getElem?.mpr param) editable
   apply (before _ _ value).1 grant pos
   dsimp only at stride
   rw [stride]
-  exact Objects.narrowed part address
+  exact address.inside (by simpa only [ByteOrigin.extent_scale] using part)
 
 theorem callRights {pc : Nat} (ok : permissions p names) (here : Registered p names f)
     (site : f.code[pc]? = some (.step (.call name ts xs ws) y n))
     (target : Machine.findProc p name = .ok child) :
-    Delegates p.records f.decl child xs := by
+    Delegates p.records f.decl child xs ∧ ∀ w ∈ ws, w.stride = width p.records child.decl w.position := by
   simpa only [grants,found target,Option.any_some,decide_eq_true_eq] using (allowed (has_rights ok here) site).1
 
 def accessFor (p : Checked) (name : String) (names : List String) : Except Failure (PLift (permissions p names)) := do

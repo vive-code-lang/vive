@@ -60,7 +60,7 @@ private theorem aliases (app : Application g d [] xs ws) :
 private theorem gathered_view (app : Application g d [] xs ws) (h : Realizes g f s) (a : Asset)
     (member : j ∈ ws.map (·.position)) : a.slot (gatherArgs s xs)[j]! = 0 := by
   obtain ⟨i,_,hit,_,_,_,byte⟩ := window_type app member
-  have inert := h.unowned (inert_byteView byte) a
+  have inert := h.unowned (inert_window byte) a
   rw [gatherArgs_value s xs hit]
   exact inert
 
@@ -68,7 +68,7 @@ private theorem returned_view (app : Application g d [] xs ws) (h : Parameters g
     (member : j ∈ ws.map (·.position)) : a.slot s[j]! = 0 := by
   obtain ⟨_,slot,_,hit,_,byte,_⟩ := window_type app member
   simp only [List.zip_nil_right,Ty.subst_empty] at byte
-  exact (h j slot hit).unowned (inert_byteView byte) a
+  exact (h j slot hit).unowned (inert_window byte) a
 
 structure Custody (rs : List Record) (d : Proc) (s : Slots) (xs : List Nat)
     (actual : Slots) (parents : List (Nat × ByteView)) : Prop where

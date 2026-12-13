@@ -54,7 +54,7 @@ theorem Receipt.supplied {r : Request p a} (receipt : Receipt driver r m host ou
 
 theorem Receipt.confined {r : Request p a} (handled : Receipt driver r m before out after) :
     Confined (Provider.actualWrites r.callee.decl r.xs a.frame.slots) m out.mem :=
-  Provider.confined_window r.prepared handled.contract.edits.confined
+  Provider.confined_window r.routed.2.1 r.prepared handled.contract.edits.confined
 
 theorem Receipt.exchange {j : Nat} {r : Request p a} (handled : Receipt driver r m before out after)
     (formal : r.callee.decl.args[j]? = some slot) (ty : slot.ty = .buf elem) :
@@ -63,7 +63,7 @@ theorem Receipt.exchange {j : Nat} {r : Request p a} (handled : Receipt driver r
       (∀ k, r.xs[k]? = some i → k = j) ∧
       Provider.Exchange (Provider.stored p.records) elem a.frame.slots[i]! out.ok (r.resume out).frame.slots[i]! := by
   obtain ⟨inside,atIndex⟩ := List.getElem?_eq_some_iff.mp formal
-  have routed := r.routed.2 ⟨j,inside⟩ (by simp [atIndex,ty])
+  have routed := r.routed.2.2 ⟨j,inside⟩ (by simp [atIndex,ty])
   have present : r.actual[j]!.isSome = slot.live := by
     simpa only [CallInventory.value_eq_join] using r.typed.present j slot formal
   have pos : j < r.xs.length := by rwa [r.routed.1]

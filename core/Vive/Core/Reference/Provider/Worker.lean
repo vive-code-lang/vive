@@ -17,7 +17,7 @@ def authorized (entry : Row) : Cell → Bool
     Every narrowed descriptor is retained on both exits. The write grant
     must come from the entry row, even when the worker moved the view. -/
 def Allowed (d : Proc) (entry row : Row) (xs : List Nat) (ws : List CallWindow) : Prop :=
-  d.callback.isNone = true ∧ d.threadSafeForeign = true ∧ d.args.length = xs.length ∧
+  d.callback.isNone = true ∧ d.threadSafeForeign = true ∧ d.args.length = xs.length ∧ ByteEdits d ws ∧
   ∀ j : Fin d.args.length,
     let a := d.args[j]
     let cell := row[xs[j.val]!]!
@@ -45,7 +45,7 @@ private theorem within {d : Proc} {entry row : Row} {xs : List Nat}
     ∀ r i, actualWrites d xs slots r i → Interleaving.writes entry args r i := by
   rintro r i ⟨j,k,s,v,slot,mutable,pos,live,covered⟩
   obtain ⟨bound,rfl⟩ := List.getElem?_eq_some_iff.mp slot
-  have permit := (h.2.2.2 ⟨j,bound⟩).2.1 mutable
+  have permit := (h.2.2.2.2 ⟨j,bound⟩).2.1 mutable
   have atActual : xs[j]! = k := by simp [pos]
   simp only [atActual,authorized] at permit
   split at permit
@@ -76,7 +76,7 @@ private theorem installed (accepted : Allowed d entry row xs ws)
   have arg : xs[j]? = some k := by
     have inside : j < xs.length := accepted.2.2.1 ▸ inRange
     simp [inside,k]
-  obtain ⟨_,_,scalarOut,kept⟩ := accepted.2.2.2 ⟨j,inRange⟩
+  obtain ⟨_,_,scalarOut,kept⟩ := accepted.2.2.2.2 ⟨j,inRange⟩
   have plain (changed : ¬(s.live = true ∧ d.liveOnExit out.ok s = true)) :
       (restoreParents parents out.slots)[j]! = out.slots[j]! := by
     have whole : ∀ w ∈ ws, w.position ≠ j := by
@@ -110,6 +110,6 @@ theorem sound {f : Machine.Frame} (accepted : Allowed d entry row xs ws)
     Realizes args (after d row xs out.ok) (resume f xs parents yes no out).slots ∧
       Confined (Interleaving.writes entry args) m out.mem :=
   ⟨(held.vacate xs).restore xs (installed accepted held prepared host),
-   (confined_window prepared host.edits.confined).weaken (within accepted held)⟩
+   (confined_window accepted.2.2.2.1 prepared host.edits.confined).weaken (within accepted held)⟩
 
 end Vive.Core.Reference.Provider.Worker

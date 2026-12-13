@@ -5,6 +5,7 @@ import Vive.Core.ValueInputs
 import Vive.Core.Check.Operands
 import Vive.Core.Check.Lookup
 import Vive.Core.Check.WindowSeparation
+import Vive.Core.IR.ObjectQueries
 import Vive.Core.IR.PositionWindows
 import Vive.Core.IR.SlotCounts
 import Vive.Core.SourceScope
@@ -47,7 +48,7 @@ private def WindowActual.spelling (d : Caller) (a : WindowActual) : String :=
 private def duplicateMessage (d : Caller) (args : List WindowActual) : String :=
   match WindowSeparation.firstConflict args with
   | some (earlier,later) =>
-    if earlier.formal.isByteView && later.formal.isByteView then
+    if earlier.formal.isWindow && later.formal.isWindow then
       s!"duplicate slot in call: cannot prove {earlier.spelling d} and {later.spelling d} disjoint"
     else "duplicate slot in call"
   | none => "duplicate slot in call"
@@ -60,6 +61,12 @@ def checkPositionWindows (d : Proc) (ws : List CallWindow) : Result Unit :=
   if d.projectsPosition ws then
     throw "a scoped position requires its original byte view across the call"
   else pure ()
+
+/-- Typed windows count objects. Raw and packed windows have already
+    expressed both bounds in bytes. -/
+def Check.projectionStride (records : List Record) : Ty → Result Nat
+  | .view _ t => (ObjectShape.layoutOf records t).map (·.size)
+  | _ => .ok 1
 
 /-- A projected actual still occupies its original slot for call compatibility;
     its scalar bounds are read before any actual is transferred. -/
@@ -120,7 +127,7 @@ def Check.callTarget (p : Program) (methods : MethodLookup) (d : Proc) (types : 
 
 def Check.checkFrameArg (d : Caller) (requested target : Proc) (bindings : List (String × Ty)) (i : Nat) (window : Option CallWindow)
     (formal : Slot) : Result Unit := do
-  if window.isSome && !formal.ty.isByteView then throw "byte window requires a byte formal"
+  if window.isSome && !formal.ty.isWindow then throw "a projected argument requires a view formal"
   let slot := d.slot i
   if !formal.live && slot.ty.isWindow then
     unless slot.ty == formal.ty.subst bindings && window.isNone do

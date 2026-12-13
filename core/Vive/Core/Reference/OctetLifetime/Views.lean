@@ -5,30 +5,32 @@ namespace Vive.Core.Reference.OctetLifetime
 open Interleaving (valid)
 variable {p : Checked} {q : CheckedProc} {f : Machine.Frame} {m n : Memory} {i j : Nat}
 
+def elementWidth (q : CheckedProc) (i : Nat) :=
+  (elements? q i).elim 1 (fun a => (a.1.element a.2).layout.size)
+
+private theorem physical_length (q : CheckedProc) (i : Nat) (v : ByteView) :
+    (physical q i v).length = v.length * elementWidth q i := by
+  cases h : elements? q i <;> simp [physical,elementWidth,h]
+
 /-- Each actual view prepared from the same loan shares one region
     and is bounded by the materialized source interval. -/
 theorem Session.prepared (session : Session p post base f ks m) (member : i ∈ active f.proc f.pc)
     (prep : prepareCall f.slots ids ws = .ok (some (actual,parents)))
+    (units : ∀ w ∈ ws, w.position = j → w.stride ≤ elementWidth f.proc i)
     (formal : ids[j]? = some i) (picked : actual[j]? = some (some (.byteView child))) :
     ∃ v parent original, Lent f.proc f.slots i v parent original ∧ child.region = v.region ∧
       child.start + (physical f.proc i child).length ≤ original.size ∧ valid m (physical f.proc i child) ∧ valid m child := by
   obtain ⟨v,parent,bytes,loan,backed⟩ := session.live member
-  obtain ⟨outer,src,region,_,size⟩ := prepare_byte_view prep formal picked
+  obtain ⟨outer,src,part⟩ := prepare_byte_view prep formal picked units
   cases Option.some.inj (src.symm.trans loan.descriptor)
-  have zero := loan.start
-  have extent := loan.length
-  have inside : child.start + child.length ≤ v.length := by omega
+  have region : child.region = v.region := part.region
   have bound : child.start + (physical f.proc i child).length ≤ bytes.size := by
-    rw [extent]
-    have offset := physical_ge (q := f.proc) (i := i) (v := ⟨0,0,child.start⟩)
-    cases kind : elements? f.proc i with
-    | none => simpa [physical,kind]
-    | some a =>
-      have scaled := Nat.mul_le_mul_right (a.1.element a.2).layout.size inside
-      simp only [physical,kind,Option.elim_some,Nat.add_mul] at offset scaled ⊢
-      omega
+    have size := part.upper
+    simp only [ByteOrigin.extent_length] at size
+    simpa [loan.length,physical_length,ByteOrigin.extent,loan.start] using size
   obtain ⟨data,read,len⟩ := backed
   have found : (store m).held child.region = some data := by rw [region]; exact read
+  have length := loan.length
   have enough := physical_ge (q := f.proc) (i := i) (v := child)
   exact ⟨_,_,_,loan,region,bound,valid_held found (by change child.start + _ ≤ _; omega),
     valid_held found (by omega)⟩

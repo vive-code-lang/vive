@@ -20,7 +20,7 @@ def Argument.render (e : Emitter) (joined : Bool) (a : Argument) : String × Opt
   | .scalarCopy => (temporary false ("VV_LITERAL(" ++ e.layout.ctype a.ty ++ "){ " ++ parent ++ " }"),none)
   | .readOnly value => (temporary value ("VV_LITERAL(vv_bytes){ " ++ parent ++ ".data, " ++ parent ++ ".len }"),none)
   | .window w value guard =>
-    let (outside,child) := e.byteWindow a.ty parent w.start w.count
+    let (outside,child) := e.byteWindow a.ty parent w.start w.count (stride := w.stride)
     (temporary value child,if guard then some outside else none)
 
 def renderArguments (e : Emitter) (plan : List Argument) : Array String × Array String :=

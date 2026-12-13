@@ -106,12 +106,12 @@ theorem delivered (made : routes vs formals site = some rs) (sent : gather vs s 
     (view : Machine.descriptor vs s w.parent = some d)
     (first : (Machine.env vs s (fun _ => 0)).word w.start = some i)
     (count : (Machine.env vs s (fun _ => 0)).word w.count = some n) :
-    (Machine.inherit args)[j]? = some (some (.descriptor (childView d i n))) ∧
+    (Machine.inherit args)[j]? = some (some (.descriptor (childView d i n w.stride))) ∧
       ∃ r, rs[j]? = some r ∧ index vs w.parent = some r.slot ∧ r.pointer = false := by
   obtain ⟨v,r,idx,route⟩ := routeAt made at_
   obtain ⟨els,transferred,rfl⟩ := Option.map_eq_some'.mp sent
   obtain ⟨_,slot,copy⟩ := select transferred idx
-  have passed : r.pass vs s = some (some (.descriptor (childView d i n))) := by
+  have passed : r.pass vs s = some (some (.descriptor (childView d i n w.stride))) := by
     simp [Route.pass,boundWindow route,child,view,first,count]
   cases Option.some.inj (passed.symm.trans copy)
   refine ⟨?_,r,idx,(bound route).2,(bound route).1.symm⟩

@@ -38,13 +38,13 @@ theorem Reply.window (reply : Reply g policy (invocation s name ts args [w]) ok 
     (target : g.findProc? name = some worker) (ordinary : worker.decl.nativeLeaf = none)
     (view : readByteView s args[w.position]! = .ok parent)
     (start : readArg s w.start = .ok first) (count : readArg s w.count = .ok width) :
-    ∃ child supply pc slots, parent.window first.toNat width.toNat = some child ∧
+    ∃ child supply pc slots, parent.window first.toNat width.toNat w.stride = some child ∧
       Provider.History g policy supply worker (entrySlots worker (windowArgs s args w.position child)) pc slots ∧
       worker.code[pc]? = some (.ret ok) ∧ out = slots.set! w.position (some (.byteView parent)) := by
   obtain ⟨values,parents,_,_,_,prep,path,ret,rfl⟩ := reply.worker target ordinary
   change prepareCall s args [w] = .ok (some (values,parents)) at prep
   rw [prepare_single view start count] at prep
-  cases chosen : parent.window first.toNat width.toNat with
+  cases chosen : parent.window first.toNat width.toNat w.stride with
   | none => simp [chosen] at prep
   | some child =>
     simp only [chosen,Option.map_some,Except.ok.injEq,Option.some.injEq,Prod.mk.injEq] at prep
@@ -57,7 +57,7 @@ theorem Reply.window (reply : Reply g policy (invocation s name ts args [w]) ok 
 theorem Performs.cell (step : Performs g dec policy s (.call name ts args [w]) sample ok t)
     (target : g.findProc? name = some worker) (ordinary : worker.decl.nativeLeaf = none)
     (view : readByteView s args[w.position]! = .ok parent)
-    (start : readArg s w.start = .ok logical) (count : readArg s w.count = .ok 1) :
+    (start : readArg s w.start = .ok logical) (count : readArg s w.count = .ok 1) (byte : w.stride = 1) :
     let request := invocation s name ts args [w]
     if logical.toNat < parent.length then
       let values := windowArgs s args w.position (parent.cell logical.toNat)
@@ -72,15 +72,15 @@ theorem Performs.cell (step : Performs g dec policy s (.call name ts args [w]) s
   | declined prep =>
     rw [prepare_single view start count] at prep
     by_cases inside : logical.toNat < parent.length
-    · simp [ByteView.window_one,inside] at prep
+    · simp [byte,ByteView.window_one,inside] at prep
     · simp [inside]
   | returned reply =>
     obtain ⟨child,_,_,_,read,history,ret,rfl⟩ := reply.window target ordinary view start count
     by_cases inside : logical.toNat < parent.length
-    · simp [ByteView.window_one,inside] at read
+    · simp [byte,ByteView.window_one,inside] at read
       cases read
       simp only [inside,↓reduceIte]
       exact ⟨_,_,_,history,ret,rfl,rfl⟩
-    · simp [ByteView.window_one,inside] at read
+    · simp [byte,ByteView.window_one,inside] at read
 
 end Vive.Compiler.Correspondence.Frame.Order

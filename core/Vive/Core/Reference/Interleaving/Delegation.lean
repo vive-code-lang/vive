@@ -65,7 +65,7 @@ theorem Watch.receive {p : Checked} {k : Watch p.records} {pc : Nat}
   rcases image prepared seen with originalSlot|⟨j,pair,received⟩
   · exact prior i v originalSlot
   have edit : editable child.decl j := by simpa using List.all_eq_true.mp mutable.2.2 (i,j) pair
-  have width := (callRights ok here site target (i,j) pair edit).2
+  have width := ((callRights ok here site target).1 (i,j) pair edit).2
   dsimp only at width
   exact ⟨fun _ => by rw [width]; exact (allow mutable.2.1 j v received).1 edit,fun no => by have := List.contains_iff_mem.mpr no; rw [mutable.1] at this; contradiction⟩
 

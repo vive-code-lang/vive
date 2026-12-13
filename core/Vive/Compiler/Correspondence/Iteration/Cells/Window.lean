@@ -14,7 +14,7 @@ private theorem instruction {p : Order.Program} (site : (p.read pc).bind instruc
     exact ⟨_,_,rfl⟩
 
 private theorem Layout.parts (h : Layout.window l c facts args ws) :
-    ∃ w i, ws = [w] ∧ w.position = l.cell ∧ args[w.position]? = some l.parent ∧ w.position ≠ l.argument ∧
+    ∃ w i, ws = [w] ∧ w.position = l.cell ∧ args[w.position]? = some l.parent ∧ w.position ≠ l.argument ∧ w.stride = 1 ∧
       role c facts w.start = some .logical ∧ role c facts w.count = some .width ∧
       args[l.argument]? = some i ∧ role c facts (.reg i) = some .logical := by
   cases ws with
@@ -23,10 +23,10 @@ private theorem Layout.parts (h : Layout.window l c facts args ws) :
     cases rest with
     | cons _ _ => contradiction
     | nil =>
-      obtain ⟨cell,src,apart,a,b,idx⟩ := h
+      obtain ⟨cell,src,apart,byte,a,b,idx⟩ := h
       cases pos : args[l.argument]? with
       | none => simp [pos] at idx
-      | some i => exact ⟨w,i,rfl,cell,src,apart,a,b,rfl,by simpa [pos] using idx⟩
+      | some i => exact ⟨w,i,rfl,cell,src,apart,byte,a,b,rfl,by simpa [pos] using idx⟩
 
 variable {p : Order.Program} {r : Iteration.Range} {name : String} {d : Proc} {policy : RunPolicy} {initial : Slots}
 
@@ -59,7 +59,7 @@ theorem Valid.lends (v : Occurrence r p d policy initial name) (check : Valid p 
   obtain ⟨_,same,facts,pc,held⟩ := check.before input seen
   obtain ⟨y,n,instr⟩ := instruction v.command
   have rule := (check.condition _ _ _ _ _ pc instr).2.1 rfl
-  obtain ⟨w,arg,sole,cell,argAt,apart,start,width,logical,role_⟩ := Layout.parts rule
+  obtain ⟨w,arg,sole,cell,argAt,apart,byte,start,width,logical,role_⟩ := Layout.parts rule
   let key := req.first+v.offset
   have original : readByteView v.before l.parent = .ok parent := by simpa [readByteView,liveAt,same] using src
   have take : readByteView v.before v.args[w.position]! = .ok parent := by
@@ -70,6 +70,7 @@ theorem Valid.lends (v : Occurrence r p d policy initial name) (check : Valid p 
   have reply := v.reply
   rw [sole] at reply
   obtain ⟨child,_,_,_,found,path,ret,result⟩ := reply.window target ordinary take low count
+  rw [byte] at found
   have inside : key.toNat < parent.length := by
     by_cases h : key.toNat < parent.length
     · exact h
@@ -80,7 +81,7 @@ theorem Valid.lends (v : Occurrence r p d policy initial name) (check : Valid p 
   refine ⟨w,sole,cell,argAt,original,inside,?_,windowArgs_child (List.getElem?_eq_some_iff.mp argAt).1,?_,
     ⟨_,_,_,path,ret,result⟩,?_⟩
   · rw [sole,prepare_single take low count]
-    simp only [UInt64.toNat_one,narrows,Option.map_some,arguments]
+    simp only [byte,UInt64.toNat_one,narrows,Option.map_some,arguments]
     rfl
   · rw [arguments,windowArgs_other logical apart,word_slot argument]
   · exact (reply.parent target ordinary (by simp) argAt).trans (readByteView_iff.mp original)

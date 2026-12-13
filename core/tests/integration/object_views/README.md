@@ -98,6 +98,13 @@ borrows `rows` twice. Both readers use the same descriptor.
 The returned row still borrows `rows`, so `advance_row` drops it before
 writing to the parent.
 
+In [`copy_entry`](access.vive), `first_to(rows[..cut], edit rows[cut..])`
+reads one window and edits the other. The cut counts whole `Entry` records.
+It proves the windows are disjoint, so [`shift_both`](access.vive) can
+also lend them to two workers that both edit. An out-of-range cut refuses
+before either worker starts. Once launched, a sibling can finish its
+write even if the other worker refuses.
+
 When a call borrows storage as a read-only view, the native worker
 can pass its address and length in a temporary descriptor. This lets
 the native compiler reuse stack space between calls. A named window

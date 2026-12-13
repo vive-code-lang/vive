@@ -25,7 +25,7 @@ instance : Decidable (admitted p root d) := by unfold admitted; infer_instance
 
 def meets (claims : List Demand) (parent : String) (d : Demand) (xs : List Nat) (ws : List CallWindow) :=
   match xs[d.source]?,xs[d.target]? with
-  | some a,some b => (⟨parent,a,b⟩ : Demand) ∈ claims ∨ a=b ∧ Split xs ws d.source d.target
+  | some a,some b => Bytes ws d.source d.target ∧ ((⟨parent,a,b⟩ : Demand) ∈ claims ∨ a=b ∧ Split xs ws d.source d.target)
   | _,_ => False
 instance : Decidable (meets claims parent d xs ws) := by unfold meets; split <;> infer_instance
 

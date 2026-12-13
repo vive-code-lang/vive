@@ -83,7 +83,7 @@ def prepareWindows (slots : Slots) (args : List Nat) :
     let parent ← readByteView slots args[w.position]!
     let start := (← readArg slots w.start).toNat
     let count := (← readArg slots w.count).toNat
-    let some child := parent.window start count | return none
+    let some child := parent.window start count w.stride | return none
     prepareWindows slots args ws (values.set! w.position (some (.byteView child))) ((w.position,parent)::parents)
 
 /-- Evaluate windows against the untouched caller and retain every parent
@@ -95,7 +95,7 @@ theorem prepare_empty (s : Slots) (args : List Nat) :
     prepareCall s args [] = .ok (some (gatherArgs s args,[])) := rfl
 
 def WindowSlice (s : Slots) (w : CallWindow) (parent child : ByteView) : Prop :=
-  ∃ i n, readArg s w.start = .ok i ∧ readArg s w.count = .ok n ∧ parent.window i.toNat n.toNat = some child
+  ∃ i n, readArg s w.start = .ok i ∧ readArg s w.count = .ok n ∧ parent.window i.toNat n.toNat w.stride = some child
 
 /-- Each successful step reads the original caller, then replaces one formal
     and saves its parent before processing the remaining windows. -/
@@ -106,7 +106,7 @@ theorem prepare_cons (done : prepareWindows s args (w::ws) initial parents = .ok
   obtain ⟨parent,read,next⟩ := Result.bind_ok done
   obtain ⟨i,first,next⟩ := Result.bind_ok next
   obtain ⟨n,count,next⟩ := Result.bind_ok next
-  cases narrowed : parent.window i.toNat n.toNat with
+  cases narrowed : parent.window i.toNat n.toNat w.stride with
   | none => simp [narrowed,pure,Except.pure] at next
   | some child => exact ⟨parent,child,read,⟨i,n,first,count,narrowed⟩,by simpa only [narrowed] using next⟩
 

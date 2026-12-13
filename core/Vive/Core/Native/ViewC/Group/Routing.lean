@@ -96,7 +96,7 @@ instance : Decidable (editable vars i) := by unfold editable; infer_instance
 
 def window (vars : Vars) (source : Nat) : Option (CallWindow × Bool) → Option C.Views.Call.Window → Prop
   | none,none => True
-  | some (w,_),some lit => C.Views.view? vars lit.parent = some source ∧
+  | some (w,_),some lit => (w.stride = 1 ∧ lit.stride = 1) ∧ C.Views.view? vars lit.parent = some source ∧
       reads vars w.start lit.start ∧ reads vars w.count lit.count
   | _,_ => False
 instance : Decidable (window vars i x y) := by unfold window; split <;> infer_instance

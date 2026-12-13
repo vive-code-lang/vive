@@ -139,8 +139,8 @@ def routes (vs formals : Vars) (site : Invocation) : Option (List Route) := do
 
 /-- Execute both fields of the parsed literal. A zero count leaves
     the pointer at its parent, even at the upper window bound. -/
-def childView (d : View) (i n : UInt64) : View :=
-  ⟨d.region,if n == 0 then d.start else d.start + i,n⟩
+def childView (d : View) (i n : UInt64) (stride : Nat) : View :=
+  ⟨d.region,if n == 0 then d.start else d.start + (i.toNat * stride).toUInt64,n⟩
 
 def Route.pass (vs : Vars) (s : Slots) (r : Route) : Option (Option Machine.Datum) :=
   match r.window with
@@ -150,7 +150,7 @@ def Route.pass (vs : Vars) (s : Slots) (r : Route) : Option (Option Machine.Datu
     let env := Machine.env vs s (fun _ => 0)
     let i ← env.word w.start
     let n ← env.word w.count
-    return some (.descriptor (childView d i n))
+    return some (.descriptor (childView d i n w.stride))
 
 def gather (vs : Vars) (s : Slots) (rs : List Route) :=
   (rs.mapM (Route.pass vs s)).map List.toArray

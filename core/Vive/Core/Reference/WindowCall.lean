@@ -15,16 +15,16 @@ def windowArgs (s : Slots) (args : List Nat) (position : Nat) (child : ByteView)
 
 theorem prepare_single (view : readByteView s args[w.position]! = .ok parent)
     (start : readArg s w.start = .ok first) (count : readArg s w.count = .ok width) :
-    prepareCall s args [w] = .ok ((parent.window first.toNat width.toNat).map fun child =>
+    prepareCall s args [w] = .ok ((parent.window first.toNat width.toNat w.stride).map fun child =>
       (windowArgs s args w.position child,[(w.position,parent)])) := by
   change (do
     let v ← readByteView s args[w.position]!
     let a ← readArg s w.start
     let n ← readArg s w.count
-    let some child := v.window a.toNat n.toNat | return none
+    let some child := v.window a.toNat n.toNat w.stride | return none
     return some (windowArgs s args w.position child,[(w.position,v)])) = _
   simp only [view,start,count,bind,Except.bind]
-  cases parent.window first.toNat width.toNat <;> rfl
+  cases parent.window first.toNat width.toNat w.stride <;> rfl
 
 theorem windowArgs_child {args : List Nat} (inside : position < args.length) :
     (entrySlots p (windowArgs s args position child))[position]? = some (some (.byteView child)) := by
@@ -72,12 +72,12 @@ theorem enter_window (call : f.proc.code[f.pc]? = some (.step (.call name ts arg
     (target : graph.findProc? name = some callee) (ordinary : callee.decl.nativeLeaf = none)
     (view : readByteView f.slots args[w.position]! = .ok parent)
     (start : readArg f.slots w.start = .ok first) (count : readArg f.slots w.count = .ok width) :
-    advance graph policy f stack m = .ok (match parent.window first.toNat width.toNat with
+    advance graph policy f stack m = .ok (match parent.window first.toNat width.toNat w.stride with
       | none => .next {f with pc := no} stack m
       | some child => .next (frame callee (windowArgs f.slots args w.position child))
           (windowReturn f args w.position parent yes no :: stack) m) := by
   rw [Checked.findProc?_eq] at target
-  cases slice : parent.window first.toNat width.toNat <;>
+  cases slice : parent.window first.toNat width.toNat w.stride <;>
     simp [advance,call,prepare_single view start count,slice,findProc,target,ordinary,
       windowReturn,bind,Except.bind,pure,Except.pure]
 

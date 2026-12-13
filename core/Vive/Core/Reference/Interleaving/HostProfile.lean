@@ -2,6 +2,7 @@
 import Vive.Core.Foreign.Profile
 import Vive.Core.Reference.Interleaving.Instructions
 import Vive.Core.Reference.Provider.Direct
+import Vive.Core.Reference.Provider.Memory
 
 /-! Code and provider admission for hosted workers. -/
 namespace Vive.Core.Reference.Interleaving.Hosted
@@ -15,7 +16,7 @@ def ordinary : Instr → Bool
   | _ => true
 
 def Routed (d : Proc) (positions : List Nat) (windows : List CallWindow) : Prop :=
-  positions.length = d.args.length ∧ ∀ i : Fin d.args.length,
+  positions.length = d.args.length ∧ Provider.ByteEdits d windows ∧ ∀ i : Fin d.args.length,
     (d.args[i].ty matches .buf _) → positions.count positions[i.val]! = 1 ∧ ∀ w ∈ windows, w.position ≠ i.val
 
 instance (d xs ws) : Decidable (Routed d xs ws) := by unfold Routed; infer_instance

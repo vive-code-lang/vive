@@ -32,13 +32,12 @@ theorem Position.available (h : Position p args outside f) (typed : Typed p f)
   exact roots.supports (read permitted member) h.input h.loans.bindings (OctetLifetime.active_nodup ..)
 
 theorem Position.offers (h : Position p args outside f) (typed : Typed p f)
-    (permitted : validInputs (labels p f.proc f.pc) ids) (agree : aligned p f.proc child ids) (prep : prepareCall f.slots ids ws = .ok (some (slots,parents))) :
+    (permitted : validInputs (labels p f.proc f.pc) ids) (agree : aligned p f.proc child ids ws) (prep : prepareCall f.slots ids ws = .ok (some (slots,parents))) :
     Input p slots (add (resident f) outside) (stride p child) := by
   refine ⟨?_,fun v lit => (h.input.lit v lit).plus⟩
   intro j v here
-  obtain ⟨i,at_,source⟩ := prepared prep here
-  exact h.available typed permitted (List.mem_of_getElem? at_)
-    (source.scale _ _ (positive p f.proc i) (Nat.le_of_eq (aligned_slot agree at_).symm))
+  obtain ⟨i,at_,source⟩ := prepared (Bool.and_eq_true_iff.mp agree).1 prep here
+  simpa only [span,aligned_slot agree at_] using h.available typed permitted (List.mem_of_getElem? at_) source
 
 /-- The current set of loans remains live, so their interpretation
     under the caller's frame is preserved across this step. -/

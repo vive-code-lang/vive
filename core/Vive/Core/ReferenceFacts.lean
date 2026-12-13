@@ -37,6 +37,16 @@ theorem Within.then (parent : Within u v) (child : Within v w) : Within u w :=
 theorem Within.spans (h : Within parent child) : child.span.within parent.span :=
   ⟨h.region,h.lower,h.upper⟩
 
+/-- Absolute offsets count bytes. A typed descriptor's length counts
+    objects, so its footprint uses the represented width. -/
+def extent (v : ByteView) (width : Nat) :=
+  {v with length := if width = 1 then v.length else v.length * width}
+
+@[simp] theorem extent_one (v : ByteView) : extent v 1 = v := rfl
+
+@[simp] theorem extent_length (v : ByteView) (n : Nat) : (extent v n).length = v.length * n := by
+  simp [extent]; intro h; simp [h]
+
 end ByteOrigin
 
 theorem ByteView.window_within {parent child : ByteView} {start count : Nat}

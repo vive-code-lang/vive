@@ -103,7 +103,7 @@ def Route.pass (vars : Vars) (s : Slots) (m : Heap) (r : Route) : Option (Option
     let d ← readView s r.slot
     let offset ← value (lookup vars s) w.start
     let count ← value (lookup vars s) w.count
-    return some (.view (← d.child? m offset count))
+    return some (.view (← d.child? m (offset * w.stride.toUInt64) count))
 
 def gather (vars : Vars) (s : Slots) (m : Heap) (bindings : List Route) : Option Slots :=
   (bindings.mapM (Route.pass vars s m)).map List.toArray

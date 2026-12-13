@@ -19,15 +19,15 @@ theorem Bound.position (x : Bound plan inv p q e input) : inv.args[x.pos]? = som
   exact hit
 
 theorem Bound.atPosition (x : Bound plan inv p q e input) :
-    inv.windows.filter (·.position == x.pos) = (x.clip?.map (·.window x.pos)).toList := x.form
+    inv.windows.filter (·.position == x.pos) = (x.clip?.map (·.window x.pos x.stride)).toList := x.form
 
-theorem Bound.clipped (h : x.clip? = some b) : x.window = some b ∧ b.window x.pos ∈ inv.windows := by
+theorem Bound.clipped (h : x.clip? = some b) : x.window = some b ∧ b.window x.pos x.stride ∈ inv.windows := by
   have named := x.atPosition
   rw [h] at named
   constructor
   · unfold Bound.clip? callBounds? at h
     split at h <;> first | contradiction | exact h
-  · have take_ : b.window x.pos ∈ inv.windows.filter (·.position == x.pos) := by rw [named]; exact List.Mem.head _
+  · have take_ : b.window x.pos x.stride ∈ inv.windows.filter (·.position == x.pos) := by rw [named]; exact List.Mem.head _
     exact (List.mem_filter.mp take_).1
 
 def Bound.Passed (x : Bound plan inv p q e input) (slots : Slots) (seen : Windows.Prior) (args : Slots) : Prop :=
@@ -35,7 +35,7 @@ def Bound.Passed (x : Bound plan inv p q e input) (slots : Slots) (seen : Window
   | none => args[x.pos]? = some slots[x.descriptor]!
   | some b => ∃ (parent child : ByteView) (first count : UInt64), slots[x.descriptor]! = some (Reference.Value.byteView parent) ∧
       b.first.valueAt seen = Except.ok first ∧ b.count.valueAt seen = Except.ok count ∧
-      parent.window first.toNat count.toNat = some child ∧ args[x.pos]? = some (some (Reference.Value.byteView child))
+      parent.window first.toNat count.toNat x.stride = some child ∧ args[x.pos]? = some (some (Reference.Value.byteView child))
 
 theorem Presented.passed (ok : Presented x policy start slots log seen)
     (prep : prepareCall slots inv.args inv.windows = .ok (some (args,parents))) : x.Passed slots seen args := by

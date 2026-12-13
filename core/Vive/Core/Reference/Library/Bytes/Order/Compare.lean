@@ -8,7 +8,7 @@ namespace Vive.Core.Reference.Library.Bytes.Order.Compare
 open Machine
 open PrefixWorker (args outputs)
 
-private def windows : List CallWindow := [⟨0,.lit 0,.reg 5⟩,⟨1,.lit 0,.reg 5⟩]
+private def windows : List CallWindow := [⟨0,.lit 0,.reg 5,1⟩,⟨1,.lit 0,.reg 5,1⟩]
 
 private def code (prefix_ : String) : List Instr :=
   [.step (.len 3 0) 1 1, .step (.len 4 1) 2 2,

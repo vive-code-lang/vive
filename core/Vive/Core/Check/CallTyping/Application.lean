@@ -75,9 +75,8 @@ theorem Checks.application (h : Checks p d f ts xs) (seq : Sequence 0 xs f.args)
     have live : s.live := by
       cases isLive : s.live
       · have term := paired (bs := f.params.zip ts) seq inside
-        have view := seq.bytes term (by simp [win])
-        have actual := Ty.byteView_actual view (perm.1 _ term)
-        have whole : (slotAt d a.1).ty.isWindow := by simp [Ty.isWindow,actual]
+        have view := seq.views term (by simp [win])
+        have whole := Ty.window_actual view (perm.1 _ term)
         have gone := (h.frame _ inside).2 ⟨by simp [isLive],whole⟩
         rw [win] at gone
         cases gone.2
@@ -89,6 +88,6 @@ theorem Checks.application (h : Checks p d f ts xs) (seq : Sequence 0 xs f.args)
     exact checked_position_unprojected position cell holds w m pos
   · intro a hit
     rw [scope.types a.slot (index seq hit)]
-    exact ⟨(Ty.acceptsCallArg_iff _ _).mp (perm.1 a hit),seq.bytes hit⟩
+    exact ⟨(Ty.acceptsCallArg_iff _ _).mp (perm.1 a hit),seq.views hit⟩
 
 end Vive.Core.Check.CallTyping

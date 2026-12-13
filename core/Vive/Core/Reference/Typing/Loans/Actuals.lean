@@ -33,7 +33,7 @@ theorem unwindowed (app : Application g d [] xs ws) (atArg : xs[j]? = some i)
   have from_ : j ∉ ws.map (·.position) := by
     intro bad
     have byte := (window_formal app bad formal).2
-    simp [Ty.isWindow,byte] at kind
+    simp [kind] at byte
   have plain : ∀ w ∈ ws, w.position ≠ j := by simpa using from_
   exact ⟨prepare_value prep plain atArg,restore_plain_value prep plain out⟩
 

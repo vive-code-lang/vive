@@ -46,9 +46,9 @@ theorem Certificate.forward {pc : Nat} (member : q ∈ p.procs) (known : Account
     have i := (List.getElem?_eq_some_iff.mp l).1
     have j := (List.getElem?_eq_some_iff.mp r).1
     have next : Separate actual d.source d.target := by
-      rcases edge with origins | ⟨same,split⟩
-      · exact (known _ origins rfl).call prepared l r
-      · exact split.call (by simp [l,r,same]) prepared
+      rcases edge with ⟨bytes, origins | ⟨same,split⟩⟩
+      · exact (known _ origins rfl).call prepared l r bytes
+      · exact split.call bytes (by simp [l,r,same]) prepared
     exact next.entry ((prepare_size prepared).symm ▸ i) ((prepare_size prepared).symm ▸ j)
   next => contradiction
 

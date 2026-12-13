@@ -58,7 +58,7 @@ def Member.scope (f : Member p u) (required : Machine.Requirements) : Scope :=
   {Machine.scope f.proc p.records f.worker with alignments := required}
 
 def literal (ctx : Scope) (slot : Nat) (w : CallWindow) : Option C.Views.Call.Window := do
-  return ⟨←ctx.home slot,←ctx.words.arg w.start,←ctx.words.arg w.count⟩
+  return ⟨←ctx.home slot,←ctx.words.arg w.start,←ctx.words.arg w.count,w.stride⟩
 
 def route (ctx : Scope) (a : Argument) : Route :=
   ⟨a.slot,a.writes,a.window.bind (fun w => literal ctx a.slot w.1)⟩
@@ -67,7 +67,7 @@ def tests (ctx : Scope) (a : Argument) :=
   if a.window.any Prod.snd then (route ctx a).window.elim [] C.Views.Call.Window.tests else []
 
 def availableWindow (ctx : Scope) (a : Argument) :=
-  a.window.all (fun (w,_) => ctx.kind a.slot == .view 1 && (literal ctx a.slot w).isSome)
+  a.window.all (fun (w,_) => ctx.kind a.slot == .view w.stride && (literal ctx a.slot w).isSome)
 
 def accepts (src dst : Scope) (args : List Slot) (j : Nat) (a : Argument) :=
   src.kind a.slot = dst.kind j ∧ a.slot < src.vars.length ∧

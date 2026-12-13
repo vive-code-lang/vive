@@ -32,7 +32,7 @@ theorem Context.position (h : Context p outside post args f ks held) :
   exact ⟨hidden,pos,funds⟩
 
 theorem Context.prepare (h : Context p outside post args f ks held) (typed : Typed p f)
-    (checked : validInputs (labels p f.proc f.pc) ids) (agree : aligned p f.proc child ids) (call : prepareCall f.slots ids ws = .ok (some (values,parents))) :
+    (checked : validInputs (labels p f.proc f.pc) ids) (agree : aligned p f.proc child ids ws) (call : prepareCall f.slots ids ws = .ok (some (values,parents))) :
     Input p values (add held outside) (stride p child) := by
   obtain ⟨hidden,pos,rfl⟩ := h.position
   rw [assoc]

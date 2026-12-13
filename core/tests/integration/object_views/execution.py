@@ -230,6 +230,15 @@ def record_fields(dll, probe):
     edited = b'\x01' + row[1:] + (42).to_bytes(8, 'little')
     invalid = entry[:2] + b'\xff\x7f' + entry[4:]
     marked = row + (7).to_bytes(8, 'little')
+    copy = probe('copy_entry', word, word)
+    copy(entry + marked + other, (1,), 3, entry + entry + other)
+    copy(entry + marked, (1,), 12, entry + entry)
+    shift = probe('shift_entries', word, word)
+    src = entry + marked + entry + other
+    shift(src, (2,), 4, marked + marked + other + other)
+    shift(src, (5,), None, src)
+    shift(src, (0,), None, marked + marked + entry + other)
+    shift(entry + invalid + entry + other, (2,), None, entry + invalid + other + other)
     for first, index, result, expected in [
         (entry, 0, 1, edited + other), (entry, 1, 2, entry + edited),
         (invalid, 0, None, invalid + other), (entry, 2, None, entry + other),

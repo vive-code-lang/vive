@@ -17,7 +17,7 @@ structure Layout where
   deriving Repr
 
 def Layout.window (l : Layout) (counter : Nat) (facts : Facts) (args : List Nat) : List CallWindow → Prop
-  | [w] => w.position = l.cell ∧ args[w.position]? = some l.parent ∧ w.position ≠ l.argument ∧
+  | [w] => w.position = l.cell ∧ args[w.position]? = some l.parent ∧ w.position ≠ l.argument ∧ w.stride = 1 ∧
     role counter facts w.start = some .logical ∧ role counter facts w.count = some .width ∧
     (args[l.argument]?).bind (fun i => role counter facts (.reg i)) = some .logical
   | _ => False

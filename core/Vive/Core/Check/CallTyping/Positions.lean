@@ -18,7 +18,7 @@ inductive Order : Nat → List Actual → Prop where
   | cons (located : Positioned i a) (more : Order (i+1) xs) : Order i (a::xs)
 
 def Located (i : Nat) (a : Actual) (s : Slot) :=
-  ∀ w, a.2 = some w → w.position = i ∧ s.ty.isByteView = true
+  ∀ w, a.2 = some w → w.position = i ∧ s.ty.isWindow = true
 
 inductive Sequence : Nat → List Actual → List Slot → Prop where
   | nil : Sequence i [] []
@@ -30,12 +30,12 @@ theorem Sequence.width (seq : Sequence i xs fs) : (indices xs).length = fs.lengt
   induction seq <;> simp_all [indices]
 
 theorem Sequence.window (seq : Sequence i xs fs) (hit : w ∈ projections xs) :
-    ∃ j a s, w.position = i+j ∧ fs[j]? = some s ∧ (a,s) ∈ xs.zip fs ∧ a.2 = some w ∧ s.ty.isByteView := by
+    ∃ j a s, w.position = i+j ∧ fs[j]? = some s ∧ (a,s) ∈ xs.zip fs ∧ a.2 = some w ∧ s.ty.isWindow := by
   induction seq with
   | nil => contradiction
   | @cons i a s xs fs where_ later ih =>
     have tail (m : w ∈ projections xs) :
-        ∃ j b f, w.position = i+j ∧ (s::fs)[j]? = some f ∧ (b,f) ∈ (a::xs).zip (s::fs) ∧ b.2 = some w ∧ f.ty.isByteView := by
+        ∃ j b f, w.position = i+j ∧ (s::fs)[j]? = some f ∧ (b,f) ∈ (a::xs).zip (s::fs) ∧ b.2 = some w ∧ f.ty.isWindow := by
       obtain ⟨j,b,f,pos,there,mem,win,byte⟩ := ih m
       exact ⟨j+1,b,f,by omega,there,.tail _ mem,win,byte⟩
     cases e : a.2 with
@@ -107,17 +107,17 @@ theorem Sequence.actuals {q : Proc} (seq : Sequence 0 xs q.args) :
     Typing.actuals q ts (indices xs) (projections xs) = rows (q.params.zip ts) xs q.args :=
   pack seq (fun _ _ => rfl)
 
-theorem Sequence.bytes (seq : Sequence i xs fs) (hit : a ∈ rows bs xs fs) (window : a.window.isSome) :
-    a.formal.isByteView := by
+theorem Sequence.views (seq : Sequence i xs fs) (hit : a ∈ rows bs xs fs) (window : a.window.isSome) :
+    a.formal.isWindow := by
   induction seq with
   | nil => contradiction
   | @cons _ b f _ _ loc _ ih =>
     rcases List.mem_cons.mp hit with rfl | rest
     · obtain ⟨w,p⟩ := Option.isSome_iff_exists.mp window
       have view := (loc w p).2
-      change (f.ty.subst bs).isByteView
-      cases ty : f.ty <;> simp [ty,Ty.isByteView] at view
-      all_goals simp [Ty.subst,Ty.isByteView]
+      change (f.ty.subst bs).isWindow
+      cases ty : f.ty <;> simp [ty,Ty.isWindow,Ty.isByteView,Ty.isTypedView] at view
+      all_goals simp [Ty.subst,Ty.isWindow,Ty.isByteView,Ty.isTypedView]
     · exact ih rest
 
 end Vive.Core.Check.CallTyping

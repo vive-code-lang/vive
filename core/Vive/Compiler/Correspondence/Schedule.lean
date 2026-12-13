@@ -75,9 +75,11 @@ theorem Schedule.call {i : Nat} (l : Schedule s c graph)
   obtain ⟨yes,left,more⟩ := Option.bind_eq_some.mp fetch
   obtain ⟨no,right,last⟩ := Option.bind_eq_some.mp more
   cases Option.some.inj last
-  simp only [Selection.Context.expansion,Selection.action,Selection.plan,Selection.instruction,Script.raw,Script.Reader.body,Script.reader,
-    List.zip_nil_right,Option.map_eq_some'] at expand
-  obtain ⟨_,⟨sym,picked,rfl⟩,rfl⟩ := expand
+  cases picked : Selection.target c.source c.linked c.named (.ofCall n ts []) <;>
+    simp [Selection.Context.expansion,Selection.action,Selection.plan,Selection.instruction,Selection.specializedWindows,
+      Script.raw,Script.Reader.body,Script.reader,picked] at expand
+  rename_i sym
+  subst_vars
   obtain ⟨inst,chosen,matches_,_,same⟩ := Selection.target_selected picked
   exact ⟨inst,sym,yes,no,left,right,chosen,matches_,same,executed⟩
 

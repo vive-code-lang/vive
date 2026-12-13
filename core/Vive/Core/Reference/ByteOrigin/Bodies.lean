@@ -32,8 +32,11 @@ theorem Body.step [Measure] (plan : Body p q) (site : q.code[pc]? = some (.step 
 theorem Body.arguments [Measure] (plan : Body p q) (site : q.code[pc]? = some (.step (.call name ts ids ws) y n)) :
     validInputs (labels p q pc) ids := (Bool.and_eq_true_iff.mp (plan.step site true).2.1).1
 
+theorem Body.projections [Measure] (plan : Body p q) (site : q.code[pc]? = some (.step (.call name ts ids ws) y n)) :
+    projected p q ids ws := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp (plan.step site true).2.1).2).1
+
 theorem Body.align [Measure] (plan : Body p q) (site : q.code[pc]? = some (.step (.call name ts ids ws) y n))
-    (found : Machine.findProc p name = .ok child) : aligned p q child ids := by
+    (found : Machine.findProc p name = .ok child) : aligned p q child ids ws := by
   have contract := (Bool.and_eq_true_iff.mp (plan.step site true).2.1).2
   rwa [Hosted.found found] at contract
 

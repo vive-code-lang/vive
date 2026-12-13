@@ -371,7 +371,7 @@ private theorem read_match (h : matchesReads facts a b = true) :
 
 def windows (facts : Facts) : List CallWindow → List CallWindow → Bool
   | [],[] => true
-  | w::ws,v::vs => w.position == v.position && sameWord facts w.start v.start &&
+  | w::ws,v::vs => w.position == v.position && w.stride == v.stride && sameWord facts w.start v.start &&
       sameWord facts w.count v.count && windows facts ws vs
   | _,_ => false
 
@@ -384,8 +384,8 @@ theorem window_inputs (held : Holds facts s) (h : windows facts a b = true) :
     | nil => cases h
     | cons v vs =>
       simp only [windows,Bool.and_eq_true,beq_iff_eq] at h
-      obtain ⟨⟨⟨pos,start⟩,count⟩,rest⟩ := h
-      simp only [List.map_cons,windowRead,pos,same_read start held,same_read count held,ih rest]
+      obtain ⟨⟨⟨⟨pos,width⟩,start⟩,count⟩,rest⟩ := h
+      simp only [List.map_cons,windowRead,pos,width,same_read start held,same_read count held,ih rest]
 
 private def inputs (facts : Facts) : List Arg → List Arg → Bool
   | [],[] => true

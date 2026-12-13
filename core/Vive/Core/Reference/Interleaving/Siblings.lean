@@ -90,7 +90,7 @@ private theorem Action.workers (change : Action p policy m t u n)
       obtain ⟨l,r⟩ := before.site.dispatch site lf rf
       have parent := before.site.known
       obtain ⟨_,_,⟨_,ls⟩,⟨_,rs,_⟩⟩ := ParallelReturn.site_calls _ _ _ site
-      exact .fork rfl site lf rf (facts [] _ _ _ _ rfl site lf rf) (callRights ok parent ls lf) (callRights ok parent rs rf)
+      exact .fork rfl site lf rf (facts [] _ _ _ _ rfl site lf rf) (callRights ok parent ls lf).1 (callRights ok parent rs rf).1
         (Granted.start l.1 l.2 ok) (Granted.start r.1 r.2 ok) .active .active
 
 theorem Event.workers (step : Event driver p cfg policy t w host u v after)

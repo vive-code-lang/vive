@@ -21,7 +21,7 @@ def Suitable (d : Proc) (i : Nat) :=
   ty.isWindow || ty.sliceElement?.isSome || (ty matches .span | .owner | .ref .owner)
 
 def Resolved (d : Proc) (w : Window) (position index : Nat) (view : CallWindow) :=
-  slotIndex d w.owner = .ok index ∧ Suitable d index ∧ view.position = position ∧
+  slotIndex d w.owner = .ok index ∧ Suitable d index ∧ (view.position = position ∧ view.stride = 1) ∧
     Bound d w.start view.start ∧ Bound d w.count view.count
 
 private def admit (d : Proc) (pos : Nat) (w : Window) : Result (Nat × Option CallWindow) := do
@@ -39,9 +39,9 @@ private theorem admit_iff : admit d pos w = .ok (i,view) ↔ ∃ v, view = some 
       obtain ⟨a,ha,rest⟩ := bind_ok rest
       obtain ⟨b,hb,rest⟩ := bind_ok rest
       cases rest
-      exact ⟨_,rfl,(OperandScope.index_iff ..).mp own,ty,rfl,bound_iff.mp ha,bound_iff.mp hb⟩
+      exact ⟨_,rfl,(OperandScope.index_iff ..).mp own,ty,⟨rfl,rfl⟩,bound_iff.mp ha,bound_iff.mp hb⟩
     · simp [ty] at rest; cases rest
-  · rintro ⟨⟨p,a,b⟩,rfl,owner,ty,rfl,start,count⟩
+  · rintro ⟨⟨p,a,b,k⟩,rfl,owner,ty,⟨rfl,rfl⟩,start,count⟩
     simp [admit,(OperandScope.index_iff ..).mpr owner,ty,bound_iff.mpr start,bound_iff.mpr count,bind,Except.bind,pure,Except.pure]
 
 private theorem factor (d : Proc) (word : String) (pos : Nat) :

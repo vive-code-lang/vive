@@ -42,9 +42,14 @@ def actualWrites (d : Proc) (positions : List Nat) (caller : Slots) : Addresses 
   fun r i => ∃ (j k : Nat) (s : Slot) (v : ByteView), d.args[j]? = some s ∧ s.ty = .mutbytes ∧
     positions[j]? = some k ∧ caller[k]! = some (.byteView v) ∧ covers v r i
 
+def ByteEdits (d : Proc) (ws : List CallWindow) :=
+  ∀ w ∈ ws, d.args[w.position]!.ty = .mutbytes → w.stride = 1
+
+instance : Decidable (ByteEdits d ws) := by unfold ByteEdits; infer_instance
+
 /-- Compose the leaf's footprint with the caller's real argument
     permutation and any window preflight. -/
-theorem confined_window (prepared : prepareCall s args windows = .ok (some (actual,parents)))
+theorem confined_window (units : ByteEdits d windows) (prepared : prepareCall s args windows = .ok (some (actual,parents)))
     (edits : Confined (writes d actual) m n) : Confined (actualWrites d args s) m n := by
   apply edits.weaken
   rintro r i ⟨j,v,⟨slot,decl,ty,_,view⟩,hit⟩
@@ -53,7 +58,9 @@ theorem confined_window (prepared : prepareCall s args windows = .ok (some (actu
     cases found : actual[j]? <;> simp_all
   have bound := (Array.getElem?_eq_some_iff.mp live).1
   rw [prepare_size prepared] at bound
-  obtain ⟨parent,read,part⟩ := prepare_byte_view prepared (getElem?_pos args j bound) live
+  have byte w (hit : w ∈ windows) (at_ : w.position = j) : w.stride ≤ 1 :=
+    Nat.le_of_eq (units w hit (by simpa [at_,decl] using ty))
+  obtain ⟨parent,read,part⟩ := prepare_byte_view prepared (getElem?_pos args j bound) live byte
   exact ⟨j,_,slot,parent,decl,ty,getElem?_pos args j bound,read,covers.inside part hit⟩
 
 /-- The noncallback C boundary. An oracle must supply typed published

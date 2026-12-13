@@ -213,17 +213,19 @@ private def protect (owner : TemporaryOwner) : Compile Unit :=
 /-- Issue siblings together. Core can prove that two call windows are
     disjoint even when separate opens would both need exclusive access
     to their parent. This worker returns a loan of each exact argument. -/
-private def siblingWorker (t : Token) (types : List String) : Compile String := do
+private def siblingWorker (t : Token) (loans : List Core.Ty) : Compile String := do
+  let types := loans.map (·.spelling)
   let key := Sibling.key types
   let worker ← internWorker .exchange key (moduleKey? := some key) fun name parent => do
     let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
     let mut body := #[["locals","size:word"]]
     let mut cleanup := [["return","err"]]
-    for i in [:types.length] do
+    for (v,i) in loans.zipIdx do
       let src := s!"src{i}"
       let dst := s!"dst{i}"
-      body := body.push ["bytes.len","size",src]
-      body := body.push ["bytes.window",dst,src,"0","size","else",s!"bad{i}"]
+      let (length,op) := if v.isTypedView then ("view.len","view.open") else ("bytes.len","bytes.window")
+      body := body.push [length,"size",src]
+      body := body.push [op,dst,src,"0","size","else",s!"bad{i}"]
       cleanup := [s!"bad{i}:"] :: (if i == 0 then cleanup else ["drop",s!"dst{i-1}"] :: cleanup)
     let lines := body.push ["return","ok"] ++ cleanup.toArray
     return Source.Declaration.worker site name.declaration (Sibling.frame types) (lines.map fun ws => {site with content := .text ws})
@@ -250,9 +252,9 @@ private def lendArguments (t : Token) (slots : List (Source.Formal × String))
   let mut siblings := calls.siblings (pending.map fun (_,_,src,_,_) => src) fields fun i _ => places[i]!
   for (i,f,src,lo,n) in pending do
     if let some group := siblings[src]? then
-      let types := group.toList.map (·.ty.spelling)
-      let target ← siblingWorker t types
-      let children ← types.mapM freshSlot
+      let loans := Sibling.loans group ((← placeType src).bind calls.storageType?)
+      let target ← siblingWorker t loans
+      let children ← loans.mapM fun ty => freshSlot ty.spelling
       let cut? := fun (v : Sibling) => (extent? v.position fields[v.position]!).map (windowText src)
       let actuals ← Sibling.arguments group src cut? do
         let len ← freshWord

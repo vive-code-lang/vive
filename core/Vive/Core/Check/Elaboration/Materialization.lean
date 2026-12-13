@@ -9,9 +9,9 @@ open Result
 /-- Direct arguments retain the slot and window. Temporary slots pass
     whole descriptors or retain the supplied projection on a loan. -/
 inductive Placement (base size : Nat) : Operand → Nat × Option CallWindow → Prop
-  | direct : Placement base size (.place name i w) (i,w)
+  | direct : Placement base size (.place name i w) (i,projection w stride)
   | whole (lower : base ≤ j) (upper : j < size) : Placement base size op (j,none)
-  | loan (lower : base ≤ j) (upper : j < size) : Placement base size (.place name i w) (j,w)
+  | loan (lower : base ≤ j) (upper : j < size) : Placement base size (.place name i w) (j,projection w stride)
 
 private theorem Placement.extend (p : Placement base n op x) (le : n ≤ m) : Placement base m op x := by
   cases p with
@@ -28,7 +28,8 @@ inductive Layout (base size : Nat) : List (Operand × Slot) → List (Nat × Opt
 /-- An argument inside the original frame names exactly the supplied
     slot and window at that formal position. -/
 theorem Layout.original {pos : Nat} (h : Layout base size pairs xs) (inside : i < base)
-    (got : xs[pos]? = some (i,w)) : ∃ name formal, pairs[pos]? = some (.place name i w,formal) := by
+    (got : xs[pos]? = some (i,w)) : ∃ name formal original stride,
+      pairs[pos]? = some (.place name i original,formal) ∧ w = projection original stride := by
   induction h generalizing pos with
   | nil => simp at got
   | cons placed _ ih =>
@@ -37,7 +38,7 @@ theorem Layout.original {pos : Nat} (h : Layout base size pairs xs) (inside : i 
     | zero =>
       cases Option.some.inj got
       cases placed with
-      | direct => exact ⟨_,_,rfl⟩
+      | direct => exact ⟨_,_,_,_,rfl,rfl⟩
       | whole lo _ | loan lo _ => omega
 
 private def plain (xs : List Slot) := ∀ s ∈ xs, s.placeHome = none
@@ -122,7 +123,7 @@ private theorem issue (base_ : Frame b args) (op : Operand) (mode : op.Storage) 
       split <;> simp [PlaceOperands.Builder.lend,PlaceOperands.Builder.push] <;> omega
     · have := s.size
       split <;> simp [PlaceOperands.Builder.lend,PlaceOperands.Builder.push] <;> omega
-  case loan n i w src ty kind =>
+  case loan n i w src ty kind stride =>
     obtain ⟨lo,hi⟩ := s.next (i,kind.getD .bytes)
     split
     · have lt := Nat.lt_succ_of_le hi

@@ -24,7 +24,7 @@ private theorem zipped {xs : List α} {ys : List β} (hx : xs[j]? = some x) (hy 
 theorem actual_type (app : Application g d ts xs ws) (actual : xs[j]? = some i) (formal : d.args[j]? = some slot) :
     let ty := slot.ty.subst (d.params.zip ts)
     (g.ty i = ty ∨ (g.ty i).sharedView? = some ty) ∧
-      (j ∈ ws.map (·.position) → ty.isByteView) := by
+      (j ∈ ws.map (·.position) → ty.isWindow) := by
   obtain ⟨_, _, _, _, _, _, types, _⟩ := app
   have pair : ((i,slot),j) ∈ (xs.zip d.args).zipIdx :=
     List.mem_zipIdx_iff_getElem?.mpr (zipped actual formal)
@@ -52,7 +52,7 @@ theorem actual_live (target : g.callee name = some d)
 
 theorem window_type (app : Application g d ts xs ws) (win : j ∈ ws.map (·.position)) :
     ∃ i slot, xs[j]? = some i ∧ d.args[j]? = some slot ∧ slot.live ∧
-      (slot.ty.subst (d.params.zip ts)).isByteView ∧ (g.ty i).isByteView := by
+      (slot.ty.subst (d.params.zip ts)).isWindow ∧ (g.ty i).isWindow := by
   obtain ⟨w, hit, rfl⟩ := List.mem_map.mp win
   obtain ⟨a, formal, live, _⟩ := app.2.2.2.2.2.1 w hit
   have inside : w.position < xs.length := app.2.1.symm ▸ (List.getElem?_eq_some_iff.mp formal).1
@@ -60,7 +60,7 @@ theorem window_type (app : Application g d ts xs ws) (win : j ∈ ws.map (·.pos
   obtain ⟨rel, valid⟩ := actual_type app actual formal
   have byte := valid (List.mem_map_of_mem hit)
   refine ⟨_, a, actual, formal, live, byte, ?_⟩
-  exact Ty.byteView_actual byte ((Ty.acceptsCallArg_iff _ _).mpr rel)
+  exact Ty.window_actual byte ((Ty.acceptsCallArg_iff _ _).mpr rel)
 
 theorem windows_ready (types : HasOperands g (.call name ts xs ws)) (reads : Reads g f (.call name ts xs ws)) :
     WindowsReady (row g f) xs ws := by
@@ -73,7 +73,7 @@ theorem windows_ready (types : HasOperands g (.call name ts xs ws)) (reads : Rea
   rw [live] at present
   obtain ⟨inside, rfl⟩ := List.getElem?_eq_some_iff.mp actual
   refine ⟨inside, ?_, ?_, ?_⟩
-  · rw [getElem!_pos xs w.position inside, live_fact present, byte_layout byte]
+  · rw [getElem!_pos xs w.position inside, live_fact present, FrameOccupancy.Composition.window_layout byte]
     exact .inr rfl
   · exact word_registers.mp (fun i mem => args i (List.mem_flatMap.mpr ⟨w, List.mem_reverse.mpr hit, List.mem_append_right _ mem⟩))
   · exact word_registers.mp (fun i mem => args i (List.mem_flatMap.mpr ⟨w, List.mem_reverse.mpr hit, List.mem_append_left _ mem⟩))
@@ -106,11 +106,11 @@ theorem Realizes.windowRegions (st : Realizes g f s) (app : Application g d ts x
   obtain ⟨i, slot, actual, _, _, _, byte⟩ := window_type app (List.mem_map_of_mem hit)
   obtain ⟨inside, rfl⟩ := List.getElem?_eq_some_iff.mp actual
   rw [getElem!_pos xs w.position inside] at read
-  exact st.byteRegion (byte_layout byte) read
+  exact st.byteRegion (FrameOccupancy.Composition.window_layout byte) read
 
 theorem Parameters.views (h : Parameters rs d live values) (views : List (Nat × ByteView))
     (regions : ∀ pair ∈ views, Resources.admits pair.2.region)
-    (allowed : ∀ j ∈ views.map Prod.fst, ∀ a, d.args[j]? = some a → live a = true ∧ a.ty.isByteView) :
+    (allowed : ∀ j ∈ views.map Prod.fst, ∀ a, d.args[j]? = some a → live a = true ∧ a.ty.isWindow) :
     Parameters rs d live (restoreParents views values) := by
   induction views generalizing values with
   | nil => exact h
@@ -125,12 +125,12 @@ theorem Parameters.views (h : Parameters rs d live values) (views : List (Nat ×
       by_cases valid : j < values.size
       · simp only [CallInventory.value_eq_join, Array.set!_eq_setIfInBounds,
           Array.getElem?_setIfInBounds_self_of_lt valid, Option.join, active]
-        exact .live (by rw [byte_layout bytes]; exact .bytes region)
+        exact .live (by rw [FrameOccupancy.Composition.window_layout bytes]; exact .bytes region)
       · simpa [Array.set!_eq_setIfInBounds, Array.setIfInBounds, valid] using h j a hit
     · simpa [CallInventory.value_eq_join, Array.set!_eq_setIfInBounds, same] using h i a hit
 
 theorem window_formal (app : Application g d [] xs ws)
-    (win : j ∈ ws.map (·.position)) (formal : d.args[j]? = some a) : a.live ∧ a.ty.isByteView := by
+    (win : j ∈ ws.map (·.position)) (formal : d.args[j]? = some a) : a.live ∧ a.ty.isWindow := by
   obtain ⟨_, _, _, atArg, live, bytes, _⟩ := window_type app win
   cases Option.some.inj (atArg.symm.trans formal)
   exact ⟨live, by simpa [Ty.subst_empty] using bytes⟩

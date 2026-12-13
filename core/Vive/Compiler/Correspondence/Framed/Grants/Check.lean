@@ -88,7 +88,7 @@ private def supply (g : Checked) (q : CheckedProc) (actuals : List Nat) (slot : 
     Option (Supply g q actuals slot path dst) :=
   if same : slot = dst ∧ path = {} then some (Supply.direct (.same same.1 same.2))
   else q.code.findSome? fun ins => do
-    let worker? := Siblings.Call.candidate? dst ins
+    let worker? := Siblings.Call.candidate? g q dst ins
     let (full,method) ← source? dst ins <|> worker?.map (fun b => (b.parent,b.method))
     if let some proof := candidate g q actuals slot path dst dst full method worker? then
       return Supply.direct proof.down
@@ -121,6 +121,9 @@ def Supply.scoped (x : Supply g q actuals slot path dst) (inv : Invocation) (pos
   scopedLoan g q inv pos x.receiver dst x.access want &&
     (x.projection.isNone || scopedLoan g q inv pos slot x.full x.method none)
 
+def clipStride (p : Checked) (q : CheckedProc) (descriptor : Nat) (clip : Option Bounds) :=
+  if clip.isSome then Check.projectionStride p.records (Check.slotAt q.decl descriptor).ty else .ok 1
+
 structure Bound (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) (e : Surface.Expr) (x : NamedInput) where
   slot : Nat
   path : Core.PlacePath
@@ -136,7 +139,9 @@ structure Bound (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Prog
   actual : inv.Argument plan.signature x.formal pos descriptor
   request : Extent p q inv.pc (cutStride q slot descriptor supply.access) (interval? e x) window
   scope : supply.scoped inv pos window
-  form : inv.windows.filter (·.position == pos) = ((callBounds? x supply.access window).map (·.window pos)).toList
+  stride : Nat
+  units : clipStride p.graph q descriptor (callBounds? x supply.access window) = .ok stride
+  form : inv.windows.filter (·.position == pos) = ((callBounds? x supply.access window).map (·.window pos stride)).toList
   coordinates : ∀ pc, Frame.Order.Reached p q inv.pc pc → sameBounds (Frame.Homes.known q pc) (localCut x supply.access) window
 
 abbrev Bound.method (x : Bound plan inv p q e input) := x.supply.access
@@ -152,14 +157,18 @@ def bind (plan : InvocationPlan) (inv : Invocation) (sites : Indexed.Sites p q)
     let method := issued.access
     let ⟨window,req⟩ ← extent sites.checks inv.pc (cutStride q slot dst method) (interval? e x) request
     if scope : issued.scoped inv pos window ∧ projected p q plan.arguments.scope e x slot issued.full issued.method then
-      if form : Suitable inv ∧ Lexical p plan.arguments.scope e x ∧
-          inv.windows.filter (·.position == pos) = ((callBounds? x method window).map (·.window pos)).toList then
-        let cut := localCut x method
-        let match_ ← sites.each inv.pc (fun pc => sameBounds (Frame.Homes.known q pc) cut window) fun pc =>
-          if h : sameBounds (sites.homes pc) cut window then .ok ⟨by rwa [sites.known] at h⟩
-          else .error s!"different opening coordinates for '{x.formal}'"
-        return ⟨slot,path,pos,dst,issued,window,nested.down,form.1,form.2.1,source,scope.2,
-          Invocation.position h,req,scope.1,form.2.2,match_.down⟩
+      let clip := callBounds? x method window
+      match units : clipStride p.graph q dst clip with
+      | .error why => throw why
+      | .ok stride =>
+        if form : Suitable inv ∧ Lexical p plan.arguments.scope e x ∧
+            inv.windows.filter (·.position == pos) = (clip.map (·.window pos stride)).toList then
+          let cut := localCut x method
+          let match_ ← sites.each inv.pc (fun pc => sameBounds (Frame.Homes.known q pc) cut window) fun pc =>
+            if h : sameBounds (sites.homes pc) cut window then .ok ⟨by rwa [sites.known] at h⟩
+            else .error s!"different opening coordinates for '{x.formal}'"
+          return ⟨slot,path,pos,dst,issued,window,nested.down,form.1,form.2.1,source,scope.2,
+            Invocation.position h,req,scope.1,stride,units,form.2.2,match_.down⟩
     throw s!"different grant to '{x.formal}'"
 
 abbrev Needed (x : Surface.Expr × NamedInput) := x.2.grant?.isSome = true ∨ (range? x.1).isSome = true

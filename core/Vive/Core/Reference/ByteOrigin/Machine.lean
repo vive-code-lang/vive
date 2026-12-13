@@ -108,17 +108,16 @@ theorem Session.call (here : Session p outside post (add outside other) f ks m) 
     (prep : prepareCall f.slots ids ws = .ok (some (args,parents))) (read : Present args[j]! v) :
     Interleaving.valid m v := by
   have ⟨_,⟨_,_,pos,_⟩,_⟩ := here
-  obtain ⟨i,at_,src⟩ := prepared prep read
-  exact here.valid typed (pos.body.arguments site) (List.mem_of_getElem? at_)
-    (src.scale _ 1 (positive p f.proc i) (positive p f.proc i))
+  obtain ⟨i,at_,src⟩ := prepared (pos.body.projections site) prep read
+  exact here.valid typed (pos.body.arguments site) (List.mem_of_getElem? at_) (src.then (Within.unscaled v p f.proc i))
 
 theorem Session.transferred (here : Session p outside post (add outside other) f ks m) (typed : Typed p f)
     (site : f.proc.code[f.pc]? = some (.step (.call name ts ids ws) y n))
     (child : Machine.findProc p name = .ok q) (prep : prepareCall f.slots ids ws = .ok (some (args,parents))) (read : Present args[j]! v) :
     Interleaving.valid m (span p q j v) := by
   have ⟨_,⟨_,_,pos,_⟩,_⟩ := here
-  obtain ⟨i,at_,src⟩ := prepared prep read
-  exact here.valid typed (pos.body.arguments site) (List.mem_of_getElem? at_)
-    (src.scale _ _ (positive p f.proc i) (Nat.le_of_eq (aligned_slot (pos.body.align site child) at_).symm))
+  obtain ⟨i,at_,src⟩ := prepared (pos.body.projections site) prep read
+  simpa only [span,aligned_slot (pos.body.align site child) at_] using
+    here.valid typed (pos.body.arguments site) (List.mem_of_getElem? at_) src
 
 end Vive.Core.Reference.ByteOrigin

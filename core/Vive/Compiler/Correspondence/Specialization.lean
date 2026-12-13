@@ -167,20 +167,22 @@ theorem call (o : Original cert.context i raw a)
     (site : Alignment.Site cert.meaning graph cert.forward.names a b pc j)
     (hit : raw.code[pc]? = some (.step (.call n ts args ws) y z)) :
     let request := ProcInstance.ofCall n ts (raw.decl.params.zip i.types)
-    ∃ chosen symbol l r, choose src.bindings request = some chosen ∧
+    ∃ chosen symbol l r projected, choose src.bindings request = some chosen ∧
       linked.selectMethod request = .ok chosen ∧ instanceOf named symbol = some chosen ∧
-      symbol ∈ cert.forward.names ∧ b.code[Alignment.head b j]? = some (.step (.call symbol [] args ws) l r) ∧
+      symbol ∈ cert.forward.names ∧ specializedWindows src raw.decl (raw.decl.params.zip i.types) args ws = some projected ∧
+      b.code[Alignment.head b j]? = some (.step (.call symbol [] args projected) l r) ∧
       Alignment.Site cert.meaning graph cert.forward.names a b y l ∧
-      (Alignment.refusal cert.meaning graph (.call symbol [] args ws) →
+      (Alignment.refusal cert.meaning graph (.call symbol [] args projected) →
         Alignment.Site cert.meaning graph cert.forward.names a b z r) := by
   obtain ⟨act,picked,sequence⟩ := o.instruction hit site.live
-  cases selection : target src linked named (.ofCall n ts (raw.decl.params.zip i.types)) <;>
-    simp [Context.expansion,context,action,plan,instruction,selection] at picked
+  cases sized : specializedWindows src raw.decl (raw.decl.params.zip i.types) args ws <;>
+    simp [Context.expansion,context,action,plan,instruction,sized] at picked
+  cases selection : target src linked named (.ofCall n ts (raw.decl.params.zip i.types)) <;> simp [selection] at picked
   rename_i symbol
   subst act
   obtain ⟨impl,chosen,checked,_,roundtrip⟩ := target_selected selection
   obtain ⟨l,r,edges⟩ := site.step sequence
-  exact ⟨impl,symbol,l,r,chosen,checked,roundtrip,site.calls sequence,edges⟩
+  exact ⟨impl,symbol,l,r,_,chosen,checked,roundtrip,site.calls sequence,rfl,edges⟩
 
 theorem callback (o : Original cert.context i raw a)
     (same : Alignment.Body cert.meaning graph cert.forward.names a b)

@@ -28,7 +28,7 @@ private theorem one (hit : a ∈ e.plan) :
     obtain ⟨w,test⟩ := win
     cases test
     · simp [tests,left,Defined,Clear,fitsAt]
-    obtain ⟨kind,t,here,home,first,len⟩ := e.window pos left
+    obtain ⟨kind,t,here,home,first,len,_⟩ := e.window pos left
     obtain ⟨v,i,n,seen,off,count⟩ := e.values pos left ready.2
     obtain ⟨d,same,_,view⟩ := st.view seen kind home
     have size : Workers.WordVal (C.Objects.Machine.lookup (f.scope req).vars c) (.load (.outer (.field t.parent "len"))) d.length := by

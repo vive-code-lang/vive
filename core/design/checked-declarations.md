@@ -213,7 +213,8 @@ and carry it through the entire call.
 [`Materialization.layout`](../Vive/Core/Check/Elaboration/Materialization.lean)
 pairs each physical argument with its operand and formal. For a slot
 that existed when the operands were resolved, `Layout.original`
-recovers the same index and window at the same position. A discarded
+recovers the same index and window bounds at the same position.
+The matched view type supplies the stride. A discarded
 result uses a whole slot added for this call. A loan can share a new
 descriptor and retain the original window.
 The checker and [native argument emitter](../Vive/Core/Native/Arguments.lean)
@@ -754,6 +755,15 @@ checks that the worker returns each requested descriptor and that it reaches
 the caller’s next invocation intact. In the [matched copy](../tests/integration/source_forms/logical_calls/windows.py),
 an oversized range takes the caller’s failure path before the copy starts.
 If the copy writes before refusing, its error arm sees both the error and the write.
+
+Typed call windows count elements. [Preflight](../Vive/Core/Reference/Preparation.lean)
+bounds each projected interval in bytes given the descriptor’s stride.
+[Sibling separation](../Vive/Core/Reference/WindowSeparation.lean)
+covers both ordered element ranges and an empty window alongside the
+whole view. The [record examples](../tests/integration/object_views/access.vive)
+compare synchronous and parallel calls on padded records. A rejected
+cut never launches either worker. A launched sibling can still edit
+its range when the other refuses.
 
 The schedule check follows each reachable pair of instructions through calls,
 forks and all four join outcomes. It compares the grant cuts, bank layout,

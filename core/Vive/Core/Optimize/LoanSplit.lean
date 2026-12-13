@@ -35,6 +35,7 @@ def checked (s : LoanSplit) (issues : Op → Bool) (p : CheckedProc) : Bool :=
 
 def opens (parent dst : Nat) : Op → Bool
   | .openWindow w => w.source == parent && w.dst == dst
+  | .object (.view d a (.lit k) _ ⟨_,.same⟩) => k == 0 && a == parent && d == dst
   | _ => false
 
 def lent (q : CheckedProc) (xs : List Nat) (ws : List CallWindow) (i result : Nat) : Bool :=
@@ -46,7 +47,7 @@ def windows (s : LoanSplit) (q : CheckedProc) (xs : List Nat) (a b : CallWindow)
   let l := a.position
   let r := b.position
   let ws := [a,b]
-  l != r && xs[l]? == some s.parent && xs[r]? == some s.parent &&
+  a.stride == 1 && b.stride == 1 && l != r && xs[l]? == some s.parent && xs[r]? == some s.parent &&
     windowsApart (some a) (some b) &&
     ((lent q xs ws l s.left && lent q xs ws r s.right) ||
      (lent q xs ws r s.left && lent q xs ws l s.right))

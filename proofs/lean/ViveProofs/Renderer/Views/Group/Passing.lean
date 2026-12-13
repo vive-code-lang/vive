@@ -53,15 +53,16 @@ theorem pass (pins : Loans.Pinned f.worker label c) (input : Inputs rs g.proc.de
   case some.some pair lit =>
     obtain ⟨w,test⟩ := pair
     rw [src,dst] at scope
+    obtain ⟨⟨unit,width⟩,scope⟩ := scope
     obtain ⟨v,i,n,get,first,len,nFit,iFit⟩ := fits b ready accepted pos src
     obtain ⟨d,load,enc,live⟩ := st.view get
     obtain ⟨child,ptr,held,sub⟩ := projected_view (i := i) (n := n) enc live (by omega)
     have from_ := integer (st.arg first scope.2.1)
     have size_ := integer (st.arg len scope.2.2)
-    refine ⟨some (.view child),by simp [Route.pass,dst,slot,load,from_,size_,ptr],?_,?_⟩
+    refine ⟨some (.view child),by simp [Route.pass,dst,slot,load,from_,size_,width,ptr],?_,?_⟩
     · intro u hv
       have value_ : Transfers.read s a = some (.byteView (projected v i n)) := by
-        simp [Transfers.read,src,get,first,len,projected,Except.toOption]
+        simp [Transfers.read,src,get,first,len,unit,projected,Except.toOption]
       cases Option.some.inj (value_.symm.trans hv)
       exact ⟨_,rfl,held⟩
     · intro mode v eq

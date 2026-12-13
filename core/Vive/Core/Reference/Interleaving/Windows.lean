@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Prelude
-import Vive.Core.ByteWindows
+import Vive.Core.Reference.WindowSeparation
 
 /-! From caller permissions and checked window operands to worker backing. -/
 namespace Vive.Core.Reference.Interleaving.Entry
@@ -12,11 +12,24 @@ private def editable (d : Proc) (i : Nat) := d.slots[i]!.ty.byteCarrier == .mutb
 def Windowed (caller : Proc) (row : Shapes) (callee : Proc) (xs : List Nat) (ws : List CallWindow) : Prop :=
   (ws.map (·.position)).Nodup ∧ xs.length = callee.args.length ∧
   (∀ w ∈ ws, w.position < xs.length ∧ row[xs[w.position]!]!.origin?.isSome = true ∧
-    word row w.start = true ∧ word row w.count = true) ∧
+    word row w.start = true ∧ word row w.count = true ∧ w.stride = strides row xs[w.position]!) ∧
   ∀ i : Fin xs.length, editable callee i.val = true → editable caller xs[i] = true ∧ strides row xs[i] = 1 ∧
     ∀ j : Fin xs.length, i.val ≠ j.val → xs[i] = xs[j] → windowsApart (window ws i.val) (window ws j.val) = true
 
 instance (d row f xs ws) : Decidable (Windowed d row f xs ws) := by unfold Windowed; infer_instance
+
+theorem Windowed.units (ok : Windowed d row f xs ws) (j : Fin xs.length)
+    (hit : w ∈ ws) (at_ : w.position = j.val) : w.stride = strides row xs[j] := by
+  simpa [at_,j.isLt] using (ok.2.2.1 w hit).2.2.2.2
+
+private theorem Windowed.advance (ok : Windowed d row f xs ws) (j : Fin xs.length)
+    (w : CallWindow) (hit : window ws j.val = some w) : w.stride = strides row xs[j] :=
+  ok.units j (List.mem_of_find?_eq_some hit) (by simpa using List.find?_some hit)
+
+private theorem enclosed (r : Portion s parent child win) (units : ∀ w, win = some w → w.stride = n) :
+    ByteOrigin.Within (extent n parent) (extent n child) := by
+  simpa only [extent,ByteOrigin.extent_scale] using
+    r.within (n := max 1 n) (fun w hit => (units w hit) ▸ Nat.le_max_right 1 n)
 
 /-- Preflight contributes one common frame for its selected windows.
     Whole arguments retain the same bounds and permissions. -/
@@ -87,14 +100,13 @@ private inductive Received (s : Slots) : Option CallWindow → Option Value → 
 
 private theorem Received.shape {shape : Shape} (h : Received s win old new) (seen : Shape.holds o shape old)
     (cell : args[i]! = new) (picked : window ws i = win) (size : sizes i = shape.width)
-    (raw : editable d i = true → sizes i = 1) :
+    (units : ∀ w, win = some w → w.stride = shape.width) (raw : editable d i = true → sizes i = 1) :
     (shape.atWindow o.length d i win).holds (issued o ⟨d,args,sizes⟩ ws) new := by
   cases h with
   | whole => exact seen.grow issued_grows
   | part cut =>
     obtain ⟨roots,w,n,rfl,prior⟩ := Shape.byte seen
-    obtain ⟨_,_,_,_,hit⟩ := cut
-    have within := extent_within n (ByteView.window_within hit)
+    have within := enclosed (win := some _) cut units
     have narrow := (prior.grow (issued_grows (f := Origin.mk d args sizes) (ws := ws))).narrow within
     have someCut : ws.isEmpty = false := by cases ws <;> first | contradiction | rfl
     refine ⟨_,rfl,by simp,fun pos member => ?_⟩
@@ -129,10 +141,6 @@ private theorem prepared (ready : ∀ w ∈ ws, WindowInputs s xs w) (unique : (
     simp only [Fin.getElem_fin,original,actual]
     exact .part slice
 
-def Portion (s : Slots) (parent child : ByteView) : Option CallWindow → Prop
-  | none => child = parent
-  | some win => WindowSlice s win parent child
-
 private theorem Received.parent (seen : Received s w old (some (.byteView child))) :
     ∃ parent, old = some (.byteView parent) ∧ Portion s parent child w := by
   cases seen with
@@ -148,57 +156,6 @@ theorem projected (done : prepareCall s xs ws = .ok (some (actual,parents)))
   cases done.symm.trans ran
   exact (value ▸ views j).parent
 
-theorem Portion.within (r : Portion s parent child w) :
-    ByteOrigin.Within parent child := by
-  cases w with
-  | none => cases r; exact .refl _
-  | some win =>
-    obtain ⟨_,_,_,_,view⟩ := r
-    exact ByteView.window_within view
-
-theorem Portion.backed (r : Portion s parent child w) (ok : Interleaving.valid m parent) :
-    Interleaving.valid m child :=
-  r.within.backed ok
-
-theorem Portion.inside (r : Portion s parent child w) (hit : covers child region offset) :
-    covers parent region offset :=
-  covers.inside r.within hit
-
-private theorem touched (r : WindowSlice s win parent child) (hit : covers child region offset) :
-    ∃ start count, readArg s win.start = .ok start ∧ readArg s win.count = .ok count ∧
-      parent.start + start.toNat ≤ offset ∧ offset < parent.start + start.toNat + count.toNat := by
-  obtain ⟨i,n,lo,hi,view⟩ := r
-  refine ⟨i,n,lo,hi,?_⟩
-  unfold ByteView.window at view
-  split at view <;> cases view
-  dsimp [covers] at hit
-  split at hit <;> simp_all <;> omega
-
-private theorem empty (r : WindowSlice s win parent child) (zero : win.count = .lit 0)
-    (hit : covers child region offset) : False := by
-  obtain ⟨_,_,_,n,lower,upper⟩ := touched r hit
-  rw [zero] at n
-  cases n
-  simp at upper
-  omega
-
-theorem Portion.apart (left : Portion s parent x a) (right : Portion s parent y b)
-    (ok : windowsApart a b = true) (l : covers x r i) (h : covers y r i) : False := by
-  cases a <;> cases b
-  · contradiction
-  · exact empty right (by simpa [windowsApart] using ok) h
-  · exact empty left (by simpa [windowsApart] using ok) l
-  · simp only [windowsApart,Bool.or_eq_true,decide_eq_true_eq] at ok
-    obtain ⟨_,_,u,un,ux,uy⟩ := touched left l
-    obtain ⟨_,_,v,vn,vx,vy⟩ := touched right h
-    rcases ok with ((zero | zero) | before) | before
-    · exact empty left zero l
-    · exact empty right zero h
-    · have := ByteRanges.Window.before_sound before u un v
-      omega
-    · have := ByteRanges.Window.before_sound before v vn u
-      omega
-
 /-- Preflight cannot fault on typed operands. On success every byte
     in the new frame is backed, with exclusive writes even when one
     mutable input supplied multiple projected operands. -/
@@ -209,7 +166,7 @@ theorem Windowed.prepare (ok : Windowed d row f xs ws) (fit : Fit o row s)
       let fresh := Origin.mk f args (strides next)
       Fit (issued o fresh ws) next args ∧ Origin.valid fresh m := by
   have ready (w : CallWindow) (member : w ∈ ws) : WindowInputs s xs w := by
-    obtain ⟨inside,view,i,n⟩ := ok.2.2.1 w member
+    obtain ⟨inside,view,i,n,_⟩ := ok.2.2.1 w member
     obtain ⟨_,_,v,_⟩ := fit.view view
     obtain ⟨_,x⟩ := fit.word i
     obtain ⟨_,y⟩ := fit.word n
@@ -227,7 +184,7 @@ theorem Windowed.prepare (ok : Windowed d row f xs ws) (fit : Fit o row s)
     · rw [getElem!_pos (rebase o.length row f xs ws) j (by simp [rebase,valid])]
       simp only [rebase,Array.getElem_ofFn]
       have size := rebase_width (frame := o.length) (d := f) (row := row) (ws := ws) ⟨j,valid⟩
-      exact (ready ⟨j,valid⟩).shape (fit.slot _) rfl rfl size fun edit =>
+      exact (ready ⟨j,valid⟩).shape (fit.slot _) rfl rfl size (ok.advance ⟨j,valid⟩) fun edit =>
         size.trans (ok.2.2.2 ⟨j,valid⟩ edit).2.1
     · rw [getElem!_neg (rebase o.length row f xs ws) j (by simpa [rebase] using valid), getElem!_neg args j (by omega)]
       rfl
@@ -238,7 +195,7 @@ theorem Windowed.prepare (ok : Windowed d row f xs ws) (fit : Fit o row s)
     obtain ⟨_,hv,view⟩ := atIndex.parent
     change valid m (extent (strides (rebase o.length row f xs ws) i) v)
     rw [rebase_width ⟨i,bounded _ _ seen⟩]
-    exact (extent_within _ view.within).backed (base.1 _ _ hv)
+    exact (enclosed view (ok.advance ⟨i,bounded _ _ seen⟩)).backed (base.1 _ _ hv)
   · intro i j x y ne edit vx vy r b touchedX touchedY
     change args[i]! = _ at vx
     change args[j]! = _ at vy
@@ -253,13 +210,18 @@ theorem Windowed.prepare (ok : Windowed d row f xs ws) (fit : Fit o row s)
     obtain ⟨w,one,checked⟩ := ok.2.2.2 a edit
     change covers (extent (strides (rebase o.length row f xs ws) c.val) y) r b at touchedY
     rw [rebase_width c] at touchedY
+    have leftWidth := ok.advance a
+    have rightWidth := ok.advance c
+    rw [one] at leftWidth
     by_cases same : xs[a] = xs[c]
     · rw [←same,one,extent_bytes] at touchedY
       rw [same,hk] at hl
       cases hl
-      exact lx.apart ry (checked c ne same) touchedX touchedY
+      rw [←same,one] at rightWidth
+      exact lx.apart ry leftWidth rightWidth (checked c ne same) touchedX touchedY
     · exact base.2 _ (List.getElem_mem a.isLt) _ (List.getElem_mem c.isLt) l k same w hl hk _ _
-        (lx.inside touchedX) (touchedY.inside (extent_within _ ry.within))
+        (touchedX.inside (lx.within (fun w h => Nat.le_of_eq (leftWidth w h))))
+        (touchedY.inside (enclosed ry rightWidth))
 
 def callShapes (frame : Nat) (row : Shapes) (d : Proc) (xs : List Nat) (ws : List CallWindow) :=
   if ws.isEmpty then gatherArgs row xs else rebase frame row d xs ws

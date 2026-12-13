@@ -32,6 +32,7 @@ private theorem one (hit : (a,r) ∈ b.plan.zip b.routes) :
     | none => simp [left,right,window] at scope
     | some lit =>
       rw [left,right] at scope
+      obtain ⟨_,scope⟩ := scope
       obtain ⟨v,i,n,view,off,len⟩ := values b ready pos left
       obtain ⟨d,found,_,enc,_⟩ := st.binding view scope.1
       have terms := testWindow (sizeField found) (st.arg off scope.2.1) (st.arg len scope.2.2)

@@ -17,7 +17,7 @@ abbrev Prior := Nat → Visit
 
 def Snapshot.valueAt (seen : Prior) (b : Snapshot) := readArg (seen b.ready).slots b.value
 
-def Binding.request (seen : Prior) (b : Binding) := (b.view.position,b.start.valueAt seen,b.count.valueAt seen)
+def Binding.request (seen : Prior) (b : Binding) := (b.view.position,b.start.valueAt seen,b.count.valueAt seen,b.stride)
 
 def History (p : Frame.Order.Program) (q : CheckedProc) (policy : RunPolicy) (start slots : Slots)
     (events : List Event) (seen : Prior) (xs : List Binding) :=

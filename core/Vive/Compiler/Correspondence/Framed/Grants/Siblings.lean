@@ -19,27 +19,42 @@ private theorem length (step : Performs g d policy s (.len n src) sample ok t)
   | denied no => contradiction
   | scheduled no => cases no
 
-private theorem whole (step : Performs g d policy s ((Method.window n).operation dst src) sample true t)
+def opening (layout : Option ObjectShape.Layout) (first count : Arg) :=
+  layout.elim (.bytes first count) (Method.view first count)
+
+@[simp] private theorem opening_coordinates (layout : Option ObjectShape.Layout) :
+    (opening layout first count).coordinates = [first,count] := by cases layout <;> rfl
+
+private theorem whole (step : Performs g d policy s ((opening layout (.lit 0) (.reg n)).operation dst src) sample true t)
     (held : liveAt s src = .ok (.byteView view)) (room : dst < s.size)
     (size : readArg s (.reg n) = .ok view.length.toUInt64) (fit : view.length.toUInt64.toNat = view.length) :
     liveAt t dst = .ok (.byteView view) := by
   obtain ⟨_,_,ran,ok,_,rfl⟩ := Method.executed step
   obtain ⟨_,_,raw,image,slots⟩ := Method.image ran ok
   cases Except.ok.inj (held.symm.trans raw)
-  cases image with
-  | bytes same start count projected =>
-    cases same
-    cases start
-    cases Except.ok.inj (size.symm.trans count)
-    simp [ByteView.window,fit] at projected
-    subst_vars
-    rw [slots]
-    exact liveAt_set_self room _
+  cases layout
+  · cases image with
+    | bytes same start count projected =>
+      cases same
+      cases start
+      cases Except.ok.inj (size.symm.trans count)
+      simp [ByteView.window,fit] at projected
+      subst_vars
+      rw [slots]
+      exact liveAt_set_self room _
+  · cases image with
+    | view same start count _ =>
+      cases same
+      cases start
+      cases Except.ok.inj (size.symm.trans count)
+      simp [fit] at slots
+      rw [slots]
+      exact liveAt_set_self room _
 
-private def reborrow (src dst n : Nat) : Consumer (Bool × Bool) :=
+private def reborrow (layout : Option ObjectShape.Layout) (src dst n : Nat) : Consumer (Bool × Bool) :=
   ⟨dst, (false,false),fun op ok (measured,ready) =>
     (decide (op = .len n src) || (measured && Frame.Homes.stable op n),
-     (measured && ok && decide (op = (Method.window n).operation dst src)) || (ready && Frame.Homes.stable op dst)),
+     (measured && ok && decide (op = (opening layout (.lit 0) (.reg n)).operation dst src)) || (ready && Frame.Homes.stable op dst)),
     Prod.snd⟩
 
 private def steady (src : Nat) : Instr → Bool
@@ -49,7 +64,7 @@ private def steady (src : Nat) : Instr → Bool
 private theorem reborrowed {q : CheckedProc} (keep : q.code.all (steady src))
     (run : Actual g q policy initial pc s log) (bound : n < initial.size ∧ dst < initial.size)
     (start : liveAt initial src = .ok (.byteView v)) (fit : v.length.toUInt64.toNat = v.length) :
-    liveAt s src = .ok (.byteView v) ∧ ∃ state, (reborrow src dst n).Seen g q pc state ∧
+    liveAt s src = .ok (.byteView v) ∧ ∃ state, (reborrow layout src dst n).Seen g q pc state ∧
       (state.1 = true → readArg s (.reg n) = .ok v.length.toUInt64) ∧
       (state.2 = true → liveAt s dst = .ok (.byteView v)) := by
   induction run with
@@ -81,6 +96,7 @@ structure Call where
   args : List Nat
   windows : List CallWindow
   part : CallWindow
+  layout : Option ObjectShape.Layout
   last : CallWindow
   out : Nat
 
@@ -88,11 +104,11 @@ namespace Call
 variable {b : Call}
 
 def op (b : Call) : Op := .call b.name b.types b.args b.windows
-def method (b : Call) := Method.bytes b.part.start b.part.count
+def method (b : Call) := opening b.layout b.part.start b.part.count
 def route (b : Call) : Route := ⟨⟨b.parent,{},b.parent⟩,b.dst,b.method⟩
 
 abbrev Positions (b : Call) :=
-  (b.windows.map (·.position)).Nodup ∧ (∀ w ∈ b.windows, w.position < b.args.length ∧ w.position ≠ b.out) ∧
+  (b.part.stride = b.layout.elim 1 (·.size) ∧ (b.windows.map (·.position)).Nodup) ∧ (∀ w ∈ b.windows, w.position < b.args.length ∧ w.position ≠ b.out) ∧
   b.part ∈ b.windows ∧ b.args[b.part.position]? = some b.parent ∧
   b.last ∈ b.windows ∧ Analysis.ListCounts.Last b.args b.parent b.last.position ∧ Analysis.ListCounts.Last b.args b.dst b.out
 
@@ -101,7 +117,7 @@ private def returning (q : CheckedProc) (i : Nat) := q.code[i]? matches some (.r
 abbrev Worker (b : Call) (g : Checked) (q : CheckedProc) :=
   q.decl.nativeLeaf = none ∧ b.args.length = q.decl.args.length ∧
   b.args.length < q.decl.slots.length ∧ q.code.all (steady b.part.position) ∧
-  ∀ pc m, (reborrow b.part.position b.out b.args.length).Seen g q pc m → returning q pc → m.2 = true
+  ∀ pc m, (reborrow b.layout b.part.position b.out b.args.length).Seen g q pc m → returning q pc → m.2 = true
 
 private theorem copied {args : Slots} (checked : b.Worker g q) (positions : b.Positions)
     (ready : prepareCall s b.args b.windows = .ok (some (args,parents)))
@@ -110,7 +126,7 @@ private theorem copied {args : Slots} (checked : b.Worker g q) (positions : b.Po
     ∃ v child, s[b.parent]! = some (.byteView v) ∧
       (restoreParents parents back)[b.out]! = some (.byteView child) ∧ WindowSlice s b.part v child := by
   obtain ⟨_,arity,scratch,unchanged,passes⟩ := checked
-  obtain ⟨single,range_,use_,base,_,_,dst⟩ := positions
+  obtain ⟨⟨_,single⟩,range_,use_,base,_,_,dst⟩ := positions
   have fits := fun w h => (range_ w h).1
   have n := prepare_size ready
   have size := entrySlots_width (q:=q) (n.trans arity)
@@ -130,7 +146,7 @@ private theorem copied {args : Slots} (checked : b.Worker g q) (positions : b.Po
     exact target
   have space : b.out < (entrySlots q args).size := by
     rw [size]; exact Nat.lt_trans (List.getElem?_eq_some_iff.mp dst.1).1 scratch
-  obtain ⟨_,m,seen,_,take_⟩ := reborrowed unchanged trace ⟨size.symm ▸ scratch,space⟩ input bounded
+  obtain ⟨_,m,seen,_,take_⟩ := reborrowed (layout := b.layout) unchanged trace ⟨size.symm ▸ scratch,space⟩ input bounded
   refine ⟨v,child,by simpa [base] using source,?_,cut⟩
   rw [restore_plain_value ready (fun w h => (range_ w h).2)]
   exact liveAt_iff.mp (take_ (passes pc m seen (by simp [returning,ret])))
@@ -146,8 +162,8 @@ theorem Receipt.current (h : b.Receipt s log v child) :
     liveAt s b.parent = .ok (.byteView v) ∧ WindowSlice s b.part v child := by
   obtain ⟨_,_,_,_,source,_,⟨a,n,start,count,cut⟩,held⟩ := h
   exact ⟨(held (.reg b.parent) (by simp [Route.keys,route])).trans (liveAt_iff.mpr source),
-    a,n,(sameArg (held _ (by simp [Route.keys,route,method,Method.coordinates]))).trans start,
-    (sameArg (held _ (by simp [Route.keys,route,method,Method.coordinates]))).trans count,cut⟩
+    a,n,(sameArg (held _ (by simp [Route.keys,route,method]))).trans start,
+    (sameArg (held _ (by simp [Route.keys,route,method]))).trans count,cut⟩
 
 private def issued (b : Call) (s : Slots) (log : List Event) :=
   ∃ v child, b.Receipt s log v child ∧ liveAt s b.dst = .ok (.byteView child)
@@ -230,20 +246,23 @@ def check (b : Call) (g : Checked) (q : CheckedProc) (actuals : List Nat) : Opti
         b.method.coordinates.all (Frame.Lifetime.stable b.op) then
       if inner : w.decl.nativeLeaf = none ∧ b.args.length = w.decl.args.length ∧
           b.args.length < w.decl.slots.length ∧ w.code.all (steady b.part.position) then
-        let passed ← ((reborrow b.part.position b.out b.args.length).checkAt g w (returning w) "missing child").toOption
-        let kept ← (b.flow.checkAt g q (consumes q actuals) "missing byte grant").toOption
+        let passed ← ((reborrow b.layout b.part.position b.out b.args.length).checkAt g w (returning w) "missing child").toOption
+        let kept ← (b.flow.checkAt g q (consumes q actuals) "missing view grant").toOption
         return ⟨outer.1,outer.2.1,outer.2.2.1,outer.2.2.2,
           ⟨w,target,inner.1,inner.2.1,inner.2.2.1,inner.2.2.2,passed.down⟩,kept.down⟩
     none
 
-def candidate? (dst : Nat) : Instr → Option Call
+def candidate? (g : Checked) (q : CheckedProc) (dst : Nat) : Instr → Option Call
   | .step (.call name ts ids ws) .. => do
     guard (!ws.isEmpty)
     let out ← ids.idxOf? dst
     let part ← ws.find? (fun w => w.position + ids.length / 2 == out)
     let src ← ids[part.position]?
     let last ← ws.find? fun w => decide (Analysis.ListCounts.Last ids src w.position)
-    return ⟨src,dst,name,ts,ids,ws,part,last,out⟩
+    let layout ← match q.decl.slots[src]!.ty with
+      | .view _ elem => (ObjectShape.layoutOf g.records elem).toOption.map some
+      | _ => some none
+    return ⟨src,dst,name,ts,ids,ws,part,layout,last,out⟩
   | _ => none
 
 end Call

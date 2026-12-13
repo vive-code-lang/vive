@@ -13,6 +13,7 @@ structure Window where
   parent : Place
   start : Expr
   count : Expr
+  stride : Nat
   deriving DecidableEq, Repr
 
 def Window.tests (w : Window) : List Expr :=
@@ -55,11 +56,15 @@ private def window (ts : Tokens) : Option (Window × Tokens) := do
   let .symbol "(" :: ts := ts | none
   let (n, .symbol "?" :: ts) ← primary ts | none
   let (.load (.outer (.field p "data")), .symbol "+" :: ts) ← primary ts | none
-  let (offset, .symbol ":" :: ts) ← size ts | none
+  let (offset,ts) ← size ts
+  let (stride,ts) ← match ts with
+    | .symbol ":" :: rest => some (1,rest)
+    | .symbol "*" :: .number width :: .symbol ":" :: rest => some (width,rest)
+    | _ => none
   let (.load (.outer (.field original "data")), .symbol ")" :: .symbol "," :: ts) ← primary ts | none
   let (len, .symbol "}" :: ts) ← size ts | none
   guard (original == p && len == n)
-  return (⟨p,offset,n⟩,ts)
+  return (⟨p,offset,n,stride⟩,ts)
 
 private def literal (pointer : Bool) (ts : Tokens) : Option (Operand × Tokens) := do
   let .name "VV_LITERAL" :: .symbol "(" :: .name ty :: .symbol ")" :: .symbol "{" :: ts := ts | none

@@ -168,7 +168,7 @@ theorem Certificate.definition (cert : Certificate src linked graph named root)
   simpa [instructions,identity] using code
 
 /-- Every input call maps to its selected, bounds-checked instance. The
-    concrete call keeps the ordered actuals, windows and two continuations.
+    concrete call keeps the ordered actuals, bounds and two continuations.
     The reverse symbol lookup prevents merging distinct typed targets. -/
 theorem Certificate.call {pc : Nat} (cert : Certificate src linked graph named root)
     (inside : n ∈ cert.link.names) (instance_ : instanceOf named n = some i)
@@ -177,7 +177,8 @@ theorem Certificate.call {pc : Nat} (cert : Certificate src linked graph named r
     let request := ProcInstance.ofCall name ts (raw.decl.params.zip i.types)
     ∃ impl symbol, choose src.bindings request = some impl ∧ linked.selectMethod request = .ok impl ∧
       instanceOf named symbol = some impl ∧ symbol ∈ cert.link.names ∧
-      q.code[pc]? = some (.step (.call symbol [] args windows) yes no) := by
+      ∃ projected, specializedWindows src raw.decl (raw.decl.params.zip i.types) args windows = some projected ∧
+        q.code[pc]? = some (.step (.call symbol [] args projected) yes no) := by
   obtain ⟨_,_,_,hi,hs,hq,_,code⟩ := cert.definition inside
   cases Option.some.inj (hi.symm.trans instance_)
   cases Option.some.inj (hs.symm.trans body)
@@ -185,6 +186,7 @@ theorem Certificate.call {pc : Nat} (cert : Certificate src linked graph named r
   have atPC := congrArg (fun code : Array (Option Instr) => code[pc]?) code
   simp only [Array.getElem?_map,Array.getElem?_mapIdx,fetch,Option.map_some,instruction] at atPC
   cases hit : q.code[pc]? <;> simp [hit] at atPC
+  cases sized : specializedWindows src raw.decl (raw.decl.params.zip i.types) args windows <;> simp [instruction,sized] at atPC
   cases picked : target src linked named (ProcInstance.ofCall name ts (raw.decl.params.zip i.types)) <;> simp [instruction,picked] at atPC
   rename_i sym
   subst_vars
@@ -193,7 +195,7 @@ theorem Certificate.call {pc : Nat} (cert : Certificate src linked graph named r
   cases Option.some.inj (hb.symm.trans compiled)
   obtain ⟨_,_,_,_,assigned,closed⟩ := same
   simp only [identity,Array.map_id] at assigned
-  refine ⟨impl,sym,chosen,checked,roundtrip,closed sym ?_,rfl⟩
+  refine ⟨impl,sym,chosen,checked,roundtrip,closed sym ?_,_,rfl,rfl⟩
   apply List.mem_filterMap.mpr
   rw [←assigned]
   exact ⟨_,Array.mem_toList.mpr (Array.mem_of_getElem? hit),rfl⟩

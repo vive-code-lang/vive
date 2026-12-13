@@ -47,7 +47,8 @@ def Choice.SourceWindow (c : Choice p scope methods d ln inv) (w : CallWindow) :
     c.inputs[w.position]? = some word ∧ c.decl.args[w.position]? = some formal ∧
     c.actuals[w.position]? = some (actual,some w) ∧
     Input p.records d ln c.decl (word,formal) (some name) ∧
-    (OperandScope.ofProc frame).callActual name w.position = .ok (slot,some w)
+    ∃ raw, (OperandScope.ofProc frame).callActual name w.position = .ok (slot,some raw) ∧
+      w = {raw with stride := w.stride}
 
 theorem Choice.window (c : Choice p scope methods d ln inv) (mem : w ∈ c.actuals.filterMap Prod.snd) :
     c.SourceWindow w := by
@@ -63,11 +64,17 @@ theorem Choice.window (c : Choice p scope methods d ln inv) (mem : w ∈ c.actua
   obtain ⟨_,_,_,a,formal,_,source,read,at_,projected⟩ := entries _ _ word
   rw [found] at at_
   cases Option.some.inj at_
+  generalize e : (j,some w) = actual at projected
   cases projected with
+  | whole => cases e
   | carry =>
+    have eq := (Prod.mk.inj e).2.symm
+    obtain ⟨raw,window,rfl⟩ := Option.map_eq_some.mp eq
+    subst_vars
     cases read with
     | slot hit =>
-      rw [(CallTyping.actual hit).2 _ rfl]
-      exact ⟨frame,_,_,_,_,j,word,formal,found,source,hit⟩
+      have at_ := (CallTyping.actual hit).2 _ rfl
+      simp only [at_] at found ⊢
+      exact ⟨frame,_,_,_,_,j,word,formal,found,source,raw,hit,by simp only [at_]⟩
 
 end ViveProofs.CoreSyntax.Policy.Transport

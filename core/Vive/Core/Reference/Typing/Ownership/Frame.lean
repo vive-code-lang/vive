@@ -25,8 +25,8 @@ theorem inert_view (view : t.isView) : Inert rs t := by
   apply inert_borrowed
   cases t <;> first | contradiction | rfl
 
-theorem inert_byteView (bytes : t.isByteView) : Inert rs t :=
-  inert_view (by simp [Ty.isView,Ty.isMemoryView,bytes])
+theorem inert_window (view : t.isWindow) : Inert rs t :=
+  inert_view (by simpa [Ty.isView,Ty.isMemoryView,Ty.isWindow,or_assoc] using Or.inr (a := t = .span) view)
 
 export Typing (forget_permission)
 

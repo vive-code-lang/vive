@@ -30,10 +30,11 @@ theorem call (cert : Selection.Validation src linked graph named root)
     (site : Alignment.Site cert.meaning graph cert.forward.names a b pc j)
     (hit : raw.code[pc]? = some (.step (.call n ts args ws) y z)) :
     let request := ProcInstance.ofCall n ts (raw.decl.params.zip i.types)
-    ∃ symbol l r, Dispatch src.bindings linked named request symbol ∧
-      symbol ∈ cert.forward.names ∧ b.code[Alignment.head b j]? = some (.step (.call symbol [] args ws) l r) := by
-  obtain ⟨impl, symbol, l, r, chosen, checked, instance_, inside, code, _⟩ := cert.call o site hit
-  exact ⟨symbol, l, r,⟨impl, choose_sound chosen, checked, instance_⟩, inside, code⟩
+    ∃ symbol l r projected, Dispatch src.bindings linked named request symbol ∧
+      symbol ∈ cert.forward.names ∧ Selection.specializedWindows src raw.decl (raw.decl.params.zip i.types) args ws = some projected ∧
+      b.code[Alignment.head b j]? = some (.step (.call symbol [] args projected) l r) := by
+  obtain ⟨impl, symbol, l, r, projected, chosen, checked, instance_, inside, windows, code, _⟩ := cert.call o site hit
+  exact ⟨symbol, l, r, projected, ⟨impl, choose_sound chosen, checked, instance_⟩, inside, windows, code⟩
 
 theorem callback (cert : Selection.Validation src linked graph named root)
     (o : Selection.Original cert.context i raw a)

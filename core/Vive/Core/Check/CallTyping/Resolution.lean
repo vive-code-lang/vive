@@ -56,7 +56,7 @@ private theorem choose (ok : callTarget p ms requested types = .ok (f,ts)) :
     exact .concrete selection read (List.isEmpty_iff.mp closed)
 
 private theorem one (ok : checkFrameArg (.ofProc d) original f bs i w arg = .ok ()) :
-    Frame d f bs ((i,w),arg) ∧ (w.isSome → arg.ty.isByteView) := by
+    Frame d f bs ((i,w),arg) ∧ (w.isSome → arg.ty.isWindow) := by
   simp only [checkFrameArg,Caller.ofProc,pure_bind] at ok
   split at ok <;> try contradiction
   rename_i win

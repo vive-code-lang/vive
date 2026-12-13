@@ -1,0 +1,61 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Preparation
+import Vive.Core.Reference.Interleaving.Memory
+import Vive.Core.ByteWindows
+
+namespace Vive.Core.Reference
+open Interleaving (covers)
+open ByteOrigin (extent)
+
+/-- A formal receives either the original descriptor or a cut of it. -/
+def Portion (s : Slots) (parent child : ByteView) : Option CallWindow → Prop
+  | none => child = parent
+  | some win => WindowSlice s win parent child
+
+theorem Portion.within (r : Portion s parent child w) (width : ∀ x, w = some x → x.stride ≤ n) :
+    ByteOrigin.Within (extent parent n) (extent child n) := by
+  cases w with
+  | none => cases r; exact .refl _
+  | some x => exact WindowSlice.within r (width x rfl)
+
+private theorem touched (r : WindowSlice s w parent child) (width : w.stride = n)
+    (hit : covers (extent child n) region pos) :
+    ∃ i k, readArg s w.start = .ok i ∧ readArg s w.count = .ok k ∧
+      parent.start + i.toNat * n ≤ pos ∧ pos < parent.start + (i.toNat + k.toNat) * n := by
+  obtain ⟨i,k,lo,hi,view⟩ := r
+  refine ⟨i,k,lo,hi,?_⟩
+  unfold ByteView.window at view
+  split at view <;> cases view
+  simp only [covers,ByteOrigin.extent_length,width] at hit
+  simp only [extent,Nat.add_mul] at hit ⊢
+  by_cases empty : k.toNat = 0 <;> simp [empty] at hit <;> omega
+
+private theorem empty (r : WindowSlice s w parent child) (zero : w.count = .lit 0)
+    (width : w.stride = n) (hit : covers (extent child n) region pos) : False := by
+  obtain ⟨_,_,_,read,lower,upper⟩ := touched r width hit
+  rw [zero] at read
+  cases read
+  simp at upper
+  omega
+
+/-- Adjacent element ranges remain disjoint in bytes. Empty ranges can
+    share the parent's address but cover no bytes. -/
+theorem Portion.apart (left : Portion s parent x a) (right : Portion s parent y b)
+    (aw : ∀ w, a = some w → w.stride = n) (bw : ∀ w, b = some w → w.stride = n)
+    (ok : windowsApart a b = true) (l : covers (extent x n) r i) (h : covers (extent y n) r i) : False := by
+  cases a <;> cases b
+  · contradiction
+  · exact empty right (by simpa [windowsApart] using ok) (bw _ rfl) h
+  · exact empty left (by simpa [windowsApart] using ok) (aw _ rfl) l
+  · simp only [windowsApart,Bool.or_eq_true,decide_eq_true_eq] at ok
+    obtain ⟨_,_,u,un,ux,uy⟩ := touched left (aw _ rfl) l
+    obtain ⟨_,_,v,vn,vx,vy⟩ := touched right (bw _ rfl) h
+    rcases ok with ((zero | zero) | before) | before
+    · exact empty left zero (aw _ rfl) l
+    · exact empty right zero (bw _ rfl) h
+    · have := Nat.mul_le_mul_right n (ByteRanges.Window.before_sound before u un v)
+      omega
+    · have := Nat.mul_le_mul_right n (ByteRanges.Window.before_sound before v vn u)
+      omega
+
+end Vive.Core.Reference

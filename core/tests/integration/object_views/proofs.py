@@ -7,10 +7,11 @@ import tempfile
 from check import PACKED, SOURCE, VIVE
 
 
-def prove(source, name):
+def prove(source, name, *additional):
     proof = json.loads(subprocess.check_output([VIVE, 'coverage', source, name]))
-    framed = proof['exports'][0]['proofs']['sourceFramed']
-    assert framed['status'] == 'proved', (name, framed)
+    for claim in ('sourceFramed', *additional):
+        result = proof['exports'][0]['proofs'][claim]
+        assert result['status'] == 'proved', (name, result)
 
 
 def prove_indices(probe):
@@ -29,7 +30,9 @@ pub fn read_one(edit r:Reader) -> value:word
 
 if __name__ == '__main__':
     prove(PACKED, 'duplicate')
-    for name in ('history_read', 'field_windows', 'mark_split'):
+    for name in ('history_read', 'field_windows', 'mark_split', 'order_ties'):
         prove(SOURCE, name)
+    prove(SOURCE, 'copy_entry', 'renderedObjects')
+    prove(SOURCE, 'shift_entries', 'selectedLink', 'workerSeparation', 'renderedObjects')
     with tempfile.TemporaryDirectory() as tmp:
         prove_indices(Path(tmp) / 'loans.vive')

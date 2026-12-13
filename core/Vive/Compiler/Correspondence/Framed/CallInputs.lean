@@ -448,17 +448,19 @@ private def Input.lendBuffer (arg : Input) (e : Expr) : Input := Id.run do
   let window : WindowRead := ⟨base,parent,first,pure "0",count,pure "..",fun _ => arg.eval none,arg.indexReads⟩
   return {arg with term := e,window? := some window}
 
-private def siblingWorker (site : Surface.Site) (types : List String) : Read String := do
+private def siblingWorker (site : Surface.Site) (loans : List Core.Ty) : Read String := do
+  let types := loans.map (·.spelling)
   let (worker,created) ← intern .exchange (Surface.Frame.Sibling.key types)
   if created then
     let mut steps := #[]
     let mut unwind := [Command.finish false]
-    for i in [:types.length] do
+    for (ty,i) in loans.zipIdx do
       let src := s!"src{i}"
       let dst := s!"dst{i}"
       let bad := s!"bad{i}"
-      steps := steps.push (Command.effect "bytes.len" ["size",src] .next)
-      steps := steps.push (.effect "bytes.window" [dst,src,"0","size"] (.otherwise bad))
+      let (length,op) := if ty.isTypedView then ("view.len","view.open") else ("bytes.len","bytes.window")
+      steps := steps.push (Command.effect length ["size",src] .next)
+      steps := steps.push (.effect op [dst,src,"0","size"] (.otherwise bad))
       if i > 0 then unwind := .effect "drop" [s!"dst{i-1}"] .next :: unwind
       unwind := .label bad :: unwind
     let body : Program := {
@@ -478,9 +480,9 @@ def lend (site : Surface.Site) (fields : List Source.Formal) (actual : Array Nam
   let mut issued := actual
   for (x,i) in projected do
     if let some group := groups[x.actual]? then
-      let types := group.toList.map (·.ty.spelling)
-      let target ← siblingWorker site types
-      let slots ← types.mapM fun ty => temporary ty
+      let loans := Surface.Frame.Sibling.loans group ((← typeOf x.actual).bind calls.storageType?)
+      let target ← siblingWorker site loans
+      let slots ← loans.mapM fun ty => temporary ty.spelling
       let views ← Surface.Frame.Sibling.arguments group x.actual (fun v => actual[v.position]!.bounds?) do
         let len ← temporary
         if ((← typeOf x.actual).bind calls.storageType?).any Core.Ty.isByteView then

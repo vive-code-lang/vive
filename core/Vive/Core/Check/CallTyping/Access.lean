@@ -26,6 +26,13 @@ theorem Ty.byteView_actual (parent : Ty.isByteView dst) (ok : Ty.acceptsCallArg 
   · cases fmt <;> rfl
   · contradiction
 
+theorem Ty.window_actual (parent : Ty.isWindow dst) (ok : Ty.acceptsCallArg dst t) : t.isWindow := by
+  rcases (Ty.acceptsCallArg_iff _ _).mp ok with rfl | shared
+  · exact parent
+  rcases Ty.sharedView_cases shared with ⟨fmt,rfl,_⟩ | ⟨_,rfl,_⟩
+  · cases fmt <;> rfl
+  · rfl
+
 theorem Ty.byteWindow_parent (ok : Ty.acceptsByteWindow dst t) : t.isByteView :=
   (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp ok).1).1
 

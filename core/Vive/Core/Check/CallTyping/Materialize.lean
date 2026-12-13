@@ -6,14 +6,18 @@ import Vive.Core.Check.CallTyping.Storage
 namespace Vive.Core.Check.CallTyping
 open Elaboration Result
 
-/-- Placement changes only the base of a projected argument. Both
+private theorem projected (pos : Positioned i (j,w)) (h : Bounds slots (k,w)) :
+    Positioned i (k,projection w stride) ∧ Bounds slots (k,projection w stride) := by
+  cases w <;> simpa [Positioned,Bounds,projection] using And.intro pos h
+
+/-- Placement sets the element stride and may change the base. Both
     coordinates were already checked in the smaller frame. -/
 private theorem placed (p : Materialization.Placement base.length final_.length op x)
     (valid : Pending base i op) (pref : base <+: final_) : Positioned i x ∧ Bounds final_ x := by
   cases p with
-  | direct => exact ⟨valid.2,valid.1.extend pref⟩
+  | direct => exact projected valid.2 (valid.1.extend pref)
   | whole _ hi => exact ⟨by simp [Positioned],hi,by simp⟩
-  | loan _ hi => exact ⟨valid.2,hi,(valid.1.extend pref).2⟩
+  | loan _ hi => exact projected valid.2 ⟨hi,(valid.1.extend pref).2⟩
 
 private theorem checked (ins : Inputs base pos ops) (pref : base <+: final_)
     (layout : Materialization.Layout base.length final_.length (ops.zip fs) xs) :

@@ -20,9 +20,10 @@ theorem writes_inside (prepare : prepareCall slots xs ws = .ok (some (given,pare
   rw [CallInventory.value_eq_join] at live
   have seen : given[j]? = some (some (.byteView v)) := by cases cell : given[j]? <;> simp_all
   have bound : j < xs.length := (prepare_size prepare) ▸ (Array.getElem?_eq_some_iff.mp seen).1
+  obtain ⟨edit,raw,_⟩ := windows.2.2.2 ⟨j,bound⟩ (inputs_mutable right)
   obtain ⟨parent,atSlot,part⟩ := prepare_byte_view prepare (getElem?_pos xs j bound) seen
+    (fun _ hit pos => Nat.le_of_eq ((windows.units ⟨j,bound⟩ hit pos).trans raw))
   obtain ⟨roots,w,n,shape,nonempty,below⟩ := fit.origin atSlot
-  have edit := (windows.2.2.2 ⟨j,bound⟩ (inputs_mutable right)).1
   have grant := (allowed _ (List.getElem_mem bound) edit (by simp [shape,Shape.origin?])).1
   have writable : w = true := by cases w <;> simp_all [Shape.writable]
   obtain ⟨root,member⟩ := List.exists_mem_of_ne_nil roots nonempty

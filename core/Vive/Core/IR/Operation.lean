@@ -85,11 +85,12 @@ def OpenFn.checked : OpenFn → Bool
 
 abbrev Bin := IR.Bin
 
-/-- A byte actual narrowed relative to its caller's view for one synchronous call. -/
+/-- Start and count use the descriptor's units. Stride gives the bytes per unit. -/
 structure CallRange (Word : Type) where
   position : Nat
   start : Word
   count : Word
+  stride : Nat := 1
   deriving Repr, Inhabited
 
 abbrev CallWindow := CallRange Arg

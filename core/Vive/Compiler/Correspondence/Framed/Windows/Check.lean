@@ -17,10 +17,11 @@ structure Binding where
   carrier : Carrier
   start : Snapshot
   count : Snapshot
+  stride : Nat
 
 abbrev Binding.parent (b : Binding) := b.carrier.parent
 
-def Binding.window (b : Binding) : CallWindow := ⟨b.view.position,b.start.saved,b.count.saved⟩
+def Binding.window (b : Binding) : CallWindow := ⟨b.view.position,b.start.saved,b.count.saved,b.stride⟩
 
 def samples (xs : List Binding) := xs.flatMap fun b => [b.start,b.count]
 
@@ -46,7 +47,8 @@ abbrev Binding.Checked (b : Binding) (plan : Plan) (p : Frame.Order.Program) (q 
   (Capture.operand p.script (plan.names.place b.view.parent) = .ok (.reg b.carrier.owner) ∧ b.carrier.Valid p.graph q) ∧
   inv.args[b.view.position]? = some b.parent ∧
   b.view.start.Known p.script b.start ∧ b.view.count.Known p.script b.count ∧
-  b.start.Valid p q inv.pc ∧ b.count.Valid p q inv.pc ∧ b.Extent p q inv.pc
+  b.start.Valid p q inv.pc ∧ b.count.Valid p q inv.pc ∧ b.Extent p q inv.pc ∧
+  Check.projectionStride p.graph.records q.decl.slots[b.parent]!.ty = .ok b.stride
 
 private def one (plan : Plan) (checks : Frame.Lifetime.Checks p q) (inv : Invocation) (at_ : View) :
     Result {b : Binding // b.view = at_ ∧ b.Checked plan p q inv} :=
@@ -60,9 +62,12 @@ private def one (plan : Plan) (checks : Frame.Lifetime.Checks p q) (inv : Invoca
         if written : at_.start.direct?.all (· == at_.start.value) ∧ at_.count.direct?.all (· == at_.count.value) then
           letI := checks.available
           if seen : a.Valid p q inv.pc ∧ b.Valid p q inv.pc then do
-            let binding := Binding.mk at_ ⟨slot,parent⟩ a b
-            let extent ← binding.checkExtent checks inv.pc ⟨start,written.1⟩ ⟨count,written.2⟩ seen
-            return ⟨binding,rfl,⟨h,origin.down⟩,arg,⟨start,written.1⟩,⟨count,written.2⟩,seen.1,seen.2,extent.down⟩
+            match sized : Check.projectionStride p.graph.records q.decl.slots[parent]!.ty with
+            | .error err => throw err
+            | .ok stride =>
+              let binding := Binding.mk at_ ⟨slot,parent⟩ a b stride
+              let extent ← binding.checkExtent checks inv.pc ⟨start,written.1⟩ ⟨count,written.2⟩ seen
+              return ⟨binding,rfl,⟨h,origin.down⟩,arg,⟨start,written.1⟩,⟨count,written.2⟩,seen.1,seen.2,extent.down,sized⟩
           else .error s!"a coordinate of '{at_.parent}' may change before invocation"
         else .error s!"a coordinate of '{at_.parent}' has a different lexical value"
       | none => .error s!"missing window argument position {at_.position}"

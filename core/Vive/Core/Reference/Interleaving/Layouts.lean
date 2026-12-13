@@ -55,3 +55,10 @@ theorem scaled (h : ByteOrigin.Within v w) (a b : Nat) (pos : 0 < a) (bound : b 
 
 end Objects
 end Vive.Core.Reference.Interleaving
+
+namespace Vive.Core.Reference.ByteOrigin
+
+theorem extent_scale (v : ByteView) (w : Nat) : extent v w = Interleaving.Objects.scale v w := by
+  simp only [extent,Interleaving.Objects.scale]; split <;> simp_all
+
+end Vive.Core.Reference.ByteOrigin

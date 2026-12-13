@@ -317,7 +317,7 @@ def argumentWindow? (s : Callables) (src : String) (f : Source.Formal) : Option 
   let target := f.type.bind s.storageType?
   let edit := (target <|> s.storageType? src).any Core.Ty.isExclusiveView
   let (op,ty) ← s.window? src edit f.type
-  return (op,(target.filter Core.Ty.isWindow).elim ty (·.spelling))
+  return (op,if op == "view.open" then ty else (target.filter Core.Ty.isWindow).elim ty (·.spelling))
 
 def fullWindow (arg : Expr) : Expr :=
   .window arg arg.site (.literalAt arg.site 0) (.name (arg.site.token ".."))

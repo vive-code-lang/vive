@@ -12,7 +12,7 @@ structure Invocation where
   name : String
   types : List Ty
   args : List Nat
-  windows : List (Nat × Result UInt64 × Result UInt64)
+  windows : List (Nat × Result UInt64 × Result UInt64 × Nat)
   prepared : Result (Option (Slots × List (Nat × ByteView)))
 
 def invocation (s : Slots) (name : String) (ts : List Ty) (args : List Nat) (ws : List CallWindow) : Invocation :=

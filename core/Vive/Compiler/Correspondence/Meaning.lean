@@ -36,7 +36,8 @@ private theorem resolved (keyless : KeyLower.keyOperand? ins = none)
     (done : instruction src linked names d subst pc ins = some result) : Resolved result := by
   unfold instruction at done
   split at done
-  · obtain ⟨_, _, rfl⟩ := Option.map_eq_some.mp done
+  · obtain ⟨_,_,target⟩ := Option.bind_eq_some.mp done
+    obtain ⟨_,_,rfl⟩ := Option.map_eq_some.mp target
     rfl
   · dsimp only at done
     split at done <;> cases done <;> trivial

@@ -14,9 +14,10 @@ theorem call_byte_subspan (program : Checked) (policy : RunPolicy) (f : Machine.
     {saved : Machine.Continuation} {mem' : Memory} {i j : Nat} {child : ByteView}
     (site : f.proc.code[f.pc]? = some (.step (.call name types args windows) yes no))
     (stepped : Machine.advance program policy f stack mem = .ok (.next next (saved :: stack) mem'))
-    (arg : args[j]? = some i) (live : next.slots[j]? = some (some (.byteView child))) :
+    (arg : args[j]? = some i) (live : next.slots[j]? = some (some (.byteView child)))
+    (units : ∀ w ∈ windows, w.position = j → w.stride ≤ n) :
     ∃ parent : ByteView, f.slots[i]! = some (.byteView parent) ∧
-      child.span.within parent.span := by
+      (ByteOrigin.extent child n).span.within (ByteOrigin.extent parent n).span := by
   generalize shape : Machine.Next.next next (saved :: stack) mem' = result at stepped
   cases InstructionStep.observed stepped with
   | fault hit | ret hit | jump hit => simp [site] at hit
@@ -30,7 +31,7 @@ theorem call_byte_subspan (program : Checked) (policy : RunPolicy) (f : Machine.
       exact (List.getElem?_eq_some_iff.mp arg).1
     have inArgs : actual[j]? = some (some (.byteView child)) := by
       simpa [Machine.frame,entrySlots_arg inside] using live
-    obtain ⟨parent,source,inside⟩ := prepare_byte_view prepared arg inArgs
+    obtain ⟨parent,source,inside⟩ := prepare_byte_view prepared arg inArgs units
     exact ⟨parent,source,inside.spans⟩
 
 /-- If the caller's views were disjoint, two callee arguments obtained from
@@ -44,18 +45,19 @@ theorem call_disjoint_bytes (program : Checked) (policy : RunPolicy) (f : Machin
     (leftArg : args[j]? = some i) (rightArg : args[l]? = some k)
     (leftOrigin : f.slots[i]! = some (.byteView leftParent))
     (rightOrigin : f.slots[k]! = some (.byteView rightParent))
-    (apart : (Memory.Span.mk leftParent.region leftParent.start leftParent.length).disjoint
-      ⟨rightParent.region, rightParent.start, rightParent.length⟩)
+    (leftUnits : ∀ w ∈ windows, w.position = j → w.stride ≤ x)
+    (rightUnits : ∀ w ∈ windows, w.position = l → w.stride ≤ y)
+    (apart : (ByteOrigin.extent leftParent x).span.disjoint (ByteOrigin.extent rightParent y).span)
     (leftLive : next.slots[j]? = some (some (.byteView left)))
     (rightLive : next.slots[l]? = some (some (.byteView right))) :
-    ∀ a b, a < left.length → b < right.length → (left.region, left.start + a) ≠ (right.region, right.start + b) := by
-  obtain ⟨_,source,leftInside⟩ := call_byte_subspan program policy f stack mem site stepped leftArg leftLive
+    (ByteOrigin.extent left x).span.disjoint (ByteOrigin.extent right y).span := by
+  obtain ⟨_,source,leftInside⟩ := call_byte_subspan program policy f stack mem site stepped leftArg leftLive leftUnits
   rw [leftOrigin] at source
   cases source
-  obtain ⟨_,source,rightInside⟩ := call_byte_subspan program policy f stack mem site stepped rightArg rightLive
+  obtain ⟨_,source,rightInside⟩ := call_byte_subspan program policy f stack mem site stepped rightArg rightLive rightUnits
   rw [rightOrigin] at source
   cases source
-  exact Memory.Span.disjoint_iff.mp (Memory.Span.disjoint_subspans apart leftInside rightInside)
+  exact Memory.Span.disjoint_subspans apart leftInside rightInside
 
 /-- The complete ordinary argument checker uses a unique source index for a
     formal that needs exclusive transfer. The resolved type can be generic. -/

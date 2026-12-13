@@ -10,8 +10,8 @@ open C.Views (Descriptor)
 open Native.ViewC.Group (editable)
 variable {v : ByteView} {d : Descriptor} {m : Memory} {i n : UInt64}
 
-def projected (v : ByteView) (i n : UInt64) :=
-  {v with start := if n.toNat = 0 then v.start else v.start+i.toNat, length := n.toNat}
+def projected (v : ByteView) (i n : UInt64) (stride : Nat := 1) :=
+  {v with start := if n.toNat = 0 then v.start else v.start + i.toNat * stride, length := n.toNat}
 
 private theorem decoded (enc : Encodes d v) (hit : contains d r j) : covers v r j := by
   obtain ⟨x,ptr,h,lo,hi⟩ := hit

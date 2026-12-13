@@ -94,7 +94,7 @@ private theorem operation_valid (names : Names) (old : Values) (ran : runOp poli
     by_cases outside : start.toNat + n.toNat > parent.length
     · simp only [ByteView.window,if_pos outside] at raw
       cases raw; cases count <;> exact True.intro
-    · simp only [ByteView.window,if_neg outside] at raw
+    · simp only [ByteView.window,Nat.mul_one,if_neg outside] at raw
       cases raw
       let child : ByteView := {parent with start := if n.toNat == 0 then parent.start else parent.start + start.toNat, length := n.toNat}
       have length : n.toNat ≤ extent (s.set! d (some (.byteView child))) d :=

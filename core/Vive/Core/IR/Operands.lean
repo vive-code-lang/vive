@@ -167,7 +167,7 @@ def repeatedSlots (args : List Nat) (slot : Nat) : Bool :=
     return .openScalar (← s .write d) fn (← args.mapM (OpenArg.traverse (s .read)))
   | .call name types args windows => do
     let actuals ← args.mapM (s .actual)
-    let ranges ← windows.mapM fun v => do return ⟨v.position, ← w v.start, ← w v.count⟩
+    let ranges ← windows.mapM fun v => do return ⟨v.position, ← w v.start, ← w v.count, v.stride⟩
     return .call name types actuals ranges
 
 /-- Share the pure instruction dispatch across SSA and optimizer renamings. -/

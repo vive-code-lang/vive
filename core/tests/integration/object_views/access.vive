@@ -128,6 +128,27 @@ pub fn length(data:bytes, offset:word, count:word) -> n:word
 
 pub record Entry repr C row:Sample stamp:word derive copy forget
 
+fn first_to<T>(src:view<T>, edit dst:mutview<T>)
+  dst[0] = src[0]
+  guard dst.len > 1
+
+pub fn copy_entry(edit data:mutbytes, cut:word):word
+  rows := byte_view_mut<Entry>(data)?
+  if try invoke first_to(rows[..cut], edit rows[cut..])
+    return rows.len
+  return 10 +% rows.len
+
+fn shift_one<T>(edit xs:mutview<T>)
+  xs[0] = xs[1]
+
+fn shift_both<T>(edit xs:mutview<T>, cut:word) !{spawn}
+  invoke parallel shift_one(edit xs[..cut]) | shift_one(edit xs[cut..])?
+
+pub fn shift_entries(edit data:mutbytes, cut:word):word !{spawn}
+  rows := byte_view_mut<Entry>(data)?
+  invoke shift_both(edit rows, cut)?
+  return rows.len
+
 proc singleton<T> in rows:mutview<T> index:word out?:mutview<T>@rows ok = out err =
   view.project out rows index ?
   return ok

@@ -70,7 +70,7 @@ theorem Encodes.store (same : Encodes d v) (backed : valid m v) (hit : i.toNat <
     the same bytes, including the unchanged pointer at an empty end. -/
 theorem Encodes.child (same : Encodes d v) (backed : valid m v) (given : v.window i.toNat n.toNat = some u) :
     ∃ c, d.child? m.regions i n = some c ∧ Encodes c u ∧ valid m u := by
-  unfold ByteView.window at given
+  simp only [ByteView.window,Nat.mul_one] at given
   split at given
   · contradiction
   rename_i inside

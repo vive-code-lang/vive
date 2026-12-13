@@ -26,26 +26,29 @@ theorem ExclusiveArgs.preserves (safe : ExclusiveArgs rs q s) (same : SameSlots 
   exact safe i j ne views x y a b
 
 private def InputRange.hit (a : InputRange) (s : Slots) (region : ByteRegion) (pos : Nat) :=
-  ∃ parent x, s[a.slot]! = some (.byteView parent) ∧ Entry.Portion s parent x a.window? ∧
+  ∃ parent x, s[a.slot]! = some (.byteView parent) ∧ Portion s parent x a.window? ∧
     covers (Objects.scale x a.size) region pos
 
 private theorem InputRange.apart.excludes (rule : InputRange.apart a b rs q)
     (before : ExclusiveArgs rs q s) (left : a.hit s region pos) (right : b.hit s region pos) : False := by
   obtain ⟨_,_,xAt,xView,u⟩ := left
   obtain ⟨_,_,yAt,yView,v⟩ := right
-  unfold InputRange.apart at rule
+  obtain ⟨left,right,rule⟩ := rule
+  have aw w (h : a.window? = some w) : w.stride = a.size := by simpa [h] using left
+  have bw w (h : b.window? = some w) : w.stride = b.size := by simpa [h] using right
+  rw [← ByteOrigin.extent_scale] at u v
   split at rule
   next same =>
     rw [same,yAt] at xAt
     cases xAt
-    rw [rule.1,Objects.bytes] at u
-    rw [rule.2.1,Objects.bytes] at v
-    exact xView.apart yView rule.2.2 u v
+    rw [rule.1] at u aw
+    exact xView.apart yView aw bw rule.2 u v
   next different =>
-    rw [rule.2.1] at u
-    rw [rule.2.2] at v
-    exact before _ _ (.inr different) rule.1 _ _ xAt yAt region pos
-      (Objects.narrowed xView.within u) (Objects.narrowed yView.within v)
+    have x := u.inside (xView.within (fun w h => Nat.le_of_eq (aw w h)))
+    have y := v.inside (yView.within (fun w h => Nat.le_of_eq (bw w h)))
+    rw [rule.2.1,ByteOrigin.extent_scale] at x
+    rw [rule.2.2,ByteOrigin.extent_scale] at y
+    exact before _ _ (.inr different) rule.1 _ _ xAt yAt region pos x y
 
 private def Received (row : InputRanges n) (rs : List Record) (q : CheckedProc) (s args : Slots) :=
   args.size = n ∧ ∀ (i : Fin n) src, row i = some src → ∀ x r pos, args[i.val]! = some (.byteView x) →

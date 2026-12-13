@@ -18,33 +18,15 @@ def Binding.Ready (b : Binding) (slots : Slots) (seen : Prior) :=
 def Binding.Fits (b : Binding) (slots : Slots) (seen : Prior) :=
   ∃ parent first count, b.Coordinates slots seen parent first count ∧ first.toNat + count.toNat ≤ parent.length
 
-def piece (parent : ByteView) (first count : UInt64) : ByteView :=
-  ⟨parent.region, if count.toNat = 0 then parent.start else parent.start + first.toNat, count.toNat⟩
-
 def Binding.Passed (b : Binding) (slots : Slots) (seen : Prior) (actual : Slots) :=
-  ∃ parent first count, b.Coordinates slots seen parent first count ∧ first.toNat + count.toNat ≤ parent.length ∧
-    actual[b.view.position]? = some (some (.byteView (piece parent first count)))
+  ∃ parent first count child, b.Coordinates slots seen parent first count ∧
+    parent.window first.toNat count.toNat b.stride = some child ∧
+    actual[b.view.position]? = some (some (.byteView child))
 
 theorem Binding.Passed.fits (received : b.Passed slots seen actual) : b.Fits slots seen := by
-  obtain ⟨_,_,_,read_,fit,_⟩ := received
-  exact ⟨_,_,_,read_,fit⟩
-
-private theorem heldView (slot : slots[i]! = some (.byteView v)) : readByteView slots i = .ok v := by
-  rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] at slot
-  unfold readByteView liveAt
-  cases h : slots[i]? with
-  | none => simp [h] at slot
-  | some x =>
-    simp only [h,Option.getD_some] at slot
-    rw [slot]
-    rfl
-
-private theorem piece_done {first count : UInt64} (read_ : ByteView.window parent first.toNat count.toNat = some child) :
-    first.toNat + count.toNat ≤ parent.length ∧ piece parent first count = child := by
-  unfold ByteView.window at read_
-  split at read_
-  · contradiction
-  · exact ⟨by omega,by simpa [piece] using Option.some.inj read_⟩
+  obtain ⟨_,_,_,_,read_,window,_⟩ := received
+  unfold ByteView.window at window
+  split at window <;> first | contradiction | exact ⟨_,_,_,read_,by omega⟩
 
 namespace Invocation
 variable (h : Invocation plan src p q inv name ts args ws policy start slots log xs seen)
@@ -81,11 +63,10 @@ theorem passed (ok : prepareCall slots args ws = .ok (some (actual,parents))) :
   rw [name_] at from_
   rw [a] at offset
   rw [n] at length
-  obtain ⟨fit,eq⟩ := piece_done slice
   have inside : b.window.position < actual.size := by rw [prepare_size ok]; exact bounds _ used
   have supply : actual[b.window.position]? = some (some (.byteView child)) := by
     rw [Array.getElem?_eq_getElem inside,←getElem!_pos actual _ inside,given]
-  exact ⟨parent,first,count,⟨heldView from_,offset,length⟩,fit,eq.symm ▸ supply⟩
+  exact ⟨parent,first,count,child,⟨readByteView_iff.mpr from_,offset,length⟩,slice,supply⟩
 
 /-- Preparation succeeds exactly when every named parent and
     evaluated coordinate exists and its mathematical range fits. -/

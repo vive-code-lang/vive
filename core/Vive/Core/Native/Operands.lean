@@ -85,7 +85,7 @@ def Emitter.windowsFit (e : Emitter) (parent : String) (start count pitch rows :
 /-- The last permitted start is length minus count. Test count first so the
     subtraction is exact. A valid empty window retains its parent's pointer. -/
 def Emitter.byteWindow (e : Emitter) (ty : Ty) (parent : String) (start count : Arg)
-    (series : Option (WindowSeries Arg) := none) (nonempty := false) : String × String :=
+    (series : Option (WindowSeries Arg) := none) (nonempty := false) (stride := 1) : String × String :=
   let first := e.arg start
   let n := e.arg count
   let (outside,off) := match series with
@@ -96,7 +96,8 @@ def Emitter.byteWindow (e : Emitter) (ty : Ty) (parent : String) (start count : 
       let index := e.arg grid.index
       (s!"{index} >= {rows} || !{e.windowsFit parent start count grid.pitch grid.rows}",
        s!"({first} + {index} * {pitch})")
-  let atByte := s!"{parent}.data + (size_t){off}"
+  let offset := if stride == 1 then s!"(size_t){off}" else s!"(size_t){off} * {stride}"
+  let atByte := s!"{parent}.data + {offset}"
   let data := if nonempty then atByte else s!"({n} ? {atByte} : {parent}.data)"
   (outside,"VV_LITERAL(" ++ e.layout.ctype ty ++ "){ " ++ data ++ ", (size_t)" ++ n ++ " }")
 

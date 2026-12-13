@@ -82,6 +82,7 @@ def output? (args : List Nat) (ws : List CallWindow) (i : Nat) : Option Nat :=
   if ws.any (·.position == i) then none else ReturnBounds.actual? args i
 
 def actual? (s : LoanSplit) (args : List Nat) (ws : List CallWindow) : Option LoanSplit := do
+  guard (ws.all fun w => w.position != s.parent || w.stride == 1)
   return ⟨← args[s.parent]?, ← output? args ws s.left, ← output? args ws s.right⟩
 
 end LoanSplit

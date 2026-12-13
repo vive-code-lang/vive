@@ -24,7 +24,8 @@ structure InputRange where
 /-- Distinct inputs inherit the caller's separation. For a repeated
     actual, separation comes from the same preflight operands as Core. -/
 def InputRange.apart (x y : InputRange) (rs : List Record) (q : CheckedProc) :=
-  if x.slot = y.slot then x.size = 1 ∧ y.size = 1 ∧ windowsApart x.window? y.window? = true
+  x.window?.all (·.stride == x.size) = true ∧ y.window?.all (·.stride == y.size) = true ∧
+  if x.slot = y.slot then x.size = y.size ∧ windowsApart x.window? y.window? = true
   else Incompatible q x.slot q y.slot = true ∧ x.size = width rs q.decl x.slot ∧ y.size = width rs q.decl y.slot
 
 instance (x y rs q) : Decidable (InputRange.apart x y rs q) := by unfold InputRange.apart; infer_instance

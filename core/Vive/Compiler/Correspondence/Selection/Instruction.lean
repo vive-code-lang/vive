@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Selection.Inputs
+import Vive.Core.Check.Arguments
 import Vive.Core.Check.Continuation
 import Vive.Core.Check.Resolve.Scalar
 import Vive.Core.Check.Integer
@@ -155,10 +156,22 @@ def specializedScalar (d : Proc) (subst : List (String × Ty)) (dst : Nat)
     | .fma,[.reg i,.reg j,.reg k] => return .fma p i j k
     | _,_ => none
 
+/-- A generic call still counts the same elements after substitution.
+    Their concrete layout supplies the byte offset multiplier. -/
+def specializedWindows (src : Inputs) (d : Proc) (bindings : List (String × Ty))
+    (slots : List Nat) (ws : List CallWindow) : Option (List CallWindow) :=
+  if bindings.isEmpty then some ws else ws.mapM fun w => do
+    let ty := (Check.slotAt d slots[w.position]!).ty
+    if !ty.isTypedView then return w
+    guard ((Check.projectionStride src.records ty).toOption == some w.stride)
+    let stride ← (Check.projectionStride src.records (ty.subst bindings)).toOption
+    return {w with stride}
+
 def instruction (src : Inputs) (linked : Checked) (named : Names)
     (d : Proc) (args : List (String × Ty)) (pc : Nat) : Instr → Option Instr
-  | .step (.call n ts xs ws) y z =>
-    (target src linked named (.ofCall n ts args)).map fun sym => .step (.call sym [] xs ws) y z
+  | .step (.call n ts xs ws) y z => do
+    let windows ← specializedWindows src d args xs ws
+    (target src linked named (.ofCall n ts args)).map fun sym => .step (.call sym [] xs windows) y z
   | ins@(.step (.scalar dst (.copy s)) y z) =>
     let ty := (Check.slotAt d s).ty
     if ty != .word && ty.subst args == .word then some (.step (.set dst (.reg s)) y z)

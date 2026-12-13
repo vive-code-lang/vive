@@ -69,11 +69,11 @@ structure ByteView where
 /-- External storage may be edited only with the corresponding permission. -/
 def ByteView.external (view : ByteView) := view.region.stored?.isSome
 
-/-- Both call operands and local windows borrow the same half-open byte range.
-    An empty range retains the parent address, even at its end. -/
-def ByteView.window (parent : ByteView) (start count : Nat) : Option ByteView :=
+/-- Start and count are in the parent's units. Only the address
+    advances in bytes. An empty range keeps the parent address. -/
+def ByteView.window (parent : ByteView) (start count : Nat) (stride : Nat := 1) : Option ByteView :=
   if start + count > parent.length then none else
-    some {parent with start := if count == 0 then parent.start else parent.start + start, length := count}
+    some {parent with start := if count == 0 then parent.start else parent.start + start * stride, length := count}
 
 inductive Value where
   | word (n : UInt64)

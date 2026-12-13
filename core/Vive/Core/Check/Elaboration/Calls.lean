@@ -24,13 +24,13 @@ private def loanType (callee : Proc) (types : List Ty) (src formal : Slot) (w : 
   if types.isEmpty || (w.isNone && !(src.ty.referent matches .array .. | .slice .. | .buf .. | .named ..)) then formal.ty
   else formal.ty.subst (callee.params.zip types)
 
-/-- Element projections open a local descriptor. Inline arrays also
+/-- Span and slice projections open a local descriptor. Inline arrays also
     have a known full extent when passed as a slice. -/
 private def rangeBounds? (slots : Array Slot) (source formal : Ty) (window : Option CallWindow) (live : Bool) :
     Option (String × String) := do
   guard live
   if let some w := window then
-    guard ((formal matches .span | .slice _) || (formal.isTypedView && !source.isByteView))
+    guard ((formal matches .span | .slice _) || (formal.isTypedView && !source.isWindow))
     let word : Arg → String := fun | .lit v => toString v | .reg i => slots[i]!.name
     return (word w.start, word w.count)
   let .slice _ := formal | none
@@ -67,10 +67,10 @@ private def elementForm? (src dst : Ty) (w : Option CallWindow) (records : List 
 /-- How the call passes a supplied place. The source name, ordinal
     and possible window belong to the operand itself. -/
 inductive PlaceStorage where
-  | direct
+  | direct (stride : Nat)
   | shadow (src : Slot)
   | range (src : Slot) (ty : Ty) (first count : String)
-  | loan (src : Slot) (ty : Ty) (kind : Option LoanForm)
+  | loan (src : Slot) (ty : Ty) (kind : Option LoanForm) (stride : Nat)
 
 /-- An omitted output needs only its scalar type. An explicit place
     can use its own slot, a separate result, a range or a shared loan. -/
@@ -88,6 +88,7 @@ abbrev Operand.Storage : Operand → Type
       throw s!"cannot discard '{name}.{formal.name}': expected a vacant scalar returned only on success"
     return ty
   | .place _ i w => do
+    if formal.ty.isScalar && w.isNone then return .direct 1
     let src := slots[i]!
     if freshViewResult formal w && ResultSlots.overridden last.get i pos then return .shadow src
     let ty := loanType callee types src formal w
@@ -95,13 +96,16 @@ abbrev Operand.Storage : Operand → Type
       if roots.get.contains formal.name then
         throw s!"slice loan to '{name}.{formal.name}' cannot escape the call"
       return .range src ty first count
+    if src.ty.isWindow then
+      if w.isSome then return .direct (← projectionStride records ty)
+      return .direct 1
     let kind := elementForm? src.ty ty w records
     if formal.live && (kind.isSome || src.ty.lendsOctets ty) then
       -- A byte view keeps the octet lender live until its last child ends.
       if kind.any (· != .bytes) && roots.get.contains formal.name then
         throw s!"element loan to '{name}.{formal.name}' cannot escape the call"
-      return .loan src ty kind
-    return .direct
+      return .loan src ty kind (← if w.isSome then projectionStride records ty else pure 1)
+    return .direct 1
 
 def CallArgs.unused (args : CallArgs) (line : Line) (pc pos : Nat)
     (ty : Ty) (brand : Option IR.FieldIdentity) (drop : Bool) : CallArgs :=
@@ -111,11 +115,14 @@ def CallArgs.unused (args : CallArgs) (line : Line) (pc pos : Nat)
     builder := {args.builder.push slot with discards := true}
     drops := if drop then args.drops.push {location := line.location, content := ["drop",n]} else args.drops}
 
+@[inline] def projection (w : Option CallWindow) (stride : Nat) :=
+  w.map fun cut => {cut with stride}
+
 /-- Physical storage and cleanup for a single selected operand. -/
 def CallArgs.issue (args : CallArgs) (line : Line) (pc : Nat) (edge : Continuation) (pos : Nat) :
     (op : Operand) → op.Storage → CallArgs
   | .discard, ty => args.unused line pc pos ty none true
-  | .place n i w, .direct => args.push n i w
+  | .place n i w, .direct stride => args.push n i (projection w stride)
   | .place .., .shadow src => args.unused line pc pos src.ty src.brand false
   | .place .., .range src ty first count =>
     let current := args.builder
@@ -132,7 +139,7 @@ def CallArgs.issue (args : CallArgs) (line : Line) (pc : Nat) (edge : Continuati
       viewInputs := true, slots := base.slots.push descriptor,
       positions := base.positions.push descriptor, before := base.before.push opener}
     {args.push temp j with builder}
-  | .place n i w, .loan src ty kind =>
+  | .place n i w, .loan src ty kind stride =>
     let current := args.builder
     let key : LoanKey := (i,kind.getD .bytes)
     let j := args.loans.getD key current.slots.size
@@ -143,13 +150,13 @@ def CallArgs.issue (args : CallArgs) (line : Line) (pc : Nat) (edge : Continuati
       else if ty.byteCarrier == .mutbytes then
         {args with builder := current.modify j (fun s => {s with ty}) (fun _ => rfl)}
       else args
-    shared.push (shared.builder.slots[j]!.name ++ n.drop src.name.length) j w
+    shared.push (shared.builder.slots[j]!.name ++ n.drop src.name.length) j (projection w stride)
 
 /-- Materialize the typed operands in formal order. Temporary descriptors
     and unused results belong to this invocation. -/
 def materializeArgs (records : List Record) (callee : Proc) (name : String) (types : List Ty)
     (line : Line) (pc : Nat) (edge : Continuation) (b : Builder) (operands : List Operand) : Result CallArgs :=
-  -- Byte windows of one lender must share a descriptor for separation checks.
+  -- Windows of one lender must share a descriptor for separation checks.
   let roots := deferredIndex fun _ => callee.args.foldl (init := ({} : Std.HashSet String))
     fun seen arg => arg.roots.foldl (·.insert ·) seen
   let last := deferredIndex fun _ => ResultSlots.latest viewOutput (operands.zip callee.args).zipIdx

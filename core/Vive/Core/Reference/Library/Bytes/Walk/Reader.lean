@@ -22,7 +22,7 @@ private def primitive (s : Option Path) (op : Op) (f : Frame) (m : Nat) :
   | _ => none
 
 private def loanAt (p : Path) (f : Frame) (args : List Nat) (w : CallWindow) :=
-  p.lends = true ∧ f[args[w.position]!]? = some (.object .parent) ∧
+  w.stride = 1 ∧ p.lends = true ∧ f[args[w.position]!]? = some (.object .parent) ∧
     f.number? w.start = some (.ref .key) ∧ f.number? w.count = some (.lit 1)
 
 private instance : Decidable (loanAt p f args w) := by unfold loanAt; infer_instance
@@ -30,12 +30,12 @@ private instance : Decidable (loanAt p f args w) := by unfold loanAt; infer_inst
 private theorem project (x : Point (some p)) (h : loanAt p f args w) :
     prepareCall ((env x).slots f) args [w] =
       .ok (some ((env x).slots ((f.gather args).set! w.position (.object .child)),[(w.position,x.req.view)])) := by
-  obtain ⟨loan,view,key,one⟩ := h
+  obtain ⟨unit,loan,view,key,one⟩ := h
   have parent : readByteView ((env x).slots f) args[w.position]! = .ok x.req.view := by
     simp only [readByteView,held x view,bind,Except.bind,pure,Except.pure]
   have start : readArg ((env x).slots f) w.start = .ok x.key.toUInt64 := (env x).arg key
   have count : readArg ((env x).slots f) w.count = .ok 1 := (env x).arg one
-  rw [prepare_single parent start count,Point.repr x.key_lt,UInt64.toNat_one,ByteView.window_one,
+  rw [prepare_single parent start count,unit,Point.repr x.key_lt,UInt64.toNat_one,ByteView.window_one,
     if_pos (x.inside loan),Env.put,Env.args]
   rfl
 
