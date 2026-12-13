@@ -1,4 +1,4 @@
-imports splitmix64
+import splitmix64 (SplitMix64)
 places: word
 
 # FNV-1a consumes whole words. Apply SplitMix64 once at the end.

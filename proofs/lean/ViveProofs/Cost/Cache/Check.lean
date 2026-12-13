@@ -10,18 +10,18 @@ namespace ViveProofs.Cost.Cache
 open Vive.Core Admission
 open Vive.Compiler.Package (packageMemo)
 
-def SourceContext.memo (c : SourceContext) (prev : Archive) (f : Refine) :=
-  packageMemo c.identity (savedRows prev c.memoRecords c.program.records) f
+def SourceContext.memo (c : SourceContext) (prev : Archive) :=
+  packageMemo c.identity (savedRows prev c.memoRecords c.program.records)
 
 def ValidAt (ctx : SourceContext) (prev : Archive) :=
-  ∀ b, bindBodies ctx.program false ctx.env (some (packageMemo ctx.identity {} plain)) = .ok b →
+  ∀ b, bindBodies ctx.program false ctx.env (some (packageMemo ctx.identity {})) = .ok b →
     Authentic (b.batch ctx.env) b.locals (savedRows prev ctx.memoRecords ctx.program.records)
 
 theorem Eligible.valid (h : Eligible r prev) (ctx : r.context = .ok s) : ValidAt s prev := by
   intro b bound
   have job : r.prepare = .ok {identity := s.identity,program := s.program,env := s.env,bound := b,memoRecords := s.memoRecords} := by
     rw [prepared,ctx]
-    change (bindBodies s.program false s.env (some (packageMemo s.identity {} plain))).bind _ = _
+    change (bindBodies s.program false s.env (some (packageMemo s.identity {}))).bind _ = _
     rw [bound]; rfl
   exact h _ job
 
@@ -41,8 +41,8 @@ theorem map_bind {x : Result α} {f : α → Result β} {g : β → γ} :
 def mark (s : Prepared) := {s with rows := s.rows.map report}
 
 private theorem checked_bound {b : BoundBodies} (h : Authentic (b.batch env) b.locals saved) :
-    (b.check env (some (packageMemo identity saved f)) {}).map mark =
-      (b.check env (some (packageMemo identity {} f)) {}).map mark := by
+    (b.check env (some (packageMemo identity saved)) {}).map mark =
+      (b.check env (some (packageMemo identity {})) {}).map mark := by
   unfold BoundBodies.check
   rw [map_bind,map_bind]
   apply follow (checked h)
@@ -58,24 +58,24 @@ theorem common {x : Result α} {f g : α → Result β} {see : β → γ}
   | error _ => rfl
   | ok a => exact same a rfl
 
-theorem staged (h : ValidAt ctx prev) (f : Refine) :
-    (prepareBindings ctx.program false ctx.env (some (ctx.memo prev f)) {}).map mark =
-      (prepareBindings ctx.program false ctx.env (some (ctx.memo [] f)) {}).map mark := by
+theorem staged (h : ValidAt ctx prev) :
+    (prepareBindings ctx.program false ctx.env (some (ctx.memo prev)) {}).map mark =
+      (prepareBindings ctx.program false ctx.env (some (ctx.memo [])) {}).map mark := by
   unfold prepareBindings SourceContext.memo
   simp only [memo_nil]
-  rw [binds _ _ _ (savedRows prev ctx.memoRecords ctx.program.records) f,binds _ _ _ {} f]
+  rw [binds _ _ _ (savedRows prev ctx.memoRecords ctx.program.records)]
   exact common fun b ok => checked_bound (h b ok)
 
 def unmarked (s : Snapshot) := {s with rows := s.rows.map report}
 
-def SourceContext.check (ctx : SourceContext) (previous : Archive) (f : Refine) :=
-  checkPackage ctx.program ctx.env (ctx.memo previous f)
+def SourceContext.check (ctx : SourceContext) (previous : Archive) :=
+  checkPackage ctx.program ctx.env (ctx.memo previous)
 
-theorem snapshot (h : ValidAt ctx prev) (f : Refine) :
-    (ctx.check prev f).map unmarked = (ctx.check [] f).map unmarked := by
+theorem snapshot (h : ValidAt ctx prev) :
+    (ctx.check prev).map unmarked = (ctx.check []).map unmarked := by
   unfold SourceContext.check checkPackage checkBindings
   rw [map_bind,map_bind]
-  apply follow (staged h f)
+  apply follow (staged h)
   rintro ⟨scope,methods,checked,sources,project,rs,slices⟩ ⟨_,_,_,_,_,ts,_⟩ eq
   simp only [mark,Prepared.mk.injEq] at eq
   obtain ⟨rfl,rfl,rfl,rfl,rfl,rows,rfl⟩ := eq
@@ -85,8 +85,8 @@ theorem snapshot (h : ValidAt ctx prev) (f : Refine) :
 
 /-- An actual checking snapshot, encompassing all package admission
     stages, is independent of the cache's prior hits and evictions. -/
-theorem History.snapshot (h : History r prev) (base : r.context = .ok ctx) (f : Refine) :
-    (ctx.check prev f).map unmarked = (ctx.check [] f).map unmarked :=
-  Cache.snapshot (h.valid base) f
+theorem History.snapshot (h : History r prev) (base : r.context = .ok ctx) :
+    (ctx.check prev).map unmarked = (ctx.check []).map unmarked :=
+  Cache.snapshot (h.valid base)
 
 end ViveProofs.Cost.Cache

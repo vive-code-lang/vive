@@ -11,12 +11,14 @@ open Vive.Surface.Frame (TypeNames)
 open ViveProofs.Diagnostics
 
 def originalCache (p : Option FrameSource) :=
-  (p.getD {}).expansion.isNone && (p.getD {}).localNames.aliases.isEmpty && (p.getD {}).interfaces.isEmpty
+  let frame := p.getD {}
+  frame.expansion.isNone && frame.localNames.aliases.isEmpty && frame.headers.isEmpty && frame.interfaces.isEmpty
 
 theorem original_cache (ok : originalCache p) : Original p := by
-  obtain ⟨names,empty⟩ := Bool.and_eq_true_iff.mp ok
-  obtain ⟨e,aliases⟩ := Bool.and_eq_true_iff.mp names
-  exact ⟨Option.isNone_iff_eq_none.mp e,Array.isEmpty_iff.mp aliases,fun _ => Std.HashMap.getElem?_of_isEmpty empty⟩
+  simp only [originalCache,Bool.and_eq_true,Option.isNone_iff_eq_none,Array.isEmpty_iff] at ok
+  obtain ⟨⟨⟨e,aliases⟩,headers⟩,interfaces⟩ := ok
+  exact ⟨e,aliases,fun _ => Std.HashMap.getElem?_of_isEmpty headers,
+    fun _ => Std.HashMap.getElem?_of_isEmpty interfaces⟩
 
 def originalImports (files : Files) (path : String) :=
   match files.frameImports[path]? with

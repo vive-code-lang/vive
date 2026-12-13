@@ -111,6 +111,19 @@ private def wordCases (site : Site) (subject : Expr) (family : Option String) (a
   for place in temps do discard <| slot place "word"
   mark site done_
 
+private def booleanCases (site : Site) (expr : Expr) (arms : List Arm) : Read Unit := do
+  let x ← temporary
+  discard <| valueInto expr x
+  let routes ← arms.mapM fun arm => do pure (arm, ← label)
+  let target := fun value : String =>
+    (routes.find? fun (arm,_) => arm.wild || arm.pattern.map (·.val.text) == [value]).map Prod.snd
+  let some yes := target "true" | throw "missing true arm"
+  let some no := target "false" | throw "missing false arm"
+  effect site "eq" [x, "0"] (.branch no yes)
+  for (arm,enter) in routes do
+    mark site enter
+    scopedBody arm.body
+
 private def lengthGuard (site : Site) (n fail : String) (lengths : List Nat) : Read Unit := do
   let lo :: _ :: _ := lengths | return
   let delta ← temporary
@@ -182,10 +195,19 @@ private def variantCases (site : Site) (x ty : String) (shared : Bool) (arms : L
   modify fun s => {s with program := {s.program with commands := s.program.commands.set! entry (site, header)}}
   mark site done_
 
-private def matchFrame (e : Expr) : Read (Callee × Arguments × CallFrame) := do
+private def matchFrame (e : Expr) (edge? : Option Core.Check.Continuation := none) :
+    Read (Callee × Arguments × CallFrame) := do
   let .call t args := e | throw "expected a call in an exit match"
   let some c ← callee? t args[0]? | throw "missing matched signature"
-  return (c, ← c.matchFrame (args.toList.map fun a => (term a).toInput))
+  let given ← c.writtenInputs (args.toList.map term)
+  if let some edge := edge? then
+    if ← c.selectsResident given then
+      let (inputs,frame,plan) ← c.prepareResident given none none edge?
+      plan.dispatch edge
+      return (c,inputs,frame)
+  let (inputs,frame) ← c.matchFrame given
+  if let some edge := edge? then c.directCall c.target.toSite inputs frame edge
+  return (c,inputs,frame)
 
 private def bindExit (site : Site) (frame : CallFrame) (tag : String) (keys : List String) : Read Unit := do
   let fields := if tag == "ok" then frame.signature.successResults else frame.signature.failureResults
@@ -224,10 +246,8 @@ private def exitCases (site : Site) (subject : Phrase) (arms : List Arm) (parall
       effect site "parallel" (left ++ ["|"] ++ right ++ ["->"] ++ targets)
       pure ([l,r],second.untilEntry ++ first.untilEntry)
     else do
-      let (c,args,f) ← matchFrame selector
-      let inputs := args.inputs.map fun v => (v.formal,v.bounds?.getD v.actual)
-      effect c.target.toSite "call" (c.target.text :: {f with inputs}.row) (.branch targets[0]! targets[1]!)
-      pure ([f],[])
+      let (_,_,frame) ← matchFrame selector (some (.branch targets[0]! targets[1]!))
+      pure ([frame],[])
   let done_ ← label
   for (arm,(tags,target)) in arms.zip bindings do
     mark site target
@@ -245,7 +265,7 @@ private def matchSubject : Parse (Expr × Option String) := do
   if ← Surface.accept "as" then return (expr,some (← Surface.take).text)
   return (expr,none)
 
-def dispatch (site : Site) (subject : Phrase) (arms : List Arm) : Read Unit := do
+def dispatch (site : Site) (subject : Phrase) (arms : List Arm) (total := false) : Read Unit := do
   if arms.isEmpty then throw "expected a match arm"
   if let marker :: rest@(next :: _) := subject then
     if Surface.Frame.placeName next.val.text && ["try","parallel"].contains marker.val.text then
@@ -255,6 +275,8 @@ def dispatch (site : Site) (subject : Phrase) (arms : List Arm) : Read Unit := d
   if ty == "bytes" || ty == "mutbytes" then return ← byteCases site (← word expr) arms
   if let some (record, shared) := (← read).source.environment.shapes.variant? ty then
     return ← variantCases site (← word expr) record shared arms
+  if total && family.isNone && (← read).source.environment.shapes.boolean ty then
+    return ← booleanCases site expr arms
   wordCases site expr family arms
 
 end Vive.Compiler.Correspondence.Framed

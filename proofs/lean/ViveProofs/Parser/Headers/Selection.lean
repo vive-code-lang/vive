@@ -10,13 +10,15 @@ open Vive.Surface.Frame (PlaceBinding PlaceNames parseName symbolText privateNam
 open Vive.Surface.Frame.Logical (selection directFields placeIndex placeSubscript indexedFields placeNames)
 open Declarations (Series manyWhile_iff)
 
-def PlaceToken (s : Cursor) (v : Token) (t : Cursor) :=
-  let n := symbolText (token s)
-  (Grammar.Lexical.Name n true ∨ privateName (token s).text) ∧
-    {token s with text := n} = v ∧ advance s = t
+def PlaceName (v : Token) :=
+  v.text ≠ "true" ∧ v.text ≠ "false" ∧ (Grammar.Lexical.Name v.unquoted.text true ∨ Vive.Surface.Frame.privateName v.text)
 
-theorem placeToken_iff : Reads parseName s v t ↔ PlaceToken s v t := by
-  simp [parseName,PlaceToken,Grammar.Lexical.name_iff,reads_ite,and_assoc,exists_and_left]
+def PlaceToken (s : Cursor) (v : Token) (t : Cursor) :=
+  PlaceName (token s) ∧ (token s).unquoted = v ∧ advance s = t
+
+theorem placeToken_iff : Reads Vive.Surface.Frame.parseName s v t ↔ PlaceToken s v t := by
+  simp [parseName,Vive.Surface.Frame.bindingName,PlaceToken,PlaceName,Vive.Surface.booleanWord,Grammar.Lexical.name_iff,
+    reads_ite,and_assoc,exists_and_left]
 
 theorem PlaceToken.span (h : PlaceToken s v t) : Span s t := by rw [←h.2.2]; exact .advance
 

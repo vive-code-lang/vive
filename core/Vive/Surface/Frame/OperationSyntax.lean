@@ -53,6 +53,11 @@ def parallelHead : Parse (Option Site) := do
   discard Surface.take
   return some (← Surface.take).toSite
 
+/-- Core treats a missing worker list as a positional caller prefix.
+    Surface always selects the list, including an empty one. -/
+def workerCut (target : String) (places : List String) :=
+  target :: (if places.isEmpty then ["-"] else places)
+
 structure CallHead where
   start : Token
   policy : CallPrefix

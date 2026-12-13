@@ -61,7 +61,7 @@ inductive Logical (file : Option String) (marks : List String) (s : Cursor) : En
   | provider (head : Header file marks s h u) (external_ : h.declaration.words.head? = some "extern")
       (stop : (token u).text = ";") : Logical file marks s {declaration := h.declaration} (advance u)
   | procedure (head : Header file marks s h u) (local_ : h.declaration.words.head? ≠ some "extern")
-      (tail : Tail s.path h u body t) (exits : Headers.Exits h .checked "" out) :
+      (tail : Tail s.path h u body t) (exits : Headers.Exits h h.arithmetic h.qualifier out) :
       Logical file marks s {declaration := h.declaration,body := some ⟨{tokens := body},some out⟩} t
 
 theorem logical_iff : Reads (Frame.logicalEntry file marks) s x t ↔ Logical file marks s x t := by

@@ -10,17 +10,11 @@ import Vive.Surface.Frame.Tables
     advances only the cursor in the current compilation state. -/
 namespace Vive.Surface.Frame
 
-structure MatchContext where
-  subject : String
-  doneLabel : String
-  nextLabel : String
-  fallback : Option String := none
-  literals : Option (List Nat) := some []
-  results : Option (List (List Nat)) := some []
-  arms : Nat := 0
-  outsideArm : Option Token := none
-  family : Option (String × CodeGroup) := none
-  deriving Inhabited
+/-- Only an expression match installs a value destination. Each child
+    binds its own names and closes its scopes before reaching the join. -/
+inductive BlockValue where
+  | exit (ok : Bool)
+  | slot (place? : Option String) (join : String) (keep : Nat)
 
 def CodeSymbols.valueNames? (members : CodeSymbols) (shapes : RecordShapes) (calls : Callables)
     (logical : Option LogicalExits) : Option ValueNames :=
@@ -116,7 +110,7 @@ structure State where
   calls : Callables := {}
   missingCalls : Std.HashSet String := {}
   tables : Tables := {}
-  matchStack : List MatchContext := []
+  blockValue? : Option BlockValue := none
   matchGuards : Std.HashMap Nat (Array Source.Line) := {}
   logical : Option LogicalExits := none
   shapes : RecordShapes := {}

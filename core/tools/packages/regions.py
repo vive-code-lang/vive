@@ -102,9 +102,7 @@ class Regions:
             return result.read_bytes()
 
         for name, row in pkg.data.items():
-            init = row["init"]
-            if pkg.modules:
-                init = exported_member(pkg, images.header(pkg), init)
+            init = exported_member(pkg, images.header(pkg), row["init"])
             source = [base, row["size"], init]
             prior = self.store.json("data-inputs", name, {})
             # An unchanged dependency closure needs no worker index or body reads.

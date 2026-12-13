@@ -60,11 +60,14 @@ def distinctNames (site : Token) (kind : String) (names : List String) : Parse U
 private def label (s : Schema) (name : String) : String :=
   (s.known[name]?).elim name Parameter.label
 
+def trailingDefaults (site : Token) (ps : List Parameter) : Parse Unit :=
+  each site (ps.dropWhile (·.defaultValue?.isNone)) (·.defaultValue?.isSome)
+    fun p => s!"required result '{p.name}' follows a default"
+
 def validate (s : Schema) (site : Token) : Parse Unit := do
   let roots := Std.HashSet.ofList (s.inputs.filterMap (·.inputPath.head?))
   each site s.added (fun p => !roots.contains p.name) fun p => s!"duplicate input name '{p.name}'"
-  let suffix := s.inputs.dropWhile (·.defaultValue?.isNone)
-  each site suffix (·.defaultValue?.isSome) fun p => s!"required input '{p.name}' follows a default"
+  trailingDefaults site s.outputs
   each site s.outputs s.successFits fun x => s!"success result '{label s x.name}' must match a result place or a taken input"
   each site s.errors s.failureFits fun x => s!"conflicting failure type for '{label s x.name}'"
   distinctNames site "parameter or output" ((s.declared ++ s.added).map Parameter.name)

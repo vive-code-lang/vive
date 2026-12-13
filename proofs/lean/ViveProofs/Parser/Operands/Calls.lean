@@ -62,37 +62,19 @@ def residentBase (scope : Cursor) (site : Site) (root : String) (i : Expr) : Exp
   let path := parts.tail.foldl (fun e n => Expr.field e (site.token n)) (scope.placeExpr (site.token parts.head!))
   .index path site i
 
-/-- A resident continues through logical postfix selectors. A window
-    ends after its offset and count. -/
+/-- Physical windows and resident reads use the same subscripts as expressions. -/
 inductive Place (name : Relation String) (expr : ExprRule) : Relation Frame.CallOperand
   | place (root : name s n u) (plain : (token u).text ≠ "[") : Place name expr s (.place n) u
-  | whole (root : name s n u) (left : (token u).text = "[") (dots : whole true (advance u)) :
-      Place name expr s (.window n (.literal (token (advance u)) 0)
-        (.name (token (advance u))))
-        (advance (advance (advance u)))
-  | counted (root : name s n u) (left : (token u).text = "[") (dots : leadingDots true (advance u))
-      (written : (token (advance (advance u))).text ≠ "]")
-      (count : expr 1 (advance (advance u)) len v) (right : (token v).text = "]") :
-      Place name expr s (.window n (.literal (token (advance u)) 0) len) (advance v)
-  | tail (root : name s n u) (left : (token u).text = "[") (explicit : leadingDots true (advance u) = false)
-      (offset : expr 1 (advance u) i v) (dots : whole true v) :
-      Place name expr s (.window n i (.windowEnd (token v) (.name (token v)))) (advance (advance v))
-  | interval (root : name s n u) (left : (token u).text = "[") (explicit : leadingDots true (advance u) = false)
-      (offset : expr 1 (advance u) i v) (dots : leadingDots true v) (written : (token (advance v)).text ≠ "]")
-      (stop : expr 1 (advance v) hi w) (right : (token w).text = "]") :
-      Place name expr s (.window n i (.windowEnd (token v) hi)) (advance w)
-  | resident (root : name s n u) (left : (token u).text = "[") (explicit : leadingDots true (advance u) = false)
-      (index : expr 1 (advance u) i v) (right : (token v).text = "]")
-      (suffix : Suffix true expr (residentBase (advance v) (token s).toSite n i) (advance v) arg t) :
+  | window (root : name s n u) (left : (token u).text = "[")
+      (part : Bracket true expr (advance u) (.window i len) v) : Place name expr s (.window n i len) v
+  | resident (root : name s n u) (left : (token u).text = "[")
+      (part : Bracket true expr (advance u) (.index i) v)
+      (suffix : Suffix true expr (residentBase v (token s).toSite n i) v arg t) :
       Place name expr s (.resident arg) t
-  | window (root : name s n u) (left : (token u).text = "[") (explicit : leadingDots true (advance u) = false)
-      (offset : expr 1 (advance u) i v) (comma : (token v).text = ",")
-      (count : expr 1 (advance v) len w) (right : (token w).text = "]") :
-      Place name expr s (.window n i len) (advance w)
 
 def Computed (expr : ExprRule) (s : Cursor) (e : Expr) (t : Cursor) :=
   let group := (token s).text == ".."
-  s.logicalFrame ∧ (token s 1).text ∉ [",",")"] ∧
+  s.logicalFrame ∧ ((token s 1).text ∉ [",",")"] ∨ booleanWord (token s).text) ∧
     (if group then CallActual true expr 1 s e t else expr 1 s e t) ∧
     (token t).text ∈ [",",")"] ∧
     (Frame.compoundOperand e || (Frame.operandRange? e matches some (.fields ..)))
@@ -112,41 +94,25 @@ private theorem place_using (root : ReadsRoot read rule) :
     Reads (Frame.parsePlaceOperand read) s x t ↔ Place rule ReadExpr s x t := by
   unfold ReadsRoot at root
   unfold Frame.parsePlaceOperand
-  simp only [reads_bind, accept_bind, ↓prefix_bind, reads_get, reads_peek, reads_expect, reads_pure, reads_take, reads_ite]
-  simp [root,and_assoc, exists_and_left]
+  simp only [reads_bind,accept_bind,reads_get,reads_peek,bracket_iff,reads_pure,reads_ite]
+  simp [root,and_assoc,exists_and_left]
+
   constructor
-  · rintro ⟨a,u,name,(⟨plain,rfl,rfl⟩ | ⟨left,whole | ⟨form,i,v,e,tail⟩⟩)⟩
+  · rintro ⟨_,_,name,⟨plain,rfl,rfl⟩ | ⟨left,sub,_,part,rest⟩⟩
     · exact .place name plain
-    · rcases whole with ⟨dots,_,_,⟨stop,rfl,rfl⟩ | ⟨written,count⟩,right,rfl,rfl⟩
-      · exact .whole name left ⟨dots,stop⟩
-      · exact .counted name left dots written count right
-    · rcases tail with ⟨_,rest⟩ | ⟨right,path,h,rfl⟩
-      · rcases rest with ⟨dots,_,_,⟨stop,rfl,rfl⟩ | ⟨written,last⟩,right,rfl,rfl⟩ | ⟨_,comma,_,_,count,right,rfl,rfl⟩
-        · exact .tail name left form e ⟨dots,stop⟩
-        · exact .interval name left form e dots written last right
-        · exact .window name left form e comma count right
-      · exact .resident name left form e right (postfix_iff.mp h)
+    cases sub with
+    | window => obtain ⟨rfl,rfl⟩ := (reads_pure _).mp rest; exact .window name left part
+    | index i =>
+      simp [and_assoc,exists_and_left,postfix_iff] at rest
+      obtain ⟨_,tail,rfl⟩ := rest
+      exact .resident name left part tail
   · intro h
     cases h with
     | place name plain => exact ⟨_,_,name,.inl ⟨plain,rfl,rfl⟩⟩
-    | whole name left dots => exact ⟨_,_,name,.inr ⟨left,.inl ⟨dots.1,_,_,.inl ⟨dots.2,rfl,rfl⟩,dots.2,rfl,rfl⟩⟩⟩
-    | counted name left dots written count right =>
-      exact ⟨_,_,name,.inr ⟨left,.inl ⟨dots,_,_,.inr ⟨written,count⟩,right,rfl,rfl⟩⟩⟩
-    | resident name left form i right suffix =>
-      exact ⟨_,_,name,.inr ⟨left,.inr ⟨form,_,_,i,.inr ⟨right,_,postfix_iff.mpr suffix,rfl⟩⟩⟩⟩
-    | tail name left form offset dots =>
-      have sep := dots.1
-      simp only [leadingDots,Bool.true_and,beq_iff_eq] at sep
-      exact ⟨_,_,name,.inr ⟨left,.inr ⟨form,_,_,offset,.inl ⟨by simp [sep],
-        .inl ⟨dots.1,_,_,.inl ⟨dots.2,rfl,rfl⟩,dots.2,rfl,rfl⟩⟩⟩⟩⟩
-    | interval name left form offset dots written stop right =>
-      have sep := dots
-      simp only [leadingDots,Bool.true_and,beq_iff_eq] at sep
-      exact ⟨_,_,name,.inr ⟨left,.inr ⟨form,_,_,offset,.inl ⟨by simp [sep],
-        .inl ⟨dots,_,_,.inr ⟨written,stop⟩,right,rfl,rfl⟩⟩⟩⟩⟩
-    | window name left form offset comma count right =>
-      exact ⟨_,_,name,.inr ⟨left,.inr ⟨form,_,_,offset,.inl ⟨by simp [comma],
-        .inr ⟨by simp [leadingDots,comma],comma,_,_,count,right,rfl,rfl⟩⟩⟩⟩⟩
+    | window name left part => exact ⟨_,_,name,.inr ⟨left,_,_,part,rfl⟩⟩
+    | resident name left part tail =>
+      refine ⟨_,_,name,.inr ⟨left,_,_,part,?_⟩⟩
+      simpa [and_assoc,exists_and_left,postfix_iff,residentBase] using tail
 
 private theorem computed_iff :
     Reads Frame.computedOperand? s (some e) t ↔ Computed ReadExpr s e t := by
@@ -166,18 +132,15 @@ theorem call_iff : Reads Frame.parseCallOperand s x t ↔ CallRule s x t :=
 /-- A mode token is separate from the operand only before an identifier.
     In particular, a bare place can still be named `edit`, `move` or `take`. -/
 def Marked (rule : Relation String) (s : Cursor) (x : Option Token × Frame.CallOperand) (t : Cursor) :=
-  if s.separatedMode s.pos then Call rule ReadExpr (advance (advance s)) x.2 t ∧ some (token s) = x.1 else
   let marked := (token s).text ∈ ["edit","move","take"] ∧
-    (Grammar.Lexical.Name (token s 1).text false ∨ Frame.privateName (token s 1).text)
+    transferOperand (token s 1).text = true
   (marked ∧ Call rule ReadExpr (advance s) x.2 t ∧ some (token s) = x.1) ∨
     (¬marked ∧ Call rule ReadExpr s x.2 t ∧ none = x.1)
 
 theorem marked_using (root : ReadsRoot read rule) :
     Reads (Frame.parseMarkedOperand read) s x t ↔ Marked rule s x t := by
   cases x
-  by_cases gap : s.separatedMode s.pos <;>
-    simp [Frame.parseMarkedOperand,Frame.placeName,Marked,gap,reads_ite,reads_discard,Grammar.Lexical.name_iff,
-      call_using root,and_assoc,exists_and_left]
+  simp [Frame.parseMarkedOperand,Marked,reads_ite,call_using root,and_assoc,exists_and_left]
 
 abbrev MarkedCall := Marked (Operand ["[",",",")"])
 

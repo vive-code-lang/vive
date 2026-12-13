@@ -17,6 +17,8 @@ structure FileExports where
   protocols : Std.HashMap String (List String) := {}
   /-- Canonical receiver ID → member → worker. Aliases preserve this map. -/
   inherent : Std.HashMap String Symbols := {}
+  /-- Method selections belong to a template's defining file. -/
+  methods : Symbols := {}
   deriving Inhabited
 
 namespace FileExports
@@ -28,7 +30,7 @@ def contains (s : FileExports) (name : String) :=
 @[inline] private def update (dest src : FileExports) (f : Symbols → Symbols → Symbols)
     (templates := f) : FileExports :=
   ⟨f dest.procedures src.procedures, f dest.nominals src.nominals, templates dest.templates src.templates,
-   f dest.codes src.codes, f dest.tables src.tables,dest.protocols,dest.inherent⟩
+   f dest.codes src.codes, f dest.tables src.tables,dest.protocols,dest.inherent,dest.methods⟩
 
 def merge (dest src : FileExports) :=
   {dest.update src (·.insertMany ·) with

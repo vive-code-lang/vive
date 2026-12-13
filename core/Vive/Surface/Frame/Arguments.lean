@@ -16,16 +16,19 @@ def inputDefaults (target : Option Source.LogicalCall) :=
 /-- Resolve the published path of each role before evaluating any operand.
     A qualified input occupies one slot but can name several nested fields. -/
 def operandSources (gap : Expr) (fields : Expr → Option RecordShape)
-    (target : Option Source.LogicalCall) : String → OperandRange :=
+    (target : Option Source.LogicalCall) (groups : Source.InputGroups)
+    (place : Token → Option Expr) : String → OperandRange :=
   let defaults := inputDefaults target
+  let paths := Std.HashMap.ofList ((target.bind (·.inputPaths?)).getD [])
   match (operandRange? gap).getD .scope with
   | .scope => fun key => match defaults[key]? with
     | some n => .fill (defaultLiteral gap.site n)
-    | none => .scope
+    | none => match paths[key]? with
+      | some (root :: rest) => lexical root rest
+      | _ => .scope
   | .fill value => fun _ => .fill value
   | .fields src =>
     let shape := fields src
-    let paths := Std.HashMap.ofList ((target.bind (·.inputPaths?)).getD [])
     fun key => project src shape defaults[key]? (paths.getD key [key])
 where
   project (src : Expr) (shape : Option RecordShape) (default? : Option Int) : List String → OperandRange
@@ -38,10 +41,21 @@ where
       let base := selected.elim src fun parent => .field src (src.site.token parent)
       let value := Expr.field base (gap.site.token name)
       return if rest.isEmpty then .fields value else project value (fields value) default? rest
+  lexical (root : String) (rest : List String) : OperandRange := Id.run do
+    if let name :: tail := rest then
+      if groups.widths.contains root then return lexical (root ++ "." ++ name) tail
+    if groups.paths.contains root then return .scope
+    let some src := place (gap.site.token (groups.members.getD root root)) | return .scope
+    return if rest.isEmpty then .fields src else project src (fields src) none rest
+
+def State.operandSources (s : State) (gap : Expr) (fields : Expr → Option RecordShape)
+    (target : Option Source.LogicalCall) :=
+  Frame.operandSources gap fields target ((s.logical.map (·.inputGroups)).getD {})
+    (fun t => if s.cursor.hasPlace t.text then some (s.cursor.placeExpr t) else none)
 
 def suppliedOperand (s : State) (label : Token) : OperandRange → Option Expr
   | .fill e | .fields e => some e
-  | .scope => if s.cursor.hasPlace label.text then some (s.cursor.placeExpr label) else none
+  | .scope => if s.hasRole label.text then some (s.cursor.placeExpr label) else none
 
 def State.inputViews (s : State) : Callables.InputViews :=
   ⟨s.calls,s.shapes,fun n => s.shapes.placeType? s.types (s.path n)⟩
@@ -75,8 +89,8 @@ def FrameActual.input (e : Expr) : FrameActual := ⟨none,.resident e,none⟩
 /-- A physical frame shares logical projection and literal selection.
     Its bare roles can also name vacant destinations. -/
 def frameSources (site : Token) (gap : FrameActual) (c : Callable)
-    (views : Callables.InputViews) : Source.Formal → Option FrameActual :=
-  let select := operandSources (gap.value.term site.toSite) views.fields c.frame.logical
+    (views : Callables.InputViews) (s : State) : Source.Formal → Option FrameActual :=
+  let select := s.operandSources (gap.value.term site.toSite) views.fields c.frame.logical
   fun f => match select f.name with
     | .scope => none
     | .fill e => some (.input (filledValue e f.byValue (c.mode f).argument))
@@ -91,12 +105,13 @@ def forwardFrame (site : Token) (args : List FrameActual) (c : Callable) (views 
       problem site "forward named places from an expanded frame"
     if let some (label,_) := overrides.find? (fun p => p.2.value matches .place "..") then
       problem label "expected one operand after the label"
-    let select := frameSources site gap c views
+    let s ← get
+    let select := frameSources site gap c views s
     let names := inputLabels c.frame.logical
     placeOverrides omitted overrides (fun f => inputLabel names f.name) fun field =>
       match select field with
       | some input => pure input
-      | none => forwardRole site field.name field.live FrameActual.place (inputLabel names)
+      | none => s.forwardRole site (inputLabel names field.name) field.live FrameActual.place
 
 /-- A label fixes a frame position. Only a declared input default can
     fill a skipped position, never a vacant destination. -/
@@ -124,8 +139,8 @@ private def contextualInputs (windows : Callables.InputViews) (args : List Frame
       if windows.slice ty then return true
       typed := typed || ty != "word"
     | _ => expanded := false
-  return expanded && args.any fun arg => match arg.value with
-    | .place name => name == "true" || name == "false" || (typed && name.front.isDigit)
+  return expanded && typed && args.any fun arg => match arg.value with
+    | .place name => name.front.isDigit
     | _ => false
 
 /-- A bare range can supply defaults. Scalar literals and buffer
@@ -137,9 +152,6 @@ def bindsFrameInputs (windows : Callables.InputViews) (args : List FrameActual) 
 /-- Use the expression reader for typed literals. -/
 private def inputAtom? (cursor : Cursor) (site : Site) (ty name : String) : Option Expr := do
   guard cursor.logicalFrame
-  if name == "true" || name == "false" then
-    guard (!cursor.hasPlace name)
-    return .boolean site (name == "true")
   guard (ty != "word" && name.front.isDigit && (cursor.scalarEndpoint? ty .width).isSome)
   let t := site.token name
   if t.isDecimal then return .name t
@@ -230,13 +242,13 @@ def expandArguments (site : Token) (args : List Expr) (fields : List β)
     | .error reason => problem site reason
     | .ok xs => pure xs
   namedRange site args fields rangeArgument namedArgument? fun gap omitted overrides => do
-    let select := operandSources gap s.inputViews.fields target
+    let select := s.operandSources gap s.inputViews.fields target
     let names := inputLabels target
     placeOverrides omitted overrides (inputLabel names ∘ key) fun field => do
-      let label := gap.site.token (key field)
+      let label := gap.site.token (inputLabel names (key field))
       let source := select (key field)
       let some value := suppliedOperand s label source
-        | problem label (missingPlace (inputLabel names label.text))
+        | problem label (missingPlace label.text)
       let requested := mode field value
       let marker := operandMode source requested
       let value := filledValue value (byValue field) requested

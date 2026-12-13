@@ -161,7 +161,13 @@ def regionTarget : Parse (List String) := do
 
 def providerHead? (ts : Array Token) := ts.findIdx? (fun t => t.text == "fn" || t.text == "proc")
 
-def assignment? (ts : Array Token) := (bodyMarker? ts).filter fun i => ts[i]!.text == "="
+/-- Only the final assignment binds a provider. Earlier assignments
+    are defaults in the ordinary header. -/
+def assignment? (ts : Array Token) : Option Nat := last ts.size
+where
+  last : Nat → Option Nat
+    | 0 => none
+    | i+1 => if ts[i]!.text == "=" then some i else last i
 
 /-- The callable introducer delimits the provider mode. All names and defaults after it
     belong to the ordinary callable header. -/

@@ -121,8 +121,7 @@ private def residentHeader (site : Token) (file : Option String) (defaults : Pla
     (worker : String) : Parse Logical.Header := do
   let marker ← Surface.peek
   let all ← Surface.accept ".."
-  let root ← Surface.take
-  unless placeName root.text do Surface.syntaxError root "expected a place name"
+  let root ← parseName
   let opening? ← if all || Logical.startsSelector (← Surface.peek) then
     some <$> Logical.selection (marker.toSite.token root.text) all none else pure none
   let p ← Logical.parameter .inputs defaults "edit" (← Logical.annotation [")"]) root.text

@@ -61,22 +61,16 @@ def ResolvedCall.operands (call : ResolvedCall) : Compile (Array Expr) := do
   let form := argumentForm args id
   if !(form matches .positional) && !callee.logical then
     problem t "named or forwarded expression inputs require a logical signature"
-  let args ← match form with
-    | .positional => pure args
-    | .named =>
-      match callee.namedInputs t.toSite inputs args.toList id (fun _ e => e) id with
-      | .ok xs => pure xs.toArray
-      | .error why => problem t why
-    | .forwarded => do
-      let mode := (← get).inputViews.forwardedMode callee
-      let expanded ← expandArguments t args.toList inputs (·.name) mode (·.byValue) callee.frame.logical
-      pure expanded.toArray
-  -- Several source groups can cover just the required prefix.
-  let args := if args.size < inputs.length then args ++ (callee.defaultInputs t.toSite args.size).toArray else args
-  unless inputs.length == args.size do
-    if let some values := callee.frame.logical.bind (·.defaults?) then
-      problem t s!"{t.text} expects {inputs.length - values.length} to {inputs.length} inputs"
-    problem t s!"{t.text} expects {inputs.length} inputs"
+  let args ← if form matches .forwarded then do
+    let mode := (← get).inputViews.forwardedMode callee
+    let expanded ← expandArguments t args.toList inputs (·.name) mode (·.byValue) callee.frame.logical
+    pure expanded.toArray
+  else pure args
+  if (form matches .named) || (args.size < inputs.length && callee.frame.logical.any (·.defaults?.isSome)) then
+    match callee.namedInputs t.toSite inputs args.toList id (fun _ e => e) id with
+    | .ok xs => return xs.toArray
+    | .error why => problem t why
+  unless inputs.length == args.size do problem t s!"{t.text} expects {inputs.length} inputs"
   return args
 
 namespace Expressions
@@ -164,7 +158,7 @@ def bitField? (typeOf : Expr → Compile String) (e : Expr) : Compile (Option (S
   unless (← encodingType? (← typeOf value)).isSome do return none
   let .literal _ width := count | problem field "expected a constant bit count"
   if width > 64 then problem field "bit count exceeds word width"
-  let start := if first matches .literal {text := "..", ..} 0 then none else some first
+  let start := if first matches .literal _ 0 then none else some first
   return some (field.toSite,.field value field,start,width)
 
 private def isProducer : Expr → Bool

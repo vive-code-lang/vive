@@ -104,13 +104,13 @@ def numeral (t : Token) (n : Nat) : Term :=
 
 /-- Each inferred position chooses its own authored operand or the
     selected field, lexical place or literal. No evaluation happens here. -/
-def Input.inferred (names : Surface.NamedPlaces)
+def Input.inferred (names : Surface.NamedPlaces) (groups : Source.InputGroups)
     (fields : Expr → Option Surface.Frame.RecordShape) (given : List Input)
     (site : Surface.Site) (target : Option Source.LogicalCall := none) :
     String → (Expr → String) → Bool → Input :=
   let cursor : Surface.Cursor := {path := "", tokens := #[], fieldNames := names}
   let gap? := given.find? (fun arg => arg.spelling == "..")
-  let select := gap?.map fun gap => (gap,Surface.Frame.operandSources gap.term fields target)
+  let select := gap?.map fun gap => (gap,Surface.Frame.operandSources gap.term fields target groups (some ∘ cursor.placeExpr))
   let named := given.filterMap fun arg => do
     let (label,value) ← Surface.Frame.namedArgument? arg.term
     return (label.text,{arg with term := value})
@@ -142,26 +142,26 @@ def Input.grouped (scope : Source.InputGroups) (target : Option Source.LogicalCa
 
 def Callee.grouped (c : Callee) (given : List Input) : Core.Result (List Input) := do
   let form := Surface.Frame.argumentForm given Input.term
-  if form matches .positional then return given
   let fs := c.signature.inputs
   let fields := if c.receiver.isSome then fs.drop 1 else fs
-  if form matches .named then
+  let given ← if form matches .forwarded then
+    Input.grouped c.inputGroups c.signature.frame.logical given fields (·.name) (c.views.forwardedMode c.signature)
+  else pure given
+  if (form matches .named) || (given.length < fields.length && c.signature.frame.logical.any (·.defaults?.isSome)
+      && !given.any (Surface.Frame.rangeArgument ·.term)) then
     return ← c.signature.namedInputs c.target.toSite fields given Input.term
       (fun a term => {a with term}) (fun e => Input.fromPlace e "")
-  Input.grouped c.inputGroups c.signature.frame.logical given fields (·.name) (c.views.forwardedMode c.signature)
+  return given
 
 private def Callee.inferredInputs (c : Callee) (grouped : List Input) : List Input :=
-  let field := Input.inferred c.fieldNames c.views.fields grouped c.target.toSite c.signature.frame.logical
+  let field := Input.inferred c.fieldNames c.inputGroups c.views.fields grouped c.target.toSite c.signature.frame.logical
   c.signature.inputs.map (fun f => field f.name (c.views.forwardedMode c.signature f) f.byValue)
 
 private def Callee.positionalInputs (c : Callee) (given : List Input) : List Input :=
   let positional := Input.positional given
-  let args := match c.receiver with
-    | none => positional
-    | some (place,mode) => Input.fromPlace place mode :: positional
-  let omitted := c.signature.defaultInputs c.target.toSite args.length
-  if omitted.isEmpty || given.any (Surface.Frame.rangeArgument ·.term) then args
-  else args ++ omitted.map (fun e => Input.fromPlace e "")
+  match c.receiver with
+  | none => positional
+  | some (place,mode) => Input.fromPlace place mode :: positional
 
 def Callee.formals (c : Callee) (given : List Input) : Core.Result (List Input) :=
   (c.grouped given).map c.inferredInputs
@@ -496,6 +496,21 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       let dst ← openWholeView c.target.toSite v.actual ty
       actual := actual.set! pos {v with actual := dst}
     if separate then
+      let extent? : String → Option (String × String) := fun name => do
+        let x ← actual.find? (·.formal == name)
+        let (a,n) ← x.grant?.bind Grant.extent?
+        return (a.saved,n.saved)
+      let site := c.target.toSite
+      for probe in Surface.Frame.residentChecks ctx.calls site residents extent? do
+        let loan ← (Input.fromPlace probe.item probe.mode).eval none
+        for (keys,a,n) in probe.windows do
+          let parent := ".".intercalate (loan :: keys)
+          let some (op,ty) := ctx.calls.window? ((← typeOf parent).getD "") false
+            | throw "missing resident window carrier"
+          let dst ← temporary ty
+          effect site op [dst,parent,a,n] .propagate
+          effect site "drop" [dst]
+        effect site "drop" [loan]
       for f in fields, x in actual, i in [:actual.size] do
         let some grant := x.grant? | continue
         let some (a,n) := grant.extent? | continue

@@ -210,15 +210,16 @@ Keep the ordinary load when the batch consumes the lookup.
 ### Visit indexed runs across rows
 
 `IndexedRowRuns` in [`strided_range`](strided_range.vive) visits columns `0, run, ...`
-below `width` in each row. The body receives the row, column and
-`origin + row * pitch + offsets[column]` modulo 2^64. This gathers the
-first byte of each run into the corresponding output column.
+below `width` in each row. It binds the offsets and evaluates the dimensions
+once. Choose three local names for the row, column and
+`origin + row * pitch + offsets[column]` modulo 2^64. This example
+gathers the first byte of each run into the corresponding output column.
 
 <!-- vive:check -->
 ```vive
-imports std/strided_range
+import std/strided_range.vive
 
-fn gather_starts(edit dst:mutbytes, src:bytes, offsets:i64[], origin rows pitch width run:word)
+pub fn gather_starts(edit dst:mutbytes, src:bytes, offsets:i64[], origin rows pitch width run:word)
   expand IndexedRowRuns offsets origin rows pitch width run row col at
     dst[row * width + col] = src[at]
 ```

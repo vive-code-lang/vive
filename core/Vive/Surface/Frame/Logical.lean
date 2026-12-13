@@ -5,7 +5,7 @@ import Vive.Surface.Frame.Logical.Header
 import Vive.Surface.Frame.Logical.Inputs
 import Vive.Surface.Frame.Logical.CodeScope
 import Vive.Surface.Frame.Logical.Static
-import Vive.Surface.Frame.Logical.Layout.Line
+import Vive.Surface.Frame.Logical.Layout.Value
 import Vive.Surface.Frame.Logical.Updates
 import Vive.Surface.Frame.Logical.ColumnTest
 import Vive.Surface.Frame.Logical.Calls
@@ -181,8 +181,8 @@ def write (path : String) (scopes : Nat → Source.InputGroups) (ts : Array Toke
     let groups := scopes i
     let t := ts[i]
     let prev := if i == 0 then "" else ts[i-1]!.text
-    if ![".","::"].contains prev then
-      if groups.widths.contains t.text && !operandLabelAt ts i then
+    if ![".","::"].contains prev && !operandLabelAt ts i then
+      if groups.widths.contains t.text then
         if let some (name,key,stop) := member? groups ts (i+1) t.text then
           let role := if ts[stop]?.any (·.text == ".") then t.role else .groupInput key
           let value := {t with text := name, role, width := t.widthThrough ts[stop-1]!}
@@ -212,7 +212,7 @@ def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (
   let (groups,scopedBody) ← CodeScope.read path tokens tables.codes names
   let expanded ← expandStatic tables path (placeCalls scopedBody)
   let qualified ← CodeScope.resolve path groups (← InputGroup.bind path h (selectPaths expanded))
-  let result ← normalizeBody path (← Layout.read path (markedInputs qualified) tables.codes)
+  let result ← normalizeBody path (← Layout.read path (Layout.valueArms (markedInputs qualified)) tables.codes)
   return ⟨result,CodeScope.symbols groups result⟩
 
 def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope := {}) : Except String ScopedBody := do

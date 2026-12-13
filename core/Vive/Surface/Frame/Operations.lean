@@ -183,13 +183,13 @@ def workerFrame (site : Site) (target : String) (c : Callable) (args : List Stri
     return (f, ← workerArgument site mode x f.type)
   return (closure.target, actuals ++ hidden)
 
-def workerWords (row : String × List (Source.Formal × String)) := row.1 :: row.2.map Prod.snd
+def workerWords (row : String × List (Source.Formal × String)) := workerCut row.1 (row.2.map Prod.snd)
 
 private def workerCall (callArgs : Token → Compile CallArguments) : Compile (List String) := do
   let (site,words) ← singleOperation callArgs true
   let _ :: target :: args := words | return words.drop 1
-  let some c ← lookupCall (site.token target) | return target :: args
-  unless c.frame.formals.length == args.length do return target :: args
+  let some c ← lookupCall (site.token target) | return workerCut target args
+  unless c.frame.formals.length == args.length do return workerCut target args
   return workerWords (← workerFrame site target c args)
 
 def operationHead (callArgs : Token → Compile CallArguments := fun _ => CallArguments.places <$> arguments) : Compile (Site × List String) := do

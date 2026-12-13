@@ -18,17 +18,16 @@ theorem members (run : Publication.Published snap g lib hidden ms) (names : Dist
   obtain ⟨_,_,row⟩ := run.fromSource m member
   exact ((described row names).mp selected).guarantee names
 
-theorem admitted (refines : Memo.Refines refine_)
-    (ran : admit identity modules deps previous origins hidden refine_ edits symbols = .ok product) :
+theorem admitted (ran : admit identity modules deps previous origins hidden symbols = .ok product) :
     ∃ combined source headers imported_ s graph,
       coalesce deps = .ok combined ∧
       Vive.Frontend.packageDeclarations modules ([combined].flatMap (·.headers)) = .ok (source,headers) ∧
       imported [combined] = .ok imported_ ∧
-      let program := preparedSource source.program combined symbols origins edits
-      checkPackage program imported_ (packageMemo identity (previous.openRows program.records) refine_) = .ok s ∧
+      let program := preparedSource source.program combined symbols origins
+      checkPackage program imported_ (packageMemo identity (previous.openRows program.records)) = .ok s ∧
       Publication.Published s graph [combined] hidden product.image.members ∧
       Distinct graph ∧ Published graph product.image.members := by
-  obtain ⟨u,s,h,lib,snap,g,a,b,_,c,d,_,_,_,names,pub,_⟩ := Memo.admitted refines ran
+  obtain ⟨u,s,h,lib,snap,g,a,b,_,c,d,_,_,_,names,pub,_⟩ := Memo.admitted ran
   exact ⟨u,s,h,lib,snap,g,a,b,c,d,pub,names,members pub names⟩
 
 theorem refreshed (ok : refresh image deps = .ok result) :

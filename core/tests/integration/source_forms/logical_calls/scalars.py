@@ -6,6 +6,17 @@ from caller import BYTE, Caller, HERE, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Scalars(Caller):
+    def test_static_integer_width(self):
+        source = """pub fn caller() -> low stride signed:word
+  static byte := u8(255) +% 1
+  static step := 1 << u8(8)
+  static sign := word(i8(-128) >>% u16(9) == -64)
+  return byte, step, sign
+"""
+        assert observe(self.export(source, [])) == (0, 256, 1)
+        self.source.write_text(source.replace("+% 1", "+ 1"))
+        self.assert_rejected([VIVE, "check", self.source], "outside u8")
+
     def test_contextual_integer_width(self):
         fn = self.export("""fn first<T>(a b:T) -> value:T => a
 pub fn caller(x k:u8) -> mask stride wrapped:word
@@ -321,8 +332,9 @@ fn caller(seed) -> low next changed
 signature: tag:u8
 places item:u16
 pub fn caller(n:word) -> value width narrow:word
-  let tag = n
-  let item = 65535
+  let tag, item
+  tag = n
+  item = 65535
   return tag, tag + 1, word(item +% 1)
 """, [WORD])
         assert observe(fn, 65535) == (65535, 65536, 0)
@@ -427,22 +439,24 @@ fn caller n other, data:bytes -> ordinal priority payload
         assert observe(self.export(indented, [WORD]), 1) == (2, 12, 11)
         assert not fn(0, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
 
-    def test_word_conversion_and_shadow(self):
-        fn = self.export("""frame module conversions;
-proc extend(x:word, out?:word) ok(=,out) err(=) {
-  a b:u8 := u8(x)?;
-  return ok(out = word(a) +% word(b));
-}
-fn caller(x:word) -> ok:word, wide:word, shifted:word {
-  word := fn(v:word) -> n:word { return v +% 1; };
-  shifted = 100 +% word(x)?;
-  if try extend(x,wide) { ok = 1; }
-  else { ok = 0; wide = 0; }
-}
-""", [WORD])
+    def test_numeric_conversion_names(self):
+        source = """fn extend(x:word):word
+  a b:u8 := u8(x)?
+  return word(a) +% word(b)
+pub fn caller(word:word) -> ok wide shifted:word
+  step := fn(v:word):word => v +% 1
+  shifted = 100 +% step(word(word))?
+  if try invoke extend(word, wide)
+    return 1, wide, shifted
+  return 0, 0, shifted
+"""
+        fn = self.export(source, [WORD])
         assert observe(fn, 255) == (1, 510, 356)
         assert observe(fn, 256) == (0, 0, 357)
         self.check_framed()
+        for text in (source.replace("step", "u8"), "fn i16(x:word):word => x\n" + source):
+            self.source.write_text(text)
+            self.assert_rejected([VIVE, "check", self.source], "primitive numeric conversion")
 
     def test_integer_complement(self):
         fn = self.export("""places: word
@@ -571,24 +585,24 @@ fn caller x -> echo low high
 
     def test_bit_selectors(self):
         source = """places: word
-struct Row bits:array<word,2>
-private fn read_row(xs:slice<word>) -> value = xs[1]
-private fn echo<T>(x:T) -> value:T = x
-private fn combine(a b) -> value = a ^ b
-private fn reset(edit raw) -> value
+record Row bits:word[2] derive copy forget
+fn read_row(xs:word[]):word => xs[1]
+fn echo<T>(x:T):T => x
+fn combine(a b):word => a ^ b
+fn reset(edit raw):word
   raw = 0
   return raw
-private fn mark(edit trace:mutbytes, digit raw) -> value
+fn mark(edit trace:mutbytes, digit raw):word
   trace[0] = 10 * trace[0] + digit
   if digit == 1 then guard raw != 0
   return raw
-fn caller(edit trace:mutbytes, raw pos) -> shifted field fraction
+pub fn caller(edit trace:mutbytes, raw pos) -> shifted field fraction
   selected := combine(mark(edit trace, 1, raw)?, (mark(edit trace, 2, raw)?).bits[mark(edit trace, 3, pos)?,0])?
-  guard f32.nan.bits[23,8] == 255
-  saved := selected.bits[..64] & (selected.bits ^ reset(edit selected)?)
-  let row:Row = ..0
+  guard f32.nan.bits[23..=30] == 255
+  saved := selected.bits[..=63] & (selected.bits ^ reset(edit selected)?)
+  row:Row := ..0
   row.bits[1] = f64.from_bits(raw).bits[..52]
-  low = read_row(row.bits[..2])?
+  low := read_row(row.bits[..2])?
   byte := i8.from_bits(raw)
   offset := u8(60)
   return saved.bits[pos,64], (echo(byte)?).bits[offset,8] ^ raw.bits[pos], low

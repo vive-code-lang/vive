@@ -133,10 +133,10 @@ theorem Literal.syntax (h : Literal s e t) (ok : Supplies g literalShapes) :
       (ok lit _ (by simp [literalShapes]))
   | boolean b =>
     rcases b with pos | neg
-    · exact (Syntax.literal (keyword_text pos (by decide))).grant (ok lit _ (by simp [literalShapes]))
-    · exact (Syntax.literal (keyword_text neg (by decide))).grant (ok lit _ (by simp [literalShapes]))
+    · exact (Syntax.literal pos).grant (ok lit _ (by simp [literalShapes]))
+    · exact (Syntax.literal neg).grant (ok lit _ (by simp [literalShapes]))
   | wrapped op _ cl _ ih =>
-    exact ((Syntax.literal (keyword_text op (by decide))).seq (ih.seq (Syntax.literal cl))).grant
+    exact ((Syntax.literal op).seq (ih.seq (Syntax.literal cl))).grant
       (ok lit group (by simp [literalShapes]))
 
 end ViveProofs.Parser.Declarations

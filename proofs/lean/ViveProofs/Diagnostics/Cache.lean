@@ -3,8 +3,8 @@ import Vive.Core.Check
 import ViveProofs.Diagnostics.Bodies
 
 /-! VC-018 and VC-019. Memoization consults the cache only after
-    resolving the source body. A failure is attributed to resolution,
-    fresh admission or refinement of the selected procedure. -/
+    resolving the source body. A failure comes from resolution
+    or from fresh admission. -/
 namespace ViveProofs.Diagnostics.Cache
 open Vive.Core Admission
 
@@ -24,26 +24,19 @@ theorem obtain_eq (batch : Admission.Bodies) (cache : Memo) (b : Body) :
   unfold obtainProc
   cases restored batch cache b <;> simp [pure,Except.pure]
 
-/-- A cache hit retains the precise refinement result. Only a miss
-    can issue an error from fresh admission at this stage. -/
+/-- Only a miss can issue an error from fresh admission. -/
 theorem cached_error_iff (batch : Admission.Bodies) (cache : Memo) (d : Proc) (read_ : Result Body) :
     batch.cached cache d read_ = .error msg ↔ read_ = .error msg ∨
-      ∃ b, read_ = .ok b ∧
-        ((restored batch cache b = none ∧ batch.admit b (batch.plan b) = .error msg) ∨
-          ∃ proc, obtainProc batch cache b = .ok proc ∧ cache.refine proc batch.withoutErr = .error msg) := by
+      ∃ b, read_ = .ok b ∧ restored batch cache b = none ∧ batch.admit b (batch.plan b) = .error msg := by
   cases read_ with
   | error e => simp [Admission.Bodies.cached,bind,Except.bind]
   | ok b =>
     change (do
-      let proc ← cache.refine (← obtainProc batch cache b) batch.withoutErr
+      let proc ← obtainProc batch cache b
       return (⟨⟨d,proc,batch.withoutErr.contains d.name⟩,key batch b,(restored batch cache b).isSome⟩ : Row)) =
       (.error msg : Result Row) ↔ _
-    cases old : restored batch cache b
-    · cases fresh : batch.admit b (batch.plan b) <;> simp [obtainProc,old,fresh,bind,Except.bind,pure,Except.pure]
-      cases cache.refine _ _ <;> simp
-    · rename_i q
-      simp [obtainProc,old,bind,Except.bind,pure,Except.pure]
-      cases cache.refine q _ <;> simp
+    cases old : restored batch cache b <;> cases fresh : batch.admit b (batch.plan b) <;>
+      simp [obtainProc,old,fresh,bind,Except.bind,pure,Except.pure]
 
 def calls (b : BoundBodies) (env : Imports) := localCalls b.source b.locals b.calls b.methods env
 

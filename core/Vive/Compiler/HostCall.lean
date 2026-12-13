@@ -109,85 +109,104 @@ def Argument.prepare (s : Slot) (text : String) : Result Argument := do
     return ⟨s.name,.span (← span (text.drop 5))⟩
   | _ => throw s!"{s.name}: use an external oracle for {s.ty.spelling} inputs"
 
+structure Field where
+  name : String
+  index : Nat
+  rep : IntRep
+  deriving Inhabited
+
+def fields (slots : List (Slot × Nat)) : Result (Array Field) :=
+  slots.toArray.mapM fun (s,i) => do
+    let some rep := s.ty.hostResultRep? | throw "use an external oracle for this result ABI"
+    return ⟨s.name,i,rep⟩
+
+def Field.read (f : Field) (slots : Reference.Slots) : Result Int := do
+  return f.rep.decode (← Reference.readScalar slots f.index)
+
 end HostCall
 
 /-- Prepared inputs and ordered result slots for one checked entry. -/
 structure HostCall where
   arguments : List HostCall.Argument
-  outputs : Array (String × IntRep)
+  outputs : Array HostCall.Field
+  errors : Array HostCall.Field
+  edits : Array HostCall.Field
 
 namespace HostCall
 
-def results (d : Proc) : Result (Array (String × IntRep)) := do
-  (← d.hostSuccessResults).toArray.mapM fun (s,_) => do
-    let some rep := s.ty.hostResultRep? | throw "use an external oracle for this result ABI"
-    return (s.name,rep)
-
-/-- Like the external C wrapper, publish vacant slots only on success,
-    including slots that an internal caller can also read on refusal. -/
 def prepareWith (p : Checked) (root : String) (inputs : List α)
     (read : Slot → α → Result Argument) : Result HostCall := do
   let d := (← p.entry root).decl
-  let outputs ← results d
+  let exits := d.hostResults (← d.hostEntryResults)
+  let outputs ← fields exits.yes
+  let errors ← fields exits.no
+  let edits ← fields (d.args.zipIdx.filter (·.1.hostEdit))
   let live := d.args.filter (·.live)
   unless live.length == inputs.length do throw (inputArityError d.sourceName (live.map (·.name)) inputs.length)
   let args ← (live.zip inputs).mapM fun (s,value) => read s value
-  return ⟨args,outputs⟩
+  return ⟨args,outputs,errors,edits⟩
 
 def prepare (p : Checked) (root : String) (inputs : List String) : Result HostCall :=
   prepareWith p root inputs Argument.prepare
 
-/-- The output pointers are observable on both exits. On refusal the caller
-    expects to find the sentinel it wrote before the call. -/
+/-- In pointer mode a refused call must leave the caller's sentinels intact. -/
 structure Observation where
   ok : Bool
   words : Array Int
+  errors : Array Int
   regions : Array (Array Nat)
+  edits : Array (String × Int)
 
 def sentinel : Int := 2^64 - 1
 
 def Observation.status (o : Observation) : String :=
   if o.ok then "ok" else "err"
 
+/-- Present the selected payload and edits of a checked host call. -/
+def describe (ok : Bool) (values errors : Array Json) (edits : Array (String × Json))
+    (regions : Array (Array Nat)) : Json :=
+  let payload := fun (xs : Array Json) => if xs.size == 1 then xs[0]! else .arr xs
+  Json.mkObj ([("status",toJson (if ok then "ok" else "err")),("result",if ok then payload values else .null)] ++
+    (if ok || errors.isEmpty then [] else [("error",payload errors)]) ++
+    (if edits.isEmpty then [] else [("edits",Json.mkObj edits.toList)]) ++
+    (if regions.isEmpty then [] else [("mutableBytes",toJson regions)]))
+
 instance : ToJson Observation where
   toJson o := Id.run do
     if !o.ok && o.words.any (· != sentinel) then
       return Json.mkObj [("status",toJson "clobbered"),("outputs",toJson o.words)]
-    let result := if !o.ok then Json.null else
-      if o.words.size == 1 then toJson o.words[0]! else toJson o.words
-    return Json.mkObj ([("status",toJson o.status),("result",result)] ++
-      (if o.regions.isEmpty then [] else [("mutableBytes",toJson o.regions)]))
+    return describe o.ok (if o.ok then o.words.map toJson else #[]) (o.errors.map toJson)
+      (o.edits.map fun (n,v) => (n,toJson v)) o.regions
 
-def integers (abi : HostCall) (ok : Bool) (values : Array UInt64) : Array Int :=
-  values.mapIdx fun i raw =>
-    let rep := abi.outputs[i]!.2
-    let value := rep.decode raw
-    if !ok && value == rep.decode 0xffffffffffffffff then sentinel else value
+def withheld (abi : HostCall) : Array Int :=
+  if abi.errors.isEmpty then Array.replicate abi.outputs.size sentinel else #[]
 
 def mutableRegions (arguments : List Argument) (regions : Array ByteArray) : Array (Array Nat) :=
   ((arguments.filterMap (·.byteRegion)).zip regions.toList).filterMap (fun (writable,data) =>
     if writable then some (data.data.map UInt8.toNat) else none) |>.toArray
 
-def initialRegions (arguments : List Argument) : Array (Array Nat) :=
-  (arguments.filterMap fun a => match a.input with
-    | .mutbytes data => some (data.data.map UInt8.toNat) | _ => none).toArray
+def invoke (abi : HostCall) (entry : HostEntry) (fuel : Nat) (policy : RunPolicy) :
+    Result (Reference.Machine.Stop × Reference.Memory) := do
+  let (args, memory) ← entry.bind (abi.arguments.map Argument.input)
+  entry.invoke args policy fuel memory
 
-def observe (abi : HostCall) (result : RunReport × Array ByteArray) : Result Observation := do
-  let (report,regions) := result
-  if let some fault := report.fault then throw fault
-  let words := if report.ok then abi.integers true (report.outputs.toArray.map Prod.snd)
-    else Array.replicate abi.outputs.size sentinel
-  return ⟨report.ok,words,mutableRegions abi.arguments regions⟩
+def observe (abi : HostCall) (stop : Reference.Machine.Stop) (regions : Array ByteArray) : Result Observation :=
+  match stop with
+  | .fault reason => .error reason
+  | .returned ok slots => do
+    let words ← if ok then abi.outputs.mapM (·.read slots) else pure abi.withheld
+    let errors ← if ok then pure #[] else abi.errors.mapM (·.read slots)
+    let edits ← abi.edits.mapM fun f => do return (f.name, ← f.read slots)
+    return ⟨ok,words,errors,mutableRegions abi.arguments regions,edits⟩
 
 def observeReference (abi : HostCall) (p : Checked) (root : String) (fuel := 100000)
     (policy : RunPolicy := {}) : Result Observation := do
-  abi.observe (← runHostObserved p root (abi.arguments.map (·.input)) fuel policy)
+  let entry ← prepareHostEntry p root
+  let (stop, mem) ← abi.invoke entry fuel policy
+  abi.observe stop (mem.regions.drop entry.program.byteData.size)
 
 def reference (abi : HostCall) (p : Checked) (root : String) (fuel := 100000) : Result Json :=
   toJson <$> abi.observeReference p root fuel
-
-def refused (abi : HostCall) : Json :=
-  toJson (Observation.mk false (Array.replicate abi.outputs.size sentinel) (initialRegions abi.arguments))
 
 end HostCall
 end Vive.Compiler

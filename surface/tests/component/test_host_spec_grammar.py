@@ -98,6 +98,13 @@ record Point ..Channels:u8
     return y
 """)
 
+    def test_selected_imports_and_re_exports(self):
+        self.grammar.accepts('import "steps.vive" as ops (advance), std.result (Result)')
+        self.grammar.accepts('pub import lib.steps (Cell as Item, next), "keys.vive" (Key)')
+        for path in ("lib.steps (*)", "lib.steps", "lib.steps as ops"):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                self.grammar.accepts("pub import " + path)
+
     def test_long_sequence_of_declarations(self):
         declarations = "".join(f"domain T{i} = 0..1;\n" for i in range(1500))
         self.grammar.accepts("module many;\n" + declarations + "pub f(x:T1499)->T1499 { return x; }")

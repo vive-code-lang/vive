@@ -55,16 +55,30 @@ theorem line_iff (auth : Authored text r) :
     cases h : (some d).any (fun p => p.words.head? == some "asm") && r.slice.trimLeft.front == '|' <;>
       simp only [h,←auth.words] <;> simp [located,eq_comm]
 
+/-- An indented row requires an open block unless it contains no tokens. -/
+def Margin (owner : Option Declaration) (r : Row) (words : List String) :=
+  owner = none → r.slice.front.isWhitespace → words = []
+
+theorem readRow_iff (s : Blocks.State) :
+    s.read types file r = .ok t ↔
+      Margin s.current r (Blocks.instruction s.current file r).words ∧
+        s.add types (Blocks.instruction s.current file r) = .ok t := by
+  unfold Blocks.State.read Margin
+  generalize Blocks.instruction s.current file r = line
+  by_cases h : s.current = none <;> by_cases ind : r.slice.front.isWhitespace <;>
+    by_cases empty : line.words = [] <;> simp [h,ind,empty,Line.problem]
+
 def Transition (file : Option String) (r : Row) (s z : Draft) :=
-  ∃ ws, Words s.owner r ws ∧ Put (located file r ws) s z
+  ∃ ws, Words s.owner r ws ∧ Margin s.owner r ws ∧ Put (located file r ws) s z
 
 theorem transition_iff (auth : Authored text r) (s : Blocks.State) :
     (∃ t, s.read {} file r = .ok t ∧ draft t = z) ↔ Transition file r (draft s) z := by
-  simp only [Blocks.State.read,add_iff]
+  simp only [readRow_iff,and_assoc,exists_and_left,add_iff]
   constructor
   · intro h
     obtain ⟨ws,lex,row⟩ := (line_iff (current := s.current) (file := file) auth).mp rfl
-    exact ⟨ws,lex,row ▸ h⟩
+    rw [row] at h
+    exact ⟨ws,lex,h⟩
   · rintro ⟨_,lex,step⟩
     rw [(line_iff (current := s.current) (file := file) auth).mpr ⟨_,lex,rfl⟩]
     exact step

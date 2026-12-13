@@ -116,8 +116,8 @@ theorem published {get : DescribeMember} (checked : checkPackage program env mem
   · exact fun row hit => ⟨_,List.mem_map.mpr ⟨row,hit,rfl⟩,marked good⟩
 
 /-- Admission attaches source and data bindings to procedures only. -/
-theorem declarations (p : Program) (symbols origins edits) :
-    let q := admissionProgram (bindData p symbols) origins edits
+theorem declarations (p : Program) (symbols origins) :
+    let q := admissionProgram (bindData p symbols) origins
     q.records = p.records ∧ q.bindings = p.bindings := by
   unfold admissionProgram
   split <;> cases symbols <;> exact ⟨rfl,rfl⟩
@@ -158,13 +158,13 @@ structure ImageRows (s : Snapshot) (lib : Admission.Imports) (image : Vive.Compi
 
 /-- The producer's members and their contracts arise from the same
     successful call of the ordinary checker on the supplied declarations. -/
-theorem admitted_image (ran : admit identity modules deps previous origins hidden refine_ edits symbols = .ok product) :
+theorem admitted_image (ran : admit identity modules deps previous origins hidden symbols = .ok product) :
     ∃ combined source headers imported_ s graph,
       coalesce deps = .ok combined ∧
       Vive.Frontend.packageDeclarations modules ([combined].flatMap (·.headers)) = .ok (source,headers) ∧
       product.image.headers = headers ∧ imported [combined] = .ok imported_ ∧
-      let program := preparedSource source.program combined symbols origins edits
-      checkPackage program imported_ (packageMemo identity (previous.openRows program.records) refine_) = .ok s ∧
+      let program := preparedSource source.program combined symbols origins
+      checkPackage program imported_ (packageMemo identity (previous.openRows program.records)) = .ok s ∧
       Published s graph [combined] hidden product.image.members ∧ ImageRows s imported_ product.image := by
   obtain ⟨combined,merged,more⟩ := Result.bind_ok ran
   obtain ⟨⟨source,headers⟩,parsed,more⟩ := Result.bind_ok more
@@ -177,13 +177,13 @@ theorem admitted_image (ran : admit identity modules deps previous origins hidde
   obtain ⟨graph,rows⟩ := published safe describes (hidden := hidden)
   exact ⟨combined,source,headers,lib,s,graph,merged,parsed,rfl,imports,safe,rows,rfl,rfl,rfl,rfl⟩
 
-theorem admitted (ran : admit identity modules deps previous origins hidden refine_ edits symbols = .ok product) :
+theorem admitted (ran : admit identity modules deps previous origins hidden symbols = .ok product) :
     ∃ combined source headers imported_ s graph,
       coalesce deps = .ok combined ∧
       Vive.Frontend.packageDeclarations modules ([combined].flatMap (·.headers)) = .ok (source,headers) ∧
       product.image.headers = headers ∧ imported [combined] = .ok imported_ ∧
-      let program := preparedSource source.program combined symbols origins edits
-      checkPackage program imported_ (packageMemo identity (previous.openRows program.records) refine_) = .ok s ∧
+      let program := preparedSource source.program combined symbols origins
+      checkPackage program imported_ (packageMemo identity (previous.openRows program.records)) = .ok s ∧
       Published s graph [combined] hidden product.image.members := by
   obtain ⟨c,v,hs,lib,s,g,merged,parsed,headers,imported_,checked,rows,_⟩ := admitted_image ran
   exact ⟨c,v,hs,lib,s,g,merged,parsed,headers,imported_,checked,rows⟩

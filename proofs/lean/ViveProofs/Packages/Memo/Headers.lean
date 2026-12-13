@@ -3,18 +3,12 @@ import Vive.Core.Check.ProcedureNames
 import ViveProofs.Packages.Enumeration
 
 /-! Cached or freshly checked local bodies implement the declared
-    call contract when the cache uses the current declaration and
-    refinement preserves its contract. -/
+    call contract when the cache uses the current declaration. -/
 namespace ViveProofs.Packages.Memo
 open Vive.Core Admission
 
-abbrev Refine := CheckedProc → Std.HashSet String → Result CheckedProc
-
-def Refines (f : Refine) := ∀ q ns r, f q ns = .ok r → contract r.decl = contract q.decl
-
 structure Issued (m : Admission.Memo) : Prop where
   restore : ∀ k calls q, m.restore k calls = some q → contract q.decl = contract k.decl
-  refine : Refines m.refine
 
 def Describes (records : List Record) (m : Admission.Member) :=
   contract m.checked.decl = declaredContract records m.signature
@@ -42,10 +36,9 @@ theorem Issued.entry {c : Bodies} (h : Issued m) (ok : c.cached m sig (.ok b) = 
   simp only [pure_bind] at ok
   obtain ⟨_,r,ok⟩ := Result.bind_ok ok
   cases Except.ok.inj r
-  obtain ⟨q,read,ok⟩ := Result.bind_ok ok
-  obtain ⟨v,ran,done⟩ := Result.bind_ok ok
+  obtain ⟨q,read,done⟩ := Result.bind_ok ok
   cases done
-  refine ⟨rfl,(h.refine _ _ _ ran).trans ?_⟩
+  refine ⟨rfl,?_⟩
   cases e : m.restore _ _ <;> rw [e] at read
   · exact congrArg contract (fresh read)
   · cases read

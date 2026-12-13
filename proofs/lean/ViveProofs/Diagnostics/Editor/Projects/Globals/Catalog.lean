@@ -84,7 +84,7 @@ theorem catalog (r : SourceRequest) (a : Admitted) (docs : Map) : All r a docs (
       exact good.inserted (.physical_ unit_ decl owner (.nominal kind read))
     rename_i p
     dsimp only
-    cases sym : Project.procedureSymbol (Project.privateNames a.product.image.members) doc (types.declaration d) p
+    cases sym : Project.procedureSymbol (Vive.Compiler.Package.privateNames a.product.image.members) doc (types.declaration d) p
     · exact good
     rename_i pair
     obtain ⟨id_,sym_⟩ := pair

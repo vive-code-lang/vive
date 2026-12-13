@@ -23,7 +23,6 @@ private theorem After.rangeSource (term : Terminal base.tokens) : After base Viv
 private theorem After.argument (term : Terminal base.tokens) (reads : Readers base) (flag) : After base (Vive.Surface.Parser.argument flag) := by
   have e := reads.value 1 (by decide)
   rw [Vive.Surface.Parser.argument]
-  unfold Vive.Surface.Parser.actualValue
   apply After.bind _ _ After.get
   intro _
   split
@@ -141,7 +140,7 @@ theorem After.postfix (term : Terminal base.tokens) (reads : Readers base)
     (logical value) : After base (Vive.Surface.Parser.postfix logical value) := by
   have val := reads.value 1 (by decide)
   rw [Vive.Surface.Parser.postfix]
-  unfold Vive.Surface.Parser.windowPrefix? Vive.Surface.Parser.selectMember Vive.Surface.Parser.arguments Vive.Surface.Parser.commaList
-  resolve Option.forall, and_self, Shortens.select, Consumes.first, After.application, After.recordCall, After.argument, forward.argument, advances_recordCall, advances_application
+  unfold Vive.Surface.Parser.subscript Vive.Surface.Parser.windowPrefix? Vive.Surface.Parser.selectMember Vive.Surface.Parser.arguments Vive.Surface.Parser.commaList
+  resolve seqLeft_eq_bind, Option.forall, and_self, Shortens.select, Consumes.first, After.application, After.recordCall, After.argument, forward.argument, advances_recordCall, advances_application
 
 end ViveProofs.Parser.Total

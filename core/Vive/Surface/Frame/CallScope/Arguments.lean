@@ -54,13 +54,6 @@ def frameOperands (c : Callable) (slot : Source.Formal → String) : List String
     | .slot f => slot f
     | .group marker | .capability marker => marker
 
-/-- Supply a missing suffix after ordinary positional inputs. A complete
-    call or a declaration with no defaults has nothing to expand. -/
-def defaultInputs (c : Callable) (site : Site) (count : Nat) : List Expr := Id.run do
-  let some defaults := c.frame.logical.bind (·.defaults?) | return []
-  let missing := c.inputs.length - count
-  return (defaultSuffix missing defaults).map fun (_,n) => defaultLiteral site n
-
 /-- Read a delivered value in its own type before converting it. -/
 inductive ResultConversion
   | integer (read : IntegerRead)

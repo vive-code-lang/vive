@@ -39,7 +39,7 @@ structure Files where
   importPlan : ImportPlan := {}
   families : FamilyMap := {}
   /-- Private definition scopes of templates supplied by package images. -/
-  templateBindings : Std.HashMap String Symbols := {}
+  templateBindings : ExportIndex := {}
   preparedFrames : Std.HashMap String FrameSource := {}
   /-- Retain the original header scope only for source replacement trials. -/
   readerInputs? : Option ReaderInputs := none
@@ -233,7 +233,7 @@ def Files.templateScopes (files : Files) (available : FamilyMap)
     let own := (files.names.getD file {}).own.templates
     defs.fold (fun acc name row => acc.insert (own.getD name name) row) index) external
   let bind := fun (names : Symbols) => names.filterMap fun _ target => registry[target]?
-  let definitions := files.templateBindings.map fun _ names => bind names
+  let definitions := files.templateBindings.map fun _ names => bind names.templates
   let scopes := files.names.map fun _ names => bind names.templates
   let definitions := definitions.insertMany scopes
   fun file =>

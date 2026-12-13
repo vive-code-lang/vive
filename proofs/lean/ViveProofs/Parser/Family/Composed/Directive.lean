@@ -21,6 +21,8 @@ def margin (body : FamilyBody) (mask : Nat → Bool) (i : Nat) :=
 
 def Apply (body : FamilyBody) (mask : Nat → Bool) (i : Nat) := Directive.Applies (margin body mask i) []
 def Select (body : FamilyBody) (mask : Nat → Bool) (i : Nat) := Directive.Control (margin body mask i) []
+def grouped (body : FamilyBody) (mask : Nat → Bool) (i : Nat) :=
+  Vive.Source.Bodies.isNamespace (directive body mask i)
 
 private theorem offset (s : String) (n : Nat) :
     let i := width (s.toList.take n)
@@ -77,11 +79,11 @@ private theorem check_iff (test : Nat → Bool) (xs : List Nat) :
 /-- The selected leaf is the same interval consumed by the declaration
     writer, including a selection in a supplied fragment body. -/
 def Selected (body : FamilyBody) (mask : Nat → Bool) (applications : Bool) :=
-  ∃ i, i < body.rows.size ∧ ((applications ∧ Apply body mask i) ∨ Select body mask i ∨
+  ∃ i, i < body.rows.size ∧ ((applications ∧ Apply body mask i) ∨ grouped body mask i ∨ Select body mask i ∨
     ∃ stop, leafEnd? body.rows i (directive body mask i) = some stop)
 
 theorem selection_iff : needsSelection body mask applications ↔ Selected body mask applications := by
-  let test i := (applications && applies (directive body mask i)) || control (directive body mask i) ||
+  let test i := (applications && applies (directive body mask i)) || grouped body mask i || control (directive body mask i) ||
     (leafEnd? body.rows i (directive body mask i)).isSome
   let n := body.rows.size
   unfold needsSelection

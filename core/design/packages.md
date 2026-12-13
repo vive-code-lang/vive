@@ -67,7 +67,7 @@ For a [draft project](../../docs/migration.md), translate and check its sources 
 
 ## Declare dependencies and exports
 
-`lib.vive` is the default Core source. The [guarded reader manifest](../tests/integration/packages/guarded/vive.toml) selects `client.vive`, imports a local library and publishes a C symbol.
+`lib.vive` is the default source for a package without named modules. The [guarded reader manifest](../tests/integration/packages/guarded/vive.toml) selects `client.vive`, imports a local library and publishes a C symbol.
 
 ```toml
 [package]
@@ -90,7 +90,7 @@ guarded_read = "vive_guarded_read"
   In a whitespace-separated string, `sources = "reader codec/frame"` selects
   `reader.vive` and `codec/frame.vive`. Names with a suffix keep it.
   An array such as `sources = ["wire format.vive"]` lists literal paths.
-  Feature sources and published `templates` follow the same rules.
+  Feature sources and named modules use the same file list syntax.
   Dependencies supply public declarations. Private functions have module-qualified identities. Nominal types, methods and host providers retain their defining package. The resolver diagnoses conflicting public declarations and dependency cycles.
   A [private record or helper](../../surface/SYNTAX.md#share-private-operations-with-a-sibling)
   can grant one sibling access to its layout or calls. Both files must
@@ -100,7 +100,7 @@ guarded_read = "vive_guarded_read"
   declarations, including instances of families defined in that file.
   A compiled dependency retains the identities of the
   packages it contains. The importing package cannot reuse one of them.
-- **Standard modules.** `std = { modules = ["ascii"] }` selects modules from the [Core library](../std/README.md). When moving a standalone file into the package, remove `import std/ascii.vive` and keep the call to `ascii_decimal`. The driver combines the selections across packages and admits each module once.
+- **Standard modules.** Keep `import std.ascii` in the source and select `std = { modules = ["ascii"] }` in the manifest. The driver admits each selected file once for the whole graph. Each caller sees its own selections.
 - **SDK packages.** A dependency such as `adjust = { sdk = true }` resolves `packages/adjust/vive.toml` in the installed toolchain. The package uses the ordinary source, feature and provider selection. The lock records `std` and standalone SDK packages by identity and toolchain revision, so the same wheel can move between virtual environments. Refresh an older lock containing the physical `std` path with `vive lock DIR`. The [installed toolchain example](../../python/smoke.py) creates a small package, moves the SDK, edits the provider and builds the client again.
 - **Features and revisions.** A dependency can specify a Git `revision` and `features`. A `[features.NAME]` table adds sources and can override the default `[providers]` files. `--locked` checks identities, paths, features, provider choices and revisions. Editable sources come from the working tree.
 - **Native authority.** The final host grants foreign, assembly and [ambient arithmetic](#use-the-callers-floating-point-rounding-mode) access in `[native].trust` with origins such as `wire@1/provider.vive`, `asm:wire@1/instructions.vive` and `std@1/ambient_f32.vive`. An archived worker carries the grants required by its reachable providers. Supply external provider objects with `--provider-object FILE`.
@@ -165,20 +165,19 @@ the declaring header of each owner. A change to a private layout
 updates the unit even if the prototypes stay the same. Omit
 `signatures` to leave the tables out of the build.
 
-### Select standard value modules
+### Select standard modules
 
-List the caller in the `surface` field of a named `[[module]]` in
-`vive.toml`. Keep its dotted imports and select those names under
-`[dependencies]`.
+Use the same import for a standalone file, a package and the installed
+wheel. In a package, select the modules under `[dependencies]`.
 
 ```toml
 [dependencies]
-std = { modules = ["std.order", "std.utf8"] }
+std = { modules = ["utf8"] }
 ```
 
 The [text module](../tests/integration/packages/value_imports/lib.vive)
-checks its bytes with `utf8.valid` and limits their count with
-`order.min`. Run it using the [complete manifest](../tests/integration/packages/value_imports/vive.toml).
+imports `std.utf8` and limits the byte count after validation. Run it
+with the [complete manifest](../tests/integration/packages/value_imports/vive.toml).
 
 <!-- vive:run -->
 ```sh
@@ -188,16 +187,14 @@ p=core/tests/integration/packages/value_imports
 ```
 
 The first call returns 1. The second returns 0 because the bytes are
-invalid UTF-8. The driver selects the required Core providers and checks
-one copy of each across the dependency graph. In `vive.lock`,
-`std.values` owns the [value modules](../../surface/std/README.md)
-and `std` owns their providers. Both use the SDK revision. To call the
-Core procedures directly, select `"utf8"`. You can select both forms.
+invalid UTF-8. `vive.lock` records the selected standard modules and
+SDK revision under `std@1`. A local file named `std/utf8.vive` does
+not replace the bundled module.
 
 ### Select a native standard module
 
-List standard modules by path within the library, without the `.vive` suffix.
-For example, `std = { modules = "byte_order native/crc32" }` selects two.
+Use the dotted module name after `std.` in the selection.
+For example, `std = { modules = "byte_order native.crc32" }` selects two.
 Native grants still use the full origin of each privileged declaration.
 The [codec example](../tests/integration/packages/codecs/vive.toml) selects
 the native IEEE CRC-32 implementation. Its caller supplies the initial and
@@ -205,14 +202,14 @@ final XORs to match the zlib convention.
 
 ```toml
 [dependencies]
-std = { modules = ["native/crc32"] }
+std = { modules = ["native.crc32"] }
 
 [native]
 trust = ["asm:std@1/native/crc32.vive"]
 ```
 
 Choose one provider of `crc32_ieee_update` for the package graph.
-`crc32` uses portable operations. `native/crc32` uses supported
+`crc32` uses portable operations. `native.crc32` uses supported
 instructions and falls back to those operations. On Linux AArch64 and
 x86-64, [runtime selection](../tools/native.md#native-instructions-and-module-selection)
 works with baseline compiler flags. Selecting the module
@@ -309,218 +306,150 @@ selects these entries for library builds and emission. See the
 
 ### Mix Surface and Core procedures
 
-In the [packet module](../tests/integration/packages/mixed/vive.toml), the Core caller `accept` invokes the Surface policy `valid`, which calls the Core reader `read`. The [interface](../tests/integration/packages/mixed/interface.vive) declares the types shared by the implementations. `[exports]` selects the entry for C callers.
+List the files of a named module under `sources`. Each file can contain
+ordinary functions and handwritten Core procedures. A `pub` declaration
+is available to callers that import the module.
+
+The [packet module](../tests/integration/packages/mixed/vive.toml)
+has a Core caller, a Surface policy and a Core reader. It also has a
+separate declaration file, so either language can implement the policy.
 
 ```toml
 [[module]]
 name = "packet"
 interface = "interface.vive"
-surface = ["policy.vive"]
-core = ["reader.vive", "client.vive"]
+sources = ["reader.vive", "client.vive", "policy.vive"]
 
 [exports]
 "packet.accept" = "vive_packet_accept"
 ```
 
-Run the same procedure with a full word and a short buffer, then inspect the policy.
-For files, projects and archives, `signature` and calls to a named entry
-print one compact JSON object. Pipe it through `python3 -m json.tool` to
-indent the report.
+An `interface` is optional. Give each function in that file an ordinary
+header without a body. It needs exactly one implementation in the module.
+Here the private reader returns a word on success. A short input takes the
+refusal exit. The public policy returns a Boolean.
 
-If the package sources and the module `packet` each publish `valid`,
-`signature` lists both. Use `--entry valid` for the procedure from
-`[package].sources` and `--entry packet.valid` for the module member.
+```vive
+fn read(input:bytes, index:word) -> value:word
+pub fn valid(input:bytes, index:word):bool
+```
+
+A [Surface implementation](../tests/integration/packages/mixed/policy.vive)
+names the live inputs in declaration order. A [Core implementation](../tests/integration/packages/mixed/reader.vive)
+also names the vacant result slots.
+
+```vive
+implements valid(src, pos)
+  match try read(src, pos)
+    ok(value) => return value != 0
+    err => return false
+```
+
+```vive
+implements read in input index value?
+  bytes.read value input index u32le ?
+  return ok
+end
+```
+
+Names such as `src` and `pos` belong to the implementation. Callers
+still use `input` and `index`. If a result borrows `input`, the
+implementation borrows `src` and the published result still names
+`input`. The shared declaration supplies the input modes, defaults,
+results on each exit and required authority. A private shared function
+is visible to the other files of its module.
 
 ```sh
 packet=core/tests/integration/packages/mixed
 ./vive package run "$packet" --entry packet.accept --inputs hex:01000000 0
 ./vive package run "$packet" --entry packet.accept --inputs hex:01 0
 ./vive signature "$packet" --entry packet.valid
-./vive signature "$packet" --entry packet.accept
 ./vive package calls "$packet" --entry packet.valid
 ./vive package inspect "$packet" --entry packet.valid
 ```
 
-The first call returns `{"status":"ok","result":1}`. The reader found the little-endian word 1 at offset 0. The short buffer returns `{"status":"ok","result":0}` because `valid` handles the short read and returns false. `signature` shows the policy’s source parameters and result. For `packet.accept` it shows the caller’s frame and both exit masks. Omit `--entry` to list public callables. The same queries work on the packed archive without the source files. A frame shows local nominal types by name and imported types by their defining module. For example, `wire.Utf8Key@packet` is a key anchored to `packet`. Substitute your local import alias for `wire` when writing the call. `inspect` shows its checked Core representation. Reference execution needs the reachable checked bodies, including those in dependencies.
+The full input returns 1. The short input returns 0. `signature` reports
+the declared roles and `inspect` shows the checked frame. In `calls`,
+follow `roots` and each node's `calls` through `nodes[id]`. Its
+`sourceName` and `origin` identify the procedure and its defining file.
+`sourceSlots` relates local slot names to declared labels.
 
-For a value function with a stored implementation header, `declaration`
-locates the implementation in both the source package and its archive.
-For example, `packet.valid` points to `packets@1/policy.vive`, line 2,
-column 12. Its parameter types and result come from the shared
-[`packet` interface](../tests/integration/packages/mixed/interface.vive).
+The [paired test](../tests/integration/packages/interop_policies.py)
+switches to a [Core policy](../tests/integration/packages/mixed/policy-core.vive)
+without changing either caller. A packed dependency retains its public
+contracts. For Reference execution, pack the reachable bodies with
+`./vive package pack "$packet" --body '*' -o packets.vpkg`.
 
-Use `./vive surface run "$packet" --entry packet.valid --inputs hex:01000000 0`
-to read `{"status":"ok","value":true}`. This form takes [typed inputs](../../surface/BUILDING.md#call-a-package-function-by-its-declared-types)
-and uses the public declaration to decode results and split exits. Select
-`packet.accept` to call a framed procedure with the same inputs. Its
-response repeats the physical `result` in `value` as in a file. To run
-a packed copy, include the reachable bodies with `pack --body '*'`.
-Both `run` forms accept the same qualified names in the archive.
-If a checked body is missing, Reference names the procedure, its
-origin and the `--body` selection to use in the declaring package.
-For a private worker, use the full ID from the diagnostic or from
-`package calls`, including any source filename.
+### Name a dependency
 
-The [command proof](../../proofs/lean/ViveProofs/Packages/Codec/Text/Pipeline.lean)
-covers both forms. Given the same request and byte payloads, reading certified
-images of the admitted package and its dependencies preserves the reply,
-including a logical call’s diagnostics. File reads and writes remain external.
+Use a dependency's manifest key to select its root declarations. Append
+the module name to select declarations from a named unit. Inside the
+same package, use the module name directly. A file can select individual
+members with `import packets.packet as wire (valid as checked)`.
+Both `wire.valid` and `checked` address the same procedure.
 
-`calls` starts at `packet.valid` and finds `packet.read`. Use the IDs in
-`roots` and each node’s `calls` to look up `nodes[id]`. Its `sourceName`
-and `origin` identify the procedure and file. `inputs` gives the checked
-type of each live frame input. `sourceSlots` maps renamed inputs back to
-source names. `params` lists generic parameters and `targets` lists
-possible method implementations before specialization. Omit `--entry`
-to start at every procedure in the root package. The query uses the
-checked package headers and skips native planning and compilation.
+For two versions of a package, give each dependency its own name.
 
-Each declaration has one implementation. `pub valid(view input:Bytes, index:Word) -> Bool;` can be defined with `implements valid(input, index) {` in [Surface](../tests/integration/packages/mixed/policy.vive) or `implements valid in input index answer?` in [Core](../tests/integration/packages/mixed/policy-core.vive). The [paired test](../tests/integration/packages/interop_policies.py) switches implementations while keeping both callers. Without an interface file, a typed public Surface definition supplies its signature. A declaration without `pub` stays inside its module.
-
-If either implementation can run workers in parallel, put `!{spawn}` after
-the result type in the shared declaration. The [package checker](../Vive/Compiler/Package/Load.lean)
-reads that effect from the worker ABI, even when the body is reused.
-
-Use the short module name or its package-qualified spelling, such as
-`import packets.packet as p`. File and package imports share one set of qualifiers.
-If two imports use the same qualifier for different paths, give them
-distinct aliases and qualify each call with the one you intend.
-
-A local module owns its exact declared name. For dependencies, prefix
-the declared module name with the package name when two spellings overlap.
-For example, `import alpha.x` selects module `x` in package `alpha`.
-Use `import beta.alpha.x as other` for module `alpha.x` in package `beta`.
-
-When two providers have the same package-qualified name, the diagnostic
-lists their versioned origins. Select a single dependency version or use
-distinct module names. An `as` alias applies after provider selection.
-
-In a value body, a local record or view can share an import alias.
-After `import lib as p;`, `p := p.Pair(n,2);` constructs a local pair.
-In `p.next(p.a)`, the argument reads the pair’s field and the call
-selects `next` from `lib`.
-
-In a `[[module]].surface` file, a signature or local annotation can
-name a public type from a registered module. For example, `x:digits.N` and
-`copy:digits.N := x;` in the body name the same type. An import alias
-takes precedence over a registry name. If a local annotation cannot be
-resolved, `S_TYPE` points to that annotation. Add `import digits;` to make
-calls such as `digits.next(copy)` available.
-
-In a physical file, `import` and `implements` can also be members of a code family. The package loader leaves those rows intact and ignores declarations inside multiline Surface comments.
-
-By default a returned `Result.Err` travels on the success continuation as a tag and payload. The packet interface explicitly maps the two Core exits of `read` to constructors.
-
-```text
-sum Read { Found(Word), Short }
-read(view input:Bytes, index:Word) -> Read
-    exits ok(value) = Found(value), err() = Short;
+```toml
+[dependencies]
+old = { package = "packets", version = "1", path = "../packets-v1" }
+new = { package = "packets", version = "2", path = "../packets-v2" }
 ```
 
-An immediate Surface `match` follows the two Core successors. Storing the result keeps its tag and payload. A Surface implementation must establish that only the declared constructors can escape. A Core implementation promising a Boolean or numeric domain must establish its range. Reference and host exports check raw inputs at the boundary. Rejected inputs leave writable views and output pointers untouched. A checked subview borrows the original backing storage across a call and releases the borrow on either exit. See the [Surface rules](../../surface/spec/SPEC.md), [Core rules](../spec/SPEC.md) and [independent boundary cases](../tests/integration/packages/mixed_oracle.py).
-
-A Core caller must establish the range of the word it passes to a
-value function. For a parameter declared in `0..7`, write
-`guard x <= 7` before `return m.id(x)?`. Converting to a narrow
-integer and back to a word can lose the bound during admission.
-
-For a signed domain such as `-8..7`, the word encodes a negative
-value in two’s complement. Keep the call in each branch so the
-checker can see which interval applies. The [signed domain example](../tests/integration/packages/interop_calls.py)
-uses a value module named `units` and this caller.
-
-```vive
-import units as m
-fn send(x:word) -> word
-  if x >= 0xffff_ffff_ffff_fff8 return m.id(x)?
-  guard x <= 7
-  return m.id(x)?
-```
+`import old.packet as a` and `import new.packet as b` select different
+declarations. A re-export keeps the identity of the selected declaration.
+Only direct dependencies are available by name. Re-exporting a nominal
+type also preserves its public inherent methods. If `Box` becomes `Cell`
+in a client, `row.read()` still selects the provider’s `Box_read` even
+when the client declares `Cell_read`. An explicit method selection can
+override it.
 
 ### Publish source templates
 
-List files under `templates` in the package manifest to make their named
-families, fragments and public input groups available in dependent packages. This also adds
-the files to the source roots. A root can use `pub imports fields` to
-publish the definitions it re-exports from `fields.vive`.
-Source and archive consumers see the same definitions. Reaching one
-file through several roots publishes it once. Both lookup and import reject conflicting
-definitions. An input group can share its name with a family or fragment.
-`vive signature archive.vpkg --entry Name` shows both call forms. If a public
-procedure shares the name, the query also includes its frame in `signatures`.
-Use a private import for implementation details.
-A template-only library can omit `sources`.
+Mark the names consumers can use with `pub family`, `pub fragment` or
+`pub signature`. List the file in `sources` just as you would a function.
+A module can forward selected names with `pub import fields (Rows)`.
+Each declaration generated by a family has its own visibility.
 
 ```toml
 [package]
 language = "1"
 name = "schema"
 version = "1"
-templates = ["rows.vive"]
+sources = ["rows.vive"]
 ```
 
-Run `vive signature schema.vpkg` on an installed archive to see which
-templates the package publishes. A source package directory gives the
-same report. Add `--entry Name` to see the arguments and how to use one
-template. Other packages bundled into the archive keep their own catalogs.
-
-Consumers use the declared name in `instantiate`, `expand` or a header splice. A compiled
-archive carries the selected definitions, including their source locations.
-A statement fragment uses the caller’s names, arithmetic and refusal path.
-A nested `expand` also looks up its fragment in the caller’s scope.
-Use `pub imports` to make the helper available to consumers. A local
-fragment with the same name takes precedence.
-
-A direct call with an indented body accepts a leading literal table
-followed by its column binding. For example, `Cases [4 8 16] bits width`
-instantiates the body for each matching width.
-
-On a direct statement row such as `Fill output`, a visible procedure
-or record named `Fill` takes precedence over the fragment. A dependency
-can change that choice by adding or removing a declaration, including
-one selected by an open prefix. Write `expand Fill output` to choose the
-fragment explicitly. A private procedure in another file cannot hide a
-visible record constructor.
-
-A package template can take precedence over a definition re-exported
-through another source file. On a rebuild the compiler checks for new
-publications of those names, including public input groups.
-
-The consumer checks the resulting operations and grants. Editing a
-template or changing a public field list makes the compiler check
-consumers again, even if expansion leaves no runtime reference to the
-provider. The expanded declarations determine which native code and
-data to rebuild. An edit to a fragment's arithmetic can leave other
-workers and tables intact.
+Run `vive signature schema.vpkg` or pass the source package directory
+to list its public templates. The consumer checks the expanded operations
+and their grants. Editing a template can require checking clients even
+when their generated code does not call the provider. A packed template
+retains its defining file’s bindings for nested invocations. A private
+helper in that file stays private to the provider. The
+[worker identity proof](../../proofs/lean/ViveProofs/Packages/Loader/Private.lean)
+traces a renamed helper to its admitted declaration by file and name.
 [Standard field templates](../../surface/SYNTAX.md#visit-and-copy-record-fields)
 
 ### Share a private helper across modules
 
-Put a declaration family in `arithmetic.vive`. Names after the family name
-are its positional parameters. Supply the same number of scalar operands at
-each use. Enclose comma-separated operands in parentheses when passing a
-table of rows.
+A family can generate a private helper in each importing file. In
+`arithmetic.vive`, export the family and keep the generated function private.
 
-```text
-family Sum name
-  private fn name x y:f32 -> z:f32 = x + y
+```vive
+pub family Sum(name)
+  fn name(x y:f32):f32 => x + y
 ```
 
-Each consuming file imports the template directly and chooses a local name.
+The consumer selects the family and chooses its local function name.
 
-```text
-import arithmetic.vive
-instantiate Sum add
-fn run x y:f32 -> z:f32 = add(x, y)?
+```vive
+import "arithmetic.vive" (Sum)
+instantiate Sum(add)
+pub fn run(x y:f32):f32 => add(x, y)?
 ```
 
-In line-based source, `imports arithmetic detail/shapes` loads
-`arithmetic.vive` and `detail/shapes.vive` relative to the importing file.
-The `.vive` suffix is optional on each member. Each file has the same
-scope as an individual import in the same position. Use `pub imports`
-to re-export the group and `import` for protocols and named modules.
-
-List each consumer in its module's `core` sources. The file import brings in the family without a separate manifest entry. A named module import alone exposes public declarations. Use `templates` to publish a family across packages. Each private instance belongs to its consumer, so the C compiler can inline the helper within that compilation unit.
+The loader follows this relative import without a separate manifest
+entry. Each private instance belongs to the consuming file, where the
+C compiler can inline it.
 
 An outer row can name the table of choices for its inner loop.
 Here `prefix` gets widths 1 and 2, and `suffix` gets widths 4 and 8.
@@ -2608,9 +2537,9 @@ through its own export.
 Use `dispose via` when a Vive procedure should own cleanup.
 For example, the [mutex](../std/native/mutex.vive) destroys its lock and
 frees its allocation in one private procedure. The compiler checks the
-procedure's word inputs, links it into the package and keeps it private
-to the library. It follows the procedure's native dependencies for
-grants and rebuilds. Disposal has no return channel. Settle the
+procedure's word inputs and links a private entry under `vv_rt_` so
+public `vive_` names stay available. It follows the procedure's native
+dependencies for grants and rebuilds. Disposal has no return channel. Settle the
 obligation on every exit. If the caller needs an error result,
 offer an explicit close operation that unpacks the token.
 
@@ -3982,13 +3911,15 @@ Run `./vive package contract DIR --entry MODULE.MEMBER` to see the guarantees in
 {"module.read": {"requires": [], "ensures": ["isolated", "workerSafe"]}}
 ```
 
-Here a new generic requirement or the loss of either guarantee fails admission, even if current clients never instantiate the affected type. A replacement can relax requirements or add guarantees. `readOnly` lists scalar positions that accept read-only actuals. `bankWrites`, `trust` and `effects` set upper bounds. Unknown effects cannot satisfy an empty bound. `frame` pins input slots, loan origins, exit obligations and logical calling conventions. [Numeric schemes](../../surface/design/package-numeric-schemes.md) publish logical signatures and domain requirements and check each concrete instantiation.
+Here a new generic requirement or the loss of either guarantee fails admission, even if current clients never instantiate the affected type. A replacement can relax requirements or add guarantees. `readOnly` lists scalar positions that accept read-only actuals. `bankWrites`, `trust` and `effects` set upper bounds. Unknown effects cannot satisfy an empty bound. `frame` pins input slots, loan origins, exit obligations and logical calling conventions.
+
+For `fn step<T:integer>(x:T):T => x + 1`, changing the operand to 2 preserves the integer requirement because both values fit every carrier. Changing it to 128 excludes `i8`. A stored value must also fit the caller’s interval. If the pinned body stores 3 and 9, the next body can store 5. A checked shift requires a declared width. Wrapping and bit operations also require the full range of the selected width. A promise applies only to its own type parameter and dispatch condition. The checker rechecks each concrete instance. [Integer contract examples](../tests/integration/packages/import_contracts.py)
 
 In `requires`, the string `"spawn"` means that callers must have worker launch authority. A replacement can remove this requirement. A procedure promised with `"requires":[]` cannot add it. [Authority and each exit](../../surface/spec/SPEC.md#s-effect-001)
 
 In `requires`, `binding.method` names a required method and `binding.types` lists its type arguments. If the requirement depends on selecting a default body, `when` identifies that application and `goal` contains the requirement.
 
-For a logical `fn`, `frame.logical.edits` lists the edit inputs in declaration order. Pinning `frame` preserves those permissions even if the body leaves every input unchanged.
+Each row of `frame.logical.formals` pairs a source label with its declared mode. Pinning `frame` preserves argument names, defaults and permissions even when a worker renames its internal slots or leaves an edited input unchanged. A reexport pins the defining worker’s contract under the name you publish. For an exclusive child slice, `signature` and `contract` count only source slots. The backing store and interval coordinates of the generated worker are private.
 
 Omitted fields retain inferred behavior. The editor and compiler enforce the same promises. Editing only the contract triggers admission for that package. To review a proposed change that violates the old promise, run `contract` again. This query infers the root’s current properties while enforcing dependency contracts. Actual admitted properties govern ordinary calls and object-only imports.
 
@@ -4005,8 +3936,9 @@ archive=$(mktemp -d)
 
 Place the archive beside the client directory and change the dependency to `wire = { artifact = "../wire.vpkg" }`. The interface and native objects are trusted compiler outputs. Editable sources and VIR go through admission.
 
-For a module worker, `sourceEntry` preserves the public labels and modes
-alongside its positional slots. If `select(..)` forwards a local `x` and
+For a shared declaration, `logicalCall.formals` preserves its public
+labels and modes even when the implementation renames its slots.
+If `select(..)` forwards a local `x` and
 the provider changes the required input from `x` to `y`, the next build
 resolves the call again against `y`, even if both slots have the same type.
 An exclusive-slice function also keeps its public signature in source and
@@ -4076,7 +4008,7 @@ shows that every source field pair uses the object form.
 | Archive content | What it allows |
 | --- | --- |
 | Mandatory contracts | Admit calls with the declared types, generic bounds, methods, grants, effects, occupancy on each exit and returned-loan origins. The public view hides private targets while the archive retains their linking symbols. |
-| Required checked definitions | Instantiate generics and evaluate computed tables. A table keeps the checked bodies of its transitive callees, including separately compiled helpers. For Reference execution or import into a caller, select a concrete body by name, such as `--body wire_read` or `--body packet.valid`. Repeat the option for its callees, or use `--body '*'` for all available bodies. |
+| Required checked definitions | Instantiate generics, initialize types that grant `derive zero` and evaluate computed tables. A table keeps the checked bodies of its transitive callees, including separately compiled helpers. For Reference execution or import into a caller, select a concrete body by name, such as `--body wire_read` or `--body packet.valid`. Repeat the option for its callees, or use `--body '*'` for all available bodies. |
 | Target-specific objects | Link an opaque worker for the matching target configuration. Its native call retains the write-back, status and cleanup protocol. |
 | Optional summaries | Reuse facts about memory and effect-free exits. `--no-summaries` omits these facts. With no applicable summary the caller keeps its own checks. |
 

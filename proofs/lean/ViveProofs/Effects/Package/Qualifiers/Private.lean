@@ -51,6 +51,7 @@ theorem keys (read : Sources p u) : Keys p (unitNames m file u) := by
 theorem frame_name (ok : Frame.Callable.ofProcedure line proc = .ok (name,c)) : Simple name := by
   unfold Frame.Callable.ofProcedure at ok
   obtain ⟨_,read,ok⟩ := bind_ok ok
+  obtain ⟨_,_,ok⟩ := bind_ok ok
   obtain ⟨rfl,_⟩ := Prod.mk.inj (Except.ok.inj ok)
   obtain ⟨_,_,_,_,raw,_⟩ := CoreSyntax.Types.declaredProc_iff.mp read
   exact Symbols.lexical (CoreSyntax.Types.Head.name raw)

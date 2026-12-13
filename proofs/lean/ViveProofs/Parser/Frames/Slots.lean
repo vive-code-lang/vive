@@ -39,10 +39,10 @@ private theorem places_live (h : Series (fun s => IsName (token s)) Place s name
   | @next s x s' xs t named slot _ ih =>
     have next : Live (advance s) := start.take (by
       intro end_
-      simp only [IsName,←Grammar.Lexical.name_iff,symbolText,end_] at named
+      simp only [IsName,←Grammar.Lexical.name_iff,symbolText,Vive.Surface.Token.unquoted,end_] at named
       have no : Vive.Identifier.valid "<eof>" true = false := by decide +kernel
       have plain : "<eof>".front ≠ '`' := by decide +kernel
-      simp [plain,no] at named)
+      simp [plain,end_,no] at named)
     unfold Place at slot
     split at slot <;> rw [slot.2] at ih
     · rename_i q

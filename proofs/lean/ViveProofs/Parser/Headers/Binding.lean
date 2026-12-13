@@ -191,12 +191,34 @@ theorem target_iff : Reads providerTarget s words t ↔ Target s words t := by
       abi_iff,callback_iff,effect_iff,and_assoc,exists_and_left]
   split <;> simp_all [readName_iff,abi_iff,callback_iff,effect_iff,reads_ite,and_assoc,exists_and_left]
 
-open Vive.Surface.Frame.Logical (assignment? bareInputs)
+open Vive.Surface.Frame.Logical (assignment?)
 
 def Assignment (ts : Array Token) (i : Nat) :=
-  Direct.FirstMarker ts false (bareInputs ts) 0 0 i ∧ ts[i]!.text = "="
+  i < ts.size ∧ ts[i]!.text = "=" ∧ ∀ j, i < j → j < ts.size → ts[j]!.text ≠ "="
 
 theorem assignment_iff : assignment? ts = some i ↔ Assignment ts i := by
-  simp [assignment?,Assignment,←Direct.bodyMarker_iff]
+  unfold assignment? Assignment
+  generalize ts.size = n
+  induction n with
+  | zero => simp [assignment?.last]
+  | succ n ih =>
+    by_cases last : ts[n]!.text = "="
+    · simp only [assignment?.last,last,beq_self_eq_true,↓reduceIte,Option.some.injEq]
+      constructor
+      · rintro rfl; exact ⟨by omega,last,by omega⟩
+      · rintro ⟨bound,_,no⟩
+        by_cases eq : n = i
+        · exact eq
+        · exact (no n (by omega) (by omega) last).elim
+    · simp only [assignment?.last,beq_iff_eq,last,↓reduceIte,ih]
+      constructor
+      · rintro ⟨bound,here,no⟩
+        refine ⟨by omega,here,fun j after end_ => ?_⟩
+        by_cases eq : j = n
+        · simpa [eq] using last
+        · exact no j after (by omega)
+      · rintro ⟨bound,here,no⟩
+        have ne : i ≠ n := fun eq => last (eq ▸ here)
+        exact ⟨by omega,here,fun j after end_ => no j after (by omega)⟩
 
 end ViveProofs.Parser.Headers.External

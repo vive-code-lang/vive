@@ -11,7 +11,7 @@ EXAMPLE = CORE / "examples/resource"
 NATIVE = CORE / ".lake/build/bin/nativeC"
 ALIAS = """import cursor.vive
 extern c proc duplicate = vf_destroy in handle:word ok - err -
-proc forged in id:word out?:word ok id out err id
+pub proc forged in id:word out?:word ok id out err id
   locals copy:word
   set copy id
   call duplicate copy else refused
@@ -21,7 +21,7 @@ refused: return err
 end
 """
 RETRY = """import cursor.vive
-proc close_retry in cursor:Cursor ok - err -
+pub proc close_retry in cursor:Cursor ok - err -
   call {closer} cursor else retry
   return ok
 retry:
@@ -31,7 +31,7 @@ refused: return err
 end
 """
 CANCEL = """import pending-read.vive
-proc invalid in reading:Reading ok - err reading
+pub proc invalid in reading:Reading ok - err reading
   locals cancelling:Cancelling again:Cancelling
   call read_cancel reading cancelling else refused
   {action}
@@ -67,7 +67,7 @@ def run_adapter(temp, provider, client, entries, driver, data):
 
 def check_provider_headers(temp):
     source = temp / "steps.vive"
-    source.write_text("""extern c noescape fn ambient x:word step:word=5 -> n:word = host_step
+    source.write_text("""extern c noescape fn ambient(x:word, step:word=5) -> n:word = host_step
 pub extern c noescape proc explicit_step = host_step in x:word step:word n?:word ok = n err =
 pub fn step(x:word):word => ambient(x)?
 """)

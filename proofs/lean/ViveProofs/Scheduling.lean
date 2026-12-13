@@ -4,13 +4,12 @@ import ViveProofs.Scheduling.Scope.Usage.Source
 import ViveProofs.Scheduling.Workers
 import ViveProofs.Scheduling.Copies.Run
 import ViveProofs.Scheduling.Copies.Table
-import ViveProofs.Scheduling.Manifest.Command
+import ViveProofs.Scheduling.Manifest
 import ViveProofs.Scheduling.Admission
 import ViveProofs.Scheduling.Lexical.Source
 import ViveProofs.Scheduling.Lexical.Host.Owned.Diagnostic
 import ViveProofs.Scheduling.Lexical.Host.Client
 import ViveProofs.Scheduling.Lexical.Host.Cost
-import ViveProofs.Scheduling.Lexical.Host.Guards.Linked
 import ViveProofs.Scheduling.Fault
 import Vive.Compiler.Correspondence.Scheduling
 import Vive.Compiler.Correspondence.Tasks.History

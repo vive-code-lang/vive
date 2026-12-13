@@ -12,7 +12,8 @@ open Bodies (logicalHead)
 
 /-- A candidate physical row that requests declaration or fragment expansion. -/
 def familyHead (s : Substring) :=
-  (Surface.Frame.hasCodeLookup s || Source.projectedCollection s || Bodies.selectsInstructions s) || Surface.Frame.FamilyDirective.any s
+  (Surface.Frame.hasCodeLookup s || Source.projectedCollection s || Bodies.selectsInstructions s ||
+    Bodies.isNamespace s) || Surface.Frame.FamilyDirective.any s
 
 /-- Plain files avoid signature collection. A logical procedure can call a
     later definition, so bind its frame before lowering its body. -/
@@ -53,7 +54,7 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
     calls := (calls.withType d).withImplementation d
     if let some p ← d.procedure? then
       let (name,c) ← Surface.Frame.Callable.ofProcedure d.header p
-      calls := calls.declare name c exportedOnly d.peer?
+      calls := if d.emptyValue?.isSome then calls.hide name d.header else calls.declare name c exportedOnly d.peer?
     if exportedOnly then
       shapes ← Headers.importShape shapes d
       if d.isPrivate then continue
@@ -68,15 +69,16 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
 
 /-- Choose helper symbols in the defining file, after all authored names
     are known. Callers inherit the choice through the nominal grant. -/
-def bindFactories (calls : Surface.Frame.Callables) : Std.HashMap String String := Id.run do
-  if calls.emptyOwners.isEmpty then return calls.emptyOwners
+def bindFactories (calls : Surface.Frame.Callables) : Surface.Frame.Callables := Id.run do
+  if calls.emptyOwners.isEmpty then return calls
   let mut used := Std.HashSet.ofList (calls.own.keys ++ calls.hidden.keys)
-  let mut emptyOwners := calls.emptyOwners
+  let mut bound := calls
   for (ty,name) in calls.emptyOwners do
     let worker := Identifier.fresh used.inner '_' name
-    emptyOwners := emptyOwners.insert ty worker
+    bound := {bound with emptyOwners := bound.emptyOwners.insert ty worker}
+    bound := bound.hide worker calls.typeOrigins[ty]!.head!
     used := used.insert worker
-  return emptyOwners
+  return bound
 
 def frameHeaders (source : String) (file : Option String) (exportedOnly := false)
     (bindings : HeaderBindings := {}) (locate : Line → Line := id)
@@ -85,7 +87,7 @@ def frameHeaders (source : String) (file : Option String) (exportedOnly := false
   let ctx : Headers.Context := {bindings with file,exportedOnly,locate,hidden,imported}
   let out ← Rows.foldM source ctx.step {} ctx.initial
   let s := out.scope
-  let calls := {s.calls with emptyOwners := bindFactories s.calls}
+  let calls := bindFactories s.calls
   let scope : FrameInterface := {calls,shapes := s.shapes,tables := s.tables,codes := s.codes}
   return {headers := out.headers,interfaces := out.interfaces,scope,privateTables := s.privateTables,
           privateCases := s.privateCases}

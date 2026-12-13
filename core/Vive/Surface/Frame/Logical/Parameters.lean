@@ -7,10 +7,7 @@ import Vive.Surface.Syntax.Lists
 namespace Vive.Surface.Frame.Logical
 open Parser (manyWhile commaList)
 
-@[inline] def placeToken : Parse Token := do
-  let t ← Surface.take
-  unless Identifier.valid t.text (allowHyphen := true) do Surface.syntaxError t "expected a place name"
-  return t
+abbrev placeToken := bindingName false
 
 def symbol : Parse String := do return (← placeToken).text
 
@@ -38,12 +35,11 @@ def HeaderPart.declaredType? (part : HeaderPart) (name : String) : Option String
   | _ => none
 
 def parameterMode : HeaderPart → Parse String
-  | .places | .roles => pure ""
-  | .results _ | .suffix _ => do discard <| Surface.accept "?"; return ""
+  | .places | .roles | .results _ | .suffix _ => pure ""
   | .inputs => do
     if ← Surface.accept "?" then return "out"
-    let next := (← Surface.peekAt 1).text
-    if (Identifier.valid next || next == "..") && ["edit","take","val","view"].contains (← Surface.peek).text then
+    let next := symbolText (← Surface.peekAt 1)
+    if (Identifier.valid next true || next == "..") && ["edit","take","val","view"].contains (← Surface.peek).text then
       return (← Surface.take).text
     return ""
 
@@ -172,19 +168,13 @@ def openedParameter (stop : List String) (part : HeaderPart) (mode : String) (de
 
 def Parameter.acceptsDefault (p : Parameter) := p.mode.isEmpty || p.mode == "val"
 
-/-- A signed literal after the last group can initialize that suffix.
-    The first group is always required. A tuple expression after the
-    equals sign is the ordinary inline body. -/
-def resultInitializer (s : Cursor) :=
-  (Direct.afterDefault? s.tokens s.pos).any (("!" :: headerEnd).contains ·)
-
 @[inline] def integerDefault? : Parse (Option (Token × Int)) := do
   unless ← Surface.accept "=" do return none
   let site ← Surface.peek
   return some (site,← Parser.declaredInteger)
 
 def readDefault (part : HeaderPart) (ps : List Parameter) : Parse (List Parameter) := do
-  unless (part matches .inputs) || ((part matches .suffix _) && resultInitializer (← get)) do return ps
+  unless part matches .inputs | .suffix _ do return ps
   let some (site,v) ← integerDefault? | return ps
   unless ps.all Parameter.acceptsDefault do
     Surface.syntaxError site s!"default {v} requires ordinary inputs"

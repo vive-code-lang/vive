@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Output
 import Vive.Surface.Frame.Family.Projection
+import Vive.Source.LocalNames
 import Vive.Analysis.ResultOrder
 
 namespace Vive.Surface.Frame.FamilyOutput
@@ -15,7 +16,7 @@ def directive (body : FamilyBody) (mask : Nat → Bool) (i : Nat) : Substring :=
 def needsSelection (body : FamilyBody) (mask : Nat → Bool) (applications : Bool) : Bool := Id.run do
   for i in [:body.rows.size] do
     let row := directive body mask i
-    if (applications && FamilyDirective.applies row) || FamilyDirective.control row ||
+    if (applications && FamilyDirective.applies row) || Source.Bodies.isNamespace row || FamilyDirective.control row ||
         (FamilyAssembly.leafEnd? body.rows i row).isSome then return true
   return false
 
@@ -44,11 +45,17 @@ structure Writer where
   check : FamilyBody → Except String Unit := fun _ => pure ()
   site : Option Nat := none
 
+/-- A namespace renders its body once without introducing a template binding. -/
+def once : Family := ⟨#[],#[#[]]⟩
+
+def dedent (number : Nat) : ExpandedRow := ⟨Source.Bodies.namespaceEnd,{number}⟩
+
 /-- Only examine directives at this declaration margin. Use the original
     physical rows for header columns and multiline tables. -/
 def Writer.action (w : Writer) (head : Substring) (body : FamilyBody) (env : Substitution.Bindings)
     (i : Nat) (previous : Option Bool) : Except String (Option (Nat × FamilyDirective.Action)) :=
-  if FamilyDirective.starts head "static" then
+  if Source.Bodies.isNamespace head then .ok (some (i+1, .rows once none))
+  else if FamilyDirective.starts head "static" then
     let row : ExpandedRow := ⟨body.rows[i]!,{number:=i+1}⟩
     let origin := fun n => some ({number:=body.first+n} : RowOrigin)
     (CodeProjection.action w.codes w.path body.rows row env previous).mapError
@@ -86,8 +93,11 @@ mutual
     | some (first, .rows f test) =>
       let sub ← nested w.path body lines first f
       w.check sub.body
-      let result ← selections w sub env out
+      let group := Source.Bodies.isNamespace head
+      let start ← if group then w.put head body env i out else pure out
+      let result ← selections w sub env start
       let number := w.site.getD (body.first+i+1)
+      let result := if group then result.add (dedent number) else result
       selectionRows w body lines env (sub.body.stop-body.first) (result.selectMode number out.arithmetic) test
   partial_fixpoint
 end

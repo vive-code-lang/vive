@@ -9,11 +9,33 @@ namespace Vive.Compiler.Package
 open Core Lean
 open Surface.Package (Templates)
 
+abbrev PrivateNames := Std.HashMap (String × String) String
+
+/-- Recover each private worker's final linker identity by its source
+    label and its pre-link name. -/
+def privateNames (members : List Member) : PrivateNames :=
+  members.foldl (init := {}) fun names member =>
+    let p := member.signature
+    if p.isPrivate then names.insert (p.origin,p.sourceName) p.name else names
+
+/-- Resolve private helpers to the same identities used by the checked
+    bodies. A source alias still selects its declaring file's worker. -/
+def linkedTemplates (scopes : Surface.Package.TemplateBindings) (members : List Member) :
+    Surface.Package.TemplateBindings := Id.run do
+  if scopes.isEmpty then return scopes
+  let ids := privateNames members
+  if ids.isEmpty then return scopes
+  return scopes.map fun (file,s) =>
+    let link := fun (names : Source.Symbols) => names.map fun _ n => ids.getD (file,n) n
+    (file,{s with procedures := link s.procedures, methods := link s.methods,
+                  inherent := s.inherent.map fun _ methods => link methods})
+
 /-- Feed dependency declarations into the same signature scope as source files.
     Final package visibility includes the shared module interface's restrictions. -/
-def dependencyCalls (deps : List Unit) : Result Surface.Frame.Callables := do
-  let mut calls := {}
+def dependencyCalls (deps : List Unit) (hasTemplates : Bool := false) : Result Surface.Frame.Callables := do
+  let mut calls : Surface.Frame.Callables := {}
   for dep in deps do
+    let ids : PrivateNames := if hasTemplates then privateNames dep.members else {}
     let publicNames := Std.HashSet.ofList (dep.members.filterMap fun m =>
       if m.signature.isPrivate then none else some m.signature.name)
     -- An exclusive-slice signature has only private physical workers.
@@ -23,8 +45,13 @@ def dependencyCalls (deps : List Unit) : Result Surface.Frame.Callables := do
         calls := calls.withType d
         let some p := d.procedure | continue
         let (name,c) ← Surface.Frame.Callable.ofProcedure d.header p
-        if d.isPrivate then calls := calls.hide name d.header
-        else if publicNames.contains name then calls := calls.insert name c
+        if publicNames.contains name && !d.isPrivate && d.emptyValue?.isNone then
+          calls := calls.insert name c
+        else
+          calls := calls.hide name d.header
+          let id := (file.file.getD "",d.sourceName?.getD name)
+          if let some target := ids[id]? then
+            calls := {calls with privateCalls := calls.privateCalls.insert target c}
   for dep in deps do
     let indirect := Std.HashSet.ofList (dep.members.filterMap fun m =>
       if m.signature.nativeLeaf matches some (.indirect _) then some m.signature.name else none)

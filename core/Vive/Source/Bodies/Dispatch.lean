@@ -18,7 +18,7 @@ namespace Bodies
 def isCodeSelection (s : Substring) := (s.dropPrefix? "codes:".toSubstring).isSome
 
 def isHeaderDirective (s : Substring) :=
-  isNamespace s || isPlaceDeclaration s || RowHead.begins s ["arithmetic"] ||
+  isNamespace s || isNamespaceEnd s || isPlaceDeclaration s || RowHead.begins s ["arithmetic"] ||
     LocalNames.starts s || isCodeSelection s || isSignatureDeclaration s || Surface.Frame.ColumnTypes.starts s
 
 abbrev Headers := Std.HashMap Nat Surface.Frame.Logical.Header
@@ -46,7 +46,7 @@ def directive (headers : Headers) (prepared : Interfaces) (row : Rows.Row) (curr
     if RowHead.begins slice ["import","proc"] then return some .metadata
     if isHeaderDirective slice then return some .metadata
   if let some (last,after,ds) := prepared[row.number]? then return some (.interface ⟨after.byteIdx,last⟩ ds)
-  if current.isNone && logicalHead slice then
+  if current.isNone then
     return match headers[row.number]? with
       | some header => some (.logical header)
       | none => none

@@ -78,7 +78,12 @@ end Vive.Source.LocalNames
 namespace Vive.Source.Bodies
 
 def isNamespace (s : Substring) :=
-  s.trimRight == "namespace".toSubstring || RowHead.begins s ["namespace"]
+  s.front == 'n' && (s == "namespace".toSubstring || RowHead.begins s ["namespace"])
+
+/-- The declaration renderer emits this row at a namespace dedent. -/
+def namespaceEnd := "end namespace"
+
+def isNamespaceEnd (s : Substring) := s == namespaceEnd.toSubstring
 
 def namespacePrefix (path : String) (line : Nat) (s : Substring) : Except String String :=
   match lineTokens s with

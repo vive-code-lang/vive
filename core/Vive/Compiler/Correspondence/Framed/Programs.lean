@@ -104,6 +104,7 @@ structure Scope where
 
 structure Environment where
   scope : Scope := {}
+  blockValue? : Option Surface.Frame.BlockValue := none
   newlyDeclared : List String := []
   pastLabel : Bool := false
   types : Std.HashMap String String := {}

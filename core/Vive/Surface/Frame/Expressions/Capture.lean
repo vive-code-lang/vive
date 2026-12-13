@@ -80,13 +80,17 @@ def windowCount (parent : Expr) (resident : String) (count : Expr) (captured := 
   else count
 
 /-- Preserve a shared cut or literal length for disjoint loans. -/
-private def intervalLength (site : Site) (first stop : String) : Compile String := do
-  if first == "0" then return stop
-  if let some lo := first.toNat? then
-    if let some hi := stop.toNat? then
-      if lo ≤ hi && hi ≤ wordMax then return toString (hi - lo)
-  emit site ["le",first,stop,"?"]
-  arithmetic (site.token "-%") stop first
+private def intervalLength (site : Site) (first stop : String) (inclusive : Bool) : Compile String := do
+  if let (some a,some b) := (first.toNat?,stop.toNat?) then
+    let last := b + inclusive.toNat
+    if a ≤ b && last ≤ wordMax then return toString (last - a)
+  if first != "0" then emit site ["le",first,stop,"?"]
+  let last ← if inclusive then do
+      emit site ["lt",stop,toString wordMax,"?"]
+      arithmetic (site.token "+%") stop "1"
+    else pure stop
+  if first == "0" then return last
+  arithmetic (site.token "-%") last first
 
 abbrev WindowCaptures := Std.HashMap (String × Nat) String
 
@@ -99,7 +103,7 @@ def windowBounds (eval : Expr → Compile String) (first count : Expr)
   let mut scales := #[]
   for (e,keep) in [(first,later || mayEdit count),(count,later)] do
     let src ← if let some stop := e.windowEnd? then do
-      intervalLength e.site bounds[0]! (← eval stop)
+      intervalLength e.site bounds[0]! (← eval stop) e.inclusiveEnd
     else eval e
     if mayEdit e then saved := {}
     let mut bound := src

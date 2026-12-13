@@ -65,7 +65,8 @@ def Context.instructions (ctx : Context) (row : Rows.Row) (s : State) (d : Decla
   return ({s with blocks.current := some {d with body}},row.after.extent stop)
 
 def Context.logical (ctx : Context) (row : Rows.Row) (state : State) (header : Surface.Frame.Logical.Header) : Step := do
-  if header.declaration.isTypedAssembly then
+  if header.declaration.isTypedAssembly || (RowHead.begins row.slice ["implements"] &&
+      (lineTokens row.slice)[2]? == some "in") then
     ctx.requirePlain row.number row.number
     return ({state with blocks.current := some header.declaration},{})
   if header.declaration.words.head? == some "extern" then

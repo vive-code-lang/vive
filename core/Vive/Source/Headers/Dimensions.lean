@@ -41,7 +41,7 @@ private def scan (src : String) (requests : Bool)
     let group := header && (codesHead r.slice || staticTable r.slice || staticCodes r.slice)
     let variant := header && Frame.variantHead r.slice
     let generates := !requests && !info.generates && header &&
-      (Frame.FamilyDirective.applies r.slice || Frame.FamilyDirective.selection r.slice)
+      (Frame.FamilyDirective.applies r.slice || Frame.FamilyDirective.selection r.slice || Bodies.isNamespace r.slice)
     -- Compute the file-wide comment mask only if this row can change the index or section.
     if (next != section_ || group || defaults || variant || generates) && !hidden.get.contains r.number then
       section_ := next
@@ -52,7 +52,7 @@ private def scan (src : String) (requests : Bool)
         else info := {info with groups := info.groups.push r}
     if !requests then continue
     if let some read := replacement then
-      if staticCodes r.slice || Frame.FamilyDirective.applies r.slice ||
+      if staticCodes r.slice || Frame.FamilyDirective.applies r.slice || Bodies.isNamespace r.slice ||
           Frame.FamilyDirective.selection r.slice || Frame.FamilyDirective.invokes r.slice then
         if let some dims := read () then return dims
         replacement := none
@@ -79,7 +79,7 @@ def dimensionTokens (env : Frame.TypeNames) (ts : Array Token) : Array Token := 
   let mut out := #[]
   let mut start := 0
   -- An index in an inline expression uses its lexical values.
-  let headerEnd := (Frame.Logical.bodyMarker? ts (results := true)).getD ts.size
+  let headerEnd := (Frame.Logical.bodyMarker? ts).getD ts.size
   for (i,stop) in Frame.Dimension.uses ts headerEnd do
     let some value := env.bindings[Frame.Dimension.key (ts.extract i stop)]? | continue
     out := (out ++ ts.extract start i).push {ts[i]! with text := value}

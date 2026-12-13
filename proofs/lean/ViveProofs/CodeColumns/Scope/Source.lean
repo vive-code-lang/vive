@@ -48,49 +48,79 @@ theorem selected_rows (types : ColumnTypes) (body : Array Line) :
     row.words.head? == some "columns" && (constants row.words.tail).any (!·.1.contains ':')) = grouped
   cases grouped <;> cases types.isEmpty <;> simp [Array.getElem?_modify,eq_comm]
 
-/-- Successful header collection retains exactly the qualified declaration
-    at a column family. Its dense row numbering was checked there. -/
+def bound (ctx : Vive.Source.Headers.Context) (d : Vive.Source.Declaration) :=
+  let resolve := fun n => ctx.types.getD n (ctx.owned.name d.header.number n)
+  {d with header := Vive.Source.LocalNames.nameCodes resolve d.header}
+
+def visible (s : Vive.Source.Headers.Scope) (d : Vive.Source.Declaration) :=
+  if d.exported then s.codes else s.privateCases
+
+private theorem bound_schema (ctx : Vive.Source.Headers.Context) (h : Schema d fields) :
+    Schema (bound ctx d) fields := by
+  refine ⟨?_,h.2⟩
+  simp only [bound,Vive.Source.LocalNames.nameCodes]
+  split
+  · split <;> first | exact h.1 | rfl
+  · exact h.1
+
+private theorem bound_site (ctx : Vive.Source.Headers.Context) (d : Vive.Source.Declaration) (ws) :
+    line (bound ctx d).header ws = line d.header ws := by
+  simp only [bound,Vive.Source.LocalNames.nameCodes]
+  split <;> (try split) <;> rfl
+
+/-- Header collection retains the canonical family in its declared scope. -/
 theorem collected (ctx : Vive.Source.Headers.Context) (h : Schema (filled d) layout) {j : Nat}
     (pos : layout[j]? = some (named k w f mask)) (col : Name k) (family : Name f)
     (ok : ctx.codes s d = .ok (next,decls)) :
-    ∃ result group, qualify d ctx.locate = .ok result ∧
-      declare s.codes result ctx.owned.names = .ok (next.codes,group) ∧ Dense group ∧ decls = #[result] := by
+    ∃ raw group, qualify d ctx.locate = .ok raw ∧
+      let result := bound ctx raw
+      declare (visible s result) result ctx.types.bindings = .ok (visible next result,group) ∧
+        Dense group ∧ decls = #[result] := by
   unfold Vive.Source.Headers.Context.codes at ok
-  obtain ⟨result,normalized,ok⟩ := bind_ok ok
+  obtain ⟨raw,normalized,ok⟩ := bind_ok ok
   obtain ⟨fields,schema,_⟩ := header h pos col family normalized
   obtain ⟨⟨codes,g⟩,seen,ok⟩ := bind_ok ok
   obtain ⟨_,_,ok⟩ := bind_ok ok
-  obtain ⟨_,_,ok⟩ := bind_ok ok
+  obtain ⟨tables,_,ok⟩ := bind_ok ok
   obtain ⟨_,head_,finish⟩ := bind_ok ok
-  obtain ⟨rfl,dense⟩ := (header_iff g schema).mp head_
+  obtain ⟨rfl,dense⟩ := (header_iff g (bound_schema ctx schema)).mp head_
   cases Except.ok.inj finish
-  exact ⟨_,_,normalized,seen,dense,rfl⟩
+  refine ⟨raw,g,normalized,?_,dense,rfl⟩
+  change declare (visible s (bound ctx raw)) (bound ctx raw) ctx.types.bindings =
+    .ok (visible (if (bound ctx raw).exported then {s with codes,tables} else
+      {s with privateCases := codes, privateTables := tables}) (bound ctx raw),g)
+  change declare (visible s (bound ctx raw)) (bound ctx raw) ctx.types.bindings = .ok (codes,g) at seen
+  rw [seen]
+  unfold visible
+  cases (bound ctx raw).exported <;> rfl
 
-/-- Header collection followed by body elaboration under its final
-    visible code scope emits the exact table of member values. -/
+/-- The emitted worker uses the resolved family name and the original source sites. -/
 theorem emitted (ctx : Vive.Source.Headers.Context) (body : Vive.Source.Bodies.Context) {item : Vive.Source.Declaration}
     (h : Schema (filled d) layout) {j : Nat} (pos : layout[j]? = some (named k w f mask)) (col : Name k) (family : Name f)
     (read_ : ctx.codes s d = .ok (next,#[item]))
     (done_ : body.elaborate r state item = .ok out) :
     ∃ (ds : Array Vive.Source.Declaration) (t : Vive.Source.Declaration),
       out = state.append ds ∧ t ∈ ds.toList.tail ∧
-      t.header = line d.header ["table",d.header.words[1]! ++ "_" ++ k,type_ w] ∧
+      t.header = line d.header ["table",item.header.words[1]! ++ "_" ++ k,type_ w] ∧
       t.body.size = (expandMembers d.body).size-1 ∧ ∀ i src, (filled d).body[i+1]? = some src →
         ∃ n, MemberValue (body.codes.columnScope item) f mask src.words.tail[j]! n ∧ n < 2^w.bits ∧
           t.body[i]? = some (line src [toString n]) := by
-  obtain ⟨decl,_,q,_,_,same⟩ := collected ctx h pos col family read_
-  have eq : item = decl := by simpa using congrArg Array.toList same
-  subst decl
-  obtain ⟨_,schema,_⟩ := header h pos col family q
+  obtain ⟨raw,_,q,_,_,same⟩ := collected ctx h pos col family read_
+  have eq : item = bound ctx raw := by simpa using congrArg Array.toList same
+  obtain ⟨fields,schema,head_,width,present,origin⟩ := header h pos col family q
+  have item_schema : Schema item (fields.map Prod.fst) := eq.symm ▸ bound_schema ctx schema
   have at_ : item.words.head? = some "codes" := by
-    obtain ⟨xs,head_⟩ := List.head?_eq_some_iff.mp schema.1
+    obtain ⟨xs,first⟩ := List.head?_eq_some_iff.mp item_schema.1
     unfold Vive.Source.Declaration.words
-    rw [head_]
+    rw [first]
     rfl
   simp only [Vive.Source.Bodies.Context.elaborate,at_,beq_self_eq_true,↓reduceIte] at done_
   obtain ⟨ds,ok,final_⟩ := bind_ok done_
-  obtain ⟨t,facts⟩ := table h pos col family q ok
-  exact ⟨ds,t,(Except.ok.inj final_).symm,facts⟩
+  have rows : item.body = raw.body := by rw [eq]; rfl
+  have site (ws) : line item.header ws = line d.header ws := by rw [eq,bound_site,head_,filled_site]
+  rw [←rows] at origin width
+  obtain ⟨t,mem,hdr,sz,cells⟩ := columnRows item_schema present col family origin ok
+  exact ⟨ds,t,(Except.ok.inj final_).symm,mem,by rw [hdr,site],by rw [sz,width],cells⟩
 
 end Scope
 

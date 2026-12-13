@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Promises
-import ViveProofs.Packages.Promises.Numeric
+import Vive.Core.Result
 import ViveProofs.Packages.Promises.Frame
+import ViveProofs.Packages.Promises.Integer
 import ViveProofs.Wire.Object
 import ViveProofs.Wire.Decimal
 
@@ -12,13 +13,13 @@ open Lean Vive.Core Vive.Compiler.Package
 open Vive.Surface.Package (jsonPairs)
 open Wire.Object (rows)
 
-abbrev Public := Vive.Compiler.Package.Unit
+abbrev Public := List Promises.Published
 
 def Fields (j : Json) := ∃ t, j = .obj t
 
 def names (promise : Json) := (rows promise).reverse.map Prod.fst
 
-variable {u : Public} {name key : String} {before after old cur logical expected : Json}
+variable {u : Public} {name key : String} {before after old cur expected : Json}
 
 theorem pairs : jsonPairs j = .ok xs ↔ Fields j ∧ xs = (rows j).reverse := by
   cases j <;> simp [Fields,jsonPairs,Json.getObj?,pure,Except.pure,bind,Except.bind,throw,Wire.Object.fold]
@@ -76,21 +77,38 @@ theorem included : Promises.included old cur msg = .ok () ↔ Subset old cur := 
   · rintro ⟨xs,ys,rfl,rfl,has⟩
     exact (compareArrays xs ys msg).mpr has
 
-def Domain (old cur : Json) :=
-  ∃ a b : Vive.Surface.NumericRequirements, fromJson? old = .ok a ∧ fromJson? cur = .ok b ∧ a.implies b
+def Relaxes (old cur : Json) :=
+  ∃ a b, old = .arr a ∧ cur = .arr b ∧
+    let prior := Promises.IntegerNeed.partition a
+    let next := Promises.IntegerNeed.partition b
+    Subset next.1 prior.1 ∧ ∀ n ∈ next.2, Integer.Entails prior.2 n
+
+theorem Relaxes.trans (a : Relaxes old mid) (b : Relaxes mid cur) : Relaxes old cur := by
+  obtain ⟨x,y,rfl,rfl,first,limits⟩ := a
+  obtain ⟨y',z,same,rfl,second,more⟩ := b
+  cases same
+  exact ⟨x,z,rfl,rfl,second.trans first,fun n hn => Integer.Entails.trans limits (more n hn)⟩
+
+theorem checkNeeds : Promises.checkNeeds old cur msg = .ok () ↔ Relaxes old cur := by
+  constructor
+  · intro h
+    obtain ⟨a,left,h⟩ := Result.bind_ok h
+    obtain ⟨b,right,h⟩ := Result.bind_ok h
+    obtain ⟨⟨⟩,literal_,limits⟩ := Result.bind_ok h
+    exact ⟨a,b,array_of_get left,array_of_get right,included.mp literal_,Integer.checked.mp limits⟩
+  · rintro ⟨a,b,rfl,rfl,literal_,limits⟩
+    simp only [Promises.checkNeeds,Json.getArr?,pure_bind,included.mpr literal_,Integer.checked.mpr limits]
+    rfl
 
 def Preserves (key : String) (old cur : Json) : Prop := match key with
   | "frame" => Frame.Agree cur old
-  | "numeric" => Domain old cur
+  | "requires" => Relaxes old cur
   | "ensures" | "readOnly" => Subset old cur
   | _ => Subset cur old
 
 theorem accepts_field : Promises.checkField name key old cur = .ok () ↔ Preserves key old cur := by
   unfold Promises.checkField Preserves
-  split <;> simp [Frame.compared,included,pure,Except.pure,throw]
-  unfold Domain
-  cases a : fromJson? (α := Vive.Surface.NumericRequirements) old <;>
-    cases b : fromJson? (α := Vive.Surface.NumericRequirements) cur <;> simp [a,b,bind,Except.bind]
+  split <;> simp [Frame.compared,included,checkNeeds,pure,Except.pure,throw]
 
 def Has (j : Json) (k : String) (p : Json → Prop) := ∃ v, j.getObjVal? k = .ok v ∧ p v
 
@@ -134,8 +152,8 @@ private theorem reads (actual : Json) (xs : List (String × Json)) :
   simp only [each]
   exact ⟨fun h n v m => h (n,v) m,fun h ⟨n,v⟩ => h n v⟩
 
-theorem check : Promises.check u logical expected = .ok () ↔
-    ∃ actual, Promises.describe u logical (some (names expected)) = .ok actual ∧ Contract expected actual := by
+theorem check : Promises.check u expected = .ok () ↔
+    ∃ actual, Promises.describe u (some (names expected)) = .ok actual ∧ Contract expected actual := by
   constructor
   · intro ok
     obtain ⟨xs,promises,more⟩ := Result.bind_ok ok

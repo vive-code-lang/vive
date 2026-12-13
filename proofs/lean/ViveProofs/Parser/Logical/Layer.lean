@@ -13,7 +13,7 @@ namespace Logical
 def ownership (s : Cursor) : Bool :=
   let word := (token s).text
   let next := (token s 1).text
-  (word == "&" && next != "(") || ((word == "edit" || word == "move") && Frame.placeName next)
+  (word == "&" && next != "(") || ((word == "edit" || word == "move") && transferOperand next)
 
 def Layer (child : ExprRule) (body : BlockRule) (m : Nat) (s : Cursor) (e : Expr) (t : Cursor) (score := level) :=
   if ownership s then ∃ x, child 12 (advance s) x t ∧ e = .unary (token s) x

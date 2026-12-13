@@ -322,15 +322,13 @@ uses the same check.
 
 ## Checked callable requirements
 
-For value functions, `signature` and structured `context` include `effects` when the checked contract requires them. In the [effects fixture](tests/queries/package-signatures/effects-source.vive), both `run` and its private callee `relay` require `spawn`.
+A declared `!{spawn}` bound remains a caller obligation even when the current body never launches a worker. In the [effects example](tests/queries/package-signatures/effects-source.vive), `run` calls a private relay that inherits the obligation from `leaf`.
 
 ```sh
-./vive context surface/tests/queries/package-signatures/effects-source.vive --entry run
+./vive signature surface/tests/queries/package-signatures/effects-source.vive --entry run
 ```
 
-A public `spawn` bound remains a caller obligation even when the current body never spawns. Private requirements can be inferred transitively. For pure and explicitly empty effects, the compact report omits the field and the canonical API records the annotation distinction.
-
-Use `./vive package signature ROOT --entry MODULE.MEMBER` for a public logical Surface contract in a source package or root `.vpkg`. The package is admitted before selection. The result includes numeric binders and import or call hints. See the [package signature example](README.md#find-how-to-call-a-procedure).
+Use `./vive signature ROOT --entry MODULE.MEMBER` for an exported declaration in a source package or its `.vpkg`. The row identifies the defining file, public labels and suggested import and call. See the [package signature example](README.md#find-how-to-call-a-procedure).
 
 ## Concurrent work and interruption
 

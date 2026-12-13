@@ -111,8 +111,7 @@ lowerer with the selected header and exit names.
 The `Layout.Retained.file_frame` and `package_frame` theorems
 trace every framed catalog entry to its checked procedure. A window
 adapter with no original body retains its projection. Other entries
-identify a captured logical header or
-a prepared mixed-module declaration at the exact source site. A
+identify a captured procedure header at the exact source site. A
 lifted worker, including a resident buffer edit, is a helper from
 elaborating that parent with the same tokens and enclosing signature.
 Package lookup selects the first image publishing the name.

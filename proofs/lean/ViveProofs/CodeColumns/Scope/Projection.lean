@@ -71,6 +71,34 @@ private theorem Row.original {j : Nat} (row : Row fields src next) (col : fields
   simp only [lhs,ht,List.tail_cons,getElem!_pos ys j low,getElem!_pos xs j use_,eq]
   exact ⟨sel,fun _ => rfl⟩
 
+/-- Rebinding the family name does not change the selected column or its rows. -/
+theorem columnRows {fields : List Field} {j : Nat}
+    (schema : Schema result (fields.map Prod.fst))
+    (present : fields[j]? = some (ordinary k w,some (f,mask))) (col : Name k) (family : Name f)
+    (origin : ∀ i src, (filled d).body[i+1]? = some src → ∃ next, result.body[i+1]? = some next ∧ Row fields src next)
+    (ok : elaborate codes result locate = .ok out) :
+    ∃ t ∈ out.toList.tail, t.header = line result.header ["table",result.header.words[1]! ++ "_" ++ k,type_ w] ∧
+      t.body.size = result.body.size-1 ∧ ∀ i src, (filled d).body[i+1]? = some src →
+        ∃ n, MemberValue codes f mask src.words.tail[j]! n ∧ n < 2^w.bits ∧
+          t.body[i]? = some (line src [toString n]) := by
+  obtain ⟨cols,read_,_⟩ := bind_ok ok
+  let u := result.header.words[1]!
+  have entry_ : cols[j]? = some ⟨u ++ "_" ++ k,.unsigned w⟩ := by
+    have hit : (fields.map Prod.fst)[j]? = some (ordinary k w) := by simp [present]
+    simpa [u] using shape_at ((columns_iff schema).mp read_).1 hit (read w col)
+  obtain ⟨t,member,head_,size,cells⟩ := numeric_table schema read_ ok entry_ rfl
+  obtain ⟨rows,valid,_⟩ := materialized schema read_ ok
+  refine ⟨t,member,head_,size,?_⟩
+  intro i src source
+  obtain ⟨next,next_,pair⟩ := origin i src source
+  obtain ⟨m,_,holds,data⟩ := valid.located next_
+  have at_ : j < next.words.tail.length := by rw [←holds,data.2.1]; exact (Array.getElem?_eq_some_iff.mp entry_).1
+  obtain ⟨selected,site⟩ := pair.original present at_
+  obtain ⟨n,meaning,fit,emitted⟩ := cells i next next_
+  rw [selected.meaning ((normalized (w:=w) col family mask).name rfl)] at meaning
+  rw [site] at emitted
+  exact ⟨n,meaning,fit,emitted⟩
+
 /-- The emitted unsigned table contains the ordinal or mask
     of each completed cell in the importing file's scope. -/
 theorem table {j : Nat} (h : Schema (filled d) layout) (pos : layout[j]? = some (named k w f mask)) (col : Name k) (family : Name f)
@@ -80,25 +108,9 @@ theorem table {j : Nat} (h : Schema (filled d) layout) (pos : layout[j]? = some 
         ∃ n, MemberValue codes f mask src.words.tail[j]! n ∧ n < 2^w.bits ∧
           t.body[i]? = some (line src [toString n]) := by
   obtain ⟨fields,schema,same,width,present,origin⟩ := header h pos col family qualified
-  obtain ⟨cols,read_,_⟩ := bind_ok ok
-  let u := result.header.words[1]!
-  have entry_ : cols[j]? = some ⟨u ++ "_" ++ k,.unsigned w⟩ := by
-    have hit : (fields.map Prod.fst)[j]? = some (ordinary k w) := by simp [present]
-    simpa [u] using shape_at ((columns_iff schema).mp read_).1 hit (read w col)
-  obtain ⟨t,member,head_,size,cells⟩ := numeric_table schema read_ ok entry_ rfl
-  obtain ⟨rows,valid,_⟩ := materialized schema read_ ok
-  have name_ : u = d.header.words[1]! := by unfold u; rw [same,filled_name]
-  have site (words) : line result.header words = line d.header words := by rw [same,filled_site]
-  refine ⟨t,member,by simpa only [name_,site,type_] using head_,by rw [size,width],?_⟩
-  intro i src source
-  obtain ⟨next,next_,pair⟩ := origin i src source
-  obtain ⟨m,_,holds,data⟩ := valid.located next_
-  have at_ : j < next.words.tail.length := by rw [←holds,data.2.1]; exact (Array.getElem?_eq_some_iff.mp entry_).1
-  obtain ⟨selected,site⟩ := pair.original present at_
-  obtain ⟨n,meaning,fit,emitted⟩ := cells i next next_
-  rw [selected.meaning family] at meaning
-  rw [site] at emitted
-  exact ⟨n,meaning,fit,emitted⟩
+  obtain ⟨t,member,head_,size,cells⟩ := columnRows schema present col family origin ok
+  rw [same,filled_name,filled_site] at head_
+  exact ⟨t,member,head_,by rw [size,width],cells⟩
 
 end Scope
 

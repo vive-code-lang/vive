@@ -1,26 +1,26 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-fragment MaskRegisters()
+pub fragment MaskRegisters()
   clobber k[1..3]
 
-asm fragment IncludeBits bits
+pub asm fragment IncludeBits bits
   ..body
   |> orq ${bits}, %[width]
 
-asm fragment NarrowLane(width)
+pub asm fragment NarrowLane(width)
   clobber r[8..10]
   instructions width spare:%r[8..10]
     movq $(8 | 0), @width /* width */
     0: movq @width, @spare
     expand IncludeBits width
-      static if width
+      static if width != 0
         movq @spare, %[width]
 
-static table Divisors
+pub static table Divisors
   4, 2
 
-asm fragment WideLane(wide, steps)
+pub asm fragment WideLane(wide, steps)
   static for part, divisor in steps
-    static if part
+    static if part != 0
       | shlq $1, %[width]
     static else
       ..body
@@ -28,8 +28,8 @@ asm fragment WideLane(wide, steps)
       static wide := wide / divisor
       addq ${wide}, %[width]
 
-family LaneProbe(instruction, wide, registers)
-  private asm fn lanes -> width:word
+pub family LaneProbe(instruction, wide, registers)
+  asm fn lanes -> width:word
     target x86_64 cpu.avx512f cpu.avx512cd
     expand registers()
     expand WideLane(wide, Divisors)
@@ -41,12 +41,12 @@ family LaneProbe(instruction, wide, registers)
 instantiate LaneProbe(movq, 16, MaskRegisters)
 
 # A target-only declaration probes the same alternatives without executing asm.
-private asm proc supported in - ok - err -
+asm proc supported in - ok - err -
   target x86_64 cpu.avx512f cpu.avx512cd
   target x86_64 cpu.avx2
 end
 
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   call supported -> vector scalar
 vector: call lanes result ?
   return ok

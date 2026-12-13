@@ -6,6 +6,27 @@ from caller import BYTE, Caller, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Traversal(Caller):
+    def test_table_row_items(self):
+        fn = self.export("""table letters u8 offsets starts u8
+  "xy"
+  ""
+  "abc"
+end
+pub fn caller(key:word) -> last total complete:word
+  last, total, complete = 11, 0, 0
+  on fail goto done
+  for i, set last in letters.rows[key] where i != 1
+    total += (i + 1) * last
+    i = 90
+  complete = 1
+  done:
+""", [WORD])
+        self.check_framed("sourceTraversal")
+        assert observe(fn, 0) == (121, 120, 1)
+        assert observe(fn, 1) == (11, 0, 1)
+        assert observe(fn, 2) == (99, 394, 1)
+        assert observe(fn, 3) == (11, 0, 0)
+
     def test_inclusive_range(self):
         fn = self.export("""pub fn caller(first last:word, src:bytes) -> count:word sum:word first_two:word
   visits := 0

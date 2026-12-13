@@ -4,7 +4,7 @@ import Vive.Surface.Frame.Expressions
 import Vive.Surface.Frame.Open
 import Vive.Surface.Frame.Operations
 import Vive.Surface.Frame.Statements.Bindings
-import Vive.Surface.Frame.Statements.Match
+import Vive.Surface.Frame.Statements.BlockValue
 import Vive.Surface.Frame.Statements.Tasks
 
 /-! Elaborate procedure bodies. A lexical block joins structured control,
@@ -213,6 +213,15 @@ private def dottedStore (logical : Bool) : Compile Bool := do
   | "[" => return true
   | op => return logical && (IntegerOp.parse? op).isSome && (← peekAt (i+1)).text == "="
 
+/-- Brackets can also introduce an array on an exit or grants on an invocation.
+    An assignment selects an indexed place even when its name is a keyword. -/
+private def indexedStore (c : Cursor) (name : String) : Bool :=
+  if name != "permit" && name != "yield" && !Logical.Layout.Line.exitWord name then true
+  else
+    let stop := Logical.Calls.through c.tokens.size
+      (fun i => ![";", "="].contains c.tokens[i]!.text) (c.pos+2)
+    c.tokens[stop]?.any (·.text == "=")
+
 mutual
   private partial def statement : Compile Unit := do
     refreshSelections
@@ -222,7 +231,8 @@ mutual
     let cursor := (← get).cursor
     let binding := localHead cursor
     let closure := Closure.read (fun slot => compileBody contents slot)
-    if logical.isSome && Closure.starts cursor binding then discard closure
+    if logical.isSome && matchValueHead cursor binding then valueMatch t block
+    else if logical.isSome && Closure.starts cursor binding then discard closure
     else if binding matches .typed _ then localPlaces true
     else if next == ":" then
       let n ← name; expect ":"
@@ -240,11 +250,12 @@ mutual
     else if logical.isSome && Logical.Updates.writesPlace (← get).cursor t.text next then store
     else if next == ":=" || next == "=" then assignLocals (← name)
     else if logical.isSome && (← assignOpened?) then pure ()
-    else if t.text == "permit" && next == "[" && !(← get).cursor.hasPlace t.text then operation
-    else if (next == "." && (← dottedStore logical.isSome)) || next == "[" &&
-        (logical.isNone || !Logical.Layout.Line.exitWord t.text || (← get).cursor.hasPlace t.text) then
+    else if (next == "." && (← dottedStore logical.isSome)) || (next == "[" && indexedStore cursor t.text) then
       store
     else if logical.isSome && ["drop","clear"].contains t.text && next != "(" then readCleanup t
+    else if logical.isSome && t.text == "yield" then
+      discard take
+      yieldValue t
     else if logical.any (!·.masked) && Logical.Layout.Line.exitWord t.text then
       logicalExit (← take) logical.get!
     else if t.text == "return" && next != "(" then
@@ -257,10 +268,10 @@ mutual
     else if t.text == "let" && next != "(" then localPlaces
     else if logical.isSome && t.text == "using" && next != "(" then usingPlace t closure
     else if logical.isSome && t.text == "on" && next == "fail" then readHandler t statement
-    else if logical.isSome && t.text == "match" && next != "(" then
-      readMatch t (contents true) block
+    else if logical.isSome && t.text == "match" && !(next == "(" && t.endColumn == (← peekAt 1).column) then
+      readMatch t block
     else if logical.isSome && t.text == "case" && next != "(" then
-      readCase t block
+      problem t "case must be inside match"
     else if logical.isSome && t.text == "await" && placeName next then Tasks.await t
     else if logical.isSome && t.text == "scope" && next == "{" then Tasks.scope t statement block
     else if logical.isSome && t.text == "retry" then retryBlock t block
@@ -274,18 +285,11 @@ mutual
       problem at_ "unexpected ';'. End an indented statement at the newline. In a braced body, use one semicolon."
     else if !(← structured? block itemBody) then operation
 
-  private partial def contents (armList := false) : Compile Unit := do
+  private partial def contents : Compile Unit := do
     expect "{"
     while !(← accept "}") do
       let t ← peek
       if t.text == "<eof>" then problem t "expected }"
-      if armList then
-        if t.text == "{" then
-          scopedBody (contents true)
-          continue
-        if t.text != "case" || (← peekAt 1).text == "(" then
-          let stack := (← get).matchStack
-          modify fun s => {s with matchStack := {stack.head! with outsideArm := some t} :: stack.tail}
       statement
 
   private partial def itemBody (fields : List PlaceBinding) : Compile Unit := scopedBody do

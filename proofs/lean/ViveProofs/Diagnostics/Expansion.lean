@@ -41,21 +41,21 @@ theorem header (expanded : expandFrame file raw families codes = .ok (some e))
 /-- After successful body expansion, lowering remaps every declaration,
     header and instruction in its original order. -/
 theorem parsed (exp : prepared.expansion = some e)
-    (read_ : coreBodies e.source file imports prepared false = .ok (m,retained)) :
+    (read_ : coreBodies e.source file imports prepared = .ok m) :
     parseCore raw file imports (some prepared) =
       .ok {m with declarations := m.declarations.map (locateDeclaration e)} := by
   simp [parseCore,exp,read_,Except.mapError,bind,Except.bind,pure,Except.pure]
 
 /-- The body reader's rejection returns through the actual parser. -/
 theorem rejected (exp : prepared.expansion = some e)
-    (bad : coreBodies e.source file imports prepared false = .error msg) :
+    (bad : coreBodies e.source file imports prepared = .error msg) :
     parseCore raw file imports (some prepared) = .error (e.locateError file msg) := by
   simp [parseCore,exp,bad,Except.mapError,bind,Except.bind,pure,Except.pure]
 
 theorem captured (ordinary : files.frames[path]? = none)
     (env : files.frameImports[path]? = some imports) (saved : files.preparedFrames[path]? = some prepared)
     (expanded : prepared.expansion = some e)
-    (bad : coreBodies e.source (some path) imports prepared false = .error msg) :
+    (bad : coreBodies e.source (some path) imports prepared = .error msg) :
     moduleCheck files (path,raw) = .error (e.locateError (some path) msg) := by
   simp [moduleCheck,Files.moduleAt,ordinary,env,saved,rejected expanded bad,bind,Except.bind]
 
@@ -68,7 +68,7 @@ theorem fromFiles (snapshot : files.texts = before ++ (path,raw) :: after)
     (ordinary : files.frames[path]? = none)
     (env : files.frameImports[path]? = some imports) (saved : files.preparedFrames[path]? = some prepared)
     (expanded : prepared.expansion = some e) (site : e.site? at_.line = some orig)
-    (bad : coreBodies e.source (some path) imports prepared false = Vive.Surface.failAt path at_ code why) :
+    (bad : coreBodies e.source (some path) imports prepared = Vive.Surface.failAt path at_ code why) :
     Vive.Compiler.fromFiles files configure =
       Vive.Surface.failAt (orig.file.getD path)
         {at_ with line := orig.number, column := orig.column at_.column} code why := by

@@ -3,7 +3,6 @@ import Vive.Analysis.NameIndex.FirstResult
 import Vive.Compiler.Correspondence.Catalog
 import Vive.Compiler.Correspondence.FrameReader
 import Vive.Surface.Package.FramedText
-import Vive.Surface.Frame.Pending
 import Vive.Source.Comments
 import Vive.Source.Headers
 import Vive.Surface.Frame.Family.Arithmetic
@@ -70,46 +69,6 @@ def familyTypes (sig : ProcedureName) (target : Proc) : List Ty :=
   if sig.floatFamily then (floatInstance? target.name).elim [] fun (_,precision) => [.fp precision]
   else []
 
-/-- Keep the declarations with bodies in source order, including any
-    name error at its original position. A later error cannot mask an
-    earlier match. The resolver still belongs to the requesting worker. -/
-abbrev FrameEntries := Array (Result (ProcedureName × Frame.Source))
-
-def FrameEntries.of (unit : Surface.Frame.Pending) : FrameEntries :=
-  unit.unit.declarations.filterMap fun d => do
-    let f ← d.procedure
-    match declaredProc f.name with
-    | .error e => return .error e
-    | .ok sig =>
-      let body ← unit.body? d
-      return .ok (sig,{signature := f.frame,body,params := sig.params,declaration := d})
-
-/-- A reader keeps the same file and lexical scope across worker queries. -/
-structure WorkerReader where
-  read : Proc → Result (Option Authored)
-
-def instantiateFrame (scope : Frame.Source → Frame.Source) (resolve : String → Option String)
-    (target : Proc) (entry : ProcedureName × Frame.Source) : Frame.Source :=
-  {scope entry.2 with resolve,inst := familyTypes entry.1 target}
-
-/-- Prefer a directly named declaration. Only generated workers need
-    the reverse search through possible enclosing frames. -/
-def chooseFrame (layouts : Thunk (Result Layouts)) (file : String) (entries : FrameEntries)
-    (resolve : String → Option String) (scope : Frame.Source → Frame.Source := id) : WorkerReader :=
-  let named := Analysis.NameIndex.firstResult (fun entry => resolve entry.1.name) entries.toList
-  ⟨fun target => do
-    let source := instantiateFrame scope resolve target
-    if let some entry ← named.get target.name then
-      return some (.framed (← bindLayouts layouts file (source entry)))
-    entries.findSomeRevM? fun entry => do
-      let s := source (← entry)
-      unless mayLift target s do return none
-      lifted file target (← bindLayouts layouts file s)⟩
-
-def frameSource (layouts : Thunk (Result Layouts)) (environment : Source.FrameInterface) (frames : FrameEntries)
-    (file : String) (types : Surface.Frame.TypeNames) (resolve : String → Option String) : WorkerReader :=
-  chooseFrame layouts file frames resolve fun source => {source with environment,types}
-
 namespace LogicalSource
 
 abbrev Header := Surface.Frame.Logical.Header
@@ -121,6 +80,7 @@ structure Scope where
   shapes : Surface.Frame.RecordShapes
   defaults : Surface.Frame.PlaceTypes
   qualifier : String
+  parents : List (String × Surface.Frame.PlaceTypes)
 
 def visible (hidden : Std.HashSet Nat) (row : Source.Rows.Row) :=
   !hidden.contains row.number && Source.Rows.topLevel row.slice
@@ -143,20 +103,24 @@ def Scope.observe (environment : Source.FrameInterface) (file : String) (hidden 
     | _ => none
   let places := if Source.Bodies.isPlaceDeclaration row.slice then
     Surface.Frame.Logical.placeTypes file row.number row.slice.toString s.defaults else .ok s.defaults
-  let namespace_ := if Source.Bodies.isNamespace row.slice then
-    Source.Bodies.namespacePrefix file row.number row.slice else .ok s.qualifier
+  let scope ← if Source.Bodies.isNamespace row.slice then do
+      let qualifier := s.qualifier ++ (← Source.Bodies.namespacePrefix file row.number row.slice)
+      pure {s with qualifier, parents := (s.qualifier,s.defaults) :: s.parents}
+    else if Source.Bodies.isNamespaceEnd row.slice then do
+      let (qualifier,defaults) :: parents := s.parents | throw "unexpected namespace dedent"
+      pure {s with qualifier,defaults,parents}
+    else pure {s with defaults := ← places}
   return {
+    scope with
     arithmetic := (Surface.Frame.arithmeticMode? row.slice).getD s.arithmetic
     imports := library.toList ++ s.imports
-    shapes := s.shapes.declare d
-    defaults := ← places
-    qualifier := ← namespace_}
+    shapes := s.shapes.declare d}
 
 def preceding (schemas : Thunk (Result Layouts)) (environment : Source.FrameInterface)
     (file : String) (hidden : Std.HashSet Nat) (prior : Array Source.Rows.Row) : Result Scope := do
   let variants := (← schemas.get).privateVariants.getD file []
   let shapes := variants.foldl Surface.Frame.RecordShapes.add environment.shapes
-  prior.foldlM (Scope.observe environment file hidden) ⟨.checked,[],shapes,{},""⟩
+  prior.foldlM (Scope.observe environment file hidden) ⟨.checked,[],shapes,{},"",[]⟩
 
 /-- Pair each row with the scope immediately before it. A bad directive
     affects only later rows. -/

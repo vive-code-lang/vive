@@ -26,7 +26,7 @@ inductive Included (r : SourceRequest) (a : Admitted) (docs : Map) : String → 
 def lexicalScope (a : Admitted) (owner : Vive.Surface.Package.Interface) (file : String) : Names :=
   ⟨a.sources.scope,owner,file,a.sources.privateNames.getD file {}⟩
 
-abbrev ids (a : Admitted) := Project.privateNames a.product.image.members
+abbrev ids (a : Admitted) := Vive.Compiler.Package.privateNames a.product.image.members
 
 /-- Registration at a physical declaration, after recovering the
     original names of nominal types in its signature. -/

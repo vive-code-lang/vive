@@ -660,6 +660,13 @@ already made. [Collection example](../std/tests/collections/orders.vive),
 [grant check](../Vive/Compiler/Correspondence/Framed/Grants/Check.lean),
 [restoration proof](../Vive/Compiler/Correspondence/Framed/Grants/Settlement.lean).
 
+In this [indexed call](../tests/integration/source_forms/logical_calls/results.py)
+with `rows:u8[4][2]`, `sourceOwnership` proves that
+leaving the array live on return loses no owned value. The
+[inventory proof](../Vive/Core/Reference/FrameOccupancy/Inventory.lean)
+follows the element through every inline dimension. An array of buffers
+still needs to be transferred or disposed of.
+
 The schedule check follows each reachable pair of instructions through calls,
 forks and all four join outcomes. It compares the grant cuts, bank layout,
 retained slots and launch conditions. At the same ticks with the same inputs

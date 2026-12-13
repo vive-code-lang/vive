@@ -174,7 +174,7 @@ exit-list = &quot;-&quot; | &quot;=&quot;, { exit-item } | exit-item, { exit-ite
 typed-slot-group = [ &quot;val&quot; | &quot;read&quot; | &quot;edit&quot; ], { NAME, [ &quot;?&quot; ] }, NAME, [ &quot;?&quot; ], &quot;:&quot;, TYPE, [ &quot;,&quot; ] ;
 procedure = [ &quot;pub&quot; ], &quot;proc&quot;, NAME, [ &quot;cold&quot; ], [ &quot;deadlock_free&quot; ],
             ( &quot;in&quot;, signature-list | &quot;(&quot;, { typed-slot-group }, &quot;)&quot; ),
-            &quot;ok&quot;, exit-list, &quot;err&quot;, exit-list, NL, { line }, &quot;end&quot;, NL ;
+            &quot;ok&quot;, exit-list, &quot;err&quot;, exit-list, [ &quot;!{spawn}&quot; | &quot;!{}&quot; ], NL, { line }, &quot;end&quot;, NL ;
 line = [ NAME, &quot;:&quot; ], [ instruction ], NL ;
 instruction = primitive, [ edges ]
             | &quot;jump&quot;, NAME | &quot;branch&quot;, NAME, NAME | &quot;return&quot;, ( &quot;ok&quot; | &quot;err&quot; ) | &quot;fault&quot;
@@ -219,49 +219,31 @@ or procedure. The Core declaration uses the resolved name.
 <a href="../../surface/spec/SPEC.html#resolve-names-and-bind-foreign-procedures">Surface selections</a></p>
 <p>Protocol states occupy a separate position in the header. <code>@txn:fresh</code> and <code>@pub:root</code> denote their respective states even in a module importing types named <code>fresh</code> and <code>root</code>. Value slots can use the imported types. <a href="../../proofs/lean/ViveProofs/CoreSyntax/Protocol/Nominal.lean">Nominal substitution</a></p>
 <h3 id="importing-files-modules-and-procedures">Importing files, modules and procedures</h3>
-<p>Write a dotted module name as one token in a line-based import. For example, <code>import util.steps as s</code> selects the module declared by <code>module util . steps;</code>. Spaces and comments around the dot in that declaration do not change its name.</p>
-<p>If a file path contains spaces, parentheses or a comment marker, put it in double quotes. For example, write <code>import "my files/rows.vive"</code> or <code>imports bounds "my files/rows.vive"</code>. The path uses JSON string escapes, as it does in a brace module.</p>
-<p>At the left margin, <code>imports bounds detail/rows</code> expands to <code>import bounds.vive</code> and <code>import detail/rows.vive</code> in that order. Each member is a sibling file name or a relative path. The <code>.vive</code> suffix is optional on each member. Write the group directly in the importing file, outside templates. A missing file is reported at the grouped line. For instance, <code>imports channel</code> loads <code>channel.vive</code>, and <code>import channel</code> selects the built-in protocol.</p>
-<p>Use <code>providers bounds detail/rows</code> to import checked implementations for value functions. It accepts the same paths as <code>imports</code>. A missing file points to the <code>providers</code> line, even if an earlier import needs it. The explicit files replace the providers that bundled modules would select. They also apply to value modules reached through ordinary imports. All paths to the same physical value module must select the same provider files in the same order. An explicit selection may name the inferred files. Aliases of the same physical provider count once. Each provider resolves its own dependencies independently. To supply several implementations, include all their files in one group or repeat the directive.</p>
-<p>A file can re-export declaration families, fragments and public namespace procedures with <code>pub import detail/rows.vive</code> or <code>pub imports bounds detail/rows</code>. Visibility follows public imports after the first direct dependency. Each declaration keeps its original module and permissions. <a href="../../surface/spec/SPEC.html#resolve-names-and-bind-foreign-procedures">Namespace lookup</a></p>
-<p>Put imports before declarations. The loader recognizes a <code>PATH</code> by its <code>.vive</code> suffix or a slash and resolves relative paths from the importing file’s directory. An individual relative path containing a slash accepts the same optional suffix as a grouped path. For example, <code>import std/search</code> loads <code>std/search.vive</code>. Use <code>import ./rows</code> or <code>import rows.vive</code> for a sibling file. For a standalone <code>std/</code> path with no <code>..</code> component, the compiler uses its bundled file if the local path has no file or editor replacement. Start with <code>./std/</code> to require a local file. Packages must declare external libraries in <code>vive.toml</code>. The loader reads each resolved file once, including around a Core file-import cycle. A read failure is a tool error. A <code>MODULE</code> consists of one or more names separated by dots. Without <code>as</code>, the last name is the qualifier, so <code>import std.utf8</code> supplies <code>utf8.valid</code>. The bare names <code>channel</code>, <code>publication</code> and <code>transaction</code> select protocols. Use an explicit alias to select a module with one of those names. A named import such as <code>import std.bfloat16 as bf</code> binds the public members of a Surface module under the qualifier <code>bf</code>. Its target can also be the file path of that module. For a standalone dotted standard name, lookup checks the project first, then the <a href="../../surface/std/README.md">bundled value modules</a>, then Core. A bundled value module also selects its checked provider. For example, <code>import std.search as s</code> supplies <code>s.lower</code> and <code>import std/search.vive</code> supplies <code>lower_bound</code>. A module that exports only value functions also supplies callable procedures under the qualifier. Protocol operations such as those in <code>channel</code> require an import in the file that uses them. <a href="../Vive/Source/FileNames.lean">File imports and names</a> · <a href="../Vive/Source/Module.lean">Module loading</a></p>
-<p>In a <a href="../design/packages.md#select-standard-value-modules">package</a>,
-the <code>std.modules</code> selector <code>"std.utf8"</code> admits the named value module
-and its required Core provider. The selector <code>"utf8"</code> admits the
-physical Core file. The selections combine across dependencies and
-a provider shared by both forms is loaded once.</p>
-<p>In a standalone braced module with both value functions and place
-procedures, provider selection also applies to the value bodies.
-Snapshot replay uses the same captured provider files.</p>
-<p>When a Core file imports a value module, its matching namespace
-directories belong to the import path. For example, <code>util.a</code> in
-<code>util/a.vive</code> imports <code>util.b</code> from <code>util/b.vive</code>.</p>
-<p>A public value can share a name with a private Core provider. The
-qualified member keeps its authored name even if the file linker
-assigns the implementation a fresh symbol.</p>
+<p>Write <code>import util.steps</code> to bind a module or <code>import "dir/steps.vive"</code>
+to bind a file. Both make public members available under <code>steps</code>.
+A quoted path is relative to the importing file and uses JSON escapes.
+The module name resolves in the package or under the standalone module
+root. An explicit <code>module util.steps</code> declaration must agree with a
+named import. <code>std</code> selects the installed library. A local file cannot
+silently replace a standard module.</p>
+<p>For example, <code>import low as l (Cell, read as get), high as h</code> selects
+the types <code>l.Cell</code>, <code>Cell</code> and <code>h.Cell</code> and the procedures <code>l.read</code>,
+<code>get</code> and <code>h.read</code> from their respective providers. <code>Cell</code> and
+<code>l.Cell</code> denote the same type. Two qualifiers for one file preserve
+one identity. <code>pub import low (Cell as Row)</code> gives callers of this
+file access to <code>Row</code> with the original layout, permissions and public
+inherent methods. Only the module declaring the type can supply those
+methods. Explicit receiver selections still apply in the caller.
+Selection and re-export also apply to published templates. If a
+declaration family and input group share a name, both retain that
+name through each binding. Group inputs are typed in the defining
+file even when the caller uses a different name.
+<a href="../../surface/spec/SPEC.html#resolve-names-and-bind-foreign-procedures">Lexical selection and re-export</a></p>
+<p>A protocol import such as <code>import std.channel</code> enables that library's
+instructions in the declaring file. It grants no initial protocol state
+to a caller. Protocol imports precede declarations.
+<a href="../Vive/Source/Imports.lean">Import reader</a> · <a href="../Vive/Source/Exports.lean">Export table</a></p>
 <p>The loader’s <a href="../Vive/Source/Reachable.lean">file traversal</a> includes the root and every reachable dependency, even in a cycle. On the recorded adjacency lists it removes the root from the worklist once plus one item per edge from each reachable file. Repeated entries count as repeated edges. <a href="../../proofs/lean/ViveProofs/Imports/Closure.lean">Reachability</a> · <a href="../../proofs/lean/ViveProofs/Imports/Cost.lean">Work bound</a></p>
-<p>In a file-based program, a procedure can call its own declarations and the
-public procedures in its transitive file imports. A file path opens the short
-names of public procedures in a typed module. A local declaration takes
-precedence, including a private one. In a registered package module, its
-public procedures can be declared in another file of that module. Two paths
-to the same imported module count once. Without a local declaration, a
-short call to <code>value</code> offered by two files is ambiguous in either import
-order. Write <code>import alpha as a</code> and call <code>a.value(x)?</code> to select one.
-A qualifier is one identifier, even when the imported module name has
-several parts. It belongs to the file that declares it. For example,
-<code>import alpha</code> and <code>import tools as alpha</code> conflict even if <code>tools</code> is
-registered in the package and <code>alpha</code> is a file module. Give one of
-them a different alias. If <code>a.value</code> is
-unexpected, check that this file declares the import and that <code>alpha</code>
-exports <code>value</code>. A direct path can supply a short type name if it
-resolves to one identity. An exact type name declared locally or in
-a directly imported plain file takes precedence. Reordering the
-<a href="../../proofs/lean/ViveProofs/CoreSyntax/Import/Nominals.lean">direct type bindings</a>
-preserves the chosen identity. If two typed modules offer <code>Cell</code>, write <code>a.Cell</code> or
-select that type locally with <code>private type Cell = a.Cell</code>. The same
-qualifier names the constructor in a package body, such as <code>a.Cell(x)</code>.
-<a href="../tests/integration/typed_modules/check.py">Typed import examples</a> · <a href="../../proofs/lean/ViveProofs/CoreSyntax/Frame/Linked/Names.lean">Local target proof</a> · <a href="../../proofs/lean/ViveProofs/CoreSyntax/Import/Targets.lean">Qualifier proof</a></p>
 <p>To supply a procedure at composition
 time, put <code>import proc NAME</code> in the file that uses it. The selected provider's
 actual signature determines argument modes and both continuations. The call
@@ -291,6 +273,14 @@ object layout of that width.</p>
 <p>The scalar C validator checks both assignments when the compiler emits an adjacent high and low multiplication as a single block. The public result and refusal match the selected source. Each C budget of <code>n</code> blocks corresponds to a budget between <code>n</code> and <code>2n</code> in the typed worker graph. A paired product in a worker with external calls consumes two deterministic Core instructions, and both executions supply the same arguments to the next provider. <a href="../../proofs/lean/ViveProofs/Renderer/Product/Group.lean">Paired block proof</a> · <a href="../../proofs/lean/ViveProofs/Renderer/Hosted/Execution.lean">External execution</a> · <a href="../../proofs/lean/ViveProofs/Exports/Call.lean">Public C result</a></p>
 <h4 id="fixed-width-integers-and-ranges">Fixed-width integers and ranges</h4>
 <p><strong>Fixed integers.</strong> The types <code>i8</code>, <code>i16</code>, <code>i32</code> and <code>i64</code> are signed. Their unsigned counterparts use <code>u</code>, including the octet <code>u8</code>. <code>word</code> remains distinct. <code>range&lt;low,high&gt;</code> selects the narrowest containing integer, signed when low is negative. <code>range&lt;low,high,i32&gt;</code> selects a particular containing representation. Endpoints are inclusive decimal integers. Empty and unrepresentable intervals refuse admission. Type identity includes the interval and representation. A full interval denotes its fixed integer.</p>
+<p>A <a href="../../surface/spec/SPEC.html#fixed-integers-and-ranges">nominal integer domain</a>
+carries its defining name through slot typing, transparent aliases and
+specialization. <code>domain T = u8</code> uses an unsigned eight-bit scalar. For
+<code>domain T = lo..hi</code> the last legal value is <code>hi - 1</code>. For <code>lo..=hi</code>
+it is <code>hi</code>. These intervals use signed or unsigned 64-bit storage according
+to the sign of <code>lo</code>. Bit operations, shifts and wrapping arithmetic need a
+destination with a declared width. The native ABI uses the scalar's storage
+representation and checks interval bounds.</p>
 <p>A typed literal must fit. Checked arithmetic, shifts and casts preserve the destination on refusal. A zero divisor, unrepresentable result or invalid shift count refuses. Signed quotient truncates toward zero. Right shift of a signed value extends its sign. Comparisons and ordering respect signedness. Wrapping arithmetic, masked shifts and bitwise operations require a full integer domain. A native scalar export uses the declared width and signedness and checks restricted arguments. <a href="../tests/integration/integers/README.md">Integer operations and examples</a></p>
 <p>A signed decimal operand consists of an optional minus sign followed by one or more decimal digits. A bare <code>-</code> is invalid as a range endpoint, signed immediate, framed numeric annotation or signed run argument. Spell zero as <code>0</code> or <code>-0</code>. <a href="../Vive/Core/Decimal.lean">Reader</a> · <a href="../../proofs/lean/ViveProofs/Text/Signed.lean">Exact signed grammar</a></p>
 <p>Use <code>int.set</code> for assignments, <code>int.cast</code> for checked conversion and <code>int.bits</code> for conversion modulo the destination width.</p>
@@ -319,6 +309,9 @@ that mask. Any widening follows the XOR.</p>
 <p>Integer extrema and conditional expressions preserve the selected
 operand type. Surface compares fixed-width extrema with <code>int.lt</code>
 and copies the selected value before any widening.</p>
+<p>Static row expressions can use built-in integer conversions and
+signed intermediates. Surface checks each selected operation at its
+resolved width and substitutes the resulting word before Core admission.</p>
 <p>An implicit Surface widening preserves signedness and storage width
 or increases the width. A conversion to a containing interval
 <a href="../../proofs/lean/ViveProofs/Arithmetic/Widening.lean">preserves every legal input</a>.
@@ -433,15 +426,14 @@ a visible product in a static field loop, with an optional zero-based
 field index. Expansion produces ordinary operations in field order
 and keeps the owning procedure’s refusal edges. No runtime type
 description or dispatch table is required. <a href="../../surface/SYNTAX.md#visit-and-copy-record-fields">Field operations</a></p>
-<p>The file loader supports ordinary Core declarations, complete Surface modules and Surface bodies within a Core declaration. File imports resolve relative to the declaring file. Packages resolve logical module imports through their shared interfaces. Value-oriented Surface bodies use the Lean expression parser and elaborator. Physical frame modules and bodies name places and exits explicitly. Both routes feed located declarations to ordinary Core admission. <a href="../../surface/CORE_INTERFACE.md#boundary-and-entry-paths">Source and Core entry points</a></p>
-<p>A standalone braced import such as <code>import std.search as s;</code> selects the <a href="../../surface/spec/SPEC.html#s-module-001">installed value module</a> if the project has no replacement. Core checks its selected provider and records the provider files and import edges with the lexical sources. An optimizer snapshot replays those inputs without consulting the installed library. Provider selection does not grant native capabilities.</p>
-<pre><code class="language-vive">proc packet_word in src:bytes pos:word out?:word ok = out err =
-surface {
-  return Word(src.u32be[pos]);
-}
-end
+<p>A file can declare Core procedures and indented Surface functions. Each function lowers to a Core procedure with an entry frame and two exits. File imports resolve relative to the declaring file. A module import such as <code>import std.search as s</code> selects the <a href="../../surface/spec/SPEC.html#s-module-001">installed library</a> when the package provides no replacement. An optimizer snapshot retains the selected source files and import edges. Importing a module grants no native capability. <a href="../../surface/CORE_INTERFACE.md#boundary-and-entry-paths">Entry points</a></p>
+<!-- vive:check -->
+
+<pre><code class="language-vive">pub fn packet_word(src:bytes, pos:word):word
+  return src.u32be[@pos]
 </code></pre>
-<p>A <code>frame module</code> names the physical places and both continuation signatures in Surface source. In a mixed file, <code>surface frame {</code> introduces this body grammar inside an existing Core <code>proc</code>. The frame can declare type parameters, ownership transfers, borrows and several outputs on either exit. Its lowered slots and operations undergo the same specialization, control-flow checking and loan checks as handwritten Core. See <a href="../../surface/spec/SPEC.html#physical-frame-procedures">physical frame procedures</a> for a success/failure example.</p>
+<p>Here <code>@pos</code> counts bytes. If four bytes fit starting at that offset, the function returns their big-endian value in a fresh word slot. Otherwise it refuses with the result slot vacant. The input view stays live on both exits. <a href="../tests/integration/compatibility/1.0/packet.vive">Byte indexing</a></p>
+<p>With an indented Surface body, <code>proc</code> can list each slot and both exit masks explicitly. A shared <code>signature</code> can supply the same layout. The frame can declare type parameters, ownership transfers, borrows and several outputs on either exit. Its lowered slots and operations undergo the same specialization, control-flow checking and loan checks as handwritten Core. See <a href="../../surface/spec/SPEC.html#physical-frame-procedures">physical frame procedures</a> for a success/failure example.</p>
 <p>The <a href="../../surface/SYNTAX.md#read-both-exits-of-a-procedure">logical call</a>
 can use sibling and result types to infer a nested argument's storage.
 Each consuming input still receives a place. A computed input supplies
@@ -450,9 +442,7 @@ a fresh place, and the checked frame governs its state on either exit.</p>
 it transfers control. Moving a call from beside the arrow to an indented
 line preserves both continuations. An explicit <code>return</code> publishes the
 success results and closes the enclosing scopes. <a href="../tests/integration/source_forms/match_calls.vive">Match calls</a></p>
-<p>For an embedded Surface body, the closing brace matches the opening brace at the current lexical nesting depth. Braces and the word <code>end</code> in strings or comments do not close the body. A Surface identifier spelled <code>end</code> is an ordinary token inside the braces. The Core <code>end</code> marker follows the completed block. The loader accepts Core whitespace at the introducer and <code>#</code> comments after the closing brace or marker. <a href="../../proofs/lean/ViveProofs/CoreSyntax/Embedded/Opening.lean">Lexical boundary proof</a></p>
-<p>A multiline Surface comment can contain text at the left margin. The file loader skips the hidden rows when discovering imports, signatures, declarations and templates. It retains any live tokens following a closing comment marker and their physical positions for body checking. An active fragment expands in its original scope. Enclosing namespace and arithmetic directives come from the latest visible declarations. A lowered frame can publish a group of private helpers together with its procedure. <a href="../Vive/Source/Comments.lean">Source prepasses</a> · <a href="../tests/integration/source_forms/frame_places.py">Embedding cases</a></p>
-<p>In the example, <code>src</code> and <code>pos</code> are live at entry. The Surface body reads a big-endian 32-bit value and publishes it to the fresh <code>out</code> slot on success. The surrounding Core declaration sets the parameters, visibility, symbol and both exits. <code>return expression;</code> initializes the fresh word. <code>return;</code> takes the refusal exit with the result vacant. A <code>surface -&gt; place {</code> body targets an already live writable word. It publishes the replacement on success and preserves the original on refusal. Other scalar parameters become local copies. The implicit <code>Word</code> domain spans the unsigned 64-bit carrier.</p>
+<p>A multiline Surface comment can contain text at the left margin. The file loader skips the hidden rows when discovering imports, signatures, declarations and templates. It retains any live tokens following a closing comment marker and their physical positions for body checking. An active fragment expands in its original scope. An indented namespace inherits the enclosing place types and arithmetic. Dedenting restores the parent prefix and defaults. A lowered frame can publish a group of private helpers together with its procedure. <a href="../Vive/Source/Comments.lean">Source prepasses</a> · <a href="../tests/integration/packages/framed_files.py">Imported calls</a></p>
 <p>A value expression can call a procedure in the same file, including a later or private declaration. It evaluates word arguments into temporaries and preserves the extent of borrowed views. A refused call follows the caller's failure exit. The checker resolves the signatures used by the body. For multiple incoming views and other result layouts, consult the corresponding <a href="../../surface/spec/SPEC.html#resolved-frame-calls">Surface call form</a>.</p>
 <p>Each <code>fn</code> is local to its defining file. Use <code>pub fn</code> for a function that an
 importer can call. Logical signatures retain the input modes and ordered results for both
@@ -484,7 +474,7 @@ edge drops only the anonymous owners that are still live there.
 <p>Surface can infer a <a href="../../surface/spec/SPEC.html#s-infer-004">private value signature</a> when calls and bodies agree on exact copyable types for the result and each input passed by value. For an explicit <a href="../../surface/spec/SPEC.html#s-infer-008">resource view</a>, Surface can infer the nominal resource type independently. The helper must declare the type of each <code>edit</code> or <code>take</code> input. The lowered Core declaration must supply concrete types, modes and exits. An ordinary logical input also requires verified read-only access, including through callees and linked workers. The permission check can reject writing a value and then restoring it. Package interfaces carry the required input positions. See <a href="../../surface/spec/SPEC.html#s-module-023">composition by procedure</a> for the current rule and <a href="../../surface/tests/inference/private-call-graph/QUALIFIED.md">private call inference</a> for the earlier word-only study.</p>
 <h4 id="calls-across-package-boundaries">Calls across package boundaries</h4>
 <p>The Core package build profile admits a client against checked provider declarations. Entry and exit occupancy, returned-loan origins, required grants, method obligations and any callee facts used to admit a call are mandatory. Optional effect summaries and concrete body imports can improve generated code. An opaque compiled worker carries the same partial writes, refusal and fault behavior. New generic instances require a checked definition. <a href="../design/packages.md">Package format and build profile</a></p>
-<p>In a mixed package, <code>implements NAME in FORMALS</code> inherits the shared declaration’s types and exit frame. Core admits the instructions, checks promised word ranges and preserves checked loan origins and provider grants. Each caller uses the same logical procedure and stable worker symbol for either implementation language. A source or compiled import must supply the mandatory call contract. Optional optimization summaries grant no type, effect or worker authority. <a href="../design/packages.md#mix-surface-and-core-procedures">Mixed package guide</a></p>
+<p>A package module lists its files under <code>sources</code>. An optional <code>interface</code> declares ordinary function headers without bodies. <code>implements NAME in FORMALS</code> names all frame positions, marking each vacant place with <code>?</code>. It inherits the declaration’s types, input permissions and exits. The published header uses the declared role names for arguments and loan roots. Core admits the instructions, checks promised word ranges and preserves checked loan origins and provider grants. Each caller uses the same logical procedure and stable worker symbol for either implementation language. A source or compiled import must supply the mandatory call contract. Optional optimization summaries grant no type, effect or worker authority. <a href="../design/packages.md#mix-surface-and-core-procedures">Mixed package guide</a></p>
 <p>Package native placement can group a private worker with its callers
 when they belong to one planned object. Public/exported workers and workers
 required by other units or native objects retain linkable definitions.
@@ -1026,7 +1016,7 @@ the beginning of the trial.
 <p>On either exit, the child again owns the value the handler left in the selected slot. A refusal can therefore preserve changes made by that handler as well as earlier completed edits. The bounds check also applies to an empty child. A caller may retain a shared view of one checked child while editing the other. A read of the destination child or the whole backing excludes the edit. <a href="examples/storage-resident-edit.vive">Both exits and a child-relative bound</a> · <a href="../std/slice_edit.vive">Scoped slice operations</a> · <a href="../Vive/Core/ExclusiveSliceBounds.lean">Resident restoration proof</a></p>
 <p>For an owned <code>cell&lt;T&gt;</code>, <code>edit.call handler box 0 ...</code> edits the only resident. Any other index refuses before dispatch. The item returns to the same allocation on success or refusal. On a fault the handler settles the item and the caller releases the storage. The edit acquires no storage of its own.</p>
 <p>The same handler can edit an occupied cell of <code>slots&lt;T&gt;</code>. In <code>edit.call handler slots index state ...</code>, the index is absolute. A vacancy or an index outside the capacity refuses before the handler runs. The owner regains the selected item on either ordinary exit, with the handler's edits to the item and state intact. A fault unwinds the handler and the remaining owners. The <a href="../Vive/Core/ExclusiveSliceBounds.lean">storage proof</a> shows that taking and restoring the item preserves the live count and changes only that cell. <a href="../bench/slice-edit/exception.vive">Fault and cleanup example</a></p>
-<p><a href="../../surface/spec/SPEC.html#open-records-and-borrow-their-fields">Surface indexed edit arguments</a> build a handler that forwards the selected places to an ordinary callee. A nested path builds one editor per selected container. An outer editor lends the inner store and any separately selected fields of the same item. For windows, the handler receives the captured bounds and lends the selected parts of the item to the callee. Each container determines how the handler gets the item and when its edits become visible.</p>
+<p><a href="../../surface/spec/SPEC.html#open-records-and-borrow-their-fields">Surface indexed edit arguments</a> build a handler that forwards the selected places to an ordinary callee. A nested path builds one editor per selected container. An outer editor lends the inner store and any separately selected fields of the same item. For windows, the handler receives the captured bounds and lends the selected parts of the item to the callee. Each container determines how the handler gets the item and when its edits become visible. To distinguish a failed selection from callee refusal, Surface first checks the captured indices, occupancy and window bounds. Failure there follows the caller's handler before any named offers transfer. An explicit <code>edit.call</code> still uses its own refusal mask for both failures.</p>
 <p>For a <code>mutview&lt;T&gt;</code> element, <code>edit.call</code> checks and reads a complete snapshot before invoking the handler. An invalid index or malformed representation refuses before the callback. Either ordinary exit writes the resulting fields back to the selected element, preserving its padding. An abrupt fault skips that writeback. <a href="../tests/integration/object_views/README.md">Example</a></p>
 <p><code>edit.call</code> can edit a resident of a fixed <code>array&lt;T,N&gt;</code> or an exclusive array field when <code>T</code> supports <code>copy</code> and <code>forget</code>. An index at least <code>N</code> refuses before invoking the handler. The checked worker exchanges the updated value back into the same cell. An eligible native worker lends the cell directly.</p>
 <p>With <code>edit.call</code> the handler, container and index precede the handler’s remaining places. <code>..</code> fills one contiguous sequence of those places by parameter name. An explicit output can rename a result. In <code>edit.call replace_at holder 0 .. previous ?</code>, the handler edits cell zero, receives the caller’s <code>index</code> and <code>value</code>, and binds its <code>old</code> result to <code>previous</code>. A logical procedure can infer the fresh result type from a generic handler and the resident. <a href="../tests/integration/objects/storage.vive">Editor example</a></p>
@@ -1122,7 +1112,7 @@ In <code>locals i j:word left right:owner</code>, the first two slots hold words
 the last two hold owners. All four start vacant. A type applies back to
 the preceding untyped names on the same row. An initializer such as
 <code>table:bytes=palette</code> binds only the named slot. <a href="examples/literal-divmod.vive">Division example</a></p>
-<p>Procedure and record names use explicit <code>&lt;T,U&gt;</code> parameters; a <code>K:key</code> procedure bound permits structural key operations, while <code>T:ord</code> permits comparison through shared references. A call supplies its physical arguments. It can spell the entire type list, as in <code>call vector_push&lt;Reading&gt; vec item -&gt; yes no</code>, or omit it when the declared types of its slots determine every parameter. Inference matches corresponding type constructors. Nominal types must have the same name and argument count, and every occurrence of a parameter must agree. A vacant output of type <code>buffer&lt;word&gt;</code> can determine <code>T</code> for a formal <code>buffer&lt;T&gt;</code>. A parameter absent from all formals needs an explicit argument, as in the <a href="../bench/byte-windows/native.vive">byte-window <code>read_pair&lt;word&gt;</code> call</a>. Conflicting slot types reject the inferred call. Both forms check the type bounds, slot occupancy, visibility and aliasing.</p>
+<p>Procedure and record names use explicit <code>&lt;T,U&gt;</code> parameters; a <code>K:key</code> procedure bound permits structural key operations, <code>T:ord</code> permits comparison through shared references, and <code>T:integer</code> requires an integer type even when the procedure only forwards it. A call supplies its physical arguments. It can spell the entire type list, as in <code>call vector_push&lt;Reading&gt; vec item -&gt; yes no</code>, or omit it when the declared types of its slots determine every parameter. Inference matches corresponding type constructors. Nominal types must have the same name and argument count, and every occurrence of a parameter must agree. A vacant output of type <code>buffer&lt;word&gt;</code> can determine <code>T</code> for a formal <code>buffer&lt;T&gt;</code>. A parameter absent from all formals needs an explicit argument, as in the <a href="../bench/byte-windows/native.vive">byte-window <code>read_pair&lt;word&gt;</code> call</a>. Conflicting slot types reject the inferred call. Both forms check the type bounds, slot occupancy, visibility and aliasing.</p>
 <p>In a checked storage procedure header, <code>val name:word</code> accepts a live word. At entry, the body receives a private copy under the declared name. The body may overwrite or drop the copy. A jump back to the first source label continues with the current copy. On <code>return ok</code> and <code>return err</code>, the caller keeps the original word even when the exit list omits it. Other formals follow their declared write-back and occupancy rules on each exit.</p>
 <p>A literal or a repeated actual still requires every receiving position that uses it to satisfy scalar-input admission. Vacant inputs and foreign declarations cannot use the marker. Other admitted
 types require their existing checked copy permission; a noncopyable byte view
@@ -1435,8 +1425,7 @@ storage-signature = ( &quot;in&quot;, TYPED-SLOTS | &quot;(&quot;, GROUPED-SLOTS
 storage-header = GENERIC-NAME, [ &quot;cold&quot; ], [ &quot;deadlock_free&quot; ], storage-signature ;
 storage-proc-header = [ &quot;pub&quot;, [ &quot;policy&quot; ] ], &quot;proc&quot;, storage-header ;
 storage-proc = storage-proc-header, storage-body, &quot;end&quot;, NL ;
-storage-body = { storage-directive }, { storage-line } | storage-embedded ;
-storage-embedded = &quot;surface&quot;, ( [ &quot;-&gt;&quot;, NAME ], S0-BLOCK | &quot;frame&quot;, S0-FRAME-BLOCK ), NL ;
+storage-body = { storage-directive }, { storage-line } ;
 storage-line = [ NAME, &quot;:&quot; ], [ storage-instruction ], NL ;
 storage-instruction = instruction | storage-call | ( storage-value | storage-request ), [ edges ] ;
 storage-request = &quot;copy&quot;, place, storage-bank-operand, place, storage-bank-operand, storage-bank-operand
@@ -1478,9 +1467,9 @@ byte-field = NAME, &quot;:&quot;, byte-layout, &quot;@&quot;, WORD-LITERAL ;
 layout-entry = NAME, &quot;:&quot;, byte-layout ;
 storage-layouts = &quot;layouts&quot;, NAME, layout-entry, { layout-entry }, NL ;
 layout-use = byte-layout | NAME | NAME, &quot;:&quot;, NAME ;
-storage-map = [ &quot;private&quot; ], &quot;map&quot;, LAYOUT-NAME, [ &quot;reverse&quot; ],
+storage-map = [ &quot;pub&quot; ], &quot;map&quot;, LAYOUT-NAME, [ &quot;reverse&quot; ],
               ( layout-use, layout-use | &quot;inplace&quot;, layout-use ),
-              NAME, [ &quot;with&quot;, ( &quot;word&quot; | &quot;bytes&quot; ) ], NL ;
+              NAME, [ &quot;with&quot;, ( &quot;word&quot; | &quot;bytes&quot; ) ], [ &quot;!{spawn}&quot; | &quot;!{}&quot; ], NL ;
 place = NAME | FIELD-PATH ;
 storage-word = place | WORD-LITERAL ;
 storage-integer = storage-word | NEGATIVE-DECIMAL ;
@@ -1619,7 +1608,6 @@ storage-call = ( storage-direct | storage-child ), [ edges ]
              | storage-workers | storage-match | storage-match-call | storage-return ;
 </code></pre>
 <p><code>GENERIC-NAME</code> is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. The dotted prefix in <code>slice.Row</code> constructs <code>slice&lt;Row&gt;</code> and can also occur within a type argument. <code>WORD-LITERAL</code> follows the decimal/hexadecimal rule above. <code>TYPED-SLOTS</code> and <code>LIVE-NAMES</code> admit <code>-</code>; an exit also admits <code>=</code> followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Inline fields must have finite size. Recursion through an owned storage descriptor is admitted when the reachable generic specializations are finite. A resource is opaque. Mark it <code>mobile</code> to allow transfer and <code>pub</code> to publish its name. The defining module controls packing and unpacking. An opaque host type uses the complete header <code>opaque NAME</code>. <a href="../tests/integration/private_resource_headers/provider.vive">Resource declarations</a> · <a href="../Vive/Frontend/Nominal.lean">Nominal declaration parser</a></p>
-<p><code>S0-BLOCK</code> is a complete brace-delimited value block, read with Surface’s value lexer. <code>S0-FRAME-BLOCK</code> is a physical frame block, read with its mixed lexer. The opening brace terminates the <code>surface</code> row. The matching visible closing brace ends the payload, followed by trivia and the Core <code>end</code> row. The two block classes use <code>block</code> and <code>frame-block</code> in the paired grammar. <a href="../../surface/spec/grammar.ebnf">Surface grammar</a> · <a href="../Vive/Source/Braced.lean">Embedded source reader</a></p>
 <p>A <code>FIELD-PATH</code> is one word with at least two dot-separated Core names. A <code>FIELD-REF</code> has exactly two such names. <code>BYTE-EXTENT</code> selects a declared byte layout’s extent with <code>Name.extent</code>. For a static width, its value must be one of the listed widths. <code>NEGATIVE-DECIMAL</code> is a minus sign followed by at least one decimal digit. An integer literal must fit its operand representation. The operation productions give the lexical arguments. Slot types, layout visibility, aliasing, and continuations are checked in their enclosing procedure.</p>
 <p>A <code>provider-spec</code> occupies one physical word. <code>pure</code> has no operands. A named effect such as <code>lock.acquire@id:wait</code> has an ASCII identifier in each dot-separated label component. Its identity and optional wait flag name formal slots in the same provider. Lock and channel transitions determine their own wait behavior. For a custom effect label, <code>nowait</code> marks the provider as immediate. <a href="../Vive/Frontend/Provider.lean">Provider effect reader</a></p>
 <p>A shared reference or typed-slice result slot can append <code>@origin</code> or <code>@left|right</code> to its type. The origin names and their lifetime obligations are checked under <a href="#vc-005">VC-005</a>.</p>
@@ -1943,6 +1931,7 @@ unchanged. The library uses the ordinary checked buffer operations.</p>
 <p>Surface <a href="../../surface/spec/SPEC.html#s-task-001">S-TASK-001</a> prepares the typed arguments of a group, then calls a private dispatcher. <a href="../../surface/spec/SPEC.html#s-task-002">S-TASK-002</a> uses checked prefix splits to admit adjacent mutable byte windows before the first launch. Repeated readers of a span or typed slice receive separate loans.</p>
 <p>Each binary gate runs its child in the right arm. The left arm starts the remaining children and finally runs the optional foreground. On success the dispatcher returns the result places. On refusal it drops any completed results and distinguishes failure to start from worker refusal. A worker refusal overrides a nested launch denial. The five continuations, thread safety and custody checks apply to each gate. All started workers have joined before either parent continuation runs.</p>
 <p>The success continuation packs an empty private record for each observation. An <code>await</code> unpacks that record and exposes the already joined result places. The record permits disposal on fault, but cannot be copied or forgotten. Core requires the local to be <a href="../Vive/Core/Check/ReturnAdmission.lean">vacant at each ordinary return</a> and consistent across incoming edges. A second unpack requires a live record. The observation grants no access to an executing worker.</p>
+<p><a href="../Vive/Compiler/Correspondence/Framed/TaskDuty.lean">TaskDuty.Settled.once</a> proves that each issued record has exactly one consuming unpack on every returning Reference history of a certified parent. <a href="../design/checked-declarations.md#check-proof-coverage">Coverage</a> counts the checked bindings in <code>sourceTaskObservations</code>.</p>
 <p>The earlier finite fixtures cover <a href="../../surface/tests/concurrency/scalar-pair/QUALIFIED.json">one child</a>, <a href="../../surface/tests/concurrency/result-workers/QUALIFIED.json">typed results</a>, <a href="../../surface/tests/concurrency/joined-propagation/QUALIFIED.json">joined propagation</a>, <a href="../../surface/tests/concurrency/disjoint-byte-workers/QUALIFIED.md">two writable windows</a> and <a href="../../surface/tests/concurrency/disjoint-byte-modules/QUALIFIED.md">post-join reads</a>. The <a href="../../surface/tests/component/test_scoped_tasks.py">group tests</a> exercise multi-child dispatch separately.</p>
 <p>The common graph language implements structured binary forks with checked partitions and join. It does not expose Surface's proposed general observation collections or capture inference. The task/callback models distinguish job custody, observation and terminal results; their named APIs and policies remain separate unless connected to the common machine.</p>
 <p>A frontend must not lower a linear result into an abandonable word merely because both have a compact representation. Unsupported escape, unobserved-result recovery or task mobility needs an agreed rule before emission.</p>
@@ -2043,12 +2032,18 @@ kernel short return, durability or general native refinement.</p>
 </section><section class="chapter"><h2 id="visibility-and-named-frames">Visibility and named frames</h2>
 <p><a id="vc-012"></a></p>
 <h3 id="vc-012-public-contracts-are-closed"><span class="rule-id"><a href="#vc-012">VC-012</a> · <a href="../../surface/spec/SPEC.html#vc-012" aria-label="Surface rule VC-012">Surface rule</a></span>Public contracts are closed</h3>
-<p>An indented logical procedure introduced by <code>fn</code> or <code>pub fn</code> publishes the same Core declaration. In an ordinary braced module, <code>pub fn</code> publishes that declaration and <code>fn</code> keeps it local.</p>
+<p>A file publishes a logical procedure with <code>pub fn</code> and a physical procedure with <code>pub proc</code>. An unmarked declaration is private to its file. A declaration in a module interface is also visible to that module’s implementations.</p>
 <p>A public declaration tells a caller what to supply and which places it will recover. The defining module controls access to private fields, while the linked checker resolves the implementations used by the call. Read <a href="#package-contracts">package contracts</a> to pin a public promise and <a href="#declaration-queries">declaration queries</a> to inspect the resolved slots, origins and requirements.</p>
 <h4 id="package-contracts">Package contracts</h4>
-<p>In a mixed package, a physical file can import a local module by its short or package-qualified name. The loader resolves a declared package module before looking for a file. Among dependencies, an exact package-qualified name takes precedence over a colliding short module name. An import MUST select one provider at that priority. Within one scope, file and package imports that bind different paths to the same qualifier MUST be rejected. In a value body, a local record or view can share an import alias. Qualified calls use the import and field expressions use the local value. A public nominal in a manifest value module can use a registered module name in signatures and local annotations without importing calls. <a href="../../surface/spec/SPEC.html#s-module-023">Surface module lookup</a></p>
-<p>A package can set <code>contract = "api.json"</code> under <code>[package]</code> to pin selected public promises. A replacement MUST preserve the declared frame, exact loan origins and exit duties. It may require less of its callers or provide more guarantees. <a href="../design/packages.md#pin-a-public-promise">Package contracts</a> cover generic requirements, permitted effects and the authority needed from providers. The editor enforces the same commitments on proposed edits.</p>
-<p>Self-contained numeric package bodies are checked with a rigid numeric binder at definition and reload. <code>numeric</code> records the signedness, bounds and fixed-width requirements for specialization. A new body may weaken those requirements. Closed instances still check the nominal type, carrier, interval and Core graph. <a href="../../surface/design/package-numeric-schemes.md">Numeric domain requirements</a></p>
+<p>Name a local manifest module directly. Name a dependency by its manifest
+key and append the module name for a named unit. An import can select
+only public members of that provider. Two imports that bind different
+providers to the same qualifier in one file MUST be rejected. Re-exported
+types preserve the defining provider’s public inherent methods. A packed
+template MUST retain the bindings of its defining file, including private
+nested templates. These bindings grant no additional names to the caller.
+<a href="../../surface/spec/SPEC.html#s-module-023">Surface module lookup</a></p>
+<p>A package can set <code>contract = "api.json"</code> under <code>[package]</code> to pin selected public promises. A replacement MUST preserve public labels and defaults, the declared frame, exact loan origins and exit duties. It may require less of its callers or provide more guarantees. <a href="../design/packages.md#pin-a-public-promise">Package contracts</a> cover generic requirements, permitted effects and the authority needed from providers. The editor enforces the same commitments on proposed edits.</p>
 <p>Linking checks the complete union of record declarations in their published order before installing worker bodies. The declarations must form valid layouts in that union. In particular, inline fields must be acyclic across the selected package editions. <a href="../../proofs/lean/ViveProofs/Packages/NativeLayout/Validated.lean">Final record catalogue</a></p>
 <p>A worker may publish that an index fits a particular view and width on success or refusal. Its caller can reuse the fact only on the matching edge while the index and extent remain valid. The <a href="../design/loop-optimizer.md#when-a-check-can-disappear">optimizer</a> checks proposed removals against the transformed access. A missing optional summary or invalid proof leaves the ordinary check available. Such summaries give no typing authority.</p>
 <p>An expression reads scalar operands in source order. Surface can infer a specialized input slot's type from a later expression. A numeric literal, a <code>.(...)</code> constructor or an array of such literals uses that slot's type. When a <code>u16</code> result and a literal add with <code>+%</code> in that domain, an inferred local receives the <code>u16</code> sum. A declared <code>word</code> local receives the widened sum. A later edit or move cannot change an earlier operand, including a call argument or a store index. A call can omit ordinary refusal only if every possible implementation permits it. A replaceable default alone cannot justify the omission.</p>
@@ -2413,8 +2408,10 @@ The <a href="../../docs/spec/CPU.md">CPU profiles</a> define target support.</p>
 <h4 id="native-c-wrapper">Native C wrapper</h4>
 <p><code>nativeC export FILE PROCEDURE C_SYMBOL</code> emits a C wrapper for the selected
 public procedure. The ordinary status interface passes live arguments in
-formal order, followed by a writable pointer for each initially vacant
-result. Each result must be live on success. The generated declaration gives
+formal order, followed by a writable pointer per success result. For a
+logical declaration, pointers follow <code>-&gt;</code> order, including any returned
+take that arrived by value. For a physical frame, select initially vacant
+slots live on success in formal order. The generated declaration gives
 the precise type of each parameter. Inputs include words, booleans, fixed
 scalars, inline arrays and public C products, as well as borrowed host
 records, counted slices, strings, word spans and byte views. A word span
@@ -2425,8 +2422,8 @@ typed backing for all nested descriptors throughout the call.
 <a href="../Vive/Core/HostEntry.lean">Entry admission</a> · <a href="../Vive/Core/Native/HostABI.lean">Wrapper generation</a> · <a href="../tests/integration/checked_optimizer/hosts.vive">Mixed host and storage example</a></p>
 <p>The wrapper symbol MUST be an ASCII C identifier beginning with <code>vive_</code>.
 Choose this name independently of the Core procedure name. The frame
-runtime uses <code>vv_rt_</code> for its functions and globals. Linking a frame
-worker cannot reserve a public wrapper name such as <code>vive_init</code>.
+runtime and private disposal entries use <code>vv_rt_</code>. Adding a frame or
+a disposer cannot reserve a public wrapper name such as <code>vive_init</code>.
 Raw C providers must avoid <code>vv_rt_</code> and <code>main</code>.</p>
 <p>For a public <code>repr C</code> product or a fixed array with a C object representation,
 the parameter mode determines how the caller supplies the object. The status
@@ -2497,7 +2494,7 @@ a flattened product or a rename and when loading a package archive. <a href="../
 <tr>
 <td>Worker returns <code>ok</code></td>
 <td><code>true</code></td>
-<td>Written in formal order</td>
+<td>Written in success result order</td>
 <td>All completed writes are visible</td>
 </tr>
 <tr>
@@ -2526,10 +2523,8 @@ have an empty list, so inspect the status. <code>RunReport.word</code> returns
 <code>some w</code> for exactly one reported word and <code>none</code> for an empty list or
 multiple results. Before execution, <code>runWords</code> requires a declaration
 with word formals and exactly one initially vacant result that is live on
-success. The positional CLI accepts integer, Boolean and floating results in
-declaration order. Every vacant formal must be live on success.
-On refusal the CLI publishes no results, even if a vacant formal
-is live on both exits.
+success. The positional CLI accepts integer, Boolean and floating payloads
+and follows the declared result order on either exit.
 <a href="../Vive/Core/Reference/Host.lean">Reference host API</a> · <a href="../Vive/Compiler/HostCall/Command.lean">Positional CLI</a></p>
 <h5 id="borrowed-memory">Borrowed memory</h5>
 <p>The caller supplies initialized, suitably aligned storage for the duration
@@ -2552,19 +2547,28 @@ suitable storage remain the caller's responsibility.
 <a href="../bench/read-span/README.md#public-word-span-entries">Word-span host fixture</a></p>
 <h5 id="returning-a-c-struct">Returning a C struct</h5>
 <p>Select <code>--value-root SYMBOL</code> in the current source group to return
-<code>struct SYMBOL_result</code> by value. The first member is <code>bool ok</code>. The remaining
-members correspond to initially vacant formals in declaration order. A word
+<code>struct SYMBOL_result</code> by value. The first member is <code>bool ok</code>. An entry
+with a refusal payload also has <code>bool refused</code>. Next come success results
+in order, then refusal results that do not reuse those slots. A word
 or boolean result uses <code>uint64_t</code>. Other admitted value types use their
 generated C representations. The member name is <code>out_NAME</code> for a source name
-matching <code>[A-Za-z_][A-Za-z0-9_]*</code>, or <code>outN</code> using its zero-based result
-index. A root with zero results has only the status field.</p>
-<p>Success sets <code>ok</code> and fills the result fields. Refusal or fault returns a
-zero-initialized struct. Edited objects and mutable views follow the publication table above.
+matching <code>[A-Za-z_][A-Za-z0-9_]*</code>, or <code>outN</code> using the zero-based position
+of its first occurrence in the success list followed by the refusal list.
+Both exits use the same member for a shared slot.</p>
+<p>Success sets <code>ok</code>. Ordinary refusal with a payload sets <code>refused</code>.
+Each publishes the fields live on that exit and zeros the rest. A fault,
+entry failure or refusal without a payload returns a zero-initialized struct.
+Edited inputs and mutable views follow the publication table above.
 The struct can contain admitted value types. Borrowed references and owning
 handles require their own interfaces. <code>export-many</code> writes a matching header
 and removes its generated value header when the symbol returns to pointer
 mode. <code>export-local</code> embeds the type in its generated unit.
 <a href="../bench/host-results/README.md">Host result fixture</a> · <a href="../Vive/Core/Native/Object.lean">Object declarations</a></p>
+<p>Given a worker status and slots matching a checked Reference outcome,
+<a href="../../proofs/lean/ViveProofs/ABI/Publication.lean"><code>ABI.callable_exit</code></a>
+establishes which live slots the issued wrapper plan reads. A fault reads
+none. The C compiler, worker correspondence and caller storage have separate
+obligations.</p>
 <p>With <code>nativeC export-many --rust-bindings</code>, each value root also emits
 <code>SYMBOL.rs</code>. Its <code>call</code> returns a <code>#[repr(C)] Output</code> with the same status
 and payload fields as the C result. The <a href="#native-c-wrapper">parameter modes</a>
@@ -2877,7 +2881,7 @@ to the caller's standard library. These choices concern physical transport insid
 the host binding. The checked operations and exit payloads retain their meanings.</p>
 <p>Generated Rust bindings reserve the associated name <code>INLINE_TEXT</code>. A canonical host record with that name therefore uses <code>ViveEsc_73_78_76_73_78_69_95_84_69_88_84</code> as its associated type, including exports without string comparisons. Its Core name and ordinary lowercase field-accessor names remain unchanged. Regenerate and update a Rust host implementation that used the former associated-type spelling. <a href="../tests/integration/host_text/README.md">Independent policy and naming checks</a> Both Rust text settings use the same native comparison, selected by the observed byte length.</p>
 <h4 id="calling-a-c-provider">Calling a C provider</h4>
-<p>Bind a physical frame with <code>extern c proc name = symbol in ... ok ... err ...</code>. Use <code>extern c fn name(inputs) -&gt; result:word = symbol</code> for a logical signature. Both forms are private by default. Prefix either with <code>pub</code> to export the binding. Every provider must return without unwinding. The host must grant the module that declares each reachable provider. The ordinary leaf must be nongeneric, with no body, locals, labels, tabulation or byte-map declaration. Its formals may be words or whole owned <code>buffer&lt;word&gt;</code> values. The C function returns a <code>bool</code> selecting the declared exit and receives arguments in declaration order. A live word is passed by value. A vacant word uses a call-local <code>uint64_t *</code> output. The provider initializes every output made live on its selected exit and must not retain the address of a staged output. In pointer mode, the public C export continues to publish its own result pointers only on success.</p>
+<p>Bind a physical frame with <code>extern c proc name = symbol in ... ok ... err ...</code>. Use <code>extern c fn name(inputs) -&gt; result:word = symbol</code> for a logical signature. In the logical header, the final <code>=</code> binds the native symbol. Earlier <code>=</code> markers assign parameter defaults. Both forms are private by default. Prefix either with <code>pub</code> to export the binding. Every provider must return without unwinding. The host must grant the module that declares each reachable provider. The ordinary leaf must be nongeneric, with no body, locals, labels, tabulation or byte-map declaration. Its formals may be words or whole owned <code>buffer&lt;word&gt;</code> values. The C function returns a <code>bool</code> selecting the declared exit and receives arguments in declaration order. A live word is passed by value. A vacant word uses a call-local <code>uint64_t *</code> output. The provider initializes every output made live on its selected exit and must not retain the address of a staged output. In pointer mode, the public C export continues to publish its own result pointers only on success.</p>
 <p>For public word functions with multiple fresh results, <code>renderedExport</code> checks the complete C wrapper and all of its reached workers against the selected Core graph. It covers ordered stores to disjoint writable destinations, range checks before the call, and preservation of caller storage on refusal. The same proof reader accepts the struct-return form under <code>--value-root SYMBOL</code>. <code>renderedValue</code> adds the preflight of a retained nominal signature, including rejection of malformed encodings. A paired multiplication implements the high and low words of a full product in one C block. With this mode a budget of <em>n</em> worker blocks agrees with between <em>n</em> and <em>2n</em> instructions of the typed worker. The optimizer link compares finite outcomes of that worker and the original graph. <a href="../Vive/Compiler/ValueABI/Rendered/Artifact.lean">Export reader</a> · <a href="../Vive/Compiler/Coverage/Tuple.lean">Tuple report</a> · <a href="../../proofs/lean/ViveProofs/ABI/Tuple/Call.lean">Worker and public stores</a> · <a href="../../proofs/lean/ViveProofs/ABI/Tuple/Lexical.lean">Lexical correspondence</a></p>
 <p><strong>Foreign inputs.</strong> A granted C provider can receive fixed scalars, inline arrays and public C products by value. Fresh outputs use staging pointers. Each exit publishes only its declared live values. A <code>noescape</code> provider can borrow initialized <code>ref&lt;T&gt;</code> and <code>slice&lt;T&gt;</code> inputs with C object representations as a const pointer or pointer and element count. An <code>edit rows:mutview&lt;T&gt;</code> input lends a writable element pointer and a <code>size_t</code> element count. An empty view passes a null pointer. Each scalar field of the C element type must admit every bit pattern. The provider may change only member bytes in the granted range, preserving padding and the descriptor on either exit. Byte descriptors retain their pointer and byte count. The provider must respect the layout, refinements, writable extent, lifetime and non-unwinding contract. Concurrent calls additionally require <code>threadsafe</code>. A borrowed input remains live on both exits. <a href="../tests/integration/object_providers/README.md">Object providers</a></p>
 <p>Certified Vive scalar forwarding and direct foreign retained-word admission preserve exported formal order, word/view transport, result publication and physical alias rules. A direct trusted C leaf accepts word literals or repeated live words only under the both-exit retention rule in VC-007. Neither admission establishes foreign purity or grants provider authority. The separate host value profiles retain their own requirements.</p>
@@ -3917,7 +3921,8 @@ valid. Its failure must lead back to the corresponding checked execution.</p>
 <p>A quoted byte sequence (<code>QUOTED-BYTES</code>) in a <code>u8</code> table contributes one entry per decoded byte, with no trailing terminator. It uses the UTF-8 and escape rules for <a href="#quoted-byte-arguments">quoted byte arguments</a>. Numeric entries and strings can appear together. For example, <code>0 "é"</code> contributes <code>0 195 169</code>. The 65,536-entry limit applies after decoding.</p>
 <p>A table row also accepts the single token <code>be"..."</code> (<code>BE-QUOTED-BYTES</code>). Core decodes its contents as a <a href="#quoted-byte-arguments"><code>b"..."</code> byte literal</a>. The decoded bytes MUST fill the declared width exactly. The first byte occupies the most significant eight bits, independent of the target's byte order. For example, <code>be"(c) "</code> in a <code>u32</code> table denotes <code>0x28632920</code>. The trailing space supplies the low byte. This spelling is local to table rows. <a href="../bench/tabulate/literals.py">Checked table examples</a></p>
 <p>The optional header clause <code>offsets index index-width</code> declares a second table with the same visibility. Its first value is zero. Each subsequent entry is the number of elements through the end of the corresponding data row. A quoted byte sequence in a u8 table contributes its decoded length. An empty string can delimit an empty fragment. Blank and comment-only lines contribute no row. Both tables obey ordinary entry-count and width checks. For example, rows <code>"é"</code> and <code>7 8</code> produce endpoints <code>0 2 4</code>.</p>
-<p>The declaration defines a nongeneric, in-place word procedure. <code>call name index else outside</code> replaces an in-range index with its table value. An out-of-range lookup takes the refusal edge and preserves the index. A live read loan prevents overwriting the index. A public table can be called across imports, and <code>private</code> limits it to its declaring module. Native code emits a read-only array and a bounds check. The checker records the lookup internally as <code>table.lookup</code>.</p>
+<p>The declaration defines a nongeneric, in-place word procedure. <code>call name index else outside</code> replaces an in-range index with its table value. An out-of-range lookup takes the refusal edge and preserves the index. A live read loan prevents overwriting the index. An unmarked table is local to its declaring module. Native code emits a read-only array and a bounds check. The checker records the lookup internally as <code>table.lookup</code>.</p>
+<p>A Surface row traversal calls the offsets worker for both endpoints before calling the payload worker. The payload indices are absolute. For the second row above they are 2 and 3, while the loop body sees indices 0 and 1 and values 7 and 8.</p>
 <h4 id="computed-tables">Computed tables</h4>
 <p>A procedure can request precomputed results with
 <code>tabulate width count</code> before its first instruction or label. The width is one of
@@ -3963,18 +3968,23 @@ misses, including negative signed inputs, still run the checked body.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>[private] map name [reverse] input-layout output-layout mapper</code></td>
+<td><code>[pub] map name [reverse] input-layout output-layout mapper</code></td>
 <td>Read-only <code>src:bytes</code>, writable <code>dst:mutbytes</code>, vacant word result</td>
 <td>Destination advances from the start. With <code>reverse</code>, source starts at the last element.</td>
 </tr>
 <tr>
-<td><code>[private] map name inplace layout mapper</code></td>
+<td><code>[pub] map name inplace layout mapper</code></td>
 <td>Exclusive <code>plane:mutbytes</code>, vacant word result</td>
 <td>Each element replaces its own input in forward order.</td>
 </tr>
 </tbody>
 </table></div>
-<p>Both forms declare a nongeneric procedure. Add <code>with word</code> or <code>with bytes</code>
+<p>Both forms declare a private nongeneric procedure. Use <code>pub map</code> to export it.
+The generated loop calls the mapper and follows the same spawn rules as a
+written procedure. A public map whose mapper requires authority must end in
+<code>!{spawn}</code>, after any context option. A private map infers the requirement
+unless the declaration ends in <code>!{}</code> or <code>!{spawn}</code>.</p>
+<p>Add <code>with word</code> or <code>with bytes</code>
 after the mapper name to place a live context argument immediately before
 the result. The mapper must be nongeneric and retain the element word and
 any context on both ordinary exits. It can allocate, refuse or fault.</p>
@@ -4190,10 +4200,12 @@ loan checking. <a href="../../surface/README.md">Signature query</a></p>
 on success. Boolean <code>false</code> publishes 0 and <code>true</code> publishes 1.
 An <code>f32</code> or <code>f64</code> publishes its complete IEEE encoding as an unsigned
 integer, including the sign of zero and any NaN payload.
-With zero or several results, <code>result</code> is an array in declaration order.
-Ordinary refusal returns <code>{"status":"err","result":null}</code>.
-On either exit <code>mutableBytes</code> contains one byte array per editable
-input, in argument order. The field is absent without such inputs.
+With zero or several results, <code>result</code> is an array in success result order.
+Ordinary refusal sets <code>status</code> to <code>err</code> and <code>result</code> to null. A nonempty
+refusal payload adds <code>error</code>, a single value or an ordered array.
+On either exit <code>edits</code> maps editable scalar names to their final values.
+<code>mutableBytes</code> lists editable byte arrays in argument order. Each field is
+absent without corresponding inputs.
 <a href="../bench/host-results/README.md#compare-success-refusal-and-fault">CLI and host examples</a></p>
 <p>Read the JSON status to distinguish success from refusal. The service entry reports row states
 and any resource observations instead. These are CLI reports. For
@@ -4516,7 +4528,7 @@ Executable fixtures exercise the named cases at the tested revision.</p>
 </tr>
 <tr>
 <td><a href="../tests/integration/compatibility/1.0/check.py">source-1.0</a></td>
-<td><a href="#vc-002">VC-002</a>, <a href="#vc-003">VC-003</a>, <a href="#vc-004">VC-004</a>, <a href="#vc-005">VC-005</a>, <a href="#vc-020">VC-020</a></td>
+<td><a href="#vc-002">VC-002</a>, <a href="#vc-003">VC-003</a>, <a href="#vc-004">VC-004</a>, <a href="#vc-005">VC-005</a>, <a href="#vc-012">VC-012</a>, <a href="#vc-020">VC-020</a></td>
 </tr>
 </tbody>
 </table></div>

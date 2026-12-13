@@ -2,6 +2,7 @@
 import ViveProofs.CoreSyntax.Ebnf.Ordinary.Typed
 import ViveProofs.CoreSyntax.Ebnf.ProcedureLine
 import ViveProofs.CoreSyntax.Ebnf.Frame
+import ViveProofs.CoreSyntax.Ebnf.Framed
 import ViveProofs.CoreSyntax.Body.Label
 
 /-! A physical source procedure whose clauses and instructions
@@ -62,9 +63,11 @@ theorem Syntax.clauses (s : Syntax g) (header : (c : Segments).Forms sig) (allow
   have a := s.entry items allowed.1
   have b := s.outputs yes allowed.2.1
   have d := s.outputs no allowed.2.2
+  have end_ := (Written.authority (Header.authority? c.no)).seq tail_
   unfold args Segments.words
+  rw [←Header.suffix c.no]
   simp only [List.append_assoc,List.cons_append]
-  exact a.seq ((Written.lit "ok").seq (b.seq ((Written.lit "err").seq (d.seq tail_))))
+  exact a.seq ((Written.lit "ok").seq (b.seq ((Written.lit "err").seq (d.seq end_))))
 
 theorem Syntax.derives (s : Syntax g) (p : ProcedureLine) (valid : Name p.name) (spec : p.args.Forms sig)
     (ok : Admissible sig) (lines : ∀ ws ∈ rows, BodyRow g ws) :

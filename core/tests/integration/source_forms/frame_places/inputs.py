@@ -6,13 +6,12 @@ from caller import BIN, check_framed, run, run_cases
 
 def named_exits(work):
     path = work / 'named.vive'
-    path.write_text("""places: word
-arithmetic wrapping
-private fn read(x, scale=2, bias:u8=1) -> value ! code
-  if !x fail 9
+    path.write_text("""arithmetic wrapping
+fn read(x:word, scale:word=2, bias:u8=1) -> value:word ! code:word
+  if x == 0 fail 9
   return x * scale + word(bias)
-fn named seed -> out
-  scale = 3
+pub fn named(seed:word) -> out:word
+  scale := 3
   if !try invoke read(seed, value: first, code: reason)
     return reason
   invoke read(first, .., value: result, code: reason)?
@@ -24,12 +23,12 @@ pub fn status(x:word) -> value:word
     return value
   return value +% 1
 
-struct Meter value:word
-private fn Meter_read(edit meter:Meter, n, step=2) -> value ! code
+record Meter value:word derive copy forget
+fn Meter_read(edit meter:Meter, n:word, step:word=2) -> value:word ! code:word
   meter.value += n
-  if !n fail 9
+  if n == 0 fail 9
   return meter.value * step
-fn measured n -> out
+pub fn measured(n:word) -> out:word
   meter := Meter(10)
   if !try invoke Meter_read(meter, n, value: first, code: reason)
     return reason
@@ -48,21 +47,20 @@ fn measured n -> out
 
 def qualified_inputs(work):
     path = work / 'groups.vive'
-    source = """places: word
-arithmetic wrapping
-signature Point x view
-private fn score ..left:Point ..right:Point -> total ! code
-  if !left.x fail 9
+    source = """arithmetic wrapping
+signature Point(x view:word)
+fn score(..left:Point, ..right:Point) -> total:word ! code:word
+  if left.x == 0 fail 9
   return 1000 * left.x + 100 * left.view + 10 * right.x + right.view
-private fn adjusted ..left:Point ..right:Point =>
+fn adjusted(..left:Point, ..right:Point):word
   if left.x == 2 return score(..left, ..right, right.x: 7)?
   return score(.., right.x: 3)?
-private fn handled ..a:Point ..b:Point =>
+fn handled(..a:Point, ..b:Point):word
   if try invoke score(..a ..b right.x: 7 total: n code: why)
     return n
   return why
-fn routed seed => handled(seed, 2, 3, 4)?
-fn labels seed -> out
+pub fn routed(seed:word):word => handled(seed, 2, 3, 4)?
+pub fn labels(seed:word) -> out:word
   if !try invoke score(seed, left.view: 2, right.x: 3, right.view: 4, total: n, code: reason)
     return reason
   return n + adjusted(left.x: seed left.view: 2 right.x: 9 right.view: 4)?
@@ -114,13 +112,11 @@ pub fn initialize(seed:word):word
 
 def typed_inputs(work):
     path = work / 'literals.vive'
-    source = """places: word
-arithmetic wrapping
-type Tag = u8
-private fn decode(x, tag:Tag, unit:f32, ready:bool) -> value
-  guard x, ready, unit.bits == 0x40200000
-  return x + word(tag)
-fn literal seed -> out
+    source = """type Tag = u8
+fn decode(x:word, tag:Tag, unit:f32, ready:bool) -> value:word
+  guard x != 0, ready, unit.bits == 0x40200000
+  return x +% word(tag)
+pub fn literal(seed:word) -> out:word
   if try invoke decode(seed, 0xff, 2.5, true, result)
     return result
   return 9
@@ -136,9 +132,9 @@ fn literal seed -> out
 def shared_inputs(work):
     path = work / 'shared.vive'
     source = """signature edit: item:word
-private fn add(view item, view:word) -> total:word
+fn add(view item, view:word) -> total:word
   return item +% view
-fn shared(seed:word) -> result:word = add(seed, 2)?
+pub fn shared(seed:word) -> result:word => add(seed, 2)?
 """
     path.write_text(source)
     run_cases(path, shared=[(41, 43)])
@@ -153,9 +149,9 @@ def grouped_cut(work):
     source = """frame State data:word held:word
   expose data
 end
-fn adjust(%State)
+proc adjust(%State)
   data +%= held
-fn via(%State)
+proc via(%State)
   invoke adjust(..)?
 pub fn placed(seed:word):word
   held := seed
@@ -170,6 +166,26 @@ pub fn placed(seed:word):word
         path.write_text(source.replace('invoke adjust(..)', call))
         rejected = subprocess.run([BIN / 'vive', 'check', path], capture_output=True)
         assert rejected.returncode == 1 and b"'adjust' expects 2 arguments" in rejected.stderr, rejected.stderr
+
+
+def worker_cut(work):
+    path = work / 'worker.vive'
+    source = """fn idle()
+  return
+fn check(n:word)
+  guard n > 3
+pub fn run(n:word):word !{spawn}
+  invoke parallel check(..) | idle() else refused
+  return n
+  refused:
+  return 0
+"""
+    path.write_text(source)
+    run_cases(path, run=[(6, 6), (2, 0)])
+    check_framed(path, 'run')
+    path.write_text(source.replace('check(..)', 'check()'))
+    rejected = subprocess.run([BIN / 'vive', 'check', path], capture_output=True)
+    assert rejected.returncode == 1 and b"'check' expects 1" in rejected.stderr, rejected.stderr
 
 
 def scoped_modes(work):
@@ -196,5 +212,24 @@ pub fn shadowed(edit:word):word
     check_framed(source, 'shadowed')
 
 
+def boolean_names(work):
+    path = work / 'names.vive'
+    source = """fn marked(`true`:word, on:bool):word
+  if on return `true`
+  return 4
+pub fn choices(`true`:word):word
+  `false` := marked(true: `true`, on: true)?
+  invoke marked(`false`, false, tail)?
+  `false` +%= tail
+  return `false`
+"""
+    path.write_text(source)
+    run_cases(path, choices=[(0, 4), (9, 13)])
+    for role in ('true', 'false'):
+        path.write_text(source.replace(f'`{role}`', role, 1))
+        error = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
+        assert error.returncode == 1 and b'Boolean literal' in error.stderr, error.stderr
+
+
 if __name__ == '__main__':
-    run(named_exits, qualified_inputs, projected_inputs, typed_inputs, shared_inputs, grouped_cut, scoped_modes)
+    run(named_exits, qualified_inputs, projected_inputs, typed_inputs, shared_inputs, grouped_cut, worker_cut, scoped_modes, boolean_names)

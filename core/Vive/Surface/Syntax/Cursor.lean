@@ -33,11 +33,17 @@ def Cursor.placeExpr (c : Cursor) (t : Token) : Expr :=
 def Cursor.hasPlace (c : Cursor) (name : String) :=
   c.placeNames.contains name
 
+@[inline] def booleanWord (word : String) := word == "true" || word == "false"
+
+/-- Resolve a backtick spelling only after recognizing the token's role.
+    A quoted keyword can then denote a place without shadowing the keyword. -/
+@[inline] def Token.unquoted (t : Token) : Token :=
+  if t.text.front == '`' then {t with text := (t.text.drop 1).dropRight 1} else t
+
 /-- Field labels and vacant arguments can be place names before any
-    local of that name exists. Expression heads still use `hasPlace`
-    to distinguish bound names from operators and literals. -/
+    local of that name exists. -/
 @[inline] def Cursor.acceptsName (c : Cursor) (name : String) :=
-  (if c.logicalFrame then Identifier.valid name else validName name) || c.hasPlace name
+  (if c.logicalFrame then Identifier.valid name || name.front == '`' else validName name) || c.hasPlace name
 
 /-- A place shadows a type in a dotted expression. -/
 @[inline] def Cursor.endpoint? (c : Cursor) (root field : String) (typeName : Unit → String) : Option ScalarEndpoint :=
@@ -162,17 +168,14 @@ abbrev Cursor.shadows (c : Cursor) (name : String) := c.hasPlace name || c.field
 
 @[inline] def transferWord (name : String) := name == "edit" || name == "move"
 
-@[inline] def accessPrefix (word next : String) :=
-  (word == "&" && next != "(") || (transferWord word && Frame.placeName next)
+/-- A mode before a place, quoted operand or private name is a prefix.
+    A comma, selector or closing delimiter leaves the name bare. -/
+@[inline] def transferOperand (word : String) :=
+  let c := word.front
+  c.isAlpha || c == '_' || c == '"' || c == '`' || c == '#'
 
-/-- An inserted separator can join a mode to a place. A written comma
-    always starts a new operand. Neither decision needs name lookup. -/
-def Cursor.separatedMode (c : Cursor) (i : Nat) :=
-  let mode := (c.tokens[i]?).getD c.tokens.back!
-  transferWord mode.text &&
-    let gap := (c.tokens[i+1]?).getD c.tokens.back!
-    gap.text == "," && c.tokens[i+2]?.any fun owner =>
-      gap.insertedBefore owner && c.logicalFrame && Frame.placeName owner.text
+@[inline] def accessPrefix (word next : String) :=
+  (word == "&" && next != "(") || (transferWord word && transferOperand next)
 
 def Cursor.openedMember? (c : Cursor) (name : String) : Except String (Option Nat) :=
   if c.shadows name then .ok none
@@ -292,6 +295,7 @@ def Parser.applicationName (root : Token) : Parse Token := do
   let c ← get
   let next := (← peek).text
   if !c.logicalFrame then return root
+  let root := root.unquoted
   if next != "<" then return if next == "(" then root.callee else root
   let some pos := Parser.angleEnd c.tokens (c.pos+1) 1 | return root
   let args := (c.tokens.extract c.pos pos).toList

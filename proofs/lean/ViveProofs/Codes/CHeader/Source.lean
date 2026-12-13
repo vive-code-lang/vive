@@ -24,7 +24,7 @@ def scope (files : Files) (path : String) : Except String Codes := do
   let prepared ← if files.frameImports.contains path then pure files else files.bindFrameImports
   let imports := prepared.frameImports.getD path {}
   let own := prepared.preparedFrames.getD path {}
-  return (Vive.Source.bodyContext (some path) imports own false).codes
+  return (Vive.Source.bodyContext (some path) imports own).codes
 
 def declaration (path text : String) (kept : Declaration) :=
   Lookup.document path text (kept.header.number-1)

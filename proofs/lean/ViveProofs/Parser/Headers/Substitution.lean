@@ -13,7 +13,7 @@ open Direct (word word_test)
 open Declarations (except_bind_ok)
 
 theorem namedBody_at : (namedBody ts)[j]? = ts[j]?.map
-    (fun t => if j = 0 ∧ t.text = "=>" then { t with text := "=" } else t) := by
+    (fun t => if j = 0 ∧ t.text = "=>" then { t with text := "<body>" } else t) := by
   by_cases first : j = 0
   · subst j; simp [namedBody,Array.getElem?_modify]
   · simp [namedBody,Array.getElem?_modify,first,Ne.symm first]
