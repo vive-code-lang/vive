@@ -8,7 +8,7 @@ import ViveProofs.Text.Join
 namespace ViveProofs.CoreSyntax.Composition
 
 def pipe (s : String) := s.toSubstring.trimLeft.front == '|'
-def payload (s : String) := ((s.toSubstring.trimLeft.drop 1).trimLeft).toString
+def payload (s : String) := Vive.Source.AssemblyText.text (s.toSubstring.trimLeft.drop 1)
 
 def words (asm : Bool) (s : String) :=
   if asm && pipe s then ["|",payload s] else Vive.Source.tokens s

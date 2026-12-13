@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.HeaderKinds
 import Vive.Source.LineLexer
-import Vive.Source.Rows
+import Vive.Source.AssemblyText
 import Vive.Source.Procedure
 import Vive.Source.TableOffsets
 import Vive.SourceSlots
@@ -67,7 +67,7 @@ def State.add (s : State) (types : Surface.Frame.TypeNames) (line : Line) : Exce
 def instruction (current : Option Declaration) (file : Option String) (row : Rows.Row) : Line :=
   let slice := row.slice
   let words := if current.any (fun d => d.words.head? == some "asm") && slice.trimLeft.front == '|' then
-    ["|", ((slice.trimLeft.drop 1).trimLeft).toString]
+    ["|", AssemblyText.text (slice.trimLeft.drop 1)]
   else if current.isNone then visibleHeader (lineTokens slice)
   else lineTokens slice
   {number := row.number, content := .text words, file}

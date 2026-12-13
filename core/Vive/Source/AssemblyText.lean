@@ -34,9 +34,14 @@ private def quote (braces : Bool) : List Char → List Char
   | c :: tail =>
     if braces && (c == '{' || c == '}') then '%' :: c :: quote braces tail else c :: quote braces tail
 
+/-- The CR in a CRLF line ending is outside the instruction template. -/
+def text (row : Substring) : String :=
+  let s := row.trimLeft
+  (if (s.takeRight 1).front == '\r' then s.dropRight 1 else s).toString
+
 def payload (roles : Roles) (braces : Bool) (row : Substring) :=
   let s := row.trimLeft
-  if s.front == '|' then (s.drop 1).trimLeft.toString else String.mk (quote braces (rename roles s.toString.toList))
+  if s.front == '|' then text (s.drop 1) else String.mk (quote braces (rename roles (text s).toList))
 
 def member (roles : Roles) (braces : Bool) (file : Option String) (row : Rows.Row) : Option Line :=
   if blank row.slice then none else

@@ -6,6 +6,7 @@ import ViveProofs.Text.Cursor
     Relate the UTF-8 writer to the escape sequence for each scalar
     and read the complete literal to recover the original path. -/
 namespace ViveProofs.Diagnostics.Debug
+open Vive.C (quoted)
 open Vive.Core.Native ViveProofs.Text
 
 def escape (c : Char) : List Char :=
@@ -17,21 +18,21 @@ def escape (c : Char) : List Char :=
   else [c]
 
 private theorem escaped (s : String) (c : Char) :
-    (quotePath.append s c).data = s.data ++ escape c := by
-  unfold quotePath.append
+    (quoted.append s c).data = s.data ++ escape c := by
+  unfold quoted.append
   split <;> simp_all [escape,String.push,String.data_append]
 
 private theorem folded (xs : List Char) (s : String) :
-    (xs.foldl quotePath.append s).data = s.data ++ xs.flatMap escape := by
+    (xs.foldl quoted.append s).data = s.data ++ xs.flatMap escape := by
   induction xs generalizing s with
   | nil => simp
   | cons c cs ih => simp [ih,escaped,List.append_assoc]
 
 theorem quote (path : String) :
-    (quotePath path).data = '"' :: path.data.flatMap escape ++ ['"'] := by
-  have fold : path.foldl quotePath.append "\"" = path.data.foldl quotePath.append "\"" :=
+    (quoted path).data = '"' :: path.data.flatMap escape ++ ['"'] := by
+  have fold : path.foldl quoted.append "\"" = path.data.foldl quoted.append "\"" :=
     Suffix.foldl (i := 0) (Suffix.start path) _ _
-  simp only [quotePath,fold,String.push,folded]
+  simp only [quoted,fold,String.push,folded]
   rfl
 
 def unescape : Char → Option Char
@@ -66,7 +67,7 @@ private theorem pathTail (xs : List Char) : takePath (xs.flatMap escape ++ ['"']
 
 /-- Quotes, backslashes, question marks and physical line separators
     round-trip, with all other Unicode scalars copied verbatim. -/
-theorem readPath_quote (path : String) : readPath (quotePath path).data = some path := by
+theorem readPath_quote (path : String) : readPath (quoted path).data = some path := by
   rw [quote]
   simp [readPath,pathTail]
 

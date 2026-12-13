@@ -5,6 +5,7 @@ import ViveProofs.Diagnostics.Debug.Quoting
 /-! VC-018. Independently read a #line directive and prove that the
     actual native emitter produces the expected local file and row. -/
 namespace ViveProofs.Diagnostics.Debug
+open Vive.C (quoted)
 open Vive.Core Native
 
 def readDirective (text : String) : Option (String × Nat) := do
@@ -27,8 +28,8 @@ private theorem chars (x y : String) : (x ++ y).data = x.data ++ y.data := rfl
 private theorem str (s : String) : s.data.asString = s := rfl
 
 theorem read (file : String) (n : Nat) :
-    readDirective ("#line " ++ toString n ++ " " ++ quotePath file) = some (file,n) := by
-  have fields := number (toString n).data (numeral n).digits (quotePath file).data
+    readDirective ("#line " ++ toString n ++ " " ++ quoted file) = some (file,n) := by
+  have fields := number (toString n).data (numeral n).digits (quoted file).data
   simp [readDirective,chars,fields,str,decimal,readPath_quote]
 
 theorem directive (e : Emitter) (enabled : e.debugInfo = some info) (path : String) (pos : n > 0) :
@@ -40,7 +41,7 @@ theorem directive (e : Emitter) (enabled : e.debugInfo = some info) (path : Stri
 theorem generated (e : Emitter) (enabled : e.debugInfo = some info) (invalid : sourceLine? location = none) :
     readDirective (e.directive location) = some ("<vive-generated>",1) := by
   simp only [Emitter.directive,enabled,invalid]
-  have literal : quotePath "<vive-generated>" = "\"<vive-generated>\"" := by
+  have literal : quoted "<vive-generated>" = "\"<vive-generated>\"" := by
     apply String.ext
     rw [quote]
     decide

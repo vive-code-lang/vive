@@ -438,6 +438,9 @@ x86 immediate `$16`. Bind an integer or a bare identifier. Bare words on
 the line remain literal. Ordinary `|` lines preserve all assembly text.
 Review the expanded instructions and clobbers for every granted variant.
 
+LF and CRLF both end an instruction row. The C emitter preserves
+literal question marks, quotes and backslashes in the GNU template.
+
 Use `static if` at the same indentation as `target` in an `asm fn` or
 `asm proc` to choose target clauses. To share a selection, put it in
 an `asm fragment` and call it with `expand`. A `static for` repeats its

@@ -73,7 +73,7 @@ pub fn apply(edit dst:Area, src:word) -> answer:word
     source.write_text(body)
     subprocess.check_output(command)
     physical = body.replace("return put(edit dst, src)?", "invoke put(dst, src, answer) ?")
-    source.write_text(physical)
+    source.write_bytes(physical.replace("\n", "\r\n").encode())
     typed = subprocess.check_output(command)
     source.write_text(physical.replace("asm fn put:Write", "asm proc put in dst:Area src:word answer?:word ok = answer err ="))
     assert subprocess.check_output(command) == typed
@@ -172,6 +172,20 @@ def check():
         assert run_main(exe, generated) in (1, 12, 16)
         assert run_main(exe, generated, "-DVIVE_DISABLE_ASM") == 1
         if platform.machine().lower() in {"amd64", "x86_64"}:
+            # C11 translates ??- to ~ before reading ordinary string literals.
+            marker = tmp / "marker.vive"
+            marker.write_bytes(b"""asm fn mark() -> result:word
+  target x86_64
+  | movzbl 1f(%%rip), %k[result]
+  instructions
+    jmp 2f
+    1: .ascii "??-"
+    2:
+end
+pub fn main():word => mark()?
+""".replace(b"\n", b"\r\n"))
+            literal = subprocess.check_output([ISSUER, marker, "--trust-asm-module", marker])
+            assert run_main(tmp / "marker", literal) == ord("?")
             # Each alternative only writes a constant, even on a baseline host.
             for support, answer in (("1", 16), ('__builtin_strcmp(f,"avx512cd")', 12),
                                     ('!__builtin_strcmp(f,"avx512cd")', 1)):

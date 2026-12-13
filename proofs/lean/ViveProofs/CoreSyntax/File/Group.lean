@@ -42,7 +42,7 @@ def ordinary (current : Option Declaration) (r : Row) :=
 def Words (current : Option Declaration) (r : Row) (ws : List String) :=
   if current.isNone then ∃ raw, Unicode.Sentence r.slice.toString.toList raw ∧ visibleHeader raw = ws
   else if ordinary current r then Unicode.Sentence r.slice.toString.toList ws
-  else ws = ["|",((r.slice.trimLeft.drop 1).trimLeft).toString]
+  else ws = ["|",Vive.Source.AssemblyText.text (r.slice.trimLeft.drop 1)]
 
 def located (file : Option String) (r : Row) (ws : List String) : Line := ⟨r.number,.text ws,file,1⟩
 

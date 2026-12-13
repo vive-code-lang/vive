@@ -1,10 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.WorkerPrototype
+import Vive.C.Quoted
 
 namespace Vive.Core.Native
-
-private def quoted (s : String) : String :=
-  "\"" ++ (s.replace "\\" "\\\\").replace "\"" "\\\"" ++ "\""
 
 private def auxKey (flag : String) : String :=
   if flag.startsWith "HWCAP2_" then "AT_HWCAP2" else "AT_HWCAP"
@@ -52,7 +50,7 @@ private def registerList (names : List String) : String := Id.run do
       let reg := if range.isSome then bank ++ toString i else bank
       unless seen.contains reg do
         seen := seen.insert reg
-        regs := regs.push (quoted reg)
+        regs := regs.push (C.quoted reg)
   return String.intercalate ", " regs.toList
 
 private def dataDirective? (s : String) : Option (String × String) := do
@@ -124,7 +122,7 @@ private def Emitter.instructions (e : Emitter) (v : Assembly.Variant) : List Str
     else []
   return declarations.reverse ++ barrier ++
     (if e.fpEnvironment then ["  vv_ieee_control saved_env = vv_ieee_save();"] else []) ++
-    ["  __asm__ volatile ("] ++ ((assemblyRows v.instructions).map fun line => "    " ++ quoted line ++ " \"\\n\\t\"") ++
+    ["  __asm__ volatile ("] ++ ((assemblyRows v.instructions).map fun line => "    " ++ C.quoted line ++ " \"\\n\\t\"") ++
     ["    : " ++ String.intercalate ", " outputs.reverse, "    : " ++ String.intercalate ", " inputs.reverse,
      "    : " ++ registerList clobbers ++ ");"] ++
     (if e.fpEnvironment then ["  vv_ieee_restore(saved_env);"] else []) ++ publish.reverse ++ ["  return true;"]
@@ -142,7 +140,7 @@ private def Emitter.assemblyVariant (e : Emitter) (v : Assembly.Variant) (i : Na
     | .cpu name => some name
     | _ => none
   let enabled := "#if " ++ String.intercalate " && " guards
-  let checks := cpu.map fun name => s!"  if (!__builtin_cpu_supports({quoted name})) break;"
+  let checks := cpu.map fun name => s!"  if (!__builtin_cpu_supports({C.quoted name})) break;"
   let branch := fun body => [enabled, "  do {"] ++ checks ++ dispatch v.features ++ body ++ ["  } while (0);", "#endif"]
   if v.instructions.isEmpty then return ([], branch ["  return true;"])
   let body := e.instructions v
@@ -151,7 +149,7 @@ private def Emitter.assemblyVariant (e : Emitter) (v : Assembly.Variant) (i : Na
     | _ => none
   if caps.isEmpty && (cpu.isEmpty || v.clobbers.isEmpty) then return ([], branch body)
   let suffix := s!"_asm{i}"
-  let attr := fun targets => "__attribute__((target(" ++ quoted (String.intercalate "," targets) ++ ")))"
+  let attr := fun targets => "__attribute__((target(" ++ C.quoted (String.intercalate "," targets) ++ ")))"
   let header := if caps.isEmpty then ["static inline " ++ attr cpu ++ " " ++ e.signature suffix ++ " {"]
     else
       let targets := (caps.map Prod.snd).eraseDups
