@@ -30,17 +30,16 @@ structure Callable where
   frame : Source.Signature
   deriving Inhabited
 
-/-- An impl names its associated types, while a dynamic receiver fixes
-    them in declaration order. These are lexical hints for temporary storage.
-    Core resolves the nominal receiver and checks the complete tuple. -/
-inductive AssociatedTypes where
-  | named (bindings : List (String × String)) (params : List String := [])
-  | ordered (types : List String) (params : List String := []) (bound : Bool := false)
+/-- The receiver fixes these arguments, in the interface's declaration order. -/
+structure AssociatedTypes where
+  args : List String
+  params : List String := []
+  bound : Bool := false
   deriving Inhabited
 
 inductive AssociationKey where
   | group (name receiver : String)
-  | method (origin : Option String) (protocol name receiver : String)
+  | protocol (origin : Option String) (name receiver : String)
   deriving BEq, Hashable, Inhabited
 
 /-- Implementations supply type arguments. A dynamic descriptor or typed closure
@@ -51,10 +50,10 @@ structure Associations where
   deriving Inhabited
 
 def AssociationKey.receiver : AssociationKey → String
-  | .group _ receiver | .method _ _ _ receiver => receiver
+  | .group _ receiver | .protocol _ _ receiver => receiver
 
 def Associations.insert (a : Associations) (key : AssociationKey) (types : AssociatedTypes) : Associations :=
-  let bound := if types matches .ordered _ _ true then a.bound.insert key.receiver key else a.bound
+  let bound := if types.bound then a.bound.insert key.receiver key else a.bound
   ⟨a.entries.insert key types, bound⟩
 
 def Associations.combine (a more : Associations) : Associations :=
@@ -179,7 +178,7 @@ def specialize (c : Callable) (args : List String)
 
 def memberKey (c : Callable) (receiver : String) :=
   let id := c.frame.member.get!
-  AssociationKey.method c.modulePath id.protocol id.name receiver
+  AssociationKey.protocol c.modulePath id.protocol receiver
 
 private def associated? (c : Callable) (associations : Associations) (receiver : Core.Ty) :
     Except String (Option (List String)) := do
@@ -189,11 +188,8 @@ private def associated? (c : Callable) (associations : Associations) (receiver :
     | .named n args => (n,args)
     | ty => (ty.spelling,[])
   let some impl := find receiver.spelling <|> find name | return none
-  let (types,params) := match impl with
-    | .named fields params => (c.typeParams.tail!.map (fun n => (fields.lookup n).getD n),params)
-    | .ordered fields params _ => (fields,params)
-  let sub := params.zip (args.map Core.Ty.spelling)
-  return some (receiver.spelling :: (← types.mapM (specializeType sub)))
+  let sub := impl.params.zip (args.map Core.Ty.spelling)
+  return some (receiver.spelling :: (← impl.args.mapM (specializeType sub)))
 
 /-- Infer temporary storage using the same structural matching as checked
     calls. Nominal aliases can hide their constructors in source; Core checks

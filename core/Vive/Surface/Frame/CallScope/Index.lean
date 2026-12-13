@@ -259,17 +259,13 @@ def forFile (s : Callables) (file : String) (scope : FileScope) : Callables := I
   return {s with peerCalls}
 
 def withImplementation (s : Callables) (d : Source.Declaration) : Callables := Id.run do
-  match d.words with
-  | "impl" :: name :: receiver :: params =>
-    let types := d.body.toList.filterMap fun l => match l.words with
-      | ["type",n,t] => some (n,t)
-      | _ => none
-    let key := if params.isEmpty then receiver else Source.Targets.name receiver
-    return {s with associated := s.associated.insert (.group name key) (.named types params)}
-  | ["dynamic",spec,receiver] | ["record",receiver,"dynamic",spec] =>
-    let .ok (name,args) := qualifiedApplication spec | return s
-    return {s with associated := s.associated.insert (.group name receiver) (.ordered args [] true)}
-  | _ => return s
+  let tuple? := match d.words with
+    | "impl" :: spec :: receiver :: params => some (spec,receiver,params,false)
+    | ["record",receiver,"dynamic",spec] => some (spec,receiver,[],true)
+    | _ => none
+  let some (spec,receiver,params,bound) := tuple? | return s
+  let .ok (name,args) := qualifiedApplication spec | return s
+  return {s with associated := s.associated.insert (.group name receiver) {args,params,bound}}
 
 /-- An importer can share a protocol's spelling without owning any of
     its implementations. Private groups belong to the declaring file. -/
@@ -300,15 +296,20 @@ def publish (scope declarations : Callables) (symbol : String → String := id) 
         then s.members.add target c else s.members
       {s with shared := s.shared.insert target c, members}) scope
 
-/-- Published implementations already have a declaration key. Keep lexical
-    hints for local groups that could not be published, including private ones. -/
-private def localBindings (s : Callables) (groups : Associations) : Associations :=
-  if s.associated.isEmpty then groups else
-  groups.entries.fold (fun (out : Associations) key types => Id.run do
-    if let .group name receiver := key then
-      if let some c := s.firstMember? name then
-        if out.entries.contains (c.memberKey receiver) then return out
-    return out.insert key types) s.associated
+/-- All siblings share the receiver's associated types. Resolve aliases
+    once, after the complete file graph has supplied its type declarations. -/
+def indexImplementations (s : Callables) (resolve : String → Option Callable)
+    (entries shared : Associations) : Associations := Id.run do
+  let mut out := shared
+  for (key,types) in entries.entries do
+    let .group name raw := key | continue
+    let some c := resolve name | continue
+    let ty := s.aliasScope.bind fun aliases => do
+      return (← ((← aliases.get.toOption).resolve types.params raw).toOption).spelling
+    let receiver := ty.getD raw
+    let receiver := if types.params.isEmpty then receiver else Source.Targets.name receiver
+    out := out.insert (c.memberKey receiver) types
+  return out
 
 def withLocals (s declarations : Callables) :=
   let s := if s.aliasScope.isSome then s else
@@ -319,7 +320,7 @@ def withLocals (s declarations : Callables) :=
   let s := {s with own := declarations.own, emptyOwners, localFills := declarations.localFills,
                    bindings := declarations.bindings, members,nominals,
                    methods := declarations.methods}
-  {s with associated := s.localBindings declarations.associated}
+  {s with associated := s.indexImplementations s.firstMember? declarations.associated s.associated}
 
 def toList (s : Callables) : List (String × Callable) :=
   let shared := s.fileScope.elim s.shared.keys (·.names.keys)

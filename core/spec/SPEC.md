@@ -470,8 +470,9 @@ importer can call. Logical signatures retain the input modes and ordered results
 exits alongside the physical frame. `fn f(x:T):U` allocates one
 anonymous slot of type `U`, vacant on entry and live only on success.
 `fn f(x:T) -> U` names a place `U` whose type comes from the
-enclosing defaults. Use `proc` to place a vacant output anywhere in the entry list or to
-select a named frame state. An imported call uses the declaring
+enclosing defaults. An inline expression follows `=>` on the same line.
+An indented body starts on the next line without a marker. Use `proc`
+to place a vacant output among the inputs or select a named frame state. An imported call uses the declaring
 module's signature, including the order of a returned taken input among
 the results. A wildcard in a Surface input opens direct field paths after
 reserving the explicit parameter, result and field names of the header.
@@ -1288,8 +1289,10 @@ permissions. To request both for a C product, write
 `pub record Point repr C x y:word derive copy forget`.
 The checker verifies each requested permission on every field. Emitted
 Core text restores the published type name, the field defaults and any
-`derive zero` initializers. The defining file chooses an empty constructor name distinct from its authored
-procedures. Importers reuse that choice when they request `..0`.
+`derive zero` initializers. A physical call such as `call ..0<Counter> out ?`
+resolves the type, including aliases and generic arguments, to its
+declared empty constructor. Without the grant the call is rejected.
+The checked worker is internal to the declaration.
 
 In a line-oriented storage product, consecutive field names may share the type on the last name. For example, `record Cursor repr C start count:word tag:u8 derive copy forget` declares two word fields followed by one byte. Each field keeps its position, layout and permissions. Each group reaches Core with a typed final field. Surface resolves an omitted type from `places: T` and expands a group such as `..Channels:u8` in collection order. All names must be distinct across the product.
 
@@ -2413,11 +2416,11 @@ An opaque host declaration has no packable or projectable source representation,
 
 An interface declares methods and associated types. The first input is `Self` or `ref<Self>`. An implementation supplies each member exactly once. The receiver's defining module owns its implementation. For a primitive receiver the interface's module owns it. A receiver fixes one tuple of associated types in declaration order. Target and method agree on substituted types, by-value copying, both exit masks and loan origins. The target cannot upgrade read access to edit. Specialization discharges the selected static requirements. A concrete receiver determines associated output types even when no input carries them.
 
-A generic implementation such as `impl<T> Read for Cell<T>` applies its receiver constructor to all implementation parameters in order. Associated types may depend on those parameters. Targets correspond by parameter position. Generic and concrete implementations cannot overlap. Sibling methods must agree on the receiver and associated-type domain after alias resolution. An interface query reports ordered members and method families.
+A generic implementation such as `impl<T> Read<T> for Cell<T>` applies its receiver constructor to all implementation parameters in order. Associated types may depend on those parameters. Targets correspond by parameter position. Generic and concrete implementations cannot overlap. Sibling methods must agree on the receiver and associated-type domain after alias resolution. An interface query reports ordered members and method families.
 
-A dynamic declaration that lists implementations is a nominal variant with a closed set of alternatives. Each satisfies the same associated-type tuple. Dispatch is an exhaustive checked match. A shared receiver lends the selected payload. A consuming receiver restores its case on the exits that retain it. Module aliases and compiled packages preserve defining identities, static bindings and required generic bodies. [Interface and dispatch examples](../std/accumulate.md)
+A bodyless implementation such as `impl Read<word> for Choice` delegates to the declared cases of a nominal variant. Each case must carry one payload that satisfies the same associated-type tuple. Dispatch is an exhaustive checked match. A shared receiver lends the selected payload. A consuming receiver restores its case on the exits that retain it. Module aliases and compiled packages preserve defining identities, static bindings and required generic bodies. [Interface and dispatch examples](../std/accumulate.md)
 
-An open declaration such as `pub dynamic Decoder = Decode<word>;` fixes the associated types and omits the alternatives. Each method has a shared `ref<Self>` receiver. A `ref<Decoder>` borrows a descriptor that pairs an opaque state pointer with a pointer to a table of typed function pointers. The declaration order fixes the table slots, exposed as `openMethods` by the declaration query. Vive cannot own or construct this descriptor. Borrowed inputs follow the scoped C ABI. Besides `edit b:mutbytes`, a method may
+An open declaration such as `pub dynamic Decoder = Decode<word>` fixes the associated types for a host-selected implementation. Each method has a shared `ref<Self>` receiver. A `ref<Decoder>` borrows a descriptor that pairs an opaque state pointer with a pointer to a table of typed function pointers. The declaration order fixes the table slots, exposed as `openMethods` by the declaration query. Vive cannot own or construct this descriptor. Borrowed inputs follow the scoped C ABI. Besides `edit b:mutbytes`, a method may
 declare `edit value:T` for a `repr C` product or `edit rows:mutview<T>`
 for a contiguous range. Every scalar leaf of an editable object
 must admit all bit patterns. A record is passed by mutable pointer.
@@ -2858,7 +2861,8 @@ suitable storage remain the caller's responsibility.
 
 ##### Returning a C struct
 
-Select `--value-root SYMBOL` in the current source group to return
+Select `--value-root SYMBOL` in the current source group, or include
+the symbol in the package's `native.value_roots`, to return
 `struct SYMBOL_result` by value. The first member is `bool ok`. An entry
 with a refusal payload also has `bool refused`. Next come success results
 in order, then refusal results that do not reuse those slots. A word
@@ -2866,7 +2870,9 @@ or boolean result uses `uint64_t`. Other admitted value types use their
 generated C representations. The member name is `out_NAME` for a source name
 matching `[A-Za-z_][A-Za-z0-9_]*`, or `outN` using the zero-based position
 of its first occurrence in the success list followed by the refusal list.
-Both exits use the same member for a shared slot.
+Both exits use the same member for a shared slot. When an implementation
+renames a slot, use the public declaration's name for the struct member
+and for an edit reported by the positional CLI.
 
 Success sets `ok`. Ordinary refusal with a payload sets `refused`.
 Each publishes the fields live on that exit and zeros the rest. A fault,
@@ -4240,6 +4246,9 @@ forms with their own contracts.
   The [serial walker](../../surface/spec/examples/byte-walk.vive) has a
   [Reference proof client](../../proofs/lean/checks/TraversalCalls.lean).
   It checks the requested count, original index and one-byte loan.
+  A collection loop over selected windows opens each descriptor once
+  in input order. Each descriptor retains its parent, and the loop
+  indexes from the start of the selected window.
 - A [packed-byte map](#packed-byte-maps) can visit the source elements
   in reverse order while filling the destination from the start. Each
   element uses the byte order declared by its layout. Preflight and

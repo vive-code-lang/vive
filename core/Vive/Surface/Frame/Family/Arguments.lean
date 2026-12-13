@@ -13,20 +13,25 @@ def moreParameters : Parse Bool := do
   let next := (← peek).text
   return next != "local" && next != "<eof>"
 
-/-- Mark tokens in the resulting value, including the spaces retained
-    between cells of a compact table row. -/
-def marks (row : RowOrigin) (start stop : Cursor) (value : String) : LocalMarks := Id.run do
+def tokenOrigin (key : LocalKey) (row : RowOrigin) (token : Token) (offset : Nat) : LocalKey := Id.run do
+  if let some mark := row.privateMark? token.column token.text then
+    return {key with marks := (offset,mark) :: key.marks}
+  if let some file := row.module? token.column then
+    return {key with modules := (offset,file) :: key.modules}
+  return key
+
+/-- Spaces between tokens contract to one character in tokenText. -/
+def marks (row : RowOrigin) (start stop : Cursor) (value : String) : LocalKey := Id.run do
   let mut rest := value.toSubstring
   let mut offset := 0
-  let mut out := []
+  let mut out : LocalKey := {}
   for t in start.tokens[start.pos:stop.pos] do
     if rest.front == ' ' then
       rest := rest.drop 1
       offset := offset+1
-    let size := t.text.length
-    if let some mark := row.privateMark? t.column t.text then out := (offset,mark) :: out
-    offset := offset+size
-    rest := rest.drop size
+    out := tokenOrigin out row t offset
+    offset := offset+t.text.length
+    rest := rest.drop t.text.length
   return out
 
 def partner? : String → Option String
@@ -70,7 +75,7 @@ structure Operand extends TemplateFormal where
   text : String
   begin_ : Cursor
   last : Cursor
-  supplied? : Option LocalMarks := none
+  supplied? : Option LocalKey := none
 
 def Operand.capture? (x : Operand) : Option Capture :=
   if let .capture binding := x.input then
@@ -208,12 +213,14 @@ def suffix (paren : Bool) (s : Cursor) : Nat → List Bool
     gap :: suffix paren {s with pos:=stop} fuel
 
 /-- Look up the same name and private marks as an explicit interpolation. -/
-def binding (origin : Option RowOrigin) (formal : String) : String × LocalMarks :=
+def binding (origin : Option RowOrigin) (formal : String) : String × LocalKey :=
   let env := (origin.map (·.caller)).getD {}
   let key := if env.contains formal then formal else Family.unbraced formal
   let text := env.getD key formal
   let entry := (origin.bind (·.fragment)).bind (·.keys[key]?)
-  (text,(entry.map (·.marks)).getD [])
+  let authored := if env.contains key then [] else
+    ((origin.bind (·.file)).map (0,·)).toList
+  (text,entry.getD {modules:=authored})
 
 def Operand.site (x : Operand) := atToken x.begin_.tokens x.begin_.pos
 
@@ -254,7 +261,7 @@ def fillDefaults (s : Cursor) (env : Substitution.Bindings) : List TemplateForma
     -- Imported declarations also supply defaults. Keep the expansion on one row.
     guard (!value.contains '\n')
     let rest ← fillDefaults s (env.insert f.key value) fs
-    return ⟨f,value,s,s,some []⟩ :: rest
+    return ⟨f,value,s,s,some {}⟩ :: rest
 
 def explicitCount (paren : Bool) (s : Cursor) :=
   (suffix paren s s.tokens.size).length

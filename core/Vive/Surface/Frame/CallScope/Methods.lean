@@ -46,7 +46,7 @@ private def physicalName (root name : String) : Bool :=
 private def boundTarget? (s : Callables) (key : AssociationKey) (method : String) : Option String :=
   match key with
   | .group name _ => s.memberTarget? (name ++ "." ++ method)
-  | .method origin protocol _ _ =>
+  | .protocol origin protocol _ =>
     (s.interfaceNames protocol).findSome? fun alias => do
       let name ← s.memberTarget? (alias.qualifier ++ "." ++ method)
       let c ← s.find? name
@@ -88,10 +88,13 @@ private def missingMethod (s : Callables) (ty stem : String) : String := Id.run 
     let target ← s.memberTarget? name
     let c ← s.find? target
     let first ← c.inputs.head?
-    return (name,c.mode first)
-  if let [(name,mode)] := choices.eraseDups then
-    if mode == .take then return s!"{reason} Call '{name}' and pass the receiver first with 'move'."
-    return s!"{reason} Select 'methods {name}' or call '{name}' directly."
+    return (name,c.mode first,c.memberKey ty)
+  if let (name,mode,key) :: more := choices then
+    if more.all (·.2.2 == key) then
+      let shortest := fun (x y : String) => if x.length ≤ y.length then x else y
+      let name := more.foldl (fun n alias => shortest n alias.1) name
+      if mode == .take then return s!"{reason} Call '{name}' and pass the receiver first with 'move'."
+      return s!"{reason} Select 'methods {name}' or call '{name}' directly."
   return s!"{reason} Select a declaration with 'methods' or pass the receiver to the function directly."
 
 def requireMethod (s : Callables) (path : String) (site : Site) (ty method : String) : Except String String :=
@@ -107,7 +110,7 @@ def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
     (indexedType : Expr → m (Option String)) : m (Option (Receiver × String)) := do
   let some (key,member,args) := qualifiedMember? t.text | return none
   let root :: fields := key.splitOn "." | return none
-  if s.package.any (·.qualifier root) || physicalName root t.text then return none
+  if s.fileScope.any (·.qualifiers.contains root) || s.package.any (·.qualifier root) || physicalName root t.text then return none
   let method := member ++ args
   let start := cursor.placeExpr {t with text := root}
   let select := fun (owner : Expr) (name : String) =>

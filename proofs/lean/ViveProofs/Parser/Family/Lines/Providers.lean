@@ -44,15 +44,17 @@ theorem definition (found : Collection.Origin path src key d) : Written d.body.t
   rw [←eq]
   exact body (resolved words) span
 
-def Providers (fs : TemplateScope) := ∀ (name : String) (d : DeclarationFamily), fs.lookup? name = some d → Written d.body.toList
+def Providers (fs : TemplateScope) := ∀ (name : String) (d : DeclarationFamily), Declared.Present fs name d → Written d.body.toList
 
-theorem empty : Providers {} := by intro n d h; simp at h
+theorem empty : Providers {} := by intro n d h; simp [Declared.Present] at h
 
 theorem layers (h : Scope.Layers file src deps fs) (imports : Providers deps) : Providers fs := by
   intro n d found
-  rcases h.lookup.mp found with own | ⟨_,dep⟩
-  · exact definition own
-  · exact imports _ _ dep
+  rcases found with direct_ | inherited
+  · rcases h.lookup.mp direct_ with own | ⟨_,dep⟩
+    · exact definition own
+    · exact imports _ _ (.inl dep)
+  · cases h <;> exact imports _ _ (.inr inherited)
 
 end Lines
 

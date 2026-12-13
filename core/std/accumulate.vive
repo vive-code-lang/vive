@@ -1,15 +1,10 @@
-// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-module accumulate;
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-pub interface Accumulate {
-    type Item;
-    fn push(edit self:Self, item:Item);
-    fn current(self:ref<Self>) -> value:ref<Item>@self;
-}
+pub interface Accumulate<Item>
+  fn push(edit self:Self, item:Item)
+  fn current(self:&Self) -> value:&Item@self
 
-// Refusal preserves the state, including successful updates before refusal.
-pub fn accumulate_bytes<A>(edit state:A, input:bytes) {
-    for octet in input {
-        Accumulate.push(edit state, octet)?;
-    }
-}
+# Refusal preserves the state, including successful updates before refusal.
+pub fn accumulate_bytes<A>(edit state:A, input:bytes)
+  for octet in input
+    Accumulate.push(edit state, octet)?

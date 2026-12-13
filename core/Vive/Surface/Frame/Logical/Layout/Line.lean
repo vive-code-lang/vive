@@ -74,7 +74,7 @@ def usingName (ts : Array Token) (i : Nat) :=
 def storedHeader (line : Array Token) :=
   word line (usingName line 0 + 1) ":" && line.back!.text != "?" &&
     (line.findIdx? (·.text == ":=")).any (fun eq =>
-      functionHead line (eq+1) && (line.back!.text == "=>" || !functionBody line (eq+1)))
+      functionHead line (eq+1) && !functionBody line (eq+1))
 
 def usingBlock (line : Array Token) :=
   let i := usingName line 0

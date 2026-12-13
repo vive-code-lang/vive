@@ -60,7 +60,7 @@ def StoredHeader (ts : Array Token) :=
   let i := if Has ts 1 "on" ∧ Has ts 2 "fail" then 3 else 1
   Has ts (i+1) ":" ∧ ts.back!.text ≠ "?" ∧
     (ts.findIdx? (·.text == ":=")).any (fun eq =>
-      functionHead ts (eq+1) && (ts.back!.text == "=>" || !functionBody ts (eq+1))) = true
+      functionHead ts (eq+1) && !functionBody ts (eq+1)) = true
 
 instance : Decidable (StoredHeader ts) := by unfold StoredHeader; infer_instance
 

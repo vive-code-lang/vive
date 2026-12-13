@@ -8,7 +8,7 @@ def package(work, name, body, *deps, module=None):
     manifest = f'[package]\nlanguage="1"\nname="{name}"\nversion="1"\n[dependencies]\n'
     manifest += "".join(f'{dep}="../{dep}"\n' for dep in deps)
     if module:
-        manifest += f'[[module]]\nname="{module}"\nsurface=["lib.vive"]\n'
+        manifest += f'[[module]]\nname="{module}"\nsources=["lib.vive"]\n'
     (pkg / "vive.toml").write_text(manifest)
     (pkg / "lib.vive").write_text(body)
     return pkg

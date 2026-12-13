@@ -12,16 +12,19 @@ def headerEnd := "=" :: bodyMarkers ++ ["<eof>"]
 
 def bodyMarker? (ts : Array Token) := ts.findIdx? (·.text == "=>")
 
-/-- An explicit mask follows the closing parenthesis of the entry list. -/
-def hasMasks (ts : Array Token) (start : Nat) : Bool := Id.run do
+/-- Position following the closing parenthesis of an entry list. -/
+def afterInputs? (ts : Array Token) (start : Nat) : Option Nat := Id.run do
   let mut depth := 0
   for i in [start:ts.size] do
     let word := ts[i]!.text
     if word == "(" then depth := depth + 1
     if word == ")" then
       depth := depth - 1
-      if depth == 0 then return ts[i+1]?.any (·.text == "ok")
-  return false
+      if depth == 0 then return some (i+1)
+  return none
+
+def hasMasks (ts : Array Token) (start : Nat) :=
+  (afterInputs? ts start).any fun i => ts[i]?.any (·.text == "ok")
 
 def nameIndex (tokens : Array Token) :=
   let i := if tokens[0]?.any (·.text == "pub") then 1 else 0

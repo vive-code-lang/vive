@@ -89,7 +89,7 @@ def source (l : Lane) := (l.formal, l.index)
 def selected (p : Publication) (ok : Bool) := if ok then p.lanes else p.errors
 
 theorem ofSlots_order (roles : HostResults) (ok : Bool) :
-    let p := Publication.ofSlots symbol value roles
+    let p := Publication.ofSlots symbol value roles label
     (selected p ok).map source = if ok || p.resultType.isSome then edge roles ok else [] := by
   cases ok
   · cases value
@@ -141,7 +141,7 @@ theorem issued
       {protectCancellation := protect, embedded, byValue := value, workspace} = .ok w)
     (ordinary : Ordinary q.decl) :
     ∃ xs, q.decl.hostEntryResults (objects := true) = .ok xs ∧
-      let plan := Publication.ofSlots symbol value (q.decl.hostResults xs m.layout.isPublicObject)
+      let plan := Publication.ofSlots symbol value (q.decl.hostResults xs m.layout.isPublicObject) q.decl.hostLabel
       Declared q.decl m.layout plan ∧ Issued w plan m q.decl protect := by
   unfold exportWrapper at built
   repeat' obtain ⟨_, _, built⟩ := Result.bind_ok built

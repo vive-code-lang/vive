@@ -8,27 +8,47 @@ import Vive.Surface.Frame.Family.Block
 namespace Vive.Surface.Frame.DeclarationFamily
 
 def forwarded (origin : Option RowOrigin) (values : List Operand) : LocalKeys :=
-  if let some row := origin.filter (·.fragment.isSome) then
+  if let some row := origin then
     values.foldl (fun (keys : LocalKeys) x =>
       if x.input.captured then keys else
       let roles := x.supplied?.getD (marks row x.begin_ x.last x.text)
-      if roles.isEmpty then keys else keys.insert x.key {marks:=roles}) {}
+      if roles.marks.isEmpty && roles.modules.isEmpty then keys else keys.insert x.key {roles with declared:=false}) {}
   else {}
+
+/-- Expand a default under the preceding parameters' final bindings, retaining
+    the same private-name marks as an explicitly forwarded operand. -/
+def markedDefault (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (file : String) :=
+  let row := Substitution.scan src env 0 0 ⟨"",{number := 0, file := some file, fragment := some {source:=src,keys}}⟩
+  let ts := (lexFrame "" row.text 0).toOption.getD #[]
+  let roles := ts.foldl (fun k t => tokenOrigin k row.origin t (t.column-1)) {}
+  (row.text,roles)
+
+def preceding (f : DeclarationFamily) (bindings : Substitution.Bindings) (name : String) :=
+  let locals : Array String := f.locals?.getD #[]
+  let later := f.names.toList.dropWhile (· != name)
+  (locals.toList ++ later).foldl (·.erase ·) bindings
+
+def scopedArguments (u : Use) : Substitution.Bindings × LocalKeys :=
+  u.omitted.foldl (fun (bindings,keys) (name,src) =>
+    let env := preceding u.family bindings name
+    let (value,roles) := markedDefault src env keys u.family.file
+    (bindings.insert name value,keys.insert name roles)) (u.bindings,u.keys)
 
 def bound (name : String) (family : DeclarationFamily) (args : List Operand) (origin : Option RowOrigin) : Use :=
   let keys := forwarded origin args
   let values := (args.filterMap Operand.capture?).toArray
   -- A capture gets its name when this invocation enters the caller's scope.
-  let omitted := if keys.isEmpty && values.isEmpty then [] else args.filterMap fun x =>
+  let omitted := args.filterMap fun x =>
     if let some src := x.default? then
       if !x.input.captured && x.begin_.pos == x.last.pos then some (x.key,src) else none
     else none
   let bindings := Std.HashMap.ofList (family.names.toList.zip (args.map (·.text)))
-  {name,family,bindings,keys,values,omitted}
+  let u : Use := {name,family,bindings,keys,values,omitted}
+  {u with keys := if family.statements then keys else (scopedArguments u).2}
 
 def applyTemplate (families : TemplateScope) (statements : Bool) (origin : Option RowOrigin)
     (name : Token) : Parse Use := do
-  let some family := families.lookup? name.text | syntaxError name s!"unknown declaration family '{name.text}'"
+  let some family := families.at? (← get).path origin name | syntaxError name s!"unknown declaration family '{name.text}'"
   if family.statements != statements then syntaxError name "template used in the wrong context"
   let args ← operands family.parameters origin
   return bound name.text family args origin
@@ -41,14 +61,14 @@ def application (path line : String) (number : Nat) (families : TemplateScope) (
   readLine (call families statements) path line number
 
 def invoke (path : String) (r : ExpandedRow) (fs : TemplateScope) (statements := true) :=
-  let origin := if r.origin.fragment.isSome || !r.origin.caller.isEmpty then some r.origin else none
+  let origin := if r.origin.file.isSome || r.origin.fragment.isSome || !r.origin.caller.isEmpty then some r.origin else none
   readLine (call fs statements origin) path r.text r.origin.number
 
 /-- Root positions are physical ordinals after declarations expand.
     Nested positions belong to their provider's ordered body. -/
 structure Active where
   root : Nat
-  parents : List (String × Nat) := []
+  parents : List ((String × Nat) × Nat) := []
   privateRoots : PrivateRoots := .pure {}
 
 def Active.address (a : Active) (line : Nat) := line :: a.root :: a.parents.map Prod.snd
@@ -67,29 +87,6 @@ def Use.scoped (u : Use) (first : Nat) (active : Active) : Use :=
     let privateRoots := Thunk.mk fun _ =>
       names.foldl (fun roots key => roots.insert (privateSymbol bindings[key]!)) parent.get
     {u with bindings,keys,privateRoots}
-
-/-- Expand a default under the preceding parameters' final bindings, retaining
-    the same private-name marks as an explicitly forwarded operand. -/
-def markedDefault (src : String) (env : Substitution.Bindings) (keys : LocalKeys) :=
-  let row := Substitution.scan src env 0 0 ⟨"",{number := 0, fragment := some {source:=src,keys}}⟩
-  let ts := (lexFrame "" row.text 0).toOption.getD #[]
-  let roles := ts.toList.filterMap fun t =>
-    (row.origin.privateMark? t.column t.text).map fun mark => (t.column-1,mark)
-  (row.text,roles)
-
-def scopedArguments (u : Use) : Substitution.Bindings × LocalKeys := Id.run do
-  if u.omitted.isEmpty then return (u.bindings,u.keys)
-  let mut env := u.bindings
-  for name in u.family.locals?.getD #[] do env := env.erase name
-  for (name,_) in u.omitted do env := env.erase name
-  let mut bindings := u.bindings
-  let mut keys := u.keys
-  for (name,src) in u.omitted do
-    let (value,roles) := markedDefault src env keys
-    env := env.insert name value
-    bindings := bindings.insert name value
-    if !roles.isEmpty then keys := keys.insert name {marks:=roles}
-  return (bindings,keys)
 
 def Use.completed (u : Use) : Use :=
   let args := scopedArguments u

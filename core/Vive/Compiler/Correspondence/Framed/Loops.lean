@@ -63,10 +63,8 @@ private def items (ordinal : Option Token) (item : Surface.Frame.Logical.ItemBin
     | .unary op src => if op.text == "&" then (some op,src) else (none,source)
     | _ => (none,source)
   let src ← resultOperand src
-  let cut ← if loan.isNone && Surface.Frame.clipped src then
-    pure (((← read).calls.storageType? (← typeFor src)).any Core.Ty.isByteView)
-  else pure false
-  let src ← if cut then pure (.name (src.site.token (← word src))) else pure src
+  let receiver := match src with | .unary {text := "edit",..} e => e | _ => src
+  let src ← if Surface.Frame.clipped receiver then pure (.name (src.site.token (← word src))) else pure src
   let ty ← match components src with
     | some path => nameType (".".intercalate path)
     | none => pure none
@@ -107,18 +105,19 @@ private def RangeSource.bounds (r : RangeSource) (site : Site) : Read Extent := 
     return ⟨start,stop,i,some (.index dst),effect site "set" [dst,i],none⟩
   let bounds := extent.bounds?
   if let .index (.field (.name t) field) _ row := source then
-    if bounds.isNone && field.text == "rows" && (← nameType t.text).isNone then
+    if bounds.isNone && companions.isEmpty && field.text == "rows" && (← nameType t.text).isNone then
       return ← Framed.table site r t.text row
   match ← items ordinal first source (bounds.isSome || !companions.isEmpty) with
   | .view src => view site first.item src
   | .indexed startOf length readFirst =>
     let (start,stop) := bounds.getD (.literalAt startOf 0,length)
-    let (lo,hi) ← endpoints start stop
+    let whole ← if bounds.isNone then some <$> endpoints start stop else pure none
     let mut reads := #[readFirst]
     for (item,src) in companions do
       let .indexed _ len select ← items ordinal item src true | throw "missing companion collection"
-      if bounds.isNone then effect len.site "eq" [hi, ← word len] .propagate
+      if let some (_,hi) := whole then effect len.site "eq" [hi, ← word len] .propagate
       reads := reads.push select
+    let (lo,hi) ← whole.elim (endpoints start stop) pure
     let dst ← ordinal.mapM (fun n => introduce n.text "word")
     let i ← temporary
     let readItems := do

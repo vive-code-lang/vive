@@ -82,8 +82,8 @@ theorem Series.chain (h : Series path fs m n rs ts) (at_ : Track ts k j p hs r) 
   | later _ ih =>
     cases h with | next _ tail => simpa [Nat.add_comm,Nat.add_left_comm,Nat.add_assoc] using ih tail
 
-def names (hs : List Hop) := hs.map (·.use.name)
-def sites (hs : List Hop) := hs.map fun h => (h.use.name,h.caller.origin.number)
+def identities (hs : List Hop) := hs.map (·.use.family.definitionId)
+def sites (hs : List Hop) := hs.map fun h => (h.use.family.definitionId,h.caller.origin.number)
 
 def descend (a : Active) (hs : List Hop) := hs.foldl (fun state h => state.enter h.caller h.use) a
 
@@ -127,11 +127,11 @@ theorem Chain.bound (h : Chain path fs a p hs r) : hs.length ≤ (candidateKeys 
   have max_ : (available fs a).length ≤ (candidateKeys fs.families).length := List.length_filter_le ..
   simpa using Nat.le_trans h.depth max_
 
-theorem Chain.distinct (h : Chain path fs a p hs r) : (names hs).Nodup ∧ ∀ n ∈ names hs, n ∉ a.parents.map Prod.fst := by
+theorem Chain.distinct (h : Chain path fs a p hs r) : (identities hs).Nodup ∧ ∀ n ∈ identities hs, n ∉ a.parents.map Prod.fst := by
   induction h with
-  | nil => simp [names]
+  | nil => simp [identities]
   | @next a x hs _ edge _ ih =>
-    change (x.use.name :: names hs).Nodup ∧ ∀ n ∈ x.use.name :: names hs, n ∉ a.parents.map Prod.fst
+    change (x.use.family.definitionId :: identities hs).Nodup ∧ ∀ n ∈ x.use.family.definitionId :: identities hs, n ∉ a.parents.map Prod.fst
     have fresh := edge.use.2
     refine ⟨List.nodup_cons.mpr ⟨?_,ih.1⟩,?_⟩
     · exact fun m => ih.2 _ m (.head _)

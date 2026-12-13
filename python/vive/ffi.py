@@ -68,6 +68,7 @@ class Bindings:
         spellings = document["types"]
         self.signatures = {name: tuple(spellings[i] for i in row)
                            for name, row in document["functions"].items()}
+        self._results = document.get("results", {})
         self._types = _SCALARS.copy()
         for name in spellings:
             if name.endswith("*"):
@@ -104,6 +105,10 @@ class Bindings:
         """Return a ctypes function. By default the library handle controls the GIL."""
         signature = self.signatures[symbol]
         try:
+            name = signature[0]
+            if name in self._results and name not in self._types:
+                fields = [(k, self._types[t]) for k, t in self._results[name]]
+                self._types[name] = type(name.removeprefix("struct "), (C.Structure,), {"_fields_": fields})
             result, *args = map(self._types.__getitem__, signature)
         except KeyError as e:
             raise TypeError(f"Supply a ctypes type for {e.args[0]} when binding {symbol}") from None

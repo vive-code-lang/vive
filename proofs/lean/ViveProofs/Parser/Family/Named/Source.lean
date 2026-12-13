@@ -25,13 +25,33 @@ theorem Document.distinct (h : Document (Signature statements assembly) path row
   obtain ⟨_,_,_,sig,_⟩ := h
   exact sig.distinct
 
-theorem Document.resolves (h : Document (Application source fs statements) path row lineNum out) :
-    fs.lookup? out.name = some out.family ∧ out.family.statements = statements := by
-  obtain ⟨_,_,_,⟨_,_,_,_,key,lookup,tag,_⟩,_⟩ := h
-  rw [key] at lookup
-  exact ⟨lookup,tag⟩
+/-- A provider is either in the directly bound scope or in a
+    declaring module's lexical table. -/
+def Present (fs : Frame.TemplateScope) (name : String) (d : Frame.DeclarationFamily) :=
+  fs.lookup? name = some d ∨
+    ∃ (file : String) (bindings : Frame.DeclarationFamilies), fs.definitions[file]? = some bindings ∧ bindings[name]? = some d
 
-def origin (r : Frame.ExpandedRow) := if r.origin.fragment.isSome || !r.origin.caller.isEmpty then some r.origin else none
+private theorem selected {fs : Frame.TemplateScope} (hit : fs.at? path origin target = some d) :
+    Present fs target.text d := by
+  unfold Frame.TemplateScope.at? at hit
+  split at hit
+  · exact .inl hit
+  split at hit
+  · exact .inl hit
+  obtain ⟨_,found,used⟩ := Option.bind_eq_some.mp hit
+  exact .inr ⟨_,_,found,used⟩
+
+theorem Document.resolves (h : Document (Application source fs statements) path row lineNum out) :
+    Present fs out.name out.family ∧ out.family.statements = statements := by
+  obtain ⟨_,_,_,⟨_,_,_,_,key,lookup,tag,_⟩,_⟩ := h
+  exact ⟨key ▸ selected lookup,tag⟩
+
+theorem Document.root (h : Document (UseSpec fs statements) path row lineNum out) :
+    fs.lookup? out.name = some out.family := by
+  obtain ⟨_,_,_,⟨_,_,_,_,key,lookup,_⟩,_⟩ := h
+  simpa only [Frame.TemplateScope.at?,Option.bind_none,key] using lookup
+
+def origin (r : Frame.ExpandedRow) := if r.origin.file.isSome || r.origin.fragment.isSome || !r.origin.caller.isEmpty then some r.origin else none
 
 theorem invocation_iff : Frame.DeclarationFamily.invoke path r fs kind = .ok u ↔
     Document (Application (origin r) fs kind) path r.text r.origin.number u :=

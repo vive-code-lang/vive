@@ -33,8 +33,11 @@ abbrev LocalMarks := List (Nat × LocalMark)
 /-- A forwarded expression carries its marks. Only a fresh local can
     introduce a literal member with its own name. -/
 structure LocalKey where
-  marks : LocalMarks
+  marks : LocalMarks := []
   declared : Bool := false
+  /-- Supplied tokens written in an intermediate provider. Unlisted
+      token starts refer to the instantiating module. -/
+  modules : List (Nat × String) := []
 
 abbrev LocalKeys := Std.HashMap String LocalKey
 abbrev Substitution.Bindings := Std.HashMap String String
@@ -100,20 +103,35 @@ def LocalRow.annotate (scope : LocalRow) (suffix key : String) (declared : Bool)
     {mark with use := .label key}
   else mark
 
-/-- The replacement identifies the exact width of the registered private
-    root. A lexical word may continue into an adjacent literal suffix. -/
-def LocalRow.mark? (scope : LocalRow) (changes : List Replacement) (off : Nat) : Option LocalMark :=
+/-- Replay edits until the token starts inside a replacement. Return
+    the authored range and the offset within the inserted text. -/
+@[specialize] def Replacement.lookup (changes : List Replacement) (off : Nat)
+    (literal : α) (inserted : Nat → Nat → Nat → α) : α :=
   match changes with
-  | [] => none
+  | [] => literal
   | e :: rest =>
-    if off < e.start then scope.mark? rest off
+    if off < e.start then Replacement.lookup rest off literal inserted
     else if off < e.start + e.inserted then
       let first := rest.foldl (fun pos edit => edit.original pos) e.start
-      let suffix := scope.source.drop first
-      let key := suffix.take e.removed
-      (scope.keys.find? key).bind fun entry =>
-        (entry.marks.lookup (off-e.start)).map (scope.annotate suffix key entry.declared)
-    else scope.mark? rest (e.original off)
+      inserted first e.removed (off-e.start)
+    else Replacement.lookup rest (e.original off) literal inserted
+
+/-- A private root can continue into an adjacent literal suffix. -/
+def LocalRow.mark? (scope : LocalRow) (changes : List Replacement) (off : Nat) : Option LocalMark :=
+  Replacement.lookup changes off none fun first width offset =>
+    let suffix := scope.source.drop first
+    let key := suffix.take width
+    (scope.keys.find? key).bind fun entry =>
+      (entry.marks.lookup offset).map (scope.annotate suffix key entry.declared)
+
+/-- The lexical module of a token at its first column. A literal
+    uses its provider. An argument retains the module that supplied
+    it, with none denoting the instantiating file. -/
+def RowOrigin.module? (o : RowOrigin) (column : Nat) : Option String :=
+  Replacement.lookup o.changes (column-1) o.file fun first width offset => do
+    let row ← o.fragment
+    let entry ← row.keys.find? ((row.source.drop first).take width)
+    entry.modules.lookup offset
 
 def RowOrigin.privateMark? (o : RowOrigin) (col : Nat) (text : String) : Option LocalMark := do
   let row ← o.fragment

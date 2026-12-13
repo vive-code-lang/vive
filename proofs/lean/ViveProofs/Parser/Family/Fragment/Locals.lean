@@ -173,7 +173,7 @@ theorem marked_origin {source : LocalRow} (hit : source.mark? edits i = some mar
   induction edits generalizing i with
   | nil => cases hit
   | cons e rest ih =>
-    rw [LocalRow.mark?] at hit
+    rw [LocalRow.mark?,Replacement.lookup] at hit
     by_cases inside : e.start ≤ i ∧ i < e.start+e.inserted
     · simp only [if_neg (Nat.not_lt.mpr inside.1), if_pos inside.2,
         Option.bind_eq_some,Option.map_eq_some'] at hit
@@ -185,9 +185,9 @@ theorem marked_origin {source : LocalRow} (hit : source.mark? edits i = some mar
       repeat' first | split | rfl
     · have again : source.mark? rest (e.original i) = some mark := by
         by_cases left : i < e.start
-        · simpa [left,Replacement.original] using hit
+        · simpa [left,Replacement.original,LocalRow.mark?] using hit
         · have right : ¬ i < e.start+e.inserted := by omega
-          simpa [left,right] using hit
+          simpa [left,right,LocalRow.mark?] using hit
       obtain ⟨xs,k,ys,rfl,valid⟩ := ih again
       exact ⟨e::xs,k,ys,rfl,valid⟩
 

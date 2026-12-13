@@ -379,7 +379,7 @@ def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export)
   let recipe := {
     symbol := entry.symbol, root, host := true, freshBanks := true
     flags := layout.convention.flags.getD root 0
-    callSite := entry.callSite, boundCall := entry.boundCall
+    valueLabels := entry.valueLabels, callSite := entry.callSite, boundCall := entry.boundCall
     boundEntries := if direct || (layout.framesFor root).isEmpty then [] else entry.boundEntry?.toList
     optimize := options.optimize, debugDirs? := options.debugDirs?
     runtime := layout.convention.runtime root || q.decl.args.head?.any (·.ty == .owner)
@@ -407,7 +407,7 @@ def hostFrom (layout : Placement) (options : RecipeOptions) (build : Produce Str
   let (worker,uses) ← build root
   return ({worker with
     symbol := entry.symbol, root, host := true, freshBanks := true
-    callSite := entry.callSite, boundCall := entry.boundCall, boundEntries := []
+    valueLabels := entry.valueLabels, callSite := entry.callSite, boundCall := entry.boundCall, boundEntries := []
     stateTypes := (hostStateTypes worker.records q.decl ++ worker.stateTypes).eraseDups
     runtime := layout.convention.runtime root || q.decl.args.head?.any (·.ty == .owner)},uses)
 

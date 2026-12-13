@@ -2,6 +2,7 @@
 import Vive.Source.Headers.Render
 import Vive.Source.HeaderKinds
 import Vive.Source.PathLiteral
+import Vive.Std.Manifest
 import Vive.Identifier.Fresh
 import Vive.Surface.Export.Body
 import Vive.Surface.Frame.Family.Private
@@ -56,11 +57,17 @@ private def writeWords (result? : Option String) (words : List String) (text : S
   | head :: tail =>
     tail.foldl (fun out w => out.push ' ' ++ renderWord result? w) (text ++ renderWord result? head)
 
+private def importLabel (path : String) :=
+  if path.endsWith ".vive" then (Lean.Json.str path).compress
+  else if Vive.Std.Library.all.any (·.name == path) then "std." ++ path
+  else PathLiteral.render path
+
 private def writeHeader (name : Option String) (d : Declaration) (text : String) : String := Id.run do
   if (Frame.TypeNames.declared? d).isSome then return writeWords name d.nominalWords text
   let words := match sourceHeader d.header.words with
-    | "import" :: path :: tail => "import" :: PathLiteral.render path :: tail
-    | "providers" :: paths => "providers" :: paths.map PathLiteral.render
+    | "import" :: path :: tail => "import" :: importLabel path :: tail
+    | "pub" :: "import" :: path :: tail => "pub" :: "import" :: importLabel path :: tail
+    | "providers" :: paths => "providers" :: paths.map importLabel
     | other => other
   let some proc := d.procedure | return writeWords name words text
   let (pre,rest) := words.span (· != "(")

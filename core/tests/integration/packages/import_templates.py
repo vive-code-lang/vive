@@ -8,35 +8,41 @@ from scoped_imports import invoke, package
 
 
 def public_templates(work):
-    entry = "imports desk index\ninstantiate Answer run\n"
+    entry = "import desk (Answer), index\ninstantiate Answer run\n"
     pkg = package(work, "templates", entry)
     client = pkg / "lib.vive"
     source = """pub family Answer name
-  fn name() -> value:word
+  pub fn name() -> value:word
     expand Fill value
-fragment Fill dst
+    return value
+fragment Fill(place dst)
   dst = 7
 """
     # A diamond has one provider. Hiding its last edge invalidates a warm read.
-    (pkg / "owner.vive").write_text(source)
-    (pkg / "desk.vive").write_text("pub import index.vive\n")
+    owner = pkg / "owner.vive"
+    owner.write_text(source)
+    desk = pkg / "desk.vive"
+    desk.write_text("pub import index (Answer)\n")
     index = pkg / "index.vive"
-    index.write_text("pub imports owner\n")
+    index.write_text("pub import owner (Answer)\n")
     assert invoke(pkg, "run", "--entry", "run")["result"] == 7
-    index.write_text("imports owner\n")
+    index.write_text("import owner (Answer)\n")
     for cache in ("cache", "cold"):
         invoke(pkg, cache=cache, error="unknown declaration family 'Answer'")
-    # The nested fragment resolves at the use site.
-    index.write_text("pub imports owner other\n")
-    (pkg / "other.vive").write_text("fragment Fill dst\n  dst = 8\n")
-    invoke(pkg, error="ambiguous declaration family 'Fill'")
-    client.write_text("imports other\n" + entry)
-    assert invoke(pkg, "run", "--entry", "run")["result"] == 8
-    client.write_text(entry + "fragment Fill dst\n  dst = 9\n")
-    assert invoke(pkg, "run", "--entry", "run")["result"] == 9
+    # The nested private fragment belongs to the declaring file.
+    index.write_text("pub import owner (Answer), other (Fill)\n")
+    (pkg / "other.vive").write_text("pub fragment Fill(place dst)\n  dst = 8\n")
+    client.write_text("import other (Fill)\n" + entry)
+    assert invoke(pkg, "run", "--entry", "run")["result"] == 7
+    client.write_text(entry + "fragment Fill(place dst)\n  dst = 9\n")
+    assert invoke(pkg, "run", "--entry", "run")["result"] == 7
+    owner.write_text(source.replace("dst = 7", "dst = 4"))
+    for cache in ("cache", "cold"):
+        assert invoke(pkg, "run", "--entry", "run", cache=cache)["result"] == 4
     # A generated host leaf belongs to the instantiating file.
-    (pkg / "owner.vive").write_text("family Host name\n  pub extern c fn name x:word -> value:word = read_word\n")
-    client.write_text("imports desk\ninstantiate Host sample\n")
+    owner.write_text("pub family Host name\n  pub extern c fn name x:word -> value:word = read_word\n")
+    desk.write_text("pub import owner (Host)\n")
+    client.write_text("import desk (Host)\ninstantiate Host sample\n")
     manifest = pkg / "vive.toml"
     head = manifest.read_text() + '[exports]\nsample="vive_sample"\n[native]\n'
     args = ("emit", "-o", str(work / "host"))
@@ -50,18 +56,42 @@ def fragment_lookups(work):
     provider = package(work, "behavior", "")
     source = provider / "lib.vive"
     api = package(work, "bridge", "", provider.name)
-    app = package(work, "choice", """imports rules
-fn choose() -> value:word
+    app = package(work, "choice", """import rules (Assign)
+pub fn choose() -> value:word
   expand Assign value
+  return value
 """, api.name)
-    (app / "rules.vive").write_text("pub imports nested\nfragment Assign x\n  expand touch x\n")
-    (app / "nested.vive").write_text("fragment touch x\n  x = 3\n")
+    (app / "rules.vive").write_text("import nested (touch)\npub fragment Assign(place x)\n  expand touch x\n")
+    (app / "nested.vive").write_text("pub fragment touch(place x)\n  x = 3\n")
 
     assert invoke(app, "run", "--entry", "choose")["result"] == 3
-    source.write_text("fn touch x:word\n  return\n")
+    source.write_text("pub fn touch x:word\n  return\n")
     assert invoke(app)["admitted_packages"] == ["behavior@1"]
     for cache in ("cache", "cold"):
         assert invoke(app, "run", "--entry", "choose", cache=cache)["result"] == 3
+
+
+def archive_fragments(work):
+    lib = package(work, "counter", """pub fragment Update(place dst, syntax operation=Increment)
+  expand operation dst
+fragment Increment(place dst)
+  dst +%= 1
+""")
+    app = package(work, "ledger", """import counter
+fragment Increment(place dst)
+  dst +%= 10
+pub fn main() -> result:word
+  total := 0
+  expand counter.Update(total)
+  expand counter.Update(total, Increment)
+  return total
+""", lib.name)
+    assert invoke(app, "run", "--entry", "main")["result"] == 11
+    invoke(lib, "pack", "--no-summaries", "-o", work / "counter.vpkg")
+    manifest = app / "vive.toml"
+    manifest.write_text(manifest.read_text().replace('counter="../counter"', 'counter={artifact="../counter.vpkg"}'))
+    shutil.rmtree(lib)
+    assert invoke(app, "run", "--entry", "main", cache="cold")["result"] == 11
 
 
 def private_constructor_lookup(work):
@@ -216,5 +246,5 @@ fn trim(i:word) -> n:word = spare(i)?
 
 
 if __name__ == "__main__":
-    run(public_templates, fragment_lookups, private_constructor_lookup, public_signatures,
+    run(public_templates, fragment_lookups, archive_fragments, private_constructor_lookup, public_signatures,
         first_publication, table_dependencies)

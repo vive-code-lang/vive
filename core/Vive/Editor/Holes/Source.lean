@@ -41,9 +41,45 @@ private structure Marker where
   frame : Bool
   raw : Bool
 
+private def between (doc : Document) (first stop : Lean.Lsp.Position) :=
+  doc.map.source.extract (Document.offset doc.map first) (Document.offset doc.map stop)
+
+private def defaultType? (doc : Document) (first : Token) : Option String := Id.run do
+  let mut column := first.column
+  for i in [:first.line-1] do
+    let ts := doc.row (first.line-1-i)
+    let some t := ts[0]? | continue
+    if t.column > column then continue
+    column := t.column
+    if t.text == "places" && ts[1]?.any (·.text == ":") then
+      return some (String.join ((ts.extract 2 ts.size).toList.map Token.text))
+  return none
+
+/-- Keep the result type when replacing an expression with an indented
+    suspension. An implicit result takes the current place default. -/
+private def suspendArrow (doc : Document) (arrow : Token) : Except String (Token × String) := do
+  let source := doc.row arrow.line
+  -- A closure binds its name before `:= fn`.
+  let i := (source.findIdx? (·.text == "fn")).getD 0
+  let input := if (source.extract 0 i).any (·.text == ":=") then
+    #[source[i]!,source[0]!] ++ source.extract (i+1) source.size
+    else source
+  let row := (← Surface.Frame.Logical.prepareHeader doc.path input).tokens
+  let start := Surface.Frame.Logical.argumentStart row
+  let args := row[start]!
+  let parenthesized := args.text == "("
+  let typed := parenthesized && (Surface.Frame.Logical.afterInputs? row start).any fun i => row[i]?.any (·.text == ":")
+  if typed || args.text == ":" || row.any (·.text == "->") then return (arrow,"")
+  let some ty := defaultType? doc source[0]! | throw "declare the result type of the unfinished expression"
+  let spanText := fun a b => between doc (doc.start a) (doc.start b)
+  let stop := (row.find? (·.text == "!")).getD arrow
+  let inputs := (spanText args stop).trim
+  let inputs := if parenthesized then inputs else "(" ++ inputs ++ ")"
+  return (args, inputs ++ ":" ++ ty ++ " " ++ spanText stop arrow)
+
 /-- Walk the token stream once. Only markers need the context used to
     suspend a frame or stand in for an unfinished value. -/
-private def locate (tokens : Array Token) (braced : Bool) : Array Marker := Id.run do
+private def locate (doc : Document) (tokens : Array Token) (braced : Bool) : Array Marker := Id.run do
   let mut depth := 0
   let mut frame := !braced
   let mut raw := false
@@ -51,11 +87,13 @@ private def locate (tokens : Array Token) (braced : Bool) : Array Marker := Id.r
   for i in [:tokens.size-1] do
     let a := tokens[i]!
     let b := tokens[i+1]!
-    let logical := a.text == "fn"
     if depth == 0 && Identifier.valid b.text &&
-        (logical || a.text == "proc" || (!braced && a.text == "implements")) then
+        (a.text == "fn" || a.text == "proc" || (!braced && a.text == "implements")) then
       frame := true
-      raw := !braced && !logical
+      raw := !braced && a.text != "fn"
+      if raw && a.text == "proc" then
+        let row := between doc (doc.start a) (doc.stop (doc.row a.line).back!)
+        raw := !Source.structuredProc row.toSubstring
     if a.text == "{" then depth := depth+1
     if a.text == "}" then depth := depth-1
     if braced && depth == 0 && [";","}"].contains a.text then frame := false
@@ -86,15 +124,15 @@ private def Marker.mask (m : Marker) (doc : Document) (tokens : Array Token) (br
         "\n" ++ String.mk (List.replicate (row[0]!.column + 1) ' ') ++ suspension
         else suspension
       pure (Kind.exit (prior.text == "return"),prior,last,text)
-    else if same && !raw && depth == 0 && ["=","=>"].contains prior.text &&
-        (braced || row.any (·.text == "fn")) then do
+    else if same && !raw && depth == 0 && prior.text == "=>" &&
+        (braced || row.any (fun t => t.text == "fn" || t.text == "proc")) then do
       if braced then
         let some semi := next | throw s!"{name}: missing ';'"
         pure (.exit true,prior,semi, "{ " ++ suspension ++ "; }")
       else
-        -- Keep the arrow that declares the anonymous result.
-        let first := if prior.text == "=>" then a else prior
-        pure (.exit true,first,last,"\n  " ++ suspension)
+        let (first,header) ← suspendArrow doc prior
+        let indent := String.mk (List.replicate (row[0]!.column + 1) ' ')
+        pure (.exit true,first,last,header ++ "\n" ++ indent ++ suspension)
     else if same && !raw && ["=",":="].contains prior.text then do
       let mut head := i-2
       while head > 0 && !["{",";","}"].contains tokens[head-1]!.text &&
@@ -134,7 +172,7 @@ private def Marker.mask (m : Marker) (doc : Document) (tokens : Array Token) (br
 def discover (doc : Document) : Except String (Array Hole) := do
   let tokens := doc.rows.flatten
   let braced := Surface.Preamble.present doc.map.source
-  let marks := locate tokens braced
+  let marks := locate doc tokens braced
   if marks.isEmpty then return #[]
   let mut holes := #[]
   let mut occupied := tokens.foldl (fun ns t => ns.insert t.text) ({} : Std.HashSet String)

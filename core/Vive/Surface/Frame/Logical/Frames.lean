@@ -57,12 +57,12 @@ def physicalHeader (file : Option String) (site : Token) (vis : List String) (n 
           masked, inputs := [], outputs := [], failure := [], expression := #[]}
 
 def expressionTail : Parse (Array Token) := do
-  if bodyMarkers.contains (← Surface.peek).text then
-    discard Surface.take
-    let c ← get
-    return c.tokens.extract c.pos (c.tokens.size-1)
-  Surface.expect "<eof>"
-  return #[]
+  let marker ← Surface.take
+  if marker.text == "<eof>" then return #[]
+  unless bodyMarkers.contains marker.text do
+    Surface.syntaxError marker "expected an indented body or '=> expression'"
+  let c ← get
+  return c.tokens.extract c.pos (c.tokens.size-1)
 
 def Schema.header (schema : Schema) (file : Option String) (site : Token) (vis : List String) (n : String)
     (cold : Bool) : Parse Header := do

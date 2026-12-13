@@ -4,7 +4,7 @@ import ViveProofs.Parser.Family.Directive.Copied
 import ViveProofs.Parser.Family.Named.Source
 
 /-! Fragment calls resolve in the prepared family environment.
-    Recursion compares names on the enclosing path. Errors map
+    Recursion compares definition sites on the enclosing path. Errors map
     to the use site's original file, line and column. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (ExpandedRow DeclarationFamilies)
@@ -41,11 +41,11 @@ def scopedIn (ctx : Context) (raw : Use) (n : Nat) (active : Active) : Use :=
 @[simp] theorem scopedIn_family (raw : Use) : (scopedIn fs raw n active).family = raw.family := scoped_family raw
 
 def Application (path : String) (fs : Context) (r : ExpandedRow) (active : Active) (u : Use) :=
-  ∃ raw, Declared.Document (Declared.Application (Declared.origin r) fs.families true) (file path r) r.text r.origin.number raw ∧
+  ∃ raw, Declared.Document (Declared.Application (Declared.origin r) fs.families true) path r.text r.origin.number raw ∧
     u = scopedIn fs raw r.origin.number active
 
 def Call (path : String) (fs : Context) (row : ExpandedRow) (active : Active) (u : Use) :=
-  Application path fs row active u ∧ u.name ∉ active.parents.map Prod.fst
+  Application path fs row active u ∧ u.family.definitionId ∉ active.parents.map Prod.fst
 
 def cycle (path : String) (r : ExpandedRow) (name : String) :=
   let col := r.origin.column ((indentation r).length+1)
@@ -54,19 +54,19 @@ def cycle (path : String) (r : ExpandedRow) (name : String) :=
   s!"{file path r}:{r.origin.number}:{col}: {code}: {msg}"
 
 def Refused (path : String) (fs : Context) (r : ExpandedRow) (active : Active) (msg : String) :=
-  (∃ e, invoke (file path r) r fs.families = .error e ∧ locate path r e = msg) ∨
-  (∃ u, Application path fs r active u ∧ u.name ∈ active.parents.map Prod.fst ∧ cycle path r u.name = msg)
+  (∃ e, invoke path r fs.families = .error e ∧ locate path r e = msg) ∨
+  (∃ u, Application path fs r active u ∧ u.family.definitionId ∈ active.parents.map Prod.fst ∧ cycle path r u.name = msg)
 
-private theorem infer_eq {fs : Context} {row : ExpandedRow} (hit : invoke (file path row) row fs.families = .ok u) :
+private theorem infer_eq {fs : Context} {row : ExpandedRow} (hit : invoke path row fs.families = .ok u) :
     resolve path fs row active =
-      if u.name ∈ active.parents.map Prod.fst then .error (cycle path row u.name) else .ok (scopedIn fs u row.origin.number active) := by
+      if u.family.definitionId ∈ active.parents.map Prod.fst then .error (cycle path row u.name) else .ok (scopedIn fs u row.origin.number active) := by
   simp only [resolve,hit,Except.mapError,bind,Except.bind,List.any_eq_true,beq_iff_eq,List.mem_map,Vive.Surface.failAt]
   split <;> rfl
 
 theorem resolve_iff : resolve path fs row active = .ok u ↔ Call path fs row active u := by
   unfold Call Application
   simp only [←Declared.invocation_iff]
-  cases hit : invoke (file path row) row fs.families with
+  cases hit : invoke path row fs.families with
   | error _ => simp [resolve,hit,Except.mapError,bind,Except.bind]
   | ok use =>
     rw [infer_eq hit]
@@ -77,11 +77,11 @@ theorem resolve_iff : resolve path fs row active = .ok u ↔ Call path fs row ac
 theorem refused_iff : resolve path fs row active = .error msg ↔ Refused path fs row active msg := by
   unfold Refused Application
   simp only [←Declared.invocation_iff]
-  cases hit : invoke (file path row) row fs.families with
+  cases hit : invoke path row fs.families with
   | error _ => simp [resolve,hit,Except.mapError,bind,Except.bind]
   | ok use => rw [infer_eq hit]; split <;> simp_all
 
-theorem Call.resolved (h : Call path fs row active u) : fs.families.lookup? u.name = some u.family ∧ u.family.statements := by
+theorem Call.resolved (h : Call path fs row active u) : Declared.Present fs.families u.name u.family ∧ u.family.statements := by
   obtain ⟨raw,hit,rfl⟩ := h.1
   simpa using hit.resolves
 

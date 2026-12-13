@@ -161,19 +161,19 @@ Set `arithmetic checked`, `wrapping` or `trap` for subsequent functions. Overrid
 ```vive
 places: word
 
-fn pages(n, per_page) =>
+pub fn pages(n, per_page):word
   guard per_page != 0
   q := n / per_page
   if n % per_page == 0 return q
   return q + 1
 
-fn fits(start count limit) -> bool = start <= limit && count <= limit - start
+pub fn fits(start count limit):bool => start <= limit && count <= limit - start
 
-fn next_index(x:u8) => word(x) + 1
-fn next_byte(x:u8) -> u8 = x +% 1
+pub fn next_index(x:u8) => word(x) + 1
+pub fn next_byte(x:u8):u8 => x +% 1
 
-type Delta = range<-60,60,i16>
-fn change(x y:i16): Delta = Delta(i32(x) - i32(y))
+pub type Delta = range<-60,60,i16>
+pub fn change(x y:i16):Delta => Delta(i32(x) - i32(y))
 ```
 
 `pages` avoids `n + per_page - 1`. `fits` admits empty intervals at the end. `next_index(255)` gives 256, `next_byte(255)` gives 0. For `x:u8`, `x ^ ~0` flips eight bits. `step := 1 << x` shifts a word. In `(x + 1) + y`, a wider `y` cannot prevent byte overflow.
@@ -246,19 +246,19 @@ Logical calls supply live inputs. `invoke` takes parameters including `?slot`, t
 ```vive
 places: word
 
-private fn interval(?first, start, count) -> first past
+proc interval(?first, start, count) -> first past
   stop := start + count
   return start stop
 
-fn span_length(start, count) =>
+pub fn span_length(start, count):word
   if !try invoke interval(lo, start, count, hi) return 0
   return hi - lo
 
-fn endpoints(start, count) -> a b = interval(start, count)?
+pub fn endpoints(start, count) -> a b => interval(start, count)?
 
-private fn peek(src:bytes, i) => src[i]
+fn peek(src:bytes, i) => src[i]
 
-fn following(src:bytes, n index) =>
+pub fn following(src:bytes, n index):word
   if try invoke peek(src[..n], index + 1, octet) return octet
   return 256
 ```
@@ -297,12 +297,12 @@ pub fn priority(urgent ready:word) -> rank:word
   else if ready != 0 then rank = 2
   else rank = 1
 
-fn gcd(val a b) =>
+pub fn gcd(val a b):word
   while b != 0
     a b = b, a % b
   return a
 
-fn odds(start, stop) =>
+pub fn odds(start, stop):word
   count := 0
   for i in start..stop
     if (i & 1) == 0 continue
@@ -558,15 +558,16 @@ In `std/byte_copy.vive`, `byte_copy(src, edit dst)?` returns length. `byte_copy_
 `unicode.vive`
 
 ```vive
-imports std/utf8_borrow
+import std.utf8 (utf8_validate)
+import std.utf8_borrow (utf8_from_bytes, utf8_borrow_get, utf8_borrow_len)
 places: word
 
-fn status(src:bytes) -> ok prefix bad
+pub fn status(src:bytes) -> ok prefix bad
   if try invoke utf8_validate(src, n, width)
     return 1 n 0
   return 0 n width
 
-fn width_of(data:bytes, first stop) =>
+pub fn width_of(data:bytes, first stop):word
   invoke utf8_from_bytes data view valid error ?
   using view
   invoke utf8_borrow_get data view first stop part ?
@@ -656,8 +657,8 @@ fn shifted(dx:i16): word
 `shifted(1)` gives 39. Widen before squaring. For atomic `shift`, check additions before writing. Importers use `rows.Point` (§11).
 
 - Pass arrays or vectors to `Row[]` or slice `items[first,count]` over live elements. Vector length is read before the next argument.
-- Name the slice `xs:Row[] := items[..]`. `for x in xs` copies, `for i, x in xs` adds the index, `for x in &xs` borrows. Open `row(x y)` selectively. In `table.rows[key]`, indices start at zero within that row.
-- `for i, place row in rows` accesses native fields without copying. `for place ..row in rows` opens all direct fields. `in &rows` fails for native views.
+- `for x in xs` copies, `for i, x in xs` adds the index, `for x in &xs` borrows. Open `row(x y)` selectively. A window such as `xs[first,count]` or a selected `table.rows[key]` starts at index zero.
+- `for i, place row in rows` accesses native fields without copying. `place ..row` opens all direct fields. Write `in edit rows[first,count]` for a writable window. `in &rows` fails for native views.
 - `for set x in xs` updates a local, unchanged on empty input. `over a..b` or `over a..=b` sets the range once. Every reached access must fit.
 - `where predicate` filters visits. Without `over`, unequal lengths refuse before any visit. With `over`, a short input can refuse after edits.
 
@@ -1181,7 +1182,7 @@ fn visit(i:word) -> mask hits:word
 
 Run `./vive package pack data -o data.vpkg` then `./vive run cache --entry visit --inputs 1`. Inspect the archive with `./vive package signature data.vpkg --entry ReadMask`. Locally, `import index.vive` and `imports index` both require `pub` on the group.
 
-`derive zero` accepts integers or constants in field order. Other fields use `..0`. Aliases inherit this empty value. Shift defaults to 0. Only row 1 was hit, yielding `word.max,0`. Constructors keep ordinary defaults. `using bins:buffer<word>[4] := ..0` builds independent owners. Pass `edit bins[i]` to grow one. Edits survive refusal.
+`derive zero` accepts integers or constants in field order. Other fields use `..0`. Aliases inherit this empty value. A physical procedure can use `call ..0<Index<word>> out ?`. Shift defaults to 0. Only row 1 was hit, yielding `word.max,0`. Constructors keep ordinary defaults. `using bins:buffer<word>[4] := ..0` builds independent owners. Pass `edit bins[i]` to grow one. Edits survive refusal.
 
 ### Specialize an algorithm by type
 
@@ -1190,33 +1191,31 @@ Infer T in `fn first<T>(rows:T[]) -> item:&T@rows` from inputs and destinations 
 `weight.vive`
 
 ```vive
-interface Weight
-  type Item
-  fn cost(self:&Self, x:Item) -> word
+interface Weight<Item>
+  fn cost(self:&Self, x:Item):word
 
 record Rate factor:word derive copy forget
 record Fixed price:word derive copy forget
 
-private fn bill(r:&Rate, x:word): word = r.factor * x
-private fn flat(f:&Fixed, x:word): word = f.price
+fn bill(r:&Rate, x:word):word => r.factor * x
+fn flat(f:&Fixed, x:word):word => f.price
 
-impl Weight for Rate
-  type Item = word
+impl Weight<word> for Rate
   cost = bill
-impl Weight for Fixed
-  type Item = word
+impl Weight<word> for Fixed
   cost = flat
 
-private dynamic Plan = Weight<word>
-  Metered:Rate
-  Flat:Fixed
+variant Plan
+  Metered rate:Rate
+  Flat price:Fixed
+impl Weight<word> for Plan
 
-private fn twice<P>(policy:&P, val a b:word): word
+fn twice<P>(policy:&P, val a b:word):word
   return Weight.cost(policy, a)? + Weight.cost(policy, b)?
 
-fn total(mode n:word): word
+pub fn total(mode n:word):word
   let plan:Plan
-  if mode
+  if mode != 0
     plan = Metered(Rate(2))
   else
     plan = Flat(Fixed(3))
@@ -1224,16 +1223,16 @@ fn total(mode n:word): word
   return twice(&plan, n, 1)?
 ```
 
-`methods Weight.cost` enables `policy.cost(a)?` in this file. `methods bill as cost` would select `bill` even if Rate gained an inherent method. Rate dispatches statically. Plan chooses at runtime.
+Each receiver fixes one associated-type tuple. A bodyless `impl` delegates to the active case’s sole payload.
 
-In this open host table `source` defaults to `&Self`. `Catalog_labels` lends `bytes[]@source`. Shared references and aliases also inherit the receiver’s lifetime.
+An open host table uses `dynamic`. Here `source` defaults to `&Self`. `labels` lends `bytes[]@source`.
 
 `catalog.vive`
 
 ```vive
-dynamic Catalog source
-  labels id:word -> names:bytes[]
-  count -> n:word
+pub dynamic Catalog(source)
+  fn labels(id:word) -> names:bytes[]
+  fn count() -> n:word
 ```
 
 For arithmetic on T, generate width-specific implementations.
@@ -1241,23 +1240,22 @@ For arithmetic on T, generate width-specific implementations.
 `widths.vive`
 
 ```vive
+methods Extent.length
 record Range<T> lo hi:T derive copy forget
-interface Extent
-  type Width
-  fn length(self:&Self) -> Width
+interface Extent<Width>
+  fn length(self:&Self):Width
 
 static for T in [u8 u16 u32 word]
-  private fn length_{T}(r:&Range<T>) -> T = r.hi - r.lo
-  impl Extent for Range<T>
-    type Width = T
+  fn length_{T}(r:&Range<T>):T => r.hi - r.lo
+  impl Extent<T> for Range<T>
     length = length_{T}
 
-fn bytes_between(a b:u8): word
+pub fn bytes_between(a b:u8):word
   r := Range(a, b)
   return r.length()?
 ```
 
-`r.length()?` selects `Extent.length(&r)?` before a free `length`, even with explicit type arguments. Subtraction uses the instance width. `bytes_between(8,3)` refuses. To lend a field generically, bind `impl<T> Reader for Boxed<T>`.
+`r.length()?` calls the selected `Extent.length(&r)?`. `bytes_between(8,3)` refuses. A generic binding can use `impl<T> Reader<T> for Box<T>`.
 
 ### Capture a local operation
 
@@ -1772,7 +1770,7 @@ cc -std=c11 -Icore/runtime levels/check.c levels/liblevels.a -pthread -lm -o lev
 levels/check
 ```
 
-At byte 2 out stays 513. Flat C exports publish fresh outputs only on **true**, even for slots live on both exits. Return status and error on success. To refuse with data edit a record. Entry refusal changes nothing. Completed edits survive.
+At byte 2 out stays 513. C result pointers publish only on **true**. Entry rejection makes no edits. Completed edits survive refusal. To return named, copyable values on both exits, list the symbol in `[native]` `value_roots`. Read `->` fields when `ok` is true and `!` fields when `refused` is true.
 
 Zero a separate `vv_slot_state` per history. `expand EnsureState s (create()?)` constructs slot zero when empty. Use `update(edit s[0], x)?` once occupied. `s:&slots<T>` takes `const vv_slot_state *`. Faults invalidate edited handles. Disposal releases residents and resets the handle.
 

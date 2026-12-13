@@ -95,7 +95,7 @@ def Defaults (s : Cursor) (env : Frame.Substitution.Bindings) : List TemplateFor
   | [], xs => xs = []
   | f::fs, xs => ∃ src, f.default? = some src ∧
       let value := if f.input.captured then src else Frame.Substitution.text src env
-      '\n' ∉ value.toList ∧ ∃ ys, Defaults s (env.insert f.key value) fs ys ∧ xs = ⟨f,value,s,s,some []⟩ :: ys
+      '\n' ∉ value.toList ∧ ∃ ys, Defaults s (env.insert f.key value) fs ys ∧ xs = ⟨f,value,s,s,some {}⟩ :: ys
 
 theorem defaults_iff : Frame.DeclarationFamily.fillDefaults s env fs = some xs ↔ Defaults s env fs xs := by
   induction fs generalizing env xs with

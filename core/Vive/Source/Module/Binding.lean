@@ -140,7 +140,7 @@ def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
 
 /-- An explicit procedure parameter can be supplied by another root.
     Count identities, so re-exporting the same worker cannot create ambiguity. -/
-private def HeaderProviders.compose (p : HeaderProviders) (files : Files) : Except String Files := do
+def HeaderProviders.compose (p : HeaderProviders) (files : Files) : Except String Files := do
   let mut names := files.names
   for (file,env) in p.headers do
     if env.calls.bindings.isEmpty then continue
@@ -163,7 +163,7 @@ def HeaderProviders.bindMethods (providers : HeaderProviders) (files : Files) : 
   let associated := providers.headers.fold (fun acc file env =>
     if env.calls.associated.isEmpty then acc else
     let names := files.names.getD file {}
-    Surface.Frame.Interface.index (names.interfaces calls) env.calls.publicBindings acc) calls.associated
+    calls.indexImplementations (names.interfaces calls) env.calls.publicBindings acc) calls.associated
   {providers with calls := {calls with associated}}
 
 /-- Derive public alias layouts from the complete nominal index. -/

@@ -82,7 +82,7 @@ A source file or package can combine functions and physical procedures. Each has
 <a id="s-frame-002"></a>
 **S-FRAME-002 - Typed modules.** Indent a function body under its header. Use `=>` for a single expression on the header line. For example, `fn next(n:word):word => n +% 1` returns one wrapping sum. To name success results, list them after `->`. Use `!` for refusal results. The [input and exit rules](#declare-inputs-and-the-two-exits) specify the modes, defaults and origins on each path.
 
-A named signature supplies the whole contract. Given `signature Step n:word -> value:word, limit:word=4`, the body `fn next:Step => n +% 1` returns the increment and the default limit. A list of expressions supplies named results in order. A header with an inline body cannot have a second, indented body.
+A named signature supplies the whole contract. Given `signature Step n:word -> value:word, limit:word=4`, the body `fn next:Step => n +% 1` returns the increment and the default limit. A list of expressions supplies named results in order. An expression must follow `=>` on the same line. For an indented body, leave the marker off the header.
 
 Use `pub` to publish a declaration. The function below reads a record and returns a reference into it.
 
@@ -239,7 +239,9 @@ results follow `->` order. A returned take passed by value is a result,
 even when the worker reused its input slot. A C or Rust struct return
 also publishes the `!` payload on ordinary refusal. The CLI reports it as
 `error` in `!` order, with `result` null. Editable scalar inputs
-keep their written values on either exit. [Host interfaces](../../core/spec/SPEC.md#vc-013)
+keep their written values on either exit. The public declaration supplies
+the host labels even if the implementation uses different place names.
+[Host interfaces](../../core/spec/SPEC.md#vc-013)
 
 ```vive
 pub fn extent(origin size limit:word):word
@@ -326,9 +328,9 @@ include `cursor:Position@data`, each cursor belongs to its own group's
 `data`. An output type can name one input explicitly, as in
 `Position@left.data`.
 A local function sees the signatures and type defaults visible at its
-enclosing procedure's header. As in a top-level declaration, `=>`
-introduces one unnamed result of the default place type. Its body can
-be a value on that line or a block. A local formal or group hides an enclosing
+enclosing procedure's header. When there are no declared results,
+`=> expr` supplies one anonymous result of the default place type.
+A local formal or group hides an enclosing
 group of the same name throughout the local body. Other groups remain
 available for capture. Each lender in an alternative or simultaneous
 loan resolves within that scope. A result annotation alone does not
@@ -1008,8 +1010,18 @@ list of items and an equally long list of collection paths, as in
 the index. Without `over`, the loop reads lengths in source order and
 refuses at the first mismatch, before binding items or testing `where`.
 This includes empty collections and those bound to lazy places.
-Each path names a collection or field, optionally borrowed with `&`.
+Each path can select a field or a byte or typed window.
+An input such as `&jobs[first,count]` borrows each selected resident.
+Write `edit dst[first,count]` to open an exclusive window for a
+`place` binder. An unmarked window is shared.
 Each packed input uses its own cell width at the common index.
+
+The loop opens each selected window once in input order, before
+evaluating any `over` bounds. Each window must fit even if the loop
+visits no indices. In a whole traversal the check for equal lengths
+follows each selection. A refused selection or length mismatch skips
+later selections. Window indices start at zero, so
+`for i, a b in left[3,2] right[5,2]` visits `i` equal to 0 and 1.
 
 The loop processes the bindings in order at each index. A bare item
 receives a fresh value. A `set` or `place` marker applies to one item.
@@ -2195,7 +2207,13 @@ A top-level `fragment Name(parameters)` defines a reusable sequence of source li
 
 A template name can be a dotted path in the visible scope, as in
 `instantiate layout.Rows` or `expand layout.Count(row)`. The whole path
-identifies the template.
+identifies the template. A literal nested call uses the lexical
+bindings of the defining file, including private helpers. A name
+supplied through a template parameter uses the file that supplied it.
+Forwarding that name preserves its origin. A literal in a default
+belongs to the declaring file. Recursion is determined by the
+definition site, so aliases denote the same template and equal
+spellings in distinct modules can denote different templates.
 
 Every statement fragment invocation requires `expand`, including in another fragment, an assembly block or a generated procedure. An ordinary call never selects a fragment. Adding a procedure, local function or constructor with the same name leaves an explicit expansion unchanged.
 
@@ -5412,7 +5430,7 @@ pub fn norm3(a b c:word):word !{spawn}
 <a id="s-task-002"></a>
 #### S-TASK-002 - Disjoint mutable byte windows
 
-Workers can edit disjoint windows of a shared mutable byte view. For example, pass `edit data[..low]`, `edit data[low..high]` and `edit data[high..]` in ascending or descending address order. All cuts are checked before dispatch. Empty windows are valid. Shared readers can overlap one another.
+Workers can edit disjoint windows of a shared mutable byte view. For example, pass `edit data[..low]`, `edit data[low..high]` and `edit data[high..]` in ascending or descending address order. All cuts are checked before dispatch. Adjacent windows can share a cut of a named integer type. An intervening edit ends that sharing. Empty windows are valid. Shared readers can overlap one another.
 
 For a six-byte view with cuts 1 and 3, the [three workers](../tests/concurrency/scopes/partition.vive) paint one, two and three bytes. Denying the third launch still leaves the first three bytes painted. Reversing the launch order changes which bytes have been written. A reversed interval refuses before any worker starts. [Launch and partial-write tests](../tests/component/test_scoped_tasks.py)
 
@@ -5612,22 +5630,35 @@ Imported and forwarded declarations retain their public bounds. A fixed package 
 
 An interface declares methods and associated types. The first input is `Self` or `ref<Self>`. The receiver's module owns the implementation, or the interface's module does for a primitive receiver. Each implementation supplies every member exactly once. The receiver fixes the associated types in declaration order, including output types absent from the inputs. After substitution, target and method must agree on types, by-value copying, both exit masks and loan origins. A method promising read access cannot select a target that needs edit access. Specialization checks the selected static requirements.
 
-An indented or braced logical interface can place a shared input group after
-its name, as in `interface Reader self:&Self` or `dynamic Sink(..Context)`.
-Each method starts with those inputs in the declared order and modes, followed
-by its own inputs. The shared group uses the same syntax as the inputs of a
-named signature. Its names are in scope for result annotations, including
-loans such as `@self`. The complete method must have distinct input names.
-An implementation receives the complete input list. A method can default a
-trailing input with or without parentheses. For example, given
-`interface Reader { read self:&Self step:word=5 -> word; }`,
-`reader.read()?` supplies 5 and `reader.read(3)?` supplies 3.
+Use `pub interface` to export a contract. Name its associated types in
+angle brackets, in declaration order. Each indented `fn` declares one
+method. Its parenthesized inputs may span lines. Associated names, method names and the implicit `Self` must be
+distinct. The declaration needs at least one method.
 
-For example, `pub interface Accumulate { type Item; fn push(edit self:Self, item:Item); }` declares a method. `impl Accumulate for Total { type Item = word; push = add; }` binds its target. The caller writes `Accumulate.push(edit total,n)?;`. In an indented module, indent the members under their declaration. [Interface and dispatch examples](../../core/std/accumulate.md)
+```vive
+pub interface Accumulate<Item>
+  fn push(edit self:Self, item:Item)
 
-With `import accumulate as lib`, write `impl lib.Accumulate for Total`. Receiver calls and associated types refer to the interface exported by `accumulate` under any visible alias, in both standalone files and packages. An implementation of a private interface stays in its declaring file, even if another file exports an interface with the same name.
+impl Accumulate<word> for Total
+  push = add
+```
 
-A generic implementation such as `impl<T> Read for Cell<T>` applies the receiver constructor to all implementation parameters in order. Associated types can depend on those parameters. Targets correspond by parameter position. Generic and concrete implementations must be disjoint. After alias resolution, sibling methods must agree on the receiver and associated-type domain. The interface query reports the ordered members and method families.
+The caller writes `Accumulate.push(edit total,n)?`. Each receiver fixes
+one associated-type tuple. With `import accumulate as lib`, write
+`impl lib.Accumulate<word> for Total`. The binding refers to the defining
+interface under every visible alias. A private interface and its
+implementations stay in the declaring file. [Worked examples](../../core/std/accumulate.md)
+
+A shared input group follows the interface name and associated names,
+as in `interface Reader<Item>(self:&Self)` or `dynamic Sink(..Context)`.
+Each method takes those inputs first, in the declared order and modes.
+The shared names are in scope for result origins such as `@self`.
+The complete method must have distinct input names. An implementation
+receives the complete input list. With `fn read(step:word=5):Item`
+under that Reader, `Reader.read(&r)?` supplies 5 and
+`Reader.read(&r, 3)?` supplies 3.
+
+A generic implementation such as `impl<T> Read<T> for Cell<T>` applies the receiver constructor to all implementation parameters in order. Associated types can depend on those parameters. Targets correspond by parameter position. Generic and concrete implementations must be disjoint. After alias resolution, sibling methods must agree on the receiver and associated-type domain. The interface query reports the ordered members and method families.
 
 A receiver call `pair.advance(n)?` supplies `pair` as the first input. The file can select a declaration with `methods steps.increment as advance` or `methods Counter.advance` when `Counter` is an interface. A comma separates selections. Without `as`, the last component of the selected name becomes the method name. An unknown, inaccessible or repeated selection is an error at the directive, even if unused. A selection applies only to receiver calls in this file. It takes precedence over any inherent method and fixes the declaration before type checking. An incompatible receiver is an error. [Imported receiver tests](../../core/tests/integration/packages/import_methods.py)
 
@@ -5639,23 +5670,36 @@ The receiver can be a named place or a path through fields and indexed elements.
 
 #### Choosing a dynamic implementation
 
-**Closed alternatives.** `dynamic Op = Accumulate<word> { Sum:Total, Max:Largest }` declares a nominal variant. Each alternative satisfies the same associated-type tuple. Dispatch uses an exhaustive checked match. A shared receiver lends the selected payload. A consuming receiver restores its case on exits that retain it. Aliases and compiled packages preserve the defining identities, static bindings and required generic bodies.
+**Closed alternatives.** A bodyless `impl` delegates to an ordinary
+variant’s payloads. Each case must have one payload that implements
+the interface with the same associated types.
 
-**Inline receiver contract.** An open receiver can declare a method
-list under `dynamic Reader` or inside `dynamic Reader { … }`.
-This declares `interface Reader` and binds `dynamic Reader = Reader`.
+```vive
+variant Op
+  Sum total:Total
+  Max largest:Largest
+impl Accumulate<word> for Op
+```
+
+Each method dispatches through an exhaustive checked match. A shared
+receiver lends the selected payload. An owned receiver restores its
+case on each exit that retains it. The same variant can delegate
+multiple interfaces. Generic delegation substitutes the variant’s
+type arguments in its payload types. Aliases and compiled packages
+preserve the defining identities and required generic bodies.
+
+**Inline receiver contract.** Indent the method signatures under
+`dynamic Reader` to declare its interface and bind `dynamic Reader = Reader`.
 The same visibility applies to both declarations. In an inline open
 contract the first input defaults to `&Self` by position. An explicit
 type or a named place type takes precedence. A vacant `ref<T>` or
 `slice<T>` with an omitted origin borrows from that first input,
 including when an alias supplies the result type or another input
 is borrowed. The frontend resolves the type before applying this rule.
-It checks explicit origins and slot modes as declared. In an
-interface or inline dynamic receiver, `fn` is optional before
-a method name other than `type` or `fn`. Use a separate named
-contract to bind associated types or enumerate alternatives.
+It checks explicit origins and slot modes as declared. Use a separate
+named interface to fix associated types on an open receiver.
 
-**Open host table.** `pub dynamic Decoder = Decode<word>;` fixes the associated types and leaves the implementation to the host. Each method takes `ref<Self>`. A `ref<Decoder>` borrows a host-created descriptor containing an opaque state pointer and a pointer to a table of typed function pointers. The host owns the descriptor. The declaration query lists its table slots in declaration order under `openMethods`. Borrowed inputs follow the scoped C ABI. Besides `edit b:mutbytes`, a method may
+**Open host table.** `pub dynamic Decoder = Decode<word>` fixes the associated types and leaves the implementation to the host. Each method takes `ref<Self>`. A `ref<Decoder>` borrows a host-created descriptor containing an opaque state pointer and a pointer to a table of typed function pointers. The host owns the descriptor. The declaration query lists its table slots in declaration order under `openMethods`. Borrowed inputs follow the scoped C ABI. Besides `edit b:mutbytes`, a method may
 declare `edit value:T` for a `repr C` product or `edit rows:mutview<T>`
 for a contiguous range. Every scalar leaf of an editable object
 must admit all bit patterns. A record is passed by mutable pointer.
@@ -6156,7 +6200,7 @@ output=$(mktemp -d)/reply.vive
 {"status":"ok","result":103}
 ```
 
-The forwarded call returns 103. Resolve any relocated import against its original target. At native export, `nativeC export FILE NAME C_SYMBOL` selects the procedure and the C symbol separately. [Frame emission](../../core/Vive/Surface/Driver/Frame.lean)
+The forwarded call returns 103. Emitted text preserves selected names, aliases and re-exports. Relative paths are rebased to the output directory. Installed modules keep their `std.` names. Calls and type annotations refer to those bindings so importing the emitted file from another directory preserves identities. At native export, `nativeC export FILE NAME C_SYMBOL` selects the procedure and the C symbol separately. [Frame emission](../../core/Vive/Surface/Driver/Frame.lean)
 
 If a frame depends on a sibling's private grant, a compiler-generated private capture or an interface identity required by a generic implementation or dynamic receiver, the product imports the original file. The selected Core name remains callable. Only the defining file can use its private grants. The map covers instructions in the generated file and can be empty for a single import. [File and interface examples](../tests/component/test_named_exports.py)
 

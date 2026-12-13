@@ -148,7 +148,7 @@ class NativeBuild:
             return stats, self.archive(rendered, linked)
         if self.exports.signatures:
             self.data.signatures(self.exports.signatures,
-                                 {u.key: u.receipt["signatures"] for u in rendered if u.spec["host"]})
+                                 {u.key: u.receipt for u in rendered if u.spec["host"]})
         if any(worker.spec["runtime"] for worker in chain(rendered, linked.values())):
             self.sources["runtime"] = []
         if args.action == "emit":

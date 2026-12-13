@@ -88,15 +88,22 @@ def typed_template_paths(work):
     (work / "inputs.vive").write_text("""pub signature Read(n:word)
 pub family Read name
   pub record name value:word derive copy forget
-pub fragment Add(place item)
+pub fragment Add(place item, syntax operation=Default)
+  expand Send(operation, item)
+fragment Send(syntax apply, place item)
+  expand apply item
+fragment Default(place item)
   item +%= 2
 """)
     (work / "reader.vive").write_text("""pub import inputs (Read as Options)
 pub signature Params ..Options
 instantiate inputs.Read(Box)
+fragment Send(place item)
+  item +%= 8
 pub fn read(..Params) -> result:Box
   count := n
   expand inputs.Add(count)
+  expand inputs.Add(count, Send)
   return Box(count)
 """)
     (work / "client.vive").write_text("""import reader (Options as Params, Box)
@@ -106,7 +113,13 @@ pub fn answer(..Params) -> result:word
   x := Local(data.value)
   return x.value
 """)
-    run_native_and_reference(work, work / "client.vive", "answer", [(4, 6)])
+    client = work / "client.vive"
+    run_native_and_reference(work, client, "answer", [(4, 14)])
+    # Deleting the provider's helper cannot expose the client's Send.
+    owner = work / "inputs.vive"
+    owner.write_text(owner.read_text().replace("fragment Send(", "fragment Other("))
+    result = subprocess.run([BIN / "vive", "check", client], capture_output=True, text=True)
+    assert result.returncode == 1 and "unknown declaration family 'Send'" in result.stderr, result
 
 
 def typed_receivers(work):

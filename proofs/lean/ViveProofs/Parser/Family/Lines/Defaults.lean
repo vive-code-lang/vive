@@ -106,51 +106,34 @@ theorem omitted (doc : Declared.Document (Declared.Application origin fs mode) p
   rw [eq]
   intro x m
   simp only [DeclarationFamily.bound] at m
-  split at m
-  · simp at m
-  · obtain ⟨v,have_,hit⟩ := List.mem_filterMap.mp m
-    cases b : v.default? <;> simp [b] at hit
-    obtain ⟨pos,rfl⟩ := hit
-    exact arranged hs v have_ _ b pos.2
+  obtain ⟨v,have_,hit⟩ := List.mem_filterMap.mp m
+  cases b : v.default? <;> simp [b] at hit
+  obtain ⟨pos,rfl⟩ := hit
+  exact arranged hs v have_ _ b pos.2
 
 theorem Omitted.scoped (h : Omitted u) : Omitted (u.scoped n active) := by
   unfold Omitted DeclarationFamily.Use.scoped
   dsimp only
   split <;> exact h
 
-theorem marking (src : String) (env : Substitution.Bindings) (keys : LocalKeys) :
-    (DeclarationFamily.markedDefault src env keys).1 = Substitution.text src env := by
+theorem marking (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (file : String) :
+    (DeclarationFamily.markedDefault src env keys file).1 = Substitution.text src env := by
   simp only [DeclarationFamily.markedDefault,Substitution.text,Diagnostics.Substitution.scan_eq]
   apply String.ext
   simp only [Diagnostics.Substitution.fold_text]
 
+theorem preceding {name : String} (h : Environment e) : Environment (DeclarationFamily.preceding f e name) :=
+  List.foldlRecOn (motive := Environment) _ _ h (fun _ prev _ _ => prev.erase _)
+
 theorem completed (h : Environment u.bindings) (srcs : Omitted u) :
     Environment u.completed.bindings := by
   unfold Use.completed DeclarationFamily.scopedArguments
-  simp only [Id.run]
-  split
+  dsimp only
+  apply List.foldlRecOn (motive := fun args : Substitution.Bindings × LocalKeys => Environment args.1)
   · exact h
-  · simp only [Array.forIn_pure_yield_eq_foldl,List.forIn_pure_yield_eq_foldl,
-        pure_bind,bind_pure]
-    simp only [List.forIn_eq_foldlM,bind,pure,Functor.map,←List.foldl_eq_foldlM]
-    let good (s : ForInStep (MProd Substitution.Bindings (MProd Substitution.Bindings LocalKeys))) :=
-      Environment s.value.1 ∧ Environment s.value.2.1
-    apply (show ∀ s, good s → Environment s.value.1 from fun _ h => h.1)
-    apply List.foldlRecOn (motive := good)
-    · refine ⟨h,?_⟩
-      apply List.foldlRecOn (motive := Environment)
-      · rw [←Array.foldl_toList]
-        apply List.foldlRecOn (motive := Environment)
-        · exact h
-        · exact fun _ prev _ _ => prev.erase _
-      · exact fun _ prev _ _ => prev.erase _
-    intro step prev x mem
-    cases step with
-    | done => exact prev
-    | yield st =>
-      have one : Single (DeclarationFamily.markedDefault x.2 st.2.1 st.2.2).1 := by
-        rw [marking]; exact substituted_text (srcs _ mem) prev.2
-      dsimp only
-      split <;> exact ⟨prev.1.insert _ one,prev.2.insert _ one⟩
+  rintro ⟨bindings,keys⟩ prev ⟨name,src⟩ mem
+  dsimp only
+  rw [marking]
+  exact prev.insert _ (substituted_text (srcs _ mem) (preceding prev))
 
 end ViveProofs.Parser.Family.Lines

@@ -25,54 +25,53 @@ With choice 0, the total advances from 0 to 17 to 42 and the JSON reports `"resu
 The reduction example defines `Total` and binds its two procedures to `Accumulate`. These declarations are excerpts from the linked file.
 
 ```vive
-private record Total total:word
+record Total total:word
 
-private fn plus(edit state:Total, item:word)
+fn plus(edit state:Total, item:word)
   with edit state
     state.total = state.total + item
 
-private fn get_total(state:ref<Total>) -> value:ref<word>@state = &state.total
+fn get_total(state:&Total) -> value:&word@state => &state.total
 
-impl Accumulate for Total
-  type Item = word
+impl Accumulate<word> for Total
   current = get_total
   push = plus
 ```
 
-The first input of each interface method is the receiver, spelled `Self` or `ref<Self>`. Each implementation supplies every associated type and method exactly once. Here `Item = word` makes `push` accept a word and `current` return a reference to a word. The procedure can rename its places, provided the types, access modes, places live on each exit and origins of returned references satisfy the interface. The module defining a nominal receiver owns its implementation. Core checks implementations for primitive receivers in the interface's module.
+The library declares `pub interface Accumulate<Item>` with one indented `fn` per method. The first input is the receiver, spelled `Self` or `&Self`. Each receiver fixes one tuple of associated types in the interface’s declaration order. Here `Accumulate<word>` makes `push` accept a word and `current` return a reference to a word. List the method bindings in any order. The procedure can rename its places, provided the types, access modes, places live on each exit and origins of returned references satisfy the interface. The module defining a nominal receiver owns its implementation. Core checks implementations for primitive receivers in the interface's module.
 
 If a slot differs, the checker gives its name in the implementation and its position, counting from 1. It compares loan sources by position too. Here `@state` on `get_total` matches `@self` on `current` because both receivers occupy slot 1.
 
 When a method declares `[deadlock_free]`, its implementations and their explicit specializations inherit the obligation. In the [worked example](../tests/integration/callable/promises.vive), the promise on `Read.version` reaches `current<U>` and its specialization `locked`. Run `./vive inspect core/tests/integration/callable/promises.vive locked 0` to see `effects.deadlockFree`. Omitting the release in `helper` makes the checker reject `locked`. The [inheritance proof](../../proofs/lean/ViveProofs/CoreSyntax/Policy/Inheritance.lean) identifies the linked procedures that receive the obligation. [Wait-state coverage](../design/checked-declarations.md#check-proof-coverage) checks the concrete worker assuming the providers honor their declared lock effects.
 
-The generic `fold_pair` calls `Accumulate.push(edit state,left)?` and then pushes `right`. The compiler infers a requirement on the receiver and item types. For a concrete receiver, specialization selects the matching procedures. The library's `accumulate_bytes(edit state,input)?` similarly pushes each byte as a word. Refusal stops the loop and preserves earlier updates. The [package client](../tests/integration/callable/client.vive) reads the finished state with `state.current()?`. When two visible interfaces supply `current` for the same type, the diagnostic names both methods. Use `Accumulate.current(&state)?` to choose one. Its `@state` result keeps the backing state borrowed. In the example the caller copies the word with `ref.word`, drops the reference, then drops the state.
+The generic `fold_pair` calls `Accumulate.push(edit state,left)?` and then pushes `right`. The compiler infers a requirement on the receiver and item types. For a concrete receiver, specialization selects the matching procedures. The library's `accumulate_bytes(edit state,input)?` similarly pushes each byte as a word. Refusal stops the loop and preserves earlier updates. The [package client](../tests/integration/callable/client.vive) reads the finished state with `state.current()?`. The file selects `methods lib.Accumulate.current`. Its qualified equivalent is `lib.Accumulate.current(&state)?`. Adding another implementation cannot change this selection. Its `@state` result keeps the backing state borrowed. In the example the caller copies the word with `ref.word`, drops the reference, then drops the state.
 
 ## Select a receiver at runtime
 
 The example declares both alternatives of `Operation` in one module.
 
 ```vive
-private dynamic Operation = Accumulate<word>
-  Sum:Total
-  Max:Largest
+variant Operation
+  Sum value:Total
+  Max value:Largest
+impl Accumulate<word> for Operation
 ```
 
-Both payloads implement `Accumulate` with `Item = word`. Construct `Sum(Total(0))` or `Max(Largest(0))` and pass the resulting `Operation` to the same generic routine. Each method lowers to a checked exhaustive match. A shared receiver borrows the active payload. An owned receiver restores the selected alternative on each exit that retains it. Storage holds a tag and the largest payload. Dispatch needs no function pointer or heap allocation. A signature with a second, independently varying `Self` input cannot forward through the selected payload.
+A bodyless implementation delegates to the active case’s sole payload. Both payloads implement `Accumulate<word>`. Construct `Sum(Total(0))` or `Max(Largest(0))` and pass the resulting `Operation` to the same generic routine. Each method lowers to a checked exhaustive match. A shared receiver borrows the active payload. An owned receiver restores the selected alternative on each exit that retains it. Storage holds a tag and the largest payload. Dispatch needs no function pointer or heap allocation. A signature with a second, independently varying `Self` input cannot forward through the selected payload.
 
 ## Borrowing an open interface
 
-For shared receivers with scoped C-compatible methods, a declaration such as `pub dynamic Decoder = Decode<word>;` leaves provider selection to the host. Each `ref<Decoder>` borrows state and a shared table of typed functions. The host can load that table from a separately compiled plugin and must keep both table and state alive for the borrow. See the [plugin and its C client](../tests/integration/open_interface/README.md) for the export command, lifetimes and trust obligations. A method can [lend a reference or slice](../tests/integration/open_interface/README.md#borrow-from-the-receiver) from its shared receiver. A consuming receiver needs static dispatch or a closed variant.
+For shared receivers with scoped C-compatible methods, a declaration such as `pub dynamic Decoder = Decode<word>` leaves provider selection to the host. Each `ref<Decoder>` borrows state and a shared table of typed functions. The host can load that table from a separately compiled plugin and must keep both table and state alive for the borrow. See the [plugin and its C client](../tests/integration/open_interface/README.md) for the export command, lifetimes and trust obligations. A method can [lend a reference or slice](../tests/integration/open_interface/README.md#borrow-from-the-receiver) from its shared receiver. A consuming receiver needs static dispatch or a closed variant.
 
 ## Lexical closures
 
 A local function binds places in its declaration scope. In this excerpt from the [closure example](../tests/integration/callable/closure.vive), successive calls to `add` edit the same `count`.
 
 ```vive
-let count:word = seed;
-let add = fn(x:word) -> value:word {
-    count = count +% x;
-    return count;
-};
+count:word := seed
+add := fn(x:word) -> value:word
+  count = count +% x
+  return count
 ```
 
 Lexical calls pass the captured places directly. A read sees the current value. Shadowing `count` at a call site leaves `add` bound to the original place. A move, consuming call or drop in the body transfers the affected capture at declaration and makes the function single-use. `move fn` transfers all used places at declaration.
@@ -84,15 +83,12 @@ A local function can capture a reference or return one with its origin, for exam
 Annotate the closure with a single-method interface so it can travel as a value. In the [mask example](../tests/integration/callable/implement.vive), [Transform](transform.vive) supplies the parameter `item`, the result type and an editable receiver. The function body uses a captured key and a visit count.
 
 ```vive
-let n:word = 0;
-let rotate:Transform<word> = fn {
-    n = n +% 1;
-    return (item ^ (key +% n)) & 255;
-};
-on fail { drop(rotate); fail; }
-transform_bytes(edit rotate, edit data)?;
-count = rotate.n;
-drop(rotate);
+n:word := 0
+using rotate:Transform<word> := fn
+  n = n +% 1
+  return (item ^ (key +% n)) & 255
+transform_bytes(edit rotate, edit data)?
+count = rotate.n
 ```
 
 An implementing closure owns a private record of captures. Reading a duplicable value copies it into the record. Editing or consuming a value transfers its original place. Here `key` is copied and `n` moves into `rotate`. Each call sees the previous count, which the caller reads from `rotate.n` before dropping the record. `move fn` transfers read captures too. Borrowed views must be passed as method inputs or captured by a lexical closure while their sources are live.
@@ -104,14 +100,19 @@ A shared receiver permits reads, a writable receiver permits edits and a `take` 
 The [generic example](../tests/integration/callable/generic.vive) implements `Read` for every `Cell<T>` and lends a reference to its payload.
 
 ```vive
-impl<T> Read for Cell<T> {
-    type Item = T;
-    item = payload;
-}
+impl<T> Read<T> for Cell<T>
+  item = payload
+
+variant Choice<T>
+  Data box:Cell<T>
+  Backup spare:Cell<T>
+
+type Selected<T> = Choice<T>
+impl<T> Read<T> for Selected<T>
 ```
 
-The receiver constructor takes the implementation parameters in order. Associated types can use those parameters, and each target can rename them. An implementation for every `Cell<T>` precludes a second one for a particular cell type. All methods must agree on the receivers and associated types, including in a physical module with separate `bind` declarations. A generated closure implementation inherits its enclosing procedure's type parameters. In `round_trip<T>`, a single-use closure transfers a resource through a generic call.
+The receiver constructor takes the implementation parameters in order. `Selected<T>` shares the identity of `Choice<T>`. In `via_choice`, the same variant delegates both `Read.item` and `Version.item`. Each qualified call selects a different contract. Associated types can use those parameters, and each target can rename them. An implementation for every `Cell<T>` precludes a second one for a particular cell type. All methods must agree on the receivers and associated types, including in a physical module with separate `bind` declarations. A generated closure implementation inherits its enclosing procedure's type parameters. In `round_trip<T>`, a single-use closure transfers a resource through a generic call.
 
 ## Check a change
 
-With a C compiler on `PATH`, run `./dev check source --match callable/check.py` from the repository root. The [check](../tests/integration/callable/check.py) compares interpreted and native results, checks overflow refusal and exercises invalid implementations and loans. The [client](../tests/integration/callable/client.vive) imports `accumulate as lib` and declares `impl lib.Accumulate for Total`. Both `state.current()?` and `lib.Accumulate.current(&state)?` select that interface in standalone and package builds. Its [package check](../tests/integration/callable/packages.py) packs the provider, builds a shared library against the archive and calls the exported client.
+With a C compiler on `PATH`, run `./dev check source --match callable/check.py` from the repository root. The [check](../tests/integration/callable/check.py) compares interpreted and native results, checks overflow refusal and exercises invalid implementations and loans. The [client](../tests/integration/callable/client.vive) imports `accum.accumulate as lib` and declares `impl lib.Accumulate<word> for Total`. Both `state.current()?` and `lib.Accumulate.current(&state)?` select that interface in standalone and package builds. Its [package check](../tests/integration/callable/packages.py) packs the provider, builds a shared library against the archive and calls the exported client.

@@ -25,7 +25,7 @@ private def publicPosition (m : Source.Module) (name : String) (pos? : Option Na
   let some pos := pos? |
     failAt (m.file.getD "<source>") (Site.atPosition 1 1) "S_ENTRY" s!"unknown frame entry {name}"
   let d := m.declarations[pos]!
-  if d.isPrivate then
+  if d.isPrivate || d.emptyValue?.isSome then
     failAt (m.file.getD "<source>") (Site.atPosition d.header.number d.header.column) "S_VISIBILITY" s!"private procedure {name} is not a host entry"
   return pos
 
@@ -50,7 +50,7 @@ private def frameApi (i : Input) (ds : Array Source.Declaration) : Json :=
 private def api (i : Input) (name : Option String) : Except String Json := do
   let ds ← match name with
     | some n => pure #[← entryDecl i.root n]
-    | none => pure (i.root.declarations.filter fun d => !d.isPrivate && d.procedure.isSome)
+    | none => pure (i.root.declarations.filter fun d => !d.isPrivate && d.procedure.isSome && d.emptyValue?.isNone)
   return frameApi i ds
 
 private def entryInput (d : Source.Declaration) : Except String α → Except String α :=
@@ -131,12 +131,68 @@ private def relocated (i : Input) (out : FilePath) : Array Source.Declaration :=
     ds := ds.set! index {d with header}
   return selectedProviders i out ++ ds
 
+private def importWords (dep : Source.FileImport) (label : String) : List String :=
+  let installed := !dep.relative && dep.name.startsWith "std."
+  let path := if installed then dep.name else label
+  let implicit_ := if installed then Identifier.short path else (FilePath.mk path).fileStem.getD ""
+  let alias := dep.alias.elim [] fun n => if n == implicit_ then [] else ["as",n]
+  let picks := dep.selected.toList.map fun (key,n) => if key == n then key else key ++ " as " ++ n
+  let selected := if picks.isEmpty then [] else ["(" ++ String.intercalate ", " picks ++ ")"]
+  let keyword := if dep.public_ then ["pub","import"] else ["import"]
+  keyword ++ [path] ++ alias ++ selected
+
+/-- Write a name that resolves in the original lexical scope. Prefer a
+    shorter selection when several names refer to the same declaration. -/
+private def spellings (symbols : Source.Symbols) : Source.Symbols :=
+  symbols.fold (init := {}) fun names label symbol =>
+    match names[symbol]? with
+    | some n =>
+      if n.length < label.length || (n.length == label.length && compare n label != .gt) then names
+      else names.insert symbol label
+    | none => names.insert symbol label
+
+/-- Captured worker IDs depend on the entry file. Text instead names
+    imports and empty-value grants as the next reader will bind them. -/
+private def portable (i : Input) (ds : Array Source.Declaration) : Array Source.Declaration := Id.run do
+  if i.physical.get.retainSource then return ds
+  let (file,src) := i.files.texts.head!
+  let imported := i.files.importsAt file src
+  let env := (i.files.frameImports.getD file {}).calls
+  let local_ := i.files.preparedFrames[file]?.map (·.scope.calls.emptyOwners)
+  let grants := env.emptyOwners.insertMany (local_.getD {}).toList
+  if imported.isEmpty && grants.isEmpty then return ds
+  let names := i.files.names.getD file {}
+  let types : Frame.TypeNames := spellings names.nominals
+  let procedures := spellings (names.tables.insertMany names.procedures)
+  let factories := Std.HashMap.ofList (grants.toList.map Prod.swap)
+  let target := fun (app : String) =>
+    let key := Source.Targets.name app
+    let args := app.drop key.length
+    match factories[key]? with
+    | some ty => "..0<" ++ types.getD ty ty ++ args ++ ">"
+    | none => procedures.getD key key ++ args
+  let rewrite := fun (l : Source.Line) =>
+    {l with content := .text (Id.run <| Source.Targets.mapApplications l.words (pure ∘ target))}
+  let mut result := #[]
+  let mut next := 0
+  for d in ds do
+    if let some dep := Source.FileImport.parse? d.header.number d.words then
+      let words := importWords imported[next]!.1 dep.name
+      next := next + 1
+      result := result.push {d with header := {d.header with content := .text words}}
+    else
+      let d := types.coreBody (types.declaration d)
+      result := result.push {d with header := rewrite d.header, body := d.body.map rewrite}
+  return result
+
 /-- Loading source columns rounds decimal cells, decodes bytes and creates
     lookup tables. Keep the compiled declarations for in-memory admission
     and print the source cells for the file reader. -/
 private def render (i : Input) (entry : String) (ds : Array Source.Declaration) : Except String Export.Product := do
   let hasColumns := fun d => (Frame.CodeColumns.schema? d).isSome
-  unless ds.any hasColumns do return Export.render entry ds
+  let product := fun written =>
+    {entry,declarations := ds,write := fun (out : Export.Document) => out.declarations (portable i written) : Export.Product}
+  unless ds.any hasColumns do return product ds
   let path := i.files.texts.head!.1
   let scope ← match i.files.declaredModule? path with
     | some m => Source.FrameInterface.ofModule m
@@ -154,7 +210,7 @@ private def render (i : Input) (entry : String) (ds : Array Source.Declaration) 
       if let "table" :: name :: _ := d.words then
         if generated.contains name then continue
       written := written.push d
-  return {Export.render entry written with declarations := ds}
+  return product written
 
 /-- Keep the local main callable under a fresh name, including its type parameters. -/
 private def renameMain (declarations : Array Source.Declaration) (inner : String) :

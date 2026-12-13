@@ -36,6 +36,7 @@ structure Prototype where
   symbol : String
   result : String
   parameters : List Parameter
+  resultFields : List (String × String) := []
 
 def Prototype.declare (p : Prototype) (embedded : Bool) :=
   (if embedded then "static inline " else "") ++ p.result ++ " " ++ p.symbol ++

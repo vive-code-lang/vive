@@ -205,16 +205,14 @@ also accepts your own replacement with `--try LINE` and leaves the file alone.
 
 ## Build a library
 
-Create a `packet/` directory. Save this Core procedure as `packet/reader.vive`.
+Create a `packet/` directory. Save this function as `packet/reader.vive`.
 It borrows the input bytes and tries to read a four-byte little-endian
 integer at the given byte offset. The `?` on the read returns through the
 error exit if the requested span extends past the input.
 
 ```vive
-proc read in input:bytes val offset:word value?:word ok = value err =
+pub fn read(input:bytes, offset:word) -> value:word
   bytes.read value input offset u32le ?
-  return ok
-end
 ```
 
 Save this manifest as `packet/vive.toml`. Its export binds the procedure
@@ -289,6 +287,23 @@ that matches the C layout. Register `types={"vv_obj_Pair": Pair}` and
 pass a `Pair` instance by value. Pointers to `Pair` have their own
 spellings. To override just one argument, set the function's `argtypes`
 before the first call.
+
+To return a struct, add `value_roots = ["vive_read"]` under `[native]`
+and build again. In a fresh process, load the new library and call with
+just the inputs. `Bindings` constructs the result type from the library.
+
+```python
+import ctypes as C
+from vive.ffi import Bindings
+
+read = Bindings(C.CDLL("./packet.so"), "packet_api").bind("vive_read")
+reply = read((C.c_uint8 * 4)(1, 2, 0, 0), 4, 0)
+assert reply.ok and reply.out_value == 513
+```
+
+If the declaration returns values on refusal, check `reply.refused` before
+reading them. Faults and input rejection clear both flags. Supply a matching
+type for a product nested in the result just as for a by-value argument.
 
 The [binding module](vive/ffi.py) uses only the Python standard library.
 To deploy without the compiler, copy the installed `vive.ffi.__file__`

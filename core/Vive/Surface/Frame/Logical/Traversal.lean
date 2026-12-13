@@ -33,12 +33,12 @@ def traversalItems : Parse (ItemBinder × Array ItemBinder) := do
 
 private def collectionOperand (names : Std.HashSet String) : Parse Expr := do
   let marker ← Surface.peek
-  let loan ← Surface.accept "&"
+  let marked ← if ← Surface.accept "&" then pure true else Surface.accept "edit"
   let root ← parseName
   if names.contains root.text then
     Surface.syntaxError root "traversal needs distinct item and collection names"
-  let source := (← directFields).foldl Expr.field (.name root)
-  return if loan then .unary marker source else source
+  let source ← scopedValue (Surface.Parser.postfix true (.name root))
+  return if marked then .unary marker source else source
 
 private def rangeMark (t : Token) := t.text == ".." || t.text == "..="
 

@@ -3,27 +3,34 @@ imports vector_filled
 pub imports radix_sort
 
 # Large inputs reach the first descent before any insertion writes.
-fragment RadixRows rows columns local change pos scratch
-  change = 0
+pub fragment RadixRows rows columns local change pos scratch
+  let pos:word
+  change := 0
   expand RadixProbe rows.len pos rows[pos] columns change
   using scratch := vector_filled(rows.len, rows[0])?
   expand RadixPasses rows.len pos rows[pos] scratch[pos] columns change
 
-family StableRadixRows name rows columns
+pub family StableRadixRows name rows columns
   places: word
   arithmetic wrapping
 
-  private name rows
+  fn name rows
     expand RadixRows rows columns
 
+pub interface Radix
+  fn key(self:Self):word
+
 static for T in [word u8 u16 u32 i8 i16 i32 i64]
-  fn {T}_radix_key value:T -> word = value.bits -% T.min.bits
+  pub fn {T}_radix_key(value:T):word => value.bits -% T.min.bits
+  impl Radix for T
+    key = {T}_radix_key
 
-family StableRadixFields name Item columns
-  defaults word wrapping
+pub family StableRadixFields name Item columns
+  places: word
+  arithmetic wrapping
 
-  private name edit rows:mutview<Item>
+  fn name edit rows:mutview<Item>
     if rows.len > 1
       static expand field in columns
-        let field = fn(item:Item) => item.field.radix_key()?
+        field := fn(item:Item) => Radix.key(item.{field})?
       expand RadixRows rows columns

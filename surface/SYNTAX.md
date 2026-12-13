@@ -272,7 +272,7 @@ The caller supplies `first` and names `count` after the omitted field.
 places: word
 record Span<T> repr C first:T stride:word=1 count:word derive copy forget
 
-fn end_at first n =>
+pub fn end_at(first n):word
   span := Span<word>(first, count: n)
   return span.first +% span.count *% span.stride
 ```
@@ -568,12 +568,12 @@ the branch supplies the value used by the sum.
 
 ```vive
 places: word
-fn read_small i =>
+fn read_small(i):word
   guard i < 3
   return i + 1
 
-fn subtotal n =>
-  sum = 0
+pub fn subtotal(n):word
+  sum := 0
   for i in ..n
     if !try invoke read_small(i, part)
       part = 0
@@ -1228,6 +1228,7 @@ To visit a collection, choose what the loop body needs.
 | `for value in data.u24be` | One word per complete three-byte big-endian cell |
 | `for i, value in data.u24be` | The cell index and that word |
 | `for i, value in data[start,size].u24be` | The index and word within the selected byte range |
+| `for i, job in &jobs[first,count]` | The index within the selected window and a reference to the job |
 | `for i, value in table.rows[key]` | The index within this immutable row and that word |
 | `for i, job in &jobs over first..limit` | The original index and a shared reference |
 | `for value in data.u24be over ..count` | The first `count` packed words |
@@ -1246,6 +1247,7 @@ To update the element in a collection, use `for place job in jobs`.
 The indexed form below works like a count loop with `place job = jobs[i]`
 at the start of its body. The place captures the index for that iteration.
 Each access uses the collection’s usual permissions and bounds check.
+For a writable window use `for place job in edit jobs[first,count]`.
 
 ```vive
 record Job repr C ticks:word derive copy forget
@@ -1285,6 +1287,9 @@ The filter can use any condition you would put in an `if`, including
 `where try invoke find key value` to bind a result for the body.
 
 Use `for i, sample factor in samples factors` to name the absolute index.
+For `for i, x y in samples[2,count] factors[5,count]`, `i` starts
+at zero. Both windows must fit. The loop opens them once, from left
+to right, before it evaluates any `over` bounds.
 Use `over ..samples.len` to visit all samples even when lengths differ.
 Each reached read or write checks its own bounds. If an access refuses,
 previous writes survive. A mode applies to one item, so
@@ -1482,9 +1487,9 @@ when a procedure needs two sets of the same inputs.
 ```vive
 places: word
 signature Cell values:view<word> index
-private fn read_at ..Cell => values[index]
-fn difference ..left:Cell ..right:Cell =>
-  a = read_at(..left)?
+fn read_at ..Cell => values[index]
+pub fn difference(..left:Cell ..right:Cell):word
+  a := read_at(..left)?
   return a -% right.values[right.index]
 ```
 
@@ -1542,9 +1547,9 @@ The following declares the interface `Reader` and binds
 `dynamic Reader = Reader`.
 
 ```vive
-dynamic Reader cursor
-  begin start:word -> input:u8[]
-  finish
+pub dynamic Reader(cursor)
+  fn begin(start:word) -> input:u8[]
+  fn finish()
 ```
 
 Both methods take `cursor:&Self` first. In an inline open contract,
@@ -1556,9 +1561,11 @@ signature such as `..Session` can supply the shared inputs. Write each
 implementation with the complete parameter list.
 [Borrowed hash queries](../core/std/hash_buckets.vive)
 
-Method rows in both `interface` and inline `dynamic` bodies can begin
-with `fn` or the method name. Use `fn` before a method named
-`fn` or `type`. The receiver is the first input.
+Each method starts with `fn` and receives `Self` or `&Self` first.
+Declare associated types with `pub interface Read<Item>`. Bind each
+method to a procedure under `impl Read<word> for Counter`. For a
+variant whose cases each hold one receiver, omit the bindings to
+delegate through the active case. [Worked examples](../core/std/accumulate.md)
 
 If many methods borrow the same receiver, write `places self:&Self`
 once above the interfaces. With `places: word`, the method
