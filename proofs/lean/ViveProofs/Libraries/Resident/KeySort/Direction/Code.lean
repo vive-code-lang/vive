@@ -8,28 +8,41 @@ open Vive.Core Reference Library IndexedSort
 
 namespace Direction
 
+inductive Class where
+  | forward | reverse | mixed
+  deriving DecidableEq
+
+def Class.word : Class → UInt64
+  | .forward => 0
+  | .reverse => 1
+  | .mixed => 2
+
+def orient (b : Bool) : Class := if b then .reverse else .forward
+
+def first (back : Bool) := if back then 14 else 8
+
+def endPC (c : Class) := match c with | .forward => 20 | .reverse => 22 | .mixed => 24
+
+def scanCode (cmp : String) (back : Bool) : List Instr :=
+  let a := first back
+  [.step (.cmp .lt (.reg 4) (.reg 2)) (a+1) (endPC (orient back)),
+   .step (.bin .sub 5 (.reg 4) (.lit 1)) (a+2) (a+2),
+   .step (.call cmp [] [0,5,4,3] []) (a+3) 26,
+   .step (.cmp .eq (.reg 3) (.lit 2)) (if back then a+4 else 24) (if back then 24 else a+4),
+   .step (.bin .add 4 (.reg 4) (.lit 1)) (a+5) (a+5),
+   .jump a]
+
 def code (cmp : String) : List Instr :=
   [.step (.set 6 (.lit 0)) 1 1,
    .step (.set 7 (.lit 1)) 2 2,
    .step (.len 2 0) 3 3,
    .step (.cmp .lt (.lit 1) (.reg 2)) 4 20,
    .step (.set 3 (.lit 1)) 5 5,
-   .step (.call cmp [] [0, 6, 7, 3] []) 6 26,
+   .step (.call cmp [] [0,6,7,3] []) 6 26,
    .step (.set 4 (.lit 2)) 7 7,
-   .step (.cmp .eq (.reg 3) (.lit 2)) 14 8,
-   .step (.cmp .lt (.reg 4) (.reg 2)) 9 20,
-   .step (.bin .sub 5 (.reg 4) (.lit 1)) 10 10,
-   .step (.call cmp [] [0, 5, 4, 3] []) 11 26,
-   .step (.cmp .eq (.reg 3) (.lit 2)) 24 12,
-   .step (.bin .add 4 (.reg 4) (.lit 1)) 13 13,
-   .jump 8,
-   .step (.cmp .lt (.reg 4) (.reg 2)) 15 22,
-   .step (.bin .sub 5 (.reg 4) (.lit 1)) 16 16,
-   .step (.call cmp [] [0, 5, 4, 3] []) 17 26,
-   .step (.cmp .eq (.reg 3) (.lit 2)) 18 24,
-   .step (.bin .add 4 (.reg 4) (.lit 1)) 19 19,
-   .jump 14,
-   .step (.set 1 (.lit 0)) 21 21,
+   .step (.cmp .eq (.reg 3) (.lit 2)) (first true) (first false)] ++
+  scanCode cmp false ++ scanCode cmp true ++
+  [.step (.set 1 (.lit 0)) 21 21,
    .ret true,
    .step (.set 1 (.lit 1)) 23 23,
    .ret true,
@@ -45,17 +58,6 @@ structure Layout (p : Checked) (q : CheckedProc) (projection : StructuralKeys.Pl
 def inspect (p : Checked) (q : CheckedProc) (plan : StructuralKeys.Plan) : Option (Layout p q plan) := do
   let c ← target p q 5
   return ⟨c,(← body? q (code c.name) 6).down,← Compare.inspect p c.proc plan⟩
-
-inductive Class where
-  | forward | reverse | mixed
-  deriving DecidableEq
-
-def Class.word : Class → UInt64
-  | .forward => 0
-  | .reverse => 1
-  | .mixed => 2
-
-def orient (b : Bool) : Class := if b then .reverse else .forward
 
 abbrev Run (v : Rows) (b : Bool) := Stable.NaturalRun.Chain v.order v.values b 0
 
@@ -99,10 +101,6 @@ def result (v : Rows) (m : Memory) : Post := fun ok out next =>
   ∃ direction, ok = true ∧ out = args v (some direction) ∧ next = m ∧ Matches v direction
 
 abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) := At p pol q 8
-
-def first (back : Bool) := if back then 14 else 8
-
-def endPC (c : Class) := match c with | .forward => 20 | .reverse => 22 | .mixed => 24
 
 def Goes (p : Checked) (pol : RunPolicy) (q : CheckedProc) (v : Rows) (m : Memory) (b : Bool) (k : Nat) :=
   Run v b k → ∀ s, PC p pol q (first b) m (state v k s) (result v m)

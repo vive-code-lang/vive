@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Resident.KeySort.Direction.Sites
+import ViveProofs.Libraries.Resident.Stable.RunEnd.Sites
 
 namespace ViveProofs.Libraries.Resident.KeySort
 
@@ -15,15 +16,14 @@ include g
 
 private theorem scan (b : Bool) (k : Nat) (pos : 1 < k) (top : k ≤ v.n) : Goes p pol q v m b k := by
   intro run_ s
-  let sites := g.sites b
-  refine At.lt sites.test (Nat.lt_of_le_of_lt top v.limit) v.limit rfl rfl ?_ ?_
+  refine At.lt (g.site b 0) (Nat.lt_of_le_of_lt top v.limit) v.limit rfl rfl ?_ ?_
   · intro inside
     obtain ⟨_,r,ran,rank⟩ := Compare.worker (pol := pol) (m := m) (v := v) g.work (show k-1 < v.n by omega) inside (s 3)
-    refine At.bin sites.prior (word_sub (show 1 ≤ k by omega)) rfl ?_
-    refine At.call g.cmp sites.call (·.put 3 r) ran rfl (restore_set rfl) ?_
-    refine sites.split (r := r) rfl ?_ ?_
+    refine At.bin (g.site b 1) (word_sub (show 1 ≤ k by omega)) rfl ?_
+    refine At.call g.cmp (g.site b 2) (·.put 3 r) ran rfl (restore_set rfl) ?_
+    refine Stable.RunEnd.branch (g.site b 3) (r := r) rfl ?_ ?_
     · intro yes
-      refine At.bin sites.inc_ (inc k) rfl (At.jump sites.jump_ ?_)
+      refine At.bin (g.site b 4) (inc k) rfl (At.jump (g.site b 5) ?_)
       have next : Run v b (k+1) := run_.next ((match_iff rank).mp yes)
       exact At.rebase (scan b (k+1) (by omega) inside next) rfl
     · intro no

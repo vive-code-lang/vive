@@ -7,29 +7,11 @@ open Vive.Core Reference Library IndexedSort
 
 namespace Direction
 
-open Stable.RunEnd (follows)
-
-structure Sites (q : CheckedProc) (cmp : String) (back : Bool) (a : Nat) : Prop where
-  test : q.code[a]? = some (.step (.cmp .lt (.reg 4) (.reg 2)) (a+1) (endPC (orient back)))
-  prior : q.code[a+1]? = some (.step (.bin .sub 5 (.reg 4) (.lit 1)) (a+2) (a+2))
-  call : q.code[a+2]? = some (.step (.call cmp [] [0,5,4,3] []) (a+3) 26)
-  choose : q.code[a+3]? = some (.step (.cmp .eq (.reg 3) (.lit 2))
-    (if back then a+4 else 24) (if back then 24 else a+4))
-  inc_ : q.code[a+4]? = some (.step (.bin .add 4 (.reg 4) (.lit 1)) (a+5) (a+5))
-  jump_ : q.code[a+5]? = some (.jump a)
-
-theorem Layout.sites (g : Layout p q projection) (b : Bool) : Sites q g.cmp.name b (first b) := by
-  have h := g.body
-  cases b
-  · exact ⟨h.site 8,h.site 9,h.site 10,h.site 11,h.site 12,h.site 13⟩
-  · exact ⟨h.site 14,h.site 15,h.site 16,h.site 17,h.site 18,h.site 19⟩
-
-theorem Sites.split (s : Sites q name back a) (read : readArg (packed 8 t) (.reg 3) = .ok r)
-    (yes : follows back r → PC p pol q (a+4) m t P) (no : ¬follows back r → PC p pol q 24 m t P) :
-    PC p pol q (a+3) m t P := by
-  cases back with
-  | true => exact At.eq s.choose r read yes no
-  | false => exact At.eq s.choose r read (fun eq => no fun h => h eq) yes
+theorem Layout.site (g : Layout p q projection) (back : Bool) (i : Nat) (small : i < 6 := by decide) :
+    q.code[first back+i]? = (scanCode g.cmp.name back)[i]? := by
+  have span : ((code g.cmp.name).drop (first back)).take 6 = scanCode g.cmp.name back := by
+    cases back <;> rfl
+  rw [g.body.site, ← List.getElem?_drop, ← span, List.getElem?_take, if_pos small]
 
 theorem finish {v : Rows} (g : Layout p q v.plan) {c : Class} (answer : Matches v c) (s : Bank) :
     PC p pol q (endPC c) m (base v s) (result v m) := by

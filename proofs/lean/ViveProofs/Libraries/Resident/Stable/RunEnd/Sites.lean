@@ -13,13 +13,15 @@ theorem Layout.site (g : Layout p q) (back : Bool) (i : Nat) (small : i < 10 := 
     cases back <;> rfl
   rw [g.body.site, ← List.getElem?_drop, ← span, List.getElem?_take, if_pos small]
 
-theorem Layout.choose (g : Layout p q) (read : readArg (packed 11 t) (.reg 6) = .ok r)
-    (yes : follows back r → PC p pol q (start back) m t P)
-    (no : ¬follows back r → PC p pol q (start back+7) m t P) :
-    PC p pol q (start back+6) m t P := by
+theorem branch (site : q.code[pc]? = some (.step (.cmp .eq x (.lit 2))
+      (if back then cont else stop) (if back then stop else cont)))
+    (read : readArg (packed n t) x = .ok r)
+    (yes : follows back r → At p pol q n cont m t P)
+    (no : ¬follows back r → At p pol q n stop m t P) :
+    At p pol q n pc m t P := by
   cases back with
-  | true => exact At.eq (g.site true 6) r read yes no
-  | false => exact At.eq (g.site false 6) r read (fun eq => no fun h => h eq) yes
+  | true => exact At.eq site r read yes no
+  | false => exact At.eq site r read (fun eq => no fun h => h eq) yes
 
 variable {w : Window}
 

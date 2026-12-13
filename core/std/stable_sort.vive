@@ -28,7 +28,7 @@ arithmetic wrapping
 fn sort_merge<K,V> edit vec edit src dst:owner first middle end
   i, j, out, order := first, middle, first, 1
   next:
-  let left right:word
+  let left right
   if i < middle
     if j < end
       left = src[i]?
@@ -58,13 +58,11 @@ fn sort_permute<K,V> edit vec edit p:owner n
     at := first
     cycle:
     source := p[at]?
-    guard source != first else closed
-    swap:
-    buffer.swap vec at source ?
-    p[at] = at
-    at = source
-    goto cycle
-    closed:
+    if source != first
+      buffer.swap vec at source ?
+      p[at] = at
+      at = source
+      goto cycle
     p[at] = at
     first++
 
@@ -76,21 +74,16 @@ pub fn vector_key_run_direction<K,V> edit vec -> direction
   order := 1
   invoke sort_compare vec 0 1 order ?
   i := 2
-  guard order != 2 else descending
-  ascending:
-  guard i < n else forward
-  prev := i - 1
-  invoke sort_compare vec prev i order ?
-  guard order != 2 else mixed
-  i++
-  goto ascending
-  descending:
-  guard i < n else reverse
-  prev = i - 1
-  invoke sort_compare vec prev i order ?
-  guard order == 2 else mixed
-  i++
-  goto descending
+  let prev
+  guard order == 2 -> descending, ascending
+  static expand (run, keeps, finish) in [(ascending, !=, forward), (descending, ==, reverse)]
+    {run}:
+    guard i < n else {finish}
+    prev = i - 1
+    invoke sort_compare vec prev i order ?
+    guard order keeps 2 else mixed
+    i++
+    goto {run}
   forward:
   return 0
   reverse:
@@ -139,8 +132,7 @@ pub fn vector_key_permutation<K,V> edit vec -> p:owner
 pub fn vector_stable_sort_by_key<K,V>(edit vec)
   let p:owner
   n := vec.len
-  let i order:word
-  order = i = 1
+  i order := ..1
   ordered:
   if i < n
     prev := i - 1
