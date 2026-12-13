@@ -203,12 +203,14 @@ def _slot_graph(files, modules, typed):
     uses = defaultdict(list)
     procs = {}
     for path, src in files.items():
-        # Scalar scope and span workers also have local physical signatures.
-        # Only an authored fn or proc consumes the original physical ABI.
-        headers = {(t.line, t.column) for t in src.tokens if t.text in ("fn", "proc")}
-        slots = {s["name"]: site for s in src.signatures
-                 if s["scope"] == "local" and s["kind"] in ("logical", "physical")
-                 if (site := s["declaration"]) and (site["line"], site["column"]) in headers}
+        slots = {s["name"]: s["declaration"] for s in src.signatures
+                 if s["scope"] == "local" and s["kind"] in ("logical", "physical")}
+        if src.braced:
+            # The value compiler also gives synthetic scope and span workers
+            # physical signatures. Use the authored frame declarations.
+            rows = src.request({"operation": "migration"})["frames"]
+            headers = {(r["line"], r["column"]) for r in rows}
+            slots = {n: s for n, s in slots.items() if (s["line"], s["column"]) in headers}
         targets = {n: key(*s) for n, s in src.bindings["callees"]}
         targets.update((p["name"], key(p["location"], p["sourceName"])) for p in src.procedures)
         for p in src.procedures:

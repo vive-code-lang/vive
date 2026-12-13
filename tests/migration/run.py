@@ -273,12 +273,17 @@ def value_results(work, draft, vive):
     # Exporting a second entry would change the imported public interface.
     caller, provider = folder / "caller.vive", folder / "step.vive"
     provider.write_text("module step; pub lower(x:word) -> word => x - 1;\n")
-    caller.write_text("module caller; import step as s; pub pass(x:word) -> word => s.lower(x);\n"
-                      "pub fn main() -> n:word { if try invoke pass(0, bad) { fail; } invoke pass(8, n)?; }\n")
-    assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", caller, "--entry", "main")["value"] == 7
-    original = caller.read_bytes(), provider.read_bytes()
-    assert main(["--write", str(caller)], draft=draft, vive=vive) == 1
-    assert (caller.read_bytes(), provider.read_bytes()) == original
+    for text in (
+        "module caller; import step as s; pub pass(x:word) -> word => s.lower(x);\n"
+        "pub fn main() -> n:word { if try invoke pass(0, bad) { fail; } invoke pass(8, n)?; }\n",
+        'import "step.vive"\nprivate fn pass(x:word):word => lower(x)?\n'
+        'fn main():word\n  if try pass(0, bad) fail\n  return pass(8)?\n',
+    ):
+        caller.write_text(text)
+        assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", caller, "--entry", "main")["value"] == 7
+        original = caller.read_bytes(), provider.read_bytes()
+        assert main(["--write", str(caller)], draft=draft, vive=vive) == 1
+        assert (caller.read_bytes(), provider.read_bytes()) == original
 
 
 def projected_task(work, draft, vive):

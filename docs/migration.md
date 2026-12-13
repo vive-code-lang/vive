@@ -187,8 +187,9 @@ refuses, so `main` continues. Migration shares the body with a private
 `[checked]` function and routes nested calls through their checked
 entries. Conversions check domain bounds and preserve signed word bits.
 If the required entry belongs to another module, the tool asks for
-review. In the proposed 1.0 source, choose whether to publish that
-checked entry and select it in each slot caller.
+review, even for a call through a private helper. In the proposed 1.0
+source, choose whether to publish that checked entry and select it in
+each slot caller.
 
 ## Check native input modes
 
