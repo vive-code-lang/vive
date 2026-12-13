@@ -1,6 +1,6 @@
 # Writing Vive
 
-Start declarations in column 1. Indent their bodies. Design and test **both** exits. Match the compiler revision. Named blocks are complete files.
+Design and test **both** exits. Match the compiler revision. Named blocks are complete files.
 
 **By task.** Procedures §§2–4 · loans §5 · bytes and sequences §§6–7 · owners and collections §§8–9 · interfaces and templates §§10–11 · I/O and workers §12 · domains and exit handling §§13–14 · Core §15 · packages and C/C++ §16 · diagnostics §17.
 
@@ -29,7 +29,7 @@ pub fn test_score()
 
 `places: word` defaults types to word. `=>` gives an expression body. `?` propagates refusal. The last test detects unexpected success.
 
-`./vive run demo/lib.vive score 5` gives `{"status":"ok","result":16}`. Pass live inputs in order, even to `main`. Use `hex:0102` for byte or typed windows, `span:10,20` for words, `true` or `false` for bool. Booleans return 1 or 0. Loans return snapshots in input format. Zero or several results form an array. Service entries report `rows`. **Read `status`**. Refusal exits 0 and puts any payload in `error`. Check `edits` for scalars, `mutableBytes` for bytes.
+`./vive run demo/lib.vive score 5` gives `{"status":"ok","result":16}`. Supply ordered live inputs even to `main`. Use `hex:0102` for byte or typed windows, `span:10,20` for words, `true` or `false` for bool. Booleans return 1 or 0. Loans return snapshots in input format. Zero or multiple results give arrays. Service entries report `rows`. **Read `status`**. Refusal exits 0 and puts any payload in `error`. Check `edits` for scalars, `mutableBytes` for bytes.
 
 ### Smallest useful project
 
@@ -61,7 +61,7 @@ Tests exit 0. `./vive run demo --bin scores` **exits 16**. Public binary and tes
 
 ### Write indented blocks
 
-Start declarations in column 1. Indent each body. Use `#` or `//` for line comments and `/* ... */` for block comments. Use `return x` to exit with a value. Omit braces, semicolons, `end` and the colon after `if`.
+Start declarations in column 1. Indent bodies. Comment lines with `#` or `//`, blocks with `/* ... */`. Return values with `return x`. Omit braces, semicolons, `end` and the colon after `if`.
 
 Beside `units.vive` (§13), `import units as u` and call `u.twice(x)?`. Use distinct aliases. Type public boundaries.
 
@@ -331,7 +331,7 @@ pub fn ticks(k:word):word
 - Align `else` with `if`. Inline, use `if active then dst[i] |= mask`. A false test skips index and value. Omit `then` before transfers like `if test return a, b`.
 - `if test then x else y` selects one value. Write `return` even on the last line. `return f(x)?` drops partial results on refusal.
 - A statement match runs the first matching arm. `ticks(0)` gives 1, `ticks(1)` gives 0. Unmatched integers and bytes fall through. `|` groups literals. Quoted patterns test whole byte strings, including zeroes.
-- `x := match tag`, `x = match tag` and `return match tag` require coverage. End integer or byte matches with `_`. `a b := match tag` selects a pair, `a b:word := match tag` a shared initializer. `if` selects one operand. `rows[i].rate = match tag` evaluates `i` first. Supply an inline value or indent statements ending in `yield value`. `yield fail` refuses the block. `return` leaves the function.
+- `x := match tag`, `x = match tag` and `return match tag` require coverage. End integer and byte matches with `_`. `a b := match tag` selects a pair, `a b:word := match tag` a shared initializer. `if` selects one operand. `rows[i].rate = match tag` evaluates `i` first. Write a value inline or indent statements ending in `yield value`. `yield fail` refuses the block. `return` leaves the function.
 - `x in a..b` excludes `b`, `x in a..=b` includes it. List constants as `x in [2 5 9]`. Separate expressions with commas as in `x in [1 << 4, 31]`. `x in "ABC"` tests for byte values 65–67. These tests also work in static conditions. `guard a, b` checks predicates in order.
 - `for i in ..n` starts at 0. `..=n` includes n, even `word.max`. `repeat n` omits the index. `repeat` with `until done` runs at least once. Backwards, decrement from n under `while i > 0` before indexing.
 - After `while true` with all successes inside, end with `fail` to avoid implicit success with vacant results.
@@ -340,7 +340,7 @@ pub fn ticks(k:word):word
 
 ### Products, field names and edits
 
-Types can follow callers. `pub opaque record Item read id:word seal:word` exposes only id. Clients can match a `pub sealed variant`. Its module alone creates cases. JSON and Rust can read sealed results with public payloads and `derive copy forget`. Every field must grant the requested permissions. Dispose records lacking `forget`. Equality needs visible, comparable fields and ignores `repr C` padding. Records, resources and cases share field groups, `..Fields:T` and `places:` defaults. For `variant Delay = After ticks:u16=9 | Now derive zero(ticks: 1)`, `Delay.After()` stores 9, `Delay.After(..0)` stores 0 and `d:Delay := ..0` stores 1.
+Types can follow callers. `pub opaque record Item read id:word seal:word` exposes only id. Clients can match a `pub sealed variant`. Only its module creates cases. JSON and Rust can read sealed results with public payloads and `derive copy forget`. Each field must grant those permissions. Dispose records lacking `forget`. Equality needs visible, comparable fields and ignores `repr C` padding. Records, resources and cases share field groups, `..Fields:T` and `places:` defaults. For `variant Delay = After ticks:u16=9 | Now derive zero(ticks: 1)`, `Delay.After()` stores 9, `Delay.After(..0)` stores 0 and `d:Delay := ..0` stores 1.
 
 `region.vive`
 
@@ -416,7 +416,7 @@ pub fn update(previous factor:word): word
   return apply(move action, previous)?
 ```
 
-With `a:Action := Keep()`, the tag wins over a function or conversion named `Keep`. `Set(..)?` checks conversion of n. Test `a.tag == Action::Set`. Group fields as `Shift first last:word`. In a match `Set(..)` binds declared names. Cover every arm by value or reference. `case(item, Some, value)?` refuses a mismatch. Restore consumed owners before joining or exit separately.
+In `a:Action := Keep()`, the tag shadows functions and conversions named `Keep`. `Set(..)?` checks conversion of n. Test `a.tag == Action::Set`. Group fields as `Shift first last:word`. In a match `Set(..)` binds declared names. Cover every arm by value or reference. `case(item, Some, value)?` refuses a mismatch. Restore consumed owners before joining or exit separately.
 
 Select `Option` and its helpers from `std.option`. `option_ref(&opt)?` lends the payload. `option_take(edit opt)?` extracts it, installing None. `option_put(edit opt, move item)?` accepts into None or returns the item. `with edit opt as Some(value)?` refuses a mismatch and restores the edited arm on either exit. Nest as `with edit row.data as Chunk(buf)?`.
 
@@ -916,7 +916,7 @@ Bind `n := src.len` before `buffer.init dst n ?`. A refused put keeps its offer.
 
 ## 9. Use the standard collections
 
-Use `import std.NAME` for the installed module. For a local file, write `import "my files/rows.vive" as r (Cell, read as get)`. Call `r.read` or `get`. Only listed names are short. `pub import` re-exports the list. Packages also select dependencies in `vive.toml`.
+Import installed modules with `import std.NAME`, local files with `import "my files/rows.vive" as r (Cell, read as get)`. Call `r.read` or `get`. Only listed names are short. `pub import` re-exports them. Packages also select dependencies in `vive.toml`.
 
 ### Vector and set
 
@@ -1187,9 +1187,9 @@ pub fn visit(i:word) -> mask hits:word
   return m, rows[0].hits
 ```
 
-Run `./vive package pack data -o data.vpkg` then `./vive run cache --entry visit --inputs 1`. The result is `["18446744073709551615",0]`. Typed JSON uses decimal strings outside ±(2⁵³ − 1). Pass `&T` as a value of T, `T[]` as an array, `host` as an object and `str` as text. Inspect the archive with `./vive package signature data.vpkg --entry ReadMask`. To re-export a group, select it in a `pub import`.
+Run `./vive package pack data -o data.vpkg` then `./vive run cache --entry visit --inputs 1`. Expect `["18446744073709551615",0]`. Typed JSON uses decimal strings outside ±(2⁵³ − 1). Supply a T for `&T`, arrays for `T[]`, objects for `host`, text for `str`. Inspect the archive with `./vive package signature data.vpkg --entry ReadMask`. Select groups in `pub import` to re-export them.
 
-`derive zero` accepts integers or constants in field order. Other fields use `..0`. Aliases inherit this empty value. A physical procedure can use `call ..0<Index<word>> out ?`. Shift defaults to 0. Only row 1 was hit, yielding `word.max,0`. Constructors keep ordinary defaults. `using bins:buffer<word>[4] := ..0` builds independent owners. Pass `edit bins[i]` to grow one. Edits survive refusal.
+`derive zero` accepts integers or constants in field order. Other fields use `..0`. Aliases inherit this empty value. Physical procedures can use `call ..0<Index<word>> out ?`. Shift defaults to 0. Only row 1 matched, yielding `word.max,0`. Constructors keep ordinary defaults. `using bins:buffer<word>[4] := ..0` builds independent owners. Pass `edit bins[i]` to grow one. Edits survive refusal.
 
 ### Specialize an algorithm by type
 
@@ -1467,7 +1467,7 @@ In a `scope`, bind each child with `h := spawn square(n)?`. An optional `z := fo
 
 ### Size the domain for the largest intermediate
 
-A `type` alias names the same type. A `domain` gives a number its own identity. `domain Octet = u8` inherits an eight-bit representation, so complementing zero gives 255. A plain `u8` accepts Booleans directly. Convert for the domain with `Octet(x > 0)`. An interval alone supplies bounds. Use a represented type for bitwise and wrapping operations. In domains and loops, `..` excludes the end and `..=` includes it.
+`type` aliases preserve identity. `domain Octet = u8` creates a distinct eight-bit type. Complementing zero gives 255. `u8` accepts Booleans directly. Use `Octet(x > 0)` for the domain. Intervals supply bounds. Bitwise and wrapping operations require a representation. Domains and loops exclude the end with `..` and include it with `..=`.
 
 `squares.vive`
 
