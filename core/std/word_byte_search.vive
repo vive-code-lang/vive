@@ -7,14 +7,16 @@ namespace word
   # Each set high bit identifies exactly one of the five ASCII whitespace bytes.
 
   pub fn ascii_space_lanes val value -> mask
-    let cr ff lf space tab:word
-    static expand lane code in [tab 9, lf 10, ff 12, cr 13, space 32]
-      expand WordSplat repeated u8 code
-      lane = byte_equal_lanes(value, repeated)?
-    tab |= lf
-    ff |= cr
-    tab |= ff
-    mask = tab | space
+    # A seven-bit lane plus either bias stays inside its byte. The high
+    # bits differ for 9 through 13. Remove VT and include space.
+    expand WordSplat low u8 i8.max
+    expand WordSplat from9 u8 119
+    expand WordSplat from14 u8 114
+    expand WordSplat vt u8 11
+    expand WordSplat sp u8 32
+    bits := value & low
+    controls := ((bits +% from9) ^ (bits +% from14)) & ~(low | value)
+    return (controls | byte_equal_lanes(value, sp)?) ^ byte_equal_lanes(value, vt)?
 
 places view:WordByteWindow@words words:word[]
 

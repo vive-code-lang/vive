@@ -344,86 +344,55 @@ namespace utf8_string
 # Vertical tab and every byte of a non-ASCII scalar stay in a word.
 
 fn ascii_space val octet -> yes
-  if octet != 32
-    guard (octet -% 9) < 5 else ordinary
-    select.eq yes octet 11 0 1
-    return
-  return 1
-  ordinary:
-  yes = 0
+  return octet == 32 || (octet -% 9 < 5 && octet != 11)
 
-# Each cache holds the five-whitespace mask for one aligned word in the
-# immutable string. Front and back keep independent positions when mixed.
+# Cache one aligned word of whitespace flags at each end of the string.
 pub opaque record AsciiLaneCache base mask:word
 
 fn empty_ascii_cache() -> cache:AsciiLaneCache
   return AsciiLaneCache(word.max, 0)
 
-fn ascii_cached_edge text val lo hi reverse spaces edit cache:AsciiLaneCache -> edge
-  let block
-  let first stop available run shift:word
-  with edit cache as ..
-    first, stop = lo, hi
-    scan:
-    guard first < stop else finish
-    pos := stop -% 1
-    select.nz pos reverse pos first
-    aligned := pos & 0xfffffffffffffff8
-    if aligned != base
-      invoke utf8_string_prefix_word text aligned block else held
-      drop(mask)
-      invoke word_ascii_space_lanes block mask else empty_cache
-      drop(block)
-      base = aligned
-    lane := pos & 7
-    select.nz bits spaces 0x8080808080808080 0
-    bits ^= mask
-    room := stop -% first
-    if reverse == 0
-      available = 8 -% lane
-      available = min(room, available)
-      bits <<%= lane <<% 3
-      clz run bits
-      run >>= 3
-      shift = min(run, available)
-      first +%= shift
-      guard run < available -> finish, scan
-    available = lane +% 1
-    available = min(room, available)
-    shift = 7 -% lane <<% 3
-    bits >>%= shift
-    ctz run bits
-    run >>= 3
-    shift = min(run, available)
-    stop -%= shift
-    guard run < available else scan
-    finish:
-    select.nz edge reverse stop first
-    return
-    empty_cache:
-    base, mask = word.max, 0
-    held:
-    fail
+namespace
+  arithmetic wrapping
+  static for way reverse in [left 0, right 1]
+    fn ascii_scan_{way} text val lo hi spaces edit ..cache:AsciiLaneCache -> edge
+      first := lo
+      stop := hi
+      want := if spaces == 0 then 0 else 0x8080808080808080
+      while first < stop
+        pos := if reverse == 0 then first else stop - 1
+        aligned := pos & 0xfffffffffffffff8
+        if aligned != base
+          block := utf8_string_prefix_word(text, aligned)?
+          mask = word_ascii_space_lanes(block)?
+          base = aligned
+        # Discard lanes already visited, then find the first mismatch.
+        bits := mask ^ want
+        lane := pos & 7
+        let run:word
+        static if reverse == 0
+          bits <<= lane << 3
+          if bits != 0
+            clz run bits
+            return min(stop, first + (run >> 3))
+          first += min(stop - first, 8 - lane)
+        static else
+          bits >>= (7 - lane) << 3
+          if bits != 0
+            ctz run bits
+            return max(first, stop - (run >> 3))
+          stop = max(first, aligned)
+      return first
 
 signature trim_edge_signature text val lo hi reverse -> edge
 fn ascii_trim_edge: trim_edge_signature
-  let cache:AsciiLaneCache
-  guard lo < hi else done
-  pos := hi -% 1
-  select.nz pos reverse pos lo
-  value := utf8_string_byte(.., pos)?
-  space := ascii_space(value)?
-  guard space == 1 else done
-  invoke empty_ascii_cache(cache)?
-  invoke ascii_cached_edge .. 1 cache edge else held
-  drop(cache)
-  return
-  done:
-  select.nz edge reverse hi lo
-  return
-  held:
-  drop(cache)
-  fail
+  if lo < hi
+    pos := if reverse == 0 then lo else hi -% 1
+    if ascii_space(utf8_string_byte(text, pos)?)? == 1
+      using cache := empty_ascii_cache()?
+      if reverse == 0 return ascii_scan_left(text, lo, hi, 1, edit cache)?
+      return ascii_scan_right(text, lo, hi, 1, edit cache)?
+  return if reverse == 0 then lo else hi
 
 signature ascii_edges_signature ..Text val left right -> part
 fn trim_ascii_edges: ascii_edges_signature
@@ -435,45 +404,36 @@ fn trim_ascii_edges: ascii_edges_signature
     hi = ascii_trim_edge(.., 1)?
   return Utf8Str(lo, hi)
 
-signature str_trim_signature ..Text -> part
-static for (operation, value, flag) in [(utf8_str_trim_ascii_start, 1, 0), (utf8_str_trim_ascii_end, 0, 1), (utf8_str_trim_ascii, 1, 1)]
-  pub fn {operation}: str_trim_signature
-    invoke trim_ascii_edges .. value flag part ?
+signature Trim ..Text -> part
+static for op left right in [trim_ascii_start 1 0, trim_ascii_end 0 1, trim_ascii 1 1]
+  pub fn utf8_str_{op}: Trim
+    return trim_ascii_edges(text, view, left, right)?
 
 pub opaque record Utf8AsciiWords anchored Utf8String front back:word forward:AsciiLaneCache backward:AsciiLaneCache
 
 pub fn utf8_str_split_ascii_whitespace ..Text -> iter:Utf8AsciiWords@text
   return Utf8AsciiWords(first, stop, empty_ascii_cache()?, empty_ascii_cache()?)
 
-fn ascii_words_step text edit iter:Utf8AsciiWords@text val reverse -> item
-  let start stop
-  let inner:word
-  with edit iter as .. fcache bcache
-    if reverse == 0
-      invoke ascii_cached_edge text front back 0 1 fcache start else held
-      guard start < back else empty
-      inner = start +% 1
-      invoke ascii_cached_edge text inner back 0 0 fcache stop else held
-      inner = stop +% 1
-      select.lt front stop back inner stop
-      goto found
-    invoke ascii_cached_edge text front back 1 1 bcache stop else held
-    guard front < stop else empty
-    inner = stop -% 1
-    invoke ascii_cached_edge text front inner 1 0 bcache start else held
-    inner = start -% 1
-    select.lt back front start inner start
-    found:
-    pack item start stop
-    return
-    empty:
+fn ascii_words_step text edit ..iter:Utf8AsciiWords@text val reverse -> item
+  if reverse == 0
+    start := ascii_scan_left(text, front, back, 1, edit forward)?
+    if start == back
+      front = back
+      fail
+    stop := ascii_scan_left(text, start +% 1, back, 0, edit forward)?
+    front = if stop < back then stop +% 1 else stop
+    return Utf8Str(start, stop)
+  stop := ascii_scan_right(text, front, back, 1, edit backward)?
+  if stop == front
     front = back
-    held:
     fail
+  start := ascii_scan_right(text, front, stop -% 1, 0, edit backward)?
+  back = if front < start then start -% 1 else start
+  return Utf8Str(start, stop)
 
 static for step reverse in IterSteps
   pub fn utf8_ascii_words_{step} text edit iter:Utf8AsciiWords@text -> item
-    invoke ascii_words_step .. reverse item ?
+    return ascii_words_step(text, edit iter, reverse)?
 
 namespace utf8
   pub fn str_as_bytes ..Text -> part:u8[]
@@ -559,104 +519,66 @@ namespace unicode
   # scalar in the range. Both edges are absolute boundaries of this owner.
 
   fn space_edge text val lo hi reverse spaces -> edge
-    let index, chars, scalar
-    let first stop:word
-    first, stop = lo, hi
-    scan:
-    guard first < stop else done
-    pos := stop - 1
-    select.nz pos reverse pos first
-    byte := utf8_string_byte(.., pos)?
-    let space next:word
-    if byte < 128
-      space = (if (byte - 9) < 5 then 1 else 0)
-      select.eq space byte 32 1 space
-      next = pos + 1
-      select.nz next reverse pos next
-      drop(byte)
-      goto classify
-    drop(byte)
-    let back base front:word
-    base, front, back = first, first, stop
-    pack chars base ..
-    if reverse == 0
-      invoke utf8_char_indices_next .. -> decoded, held
-    invoke utf8_char_indices_next_back .. -> decoded, held
-    decoded:
-    invoke utf8_scalar_is_whitespace scalar space else held_scalar
-    drop scalar, index
-    unpack chars base ..
-    select.nz next reverse back front
-    classify:
-    guard space == spaces else done
-    drop(space)
-    select.nz first reverse first next
-    select.nz stop reverse next stop
-    goto scan
-    done:
-    select.nz edge reverse stop first
-    return
-    held_scalar:
-    drop(scalar)
-    held:
-    drop(chars)
-    fail
+    first := lo
+    stop := hi
+    while first < stop
+      pos := if reverse == 0 then first else stop - 1
+      byte := utf8_string_byte(text, pos)?
+      let space next:word
+      if byte < 128
+        space = byte == 32 || (byte - 9) < 5
+        next = if reverse == 0 then pos + 1 else pos
+      else
+        using chars:Utf8Chars@text := Utf8Chars(first, first, stop)
+        let scalar
+        if reverse == 0
+          scalar = utf8_chars_next(text, edit chars)?
+          next = chars.front
+        else
+          scalar = utf8_chars_next_back(text, edit chars)?
+          next = chars.back
+        using scalar
+        space = utf8_scalar_is_whitespace(scalar)?
+      if space != spaces break
+      if reverse == 0
+        first = next
+      else
+        stop = next
+    return if reverse == 0 then first else stop
 
-namespace unicode
   # Eight high bits mark ASCII whitespace in this bounded word. Stop at the
   # first other byte, including the boundary byte of a non-ASCII scalar.
   fn trim_edge: trim_edge_signature
-    let vertical
-    let first stop:word
-    first, stop = lo, hi
-    guard stop -% first >= 8 else scalar
-    pos := stop -% 1
-    select.nz pos reverse pos first
-    byte := utf8_string_byte(.., pos)?
-    guard byte < 128 else scalar
-    if byte -% 9 >= 5
-      guard byte == 32 else unchanged
-    first +%= 1
-    stop -%= 1
-    select.nz first reverse lo first
-    select.nz stop reverse stop hi
-    drop(byte)
-    pos = stop -% 1
-    select.nz pos reverse pos first
-    byte = utf8_string_byte(.., pos)?
-    guard byte < 128 else scalar
-    distance := byte -% 9
-    guard distance >= 5, byte != 32 else scan
-    unchanged:
-    select.nz edge reverse stop first
-    return
-    scan:
-    guard stop -% first >= 8 else scalar
-    block:
-    pos = stop -% 8
-    select.nz pos reverse pos first
-    block := utf8_string_prefix_word(.., pos)?
-    invoke word_ascii_space_lanes block white ?
-    invoke word_byte_equal_lanes block 0x0b0b0b0b0b0b0b0b vertical ?
-    drop(block)
-    white |= vertical
-    drop(vertical)
-    white ^= 0x8080808080808080
-    let run:word
-    if reverse == 0
-      clz run white
-      run >>= 3
-      first +%= run
-      goto passed
-    ctz run white
-    run >>= 3
-    stop -%= run
-    passed:
-    drop(white)
-    guard run != 8 else scan
-    scalar:
-    edge = space_edge(.., first, stop, reverse, 1)?
-
+    first := lo
+    stop := hi
+    if stop - first >= 8
+      # Check for zero or one ASCII space before scanning whole words.
+      static for consume in [1, 0]
+        pos := if reverse == 0 then first else stop - 1
+        byte := utf8_string_byte(text, pos)?
+        if byte >= 128 return space_edge(text, first, stop, reverse, 1)?
+        if byte != 32 && byte - 9 >= 5 return if reverse == 0 then first else stop
+        static if consume == 1
+          if reverse == 0
+            first++
+          else
+            stop--
+    while stop - first >= 8
+      pos := if reverse == 0 then first else stop - 8
+      block := utf8_string_prefix_word(text, pos)?
+      white := word_ascii_space_lanes(block)?
+      # Unicode whitespace includes vertical tab.
+      white ^= word_byte_equal_lanes(block, 0x0b0b0b0b0b0b0b0b)?
+      other := white ^ 0x8080808080808080
+      let bits:word
+      if reverse == 0
+        clz bits other
+        first += bits >> 3
+      else
+        ctz bits other
+        stop -= bits >> 3
+      if bits != 64 break
+    return space_edge(text, first, stop, reverse, 1)?
 
   fn trim: ascii_edges_signature
     lo := first
@@ -667,13 +589,13 @@ namespace unicode
       lo = trim_edge(.., 0)?
     return Utf8Str(lo, hi)
 
-static for (operation, value, flag) in [(utf8_str_trim_start, 1, 0), (utf8_str_trim_end, 0, 1), (utf8_str_trim, 1, 1)]
-  pub fn {operation}: str_trim_signature
-    invoke unicode_trim .. value flag part ?
+static for op left right in [trim_start 1 0, trim_end 0 1, trim 1 1]
+  pub fn utf8_str_{op}: Trim
+    return unicode_trim(text, view, left, right)?
 
-static for (kind, variant) in [(left, start), (right, end)]
-  pub fn utf8_str_trim_{kind}: str_trim_signature
-    invoke utf8_str_trim_{variant}(text, view, part)?
+static for side end in [left start, right end]
+  pub fn utf8_str_trim_{side}: Trim
+    return utf8_str_trim_{end}(..)?
 
 pub opaque record Utf8Whitespace anchored Utf8String front back:word
 
@@ -683,22 +605,24 @@ pub fn utf8_str_split_whitespace ..Text -> iter:Utf8Whitespace@text
 pub fn utf8_whitespace_clone text ..iter:Utf8Whitespace@text -> copy:Utf8Whitespace@text
   return Utf8Whitespace(front, back)
 
-fn unicode_word text edit iter:Utf8Whitespace@text val reverse -> item
-  let edge inner
-  let first stop:word
-  with edit iter as ..
-    invoke unicode_space_edge text front back reverse 1 edge?
-    select.nz front reverse front edge
-    select.nz back reverse edge back
-    guard front < back
-    invoke unicode_space_edge text front back reverse 0 inner?
-    static for (source, target, value) in [(first, front, inner), (stop, inner, back), (front, inner, front), (back, back, inner)]
-      select.nz source reverse value target
-    pack item ..
+fn unicode_word text edit ..iter:Utf8Whitespace@text val reverse -> item
+  edge := unicode_space_edge(text, front, back, reverse, 1)?
+  if reverse == 0
+    front = edge
+  else
+    back = edge
+  guard front < back
+  inner := unicode_space_edge(text, front, back, reverse, 0)?
+  if reverse == 0
+    item = Utf8Str(front, inner)
+    front = inner
+  else
+    item = Utf8Str(inner, back)
+    back = inner
 
 static for step reverse in IterSteps
   pub fn utf8_whitespace_{step} text edit iter:Utf8Whitespace@text -> item
-    invoke unicode_word .. reverse item ?
+    return unicode_word(text, edit iter, reverse)?
 
 static for kind in [lowercase, uppercase]
   pub fn utf8_str_to_ascii_{kind} ..Text -> copy:Utf8String

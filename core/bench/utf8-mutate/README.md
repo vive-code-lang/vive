@@ -20,6 +20,22 @@ python3 bench/utf8-mutate/check_replace_loan.py "$PWD" "$out/loans"
 
 The [history replay](check.py) compares encoded bytes against Rust and observes the backing allocation on refusal. The [indexed replay](check_indexed_roundtrip.py) checks insertions and removals of every Unicode scalar. Add `--full-reference` to replay each saved history through the interpreter. [Capacity](check_capacity.py), [replacement](check_replace.py) and [loan rejection](check_replace_loan.py) run independently. Capacity and replacement save their samples and use the [compiled Reference reader](../../tests/integration/ReferenceCases.lean) to check results, bytes, allocation attempts and release of owners.
 
+## Whitespace in a borrowed view
+
+ASCII word and trim operations recognize space, tab, line feed, form feed
+and carriage return. Unicode whitespace also includes vertical tab and
+non-ASCII scalars. The packed scan compares the low seven bits in each byte
+with 9 and 14. Neither addition can carry into the next lane. It excludes
+bytes with the high bit set, adds space and removes vertical tab for ASCII.
+Unicode trim restores vertical tab and resumes scalar decoding when it
+reaches a non-ASCII byte.
+
+[WordWindow.lean](WordWindow.lean) proves the masks for each lane of a
+64-bit word with arbitrary neighbors. From `core/`, check the proofs with
+`lake env lean bench/utf8-mutate/WordWindow.lean`.
+The [ASCII](check_ascii_words.py) and [Unicode](check_unicode_space.py)
+replays compare whole traversals on borrowed substrings with Rust.
+
 ## Find a text study
 
 The following studies track edits, search and traversal over several storage revisions. The original report preserves each compiler pin, input, counted interval and result. It includes experiments on the former packed-word representation. Use the linked clients to inspect the operation for each study.

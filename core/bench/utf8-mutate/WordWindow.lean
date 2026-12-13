@@ -33,21 +33,24 @@ private theorem extract_add_without_carry (x y : BitVec 64) (start : Nat)
   rw [Nat.mod_eq_of_lt fits, Nat.add_div (Nat.pow_pos (by decide) : 0 < 2^start),
       if_neg noCarry, Nat.add_zero, Nat.add_mod]
 
-private theorem add_lane (bits : BitVec 64) (k : Fin 8) :
-    ((bits &&& laneMask) + laneMask).extractLsb' (8*k.val) 8 =
-    (bits &&& laneMask).extractLsb' (8*k.val) 8 + laneMask.extractLsb' (8*k.val) 8 := by
+private theorem add_lane (bits bias : BitVec 64) (k : Fin 8) (small : bias &&& laneMask = bias) :
+    ((bits &&& laneMask) + bias).extractLsb' (8*k.val) 8 =
+    (bits &&& laneMask).extractLsb' (8*k.val) 8 + bias.extractLsb' (8*k.val) 8 := by
   apply extract_add_without_carry
-  · have bounded : (bits &&& laneMask).toNat ≤ laneMask.toNat := by
+  · have bounded (v : BitVec 64) : (v &&& laneMask).toNat ≤ laneMask.toNat := by
       rw [BitVec.toNat_and]
       exact Nat.and_le_right
-    exact Nat.lt_of_le_of_lt (Nat.add_le_add_right bounded _)
+    rw [← small]
+    exact Nat.lt_of_le_of_lt (Nat.add_le_add (bounded bits) (bounded bias))
       (by decide : laneMask.toNat + laneMask.toNat < 2^64)
-  · have bounded : (bits &&& laneMask).toNat % 2^(8*k.val) ≤ laneMask.toNat % 2^(8*k.val) := by
+  · have bounded (v : BitVec 64) :
+        (v &&& laneMask).toNat % 2^(8*k.val) ≤ laneMask.toNat % 2^(8*k.val) := by
       rw [BitVec.toNat_and, Nat.and_mod_two_pow]
       exact Nat.and_le_right
     have room : ∀ lane : Fin 8, laneMask.toNat % 2^(8*lane.val) + laneMask.toNat % 2^(8*lane.val)
         < 2^(8*lane.val) := by decide
-    exact Nat.not_le_of_gt (Nat.lt_of_le_of_lt (Nat.add_le_add_right bounded _) (room k))
+    rw [← small]
+    exact Nat.not_le_of_gt (Nat.lt_of_le_of_lt (Nat.add_le_add (bounded bits) (bounded bias)) (room k))
 
 /-- The high bit of the one-byte computation is set precisely at zero. -/
 private theorem byte_test : ∀ (x : BitVec 8),
@@ -81,7 +84,7 @@ theorem window_equal_lane (word : BitVec 64) (wanted : BitVec 8) (k : Nat) (in_r
   let bits := word ^^^ (wanted.setWidth 64 * 0x0101010101010101)
   change ((~~~ (((bits &&& laneMask) + laneMask) ||| bits ||| laneMask)).extractLsb' (8*lane.val+7) 1 = 1) ↔ _
   rw [high_bit _ lane, extract_not, BitVec.extractLsb'_or, BitVec.extractLsb'_or,
-    add_lane, BitVec.extractLsb'_and, byte_mask, byte_test]
+    add_lane _ _ _ BitVec.and_self, BitVec.extractLsb'_and, byte_mask, byte_test]
   change ((word ^^^ _).extractLsb' (8*lane.val) 8 = 0) ↔ _
   rw [BitVec.extractLsb'_xor, repeated_byte wanted lane]
   exact BitVec.xor_eq_zero_iff
@@ -114,11 +117,31 @@ def main (args : List String) : IO Unit := do
     count := count + 1
   IO.println s!"{count} checked packed byte windows"
 
-private def asciiSpaceLanes (word : BitVec 64) : BitVec 64 :=
-  equalLanes word 9 ||| equalLanes word 10 ||| equalLanes word 12 |||
-    equalLanes word 13 ||| equalLanes word 32
+private abbrev from9 : BitVec 64 := 0x7777777777777777
+private abbrev from14 : BitVec 64 := 0x7272727272727272
+
+private def controls (w : BitVec 64) :=
+  let bits := w &&& laneMask
+  ((bits + from9) ^^^ (bits + from14)) &&& ~~~(laneMask ||| w)
+
+private theorem control_lane (w : BitVec 64) (k : Fin 8) :
+    (controls w).extractLsb' (8*k.val+7) 1 = 1 ↔
+      let b := w.extractLsb' (8*k.val) 8
+      b = 9 ∨ b = 10 ∨ b = 11 ∨ b = 12 ∨ b = 13 := by
+  have constants : ∀ i : Fin 8, from9.extractLsb' (8*i.val) 8 = 119 ∧
+      from14.extractLsb' (8*i.val) 8 = 114 := by decide
+  rw [high_bit _ k, controls, BitVec.extractLsb'_and, BitVec.extractLsb'_xor, extract_not,
+    BitVec.extractLsb'_or, add_lane _ from9 _ (by decide), add_lane _ from14 _ (by decide),
+    BitVec.extractLsb'_and (x := w), byte_mask, (constants k).1, (constants k).2]
+  generalize w.extractLsb' (8*k.val) 8 = b
+  revert b
+  decide
+
+private def asciiSpaceLanes (w : BitVec 64) :=
+  (controls w ||| equalLanes w 32) ^^^ equalLanes w 11
 
 private theorem bitOrOne : ∀ (a b : BitVec 1), a ||| b = 1 ↔ a = 1 ∨ b = 1 := by decide
+private theorem bitXorOne : ∀ (a b : BitVec 1), a ^^^ b = 1 ↔ ((a = 1) ↔ ¬(b = 1)) := by decide
 
 /-- All eight lanes classify the five whitespace octets exactly; each lane
     covers arbitrary neighboring byte values. -/
@@ -127,7 +150,11 @@ theorem ascii_space_lane (word : BitVec 64) (k : Nat) (hk : k < 8) :
       word.extractLsb' (8*k) 8 = 9 ∨ word.extractLsb' (8*k) 8 = 10 ∨
       word.extractLsb' (8*k) 8 = 12 ∨ word.extractLsb' (8*k) 8 = 13 ∨
       word.extractLsb' (8*k) 8 = 32 := by
-  simp only [asciiSpaceLanes, BitVec.extractLsb'_or, bitOrOne, window_equal_lane _ _ k hk, or_assoc]
+  rw [asciiSpaceLanes, BitVec.extractLsb'_xor, BitVec.extractLsb'_or, bitXorOne, bitOrOne,
+    control_lane word ⟨k, hk⟩, window_equal_lane _ _ k hk, window_equal_lane _ _ k hk]
+  generalize word.extractLsb' (8*k) 8 = b
+  revert b
+  decide
 
 #print axioms ascii_space_lane
 
@@ -161,7 +188,7 @@ theorem line_reverse_lane (word : BitVec 64) (count width fromBack : Nat)
 #print axioms line_reverse_lane
 
 private def unicodeAsciiWhite (word : BitVec 64) : BitVec 64 :=
-  asciiSpaceLanes word ||| equalLanes word 11
+  asciiSpaceLanes word ^^^ equalLanes word 11
 
 private def unicodeAsciiWhiteByte (b : BitVec 8) : Prop :=
   (b = 9 ∨ b = 10 ∨ b = 12 ∨ b = 13 ∨ b = 32) ∨ b = 11
@@ -176,8 +203,11 @@ private theorem singleXorOne : ∀ (x : BitVec 1), x ^^^ 1 = 1 ↔ ¬ x = 1 := b
 private theorem unicode_ascii_white_lane (word : BitVec 64) (k : Fin 8) :
     (unicodeAsciiWhite word).extractLsb' (8*k.val+7) 1 = 1 ↔
     unicodeAsciiWhiteByte (word.extractLsb' (8*k.val) 8) := by
-  simp only [unicodeAsciiWhite, unicodeAsciiWhiteByte, BitVec.extractLsb'_or, bitOrOne,
+  simp only [unicodeAsciiWhite, unicodeAsciiWhiteByte, BitVec.extractLsb'_xor, bitXorOne,
     ascii_space_lane _ _ k.isLt, window_equal_lane _ _ _ k.isLt]
+  generalize word.extractLsb' (8*k.val) 8 = b
+  revert b
+  decide
 
 /-- The scan must stop on every byte except the six ASCII Unicode whitespace bytes. -/
 theorem unicode_trim_stop_lane (word : BitVec 64) (k : Fin 8) :
