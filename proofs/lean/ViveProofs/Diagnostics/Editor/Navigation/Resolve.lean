@@ -24,15 +24,15 @@ theorem retained {key name : String} (i : Index) (names : SymbolLookup) (found :
   repeat' first | assumption | split
   all_goals simp [found]
 
-def Chosen (i : Index) (p : Pos) (t : Token) (name : String) (loc : Range) (sym : Symbol) (hit : Range) :=
+def Chosen (i : Index) (p : Pos) (t : Token) (loc : Range) (sym : Symbol) (hit : Range) :=
+  let (name,start) := i.doc.nameAt t
   (i.methodSites[loc.start]? = some sym ∧ loc = hit) ∨
-  (i.methodSites[loc.start]? = none ∧ Vive.Identifier.valid t.text ∧
-    Member i (i.memberScope i.doc (i.tokenScope p t name ((i.scope p)[·]?)) name (i.doc.before loc.end).2) name sym ∧
-    (⟨(i.doc.before loc.end).2,loc.end⟩ : Range) = hit)
+  (i.methodSites[loc.start]? = none ∧ referenceToken t name ∧
+    Member i (i.memberScope i.doc (i.tokenScope p t name ((i.scope p)[·]?)) name start) name sym ∧
+    (⟨start,loc.end⟩ : Range) = hit)
 
 def Choice (i : Index) (p : Pos) (t : Token) (s : Symbol) (r : Range) :=
-  let loc := i.doc.span (t,t)
-  Chosen i p t (i.doc.before loc.end).1 loc s r
+  Chosen i p t (i.doc.span (t,t)) s r
 
 theorem resolve_iff (i : Index) (p : Pos) : i.resolve? p = some (s,r) ↔ ∃ t, under i.doc p = some t ∧ Choice i p t s r := by
   unfold Index.resolve? Index.resolveToken? under
@@ -43,7 +43,7 @@ theorem resolve_iff (i : Index) (p : Pos) : i.resolve? p = some (s,r) ↔ ∃ t,
     let place := i.doc.span (t,t)
     simp only [Option.some.injEq,exists_eq_left',Choice,Chosen,←member_iff]
     cases receiver : i.methodSites[place.start]? <;> unfold place at receiver
-    · cases valid : Vive.Identifier.valid t.text <;>
+    · cases valid : referenceToken t (i.doc.nameAt t).1 <;>
         simp [receiver,valid,guard,Option.bind_eq_some,←and_assoc,exists_and_right]
     · simp [receiver]
 
@@ -53,7 +53,12 @@ structure Selection (i : Index) (p : Pos) (sym : Symbol) (r : Range) where
   picked : under i.doc p = some token
   line : token.line = p.line+1
   covered : contains source.area p
-  origin : Chosen i p token (name source) source.area sym r
+  origin : Chosen i p token source.area sym r
+
+theorem Selection.qualified (src : Selection i p s r) (parsed : i.doc = Document.parse key i.doc.map.source) :
+    Qualified i.doc.map.source (i.doc.row (p.line+1)) src.token (i.doc.nameAt src.token) := by
+  obtain ⟨_,n,lt,eq,_⟩ := Array.find?_eq_some_iff_getElem.mp src.picked
+  exact before_exact i.doc parsed (by omega) (eq ▸ Array.getElem_mem lt)
 
 /-- The selected symbol belongs to the exact token under the
     user's cursor. Named lookup follows its maximal qualification
@@ -68,11 +73,9 @@ theorem selected {i : Index} {key : String} (parsed : i.doc = Document.parse key
   obtain ⟨⟨src⟩,line⟩ := (Position.parsed key i.doc.map.source (p.line+1) (by omega)).source t mem
   have area : i.doc.span (t,t) = src.area :=
     (congrArg (fun d : Document => d.span (t,t)) parsed).trans src.span
-  have pre : (i.doc.before src.area.end).1 = name src :=
-    (congrArg (fun d : Document => (d.before src.area.end).1) parsed).trans (at_token src)
   refine ⟨⟨t,src,lookup_,line,?_,?_⟩⟩
   · rwa [area] at inside
-  · simpa only [Choice,area,pre] using choose
+  · simpa only [Choice,area] using choose
 
 theorem selected_iff {i : Index} {key : String} (parsed : i.doc = Document.parse key i.doc.map.source) :
     i.resolve? p = some (sym,r) ↔ Nonempty (Selection i p sym r) := by
@@ -81,8 +84,7 @@ theorem selected_iff {i : Index} {key : String} (parsed : i.doc = Document.parse
   apply (resolve_iff i p).mpr
   refine ⟨src.token,src.picked,?_⟩
   have area := (congrArg (fun d : Document => d.span (src.token,src.token)) parsed).trans src.source.span
-  have pre := (congrArg (fun d : Document => (d.before src.source.area.end).1) parsed).trans (at_token src.source)
-  simpa only [Choice,area,pre] using src.origin
+  simpa only [Choice,area] using src.origin
 
 
 end Navigation

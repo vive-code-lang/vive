@@ -84,14 +84,28 @@ def Document.findProcedure (d : Document) (name : String) (line column : Nat) : 
 
 def Document.atSpan (d : Document) (ts : Token × Token) : Location := ⟨d.uri,d.span ts⟩
 
-def referenceChar (c : Char) : Bool := c.isAlphanum || c == '_' || c == '.'
+def nameToken (t : Token) := t.text.front == '`' || Identifier.valid t.text
 
-/-- Include a module qualifier or place path when completing the last
-    component. The returned edit replaces the qualifier as well. -/
-def Document.before (d : Document) (p : Position) : String × Position :=
-  let prefix_ : Substring := ⟨d.map.source,0,Document.offset d.map p⟩
-  let name := prefix_.takeRightWhile referenceChar
-  (name.toString,d.map.position name.startPos)
+/-- Unqualified Boolean literals cannot denote the place with the quoted name. -/
+def referenceToken (t : Token) (key : String) :=
+  nameToken t && (!Surface.booleanWord key || t.text.front == '`')
+
+/-- Find the first component of a dotted name. A leading dot after
+    an indexed or call receiver belongs to the selected suffix. -/
+def pathStart (row : Array Token) : Nat → Nat
+  | 0 => 0
+  | n+1 => if row[n]!.text != "." then n+1 else
+    match n with
+    | 0 => 0
+    | i+1 => if nameToken row[i]! then pathStart row i else i+1
+
+/-- Keep source coordinates while matching decoded components. -/
+def Document.nameAt (d : Document) (t : Token) (part := t.unquoted.text) (row := d.row t.line) : String × Position :=
+  let n := Analysis.partitionPoint row (·.column < t.column)
+  let j := pathStart row n
+  if j == n then (part,d.start t) else
+    let base := row.foldl (fun s u => s ++ u.unquoted.text) "" (start := j) (stop := n)
+    (base ++ part,d.start row[j]!)
 
 /-- Token bounds of the same-line receiver preceding a dotted suffix. -/
 def Document.receiverBounds? (doc : Document) (dot : Position) : Option (Nat × Nat) := do
@@ -106,7 +120,7 @@ def Document.receiverBounds? (doc : Document) (dot : Position) : Option (Nat × 
     else if depth > 0 then
       if text == "(" || text == "[" then depth := depth - 1
     else if text != "?" && text != "." then
-      guard (Identifier.valid text)
+      guard (nameToken row[j]!)
       if j > 0 && row[j-1]!.text == "." then continue
       return (j,stop)
   none
@@ -132,11 +146,11 @@ def Document.openCall (d : Document) (p : Position) : Option OpenCall := do
         else if nesting > 0 then
           if t.text == "<" then nesting := nesting - 1
         else
-          guard (Identifier.valid t.text)
-          let (name,point) := d.before (d.stop t)
+          guard (nameToken t)
+          let (name,point) := d.nameAt t
           let row := d.row t.line
           let head := if name.startsWith "." then (d.receiverBounds? point).map (fun (j,_) => row[j]!.column) else none
-          let start := head.getD (t.column + t.text.length - name.length)
+          let start := head.getD (if point == d.start t then t.column else (d.map.site (Document.offset d.map point)).column)
           let prior := row.findRev? (·.column < start)
           let explicit := prior.any (·.text == "invoke")
           return ⟨name,t,paren,argument,explicit⟩
@@ -161,6 +175,6 @@ def Document.isCallee (d : Document) (t : Token) : Bool := Id.run do
   let words := Source.lineTokens ⟨d.map.source,⟨(d.map.origin (t.line-1)).byte⟩,stop⟩
   let (_,body) := Source.statement words
   return (Source.Targets.indices body).contains (body.length-1) &&
-    body.getLast? == some (d.before (d.stop t)).1
+    body.getLast? == some (d.nameAt t).1
 
 end Vive.Editor

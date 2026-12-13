@@ -17,9 +17,12 @@ private abbrev Spellings := Std.HashMap String (Token × Bool)
 /-- An explicitly typed place can be named after a type that already
     occurred, as in `fn size(n:word) -> word:word`. -/
 private def remember (names : Spellings) (t : Token) (typed : Bool) : Spellings :=
-  match names[t.text]? with
-  | some (_,explicit) => if typed && !explicit then names.insert t.text (t,typed) else names
-  | none => names.insert t.text (t,typed)
+  let first := t.text.front
+  if !first.isAlpha && first != '_' && first != '`' then names else
+    let key := t.unquoted.text
+    match names[key]? with
+    | some (_,explicit) => if typed && !explicit then names.insert key (t,typed) else names
+    | none => names.insert key (t,typed)
 
 private abbrev LabelLookup := String → Option (Symbol × Source.Formal)
 
@@ -41,14 +44,14 @@ private def Index.labelScope? (i : Index) (bounds : Range) (paren : Token) : Opt
 /-- A module qualifier and a record slot can share a name. Bind the
     qualifier at a call and the stored field at a projection. -/
 private def Index.qualifiedSlot? (i : Index) (p : Core.Proc) (owner member : Token) : Option Binding := do
-  let name := owner.text ++ "." ++ member.text
+  let name := owner.unquoted.text ++ "." ++ member.unquoted.text
   let target ← i.globals[name]?
-  let slot ← p.slots.find? (·.name == owner.text)
-  let alias ← i.visible? (i.doc.start owner) owner.text
+  let slot ← p.slots.find? (·.name == owner.unquoted.text)
+  let alias ← i.visible? (i.doc.start owner) owner.unquoted.text
   guard (alias.kind == .module)
   if target.kind == .function && !i.doc.isCallee member then
     let fields ← i.fields[recordName slot.ty]?
-    let field ← fields[member.text]?
+    let field ← fields[member.unquoted.text]?
     let field := i.memberView (some slot.ty) field
     return ⟨{field with name},i.doc.span (member,member)⟩
   return ⟨alias,i.doc.span (owner,owner)⟩
@@ -62,7 +65,10 @@ private def Index.scopedSlots (idx : Index) (p : Core.Proc) : Array Binding := I
   let mut out := #[]
   for x in places do
     let some slot := slots[x.slot]? | continue
-    let t := (Surface.Site.atPosition x.site.1 x.site.2).token x.name
+    let site := Surface.Site.atPosition x.site.1 x.site.2
+    let at_ := idx.doc.map.atScalar site.line site.column
+    let spelling := if idx.doc.map.source.get ⟨at_.byte⟩ == '`' then "`" ++ x.name ++ "`" else x.name
+    let t := site.token spelling
     let start := (Surface.Site.atPosition x.start.1 x.start.2).token ""
     let stop := (Surface.Site.atPosition x.stop.1 x.stop.2).token ""
     let sym := match awaits[x.slot]? with
@@ -103,11 +109,11 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
     else if typed then
       if let some labels := parens.head?.bind (·.get) then
         let stop := doc.stop t
-        let (name,start) := if j > 0 && tokens[j-1]!.text == "." then doc.before stop else (t.text,doc.start t)
+        let (name,start) := if j > 0 && tokens[j-1]!.text == "." then doc.nameAt t else (t.unquoted.text,doc.start t)
         if let some (label,formal) := labels name then
           sites := sites.push ⟨label,⟨start,stop⟩⟩
           if let some actual := tokens[j+2]? then
-            if !formal.live && p.locals.any (·.name == actual.text) then
+            if !formal.live && p.locals.any (·.name == actual.unquoted.text) then
               names := remember names actual true
           continue
     names := remember names t typed
@@ -198,7 +204,7 @@ def Index.methodUse? (idx : Index) (line : Source.Line) : Option (Position × Sy
   guard (tokens[next.pos]?.any fun t => t.text == "(" || t.text == "<")
   let member ← tokens[next.pos-1]?
   let point := idx.doc.start member
-  let spelling := if suffix then (idx.doc.before (idx.doc.stop member)).1 else name.text
+  let spelling := if suffix then (idx.doc.nameAt member).1 else name.text
   guard ((idx.callee? point spelling).isNone)
   let key := Source.Targets.name call.target
   let sym ← idx.callee? point key
@@ -319,7 +325,7 @@ private def Document.formalSites (doc : Document) (after : Token) : Std.HashMap 
   for i in [:stop] do
     let t := header[i]!
     if t.line == after.line && t.column ≤ after.column then continue
-    if Identifier.valid t.text then sites := remember sites t (header[i+1]?.any (·.text == ":"))
+    sites := remember sites t (header[i+1]?.any (·.text == ":"))
   return sites.map fun _ (t,_) => doc.atToken t
 
 def Document.frameSymbol (doc : Document) (name : String) (ts : Token × Token)

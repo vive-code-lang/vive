@@ -22,7 +22,9 @@ theorem Header.document {key : String} (h : Header a types d doc key sym) :
     have id_ := congrArg Symbol.name e.result
     rw [id_]
     exact Navigation.Headers.letters e.location
-  | nominal => exact ⟨(_, _),.one rfl,rfl⟩
+  | @nominal n t _ _ =>
+    refine ⟨(t,t),.several (tokens := [t]) rfl rfl ?_,rfl⟩
+    simp [Parser.Operands.render,String.join,Vive.Surface.Frame.symbolText,Document.symbol,Document.symbolAt]
 
 theorem Registration.document {key : String} (h : Registration r a docs key sym) :
     ∃ (k : String) (d : Document) (site : Token × Token), docs[k]? = some d ∧ Letters sym.name site ∧ sym.location = some (d.atSpan site) := by

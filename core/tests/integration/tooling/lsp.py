@@ -199,12 +199,20 @@ def session(work):
     open_file("helper", "module helper\n"
               "pub fn keep(x:bool):bool !{spawn} => x\n"
               "pub record Pair n:word derive copy forget\n"
-              "pub fn first(item:&Pair) -> y:word => item.n\n")
+              "pub fn first(item:&Pair) -> y:word => item.n\n"
+              "pub fn `my-id`(`true`:word):word\n  guard true\n  return `true`\n")
     keep = "pub fn run(x:bool):bool !{spawn} => h.keep(x)?"
     copy = "pub fn copy(item:&longer.Pair) -> y:word => h.first(item)?"
     total = "fn sum(data:span):word => words.total(data)?"
+    callee = "h. /* 🍋 */ `my-id`"
+    quoted = f"fn identity(x:word):word => {callee}(`true`:x)?"
     open_file("mixed", "module mixed\nimport helper as h\nimport helper as longer\nimport std.words\n"
-              f"{keep}\n{copy}\n{total}\n")
+              f"{keep}\n{copy}\n{total}\n{quoted}\n")
+    target = utf16(quoted[:quoted.index("my-id") + 3])
+    ask(101, "definition", "mixed", 7, target)
+    ask(102, "completion", "mixed", 7, target)
+    ask(103, "references", "mixed", 7, utf16(quoted[:quoted.index("true")]), context={"includeDeclaration": False})
+    ask(104, "signatureHelp", "mixed", 7, utf16(quoted[:quoted.index(":x")]))
     ask(64, "definition", "mixed", 6, total.index("total"))
     open_file("validate", "import std.words\n" + total)
     ask(65, "definition", "validate", 0, len("import std."))
@@ -222,6 +230,8 @@ def session(work):
     open_file("tasks", (HERE.parents[3] / "surface/spec/examples/tasks.vive").read_text())
     ask(66, "definition", "tasks", 7, 16)
     ask(67, "hover", "tasks", 7, 16)
+    change("mixed", 2, "", range={"start": at(7, target), "end": at(7, utf16(quoted))})
+    ask(105, "completion", "mixed", 7, target)
     calls += [message("shutdown", id=11), message("exit")]
     proc = subprocess.run([SERVER], input=b"".join(calls), capture_output=True)
     assert proc.returncode == 0, (proc.returncode, proc.stderr)
@@ -234,6 +244,14 @@ def session(work):
     assert values[37]["signatures"][0]["label"] == "h.keep(x: bool) -> bool !{spawn}", values[37]
     start = len("pub fn ")
     assert values[38] == {**doc("helper"), "range": {"start": at(1, start), "end": at(1, start + 4)}}
+    assert values[101] == {**doc("helper"), "range": {"start": at(4, 7), "end": at(4, 14)}}
+    for key, end in [(102, target + 3), (105, target)]:
+        item, = values[key]
+        assert item["textEdit"] == {"newText": callee, "range": {
+            "start": at(7, quoted.index(callee)), "end": at(7, end)}}
+    assert {(r["uri"], r["range"]["start"]["line"]) for r in values[103]} == {
+        (doc("helper")["uri"], 6), (doc("mixed")["uri"], 7)}
+    assert values[104]["signatures"][0]["label"] == "h.`my-id`(`true`: word) -> word"
     assert values[64]["uri"] == (HERE.parents[2] / "std/words.vive").as_uri(), values[64]
     assert values[65]["uri"] == values[64]["uri"] and values[65]["range"]["start"] == at(0, 0)
     helpers = [s["label"] for s in values[39] if "keep" in s["label"]]

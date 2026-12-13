@@ -60,7 +60,7 @@ Append `"--feature", "NAME"` for each enabled package feature. A project session
 
 **Other LSP clients** can run `vive lsp` from the wheel or `./vive lsp` from a checkout over standard input and output. For a mixed-language example, launch `vive lsp --project core/tests/integration/packages/mixed` from the repository root. In [client.vive](../../core/tests/integration/packages/mixed/client.vive), follow `packet.valid` to the Surface body in [policy.vive](../../core/tests/integration/packages/mixed/policy.vive), then follow `read` to the Core body in [reader.vive](../../core/tests/integration/packages/mixed/reader.vive).
 
-The server checks open buffers together, including the selected Core provider and its imports. A package module can import a new sibling file before you save it. Renaming a declaration in an unsaved buffer updates its callers' diagnostics. Closing the buffer restores the disk version for the next check. In a braced module, `--core-library` selects the same provider for value and place functions. Inspection checks each proposed line against the captured provider and its imports.
+The server checks open buffers together, including the selected Core provider and its imports. A package module can import a new sibling file before you save it. Renaming a declaration in an unsaved buffer updates its callers' diagnostics. Closing the buffer restores the disk version for the next check. Inspection checks each proposed line against the captured provider and its imports.
 
 | Editor action | What the server uses |
 | --- | --- |
@@ -96,6 +96,11 @@ on the first `value` selects the named result in the header of `read`.
 If the second `value` is a fresh destination, later uses in the caller
 link to that second name. **Find All References** keeps the two places
 separate across modules, even if the parameter list or named argument spans lines.
+
+In `` h.`my-id`(`true`: x)? ``, follow `` `my-id` `` to the procedure
+and `` `true` `` to its parameter. References to that parameter exclude
+the Boolean literal `true`. Accepting a completion keeps the qualifier
+and any comments before the selected name.
 
 In a procedure with a [qualified input group](../../surface/SYNTAX.md#share-a-signature-across-procedures)
 such as `..left:Point`, type `left.` to see its members. Hover over

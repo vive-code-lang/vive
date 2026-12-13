@@ -108,8 +108,9 @@ validated by a versioned body replacement.
 each live cursor. `Navigation.definition` follows that response to
 the protocol stream, and `requested_index` recovers validation of
 the live index under its own URI and version. `selected_iff` identifies
-the complete source token under the cursor. `Navigation.before_exact` gives the complete qualifier before
-the cursor and its starting position. Named lookup
+the complete source token under the cursor. `Navigation.before_exact` and
+`Selection.qualified` recover its maximal dotted prefix from the ordered source
+tokens, with decoded names and the first token’s exact UTF-16 start. Named lookup
 considers the last visible local and then globals, and follows the
 declared record fields of a place. `Navigation.named` locates the full, single-line spelling
 of a selected frame name.

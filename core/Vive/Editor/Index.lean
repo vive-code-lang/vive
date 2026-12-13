@@ -6,6 +6,7 @@ import Vive.Editor.Properties
 import Vive.Surface.Syntax
 import Vive.Surface.Authoring.Definition
 import Vive.Surface.Frame.CallScope.Views
+import Vive.Surface.Spelling
 
 namespace Vive.Editor
 
@@ -41,7 +42,7 @@ def Document.symbolAt (d : Document) (name : String) (ts : Token × Token) (kind
   {name,kind,location := some (d.atSpan ts),presentation := .pure {detail}}
 
 def Document.symbol (d : Document) (t : Token) (kind : SymbolKind) (detail : String) : Symbol :=
-  d.symbolAt t.text (t,t) kind detail
+  d.symbolAt t.unquoted.text (t,t) kind detail
 
 def Document.moduleSymbol (d : Document) (name : Token) : Symbol :=
   d.symbol name .module ("module " ++ name.text)
@@ -165,7 +166,7 @@ def Index.resolveCall? (i : Index) (callee : Token) (name : String) : Option (St
   let p := i.doc.start callee
   if let some s := i.callee? p name then return (name,s)
   let s ← i.methodSites[p]?
-  guard (s.kind == .function && (i.doc.before (i.doc.stop callee)).1 == name)
+  guard (s.kind == .function && (i.doc.nameAt callee).1 == name)
   return (s.name,s)
 
 /-- An abbreviated ordinary call uses the declaration key. Methods
@@ -217,8 +218,8 @@ def Index.memberScope (i : Index) (doc : Document) (names : SymbolLookup) (name 
 def Index.resolveToken? (i : Index) (t : Token) (p : Position) (visible : SymbolLookup) : Option (Symbol × Range) := do
   let r := i.doc.span (t,t)
   if let some s := i.methodSites[r.start]? then return (s,r)
-  guard (Identifier.valid t.text)
-  let (name,start) := i.doc.before r.end
+  let (name,start) := i.doc.nameAt t
+  guard (referenceToken t name)
   let scope := i.tokenScope p t name visible
   let s ← i.lookup? (i.memberScope i.doc scope name start) name
   return (s,⟨start,r.end⟩)
@@ -244,7 +245,7 @@ def Index.references (i : Index) (target : Symbol) (definition : Location) : Arr
     for (p,s) in i.methodSites do
       unless same s do continue
       if let some t := (i.doc.row (p.line + 1)).find? (fun t => i.doc.start t == p) then
-        names := names.insert t.text
+        names := names.insert (Identifier.short t.unquoted.text)
   let bindings := i.locals.filter fun b => same b.symbol
   for b in bindings do names := names.insert (Identifier.short b.symbol.name)
   let localVariable := target.kind == .variable
@@ -252,7 +253,8 @@ def Index.references (i : Index) (target : Symbol) (definition : Location) : Arr
   let mut found := #[]
   for row in i.doc.rows do
     for t in row do
-      unless names.contains t.text do continue
+      let word := if t.text.front == '`' then Identifier.short t.unquoted.text else t.text
+      unless names.contains word do continue
       let p := i.doc.start t
       -- A variable use can only resolve inside its binding.
       if localVariable && !bindings.any (fun b => contains b.scope p) then continue
@@ -275,11 +277,32 @@ private def Index.projectedType? (i : Index) (names : SymbolLookup) (owner : Str
   let (_,ty) ← (Core.FieldProjection.resolve scope.records ⟨scope.origin,some scope.origin⟩ ty (field::rest)).toOption
   return ty
 
+private def Document.completionSpan (doc : Document) (p : Position) : String × Range × (String → String) := Id.run do
+  let row := doc.row (p.line+1)
+  let pos := Document.offset doc.map p
+  let point := doc.map.site pos
+  -- Recover the prefix inside an unfinished backtick for this edit only.
+  let recover := row.isEmpty
+  let row := if recover then
+      let text := doc.map.source.extract ⟨(doc.map.origin p.line).byte⟩ pos
+      let read := fun s => (Surface.lex doc.path s point.line).toOption
+      ((read text <|> read (text ++ "`")).getD #[]).pop
+    else row
+  let word := row.find? fun t => t.column ≤ point.column && point.column ≤ t.endColumn && nameToken t
+  let t := word.getD (point.token "")
+  let quoted := t.text.front == '`'
+  let part := t.unquoted.text.take (point.column - t.column - if quoted then 1 else 0)
+  let (key,start) := doc.nameAt t part row
+  -- Keep the authored qualifier, including any intervening comments.
+  let head := doc.map.source.extract (Document.offset doc.map start) (Document.offset doc.map (doc.start t))
+  let skip := key.length - part.length
+  let render := fun (name : String) =>
+    let suffix := name.drop skip
+    head ++ (if quoted then "`" ++ suffix ++ "`" else Surface.spellTarget suffix)
+  return (key,⟨start,if recover then p else doc.stop t⟩,render)
+
 def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json := Id.run do
-  let (stem,start) := i.doc.before p
-  let stop := ((i.doc.row (p.line+1)).find? fun t =>
-    Identifier.valid t.text && contains (i.doc.span (t,t)) p).map i.doc.stop
-  let r : Range := ⟨start,stop.getD p⟩
+  let (stem,r,render) := i.doc.completionSpan p
   let current := i.scope p
   -- A partial edit can stop parsing before declarations are produced.
   -- Reuse the last successful names for suggestions only.
@@ -287,7 +310,7 @@ def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json :
   let mut names := previous.elim current fun old => (old.scope p).insertMany current
   if let some (owner,_) := Identifier.qualified stem then
     let active := previous.getD i
-    let lookup := active.memberScope i.doc (names[·]?) stem start
+    let lookup := active.memberScope i.doc (names[·]?) stem r.start
     let receiver := i.lookup? lookup owner <|> previous.bind (·.lookup? lookup owner)
     let ty? := receiver.bind (·.placeType?) <|> active.projectedType? lookup owner
     if let some ty := ty? then
@@ -302,7 +325,7 @@ def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json :
   let candidates := names.toList.filter fun (n,_) => n.startsWith stem
   return toJson <| (candidates.mergeSort (fun a b => a.1 < b.1)).map fun (name,s) =>
     Json.mkObj [("label",toJson name),("detail",toJson s.detail),("kind",toJson (completionKind s.kind)),
-      ("textEdit",toJson ({range := r,newText := name} : Lean.Lsp.TextEdit))]
+      ("textEdit",toJson ({range := r,newText := render name} : Lean.Lsp.TextEdit))]
 
 def Index.outline (i : Index) : Json :=
   let own := i.globals.toList.filterMap fun (name,s) =>

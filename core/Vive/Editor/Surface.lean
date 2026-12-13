@@ -14,23 +14,20 @@ open Lean.Lsp (Position Range SymbolKind)
 open Surface (Token)
 
 private def presentSignature (s : Surface.Driver.SignatureInfo) : Presentation := Id.run do
-  let params := if s.typeParams.isEmpty then "" else
-    let names := String.intercalate "," s.typeParams
-    if s.kind == "function" then "[" ++ names ++ "]" else "<" ++ names ++ ">"
-  let name := s.name ++ params
+  let params := if s.typeParams.isEmpty then "" else "<" ++ String.intercalate "," s.typeParams ++ ">"
+  let name := Surface.spellTarget s.name ++ params
   let names := String.intercalate ", "
   unless s.kind == "logical" do
     if let some frame := s.frame then
       let detail := s!"{name}({names frame.entry}) ok({names frame.ok}) err({names frame.err})"
       return {detail,parameters := frame.entry.toArray}
-  let implicit := if s.kind == "logical" then "read" else "val"
   let args := s.parameters.map fun p =>
-    let mode := if p.mode == implicit then "" else if p.mode == "read" then "view " else p.mode ++ " "
-    mode ++ p.name ++ ": " ++ p.type ++ (p.default?.map (fun n => " = " ++ toString n)).getD ""
+    let mode := if p.mode == "read" then "" else p.mode ++ " "
+    mode ++ Surface.spellPlace p.name ++ ": " ++ p.type ++ (p.default?.map (fun n => " = " ++ toString n)).getD ""
   let effects := if s.effects.isEmpty then "" else " !{" ++ names s.effects ++ "}"
   let outcome := fun arrow (slots : List (String × String)) =>
     if slots.isEmpty then "" else arrow ++ names (slots.map fun (n,ty) =>
-      if s.kind == "logical" && !n.isEmpty then n ++ ": " ++ ty else ty)
+      if n.isEmpty then ty else Surface.spellPlace n ++ ": " ++ ty)
   let detail := name ++ "(" ++ names args ++ ")" ++ outcome " -> " s.success ++ outcome " ! " s.failure ++ effects
   return {detail,parameters := args.toArray}
 
