@@ -12,7 +12,7 @@ def codeHeaders (file : String) (rows : Array Rows.HeaderRow) (types : Surface.F
     (expansion : Option Surface.Frame.Expansion := none) : Surface.Frame.Codes :=
   let qualify := fun n => types.getD n n
   rows.foldl (init := ({} : Surface.Frame.Codes)) fun state r => Id.run do
-    if staticTable r.slice && !generatedTable r.slice then
+    if staticTable r.slice && !tableProjection r.slice then
       let text := r.slice.str.extract r.slice.startPos ⟨(Rows.bodyEnd r.slice.str r.after).byte⟩
       let .ok d := Surface.Frame.LiteralTable.read file text r.number | return state
       let name := qualify d.header.words[2]!

@@ -24,6 +24,8 @@ open Vive.Surface.Lexer (byteAt)
   let next := tail.trimLeft
   if next.startPos != tail.startPos then some next else none
 
+@[inline] def bare (s : Substring) := (after? s "pub").getD s
+
 def begins (s : Substring) : List String → Bool
   | [] => true
   | k::ks => (after? s k).any (begins · ks)

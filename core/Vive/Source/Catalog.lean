@@ -7,25 +7,22 @@ import Vive.Source.Rows.Indented
     Discovery and member collection share these boundaries. -/
 namespace Vive.Source
 
-def catalogHead (row : Substring) := (RowHead.after? row "pub").getD row
-
 def catalogWords (row : Substring) := (lineTokens row).drop (RowHead.begins row ["pub"]).toNat
 
 def codesHead (row : Substring) := RowHead.begins row ["codes"] || RowHead.begins row ["pub","codes"]
 
 def Headers.numericTableHead (row : Substring) : Bool :=
-  RowHead.begins (catalogHead row) ["table"]
+  (RowHead.after? (RowHead.bare row) "table").isSome
 
-def staticTable (row : Substring) := RowHead.begins (catalogHead row) ["static","table"]
+private def staticHead? (row : Substring) := RowHead.after? (RowHead.bare row) "static"
 
-def staticCodes (row : Substring) := RowHead.begins (catalogHead row) ["static","codes"]
+def staticTable (row : Substring) := (staticHead? row).any fun head => (RowHead.after? head "table").isSome
 
-/-- A generated token table selects and substitutes rows before the
-    ordinary literal-table reader captures its published cells. -/
-def generatedTable (row : Substring) :=
-  staticTable row && (lineTokens row).getLast? == some "="
+/-- A trailing assignment on a static table selects generated rows. -/
+def tableProjection (row : Substring) := (lineTokens row).getLast? == some "="
 
-def projectedCollection (row : Substring) := staticCodes row || generatedTable row
+def projectedCollection (row : Substring) := (staticHead? row).any fun head =>
+  (RowHead.after? head "codes").isSome || (RowHead.after? head "table").isSome && tableProjection row
 
 /-- An unindented closing marker. Most rows are data or instructions
     and need no tokenization to rule out the marker. -/

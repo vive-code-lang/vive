@@ -43,7 +43,10 @@ def sourceHeader (words : List String) :=
   if words.head? == some "private" && usesPublicMarker words.tail then words.tail
   else if usesPublicMarker words then "pub" :: words else words
 
-def procHeads := [["proc"],["pub","proc"],["pub","policy","proc"]]
+@[inline] def callableHead (row : Substring) (kind : String) :=
+  let named := fun s => (RowHead.after? s kind).isSome
+  named row || (RowHead.after? row "pub").any fun pub =>
+    named pub || (RowHead.after? pub "policy").any named
 
 /-- A raw instruction header spells its slot clauses with in/ok/err.
     A structured header carries roles, frame states or parenthesized masks. -/
@@ -58,22 +61,16 @@ def structuredSlots (words : List String) : Bool :=
   | _ => true
 
 def structuredProc (row : Substring) :=
-  procHeads.any (RowHead.begins row) && structuredSlots (lineTokens row)
+  callableHead row "proc" && structuredSlots (lineTokens row)
 
 namespace Headers
-
-def physicalHeads := procHeads ++
-  [["codes"],["bytefields"],["record"],["private","record"],["host"],["type"],["variant"],["resource"],
-   ["asm","proc"],["ambient","fn"],["table"],["pub","table"],
-   ["frame"],["method"],["pub","method"],["import","proc"]]
-
-def fieldWords := ["map","bind","mobile","sealed","opaque","signature","fn","places","pub"]
 
 /-- At the start of a field row, write these names with explicit types
     so an indented declaration cannot become a group of bare names. -/
 def declarationWord (name : String) :=
-  physicalHeads.any (fun ks => ks.head? == some name) ||
-    fieldWords.contains name
+  ["proc","pub","codes","bytefields","record","private","host","type","variant","resource",
+   "asm","ambient","table","frame","method","import","map","bind","mobile","sealed","opaque",
+   "signature","fn","places"].contains name
 
 end Headers
 
@@ -84,7 +81,7 @@ namespace Vive.Surface.Frame.Interface
 def keywords := ["interface", "impl", "dynamic"]
 
 def starts (s : Substring) :=
-  let row := (Source.RowHead.after? s "pub").getD s
+  let row := Source.RowHead.bare s
   (Source.RowHead.dropPrefix? row "impl<").isSome || keywords.any fun k => Source.RowHead.begins row [k]
 
 end Vive.Surface.Frame.Interface
@@ -103,8 +100,7 @@ def namePart (ch : Char) := ch.isAlphanum || ch == '_'
 
 def privateHead (s : Substring) := RowHead.begins s ["fn"]
 
-def functionHead (s : Substring) :=
-  privateHead s || RowHead.begins s ["pub","fn"] || RowHead.begins s ["pub","policy","fn"]
+def functionHead (s : Substring) := callableHead s "fn"
 
 def logicalHead (s : Substring) :=
   functionHead s || structuredProc s || [["extern"],["pub","extern"],assemblyWords].any (RowHead.begins s)

@@ -8,6 +8,7 @@ import ViveProofs.CoreSyntax.Headers.Prefix.Word
     line and to a window of a file. -/
 namespace ViveProofs.Parser.Family.Directive
 open Vive.Surface.Frame.FamilyDirective
+open Vive.Source.RowHead (bare)
 open Text (window width Suffix)
 
 def Gap (tail : List Char) :=
@@ -109,27 +110,27 @@ def WithVisibility (row : List Char) (p : List Char → Prop) :=
     ∃ used body, Word "pub" row used body ∧ p body
 
 private theorem head_iff (h : Suffix src i (row ++ rest)) (f : Substring → Bool)
-    (p : List Char → Prop) (bare : ∀ {j xs}, Suffix src j (xs ++ rest) → (f (window src j xs) ↔ p xs)) :
-    f (head (window src i row)) ↔ WithVisibility row p := by
+    (p : List Char → Prop) (atom : ∀ {j xs}, Suffix src j (xs ++ rest) → (f (window src j xs) ↔ p xs)) :
+    f (bare (window src i row)) ↔ WithVisibility row p := by
   have cut (x) := CoreSyntax.Headers.Prefix.after_iff (key:="pub") (next_:=x) h
-  unfold head WithVisibility
+  unfold bare WithVisibility
   cases found : Vive.Source.RowHead.after? (window src i row) "pub" with
   | none =>
     have no : ¬∃ used body, Word "pub" row used body := by
       rintro ⟨used,body,word⟩
       have hit := (cut _).mpr ⟨used,body,word,rfl⟩
       rw [found] at hit; cases hit
-    exact ⟨fun ok => .inl ⟨no,(bare h).mp ok⟩, fun
-      | .inl ⟨_,ok⟩ => (bare h).mpr ok
+    exact ⟨fun ok => .inl ⟨no,(atom h).mp ok⟩, fun
+      | .inl ⟨_,ok⟩ => (atom h).mpr ok
       | .inr ⟨_,_,yes,_⟩ => (no ⟨_,_,yes⟩).elim⟩
   | some x =>
     obtain ⟨used,body,word,rfl⟩ := (cut x).mp found
     constructor
-    · exact fun ok => .inr ⟨_,_,word,(bare (word.after h)).mp ok⟩
+    · exact fun ok => .inr ⟨_,_,word,(atom (word.after h)).mp ok⟩
     · rintro (⟨no,_⟩|⟨a,b,other,ok⟩)
       · exact (no ⟨_,_,word⟩).elim
       · have eq := Option.some.inj (found.symm.trans ((cut _).mpr ⟨a,b,other,rfl⟩))
-        rw [eq]; exact (bare (other.after h)).mpr ok
+        rw [eq]; exact (atom (other.after h)).mpr ok
 
 def Assembly (row rest : List Char) := WithVisibility row (fun xs => Pair "asm" "fragment" xs rest)
 
@@ -146,12 +147,12 @@ def Statement (row rest : List Char) := WithVisibility row (Starts · "fragment"
 def Definition (row rest : List Char) := WithVisibility row (Starts · "family") ∨ Statement row rest
 
 theorem statement_iff (h : Suffix src i (row ++ rest)) : statement (window src i row) ↔ Statement row rest := by
-  change (starts (head (window src i row)) "fragment" || assembly (window src i row)) ↔ _
+  change (starts (bare (window src i row)) "fragment" || assembly (window src i row)) ↔ _
   rw [Bool.or_eq_true,assembly_iff h,Statement]
   exact or_congr_left (head_iff h (starts · "fragment") _ (fun cut => starts_iff cut))
 
 theorem defines_iff (h : Suffix src i (row ++ rest)) : defines (window src i row) ↔ Definition row rest := by
-  change (starts (head (window src i row)) "family" || statement (window src i row)) ↔ _
+  change (starts (bare (window src i row)) "family" || statement (window src i row)) ↔ _
   rw [Bool.or_eq_true,statement_iff h,Definition]
   exact or_congr_left (head_iff h (starts · "family") _ (fun cut => starts_iff cut))
 

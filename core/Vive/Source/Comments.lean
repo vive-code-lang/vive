@@ -19,7 +19,7 @@ def procedureRow (body : Bool) (row : Substring) : Bool :=
     !tail.isEmpty && (tail.drop 1).front != '>' &&
       (Surface.lex "" row.toString 1).toOption.any fun ts => (Headers.coreBody? ts).isSome
   else
-    row.front == 'p' && procHeads.any (RowHead.begins row) && !structuredSlots (lineTokens row)
+    callableHead row "proc" && !structuredSlots (lineTokens row)
 
 namespace Comments
 open Surface.Frame
@@ -148,9 +148,13 @@ private def Section.group (row : Substring) (depth : Nat) (header : List String 
 private def Section.start (row : Substring) : Section × Bool :=
   if !topLevel row then (Section.group row 0,false)
   else if procedureRow false row then (.procedure,true)
-  else if Headers.numericTableHead row || staticCodes row then (.catalog false 0,true)
-  else if codesHead row || staticTable row then (.catalog (!generatedTable row) 0,true)
-  else (Section.group row 0,true)
+  else
+    let head := RowHead.bare row
+    let modifier := RowHead.after? head "static"
+    let kind := modifier.getD head
+    if (RowHead.after? kind "codes").isSome then (.catalog modifier.isNone 0,true)
+    else if (RowHead.after? kind "table").isSome then (.catalog (modifier.isSome && !tableProjection row) 0,true)
+    else (Section.group row 0,true)
 
 /-- Classify one visible row and advance to the section containing the next.
     Code names, instruction labels and grouped operands can spell directives. -/

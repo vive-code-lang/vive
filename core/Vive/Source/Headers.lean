@@ -114,7 +114,7 @@ def Context.codes (ctx : Context) (s : Scope) (d : Declaration) : Except String 
 /-- One declaration reader supplies the lexical name and physical header,
     whether the members follow the name or occupy indented rows. -/
 def productHead (row : Substring) : Bool :=
-  let r := (RowHead.after? row "pub").getD row
+  let r := RowHead.bare row
   let r := (RowHead.after? r "private").getD r
   let r := (RowHead.after? r "mobile").getD r
   ("packed" :: "sealed" :: Frame.TypeNames.dataKinds).any (fun kind => RowHead.begins r [kind])
@@ -301,7 +301,7 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     let frame := {frame with logical := some {success := op.outputNames}}
     let (n,c) ← Frame.Callable.ofProcedure header ⟨name,frame,false⟩
     return {s with calls := s.calls.declare n c ctx.exportedOnly}
-  if procHeads.any starts || [["extern"],["pub","extern"],
+  if callableHead slice "proc" || [["extern"],["pub","extern"],
       ["method"],["pub","method"],["asm","proc"]].any starts then
     let header ← physicalHeader ctx.typeName? r (ctx.line r)
     let proc ← Declaration.parseProcedure {header}
@@ -314,7 +314,7 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     return {s with frames := ← Frontend.Layouts.schema (ctx.file.getD "") s.frames d}
   return s
 
-def mapHead (row : Substring) := RowHead.begins (catalogHead row) ["map"]
+def mapHead (row : Substring) := RowHead.begins (RowHead.bare row) ["map"]
 
 /-- Publish the generated loop's slots for ordinary calls, queries and imports. -/
 def Context.mapping (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Array Declaration) := do
@@ -340,7 +340,7 @@ def Context.numeric (ctx : Context) (s : Scope) (r : Row) : Except String (Scope
 /-- A physical provider puts its target before the entry/exit clauses.
     A typed provider binds its target after the signature. -/
 def providerFrame (row : Substring) : Bool :=
-  RowHead.begins ((RowHead.after? row "pub").getD row) ["extern"] &&
+  RowHead.begins (RowHead.bare row) ["extern"] &&
     ((lineTokens row).dropWhile (fun w => w != "fn" && w != "proc") matches "proc" :: _ :: "=" :: _)
 
 def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do

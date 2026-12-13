@@ -7,7 +7,7 @@ import ViveProofs.CoreSyntax.File.Location
     window and to a separately retained copy of the same row. -/
 namespace ViveProofs.CoreSyntax.Headers.Prefix
 open Vive.Source.RowHead (after? begins)
-open Vive.Source.Bodies (logicalHead functionHead privateHead)
+open Vive.Source.Bodies (logicalHead functionHead)
 open Text (Suffix window width)
 open File (Authored)
 
@@ -45,14 +45,20 @@ theorem copied (row : String) : begins row.toSubstring words ↔ Phrase row.toLi
 def Logical (raw : List Char) :=
   (∃ phrase ∈ [["fn"],["pub","fn"],["pub","policy","fn"],["extern"],["pub","extern"],["asm","fn"]],
     Phrase raw phrase) ∨
-  ((∃ phrase ∈ Vive.Source.procHeads, Phrase raw phrase) ∧
+  ((∃ phrase ∈ [["proc"],["pub","proc"],["pub","policy","proc"]], Phrase raw phrase) ∧
     Vive.Source.structuredSlots (Vive.Source.tokens (String.mk raw)))
+
+private theorem callable (row : Substring) (kind : String) :
+    Vive.Source.callableHead row kind =
+      (begins row [kind] || begins row ["pub",kind] || begins row ["pub","policy",kind]) := by
+  simp only [Vive.Source.callableHead,begins]
+  cases after? row "pub" <;> simp [Option.any,Option.isSome,Bool.or_assoc]
 
 theorem logical_iff (h : Authored text row) : logicalHead row.slice ↔ Logical row.slice.toString.toList := by
   have tokens : Vive.Source.lineTokens row.slice = Vive.Source.tokens row.slice.toString :=
     (h.words _).mpr ((Unicode.tokens_iff _).mp rfl)
-  simp [logicalHead,functionHead,privateHead,Vive.Source.Bodies.assemblyWords,Logical,Vive.Source.structuredProc,
-    Vive.Source.procHeads,row_iff h,tokens,or_assoc,or_left_comm,or_comm]
+  simp [logicalHead,functionHead,Vive.Source.Bodies.assemblyWords,Logical,Vive.Source.structuredProc,
+    callable,row_iff h,tokens,or_assoc,or_left_comm,or_comm]
 
 theorem keyword_iff : Phrase raw [key] ↔ ∃ c rest, raw = key.toList ++ c :: rest ∧ c.isWhitespace := by
   simp only [Phrase,Word,and_true]

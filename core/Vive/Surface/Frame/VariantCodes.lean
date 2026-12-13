@@ -7,7 +7,7 @@ import Vive.Surface.Frame.Codes
 namespace Vive.Surface.Frame
 
 def variantHead (slice : Substring) : Bool :=
-  let slice := (Source.RowHead.after? slice "pub").getD slice
+  let slice := Source.RowHead.bare slice
   let slice := (["opaque","sealed"].findSome? (Source.RowHead.after? slice)).getD slice
   let slice := (Source.RowHead.after? slice "mobile").getD slice
   Source.RowHead.begins slice ["variant"]

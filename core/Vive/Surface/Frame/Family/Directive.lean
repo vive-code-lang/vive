@@ -7,6 +7,7 @@ import Vive.Surface.Lexer
     has intervening whitespace or a block comment. The binder of a
     static selection can begin immediately after 'for'. -/
 namespace Vive.Surface.Frame.FamilyDirective
+open Source.RowHead (bare)
 
 def gap (tail : Substring) :=
   (!tail.isEmpty && tail.front.isWhitespace) || (tail.dropPrefix? "/*".toSubstring).isSome
@@ -61,14 +62,12 @@ def control (row : Substring) := (control? row).isSome
 
 def applies (row : Substring) := starts row "instantiate"
 
-def head (row : Substring) := (Source.RowHead.after? row "pub").getD row
-
 private def fragment (row : Substring) := starts row "fragment" || pair row "asm" "fragment"
 
-def assembly (row : Substring) := pair (head row) "asm" "fragment"
-def statement (row : Substring) := fragment (head row)
+def assembly (row : Substring) := pair (bare row) "asm" "fragment"
+def statement (row : Substring) := fragment (bare row)
 def defines (row : Substring) :=
-  let row := head row
+  let row := bare row
   starts row "family" || fragment row
 
 def invokes (row : Substring) := row.front.isWhitespace && starts row.trimLeft "expand"
