@@ -10,7 +10,7 @@ import tempfile
 import tomllib
 
 from . import (assignments, builtins, byte_index, call_order, calls, conditions, forwarding, literals,
-               loops, methods, native, numbers, packages, parallel, policies, products, returns,
+               loops, methods, native, numbers, packages, parallel, policies, products, providers, returns,
                signatures, spawn, substitutions, templates, values)
 from .build import ROOT, observer
 from .draft import observe_files
@@ -22,6 +22,7 @@ LINE_RULES = (assignments, builtins, loops, native, policies, products, signatur
 
 
 def rewrite(src):
+    providers.rewrite(src)
     for rule in FRAME_RULES:
         rule.rewrite(src)
     if src.braced:
@@ -31,11 +32,13 @@ def rewrite(src):
             rule.rewrite(src)
 
 
-def propose(paths, draft, features=()):
+def propose(paths, draft, features=(), libraries=()):
     if len(paths) == 1 and (paths[0].is_dir() or paths[0].suffix in (".toml", ".vpkg")):
+        if libraries:
+            raise ValueError("project sources select providers in the manifest")
         manifests, files = observe_project(paths[0], draft, features)
     else:
-        manifests, files = [], observe_files(paths, draft)
+        manifests, files = [], observe_files(paths, draft, libraries)
     for src in files.values():
         rewrite(src)
     files = files.copy()
@@ -135,12 +138,14 @@ def main(argv, *, draft=None, vive=ROOT / "vive"):
     parser = argparse.ArgumentParser(prog="vive migrate", description=__doc__)
     parser.add_argument("paths", metavar="FILE|PROJECT", nargs="+", type=Path)
     parser.add_argument("--feature", action="append", default=[], help="select a package feature")
+    parser.add_argument("--core-library", metavar="FILE", action="append", default=[], type=Path,
+                        help="select an explicit draft provider for the input files")
     parser.add_argument("--write", action="store_true",
                         help="update files and their local dependencies after all checks succeed")
     args = parser.parse_args(argv)
     paths = [path.resolve() for path in args.paths]
     try:
-        files, result = propose(paths, draft or observer(), args.feature)
+        files, result = propose(paths, draft or observer(), args.feature, args.core_library)
         changed = sorted(path for path in files if result[path] != files[path].text)
         if not args.write:
             for path in changed:

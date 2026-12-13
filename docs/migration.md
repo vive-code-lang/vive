@@ -29,6 +29,8 @@ Expect `"status":"ok"` and `"result":3082`. The draft used bytes for a built-in 
 
 A package declares `language = "1"` in `[package]`. Its own version stays the same. Named modules list files under `sources`. The command preserves the old loading order when combining file lists. Check alternate features and provider choices separately. A compiled `.vpkg` cannot supply the original program for migration. See [packages and dependencies](../core/design/packages.md#declare-dependencies-and-exports).
 
+If a standalone draft caller needed a provider on the command line, select that same file with `./vive migrate client.vive --core-library provider.vive`. Repeat `--core-library` for additional providers. The patch names the providers in source imports and includes changes to their local files. Package manifests already select their providers.
+
 ## What to look for in the patch
 
 | Draft behavior | What the 1.0 caller should see |

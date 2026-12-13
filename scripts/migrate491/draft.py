@@ -39,6 +39,9 @@ class Draft(Source):
         self.draft = draft
         self.files = {self.path: self}
         self.braced = report["braced"]
+        self.inherited = report.get("inherited", {})
+        self.libraries = self.inherited.get(str(self.path), [])
+        self.provider_plans = report.get("providerPlans", {})
         self._migration = report.get("migration")
         self.imports = report["imports"]
         self.labels = dict(report["labels"])
@@ -81,7 +84,7 @@ class Draft(Source):
     def request(self, obj):
         if obj["operation"] == "migration" and self._migration is not None:
             return self._migration
-        request = json.dumps({"path": str(self.path), **obj})
+        request = json.dumps({"path": str(self.path), "providerFiles": self.libraries, **obj})
         data, _ = _run(self.draft, "surfaceCompiler", "request", cwd=self.path.parent,
                        request=request)
         if obj["operation"] == "migration":
@@ -117,8 +120,8 @@ def locate_site(site, locate):
     return site
 
 
-def load_file(path, draft):
-    report, events = _run(draft, "observe491", path)
+def load_file(path, draft, libraries=()):
+    report, events = _run(draft, "observe491", path, *libraries)
     src = Draft(path, draft, report)
     return src, [(name, locate_site(site, src.locate), data) for name, site, data in events]
 
@@ -147,17 +150,21 @@ def collect(sources, events):
         next(iter(sources.values())).collect(events, sources)
 
 
-def observe_files(paths, draft: Path):
+def observe_files(paths, draft: Path, libraries=()):
     draft = draft.resolve()
     sources, events = {}, []
-    pending = [path.resolve() for path in paths]
+    providers = [str(p.resolve()) for p in libraries]
+    pending = [(path.resolve(), providers) for path in paths]
     while pending:
-        path = pending.pop()
+        path, selected = pending.pop()
         if path in sources:
+            if sources[path].libraries != selected:
+                sources[path].review(0, "the callers selected different providers")
             continue
-        src, traces = load_file(path, draft)
+        src, traces = load_file(path, draft, selected)
         sources[path] = src
-        pending.extend(p for p in src.sources if not p.is_relative_to(draft))
+        pending.extend((p, src.inherited.get(str(p), [])) for p in src.sources
+                       if p != path and not p.is_relative_to(draft))
         events.extend(traces)
     collect(sources, events)
     return sources
