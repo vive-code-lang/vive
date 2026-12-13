@@ -1,58 +1,59 @@
-// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-module resident_paths;
-pub domain N = 0..18446744073709551615;
-pub domain Code = 0..0;
-resource Map using close;
-init(reserve:N)->Result[Map,Code] = map_init[word,word];
-put(edit map:Map,key:N,value:N)->Result[Code,Code] = map_put[word,word];
-close(take map:Map)->Result[Code,Code] = map_drop[word,word];
-resource Cell;
-find(view map:Map,query:N,low:N)->Result[Cell,Code] = range_find;
-pub sum Found { Both(N,N), Absent }
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.map as h
+import std.result (Result)
+import "resident-provider.vive" as range (find)
 
-checked(value:N)->Result[N,Code] {
-  if value == 7 { return Err(0); }
-  return Ok(value);
-}
+pub domain Code = 0
+pub variant Found = Both left right:word | Absent derive copy forget
+pub type Outcome = Result<Found,Code>
+type Map = h.Map<word,word>
 
-inspect(view map:Map,edit other:Map,key:N,query:N)->Result[Found,Code] {
-  match find(map,key,0) {
-    Err(_) => { return Ok(Absent()); }
-    Ok(first) => {
-      for i in 0..N(2) {
-        match find(other,query,key) {
-          Err(_) => { break; }
-          Ok(second) => {
-            if i == 0 { continue; }
-            value := checked(N(second.value))?;
-            return Ok(Both(N(first.value),value));
-          }
-        }
-      }
-      return Ok(Absent());
-    }
-  }
-}
+fn checked(value:word):word
+  guard value != 7
+  return value
 
-pub run(key:N,value:N,query:N)->Result[Found,Code] {
-  using keep map := init(1);
-  using keep other := init(1);
-  first := put(map,key,5)?;
-  second := put(other,key,value)?;
-  result := inspect(map,other,key,query)?;
-  a := close(other)?;
-  b := close(map)?;
-  return Ok(result);
-}
+fn inspect(map:&Map, edit other:Map, key query:word):Outcome
+  match try find(map, key, 0)
+    err => return Outcome.Ok(Found.Absent())
+    ok(first) =>
+      for i in ..2
+        match try find(&other, query, key)
+          err => break
+          ok(second) =>
+            if i == 0 continue
+            let left right:word
+            ref.word left first
+            ref.word right second
+            if !try invoke checked(right, value)
+              return Outcome.Err(0)
+            return Outcome.Ok(Found.Both(left, value))
+      return Outcome.Ok(Found.Absent())
 
-pub get(key:N,value:N,query:N)->N {
-  match run(key,value,query) {
-    Err(_) => return 0;
-    Ok(result) => {
-      match result {
-        Both(left,right) => return left + right;
-        Absent => return 1;
-      }
-    }
-  }
-}
+pub fn run(key:word, val value:word, query:word):Outcome
+  on fail
+    return Outcome.Err(0)
+  using on fail map := h.init<word,word>(1)?
+  using on fail other := h.init<word,word>(1)?
+  first_key := key
+  h.put(edit map, move first_key, 5)?
+  second_key := key
+  h.put(edit other, move second_key, move value)?
+  result := inspect(&map, edit other, key, query)?
+  drop other, map
+  return result
+
+pub fn get(key value query:word):word
+  match run(key, value, query)?
+    Err(_) => return 0
+    Ok(result) =>
+      match result
+        Both(left, right) => return left + right
+        Absent => return 1
+
+pub fn observe(key value query:word) -> outer inner found payload:word
+  match run(key, value, query)?
+    Err(_) => return 1, 0, 0, 0
+    Ok(result) =>
+      match result
+        Absent => return 0, 1, 0, 0
+        Both(left, right) => return 0, 0, left, right

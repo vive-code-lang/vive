@@ -1,55 +1,30 @@
-module client;
-import boxes as b;
-pub compute(view data:Bytes,n:b.Count)->Result[b.Value,b.Done] {
-  using keep first := b.open(-1);
-  using keep second := b.open(-2);
-  using keep third := b.open(0);
-  using keep fourth := b.open(1);
-  using replace fifth := b.open(2);
-  total := b.add(data[0..n],first,second,n)?;
-  a := b.close(fifth)?;
-  c := b.close(fourth)?;
-  d := b.close(third)?;
-  e := b.close(second)?;
-  f := b.close(first)?;
-  return Ok(total);
-}
+module client
+import boxes as b
 
-pub consume(n:b.Value)->b.Value {
-  match b.open(-1) {
-    Err(_) => { return 0; }
-    Ok(first) => {
-      match b.open(-2) {
-        Err(_) => { done := b.close(first); return 0; }
-        Ok(second) => { return b.finish(first,second,n); }
-      }
-    }
-  }
-}
+pub fn compute(data:bytes, n:word):b.Reply
+  using first := b.open(-1)?
+  using second := b.open(-2)?
+  using third := b.open(0)?
+  using fourth := b.open(1)?
+  using fifth := b.open(2)?
+  return b.add(data[..n], &first, edit second, n)?
 
-pack = b.packed();
-pub throughPair(n:b.Value)->b.Value {
-  match b.open(-1) {
-    Err(_) => { return 0; }
-    Ok(first) => {
-      match b.open(-2) {
-        Err(_) => { done := b.close(first); return 0; }
-        Ok(second) => { return b.finishPair(pack(first,second,n),n + 1); }
-      }
-    }
-  }
-}
+pub fn consume(n:b.Value):b.Value
+  first := b.open(-1)?
+  second := b.open(-2)?
+  return b.finish(move first, move second, n)?
 
-pub throughBatch(n:b.Value)->b.Value {
-  match b.open(-1) {
-    Err(_) => { return 0; }
-    Ok(first) => {
-      match b.open(-2) {
-        Err(_) => { done := b.close(first); return 0; }
-        Ok(second) => {
-          return b.settleBatch(BatchReady(b.Batch(b.Inner(n,first,second))),n + 1);
-        }
-      }
-    }
-  }
-}
+pub fn throughPair(n:b.Value):b.Value
+  first := b.open(-1)?
+  second := b.open(-2)?
+  return b.finishPair(b.packed(move first, move second, n)?, n + 1)?
+
+pub fn throughBatch(n:b.Value):b.Value
+  first := b.open(-1)?
+  second := b.open(-2)?
+  return b.settleBatch(b.Returned.BatchReady(b.Batch(b.Inner(n, move first, move second))), n + 1)?
+
+pub fn observe(data:bytes, n:word) -> tag:word value:i64
+  match compute(data, n)?
+    Ok(result) => return 0, i64(result)
+    Err(_) => return 1, 0

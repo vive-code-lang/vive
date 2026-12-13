@@ -1,23 +1,50 @@
-# Share a resource contract across modules
+# Share an owner across modules
 
-A module can publish a resource type and the operations that clients may perform on it. The defining module binds the provider and declares the resource's finalizer. Importing clients use the same nominal type and choose what to do on each ordinary outcome. This lets several clients share a resource protocol while making different decisions about retry and cleanup. [Module rule](../spec/SPEC.md#s-module-013) · [Writer contract and clients](../tests/modules/public-owning-contracts/sources.py)
+The [box library](../tests/modules/composition/boxes.vive) uses
+`pub import provider (Box, release_box as close)`. Its caller can name
+`b.Box` and `b.close` after `import boxes as b`. The box still belongs
+to the [provider](../tests/modules/composition/provider.vive) that
+declared its opaque representation and disposer.
 
-## What crosses the module boundary?
+## Read the contract at each call
 
-In the box example, the library exports `Box`, `open` and `close`. An importing module names them through the alias `b`. The value returned by `b.open` still has the type declared by the library. Its terminal is the `close` selected by that declaration. Every type exposed through a public signature must itself be public, including the payloads of a named alternative. [Library declarations](../tests/modules/composition/boxes.vive) · [Importing client](../tests/modules/composition/entry.vive)
+In the [client](../tests/modules/composition/entry.vive), `b.open`
+returns a box. `compute` registers five such owners with `using`.
+It passes `&first` and `edit second` to `b.add`. Each iteration opens
+one temporary. The library closes the temporary on every exit from the
+iteration. When `compute` exits it releases its own boxes in reverse
+order.
 
-```vive
-pub resource Box using close;
-pub open(value:Value)->Result[Box,Done] = create_box;
-pub close(take box:Box)->Result[Done,Done] = release_box;
+Try these calls from the repository root.
+
+```sh
+dir=surface/tests/modules/composition
+./vive run "$dir/entry.vive" --entry observe --inputs hex:0109 2
+./vive run "$dir/entry.vive" --entry observe --inputs hex:ff 1
+./vive run "$dir/entry.vive" --entry observe --inputs hex:00c8 2
 ```
 
-The client can transfer a box through public helpers. Provider bindings that produce or consume it belong to its defining module. This applies even to a factory with zero owning inputs, because the owner appears in its result. A matching Core layout alone gives another module no authority to bind a new factory. At a native boundary, check the selected export ABI separately. A public Surface wrapper can settle its owners internally and return a copyable result to the host. [Authority cases](../tests/modules/public-owning-contracts/authority.py) · [Export rules](../spec/SPEC.md#vc-013)
+| Input | Result of `compute` | Output from `observe` |
+| --- | --- | --- |
+| `01 09` | `Reply.Ok(4)` | `[0,4]` |
+| `ff` | `Reply.Err(0)` after the load refuses | `[1,0]` |
+| `00 c8` | Refusal because the second value exceeds 127 | No output |
 
-## Execution checkpoint
+Both alternatives of `Reply` are successful returns. The last call
+refuses before publishing a result.
 
-The writer study demonstrates two client policies after a partial write. The provider receives bytes `[17,33]`, writes `17` and returns `DirtyLeft` with code 7 and the pending suffix `[33]`. One client retries. The other takes the returned dirty writer and discards the suffix. Its native trace records one discard, zero retries and a file containing `[17]`. The shared type forces both clients to settle the returned owner, while their code determines which operation does so. [Two client policies](../tests/modules/public-owning-contracts/POLICY.md) · [Qualification](../tests/modules/public-owning-contracts/QUALIFIED.json)
+## Check native disposal
 
-## Direct returned stored outcomes
+The Reference calls above check values. For native execution the host
+must grant the defining provider and supply its `release_value` C
+function. The [test](../tests/component/test_composable_modules.py)
+records the signed word of each released box. With `00 c8` it records
+`[-1, -1, 2, 1, 0, -2, -1]`. The two iteration temporaries come first.
+The native output pointers retain their initial values.
 
-A helper can return the provider's owning result for the caller to match. A second helper can forward that result through another visible Surface function. The original private-module fixture keeps the resource policy behind a scalar interface. Choose a public owning signature when the caller needs to decide how to settle the active alternative. [Private policy fixture](../tests/modules/private-owning-variants/CONTRACT.md) · [Provider return](../tests/modules/public-owning-returns/CONTRACT.md) · [Forwarding a Surface call](public-envelope-call-returns.md) · [Original design](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/design/owning-module-contracts.md)
+An explicit `resource` requires a terminal operation. The
+[lease example](../spec/examples/scoped-duty-matches.vive) calls
+`settle` or `unwind` with each live handle.
+[Owner return rules](../spec/SPEC.md#s-module-012) ·
+[Nested arguments](owning-call-arguments.md) ·
+[Earlier writer study](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/design/owning-module-contracts.md)

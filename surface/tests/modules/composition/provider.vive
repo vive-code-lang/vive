@@ -1,16 +1,15 @@
-resource Box value:word
-proc create_box in val value:word box?:Box ok = box err =
+pub opaque record Box dispose c release_value value:word
+pub proc create_box in val value:word box?:Box ok = box err =
   locals copy:word
   set copy value
   pack box copy
   return ok
 end
-proc release_box in box:Box ok - err -
-  locals x:word
-  unpack box x
+pub proc release_box in box:Box ok - err -
+  drop box
   return ok
 end
-proc load_box in data:bytes left:ref<Box> right:Box total?:word ok = total err =
+pub proc load_box in data:bytes left:ref<Box> right:Box total?:word ok = total err =
   locals item:ref<word> a:word b:word c:word
   bytes.load c data 0 ?
   lt c 255 ?
@@ -24,8 +23,8 @@ proc load_box in data:bytes left:ref<Box> right:Box total?:word ok = total err =
   return ok
 end
 
-sealed variant Sample = Exact n:word | Unknown
-proc sample_box in data:bytes left:ref<Box> floor:ref<word> ceil:ref<word> sample?:Sample ok = sample err =
+pub sealed variant Sample = Exact n:word | Unknown
+pub proc sample_box in data:bytes left:ref<Box> floor:ref<word> ceil:ref<word> sample?:Sample ok = sample err =
   locals v:word item:ref<word> a:word b:word
   ref.word a floor
   ref.word b ceil

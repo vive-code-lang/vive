@@ -1,10 +1,5 @@
-import ../../../../core/std/owned_hash_map.vive
+import std.map as h
 
-proc range_find in map:ref<HashMap<word,word>> query:ref<word> low:ref<word> value?:ref<word>@map ok = value err =
-  locals key:word floor:word
-  ref.word key query
-  ref.word floor low
-  le floor key ?
-  call map_get<word,word> map query value ?
-  return ok
-end
+pub fn find(map:&h.Map<word,word>, query low:word) -> value:&word@map
+  guard low <= query
+  return h.get(map, &query)?

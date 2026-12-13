@@ -440,20 +440,25 @@ The first command checks `triple` against the provider declaration. The final co
 
 ## Compose resource and value modules
 
-The [composition example](tests/modules/composition/entry.vive) imports a [box library](tests/modules/composition/boxes.vive). `consume` opens two boxes and transfers them to `finish`. It returns a scalar, so you can use `run`. `compute` takes a byte view and returns a tagged result, so export it with runtime inputs.
+The [composition client](tests/modules/composition/entry.vive) imports a
+[box library](tests/modules/composition/boxes.vive). Try both entries.
 
 ```sh
 dir=surface/tests/modules/composition
-out=$(mktemp -d)
-./vive run "$dir/entry.vive" --core-library "$dir/provider.vive" --entry consume --inputs 12
-./vive emit-core-export "$dir/entry.vive" --core-library "$dir/provider.vive" \
-  --entry compute --output "$out/compute.vive"
-./vive check "$out/compute.vive"
+./vive run "$dir/entry.vive" --entry consume --inputs 12
+./vive run "$dir/entry.vive" --entry observe --inputs hex:0109 2
 ```
 
-The scalar call returns 12. Read `compute` alongside `boxes.add` to trace how a `view` permits a read, an `edit` permits a write, and a `take` transfers ownership. `using keep` and `using replace` determine which error survives cleanup when an operation fails. The caller closes its boxes explicitly on success. [Ownership rules](spec/SPEC.md#ownership-and-finalization) · [Resource protocols](RESOURCES.md)
+`consume` transfers two boxes to `finish` and returns 12.
+`observe` converts the tagged result of `compute` into two scalar
+outputs. It returns `[0,4]` because the library adds `1 - 3` and
+`9 - 3`. Try `hex:ff 1` to get the error value `[1,0]`. With
+`hex:07 3` the window exceeds the input, so the call refuses before
+entering `add`.
 
-For aggregates, see `throughPair` and `throughBatch` in the same example. For nested tagged results, see [map removal](tests/modules/composition/removal.vive). For a borrowed field whose lifetime is tied to its parent, follow the [resident lookup](tests/modules/composition/resident.vive) and its [provider](tests/modules/composition/resident-provider.vive).
+Follow the [native disposal order](design/owning-module-contracts.md),
+[transfers through nested records](design/owning-call-arguments.md)
+or [a loan into an imported collection](RESOURCES.md#follow-two-owners-through-a-lookup).
 
 ## Call the frontend from a tool
 

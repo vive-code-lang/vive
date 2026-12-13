@@ -8,18 +8,24 @@ After [building the compiler](README.md), run this from the repository root. The
 
 <!-- vive:run -->
 ```sh
-example=surface/tests/modules/composition
-./surface/vive run "$example/resident.vive" \
-  --core-library "$example/resident-provider.vive" --entry get --inputs '[11,217,11]'
+./vive run surface/tests/modules/composition/resident.vive --entry get --inputs 11 217 11
 ```
 
 ```json
-{"value":222,"status":"ok"}
+{"status":"ok","result":222}
 ```
 
-The program puts `5` and `217` under key `11` in separate maps. The lookup borrows each stored word from its own map. It copies the words into `Both(5,217)`, ends the loans and closes both maps. The scalar entry `get` adds the copied words. [Surface client](tests/modules/composition/resident.vive) · [Core lookup provider](tests/modules/composition/resident-provider.vive)
+The [client](tests/modules/composition/resident.vive) puts 5 and 217
+under key 11 in separate maps. The [lookup](tests/modules/composition/resident-provider.vive)
+returns `value:&word@map`. Each returned word borrows the map used in
+that call. The client copies the two words into `Both(5, 217)`, ends
+the loans and drops both maps. `get` adds the copied words.
 
-Try `--inputs '[11,7,11]'`. The helper `checked` returns `Err(0)` for the value `7`. The `?` inside `inspect` ends both loans as the error leaves the helper. The `?` in `run` then closes `other` followed by `map`. Both bindings use `using keep`, so the original error reaches `get`, which maps it to the scalar `0`. The command succeeds with `"value":0`. The [composition test](tests/component/test_composable_modules.py) also checks the full tagged result and rejects an edit of `other` while its word is borrowed.
+Try `--inputs 11 7 11`. The helper `checked` refuses, so `inspect`
+returns `Outcome.Err(0)`. Both loans end on return. The caller drops
+`other` and `map`, then `get` returns 0. The [composition test](tests/component/test_composable_modules.py)
+checks the tagged result and rejects an edit of `other` while its
+stored word is borrowed.
 
 ## One compositional model
 
