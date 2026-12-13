@@ -378,7 +378,7 @@ codes Row columns action:u8<Action>=Skip
 fn probe() -> out:word
   static for row in Row
     static if Row::{row}.action in Action::[Keep Save]
-      static let value = (if Row::{row}.action in 4..=8 then Action::Keep else 1 / 0)
+      static value := (if Row::{row}.action in 4..=8 then Action::Keep else 1 / 0)
       static spelling := nameof(Action, value)
       out = Action::{spelling}
   return out"
@@ -397,12 +397,12 @@ static table Bytes
   i32 3
 fn probe() -> out:word
   static for T k in Bytes
-    static let small = k < T.bit_width / 8
+    static small := k < T.bit_width / 8
     static if !small
       missing()
     static k := if small then 2 * k + 1 else 1 / 0
     static if small
-      static let k = 0 -% 1
+      static k := 0 -% 1
       out = k
     static if k & 6 != 0 && T.min.bits > T.bit_mask
       out = k
