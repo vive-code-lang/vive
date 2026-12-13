@@ -15,22 +15,27 @@ structure Schema where
   added : List Parameter
   failure : List String
   spawn? : Option Bool
+  /-- Only refusal roles consult the success names and their types. -/
+  success : PlaceTable
+  indexed : errors ≠ [] → success = indexPlaces outputs
 
-def failureParameter (defaults : PlaceTypes) (known : PlaceTable) (outputs : List Parameter)
+def failureParameter (defaults : PlaceTypes) (known : PlaceTable) (outputs : PlaceTable)
     (field : FailurePlace) : Option Parameter :=
   let (n,ty) := field
   match ty with
   | some t => some {name := n,ty := t}
   | none =>
-    if known.contains n || outputs.any (·.name == n) then none
+    if known.contains n || outputs.contains n then none
     else (defaults.lookup n).map fun t => {name := n,ty := t}
 
 def Ports.schema (p : Ports) (defaults : PlaceTypes) : Schema :=
   let known := p.known
-  let errors := p.failure.filterMap (failureParameter defaults known p.outputs)
-  let errorOnly := errors.filter fun x => !p.outputs.any (·.name == x.name)
+  let success := if p.failure.isEmpty then {} else indexPlaces p.outputs
+  let errors := p.failure.filterMap (failureParameter defaults known success)
+  let errorOnly := errors.filter fun x => !success.contains x.name
   let added := (p.outputs ++ errorOnly).filter fun q => !known.contains q.name
-  ⟨known,p.declared,p.declared.filter (·.mode != "out"),p.outputs,errors,added,p.failure.map Prod.fst,p.spawn?⟩
+  ⟨known,p.declared,p.declared.filter (·.mode != "out"),p.outputs,errors,added,p.failure.map Prod.fst,p.spawn?,success,
+    by cases h : p.failure <;> simp [errors,success,h]⟩
 
 def Parameter.label (p : Parameter) := if p.inputPath.isEmpty then p.name else ".".intercalate p.inputPath
 
@@ -47,7 +52,7 @@ def successFits (s : Schema) (x : Parameter) :=
 
 def failureFits (s : Schema) (x : Parameter) :=
   !(s.known[x.name]?.any (·.ty != x.ty)) &&
-    !s.outputs.any (fun y => y.name == x.name && y.ty != x.ty)
+    !(s.success[x.name]?.any (·.ty != x.ty))
 
 @[specialize] def each (site : Token) (xs : List α) (ok : α → Bool) (problem : α → String) : Parse Unit := do
   if let some x := xs.find? (!ok ·) then Surface.syntaxError site (problem x)
@@ -73,7 +78,9 @@ def validate (s : Schema) (site : Token) : Parse Unit := do
   distinctNames site "parameter or output" ((s.declared ++ s.added).map Parameter.name)
   distinctNames site "success output" (s.outputs.map Parameter.name)
   distinctNames site "failure place" s.failure
-  each site s.failure s.allowed.contains fun f => s!"unknown or already retained failure place '{label s f}'"
+  if s.failure.isEmpty then return
+  let allowed := Std.HashSet.ofList s.allowed
+  each site s.failure allowed.contains fun f => s!"unknown or already retained failure place '{label s f}'"
 
 /-- Bind a loan to the nearest enclosing group that declares its source.
     Keep the written name when no group matches so it goes through the

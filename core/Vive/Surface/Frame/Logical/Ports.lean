@@ -37,15 +37,15 @@ def results (types : ExitTypes) : Parse (List Parameter) := do
 
 /-- A refusal can reuse a success place or taken input. A trailing
     type also annotates fresh names earlier in the group. -/
-def failureFields (types : ExitTypes) (outputs : List Parameter)
+def failureFields (types : ExitTypes) (outputs : PlaceTable)
     (names : List String) (ty : Option String) : List FailurePlace :=
   let last := names.getLast?
   names.map fun n =>
     let declared := ty.isSome && last != some n &&
-      (types.contains n || outputs.any (·.name == n))
+      (types.contains n || outputs.contains n)
     (n,if declared then none else ty)
 
-def failureGroup (types : ExitTypes) (outputs : List Parameter) : Parse (List FailurePlace) := do
+def failureGroup (types : ExitTypes) (outputs : PlaceTable) : Parse (List FailurePlace) := do
   let names ← parameterNames ("!" :: headerEnd) (.results types.known)
   let ty ← annotation ("!" :: headerEnd)
   discard <| Surface.accept ","
@@ -54,7 +54,8 @@ def failureGroup (types : ExitTypes) (outputs : List Parameter) : Parse (List Fa
 def failures (types : ExitTypes) (outputs : List Parameter) : Parse (List FailurePlace) := do
   if (← Surface.peekAt 1).text == "{" then return []
   unless ← Surface.accept "!" do return []
-  let read := failureGroup types outputs
+  let success := indexPlaces outputs
+  let read := failureGroup types success
   let first ← read
   let rest ← Parser.manyWhile (fun t => !("!" :: headerEnd).contains t.text) read
   return first ++ rest.toList.flatten

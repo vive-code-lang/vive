@@ -7,7 +7,7 @@ import ViveProofs.Parser.Headers.Groups
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor)
 open Vive.Surface.Frame (PlaceTypes anonymousResult)
-open Vive.Surface.Frame.Logical (headerEnd bodyMarkers Parameter FailurePlace Ports ExitTypes results failures failureGroup failureFields spawnBound inferredResult readPorts)
+open Vive.Surface.Frame.Logical (headerEnd bodyMarkers Parameter FailurePlace PlaceTable indexPlaces Ports ExitTypes results failures failureGroup failureFields spawnBound inferredResult readPorts)
 open Declarations (Series manyWhile_iff)
 
 def NamedResults (stop : List String) (types : ExitTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
@@ -61,7 +61,7 @@ theorem Results.valid (h : Results ty s ps t) :
     exact ⟨.inl valid,mode⟩
   · rw [←h.1]; simp
 
-def ErrorGroup (types : ExitTypes) (outputs : List Parameter) (s : Cursor) (ps : List FailurePlace) (t : Cursor) :=
+def ErrorGroup (types : ExitTypes) (outputs : PlaceTable) (s : Cursor) (ps : List FailurePlace) (t : Cursor) :=
   ∃ ns u, Names ["!","=","<body>","=>","<eof>"] (.results types.known) s ns u ∧ ∃ ty v, Annotation ["!","=","<body>","=>","<eof>"] u ty v ∧
     failureFields types outputs ns ty = ps ∧ t = if (token v).text = "," then advance v else v
 
@@ -93,8 +93,8 @@ def refusalMarker (s : Cursor) := (token s).text = "!" ∧ (token s 1).text ≠ 
 
 inductive Failure (types : ExitTypes) (outs : List Parameter) (s : Cursor) : List FailurePlace → Cursor → Prop
   | absent (no : ¬refusalMarker s) : Failure types outs s [] s
-  | listed (kw : refusalMarker s) (first : ErrorGroup types outs (advance s) x u)
-      (tail : Series moreError (ErrorGroup types outs) u xs t) : Failure types outs s (x ++ xs.flatten) t
+  | listed (kw : refusalMarker s) (first : ErrorGroup types (indexPlaces outs) (advance s) x u)
+      (tail : Series moreError (ErrorGroup types (indexPlaces outs)) u xs t) : Failure types outs s (x ++ xs.flatten) t
 
 theorem failure_iff : Reads (failures types outs) s ps t ↔ Failure types outs s ps t := by
   by_cases bound : (token s 1).text = "{"
@@ -121,7 +121,7 @@ theorem Failure.span (h : Failure types outs s vals t) : Span s t := by
   | listed _ first tail => exact (Span.advance.trans first.span).trans (tail.span (fun p => p.span))
 
 theorem Failure.valid (h : Failure types outs s vals t) : ∀ x ∈ vals, RoleName x.1 := by
-  have rest {s xs t} (seq : Series moreError (ErrorGroup types outs) s xs t) :
+  have rest {s xs t} (seq : Series moreError (ErrorGroup types (indexPlaces outs)) s xs t) :
       ∀ x ∈ xs.flatten, RoleName x.1 := by
     induction seq with
     | stop => simp
