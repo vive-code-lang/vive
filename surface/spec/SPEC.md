@@ -1008,8 +1008,18 @@ list of items and an equally long list of collection paths, as in
 the index. Without `over`, the loop reads lengths in source order and
 refuses at the first mismatch, before binding items or testing `where`.
 This includes empty collections and those bound to lazy places.
-Each path names a collection or field, optionally borrowed with `&`.
+Each path can select a field or a byte or typed window.
+An input such as `&jobs[first,count]` borrows each selected resident.
+Write `edit dst[first,count]` to open an exclusive window for a
+`place` binder. An unmarked window is shared.
 Each packed input uses its own cell width at the common index.
+
+The loop opens each selected window once in input order, before
+evaluating any `over` bounds. Each window must fit even if the loop
+visits no indices. In a whole traversal the check for equal lengths
+follows each selection. A refused selection or length mismatch skips
+later selections. Window indices start at zero, so
+`for i, a b in left[3,2] right[5,2]` visits `i` equal to 0 and 1.
 
 The loop processes the bindings in order at each index. A bare item
 receives a fresh value. A `set` or `place` marker applies to one item.

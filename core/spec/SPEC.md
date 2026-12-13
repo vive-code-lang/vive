@@ -4241,6 +4241,9 @@ forms with their own contracts.
   The [serial walker](../../surface/spec/examples/byte-walk.vive) has a
   [Reference proof client](../../proofs/lean/checks/TraversalCalls.lean).
   It checks the requested count, original index and one-byte loan.
+  A collection loop over selected windows opens each descriptor once
+  in input order. Each descriptor retains its parent, and the loop
+  indexes from the start of the selected window.
 - A [packed-byte map](#packed-byte-maps) can visit the source elements
   in reverse order while filling the destination from the start. Each
   element uses the byte order declared by its layout. Preflight and

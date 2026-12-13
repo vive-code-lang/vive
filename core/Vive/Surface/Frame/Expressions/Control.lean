@@ -193,6 +193,16 @@ private def bounds (lo hi : Expr) : Compile (String × String) := do
     expressionTo limit hi
     return (first,limit)
 
+/-- Capture a selected window once. An outer loan borrows each resident. -/
+private def collection (input : Expr) : Compile Expr := do
+  let capture := fun (src : Expr) => do return Expr.name (src.site.token (← expressionValue src))
+  if clipped input then return ← capture input
+  if let .unary op src := input then
+    if clipped src then
+      if op.text == "&" then return .unary op (← capture src)
+      if op.text == "edit" then return ← capture input
+  return input
+
 /-- Only a whole traversal checks every length before binding the items.
     An explicit range leaves each access to check its own index. -/
 private def visits (s : Site) (h : Logical.TraversalHead) : Compile Visits := do
@@ -205,10 +215,9 @@ private def visits (s : Site) (h : Logical.TraversalHead) : Compile Visits := do
     let i ← freshWord
     return ⟨first,limit,i,some (.index dst),emit s ["set",dst,i],none⟩
   if let .index (.field (.name table) field) _ key := src then
-    if field.text == "rows" && (h.extent matches .whole) && (← nameType table.text).isNone then
+    if field.text == "rows" && h.companions.isEmpty && (h.extent matches .whole) && (← nameType table.text).isNone then
       return ← tableVisits s h table key
-  let cut ← if clipped src then byteExtent? src else pure none
-  let src ← if cut.isSome then pure (.name (src.site.token (← expressionValue src))) else pure src
+  let src ← collection src
   let over := h.extent.bounds?
   let some head ← elements? h.ordinal h.first src (over.isSome || !h.companions.isEmpty) | do
     let base ← expressionValue src
@@ -221,13 +230,14 @@ private def visits (s : Site) (h : Logical.TraversalHead) : Compile Visits := do
     let item := if kind == "bytes" then RangeItem.byte dst base else .word dst base
     return ⟨"0",limit,i,some item,emit s [kind ++ ".load",dst,base,i,"?"],none⟩
   let (lo,hi) := over.getD (.literalAt src.site 0,head.length)
-  let (first,limit) ← bounds lo hi
+  let whole ← if over.isSome then pure none else some <$> bounds lo hi
   let mut items := #[head]
   for (item,input) in h.companions do
-    let some next ← elements? h.ordinal item (← prepareSelection input) true
+    let some next ← elements? h.ordinal item (← collection (← prepareSelection input)) true
       | problem item.item "expected a named collection"
-    if over.isNone then emit next.length.site ["eq",limit,← expressionValue next.length,"?"]
+    if let some (_,limit) := whole then emit next.length.site ["eq",limit,← expressionValue next.length,"?"]
     items := items.push next
+  let (first,limit) ← whole.elim (bounds lo hi) pure
   let ordinal ← h.ordinal.mapM (declare · "word")
   let i ← freshWord
   let deliver := do

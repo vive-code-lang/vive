@@ -144,6 +144,52 @@ pub fn caller ..Rows -> count total complete:word
 """)
         self.assert_rejected([NATIVE, bad], "numeric range needs a single binder")
 
+    def test_paired_windows(self):
+        source = """record Row value:word derive copy forget
+fn mark(edit trace:word, n:word):word
+  trace = trace *% 10 +% n
+  return n
+
+pub fn caller(size:word) -> total trace ok:word
+  total trace ok = ..0
+  a:word[4] := .(2 4 6 8)
+  b:Row[4] := [Row(10), Row(20), Row(30), Row(40)]
+  on fail goto done
+  for i, x y in a[mark(edit trace, 1)?,size] &b[mark(edit trace, 2)?..]
+    total += (i + 1) * (x + y.value)
+  ok = 1
+  done:
+"""
+        fn = self.export(source, [WORD])
+        self.check_framed("sourceTraversal")
+        assert observe(fn, 2) == (126, 12, 1)
+        assert observe(fn, 1) == (0, 12, 0)
+        assert observe(fn, 4) == (0, 1, 0)
+
+        fn = self.export(source.replace("..]", "..] over ..mark(edit trace, 3)?"), [WORD])
+        self.check_framed("sourceTraversal")
+        assert observe(fn, 1) == (34, 123, 0)
+        assert observe(fn, 3) == (126, 123, 0)
+        assert observe(fn, 4) == (0, 1, 0)
+
+    def test_editable_window(self):
+        fn = self.export("""pub fn caller(edit dst:mutbytes, src:bytes, n:word) -> count last ok:word
+  count last ok = ..0
+  on fail goto done
+  for place x set last in edit dst[2,n].u16be src[..].u16le
+    x = last
+    count += 1
+  ok = 1
+  done:
+""", [BYTE, c.c_size_t, BYTE, c.c_size_t, WORD])
+        self.check_framed("sourceTraversal")
+        dst = (c.c_uint8 * 7)(11, 22, 0, 0, 0, 0, 33)
+        src = (c.c_uint8 * 4)(1, 2, 3, 4)
+        assert observe(fn, dst, 7, src, 4, 2) == (0, 0, 0)
+        assert list(dst) == [11, 22, 0, 0, 0, 0, 33]
+        assert observe(fn, dst, 7, src, 4, 5) == (2, 1027, 1)
+        assert list(dst) == [11, 22, 2, 1, 4, 3, 33]
+
     def test_filtered_traversal(self):
         fn = self.export("""pub record State repr C live:word derive copy forget
 pub record Row repr C state(live):State value:word derive copy forget

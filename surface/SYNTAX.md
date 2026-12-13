@@ -1228,6 +1228,7 @@ To visit a collection, choose what the loop body needs.
 | `for value in data.u24be` | One word per complete three-byte big-endian cell |
 | `for i, value in data.u24be` | The cell index and that word |
 | `for i, value in data[start,size].u24be` | The index and word within the selected byte range |
+| `for i, job in &jobs[first,count]` | The index within the selected window and a reference to the job |
 | `for i, value in table.rows[key]` | The index within this immutable row and that word |
 | `for i, job in &jobs over first..limit` | The original index and a shared reference |
 | `for value in data.u24be over ..count` | The first `count` packed words |
@@ -1246,6 +1247,7 @@ To update the element in a collection, use `for place job in jobs`.
 The indexed form below works like a count loop with `place job = jobs[i]`
 at the start of its body. The place captures the index for that iteration.
 Each access uses the collection’s usual permissions and bounds check.
+For a writable window use `for place job in edit jobs[first,count]`.
 
 ```vive
 record Job repr C ticks:word derive copy forget
@@ -1285,6 +1287,9 @@ The filter can use any condition you would put in an `if`, including
 `where try invoke find key value` to bind a result for the body.
 
 Use `for i, sample factor in samples factors` to name the absolute index.
+For `for i, x y in samples[2,count] factors[5,count]`, `i` starts
+at zero. Both windows must fit. The loop opens them once, from left
+to right, before it evaluates any `over` bounds.
 Use `over ..samples.len` to visit all samples even when lengths differ.
 Each reached read or write checks its own bounds. If an access refuses,
 previous writes survive. A mode applies to one item, so
