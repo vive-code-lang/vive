@@ -1,0 +1,48 @@
+import std.deque_storage (Deque, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty)
+
+# Both layouts encode an id and a mutable tag. The owner has no implicit disposer.
+pub family Ring T owned
+  static if owned
+    resource Resident id:word payload:owner
+  arithmetic wrapping
+  places: word
+
+  fn dispose_item take item:T
+    static if owned
+      unpack item ..
+      drop payload
+    static else
+      drop item
+
+  fn fold_item take item:T edit h
+    static if owned
+      unpack item ..
+      using payload
+      on fail return
+      tag := payload[0]
+    static else
+      id := item >> 3
+      tag := item & 7
+      drop item
+    h = (h * 33 + id) * 33 + tag
+
+  fn fill edit q:Deque<T>, n front
+    for i in ..n
+      tag := i & 3
+      let item:T
+      static if owned
+        item = .(i, owner.from(tag, tag ^ 90)?)
+      static else
+        item = (i << 3) + tag
+      on fail dispose_item(move item)
+      if i < front
+        deque_push_front(edit q, move item)?
+      else
+        deque_push_back(edit q, move item)?
+
+  fn finish_ring take q:Deque<T>, observe:bool edit h
+    while true
+      while try invoke deque_pop_front(edit q, item)
+        if observe then fold_item(move item, edit h)
+        else dispose_item(move item)
+      if try deque_release_empty(move q) return

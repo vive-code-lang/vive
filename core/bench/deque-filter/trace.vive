@@ -1,0 +1,77 @@
+import std.owned_deque (
+  Deque, DequeFilter, deque_filter, deque_filter_close, deque_filter_keep_current,
+  deque_filter_next, deque_filter_omit, deque_filter_probe, deque_filter_put,
+  deque_init, deque_len, deque_reserve_exact
+)
+
+pub family Filter T owned fill finish_ring dispose_item
+  places: word
+  arithmetic wrapping
+
+  fn read_tag item:&T -> tag
+    static if owned
+      return item.payload[0]
+    static else
+      return word(item) & 7
+
+  fn current scan:&DequeFilter<T> -> tag
+    using item := deque_filter_probe(scan)?
+    return read_tag(item)?
+
+  fn revise edit item:T, mode edit tag
+    static if owned
+      with edit item as ..
+        tag ^= 1
+        tail := tag ^ 90
+        if mode == 2
+          replacement := owner.from(tag, tail)?
+          drop payload
+          payload = move replacement
+        else
+          payload[0] = tag
+          payload[1] = tail
+    static else
+      item ^= 1
+      tag = item & 7
+
+  fn filter_trace edit q:Deque<T>, limit predicate mode edit h
+    # Each original tag and its low-bit revision lie in 0..3. The masks
+    # keep every tag, none, even tags, or every tag except 1.
+    mask := if predicate == 0 then 0b1111 else if predicate == 1 then 0 else if predicate == 2 then 0b0101 else 0b1101
+    scan := deque_filter(move q)?
+    seen := 0
+    while seen < limit
+      if !try invoke current(&scan, tag) break
+      h = 33 * h + tag
+      if mode == 0 && (mask & (1 << tag)) != 0
+        if !try deque_filter_keep_current(edit scan) break
+      else
+        if !try invoke deque_filter_next(move scan, visit, item) break
+        if mode != 0
+          if !try revise(edit item, mode, edit tag)
+            # A refused replacement puts the original back and ends this pass.
+            restore:
+            invoke deque_filter_put .. else restore
+            break
+        if mode != 0 && (mask & (1 << tag)) != 0
+          put:
+          invoke deque_filter_put .. else put
+        else
+          omit:
+          invoke deque_filter_omit .. else omit
+          dispose_item(move item)
+      seen++
+    close:
+    invoke deque_filter_close scan q else close
+    h = 33 * h + seen
+
+  pub fn retained cap n front limit predicate mode -> result
+    q := deque_init<T>(0)?
+    h := 11
+    on fail finish_ring(move q, false, edit h)
+    deque_reserve_exact(edit q, cap)?
+    fill(edit q, n, front)?
+    filter_trace(edit q, limit, predicate, mode, edit h)?
+    h = 33 * h + deque_len(&q)?
+    finish_ring(move q, true, edit h)
+    return h

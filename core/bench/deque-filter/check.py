@@ -6,9 +6,9 @@ import os
 import re
 import subprocess as sp
 import sys
-from client import CORE, HERE, make
+from client import CORE, HERE
 sys.path.insert(0, str(CORE.parent))
-from core.bench.host_oracle import worker_symbol
+from core.bench.host_oracle import export_workers
 
 issuer,out=map(Path,sys.argv[1:])
 out.mkdir()
@@ -75,9 +75,8 @@ def model(case,owned,denied):
         h=fold(fold(h,x[0]),x[2]);release(x)
     return True,h,attempts,events,visits,[x[:3] for x in survivors],removed
 
-def observe(unit,source):
-    for callee in ('filter_trace','read_tag'):
-        symbol = worker_symbol(issuer, source, 'retained', callee)
+def observe(unit, workers):
+    for callee, symbol in workers.items():
         pattern=rf'\b{symbol}\([^()\n]+\) \{{\n.*?^\}}'
         body,=re.findall(pattern,unit,re.M|re.S)
         if callee=='read_tag':
@@ -111,16 +110,18 @@ for case,line in zip(cases,rust,strict=True):
 
 qual=dict(rust=version,rust_cases=len(cases),different_rust_destruction_order=different_destruction,roots={})
 for kind in ('word','owner'):
-    owned=kind=='owner';d=out/kind;d.mkdir();source=make(d,kind)
+    owned=kind=='owner';d=out/kind;d.mkdir()
+    source = HERE / (kind + ".vive")
     (d/'checked.stdout').write_text(run([bins/'vive','check',source]))
-    unit=run([bins/'nativeC','export',source,'retained','vive_retained'])
+    unit, workers = export_workers(issuer, source, 'retained', 'vive_retained',
+                                   ('filter_trace', 'read_tag'))
     trials=[(*c,-1) for c in cases]
     for c in cases:
         cap,n,front,limit,predicate,mode=c
         if front in (n//2,n) and limit in (n//2,n) and predicate==2 and cap in (0,n):
             trials.extend((*c,denied) for denied in range(model(c,owned,-1)[2]))
     output={}
-    for role,body in [('pristine',unit),('observed',observe(unit,source))]:
+    for role,body in [('pristine',unit),('observed',observe(unit, workers))]:
         sub=d/role;sub.mkdir();(sub/'unit.c').write_text(body)
         flags=(['-DPRISTINE'] if role=='pristine' else [])+(['-DWORD'] if not owned else [])
         run([os.environ.get('CC','clang-18'),'-std=c11','-O2','-fsanitize=address,undefined',
@@ -159,40 +160,27 @@ for kind in ('word','owner'):
                              survivors=kept,replacement_survivors=copied,releases=releases,reference=len(refs))
 # Malformed clients are rejected before either interpretation or export.
 failures={
-    'abandon-scan':('disposer',"""proc bad in scan:DequeFilter<word> ok - err -
-  drop scan
-  return ok
-end"""),
-    'abandon-visit':('disposer',"""proc bad in visit:DequeFilterVisit<word> ok - err -
-  drop visit
-  return ok
-end"""),
-    'private-position':('private',"""proc bad in scan:ref<DequeFilter<word>> pos?:ref<word>@scan ok = pos err =
-  ref.field pos scan read
-  return ok
-end"""),
-    'live-probe':('live read span or reference',"""proc bad in scan:DequeFilter<word> ok = err =
-  locals anchor:ref<DequeFilter<word>> value:ref<word>
-  ref.local anchor scan
-  call deque_filter_probe<word> anchor value else no_value
+    'abandon-scan': ('disposer', '''fn bad take scan:DequeFilter<word>
+  drop scan'''),
+    'abandon-visit': ('disposer', '''fn bad take visit:DequeFilterVisit<word>
+  drop visit'''),
+    'private-position': ('private', '''fn bad scan:&DequeFilter<word> -> pos:&word@scan
+  return &scan.read'''),
+    'live-probe': ('live read span or reference', '''fn bad edit scan:DequeFilter<word>
+  anchor := &scan
+  if !try invoke deque_filter_probe(anchor, value)
+    drop anchor
+    fail
   drop anchor
-  call deque_filter_keep_current<word> scan else held
-  drop value
-  return ok
-held:
-  drop value
-  return err
-no_value:
-  drop anchor
-  return err
-end"""),
+  using value
+  deque_filter_keep_current(edit scan)?'''),
 }
 diagnostics={}
 for label,(reason,body) in failures.items():
     src=out/(label+'.vive')
     src.write_text('import std.owned_deque (DequeFilter, DequeFilterVisit, deque_filter_keep_current, deque_filter_probe)\n'
                    + body + '\n')
-    for name,argv in [('check',[bins/'vive','check',src]),('export',[bins/'nativeC','export',src,'bad','bad'])]:
+    for name,argv in [('check',[bins/'vive','check',src]),('export',[bins/'nativeC','export',src,'bad','vive_bad'])]:
         result=sp.run(argv,text=True,capture_output=True)
         assert result.returncode==1 and reason in result.stderr.lower(),(label,name,result.stderr)
         diagnostics[label+'-'+name]=result.stderr

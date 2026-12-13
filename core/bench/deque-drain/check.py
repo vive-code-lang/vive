@@ -7,9 +7,9 @@ import os
 import re
 import subprocess as sp
 import sys
-from client import HERE,CORE,make
+from client import CORE, HERE
 sys.path.insert(0, str(CORE.parent))
-from core.bench.host_oracle import worker_symbol
+from core.bench.host_oracle import export_workers
 
 issuer,out=map(Path,sys.argv[1:]);out.mkdir()
 bins=issuer/'.lake/build/bin'
@@ -52,9 +52,8 @@ def setup(cap,n,front,owned,denied):
         else:order.append(id)
     return True,attempt,order,where
 
-def observe(unit,source,kind):
-    for name in ('drain_range','fold_item','deque_drain_finish_empty'):
-        symbol = worker_symbol(issuer, source, 'drained', name)
+def observe(unit, workers, kind):
+    for name, symbol in workers.items():
         body,=re.findall(rf'\b{symbol}\([^()\n]+\) \{{\n.*?^\}}',unit,re.M|re.S)
         args=body.splitlines()[0].split('(',1)[1].split(')',1)[0].split(',')
         val=lambda i:('*' if '*' in args[i] else '')+f'a{i}'
@@ -82,16 +81,18 @@ with (out/'rust.tsv').open('w') as f:
         print(*case,line,sep='\t',file=f)
 summary=dict(rust=version,rust_cases=len(rows),roots={})
 for kind in ('word','owner'):
-    owned=kind=='owner';d=out/kind;d.mkdir();src=make(d,kind)
+    owned=kind=='owner';d=out/kind;d.mkdir()
+    src = HERE / (kind + ".vive")
     (d/'checked.stdout').write_text(run([bins/'vive','check',src]))
-    unit=run([bins/'nativeC','export',src,'drained','vive_drain'])
+    unit, workers = export_workers(issuer, src, 'drained', 'vive_drain',
+                                   ('drain_range', 'fold_item', 'deque_drain_finish_empty'))
     trials=[(*c,-1) for c in rows]
     for c in rows:
         cap,n,front,lo,hi,style,limit=c
         if lo==0 and hi==n and front in {n//2,n} and limit==1 and style==2:
             trials.extend((*c,denied) for denied in range(setup(cap,n,front,owned,-1)[1]))
     outputs={}
-    for label,body in [('pristine',unit),('observed',observe(unit,src,kind))]:
+    for label,body in [('pristine',unit),('observed',observe(unit, workers, kind))]:
         sub=d/label;sub.mkdir();(sub/'unit.c').write_text(body)
         flags=(['-DPRISTINE'] if label=='pristine' else [])+(['-DWORD'] if not owned else [])
         run([os.environ.get('CC','clang-18'),'-O2','-std=c11','-fsanitize=address,undefined','-fno-sanitize-recover=all',

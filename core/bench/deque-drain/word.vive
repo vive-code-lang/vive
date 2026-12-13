@@ -1,0 +1,5 @@
+import "../deque-filter/items.vive" (Ring)
+import "trace.vive" (Drain)
+
+instantiate Ring word false
+instantiate Drain word false fill finish_ring fold_item dispose_item

@@ -1,0 +1,42 @@
+import std.owned_deque (Deque, deque_drain, deque_drain_close, deque_drain_finish_empty, deque_drain_len, deque_drain_next, deque_drain_next_back, deque_init, deque_len)
+
+pub family Drain T owned fill finish_ring fold_item dispose_item
+  places: word
+  arithmetic wrapping
+
+  fn drain_range edit q:Deque<T>, first stop style limit edit h
+    if !try invoke deque_drain(move q, first, stop, drain)
+      h = 13
+      return
+    h = 11
+    for seen in ..limit
+      if !try invoke deque_drain_len(&drain, size) break
+      h = 33 * h + size
+      let item:T
+      if style == 1 || (style > 1 && (seen & 1) != 0)
+        if !try invoke deque_drain_next_back(edit drain, item) break
+      else
+        if !try invoke deque_drain_next(edit drain, item) break
+      fold_item(move item, edit h)
+    if try invoke deque_drain_finish_empty(move drain, q)
+      h = 33 * h + 7
+      return
+    h = 33 * h + 9
+    # Closing a mandatory element range must settle each unvisited original.
+    while true
+      static if owned
+        while try invoke deque_drain_next(edit drain, item)
+          dispose_item(move item)
+        if try invoke deque_drain_finish_empty(move drain, q) return
+      static else
+        if try invoke deque_drain_close(move drain, q) return
+
+  pub fn drained cap n front first stop style limit -> result
+    q := deque_init<T>(cap)?
+    h := 0
+    on fail finish_ring(move q, false, edit h)
+    fill(edit q, n, front)?
+    drain_range(edit q, first, stop, style, limit, edit h)?
+    h = 33 * h + deque_len(&q)?
+    finish_ring(move q, true, edit h)
+    return h

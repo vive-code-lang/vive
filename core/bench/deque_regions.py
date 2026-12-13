@@ -5,7 +5,7 @@ import json
 import os
 import subprocess
 
-from .host_oracle import outline_worker, worker_symbol
+from .host_oracle import export_workers, outline_worker
 
 read = import_module(".owned-vector.scoped_ir", __package__).read
 
@@ -26,11 +26,10 @@ def profile(issuer, out, client, *, entry, export, worker, region):
     for kind in ("word", "owner"):
         dest = out / kind
         dest.mkdir()
-        source = client.make(dest, kind)
-        unit = run(native, "export", source, entry, export)
+        source = client.HERE / (kind + ".vive")
+        unit, symbols = export_workers(issuer, source, entry, export, [worker])
         (dest / "unit.c").write_text(unit)
-        symbol = worker_symbol(issuer, source, entry, worker)
-        (dest / "outlined.c").write_text(outline_worker(unit, symbol, region))
+        (dest / "outlined.c").write_text(outline_worker(unit, symbols[worker], region))
         owned = kind == "owner"
         for role, compiler, src, options in (
             ("vive", cc, dest / "outlined.c", ["-std=c11", "-I", issuer / "runtime"]),

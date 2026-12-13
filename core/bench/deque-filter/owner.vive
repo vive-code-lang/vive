@@ -1,0 +1,5 @@
+import "items.vive" (Ring)
+import "trace.vive" (Filter)
+
+instantiate Ring Resident true
+instantiate Filter Resident true fill finish_ring dispose_item
