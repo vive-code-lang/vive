@@ -54,6 +54,14 @@ def _raw_literals(src):
     return ends
 
 
+def _cast(ty, value, negative):
+    if negative:
+        value = f"i64.from_bits({value})"
+        if ty == "i64":
+            return value
+    return f"{ty}({value})"
+
+
 def rewrite(src):
     _shared_results(src)
     for pos, name in sorted(set(src.trace("word_constructor"))):
@@ -67,14 +75,19 @@ def rewrite(src):
     casts = {}
     events = src.trace("numbers")
     raw = _raw_literals(src) if events else set()
+    needed = {start for start, (_, (reason, _)) in events if reason == "value"}
+    negative = set()
     for start, (ty, (reason, last)) in events:
+        # A signed peer matters only if another instance needs a conversion.
+        if reason == "peer" and start not in needed:
+            continue
         if reason == "choice":
             # Draft layout turned inline choices into two separate assignments.
             before = src.text[src.text.rfind("\n", 0, start) + 1:start]
             if not re.search(r"=>?\s*if\b.*\b(?:then|else)\s*$", before):
                 continue
         if last is None:
-            if reason != "literal":
+            if reason not in ("literal", "negated"):
                 src.review(start, f"insert an explicit {ty} conversion in the generated expression")
             continue
         filename, (line, col) = last
@@ -82,12 +95,14 @@ def rewrite(src):
         origins = source.origins.get(source.locate(filename))
         caller = origins[line - 1][4] if origins else {}
         file, line, col = source.authored(filename, line, col)
-        if reason == "literal" and (file != src.path or src.offset(line, col) not in raw):
+        if reason in ("literal", "negated") and (file != src.path or src.offset(line, col) not in raw):
             continue
         if file != src.path or src.offset(line, col) <= start:
             src.review(start, f"locate the operand that needs conversion to {ty} before expansion")
             continue
         span = start, src.offset(line, col)
+        if reason == "negated":
+            negative.add(span)
         suffix = ".from_bits" if reason == "representation" else ""
         aliases = {key + suffix for key, value in caller.items() if value == ty}
         if reason == "literal":
@@ -110,4 +125,13 @@ def rewrite(src):
         else:
             src.review(start, "use a type parameter for " + ", ".join(sorted(types)))
             continue
-        src.replace(start, end, lambda render, a=start, b=end, t=ty: f"{t}({render(a, b)})")
+        negated = (start, end) in negative
+        if negated:
+            # The positive magnitude of a signed minimum does not fit its type.
+            minus = re.match(r"[\s(]*-", src.text[start:end])
+            if not minus:
+                src.review(start, "spell the negation of this raw encoding before expansion")
+                continue
+            pos = start + minus.end() - 1
+            src.replace(pos, pos + 1, "0 -% ")
+        src.replace(start, end, lambda render, a=start, b=end, t=ty, neg=negated: _cast(t, render(a, b), neg))

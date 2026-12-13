@@ -25,11 +25,30 @@ def rawWidth (e : Expr) (target : Option String) : Compile Unit := do
   let some ty := target.filter (← get).shapes.fixedInteger | return
   if immediate e then
     preserve e.site ty (if e matches .literal .. then "literal" else "value")
+  else if let some magnitude := negatedInteger? e then
+    if magnitude == 0 || (← get).shapes.canBeNegative ty then preserve e.site ty "negated"
 
 /-- A direct int.bits write kept the destination's low bits. -/
 def representation (field : Token) (target : Option String) : Compile Unit := do
   if let some ty := target.filter (← get).shapes.fixedInteger then
     preserve field.toSite ty "representation"
+
+/-- A word input evaluated a negative literal by subtracting from zero.
+    A signed peer supplied the literal's type directly. -/
+def negative (e : Expr) (peer? : Option String := none) : Compile Unit := do
+  if negativeAtom e then
+    if let some ty := peer? then
+      preserve e.site ty "peer"
+      rawWidth e peer?
+    else preserve e.site "word"
+
+def signedValue (e : Expr) (ty := "i64") : Compile Unit := do
+  preserve e.site ty
+  if negativeAtom e then rawWidth e (some ty)
+
+def signedPair (a b : Expr) (ty := "i64") : Compile Unit := do
+  signedValue a ty
+  rawWidth b (some ty)
 
 /-- A direct word destination also received the fresh slot on refusal. -/
 def wordCall (t : Token) (a : Expr) (callee : Callable) (direct : Bool) : Compile Unit := do
@@ -75,6 +94,10 @@ def intermediate (e : Expr) (value : String) (target : Option String) : Compile 
   if integerAtom e || !contextual e then return
   let some ty ← placeType value | return
   let shapes := (← get).shapes
+  -- The shift observer has already fixed the data width. A conversion
+  -- around the result belongs to the consuming operation.
+  if let .binary op data _ := e then
+    if (IntegerOp.shift? op.text).isSome && integerAtom data && shapes.fixedInteger ty then return
   if target.any shapes.fixedInteger && !(shapes.integerFit (some ty) target matches .identity) then
     preserve e.site ty
 
@@ -82,15 +105,18 @@ def operands (a b : Expr) (x y : String) : Compile Unit := do
   let contextual := contextual (← get)
   let u ← placeType x
   let v ← placeType y
-  if x.toNat?.isSome then rawWidth a v
-  if y.toNat?.isSome then rawWidth b u
+  if x.toInt?.isSome then rawWidth a v
+  if y.toInt?.isSome then rawWidth b u
   if !contextual b then intermediate a x v
   if !contextual a then intermediate b y u
   if (← get).shapes.integerFit u v matches .wider _ then promotion a.site u v
   else promotion b.site v u
 
-/-- With nonnegative bounds a literal expression used the word width. -/
-def interval (args : Array Expr) (types : Array String) : Compile Unit := do
+/-- A negative bound could widen the subject to a signed type. -/
+def interval (args : Array Expr) (types : Array String) (peer? : Option String) : Compile Unit := do
+  if let some peer := peer? then
+    for e in args, ty in types do promotion e.site (some ty) (some peer)
+    return
   let contextual := contextual (← get)
   if types.any (← get).shapes.fixedInteger then
     for e in args do
@@ -102,11 +128,18 @@ def shift (op : String) (a : Expr) (count : String) : Compile Unit := do
     if let some ty := (← placeType count).filter (← get).shapes.fixedInteger then preserve a.site ty
 
 /-- Unsigned choices used the receiving type, or word for an intermediate. -/
-def selection (site : Site) (a b : Expr) (x y : String) (target : Option String) : Compile Unit := do
+def selection (site : Site) (a b : Expr) (x y : String) (target : Option String)
+    (direct := false) : Compile Unit := do
   rawWidth a target
   rawWidth b target
   let contextual := contextual (← get)
   let s := (← get).shapes
+  if signedLiterals a b then
+    unless direct do signedPair a b
+  else if negativeAtom a || negativeAtom b then
+    let peer? := (if direct then target.filter s.canBeNegative else none) <|> s.selectionType? false a b x y
+    negative a peer?
+    negative b peer?
   if !(s.isInteger x && s.isInteger y) || s.canBeNegative x || s.canBeNegative y then return
   let ty := target.getD "word"
   if s.fixedInteger ty && ((!contextual a && s.isWord x) || (!contextual b && s.isWord y)) then

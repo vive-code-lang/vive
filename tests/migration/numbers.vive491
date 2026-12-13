@@ -12,10 +12,17 @@ family Tail name carrier
 instantiate Tail last_byte u8
 instantiate Tail last_short u16
 
+private fn negative_input():word
+  on fail return 2
+  return word(1) > -1
+
 pub fn main():word
   guard byte(2)? == 60
   guard full(40)? == 1099494850560
   x:u8 := 1
+  guard negative_input()? == 2 && word(1 + -1) == 0
+  guard x in -1..2
+  guard (-i64.min.bits).bits == 0x8000000000000000
   guard last_byte(257)? == 1 && last_short(257)? == 257
   guard word(u8(255) +% 1.bits) == 0
   guard word(u8(255) +% (1+0).bits) == 256
