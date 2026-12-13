@@ -11,21 +11,11 @@ namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Token Site Comparison)
 open Surface.Frame (clipped)
 
-private def intrinsic (ctx : Context) (n : String) :=
-  !(ctx.calls.contains n) &&
-    (["min", "max", "clz", "ctz", "sext", "sar", "mulhi"].contains n || (Core.IR.LaneOp.parse? n).isSome)
-
 private def floatInputType (args : List Input) : Read String := do
   for arg in args do
     unless contextualFloat (← read) arg.term do
       if let some ty ← floatName? (← arg.typeHint true) then return ty
   return "f64"
-
-private def extremumType? (target : String) (args : List Input) (context : Option String := none) : Read (Option String) := do
-  unless Surface.Frame.extremum target do return none
-  let [a,b] := args | return none
-  let shapes := (← read).source.environment.shapes
-  return shapes.selectionType? a.term b.term (← a.typeHint true) (← b.typeHint true) context
 
 private def builtin (site : Site) (target : String) (args : List String) (dst : Option String) : Read String := do
   let out ← result dst
@@ -213,26 +203,27 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
   let context := (← dst.mapM typeOf).join <|> expected
   if (Surface.Frame.contextualCase? ctx.source.environment.shapes token.text context).isSome then
     if let some out ← construct? token.toSite token.text args context dst checked then return out
-  if staticFloat ctx token.text then
+  if staticFloat ctx token then
     let [arg] := args | throw "static expects one decimal expression"
     return ← decimal token.toSite arg.term dst
   let target ← liftM (ctx.targetAt token)
+  let resolved := {token with text := target}
   if args.isEmpty then
     let name := Source.Targets.name target
     if let some query := Source.LayoutQuery.fromCall? name then
-      if reflectionAvailable ctx name then
+      if reflectionAvailable ctx {token with text := name} then
         let (_, [ty]) ← liftM (Core.nameArg target) | throw "expected a type argument"
         let out ← result dst
         effect token.toSite query.op [out,ty]
         return out
-  if let some op := floatIntrinsic? ctx target then
+  if let some op := floatIntrinsic? ctx resolved then
     unless args.length == op.arity do throw "incorrect floating operand count"
     let context := (← dst.mapM floatPlace?).join <|> (← expected.mapM floatName?).join
     let ty ← context.elim (floatInputType args) pure
     let inputs ← inputValues args fun arg => arg.pass ty (some ty)
     return ← floatArithmetic token.toSite ty target inputs dst
-  if target == "maskof" && reflectionAvailable ctx target then return ← flagMask token terms dst
-  if intrinsicName ctx target then
+  if target == "maskof" && reflectionAvailable ctx resolved then return ← flagMask token terms dst
+  if intrinsicName ctx resolved then
     match args with
     | [arg] => return ← fieldName token.toSite arg.term dst
     | [family,tag] =>
@@ -243,6 +234,8 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     let [arg] := args | throw "expected one bit payload"
     let bits ← if kind matches .fp .. then arg.wordInput else arg.word
     return ← fromRawBits token.toSite ty kind bits dst expected
+  if Surface.Frame.Callables.wordBuiltin target && (token.isIntrinsic || !ctx.calls.contains target) then
+    return ← builtin token.toSite target (← inputValues args) dst
   if let some ty := ctx.numericConstructor? target then
     let [arg] := args | throw "expected one numeric conversion input"
     if ty == "word" && (← dst.mapM typeOf).join.any ctx.source.environment.shapes.narrowsWord then
@@ -251,25 +244,6 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
       return ← receiveNumber token.toSite ty dst expected fun out =>
         discard (floatConversion token.toSite ty arg (some out))
     return ← arg.convertInteger token.toSite ty dst expected
-  if intrinsic ctx target then
-    if let some ty ← extremumType? target args ((← dst.mapM typeOf).join <|> expected) then
-      let [a,b] := args | throw "expected two operands"
-      let s := token.toSite
-      let pick := fun x y out => do
-        let (op,l,r) ← operands s ⟨.lt,target == "min",false⟩ x y
-        let test := fun route => let (yes,no) := successors route; effect s op [l,r] (.branch yes no)
-        alternatives s test (put s (some out) y) (put s (some out) x)
-      if (ctx.source.environment.shapes.floatName? ty).isSome then
-        let inputs ← inputValues args fun arg => arg.pass ty (some ty)
-        if (← get).scope.ambient then return ← ambient s ty (target ++ "_first") inputs ty dst
-        return ← receiveNumber s ty dst expected (pick inputs[0]! inputs[1]!)
-      return ← receiveNumber s ty dst expected fun out => do
-        let (x,y) ← a.pair b (some out)
-        let x ← if Surface.Frame.integerAtom a.term && Surface.Frame.integerAtom b.term then
-          put a.term.site (some (← temporary ty)) x else pure x
-        let (y,x) ← integerOperands s y x
-        pick x y out
-    return ← builtin token.toSite target (← inputValues args) dst
   let invoke (callee : Callee) (want : Option String) : Read String := do
     match ← callee.apply (← callee.writtenInputs terms) (dst.map (fun n => [.place n])) want with
     | [out] => return out
@@ -331,9 +305,7 @@ private def windowTerm (e base : Expr) (root : Term) (site : Site) (i n : Expr)
     from the same written and inferred inputs as the call reader. -/
 private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Bool) : Read String := do
   let target ← liftM ((← read).targetAt t)
-  if (floatIntrinsic? (← read) target).isSome then return ← floatInputType args
-  if Surface.Frame.extremum target && intrinsic (← read) target then
-    return (← extremumType? target args).getD "word"
+  if (floatIntrinsic? (← read) {t with text := target}).isSome then return ← floatInputType args
   let fallback := do
     if t.text == "[]" then return ← arrayType args
     if let some (ty,.named record) ← constructorType? t none then
@@ -440,10 +412,34 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
       else some (ResultPath.mk acquire bind (hint true))
     {contextualScalar e receive with path?, hint? := some hint}
 
+private def selectNumber (token : Token) (a b : Input) (expected dst : Option String) : Read String := do
+  let ctx ← read
+  let target := token.text
+  let args := [a,b]
+  let receiver := (← dst.mapM typeOf).join <|> expected
+  if let some ty := ctx.source.environment.shapes.selectionType? a.term b.term (← a.typeHint true) (← b.typeHint true) receiver then
+    let s := token.toSite
+    let pick := fun x y out => do
+      let (op,l,r) ← operands s ⟨.lt,target == "min",false⟩ x y
+      let test := fun route => let (yes,no) := successors route; effect s op [l,r] (.branch yes no)
+      alternatives s test (put s (some out) y) (put s (some out) x)
+    if (ctx.source.environment.shapes.floatName? ty).isSome then
+      let inputs ← inputValues args fun arg => arg.pass ty (some ty)
+      if (← get).scope.ambient then return ← ambient s ty (target ++ "_first") inputs ty dst
+      return ← receiveNumber s ty dst expected (pick inputs[0]! inputs[1]!)
+    return ← receiveNumber s ty dst expected fun out => do
+      let (x,y) ← a.pair b (some out)
+      let x ← if Surface.Frame.integerAtom a.term && Surface.Frame.integerAtom b.term then
+        put a.term.site (some (← temporary ty)) x else pure x
+      let (y,x) ← integerOperands s y x
+      pick x y out
+  builtin token.toSite target (← inputValues args) dst
+
 private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
   if t.text == "&&" || t.text == "||" then shortCircuit e (t.text == "&&") lhs rhs
   else if let some cmp := Surface.comparison? t.text then
     compareTerms e t cmp (comparisonInput lhs) (comparisonInput rhs)
+  else if Surface.Frame.extremum t.text then contextualScalar e (selectNumber t lhs.toInput rhs.toInput)
   else
     contextualScalar e fun expected dst => do
       let ty := binaryType t lhs.term rhs.term (lhs.toInput.typeHint true) (rhs.toInput.typeHint true)

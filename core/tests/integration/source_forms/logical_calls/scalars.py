@@ -176,6 +176,36 @@ pub fn caller(x:u8) -> least low wide:word
         assert observe(fn, 255) == (0, 254, 514)
         self.check_framed()
 
+    def test_fragment_extrema_keep_their_defining_scope(self):
+        (self.work / "ops.vive").write_text("""pub fragment Pick(place dst, x, syntax combine)
+  dst = x +% min(255 +% 1, 2, max(0, 1, 3)) +% combine(1, 2, 3)
+""")
+        fn = self.export("""import ops (Pick)
+fn min(a b c:word):word => a + b + c + 256
+pub fn caller(x:u8) -> combined direct small:word
+  max := fn(a b c:word) => a + b + c
+  y := 0
+  expand Pick(y, x, min)
+  return y, min(1, 2, 3), max(1, 2, 3)
+""", [c.c_uint8])
+        assert observe(fn, 1) == (263, 262, 6)
+        assert observe(fn, 255) == (517, 262, 6)
+        self.check_framed()
+
+    def test_local_functions_leave_fragment_operations_intact(self):
+        fn = self.export("""codes Bit = Busy=3
+fragment Bits(place dst)
+  dst = ctz(maskof(Bit Busy)) + static(sqrt(4.0)).bits
+pub fn caller() -> bits count root:word
+  ctz := fn(n:word) => n + 10
+  sqrt := fn(n:word) => n + 20
+  let x:word
+  expand Bits x
+  return x, ctz(1), sqrt(1)
+""", [])
+        assert observe(fn) == (0x4000000000000003, 11, 21)
+        self.check_framed()
+
     def test_independently_typed_shift_count(self):
         source = """pub fn caller(x:i8,k:word) -> masked wide accepted:word
   on fail return 0 0 0

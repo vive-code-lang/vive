@@ -1331,6 +1331,11 @@ additional operands expands from the left. For example, `min(a b c d)`
 expands to `min(min(min(a b), c), d)`. Each binary call uses the ordinary
 promotion and selection rules below. A refusal stops evaluation before
 the next operand. A visible procedure takes its declared arguments.
+A template resolves each built-in operation in its defining scope,
+including word, floating-point and type or label queries.
+An argument supplied by the caller uses the caller's scope. In one
+expression a literal `min` can therefore select a minimum and a
+syntax argument can call the client's procedure named `min`.
 
 Integer `min(a,b)`, `max(a,b)` and `if test then a else b` use the
 common integer type of `a` and `b`. A bare literal must fit that type.

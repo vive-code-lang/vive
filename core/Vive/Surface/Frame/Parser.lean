@@ -120,26 +120,32 @@ def callTarget (name : String) : Compile String := do
   if let some key := missing then rememberMiss key
   return target
 
-/-- Mark intrinsic names in the same lexical scope as ordinary calls.
-    Literal extrema can inherit a width only when no declaration owns the name. -/
+/-- A literal operator in a template has no access to caller declarations.
+    Ordinary reflection keys and extrema use the active lexical scope. -/
 def CodeSymbols.valueNames? (members : CodeSymbols) (shapes : RecordShapes) (calls : Callables)
-    (qualifier : String) (extrema : Bool) : Option ValueNames :=
-  if (members matches .none) && !extrema then Option.none
+    (qualifier : String) (extrema : Bool) (localWorker : String → Bool := fun _ => false) : Option ValueNames :=
+  if (members matches .none) && !extrema && calls.definitions.isEmpty && calls.instances.isEmpty then Option.none
   else some {
     find? := members.find?
     column? := members.column?
-    intrinsic := fun t =>
+    intrinsic? := fun t => do
+      if let some owner := calls.owner? t.toSite then
+        if let some scope := calls.scopeOf? owner then
+          let name := Source.Targets.name t.text
+          guard (Callables.reservedValue name)
+          guard (calls.definitionBinding? qualifier name owner scope (localWorker name)).isNone
+          return {t with role := .intrinsic}
       let n := t.text
       if extremum n then
-        match calls.definitionTarget? qualifier t with
-        | .error _ => false
-        | .ok actual =>
-          let target := actual.getD (calls.resolveTarget qualifier n).1
-          extremum target && !calls.contains target
-      else (n == "maskof" || n == "nameof") && !calls.contains n &&
-        (shapes.lookup? (calls.nominals.resolve n)).isNone && (qualifier.isEmpty || !calls.lexical (qualifier ++ n)) }
+        let target := (calls.resolveTarget qualifier n).1
+        guard (extremum target && !calls.contains target)
+      else
+        guard (Callables.reflectionBuiltin n && !calls.contains n &&
+          (shapes.lookup? (calls.nominals.resolve n)).isNone && (qualifier.isEmpty || !calls.lexical (qualifier ++ n)))
+      return t }
 
 def callAt (t : Token) : Compile String := do
+  if t.isIntrinsic then return t.text
   let st ← get
   match st.calls.definitionTarget? st.logical.qualifier t (st.localCalls.contains t.text) with
   | .ok none => callTarget t.text

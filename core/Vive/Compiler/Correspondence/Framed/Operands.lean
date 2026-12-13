@@ -121,23 +121,24 @@ def hostPath? (e : Expr) : Read (Option Surface.Host.Path) := do
 def hostStorage? (e : Expr) : Read (Option String) :=
   return (← hostPath? e).bind (Surface.Host.storage ·.type)
 
-def staticFloat (ctx : Context) (name : String) : Bool :=
-  name == "static" && resolveTarget ctx name == name && reflectionAvailable ctx name
+def staticFloat (ctx : Context) (t : Surface.Token) : Bool :=
+  t.text == "static" && (ctx.targetAt t).toOption == some "static" && reflectionAvailable ctx t
 
-def floatIntrinsic? (ctx : Context) (target : String) : Option Source.FloatIntrinsic := do
-  let op ← Source.FloatIntrinsic.ofName? target
-  guard (reflectionAvailable ctx target)
+def floatIntrinsic? (ctx : Context) (t : Surface.Token) : Option Source.FloatIntrinsic := do
+  let op ← Source.FloatIntrinsic.ofName? t.text
+  guard (reflectionAvailable ctx t)
   return op
 
 def contextualFloat (ctx : Context) : Expr → Bool
   | .name t => t.isDecimal
   | .call t ⟨args⟩ =>
     let builtin := (ctx.targetAt t).toOption.any fun target =>
-      (floatIntrinsic? ctx target).isSome || (Surface.Frame.extremum target && reflectionAvailable ctx target)
-    staticFloat ctx t.text || (builtin && all args)
+      (floatIntrinsic? ctx {t with text := target}).isSome
+    staticFloat ctx t || (builtin && all args)
   | .unary _ x => contextualFloat ctx x
-  | .binary _ x y =>
-    if contextualFloat ctx x then (Surface.Frame.decimalAtom? y).isSome || contextualFloat ctx y
+  | .binary op x y =>
+    if (Surface.Frame.extremum op.text && (Surface.Frame.decimalAtom? x).isSome) || contextualFloat ctx x then
+      (Surface.Frame.decimalAtom? y).isSome || contextualFloat ctx y
     else (Surface.Frame.decimalAtom? x).isSome && contextualFloat ctx y
   | _ => false
 where
@@ -151,6 +152,7 @@ def binaryType (op : Surface.Token) (a b : Expr) (lhs rhs : Read String) : Read 
   let left ← lhs
   let right ← rhs
   let shapes := (← read).source.environment.shapes
+  if Surface.Frame.extremum op.text then return (shapes.selectionType? a b left right).getD "word"
   if op.text == "^" && shapes.boolean left && shapes.boolean right then return "bool"
   return shapes.operandType a b left right (Surface.Frame.commonArithmetic op.text)
 
@@ -216,15 +218,14 @@ def typeFor : Expr → Read String
       let [_,a,b] := args | throw "expected a ternary conditional"
       let shapes := (← read).source.environment.shapes
       return shapes.choiceType a b (← typeFor a) (← typeFor b)
-    if staticFloat (← read) t.text then return "f64"
-    let target := resolveTarget (← read) t.text
-    if (floatIntrinsic? (← read) target).isSome then return ← floatFor args
-    if intrinsicName (← read) target then return "bytes"
+    let ctx ← read
+    if staticFloat ctx t then return "f64"
+    let target ← liftM (ctx.targetAt t)
+    let resolved := {t with text := target}
+    if (floatIntrinsic? ctx resolved).isSome then return ← floatFor args
+    if intrinsicName ctx resolved then return "bytes"
+    if t.isIntrinsic then return "word"
     if let some (ty,_) ← bitsConstructor? t then return ty
-    if Surface.Frame.extremum target && !(← read).calls.contains target then
-      if let [a,b] := args then
-        let shapes := (← read).source.environment.shapes
-        return (shapes.selectionType? a b (← typeFor a) (← typeFor b)).getD "word"
     if let some ty := (← read).numericConstructor? target then return ty
     if let .ok (some call) := (← read).calls.lookup target then
       if let [out] := call.successResults then

@@ -41,7 +41,7 @@ def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall
     ⟨token, #[arg] ++ args, c⟩
 
 def resolveCall? (t : Token) (args : Array Expr) (expression := true) : Compile (Option ResolvedCall) := do
-  if contextualConstructor t.text then return none
+  if t.isIntrinsic || contextualConstructor t.text then return none
   if t.indexedMethod?.isSome then return ← receiverCall? t args
   let token := {t with text := ← callAt t}
   if t.text.contains '.' && !(← hasCall (Source.Targets.name token.text)) then
@@ -90,38 +90,37 @@ def awaitResult (op : Token) (arg : Expr) : Compile (String × String) := do
   let [result] := obs.results | problem op "bind all task results together"
   return (obs.ticket, result)
 
-def intrinsicAvailable (name : String) : Compile Bool := do
+def intrinsicAvailable (t : Token) : Compile Bool := do
+  if t.isIntrinsic then return true
   let s ← get
-  return !(← hasCall name) &&
-    (s.shapes.lookup? (s.calls.nominals.resolve name)).isNone
+  return !(← hasCall t.text) && (s.shapes.lookup? (s.calls.nominals.resolve t.text)).isNone
 
 def intrinsicReflection (t : Token) : Compile Bool :=
-  if Callables.reflectionBuiltin t.text then intrinsicAvailable t.text else pure false
+  if Callables.reflectionBuiltin t.text then intrinsicAvailable t else pure false
 
 def staticFloat (t : Token) : Compile Bool := do
   unless t.text == "static" do return false
   unless (← callAt t) == "static" do return false
-  intrinsicAvailable "static"
+  intrinsicAvailable t
 
-def floatIntrinsic? (name : String) : Compile (Option Source.FloatIntrinsic) := do
-  let some op := Source.FloatIntrinsic.ofName? name | return none
-  return if ← intrinsicAvailable name then some op else none
+def floatIntrinsic? (t : Token) : Compile (Option Source.FloatIntrinsic) := do
+  let some op := Source.FloatIntrinsic.ofName? t.text | return none
+  return if ← intrinsicAvailable t then some op else none
 
 /-- A floating expression with no typed operand can use a peer's precision. -/
 def contextualFloat : Expr → Compile Bool
   | .name t => pure t.isDecimal
   | .call t ⟨args⟩ => do
     if ← staticFloat t then return true
-    let operator := fun n => extremum n || (Source.FloatIntrinsic.ofName? n).isSome
-    unless operator t.text do return false
-    let name ← callAt t
-    unless operator name && (← intrinsicAvailable name) do return false
+    unless (Source.FloatIntrinsic.ofName? t.text).isSome do return false
+    unless (← floatIntrinsic? {t with text := ← callAt t}).isSome do return false
     for arg in args do
       unless (decimalAtom? arg).isSome || (← contextualFloat arg) do return false
     return true
   | .unary _ e => contextualFloat e
-  | .binary _ a b => do
-    if ← contextualFloat a then return (decimalAtom? b).isSome || (← contextualFloat b)
+  | .binary op a b => do
+    if (extremum op.text && (decimalAtom? a).isSome) || (← contextualFloat a) then
+      return (decimalAtom? b).isSome || (← contextualFloat b)
     return (decimalAtom? a).isSome && (← contextualFloat b)
   | _ => pure false
 
@@ -226,6 +225,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
     let left ← operand x
     let right ← operand y
     let shapes := (← get).shapes
+    if extremum op.text then return (shapes.selectionType? x y left right).getD "word"
     if op.text == "^" && shapes.boolean left && shapes.boolean right then return "bool"
     return shapes.operandType x y left right (commonArithmetic op.text)
   | .call t args =>
@@ -235,12 +235,11 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       return (← get).shapes.choiceType a b (← bindingHint true a) (← bindingHint true b)
     if ← staticFloat t then return "f64"
     let target ← callAt t
-    if (← floatIntrinsic? target).isSome then return ← floatInputType (bindingHint true) args
-    if ← intrinsicReflection {t with text := target} then return if target == "nameof" then "bytes" else "word"
+    let resolved := {t with text := target}
+    if (← floatIntrinsic? resolved).isSome then return ← floatInputType (bindingHint true) args
+    if ← intrinsicReflection resolved then return if target == "nameof" then "bytes" else "word"
+    if t.isIntrinsic then return "word"
     if let some (ty,_) ← bitsConstructor? t then return ty
-    if extremum target && !(← hasCall target) then
-      if let #[a,b] := args then
-        if let some ty := (← get).shapes.selectionType? a b (← bindingHint true a) (← bindingHint true b) then return ty
     if let some ty ← numericConstructor? target then return ty
     if projecting then
       if let some call ← resolveCall? t args then

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.RecordShapes
+import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Frame.TypeNames
 import Vive.Surface.Syntax.Tree
 import Vive.Surface.IntegerOp
@@ -157,8 +158,6 @@ def floatIntegerLeaf (rep : Core.IntRep) :=
   let promoted := if rep.bits < 32 then {rep with width := .u32} else rep
   "from_" ++ promoted.spelling
 
-def extremum (name : String) := name == "min" || name == "max"
-
 /-- A decimal defaults to f64. A typed peer can supply f32 or a
     floating parameter. Core checks that the materialized pair agrees. -/
 def RecordShapes.floatPair? (shapes : RecordShapes) (left right : String) : Option String :=
@@ -179,7 +178,7 @@ def RecordShapes.floatPair? (shapes : RecordShapes) (left right : String) : Opti
 /-- A shift count has its own domain. Other integer operators
     compute in the domain of one of their operands. -/
 def commonArithmetic (op : String) :=
-  ["+", "-", "*", "/", "%", "+%", "-%", "*%", "&", "|", "^"].contains op
+  ["+", "-", "*", "/", "%", "+%", "-%", "*%", "&", "|", "^", "min", "max"].contains op
 
 /-- Only a source literal itself receives the precision of a float context.
     Arithmetic on integer operands stays in its original domain. -/
@@ -210,7 +209,6 @@ def contextualInteger : Expr → Bool
   | .binary op x y =>
     contextualInteger x && ((IntegerOp.shift? op.text).isSome || (commonArithmetic op.text && contextualInteger y))
   | .call {text := "if word", ..} ⟨[_,a,b]⟩ => contextualInteger a && contextualInteger b
-  | .call t ⟨[a,b]⟩ => (t.role matches .numeric) && extremum t.text && contextualInteger a && contextualInteger b
   | .propagate _ arg => contextualInteger arg
   | _ => false
 

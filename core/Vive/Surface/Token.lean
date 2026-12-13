@@ -44,8 +44,10 @@ inductive TokenRole where
   | forwarded
   | spelling (name : String)
   | column (name : ColumnName)
-  /-- A resolved numeric name, including an intrinsic operator. -/
+  /-- A resolved numeric type, including a specialized lexical binder. -/
   | numeric
+  /-- A built-in operation selected in a template's defining scope. -/
+  | intrinsic
   /-- A qualified input slot carries the path used in the caller's source. -/
   | groupInput (path : String)
   /-- A type visible at a dotted endpoint. A local value still takes precedence. -/
@@ -67,6 +69,8 @@ structure Token extends Site where
 
 /-- A resolved column cannot denote a local place. -/
 @[inline] def Token.isColumn (t : Token) := t.role matches .column _
+
+@[inline] def Token.isIntrinsic (t : Token) := t.role matches .intrinsic
 
 def Site.token (s : Site) (text : String) : Token := {s with text}
 

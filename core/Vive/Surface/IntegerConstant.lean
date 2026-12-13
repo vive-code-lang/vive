@@ -16,6 +16,7 @@ def evaluate (path : String) (t : Token) (a b : Int) (signed : Bool) (width : Co
   let wrap := (Core.IntRep.mk signed width).decode
   let some op := IntegerOp.parse? t.text |
     match t.text with
+    | "min" => return min a b | "max" => return max a b
     | "<" => return truth (a<b) | ">" => return truth (a>b)
     | "<=" => return truth (a<=b) | ">=" => return truth (a>=b)
     | "==" => return truth (a==b) | "!=" => return truth (a != b)

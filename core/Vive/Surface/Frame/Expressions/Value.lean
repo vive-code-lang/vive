@@ -113,8 +113,39 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
     return ← arithmetic op "0" x dest expected
   | _ => problem op "unknown unary word operator"
 
+private def Evaluator.selectNumber (eval : Evaluator) (t : Token) (a b : Expr)
+    (dest expected : Option String) : Compile String := do
+  let args := #[a,b]
+  let s ← get
+  -- A new declaration in this scope can change an unqualified operator
+  -- into a call the next time the package is checked.
+  unless t.isIntrinsic do discard <| hasCall (← callTarget t.text)
+  let target := (← dest.mapM placeType).join <|> expected
+  if let some ty := s.shapes.selectionType? a b (← bindingHint true a) (← bindingHint true b) target then
+    let pick := fun x y out => do
+      let (op,l,r) ← predicateOperands t.toSite ⟨.lt,t.text == "min",false⟩ x y
+      choose t.toSite (fun yes no => emit t.toSite [op,l,r,"->",yes,no])
+        (assignSlot t.toSite (some out) y) (assignSlot t.toSite (some out) x)
+    if (s.shapes.floatName? ty).isSome then
+      let inputs ← eval.operands args fun arg => eval.input arg (some ty) (some ty)
+      if s.ambientArithmetic then return ← ambient t.toSite ty (t.text ++ "_first") inputs.toList ty dest
+      return ← scalarResult t.toSite ty dest expected (pick inputs[0]! inputs[1]!)
+    return ← scalarResult t.toSite ty dest expected fun out => do
+      let (x,y) ← eval.pair a b (some out)
+      let x ← if integerAtom a && integerAtom b then assignSlot a.site (some (← freshSlot ty)) x else pure x
+      let (y,x) ← s.shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger t.toSite)
+      pick x y out
+  if let some ty := (← dest.mapM integerType?).join then
+    problem t s!"{t.text} operand does not fit {ty}"
+  let #[x,y] ← eval.operands args | problem t "min and max take two words"
+  let r ← resultPlace dest
+  let (yes,no) := if t.text == "min" then (x,y) else (y,x)
+  emit t.toSite ["select.lt",r,x,y,yes,no]
+  return r
+
 private def Evaluator.binary (eval : Evaluator) (e : Expr) (op : Token) (lhs rhs : Expr)
     (dest expected : Option String) : Compile String := do
+  if extremum op.text then return ← eval.selectNumber op lhs rhs dest expected
   if op.text == "^" && ((← isBoolean dest) || (← bindingType e) == "bool") then
     return ← scalarResult op.toSite "bool" dest expected fun out => do
       let (x,y) ← Observe.group do
@@ -164,13 +195,13 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
   if args.isEmpty then
     let name := Source.Targets.name t.text
     if let some query := Source.LayoutQuery.fromCall? name then
-      if ← intrinsicAvailable name then
+      if ← intrinsicAvailable {t with text := name} then
         let (_, [ty]) ← liftM (Core.nameArg t.text)
           | problem t s!"{name} expects one type argument"
         let out ← resultPlace dest
         emit t.toSite [query.op,out,ty]
         return out
-  if let some op ← floatIntrinsic? t.text then
+  if let some op ← floatIntrinsic? t then
     unless args.size == op.arity do problem t s!"wrong operand count for {t.text} (expected {op.arity}, got {args.size})"
     let context := (← dest.mapM floatType?).join <|> (← expected.mapM floatName?).join
     let ty ← context.elim (floatInputType (bindingHint true) args) pure
@@ -183,32 +214,8 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       let some book := catalogName? args[0]! | problem t "nameof expects a code family and its numeric value"
       return ← codeSpelling t book (← eval.wordInput args[1]!) dest
     problem t "nameof expects a field or a code family and its numeric value"
-  if Callables.wordBuiltin t.text && !(← hasCall t.text) then
-    if extremum t.text then
-      let #[a,b] := args | problem t "min and max require at least two operands"
-      let s ← get
-      let target := (← dest.mapM placeType).join <|> expected
-      if let some ty := s.shapes.selectionType? a b (← bindingHint true a) (← bindingHint true b) target then
-        let pick := fun x y out => do
-          let (op,l,r) ← predicateOperands t.toSite ⟨.lt,t.text == "min",false⟩ x y
-          choose t.toSite (fun yes no => emit t.toSite [op,l,r,"->",yes,no])
-            (assignSlot t.toSite (some out) y) (assignSlot t.toSite (some out) x)
-        if (s.shapes.floatName? ty).isSome then
-          let inputs ← eval.operands args fun arg => eval.input arg (some ty) (some ty)
-          if s.ambientArithmetic then return ← ambient t.toSite ty (t.text ++ "_first") inputs.toList ty dest
-          return ← scalarResult t.toSite ty dest expected (pick inputs[0]! inputs[1]!)
-        return ← scalarResult t.toSite ty dest expected fun out => do
-          let (x,y) ← eval.pair a b (some out)
-          let x ← if integerAtom a && integerAtom b then assignSlot a.site (some (← freshSlot ty)) x else pure x
-          let (y,x) ← s.shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger t.toSite)
-          pick x y out
-      if let some ty := (← dest.mapM integerType?).join then
-        problem t s!"{t.text} operand does not fit {ty}"
-      let #[x,y] ← eval.operands args | problem t "min and max take two words"
-      let r ← resultPlace dest
-      let (yes,no) := if t.text == "min" then (x,y) else (y,x)
-      emit t.toSite ["select.lt",r,x,y,yes,no]
-      return r
+  if Callables.wordBuiltin t.text && (t.isIntrinsic || !(← hasCall t.text)) then
+    if extremum t.text then problem t "min and max require at least two operands"
     let args ← eval.operands args
     let r ← resultPlace dest
     emit t.toSite (t.text :: r :: args.toList)

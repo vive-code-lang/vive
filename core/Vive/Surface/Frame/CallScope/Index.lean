@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Lanes.Syntax
 import Vive.Source.Exports.Data
+import Vive.Source.Float
 import Vive.Source.Reachable
 import Vive.Source.Visibility
 import Vive.Source.Word
@@ -181,7 +182,8 @@ def reflectionBuiltin (name : String) := name == "nameof" || name == "maskof"
 
 /-- Builtin operations that produce a value. -/
 def reservedValue (name : String) :=
-  wordBuiltin name || reflectionBuiltin name || name == "static" || (Source.LayoutQuery.fromCall? name).isSome
+  wordBuiltin name || reflectionBuiltin name || name == "static" ||
+    (Source.FloatIntrinsic.ofName? name).isSome || (Source.LayoutQuery.fromCall? name).isSome
 
 def get! (s : Callables) (name : String) := (s.find? name).get!
 
@@ -211,6 +213,17 @@ def resolveTarget (s : Callables) (qualifier spelling : String) : String × Opti
   if s.lexical qualified then return (qualifier ++ name,none)
   return (name,some qualified)
 
+/-- Only an issued member or a binding visible to the author can
+    shadow a built-in operator in a template. -/
+def definitionBinding? (s : Callables) (qualifier name : String) (owner : ModuleSite)
+    (scope : Source.FileExports) (localWorker := false) : Option String :=
+  let member := if owner.inputs?.isSome || name.startsWith qualifier then name else qualifier ++ name
+  let member := (s.memberTarget? member).getD member
+  let shadowed := localWorker && owner.inputs?.isSome && !Identifier.privateName name
+  if !shadowed && s.issued member owner then some member else
+    let member? := (interfaceTarget? scope.protocols name).bind fun key => scope.procedures[key]?
+    (scope.procedures[name]? <|> member?).map Source.Targets.bound <|> scope.nominals[name]?
+
 /-- Template arguments use their original lexical scope after substitution.
     Literal applications use only the definition's bindings. -/
 def definitionTarget? (s : Callables) (qualifier : String) (t : Token)
@@ -218,19 +231,10 @@ def definitionTarget? (s : Callables) (qualifier : String) (t : Token)
   let some owner := s.owner? t.toSite | return none
   let some scope := s.scopeOf? owner | return none
   let name := Source.Targets.name t.text
-  -- Members generated together belong to this instantiation. An unrelated
-  -- declaration in the caller cannot supply a missing literal helper.
-  let member := if owner.inputs?.isSome || name.startsWith qualifier then name else qualifier ++ name
-  let member := (s.memberTarget? member).getD member
-  let shadowed := localWorker && owner.inputs?.isSome && !Identifier.privateName name
-  if !shadowed && s.issued member owner then
-    return some (s.nominals.call (member ++ t.text.drop name.length))
-  let member? := (interfaceTarget? scope.protocols name).bind fun key => scope.procedures[key]?
-  let target ← match scope.procedures[name]? <|> member? with
-    | some key => pure (Source.Targets.bound key)
+  let target ← match s.definitionBinding? qualifier name owner scope localWorker with
+    | some key => pure key
     | none =>
-      if let some id := scope.nominals[name]? then pure id
-      else if s.lexical name || s.nominals.bindings.contains name then throw s!"'{name}' is not in the template's defining scope"
+      if s.lexical name || s.nominals.bindings.contains name then throw s!"'{name}' is not in the template's defining scope"
       else pure name
   return some (s.nominals.call (target ++ t.text.drop name.length))
 

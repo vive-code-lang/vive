@@ -83,7 +83,6 @@ def dataHint (op : Token) (a b : Hint) :=
 
 def callHint (op : Token) (n : Nat) (arg : Fin n → Hint) : Hint :=
   if h : op.text = "if word" ∧ n = 3 then (arg ⟨1,by omega⟩).join (arg ⟨2,by omega⟩)
-  else if h : extremum op.text ∧ n = 2 then (arg ⟨0,by omega⟩).join (arg ⟨1,by omega⟩)
   else (integer? op.text).elim (.literal false) (.fixed op.text)
 
 def Hint.resolve (path : String) (op : Token) (context : Option Core.IntRep) : Hint → Except String Core.IntRep
@@ -145,15 +144,10 @@ def applyWord (path : String) (op : Token) (n : Nat) (arg : Fin n → Except Str
   else if h : op.text = "if word" ∧ n = 3 then
     let x ← arg ⟨0,by omega⟩
     if x == 0 then arg ⟨2,by omega⟩ else arg ⟨1,by omega⟩
-  else if extremum op.text then
-    if h : n = 2 then
-      let a ← arg ⟨0,by omega⟩
-      let b ← arg ⟨1,by omega⟩
-      return if op.text == "min" then min a b else max a b
-    else failAt path op.toSite "S_SYNTAX" "min and max require at least two operands"
   else
     let xs ← (List.finRange n).mapM arg
-    let some included := includes op.text xs | failAt path op.toSite "S_SYNTAX" "expected a constant word expression"
+    let some included := includes op.text xs |
+      failAt path op.toSite "S_SYNTAX" (if extremum op.text then "min and max require at least two operands" else "expected a constant word expression")
     return if included then 1 else 0
 
 /-- Evaluate the value of a conditional member without evaluating the
@@ -204,7 +198,7 @@ def applyCall (books : DeclarationFamily.BookSource) (path : String) (op : Token
   else applyWord path op args.size arg
 
 def callContext (op : Token) (rep : Core.IntRep) (i : Nat) : Option Core.IntRep :=
-  if (inclusiveRange? op.text).isSome || extremum op.text || (op.text == "if word" && i != 0) then some rep else integer? op.text
+  if (inclusiveRange? op.text).isSome || (op.text == "if word" && i != 0) then some rep else integer? op.text
 
 def memberLimit (path : String) (op : Token) (e : Expr) (r : Core.IntRep) (value : Except String Int) :=
   if op.text == "in []" then value >>= checkRep path e.site r else value
@@ -235,7 +229,7 @@ def calculate (path : String) (op : Token) (a b : Plan) (r : Core.IntRep) : Exce
 
 def binary (path : String) (op : Token) (a b : Plan) : Plan :=
   let data := dataHint op a.hint b.hint
-  let numeric := (IntegerOp.parse? op.text).isSome
+  let numeric := (IntegerOp.parse? op.text).isSome || extremum op.text
   let result := if numeric then data else Hint.literal false
   ⟨result, fun ctx => data.resolve path op (if numeric then ctx else none) >>= calculate path op a b⟩
 
@@ -319,7 +313,7 @@ def isBoolean (e : Expr) (closed := false) : Except Site Bool :=
       unless types[0]! do throw args[0]!.site
       return types[1]! && types[2]!
     if membership t.text then return true
-    if closed && (integer? t.text).isNone && !((t.role matches .numeric) && extremum t.text) then throw t.toSite
+    if closed && (integer? t.text).isNone then throw t.toSite
     return false
   | _ => if closed then throw e.site else pure false
 termination_by sizeOf e

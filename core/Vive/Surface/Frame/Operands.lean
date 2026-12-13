@@ -39,10 +39,11 @@ private partial def resolveSymbols (symbols : ValueNames) (e : Expr) (value := t
   | .unary t a => return .unary t (← resolveSymbols symbols a (!["move","edit","&"].contains t.text))
   | .binary t a b => return .binary t (← resolveSymbols symbols a (t.text != ":")) (← resolveSymbols symbols b)
   | .call t args =>
-    let intrinsic := symbols.intrinsic t
-    let reflection := intrinsic && (t.text == "maskof" || t.text == "nameof")
+    let op? := symbols.intrinsic? t
+    let reflection := op?.isSome && (t.text == "maskof" || t.text == "nameof")
     let args ← args.mapIdxM fun i a => resolveSymbols symbols a (!reflection || (i > 0 && t.text == "nameof"))
-    return if intrinsic && !reflection then extremumCall t args else .call t args
+    let some op := op? | return .call t args
+    return if extremum op.text then extremumCall op args else .call op args
   | .field base f =>
     if let .name key := base then
       if let some e ← openedColumn? symbols key f then return e

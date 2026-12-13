@@ -49,13 +49,18 @@ private def body (run : Compile Unit) (at_ : Site) (h : Logical.Header) (tokens 
   let used := captures.filterMap fun x => compiled.captures[x.name]?.map fun m => {x with mode := m}
   return (h,compiled,used.toList)
 
-private def localName (cursor : Cursor) (name : String) : Cursor :=
+private def localName (calls : Callables) (cursor : Cursor) (binding : Token) : Cursor :=
+  let name := binding.text
   -- The expression reader accepts a fragment's internal spelling only
   -- after binding. A lexical function has a name but needs no slot.
   if privateName name then {cursor with placeNames := cursor.placeNames.insert name}
   else if let some values := cursor.values? then
-    if name == "maskof" || name == "nameof" || extremum name then
-      {cursor with values? := some {values with intrinsic := fun t => t.text != name && values.intrinsic t}}
+    if Callables.reservedValue name then
+      let source := fun site => (calls.owner? site).map fun s => (s.file,s.instance?)
+      let scope := source binding.toSite
+      let intrinsic? := fun (t : Token) =>
+        if t.text == name && source t.toSite == scope then none else values.intrinsic? t
+      {cursor with values? := some {values with intrinsic?}}
     else cursor
   else cursor
 
@@ -72,7 +77,7 @@ private def lexical (t : Token) (target : String) (c : Callable) (captures : Lis
   modify fun s => {s with
     scope := s.scope.insert t.text
     calls := s.calls.insert t.text c
-    cursor := localName s.cursor t.text
+    cursor := localName s.calls s.cursor t
     localCalls := s.localCalls.insert t.text ⟨target,actuals.toList⟩}
 
 private def wrap (r : EditResult) (compiled : State) : State :=

@@ -34,7 +34,7 @@ private def decimalBits (ctx : Context) (p : IEEE.Precision) : Expr → Option (
     let (_,op) ← floatOp t.text
     return op.apply p (← decimalBits ctx p x) (← decimalBits ctx p y)
   | .call t ⟨args⟩ => do
-    let op ← floatIntrinsic? ctx (← (ctx.targetAt t).toOption)
+    let op ← floatIntrinsic? ctx {t with text := ← (ctx.targetAt t).toOption}
     match op, args with
     | .sqrt, [x] => return IEEE.sqrt p (← decimalBits ctx p x)
     | .fma, [a,b,c] => return IEEE.fma p (← decimalBits ctx p a) (← decimalBits ctx p b) (← decimalBits ctx p c)
