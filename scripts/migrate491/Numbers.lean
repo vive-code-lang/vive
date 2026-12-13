@@ -5,13 +5,31 @@ import Vive.Surface.Frame.Parser
 /-! Observe casts and operand widths before draft 491 erases the source types. -/
 namespace Vive.Surface.Frame.Numbers
 
-private def preserve (site : Site) (ty : String) (choice := false) : Compile Unit := do
+private def preserve (site : Site) (ty : String) (reason := "value") : Compile Unit := do
   let c := (← get).cursor
   let span := c.expressionSpans[(site.line,site.column)]?
   let first := (span.map (·.1.toSite)).getD site
   let last := span.map fun (_,t) => (c.path,t.line,t.endColumn)
   let at_ := (c.path,first.line,first.column)
-  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "numbers",Lean.toJson at_,Lean.toJson (ty,choice,last)]).compress)
+  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "numbers",Lean.toJson at_,Lean.toJson (ty,reason,last)]).compress)
+
+/-- A projection on a word immediate passed the number through. A typed
+    receiver allocated a slot, even if its value was constant. -/
+private def immediate : Expr → Bool
+  | .literal .. => true
+  | .field x {text := "bits", ..} => immediate x
+  | .call {text := "word", ..} ⟨[x]⟩ => !(x matches .literal ..) && immediate x
+  | _ => false
+
+def rawWidth (e : Expr) (target : Option String) : Compile Unit := do
+  let some ty := target.filter (← get).shapes.fixedInteger | return
+  if immediate e then
+    preserve e.site ty (if e matches .literal .. then "literal" else "value")
+
+/-- A direct int.bits write kept the destination's low bits. -/
+def representation (field : Token) (target : Option String) : Compile Unit := do
+  if let some ty := target.filter (← get).shapes.fixedInteger then
+    preserve field.toSite ty "representation"
 
 /-- A direct word destination also received the fresh slot on refusal. -/
 def wordCall (t : Token) (a : Expr) (callee : Callable) (direct : Bool) : Compile Unit := do
@@ -34,7 +52,7 @@ def promotion (site : Site) (source target : Option String) (branch := false) : 
   let some ty := target | return
   let .wider b := shapes.integerFit source target | return
   let changed := a.rep.signed != b.rep.signed || a.rep.bits > b.rep.bits || a == b
-  if changed || branch then preserve site ty (!changed)
+  if changed || branch then preserve site ty (if changed then "value" else "choice")
 
 private def contextual (s : State) : Expr → Bool
   | .literal .. => true
@@ -64,6 +82,8 @@ def operands (a b : Expr) (x y : String) : Compile Unit := do
   let contextual := contextual (← get)
   let u ← placeType x
   let v ← placeType y
+  if x.toNat?.isSome then rawWidth a v
+  if y.toNat?.isSome then rawWidth b u
   if !contextual b then intermediate a x v
   if !contextual a then intermediate b y u
   if (← get).shapes.integerFit u v matches .wider _ then promotion a.site u v
@@ -83,6 +103,8 @@ def shift (op : String) (a : Expr) (count : String) : Compile Unit := do
 
 /-- Unsigned choices used the receiving type, or word for an intermediate. -/
 def selection (site : Site) (a b : Expr) (x y : String) (target : Option String) : Compile Unit := do
+  rawWidth a target
+  rawWidth b target
   let contextual := contextual (← get)
   let s := (← get).shapes
   if !(s.isInteger x && s.isInteger y) || s.canBeNegative x || s.canBeNegative y then return

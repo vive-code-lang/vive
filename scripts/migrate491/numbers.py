@@ -1,4 +1,5 @@
 """Retain draft arithmetic widths with explicit conversions at the original use."""
+from itertools import groupby
 from pathlib import Path
 import re
 
@@ -29,6 +30,30 @@ def _shared_results(src):
             src.replace(start, end, lambda render, a=a, b=b: render(a, b))
 
 
+def _raw_literals(src):
+    """Find selectors and their static aliases before the draft folded them into literals."""
+    ends = set()
+    scope = []
+    for _, cells in groupby(src.tokens, key=lambda t: t.line):
+        row = list(cells)
+        indent = row[0].column
+        while scope and scope[-1][0] > indent:
+            scope.pop()
+        names = {name: raw for _, name, raw in scope}
+        for i, t in enumerate(row):
+            if (names.get(t.text) or (i and t.text == "bits" and row[i-1].text == ".")
+                    or (i and t.text in (")", "}") and row[i-1].end in ends)):
+                ends.add(t.end)
+        if row[0].text == "static" and len(row) >= 4:
+            k = 2 if row[1].text == "let" else 1
+            braced = row[k].text == "{"
+            marker = k + (3 if braced else 1)
+            if marker < len(row) and row[marker].text in ("=", ":="):
+                raw = any(t.end in ends for t in row[marker+1:])
+                scope.append((indent, row[k+1 if braced else k].text, raw))
+    return ends
+
+
 def rewrite(src):
     _shared_results(src)
     for pos, name in sorted(set(src.trace("word_constructor"))):
@@ -40,27 +65,39 @@ def rewrite(src):
                 for rows in src.origins.values() for owner, row, _, _, bindings in rows):
             src.review(pos, f"The draft used the built-in {name}. Rename the type or its import to keep that operation.")
     casts = {}
-    for start, (ty, (branch, last)) in src.trace("numbers"):
-        if branch:
+    events = src.trace("numbers")
+    raw = _raw_literals(src) if events else set()
+    for start, (ty, (reason, last)) in events:
+        if reason == "choice":
             # Draft layout turned inline choices into two separate assignments.
             before = src.text[src.text.rfind("\n", 0, start) + 1:start]
             if not re.search(r"=>?\s*if\b.*\b(?:then|else)\s*$", before):
                 continue
         if last is None:
-            src.review(start, f"insert an explicit {ty} conversion in the generated expression")
+            if reason != "literal":
+                src.review(start, f"insert an explicit {ty} conversion in the generated expression")
             continue
         filename, (line, col) = last
         source = src.files.get(Path(filename), src)
         origins = source.origins.get(source.locate(filename))
         caller = origins[line - 1][4] if origins else {}
         file, line, col = source.authored(filename, line, col)
+        if reason == "literal" and (file != src.path or src.offset(line, col) not in raw):
+            continue
         if file != src.path or src.offset(line, col) <= start:
             src.review(start, f"locate the operand that needs conversion to {ty} before expansion")
             continue
         span = start, src.offset(line, col)
-        aliases = {key for key, value in caller.items() if value == ty}
+        suffix = ".from_bits" if reason == "representation" else ""
+        aliases = {key + suffix for key, value in caller.items() if value == ty}
+        if reason == "literal":
+            # A conversion may itself have supplied the observed slot.
+            prefix = src.text[src.text.rfind("\n", 0, start) + 1:start]
+            ctor = re.search(r"([\w.]+)\s*\(\s*$", prefix)
+            if ctor and ctor[1] in aliases | {ty} and src.text[span[1]:].lstrip().startswith(")"):
+                continue
         types, common = casts.setdefault(span, (set(), aliases))
-        types.add(ty)
+        types.add(ty + suffix)
         common.intersection_update(aliases)
 
     for (start, end), (types, aliases) in casts.items():

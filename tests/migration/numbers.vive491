@@ -7,10 +7,21 @@ family Mask name carrier
 instantiate Mask byte u8
 instantiate Mask full word
 
+family Tail name carrier
+  fn name(x:i64):carrier => x.bits[..64]
+instantiate Tail last_byte u8
+instantiate Tail last_short u16
+
 pub fn main():word
   guard byte(2)? == 60
   guard full(40)? == 1099494850560
   x:u8 := 1
+  guard last_byte(257)? == 1 && last_short(257)? == 257
+  guard word(u8(255) +% 1.bits) == 0
+  guard word(u8(255) +% (1+0).bits) == 256
+  static top := u8.max.bits
+  guard word(top +% x) == 0
+  guard word(f32.nan.bits +% u32(0x80400000)) == 0
   guard x +% min(255 +% 1, 2) == 3
   guard min(255 +% 1, 2, x) == 1
   guard u8(min(255 +% 1, 2)) == 2

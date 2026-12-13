@@ -15,7 +15,7 @@
 +    Parser.operators c.logicalFrame minimum lhs #[] t
    partial_fixpoint
  
-@@ -265,5 +265,13 @@
+@@ -265,5 +265,14 @@
  
    def Parser.operators (logical : Bool) (minimum : Nat) (lhs : Expr)
 -      (comparisons : Array Nat := #[]) : Parse Expr := do
@@ -27,10 +27,11 @@
 +          seen.insert (site.line,site.column) span
 +        let seen := put c.expressionSpans lhs.site
 +        let seen := if let .propagate _ x := lhs then put seen x.site else seen
++        let seen := if let .window (.field _ f) _ _ _ := lhs then put seen f.toSite else seen
 +        {c with expressionSpans := seen}
      let op ← peek
      let membership := logical && op.text == "in"
-@@ -277,5 +285,5 @@
+@@ -277,5 +286,5 @@
      let next ← if membership then Parser.membership op lhs
        else do pure (.binary op lhs (← expression (power+1)))
 -    Parser.operators logical minimum next comparisons
@@ -79,27 +80,40 @@
 +    Numbers.checkedArm no (← bindingHint true no) target
      if (← get).shapes.isWord target && ((yes,no) matches (.literal .., .literal ..)) then return ← eval.value e (some dst)
      choose e.site (eval.branch test) (eval.payload yes dst true) (eval.payload no dst true)
+--- a/core/Vive/Surface/Frame/Expressions/Scalar.lean
++++ b/core/Vive/Surface/Frame/Expressions/Scalar.lean
+@@ -308,4 +308,5 @@
+     let dst ← resultPlace rawDest
+     let op := if src matches .integer .. | .octet then "int.bits" else "fp.bits"
++    if op == "int.bits" then Numbers.representation field (← placeType dst)
+     emit field.toSite [op,dst,x]
+     pure dst
 --- a/core/Vive/Surface/Frame/Expressions/Value.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Value.lean
-@@ -124,4 +124,5 @@
+@@ -124,4 +124,10 @@
    let mixed := commonArithmetic op.text
    let (x,y) ← eval.pair lhs rhs dest (comparison? op.text).isSome mixed
++  if (IntegerOp.parse? op.text).isSome then
++    let shapes := (← get).shapes
++    let ty := shapes.fixedOperation? op.text (← placeType x) (← placeType y) <|> (← dest.mapM integerType?).join
++    if x.toNat?.isSome then Numbers.rawWidth lhs ty
++    if y.toNat?.isSome && (IntegerOp.shift? op.text).isNone then Numbers.rawWidth rhs ty
 +  Numbers.shift op.text lhs y
    let (y,x) ← if mixed then
        (← get).shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger op.toSite)
-@@ -136,4 +137,5 @@
+@@ -136,4 +142,5 @@
    if t.text == "if word" then
      let #[test,yes,no] := args | problem t "expected two conditional values"
 +    Numbers.selection t.toSite yes no (← bindingHint true yes) (← bindingHint true no) (← dest.mapM placeType).join
      let result ← if let some slot := dest then pure slot
        else freshSlot ((← get).initialType (← bindingType e) e)
-@@ -200,4 +202,5 @@
+@@ -200,4 +207,5 @@
        let args := extremumOperands t args
        let #[a,b] := args | problem t "min and max require at least two operands"
 +      Numbers.selection t.toSite a b (← bindingHint true a) (← bindingHint true b) (← dest.mapM placeType).join
        let s ← get
        if let some ty := s.shapes.selectionType? s.ambientArithmetic a b (← bindingHint true a) (← bindingHint true b) then
-@@ -246,7 +249,10 @@
+@@ -246,7 +254,10 @@
            discard <| eval.value a (some dst)
          else if (← eval.typedPredicate? a (some dst) none).isNone then
 -          castInto t.toSite dst (← eval.word a)
@@ -111,13 +125,21 @@
 +      Numbers.promotion t.toSite (some "word") (← placeType dst)
        if let some ty := (← placeType dst).filter s.shapes.narrowsWord then
          let arg := if let .name n := a then n.text else "value"
-@@ -266,4 +272,5 @@
+@@ -266,4 +277,5 @@
        pure x
      else eval.word a
 +    if let some c := call then Numbers.wordCall t a c.callee (target == some x)
      if target == some x then return x
      if convert || (← placeType x).any (s.shapes.convertsToWord s.calls.storageType?) then
-@@ -319,4 +326,5 @@
+@@ -285,4 +297,7 @@
+ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := none)
+     (expected : Option String := none) (checked := false) (test := false) : Compile String := do
++  Numbers.rawWidth e ((← dest.mapM placeType).join <|> expected)
++  if let .unary {text := "-", ..} arg := e then
++    Numbers.rawWidth arg (← dest.mapM integerType?).join
+   let e ← eval.prepareSelection e
+   if let some selected ← fixedPacket? e then return ← eval.value selected dest expected checked
+@@ -319,4 +334,5 @@
          let r := shapes.integerRead (← get).calls.storageType? (some from_) (some ty)
          if r.implicit then
 +          Numbers.promotion e.site (some (r.referent?.getD from_)) (some ty) dest.isSome
