@@ -19,10 +19,10 @@ def direct (source : String) := !needsFrameImports source && !Rows.any source (!
 
 def Original (p : Option FrameSource) :=
   let frame := p.getD {}
-  frame.expansion = none ∧ frame.localNames.aliases = #[] ∧
+  frame.expansion = none ∧
     (∀ n : Nat, frame.headers[n]? = none) ∧ ∀ n : Nat, frame.interfaces[n]? = none
 
-theorem Original.none : Original none := ⟨rfl,rfl,by simp,by simp⟩
+theorem Original.none : Original none := ⟨rfl,by simp,by simp⟩
 
 private theorem simple (at_ : physical (r : Row).slice)
     (raw : ctx.headers[r.number]? = none) (clear : ctx.interfaces[r.number]? = none) : Local ctx r := by
@@ -53,7 +53,7 @@ private theorem same_rows (h : direct source) (frame : Original prep) (doc : Doc
   intro r mem
   have empty : (scope file imports prep).sites = #[] := by simp [scope,bodyContext,frame.1]
   refine ⟨?_, (requirePlain_iff ..).mpr (by simp [empty])⟩
-  apply simple (raw := frame.2.2.1 _) (clear := frame.2.2.2 _)
+  apply simple (raw := frame.2.1 _) (clear := frame.2.2 _)
   cases e : physical r.slice
   · have bad : Vive.Source.Rows.any source (!physical ·) := doc.any_iff.mpr ⟨_,mem,by simp [e]⟩
     rw [no] at bad
@@ -61,27 +61,31 @@ private theorem same_rows (h : direct source) (frame : Original prep) (doc : Doc
   · rfl
 
 theorem parseCore_plain (h : direct text) (frame : Original prep) (input : Document text rows stop) :
-    parseCore text file imports prep = .ok m ↔
+    parseCore text file imports prep = .ok m ↔ (prep.getD {}).checkNames imports = .ok () ∧
       ∃ b, Read (Block (scope file imports prep)) rows (initial file (initialShapes imports (prep.getD {}))) b ∧
         b.current = none ∧ b.result = m := by
   have absent : needsFrameImports text = false := by simpa using (Bool.and_eq_true_iff.mp h).1
-  let ctx := scope file imports prep
   have local_ := same_rows (file := file) (imports := imports) h frame input
-  have plain : parseCore text file imports prep = ctx.read text (initialShapes imports (prep.getD {})) := by
+  have plain : parseCore text file imports prep = coreBodies text file imports (prep.getD {}) := by
     have unexpanded := frame.1
-    have empty : (prep.getD {}).checkNames imports = pure () := by
-      simp [Vive.Source.FrameSource.checkNames,Vive.Source.LocalNames.Scope.check,frame.2.1]
-    cases prep <;> simp only [Option.getD] at unexpanded empty
-    all_goals simp only [parseCore,absent,Bool.false_eq_true,if_false,pure_bind,unexpanded,
-      Vive.Source.coreBodies,ctx,scope,Option.getD,empty,contextShapes]
-  rw [plain]
-  exact read_iff input local_
+    cases prep <;> simp only [Option.getD] at unexpanded
+    all_goals simp only [parseCore,absent,Bool.false_eq_true,if_false,pure_bind,unexpanded,Option.getD]
+  rw [plain,coreBodies]
+  cases (prep.getD {}).checkNames imports with
+  | error _ => simp [bind,Except.bind]
+  | ok u =>
+    cases u
+    simpa [bind,Except.bind,contextShapes,scope] using read_iff input local_
 
 theorem parseCore_iff (h : direct text) (input : Document text rows stop) :
     parseCore text file imports = .ok m ↔
       ∃ b, Read (Block (bodyContext file imports {})) rows (initial file (initialShapes imports {})) b ∧
-        b.current = none ∧ b.result = m :=
-  parseCore_plain h Original.none input
+        b.current = none ∧ b.result = m := by
+  have empty : ({} : FrameSource).checkNames imports = .ok () := by
+    have nil : (∅ : Vive.Source.Targets.Methods).toList = [] := List.isEmpty_iff.mp (by simp [Std.HashMap.isEmpty_toList])
+    simp [FrameSource.checkNames,Std.HashMap.forIn_eq_forIn_toList,nil,bind,Except.bind,pure,Except.pure]
+  simpa only [Option.getD,scope,empty,true_and] using
+    parseCore_plain (file := file) (imports := imports) (m := m) h Original.none input
 
 theorem empty_names (file : Option String) : (bodyContext file {} {}).calls.nominals = {} := by rfl
 

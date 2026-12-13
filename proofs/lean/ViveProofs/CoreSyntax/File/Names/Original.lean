@@ -21,29 +21,9 @@ theorem expand_original (raw : needsFrameImports text = false) :
     contradiction
   · rfl
 
-theorem localNames_original (raw : needsFrameImports text = false) :
-    LocalNames.read file text hidden types = .ok {} := by
-  obtain ⟨rows,_,doc⟩ := Document.exists text
-  have empty : Rows.any text LocalNames.starts = false := by
-    cases found : Rows.any text LocalNames.starts
-    · rfl
-    · obtain ⟨r,mem,h⟩ := doc.any_iff.mp found
-      have bad : needsFrameImports text := by
-        unfold needsFrameImports
-        exact doc.any_iff.mpr ⟨r,mem,by simp [Bodies.isHeaderDirective,h]⟩
-      rw [raw] at bad
-      contradiction
-  simp [LocalNames.read,empty,pure,Except.pure]
-
 theorem Original.ofHeaders (raw : needsFrameImports text = false)
     (bound : ViveProofs.CoreSyntax.Headers.Bound text file exports types locate p codes) : Original (some p) := by
-  refine ⟨?_,?_,?_,?_⟩
-  · obtain ⟨_,_,_,_,rfl⟩ := bound
-    rfl
-  · obtain ⟨names,read,_,_,rfl⟩ := bound
-    rw [localNames_original raw] at read
-    cases read
-    rfl
+  refine ⟨bound.unexpanded,?_,?_⟩
   · intro n
     change p.headers[n]? = Option.none
     cases hit : p.headers[n]? with

@@ -69,7 +69,7 @@ private theorem History.read (h : History ctx.calls.nominals ctx.file seen s) (a
 theorem origin (physical : direct text) (cache : Original prepared) (doc : Document text rows stop)
     (read : Vive.Source.parseCore text file imports prepared = .ok m) (mem : d ∈ m.declarations.toList) (single : ¬Block d) :
     Origin (scope file imports prepared).calls.nominals file rows d := by
-  obtain ⟨b,steps,_,rfl⟩ := (parseCore_plain physical cache doc).mp read
+  obtain ⟨_,b,steps,_,rfl⟩ := (parseCore_plain physical cache doc).mp read
   let ctx := scope file imports prepared
   have init shapes : History ctx.calls.nominals ctx.file [] (initial file shapes) := ⟨by simp [initial],by simp [initial]⟩
   exact ((init _).read (Stream.authored doc (Text.Suffix.start text)) steps).result d mem single
