@@ -1,103 +1,50 @@
 import map_drain (bulk_drain_map)
-import std.btree (BTreeBounded, BTreeFull, BTreeIterMut, BTreeMap, BTreeMutEntry, BTreePairs, BTreeValues, btree_drop, btree_init, btree_iter_mut, btree_iter_mut_close, btree_iter_mut_next, btree_iter_mut_next_back, btree_iter_mut_put, btree_range_mut, btree_try_insert, btree_values_mut)
+import std.btree (BTreeMap, BTreeIterMut, BTreeMutEntry, btree_init, btree_try_insert, btree_iter_mut, btree_values_mut, btree_range_mut, btree_iter_mut_next, btree_iter_mut_next_back, btree_iter_mut_put, btree_iter_mut_close)
 
-extern c proc begin_mutate = mutate_clock_begin in mark:word ok = err =
-extern c proc end_mutate = mutate_clock_end in mark:word ok = err =
+extern c fn begin_mutate(mark:word) = mutate_clock_begin
+extern c fn end_mutate(mark:word) = mutate_clock_end
 
-proc mutate_walk<M,S> in iter:BTreeIterMut<word,word,M,S> h:word limit:word mixed:word ok = err =
-  locals entry:BTreeMutEntry<word,word,M,S> item:word i:word bit:word
-  set i 0
-next:
-  lt i limit else done
-  and bit i mixed
-  eq bit 0 -> front back
-front:
-  call btree_iter_mut_next<word,word,M,S> iter entry item -> change done
-back:
-  call btree_iter_mut_next_back<word,word,M,S> iter entry item else done
-change:
-  add item item i
-  add item item 7
-  mul h h 33
-  add h h item
-resume:
-  call btree_iter_mut_put<word,word,M,S> entry item iter -> more resume
-more:
-  add i i 1
-  jump next
-done:
-  return ok
-end
+arithmetic wrapping
 
-proc mutate_cost in n:word limit:word mode:word mixed:word result?:word ok = result err =
-  locals tree:BTreeMap<word,word> pairs:BTreeIterMut<word,word,BTreePairs,BTreeFull> values:BTreeIterMut<word,word,BTreeValues,BTreeFull> bounded:BTreeIterMut<word,word,BTreePairs,BTreeBounded> lower:ref<word> upper:ref<word> lo:word hi:word i:word key:word value:word h:word bit:word
-  call btree_init<word,word> tree n ?
-  set i 0
-fill:
-  lt i n else start
-  shr key i 1
-  and bit i 1
-  eq bit 0 -> insert high
-high:
-  sub key n key
-  sub key key 1
-insert:
-  shl key key 1
-  add value key 11
-  call btree_try_insert<word,word> tree key value else bad_tree
-  add i i 1
-  jump fill
-start:
-  set h 7
-  call begin_mutate mode -> select select
-select:
-  eq mode 0 -> pair_open choose
-choose:
-  eq mode 1 -> value_open range_open
-pair_open:
-  call btree_iter_mut<word,word> tree pairs else bad_clock
-  call mutate_walk<BTreePairs,BTreeFull> pairs h limit mixed -> pair_close pair_close
-pair_close:
-  call btree_iter_mut_close<word,word,BTreePairs,BTreeFull> pairs tree -> stop pair_close
-value_open:
-  call btree_values_mut<word,word> tree values else bad_clock
-  call mutate_walk<BTreeValues,BTreeFull> values h limit mixed -> value_close value_close
-value_close:
-  call btree_iter_mut_close<word,word,BTreeValues,BTreeFull> values tree -> stop value_close
-range_open:
-  shr lo n 1
-  add hi n lo
-  ref.local lower lo
-  ref.local upper hi
-  call btree_range_mut<word,word> tree lower 0 upper 1 bounded else bad_bounds
-  drop upper
-  drop lower
-  call mutate_walk<BTreePairs,BTreeBounded> bounded h limit mixed -> range_close range_close
-range_close:
-  call btree_iter_mut_close<word,word,BTreePairs,BTreeBounded> bounded tree -> stop range_close
-stop:
-  call end_mutate mode -> drain drain
-drain:
-  call bulk_drain_map tree h ?
-  move h result
-  return ok
-bad_bounds:
-  drop upper
-  drop lower
-bad_clock:
-  call end_mutate mode -> bad_tree bad_tree
-bad_tree:
-  call btree_drop<word,word> tree -> failed failed
-failed:
-  return err
-end
+fn mutate_walk<M,S> take iter:BTreeIterMut<word,word,M,S> edit h:word, limit mixed:word -> tree:BTreeMap<word,word>
+  let entry:BTreeMutEntry<word,word,M,S>, item:word
+  for i in ..limit
+    if (i & mixed) == 0
+      invoke btree_iter_mut_next iter entry item else close
+    else
+      invoke btree_iter_mut_next_back iter entry item else close
+    item += i + 7
+    h = h * 33 + item
+    resume:
+    invoke btree_iter_mut_put entry item iter else resume
+  close:
+  invoke btree_iter_mut_close iter tree else close
 
-pub proc mutate_word_forward in n:word limit:word mode:word result?:word ok = result err =
-  call mutate_cost n limit mode 0 result ?
-  return ok
-end
+fn mutate_cost n limit mode mixed:word -> result:word
+  using on fail tree := btree_init<word,word>(n)?
+  for i in ..n
+    half := i >> 1
+    key := (if (i & 1) == 0 then half else n - half - 1) << 1
+    value := key + 11
+    btree_try_insert(edit tree, move key, move value)?
+  h := 7
+  invoke begin_mutate mode either
+  scope
+    on fail
+      invoke end_mutate mode either
+    match mode
+      0 => tree = mutate_walk(btree_iter_mut(move tree)?, edit h, limit, mixed)
+      1 => tree = mutate_walk(btree_values_mut(move tree)?, edit h, limit, mixed)
+      _ =>
+        lo := n >> 1
+        hi := n + lo
+        tree = mutate_walk(btree_range_mut(move tree, &lo, 0, &hi, 1)?, edit h, limit, mixed)
+  invoke end_mutate mode either
+  invoke bulk_drain_map tree h either
+  return h
 
-pub proc mutate_word_mixed in n:word limit:word mode:word result?:word ok = result err =
-  call mutate_cost n limit mode 1 result ?
-  return ok
-end
+pub fn mutate_word_forward n limit mode:word -> result:word
+  return mutate_cost(n, limit, mode, 0)?
+
+pub fn mutate_word_mixed n limit mode:word -> result:word
+  return mutate_cost(n, limit, mode, 1)?

@@ -1,78 +1,23 @@
-import "keys.vive" (split_rank)
-import std.btree (BTreeMap, btree_drop, btree_init, btree_split_off, btree_try_insert)
-import std.btree_set (BTreeSet, btree_set_drop, btree_set_init, btree_set_split_off, btree_set_try_insert)
-import "bulk_drain.vive" (bulk_drain_map, bulk_drain_set)
+import bulk_drain (bulk_drain_map, bulk_drain_set)
+import word_trees (WordTrees, WordMap, WordSet, split_rank, put_map, put_set)
+import std.btree (btree_init, btree_split_off)
+import std.btree_set (btree_set_init, btree_set_split_off)
 
-extern c proc split_begin = split_clock_begin in mark:word ok = err =
-extern c proc split_end = split_clock_end in mark:word ok = err =
+extern c fn split_begin(mark:word) = split_clock_begin
+extern c fn split_end(mark:word) = split_clock_end
 
-pub proc split_word_map in n:word q:word shape:word result?:word ok = result err =
-  locals tree:BTreeMap<word,word> upper:BTreeMap<word,word> query:ref<word> i:word k:word v:word h:word
-  set h 7
-  set i 0
-  call btree_init<word,word> tree n ?
-fill:
-  lt i n else pivot
-  call split_rank n shape i k else failed
-  add v k 2000000
-  call btree_try_insert<word,word> tree k v else failed
-  add i i 1
-  jump fill
-pivot:
-  ref.local query q
-  call split_begin shape -> partition partition
-partition:
-  call btree_split_off<word,word> tree query upper else refused
-  call split_end shape -> scanned scanned
-scanned:
-  drop query
-  call bulk_drain_map tree h -> boundary boundary
-boundary:
-  mul h h 33
-  add h h 0xfeed
-  call bulk_drain_map upper h -> done done
-done:
-  set result h
-  return ok
-refused:
-  drop query
-failed:
-  call btree_drop<word,word> tree -> failed_exit failed_exit
-failed_exit:
-  return err
-end
-
-pub proc split_word_set in n:word q:word shape:word result?:word ok = result err =
-  locals tree:BTreeSet<word> upper:BTreeSet<word> query:ref<word> i:word k:word h:word
-  set h 7
-  set i 0
-  call btree_set_init<word> tree n ?
-fill:
-  lt i n else pivot
-  call split_rank n shape i k else failed
-  call btree_set_try_insert<word> tree k else failed
-  add i i 1
-  jump fill
-pivot:
-  ref.local query q
-  call split_begin shape -> partition partition
-partition:
-  call btree_set_split_off<word> tree query upper else refused
-  call split_end shape -> scanned scanned
-scanned:
-  drop query
-  call bulk_drain_set tree h -> boundary boundary
-boundary:
-  mul h h 33
-  add h h 0xfeed
-  call bulk_drain_set upper h -> done done
-done:
-  set result h
-  return ok
-refused:
-  drop query
-failed:
-  call btree_set_drop<word> tree -> failed_exit failed_exit
-failed_exit:
-  return err
-end
+arithmetic wrapping
+static for kind Tree prefix in WordTrees
+  pub fn split_word_{kind} n q shape:word -> result:word
+    using on fail tree:Tree := {prefix}_init(n)?
+    for i in ..n
+      put_{kind}(edit tree, split_rank(n, shape, i)?, 2000000)?
+    query := &q
+    invoke split_begin shape either
+    upper := {prefix}_split_off(edit tree, edit query)?
+    invoke split_end shape either
+    drop(query)
+    result = 7
+    invoke bulk_drain_{kind} tree result either
+    result = result * 33 + 0xfeed
+    invoke bulk_drain_{kind} upper result either

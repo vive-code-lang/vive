@@ -1,3 +1,4 @@
+pub import word_trees (split_rank)
 import std.btree_set (BTreeSet, BTreeSetIntoIter, btree_set_get, btree_set_init, btree_set_into_iter, btree_set_into_next, btree_set_into_release_empty, btree_set_pop_first, btree_set_replace, btree_set_split_off, btree_set_take, btree_set_try_insert)
 import std.btree (BTreeIntoIter, BTreeMap, BTreeOccupied, BTreeVacant, btree_entry_recover_key, btree_get_key_value, btree_init, btree_into_iter, btree_into_next, btree_into_release_empty, btree_occupied_close, btree_occupied_key, btree_pop_first, btree_release_empty, btree_remove_entry, btree_replace_or_vacant, btree_split_off, btree_try_insert, btree_vacant_close, btree_vacant_insert, btree_vacant_key)
 import std.key_value (KeyValue)
@@ -581,30 +582,6 @@ failed:
 end
 
 # Distinct payloads survive comparisons that use only the projected rank.
-pub proc split_rank in n:word shape:word i:word rank?:word ok = rank err =
-  locals at:word raw:word quotient:word
-  eq shape 0 -> ascending other
-ascending:
-  set at i
-  jump spaced
-other:
-  eq shape 1 -> descending mixed
-descending:
-  sub at n i
-  sub at at 1
-  jump spaced
-mixed:
-  mul raw i 31
-  add raw raw 17
-  divmod quotient at raw n else refused
-spaced:
-  mul rank at 2
-  add rank rank 1
-  return ok
-refused:
-  return err
-end
-
 proc split_set_drain in tree:BTreeSet<Scheduled> h:word ok h err h
   locals iter:BTreeSetIntoIter<Scheduled> key:Scheduled
 open:

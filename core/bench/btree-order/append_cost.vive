@@ -1,114 +1,35 @@
-import "bulk_drain.vive" (bulk_drain_map, bulk_drain_set)
-import std.btree (BTreeMap, btree_append, btree_init, btree_try_insert)
-import std.btree_set (BTreeSet, btree_set_append, btree_set_init, btree_set_try_insert)
+import bulk_drain (bulk_drain_map, bulk_drain_set)
+import word_trees (WordTrees, WordMap, WordSet, put_map, put_set)
+import std.btree (btree_append, btree_init)
+import std.btree_set (btree_set_append, btree_set_init)
 
-extern c proc begin_append = append_clock_begin in mark:word ok = err =
-extern c proc end_append = append_clock_end in mark:word ok = err =
+extern c fn begin_append(mark:word) = append_clock_begin
+extern c fn end_append(mark:word) = append_clock_end
 
-proc source_key in val n:word val i:word val shape:word k?:word ok = k err =
-  mul k i 2
-  eq shape 0 -> odd same
-odd:
-  add k k 1
-  return ok
-same:
-  eq shape 1 -> done separate
-separate:
-  eq shape 2 -> shift stride
-shift:
-  add k k n
-  add k k n
-  return ok
-stride:
-  mul k k 2
-done:
-  return ok
-end
+arithmetic wrapping
 
-pub proc append_word_map in n:word m:word shape:word result?:word ok = result err =
-  locals tree:BTreeMap<word,word> source:BTreeMap<word,word> i:word k:word v:word h:word
-  call btree_init<word,word> tree n ?
-  call btree_init<word,word> source m else drop_tree
-  set i 0
-left:
-  lt i n else reset
-  mul k i 2
-  add v k 2000000
-  call btree_try_insert<word,word> tree k v else drop_both
-  add i i 1
-  jump left
-reset:
-  set i 0
-right:
-  lt i m else start
-  call source_key n i shape k else drop_both
-  add v k 3000000
-  call btree_try_insert<word,word> source k v else drop_both
-  add i i 1
-  jump right
-start:
-  call begin_append shape -> merge merge
-merge:
-  call btree_append<word,word> tree source else refused
-  call end_append shape -> observe observe
-observe:
-  set h 7
-  call bulk_drain_map tree h -> boundary boundary
-boundary:
-  mul h h 33
-  add h h 0xfeed
-  call bulk_drain_map source h -> done done
-done:
-  move h result
-  return ok
-refused:
-  call end_append shape -> drop_both drop_both
-drop_both:
-  drop source
-drop_tree:
-  drop tree
-  return err
-end
+fn source_key(n i shape:word):word
+  return match shape
+    0 => 2 * i + 1
+    1 => 2 * i
+    2 => 2 * (n + i)
+    _ => 4 * i
 
-pub proc append_word_set in n:word m:word shape:word result?:word ok = result err =
-  locals tree:BTreeSet<word> source:BTreeSet<word> i:word k:word h:word
-  call btree_set_init<word> tree n ?
-  call btree_set_init<word> source m else drop_tree
-  set i 0
-left:
-  lt i n else reset
-  mul k i 2
-  call btree_set_try_insert<word> tree k else drop_both
-  add i i 1
-  jump left
-reset:
-  set i 0
-right:
-  lt i m else start
-  call source_key n i shape k else drop_both
-  call btree_set_try_insert<word> source k else drop_both
-  add i i 1
-  jump right
-start:
-  call begin_append shape -> merge merge
-merge:
-  call btree_set_append<word> tree source else refused
-  call end_append shape -> observe observe
-observe:
-  set h 7
-  call bulk_drain_set tree h -> boundary boundary
-boundary:
-  mul h h 33
-  add h h 0xfeed
-  call bulk_drain_set source h -> done done
-done:
-  move h result
-  return ok
-refused:
-  call end_append shape -> drop_both drop_both
-drop_both:
-  drop source
-drop_tree:
-  drop tree
-  return err
-end
+static for kind Tree prefix in WordTrees
+  pub fn append_word_{kind} n m shape:word -> result:word
+    using on fail tree:Tree := {prefix}_init(n)?
+    using on fail source:Tree := {prefix}_init(m)?
+    for i in ..n
+      put_{kind}(edit tree, 2 * i, 2000000)?
+    for i in ..m
+      put_{kind}(edit source, source_key(n, i, shape), 3000000)?
+    invoke begin_append shape either
+    scope
+      on fail
+        invoke end_append shape either
+      {prefix}_append(edit tree, edit source)?
+    invoke end_append shape either
+    result = 7
+    invoke bulk_drain_{kind} tree result either
+    result = result * 33 + 0xfeed
+    invoke bulk_drain_{kind} source result either
