@@ -510,6 +510,19 @@ fn caller(left right:word) -> a b c:word
             bad.write_text(example)
             self.assert_rejected([NATIVE, "export", bad, "caller", "vive_caller"], why)
 
+    def test_projected_input_paths(self):
+        fn = self.export("""signature Rate base:word fee:word=3
+record Amount base:word derive copy forget
+record Price item(base):Amount derive copy forget
+record Order price:Price derive copy forget
+fn charge(..price:Rate):word => price.base +% price.fee
+pub fn caller(n:word) -> cost special flat:word
+  row := Order(Price(Amount(n)))
+  return charge(..row)?, charge(..row, price.fee: 4)?, charge(..row, price.base: 2)?
+""", [WORD])
+        assert observe(fn, 10) == (13, 14, 5)
+        self.check_framed()
+
     def test_named_range_inputs(self):
         source = """record Pair before after:word derive copy forget
 record Row tag before middle after tail:word derive copy forget

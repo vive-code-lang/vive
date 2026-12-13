@@ -1118,7 +1118,7 @@ Groups flatten in order. `source.origin` selects one place, `..source` three. `r
 | --- | --- |
 | `f(..)?` | Forward required names. Optional inputs use defaults. Write `item: move item` for a transfer. |
 | `f(a, .., z)?` | Fill the middle gap. Use the comma after bare `..` before a positional value. |
-| `f(..row, n: limit)?` | Use matching fields and defaults for absent optional fields. Override n explicitly. |
+| `f(..row, n: limit)?` | Read fields by path, e.g. `row.group.x`. Use defaults for missing options. Override n. |
 | `f(..0)?`, `return ..0` | Repeat a checked literal for the missing inputs or results. Different from defaults. |
 | `signature Pair(edit a b:word)` | Splice `..Pair` into another input list. |
 | `signature Read(x:word): word` | Reuse with `fn peek: Read = x`. |

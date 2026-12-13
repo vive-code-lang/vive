@@ -914,7 +914,9 @@ Named operands immediately after a range override individual positions. In `requ
 A logical call may repeat a scalar literal. In `port.read(1, ..0, count: n, 2)?`, the receiver and the first and last positional inputs bind as usual. Each intervening input takes the literal `0` except `count`, which takes `n`. Each copy of the literal is typed as if written at that position. For a `val` or `take` input, `..0` may initialize a fresh value using the same type evidence and initialization rules as a typed place. An earlier fresh owner is dropped if a later input refuses before the call. A fill cannot edit or move an existing place. Use a named operand with its mode for that position. [Executable cases](../../core/tests/integration/source_forms/logical_calls/arguments.py)
 
 The range `..source` supplies matching fields of that record,
-including named projections of nested fields. An absent field takes
+including named projections of nested fields. A qualified input
+uses its published path. For an input named `price.base`,
+`charge(..order)?` reads `order.price.base`. An absent field takes
 its declared default or requires an explicit operand. A record range
 does not look up matching locals. For example,
 `request(..packet, limit: limit)?` uses the local `limit`

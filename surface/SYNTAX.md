@@ -317,6 +317,9 @@ compound operands, as in `count(..packet, limit: n + 1)?`.
 
 For two signature groups, write `score(..a ..b)?` or
 `score(..a, ..b)?`. The space before `..b` starts a new operand.
+If a function declares `..price:Rate`, a record range `..order`
+supplies `price.base` from `order.price.base`. Use
+`charge(..order, price.fee: 4)?` to override one member.
 
 To pass the same literal to several inputs, write `..3` or `..0`.
 For a method with four scalar inputs, `pair.score(..3 5)?` means
