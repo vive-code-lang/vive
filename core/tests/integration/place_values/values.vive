@@ -1,40 +1,40 @@
-record Offset bits:word derive copy forget
-resource Ticket id:word
-record Pair left:owner right:owner
-variant Reply<T> = Empty | Kept value:T | Refused value:T
+pub record Offset bits:word derive copy forget
+pub resource Ticket id:word
+pub record Pair left right:owner
+pub variant Reply<T> = Empty | Kept value:T | Refused value:T
 
-proc copy_value<T> in value:T copy?:T ok = copy err =
+pub proc copy_value<T> in value:T copy?:T ok = copy err =
   dup copy value
   return ok
 end
 
-private proc offset in bits:word value?:Offset ok bits value err bits
+proc offset in bits:word value?:Offset ok bits value err bits
   locals n:word
   set n bits
   pack value n
   return ok
 end
 
-private fn make_offset(code:word) -> next:Offset
+fn make_offset(code:word) -> next:Offset
   next = .(code)
-  if !code
+  if code == 0
     drop next
     fail
 
-fn replace_offset(seed:word) -> :word
+pub fn replace_offset(seed:word):word
   let item:Offset
-  if seed then item = make_offset(seed)?
+  if seed != 0 then item = make_offset(seed)?
   else item = make_offset(17)?
-  if try make_offset(seed *% 2, newer)
+  if try invoke make_offset(seed *% 2, newer)
     item = move newer
   return item.bits
 
-private proc length in view:ref<owner> n?:word ok = n err =
+proc length in view:ref<owner> n?:word ok = n err =
   ref.len n view
   return ok
 end
 
-proc projected in input:word result?:word ok = result err =
+pub proc projected in input:word result?:word ok = result err =
   locals a b:owner pair:Pair old:owner seen:ref<owner> n k:word plus other:Offset
   owner.from a input ?
   owner.from b input input else no_b
@@ -54,7 +54,7 @@ no_b:
   return err
 end
 
-proc held in tag:word value:word result?:word ok = result err =
+pub proc held in tag:word value:word result?:word ok = result err =
   locals payload:word ticket:Ticket reply:Reply<Ticket> other:Ticket
   set payload value
   pack ticket payload
@@ -78,23 +78,23 @@ empty:
   return ok
 end
 
-proc read_field in input:bytes start:word output?:word ok = output err =
+pub proc read_field in input:bytes start:word output?:word ok = output err =
   locals part:bytes
   bytes.window part input start 4 ?
   bytes.read output part 0 u32le ?
   return ok
 end
 
-record Point x:word y:word
-sealed variant Found anchored Point = Missing | Present field:ref<word>
+pub record Point x y:word
+pub sealed variant Found anchored Point = Missing | Present field:ref<word>
 
-private proc find_x in point:ref<Point> choice?:Found@point ok = choice err =
+proc find_x in point:ref<Point> choice?:Found@point ok = choice err =
   locals x:ref<word>
   ref.local x point.x
   return choice Present x
 end
 
-proc recovered_loan in point:ref<Point> x?:ref<word>@point ok = x err =
+pub proc recovered_loan in point:ref<Point> x?:ref<word>@point ok = x err =
   locals choice:Found@point
   call find_x point choice ?
   match choice Missing -> absent | Present x -> present
@@ -102,13 +102,13 @@ present: return ok
 absent: return err
 end
 
-proc immediate_loan in point:ref<Point> x?:ref<word>@point ok = x err =
+pub proc immediate_loan in point:ref<Point> x?:ref<word>@point ok = x err =
   match call find_x point with Missing -> absent | Present x -> present
 present: return ok
 absent: return err
 end
 
-proc whole_then_field in word:word answer?:word ok = answer err =
+pub proc whole_then_field in word:word answer?:word ok = answer err =
   locals p:Point x:word y:word whole:ref<Point> seen:ref<word>
   set x word
   set y 1
@@ -121,7 +121,7 @@ proc whole_then_field in word:word answer?:word ok = answer err =
   return ok
 end
 
-proc read_sized in input:bytes start:word size:word output?:word ok = output err =
+pub proc read_sized in input:bytes start:word size:word output?:word ok = output err =
   locals part:bytes
   le 4 size else invalid
   bytes.window part input start size ?
@@ -130,7 +130,7 @@ proc read_sized in input:bytes start:word size:word output?:word ok = output err
 invalid: return err
 end
 
-private proc assemble in seed:word mode:word pair?:Pair ok = pair err =
+proc assemble in seed:word mode:word pair?:Pair ok = pair err =
   owner.from pair.left seed ?
   eq mode 0 else decline
   owner.from pair.right seed seed else decline
@@ -140,7 +140,7 @@ decline:
   return err
 end
 
-proc staged in seed:word mode:word size?:word ok = size err =
+pub proc staged in seed:word mode:word size?:word ok = size err =
   locals pair:Pair
   call assemble seed mode pair ?
   call length pair.right size ?
@@ -148,15 +148,15 @@ proc staged in seed:word mode:word size?:word ok = size err =
   return ok
 end
 
-record Envelope point:Point
+pub record Envelope point:Point
 
-proc nested_loan in envelope:ref<Envelope> x?:ref<word>@envelope ok = x err =
+pub proc nested_loan in envelope:ref<Envelope> x?:ref<word>@envelope ok = x err =
   match call find_x envelope.point with Missing -> absent | Present x -> present
 present: return ok
 absent: return err
 end
 
-proc rebound_window in input:bytes start:word count:word output?:word ok = output err =
+pub proc rebound_window in input:bytes start:word count:word output?:word ok = output err =
   locals part:bytes first:word
   bytes.window part input start 4 ?
   bytes.read first part 0 u32le ?
@@ -166,9 +166,9 @@ proc rebound_window in input:bytes start:word count:word output?:word ok = outpu
   return ok
 end
 
-variant Chain = Empty | Branch children:slots<Chain> | Leaf payload:owner
+pub variant Chain = Empty | Branch children:slots<Chain> | Leaf payload:owner
 
-proc release_chain in depth:word out?:word ok = out err =
+pub proc release_chain in depth:word out?:word ok = out err =
   locals tree:Chain children:slots<Chain> payload:owner n:word
   owner.from payload depth ?
   inject tree Leaf payload
@@ -192,7 +192,7 @@ refused:
   return err
 end
 
-proc read_held_field in n:word out?:word ok = out err =
+pub proc read_held_field in n:word out?:word ok = out err =
   locals p:Point point:ref<Point> x:word y:word field:ref<word>
   set x n
   set y 0
@@ -208,7 +208,7 @@ absent:
   return err
 end
 
-private proc classify<T> in marker:bytes reply?:Reply<T> value:T byte?:word ok = reply byte err =
+proc classify<T> in marker:bytes reply?:Reply<T> value:T byte?:word ok = reply byte err =
   locals copy:T
   bytes.load byte marker 0 ?
   dup copy value
@@ -217,7 +217,7 @@ first: return reply Kept copy
 other: return reply Refused copy
 end
 
-proc classified in offset:word result?:word ok = result err =
+pub proc classified in offset:word result?:word ok = result err =
   match call classify "A["[offset,1] offset _ with Empty -> absent | Kept result -> yes | Refused result -> no
 absent: return err
 yes: return ok
@@ -226,14 +226,14 @@ no:
   return ok
 end
 
-private proc copy_if<T> in value:T enabled:word mark:word copied?:T marker?:word ok = copied marker err =
+proc copy_if<T> in value:T enabled:word mark:word copied?:T marker?:word ok = copied marker err =
   eq enabled 1 ?
   dup copied value
   set marker mark
   return ok
 end
 
-proc projected_discard in value:word enabled:word result?:word ok = result err =
+pub proc projected_discard in value:word enabled:word result?:word ok = result err =
   locals field:word off:Offset
   set field value
   pack off field
@@ -245,65 +245,65 @@ accepted:
   return ok
 end
 
-type Columns = bytes[]
+pub type Columns = bytes[]
 
-private fn read_first(parts:bytes[]) -> :word
-  return parts[0].u32le[0]
+fn read_first(parts:bytes[]):word
+  return parts[0].u32le[@0]
 
-fn assembled(src:u8[], other:bytes, row:word) -> :word
-  let parts:Columns = [other src[..4]]
+pub fn assembled(src:u8[], other:bytes, row:word):word
+  parts:Columns := [other src[..4]]
   return read_first(parts[row..])?
 
-private fn first_two(src:u8[]) -> :bytes = src[..2]
+fn first_two(src:u8[]):bytes => src[..2]
 
-private fn suffix(src:&u8[4], n:word) -> :bytes = src[1,n]
+fn suffix(src:&u8[4], n:word):bytes => src[1,n]
 
-private fn choose(src:&u8[4], other:u8[], n:word) -> :bytes@src|other
-  let part:bytes = if n == 4 then first_two(other)? else suffix(src,n)?
+fn choose(src:&u8[4], other:u8[], n:word):bytes@src|other
+  part:bytes := if n == 4 then first_two(other)? else suffix(src,n)?
   return part[..]
 
-fn prefixes(n:word, i:word) -> result:word
-  let src:u8[4] = .(2,3,5,7)
-  let backup:u8[2] = .(11,13)
-  let input:u8[] = backup[..]
+pub fn prefixes(n:word, i:word) -> result:word
+  src:u8[4] := .(2,3,5,7)
+  backup:u8[2] := .(11,13)
+  input:u8[] := backup[..]
   parts := [first_two(input)? choose(&src,input,n)?]
   part := parts[i]
-  if part.len == 0 then return 42
+  if part.len == 0 return 42
   return part[part.len - 1]
 
-private fn overlay(edit src:array<u8[2],2>, fallback:bytes, at row n:word) -> :word
+fn overlay(edit src:array<u8[2],2>, fallback:bytes, at row n:word):word
   grid := &src
-  let first:bytes = if at == 0 then fallback else grid[0][..]
-  let rows:bytes[] = [first[..n], if at == 1 then fallback[..n] else grid[1][..n]]
+  first:bytes := if at == 0 then fallback else grid[0][..]
+  rows:bytes[] := [first[..n], if at == 1 then fallback[..n] else grid[1][..n]]
   value := rows[row][n - 1]
   src[0][0] = 9
   return value
 
-fn read_grid(at row n:word) -> :word
-  using codes:array<u8[2],2> = .(.(2,3), .(5,7))
+pub fn read_grid(at row n:word):word
+  using codes:array<u8[2],2> := .(.(2,3), .(5,7))
   return overlay(edit codes, "X", at, row, n)?
 
-struct LocalRow items:u16[1]
-struct Sample row:LocalRow
+pub record LocalRow repr C items:u16[1] derive copy forget
+pub record Sample repr C row:LocalRow derive copy forget
 
-private fn pick_row(src:&Sample, bank:u16[], n:word) -> :word
+fn pick_row(src:&Sample, bank:u16[], n:word):word
   part := if n > 1 then bank else if n == 1 then src.row.items[..] else bank[..0]
-  part[n - 1]
+  return part[n - 1]
 
-fn read_row(n:word) -> :word
+pub fn read_row(n:word):word
   src := Sample(LocalRow(.(7)))
-  using bank:u16[2] = .(1,2)
+  using bank:u16[2] := .(1,2)
   return pick_row(&src, bank[..], n)?
 
-mobile record Bin entries:slots<word>
+pub mobile record Bin entries:slots<word>
 
-private fn read_bin(b:&Bin, i:word) -> :word
+fn read_bin(b:&Bin, i:word):word
   if try slots.has b.entries i return b.entries[i]
   return b.entries.len
 
-fn query_bin(i:word) -> :word
-  using b:Bin = ..0
+pub fn query_bin(i:word):word
+  using b:Bin := ..0
   slots.reserve b.entries 3 ?
-  let value:word = 17
+  value:word := 17
   slots.put b.entries 1 value ?
   return read_bin(&b, i)?
