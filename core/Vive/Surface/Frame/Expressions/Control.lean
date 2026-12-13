@@ -312,7 +312,7 @@ partial def structured? (block : Compile Unit) (itemBody : List PlaceBinding →
         if (← get).observed.isSome then
           modify fun st => {st with observed := st.observed.map fun o =>
             {o with counts := o.counts.push ⟨index,row,end_,i,head,none,advance,stop,
-              some (.index value), some (offsets,table.text)⟩}}
+              some (.index value), some (offsets,table.text),false⟩}}
         mark s head; emit s ["lt",i,end_,"else",stop]
         emit s ["set",value,i]; emit s ["call",table.text,value,"?"]
         loopBody stop advance (itemBody [])
@@ -322,7 +322,7 @@ partial def structured? (block : Compile Unit) (itemBody : List PlaceBinding →
     let lower ← expressionValue source
     let upper ← freshWord
     let bound := match inputs.extent with
-      | .interval stop => some stop
+      | .interval stop _ => some stop
       | _ => walk.map (·.limit)
     let (first,view) ← if let some bound := bound then Observe.group do
       let first ← holdBefore source lower bound
@@ -336,6 +336,7 @@ partial def structured? (block : Compile Unit) (itemBody : List PlaceBinding →
     if let some w := walk then
       for length in w.equalLengths do
         emit length.site ["eq",upper,← expressionValue length,"?"]
+    let inclusive := inputs.extent.inclusive
     withScope do
       let visible ← if hidden then freshWord else declare index "word"
       let i ← if hidden then pure visible else freshWord
@@ -349,15 +350,17 @@ partial def structured? (block : Compile Unit) (itemBody : List PlaceBinding →
           | some ("bytes",src) => .byte visible src
           | some (_,src) => .word visible src
         modify fun st => {st with observed := st.observed.map fun o =>
-          {o with counts := o.counts.push ⟨index,first,upper,i,test,some body,advance,stop,if hidden then none else some item,none⟩}}
+          {o with counts := o.counts.push ⟨index,first,upper,i,test,some body,advance,stop,if hidden then none else some item,none,inclusive⟩}}
       emit s ["set",i,first]
-      mark s test; emit s ["lt",i,upper,"->",body,stop]
+      mark s test; emit s [if inclusive then "le" else "lt",i,upper,"->",body,stop]
       mark s body
       if let some (kind,src) := view then emit s [kind ++ ".load",visible,src,i,"?"]
       else if !hidden then emit s ["set",visible,i]
       if let some w := walk then w.bindItem visible i
       loopBody stop advance (itemBody fields)
-      mark s advance; emit s ["add",i,i,"1"]; jump s test
+      mark s advance
+      if inclusive then emit s ["lt",i,upper,"else",stop]
+      emit s ["add",i,i,"1"]; jump s test
       mark s stop
   | "break" | "continue" =>
     discard take

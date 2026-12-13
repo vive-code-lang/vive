@@ -6,6 +6,28 @@ from caller import BYTE, Caller, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Traversal(Caller):
+    def test_inclusive_range(self):
+        fn = self.export("""pub fn caller(first last:word, src:bytes) -> count:word sum:word first_two:word
+  visits := 0
+  total := 0
+  for i in first..=last
+    visits += 1
+    total +%= i
+    if i == 0 break
+    i = 0
+    continue
+  pair := 0
+  for x in src over ..=1
+    pair += x
+  return visits, total, pair
+""", [WORD, WORD, BYTE, c.c_size_t])
+        self.check_framed("sourceTraversal")
+        data = (c.c_uint8 * 3)(3, 5, 9)
+        top = (1 << 64) - 1
+        assert observe(fn, 5, 4, data, 3) == (0, 0, 8)
+        assert observe(fn, 4, 4, data, 3) == (1, 4, 8)
+        assert observe(fn, top - 1, top, data, 3) == (2, top - 2, 8)
+
     def test_prefix_count(self):
         source = """places: word
 arithmetic wrapping

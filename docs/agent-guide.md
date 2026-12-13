@@ -334,7 +334,7 @@ fn ticks(k) =>
 - `dst[i] |= active => mask` updates and **continues**. False skips index and value. Indent alternatives under `dst[i] =` or `dst[i] |=`. First match wins. End with `_ =>` to initialize on every path.
 - `Tag => invoke f(..)?` **continues** on success. `Tag => f(..)?` **returns**, even for void calls. Indent statements below `Tag =>` to continue. `ticks(0)` gives 1, `ticks(1)` gives 0. Unmatched arms fall through. Use `|` for alternatives and `_ => fail` to refuse. Quoted arms match whole byte strings including zeroes.
 - `x in a..b` excludes `b`, `x in a..=b` includes it, `x in [2 5 9]` tests a set. `x in "ABC"` tests a **single byte** against the three alternatives. `guard a, b` checks predicates in order.
-- `for i in ..n` starts at 0. `repeat n` omits the index. `repeat` with an indented body and `until done` runs at least once. Backwards, decrement from n under `while i > 0` before indexing.
+- `for i in ..n` starts at 0. Use `..=n` to include n, even `word.max`. `repeat n` omits the index. `repeat` with `until done` runs at least once. Backwards, decrement from n under `while i > 0` before indexing.
 - After `while 1` with all successes inside, end with `fail`. Implicit success would require live results.
 
 ## 5. Represent data and lend it to a caller
@@ -665,7 +665,7 @@ fn shifted(dx:i16): word
 - Pass arrays or vectors to `Row[]` or slice `items[first,count]` over live elements. Vector length is read before the next argument.
 - **Name the slice** `xs:Row[] := items[..]`. `for x in xs` copies, `for i, x in xs` adds the absolute index, `for x in &xs` borrows. Open `row(x y)` selectively.
 - `for i, place row in rows` accesses native fields without copying. `for place ..row in rows` opens all direct fields. `in &rows` fails for native views.
-- `for set x in xs` updates a local, unchanged on empty input. `over start..stop` sets a half-open range once. Every reached access must fit.
+- `for set x in xs` updates a local, unchanged on empty input. `over a..b` or `over a..=b` sets the range once. Every reached access must fit.
 - `where predicate` filters visits. Without `over`, unequal lengths refuse before any visit. With `over`, a short input can refuse after edits.
 
 `blend.vive`

@@ -30,6 +30,7 @@ inductive Action : Cursor → Mark → Cursor → Prop where
   | received (before : i < n) (correct : Input.at src i = some w) : Action (.binding i n) (.received i src w) (.inside i n)
   | advance (before : i < n) : Action (.inside i n) (.advance (i+1)) (.test (i+1) n)
   | exhausted (done : n ≤ i) : Action (.test i n) .exhausted .outside
+  | last (done : i+1 = n) : Action (.inside i n) .exhausted .outside
 
 inductive Chain : Cursor → List Mark → Cursor → Prop where
   | nil : Chain s [] s
@@ -146,11 +147,8 @@ theorem Chain.exactly (h : Chain s (pre ++ .begin lo hi :: xs ++ .exhausted :: p
   obtain ⟨order,length,next⟩ := segment (moment := moment) (lo := lo) (hi := hi) part (by cases moment <;> rfl) within
   cases rest with
   | cons exit_ tail =>
-    cases exit_ with
-    | exhausted done =>
-      simp only [Cursor.next,Option.some.injEq,Prod.mk.injEq] at next
-      rw [show (positions moment xs).length = hi-lo by omega] at order
-      exact order
+    cases exit_ <;> simp only [Cursor.next,Option.some.injEq,Prod.mk.injEq] at next <;>
+      rwa [show (positions moment xs).length = hi-lo by omega] at order
 
 /-- The index trace of a normally exhausted serial source range is the
     serial case of the scoped traversal API at any chunk width. -/
