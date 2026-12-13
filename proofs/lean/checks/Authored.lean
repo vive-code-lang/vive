@@ -74,6 +74,8 @@ run_cmd
   let deque ← IO.ofExcept (discover (← Vive.Source.load "../../core/std/owned_deque.vive"))
   discard <| IO.ofExcept (DequeTransfer.certify deque .owner)
   for (name,ty) in [("deque_clear",Vive.Core.Ty.owner),
+                    ("deque_front",.owner),("deque_back",.owner),("deque_run_get",.owner),
+                    ("deque_range",.owner),("deque_iter_next",.owner),("deque_iter_next_back",.owner),
                     ("deque_resize_copy",.word),("deque_resize_copy",pair)] do
     let req ← IO.ofExcept (deque.query name [ty])
     let some model := chooseRule deque.rules req | throwError "missing model for {name}"

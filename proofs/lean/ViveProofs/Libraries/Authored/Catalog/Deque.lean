@@ -64,22 +64,22 @@ def read (q : Read.Query) (result : String) (layout : Layout) :=
   project (model "Read.Query.spec" result (if q=.get then bad else always) (if q=.release then dispose else readOnly))
     layout q.spec (fun p => Read.cases_ p q)
 def endpoint (s : Side) : Rule :=
-  ⟨model "Endpoint.observed" ("Returns a loan of the "++s.name++" word") exhausted readOnly,
+  ⟨model "Endpoint.observed" ("Returns a loan of the "++s.name++" resident") exhausted readOnly (input:=residents),
     _,.counted,Endpoint.observed s,fun p => (Endpoint.paths p s).certify?⟩
 def isEmpty : Rule :=
-  ⟨model "Endpoint.isEmpty" "Returns 1 iff the ring is empty" always readOnly,
+  ⟨model "Endpoint.isEmpty" "Returns 1 iff the ring is empty" always readOnly (input:=residents),
     _,.counted,Endpoint.isEmpty,fun p => (Endpoint.emptyPaths p).certify?⟩
 def runs : Rule :=
-  ⟨model "Runs.spec" "Returns two disjoint contiguous runs whose concatenation is the logical sequence" always readOnly,
-    _,.counted,Runs.spec,fun p => (Runs.Open.paths p).certify?⟩
-private def piece := "A contiguous window of a valid word ring"
+  ⟨model "Runs.spec" "Returns two disjoint contiguous runs whose concatenation is the logical sequence" always readOnly (input:=residents),
+    _,.counted,Runs.spec (α:=Reference.Value),fun p => (Runs.Open.paths p).certify?⟩
+private def piece := "A contiguous window of a valid ring of arbitrary residents"
 def runLen : Rule :=
   ⟨model "Runs.Input.length" "Returns the length of the run" always readOnly (input:=piece),
-    _,.counted,Runs.Input.length,fun p => (Runs.Read.lengths p).certify?⟩
+    _,.counted,Runs.Input.length (α:=Reference.Value),fun p => (Runs.Read.lengths p).certify?⟩
 def runGet : Rule :=
   ⟨model "Runs.Input.get" "Returns a loan of the indexed logical item of the run"
     "Refuses an out-of-range index within the run" readOnly (input:=piece),
-    _,.counted,Runs.Input.get,fun p => (Runs.Read.paths p).certify?⟩
+    _,.counted,Runs.Input.get (α:=Reference.Value),fun p => (Runs.Read.paths p).certify?⟩
 
 def push (q : Insert.Operation) (n : Nat) (where_ : String) :=
   project (model "Insert.Operation.spec" ("Inserts the supplied item "++where_) (alloc++" or an invalid insertion point")
@@ -111,13 +111,13 @@ def clear := project (model "Resize.Operation.spec" "Releases all items in order
 
 def acquire (q : Acquire.Operation) : Rule :=
   ⟨model "Acquire.Operation.spec" (if q=.iter then "Borrows the whole sequence" else "Borrows the requested half-open interval")
-    (if q=.iter then always else "Refuses reversed or out-of-range endpoints") readOnly,
-    _,.counted,q.spec true,fun p proc => Acquire.raw? p proc q⟩
+    (if q=.iter then always else "Refuses reversed or out-of-range endpoints") readOnly (input:=residents),
+    _,.counted,q.spec (α:=Reference.Value) true,fun p proc => Acquire.raw? p proc q Reference.Value⟩
 def iter (q : Iter.Operation) (success : String) :=
   project (model "Iter.Operation.spec" success (if q=.len then always else exhausted)
     "Retains the underlying ring and memory, returning the precise remaining window"
-    (input:="A valid word ring and its anchored window"))
-    (if q=.len then scalar 2 true else borrow 2) q.spec (fun p => Iter.cases_ p q)
+    (input:="A valid ring of arbitrary residents and its anchored window"))
+    (if q=.len then scalar 2 true else borrow 2) (q.spec (α:=Reference.Value)) (fun p => Iter.cases_ p q)
 def into (q : Into.Operation) (result frame : String) (layout : Layout) :=
   project (model "Into.Operation.spec" result always frame "live items"
     (if q=.construct then residents else "An iterator owning a valid ring of arbitrary residents"))
@@ -152,12 +152,8 @@ def base : String → Option Rule
   | "deque_len" => some (read .len "Returns the length" (scalar 1 true))
   | "deque_capacity" => some (read .capacity "Returns the capacity" (scalar 1 true))
   | "deque_get" => some (read .get "Returns a shared reference to the indexed word" (borrow 2))
-  | "deque_front" => some (endpoint .front)
-  | "deque_back" => some (endpoint .back)
   | "deque_is_empty" => some isEmpty
   | "deque_runs" => some runs
-  | "deque_run_len" => some runLen
-  | "deque_run_get" => some runGet
   | "deque_drop" => some (read .release "Disposes the ring" (scalar 1))
   | "deque_swap" => some (swap .swap "Exchanges the two indexed items")
   | "deque_swap_remove_front" => some (swap (.remove .front) "Exchanges the indexed item with the front, then removes and returns it")
@@ -165,11 +161,6 @@ def base : String → Option Rule
   | "deque_rotate_left" => some (rotate .left "left")
   | "deque_rotate_right" => some (rotate .right "right")
   | "deque_make_contiguous" => some contiguous
-  | "deque_iter" => some (acquire .iter)
-  | "deque_range" => some (acquire .range)
-  | "deque_iter_len" => some (iter .len "Returns the window length")
-  | "deque_iter_next" => some (iter .next "Borrows the first remaining word and advances the front")
-  | "deque_iter_next_back" => some (iter .back "Borrows the last remaining word and retreats the back")
   | "deque_drain" => some drain
   | "deque_drain_len" => some drainLen
   | "deque_drain_next" => some (drainNext .front)
@@ -180,6 +171,15 @@ def base : String → Option Rule
   | _ => none
 
 def get : Registry
+  | "deque_front",[_] => some (endpoint .front)
+  | "deque_back",[_] => some (endpoint .back)
+  | "deque_run_len",[_] => some runLen
+  | "deque_run_get",[_] => some runGet
+  | "deque_iter",[_] => some (acquire .iter)
+  | "deque_range",[_] => some (acquire .range)
+  | "deque_iter_len",[_] => some (iter .len "Returns the window length")
+  | "deque_iter_next",[_] => some (iter .next "Borrows the first remaining resident and advances the front")
+  | "deque_iter_next_back",[_] => some (iter .back "Borrows the last remaining resident and retreats the back")
   | "deque_append",[_] => some append
   | "deque_split_off",[_] => some splitOff
   | "deque_truncate",[_] => some (resize .cut "Keeps at most the requested prefix")

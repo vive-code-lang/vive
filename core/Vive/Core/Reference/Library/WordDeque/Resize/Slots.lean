@@ -107,7 +107,7 @@ theorem render (k : Kind) (s : Phase) (x : Input α k s) (t : State) (p : Number
       view k (request k s x) ((values k s x).object t) (e.scalar t.head) (e.scalar t.cap) (e.number p) (e.scalar n) slots (e.memory m) := by
   unfold view
   have same : ((env k s x).withSaved slots).value (seed α) = (env k s x).value (seed α) := by
-    unfold seed Resident.symbol; split <;> rfl
+    unfold seed Resident.symbol Resident.payload; split <;> rfl
   rw [←seed_value x,←same]
   cases k <;> cases p <;> rfl
 

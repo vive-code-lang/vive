@@ -4,6 +4,7 @@ import Vive.Core.Reference.Library.WordDeque.Acquire.Model
 /-! The producer and its scoped observer share the range preflight.
     A valid range receives the wrapped start and exact remaining length. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Acquire
 open Adapter
@@ -25,16 +26,16 @@ structure Case where
   ordered : Bool
   inside : Bool
   deriving DecidableEq
-def classify (r : Request) : Case := ⟨decide (r.a.toNat ≤ r.b.toNat),decide (r.b.toNat ≤ r.deq.len)⟩
-abbrev Input := Sample classify
+def classify (r : Request α) : Case := ⟨decide (r.a.toNat ≤ r.b.toNat),decide (r.b.toNat ≤ r.deq.len)⟩
+abbrev Input (α : Type) [Resident α] := Sample (classify (α:=α))
 def Case.ok (s : Case) (q : Operation) := q == .iter || (s.ordered && s.inside)
 
-theorem eligible (x : Input s) (q : Operation) : q.valid x.val ↔ s.ok q := by
+theorem eligible (x : Input α s) (q : Operation) : q.valid x.val ↔ s.ok q := by
   have a : decide (x.val.a.toNat ≤ x.val.b.toNat) = s.ordered := congrArg Case.ordered x.property
   have b : decide (x.val.b.toNat ≤ x.val.deq.len) = s.inside := congrArg Case.inside x.property
   cases q <;> simp [Operation.valid,Operation.window,Window.whole,Case.ok,←a,←b]
 
-def values (x : Input s) : Env Mark Unit where
+def values (x : Input α s) : Env Mark Unit where
   scalar
     | .head => x.val.deq.head.toUInt64 | .cap => x.val.deq.cap.toUInt64 | .len => x.val.deq.len.toUInt64
     | .first => x.val.a | .stop => x.val.b
@@ -44,9 +45,9 @@ def values (x : Input s) : Env Mark Unit where
   object _ := x.val.deq.image.storage
   policy := x.val.policy
   memory _ := x.val.mem
-abbrev env (x : Input s) := (values x).structured
+abbrev env (x : Input α s) := (values x).structured
 
-theorem role (x : Input s) (q : Operation) : (env x).object (token q) = (q.window x.val).token x.val.deq := by
+theorem role (x : Input α s) (q : Operation) : (env x).object (token q) = (q.window x.val).token x.val.deq := by
   cases q
   · unfold Window.token Operation.window Window.whole
     rw [x.val.valid.pos_zero]; rfl
@@ -64,7 +65,7 @@ def pattern (q : Operation) (raw : Bool) (s : Case) : Pattern Mark (Payload Mark
     else q.arity.frame view (reg .first) (reg .stop) (lit (if s.ok q then 0 else 1))
       (if s.ok q then reg (count q) else lit 0)
 
-theorem meaning (q : Operation) (raw : Bool) (s : Case) (x : Input s) :
+theorem meaning (q : Operation) (raw : Bool) (s : Case) (x : Input α s) :
     (pattern q raw s).eval (env x) = q.spec raw x.val := by
   simp only [Operation.spec,Operation.seen,Operation.out,Operation.result,Operation.role,eligible x q,pattern]
   cases h : s.ok q

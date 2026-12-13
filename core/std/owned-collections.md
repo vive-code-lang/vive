@@ -28,7 +28,7 @@ Follow the `else` labels in `queue_edit` for the refusal paths. If the push fail
 
 ## Use a deque
 
-For construction, length, capacity, reserve, push, pop, get, open, close, insert and remove, import [`deque_storage.vive`](deque_storage.vive). [`owned_deque.vive`](owned_deque.vive) exports those same operations and adds iteration, search and bulk edits. Both files use the same `Deque<T>` and entry tickets.
+For construction, length, capacity, reserve, push, pop, get, open, close, insert, remove and truncate, import [`deque_storage.vive`](deque_storage.vive). [`owned_deque.vive`](owned_deque.vive) exports those same operations and adds iteration, search and bulk edits. Both files use the same `Deque<T>` and entry tickets.
 
 A `Deque<T>` is mobile when `T` is mobile. It can move between workers
 or live in a [host owner](../design/packages.md#own-a-private-record-in-the-caller)
@@ -47,6 +47,14 @@ without exposing its ring. End all element loans before moving it.
 | Inspect the physical layout | `deque_runs`, `deque_run_get`, `deque_make_contiguous` | The two shared runs compose the logical sequence. Index each run from zero. Making the deque contiguous puts all residents in the first run and preserves capacity. [Conversion](../bench/deque-contiguous/README.md) |
 | Test membership | `deque_contains` | The [structural key example](tests/collections/deque_keys.vive) borrows a resident as the query. Both views survive the search. The result is 1 for a match and 0 otherwise. |
 | Search a sorted ring | `deque_lower_bound`, `deque_upper_bound`, `deque_binary_search` | Import the bounds from [`std.owned_deque`](owned_deque.vive) and binary search from [`std.deque_search`](deque_search.vive). Bounds are logical partition indices. Binary search reports the first equal index and a found flag, or the insertion index on a miss. [Search and comparator examples](../bench/deque-search/README.md) |
+
+The [range model](../Vive/Core/Reference/Library/WordDeque/Acquire/Model.lean)
+accepts exactly `start <= stop <= len`. A successful
+[iterator step](../Vive/Core/Reference/Library/WordDeque/Iter/Model.lean)
+lends the selected resident and removes it from the remaining window.
+Both ends refuse once that window is empty. The deque and Reference memory
+stay unchanged. The [run model](../Vive/Core/Reference/Library/WordDeque/Runs/Model.lean)
+proves that the two physical windows, read in order, cover the same items.
 
 ### Grow, split or empty a deque
 

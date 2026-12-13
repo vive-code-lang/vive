@@ -15,17 +15,27 @@ open Adapter
 variable {W V : Type}
 def number (x : α) := match scalar? (α:=α) with
   | none => 0 | some f => (f x).val
-def symbol (α : Type) [Resident α] (i : W) (v : V) : Symbol W (Payload W V) :=
-  if (scalar? (α:=α)).isSome then .word (.ref i) else .object (.atom v)
-theorem rendered (e : Env W V) (x : α) (n : e.scalar i = number x) (h : e.object v = value x) :
-    e.structured.value (symbol α i v) = some (value x) := by
-  unfold symbol; unfold number at n
+def payload (α : Type) [Resident α] (i : W) (v : V) : Payload W V :=
+  if (scalar? (α:=α)).isSome then .word (.ref i) else .atom v
+def symbol (α : Type) [Resident α] (i : W) (v : V) := (payload α i v).symbol
+def loan (α : Type) [Resident α] (i : W) (v : V) : Symbol W (Payload W V) :=
+  .object (.ref (payload α i v))
+
+theorem denotes (e : Env W V) (x : α) (n : e.scalar i = number x) (h : e.object v = value x) :
+    (payload α i v).value e = value x := by
+  unfold payload; unfold number at n
   cases p : scalar? (α:=α)
-  · exact congrArg some h
+  · exact h
   · rename_i f
     rw [p] at n
-    change some (.word (e.scalar i)) = some (value x)
-    rw [n]; exact congrArg some (f x).property
+    change .word (e.scalar i) = value x
+    rw [n]; exact (f x).property
+theorem rendered (e : Env W V) (x : α) (n : e.scalar i = number x) (h : e.object v = value x) :
+    e.structured.value (symbol α i v) = some (value x) := by
+  rw [symbol,Payload.render,denotes e x n h]
+theorem loaned (e : Env W V) (x : α) (n : e.scalar i = number x) (h : e.object v = value x) :
+    e.structured.value (loan α i v) = some (.reference (value x)) :=
+  congrArg (some ∘ Value.reference) (denotes e x n h)
 end Resident
 
 export Adapter (Arity)

@@ -11,21 +11,21 @@ namespace Vive.Core.Reference.Library.WordDeque
 namespace Endpoint
 open Adapter
 
-def observed (s : Side) (r : Request) : Call :=
+def observed (s : Side) (r : Request Value) : Call :=
   let result := r.deq.observed s
-  ⟨#[some r.deq.view,none],r.mem,r.policy,0,result.isSome,#[some r.deq.view,result.map (Value.reference ∘ Value.word)],r.mem⟩
+  ⟨#[some r.deq.view,none],r.mem,r.policy,0,result.isSome,#[some r.deq.view,result.map Value.reference],r.mem⟩
 
-private def live (r : Request) := decide (r.deq.len ≠ 0)
+private def live (r : Request Value) := decide (r.deq.len ≠ 0)
 private abbrev Input := Sample live
-private def parameter (s : Side) (r : Request) := {r with a := (r.deq.endIndex s).toUInt64}
+private def parameter (s : Side) (r : Request Value) := {r with a := (r.deq.endIndex s).toUInt64}
 
-private theorem fits (s : Side) (r : Request) : (parameter s r).a.toNat = r.deq.endIndex s := by
+private theorem fits (s : Side) (r : Request Value) : (parameter s r).a.toNat = r.deq.endIndex s := by
   apply UInt64.toNat_ofNat_of_lt'
   change r.deq.endIndex s < 2^64
   have h := r.valid.length
   cases s <;> simp [Ring.endIndex,Ring.last] <;> omega
 
-private def input (s : Side) (x : Input b) : Read.Input b :=
+private def input (s : Side) (x : Input b) : Read.Input Value b :=
   ⟨parameter s x.val,by
     unfold Read.hit
     rw [fits]
@@ -68,9 +68,9 @@ private def reader [DecidableEq Instr] (p : Checked) (s : Side) (b : Bool) : Rea
           exact word_sub (Nat.pos_of_ne_zero (of_decide_eq_true (x.property.trans ok)))⟩ else none
       | op,a,c => main.calculate op a c }
 
-private def pattern (b : Bool) : Pattern Read.Mark (Payload Read.Mark Unit) :=
-  ⟨#[Read.ref,.vacant],b,#[Read.ref,if b then Read.loan else .vacant],0⟩
-def paths [DecidableEq Instr] (p : Checked) (s : Side) : Cases (observed s) Bool Read.Mark (Payload Read.Mark Unit) p where
+private def pattern (b : Bool) : Pattern Read.Mark (Payload Read.Mark Bool) :=
+  ⟨#[Read.ref,.vacant],b,#[Read.ref,if b then Read.loan Value else .vacant],0⟩
+def paths [DecidableEq Instr] (p : Checked) (s : Side) : Cases (observed s) Bool Read.Mark (Payload Read.Mark Bool) p where
   all := [false,true]
   covers := by intro b; cases b <;> decide
   classify := live
@@ -85,10 +85,10 @@ def paths [DecidableEq Instr] (p : Checked) (s : Side) : Cases (observed s) Bool
       rw [Ring.live_observation nz,←fits]; rfl
   reader := reader p s
 
-def isEmpty (r : Request) : Call :=
+def isEmpty (r : Request Value) : Call :=
   ⟨#[some r.deq.view,none],r.mem,r.policy,0,true,#[some r.deq.view,word (if live r then 0 else 1)],r.mem⟩
 
-def emptyPaths [DecidableEq Instr] (p : Checked) : Cases isEmpty Bool Read.Mark (Payload Read.Mark Unit) p where
+def emptyPaths [DecidableEq Instr] (p : Checked) : Cases isEmpty Bool Read.Mark (Payload Read.Mark Bool) p where
   all := [false,true]
   covers := by intro b; cases b <;> decide
   classify := live
