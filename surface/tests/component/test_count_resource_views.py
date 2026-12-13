@@ -1,99 +1,64 @@
-"""Count resource views keep the existing custody, profile and typing gates."""
+"""Compare borrowed vector searches with the original custody and result tapes."""
 import json
+import os
 from pathlib import Path
-import shutil
+import subprocess
+from tempfile import TemporaryDirectory
 import unittest
 
-from surface.tests.native import Diagnostic, export, load
-from surface.tests.fixtures.core import ProviderTestCase
+from surface.tools.json_wire import encode
+from surface.tools.native_frontend import Diagnostic, request
+
 
 ROOT = Path(__file__).resolve().parents[3]
-PACKET = ROOT/'surface/tests/iteration/readonly-count-helpers'
-CORE = ROOT/'core/std/vector_transfer.vive'
+PACKET = ROOT / "surface/tests/iteration/readonly-count-helpers"
+SOURCE = (PACKET / "current.vive").read_text()
+TAPE = json.loads((PACKET / "CASES.json").read_text())
 
 
-def depth_source(depth, counted):
-    functions = ['chain0(view vec:v.Vector)->v.Count {return 0;}']
-    for index in range(1, depth+1):
-        functions.append(f'chain{index}(view vec:v.Vector)->v.Count {{return chain{index-1}(vec);}}')
-    body = ('for index in 0..limit { observed:=chain'+str(depth)+'(vec); }' if counted else
-            'index:v.Count:=0; while index<limit { observed:=chain'+str(depth)+'(vec); index=index+1; }')
-    return 'module depth_probe; import std.vector as v;\n'+'\n'.join(functions)+(
-        '\npub probe(view vec:v.Vector,limit:v.Count)->v.Count {'+body+' return 0;}\n')
+def while_client():
+    return SOURCE.replace("  for i in ..limit", "  i := 0\n  while i < limit").replace(
+        "  return Search.Missing()", "    i += 1\n  return Search.Missing()")
 
 
-class CountResourceViews(ProviderTestCase):
-    provider_path = CORE
+class CountResourceViews(unittest.TestCase):
+    def test_prefix_reads_release_the_borrow_before_mutation(self):
+        rows = TAPE["cases"]
+        inputs = "".join(" ".join(map(str, [*r["inputs"], r["deny_allocation"]])) + "\n" for r in rows)
+        for name, source in (("count", SOURCE), ("while", while_client())):
+            with self.subTest(loop=name), TemporaryDirectory() as directory:
+                out = Path(directory)
+                file = out / "search.vive"
+                file.write_text(source)
+                for row in rows:
+                    with self.subTest(case=row["id"]):
+                        result = request("run", path=str(file), entry="run", inputs=encode(row["inputs"]))
+                        tag, *payload = row["expected"]["words"]
+                        expected = {"tag": ["Hit", "Absent", "ReadFailed"][tag],
+                                    "payload": payload if tag == 0 else payload[:2]}
+                        self.assertEqual(result["observation"], {"status": "ok", "result": expected})
+                with (out / "unit.c").open("w") as unit:
+                    subprocess.run([ROOT / "core/.lake/build/bin/nativeC", "export", file,
+                                    "observe", TAPE["native_symbol"]], stdout=unit, check=True,
+                                   env=dict(os.environ, VIVE_LIBRARY_ROOT=str(ROOT)))
+                caller = out / "caller"
+                subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2", "-I", out, "-I", ROOT / "core/runtime",
+                                ROOT / TAPE["observer"], "-o", caller], check=True)
+                stdout = subprocess.check_output([caller], input=inputs, text=True)
+                self.assertEqual([json.loads(line) for line in stdout.splitlines()],
+                                 [row["expected"] for row in rows])
 
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        (cls.directory/'std').mkdir()
-        shutil.copy2(ROOT/'surface/std/vector.vive', cls.directory/'std/vector.vive')
-        cls.fences = json.loads((PACKET/'FOCUS-FENCES.json').read_text())['rows']
+    def test_loan_cannot_be_used_to_mutate_or_move_the_owner(self):
+        for call, why in (("vector_push(edit vec, 1)?", "ref<buffer"), ("drop vec", "borrowed")):
+            source = SOURCE.replace("    match try vector_read_word", "    " + call + "\n    match try vector_read_word")
+            with self.subTest(call=call), self.assertRaisesRegex(Diagnostic, why):
+                request("inspect", path=str(PACKET / "current.vive"), source=source)
 
-    def checked(self, source):
-        return load(self.directory/'probe.vive', self.library, source=source)
-
-    def test_while_count_APIs_zero_refusal_entries_and_both_Core_modes(self):
-        control = self.checked((PACKET/'focus-prefix-while.vive').read_text())
-        candidate = self.checked((PACKET/'focus-prefix-count.vive').read_text())
-        self.assertEqual(candidate.api(), control.api())
-        fn = candidate.api('prefix')['functions']['prefix']
-        self.assertEqual(fn['parameters'], [['vec', 'std.vector.Vector'],
-                                          ['key', 'std.vector.Value'], ['limit', 'std.vector.Count']])
-        self.assertEqual(fn['access'], {'vec': 'view'})
-        self.assertEqual(fn['result'], 'std.vector.Search')
-        with self.assertRaises(Diagnostic) as caught:
-            export(candidate, 'prefix')
-        self.assertEqual(caught.exception.code, 'S_ENTRY')
-        # These complete entries choose a zero endpoint or a genuine get Err.
-        # Their independent runtime outcomes belong to the ten-history packet.
-        for actor, checked in [('while', control), ('count', candidate)]:
-            for entry in ('run', 'zero', 'refused'):
-                for mode in ('inline', 'shared'):
-                    core, mapping = export(checked, entry, calls=mode)
-                    self.assertTrue(mapping)
-                    path = self.directory/(actor+'-'+entry+'-'+mode+'.vive')
-                    path.write_text(core)
-                    self.core_admits(path)
-
-    def test_index_nominal_and_immutability_remain_checked(self):
-        for row in self.fences:
-            if row['id'] not in ('immutable-index', 'exact-index-nominal'): continue
-            self.checked(row['control'])
-            with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
-                self.checked(row['candidate'])
-            self.assertEqual(caught.exception.code, row['expected_code'])
-
-    def test_readonly_formals_cannot_be_edited_or_consumed(self):
-        for row in self.fences:
-            if row['id'] in ('immutable-index', 'exact-index-nominal'): continue
-            self.checked(row['control'])
-            with self.subTest(case=row['id']):
-                if row['id'] in {'active-loop-acquisition', 'two-resource-formals'}:
-                    self.checked(row['candidate'])
-                    continue
-                with self.assertRaises(Diagnostic) as caught:
-                    self.checked(row['candidate'])
-                if row['id'] == 'failure-scope':
-                    # Keep discards a distinct finalizer error. The ordinary return
-                    # still has to consume extra. Replace must match the error type.
-                    self.assertEqual((caught.exception.code, caught.exception.token.line), ('S_RESOURCE', 8))
-                    with self.assertRaises(Diagnostic) as caught:
-                        self.checked(row['candidate'].replace("using keep", "using replace"))
-                self.assertEqual(caught.exception.code, row['expected_code'])
-                if 'message_contains' in row:
-                    self.assertIn(row['message_contains'], caught.exception.message)
-
-    def test_deep_counted_view_and_edit_helpers(self):
-        self.checked(depth_source(11, True))
-        base = next(row['control'] for row in self.fences if row['id'] == 'view-to-edit')
-        edit_control = base.replace('probe(view vec:', 'probe(edit vec:').replace(
-            '  index:v.Count := 0;\n  while index<v.Count(1) {',
-            '  for index in 0..v.Count(1) {').replace('    index=index+1;\n', '')
-        self.checked(edit_control)
-
-
-if __name__ == '__main__':
-    unittest.main()
+    def test_nested_reads_keep_the_same_owner(self):
+        lines = ["fn read0(vec:&Vector<word>, i:word):word => vector_read_word(vec, i)?"]
+        for depth in range(1, 12):
+            lines.append(f"fn read{depth}(vec:&Vector<word>, i:word):word => read{depth - 1}(vec, i)?")
+        source = SOURCE.replace("match try vector_read_word", "match try read11") + "\n".join(lines)
+        result = request("run", path=str(PACKET / "current.vive"), source=source,
+                         entry="run", inputs=[7, 11, "18446744073709551615", 11])
+        self.assertEqual(result["observation"]["result"]["tag"], "Hit")

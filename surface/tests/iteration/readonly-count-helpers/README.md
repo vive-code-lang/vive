@@ -2,7 +2,12 @@
 
 The caller lends a vector to a helper that searches a prefix. The helper returns a hit, an absent result or a read failure. If the requested endpoint exceeds the vector length, a hit at an earlier valid index succeeds, while a reached out-of-bounds read fails. The caller can still mutate and drain the vector after the helper returns. [Ten expected histories](CASES.json) · [Iteration rules](../../../spec/SPEC.md#s-iter-004)
 
-From the repository root after `./dev build`, check current admission for the matched `while` and counted programs and their provider. [Compiler tests](../../component/test_count_resource_views.py)
+Run the [typed search](current.vive) after `./dev build`. The test replays
+all ten manual cases through Reference and C for both loop forms. The
+native observer checks result words, allocation sizes, release order
+and remaining live blocks. Two negative clients try to modify or drop
+the borrowed vector. A chain of twelve readers also returns the first
+hit without reading a later out-of-bounds index.
 
 ```sh
 python3 -m unittest surface.tests.component.test_count_resource_views

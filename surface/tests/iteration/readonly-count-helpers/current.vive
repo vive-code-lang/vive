@@ -1,0 +1,62 @@
+import std.owned_vector (Vector, vector_init, vector_push, vector_pop, vector_read_word)
+
+pub domain Mode = 0..=9
+pub domain Seed = 0..=63
+pub domain Code = 0..=1099511627775
+variant Search = Found at:word | Missing | ReadRefused derive copy forget
+pub variant Report = Hit at:word code:Code size:word | Absent code:Code size:word | ReadFailed code:Code size:word | OpenRefused | OperationRefused | Invalid derive copy forget
+
+fn prefix(vec:&Vector<word>, key limit:word):Search
+  for i in ..limit
+    match try vector_read_word(vec, i)
+      err => return Search.ReadRefused()
+      ok(value) =>
+        if value == key
+          return Search.Found(i)
+  return Search.Missing()
+
+pub fn run(mode:Mode, key limit:word, seed:Seed):Report
+  capacity := 3
+  if mode == 0 || mode == 8
+    capacity = 0
+  on fail
+    return Report.OpenRefused()
+  using vec := vector_init<word>(capacity)?
+  on fail
+    return Report.OperationRefused()
+  if capacity != 0
+    first := word(seed)
+    second := 22
+    third := 33
+    if mode == 4
+      first = 22
+      second = word(seed)
+      third = 22
+    vector_push(edit vec, move first)?
+    vector_push(edit vec, move second)?
+    if mode >= 2 && mode <= 5
+      vector_push(edit vec, move third)?
+  size := vec.len
+  selected := prefix(&vec, key, limit)?
+  if vec.len != size
+    return Report.Invalid()
+  if mode == 9
+    vector_push(edit vec, 33)?
+  contents:Code := 1
+  while vec.len != 0
+    value := vector_pop(edit vec)?
+    contents = contents * 257 + Code(value)
+  match selected
+    Found(at) => return Report.Hit(at, contents, size)
+    Missing => return Report.Absent(contents, size)
+    ReadRefused => return Report.ReadFailed(contents, size)
+
+pub fn observe(mode:Mode, key limit:word, seed:Seed) -> tag a b c:word
+  report := run(mode, key, limit, seed)?
+  match report
+    Hit(at, code, size) => return 0, at, word(code), size
+    Absent(code, size) => return 1, word(code), size, 0
+    ReadFailed(code, size) => return 2, word(code), size, 0
+    OpenRefused => return 3, 0, 0, 0
+    OperationRefused => return 4, 0, 0, 0
+    Invalid => return 5, 0, 0, 0
