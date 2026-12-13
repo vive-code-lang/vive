@@ -58,7 +58,7 @@ theorem binding_unexpanded {start : Files} (physical : PhysicalKey start.texts k
 
 theorem binding_preserves {start : Files} {key : String} (direct : native start.texts key)
     (cache : CoreSyntax.File.Original start.preparedFrames[key]?)
-    (fmt : CoreSyntax.File.standalone text) (bind_ : Files.bindFrameImports start focus calls sym ty = .ok out) :
+    (fmt : CoreSyntax.File.direct text) (bind_ : Files.bindFrameImports start focus calls sym ty = .ok out) :
     Textual out key text := by
   have raw : PhysicalKey start.texts key := by
     intro t hit

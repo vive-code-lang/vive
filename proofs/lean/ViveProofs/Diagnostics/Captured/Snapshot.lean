@@ -12,7 +12,7 @@ open Vive.Source (Files Texts FrameSource)
 
 def snapshot (texts : Texts) (deps : Std.HashMap String (List String)) : Files := {texts,dependencies := deps}
 
-def standalone (texts : Texts) := ∀ path text, (path,text) ∈ texts → CoreSyntax.File.standalone text
+def standalone (texts : Texts) := ∀ path text, (path,text) ∈ texts → CoreSyntax.File.direct text
 
 /-- Restoring a physical Core snapshot populates nominal scopes from
     its own texts. The parsed bodies retain those physical rows. -/

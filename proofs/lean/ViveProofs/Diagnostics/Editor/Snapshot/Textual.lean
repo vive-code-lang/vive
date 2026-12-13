@@ -23,7 +23,7 @@ theorem Unique.same (h : Unique docs) (a : (key,left) ∈ docs) (b : (key,right)
 /-- A loaded file in the physical Core profile has its lexical
     source body even when other units use framed declarations. -/
 theorem textual {key : String} (ok : Returned (Vive.Source.loadRoots ps texts choices seed name types) u files v)
-    (member : (key,text) ∈ files.texts) (raw : CoreSyntax.File.standalone text) :
+    (member : (key,text) ∈ files.texts) (raw : CoreSyntax.File.direct text) :
     Textual files key text := by
   obtain ⟨first,_,load,finish⟩ := then_.mp ok
   have bind_ := (lifted.mp finish).1

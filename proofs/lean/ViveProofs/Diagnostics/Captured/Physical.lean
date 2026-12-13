@@ -56,13 +56,13 @@ theorem Command.atLine (c : Command files path text i line)
     renamings applied after parsing. -/
 structure Plain (files : Vive.Source.Files) (path text : String) : Prop where
   unprepared : files.frameImports[path]? = none
-  format : File.standalone text
+  format : File.direct text
 
 private theorem initial (c : Command files path text i line) (input : Plain files path text) :
     ∃ src : Literal path text line, src.source = c.declaration := by
-  have read : Vive.Source.parse text (some path) = .ok c.unit := by
+  have read : Vive.Source.parseCore text (some path) = .ok c.unit := by
     simpa [parseAt,input.unprepared] using c.parsed
-  exact literalAt c.at_ c.location c.explicit_ (File.procedure_site input.format read c.member c.form.block)
+  exact literalAt c.at_ c.location c.explicit_ (File.procedure_read input.format read c.member c.form.block)
 
 theorem Command.literal (c : Command files path text i line) (input : Plain files path text) :
     Nonempty (Literal path text line) := by
@@ -72,7 +72,7 @@ theorem Command.literal (c : Command files path text i line) (input : Plain file
 /-- The snapshot points at the currently captured standalone text.
     Any prepared nominal scope keeps the original physical rows. -/
 structure Textual (files : Vive.Source.Files) (path text : String) : Prop where
-  format : File.standalone text
+  format : File.direct text
   cache : files.frameImports[path]? = none ∨ File.Original files.preparedFrames[path]?
 
 def Textual.all (files : Vive.Source.Files) := ∀ path text, (path,text) ∈ files.texts → Textual files path text

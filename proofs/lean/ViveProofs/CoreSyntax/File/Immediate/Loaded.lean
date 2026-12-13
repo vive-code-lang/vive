@@ -27,7 +27,7 @@ def originalImports (files : Files) (path : String) :=
       (scope (some path) imports files.preparedFrames[path]?).calls.nominals.isEmpty
 
 def originalFile (files : Files) (path text : String) :=
-  standalone text && files.names[path]?.isNone && originalImports files path
+  direct text && files.names[path]?.isNone && originalImports files path
 
 theorem textual (ok : originalFile files path text) : Captured.Textual files path text := by
   simp only [originalFile,Bool.and_eq_true,Option.isNone_iff_eq_none] at ok
@@ -68,8 +68,7 @@ theorem original_reader (fmt : originalFile files path text) (read : files.modul
   unfold originalImports at imports
   unfold Captured.parseAt at parsed
   cases h : files.frameImports[path]? <;> rw [h] at parsed imports
-  · rw [Vive.Source.parse] at parsed
-    exact ⟨{},none,_,physical,Original.none,rfl,parsed,rfl⟩
+  · exact ⟨{},none,_,physical,Original.none,rfl,parsed,rfl⟩
   · obtain ⟨raw,empty⟩ := Bool.and_eq_true_iff.mp imports
     exact ⟨_,_,_,physical,original_cache raw,empty,parsed,rfl⟩
 

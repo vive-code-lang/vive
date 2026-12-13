@@ -48,14 +48,14 @@ def parseCore (source : String) (file : Option String := none) (imports : FrameI
   coreBodies source file imports prepared
 
 /-- Standalone text and captured files use the same declaration and body reader. -/
-def parse (source : String) (file : Option String := none) : Except String Module :=
-  parseCore source file
+def parse (source : String) (file : Option String := none) : Except String Module := do
+  parseCore (← Comments.read (file.getD "<source>") source) file
 
 /-- Preserve logical package origins when relabeling an already admitted module. -/
 def Files.moduleAt (files : Files) (path text : String) (origin : Option (String → String) := none) : Except String Module := do
   let m ← if let some imports := files.frameImports[path]? then
       parseCore text (some path) imports files.preparedFrames[path]?
-    else parse text (some path)
+    else parseCore text (some path)
   let env := (files.frameImports.getD path {}).calls
   let calls := (files.preparedFrames[path]?).elim env fun p => env.withLocals p.scope.calls
   let m ← (files.names[path]?).elim (pure m) (·.link m calls)

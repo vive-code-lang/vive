@@ -37,7 +37,7 @@ theorem marker (belongs : f ∈ w.bodies) (retained : (.fault,pc) ∈ s.code) :
     ∃ src : Specialization.Source h.files g root w.proc.decl pc,
       s.shows f pc (destination debug src.site.line.location) ∧
       ((src.capture.snapshot = h.files ∧ LexicalBytes h.files src.capture.path src.capture.text ∧
-        (CoreSyntax.File.standalone src.capture.text → s.Marker f src)) ∨
+        (CoreSyntax.File.direct src.capture.text → s.Marker f src)) ∨
         (src.capture.snapshot = KeySources.files ∧ Nonempty (Specialization.Dependency g root))) := by
   obtain ⟨src,shown⟩ := s.fault belongs retained
   refine ⟨src,shown,?_⟩
@@ -49,7 +49,7 @@ theorem marker (belongs : f ∈ w.bodies) (retained : (.fault,pc) ∈ s.code) :
 theorem loaded_marker (belongs : f ∈ w.bodies) (retained : (.fault,pc) ∈ s.code)
     (no : ¬Nonempty (Specialization.Dependency g root)) :
     ∃ src : Specialization.Source h.files g root w.proc.decl pc, src.capture.snapshot = h.files ∧
-      LexicalBytes h.files src.capture.path src.capture.text ∧ (CoreSyntax.File.standalone src.capture.text → s.Marker f src) := by
+      LexicalBytes h.files src.capture.path src.capture.text ∧ (CoreSyntax.File.direct src.capture.text → s.Marker f src) := by
   obtain ⟨src,_,where_⟩ := marker s belongs retained
   exact ⟨src,where_.resolve_right (fun dep => no dep.2)⟩
 

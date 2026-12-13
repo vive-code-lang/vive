@@ -29,8 +29,8 @@ theorem from_source (format : File.standalone text) (parse : Vive.Source.parse t
     (done : Vive.Frontend.Layouts.frames [m] = .ok fs) (mem : f ∈ fs) : Original text file f := by
   obtain ⟨mod_,module_,d,member,decl⟩ := (frames_iff.mp done).origin mem
   cases List.mem_singleton.mp module_
-  rw [Vive.Source.parse] at parse
-  exact declared_file format .none parse member decl
+  rw [File.standalone_parse format] at parse
+  exact declared_file (File.standalone_direct format) .none parse member decl
 
 def Located (text : String) (rule : List String → Prop) :=
   ∃ r : Row, (all text)[r.number-1]? = some r ∧ File.Authored text r ∧

@@ -76,11 +76,17 @@ theorem procedure_named (physical : direct text) (cache : Original prepared?)
   obtain ⟨rows,stop,doc,site⟩ := named_region physical cache read member (.inl proc)
   exact ⟨rows,stop,doc,site.procedure proc⟩
 
-theorem procedure_site (format : standalone text) (read : Vive.Source.parse text file = .ok m)
+theorem procedure_read (format : direct text) (read : Vive.Source.parseCore text file = .ok m)
     (member : d ∈ m.declarations.toList) (proc : ProcedureBlock d) :
     ∃ rows stop, Document text rows stop ∧ Site file rows d := by
   obtain ⟨rows,stop,doc,raw,site,eq⟩ := procedure_named format Original.none read member proc
   change raw = d at eq
   exact ⟨rows,stop,doc,eq ▸ site⟩
+
+theorem procedure_site (format : standalone text) (read : Vive.Source.parse text file = .ok m)
+    (member : d ∈ m.declarations.toList) (proc : ProcedureBlock d) :
+    ∃ rows stop, Document text rows stop ∧ Site file rows d := by
+  rw [standalone_parse format] at read
+  exact procedure_read (standalone_direct format) read member proc
 
 end ViveProofs.CoreSyntax.File

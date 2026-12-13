@@ -49,9 +49,9 @@ theorem admit_iff (files : Source.Files) (configure : Core.Program → Core.Resu
 /-- Standalone source passes through the same physical declaration and body reader. -/
 theorem admitSource_iff (text : String) (input : Core.Checked) :
     Compiler.fromSource text = .ok input ↔
-      ∃ parsed decls, Source.parseCore text = .ok parsed ∧
+      ∃ parsed decls, Source.parse text = .ok parsed ∧
         Vive.Frontend.declarations [parsed] = .ok decls ∧ Core.check decls.program = .ok input := by
-  simp [Compiler.fromSource, Source.parse, Compiler.check, except_bind_ok_iff]
+  simp [Compiler.fromSource, Compiler.check, except_bind_ok_iff]
 
 end Admission
 

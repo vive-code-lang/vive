@@ -164,7 +164,7 @@ def readByteFields (r : Reference md) (source : String) :
 /-- Certify the frame declarations in a physical Core file with
     their ordered schema semantics and maintained EBNF productions. -/
 def readFrames (r : Reference md) (source : String) (file : Option String := none) :
-    Result {out : List Vive.FrameSyntax.Frame // ∃ m, File.Physical source file m ∧
+    Result {out : List Vive.FrameSyntax.Frame // ∃ m, File.Rendered source file m ∧
       Schemas.Collection [m] out ∧ FrameRules.Conforms r.rules [m]} := do
   let m ← File.certify source file
   match h : Vive.Frontend.Layouts.frames [m.val] with

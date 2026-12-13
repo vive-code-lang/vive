@@ -57,7 +57,9 @@ theorem parseCore_complete (text : String) : parseCore text file imports = .ok m
 
 /-- Every standalone source uses these same header and body walks. -/
 theorem parse_complete (text : String) :
-    Vive.Source.parse text file = .ok m ↔ Complete text file {} m :=
-  parseCore_complete text
+    Vive.Source.parse text file = .ok m ↔
+      ∃ input, Vive.Source.Comments.read (file.getD "<source>") text = .ok input ∧ Complete input file {} m := by
+  rw [Vive.Source.parse,bind_iff]
+  simp only [parseCore_complete]
 
 end ViveProofs.CoreSyntax.File

@@ -102,8 +102,10 @@ in `Source.Rows.all`. `.readSnapshot` returns the checked program
 with the proof and retains the nominal grammar certificate for
 the complete set of loaded modules.
 
-`File.parse_iff` characterizes `Source.parse` for standalone
-physical files (`File.standalone`). It relates Unicode LF boundaries and
+`File.rendered_iff` characterizes `Source.parse` for physical files
+with comments. It relates every input scalar to the lexical rows.
+`File.parse_iff` covers a direct input whose rows need no rewriting
+(`File.standalone`). It relates Unicode LF boundaries and
 exact line tokens to the declaration, header and body reader. `File.Document.index`
 recovers every source row number and interval. `File.procedure_site`
 locates each ordinary procedure’s contiguous header, body and closing

@@ -5,6 +5,11 @@ import Vive.Core.Typing
 
 open Vive.Core
 
+#guard (Vive.Compiler.fromSource "pub/* π */proc probe in out?:word ok = out err =
+  set out 7 // the only successful result
+  return ok
+end").isOk
+
 /-- A forged restoration freed the materialized region before the read.
     Both operands were live, so occupancy alone admitted this program. -/
 private def forgedRestoration : Bool := Id.run do

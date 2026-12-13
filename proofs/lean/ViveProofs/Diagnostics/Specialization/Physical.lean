@@ -40,7 +40,7 @@ theorem physical (compiled : Vive.Compiler.fromFiles files = .ok g)
   obtain ⟨r,case_⟩ := physical_origin compiled run fault format
   exact ⟨r,case_.imp_left And.left⟩
 
-theorem standalone {xs : List (String × String)} {path : String} (ok : CoreSyntax.File.standalone text) :
+theorem standalone {xs : List (String × String)} {path : String} (ok : CoreSyntax.File.direct text) :
     Plain {texts := xs} path text := ⟨by simp,ok⟩
 
 /-- Without any selected, reachable structural-key operand the fault
@@ -55,7 +55,7 @@ theorem physical_submitted (compiled : Vive.Compiler.fromFiles files = .ok g)
   obtain ⟨r,where_⟩ := physical_origin compiled run fault format
   exact ⟨r,where_.resolve_left (fun h => own h.2)⟩
 
-theorem single_file (format : CoreSyntax.File.standalone text)
+theorem single_file (format : CoreSyntax.File.direct text)
     (compiled : Vive.Compiler.fromFiles {texts := [(path,text)]} = .ok g) (own : noKeys g)
     (run : runHostObserved g name args fuel policy = .ok (report,regions)) (fault : report.fault = some msg) :
     ∃ r : Authored {texts := [(path,text)]} g name args fuel policy msg, ∃ source : Literal path text r.issued.source.line,

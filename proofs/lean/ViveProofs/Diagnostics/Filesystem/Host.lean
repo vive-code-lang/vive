@@ -50,11 +50,11 @@ theorem lexical (mem : (key,text) ∈ h.files.texts) : LexicalBytes h.files key 
   cases eq
   exact ⟨raw,source,h.bytes source,CoreSyntax.Comments.view raw⟩
 
-theorem original (mem : (key,text) ∈ h.files.texts) (raw : CoreSyntax.File.standalone text) :
+theorem original (mem : (key,text) ∈ h.files.texts) (raw : CoreSyntax.File.direct text) :
     Captured.Textual h.files key text := Editor.Capture.textual h.read mem raw
 
 theorem original_iff (mem : (key,text) ∈ h.files.texts) :
-    Captured.Textual h.files key text ↔ CoreSyntax.File.standalone text :=
+    Captured.Textual h.files key text ↔ CoreSyntax.File.direct text :=
   ⟨(·.format),h.original mem⟩
 
 theorem grants (raw : Captured.standalone h.files.texts) : CoreSyntax.Linked.Authority h.files pure g :=
@@ -64,10 +64,10 @@ theorem grants (raw : Captured.standalone h.files.texts) : CoreSyntax.Linked.Aut
     for a worker in the file loader's program before checking. -/
 theorem physical_workers :
     ∃ modules out, Surface.OrderedModules h.files modules ∧ Vive.Frontend.declarations modules = .ok out ∧
-      CoreSyntax.Linked.PhysicalWorkers h.files (fun _ text => CoreSyntax.File.standalone text) modules out ∧
+      CoreSyntax.Linked.PhysicalWorkers h.files (fun _ text => CoreSyntax.File.direct text) modules out ∧
       Vive.Core.check out.program = .ok g := by
   obtain ⟨ms,out,_,ordered,front,config,ok,workers⟩ :=
-    CoreSyntax.Linked.physical_workers (select := fun _ text => CoreSyntax.File.standalone text) h.checked (fun _ _ => h.original)
+    CoreSyntax.Linked.physical_workers (select := fun _ text => CoreSyntax.File.direct text) h.checked (fun _ _ => h.original)
   cases Except.ok.inj config
   exact ⟨ms,out,ordered,front,workers,ok⟩
 
@@ -76,10 +76,10 @@ theorem physical_workers :
     The condition concerns the worker's file alone. -/
 theorem protocols :
     ∃ modules out, Surface.OrderedModules h.files modules ∧ Vive.Frontend.declarations modules = .ok out ∧
-      CoreSyntax.Protocol.Sourced h.files (fun _ text => CoreSyntax.File.standalone text) modules out ∧
+      CoreSyntax.Protocol.Sourced h.files (fun _ text => CoreSyntax.File.direct text) modules out ∧
       Vive.Core.check out.program = .ok g := by
   obtain ⟨ms,out,_,ordered,front,origins,config,ok⟩ :=
-    CoreSyntax.Protocol.admit (select := fun _ text => CoreSyntax.File.standalone text) h.checked (fun _ _ => h.original)
+    CoreSyntax.Protocol.admit (select := fun _ text => CoreSyntax.File.direct text) h.checked (fun _ _ => h.original)
   cases Except.ok.inj config
   exact ⟨ms,out,ordered,front,origins,ok⟩
 
@@ -90,7 +90,7 @@ theorem protocols :
 theorem policies :
     ∃ ms out, h.files.modules = .ok ms ∧ Vive.Frontend.declarations ms = .ok out ∧
       Vive.Core.check out.program = .ok g ∧
-      ∀ key text, (key,text) ∈ h.files.texts → CoreSyntax.File.standalone text →
+      ∀ key text, (key,text) ∈ h.files.texts → CoreSyntax.File.direct text →
         LexicalBytes h.files key text ∧ ∃ m ∈ ms, h.files.moduleAt key text = .ok m ∧
           ∀ d ∈ m.declarations.toList, CoreSyntax.Linked.Physical d.header.words →
             ∃ w : CoreSyntax.Policy.Binding.Worker ms out g m d, w.source.origin = key ∧
@@ -104,7 +104,7 @@ theorem policies :
   exact ⟨w,origin,site,CoreSyntax.Policy.Families.checked w checked⟩
 
 theorem document (src : Specialization.Capture h.files site) (chosen : src.snapshot = h.files) :
-    LexicalBytes h.files src.path src.text ∧ (CoreSyntax.File.standalone src.text → Captured.Textual src.snapshot src.path src.text) := by
+    LexicalBytes h.files src.path src.text ∧ (CoreSyntax.File.direct src.text → Captured.Textual src.snapshot src.path src.text) := by
   have mem := List.mem_of_getElem? src.captured
   rw [chosen] at mem
   refine ⟨h.lexical mem,?_⟩
@@ -117,7 +117,7 @@ end Input
     sentence and declared procedure spelling in that same file. -/
 def OnDisk (r : Specialization.Authored files g name args fuel policy msg) :=
   r.source.snapshot = files ∧ LexicalBytes files r.source.path r.source.text ∧
-    (CoreSyntax.File.standalone r.source.text → r.atLine)
+    (CoreSyntax.File.direct r.source.text → r.atLine)
 
 theorem host (load : Returned (Vive.Compiler.load path (choices := choices)) u g v)
     (run : runHostObserved g name args fuel policy = .ok (report,regions)) (fault : report.fault = some msg) :

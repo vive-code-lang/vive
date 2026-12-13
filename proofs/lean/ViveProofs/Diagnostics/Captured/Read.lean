@@ -7,12 +7,12 @@ import ViveProofs.CoreSyntax.Linked.Source
 namespace ViveProofs.Diagnostics.Captured
 open Vive.Core
 
-open Vive.Source (Files Module Declaration parse parseCore)
+open Vive.Source (Files Module Declaration parseCore)
 open CoreSyntax.Linked (Physical)
 
 def parseAt (files : Files) (path text : String) :=
   match files.frameImports[path]? with
-  | none => parse text (some path)
+  | none => parseCore text (some path)
   | some imports => parseCore text (some path) imports files.preparedFrames[path]?
 
 def callsAt (files : Files) (path : String) :=
