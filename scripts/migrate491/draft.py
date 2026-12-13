@@ -172,7 +172,10 @@ def observe_files(paths, draft: Path, libraries=()):
             continue
         src, traces = load_file(path, draft, selected)
         sources[path] = src
-        pending.extend((p, src.inherited.get(str(p), [])) for p in src.sources
+        # The draft captures a brace graph as one unit. Its lexical members
+        # share that unit's providers without separate physical visits.
+        inherited = dict.fromkeys(src.labels.values(), selected) | src.inherited
+        pending.extend((p, inherited.get(str(p), [])) for p in src.sources
                        if p != path and not p.is_relative_to(draft))
         events.extend(traces)
     collect(sources, events)

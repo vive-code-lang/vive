@@ -278,6 +278,8 @@ def check(draft, vive):
             shutil.copyfile(HERE / (name + ".vive491"), path)
             options = []
             if name == "permit":
+                path.rename(path.with_name("client.vive"))
+                path.write_text("module relay; import client as p; pub main()->word => p.main();\n")
                 library = Path(tmp) / "library.vive"
                 shutil.copyfile(HERE / "permit-provider.vive491", library)
                 options = ["--core-library", str(library)]
