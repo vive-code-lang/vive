@@ -149,7 +149,9 @@ Completions list matching locals, moves and loans first, followed by literals, m
 
 For a record or variant, the server matches visible inputs by field name or unambiguous type. A hole for a record can offer `.(..)` when its fields have matching inputs. A variant can offer `Empty()` and `Both(p)` when `p` is a copyable record. For `Result<t.N,t.N>` and one input `n:t.N`, the choices include `Ok(n)` and `Err(n)`.
 
-If several imports name the same type, the report uses the shortest visible spelling and breaks ties alphabetically. A public procedure can carry a type from a third module. When no local name is available, the package report uses a qualified name such as `pairs.types.Choice`. An opaque type keeps its constructors private.
+If several imports name the same type or procedure, the report uses the shortest visible spelling and breaks ties alphabetically. With `import extra (inc as z)`, a matching call appears as `z(x)?`. Completions use the checked signatures of compiled dependencies, even when their source files are unavailable.
+
+A public procedure can carry a type from a third module. When no local name is available, the package report uses a qualified name such as `pairs.types.Choice`. An opaque type keeps its constructors private.
 
 In a frame, `Some(move item, ..)` can consume `item` and fill the remaining scalar fields by name. If this exit must consume `item`, an empty case such as `None()` will be absent. For a single-field wrapper, `move box.item` consumes the wrapper and returns its contents. When destructuring a record, suggestions prefer the local field binding. Without a local binding, a nested field keeps a source path such as `row.box.data`. Private fields stay private across imports.
 

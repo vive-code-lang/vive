@@ -8,48 +8,44 @@ open Compiler.Inspect (Effects)
 open Lean (Json toJson)
 open Identifier (short)
 
-/-- Resolve source spellings against the same imports and implementations as
-    ordinary navigation. An unrelated private helper is never a candidate. -/
-private def spellings (p : Edits.Program) (doc : Document) (idx? : Option Index) :
-    Result (Std.HashMap (String × Nat × String) String × Surface.Frame.TypeNames) := do
-  let choose := fun n previous => some (Source.preferredSpelling n previous)
-  let mut names := {}
-  let mut types := {}
+/-- Use the caller's checked import selections, including renamed workers. -/
+private def scope (p : Edits.Program) (doc : Document) :
+    Result (Surface.Frame.Callables × Surface.Frame.TypeNames) := do
   if let .file _ files := p.admission then
-    let scope ← files.callScope doc.path
-    types := Surface.Driver.fileTypeNames files scope
-    for (n,c) in scope.toList do
-      if let some path := c.modulePath then
-        names := names.alter (path,c.origin.number,short n) (choose n)
-  if let some idx := idx? then
-    types := idx.typeNames
-    for (n,sym) in idx.globals do
-      if (idx.calls.missingImport? n).isSome then continue
-      let some location := sym.location | continue
-      let some path := System.Uri.fileUriToPath? location.uri | continue
-      names := names.alter (path.toString,location.range.start.line+1,short n) (choose n)
-  return (names,types)
+    let calls ← files.callScope doc.path
+    return (calls,Surface.Driver.fileTypeNames files calls)
+  let some idx := p.project?.bind (·.index? doc) | return ({},{})
+  return (idx.calls,idx.typeNames)
 
-private def bindings (p : Edits.Program) (doc : Document) (idx? : Option Index) :
+private def bindings (p : Edits.Program) (doc : Document) :
     Result (Std.HashMap String Peer × Std.HashMap String Source.Declaration × Surface.Frame.TypeNames) := do
-  let (names,types) ← spellings p doc idx?
+  let (calls,types) ← scope p doc
+  let names := Source.preferredNames (calls.fileScope.elim {} (·.names))
   let declarations := p.declarations
   let mut peers := {}
   let mut local_ := {}
   for q in p.checked.procs do
-    let some (file,line) := sourceLine? q.decl.location | continue
-    let some d := declarations[(file,line,q.decl.sourceName)]? | continue
-    let some proc := d.procedure | continue
-    let (_,c) ← Surface.Frame.Callable.ofProcedure d.header proc
-    let physical := (p.docs[file]?.map (·.path)).getD file
-    let name := short q.decl.sourceName
-    let same := physical == doc.path
-    if same then local_ := local_.insert q.decl.name d
-    -- A declared empty value is reachable by type, including across imports.
-    let empty := d.emptyValue?.isSome
-    let spelling? := if same || empty then some name else names[(physical,line,name)]?
-    let some spelling := spelling? | continue
-    peers := peers.insert q.decl.name ⟨spelling,q,c,empty⟩
+    let (file,line) := (sourceLine? q.decl.location).getD (q.decl.origin,0)
+    let d? := declarations[(file,line,q.decl.sourceName)]?
+    if let some d := d? then
+      let physical := (p.docs[file]?.map (·.path)).getD file
+      let name := short q.decl.sourceName
+      let same := physical == doc.path
+      if same then local_ := local_.insert q.decl.name d
+      let peer := (calls.peerCalls[name]?.join).any fun grant =>
+        grant.origin.number == line && (grant.modulePath == some physical || grant.modulePath == some file)
+      -- An empty constructor is reachable by type.
+      let empty := d.emptyValue?.isSome
+      if same || empty || peer then
+        let some proc := d.procedure | continue
+        let (_,c) ← Surface.Frame.Callable.ofProcedure d.header proc
+        peers := peers.insert q.decl.name ⟨name,q,c,empty⟩
+        continue
+    -- A compiled provider supplies a signature without an editable declaration.
+    let key := (d?.bind (·.procedure)).elim q.decl.name (fun proc => Source.Targets.name proc.name)
+    let some spelling := names[key]? | continue
+    let some c := calls.find? spelling | continue
+    peers := peers.insert q.decl.name ⟨spelling,q,c,false⟩
   return (peers,local_,types)
 
 private def constraints (ctx : Context) (q : CheckedProc) :=
@@ -70,8 +66,7 @@ private def sharedChoices (rows : Array Reply) : Array Reply := Id.run do
 private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
     (cursor? : Option Hole) : Result (Array Reply) := do
   let p := input.checked
-  let idx? := input.project?.bind (·.index? doc)
-  let (peers,decls,types) ← bindings input doc idx?
+  let (peers,decls,types) ← bindings input doc
   let marks := Analysis.toMapArray holes fun h => (h.marker,h)
   let effects ← Effects.ofChecked p
   let requirements := Requirements.Context.ofProgram p effects.faults (some effects.workers)

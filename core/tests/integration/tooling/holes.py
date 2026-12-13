@@ -288,15 +288,17 @@ def file_imports(work):
     work.mkdir()
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="math"\nversion="1"\nsources=["app.vive"]\n'
                                     '[features.more]\nsources=["extra.vive"]\n')
-    (work / "extra.vive").write_text("pub fn inc(x:word) -> y:word => x +% 1\n")
+    (work / "extra.vive").write_text("pub fn inc(x:word) -> y:word => x +% 1\n"
+                                     "fn step open in app.vive (x:word):word => x +% 2\n")
     path = work / "app.vive"
     draft = "fn solve(x:word) -> y:word => ??answer\n"
     path.write_text(draft)
     context = ("--project", work, "--feature", "more")
     assert "inc(x)?" not in options(query(path, "--project", work)[0])
-    path.write_text("import extra (inc)\n" + draft)
-    assert "inc(x)?" in options(query(path, *context)[0])
-    assert not query(path, *context, answer="inc(x)?")
+    path.write_text("import extra (inc as z)\n" + draft)
+    for args in ((), context):
+        assert {"z(x)?", "step(x)?"} <= options(query(path, *args)[0]).keys()
+        assert not query(path, *args, answer="z(x)?")
 
 
 def value_constructors(work):
