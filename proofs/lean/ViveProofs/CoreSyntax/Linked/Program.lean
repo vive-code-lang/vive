@@ -40,6 +40,11 @@ theorem Plan.sources (h : Plan ms files v out) : ms.mapM parseModule = .ok files
 
 def read (v : Vocabulary) (f : Inputs) (raw : RawProc) := procedure v.types.resolve v.records (v.byteFields f) f.path f.imports (v.scoped f.path raw)
 
+theorem procedures_eq (v : Vocabulary) (f : Inputs) :
+    v.procedures f = f.procs.toList.mapM (read v f) := by
+  rw [Vocabulary.procedures,(v.fileTypes f).property]
+  rfl
+
 def Emits (v : Vocabulary) (f : Inputs) (d : Declaration) (worker : Proc) :=
   ∃ raw, Inputs.classify f.path d = .ok (.proc raw) ∧ read v f raw = .ok worker
 
@@ -48,7 +53,7 @@ def SourceOf (modules : List Module) (scope : Vocabulary) (p : Proc) :=
 
 theorem file_members (module_ : parseModule m = .ok f) (h : (v : Vocabulary).procedures f = .ok ps) :
     p ∈ ps ↔ ∃ d ∈ m.declarations.toList, Emits v f d p := by
-  change f.procs.toList.mapM (read v f) = .ok ps at h
+  rw [procedures_eq] at h
   simp only [Emits,(mapped _ _ h).2,raw_member module_]
   constructor
   · rintro ⟨raw,⟨d,mem,input⟩,worker⟩
@@ -76,7 +81,7 @@ theorem Plan.each (h : Plan modules files scope out) (source : m ∈ modules) (d
   obtain ⟨all,where_⟩ := mapped _ _ h.sources
   obtain ⟨f,input⟩ := all _ source
   obtain ⟨ps,next⟩ := (expanded _ _ h.procs).1 _ ((where_ _).mpr ⟨m,source,input⟩)
-  change f.procs.toList.mapM (read scope f) = .ok ps at next
+  rw [procedures_eq] at next
   rw [←(inventory input).1] at hit
   obtain ⟨p,run⟩ := (mapped _ _ next).1 _ ((raw_member input).mpr ⟨d,decl,hit⟩)
   exact ⟨f,input,p,h.members.mpr ⟨m,source,f,input,d,decl,root,hit,run⟩,run⟩

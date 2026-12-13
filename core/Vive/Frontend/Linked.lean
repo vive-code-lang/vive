@@ -152,9 +152,33 @@ def vocabulary (files : List Inputs) : Result Vocabulary := do
 def Vocabulary.byteFields (v : Vocabulary) (f : Inputs) :=
   f.byteNames?.elim v.fields (ByteFields.visible v.fields)
 
+/-- Applied input types recur on exits, in locals and across generated
+    procedures. A resolved type can be reused with the same parameter names. -/
+def Vocabulary.fileTypes (v : Vocabulary) (f : Inputs) :
+    {r : Resolve // r = v.types.resolve} :=
+  let Reading := fun params s => {r : Result Ty // r = v.types.resolve params s}
+  let parsed : Std.DHashMap String (fun s => Σ params, Reading params s) := Id.run do
+    let mut cache := {}
+    for d in f.procs do
+      let some sig := d.frame | continue
+      for field in sig.entry do
+        let .slot slot := field | continue
+        let some ty := slot.type | continue
+        if ty.back == '>' && !cache.contains ty then
+          let .ok decl := declaredProc d.name | continue
+          cache := cache.insert ty ⟨decl.params,v.types.resolve decl.params ty,rfl⟩
+    return cache
+  let read (params : List String) (s : String) : Reading params s := Id.run do
+    if let some hit := parsed.get? s then
+      if same : hit.1 = params then return same ▸ hit.2
+    return ⟨v.types.resolve params s,rfl⟩
+  if parsed.isEmpty then ⟨v.types.resolve,rfl⟩
+  else ⟨fun params s => (read params s).val, by funext params s; exact (read params s).property⟩
+
 def Vocabulary.procedures (v : Vocabulary) (f : Inputs) : Result (List Proc) :=
   let fields := v.byteFields f
-  f.procs.toList.mapM fun d => procedure v.types.resolve v.records fields f.path f.imports (v.scoped f.path d)
+  let resolve := (v.fileTypes f).val
+  f.procs.toList.mapM fun d => procedure resolve v.records fields f.path f.imports (v.scoped f.path d)
 
 /-- Check a default against the resolved type, including aliases, before
     publishing a source header. The checked record carries only its layout. -/
