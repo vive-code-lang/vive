@@ -90,9 +90,9 @@ class ModuleEdits(unittest.TestCase):
 
     def test_edit_checks_the_bundled_byte_library_and_its_provider(self):
         self.path.write_text('import std.byte_copy (byte_copy)\n'
-                             'pub fn copy(src:bytes, edit dst:mutbytes):word => byte_copy(src, edit dst)?\n')
+                             'pub fn copy(src:bytes, dst:mutbytes):word => byte_copy(src, dst)?\n')
         inspected = edit.inspect(self.path, 'copy')
-        body = '=> byte_copy(src[..], edit dst)?'
+        body = '=> byte_copy(src[..], dst)?'
         edit.apply(self.path, 'copy', inspected['revision'], body)
         self.assertEqual(edit.inspect(self.path, 'copy')['body'], body)
 

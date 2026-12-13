@@ -495,7 +495,7 @@ private def testTargets : Result Unit := do
 -- The generic zero-filled buffer forces reification of the caller's
 -- octet-loan cleanup. Each cleanup edge keeps its original tick.
 private def testPlatformClock : IO Unit := do
-  let names := ["os","byte_io","byte_buffer"]
+  let names := ["os","byte_io","byte_buffer","path"]
   let std ← Compiler.Package.admitSources (stdlib names) [] []
   let imports ← imported std
   let platform ← Compiler.Package.admitSources
