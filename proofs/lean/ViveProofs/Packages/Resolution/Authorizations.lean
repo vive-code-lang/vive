@@ -28,13 +28,13 @@ theorem ClosedInput.root (unique : (p.procs.map (·.decl.name)).Nodup) (m : i �
   exact ⟨rfl,_,findDecl?_named unique mem,by rw [List.isEmpty_iff.mp len]; rfl⟩
 
 theorem specialized_search (active : Admission.specializes p) :
-    p.methodInstances p.needsLogicalInstances = .ok all ↔ p.instancesFrom (ordinary p) = .ok all := by
+    p.methodInstances p.needsLogicalInstances = .ok all ↔ p.instancesFrom p.methodRoots = .ok all := by
   have run : (p.methods.isEmpty && !p.needsLogicalInstances) = false := by
     cases m : p.methods with
     | nil => simpa [Admission.specializes,m,MethodTable.preparesInstances] using active
     | cons => simp
   rw [indexed_iff]
-  simp only [ordinary,Checked.methodInstances,run,Bool.false_eq_true,if_false,pure_bind]
+  simp only [Checked.methodInstances,run,Bool.false_eq_true,if_false,pure_bind]
 
 theorem checked_instances (ok : check raw = .ok p) (active : Admission.specializes p)
     (ran : p.methodInstances p.needsLogicalInstances = .ok xs) : Requirements.checkInstances p xs = .ok () := by
@@ -97,7 +97,8 @@ theorem authorized (ok : check raw = .ok p) (cb : CallbackTypes p) (subset_ : ro
     obtain ⟨xs,selected,prepared⟩ := step_
     rw [same] at selected prepared
     obtain ⟨sources,hit⟩ := if_pos active ▸ prepared
-    obtain ⟨ys,run,sub⟩ := Instances.subset subset_ ((specialized_search active).mp selected)
+    have roots_ : roots ⊆ p.methodRoots := fun _ m => p.ordinary_subset (subset_ m)
+    obtain ⟨ys,run,sub⟩ := Instances.subset roots_ ((specialized_search active).mp selected)
     cases Except.ok.inj (run.symm.trans found)
     have ins := sub member
     have args : i.types ≠ [] := by

@@ -39,6 +39,7 @@ private theorem discovered {p : Checked} (src : Vive.Core.check raw = .ok p) (ke
   have full := Instances.covers (Instances.indexed_iff.mpr read)
   have provided (q : CheckedProc) (m : q ∈ g.procs) : mono q.decl.name ∈ xs := by
     apply full.roots
+    apply p.ordinary_subset
     obtain ⟨old,reuse⟩ := (sourceGraph_workers keep).2.2 _ m
     exact List.mem_filterMap.mpr ⟨q,old,by simp [reusable_parameters reuse,mono]⟩
   refine ⟨.inr ?_,?_,unique⟩

@@ -188,12 +188,18 @@ method apply<T>(a b:word) ok = err =
 bind apply<word> selected
 pub fn keep<T>(edit a b:word)
   invoke apply<T>(a,b)?
+pub fn deferred<U>(edit a b:word)
+  invoke keep<u32>(a,b)?
 """
+        template = "pub fn via<U>(x:word)\n  invoke keep<word>(x,x)?\n"
         fields = dict(path='main.vive', source=caller, entry='answer')
         for model, ty in ((generic, 'T'), (method, 'word')):
+            request('api', path='model.vive', source=model + template)
             result = request('run', files={'model.vive': model}, inputs=[91], **fields)
             self.assertEqual(result['observation']['result'], 91)
             swap = model.replace('  return\n', f'  let t:{ty}\n  move a t\n  move b a\n  move t b\n')
+            with self.assertRaisesRegex(Diagnostic, 'verified read-only scalar'):
+                request('api', path='model.vive', source=swap + template)
             with self.assertRaisesRegex(Diagnostic, 'verified read-only scalar'):
                 request('check', files={'model.vive': swap}, **fields)
 

@@ -2,6 +2,7 @@ import Vive.Core.Instantiation.Diagnostic
 import Vive.Core.Instantiation.Reader
 import Vive.Core.TypeGrowth.Calls
 import Vive.Core.ScalarInputs
+import Vive.Core.ScalarInputs.Rules
 
 /-! Admit concrete method calls and reject unbounded specialization. -/
 namespace Vive.Core
@@ -23,7 +24,7 @@ private def abstractInput (d : Proc) (s : Slot) :=
   s.live && (if s.ty matches .var _ then d.isMethod || !ScalarInputs.scalarType d s.ty
              else d.isMethod && s.ty.isScalar)
 
-/-- A nongeneric caller starts instance admission. Helpers and foreign
+/-- A concrete tuple can start instance admission. Helpers and foreign
     callbacks can forward its type arguments to other procedures. -/
 private def calledGenerics (p : Checked) : Std.HashSet String := Id.run do
   let mut hasRoot := false
@@ -31,26 +32,81 @@ private def calledGenerics (p : Checked) : Std.HashSet String := Id.run do
   for q in p.procs do
     for (name,ts) in q.callSites.toOption.getD [] do
       unless ts.isEmpty do
-        hasRoot := hasRoot || q.decl.params.isEmpty
+        hasRoot := hasRoot || q.decl.params.isEmpty || ts.all TypeGrowth.isGround
         names := names.insert name
   return if hasRoot then names else {}
 
-/-- Ask the same permission reader as admission. Its forwarding check
-    includes private helpers between the requested read and a generic. -/
+/-- Collect the scalar checker's positions for literals, projections and
+    repeated arguments. Forwarding a declared read needs the same evidence. -/
+private def readDemands (q : CheckedProc) : List (ProcInstance × Nat) :=
+  let slots := deferredIndex fun _ => (ValueInputs.bodyScope q.decl).slots.toArray
+  let first := q.decl.requiredReadOnly.foldl min q.decl.args.length
+  (ScalarInputs.candidateCalls q q.decl.slotCount first).flatMap fun (_,site,args) =>
+    let declared := args.zipIdx.filter fun x => q.decl.requiredReadOnly.contains x.1
+    let actuals := ScalarInputs.candidateArguments slots.get q.decl.args.length args
+    (declared ++ actuals).filterMap fun (slot,i) =>
+      if slots.get[slot]!.ty.isScalar then some (site,i) else none
+
 private def unresolvedRead (p : Checked) :=
   let reader : ScalarInputs.Reader p := {}
-  p.procs.any fun q =>
-    let slots := deferredIndex fun _ => (ValueInputs.bodyScope q.decl).slots.toArray
-    -- The earliest declared read or local is the first argument that
-    -- might need preservation without a repeated actual.
-    let first := q.decl.requiredReadOnly.foldl min q.decl.args.length
-    (ScalarInputs.candidateCalls q q.decl.slotCount first).any fun (_,site,args) =>
-      let declared := args.zipIdx.filter fun x => q.decl.requiredReadOnly.contains x.1
-      let actuals := ScalarInputs.candidateArguments slots.get q.decl.args.length args
-      let demands := declared ++ actuals
-      !demands.isEmpty && (reader.context.val.find? site.name).any fun target =>
-        reader.withInputs target fun allowed =>
-          demands.any fun (slot,i) => slots.get[slot]!.ty.isScalar && !allowed i
+  p.procs.any fun q => (readDemands q).any fun (site,i) =>
+    (reader.context.val.find? site.name).any fun target =>
+      reader.withInputs target fun allowed => !allowed i
+
+private def groundCall (ts : List Ty) := !ts.isEmpty && ts.all TypeGrowth.isGround
+
+/-- Follow the written call sites of an open template until a concrete
+    tuple supplies the required scalar permission. These sites are finite
+    even through recursive helpers. Monomorphic calls are already roots. -/
+private def requestedInstances (p : Checked) (earlier : Result (List ProcInstance)) : List ProcInstance := Id.run do
+  let .ok prior := earlier | return []
+  let known := deferredIndex fun _ => Std.HashSet.ofList prior
+  let reader : ScalarInputs.Reader p := {}
+  -- For a body without calls or overrides, substitution can only
+  -- change a position's eligibility by making its type scalar.
+  let dependsOnTypes := fun name => (reader.context.val.find? name).any fun q =>
+    q.decl.args.any (abstractInput q.decl) || q.code.any (· matches .step (.call ..) ..) ||
+      (reader.context.val.methods.get.read.lookup name).isSome
+  unless p.procs.any (fun q => !q.decl.params.isEmpty && q.code.any fun ins =>
+    match ins with
+    | .step (.call name ts ..) .. => groundCall ts && !known.get.contains ⟨name,ts⟩ && dependsOnTypes name
+    | _ => false) do return []
+  let reads := p.procs.flatMap fun q => if q.decl.params.isEmpty then [] else readDemands q
+  let methods := p.methodReader reads.length
+  let uses := deferredIndex fun _ =>
+    p.proceduresByName.map fun _ q => (Thunk.mk fun _ => ScalarInputs.bodyUses q, reader.withInputs q id)
+  let called := Analysis.Reachable.reachableFromRoots reads fun (site,i) =>
+    if site.types.isEmpty || groundCall site.types then .ok []
+    else .ok ((uses.get[site.name]?.bind fun (body,_) => body.get[i]?.join).getD [])
+  let mut seen := known.get
+  let mut roots := []
+  for (site,i) in called.toOption.getD [] do
+    if seen.contains site || !groundCall site.types then continue
+    unless (uses.get[site.name]?).any (fun (_,allowed) => !allowed i) do continue
+    if let .ok target := methods.selectMethod site then
+      seen := seen.insert site
+      roots := target :: roots
+  return roots.reverse
+
+def Checked.ordinaryRoots (p : Checked) := p.procs.filterMap fun q =>
+  if q.decl.params.isEmpty then some (ProcInstance.mk q.decl.name []) else none
+
+private abbrev visitRoots (p : Checked) (roots : List ProcInstance) :=
+  let reader := p.instanceReader
+  let methods := p.methodReader roots.length
+  ProcInstance.reachableFromRoots roots (fun inst => p.methodCallees inst reader.find? methods.select)
+
+@[inline] private def additionalRoots (p : Checked) (earlier : Result (List ProcInstance)) :=
+  let reader := p.instanceReader
+  (requestedInstances p earlier).filter fun i =>
+    (reader.find? i.name).any fun q => !q.decl.params.isEmpty
+
+/-- Only named generic bodies add to the ordinary entries. -/
+def Checked.methodRoots (p : Checked) : List ProcInstance :=
+  p.ordinaryRoots ++ additionalRoots p (visitRoots p p.ordinaryRoots)
+
+theorem Checked.ordinary_subset (p : Checked) : p.ordinaryRoots ⊆ p.methodRoots :=
+  fun _ h => List.mem_append_left _ h
 
 /-- Generic calls can forward loans. For scalar inputs, the concrete
     instance also determines whether a read or the original of a private
@@ -77,16 +133,26 @@ def Checked.needsLogicalInstances (p : Checked) : Bool :=
   p.procs.any fun q => !q.decl.params.isEmpty && q.decl.args.any (abstractInput q.decl) &&
     calls.get.contains q.decl.name && unresolved.get
 
+private abbrev allInstances (p : Checked) := visitRoots p p.methodRoots
+
+/-- Reuse the traversal from ordinary entries when it covers every read. -/
+@[inline] private def reusedInstances (p : Checked) :=
+  let ordinary := p.ordinaryRoots
+  let earlier := visitRoots p ordinary
+  let extra := additionalRoots p earlier
+  if extra.isEmpty then earlier else visitRoots p (ordinary ++ extra)
+
+@[csimp] private theorem allInstances_eq : allInstances = reusedInstances := by
+  funext p
+  unfold allInstances Checked.methodRoots reusedInstances
+  cases h : additionalRoots p (visitRoots p p.ordinaryRoots) <;> simp [h]
+
 /-- Generic methods can remain abstract in a library. Every ordinary concrete
     caller must have implementations for its reachable concrete instances. Logical
     scalar obligations also visit ordinary generic instances without methods. -/
 @[inline] def Checked.methodInstances (p : Checked) (visitOrdinary := p.needsLogicalInstances) : Result (List ProcInstance) := do
   if p.methods.isEmpty && !visitOrdinary then return []
-  let roots := p.procs.filterMap fun q =>
-    if q.decl.params.isEmpty then some (ProcInstance.mk q.decl.name []) else none
-  let reader := p.instanceReader
-  let methods := p.methodReader roots.length
-  ProcInstance.reachableFromRoots roots (fun inst => p.methodCallees inst reader.find? methods.select)
+  allInstances p
 
 /-- A receiver implementation can contribute a growing arc. Match the
     same candidate calls used for admission. -/

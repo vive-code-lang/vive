@@ -95,8 +95,7 @@ theorem entry {p : Checked} (plain : p.methods = []) (ok : finiteNativeInstantia
     ∃ xs, p.reachableInstances name = .ok xs ∧ Bounded p [⟨name,[]⟩] xs :=
   instances plain ok (fun _ m => by cases List.mem_singleton.mp m; exact ⟨q,known⟩)
 
-def ordinary (p : Checked) := p.procs.filterMap fun q =>
-  if q.decl.params.isEmpty then some (ProcInstance.mk q.decl.name []) else none
+abbrev ordinary := Checked.ordinaryRoots
 
 theorem named (p : Checked) : Named p (ordinary p) := by
   intro i mem
@@ -106,12 +105,22 @@ theorem named (p : Checked) : Named p (ordinary p) := by
   simp only [Checked.findProc?_eq,←Option.isSome_iff_exists,List.find?_isSome]
   exact ⟨q,h,by simp⟩
 
+theorem roots_named (p : Checked) : Named p p.methodRoots := by
+  intro i h
+  rcases List.mem_append.mp h with m | m
+  · exact named p i m
+  have found := (List.mem_filter.mp m).2
+  change (p.findProc? i.name).any _ = true at found
+  cases h : p.findProc? i.name with
+  | none => rw [h] at found; contradiction
+  | some q => exact ⟨q,rfl⟩
+
 theorem ordinary_search {p : Checked} (plain : p.methods = []) (ok : finiteNativeInstantiations p = .ok ()) :
-    ∃ xs, p.methodInstances true = .ok xs ∧ Bounded p (ordinary p) xs := by
-  obtain ⟨xs,found,h⟩ := instances plain ok (named p)
+    ∃ xs, p.methodInstances true = .ok xs ∧ Bounded p p.methodRoots xs := by
+  obtain ⟨xs,found,h⟩ := instances plain ok (roots_named p)
   have run := indexed_iff.mp found
   refine ⟨xs,?_,h⟩
-  simpa [Checked.methodInstances,plain,ordinary] using run
+  simpa [Checked.methodInstances,plain] using run
 
 /-- The source checker discharges the procedure growth premise. -/
 theorem checked (ok : Vive.Core.check program = .ok p) (plain : p.methods = []) (init : Named p roots) :
@@ -126,8 +135,10 @@ theorem full {p : Checked} (growth : finiteNativeInstantiations p = .ok ())
     exact ⟨xs,run⟩
   obtain ⟨xs,ran⟩ := checked_
   have active : p.methods.isEmpty = false := by simpa
-  refine ⟨xs,indexed_iff.mpr ?_⟩
-  simpa [Checked.methodInstances,active,ordinary] using ran
+  have run : p.instancesFrom p.methodRoots = .ok xs := indexed_iff.mpr (by
+    simpa [Checked.methodInstances,active] using ran)
+  obtain ⟨ys,selected,_⟩ := Packages.Instances.subset p.ordinary_subset run
+  exact ⟨ys,selected⟩
 
 theorem selects {p : Checked} (growth : finiteNativeInstantiations p = .ok ()) (keys : GroundKeys p.methods)
     (checked_ : ∃ xs, p.methodInstances p.needsLogicalInstances = .ok xs) (subset : roots ⊆ ordinary p) :

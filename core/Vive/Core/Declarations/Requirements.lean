@@ -177,13 +177,6 @@ def uncoveredInput (d : Proc) (readOnly : List Nat) :=
   Analysis.withMembers width d.valueInputs fun copied =>
     !Analysis.Indexed.all d.args fun i s => !editableScalar kept copied i s
 
-private def scalarUses (q : CheckedProc) : ScalarInputs.Retained ProcInstance :=
-  let args := q.decl.args.toArray
-  if q.decl.nativeLeaf.isSome then
-    Foreign.withRetainedInputs q.decl args fun allowed =>
-      args.mapIdx fun i _ => if allowed i then some [] else none
-  else q.code.foldl (ScalarInputs.retain ProcInstance.mk) (Array.replicate args.size (some []))
-
 private abbrev Scalars := Std.HashMap String (Proc × Thunk (ScalarInputs.Retained ProcInstance))
 
 private def followScalar (bodies : Scalars) : BankEffects.Formal → Result (List BankEffects.Formal)
@@ -347,7 +340,7 @@ def RequirementView.checkedSelections (v : RequirementView) (p : Checked)
     (Effects.body ctx.get inst).map fun (flow,inputs) => ((q.decl.args.length,flow.effects),inputs)
   let effects := fun (n : String) => (facts.get[n]?.bind (·.get)).map Prod.fst
   let banks := deferredIndex fun _ => BankEffects.index ctx.get.procs
-  let scalars := deferredIndex fun _ => ctx.get.procs.map fun _ q => (q.decl,Thunk.mk fun _ => scalarUses q)
+  let scalars := deferredIndex fun _ => ctx.get.procs.map fun _ q => (q.decl,Thunk.mk fun _ => ScalarInputs.bodyUses q)
   let paths := deferredIndex fun _ => index.get.map fun _ q => Thunk.mk fun _ => inputUse v banks scalars source q
   let inputs := fun (n : String) =>
     if (v.procedures[n]?).any (fun d => !d.isMethod && (d.args.any (·.ty.isView) || uncoveredInput d [])) then

@@ -1847,11 +1847,13 @@ generic body preserves such a formal, including reads forwarded
 to other procedures. A call that repeats a scalar still requires
 that certificate for every receiving position.
 
-A concrete caller can also supply a scalar for an unbounded type
-parameter. When the abstract graph cannot certify a required read,
-Core checks the selected instance and the formals reached through its
-helpers. This also covers exact method bindings. An input that any
-selected worker may overwrite still needs a distinct writable place.
+A call can also supply a scalar for an unbounded type parameter.
+When the abstract graph cannot certify a required read, Core checks
+the selected instance and the formals reached through its helpers.
+For example, `call keep<word> n n ?` inside a generic library can
+qualify before any caller instantiates the enclosing procedure.
+This also covers exact method bindings. A selected worker that may
+overwrite an input still needs a distinct writable place.
 
 For example, `call quotient value value out ?` reads `value` twice and writes the distinct `out` slot. `call quotient 0xffffffffffffffff value out ?` initializes a private word at entry. All occurrences of the same literal share that private word. Branches to the original first label skip its initialization. The result and refusal edges keep the callee's declared behavior. [Executable examples](../bench/scalar-inputs/inputs.vive)
 
@@ -2394,13 +2396,13 @@ name in the prepared program returns the specialized body with the caller’s
 argument types substituted into its slots. At a disposal site selected by the
 ordinary checker, the corresponding slot cannot silently drop an owned resource.
 
-For a default method reached from a monomorphic source entry, Lean derives
-that enumeration from the compiler’s own traversal. On success it visits each
-concrete instance once and returns exactly the instances reachable through
-selected callees. Paths may share a callee or return to an earlier instance.
-The selected default therefore receives its concrete slot types and disposal
-check without a separate assumption that the tuple was visited. The result
-applies when traversal succeeds.
+Traversal starts at monomorphic source entries and the concrete calls
+needed to verify scalar reads in generic bodies. Lean proves that a
+successful traversal returns exactly the instances reachable from
+those roots through selected callees. Each instance appears once,
+even when paths share a callee or form a cycle. Each selected default
+receives its concrete slot types and disposal check without a separate
+assumption that the tuple was visited.
 [Concrete source paths](../Vive/Core/Disposal/InstanceReach.lean) ·
 [Cycles and first refusal](../bench/static-methods/Reach.lean)
 [Name allocation and lookup proof](../Vive/Core/Disposal/Issued.lean) ·

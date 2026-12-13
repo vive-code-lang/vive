@@ -42,6 +42,14 @@ def addressed? : Instr → Option Nat
     | none => #[] -- No formal can regain eligibility.
   | _ => slots
 
+/-- For each input, a local write or the typed positions that must preserve it. -/
+def bodyUses (q : CheckedProc) : Retained ProcInstance :=
+  let args := q.decl.args.toArray
+  if q.decl.nativeLeaf.isSome then
+    Foreign.withRetainedInputs q.decl args fun allowed =>
+      args.mapIdx fun i _ => if allowed i then some [] else none
+  else q.code.foldl (retain ProcInstance.mk) (Array.replicate args.size (some []))
+
 def retainWords := retain fun name _ => name
 
 def wordStep (slots : WordSlots) (ins : Instr) : WordSlots :=

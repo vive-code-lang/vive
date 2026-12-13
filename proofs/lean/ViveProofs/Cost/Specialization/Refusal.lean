@@ -74,7 +74,7 @@ theorem files_attempt (ok : Vive.Compiler.fromFiles snapshot configure = .ok p) 
   exact checked_attempt done roots
 
 def starts (p : Checked) (ordinary_ : Bool) :=
-  if p.methods.isEmpty && !ordinary_ then [] else ordinary p
+  if p.methods.isEmpty && !ordinary_ then [] else p.methodRoots
 
 theorem starts_eq (p : Checked) (ordinary_) :
     p.methodInstances ordinary_ = reachableFromRoots (starts p ordinary_) p.methodCallees := by

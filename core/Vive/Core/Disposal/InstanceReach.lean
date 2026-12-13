@@ -15,14 +15,13 @@ end Vive.Core.ProcInstance
 
 namespace Vive.Core
 
-/-- A path from a monomorphic source entry along concretely selected callees. -/
+/-- Paths start at a monomorphic entry or a concrete scalar read in an open template. -/
 def Checked.MethodPath (p : Checked) : ProcInstance → Prop :=
-  ProcInstance.Reach (p.procs.filterMap fun q =>
-    if q.decl.params.isEmpty then some ⟨q.decl.name,[]⟩ else none) p.methodCallees
+  ProcInstance.Reach p.methodRoots p.methodCallees
 
 theorem Checked.MethodPath.entry {p : Checked} (declared : q ∈ p.procs)
     (closed : q.decl.params.isEmpty = true) : p.MethodPath ⟨q.decl.name,[]⟩ :=
-  .root (List.mem_filterMap.mpr ⟨q,declared,by simp [closed]⟩)
+  .root (p.ordinary_subset (List.mem_filterMap.mpr ⟨q,declared,by simp [closed]⟩))
 
 theorem Checked.MethodPath.call {p : Checked} (reached : p.MethodPath parent)
     (body : p.findProc? parent.name = some proc)

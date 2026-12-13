@@ -283,8 +283,10 @@ method must leave shared stacks unchanged.
 A repeated scalar argument or a word literal needs a verified
 read-only position. For example, `invoke keep<word>(x, x)?` can
 call `fn keep<T>(edit a b:T)` when Core verifies that both positions
-preserve the word. It checks concrete types and selected method bodies
-when the abstract declaration cannot establish that permission.
+preserve the word. The same call can appear inside `fn via<U>(x:word)`.
+Its `word` argument fixes the instance needed for the read even while
+`U` is unknown. Core checks the selected method bodies when the abstract
+declaration cannot establish that permission.
 A `readOnly` duty with `ifReadOnly` gives the
 caller input and the selected method's `position` in source slots.
 When the caller needs that input preserved, the method must preserve
