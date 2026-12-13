@@ -149,16 +149,17 @@ theorem access_of_fits (fit : Fits g a b) (h : Access g b op role i) : Access g 
     exact .inr ⟨part, partitioned_of_fits fit split⟩
 
 /-- A merge may forget an interval, but cannot introduce one. -/
+private theorem precise (weak : Weakens slot s t) (sep : t.apart r) : s = t := by
+  unfold SlotState.apart at sep
+  split at sep <;> try contradiction
+  rcases weak with rfl | ⟨_,bad,_⟩ | ⟨_,_,bad,_⟩ <;> first | rfl | contradiction
+
 private theorem retainedField {op : Op} (weak : Weakens slot s t)
     (used : op.projectsApart i t) : op.projectsApart i s := by
-  rcases weak with rfl | ⟨_,rfl,_⟩ | ⟨_,_,bad,_⟩
-  · exact used
-  all_goals
-    unfold Op.projectsApart at used
-    split at used <;> try contradiction
-    have sep := used.2
-    unfold SlotState.apart at sep
-    split at sep <;> contradiction
+  unfold Op.projectsApart at used
+  split at used <;> try contradiction
+  cases precise weak used.2
+  exact used
 
 private theorem parents_in_merged (fit : Fits g a b) (slot : (s, i) ∈ a.toList.zipIdx) :
     ∃ t, (t, i) ∈ b.toList.zipIdx ∧ Weakens (g.slot i) s t := by
@@ -166,6 +167,17 @@ private theorem parents_in_merged (fit : Fits g a b) (slot : (s, i) ∈ a.toList
   rw [Array.getElem?_toList] at hit
   obtain ⟨t, target, weak⟩ := slot_in_merged fit hit
   exact ⟨t, List.mem_zipIdx_iff_getElem?.mpr (by simpa using target), weak⟩
+
+theorem canBorrow_of_fits (fit : Fits g a b) (ok : CanBorrow b src) : CanBorrow a src := by
+  unfold CanBorrow at ok ⊢
+  split at ok
+  · apply FieldRange.available_iff.mpr
+    intro s mem parent
+    obtain ⟨i,hit⟩ := List.mem_iff_getElem?.mp mem
+    obtain ⟨t,merged,weak⟩ := parents_in_merged fit (s := s) (i := i) (List.mem_zipIdx_iff_getElem?.mpr hit)
+    have sep := FieldRange.available_iff.mp ok t (List.fst_mem_of_mem_zipIdx merged) (States.parents weak parent)
+    exact (precise weak sep).symm ▸ sep
+  · exact available_of_fits fit ok
 
 theorem separates_of_fits (fit : Fits g a b) (h : Separates g b op) : Separates g a op := by
   refine ⟨h.1.imp_right ?_, h.2.imp_right (fun rest => rest.imp_right ?_)⟩
@@ -463,6 +475,7 @@ structure PathReads (g : Env) (f : Frame) (op : Op) : Prop where
   access : ∀ ref ∈ (operands op).1, Access g f op ref.1 ref.2
   backing : ∀ i src, (∀ t, Reads g t op → From g t i src) → PathFrom g f i src
   exclusive : ∀ i w, (∀ t, Reads g t op → Available t i w) → Available f i w
+  lending : ∀ src, (∀ t, Reads g t op → CanBorrow t src) → CanBorrow f src
   separate : Separates g f op
   obligations : PathObligations g f op
 
@@ -470,7 +483,8 @@ theorem path_reads_of_fits (fit : Fits g a b) (typed : HasOperands g op)
     (h : Reads g b op) : PathReads g a op := by
   exact ⟨fun _ i => holds_of_fits fit (h.1 _ i), fun _ ref => access_of_fits fit (h.2.1 _ ref).1,
     fun _ _ source => path_from_of_fits fit (source b h),
-    fun _ _ window => available_of_fits fit (window b h), separates_of_fits fit h.2.2.1,
+    fun _ _ window => available_of_fits fit (window b h), fun _ loan => canBorrow_of_fits fit (loan b h),
+    separates_of_fits fit h.2.2.1,
     path_obligations_of_fits fit typed h.2.2.2⟩
 
 theorem PathReads.formals (h : PathReads g f (.call name types args windows)) :

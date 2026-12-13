@@ -37,7 +37,7 @@ theorem PathReads.complete (no : Plain.Unbound g) (h : PathReads g f op) : Reads
     rw [no]
     simp
   intro exclusive
-  exact h.exclusive _ _ fun _ reads => ((reads.2.1 pair mem).2 write src held).2 exclusive
+  exact h.lending _ fun _ reads => ((reads.2.1 pair mem).2 write src held).2 exclusive
 
 private theorem unbound_retirable (no : Plain.Unbound g) : Retirable g f op := by
   right
