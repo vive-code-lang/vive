@@ -41,11 +41,9 @@ theorem Window.loaded (w : Window) (h : dense s) (v : w.valid (s.len r)) :
     rw [Laws.isSome r h,decide_eq_true lt,decide_eq_true (Nat.lt_of_lt_of_le (w.within lt).2 v.2)]
   · simp_all
 
-def encode (k : Kind) (w : Window) :=
-  let t := Value.record [.word w.first.toUInt64,.word w.stop.toUInt64]
-  if k.wrapped then Value.record [t] else t
+def encode (w : Window) := Value.record [.word w.first.toUInt64,.word w.stop.toUInt64]
 def fields (r : Input) (k : Kind) (nth : Bool) (w : Window) (result : Option Value) :=
-  let parts := [some (value r k.receiver),some (encode k w)]
+  let parts := [some (value r k.receiver),some (encode w)]
   (parts ++ (if nth then [some (Value.word (r.scalar "skip"))] else []) ++ [result]).toArray
 def expected (k : Kind) (back nth : Bool) (r : Input) : Adapter.Call :=
   let w := current r
@@ -55,14 +53,13 @@ def expected (k : Kind) (back nth : Bool) (r : Input) : Adapter.Call :=
 
 @[simp] theorem tuple_value (r : Input) (ps) : value r (tuple ps)=Value.record (ps.map (value r)) :=
   Adapter.Payload.value_tuple ..
-theorem token_eq (r : Input) : value r (token k a b)=encode k ⟨index r a,index r b⟩ := by
-  unfold token encode
-  cases k.wrapped <;> simp [index]
-theorem slot_eq (r : Input) (h : value r t=encode k w) :
+theorem token_eq (r : Input) : value r (token a b)=encode ⟨index r a,index r b⟩ := by
+  simp [token,encode,index]
+theorem slot_eq (r : Input) (h : value r t=encode w) :
     interpret r (frame_ k nth t res) = fields r k nth w (res.map (value r)) := by
   cases nth <;> simp [frame_,fields,fill,interpret,h]
 theorem updated (r : Input) (lt : index r i<index r high) :
-    value r (update k back i) = encode k ((current r).trim back (index r i)) := by
+    value r (update back i) = encode ((current r).trim back (index r i)) := by
   have h : index r i + index r 1 < 2^64 := by
     have hi : index r high < 2^64 := (evaluate r high).toNat_lt
     rw [atOne]; omega
@@ -73,9 +70,9 @@ abbrev valid (k : Kind) (r : Input) := (current r).valid (k.source.len r)
 private theorem plans (d : dense k.source) (h : valid k r)
     (test : Question.test r q = decide (distance r nth < (current r).remaining))
     (target : distance r nth < (current r).remaining → index r i=(current r).pick back (distance r nth))
-    (done : ¬distance r nth < (current r).remaining → value r e=encode k (current r).done) :
+    (done : ¬distance r nth < (current r).remaining → value r e=encode (current r).done) :
     (plan k back nth q i e).spec r = expected k back nth r := by
-  have pre : value r (pos k) = encode k (current r) := token_eq r
+  have pre : value r pos = encode (current r) := token_eq r
   unfold Contract.spec Contract.answer plan expected Window.move Window.get
   by_cases lt : distance r nth < (current r).remaining
   · have hit : index r i < index r high := by rw [target lt]; exact ((current r).within lt).2
@@ -120,7 +117,7 @@ theorem step_exact (d : dense k.source) (h : valid k r) :
     rw [pos,token_eq,show index r low=index r high by omega]; rfl
 def all (k : Kind) (r : Input) : Window := ⟨0,k.source.len r⟩
 theorem create_exact (h : bounded k.source r) : (create k).spec r =
-    observed r [k.receiver] 1 (some [encode k (all k r)]) := by
+    observed r [k.receiver] 1 (some [encode (all k r)]) := by
   unfold create
   rw [read]
   simp [yes,Diagram.eval,token_eq,all,atLength _ _ h]
@@ -132,7 +129,7 @@ theorem size_exact (h : valid k r) : (size k).spec r =
     simpa [index,left,current,Window.remaining] using eq
   unfold size Sequence.count
   rw [read]; simp [yes,Diagram.eval,word]
-theorem clone_exact : (clone k).spec r = observed r (args k) 1 (some [encode k (current r)]) := by
+theorem clone_exact : (clone k).spec r = observed r (args k) 1 (some [encode (current r)]) := by
   unfold clone; rw [read]; simp [yes,Diagram.eval,pos,current,token_eq]
 theorem rest_exact (d : dense k.source) (h : valid k r) :
     (rest k).spec r = observed r (args k) 1 (some [descriptor k.source r (current r).first (current r).stop]) := by

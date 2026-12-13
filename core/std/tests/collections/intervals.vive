@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.vector as vec
+import std.binary_heap (heap_init, heap_push, heap_peek, heap_iter, heap_iter_next_back, heap_iter_len, heap_iter_clone)
+
+record Score rank:word derive copy forget
+
+pub fn main()
+  using xs := vec.init<Score>(2)?
+  vec.push(edit xs, Score(3))?
+  vec.push(edit xs, Score(11))?
+  using view := &xs
+  using position := vec.iter(view)?
+  using first := vec.iter_next(view, edit position)?
+  using other := vec.iter_clone(view, position)?
+  using last := vec.iter_next_back(view, edit other)?
+  guard first.rank == 3, last.rank == 11, vec.iter_len(view, position)? == 1
+
+  using heap := heap_init<Score>(2)?
+  heap_push(edit heap, Score(3))?
+  heap_push(edit heap, Score(11))?
+  using root := &heap
+  using top := heap_peek(root)?
+  using walk := heap_iter(root)?
+  using copy := heap_iter_clone(root, walk)?
+  using lower := heap_iter_next_back(root, edit walk)?
+  guard lower.rank == 3, top.rank == 11, heap_iter_len(root, copy)? == 2

@@ -4,8 +4,7 @@ import std.owned_vector (Vector, vector_clear, vector_compare_at, vector_order_a
 pub family HeapOperations
   places: word
   places cells:buffer<T> vec:Vector<T>
-  signature View<T> heap:&BinaryHeap<T>
-  signature Reader<T> edit heap:&BinaryHeap<T>
+  signature Reader<T> heap:&BinaryHeap<T>
   arithmetic wrapping
 
   fn heap_sift_up<T> edit cells pos
@@ -60,9 +59,9 @@ namespace heap
     buffer.init cells cap ?
     pack heap cells
 
-  pub fn len:View -> n => heap.cells.len
-  pub fn is_empty:View -> empty => heap.cells.len == 0
-  pub fn capacity:View -> count => heap.cells.capacity
+  pub fn len:Reader -> n => heap.cells.len
+  pub fn is_empty:Reader -> empty => heap.cells.len == 0
+  pub fn capacity:Reader -> count => heap.cells.capacity
 
   # Iteration borrows the backing vector in heap order.
   pub fn as_slice:Reader -> view:T[] => heap.cells[..]

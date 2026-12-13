@@ -1,7 +1,23 @@
 import std/owned_deque.vive
 import std/linked_list.vive
 import std/vector_transfer.vive
+import std/vector_iter.vive
+import std/binary_heap.vive
 calls vector: split_off
+
+private fn check_cursors(edit view:&Vector<word>, edit root:&BinaryHeap<word>)
+  using pos := vector_iter(edit view)?
+  guard vector_iter_len(view, edit pos)? == 1
+  using last := vector_iter_next_back(edit view, edit pos)?
+  using cursor := heap_iter(edit root)?
+  using copy := heap_iter_clone(edit root, edit cursor)?
+  guard heap_iter_len(edit root, edit copy)? == 1
+  using top := heap_peek(edit root)?
+  let a b:word
+  dup a last
+  dup b top
+  guard a == 13
+  guard b == 19
 
 private fn peek(edit parent:&Deque<word>):word
   using cursor := deque_iter(edit parent)?
@@ -19,6 +35,9 @@ fn main():word
   using q := deque_init<word>(1)?
   using items := vector_init<word>(1)?
   vector_push(edit items, word(13))?
+  using heap := heap_init<word>(1)?
+  heap_push(edit heap, word(19))?
+  check_cursors(&items, &heap)?
   pivot := word(0)
   using suffix := split_off <word>(edit items, at: edit pivot)?
   deque_push_back(edit q, vector_pop(edit suffix)?)?

@@ -32,7 +32,16 @@ def sub (s : Source) := read s (Sequence.sub s) "sub"
 def get (s : Source) := read s (Sequence.atIndex s) "atIndex" "Borrows the indexed item" bad
 def head := read view (Sequence.first view) "first" "Borrows the first item" empty
 def tail := read view (Sequence.last view) "last" "Borrows the last item" empty
-def whole := read buffer (Sequence.entire buffer (Sequence.root buffer)) "entire" "Borrows all initialized elements" "Always succeeds"
+def whole (source : Term) := read buffer (Sequence.entire buffer source) "entire"
+  "Borrows all initialized elements" "Always succeeds"
+def heapRoot := tuple [store buffer]
+def peek (owner : Term) := read buffer (Sequence.get buffer [owner.ref] 0) "get"
+  "Borrows the resident root" empty
+def retainItem :=
+  let left := arg "left"
+  let scan := tuple [store buffer, bits left, bits (arg "repair")]
+  read buffer (Sequence.get buffer [scan.ref] (left-1)) "get"
+    "Borrows the last unvisited heap resident" "Refuses when no unvisited resident remains"
 def zero := read view (Sequence.isEmpty [store view] (length view)) "isEmpty" "Returns 1 iff the window is empty" "Always succeeds"
 def split := read view (Sequence.splitAt view) "splitAt" "Returns the prefix and suffix at the selected position" bad
 def front := read view (Sequence.splitFirst view) "splitFirst" "Returns the first loan and the remaining suffix" empty
@@ -72,8 +81,12 @@ def method : String → Option Rule
   | "slice_split_first" => some front
   | "slice_split_last" => some back
   | "vector_slice" => some (sub buffer)
-  | "vector_as_slice" => some whole
+  | "vector_as_slice" => some (whole (Sequence.root buffer))
   | "vector_get" => some (get buffer)
+  | "heap_as_slice" => some (whole heapRoot.ref)
+  | "heap_peek" => some (peek heapRoot)
+  | "heap_peek_mut_get" => some (peek (tuple [heapRoot]))
+  | "heap_retain_item" => some retainItem
   | name =>
     if name.startsWith "slice_" then iterator Iterator.slice (name.drop 6)
     else if name.startsWith "vector_" then iterator Iterator.vector (name.drop 7)

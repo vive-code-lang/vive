@@ -1,38 +1,27 @@
 import std.iter_steps (IterSteps)
-import std.owned_vector (Vector)
+import std.owned_vector (Vector, vector_len, vector_get)
 
-# The half-open interval belongs to this particular shared vector view.
-pub opaque record VectorIter<T> anchored Vector<T> front back:word
+# The interval belongs to one shared view of the initialized buffer.
+pub family BufferIter prefix Position Store parent length get
+  pub opaque record Position<T> anchored Store<T> front back:word
+  places {parent}:&Store<T> iter:Position<T>@{parent}
+  namespace prefix
+    arithmetic wrapping
+    pub fn iter<T> parent -> iter => .(0, length(parent)?)
 
-places iter:VectorIter<T>@vec item:&T@vec vec:&Vector<T>
+    pub fn iter_len<T> parent iter -> n:word => iter.back - iter.front
+    pub fn iter_clone<T> parent iter -> copy:Position<T>@{parent} => .(iter.front, iter.back)
 
-pub fn vector_iter<T> edit vec -> iter
-  first := 0
-  end := vec.len
-  pack iter first end
+    static for step reverse in IterSteps
+      pub fn iter_{step}<T> parent edit iter -> item:&T
+        with edit iter as first end
+          guard first < end
+          if reverse == 0
+            item = get(parent, first)?
+            first += 1
+          else
+            index := end - 1
+            item = get(parent, index)?
+            end = index
 
-pub fn vector_iter_len<T> vec edit iter -> n:word
-  with edit iter as first end
-    n = end -% first
-
-pub fn vector_iter_clone<T> vec edit iter -> copy:VectorIter<T>@vec
-  let hi lo:word
-  with edit iter as first end
-    lo, hi = first, end
-    pack copy lo hi
-
-fn vector_iter_step<T> edit vec iter, reverse:word -> item
-  with edit iter as first end
-    guard first < end
-    index := end -% 1
-    select.nz index reverse index first
-    buffer.borrow item vec index ?
-    if reverse == 0
-      first +%= 1
-      goto done
-    end = index
-    done:
-
-static for step reverse in IterSteps
-  pub fn vector_iter_{step}<T> edit vec edit iter -> item
-    invoke vector_iter_step .. reverse item ?
+instantiate BufferIter vector VectorIter Vector vec vector_len vector_get

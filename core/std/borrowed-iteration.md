@@ -150,6 +150,7 @@ the write has already taken place.
 | Collection | Open with | What each step reads |
 | --- | --- | --- |
 | [Vector](owned-vector.md) | `vector_iter` | `vector_iter_next` and `vector_iter_next_back` share a half-open interval. `vector_iter_len` counts what remains. [Source](vector_iter.vive) |
+| [Binary heap](../bench/heap-storage/README.md#shared-heap-iterators) | `heap_iter` | Both ends walk the backing array in heap order. `heap_iter_len` counts what remains. [Source](binary_heap.vive) |
 | [Deque](owned-collections.md) | `deque_iter` | Both ends follow logical order through the wrap. The length counts unvisited elements. [Source](owned_deque.vive) |
 | [Linked list](linked-list.md) | `list_iter` | Both ends follow private node links and maintain one remaining count. [Source](linked_list.vive) |
 | [Hash map](owned-collections.md) | `map_iter`, `map_keys`, `map_values` | Pairs, keys or values in bucket order, skipping vacancies. A cloned projection starts at the current position. The count includes only unvisited residents. [Source](owned_map_core.vive) |
@@ -160,19 +161,29 @@ the write has already taken place.
 
 ## Define both steps together
 
-The [iter_steps](iter_steps.vive) module exports the static table
-`IterSteps`. Its rows pair `next` with `0` and `next_back` with `1`.
-The [vector iterator](vector_iter.vive) uses the name for its public
-procedure and passes the flag to its private worker.
+Vector and heap iterators share the [`BufferIter` family](vector_iter.vive).
+Each collection supplies its own position type, shared receiver, length and
+indexed loan. The vector declares
 
 ```vive
-static for step reverse in IterSteps
-  fn vector_iter_{step}<T> edit vec edit iter -> item
-    vector_iter_step .. reverse item ?
+instantiate BufferIter vector VectorIter Vector vec vector_len vector_get
 ```
 
-A wrapper can skip the flag with `static for step _ in IterSteps`
-and call the matching step of its inner iterator.
+The [`IterSteps` table](iter_steps.vive) pairs `next` with `0` and
+`next_back` with `1`. Each step borrows an item before changing its
+endpoint. On refusal the position stays unchanged.
+
+Pass the same view to every call. Use `heap_iter_next(view, edit pos)?`
+to advance, `heap_iter_len(view, pos)?` to count and
+`heap_iter_clone(view, pos)?` to open an independent position.
+The [vector and heap example](tests/collections/intervals.vive) keeps
+resident loans live across these calls.
+
+For a single loan use `vector_get(view, i)?` or `heap_peek(view)?`.
+The latter lends the maximum. `heap_as_slice(view)?` exposes all items
+in heap order. A root guard lends its item with `heap_peek_mut_get(&guard)?`.
+A retain cursor lends its next candidate with `heap_retain_item(&scan)?`.
+End the loan before editing or consuming the guard or scan.
 
 ## Diagnose a loan error
 

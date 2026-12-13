@@ -262,7 +262,7 @@ namespace vector
     expand CompareVectorAt ..
 
   # A successful element loan keeps the caller's vector view alive.
-  pub fn get<T> edit vec:&Vector<T> index -> item:&T
+  pub fn get<T> vec:&Vector<T> index -> item:&T
     buffer.borrow item vec index ?
 
   # Copy one word while keeping every element and the vector in place.

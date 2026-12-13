@@ -3,48 +3,17 @@ import std.iter_steps (IterSteps)
 import std.owned_vector (Vector, vector_compare_at)
 import std.indexed_heap
 import std.vector_into_iter (VectorDrain, vector_drain, vector_drain_close, vector_drain_finish_empty, vector_drain_len, vector_drain_next, vector_drain_next_back, vector_into_iter)
-import std.vector_iter (VectorIter, vector_iter, vector_iter_clone, vector_iter_len, vector_iter_next, vector_iter_next_back)
+import std.vector_iter (BufferIter)
 import std.swap (swap)
 
 instantiate HeapOperations
 places: word
 places heap:BinaryHeap<T> vec:Vector<T> item:T
 places scan:HeapRetain<T> guard:HeapPeekMut<T> edit:HeapRootEdit<T>
-places drain:HeapDrain<T> iter:HeapIter<T>@heap
-places inner:VectorIter<T>@cells
-signature Cursor<T> edit heap:&BinaryHeap<T> edit iter
+places drain:HeapDrain<T>
 
-
-pub opaque record HeapIter<T> anchored BinaryHeap<T> via cells inner:VectorIter<T>
-
-namespace heap
-  arithmetic wrapping
-  pub fn iter:Reader -> iter
-    let inner
-    cells := &heap.cells
-    invoke vector_iter cells inner ?
-    pack iter inner
-
-  pub fn iter_len:Cursor -> n
-    cells := &heap.cells
-    let inner
-    with edit iter as ..
-      invoke vector_iter_len cells inner n ?
-
-  pub fn iter_clone:Cursor -> copy:HeapIter<T>@heap
-    let other:VectorIter<T>@cells
-    cells := &heap.cells
-    let inner
-    with edit iter as ..
-      invoke vector_iter_clone cells inner other ?
-      pack copy other
-
-  static for step _ in IterSteps
-    pub fn iter_{step}:Cursor -> item:&T
-      cells := &heap.cells
-      let inner
-      with edit iter as ..
-        invoke vector_iter_{step} cells inner item ?
+fn heap_at<T> heap:&BinaryHeap<T> index -> item:&T => &heap.cells[index]
+instantiate BufferIter heap HeapIter BinaryHeap heap heap_len heap_at
 
 # A drain owns the heap until the caller recovers its empty storage.
 pub resource HeapDrain<T> inner:VectorDrain<T>
@@ -81,7 +50,7 @@ namespace heap
     repair := 0
     pack scan ..
 
-  pub fn retain_item<T> edit scan:&HeapRetain<T> -> item:&T => &scan.cells[scan.left - 1]
+  pub fn retain_item<T> scan:&HeapRetain<T> -> item:&T => &scan.cells[scan.left - 1]
 
   pub fn retain_keep<T> edit scan
     with edit scan as ..
@@ -170,7 +139,7 @@ namespace heap
     guard heap.cells.len != 0
     pack guard heap
 
-  pub fn peek_mut_get<T> edit guard:&HeapPeekMut<T> -> item:&T => peek(&guard.heap)?
+  pub fn peek_mut_get<T> guard:&HeapPeekMut<T> -> item:&T => peek(&guard.heap)?
 
   pub fn peek_mut_release<T> take guard -> heap ! guard
     unpack guard heap
