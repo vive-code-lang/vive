@@ -71,5 +71,18 @@
       "mentions": "expects E",
       "at": "units.vive"
     }
-  ]
+  ],
+  "mutation": {
+    "id": "private-dependency-body",
+    "file": "units.vive",
+    "replace": [
+      "n + 1",
+      "n + 2"
+    ],
+    "case": "run-0",
+    "words": [
+      0,
+      2
+    ]
+  }
 }

@@ -1,5 +1,7 @@
-module exposed;
-pub domain N = 0..7;
-pub domain E = 0..1;
-pub Ok(n:N) -> N { return n + 1; }
-pub Err(n:N) -> N { return n + 2; }
+module exposed
+pub domain N = 0..=7
+pub domain E = 0..=1
+
+pub fn Ok(n:N):N => n + 1
+
+pub fn Err(n:N):N => n + 2

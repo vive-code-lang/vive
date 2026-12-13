@@ -1,18 +1,12 @@
-# Contextual constructor and lexical-name regression
+# Calls and constructors with the same name
 
-Jeff/DefraLens found a source-resolution defect in public `4eb49d5c`: an imported
-scalar helper named `Ok` or `Err` could bind to a same-named root helper. Jeff's
-laptop confirmed the wrong emitted path. These sources and literal outcomes are
-frozen before the repair, not derived from the compiler's observations.
+The [units module](units.vive) has a private function named `Ok`. In `Result.Ok(Ok(n)?)`, the inner call increments `n` and the outer constructor packages that value. [Another module](domaincase.vive) uses `Ok` for a numeric domain. The [client](entry.vive) and its [counterpart without local helpers](clean.vive) must agree on all [60 literal cases](cases.json).
 
-Both roots must have the same outputs, with and without unrelated root helpers.
-Scalar helper calls, inferred scalar locals, domain conversions, typed outcome
-locals/assignments, private outcome-input inference and explicit qualified calls
-retain their own meaning. A determined Result context chooses its constructor;
-inside its scalar payload, the same spelling resolves lexically again. A missing
-local helper must not capture a root function, and a qualified scalar helper does
-not turn into a Result constructor. Run both lowering strategies and actual
-Reference/native outputs; emitted text inspection alone is insufficient.
+From the repository root, run `python3 -m unittest surface.tests.component.test_module_lexical`. For the Reference and native checks, use [the module replay](../README.md#replay-reference-and-native-behavior) with `--corpus lexical`. The [authored observer](observe.vive) reads the tag and payload. The original [C observer](../observer.c) checks both output sentinels on refusal. The replay also checks [two lookup errors and a private helper edit](lookup.json). The edit changes `next(2)` from `Ok(3)` to `Ok(2)` while the public declaration stays the same.
+
+## Retained draft evidence
+
+The [draft sources and replay](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/modules/lexical) used braced declarations and two lowering strategies. The [original rejection packet](rejections.json) records their diagnostics.
 
 The repair in `892d0d9e` passes [the retained full-flow replay](../../../../docs/spec/results/surface-module-lexical.json)
 at source `faaeaf2e`, using Core tools built from `9a2dd5ea`. Each compiler runs

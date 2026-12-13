@@ -26,7 +26,7 @@ The [original packet](io-cases.json) records a size refusal for IO09. The curren
 
 ## Replay reference and native behavior
 
-The [base cases](cases.json) cover 36 inputs. The [authored client](fixtures/observe.vive) checks the raw input against each entry's domain. It returns tag 0 for `Ok` or 1 for `Err`, followed by the payload. For an invalid input or failed conversion, Reference reports `err`. The original [C observer](observer.c) calls that outcome `trap` and checks that neither output was written.
+The [base cases](cases.json) cover 36 inputs. The [authored client](fixtures/observe.vive) checks the raw input against each entry's domain. It reads the stored tag and returns it with the payload. The expected tag is 0 for `Ok` and 1 for `Err`. For an invalid input or failed conversion, Reference reports `err`. The original [C observer](observer.c) calls that outcome `trap` and checks that neither output was written.
 
 The runner compares the original literal expectations with Reference and with native C at O0, O2 and under ASan/UBSan. It also checks eight [current lookup failures](lookup.json) and a private dependency edit. Three [historical refusals](rejections.json) have changed. The [component suite](../component/test_modules.py) exercises a cycle with resolved declarations, an import after a domain and a public function that returns a private nominal value. A client can pass the value to another public function without being able to name its type.
 
@@ -41,6 +41,8 @@ python3 surface/tests/modules/replay.py --cc gcc \
 ```
 
 The [runner](replay.py) checks the tracked tree before and after the replay. A successful run exits with zero and sets `passed` to `true` in the JSON. On failure, inspect `error` and the stage's captured output. Add `--edited` and select fresh paths to run the six [edited cases](edited-cases.json). The editor replaces the body of `run` with `return u.bump(u.N(0))?` and rejects an earlier revision after the dependency changes.
+
+The same runner accepts `--corpus lexical` for [calls and constructors with the same name](lexical/README.md) or `--corpus outcomes` for [variants across modules](outcomes/README.md). It executes two roots for each corpus and checks that an admitted dependency edit changes the selected outcome.
 
 ## Inspect retained results
 

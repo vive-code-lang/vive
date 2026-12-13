@@ -1,6 +1,8 @@
-module other;
-pub domain N = 0..7;
-pub domain Code = 0..1;
-pub sum Report { Value(N), Fault(Code), Pair(Code,Code), Empty }
-pub make(n:N) -> Report { return Value(n); }
-pub Value(n:N) -> N { return n; }
+module other
+pub domain N = 0..=7
+pub domain Code = 0..=1
+pub variant Report = Value value:N | Fault code:Code | Pair first last:Code | Empty derive copy forget
+
+pub fn make(n:N):Report => Report.Value(n)
+
+pub fn Value(n:N):N => n

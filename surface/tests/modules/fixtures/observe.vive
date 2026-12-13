@@ -4,9 +4,11 @@ import other
 
 family Observe name Type
   pub fn name(raw:word) -> tag:word payload:word
-    match entry.name(Type(raw))?
-      Ok(v) => return 0, word(v)
-      Err(e) => return 1, word(e)
+    value := entry.name(Type(raw))?
+    ordinal := value.tag
+    match value
+      Ok(v) => return ordinal, word(v)
+      Err(e) => return ordinal, word(e)
 
 instantiate Observe run units.N
 instantiate Observe alias units.N

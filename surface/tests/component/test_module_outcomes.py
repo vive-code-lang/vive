@@ -1,114 +1,118 @@
-"""Nominal outcomes retain visibility and contextual/lexical calls across files."""
+"""Imported variants retain their identity, case order and lexical helpers."""
 import json
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, check, export, load
+from surface.tests.native import Diagnostic, request
+from surface.tools import context
 
 
-HERE=Path(__file__).resolve().parents[1]/'modules/outcomes'
+HERE = Path(__file__).resolve().parents[1] / 'modules/outcomes'
+ROOT = HERE.parents[3]
 
 
-def copy_sources(root):
-    for path in HERE.glob('*.vive'):shutil.copy(path,root/path.name)
-    return root/'entry.vive'
+def selected(path, *flags):
+    output = subprocess.check_output([ROOT/'vive', 'core-api', path, '--select', 'direct', *flags])
+    return json.loads(output)
 
 
 class ModuleOutcomes(unittest.TestCase):
-    def test_scalar_tag_helper_binding_infers_its_outcome_input(self):
-        checked=load(HERE/'entry.vive')
-        self.assertEqual(checked.functions['Fault']['parameters'][0][1],'outcomes.Report')
-        self.assertEqual(set(checked.functions['extract']['calls']),{'Fault','outcomes.inferred'})
-        export(checked, 'extract');export(checked, 'extract', calls='shared')
+    def test_scalar_helper_can_consume_the_outcome_that_names_it(self):
+        path = HERE/'entry.vive'
+        functions = context.inspect(path, 'extract', dependencies=True)['functions']
+        self.assertEqual(set(functions['extract']['calls']), {'Fault', 'outcomes.vive::inferred'})
+        sig, = request('signature', path=path, entry='Fault')['signatures']
+        self.assertEqual(sig['parameters'][0]['type'], 'a.Report')
+        self.assertEqual(request('run', path=path, entry='extract', inputs=[6])['observation']['result'], 6)
 
-    def test_unknown_constructor_argument_context_stays_order_independent(self):
-        header='module sample; domain N=0..7; sum Report { Value(N), Empty } '
-        functions=[
-            'work(n)->Report{return accept(Value(n));}',
-            'accept(r)->Report{return r;}',
-            'Value(r:Report)->N{match r{Value(n)=>{return n;}Empty=>{return 0;}}}',
-            'pub run(n:N)->Report{return work(n);}',
+    def test_nested_constructor_and_lexical_helper_ignore_declaration_order(self):
+        header = 'pub domain N = 0..=7\npub variant Report = Value v:N | Empty derive copy forget\n'
+        functions = [
+            'fn work(n:N):Report => accept(Report.Value(n))?',
+            'fn accept(r:Report):Report => r',
+            'fn Value(val r:Report):N\n  match r\n    Value(n) => return n\n    Empty => return 0',
+            'pub fn run(n:N):N => Value(work(n)?)?',
         ]
-        for order in (functions,list(reversed(functions))):
-            checked=check(header+' '.join(order))
-            self.assertEqual(checked.functions['work']['parameters'][0][1],'N')
-            self.assertEqual(checked.functions['accept']['parameters'][0][1],'Report')
+        for order in (functions, list(reversed(functions))):
+            source = header + '\n'.join(order)
+            got = request('run', path='sample.vive', source=source, entry='run', inputs=[5])
+            self.assertEqual(got['observation']['result'], 5)
 
     def test_qualified_nominals_and_lexical_payload_calls(self):
-        checked=load(HERE/'entry.vive')
-        self.assertEqual(checked.functions['direct']['result'],'outcomes.Report')
-        self.assertEqual(checked.functions['other']['result'],'other.Report')
-        self.assertNotEqual(checked.functions['direct']['result'],checked.functions['other']['result'])
-        self.assertEqual(set(checked.functions['outcomes.compute']['calls']),{'outcomes.Value'})
-        self.assertEqual(set(checked.functions['qualified']['calls']),{'other.Value'})
-        self.assertEqual(checked.functions['outcomes.accept']['parameters'][0][1],
-                         'outcomes.Report')
+        path = HERE/'entry.vive'
+        rows = {r['name']: r for r in request('signature', path=path)['signatures']}
+        self.assertEqual(rows['direct']['success'][0]['type'], 'a.Report')
+        self.assertEqual(rows['other']['success'][0]['type'], 'c.Report')
+        for root in (path, HERE/'clean.vive'):
+            for name, payload in (('direct', 4), ('diamond', 4), ('inferred', 3), ('qualified', 3)):
+                result = request('run', path=root, entry=name, inputs=[3])['observation']['result']
+                self.assertEqual(result, {'tag': 'Value', 'payload': [payload]})
 
-    def test_both_roots_lower_identically_for_every_frozen_entry(self):
-        checked=[load(HERE/name) for name in ('entry.vive','clean.vive')]
-        entries=json.loads((HERE/'cases.json').read_text())['dimensions']
-        for entry in entries:
-            for strategy in ('inline','shared'):
-                with self.subTest(entry=entry,strategy=strategy):
-                    self.assertEqual(export(checked[0], entry, calls=strategy)[0],
-                                     export(checked[1], entry, calls=strategy)[0])
+    def test_lookup_failures_identify_the_defining_file(self):
+        for case in json.loads((HERE/'lookup.json').read_text())['cases']:
+            with self.subTest(case=case['id']):
+                with self.assertRaises(Diagnostic) as caught:
+                    request('check', path=HERE/'entry.vive', source=case['source'], files=case['files'])
+                self.assertEqual(caught.exception.code, case['diagnostic'])
+                self.assertEqual(Path(caught.exception.token.source).name, case['at'])
+                self.assertIn(case['mentions'], caught.exception.message)
 
-    def test_frozen_refusals_have_their_own_origin(self):
-        for case in json.loads((HERE/'rejections.json').read_text())['cases']:
-            with self.subTest(case=case['id']),tempfile.TemporaryDirectory() as directory:
-                root=Path(directory);entry=copy_sources(root);entry.write_text(case['source'])
-                for name,text in case.get('files',{}).items():(root/name).write_text(text)
-                if case['id'] == 'nested-payload':
-                    load(entry)
-                    continue
-                if case['id']=='public-outcome-input':
-                    # Historical refusal retained; the public-outcomes corpus
-                    # qualifies its promotion with literal ABI observations.
-                    checked=load(entry)
-                    export(checked, 'run');export(checked, 'run', calls='shared')
-                    continue
-                with self.assertRaises(Diagnostic) as caught:load(entry)
-                self.assertEqual(caught.exception.code,case['diagnostic'])
-                self.assertEqual(caught.exception.token.source,case['origin'])
+    def test_selected_interface_contains_only_the_result_and_its_payloads(self):
+        interface = selected(HERE/'entry.vive', '--within')
+        report, = interface['nominals']
+        self.assertEqual(report['name'], 'a.Report')
+        self.assertEqual([(case['name'], [t['kind'] for t in case['payload']]) for case in report['alternatives']],
+                         [('Value', ['a.N']), ('Fault', ['a.Code']), ('Pair', ['a.Code', 'a.Code']), ('Empty', [])])
 
-    def test_api_closure_excludes_private_and_unused_imported_sums(self):
-        checked=load(HERE/'entry.vive');all_api=checked.api()
-        self.assertEqual(set(all_api['sums']),{'outcomes.Report','outcomes.Audit','other.Report'})
-        self.assertNotIn('outcomes.Scratch',all_api['domains'])
-        selected=checked.api('direct')
-        self.assertEqual(set(selected['sums']),{'outcomes.Report'})
-        self.assertEqual(set(selected['domains']),{'outcomes.N','outcomes.Code'})
-        self.assertEqual(selected['sums']['outcomes.Report'],[
-            ['Value',['outcomes.N']],['Fault',['outcomes.Code']],['Pair',['outcomes.Code','outcomes.Code']],['Empty',[]]])
+    def test_relocation_and_aliases_keep_case_order(self):
+        expected = selected(HERE/'entry.vive')
         with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory);entry=copy_sources(root)
-            entry.write_text('module client; import outcomes as a; pub sum Public { Have(a.N) } sum Secret { Hidden(a.Code) } pub run(n:a.N)->a.N{return n;}')
-            api=load(entry).api()
-            self.assertEqual(set(api['sums']),{'client.Public'})
-            self.assertEqual(set(api['domains']),{'outcomes.N'})
-            self.assertNotIn('sums',load(entry).api('run'))
+            root = Path(directory)
+            for path in HERE.glob('*.vive'):
+                shutil.copyfile(path, root/path.name)
+            entry = root/'entry.vive'
+            entry.write_text(entry.read_text().replace('outcomes as a\n', 'outcomes as z\n').replace('a.', 'z.'))
+            self.assertEqual(selected(entry), expected)
+            dependency = root/'outcomes.vive'
+            source = dependency.read_text()
+            dependency.write_text(source.replace('n + 1', 'n'))
+            self.assertEqual(selected(entry), expected)
+            dependency.write_text(source.replace('Value value:N | Fault code:Code', 'Fault code:Code | Value value:N'))
+            self.assertNotEqual(selected(entry), expected)
+            run = request('run', path=root/'observe.vive', entry='direct', inputs=[3])
+            self.assertEqual(run['observation']['result'], [1, 4, 0])
 
-    def test_aliases_and_relocation_preserve_api_while_tag_order_changes_it(self):
-        expected=load(HERE/'entry.vive').api('direct')
-        with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory);entry=copy_sources(root)
-            entry.write_text(entry.read_text().replace('outcomes as a;','outcomes as z;').replace('a.','z.'))
-            self.assertEqual(load(entry).api('direct'),expected)
-            dependency=root/'outcomes.vive';source=dependency.read_text()
-            dependency.write_text(source.replace('return n + 1;','return n;'))
-            self.assertEqual(load(entry).api('direct'),expected)
-            dependency.write_text(source.replace('Value(N), Fault(Code)','Fault(Code), Value(N)'))
-            self.assertNotEqual(load(entry).api('direct')['fingerprint'],expected['fingerprint'])
+    def test_public_call_can_forward_a_private_variant_and_payload(self):
+        files = {'secret.vive': """domain Small = 0..=3
+variant Private = Stored value:Small derive copy forget
+pub variant Envelope = Box item:Private derive copy forget
+pub fn hide(x:word):Private => Stored(Small(x))
+pub fn reveal(val e:Envelope):word
+  match e
+    Box(item) =>
+      match item
+        Stored(n) => return word(n)
+"""}
+        source = 'import secret (Envelope)\npub fn run(x:word):word => secret.reveal(Envelope.Box(secret.hide(x)?))?'
+        fields = dict(path='client.vive', files=files)
+        self.assertEqual(request('run', **fields, source=source, entry='run', inputs=[3])['observation']['result'], 3)
+        self.assertEqual(request('run', **fields, source=source, entry='run', inputs=[4])['observation']['status'], 'err')
+        with self.assertRaises(Diagnostic) as caught:
+            request('check', **fields, source=source.replace('(Envelope)', '(Envelope, Private)'))
+        self.assertIn('Private', caught.exception.message)
 
-    def test_unused_public_sum_requires_closed_payloads_but_private_sum_does_not(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory);entry=copy_sources(root)
-            (root/'outcomes.vive').write_text((root/'outcomes.vive').read_text().replace('sum Private','pub sum Private'))
-            with self.assertRaises(Diagnostic) as caught:load(entry)
-            self.assertEqual(caught.exception.code,'S_VISIBILITY')
-            self.assertEqual(caught.exception.token.source,'outcomes.vive')
+    def test_public_nested_input_round_trips_an_imported_variant(self):
+        source = """import outcomes as a
+pub variant Outer = Box item:a.Report derive copy forget
+pub fn run(val item:Outer):Outer => item
+"""
+        value = {'tag': 'Box', 'payload': [{'tag': 'Pair', 'payload': [1, 0]}]}
+        got = request('run', path=HERE/'entry.vive', source=source, entry='run', inputs=[value])
+        self.assertEqual(got['observation']['result'], value)
 
 
-if __name__=='__main__':unittest.main()
+if __name__ == '__main__':
+    unittest.main()

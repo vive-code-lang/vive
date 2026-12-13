@@ -1,3 +1,4 @@
-module bridge;
-import outcomes as o;
-pub forwarded(n:o.N) -> o.Report { return o.compute(n); }
+module bridge
+import outcomes as o
+
+pub fn forwarded(n:o.N):o.Report => o.compute(n)?

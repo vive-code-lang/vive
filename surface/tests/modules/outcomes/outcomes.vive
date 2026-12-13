@@ -1,16 +1,19 @@
-module outcomes;
-pub domain N = 0..7;
-pub domain Code = 0..1;
-domain Scratch = 0..15;
-pub sum Report { Value(N), Fault(Code), Pair(Code,Code), Empty }
-pub sum Audit { Three(Code,Code,Code), Silent }
-sum Private { Hidden(Scratch) }
-Value(n:N) -> N { return n + 1; }
-accept(value) -> Report { return value; }
-pub compute(n:N) -> Report {
-    if n == 0 { return Empty(); }
-    if n == 1 { return Fault(0); }
-    if n == 2 { return Pair(0,1); }
-    return Value(Value(n));
-}
-pub inferred(n:N) -> Report { return accept(Value(n)); }
+module outcomes
+pub domain N = 0..=7
+pub domain Code = 0..=1
+domain Scratch = 0..=15
+pub variant Report = Value value:N | Fault code:Code | Pair first last:Code | Empty derive copy forget
+pub variant Audit = Three a b c:Code | Silent derive copy forget
+variant Private = Hidden value:Scratch derive copy forget
+
+fn Value(n:N):N => n + 1
+
+fn accept(value:Report):Report => value
+
+pub fn compute(n:N):Report
+  if n == 0 return Report.Empty()
+  if n == 1 return Report.Fault(0)
+  if n == 2 return Report.Pair(0, 1)
+  return Report.Value(Value(n)?)
+
+pub fn inferred(n:N):Report => accept(Report.Value(n))?

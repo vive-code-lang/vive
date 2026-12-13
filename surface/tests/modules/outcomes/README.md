@@ -1,50 +1,21 @@
-# Named outcomes across pure modules
+# Variants across modules
 
-Status: Surface-to-Core qualification passed. The original eighty cases and the
-eight later binding holdouts retain separate freezes and execution records. The
-paired S-MODULE-002 reference is being composed; the Core source review stays
-separate from the actual tool build used here.
+[Two modules](outcomes.vive) declare a `Report` with the same alternatives. The [second declaration](other.vive) has its own identity. The client may call the first module directly or through [a bridge](bridge.vive). It cannot return the second module’s value as the first module’s type.
 
-Reuse the existing named `sum` syntax and contextual constructors. A sum's nominal
-identity is its declared module path plus its name; aliases, directory movement
-and diamond imports preserve it. Equal alternatives/layouts in different modules
-do not permit interchange. Tags are interpreted within a determined outcome
-contract. Bare scalar calls inside payloads still resolve in their defining
-module, including `Value(Value(n))`; unrelated entry helpers cannot capture them.
-Qualified names continue selecting public types/functions, not opening a tag
-namespace. Ambiguous helpers named after their own result alternative reject.
+Inspect the selected result and run the component tests from the repository root.
 
-A public sum must have public scalar payload domains (or Bool), even when unused.
-Public result signatures may name only public sums with closed payload contracts.
-Private sums/helpers remain private. Payloads retain the existing zero-to-three
-copyable scalar limit; nested outcomes, resources, generics and records remain
-excluded. Public outcome inputs remain unsupported. Private typed/inferred
-copyable outcome inputs retain the existing monomorphic rules.
+```sh
+./vive core-api surface/tests/modules/outcomes/entry.vive --within --select direct
+python3 -m unittest surface.tests.component.test_module_outcomes
+```
 
-Both root variants run the [80 literal cases](cases.json) under both call
-strategies, Core admission, Reference and native O0/O2/ASan+UBSan with Clang/GCC.
-Cases cover direct/diamond calls, typed locals, value copies/reassignment, all
-alternatives, two/three payloads, private outcome inference, matching and explicit
-Result conversion. The entry with the misleading scalar Value helper must agree
-with the clean entry. Declared tags and inactive zero words retain the existing
-named-outcome ABI; traps preserve every caller output sentinel.
+The query shows each alternative of `a.Report` in order. Moving the sources or editing a private helper preserves the selected declaration. Reordering alternatives changes the stored tag. The component tests also exercise public nested inputs, names shared by a helper and an alternative, and forwarding a private value without naming its type.
 
-The [thirteen refusal witnesses](rejections.json) fix visibility, nominal mismatch,
-public input, nested payload, ambiguity, incomplete matching, constructor inference
-and missing lexical helper boundaries before implementation. Retain at least one
-admitted payload-order mutation as a behavior-sensitive negative control.
+## Replay both clients
 
-API queries expose root-public sums and public result closures, including their
-ordered alternatives and required scalar domains. Imported unused/private sums
-and their implementation-only domains must not leak into root API responses.
-Selected APIs include only the selected closed contract. Body-only edits retain
-fingerprints; reordering alternatives changes their ABI/fingerprint. Core uses
-its existing word slots/calls/guards/export transport. No Core operation, foreign
-grant, runtime sum object, resource connector or native proof is introduced.
+Use [the module replay](../README.md#replay-reference-and-native-behavior) with `--corpus outcomes`. The [client](entry.vive) and its [counterpart without the local Value helper](clean.vive) each run [80 literal cases](cases.json) and [eight binding cases](binding-holdouts.json). The [authored observer](observe.vive) reads the stored tag, converts active fields to words and supplies zeros for inactive fields. The [original C caller](../../propagation/transport.py) checks untouched outputs on refusal. This exercises the word interface of the observer. It does not prescribe the memory layout of a variant.
 
-The preimplementation follow-up also freezes an explicitly qualified public scalar
-`Value` helper. It remains a function inside a payload and cannot become a tag
-when used directly as an outcome return.
+The replay checks [eight lookup failures](lookup.json) and an admitted change from `Report.Pair(0, 1)` to `Report.Pair(1, 0)`. Reference and native must both detect the swapped payload. The [original thirteen refusals](rejections.json) and [draft programs](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/modules/outcomes) remain available with their original rules and diagnostics.
 
 ## Scalar-helper binding holdout
 

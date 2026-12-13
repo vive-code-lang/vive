@@ -1,0 +1,25 @@
+import "entry.vive" as entry
+import units
+import domaincase
+import exposed
+
+family Observe name Type
+  pub fn name(raw:word) -> tag:word payload:word
+    value := entry.name(Type(raw))?
+    ordinal := value.tag
+    match value
+      Ok(v) => return ordinal, word(v)
+      Err(e) => return ordinal, word(e)
+
+instantiate Observe next units.N
+instantiate Observe later units.N
+instantiate Observe wrapped units.N
+instantiate Observe failed units.N
+instantiate Observe bound units.N
+instantiate Observe assigned units.N
+instantiate Observe through units.N
+instantiate Observe inferred_scalar units.N
+instantiate Observe cast domaincase.N
+instantiate Observe domain_wrapped domaincase.N
+instantiate Observe qualified exposed.N
+instantiate Observe qualified_err exposed.N
