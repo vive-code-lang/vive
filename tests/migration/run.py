@@ -125,16 +125,22 @@ def packages(work, draft, vive):
                                    '[dependencies]\nhelper = { path = "../helper" }\n'
                                    'std = { modules = "option format" }\n')
     (helper / "lib.vive").write_text("import raw.vive\nfragment Twice item\n  item +%= item\n  seen += 1\n"
+                                      "fn idle()\n  return\nstatic table Samples\n  sample\n"
+                                      "family SelectSample(name, rows=Samples)\n"
+                                      "  static for worker in rows\n    fn name():word\n      let out:word\n"
+                                      "      parallel worker(0,out) | idle()?\n      return out\n"
                                       "fragment Increment dst\n  value:Cell := 255\n  expand AddOne dst value\n")
     (helper / "schema.vive").write_text("bytefields Header 7 tag:u16be@1\n")
     (helper / "raw.vive").write_text("import schema.vive\n"
                                      "proc bump in x:word y?:word ok = y err =\n"
                                      "  add y x 1\n  return ok\nend\n")
     (app / "lib.vive").write_text("type Cell = u16\nfn incremented():word\n  let n:word\n  Increment n\n  return n\n"
+                                  "fn sample(n:word):word => 4 + n\ninstantiate SelectSample(read_sample)\n"
                                   "proc tag in src:bytes v?:word ok = v err =\n"
                                   "  bytes.read v src Header.tag ?\n  add v v Header.extent\n  return ok\nend\n"
                                   "fn read(edit some:Option<u8>):word => word(option_take(edit some)?)?\n"
                                   "fn main():word\n"
+                                  "  guard read_sample()? == 4\n"
                                   '  n := ascii_decimal("36", ceiling()?)?\n'
                                   "  invoke bump n y ?\n"
                                   "  seen := 0\n  Twice y\n  guard seen == 1\n"

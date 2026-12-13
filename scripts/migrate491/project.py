@@ -32,9 +32,10 @@ def requests(draft, root, features):
 class Selections:
     """Make the used members of a draft dependency closure direct imports."""
 
-    def __init__(self, draft, package):
+    def __init__(self, draft, package, routes):
         self.draft, self.directory = draft, package["directory"]
         self.package = package
+        self.routes = routes
         self.relocated = set()
         self.modules = set()
         self.dependencies = {}
@@ -97,7 +98,7 @@ def providers(catalogs, packages, draft):
     return result
 
 
-def import_dependencies(src, routes, selection):
+def import_dependencies(src, selection):
     """Spell dependency names that were available without an import."""
     from .collections import renamed
     from .imports import used_names
@@ -127,7 +128,7 @@ def import_dependencies(src, routes, selection):
     implicit = {src.offset(line, col) for line, col, expand in src.trace("templates") if expand}
     used.update(t.text for t in src.tokens if t.start in implicit)
     for name in sorted(used | exported):
-        choices = routes.get(name, {})
+        choices = selection.routes.get(name, {})
         if not choices:
             continue
         origin = owners.get(name)
@@ -196,7 +197,6 @@ def observe_project(path: Path, draft: Path, features=()):
     packages = {r["identity"]: r for r in inputs}
     roots = {key: Path(pkg["directory"]) for key, pkg in packages.items()}
     local = [r for r in inputs if not roots[r["identity"]].is_relative_to(draft)]
-    manifests = {Path(r["manifest"]): Selections(draft, r) for r in local}
     reports, events = _run(draft, "observe491", "--packages", request=json.dumps(inputs))
 
     def locate(label, home=None):
@@ -210,12 +210,12 @@ def observe_project(path: Path, draft: Path, features=()):
                for p in inputs for unit in p["logicalModules"]
                for file in [*unit.get("core", []), *unit.get("surface", []), unit.get("interface")] if file}
     sources = {}
-    dependencies = {}
+    manifests = {}
     for package, report in zip(local, reports, strict=True):
         manifest = Path(package["manifest"])
         catalogs = report.pop("dependencies")
         report["columns"][:0] = [entry for dep in catalogs.values() for entry in dep["columns"]]
-        dependencies[manifest] = providers(catalogs, packages, draft)
+        manifests[manifest] = Selections(draft, package, providers(catalogs, packages, draft))
         units = {}
         for dep in package["imports"]:
             for unit in packages[dep]["logicalModules"]:
@@ -277,8 +277,6 @@ def observe_project(path: Path, draft: Path, features=()):
         site = locate_site(site, lambda label: locate(label, home))
         traces.append((name, site, payload))
     collect(sources, traces)
-    for src in sources.values():
-        import_dependencies(src, dependencies[src.manifest], manifests[src.manifest])
     for package in local:
         bind(package, sources)
     return manifests, sources

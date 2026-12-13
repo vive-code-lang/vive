@@ -76,7 +76,7 @@ class Draft(Source):
         self.forwarded_heads = {}
         self.qualified_defaults = {}
         self.saved_fields = {}
-        self.spawn = report["spawn"]
+        self.spawn = set(report["spawn"])
         self.refusals = set(report["refusals"])
         self.procedures = report["procedures"]
         self.sources = list(map(Path, report["sources"]))
@@ -184,8 +184,10 @@ def collect(sources, events):
         invocations.update(src.invocations)
         arguments.update(src.arguments)
     indents = {}
+    spawn = {site for src in sources.values() for site in src.spawn}
     refusals = {site for src in sources.values() for site in src.refusals}
     for src in sources.values():
+        src.spawn = spawn
         src.refusals = refusals
         src.origins = origins
         src.invocations = invocations

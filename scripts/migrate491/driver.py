@@ -18,7 +18,7 @@ from . import (assignments, braced, builtins, byte_index, call_order, calls, cap
 from .build import ROOT, observer
 from .draft import observe_files
 from .edits import Source
-from .project import observe_project, same_roles
+from .project import import_dependencies, observe_project, same_roles
 
 FRAME_RULES = (byte_index, call_order, calls, conditions, forwarding, names, literals, methods, imports,
                numbers, parallel, returns)
@@ -52,6 +52,8 @@ def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
     captures.rewrite(files, sdk_fragments.bind(files, standard))
     # Resolve storage and provider names before reading each value signature.
     for src in files.values():
+        if manifests and not src.adapter:
+            import_dependencies(src, manifests[src.manifest])
         src.standard = standard
         for rule in FRAME_RULES:
             rule.rewrite(src)
