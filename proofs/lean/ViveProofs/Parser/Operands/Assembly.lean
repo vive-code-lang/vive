@@ -101,7 +101,11 @@ theorem assemble (t : Token) (h : BareWord t.text ∨ Quoted t.text) (delims : �
   · let first := (Site.atPosition line 1).token t.text
     have pieces : ∀ w ∈ [first], Fragment w.text := by simp; exact .inr quoted
     have parsed := read_fragments (path := path) delims pieces (by simp) eof rfl
-    have out : render [first] = Frame.symbolText t := rfl
+    have out : render [first] = Frame.symbolText t := by
+      apply String.ext
+      change (render [first]).toList = (Frame.symbolText t).toList
+      rw [render_eq, symbol_eq]
+      simp [spelling, first, Site.token]
     rw [out] at parsed
     exact ⟨_,quoted.tokens path line,parsed⟩
 
