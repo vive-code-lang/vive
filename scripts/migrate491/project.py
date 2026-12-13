@@ -22,7 +22,8 @@ def requests(draft, root, features):
         if package.binary:
             raise ValueError(f"migrate {package.path} from source and repack it")
         deps = [p.identity for p in closure(package)]
-        yield dict(package.source_request(), imports=deps, manifest=str(package.path))
+        yield dict(package.source_request(), imports=deps, manifest=str(package.path),
+                   features=package.features)
 
 
 def observe_project(path: Path, draft: Path, features=()):
@@ -31,7 +32,8 @@ def observe_project(path: Path, draft: Path, features=()):
     draft = draft.resolve()
     inputs = plan(draft, path.resolve(), features)
     roots = {r["identity"]: Path(r["directory"]) for r in inputs}
-    manifests = [Path(r["manifest"]) for r in inputs if not roots[r["identity"]].is_relative_to(draft)]
+    local = [r for r in inputs if not roots[r["identity"]].is_relative_to(draft)]
+    manifests = [Path(r["manifest"]) for r in local]
     reports, events = _run(draft, "observe491", "--packages", request=json.dumps(inputs))
 
     def locate(label, home=None):
@@ -41,7 +43,12 @@ def observe_project(path: Path, draft: Path, features=()):
         return str(home / label) if home else label
 
     sources = {}
-    for report in reports:
+    for package, report in zip(local, reports, strict=True):
+        root = Path(package["directory"])
+        modules = {}
+        for unit in package["logicalModules"]:
+            for file in unit.get("core", []) + unit.get("surface", []):
+                modules[(root / file).resolve()] = unit["name"] + "."
         files = report.pop("files")
         report["spawn"] = list(map(locate, report["spawn"]))
         for name, info in files.items():
@@ -56,7 +63,10 @@ def observe_project(path: Path, draft: Path, features=()):
                 site = sig["declaration"]
                 site["file"] = locate(site["file"])
             file = Path(name)
-            sources[file] = Draft(file, draft, {**report, **info})
+            src = sources[file] = Draft(file, draft, {**report, **info})
+            src.manifest = Path(package["manifest"])
+            src.features = package["features"]
+            src.module_prefix = modules.get(file, "")
 
     # Relative filenames in a mixed module refer to the active package's root.
     traces = []

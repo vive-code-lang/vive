@@ -84,6 +84,8 @@ class Draft(Source):
         request = json.dumps({"path": str(self.path), **obj})
         data, _ = _run(self.draft, "surfaceCompiler", "request", cwd=self.path.parent,
                        request=request)
+        if obj["operation"] == "migration":
+            self._migration = data["result"]
         return data["result"]
 
     def collect(self, events, sources):
@@ -151,11 +153,11 @@ def observe_files(paths, draft: Path):
     pending = [path.resolve() for path in paths]
     while pending:
         path = pending.pop()
-        if path in sources or path.is_relative_to(draft):
+        if path in sources:
             continue
         src, traces = load_file(path, draft)
         sources[path] = src
-        pending.extend(src.sources)
+        pending.extend(p for p in src.sources if not p.is_relative_to(draft))
         events.extend(traces)
     collect(sources, events)
     return sources
