@@ -78,7 +78,7 @@ def Projection.expand (p : Projection) (types : List Ty) (name : String) (body :
     let "call" :: target :: args := line.words | return line
     let callee ← p.callee d.layoutSite target line.issuedIn
     let ts := instantiate (line.resolvedCall.getD [])
-    return {line with content := .ofWords ("call" :: callee.name :: args),resolvedCall := some ts}
+    return {line with issuedIn := none, content := .ofWords ("call" :: callee.name :: args),resolvedCall := some ts}
   return Selection.decl {d with body := lines} ⟨d.name,types⟩ name
 
 end Vive.Compiler.Correspondence.Slices
