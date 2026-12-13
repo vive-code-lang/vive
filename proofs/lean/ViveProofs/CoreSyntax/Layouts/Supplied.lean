@@ -50,7 +50,7 @@ theorem supplied_iff : supplied? fs ns label ws = .ok (some c) ↔ Produced fs n
 private theorem marked (fs ns rest) : bindArguments fs ns ("with" :: rest) =
     (bindArguments fs ns rest).map ("with" :: ·) := by
   have no : ¬"with".startsWith "%" := by simp [Text.startsWith_iff,String.toList]
-  rw [bindArguments,List.flatMapM_cons,if_neg no,pure_bind,pure_bind]
+  rw [bindArguments,List.flatMapM_cons,Text.isPrefixOf_eq,if_neg no,pure_bind,pure_bind]
   change (do let xs ← bindArguments fs ns rest; return "with" :: xs) = _
   cases bindArguments fs ns rest <;> rfl
 

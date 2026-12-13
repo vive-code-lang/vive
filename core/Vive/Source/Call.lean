@@ -20,13 +20,13 @@ def CallMode.parse? : String → Option CallMode
   | "call.isolated" => some .isolated
   | "tail" => some .tail
   | op =>
-    if op.startsWith "call.permit[" && op.endsWith "]" then some (.permit ((op.drop 12).dropRight 1))
+    if "call.permit[".isPrefixOf op && op.endsWith "]" then some (.permit ((op.drop 12).dropRight 1))
     else none
 
 /-- Direct call modes share the same physical binding and callee
     type requirements. The body reader handles each mode's effects. -/
-def Call.direct (op : String) :=
-  ["call","tail","call.isolated"].contains op || op.startsWith "call.permit["
+@[inline] def Call.direct (op : String) :=
+  op == "call" || op == "tail" || op == "call.isolated" || "call.permit[".isPrefixOf op
 
 /-- Recognize the explicit operand marker, the empty cut and grants.
     The elements can be single words or grouped scalar result bindings. -/

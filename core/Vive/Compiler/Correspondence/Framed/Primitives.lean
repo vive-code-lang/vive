@@ -4,7 +4,8 @@ import Vive.Surface.Frame.OperationSyntax
 
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Site)
-open Surface.Frame (Callable HandlerKind)
+open Surface.Frame (Callable)
+open Source.Targets (HandlerKind)
 open Core.Check (Continuation)
 
 def routed (site : Site) (suffix : Suffix) (act : Continuation → Read Unit) : Read Unit := do
@@ -166,7 +167,7 @@ private def handlerArgs (kind : HandlerKind) (c : Context) (site : Site) (range?
   let signature ← liftM (c.calls.lookup target)
   if signature.isNone && written.contains ".." then throw s!"unknown signature for {target}"
   let n := kind.extraBounds
-  let fields := written.take n ++ signature.elim [] (fun t => (t.frame.formals.drop kind.roles).map (·.name))
+  let fields := written.take n ++ signature.elim [] (fun t => (t.frameOperands (·.name)).drop kind.roles)
   match h : forwarded written (rangeFields range? fields) id with
   | .error why => throw why
   | .ok actual =>

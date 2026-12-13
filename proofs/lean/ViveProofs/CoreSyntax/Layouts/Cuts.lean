@@ -27,20 +27,21 @@ private theorem one (schemas : Collection ms fs) (tag : marked '%' w) :
     exact Schemas.takes_all schemas which
 
 private def bindOne (fs : List Frame) (ns : MemberNames) (w : String) : Except String (List String) := do
-  if w.startsWith "%" then return (←cutTokens fs [w]).map (Schemas.Groups.binding ns)
+  if "%".isPrefixOf w then return (←cutTokens fs [w]).map (Schemas.Groups.binding ns)
   return [w]
 
 def Item (fs : List Frame) (ns : MemberNames) (w : String) (xs : List String) :=
   (∃ u, Chosen fs w u ∧ xs = (Schemas.names u.frame).map (Schemas.Groups.binding ns)) ∨ (¬marked '%' w ∧ xs = [w])
 
 private theorem item_iff (schemas : Collection ms fs) : bindOne fs ns w = .ok xs ↔ Item fs ns w xs := by
+  simp only [bindOne, Text.isPrefixOf_eq]
   by_cases sign : w.startsWith "%"
   · have tag : marked '%' w := Schemas.marked_iff.mp sign
-    simp [bindOne,sign,bind_iff,one schemas tag,Item,tag,pure,Except.pure]
+    simp [sign,bind_iff,one schemas tag,Item,tag,pure,Except.pure]
     exact ⟨fun ⟨_,⟨u,h,e⟩,r⟩ => ⟨u,h,e ▸ r.symm⟩,fun ⟨u,h,r⟩ => ⟨_,⟨u,h,rfl⟩,r.symm⟩⟩
   · have no : ¬marked '%' w := fun h => sign (Schemas.marked_iff.mpr h)
     have off : ∀ u, ¬Chosen fs w u := fun _ h => no h.marker
-    simp [bindOne,sign,Item,no,off,pure,Except.pure,bind,Except.bind]
+    simp [sign,Item,no,off,pure,Except.pure,bind,Except.bind]
     simp [eq_comm]
 
 theorem bindArguments_iff (schemas : Collection ms fs) :
@@ -71,7 +72,12 @@ def Joined (fs : List Frame) (ns : MemberNames) (op : String) (args out : List S
     | "|" :: right :: rest => ∃ xs ys, Segments (Item fs ns) (ws.takeWhile (· != "|")) xs ∧ UntilArrow fs ns rest ys ∧
         left :: (xs ++ "|" :: right :: ys) = out
     | _ => args = out
-  | _,_ => args = out
+  | _,_ =>
+    match Vive.Source.Targets.handlerVerbs.lookup op with
+    | none => args = out
+    | some handler =>
+      let n := 3 + handler.extraBounds
+      ∃ xs, Region fs ns directOperand (args.drop n) xs ∧ args.take n ++ xs = out
 
 def Step (fs : List Frame) (ns : MemberNames) (op : String) (ws xs : List String) :=
   (DirectCall op ∧ DirectArgs fs ns ws xs) ∨ (¬DirectCall op ∧ Joined fs ns op ws xs)
@@ -86,10 +92,10 @@ theorem inputs_iff (schemas : Collection ms fs) : bindInputs fs ns op ws = .ok o
   · simp only [directCall_iff,mode,if_true,true_and,not_true_eq_false,false_and,or_false]
     cases ws <;> simp only [DirectArgs,bind_iff,region_iff schemas,pure,Except.pure,Except.ok.injEq] <;> rfl
   simp only [directCall_iff,mode,if_false,not_false_eq_true,false_and,true_and,false_or,pure_bind]
-  unfold Joined
+  unfold Joined directOperand
   split
   all_goals simp_all [span_eq,bind_iff,region_iff schemas,bindArguments_iff schemas,pure,Except.pure,UntilArrow]
-  all_goals split <;> simp_all [bind_iff,region_iff schemas,bindArguments_iff schemas,pure,Except.pure]
+  all_goals split <;> simp_all [-List.lookup_eq_none_iff,bind_iff,region_iff schemas,bindArguments_iff schemas,pure,Except.pure]
 
 theorem bindWords_iff (schemas : Collection ms fs) :
     bindWords fs ns (op::ws) = .ok (op::xs) ↔ Step fs ns op ws xs := by

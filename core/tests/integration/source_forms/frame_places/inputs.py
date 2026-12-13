@@ -178,11 +178,34 @@ pub fn placed(seed:word):word
   data := 11
   invoke via(%State)?
   return data
+proc one(item:word, delta:word, %State) ok(=) err(=)
+  held +%= item
+  data +%= delta
+proc two(a b:mutslice<word>, delta:word, %State) ok(=) err(=)
+  held +%= 1
+  data +%= delta
+  if delta == 7 return err
+fragment Pair(place rows, place delta, syntax state)
+  split.call(two, rows, 1, .., state) ?
+pub fn handlers(seed:word):word
+  let rows:buffer<word>
+  buffer.init rows 1 ?
+  using rows
+  x := 13
+  buffer.put rows x ?
+  data := 10
+  held := 1
+  delta := seed +% 7
+  edit.call(one, rows, 0, seed, ..) ?
+  expand Pair(rows, seed, %State)
+  if try ranges.call(two, rows, 0, 1, 1, 1, ..)
+    held +%= 42
+  return data +% held
 """
     path.write_text(source)
-    run_cases(path, placed=[(13, 25)], filled=[(13, 13)])
-    check_framed(path, 'placed')
-    check_framed(path, 'filled')
+    run_cases(path, placed=[(13, 25)], filled=[(13, 13)], handlers=[(0, 33), (13, 114)])
+    for name in ('placed', 'filled', 'handlers'):
+        check_framed(path, name)
     for args in ('..', '.., %State'):
         unpassed = source.replace(', syntax members', '').replace('Fill(seed, %State)', 'Fill(seed)')
         path.write_text(unpassed.replace('.., members', args))

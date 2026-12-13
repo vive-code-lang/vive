@@ -89,16 +89,11 @@ theorem indexing (mode : Direct op) (head_ : (words : List String).head? = some 
     mode.different w n bad (Option.some.inj e).symm
   unfold indices
   split
-  case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 => rfl
-  case h_7 | h_8 | h_9 | h_10 | h_11 | h_12 => exact (off head_ (by decide) (by decide)).elim
-  case h_13 word tail nc ni nt a b c d e f g h i =>
+  case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 => exact (off head_ (by decide) (by decide)).elim
+  case h_7 =>
     cases Option.some.inj head_
-    rcases mode with h | pre
-    · simp at h
-      exact (h.elim nc (fun cases_ => cases_.elim nt ni)).elim
-    · rw [Text.isPrefixOf_eq,if_pos ((Text.startsWith_iff ..).mpr pre)]
-  case h_14 => cases head_
-
+    simp [CoreSyntax.Call.direct_iff,mode]
+  case h_8 => cases head_
 
 private theorem arguments (mode : Direct op) (head_ : (ws : List String).head? = some op) :
     Retargeted ws (forIn (indices ws) ws.toArray (update f)).run.toList := by

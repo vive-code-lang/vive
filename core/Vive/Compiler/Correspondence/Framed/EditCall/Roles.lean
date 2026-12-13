@@ -35,6 +35,17 @@ def target (s : Frame.Source) (w : Plan) : Result ProcInstance := do
   let some pr := s.slice? | throw "missing resident projection"
   return ⟨(pr.entry? name).getD name,types⟩
 
+/-- Interpret a named cut with the file's own field visibility. Caller
+    and handler can use different physical names for the same members. -/
+def memberSlots (layouts : List Vive.Source.Module) (file : String) (roles : List String) : Result (List String) := do
+  if layouts.isEmpty then return roles
+  let groups := roles.filter (·.startsWith "%")
+  if groups.isEmpty then return roles
+  let fs ← Frontend.Layouts.frames layouts
+  let row ← FrameSyntax.entry fs groups
+  let names := Frontend.Layouts.groupNames fs ⟨"",file,false,row.slots⟩
+  Frontend.Layouts.bindArguments fs names roles
+
 structure Roles where
   key : Nat
   child : Bool
@@ -42,6 +53,7 @@ structure Roles where
   pos : Arg
   state : List Arg
   handler : ProcInstance
+  layouts : List Vive.Source.Module
 
 def Roles.arguments (r : Roles) : List Arg := r.receiver.map (.reg ·) ++ r.pos :: r.state
 
@@ -50,15 +62,16 @@ structure Resolved (s : Frame.Source) (w : Plan) (script : Frame.Script) (q : Ch
   key : Capture.lookup script w.key = .ok r.key
   receiver : Owner s w script q r.child r.receiver
   pos : Capture.operand script w.index = .ok r.pos
-  state : w.state.mapM (Capture.operand script) = .ok r.state
+  layouts : r.layouts = s.layouts
+  state : (memberSlots s.layouts q.decl.origin w.state >>= List.mapM (Capture.operand script)) = .ok r.state
   handler : expected = .ok r.handler
 
 def roles (s : Frame.Source) (w : Plan) (script : Frame.Script) (q : CheckedProc) (expected := target s w) :
     Result {r // Resolved s w script q r expected} := do
   let recv ← owner s w script q
   match mark : Capture.lookup script w.key, index : Capture.operand script w.index,
-        extra : w.state.mapM (Capture.operand script), expected with
-  | .ok pc,.ok i,.ok xs,.ok n => return ⟨⟨pc,recv.val.1,recv.val.2,i,xs,n⟩,mark,recv.property,index,extra,rfl⟩
+        extra : (memberSlots s.layouts q.decl.origin w.state >>= List.mapM (Capture.operand script)), expected with
+  | .ok pc,.ok i,.ok xs,.ok n => return ⟨⟨pc,recv.val.1,recv.val.2,i,xs,n,s.layouts⟩,mark,recv.property,index,rfl,extra,rfl⟩
   | .error e,_,_,_ | _,.error e,_,_ | _,_,.error e,_ | _,_,_,.error e => throw e
 
 end Vive.Compiler.Correspondence.Framed.EditCall

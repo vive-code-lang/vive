@@ -133,8 +133,8 @@ theorem Attached.bindings (h : Attached p source op target args row) : Aligned p
   refine ⟨gs,ps,groups,?_,selected ls,location,policy,_,used,?_⟩
   · obtain ⟨body,enc,_⟩ := ls
     have mode := (Bool.and_eq_true_iff.mp ((Permissions.encloses _).mpr ⟨body,enc⟩)).1
-    exact fun caller => Layouts.Rules.direct (Layouts.directCall_iff.mp (by simp [Vive.Source.Call.direct,mode]))
-      caller ⟨gs,groups,rfl⟩
+    have direct : Vive.Source.Call.direct op := by simp [Vive.Source.Call.direct,Text.isPrefixOf_eq,mode]
+    exact fun caller => Layouts.Rules.direct (Layouts.directCall_iff.mp direct) caller ⟨gs,groups,rfl⟩
   · rw [applied]
 
 theorem Installed.bindings (h : Installed p source op target args code) :

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Std.Data.HashMap.Basic
 import Vive.Source.Line
+import Vive.Source.Call
 
 namespace Vive.Source.Targets
 
@@ -28,15 +29,25 @@ def bound? (n : String) : Option String := do
 /-- Core callees are bare procedure names, optionally followed by type arguments. -/
 def name (word : String) := word.takeWhile (· != '<')
 
+/-- The store supplies the handler's leading roles. The first coordinate
+    is an index, a cut or the start of a pair of ranges. -/
+inductive HandlerKind where
+  | edit | split | ranges
+
+def HandlerKind.roles : HandlerKind → Nat | .edit => 1 | _ => 2
+def HandlerKind.extraBounds : HandlerKind → Nat | .ranges => 3 | _ => 0
+
+def handlerVerbs : List (String × HandlerKind) :=
+  [("edit.call",.edit),("split.call",.split),("ranges.call",.ranges)]
+
 /-- Positions in an instruction after its optional source label is removed. -/
 def indices : List String → List Nat
-  | "call" :: _ | "call.isolated" :: _ | "tail" :: _ | "ranges.call" :: _ | "split.call" :: _ | "edit.call" :: _ => [1]
   | "fork" :: _ | "bind" :: _ => [1,2]
   | "match" :: "call" :: _ => [2]
   | body@("parallel" :: _) => 1 :: (body.zipIdx.filterMap fun (t,i) => if t == "|" then some (i+1) else none)
   | "dispatch" :: _ :: "in" :: targets => List.range' 3 (targets.idxOf "with")
   | "taildispatch" :: _ :: "in" :: targets => List.range' 3 (targets.idxOf "->")
-  | op :: _ => if "call.permit[".isPrefixOf op then [1] else []
+  | op :: _ => if Call.direct op || (handlerVerbs.lookup op).isSome then [1] else []
   | [] => []
 
 /-- Consume the next target while reading operands in order. -/

@@ -9,21 +9,23 @@ import Vive.Compiler.Correspondence.Framed.Indexed.Approach
 namespace Vive.Compiler.Correspondence.Framed.EditCall
 open Core
 
+abbrev HandlerFields (w : Plan) (r : Roles) (handler : Proc) :=
+  w.written.contains ".." → (memberSlots r.layouts handler.origin w.extra.fields).toOption = some ((handler.args.drop 1).map (·.name))
+
 structure Called (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat) (w : Plan) (r : Roles) extends Dispatch p q pc r where
   selected : ResidentEdit.Selected p.graph callee
   child : (selected.kind == .child) = r.child
   handler : ProcInstance
   target : Selection.instanceOf p.context.named selected.proof.call.name = some handler
   binding : p.context.linked.selectMethod (.ofCall r.handler.name adapter.types []) = .ok handler
-  fields : w.written.contains ".." → w.extra.fields = (selected.proof.call.handler.decl.args.drop 1).map (·.name)
+  fields : HandlerFields w r selected.proof.call.handler.decl
 
 def called (p : Frame.Order.Program) (q : CheckedProc) (w : Plan) (r : Roles) (pc : Nat) :
     Result (PLift (Nonempty (Called p q pc w r))) := do
   let call ← dispatch p q r pc
   let some selected := ResidentEdit.selected? p.graph call.callee | throw s!"different resident worker '{call.name}'"
   let h ← call.bind selected.proof.call.name
-  if roles : (selected.kind == .child) = r.child ∧
-      (w.written.contains ".." → w.extra.fields = (selected.proof.call.handler.decl.args.drop 1).map (·.name)) then
+  if roles : (selected.kind == .child) = r.child ∧ HandlerFields w r selected.proof.call.handler.decl then
     return ⟨⟨call,selected,roles.1,h.handler,h.target,h.binding,roles.2⟩⟩
   throw s!"different resident handler or state formals at {pc} for '{w.handler}'"
 

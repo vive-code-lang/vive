@@ -9,7 +9,7 @@ def Direct (op : String) :=
   op ∈ ["call","tail","call.isolated"] ∨ ∃ suffix, op.toList = "call.permit[".toList ++ suffix
 
 theorem direct_iff : Vive.Source.Call.direct w ↔ Direct w := by
-  rw [Vive.Source.Call.direct,Bool.or_eq_true,List.contains_iff_mem,Text.startsWith_iff]; rfl
+  simp [Vive.Source.Call.direct,Direct,Text.isPrefixOf_eq,Text.startsWith_iff,or_assoc]
 
 theorem Direct.different (h : Direct op) (w : String) (no : w ∉ ["call","tail","call.isolated"])
     (prefix_ : w.toList.take 12 ≠ "call.permit[".toList) : op ≠ w := by

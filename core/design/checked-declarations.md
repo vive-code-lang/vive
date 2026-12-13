@@ -634,6 +634,10 @@ at the site of its token. A literal names a procedure in the fragment’s
 defining scope. A substituted name keeps the scope of the argument.
 The [imported example](../tests/integration/packages/import_templates.py)
 uses both in one expansion, with private handlers that share names.
+For a [named state argument](../tests/integration/source_forms/frame_places/inputs.py),
+the check expands the group with the caller's field visibility to locate
+its slots. An editor's forwarded roles are checked against the selected
+handler's own field names.
 
 An exclusive child such as `right` in a `split.call` has a shared
 backing owner and its own start and count. When `flip(edit right, 1)?`

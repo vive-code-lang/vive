@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Frontend.Layouts.Groups
 import Vive.Frontend.Layouts.Constraints
+import Vive.Source.Targets
 
 namespace Vive.Frontend.Layouts
 
@@ -26,7 +27,7 @@ def frames (modules : List Source.Module) : Except String (List FrameSyntax.Fram
 
 def bindArguments (frames : List FrameSyntax.Frame) (names : List (String × String)) (args : List String) :
     Except String (List String) := args.flatMapM fun token => do
-  if token.startsWith "%" then
+  if "%".isPrefixOf token then
     return (← FrameSyntax.cutTokens frames [token]).map fun name => (names.lookup name).getD name
   return [token]
 
@@ -39,9 +40,10 @@ def bindPrefix (frames : List FrameSyntax.Frame) (names : MemberNames) (operand 
     the target names, the dispatch tag and the continuation labels. -/
 def bindInputs (frames : List FrameSyntax.Frame) (names : MemberNames) (op : String)
     (words : List String) : Except String (List String) := do
-  if Vive.Source.Call.direct op then
+  let supplied := bindPrefix frames names (fun w => !["->","else","?"].contains w)
+  if Source.Call.direct op then
     let target :: args := words | return []
-    return target :: (← bindPrefix frames names (fun w => !["->","else","?"].contains w) args)
+    return target :: (← supplied args)
   let untilArrow := bindPrefix frames names (· != "->")
   match op, words with
   | "fork", left :: right :: "with" :: rest =>
@@ -54,7 +56,12 @@ def bindInputs (frames : List FrameSyntax.Frame) (names : MemberNames) (op : Str
     let (inputs, suffix) := rest.span (· != "|")
     let "|" :: right :: args := suffix | return words
     return left :: ((← bindArguments frames names inputs) ++ "|" :: right :: (← untilArrow args))
-  | _, _ => return words
+  | _, _ =>
+    match Source.Targets.handlerVerbs.lookup op with
+    | none => return words
+    | some handler =>
+      let n := 3 + handler.extraBounds
+      return words.take n ++ (← supplied (words.drop n))
 
 def bindWords (frames : List FrameSyntax.Frame) (names : MemberNames) (words : List String) :
     Except String (List String) := do

@@ -22,6 +22,7 @@ theorem recognized (e : CallMode.parse? op = some m) : m.word = op := by
   unfold CallMode.parse? at e
   split at e
   case h_4 =>
+    rw [Text.isPrefixOf_eq] at e
     split at e
     · rename_i ok
       cases Option.some.inj e
@@ -39,7 +40,7 @@ theorem read_mode (m : CallMode) : CallMode.parse? m.word = some m := by
   unfold CallMode.parse?
   split
   case h_4 =>
-    rw [if_pos ((Permissions.encloses _).mpr ⟨_,bound⟩),bound.inside]
+    rw [Text.isPrefixOf_eq, if_pos ((Permissions.encloses _).mpr ⟨_,bound⟩),bound.inside]
   all_goals
     rename_i eq
     rw [eq] at bound

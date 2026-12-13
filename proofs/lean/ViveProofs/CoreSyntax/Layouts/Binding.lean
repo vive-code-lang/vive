@@ -15,7 +15,7 @@ abbrev DirectCall := Call.Direct
 
 theorem directCall_iff : Vive.Source.Call.direct w ↔ DirectCall w := Call.direct_iff
 
-def Calling (op : String) := DirectCall op ∨ op ∈ ["fork","dispatch","taildispatch","parallel"]
+def Calling (op : String) := DirectCall op ∨ op ∈ ["fork","dispatch","taildispatch","parallel","edit.call","split.call","ranges.call"]
 
 private theorem not_fault : ¬Calling "fault" := by
   rintro ((h | ⟨_,e⟩) | h)
@@ -48,7 +48,11 @@ theorem idle (no : ¬Calling op) : Vive.Frontend.Layouts.bindInputs frames names
   unfold Vive.Frontend.Layouts.bindInputs
   simp only [if_neg direct,pure_bind]
   split
-  case h_4 => rfl
+  case h_4 =>
+    have empty : Vive.Source.Targets.handlerVerbs.lookup op = none := by
+      rw [List.lookup_eq_none_iff]
+      simp_all [Calling,Vive.Source.Targets.handlerVerbs]
+    rw [empty]; rfl
   all_goals exact (no (.inr (by simp))).elim
 
 theorem bind_command (h : bindWords frames names words = .ok out) : Command words out := by

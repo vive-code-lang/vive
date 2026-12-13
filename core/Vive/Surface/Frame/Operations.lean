@@ -7,6 +7,7 @@ import Vive.Surface.Frame.OperationSyntax
 /-! Elaborate physical calls, worker launches and primitive operations.
     A logical caller can use a fresh destination of the inferred type. -/
 namespace Vive.Surface.Frame
+open Source.Targets (HandlerKind handlerVerbs)
 
 private def needsPlace (key : String) : Compile Bool := do
   unless simpleDestination key do return false

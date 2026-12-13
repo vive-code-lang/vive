@@ -12,12 +12,12 @@ open Vive.Frontend.Layouts
 private theorem mode (plain : Literal (op::args)) : CallMode.parse? op = none := by
   simp [Literal,expansions] at plain
   unfold CallMode.parse?
-  split <;> simp_all
+  split <;> simp_all [Text.isPrefixOf_eq]
 
 private theorem bound (plain : Literal (op::args)) : bindInputs fs ns op args = .ok args := by
   simp [Literal,expansions] at plain
   apply Layouts.idle
-  simp_all [Layouts.Calling,←Layouts.directCall_iff,Vive.Source.Call.direct]
+  simp_all [Layouts.Calling,←Layouts.directCall_iff,Vive.Source.Call.direct,Text.isPrefixOf_eq]
 
 private theorem raw (plain : Literal ws) : supplied? fs ns label ws = .ok none ∧ bindWords fs ns ws = .ok ws := by
   cases ws with

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CallScope.Storage
 import Vive.Surface.Frame.Operands.Words
+import Vive.Source.Targets
 import Vive.Source.LayoutQuery
 import Vive.Source.StorageOps
 import Vive.Std.Primitives
@@ -9,6 +10,7 @@ import Vive.Core.IR.ResourceEffect
 
 /-! Call prefixes and primitive destination types shared by the source readers. -/
 namespace Vive.Surface.Frame
+open Source.Targets (HandlerKind handlerVerbs)
 
 /-- A field passed as a whole input has its own formal position. Strip
     that actual's prefix before checking any deeper projection. -/
@@ -18,17 +20,6 @@ def permitActual (args : List String) (item : String) : Except String Core.Effec
       if actual.contains '.' && (path == actual || path.startsWith (actual ++ ".")) then
         return ← Core.Effects.parsePermit args (label ++ "@" ++ toString i ++ path.drop actual.length)
   Core.Effects.parsePermit args item
-
-/-- The store supplies the handler's leading roles. The first coordinate
-    is an index, a cut or the start of a pair of ranges. -/
-inductive HandlerKind where
-  | edit | split | ranges
-
-def HandlerKind.roles : HandlerKind → Nat | .edit => 1 | _ => 2
-def HandlerKind.extraBounds : HandlerKind → Nat | .ranges => 3 | _ => 0
-
-def handlerVerbs : List (String × HandlerKind) :=
-  [("edit.call",.edit),("split.call",.split),("ranges.call",.ranges)]
 
 /-- Infer from the resident type or from the two same-typed children. -/
 def Callables.handlerEvidence [Monad m] (calls : Callables) (callee : Callable)
