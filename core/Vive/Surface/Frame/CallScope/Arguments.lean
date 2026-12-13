@@ -104,13 +104,15 @@ def computedInput : Expr → Bool
   | .field root _ | .propagate _ root => computedInput root
   | _ => false
 
-/-- A sibling or result can supply a concrete precision for an abstract
-    formal. The value reader applies it only to contextual expressions. -/
-def RecordShapes.inputType (shapes : RecordShapes) (e : Expr) (f : Source.Formal) (hint : Option String) : String :=
-  let declared := f.type.getD "word"
-  let target := hint.getD (if booleanSyntax e then "bool" else declared)
-  if target == declared || shapes.boolean target || (shapes.floatPrecision? target).isSome then target
-  else if (contextualInteger e || (e matches .call {text := "if word", ..} _)) && shapes.fixedInteger target then target
+/-- Only a concrete formal supplies storage in the caller. An abstract
+    parameter can have the same spelling as an unrelated local type.
+    A sibling or result can still give a contextual expression its precision. -/
+def Callable.inputType? (c : Callable) (shapes : RecordShapes) (e : Expr) (f : Source.Formal)
+    (hint : Option String) : Option String := do
+  let declared := if f.type.isNone then some "word" else c.inputHint f
+  let target ← hint <|> if booleanSyntax e then some "bool" else declared
+  if some target == declared || shapes.boolean target || (shapes.floatPrecision? target).isSome then some target
+  else if (contextualInteger e || (e matches .call {text := "if word", ..} _)) && shapes.fixedInteger target then some target
   else declared
 
 def Callable.needsContext (c : Callable) (shapes : RecordShapes) (f : Source.Formal) : Expr → Bool

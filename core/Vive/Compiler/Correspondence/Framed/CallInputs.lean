@@ -256,7 +256,8 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
     let pos ← checkpoint arg.term.site
     return InputRead.mk root pos (some (.field,keys)) none
   let value ← if c.mode f == .take && Surface.Frame.computedInput arg.term then arg.consumed hint
-    else arg.pass (scope.shapes.inputType arg.term f hint) hint
+    else if let some ty := c.inputType? scope.shapes arg.term f hint then arg.pass ty hint
+    else arg.readAs none hint
   let actual ← typeOf value
   let generic := actual.any (← read).calls.abstractInput
   let ty := f.type <|> actual

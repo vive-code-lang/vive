@@ -667,10 +667,14 @@ and known success destinations. The ordinary type of a computed
 argument can determine the shared type parameter for a bare numeric
 literal or a `.(...)` constructor. A bracket list containing only
 these forms or nested lists of them can use that same context.
-With `fn first<T>(a b:T) -> value:T = a`,
+With `fn first<T>(a b:T) -> value:T => a`,
 `item := first(9, u16(n))?` infers `u16`, and
 `first(1.5, f32(2))?` infers `f32`. The same rule applies to
-named inputs and transparent aliases. With `record Cell repr C value:word derive copy forget`,
+named inputs and transparent aliases. A type parameter's name cannot
+select a type in the caller. For `fn bump<Tag:integer>(x:Tag):word => word(x +% 1)`,
+`bump(u8(255))?` returns 0 even if the caller defines `type Tag = u32`.
+[Argument type rule](../../proofs/lean/ViveProofs/Surface/ArgumentTypes.lean)
+With `record Cell repr C value:word derive copy forget`,
 `first(.(9), Cell(n))?` infers `Cell`. An integer literal must fit the
 receiving domain, even in the unselected arm of a conditional. Only the selected
 arm evaluates. Reading a type does not evaluate an index, acquire a loan
@@ -678,7 +682,7 @@ or transfer a value. Inputs still evaluate in source order. The checker
 verifies the complete call with the actual types and modes.
 
 The same specialization determines the result type in an arithmetic
-expression. With `fn second<T>(a b:T) -> value:T = b` and
+expression. With `fn second<T>(a b:T) -> value:T => b` and
 `item:u16`, `v := second(9, item)? +% 1` binds a `u16`. If
 `item` is 65,534, `v` is 65,535 and `v +% 1` is zero. Declaring
 `v:word := second(9, item)? +% 1` widens the result of the

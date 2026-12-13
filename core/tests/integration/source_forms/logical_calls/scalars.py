@@ -44,6 +44,16 @@ pub fn caller(ok:bool) -> converted direct calls:word
         assert observe(fn, True) == (19, 37, 2)
         self.check_framed()
 
+    def test_generic_precision_shadows_type_alias(self):
+        fn = self.export("""type Tag = u32
+fn bump<Tag:integer>(x:Tag):word => word(x +% 1)
+pub fn caller(n:word) -> computed bound wide:word
+  small := u8(n)
+  return bump(u8(n))?, bump(small)?, bump(u32(n))?
+""", [WORD])
+        assert observe(fn, 255) == (0, 0, 256)
+        self.check_framed("sourceProgram")
+
     def test_membership_preserves_integer_values(self):
         src = r"""domain Count = 1..=9
 pub fn caller(x:u64, key:word, ch:i16) -> listed bounded quoted:word

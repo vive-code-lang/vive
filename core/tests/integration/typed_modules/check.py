@@ -348,6 +348,7 @@ pub family Build Arg
     client = work / "client.vive"
     client.write_text("""import firm
 type Unit = word
+type Tag = u32
 pub record Mark<T> other:T derive copy forget
 instantiate firm.Build Unit
 pub fn probe(n:word):word

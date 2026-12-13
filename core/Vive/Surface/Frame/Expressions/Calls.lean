@@ -198,7 +198,7 @@ private def Evaluator.callInput (eval : Evaluator) (t : Token) (callee : Callabl
       let expected ← if callee.typeParams.isEmpty then refType.mapM freshSlot else pure none
       return ← (← resolvePlace n arg).borrow n expected
     return ← resolve (".".intercalate (n.text :: fields))
-  eval.input a (some ((← get).shapes.inputType a f hint)) hint
+  eval.input a (callee.inputType? (← get).shapes a f hint) hint
 
 private def protect (owner : TemporaryOwner) : Compile Unit :=
   closeOnExit owner.site ["drop",owner.place] owner.retained
