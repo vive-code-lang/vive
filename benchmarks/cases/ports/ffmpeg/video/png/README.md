@@ -2,6 +2,8 @@
 
 Each call to `png_unfilter` rebuilds one 512-pixel RGBA8 row from its residual bytes and the decoded row above it. The runner reports ns per reconstructed byte, with 2,048 bytes per call. The clock includes argument checks, reconstruction, checking the returned length and sampling a byte for the checksum. The driver prepares all buffers and residuals before timing. [Case definition](case.toml) · [Row procedure](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/png.vive) · [Driver](workload.cpp)
 
+The [public caller](row.vive) supplies the filter and bytes per pixel by value. The worker can edit those local copies. The C++ driver receives the reconstructed bytes and the number written.
+
 | Selector | Predictor | Timed rows |
 | --- | --- | --- |
 | `png-paeth` (suite default) | Chooses the left, upper or upper-left byte closest to the prediction `left + up − upper_left`. The next pixel depends on the previous reconstructed pixel in the same channel. | 76 |

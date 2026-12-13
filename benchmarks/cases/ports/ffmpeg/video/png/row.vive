@@ -1,0 +1,8 @@
+import "../../../../../../ports/ffmpeg/png.vive" (png_unfilter)
+
+# The C caller passes kind and bpp by value. Only the output bytes and
+# the number written cross back from the editable worker frame.
+pub proc row(src:bytes, previous:bytes, dst:mutbytes, kind:word, bpp:word, written?:word) ok = written err =
+  call png_unfilter src previous dst kind bpp written ?
+  return ok
+end

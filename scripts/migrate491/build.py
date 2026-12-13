@@ -44,7 +44,7 @@ def prepare(directory: Path):
                 manifest.write(f'\n[[lean_lib]]\nname = "{src.stem}"\n')
 
 
-def observer():
+def observer(*, lake="lake"):
     """Reuse Lake's cache when the checked-in migration reader changes."""
     directory = ROOT / ".research-cache" / "draft491"
     revision = subprocess.check_output(["git", "rev-parse", "HEAD:scripts/migrate491"], cwd=ROOT)
@@ -55,7 +55,7 @@ def observer():
     stamp.unlink(missing_ok=True)
     print("Building the draft 491 migration reader.", file=sys.stderr)
     prepare(directory)
-    subprocess.run(["lake", "-q", "build", "observe491", "surfaceCompiler"],
+    subprocess.run([lake, "-q", "build", "observe491", "surfaceCompiler"],
                    cwd=directory / "core", stdout=sys.stderr, check=True)
     stamp.write_bytes(revision)
     return directory

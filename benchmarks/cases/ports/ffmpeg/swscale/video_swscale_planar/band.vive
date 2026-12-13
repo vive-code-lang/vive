@@ -1,8 +1,10 @@
-import ../../../../../../ports/ffmpeg/swscale/planar.vive
-import ../../../../../../ports/ffmpeg/swscale/planar_inverse.vive
+import "../../../../../../ports/ffmpeg/swscale/planar.vive" (sws_planar_rgb)
+import "../../../../../../ports/ffmpeg/swscale/direct_rgb.vive" (sws_direct_rgb)
+import "../../../../../../ports/ffmpeg/swscale/planar_color.vive" (sws_yuv_matrix)
+import "../../../../../../ports/ffmpeg/swscale/planar_inverse.vive" (sws_rgb_planar)
 
 # Y occupies 192 bytes followed by 48-byte U and V planes.
-proc planar_band in src:bytes dst:mutbytes mode:word out?:word ok = out err =
+pub proc planar_band(src:bytes, dst:mutbytes, mode:word, out?:word) ok = out err =
   locals yw?:word uw?:word vw?:word cy?:word rv?:word bu?:word gu?:word gv?:word bias?:word
   eq mode 0 -> forward select
 select: eq mode 2 -> direct inverse

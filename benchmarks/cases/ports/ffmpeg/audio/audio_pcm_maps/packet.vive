@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ../../../../../../ports/ffmpeg/pcm/linear.vive
-import ../../../../../../ports/ffmpeg/pcm/special/samples.vive
+import "../../../../../../ports/ffmpeg/pcm/linear.vive" (pcm_16_lb, pcm_16_ll, pcm_32_lb, pcm_u8)
+import "../../../../../../ports/ffmpeg/pcm/special/samples.vive" (daud_decode_l, daud_encode_l)
 
-proc pcm_packet in src:bytes dst:mutbytes mode:word written?:word ok = written err =
+pub proc pcm_packet(src:bytes, dst:mutbytes, mode:word, written?:word) ok = written err =
   eq mode 0 -> byte s16
 s16: eq mode 1 -> copy swap
 swap: eq mode 2 -> signed16 bias16

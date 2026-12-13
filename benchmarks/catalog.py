@@ -40,6 +40,7 @@ class Kernel:
     runtime_sources: tuple[str, ...]
     providers: tuple[Path, ...]
     application: str | None = None
+    application_imports: tuple[str, ...] = ()
     assembly: tuple[str, ...] = ()
     module_choices: tuple[tuple[str, str], ...] = ()
 
@@ -56,6 +57,7 @@ def load_catalog():
         kernels[key] = Kernel(
             key=key, source=data["source"], procedure=data["procedure"],
             application=data.get("application"),
+            application_imports=tuple(data.get("application_imports", [])),
             legacy_storage=data.get("legacy_storage", True),
             cpp=source("cpp", "baseline.cpp"), rust=source("rust", "baseline.rs"),
             support=tuple(ROOT / p for p in data.get("support", [])), directory=folder,

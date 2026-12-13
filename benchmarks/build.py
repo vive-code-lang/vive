@@ -16,7 +16,7 @@ import tomllib
 
 from scripts.lean_tools import lake_for
 from .catalog import MODULE, ROOT, case_rows
-from .inputs import provenance
+from .inputs import migrate_sources, provenance
 from .toolchain_sources import issuer_lock
 
 
@@ -100,7 +100,7 @@ def toolchain(source, lake):
     })
 
 
-def freeze_kernel(kernel, dest, source_dir, *, lake=None):
+def freeze_kernel(kernel, dest, source_dir, *, lake=None, sources=None):
     dest.mkdir(parents=True, exist_ok=True)
     source_dir.mkdir()
     (source_dir / "repo").symlink_to(ROOT, target_is_directory=True)
@@ -122,6 +122,8 @@ def freeze_kernel(kernel, dest, source_dir, *, lake=None):
                  kernel.source_builder, ROOT, source_dir, dest],
                 env={**os.environ, "VIVE_BENCH_LAKE": str(lake)} if lake else None)
         entry = Path((source_dir / ".entry").read_text())
+    if sources:
+        entry = sources.get(entry.resolve(), entry)
     shutil.copyfile(entry, dest / "program.vive")
     return entry
 
@@ -150,9 +152,11 @@ def library_modules(stdlib, work):
     return selected
 
 
-def export_flags(kernel, modules):
+def export_flags(kernel, modules, sources=None):
+    resolved = modules | (sources or {})
+
     def selected(path):
-        return modules.get(ROOT / path, ROOT / path)
+        return resolved.get(ROOT / path, ROOT / path)
 
     choices = modules.copy()
     for src, dst in kernel.module_choices:
@@ -195,19 +199,22 @@ def prepare(out, kernels, cases, after, before, lake, jobs=4, after_without=(), 
         for file in build.runtime.iterdir():
             if file.suffix in {".h", ".c"}:
                 shutil.copyfile(file, runtime / file.name)
+    sources = migrate_sources((kernels[key] for key in keys), meta["applications"],
+                              out / "sources", builds["after"].lake or "lake")
     with tempfile.TemporaryDirectory(prefix="vive-bench-source-") as temp:
         modules = {arm: library_modules(build.stdlib, Path(temp) / "stdlib" / arm)
                    for arm, build in builds.items()} if compiler_stdlib else {}
         def emit(key):
             k = kernels[key]
             directory, dest = Path(temp).resolve() / key, out / "kernels" / key
-            entry = freeze_kernel(k, dest, directory, lake=builds["after"].lake)
+            selected = sources if k.application else {}
+            entry = freeze_kernel(k, dest, directory, lake=builds["after"].lake, sources=selected)
             for arm, (compiler, directive, options) in compilers.items():
                 unit = entry
                 if directive and k.legacy_storage:
                     unit = directory / (arm + "-entry.vive")
                     unit.write_text(f"import storage\nimport {os.path.relpath(entry, directory)}\n")
-                flags = export_flags(k, modules.get(arm, {}))
+                flags = export_flags(k, modules.get(arm, {}), selected)
                 code = command([compiler, "export", unit, k.procedure, "vive_bench_" + key, *flags, *options])
                 (dest / (arm + ".c")).write_text(code)
             return key, {"source": k.source, "module_choices": dict(k.module_choices), "procedure": k.procedure, "description": k.description,

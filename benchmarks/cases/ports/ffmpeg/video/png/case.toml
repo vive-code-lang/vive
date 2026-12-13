@@ -1,6 +1,7 @@
 application = "ffmpeg"
-source = "ports/ffmpeg/png.vive"
-procedure = "png_unfilter"
+application_imports = ["png.vive"]
+source = "benchmarks/cases/ports/ffmpeg/video/png/row.vive"
+procedure = "row"
 description = "PNG reconstruction of ordinary RGBA8 scanlines from the repeating-color 512×384 packed-profile image"
 evidence = "ports/ffmpeg/results/png/packed/README.md"
 
