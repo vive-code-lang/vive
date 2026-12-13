@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.MapProbe.Search
 import Vive.Core.Reference.Library.WordMap.Placement
 import Vive.Core.Reference.State
 
@@ -51,13 +52,12 @@ theorem len_le (t : Table) : t.len ≤ t.width := by
 def dist (t : Table) (k : UInt64) (i : Nat) := distance t.width (home t.width k) i
 def pos (t : Table) (k : UInt64) (d : Nat) := after t.width (home t.width k) d
 
-theorem inside (hit : t.at? i = some x) : i < t.width := by
-  exact (Array.getElem?_eq_some_iff.mp (Option.join_eq_some.mp hit)).choose
+def search (t : Table) (k : UInt64) : MapProbe.Search Pair := ⟨t.cells,home t.width k,(·.key == k)⟩
 
-theorem member (t : Table) (x : Pair) : x ∈ t.entries ↔ ∃ i, t.at? i = some x := by
-  rw [entries,List.mem_filterMap]
-  simp only [id_eq,exists_eq_right,List.mem_iff_getElem?,
-    Array.getElem?_toList,at?,Option.join_eq_some]
+theorem inside (hit : t.at? i = some x) : i < t.width := MapProbe.Search.inside (s:=t.search 0) hit
+
+theorem member (t : Table) (x : Pair) : x ∈ t.entries ↔ ∃ i, t.at? i = some x :=
+  (t.search 0).member x
 
 def Unique (t : Table) := ∀ i j k v w,
   t.at? i = some ⟨k,v⟩ → t.at? j = some ⟨k,w⟩ → i = j
@@ -99,20 +99,8 @@ theorem stored (unique : t.Unique) (h : t.at? i = some ⟨k,v⟩) : t.get k = so
 theorem Unique.lookup (u : t.Unique) : t.get k = some v ↔ ∃ i, t.at? i = some ⟨k,v⟩ :=
   ⟨present,fun ⟨_,hit⟩ => stored u hit⟩
 
-private theorem list_hole (l : List (Option Pair)) (h : (l.filterMap id).length < l.length) : none ∈ l := by
-  induction l with
-  | nil => simp at h
-  | cons x xs ih =>
-    cases x with
-    | none => exact .head xs
-    | some y => exact .tail _ (ih (by simpa using h))
-
-theorem Valid.vacancy (v : t.Valid) (nz : t.width ≠ 0) : ∃ i < t.width, t.at? i = none := by
-  have bound := Nat.lt_of_le_of_lt v.load (v.layout.spare nz)
-  have hole := list_hole t.cells.toList (by simpa [len,entries,width] using bound)
-  obtain ⟨i,e⟩ := List.mem_iff_getElem?.mp hole
-  rw [Array.getElem?_toList] at e
-  exact ⟨i,(Array.getElem?_eq_some_iff.mp e).choose,by rw [at?,e]; rfl⟩
+theorem Valid.vacancy (v : t.Valid) (nz : t.width ≠ 0) : ∃ i < t.width, t.at? i = none :=
+  (t.search 0).vacancy (Nat.lt_of_le_of_lt v.load (v.layout.spare nz))
 end Table
 
 
