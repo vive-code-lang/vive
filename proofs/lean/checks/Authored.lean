@@ -68,6 +68,12 @@ run_cmd
     let some model := chooseRule lib.rules req | throwError "missing model for {name}"
     discard <| IO.ofExcept (model.certify req)
 
+  let ring ← IO.ofExcept (discover (← Vive.Source.load "../../core/std/deque_storage.vive"))
+  for name in ["deque_reserve","deque_reserve_exact"] do
+    let req ← IO.ofExcept (ring.query name [.owner])
+    let some model := chooseRule ring.rules req | throwError "missing model for {name}"
+    discard <| IO.ofExcept (model.certify req)
+
   let growth ← IO.ofExcept (discover (← Vive.Source.load "../../core/std/sequence_resize.vive"))
   for name in ["vector_resize","vector_resize_clone_put","vector_resize_last","deque_resize_finish",
                "resize_clone_seed","resize_clone_cancel"] do

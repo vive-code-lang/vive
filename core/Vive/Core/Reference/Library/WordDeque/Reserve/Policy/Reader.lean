@@ -6,29 +6,30 @@ import Vive.Core.Reference.Library.WordDeque.Metrics
     the proved reallocator. Only representable requests that need
     more storage can reach the allocation site. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Reserve
 open Adapter
 
 namespace Policy
 
-private def metrics (k : Phase) : Image.Metrics (values k) false :=
+private def metrics (k : Phase) : Image.Metrics (values (α:=α) k) false α :=
   ⟨fun x => (request k x).deq.image,.ref .len,.ref .cap,fun _ => rfl,fun _ => rfl,fun _ => rfl⟩
 
-private theorem carries (x : Input (.begin_ e b)) :
+private theorem carries (x : Input α (.begin_ e b)) :
     IR.Cmp.le.eval x.val.deq.len.toUInt64 (need x.val).toUInt64 = decide (b ≠ .overflow) := by
   have eq : branch x.val = b := x.property
   have carry : IR.Cmp.le.eval x.val.deq.len.toUInt64 (need x.val).toUInt64 = decide (need x.val < 2^64) :=
     addition_fits x.val.valid.length x.val.a.toNat_lt
   simp only [carry,representable,eq]
 
-private theorem greater (x : Input (.begin_ e b)) (h : b ≠ .overflow) :
+private theorem greater (x : Input α (.begin_ e b)) (h : b ≠ .overflow) :
     IR.Cmp.lt.eval x.val.deq.cap.toUInt64 (need x.val).toUInt64 = decide (b ≠ .keep) := by
   have eq : branch x.val = b := x.property
   have no : branch x.val ≠ .overflow := by rw [eq]; exact h
   simp only [cmp_lt x.val.valid.word ((representable _).mpr no),increasing _ no,eq]
 
-private theorem below (x : Input (.begin_ e b)) (h : b ≠ .overflow ∧ b ≠ .keep) :
+private theorem below (x : Input α (.begin_ e b)) (h : b ≠ .overflow ∧ b ≠ .keep) :
     IR.Cmp.le.eval (need x.val).toUInt64 9223372036854775808 = decide (b = .grow) := by
   have eq : branch x.val = b := x.property
   have ok : branch x.val ≠ .overflow ∧ branch x.val ≠ .keep := by rw [eq]; exact h
@@ -36,13 +37,13 @@ private theorem below (x : Input (.begin_ e b)) (h : b ≠ .overflow ∧ b ≠ .
     cmp_le ((representable _).mpr ok.1) (by decide)
   simp only [le,permitted _ ok.1 ok.2,eq]
 
-private theorem again (x : Input (.more b)) :
+private theorem again (x : Input α (.more b)) :
     IR.Cmp.lt.eval x.val.level.width.toUInt64 (need x.val.g.r).toUInt64 = b :=
   (cmp_lt (fits x.val.level.top_) (fits x.val.g.fits)).trans x.property
 
 private def proposal : Frame := #[reg .trial]
 private def double (c : Next.Certificate proc) :
-    Summary (env (.more true)) p (entry (env (.more true)) proc proposal) 0 :=
+    Summary (env (α:=α) (.more true)) p (entry (env (.more true)) proc proposal) 0 :=
   ⟨true,#[reg .bigger],0,⟨5,0⟩,false,fun x => by
     have lt : x.val.level.width < need x.val.g.r := of_decide_eq_true x.property
     have ok : Next.possible x.val.level.width = true := decide_eq_true (Nat.lt_of_lt_of_le lt x.val.g.fits)
@@ -51,8 +52,8 @@ private def double (c : Next.Certificate proc) :
 
 private def allocIn (e : Bool) := #[atom false,reg .head,reg .cap,reg .trial,lit (flag e)]
 private def allocOut (e : Bool) := #[atom true,reg .newHead,reg .newCap,reg .trial,lit (flag e)]
-private def allocate (c : Reallocate.Certificate p proc) :
-    Summary (env (.issue e b)) p (entry (env (.issue e b)) proc (allocIn e)) 0 :=
+private def allocate (c : Reallocate.Certificate p proc α) :
+    Summary (env (α:=α) (.issue e b)) p (entry (env (.issue e b)) proc (allocIn e)) 0 :=
   ⟨b,allocOut e,1,⟨c.cost.fixed,0⟩,false,fun x => by
     let r := x.val.forwards e
     have run : Returns p r.r.policy c.cost.fixed (Machine.frame proc (r.args r.ring)) r.r.mem r.outcome.ok
@@ -61,7 +62,7 @@ private def allocate (c : Reallocate.Certificate p proc) :
     have eq : (result x.val.r e).ok = b := x.property
     rw [deliver,eq] at run; exact run,by intro n; contradiction⟩
 
-private def worker [DecidableEq Instr] (p : Checked) : (s : Phase) → Summarize (env s) p
+private def worker [DecidableEq Instr] (p : Checked) : (s : Phase) → Summarize (env (α:=α) s) p
   | .more true => fun proc frame memory => do
     if h : frame = proposal ∧ memory = 0 then
       let c ← Next.certify? proc
@@ -74,7 +75,7 @@ private def worker [DecidableEq Instr] (p : Checked) : (s : Phase) → Summarize
     none
   | _ => fun _ _ _ => none
 
-private def reader [DecidableEq Instr] (p : Checked) (s : Phase) : Reader (env s) p where
+private def reader [DecidableEq Instr] (p : Checked) (s : Phase) : Reader (env (α:=α) s) p where
   worker := worker p s
   primitive op f m := (metrics s).effect? op f m <|> structured? (values s) op f m
   compare op a b := match s,op,a,b with
@@ -92,14 +93,14 @@ private def reader [DecidableEq Instr] (p : Checked) (s : Phase) : Reader (env s
       change r.deq.len.toUInt64 + r.a = (r.deq.len+r.a.toNat).toUInt64; simp⟩
     | _,_,_ => none
 
-private def checker [DecidableEq Instr] (p : Checked) : Flow.Check scheme p := ⟨Phase.all,Phase.covers,reader p,sound⟩
-structure Certificate (p : Checked) (q : CheckedProc) where
+private def checker [DecidableEq Instr] (p : Checked) : Flow.Check (scheme (α:=α)) p := ⟨Phase.all,Phase.covers,reader p,sound⟩
+structure Certificate (p : Checked) (q : CheckedProc) (α : Type := UInt64) [Resident α] where
   vacant : VacantLocals q 6
-  proof : Flow.Proof scheme.invariant p q
-def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Certificate p q) :=
+  proof : Flow.Proof (scheme (α:=α)).invariant p q
+def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Certificate p q α) :=
   if h : VacantLocals q 6 then ((checker p).certify? q).map (Certificate.mk h) else none
 
-theorem Certificate.reserves (c : Certificate p q) (r : Request) (e : Bool) :
+theorem Certificate.reserves (c : Certificate p q α) (r : Request α) (e : Bool) :
     let o := result r e
     Returns p r.policy (c.proof.rate*67) (Machine.frame q (params r.deq r.a e)) r.mem
       o.ok (params o.deq r.a e) o.mem := by

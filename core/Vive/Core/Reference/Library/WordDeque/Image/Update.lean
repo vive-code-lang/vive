@@ -1,25 +1,26 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordDeque.Storage
 
-/-! Writing, removing and moving a word update the corresponding
+/-! Writing, removing and moving a resident update the corresponding
     physical occupancy functions and count of initialized slots. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Image
-variable {s : Image} {f : Slots}
+variable {s : Image α} {f : Slots}
 
-def write (s : Image) (count i : Nat) (w : Option UInt64) :=
+def write (s : Image α) (count i : Nat) (w : Option α) :=
   {s with count, cell := fun p => if i = p then w else s.cell p}
-def take (s : Image) (i : Nat) := s.write (s.count-1) i none
-def put (s : Image) (i : Nat) (w : UInt64) := s.write (s.count+1) i (some w)
-def move (s : Image) (i j : Nat) := (s.write s.count i none).write s.count j (s.cell i)
+def take (s : Image α) (i : Nat) := s.write (s.count-1) i none
+def put (s : Image α) (i : Nat) (w : α) := s.write (s.count+1) i (some w)
+def move (s : Image α) (i j : Nat) := (s.write s.count i none).write s.count j (s.cell i)
 
-@[simp] theorem cap_write (s : Image) (n i w) : (s.write n i w).cap = s.cap := rfl
-@[simp] theorem count_write (s : Image) (n i w) : (s.write n i w).count = n := rfl
-@[simp] theorem cell_write (s : Image) (n i w p) : (s.write n i w).cell p = if i = p then w else s.cell p := rfl
+@[simp] theorem cap_write (s : Image α) (n i w) : (s.write n i w).cap = s.cap := rfl
+@[simp] theorem count_write (s : Image α) (n i w) : (s.write n i w).count = n := rfl
+@[simp] theorem cell_write (s : Image α) (n i w p) : (s.write n i w).cell p = if i = p then w else s.cell p := rfl
 
-theorem write_cells (s : Image) (n i w) :
-    (s.write n i w).cells = s.cells.set! i (w.map Value.word) := by
+theorem write_cells (s : Image α) (n i w) :
+    (s.write n i w).cells = s.cells.set! i (w.map Resident.value) := by
   apply Array.ext
   · simp [Array.set!_eq_setIfInBounds]
   · intro j hj hs
@@ -42,13 +43,13 @@ theorem Holds.has (h : Holds f idx s) (arg : Address f a k) (lt : k < s.cap) :
 theorem Holds.take (h : Holds f idx s) (arg : Address f a k) (lt : k < s.cap)
     (hit : s.cell k = some v) :
     runOp policy f m (.stake idx a j) =
-      .ok ⟨true,(f.set! idx (some (s.take k).storage)).set! j (some (.word v)),m⟩ := by
+      .ok ⟨true,(f.set! idx (some (s.take k).storage)).set! j (some (Resident.value v)),m⟩ := by
   obtain ⟨k,arg,rfl⟩ := arg
   simp only [runOp,h.indexed,arg,read s _ lt,hit,Image.take,storage,write_cells,count_write,bind,Except.bind,pure,Except.pure]
   rfl
 
 theorem Holds.put (h : Holds f idx s) (arg : Address f a k) (lt : k < s.cap)
-    (empty : s.cell k = none) (item : liveAt f j = .ok (.word x)) :
+    (empty : s.cell k = none) (item : liveAt f j = .ok (Resident.value x)) :
     runOp policy f m (.sput idx a j) =
       .ok ⟨true,(f.set! j none).set! idx (some (s.put k x).storage),m⟩ := by
   obtain ⟨k,arg,rfl⟩ := arg

@@ -7,15 +7,16 @@ import Vive.Core.Reference.Library.WordDeque.Image.Growth
     after the high run. The head stays in place and the logical
     sequence becomes contiguous in the enlarged ring. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Ring
 open IndexedBuffer
-variable {v : Ring}
+variable {v : Ring α}
 
-def extra (v : Ring) (n : Nat) := n-v.cap
-def enlarged (v : Ring) (n : Nat) := v.image.extend n
-def lower (v : Ring) (n : Nat) := (v.enlarged n).transfer 0 v.cap v.low
-def higher (v : Ring) (n : Nat) := (v.enlarged n).transfer v.head (v.dest n) v.high
+def extra (v : Ring α) (n : Nat) := n-v.cap
+def enlarged (v : Ring α) (n : Nat) := v.image.extend n
+def lower (v : Ring α) (n : Nat) := (v.enlarged n).transfer 0 v.cap v.low
+def higher (v : Ring α) (n : Nat) := (v.enlarged n).transfer v.head (v.dest n) v.high
 
 theorem below_cap (h : i < v.cap) : (v.enlarged size).cell i = v.image.cell i := if_pos h
 theorem past_cap (h : v.cap ≤ i) : (v.enlarged size).cell i = none := if_neg (Nat.not_lt.mpr h)

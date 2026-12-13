@@ -4,11 +4,12 @@ import Vive.Core.Reference.Library.WordDeque.Image.Update
 /-! Extension leaves all original physical slots in place and adds
     vacant slots. It requests exactly the difference in capacities. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Image
-def extend (s : Image) (cap : Nat) := {s with cap,cell := fun p => if p < s.cap then s.cell p else none}
-@[simp] theorem extend_cell (s : Image) (n i) : (s.extend n).cell i = if i < s.cap then s.cell i else none := rfl
-theorem extend_cells (s : Image) (le : s.cap ≤ n) :
+def extend (s : Image α) (cap : Nat) := {s with cap,cell := fun p => if p < s.cap then s.cell p else none}
+@[simp] theorem extend_cell (s : Image α) (n i) : (s.extend n).cell i = if i < s.cap then s.cell i else none := rfl
+theorem extend_cells (s : Image α) (le : s.cap ≤ n) :
     (s.extend n).cells = IndexedBuffer.extend s.cells n none := by
   unfold IndexedBuffer.extend
   apply Array.ext
@@ -20,8 +21,8 @@ theorem extend_cells (s : Image) (le : s.cap ≤ n) :
     · simp only [Array.getElem_append,size,before,↓reduceDIte,↓reduceIte,atIndex s i before]
     · simp only [Array.getElem_append,size,before,↓reduceDIte,↓reduceIte,Array.getElem_replicate]; rfl
 
-variable {s : Image}
-def allocated (s : Image) (policy : RunPolicy) (m : Memory) (n : Nat) := Reference.request policy m (n-s.cap)
+variable {s : Image α}
+def allocated (s : Image α) (policy : RunPolicy) (m : Memory) (n : Nat) := Reference.request policy m (n-s.cap)
 theorem grow {cap : Arg} (h : liveAt f i = .ok s.storage) (a : Address f cap n) (lt : s.cap < n) :
     runOp policy f m (.reserve i cap) =
       .ok (let (ok,after) := s.allocated policy m n

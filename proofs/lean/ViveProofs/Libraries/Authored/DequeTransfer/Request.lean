@@ -17,7 +17,7 @@ variable (a : Append)
 def need : Request := {a.toRequest with a:=a.donor.len.toUInt64}
 def space := Reserve.result a.need false
 def combined := {a.space.deq with items:=a.deq.items++a.donor.items}
-def empty := {a.donor with items:=[]}
+def empty : Ring := {a.donor with items:=[]}
 def args : Slots := #[some a.deq.owner,some a.donor.owner]
 def output : Slots := if a.space.ok then #[some a.combined.owner,some a.empty.owner] else a.args
 def spec : Adapter.Call := ⟨a.args,a.mem,a.policy,a.donor.len,a.space.ok,a.output,a.space.mem⟩

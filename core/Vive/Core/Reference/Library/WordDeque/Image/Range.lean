@@ -6,18 +6,19 @@ import Vive.Core.IndexedBuffer.Move
     Its precondition mentions only the source, destination and
     freshly covered slots. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Image
 open IndexedBuffer
-variable {s : Image}
-def transfer (s : Image) (a b n : Nat) := {s with cell := Move.effect s.cell a b n}
-structure Movable (s : Image) (a b n : Nat) : Prop where
+variable {s : Image α}
+def transfer (s : Image α) (a b n : Nat) := {s with cell := Move.effect s.cell a b n}
+structure Movable (s : Image α) (a b n : Nat) : Prop where
   src : a+n ≤ s.cap
   dst : b+n ≤ s.cap
   live : ∀ i, Move.inside a n i → (s.cell i).isSome
   fresh : Move.vacant s.cell a b n
 
-theorem fetch (s : Image) (lt : i < s.cap) : Move.read s.cells i = (s.cell i).map Value.word := by
+theorem fetch (s : Image α) (lt : i < s.cap) : Move.read s.cells i = (s.cell i).map Resident.value := by
   unfold Move.read; rw [getElem!_pos s.cells i (by simpa),atIndex s i lt]
 
 theorem Movable.transfer (h : Movable s a b n) :
@@ -40,7 +41,7 @@ theorem Movable.transfer (h : Movable s a b n) :
     have hit := congrFun act i
     rw [show Move.read ys i = ys[i] from getElem!_pos ys i left] at hit
     rw [hit,atIndex (s.transfer a b n) i lt]
-    change Move.effect (Move.read s.cells) a b n i = (Move.effect s.cell a b n i).map Value.word
+    change Move.effect (Move.read s.cells) a b n i = (Move.effect s.cell a b n i).map Resident.value
     unfold Move.effect
     split
     · rename_i hit

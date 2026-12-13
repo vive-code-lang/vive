@@ -5,10 +5,11 @@ import Vive.Core.Reference.Library.WordDeque.Reserve.Low
     the extension size. The destination can overlap the source;
     the low run stays at the beginning of the allocation. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Ring
 open IndexedBuffer
-variable {v : Ring}
+variable {v : Ring α}
 
 theorem Growth.high_move (h : v.Growth n) (wrap : v.wraps) :
     (v.enlarged n).Movable v.head (v.dest n) v.high := by

@@ -5,6 +5,7 @@ import Vive.Core.Reference.Library.WordDeque.Reserve.Reallocate.Slots
     move has an occupied source and sufficient vacant destination
     slots, even when the source and destination overlap. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Reserve
 open Adapter
@@ -12,13 +13,13 @@ open Adapter
 namespace Reallocate
 
 variable {f : Frame} {first stop dest : Arg}
-private theorem address (x : Ready s) (a : f.number? i = some (.ref k)) :
+private theorem address (x : Ready α s) (a : f.number? i = some (.ref k)) :
     Image.Address ((env x).slots f) i (values x.val k) :=
   Image.Address.ofWord ((env x).arg a) (fits x.val k)
-private theorem held (x : Ready s) (a : f.object? i = some .extended) :
+private theorem held (x : Ready α s) (a : f.object? i = some .extended) :
     Image.Holds ((env x).slots f) i (x.val.ring.enlarged x.val.width) := .inl ((env x).held a)
 
-private theorem grow (x : Ready s) (h : f.object? i = some .incoming) (arg : f.number? a = some (.ref .newCap)) :
+private theorem grow (x : Ready α s) (h : f.object? i = some .incoming) (arg : f.number? a = some (.ref .newCap)) :
     runOp x.val.r.policy ((env x).slots f) x.val.r.mem (.reserve i a) =
       .ok ⟨s.ok,(env x).slots (if s.ok then f.set! i (.object .extended) else f),x.val.outcome.mem⟩ := by
   have p : liveAt ((env x).slots f) i = .ok x.val.ring.image.storage := (env x).held h
@@ -27,7 +28,7 @@ private theorem grow (x : Ready s) (h : f.object? i = some .incoming) (arg : f.n
   rw [Image.grow p n x.val.valid.more]; dsimp only; rw [grant]
   cases s.ok <;> simp only [Bool.false_eq_true,↓reduceIte,Env.put] <;> rfl
 
-private theorem lower (x : Ready s) (h : s.mode.run = .low) (src : f.object? i = some .extended)
+private theorem lower (x : Ready α s) (h : s.mode.run = .low) (src : f.object? i = some .extended)
     (a : f.number? first = some (.lit 0)) (n : f.number? stop = some (.ref .low)) (b : f.number? dest = some (.ref .cap)) :
     runOp policy ((env x).slots f) m (.smoveWithin i first stop dest) =
       .ok ⟨true,(env x).slots (f.set! i (.object .low)),m⟩ := by
@@ -37,7 +38,7 @@ private theorem lower (x : Ready s) (h : s.mode.run = .low) (src : f.object? i =
   have end_ : Image.Address ((env x).slots f) stop (0+x.val.ring.low) := by rw [Nat.zero_add]; exact address x n
   rw [(held x src).transfer src_ (address x b) end_ movable,Env.put]; rfl
 
-private theorem higher (x : Ready s) (h : s.mode.run = .high) (src : f.object? i = some .extended)
+private theorem higher (x : Ready α s) (h : s.mode.run = .high) (src : f.object? i = some .extended)
     (a : f.number? first = some (.ref .head)) (n : f.number? stop = some (.ref .cap)) (b : f.number? dest = some (.ref .dst)) :
     runOp policy ((env x).slots f) m (.smoveWithin i first stop dest) =
       .ok ⟨true,(env x).slots (f.set! i (.object .high)),m⟩ := by
@@ -47,7 +48,7 @@ private theorem higher (x : Ready s) (h : s.mode.run = .high) (src : f.object? i
     rw [x.val.r.valid.head_high]; exact address x n
   rw [(held x src).transfer (address x a) (address x b) end_ movable,Env.put]; rfl
 
-def primitive (s : Case) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (env (s := s)) op f m) :=
+def primitive (s : Case) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (env (α:=α) (s:=s)) op f m) :=
   match op,m with
   | .reserve i a,0 =>
     if h : f.object? i = some .incoming ∧ f.number? a = some (.ref .newCap) then

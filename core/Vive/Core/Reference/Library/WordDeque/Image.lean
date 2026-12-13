@@ -2,27 +2,35 @@
 import Vive.Core.Reference.State
 
 /-! Sparse storage is determined by the capacity, occupied count
-    and the word, if any, at each physical position. Values beyond
+    and the resident, if any, at each physical position. Values beyond
     the capacity have no physical representation. -/
 namespace Vive.Core.Reference.Library.WordDeque
 
-structure Image where
+/-- Scalar façades present words, while typed workers carry complete
+    Reference values in the same circular layout. -/
+class Resident (α : Type) extends Inhabited α where
+  value : α → Value
+instance : Resident UInt64 where value := .word
+instance : Resident Value where value := id
+
+structure Image (α : Type := UInt64) [Resident α] where
   cap : Nat
   count : Nat
-  cell : Nat → Option UInt64
+  cell : Nat → Option α
 
 namespace Image
+variable {α : Type} [Resident α]
 
-def cells (s : Image) := Array.ofFn fun i : Fin s.cap => (s.cell i).map Value.word
-def storage (s : Image) := Value.indexed s.count s.cells
+def cells (s : Image α) := Array.ofFn fun i : Fin s.cap => (s.cell i).map Resident.value
+def storage (s : Image α) := Value.indexed s.count s.cells
 def empty (n : Nat) : Image := ⟨n,0,fun _ => none⟩
 
-@[simp] theorem size (s : Image) : s.cells.size = s.cap := Array.size_ofFn
-theorem atIndex (s : Image) (i : Nat) (h : i < s.cap) :
-    s.cells[i]'(by simpa) = (s.cell i).map Value.word := by simp [cells]
+@[simp] theorem size (s : Image α) : s.cells.size = s.cap := Array.size_ofFn
+theorem atIndex (s : Image α) (i : Nat) (h : i < s.cap) :
+    s.cells[i]'(by simpa) = (s.cell i).map Resident.value := by simp [cells]
 
-theorem read (s : Image) (i : Nat) (h : i < s.cap) :
-    s.cells[i]? = some ((s.cell i).map Value.word) := by
+theorem read (s : Image α) (i : Nat) (h : i < s.cap) :
+    s.cells[i]? = some ((s.cell i).map Resident.value) := by
   rw [getElem?_pos s.cells _ (by simpa),s.atIndex _ h]
 
 theorem empty_cells (n : Nat) : (empty n).cells = Array.replicate n none := by
@@ -30,7 +38,7 @@ theorem empty_cells (n : Nat) : (empty n).cells = Array.replicate n none := by
   · simp [empty]
   · intro i a b; simp [empty,cells]
 
-theorem congr_cells {s t : Image} (size_ : s.cap = t.cap) (same : ∀ i < s.cap, s.cell i = t.cell i) :
+theorem congr_cells {s t : Image α} (size_ : s.cap = t.cap) (same : ∀ i < s.cap, s.cell i = t.cell i) :
     s.cells = t.cells := by
   apply Array.ext
   · simp [size_]
@@ -39,7 +47,7 @@ theorem congr_cells {s t : Image} (size_ : s.cap = t.cap) (same : ∀ i < s.cap,
     have hb : i < t.cap := by simpa using b
     rw [atIndex s i ha,atIndex t i hb,same i ha]
 
-theorem congr_storage {s t : Image} (size_ : s.cap = t.cap) (count_ : s.count = t.count)
+theorem congr_storage {s t : Image α} (size_ : s.cap = t.cap) (count_ : s.count = t.count)
     (same : ∀ i < s.cap, s.cell i = t.cell i) : s.storage = t.storage := by
   rw [storage,storage,count_,congr_cells size_ same]
 

@@ -45,8 +45,9 @@ def init := project (model "Init.Request.spec" "Creates an empty ring at the lea
   alloc "Retains the capacity argument and tracks any allocation request" (input:="Any capacity word"))
   (packed [none,some 0] 1) Init.Request.spec Init.cases_
 def reserve (q : Reserve.Operation) (mode : String) : Rule :=
-  ⟨model "Reserve.Operation.spec" ("Reserves the additional room with "++mode++" growth") alloc account,
-    _,.counted,q.spec true,fun p proc => Reserve.worker? p proc q⟩
+  ⟨model "Reserve.Operation.spec" ("Reserves the additional room with "++mode++" growth") alloc account
+      (input := "A valid ring of arbitrary residents with capacity at most 2^63"),
+    _,.counted,q.spec (α:=Reference.Value) true,fun p proc => Reserve.worker? p proc q Reference.Value⟩
 def append := rule "ViveProofs.Libraries.Authored.DequeTransfer.Append.spec"
   "Two valid word rings with independently wrapped allocations"
   "Concatenates the sequences, retaining the emptied donor's head and capacity"
@@ -148,8 +149,6 @@ def base : String → Option Rule
   | "deque_init" => some init
   | "deque_append" => some append
   | "deque_split_off" => some splitOff
-  | "deque_reserve" => some (reserve .reserve "geometric")
-  | "deque_reserve_exact" => some (reserve .exact "exact")
   | "deque_len" => some (read .len "Returns the length" (scalar 1 true))
   | "deque_capacity" => some (read .capacity "Returns the capacity" (scalar 1 true))
   | "deque_get" => some (read .get "Returns a shared reference to the indexed word" (borrow 2))
@@ -196,6 +195,8 @@ def base : String → Option Rule
   | _ => none
 
 def get : Registry
+  | "deque_reserve",[_] => some (reserve .reserve "geometric")
+  | "deque_reserve_exact",[_] => some (reserve .exact "exact")
   | name,[.word] => base name
   | _,_ => none
 

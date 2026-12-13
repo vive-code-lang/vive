@@ -5,12 +5,13 @@ import Vive.Core.Reference.Library.Adapter.Structure
 /-! Read the occupied count and capacity through a symbolic sparse
     owner or a shared reference to its storage. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 open Adapter
 namespace Image
 variable {I W V : Type}
-structure Metrics (env : World I W V) (key : V) where
-  image : I → Image
+structure Metrics (env : World I W V) (key : V) (α : Type := UInt64) [Resident α] where
+  image : I → Image α
   length : Number W
   capacity : Number W
   stored : ∀ x, (env x).object key = (image x).storage
@@ -26,13 +27,13 @@ instance [DecidableEq W] [DecidableEq V] (f : Structured W V) (i : Nat) (k : V) 
 namespace Metrics
 variable {env : World I W V} {key : V} {f : Structured W V}
 
-theorem holds (r : Metrics env key) (x : I) (h : located f i key) :
+theorem holds (r : Metrics env key α) (x : I) (h : located f i key) :
     Holds ((env x).structured.slots f) i (r.image x) := by
   cases h with
   | inl a => left; rw [←r.stored x]; exact (env x).structured.held a
   | inr a => right; rw [←r.stored x]; exact (env x).structured.held a
 
-def effect? [DecidableEq W] [DecidableEq V] (r : Metrics env key) (op : Op) (f : Structured W V) (m : Nat) :
+def effect? [DecidableEq W] [DecidableEq V] (r : Metrics env key α) (op : Op) (f : Structured W V) (m : Nat) :
     Option (Adapter.Effect env.structured op f m) :=
   match op with
   | .slen j i =>

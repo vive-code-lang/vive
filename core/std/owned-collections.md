@@ -54,6 +54,13 @@ without exposing its ring. End all element loans before moving it.
 
 `deque_append` moves the donor's elements onto the back of the receiver. The emptied donor keeps its allocation. `deque_split_off` returns the suffix starting at the requested index. A cut at the length returns an empty deque without allocating. A cut beyond the length refuses. Both operations support elements with obligations that the caller must explicitly settle. [Transfer checks](../bench/deque-transfer/README.md)
 
+Both reserve operations have [functional models](../Vive/Core/Reference/Library/WordDeque/Reserve/Model.lean)
+for rings of arbitrary Reference values. `preserves` proves that growth
+retains the ordered sequence and refusal retains the ring and held memory.
+`exact_cap` gives the capacity after successful exact reservation.
+The [library audit](../../proofs/lean/README.md) checks these models against
+the selected Core procedures. Native allocation is outside that proof.
+
 For a ring you manage yourself, `std.deque_storage` exports three fragments.
 `expand RingAdvance pos cap` advances `pos`. `expand RingPrevious pos head cap`
 sets it to the position preceding `head`. `expand RingPosition pos base offset cap`
