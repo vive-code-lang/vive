@@ -772,6 +772,8 @@ declared defaults. Use `..` to prefer matching locals. Given `fn read(x:word) ->
 use `if try read(x, value: n, code: why)` to bind `n` on success and
 `why` on refusal.
 
+Mark a family or fragment used by another module with `pub`. For example,
+write `pub family Tables(rows)` or `pub asm fragment Shuffle(width)`.
 Prefix every fragment use with `expand`, including inside another fragment.
 For example, write `expand Clamp(dst, n, limit)` or `expand Finish()`.
 Keep calls to procedures of the same name unchanged. The fragment's

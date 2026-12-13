@@ -240,18 +240,12 @@ private theorem description_iff : Reads (Frame.DeclarationFamily.definition stmt
         exact .inr ⟨by assumption,k,t,keys,distinct,rfl,rfl,rfl,rfl⟩
       · exact .inl ⟨by assumption,rfl,rfl,suffix.1.symm,suffix.2⟩
 
-def Definition (stmts assembly : Bool) (s : Cursor) (out : Token × Array Frame.TemplateFormal × Option (Array String)) (t : Cursor) :=
-  ∃ u, Required assembly "asm" s u ∧ Description stmts u out t
+def Definition (stmts assembly exported : Bool) (s : Cursor) (out : Token × Array Frame.TemplateFormal × Option (Array String)) (t : Cursor) :=
+  ∃ a, Required exported "pub" s a ∧ ∃ u, Required assembly "asm" a u ∧ Description stmts u out t
 
-abbrev reader (stmts assembly : Bool) :=
-  let decl := Frame.DeclarationFamily.definition stmts
-  if assembly then expect "asm" *> decl else decl
-
-theorem definition_iff : Reads (reader stmts assembly) s out t ↔ Definition stmts assembly s out t := by
-  cases assembly
-  · simp [Definition,Required,reader,description_iff]
-  · change Reads (expect "asm" >>= fun _ => Frame.DeclarationFamily.definition stmts) s out t ↔ _
-    simp [Definition,Required,description_iff,and_assoc,exists_and_left]
+theorem definition_iff : Reads (Frame.DeclarationFamily.reader stmts assembly exported) s out t ↔
+    Definition stmts assembly exported s out t := by
+  simp only [Frame.DeclarationFamily.reader,require_then,description_iff,Definition]
 
 end Declared
 

@@ -30,22 +30,29 @@ theorem signature (valid : Schema g) (src : Input s) (h : Signature kind s pair 
     Syntax g (ref (definitionName kind)) s t := by
   have hd := headSyntax valid src h
   have tag := Syntax.literal (g:=g) h.1.1
-  have shape : Syntax g (definition kind) s t := by
+  have shape : Syntax g (bareDefinition kind) s t := by
     cases kind
     · exact tag.seq hd
     · exact Syntax.absent.seq (tag.seq (hd.seq Syntax.absent))
-  exact shape.grant (valid.forms _ _ (by cases kind <;> simp [named]))
+  exact (Syntax.absent.seq shape).grant (valid.forms _ (definition kind) (by cases kind <;> simp [named]))
 
-theorem defined (valid : Schema g) (src : Input s) (h : Declared.Definition kind assembly s pair t)
+theorem defined (valid : Schema g) (src : Input s) (h : Declared.Definition kind assembly exported s pair t)
     (allowed : assembly → kind) : Syntax g (ref (definitionName kind)) s t := by
-  obtain ⟨start,flag,u,first,suffix⟩ := h
+  obtain ⟨a,visible,start,flag,u,first,suffix⟩ := h
+  have vis : Syntax g (.optional (.literal "pub")) s a := by
+    cases exported
+    · cases visible; exact Syntax.absent
+    · rw [←visible.2]; exact (Syntax.literal visible.1).present
+  have src := src.span visible.span
   cases kind
   · have no : assembly = false := by cases assembly <;> simp_all
     rw [no] at flag
     cases flag
     rw [←suffix.2]
-    exact signature valid src first
-  · have mark : Syntax g (.optional (.literal "asm")) s start := by
+    have shape : Syntax g (definition false) s u :=
+      vis.seq ((Syntax.literal first.1.1).seq (headSyntax valid src first))
+    exact shape.grant (valid.forms _ _ (by simp [named]))
+  · have mark : Syntax g (.optional (.literal "asm")) a start := by
       cases assembly
       · cases flag; exact Syntax.absent
       · rw [←flag.2]; exact (Syntax.literal flag.1).present
@@ -59,7 +66,7 @@ theorem defined (valid : Schema g) (src : Input s) (h : Declared.Definition kind
         exact ((Syntax.literal (beq_iff_eq.mp (Bool.and_eq_true_iff.mp present).2)).seq (name_.seq tail)).present
       · rw [←suffix.2]; exact Syntax.absent
     have shape : Syntax g (definition true) s t :=
-      mark.seq ((Syntax.literal first.1.1).seq ((headSyntax valid from_ first).seq added))
+      vis.seq (mark.seq ((Syntax.literal first.1.1).seq ((headSyntax valid from_ first).seq added)))
     exact shape.grant (valid.forms _ _ (by simp [named]))
 
 private theorem operands (valid : Schema g) (raw : Input s) (h : Declared.Supplied origin params s xs t policy) :
@@ -133,9 +140,9 @@ theorem header_syntax (valid : Schema g) (h : readLine (header kind) path text n
   obtain ⟨ts,scan,t,sig,end_⟩ := Declared.header_iff.mp h
   exact ⟨ts,scan,⟨t,sig,end_⟩,whole (signature valid (input scan) sig) end_⟩
 
-theorem definition_syntax (valid : Schema g) (h : Declared.Document (Declared.Definition kind assembly) path text n out)
+theorem definition_syntax (valid : Schema g) (h : Declared.Document (Declared.Definition kind assembly exported) path text n out)
     (allowed : assembly → kind) :
-    ∃ ts, Scanned path text n ts ∧ Whole (Declared.Definition kind assembly) path ts out ∧
+    ∃ ts, Scanned path text n ts ∧ Whole (Declared.Definition kind assembly exported) path ts out ∧
       Derives g vocabulary (ref (definitionName kind)) ts.toList.dropLast := by
   obtain ⟨ts,scan,t,defn,end_⟩ := h
   exact ⟨ts,scan,⟨t,defn,end_⟩,whole (defined valid (input scan) defn allowed) end_⟩
