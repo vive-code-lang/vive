@@ -254,6 +254,12 @@ splice. For `fn charge(fee:word=7, edit total:word)`, write
 `charge(total: edit sum)?` or supply both positions with
 `charge(7, edit sum)?`. Positional inputs never skip a slot.
 
+For `fn quote(..price:Rate)` with required `base` and optional `fee`,
+`quote(..)?` reads `price.base` and uses the default for `fee`.
+The caller can declare `price` as an input group or a local record.
+`quote(..order)?` instead selects `order.price.base` and, when
+present, `order.price.fee`.
+
 ### Give record fields a default
 
 A `record` or `resource` can declare the usual value of an

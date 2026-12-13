@@ -184,7 +184,10 @@ any order. Positional arguments bind consecutive inputs starting at
 the first. Name a later input to skip an earlier default. Every skipped
 or trailing input without an argument must have a default.
 With bare `..`, required inputs take the caller’s visible places by
-name. Optional inputs take their declared defaults. Write `fee: fee`
+public path. For a qualified input such as `price.base`, the caller
+can supply that path through an input group or a record named `price`.
+Generated slot names do not participate in lookup.
+Optional inputs take their declared defaults. Write `fee: fee`
 to pass a visible place for an optional role. With `..p`, a record or
 named input group supplies its visible members. A missing optional
 member takes the declared default. A named override wins in both
