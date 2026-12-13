@@ -26,11 +26,11 @@ private theorem After.argument (term : Terminal base.tokens) (reads : Readers ba
   apply After.bind _ _ After.get
   intro _
   split
-  · have tail : ∀ n, After base (Vive.Surface.dottedFields Vive.Surface.Parser.fieldLabel n) := by
+  · have tail : ∀ n, After base (Vive.Surface.dottedFields (Vive.Surface.Parser.fieldLabel id true) n) := by
       intro n
       unfold Vive.Surface.dottedFields Vive.Surface.Parser.fieldLabel
       resolve After.repeatedEnd, term.last
-    have label : After base (Vive.Surface.Parser.fieldLabel Vive.Surface.Token.operandName) := by
+    have label : After base (Vive.Surface.Parser.fieldLabel Vive.Surface.Token.operandName true) := by
       unfold Vive.Surface.Parser.fieldLabel
       resolve term.last
     unfold Vive.Surface.Parser.operandLabel

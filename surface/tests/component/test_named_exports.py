@@ -23,6 +23,14 @@ class NamedExports(unittest.TestCase):
         return request('run', path=self.output, source=unit['core'],
                        entry=entry or unit['core_entry'], inputs=inputs)['observation']
 
+    def test_export_replays_quoted_names_and_nested_role_paths(self):
+        source = """signature Rates `unit-cost`:word
+pub fn `quote-price`(..`base-prices`:Rates) -> `true`:word => `base-prices`.`unit-cost`
+"""
+        unit = request('emit-core-export', path='prices.vive', source=source, entry='quote-price',
+                       outputDir=self.base)
+        self.assertEqual(self.replay(unit, 15)['result'], 15)
+
     def test_invalid_names_leave_existing_output_and_map_untouched(self):
         source = self.base / 'step.vive'
         source.write_text('pub fn next(n:word):word\n  return n + 1\n')

@@ -38,7 +38,7 @@ occupancy on both exits. If the function takes an input, `logical`
 identifies the transfer and the ordered results. It also reports any
 integer defaults.
 
-Use `signature` in the file where you are writing the call. It reports the declaration, inputs, values available on each exit and suggested call syntax. Omit `--entry` to list the visible names.
+Use `signature` in the file where you are writing the call. It reports the declaration, inputs, values available on each exit and suggested call syntax. The examples in `calls` quote keywords and hyphenated names, including argument labels such as `` price(`unit-cost`: cost)? ``. Inputs and results in the signature keep their names without backticks. Omit `--entry` to list the visible names.
 
 ```sh
 ./vive signature core/tests/integration/source_forms/logical_calls.vive --entry pair

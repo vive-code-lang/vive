@@ -90,7 +90,8 @@ private def bindCall (ctx : Context) (f : Frame) (peer : Peer) : Option CallInpu
         guard (q.decl.requiredReadOnly.contains k || ScalarInputs.acceptsReadOnly ctx.program.checked q k)
     -- A bare range resolves the callee's slot key in the caller's scope.
     forward := forward && name == label && slots[i]!.name == formal.name
-    args := args.push (if mode.isEmpty then name else mode ++ " " ++ name)
+    let text := Surface.spellPlace name
+    args := args.push (if mode.isEmpty then text else mode ++ " " ++ text)
     indices := indices.push i
     types := bindings
   return ⟨dst,types,indices,if forward then #[".."] else args⟩
@@ -127,7 +128,7 @@ private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion 
   unless obligations.isEmpty do
     let graph : Requirements.Graph := ⟨obligations,ctx.callers⟩
     guard (graph.facts ctx.requirements).isOk
-  let text := if peer.emptyValue then "..0" else peer.spelling ++ "(" ++ String.intercalate ", " args.toList ++ ")?"
+  let text := if peer.emptyValue then "..0" else Surface.spellTarget peer.spelling ++ "(" ++ String.intercalate ", " args.toList ++ ")?"
   let details := Thunk.mk fun _ =>
     let bindings := indices.toList.map fun i => slots[i]!.name
     let call := JsonOutput.object <| callInfo ctx.program.checked ctx.effects q ts bindings

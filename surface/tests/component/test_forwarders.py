@@ -90,6 +90,21 @@ class Forwarders(unittest.TestCase):
                 request('check', path=BINDINGS, source=text)
             self.assertIn(reason, caught.exception.message)
 
+    def test_quoted_group_and_named_override_differ_from_a_literal_fill(self):
+        provider = """signature Flags `ready-now` other:bool
+pub fn pick(..`true`:Flags):bool => `true`.`ready-now`
+"""
+        row, = request('signature', path='flags.vive', source=provider)['signatures']
+        binding = next(call['text'] for call in row['calls'] if call['form'] == 'binding')
+        source = provider + f"""pub fn run(..`true`:Flags):bool
+  {binding}
+  changed := pick(..`true`, `true`.`ready-now`: true)?
+  filled := pick(..true)?
+  return result != changed && changed == filled
+"""
+        run = request('run', path='flags.vive', source=source, entry='run', inputs=[False, True])
+        self.assertEqual(run['observation']['result'], 1)
+
     def test_explicit_argument_keeps_the_ninth_target_input_in_place(self):
         names = ' '.join(f'p{i}' for i in range(1, 10))
         source = f'fn g(a {names}:word) => p8\npub fn f({names}:word):word => g(.., a:1)?\n'

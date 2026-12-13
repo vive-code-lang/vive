@@ -73,8 +73,9 @@ def Token.operandName (t : Token) : Token :=
   | .spelling key => if Identifier.privateName t.text then {t with text := key,role := .ordinary} else t
   | _ => t
 
-@[inline] def Parser.fieldLabel (spelling : Token → Token := id) : Parse Token := do
+@[inline] def Parser.fieldLabel (spelling : Token → Token := id) (physical := false) : Parse Token := do
   let label := spelling (← take)
+  if physical && label.text.front == '`' then return label.unquoted
   unless Identifier.valid label.text do syntaxError label "expected a field name"
   return label
 
@@ -111,8 +112,8 @@ def operandLabelAt (ts : Array Token) (pos : Nat) : Bool := Id.run do
 def Cursor.hasOperandLabel (s : Cursor) := operandLabelAt s.tokens s.pos
 
 def Parser.operandLabel : Parse (Token × Token) := do
-  let root ← fieldLabel Token.operandName
-  let key ← dottedFields fieldLabel root.text
+  let root ← fieldLabel Token.operandName true
+  let key ← dottedFields (fieldLabel id true) root.text
   let colon ← peek
   expect ":"
   return ({root with text := key},colon)

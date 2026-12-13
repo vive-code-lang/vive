@@ -149,7 +149,7 @@ def member? (groups : Source.InputGroups) (ts : Array Token) (i : Nat) (key : St
     Option (String × String × Nat) :=
   if let some name := groups.members[key]? then some (name,key,i)
   else if _h : i+1 < ts.size then
-    if ts[i]!.text == "." then member? groups ts (i+2) (key ++ "." ++ ts[i+1]!.text) else none
+    if ts[i]!.text == "." then member? groups ts (i+2) (key ++ "." ++ ts[i+1]!.unquoted.text) else none
   else none
 termination_by ts.size - i
 
@@ -189,13 +189,14 @@ def write (path : String) (scopes : Nat → Source.InputGroups) (ts : Array Toke
     let t := ts[i]
     let prev := if i == 0 then "" else ts[i-1]!.text
     if ![".","::"].contains prev && !operandLabelAt ts i then
-      if groups.widths.contains t.text then
-        if let some (name,key,stop) := member? groups ts (i+1) t.text then
+      let root := t.unquoted.text
+      if groups.widths.contains root then
+        if let some (name,key,stop) := member? groups ts (i+1) root then
           let role := if ts[stop]?.any (·.text == ".") then t.role else .groupInput key
           let value := {t with text := name, role, width := t.widthThrough ts[stop-1]!}
           return ← write path scopes ts (max stop (i+1)) (out.push value)
-        -- An unmatched qualifier can name an import in this scope.
-        unless prev == ".." || [":","."].contains ts[i+1].text do
+        -- A bare keyword keeps its meaning. A qualifier can also name an import.
+        unless prev == ".." || [":","."].contains ts[i+1].text || reserved t.text do
           failAt path t.toSite "S_SIGNATURE" s!"select or forward an input of '{t.text}'"
     return ← write path scopes ts (i+1) (out.push t)
   else return out.push ts.back!

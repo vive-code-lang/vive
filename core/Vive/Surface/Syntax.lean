@@ -29,8 +29,8 @@ def Parser.assignmentOp : Parse (Option Token) := do
     place in the caller, including a local with a keyword spelling. -/
 def Parser.rangeSource : Parse Expr := do
   let root ← take
-  let mut source := (← get).placeExpr root
-  while ← accept "." do source := .field source (← identifier)
+  let mut source := (← get).placeExpr root.unquoted
+  while ← accept "." do source := .field source (← identifier).unquoted
   return source
 
 def Parser.projectedArgument (gap : Token) : Parse Expr := do
@@ -146,7 +146,7 @@ mutual
     let gap ← take
     let next ← peek
     if next.text == ")" || next.text == "," then return .name gap
-    if Identifier.valid next.text && !["true","false"].contains next.text then
+    if (Identifier.valid next.text || next.text.front == '`') && !booleanWord next.text then
       return ← Parser.projectedArgument gap
     let negative ← accept "-"
     let t ← peek

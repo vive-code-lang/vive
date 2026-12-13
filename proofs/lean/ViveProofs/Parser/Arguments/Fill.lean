@@ -20,16 +20,17 @@ inductive FillLiteral (negative : Bool) (s : Cursor) : Expr → Prop
   | boolean (pos : negative = false) (bool : (token s).text = "true" ∨ (token s).text = "false") :
       FillLiteral negative s (.boolean (token s).toSite ((token s).text == "true"))
 
-def projected (s : Cursor) := Vive.Identifier.valid (token s).text && !["true","false"].contains (token s).text
+def projected (s : Cursor) :=
+  (Vive.Identifier.valid (token s).text || (token s).text.front == '`') && !booleanWord (token s).text
 
 def RangeSource (s : Cursor) (e : Expr) (t : Cursor) : Prop :=
   ∃ xs, Fields (advance s) xs t ∧
-    xs.foldl Expr.field (s.placeExpr (token s)) = e
+    xs.foldl (fun src t => Expr.field src t.unquoted) (s.placeExpr (token s).unquoted) = e
 
 theorem rangeSource_iff : Reads Parser.rangeSource s e t ↔ RangeSource s e t := by
   have eq : Parser.rangeSource = (do
       let root ← take
-      Pass.Recursion.loop (fieldStep identifier Expr.field) ((← get).placeExpr root)) := by
+      Pass.Recursion.loop (fieldStep identifier (fun src t => Expr.field src t.unquoted)) ((← get).placeExpr root.unquoted)) := by
     unfold Parser.rangeSource fieldStep
     simp only [pure_bind,bind_pure]
     rfl
@@ -108,23 +109,37 @@ private theorem excludes_source (h : permitted neg s) : ¬ projected s := by
   simp only [permitted,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq] at h
   rcases h with digit | ⟨_,yes|no⟩
   · intro projected_
-    have valid := (Bool.and_eq_true_iff.mp projected_).1
-    have initial := ((Grammar.Lexical.name_iff _ _).mp valid).initial
-    simp only [Char.isDigit,Bool.and_eq_true,decide_eq_true_eq] at digit
-    exact Grammar.Lexer.digit_not_letter (.inl digit) ((Grammar.Lexer.lead_letter _).mpr initial)
-  · simp [projected,yes]
-  · simp [projected,no]
+    have allowed := (Bool.and_eq_true_iff.mp projected_).1
+    simp only [Bool.or_eq_true,beq_iff_eq] at allowed
+    obtain valid | quote := allowed
+    · have initial := ((Grammar.Lexical.name_iff _ _).mp valid).initial
+      simp only [Char.isDigit,Bool.and_eq_true,decide_eq_true_eq] at digit
+      exact Grammar.Lexer.digit_not_letter (.inl digit) ((Grammar.Lexer.lead_letter _).mpr initial)
+    · rw [quote] at digit
+      contradiction
+  · simp [projected,booleanWord,yes]
+  · simp [projected,booleanWord,no]
 
 theorem fieldLabel_iff (spelling : Token → Token) : Reads (Parser.fieldLabel spelling) s x t ↔
     Vive.Identifier.valid (spelling (token s)).text ∧ spelling (token s) = x ∧ advance s = t := by
   simp [Parser.fieldLabel,reads_bind,reads_take,reads_ite,reads_pure,reads_syntaxError,and_assoc]
 
+def LabelName (name : String) := Vive.Identifier.valid name ∨ name.front = '`'
+
+theorem LabelName.named (h : LabelName name) : Named s name := h.imp_right Or.inl
+
+theorem callLabel_iff (spelling : Token → Token) : Reads (Parser.fieldLabel spelling true) s x t ↔
+    LabelName (spelling (token s)).text ∧ (spelling (token s)).unquoted = x ∧ advance s = t := by
+  by_cases quote : (spelling (token s)).text.front = '`' <;>
+    simp [Parser.fieldLabel,LabelName,reads_bind,reads_take,reads_ite,reads_pure,reads_syntaxError,
+      Token.unquoted,quote,and_assoc]
+
 /-- Labels describe the callee. Every component uses field-name
     authority without consulting the caller's visible places. -/
 def LabelField (name : String) (s : Cursor) (out : ForInStep String) (t : Cursor) :=
   if (token s).text = "." then
-    Vive.Identifier.valid (token (advance s)).text ∧
-      advance (advance s) = t ∧ .yield (name ++ "." ++ (token (advance s)).text) = out
+    LabelName (token (advance s)).text ∧
+      advance (advance s) = t ∧ .yield (name ++ "." ++ (token (advance s)).unquoted.text) = out
   else .done name = out ∧ s = t
 
 private theorem LabelField.span (h : LabelField name s out t) : Span s t := by
@@ -134,17 +149,17 @@ private theorem LabelField.span (h : LabelField name s out t) : Span s t := by
   · rw [← h.2]; exact .refl
 
 private def labelStep (name : String) : Parse (ForInStep String) := do
-  if ← accept "." then return .yield (name ++ "." ++ (← Parser.fieldLabel).text)
+  if ← accept "." then return .yield (name ++ "." ++ (← Parser.fieldLabel id true).text)
   return .done name
 
 private theorem labelStep_iff : Reads (labelStep name) s out t ↔ LabelField name s out t := by
   rw [labelStep,accept_bind]
   by_cases dot : (token s).text = "." <;>
-    simp [LabelField,reads_bind,fieldLabel_iff,dot,and_assoc,exists_and_left]
+    simp [LabelField,reads_bind,callLabel_iff,dot,and_assoc,exists_and_left]
 
-private theorem labelFields_iff : Reads (dottedFields Parser.fieldLabel name) s text t ↔
+private theorem labelFields_iff : Reads (dottedFields (Parser.fieldLabel id true) name) s text t ↔
     Steps LabelField name s text t := by
-  have eq : dottedFields Parser.fieldLabel name = Pass.Recursion.loop labelStep name := by
+  have eq : dottedFields (Parser.fieldLabel id true) name = Pass.Recursion.loop labelStep name := by
     unfold dottedFields labelStep
     simp only [pure_bind,bind_pure]
     rfl
@@ -156,8 +171,8 @@ theorem operandName_self (t : Token) (plain : ¬Vive.Identifier.privateName t.te
   cases role : t.role <;> simp [Token.operandName,role,plain]
 
 def OperandLabel (s : Cursor) (key : Token × Token) (t : Cursor) :=
-  ∃ text u, Vive.Identifier.valid (token s).operandName.text ∧ Steps LabelField (token s).operandName.text (advance s) text u ∧
-    (token u).text = ":" ∧ key = ({(token s).operandName with text},token u) ∧ t = advance u
+  ∃ text u, LabelName (token s).operandName.text ∧ Steps LabelField (token s).operandName.unquoted.text (advance s) text u ∧
+    (token u).text = ":" ∧ key = ({(token s).operandName.unquoted with text},token u) ∧ t = advance u
 
 theorem OperandLabel.span (h : OperandLabel s key t) : Span s t := by
   obtain ⟨_,_,_,fields,_,_,rfl⟩ := h
@@ -165,7 +180,7 @@ theorem OperandLabel.span (h : OperandLabel s key t) : Span s t := by
   exact moved.trans .advance
 
 theorem operandLabel_iff : Reads Parser.operandLabel s key t ↔ OperandLabel s key t := by
-  simp only [Parser.operandLabel,reads_bind,fieldLabel_iff,labelFields_iff,reads_peek,reads_expect,
+  simp only [Parser.operandLabel,reads_bind,callLabel_iff,labelFields_iff,reads_peek,reads_expect,
     reads_pure,and_assoc,exists_and_left,exists_eq_left']
   unfold OperandLabel
   constructor

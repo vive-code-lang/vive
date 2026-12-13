@@ -97,7 +97,7 @@ private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
     if dependent.contains name || target.worker.decl.capabilities.used then none else some target
   let ctx : Context := ⟨input,effects,requirements,Requirements.indexCalls generic,
     p.declarations,eligible.mergeSort (·.spelling < ·.spelling),
-    Std.HashSet.ofList (doc.rows.flatten.toList.map (·.text)),types⟩
+    Std.HashSet.ofList (doc.rows.flatten.toList.map Surface.Frame.symbolText),types⟩
   let mut reports : Std.HashMap String (Array Reply) := {}
   for (q,decl,sites) in points do
     let states ← Compiler.Inspect.sites p q effects (sites.map Prod.fst)

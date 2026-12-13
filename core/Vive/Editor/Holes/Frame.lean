@@ -6,7 +6,7 @@ import Vive.Editor.Properties
 import Vive.Identifier.Qualified
 import Vive.Model.Encoding
 import Vive.Source.Syntax
-import Vive.Surface.Token
+import Vive.Surface.Spelling
 
 /-! Local completions use the checked places and exit obligations
     at the marker. They do not need to load or inspect other workers. -/
@@ -167,11 +167,11 @@ private def Frame.construct? (f : Frame) (dst : Nat)
       copies := copies.push copy
       reads := reads.push (.readPlace k i field.ty {indirect := slot.ty matches .ref _})
       operands := operands.push k
-      written := written.push name
+      written := written.push (Surface.spellPlace name)
       forward := if name == label then forward + 1 else 0
     else
       operands := operands.push i
-      written := written.push ("move " ++ name)
+      written := written.push ("move " ++ Surface.spellPlace name)
       forward := 0
   let frame ← if copies.isEmpty then some f
     else (reads.foldlM Frame.apply (f.withTemps copies)).toOption
@@ -181,7 +181,7 @@ private def Frame.construct? (f : Frame) (dst : Nat)
   let live ← frame.write? dst op
   guard (f.finish live f.exits).isOk
   if forward > 1 then written := (written.extract 0 (written.size - forward)).push ".."
-  return tag.elim "." Prod.fst ++ "(" ++ String.intercalate ", " written.toList ++ ")"
+  return tag.elim "." (Surface.spellName ∘ Prod.fst) ++ "(" ++ String.intercalate ", " written.toList ++ ")"
 
 private def Frame.constructors (f : Frame) (dst : Nat) (ty : Ty) : Array String := Id.run do
   let .named name args := ty | return #[]
@@ -214,7 +214,7 @@ private def Frame.children (f : Frame) (target : Ty) (parent : Member)
     if field.ty.isScalar && field.ty != target then continue
     unless record.canReadFieldAt f.body.layoutSite field.name do continue
     let path := {parent.path with fieldsRev := k :: parent.path.fieldsRev}
-    let child : Member := ⟨parent.name ++ "." ++ field.name,field.ty,path⟩
+    let child : Member := ⟨parent.name ++ "." ++ Surface.spellName field.name,field.ty,path⟩
     found := found.push child
     if field.ty matches .named .. then nested := child :: nested
   return (found,nested)
@@ -261,7 +261,8 @@ def Frame.simple (f : Frame) : Array String := Id.run do
   let projects := target.ty.isScalar || (target.ty matches .ref _)
   let operands := Thunk.mk fun _ => Check.OperandScope.ofProc f.body
   let properties : PropertyScope := ⟨f.src.records,f.body.origin⟩
-  for (n,i) in f.available do
+  for (name,i) in f.available do
+    let n := Surface.spellPlace name
     let s := f.slots[i]!
     if i == dst && f.exits.isSome then options := options.push (n,none)
     else if projects && target.ty.referent == s.ty.referent then

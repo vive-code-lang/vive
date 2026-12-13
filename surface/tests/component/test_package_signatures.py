@@ -29,6 +29,28 @@ def hints(row):
 
 
 class PackageSignatures(PackageCase):
+    def test_quoted_signature_examples_execute_in_an_importing_package(self):
+        with workspace() as root:
+            provider = package(root, "names", "pub fn `foo-id`(base:word=7, `my-id`:word) -> `true`:word => `my-id` + base\n")
+            row, = self.invoke(root, "signature", provider, "--entry", "foo-id")["signatures"]
+            self.assertEqual(row["parameters"][1]["name"], "my-id")
+            self.assertEqual(row["success"][0]["name"], "true")
+            calls = hints(row)
+            client = package(root, "client", "", '[dependencies]\nnames="../names"\n')
+            for form in ("binding", "assignment", "explicit"):
+                with self.subTest(form=form):
+                    body = [calls["import"], "pub fn run(`my-id`:word):word"]
+                    if form != "binding":
+                        body.append("  let `true`:word")
+                    if form == "explicit":
+                        body.append("  base := 7")
+                    body.extend(["  " + calls[form], "  return `true`"])
+                    if form == "explicit":
+                        body.extend(["  refused:", "  fail"])
+                    (client / "unit.vive").write_text("\n".join(body) + "\n")
+                    result = self.invoke(root, "run", client, "--entry", "run", "--inputs", "8")
+                    self.assertEqual(result["result"], 15)
+
     def test_entry_can_reexport_a_sibling_listed_in_the_same_unit(self):
         with workspace() as root:
             demo = root / "combined"

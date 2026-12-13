@@ -261,6 +261,24 @@ fn update(edit row:Row, x:word)
     assert not options(hidden)
 
 
+def quoted_places(path):
+    path.write_text("""record Box a-b:word derive copy forget
+variant Choice = some-id n:word | true derive copy forget
+fn `copy-id`(n:word):word => n
+pub fn run(`my-id`:word):word => ??read
+fn box(`my-id`:word):Box => ??wrap
+fn reveal(`true`:Box):word => ??field
+fn choice(x:word):Choice => ??tag
+""")
+    read, wrap, field, tag = query(path)
+    assert "`my-id`" in options(read)
+    fills = dict(read="`copy-id`(`my-id`)?", wrap=".(`my-id`)", field="`true`.`a-b`", tag="`some-id`(x)")
+    assert "`true`()" in options(tag)
+    for hole in (read, wrap, field, tag):
+        assert fills[hole["name"]] in options(hole)
+    assert not query(path, **fills)
+
+
 def task_observations(path):
     path.write_text("""mobile resource Handle serial:word
 fn issue(n:word):Handle => Handle(n)
@@ -567,6 +585,7 @@ if __name__ == "__main__":
         constructors(path)
         value_constructors(root / "choices")
         file_imports(root / "helpers")
+        quoted_places(path)
         task_observations(path)
         scoped_exits(path)
         large_draft(path)

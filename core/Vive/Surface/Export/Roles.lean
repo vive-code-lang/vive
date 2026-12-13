@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Procedure
 import Vive.Surface.Export.Provider
+import Vive.Surface.Spelling
 import Vive.SourceSlots.Names
 
 namespace Vive.Surface.Export
@@ -20,7 +21,7 @@ private def arguments (offset : Nat) (fields : List (List String × String)) : L
       else
         let i := groups.size
         indices := indices.insert key i
-        groups := (groups.modify parent (·.push (".." ++ name ++ ":" ++ groupName i))).push #[]
+        groups := (groups.modify parent (·.push (".." ++ spellName name ++ ":" ++ groupName i))).push #[]
         parent := i
     groups := groups.modify parent (·.push field)
   let args := fun i => "(" ++ ", ".intercalate groups[i]!.toList ++ ")"
@@ -47,17 +48,17 @@ def roleHeader? (d : Declaration) (result? : Option String) (offset : Nat) : Opt
   let known := Std.HashSet.ofList (declared.map (·.name))
   let paths := Std.HashMap.ofList (roles.inputPaths?.getD [])
   let defaults := Std.HashMap.ofList (roles.defaults?.getD [])
-  let label := fun n => (paths[n]?).elim n (".".intercalate ·)
+  let label := fun n => spellPlace ((paths[n]?).elim n (".".intercalate ·))
   let ty := fun (f : Formal) => Frame.mapAnchors (f.type.getD "vacant") label
   let param := fun (f : Formal) =>
     let path := (paths[f.name]?).getD [f.name]
     let mode := if !f.live then "" else match f.mode with
       | .edit => "edit " | .value => "val " | .place => "take " | .read => ""
     let init := (defaults[f.name]?).elim "" (fun v => "=" ++ toString v)
-    (path.dropLast,mode ++ path.getLast! ++ (if f.live then ":" else "?:") ++ ty f ++ init)
+    (path.dropLast,mode ++ spellName path.getLast! ++ (if f.live then ":" else "?:") ++ ty f ++ init)
   let (groups,ins) := arguments offset (declared.map param)
   let exit := fun (mark : String) (names : List String) (seen : String → Bool) =>
-    let fields := names.map fun n => if seen n then label n else n ++ ":" ++ ty byName[n]!
+    let fields := names.map fun n => if seen n then label n else spellName n ++ ":" ++ ty byName[n]!
     if fields.isEmpty then "" else mark ++ ", ".intercalate fields
   let ok := if success.contains SourceSlots.anonymousResult then ":" ++ ty byName[SourceSlots.anonymousResult]!
     else exit " -> " roles.success known.contains
@@ -65,7 +66,7 @@ def roleHeader? (d : Declaration) (result? : Option String) (offset : Nat) : Opt
   let spawn := sig.spawn?.elim "" fun allow => if allow then " !{spawn}" else " !{}"
   let pre := (if d.isPrivate then d.words else "pub" :: d.header.words).takeWhile (· != "proc")
   let kind := if ordinary then "fn" else "proc"
-  let head := " ".intercalate (pre ++ [kind,proc.name])
+  let head := " ".intercalate (pre ++ [kind,spellTarget proc.name])
   let flags := (d.words.drop 2).takeWhile (["cold","deadlock_free"].contains ·)
   let hint := if flags.isEmpty then "" else " " ++ " ".intercalate flags ++ " "
   let target ← if d.words.head? == some "extern" then foreignTarget? d

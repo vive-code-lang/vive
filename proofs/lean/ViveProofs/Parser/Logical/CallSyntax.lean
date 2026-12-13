@@ -33,12 +33,7 @@ private theorem links (scope : Scope g s) (h : Fields s xs t) :
     have key : AngleSyntax g core _ _ := .lexical (scope.names .advance name)
     exact ((AngleSyntax.literal dot).seq key).more (ih scope.advance.advance)
 
-private theorem lexicalName (h : Vive.Identifier.valid (token s).text) :
-    AngleSyntax g core s (advance s) :=
-  .lexical ((Grammar.Lexical.core_name_iff _).mpr (.inl
-    (Grammar.Lexer.name_hyphen ((Grammar.Lexical.name_iff _).mp h))))
-
-private theorem labelLinks (h : Steps LabelField root s text t) :
+private theorem labelLinks (scope : Scope g s) (h : Steps LabelField root s text t) :
     AngleSyntax g (many field) s t := by
   induction h with
   | done stop =>
@@ -51,7 +46,8 @@ private theorem labelLinks (h : Steps LabelField root s text t) :
     split at first
     · next dot =>
       obtain ⟨name,rfl,_⟩ := first
-      exact ((AngleSyntax.literal dot).seq (lexicalName name)).more ih
+      have key : AngleSyntax g core _ _ := .lexical (scope.names .advance name.named)
+      exact ((AngleSyntax.literal dot).seq key).more (ih scope.advance.advance)
     · simp at first
 
 private theorem actual (read : Children g child) (forms : Supplies g shapes)
@@ -66,8 +62,8 @@ private theorem actual (read : Children g child) (forms : Supplies g shapes)
     obtain ⟨span,val⟩ := read.full forms (scope.next step) value
     obtain ⟨_,_,key,fields,mark,_,rfl⟩ := label
     rw [scope.labels .refl] at key
-    have name : AngleSyntax g core s (advance s) := lexicalName key
-    have path := (name.seq (labelLinks fields)).grant (forms.get "place-path" placePath (by simp [shapes]))
+    have name : AngleSyntax g core s (advance s) := .lexical (scope.names .refl key.named)
+    have path := (name.seq (labelLinks scope.advance fields)).grant (forms.get "place-path" placePath (by simp [shapes]))
     exact ⟨step.trans span,((path.seq (.literal mark)).present.seq val).grant explicit⟩
   split at h
   · rename_i dots
@@ -79,7 +75,9 @@ private theorem actual (read : Children g child) (forms : Supplies g shapes)
     | bare => exact start.seq .absent
     | source root path =>
       obtain ⟨_,⟨_,fields,_⟩,_⟩ := path
-      have key : AngleSyntax g core _ _ := lexicalName (Bool.and_eq_true_iff.mp root).1
+      have named : LabelName (token (advance s)).text := by
+        simpa only [LabelName,Bool.or_eq_true,beq_iff_eq] using (Bool.and_eq_true_iff.mp root).1
+      have key : AngleSyntax g core _ _ := .lexical (scope.names .advance named.named)
       have item := (key.seq (links scope.advance.advance fields)).grant (forms.get "place-path" placePath (by simp [shapes]))
       exact start.seq item.right.present
     | pos arg =>

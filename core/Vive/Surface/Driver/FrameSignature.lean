@@ -2,7 +2,7 @@
 import Vive.Identifier.Fresh
 import Vive.Identifier.Qualified
 import Vive.Frontend.Header
-import Vive.Source.Targets
+import Vive.Surface.Spelling
 import Vive.Surface.Frame.Family.Collection
 import Vive.Surface.Frame.CallScope
 import Vive.Surface.Frame.Logical.Header
@@ -40,11 +40,11 @@ private def arguments (c : Callable) (paths : Paths) (defaults : Std.HashMap Str
       named := true
       continue
     if let some root := (root? f).filter (fun r => defaults.isEmpty && !taken.contains r) then
-      let group := ".." ++ root
+      let group := ".." ++ spellName root
       if args.back? != some group then args := args.push group
     else
       let mode := (c.mode f).argument
-      let name := spelling paths f.name
+      let name := spellPlace (spelling paths f.name)
       let operand := if mode.isEmpty then name else mode ++ " " ++ name
       args := args.push (if named then name ++ ": " ++ operand else operand)
   return args.toList
@@ -93,6 +93,7 @@ private def exitText (paths : Paths) (token : String) : String :=
 
 private def templates (target : String) (c : Callable) (paths : Paths) (defaults : Std.HashMap String Int) :
     List (String × String) := Id.run do
+  let target := spellTarget target
   let name := if c.typeParams.isEmpty then target
     else target ++ "<" ++ String.intercalate "," c.typeParams ++ ">"
   let call := fun args => name ++ "(" ++ String.intercalate ", " args ++ ")"
@@ -101,7 +102,7 @@ private def templates (target : String) (c : Callable) (paths : Paths) (defaults
     Identifier.fresh (.ofList (c.frame.formals.map fun f => (root f.name,()))) '_' "result"
   else ""
   let destination := fun (f : Source.Formal) => if f.name == anonymousResult then fresh else spelling paths f.name
-  let operands := c.frameOperands destination
+  let operands := c.frameOperands (spellPlace ∘ destination)
   let explicit := ("explicit", "invoke " ++ call operands ++ " else refused")
   unless c.layout.slots?.isSome do return [explicit]
   let expr := call (arguments c paths defaults) ++ "?"
@@ -113,10 +114,10 @@ private def templates (target : String) (c : Callable) (paths : Paths) (defaults
   let mut bindings := #[]
   for output in outputs do
     let localName := Identifier.fresh used '_' (output.replace "." "_")
-    bindings := bindings.push localName
+    bindings := bindings.push (spellName localName)
     used := used.insert localName ()
   return [("binding",String.intercalate ", " bindings.toList ++ " := " ++ expr),
-          ("assignment",String.intercalate ", " outputs ++ " = " ++ expr),explicit]
+          ("assignment",String.intercalate ", " (outputs.map spellPlace) ++ " = " ++ expr),explicit]
 
 /-- Inspect the declared types even when displaying a closed instance. -/
 private def shownOrigins (scope : Callables) (target : String) (c : Callable) : Callable := Id.run do
