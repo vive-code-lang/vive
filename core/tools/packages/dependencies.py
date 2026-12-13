@@ -196,7 +196,7 @@ def observations(product, lookup, edges, full, tables=frozenset()):
         use_body = full or name in tables
         used.update(("proc/" + name, "impl/" + name, ("full/" if use_body else "body/") + name))
 
-    used.update(product["logicalUses"])
+    probes.update(product["logicalUses"])
     observed = {key: value for key in used if (value := lookup(key)) is not None}
     observed.update({key: lookup(key) for key in probes})
     native = {n: value for n in names if (value := lookup("native/" + n)) is not None}

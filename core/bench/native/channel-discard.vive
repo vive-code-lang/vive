@@ -1,7 +1,7 @@
-import channel
+import std.channel
 
 # A failed try-send leaves the first word queued. Closing the receiver discards it.
-proc main in value @tx @rx ok value:word err value:word
+pub proc main in value @tx @rx ok value:word err value:word
   set value 19
   channel.try-recv value -> fail_open empty
 empty:

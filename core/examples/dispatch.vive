@@ -1,5 +1,5 @@
 # Call a function selected at runtime. The caller retains the tag and result slot.
-proc main in buffer tag result ok result:word err -
+pub proc main in buffer tag result ok result:word err -
   alloc buffer 1 else unavailable
   branch seven eleven
 seven:

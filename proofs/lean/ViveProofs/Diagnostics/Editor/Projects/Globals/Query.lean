@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Diagnostics.Editor.Projects.Globals.Location
+import ViveProofs.Diagnostics.Editor.Projects.Globals.Index
 import ViveProofs.Diagnostics.Editor.Navigation.Definition
 
 /-! The response sent for a global reference uses the location in its resolved scope. -/

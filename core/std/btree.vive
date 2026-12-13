@@ -1587,7 +1587,7 @@ namespace btree_into
     pairs := &iter.inner
     invoke len pairs n?
 
-  instantiate IntoPairs BTree
+  instantiate IntoPairs BTree btree_into_release_empty
 
   pub fn projection_drop<K,V,M>(take iter:BTreeIntoProjection<K,V,M>)
     unpack iter pairs

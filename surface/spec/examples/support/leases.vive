@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "lease-provider.vive" as raw (open_a, open_b, open_c, stop)
+import std.result (Result)
+pub domain Done = 0
+pub domain Code = 0..=63
+pub domain Gate = 0..=1
+pub domain Flow = 0..=3
+pub domain Port = 1..=3
+pub type Reply = Result<Done,Code>
+pub resource Lease handle:word
+
+pub fn acquire(number:Port) -> held:Lease ! code:word
+  let handle:word
+  if number == 1
+    invoke open_a handle code ?
+  else if number == 2
+    invoke open_b handle code ?
+  else
+    invoke open_c handle code ?
+  clear code
+  pack held handle
+
+pub fn finish(take held:Lease):Reply
+  unpack held handle
+  return match try stop(handle)
+    ok(value) => Reply.Ok(Done(value))
+    err(error) => Reply.Err(Code(error))
+
+# Propagating a refusal still closes each outstanding handle.
+pub fn unwind(take held:Lease)
+  unpack held handle
+  invoke stop handle data either
+
+pub fn probe(gate:Gate) -> passed:Done ! missed:Done
+  if gate == 0
+    return 0
+  fail 0
+
+pub fn check_gate(gate:Gate):Done
+  return match try probe(gate)
+    ok(value) => value
+    err(_) => Done(gate)
+
+pub fn settle(take held:Lease, val prior:Reply, replace:bool):Reply
+  match finish(move held)?
+    Ok(_) => return prior
+    Err(error) =>
+      if replace
+        return Reply.Err(error)
+      return match prior
+        Ok(_) => Reply.Err(error)
+        Err(first) => Reply.Err(first)

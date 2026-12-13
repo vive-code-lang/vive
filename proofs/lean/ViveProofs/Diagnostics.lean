@@ -4,12 +4,9 @@ import ViveProofs.Diagnostics.Specialization.Positions
 import ViveProofs.Diagnostics.Editor.Navigation.GoTo
 import ViveProofs.Diagnostics.Editor.Navigation.Receiver
 import ViveProofs.Diagnostics.Editor.Navigation.Headers.Procedure
-import ViveProofs.Diagnostics.Editor.Projects.Globals.Typed
-import ViveProofs.Diagnostics.Editor.Projects.GoTo
+import ViveProofs.Diagnostics.Editor.Projects.Globals.Receipts
 import ViveProofs.Diagnostics.Editor.Projects.Refresh.Client
 import ViveProofs.Diagnostics.Editor.Projects.Message
-import ViveProofs.Diagnostics.Editor.Projects.Lexical
-import ViveProofs.Diagnostics.Editor.Projects.Client
 import ViveProofs.Packages.Loader.Checked
 import ViveProofs.Packages.Loader.Files
 import ViveProofs.Diagnostics.Editor.Navigation.Supply
@@ -204,36 +201,17 @@ header row. The compiler's diagnostic site is the keyword.
 checked local uses and frame bindings have been considered.
 `Entry.worker` recovers the actual private linker identity from its
 owning file and original name. `Entry.spelled` recovers the selected
-source spelling and full UTF-16 range. `precedence` and `located`
-give the file's private declarations priority over competing globals,
-including when the file is addressed through a manifest symlink. A
-retained private Surface declaration supplies its original name token.
-`Owner.origin` recovers its grammar declaration and live source text
-or the published worker and its catalog registration. `installed`
-identifies the original read, including its overlay lookup and file
-capture, for each symbol. The definition response carries the selected
-location for the issued package index in the observed client transcript.
+source spelling and full UTF-16 range. `precedence` and `frame_index`
+give the file's private headers priority over imported globals.
+`Owner.origin` identifies the published worker and the exact catalog
+hit. `installed` recovers the document read and the selected tokens.
+The definition response carries that location for the live index in
+the client transcript.
 
-`Globals.typed_definition` derives the name's original grammar item,
-token spellings and complete UTF-16 range in the live buffer and the
-actual JSON-RPC response. This applies to a selected file-private
-declaration after checked uses and local bindings.
-`Grammar.Lexer.lexMixed_of_lex` proves that every successful strict scan
-gives exactly the same token spellings and positions in the mixed lexer.
-
-`Editor.Projects.project_definition` identifies the source of a typed
-local definition across a configured project’s actual request history.
-Its `Source` recovers the listed manifest, checked package, worker,
-parsed logical unit and exact live text. `Headers.admitted_unique` derives
-distinct registered headers. `Source.binding` and `Source.exact_` give the
-original lexical binding and its two exact identifier tokens, including
-shared implementations. `Projects.go_to_definition` covers every
-configured or standalone reader in a live client transcript, including
-the exact binder URI and UTF-16 range sent to the requesting editor.
-`Admissible.refresh` maintains
-the provenance of installed and retained images. `Built.files_read`
-accounts for each canonical path, overlay or disk read, and reuse of
-a previously parsed document with that path and text.
+`Admissible.refresh` maintains the provenance of installed and retained
+images. `Built.files_read` accounts for each canonical path, overlay or
+disk read, and reuse of a previously parsed document with that path and
+text.
 
 `Packages.Loader.admitted_product` recovers admission of the modules
 returned by the filesystem loader. `Loader.loaded` identifies its

@@ -532,7 +532,7 @@ size, alignment and destructor symbol. The destructor is trusted.
 | Query field | Question answered |
 | --- | --- |
 | `typing` | Do the recorded occupancy, loans, permissions, obligations and grants agree with an independent, terminating [Core type checker](explicit-typing.md)? |
-| `sourceContract` | Does the retained signature agree with the checked types and exits? |
+| `sourceTyping`, `sourceContract` | Do the [resolved value annotations](../../surface/design/inference-proof.md) or the framed signature agree with the checked types and exits? A framed signature interprets grants such as `@tx` using the [protocol imports preceding its header](../../proofs/lean/ViveProofs/Parser/Layout/Retained/Capture.lean), including grouped declarations such as `import std.channel, std.publication`. |
 | `sourceEvaluation`, `sourceOwnership` | Does this entry preserve expression order and checked arithmetic? Who owns the outputs on each return? |
 | `sourceFramed` | Does the [framed reader](../Vive/Compiler/Correspondence/Framed/Storage.lean) recover the operations of the selected procedure and its helpers from their lexical bodies? For an [indexed read](../Vive/Compiler/Correspondence/Framed/Indexed/Recording.lean) it follows each loan or snapshot. For a packed write it checks the editor, including which row, window, layout and value it uses, and the arguments retained on both exits. |
 | `sourceTables` | Does each selected literal table have the width and elements decoded from its declaration? A lookup returns the element at a valid index and refuses with the original index outside the table. The report counts table workers and words. [Lookup theorem](../../proofs/lean/ViveProofs/Tables.lean) |

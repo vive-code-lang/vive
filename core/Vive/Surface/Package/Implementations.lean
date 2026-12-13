@@ -50,7 +50,7 @@ def Claim.bind (claim : Claim) (decl : Header) (file : String) (line : Nat) : Re
   let declaration := Frame.Logical.sourceDeclaration file site vis proc.name proc.cold frame.render frame
   let slots := args.filterMap fun f => if rename f.name == f.name then none else some (rename f.name,f.name)
   return {decl with
-    declaration := {declaration with sourceSlots := slots}
+    instructions := claim.raw, declaration := {declaration with sourceSlots := slots}
     inputs := decl.inputs.map parameter, outputs := decl.outputs.map parameter
     failure := decl.failure.map rename, inputGroups := {}, expression := claim.expression}
 

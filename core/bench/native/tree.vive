@@ -1,5 +1,5 @@
 # Node 1 has children 2 and 3. They share child 4, which points back to 1.
-proc main in arena cursor digest count base index value ok cursor:word digest:word count:word base:word index:word value:word err -
+pub proc main in arena cursor digest count base index value ok cursor:word digest:word count:word base:word index:word value:word err -
 entry:
   alloc arena 20 else failed
   set cursor 1

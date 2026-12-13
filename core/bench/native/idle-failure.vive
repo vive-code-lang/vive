@@ -1,5 +1,5 @@
 # An idle child's failure takes the error edge after its sibling's effects.
-proc main in left right ok left:word right:word err left:word right:word
+pub proc main in left right ok left:word right:word err left:word right:word !{spawn}
   set left 10
   set right 20
   fork add5 fail with left -> unexpected next

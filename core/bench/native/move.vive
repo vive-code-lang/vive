@@ -1,5 +1,5 @@
 # The allocation identity and a saved activation value travel with the moved row.
-proc main in left right value saved other ok value:word saved:word other:word err -
+pub proc main in left right value saved other ok value:word saved:word other:word err -
   alloc right 1 else failed
   release right
   save right 14

@@ -4,7 +4,7 @@ import std.into_sequence (IntoSequence)
 namespace deque
   # The remaining interval is already a deque. Its original ring descriptor
   # holds the head, count, capacity and occupied slots across every step.
-  instantiate IntoSequence DequeIntoIter Deque deq
+  instantiate IntoSequence DequeIntoIter Deque deq deque
 
   # A caller with mandatory elements explicitly settles each remaining original
   # before release. This convenience form uses the element's disposer.

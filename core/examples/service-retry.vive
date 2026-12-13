@@ -1,4 +1,4 @@
-import transaction
+import std.transaction
 # A lost acknowledgement leaves the first submit uncertain. Retrying can apply it twice.
 proc settle in @txn:fresh ok @txn:settled err @txn:settled
   transaction.submit -> finish_applied recover

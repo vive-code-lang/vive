@@ -98,9 +98,10 @@ def Scope.observe (environment : Source.FrameInterface) (file : String) (hidden 
   else
     pure {header := ⟨row.number,Source.lineTokens row.slice,some file,1⟩}
   let d := environment.calls.nominals.declaration (← decl)
-  let library := match d.words with
-    | ["import",name] => (Vive.Std.Library.resolve name).toOption
-    | _ => none
+  let imports ← if Source.fileGroupDirective row.slice then do
+      let (items,_) ← Source.FileImport.readRow file row
+      pure <| items.foldl (fun libs item => item.protocol?.elim libs (· :: libs)) s.imports
+    else pure s.imports
   let places := if Source.Bodies.isPlaceDeclaration row.slice then
     Surface.Frame.Logical.placeTypes file row.number row.slice.toString s.defaults else .ok s.defaults
   let scope ← if Source.Bodies.isNamespace row.slice then do
@@ -113,7 +114,7 @@ def Scope.observe (environment : Source.FrameInterface) (file : String) (hidden 
   return {
     scope with
     arithmetic := (Surface.Frame.arithmeticMode? row.slice).getD s.arithmetic
-    imports := library.toList ++ s.imports
+    imports
     shapes := s.shapes.declare d}
 
 def preceding (schemas : Thunk (Result Layouts)) (environment : Source.FrameInterface)
@@ -159,8 +160,8 @@ def candidate (doc : Document) (target : Proc) (resolve : String → Option Stri
   let (line,h) := item
   let some d := h.declaration.procedure | return none
   let sig ← declaredProc d.name
+  if h.instructions || h.declaration.words.head? == some "extern" then return none
   let some (row,prior) := row? doc.rows.get line | return none
-  if h.declaration.physicalBody row || h.declaration.words.head? == some "extern" then return none
   let body := (Source.Rows.indented row).1
   if !own && (body.splitOn "fn").length ≤ 1 && !generatedOwner target d then return none
   let scope ← prior

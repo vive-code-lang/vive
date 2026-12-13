@@ -1,6 +1,6 @@
-import transaction
+import std.transaction
 
-proc main in recoveries cancelled @txn:fresh ok recoveries:word cancelled:word @txn:settled err recoveries:word cancelled:word @txn:settled
+pub proc main in recoveries cancelled @txn:fresh ok recoveries:word cancelled:word @txn:settled err recoveries:word cancelled:word @txn:settled
   set recoveries 0
   set cancelled 0
   transaction.submit -> finish recover

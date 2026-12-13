@@ -3,4 +3,4 @@ import std.into_sequence (IntoSequence)
 
 namespace list
   # The iterator owns the remaining nodes in their original arena.
-  instantiate IntoSequence ListIntoIter LinkedList list
+  instantiate IntoSequence ListIntoIter LinkedList list list

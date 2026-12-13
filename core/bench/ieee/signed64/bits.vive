@@ -1,6 +1,6 @@
-import ../../../std/int_float.vive
+import std.int_float (i64_to_f64)
 
-proc signed_bits in value:word bits?:word ok = bits err =
+pub proc signed_bits(value:word bits?:word) ok = bits err =
   locals rounded:f64
   call i64_to_f64 value rounded ?
   fp.bits bits rounded

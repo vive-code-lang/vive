@@ -1,105 +1,107 @@
-"""Record word copies need exact pure-site and ordinary-duty authority."""
-import hashlib
+"""Replay physical close order and refusal values for the checked match programs."""
 import json
+import os
 from pathlib import Path
+import runpy
+import shutil
 import subprocess
 import tempfile
 import unittest
 
-from benchmarks.build import lake_for
-from surface.tests.native import Diagnostic, export, load
-from surface.tests.fixtures.core import CoreTestCase
-
 ROOT = Path(__file__).resolve().parents[3]
-PACKET = ROOT / 'surface/tests/resources/record-match-sites'
-FENCES = json.loads((PACKET / 'FENCES.json').read_text())
+EXAMPLES = ROOT / "surface/spec/examples"
+RESOURCES = ROOT / "surface/tests/resources"
+STACK = RESOURCES / "stack-four"
+BIN = ROOT / "core/.lake/build/bin"
+native_args = runpy.run_path(STACK / "model.py")["native_args"]
 
 
-def source(spec, folder):
-    if isinstance(spec, str):
-        return spec
-    if 'source' in spec:
-        return spec['source']
-    text = (folder / spec['base']).read_text()
-    for edit in spec['edits']:
-        if text.count(edit['old']) != edit['count']:
-            raise AssertionError('frozen edit count differs')
-        text = text.replace(edit['old'], edit['new'])
-    return text
+def reference_provider(replies):
+    """Use the provider inputs alone. The native observer opens and closes real files."""
+    declarations = []
+    closures = ["pub fn stop(handle:word) -> data:word ! data"]
+    for number, name in enumerate("abc", 1):
+        opening = replies["open_" + name]
+        declarations.append(f"pub fn open_{name}() -> handle data:word ! data")
+        declarations.append(f"  fail {opening['err']}" if "err" in opening else f"  return {number}, 0")
+        status, value = next(iter(replies["close_" + name].items()))
+        closures.append(f"  if handle == {number}")
+        closures.append(f"    {'return' if status == 'ok' else 'fail'} {value}")
+    return "\n".join(declarations + closures + ["  fail 63", ""])
 
 
-class ResourceRecordSites(CoreTestCase):
-    def test_both_forms_keep_exact_scalar_API_and_checked_Core(self):
+class ResourceRecordSites(unittest.TestCase):
+    def replay(self, packet, example, entries, first="Flow"):
+        rows = json.loads((RESOURCES / packet / "CASES.json").read_text())["rows"]
         with tempfile.TemporaryDirectory() as directory:
-            directory = Path(directory)
-            library = self.provider(ROOT / 'surface/tests/resources/stack-four/library.vive', directory)
-            literal = json.loads((PACKET / 'API-SELECTION.json').read_text())['entries']['run']
-            expected = dict(literal, fingerprint=hashlib.sha256(json.dumps(
-                literal, sort_keys=True, separators=(',', ':')).encode()).hexdigest())
-            for treatment in ('control', 'candidate'):
-                checked = load(PACKET / (treatment + '.vive'), library)
-                self.assertEqual(checked.api('run'), expected)
-                for mode in ('inline', 'shared'):
-                    core, mapping = export(checked, 'run', calls=mode)
-                    self.assertTrue(mapping)
-                    path = directory / (treatment + '-' + mode + '.vive')
-                    path.write_text(core)
-                    self.core_admits(path)
+            work = Path(directory)
+            shutil.copy(EXAMPLES / (example + ".vive"), work)
+            support = work / "support"
+            support.mkdir()
+            provider = support / "lease-provider.vive"
+            for file in ["leases.vive", provider.name]:
+                shutil.copy(EXAMPLES / "support" / file, support)
 
-    def test_controls_precede_consumption_multiple_owner_and_retained_refusals(self):
-        rows = [(row, PACKET) for row in FENCES['rows']]
-        for item in FENCES['retained_rows']:
-            path = ROOT / item['fixture']
-            row = next(r for r in json.loads(path.read_text())['rows'] if r['id'] == item['id'])
-            self.assertEqual(row['expected_code'], item['expected_code'])
-            if 'provider' not in row:
-                row['provider'] = json.loads(path.with_name('CASES.json').read_text())['provider']
-            rows.append((row, path.parent))
+            # Preserve the existing observer's two word outputs and selectors 3 and 4.
+            caller = work / "observe.vive"
+            source = [f'import "{example}.vive" as client']
+            exports = []
+            for selector, entry in enumerate(entries, 3):
+                source.append(f"""
+pub fn observe{selector}(flow:client.{first}, gate:client.Gate) -> tag payload:word
+  match client.{entry}(flow, gate)?
+    Ok(value) => return 0, word(value)
+    Err(code) => return 1, word(code)
+""")
+                exports.extend([f"observe{selector}", f"vive_stack408_run{selector}"])
+            caller.write_text("\n".join(source))
+            subprocess.run([BIN / "nativeC", "export-many", caller, work, *exports,
+                            "--trust-foreign-module", provider], check=True)
+            binary = work / "driver"
+            subprocess.run([os.environ.get("CC", "clang"), "-std=c11", "-O2", "-pthread",
+                            "-I", ROOT / "core/runtime", "-include", STACK / "CALLER.h",
+                            "-include", STACK / "PROVIDERS.h", *work.glob("*.c"),
+                            STACK / "observer.c", "-o", binary], check=True)
+
+            for row in rows:
+                with self.subTest(case=row["id"]):
+                    selector = 3 + entries.index(row["entry"])
+                    args = list(map(str, row["inputs"]))
+                    native = [binary, str(selector), *args, *native_args(row["provider"])]
+                    self.assertEqual(json.loads(subprocess.check_output(native)), row["native"])
+                    provider.write_text(reference_provider(row["provider"]))
+                    ref = [BIN / "vive", "run", caller, f"observe{selector}", *args]
+                    expected = row["reference"]
+                    self.assertEqual(json.loads(subprocess.check_output(ref)), {
+                        "status": "ok" if expected["ok"] else "err",
+                        "result": expected["words"] or None,
+                    })
+
+    def test_settled_lease_cannot_be_consumed_again(self):
         with tempfile.TemporaryDirectory() as directory:
-            directory = Path(directory)
-            libraries = {}
-            for row, folder in rows:
-                with self.subTest(case=row['id']):
-                    library = None
-                    if row.get('provider'):
-                        provider = ROOT / row['provider']
-                        if provider not in libraries:
-                            libraries[provider] = self.provider(provider, directory)
-                        library = libraries[provider]
-                    path = directory / (row['id'] + '.vive')
-                    load(path, library, source=source(row['control'], folder))
-                    if row['id'] in ('resource-graph-compound-join', 'resource-graph-outcome-result'):
-                        checked = load(path, library, source=source(row['candidate'], folder))
-                        for mode in ('inline', 'shared'):
-                            core, _ = export(checked, 'run', calls=mode)
-                            target = directory / ('adopted-keep-' + row['id'] + '-' + mode + '.vive')
-                            target.write_text(core)
-                            self.core_admits(target)
-                        continue
-                    if row['id'] == 'two-live-ordinary-record-site':
-                        # S026 adopts this exact frozen count-only exclusion.
-                        checked = load(path, library, source=source(row['candidate'], folder))
-                        for mode in ('inline', 'shared'):
-                            core, _ = export(checked, 'run2', calls=mode)
-                            target = directory / ('adopted-record-' + mode + '.vive')
-                            target.write_text(core)
-                            self.core_admits(target)
-                        continue
-                    if row['id'] == 'owner-reference-through-borrow':
-                        load(path, library, source=source(row['candidate'], folder))
-                        continue
-                    with self.assertRaises(Diagnostic) as caught:
-                        load(path, library, source=source(row['candidate'], folder))
-                    expected = 'S_RESOURCE' if row['id'] == 'consuming-helper-in-record-site' else row['expected_code']
-                    self.assertEqual(caught.exception.code, expected)
-                    self.assertNotEqual(caught.exception.code, 'S_SYNTAX')
+            source = Path(directory) / "both.vive"
+            source.write_text("""resource Lease number:word
+fn finish(take owner:Lease)
+  unpack owner number
 
-    def test_raw_ownership_requires_metadata_without_poisoning_unrelated_records(self):
-        lake = lake_for(ROOT / 'core', None)
-        result = subprocess.run([lake, 'env', 'lean', '--run', ROOT / 'surface/tests/modules/composition/Metadata.lean'],
-                                cwd=ROOT / 'core', capture_output=True, text=True, timeout=120)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+pub fn both()
+  held := Lease(1)
+  finish(move held)?
+  finish(move held)?
+""")
+            result = subprocess.run([BIN / "vive", "check", source], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("'held' is not definitely live", result.stderr)
+
+    def test_matched_record_is_a_snapshot_until_close(self):
+        self.replay("record-match-sites", "resource-record-site", ["run", "run"], "Gate")
+
+    def test_refusal_closes_only_outstanding_owners(self):
+        self.replay("ordinary-duty-matches", "ordinary-duty-matches", ["run2", "run3"])
+
+    def test_cleanup_errors_keep_or_replace_the_selected_error(self):
+        self.replay("scoped-duty-matches", "scoped-duty-matches", ["run_keep", "run_replace"])
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

@@ -156,7 +156,7 @@ namespace map_into
 
   pub fn projection_len<K,V,M> iter:&HashMapIntoProjection<K,V,M> -> n => iter.inner.cells.len
 
-  instantiate IntoPairs HashMap
+  instantiate IntoPairs HashMap map_into_release_empty
 
   # A caller with mandatory pairs settles each remaining one explicitly. This
   # convenience form uses the pair's disposers and then releases the backing.

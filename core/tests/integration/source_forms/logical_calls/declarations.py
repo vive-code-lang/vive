@@ -53,6 +53,30 @@ pub fn caller x:word -> a b c:word => x, next(x)?, x +% 2
         fn = self.export(source, [WORD])
         assert observe(fn, 2**64 - 1) == (2**64 - 1, 0, 1)
 
+    def test_import_emitted_roles(self):
+        self.source.write_text("""signature Pair take left right:word
+signature Job(..pair:Pair, go:bool)
+pub proc exchange(?total:word, ..job:Job, fee:word=7) -> job.pair.right total job.pair.left ! job.pair.left job.pair.right
+  if job.go return job.pair.right, job.pair.left +% fee, job.pair.left
+  fail job.pair.left, job.pair.right
+
+pub fn increment(result:word):word => result +% 1
+""")
+        target = self.work / "saved.vive"
+        subprocess.run([SURFACE, "emit-core-export", self.source, "--entry", "exchange",
+                        "--export-name", "restored", "-o", target], check=True)
+        fn = self.export("""import saved (restored, increment)
+pub fn caller(go:word) -> a b c:word
+  x := 11
+  y := 17
+  match try restored(job.pair.left: move x, job.pair.right: move y, job.go: go != 0)
+    ok(u,v,w) => return u, v, w
+    err(u,v) => return u, v, increment(v)?
+""", [WORD])
+        assert observe(fn, 1) == (17, 18, 11)
+        assert observe(fn, 0) == (11, 17, 18)
+        assert self.signature("increment")["success"] == [{"name": "", "type": "word"}]
+
     def test_import_emitted_product_defaults(self):
         self.source.write_text("""pub record Stats repr C x y:word=2 derive copy forget
 pub opaque record Counter read n:word derive forget zero(n: 7)

@@ -3,6 +3,7 @@ import Vive.Core.ByteMap
 import Vive.Core.Result.Location
 import Vive.Core.Syntax.Map
 import Vive.Source.FrameSource
+import Vive.Source.Signature.Labels
 import Vive.Source.Ambient
 import Vive.Source.Headers.Dimensions
 import Vive.Source.NumericTables
@@ -163,7 +164,7 @@ def assemblyHeader (ts : Array Token) (h : Frame.Logical.Header) : Except String
   checkAssemblyHeader ts h
   let d := h.declaration
   let header := {d.header with content := .text (["private","asm"] ++ d.words)}
-  return {h with declaration := {d with header}}
+  return {h with instructions := true, declaration := {d with header}}
 
 def assemblyPrefix (ts : Array Token) :=
   ts[0]?.any (·.text == "asm")
@@ -179,18 +180,56 @@ def checkLineHeader (path : String) (tokens : Array Token) : Except String Unit 
   failAt path tokens[i]!.toSite "S_SYNTAX"
     "a braced procedure needs a module header. Start the file with 'module name;' or indent the body without braces or semicolons."
 
+/-- The optional local name gives Core instructions access to an
+    anonymous result. It never becomes a label at a call site. -/
+structure CoreBody where
+  first : Nat
+  result? : Option Token
+  afterKeyword : 2 ≤ first
+
+def coreBody? (ts : Array Token) : Option CoreBody :=
+  let named := ts[ts.size-2]?.any (·.text == ")")
+  let i := ts.size - (if named then 6 else 3)
+  if h : 2 ≤ i then do
+    guard (ts[i]?.any (·.text == "=") && ts[i+1]?.any (·.text == "core"))
+    let kind := if ts[0]!.text == "pub" then ts[1]! else ts[0]!
+    guard (!["extern","asm"].contains kind.text && !Frame.Logical.hasBodyMarker ts)
+    guard (!named || ts[i+2]?.any (·.text == "("))
+    return ⟨i, if named then ts[i+3]? else none, h⟩
+  else none
+
+def CoreBody.header (b : CoreBody) (ts : Array Token) :=
+  (ts.extract 0 b.first).push ts.back!
+
+def CoreBody.bind (b : CoreBody) (h : Frame.Logical.Header) : Except String Frame.Logical.Header := do
+  let d := h.declaration
+  let frame := d.procedure.get!.frame
+  let some roles := frame.logical | d.header.problem "a Core binding needs a role signature"
+  let h := {h with instructions := true}
+  let anonymous := roles.success.contains Frame.anonymousResult
+  let some t := b.result? |
+    if anonymous then d.header.problem "name the anonymous result inside the body with '= core(name)'"
+    else return h
+  unless anonymous do d.header.problem "use '= core' for named places"
+  let localName ← SourceSlots.identifier t.text
+  let rename := fun n => if n == Frame.anonymousResult then localName else n
+  let d := d.writeFrame (frame.relabel rename)
+  return {h with declaration := {d with sourceSlots := [(localName,Frame.anonymousResult)]}}
+
 def Context.header (ctx : Context) (s : Scope) (r : Row) := do
   let tokens ← ctx.tokens r
   checkLineHeader ctx.path tokens
   let assembly := assemblyPrefix tokens
-  let input := if assembly then #[tokens[0]!.toSite.token "fn"] ++ tokens.extract 2 tokens.size else tokens
+  let core := coreBody? tokens
+  let input := if assembly then #[tokens[0]!.toSite.token "fn"] ++ tokens.extract 2 tokens.size
+    else core.elim tokens (·.header tokens)
   let h ← Frame.Logical.parseTokens ctx.path ctx.file input s.signatures s.defaults s.qualifier
-  if assembly then assemblyHeader input h else pure h
+  if assembly then assemblyHeader input h else core.elim (pure h) (·.bind h)
 
 def Context.hiddenName? (ctx : Context) (r : Row) : Except String (Option String) := do
   unless ctx.exportedOnly && Bodies.privateHead r.slice do return none
   let tokens ← Surface.lexFrame ctx.path r.slice.toString r.number
-  if (Frame.Logical.siblingAt? tokens (Frame.Logical.argumentStart tokens)).isSome then return none
+  if (coreBody? tokens).isSome || (Frame.Logical.siblingAt? tokens (Frame.Logical.argumentStart tokens)).isSome then return none
   return some tokens[1]!.text
 
 def Context.logical (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
@@ -200,9 +239,10 @@ def Context.logical (ctx : Context) (s : Scope) (r : Row) : Except String (Scope
   let h := {h with
     declaration := ctx.types.declaration h.declaration h.resolved
     codeNames := s.codeNames, arithmetic := s.arithmetic, qualifier := s.qualifier}
-  let (name,callable) ← Frame.Callable.ofProcedure h.declaration.header h.declaration.procedure.get!
+  let labels := h.declaration.publicLabels
+  let (name,callable) ← Frame.Callable.ofProcedure labels.header labels.procedure.get!
   let calls := s.calls.declare name callable ctx.exportedOnly h.declaration.peer?
-  return ({s with calls},if ctx.exportedOnly then .skip else .logical h)
+  return ({s with calls,physicalBody := h.instructions},if ctx.exportedOnly then .skip else .logical h)
 
 def addTable (tables : Frame.Tables) : List String → Frame.Tables
   | ["table",n,ty] => tables.insert n (NumericTables.kind ty)

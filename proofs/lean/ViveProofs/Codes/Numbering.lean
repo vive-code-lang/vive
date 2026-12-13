@@ -23,7 +23,7 @@ theorem integerMember_iff : integerMember? raw = some n ↔ ScalarValue raw n :=
       obtain ⟨member,found,h⟩ := Option.bind_eq_some.mp h
       obtain ⟨v,value,h⟩ := Option.bind_eq_some.mp h
       cases v with
-      | floating => cases h
+      | floating | parameter => cases h
       | integer =>
         cases h
         exact ⟨ty,key,member,names,found,value⟩
