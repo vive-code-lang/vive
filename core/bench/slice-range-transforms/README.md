@@ -2,6 +2,8 @@
 
 The library swaps equal-length ranges across two exclusive vectors or disjoint ranges within one vector. The checked buffer copy reads the original half-open range and supports word, f32 and f64 elements. An invalid extent returns both original ranges before the first store. Each successful swap retains the original vector backing and transfers its original elements without allocation.
 
+Use `vector_swap_with_slice(edit left, a, b, edit right, c, d)?` to exchange `left[a..b]` with `right[c..d]`. The four bounds are read-only.
+
 The Rust 1.88 corpus covers 4,648 input ranges. Across word and owner inputs, the native observer checked 57,658 original positions and 32,326 releases. The mandatory-resource fixture covers 336 histories, including later settlement of moved residents. [Rust and native range tests](check.py) · [Mandatory values and rejected aliases](held_check.py)
 
 On the `943f4c94` issuer at 65,536 words, copying 32,768 words toward a higher overlapping destination took 524,316 instructions versus 24,623 for Clang++ `memmove`. Toward the lower overlapping destination it took 458,772 versus 262,156. These are operation-only counts for the checked scalar loop. [Instruction counts](results/clang-ranges.tsv)
@@ -18,7 +20,7 @@ Run `python3 bench/slice-range-transforms/fresh.py BEFORE_COST AFTER_COST BEFORE
 
 ## Copying from a disjoint slice
 
-`vector_copy_from<T>` replaces an initialized vector range with an equally long source slice. The checker excludes a source borrowed from the destination, including through an intermediate call. The operation checks both bounds and the length before the first write. It keeps the original allocation and copies floating-point bit patterns, including NaN payloads. [Reference semantics and range proof](../../Vive/Core/Reference/Primitive.lean) · [Reference replay](CopyFrom.lean)
+`vector_copy_from(edit dst, first, stop, source)?` replaces the initialized range `dst[first..stop]` with the elements of an equally long shared slice. The checker excludes a source borrowed from the destination, including through an intermediate call. The operation checks both bounds and the length before the first write. It keeps the original allocation and copies floating-point bit patterns, including NaN payloads. [Reference semantics and range proof](../../Vive/Core/Reference/Primitive.lean) · [Reference replay](CopyFrom.lean)
 
 The native suite at `da0a53f3` matched Rust 1.88 across 4,644 histories and checked 99 complete reference images. The checker and native exporter rejected owning elements, unequal scalar types and both direct and indirect attempts to alias the destination. The native tests ran under ASan, LSan and UBSan. [Rust and native receiver](check_from_slice.py)
 

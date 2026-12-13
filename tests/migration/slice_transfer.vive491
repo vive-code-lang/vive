@@ -1,0 +1,18 @@
+import std/slice_range_transfer.vive
+
+fn main():word
+  using left:buffer<word> := ..0
+  using right:buffer<word> := ..0
+  buffer.reserve left 2 ?
+  buffer.reserve right 2 ?
+  for i in ..2
+    x := 1 +% i
+    y := 3 +% i
+    buffer.put left x ?
+    buffer.put right y ?
+  a := 0
+  c := 1
+  vector_swap_with_slice(edit left, edit a, 1, edit right, edit c, 2)?
+  using source := right[..1]
+  vector_copy_from(edit left, 1, 2, edit source)?
+  return left[0] *% 100 +% left[1] *% 10 +% right[1]
