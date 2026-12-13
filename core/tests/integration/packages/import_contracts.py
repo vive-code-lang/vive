@@ -124,6 +124,8 @@ pub fn advance(n:word):word
     manifest = caller / "vive.toml"
     manifest.write_text(manifest.read_text().replace('"../step_api"', '{artifact="../step_api.vpkg"}'))
     assert invoke(caller, *args)["result"] == 5
+    (caller / "lib.vive").write_text("import step_api (Item)\npub fn bad(row:Item):word => row\n")
+    invoke(caller, error="expected word, found steps@1/lib.vive::Box")
 
 
 def forwarded_role(work):

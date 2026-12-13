@@ -244,10 +244,12 @@ def declaration (env : TypeNames) (d : Source.Declaration)
   if let some name := declared? d then
     let (_,_,kind :: raw :: tail) := Source.recordModifiers words | return d
     let types := env.shadow raw
-    let newName := env.getD name name ++ raw.drop name.length
+    let key := env.getD name name
+    let newName := key ++ raw.drop name.length
+    let sourceName? := if key == name then d.sourceName? else some (d.sourceName?.getD name)
     let rest := dataTypes types.resolve types.call kind tail
     let header := words.take (words.length-tail.length-1) ++ newName :: rest
-    return {d with header := {d.header with content := .text header}}
+    return {d with header := {d.header with content := .text header},sourceName?}
   if let "impl" :: name :: receiver :: params := words then
     let env := params.foldl (fun types n => types.erase n) env
     return {d with header := {d.header with content := .text (["impl",env.call name,env.resolve receiver] ++ params)}}

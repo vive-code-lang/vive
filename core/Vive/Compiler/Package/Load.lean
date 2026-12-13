@@ -35,7 +35,7 @@ abbrev OpenTables := List String → IO (List Member)
 /-- Display the defining member or, if its interface wasn't imported,
     a public name that selects the same declaration. -/
 private def moduleDiagnostic (scope : Surface.Package.Scope) (files : Std.HashMap String Source.FileNames)
-    (message : String) : String := Id.run do
+    (deps : List Unit) (message : String) : String := Id.run do
   let mut names : Source.Symbols := {}
   let mut aliases : Source.Symbols := {}
   for (_,m) in scope.modules do
@@ -47,7 +47,16 @@ private def moduleDiagnostic (scope : Surface.Package.Scope) (files : Std.HashMa
           names := names.insert id label
         else if aliases[id]?.all (label < ·) then
           aliases := aliases.insert id label
-  return Diagnostic.render (Diagnostic.localNominals files {} (aliases.insertMany names)) message
+  names := Diagnostic.localNominals files {} (aliases.insertMany names)
+  -- An imported signature can contain a type no public name selects.
+  for dep in deps do
+    for h in dep.headers do
+      for d in h.declarations do
+        let some key := Surface.Frame.TypeNames.declared? d | continue
+        let some name := d.sourceName? | continue
+        unless names.contains key do
+          names := names.insert key (h.file.elim name (· ++ "::" ++ name))
+  return Diagnostic.render names message
 
 /-- The package builder and editor admit the same units. Only an editor
     supplies an overlay and retains located syntax. -/
@@ -57,7 +66,7 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
   let check := fun dep source headers => admitDeclared r.identity ⟨old,r.memoRecords⟩
     prepared.origins prepared.hidden (r.dataSymbols.getD [])
     dep source headers summaries
-  let report := moduleDiagnostic prepared.scope files.names
+  let report := moduleDiagnostic prepared.scope files.names deps
   let result ← match openTables? with
     | none => IO.ofExcept ((withDeclarations modules deps check).mapError report)
     | some supply => do

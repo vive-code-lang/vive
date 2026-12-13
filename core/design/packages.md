@@ -85,14 +85,17 @@ guarded_read = "vive_guarded_read"
 
 The [caller](../tests/integration/packages/guarded/client.vive) selects
 `wire_read` and `wire_copy` with `import wire (wire_read, wire_copy)`.
+The [application](../tests/integration/packages/application/lib.vive)
+uses `pub import` to expose both readers.
+
 If a changed signature makes an existing call invalid, the diagnostic
 can identify the defining member as `wire@1/wire_read`. When only a
 reexport is available, the package diagnostic uses that public name.
 For example, if you import only `std.words`, a result mismatch on
 `words.find` names `std@1/words.Option<word>`. The standalone
-runner uses the file’s local spelling, `words.Option<word>`. The
-[application](../tests/integration/packages/application/lib.vive)
-uses `pub import` to expose both readers.
+runner uses the file’s local spelling, `words.Option<word>`.
+If the signature contains a type with no public name, the diagnostic
+can identify its defining file and declaration, as in `wire@1/lib.vive::Token`.
 
 - **Sources.** List entry files in `sources`. The loader follows file imports
   recursively, relative to each importing file. If an earlier entry already
