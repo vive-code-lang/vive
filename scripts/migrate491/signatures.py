@@ -234,7 +234,7 @@ def _vacancies(src, h):
             src.replace(name.start, name.end, lambda render, n=name: render(n.start, n.end) + "?")
 
 
-def _result(src, h, inherited):
+def _result(src, h, inherited=None):
     tokens = h.tokens
     types = {inherited} if inherited else {s.anonymous for s in h.selections}
     arrow = next((i for i, t in enumerate(tokens) if t.text == "->"), None)
