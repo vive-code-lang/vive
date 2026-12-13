@@ -19,20 +19,30 @@ open Vive.Core Native Reference
 open Vive.C.Scalar (Variable Address Store CType Cell Number converted)
 open Vive.C.Floating (Worker)
 open Native.FloatingC.Flow (Places homes locations Signature)
-open Native.FloatingC.Workers (storage)
 open Arithmetic.Floating (FloatAt WordAt)
 
 variable {vars : Places} {q : CheckedProc} {w : Worker} {addr : Address} {store : Store} {slots : Slots}
 variable {i j : Nat} {x y : Variable}
 
+/-- Reference Booleans are words. A C boolean object can represent
+    such a word exactly when its value is zero or one. -/
+def nativeType (ty : CType) (v : Value) (n : Number) : CType :=
+  if (v matches .word _) ∧ ty = .boolean ∧ ty.Fits n.val then ty else n.ty
+
+theorem fits_native (h : n.ty.Fits n.val) : (nativeType t v n).Fits n.val := by
+  unfold nativeType
+  by_cases fit : (v matches .word _) ∧ t = .boolean ∧ t.Fits n.val
+  · rw [if_pos fit]; exact fit.2.2
+  · rw [if_neg fit]; exact h
+
 def Carries (ty : CType) (slot : Option (Option Value)) (object : Option Cell) :=
   ∃ bits, object = some ⟨ty,bits,true⟩ ∧ ∀ v n, slot = some (some v) → representation v = some n →
-    ty = n.ty ∧ bits = some n.val
+    ty = nativeType ty v n ∧ bits = some n.val
 
-/-- A private signed word has the same 64 bits as the logical word.
-    Calls still use word or IEEE carriers at every parameter. -/
+/-- A private signed word has the same 64 bits as the logical word. -/
 def physical (ty : CType) (v : Value) (n : Number) : Number :=
-  if (v matches .word _) ∧ ty = .i64 then converted .i64 n.val else n
+  if (v matches .word _) ∧ ty = .i64 then converted .i64 n.val
+  else ⟨nativeType ty v n,n.val⟩
 
 theorem physical_exact (eq : representation v = some n) : physical n.ty v n = n := by
   cases v <;> try contradiction
@@ -41,10 +51,11 @@ theorem physical_exact (eq : representation v = some n) : physical n.ty v n = n 
 theorem physical_fits (eq : representation v = some n) :
     (physical t v n).ty.Fits (physical t v n).val := by
   cases v <;> try contradiction
-  · simp only [physical,true_and]; split
+  case word u =>
+    simp only [physical,true_and]; split
     · exact convert_range ..
-    · exact representation_fits eq
-  · simpa [physical] using representation_fits eq
+    · exact fits_native (t:=t) (v:=.word u) (representation_fits eq)
+  · simpa [physical,nativeType] using representation_fits eq
 
 theorem bits64 (sign : Bool) (x : UInt64) :
     intWord ((CType.fixed ⟨sign,.u64⟩).convert x.toNat) = x := by
@@ -59,7 +70,12 @@ def Local (ty : CType) (slot : Option (Option Value)) (object : Option Cell) :=
 theorem Carries.local_ (c : Carries ty slot object) : Local ty slot object := by
   obtain ⟨z,cell,ok⟩ := c
   refine ⟨z,cell,fun v n hold repr => ?_⟩
-  obtain ⟨rfl,rfl⟩ := ok v n hold repr
+  obtain ⟨kind,rfl⟩ := ok v n hold repr
+  by_cases flag : ty = .boolean
+  · subst ty
+    simpa [physical] using kind
+  simp [nativeType,flag] at kind
+  subst ty
   rw [physical_exact repr]
   exact ⟨rfl,rfl⟩
 
@@ -161,15 +177,18 @@ theorem word (live : WordAt slots arg u) (exists_ : ∀ i, arg = .reg i → (var
     · simp [physical,signed,converted] at read
       refine ⟨.cast .u64 (.load (.outer x.place)),by simp [ScalarC.Homes.arg,homes,hit,signed],?_⟩
       exact cast_bits read ((bits64 true u).trans (intWord_nat u).symm) (word_range u)
-    simp [physical,signed] at ty read
+    by_cases flag : x.ty = .boolean
+    · simp [physical,flag] at read
+      exact ⟨_,by simp [ScalarC.Homes.arg,homes,hit,flag],eval_cast_eq read (word_range u)⟩
+    simp [physical,nativeType,signed,flag] at ty read
     rw [ty] at read
-    exact ⟨_,by simp [ScalarC.Homes.arg,homes,hit,signed],read⟩
+    exact ⟨_,by simp [ScalarC.Homes.arg,homes,hit,signed,flag],read⟩
 
 theorem float (live : FloatAt slots p i raw) (exists_ : (vars i).isSome) :
     rawAt (homes vars) (lookup addr store) p i raw := by
   obtain ⟨x,hit⟩ := Option.isSome_iff_exists.mp exists_
   obtain ⟨ty,read⟩ := o.load hit live (n := ⟨Vive.C.Floating.carrier p,raw.toNat⟩) rfl
-  simp [physical] at ty read
+  simp [physical,nativeType] at ty read
   rw [ty] at read
   exact ⟨_,by simp [FloatingC.load,home hit],read⟩
 

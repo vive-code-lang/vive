@@ -31,7 +31,7 @@ open Arithmetic.Floating.Sequence (Choose)
 
 variable {c : Image p name symbol generated} {pc : Nat} {slots : Slots} {store : Store}
 
-abbrev Arguments (c : Image p name symbol generated openCalls) := FrameOccupancy.Composition.Inputs p.records c.proc.decl
+abbrev Arguments (c : Image p name symbol generated openCalls) := Flow.Inputs p.records c.proc.decl
 
 abbrev observe (c : Image p name symbol generated) (host : Platform) (args : Slots) (fuel : Nat) :=
   Vive.C.Floating.runWorker c.definition.text host c.worker.address fuel (initial c.worker args)
@@ -40,11 +40,17 @@ abbrev Paired (c : Image p name symbol generated) (policy : RunPolicy) (m : Memo
     (choose : Choose) (args : Slots) (fuel : Nat) :=
   Agreement c policy choose m 0 (entrySlots c.proc args) fuel (observe c host args fuel)
 
-theorem enter {c : Image p name symbol generated openCalls} (valid : Arguments c args) : Here c 0 (entrySlots c.proc args) (initial c.worker args) := by
+theorem enterAt {c : Image p name symbol generated openCalls}
+    (valid : FrameOccupancy.Composition.Inputs p.records c.proc.decl args)
+    (stored : ExactSpace c.places c.worker.address store (entrySlots c.proc args)) :
+    Here c 0 (entrySlots c.proc args) store := by
   have literals : Typed.Literals c.proc.decl := by unfold Typed.Literals; intros; trivial
   have active := Typed.Active.enter (policy := {}) c.typed (.enter c.selected) valid literals
-  exact ⟨c.body.starts, .of_active c.typed active, .start (Space.enter (indexed c.definition) c.body.shape.1 valid),
-    WordNarrow.Frame.entry valid.arity⟩
+  exact ⟨c.body.starts,.of_active c.typed active,.start stored,WordNarrow.Frame.entry valid.arity⟩
+
+theorem enter {c : Image p name symbol generated openCalls} (valid : Arguments c args) :
+    Here c 0 (entrySlots c.proc args) (initial c.worker args) :=
+  enterAt valid.toInputs (Space.enter (indexed c.definition) c.body.shape.1 valid)
 
 theorem issued (c : Image p name symbol generated) (valid : Arguments c args) (model : Contract platform choose) (fuel : Nat) :
     Paired c policy m platform choose args fuel := by

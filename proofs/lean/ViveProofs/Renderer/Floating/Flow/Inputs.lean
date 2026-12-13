@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.RenderedFloating.Hosted.Optimized
-import ViveProofs.Renderer.Floating.Hosted.Worker
+import Vive.Compiler.RenderedFloating
+import ViveProofs.Renderer.Floating.Flow.Initial
 
 /-!
 # Initial values for a reconstructed mixed worker
@@ -12,13 +12,12 @@ record environment. This constructs the target's initial frame from
 the source's typed argument tuple.
 -/
 
-namespace ViveProofs.Renderer.Floating.Hosted
+namespace ViveProofs.Renderer.Floating.Flow
 
 open Vive.Core Reference Native
 open Vive.Compiler.RenderedFloating (SameParameters key)
 open FrameOccupancy.Composition (Shaped layout)
-open Native.FloatingC.Workers (storage Signature)
-open Native.FloatingC.Hosted (Image)
+open Native.FloatingC.Flow (storage Signature)
 
 theorem columns (h : SameParameters a b) : a.args.length = b.args.length := by
   simpa using congrArg List.length h
@@ -35,9 +34,9 @@ theorem numerical [Resources] (kind : storage ty = some carrier)
   cases ty <;> try contradiction
   all_goals cases h <;> constructor
 
-theorem inputs {t : Image p name sym u} (pin : SameParameters d t.proc.decl)
-    (entry : FrameOccupancy.Composition.Inputs rs d args) : Inputs t args := by
-  refine ⟨entry.arity.trans (columns pin),?_,?_,?_⟩
+theorem Inputs.transfer [Resources] (sig : Signature q w) (pin : SameParameters d q.decl)
+    (entry : Inputs rs d args) : Inputs target q.decl args := by
+  refine ⟨⟨entry.arity.trans (columns pin),?_,?_,?_⟩,?_⟩
   · intro i slot pos
     obtain ⟨x,old,_,live⟩ := counterpart pin pos
     exact (entry.present _ _ old).trans live
@@ -48,9 +47,10 @@ theorem inputs {t : Image p name sym u} (pin : SameParameters d t.proc.decl)
     obtain ⟨x,old,ty,mode⟩ := counterpart pin pos
     obtain ⟨v,read,sh⟩ := entry.stored _ _ old (mode.trans live)
     rw [ty] at sh
-    have h : i < t.root.worker.params.length := by
-      rw [Group.count]
-      exact (List.getElem?_eq_some_iff.mp pos).1
-    exact ⟨v,read,numerical (Group.declared (getElem?_pos t.root.worker.params i h) pos) sh⟩
+    have var := getElem?_pos w.params i ((arity sig) ▸ (List.getElem?_eq_some_iff.mp pos).1)
+    exact ⟨v,read,numerical (param_type sig var pos) sh⟩
+  · intro i slot n pos flag read
+    obtain ⟨x,old,ty,_⟩ := counterpart pin pos
+    exact entry.truth _ _ _ old (ty.trans flag) read
 
-end ViveProofs.Renderer.Floating.Hosted
+end ViveProofs.Renderer.Floating.Flow

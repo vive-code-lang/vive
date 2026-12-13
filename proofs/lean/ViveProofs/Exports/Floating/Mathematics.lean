@@ -97,12 +97,12 @@ theorem canonical_tree (form : Common c) (h : Legal c xs) :
   obtain ⟨a, src⟩ := transport form.sourceForm.tree (inputs (slots xs))
   obtain ⟨b, dst⟩ := transport form.targetForm.tree (inputs (slots xs))
   have original := finished_tree (policy := {}) (m := {}) form.sourceForm.program h.source src
-  have target := finished_tree (policy := {}) (m := {}) form.targetForm.program (supplied c.call.signature h.target) dst
+  have target := finished_tree (policy := {}) (m := {}) form.targetForm.program (supplied c.call.signature h.target).toInputs dst
   have eq := ((finished_iff h).mp original).unique target
   rw [src,dst,eq]
 
 theorem optimized_iff (form : Common c) (h : Legal c xs) :
     Permitted source c.original policy mem c.call.arity xs v ↔ Permitted c.target c.call.image.proc policy mem c.call.arity xs v := by
-  rw [classified_iff form.sourceForm h.source, classified_iff form.targetForm (supplied c.call.signature h.target), canonical_tree form h]
+  rw [classified_iff form.sourceForm h.source, classified_iff form.targetForm (supplied c.call.signature h.target).toInputs, canonical_tree form h]
 
 end ViveProofs.Exports.Floating

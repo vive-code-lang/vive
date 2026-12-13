@@ -17,12 +17,12 @@ inductive Form (get : Nat → Option Place) : ScalarInstr → Expr → CType →
     Form get (.boolXor i j) (.binary .ne (.load (.outer p)) (.load (.outer q))) .boolean
   | widen (bound : get i = some p) : Form get (.wordOfBool i) (.cast .u64 (.load (.outer p))) .u64
 
-private structure Expression (get : Nat → Option Place) (instr : ScalarInstr) where
+structure Expression (get : Nat → Option Place) (instr : ScalarInstr) where
   rhs : Expr
   type : CType
   proof : Form get instr rhs type
 
-private def expression? (get : Nat → Option Place) : (op : ScalarInstr) → Option (Expression get op)
+def expression? (get : Nat → Option Place) : (op : ScalarInstr) → Option (Expression get op)
   | .boolSet b => some ⟨_,_,.literal b⟩
   | .boolXor i j =>
     match a : get i, b : get j with
@@ -35,10 +35,12 @@ private def expression? (get : Nat → Option Place) : (op : ScalarInstr) → Op
   | _ => none
 
 /-- Every source consumed by a boolean operation names a boolean C object. -/
-def source (w : Worker) (i : Nat) : Option Place := do
-  let v ← Workers.binding w i
+def sourceAt (vars : Nat → Option Variable) (i : Nat) : Option Place := do
+  let v ← vars i
   guard (v.ty == .boolean)
   return v.place
+
+abbrev source (w : Worker) := sourceAt (Workers.binding w)
 
 inductive Rule (w : Worker) (pcs : List Nat) : Instr → Block → Prop where
   | assign (expr : Form (source w) op rhs ty) (target : Workers.binding w dst = some v)

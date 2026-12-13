@@ -162,6 +162,10 @@ private theorem ordinary (regular : ¬FloatingC.Flow.Projection.Plan c.proc c.wo
     obtain ⟨_,done,obj⟩ := transferred sign (host := platform) cells (apart _) src dst source kind got target
     rw [done]
     exact proceed regular here.narrow fetch on_yes (.ordinary run) ⟨covered _ on_yes,after,obj⟩
+  | boolean dst form =>
+    obtain ⟨_,_,run,after,done,obj⟩ := boolean (host:=platform) c.typed here.physical fetch cells (apart _) dst form target
+    rw [done]
+    exact proceed regular here.narrow fetch on_yes (.ordinary run) ⟨covered _ on_yes,after,obj⟩
   | @reflexive op x ypc npc =>
     obtain ⟨u, v, lread, rread, after⟩ := comparison c.typed here.physical fetch
     cases Except.ok.inj (lread.symm.trans rread)

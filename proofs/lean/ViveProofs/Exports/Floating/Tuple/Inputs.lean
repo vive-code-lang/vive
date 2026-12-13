@@ -19,7 +19,7 @@ open Vive.Compiler.ValueABI (WordFrame Words entryArgs)
 open Vive.Compiler.RenderedFloating (SameParameters)
 open Vive.C.Floating (Worker)
 open Renderer.Floating (initial)
-open Renderer.Floating.Hosted (columns counterpart)
+open Renderer.Floating.Flow (columns counterpart)
 open ABI.Tuple (args_at input_at)
 
 abbrev arguments (n k : Nat) := entryArgs n (n+k)
@@ -31,7 +31,7 @@ theorem mode {i : Nat} (f : WordFrame d n k false) (h : d.args[i]? = some v) :
   cases kind : v.ty <;> simp_all
 
 theorem supplied (pin : SameParameters a d) (f : WordFrame d n k false) (words : Words) :
-    FrameOccupancy.Composition.Inputs rs a (arguments n k words) := by
+    Renderer.Floating.Flow.Inputs rs a (arguments n k words) := by
   have vals : Typed.Parameters rs a Slot.live (arguments n k words) := by
     intro i v pos
     obtain ⟨x,slot,kind,on⟩ := counterpart pin.symm pos
@@ -44,8 +44,11 @@ theorem supplied (pin : SameParameters a d) (f : WordFrame d n k false) (words :
     by_cases input : i < n <;> simp only [arguments,entryArgs,Array.getElem_ofFn,input,decide_true,decide_false,↓reduceIte]
     · exact Typed.Payload.live .word
     · exact Typed.Payload.vacant
-  apply vals.inputs
-  simp [arguments,entryArgs,columns pin,f.1]
+  refine ⟨vals.inputs (by simp [arguments,entryArgs,columns pin,f.1]),?_⟩
+  intro i v _ pos flag _
+  obtain ⟨_,decl,ty,_⟩ := counterpart pin.symm pos
+  rw [(mode f decl).1,flag] at ty
+  contradiction
 
 theorem same_storage (w : Worker) (nums : Words) (n k : Nat) :
     w.storage (ABI.Tuple.args nums n) = initial w (arguments n k nums) := by

@@ -3,6 +3,7 @@ import Vive.C.Floating.Header
 import Vive.Core.Native.FloatingC.Workers
 import Vive.Core.Native.FloatingC.Flow.Locations
 import Vive.Core.Native.ScalarC.Low
+import Vive.Core.Native.ScalarC.Boolean
 import Vive.Core.Native.ScalarC.Division
 import Vive.Core.Native.ScalarC.Tables
 import Vive.Core.WordNarrow.Plan
@@ -83,6 +84,8 @@ inductive Rule (proc : CheckedProc) (vars : Places) : Instr → Block → Prop w
   | assign {f : Formula} (target : Computation proc vars f e)
       (place : vars dst = some out) (type_ : out.ty = .u64) :
       Rule proc vars (.step (f.source dst) yes no) (assignment out e yes)
+  | boolean (place : vars dst = some out) (expr : ScalarC.Boolean.Form (ScalarC.Boolean.sourceAt vars) op e out.ty) :
+      Rule proc vars (.step (.scalar dst op) yes no) (assignment out e yes)
   | div (lhs : (homes vars).arg x = some a) (rhs : (homes vars).arg y = some b)
       (first : Full (vars q)) (second : Full (vars r)) {bounds : WordNarrow.Locals proc}
       (width : ScalarC.Workers.Division.Precision bounds.upper? small x y) :
@@ -168,6 +171,10 @@ def checkRule (lo : Limits proc) (vars : Places) (i : Instr) (b : Block) : Optio
   | .step (.select op dst u v t f) y z, b => assign? lo vars (.select op u v t f) dst y z b
   | .step (.scalar d op) y z, .transfer s => do
     let ⟨out, place⟩ ← (vars d).attach
+    if let some x := ScalarC.Boolean.expression? (ScalarC.Boolean.sourceAt vars) op then
+      if ok : x.type = out.ty ∧ assignment out x.rhs y = .transfer s then
+        return ⟨ok.2 ▸ Rule.boolean place (ok.1 ▸ x.proof)⟩
+      none
     if h : Named vars op ∧ op.floating ∧ resultType op = some out.ty ∧ Match (homes vars) d op (C.label y) (C.label z) s then
       return ⟨Rule.fp h.1 h.2.1 place h.2.2.1 h.2.2.2⟩
     else none
@@ -193,7 +200,9 @@ namespace Projection
 
 open ScalarC.Low (mask)
 
-def wide (m : WordDemand.Mask) (vars : Places) := { homes vars with widen := WordDemand.narrow m }
+def wide (m : WordDemand.Mask) (vars : Places) :=
+  let h := homes vars
+  { h with widen := fun i => WordDemand.narrow m i || h.widen i }
 
 abbrev ExprMatches (m : WordDemand.Mask) (vars : Places) (dst : Nat) (f : Formula) (e : Expr) :=
   f.targetAt (wide m vars) = some e ∨ f.mask32At (homes vars) = some e ∨

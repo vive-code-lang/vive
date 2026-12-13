@@ -17,17 +17,6 @@ open Workers (Ready Aligned Related Progress Distinct)
 variable {graph : Checked} {root : String} {notes : Typing.Notes} {q : CheckedProc} {pc : Nat}
 variable {w : Worker} {addr : Address} {store : Store} {slots : Slots} {i : Nat}
 
-private theorem bound (src : source w i = some p) :
-    ∃ v, binding w i = some v ∧ v.ty = .boolean ∧ v.place = p := by
-  unfold source at src
-  cases mem : binding w i with
-  | none => simp [mem] at src
-  | some v =>
-    by_cases ty : v.ty = .boolean
-    · exact ⟨v,rfl,ty,by simpa [mem,ty,guard] using src⟩
-    · simp [mem,guard,ty] at src
-      contradiction
-
 private theorem inputs (types : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
     (hit : q.code[pc]? = some (.step (.scalar dst op) yes no)) (live : Aligned w addr store slots) :
     Inputs (source w) slots (Plain.lookup addr store) dst op := by

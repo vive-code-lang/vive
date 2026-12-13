@@ -28,7 +28,7 @@ theorem encoded_full (h : narrow m i = false) : encoded m i v = representation v
 
 def Cells (q : CheckedProc) (vs : Places) (addr : Address) (store : Store) (s : Slots) :=
   ∀ i v, vs i = some v → ∃ bits, store (addr v.place) = some ⟨v.ty,bits,true⟩ ∧
-    ∀ x n, s[i]? = some (some x) → encoded (mask q vs) i x = some n → v.ty = n.ty ∧ bits = some n.val
+    ∀ x n, s[i]? = some (some x) → encoded (mask q vs) i x = some n → v.ty = nativeType v.ty x n ∧ bits = some n.val
 
 theorem ExactSpace.cells (h : ExactSpace vs addr store s) : Cells q vs addr store s := by
   intro i v hit
@@ -71,7 +71,10 @@ theorem Cells.put (h : Cells q vs addr store s) (apart : Separate (homes vs) add
     simp [Array.set!_eq_setIfInBounds,hi] at hval
     cases hval
     cases eq
-    exact ⟨type_,rfl⟩
+    refine ⟨?_,rfl⟩
+    rw [type_]
+    unfold ScalarC.Low.ty
+    split <;> rfl
   have diff := apart _ _ _ (home hit) (home at_) eq
   simpa [Renderer.Workers.writeVar,Vive.C.Scalar.put,diff,Ne.symm diff,Array.set!_eq_setIfInBounds,
     Array.getElem?_setIfInBounds_ne eq] using h j v at_

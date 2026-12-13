@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Exports.Floating.Datum
+import ViveProofs.Renderer.Floating.Flow.Initial
 
 /-!
 # The mixed public signature supplies physical worker operands
@@ -19,7 +20,8 @@ open Native.FloatingC.Export (Public Signature parameters)
 open Native.FloatingC.Workers (storage)
 open Vive.C.Scalar (CType Store Status put)
 open Vive.C.Floating (Worker Platform carrier)
-open FrameOccupancy.Composition (Shaped layout Inputs)
+open FrameOccupancy.Composition (Shaped layout)
+open Renderer.Floating.Flow (Inputs)
 open Renderer.Floating (representation initial fits_carrier)
 
 variable {n : Nat} {d : Proc} {xs : List Datum}
@@ -61,7 +63,12 @@ theorem supplied_modes (sig : Modes d n) (accept : Accepted d n xs) : Inputs rs 
     · rw [List.getElem?_eq_none (by omega)]
       simp only [live, decide_false, Option.map_none]
       exact .vacant
-  exact layout.inputs (by simp [arity_eq sig, len, slots])
+  refine ⟨layout.inputs (by simp [arity_eq sig, len, slots]),?_⟩
+  intro i slot _ hit flag seen
+  have live : slot.live := by simpa [CallInventory.value_eq_join, seen] using (layout i slot hit).present.symm
+  obtain ⟨x,_,eq⟩ := argument accept hit (of_decide_eq_true ((position sig hit).symm.trans live))
+  rw [flag] at eq
+  cases x <;> contradiction
 
 theorem supplied (sig : Signature d n res) (accept : Accepted d n xs) : Inputs rs d (slots xs) :=
   supplied_modes sig.modes accept

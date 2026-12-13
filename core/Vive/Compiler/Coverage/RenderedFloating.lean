@@ -50,7 +50,7 @@ private def mixed (graph : Checked) (l : Native.Lowering) (root : String) (requi
   match RenderedFloating.Group.inspect graph l root product with
   | .error why =>
     match RenderedFloating.inspect graph l root product with
-    | .error _ => if required then some (unsupported graph root none why) else none
+    | .error _ => optimizedMixed? graph l root product <|> if required then some (unsupported graph root none why) else none
     | .ok chain => some (optimized chain)
   | .ok issued =>
     let image := issued.image

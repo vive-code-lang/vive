@@ -29,7 +29,7 @@ structure Physical (w : Layout) (s : Slots) (store : Store) : Prop where
   cells : Flow.Space w.vars w.addr store s
 
 def Kinds (w : Layout) := ∀ (j : Nat) v a, w.params[j]? = some v → w.decl.args[j]? = some a →
-  Native.FloatingC.Workers.storage a.ty = some v.ty
+  Native.FloatingC.Flow.storage a.ty = some v.ty
 
 abbrev copied (w : Layout) (s : Store) := w.site.transferred w.params w.addr s
 
@@ -51,8 +51,9 @@ theorem incoming [Resources] (path : w.Link kept i j) (pos : w.args[j]? = some i
     obtain ⟨n,payload⟩ := Group.encodable shape (types _ _ _ path.into path.decl)
     rw [CallInventory.value_eq_join, actuals_slot pos (before.inside path.from_)] at found
     obtain ⟨ty,rfl⟩ := meaning v n (Option.join_eq_some.mp found) payload
-    have fits := representation_fits payload
-    simp [if_pos path.valid.2.2.2.2,Actual.pass, pointer, cell, guard, ← same, ty, Renderer.convert_id fits]
+    have fits := Flow.fits_native (t:=path.parent.ty) (v:=v) (representation_fits payload)
+    rw [←ty] at fits
+    simp [if_pos path.valid.2.2.2.2,Actual.pass, pointer, cell, guard, ← same, Renderer.convert_id fits]
   · simp [if_pos path.valid.2.2.2.2,Actual.pass, pointer, cell, same, guard]
 
 theorem transferred [Resources] (h : w.Connected kept) (types : Kinds w)

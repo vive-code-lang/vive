@@ -10,6 +10,7 @@ import ViveProofs.Exports.Floating.Runtime
 import ViveProofs.Exports.Floating.SquareRoot
 import ViveProofs.Renderer.Floating.Conversion.Signed
 import ViveProofs.Renderer.Floating.Conversion.Unsigned
+import ViveProofs.Renderer.Floating.Hosted.Optimized
 import ViveProofs.Expressions.Reader
 
 open ViveProofs.Expressions
@@ -132,6 +133,16 @@ run_cmd do
       let name := prefix_ ++ "_bits_" ++ suffix_
       discard <| IO.ofExcept (ViveProofs.Exports.Conversion.certifyFile files name {symbol := "vive_" ++ name} spec)
   IO.println "Certified IEEE comparison keys, predicates, number extrema and reversible ranks on sixteen emitted public C functions."
+
+run_cmd do
+  let src := "fn below<F:float>(x y:F, invert:bool):bool => (x < y) ^ invert\n" ++
+    "pub fn compare(x y:f32, invert:bool):word => word(below(x,y,invert)?)\n"
+  let c ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile {texts := [("order.vive",src)]} "compare")
+  let unit := c.issued.artifact.unit
+  let altered := {unit with definitions := unit.definitions.map (·.replace " = true;" " = false;")}
+  if (Vive.Core.Native.FloatingC.Hosted.inspect c.issued.target "compare" (c.lowering.toModule.symbol "compare") altered).isOk then
+    throwError "accepted an altered Boolean comparison result"
+  IO.println "Certified a strict comparison with a Boolean operand, private call and word result."
 
 private def arithmeticFiles (p : Vive.IEEE.Precision) (op : String) : Vive.Source.Files :=
   let ty := p.spelling

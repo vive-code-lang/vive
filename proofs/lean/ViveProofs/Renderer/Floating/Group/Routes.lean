@@ -18,7 +18,7 @@ namespace ViveProofs.Renderer.Floating.Group
 open Vive.Core Reference Native
 open Vive.C.Scalar (Variable Store CType)
 open Native.FloatingC.Group (Member Bridge)
-open Native.FloatingC.Workers (storage)
+open Native.FloatingC.Flow (storage)
 
 variable {p : Checked} {u : Vive.C.TranslationUnit} {f : Member p u} {b : Bridge p u}
 variable {claims : List Transfers.Formal} {pc i j : Nat} {s : Slots} {store : Store}

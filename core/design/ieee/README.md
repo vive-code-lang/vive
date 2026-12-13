@@ -215,6 +215,14 @@ floating input keeps its unsigned cast. See the [rounding and refusal cases](../
 
 An inlined helper can branch on a different condition in each lane. For eligible ambient arithmetic, the compiler selects the inputs **before** it performs the operation. In a lane that skips a division, for example, the packed operation computes `0 / 1`. It cannot raise an exception from the unused divisor. An inactive conversion receives zero. The original inputs stay live, and nested conditions must all hold for a lane to use its real operands. Without explicit vector support the original branches run.
 
+Run `./vive coverage core/tests/integration/ieee_bits/order.vive f32_compare`
+to check the [six comparisons and two selections](../../tests/integration/ieee_bits/order.vive).
+The `renderedWorker` proof follows the generic helpers through constant
+folding and matches the emitted C workers. It preserves each Boolean as
+zero or one through copies, XOR, word conversion and calls. Boolean
+arguments must have those values. The proof concerns the workers.
+Coverage of a public C wrapper is reported separately.
+
 The [mixed worker verifier](../../../proofs/lean/ViveProofs/Renderer/Floating/Flow/Transfers.lean)
 also checks transfers between signed and unsigned 64-bit C locals. It
 follows the bits through both casts, including words with the high bit

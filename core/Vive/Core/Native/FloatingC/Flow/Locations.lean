@@ -16,7 +16,6 @@ namespace Vive.Core.Native.FloatingC.Flow
 
 open Vive.C.Floating (Worker)
 open Vive.C.Scalar (Variable)
-open Workers (storage)
 
 abbrev Places := Nat → Option Variable
 
@@ -38,7 +37,12 @@ def indexedLocations (q : CheckedProc) (w : Worker) : {vs : Places // vs = locat
       simp [locations,Proc.slots_length,count,vars,h,slots.property]⟩
 
 def homes (vars : Places) : ScalarC.Homes :=
-  ⟨fun i => (vars i).map Variable.place, fun i => (vars i).any (·.ty == .i64)⟩
+  ⟨fun i => (vars i).map Variable.place, fun i => (vars i).any fun v => v.ty == .i64 || v.ty == .boolean⟩
+
+/-- A mixed call group also carries Boolean values in C boolean objects. -/
+def storage : Ty → Option C.Scalar.CType
+  | .boolean => some .boolean
+  | ty => Workers.storage ty
 
 /-- Local bit transfers may store the word in a signed C object. -/
 def localStorage (t : Ty) : Option C.Scalar.CType :=

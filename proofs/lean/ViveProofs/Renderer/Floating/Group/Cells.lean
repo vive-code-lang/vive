@@ -15,7 +15,7 @@ open Vive.Core Reference Native
 open Vive.C.Scalar (Store CType Cell)
 open Native.FloatingC.Group (Member Bridge)
 open FrameOccupancy.Composition (Shaped)
-open Native.FloatingC.Workers (storage)
+open Native.FloatingC.Flow (storage)
 
 abbrev Carries := Flow.Carries
 

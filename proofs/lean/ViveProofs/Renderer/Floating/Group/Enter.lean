@@ -18,7 +18,6 @@ open Vive.Core Reference Native
 open Vive.C.Scalar (Store)
 open Native.FloatingC.Group (Bridge)
 open Reference.SlotTransfer
-open Native.FloatingC.Workers (storage)
 
 variable {p : Checked} {u : Vive.C.TranslationUnit} {b : Bridge p u}
 variable {claims : List Transfers.Formal} {pc i j : Nat} {s : Slots} {store : Store}
@@ -36,12 +35,15 @@ theorem wiringKinds (b : Bridge p u) : Wiring.Kinds b.wiring := fun _ _ _ into d
 theorem wired (b : Bridge p u) (fetch : b.Source) (before : Here b.caller b.pc s store) : Wiring.Physical b.wiring s store :=
   ⟨distinct b.caller, before.inside, before.callSpace fetch⟩
 
+abbrev CallInputs (b : Bridge p u) (s : Slots) :=
+  FrameOccupancy.Composition.Inputs p.records b.callee.proc.decl (arguments b s)
+
 theorem incoming (fetch : b.Source) (path : Link b claims i j) (pos : b.call.args[j]? = some i)
-    (args : Flow.Arguments b.callee.view (arguments b s)) (before : Here b.caller b.pc s store) :
+    (args : CallInputs b s) (before : Here b.caller b.pc s store) :
     copied b store j = store (b.caller.worker.address path.parent.place) :=
   Wiring.incoming path pos (wiringKinds b) args (wired b fetch before)
 
-theorem passed (fetch : b.Source) (valid : b.Valid claims) (args : Flow.Arguments b.callee.view (arguments b s))
+theorem passed (fetch : b.Source) (valid : b.Valid claims) (args : CallInputs b s)
     (before : Here b.caller b.pc s store) :
     b.call.site.enter b.callee.worker.params (b.callee.worker.storage []) b.caller.worker.address store =
       some (entered b store) := by
@@ -51,26 +53,24 @@ theorem passed (fetch : b.Source) (valid : b.Valid claims) (args : Flow.Argument
   rw [if_pos ⟨valid.2.1,ar,ready⟩]
   rfl
 
-theorem entering (fetch : b.Source) (valid : b.Valid claims) (args : Flow.Arguments b.callee.view (arguments b s))
+theorem entering (fetch : b.Source) (valid : b.Valid claims) (args : CallInputs b s)
     (before : Here b.caller b.pc s store) :
     Here b.callee 0 (initialSlots b s) (entered b store) := by
-  have start := Flow.enter args
-  refine ⟨start.listed, start.physical, .start ?_, start.narrow⟩
+  apply Flow.enterAt args
   intro j v var
   obtain ⟨phys,same,prefix_⟩ := Flow.position (ids b.callee) var
   by_cases input : j < b.callee.worker.params.length
   · obtain ⟨i,pos,⟨path⟩⟩ := route_at valid input
     have param := FloatingC.Flow.parameter b.callee.view.body.shape.1 path.into
     cases Option.some.inj (var.symm.trans param)
-    rw [same input, entered, if_pos input, incoming fetch path pos args before, initialSlots, arguments,
+    rw [same input, entered, if_pos input, incoming fetch path pos args before, arguments,
       entered_slot pos (before.inside path.from_), ← path.valid.1]
     exact Wiring.ordinary path (wiringKinds b) (wired b fetch before)
   · have local_ : ¬b.callee.worker.address v.place < b.callee.worker.params.length := fun lt => input (prefix_ lt ▸ lt)
-    have beyond : ¬b.callee.worker.address v.place < (arguments b s).size := by simpa [arguments, valid.2.2.1] using local_
-    have fresh : entered b store (b.callee.worker.address v.place) =
-        initial b.callee.worker (arguments b s) (b.callee.worker.address v.place) := by
-      simp [entered, initial, Vive.C.Scalar.Worker.storage, local_, Array.getElem?_eq_none (Nat.le_of_not_gt beyond)]
-    rw [fresh]
-    exact Flow.Space.enter (ids b.callee) b.callee.view.body.shape.1 args _ _ var
+    refine ⟨none,by simp [entered,Vive.C.Scalar.Worker.storage,local_,phys],?_⟩
+    intro val n held encoded
+    have supplied_ := (Array.getElem?_eq_some_iff.mp (supplied held encoded)).1
+    rw [args.arity,←count] at supplied_
+    contradiction
 
 end ViveProofs.Renderer.Floating.Group

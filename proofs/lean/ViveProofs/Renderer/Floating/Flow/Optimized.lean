@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Floating.Flow.Worker
 import ViveProofs.Renderer.Optimization
-import Vive.Compiler.RenderedFloating
+import ViveProofs.Renderer.Floating.Flow.Inputs
 
 /-!
 # VC-007 · Complete observations through optimization and C rendering
@@ -22,8 +22,6 @@ namespace Optimized
 
 open Vive.Core Reference
 open Vive.Compiler.RenderedFloating (Chain SameParameters key)
-open FrameOccupancy.Composition (Inputs Shaped layout)
-open Native.FloatingC.Workers (storage Signature)
 open Renderer.Optimization (Observation Completed transfer)
 open Vive.Compiler.Optimization (observed)
 open Vive.C.Floating (Platform)
@@ -34,42 +32,16 @@ variable {c : Chain p l root}
 
 abbrev Arguments (c : Chain p l root) := FrameOccupancy.Composition.Inputs p.records c.steps.original.decl
 
-private theorem param {i : Nat} {a b : Proc} (same : SameParameters a b) (declared : b.args[i]? = some v) :
-    ∃ u, a.args[i]? = some u ∧ u.ty = v.ty ∧ u.live = v.live := by
-  have lookup := congrArg (fun xs : List (Ty × Bool) => xs[i]?) same
-  simp only [List.getElem?_map, declared, Option.map_some] at lookup
-  obtain ⟨_, found, eq⟩ := Option.map_eq_some.mp lookup
-  exact ⟨_, found, congrArg Prod.fst eq, congrArg Prod.snd eq⟩
-
-private theorem parameter_storage {i : Nat} (sig : Signature q worker) (slot : q.decl.args[i]? = some v) :
-    ∃ ty, storage v.ty = some ty := by
-  have eq := congrArg (fun xs : List (Option Vive.C.Scalar.CType) => xs[i]?) sig.1
-  simp only [List.getElem?_map, slot, Option.map_some] at eq
-  obtain ⟨_, _, t⟩ := Option.map_eq_some.mp eq.symm
-  exact ⟨_, t.symm⟩
-
-private theorem transport (ok : storage ty = some t) (value : Shaped rs (layout rs ty) v) :
-    Shaped ts (layout ts ty) v := by
-  cases ty <;> try contradiction
-  all_goals cases value; constructor
-
 theorem Arguments.target (valid : Arguments c args) : Flow.Arguments c.steps.image args := by
-  have same := c.parameters
-  have arity := congrArg List.length same
-  simp only [List.length_map] at arity
-  refine ⟨valid.arity.trans arity, ?_, ?_, ?_⟩
-  · intro i a hit
-    obtain ⟨_, before, _, occupied⟩ := param same hit
-    exact (valid.present _ _ before).trans occupied
-  · intro i a hit present bytes
-    obtain ⟨_, before, typed, occupied⟩ := param same hit
-    exact valid.views _ _ before (occupied.trans present) (typed ▸ bytes)
-  · intro i a hit present
-    obtain ⟨_, before, typed, occupied⟩ := param same hit
-    obtain ⟨v, seen, shaped⟩ := valid.stored _ _ before (occupied.trans present)
-    rw [typed] at shaped
-    obtain ⟨_, kind⟩ := parameter_storage c.steps.image.body.signature hit
-    exact ⟨v, seen, transport kind shaped⟩
+  have entry : Flow.Inputs p.records c.steps.original.decl args := by
+    refine ⟨valid,?_⟩
+    intro i slot n hit flag _
+    obtain ⟨_,decl,ty,_⟩ := counterpart c.parameters.symm hit
+    have eq := congrArg (fun xs : List (Option Vive.C.Scalar.CType) => xs[i]?) c.steps.image.body.signature.1
+    simp [List.getElem?_map,decl,ty,flag,Native.FloatingC.Workers.storage] at eq
+    obtain ⟨_,_,bad⟩ := Option.map_eq_some.mp eq.symm
+    contradiction
+  exact entry.transfer c.steps.image.body.shape.1 c.parameters
 
 theorem observation {i : Nat} (inside : i < count)
     (same : observed count (.returned a s) = observed count (.returned b t)) : a = b ∧ s[i]! = t[i]! := by

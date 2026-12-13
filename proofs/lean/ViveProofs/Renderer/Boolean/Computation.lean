@@ -19,6 +19,17 @@ def resultType : ScalarInstr → CType
 
 theorem output (form : Form home op rhs ty) : ty = resultType op := by cases form <;> rfl
 
+theorem bound (src : ScalarC.Boolean.sourceAt vars i = some p) :
+    ∃ v, vars i = some v ∧ v.ty = .boolean ∧ v.place = p := by
+  unfold ScalarC.Boolean.sourceAt at src
+  cases mem : vars i with
+  | none => simp [mem] at src
+  | some v =>
+    by_cases ty : v.ty = .boolean
+    · exact ⟨v,rfl,ty,by simpa [mem,ty,guard] using src⟩
+    · simp [mem,guard,ty] at src
+      contradiction
+
 def Input (slots : Slots) (get : Lookup) (slot : Nat) (p : Place) :=
   ∃ b, readArg slots (.reg slot) = .ok (intWord (value b)) ∧ Eval get (.load (.outer p)) .boolean (value b)
 

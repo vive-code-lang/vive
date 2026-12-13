@@ -67,7 +67,7 @@ private theorem object_carries {p : Port} (fit : x.toNat < 2^p.width) :
   cases Option.some.inj (Option.some.inj eq)
   rw [representation_box fit] at rep
   cases Option.some.inj rep
-  exact ⟨rfl,rfl⟩
+  cases p <;> exact ⟨rfl,rfl⟩
 
 theorem carries (r : Ready h args store xs) (align : Aligned h args store) (reply : Reply h m xs store out) :
     Aligned h out.slots (resumed h store out) := by

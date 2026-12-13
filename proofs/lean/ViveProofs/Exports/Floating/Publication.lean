@@ -61,8 +61,13 @@ theorem carried (here : AtRoot c.image pc out state) (x : Datum) (slot : out[c.a
   have inside : c.arity < c.image.root.worker.params.length := by
     rw [Renderer.Floating.Group.count]
     exact (List.getElem?_eq_some_iff.mp c.signature.last).1
-  obtain ⟨bits,value,rep⟩ := here.parameter (getElem?_pos c.image.root.worker.params _ inside)
+  have param := getElem?_pos c.image.root.worker.params c.arity inside
+  obtain ⟨bits,value,rep⟩ := here.parameter param
   obtain ⟨ty,holds⟩ := rep x.value _ (Option.join_eq_some.mp slot) x.rep
+  obtain ⟨decl,plain⟩ := Renderer.Floating.Flow.numeric c.carrier
+  have eq := Option.some.inj ((Renderer.Floating.Group.declared param c.signature.last).symm.trans decl)
+  rw [←eq] at plain
+  simp [Renderer.Floating.Flow.nativeType,plain] at ty
   exact ⟨_,value,ty,holds⟩
 
 theorem publishes (ready : Ready c dst caller) (here : AtRoot c.image pc out state) (x : Datum)

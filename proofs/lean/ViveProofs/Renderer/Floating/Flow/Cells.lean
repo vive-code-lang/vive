@@ -19,7 +19,8 @@ variable {f : Formula}
 
 private theorem load (h : Cells q vs addr store s) (hit : vs i = some v)
     (got : readArg (project (mask q vs) s) (.reg i) = .ok n) :
-    Eval (lookup addr store) (.load (.outer v.place)) (ScalarC.Low.ty (mask q vs) i) n.toNat := by
+    (v.ty ≠ .boolean → v.ty = ScalarC.Low.ty (mask q vs) i) ∧
+      Eval (lookup addr store) (.load (.outer v.place)) v.ty n.toNat := by
   obtain ⟨x,read,rfl⟩ := Low.original got
   have cell : s[i]? = some (some (.word x)) := by
     obtain ⟨v,hit,done⟩ := Result.bind_ok read
@@ -28,7 +29,8 @@ private theorem load (h : Cells q vs addr store s) (hit : vs i = some v)
     exact Workers.live_cell hit
   obtain ⟨_,at_,repr⟩ := h _ _ hit
   obtain ⟨ty,bits⟩ := repr _ _ cell rfl
-  rw [ty,bits] at at_
+  refine ⟨fun non => by simpa [nativeType,non] using ty,?_⟩
+  rw [bits] at at_
   simp [Eval,Expr.eval,lookup,State.lookup,State.enter,at_,WordDemand.operand]
 
 theorem amount (h : Cells q vs addr store s) (hit : (homes vs).arg x = some e)
@@ -39,8 +41,8 @@ theorem amount (h : Cells q vs addr store s) (hit : (homes vs).arg x = some e)
     cases v : vs i <;> simp [ScalarC.Homes.arg,homes,v] at hit
     subst e
     split
-    · exact ⟨_,eval_cast_eq (load h v got) (word_range _)⟩
-    · exact ⟨_,load h v got⟩
+    · exact ⟨_,eval_cast_eq (load h v got).2 (word_range _)⟩
+    · exact ⟨_,(load h v got).2⟩
 
 theorem widen (h : Cells q vs addr store s) (hit : (wide (mask q vs) vs).arg x = some e)
     (got : readArg (project (mask q vs) s) x = .ok n) : WordVal (lookup addr store) e n := by
@@ -49,13 +51,12 @@ theorem widen (h : Cells q vs addr store s) (hit : (wide (mask q vs) vs).arg x =
   | reg i =>
     cases v : vs i <;> simp [ScalarC.Homes.arg,wide,homes,v] at hit
     subst e
-    have val := load h v got
-    by_cases low : narrow (mask q vs) i = true
-    · rw [if_pos low]
-      unfold WordVal Eval
-      rw [Expr.eval,val]
-      simp [Vive.C.Scalar.converted,word_cast]
-    simpa [ScalarC.Low.ty,low] using val
+    obtain ⟨kind,val⟩ := load h v got
+    split
+    · exact eval_cast_eq val (word_range _)
+    rename_i no
+    simp only [not_or] at no
+    simpa [kind no.2.2,ScalarC.Low.ty,no.1] using val
 
 theorem compute (h : Cells q vs addr store s) (expr : ExprMatches (mask q vs) vs dst f e)
     (got : Words.value (project (mask q vs) s) f = .ok n) :

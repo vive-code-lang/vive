@@ -15,7 +15,8 @@ selected source, for the same positional arguments.
 namespace ViveProofs.Exports.Floating.Hosted
 
 open Vive.Core Reference
-open Renderer.Floating.Hosted (Environment SourceRun visible visible_at columns comparison)
+open Renderer.Floating.Hosted (Environment SourceRun visible visible_at comparison)
+open Renderer.Floating.Flow (columns)
 open Vive.Compiler.RenderedFloating.Hosted (Comparison PublicComparison)
 
 variable {p q : Checked} {proc : CheckedProc} {env : Environment p σ}
