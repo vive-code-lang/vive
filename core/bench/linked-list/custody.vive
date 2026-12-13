@@ -1,181 +1,106 @@
-import std.linked_list (LinkedList, ListCursor, ListVisit, list_append, list_cursor, list_cursor_close, list_cursor_current, list_cursor_insert, list_cursor_open, list_cursor_remove, list_cursor_step, list_init, list_len, list_pop_back, list_pop_front, list_push_back, list_release_empty, list_split_off, list_visit_close)
+import std.linked_list (LinkedList, ListCursor, list_append, list_cursor, list_cursor_close, list_cursor_current, list_cursor_insert, list_cursor_open, list_cursor_remove, list_cursor_step, list_init, list_len, list_pop_back, list_pop_front, list_push_back, list_release_empty, list_split_off, list_visit_close)
 
 pub resource ListPending data:owner
+type List = LinkedList<ListPending>
+type Cursor = ListCursor<ListPending>
+places: word
+arithmetic wrapping
 
-proc make_item in id:word item?:ListPending ok id item err id
-  locals data:owner check:word
-  xor check id 90
-  owner.from data id check else refused
-  pack item data
-  return ok
-refused:
-  return err
-end
+fn make_item id -> item:ListPending
+  return ListPending(owner.from(id, id ^ 90)?)
 
-proc pending_id in item:ListPending id?:word ok item id err item
-  locals view:ref<ListPending> data:ref<owner>
-  ref.local view item
-  ref.field data view data
-  ref.load id data 0 else invalid
-  drop data
-  drop view
-  return ok
-invalid:
-  drop data
-  drop view
-  return err
-end
+fn pending_id item:&ListPending -> id
+  using data := &item.data
+  return data[0]
 
-proc settle in item:ListPending h:word ok h err h
-  locals data:owner id:word check:word
+fn settle take item:ListPending edit h
   unpack item data
-  owner.load id data 0 else free
-  owner.load check data 1 else free
-  mul h h 33
-  add h h id
-  mul h h 33
-  add h h check
-free:
-  drop data
-  return ok
-end
+  using data
+  on fail return
+  h = (h * 33 + data[0]) * 33 + data[1]
 
-proc drain in list:LinkedList<ListPending> h:word ok h err h
-  locals item:ListPending
-again:
-  call list_pop_front<ListPending> list item else empty
-  call settle item h else again
-  jump again
-empty:
-  call list_release_empty<ListPending> list else again
-  return ok
-end
+fn drain take list:List edit h
+  while true
+    while try invoke list_pop_front(edit list, item)
+      settle(move item, edit h)
+    if try list_release_empty(move list) return
 
-proc inspect in cur:ListCursor<ListPending> id:word ok = err =
-  locals view:ref<ListCursor<ListPending>> held:ref<ListPending> words:ref<owner> read:word visit:ListVisit<ListPending> item:ListPending data:word
-  ref.local view cur
-  call list_cursor_current<ListPending> view held else ghost
-  ref.field words held data
-  ref.load read words 0 else bad_read
-  drop words
-  drop held
-  drop view
-  call list_cursor_open<ListPending> cur visit item else absent
-  call pending_id item data -> seen invalid
-seen:
-  eq data read else invalid
-  set id read
-close:
-  call list_visit_close<ListPending> visit item cur else close
-  return ok
-invalid:
-  call list_visit_close<ListPending> visit item cur -> absent invalid
-bad_read:
-  drop words
-  drop held
-ghost:
-  drop view
-absent:
-  return err
-end
+fn close take cur:Cursor -> list:List
+  while !try invoke list_cursor_close(move cur, list)
+    continue
 
-pub proc list_custody in mode:word result?:word ok mode result err mode
-  locals list:LinkedList<ListPending> suffix:LinkedList<ListPending> cur:ListCursor<ListPending> item:ListPending cap:word i:word id:word h:word direction:word before:word n:word at:word flag:word m:word
-  set cap 4
-  call list_init<ListPending> list cap else refused
-  set h 0
-  set i 0
-fill:
-  lt i 4 else incoming
-  call make_item i item else clear
-  call list_push_back<ListPending> list item else clear_item
-  add i i 1
-  jump fill
-incoming:
-  set i 77
-  call make_item i item else clear
-  set direction 0
-  call list_cursor<ListPending> list direction cur else clear_item
-  call list_cursor_step<ListPending> cur direction else clear_held
-  call list_cursor_step<ListPending> cur direction else clear_held
-  and before mode 1
-  select.eq before before 0 1 0
-  call list_cursor_insert<ListPending> cur item before -> inserted retained
-retained:
-  call pending_id item id else clear_held
-  eq id 77 else clear_held
-  set id 0
-  call inspect cur id else clear_held
-  eq id 2 else clear_held
-  set h 2
-  call list_cursor_insert<ListPending> cur item before else clear_held
-  jump remove
-inserted:
-  set h 1
-remove:
-  call list_cursor_remove<ListPending> cur item else clear_cur
-  call settle item h else clear_cur
-  set id 0
-  call inspect cur id else clear_cur
-  mul h h 33
-  add h h id
-close:
-  call list_cursor_close<ListPending> cur list else close
-  select.eq at mode 2 1 2
-  select.eq at mode 3 3 at
-  call list_split_off<ListPending> list at suffix -> split kept_whole
-kept_whole:
-  call list_len<ListPending> list n else clear
-  eq n 4 else clear
-  drop n
-  set flag 2
-  call list_split_off<ListPending> list at suffix else clear
-  jump join
-split:
-  set flag 1
-join:
-  mul h h 33
-  add h h flag
-  call list_append<ListPending> suffix list -> joined kept_both
-kept_both:
-  call list_len<ListPending> list n else clear_both
-  eq n at else clear_both
-  drop n
-  call list_len<ListPending> suffix n else clear_both
-  sub m 4 at
-  eq n m else clear_both
-  set flag 2
-  call list_append<ListPending> suffix list else clear_both
-  jump finish
-joined:
-  set flag 1
-finish:
-  mul h h 33
-  add h h flag
-  call list_release_empty<ListPending> list else clear_both
-  call list_release_empty<ListPending> suffix -> refused consume
-consume:
-  call list_pop_front<ListPending> suffix item else clear_suffix
-  call settle item h else clear_suffix
-  call list_pop_back<ListPending> suffix item else clear_suffix
-  call settle item h else clear_suffix
-  call drain suffix h else refused
-  set result h
-  return ok
-clear_held:
-  call settle item h else clear_cur
-clear_cur:
-  call list_cursor_close<ListPending> cur list else clear_cur
-  jump clear
-clear_item:
-  call settle item h else clear
-clear:
-  call drain list h else refused
-  return err
-clear_both:
-  call drain list h else clear_suffix
-clear_suffix:
-  call drain suffix h else refused
-refused:
-  return err
-end
+# Compare the borrowed resident with the owned visit, restoring it in both cases.
+fn inspect edit cur:Cursor -> id
+  let seen
+  using held := list_cursor_current(&cur)?
+    seen = pending_id(held)?
+  visit item := list_cursor_open(move cur)?
+  same := 0
+  if try invoke pending_id(&item, actual)
+    same = word(actual == seen)
+  while !try invoke list_visit_close(move visit, move item, cur)
+    continue
+  guard same != 0
+  return seen
+
+fn insert edit cur:Cursor take item:ListPending, before edit h
+  on fail settle(move item, edit h)
+  repeat 2
+    list_cursor_step(edit cur, 0)?
+  if try list_cursor_insert(edit cur, move item, before)
+    h = 1
+    return
+  guard pending_id(&item)? == 77 && inspect(edit cur)? == 2
+  h = 2
+  list_cursor_insert(edit cur, move item, before)?
+
+fn at_cursor edit list:List, mode edit h
+  item := make_item(77)?
+  let cur:Cursor
+  scope
+    on fail settle(move item, edit h)
+    cur = list_cursor(move list, 0)?
+  on fail
+    list = close(move cur)
+  insert(edit cur, move item, 1 - (mode & 1), edit h)?
+  settle(list_cursor_remove(edit cur)?, edit h)
+  h = h * 33 + inspect(edit cur)?
+  list = close(move cur)
+
+pub fn list_custody mode -> result
+  list := list_init<ListPending>(4)?
+  h := 0
+  at := if mode == 2 then 1 else if mode == 3 then 3 else 2
+  let suffix:List
+  scope
+    on fail drain(move list, edit h)
+    for i in ..4
+      item := make_item(i)?
+      on fail settle(move item, edit h)
+      list_push_back(edit list, move item)?
+    at_cursor(edit list, mode, edit h)?
+    if try invoke list_split_off(edit list, at, suffix)
+      h = h * 33 + 1
+    else
+      guard list_len(&list) == 4
+      suffix = list_split_off(edit list, at)?
+      h = h * 33 + 2
+
+  scope
+    on fail
+      drain(move list, edit h)
+      drain(move suffix, edit h)
+    if try list_append(edit suffix, edit list)
+      h = h * 33 + 1
+    else
+      guard list_len(&list) == at && list_len(&suffix) == 4 - at
+      list_append(edit suffix, edit list)?
+      h = h * 33 + 2
+    list_release_empty(move list)?
+
+  if try list_release_empty(move suffix) fail
+  on fail drain(move suffix, edit h)
+  settle(list_pop_front(edit suffix)?, edit h)
+  settle(list_pop_back(edit suffix)?, edit h)
+  drain(move suffix, edit h)
+  return h

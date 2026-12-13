@@ -1,231 +1,122 @@
-import std.linked_list (LinkedList, ListCursor, ListVisit, list_append, list_back, list_contains, list_cursor, list_cursor_close, list_cursor_current, list_cursor_insert, list_cursor_open, list_cursor_remove, list_cursor_step, list_front, list_init, list_len, list_pop_back, list_pop_front, list_push_back, list_push_front, list_release_empty, list_reserve, list_split_off, list_visit_close)
+import std.linked_list (LinkedList, ListCursor, list_append, list_back, list_contains, list_cursor, list_cursor_close, list_cursor_current, list_cursor_insert, list_cursor_open, list_cursor_remove, list_cursor_step, list_front, list_init, list_len, list_pop_back, list_pop_front, list_push_back, list_push_front, list_release_empty, list_reserve, list_split_off, list_visit_close)
 
-fn member(list:LinkedList<word>, query:word):word => list_contains(&list, &query)?
+type List = LinkedList<word>
+type Cursor = ListCursor<word>
+places: word
+arithmetic wrapping
 
-proc emit in out:mutbytes pos:word value:word ok = err =
-  bytes.write out pos u16le value else invalid
-  add pos pos 2
-  return ok
-invalid:
-  return err
-end
+fn emit edit out:mutbytes edit pos, value
+  out.u16le[@pos] = value
+  pos += 2
 
-# Return the current item without changing its position.
-proc current in cur:ListCursor<word> value:word ok = err =
-  locals view:ref<ListCursor<word>> item:ref<word>
-  ref.local view cur
-  call list_cursor_current<word> view item else ghost
+# Operations store one byte. 256 denotes a ghost cursor or no previous item.
+fn current view:&Cursor -> value
+  if !try invoke list_cursor_current(view, item) return 256
+  using item
   ref.word value item
-  drop item
-  drop view
-  return ok
-ghost:
-  drop view
-  set value 256
-  return ok
-end
 
-proc cursor_op in cur:ListCursor<word> op:word arg:word value:word status:word old:word ok = err =
-  locals visit:ListVisit<word> item:word mode:word
-  lt op 2 -> step next_kind
-next_kind:
-  lt op 4 -> insert test_remove
-test_remove:
-  eq op 4 -> remove edit
-step:
-  call list_cursor_step<word> cur op -> success miss
-insert:
-  sub mode op 2
-  set item value
-  call list_cursor_insert<word> cur item mode -> success refused
-refused:
-  set old item
-  jump miss
-remove:
-  call list_cursor_remove<word> cur item else miss
-  set old item
-  jump success
-edit:
-  call list_cursor_open<word> cur visit item else miss
-  set old item
-  xor item item arg
-  call list_visit_close<word> visit item cur else invalid
-success:
-  set status 1
-  return ok
-miss:
-  set status 0
-  return ok
-invalid:
-  fault
-end
+fn cursor_op edit cur:Cursor, op arg value edit old
+  if op < 2
+    list_cursor_step(edit cur, op)?
+  else if op < 4
+    item := value
+    if !try list_cursor_insert(edit cur, move item, op - 2)
+      old = item
+      fail
+  else if op == 4
+    old = list_cursor_remove(edit cur)?
+  else
+    visit item := list_cursor_open(move cur)?
+    on fail fault()
+    old = item
+    cur = list_visit_close(move visit, item ^ arg)?
 
-proc structure_op in list:LinkedList<word> donor:LinkedList<word> op:word arg:word value:word status:word old:word ok = err =
-  locals suffix:LinkedList<word> item:word n:word
-  lt op 8 -> success push
-push:
-  eq op 8 -> push_front choose_back
-choose_back:
-  eq op 9 -> push_back choose_pop
-choose_pop:
-  eq op 10 -> pop_front choose_pop_back
-choose_pop_back:
-  eq op 11 -> pop_back choose_donor
-choose_donor:
-  eq op 12 -> donor_front choose_donor_back
-choose_donor_back:
-  eq op 13 -> donor_back choose_append
-choose_append:
-  eq op 14 -> append choose_split
-choose_split:
-  eq op 15 -> split choose_member
-choose_member:
-  eq op 16 -> member reserve
-push_front:
-  set item value
-  call list_push_front<word> list item -> success held
-push_back:
-  set item value
-  call list_push_back<word> list item -> success held
-pop_front:
-  call list_pop_front<word> list item -> popped miss
-pop_back:
-  call list_pop_back<word> list item -> popped miss
-popped:
-  set old item
-  jump success
-donor_front:
-  set item value
-  call list_push_front<word> donor item -> success held
-donor_back:
-  set item value
-  call list_push_back<word> donor item -> success held
-append:
-  call list_append<word> list donor -> success miss
-split:
-  call list_split_off<word> list arg suffix else miss
-  call list_append<word> donor suffix else invalid_suffix
-  call list_release_empty<word> suffix -> success invalid_suffix
-member:
-  call member list value n else miss
-  set old n
-  jump success
-reserve:
-  call list_reserve<word> list arg -> success miss
-held:
-  set old item
-miss:
-  set status 0
-  return ok
-success:
-  set status 1
-  return ok
-invalid_suffix:
-  fault
-end
+fn push edit list:List, back value edit old
+  item := value
+  if back == 0
+    if try list_push_front(edit list, move item) return
+  else
+    if try list_push_back(edit list, move item) return
+  old = item
+  fail
 
-proc snapshot in list:LinkedList<word> out:mutbytes pos:word reverse:word ok = err =
-  locals cur:ListCursor<word> visit:ListVisit<word> view:ref<LinkedList<word>> first:ref<word> last:ref<word> n:word item:word a:word b:word
-  ref.local view list
-  call list_len<word> view n else bad_view
-  call list_front<word> view first else empty
-  call list_back<word> view last else bad_first
-  ref.word a first
-  ref.word b last
-  drop last
-  drop first
-  jump header
-empty:
-  call list_back<word> view last -> bad_last no_ends
-no_ends:
-  set a 256
-  set b 256
-header:
-  drop view
-  call emit out pos n else refused
-  call emit out pos a else refused
-  call emit out pos b else refused
-  call list_cursor<word> list reverse cur else refused
-next:
-  call list_cursor_open<word> cur visit item else close
-  call emit out pos item else invalid_visit
-  call list_visit_close<word> visit item cur else invalid_visit
-  call list_cursor_step<word> cur reverse -> next close
-close:
-  call list_cursor_close<word> cur list else invalid_cursor
-  return ok
-bad_last:
-  drop last
-  jump bad_view
-bad_first:
-  drop first
-bad_view:
-  drop view
-  return err
-invalid_visit:
-  fault
-invalid_cursor:
-  fault
-refused:
-  return err
-end
+fn structure_op edit list donor:List, op arg value edit old
+  if op < 8 return
+  if op < 10
+    push(edit list, op & 1, value, edit old)?
+  else if op == 10
+    old = list_pop_front(edit list)?
+  else if op == 11
+    old = list_pop_back(edit list)?
+  else if op < 14
+    push(edit donor, op & 1, value, edit old)?
+  else if op == 14
+    list_append(edit list, edit donor)?
+  else if op == 15
+    suffix := list_split_off(edit list, arg)?
+    on fail fault()
+    list_append(edit donor, edit suffix)?
+    list_release_empty(move suffix)?
+  else if op == 16
+    old = list_contains(&list, &value)?
+  else
+    list_reserve(edit list, arg)?
 
-pub proc list_trace in ops:bytes out:mutbytes result?:word ok = result err =
-  locals list:LinkedList<word> donor:LinkedList<word> cur:ListCursor<word> cap:word i:word size:word pos:word op:word arg:word value:word old:word status:word now:word direction:word
-  set cap 0
-  call list_init<word> list cap else refused
-  call list_init<word> donor cap else clear_list
-  set direction 0
-  call list_cursor<word> list direction cur else clear
-  bytes.len size ops
-  set i 0
-  set pos 0
-again:
-  lt i size else finish
-  bytes.load op ops i else bad
-  add i i 1
-  bytes.load arg ops i else bad
-  add i i 1
-  bytes.load value ops i else bad
-  add i i 1
-  set old 256
-  set status 0
-  lt op 6 -> cursor structural
-cursor:
-  call cursor_op cur op arg value status old else bad
-  jump report
-structural:
-  call list_cursor_close<word> cur list else bad
-  call structure_op list donor op arg value status old else clear
-  select.eq direction op 7 1 0
-  call list_cursor<word> list direction cur else clear
-report:
-  set now 0
-  call current cur now else bad
-  call emit out pos status else bad
-  call emit out pos old else bad
-  call emit out pos now else bad
-  jump again
-finish:
-  call list_cursor_close<word> cur list else bad
-  set direction 0
-  call snapshot list out pos direction else clear
-  call snapshot donor out pos direction else clear
-  set direction 1
-  call snapshot list out pos direction else clear
-  call snapshot donor out pos direction else clear
-  set result pos
-  drop donor
-  drop list
-  return ok
-bad:
-  drop cur
-  drop donor
-  return err
-clear:
-  drop donor
-clear_list:
-  drop list
-refused:
-  return err
-end
+fn snapshot edit list:List edit out:mutbytes edit pos, reverse
+  first := 256
+  last := 256
+  using view := &list
+    if try invoke list_front(view, front)
+      using front
+      using back := list_back(view)?
+      ref.word first front
+      ref.word last back
+    else if try invoke list_back(view, back)
+      drop back
+      fail
+    emit(edit out, edit pos, list_len(view))?
+  emit(edit out, edit pos, first)?
+  emit(edit out, edit pos, last)?
+  cur := list_cursor(move list, reverse)?
+  while try invoke list_cursor_open(move cur, visit, item)
+    on fail fault()
+    emit(edit out, edit pos, item)?
+    cur = list_visit_close(move visit, move item)?
+    if !try list_cursor_step(edit cur, reverse) break
+  if !try invoke list_cursor_close(move cur, list) then fault()
+
+# Every command emits its status, the removed or refused value, and the
+# current item. Structural edits reopen the cursor on the requested end.
+pub fn list_trace ops:bytes edit out:mutbytes -> result
+  list := list_init<word>(0)?
+  let donor:List
+  let cur:Cursor
+  using on fail list
+    donor = list_init<word>(0)?
+    using on fail donor
+    cur = list_cursor(move list, 0)?
+  pos := 0
+  using on fail donor
+    using on fail cur
+    i := 0
+    while i < ops.len
+      op arg value := word(ops[i]), word(ops[i+1]), word(ops[i+2])
+      i += 3
+      old := 256
+      status := 0
+      if op < 6
+        if try cursor_op(edit cur, op, arg, value, edit old) then status = 1
+      else
+        list = list_cursor_close(move cur)
+        if try structure_op(edit list, edit donor, op, arg, value, edit old) then status = 1
+        cur = list_cursor(move list, word(op == 7))
+      emit(edit out, edit pos, status)?
+      emit(edit out, edit pos, old)?
+      emit(edit out, edit pos, current(&cur))?
+    list = list_cursor_close(move cur)
+  using list
+  using donor
+  for reverse in ..2
+    snapshot(edit list, edit out, edit pos, reverse)?
+    snapshot(edit donor, edit out, edit pos, reverse)?
+  return pos
