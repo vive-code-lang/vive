@@ -39,8 +39,8 @@ private def checkAssemblyChoice (pair : CoreSyntax.Composition.Reference sg cg) 
   discard <| IO.ofExcept (pair.prepare "clear" arm)
   let leaf ← IO.ofExcept (Vive.Source.parse arm (some "clear"))
   unless (body leaf).contains ["clobber","v1"] do throw (IO.userError "missing vector clobber")
-  let choose := "family Select enabled\n  static if enabled\n    static for x in [7]\n" ++
-    "      asm fn value -> n:word\n        target x86_64\n        |> movq ${x}, %[n]\n      end\n" ++
+  let choose := "family Select enabled\n  static if enabled\n    static for x in [0 7]\n" ++
+    "      static if x != 0\n        asm fn value -> n:word\n          target x86_64\n          |> movq ${x}, %[n]\n        end\n" ++
     "  static else\n    asm fn value -> n:word\n      target x86_64\n      | movq $9, %[n]\n    end\n"
   let direct := "family Select enabled\n  asm fn value -> n:word\n    static if enabled\n" ++
     "      static for x isa count in [7 sse2 2]\n        target x86_64 cpu.{isa}\n" ++

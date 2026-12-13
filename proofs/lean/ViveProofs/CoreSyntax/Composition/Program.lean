@@ -14,8 +14,11 @@ def Trivia (path text : String) :=
 
 instance : Decidable (Trivia path text) := found _ _ (fun _ => inferInstance)
 
+private abbrev Intervals (path : String) (decl : Part → Prop) (parts : List Part) :=
+  ∀ p ∈ parts, decl p ∨ Trivia path p.text
+
 def Contains (path : String) (decl : Part → Prop) (parts : List Part) :=
-  (∀ p ∈ parts, decl p ∨ Trivia path p.text) ∧ ∃ p ∈ parts, decl p
+  Intervals path decl parts ∧ ∃ p ∈ parts, decl p
 
 instance [DecidablePred decl] : Decidable (Contains path decl ps) := by unfold Contains; infer_instance
 
@@ -29,13 +32,13 @@ def memberOf (c : Closed sg) (path : String) (valid : ∀ hd xs, Decidable (core
   inferInstanceAs (Decidable (_ ∨ _))
 
 /-- Each level consumes a closing row and derives every enclosed
-    declaration. Ordinary blocks remain available at every level. -/
+    declaration. A static row can select no declarations. -/
 private def Grouped (sg cg : Rules) (ctx : Context) (path : String) : Nat → String → List String → Prop
   | 0, hd, rest => Block sg cg ctx path hd rest
   | n+1, hd, rest => Block sg cg ctx path hd rest ∨
       (ctx.stage = .prepared ∧ rest.getLast? = some Vive.Source.Bodies.namespaceEnd ∧
         Sentence sg "namespace-header" path hd .mixed ∧
-        Contains path (MemberOf sg path (Grouped sg cg ctx path n)) (partition rest.dropLast))
+        Intervals path (MemberOf sg path (Grouped sg cg ctx path n)) (partition rest.dropLast))
 
 private def grouped (c : Closed sg) (r : Reference md) (ctx : Context) (path : String) :
     (n : Nat) → (hd : String) → (rest : List String) → Decidable (Grouped sg r.rules ctx path n hd rest)
