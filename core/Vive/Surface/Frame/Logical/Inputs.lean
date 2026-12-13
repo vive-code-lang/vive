@@ -53,8 +53,9 @@ inductive Group where
   | results (line : Nat)
   deriving Inhabited
 
+-- A static expression can end at the slice boundary before an EOF is appended.
 def Group.closed (g : Group) (ts : Array Token) (i : Nat) :=
-  ts[i]?.any fun t => t.text == "," ||
+  ts[i]?.all fun t => t.text == "," ||
     match g with
     | .arguments => t.text == ")" && !ts[i+1]?.any (·.text == ":=")
     | .results line => t.line != line || [";","<dedent>","\n","<eof>","else"].contains t.text ||
@@ -121,7 +122,7 @@ structure Scope where
 def beginning (group : Group) (ts : Array Token) (i : Nat) : Scope :=
   let head := if group matches .arguments then Prefix.start else .value
   let scope := {head, group? := some group : Scope}
-  if i+1 >= ts.size || group.closed ts (i+1) then scope else
+  if group.closed ts (i+1) then scope else
   if transferWord ts[i]!.text && !group.named ts i then scope else
   match cells group {path := "", tokens := ts, pos := i} with
   | .ok xs stop =>

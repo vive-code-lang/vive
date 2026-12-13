@@ -100,6 +100,8 @@ pub fn caller(x:u64, key:word, ch:i16) -> listed bounded quoted:word
         self.check_framed()
         self.source.write_text("fn max(a b c:word):word => a + b + c\n" + source)
         self.assert_rejected([VIVE, "check", self.source], "constant integer expression")
+        self.source.write_text("pub fn caller():word\n  static top := max(2 255\n")
+        self.assert_rejected([VIVE, "check", self.source], "expected ), found <eof>")
 
     def test_static_integer_bindings_keep_their_width(self):
         source = """family Mask(arg)
