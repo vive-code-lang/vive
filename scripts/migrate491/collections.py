@@ -96,6 +96,55 @@ def _arguments(ts, i):
         yield ts[start:]
 
 
+def _ordered(src, sdk, origins):
+    """Recover a standard family's caller-supplied role from its checked worker."""
+    families = {"StableRadixRows": sdk / "radix_rows.vive", "OrderedBound": sdk / "ordered_bound.vive"}
+    workers = {s["name"]: s for s in src.signatures if s["scope"] == "local"
+               and Path(s["declaration"]["file"]) in families.values()}
+    if not workers:
+        return {}
+    # A static list can generate several worker names at one written operand.
+    sites = defaultdict(set)
+    for (file, line, _), (_, (owner, row, col)) in src.arguments.items():
+        if owner == src.path and file in src.origins:
+            provider, _, _, _, values = src.origins[file][line - 1]
+            name = values.get("name", values.get("operation"))
+            if name in workers and workers[name]["declaration"]["file"] == provider:
+                sites[row, col].add(name)
+    renamed = {}
+    ts = src.tokens
+    for i, t in enumerate(ts):
+        if t.text not in families or not i or ts[i - 1].line != t.line:
+            continue
+        if ts[i - 1].text != "instantiate" and [part.text for part in ts[i - 2:i]] != ["defaults", ".."]:
+            continue
+        args = list(_arguments(ts, i + 1))
+        head = args[0][0]
+        names = sites[head.line, head.column] or {"".join(part.text for part in args[0])}
+        slots = {n: workers[n]["parameters"][0] for n in names if n in workers
+                 and Path(workers[n]["declaration"]["file"]) == families[t.text]}
+        if not slots:
+            continue
+        types = {slot["type"] for slot in slots.values()}
+        if len(types) != 1:
+            src.review(t.start, f"pass the data type to {t.text} for each generated worker")
+            continue
+        ty, = types
+        origins.update(dict.fromkeys(slots, families[t.text].name))
+        if t.text == "StableRadixRows":
+            if not ty.startswith("mutview<"):
+                src.review(t.start, f"specify the row type of {ty}")
+                continue
+            src.replace(args[1][0].start, args[1][-1].end, ty[len("mutview<"):-1])
+            renamed.update((n, slot["name"]) for n, slot in slots.items() if slot["name"] != "rows")
+        elif ty not in ("slice<T>", "T[]"):
+            if ty.startswith("ref<"):
+                ty = "&" + ty[4:-1]
+            end = args[3][-1].end
+            src.replace(end, end, (", " if ts[i + 1].text == "(" else " ") + ty)
+    return renamed
+
+
 def _init(src, t, args):
     if len(args) == 1:
         return  # The logical input is still the reserve.
@@ -128,6 +177,8 @@ def _replace_set(src, name, t, i):
 def _shared(src, module, name, inputs, i):
     # A former edit of an owner may now borrow that owner. An edit of
     # an existing reference already supplied the required loan.
+    if module == "ordered_bound.vive":
+        return ""  # The generated worker reads both data and key.
     selected = _NAMES.get(module, {}).get(name, name)
     signatures = src.standard(Path("core/std") / module)["signatures"]
     after = next((s["parameters"] for s in signatures if s["name"] == selected and s["kind"] == "logical"), ())
@@ -199,6 +250,7 @@ def rewrite(src, bindings):
     sdk = src.draft / "core/std"
     origins = {n: p.name for n, path in src.bindings["origins"]
                if (p := Path(path)).parent == sdk}
+    sorters = _ordered(src, sdk, origins)
     if not origins:
         return
     # A mixed package reports linked symbols instead of file imports.
@@ -240,6 +292,17 @@ def rewrite(src, bindings):
         else:
             module = origins.get(name)
         if (module, name) not in calls.get(t.line, ()):
+            continue
+        if name in sorters:
+            args = list(_arguments(ts, i + 1))
+            named = next((a[0] for a in args if len(a) > 1 and a[1].text == ":"), None)
+            if named:
+                src.replace(named.start, named.end, "rows")
+            elif args and args[0][0].text == "..":
+                arg = args[0]
+                source = "".join(token.text for token in arg[1:])
+                place = (source + "." if source else "") + sorters[name]
+                src.replace(arg[0].start, arg[-1].end, "edit " + place)
             continue
         start = i - 2 if qualified else i
         site = ts[start].start

@@ -35,6 +35,7 @@ OUTCOMES = {
     "maps": 258,
     "numbers": 260,
     "numeric_tables": 403,
+    "ordered": 1791,
     "packed": 3082,
     "patterns": 18,
     "policies": 256,
