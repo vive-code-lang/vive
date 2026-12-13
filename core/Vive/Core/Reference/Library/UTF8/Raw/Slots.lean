@@ -1,20 +1,44 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.UTF8.Prefix.Reader
+import Vive.Core.Reference.Library.UTF8.ASCII.Model
 import Vive.Core.Reference.Library.Adapter.Flow.Reader
 
 /-! The outer loop carries an index at a scalar boundary. Its
-    selected frame also contains the original borrowed view,
-    its length and a private room register. -/
+    first word decides whether to scan an ASCII prefix. After
+    this optional scan the packet loop starts on a scalar boundary. -/
 namespace Vive.Core.Reference.Library.UTF8.Raw
 
 open Adapter
-inductive Phase where | enter | stop | visit (ok : Bool)
+def masked (r : Request) := ASCII.wordAt r 0 &&& Bytes.Lanes.high
+def rounded (r : Request) := (ASCII.stop r).toUInt64 &&& 0xfffffffffffffff8
+
+inductive Start where | short | mixed | scan (all : Bool)
   deriving DecidableEq
-def phases : List Phase := [.enter,.stop,.visit true,.visit false]
+def classify (r : Request) : Start :=
+  if 64≤r.len then
+    if masked r = 0 then .scan (ASCII.stop r == r.len) else .mixed
+  else .short
+def ready (r : Request) (a : Start) : Prop :=
+  decide (64≤r.len) = decide (a≠.short) ∧
+    match a with
+    | .short => True
+    | .mixed => masked r ≠ 0
+    | .scan b => masked r = 0 ∧ (ASCII.stop r == r.len) = b
+theorem classified (r : Request) : ready r (classify r) := by
+  unfold classify
+  split <;> rename_i h
+  · split <;> simp_all [ready]
+  · simp [ready,h]
+
+inductive Phase where | enter (a : Start) | stop | visit (ok : Bool)
+  deriving DecidableEq
+def phases : List Phase :=
+  [.enter .short,.enter .mixed,.enter (.scan true),.enter (.scan false),.stop,.visit true,.visit false]
 theorem covers (k : Phase) : k ∈ phases := by
   cases k <;> simp [phases]
+  rename_i a; cases a <;> simp
 def condition (x : Cursor) : Phase → Prop
-  | .enter => x.i=0
+  | .enter a => x.i=0 ∧ ready x.r a
   | .stop => x.room=0
   | .visit b => 0<x.room ∧ validated x.consume = b
 
@@ -25,14 +49,14 @@ structure Input (k : Phase) where
 
 def node (x : Cursor) (s : Slots) : Sigma Input :=
   if h : x.room=0 then ⟨.stop,x,s,h⟩ else ⟨.visit (validated x.consume),x,s,Nat.pos_of_ne_zero h,rfl⟩
-def entered (r : Request) : Sigma Input := ⟨.enter,Cursor.start r,#[],rfl⟩
+def entered (r : Request) : Sigma Input := ⟨.enter (classify r),Cursor.start r,#[],rfl,classified r⟩
 def Input.live (x : Input (.visit b)) : Live := ⟨x.cur,x.known.1⟩
 theorem Input.ok (x : Input (.visit true)) : x.cur.consume.error=none := Option.isNone_iff_eq_none.mp x.known.2
 theorem Input.bad (x : Input (.visit false)) : x.cur.consume.error≠none := by
   have h : validated x.cur.consume=false := x.known.2
   intro e; simp [validated,e] at h
 
-inductive Mark where | pos | len | room | bits | used | err | next
+inductive Mark where | pos | len | room | bits | used | err | next | first | mask | count | aligned
   deriving DecidableEq
 abbrev Slot := Symbol Mark Unit
 abbrev Frame := Template Mark Unit
@@ -46,18 +70,24 @@ def env (x : Input k) : Env Mark Unit :=
       | .pos => v.i.toUInt64 | .len => v.r.len.toUInt64 | .room => v.room.toUInt64
       | .bits => v.packet | .used => v.consume.used.toUInt64 | .err => (v.consume.error.getD 0).toUInt64
       | .next => (v.i+v.consume.used).toUInt64
+      | .first => ASCII.wordAt v.r 0 | .mask => masked v.r
+      | .count => (ASCII.stop v.r).toUInt64 | .aligned => rounded v.r
+    units := match k with | .enter _ => v.r.len | _ => 0
     object _ := .byteView v.r.view
     policy := v.r.policy
     memory _ := v.r.mem
     saved := x.saved }
 
 def slots : Frame := #[source,.vacant,.vacant]
-def mid (i : Slot) : Flow.Site Frame Nat := ⟨2,#[source,i,.vacant,.vacant,.vacant,reg .len,.saved 6],0⟩
+def mid (i : Slot) : Flow.Site Frame Nat :=
+  ⟨15,#[source,i,.vacant,.vacant,.vacant,.saved 5,reg .len,.saved 7,.saved 8,.saved 9],0⟩
 def site : Phase → Flow.Site Frame Nat
-  | .enter => ⟨0,slots.enter 4,0⟩
+  | .enter _ => ⟨0,slots.enter 7,0⟩
   | _ => mid (reg .pos)
 def dst : Phase → Flow.Target Frame Nat
-  | .enter => .more (mid (.word (.lit 0)))
+  | .enter (.scan true) => .done ⟨true,#[source,reg .len,.vacant],0⟩
+  | .enter (.scan false) => .more (mid (reg .aligned))
+  | .enter _ => .more (mid (.word (.lit 0)))
   | .stop => .done ⟨true,#[source,reg .pos,.vacant],0⟩
   | .visit true => .more (mid (reg .next))
   | .visit false => .done ⟨false,#[source,reg .next,reg .err],0⟩
@@ -68,6 +98,6 @@ def scheme : Flow.Scheme Input Mark Unit where
   site := site
   result _ x := out x.cur
   target := dst
-  potential k x := x.cur.room+(if k=.enter then 2 else 1)
+  potential k x := x.cur.room+(match k with | .enter _ => x.cur.r.len+2 | _ => 1)
 
 end Vive.Core.Reference.Library.UTF8.Raw
