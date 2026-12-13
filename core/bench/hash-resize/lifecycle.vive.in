@@ -1,14 +1,12 @@
-arithmetic wrapping
-
 pub fn @KIND@(n mode:word) -> h:word
   reserve := n
   if mode == 1 then reserve = 0
   if mode == 3 || mode == 4 then reserve = n * 4
   holes := word(mode >= 2 && mode <= 4)
-  using table:@TABLE@ := collection.init(reserve)?
+  using table:Table := collection.init(reserve)?
   if mode == 1 then collection.reserve(edit table, n)?
-  invoke @FILL@ table n ?
-  invoke @CUT@ table n holes ?
+  fill(edit table, n)?
+  cut(edit table, n, holes)?
   before := collection.capacity(&table)
   live := collection.len(&table)
   expected := live

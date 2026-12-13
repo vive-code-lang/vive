@@ -7,7 +7,7 @@ import json
 import subprocess as sp
 import tempfile
 
-from client import BIN,CORE,HERE,prepare_owners
+from client import BIN,CORE,HERE,prepare
 from hash_backing import BACKING
 from check import rows
 
@@ -122,7 +122,7 @@ def check(tmp, sanitize):
             if reserve == 0 and holes == 1 and count in (4, 8) and refill in (4, 8):
                 attempts = model(kind, case, -1)[0][2]
                 trials.extend((case, deny) for deny in range(attempts + 1))
-        check_traces(tmp, kind, prepare_owners(tmp, kind), "owner_trace", trials, model,
+        check_traces(tmp, kind, prepare(tmp, kind, owned=True), "owner_trace", trials, model,
                      lambda i, c, d: i % 37 == 0 or d >= 0 and c == (0, 8, 1, 8), sanitize)
 
         maximum = (1 << 64) - 1

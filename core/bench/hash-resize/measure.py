@@ -10,7 +10,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parent/"hash-storage"))
-from client import CORE, prepare, prepare_owners
+from client import prepare
 from hash_backing import BACKING
 sys.path.insert(0,str(HERE.parent/"owned-vector"))
 from paired_lifecycle import ARMS, LAYOUTS, SIZES, build, check, measure, write_ratios
@@ -27,14 +27,8 @@ def model(kind,n,mode):
 
 def source(tmp,kind):
     family,payload=kind.split("_")
-    owned=payload=="owner"
-    ty=("<word,"+payload+">") if family=="map" else "<"+payload+">"
-    src=(prepare_owners if owned else prepare)(tmp,family)
-    values=dict(KIND=kind,TABLE="collection."+family.title()+ty,
-                FILL="fill_owners" if owned else "put_range",CUT="cut_owners" if owned else "remove_range")
-    text=(HERE/"lifecycle.vive.in").read_text()
-    for k,v in values.items():text=text.replace("@"+k+"@",v)
-    (tmp/"workload.vive").write_text(src.read_text()+"\n"+text)
+    body=(HERE/"lifecycle.vive.in").read_text()
+    prepare(tmp,family,payload=="owner",body).rename(tmp/"workload.vive")
     shutil.copyfile(HERE/"clock.rs",tmp/"clock.rs")
 
 

@@ -1,0 +1,17 @@
+import std.@MODULE@ as collection
+type Table = @TABLE@
+
+arithmetic wrapping
+
+fn fill(edit table:Table, count:word)
+  for i in 0..count
+    @OFFER@
+
+fn cut(edit table:Table, count holes:word)
+  if holes == 0 return
+  step := if holes == 1 then 2 else 1
+  i := 0
+  while i < count
+    @TAKE@
+    i += step
+

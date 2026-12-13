@@ -1,4 +1,4 @@
-fn resize_before_drain(edit table:@TABLE@, mode:word) -> code:word
+fn resize_before_drain(edit table:Table, mode:word) -> code:word
   before := collection.capacity(&table)
   live := collection.len(&table)
   if mode == 0

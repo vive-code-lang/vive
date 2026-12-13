@@ -10,7 +10,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "hash-storage"))
-from client import BIN, CORE, prepare, prepare_owners
+from client import BIN, CORE, prepare
 from hash_backing import BACKING
 
 MAX = (1 << 64) - 1
@@ -21,17 +21,8 @@ WORDS = """i := 0
 
 
 def source(tmp, kind, owned):
-    src = (prepare_owners if owned else prepare)(tmp, kind)
-    value = "owner" if owned else "word"
-    ty = f"<word,{value}>" if kind == "map" else f"<{value}>"
-    text = (HERE / "trace.vive.in").read_text().replace("@OBSERVE@", "" if owned else WORDS)
-    names = dict(TABLE="collection."+kind.title()+ty,
-                 FILL="fill_owners" if owned else "put_range", CUT="cut_owners" if owned else "remove_range")
-    for key, word in names.items():
-        text = text.replace("@"+key+"@",word)
-    with src.open("a") as f:
-        f.write("\n"+text)
-    return src
+    body = (HERE / "trace.vive.in").read_text().replace("@OBSERVE@", "" if owned else WORDS)
+    return prepare(tmp, kind, owned, body)
 
 
 def model(kind, case, owned, deny):

@@ -9,6 +9,11 @@ can retry. The address checks in `owners.py` cover direct map insertion, a vacan
 map entry, set insertion and replacement. The packed lookup checks also exercise
 misses and removals against a table with no directory.
 
+The [client builder](client.py) joins the [fill and removal workers](table.vive.in)
+to the selected [word](words.vive.in) or [owner](owners.vive.in) history.
+The [resize](../hash-resize/README.md) and [drain](../hash-drain/README.md)
+clients reuse those workers with their own observations and entry points.
+
 ## Earlier clear qualification
 
 A client cannot call clear with a live shared loan or an element type that requires explicit settlement. GCC 13 and Clang 18 independently passed these checks and the cases below. The native allocator recorded each original payload's allocation attempt, byte size and first word, and checked the paired second word at release. The five Lean facts establish capacity arithmetic, the set's insertion alternatives under its live/free partition, metadata bounds, first-occupied search and the custody of a taken value. The concrete clear loops still rely on the table representation and its disposer. [Functional corpus](check.py) · [Original-owner traces](owners.py) · [Reference facts](Storage.lean)
