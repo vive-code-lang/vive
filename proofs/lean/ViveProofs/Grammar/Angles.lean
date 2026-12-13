@@ -66,19 +66,25 @@ theorem Expansion.originals (e : Expansion raw marks) :
     marks.filterMap Mark.original = raw := by
   induction e <;> simp_all [Mark.original]
 
-/-- Reconstruct tokens from the original stream. Only the shape of the
-    expansion is taken from the proposer's marks. -/
-private def replay (xs : List Token) (proposal : List Mark) :
-    Option { ys : List Mark // Expansion xs ys } :=
+/-- Prepending the marks already visited will give an expansion of the
+    entire authored token stream. This invariant is erased at runtime. -/
+private abbrev Prefix (raw xs : List Token) (rev : List Mark) :=
+  ∀ ys, Expansion xs ys → Expansion raw (rev.reverse ++ ys)
+
+/-- Reconstruct tokens using only the shape of the proposed marks. -/
+private def replay (raw xs : List Token) (proposal rev : List Mark) (pre : Prefix raw xs rev) :
+    Option { ys : List Mark // Expansion raw ys } :=
   match xs, proposal with
-  | [], [] => some ⟨[], .nil⟩
-  | t :: ts, .raw _ :: more => do
-    let ⟨tail, ok⟩ ← replay ts more
-    return ⟨.raw t :: tail, .keep ok⟩
+  | [], [] => some ⟨rev.reverse, by simpa using pre [] .nil⟩
+  | t :: ts, .raw _ :: more =>
+    replay raw ts more (.raw t :: rev) (by
+      intro ys ok
+      simpa [List.reverse_cons,List.append_assoc] using pre _ (.keep ok))
   | t :: ts, .first _ :: .second _ :: more =>
-    if spelling : t.text = ">>" then do
-      let ⟨tail, ok⟩ ← replay ts more
-      return ⟨.first t :: .second t :: tail, .split spelling ok⟩
+    if spelling : t.text = ">>" then
+      replay raw ts more (.second t :: .first t :: rev) (by
+        intro ys ok
+        simpa [List.reverse_cons,List.append_assoc] using pre _ (.split spelling ok))
     else none
   | _, _ => none
 
@@ -91,17 +97,18 @@ def Derives (g : Rules) (v : Vocabulary Token) (r : Rule) (raw : List Token) : P
 
 def validate (g : Rules) (v : Vocabulary Token) (r : Rule) (raw : List Token)
     (tree : Tree) (marks : List Mark) : Option (PLift (Derives g v r raw)) := do
-  let ⟨ys, expanded⟩ ← replay raw marks
+  let ⟨ys, expanded⟩ ← replay raw raw marks [] (fun _ h => h)
   if roles : check (rules g) (vocabulary v) r ys tree then
     if exactRule : check g v r (ys.map Mark.token) tree then
       return ⟨ys, expanded, check_sound roles, check_sound exactRule⟩
   none
 
-private theorem replay_self (e : Expansion xs marks) : replay xs marks = some ⟨marks,e⟩ := by
-  induction e with
-  | nil => rfl
-  | keep _ ih => simp [replay, ih]
-  | split h _ ih => simp [replay, h, ih]
+private theorem replay_self (e : Expansion xs marks) (pre : Prefix raw xs rev) :
+    replay raw xs marks rev pre = some ⟨rev.reverse ++ marks,pre _ e⟩ := by
+  induction e generalizing rev with
+  | nil => simp [replay]
+  | keep _ ih => simp [replay,ih,List.reverse_cons,List.append_assoc]
+  | split h _ ih => simp [replay,h,ih,List.reverse_cons,List.append_assoc]
 
 theorem validates (e : Expansion xs marks)
     (marked : check (rules g) (vocabulary v) r marks tree)
