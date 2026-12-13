@@ -1,5 +1,27 @@
 # Resources inside an iteration
 
+The [reader](reader.vive) opens a new handle on each iteration. It installs
+a refusal handler while the handle is live, then stops that handler before
+calling the consuming close. A later error cannot close the same handle
+again. `report` keeps both errors if reading and closing fail. `run` returns
+the read error in that case.
+
+```sh
+./dev build nativeC collectionCases surfaceCompiler
+python3 -m unittest surface.tests.component.test_iteration_local_owners surface.tests.component.test_iteration_local_outcomes
+```
+
+The tests replay the [reader cases](CASES.json) and
+[report cases](../iteration-local-outcomes/CASES.json) with counted, repeated,
+nested and unrolled bodies. Reference runs a finite model. Native code
+uses the [handle provider](provider.vive), [C actor](actor.c) and
+[observation entry points](observe.vive). The hosts check the handle
+identities and output canaries.
+
+## Earlier admission study
+
+The following notes describe the [draft sources](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/resources/iteration-local-owners).
+
 S-OWNER-013 admits a direct acquisition match in an outermost count or while
 body. Every ordinary back, break, continue and return edge settles its selected
 owner. Modeled traps use the existing selected-owner cleanup. This initial scope

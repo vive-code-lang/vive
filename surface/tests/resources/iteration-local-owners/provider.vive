@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub resource Reader handle:word
+extern c fn raw_open(index:word) -> handle data:word ! data = il_open
+extern c fn raw_read(handle:word) -> data:word ! data = il_read
+extern c fn raw_close(take handle:word) -> data:word ! data = il_close
+
+pub fn iteration_open(index:word) -> owner:Reader, data:word ! data
+  invoke raw_open index handle data ?
+  return Reader(handle),data
+
+pub fn iteration_read(edit owner:Reader) -> data:word ! data
+  invoke raw_read owner.handle data ?
+
+pub fn iteration_close(take owner:Reader) -> data:word ! data
+  unpack owner handle
+  invoke raw_close handle data ?

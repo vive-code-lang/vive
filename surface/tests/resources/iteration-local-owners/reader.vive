@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "provider.vive" as p (Reader)
+import std.result (Result)
+
+pub domain Count = 0..=3
+pub domain Mode = 0..=4
+domain Byte = 0..=63
+domain Zero = 0
+pub domain Total = 0..=255
+pub domain Code = 0..=63
+pub variant Report = Ok value:Total | Read code:Code | Cleanup code:Code | Both read close:Code | Open code:Code derive copy forget
+
+pub fn report(limit:Count, mode:Mode):Report
+  total:Total := 0
+  for i in 0..word(limit)
+    if try invoke p.iteration_open(i,h,opened)
+      on fail invoke p.iteration_close(h,unused) either
+      readOk := true
+      if try invoke p.iteration_read(h,data)
+        total += Total(Byte(data))
+        if mode == 3 && i == 1
+          checked := Zero(i)
+      else
+        readOk = false
+      on fail fail
+      if try invoke p.iteration_close(h,closed)
+        done := Zero(closed)
+        if !readOk return Read(Code(data))
+      else
+        code := Code(closed)
+        if readOk return Cleanup(code)
+        return Both(Code(data),code)
+      if mode == 4 && i == 1
+        checked := Zero(i)
+      if mode == 1 && i == 1 break
+      if mode == 2 && i == 1 return Ok(total)
+      if i == 0 continue
+    else
+      return Open(Code(opened))
+  return Ok(total)
+
+pub fn run(limit:Count, mode:Mode):Result<Total,Code>
+  match report(limit,mode)?
+    Ok(value) => return Ok(value)
+    Read(code) => return Err(code)
+    Cleanup(code) => return Err(code)
+    Both(read,close) => return Err(read)
+    Open(code) => return Err(code)

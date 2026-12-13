@@ -1,90 +1,33 @@
-"""Named scalar reports extend publication only, not loop ownership permission."""
-from contextlib import contextmanager
-import json
-from pathlib import Path
-import tempfile
+"""Typed loop reports distinguish read and close errors, including both at once."""
 import unittest
 
-from surface.tests.fixtures.core import CoreTestCase, provider_interface
-from surface.tests.fixtures.sources import load_fixture
-from surface.tests.native import Diagnostic, Provider, load
-
-ROOT = Path(__file__).resolve().parents[3]
-PACKET = ROOT/'surface/tests/resources/iteration-local-outcomes'
-OWNERS = ROOT/'surface/tests/resources/iteration-local-owners'
-LEGACY = ROOT/'surface/tests/resources/count-iteration'
-sources = load_fixture('iteration_outcome_sources', PACKET / 'sources.py')
-CASES = json.loads((PACKET/'CASES.json').read_text())
-NEGATIVES = json.loads((PACKET/'NEGATIVES.json').read_text())
+from surface.tests.fixtures.iteration_cleanup import OUTCOMES, SOURCE, replay, run
 
 
-class IterationLocalOutcomes(CoreTestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.provider_path = OWNERS/'provider-native.vive'
-        cls.projection = provider_interface(cls.provider_path)
-        cls.legacy_provider = LEGACY/'preserved/provider.vive'
-        cls.legacy_projection = provider_interface(cls.legacy_provider)
+class IterationLocalOutcomes(unittest.TestCase):
+    def test_ordinary_and_simultaneous_errors_publish_one_complete_report(self):
+        replay(self, OUTCOMES, 'observe_report', 'vive_iteration_report_run')
+        both = dict(open_error_at=4, read_error_at=1, close_error_at=1)
+        self.assertEqual(run(SOURCE, 'run', [3, 0], script=both),
+                         dict(status='ok', result=dict(tag='Err', payload=[6])))
 
-    @contextmanager
-    def checked(self, source, *, legacy=False):
-        with tempfile.TemporaryDirectory() as directory:
-            graph = Path(directory)
-            entry = graph/'source.vive'
-            entry.write_text(source)
-            provider = Provider.for_source(self.legacy_provider if legacy else self.provider_path,
-                self.legacy_projection if legacy else self.projection, output_directory=graph)
-            yield load(entry, provider, source=source), graph
-
-    def test_count_while_and_unrolled_keep_exact_scalar_report_api_and_core(self):
-        apis = []
-        for treatment in ('count', 'while', 'unrolled'):
-            with self.subTest(treatment=treatment), \
-                    self.checked(sources.source(treatment, repo=ROOT)) as (checked, graph):
-                api = checked.api('run')
-                apis.append(api)
-                self.assertEqual(api['functions']['run']['parameters'], [['limit','Count'],['mode','Mode']])
-                self.assertEqual(api['functions']['run']['result'], 'Report')
-                self.assertEqual(api['sums'], {'Report':CASES['source_report']['arms']})
-                self.assertEqual(api['domains'], {'Count':[0,3], 'Mode':[0,4], 'Total':[0,255], 'Code':[0,63]})
-                self.assertNotIn('resources', api)
-                self.assertNotIn('surface_only', api['functions']['run'])
-                self.assertNotIn('access', api['functions']['run'])
-                self.check_exports(checked, graph, treatment)
-        self.assertEqual(apis[0], apis[1])
-        self.assertEqual(apis[0], apis[2])
-        # Three-word transport, publication and native trace expectations belong
-        # to the independently frozen runtime packet, not emitted-code guesses.
-
-    def test_nested_results_preserve_loop_custody(self):
-        self.assertEqual(NEGATIVES['new_output_recipes'],
-                         ['record-payload','result-record','nested-outcome'])
-        for kind in NEGATIVES['new_output_recipes']:
-            with self.subTest(output=kind):
-                source = sources.excluded_output_source(kind, repo=ROOT)
-                correction = json.loads((PACKET/'EXCLUSION-CORRECTIONS.json').read_text())
-                self.assertEqual(correction['parent_packet'], '60c8cdd4414224be45f11816b62b74755ee983fc')
-                if kind in correction['cases']:
-                    before, after = correction['replace']
-                    self.assertEqual(source.count(before), 1)
-                    source = source.replace(before, after, 1)
-                with self.checked(source) as (checked, graph):
-                    self.check_exports(checked, graph, kind)
-
-    def test_exact_historical_report_source_has_separate_additive_admission(self):
-        adoption = NEGATIVES['additive_adoption']
-        self.assertEqual(adoption['historical_path'],
-                         'surface/tests/resources/count-iteration/rejections/cases.json')
-        rows = json.loads((ROOT/adoption['historical_path']).read_text())['cases']
-        row = next(row for row in rows if row['id']==adoption['id'])
-        self.assertEqual(row['intended_R1'], {'status':'rejected','code':'S_RESOURCE'})
-        initial = json.loads((OWNERS/'ADDITIONS.json').read_text())['historical_report_control']
-        self.assertEqual(initial['id'], row['id'])
-        source, = row['files'].values()
-        with self.checked(source, legacy=True) as (checked, graph):
-            self.assertEqual(checked.api('run')['functions']['run']['result'], 'Report')
-            self.assertEqual(checked.api('run')['sums']['Report'], CASES['source_report']['arms'])
-            self.check_exports(checked, graph, 'historical-exact-source')
+    def test_nested_results_keep_the_value_selected_after_settlement(self):
+        report = SOURCE.split('pub fn run')[0]
+        for decl, ty, constructor, result in [
+            ('pub record Meta value:Total', 'Meta', 'Meta', {'value': 6}),
+            ('pub variant Inner = Item value:Total', 'Inner', 'Item', {'tag': 'Item', 'payload': [6]}),
+        ]:
+            source = report.replace('pub variant Report = Ok value:Total',
+                                    f'{decl} derive copy forget\npub variant Report = Ok value:{ty}')
+            source = source.replace('return Ok(total)', f'return Ok({constructor}(total))')
+            with self.subTest(ty=ty):
+                self.assertEqual(run(source, 'report', [3, 0]),
+                                 dict(status='ok', result=dict(tag='Ok', payload=[result])))
+        source = SOURCE.replace('Result<Total,Code>', 'Result<Meta,Code>').replace(
+            'return Ok(value)', 'return Ok(Meta(value))')
+        source += '\npub record Meta value:Total derive copy forget\n'
+        self.assertEqual(run(source, 'run', [3, 0]),
+                         dict(status='ok', result=dict(tag='Ok', payload=[{'value': 6}])))
 
 
 if __name__ == '__main__':
