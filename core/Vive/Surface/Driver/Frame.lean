@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Checked
+import Vive.Core.Declarations.Names
 import Vive.Surface.Driver.FrameInput
 import Vive.Surface.Driver.SignatureJson
 import Vive.Surface.Driver.Module
@@ -49,13 +51,44 @@ private def Input.typeNames (i : Input) : Frame.TypeNames :=
 private def Input.typeLabel (i : Input) (symbol : String) : Option String :=
   i.typeNames.bindings[symbol]?
 
-private def frameApi (i : Input) : Array Source.Declaration → Json :=
+/-- Index the checked graph once for an entire export group. Opaque fields
+    contribute only the types a caller is allowed to inspect. -/
+private def frameDomains (i : Input) (types : Frame.TypeNames) (whole : Bool) :
+    Array Source.Declaration → List (String × Json) :=
+  let frames := Std.HashMap.ofList (i.checked.procs.map fun p => (p.decl.name, p.decl.args))
+  let edges := Std.HashMap.ofList <| i.checked.records.map fun r =>
+    (r.name, (Core.Declarations.nominal i.checked.records none r).references)
+  let scope := i.files.publicCalls.typeScope
+  let exported := if whole then (i.files.exports.getD i.root.file.get! {}).nominals else {}
+  let aliases := exported.labels
+  let roots := exported.values
+  let bodies := roots.filterMap fun key => (scope.alias? key).map Prod.snd
+  fun ds => Id.run do
+    let args := ds.toList.flatMap fun d =>
+      let key := i.symbol (Source.Targets.name d.procedure.get!.name)
+      (frames.getD key []).map (·.ty)
+    let reached := Source.Reachable.visit edges {} (roots ++ Core.Declarations.typeReferences (bodies ++ args))
+    let mut domains := []
+    for key in reached do
+      let some (_, ty) := scope.alias? key | continue
+      let info ← match ty with
+        | .integer (.interval _ lo hi) => pure (json [("bounds", .arr #[integerJson lo, integerJson hi])])
+        | .integer (.fixed _ rep) => pure (json [("storage", toJson rep.spelling)])
+        | _ => continue
+      for name in types.bindings.getD key key :: aliases key do
+        domains := (name,info) :: domains
+    return domains
+
+private def frameApi (i : Input) (whole : Bool) : Array Source.Declaration → Json :=
   let types := i.typeNames
+  let domains := frameDomains i types whole
   let describe := fun (d : Source.Declaration) =>
     let d := types.declaration d.publicLabels
     json [("name",d.procedure.get!.name),("frame",toJson d.frameWords)]
   fun ds =>
     let contract := json [("profile","frame"),("module",i.name),("functions",.arr (ds.map describe))]
+    let rows := domains ds
+    let contract := if rows.isEmpty then contract else contract.setObjVal! "domains" (json rows)
     contract.setObjVal! "fingerprint" (toJson (apiFingerprint contract))
 
 private def api (i : Input) (name : Option String) : Except String Json := do
@@ -63,7 +96,7 @@ private def api (i : Input) (name : Option String) : Except String Json := do
   let ds ← match name with
     | some n => pure #[← entryDecl view n]
     | none => pure (view.declarations.filter fun d => !d.isPrivate && d.procedure.isSome && d.emptyValue?.isNone)
-  return frameApi i ds
+  return frameApi i name.isNone ds
 
 private def entryInput (d : Source.Declaration) : Except String α → Except String α :=
   inputResult (d.header.file.getD "<source>") (Site.atPosition d.header.number d.header.column)
@@ -287,7 +320,7 @@ private def groupEntries (i : Input) (out : FilePath) (entries : Array String)
   let selected ← entries.mapM fun n => publicPosition authored n <| match index with
     | none => position? authored n
     | some index => index[n]?
-  let contract := frameApi i
+  let contract := frameApi i false
   let describe := fun (row : Json) (n : String) (pos : Nat) =>
     row.mergeObj (json [("entry",n),("api",contract #[authored.declarations[pos]!])])
   unless bundled || selected.any (· >= i.root.declarations.size) || i.physical.get.retainSource do

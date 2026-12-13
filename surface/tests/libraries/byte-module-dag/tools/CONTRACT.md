@@ -9,7 +9,7 @@ of a nominal byte must leave the original source intact.
 
 Changing an unused domain invalidates the full graph revision while
 leaving the selected declarations unchanged. Changing the selected byte
-domain also changes its bounds in the checked public interface.
+domain updates its public bounds and the caller’s API fingerprint.
 
 The six [frozen runtime cases](CASES.json) check the edited increment and
 fill, including refusal after a partial edit. The current runner changes

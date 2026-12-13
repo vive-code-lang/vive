@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Declarations.Interface
-import Vive.Core.IR.TypeTraversal
+import Vive.Core.Typing.Nominals.Terms
 import Vive.Source.Exports.Labels
 
 /-! Present checked identities in the scope selected by a file query.
@@ -48,11 +48,13 @@ private def Nominal.nameTypes (r : Nominal) (ty : Ty → Ty) : Nominal :=
     anchorView? := r.anchorView?.map ty
     pairedRoots? := r.pairedRoots?.map fun (a,b) => (ty a,ty b) }
 
-private def typeReferences (ts : List Ty) :=
-  ts.foldl (init := []) fun ns t => match t with
-    | .host (.record n) | .host (.slice (.record n)) => n :: ns
-    | .packedBytes _ (.packet n) => n.val :: ns
-    | _ => t.foldNamed (fun xs n _ => n :: xs) ns
+/-- Identities occurring anywhere in a signature, including nominal arguments. -/
+def typeReferences (ts : List Ty) : List String :=
+  ts.flatMap fun ty => (Typing.Nominals.terms ty).filterMap fun
+    | .named n _ | .host (.record n) | .host (.slice (.record n))
+    | .integer (.interval n _ _) | .integer (.fixed n _) => some n
+    | .packedBytes _ (.packet n) => some n.val
+    | _ => none
 
 private def requirementTypes (u : Requirements.Use) : List Ty :=
   match u.reported with
@@ -67,7 +69,7 @@ private def Procedure.references (p : Procedure) :=
     (p.methodBindings?.getD []).flatten ++ (p.methodFamilies?.getD []).flatten ++
     (p.methodReceiverBindings?.getD []).map (·.receiver) ++ p.defaultOverrides.flatten
 
-private def Nominal.references (r : Nominal) :=
+def Nominal.references (r : Nominal) :=
   typeReferences <| r.fields.map (·.ty) ++ r.alternatives.flatMap Prod.snd ++
     r.anchor.toList ++ r.anchorView?.toList ++ r.pairedRoots?.toList.flatMap (fun (a,b) => [a,b])
 

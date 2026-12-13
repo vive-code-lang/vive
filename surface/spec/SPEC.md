@@ -170,6 +170,14 @@ The public `api` of a physical module includes the frame of each public
 `proc` and `method`. A method's declared inputs and both exits contribute
 to the module fingerprint. Typed groups expand to individual slots.
 
+The `domains` object describes named integer domains in the public frames
+and reachable field types. Each interval has inclusive `bounds`. Each
+fixed-width domain names its `storage`. Bounds outside the JSON safe
+integer range are decimal strings. A module query also includes its
+exported domains. Selecting an entry limits the query and its fingerprint
+to that entry and the types visible through it. A query with no domains
+omits the object.
+
 Physical declarations use Core's existing carrier types, ownership and requirement inference. Word expressions and structured control in a physical body lower to ordinary Core operations. The declared frame can carry several borrowed inputs, multiple results, or no value result. The caller still has to satisfy Core's aliasing, liveness and capability rules at each operation. Target-specific instructions and foreign calls retain their existing provider, target and trust boundaries. [VC-001](#vc-001) · [VC-006](#vc-006) · [VC-013](#vc-013)
 
 ### Declare inputs and the two exits

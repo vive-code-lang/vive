@@ -89,7 +89,9 @@ def edit(root):
         changed = snapshot(source, 'twice')
         if changed.revision == edited.revision or (changed.checked != edited.checked) != selected:
             raise ValueError((types, 'incorrect revision or checked API', old))
-        if not selected and (changed.api != edited.api or changed.functions != edited.functions):
+        if (changed.api['fingerprint'] != edited.api['fingerprint']) != selected:
+            raise ValueError((types, 'incorrect source API', old))
+        if not selected and changed.functions != edited.functions:
             raise ValueError((types, 'unselected declaration appeared in the caller contract'))
         apply(source, 'twice', edited, edited.body, 'E_STALE')
     types.write_text(initial)

@@ -80,6 +80,29 @@ pub fn read(input:bytes):word => value(right.Second(word(input[0])))?
         with self.assertRaisesRegex(Diagnostic, 'Secret'):
             request('check', path=source, source=text + 'fn leak(x:left.Secret):word => word(x)\n')
 
+    def test_selected_apis_follow_exposed_fields_and_nominal_arguments(self):
+        types = self.write('types.vive', '''pub domain Number = -5..=9
+pub domain Octet = u8
+pub domain Wide = 0..=18446744073709551615
+pub record Box<T> item:T derive copy forget
+pub variant Choice = No | Yes value:Box<Number> derive copy forget
+pub opaque record State hidden:Wide read visible:Octet
+pub fn nested(x:Choice):Choice => x
+pub fn visible(x:State):word => word(x.visible)
+pub fn tagged<T>(item:T, tag:Wide):word => word(tag)
+''')
+        root = self.write('root.vive', '''pub import "types.vive" (Number as Day, Octet, nested, visible)
+''')
+        expected = {'nested': {'Day': {'bounds': [-5, 9]}}, 'visible': {'Octet': {'storage': 'u8'}}}
+        group = request('export-group', path=root, entries=list(expected), bundle=True)
+        for entry in group['entries']:
+            api = request('api', path=root, entry=entry['entry'])
+            self.assertEqual(api['domains'], expected[entry['entry']])
+            self.assertEqual(entry['api'], api)
+        all_types = request('api', path=types)['domains']
+        self.assertEqual(all_types['Wide']['bounds'], [0, '18446744073709551615'])
+        self.assertEqual(request('api', path=types, entry='tagged<T>')['domains'], {'Wide': all_types['Wide']})
+
     def test_unselected_import_needs_a_public_provider(self):
         leaf = self.write('leaf.vive', '''import proc byte_equal
 pub fn head(a:bytes):word => word(a[0])

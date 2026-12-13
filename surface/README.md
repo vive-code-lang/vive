@@ -10,7 +10,7 @@ From the repository root, build the compiler with Python 3.11+ and the [pinned L
 ./dev build
 ```
 
-Open the [sum program](spec/examples/sum.vive). Its public function `sum_to(n: Count) -> Total` adds the integers from 1 through `n`. The input domain `Count` is 0 through 20, and the result domain `Total` is 0 through 210. Both ranges include their endpoints.
+Open the [sum program](spec/examples/sum.vive). Its public function `sum_to(n: Count): Total` adds the integers from 1 through `n`. The input domain `Count` is 0 through 20, and the result domain `Total` is 0 through 210. Both ranges include their endpoints.
 
 <!-- vive:run -->
 ```sh
@@ -18,7 +18,7 @@ Open the [sum program](spec/examples/sum.vive). Its public function `sum_to(n: C
 ./vive api surface/spec/examples/sum.vive --entry sum_to
 ```
 
-`check` lowers the module and reports one checked Core procedure. `api` shows the public function’s parameter, result and numeric domains. To evaluate the function, supply its arguments in declaration order.
+`check` lowers the module and reports one checked Core procedure. `api` shows the function’s frame and the integer domains reachable through it. Look for `Count` and `Total` under `domains`. To evaluate the function, supply its arguments in declaration order.
 
 <!-- vive:run -->
 ```sh
@@ -26,10 +26,10 @@ Open the [sum program](spec/examples/sum.vive). Its public function `sum_to(n: C
 ```
 
 ```json
-{"value":210,"status":"ok"}
+{"status":"ok","result":210}
 ```
 
-Try `10` to get 55. With `21`, the input exceeds `Count`, so the program returns `{"status":"trap"}` and the command exits with status 1. To change the calculation in your own file, follow [Your first program](../docs/first-program.md). For a native executable or a C function that accepts a new count on every call, continue with [Build and export](BUILDING.md).
+Try `10` to get 55. With `21`, the command rejects the input before running the function. The diagnostic names `Count`, gives its bounds and reports `S_INPUT` with exit status 2. To change the calculation in your own file, follow [Your first program](../docs/first-program.md). For a native executable or a C function that accepts a new count on every call, continue with [Build and export](BUILDING.md).
 
 ## Find how to call a procedure
 
