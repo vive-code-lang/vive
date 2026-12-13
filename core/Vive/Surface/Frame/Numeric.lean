@@ -59,7 +59,7 @@ def RecordShapes.needsConstructor (shapes : RecordShapes) (ty : String) :=
   | some t => nominalInteger t
   | none => false
 
-@[inline] private def scalarFit (a b : Core.Ty) (explicit : Bool) : IntegerFit := Id.run do
+@[inline] def scalarFit (a b : Core.Ty) (explicit : Bool) : IntegerFit := Id.run do
   if a == b then return .identity
   if !explicit && (nominalInteger a || nominalInteger b) then return .checked
   let some dst := b.intDomain? | return .checked

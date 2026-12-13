@@ -36,6 +36,18 @@ theorem load_bits_exact (allowed : Loops.Ordered.preservesLoad layout rep d)
   simp +decide [IntOp.eval, IntFn.checked] at exactValue ⊢
   exact exactValue.2
 
+/-- For a known non-floating operand, the typed cast uses the
+    explicit conversion rule of `integerFit`. -/
+theorem explicit_fit (shapes : RecordShapes) (source : shapes.scalar? u = some a)
+    (target : shapes.scalar? v = some b) (operand : shapes.floatName? u = none) :
+    shapes.castInput resolve (some u) (some v) =
+      .integer {fit := shapes.integerFit (some u) (some v) true} := by
+  simp [RecordShapes.floatName?,source] at operand
+  by_cases names : u = v
+  · subst v
+    simp [RecordShapes.castInput,RecordShapes.integerFit,scalarFit,Id.run,source,operand]
+  simp [RecordShapes.castInput,RecordShapes.integerFit,Id.run,names,source,target,operand]
+
 /-- Copying instead of converting preserves the exact declared range. -/
 theorem identity_exact (shapes : RecordShapes) (same : shapes.integerFit (some u) (some v) explicit = .identity)
     (source : shapes.scalar? u = some a) (target : shapes.scalar? v = some b)
@@ -45,7 +57,7 @@ theorem identity_exact (shapes : RecordShapes) (same : shapes.integerFit (some u
     exact Option.some.inj (source.symm.trans target)
   by_cases types : a = b
   · exact types
-  simp [RecordShapes.integerFit, Id.run, names, source, target, types, left, right] at same
+  simp [RecordShapes.integerFit,scalarFit,Id.run,names,source,target,types,left,right] at same
   repeat' first | contradiction | split at same
 
 /-- Pairing compares only declared operand types. It runs at most one
@@ -74,7 +86,7 @@ private theorem widening_contains (shapes : RecordShapes)
   have bounds : y.lo ≤ x.lo ∧ x.hi ≤ y.hi := by
     by_cases h : y.lo ≤ x.lo ∧ x.hi ≤ y.hi
     · exact h
-    · unfold RecordShapes.integerFit at allowed
+    · unfold RecordShapes.integerFit scalarFit at allowed
       simp only [source,target,left,right,if_neg h] at allowed
       by_cases names : u = v <;> by_cases types : a = b <;>
         simp [names, types, Id.run, IntegerFit.promotion?] at allowed
@@ -120,7 +132,7 @@ theorem boolean_widening_exact (shapes : RecordShapes)
     by_cases inside : d.contains n
     · exact inside
     have left : Ty.boolean.intDomain? = none := rfl
-    unfold RecordShapes.integerFit at allowed
+    unfold RecordShapes.integerFit scalarFit at allowed
     simp only [source,target,left,right] at allowed
     rcases value with rfl | rfl <;> by_cases names : u = v <;> by_cases types : Ty.boolean = b <;>
       simp [inside,names,types,Id.run,IntegerFit.promotion?] at allowed
