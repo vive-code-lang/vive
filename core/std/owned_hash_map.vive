@@ -19,7 +19,7 @@ impl ByteQuery<PackedBytes> for PackedQuery
 
 # Pack a borrowed key once. On refusal return the value to the caller.
 pub fn map_put_bytes<V> edit map:HashMap<PackedBytes,V>, key:bytes, take value:V ! value
-  using on fail owned := packed_from(edit key, 0, key.len)?
+  using on fail owned := packed_from(key, 0, key.len)?
   map_put(edit map, move owned value)?
 
 places value:V

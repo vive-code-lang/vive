@@ -1,63 +1,43 @@
-# Field readers from the DefraDB port at 0d2ec4862d.
-# A shared case loans its active payload to the reader. The text reference
-# is rooted in the source field, including when passed to a second reader.
-import ../../std/packed_bytes.vive
+# Adapted from the DefraDB port at 0d2ec4862d. Matching Text lends the
+# packed payload from the original field, even across reader calls.
+import std.packed_bytes (PackedBytes, packed_get, packed_len, packed_starts_with)
 
-# A scalar occupies its active payload. Text owns the packed bytes directly.
-private variant Field = Null | Integer bits:word | Boolean flag:word | Text text:PackedBytes
-
+pub opaque variant Field = Null | Integer bits:word | Boolean flag:word | Text text:PackedBytes
 places: word
+places field:&Field
 
-places field:ref<Field>
+pub fn read_null(field)
+  case(field, Null)?
 
-fn read_null(edit field)
-  case(field, Null) ?
-
-fn read_integer edit field -> value
-  let bits:ref<word>
-  case(field, Integer, bits) ?
+pub fn read_integer field -> value
+  let bits:&word
+  case(field, Integer, bits)?
   dup value bits
 
-fn read_boolean edit field -> value
-  let flag:ref<word>
-  case(field, Boolean, flag) ?
+pub fn read_boolean field -> value
+  let flag:&word
+  case(field, Boolean, flag)?
   dup value flag
 
-namespace text
+fn text_ref field -> text:&PackedBytes@field
+  case(field, Text, text)?
 
-private fn ref edit field -> text:ref<PackedBytes>@field
-  case(field, Text, text) ?
+pub fn text_length field -> size => packed_len(text_ref(field)?)?
+pub fn text_byte field index -> byte => packed_get(text_ref(field)?, index)?
 
-fn length edit field -> size
-  let text:ref<PackedBytes>
-  ref .. ?
-  size = packed_len(edit text)?
-
-fn byte edit field, index -> byte
-  let text:ref<PackedBytes>
-  ref .. ?
-  byte = packed_get(edit text, index)?
-
-namespace field
-
-# Comparing unlike fields refuses before publishing an equality result.
-fn equal(edit left right:ref<Field>) -> equal
-  let scalar:ref<word>, l r:ref<PackedBytes>, x y
-  match(left, Null, ->, null, |, Integer, scalar, ->, integer, |, Boolean, scalar, ->, boolean, |, Text, l, ->, text)
-  null:
-  read_null(edit right)?
-  return 1
-  integer:
-  y = read_integer(edit right)?
-  goto words
-  boolean:
-  y = read_boolean(edit right)?
-  words:
-  dup x scalar
-  return x == y
-  text:
-  text_ref right r?
-  x = packed_len(edit l)?
-  y = packed_len(edit r)?
-  if x == y return packed_starts_with(edit l, edit r)?
-  equal = 0
+# Comparing unlike fields refuses before publishing a result.
+pub fn field_equal(left right:&Field) -> equal
+  match left
+    Null =>
+      read_null(right)?
+      return 1
+    Integer(bits) =>
+      dup n bits
+      return n == read_integer(right)?
+    Boolean(flag) =>
+      dup b flag
+      return b == read_boolean(right)?
+    Text(l) =>
+      r := text_ref(right)?
+      if packed_len(l)? != packed_len(r)? return 0
+      return packed_starts_with(l, r)?
