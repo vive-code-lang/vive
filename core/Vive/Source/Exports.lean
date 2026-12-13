@@ -92,6 +92,10 @@ structure Selection where
   site : String
   deriving Inhabited
 
+/-- Files of one manifest unit already publish each sibling's original name. -/
+def Selection.sameMember (s : Selection) (owner : String) : Bool :=
+  s.source == owner && s.name == s.local_
+
 structure ImportScope where
   qualifiers : Symbols := {}
   selected : Array Selection := #[]
@@ -117,9 +121,9 @@ def ImportPlan.add (plan : ImportPlan) (file owner : String)
     for (name,local_) in row.selected do
       if taken.contains local_ then throw s!"{site}: duplicate import selection '{local_}'"
       taken := taken.insert local_
-      let member := {source,name,local_,site}
+      let member : Selection := {source,name,local_,site}
       scope := {scope with selected := scope.selected.push member}
-      if row.public_ then forwarding := forwarding.push (owner,member)
+      if row.public_ && !member.sameMember owner then forwarding := forwarding.push (owner,member)
   return {scopes := plan.scopes.insert file scope,forwarding}
 
 def ImportPlan.order (plan : ImportPlan) : Except String ImportPlan := do
@@ -151,9 +155,11 @@ def ImportScope.bind (scope : ImportScope) (units : ExportIndex) (initial : File
   let qualified := scope.qualifiers.fold (fun acc alias dep => acc.qualify (units.getD dep {}) alias) initial
   scope.selected.foldl (fun acc d => acc.select (units.getD d.source {}) d.name d.local_) qualified
 
-def ImportScope.check (scope : ImportScope) (units : ExportIndex) (own : FileExports) : Except String Unit := do
+def ImportScope.check (scope : ImportScope) (units : ExportIndex) (owner : String)
+    (shared own : FileExports) : Except String Unit := do
   for d in scope.selected do
     unless (units.getD d.source {}).contains d.name do throw s!"{d.site}: '{d.source}' does not export '{d.name}'"
-    if own.contains d.local_ then throw s!"{d.site}: import selection '{d.local_}' conflicts with a local declaration"
+    if own.contains d.local_ || (shared.contains d.local_ && !d.sameMember owner) then
+      throw s!"{d.site}: import selection '{d.local_}' conflicts with a local declaration"
 
 end Vive.Source
