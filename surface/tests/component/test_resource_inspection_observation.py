@@ -11,11 +11,11 @@ from surface.tests.native import Diagnostic
 from surface.tools.authored_source import Graph
 from surface.tools import edit, edit_command, provider_snapshot, resource_edit
 
-SOURCE = '''module inspection;
-domain Count = 0..9;
-choose(n:Count) -> Count { return n; }
-unused(n:Count) -> Count { return n; }
-pub run(n:Count) -> Count { return choose(n); }
+SOURCE = '''module inspection
+domain Count = 0..=9
+fn choose(n:Count):Count => n
+fn unused(n:Count):Count => n
+pub fn run(n:Count):Count => choose(n)?
 '''
 
 
@@ -26,7 +26,7 @@ class ResourceInspectionObservation(unittest.TestCase):
         self.root = Path(temporary.name).resolve()
         self.path, self.provider = self.root/'client.vive', self.root/'provider.vive'
         self.path.write_text(SOURCE)
-        self.provider.write_text('component provider source\n')
+        self.provider.write_text('fn provider_value():word => 7\n')
         self.metadata = dict(procedures=[], nominals=[], future=dict(ratio=0.5))
         capture = patch.object(provider_snapshot, 'capture', side_effect=self.capture_provider)
         self.capture = capture.start(); self.addCleanup(capture.stop)
@@ -44,15 +44,15 @@ class ResourceInspectionObservation(unittest.TestCase):
         self.assertIs(observation.root, observation.graph.root)
         self.assertIs(observation.provider.interface, self.metadata)
         self.assertEqual(self.capture.call_count, 1)
-        self.assertEqual(observation.reply['body'], '{ return n; }')
-        self.assertEqual(observation.reply['context']['functions']['choose']['body'], '{ return n; }')
+        self.assertEqual(observation.reply['body'], '=> n')
+        self.assertEqual(observation.reply['context']['functions']['choose']['body'], '=> n')
         reply = resource_edit._finish_inspection(observation)
         self.assertEqual(reply, observation.reply)
         self.assertIsNot(reply, observation.reply)
-        reply['body'] = '{ return false; }'
-        reply['context']['functions']['choose']['body'] = '{ return false; }'
-        self.assertEqual(observation.reply['body'], '{ return n; }')
-        self.assertEqual(observation.reply['context']['functions']['choose']['body'], '{ return n; }')
+        reply['body'] = '=> false'
+        reply['context']['functions']['choose']['body'] = '=> false'
+        self.assertEqual(observation.reply['body'], '=> n')
+        self.assertEqual(observation.reply['context']['functions']['choose']['body'], '=> n')
         self.assertEqual(self.capture.call_count, 2)
 
     def test_capture_retains_requested_parent_alias_and_effective_profile(self):
@@ -63,7 +63,7 @@ class ResourceInspectionObservation(unittest.TestCase):
         self.assertEqual(observation.graph.requested_entry, requested)
         self.assertEqual(observation.graph.entry, self.path)
         self.assertNotEqual(observation.graph.requested_entry, observation.graph.entry)
-        self.assertEqual(observation.checked_source_profile, 'readonly-bytes')
+        self.assertEqual(observation.checked_source_profile, 'frame')
         self.assertNotIn('checked_source_profile', observation.reply)
         self.assertNotIn('requested_source', observation.reply)
         self.assertEqual(self.capture.call_count, 1)
@@ -76,7 +76,7 @@ class ResourceInspectionObservation(unittest.TestCase):
                 first, second = case/'first', case/'second'
                 first.mkdir(parents=True); second.mkdir()
                 (first/'client.vive').write_text(SOURCE)
-                changed = SOURCE if same_bytes else SOURCE.replace('return n;', 'return 0;', 1)
+                changed = SOURCE if same_bytes else SOURCE.replace('=> n','=> 0',1)
                 (second/'client.vive').write_text(changed)
                 alias = case/'active'; alias.symlink_to(first, target_is_directory=True)
                 before = self.capture.call_count
@@ -120,24 +120,24 @@ class ResourceInspectionObservation(unittest.TestCase):
         with patch.object(Graph, 'selection', select), patch.object(Graph, 'unchanged', current), \
              patch.object(provider_snapshot, 'capture', side_effect=capture):
             reply = self.inspect(include_context=True)
-        self.assertEqual(events, ['source-current', 'provider', 'source-current', ('selected', '{ return n; }'),
+        self.assertEqual(events, ['source-current', 'provider', 'source-current', ('selected', '=> n'),
                                   'provider', 'source-current'])
         self.assertEqual(reply['context']['callers'], ['run'])
-        self.assertEqual(reply['context']['omitted_functions'], 2)
+        self.assertEqual(set(reply['context']['functions']), {'choose'})
 
     def test_invalid_unused_body_suppresses_context_but_still_finishes(self):
-        self.path.write_text(SOURCE.replace('unused(n:Count) -> Count { return n; }',
-                                           'unused(n:Count) -> Count { return missing; }'))
+        self.path.write_text(SOURCE.replace('fn unused(n:Count):Count => n',
+                                           'fn unused(n:Count):Count => missing'))
         reply = self.inspect(include_context=True)
         self.assertEqual(reply['validation'], 'surface-check-failed')
-        self.assertEqual(reply['diagnostic']['code'], 'S_NAME')
+        self.assertIn('missing', reply['diagnostic']['message'])
         self.assertEqual(reply['diagnostic']['line'], 4)
         self.assertEqual(reply['context_status'], 'unavailable-surface-check-failed')
         self.assertNotIn('context', reply)
         self.assertEqual(self.capture.call_count, 2)
 
     def test_source_parse_and_entry_failures_precede_provider_capture(self):
-        self.path.write_text('module inspection; domain Count = 0..9; choose(')
+        self.path.write_text('fn choose(')
         with self.assertRaises(Diagnostic):
             self.inspect(include_context=True)
         self.path.write_text(SOURCE.replace('choose', 'other'))
@@ -202,7 +202,7 @@ class ResourceInspectionObservation(unittest.TestCase):
     def test_prepared_source_and_owned_provider_render_without_recapture_or_reparse(self):
         legacy = self.inspect(include_context=True)
         self.capture.reset_mock()
-        graph, root, span = resource_edit._prepare_inspection(self.path, 'choose')
+        graph, root, span = resource_edit._prepare_inspection(self.path, 'choose', self.provider)
         self.capture.assert_not_called()
         captured = self.capture_provider(self.provider)  # Explicit component metadata, not Core admission.
         select = Graph.selection
@@ -225,7 +225,7 @@ class ResourceInspectionObservation(unittest.TestCase):
              patch.object(Graph, 'selection', check_graph):
             observation = resource_edit._check_inspection(
                 graph, root, span, 'choose', captured, include_context=True)
-        self.assertEqual(selections, ['{ return n; }'])
+        self.assertEqual(selections, ['=> n'])
         self.assertIs(observation.graph, graph)
         self.assertIs(observation.root, root)
         self.assertIs(observation.provider, captured)

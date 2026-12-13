@@ -230,7 +230,7 @@ A private helper can change behavior while its public signature stays the same. 
 
 ## Explicit provider-bound command
 
-Pass the same `--core-library` to both `inspect` and `apply`. The provider supplies checked declarations for the client's operations. This read-only example requests the signatures and caller of `choose` alongside its body and combined revision.
+Pass the same `--core-library` to both `inspect` and `apply`. The original and replacement bodies both use this file to resolve `import proc` declarations. This read-only example requests the signatures and caller of `choose` alongside its body and combined revision.
 
 ```sh
 fixture=surface/tests/editing/provider-snapshot/fixtures
@@ -238,7 +238,7 @@ fixture=surface/tests/editing/provider-snapshot/fixtures
   --core-library "$fixture/provider.vive" --context
 ```
 
-Look for `context_status: checked-signatures` and `revision_scope: surface-source-graph-and-core-provider-closure`. If Surface validation fails, inspection returns a diagnostic with `context_status: unavailable-surface-check-failed`. Use `--context` only for inspection with a provider. To apply, use the combined `revision` with `--expect` and `--body-file` as above, keeping the provider argument.
+Look for `context_status: checked-signatures` and `revision_scope: surface-source-graph-and-core-provider-closure`. If Surface validation fails, inspection returns a diagnostic with `context_status: unavailable-surface-check-failed`. Use `--context` only for inspection with a provider. To apply, use the combined `revision` with `--expect` and `--body-file` as above, keeping the provider argument. The [provider example](tests/editing/provider-snapshot/README.md) edits and runs a client that acquires and closes a resource.
 
 By default the Surface frontend reads the provider. Select `--core-query interpreted` or `--core-query compiled` to prepare a separate declaration reader with Lake. Setting `--lake PATH` or `LAKE` selects the interpreted reader unless you request the compiled one. The editor uses the same reader throughout the command. It loads the provider before checking the client and reloads it before returning the inspection or replacing the body. Neither read executes provider operations. See the [provider editor contract](spec/SPEC.md#provider-bound-editor) and [query cost study](authoring/provider-edits/COMPILED.md).
 

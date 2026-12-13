@@ -27,7 +27,7 @@ as the existing module contract requires. A first fixture sketch omitted these
 modifiers and was correctly rejected with `S_VISIBILITY`; that refusal is not
 an editor defect and must not be relaxed for the new test.
 
-The [real-provider receiver](transactions.py) passes nine controls at clean
+The [real-provider receiver](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/editing/provider-snapshot/transactions.py) passes nine controls at clean
 `107275c2`, including both body and unused-domain changes with equal public API,
 equal-byte import retargets, a staged import change, imported-body refusal,
 competing writers, abrupt exit and failed post-publication directory sync.

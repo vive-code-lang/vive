@@ -1,34 +1,17 @@
-import number.vive
-import unused.vive
+module provider
+import "number.vive" (number)
+import "unused.vive"
 
-resource Ticket value:word
+pub resource Ticket value:word
 
-private proc zero in value?:word ok value err value
-  set value 0
-  return ok
-end
+fn zero():word => 0
 
-proc acquire in seed:word owner?:Ticket code?:word ok seed owner code err seed code
-  locals value:word
-  call number value -> acquired acquired
-acquired:
-  pack owner value
-  call zero code -> opened opened
-opened:
-  return ok
-end
+pub fn acquire(seed:word):Ticket
+  return Ticket(number()?)
 
-proc close_ticket in owner:Ticket code?:word ok code err code
-  locals value:word
+pub fn close_ticket(take owner:Ticket):word
   unpack owner value
-  drop value
-  call zero code -> closed closed
-closed:
-  return ok
-end
+  return zero()?
 
-proc observe in result?:word ok result err result
-  call number result -> observed observed
-observed:
-  return ok
-end
+pub fn observe():word
+  return number()?

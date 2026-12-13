@@ -58,14 +58,14 @@ def inspect(path, entry, provider, *, lake=None, recheck='checked', core_query=N
 
 def _capture_inspection(path, entry, provider, *, include_context=False, **query):
     """Capture and render once; the reply still needs final freshness checks."""
-    graph, root, span = _prepare_inspection(path, entry)
+    graph, root, span = _prepare_inspection(path, entry, provider)
     captured = provider_snapshot.capture(provider, **query)
     return _check_inspection(graph, root, span, entry, captured, include_context=include_context)
 
 
-def _prepare_inspection(path, entry):
-    """Own the ordinary source graph and selected body before any provider query."""
-    source = edit.BodySource(path)
+def _prepare_inspection(path, entry, provider=None):
+    """Resolve external workers while capturing the original client and body."""
+    source = edit.BodySource(path, provider)
     return source.graph, source.root, source.span(entry)
 
 
@@ -106,7 +106,7 @@ def apply(path, entry, expected, body, provider, *, lake=None, recheck='checked'
     replacement = edit.BodyReplacement.parse(body, experimental_failure_scopes=True)
     with edit.edit_lock(), query_batch(engine=engine) as batch:
         query = dict(lake=lake, engine=engine, batch=batch)
-        source = edit.BodySource(path)
+        source = edit.BodySource(path, provider)
         span = source.span(entry)
         captured = provider_snapshot.capture(provider, **query)
         if bound_revision(source.graph, source.root, captured) != expected:

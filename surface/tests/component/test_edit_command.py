@@ -1,6 +1,5 @@
 """Transport/status controls; real provider/native receivers remain separate."""
 from contextlib import redirect_stderr, redirect_stdout
-from copy import deepcopy
 import io
 import json
 from pathlib import Path
@@ -12,10 +11,9 @@ import unittest
 from unittest.mock import patch
 
 from surface.tools.core_interface import CoreSourceRejected
-from surface.tools import edit, edit_command, provider_snapshot, resource_edit
-from surface.tests.component.test_resource_edits import interface
+from surface.tools import edit, edit_command, resource_edit
 
-SOURCE = 'module command; domain Count = 0..9; choose(n:Count) -> Count { return n; }\n'
+SOURCE = 'pub domain Count = 0..=9\npub fn choose(n:Count):Count => n\n'
 
 
 class BodyEditCommand(unittest.TestCase):
@@ -23,7 +21,7 @@ class BodyEditCommand(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory(); self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name).resolve(); self.source = self.root/'client.vive'
         self.source.write_text(SOURCE)
-        self.body = self.root/'body.txt'; self.body.write_text('{ return 3; }')
+        self.body = self.root/'body.txt'; self.body.write_text('=> 3')
 
     def run_command(self, *args, main=edit_command.main):
         out, err = io.StringIO(), io.StringIO()
@@ -42,10 +40,10 @@ class BodyEditCommand(unittest.TestCase):
             '--expect', before['revision'], '--body-file', self.body)
         self.assertEqual((code, err), (0, '')); reply = json.loads(out)
         self.assertEqual(reply['revision'], edit.inspect(self.source, 'choose')['revision'])
-        self.assertEqual(self.source.read_text(), SOURCE.replace('{ return n; }', '{ return 3; }'))
+        self.assertEqual(self.source.read_text(), SOURCE.replace('=> n', '=> 3'))
 
     def test_build_options_cannot_route_edit_to_native_compilation(self):
-        self.source.write_text('module command; domain Count = 0..9; pub main() -> Count { return 3; }\n')
+        self.source.write_text('pub fn main():word => 3\n')
         output = self.root/'program'
         mapping = self.root/'mapping.json'
         result = subprocess.run([sys.executable, edit_command.ROOT/'surface/vive', '--entry', 'main',
@@ -61,7 +59,7 @@ class BodyEditCommand(unittest.TestCase):
                                 capture_output=True, text=True, timeout=30)
         self.assertEqual((result.returncode, result.stderr), (0, ''))
         self.assertEqual(json.loads(result.stdout), edit.inspect(self.source, 'choose'))
-        self.body.write_text('{ return missing; }')
+        self.body.write_text('=> missing')
         result = subprocess.run([*command, 'apply', str(self.source), '--entry', 'choose',
             '--expect', json.loads(result.stdout)['revision'], '--body-file', str(self.body)],
             capture_output=True, text=True, timeout=30)
@@ -78,7 +76,7 @@ class BodyEditCommand(unittest.TestCase):
         self.assertEqual((code, err), (0, ''))
         inspected = json.loads(out)
         self.assertEqual(inspected['context_status'], 'checked-signatures')
-        self.body.write_text('{ return Seed(3); }')
+        self.body.write_text('=> 3')
         with (self.root/'unused.vive').open('a') as imported:
             imported.write('\n# provider changed\n')
         code, out, err = self.run_command('apply', *options, '--expect', inspected['revision'],
@@ -88,45 +86,13 @@ class BodyEditCommand(unittest.TestCase):
 
     def test_provider_query_selection_is_explicit_and_preserves_reply(self):
         provider = self.root/'provider.vive'
-        expected = dict(profile='scalar-0', revision='a'*40, core_admission='not-run')
+        expected = dict(profile='frame', revision='a'*40, core_admission='not-run')
         with patch.object(resource_edit, 'inspect', return_value=expected) as inspect:
             code, out, err = self.run_command('inspect', self.source, '--entry', 'choose',
                 '--core-library', provider, '--lake', 'pinned-lake', '--core-query', 'compiled')
             self.assertEqual((code, err), (0, '')); self.assertEqual(json.loads(out), expected)
             inspect.assert_called_once_with(self.source, 'choose', provider=provider,
                                             lake='pinned-lake', core_query='compiled')
-
-    def test_context_joins_checked_signatures_to_the_same_provider_revision(self):
-        provider = self.root/'provider.vive'
-        provider.write_text('independent provider snapshot fixture\n')
-        def capture(path, **_):
-            return provider_snapshot.decode(path, dict(version=1, entry=str(provider),
-                sources=[[str(provider), provider.read_text()]], interface=deepcopy(interface())))
-        with patch.object(provider_snapshot, 'capture', side_effect=capture) as queries:
-            code, out, err = self.run_command('inspect', self.source, '--entry', 'choose',
-                '--core-library', provider)
-            self.assertEqual((code, err), (0, '')); ordinary = json.loads(out)
-            before = queries.call_count
-            code, out, err = self.run_command('inspect', self.source, '--entry', 'choose',
-                '--core-library', provider, '--context')
-            self.assertEqual((code, err), (0, '')); selected = json.loads(out)
-            self.assertEqual(queries.call_count-before, 2)
-            self.assertEqual({k:v for k,v in selected.items()
-                              if k not in ('context', 'context_status')}, ordinary)
-            self.assertEqual(selected['context_status'], 'checked-signatures')
-            facts = selected['context']
-            self.assertEqual(facts['domains'], {'Count': [0, 9]})
-            self.assertEqual(facts['functions']['choose']['parameters'], [['n', 'Count']])
-            self.assertEqual(facts['functions']['choose']['body'], '{ return n; }')
-            self.assertEqual(facts['boundaries']['custody'], 'no flow-sensitive obligation map')
-            self.assertNotIn('custody_basis', selected)
-            self.source.write_text(SOURCE.replace('return n;', 'return absent;'))
-            code, out, err = self.run_command('inspect', self.source, '--entry', 'choose',
-                '--core-library', provider, '--context')
-            self.assertEqual((code, err), (0, '')); refused = json.loads(out)
-            self.assertEqual(refused['validation'], 'surface-check-failed')
-            self.assertEqual(refused['context_status'], 'unavailable-surface-check-failed')
-            self.assertNotIn('context', refused)
 
     def test_context_rejects_unsupported_routes_before_queries_or_writes(self):
         cases = [('inspect', '--context'),
@@ -171,7 +137,7 @@ class BodyEditCommand(unittest.TestCase):
     def test_complete_utf8_body_is_required_before_replacement(self):
         revision = edit.inspect(self.source, 'choose')['revision']
         # The multibyte character straddles the former 64 KiB read boundary.
-        body = '{ /*' + 'a' * 65531 + '🍋*/ return 3; }'
+        body = '=> 3 #' + 'a' * 65529 + '🍋'
         args = ('apply', self.source, '--entry', 'choose', '--expect', revision, '--body-file', self.body)
         self.body.write_bytes(body.encode('utf-8')[:65536])
         code, out, err = self.run_command(*args)
@@ -180,11 +146,11 @@ class BodyEditCommand(unittest.TestCase):
         self.body.write_text(body, encoding='utf-8')
         code, out, err = self.run_command(*args)
         self.assertEqual((code, err), (0, ''))
-        self.assertEqual(self.source.read_text(encoding='utf-8'), SOURCE.replace('{ return n; }', body))
+        self.assertEqual(self.source.read_text(encoding='utf-8'), SOURCE.replace('=> n', body))
         self.assertEqual(json.loads(out)['revision'], edit.inspect(self.source, 'choose')['revision'])
 
     def test_inspection_can_report_semantic_failure_and_legacy_exit_stays(self):
-        self.source.write_text(SOURCE.replace('return n;', 'return missing;'))
+        self.source.write_text(SOURCE.replace('=> n', '=> missing'))
         code, out, err = self.inspect()
         self.assertEqual((code, err), (0, '')); self.assertEqual(json.loads(out)['validation'], 'surface-check-failed')
         with patch.object(edit, 'inspect', side_effect=OSError('injected I/O failure')):

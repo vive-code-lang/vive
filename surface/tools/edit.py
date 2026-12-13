@@ -33,8 +33,8 @@ def revision(data):
                                    input=data, cwd=ROOT).decode().strip()
 
 
-def source_graph(path, data, *, experimental_lexical=False, experimental_failure_scopes=False):
-    graph = Graph(path, data, experimental_lexical=experimental_lexical,
+def source_graph(path, data, *, providers=(), experimental_lexical=False, experimental_failure_scopes=False):
+    graph = Graph(path, data, providers=providers, experimental_lexical=experimental_lexical,
                   experimental_failure_scopes=experimental_failure_scopes)
     if not graph.unchanged():
         raise EditError('E_STALE', 'source changed while capturing the module graph')
@@ -176,17 +176,18 @@ class BodyReplacement:
 class BodySource:
     """Keep the original file and both import graphs available until publication."""
 
-    def __init__(self, path):
+    def __init__(self, path, provider=None):
         self.path = Path(path)
+        self.providers = () if provider is None else (provider,)
         self.data, self.info = read_source(self.path)
-        self.graph, self.root = source_graph(self.path, self.data)
+        self.graph, self.root = source_graph(self.path, self.data, providers=self.providers)
 
     def span(self, entry):
         return parsed_body_span(self.root, entry)
 
     def propose(self, replacement, span):
         source = replacement.splice(self.root.text, *span)
-        return Graph(self.path, self.data, source=source)
+        return Graph(self.path, self.data, source=source, providers=self.providers)
 
     def publish(self, proposed, *, recheck_provider=None):
         def verify():

@@ -27,27 +27,23 @@ class ProviderSnapshots(unittest.TestCase):
     def decode(self, value=None):
         return snapshot.decode(self.path, self.envelope if value is None else value)
 
-    def test_saved_integer_requirement_binds_like_a_direct_query(self):
-        self.path.write_text("""fn same<T>(left right:T) -> answer:word
-  let a:T[1] = [left]
-  let b:T[1] = [right]
+    def test_snapshot_retains_the_integer_requirement_of_a_generic_worker(self):
+        self.path.write_text("""pub fn same<T>(left right:T) -> answer:word
+  a:T[1] := [left]
+  b:T[1] := [right]
   let x y:T[]
   slice.open x a 0 1 ?
   slice.open y b 0 1 ?
   slice.equal answer x y
 """)
-        client = """module client;
-pub domain Value = word;
-pub domain Empty = 0..0;
-compare(left:Value, right:Value)->Result[Value,Empty] = same[word];
-pub run(left:Value, right:Value)->Result[Value,Empty] { return compare(left,right); }
-"""
-        interface = core_interface.read_projection(self.path, engine='surface')
-        fields = dict(path='<source>', source=client, provider=str(self.path))
-        direct = request('inspect', **fields)['providers']['compare']
-        saved = request('inspect', **fields, providerInterface=interface)['providers']['compare']
-        self.assertEqual(direct['callee'], 'same<word>')
-        self.assertEqual(saved, direct)
+        provider = snapshot.capture(self.path, engine='surface')
+        worker, = provider.interface['procedures']
+        self.assertIn(dict(kind='integer', type=dict(kind='parameter', name='T')), worker['requirements'])
+        client = 'import proc same\npub fn run(left right:word):word => same<word>(left,right)?\n'
+        for n, answer in [(0, 1), (1, 0)]:
+            call = request('run', path=self.path.with_name('client.vive'), source=client,
+                           provider=provider.entry, entry='run', inputs=[0, n])
+            self.assertEqual(call['observation'], dict(status='ok', result=answer))
 
     def test_exact_bytes_unknown_interface_facts_and_stable_identity(self):
         value = self.decode()
@@ -103,13 +99,10 @@ pub run(left:Value, right:Value)->Result[Value,Empty] { return compare(left,righ
         self.assertEqual(error.exception.code, 'E_STALE')
 
     def test_import_can_switch_between_already_loaded_providers(self):
-        self.path.write_text('import left.vive as left\nimport right.vive as right\n'
-                             'import selected.vive as selected\n'
-                             'proc run in val x:word answer?:word ok x answer err x\n'
-                             '  call selected.pick x answer ?\n  return ok\nend\n')
+        self.path.write_text('import "left.vive", "right.vive", "selected.vive"\n'
+                             'pub fn run(x:word):word => selected.pick(x)?\n')
         for i, name in enumerate(('left', 'right')):
-            (self.path.parent / f'{name}.vive').write_text(
-                f'module {name}; pub fn pick(val x:word)->answer:word {{ answer = {i}; }}')
+            (self.path.parent / f'{name}.vive').write_text(f'pub fn pick(x:word):word => {i}\n')
         alias = self.path.parent / 'selected.vive'
         alias.symlink_to('left.vive')
         before = snapshot.capture(self.path, engine='surface')
