@@ -238,7 +238,7 @@ Within `with ambient`, covered floating operators use the host thread’s enviro
 | `invoke parse src y else bad` | Jump to `bad:` on refusal. |
 | `invoke parse src y -> good, bad` | Name both continuations. `either` joins compatible states. |
 
-A **logical call** supplies live inputs. Use `invoke` for a **frame call**. Supply parameters including `?slot`, then fresh places from `->` and `!`. Shared places occur once. With `if try invoke read(..g, value: n, code: why)`, group g supplies its inputs. Omitted inputs take defaults.
+Logical calls supply live inputs. `invoke` takes parameters including `?slot`, then fresh `->` and `!` places. Use `..` for matching names and groups, `()` for none. In `if try invoke read(..g, value: n, code: why)`, g supplies inputs. Omitted inputs take defaults.
 
 `bounds.vive`
 

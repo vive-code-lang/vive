@@ -116,6 +116,30 @@ fn shared(seed:word) -> result:word = add(seed, 2)?
     assert rejected.returncode == 1 and b'read-only' in rejected.stderr, rejected.stderr
 
 
+def grouped_cut(work):
+    path = work / 'cut.vive'
+    source = """frame State data:word held:word
+  expose data
+end
+fn adjust(%State)
+  data +%= held
+fn via(%State)
+  invoke adjust(..)?
+pub fn placed(seed:word):word
+  held := seed
+  data := 11
+  invoke via(%State)?
+  return data
+"""
+    path.write_text(source)
+    run_cases(path, placed=[(13, 24)])
+    check_framed(path, 'placed')
+    for call in ('invoke adjust()', 'adjust()'):
+        path.write_text(source.replace('invoke adjust(..)', call))
+        rejected = subprocess.run([BIN / 'vive', 'check', path], capture_output=True)
+        assert rejected.returncode == 1 and b"'adjust' expects 2 arguments" in rejected.stderr, rejected.stderr
+
+
 def scoped_modes(work):
     source = work / 'modes.vive'
     source.write_text("""fn pair(n:word) -> first second:word => n,n
@@ -141,4 +165,4 @@ pub fn shadowed(edit:word):word
 
 
 if __name__ == '__main__':
-    run(named_exits, qualified_inputs, typed_inputs, shared_inputs, scoped_modes)
+    run(named_exits, qualified_inputs, typed_inputs, shared_inputs, grouped_cut, scoped_modes)
