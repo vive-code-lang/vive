@@ -24,14 +24,14 @@ def Bounded (old new : Option Json) := ∀ bound, old = some bound → ∃ v, ne
 
 structure Replaces (prior : Member) (old : Option Json) (current : Member) (new : Option Json) : Prop where
   frame : Frame.Agree (frameOf current new) (frameOf prior old)
-  requirements : Subset (demands current) (demands prior)
+  requirements : Relaxes (demands prior) (demands current)
   guarantees : Promises.guarantees prior ⊆ Promises.guarantees current
   readOnly : prior.abi.readOnly ⊆ current.abi.readOnly
   banks : current.abi.byteBankWrites ⊆ prior.abi.byteBankWrites
   trust : current.abi.grants ⊆ prior.abi.grants
   effects : Bounded (Promises.effects prior) (Promises.effects current)
 
-private theorem promises : Replaces m x n y ↔ Frame.Agree (frameOf n y) (frameOf m x) ∧ Subset (demands n) (demands m) ∧
+private theorem promises : Replaces m x n y ↔ Frame.Agree (frameOf n y) (frameOf m x) ∧ Relaxes (demands m) (demands n) ∧
     Promises.guarantees m ⊆ Promises.guarantees n ∧ m.abi.readOnly ⊆ n.abi.readOnly ∧ n.abi.byteBankWrites ⊆ m.abi.byteBankWrites ∧
     n.abi.grants ⊆ m.abi.grants ∧ Bounded (Promises.effects m) (Promises.effects n) :=
   ⟨fun ⟨a,b,c,d,e,f,g⟩ => ⟨a,b,c,d,e,f,g⟩,fun ⟨a,b,c,d,e,f,g⟩ => ⟨a,b,c,d,e,f,g⟩⟩
@@ -41,7 +41,7 @@ private theorem extra (k : String) (v : Json) :
   cases eq : Promises.effects n <;> simp [description,eq,eq_comm]
 
 private theorem requirements :
-    Covers (fixed m x) (description n y) ↔ Frame.Agree (frameOf n y) (frameOf m x) ∧ Subset (demands n) (demands m) ∧
+    Covers (fixed m x) (description n y) ↔ Frame.Agree (frameOf n y) (frameOf m x) ∧ Relaxes (demands m) (demands n) ∧
       Promises.guarantees m ⊆ Promises.guarantees n ∧ m.abi.readOnly ⊆ n.abi.readOnly ∧
       n.abi.byteBankWrites ⊆ m.abi.byteBankWrites ∧ n.abi.grants ⊆ m.abi.grants := by
   simp only [Covers,extra,fixed,List.forall_mem_cons]

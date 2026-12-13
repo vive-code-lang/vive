@@ -11,10 +11,7 @@ variable {u v : Public} {spec report next : Json} {keys : Keys}
 theorem Preserves.trans (first : Preserves k old mid) (second : Preserves k mid cur) : Preserves k old cur := by
   unfold Preserves at *
   split <;> simp_all only []
-  · exact second.trans first
-  · exact first.trans second
-  · exact first.trans second
-  · exact second.trans first
+  all_goals first | exact second.trans first | exact first.trans second
 
 theorem Entry.trans (a : Entry old mid) (b : Entry mid cur) (obj : Wire.Object.Valid mid) : Entry old cur := by
   refine ⟨a.1,fun k v requested => ?_⟩

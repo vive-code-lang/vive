@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Std.Data.TreeMap.Basic
-import Vive.Compiler.Package.Image
+import Vive.Compiler.Package.Promises.Integer
 import Vive.Compiler.Package.Slices
 import Vive.Compiler.Package.Promises.Frame
 import Vive.Core.Requirements.Predicate
@@ -130,10 +130,17 @@ def included (xs ys : Json) (message : String) : Result _root_.Unit := do
   for value in ← xs.getArr? do
     unless known.contains (item value) do throw (message ++ value.compress)
 
+def checkNeeds (old current : Json) (message : String) : Result _root_.Unit := do
+  let prior := IntegerNeed.partition (← old.getArr?)
+  let next := IntegerNeed.partition (← current.getArr?)
+  included next.1 prior.1 message
+  IntegerNeed.check prior.2 next.2 message
+
 def checkField (name key : String) (old current : Json) : Result _root_.Unit := do
   let field := name ++ "." ++ key
   match key with
   | "frame" => unless same current old do throw s!"{field} changed. Compare 'vive package contract --entry {name}'"
+  | "requires" => checkNeeds old current (field ++ " now needs ")
   | "ensures" | "readOnly" => included old current (field ++ " no longer provides ")
   | _ => included current old (field ++ " now needs ")
 
