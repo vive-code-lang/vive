@@ -572,11 +572,9 @@ pub fn status(src:bytes) -> ok prefix bad
   return 0 n width
 
 pub fn width_of(data:bytes, first stop):word
-  invoke utf8_from_bytes data view valid error ?
-  using view
-  invoke utf8_borrow_get data view first stop part ?
-  using part
-  return utf8_borrow_len(data, edit part)?
+  using view := utf8_from_bytes(data)?
+  using part := utf8_borrow_get(data, view, first, stop)?
+  return utf8_borrow_len(data, part)?
 ```
 
 `n` counts valid bytes. On refusal `width` counts the invalid sequence, zero for an incomplete suffix. Propagate with `invoke utf8_validate src valid error ?`. After validation count bytes outside `0x80..=0xbf` for Unicode scalars. A displayed character can span multiple scalars.

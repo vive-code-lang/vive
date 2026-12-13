@@ -1,5 +1,9 @@
 # Borrowing validated UTF-8 bytes
 
+The [worked example](../../../docs/agent-guide.md#validate-text-without-allocating)
+binds the whole string and its subrange with `using`. Each query reads the
+original descriptor and the range without changing either one.
+
 `utf8_from_bytes` validates an immutable input and returns a `BorrowedStr` on success. On failure it returns the valid prefix length and the length of the invalid subsequence, using zero for a truncated sequence. A view contains two offsets anchored to the exact input descriptor. Getting a subrange or splitting validates its endpoints relative to that view. The original input and view remain available after refusal. The checker rejects a position used with another descriptor or carried across a call on a projected byte range. Native entry points take external bytes and return scalars. The scoped result stays inside checked Vive calls. [Library](../../std/utf8_borrow.vive) · [Checked raw clients](client.vive) · [Exact-descriptor rule and proof](../utf8/Positions.lean)
 
 From `core/`, follow the [collection setup](../collections/README.md#check-the-operation), create both Rust corpora and replay the borrowed callers.
