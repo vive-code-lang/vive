@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Syntax.RawProc
-import ViveProofs.CoreSyntax.Header.Names
+import ViveProofs.CoreSyntax.Header.Symbols
 import ViveProofs.Parser.Ambient.Instruction
 
 /-! Private ambient declarations attach one selected native leaf.
@@ -10,7 +10,7 @@ namespace ViveProofs.Parser.Ambient
 open Vive.Core (AmbientOp Ty Line)
 open Vive.Core.Syntax (RawProc)
 open Vive.Source.Ambient (signature)
-open CoreSyntax.Header (Name identifier_iff bind_iff)
+open CoreSyntax.Header (Symbol declaration_iff bind_iff)
 open CoreSyntax.Types (Each each_iff)
 
 private theorem count {r : α → β → Prop} (h : Each r xs ys) : ys.length = xs.length := by
@@ -48,11 +48,11 @@ def leaf (header : Line) (name : String) (op : AmbientOp) (sig : List String) : 
   { header,name,sig,isPrivate := true,nativeLeaf := some (.ambient op) }
 
 def Declared (header : Line) (name instruction : String) (words : List String) (out : RawProc) :=
-  ∃ op sig, Operation instruction words op ∧ Name name ∧ Signature op sig ∧ leaf header name op sig = out
+  ∃ op sig, Operation instruction words op ∧ Symbol name ∧ Signature op sig ∧ leaf header name op sig = out
 
 theorem declared_iff :
     RawProc.ambient header name inst words = .ok out ↔ Declared header name inst words out := by
-  simp [RawProc.ambient,Declared,leaf,bind_iff,result_map,result_pure,identifier_iff,operation_iff,
+  simp [RawProc.ambient,Declared,leaf,bind_iff,result_map,result_pure,declaration_iff,operation_iff,
     signature_iff,and_assoc,exists_and_left]
 
 theorem Declared.located (d : Declared header name inst words out) :
