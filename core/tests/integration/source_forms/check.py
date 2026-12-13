@@ -80,7 +80,9 @@ def main():
             actual = subprocess.check_output([VIVE, "run", path, "area", str(packed)], text=True)
             assert json.loads(actual) == expected, actual
         reject(path, "pub fn echo(x:word):word {\n  return x;\n}\n", "indent the procedure body")
-        reject(path, "fn f():word\n  if true {\n    n := 1\n  }\n  return 3\n", ":2:11: S_SYNTAX")
+        reject(path, "fn f():word\n  if true {\n    n := 1\n  }\n  return 3\n",
+               ":2:11: S_SYNTAX: expected an indented block")
+        reject(path, "fn f():word\n  n := 4 n = 5\n  return n\n", ":2:10: S_SYNTAX: expected a line break")
         reject(path, "fn f():word\n  {\n  n := 1\n  }\n  return 3\n", ":2:3: S_SYNTAX")
         reject(path, "fn f():word\n  return 3;\n", ":2:11: S_SYNTAX: unexpected ';'")
         reject(path, "fn f():word\n  n := 3; return n\n", ":2:9: S_SYNTAX: unexpected ';'")

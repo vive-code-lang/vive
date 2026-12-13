@@ -243,7 +243,7 @@ mutual
     expect "<indent>"
     while !(← accept "<dedent>") do
       let t ← peek
-      if t.text == "<eof>" then problem t "expected }"
+      if t.text == "<eof>" then problem t "expected the end of the block"
       statement
 
   private partial def itemBody (fields : List PlaceBinding) : Compile Unit := scopedBody do

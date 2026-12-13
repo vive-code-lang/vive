@@ -63,8 +63,16 @@ def parseError (t : Token) (code msg : String) : Parse α := do
 
 def syntaxError (t : Token) (msg : String) : Parse α := parseError t "S_SYNTAX" msg
 
+private def describe : String → String
+  | ";" => "a line break"
+  | "<indent>" => "an indented block"
+  | "<dedent>" => "the end of the block"
+  | other => other
+
 def expect (spelling : String) : Parse Unit := do
-  unless ← accept spelling do syntaxError (← peek) s!"expected {spelling}, found {(← peek).text}"
+  unless ← accept spelling do
+    let t ← peek
+    syntaxError t s!"expected {describe spelling}, found {describe t.text}"
 
 /-- A typed private place retains its hidden symbol in a declaration.
     A label describes the callee and uses the fragment's original name. -/
