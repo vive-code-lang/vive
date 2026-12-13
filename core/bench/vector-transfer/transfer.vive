@@ -1,162 +1,81 @@
 import std.vector_transfer (vector_append, vector_split_off)
-import std.owned_vector (Vector, vector_drop, vector_init, vector_pop, vector_push, vector_release_empty, vector_reserve, vector_reserve_exact)
+import std.owned_vector (Vector, vector_init, vector_pop, vector_push, vector_release_empty, vector_reserve, vector_reserve_exact)
+arithmetic wrapping
 
-proc fill(vec:Vector<owner>, base:word, count:word) ok = err =
-  locals i:word tag:word tail:word item:owner
-  set i 0
-next:
-  lt i count else done
-  add tag base i
-  xor tail tag 90
-  owner.from item tag tail else refused
-  call vector_push<owner> vec item else held
-  add i i 1
-  jump next
-held:
-  drop item
-refused:
-  return err
-done:
-  return ok
-end
+fn fill(edit vec:Vector<owner>, base count:word)
+  for i in 0..count
+    tag := base + i
+    vector_push(edit vec, owner.from(tag, tag ^ 90)?)?
 
-# Record settlement in reverse vector order and the length before settlement.
-proc consume(vec:Vector<owner>, h:word) ok h err h
-  locals n:word item:owner tag:word
-  buffer.len n vec
-  mul h h 33
-  add h h n
-next:
-  call vector_pop<owner> vec item else empty
-  owner.load tag item 0 else settle
-  mul h h 33
-  add h h tag
-settle:
-  drop item
-  jump next
-empty:
-  call vector_release_empty<owner> vec -> done empty
-done:
-  return ok
-end
+# Record the length before removing the residents in reverse order.
+fn consume(take vec:Vector<owner>, edit h:word)
+  h = h * 33 + vec.len
+  while try invoke vector_pop(edit vec, item)
+    using item
+    on fail continue
+    h = h * 33 + item[0]
+  while !try vector_release_empty(move vec)
+    continue
 
-# Mode 0 appends with arg spare slots in the receiver. Mode 1 splits at
-# arg. Modes 2/3 reserve arg further slots, geometrically or exactly.
-pub proc transfer_trace(n:word, m:word, mode:word, arg:word, result?:word) ok = result err =
-  locals vec:Vector<owner> donor:Vector<owner> suffix:Vector<owner> cap:word before:word needed:word flag:word h:word
-  set cap n
-  eq mode 0 -> spare init
-spare:
-  add cap n arg
-init:
-  call vector_init<owner> vec cap else failed
-  call fill vec 0 n else cleanup_vec
-  call vector_init<owner> donor m else cleanup_vec
-  call fill donor 100 m else cleanup
-  set h 7
-  eq mode 0 -> append not_append
-append:
-  add needed n m
-  call vector_append<owner> vec donor -> success refused
-not_append:
-  eq mode 1 -> split reserve
-split:
-  set needed n
-  call vector_split_off<owner> vec arg suffix else refused
-  set flag 1
-  mul h h 33
-  add h h flag
-  call consume suffix h -> room room
-reserve:
-  add needed n arg
-  eq mode 2 -> geometric exact
-geometric:
-  call vector_reserve<owner> vec arg -> success refused
-exact:
-  call vector_reserve_exact<owner> vec arg -> success refused
-success:
-  set flag 1
-  jump outcome
-refused:
-  set flag 0
-outcome:
-  mul h h 33
-  add h h flag
-room:
-  buffer.capacity before vec
-  le needed before -> enough short
-enough:
-  mul h h 33
-  add h h 1
-  jump end_donor
-short:
-  mul h h 33
-end_donor:
-  call consume donor h -> end_vec end_vec
-end_vec:
-  call consume vec h -> done done
-done:
-  set result h
-  return ok
-cleanup:
-  call vector_drop<owner> donor -> cleanup_vec cleanup_vec
-cleanup_vec:
-  call vector_drop<owner> vec -> failed failed
-failed:
-  return err
-end
+pub fn transfer_trace(n m mode arg:word):word
+  cap := n
+  if mode == 0 then cap += arg
+  using on fail vec := vector_init<owner>(cap)?
+  fill(edit vec, 0, n)?
+  using on fail donor := vector_init<owner>(m)?
+  fill(edit donor, 100, m)?
+
+  h := 7 * 33
+  needed := n + arg
+  if mode == 0
+    needed = n + m
+    if try vector_append(edit vec donor) then h += 1
+  else if mode == 1
+    needed = n
+    if try invoke vector_split_off(edit vec, arg, suffix)
+      h += 1
+      invoke consume suffix h either
+  else if mode == 2
+    if try vector_reserve(edit vec, arg) then h += 1
+  else if try vector_reserve_exact(edit vec, arg)
+    h += 1
+  h = h * 33 + (needed <= vec.capacity)
+  invoke consume donor h either
+  invoke consume vec h either
+  return h
 
 pub resource Duty box:owner
 
-pub proc held_transfer(first:word, second:word, split:word, unused:word, result?:word) ok = result err =
-  locals vec:Vector<Duty> donor:Vector<Duty> suffix:Vector<Duty> d:Duty box:owner check:word h:word cap:word
-  set h 7
-  set cap 2
-  call vector_init<Duty> vec cap else failed
-  set cap 1
-  call vector_init<Duty> donor cap else clean_vec
-  xor check first 90
-  owner.from box first check else both
-  pack d box
-  call vector_push<Duty> vec d else item
-  xor check second 90
-  owner.from box second check else both
-  pack d box
-  call vector_push<Duty> donor d else item
-  call vector_append<Duty> vec donor else both
-  call vector_split_off<Duty> vec split suffix else both
-  call consume_duties suffix h -> finish finish
-finish:
-  call consume_duties vec h -> retained retained
-retained:
-  call consume_duties donor h -> done done
-done:
-  set result h
-  return ok
-item:
-  unpack d box
-  drop box
-both:
-  call consume_duties donor h -> clean_vec clean_vec
-clean_vec:
-  call consume_duties vec h -> failed failed
-failed:
-  return err
-end
+fn push_duty(edit vec:Vector<Duty>, tag:word)
+  box := owner.from(tag, tag ^ 90)?
+  duty:Duty := .(move box)
+  on fail
+    unpack duty box
+    drop box
+  vector_push(edit vec, move duty)?
 
-proc consume_duties(vec:Vector<Duty>, h:word) ok h err h
-  locals item:Duty box:owner val:word
-next:
-  call vector_pop<Duty> vec item else release
-  unpack item box
-  owner.load val box 0 else settle
-  mul h h 33
-  add h h val
-settle:
-  drop box
-  jump next
-release:
-  call vector_release_empty<Duty> vec -> done release
-done:
-  return ok
-end
+fn settle(take vec:Vector<Duty>, edit h:word)
+  while try invoke vector_pop(edit vec, duty)
+    unpack duty box
+    using box
+    on fail continue
+    h = h * 33 + box[0]
+  while !try vector_release_empty(move vec)
+    continue
+
+pub fn held_transfer(first second split unused:word):word
+  h := 7
+  vec := vector_init<Duty>(2)?
+  on fail
+    invoke settle vec h either
+  donor := vector_init<Duty>(1)?
+  on fail
+    invoke settle donor h either
+  push_duty(edit vec, first)?
+  push_duty(edit donor, second)?
+  vector_append(edit vec donor)?
+  suffix := vector_split_off(edit vec, split)?
+  invoke settle suffix h either
+  invoke settle vec h either
+  invoke settle donor h either
+  return h
