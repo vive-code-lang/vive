@@ -59,31 +59,23 @@ def body(rng, program):
 
 def source(arms, window):
     def render(ops):
-        return "\n".join(f"      tmp = tmp {op} {arg};" for op, arg in ops)
+        return "\n".join(f"      tmp = tmp {op} {arg}" for op, arg in ops)
     actuals = "data[i,width], bias" if window else "data, i"
-    return f'''frame module experiment;
-import "put.vive";
-proc transform(data:mutbytes, val steps:word, val seed:word, output?:word) ok(=,output) err(=) {{
-  let i:word, state:word, byte:word, tmp:word, next:word, width:word, bias:word;
-  i = 0;
-  state = seed;
-  width = ((seed >> 1) & 3) +% 1;
-  bias = seed & 1;
-  while i < steps {{
-    bytes.load(byte, data, i) ?;
-    tmp = state ^ byte;
-    if tmp < seed {{
+    return f'''import "put.vive" (put)
+pub fn transform(edit data:mutbytes, steps seed:word) -> output:word
+  state := seed
+  width := ((seed >> 1) & 3) +% 1
+  bias := seed & 1
+  for i in ..steps
+    byte := data[i]?
+    tmp := state ^ byte
+    if tmp < seed
 {render(arms[0])}
-    }} else {{
+    else
 {render(arms[1])}
-    }}
-    invoke put({actuals}, tmp, next) ?;
-    state = next;
-    drop(next);
-    i = i +% 1;
-  }}
-  return ok(output = state);
-}}
+    invoke put({actuals}, tmp, next) ?
+    state = next
+  return state
 '''
 
 

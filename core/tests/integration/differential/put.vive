@@ -1,4 +1,4 @@
-proc put in data:mutbytes index:word value:word next?:word ok = next err =
+pub proc put in data:mutbytes index:word value:word next?:word ok = next err =
   locals low:word
   and low value 255
   bytes.store data index low ?
