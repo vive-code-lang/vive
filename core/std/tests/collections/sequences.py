@@ -1,5 +1,4 @@
 """Exercise vector and deque growth, indexing, ordering and use after drop."""
-import os
 import random
 import subprocess
 
@@ -61,14 +60,14 @@ def sequence(root, vector=False, refuse=False):
 
 def check_rejected(root):
     src = root / 'after-drop.vive'
-    imports = '\n'.join('import ' + os.path.relpath(CORE / 'std' / f'{lib}.vive', root)
-                        for lib in ('vector', 'sequence'))
-    src.write_text(imports + '\nproc main in %Vector.empty ok - err -\n'
+    src.write_text('import std.sequence (vec_init, vec_drop, vec_pop)\n'
+                   'pub proc main in %Vector.empty ok - err -\n'
                    '  call vec_init else failed_init\n  call vec_drop else failed_init\n'
                    '  call vec_pop -> done done\ndone:\n  cleanup\n  return ok\n'
                    'failed_init:\n  return err\nend\n')
     result = subprocess.run([BACKEND, src], cwd=CORE, capture_output=True, text=True)
-    assert result.returncode == 1 and not result.stdout and 'call vec_pop' in result.stderr, result.stderr
+    assert result.returncode == 1 and not result.stdout, result
+    assert 'vec_pop' in result.stderr and 'not definitely live' in result.stderr, result.stderr
 
 
 def sequences(programs):

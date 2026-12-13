@@ -1,4 +1,4 @@
-proc main in a b value ok - err -
+pub proc main in a b value ok - err -
   set a 73
   save a 49
   move a b

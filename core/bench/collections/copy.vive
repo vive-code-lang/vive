@@ -1,4 +1,4 @@
-proc main in data dest value ok - err -
+pub proc main in data dest value ok - err -
   alloc data 4 else init_failed
   alloc dest 4 else second_failed
   set value 0

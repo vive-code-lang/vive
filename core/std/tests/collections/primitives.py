@@ -1,12 +1,11 @@
 """Exercise bit counts, shifts, sorting scratch, buffer growth, copies and word moves."""
-import os
 
 from check import CORE, HERE, MAX, check, replay
 
 
-def bit_counts(root):
-    lines = ['import ' + os.path.relpath(CORE / 'std/bit_count.vive', root),
-             'proc main in x y ok - err -', '  set x 0', '  ctz y x', '  eq y 64 else bad']
+def bit_counts():
+    lines = ['import std.bit_count (bits_count_ones, bits_count_ones32)',
+             'pub proc main in x y ok - err -', '  set x 0', '  ctz y x', '  eq y 64 else bad']
     for shift in range(64):
         lines += [f'  shl x 1 {shift + 64}', '  ctz y x', f'  eq y {shift} else bad',
                   f'  shr y x {shift + 128}', '  eq y 1 else bad']
@@ -18,8 +17,7 @@ def bit_counts(root):
 
 
 def primitives(programs):
-    root = programs.work
-    assert check(programs, 'bit-counts', bit_counts(root)) == 0
+    assert check(programs, 'bit-counts', bit_counts()) == 0
     for name, probe in [('radix', 'verify_sort'), ('scratch', 'verify')]:
         source = (HERE / (name + '.vive')).read_text()
         check(programs, name, source + f'  {probe}(0)?\n')

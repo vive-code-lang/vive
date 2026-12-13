@@ -1,4 +1,4 @@
-proc main in data value ok - err -
+pub proc main in data value ok - err -
   alloc data 0 else init_failed
   set value 0
   grow data 4 else bad

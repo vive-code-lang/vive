@@ -12,10 +12,10 @@ from core.tests.integration.program_cases import CORE, TOOLS, Programs
 BACKEND = TOOLS / 'nativeC'
 MAX = (1 << 64) - 1
 FAMILIES = {
-    'vec': ('vector', 'Vector'),
+    'vec': ('sequence', 'Vector'),
     'seq': ('sequence', 'Deque'),
     'map': ('hash_map', 'Map'),
-    'set': ('hash_set', 'Set'),
+    'set': ('hash_map', 'Set'),
 }
 DENY_SEQUENCE_GROWTH = ('--deny', '0', '1')
 DENY_TABLE_GROWTH = ('--deny', '17', '0')
@@ -27,14 +27,14 @@ class Trace:
         library, brand = FAMILIES[family]
         self.drop = family + '_drop'
         self.body = [
-            f'import {os.path.relpath(CORE / "std" / (library + ".vive"), root)}',
-            f'proc main in %{brand}.empty ok - err -',
+            f'import "{os.path.relpath(CORE / "std" / (library + ".vive"), root)}" as c',
+            f'pub proc main in %{brand}.empty ok - err -',
         ]
         if capacity is None:
-            self.body.append(f'  call {family}_init else init_failed')
+            self.body.append(f'  call c.{family}_init else init_failed')
         else:
             slot = 'index' if family in ('seq', 'vec') else 'key'
-            self.body += [f'  set {slot} {capacity}', f'  call {family}_with_capacity else init_failed']
+            self.body += [f'  set {slot} {capacity}', f'  call c.{family}_with_capacity else init_failed']
         self.steps = 0
 
     def call(self, op, *, expect=True, result=None, **args):
@@ -43,16 +43,16 @@ class Trace:
         for slot, word in args.items():
             self.body.append(f'  set {slot} {word}')
         if expect:
-            self.body.append(f'  call {op} else bad')
+            self.body.append(f'  call c.{op} else bad')
             if result is not None:
                 self.body.append(f'  eq value {result} -> {label} bad')
                 self.body.append(label + ':')
         else:
-            self.body += [f'  call {op} -> bad {label}', label + ':']
+            self.body += [f'  call c.{op} -> bad {label}', label + ':']
 
     def source(self):
         return '\n'.join(self.body + [
-            f'  call {self.drop} else drop_failed', '  return ok', 'drop_failed:', '  return err',
+            f'  call c.{self.drop} else drop_failed', '  return ok', 'drop_failed:', '  return err',
             'bad:', '  cleanup', '  return err', 'init_failed:', '  cleanup', '  return err', 'end', '',
         ])
 

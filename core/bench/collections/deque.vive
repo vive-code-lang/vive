@@ -1,6 +1,6 @@
-import ../../std/sequence.vive
+import std.sequence (seq_init, seq_push_front, seq_push_back, seq_pop_back, seq_pop_front, seq_drop)
 
-proc main in %Deque.empty digest i n state limit_n ok digest:word err -
+pub proc main in %Deque.empty digest i n state limit_n ok digest:word err -
   call seq_init else init_failed
   set digest 0
   set i 0
