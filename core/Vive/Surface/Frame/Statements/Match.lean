@@ -214,8 +214,9 @@ private def callMatch (site : Site) (parallel : Bool) (block : Compile Unit) : C
 
 def readMatch (t : Token) (arms block : Compile Unit) : Compile Unit := do
   discard take
-  if ← accept "try" then return ← callMatch t.toSite false block
-  if ← accept "parallel" then return ← callMatch t.toSite true block
+  if placeName (← peekAt 1).text then
+    if ← accept "try" then return ← callMatch t.toSite false block
+    if ← accept "parallel" then return ← callMatch t.toSite true block
   let source ← syntaxP valueExpression
   let ty ← bindingType source
   if ty == "bytes" || ty == "mutbytes" then
