@@ -125,6 +125,16 @@ private def serves (types : Source.Reachable.Paths) (b : ProcedureBindings) :=
   let receiver := fun (t : Ty) => match t with | .named n _ => types.contains n | _ => false
   b.targets.any (·.1.head?.any receiver) || b.receivers.any (receiver ·.1) || b.families.any (types.contains ·.1)
 
+/-- Keep the instantiated selection keys before public spelling or a private
+    implementation reduces the obligation to a check of the enclosing call. -/
+def RequirementView.applications (v : RequirementView) (name : String) : List ProcInstance :=
+  (v.rows.getD name []).flatMap fun u =>
+    let chosen := u.selectedBody.toList
+    match u.goal with
+    | .binding a | .workerSafe a | .isolated a | .restricted a _ | .sharedBank a _ | .disposeOnFault a _ =>
+      a :: chosen
+    | _ => chosen
+
 /-- A public generic or a nominal receiver can bring implementations into
     scope without re-exporting the method. Follow the original duties since
     projection can discharge an exact binding. -/
@@ -134,12 +144,7 @@ def RequirementView.requiredBindings (v : RequirementView) (roots : List String)
   let mut pending := roots
   let mut edges : Source.Reachable.Imports := {}
   for (name,d) in v.procedures do
-    let calls := (v.rows.getD name []).flatMap fun u =>
-      let chosen := u.selectedBody.toList.map (·.name)
-      match u.goal with
-      | .binding a | .workerSafe a | .isolated a | .restricted a _ | .sharedBank a _ | .disposeOnFault a _ =>
-        a.name :: chosen
-      | _ => chosen
+    let calls := (v.applications name).map (·.name)
     let choices := v.methods.lookup name
     if !d.isPrivate && choices.any (serves types) then pending := name :: pending
     edges := edges.insert name (choices.elim calls (·.implementations ++ calls))
