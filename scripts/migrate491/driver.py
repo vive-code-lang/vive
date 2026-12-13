@@ -28,10 +28,10 @@ def rewrite(src):
     for rule in FRAME_RULES:
         rule.rewrite(src)
     if src.braced:
-        values.rewrite(src)
-    else:
-        for rule in LINE_RULES:
-            rule.rewrite(src)
+        return values.rewrite(src)
+    for rule in LINE_RULES:
+        rule.rewrite(src)
+    return ()
 
 
 def propose(paths, draft, features=(), libraries=()):
@@ -41,12 +41,15 @@ def propose(paths, draft, features=(), libraries=()):
         manifests, files = observe_project(paths[0], draft, features)
     else:
         manifests, files = [], observe_files(paths, draft, libraries)
+    additions = {}
     for src in files.values():
-        rewrite(src)
+        modules = rewrite(src)
+        if manifests and modules:
+            additions.setdefault(src.manifest, set()).update(modules)
     files = files.copy()
     for path in manifests:
         src = Source(path, path.read_bytes().decode())
-        packages.manifest(src)
+        packages.manifest(src, sorted(additions.get(path, ())))
         files[path] = src
     return files, {path: src.apply() for path, src in files.items()}
 

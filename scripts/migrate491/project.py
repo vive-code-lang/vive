@@ -24,7 +24,7 @@ def requests(draft, root, features):
             raise ValueError(f"migrate {package.path} from source and repack it")
         deps = [p.identity for p in closure(package)]
         yield dict(package.source_request(), imports=deps, manifest=str(package.path),
-                   features=package.features)
+                   features=package.features, exports=list(package.exports))
 
 
 def providers(catalogs, packages, draft):
@@ -109,6 +109,8 @@ def observe_project(path: Path, draft: Path, features=()):
         files = report.pop("files")
         report["spawn"] = list(map(locate, report["spawn"]))
         for name, info in files.items():
+            if tree := info.get("migration"):
+                tree["exports"] = package["exports"]
             for proc in info["procedures"]:
                 proc["location"] = locate(proc["location"])
                 proc["origin"] = locate(proc["origin"])

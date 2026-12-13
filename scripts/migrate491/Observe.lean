@@ -106,7 +106,7 @@ def report (root : String) (libraries : List String) : IO Json := do
     Json.mkObj [("inherited",Json.mkObj inherited),("providerPlans",Json.mkObj plans)]
 
 private def visibleSymbols (m : Surface.Package.Interface) (qualifier : String) :=
-  let members := m.members.keys.map fun n => (n,Surface.Package.memberName m.package m.name n)
+  let members := (m.members.keys ++ m.types.keys).map fun n => (n,Surface.Package.memberName m.package m.name n)
   (members ++ m.core.toList ++ m.nominals.toList).map fun (n,id) => (id,toJson (qualifier ++ n))
 
 private def migrationTree (r : Compiler.Package.SourceRequest) (input : Compiler.Package.LoadedSources)
@@ -119,7 +119,7 @@ private def migrationTree (r : Compiler.Package.SourceRequest) (input : Compiler
   let publicNames := m.members.fold (init := ({} : Std.HashMap String String)) fun names n f =>
     if f.public then names.insert n (Surface.Package.memberName m.package m.name n) else names
   let publicTypes := Std.HashSet.ofList <| m.types.toList.filterMap fun (n,d) =>
-    if d.isPublic then some (m.nominals.getD n n) else none
+    if d.isPublic then some (m.nominals.getD n (Surface.Package.memberName m.package m.name n)) else none
   let view : Surface.Driver.Interface := {
     moduleName := m.name, root := parsed, checked := {types := index.types,functions := index.functions},
     publicNames, publicTypes}
@@ -131,9 +131,11 @@ private def migrationTree (r : Compiler.Package.SourceRequest) (input : Compiler
   for (alias,key) in m.imports do
     let imported ← input.prepared.scope.module? key
     symbols := symbols ++ visibleSymbols imported (alias ++ ".")
+  let bodies := index.functions.filterMap fun f =>
+    if f.decl.value matches .function {body := .statements _, ..} then some f.decl.name.text else none
   let privateNames := (input.prepared.privateNames.getD disk {}).toList.map fun (n,id) => (id,toJson n)
   return Json.mkObj [("tree",Surface.SyntaxJson.tree parsed), ("frames",.arr rows), ("checked",checked),
-    ("symbols",Json.mkObj (symbols ++ visibleSymbols m "" ++ privateNames))]
+    ("symbols",Json.mkObj (symbols ++ visibleSymbols m "" ++ privateNames)),("bodies",toJson bodies)]
 
 open Compiler.Package in
 private def packageReport (r : SourceRequest) (input : LoadedSources) (checked : Core.Checked) : IO Json := do

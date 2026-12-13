@@ -36,6 +36,11 @@ class Module:
         self.prefixes = {i["path"]["text"]: i["alias"]["text"] + "." for i in tree["imports"]}
         self.prefixes[tree["module"]["text"]] = ""
         self.functions = {self.lexical(n): f for n, f in checked.get("functions", {}).items()}
+        # An authored variant body already constructs each logical alternative.
+        # A mapped native export needs its physical exits preserved separately.
+        self.value_bodies = {self.lexical(n) for n in report.get("bodies", ())}
+        prefix = tree["module"]["text"] + "."
+        self.value_bodies.difference_update(n.removeprefix(prefix) for n in report.get("exports", ()))
         self.plans = {self.lexical(n): p for n, p in report.get("providers", {}).items()}
         self.resources = {d["name"]["text"]: d["finalizer"]["text"]
                           for d in tree["declarations"] if d["kind"] == "resource" and d["finalizer"]}
@@ -347,10 +352,10 @@ class Function:
                 params.append(f"{prefix}{label}:{self.ty(ty, mode)}")
             types = "<" + ",".join(t + ":integer" for t in self.binders) + ">" if self.binders else ""
             result = reference(d["result"]) if d["result"] else f.get("result")
-            if result is None or d["exits"]:
+            if result is None or (d["exits"] and self.name not in self.module.value_bodies):
                 raise Review(f"preserve the exit mapping of {self.name}")
             header = f"{visibility}fn {self.name}{types}({', '.join(params)}):{self.ty(result)}"
-            if spawn and visibility:
+            if visibility and (spawn or "spawn" in f.get("effects", ())):
                 header += " !{spawn}"
         self.emit(0, header)
         if self.name in self.module.plans:
@@ -391,3 +396,4 @@ def rewrite(src):
         else:
             braced.rewrite(src, ts, report["frames"])
         braced.separate(src, end)
+    return ("result",) if module.needs_result else ()
