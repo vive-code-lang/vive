@@ -291,6 +291,24 @@ fn choice(x:word):Choice => ??tag
         assert fills[hole["name"]] in options(hole)
     assert not query(path, **fills)
 
+    path.write_text("""variant Pick = Value n:word derive copy forget
+fn Value(amount:word):Pick => Pick.Value(amount +% 1)
+fn clz(amount:word):word => amount +% 2
+pub fn step(x:word):word
+  a:Pick := ??tag
+  b:word := ??n
+  match a
+    Value(v) => return v +% b
+""")
+    tag, _ = query(path)
+    assert "Value(x)" in options(tag)
+    picked = next(s["text"] for s in tag["completions"] if "call" in s)
+    number, = query(path, tag=picked)
+    counted = next(s["text"] for s in number["completions"] if "call" in s)
+    path.write_text(path.read_text().replace("??tag", picked).replace("??n", counted))
+    result = subprocess.check_output([SERVER.with_name("vive"), "run", path, "step", "17"])
+    assert json.loads(result)["result"] == 37
+
     path.write_text("""fn add(`else` n:word):word => `else` + n
 pub fn run(`else` n:word):word => ??result
 """)
