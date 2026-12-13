@@ -1,6 +1,6 @@
-import ../../std/bit_copy.vive
+import std.bit_copy (bits_copy_bytes)
 
-proc copy_bits in src:bytes dst:mutbytes pos:word next?:word accepted?:word ok = next accepted err =
+pub proc copy_bits(src:bytes, dst:mutbytes, pos:word, next?:word, accepted?:word) ok = next accepted err =
   call bits_copy_bytes src dst pos -> success refused
 success: set next pos
   set accepted 1

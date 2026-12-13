@@ -1,6 +1,6 @@
 # These ordinary scans intentionally have no preflight. A later bad index
 # exposes the partially consumed indices, loaded byte and already written bytes.
-proc scan_up in data:mutbytes a:word b:word left:word value:word ok = err =
+pub proc scan_up(data:mutbytes, a:word, b:word, left:word, value:word) ok = err =
 head:
   eq left 0 -> done body
 body:
@@ -14,7 +14,7 @@ done:
   return ok
 end
 
-proc scan_down in data:mutbytes a:word b:word left:word value:word ok = err =
+pub proc scan_down(data:mutbytes, a:word, b:word, left:word, value:word) ok = err =
 head:
   eq left 0 -> done body
 body:
@@ -28,7 +28,7 @@ done:
   return ok
 end
 
-private proc scan_summary in a:word b:word left:word value:word status:word result?:word ok = result err =
+proc scan_summary(a:word, b:word, left:word, value:word, status:word, result?:word) ok = result err =
   mul result a 17
   add result result b
   mul result result 31
@@ -40,7 +40,7 @@ private proc scan_summary in a:word b:word left:word value:word status:word resu
   return ok
 end
 
-proc observe_up in data:mutbytes a:word b:word left:word result?:word ok = result err =
+pub proc observe_up(data:mutbytes, a:word, b:word, left:word, result?:word) ok = result err =
   locals value:word status:word
   set value 233
   call scan_up data a b left value -> worked refused
@@ -54,7 +54,7 @@ observed:
   return ok
 end
 
-proc observe_down in data:mutbytes a:word b:word left:word result?:word ok = result err =
+pub proc observe_down(data:mutbytes, a:word, b:word, left:word, result?:word) ok = result err =
   locals value:word status:word
   set value 233
   call scan_down data a b left value -> worked refused
@@ -68,7 +68,7 @@ observed:
   return ok
 end
 
-proc observe_bounded in data:mutbytes a:word b:word read_stop:word write_stop:word interior:word result?:word ok = result err =
+pub proc observe_bounded(data:mutbytes, a:word, b:word, read_stop:word, write_stop:word, interior:word, result?:word) ok = result err =
   locals value:word reason:word
   set value 233
   eq interior 0 -> head store
@@ -96,7 +96,7 @@ observed:
   return ok
 end
 
-private proc copy_slices in src:bytes dst:mutbytes n:word result?:word ok = result err =
+proc copy_slices(src:bytes, dst:mutbytes, n:word, result?:word) ok = result err =
   locals i:word j:word value:word
   set i 0
   set j 0
@@ -114,7 +114,7 @@ end
 
 # Both transfer forms occur in one native unit. The same-view call must still
 # propagate the first byte; split siblings inherit the admitted separation.
-proc copy_or_propagate in data:mutbytes width:word mode:word result?:word ok = result err =
+pub proc copy_or_propagate(data:mutbytes, width:word, mode:word, result?:word) ok = result err =
   locals i:word j:word
   eq mode 0 -> split propagate
 split:
