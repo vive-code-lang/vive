@@ -108,24 +108,15 @@ private def bareRead? (row : String) (ts : Array Surface.Token) : Option RangeEd
 
 /-- Prefer an inferred type only when the new checked body is unchanged.
     Keeping the annotation can preserve a widening or a context for literals. -/
-private def localEdits (row : String) (ts : Array Surface.Token) : List RangeEdit := Id.run do
-  let some first := ts[0]? | return []
-  if ts[1]?.any (·.text == ":") then
-    let some bind := ts.findIdx? (·.text == ":=") | return []
-    return [⟨first.endColumn - 1, ts[bind-1]!.endColumn - 1, ""⟩]
-  unless first.text == "let" do return []
-  let some name := ts[1]? | return []
-  let some eq := ts.find? (·.text == "=") | return []
-  let lhs := ((row.drop (name.column - 1)).take (eq.column - name.column)).trimRight
-  let compact : RangeEdit := ⟨first.column - 1, eq.column, lhs ++ " :="⟩
-  if ts[2]?.any (·.text == ":") then
-    return [{compact with text := name.text ++ " :="},compact]
-  return [compact]
+private def inferred? (ts : Array Surface.Token) : Option RangeEdit := do
+  guard (ts[1]?.any (·.text == ":"))
+  let bind ← ts.findIdx? (·.text == ":=")
+  return ⟨ts[0]!.endColumn - 1, ts[bind-1]!.endColumn - 1, ""⟩
 
 private def unitStep? (ts : Array Surface.Token) (last op : Surface.Token) (rhs : Nat) : Option RangeEdit := do
   guard (op.text == "+" || op.text == "-")
   let one ← ts[rhs]?
-  guard (one.text == "1" && ts[rhs+1]?.any fun t => t.text == "<eof>" || t.text == ";")
+  guard (one.text == "1" && ts[rhs+1]?.any (·.text == "<eof>"))
   return ⟨last.endColumn - 1, one.endColumn - 1, op.text ++ op.text⟩
 
 /-- The outer operator delimits the repeated place on the right.
@@ -150,6 +141,6 @@ def spellingEdits (row : String) (tokens : Array Surface.Token)
   let value := inputs?.bind (inputRange? tokens) <|> tupleRange? tokens <|> do
     guard conversion
     bareRead? row tokens
-  value.toList ++ localEdits row tokens ++ (updateEdit? tokens).toList
+  value.toList ++ (inferred? tokens).toList ++ (updateEdit? tokens).toList
 
 end Vive.Compiler.Inspect

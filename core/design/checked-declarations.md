@@ -312,7 +312,7 @@ or the first compiler diagnostic for each proposal. For an admitted edit,
 instructions, call and task requirements and both exits. If the
 comparison fails, `difference` explains what changed. For example,
 in [an arm of a match](../tests/integration/source_forms/match_calls.vive),
-changing `1 => invoke tick(edit count)?` to `1 => tick(edit count)?`
+changing `1 => tick(edit count)?` to `1 => return tick(edit count)?`
 replaces a jump with a return. Both calls typecheck. Removing an
 isolation requirement changes the contract even if the executable
 instructions stay the same. A local rename can also change the comparison. For edits to shared source, [compare the whole package](../../surface/EDITING.md#try-shorter-spellings-in-a-package).
@@ -353,19 +353,16 @@ For an integer conversion such as `size = word(row.count)`, the query
 can suggest `size = row.count`. A declared `size:word` preserves the
 widening. If `size` would instead inherit the field's narrower type,
 later arithmetic could overflow earlier. The tool leaves that cast alone.
-When the fresh destination is named `count`, it can suggest
+When a declared destination is named `count`, it can suggest
 `count = ..row` to preserve the wider type.
 
-For `let count:word = row.count`, the tool tries `count := row.count`.
-If inference would give `count` the field’s narrower type, it tries
-`count:word := row.count` to keep the widening.
-For an annotated binding such as `i:Count := n;` in a value function,
-it tries `i := n;` with the same check.
+For `count:word := row.count`, the tool tries `count := row.count`.
+It keeps the annotation if inference would narrow `count`.
 
 A numeric update such as `count = count + step` can become `count += step`.
 Adding or subtracting one can become `count++` or `count--`.
-The edit keeps any enclosing loop or branch and the terminating semicolon.
-For example, `if active { count = count + 1; }` becomes `if active { count++; }`.
+The edit keeps any enclosing loop or branch. For example,
+`if active then count = count + 1` becomes `if active then count++`.
 An explicit wrapping addition keeps `+%=`. The tool leaves
 `count = count * 31 + step` alone because `count *= 31 + step` would
 add before multiplying.

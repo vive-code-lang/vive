@@ -1,4 +1,4 @@
-struct Pair
+record Pair derive copy forget
   first:word
   second:word
 fn Pair_set(edit self:Pair, first second delta:word)
@@ -14,9 +14,9 @@ fn copy(edit dst:Pair, src:&Pair) -> result:word
 fn relay(first:&word, second:word) -> result:word
   return joined(first, second)?
 
-struct Row count:u8
+record Row count:u8 derive copy forget
 fn length(row:Row, terminated:word) -> size:word
-  if terminated
+  if terminated != 0
     n := word(row.count)
     n += 1
     return n
@@ -25,25 +25,26 @@ fn reset(edit dst:Pair, src:bytes, i:word)
   dst.set(src[i], 11, 11)?
 fn snapshot(src:&Pair, mode:word) -> a b stamp:word
   first second := src.first, src.second
-  if mode
+  if mode != 0
     return 7, 7, 9
   return first, second, 0
-fn pass(first:&word, second:word) -> result:word = joined(first, second)?
+fn pass(first:&word, second:word) -> result:word => joined(first, second)?
 fn count_next(row:Row, narrow:word) -> size:word
-  if narrow
+  if narrow != 0
     count := ..row
     count += 1
     return word(count)
-  count := word(row.count)
+  let count:word
+  count = word(row.count)
   count += 1
   return count
 
-private fn advance_word(edit x:word) -> next:word
+fn advance_word(edit x:word) -> next:word
   x += 1
   return x
-fn sampled_word(val x:word) -> sum:word = joined(x, advance_word(edit x)?)?
+pub fn sampled_word(val x:word) -> sum:word => joined(x, advance_word(edit x)?)?
 
-private fn distribute(prior:&word, edit x y:word)
+fn distribute(prior:&word, edit x y:word)
   ref.word x prior
   y = x
 fn shared_first(edit a b:buffer<Pair>, i j:word)

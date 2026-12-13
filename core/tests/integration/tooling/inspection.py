@@ -144,7 +144,7 @@ def forward_inputs():
     match = "tests/integration/source_forms/match_calls.vive"
     early, = inspect(match, "visit", "1 => tick(edit count)?", "1 => return tick(edit count)?")["trials"]
     assert early["admitted"] and not early["sameBody"] and "return" in early["difference"]
-    policy, = inspect(match, "caller", "visit(edit early, 0)?", "isolated visit(edit early, 0)?")["trials"]
+    policy, = inspect(match, "caller", "visit(edit early, 0)?", "isolated invoke visit(edit early, 0)?")["trials"]
     assert policy["admitted"] and not policy["sameBody"] and policy["calls"][0]["requiresIsolation"]
     # Both forms typecheck, but forwarding lends the field instead of a copy.
     loan = query("inspect", path, "copy", "line:13", "--shorten", "--try", "return joined(..src)?")
@@ -163,15 +163,15 @@ def forward_inputs():
         result = query("inspect", path, "snapshot", f"line:{line}", "--shorten")
         assert result["shorter"]["trial"]["line"].strip() == spelling
     # Inferring a byte for n changes the addition at 255.
-    first = query("inspect", path, "length", "line:20", "--shorten", "--try", "n = row.count")
+    first = query("inspect", path, "length", "line:20", "--shorten", "--try", "n := row.count")
     trial, = first["trials"]
     assert trial["admitted"] and not trial["sameBody"] and "shorter" not in first
     inline = query("inspect", path, "pass", "line:31", "--shorten")
     edit = inline["shorter"]
     assert inline["source"][edit["start"]:edit["stop"]] == "first, second"
-    assert edit["trial"]["line"].endswith("= joined(..)?")
+    assert edit["trial"]["line"].endswith("=> joined(..)?")
     # A procedure-local destination can retain the widening in a single-field copy.
-    copied = query("inspect", path, "count_next", "line:37", "--shorten")
+    copied = query("inspect", path, "count_next", "line:38", "--shorten")
     assert copied["shorter"]["trial"]["line"].strip() == "count = ..row"
 
 
@@ -212,45 +212,33 @@ def compact_bindings(root):
         assert edit["trial"]["sameBody"] and edit["trial"]["line"].strip() == spelling
 
     path.write_text("""places: word
-struct Row count:u8
+record Row count:u8 derive copy forget
 fn plus(row:Row, offset:word) -> size
-  let count:word = row.count
-  let extra:word = offset
+  count:word := row.count
+  extra:word := offset
   extra = extra +% 1
   count += 1
   extra = extra *% 31 + offset
   return count + extra
 fn inline(row:Row, offset:word) => plus(row, offset)?
+fn step(edit n:range<0,99,u8>)
+  n -= 1
+fn accumulate(n:word):word
+  x := 0
+  for i in 0..n
+    x = x + i
+  if n > 3 then x = x - 1
+  return x
 """)
-    expect("plus", 4, "count:word := row.count")
+    assert "shorter" not in query("inspect", path, "plus", "line:4", "--shorten")
     expect("plus", 5, "extra := offset")
     expect("plus", 6, "extra +%= 1")
     expect("plus", 7, "count++")
     expect("inline", 10, "fn inline(row:Row, offset:word) => plus(..)?")
     assert "shorter" not in query("inspect", path, "plus", "line:8", "--shorten")
-    path.write_text("""module steps;
-pub fn step(edit n:word) {
-  n -= 1;
-}
-domain Count = 0..99;
-pub odd(n:Count) -> Count { x:Count := n;
-x = x + n;
-x += 1;
-return x;
-}
-pub accumulate(n:Count) -> Count {
-  x := 0;
-  for i in 0..n { x = x + i; }
-  if n > 3 { x = x - 1; }
-  return x;
-}
-""")
-    expect("step", 3, "n--;")
-    expect("odd", 6, "pub odd(n:Count) -> Count { x := n;")
-    expect("odd", 7, "x += n;")
-    expect("odd", 8, "x++;")
-    expect("accumulate", 13, "for i in 0..n { x += i; }")
-    expect("accumulate", 14, "if n > 3 { x--; }")
+    expect("step", 12, "n--")
+    expect("accumulate", 16, "x += i")
+    expect("accumulate", 17, "if n > 3 then x--")
 
 
 def conditional_values(root):
