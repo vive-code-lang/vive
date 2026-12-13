@@ -24,9 +24,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {runner: ubuntu-24.04, lean: linux, platform: linux_x86_64}
+          - {runner: ubuntu-24.04, lean: linux, platform: linux_x86_64, cpu: true}
           - {runner: ubuntu-22.04-arm, lean: linux_aarch64, platform: linux_aarch64}
-          - {runner: macos-15, lean: darwin_aarch64, platform: macosx_15_0_arm64}
+          - {runner: macos-15, lean: darwin_aarch64, platform: macosx_15_0_arm64, cpu: true}
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,3 +63,19 @@ jobs:
           path: ${{ runner.temp }}/wheels/*.whl
           if-no-files-found: error
           compression-level: 0
+
+      - name: Run CPU conformance on the release target
+        if: matrix.cpu
+        id: cpu
+        shell: bash
+        env:
+          CC: clang
+          CXX: clang++
+        run: |
+          mv "$RUNNER_TEMP/unused-toolchain" "$(dirname "$(dirname "$VIVE_BENCH_LAKE")")"
+          python scripts/specs.py --lake "$VIVE_BENCH_LAKE" --cpu-conformance "$RUNNER_TEMP/cpu.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.cpu.outcome != 'skipped' }}
+        with:
+          name: cpu-${{ matrix.platform }}
+          path: ${{ runner.temp }}/cpu.json

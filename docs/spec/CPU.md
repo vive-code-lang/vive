@@ -58,6 +58,11 @@ If an upgrade makes an existing call ambiguous or requires another annotation, r
 4. Check the exit code. The report records the revision, host, toolchains and every client's status, stdout and stderr. A failed client appears in the report with its command. A setup failure before the clients start can stop the harness before it writes a report. Keep the report for each target with the release evidence.
 5. Run the [affected Core and reader checks](README.md#normal-commands) and exercise your application on the destination host. For a storage service, test journal recovery and concurrent commits across the upgrade. The [durable key-value study](../../benchmarks/studies/durable_kv/README.md) shows how to check those outcomes independently of timing.
 
+[Wheel CI](../../.github/workflows/wheels.yml) runs this same CPU command from source
+after the installed wheel smoke tests on Linux x86-64 and macOS arm64.
+Download the matching `cpu-<platform>` artifact and check the revision and
+client results in `cpu.json`. A run that fails during setup may lack a report.
+
 A target run qualifies its recorded cases and toolchain. For a formal claim, identify the particular theorem, modeled operations and assumptions. Native code generation, foreign providers and the OS each have their own trust boundary. [Proof coverage](../../core/design/checked-declarations.md#check-proof-coverage)
 
 ### Replay unchanged 1.x source
