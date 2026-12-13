@@ -184,11 +184,19 @@ pub fn other():word
                 self.assertEqual(run("pick", json.dumps([key, [row]])), dict(status="ok", result=hit))
                 self.assertEqual(run("pick", json.dumps([key, []])),
                                  dict(status="ok", result=dict(tag="Miss", payload=[])))
+                self.assertEqual(run("packet", "hex:0003616263", "0"),
+                                 dict(status="ok", result="hex:616263", edits={"pos": 5}))
+                self.assertEqual(run("packet", "hex:0004616263", "0"),
+                                 dict(status="err", result=None, edits={"pos": 0}))
+                self.assertEqual(run("tail", json.dumps([[row, key, row], 1])),
+                                 dict(status="ok", result=[key, [row]]))
                 # The second object's Boolean byte is invalid. Reading
                 # the first object still succeeds, and edits keep padding.
                 self.assertEqual(run("score", "hex:01cc0201ffbb3344", "0"), dict(status="ok", result=258))
                 self.assertEqual(run("initialize", "hex:ffcc3344ffbb3344", "1"),
                                  dict(status="err", result=None, mutableBytes=[[1, 204, 2, 1, 255, 187, 51, 68]]))
+                self.assertEqual(run("cells", "hex:ffcc3344ffbb3344", "1", "2"),
+                                 dict(status="ok", result="hex:ffbb3344", mutableBytes=[[1, 204, 2, 1, 255, 187, 51, 68]]))
                 self.assertEqual(run("reset", '["-0.0",false]'),
                                  dict(status="ok", result=False, edits={"x": "bits:9223372036854775808"}))
                 self.assertEqual(run("replace", "hex:0123", "1"),
@@ -218,6 +226,11 @@ pub fn other():word
         self.assertEqual(run('pick', json.dumps(key), json.dumps([row])), dict(status='ok', result=hit))
         self.assertEqual(run('initialize', 'hex:ffcc3344', '0'),
                          dict(status='ok', result=258, mutableBytes=[[1, 204, 2, 1]]))
+        self.assertEqual(run('packet', 'hex:ff0000ff', '1'),
+                         dict(status='ok', result='hex:', edits={'pos': 3}))
+        self.assertEqual(run('tail', json.dumps([row]), '0'), dict(status='ok', result=[row, []]))
+        self.assertEqual(run('cells', 'hex:ffcc3344', '0', '1'),
+                         dict(status='ok', result='hex:01cc0201', mutableBytes=[[1, 204, 2, 1]]))
         self.assertEqual(run('reset', '-0.0', 'false'),
                          dict(status='ok', result=0, edits={'x': 2**63}))
         escaped = json.dumps({'labels': ['🙂']})
@@ -257,21 +270,30 @@ pub fn spend(take e:Envelope):word
         self.assertEqual(issued['result']['observation'], dict(status='ok', result=envelope))
         self.assertEqual([r['error']['diagnostic']['code'] for r in attempted], ['S_ENTRY'] * 3)
 
-    def test_slice_inputs_require_all_elements_and_cannot_escape(self):
+    def test_invalid_unused_slice_element(self):
         good = dict(count=0, temp="bits:0", flags=[True, False])
-        bad = dict(good, flags=[1, False])
-        requests = [
-            dict(operation="run", path=str(CALLS), entry="pick", inputs=[good, [good, bad]]),
-            dict(operation="run", path="first.vive", entry="first", inputs=[[7]],
-                 source="pub fn first(xs:u8[]) -> selected:&u8@xs => &xs[0]\n"),
-        ]
-        replies = subprocess.check_output([ROOT / 'vive', 'serve'], text=True,
-                                          input=''.join(json.dumps(r) + '\n' for r in requests))
-        invalid, escaping = [r["error"]["diagnostic"] for r in map(json.loads, replies.splitlines())]
+        request = dict(operation="run", path=str(CALLS), entry="pick",
+                       inputs=[good, [good, dict(good, flags=[1, False])]])
+        reply = subprocess.check_output([ROOT / 'vive', 'serve'], text=True, input=json.dumps(request) + "\n")
+        invalid = json.loads(reply)["error"]["diagnostic"]
         self.assertEqual(invalid["code"], "S_INPUT")
         self.assertIn("rows[1].flags[0]", invalid["message"])
-        self.assertEqual(escaping["code"], "S_ENTRY")
-        self.assertIn("result", escaping["message"])
+
+    def test_selected_backing_and_refusal_loan(self):
+        source = """pub fn select(a:&u8[4], b:bytes, pick:bool) -> part:bytes@a|b ! previous:bytes@b
+  on fail fault()
+  if b.len > 4 fail b
+  if pick return a[2..]
+  return b
+"""
+        calls = [("hex:fe", True), ("hex:fe", False), ("hex:0001020304", True)]
+        requests = [dict(operation="run", path="select.vive", entry="select", source=source,
+                         inputs=[[0, 1, 171, 255], data, pick]) for data, pick in calls]
+        replies = subprocess.check_output([ROOT / "vive", "serve"], text=True,
+                                          input="".join(json.dumps(r) + "\n" for r in requests))
+        self.assertEqual([json.loads(r)["result"]["observation"] for r in replies.splitlines()],
+                         [dict(status="ok", result="hex:abff"), dict(status="ok", result="hex:fe"),
+                          dict(status="err", result=None, error="hex:0001020304")])
 
     def test_partial_typed_element_is_a_binding_error(self):
         request = dict(operation="run", path=str(CALLS), entry="initialize", inputs=["hex:ffcc33", 0])

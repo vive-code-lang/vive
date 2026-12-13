@@ -4854,8 +4854,11 @@ on success. Boolean `false` publishes 0 and `true` publishes 1.
 An `f32` or `f64` publishes its complete IEEE encoding as an unsigned
 integer, including the sign of zero and any NaN payload.
 A public aggregate uses its typed JSON representation, including all
-nested scalar fields. With zero or several results, `result` is an array
-in success result order.
+nested scalar fields. On either ordinary exit, a fresh loan publishes a
+snapshot of the selected range or value. `&T` and `T[]` use typed JSON.
+Byte and typed windows use `hex:` with two lowercase digits per byte,
+including padding. No descriptor survives the call. With zero or several
+results, `result` is an array in success result order.
 Ordinary refusal sets `status` to `err` and `result` to null. A nonempty
 refusal payload adds `error`, a single value or an ordered array.
 On either exit `edits` maps editable inline inputs to their final values.

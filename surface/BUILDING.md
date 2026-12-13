@@ -156,6 +156,25 @@ Here `Cell` has a Boolean byte, one padding byte and a 16-bit score.
 {"status":"ok","result":258,"mutableBytes":[[1,204,2,1]]}
 ```
 
+When an entry returns a loan, Reference copies the selected value or
+interval into the report. A reference returns the value, a slice returns
+an array and a byte or typed window returns a `hex:` string. The same
+rule applies to a refusal payload. A typed window includes its padding.
+The report carries no pointer or permission to edit the original.
+
+Here [`packet`](spec/examples/observations.vive) reads a two-byte big-endian
+size and advances `pos` after checking the extent. Increase the size
+to four and the call refuses with `pos` still zero.
+
+<!-- vive:run -->
+```sh
+./vive run surface/spec/examples/observations.vive --entry packet --inputs hex:0003616263 0
+```
+
+```json
+{"status":"ok","result":"hex:616263","edits":{"pos":5}}
+```
+
 A read-only host record takes an object with its declared fields. Use JSON
 strings for `str` and arrays for slices of text or host records. Reference
 reads one snapshot throughout the call. It does not run host callbacks.

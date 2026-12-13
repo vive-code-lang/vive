@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.HostCall
+import Vive.Core.ByteLiterals.Hex
 import Vive.Core.Foreign.Storage
 import Vive.Surface.Driver.CallJson
 
@@ -99,7 +100,7 @@ private partial def encoded (rs : List Record) (t : Ty) (v : Reference.Value) : 
   let payload ← ((r.caseFields args n.toNat).zip vs).mapM fun ((f,_),x) => encoded rs f.ty x
   return Json.mkObj [("tag",toJson r.cases[n.toNat]!.1),("payload",.arr payload.toArray)]
 
-private def inputShape : Ty → Ty
+private def snapshotShape : Ty → Ty
   | .ref elem | .slice elem | .view _ elem => elem
   | t => t
 
@@ -107,14 +108,13 @@ private def inputShape : Ty → Ty
 def prepareTyped (p : Checked) (root : String) : Result HostEntry := do
   let entry ← prepareHostEntry p root true
   let d := entry.proc.decl
-  let objects := d.args.filter fun s => !s.ty.isScalar && !(s.live && (s.ty.isMemoryView || s.ty.isHostBorrow))
+  let objects := d.args.filter fun s => !s.ty.isScalar && !(s.ty.isMemoryView || s.ty.isHostBorrow)
   if !objects.isEmpty then
     let incoming := Foreign.snapshotRecords entry.program.records (input := true)
     let returned := Foreign.snapshotRecords entry.program.records (input := false)
     for s in objects do
-      let allowed := if s.live then Foreign.admitsSnapshot incoming (inputShape s.ty)
-        else Foreign.admitsSnapshot returned s.ty
-      unless allowed do
+      let records := if s.live then incoming else returned
+      unless Foreign.admitsSnapshot records (snapshotShape s.ty) do
         let role := if s.live then s!"input '{d.hostLabel s.name}'" else "result"
         throw s!"{d.location}:1: S_ENTRY: '{d.sourceName}' needs a public copyable {role} for a JSON call"
   return entry
@@ -149,6 +149,23 @@ def bindTyped (entry : HostEntry) (inputs : Array Json) (names : String → Opti
 def bindPositional (entry : HostEntry) (inputs : List String) (names : String → Option String) :=
   bindInputs entry inputs names (fun s text => Argument.prepare s text names) JsonInput.parse
 
+/-- Observe the selected loan before releasing its backing. A typed window
+    counts elements but starts at a byte offset. -/
+private def snapshot (rs : List Record) (mem : Reference.Memory) (t : Ty) (v : Reference.Value) :
+    Result Json := do
+  match v with
+  | .reference x => encoded rs (snapshotShape t) x
+  | .slice xs first stop =>
+    let append (items : Array Json) x := do return items.push (← encoded rs (snapshotShape t) x)
+    return .arr (← xs.foldlM append (Array.emptyWithCapacity (stop - first)) first stop)
+  | .byteView view =>
+    let size ← match t with
+      | .view _ elem => (ObjectShape.layoutOf rs elem).map (·.size)
+      | _ => pure 1
+    let data := mem.regions[view.region]!
+    return .str (data.foldl ByteLiterals.appendHexByte "hex:" view.start (view.start + view.length * size))
+  | _ => encoded rs t v
+
 /-- A fault unwinds the frame. Earlier writes to borrowed regions survive. -/
 def runTyped (entry : HostEntry) (bound : Reference.Slots × Reference.Memory) (fuel := 100000)
     (policy : RunPolicy := {}) (positional := false) : Result Json := do
@@ -171,7 +188,7 @@ def runTyped (entry : HostEntry) (bound : Reference.Slots × Reference.Memory) (
       if positional then
         if let some rep := s.ty.hostResultRep? then
           return toJson (rep.decode (← Reference.readScalar slots i))
-      encoded entry.program.records s.ty (← Reference.liveAt slots i)
+      snapshot entry.program.records mem s.ty (← Reference.liveAt slots i)
     let payload ← (if ok then results.yes else results.no).toArray.mapM fun (s,i) => read s i
     let label := d.hostLabel
     let edits ← (args.filter (·.1.hostEdit)).toArray.mapM fun (s,i) => do return (label s.name,← read s i)

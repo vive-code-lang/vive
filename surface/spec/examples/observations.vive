@@ -39,3 +39,22 @@ pub fn score(rows:view<Cell>, i:word):u16 => rows[i].score
 pub fn initialize(edit rows:mutview<Cell>, i:word):u16
   rows[0] = Cell(true, 258)
   return score(rows, i)?
+
+type BE16 = bytes<u16be>
+
+pub fn packet(src:bytes, edit pos:word) -> body:bytes@src
+  size := src.BE16[@pos]
+  first := pos + 2
+  past := first + size
+  guard past <= src.len
+  pos = past
+  return src[first..past]
+
+pub fn tail(rows:Packet[], i:word) -> chosen:&Packet@rows, rest:Packet[]@rows
+  chosen = &rows[i]
+  on fail drop(chosen)
+  rest = rows[i+1..]
+
+pub fn cells(edit items:mutview<Cell>, lo hi:word) -> picked:mutview<Cell>@items
+  items[0] = Cell(true, 258)
+  return items[lo..hi]
