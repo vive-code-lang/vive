@@ -10,6 +10,7 @@ import ViveProofs.Cost
 import ViveProofs.Diagnostics
 import ViveProofs.Diagnostics.Editor.Navigation.Headers.Anchor
 import ViveProofs.Diagnostics.Editor.Navigation.Merge
+import ViveProofs.Diagnostics.Editor.Position.Relative
 import ViveProofs.Diagnostics.Editor.Snapshot.Route
 import ViveProofs.Effects.Package
 import ViveProofs.Surface.Emission.Groups
