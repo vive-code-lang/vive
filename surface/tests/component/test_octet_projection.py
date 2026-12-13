@@ -1,34 +1,19 @@
-"""Preserve new Core type metadata without accidental Surface widening."""
+"""A checked import preserves scalar width and nested slice element types."""
 from pathlib import Path
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, check
-from surface.tools.core_declarations import select_declarations, validate_interface
+from surface.tools.native_frontend import Diagnostic, request
 
-PROVIDER = Path(__file__).resolve().parents[1]/'libraries/octet-projection/provider.vive'
+CLIENT = Path(__file__).resolve().parents[1] / 'libraries/octet-projection/bytes.vive'
 
 
 class OctetProjection(unittest.TestCase):
-    def test_selection_preserves_octet_and_nested_view_types(self):
-        types = [{'kind': 'u8'}, {'kind': 'slice', 'element': {'kind': 'u8'}}]
-        procedures = [dict(name=name, params=[], keyParams=[], orderParams=[], formals=[
-            dict(name='value', ty=kind, entry=True, ok=True, err=True, loanFrom=None)])
-            for name, kind in zip(('byte_identity', 'byte_view'), types)]
-        interface = dict(procedures=procedures, nominals=[])
-        self.assertIs(validate_interface(interface), interface)
-        library = Provider.for_source(PROVIDER, interface)
-        for proc, kind in zip(procedures, types):
-            selected = select_declarations(interface, [proc['name']])
-            self.assertEqual(selected['procedures'], [proc])
-            self.assertEqual(selected['procedures'][0]['formals'][0]['ty'], kind)
-            source = f"""module octet_control;
-domain Unit=0..0;
-{proc['name']}(value:Unit)->Result[Unit,Unit];
-pub run(value:Unit)->Result[Unit,Unit] {{ return {proc['name']}(value); }}
-"""
-            with self.assertRaises(Diagnostic) as caught:
-                check(source, library, source_profile='readonly-bytes')
-            self.assertEqual(caught.exception.code, 'S_LIBRARY')
+    def test_typed_slice_and_octet_are_passed_in_order(self):
+        row = request('run', path=CLIENT, entry='check', inputs=[255, [3, 4]])
+        self.assertEqual(row['observation'], {'status': 'ok', 'result': 257})
 
-
-if __name__ == '__main__': unittest.main()
+    def test_neither_scalar_nor_slice_can_widen_to_word(self):
+        for argument, expected in [('value', 'u8'), ('input', 'slice<u8>')]:
+            source = CLIENT.read_text().replace(argument + ':u8', argument + ':word')
+            with self.subTest(argument=argument), self.assertRaisesRegex(Diagnostic, 'expected ' + expected):
+                request('check', path=CLIENT, source=source)

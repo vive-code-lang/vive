@@ -1,4 +1,19 @@
-# Octet metadata is not a Surface word binding
+# Pass one byte and a slice of bytes
+
+The [client](bytes.vive) passes a scalar and borrows two array elements.
+The [provider](provider.vive) takes `u8` and `slice<u8>` respectively.
+Replacing the scalar or the array elements with words fails at the
+checked call. Run these commands from the repository root.
+
+```sh
+./vive run surface/tests/libraries/octet-projection/bytes.vive --entry check --inputs '[9,[3,4]]'
+python3 -m unittest surface.tests.component.test_octet_projection
+```
+
+The call returns 11. See [checked Core calls](../README.md) for a caller
+that converts a returned word.
+
+## Earlier declaration query
 
 This provider freezes the query expectation before the reported Core projection
 repair: both declaration engines must preserve `value` as `{kind: u8}` and

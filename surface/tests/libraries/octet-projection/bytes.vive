@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "provider.vive" (byte_identity, byte_view)
+
+pub fn check(value:u8, input:u8[2]):word
+  byte_identity(value)?
+  byte_view(input[..])?
+  return word(value) + input.len
