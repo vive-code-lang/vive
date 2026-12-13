@@ -1,79 +1,59 @@
-"""Native statement-entry ownership against the independent preimplementation oracle."""
+"""Compare checked instruction entries with the independent reader-custody oracle."""
 import unittest
 
-from surface.tests.native import Diagnostic
-from surface.tests.component.custody_support import ORACLE, SOURCE, SourceFixture
+from surface.tests.component.custody_support import CLIENT, ORACLE
+from surface.tests.fixtures.scope_recovery import inspect
+from surface.tools.native_frontend import Diagnostic, request
+
+HEADS = {
+    'open-err': 'return Err(Code(opened))',
+    'open-ok': 'total:Total := 0',
+    'count-preheader': 'for i in 0..word(limit)',
+    'shadow-continue': 'continue',
+    'read-err-retained': 'cause := Code(data)',
+    'read-ok-retained': 'total += Total(Byte(data))',
+    'close-ok-consumed': 'Ok(_) => return Ok(total)',
+    'close-err-consumed': 'Err(code) => return Err(code)',
+    'idle-while-continue': 'continue',
+    'idle-return': 'return Ok(0)',
+    'relay-return': 'return Ok(0)',
+}
 
 
-class CustodyEntries(SourceFixture):
-    def assert_bindings(self, actual, labels):
-        self.assertEqual(len(actual), len(labels))
-        for binding, label in zip(actual, labels):
-            self.assert_binding(binding, label)
+class CustodyEntries(unittest.TestCase):
+    def test_statement_entries_preserve_custody_and_return_obligations(self):
+        lines = CLIENT.read_text().splitlines()
+        for row in ORACLE['accepted']:
+            with self.subTest(case=row['id']):
+                selection = row['select']
+                entry = ORACLE['selections'][selection]['function']
+                start = next(i for i, line in enumerate(lines) if f'fn {entry}(' in line)
+                offset = next(i for i in range(start, len(lines)) if lines[i].strip() == HEADS[selection])
+                site = inspect(CLIENT, offset + 1, entry=entry)[0]
+                readers = [s for s in site['slots'] if s['type'].endswith('Reader') and s['name'] in site['owners']]
+                self.assertEqual([s['sourceName'] for s in readers],
+                                 [ORACLE['bindings'][key]['name'] for key in row['live']])
+                for reader, key in zip(readers, row['live']):
+                    required = key in row.get('function_return_requires', [])
+                    self.assertEqual(reader['requiredLive'], dict(ok=required, err=required))
 
-    def test_eleven_independent_statement_entry_states(self):
-        report = self.sites()
-        for case in ORACLE['accepted']:
-            with self.subTest(case=case['id']):
-                site = self.select(report, case['select'])
-                self.assertEqual(site['core_admission'], 'not-run')
-                self.assert_bindings(site['live'], case['live'])
-                self.assert_bindings(site['function_return_requires'], case.get('function_return_requires', []))
-                if case['loop'] is None:
-                    self.assertIsNone(site['loop'])
-                else:
-                    expected = ORACLE['loops'][case['loop']]
-                    loop = site['loop']
-                    self.assertEqual(loop['kind'], expected['kind'])
-                    self.assertEqual(loop['site']['function'], self.function_ref(expected['function']))
-                    self.assertEqual(loop['site']['ordinal'], expected['statement'])
-                    self.assertEqual(loop['site']['head_span'], expected['head_span'])
-                    self.assert_bindings(loop['entry_requires'], expected['entry_requires'])
-                for name, label in case.get('name_resolution', {}).items():
-                    self.assert_binding(site['name_resolution'][name], label)
-                if 'trap_duty' in case:
-                    duties = site['trap_duty']
-                    self.assertEqual(len(duties), len(case['trap_duty']))
-                    for actual, expected in zip(duties, case['trap_duty']):
-                        self.assert_binding(actual['owner'], expected['owner'])
-                        self.assertEqual(actual['action'], expected['action'])
-                        if 'authority' in expected:
-                            self.assertEqual(actual['authority'], expected['authority'])
-                if case['id'] == 'A04':
-                    self.assert_bindings(site['bindings'], case['required_binding_records'])
-                    self.assertNotEqual(site['live'][0], site['visible']['h'])
-
-    def test_three_semantic_refusals_precede_any_site_report(self):
-        for name in ('R01', 'R02', 'R03'):
-            case = next(row for row in ORACLE['refused'] if row['id'] == name)
-            lines = list(ORACLE['fixtures']['client.vive'])
-            mutation = case['mutate']
-            if 'insert_before_line' in mutation:
-                lines.insert(mutation['insert_before_line']-1, mutation['text'])
-            elif 'replace_line' in mutation:
-                lines[mutation['replace_line']-1] = mutation['text']
-            else:
-                old, new = mutation['all_source_occurrences']
-                lines = [line.replace(old, new) for line in lines]
-            with self.subTest(case=name), self.assertRaises(Diagnostic) as error:
-                self.sites('\n'.join(lines)+'\n', retained=name == 'R02')
-            self.assertEqual(error.exception.code, case['expected_code'])
-
-    def test_error_in_later_helper_discards_earlier_entry_state(self):
-        before, helper = SOURCE.split('relay(edit h:Reader)')
-        broken = before + 'relay(edit h:Reader)' + helper.replace('return Ok(0);', 'done := close_reader(h)?; return Ok(0);')
-        with self.assertRaises(Diagnostic) as error:
-            self.sites(broken)
-        self.assertEqual(error.exception.code, 'S_RESOURCE')
-        healthy = self.select(self.sites(), 'open-ok')
-        self.assert_bindings(healthy['live'], ['run.owner'])
-
-    def test_collection_preserves_api_and_repeated_observations(self):
-        before = self.checked().api()
-        report = self.sites()
-        self.assertEqual(self.checked().api(), before)
-        self.assertEqual(self.sites(), report)
-        self.assertEqual(set(self.select(report, 'open-ok')['domains']), {'Total', 'Code'})
+    def test_inspection_refuses_an_invalid_edge_or_unselected_helper(self):
+        source = CLIENT.read_text()
+        retained = '''
+fn reject(take owner:Reader) -> data:word ! owner data
+  fail owner,0
+'''
+        for before, after, extra, message in [
+            ('h:Code := 0', 'invoke p.close_reader(h,extra) either\n        h:Code := 0', '',
+             "different ownership states for 'h'"),
+            ('on fail invoke p.close_reader', 'on fail invoke reject', retained,
+             "different ownership states for 'h'"),
+            ('  return Ok(0)\n\nfn relay', '  return missing\n\nfn relay', '', "unknown place 'missing'"),
+            ('fn relay(edit h:Reader):Reply', 'fn relay(edit h:Reader):Reply\n  closed := close(move h)?', '',
+             "'h' is not definitely live"),
+        ]:
+            with self.subTest(change=after), self.assertRaisesRegex(Diagnostic, message):
+                request('inspect', path=CLIENT, entry='run', source=source.replace(before, after) + extra)
 
 
 if __name__ == '__main__':

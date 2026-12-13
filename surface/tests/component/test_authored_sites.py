@@ -1,47 +1,31 @@
-"""Native authored identities against the independent, hand-located custody oracle."""
+"""Lexical visibility and authored declaration positions in a checked reader."""
 import unittest
 
-from surface.tests.component.custody_support import ORACLE, SOURCE, SourceFixture
+from surface.tests.component.custody_support import CLIENT
+from surface.tools.native_frontend import Diagnostic, request
 
 
-class AuthoredSites(SourceFixture):
-    def test_all_literal_function_binding_and_statement_ids(self):
-        report = self.sites()
-        self.assertEqual(len(report['functions']), 6)
-        for name in ORACLE['functions']:
-            self.assertIn(self.function_ref(name), report['functions'])
-        for label, expected in ORACLE['bindings'].items():
-            matches = [row for row in report['bindings']
-                       if row['function'] == self.function_ref(expected['function'])
-                       and row['name_span'] == expected['span']]
-            self.assertEqual(len(matches), 1, label)
-            self.assert_binding(matches[0], label)
-        for name in ORACLE['selections']:
-            self.select(report, name)
+class AuthoredSites(unittest.TestCase):
+    def test_initializer_sees_the_owner_and_the_loop_counter_stays_local(self):
+        source = CLIENT.read_text()
+        request('check', path=CLIENT, source=source.replace('total = Total(h)', 'total = Total(i)'))
+        for before, after, message in [
+            ('h:Code := 0', 'h:Code := Code(h)', 'expected an integer, found Reader'),
+            ('for i in 0..word(limit)', 'for i in 0..i', "unknown place 'i'"),
+            ('Ok(_) => return Ok(total)', 'Ok(_) => return Ok(Total(i))', "unknown place 'i'"),
+        ]:
+            with self.subTest(after=after), self.assertRaisesRegex(Diagnostic, message):
+                request('check', path=CLIENT, source=source.replace(before, after, 1))
 
-    def test_scope_visibility_is_before_binding_and_after_branch_scope(self):
-        report = self.sites()
-        def visible(name):
-            return self.select(report, name)['visible']
-        self.assertNotIn('total', visible('open-ok'))
-        self.assertNotIn('i', visible('count-preheader'))
-        self.assertNotIn('i', visible('idle-preheader'))
-        self.assert_binding(visible('shadow-continue')['h'], 'run.shadow')
-        self.assert_binding(visible('read-err-retained')['h'], 'run.owner')
-        self.assert_binding(visible('read-err-retained')['i'], 'run.index')
-        self.assertNotIn('i', visible('close-err-consumed'))
-
-    def test_spans_track_the_authored_source_across_requests(self):
-        original = self.sites()
-        moved = self.sites('// header é\n' + SOURCE)
-        for previous, actual in zip(original['functions'], moved['functions'], strict=True):
-            self.assertEqual((previous['name'], previous['ordinal']), (actual['name'], actual['ordinal']))
-            start, column, end, stop = previous['name_span']
-            self.assertEqual(actual['name_span'], [start+1, column, end+1, stop])
-        for previous, actual in zip(original['statements'], moved['statements'], strict=True):
-            self.assertEqual((previous['kind'], previous['ordinal']), (actual['kind'], actual['ordinal']))
-            start, column, end, stop = previous['head_span']
-            self.assertEqual(actual['head_span'], [start+1, column, end+1, stop])
+    def test_unicode_and_crlf_shift_unsaved_declarations_by_one_line(self):
+        overlay = '# café 🌿\r\n' + CLIENT.read_text().replace('\n', '\r\n')
+        for entry in ('run', 'idle', 'relay'):
+            with self.subTest(entry=entry):
+                original, = request('signature', path=CLIENT, entry=entry)['signatures']
+                moved, = request('signature', path=CLIENT, entry=entry, source=overlay)['signatures']
+                location = original['declaration']
+                self.assertEqual(moved['declaration'], dict(location, line=location['line'] + 1))
+                self.assertEqual(moved['frame'], original['frame'])
 
 
 if __name__ == '__main__':

@@ -1,38 +1,13 @@
 """Replay a checked body edit against independent file histories and two neighboring callers."""
 import json
-import os
 import subprocess
 import unittest
 
 from surface.tests.fixtures.core import collection_rows
 from surface.tests.fixtures.loop_cleanup import controls
-from surface.tests.fixtures.packages import ROOT, workspace
-from surface.tests.fixtures.scope_recovery import HISTORIES, PROVIDER, SOURCE, edit, inspect, line_of, model, stage
+from surface.tests.fixtures.packages import workspace
+from surface.tests.fixtures.scope_recovery import HISTORIES, PROVIDER, SOURCE, build, edit, inspect, line_of, model, stage
 from surface.tools.native_frontend import request
-
-OBSERVER = '''import "reader.vive" as s
-
-pub fn project(input:word) -> tag payload:word
-  match s.run(s.Code(input))?
-    Ok(value) => return 0,word(value)
-    Err(code) => return 1,word(code)
-
-pub fn observe(input reserved last:word) -> tag payload padding:word
-  t,v := project(input)?
-  return t,v,0
-'''
-
-
-def build(path, provider):
-    generated = path.with_suffix('.c')
-    generated.write_bytes(subprocess.check_output([
-        ROOT / 'core/.lake/build/bin/nativeC', 'export', path, 'observe', 'vive_loop',
-        '--trust-foreign-module', provider]))
-    binary = path.with_name('observer')
-    subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-O2', '-DVIVE_OBSERVER_REPORT',
-                    '-I', ROOT / 'core/runtime', generated, ROOT / 'surface/authoring/count-resource/observer.c',
-                    '-o', binary], check=True)
-    return binary
 
 
 class ScopedRecoveryPrerequisites(unittest.TestCase):
@@ -53,14 +28,13 @@ class ScopedRecoveryPrerequisites(unittest.TestCase):
                 body = meta['body']
                 before = body[:body.index('    if recover')] + body[body.index('    prior:Reply'):]
                 observer = path.with_name('observe.vive')
-                observer.write_text(OBSERVER)
                 replacement = work / 'worker.body'
                 for version, selected in [('before', before), ('intended', body)]:
                     provider.write_bytes(PROVIDER.read_bytes())
                     replacement.write_text(selected)
                     meta = edit(path, 'apply', '--expect', meta['revision'], '--body-file', replacement)
                     self.assertEqual(request('api', path=path), api)
-                    binary = build(observer, provider)
+                    binary = build(observer, provider, 'Code')
                     for row in HISTORIES:
                         if row['edition'] != edition:
                             continue

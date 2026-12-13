@@ -1,5 +1,30 @@
 # One selected custody boundary
 
+The [reader](reader.vive) owns `h` across a counted loop. In its first
+iteration a scalar also called `h` is visible inside the branch. The
+`continue` keeps the reader live. Outside the branch, `read_reader`
+uses the original owner.
+
+```sh
+./dev build vive nativeC surfaceCompiler collectionCases
+./vive inspect surface/tests/context/custody/reader.vive run line:25
+./vive inspect surface/tests/context/custody/reader.vive relay line:47
+python3 -m unittest surface.tests.component.test_custody_entries surface.tests.component.test_custody_smoke surface.tests.component.test_authored_sites surface.tests.component.test_authored_snapshot
+```
+
+For each checked instruction, `owners` lists physical slots and
+`slots` gives their source names, types and required exit states.
+`run` has to consume the reader. `relay` must retain its input on
+both exits. The tests use the 11 [entry states](oracle.json), including
+an owner-free nested loop. Static inspection alone does not establish
+that a particular input reaches a statement. The four [execution
+histories](native-smoke.json) compare Reference results with file
+events, finalizations, exact handle identity and published output.
+
+## Earlier authored custody study
+
+The notes below describe the [draft collector](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/context/custody).
+
 This frozen [source and oracle](oracle.json) precedes collector implementation.
 It specifies one exact authored statement entry: live owner identities, the
 function's return obligation and the nearest loop's continuing obligation.
