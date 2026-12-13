@@ -8,7 +8,7 @@
 bool vive_integer_projection(const uint8_t *, size_t, uint8_t *, size_t, uint64_t,
                              uint64_t, uint64_t, uint64_t, uint64_t);
 bool vive_signed_samples(const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
-bool vive_less_row(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
+bool vive_less_row(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t);
 void reference_less(const float *, const float *, uint32_t *, uint64_t);
 void reference_projection(float *, const float *, uint64_t, uint64_t, uint64_t, int64_t, uint64_t);
 
@@ -29,15 +29,21 @@ static void check_predicates(void)
         int flags = fetestexcept(FE_ALL_EXCEPT);
         feclearexcept(FE_ALL_EXCEPT);
         assert(vive_less_row((uint8_t *)a, sizeof a, (uint8_t *)b, sizeof b,
-                             (uint8_t *)out, sizeof out, 128));
+                             (uint8_t *)out, sizeof out, 0, 128));
         assert(fetestexcept(FE_ALL_EXCEPT) == flags && !memcmp(out, expected, sizeof out));
     }
     /* A short first input stops before reading the signaling NaN in the second. */
     out[0] = out[2] = 19;
     feclearexcept(FE_ALL_EXCEPT);
     assert(!vive_less_row((uint8_t *)a, 8, (uint8_t *)b, sizeof b,
-                          (uint8_t *)out, sizeof out, 128));
+                          (uint8_t *)out, sizeof out, 0, 128));
     assert(out[0] == 1 && out[2] == 19 && !fetestexcept(FE_ALL_EXCEPT));
+
+    /* Scaling this cell index by four would wrap to byte zero. */
+    out[0] = 19;
+    assert(!vive_less_row((uint8_t *)a, sizeof a, (uint8_t *)b, sizeof b,
+                          (uint8_t *)out, sizeof out, UINT64_C(1) << 62, 1));
+    assert(out[0] == 19);
 }
 
 void check_region_integers(void)

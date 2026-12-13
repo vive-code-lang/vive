@@ -8,7 +8,7 @@ fn add_energy(samples:bytes, count:word, seed:f32) -> total:f32
   let sum x next:f32
   sum = seed
   for i in 0..count
-    raw := samples.u32le[@i *% 4]?
+    raw := samples.u32le[i]?
     fp.from_bits x raw ?
     invoke accumulate32 sum x next ?
     sum = next
@@ -35,7 +35,7 @@ static for (name, layout, step, combine, watch) in [
     for row in 0..rows
       fp.from_bits sum 0
       for col in 0..width
-        raw := samples.layout[@(row *% width +% col) *% 8]?
+        raw := samples.layout[row *% width +% col]?
         fp.from_bits sample raw
         invoke step sum sample next ?
         sum = next
@@ -43,13 +43,13 @@ static for (name, layout, step, combine, watch) in [
           current := sum.bits
           invoke observe_sum current ?
         drop sample, next
-      output.layout[@row *% 8] = sum.bits
+      output.layout[row] = sum.bits
       drop(sum)
     static if combine
       # The final fold carries its accumulator in the first output cell.
       for i in 1..rows
         head := output.layout[0]?
-        term := output.layout[@i *% 8]?
+        term := output.layout[i]?
         fp.from_bits sum head
         fp.from_bits sample term
         invoke step sum sample next ?

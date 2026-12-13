@@ -3808,7 +3808,10 @@ generated C selects the native region on Clang and GCC configurations
 that provide the required byte-order helpers.
 
 The generated worker first checks the complete access sequence, index
-scaling, narrow inputs and progress of each loop. This pass uses only
+scaling, narrow inputs and progress of each loop. For `samples.u32le[i]`,
+it checks that the cell index fits when scaled by four. A failed
+multiplication takes the original refusal path before that access.
+This pass uses only
 geometry and leaves stores and floating evaluation to the subsequent pass.
 If preflight declines, the ordinary checked worker runs from entry, so a
 later refusal still exposes the writes that precede it. On success the data

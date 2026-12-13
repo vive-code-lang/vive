@@ -37,6 +37,7 @@ private def test (r : Render) (pc : Nat) : String :=
   | _ => unreachable!
 
 private def binary (fn : Bin) (a b : Arg) := Id.run do
+  if fn matches .mulHi then return "UINT64_C(0)"
   let right := if fn matches .shl | .shr then "(" ++ word b ++ " & 63)" else word b
   let op := match fn with
     | .add => "+" | .sub => "-" | .mul => "*" | .band => "&" | .bor => "|"

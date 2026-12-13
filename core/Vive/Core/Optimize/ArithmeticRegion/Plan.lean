@@ -89,18 +89,18 @@ private def postdominators (succ : Array (List Nat)) (reachable : Array Nat) : A
 private def inputs (a b : Arg) : List Nat :=
   [a,b].filterMap fun | .reg i => some i | _ => none
 
-private def loopShape? (p : CheckedProc) (r : Vive.ControlFlow.NaturalLoop)
+private def loopShape? (code : Array Instr) (r : Vive.ControlFlow.NaturalLoop)
     (rank : Array Nat) (phis : List Nat) (slots : Array Slot) : Option Loop := do
   let mut pc := r.header
   let mut before := #[]
   while true do
-    let .step op yes no := p.code[pc]! | return ← none
+    let .step op yes no := code[pc]! | return ← none
     if let .cmp _ a b := op then
       let positive := r.covers rank[yes]!
       guard (positive != r.covers rank[no]!)
       let mut needed : Std.HashSet Nat := .ofList (inputs a b)
       for prior in before.reverse do
-        match p.code[prior]! with
+        match code[prior]! with
         | .step (.bin _ d x y) .. => if needed.contains d then
             needed := (inputs x y).foldl (·.insert ·) (needed.erase d)
         | .step (.set d (.reg x)) .. => if needed.contains d then needed := (needed.erase d).insert x
@@ -121,31 +121,31 @@ private def mark (pc : Nat) : Builder Unit := do
 
 /-- Reconstruct control from checked successors. A shared or unstructured
     block fails admission instead of duplicating its effects. -/
-private partial def structureFrom (p : CheckedProc) (loops : Array (Option Loop))
+private partial def structureFrom (code : Array Instr) (loops : Array (Option Loop))
     (joins : Array Nat) (window : Loop → Array Body → Option Window) (start stop : Nat) : Builder (Array Body) := do
   let mut pc := start
   let mut body := #[]
-  while pc != stop && pc != p.code.size do
+  while pc != stop && pc != code.size do
     if let some loop := loops[pc]! then
       for site in loop.before do mark site
       mark loop.test
-      let inside ← structureFrom p loops joins window loop.first loop.head
+      let inside ← structureFrom code loops joins window loop.first loop.head
       body := body.push (.loop {loop with window := window loop inside} inside)
       pc := loop.exit
     else
       mark pc
-      match p.code[pc]! with
+      match code[pc]! with
       | .jump target => pc := target
       | .step (.cmp ..) yes no =>
         if yes == no then pc := yes
         else
           let join := joins[pc]!
-          let left ← structureFrom p loops joins window yes join
-          let right ← structureFrom p loops joins window no join
+          let left ← structureFrom code loops joins window yes join
+          let right ← structureFrom code loops joins window no join
           body := body.push (.branch pc left right)
           pc := join
       | .step _ yes _ => body := body.push (.step pc); pc := yes
-      | .ret _ => body := body.push (.step pc); pc := p.code.size
+      | .ret _ => body := body.push (.step pc); pc := code.size
       | .fault => failure
   return body
 
@@ -278,8 +278,9 @@ private def admit (p : CheckedProc) (ctx : Context) (effects : EffectPlan)
   let mut lengths := Array.replicate argc false
   let mut calls := Array.replicate p.code.size none
   let mut wantsOrder := false
+  let mut flow := p.code
   for h : pc in [:p.code.size] do
-    let .step op _ _ := p.code[pc] | continue
+    let .step op yes _ := p.code[pc] | continue
     if let some d := destination? op then
       check (d ≥ argc || !slots[d]!.live) .replacesInput pc
       if payload[d]! != 0 then
@@ -296,6 +297,13 @@ private def admit (p : CheckedProc) (ctx : Context) (effects : EffectPlan)
     match op with
     | .cmp _ a b => check (geometry a && geometry b) .sampleGeometry pc
     | .set _ a => check (geometry a) .sampleGeometry pc
+    | .bin .mulHi d a (.lit _) =>
+      check (geometry a) .sampleGeometry pc
+      let .step (.cmp .eq (.reg i) (.lit 0)) next _ := p.code[yes]! | throw ⟨.unsupportedOperation, pc⟩
+      check (d == i) .unsupportedOperation pc
+      -- checksFor requires a zero high word. Bypass its immediate
+      -- test only from this producer, leaving other predecessors alone.
+      flow := flow.set! pc (.step op next next)
     | .bin b _ a c =>
       check (safeBin b) .unsupportedOperation pc
       check (geometry a && geometry c) .sampleGeometry pc
@@ -328,7 +336,7 @@ private def admit (p : CheckedProc) (ctx : Context) (effects : EffectPlan)
       if (cursor.instruction p.code[pc]!).during.observable then throw ⟨.observableOperation, pc⟩
       throw ⟨.unsupportedOperation, pc⟩
   let checks := p.code.mapIdx (fun pc op => checksFor payload op scales[pc]! calls[pc]!)
-  let succ := edges p.code
+  let succ := edges flow
   let forest := Vive.ControlFlow.LoopForest.discover succ
   check forest.irreducible.isEmpty .unstructured
   check (!forest.loops.isEmpty) .noLoop
@@ -336,7 +344,7 @@ private def admit (p : CheckedProc) (ctx : Context) (effects : EffectPlan)
   let mut regions := Array.replicate p.code.size none
   for r in forest.loops do
     let parameters := (p.graph.parametersAt r.header).filterMap (·.value.home?)
-    let some loop := loopShape? p r forest.rank parameters slots | throw ⟨.loopShape, r.header⟩
+    let some loop := loopShape? flow r forest.rank parameters slots | throw ⟨.loopShape, r.header⟩
     loops := loops.set! r.header (some loop)
     regions := regions.set! r.header (some r)
   for pc in forest.reachable do
@@ -353,7 +361,7 @@ private def admit (p : CheckedProc) (ctx : Context) (effects : EffectPlan)
     let trip ← byTest[loop.test]?
     let pcs ← body.mapM fun | .step pc => some pc | _ => none
     Window.ofTrip? p payload slots checks trip loop.rankSlot pcs
-  let some (body,seen) := (structureFrom p loops joins window 0 p.code.size).run (Array.replicate p.code.size false)
+  let some (body,seen) := (structureFrom flow loops joins window 0 flow.size).run (Array.replicate flow.size false)
     | throw ⟨.unstructured,none⟩
   check (forest.reachable.all (fun pc => seen[pc]!)) .unstructured
   let marked := fun name => ctx.calls[name]? matches some (.admitted (.expression _ _ _ true))

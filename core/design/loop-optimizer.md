@@ -1418,6 +1418,13 @@ It has no contracts for other workers.
 - A [record exchange](../Vive/Core/Optimize/RecordFields/Exchange.lean) tracks the new and displaced values. A field already holding the same SSA value needs no transfer. Calls, writes and joins can invalidate that fact.
 - An authored `region_expr` permits contraction within its expression. [Arithmetic planning](../Vive/Core/Optimize/ArithmeticRegion/Plan.lean) checks the caller's control flow, windows and conversion domains. An [`ordered` recurrence](../Vive/Core/Optimize/ArithmeticRegion/Ordered.lean) constrains the loop that carries the dependency. [Square-root analysis](../Vive/Core/SSA/FloatFacts.lean) can justify a constrained IEEE operation on sums of squares. Unknown inputs keep library domain-error handling.
 
+Use `samples.u32le[i]?` to read cell `i` in an arithmetic region.
+When the checked multiplication tests its own high word for zero,
+the region checks the index against `UINT64_MAX / 4` before running
+the data loop. The [bound proof](../Vive/Core/Optimize/ArithmeticRegion/Window.lean)
+covers any positive cell width. On overflow the original worker runs
+from entry, preserving earlier writes and the source refusal.
+
 ## Which schedules share an implementation
 
 The [loop policy](../Vive/Core/Optimize/Loops/Policy.lean) lists the offer kinds used in reports and saved profiles. The [recipe definitions](../Vive/Core/Optimize/Loops/Implementation.lean) map each schedule to its `kind`.

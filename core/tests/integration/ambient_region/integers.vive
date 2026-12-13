@@ -6,33 +6,33 @@ ambient fn signed_sample = f64.region_expr from_i32(x0)
 pub fn integer_projection(input:bytes, edit output:mutbytes, first unsigned base divisor count:word)
   for i in 0..count
     let x y:f32
-    raw := input.u32le[@i *% 4]?
+    raw := input.u32le[i]?
     fp.from_bits x raw ?
     signed_index := first +% i
     unsigned_index := unsigned +% i
     invoke project x signed_index unsigned_index base divisor y ?
-    output.u32le[@i *% 4] = y.bits
+    output.u32le[i] = y.bits
     drop x, y
 
 # A sign bit read from a raw u32 is not a sign-extended Core word.
 pub fn signed_samples(input:bytes, edit output:mutbytes, count:word)
   for i in 0..count
     let y:f64
-    raw := input.u32le[@i *% 4]?
+    raw := input.u32le[i]?
     invoke signed_sample raw y ?
-    output.u64le[@i *% 8] = y.bits
+    output.u64le[i] = y.bits
     drop y
 
 ambient fn below = f32.region_expr x0 < x1
 
-pub fn less_row(a b:bytes, edit out:mutbytes, count:word)
+pub fn less_row(a b:bytes, edit out:mutbytes, first count:word)
   for i in 0..count
     let x y:f32
-    left := a.u32le[@i *% 4]?
-    right := b.u32le[@i *% 4]?
+    left := a.u32le[first +% i]?
+    right := b.u32le[i]?
     fp.from_bits x left ?
     fp.from_bits y right ?
     let yes:word
     invoke below x y yes ?
-    out.u32le[@i *% 4] = yes
+    out.u32le[i] = yes
     drop x, y, yes

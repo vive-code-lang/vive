@@ -24,6 +24,21 @@ structure Scale where
   width : Nat
   deriving Inhabited
 
+private def maxIndex (width : UInt64) := 0xffffffffffffffff / width
+
+theorem maxIndex_exact (x w : UInt64) (pos : 0 < w.toNat) :
+    x ≤ maxIndex w ↔ IR.Bin.mulHi.eval x w = 0 := by
+  have hx := x.toNat_lt
+  have hw := w.toNat_lt
+  have bound := Nat.mul_le_mul (show x.toNat ≤ 2^64-1 by omega) (show w.toNat ≤ 2^64-1 by omega)
+  have maxWord : (0xffffffffffffffff : UInt64).toNat = 2^64-1 := rfl
+  simp only [maxIndex, IR.Bin.eval, ← UInt64.toNat_inj, UInt64.le_iff_toNat_le, UInt64.toNat_ofNat',
+    UInt64.toNat_zero, UInt64.toNat_div, maxWord, Nat.le_div_iff_mul_le pos]
+  omega
+
+private def productCheck (arg : Arg) (width : UInt64) : List Check :=
+  if width ≤ 1 then [] else [{arg, bound := .maximum (maxIndex width)}]
+
 private def checkWidth (payload : Array Nat) (arg : Arg) (bits : Nat) (signed32 := false) : List Check :=
   if bits == 64 then [] else
   match arg with
@@ -34,8 +49,8 @@ private def checkWidth (payload : Array Nat) (arg : Arg) (bits : Nat) (signed32 
     Remaining obligations mention only geometry, available before any effects. -/
 def checksFor (payload : Array Nat) (ins : Instr) (scale : Option Scale) (leaf : Option Leaf) : List Check :=
   match ins with
-  | .step (.bin ..) .. => scale.toList.map fun s =>
-    {arg := s.index, bound := .maximum (0xffffffffffffffff / s.width.toUInt64)}
+  | .step (.bin .mulHi _ x (.lit width)) .. => productCheck x width
+  | .step (.bin ..) .. => scale.toList.flatMap fun s => productCheck s.index s.width.toUInt64
   | .step (.byteLoad _ view idx layout) .. => [{arg := idx, bound := .extent view layout.bytes}]
   | .step (.byteStore view idx a layout) .. =>
     {arg := idx, bound := .extent view layout.bytes} :: checkWidth payload a (8*layout.bytes)
