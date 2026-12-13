@@ -1,5 +1,10 @@
 # Checked signed division and remainder
 
+Run the [signed arithmetic tests](../README.md) to replay the [independent histories](CASES.json)
+with the [current program](source.vive). The notes below describe the earlier compiler at the cited revisions.
+
+## Earlier qualification
+
 Signed quotient truncates toward zero; remainder follows the dividend. Only the
 selected Source result is checked: minimum/-1 quotient traps, while minimum%-1
 is valid0. The unused internal quotient is not a Source intermediate. Both Core

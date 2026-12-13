@@ -1,16 +1,17 @@
-module signed_shift_packet;
-pub domain I = -9223372036854775808..9223372036854775807;
-pub domain U = 0..18446744073709551615;
-pub domain Count = 0..63;
-pub domain Small = -9..9;
-pub domain Negative = -9..-2;
-pub right_one(x:I) -> I { return x>>1; }
-pub right(a:I,c:Count) -> I { return a>>c; }
-pub left(a:I,c:Count) -> I { return a<<c; }
-pub right_wide_count(a:I,c:U) -> I { return a>>c; }
-pub left_signed_count(a:I,c:I) -> I { return a<<c; }
-pub right_signed_count(a:I,c:I) -> I { return a>>c; }
-pub unsigned_data(a:U,c:I) -> U { return a>>c; }
-pub negative_left(a:Negative,c:Count) -> Negative { return a<<c; }
-pub negative_right(a:Negative,c:Count) -> Negative { return a>>c; }
-pub undo(a:Small,c:Count) -> Small { return (a<<c)>>c; }
+module signed_shift_packet
+pub domain I = i64
+pub domain U = word
+pub domain Count = 0..=63
+pub domain Small = -9..=9
+pub domain Negative = -9..=-2
+
+pub fn right_one(x:I):I => x >> 1
+pub fn right(a:I, c:Count):I => a >> c
+pub fn left(a:I, c:Count):I => a << c
+pub fn right_wide_count(a:I, c:U):I => a >> c
+pub fn left_signed_count(a c:I):I => a << c
+pub fn right_signed_count(a c:I):I => a >> c
+pub fn unsigned_data(a:U, c:I):U => a >> c
+pub fn negative_left(a:Negative, c:Count):Negative => Negative(i64(a) << c)
+pub fn negative_right(a:Negative, c:Count):Negative => Negative(i64(a) >> c)
+pub fn undo(a:Small, c:Count):Small => Small(i64(Small(i64(a) << c)) >> c)

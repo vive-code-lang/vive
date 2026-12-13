@@ -1,22 +1,23 @@
-module signed_packet;
-pub domain I = -9223372036854775808..9223372036854775807;
-pub domain U = 0..18446744073709551615;
-pub domain S = -10..10;
-pub domain Small = -3..3;
-pub domain Negative = -9..-2;
-pub identity(x:I) -> I { return x; }
-pub minimum() -> I { return -9223372036854775808; }
-pub negate(x:I) -> I { return -x; }
-pub add(a:I,b:I) -> I { return a+b; }
-pub subtract(a:I,b:I) -> I { return a-b; }
-pub less(a:I,b:I) -> Bool { return a<b; }
-pub equal(a:I,b:I) -> Bool { return a==b; }
-pub intermediate(x:Small) -> Small { return (x+3)-3; }
-pub negative_only(x:Negative) -> Negative { return x+2; }
-pub literal_left(x:Negative) -> Negative { return 2+x; }
-pub narrow(x:I) -> Negative { return Negative(x); }
-pub to_signed(x:U) -> I { return I(x); }
-pub to_unsigned(x:I) -> U { return U(x); }
-step(x:S,amount:S) -> S { return x+amount; }
-pub helper(x:S) -> S { return step(x,2); }
-pub unsigned_identity(x:U) -> U { return x; }
+module signed_packet
+pub domain I = i64
+pub domain U = word
+pub domain S = -10..=10
+pub domain Small = -3..=3
+pub domain Negative = -9..=-2
+
+pub fn identity(x:I):I => x
+pub fn minimum():I => I.min
+pub fn negate(x:I):I => -x
+pub fn add(a b:I):I => a + b
+pub fn subtract(a b:I):I => a - b
+pub fn less(a b:I):bool => a < b
+pub fn equal(a b:I):bool => a == b
+pub fn intermediate(x:Small):Small => (x + 3) - 3
+pub fn negative_only(x:Negative):Negative => x + 2
+pub fn literal_left(x:Negative):Negative => 2 + x
+pub fn narrow(x:I):Negative => Negative(x)
+pub fn to_signed(x:U):I => I(x)
+pub fn to_unsigned(x:I):U => U(x)
+fn step(x amount:S):S => x + amount
+pub fn helper(x:S):S => step(x, 2)?
+pub fn unsigned_identity(x:U):U => x

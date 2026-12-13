@@ -1,5 +1,10 @@
 # Checked signed multiplication
 
+Run the [signed arithmetic tests](../README.md) to replay the [independent histories](CASES.json)
+with the [current program](source.vive). The notes below describe the earlier compiler at the cited revisions.
+
+## Earlier qualification
+
 [Contract](CONTRACT.md), [11 independent histories](CASES.json),
 [two carrier refusals](NEGATIVES.json), [prior Source adoption](ADOPTION.json)
 and [receiver](check.py). Original packet409377bb0 precedes implementation9c4eb4617.

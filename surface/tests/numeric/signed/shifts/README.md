@@ -1,5 +1,10 @@
 # Checked signed shifts
 
+Run the [signed arithmetic tests](../README.md) to replay the [independent histories](CASES.json)
+with the [current program](source.vive). The notes below describe the earlier compiler at the cited revisions.
+
+## Earlier qualification
+
 The data domain selects arithmetic signed right shift or logical unsigned right
 shift. Signed left shift checks mathematical overflow before the nominal result
 range. Every shift checks its independently typed count is within 0..63, including

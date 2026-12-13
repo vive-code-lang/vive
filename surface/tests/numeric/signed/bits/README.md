@@ -1,5 +1,10 @@
 # Signed numeric bitwise operations
 
+Run the [signed arithmetic tests](../README.md) to replay the [independent histories](CASES.json)
+with the [current program](source.vive). The notes below describe the earlier compiler at the cited revisions.
+
+## Earlier qualification
+
 Signed &,|,^ use mathematical sign extension within the admitted carrier and
 existing Core word operations. Preserve nominal result guards and eager numeric
 operands: -1 OR a fallible expression still evaluates that expression. Literal-1

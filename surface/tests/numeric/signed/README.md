@@ -1,63 +1,38 @@
-# Bounded signed scalar domains
+# Signed integer histories
 
-Use the [signed scalar fixture](source.vive) to check the boundary between a
-mathematical integer in Surface and its unsigned 64-bit representation in Core.
-For example, `add(-5, 2)` returns `-3` to the CLI and publishes the word
-`18446744073709551613` to a native caller. Each arithmetic intermediate has
-to fit its declared domain. In `intermediate(x:Small)`, where `Small` ranges
-from −3 to 3, `(x+3)-3` traps at the addition for `x=1`.
+The [scalar program](source.vive) returns −3 for `add(-5, 2)`. At the native
+word boundary the same signed value has bits `18446744073709551613`.
+Every checked intermediate must fit the selected type. For instance,
+`intermediate(1)` computes `(1 + 3) - 3` in `Small`, which admits −3
+through 3. The addition refuses before the subtraction.
 
-## Inspect a single result
-
-After [building the compiler](../../../README.md), run these from the repository root.
+Run individual entries from the repository root after [building Vive](../../../README.md).
 
 ```sh
 example=surface/tests/numeric/signed/source.vive
-./surface/vive run "$example" --entry add --inputs '[-5,2]'
-./surface/vive run "$example" --entry identity --inputs '["-9223372036854775808"]'
-./surface/vive emit-core-export "$example" --entry add --calls shared
+./vive run "$example" --entry add --inputs '[-5,2]'
+./vive run "$example" --entry identity --inputs '["-9223372036854775808"]'
+./vive run "$example" --entry intermediate --inputs '[1]'
 ```
 
-Both runs return `status: "ok"`. The first `value` is the JSON number `-3`.
-The second is the decimal string `"-9223372036854775808"`, which preserves the
-full value for JSON consumers. In the emitted Core procedure, follow the
-overflow check to the assignment to `v0` on success and to `_refused` on failure.
-
-To observe an intermediate failure, run the following separately. It prints
-`{"status":"trap"}` and exits 1.
-
-```sh
-./surface/vive run surface/tests/numeric/signed/source.vive --entry intermediate --inputs '[1]'
-```
+The first two results are the JSON number `-3` and the decimal string
+`"-9223372036854775808"`. The last call returns `status: "err"` and
+`result: null`.
 
 ## Replay the scalar cases
 
-For a quick check of the public JSON values and traps, run
-`./dev check surface --test component.test_signed_domains`. It submits each
-of the [20 mathematical input cases](CASES.json) to the Surface frontend,
-which binds the Core words, runs Reference and decodes the result.
-
-To check the C calling conventions too, use a checkout with the [pinned inputs](check.py) in Git history, the
-[Core toolchain](../../../../core/lean-toolchain) on `PATH` and a system C
-compiler. `./dev build` prepares the tools at the checked-out revision. Run the
-receiver against a fresh output directory after the build completes.
-
 ```sh
-./dev build
-scratch=$(mktemp -d)
-python3 -B surface/tests/numeric/signed/check.py "$scratch/signed" \
-  --revision HEAD --lake "$(command -v lake)"
+python3 -m unittest surface.tests.component.test_signed_domains
 ```
 
-On success, the receiver exits 0 and records `"status": "passed"` in
-`$scratch/signed/report.json`. Inspect `cli` for the mathematical value,
-`reference` for the raw word, and `pointer` and `value` for the two native
-calling conventions. The [20 literal histories](CASES.json) exercise both
-inline and shared calls at O0 and O2. The [refusal table](NEGATIVES.json)
-retains the original forecasts. Four source forms acquired support in later
-profiles, so the receiver checks that they produce Core. Two source diagnostics
-and four CLI input refusals still have their own expectations. The
-[adoption record](ADOPTION.json) tracks the earlier diagnostic change.
+The [test](../../component/test_signed_domains.py) uses the mathematical
+inputs from each `CASES.json` for Reference and the independently recorded
+word inputs for native C. On refusal it checks that the pointer destination
+keeps its previous value and the value return contains zero. The earlier
+recorded `trap` for checked arithmetic corresponds to ordinary refusal in
+these functions. Malformed JSON inputs still produce `S_INPUT`.
+The [original qualification programs and receivers](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/numeric/signed)
+belong to the older compiler and calling conventions.
 
 ## Choose a focused replay
 

@@ -1,5 +1,10 @@
 # Signed scalar count loops
 
+Run the [signed arithmetic tests](../README.md) to replay the [independent histories](CASES.json)
+with the [current program](source.vive). The notes below describe the earlier compiler at the cited revisions.
+
+## Earlier qualification
+
 Existing zero-based count loops now compose with signed scalar data and checked
 accumulators. Endpoint capture, nominal immutable indices, continue latches and
 all intermediate guards remain. Endpoints retain full nonnegative u64 eligibility;
