@@ -25,20 +25,11 @@ def Emission.write (e : Emission) (out : Array Token) :=
   | .block first => (out ++ e.tokens).push (first.toSite.token "{")
   | .binding first => ((out.push (first.toSite.token "{")) ++ e.tokens).push (first.toSite.token ";")
 
-/-- A raw invocation or guard takes an operand before its local refusal
-    edge. A place named `guard` or `invoke` can still be a value, including
-    as the subject of an `in` test or a call with parentheses. -/
-def invocationOrGuard (line : Array Token) (first other : Nat) :=
-  first+1 < other &&
-    let key := line[first]!.text
-    let arg := line[first+1]!.text
-    (key == "invoke" || key == "guard") &&
-      ((Identifier.valid arg && arg != "in") ||
-       (key == "guard" && (arg.front.isDigit || arg == "!" || arg == "~")))
-
 abbrev insertedBefore := Token.insertedBefore
 
 namespace Line
+
+def exitWord (text : String) := text == "return" || text == "fail"
 
 def transfers := ["return","fail","goto","break","continue"]
 def controls := ["if","else","while","for","with","match","retry","repeat"]
@@ -71,7 +62,7 @@ def functionBinding (line : Array Token) (eq : Nat) :=
 
 def arrow (line : Array Token) : Option Nat :=
   if word line 1 "=>" then some 1
-  else if word line 1 "|" || word line 1 "(" then line.findIdx? (·.text == "=>")
+  else if word line 1 "|" || word line 1 "," || word line 1 "(" then line.findIdx? (·.text == "=>")
   else none
 
 def usingName (ts : Array Token) (i : Nat) :=
@@ -89,11 +80,10 @@ def usingBlock (line : Array Token) :=
   (line.size == i+1 && !word line i ":") ||
     word line (i+1) ":=" || word line (i+1) "=" || word line (i+1) ":"
 
-def pending (line : Array Token) (indented : Bool) (arm : Option Nat) :=
+def pending (line : Array Token) (indented : Bool) :=
   let first := line[0]!.text
   let assigned := word line 1 "=" || word line 1 ":=" || word line 2 "="
   (!assigned && controls.contains first && !(first == "match" && word line 1 "(") && line.back!.text != ":") ||
-    arm == some (line.size-1) ||
     (indented && first == "edit" && line.any (·.text == "as")) ||
     (indented && (first == "let" || word line 1 ":" || word line 1 ":=") && line.any (·.text == "fn")) ||
     (indented && first == "using" && usingBlock line) ||
@@ -102,9 +92,11 @@ def pending (line : Array Token) (indented : Bool) (arm : Option Nat) :=
 def recovery (line : Array Token) (opens : Bool) :=
   if opens then none else (line.findIdx? (·.text == "or")).filter fun n => word line (n+1) "return"
 
+/-- A tuple assignment stages the values of one selected branch. A
+    single destination uses the ordinary conditional expression. -/
 def assignment (line : Array Token) :=
-  (line.findIdx? (·.text == "=")).filter fun i =>
-    word line (i+1) "if" && (i == 1 || word line 1 "," || word line 1 ".")
+  if word line 1 "," then (line.findIdx? (·.text == "=")).filter fun i => word line (i+1) "if"
+  else none
 
 /-- With an indented body a transfer name can occur as a place in
     the condition. -/
@@ -113,37 +105,17 @@ def transfer (line : Array Token) (opens indented : Bool) :=
     Conditional.boundary line ("then" :: if indented then ["return","fail"] else transfers)
   else none
 
-def byteKeys (seen : List Token) : List Token → Option (List Token)
-  | [] => none
-  | [key] => if key.text.startsWith "\"" then some (key :: seen).reverse else none
-  | key :: bar :: rest =>
-    if key.text.startsWith "\"" && bar.text == "|" then byteKeys (key :: seen) rest else none
-
-def byteChoices (line : Array Token) (i : Nat) :=
-  if line[0]!.text.startsWith "\"" && i > 1 && line.size == i+2 && line.back!.text.front.isDigit then
-    byteKeys [] (line.extract 0 i).toList
-  else none
-
-inductive Form
+inductive Form where
   | handler (pos : Nat)
   | assignment (pos : Nat)
-  | result
   | transfer (pos : Nat)
-  | alternatives (pos : Nat) (keys : List Token)
-  | arm (pos : Nat) (opens : Bool)
   | plain (opens : Bool)
 
 def classify (line : Array Token) (indented : Bool) : Form := Id.run do
-  let arm := arrow line
-  let opens := pending line indented arm
+  let opens := pending line indented
   if let some i := recovery line opens then return .handler i
   if let some i := assignment line then return .assignment i
-  if let some i := transfer line opens indented then
-    if line[i]!.text == "then" then return .result
-    return .transfer i
-  if let some i := arm then
-    if let some keys := byteChoices line i then return .alternatives i keys
-    return .arm i opens
+  if let some i := transfer line opens indented then return .transfer i
   return .plain opens
 
 def handler (line : Array Token) (i : Nat) :=
@@ -155,26 +127,7 @@ def exit (line : Array Token) (i : Nat) :=
   let site := line[0]!.toSite
   line.extract 0 i ++ #[site.token "{"] ++ line.extract i line.size ++ #[site.token ";",site.token "}"]
 
-/-- Each byte key has its own constant exit so the extent dispatch
-    can specialize individual buckets. -/
-def alternatives (line : Array Token) (i : Nat) (keys : List Token) :=
-  keys.foldl (init:=#[]) fun acc key =>
-    let site := key.toSite
-    acc ++ #[site.token "case",key,line[i]!,site.token "{",site.token "return",line.back!,site.token ";",site.token "}"]
-
 def caseHead (line : Array Token) (i : Nat) := #[line[0]!.toSite.token "case"] ++ line.extract 0 (i+1)
-
-def caseBody (path : String) (line : Array Token) (i : Nat) : Except String (Array Token) := do
-  let first := line[0]!.toSite
-  let last := line.back!.toSite
-  let body := line.extract (i+1) line.size
-  let acc := (caseHead line i).push (first.token "{")
-  if body[0]!.text == "if" then
-    let arms ← Conditional.arms path body #[first.token "return"]
-    return (acc ++ arms).push (last.token "}")
-  let value := !(transfers.contains body[0]!.text || word body 1 "=" || invocationOrGuard body 0 body.size)
-  let acc := if value then acc.push (body[0]!.toSite.token "return") else acc
-  return ((acc ++ body).push (last.token ";")).push (last.token "}")
 
 /-- A table binder can look like a second destination until it becomes an
     operator. Remove only the inserted separator and let the place writer
@@ -196,13 +149,7 @@ def spell (path : String) (line : Array Token) : Form → Except String Emission
   | .assignment i => do
     let arms ← Conditional.arms path (line.extract (i+1) line.size) (line.extract 0 (i+1))
     return ⟨arms,.complete⟩
-  | .result => do
-    let arms ← Conditional.arms path line #[line[0]!.toSite.token "return"]
-    return ⟨arms,.complete⟩
   | .transfer i => .ok ⟨exit line i,.complete⟩
-  | .alternatives i keys => .ok ⟨alternatives line i keys,.complete⟩
-  | .arm i true => .ok ⟨caseHead line i,.block line[0]!⟩
-  | .arm i false => do return ⟨← caseBody path line i,.complete⟩
   | .plain opens => .ok ⟨tableUpdate line,ending line opens⟩
 
 def read (path : String) (line : Array Token) (indented : Bool) :=
@@ -210,17 +157,14 @@ def read (path : String) (line : Array Token) (indented : Bool) :=
 
 end Line
 
-/-- An inline statement closes its own block. A same-line value alternative
-    uses the existing conditional reader. -/
+/-- An inline statement closes its own block and owns any refusal edge. -/
 def thenStatement? (line : Array Token) (indented : Bool) : Option Nat := do
   guard (!indented)
   let start := if Line.word line 0 "else" then 1 else 0
   guard (Line.word line start "if")
   let branch := if start == 0 then line else line.extract start line.size
-  let i ← Line.transfer branch (Line.pending branch false (Line.arrow branch)) false
+  let i ← Line.transfer branch (Line.pending branch false) false
   guard (Line.word branch i "then")
-  if let some other := Conditional.boundary branch ["else"] then
-    guard (invocationOrGuard branch (i+1) other)
   let pos := i + start
   guard (pos+1 < line.size)
   return pos
@@ -232,20 +176,34 @@ def inlineStatement? (line : Array Token) (indented : Bool) :=
     some 0
   else thenStatement? line indented
 
+def inlineHeader (line : Array Token) (pos : Nat) :=
+  if Line.word line pos "=>" then Line.caseHead line pos
+  else line.extract 0 (max pos 1)
+
 def encloseStatement (path : String) (line : Array Token) (pos : Nat) (child : Emission) : Except String Emission :=
   match child.ending with
   | .block t | .binding t => failAt path t.toSite "S_SYNTAX" s!"expected a complete statement after {line[pos]!.text}"
   | _ =>
     let site := line[0]!.toSite
     -- Keep the leading 'else' in the header. A later 'then' is a separator.
-    let body := child.write ((line.extract 0 (max pos 1)).push (site.token "{"))
+    let body := child.write ((inlineHeader line pos).push (site.token "{"))
     .ok ⟨body.push (site.token "}"),.complete⟩
 
-def emit (path : String) (line : Array Token) (indented : Bool) : Except String Emission :=
+def emitStatement (path : String) (line : Array Token) (indented : Bool) : Except String Emission :=
   match inlineStatement? line indented with
   | none => Line.read path line indented
   | some i => do
     let child ← Line.read path (line.extract (i+1) line.size) false
     encloseStatement path line i child
+
+/-- Both spellings of a match arm run an ordinary scoped statement. -/
+def emit (path : String) (line : Array Token) (indented : Bool) : Except String Emission :=
+  match Line.arrow line with
+  | none => emitStatement path line indented
+  | some i =>
+    if i+1 < line.size then do
+      let child ← emitStatement path (line.extract (i+1) line.size) false
+      encloseStatement path line i child
+    else .ok ⟨Line.caseHead line i,.block line[0]!⟩
 
 end Vive.Surface.Frame.Logical.Layout

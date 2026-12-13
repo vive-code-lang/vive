@@ -240,7 +240,7 @@ fragment Apply worker inputs
 places: word
 
 instantiate Named offset (base:word, delta:u8)
-  base + word(delta)
+  return base + word(delta)
 
 fn shifted base =>
   expand Apply offset (base, u8(7))

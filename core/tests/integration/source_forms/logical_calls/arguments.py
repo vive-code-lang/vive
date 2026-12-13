@@ -125,10 +125,10 @@ private sample(flag:Second<u8,bool>, x:Second<u8,f32>) =>
   return x.bits
 
 private fn record_value(input, detail=0) =>
-  input +% detail
+  return input +% detail
 
 private fn offset(x, delta:i16=-1, high low:Byte=0xff) =>
-  x +% (delta.bits & 255) +% word(high) +% word(low)
+  return x +% (delta.bits & 255) +% word(high) +% word(low)
 
 fn caller(input) -> a b c
   guard sample(input == 2, -0.5)? == 0xbf000000
@@ -148,7 +148,7 @@ private fn next(edit n) =>
   n += 1
   return n
 private fn price(seed, fee=7, scale=2) =>
-  seed * 100 + fee * 10 + scale
+  return seed * 100 + fee * 10 + scale
 fn caller(val seed) -> plain forwarded visits
   fee = seed
   plain = price(seed, scale: next(n: edit seed)?)?
@@ -165,7 +165,7 @@ fn caller(val seed) -> plain forwarded visits
     def test_forwarded_defaults(self):
         (self.work / "rates.vive").write_text("""defaults word wrapping
 fn price(x, delta:i16=-1, fee=7) =>
-  100 * x + (delta.bits & 255) + fee
+  return 100 * x + (delta.bits & 255) + fee
 fn bound(x, size=7) -> left right
   return x size
 """)

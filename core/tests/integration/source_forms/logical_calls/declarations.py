@@ -82,7 +82,7 @@ signature Region src:view<word> i, edit dst:mutview<word>
 
 private fn bump edit dst:mutview<word>, i, src:view<word> =>
   dst[i] += src[0]
-  dst[i]
+  return dst[i]
 
 private fn current dst:mutview<word>, i => dst[i]
 
@@ -91,7 +91,7 @@ private fn pair ..a:Region ..b:Region =>
     return bump(..a, i: 0)?
   before = update()?
   after = bump(..b)?
-  before + after
+  return before + after
 
 fn caller ..left:Region ..right:Region -> total first second
   x = pair(..left, ..right)?
@@ -192,7 +192,7 @@ struct Plan count
 signature Make(Plan): Plan ! reason:word
 private make: Make
   if !Plan fail 27
-  .(Plan)
+  return .(Plan)
 private empty() -> Plan = .(0)
 private named(value) -> Plan:word = value
 fn caller n -> count echoed err

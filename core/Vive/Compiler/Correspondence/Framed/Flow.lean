@@ -73,20 +73,11 @@ private def form (head : Phrase) (body : List Flow) (after : Tail) : Core.Result
       if head.getLast?.any (·.val.text == "=>") then return ← after.insert (.arm head.dropLast body)
       throw s!"line {site.line}: unsupported '{kind}' block"
 
-/-- A bare conditional returns from either arm. A parenthesized
-    conditional is one expression and shares a single exit. -/
+/-- A lexical expression body returns its expression once. -/
 private def returning? (value : Phrase) : Option Flow := do
   let first ← value.head?
-  let site := first.val.toSite
-  let result : Part := ⟨site.token "return", by simp [Surface.Site.token]⟩
-  let finish := fun v => Flow.atom (result :: v)
-  unless first.val.text == "if" do return finish value
-  let ts := value.tokens.toArray
-  let yes ← Surface.Frame.Logical.Conditional.boundary ts ["then"]
-  let no ← Surface.Frame.Logical.Conditional.boundary ts ["else"]
-  guard (yes < no && no+1 < ts.size)
-  return .choose site ((value.take yes).drop 1)
-    [finish ((value.take no).drop (yes+1))] [finish (value.drop (no+1))]
+  let result : Part := ⟨first.val.toSite.token "return", by simp [Surface.Site.token]⟩
+  return .atom (result :: value)
 
 /-- Keep the marker in the header because `=>` declares an anonymous result. -/
 private def valueFunction? (words : Phrase) : Option Flow := do

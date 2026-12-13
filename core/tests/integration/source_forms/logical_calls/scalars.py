@@ -133,7 +133,7 @@ fn caller(x:i8) -> total high bits:word
 private fn max(edit trace:mutview<word>, id x) =>
   trace[0] = 10 * trace[0] + id
   if !x fail
-  x
+  return x
 fn caller(edit trace:mutview<word>, a b c) -> selected nested order
   chosen = min(max(edit trace, 1 a)?, max(edit trace, 2 b)?, max(edit trace, 3 c)?)
   return chosen, min(min(a b), c), trace[0]
@@ -353,6 +353,8 @@ fn caller n other, data:bytes -> ordinal priority payload
         fn = self.export(source, [WORD])
         self.check_framed()
         assert observe(fn, 1) == (2, 12, 11)
+        indented = source.replace("1 => tick", "1 =>\n      tick")
+        assert observe(self.export(indented, [WORD]), 1) == (2, 12, 11)
         assert not fn(0, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
 
     def test_word_conversion_and_shadow(self):

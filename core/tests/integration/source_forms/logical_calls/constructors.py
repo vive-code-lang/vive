@@ -262,7 +262,7 @@ type Pair<T> = T[2]
 struct Sample values:Pair<u16>
 private next edit visits, x =>
   visits += 1
-  x
+  return x
 private replace edit out:Sample edit visits, first second
   out.values = [next(edit visits, first)?, next(edit visits, second)?]?
 private fn initial() -> values:Pair<u16>

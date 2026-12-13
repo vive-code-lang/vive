@@ -78,7 +78,7 @@ private fn accumulate n =>
     split(i, ..)?
     high++
     sum += low + high
-  sum
+  return sum
 fn caller seed -> first second third
   let low high
   k = seed +% 1
@@ -183,12 +183,12 @@ fn caller initial -> sum other cursor
         assert observe(fn, 1) == (7, 13, 3)
         self.check_framed()
 
-    def test_terminal_word_operations(self):
+    def test_returned_word_operations(self):
         fn = self.export("""places: word
 private fn packed a b =>
-  lane.add(a,b,8)
+  return lane.add(a,b,8)
 private fn leading value =>
-  clz(value)
+  return clz(value)
 fn caller a b -> sum zeros physical
   sum = packed(a,b)?
   zeros = leading(a)?
@@ -196,31 +196,31 @@ fn caller a b -> sum zeros physical
 """, [WORD, WORD])
         assert observe(fn, 0x1FF, 1) == (0x100, 55, 0x100)
 
-    def test_terminal_results(self):
+    def test_returned_results(self):
         source = """places: word
 struct Row first last
 private fn row first last -> :Row
-  .(..)
+  return .(..)
 private fn last take read:Row =>
   using read
-  read.last
+  return read.last
 private fn item data:bytes<u16le> pos -> sample ! sample
   sample = 99
   if !data.len fail
   sample = data[pos]
 private fn load_item data:bytes<u16le> pos =>
-  item(..)?
+  return item(..)?
 private fn lookup data:bytes<u16le> pos =>
-  data.load_item(pos)?
+  return data.load_item(pos)?
 private fn bounded value =>
-  min(value, 2000)
+  return min(value, 2000)
 private fn pair_of first last -> :Row
-  Row(first, bounded(last)?)
+  return Row(first, bounded(last)?)
 fn caller data:bytes<u16le> pos -> a b c
   if !try lookup data pos value return ..0
   pair := row(pos value)?
   limited := pair_of(pos, last(move pair)?)?
-  last(move limited)?, pos, 1
+  return last(move limited)?, pos, 1
 """
         fn = self.export(source, [BYTE, c.c_size_t, WORD])
         self.check_framed()
@@ -231,7 +231,7 @@ fn caller data:bytes<u16le> pos -> a b c
         data[3] = 255
         assert observe(fn, data, len(data), 1) == (2000, 1, 1)
         for ty in ("f32", "f64"):
-            self.source.write_text(f"fn caller x y:{ty} -> :{ty}\n  (x + y)\n")
+            self.source.write_text(f"fn caller x y:{ty} -> :{ty}\n  return x + y\n")
             self.check_framed()
         entry = "fn missing data:bytes<u16le> pos =>\n"
         for body in ("  item(data pos answer)?", "  invoke item data pos answer ?", "  if pos\n    data[pos]"):
@@ -239,19 +239,19 @@ fn caller data:bytes<u16le> pos -> a b c
             file.write_text(source + entry + body + "\n")
             self.assert_rejected([VIVE, "check", file])
 
-    def test_terminal_float_and_mask(self):
+    def test_returned_float_and_mask(self):
         fn = self.export("""places: word
 codes Signal
   Idle Retry=6
 end
 private fn root x:f64 -> :f64
-  sqrt(x)
+  return sqrt(x)
 private fn linear x y:f64 -> :f64
-  fma(x,y,1.0)
+  return fma(x,y,1.0)
 private fn flags() =>
-  maskof(Signal, Retry)
+  return maskof(Signal, Retry)
 private fn scale() -> :f64
-  static(sqrt(4))
+  return static(sqrt(4))
 fn caller n -> root_bits linear_bits mask
   x:f64 := f64(n)
   a:f64 := root(x)?
@@ -271,15 +271,9 @@ fn caller n -> root_bits linear_bits mask
         assert observe(fn, 0, 0) == (11, 3, 1)
         assert observe(fn, 99, 7) == (0, 1, 0)
         assert observe(fn, 3, 7) == (0, 2, 0)
-        invalid = self.work / "bad.vive"
-        for body, location, message in [
-            ("  => 7\n  5", "2:3", "expected a predicate"),
-            ("  x =>\n  5", "2:5", "expected a selected value"),
-            ("  x => 7", "2:5", "expected a final fallback value"),
-            ("  for i in ..x\n    i == 3 =>\n  0", "3:12", "expected a selected value"),
-        ]:
-            invalid.write_text("fn bad(x:word) -> :word\n" + body + "\n")
-            self.assert_rejected([VIVE, "check", invalid], f":{location}: S_SYNTAX: {message}")
+        for body in ("x", "x + 1", "x != 0 => 7", "match x\n    0 => 1"):
+            self.source.write_text("pub fn caller(x:word):word\n  " + body + "\n  return 2\n")
+            self.assert_rejected([VIVE, "check", self.source])
 
     def test_ordered_assignment(self):
         source = (HERE / "ordered_assignment.vive").read_text()
@@ -296,11 +290,10 @@ fn caller n -> root_bits linear_bits mask
     def test_indexed_assignment(self):
         index = self.export("""places: word
 private fn store(edit cells:word[1], i, flag)
-  cells[i] =
-    static for n in [1 2]
-      flag == n => 22 + n
-  cells[i] |= (flag ==
-               3) => 2
+  static for n in [1 2]
+    if flag == n then cells[i] = 22 + n
+  if (flag ==
+      3) then cells[i] |= 2
 fn caller i flag -> cell accepted extra
   let cells:word[1] = ..0
   cells[0] = 5
@@ -330,80 +323,24 @@ fn caller(n:word) -> first other saved:word {
         assert observe(fn, 8) == (11, 8, 8)
         self.check_framed()
 
-    def test_braced_assignment(self):
-        pair = self.export("""frame module writes;
-fn caller(x:word) -> a:word, b:word, c:word {
-  a, b = {
-    x == 1 => 1, 2;
-    _ => 9, 7;
-  }
-  c = a;
-  c = x == 2 => b;
-  c ^= { x == 2 => 1; x == 3 => 3; }
-}
-""", [WORD])
-        self.check_framed()
-        assert observe(pair, 0) == (9, 7, 9)
-        assert observe(pair, 1) == (1, 2, 1)
-        assert observe(pair, 2) == (9, 7, 6)
-        assert observe(pair, 3) == (9, 7, 10)
-
-        invalid = self.work / "bad.vive"
-        for body, message in [
-            ("    i => 7", "not definitely live"),
-            ("    i =>", "expected a selected value"),
-            ("    _ => 8\n    i => 7", "expected the fallback to be last"),
-        ]:
-            invalid.write_text(f"fn get(i:word) -> out:word\n  value =\n{body}\n  out = value\n")
-            self.assert_rejected([VIVE, "check", invalid], message)
-
-    def test_early_rules(self):
+    def test_early_exits(self):
         fn = self.export("""places: word
 fn caller n target -> position stop, kind=0
   let cap = fn(value:word) -> limit:word
-    value > 8 => 8
+    if value > 8 return 8
     return value
   end = cap(n)?
   for i in ..end
     match i
-      2 =>
-        target == 77 => i end 9
+      2 => if target == 77 return i, end, 9
       _ =>
-        i == target => i end
+        if i == target return i, end
   return end end 1
 """, [WORD, WORD])
         self.check_framed()
         assert observe(fn, 12, 77) == (2, 8, 9)
         assert observe(fn, 6, 4) == (4, 6, 0)
         assert observe(fn, 3, 2) == (3, 3, 1)
-
-    def test_rule_fallback_names(self):
-        fn = self.export("""places: word
-private first flag fail =>
-  flag => 7
-  fail
-private second flag =>
-  flag => 9
-  fail
-fn caller flag value -> a b accepted
-  a = first(.., fail:value)?
-  if try second(.., b) return a b 1
-  return a value 0
-""", [WORD, WORD])
-        self.check_framed()
-        assert observe(fn, 1, 5) == (7, 9, 1)
-        assert observe(fn, 0, 5) == (5, 5, 0)
-
-    def test_braced_rules(self):
-        fn = self.export("""frame module rules;
-fn caller(x:word, y:word) -> a:word, b:word, flag:word=0 {
-  if x { y => x, y, 1; }
-  return y, x;
-}
-""", [WORD, WORD])
-        self.check_framed()
-        assert observe(fn, 3, 5) == (3, 5, 1)
-        assert observe(fn, 0, 5) == (5, 0, 0)
 
     def test_refusal_branch(self):
         source = """places: word
@@ -480,8 +417,8 @@ fn caller(data:bytes, mode) -> a b c
     row.first, last = unpack(envelope)?
     return row.first, row.second, last
   match mode
-    4 => 1, ..9
-    _ => first, second, last
+    4 => return 1, ..9
+    _ => return first, second, last
 """
         fn = self.export(source, [BYTE, c.c_size_t, WORD])
         self.check_framed()

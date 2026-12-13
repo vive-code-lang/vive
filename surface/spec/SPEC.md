@@ -205,67 +205,18 @@ success and the right owner on refusal. A single `-> m.Item` denotes
 a qualified type if no such member exists. Write `-> :m.Item` to force
 the type in either case. [Returned buffers](../../core/tests/integration/source_forms/frame_places.py)
 
-With several named results, the last outermost line may supply the
-values in order. A comma after the first expression begins a tuple.
-For instance, `fn window pos size -> start stop` can end with
-`pos, pos + size`. Callers can bind the results by their declared names.
-
-For an anonymous result, the last outermost line of an indented body
-may be a value. The line supplies the success role in the same way
-as an inline result. A name, literal, field, index, contextual
-constructor, parenthesized expression or operator expression can
-occupy this position. A direct or receiver call that produces one success
-value can also supply the result, as in `lookup(key)?` or `key.lookup()?`.
-If a window argument is out of bounds, the call refuses before entry.
-The callee has made no edits and its fresh result slots are vacant.
-If the callee enters and then refuses, it can leave declared partial
-results. A named destination can receive one. An unnamed result must
-permit forgetting, and its slot is vacant when the refusal handler runs.
-A bare `..` can forward inputs to this call. Typed constructors such as
-`Row(a,b)`, numeric operations such as `min(a,b)` and `fma(a,b,c)`,
-code masks and floating `static(...)` expressions can supply the
-result under the same rules as a written `return`. Invocation policies,
-explicit outcome edges and calls with complete frame destinations select
-ordinary statements.
-A conditional success can use a return rule. Other explicit exits use
-`return` or `fail`. Evaluation, refusal and cleanup follow the ordinary
-exit rules. [Located tail result](../../proofs/lean/ViveProofs/Parser/Layout/Terminal.lean) · [Executable cases](../../core/tests/integration/source_forms/logical_calls/results.py)
-
-A rule `condition => result` is a successful conditional return. Write
-the predicate and its result on one line wherever a procedure accepts
-a statement. End the rule with a semicolon in a braced body. It returns
-the result when the predicate is true and continues with the next
-statement when false. For an anonymous result, a final outer sequence
-of rules can end in a fallback expression.
+Use `return` to supply success values in order or `fail` to supply refusal values. A statement body that reaches its end succeeds with its named places in their current states. Every required result must be live. The last statement has the same meaning as every other statement.
 
 ```vive
-places: word
-fn extent origin size limit =>
-  origin >= limit => 0
-  size <= limit - origin => size
-  limit - origin
+pub fn extent(origin size limit:word):word
+  if origin >= limit return 0
+  if size <= limit - origin return size
+  return limit - origin
 ```
 
-The first true predicate supplies the result. For instance,
-`origin >= limit => 0` evaluates as `if origin >= limit return 0`.
-A call in the predicate or the selected result can be fallible, as in
-`valid(key)? => lookup(key)?`. Each refusal follows its usual handler.
-A tuple result can omit defaulted outputs. References, captures and
-cleanup follow the same rules as a written return. In a `match`, the
-outer rows select patterns and each arm can contain return rules.
-[Located return rules](../../proofs/lean/ViveProofs/Parser/Layout/ResultRules.lean) · [Effectful conditions and outcomes](../../core/tests/integration/source_forms/ordered_value.vive)
+Each condition runs once if execution reaches it. Only a selected return evaluates its operands. For example, `if valid(key)? return lookup(key)?` propagates refusal from either call. An unnamed result exists only on success. A partial result on refusal must permit forgetting when the caller discards it. Bind it to a named place to observe it in a handler. [Calls and effects](../../core/tests/integration/source_forms/ordered_value.vive)
 
-An assignment or update accepts one rule on its header line or a group of
-indented rules. For example, `flags |= active => mask` tests `active` and,
-if true, performs `flags |= mask`. The first true condition selects the
-ordinary store, including the destination's index checks, conversions and
-any refusal. A refusal takes the surrounding handler. If every condition
-is false, execution continues with the destination in its prior state.
-A final `_ => values` supplies the assignment on that path. A fresh place
-must be initialized on every path that reaches a read. Braced bodies use
-`destination = condition => values;` or
-`destination = { condition => values; _ => values; }`.
-[Ordered assignments](../SYNTAX.md#assign-the-first-matching-value) · [Located stores](../../proofs/lean/ViveProofs/Parser/Layout/AssignmentRules.lean)
+Use `if` and `else if` to choose among updates. Only the selected statement evaluates the destination's indices and the new value. Without an `else`, all conditions can be false and leave the destination in its prior state. [Ordered updates](../SYNTAX.md#assign-the-first-matching-value)
 
 A `?place:Type` parameter reserves a vacant position anywhere in the caller’s frame. Its inclusion in each exit determines whether that exit publishes a value. A reserved place omitted from both exits provides scratch storage. The list after `!` names outputs or consumed inputs that must be live on refusal. A typed place after `!` introduces a fresh failure-only output. For example, B-tree entry returns an occupied handle and its value on success, and a vacant handle on refusal.
 
@@ -1325,9 +1276,9 @@ An operation can supply the condition of an `if`, `while` or `until` with `try`.
 
 A logical statement match over an integer or a byte view requires at least one arm. The final `_` arm is optional. When the selector misses all arms, execution continues after the match with its current places. A result must be live on every path that reads it. A byte match accepts exact quoted byte strings. Matching includes the length and every byte, including embedded zeroes. The first equal arm executes. Empty views match `""`. The view may be mutable. Word and byte matches can give several literals the same arm.
 
-A single expression arm returns its result from the enclosing procedure, even if the expression is a call with no result. An assignment, transfer, explicit `invoke` or `guard` in an arm is a statement. For example, `Tag => invoke save(edit item)?` continues after the match on success and propagates refusal. An indented arm body can write `save(edit item)?` on its own line with the same effect.
+In a statement match, a complete statement after `=>` has the same meaning as that statement on an indented line. For example, `Tag => save(edit item)?` propagates refusal and continues after the match on success. Write `Tag => return save(edit item)?` to exit on success. [Arm layout](../../proofs/lean/ViveProofs/Parser/Layout/Rendering.lean)
 
-A guard can test several predicates in order, as in `guard start <= end, end <= src.len else short`. The first false predicate takes the named refusal edge. Effects from earlier predicates remain observable. A failure while evaluating a predicate follows its own continuation. For example, `2 | 5 | 6 => 1` selects one result for three color-space identifiers, and `"Blob" | "Boolean" => 1` classifies either type name. The subject is evaluated once, the first matching arm runs once, and the default occupies its own arm.
+A guard can test several predicates in order, as in `guard start <= end, end <= src.len else short`. The first false predicate takes the named refusal edge. Effects from earlier predicates remain observable. A failure while evaluating a predicate follows its own continuation. For example, `2 | 5 | 6 => return 1` selects one result for three color-space identifiers, and `"Blob" | "Boolean" => return 1` classifies either type name. The subject is evaluated once, the first matching arm runs once, and the default occupies its own arm.
 
 A signed integer condition uses the declared type's comparison with zero. `if n`, `while n` and `guard n` test `n != 0`. The negated form `!n` tests `n == 0`. Each reached operand is evaluated once.
 

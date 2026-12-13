@@ -427,6 +427,11 @@ can use sibling and result types to infer a nested argument's storage.
 Each consuming input still receives a place. A computed input supplies
 a fresh place, and the checked frame governs its state on either exit.
 
+In a Surface statement match, the selected arm continues at the join unless
+it transfers control. Moving a call from beside the arrow to an indented
+line preserves both continuations. An explicit `return` publishes the
+success results and closes the enclosing scopes. [Match calls](../tests/integration/source_forms/match_calls.vive)
+
 For an embedded Surface body, the closing brace matches the opening brace at the current lexical nesting depth. Braces and the word `end` in strings or comments do not close the body. A Surface identifier spelled `end` is an ordinary token inside the braces. The Core `end` marker follows the completed block. The loader accepts Core whitespace at the introducer and `#` comments after the closing brace or marker. [Lexical boundary proof](../../proofs/lean/ViveProofs/CoreSyntax/Embedded/Opening.lean)
 
 A multiline Surface comment can contain text at the left margin. The file loader skips the hidden rows when discovering imports, signatures, declarations and templates. It retains any live tokens following a closing comment marker and their physical positions for body checking. An active fragment expands in its original scope. Enclosing namespace and arithmetic directives come from the latest visible declarations. A lowered frame can publish a group of private helpers together with its procedure. [Source prepasses](../Vive/Source/Comments.lean) · [Embedding cases](../tests/integration/source_forms/frame_places.py)
