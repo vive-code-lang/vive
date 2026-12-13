@@ -45,7 +45,6 @@ end
     check(forwarded.replace("[read@fd]", "[read@gate]"), "effect 'read' on fd is outside the permitted resources")
 
     children = """frame Tail gate:word
-end
 extern c threadsafe fn read_fd(fd:word) = reader effect read@fd
 proc access in left:mutslice<word> right:mutslice<word> fd:word a:word b:word %Tail ok = err =
   call read_fd fd ?

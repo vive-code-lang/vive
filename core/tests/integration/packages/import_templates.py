@@ -333,7 +333,6 @@ pub fn run() -> result:word
 
 def grouped_imports(work):
     provider = package(work, "gauges", """frame State data:word count:word
-end
 pub proc step(delta:word, %State) ok(delta, %State) err(delta, %State)
   data +%= delta
 proc again(delta:word, %State) ok(delta, %State) err(delta, %State)

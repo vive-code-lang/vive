@@ -18,7 +18,6 @@ CRATE = """\
 frame Crate data:owner value:word secret:word
   expose value
   state capacity value
-end
 
 pub proc crate_init in %Crate.capacity ok %Crate err %Crate.capacity
   alloc data value else refused
@@ -71,16 +70,12 @@ end
 IMPOSTOR = """\
 frame Impostor data:owner value:word secret:word
   expose value
-end
 """
 
 HOST = """\
 frame Receiver data:owner
-end
 frame Result value:word
-end
 frame Scratch local:word
-end
 
 proc helper in data:owner value ok data:owner value:word err data:owner value:word
   set value 9
@@ -130,7 +125,7 @@ def check_erasure(root, backend, source):
 
     control = root / "raw"
     control.mkdir()
-    (control / "crate.vive").write_text(raw(CRATE.split("\nend\n", 1)[1]))
+    (control / "crate.vive").write_text(raw(CRATE.split("\n\n", 1)[1]))
     raw_client = control / "client.vive"
     raw_client.write_text(raw(CLIENT))
     emit = lambda path: subprocess.check_output([backend, "--observe", path], cwd=CORE)
@@ -184,7 +179,6 @@ def check_direct_calls(root, binaries):
     source = root / "calls.vive"
     for opcode in ("call", "call.isolated", "call.permit[]"):
         source.write_text(f"""frame Product with:word else:word
-end
 proc echo in %Product scratch?:owner ok %Product err %Product
   return ok
 end
@@ -204,7 +198,7 @@ end
             ("echo", "echo %Product", "%Alias %Product"),
             ("done", "-> done failed", "-> %Alias failed"),
         ):
-            source.write_text(f"frame Alias {place}:word\nend\n" + valid.replace(original, replacement))
+            source.write_text(f"frame Alias {place}:word\n" + valid.replace(original, replacement))
             rejected(binaries / "vive", source, f"{opcode} target {place}", "unknown|invalid", "%Alias")
 
 
@@ -216,7 +210,7 @@ def check_layouts(root, binaries):
         rejected(binaries / "vive", source, "unknown group without schemas", "unknown frame", "Missing")
     source.write_text("frame\n" + CRATE)
     rejected(binaries / "vive", source, "nameless frame", "name", "frame")
-    source.write_text("frame Buffer pending:vacant\n  state idle\n  state filled pending\nend\n" + CRATE)
+    source.write_text("frame Buffer pending:vacant\n  state idle\n  state filled pending\n" + CRATE)
     rejected(binaries / "vive", source, "unrepresentable live state", "vacant", "pending")
     distinct = CRATE.replace(
         "state capacity value", "state capacity value\n  state first data secret\n  state second value secret")
@@ -259,7 +253,7 @@ def check_rejections(root, binaries):
                           f"proc scribble in x:owner ok = err =\n{calls('store x 0 99')}\nend\n" +
                           f"proc probe in {frame} ok {exports} err =\n{body}\nend\n")
         rejected(binaries / "vive", source, name, reason, subject)
-    (root / "other.vive").write_text("frame Crate word:word\nend\n")
+    (root / "other.vive").write_text("frame Crate word:word\n")
     source.write_text("import crate (crate_init, crate_read, crate_drop)\nimport other\nproc probe in - ok - err -\n  return ok\nend\n")
     rejected(binaries / "vive", source, "duplicate frame from two imports", r"duplicate|already declared", "Crate")
     return len(cases) + 1

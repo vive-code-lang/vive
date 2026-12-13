@@ -180,8 +180,9 @@ physical reader with arbitrary nominal imports and an original cache.
 in the program produced by the frontend during captured-file admission.
 `Linked.fromFiles_grants` supplies the original provider text, frame
 interval, literal typed field at its claimed ordinal and an expose
-clause in the same interval. `Grant.positions` locates the header
-and grant before the first end marker. `Diagnostics.Captured.restored_grants`
+clause in the same interval. `File.FrameSite.indented` proves that the
+interval extends to the first dedent or EOF. `Grant.positions` locates
+the header and grant in those rows. `Diagnostics.Captured.restored_grants`
 applies to restored snapshots of standalone physical texts. The guarantee refers
 to the program supplied to the caller’s configuration function.
 `Layouts.Cuts.region_iff` expands each frame at its actual position

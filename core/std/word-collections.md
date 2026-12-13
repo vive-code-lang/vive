@@ -74,7 +74,6 @@ A library can declare a frame, expose selected fields and provide operations on 
 ```vive
 frame Counter value:word count:word
   expose value
-end
 
 proc counter_init in %Counter.empty ok %Counter err %Counter.empty
   set value 0

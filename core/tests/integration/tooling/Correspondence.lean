@@ -213,7 +213,6 @@ pub fn run(edit n:word) -> answer:word
     unchanged outer call cannot justify a changed lexical worker. -/
 private def testDeclarations : IO Unit := do
   let layout := "frame Counter n:word
-end
 proc next(%Counter)
   n +%= 1
 "

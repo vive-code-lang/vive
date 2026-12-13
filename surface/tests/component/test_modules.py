@@ -215,14 +215,12 @@ pub fn run(n:u.N):u.N
         self.assertEqual(result['observation']['result'], str(mask ^ 1))
 
     def test_provider_api_covers_states_and_exposed_frame_slots(self):
-        provider = """frame State data:word held:word
-  expose held
-  state active held data
-end
-pub fn spare():word => 4
+        provider = """pub fn spare():word => 4
 pub proc idle(%State)
   return
-"""
+frame State data:word held:word
+  expose held
+  state active held data"""
         buyer = """import provider (spare)
 pub proc use(out?:word, %State.active) ok(out,%State.active) err(%State.active)
   out = held +% 1

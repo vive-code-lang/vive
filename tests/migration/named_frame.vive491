@@ -1,0 +1,12 @@
+frame Counter n:word
+expose n
+state ready n
+end
+
+fn bump(%Counter.ready)
+  n +%= 1
+
+fn main():word
+  n := 41
+  invoke bump(n)?
+  return n

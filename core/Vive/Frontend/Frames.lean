@@ -41,6 +41,6 @@ def clause (f : Frame) (words : List String) : Result Frame := do
       throw s!"state '{name}' cannot make vacant field '{field.name}' live"
     if name == "empty" || f.states.any (·.1 == name) then throw s!"duplicate frame state '{name}'"
     return {f with states := (name, names) :: f.states}
-  | _ => throw "expected 'expose <fields>', 'state <name> <live fields>' or 'end'"
+  | _ => throw "expected 'expose <fields>' or 'state <name> <live fields>'"
 
 end Vive.FrameSyntax

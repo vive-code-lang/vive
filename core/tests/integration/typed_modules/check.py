@@ -245,7 +245,6 @@ pub fn choose(x:word) -> result:word
     frame = work / "fields.vive"
     frame.write_text("""import bridge (get)
 frame Slots dispose via get
-end
 proc write in %Slots.empty x:word ok get x err x
   set get x
   return ok

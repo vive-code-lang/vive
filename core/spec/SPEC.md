@@ -86,7 +86,7 @@ becomes the library word `channel`. The [import grammar proof](../../proofs/lean
 relates these words to the Core directive and library readers.
 
 <a id="c-lex-001"></a>
-**C-LEX-001 - Lines and names.** A Core file is UTF-8. Give each declaration header, instruction and `end` its own line. A label can occupy a line by itself or precede the instruction it names. `#` and `//` start line comments. `/*` starts a block comment that ends at the first `*/`. Comments separate words, so `set/* copy */result n` reads as `set result n`. Line breaks and character columns keep their original positions. Inside a [quoted argument](#quoted-byte-arguments) or a literal assembly instruction, comment markers are data. Outside quotes and nested type arguments, the tokenizer splits on whitespace and treats each parenthesis as a token. Other punctuation stays with its token.
+**C-LEX-001 - Lines and names.** A Core file is UTF-8. Give each declaration header, instruction and `end` its own line. Indent any `frame-clause` rows under the header. A frame ends at the next declaration or the end of the file. A label can occupy a line by itself or precede the instruction it names. `#` and `//` start line comments. `/*` starts a block comment that ends at the first `*/`. Comments separate words, so `set/* copy */result n` reads as `set result n`. Line breaks and character columns keep their original positions. Inside a [quoted argument](#quoted-byte-arguments) or a literal assembly instruction, comment markers are data. Outside quotes and nested type arguments, the tokenizer splits on whitespace and treats each parenthesis as a token. Other punctuation stays with its token.
 
 Names are case-sensitive. The first character must satisfy Lean's `Char.isAlpha` or be `_`. Subsequent characters can satisfy `Char.isAlphanum` or be `_` or `-`. A `PERMIT-SEGMENT` names one part of an effect or a field projection. It begins with an ASCII letter or `_` and continues with ASCII letters, digits or `_`. The root after `@` accepts a full operand name or a decimal index. See the [identifier predicate](../Vive/Identifier.lean) and [line tokenizer](../Vive/Source/LineLexer.lean).
 
@@ -96,7 +96,7 @@ Names are case-sensitive. The first character must satisfy Lean's `Char.isAlpha`
 document = { import-line }, { frame | procedure } ;
 import-line = "import", ( library | PATH, [ "as", NAME ] | "proc", NAME ), NL ;
 library = "channel" | "publication" | "transaction" ;
-frame = "frame", NAME, field, { field }, NL, { frame-clause }, "end", NL ;
+frame = "frame", NAME, field, { field }, NL, { frame-clause } ;
 frame-clause = ( "expose", { NAME } | "state", NAME, { NAME } ), NL ;
 field = NAME, [ ":", kind ] ;
 kind = "vacant" | "word" | "owner" ;
@@ -2695,7 +2695,7 @@ Local type declarations and explicit specializations in physical procedures use 
 
 #### Named frames and private representations
 
-Named frames are elaboration-time storage descriptions. Source and packed imports preserve group positions, field names and state names at entry and on both exits, even when a field shares the worker’s name. `frame Name fields...` declares physical fields; `expose` permits selected word fields as arguments; `state Name fields...` identifies a live subset. Two explicit state declarations of one frame MUST select different field memberships. `%Name` expands all declared fields; `%Name.state` selects a declared live state; `%Name.empty` selects none. An explicit full or empty state is permitted when its layout is unique among the explicit declarations. The physical frame still contains every slot.
+Named frames are elaboration-time storage descriptions. Source and packed imports preserve group positions, field names and state names at entry and on both exits, even when a field shares the worker’s name. `frame Name fields...` declares physical fields. Indent any clauses under it. `expose` permits selected word fields as arguments. `state Name fields...` identifies a live subset. Two explicit state declarations of one frame MUST select different field memberships. `%Name` expands all declared fields; `%Name.state` selects a declared live state; `%Name.empty` selects none. An explicit full or empty state is permitted when its layout is unique among the explicit declarations. The physical frame still contains every slot.
 
 The header requires a name and at least one field. A live state can list declared `word` and `owner` fields. A bare field or an explicitly `vacant` field keeps its physical position in every layout and cannot be listed as live. For example, `frame Buffer pending:vacant` followed by `state filled pending` rejects at the state clause. Declare the intended live type for `pending` if `filled` holds a value. Each explicit state emits its live mask over the same physical fields, and two distinct explicit states must have distinct masks. [Frame schema proof](../../proofs/lean/ViveProofs/CoreSyntax/Frame/Mask.lean)
 

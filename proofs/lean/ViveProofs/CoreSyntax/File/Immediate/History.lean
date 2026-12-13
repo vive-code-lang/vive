@@ -20,14 +20,30 @@ structure Inventory (known : Declaration → Prop) (s : State) : Prop where
 
 theorem Inventory.initial : Inventory known (File.initial file shapes) := ⟨by simp [File.initial],by simp [File.initial]⟩
 
+private theorem Inventory.dedent (h : Inventory known s) (r : Row) : Inventory known (s.dedent r) := by
+  unfold State.dedent
+  split
+  · rename_i d cur
+    split
+    · refine ⟨by simp,?_⟩
+      intro x mem single
+      simp only [State.publish,Array.push,List.concat_eq_append,List.mem_append,List.mem_singleton] at mem
+      rcases mem with old | rfl
+      · exact h.result _ old single
+      · exact (single (h.owner _ cur)).elim
+    · exact h
+  · exact h
+
 theorem Inventory.next {ctx : Vive.Source.Bodies.Context} (h : Inventory known s) (auth : Authored text r)
     (publishes : ∀ d, Published ctx.calls.nominals (headerAt ctx.file r) d → known d)
     (next : s.read ctx.calls.nominals ctx.file r = .ok t) : Inventory known t := by
-  obtain ⟨line,issued,next⟩ := bind_ok ((issueRow_iff _).mp next).2
+  obtain ⟨b,run,rfl⟩ := ((issueRow_iff _).mp next).2
+  apply Inventory.dedent
+  obtain ⟨line,issued,next⟩ := bind_ok run
   unfold State.add at next
   by_cases empty : line.words.isEmpty
   · simp only [empty,if_true,pure,Except.pure,Except.ok.injEq] at next
-    subst t
+    subst b
     exact ⟨h.owner,h.result⟩
   simp only [if_neg empty] at next
   cases cur : s.current with
@@ -49,7 +65,10 @@ theorem Inventory.next {ctx : Vive.Source.Bodies.Context} (h : Inventory known s
     simp only [beq_iff_eq] at next
     change (if line.words = ["end"] then _ else _) = _ at next
     split at next
-    · obtain ⟨_,done,eq⟩ := bind_ok next
+    · split at next
+      · simp [Line.problem,bind,Except.bind] at next
+      simp only [pure_bind] at next
+      obtain ⟨_,done,eq⟩ := bind_ok next
       cases eq
       exact ⟨by simp,fun d mem single => h.result d (finished done ((h.owner _ cur).rewritten _) mem single) single⟩
     · cases next

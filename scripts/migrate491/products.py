@@ -30,7 +30,7 @@ def declarations(src):
             continue
         first = i
         explicit, _ = src.code_blocks.get(row[0].line, (False, False))
-        if literal_table(row, k) or explicit:
+        if literal_table(row, k) or kind == "frame" or explicit:
             # Unindented data may contain names such as table or import.
             while i < len(rows):
                 cells = rows[i]
@@ -41,7 +41,7 @@ def declarations(src):
         else:
             while i < len(rows) and rows[i][0].column > row[0].column:
                 i += 1
-        if kind in {"type", "record", "resource", "variant", "struct", "opaque", "host", "packed", "bytefields", "codes", "table", "layouts"}:
+        if kind in {"type", "record", "resource", "variant", "struct", "opaque", "host", "packed", "bytefields", "codes", "table", "frame", "layouts"}:
             yield row, k, rows[first:i]
 
 
@@ -87,6 +87,9 @@ def rewrite(src):
             src.replace(row[-1].end, row[-1].end, ")")
     for row, k, body in declarations(src):
         head, kind = row[0], row[k]
+        if kind.text == "frame":
+            indent_rows(src, head, body)
+            continue
         table = literal_table(row, k)
         if table:
             indent_rows(src, head, body)

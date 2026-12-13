@@ -3,8 +3,8 @@ import ViveProofs.CoreSyntax.File.Location
 import ViveProofs.CoreSyntax.File.Open
 
 /-! Consume a row of a physical Core document. Empty token lists
-    disappear. An open block owns every subsequent instruction
-    through its first standalone end marker. -/
+    disappear. An instruction block ends at its first standalone
+    marker. A named frame ends before the next top-level row or at EOF. -/
 namespace ViveProofs.CoreSyntax.File
 open Vive.Source
 open Rows (Row)
@@ -18,7 +18,8 @@ def Put (line : Line) (s z : Draft) : Prop :=
   if line.words = [] then s = z else match s.owner with
     | none => Open line s z
     | some d =>
-      if line.words = ["end"] then ∃ m, Blocks.finishBlock s.module_ d = .ok m ∧ Draft.close m = z
+      if line.words = ["end"] then d.words.head? ≠ some "frame" ∧
+        ∃ m, Blocks.finishBlock s.module_ d = .ok m ∧ Draft.close m = z
       else s.opened (extended d line) = z
 
 theorem add_iff (s : Blocks.State) :
@@ -32,8 +33,8 @@ theorem add_iff (s : Blocks.State) :
     rw [lhs,rhs,header_iff]
   | some d =>
     by_cases marker : line.words = ["end"]
-    · cases done : Blocks.finishBlock s.result d <;>
-        simp [Blocks.State.add,Put,marker,current,no_body_names,draft,done,Draft.close,pure,Except.pure,bind,Except.bind]
+    · by_cases layout : d.words.head? = some "frame" <;> cases done : Blocks.finishBlock s.result d <;>
+        simp [Blocks.State.add,Put,marker,current,layout,Line.problem,no_body_names,draft,done,Draft.close,pure,Except.pure,bind,Except.bind]
     · simp [Blocks.State.add,Put,e,marker,current,draft,Draft.opened,extended,pure,Except.pure,bind,Except.bind]
 
 def ordinary (current : Option Declaration) (r : Row) :=
@@ -62,31 +63,44 @@ def Margin (owner : Option Declaration) (r : Row) (words : List String) :=
 theorem issueRow_iff (s : Blocks.State) :
     s.read types file r issue = .ok t ↔
       Margin s.current r (Blocks.instruction s.current file r).words ∧
-        (issue (Blocks.instruction s.current file r) >>= s.add types) = .ok t := by
+        ∃ b, (issue (Blocks.instruction s.current file r) >>= s.add types) = .ok b ∧ b.dedent r = t := by
   unfold Blocks.State.read Margin
   generalize Blocks.instruction s.current file r = line
-  by_cases h : s.current = none <;> by_cases ind : r.slice.front.isWhitespace <;>
-    by_cases empty : line.words = [] <;> simp [h,ind,empty,Line.problem]
+  cases run : issue line >>= s.add types <;>
+    by_cases h : s.current = none <;> by_cases ind : r.slice.front.isWhitespace <;>
+      by_cases empty : line.words = [] <;> simp [h,ind,empty,Line.problem,Except.map,run]
 
 theorem readRow_iff (s : Blocks.State) :
     s.read types file r = .ok t ↔
       Margin s.current r (Blocks.instruction s.current file r).words ∧
-        s.add types (Blocks.instruction s.current file r) = .ok t :=
+        ∃ b, s.add types (Blocks.instruction s.current file r) = .ok b ∧ b.dedent r = t :=
   issueRow_iff s
 
+def Draft.dedent (s : Draft) (r : Row) : Draft :=
+  match s.owner with
+  | some d => if d.words.head? = some "frame" ∧ Blocks.frameEnd r then Draft.close (s.pushed d).module_ else s
+  | none => s
+
+theorem draft_dedent (s : Blocks.State) (r : Row) : draft (s.dedent r) = (draft s).dedent r := by
+  simp only [draft,Blocks.State.dedent,Draft.dedent,Bool.and_eq_true,beq_iff_eq]
+  cases cur : s.current <;> simp [cur]
+  split <;> simp [*,Blocks.State.publish,Draft.close,Draft.pushed]
+
 def Transition (file : Option String) (r : Row) (s z : Draft) :=
-  ∃ ws, Words s.owner r ws ∧ Margin s.owner r ws ∧ Put (located file r ws) s z
+  ∃ ws b, Words s.owner r ws ∧ Margin s.owner r ws ∧ Put (located file r ws) s b ∧ b.dedent r = z
 
 theorem transition_iff (auth : Authored text r) (s : Blocks.State) :
     (∃ t, s.read {} file r = .ok t ∧ draft t = z) ↔ Transition file r (draft s) z := by
-  simp only [readRow_iff,and_assoc,exists_and_left,add_iff]
   constructor
-  · intro h
+  · rintro ⟨t,run,rfl⟩
+    obtain ⟨margin,b,put,rfl⟩ := (readRow_iff s).mp run
     obtain ⟨ws,lex,row⟩ := (line_iff (current := s.current) (file := file) auth).mp rfl
-    rw [row] at h
-    exact ⟨ws,lex,h⟩
-  · rintro ⟨_,lex,step⟩
-    rw [(line_iff (current := s.current) (file := file) auth).mpr ⟨_,lex,rfl⟩]
-    exact step
+    rw [row] at margin put
+    exact ⟨ws,draft b,lex,margin,(add_iff s).mp ⟨b,put,rfl⟩,(draft_dedent b r).symm⟩
+  · rintro ⟨ws,_,lex,margin,put,rfl⟩
+    obtain ⟨b,step,rfl⟩ := (add_iff s).mpr put
+    refine ⟨_,(readRow_iff s).mpr ?_,draft_dedent b r⟩
+    rw [(line_iff (current := s.current) (file := file) auth).mpr ⟨ws,lex,rfl⟩]
+    exact ⟨margin,b,step,rfl⟩
 
 end ViveProofs.CoreSyntax.File

@@ -65,40 +65,63 @@ def Positions (text : String) (file : Option String) (rows : List Row) (d : Decl
       ∃ end_ : Row, rows[end_.number - 1]? = some end_ ∧ written end_ = ["end"] ∧
         ∀ ln ∈ d.body.toList, At text file rows ln ∧ d.header.number < ln.number ∧ ln.number < end_.number
 
-private theorem positions_of (doc : Document text rows stop) (split : rows = pre ++ head :: (body ++ last :: more))
-    (opening : d.header = headerAt file head) (lines : d.body.toList = retained file body) (close : written last = ["end"]) :
-    Positions text file rows d := by
-  have headerPos : rows = pre ++ head :: (body ++ last :: more) := split
-  have markerPos : rows = (pre ++ head :: body) ++ last :: more := by simp [split]
-  have start := (doc.position headerPos).1
-  have finish := (doc.position markerPos).1
-  have closing : rows[last.number - 1]? = some last := by
-    rw [finish,Nat.add_sub_cancel,markerPos]
-    rw [List.getElem?_append_right (Nat.le_refl _)]; simp
-  have pos : HeaderAt text file rows d.header := by
-    rw [opening]
-    refine ⟨head,?_,(doc.position headerPos).2,rfl⟩
-    change rows[head.number-1]? = some head
-    rw [start,split]; simp
-  refine ⟨pos,last,closing,close,?_⟩
+private theorem index_of (doc : Document text rows stop) (split : rows = pre ++ r :: tail) :
+    rows[r.number-1]? = some r := by
+  rw [(doc.position split).1,split]
+  simp
+
+/-- The same positions apply whether a block has an explicit marker
+    after its rows or ends on its last row. -/
+private theorem span_positions {d : Declaration} (doc : Document text rows stop) (split : rows = pre ++ head :: (body ++ tail))
+    (opening : d.header = headerAt file head) (lines : d.body.toList = retained file body) :
+    HeaderAt text file rows d.header ∧
+      ∀ ln ∈ d.body.toList, At text file rows ln ∧ d.header.number < ln.number ∧ ln.number ≤ pre.length+1+body.length := by
+  have start := (doc.position split).1
+  constructor
+  · rw [opening]
+    exact ⟨head,index_of doc split,(doc.position split).2,rfl⟩
   intro ln mem
   obtain ⟨x,m,_,rfl⟩ := (body_line lines).mp mem
   obtain ⟨before,after,eq⟩ := List.append_of_mem m
-  have sight : rows = (pre ++ head :: before) ++ x :: (after ++ last :: more) := by simp [split,eq]
-  have rowAt := (doc.position sight).1
+  have sight : rows = (pre ++ head :: before) ++ x :: (after ++ tail) := by simp [split,eq]
   refine ⟨at_loc doc sight,?_⟩
   rw [opening]
-  change head.number < x.number ∧ x.number < last.number
-  rw [start,rowAt,finish,eq]
+  change head.number < x.number ∧ x.number ≤ _
+  rw [start,(doc.position sight).1,eq]
   simp only [List.length_append,List.length_cons]
   omega
 
 theorem Site.positions (site : Site file rows d) (doc : Document text rows stop) : Positions text file rows d := by
-  obtain ⟨_,_,_,_,_,split,i,close⟩ := site
-  exact positions_of doc split i.opening i.instructions close
+  obtain ⟨pre,head,body,last,rest,split,span,close⟩ := site
+  have marker : rows = (pre ++ head :: body) ++ last :: rest := by simp [split]
+  obtain ⟨header,places⟩ := span_positions doc split span.opening span.instructions
+  refine ⟨header,last,index_of doc marker,close,?_⟩
+  intro ln mem
+  obtain ⟨at_,lo,hi⟩ := places ln mem
+  refine ⟨at_,lo,?_⟩
+  rw [(doc.position marker).1,List.length_append,List.length_cons]
+  omega
 
-theorem FrameSite.positions (site : FrameSite file rows d) (doc : Document text rows stop) : Positions text file rows d := by
-  obtain ⟨_,_,_,_,_,split,_,close,rfl⟩ := site
-  exact positions_of doc split rfl rfl close
+theorem FrameSite.positions (site : FrameSite file rows d) (doc : Document text rows stop) :
+    HeaderAt text file rows d.header ∧
+      ∃ last : Row, rows[last.number-1]? = some last ∧ (rows[last.number]?.all fun x => Rows.topLevel x.slice) ∧
+        ∀ ln ∈ d.body.toList, At text file rows ln ∧ d.header.number < ln.number ∧ ln.number ≤ last.number := by
+  obtain ⟨pre,head,body,last,rest,split,_,⟨lead,eq,_⟩,close,rfl⟩ := site
+  have ending : rows = (pre ++ lead) ++ last :: rest := by
+    rw [split,←List.cons_append,eq]
+    simp
+  obtain ⟨header,places⟩ := span_positions (d := addRows (File.header (headerAt file head)) file body) doc split rfl rfl
+  refine ⟨header,last,index_of doc ending,?_,?_⟩
+  · rw [doc.frameEnd ending] at close
+    rw [(doc.position ending).1,ending]
+    rw [List.getElem?_append_right (by omega),Nat.add_sub_cancel_left]
+    simpa [List.head?_eq_getElem?] using close
+  intro ln mem
+  obtain ⟨at_,lo,hi⟩ := places ln mem
+  have len := congrArg List.length eq
+  simp only [List.length_cons,List.length_append,List.length_nil] at len
+  refine ⟨at_,lo,?_⟩
+  rw [(doc.position ending).1,List.length_append]
+  omega
 
 end ViveProofs.CoreSyntax.File

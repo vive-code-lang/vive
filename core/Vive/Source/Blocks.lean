@@ -53,6 +53,7 @@ def State.add (s : State) (types : Surface.Frame.TypeNames) (line : Line) : Exce
   if line.words.isEmpty then return s
   let some d := s.current | return ← s.header types line
   if line.words == ["end"] then
+    if d.words.head? == some "frame" then line.problem "dedent to end a frame"
     let result ← finishBlock s.result (types.coreBody d)
     return {s with result, current := none}
   return {s with current := some {d with body := d.body.push line}}
@@ -65,12 +66,24 @@ def instruction (current : Option Declaration) (file : Option String) (row : Row
   else lineTokens slice
   {number := row.number, content := .text words, file}
 
+/-- The next declaration can go through a different reader, so publish
+    the complete layout on its last row, even at the end of the file. -/
+def frameEnd (r : Rows.Row) :=
+  let text := r.slice.str
+  r.after.byte >= text.utf8ByteSize || Rows.topLevel (r.after.row text).slice
+
+@[inline] def State.dedent (s : State) (r : Rows.Row) : State :=
+  match s.current with
+  | some d => if d.words.head? == some "frame" && frameEnd r then
+      {s.publish d with current := none} else s
+  | none => s
+
 def State.read (s : State) (types : Surface.Frame.TypeNames) (file : Option String) (row : Rows.Row)
     (issue : Line → Except String Line := pure) :=
   let line := instruction s.current file row
   if s.current.isNone && row.slice.front.isWhitespace && !line.words.isEmpty then
     line.problem "start a declaration at column 1"
-  else issue line >>= s.add types
+  else (issue line >>= s.add types).map (·.dedent row)
 
 def State.finished (s : State) : Except String Module := do
   if let some d := s.current then

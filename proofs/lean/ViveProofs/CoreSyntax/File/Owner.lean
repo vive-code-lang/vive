@@ -20,13 +20,20 @@ private theorem closing_file (read : Blocks.finishBlock m d = .ok unit) : unit.f
   · cases read; rfl
 
 private theorem step_file (ok : Block ctx r s t) : t.result.file = s.result.file := by
-  obtain ⟨ln,_,ok⟩ := bind_iff.mp ((issueRow_iff s).mp ok).2
+  obtain ⟨b,run,rfl⟩ := ((issueRow_iff s).mp ok).2
+  have keep : (b.dedent r).result.file = b.result.file := by
+    unfold Blocks.State.dedent
+    split <;> first | rfl | (split <;> rfl)
+  rw [keep]
+  obtain ⟨ln,_,ok⟩ := bind_iff.mp run
   unfold Blocks.State.add at ok
   by_cases empty : ln.words.isEmpty <;> simp only [empty,if_true,if_false,Bool.false_eq_true,pure_bind,bind_pure] at ok
   · cases ok; rfl
   split at ok
   · split at ok
-    · obtain ⟨_,last,done⟩ := bind_iff.mp ok
+    · split at ok
+      · simp [Line.problem,bind,Except.bind] at ok
+      obtain ⟨_,last,done⟩ := bind_iff.mp ok
       cases done
       exact closing_file last
     · cases ok; rfl

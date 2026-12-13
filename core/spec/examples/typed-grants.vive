@@ -1,7 +1,6 @@
 import std.channel
 
 frame Message sent:word
-end
 
 proc send(edit n:word, @tx, %Message.empty) ok(n, @tx, %Message) err(n, @tx, %Message)
   n +%= 1

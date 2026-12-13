@@ -11,7 +11,6 @@ def worker_cuts(path):
   return ok
 end"""
     probe = """frame Inputs with:word else:word
-end
 {worker}
 proc keep in v:word ok v err v
   return ok

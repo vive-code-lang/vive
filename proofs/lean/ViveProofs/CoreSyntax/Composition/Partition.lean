@@ -85,8 +85,8 @@ def width (hd : String) (rest : List String) :=
   | .immediate => 0
   | .assembly =>
     afterHeader hd rest (fun s => words false s == ["end"]) (fun s => Vive.Source.AssemblyText.selectorDepth s.toSubstring)
-  | .frame | .procedure => throughEnd rest
-  | .table => (rest.takeWhile (fun s : String => !Vive.Source.Rows.topLevel s.toSubstring)).length
+  | .procedure => throughEnd rest
+  | .frame | .table => (rest.takeWhile (fun s : String => !Vive.Source.Rows.topLevel s.toSubstring)).length
   | .fragment | .family | .static_ => indented hd rest
   | .namespace_ => groupWidth rest
 

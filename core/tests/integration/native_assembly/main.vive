@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 frame Bytes x:word y:word
   state input x
-end
 
 asm proc reverse_bytes in %Bytes.input ok %Bytes err %Bytes.input
   target x86_64

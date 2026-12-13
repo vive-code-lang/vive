@@ -17,7 +17,7 @@ open Header (bind_iff)
 def PhysicalStep (ctx : Context) (r : Row) (s t : State) :=
   ∃ ws blocks, Words s.blocks.current r ws ∧ Margin s.blocks.current r ws ∧
     (ctx.bindOperands r s.blocks.current (located ctx.file r ws) >>= s.blocks.add ctx.calls.nominals) = .ok blocks ∧
-      {s with blocks} = t
+      {s with blocks := blocks.dedent r} = t
 
 def LogicalStep (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent) : Prop :=
   let h := Logical.headerAt ctx r
@@ -54,13 +54,14 @@ private theorem physical_eq (at_ : Authored text r) (ctx : Context) (s t : State
       .ok b ∧ {s with blocks := b} = t := by
   constructor
   · rintro ⟨ws,b,lex,margin,run,eq⟩
-    refine ⟨b,?_,eq⟩
+    refine ⟨b.dedent r,?_,eq⟩
     rw [issueRow_iff,(line_iff (current := s.blocks.current) (file := ctx.file) at_).mpr ⟨_,lex,rfl⟩]
-    exact ⟨margin,run⟩
+    exact ⟨margin,b,run,rfl⟩
   · rintro ⟨b,run,eq⟩
     obtain ⟨ws,lex,loc⟩ := (line_iff (current := s.blocks.current) (file := ctx.file) at_).mp rfl
     rw [issueRow_iff,loc] at run
-    exact ⟨ws,b,lex,run.1,run.2,eq⟩
+    obtain ⟨margin,mid,put,rfl⟩ := run
+    exact ⟨ws,mid,lex,margin,put,eq⟩
 
 private theorem logical_eq (auth : Authored text r) (ctx : Context) :
     ctx.logical r s (Logical.headerAt ctx r) = .ok (t,skip) ↔ LogicalStep text ctx r s t skip := by

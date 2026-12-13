@@ -1,6 +1,5 @@
 frame Resource handle:owner tag:word
   state pending handle tag
-end
 
 pub proc acquire in %Resource.empty ok %Resource.pending err %Resource.empty
   alloc handle 1 else refused

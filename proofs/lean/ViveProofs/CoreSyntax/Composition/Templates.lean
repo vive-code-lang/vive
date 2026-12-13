@@ -12,22 +12,20 @@ open Grammar (Closed Rules Sentence)
 open Ebnf (Accepts)
 open Vive.Surface.Frame.Collection (bodyMarker)
 
-def FrameRows (cg : Rules) (n : String) (fs : List String) (xs : List String) :=
-  Accepts cg (.ref "frame") (Ebnf.FrameRules.text n fs (xs.map (words false)))
-
 def FrameBlock (cg : Rules) : List String → Prop
   | [] => False
   | hd::xs => match words false hd with
-    | "frame"::n::fs => Ended false xs (FrameRows cg n fs)
+    | "frame"::n::fs =>
+      let clauses := active false xs
+      (∀ line ∈ clauses, Vive.Source.AssemblyText.width hd.toSubstring < Vive.Source.AssemblyText.width line.toSubstring) ∧
+        Accepts cg (.ref "frame") (Ebnf.FrameRules.text n fs (clauses.map (words false)))
     | _ => False
 
 instance : Decidable (FrameBlock cg xs) := by
   unfold FrameBlock
   split
   · infer_instance
-  · split
-    · apply ended; exact fun _ => inferInstanceAs (Decidable (Accepts _ _ _))
-    · infer_instance
+  · split <;> infer_instance
 
 def Static (sg cg : Rules) (path hd : String) (xs : List String) :=
   (Sentence sg "static-header" path hd .mixed ∧ Indented (active false xs) ∧ FrameBlock cg (active false xs)) ∨

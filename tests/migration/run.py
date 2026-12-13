@@ -42,6 +42,7 @@ OUTCOMES = {
     "lengths": 1212,
     "loans": 10,
     "maps": 258,
+    "named_frame": 42,
     "names": 272,
     "nested_residents": 16770,
     "numbers": 260,

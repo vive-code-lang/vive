@@ -558,7 +558,6 @@ end
 private def methodFrame : Bool := Id.run do
   let use_ := "frame State val:word
   state ready val
-end
 method policy<T> in val:T ok = err =
 bind policy<word> actual
 proc run in %State.ready ok = err =

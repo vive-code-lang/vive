@@ -188,6 +188,8 @@ all denote the same untyped vacant slot. They publish `dst?:vacant` and
 give the same fingerprint. A typed slot such as `dst?:word` retains its
 declared type. Typed groups of ordinary places expand to individual slots.
 
+Indent `expose` and `state` under `frame Name fields...`. The next
+unindented declaration or the end of the file completes the frame.
 An indented procedure that takes a named frame can use all its fields
 in the defining file. In any other file, it can use only the words
 named by `expose`. This holds for file and package imports. The

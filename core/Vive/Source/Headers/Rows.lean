@@ -6,13 +6,13 @@ namespace Vive.Source.Headers
 open Rows (Row Cursor)
 
 /-- The next declaration starts at the first nonempty dedented row. -/
-def codeBody (text : String) (c : Cursor) (d : Declaration) (stop : Substring → Bool := Rows.topLevel) : Cursor × Declaration :=
+def codeBody (text : String) (c : Cursor) (d : Declaration) : Cursor × Declaration :=
   if _h : c.byte < text.utf8ByteSize then
     let r := c.row text
-    if stop r.slice then (c,d) else
+    if Rows.topLevel r.slice then (c,d) else
     let ws := lineTokens r.slice
     let d := if ws.isEmpty then d else {d with body := d.body.push ⟨r.number,.text ws,d.header.file,1⟩}
-    codeBody text r.after d stop
+    codeBody text r.after d
   else (c,d)
 termination_by text.utf8ByteSize - c.byte
 decreasing_by exact c.progress _h

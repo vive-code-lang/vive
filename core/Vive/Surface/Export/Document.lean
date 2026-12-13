@@ -125,7 +125,7 @@ def Document.declarations (out : Document) (declarations : Array Declaration) (s
       let write := fun text => writeWords name words (if mark.isSome then text else text ++ "  ")
       out := out.row write site (if sourceFiles then ln.file else none)
     let kind := d.words.headD ""
-    if ["proc","frame","asm"].contains kind || (!["static","table","codes"].contains kind && !d.body.isEmpty) then
+    if ["proc","asm"].contains kind || (!["static","table","codes","frame"].contains kind && !d.body.isEmpty) then
       out := out.line "end"
   return out
 

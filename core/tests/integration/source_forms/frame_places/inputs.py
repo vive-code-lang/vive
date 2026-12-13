@@ -157,7 +157,6 @@ def grouped_cut(work):
     path = work / 'cut.vive'
     source = """frame State data:word held:word
   expose data
-end
 proc adjust(%State)
   data +%= held
 proc via(%State)

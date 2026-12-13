@@ -2,7 +2,7 @@
 import ViveProofs.CoreSyntax.Ebnf.FrameSequence
 
 /-! The complete maintained frame production matches the physical
-    declaration shape, including the closing marker. Checked schemas
+    declaration shape and its ordered clause rows. Checked schemas
     also satisfy the state, exposure and uniqueness conditions. -/
 namespace ViveProofs.CoreSyntax.Ebnf.FrameRules
 open Grammar (Rule)
@@ -18,33 +18,35 @@ def printed (row : List String) := row ++ ["\n"]
 
 def block (rows : List (List String)) := ["\n"] ++ rows.flatMap printed ++ ["end","\n"]
 
+def layout (rows : List (List String)) := ["\n"] ++ rows.flatMap printed
+
 def text (name : String) (fields : List String) (rows : List (List String)) :=
-  ["frame",name] ++ fields.flatMap unpack ++ block rows
+  ["frame",name] ++ fields.flatMap unpack ++ layout rows
 
-private abbrev body := token "NL" ⋅ many (ref "frame-clause") ⋅ literal "end" ⋅ token "NL"
+private abbrev body := token "NL" ⋅ many (ref "frame-clause")
 
-private theorem block_iff (r : FrameRules g) :
-    Accepts g body ws ↔ ∃ rows : List (List String), (∀ row ∈ rows, Line row) ∧ ws = block rows := by
+private theorem layout_iff (r : FrameRules g) :
+    Accepts g body ws ↔ ∃ rows : List (List String), (∀ row ∈ rows, Line row) ∧ ws = layout rows := by
   have lines {ws} : Accepts g (many (ref "frame-clause")) ws ↔
       ∃ rows : List (List String), (∀ row ∈ rows, Line row) ∧ ws = rows.flatMap printed := series (fun _ => clause_iff r)
-  simp only [body,sequence,newline_iff,lines,literal_iff]
+  simp only [body,sequence,newline_iff,lines]
   constructor
-  · rintro ⟨_,_,rfl,rfl,_,_,rfl,⟨rows,ok,rfl⟩,_,_,rfl,rfl,rfl⟩
-    exact ⟨rows,ok,by simp [block]⟩
+  · rintro ⟨_,_,rfl,rfl,rows,ok,rfl⟩
+    exact ⟨rows,ok,rfl⟩
   · rintro ⟨rows,valid,rfl⟩
-    exact ⟨["\n"],_,rfl,rfl,rows.flatMap printed,["end","\n"],rfl,⟨rows,valid,rfl⟩,_,_,rfl,rfl,rfl⟩
+    exact ⟨_,_,rfl,rfl,rows,valid,rfl⟩
 
 private theorem header (r : FrameRules g) :
     Accepts g (ref "field" ⋅ many (ref "field") ⋅ body) ws ↔
       ∃ (fields : List String) (rows : List (List String)), fields ≠ [] ∧ (∀ f ∈ fields, Place f) ∧
-        (∀ l ∈ rows, Line l) ∧ ws = fields.flatMap unpack ++ block rows := by
+        (∀ l ∈ rows, Line l) ∧ ws = fields.flatMap unpack ++ layout rows := by
   have tail {ws} : Accepts g (many (ref "field")) ws ↔ ∃ fields : List String, (∀ f ∈ fields, Place f) ∧ ws = fields.flatMap unpack :=
     series (fun _ => place_iff r)
   rw [sequence]
   have rest {ws} : Accepts g (many (ref "field") ⋅ body) ws ↔
-      ∃ (fields : List String) (rows : List (List String)), (∀ f ∈ fields, Place f) ∧ (∀ l ∈ rows, Line l) ∧ ws = fields.flatMap unpack ++ block rows := by
+      ∃ (fields : List String) (rows : List (List String)), (∀ f ∈ fields, Place f) ∧ (∀ l ∈ rows, Line l) ∧ ws = fields.flatMap unpack ++ layout rows := by
     rw [sequence]
-    simp only [tail,block_iff r]
+    simp only [tail,layout_iff r]
     constructor
     · rintro ⟨_,_,rfl,⟨fields,valid,rfl⟩,rows,lines,rfl⟩
       exact ⟨_,_,valid,lines,rfl⟩

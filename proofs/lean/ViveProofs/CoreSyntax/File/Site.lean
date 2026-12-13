@@ -60,8 +60,11 @@ theorem Pending.signature (h : Pending file seen d) : ∃ p, d.procedure = some 
   exact ⟨p,parsed⟩
 
 theorem Region.procedure (h : Region types file rows d) (proc : ProcedureBlock d) : NamedSite types file rows d := by
-  obtain ⟨pre,head,body,last,rest,first,span,start,inside,marker,rfl⟩ := h
+  obtain ⟨pre,head,body,tail,first,span,start,inside,done,rfl⟩ := h
   have kind : ProcedureBlock first := (Names.block types (addRows first file body)).mp proc
+  have no : first.words.head? ≠ some "frame" := by simp [show first.words.head? = some "proc" from kind]
+  rw [Boundary,if_neg no] at done
+  obtain ⟨last,rest,rfl,marker⟩ := done
   obtain ⟨_,⟨p,rfl,decl⟩,rfl⟩ := start.procedure kind
   let raw := annotated (headerAt file head) p
   refine ⟨addRows raw file body,⟨pre,head,body,last,rest,span,?_,marker⟩,?_⟩

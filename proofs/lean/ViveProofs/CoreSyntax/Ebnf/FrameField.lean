@@ -20,7 +20,7 @@ def placeKind := literal "vacant" ∥ literal "word" ∥ literal "owner"
 def frameField := id_ ⋅ Rule.optional (literal ":" ⋅ ref "kind")
 def frameRef := literal "%" ⋅ id_ ⋅ Rule.optional (literal "." ⋅ id_)
 def clause := (literal "expose" ⋅ many id_ ∥ literal "state" ⋅ id_ ⋅ many id_) ⋅ nl
-def frameDecl := literal "frame" ⋅ id_ ⋅ ref "field" ⋅ many (ref "field") ⋅ nl ⋅ many (ref "frame-clause") ⋅ literal "end" ⋅ nl
+def frameDecl := literal "frame" ⋅ id_ ⋅ ref "field" ⋅ many (ref "field") ⋅ nl ⋅ many (ref "frame-clause")
 
 structure FrameRules (g : Rules) : Prop where
   kind : g.lookup "kind" = some placeKind

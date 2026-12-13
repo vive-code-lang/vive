@@ -88,6 +88,11 @@ the default `slot=field` creates one place per member. Passing `value{i}`
 names the places by index. The patch writes `syntax slot={field}` and
 `static expand {i}, {field} in Names` so both calls bind each row’s own names.
 
+For a [named frame](../tests/migration/named_frame.vive491), the patch
+indents `expose` and `state` under the header and removes the closing
+`end`. Keep the `end` on a raw procedure or assembly instruction block.
+Frame names, live positions and exposure grants stay the same.
+
 If a standalone draft caller needed a provider on the command line, select that same file with `./vive migrate client.vive --core-library provider.vive`. Repeat `--core-library` for additional providers. A file reached again through a sibling import keeps the provider selection of the original caller. An imported draft value module inherits the provider selection of its entry file. When another file defines the selected operation or owner, the patch imports that file into the module that uses it. The patch preserves the concrete resource type and includes edits to local provider files. Package manifests already select their providers.
 
 Bound collection operations keep their original provider and type arguments.

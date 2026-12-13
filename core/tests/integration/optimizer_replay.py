@@ -67,7 +67,6 @@ def edit_private_calls(tmp):
 def edit_call_operands(tmp):
     source, saved = tmp/'window.vive', tmp/'window.vir'
     source.write_text("""frame Pair with:word else:word
-end
 proc first in a:word b:word src:bytes out?:word ok = out err =
   bytes.load out src 0 ?
   add out out a
