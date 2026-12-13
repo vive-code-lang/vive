@@ -2,7 +2,7 @@
 import ViveProofs.CoreSyntax.Import.Discover
 import ViveProofs.CoreSyntax.Import.Nominals
 import ViveProofs.CoreSyntax.Comments.Spans
-import ViveProofs.CoreSyntax.File.Immediate.Site
+import ViveProofs.CoreSyntax.File.Immediate.Imports
 import ViveProofs.CoreSyntax.File.Label
 import ViveProofs.CoreSyntax.File.Names.Position
 import ViveProofs.CoreSyntax.Types.Rendering
@@ -77,6 +77,13 @@ to standalone input. `Here.original` gives the exact UTF-8 interval,
 source line and Unicode sentence producing its header words.
 `Here.signature` gives the signature grammar on those original words
 for a method or foreign header.
+
+`File.Immediate.publication` also covers grouped imports in physical
+files with no expansion or prepared logical headers and interfaces.
+`Publication.imported` recovers the original row or the import item
+and the scalar token stream of its group. `File.Immediate.protocol`
+identifies a stock library's `std.` module before file linking.
+
 `Ebnf.Reference.original` starts at a successful `Compiler.fromSource`
 on standalone physical text. Each checked nominal and each frontend
 binding or byte layout has a grammar derivation over the words of

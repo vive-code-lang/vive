@@ -60,17 +60,19 @@ private theorem same_rows (h : direct source) (frame : Original prep) (doc : Doc
     cases bad
   · rfl
 
+theorem parseCore_unexpanded (absent : needsFrameImports text = false) (frame : Original prep) :
+    parseCore text file imports prep = coreBodies text file imports (prep.getD {}) := by
+  have unexpanded := frame.1
+  cases prep <;> simp only [Option.getD] at unexpanded
+  all_goals simp only [parseCore,absent,Bool.false_eq_true,if_false,pure_bind,unexpanded,Option.getD]
+
 theorem parseCore_plain (h : direct text) (frame : Original prep) (input : Document text rows stop) :
     parseCore text file imports prep = .ok m ↔ (prep.getD {}).checkNames imports = .ok () ∧
       ∃ b, Read (Block (scope file imports prep)) rows (initial file (initialShapes imports (prep.getD {}))) b ∧
         b.current = none ∧ b.result = m := by
   have absent : needsFrameImports text = false := by simpa using (Bool.and_eq_true_iff.mp h).1
   have local_ := same_rows (file := file) (imports := imports) h frame input
-  have plain : parseCore text file imports prep = coreBodies text file imports (prep.getD {}) := by
-    have unexpanded := frame.1
-    cases prep <;> simp only [Option.getD] at unexpanded
-    all_goals simp only [parseCore,absent,Bool.false_eq_true,if_false,pure_bind,unexpanded,Option.getD]
-  rw [plain,coreBodies]
+  rw [parseCore_unexpanded absent frame,coreBodies]
   cases (prep.getD {}).checkNames imports with
   | error _ => simp [bind,Except.bind]
   | ok u =>
