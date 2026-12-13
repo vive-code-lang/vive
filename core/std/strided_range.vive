@@ -9,7 +9,7 @@ static for integer in [word i64]
 
 # For a nonempty axis, return the first logical offset and the span,
 # including the width of its last element. Refuse on a word overflow.
-pub fragment AxisReach width count stride place first place span local magnitude travel extent
+pub fragment AxisReach width count stride place first place span
   let extent magnitude travel:word
   expand MeasureAxis ..
 
@@ -40,7 +40,7 @@ pub fn affine_slot_count(origin count stride width:word):word
 # Plan a nonempty rectangle with unit-byte inputs and size-byte outputs.
 # origin and offset locate row and column zero from the lowest source byte.
 # Adjacent rows and single columns use one traversal.
-pub fragment PackedTraversal unit size local magnitude travel extent
+pub fragment PackedTraversal unit size
   let magnitude travel extent:word
   expand MeasureAxis unit count step offset span ..
   expand MeasureAxis span rows pitch origin needed ..
@@ -52,7 +52,7 @@ pub fragment PackedTraversal unit size local magnitude travel extent
   columns = if count == 1 || pitch == count *% step then total else count
 
 # Lend the active bytes to each line.
-pub fragment PackedLines syntax worker local row
+pub fragment PackedLines syntax worker
   if columns == total
     worker(edit dst[..rows *% length], src[..needed], .., count: total, offset: first, step: advance)?
   else
@@ -61,7 +61,7 @@ pub fragment PackedLines syntax worker local row
 
 # A nonzero unit specializes contiguous inputs. The explicit zero step
 # lets a separate source convert once and fill the destination.
-pub fragment PackedCells syntax output static unit local size enabled first delta i j
+pub fragment PackedCells syntax output static unit
   size := dst.{output}.stride
   static for enabled first delta in [unit 0 unit, 1 0 0, 1 offset step]
     static if enabled != 0
@@ -81,7 +81,7 @@ pub record LayoutAxis repr C step count:word derive copy forget
 
 # Visit normalized axes in the declared order and compute the checked
 # enclosing span. An indented caller block can retain each axis.
-pub fragment MeasureLayout width place shape place strides place origin place extent syntax axis local shift magnitude travel
+pub fragment MeasureLayout width place shape place strides place origin place extent syntax axis
   let magnitude shift travel:word
   guard shape.len == strides.len
   # A zero axis makes even an overflowing prefix empty. Validate every
@@ -174,7 +174,7 @@ pub fn byte_row_offset [wrapping] origin capacity stride y x width:word -> offse
   offset = low
 
 # Split each row of paired halfwords into two rows of words.
-pub fragment SplitWordPairs syntax Splits syntax line syntax at syntax out local row leaf group
+pub fragment SplitWordPairs syntax Splits syntax line syntax at syntax out
   line := columns * 4
   guard line != 0 && src.len % line == 0, dst.len == src.len * 2
   static for leaf group in Splits
