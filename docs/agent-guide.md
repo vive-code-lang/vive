@@ -1127,7 +1127,7 @@ Groups flatten in order. `source.origin` selects one place, `..source` three. `r
 
 Read or `val` integers allow defaults, including `u8.max`. For `fn f(a b:u8=1, x:word)`, `f(x: n)?` uses both defaults. `f(.., b: 9)?` uses 1 for a and forwards x. Keep labels in order. In `-> kind:word, width:word=8, flags:word=0` omit flags or both defaulted outputs. `each [x y] + each [p q]` pairs equal-length columns. Effects survive refusal.
 
-Call the type owner’s `fn Run_size(r:Run):word` as `r.size()?`. Aliases share methods. `all [a b c].size()? >= n` and `any [a b c].flag` stop when decided. A reached method can refuse.
+Call the type owner’s `fn Run_size(r:Run):word` as `r.size()?` or `rows[..n][i].size()?`. Aliases share methods. `all [a b c].size()? >= n` and `any [a b c].flag` stop when decided. A reached method can refuse.
 
 ### Share a group and an opaque type
 

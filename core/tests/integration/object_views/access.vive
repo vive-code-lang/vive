@@ -549,6 +549,16 @@ pub fn cut_store(edit raw:mutbytes, i cut:word):word
   packets[1..][i].tags[cut..].u16be[@0] += 1
   return 1
 
+fn Packet_u16(edit p:Packet, id:word) -> tags:u8[2]
+  p.id = u16(id)
+  tags = p.tags
+
+pub fn window_method(edit raw:mutbytes, row order:word):word
+  packets := byte_view_mut<Packet>(raw)?
+  saved := packets[1..][row].u16(42)?[0]
+  packets[1..][row].tags.u16(order)[0] += 1
+  return word(saved) + packets[1..][row].tags.u16(order)[0]
+
 pub fn window_fields(edit raw:mutbytes, lo hi row:word):word
   packets := byte_view_mut<Packet>(raw)?
   n := byte_size(packets[lo..hi][row].tags[..1])?

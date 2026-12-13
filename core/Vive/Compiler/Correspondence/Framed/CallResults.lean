@@ -333,7 +333,8 @@ def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List 
   args.invoke (plan.dispatch .propagate)
   return (← frame.accepted plan.site args).results
 
-def residentOperand (x : Input) : Read Bool := return (← x.resident?).isSome
+def residentOperand (x : Input) : Read Bool :=
+  return x.residentWindow?.isSome || (← x.resident?).isSome
 
 def Callee.selectsResident (c : Callee) (given : List Input) : Read Bool :=
   let actuals := if c.fieldNames.isEmpty && c.receiver.isNone then given

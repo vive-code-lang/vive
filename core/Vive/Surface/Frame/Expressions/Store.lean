@@ -253,6 +253,9 @@ private def writableProjection (lhs : Expr) : Compile Unit := do
     syntaxP <| Surface.parseError path.root "S_EFFECT"
       s!"'{path.root.text}' borrows read-only host data. Use a host callback to change the original."
 
+private def writableReceiver (e : Expr) : Compile Expr :=
+  (indexedWindow? e).elim (pure e) fun src => evaluator.selectProducer e src true
+
 /-- Indexed writes use the same bounds/refusal edge as reads. Core owns
     mutability and carrier checking for the selected byte layout. -/
 def store (supply : String → Compile Unit) : Compile Unit := do
@@ -270,7 +273,7 @@ def store (supply : String → Compile Unit) : Compile Unit := do
       let (op,rhs) ← syntaxP Logical.Updates.writeValue
       expect ";"
       pure (op,some rhs)
-  let lhs ← (indexedWindow? lhs).elim (pure lhs) fun src => evaluator.selectProducer lhs src true
+  let lhs ← writableReceiver lhs
   if let some path ← indexedPath? lhs then
     return ← storeIndexed (← placeToken t path.base) lhs path op rhs? supply
   let lhs := (← fixedPacket? lhs).getD lhs
@@ -315,7 +318,9 @@ def store (supply : String → Compile Unit) : Compile Unit := do
         if let some order := endian then endianAccess p.tag.toSite p.layout.raw order access
         else access p.layout.raw
       | none => write site idx none v
-  if let some p := cell then return ← withFieldWriter t p.source prepare
+  if let some p := cell then
+    let src ← if p.order?.isSome then writableReceiver p.source else pure p.source
+    return ← withFieldWriter t src prepare
   let name ← placeToken t parent
   let root ← resolveOperand name
   let op ← match (← placeType root).bind (← get).calls.wordView? with

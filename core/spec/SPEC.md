@@ -954,6 +954,11 @@ To edit `rows[first..stop][i].data[j..]`, the frame opens a mutable
 window of rows before the mutable field projection. The field cut
 uses the projected descriptor as its parent.
 
+For a resident edit through a window, the first saved index
+identifies the opened receiver in the call. The relay retains the
+original window and indices. An indexed method uses the same operand
+as a call to its procedure with an explicit loan.
+
 A framed store such as `rows[first..stop][i].key = value` opens
 the mutable descriptor, saves the indices and then uses the usual
 typed store. A compound update reads its old value through the same

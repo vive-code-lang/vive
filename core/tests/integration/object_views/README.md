@@ -204,6 +204,11 @@ overflow check after reading the 16-bit field. The [worker proof](../../../../pr
 recovers that branch’s destination. The stored value still has to fit
 in 16 bits.
 
+In [`window_method`](access.vive), `packets[1..][row].u16(42)?[0]`
+calls the edited packet’s method and reads its first result element.
+`packets[1..][row].tags.u16(order)[0]` reads an ordered pair of bytes.
+The receiver type selects the meaning in both cases.
+
 In [`window_fields`](access.vive), `packets[lo..hi][row].tags[..1]`
 lends a byte from row `lo + row`. The next call edits a suffix
 of that row’s `data` array. Its `edit` applies to the row window and

@@ -169,7 +169,9 @@ def write (site : Site) (origin : WrittenStore) (block? : Option (String → Rea
     let (base,width) ← match order with
       | none => byteAccess receiver index.bytePosition?.isSome
       | some p => do
-        let src := ((← byteProjection? p.source).map Prod.fst).getD p.source
+        let operand := term p.source
+        let src := ((← operand.path?.bindM (·.prepare? true)).getD operand).term
+        let src := ((← byteProjection? src).map Prod.fst).getD src
         pure (.field src p.tag, if index.bytePosition?.isSome then 1 else p.layout.bytes)
     let offset := index.bytePosition?.getD index
     let (base,close,packed) ← match base with
@@ -184,7 +186,7 @@ def write (site : Site) (origin : WrittenStore) (block? : Option (String → Rea
         let (saved,dest) ← holdArray row
         pure (.field saved tag,none,some dest)
       | _ => pure (base,none,none)
-    let owner ← ownerField base
+    let owner ← if order.isSome then pure false else ownerField base
     let format := if owner then none else order.map (·.layout) <|> Surface.Frame.PackedLayout.access? base
     let endian ← order.mapM fun p => do hold p.order (← wordInput p.order) (mayWrite offset || block?.isSome || mayWrite e)
     let index_ ← coordinateInput offset

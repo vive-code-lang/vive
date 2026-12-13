@@ -230,7 +230,7 @@ def byteReceiver? {m} [Monad m] (s : Callables) (declared : Expr → m (Option C
 def orderedLayout? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
     (e : Expr) : m (Option PackedLayout) := do
   let some p := orderedField? e | return none
-  return (← s.byteReceiver? declared p.source).map fun _ => p.layout
+  return (← s.byteReceiver? declared (Expressions.storedReceiver p.source)).map fun _ => p.layout
 
 /-- A byte layout fixes the value width. A typed octet keeps its element type. -/
 def byteElement? (ty : Core.Ty) : Option String := do

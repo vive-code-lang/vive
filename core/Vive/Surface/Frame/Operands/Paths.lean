@@ -70,17 +70,32 @@ private def isProducer : Expr → Bool
   | .propagate _ arg => isProducer arg
   | _ => false
 
+private def windowIndex (src : Expr × Expr) := src matches (.window .., .index ..)
+
 /-- Select a field or index from a computed window or a producer's result. -/
 def producer? (e : Expr) : Option (Expr × Expr) :=
   match e with
   | .unary {text := "&", ..} arg => producer? arg
-  | .unary {text := "edit", ..} arg => if clipped arg then producer? arg else none
+  | .unary {text := "edit", ..} arg =>
+    let source := producer? arg
+    if clipped arg then source else source.filter windowIndex
   | .field base _ | .index base .. | .window base .. =>
     if isProducer base || Callables.projectsWindow e then some (base,e) else producer? base
   | _ => none
 
 def indexedWindow? (e : Expr) :=
-  (producer? e).filter fun src => src matches (.window .., .index ..)
+  (producer? e).filter windowIndex
+
+/-- An indexed cut and its parent have the same element type. Use
+    the stored parent only to select a method or byte layout. -/
+def storedReceiver (e : Expr) : Expr :=
+  if (indexedWindow? e).isSome then parent e false else e
+where
+  parent : Expr → Bool → Expr
+    | .field src key, _ => .field (parent src false) key
+    | .index src site i, _ => .index (parent src true) site i
+    | .window src site i n, indexed => if indexed then parent src true else .window (parent src false) site i n
+    | x, _ => x
 
 end Expressions
 

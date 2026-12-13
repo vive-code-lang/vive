@@ -37,7 +37,7 @@ private def resolved (ctx : Context) (s : Environment) (t : Token) (target : Str
 private def member? (ctx : Context) (t : Token) (first : Option Expr) : Read (Option Callee) := do
   if let some method := t.indexedMethod? then
     let some place := first | return none
-    let some path ← selected? place | return none
+    let some path ← selected? (Surface.Frame.Expressions.storedReceiver place) | return none
     let target ← liftM <| ctx.calls.requireMethod ctx.origin t.toSite path.ty method
     let some c ← liftM (ctx.calls.lookup target) | return none
     let choice := resolved ctx (← get) t target c
@@ -391,9 +391,17 @@ private def residentBounds (w : WindowRead) (p : PlacePath) (owner : String) (in
   let (_,grant,next) ← w.evaluate later saved stride extent
   return (grant,next)
 
-def Input.resident? (x : Input) (others : List Expr := []) : Read (Option EditCall.Path) := do
-  let e := ((Surface.Frame.namedArgument? x.term).map Prod.snd).getD x.term
-  let some path := EditCall.operand? others e | return none
+private def Input.actual (x : Input) :=
+  ((Surface.Frame.namedArgument? x.term).map Prod.snd).getD x.term
+
+def Input.residentWindow? (x : Input) : Option (ResultPath Input) := do
+  guard x.window?.isNone
+  let .unary {text := "edit", ..} arg := x.actual | none
+  guard (Surface.Frame.Expressions.indexedWindow? arg).isSome
+  x.resultPath?
+
+def Input.resident? (x : Input) (others : List Expr := []) (opened : Option String := none) : Read (Option EditCall.Path) := do
+  let some path := EditCall.operand? others x.actual opened | return none
   if let some w := x.window? then
     if (← arrayField? w.parent).isSome then return none
   return some path
@@ -552,7 +560,8 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       if edits arg then pending := pending - 1
       let arg := if (e matches .window ..) && !(arg.term matches .window ..) then arg.lendBuffer e else arg
       if indexed then
-        if let some selection ← arg.resident? original then
+        let opened ← arg.residentWindow?.elim (pure none) (·.acquire true)
+        if let some selection ← arg.resident? original opened then
           let path := selection.parent
           let owner ← name path.receiver
           let first ← checkpoint arg.term.site

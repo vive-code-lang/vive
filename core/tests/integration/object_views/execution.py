@@ -83,6 +83,11 @@ def inline_arrays(dll, probe):
     typed = initial[:20] + struct.pack('=I', 42) + initial[24:]
     store(initial, (0, 0), 1, typed[:29] + bytes([14]) + typed[30:])
     store(initial, (0, 1), None, typed)
+    ordered = probe('window_method', word, word, word)
+    packet_id = struct.pack('=H', 42)
+    ordered(initial, (0, 0), 12 + 0x0d0d, initial[:28] + bytes([13, 13]) + packet_id)
+    ordered(initial, (0, 1), 12 + 0x0c0e, initial[:28] + bytes([12, 14]) + packet_id)
+    ordered(initial, (1, 0), None, initial)
     fields = probe('window_fields', word, word, word, word)
     fields(initial, (1, 2, 0), 1, initial[:20] + struct.pack('=I', 93) + initial[24:])
     fields(initial, (1, 2, 1), None, initial)

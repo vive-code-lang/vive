@@ -286,8 +286,9 @@ def Evaluator.readIndex (eval : Evaluator) (e base : Expr) (s : Site) (idx : Exp
   if let some path ← indexedPath? e then return ← eval.readPath e path dest
   if let some row ← eval.rowReceiver? base then return ← eval.value (.index row s idx) dest
   if let some p ← packedIndex? base idx then
+    let src ← if p.order?.isSome then eval.prepareSelection p.source else pure p.source
     return ← packedRead s p.layout.precision dest fun r =>
-      eval.withPackedRead p.source p.pos p.order? fun root op => do
+      eval.withPackedRead src p.pos p.order? fun root op => do
         let offset := do cellOffset s p.stride (← eval.coordinateInput p.pos)
         if let some order := p.order? then
           let (endian,i) ← Observe.group do

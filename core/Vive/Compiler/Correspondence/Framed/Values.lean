@@ -148,13 +148,91 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
       minus t v dst expected
     | other => throw s!"unsupported unary operator '{other}'"
 
+private def named (n : Token) : Term :=
+  let e := Expr.name n
+  scalar e fun dst => do
+    if n.isDecimal then return ← decimal n.toSite e dst
+    put n.toSite dst (← name n.text)
+
+private def selectionHint (e : Expr) (ty : String) : Read String := do
+  let ctx ← read
+  let shapes := ctx.source.environment.shapes
+  match e with
+  | .field _ key =>
+    if (Surface.EncodingPart.ofName? key.text).isSome && (← encodingType? ty).isSome then return "word"
+    if let some role := (ctx.calls.storageType? ty).bind (ctx.calls.byteSelection? · key.text) then
+      if let some view := role.view? false then return view.spelling
+      if let .member f := role then return (Surface.Frame.PackedLayout.ofFormat f.format).valueType
+    if let .ok member := shapes.project ty [key.text] then return member
+  | .index .. =>
+    if let some fmt := (ctx.calls.storageType? ty).bind Core.Ty.packedFormat? then
+      return (Surface.Frame.PackedLayout.ofFormat fmt).valueType
+    if let some (_,elem) := shapes.indexed? ty then return elem
+  | .window .. =>
+    if let some (_,target) := ctx.calls.window? ty false then return target
+  | .unary {text := "edit", ..} _ =>
+    if let some (_,target) := ctx.calls.window? ty true then return target
+  | .unary .. => return "ref<" ++ (ty.splitOn "@").head! ++ ">"
+  | _ => pure ()
+  return "word"
+
+private def receiver? (e : Expr) (base : Term) : Option (ResultPath Term) :=
+  if Surface.Frame.Callables.projectsWindow e then
+    let acquire := fun edit => do
+      if edit then
+        let base := (← base.path?.bindM (·.prepare? true)).getD base
+        let mark := base.term.site.token "edit"
+        return some (← (unaryTerm (.unary mark base.term) mark base.term base).eval none)
+      return some (← base.eval none)
+    some ⟨acquire,fun slot => named (base.term.site.token slot),base.toInput.typeHint true⟩
+  else base.path?
+
+/-- A path reads its producer once at the operand position. Selectors
+    rebuild the ordinary place reader on that result, including the
+    written sites and the original index and bound readers. -/
+private def extendPath (ordinary base : Term) (append : Term → Term) : Term :=
+  if (PlacePath.parse base.term).isSome then ordinary else
+  match receiver? ordinary.term base with
+  | none => ordinary
+  | some p =>
+    let numeric := match ordinary.term with
+      | .field _ key => (Surface.EncodingPart.ofName? key.text).isSome && (invocation base.term).isSome
+      | _ => false
+    let parentType := base.toInput.typeHint true
+    let direct : Read _ := do (← read).calls.directSelection? declaredType? ordinary.term base.term
+    let acquire := fun edit => do
+      if (← direct).isSome then return none
+      if numeric then
+        if (← encodingType? (← parentType)).isSome then return none
+      p.acquire (edit || (ordinary.term matches .unary {text := "edit", ..} _))
+    let path := {p.map append with acquire,parentType}
+    let input := path.map Term.toInput
+    let eval := fun dst => do
+      if let some value ← input.prepare? then return ← value.eval dst
+      ordinary.eval dst
+    let read := scalar ordinary.term eval
+    let hint := fun (_ : Bool) => do
+      if let some ty ← direct then return ty
+      selectionHint ordinary.term (← parentType)
+    {ordinary with hint? := some hint, eval, selectWord := read.selectWord, inspect := read.inspect,
+                   resultPath? := some input, path? := some path}
+
+private def markedTerm (t : Token) (arg : Expr) (parent : Term) : Term :=
+  let shared := if t.text == "&" then some parent.toInput else none
+  let value := unaryTerm (.unary t arg) t arg parent
+  let reads := if t.text == "&" then parent.coordinates.map Input.coordinateInput else value.indexReads
+  let ordinary := {value with borrowed? := shared, indexReads := reads}
+  let edit := t.text == "edit" && (clipped arg || (Surface.Frame.Expressions.indexedWindow? arg).isSome)
+  let base := if t.text == "&" || edit then parent else ordinary
+  extendPath ordinary base fun value => unaryTerm (.unary t value.term) t value.term value
+
 /-- An indexed receiver already occupies the first operand. Use the
     same marked input and coordinate reader as a written loan. -/
 def Callee.writtenInputs (c : Callee) (terms : List Term) : Read (List Input) := do
   if !c.indexedMode.isEmpty then
     let first :: rest := terms | throw "missing indexed receiver"
     let site := first.term.site.token c.indexedMode
-    let input := unaryTerm (.unary site first.term) site first.term first
+    let input := markedTerm site first.term first
     return ← (input :: rest).mapM Term.callInput
   terms.mapM Term.callInput
 
@@ -269,12 +347,6 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
   if let some out ← construct? token.toSite target args expected dst checked then return out
   throw s!"unknown procedure '{target}'"
 
-private def named (n : Token) : Term :=
-  let e := Expr.name n
-  scalar e fun dst => do
-    if n.isDecimal then return ← decimal n.toSite e dst
-    put n.toSite dst (← name n.text)
-
 /-- Resolve the selectors of each cut against the preceding
     descriptor once, keeping the original sites and bound readers. -/
 private def receiveWindow (root : Term) (edit : Bool) : Read Term := do
@@ -336,73 +408,6 @@ private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Boo
   let operands : Read (List Input) := do return (← liftM (callee.arguments args)).actuals
   let some ty ← hints.producedType? callee.signature operands | return ← typeFor e
   return ty
-
-private def selectionHint (e : Expr) (ty : String) : Read String := do
-  let ctx ← read
-  let shapes := ctx.source.environment.shapes
-  match e with
-  | .field _ key =>
-    if (Surface.EncodingPart.ofName? key.text).isSome && (← encodingType? ty).isSome then return "word"
-    if let some role := (ctx.calls.storageType? ty).bind (ctx.calls.byteSelection? · key.text) then
-      if let some view := role.view? false then return view.spelling
-      if let .member f := role then return (Surface.Frame.PackedLayout.ofFormat f.format).valueType
-    if let .ok member := shapes.project ty [key.text] then return member
-  | .index .. =>
-    if let some fmt := (ctx.calls.storageType? ty).bind Core.Ty.packedFormat? then
-      return (Surface.Frame.PackedLayout.ofFormat fmt).valueType
-    if let some (_,elem) := shapes.indexed? ty then return elem
-  | .window .. =>
-    if let some (_,target) := ctx.calls.window? ty false then return target
-  | .unary {text := "edit", ..} _ =>
-    if let some (_,target) := ctx.calls.window? ty true then return target
-  | .unary .. => return "ref<" ++ (ty.splitOn "@").head! ++ ">"
-  | _ => pure ()
-  return "word"
-
-private def receiver? (e : Expr) (base : Term) : Option (ResultPath Term) :=
-  if Surface.Frame.Callables.projectsWindow e then
-    let acquire := fun edit => do
-      if edit then
-        let base := (← base.path?.bindM (·.prepare? true)).getD base
-        let mark := base.term.site.token "edit"
-        return some (← (unaryTerm (.unary mark base.term) mark base.term base).eval none)
-      return some (← base.eval none)
-    some ⟨acquire,fun slot => named (base.term.site.token slot),base.toInput.typeHint true⟩
-  else base.path?
-
-/-- A path reads its producer once at the operand position. Selectors
-    rebuild the ordinary place reader on that result, including the
-    written sites and the original index and bound readers. -/
-private def extendPath (ordinary base : Term) (append : Term → Term) : Term :=
-  if (PlacePath.parse base.term).isSome then ordinary else
-  match receiver? ordinary.term base with
-  | none => ordinary
-  | some p =>
-    let numeric := match ordinary.term with
-      | .field _ key => (Surface.EncodingPart.ofName? key.text).isSome && (invocation base.term).isSome
-      | _ => false
-    let parentType := base.toInput.typeHint true
-    let direct : Read _ := do (← read).calls.directSelection? declaredType? ordinary.term base.term
-    let acquire := fun edit => do
-      if (← direct).isSome then return none
-      if numeric then
-        if (← encodingType? (← parentType)).isSome then return none
-      p.acquire (edit || (ordinary.term matches .unary {text := "edit", ..} _))
-    let path := {p.map append with acquire,parentType}
-    let input := path.map Term.toInput
-    let eval := fun dst => do
-      if let some value ← input.prepare? then return ← value.eval dst
-      ordinary.eval dst
-    let read := scalar ordinary.term eval
-    let hint := fun (_ : Bool) => do
-      if let some ty ← direct then return ty
-      selectionHint ordinary.term (← parentType)
-    {ordinary with hint? := some hint, eval, selectWord := read.selectWord, inspect := read.inspect,
-                   resultPath? := some input, path? := some path}
-
-private theorem extendPath_term (append : Term → Term) : (extendPath t b append).term = t.term := by
-  unfold extendPath
-  split <;> first | rfl | split <;> rfl
 
 private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := false) : Term :=
   let inputs := args.map Term.toInput
@@ -490,7 +495,8 @@ private def readOrdered (site : Site) (e : Expr) (args : List Term) (index : Inp
     | _ => match p.source with
       | .name t => named t
       | e => scalar e (projection e)
-  let src := (← rowReceiver? (receiver.element?.getD receiver.toInput) p.source).getD p.source
+  let receiver := (← receiver.path?.bindM fun r => r.prepare?).getD receiver
+  let src := (← rowReceiver? (receiver.element?.getD receiver.toInput) receiver.term).getD receiver.term
   let src := ((← byteProjection? src).map Prod.fst).getD src
   let base := selection (.field src p.tag) receiver none
   let stride := if index.term.bytePosition?.isSome then 1 else p.layout.bytes
@@ -540,14 +546,7 @@ def term (e : Expr) : Term :=
     let count := (term n).toInput
     extendPath (windowTerm e base parent site i n first count) parent fun value =>
       windowTerm (.window value.term site i n) value.term value site i n first count
-  | .unary t arg =>
-    let parent := term arg
-    let shared := if t.text == "&" then some parent.toInput else none
-    let value := unaryTerm e t arg parent
-    let reads := if t.text == "&" then parent.coordinates.map Input.coordinateInput else value.indexReads
-    let ordinary := {value with borrowed? := shared, indexReads := reads}
-    let base := if t.text == "&" || (t.text == "edit" && clipped arg) then parent else ordinary
-    extendPath ordinary base fun value => unaryTerm (.unary t value.term) t value.term value
+  | .unary t arg => markedTerm t arg (term arg)
   | .binary t lhs rhs =>
     if t.text == ":" then {term rhs with term := e}
     else
@@ -629,6 +628,12 @@ def literalGuard? (arg : Expr) (fail : String) (negated : Bool) : Read Bool := d
   let some (subject, members) := members? token.text inputs | return false
   members.guard? arg token.toSite subject fail negated
 
+private theorem extendPath_inputs (append : Term → Term) :
+    (extendPath t b append).term = t.term ∧ (extendPath t b append).coordinates = t.coordinates ∧
+    (extendPath t b append).indexReads = t.indexReads := by
+  unfold extendPath
+  split <;> first | exact ⟨rfl,rfl,rfl⟩ | split <;> exact ⟨rfl,rfl,rfl⟩
+
 private theorem unary_written : (unaryTerm e t arg input).term = e := by
   unfold unaryTerm
   repeat' first | rfl | split
@@ -636,13 +641,14 @@ private theorem unary_written : (unaryTerm e t arg input).term = e := by
 theorem term_written (e : Expr) : (term e).term = e := by
   rw [term.eq_def]
   split <;> try rfl
-  all_goals try rw [extendPath_term]
+  all_goals try unfold markedTerm
+  all_goals try rw [(extendPath_inputs _).1]
   all_goals try rfl
   all_goals try exact unary_written
   all_goals
     first | unfold binary | unfold invokeTerm
     dsimp only
-    repeat' first | rfl | rw [extendPath_term] | split
+    repeat' first | rfl | rw [(extendPath_inputs _).1] | split
 
 private theorem PlacePath.project_indices (p : PlacePath) : (p.project f).coordinates = p.coordinates := by
   cases p <;> rfl
@@ -658,15 +664,10 @@ theorem index_term (hit : PlacePath.parse e = some path) :
   rw [term.eq_def]
   cases e <;> first | contradiction | simp [extendPath,term_written,hit]
 
-private theorem extendPath_coordinates (append : Term → Term) :
-    (extendPath t b append).coordinates = t.coordinates := by
-  unfold extendPath
-  split <;> first | rfl | split <;> rfl
-
 theorem index_coordinates (hit : PlacePath.parse e opened = some path) :
     (term (.index e at_ i)).coordinates = (term e).coordinates.push (term i).toInput := by
   rw [term.eq_def]
-  cases e <;> first | contradiction | rw [extendPath_coordinates]; rfl
+  cases e <;> first | contradiction | rw [(extendPath_inputs _).2.1]; rfl
 
 private theorem path_inputs (hit : PlacePath.parse e opened = some path) :
     (term e).coordinates.toList = path.coordinates.map (fun x => (term x).toInput) := by
@@ -674,7 +675,7 @@ private theorem path_inputs (hit : PlacePath.parse e opened = some path) :
   | case1 n => cases hit; rw [term.eq_def]; rfl
   | case2 e k ih =>
     obtain ⟨p,seen,rfl⟩ := Option.map_eq_some'.mp hit
-    rw [PlacePath.project_indices,term.eq_def,extendPath_coordinates]
+    rw [PlacePath.project_indices,term.eq_def,(extendPath_inputs _).2.1]
     exact ih seen
   | case3 e s i ih =>
     obtain ⟨p,seen,rfl⟩ := Option.map_eq_some'.mp hit
@@ -682,7 +683,7 @@ private theorem path_inputs (hit : PlacePath.parse e opened = some path) :
     simp [PlacePath.coordinates,ih seen]
   | case4 =>
     obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp hit
-    rw [term.eq_def,extendPath_coordinates]
+    rw [term.eq_def,(extendPath_inputs _).2.1]
     rfl
   | case5 => simp [PlacePath.parse] at hit
 
@@ -695,11 +696,12 @@ theorem path_coordinates (hit : PlacePath.parse e opened = some path) :
 
 /-- An edit uses the word reader for every authored coordinate, in
     order and with the original expression sites. -/
-theorem edit_coordinates {t : Token} (hit : PlacePath.parse e = some path) (mark : t.text = "edit") :
+theorem edit_coordinates {t : Token} (hit : PlacePath.parse e opened = some path) (mark : t.text = "edit") :
     (term (.unary t e)).indexReads.toList = path.coordinates.map (fun i => (term i).toInput.coordinateInput) := by
   rw [term.eq_def]
-  by_cases cut : clipped e = true <;>
-    simp [extendPath,receiver?,Surface.Frame.Callables.projectsWindow,scalar,scalarInput,unaryTerm,mark,cut,term_written,hit,Surface.Frame.Logical.Updates.checkedField,path_inputs hit,Function.comp_def]
+  dsimp only [markedTerm]
+  rw [(extendPath_inputs _).2.2]
+  simp [unaryTerm,mark,Surface.Frame.Logical.Updates.checkedField,path_inputs hit,Function.comp_def]
 
 def replaceCell? (site : Surface.Site) (origin : WrittenStore) (block? : Option (String → Read Unit))
     (opened : Option String := none) : Read Bool := do

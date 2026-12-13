@@ -9,28 +9,29 @@ open Surface (Expr Token)
 structure Path where
   written : Expr
   parent : PlacePath
-  located : PlacePath.parse (Surface.Frame.residentRoot written) = some parent
+  located : ∃ opened, PlacePath.parse (Surface.Frame.residentRoot written) opened = some parent
 
-private def selected? (e : Expr) : Option Path :=
-  match hit : PlacePath.parse (Surface.Frame.residentRoot e) with
-  | some (.index ..) => some ⟨e,_,hit⟩
+private def selected? (e : Expr) (opened : Option String) : Option Path :=
+  match hit : PlacePath.parse (Surface.Frame.residentRoot e) opened with
+  | some (.index ..) => some ⟨e,_,opened,hit⟩
   | _ => none
 
-def path? : Expr → Option Path
-  | .unary op e => if op.text == "edit" then selected? e else none
+def path? (arg : Expr) (opened : Option String := none) : Option Path :=
+  match arg with
+  | .unary op e => if op.text == "edit" then selected? e opened else none
   | _ => none
 
 /-- A shared field or window can travel with its edited sibling.
     Only the edited paths determine which resident is exchanged. -/
-def operand? (args : List Expr) (arg : Expr) : Option Path :=
+def operand? (args : List Expr) (arg : Expr) (opened : Option String := none) : Option Path :=
   match arg with
   | .unary op field =>
-    if op.text == "&" && args.any (Surface.Frame.editsResident field true) then selected? field
-    else path? arg
-  | .window .. => if args.any (Surface.Frame.editsResident arg false) then selected? arg else none
+    if op.text == "&" && args.any (Surface.Frame.editsResident field true) then selected? field opened
+    else path? arg opened
+  | .window .. => if args.any (Surface.Frame.editsResident arg false) then selected? arg opened else none
   | _ => none
 
-theorem path_written (hit : path? e = some p) :
+theorem path_written (hit : path? e opened = some p) :
     ∃ op, op.text = "edit" ∧ e = .unary op p.written := by
   unfold path? at hit
   split at hit
@@ -50,9 +51,13 @@ theorem path_written (hit : path? e = some p) :
 private def residents (args : Arguments) :=
   (args.inputs.zip args.expanded).filter fun (x,_) => x.grant?.all (·.extent?.isSome)
 
+/-- The first saved coordinate identifies the resident's receiver. -/
+private def opening (args : Arguments) (input : NamedInput) : Option String :=
+  (args.residents.find? (fun r => r.parent?.isNone && r.index == input.actual)).map (·.store)
+
 def paths (args : Arguments) :=
   (residents args).filterMap fun (slot,e) =>
-    (path? e).map (slot.formal,·)
+    (path? e (opening args slot)).map (slot.formal,·)
 
 structure Relay where
   written : Token
@@ -72,7 +77,7 @@ theorem paths_written (member : (name,p) ∈ paths args) :
 
 def selections (args : Arguments) :=
   (residents args).filterMap fun (slot,e) =>
-    (operand? args.expanded e).map (slot.formal,·)
+    (operand? args.expanded e (opening args slot)).map (slot.formal,·)
 
 abbrev SelectedRow (inputs : Arguments) (root pos : String) (entry : String × Path) :=
   root = inputs.scope.names.place entry.2.parent.receiver ∧ pos = (inputs.row.lookup entry.1).get!

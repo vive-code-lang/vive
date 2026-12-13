@@ -5397,6 +5397,13 @@ and right side. The remaining evaluation order and checks are those
 of a write through a named mutable view. In a compound update, a
 refused read skips the right side. `xs[first,count][i] +%= 1` wraps
 at the element width.
+
+An indexed window receiver MUST use the element’s methods. For
+`rows[first..stop][i].update(x)?`, the first input of the selected
+method determines access to the row. For `Row_update(edit r:Row, x:word)`,
+the caller opens an exclusive window and saves the index in the same
+order as `Row_update(edit rows[first..stop][i], x)?`. An indexed layout
+such as `.u16(order)[j]` selects a byte order only on byte storage.
 [Typed window examples](../../core/tests/integration/object_views/access.vive) ·
 [Window selection and evaluation order](../../core/tests/integration/source_forms/logical_calls/windows.py)
 
