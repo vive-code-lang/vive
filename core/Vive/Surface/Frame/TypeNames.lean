@@ -162,24 +162,25 @@ def layoutOperands (env : TypeNames) : List String → List String
   | args => args
 
 /-- Locals, field selectors, layout queries and call targets can name types. -/
+def coreRow (types : TypeNames) (l : Source.Line) : Source.Line :=
+  let words := match l.words with
+    | "locals" :: xs => "locals" :: xs.map types.slot
+    | words => Id.run do
+      let (label,line) := Source.statement words
+      if let "field" :: dst :: src :: selector :: tail := line then
+        if let some (owner,field) := Identifier.qualified selector then
+          return (label.map (· ++ ":")).toList ++
+            "field" :: dst :: src :: (types.getD owner owner ++ "." ++ field) :: tail
+      if let op :: args := line then
+        if (Source.LayoutQuery.fromOp? op).isSome then
+          return (label.map (· ++ ":")).toList ++ op :: types.layoutOperands args
+      Source.Targets.mapApplications words (pure ∘ types.call)
+  {l with content := .text words}
+
 def coreBody (env : TypeNames) (d : Source.Declaration) : Source.Declaration := Id.run do
   if env.isEmpty then return d
   let some p := d.procedure | return d
-  let types := env.shadow p.name
-  let body := d.body.map fun l =>
-    let words := match l.words with
-      | "locals" :: xs => "locals" :: xs.map types.slot
-      | words => Id.run do
-        let (label,line) := Source.statement words
-        if let "field" :: dst :: src :: selector :: tail := line then
-          if let some (owner,field) := Identifier.qualified selector then
-            return (label.map (· ++ ":")).toList ++
-              "field" :: dst :: src :: (types.getD owner owner ++ "." ++ field) :: tail
-        if let op :: args := line then
-          if (Source.LayoutQuery.fromOp? op).isSome then
-            return (label.map (· ++ ":")).toList ++ op :: types.layoutOperands args
-        Source.Targets.mapApplications words (pure ∘ types.call)
-    {l with content := .text words}
+  let body := d.body.map (env.shadow p.name).coreRow
   return {d with body}
 
 def mapField (ty : String → String) : Source.Field → Source.Field

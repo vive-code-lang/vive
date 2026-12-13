@@ -26,31 +26,26 @@ structure Row (original revised : Line) : Prop where
 
 private theorem unchanged (x : Line) : Row x x := ⟨rfl,.refl _⟩
 
-private def row (types : TypeNames) (x : Line) : Line :=
-  {x with content := .text (match x.words with
-    | "locals"::xs => "locals"::xs.map types.slot
-    | ws => Id.run do
-      let (label,line) := statement ws
-      if let op :: args := line then
-        if (LayoutQuery.fromOp? op).isSome then
-          return (label.map (· ++ ":")).toList ++ op :: types.layoutOperands args
-      Targets.mapApplications ws (pure ∘ types.call))}
-
-private theorem layout (q : LayoutQuery) (src : statement ws = (label,q.op :: args)) :
-    Captured.Same ws ((label.map (· ++ ":")).toList ++ q.op :: rest) := by
-  have parsed : statement ((label.map (· ++ ":")).toList ++ q.op :: rest) = (label,q.op :: rest) := by
+private theorem operands (src : statement ws = (label,op :: args))
+    (rewritten : op = "field" ∨ ∃ q : LayoutQuery, op = q.op) :
+    Captured.Same ws ((label.map (· ++ ":")).toList ++ op :: rest) := by
+  have inert : ':' ∉ op.toList ∧ op ≠ "fault" ∧ op ∉ ["call","tail","call.isolated"] ∧
+      op.toList.take 12 ≠ "call.permit[".toList := by
+    rcases rewritten with rfl | ⟨q,rfl⟩
+    · decide
+    · cases q <;> decide
+  have parsed : statement ((label.map (· ++ ":")).toList ++ op :: rest) = (label,op :: rest) := by
     cases label with
     | some _ => exact Body.statement_iff.mpr (.marked rfl)
-    | none => exact Body.statement_plain (by cases q <;> decide)
+    | none => exact Body.statement_plain inert.1
   constructor <;> simp only [Captured.opcode,Captured.command,parsed,src,List.head?_cons,Option.some.injEq]
-  · intro bad
-    cases q <;> contradiction
+  · exact fun bad => (inert.2.1 bad).elim
   · intro k d eq
-    exact (d.different q.op (by cases q <;> decide) (by cases q <;> decide) eq.symm).elim
+    exact (d.different op inert.2.2.1 inert.2.2.2 eq.symm).elim
 
-private theorem renamed (types : TypeNames) (x : Line) : Row x (row types x) := by
+private theorem renamed (types : TypeNames) (x : Line) : Row x (types.coreRow x) := by
   refine ⟨rfl,?_⟩
-  unfold row
+  unfold TypeNames.coreRow
   split
   · rename_i ws found
     rw [found]
@@ -70,16 +65,18 @@ private theorem renamed (types : TypeNames) (x : Line) : Row x (row types x) := 
     simp only [Line.words,Instruction.words,pure_bind]
     cases src : statement ws with
     | mk label form =>
-      cases form with
-      | nil => exact Captured.application ..
-      | cons op args =>
-        dsimp only
-        cases hit : LayoutQuery.fromOp? op with
-        | none => exact Captured.application ..
-        | some q =>
-          have eq := LayoutQuery.fromOp?_iff.mp hit
-          subst op
-          exact layout q src
+      dsimp only
+      split
+      · split
+        · exact operands src (.inl rfl)
+        · exact Captured.application ..
+      · cases form with
+        | nil => exact Captured.application ..
+        | cons op args =>
+          dsimp only
+          cases hit : LayoutQuery.fromOp? op with
+          | none => exact Captured.application ..
+          | some q => exact operands src (.inr ⟨q,LayoutQuery.fromOp?_iff.mp hit⟩)
 
 theorem body_rows (env : TypeNames) (d : Declaration) :
     Layouts.Matches Row d.body.toList (env.coreBody d).body.toList := by
@@ -88,7 +85,7 @@ theorem body_rows (env : TypeNames) (d : Declaration) :
   split
   · exact .refl unchanged _
   split
-  · change Layouts.Matches Row _ (d.body.map (row _)).toList
+  · change Layouts.Matches Row _ (d.body.map (TypeNames.coreRow _)).toList
     rw [Array.toList_map]
     exact .map (renamed _) _
   · exact .refl unchanged _
