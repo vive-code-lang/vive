@@ -506,7 +506,7 @@ An owning result can carry an opaque resource or a named alternative. A stored p
 
 #### Constructing and matching variants
 
-A nominal variant declares named alternatives with zero or more typed fields. A source header records whether `pub` exports the type name. Core separately checks access to fields and constructors at the module boundary. The physical header uses `private` for an opaque representation. For example, `sealed variant Replacement<K> = Inserted | Displaced key:K | Refused key:K` lets the declaring module introduce cases and lets client modules match them. A public `variant` also exposes its constructors. A `private variant` restricts introduction and matching to its module.
+A nominal variant declares named alternatives with zero or more typed fields. Before checking a body, the reader binds every nominal declaration in its file, including later declarations and the targets of transparent aliases. A source header records whether `pub` exports the type name. Core separately checks access to fields and constructors at the module boundary. The physical header uses `private` for an opaque representation. For example, `sealed variant Replacement<K> = Inserted | Displaced key:K | Refused key:K` lets the declaring module introduce cases and lets client modules match them. A public `variant` also exposes its constructors. A `private variant` restricts introduction and matching to its module.
 
 Within one case, a type applies to the preceding untyped payload names. In `private variant Node = Leaf | Branch left right:Box<Node>`, a `Branch` holds two boxes in the order written. Each group must end in a type before the next `|` or the end of the declaration. Every field must be live and names must be unique within the case.
 
