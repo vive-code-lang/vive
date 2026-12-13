@@ -662,6 +662,12 @@ covers `all_bits_valid<T>()` and view stride. Folded arithmetic keeps
 its literal value, so a loop over fixed-width cells can still use
 that width when selecting a lane map.
 
+For a generic integer operation, [selection](../Vive/Compiler/Correspondence/Selection/Instruction.lean)
+keeps the source operand order. A `val` input has a working copy.
+The checked operation may read the original input until the copy changes.
+If `a` changes before `a < b`, the comparison can use the copy of `a`
+and the incoming value of `b`.
+
 A private `product<T:float>` can appear twice in the selected graph.
 `sourceProgram` binds its original signature to each requested precision,
 whether the call spells `product<f32>(x, y)?` or infers the precision

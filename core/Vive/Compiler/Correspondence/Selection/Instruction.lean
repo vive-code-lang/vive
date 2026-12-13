@@ -114,9 +114,17 @@ def specializedLiteral (src : Inputs) (d : Proc) (args : List (String × Ty))
     (TypeLayout.measure src.records (t.subst args) query).toOption
   | _ => return old
 
-/-- The source line supplies the relative order of literal and register
-    operands. Verify both against the admitted operation before selecting
-    a representation from the substituted slot types. -/
+/-- The SSA allocation may read an unchanged value parameter at its
+    incoming home. Resolve that one alias against the body's copy name. -/
+private def integerArgument (scope : Check.OperandScope) : Arg → List Nat → Option (Arg × List Nat)
+  | .lit n, rest => some (.lit n,rest)
+  | .reg src, home :: rest => do
+    guard (src == home || (scope.slot home).binding == some (.value (scope.slot src).name))
+    return (.reg home,rest)
+  | .reg _, [] => none
+
+/-- The source row determines how literals and registers interleave.
+    Use the checked register homes in the same order after substitution. -/
 def specializedInteger (d : Proc) (subst : List (String × Ty)) (pc dst : Nat)
     (fn : IntFn) (reads : List Nat) (literals : List IntLiteral) : Option (ScalarOp Nat Arg) := do
   let line ← d.body[pc]?
@@ -124,13 +132,15 @@ def specializedInteger (d : Proc) (subst : List (String × Ty)) (pc dst : Nat)
   guard (IntFn.parse? opcode == some fn)
   let scope := Check.OperandScope.ofProc (ValueInputs.bodyScope d)
   let .openInteger i _ xs ns ← (Check.typedInteger scope fn out args).toOption | none
-  guard (i == dst && xs == reads && ns == literals)
+  guard (i == dst && xs.length == reads.length && ns == literals)
   let actual := {scope with slots := scope.slots.map fun (s : Slot) => {s with ty := s.ty.subst subst}}
   if let [.endpoint upper] := literals then
     let domain ← (actual.slot dst).ty.intDomain?
     return .integer ⟨.set,domain.rep,domain⟩ (.lit (intWord (if upper then domain.hi else domain.lo))) (.lit 0)
-  let .scalar _ op ← (Check.resolveInteger actual fn out args).toOption | none
-  return op
+  let .scalar _ (.integer spec left right) ← (Check.resolveInteger actual fn out args).toOption | none
+  let (left,rest) ← integerArgument scope left reads
+  let (right,[]) ← integerArgument scope right rest | none
+  return .integer spec left right
 
 def instruction (src : Inputs) (linked : Checked) (named : Names)
     (d : Proc) (args : List (String × Ty)) (pc : Nat) : Instr → Option Instr

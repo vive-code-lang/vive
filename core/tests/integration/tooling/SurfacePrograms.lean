@@ -64,6 +64,20 @@ private def mixed : IO Unit := do
     if (Whole.certify (fileCatalog edited p) v).isOk then
       throw (IO.userError s!"wrong behavior after replacing '{original}' with '{changed}'")
 
+  -- Only b still has its incoming value after the update.
+  let (files,p) ← unit (source.replace "if a < b" "a += 1\n  if a < b")
+  let (g,names) ← IO.ofExcept (p.prepareRoots "tiny")
+  let selected ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names "tiny")
+  discard <| IO.ofExcept (Whole.certify (fileCatalog files p) selected)
+  let upper ← IO.ofExcept (p.procedure "upper")
+  for (ins,pc) in upper.code.zipIdx do
+    if let .step (.openInteger dst .lt reads ns) .. := ins then
+      let compare := Selection.specializedInteger upper.decl [("T",.word)] pc dst .lt
+      if (compare reads ns).isNone || (compare reads.reverse ns).isSome then
+        throw (IO.userError "lost the input order of a specialized comparison")
+      return
+  throw (IO.userError "missing generic comparison")
+
 /-- Changing an imported worker must invalidate every caller's evidence. -/
 private def mixedProvider : IO Unit := do
   let source := "import \"helper.vive\" (read)
