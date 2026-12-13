@@ -95,9 +95,17 @@ def SourceLookup.origin : SourceLookup → String
   | .member caller => caller.origin
   | .projected file _ => file
 
-def SourceLookup.resolve (names : Definitions) : SourceLookup → String → Option String
-  | .member caller => names.member caller
-  | .projected _ worker => worker.resolve
+/-- Find the linked identity of a template's private worker in the
+    issuing file, even when the caller declares the same name. -/
+def SourceLookup.resolve (lookup : SourceLookup) (names : Definitions)
+    (doc : LogicalSource.Document) (name : String) : Option String :=
+  if let some (worker,file) := Source.FileNames.privateTarget? doc.env.calls name then
+    names.locals[(doc.snapshot.origin file,worker)]?
+  else
+    let key := doc.snapshot.names.symbol name
+    match lookup with
+    | .member caller => names.member caller key
+    | .projected _ worker => worker.resolve key
 
 def withProjection (index : Slices.Index) (q : CheckedProc)
     (read : Proc → SourceLookup → Result (Option Frame.Source)) : Result (Option Frame.Source) := do

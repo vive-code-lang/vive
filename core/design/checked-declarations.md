@@ -587,6 +587,12 @@ connect lexical place lookups, closure captures and nested bindings to
 the Surface parser’s scope. The
 [call recording proofs](../Vive/Compiler/Correspondence/Framed/CallRecording.lean)
 identify the target and operands that a call contributes to the lexical program.
+When an imported fragment calls a private helper, the
+[source reader](../Vive/Compiler/Correspondence/Sources/Readers.lean)
+looks up the worker in the fragment’s defining file. This distinguishes
+same-named helpers in the caller and the provider. In a package, the
+reader retains the original lexical scopes and reports locations under
+the package’s file labels.
 
 For a [task scope](../../surface/spec/examples/tasks.vive),
 `sourceFramed` [reads](../Vive/Compiler/Correspondence/Framed/Tasks.lean)

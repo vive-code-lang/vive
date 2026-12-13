@@ -11,16 +11,18 @@ structure FramedText where
   headers : Std.HashMap Nat Frame.Logical.Header
   names : Source.FileNames
   tables : Frame.Tables
+  /-- Original sites index the captured lexical scopes even when a package
+      labels the corresponding diagnostic sites in the expansion. -/
+  sites : Array Frame.RowOrigin
   expansion : Option Frame.Expansion := none
+  origin : String → String := id
   bodyInputs? : Option (Source.FrameInterface × Source.FrameSource) := none
-
-def FramedText.sites (s : FramedText) : Array Frame.RowOrigin :=
-  (s.expansion.map (·.sites)).getD #[]
 
 def FramedText.ofFile (src : String) (prepared : Source.FrameSource)
     (scope : Source.FileNames) (imports : Frame.Tables) : FramedText :=
   let tables := imports.insertMany prepared.scope.tables.toList
-  ⟨(prepared.expansion.map (·.source)).getD src, prepared.headers, scope,
-    tables.insertMany prepared.privateTables.toList,prepared.expansion,none⟩
+  {text := (prepared.expansion.map (·.source)).getD src, headers := prepared.headers, names := scope,
+   tables := tables.insertMany prepared.privateTables.toList, expansion := prepared.expansion,
+   sites := (prepared.expansion.map (·.sites)).getD #[]}
 
 end Vive.Surface.Package

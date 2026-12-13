@@ -72,14 +72,21 @@ def bindLine (calls : Surface.Frame.Callables) (site : Line) (resolve : String �
   let words ← Targets.mapApplications words (bindTarget calls site resolve)
   return {site with content := .text words}
 
+/-- A template can issue a private call in the file that defined it.
+    The linker and source replay use the same worker and issuing file. -/
+def privateTarget? (calls : Surface.Frame.Callables) (name : String) : Option (String × String) := do
+  let id ← Targets.bound? name
+  guard (calls.privateCalls.contains id)
+  let worker := id.takeWhile (· != '@')
+  return (worker,id.drop (worker.length+1))
+
 /-- Rewrite only call operands, callback targets and the declaration
     itself. A place or a field can use the same spelling independently. -/
 def linkDeclaration (names : FileNames) (calls : Surface.Frame.Callables) (d : Declaration) :
     Except String Declaration := do
   if d.words.head? == some "frame" then return d
-  let privateId? := fun n => (Targets.bound? n).filter calls.privateCalls.contains
   let resolve := fun (site : Line) (n : String) => do
-    if let some id := privateId? n then return id.takeWhile (· != '@')
+    if let some (worker,_) := privateTarget? calls n then return worker
     if let some reason := calls.missingImport? n then site.problem reason
     return names.symbol n
   let rename := fun (l : Line) => bindLine calls l (resolve l)
@@ -98,8 +105,8 @@ def linkDeclaration (names : FileNames) (calls : Surface.Frame.Callables) (d : D
   let mut callSites := d.callSites
   unless calls.privateCalls.isEmpty do
     for h : i in [0:d.body.size] do
-      let some id := (Targets.ofInstruction d.body[i].content).findSome? privateId? | continue
-      callSites := callSites.push (i, (id.dropWhile (· != '@')).drop 1)
+      let some (_,file) := (Targets.ofInstruction d.body[i].content).findSome? (privateTarget? calls) | continue
+      callSites := callSites.push (i,file)
   let d := {d with callSites}
   let body ← d.body.mapM rename
   if let some p ← d.procedure? then

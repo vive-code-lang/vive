@@ -18,7 +18,7 @@ def packageSource (names : Definitions) (unit : PackageSources)
     (target : Proc) (lookup : SourceLookup) : Result (Option Frame.Source) := do
   let some doc := unit.documents[lookup.origin]? | return none
   let doc := doc.get
-  LogicalSource.find doc target (lookup.resolve names ∘ doc.snapshot.names.symbol)
+  LogicalSource.find doc target (lookup.resolve names doc)
 
 private def packageSlices (a : Package.Admitted) : Result Slices.Index := do
   let some (identity,deps) := a.sliceImports? | return {}

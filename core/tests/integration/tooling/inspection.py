@@ -45,12 +45,19 @@ def package_selectors(root):
 def sibling_layout(root):
     root.mkdir()
     (root / "vive.toml").write_text('[package]\nlanguage = "1"\nname = "layout"\nversion = "1"\nsources = ["read.vive"]\n')
-    (root / "row.vive").write_text("pub opaque record Row open in read.vive value:word\n")
-    (root / "read.vive").write_text(
-        "import row (Row)\nfamily Readers\n  fn first(item:&Row):word => item.value\n"
-        "instantiate Readers\npub fn twice(item:&Row):word => first(item)? +% item.value\n")
-    row, = query("coverage", root, "twice")["exports"]
-    assert row["proofs"]["sourceProgram"]["status"] == "proved", row
+    (root / "row.vive").write_text(
+        "pub opaque record Row open in read.vive value:word\n"
+        "fn Row_value(item:&Row):word => item.value -% 1\n"
+        "pub fragment Load(place dst, place item)\n  dst = item.value()?\n")
+    client = root / "read.vive"
+    client.write_text(
+        "import row (Row)\nfamily Readers\n  fn Row_value(item:&Row):word => item.value +% 1\n"
+        "instantiate Readers\npub fn twice(item:&Row):word\n"
+        "  let n:word\n  expand row.Load(n, item)\n  return Row_value(item)? +% n\n")
+    for source in (client, root):
+        row, = query("coverage", source, "twice")["exports"]
+        for claim in ("sourceProgram", "sourceEvaluation"):
+            assert row["proofs"][claim]["status"] == "proved", row["proofs"][claim]
 
 
 def policy_loan(path):

@@ -35,7 +35,7 @@ def FileSource.catalog (src : FileSource) (p : Checked) : Catalog :=
     withProjection (← children.get) proc fun target lookup => do
       let origin := lookup.origin
       let some doc := docs[origin]?.bind Thunk.get | return none
-      LogicalSource.find doc target (lookup.resolve names ∘ doc.snapshot.names.symbol)
+      LogicalSource.find doc target (lookup.resolve names doc)
 
 abbrev fileCatalog (files : Source.Files) (p : Checked) := (FileSource.of files).catalog p
 
