@@ -155,7 +155,7 @@ Read only places live on every path. Restore loans and owners before looping. Fr
 
 `std/bitmap.vive` has `bitmap_exchange(edit words, bit, value, base)?`. It checks the index in `mutview<word>`, stores `value != 0` and returns the old bit. Base counts words, default 0.
 
-`&&`, `||` and `if test then x else y` skip unselected operands. `min` and `max` evaluate at least two, left to right. `pick := if early then a else b` infers a shared signed or floating type. `delta := -2` defaults to i64. Annotate narrower endpoints, e.g. `lo:i16 := i16.min`.
+`&&`, `||` and `if test then x else y` skip unselected operands. `min` and `max` evaluate all operands left to right. Selections keep the common type. For `b:u8`, `max(b, 255) +% 1` yields 0. `delta := -2` defaults to i64.
 
 By default `+ - *`, unary minus and shifts check their results. Zero divisors refuse. Signed division truncates toward zero, arithmetic right shift rounds down. Signed minimum divided by −1 overflows. Remainder succeeds with zero. Parenthesize masks and comparisons. `& | ^` operate on bits, `!` negates a condition. Compare signed and unsigned in a common domain.
 

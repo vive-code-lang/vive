@@ -16,6 +16,16 @@ pub fn caller(x k:u8) -> mask stride wrapped:word
         assert observe(fn, 1, 8) == (254, 256, 1)
         self.check_framed()
 
+    def test_selection_keeps_operand_width(self):
+        fn = self.export("""pub fn caller(x:u8, cap:u16, keep:bool) -> small large chosen:word
+  small = max(x, 255) +% 1
+  large = min(x, cap) +% 255
+  chosen = if keep then x else 255 +% 1
+""", [c.c_uint8, c.c_uint16, c.c_bool])
+        assert observe(fn, 1, 2, True) == (0, 256, 1)
+        assert observe(fn, 1, 0, False) == (0, 255, 0)
+        self.check_framed()
+
     def test_independently_typed_shift_count(self):
         source = """fn caller(x:i8,k:word) -> masked wide accepted:word
   on fail return 0 0 0

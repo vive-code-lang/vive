@@ -228,14 +228,10 @@ def Evaluator.prepareSelection (eval : Evaluator) (e : Expr) : Compile Expr :=
 
 /-- Resolve and evaluate a scalar before converting its result. A choice
     supplies its selected arm's value and a call retains the receiver hint. -/
-partial def Evaluator.payload (eval : Evaluator) (e : Expr) (dst : String) (checked : Bool) : Compile String := do
+def Evaluator.payload (eval : Evaluator) (e : Expr) (dst : String) (checked : Bool) : Compile String := do
   if !checked then return ← eval.value e (some dst)
   let some target ← placeType dst | return ← eval.value e (some dst)
   unless (← get).shapes.checkedPayload target e do return ← eval.value e (some dst)
-  if let .call {text := "if word", ..} #[test, yes, no] := e then
-    if (← get).shapes.isWord target && ((yes,no) matches (.literal .., .literal ..)) then return ← eval.value e (some dst)
-    choose e.site (eval.branch test) (eval.payload yes dst true) (eval.payload no dst true)
-    return dst
   if e matches .name .. | .field .. | .index .. then
     if (← bindingType e) == target then return ← eval.value e (some dst)
   let hint := if e matches .call .. | .propagate .. then some target else none

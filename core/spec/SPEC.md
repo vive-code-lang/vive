@@ -276,6 +276,10 @@ the first operand's type. For literal data, Surface determines the
 type from the enclosing operation or destination before choosing
 that mask. Any widening follows the XOR.
 
+Integer extrema and conditional expressions preserve the selected
+operand type. Surface compares fixed-width extrema with `int.lt`
+and copies the selected value before any widening.
+
 A Surface read with a known integer destination can supply an
 `int.cast` if the destination interval contains the source interval.
 This conversion [preserves every legal input](../../proofs/lean/ViveProofs/Arithmetic/Widening.lean).
