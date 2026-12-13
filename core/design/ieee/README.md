@@ -224,6 +224,9 @@ An inlined helper can branch on a different condition in each lane. For eligible
 
 Run `./vive coverage core/tests/integration/ieee_bits/order.vive f32_compare`
 to check the [six comparisons and two selections](../../tests/integration/ieee_bits/order.vive).
+When a typed comparison supplies a Boolean, the worker can write its
+result directly. Negating an ordering test reverses the comparison
+after computing the two keys, so `!(x < y)` includes unordered pairs.
 The `renderedWorker` proof follows the generic helpers through constant
 folding and matches the emitted C workers. It preserves each Boolean as
 zero or one through copies, XOR, word conversion and calls. Boolean

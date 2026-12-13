@@ -111,10 +111,14 @@ def alternatives (site : Site) (test : Decision) (yes no : Read String) : Read U
   discard no
   mark site join
 
+private def wordOperands (lhs rhs : String) : Read Bool := do
+  for x in [lhs,rhs] do
+    unless x.toNat?.isSome || (← typeOf x).any (← read).source.environment.shapes.isWord do return false
+  return true
+
 private def observe (operator lhs rhs : String) (route : Surface.Frame.Alternatives) (negate := false) :
     Read (Option Condition.Words) := do
-  for x in [lhs, rhs] do
-    unless x.toNat?.isSome || (← typeOf x).any (← read).source.environment.shapes.isWord do return none
+  unless ← wordOperands lhs rhs do return none
   let s ← get
   let p := Surface.Frame.Predicate.mk operator negate lhs rhs s.program.commands.size route
   set {s with program := {s.program with predicates := s.program.predicates.push p}}
@@ -149,16 +153,30 @@ abbrev SelectWord := Option String → Nat → Nat → Read String
 def Test.select (readTest : Read Test) : SelectWord := fun dst yes no => do
   let test ← readTest
   let out ← result dst
-  let (op, x, y) ← operands test.site test.cmp test.lhs test.rhs
+  let boolean ← boolPlace out
+  let (op, x, y) ← operands test.site test.cmp test.lhs test.rhs boolean
   let (pass, fail) := if test.cmp.reversed then (no, yes) else (yes, no)
-  predicate test.written test.lhs test.rhs (.select out yes no)
   if op == "str-eq" then
     let eq : Decision := fun ctx =>
       let (yes, no) := successors ctx
       effect test.site op [x, y] (.branch yes no)
-    alternatives test.site eq (put test.site (some out) (toString pass)) (put test.site (some out) (toString fail))
+    let value := fun n => if boolean then assignBool test.site dst (n != 0) else put test.site (some out) (toString n)
+    alternatives test.site eq (value pass) (value fail)
     return out
-  effect test.site ("select." ++ op) [out, x, y, toString pass, toString fail]
+  if boolean && !(← wordOperands test.lhs test.rhs) then
+    if pass == 0 && op != "eq" then
+      effect test.site (if op == "lt" then "int.le" else "int.lt") [out,y,x]
+    else
+      effect test.site ("int." ++ op) [out,x,y]
+      if pass == 0 then
+        let one ← temporary "bool"
+        effect test.site "bool-set" [one,"true"]
+        effect test.site "bool-xor" [out,out,one]
+    return out
+  let target ← if boolean then temporary else pure out
+  predicate test.written test.lhs test.rhs (.select target yes no)
+  effect test.site ("select." ++ op) [target, x, y, toString pass, toString fail]
+  if boolean then effect test.site "int.eq" [out,target,"1"]
   return out
 
 abbrev Inspect := Route → Read (List (Condition.Atom String))
@@ -219,7 +237,9 @@ private def predicateTerm (e : Expr) (inspect : Inspect) (selectWord : SelectWor
     let some out := dst | return ← selectWord none 1 0
     match (← typeOf out).bind (← read).source.environment.shapes.predicateForm? with
     | none => return ← selectWord dst 1 0
-    | some .literals => alternatives e.site (inspectCondition e inspect) (assignBool e.site dst true) (assignBool e.site dst false)
+    | some .literals =>
+      if ← boolPlace out then return ← selectWord dst 1 0
+      alternatives e.site (inspectCondition e inspect) (assignBool e.site dst true) (assignBool e.site dst false)
     | some .bits => effect e.site "int.bits" [out,← selectWord none 1 0]
     return out
   {term := e, eval, inspect, selectWord}
@@ -227,7 +247,8 @@ private def predicateTerm (e : Expr) (inspect : Inspect) (selectWord : SelectWor
 private def planned (e : Expr) (inspect : Inspect) : Term :=
   predicateTerm e inspect fun dst yes no => do
     let out ← result dst
-    let emit := fun n : Nat => put e.site (some out) (toString n)
+    let boolean ← boolPlace out
+    let emit := fun n : Nat => if boolean then assignBool e.site dst (n != 0) else put e.site (some out) (toString n)
     alternatives e.site (inspectCondition e inspect) (emit yes) (emit no)
     return out
 

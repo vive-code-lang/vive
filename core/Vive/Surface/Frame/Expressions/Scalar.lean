@@ -110,7 +110,7 @@ private def numberKeys (s : Site) (ty left right : String) : Compile (String × 
     value "select.lt" [inf,mag,nan,ordered]
   return (← key left high, ← key right "0")
 
-private def leafOperands (site : Site) (cmp : Comparison) (x y : String) : Compile (String × String × String) := do
+private def leafOperands (site : Site) (cmp : Comparison) (x y : String) (direct := false) : Compile (String × String × String) := do
   let left ← placeType x
   let right ← placeType y
   if cmp.op matches .eq then
@@ -138,18 +138,18 @@ private def leafOperands (site : Site) (cmp : Comparison) (x y : String) : Compi
     if (← get).ambientArithmetic then return ("eq",← ambient site ty op [l,r] "word","1")
     let (a,b) ← numberKeys site ty l r
     return (op,a,b)
-  if (← integerType? x).isSome || (← integerType? y).isSome then
+  if !direct && ((← integerType? x).isSome || (← integerType? y).isSome) then
     return ("eq",← integerPredicate site op l r,"1")
   return (op,l,r)
 
 /-- All comparison contexts share the same typed predicate, including guards
     with a single refusal edge and comparisons used as values. -/
-def predicateOperands (site : Site) (cmp : Comparison) (x y : String) : Compile (String × String × String) := do
-  unless cmp.op matches .eq do return ← leafOperands site cmp x y
-  let some ty ← placeType x | leafOperands site cmp x y
+def predicateOperands (site : Site) (cmp : Comparison) (x y : String) (direct := false) : Compile (String × String × String) := do
+  unless cmp.op matches .eq do return ← leafOperands site cmp x y direct
+  let some ty ← placeType x | leafOperands site cmp x y direct
   let env ← get
   let product := env.calls.comparableProduct? env.shapes
-  let some nominal := product ty | leafOperands site cmp x y
+  let some nominal := product ty | leafOperands site cmp x y direct
   unless (← placeType y).bind product == some nominal do
     problem (site.token y) "product equality expects the same record type"
   let fields ← match env.calls.productFields env.shapes ty with
@@ -255,10 +255,29 @@ def castNumber (s : Site) (dst src : String) : Compile Unit := do
     cast (← floatResult s "i64" none "int.bits" [bits])
     mark s done_
 
-def selectValue (s : Site) (op dst x y a b : String) : Compile Unit := do
+def selectValue (s : Site) (written : String) (cmp : Comparison) (dst a b : String) (yes no : Nat)
+    (boolean : Bool) : Compile Unit := do
+  let (op,x,y) ← predicateOperands s cmp a b boolean
+  let (pass,fail) := if cmp.reversed then (no,yes) else (yes,no)
   if op == "str-eq" then
-    choose s (fun yes no => emit s [op,x,y,"->",yes,no]) (assignSlot s (some dst) a) (assignSlot s (some dst) b)
-  else emit s ["select." ++ op,dst,x,y,a,b]
+    let put := fun n : Nat => if boolean then assignBoolean s (some dst) (n != 0) else assignSlot s (some dst) (toString n)
+    choose s (fun yes no => emit s [op,x,y,"->",yes,no]) (put pass) (put fail)
+  else if boolean && !(← Observe.words a b) then
+    -- Reverse the prepared operands, including their NaN sentinels.
+    if pass == 0 && op != "eq" then
+      emit s [if op == "lt" then "int.le" else "int.lt",dst,y,x]
+    else
+      emit s ["int." ++ op,dst,x,y]
+      if pass == 0 then
+        let one ← freshSlot "bool"
+        emit s ["bool-set",one,"true"]
+        emit s ["bool-xor",dst,dst,one]
+  else
+    -- Keep the word selection for its independent lexical predicate proof.
+    let out ← if boolean then freshWord else pure dst
+    Observe.choice written a b out yes no
+    emit s ["select." ++ op,out,x,y,toString pass,toString fail]
+    if boolean then emit s ["int.eq",dst,out,"1"]
 
 private def checkProduct (s : Site) (x y : String) : Compile Unit := do
   let high ← freshWord

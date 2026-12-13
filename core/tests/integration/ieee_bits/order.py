@@ -29,6 +29,8 @@ def order(lib, width, infinity, quiet):
     compare.restype = C.c_bool
     not_less = getattr(lib, f'vive_f{width}_not_less')
     not_less.argtypes, not_less.restype = [lane, lane], C.c_bool
+    not_le = getattr(lib, f'vive_f{width}_not_le')
+    not_le.argtypes, not_le.restype = [lane, lane, C.POINTER(C.c_uint64)], C.c_bool
     finite = getattr(lib, f'vive_f{width}_finite_or_nan')
     finite.argtypes, finite.restype = [lane, C.POINTER(C.c_uint64)], C.c_bool
     lib.seed_round()
@@ -61,6 +63,7 @@ def order(lib, width, infinity, quiet):
                     y if b < a else x, y if a < b else x]
         assert compare(x, y, *results) and [v.value for v in results] == expected, (width, x, y)
         assert not_less(x, y) == (not a < b)
+        assert not_le(x, y, out) and out.value == (not a <= b)
         if ge:
             assert ge(x, y, out) and out.value == (a >= b)
         if math.isnan(a) or math.isnan(b):

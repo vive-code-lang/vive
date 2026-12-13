@@ -45,10 +45,13 @@ def group (evaluate : Compile α) : Compile α := do
       {o with pending := outer.pending,reads}}
   return result
 
+def words (left right : String) : Compile Bool := do
+  let word := fun x => do return x.toNat?.isSome || (← placeType x).any (← get).shapes.isWord
+  return (← word left) && (← word right)
+
 private def predicate (operator : String) (negate : Bool) (left right : String)
     (alternatives : Alternatives) : Compile Unit := do
-  let word := fun x => do return x.toNat?.isSome || (← placeType x).any (← get).shapes.isWord
-  unless (← word left) && (← word right) do return
+  unless ← words left right do return
   modify fun st =>
     let test : Predicate := ⟨operator,negate,left,right,st.lines.size,alternatives⟩
     {st with observed := st.observed.map fun o => {o with predicates := o.predicates.push test}}

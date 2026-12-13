@@ -164,7 +164,7 @@ private def orderedKeys (s : Site) (ty l r : String) : Read (String × String) :
     word "select.lt" [infinity,magnitude,unordered,ordered]
   return (← rank l ceiling, ← rank r "0")
 
-private def leafOperands (site : Site) (cmp : Comparison) (a b : String) : Read (String × String × String) := do
+private def leafOperands (site : Site) (cmp : Comparison) (a b : String) (direct := false) : Read (String × String × String) := do
   let (a,b) ← integerOperands site a b
   let (operator, l, r) := cmp.operands a b
   if let some ty ← floatPlace? a then
@@ -186,19 +186,19 @@ private def leafOperands (site : Site) (cmp : Comparison) (a b : String) : Read 
         if x != a then effect site "drop" [x]
         if y != b then effect site "drop" [y]
         return ("eq",same,"1")
-  if ((← fixedPlace? a) <|> (← fixedPlace? b)).isSome then
+  if !direct && ((← fixedPlace? a) <|> (← fixedPlace? b)).isSome then
     let test ← typed site none "bool" ("int." ++ operator) [l, r]
     return ("eq", ← boolWord site test, "1")
   return (operator, l, r)
 
 /-- Reconstruct the short-circuit edges from the field order in the
     declaration. Sequence comparisons release their loans on either edge. -/
-def operands (site : Site) (cmp : Comparison) (a b : String) : Read (String × String × String) := do
-  unless cmp.op matches .eq do return ← leafOperands site cmp a b
-  let some ty ← typeOf a | leafOperands site cmp a b
+def operands (site : Site) (cmp : Comparison) (a b : String) (direct := false) : Read (String × String × String) := do
+  unless cmp.op matches .eq do return ← leafOperands site cmp a b direct
+  let some ty ← typeOf a | leafOperands site cmp a b direct
   let ctx ← read
   let product := ctx.calls.comparableProduct? ctx.source.environment.shapes
-  let some kind := product ty | leafOperands site cmp a b
+  let some kind := product ty | leafOperands site cmp a b direct
   unless (← typeOf b).bind product == some kind do throw "incompatible product operands"
   let fields ← liftM (ctx.calls.productFields ctx.source.environment.shapes ty)
   let same ← temporary

@@ -18,3 +18,5 @@ static for F in [f32, f64]
 
   pub fn {F}_not_less(a b:F)
     guard !(a < b)
+
+  pub fn {F}_not_le(a b:F):bool => !(a <= b)

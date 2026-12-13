@@ -212,29 +212,26 @@ def Evaluator.branch (eval : Evaluator) (e : Expr) (yes no : String)
   Observe.condition "!=" x "0" route
   emit e.site ["eq",x,"0","->",no,yes]
 
-/-- Select the requested literals directly, even under negation and
-    short-circuit operators. A predicate's word value selects 1 or 0. -/
-def Evaluator.selectWord (eval : Evaluator) (e : Expr) (dest : Option String) (yes no : Nat) : Compile String := do
+/-- Select the requested literals under negation and short-circuit operators.
+    Boolean receivers select one or zero. -/
+def Evaluator.selectWord (eval : Evaluator) (e : Expr) (dest : Option String) (yes no : Nat)
+    (boolean := false) : Compile String := do
   if let .unary {text := "!", ..} arg := e then
-    return ← eval.selectWord arg dest no yes
+    return ← eval.selectWord arg dest no yes boolean
   if let .binary t lhs rhs := e then
     if let some cmp := comparison? t.text then
       let (a,b) ← eval.pair lhs rhs none true
       let out ← resultPlace dest
-      let (op,x,y) ← predicateOperands e.site cmp a b
-      Observe.choice t.text a b out yes no
-      let (pass,fail) := if cmp.reversed then (no,yes) else (yes,no)
-      selectValue e.site op out x y (toString pass) (toString fail)
+      selectValue e.site t.text cmp out a b yes no boolean
       return out
   if predicateSyntax e then
     let out ← resultPlace dest
-    let put := fun n : Nat => assignSlot e.site (some out) (toString n)
+    let put := fun n : Nat => if boolean then assignBoolean e.site (some out) (n != 0) else assignSlot e.site (some out) (toString n)
     choose e.site (eval.branch e) (put yes) (put no)
     return out
   let x ← eval.conditionInput e
   let out ← resultPlace dest
-  Observe.choice "!=" x "0" out yes no
-  selectValue e.site "eq" out x "0" (toString no) (toString yes)
+  selectValue e.site "!=" ⟨.eq,false,true⟩ out x "0" yes no boolean
   return out
 
 /-- A predicate can select literal outcomes directly in the receiver.
@@ -252,6 +249,7 @@ def Evaluator.booleanValue (eval : Evaluator) (e : Expr) (dest expected : Option
   let dst ← dest.elim (freshSlot ty) pure
   match form with
   | .literals =>
+    if shapes.boolean ty then return ← eval.selectWord e (some dst) 1 0 true
     choose e.site (eval.branch e) (assignBoolean e.site (some dst) true) (assignBoolean e.site (some dst) false)
   | .bits => emit e.site ["int.bits",dst,← eval.selectWord e none 1 0]
   return dst
