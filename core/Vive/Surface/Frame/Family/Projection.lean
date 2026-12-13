@@ -132,7 +132,7 @@ def contribution (grouped : Bool) (path : String) (families : TemplateScope) (co
     (row : ExpandedRow) (body : List ExpandedRow) : Except String (Array ExpandedRow) := do
   let prepared : FamilyPass.Prepared := ⟨families,false,(row :: body).toArray,Thunk.pure (.ok codes)⟩
   let some source ← FamilyFragment.finish path prepared false | return #[row]
-  let lines := (source.source.splitOn "\n").toArray
+  let lines := Source.Rows.fields source.source
   let members_ ← (emit grouped (fragmentScope codes source) path lines {} 2 (bodyRows lines 1 source.sites) #[]).mapError
     (source.locateError (some path))
   return members_.map fun r => {text:=r.text,origin:={number:=row.origin.number}}

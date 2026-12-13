@@ -27,24 +27,42 @@ theorem visited_fields_iff {i : Nat} :
     | zero => cases xs <;> simp_all; rintro rfl; exact empty
     | succ i => exact ih
 
-private theorem split (h : Stream s c chars rows stop) (start : Suffix s c.byte chars) :
-    ∃ fs, Delimited '\n' chars fs ∧ rows.map (fun r => r.slice.toString) = visitedFields fs := by
-  induction h with
-  | done => exact ⟨[""],.last (by simp),rfl⟩
+private def step (s : Nat × Array String) (r : Row) := (r.after.byte,s.2.push r.slice.toString)
+private def finish (size : Nat) (s : Nat × Array String) :=
+  if s.1 == size then s.2.push "" else s.2
+
+private theorem split (h : Stream s c chars rows stop) (start : Suffix s c.byte chars) (acc : Array String) :
+    ∃ fs, Delimited '\n' chars fs ∧ rows.map (fun r => r.slice.toString) = visitedFields fs ∧
+      (finish s.utf8ByteSize (rows.foldl step (c.byte,acc))).toList = acc.toList ++ fs := by
+  induction h generalizing acc with
+  | done =>
+    exact ⟨[""],.last (by simp),rfl,by simp [finish,start.empty]⟩
   | @last part c full clean =>
     have sp : Suffix s c.byte (part ++ []) := by simpa
-    have text : (row s c part).slice.toString = String.mk part := sp.extract
+    have txt : (row s c part).slice.toString = String.mk part := sp.extract
+    have pad : (row s c part).after.byte ≠ s.utf8ByteSize := by rw [start.size]; exact Nat.succ_ne_self _
     have ne : String.mk part ≠ "" := fun eq => full (congrArg String.toList eq)
-    exact ⟨[String.mk part],.last clean,by simp [visitedFields,ne,text]⟩
+    exact ⟨[String.mk part],.last clean,by simp [visitedFields,ne,txt],by simp [finish,step,pad,txt]⟩
   | @more part c tail rs stop clean next ih =>
-    obtain ⟨fields,rest,rows⟩ := ih start.advance.tail
+    obtain ⟨fs,cut,rows,eq⟩ := ih start.advance.tail (acc.push (String.mk part))
     have txt : (row s c part).slice.toString = String.mk part := start.extract
-    exact ⟨String.mk part :: fields,.more clean rest,by simp [visitedFields,rest.nonempty,txt,rows]⟩
+    exact ⟨String.mk part :: fs,.more clean cut,by simp [visitedFields,cut.nonempty,txt,rows],
+      by simpa [step,txt] using eq⟩
+
+theorem fields_eq (s : String) : Vive.Source.Rows.fields s = (s.splitOn "\n").toArray := by
+  obtain ⟨rs,stop,h⟩ := Document.exists s
+  obtain ⟨fs,cut,_,eq⟩ := split h (Suffix.start s) #[]
+  have split_ : s.splitOn "\n" = fs := (Text.splitOn_iff s '\n').mpr cut
+  rw [split_]
+  apply Array.toList_inj.mp
+  change (finish s.utf8ByteSize (Vive.Source.Rows.foldl s step {} (0,#[]))).toList = fs
+  rw [h.trace.foldl_eq]
+  exact eq
 
 theorem all_fields (s : String) :
     (all s).toList.map (fun r => r.slice.toString) = visitedFields (s.splitOn "\n") := by
   obtain ⟨rs,stop,h⟩ := Document.exists s
-  obtain ⟨fs,cut,eq⟩ := split h (Suffix.start s)
+  obtain ⟨fs,cut,eq,_⟩ := split h (Suffix.start s) #[]
   have fields : s.splitOn "\n" = fs := (Text.splitOn_iff s '\n').mpr cut
   rwa [h.all,fields]
 

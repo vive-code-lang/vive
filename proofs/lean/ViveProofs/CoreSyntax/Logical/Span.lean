@@ -10,7 +10,7 @@ import ViveProofs.Text.Cursor
 namespace ViveProofs.CoreSyntax.Logical
 open Text (Suffix width)
 open Unicode (FirstLine)
-open Vive.Source.Rows (Cursor Row topLevel seekBy nesting bodyStep bodyEnd)
+open Vive.Source.Rows (Cursor Row topLevel seekBy plainDepth nesting bodyStep bodyEnd)
 
 open Vive.Surface.Frame.Logical.Rows (depthAfter)
 
@@ -23,49 +23,50 @@ private theorem closed (ts : List Vive.Surface.Token) (free : ∀ t ∈ ts, t.te
     simp only [List.foldl_cons,first]
     exact ih (fun x m => free x (.tail _ m))
 
-/-- The shortcut for rows without an opener agrees with the depth of
-    their lexical tokens. Quotes and comments never introduce parentheses. -/
-theorem nesting_eq {text : String} {ts : Array Vive.Surface.Token} (scan : Grammar.Lexer.Scan "" (.atPosition 1 1) text.toList (.ok ts.toList)) :
+private theorem whole (s : String) : s.toSubstring = Text.window s 0 s.toList := by
+  simp [Text.window,String.toSubstring,Text.width,String.endPos]; rfl
+
+/-- A physical row's depth agrees with the depth of its lexical tokens. -/
+theorem nesting_eq {text : String} {ts : Array Vive.Surface.Token}
+    (scan : Grammar.Lexer.Scan "" (.atPosition 1 1) text.toList (.ok ts.toList)) :
     nesting text.toSubstring depth = ts.foldl (fun n t => depthAfter t.text n) depth := by
+  have all : Suffix text 0 (text.toList ++ []) := by simpa using Text.Suffix.start text
   unfold nesting
-  have same : text.toSubstring.toString = text := by
-    have all : Suffix text 0 (text.toList ++ []) := by simpa using Text.Suffix.start text
-    have eq : text.toSubstring = Text.window text 0 text.toList := by
-      simp [Text.window,String.toSubstring,Text.width,String.endPos]; rfl
-    rw [eq,all.window_string]; rfl
-  rw [same]
-  split
-  · rename_i quick
-    simp only [Bool.and_eq_true,beq_iff_eq,Bool.not_eq_true'] at quick
-    obtain ⟨rfl,none⟩ := quick
+  cases fast : plainDepth text.toSubstring depth with
+  | some n =>
+    rw [whole,Grammar.Lexer.Parentheses.plain_window all] at fast
     rw [←Array.foldl_toList]
-    symm; apply closed
-    obtain ⟨body,eq,all⟩ := scan.locations
-    intro t seen open_
-    rw [eq] at seen
-    rcases List.mem_append.mp seen with here | eof
-    · obtain ⟨pre,rest,src,_⟩ := (all _ here).source
-      have present : '(' ∈ text.toList := by
-        rw [src,open_]
-        exact List.mem_append_right pre (List.mem_append_left rest (by decide))
-      exact (Text.contains_false text '(').mp none present
-    · rw [List.mem_singleton.mp eof] at open_
-      exact (by decide : "<eof>" ≠ "(") open_
-  · cases fast : text.toSubstring.foldl Vive.Source.Rows.countPlain (some depth) with
-    | none => rw [Grammar.Lexer.lex_ok_iff.mpr scan]
-    | some n =>
-      change text.foldl _ _ = _ at fast
-      rw [String.foldl,Text.Suffix.foldl (i := 0) (Text.Suffix.start text)] at fast
+    exact (Grammar.Lexer.Parentheses.projection scan rfl fast).symm
+  | none =>
+    have same : text.toSubstring.toString = text := by rw [whole,all.window_string]; rfl
+    dsimp only
+    rw [same]
+    split
+    · rename_i quick
+      simp only [Bool.and_eq_true,beq_iff_eq,Bool.not_eq_true'] at quick
+      obtain ⟨rfl,none⟩ := quick
       rw [←Array.foldl_toList]
-      exact (Grammar.Lexer.Parentheses.projection scan rfl fast).symm
+      symm; apply closed
+      obtain ⟨body,eq,all⟩ := scan.locations
+      intro t seen open_
+      rw [eq] at seen
+      rcases List.mem_append.mp seen with here | eof
+      · obtain ⟨pre,rest,src,_⟩ := (all _ here).source
+        have present : '(' ∈ text.toList := by
+          rw [src,open_]
+          exact List.mem_append_right pre (List.mem_append_left rest (by decide))
+        exact (Text.contains_false text '(').mp none present
+      · rw [List.mem_singleton.mp eof] at open_
+        exact (by decide : "<eof>" ≠ "(") open_
+    · rw [Grammar.Lexer.lex_ok_iff.mpr scan]
 
 private theorem nested_window (h : Suffix s i (part ++ rest)) :
     nesting (Text.window s i part) depth = nesting (String.mk part).toSubstring depth := by
   have full : Suffix (String.mk part) 0 (part ++ []) := by simpa using Text.Suffix.start (String.mk part)
-  have win : (String.mk part).toSubstring = Text.window (String.mk part) 0 part := by simp [Text.window,String.toSubstring,Text.width,String.endPos]; rfl
+  have win : (String.mk part).toSubstring = Text.window (String.mk part) 0 part := whole _
   rw [win]
-  simp only [nesting,Substring.contains,h.any_window,full.any_window,h.foldl_window,full.foldl_window,
-    h.window_string,full.window_string]
+  simp only [nesting,Substring.contains,h.any_window,full.any_window,h.window_string,full.window_string,
+    Grammar.Lexer.Parentheses.plain_window h,Grammar.Lexer.Parentheses.plain_window full]
 
 /-- A final row without LF still advances the physical cursor. -/
 inductive Span : Nat → List Char → List Char → List Char → Nat → Prop where

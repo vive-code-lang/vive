@@ -106,5 +106,11 @@ decreasing_by exact c.progress _h
 /-- Physical rows in file order, each referencing its original substring. -/
 def all (source : String) := collect source {} #[]
 
+/-- Materialize physical fields, including the empty field after a final LF. -/
+def fields (source : String) : Array String :=
+  let step := fun (s : Nat × Array String) (r : Row) => (r.after.byte,s.2.push r.slice.toString)
+  let (stop,rows) := foldl source step {} (0,#[])
+  if stop == source.utf8ByteSize then rows.push "" else rows
+
 end Rows
 end Vive.Source

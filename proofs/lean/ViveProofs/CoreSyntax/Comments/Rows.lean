@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Comments.Effect
-import ViveProofs.Text.Split
+import ViveProofs.CoreSyntax.File.Fields
 
 /-! The collection and expansion passes receive one common view.
     Every line in it has the original scalar width and ordinal.
@@ -14,7 +14,8 @@ def Input (source : String) (lines : Array String) :=
 
 theorem rows_iff : templateRows source = rows ↔ Input source rows := by
   let visible := (Vive.Source.Comments.inspect source).render source
-  change (visible.splitOn "\n").toArray = rows ↔ _
+  change Vive.Source.Rows.fields visible = rows ↔ _
+  rw [File.fields_eq]
   constructor
   · rintro rfl
     exact ⟨_,visible.toList,inventory_iff.mp rfl,view source,(splitOn_iff visible '\n').mp rfl⟩

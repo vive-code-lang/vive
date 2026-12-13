@@ -116,7 +116,7 @@ def ProgramInput.admit (input : ProgramInput) (r : Request) : Result (Request ×
 
 private def Snapshot.Linked.capture (linked : Snapshot.Linked) (files : Source.Files) (root : String) : Snapshot :=
   let modules := files.sourceTexts.toArray.map fun (name,text) =>
-    {origin := name,dependencies := files.dependencies[name]?.getD [],lines := (text.splitOn "\n").toArray : ModuleImage}
+    {origin := name,dependencies := files.dependencies[name]?.getD [],lines := Source.Rows.fields text : ModuleImage}
   {root, frames := linked.frames, modules}
 
 /-- Save the exact input of an admitted probe, including any graph edits. -/

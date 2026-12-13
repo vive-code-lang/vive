@@ -105,7 +105,7 @@ def read (path source : String) : Except String String :=
   | none => .ok (s.render source)
 
 def templateRows (source : String) :=
-  (((inspect source).render source).splitOn "\n").toArray
+  Rows.fields ((inspect source).render source)
 
 end Comments
 

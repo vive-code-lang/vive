@@ -22,19 +22,28 @@ def Row.headerSkip (r : Row) : Nat → Extent
 /-- Declarations are read from the lexical view of the file. -/
 def endIndented (source : String) (start : Cursor) := (seek source topLevel start).1
 
-/-- Count parentheses directly until a quote or possible comment opener
-    makes lexical spans necessary. -/
-@[inline] def countPlain (depth : Option Nat) (c : Char) :=
-  if c == '"' || c == '`' || c == '#' || c == '/' then none
-  else if c == '(' then depth.map (·+1)
-  else if c == ')' then depth.map (·-1)
-  else depth
+open Surface.Lexer (ascii)
+
+/-- Count directly on ASCII rows without a string, quoted name or
+    possible comment opener. Other rows keep their lexical spans. -/
+def plainDepth (row : Substring) (depth : Nat) :=
+  scan row.str row.startPos.byteIdx (min row.stopPos.byteIdx row.str.utf8ByteSize) depth (Nat.min_le_right ..)
+where
+  scan (s : String) (i stop depth : Nat) (bound : stop ≤ s.utf8ByteSize) : Option Nat :=
+    if h : i < stop then
+      let b := s.getUtf8Byte i (by omega)
+      if b >= 128 || b == ascii '"' || b == ascii '`' || b == ascii '#' || b == ascii '/' then none
+      else
+        let next := if b == ascii '(' then depth+1 else if b == ascii ')' then depth-1 else depth
+        scan s (i+1) stop next bound
+    else some depth
+  termination_by stop-i
 
 def nesting (row : Substring) (depth : Nat) : Nat :=
-  if depth == 0 && !row.contains '(' then 0 else
-  match row.foldl countPlain (some depth) with
+  match plainDepth row depth with
   | some n => n
   | none =>
+    if depth == 0 && !row.contains '(' then 0 else
     match Surface.lex "" row.toString 1 with
     | .ok ts => ts.foldl (fun n (t : Surface.Token) => Surface.Frame.Logical.Rows.depthAfter t.text n) depth
     | .error _ => depth

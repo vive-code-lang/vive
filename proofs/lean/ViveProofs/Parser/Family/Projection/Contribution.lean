@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Projection.Splice
+import ViveProofs.CoreSyntax.File.Fields
 
 /-! Each contribution stays at its original position until lexical sorting.
     An invocation contributes the projection of its expanded physical lines. -/
@@ -45,6 +46,7 @@ theorem piece (h : contribution grouped path fs codes parent body = .ok rs) (mem
     have eq' : raw.toList = ys := eq
     rw [Array.toList_map,eq'] at mem
     obtain ⟨y,hit,rfl⟩ := List.mem_map.mp mem
+    rw [ViveProofs.CoreSyntax.File.fields_eq] at rows
     exact .inr ⟨src,ys,rows,y,hit,rfl⟩
 
 private theorem places {rs : List ExpandedRow} (h : contribute grouped path fs codes rs acc = .ok out)

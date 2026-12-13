@@ -46,21 +46,6 @@ theorem Suffix.window_trim_empty (h : Suffix s i (xs ++ rest)) : (window s i xs)
   rw [h.trim_window,window_empty]
 
 
-theorem Suffix.foldl_window (h : Suffix s i (part ++ rest)) (f : α → Char → α) (init : α) :
-    (window s i part).foldl f init = part.foldl f init := by
-  change String.foldlAux f s ⟨i+width part⟩ ⟨i⟩ init = _
-  induction part generalizing i init with
-  | nil =>
-    rw [String.foldlAux.eq_1,dif_neg (by change ¬ i < i+width [];simp)]
-    rfl
-  | cons c cs ih =>
-    have live : (⟨i⟩ : String.Pos) < ⟨i+width (c::cs)⟩ := by
-      change i < i + width (c::cs); have := c.utf8Size_pos; simp; omega
-    rw [String.foldlAux.eq_1,dif_pos live,h.char]
-    have next : s.next ⟨i⟩ = ⟨i + c.utf8Size⟩ := congrArg String.Pos.mk h.next
-    dsimp only; rw [next]
-    simpa only [width_cons,Nat.add_assoc,List.foldl_cons] using ih h.tail (f init c)
-
 theorem Suffix.any_window (h : Suffix s i (part ++ rest)) (p : Char → Bool) :
     (window s i part).any p = part.any p := by
   change String.anyAux s ⟨i+width part⟩ p ⟨i⟩ = _

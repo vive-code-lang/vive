@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Data.Json.FromToJson
 import Vive.Source.LineLexer
+import Vive.Source.Rows
 import Vive.Surface.Document
 import Vive.Surface.Frame.Logical.Header
 import Vive.Surface.Frame.Logical.Rows
@@ -32,7 +33,7 @@ def inlineMarker? (tokens : Array Token) : Option Token := do
 
 def Document.lineRanges (chars : Document) (rows : Array (Array Token)) :
     Std.HashMap (Nat × Nat) Definition := Id.run do
-  let lines := (chars.text.splitOn "\n").toArray
+  let lines := Source.Rows.fields chars.text
   let last := fun i => chars.starts[i]! + (lines[i]!.dropRightWhile (· == '\r')).length
   let mut ranges := {}
   for (row,i) in rows.zipIdx do

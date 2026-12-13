@@ -1,13 +1,22 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Rows.Indented
 import ViveProofs.Grammar.Lexer.Scanning
+import ViveProofs.Text.Window
 
-/-! Rows containing no quote or possible comment opener can count parentheses
-    by scalar. Every such delimiter is a complete punctuation token. -/
+/-! ASCII rows containing no quote or possible comment opener can count
+    parentheses by byte. Each delimiter is a complete punctuation token. -/
 namespace ViveProofs.Grammar.Lexer.Parentheses
-open Vive.Source.Rows (countPlain)
+open Vive.Source.Rows (plainDepth)
+open Vive.Surface.Lexer (ascii)
+open Text (Suffix width window)
 open Vive.Surface.Frame.Logical.Rows (depthAfter)
 open Lexical (SignedDigits Exponent FloatTail)
+
+def countPlain (depth : Option Nat) (c : Char) :=
+  if ¬Ascii c || c == '"' || c == '`' || c == '#' || c == '/' then none
+  else if c == '(' then depth.map (·+1)
+  else if c == ')' then depth.map (·-1)
+  else depth
 
 private def bracket (c : Char) := c = '(' ∨ c = ')'
 
@@ -60,6 +69,42 @@ private theorem numeric (tag : Numeric xs) (p : bracket m) : m ∉ xs := by
 private theorem blocked (xs : List Char) : xs.foldl countPlain none = none := by
   induction xs <;> simp [countPlain, *]
 
+private theorem bytes (h : Suffix s i (xs ++ ys)) (stop : j = i + width xs)
+    (e : j ≤ s.utf8ByteSize) : plainDepth.scan s i j d e = xs.foldl countPlain (some d) := by
+  induction xs generalizing i d with
+  | nil =>
+    simp only [Text.width_nil,Nat.add_zero] at stop
+    have last : ¬i < j := by omega
+    rw [plainDepth.scan,dif_neg last]; rfl
+  | cons c cs ih =>
+    have here : Suffix s i (c :: (cs ++ ys)) := h
+    have live : i < j := by have := c.utf8Size_pos; simp only [Text.width_cons] at stop;omega
+    rw [plainDepth.scan,dif_pos live,here.getByte,List.foldl_cons]
+    by_cases small : Ascii c
+    · have low : ¬ Text.lead c ≥ 128 := by
+        change ¬ (Text.lead c).toNat ≥ 128
+        rw [small.lead,small.value]
+        exact Nat.not_le_of_gt small
+      have eq (m : Char) (hm : Ascii m) : (Text.lead c == ascii m) = (c == m) := by
+        apply Bool.eq_iff_iff.mpr
+        simpa only [beq_iff_eq] using lead_eq hm (c := c)
+      simp only [countPlain,small,not_true_eq_false,low,decide_false,Bool.false_or,
+        eq '"' (by decide),eq '`' (by decide),eq '#' (by decide),eq '/' (by decide),
+        eq '(' (by decide),eq ')' (by decide)]
+      have t : Suffix s (i+1) (cs ++ ys) := by simpa [small.size] using here.tail
+      have end_ : j = i+1 + width cs := by simpa [small.size,Nat.add_assoc] using stop
+      split
+      · exact (blocked _).symm
+      · split <;> (try split) <;> exact ih t end_
+    · have high : Text.lead c ≥ 128 := wide_lead small
+      simp [high,countPlain,small,blocked]
+
+theorem plain_window (h : Suffix s i (xs ++ ys)) :
+    plainDepth (window s i xs) d = xs.foldl countPlain (some d) := by
+  have valid : i + width xs ≤ s.utf8ByteSize := by rw [h.size,Text.width_append]; omega
+  simp only [plainDepth,window,Nat.min_eq_left valid]
+  exact bytes h rfl valid
+
 private theorem absent (no : ∀ m, bracket m → m ∉ xs) (ready : xs.foldl countPlain (some d) = some n) :
     depthAfter (String.mk xs) d = n := by
   have same : d = n := by
@@ -93,7 +138,7 @@ private theorem token (tag : Lexeme xs) (ready : xs.foldl countPlain (some d) = 
     cases p with
     | @one c _ =>
       by_cases par : bracket c
-      · rcases par with rfl|rfl <;> simpa [countPlain,depthAfter] using ready
+      · rcases par with rfl|rfl <;> simpa [countPlain,depthAfter,show Ascii '(' by decide,show Ascii ')' by decide] using ready
       · apply absent _ ready
         intro m h; simp only [List.mem_singleton]; rintro rfl; exact par h
     | two hit =>
