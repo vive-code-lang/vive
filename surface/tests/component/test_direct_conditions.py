@@ -3,25 +3,25 @@ import json
 from pathlib import Path
 import unittest
 
-from surface.tests.native import Diagnostic, export, load, request
+from surface.tools.native_frontend import Diagnostic, request
 
 HERE = Path(__file__).resolve().parents[1] / "control-flow/direct-conditions"
 SOURCE = HERE / "typed.vive"
-OPS = {"equal": "eq", "unequal": "eq", "less": "lt", "at_most": "le", "greater": "lt", "at_least": "le"}
+OPS = {"equal": "eq a b", "unequal": "eq a b", "less": "lt a b",
+       "at_most": "le a b", "greater": "lt b a", "at_least": "le b a"}
 
 
 class DirectConditions(unittest.TestCase):
     def test_comparison_edges_and_stored_value(self):
-        program = load(SOURCE)
-        for mode in ("inline", "shared"):
-            for entry, op in OPS.items():
-                with self.subTest(entry=entry, mode=mode):
-                    text, _ = export(program, entry, calls=mode)
-                    body = text.split(f"pub fn {entry}(", 1)[1].split("\nend", 1)[0]
-                    self.assertIn(op + " ", body)
-                    self.assertEqual(body.count(" -> "), 1)
-            text, _ = export(program, "stored", calls=mode)
-            self.assertRegex(text, r"(?m)^  select\.lt \w+ a b 1 0$")
+        words = SOURCE.read_text().replace("a b:N", "a b:word", 1)
+        *branches, stored = request("export-group", path=SOURCE, source=words,
+                                    entries=[*OPS, "stored"])["entries"]
+        for row, (entry, op) in zip(branches, OPS.items(), strict=True):
+            with self.subTest(entry=entry):
+                body = row["core"].split(f"pub fn {entry}(", 1)[1].split("\npub fn ", 1)[0]
+                edges = [line.strip().split(" -> ")[0] for line in body.splitlines() if " -> " in line]
+                self.assertEqual(edges, [op])
+        self.assertRegex(stored["core"], r"(?m)^  select\.lt \w+ a b 1 0$")
 
     def test_comparisons_loops_and_effects(self):
         for row in json.loads((HERE / "CASES.json").read_text())["normal"]:

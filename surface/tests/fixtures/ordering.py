@@ -1,9 +1,6 @@
 """Synthetic ordering provider for source and receipt tests."""
 from copy import deepcopy
 from importlib import import_module
-import json
-
-from surface.tests.native import Provider
 
 ordering = import_module('surface.tests.host-ordering.algorithm.evidence')
 
@@ -36,8 +33,3 @@ def provider_interface(host_schema, export=None):
     if export is not None:
         procedures.append(result_procedure('surface_export', export))
     return dict(nominals=nominals, procedures=procedures)
-
-
-def host_library():
-    plan = json.loads((ordering.ROOT / ordering.OLD_PLAN).read_text())
-    return Provider.for_source(ordering.ROOT / ordering.PROVIDER, provider_interface(plan['host_schema']))
