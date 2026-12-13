@@ -602,9 +602,11 @@ the [framed reader](../Vive/Compiler/Correspondence/Framed/CallInputs.lean)
 looks up the literal name in the template’s defining file. A name supplied
 as an argument keeps the caller’s bindings. The
 [worker reader](../Vive/Compiler/Correspondence/Sources/Readers.lean)
-can then distinguish same-named helpers in the caller and the provider. In a package, the
-reader retains the original lexical scopes and reports locations under
-the package’s file labels.
+can then distinguish same-named helpers in the caller and the provider.
+Binding frame layouts [preserves the lexical environment](../../proofs/lean/ViveProofs/Parser/Layout/Retained/Binding.lean)
+for reading expressions. The [contract reader](../Vive/Compiler/Correspondence/Frame/Contract.lean)
+uses the linked declaration scope to resolve ports and type arguments.
+Package diagnostics use the package’s file labels.
 
 For a [task scope](../../surface/spec/examples/tasks.vive),
 `sourceFramed` [reads](../Vive/Compiler/Correspondence/Framed/Tasks.lean)

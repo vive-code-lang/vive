@@ -56,12 +56,12 @@ def Catalog.frameLayouts (p : Checked) (tables : Tables.Pool) (modules : List So
       match d.words with
       | "bytefields" :: _ => fields := (← ByteFields.parse d.words) :: fields
       | "host" :: n :: _ => hosts := n :: hosts
-      | "type" :: _ => aliases := (← parseAlias d.header.location d.words) :: aliases
+      | "type" :: _ | "domain" :: _ => aliases := (← parseAlias d.header.location d.words) :: aliases
       | _ => pure ()
       if let some f := d.procedure then
         bindings := bindings.insert (file,f.name) f.frame
   let scope := Thunk.mk fun _ => TypeScope.prepare aliases (p.records.map fun r => (r.name,r.params.length)) hosts
-  let types := if hosts.isEmpty then none else some scope
+  let types := if hosts.isEmpty && p.records.isEmpty then none else some scope
   return {
     schemas,literals := tables.declarations,bindings,fields,types,privateVariants := variants
     providers := Thunk.mk fun _ => tables.names.providers modules}

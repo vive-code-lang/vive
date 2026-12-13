@@ -24,10 +24,9 @@ structure Layouts where
 def bindLayouts (schemas : Thunk (Result Layouts)) (file : String)
     (s : Frame.Source) : Result Frame.Source := do
   let layouts ← schemas.get
-  let calls := {s.environment.calls with aliasScope := layouts.types <|> s.environment.calls.aliasScope}
   let fields := if layouts.fields.isEmpty then [] else ByteFields.visible layouts.fields s.types.bindings.toList
   let s := {s with layouts := layouts.schemas,literals := layouts.literals,byteFields := fields,
-                   environment := {s.environment with calls}}
+                   declaredTypes := layouts.types <|> s.declaredTypes}
   unless s.signature.entry.any (· matches .group _) ||
       (s.signature.ok.fields ++ s.signature.err.fields).any (·.startsWith "%") do return s
   let decl ← s.expand file #[]

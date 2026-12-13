@@ -90,10 +90,10 @@ theorem candidate_read (ok : candidate (LogicalSource.prepare schemas environmen
         simp [headerTypes,found,read,Option.bind,Except.toOption]
       have at_ : AtHeader captured file (headerCodes environment captured h) resolve line h owner :=
         ⟨by simpa using ordinary,k.decl,k.enclosing,k.slice,k.resolve,
-          by rw [headerCodes,types]; exact k.codes, k.expansion,by rw [types]; exact k.types,
+          by rw [headerCodes,types]; exact congrArg (·.codes) k.environment, k.expansion,by rw [types]; exact k.types,
           k.imports.trans (preceding_imports readScope),
           by
-            rw [headerCodes,types,k.body,k.shapes,k.callable]
+            rw [headerCodes,types,k.body,k.environment]
             exact ⟨row,indexed,origin.1,span,(body_iff h).mp b⟩,
           by rw [k.body,arithmetic,prefix_],
           ⟨decl,sig,found,read,k.params,k.signature⟩⟩

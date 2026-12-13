@@ -26,6 +26,9 @@ structure Source where
   declaration : Vive.Source.Declaration := default
   expansion : Option Surface.Frame.Expansion := none
   environment : Vive.Source.FrameInterface := {}
+  /-- Final record identities are available when interpreting ports and
+      instructions. Elaboration keeps protected names until then. -/
+  declaredTypes : Option (Thunk (Result TypeScope)) := environment.calls.aliasScope
   defaults : Surface.Frame.PlaceTypes := {}
   layouts : List Vive.Source.Module := []
   literals : Std.HashMap String Vive.Source.Declaration := {}
@@ -46,7 +49,7 @@ def Source.specialize (s : Source) (args : List Ty) : Source :=
   {s with inst := args}
 
 def Source.typeArguments (s : Source) (ts : List String) : Result (List Ty) := do
-  let scope ← s.environment.calls.aliasScope.elim (pure {}) (·.get)
+  let scope ← s.declaredTypes.elim (pure {}) (·.get)
   let types ← ts.mapM (scope.resolve s.params)
   return types.map (·.subst (s.params.zip s.inst))
 
@@ -118,7 +121,7 @@ def Source.slot (s : Source) (name ty : String) (live : Bool) : Result Slot := d
         pure (some (.choices first more ()))
       | _ => throw "unsupported loan product"
     | _ => throw "unsupported loan declaration"
-  let scope ← s.environment.calls.aliasScope.elim (pure {}) (·.get)
+  let scope ← s.declaredTypes.elim (pure {}) (·.get)
   let t ← Core.TypeScope.resolve scope s.params parts.head!
   return {name,ty := t.subst (s.params.zip s.inst),live,origins}
 
