@@ -17,8 +17,12 @@ def main():
     run = subprocess.run
     with tempfile.TemporaryDirectory(prefix="vive-host-views-") as tmp:
         out = Path(tmp)
-        run([binary / "vive", "opt", "probe", source, "exchange", "--expect",
-             '{"status":"ok","result":[9,2]}', "--", "1", "9", "true"], check=True)
+        for name, inputs, expected in [
+            ("exchange", ["1", "9", "true"], '{"status":"ok","result":[9,2]}'),
+            ("exchange", ["1", "9", "false"], '{"status":"err","result":null,"error":[2,9]}'),
+            ("split_status", ["0"], '{"status":"err","result":null,"error":7}'),
+        ]:
+            run([binary / "vive", "opt", "probe", source, name, "--expect", expected, "--", *inputs], check=True)
         check_host_writes(binary / "vive", out)
         run(["lake", "env", "lean", "--run", FIXTURES / "HostViews.lean", source, out / "bare_field.inc"], cwd=CORE, check=True)
         run([binary / "nativeC", "export-many", "--rust-bindings", source, out,

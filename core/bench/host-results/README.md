@@ -78,8 +78,9 @@ reports physical `rows`.
 {"status":"ok","result":[7,8,9]}
 ```
 
-On refusal, `result` is null. A completed byte store still appears in
-`mutableBytes`. Here `copy_pair` copies the first byte and refuses
+On refusal, `result` is null. A nonempty refusal payload appears in
+`error`. A completed byte store still appears in `mutableBytes`.
+Here `copy_pair` copies the first byte and refuses
 when the second byte is absent.
 
 <!-- vive:run -->

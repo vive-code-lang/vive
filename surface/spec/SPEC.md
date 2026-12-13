@@ -213,7 +213,8 @@ For instance, `fn window pos size -> start stop` can end with
 For a public logical declaration, C success pointers and positional CLI
 results follow `->` order. A returned take passed by value is a result,
 even when the worker reused its input slot. A C or Rust struct return
-also publishes the `!` payload on ordinary refusal. Editable scalar inputs
+also publishes the `!` payload on ordinary refusal. The CLI reports it as
+`error` in `!` order, with `result` null. Editable scalar inputs
 keep their written values on either exit. [Host interfaces](../../core/spec/SPEC.md#vc-013)
 
 For an anonymous result, the last outermost line of an indented body

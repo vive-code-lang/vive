@@ -2764,8 +2764,8 @@ have an empty list, so inspect the status. `RunReport.word` returns
 `some w` for exactly one reported word and `none` for an empty list or
 multiple results. Before execution, `runWords` requires a declaration
 with word formals and exactly one initially vacant result that is live on
-success. The positional CLI accepts integer, Boolean and floating results
-in the same order as the C status interface. Refusal leaves `result` null.
+success. The positional CLI accepts integer, Boolean and floating payloads
+and follows the declared result order on either exit.
 [Reference host API](../Vive/Core/Reference/Host.lean) · [Positional CLI](../Vive/Compiler/HostCall/Command.lean)
 
 ##### Borrowed memory
@@ -4636,7 +4636,8 @@ on success. Boolean `false` publishes 0 and `true` publishes 1.
 An `f32` or `f64` publishes its complete IEEE encoding as an unsigned
 integer, including the sign of zero and any NaN payload.
 With zero or several results, `result` is an array in success result order.
-Ordinary refusal returns `{"status":"err","result":null}`.
+Ordinary refusal sets `status` to `err` and `result` to null. A nonempty
+refusal payload adds `error`, a single value or an ordered array.
 On either exit `edits` maps editable scalar names to their final values.
 `mutableBytes` lists editable byte arrays in argument order. Each field is
 absent without corresponding inputs.

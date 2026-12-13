@@ -82,7 +82,7 @@ def main():
     assert run("copy_pair", "hex:0123", "hex:0000") == {
         "status": "ok", "result": [], "mutableBytes": [[1, 35]]}
     inputs = ["hex:", "hex:ff", "2", "0", "24", "0"]
-    refused = {"status": "err", "result": None, "mutableBytes": [[2]]}
+    refused = {"status": "err", "result": None, "error": 0x100000001, "mutableBytes": [[2]]}
     assert run("frame_shape", *inputs) == refused
     for name, argv, expected in [
         ("frame_shape", inputs, refused),

@@ -129,6 +129,7 @@ end HostCall
 structure HostCall where
   arguments : List HostCall.Argument
   outputs : Array HostCall.Field
+  errors : Array HostCall.Field
   edits : Array HostCall.Field
 
 namespace HostCall
@@ -138,20 +139,21 @@ def prepareWith (p : Checked) (root : String) (inputs : List α)
   let d := (← p.entry root).decl
   let exits := d.hostResults (← d.hostEntryResults)
   let outputs ← fields exits.yes
+  let errors ← fields exits.no
   let edits ← fields (d.args.zipIdx.filter (·.1.hostEdit))
   let live := d.args.filter (·.live)
   unless live.length == inputs.length do throw (inputArityError d.sourceName (live.map (·.name)) inputs.length)
   let args ← (live.zip inputs).mapM fun (s,value) => read s value
-  return ⟨args,outputs,edits⟩
+  return ⟨args,outputs,errors,edits⟩
 
 def prepare (p : Checked) (root : String) (inputs : List String) : Result HostCall :=
   prepareWith p root inputs Argument.prepare
 
-/-- The output pointers are observable on both exits. On refusal the caller
-    expects to find the sentinel it wrote before the call. -/
+/-- In pointer mode a refused call must leave the caller's sentinels intact. -/
 structure Observation where
   ok : Bool
   words : Array Int
+  errors : Array Int
   regions : Array (Array Nat)
   edits : Array (String × Int)
 
@@ -160,21 +162,24 @@ def sentinel : Int := 2^64 - 1
 def Observation.status (o : Observation) : String :=
   if o.ok then "ok" else "err"
 
+/-- Present the selected payload and edits of a checked host call. -/
+def describe (ok : Bool) (values errors : Array Json) (edits : Array (String × Json))
+    (regions : Array (Array Nat)) : Json :=
+  let payload := fun (xs : Array Json) => if xs.size == 1 then xs[0]! else .arr xs
+  Json.mkObj ([("status",toJson (if ok then "ok" else "err")),("result",if ok then payload values else .null)] ++
+    (if ok || errors.isEmpty then [] else [("error",payload errors)]) ++
+    (if edits.isEmpty then [] else [("edits",Json.mkObj edits.toList)]) ++
+    (if regions.isEmpty then [] else [("mutableBytes",toJson regions)]))
+
 instance : ToJson Observation where
   toJson o := Id.run do
     if !o.ok && o.words.any (· != sentinel) then
       return Json.mkObj [("status",toJson "clobbered"),("outputs",toJson o.words)]
-    let result := if !o.ok then Json.null else
-      if o.words.size == 1 then toJson o.words[0]! else toJson o.words
-    return Json.mkObj ([("status",toJson o.status),("result",result)] ++
-      (if o.edits.isEmpty then [] else [("edits",Json.mkObj (o.edits.toList.map fun (n,v) => (n,toJson v)))]) ++
-      (if o.regions.isEmpty then [] else [("mutableBytes",toJson o.regions)]))
+    return describe o.ok (if o.ok then o.words.map toJson else #[]) (o.errors.map toJson)
+      (o.edits.map fun (n,v) => (n,toJson v)) o.regions
 
-def integers (abi : HostCall) (ok : Bool) (values : Array UInt64) : Array Int :=
-  values.mapIdx fun i raw =>
-    let rep := abi.outputs[i]!.rep
-    let value := rep.decode raw
-    if !ok && value == rep.decode 0xffffffffffffffff then sentinel else value
+def withheld (abi : HostCall) : Array Int :=
+  if abi.errors.isEmpty then Array.replicate abi.outputs.size sentinel else #[]
 
 def mutableRegions (arguments : List Argument) (regions : Array ByteArray) : Array (Array Nat) :=
   ((arguments.filterMap (·.byteRegion)).zip regions.toList).filterMap (fun (writable,data) =>
@@ -189,10 +194,10 @@ def observe (abi : HostCall) (stop : Reference.Machine.Stop) (regions : Array By
   match stop with
   | .fault reason => .error reason
   | .returned ok slots => do
-    let words ← if ok then abi.outputs.mapM (·.read slots)
-      else pure (Array.replicate abi.outputs.size sentinel)
+    let words ← if ok then abi.outputs.mapM (·.read slots) else pure abi.withheld
+    let errors ← if ok then pure #[] else abi.errors.mapM (·.read slots)
     let edits ← abi.edits.mapM fun f => do return (f.name, ← f.read slots)
-    return ⟨ok,words,mutableRegions abi.arguments regions,edits⟩
+    return ⟨ok,words,errors,mutableRegions abi.arguments regions,edits⟩
 
 def observeReference (abi : HostCall) (p : Checked) (root : String) (fuel := 100000)
     (policy : RunPolicy := {}) : Result Observation := do
