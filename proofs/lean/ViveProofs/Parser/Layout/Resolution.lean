@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Logical
 import ViveProofs.Codes.Rewrite
+import ViveProofs.CoreSyntax.Headers.Dimensions
 import ViveProofs.Parser.Layout.Lines
 
 /-! Resolution may replace a family label with a decimal token or
@@ -7,6 +9,7 @@ import ViveProofs.Parser.Layout.Lines
     retains its source site in every successful expansion. -/
 namespace ViveProofs.Parser.Layout
 open Vive.Surface
+open Frame.Logical.Layout (typeCounts)
 
 private theorem carry (h : Codes.RewriteFrom codes path subset pre ts res) (ok : res = .ok result) :
     ∃ suffix, result = pre ++ suffix := by
@@ -47,22 +50,36 @@ theorem first_site (h : Codes.Rewrite codes path [] (first :: tail) (.ok result)
 /-- A resolved row preserves the original tokens when its lookahead
     lacks a qualified spelling. -/
 def Resolved (codes : Frame.Codes) (path : String) (hit : Bool) (xs ys : Array Token) : Prop :=
-  if hit then Codes.Rewrite codes path [] xs.toList (.ok ys.toList) else xs = ys
+  if hit then Codes.Rewrite codes path [] (typeCounts codes xs).toList (.ok ys.toList) else xs = ys
 
-theorem resolved_iff : (if hit then codes.resolve path xs else Except.ok xs) = .ok ys ↔
+theorem resolved_iff : (if hit then codes.resolve path (typeCounts codes xs) else Except.ok xs) = .ok ys ↔
     Resolved codes path hit xs ys := by
   cases hit
   · simp [Resolved]
   · simp only [Resolved,↓reduceIte,← Codes.resolve_iff]
-    cases codes.resolve path xs <;> simp [Except.map]
+    cases codes.resolve path (typeCounts codes xs) <;> simp [Except.map]
+
+open CoreSyntax.Headers.Dimensions in
+private theorem count_head (pos : 0 < (xs : Array Token).size) :
+    (typeCounts codes xs)[0]? = some xs[0] := by
+  unfold typeCounts
+  split
+  · exact Array.getElem?_eq_getElem pos
+  · apply kept (Array.getElem?_eq_getElem pos)
+    intro n u mem
+    obtain ⟨_,_,eq,_⟩ := candidates xs n u mem
+    omega
 
 theorem Resolved.head (h : Resolved codes path hit xs ys) (pos : 0 < xs.size) :
     0 < ys.size ∧ ys[0]!.toSite = xs[0]!.toSite := by
   cases hit
   · cases h
     exact ⟨pos,rfl⟩
-  · change Codes.Rewrite codes path [] xs.toList (.ok ys.toList) at h
-    rw [show xs.toList = xs[0] :: xs.toList.drop 1 from List.drop_eq_getElem_cons pos] at h
+  · let ts := typeCounts codes xs
+    obtain ⟨live,same⟩ := Array.getElem?_eq_some_iff.mp (count_head (codes:=codes) pos)
+    change Codes.Rewrite codes path [] ts.toList (.ok ys.toList) at h
+    rw [show ts.toList = ts[0] :: ts.toList.drop 1 from List.drop_eq_getElem_cons live,
+      show ts[0] = xs[0] from same] at h
     obtain ⟨y,rest,e,site⟩ := first_site h
     have same : ys = (y :: rest).toArray := congrArg List.toArray e
     simp [same,site,getElem!_pos xs 0 pos]

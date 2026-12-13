@@ -2646,8 +2646,8 @@ to generate code for each alternative. Parenthesized selectors and tuple rows
 can span lines. For a code family without columns, the pair binds the assigned
 value, including any gaps.
 
-A fixed array count can combine integer literals, visible member values and
-family lengths with `+`, `-`, `*`, `/`, `%` and parentheses. The calculation
+A fixed array count can combine integer literals, visible member values,
+unsigned column cells and family lengths with `+`, `-`, `*`, `/`, `%` and parentheses. The calculation
 uses exact integers with ordinary precedence. Division truncates toward
 zero. Divisors must be nonzero and the final length must be positive.
 A single count accepts the same integer spellings as an expression.
@@ -2655,6 +2655,19 @@ For example, `u8[0x10]` and `u8[1_6]` each hold 16 octets.
 `u32[Color.len*Answer.len]` has six elements and
 `u32[Color::Blue]` has two. Parentheses let an array count span lines in an alias, field or case. In a type, `Color.len` always denotes the
 family size. `Color::count` requires a member named `count`.
+
+A count such as `Shape::Pair.cells` reads the column in the same
+scope as `Shape::Pair`. Here the input has two octets. A floating or
+byte string column cannot supply a count. The
+[count proof](../../proofs/lean/ViveProofs/Parser/Layout/Static/Members.lean)
+relates the selected cells and the complete expression to the computed integer.
+
+<!-- vive:check -->
+```vive
+codes Shape columns cells:u8
+  Pair 2
+pub fn last(v:u8[Shape::Pair.cells]):word => word(v[1])
+```
 
 Write `Name=value` or `Name = value` on one line to specify a wire value. Use an [integer literal](#s-lex-001) or a nonnegative integer-valued property of a built-in scalar. For example, [`Last=word.max`](../../python/examples/cpython/lib.vive) assigns the largest word. An explicit value can be smaller than the preceding one. Each bare name takes the next value. All values in a family must be distinct and fit in 64 bits, including the successor of an explicit value. `tag in Family::*` tests membership in the full set. `tag in Family::[First, Last]` means `tag in [Family::First, Family::Last]`. Every listed name must belong to the visible family. Names may repeat. `tag in Family::[]` requires a visible family and always returns false after evaluating the subject. A consecutive set uses one closed interval. The last member can be the largest value of the subject type, including `i8.max` and `word.max`. A sparse set lists its values in declaration order.
 

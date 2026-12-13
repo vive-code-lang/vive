@@ -75,6 +75,17 @@ def readRow (attrs : CodeGroup.Attributes) (table : String) (index : Nat) : Exce
   let some row := d.body[index+1]? | throw s!"missing row in '{table}'"
   attrs.prepare {d with body := #[d.body[0]!,row]}
 
+/-- Read an unsigned cell as digits for a static expression or array count. -/
+def unsignedCell (codes : Codes) (group : CodeGroup) (table : String) (index : Nat) : Except String String := do
+  let some attrs := group.attributes | throw s!"missing column '{table}'"
+  let d ← readRow attrs table index
+  let row := d.body[1]!
+  let fields ← group.columns.get.val
+  let some (⟨field,token,.unsigned width⟩,j) := fields.find? (·.1.name == table)
+    | throw s!"expected an unsigned code column, got '{table}'"
+  let some raw := row.words[j+1]? | throw s!"missing cell in '{table}'"
+  cell (attrs.scope codes) row ⟨field,token,.unsigned width⟩ raw
+
 /-- Read the same hex bytes from the checked source cell and the archived header. -/
 def byteValue (attrs : CodeGroup.Attributes) (col : Column) (j : Nat) (row : Line) :
     Except String String := do

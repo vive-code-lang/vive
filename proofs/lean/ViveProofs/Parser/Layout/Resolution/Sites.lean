@@ -52,6 +52,11 @@ private theorem rewritten (h : Codes.RewriteFrom codes path subset before ts out
 theorem Resolved.sites (h : Resolved codes path hit ts line) (src : Sites p ts.toList) : Sites p line.toList := by
   cases hit
   · cases h; exact src
-  · exact rewritten h Sites.nil src rfl
+  · have typed : Sites p (Frame.Logical.Layout.typeCounts codes ts).toList := by
+      unfold Frame.Logical.Layout.typeCounts
+      split
+      · exact src
+      · exact CoreSyntax.Headers.Dimensions.sites src _ _
+    exact rewritten h Sites.nil typed rfl
 
 end ViveProofs.Parser.Layout

@@ -498,6 +498,36 @@ pub fn size() -> row member total octets:word
     assert invoke(app, "run", "--entry", "size", cache="cold")["result"] == [3, 7, 4, 4]
 
 
+def column_dimensions(work):
+    source = """codes Shape columns cells:u8
+  Pair 2
+pub signature Args(v:u8[Shape::Pair.cells])
+pub family Reader name
+  pub fn {name}(v:u8[Shape::Pair.cells]):word => word(v[1])
+"""
+    lib = package(work, "layout", source)
+    app = package(work, "client", """import layout (Args, Reader)
+codes Shape columns cells:u8
+  Pair 3
+  fn 0
+instantiate Reader pick
+fn through(..Args):word => pick(v)?
+pub fn count():word
+  Shape:u8[1] := [5]
+  data:u8[Shape::Pair.cells] := [4,5,6]
+  return through([7,42])? + sizeof<u8[Shape::Pair.cells]>() + Shape::fn + word(data[Shape.len])
+""", lib.name)
+    # The provider supplies two cells, the client supplies three and
+    # the final index reads the local array's length, one.
+    assert invoke(app, "run", "--entry", "count")["result"] == 51
+    definition = lib / "lib.vive"
+    definition.write_text(source.replace("Pair 2", "Pair 3"))
+    invoke(app, error="requires 3 positional elements")
+    definition.write_text(source)
+    pack_dependency(lib, app)
+    assert invoke(app, "run", "--entry", "count", cache="cold")["result"] == 51
+
+
 def first_publication(work):
     provider = package(work, "catalog", "signature Options(n:word=8)\n")
     api = package(work, "shelf", "", provider.name)
@@ -552,4 +582,5 @@ fn trim(i:word):word => spare(i)?
 
 if __name__ == "__main__":
     run(public_templates, fragment_lookups, archive_fragments, handler_scope, private_constructor_lookup, public_signatures,
-        grouped_imports, whole_signatures, family_signatures, generated_dimensions, first_publication, table_dependencies)
+        grouped_imports, whole_signatures, family_signatures, generated_dimensions, column_dimensions,
+        first_publication, table_dependencies)

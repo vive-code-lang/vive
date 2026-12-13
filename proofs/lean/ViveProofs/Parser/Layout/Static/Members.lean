@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Static.Value
+import ViveProofs.Parser.Layout.StaticWord
 import ViveProofs.CodeColumns.Scope.Selection
 import ViveProofs.Wire.Decimal
 
@@ -7,7 +8,8 @@ namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
 open Frame (CodeGroup)
 open Frame.Logical.CodeScope (Spelling spell atPath)
-open Frame.StaticWord (column named)
+open Frame.CodeColumns (unsignedCell)
+open Frame.StaticWord (named)
 open Vive.Core.Result (bind_ok)
 
 private def prepared (attrs : CodeGroup.Attributes) (row : Vive.Source.Line) :=
@@ -26,10 +28,10 @@ def Column (codes : Frame.Codes) (group : CodeGroup) (table : String) (index n :
     fields.zipIdx.find? (·.1.name == table) = some (⟨field,token,.unsigned width⟩,j) ∧
     d.body[1]!.words[j+1]? = some raw ∧ CodeColumns.Value (attrs.scope codes) raw n ∧ n < 2^width.bits
 
-theorem column_iff : column codes g table i = .ok text ↔ ∃ n, Column codes g table i n ∧ text = toString n := by
+theorem column_iff : unsignedCell codes g table i = .ok text ↔ ∃ n, Column codes g table i n ∧ text = toString n := by
   constructor
   · intro h
-    unfold column Frame.CodeColumns.readRow at h
+    unfold unsignedCell Frame.CodeColumns.readRow at h
     split at h <;> try contradiction
     rename_i attrs found
     dsimp only at h
@@ -50,7 +52,7 @@ theorem column_iff : column codes g table i = .ok text ↔ ∃ n, Column codes g
     have cache : g.columns.get.val = .ok fields.zipIdx := by
       rw [CodeColumns.Scope.column_index g found hit prep,cols]
       rfl
-    unfold column Frame.CodeColumns.readRow
+    unfold unsignedCell Frame.CodeColumns.readRow
     simp only [found,hit]
     refine (bind_result ..).mpr ⟨d,prep,(bind_result ..).mpr ⟨fields.zipIdx,cache,?_⟩⟩
     simp only [field,read]
@@ -91,12 +93,41 @@ theorem prepared_eq : Frame.StaticWord.prepare path ts site = pure (punctuated t
   · simp [has]
 
 def Words (codes : Frame.Codes) (path : String) (ts out : Array Token) :=
-  Codes.RewriteCells (some (column codes)) codes path none [] ts.toList (.ok out.toList)
+  Codes.RewriteCells (some (unsignedCell codes)) codes path none [] ts.toList (.ok out.toList)
 
-theorem words_iff : codes.resolveWith path ts (some (column codes)) = .ok out ↔ Words codes path ts out := by
+theorem words_iff : codes.resolveWith path ts (some (unsignedCell codes)) = .ok out ↔ Words codes path ts out := by
   unfold Words
   rw [← Codes.resolveWith_iff]
-  cases codes.resolveWith path ts (some (column codes)) <;> simp [Except.map]
+  cases codes.resolveWith path ts (some (unsignedCell codes)) <;> simp [Except.map]
+
+private theorem ok_option (r : Except String α) : r.toOption = some a ↔ r = .ok a := by
+  cases r <;> simp [Except.toOption]
+
+/-- A computed count reads complete code references, parses the whole
+    resulting expression and finishes with exact integer arithmetic. -/
+theorem computed_size_iff : Frame.Dimension.evaluate codes ts = some (out,size) ↔
+    Words codes "" ts out ∧ ∃ e c n,
+      Phrase 1 {path := "",tokens := out.push {ts.back! with text := "<eof>"}} e c ∧
+      (token c).text = "<eof>" ∧ CodeScope.Constant (Frame.Dimension.length? codes) e n ∧ size = toString n := by
+  constructor
+  · intro hit
+    obtain ⟨ws,words,m⟩ := Option.bind_eq_some.mp hit
+    obtain ⟨⟨e,t⟩,read,q⟩ := Option.bind_eq_some.mp m
+    obtain ⟨n,eval,answer⟩ := Option.bind_eq_some.mp q
+    cases Option.some.inj answer
+    rw [ok_option,finish_iff] at read
+    change Reads (expression 1 >>= fun x => expect "<eof>" >>= fun _ => pure x) _ _ _ at read
+    simp [and_assoc,exists_and_left] at read
+    obtain ⟨_,c,parsed,close,rfl,rfl⟩ := read
+    exact ⟨words_iff.mp ((ok_option _).mp words),_,_,_,phrase_iff.mp parsed,close,CodeScope.computed_iff.mp eval,rfl⟩
+  · rintro ⟨words,e,c,n,parsed,close,eval,rfl⟩
+    refine Option.bind_eq_some.mpr ⟨out,(ok_option _).mpr (words_iff.mpr words),?_⟩
+    refine Option.bind_eq_some.mpr ⟨(e,advance c),?_,?_⟩
+    · rw [ok_option,finish_iff]
+      change Reads (expression 1 >>= fun x => expect "<eof>" >>= fun _ => pure x) _ _ _
+      simp [and_assoc,exists_and_left]
+      exact ⟨_,c,phrase_iff.mpr parsed,close,rfl,rfl⟩
+    · exact Option.bind_eq_some.mpr ⟨n,CodeScope.computed_iff.mpr eval,rfl⟩
 
 def NamedValue (books : Frame.StaticWord.Scope) (path : String) (ts : Array Token) (site : Site) (v : Frame.StaticWord.Constant) :=
   let ts := punctuated (Frame.selectOperands ts) site

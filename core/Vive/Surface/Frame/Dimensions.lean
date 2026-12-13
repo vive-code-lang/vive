@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Syntax
-import Vive.Surface.Frame.Codes
+import Vive.Surface.Frame.CodeColumns.Cells
 import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Frame.TypeNames
 import Vive.Surface.IntegerConstant
@@ -67,8 +67,8 @@ def fold (length? : Token → Option Nat) : Expr → Option Int
 def length? (codes : Codes) (t : Token) :=
   (codes.groupAt? t).map (·.members.size)
 
-private def evaluate (codes : Codes) (ts : Array Token) : Option (Array Token × String) := do
-  let expanded ← (codes.resolve "" ts).toOption
+def evaluate (codes : Codes) (ts : Array Token) : Option (Array Token × String) := do
+  let expanded ← (codes.resolveWith "" ts (some (CodeColumns.unsignedCell codes))).toOption
   let run : Parse Expr := do let e ← expression; expect "<eof>"; return e
   let (e,_) ← (Pass.finish run {path := "",tokens := expanded.push {ts.back! with text := "<eof>"}}).toOption
   let n ← fold (length? codes) e
@@ -97,11 +97,11 @@ def bound? (env : TypeNames) (ts : Array Token) :=
 
 /-- Leave the closing bracket and the first count token's position intact. -/
 @[specialize] def substitute [Monad m] (ts : Array Token) (suffixEnd : Nat)
-    (read : Array Token → m (Option String)) : m (Array Token) := do
+    (read : Nat → Array Token → m (Option String)) : m (Array Token) := do
   let mut out := #[]
   let mut start := 0
   for (i,stop) in uses ts suffixEnd do
-    let some value ← read (ts.extract i stop) | continue
+    let some value ← read i (ts.extract i stop) | continue
     out := (out ++ ts.extract start i).push {ts[i]! with text := value}
     start := stop
   return if start == 0 then ts else out ++ ts.extract start ts.size
@@ -109,7 +109,7 @@ def bound? (env : TypeNames) (ts : Array Token) :=
 private def withCounts (name? : Site → String → Option String) (read : Array Token → Except Token (Option String)) : TypeLookup :=
   {name?, counts := fun ts => do
     unless ts.any (fun t => t.text == "[" || t.text == "array") do return ts
-    return (← substitute ts.toArray ts.length fun count => read (count.map Token.operandName)).toList}
+    return (← substitute ts.toArray ts.length fun _ count => read (count.map Token.operandName)).toList}
 
 def lookup (env : TypeNames) (name? : Site → String → Option String) : TypeLookup :=
   if env.isEmpty then {name?} else withCounts name? fun count =>

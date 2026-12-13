@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Headers.Dimensions
+import ViveProofs.Parser.Layout.Sites
 
 /-! Each dimension replacement begins at a symbolic array count after
     a comma or an opening bracket. Earlier tokens survive verbatim.
@@ -70,16 +71,52 @@ private theorem finish (hit : (ts : Array Token)[i]? = some t) (keep : Kept i t 
   · contradiction
   rwa [Array.getElem?_append_left (Array.getElem?_eq_some_iff.mp keep).1]
 
-theorem preserved {i : Nat} (hit : (ts : Array Token)[i]? = some t)
-    (before : ∀ n u, u ∈ uses ts n → i < u.1) : (dimensionTokens env ts)[i]? = some t := by
-  simp only [dimensionTokens,substitute,←Array.forIn_toList]
+theorem kept {i : Nat} (hit : (ts : Array Token)[i]? = some t)
+    (before : ∀ n u, u ∈ uses ts n → i < u.1) (n : Nat) (read : Nat → Array Token → Option String) :
+    (Id.run (substitute ts n read))[i]? = some t := by
+  simp only [substitute,←Array.forIn_toList]
   apply finish hit
   apply loop (Kept i t) (.inl rfl)
   rintro ⟨j,n⟩ mem s keep
   dsimp only
-  cases bound? env (ts.extract j n)
+  cases read j (ts.extract j n)
   · exact keep
   · exact pushed keep hit (before _ _ (Array.mem_toList_iff.mp mem)) _ _
+
+theorem preserved {i : Nat} (hit : (ts : Array Token)[i]? = some t)
+    (before : ∀ n u, u ∈ uses ts n → i < u.1) : (dimensionTokens env ts)[i]? = some t :=
+  kept hit before _ _
+
+private theorem inside (h : Candidate ts u) : u.1 < ts.size := by
+  obtain ⟨j,_,eq,stop⟩ := h
+  rw [eq]
+  by_cases live : j+1 < ts.size
+  · exact live
+  · have empty : ts.size - (j+1) = 0 := by omega
+    simp [stop?,Std.Range.forIn_eq_forIn_range',empty] at stop
+    cases stop
+
+open Parser.Layout (Sites)
+
+private theorem finish_sites {ts : Array Token} {s : Rewrite} (src : Sites p ts.toList) (h : Sites p s.1.toList) :
+    Sites p (if s.2 == 0 then ts else s.1 ++ ts.extract s.2 ts.size).toList := by
+  split
+  · exact src
+  · simp only [Array.toList_append,Sites.append]
+    exact ⟨h,src.extract _ _⟩
+
+theorem sites {ts : Array Token} (src : Sites p ts.toList) (n : Nat) (read : Nat → Array Token → Option String) :
+    Sites p (Id.run (substitute ts n read)).toList := by
+  simp only [substitute,←Array.forIn_toList]
+  apply finish_sites src
+  apply loop (fun s : Rewrite => Sites p s.1.toList) (by simp)
+  rintro ⟨j,stop⟩ mem s keep
+  dsimp only
+  cases read j (ts.extract j stop)
+  · exact keep
+  · have at_ := src.item (inside (candidates ts n (j,stop) (Array.mem_toList_iff.mp mem)))
+    simp only [state,Array.push_toList,Array.toList_append,Sites.append,Sites.cons,Sites.nil,and_true]
+    exact ⟨⟨keep,src.extract _ _⟩,at_⟩
 
 theorem before_start {i : Nat} (hit : (ts : Array Token)[i]? = some t) (none_ : ∀ j < i, ts[j]!.text ∉ [",","["]) :
     (dimensionTokens env ts)[i]? = some t := by

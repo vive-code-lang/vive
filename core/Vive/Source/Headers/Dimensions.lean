@@ -78,6 +78,6 @@ where
 /-- An index in an inline expression uses its lexical values. -/
 def dimensionTokens (env : Frame.TypeNames) (ts : Array Token) : Array Token :=
   let headerEnd := (Frame.Logical.bodyMarker? ts).getD ts.size
-  Id.run (Frame.Dimension.substitute ts headerEnd (Frame.Dimension.bound? env))
+  Id.run (Frame.Dimension.substitute ts headerEnd fun _ => Frame.Dimension.bound? env)
 
 end Vive.Source.Headers

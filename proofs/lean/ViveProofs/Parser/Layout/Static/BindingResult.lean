@@ -9,7 +9,8 @@ import ViveProofs.Parser.Total.Result
     therefore supplies a terminated input to the ordinary value reader. -/
 namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
-open Frame.StaticWord (column value binder lineEnd)
+open Frame.CodeColumns (unsignedCell)
+open Frame.StaticWord (value binder lineEnd)
 open Total (Result After)
 open scoped Total
 
@@ -122,7 +123,7 @@ private def CheckedTokens (path : String) : Except String (List Token) → Prop
   | .ok ts => Clean ts
 
 private theorem fragment (scope codes path pre t f m read) :
-    CheckedTokens path (Codes.fragment scope path pre t f m read (some (column codes))) := by
+    CheckedTokens path (Codes.fragment scope path pre t f m read (some (unsignedCell codes))) := by
   unfold Codes.fragment
   split
   · exact Result.syntaxError (α:=List Token) _ _
@@ -150,7 +151,7 @@ private theorem fragment (scope codes path pre t f m read) :
         obtain ⟨_,_,rfl⟩ := column_iff.mp val
         simp [CheckedTokens,Clean,digits]
 
-private theorem checkedTokens (h : Codes.RewriteCells (some (column codes)) codes path sub pre src r) :
+private theorem checkedTokens (h : Codes.RewriteCells (some (unsignedCell codes)) codes path sub pre src r) :
     Clean pre → Clean src → CheckedTokens path r := by
   induction h with
   | done => exact fun clean _ => clean
@@ -191,9 +192,9 @@ private theorem namedResult (books path site) (h : Plain ts) :
   split
   · apply (located _).bind
     intro codes _
-    have trace := (Codes.resolveWith_iff (path:=path) codes (punctuated (Frame.selectOperands ts) site) (some (column codes))).mp rfl
+    have trace := (Codes.resolveWith_iff (path:=path) codes (punctuated (Frame.selectOperands ts) site) (some (unsignedCell codes))).mp rfl
     have sound := checkedTokens trace (by simp [Clean]) ok.clean
-    cases hit : codes.resolveWith path (punctuated (Frame.selectOperands ts) site) (some (column codes)) with
+    cases hit : codes.resolveWith path (punctuated (Frame.selectOperands ts) site) (some (unsignedCell codes)) with
     | error _ => rw [hit] at sound; exact sound
     | ok words => rw [hit] at sound; exact valueResult (Clean.plain sound) site
   · exact (valueResult ok _).bind (by intros; trivial)
