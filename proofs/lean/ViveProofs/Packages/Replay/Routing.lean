@@ -36,6 +36,9 @@ private theorem reify {p q : Checked} {ins : Instr}
   cases ins <;> try rfl
   rename_i op y n
   cases op <;> try rfl
+  case openInteger =>
+    simp only [reifyInstruction]
+    split <;> first | rfl | contradiction
   case call name ts args ws =>
     simp only [reifyInstruction,same name ts args ws y n rfl]
 
