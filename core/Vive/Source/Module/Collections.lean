@@ -12,13 +12,13 @@ def codeHeaders (file : String) (rows : Array Headers.HeaderRow) (types : Surfac
     (expansion : Option Surface.Frame.Expansion := none) : Surface.Frame.Codes :=
   let qualify := fun n => types.getD n n
   rows.foldl (init := ({} : Surface.Frame.Codes)) fun state r => Id.run do
-    let words := lineTokens r.slice
     if staticTable r.slice && !generatedTable r.slice then
       let text := r.slice.str.extract r.slice.startPos ⟨(Rows.endIndented r.slice.str r.after).byte⟩
       let .ok d := Surface.Frame.LiteralTable.read file text r.number | return state
       let name := qualify d.header.words[2]!
       let d := {d with header := {d.header with content := .text ["static","table",name]}}
       return state.includeTable (expansion.elim d (locateDeclaration · d))
+    let words := catalogWords r.slice
     let head := (nominalHeader words).2
     let (_,_,kind :: raw :: _) := recordModifiers head | return state
     let name := qualify (raw.splitOn "<").head!
@@ -27,7 +27,7 @@ def codeHeaders (file : String) (rows : Array Headers.HeaderRow) (types : Surfac
       let .ok d := Headers.indentedProduct file text r.number none (indexOnly := true) | return state
       return state.includeVariant d.header qualify
     unless kind == "codes" do return state
-    let (_,raw) := Headers.codeDeclaration r.slice.str r.toRow.after ⟨r.number,catalogWords r.slice,file,1⟩
+    let (_,raw) := Headers.codeDeclaration r.slice.str r.toRow.after ⟨r.number,words,file,1⟩
     let header : Line := ⟨r.number,["codes",name],file,1⟩
     let body := Surface.Frame.CodeColumns.annotate raw.body
     let d := {raw with header,body := Surface.Frame.CodeColumns.expandMembers body}

@@ -132,8 +132,7 @@ private def Section.start (row : Substring) : Section × Bool :=
   if !topLevel row then (Section.group row 0,false)
   else if procedureRow false row then (.procedure,true)
   else if Headers.numericTableHead row || staticCodes row then (.catalog false,true)
-  else if codesHead row then
-    (if (Source.catalog (catalogWords row)).isInline then .declarations else .catalog true,true)
+  else if codesHead row then (.catalog true,true)
   else (Section.group row 0,true)
 
 /-- Classify one visible row and advance to the section containing the next.

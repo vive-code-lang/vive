@@ -70,6 +70,7 @@ def Inventory.add (found : Inventory) (site : Line) (public_ : Bool) : Inventory
 
 def inventory (src : String) :=
   Rows.foldHeaders src (fun (out : Inventory) row =>
+    if Bodies.functionHead row.slice then out else
     let words := lineTokens row.slice
     out.add ⟨row.number,words,none,1⟩ (words.head? == some "pub")) {}
 

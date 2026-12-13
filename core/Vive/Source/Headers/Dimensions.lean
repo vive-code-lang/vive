@@ -39,17 +39,32 @@ def declarations (src : String) : CodeRows := Id.run do
       else info := {info with groups := info.groups.push r}
   return info
 
+/-- The count reader stops at a second comma or an inner dimension.
+    Only lex a row when one count can contain a symbolic expression. -/
+private def symbolic (row : Substring) : Bool := Id.run do
+  let mut i := (row.dropWhile fun c => c != '<' && c != '[').startPos
+  let mut close : Option Char := none
+  let mut expression := false
+  while i < row.stopPos do
+    let c := row.str.get i
+    i := row.str.next i
+    match c with
+    | '[' | ',' =>
+      close := some (if c == '[' then ']' else '>')
+      expression := false
+    | ':' | '.' | '+' | '-' | '*' | '/' | '%' | '(' => expression := true
+    | ']' | '>' =>
+      if expression && close == some c then return true
+      close := none
+    | _ => pure ()
+  return false
+
 /-- Symbolic counts can occur in any body or header in the final expansion. -/
 def dimensions (src : String) (catalog : Thunk Frame.Codes) (caller : Symbols) : Frame.TypeNames :=
   Rows.foldl src collect {} {}
 where
   collect (counts : Frame.TypeNames) (r : Row) : Frame.TypeNames := Id.run do
-    let text := r.slice.dropWhile fun c => c != '<' && c != '['
-    if text.isEmpty then return counts
-    -- Skip rows without the delimiters in order before asking the lexer.
-    let slot := (text.dropWhile (· != '<')).dropWhile (· != ',')
-    let mark := fun (s : Substring) => s.dropWhile (fun c => !(c matches ':' | '.' | '+' | '-' | '*' | '/' | '%' | '('))
-    unless (mark slot).contains '>' || (mark (text.dropWhile (· != '['))).contains ']' do return counts
+    unless symbolic r.slice do return counts
     let .ok ts := lex "" r.slice.toString r.number | return counts
     let uses := Frame.Dimension.uses ts
     return uses.foldl (fun env (i,stop) => Frame.Dimension.bind catalog.get env (ts.extract i stop) caller) counts
