@@ -24,7 +24,7 @@ def LogicalStep (text : String) (ctx : Context) (r : Row) (s t : State) (skip : 
   if h.instructions then
     ctx.requirePlain r.number (r.number+h.trailing) = .ok () ∧ {s with blocks.current := some h.declaration} = t ∧ skip = r.headerSkip h.trailing
   else if h.declaration.words.head? = some "extern" then
-    ∃ d, ctx.headerWorker r h.declaration h.callbackTokens = .ok d ∧
+    ∃ d, ctx.headerWorker r h.declaration h.callbackTokens h.qualifier = .ok d ∧
       ∃ ds, Vive.Surface.Frame.Interface.elaborate ctx.calls d = .ok ds ∧ s.append ds = t ∧ skip = r.headerSkip h.trailing
   else Logical.Lowered ctx s text r t skip
 

@@ -38,6 +38,9 @@ pub family Install callback K
     drop item
     n := K(x)?
     return home(&x)? *% 100 +% given(&n)?
+pub family Scoped
+  fn target(x:&word):word => 14
+  extern c noescape fn stored(x:&word) -> value:word = visit via target
 """)
     app = package(work, "client", """import firm (Install)
 extern c noescape fn observe(x:word) = note
@@ -48,11 +51,15 @@ fn target<T>(x:&T):word => 99
 fn adjust(edit x:word)
   x = x +% 9
 instantiate Install target Kind
+namespace lane
+  instantiate firm.Scoped
+  extern c noescape fn current(x:&word) -> value:word = visit via target
+  pub fn pair(x:word):word => current(&x)? *% 100 +% stored(&x)?
 """, firm.name)
     with (firm / "vive.toml").open("a") as manifest:
         manifest.write('[native]\ntrust=["firm@1/lib.vive"]\n')
     with (app / "vive.toml").open("a") as manifest:
-        manifest.write('[exports]\nexecute="vive_execute"\nbump="vive_bump"\n'
+        manifest.write('[exports]\nexecute="vive_execute"\nbump="vive_bump"\nlane_pair="vive_pair"\n'
                        '[native]\ntrust=["client@1/lib.vive","firm@1/lib.vive"]\n')
     pack_dependency(firm, app)
     run_host(app, """
@@ -63,6 +70,7 @@ int main(void) {
     uint64_t result;
     uint8_t in = 42, out;
     if (!vive_execute(42, &result) || result != 799 || cleaned != 43) return 1;
+    if (!vive_pair(42, &result) || result != 1414) return 2;
     return !vive_bump(&in, 1, &out, 1, &result) || out != 43 || result != 1;
 }
 """)

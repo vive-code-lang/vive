@@ -69,15 +69,18 @@ def Context.instructions (ctx : Context) (row : Rows.Row) (s : State) (d : Decla
     Surface.failAt ctx.path (.atPosition row.number (indent+1)) "S_SYNTAX" "expected an indented assembly instruction"
   return ({s with blocks.current := some {d with body}},row.after.extent stop)
 
-private def lexicalWorker (calls : Surface.Frame.Callables) (line : Line) (t : Surface.Token) : Except String String := do
+private def lexicalWorker (calls : Surface.Frame.Callables) (line : Line) (t : Surface.Token)
+    (qualifier := "") : Except String String := do
   let n := Targets.name t.text
-  match calls.definitionTarget? "" {t with text := n} with
-  | .ok key => return key.getD n ++ t.text.drop n.length
+  match calls.definitionTarget? qualifier {t with text := n} with
+  | .ok key =>
+    let worker := key.getD (if qualifier.isEmpty then n else (calls.resolveTarget qualifier n).1)
+    return worker ++ t.text.drop n.length
   | .error why => line.problem why
 
 def Context.headerWorker (ctx : Context) (row : Rows.Row) (d : Declaration)
-    (tokens : Array Surface.Token := #[]) : Except String Declaration := do
-  if ctx.sites.isEmpty then return d
+    (tokens : Array Surface.Token := #[]) (qualifier := "") : Except String Declaration := do
+  if ctx.sites.isEmpty && qualifier.isEmpty then return d
   d.mapCallback fun name => do
     let calls := Surface.Frame.Logical.bodyCalls ctx.calls ctx.sites
     let first ← match tokens[0]? with
@@ -98,14 +101,14 @@ def Context.headerWorker (ctx : Context) (row : Rows.Row) (d : Declaration)
         match Surface.Frame.boundWord {path := ctx.path,tokens,typeName? := some route} tokens.size name true with
         | .ok n => pure n
         | .error t => Surface.failAt ctx.path t.toSite "S_SYNTAX" s!"'{t.text}' is not in the template's defining scope"
-    lexicalWorker calls d.header {first with text := name}
+    lexicalWorker calls d.header {first with text := name} qualifier
 
 def Context.logical (ctx : Context) (row : Rows.Row) (state : State) (header : Surface.Frame.Logical.Header) : Step := do
   if header.instructions then
     ctx.requirePlain row.number (row.number+header.trailing)
     return ({state with blocks.current := some header.declaration},row.headerSkip header.trailing)
   if header.declaration.words.head? == some "extern" then
-    let d ← ctx.headerWorker row header.declaration header.callbackTokens
+    let d ← ctx.headerWorker row header.declaration header.callbackTokens header.qualifier
     let ds ← Surface.Frame.Interface.elaborate ctx.calls d
     return (state.append ds,row.headerSkip header.trailing)
   let last := row.through header.trailing
