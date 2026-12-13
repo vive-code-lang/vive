@@ -9,7 +9,7 @@ namespace Vive.Core.Reference.Library.UTF8.Raw
 
 open Adapter
 private def prefix_ (b : Bool) : Frame :=
-  #[source,reg .pos,reg .len,reg .room,if b then reg .bits else .vacant]
+  #[source,reg .pos,reg .room,if b then reg .bits else .vacant]
 private def checkIn : Frame := #[reg .bits,reg .room,.vacant,.vacant]
 private def checkOut (b : Bool) : Frame := #[reg .bits,reg .room,reg .used,status b]
 private def packet (x : Cursor) : Window.Packet := ⟨x.packet,x.room.toUInt64,x.r.mem,x.r.policy⟩
