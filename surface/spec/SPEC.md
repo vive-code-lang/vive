@@ -246,8 +246,15 @@ records it for that tuple. This distinguishes spawning `pick<A>`
 from spawning `pick<B>` when a caller uses both. The `workerSafe`
 and `isolated` duties follow ordinary calls. A restriction such as
 `permitted` can name positions in the restricted call's own frame.
-If a helper makes the selection, the application records the resulting
-`workerSafe` duty. The helper and its callee can order inputs differently.
+For inputs that the effect analysis traces through ordinary helpers,
+the application gives the grant in the method's own frame. If a
+helper passes `pair.right` and then `pair.left`, a grant on
+`pair.left` applies to slot 1. If a helper packs inputs into a
+private record, indexed fields such as `sync@0.#0` identify the
+first input's first field without exposing its name. Each exclusive
+slice occupies one public slot. Overlapping paths or an unresolved
+origin can leave just `workerSafe` on the
+application. The enclosing call keeps its concrete check.
 
 A function or choice can list `faultFree`, `workerSafe` or `isolated`
 in `bodyExcludes` if its own instructions or ordinary callees rule
@@ -255,8 +262,14 @@ out that guarantee. The scan stops at the next method selection.
 For a generic with overrides, the function row describes the default
 body. Check the selected choice and any further calls for the actual
 type tuple. An absent exclusion does not certify a concrete call.
-The fingerprint includes these exclusions, selections and obligations.
-It does not cover implementation behavior.
+A worker-safe body that can interact with resources may also report
+`bodyEffects`. Each row gives a `label` and a `resource`. An
+`input` resource names its zero-based public `slot` and a list of
+field indices. An `unknown` resource has no established input path.
+The analysis follows ordinary calls and stops at the next method.
+Missing rows cannot certify a grant or an order of waits.
+The fingerprint includes these effects, exclusions, selections and
+obligations. It does not cover implementation behavior.
 
 The `domains` object describes named integer domains in the public frames
 and reachable field types. Each interval has inclusive `bounds`. Each

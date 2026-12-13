@@ -10,16 +10,9 @@ private def allowed (bound : String × Nat × List Nat) (e : Event) : Bool :=
   | _ => false
 
 private def describe (records : List Record) (args : List Slot) : Identity → String
-  | .input i path => Id.run do
-    let mut fields := [args[i]!.name]
-    let mut ty := args[i]!.ty
-    for index in path do
-      let .named n ts := ty.referent | break
-      let some r := records.find? (·.name == n) | break
-      let some field := (r.fieldsAt ts)[index]? | break
-      fields := field.name :: fields
-      ty := field.ty
-    return String.intercalate "." fields.reverse
+  | .input i path =>
+    let input := args[i]!
+    String.intercalate "." (input.name :: fieldNames records input.ty path)
   | _ => "unproven resource"
 
 def check (ctx : Context) (call : ProcInstance) (policy : Policy) : Result Unit := do

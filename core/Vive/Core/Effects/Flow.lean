@@ -235,8 +235,7 @@ private def Program.events (p : Program) (pc : Nat) (values : State) : List Even
     | some (label,i) => [Event.mk label (atPath (getPlace p.addresses values i) []) .immediate .unknown ""]
     | none => []
 
-private def Program.summarize (p : Program) (ordered : Bool) : Flow := Id.run do
-  let states := p.states
+private def Program.summarize (p : Program) (ordered : Bool) (states : Array (Option State)) : Flow := Id.run do
   let code := p.q.code
   let mut flow : Flow := {yes := none, no := none}
   let mut observed : Std.HashSet Event := {}
@@ -258,18 +257,39 @@ structure Context where
   procs : Std.HashMap String CheckedProc
   isolation : CallRestrictions
 
+private abbrev Inputs := List (ProcInstance × State)
+
 private inductive Summary where
   | active
-  | inferred (flow : Flow)
+  | inferred (flow : Flow) (inputs : Inputs)
   | refused (why : String)
 
 private abbrev Memo := Std.HashMap ProcInstance Summary
 private abbrev Infer := ExceptT String (StateM Memo)
 
-private partial def analyze (ordered : Bool) (ctx : Context) (request : ProcInstance) : Infer Flow := do
-  let inst ← liftM <| ctx.program.selectMethod request
+/-- Compose method inputs through ordinary calls, using the same states as
+    the effect projection. A method starts a new body with its own choices. -/
+private def Program.methodInputs (p : Program) (methods : MethodTable)
+    (states : Array (Option State)) (memo : Memo) : Inputs := Id.run do
+  let mut inputs : Std.HashSet (ProcInstance × State) := {}
+  for dispatch in p.dispatch, state in states do
+    let some state := state | continue
+    let calls := match dispatch with
+      | .plain => [] | .call c .. => [c] | .join _ left right => [left,right]
+    for c in calls do
+      let args := c.arguments p.addresses state
+      if (methods.lookup c.target.name).isSome then
+        inputs := inputs.insert (c.target,args)
+      else if let some (.inferred _ nested) := memo[c.target]? then
+        for (app,values) in nested do
+          inputs := inputs.insert (app,values.map (applyValue args c.pc))
+  return inputs.toList
+
+private partial def analyze (ordered : Bool) (ctx : Context) (request : ProcInstance)
+    (openBody := false) : Infer Flow := do
+  let inst ← if openBody then pure request else liftM (ctx.program.selectMethod request)
   match (← get)[inst]? with
-  | some (.inferred f) => return f
+  | some (.inferred f _) => return f
   | some (.refused why) => throw why
   | some .active =>
     let d := (ctx.procs.get! inst.name).decl
@@ -279,20 +299,28 @@ private partial def analyze (ordered : Bool) (ctx : Context) (request : ProcInst
   let q := ctx.procs.get! inst.name
   let d := q.decl
   modify fun memo => memo.insert inst .active
-  let build := do
+  let finish := fun (f : Flow) (inputs : Inputs) => do
+    modify fun (memo : Memo) => memo.insert inst (.inferred f inputs)
+    return f
+  let callee := fun (target : ProcInstance) =>
+    if openBody && (ctx.program.methods.lookup target.name).isSome then
+      let decl := ctx.procs[target.name]!.decl
+      pure (unknown decl decl.requiredReadOnly)
+    else analyze ordered ctx target openBody
+  try
     if let some (.linked w) := d.nativeLeaf then
       if let some f := w.resourceFlow then
         if ordered && f.waits.isEmpty && f.needsOrder then
           throw s!"opaque worker '{d.sourceName}' lacks its ordered interactions"
-        return f
-      if w.isolated then return unknown d w.readOnly
+        return ← finish f []
+      if w.isolated then return ← finish (unknown d w.readOnly) []
       throw s!"opaque worker '{d.sourceName}' lacks a resource effect summary"
     let bindings := d.params.zip inst.types
     if d.nativeLeaf.isSome then
       let callback ← d.callback.mapM fun (name,types) => do
-        let flow ← analyze ordered ctx (.ofCall name types bindings)
+        let flow ← callee (.ofCall name types bindings)
         return (flow,ctx.procs[name]!.decl.args.length)
-      return ← liftM (provider ordered q inst.types callback)
+      return ← finish (← liftM (provider ordered q inst.types callback)) []
     if d.capabilities.used then throw s!"unknown protocol effects of '{d.sourceName}'"
     let live := (← liftM q.bodyFlow).live
     let mut sites := Array.replicate q.code.size Dispatch.plain
@@ -303,7 +331,7 @@ private partial def analyze (ordered : Bool) (ctx : Context) (request : ProcInst
       | .step .choice .. | .step (.protocol _) .. => throw s!"unknown protocol effects of '{d.sourceName}'"
       | .step (.call name types args windows) y n =>
         let target := ProcInstance.ofCall name types bindings
-        let next ← analyze ordered ctx target
+        let next ← callee target
         sites := sites.set! pc (.call ⟨pc,target,next,args,!windows.isEmpty⟩ y n)
       | .step .joinStart .. => joins := (← liftM (Parallel.site q pc)) :: joins
       | _ => pure ()
@@ -312,17 +340,25 @@ private partial def analyze (ordered : Bool) (ctx : Context) (request : ProcInst
       let .call left .. := sites[j.leftPC]! | unreachable!
       let .call right .. := sites[j.rightYes]! | unreachable!
       sites := sites.set! j.gate (.join j left right)
-    return Program.summarize ⟨q,Slot.addresses d.slots.toArray,sites⟩ ordered
-  try
-    let f ← build
-    modify fun memo => memo.insert inst (.inferred f)
-    return f
+    let p : Program := ⟨q,Slot.addresses d.slots.toArray,sites⟩
+    let states := p.states
+    let f := p.summarize ordered states
+    if openBody then return ← finish f (p.methodInputs ctx.program.methods states (← get))
+    return ← finish f []
   catch e =>
     modify fun memo => memo.insert inst (.refused e)
     throw e
 
 def infer (ctx : Context) (inst : ProcInstance) (ordered := true) : Result Flow :=
   (analyze ordered ctx inst).run.run' {}
+
+/-- For a source contract, stop at methods whose implementations have
+    separate rows. Concrete admission always follows the selected body. -/
+def body (ctx : Context) (call : ProcInstance) : Option (Flow × List (ProcInstance × State)) :=
+  let (_,memo) := (analyze false ctx call true).run.run {}
+  match memo[call]? with
+  | some (.inferred f inputs) => some (f,inputs)
+  | _ => none
 
 /-- Opaque packages publish effects independently of optional optimizer
     facts. Generic procedures are specialized from their mandatory bodies. -/

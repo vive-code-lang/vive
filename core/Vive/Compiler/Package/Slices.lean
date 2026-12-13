@@ -7,23 +7,9 @@ import Vive.Core.ExclusiveSlices.Children
 namespace Vive.Compiler.Package
 open Core
 
-/-- Exclusive children share slot zero. Private coordinates follow it, then
-    the ordinary inputs and results in their original order. -/
-private structure Prefix where
-  children : Nat
-  physical : Nat
+open ExclusiveSlices (Prefix)
 
-private def Prefix.ordinary (p : Prefix) (i : Nat) := i - p.physical + p.children
-
-private def Prefix.positions (p : Prefix) (xs : List Nat) :=
-  (if xs.contains 0 then List.range p.children else []) ++
-  ((xs.filter (· ≥ p.physical)).map p.ordinary)
-
-private def Prefix.identity (p : Prefix) : Effects.Identity → Effects.Identity
-  | .input i path => if i < p.physical then .unknown else .input (p.ordinary i) path
-  | v => v
-
-private def Prefix.flow (p : Prefix) (f : Effects.Flow) : Effects.Flow :=
+private def sourceFlow (p : Prefix) (f : Effects.Flow) : Effects.Flow :=
   let event := fun e : Effects.Event =>
     {e with resource := p.identity e.resource, mode := p.identity e.mode}
   let output := fun xs : Array Effects.Value =>
@@ -35,13 +21,12 @@ private def Prefix.flow (p : Prefix) (f : Effects.Flow) : Effects.Flow :=
 /-- Projections support queries and promises. Executable code and optimizer
     summaries belong to the original physical worker. -/
 def sliceMember (d : Proc) (m : Member) : Member :=
-  let children := (ExclusiveSlices.children d).length
-  let p : Prefix := ⟨children,m.signature.args.length - (d.args.length - children)⟩
+  let p := Prefix.forWorker d m.signature.args.length
   let retained := p.positions m.retained
   let abi := {m.abi with
     retained, readOnly := p.positions m.abi.readOnly
     byteBankWrites := p.positions m.abi.byteBankWrites
-    resourceFlow := m.abi.resourceFlow.map p.flow}
+    resourceFlow := m.abi.resourceFlow.map (sourceFlow p)}
   {m with signature := d, retained, abi, body := none, effects := none, calls := []}
 
 /-- Selection can supply just the principal worker for the requested name.

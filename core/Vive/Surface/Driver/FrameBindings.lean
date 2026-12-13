@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.ProviderFacts
 import Vive.Core.Declarations.Checked
 import Vive.Core.Declarations.Json
 import Vive.Core.Declarations.Names
@@ -31,14 +32,18 @@ def apiRequirements (types : Frame.TypeNames) (view : RequirementView) (p : Core
 
 /-- Project the permissions of an implementation under its authored name.
     Each additional method selection has a separate choice row. -/
-def Input.bodyExcludes (i : Input) : Except String (String → List String) := do
+def Input.bodyFields (i : Input) (calls : Core.Declarations.MethodSelections) :
+    Except String (String → List (String × Json)) := do
   let c := i.checked
   let policies ← Core.Declarations.bodyRestrictions c.procs c.methods c.records
   let workers := Std.HashMap.ofList (i.workerNames.toList.map Prod.swap)
-  return fun n => Core.Declarations.bodyExcludes policies (workers.getD n n)
-
-def withExclusions (row : Json) (excluded : List String) :=
-  if excluded.isEmpty then row else row.setObjVal! "bodyExcludes" (toJson excluded)
+  return fun n =>
+    let worker := workers.getD n n
+    let blocked := Core.Declarations.bodyExcludes policies worker
+    if blocked.isEmpty then [] else
+    let effects := if Core.Declarations.checksResources policies worker then calls.effects n else none
+    ("bodyExcludes",toJson blocked) :: effects.toList.map fun es =>
+      ("bodyEffects",ordered (Compiler.bodyEffects i.requirements.get.2.procedures[n]! es))
 
 private def named (key : String) (name : Option String) :=
   name.toList.map fun n => (key,toJson n)
@@ -50,7 +55,7 @@ private structure Selection where
   kind? : Option String := none
   uses : List Core.Requirements.Use := []
   position : Nat := 0
-  excluded : List String := []
+  body : List (String × Json) := []
 
 private def Selection.references (s : Selection) :=
   let more := if s.kind?.isSome then s.uses.flatMap Core.Declarations.requirementTypes else []
@@ -68,7 +73,7 @@ private def Selection.describe (label : String → String) (workers : Source.Sym
     | some kind =>
       let hidden := if s.public?.isSome then none else some s.worker
       ("kind",toJson kind) :: ("requires",obligations label s.uses hidden) :: named "worker" worker
-  withExclusions (json (("types",toJson tuple) :: fields)) s.excluded
+  json (("types",toJson tuple) :: s.body ++ fields)
 
 private structure Policy where
   name? : Option String
@@ -105,18 +110,6 @@ private def bindingTypes (visible reached : Source.Reachable.Paths) (label : Str
         else roles := roles.alter key fun xs => some ((owner.get,context.get,pos) :: xs.getD [])
   let keys := sorted (roles.toList.map fun (id,uses) => (sorted uses,id))
   return (Std.HashMap.ofList (keys.zipIdx.map fun ((_,id),j) => (id,ordinal j)),extra.toList)
-
-/-- Follow the checked edges through generated slice wrappers under the authored names. -/
-def Input.checkedSelections (i : Input) : Core.Declarations.MethodSelections :=
-  if i.checked.methods.isEmpty then {} else
-  let view := i.requirements.get.2
-  let source := fun n => i.workerNames.getD n n
-  let bodies := Analysis.toMap i.checked.procs fun p => (source p.decl.name,p)
-  let view := if i.workerNames.isEmpty then view else
-    {view with procedures := bodies.fold (fun out n p => out.insertIfNew n p.decl) view.procedures}
-  view.checkedSelections fun n =>
-    let calls := (bodies[n]?.bind (·.callSites.toOption)).getD []
-    if i.workerNames.isEmpty then calls else calls.map fun (target,ts) => (source target,ts)
 
 private abbrev Selectors := Option String × List (Option String × List String)
 
@@ -156,7 +149,7 @@ private def workerLabels (label : String → String) (rows : List Policy) : Sour
 /-- A selected entry or receiver can bring a policy into scope without
     publishing the worker. Its applications include forwarded substitutions. -/
 def apiBindings (i : Input) (types : Frame.TypeNames) (whole : Bool) (ds : Array Source.Declaration)
-    (selections : Core.Declarations.MethodSelections) (excluded : String → List String)
+    (selections : Core.Declarations.MethodSelections) (body : String → List (String × Json))
     (reached : Source.Reachable.Paths) : List (String × Json) × List String := Id.run do
   let (symbols,view) := i.requirements.get
   let some ⟨_,names,some publicTypes⟩ := view.caller | return ([],[])
@@ -180,7 +173,7 @@ def apiBindings (i : Input) (types : Frame.TypeNames) (whole : Bool) (ds : Array
   let mut calls : Std.HashMap String (List Selection) := {}
   for n in Std.HashSet.ofList workers do
     let some p := view.procedures[n]? | continue
-    let duties := Thunk.mk fun _ => selections.permissions n
+    let duties := Core.deferredIndex fun _ => selections.permissions n
     for (a,j) in (view.applications n selections).zipIdx do
       if (view.methods.lookup a.name).isNone then continue
       let uses := duties.get.getD a []
@@ -194,7 +187,7 @@ def apiBindings (i : Input) (types : Frame.TypeNames) (whole : Bool) (ds : Array
     let uses := if public?.isSome then uses else
       let subst := p.params.zip (params p)
       uses.map (·.subst subst)
-    ({worker := target,public?,types := ts,kind? := some kind,uses,excluded := excluded target} : Selection)
+    ({worker := target,public?,types := ts,kind? := some kind,uses,body := body target} : Selection)
   let mut rows := []
   for (d,b) in policies do
     let exact := b.targets.map fun (ts,n) => choice "exact" n ts

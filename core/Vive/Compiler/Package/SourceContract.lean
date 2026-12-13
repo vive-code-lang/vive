@@ -28,7 +28,7 @@ private def reference (d : Proc) :=
 private def View.applications (v : View) (name : String) :=
   (v.declarations.applications name v.selections).filter fun app => (v.declarations.methods.lookup app.name).isSome
 
-private def View.requirements (v : View) (m : Member) (name : String) : List (String × Json) :=
+private def View.requirements (v : View) (m : Member) (name : String) (source? : Option Proc := none) : List (String × Json) :=
   let rename := fun n => if n == m.signature.name then name else
     (v.declarations.procedures[n]?).elim n reference
   let exposed := v.declarations.forProcedure m.signature
@@ -42,7 +42,7 @@ private def View.requirements (v : View) (m : Member) (name : String) : List (St
     | .inr app | .inl (.binding app) => some app
     | _ => none
   let selections := v.applications m.signature.name
-  let duties := Thunk.mk fun _ => v.selections.permissions m.signature.name
+  let duties := Core.deferredIndex fun _ => v.selections.permissions m.signature.name
   let apps := selections.filterMap fun app => do
     let uses := duties.get.getD app []
     guard (!uses.isEmpty || !named.contains app)
@@ -51,9 +51,14 @@ private def View.requirements (v : View) (m : Member) (name : String) : List (St
     let permissions := uses.map fun u => toJson (Declarations.applicationRequirement u)
     return row.setObjVal! "requires" (Promises.unique permissions)
   let defaultBody := (v.declarations.methods.lookup m.signature.name).any (·.hasDefault)
-  let blocked := if selections.isEmpty && !defaultBody then [] else Declarations.bodyExcludes v.restrictions m.signature.name
+  let ordinary := selections.isEmpty && !defaultBody
+  let blocked := if ordinary then [] else Declarations.bodyExcludes v.restrictions m.signature.name
+  let guarded := if ordinary then m.workerSafe && !m.abi.isolated && !m.signature.isMethod
+    else Declarations.checksResources v.restrictions m.signature.name
+  let effects := if guarded && m.abi.resourceFlow.isNone then v.selections.effects m.signature.name else none
   ("requires",requires) :: (if apps.isEmpty then [] else [("applications",Promises.unique apps)]) ++
-    (if blocked.isEmpty then [] else [("bodyExcludes",toJson blocked)])
+    (if blocked.isEmpty then [] else [("bodyExcludes",toJson blocked)]) ++
+    Json.opt "bodyEffects" (effects.map fun es => Promises.unique (bodyEffects (source?.getD m.signature) es))
 
 /-- A re-export can expose a specialization without selecting its worker.
     Keep the obligations of each target, naming only public workers. -/
@@ -84,7 +89,7 @@ private def View.member (v : View) (worker : Member) (h : Option Source.Declarat
   let methods := (v.declarations.methods.lookup worker.signature.name).map (v.bindings name)
   let facts := Promises.offer {m with requirements := []} shape
   facts.mergeObj <| Json.mkObj <|
-    v.requirements worker name ++ Json.opt "bindings" methods ++ Json.opt "provider" (providerFacts? d) ++
+    v.requirements worker name slice? ++ Json.opt "bindings" methods ++ Json.opt "provider" (providerFacts? d) ++
     Json.opt "arithmetic" (h.bind (·.wordArithmetic)) ++
     Json.opt "flow" m.abi.resourceFlow ++
     [("definition",toJson (d.linkageOrigin.getD d.origin,d.sourceName)),
@@ -155,9 +160,7 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
   let members := Analysis.toMap u.members fun m => (m.signature.name,m)
   let duties : Declarations.RequirementView := ⟨.ofList u.methods,Member.requirementsByName u.members,procs,u.records,none⟩
   let checked := a.product.reviewWorkers
-  let selections := if u.methods.isEmpty then {} else
-    let bodies := Analysis.toMap checked fun q => (q.decl.name,q)
-    duties.checkedSelections fun name => (bodies[name]?.bind (·.callSites.toOption)).getD []
+  let selections := duties.checkedSelections {methods := u.methods, records := u.records, procs := checked}
   let restrictions ← if u.methods.isEmpty then pure ⟨{},{},{}⟩ else do
     let blocked := checked.filter fun q => !members[q.decl.name]!.abi.isolated
     Declarations.bodyRestrictions blocked u.methods u.records

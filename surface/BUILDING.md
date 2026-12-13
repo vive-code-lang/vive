@@ -521,6 +521,9 @@ lists `workerSafe` in `bodyExcludes`. A spawned call using that
 choice can fail admission even when it has no type requirements.
 If a caller also makes a synchronous call with a different tuple,
 look for `workerSafe` in the spawned application's `requires`.
+For a call with `permit`, compare a grant like `sync@1` with the
+choice's `bodyEffects`. Slot 1 means the second input of the method,
+even if a helper passes its own inputs in reverse order.
 Check the [selection rules](spec/SPEC.md#methods-and-associated-types) and try the concrete caller
 to confirm which implementation it uses.
 

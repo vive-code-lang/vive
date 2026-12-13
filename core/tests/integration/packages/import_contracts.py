@@ -717,6 +717,26 @@ pub fn visit<W>(edit worker:W)
         index = selected["tables"]["sample"]["header"][-2]
         assert selected["referencedTables"][index]["cells"] == expected["starts"]["cells"]
 
+    # The fallback has a different resource path from the exact worker.
+    source = """extern c threadsafe fn flush(id:word) = external_flush effect sync@id
+pub record Pair
+  left right:word
+fn second(a b:word)
+  invoke flush(b)?
+fn action<T>(a b:word)
+  invoke flush(a)?
+bind action<u32> second
+fn via<P>(edit pair:Pair)
+  invoke action<P>(pair.right, pair.left)?
+pub fn visit<A>(edit pair:Pair)
+  permit[sync@pair.right] invoke via<A>(pair)?
+"""
+    before = capture(source)
+    changed = capture(source.replace("flush(a)", "flush(b)"))
+    assert before["referencedBindings"] != changed["referencedBindings"]
+    changed = capture(source.replace("sync@pair.right", "sync@pair.left"))
+    assert before["procedures"]["visit"] != changed["procedures"]["visit"]
+
     # Split and range workers carry different numbers of private bounds.
     forms = capture("""extern c threadsafe fn tick(key:word) = custom nowait bump@key
 pub fn stamp(edit left right:mutslice<word>, edit key:word)

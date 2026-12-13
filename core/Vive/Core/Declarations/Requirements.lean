@@ -2,6 +2,9 @@
 import Vive.Analysis.Associations
 import Vive.Analysis.Unique
 import Vive.Core.Declarations.Names
+import Vive.Core.DeferredIndex
+import Vive.Core.Effects.Flow
+import Vive.Core.ExclusiveSlices.Children
 import Vive.Core.Instantiation.Reader
 import Vive.Core.Instantiation.Selection
 import Vive.Core.Requirements.Predicate
@@ -143,24 +146,116 @@ private def serves (types : Source.Reachable.Paths) (b : ProcedureBindings) :=
 structure MethodSelections where
   calls : String → List ProcInstance := fun _ => []
   permissions : String → Std.HashMap ProcInstance (List Use) := fun _ => {}
+  effects : String → Option (Nat × List Effects.Event) := fun _ => none
 
-/-- Worker safety and isolation extend to ordinary callees. A restricted
-    helper's effect paths belong to its own frame, which can reorder inputs. -/
-private def permissions (rows : Table) (via : ProcInstance → List ProcInstance) (name : String) :
-    Std.HashMap ProcInstance (List Use) := Id.run do
+/-- Intersect a granted input path with the resource actually passed to
+    the method. Leave a check on the enclosing call if an origin is open. -/
+private def permissionAt (records : List Record) (args : List Slot) (grants : List Effects.Permit)
+    (inputs : List Slot) (values : Effects.State) : Option Effects.Policy := do
+  let mut limits := []
+  for (input,i) in inputs.zipIdx, v in values do
+    unless input.live do continue
+    guard (!v.isEmpty)
+    -- Repacked fields can have distinct origins. Overlapping paths can
+    -- grant a record but exclude one of its fields, which a Permit cannot express.
+    let paths := v.mergeSort (fun a b => compare a.1 b.1 != .gt)
+    guard (!(paths.zip paths.tail).any fun (x,y) => x.1.isPrefixOf y.1)
+    for (dest,id) in paths do
+      match id with
+      | .input root fields =>
+        let names := Effects.fieldNames records input.ty dest
+        guard (names.length == dest.length)
+        for grant in grants do
+          if grant.slot != root then continue
+          let part := {grant with fields := grant.fields.take fields.length}
+          let (_,_,path) ← (Effects.resolve records args part).toOption
+          if path.isPrefixOf fields then
+            limits := {grant with slot := i, fields := names ++ grant.fields.drop fields.length} :: limits
+      | .fresh _ | .literal _ => pure ()
+      | .unknown => failure
+  return .allows limits.reverse.eraseDups
+
+private abbrev Grants := Std.HashMap ProcInstance (List Effects.Policy)
+
+private def inputsAt (d : Proc) (types : List Ty) : List Slot :=
+  let subst := d.params.zip types
+  d.args.map fun s => {s with ty := s.ty.subst subst}
+
+private def projected (ctx : Effects.Context) (source : String → String)
+    (d : Proc) (types : List Ty) (calls : List (ProcInstance × Effects.State))
+    (grants : List Effects.Permit) : Grants := Id.run do
+  let bindings := d.params.zip types
+  let args := inputsAt d types
   let mut out := {}
-  for u in rows.getD name [] do
-    let some call := permissionCall? u | continue
-    for app in via call do
-      let use := if call.name != app.name && (u.goal matches .restricted ..) then
-        {u with goal := .workerSafe app} else u
-      out := out.alter app fun xs => some (use :: xs.getD [])
+  for (app,values) in calls do
+    let app := app.subst bindings
+    let inputs := inputsAt ctx.procs[app.name]!.decl app.types
+    let some policy := permissionAt ctx.program.records args grants inputs values | continue
+    let key := {app with name := source app.name}
+    out := out.alter key fun xs => some (policy :: xs.getD [])
   return out
 
-/-- A satisfied binding can still select an unsafe worker. Follow ordinary
-    calls up to the next method. Its implementations own their nested calls. -/
-def RequirementView.checkedSelections (v : RequirementView) (sites : String → List (String × List Ty)) :
-    MethodSelections :=
+/-- A file reader can compare paths without learning the field names of
+    a private record used only between two hidden workers. -/
+private def RequirementView.publicGrant (v : RequirementView) (workers : Std.HashMap String CheckedProc) (app : ProcInstance)
+    (policy : Effects.Policy) : Effects.Policy := Id.run do
+  let .allows limits := policy | return policy
+  if v.caller.isNone then return policy
+  let d := v.procedures[app.name]!
+  let limits := if (ExclusiveSlices.children d).isEmpty then limits else
+    let frame := ExclusiveSlices.Prefix.forWorker d workers[app.name]!.decl.args.length
+    limits.flatMap fun grant => (frame.positions [grant.slot]).map fun i => {grant with slot := i}
+  if limits.all (·.fields.isEmpty) then return .allows limits
+  let args := inputsAt d app.types
+  return .allows (limits.map fun limit =>
+    if limit.fields.isEmpty || v.visibleType args[limit.slot]!.ty then limit else
+    match Effects.resolve v.records args limit with
+    | .ok (_,_,fields) => {limit with fields := fields.map fun i => "#" ++ toString i}
+    | .error _ => limit)
+
+private def permissions (v : RequirementView) (workers : Std.HashMap String CheckedProc) (via : ProcInstance → List ProcInstance)
+    (project : ProcInstance → List Effects.Permit → Grants) (name : String) :
+    Std.HashMap ProcInstance (List Use) := Id.run do
+  let mut out := {}
+  for u in v.rows.getD name [] do
+    let some call := permissionCall? u | continue
+    let grants := deferredIndex fun _ => match u.goal with
+      | .restricted _ (.allows limits) => project call limits
+      | _ => {}
+    for app in via call do
+      let uses := match u.goal with
+        | .restricted _ policy =>
+          let limits := if call.name == app.name then [policy] else grants.get.getD app []
+          if limits.isEmpty then [{u with goal := .workerSafe app}] else
+            limits.map fun p => {u with goal := .restricted app (v.publicGrant workers app p)}
+        | _ => [u]
+      out := out.alter app fun xs => some (uses ++ xs.getD [])
+  return out
+
+/-- Follow checked calls up to the next method, including generated slice
+    workers under their source names. Choices own their nested calls. -/
+def RequirementView.checkedSelections (v : RequirementView) (p : Checked)
+    (names : Std.HashMap String String := {}) : MethodSelections :=
+  let source := fun n => names.getD n n
+  let ctx := deferredIndex fun _ => Effects.Context.mk p p.proceduresByName {names := []}
+  let index := Thunk.mk fun _ => if names.isEmpty then ctx.get.procs else
+    Analysis.toMap p.procs fun q => (source q.decl.name,q)
+  -- Reuse the symbolic frame when several callers restrict the same helper.
+  let facts := deferredIndex fun _ => index.get.map fun _ q => Thunk.mk fun _ =>
+    let inst := ProcInstance.mk q.decl.name (q.decl.params.map Ty.var)
+    (Effects.body ctx.get inst).map fun (flow,inputs) => ((q.decl.args.length,flow.effects),inputs)
+  let effects := fun (n : String) => (facts.get[n]?.bind (·.get)).map Prod.fst
+  if p.methods.isEmpty then {effects} else
+  let bodies := index.get
+  let v := if names.isEmpty then v else
+    {v with procedures := bodies.fold (fun out n q => out.insertIfNew n q.decl) v.procedures}
+  let sites := fun n =>
+    let calls := (bodies[n]?.bind (·.callSites.toOption)).getD []
+    if names.isEmpty then calls else calls.map fun (target,ts) => (source target,ts)
+  let project := fun (a : ProcInstance) grants =>
+    match facts.get[a.name]?.bind (·.get) with
+    | none => {}
+    | some (_,inputs) => projected ctx.get source bodies[a.name]!.decl a.types inputs grants
   let forward := fun (a : ProcInstance) => (v.procedures[a.name]?).elim [] fun d =>
     if (v.methods.lookup a.name).isSome then [] else ProcInstance.atSites (sites a.name) (d.params.zip a.types)
   -- Admission checked finite specialization. Visit swapped arguments on
@@ -172,7 +267,7 @@ def RequirementView.checkedSelections (v : RequirementView) (sites : String → 
   let via := fun (a : ProcInstance) =>
     if (v.methods.lookup a.name).isSome then [a] else
     (choices[a.name]?).elim [] fun calls => calls.get.map (·.subst (v.procedures[a.name]!.params.zip a.types))
-  ⟨fun name => (sites name).flatMap fun (n,ts) => via ⟨n,ts⟩,permissions v.rows via⟩
+  ⟨fun name => (sites name).flatMap fun (n,ts) => via ⟨n,ts⟩,permissions v bodies via project,effects⟩
 
 /-- Keep the instantiated selection keys before public spelling or a private
     implementation reduces the obligation to a check of the enclosing call. -/

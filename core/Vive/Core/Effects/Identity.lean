@@ -124,6 +124,17 @@ def Provider.event (q : Proc) (types : List Ty) (c : Provider) (input : State) :
     let mode := c.mode.elim (.literal 1) fun j => atPath input[j]! []
     ⟨c.effect,resource,c.wait,mode,c.payload q types⟩
 
+def fieldNames (records : List Record) (root : Ty) (path : List Nat) : List String := Id.run do
+  let mut fields := []
+  let mut ty := root
+  for index in path do
+    let .named n ts := ty.referent | break
+    let some r := records.find? (·.name == n) | break
+    let some field := (r.fieldsAt ts)[index]? | break
+    fields := field.name :: fields
+    ty := field.ty
+  return fields.reverse
+
 def resolve (records : List Record) (args : List Slot) (permit : Permit) :
     Result (String × Nat × List Nat) := do
   let some slot := args[permit.slot]? | throw s!"no resource input in '{permit.spelling}'"

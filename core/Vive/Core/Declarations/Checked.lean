@@ -26,6 +26,9 @@ def bodyExcludes (r : CallPolicies (Std.HashSet String)) (name : String) : List 
   [("faultFree",r.faults),("workerSafe",r.workers),("isolated",r.isolation)].filterMap fun (key,blocked) =>
     if blocked.contains name then some key else none
 
+def checksResources (r : CallPolicies (Std.HashSet String)) (name : String) : Bool :=
+  r.isolation.contains name && !r.workers.contains name
+
 private def receiverBinding (params : List String) (procs : Std.HashMap String Proc) (entry : Ty × String) :
     Option ReceiverBinding := do
   let impl ← procs[entry.2]?

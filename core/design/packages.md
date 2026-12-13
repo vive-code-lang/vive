@@ -4193,8 +4193,11 @@ An application can have its own `requires` when a call needs a
 particular permission. If one call spawns `pair<A,B>` and another
 uses `pair<B,A>` synchronously, only the first tuple needs
 `workerSafe`. Worker safety and isolation propagate through private
-helpers. A restricted helper's input permissions refer to its own
-frame, so its inner selections inherit the worker safety requirement.
+helpers. For a restricted call, the report traces input paths through
+ordinary helpers. If a helper passes the second input first, a grant
+on that input becomes a grant on slot 0 of the selected method.
+An unresolved input can leave only the `workerSafe` duty on the
+application. The enclosing call still has to pass its concrete check.
 
 The `ensures` list accounts for all registered overrides. An unsafe override
 can keep `workerSafe` out of that list even if the default is safe to spawn.
@@ -4202,6 +4205,12 @@ For a default or a caller that selects a method, `bodyExcludes` lists the
 guarantees ruled out by the body and its ordinary calls. Removing
 `threadsafe` from a foreign function used only by the default can add
 `workerSafe` to this list while leaving `ensures` unchanged.
+
+A generic worker can expose `bodyEffects` when a concrete `effects`
+summary is unavailable. Each row gives an effect label and the
+input slot and field indices of its resource, or `unknown` when
+there is no established input path. These rows cover the body and
+ordinary calls up to the next method. They give no order of waits.
 
 A `methods` entry
 lists the inherent methods of an exported type, including those available

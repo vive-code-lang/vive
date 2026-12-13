@@ -143,6 +143,49 @@ pub fn answer():word !{{spawn}}
             with self.assertRaisesRegex(Diagnostic, 'threadsafe'):
                 request('check', files={'model.vive': changed}, **fields)
 
+    def test_method_effects_and_grants_count_one_public_slot_per_slice(self):
+        model = """extern c threadsafe fn flush(id:word) = external_flush effect sync@id
+pub record Pair
+  first second:word
+fn via<P>(edit child:mutslice<word>, edit pair:Pair)
+  invoke flush(pair.first)?
+fn other(edit child:mutslice<word>, edit pair:Pair)
+  invoke flush(pair.second)?
+bind via<u32> other
+pub fn visit<A>(edit child:mutslice<word>, edit pair:Pair)
+  permit[sync@pair.first] invoke via<A>(child,pair)?
+"""
+        child = request('api', path='model.vive', source=model)
+        scalar = request('api', path='model.vive', source=model.replace('mutslice<word>', 'word'))
+        self.assertEqual(child['bindings'], scalar['bindings'])
+
+    def test_method_permissions_follow_repacked_private_fields(self):
+        model = """extern c threadsafe fn flush(id:word) = external_flush effect sync@id
+record Pair left:word right:word derive copy forget
+fn log(edit pair:Pair)
+  invoke flush(pair.left)?
+method action<T>(pair:Pair) ok = err =
+bind action<word> log
+fn via<P>(edit x y:word)
+  pair := Pair(y, x)
+  invoke action<P>(pair)?
+pub fn visit<A>(edit x y:word)
+  permit[sync@y] invoke via<A>(x, y)?
+"""
+        buyer = 'import model (visit)\npub fn answer(edit a b:word)\n  invoke visit<word>(a,b)?'
+        fields = dict(path='main.vive', source=buyer, entry='answer')
+        request('check', files={'model.vive': model}, **fields)
+        before = request('api', path='model.vive', source=model, entry='visit')
+        renamed = model.replace('left', 'first').replace('right', 'second')
+        self.assertEqual(before, request('api', path='model.vive', source=renamed, entry='visit'))
+        for changed in (model.replace('Pair(y, x)', 'Pair(x, y)'),
+                        model.replace('sync@y', 'sync@x'),
+                        model.replace('flush(pair.left)', 'flush(pair.right)')):
+            after = request('api', path='model.vive', source=changed, entry='visit')
+            self.assertNotEqual(before['fingerprint'], after['fingerprint'])
+            with self.assertRaisesRegex(Diagnostic, 'permitted resources'):
+                request('check', files={'model.vive': changed}, **fields)
+
     def test_two_calls_to_the_same_method_keep_their_distinct_worker_duties(self):
         template = """extern c fn host() -> out:word = query
 fn foreign():word => host()?
