@@ -159,11 +159,11 @@ def floatIntegerLeaf (rep : Core.IntRep) :=
 
 def extremum (name : String) := name == "min" || name == "max"
 
-/-- A decimal operand defaults to f64. A binary32 peer supplies a
-    narrower precision. Core checks that the materialized pair agrees. -/
+/-- A decimal defaults to f64. A typed peer can supply f32 or a
+    floating parameter. Core checks that the materialized pair agrees. -/
 def RecordShapes.floatPair? (shapes : RecordShapes) (left right : String) : Option String :=
-  let b := shapes.floatName? right
-  if b == some "f32" then b else shapes.floatName? left <|> b
+  let a := shapes.floatName? left
+  if a.isNone || a == some "f64" then shapes.floatName? right <|> a else a
 
 /-- At most one operand needs promotion. Literal operands have no
     storage type and keep their existing contextual interpretation. -/

@@ -71,7 +71,9 @@ def literals(work):
     ]
     source = work/'literals.vive'
     source.write_text("""type Sample = f32
-fn cap<F:float>(n:i64):F => min(F(n), 1.00000005960464477539062500001)
+fn cap<F:float>(n:i64):F
+  bound := min(1.00000005960464477539062500001, 0.0 + F(n))
+  return bound
 fn step<F:float>():F => static(16777216 + 1 - 16777216)
 fn cast<F:float>(x:f64):F => F(x)
 pub fn widths(x:f64) -> rounded kept:word
