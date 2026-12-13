@@ -33,7 +33,7 @@ wide:
 """
         marker = '  bytes.store dst 0 0x9d ?\n' if kind == 'mark' else ''
         offset = 1 if kind == 'offset' else 0
-        pieces.append(f"""private proc impl_{name} in {views} ok = err =
+        pieces.append(f"""proc impl_{name} in {views} ok = err =
   locals size:word i:word left:word v:word
   bytes.len size src
   set i {offset}
@@ -50,7 +50,7 @@ bad:
   return err
 end
 
-proc {name} in src:bytes dst:mutbytes out?:word ok = out err =
+pub proc {name} in src:bytes dst:mutbytes out?:word ok = out err =
   call impl_{name} {args} ?
   bytes.len out src
   return ok
