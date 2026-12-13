@@ -8,12 +8,10 @@ namespace ViveProofs.Parser.Layout
 open Vive.Surface
 
 private theorem group (g : Frame.CodeGroup) (located : p site) : Sites p (g.membership site).toList := by
-  unfold Frame.CodeGroup.membership
-  simp only [Id.run,pure]
-  split
-  · simp [located]
-  · simp [Sites,located]
-    rintro t (⟨_,_,rfl⟩ | rfl) <;> exact located
+  intro token hit
+  simp only [Frame.CodeGroup.membership,Array.toList_map,List.mem_map] at hit
+  obtain ⟨_,_,rfl⟩ := hit
+  exact located
 
 private theorem supplied (located : p t.toSite)
     (piece : Codes.fragment codes path pre t family member mode = .ok xs) : Sites p xs := by

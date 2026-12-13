@@ -20,6 +20,15 @@ def CodeGroup.Attributes.declaration : CodeGroup.Attributes → Source.Declarati
 def CodeGroup.namesByValue (entries : Array (String × Nat)) : Std.HashMap Nat String :=
   entries.foldr (fun row names => names.insert row.2 row.1) {}
 
+/-- A closed interval includes the largest word. Sparse lists retain
+    declaration order. The token spellings are shared across use sites. -/
+def CodeGroup.testWords (members : Array (String × Nat)) : List String :=
+  let values := members.map Prod.snd
+  let lo := values.foldl min values[0]!
+  let hi := values.foldl max lo
+  if hi + 1 - lo == values.size then [toString lo,"..=",toString hi]
+  else "[" :: List.intersperse "," (values.toList.map toString) ++ ["]"]
+
 structure CodeGroup where
   family : String
   byName : Std.HashMap String Nat
@@ -27,6 +36,8 @@ structure CodeGroup where
   attributes : Option CodeGroup.Attributes := none
   byValue : Thunk {m // m = CodeGroup.namesByValue members} :=
     Thunk.mk fun _ => ⟨CodeGroup.namesByValue members,rfl⟩
+  test : Thunk {words // words = (CodeGroup.testWords members).toArray} :=
+    Thunk.mk fun _ => ⟨(CodeGroup.testWords members).toArray,rfl⟩
   namePool : Thunk {p // p = NameIndex.pack members} :=
     Thunk.mk fun _ => ⟨NameIndex.pack members,rfl⟩
 

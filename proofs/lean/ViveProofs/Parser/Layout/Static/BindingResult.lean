@@ -106,15 +106,16 @@ private theorem items (xs : List Nat) : "<eof>" ∉ List.intersperse "," (xs.map
     exact ih
 
 private theorem membership (g : Frame.CodeGroup) (s : Site) : Clean (g.membership s).toList := by
-  unfold Frame.CodeGroup.membership Clean
-  simp only [Id.run]
-  split
-  · simp [Site.token,digits]
-  · simp only [pure_bind,pure,Id.run,List.toList_toArray,List.forall_mem_map,Site.token]
-    simp [items, Site.token,-List.map_map]
-    rintro _ (⟨word,mem,rfl⟩ | rfl)
-    · exact fun eq => items _ ((show word = "<eof>" from eq) ▸ mem)
-    · simp
+  have safe : "<eof>" ∉ Frame.CodeGroup.testWords g.members := by
+    unfold Frame.CodeGroup.testWords
+    dsimp only
+    split
+    · simp [Ne.symm (digits _)]
+    · simp [items,-List.map_map]
+  intro token hit eq
+  simp only [Frame.CodeGroup.membership,g.test.get.property,Array.toList_map,List.toList_toArray,List.mem_map] at hit
+  obtain ⟨word,mem,rfl⟩ := hit
+  exact safe ((show word = "<eof>" from eq) ▸ mem)
 
 private def CheckedTokens (path : String) : Except String (List Token) → Prop
   | .error msg => Total.Diagnostic path msg

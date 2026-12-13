@@ -44,29 +44,29 @@ private theorem dense {values : Array Nat} (distinct : values.toList.Nodup) (lo 
 
 /-- The two source forms emitted by whole-family membership expansion. -/
 inductive Test where
-  | interval (first limit : Nat)
+  | interval (first last : Nat)
   | choices (items : List Nat)
 
 def Test.accepts : Test → Nat → Prop
-  | .interval lo hi, n => lo ≤ n ∧ n < hi
+  | .interval lo hi, n => lo ≤ n ∧ n ≤ hi
   | .choices items, n => n ∈ items
 
 def Test.fits : Test → Prop
-  | .interval lo hi => lo < hi ∧ hi < 2^64
+  | .interval lo hi => lo ≤ hi ∧ hi < 2^64
   | .choices xs => xs ≠ [] ∧ xs.Nodup ∧ ∀ i ∈ xs, i < 2^64
 
 def Test.tokens (site : Site) : Test → Array Token
-  | .interval lo hi => #[site.token (toString lo),site.token "..",site.token (toString hi)]
+  | .interval lo hi => #[site.token (toString lo),site.token "..=",site.token (toString hi)]
   | .choices xs => (("[" :: List.intersperse "," (xs.map toString) ++ ["]"]).map site.token).toArray
 
-/-- Both emitted forms test exactly the declared values. The half-open interval
-    requires a representable upper bound, including at the largest word. -/
+/-- Both emitted forms test exactly the declared values. The interval
+    includes both endpoints, even the largest word. -/
 theorem Group.membership (h : Group g raw) (site : Site) :
     ∃ form : Test, form.fits ∧ g.membership site = form.tokens site ∧
       ∀ i, form.accepts i ↔ ∃ key, Has raw key i := by
   let values := g.members.map Prod.snd
   let lo := values.foldl min values[0]!
-  let hi := values.foldl max lo + 1
+  let hi := values.foldl max lo
   have filled : values.toList ≠ [] := by simpa [values] using h.numbered.1
   have distinct : values.toList.Nodup := by simpa [values] using h.index.legal.values
   have meaning (v : Nat) : v ∈ values.toList ↔ ∃ key, Has raw key v := by
@@ -76,20 +76,25 @@ theorem Group.membership (h : Group g raw) (site : Site) :
       exact ⟨k,_,h.numbered,ok⟩
     · rintro ⟨k,_,numbered,mem⟩
       exact ⟨(k,v),h.numbered.unique numbered ▸ mem,rfl⟩
-  by_cases compact : hi-lo = values.size ∧ hi < 2^64
+  have fits (v : Nat) (mem : v ∈ values.toList) : v < 2^64 := by
+    simp only [values,Array.toList_map,List.mem_map] at mem
+    obtain ⟨x,present,rfl⟩ := mem
+    exact (h.index.legal.bounds x present).2
+  unfold CodeGroup.membership
+  rw [g.test.get.property, List.map_toArray]
+  by_cases compact : hi+1-lo = values.size
   · have nonzero : values.size ≠ 0 := by simpa using filled
-    refine ⟨.interval lo hi,⟨by omega,compact.2⟩,?_,fun i => ?_⟩
-    · simp only [CodeGroup.membership,Test.tokens,Id.run, Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq]
-      rw [if_pos compact]
-      rfl
-    · exact (dense distinct lo hi rfl rfl compact.1 i).trans (meaning i)
-  · refine ⟨.choices values.toList,⟨filled,distinct,?_⟩,?_,meaning⟩
-    · intro v mem
-      simp only [values,Array.toList_map,List.mem_map] at mem
-      obtain ⟨x,present,rfl⟩ := mem
-      exact (h.index.legal.bounds x present).2
-    · simp only [CodeGroup.membership,Test.tokens,Id.run, Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq]
-      rw [if_neg compact]
-      rfl
+    have ordered : lo ≤ hi := by omega
+    have interval (i : Nat) : lo ≤ i ∧ i ≤ hi ↔ i ∈ values.toList := by
+      rw [← dense distinct lo (hi+1) rfl rfl compact i]
+      omega
+    refine ⟨.interval lo hi,⟨ordered,fits hi ((interval hi).mp ⟨ordered,Nat.le_refl hi⟩)⟩,?_,
+      fun i => (interval i).trans (meaning i)⟩
+    simp only [CodeGroup.testWords,Test.tokens,beq_iff_eq]
+    rw [if_pos compact]
+    rfl
+  · refine ⟨.choices values.toList,⟨filled,distinct,fits⟩,?_,meaning⟩
+    simp only [CodeGroup.testWords,Test.tokens,beq_iff_eq]
+    rw [if_neg compact]
 
 end ViveProofs.Codes

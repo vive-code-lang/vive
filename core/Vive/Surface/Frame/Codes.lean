@@ -147,15 +147,8 @@ def Codes.codeAt? (name : String) (tokens : Array Token) (i : Nat) (codes : Code
       return {ref with read := term, extra := ref.extra + 2}
   return ref
 
-/-- Unique consecutive values need only one range. Otherwise retain source order. -/
-def CodeGroup.membership (group : CodeGroup) (site : Site) : Array Token := Id.run do
-  let values := group.members.map Prod.snd
-  let lo := values.foldl min values[0]!
-  let hi := values.foldl max lo + 1
-  if hi - lo == values.size && hi < 2^64 then
-    return #[site.token (toString lo),site.token "..",site.token (toString hi)]
-  let entries := List.intersperse "," (values.toList.map toString)
-  return (("[" :: entries ++ ["]"]).map site.token).toArray
+def CodeGroup.membership (group : CodeGroup) (site : Site) : Array Token :=
+  group.test.get.val.map site.token
 
 /-- A word-valued static expression needs the cell itself. Other
     expressions index the column's table after resolving the same name. -/

@@ -7,6 +7,19 @@ from caller import Caller, NATIVE, SOURCE, SURFACE, VIVE, WORD, observe
 
 
 class Members(Caller):
+    def test_whole_family_at_integer_limits(self):
+        fn = self.export("""codes Tail = High=word.max Low=18446744073709551613 Middle
+codes Ends = Zero Last=word.max
+codes Only = Last=i8.max
+pub fn caller(n:word) -> range ends last:word
+  small := i8(n & 127)?
+  return word(n in Tail::*), word(n in Ends::*), word(small in Only::*)
+""", [WORD])
+        last = 2**64 - 1
+        for n in (0, 1, 126, 127, last - 3, last - 2, last - 1, last):
+            assert observe(fn, n) == (n >= last - 2, n in (0, last), n % 128 == 127)
+        self.check_framed("sourceProgram")
+
     def test_physical_file_entries(self):
         self.source.write_text("""pub proc answer in out?:word ok out err -
   call hidden out ?
