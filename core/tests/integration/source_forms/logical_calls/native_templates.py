@@ -497,6 +497,25 @@ pub fn caller(i:word) -> first total own:word
         expected = subprocess.check_output([VIVE, "run", self.source, "caller", "1"])
         assert subprocess.check_output([VIVE, "run", emitted, "caller", "1"]) == expected
 
+    def test_local_function_type_origins(self):
+        (self.work / "weigh.vive").write_text("""type Tag = u8
+fn bump<T:integer>(x:word):word => word(T(x) +% 1)
+pub fragment Measure(place direct, place mixed, place src, syntax Shape) local calc
+  calc := fn(x:word):word
+    return bump<Tag>(x)? *% 3 +% bump<Shape>(x)?
+  direct = bump<Tag>(src)?
+  mixed = calc(src)?
+""")
+        fn = self.export("""import weigh (Measure)
+type Tag = u16
+pub fn caller(n:word) -> lit mix:word
+  let a b:word
+  expand Measure(a, b, n, Tag)
+  return a, b
+""", [WORD])
+        assert observe(fn, 255)[:2] == (0, 256)
+        self.check_framed()
+
     def test_nested_template_call_origins(self):
         (self.work / "weigh.vive").write_text("""fn item_cost(x:word): word
   return x * 11

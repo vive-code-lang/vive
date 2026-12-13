@@ -33,8 +33,7 @@ private def body (run : Compile Unit) (at_ : Site) (h : Logical.Header) (tokens 
     editor?, blockValue? := editor?.map fun _ => .resident
     reserved := s.reserved.union outer, logical, calls := s.calls
     tables := s.tables, codes := s.codes, shapes := s.shapes, placeTypes := s.placeTypes
-    cursor := {path := s.cursor.path,tokens,placeNames := scope.union lexical,
-               values? := s.cursor.values?, scalarEndpoint? := s.cursor.scalarEndpoint?}
+    cursor := {s.cursor with tokens, pos := 0, placeNames := scope.union lexical, fieldNames := {}}
   }
   let child := fields.foldl (fun st (alias,path) => st.bindPlace alias path) child
   let (h,child) ← if h.needsResultType then do
