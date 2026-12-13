@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Word
 import Vive.Core.Optimize.Entries
 import Vive.Core.Foreign.Profile
 import Vive.Core.Native.HostABI.Interface
@@ -7,22 +6,6 @@ import Vive.Core.Native.HostABI.Symbols
 import Vive.Core.Native.Prepare
 
 namespace Vive.Core.Native
-
-private def usesGeneratedSymbol (frames : Frames) (w : Optimizer.Workers.Frame) (base symbol : String) : Bool := Id.run do
-  if symbol == base || (w.proc.decl.callback.isSome && symbol == base ++ "_callback") then return true
-  if symbol == base ++ "_fp_expr" then
-    return match w.proc.decl.nativeLeaf with
-      | some (.ambient (.expressionCall ..)) | some (.ambient (.expressionGroup ..)) => true
-      | _ => false
-  if (Parallel.gates w.proc).any (fun pc =>
-    let name := base ++ "_joined_" ++ toString pc
-    symbol == name || symbol == name ++ "_frame") then return true
-  if symbol == base ++ "_body" then return frames.privateBanks.contains w.proc.decl.name
-  if symbol == base ++ "_reserved" then return frames.reserves w.proc.decl.name
-  if symbol == base ++ "_finite" then return w.finiteRow.isSome
-  if symbol == base ++ "_full" then return w.stores.isSome
-  if symbol == base ++ "_checked" then return w.checkedInputs.isSome
-  return symbol == base ++ "_range" && !w.ranges.guarded.isEmpty
 
 /-- Ambient workers use IEEE runtime names independently of ordinary entry admission. -/
 def Lowering.usesIeeeRuntime (l : Lowering) : Bool :=
@@ -71,39 +54,32 @@ private def runtimeFunctions : List String :=
   ["vv_clz64", "vv_ctz64", "vv_pack_flags", "vv_byte_mismatch", "vv_byte_word_mismatch",
    "vv_slots_find", "vv_slots_mask", "vv_fill_uniform", "vv_fill_ends"]
 
-/-- Build the entry index once. Most providers never need the generated
-    worker names or the IEEE environment, so resolve those on demand. -/
+/-- Build the entry index once and resolve type names and the IEEE environment on demand. -/
 structure ProviderRule where
   lowering : Lowering
   entries : EntryIndex
   types : Thunk (Std.HashSet String)
-  generated : Thunk (List (Optimizer.Workers.Frame × String))
   ieee : Thunk Bool
 
 def Lowering.providerRule (l : Lowering) (exported : String) : ProviderRule where
   lowering := l
   entries := l.graph.entryIndex exported
   types := Thunk.mk fun _ => l.layout.typeIndex
-  generated := Thunk.mk fun _ => l.workerFrames.zip (l.graph.procs.map (l.symbol ·.decl.name))
   ieee := Thunk.mk fun _ => l.usesIeeeRuntime
 
 /-- Prototypes must be usable alongside the selected C declarations. -/
 def ProviderRule.check (rule : ProviderRule) (symbol : String) (shape : Provider) : Result Unit := do
   let l := rule.lowering
-  let namePrefix := l.layout.namePrefix
   -- A header call uses the declaration already supplied by pthread.h.
   if shape != .header && symbol.startsWith "pthread_" && l.graph.procs.any (fun q => Parallel.hasGate q || q.decl.threadSafeForeign) then
     throw s!"foreign C symbol '{symbol}' conflicts with the concurrent POSIX runtime"
   if rule.entries.contains symbol then
     throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
-  if !(shape matches .header | .cleanup _) && HostABI.runtimeSymbol symbol then
+  if !(shape matches .cleanup _) && HostABI.runtimeSymbol symbol then
     throw s!"foreign C symbol '{symbol}' is reserved by the native runtime"
   if fpRuntimeSymbol symbol && rule.ieee.get then
     throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
-  if runtimeFunctions.contains symbol ||
-      l.widths.any (fun width => C.signedShiftName namePrefix width == symbol) ||
-      l.lanes.any (fun (op,width) => C.laneName namePrefix op width == symbol) ||
-      (symbol.startsWith namePrefix && rule.generated.get.any fun (w, base) => usesGeneratedSymbol l.frames w base symbol) then
+  if runtimeFunctions.contains symbol then
     throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
   if rule.types.get.contains symbol then
     throw s!"foreign C symbol '{symbol}' conflicts with a C type name"

@@ -14,7 +14,7 @@ private def affineStep (e : Emitter) (cleanups : List (List Nat)) (sites : Guard
   -- Neighbor fusion in the scalar emitter may jump to a subsequent PC.
   -- Each projected point already records its complete operation sequence.
   if let .bin fn dst x y := op then
-    return e.atPC pc (.text (e.place dst ++ " = " ++ C.binary fn (e.arg x) (e.arg y) e.layout.namePrefix ++ ";"))
+    return e.atPC pc (.text (e.place dst ++ " = " ++ C.binary fn (e.arg x) (e.arg y) e.helperPrefix ++ ";"))
   let next := s!"aff_next_{entry}_{pc}"
   let text ← Instructions.emitOp e cleanups pc op yes no .ordinary sites[pc]?
   return e.atPC pc (text.retarget (C.label yes) next ++ "\n" ++ Statement.mark next ++ " ;")
@@ -58,7 +58,7 @@ private def pointAddress (base : String) (a : Access) (row column : String) : St
   s!"{base} + {row} * UINT64_C({a.address.row}) + {column} * UINT64_C({a.address.column})"
 
 private def packedSymbol (e : Emitter) (entry : Nat) : String :=
-  e.helperSymbols (s!"transpose_{e.procedureId e.proc.decl.name}_{entry}")
+  s!"{e.helperPrefix}transpose_{e.procedureId e.proc.decl.name}_{entry}"
 
 private def packedTile (copy : Transpose) (lanes : Nat) : String := Id.run do
   let width := copy.input.width

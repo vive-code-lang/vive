@@ -17,7 +17,7 @@ def recordScalar (pc : Nat) := C.label pc ++ "_record_scalar"
 private def Emitter.recordOp (e : Emitter) : RecordValidation.RowOp → String
   | .copy dst a => s!"{e.place dst} = {e.arg a};"
   | .binary op dst a b =>
-    let value := C.binary op (e.arg a) (e.arg b) e.layout.namePrefix
+    let value := C.binary op (e.arg a) (e.arg b) e.helperPrefix
     s!"{e.place dst} = {value};"
   | .read dst _ offset layout _ =>
     String.intercalate "\n" (["{"] ++ readElement layout s!"row + UINT64_C({offset})" ++

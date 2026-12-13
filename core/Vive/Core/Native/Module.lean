@@ -27,17 +27,28 @@ def CallBoundary.context (boundary : CallBoundary)
   { lookup := imported, isCallback := abi.isCallback,
     admittedFields := if abi matches .callbacks then false else boundary.admitsByteLoans }
 
+/-- Keep private code inside the runtime namespace. Embedded groups and
+    scan kernels retain their qualifier after the common `vv_` stem. -/
+private def codePrefix (typePrefix : String) := "vv_rt_" ++ typePrefix.drop "vv_".length
+
+private def workerNames (scope : String) : Nat → String :=
+  let stem := scope ++ "p_"
+  fun i => stem ++ toString i
+
 /-- The checked program, worker ABI and runtime requirements of one C translation unit. -/
 structure Module where
   effects : EffectPlan
   graph : Checked
   layout : Layout
+  helperPrefix : String := codePrefix layout.namePrefix
   frames : Frames
   inputs : InputPlan
   zeroInputs : Thunk ContextCalls.ZeroInputs := Thunk.mk fun _ => {}
   procedureIds : Std.HashMap String Nat
   debugInfo : Option DebugInfo := none
-  localSymbols : Array String := #[]
+  localSymbols : Array String :=
+    let symbol := workerNames helperPrefix
+    Array.ofFn fun i : Fin graph.procs.length => symbol i.val
   rowImage? : String → Option RowImage := fun _ => none
   faulty : List String
   widths : List WordWidth
@@ -53,38 +64,22 @@ structure Module where
   admittedFP : Bool := false
   admittedByteLoans : Bool
 
-private def symbolAt (namePrefix : String) (id : Nat) := namePrefix ++ "p_" ++ toString id
+def procName (namePrefix : String) (names : List String) (name : String) :=
+  workerNames (codePrefix namePrefix) (names.idxOf name)
 
-def procName (namePrefix : String) (names : List String) (name : String) := symbolAt namePrefix (names.idxOf name)
-
-def Module.procedureId (m : Module) (name : String) :=
-  match m.procedureIds[name]? with
-  | some i => i
-  | none => m.graph.procs.length
+def Module.procedureId (m : Module) (name : String) := m.procedureIds[name]!
 
 /-- The numeric position distinguishes specializations and private procedures
     even when their human-readable C suffixes coincide. -/
 def readableSuffix (name : String) : String :=
   name.map fun c => if c.isAlphanum || c == '_' then c else '_'
 
-def Module.symbol (m : Module) (name : String) : String :=
-  let id := m.procedureId name
-  if m.localSymbols.isEmpty then symbolAt m.layout.namePrefix id else m.localSymbols[id]!
+def Module.symbol (m : Module) (name : String) := m.localSymbols[m.procedureId name]!
 
 def Module.withDebug (m : Module) (info : DebugInfo) : Module :=
   let names := m.graph.procs.toArray.mapIdx fun i q =>
-    symbolAt m.layout.namePrefix i ++ "_" ++ readableSuffix q.decl.sourceName
+    m.localSymbols[i]! ++ "_" ++ readableSuffix q.decl.sourceName
   {m with debugInfo := some info, localSymbols := names}
-
-/-- Allocate internal C names outside the module's foreign symbols. -/
-def Module.helperSymbols (m : Module) : String → String :=
-  let foreigns := m.graph.procs.filterMap (·.decl.foreignSymbol)
-  fun suffix => Id.run do
-    let mut name := m.layout.namePrefix ++ suffix
-    for _ in foreigns do
-      if !foreigns.contains name then break
-      name := name ++ "_"
-    return name
 
 /-- A private store with bulk resident transfers can replace its flags with
     an exact interval representation. An exposed record, foreign observer or

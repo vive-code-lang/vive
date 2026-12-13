@@ -44,7 +44,7 @@ def start (pair : String) : Parse (Start × String) := fun ts => do
   let claim := "vv_rt_pair_first(&" ++ pair ++ ")"
   let (pre,ts) := optionalText ("(" ++ claim ++ ",") ts
   let .name symbol :: .symbol "(" :: ts := ts | none
-  guard (symbol.startsWith "vv_p_")
+  guard (symbol.startsWith "vv_rt_p_")
   if let some target := reservedName? symbol then
     guard (!pre)
     let ts ← consume claim ts

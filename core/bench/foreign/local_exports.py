@@ -140,8 +140,8 @@ pub fn a_p_0(x:word) -> out:word
         host.write_text('#include "providers.h"\n' + host.read_text())
         run_client(supplied.stdout, '-fno-inline', '-Werror=missing-prototypes')
         symbols = subprocess.check_output(['nm', exe], text=True)
-        assert 'vv_local_6_vive_a_p_0' not in symbols
-        assert 'vv_local_10_vive_a_p_0_p_0' in symbols
+        assert 'vv_rt_local_6_vive_a_p_0' not in symbols
+        assert 'vv_rt_local_10_vive_a_p_0_p_0' in symbols
         refused(generate('--inline-root', 'vive_unknown', *first), 'unknown local export symbol')
         selected = ['--inline-root', 'vive_a', '--inline-root', 'vive_a_p_0']
         leading = generate('--host-prototypes', *selected, *first, '--from', *second)
@@ -151,7 +151,7 @@ pub fn a_p_0(x:word) -> out:word
         assert leading.stdout == mixed.stdout == trailing.stdout
         run_client(leading.stdout, '-fno-inline', '-Werror=missing-prototypes')
         symbols = subprocess.check_output(['nm', exe], text=True)
-        assert 'vv_local_6_vive_a_p_0' not in symbols and 'vv_local_10_vive_a_p_0_p_0' not in symbols
+        assert 'vv_rt_local_6_vive_a_p_0' not in symbols and 'vv_rt_local_10_vive_a_p_0_p_0' not in symbols
         probe = work / 'probe.c'
         probe.write_text('#include "providers.h"\n#include "generated.h"\n')
         wrong = 'bool a0(int64_t, uint64_t *);'

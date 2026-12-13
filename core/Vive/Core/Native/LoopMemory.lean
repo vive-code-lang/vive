@@ -102,7 +102,7 @@ def Emitter.boundedCopy (e : Emitter) (site : BoundedCopy.Site e.proc) (scalar :
 
 private def Emitter.stripStatement (e : Emitter) (index : String) : StripLoop.Statement → String
   | .set d a => e.place d ++ " = " ++ e.arg a ++ ";"
-  | .bin f d a b => e.place d ++ " = " ++ C.binary f (e.arg a) (e.arg b) e.layout.namePrefix ++ ";"
+  | .bin f d a b => e.place d ++ " = " ++ C.binary f (e.arg a) (e.arg b) e.helperPrefix ++ ";"
   | .read d v layout => String.intercalate "\n" (["{"] ++
       readElement layout (e.place v ++ ".data + " ++ index) ++ [e.place d ++ " = value;", "}"])
 

@@ -2824,8 +2824,9 @@ typed backing for all nested descriptors throughout the call.
 
 The wrapper symbol MUST be an ASCII C identifier beginning with `vive_`.
 Choose this name independently of the Core procedure name. The frame
-runtime and private disposal entries use `vv_rt_`. Adding a frame or
-a disposer cannot reserve a public wrapper name such as `vive_init`.
+runtime, generated workers and their private helpers use `vv_rt_`.
+Private worker numbering cannot reserve a public wrapper such as
+`vive_init` or a C provider outside that namespace.
 Raw C providers must avoid `vv_rt_` and `main`.
 
 For a public `repr C` product or a fixed array with a C object representation,

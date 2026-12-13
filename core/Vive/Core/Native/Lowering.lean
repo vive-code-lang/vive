@@ -17,8 +17,8 @@ def Lowering.definitions (l : Lowering) (inlineRoot : Option InlineRoot := none)
     (plan.requestedInlines inlineWorkers) tableReads providers frames
 
 def Lowering.wordHelpers (l : Lowering) : List String :=
-  l.widths.map (C.signedHelper l.layout.namePrefix) ++
-    l.lanes.map fun (op,width) => C.laneHelper l.layout.namePrefix op width
+  l.widths.map (C.signedHelper l.helperPrefix) ++
+    l.lanes.map fun (op,width) => C.laneHelper l.helperPrefix op width
 
 def Lowering.renderWithTypes (l : Lowering) (inlineRoot : Option InlineRoot := none)
     (tables : PreparedTables := .empty) (prepared : LinearByteFold.PreparedKernels := fun _ => none)

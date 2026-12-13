@@ -55,7 +55,7 @@ private def worker (typed : Bool) (helpers : List Trampoline) (tokens : Tokens) 
     (Scalar.Parser.readBody Variable.name entries source)
   let rich := fun rs => forkBlock helpers (h.params++vars) rs <|> block (h.params++vars) rs true
   let (w,tempCount) ← plain <|> readControl h.name h.params vars ts rich
-  guard ((w.name.startsWith "vv_p_" || w.name.startsWith "p_") && allDistinct (w.vars.map Variable.slot))
+  guard ((w.name.startsWith "vv_rt_p_" || w.name.startsWith "p_") && allDistinct (w.vars.map Variable.slot))
   guard (w.vars.all (fun v => Types.supports v.ty))
   return {symbol := w.name,proc := dispatch w pre,signed := h.signed,banked := h.banked,literals,tempCount}
 

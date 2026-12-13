@@ -43,7 +43,7 @@ def Emitter.laneFrame (e : Emitter) (plan : Plan e.proc) : LaneFrame e.proc wher
   writes := plan.writebacks.filter fun (slot, _) => !e.discardedDivResults.contains slot
   arg := e.arg
   place := LoopLanes.boundPlace e plan
-  namePrefix := e.layout.namePrefix
+  namePrefix := e.helperPrefix
   imageEntry? := imageEntry? e
   slots := e.slots
   storedWords := e.storedWords

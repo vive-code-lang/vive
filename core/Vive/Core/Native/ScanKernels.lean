@@ -15,7 +15,7 @@ private def compileKernel (k : Kernel) (graph : Checked) : Result String := do
   let l ← Lowering.prepare graph root "vv_scan_body_" false (separate := true) (inputs := some (({} : InputPlan).insert root inputs))
   let l : Lowering := {l with libraryScans := false}
   let defs ← WorkerBody.render (l.planWorkers (PreparedTables.empty.words l.graph) (fun _ => none)) none (fun _ => pure [])
-  return String.intercalate "\n" (("#define vv_scan_body_entry " ++ l.toModule.symbol root) :: defs)
+  return String.intercalate "\n" (("#define vv_rt_scan_body_entry " ++ l.toModule.symbol root) :: defs)
 
 /-- Related scans share a checked library. Delay both admission and
     specialization until an export needs the worker. -/
@@ -44,6 +44,6 @@ private def kernel : Kernel → Thunk (Result String)
 
 def kernelDefinitions (m : Module) (used : List Kernel) : Result (List String) :=
   used.mapM fun k => do
-    return (← (kernel k).get).replace "vv_scan_body_" (k.stem m)
+    return (← (kernel k).get).replace "vv_rt_scan_body_" (k.stem m)
 
 end Vive.Core.Native.Scan

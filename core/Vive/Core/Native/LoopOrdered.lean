@@ -76,7 +76,7 @@ private def initialWord (e : Emitter) (name : Nat → String) (value : Motion.In
     | Motion.Operand.entry a => e.arg a
     | .temp i => name i
   match value with
-  | .binary f x y => C.binary f (operand x) (operand y) e.layout.namePrefix
+  | .binary f x y => C.binary f (operand x) (operand y) e.helperPrefix
   | .zeros side x => C.countZeros side false (operand x)
   | .select cmp a b x y => "(" ++ Vive.C.compare cmp (operand a) (operand b) ++
       " ? " ++ operand x ++ " : " ++ operand y ++ ")"

@@ -30,6 +30,6 @@ structure Kernel where
 
 def Kernel.find? (k : Kernel) (name : String) := k.functions.find? (fun f => f.worker.name == name)
 
-def known (name : String) := name.startsWith "vv_scan_byte_find_" || name.startsWith "vv_scan_byte_rfind_"
+def known (name : String) := name.startsWith "vv_rt_scan_byte_find_" || name.startsWith "vv_rt_scan_byte_rfind_"
 
 end Vive.C.Views.Search

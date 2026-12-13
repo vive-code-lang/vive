@@ -278,7 +278,7 @@ run_cmd
   let data : Array UInt8 := #[0,0,90,0,7,90,0,0,0,0,0,0,0]
   let cases_ : List (String × Option UInt64 × UInt64) := [("find",some 0,2),("rfind",none,5)]
   for (kind,start,want) in cases_ do
-    let name := "vv_scan_byte_" ++ kind ++ "_"
+    let name := "vv_rt_scan_byte_" ++ kind ++ "_"
     let some k := kernels.find? (·.alias.startsWith name) | throwError "missing byte search"
     unless k.invoke ⟨data,start,90,none⟩ == some ⟨true,some want⟩ do
       throwError "incorrect byte search index"

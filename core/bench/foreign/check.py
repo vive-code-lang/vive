@@ -103,11 +103,36 @@ def check_batch_names(temp):
                     "local_leaf", "vive_separate_leaf", "--trust-foreign-module", source], check=True)
 
 
+def check_imported_worker_names(temp):
+    source, helper = temp/"caller.vive", temp/"helper.vive"
+    source.write_text('import "helper.vive" (input)\n'
+                      "extern c fn fetch(x:word):word = vv_p_3\n"
+                      "pub fn run(x:word):word => fetch(input(x)?)?\n")
+    host = """
+bool vv_p_3(uint64_t x, uint64_t *y) { *y = x + 1; return true; }
+int main(void) {
+    uint64_t out;
+    return !(vive_run(6, &out) && out == 7);
+}
+"""
+    # The unchanged client must still link when the imported module gains a worker.
+    for body in ("pub fn input(x:word):word => x\n",
+                 "fn step(x:word):word => x\npub fn input(x:word):word => step(x)?\n"):
+        helper.write_text(body)
+        unit = emit(source, "run", [source])
+        assert unit.returncode == 0, unit.stderr
+        binary = temp/"provider"
+        subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-I", CORE/"runtime",
+                        "-x", "c", "-", "-o", binary], input=unit.stdout + host, text=True, check=True)
+        subprocess.run([binary], check=True)
+
+
 def main():
     with TemporaryDirectory() as directory:
         temp = Path(directory).resolve()
         check_provider_headers(temp)
         check_batch_names(temp)
+        check_imported_worker_names(temp)
         provider = EXAMPLE / "cursor.vive"
         client = EXAMPLE / "read-cursors.vive"
         alias = temp / "alias.vive"

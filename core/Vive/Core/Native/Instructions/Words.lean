@@ -182,7 +182,7 @@ def Emitter.wordBinary (e : Emitter) (pc : Nat) (edges : Edges) (f : Bin) (i : N
   let assign := edges.assign (e.place i)
   let highZero := arithmetic == .zeroHigh
   if highZero && f matches .mulHi then return assign (e.arg (.lit 0))
-  let scalar := fun () => assign (C.binary f (e.arg x) (e.arg y) e.layout.namePrefix)
+  let scalar := fun () => assign (C.binary f (e.arg x) (e.arg y) e.helperPrefix)
   if e.debugInfo.any (·.stepping) then return scalar ()
   if let some pair := (if highZero then none else WordProducts.followedBy? e.proc f i x y edges.yes) then
     return "{ const vv_product_words product = vv_word_product(" ++ e.arg x ++ ", " ++ e.arg y ++ "); " ++
@@ -191,7 +191,7 @@ def Emitter.wordBinary (e : Emitter) (pc : Nat) (edges : Edges) (f : Bin) (i : N
   -- Keep the operands narrow when the destination already discards the
   -- upper bits or the operand bounds show they are zero.
   if e.narrowBinary pc i f x y then
-    return assign (C.binary f (low x) (low y) e.layout.namePrefix)
+    return assign (C.binary f (low x) (low y) e.helperPrefix)
   if let (.shr, .reg j, .lit k) := (f,x,y) then
     if let some rule := WordNarrow.shift? e.narrowWords j k then
       let expr := match rule with

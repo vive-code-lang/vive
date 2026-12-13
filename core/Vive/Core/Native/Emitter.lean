@@ -111,8 +111,9 @@ structure Emitter extends Optimizer.Workers.Frame, Module where
   /-- Library kernels bottom out in primitive operations and the source loop. -/
   libraryScans : Bool := true
   discardedDivResults : List Nat := []
-  copySymbol : String := layout.namePrefix ++ "copy_bounded"
   byteTables : Thunk (Std.HashMap Nat Nat) := Thunk.mk fun _ => ByteTable.plan proc effects.procedure?
+
+def Emitter.copySymbol (e : Emitter) := e.helperPrefix ++ "copy_bounded"
 
 def Emitter.tableSize? (e : Emitter) (i : Nat) : Option Nat :=
   if i < e.argumentCount || e.debugInfo.isSome || e.fieldHomes.contains i then none
@@ -150,7 +151,6 @@ def Module.controlSymbols (m : Module) : Array String :=
 structure Lowering extends Module where
   protectedNames : Array String := toModule.controlSymbols
   workerFrames : List Optimizer.Workers.Frame
-  copySymbol : String := toModule.helperSymbols "copy_bounded"
   libraryScans : Bool := true
 
 /-- Construct into the next consumer's place. Walk backwards so a pack
@@ -268,7 +268,7 @@ def Lowering.emitter (l : Lowering) (frame : Optimizer.Workers.Frame) : Emitter 
   let strict := l.protectsWorker frame.proc.decl.name
   let symbols := if strict then l.protectedNames else l.localSymbols
   let m := {l.toModule with fpEnvironment := strict, admittedFP := strict && l.admittedFP, localSymbols := symbols}
-  let e : Emitter := {toModule := m, toFrame := frame, libraryScans := l.libraryScans, copySymbol := l.copySymbol}
+  let e : Emitter := {toModule := m, toFrame := frame, libraryScans := l.libraryScans}
   {e with fieldHomes := PrefixHome.plan e e.constructorHomes}
 
 end Vive.Core.Native

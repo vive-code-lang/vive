@@ -49,8 +49,9 @@ Link the provider’s implementation alongside `runtime/runtime.c`.
 
 Choose an ASCII C name beginning with `vive_`, such as `vive_ordering`.
 Raw C providers must avoid `main` and the [frame runtime](../runtime/runtime.h)
-prefix `vv_rt_`. Linking that runtime leaves public names such as `vive_init`
-available to the application.
+prefix `vv_rt_`. Generated workers and their arithmetic, scan and
+disposal helpers share that prefix. A dependency’s private worker numbers do
+not affect the caller’s C provider names or public symbols.
 
 This example calls the [index ordering procedure](../bench/defradb-ordering/ordering.vive) with one sort field and one matching index field. The two directions differ, so the procedure returns `2` for a reverse scan. The C return value indicates whether the procedure completed successfully. The output word carries its decision.
 
@@ -113,7 +114,7 @@ projections can use `Detail.ready` or `member_fields.Payload.ready`.
 The Rust trait calls the associated type `Detail`.
 
 - Use `--public-prefix PREFIX` for concrete public procedures defined in the module. To select entries individually, pass `PROCEDURE C_SYMBOL` pairs. The [incremental exporter](native_artifacts.py) removes retired exports for each requested source and prefix. Groups sharing an output directory need distinct C symbols.
-- Add `--interface FILE` for headers and a JSON manifest. Each item in `exports` names its declaration, files, providers and checked workers. For an imported worker, `procedure` is the name declared in its source file. `instance` identifies its checked specialization. A re-export can select that worker under a different name. Worker symbols describe generated C before Clang optimization. Source coordinates survive elimination of a separate worker definition.
+- Place `--interface FILE` immediately after `export-many` or `export-local` to request a JSON manifest. Each item in `exports` names its declaration, files, providers and checked workers. For an imported worker, `procedure` is the name declared in its source file. `instance` identifies its checked specialization. A re-export can select that worker under a different name. Read each worker’s `symbol` from the manifest when inspecting generated C. Private names can change across builds. Clang may inline or remove the worker. Source coordinates survive elimination of a separate worker definition.
 - `sources` lists the selected files and paths that could change the selection. A dotted name such as `std.bfloat16` always selects the installed library. At the command line, the file argument `std/bfloat16.vive` selects a local file if present and otherwise uses the installed file. The [incremental exporter](native_artifacts.py) tracks that local path, so creating the file updates the export. Unrelated directory changes leave the export cached. See the [CMake and Ninja guide](../../python/README.md#rebuild-on-edits-with-ninja) for tracking these paths in an external build.
 - Use `export-local --interface FILE` to emit internal-linkage definitions on stdout for inclusion in a caller. Each `--from` starts a source group with its own selection, grants and mapping. See [batch export checks](../bench/foreign/local_exports.py).
 - For static initializers, `nativeC tables FILE` emits each public literal or computed table in declaration order. Each tab-separated row contains the name, unsigned width in bits and checked decimal values.

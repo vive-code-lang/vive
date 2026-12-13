@@ -18,14 +18,7 @@ def Kernel.root : Kernel → String
   | .rfind => "byte_rfind"
   | .finite => "f32_view_finite"
 
-/-- A kernel may contain multiple checked workers. Reserve their entire C namespace. -/
-def Kernel.stem (k : Kernel) (m : Module) : String := Id.run do
-  let foreigns := m.graph.procs.filterMap (·.decl.foreignSymbol)
-  let base := m.layout.namePrefix ++ "scan_" ++ k.root ++ "_"
-  for i in [:foreigns.length] do
-    let stem := base ++ toString i ++ "_"
-    unless foreigns.any (·.startsWith stem) do return stem
-  return base ++ toString foreigns.length ++ "_"
+def Kernel.stem (k : Kernel) (m : Module) := m.helperPrefix ++ "scan_" ++ k.root ++ "_"
 
 def Kernel.symbol (k : Kernel) (m : Module) := k.stem m ++ "entry"
 

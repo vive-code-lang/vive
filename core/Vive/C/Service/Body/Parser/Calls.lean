@@ -35,7 +35,7 @@ def actual (vs : Vars) : Parse Actual := fun ts => do
 
 def callHead (vs : Vars) : Parse Call
   | .name fn :: .symbol "(" :: tokens => do
-    guard (fn.startsWith "vv_p_" || fn.startsWith "p_")
+    guard (fn.startsWith "vv_rt_p_" || fn.startsWith "p_")
     let (rows,ts) ← match banks tokens with
       | some (rows,.symbol "," :: ts) => some (rows,ts)
       | some (rows,.symbol ")" :: ts) => some (rows,.symbol ")" :: ts)

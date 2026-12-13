@@ -174,19 +174,28 @@ private theorem passed {bad : Bool} {msg : String} {next : Result Unit}
 private theorem reject {α : Type} (msg : String) (k : α → Result Unit) : (throw msg >>= k) = .error msg := rfl
 
 private theorem vacant (rule : ProviderRule) (h : rule.check name shape = .ok ()) :
-    ¬rule.entries.contains name ∧ ¬rule.types.get.contains name := by
+    ¬rule.entries.contains name ∧ ¬rule.types.get.contains name ∧
+    (HostABI.runtimeSymbol name → ∃ width, shape = .cleanup width) := by
   unfold ProviderRule.check at h
   simp only [reject,pure_bind] at h
   obtain ⟨_,h⟩ := passed h
   obtain ⟨entry,h⟩ := passed h
+  obtain ⟨role,h⟩ := passed h
   obtain ⟨_,h⟩ := passed h
   obtain ⟨_,h⟩ := passed h
-  obtain ⟨_,h⟩ := passed h
-  exact ⟨entry,(passed h).1⟩
+  refine ⟨entry,(passed h).1,?_⟩
+  intro runtime
+  cases shape <;> simp [runtime] at role ⊢
+
+/-- Only the compiled disposer can claim an entry in the runtime namespace. -/
+theorem runtime_disposer (h : checkForeignSymbols l sym = .ok ps) (provider : (name,p) ∈ ps)
+    (runtime : HostABI.runtimeSymbol name) : ∃ width, p = .cleanup width := by
+  obtain ⟨_,_,catalog⟩ := checked h
+  exact (vacant _ (catalog.allowed _ provider)).2.2 runtime
 
 theorem available {l : Lowering} (h : (l.providerRule sym).check name shape = .ok ()) :
     name ≠ sym ∧ name ∉ l.layout.typeNames := by
-  obtain ⟨denied,occupied⟩ := vacant _ h
+  obtain ⟨denied,occupied,_⟩ := vacant _ h
   change ¬(l.graph.entryIndex sym).contains name at denied
   constructor
   · intro eq

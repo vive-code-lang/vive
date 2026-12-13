@@ -247,7 +247,7 @@ private def Helpers.literal (h : Helpers) (w : WorkerPlan) (reads : TableReads)
     let (symbol,count,data) := match reads.literal? name with
       | some t => (t.symbol name,t.count,t.declaration name)
       | none =>
-        let symbol := w.toModule.helperSymbols s!"literal_bytes_{h.literals.size}"
+        let symbol := w.toModule.helperPrefix ++ s!"literal_bytes_{h.literals.size}"
         (symbol,words.size,"static " ++ tableDeclaration words .u8 (some symbol))
     {h with locations := h.locations.insert name (symbol,count), literals := h.literals.push data}
 
