@@ -21,14 +21,25 @@ def readSlot (j : Json) : Result Slot :=
             live := ← j.getArrVal? 2 >>= fromJson?}
   else fromJson? j
 
-/-- Only admission keys store an unlocated row as its words and a plain
-    slot as a triple. Reconstruct the ordinary declaration for recovery. -/
+def readHeader (j : Json) : Result Proc :=
+  if j.getArr?.isOk then do
+    let get := j.getArrVal?
+    return {name := ← get 0 >>= fromJson?, sourceName := ← get 1 >>= fromJson?, params := ← get 2 >>= fromJson?,
+            args := [], locals := [], body := #[], yes := ← get 3 >>= fromJson?, no := ← get 4 >>= fromJson?,
+            labels := ← get 5 >>= fromJson?, location := ← get 6 >>= fromJson?, origin := ← get 7 >>= fromJson?,
+            issuedIn := ← get 8 >>= fromJson?, valueInputs := ← get 9 >>= fromJson?, takenInputs? := ← get 10 >>= fromJson?,
+            requiredReadOnly := ← get 11 >>= fromJson?, stagedResults := ← get 12 >>= fromJson?,
+            spawn? := ← get 13 >>= fromJson?, capabilities := ← get 14 >>= fromJson?}
+  else fromJson? j
+
+/-- The body and its callees share the key reader for compact or
+    attributed headers, rows and slots. -/
 def KeyProc := Proc
 
 instance : ToJson KeyProc := ⟨InputKey.procedure⟩
 instance : FromJson KeyProc where
   fromJson? j := do
-    let h : Proc ← j.getArrVal? 0 >>= fromJson?
+    let h ← j.getArrVal? 0 >>= readHeader
     let rows ← j.getArrVal? 1 >>= Json.getArr? >>= Array.mapM readRow
     let args ← j.getArrVal? 2 >>= Json.getArr? >>= Array.mapM readSlot
     let locals ← j.getArrVal? 3 >>= Json.getArr? >>= Array.mapM readSlot
@@ -38,7 +49,7 @@ instance : FromJson KeyProc where
 structure Inputs where
   decl : KeyProc
   code : Array Instr
-  calls : List (Proc × Bool)
+  calls : List (KeyProc × Bool)
   deriving ToJson,FromJson
 
 /-- The complementary positions and final modifiers in a memo header. -/

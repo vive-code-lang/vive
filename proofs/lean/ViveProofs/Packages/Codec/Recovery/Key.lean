@@ -8,44 +8,6 @@ open Vive.Core
 open Vive.Compiler.Package (InputKey)
 open scoped Vive.Compiler.Package.WordCodec
 
-private def caller (x : Proc × Bool) := (procedure x.1,x.2)
-
-private theorem pair : Reconstruct caller := by
-  rintro ⟨a,b⟩
-  change (do
-    let ⟨x⟩ : ULift.{0} Proc := ← (fromJson? (toJson a)).map ULift.up
-    let ⟨y⟩ : ULift.{0} Bool := ← (fromJson? (toJson b)).map ULift.up
-    return (x,y)) = .ok (procedure a,b)
-  rw [read_procedure,Roundtrip.restored];rfl
-
-private theorem pair_fixed : Fixed caller := by
-  intro j x ok
-  cases j <;> try contradiction
-  rename_i arr
-  rcases arr with ⟨ls⟩
-  rcases ls with _ | ⟨lhs,tail⟩
-  · contradiction
-  rcases tail with _ | ⟨rhs,rest⟩
-  · contradiction
-  cases rest with
-  | nil =>
-    change (do
-      let ⟨a⟩ : ULift.{0} Proc := ← (fromJson? lhs).map ULift.up
-      let ⟨b⟩ : ULift.{0} Bool := ← (fromJson? rhs).map ULift.up
-      return (a,b)) = .ok x at ok
-    cases a : fromJson? (α := Proc) lhs <;> rw [a] at ok
-    · contradiction
-    cases b : fromJson? (α := Bool) rhs <;> rw [b] at ok
-    · contradiction
-    cases ok
-    simp [caller,procedure_fixed a]
-  | cons _ _ => contradiction
-
-private theorem pair_wire : SameJson caller := by
-  rintro ⟨a,b⟩
-  change Json.arr #[toJson (procedure a), toJson b] = Json.arr #[toJson a,toJson b]
-  rw [write_procedure]
-
 private theorem plain_row (l : Line) : readRow (InputKey.line l) = .ok (text l) := by
   unfold InputKey.line
   split
@@ -72,13 +34,20 @@ private theorem plain_wire (l : Line) : InputKey.line (text l) = InputKey.line l
     · cases l; simp_all [text, Line.words]
     · rfl
 
+private theorem plain_header (d : Proc) :
+    readHeader (InputKey.header d) = .ok (procedure d) := by
+  unfold InputKey.header
+  split
+  · simp [readHeader,Json.getArrVal?,Json.getArr?,pure,Except.pure,Except.isOk,Except.toBool,bind,Except.bind,Roundtrip.restored,procedure]
+  · exact read_procedure _
+
 private def KeyProc.project : KeyProc → KeyProc := procedure
 
 private theorem keyproc_read : Reconstruct KeyProc.project := by
   intro d
   change Proc at d
   change (do
-    let h : Proc ← fromJson? (toJson {d with body := #[], args := [], locals := [] : Proc})
+    let h ← readHeader (InputKey.header {d with body := #[], args := [], locals := []})
     let rows ← (d.body.map InputKey.line).mapM readRow
     let args ← (d.args.toArray.map InputKey.slot).mapM readSlot
     let locals ← (d.locals.toArray.map InputKey.slot).mapM readSlot
@@ -88,7 +57,7 @@ private theorem keyproc_read : Reconstruct KeyProc.project := by
   have rows := Reconstruct.array (show Reconstruct text from plain_row) d.body
   change (d.body.map InputKey.line).mapM readRow = .ok (d.body.map text) at rows
   have slots := ViveProofs.Json.array _ _ plain_slot
-  rw [read_procedure, rows, slots, slots]
+  rw [plain_header, rows, slots, slots]
   exact congrArg Except.ok (procedure_stable d)
 
 private theorem keyproc_fixed : Fixed KeyProc.project := by
@@ -101,10 +70,48 @@ private theorem keyproc_wire : SameJson KeyProc.project := by
   change InputKey.procedure (procedure d) = InputKey.procedure d
   simp [InputKey.procedure,procedure,Array.map_map,Function.comp_def,plain_wire]
 
+private def caller (x : KeyProc × Bool) := (KeyProc.project x.1,x.2)
+
+private theorem pair : Reconstruct caller := by
+  rintro ⟨a,b⟩
+  change (do
+    let ⟨x⟩ : ULift.{0} KeyProc := ← (fromJson? (toJson a)).map ULift.up
+    let ⟨y⟩ : ULift.{0} Bool := ← (fromJson? (toJson b)).map ULift.up
+    return (x,y)) = .ok (KeyProc.project a,b)
+  rw [keyproc_read,Roundtrip.restored];rfl
+
+private theorem pair_fixed : Fixed caller := by
+  intro j x ok
+  cases j <;> try contradiction
+  rename_i arr
+  rcases arr with ⟨ls⟩
+  rcases ls with _ | ⟨lhs,tail⟩
+  · contradiction
+  rcases tail with _ | ⟨rhs,rest⟩
+  · contradiction
+  cases rest with
+  | nil =>
+    change (do
+      let ⟨a⟩ : ULift.{0} KeyProc := ← (fromJson? lhs).map ULift.up
+      let ⟨b⟩ : ULift.{0} Bool := ← (fromJson? rhs).map ULift.up
+      return (a,b)) = .ok x at ok
+    cases a : fromJson? (α := KeyProc) lhs <;> rw [a] at ok
+    · contradiction
+    cases b : fromJson? (α := Bool) rhs <;> rw [b] at ok
+    · contradiction
+    cases ok
+    simp [caller,keyproc_fixed a]
+  | cons _ _ => contradiction
+
+private theorem pair_wire : SameJson caller := by
+  rintro ⟨a,b⟩
+  change Json.arr #[toJson (KeyProc.project a), toJson b] = Json.arr #[toJson a,toJson b]
+  rw [keyproc_wire]
+
 def Inputs.project (s : Inputs) : Inputs := ⟨KeyProc.project s.decl,s.code,s.calls.map caller⟩
 
 private theorem projected (p : KeyProc) : fromJson? (toJson p) = .ok (KeyProc.project p) := keyproc_read p
-private theorem pairs (ps : List (Proc × Bool)) : fromJson? (toJson ps) = .ok (ps.map caller) := pair.list ps
+private theorem pairs (ps : List (KeyProc × Bool)) : fromJson? (toJson ps) = .ok (ps.map caller) := pair.list ps
 attribute [local simp] projected pairs
 
 theorem inputs_read : Reconstruct Inputs.project := by

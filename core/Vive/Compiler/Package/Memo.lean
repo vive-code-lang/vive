@@ -78,14 +78,25 @@ def InputKey.slot : Core.Slot → Json
   | {name, ty, live} => Json.arr #[toJson name, toJson ty, toJson live]
   | s => toJson s
 
+/-- A plain memo header omits only fields fixed by the defaults below.
+    Other headers use the full declaration codec. -/
+def InputKey.header : Proc → Json
+  | {name,sourceName,params,args := [],locals := [],yes,no,labels,body := ⟨[]⟩,location,origin,issuedIn,
+     valueInputs,takenInputs?,requiredReadOnly,stagedResults,spawn?,capabilities} =>
+    .arr #[toJson name,toJson sourceName,toJson params,toJson yes,toJson no,toJson labels,toJson location,
+       toJson origin,toJson issuedIn,toJson valueInputs,toJson takenInputs?,toJson requiredReadOnly,
+       toJson stagedResults,toJson spawn?,toJson capabilities]
+  | d => toJson d
+
 def InputKey.procedure (d : Proc) : Json :=
-  .arr #[toJson {d with body := #[], args := [], locals := []},
+  .arr #[header {d with body := #[], args := [], locals := []},
     .arr (d.body.map line), .arr (d.args.toArray.map slot), .arr (d.locals.toArray.map slot)]
 
 /-- Value inputs and staged results identify the body-visible slots
     in the declaration after placement and loan cleanup. -/
 def InputKey.logical (k : Admission.Inputs) : Json :=
   let n := InputKey.normalized k
+  letI : ToJson Proc := ⟨InputKey.procedure⟩
   Json.mkObj [("decl",InputKey.procedure n.decl),
     ("code",toJson n.code), ("calls",toJson n.calls),
     ("records",toJson (k.records.map (·.name))), ("preserved",toJson n.preserved)]
