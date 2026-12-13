@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT))
 from scripts.migrate491.driver import main, observer
 
 
-OUTCOMES = {"packed": 3082, "bindings": 524, "numbers": 260}
+OUTCOMES = {"packed": 3082, "bindings": 524, "numbers": 260, "receivers": 45, "call_order": 11}
 
 
 def run(*args):

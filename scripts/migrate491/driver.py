@@ -9,15 +9,15 @@ import sys
 import tempfile
 import tomllib
 
-from . import (assignments, builtins, byte_index, calls, conditions, forwarding, literals,
-               loops, native, numbers, packages, parallel, policies, products, returns,
+from . import (assignments, builtins, byte_index, call_order, calls, conditions, forwarding, literals,
+               loops, methods, native, numbers, packages, parallel, policies, products, returns,
                signatures, spawn, substitutions, templates, values)
 from .build import ROOT, observer
 from .draft import observe_files
 from .edits import Source
 from .project import observe_project
 
-FRAME_RULES = (byte_index, calls, conditions, forwarding, literals, numbers, parallel, returns)
+FRAME_RULES = (byte_index, call_order, calls, conditions, forwarding, literals, methods, numbers, parallel, returns)
 LINE_RULES = (assignments, builtins, loops, native, policies, products, signatures, spawn, substitutions, templates)
 
 

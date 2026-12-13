@@ -31,9 +31,7 @@
        | .ok name => pure name
 --- a/core/Vive/Surface/Frame/Expressions/Calls.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Calls.lean
-@@ -348,4 +348,5 @@
+@@ -348,2 +348,3 @@
    let ⟨t,_,callee⟩ := call
-   let args ← call.operands
 +  if callee.frame.formals.isEmpty && !callee.frame.entry.isEmpty then observeEmptyFrame t callee true
-   let hints ← if !callee.typeParams.isEmpty then do
-     let results ← match dests with
+   let args ← call.operands
