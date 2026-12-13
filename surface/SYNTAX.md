@@ -52,6 +52,7 @@ In the [signed difference example](spec/examples/value-widths.vive),
 `a b:u8` gives both parameters the same type. The result type is
 `i16`. A single expression after `=>` supplies the result.
 
+<!-- vive:check -->
 ```vive
 pub fn difference(a b:u8):i16 => i16(a) - i16(b)
 ```
@@ -69,6 +70,7 @@ the input label is `true`, so `read(true: 9)?` returns 9.
 For a longer body, put the statements on indented lines.
 This definition produces the same result.
 
+<!-- vive:check -->
 ```vive
 pub fn difference(a b:u8):i16
   left := i16(a)
@@ -83,6 +85,10 @@ For inputs 4 and 254, the following command returns −250.
 <!-- vive:run -->
 ```sh
 ./vive run surface/spec/examples/value-widths.vive difference 4 254
+```
+
+```json
+{"status":"ok","result":-250}
 ```
 
 To use the result in another function, write `delta := difference(x, y)?`.
@@ -177,6 +183,7 @@ passes both `x` and one to `add_step`. See the
 Put related results in the final group of the signature. For example,
 the usual shape in this decoder has zero width and flags.
 
+<!-- vive:check -->
 ```vive
 places: word
 fn decode tag -> kind, width flags=0
@@ -203,6 +210,7 @@ Inside a logical procedure, spaces can separate names, literals and
 simple indexed paths in a call or constructor. Here the two constructor
 fields become the two inputs of the tested call.
 
+<!-- vive:check -->
 ```vive
 places: word
 record Point repr C x y:word derive copy forget
@@ -297,6 +305,7 @@ A `record` or `resource` can declare the usual value of an
 integer field. Here `stride` defaults to one for a contiguous span.
 The caller supplies `first` and names `count` after the omitted field.
 
+<!-- vive:check -->
 ```vive
 places: word
 record Span<T> repr C first:T stride:word=1 count:word derive copy forget
@@ -624,6 +633,7 @@ A call inside a loop can introduce a scalar local in its result position.
 Here each visit to `read_small` starts with a vacant `part`. On refusal
 the branch supplies the value used by the sum.
 
+<!-- vive:check -->
 ```vive
 places: word
 fn read_small(i):word
@@ -691,6 +701,7 @@ it. Use `move row` to transfer an existing local.
 A `fn` allocates fresh results after the inputs. Use `proc` to choose
 a slot explicitly or to name a Core frame state such as `%Deque.empty`.
 
+<!-- vive:check -->
 ```vive
 signature Exchange(take old:word, out? add:word) -> out old ! old
 proc exchange:Exchange
@@ -710,6 +721,7 @@ The logical arguments are `move value, step` in that order.
 
 For one unnamed result, put its type after the closing parenthesis.
 
+<!-- vive:check -->
 ```vive
 record Point repr C x y:word derive copy forget
 fn point(x y:word):Point => .(..)
@@ -736,6 +748,7 @@ In an indented body, write `return` to supply a result, including on
 the last line. A result call such as `return lookup(key)?` propagates
 refusal. Bind a partial result to a named place to use it on refusal.
 
+<!-- vive:check -->
 ```vive
 pub fn cell_bytes(x:word):word
   if x <= u8.max return 1
@@ -752,6 +765,7 @@ several values and omit defaulted outputs. [Example with effects](../core/tests/
 An inline statement and an indented statement have the same effect.
 Use `return` to leave the function.
 
+<!-- vive:check -->
 ```vive
 fn tick(edit count:word)
   count++
@@ -786,6 +800,7 @@ when a tag is missing and to the label when a tag is unknown or repeated.
 
 ### Get a value from a match
 
+<!-- vive:check -->
 ```vive
 pub fn price(kind:bytes, units:word):word
   rate := match kind
@@ -816,6 +831,7 @@ both locals. [Examples with owners and shadowed names](../core/tests/integration
 
 ### Assign the first matching value
 
+<!-- vive:check -->
 ```vive
 pub fn schedule(high ready:bool) -> priority:word
   priority = 1
@@ -886,6 +902,7 @@ for the results.
 Use `=` for a place already in scope, including a vacant output.
 To share a local across branches, declare it before the branch.
 
+<!-- vive:check -->
 ```vive
 pub fn choose(n:word):word
   let answer:word
@@ -918,6 +935,7 @@ When only a few inputs vary, write the calculation once with
 `each [a b c]`. For example, read three binary32 samples at
 independent positions.
 
+<!-- vive:check -->
 ```vive
 fn read_rgb(src:bytes, r g b:word) -> red green blue:f32
   red green blue = f32.from_bits(src.u32le[each [r g b]])?
@@ -942,6 +960,7 @@ A result tuple can repeat a scalar literal with `..literal`. The
 destination list determines the width. In this example the first
 assignment creates `0, 0, last`, and the return supplies `0, 1, 1`.
 
+<!-- vive:check -->
 ```vive
 fn reset(last:word) -> a b c:word
   left middle right := ..0, last
@@ -971,6 +990,7 @@ fields. Positional operands follow declaration order. A field count
 error shows the constructor as written, including any import qualifier.
 If you supply too few fields, it names the first missing field.
 
+<!-- vive:check -->
 ```vive
 record Sample<T> tag:word low high:T scale:u8 derive copy forget
 
@@ -1128,6 +1148,7 @@ infers `T` from `n`. For an empty case, write `m:Maybe<u16> := Empty()`
 or `m := Maybe.Empty<u16>()`. A declared destination also supplies
 unused type arguments when the qualifier names the same alias.
 
+<!-- vive:check -->
 ```vive
 variant Token = End | Letter byte:u8
 
@@ -1152,6 +1173,7 @@ keeps the declared names in between.
 To use all the fields of a record throughout a procedure, write `(..)`
 after the input name. The caller still passes the whole record.
 
+<!-- vive:check -->
 ```vive
 record Span repr C low high:word derive copy forget
 fn width(span(..):&Span) -> n:word => high - low
@@ -1177,6 +1199,7 @@ If `span` is a shared borrow, its fields stay read-only.
 When a loop should use the same small configuration throughout, pass
 the record by value to the procedure containing the loop.
 
+<!-- vive:check -->
 ```vive
 record Mask repr C keep high:u8 derive copy forget
 
@@ -1220,12 +1243,13 @@ and the input in that order.
 Use an indexed edit when the caller has a sequence of updates for one
 resident. The body names the item and captures the outer places it uses.
 
+<!-- vive:check -->
 ```vive
 places: word
 arithmetic wrapping
 record Score repr C points derive copy forget
 
-fn add(edit rows:slots<Score>, at, edit attempts, amount) -> total
+fn add_score(edit rows:slots<Score>, at, edit attempts, amount) -> total
   edit rows[at] as row(points) -> total?
     attempts += 1
     points += amount
@@ -1351,6 +1375,7 @@ at the start of its body. The place captures the index for that iteration.
 Each access uses the collection’s usual permissions and bounds check.
 For a writable window use `for place job in edit jobs[first,count]`.
 
+<!-- vive:check -->
 ```vive
 record Job repr C ticks:word derive copy forget
 fn charge edit jobs:mutview<Job>, start:word
@@ -1376,6 +1401,7 @@ and the collection paths in the same order. Without `over`, a length
 mismatch refuses before the first visit. Put `where` after the inputs
 and any bounds to filter visits.
 
+<!-- vive:check -->
 ```vive
 fn apply samples factors:word[] edit dst:mutview<word>
   for sample factor place output in samples factors dst where sample != 0
@@ -1566,6 +1592,7 @@ To reuse the inputs and choose the results separately, leave the
 exits off the signature. The functions below inherit the same
 type parameter and input. Only the second names its result.
 
+<!-- vive:check -->
 ```vive
 signature Input<T>(x:T)
 fn value:Input:T => x
@@ -1627,6 +1654,7 @@ If a splice repeats a place already in the header, the diagnostic names
 that place. Omit the extra declaration or give each splice a qualifier
 when a procedure needs two sets of the same inputs.
 
+<!-- vive:check -->
 ```vive
 places: word
 signature Cell values:view<word> index
@@ -1753,6 +1781,7 @@ Use a [place selection](#name-a-place-and-choose-its-lifetime) in a
 header when the procedure works with one row of a larger collection.
 If several procedures need the same selection, put it in the role.
 
+<!-- vive:check -->
 ```vive
 record Cell repr C low high:word derive copy forget
 signature edit: cells[which](low):Cell[2]
@@ -1775,6 +1804,7 @@ A method supplies the place before the dot as the first input. An inherent
 method such as `Pair_read` lives in the module that declares `Pair`. Use
 `methods` to select another function or an interface member for this file.
 
+<!-- vive:check -->
 ```vive
 record Pair left right:word derive copy forget
 type Row = Pair
@@ -2071,6 +2101,7 @@ the Boolean after it. To keep bare `Stop` elsewhere, as in
 
 Use a conditional mask when a flag comes from a narrow field.
 
+<!-- vive:check -->
 ```vive
 codes Notice = Changed=12
 pub fn observe(changed:u8):word
@@ -2106,6 +2137,7 @@ Declare `pub codes Event` to share a family. Import it by name or
 choose a shorter name, as in `import events (Event as E)` followed by
 `E::Start`. An unmarked family stays in its defining file.
 
+<!-- vive:check -->
 ```vive
 codes Event = Unknown Start Stop
 codes Outcome = Unknown Accepted Rejected
@@ -2347,6 +2379,7 @@ A row can pair a comparison with an arithmetic operation. Write the
 operator on its own in the table. Use its name between operands or
 before `=` in a numeric update. Braces mark the comparison here.
 
+<!-- vive:check -->
 ```vive
 static table Rules
   > +% 1
@@ -2367,6 +2400,7 @@ destination, where an operator cannot serve as a place name.
 Give a common choice a trailing default. Here `step_one` adds 1.
 The loop supplies its own amounts and skips the zero row.
 
+<!-- vive:check -->
 ```vive
 family Step(name, amount=1)
   fn step_{name}(n:word) -> result:word => n + amount
@@ -2766,6 +2800,7 @@ A `view<T>` or `mutview<T>` has a `.stride` in bytes. The compiler
 knows it as soon as it specializes `T`. You can read it without
 opening the view, allocating a row or asking C++ for its size.
 
+<!-- vive:check -->
 ```vive
 fn row_size<T>() -> size:word
   let rows:view<T>
@@ -2938,6 +2973,7 @@ both the read and the write use the order and index selected before
 
 You can name a layout for the values your program works with.
 
+<!-- vive:check -->
 ```vive
 type Samples = bytes<u24be>
 
@@ -3000,6 +3036,7 @@ as in `fn nonzero<T:integer>(n:T):bool => n != 0`.
 By default a failed integer operation or conversion refuses. To end the
 computation on such a failure, pin the function to `[trap]`.
 
+<!-- vive:check -->
 ```vive
 pub fn step [trap] (n:u8):u8 => n + 1
 ```
@@ -3011,6 +3048,7 @@ check or a refused call inside `step` would still use its refusal handler.
 Choose the default type and arithmetic policy independently.
 Here `previous(0)` returns the maximum word.
 
+<!-- vive:check -->
 ```vive
 places: word
 arithmetic wrapping
@@ -3100,6 +3138,7 @@ floating environment and requires the module's ambient grant.
 Use `domain` for values that callers must distinguish even when their
 representations are identical. Use `type` for another name for the same type.
 
+<!-- vive:check -->
 ```vive
 pub domain Octet = u8
 pub fn invert(x:Octet):Octet => ~x
@@ -3128,6 +3167,7 @@ A declared integer destination can accept a narrower integer of
 the same signedness when every value fits. Here the comparison and assignment
 widen `floor` to `i16`. Neither can refuse.
 
+<!-- vive:check -->
 ```vive
 fn raise_floor(floor:i8, score:i16) -> result:i16
   result = score
@@ -3220,6 +3260,7 @@ either type work the same way.
 
 Use a type’s properties to write a single operation for both float formats.
 
+<!-- vive:check -->
 ```vive
 fn exponent<F:float>(x:F):word => x.bits[F.fraction_bits,F.exponent_bits]
 ```
@@ -3276,6 +3317,7 @@ For example, `i64.min.bits` is `0x8000000000000000`.
 
 Select a range first when the **whole record** must fit.
 
+<!-- vive:check -->
 ```vive
 fn increment(edit data:buffer<u8>, start:word)
   data[start,12].u16be[@2] += 1
@@ -3297,6 +3339,7 @@ Use `..` where several arguments already have their parameter names.
 Here `expand Add(result, .., 1)` expands to `expand Add(result, x, y, 1)`.
 The declaration loop supplies `name` and `T` to `instantiate Sum ..`.
 
+<!-- vive:check -->
 ```vive
 fragment Add(place dst, x, y, extra)
   dst = x + y + extra
@@ -3323,6 +3366,7 @@ one argument. The indented addition completes the declaration opened
 by `Named` and uses its wrapping arithmetic. The fragment passes two
 values to that procedure. With `base = word.max`, `shifted` returns 6.
 
+<!-- vive:check -->
 ```vive
 family Named name inputs
   arithmetic wrapping
@@ -3349,6 +3393,7 @@ An ordinary parameter evaluates its argument once. Each
 invocation gets a private place for the value. In `Head`, `using`
 holds the supplied owner until the caller leaves the scope.
 
+<!-- vive:check -->
 ```vive
 fragment Head(place dst, block)
   using block
@@ -3373,6 +3418,7 @@ example, `fragment Sum(static count, row:word[count], data:word[])`
 takes an array of the chosen length and a read-only view. A type
 parameter lets the caller choose the element width.
 
+<!-- vive:check -->
 ```vive
 fragment Twice syntax T place dst value:T
   dst = value + value
@@ -3437,6 +3483,7 @@ If the body calls a local function from the caller, pass its name
 as a `syntax` input. In this example the
 `..` in `next(..)` selects the fragment input named `n`.
 
+<!-- vive:check -->
 ```vive
 fn next(edit n:word):word
   n += 1
@@ -3468,6 +3515,7 @@ Pass a label as a `syntax` input to share it with the caller. To define
 the shared label inside the fragment, write `{target}:` for the input
 `syntax target`. Give a private label a distinct name, such as `again:`.
 
+<!-- vive:check -->
 ```vive
 fragment Drain(place n, syntax empty)
   if n == 0 goto empty
@@ -3490,6 +3538,7 @@ fn drain(val n:word):bool
 Use a [statement fragment](spec/SPEC.md#expand-declarations-at-compile-time)
 when the same operations apply to places with different storage.
 
+<!-- vive:check -->
 ```vive
 record Tally repr C count bytes_seen:word derive copy forget
 
@@ -3601,6 +3650,7 @@ A generic call can take its floating precision from another input or
 the declared result, even when the caller uses a parameter such as
 `F:float`. Here `x` gives `0.98` the precision selected for `F`.
 
+<!-- vive:check -->
 ```vive
 fn scale<T:float>(value factor:T):T => value * factor
 pub fn reduce<F:float>(x:F):F => scale(x, 0.98)?
@@ -3683,6 +3733,7 @@ complete three-byte cell. In `data.u24be[4..]`, the cut skips four cells.
 
 Return several shared windows together. Here both borrow `src`.
 
+<!-- vive:check -->
 ```vive
 fn split(src:bytes, cut:word) -> front back:bytes
   return src[..cut], src[cut..]
@@ -3939,6 +3990,7 @@ on the same thread, give each active call
 `patch` needs a writable buffer. `length` only reads it. Both work
 with the buffer owned by the frame.
 
+<!-- vive:check -->
 ```vive
 variant Payload = Empty | Data items:buffer<u8>
 record Frame body:Payload
