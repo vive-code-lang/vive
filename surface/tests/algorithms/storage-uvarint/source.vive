@@ -1,29 +1,14 @@
-// Based on the ascending key wire format in DefraDB storage::keys::utils.
-module storage_uvarint;
-pub domain Width = 1..9;
-pub domain Word = 0..18446744073709551615;
-pub sum Decoded { Missing, Found(Width,Word) }
+pub import "../../stdlib/be/keys.vive" (Width, width, write)
 
-pub read(view input:Bytes)->Decoded {
-    size := Word(input.len);
-    if size == 0 { return Missing(); }
-    first := Word(input[0]);
-    if first < 240 { return Found(Width(1),first); }
-    if first <= 247 {
-        if size < 2 { return Missing(); }
-        return Found(Width(2),240 + ((first-240) << 8) + Word(input[1]));
-    }
-    width := first-246;
-    if size < width { return Missing(); }
-    value:Word := 0;
-    i:Word := 1;
-    while i < width {
-        value = (value << 8) | Word(input[i]);
-        i = i+1;
-    }
-    return Found(Width(width),value);
-}
+# The Rust adapter uses the returned width to borrow the original suffix.
+pub fn read(input:bytes) -> tag:word count:word value:word
+  decoded := keys.read(input)?
+  match decoded
+    Missing => return 0, 0, 0
+    Found(n, x) => return 1, word(n), x
 
-pub window(view input:Bytes,first:Word,last:Word)->Decoded {
-    return read(input[first..last]);
-}
+pub fn window(input:bytes, first last:word) -> tag:word count:word value:word
+  return read(input[first..last])?
+
+pub fn window_write(edit output:mutbytes, first last value:word):Width
+  return write(edit output[first..last], value)?

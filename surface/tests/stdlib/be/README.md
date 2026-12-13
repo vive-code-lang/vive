@@ -32,6 +32,11 @@ the header. It does not check that the payload is present.
 {"status":"ok","result":{"tag":"Header","payload":[0,0]}}
 ```
 
+The [DefraDB key codec](keys.vive) reads and writes an unsigned
+storage key. It distinguishes a missing prefix from a present
+value and its encoded width. See the [storage replay and Rust
+adapter](../../algorithms/storage-uvarint/README.md).
+
 ## Replay the cases
 
 ```sh
