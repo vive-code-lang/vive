@@ -11,7 +11,7 @@ See [stored alternatives](../../spec/SPEC.md#s-outcome-001) and
 Run these checks from the repository root after building Vive.
 
 ```sh
-python3 -m unittest surface.tests.component.test_pattern_bindings
+python3 -m unittest surface.tests.component.test_pattern_bindings surface.tests.component.test_pattern_binding_receiver
 python3 surface/tests/pattern-bindings/replay.py
 ```
 
@@ -19,7 +19,9 @@ The tests compare the two implementations with [43 saved outcomes](cases.json),
 including refusals. [The test adapter](wire.vive) decodes the original eight
 words into typed arguments. Its checked conversions enforce the saved tag,
 boolean and inactive padding conventions. These conventions belong to the saved
-inputs. The C client checks that refusal leaves its output untouched.
+inputs. The C client checks that refusal leaves its output untouched. The replay
+requires a Boolean status, eight unsigned input words and one output word
+on success or none on refusal. It rejects duplicate JSON fields.
 
 The component tests also replay a relocated export, check ownership on every
 arm and exercise a long expression under an imported alternative. See the
