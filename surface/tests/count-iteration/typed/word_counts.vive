@@ -1,0 +1,45 @@
+pub domain Count = 0..=18446744073709551615
+pub domain Value = 0..=18446744073709551615
+domain Tiny = 0..=7
+
+pub fn total [trap] (input:span, limit:Count):Value
+  on fail
+    fault()
+  result:Value := 0
+  for i in ..word(limit)
+    result += Value(input[i])
+  return result
+
+pub fn nonzero [trap] (input:span, limit:Count):Count
+  on fail
+    fault()
+  hits:Count := 0
+  for i in ..word(limit)
+    if input[i] == 0
+      continue
+    hits += 1
+  return hits
+
+pub fn first [trap] (input:span, limit:Count):Count
+  on fail
+    fault()
+  for i in ..word(limit)
+    if input[i] != 0
+      return Count(i)
+  return limit
+
+pub fn captured(input:span, val limit:Count):Count
+  last:Count := 0
+  for i in ..word(limit)
+    limit = 0
+    last = Count(i + 1)
+  return last
+
+pub fn narrow [trap] (input:span, limit:Count):Value
+  on fail
+    fault()
+  result:Value := 0
+  for i in ..word(limit)
+    value := Tiny(input[i])
+    result += Value(value)
+  return result

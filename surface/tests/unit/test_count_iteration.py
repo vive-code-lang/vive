@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from surface.tests.native import Diagnostic, check, request
+from surface.tools.json_wire import encode
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -20,11 +21,11 @@ class CountIteration(unittest.TestCase):
         expected = case["expected"]
         if case["id"].startswith(("bad-", "full-word-bad-", "high-overflow", "high-full-word")):
             with self.assertRaises(Diagnostic) as caught:
-                request("run", path=str(file), entry=entry, inputs=inputs, **fields)
+                request("run", path=str(file), entry=entry, inputs=encode(inputs), **fields)
             self.assertEqual(caught.exception.code, "S_INPUT")
             self.assertFalse(expected["ok"])
             return
-        result = request("run", path=str(file), entry=entry, inputs=inputs, **fields)["observation"]
+        result = request("run", path=str(file), entry=entry, inputs=encode(inputs), **fields)["observation"]
         value = None
         if expected["ok"]:
             if "order" in case:

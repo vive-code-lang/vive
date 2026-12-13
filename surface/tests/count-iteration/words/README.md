@@ -1,9 +1,18 @@
-# Counted readonly word spans
+# Counted read-only word spans
 
-`for i in 0..end` now composes with ordinary readonly Words reads and checked
-Source helper windows. Each function has at most one explicit view root.
-The count is captured once; every reached load and conversion keeps its guard.
-An endpoint larger than the span can return early safely or trap on a later read.
+A count loop captures its bounds once. Each reached read and conversion
+checks the selected span or nominal domain. An early return can succeed
+even when the limit exceeds the span.
+
+Run `python3 -m unittest surface.tests.component.test_count_words`.
+The [typed workers](../typed/word_counts.vive) and [window client](../typed/words.vive)
+replay the twenty original histories through Reference and native C.
+They explicitly trap on a failed read, narrowing conversion or window.
+The C caller checks the complete backing span and its output sentinel.
+The tests also change an imported worker’s body and visibility while
+reusing the same client.
+
+## Original qualification
 
 The [contract](CONTRACT.md) and [twenty literal histories](CASES.json) were frozen
 at `b6f0386d77c3693bccb376527536efb592316309` before the compiler changed.
