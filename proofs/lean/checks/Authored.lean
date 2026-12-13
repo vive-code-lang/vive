@@ -57,7 +57,7 @@ run_cmd
     discard <| IO.ofExcept (model.certify req)
   let pair := Vive.Core.Ty.array 2 .octet
   for (name,ty) in [("vector_init",Vive.Core.Ty.word),("vector_get",.word),("vector_clear",.owner),
-                    ("vector_push",.owner),("vector_insert",.owner),
+                    ("vector_drop",.owner),("vector_push",.owner),("vector_insert",.owner),
                     ("vector_push_reserved",.owner),("vector_insert_reserved",.owner),
                     ("vector_extend",pair),("vector_assign",pair),
                     ("vector_push_slice",pair),("vector_write_reserved",pair),

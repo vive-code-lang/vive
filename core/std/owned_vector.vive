@@ -266,9 +266,6 @@ namespace vector
     buffer.release_empty vec ?
 
   pub fn drop<T>(take vec)
-    let item
-    while try buffer.take(vec, item)
-      drop item
     drop vec
 
   # Compare live elements without opening a hole or releasing either owner.

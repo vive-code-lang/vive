@@ -344,6 +344,11 @@ A vector holds an initialized prefix of length `len` in a buffer of at least tha
 | `vector_truncate` / `vector_clear` | Dispose of the suffix from front to back and retain capacity. Clear truncates to zero. A requested length at or above `len` retains all elements. | Always succeeds for disposable elements. |
 | `vector_drop` / `vector_release_empty` | Drop disposable residents from back to front and free storage, or release an already empty vector. | Empty-only release returns a populated vector to the caller. |
 
+The checked `vector_drop` worker delegates to recursive buffer disposal.
+The [Reference release model](../Vive/Core/Reference/ReleaseProof.lean)
+visits residents from last to first and releases each one’s children before
+its backing. One `drop` step can therefore release many allocations.
+
 For length at most capacity, both below $2^{64}$, the
 [reserved insertion model](../Vive/Core/Reference/Library/Collection/Dense/Insert/Model.lean)
 specifies the exact resulting sequence and tracks the offered item on both

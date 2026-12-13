@@ -167,7 +167,6 @@ def get : Registry
   | "vector_pop",[.word] => some (edit .pop (scalar 1 true) "Returns and removes the last item" "Refuses an empty vector")
   | "vector_swap_remove",[.word] => some (edit .swapRemove (scalar 2 true) "Replaces the removed word with the last item" bad)
   | "vector_swap",[.word] => some (edit .swap (scalar 3) "Swaps the two selected words" bad)
-  | "vector_drop",[.word] => some (edit .release (scalar 1) "Disposes the vector" "Always succeeds")
   | "vector_append",[.word] => some append
   | "vector_fill_reserved",[t] => some (fill (t == .word))
   | "vector_extend_to",[t] => some (extendTo (t == .word))

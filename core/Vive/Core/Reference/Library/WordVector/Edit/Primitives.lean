@@ -75,6 +75,11 @@ private theorem takeLast (x : Input .swapRemove true) (src : f.object? i = some 
 def primitive (q : Operation) (s : Bool) (op : Op) (f : Frame) (m : Nat) :
     Option (Adapter.Effect (env (q := q) (s := s)) op f m) :=
   match q,s,op with
+  | .release,_,.drop i =>
+    if h : f.object? i = some .original ∧ m = 0 then
+      some ⟨true,f.set! i .vacant,1,fun x => by
+        obtain ⟨src,rfl⟩ := h
+        dsimp only; rw [Buffer.drop_op (original x src),Env.put]; rfl⟩ else none
   | .pop,ok,.take i j =>
     if h : f.object? i = some .original then
       some ⟨ok,if ok then consume f i j else f,m,fun x => pop x h⟩ else none
