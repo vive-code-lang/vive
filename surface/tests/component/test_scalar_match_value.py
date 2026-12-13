@@ -36,8 +36,8 @@ class ScalarMatchValue(unittest.TestCase):
         source = "domain Other = 2..=9\n" + SOURCE.read_text()
         for before, after, message in [
             ("picked:Positive", "picked:Other", "result expects Other"),
-            (ARM, "", "every case exactly once"),
-            (ARM, ARM + "\n    Ok(other) => other", "every case exactly once"),
+            (ARM, "", "missing Reply arm 'Ok'"),
+            (ARM, ARM + "\n    Ok(other) => other", "duplicate Reply arm 'Ok'"),
             (ARM, "    Ok(x,y) => x", "binding for each field"),
             ("Err => Positive(2 / (1 - word(mode)))", "Err => 1", "outside range"),
             ("return Out(picked)", "return Out(value)", "unknown place 'value'"),

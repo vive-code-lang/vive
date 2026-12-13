@@ -65,7 +65,7 @@ pub fn run(n:Data):Data => score(make(n)?)?
              "fn bad(s:Same):Signal => s", "expected Signal, found Same"),
             ("fn bad():Signal => Failed(1)", "expects 2 fields"),
             ("fn bad():Signal => Failed(1, 64)", "outside range"),
-            ("fn bad(val s:Signal):Data\n  match s\n    Ready => return 0", "every case exactly once"),
+            ("fn bad(val s:Signal):Data\n  match s\n    Ready => return 0", "missing Signal arm 'Failed'"),
             ("fn bad(val s:Signal):Data\n  match s\n    Ready => return 0\n    Failed(a,a) => return a",
              "duplicate local"),
             ("fn bad(val s:Signal):Data\n  match s\n    Ready => return 0\n"

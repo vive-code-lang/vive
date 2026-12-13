@@ -31,8 +31,8 @@ class MatchReturnArms(unittest.TestCase):
             check(CANDIDATE.replace("if mode == 0 return Out(error)", "if mode == 0 return Out(value)"))
 
     def test_each_arm_is_checked(self):
-        for arm in ("", "    Ok(_) => fail\n    Ok(other) => return Out(other)"):
-            with self.subTest(arm=arm), self.assertRaisesRegex(Diagnostic, "every case exactly once"):
+        for arm, reason in [("", "missing"), ("    Ok(_) => fail\n    Ok(other) => return Out(other)", "duplicate")]:
+            with self.subTest(arm=arm), self.assertRaisesRegex(Diagnostic, f"{reason} Result arm 'Ok'"):
                 check(CANDIDATE.replace("    Ok(_) => fail", arm))
         with self.assertRaisesRegex(Diagnostic, "result expects Out"):
             check(CANDIDATE.replace("Out(value) + Out(mode)", "true"))
