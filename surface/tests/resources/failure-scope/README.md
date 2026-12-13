@@ -38,6 +38,11 @@ and the [C observer](loops/observer.c) checks file events, finalization and
 untouched output on refusal. Replacing a return with a break can change which
 local binding supplies the result or which loop the control flow leaves.
 
+If a new reader called `extra` is live when one path breaks out of the loop,
+the ownership conflict names `extra`. Close it before the break. A second
+close on the same path reports that `extra` is no longer live. The instruction
+shown after the reason can still use the compiler’s physical slot names.
+
 ## Earlier checked failure-scope experiment
 
 The rest of this page records the [draft sources and qualifications](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/resources/failure-scope).

@@ -218,7 +218,7 @@ private def State.lexicalEnd (s : State) : Nat × Nat := Id.run do
   return (first.line,first.sourceColumn)
 
 /-- Introduce a lexical name after its backing slot has been selected. -/
-def nameLocal (name : Token) (n : String) (localOnly := true) : Compile Unit := do
+def nameLocal (name : Token) (n : String) (localOnly := true) (physical := n) : Compile Unit := do
   if name.text == "_" then return
   if (← get).scope.contains name.text then problem name s!"duplicate local '{name.text}'"
   modify fun s => {s with
@@ -229,7 +229,7 @@ def nameLocal (name : Token) (n : String) (localOnly := true) : Compile Unit := 
     scope := s.scope.insert name.text
     scopeNames := if name.text == n then s.scopeNames else
       let start := s.lexicalEnd
-      ⟨name.text,n,(name.line,name.sourceColumn),start,start⟩ :: s.scopeNames
+      ⟨name.text,physical,(name.line,name.sourceColumn),start,start⟩ :: s.scopeNames
     cursor := {s.cursor with placeNames := s.cursor.placeNames.insert name.text, fieldNames := s.cursor.fieldNames.erase name.text}}
 
 def localStorage (name : Token) (ty : String) (source : Option String := none) : Compile String := do
@@ -239,7 +239,9 @@ def localStorage (name : Token) (ty : String) (source : Option String := none) :
   let hidden := st.nested || name.text == "_" || st.types.contains name.text || st.calls.parameters.contains name.text || privateName name.text
   let n ← if hidden then fresh else pure name.text
   localSlot n ty source
-  if source.isNone then modify fun s => {s with newlyDeclared := n :: s.newlyDeclared}
+  modify fun s => {s with
+    slotLabels := if hidden && name.text != "_" then (n,name.text) :: s.slotLabels else s.slotLabels
+    newlyDeclared := if source.isNone then n :: s.newlyDeclared else s.newlyDeclared}
   return n
 
 def declare (name : Token) (ty : String) (source : Option String := none) : Compile String := do
@@ -291,16 +293,8 @@ def State.procedureBody (s : State) (declaration : Source.Declaration) : Source.
       if let some guardLines := s.matchGuards[i]? then lines := lines ++ guardLines
       lines := lines.push s.lines[i]
   let bindings := s.closeNames
-  -- A task binding cannot address storage in the body. In the source
-  -- map, pair it with the ticket consumed by the authored await.
-  let (sourceSlots,bindings) := if s.observations.isEmpty then (declaration.sourceSlots,bindings) else
-    bindings.foldr (fun place (slots,places) =>
-      match s.observations[place.slot]? with
-      | none => (slots,place :: places)
-      | some task => ((task.ticket,"await " ++ place.name) :: slots,{place with slot := task.ticket} :: places))
-      (declaration.sourceSlots,[])
   return {declaration with
-    body := lines, sourceSlots
+    body := lines, sourceSlots := s.slotLabels ++ declaration.sourceSlots
     scopedPlaces? := if bindings.isEmpty then none else some bindings
     labelPlaces := s.labelPlaces
     labelCleanup? := if s.labelCleanup.isEmpty then none else some s.labelCleanup

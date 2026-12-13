@@ -172,9 +172,10 @@ private def observe (binding : Token) (arm : Arm) (ty : String) : Compile Unit :
   -- Only await resolves this key. It has no physical storage to lend or
   -- transfer as an ordinary operand, even when it shadows another place.
   let key := "#await_" ++ ticket
-  nameLocal binding key false
+  nameLocal binding key false ticket
   let obs : Observation := ⟨ticket,arm.results.map Prod.snd⟩
-  modify fun s => {s with observations := s.observations.insert key obs}
+  modify fun s => {s with observations := s.observations.insert key obs
+                          slotLabels := (ticket,"await " ++ binding.text) :: s.slotLabels}
 
 def await (t : Token) : Compile Unit := do
   discard take

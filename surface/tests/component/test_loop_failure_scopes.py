@@ -30,7 +30,9 @@ class LoopFailureScopes(unittest.TestCase):
         source = loop(body)
         request('check', path=SOURCE, source=source)
         self.refusal(source.replace('        invoke p.close_reader(extra,unused) either\n', ''),
-                     'different ownership states')
+                     "different ownership states for 'extra'")
+        self.refusal(source.replace('        break', '        invoke p.close_reader(extra,again) either'),
+                     "'extra' is not definitely live")
         self.refusal(source.replace('finish(move h,Ok(total)', 'finish(move extra,Ok(total)'),
                      "unknown place 'extra'")
 

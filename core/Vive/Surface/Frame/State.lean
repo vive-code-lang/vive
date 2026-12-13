@@ -116,6 +116,8 @@ structure State where
   lines : Array Source.Line := #[]
   locals : Array String := #[]
   bindings : Std.HashMap String String := {}
+  /-- Labels for fresh storage. Arm-specific names of an existing place stay lexical. -/
+  slotLabels : List (String × String) := []
   scopeNames : List Source.ScopedPlace := []
   scopedPlaces : List Source.ScopedPlace := []
   privateLabels : Std.HashMap String String := {}

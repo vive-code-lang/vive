@@ -7,8 +7,8 @@ import Vive.Core.Requirements.Structural
     their identity. Different read loans retain their possible parents. -/
 namespace Vive.Core.Check
 
-private def ownershipConflict (slot : Slot) (old incoming : SlotState) : String :=
-  let reason := s!"different ownership states for '{slot.name}' at join"
+def ownershipConflict (name : String) (old incoming : SlotState) : String :=
+  let reason := s!"different ownership states for '{name}' at join"
   match old.present, incoming.present with
   | some true, some false | some false, some true =>
     reason ++ ". The slot is live on one path and vacant on another. Make the states agree or handle the paths separately"
@@ -20,7 +20,7 @@ def joinDifferent (slot : Slot) (width : Nat) (old incoming : SlotState) : Resul
     if incoming.origin? == some parent then return .borrowed parent
   if slot.ty.isLoan then
     if let some joined := old.joinReads? incoming width then return joined
-  unless slot.canForget do throw (ownershipConflict slot old incoming)
+  unless slot.canForget do throw (ownershipConflict slot.name old incoming)
   return .maybeScalar
 
 -- Borrow the declaration and its type once per differing slot.
