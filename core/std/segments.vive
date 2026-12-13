@@ -12,18 +12,18 @@ pub fragment Segments syntax i syntax items syntax source syntax counts local st
 
 # Visit consecutive chunks, giving the body the first index and active count.
 pub fragment Chunks length:word width:word syntax first syntax count local cursor size
-  cursor = 0
+  cursor := 0
   while cursor < length
-    size = min(width, length -% cursor)
-    guard size
-    first count = cursor size
+    size := min(width, length -% cursor)
+    guard size != 0
+    first count := cursor size
     cursor +%= size
     ..body
 
 pub fragment IndexedChunks length:word width:word syntax ordinal syntax first syntax count local next
-  next = 0
+  next := 0
   expand Chunks length width first count
-    ordinal = next
+    ordinal := next
     next +%= 1
     ..body
 
@@ -44,12 +44,12 @@ pub fragment Fill syntax target syntax count syntax value=0
 # Visit count offsets. Read step and base again at each position.
 pub fragment Offsets syntax i syntax pos syntax count syntax step
   for i in ..count
-    pos = i * step
+    pos := i * step
     ..body
 
 pub fragment OffsetsFrom syntax i syntax pos syntax base syntax count syntax step
   for i in ..count
-    pos = base + i * step
+    pos := base + i * step
     ..body
 
 # Row-major traversal. Each row evaluates its column count anew.

@@ -24,7 +24,11 @@ def requests(draft, root, features):
             raise ValueError(f"migrate {package.path} from source and repack it")
         deps = [p.identity for p in closure(package)]
         yield dict(package.source_request(), imports=deps, manifest=str(package.path),
-                   features=package.features)
+                   features=package.features, exports=list(package.exports))
+
+
+def _standard_module(file):
+    return "std." + ".".join(file.with_suffix("").parts)
 
 
 def providers(catalogs, packages, draft):
@@ -35,18 +39,27 @@ def providers(catalogs, packages, draft):
     for key, catalog in catalogs.items():
         package = packages[key]
         root = Path(package["directory"])
-        exports = dict(catalog["exports"])
+        exports = {path: set(names) for path, names in catalog["exports"]}
+        for path, name in catalog["members"]:
+            exports.setdefault(path, set()).add(name)
         edges = dict(catalog["edges"])
         for file in package["sources"] + package["templates"]:
             path = str(root / file)
             module = key.split("@")[0]
             if root == draft / "core/std":
-                module = "std." + ".".join(Path(file).with_suffix("").parts)
+                module = _standard_module(Path(file))
             for name, origins in _visible(path, exports, edges).items():
                 for origin in origins:
                     # Prefer the definition to any re-export when both are selected.
                     if origin == path or origin not in result[name]:
                         result[name][origin] = module
+        if root == draft / "core/std":
+            # A draft caller could reach an indirectly loaded file without
+            # a public edge. Select its defining module in that case.
+            for path, names in exports.items():
+                module = _standard_module(Path(path).relative_to(root))
+                for name in names:
+                    result[name].setdefault(path, module)
     return result
 
 
@@ -58,7 +71,11 @@ def import_dependencies(src, routes):
     explicit = {row["path"] for row in src.imports}
     local = {name for _, names in src.bindings["exports"] for name in names}
     owners = dict(src.bindings["origins"])
-    for name in src.bindings["used"]:
+    # Package-level expansions run before the draft builds the file's call scope.
+    used = set(src.bindings["used"])
+    used.update(token.text for begin, token in zip(src.tokens, src.tokens[1:])
+                if begin.text in ("expand", "instantiate") and begin.line == token.line)
+    for name in sorted(used):
         choices = routes.get(name, {})
         if not choices:
             continue
@@ -80,6 +97,7 @@ def import_dependencies(src, routes):
         rows = [f"import {package} ({', '.join(sorted(names))})" for package, names in sorted(selected.items())]
         text = "\n".join(rows)
         src.replace(pos, pos, "\n" + text if src.braced else text + "\n", order=-2)
+    return {key[4:] for key in selected if key.startswith("std.")}
 
 
 def observe_project(path: Path, draft: Path, features=()):
@@ -90,7 +108,7 @@ def observe_project(path: Path, draft: Path, features=()):
     packages = {r["identity"]: r for r in inputs}
     roots = {key: Path(pkg["directory"]) for key, pkg in packages.items()}
     local = [r for r in inputs if not roots[r["identity"]].is_relative_to(draft)]
-    manifests = [Path(r["manifest"]) for r in local]
+    manifests = {Path(r["manifest"]): set() for r in local}
     reports, events = _run(draft, "observe491", "--packages", request=json.dumps(inputs))
 
     def locate(label, home=None):
@@ -109,6 +127,8 @@ def observe_project(path: Path, draft: Path, features=()):
         files = report.pop("files")
         report["spawn"] = list(map(locate, report["spawn"]))
         for name, info in files.items():
+            if tree := info.get("migration"):
+                tree["exports"] = package["exports"]
             for proc in info["procedures"]:
                 proc["location"] = locate(proc["location"])
                 proc["origin"] = locate(proc["origin"])
@@ -124,7 +144,7 @@ def observe_project(path: Path, draft: Path, features=()):
             src.manifest = Path(package["manifest"])
             src.features = package["features"]
             src.module_prefix = modules.get(file, "")
-            import_dependencies(src, routes)
+            manifests[src.manifest].update(import_dependencies(src, routes))
 
     # Relative filenames in a mixed module refer to the active package's root.
     traces = []

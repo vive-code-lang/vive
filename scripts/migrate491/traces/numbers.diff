@@ -111,7 +111,13 @@
 +      Numbers.promotion t.toSite (some "word") (← placeType dst)
        if let some ty := (← placeType dst).filter s.shapes.narrowsWord then
          let arg := if let .name n := a then n.text else "value"
-@@ -319,4 +325,5 @@
+@@ -266,4 +272,5 @@
+       pure x
+     else eval.word a
++    if let some c := call then Numbers.wordCall t a c.callee (target == some x)
+     if target == some x then return x
+     if convert || (← placeType x).any (s.shapes.convertsToWord s.calls.storageType?) then
+@@ -319,4 +326,5 @@
          let r := shapes.integerRead (← get).calls.storageType? (some from_) (some ty)
          if r.implicit then
 +          Numbers.promotion e.site (some (r.referent?.getD from_)) (some ty) dest.isSome

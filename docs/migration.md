@@ -27,7 +27,7 @@ Expect `"status":"ok"` and `"result":3082`. The draft used bytes for a built-in 
 3. Review the patch and diagnostics. If the command exits successfully, repeat it with `--write` to update the same sources. An unresolved rewrite or a failed check prevents the write. For changes that need human judgment, use the proposed patch as a starting point on a copy of the program.
 4. Run `./vive check FILE` or `./vive test PROJECT`. Exercise both ordinary exits, any trap path and any host calls. Rebuild native bindings and repack compiled dependencies from migrated source.
 
-A package declares `language = "1"` in `[package]`. Its own version stays the same. Named modules list files under `sources`. The command preserves the old loading order when combining file lists. Migration selects previously implicit dependency calls and types by name. For the standard library, it chooses a selected module that exports each name. Check alternate features and provider choices separately. A compiled `.vpkg` cannot supply the original program for migration. See [packages and dependencies](../core/design/packages.md#declare-dependencies-and-exports).
+A package declares `language = "1"` in `[package]`. Its own version stays the same. Named modules list files under `sources`. The command preserves the old loading order when combining file lists. Migration selects previously implicit dependency calls and types by name. For the standard library, it uses a selected module that exports the name or adds the defining module to `std.modules`. Check alternate features and provider choices separately. A compiled `.vpkg` cannot supply the original program for migration. See [packages and dependencies](../core/design/packages.md#declare-dependencies-and-exports).
 
 If a standalone draft caller needed a provider on the command line, select that same file with `./vive migrate client.vive --core-library provider.vive`. Repeat `--core-library` for additional providers. The patch names the providers in source imports and includes changes to their local files. Package manifests already select their providers.
 
@@ -37,10 +37,12 @@ For a [caller with a scoped owner](../tests/migration/permit.vive491), the draft
 
 | Draft behavior | What the 1.0 caller should see |
 | --- | --- |
+| Package variants | When a value body implements a mapped interface, its callers match the stored variant. The patch keeps the public launch grant and selects `result` in the package's standard modules when needed. Mapped native exports and physical providers need an adapter preserving each exit. |
 | Count loops and byte stores | The loop converts a named numeric bound to `word` and gives the index its original type inside the body. An octet store converts a named numeric value to `word` and still refuses a value above 255. |
 | [Scoped work](../tests/migration/scopes.vive491) | An explicit `foreground` preserves work on the caller’s thread. The patch binds each joined result with `await` before a calculation can refuse. The `else` arm returns the declared launch error. A worker refusal takes precedence over a nested launch denial and propagates after the join. |
 | A function was public by default | An explicit `pub fn`, or `pub proc` for a physical frame. A private helper stays private. |
 | A code family or static table supplied names to other files | Add `pub` to publish the declaration, lookups and offsets. Replace `private table` with `table`. |
+| A framed input was named `true` or `false` | Backticks distinguish the input from a Boolean literal. Ambiguous uses need review. |
 | A local caller supplied the input type of a private helper | The type `:word` follows the last name in each inferred input group. An existing lexical type or shared signature still applies. |
 | A single output could be a label or a type | `):word` for an unnamed word. `-> count:word` for a result called `count`. `! writer` returns a taken writer on refusal. |
 | A first write created procedure-wide storage | `:=` for a new local or a vacant `let` outside the branches that initialize it. Later writes use `=`. |

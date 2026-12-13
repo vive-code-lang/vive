@@ -1,28 +1,30 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import io.vive
+import std.os (Stream)
+import std.owned_vector (vector_filled)
+import "io.vive" (print_real)
 places: word
 places dst work u v:buffer<f64>
 
 # The denominator at (i,j) is (i+j)(i+j+1)/2 + i + 1.
 # Each step along a row adds i+j+1. Along a column it adds i+j+2.
 static for (multiply, offset, extra) in [(forward, i, 1), (transpose, 0, 2)]
-  private fn multiply(src:&buffer<f64>, edit dst)
-    n = src.len
+  fn multiply(src:&buffer<f64>, edit dst)
+    n := src.len
     let sum:f64
     for i in 0..n
       sum = 0
-      denominator = i * (i + 1) / 2 + offset + 1
+      denominator := i * (i + 1) / 2 + offset + 1
       for j in 0..n
         a := 1.0 / f64(denominator)
         sum += a * src[j]
         denominator += i + j + extra
       dst[i] = sum
 
-private fn normal(src:&buffer<f64>, edit work, edit dst)
+fn normal(src:&buffer<f64>, edit work, edit dst)
   forward(src, edit work)?
   transpose(&work, edit dst)?
 
-fn spectral_norm(edit out:Stream, n)
+pub fn spectral_norm(edit out:Stream, n)
   guard n > 0
   static expand dest in [u, v, work]
     using dest := vector_filled(n,1.0)?
@@ -30,12 +32,12 @@ fn spectral_norm(edit out:Stream, n)
     normal(&u, edit work, edit v)?
     normal(&v, edit work, edit u)?
 
-  let uv vv:f64 = 0
+  uv vv:f64 := 0
   for i in 0..n
-    x = u[i]
-    y = v[i]
+    x := u[i]
+    y := v[i]
     uv += x*y
     vv += y*y
-  norm = uv / vv
+  norm := uv / vv
   fp.sqrt norm norm
   print_real(edit out, norm)?

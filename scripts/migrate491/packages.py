@@ -51,11 +51,12 @@ def _combine(section, table, keys):
             yield start, stop, ""
 
 
-def _standard(section, std, inline):
+def _standard(section, std, inline, additions):
     before = std["modules"]
     names = before.split() if isinstance(before, str) else before
     moved = {"std.hashmap": "map", "std.hashset": "set"}
     after = list(dict.fromkeys(moved.get(n, n.removeprefix("std.").replace("/", ".")) for n in names))
+    after.extend(n for n in additions if n not in after)
     if after == names:
         return
     std["modules"] = " ".join(after) if isinstance(before, str) else after
@@ -69,7 +70,7 @@ def _standard(section, std, inline):
     yield at + start, at + stop, json.dumps(std["modules"], ensure_ascii=False)
 
 
-def manifest(src):
+def manifest(src, additions=()):
     """Rewrite only affected fields. Other manifest edits can use the same spans."""
     data = tomllib.loads(src.text)
     units = iter(data.get("module", []))
@@ -92,7 +93,7 @@ def manifest(src):
             changes = _combine(section, table, ["core", "surface"])
         elif isinstance(std, dict) and "modules" in std and (
                 name == "[dependencies.std]" or name == "[dependencies]" and re.search(r"(?m)^\s*std\s*=", section)):
-            changes = _standard(section, std, name == "[dependencies]")
+            changes = _standard(section, std, name == "[dependencies]", additions)
         else:
             continue
         try:
@@ -101,6 +102,10 @@ def manifest(src):
         except ValueError as e:
             src.review(base, str(e))
             return
+    if additions and std is None:
+        nl = "\r\n" if "\r\n" in src.text else "\n"
+        lines = ["", "[dependencies.std]", "modules = " + json.dumps(additions), ""]
+        src.replace(len(src.text), len(src.text), nl.join(lines))
     if "language" not in data.get("package", {}):
         src.review(0, 'declare language = "1" in a [package] table')
     if "templates" in data.get("package", {}) or any(

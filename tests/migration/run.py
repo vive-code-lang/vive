@@ -9,6 +9,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT))
+from scripts.migrate491.build import REVISION
 from scripts.migrate491.driver import main, observer
 
 
@@ -46,14 +47,33 @@ def packages(work, draft, vive):
     (helper / "vive.toml").write_text('[package]\nname = "helper"\nversion = "1"\n')
     (app / "vive.toml").write_text('[package]\nname = "app"\nversion = "1"\n'
                                    '[dependencies]\nhelper = { path = "../helper" }\n'
-                                   'std = { modules = "option" }\n')
-    (helper / "lib.vive").write_text("fn bump(x:u8) -> u8 => x + 1\n")
+                                   'std = { modules = "option format" }\n')
+    (helper / "lib.vive").write_text("proc bump in x:word y?:word ok = y err =\n"
+                                     "  add y x 1\n  return ok\nend\n")
     (app / "lib.vive").write_text("fn main():word\n"
-                                  "  let value:Option<u8> = Some(bump(73)?)\n"
+                                  '  n := ascii_decimal("73", 99)?\n'
+                                  "  invoke bump n y ?\n"
+                                  "  let value:Option<u8> = Some(u8(y)?)\n"
                                   "  return word(option_take(edit value)?)?\n")
     if main(["--write", str(app)], draft=draft, vive=vive):
         raise RuntimeError("sibling dependency needs migration review")
     assert run(vive, "run", app, "--entry", "main") == {"status": "ok", "result": 74}
+
+
+def projected_task(work, draft, vive):
+    """Each worker must see Other(0) as a value after the exit map is removed."""
+    source = "surface/tests/package-interop/task-projection"
+    app = work / "projection"
+    app.mkdir()
+    for name in ("api.vive", "policy.vive", "vive.toml", "CASES.json"):
+        original = subprocess.check_output(["git", "show", f"{REVISION}:{source}/{name}"], cwd=ROOT)
+        (app / name).write_bytes(original)
+    if main(["--write", str(app)], draft=draft, vive=vive):
+        raise RuntimeError("scoped variant package needs migration review")
+    for case in json.loads((app / "CASES.json").read_text())["cases"]:
+        actual = run(vive, "run", app, "--entry", "task_projection.run", "--inputs", *map(str, case["inputs"]))
+        tag, *payload = case["expected"]["words"]
+        assert actual == {"status": "ok", "result": {"tag": ("Ok", "Err")[tag], "payload": payload}}, actual
 
 
 def packed_family(path, draft, vive):
@@ -72,6 +92,7 @@ def packed_family(path, draft, vive):
 def check(draft, vive):
     with tempfile.TemporaryDirectory() as tmp:
         packages(Path(tmp), draft, vive)
+        projected_task(Path(tmp), draft, vive)
         path = Path(tmp) / "input.vive"
         packed_family(path, draft, vive)
         binary = Path(tmp) / "main"

@@ -2,10 +2,16 @@
 language = "1"
 name = "benchmarks-game"
 version = "1"
-sources = ["main.vive"]
+sources = [
+  "main.vive",
+  "binary-trees.vive", "byte-regex.vive", "dna.vive", "fannkuch-redux.vive",
+  "fasta.vive", "io.vive", "k-nucleotide.vive", "mandelbrot.vive",
+  "n-body.vive", "pidigits.vive", "regex-redux.vive", "reverse-complement.vive",
+  "spectral-norm.vive",
+]
 
 [dependencies]
-std = {modules = ["os", "format", "byte_order", "byte_buffer", "owned_vector", "box", "owned_hash_map", "ambient_f64"]}
+std = {modules = ["os", "format", "byte_order", "byte_buffer", "owned_vector", "box", "owned_hash_map", "ambient_f64", "ascii"]}
 
 [native]
 trust = ["std@1/os.vive", "std@1/ambient_f64.vive"]

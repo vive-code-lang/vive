@@ -1,11 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import io.vive
-import dna.vive
-type Counts = HashMap<word,word>
+import std.byte_order (byte_equal)
+import std.os (Stream)
+import std.owned_hash_map (HashMap, map_get, map_init, map_merge, map_merge_values)
+import "io.vive" (print_fixed, print_number, write)
+import "dna.vive" (sequence_bounds)
+pub type Counts = HashMap<word,word>
 places: word
 
 # A,C,G,T have codes 0,1,2,3. Equal-length keys sort like their text.
-private fn base(c) -> digit
+fn base(c) -> digit
   match c & 31
     1 => return 0
     3 => return 1
@@ -13,21 +16,21 @@ private fn base(c) -> digit
     20 => return 3
     _ => fail
 
-private fn three(data:bytes) -> bases:buffer<u8>
-  start = 0
+fn three(data:bytes) -> bases:buffer<u8>
+  start := 0
   while start < data.len
-    first, stop = sequence_bounds(data, start)?
+    first, stop := sequence_bounds(data, start)?
     if first - start >= 6
       invoke byte_equal(data[start,6],">THREE",name)?
-      if name && (first - start == 6 || data[start+6]? <= 32)
-        length = stop - first
+      if name != 0 && (first - start == 6 || data[start+6]? <= 32)
+        length := stop - first
         buffer.init bases length ?
         using on fail bases
         let octet:u8
         for i in first..stop
-          c = data[i]?
+          c := data[i]?
           if c == 10 || c == 13 continue
-          digit = base(c)?
+          digit := base(c)?
           u8.from_word octet digit ?
           buffer.put bases octet ?
         return
@@ -35,15 +38,15 @@ private fn three(data:bytes) -> bases:buffer<u8>
     start = stop
   fail
 
-private fn frequency(counts:&Counts, val key) -> count
+fn frequency(counts:&Counts, val key) -> count
   if try invoke map_get<word,word>(counts,&key,resident)
     dup count resident
     return
   return 0
 
-private record Sum
+pub opaque record Sum
 
-private fn add_count(resident:&word, edit proposal)
+fn add_count(resident:&word, edit proposal)
   let current
   dup current resident
   proposal += current
@@ -52,17 +55,17 @@ bind map_merge_values<Sum,word> add_count
 
 # One pass per reading frame. All overlapping k-mers enter the same
 # growing table, including the ones that aren't printed.
-private fn tally(edit counts:Counts, bases:bytes, k, frame)
-  at = frame
+fn tally(edit counts:Counts, bases:bytes, k, frame)
+  at := frame
   while at + k <= bases.len
-    key = 0
+    key := 0
     for digit in bases[at,k]
       key = key * 4 + digit
-    one = 1
+    one := 1
     invoke map_merge<Sum,word,word> counts key one ?
     at += k
 
-private fn histogram(bases:bytes, k) -> counts:Counts
+fn histogram(bases:bytes, k) -> counts:Counts
   invoke map_init<word,word> counts 0 ?
   using on fail counts
   for frame in 0..k
@@ -70,49 +73,50 @@ private fn histogram(bases:bytes, k) -> counts:Counts
 
 # At most 16 entries. Select each largest remaining count, breaking
 # ties by scanning the packed keys in alphabetic order.
-private fn frequencies(edit out:Stream, bases:bytes, k, alphabet:bytes)
+fn frequencies(edit out:Stream, bases:bytes, k, alphabet:bytes)
   using counts := histogram(bases,k)?
-  limit = 1 << (2*k)
-  printed = 0
-  while 1
+  limit := 1 << (2*k)
+  printed := 0
+  let best winner:word
+  while true
     best = winner = 0
     for code in 0..limit
-      if printed & (1 << code) continue
-      hits = frequency(&counts,code)?
+      if printed & (1 << code) != 0 continue
+      hits := frequency(&counts,code)?
       if hits > best
         best = hits
         winner = code
     if best == 0 break
     printed |= 1 << winner
     if k == 2
-      first = winner >> 2
+      first := winner >> 2
       write(edit out,alphabet[first,1])?
-    last = winner & 3
+    last := winner & 3
     write(edit out,alphabet[last,1])?
     write(edit out, " ")?
-    total = bases.len - k + 1
+    total := bases.len - k + 1
     # Round the exact percentage to three decimals, ties to even.
-    scaled = best * 100000
-    thousandths = scaled / total
-    twice = 2 * (scaled % total)
-    if twice > total || (twice == total && (thousandths & 1))
+    scaled := best * 100000
+    thousandths := scaled / total
+    twice := 2 * (scaled % total)
+    if twice > total || (twice == total && (thousandths & 1) != 0)
       thousandths++
     print_fixed(edit out, thousandths, 1000)?
     write(edit out, "\n")?
   write(edit out, "\n")?
 
-private fn occurrences(edit out:Stream, bases query:bytes)
+fn occurrences(edit out:Stream, bases query:bytes)
   using counts := histogram(bases,query.len)?
-  key = 0
+  key := 0
   for letter in query
     key = key * 4 + base(letter)?
-  count = frequency(&counts,key)?
+  count := frequency(&counts,key)?
   print_number(edit out,count)?
   write(edit out,"\t")?
   write(edit out,query)?
   write(edit out,"\n")?
 
-fn k_nucleotide(edit out:Stream, input:bytes)
+pub fn k_nucleotide(edit out:Stream, input:bytes)
   using bases := three(input)?
   frequencies(edit out, bases, 1, "ACGT")?
   frequencies(edit out, bases, 2, "ACGT")?

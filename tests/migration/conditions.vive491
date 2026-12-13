@@ -14,4 +14,6 @@ fn probe(n:word):word
   if n < 2 == true && empty{suffix} then total += 3
   return total + extra
 
-fn main():word => probe(0)? + probe(2)? + probe(4)?
+fn identity(true:word) -> word => true
+
+fn main():word => probe(0)? + probe(identity(2)?)? + probe(4)?

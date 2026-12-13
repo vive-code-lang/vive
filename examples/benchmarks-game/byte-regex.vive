@@ -1,31 +1,33 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import io.vive
+import std.owned_vector (vector_extend_bytes, vector_filled)
+import "io.vive"
 
 # Byte regexes for regex-redux. Each position in a pattern is one bit.
 # mask[c] selects positions accepting byte c. An alternative ends in
 # a position with no outgoing byte edge, so matches never cross '|'.
-private record Regex masks:buffer<word> starts ends stars:word
+methods vector_extend_bytes as extend_bytes
+pub opaque record Regex masks:buffer<word> starts ends stars:word
 places: word
 
 # Consume a literal, escape, dot, or bracket class.
-private fn atom(edit masks:buffer<word>, pattern:bytes, at, bit) -> after
-  c = pattern[at]?
-  i = at + 1
+fn atom(edit masks:buffer<word>, pattern:bytes, at, bit) -> after
+  c := pattern[at]?
+  i := at + 1
   if c == 46
     for byte in 0..256
       if byte != 10
         masks[byte] |= bit
   else if c == 91
-    negate = pattern[i]? == 94
-    if negate
+    negate := word(pattern[i]? == 94)
+    if negate != 0
       for byte in 0..256
         masks[byte] |= bit
       i++
-    while 1
-      member = pattern[i]?
+    while true
+      member := pattern[i]?
       i++
       if member == 93 break
-      if negate
+      if negate != 0
         masks[member] &= word.max ^ bit
       else
         masks[member] |= bit
@@ -36,12 +38,13 @@ private fn atom(edit masks:buffer<word>, pattern:bytes, at, bit) -> after
     masks[c] |= bit
   return i
 
-private fn compile(pattern:bytes) -> regex:Regex
+fn compile(pattern:bytes) -> regex:Regex
   using on fail masks := vector_filled(256,0)?
-  starts = 1
+  starts := 1
+  let at ends pos stars:word
   at = pos = ends = stars = 0
   while at < pattern.len
-    bit = 1 << pos
+    bit := 1 << pos
     if pattern[at]? == 124
       ends |= bit
       starts |= bit << 1
@@ -57,13 +60,14 @@ private fn compile(pattern:bytes) -> regex:Regex
 
 # The nine search patterns contain fixed-width alternatives. Run all
 # candidate starts for ONE pattern in parallel and clear them on a match.
-fn regex_count(text pattern:bytes) -> count
+pub fn regex_count(text pattern:bytes) -> count
   using regex := compile(pattern)?
+  let active found:word
   active = found = 0
   for c in text
-    hit = (active | regex.starts) & regex.masks[c]
+    hit := (active | regex.starts) & regex.masks[c]
     active = hit <<% 1
-    if active & regex.ends
+    if active & regex.ends != 0
       found++
       active = 0
   return found
@@ -71,28 +75,29 @@ fn regex_count(text pattern:bytes) -> count
 # For substitution, keep the leftmost start and extend to the longest
 # accepting position. A starred class can consume another byte or advance
 # without consuming one. Each such class here has a distinct terminator.
-private fn match_end(regex:&Regex, text:bytes, start) -> stop
-  end = start
-  active = regex.starts
+fn match_end(regex:&Regex, text:bytes, start) -> stop
+  end := start
+  active := regex.starts
   for i in start..text.len
-    hit = active & regex.masks[text[i]?]
-    if !hit break
+    hit := active & regex.masks[text[i]?]
+    if hit == 0 break
     active = (hit <<% 1) | (hit & regex.stars)
     active |= (active & regex.stars) <<% 1
-    if active & regex.ends
+    if active & regex.ends != 0
       end = i+1
   return end
 
-fn regex_replace(text pattern replacement:bytes) -> result:buffer<u8>
+pub fn regex_replace(text pattern replacement:bytes) -> result:buffer<u8>
   using regex := compile(pattern)?
-  n = text.len
+  n := text.len
   buffer.init result n ?
   using on fail result
+  let first i:word
   first = i = 0
   # Attempt a match only where the byte can start an alternative.
   while i < n
-    if regex.starts & regex.masks[text[i]?]
-      end = match_end(&regex,text,i)?
+    if regex.starts & regex.masks[text[i]?] != 0
+      end := match_end(&regex,text,i)?
       if end > i
         result.extend_bytes(text[first,i-first])?
         result.extend_bytes(replacement)?

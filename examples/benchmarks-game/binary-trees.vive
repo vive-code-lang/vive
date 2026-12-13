@@ -1,18 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import io.vive
+import std.box (Box, box_new, box_ref)
+import std.os (Stream)
+import "io.vive" (print_number, write)
 
-private variant Node = Leaf | Branch left right:Box<Node>
+pub opaque variant Node = Leaf | Branch left right:Box<Node>
 
 places: word
 places tree left right:Box<Node>
 
 # A leaf has the same heap allocation as any other node.
-private fn grow(depth) -> tree
+fn grow(depth) -> tree
   let node:Node
   if depth == 0
     node = Leaf()
   else
-    child = depth - 1
+    child := depth - 1
     invoke grow child left ?
     using on fail left
     invoke grow child right ?
@@ -20,39 +22,39 @@ private fn grow(depth) -> tree
   using on fail node
   invoke box_new<Node> node tree ?
 
-private fn check(tree:&Box<Node>) -> size
+fn check(tree:&Box<Node>) -> size
   invoke box_ref<Node> tree node ?
   match node
     Leaf => return 1
     Branch(..) =>
-      a = check(left)?
-      b = check(right)?
+      a := check(left)?
+      b := check(right)?
       return 1 + a + b
 
-private fn temporary(depth) -> size
+fn temporary(depth) -> size
   using tree := grow(depth)?
   size = check(&tree)?
 
-private fn report(edit out:Stream, depth, size)
+fn report(edit out:Stream, depth, size)
   print_number(edit out, depth)?
   write(edit out, "\t check: ")?
   print_number(edit out, size)?
   write(edit out, "\n")?
 
-fn binary_trees(edit out:Stream, n)
-  depth = max(6, n)
-  stretch = depth + 1
-  size = temporary(stretch)?
+pub fn binary_trees(edit out:Stream, n)
+  depth := max(6, n)
+  stretch := depth + 1
+  size := temporary(stretch)?
   write(edit out, "stretch tree of depth ")?
   report(edit out, stretch, size)?
 
   using on fail tree := grow(depth)?
-  d = 4
+  d := 4
   while d <= depth
-    iterations = 1 << (depth - d + 4)
-    total = 0
+    iterations := 1 << (depth - d + 4)
+    total := 0
     for i in 0..iterations
-      nodes = temporary(d)?
+      nodes := temporary(d)?
       total += nodes
     print_number(edit out, iterations)?
     write(edit out, "\t trees of depth ")?

@@ -28,10 +28,10 @@ def rewrite(src):
     for rule in FRAME_RULES:
         rule.rewrite(src)
     if src.braced:
-        values.rewrite(src)
-    else:
-        for rule in LINE_RULES:
-            rule.rewrite(src)
+        return values.rewrite(src)
+    for rule in LINE_RULES:
+        rule.rewrite(src)
+    return ()
 
 
 def propose(paths, draft, features=(), libraries=()):
@@ -40,13 +40,15 @@ def propose(paths, draft, features=(), libraries=()):
             raise ValueError("project sources select providers in the manifest")
         manifests, files = observe_project(paths[0], draft, features)
     else:
-        manifests, files = [], observe_files(paths, draft, libraries)
+        manifests, files = {}, observe_files(paths, draft, libraries)
     for src in files.values():
-        rewrite(src)
+        modules = rewrite(src)
+        if manifests and modules:
+            manifests[src.manifest].update(modules)
     files = files.copy()
-    for path in manifests:
+    for path, modules in manifests.items():
         src = Source(path, path.read_bytes().decode())
-        packages.manifest(src)
+        packages.manifest(src, sorted(modules))
         files[path] = src
     return files, {path: src.apply() for path, src in files.items()}
 
