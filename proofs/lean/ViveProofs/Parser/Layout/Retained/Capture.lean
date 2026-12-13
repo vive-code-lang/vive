@@ -46,7 +46,7 @@ structure AtHeader (snapshot : FramedText) (file : String) (codes : Vive.Surface
   types : owner.types = snapshot.names.types
   imports : owner.imports = imported file snapshot.text line
   source : Body h file (contents snapshot.text line) (line+1) (h.collections codes owner.environment.shapes snapshot.names.types) snapshot.sites owner.body.toScopedBody
-  ambientExits : h.exits (ambient snapshot.text line) (prefixAt file snapshot.text line) = .ok owner.body.logical
+  ambientExits : h.exits (ambient snapshot.text line) (prefixAt file snapshot.text line) = owner.body.logical
   signature : ∃ d sig, h.declaration.procedure = some d ∧ declaredProc d.name = .ok sig ∧
     owner.params = sig.params ∧ (Flat d.frame → owner.signature = d.frame)
 
@@ -74,10 +74,8 @@ theorem candidate_read (ok : candidate (LogicalSource.prepare schemas environmen
       obtain ⟨_,_,ok⟩ := bind_ok ok
       obtain ⟨scope,readScope,ok⟩ := bind_ok ok
       obtain ⟨tokens,b,ok⟩ := bind_ok ok
-      obtain ⟨exits,e,ok⟩ := bind_ok ok
       obtain ⟨owner,made,ok⟩ := bind_ok ok
       obtain ⟨arithmetic,prefix_⟩ := preceding_source readScope
-      rw [arithmetic,prefix_] at e
       have k := bound made
       obtain ⟨number,span⟩ := numbered indexed
       have text : contents captured.text line = (indented row).1 := by simp [contents,indexed]
@@ -85,7 +83,7 @@ theorem candidate_read (ok : candidate (LogicalSource.prepare schemas environmen
         ⟨by simpa using ordinary,⟨row,_,indexed,number,span⟩,k.decl,k.enclosing,k.slice,k.resolve,k.codes,k.expansion,k.types,
           k.imports.trans (preceding_imports readScope),
           by rw [k.body,k.shapes,text,←number]; exact (body_iff h).mp b,
-          by rw [k.body]; exact e,
+          by rw [k.body,arithmetic,prefix_],
           ⟨decl,sig,found,read,k.params,k.signature⟩⟩
       cases direct
       · exact ⟨owner,at_,(lifted_iff.mp ok).2⟩

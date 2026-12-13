@@ -169,7 +169,7 @@ def candidate (doc : Document) (target : Proc) (resolve : String → Option Stri
   let codes := Surface.Frame.Logical.CodeScope.forHeader doc.env.codes types doc.env.calls h
   let environment := {doc.env with codes,shapes := scope.shapes}
   let body ← h.body doc.file body (row.number+1) (h.collections codes scope.shapes types) doc.snapshot.sites
-  let logical ← h.exits scope.arithmetic scope.qualifier
+  let logical := h.exits scope.arithmetic scope.qualifier
   let source : Frame.Source := {
     signature := d.frame,body := ⟨body,logical⟩,types,resolve,params := sig.params
     inst := familyTypes sig target

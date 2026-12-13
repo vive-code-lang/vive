@@ -16,8 +16,8 @@ def RecordShapes.integerDomain? (shapes : RecordShapes) (ty : String) : Option C
 
 /-- Resolve the scalar carrier before interpreting the spelling as a bit
     projection. A record can itself have a field named `bits`. -/
-def RecordShapes.bitType? (shapes : RecordShapes) (name : String) (floatParam : Option String := none) : Option Core.Ty := do
-  if floatParam == some name then return .var name
+def RecordShapes.bitType? (shapes : RecordShapes) (name : String) : Option Core.Ty := do
+  if shapes.floatParam? == some name then return .var name
   let ty ← shapes.scalar? name
   match ty with
   | .word | .fp _ | .octet | .integer _ | .var _ => some ty
@@ -123,7 +123,7 @@ def RecordShapes.floatPrecision? (shapes : RecordShapes) (ty : String) : Option 
   | _ => none
 
 def RecordShapes.floatName? (shapes : RecordShapes) (ty : String) : Option String :=
-  (shapes.floatPrecision? ty).map (·.spelling)
+  if shapes.floatParam? == some ty then some ty else (shapes.floatPrecision? ty).map (·.spelling)
 
 /-- In call position, a declared procedure takes priority over a numeric type. -/
 def RecordShapes.numericConstructor? {m} [Monad m] (shapes : RecordShapes)

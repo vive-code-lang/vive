@@ -401,17 +401,12 @@ theorem body_iff (h : Header) : h.body path source firstLine codes sites = .ok r
 
 /-- Association of the logical output names with the declaration
     whose physical/inline body was selected. -/
-theorem exit_names (h : Header) (read : h.exits arithmetic scopeName = .ok exits) :
+theorem exit_names (h : Header) (read : h.exits arithmetic scopeName = exits) :
     exits.declaration = h.declaration.header ∧ exits.success = h.outputs.map (·.name) ∧
       exits.failure = h.failure ∧ exits.qualifier = scopeName ∧
       exits.arithmetic = h.declaration.wordArithmetic.getD arithmetic := by
-  unfold Frame.Logical.Header.exits at read
-  dsimp only at read
-  split at read <;> simp only [bind_result,pure,Except.pure,Except.ok.injEq] at read
-  · obtain ⟨_,_,_,_,rfl⟩ := read
-    simp
-  · obtain ⟨_,_,rfl⟩ := read
-    simp
+  cases read
+  exact ⟨rfl,rfl,rfl,rfl,rfl⟩
 
 /-- Formal aliases flattened from the groups in the declared frame. -/
 def groups (h : Header) (places : Std.HashMap String (List Vive.Source.Formal)) :=
@@ -422,12 +417,10 @@ def groups (h : Header) (places : Std.HashMap String (List Vive.Source.Formal)) 
 theorem lower_iff :
     Frame.Logical.lower path file h source firstLine shapes calls places tables codes sites = .ok ds ↔
       let codes := Frame.Logical.CodeScope.forHeader codes calls.nominals (Frame.Logical.bodyCalls calls sites) h
-      ∃ exits tokens, h.exits = .ok exits ∧ Body h path source firstLine (h.collections codes shapes calls.nominals) sites tokens ∧
-        Frame.lower path file h.declaration ⟨tokens,exits⟩ shapes
+      ∃ tokens, Body h path source firstLine (h.collections codes shapes calls.nominals) sites tokens ∧
+        Frame.lower path file h.declaration ⟨tokens,h.exits⟩ shapes
           (Frame.Logical.bodyCalls calls sites) (groups h places) h.headers.defaults.forBody tables codes = .ok ds := by
   simp only [Frame.Logical.lower,bind_result,body_iff,groups]
-  constructor
-  · rintro ⟨x,a,t,b,c⟩; exact ⟨x,t,a,b,c⟩
-  · rintro ⟨x,t,a,b,c⟩; exact ⟨x,a,t,b,c⟩
+  rfl
 
 end ViveProofs.Parser.Layout

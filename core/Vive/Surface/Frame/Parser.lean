@@ -56,7 +56,6 @@ def nameType (name : String) : Compile (Option String) := do
 
 /-- A finite floating family is checked at both native precisions by Core. -/
 def floatName? (ty : String) : Compile (Option String) := do
-  if (← get).logical.floatParam == some ty then return some ty
   return (← get).shapes.floatName? ty
 
 def isFloatType (ty : String) : Compile Bool :=

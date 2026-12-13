@@ -153,7 +153,7 @@ def emitBranch (site : Site) (words : List String) (yes no : String) : Compile U
     occupancy, including when a loop revisits the call. -/
 def beginResult (site : Site) (slot ty : String) (scratch := false) : Compile Unit := do
   let st ← get
-  if st.calls.clearOnReentry st.shapes ty st.logical.floatParam st.singleVisit scratch then
+  if st.calls.clearOnReentry st.shapes ty st.singleVisit scratch then
     emit site ["clear",slot]
 
 def emitFailure (site : Site) : Compile Unit := do

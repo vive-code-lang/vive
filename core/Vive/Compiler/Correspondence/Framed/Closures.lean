@@ -12,14 +12,14 @@ open Core.Check (Continuation)
 open Surface (Parse Token Site)
 open Surface.Frame.Logical (Header)
 
-private def child (ctx : Context) (h : Header) (r : Inherited) : Core.Result (Context × Environment) := do
+private def child (ctx : Context) (h : Header) (r : Inherited) : Context × Environment :=
   let owner := ctx.source.body.logical
-  let exits ← h.exits owner.arithmetic owner.qualifier
+  let exits := h.exits owner.arithmetic owner.qualifier
   let source := {ctx.source with declaration := h.declaration
                                  signature := h.declaration.procedure.get!.frame
                                  body := {ctx.source.body with logical := exits}}
   let (ctx_, state) := initial source ctx.origin
-  return ({ctx_ with calls := ctx.calls, localCalls := r.calls}, r.enter state)
+  ({ctx_ with calls := ctx.calls, localCalls := r.calls}, r.enter state)
 
 private def carried (r : Surface.Frame.EditResult) (p : Program) : Program :=
   let locals := r.outputs.map fun f => (f.name,f.type.getD "word")
@@ -61,11 +61,11 @@ def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Un
   let storage := b.selection?.elim [] (fun sel => (scope.names.place sel.store).splitOn ".")
   let r := inherited (← get) ctx h storage
   let h ← if h.needsResultType then do
-      let (inner,start) ← liftM (child ctx h r)
+      let (inner,start) := child ctx h r
       let (ty,_) ← liftM ((expressionType.run inner).run start)
       pure (h.withResultType ty)
     else pure h
-  let (inner,start) ← liftM (child ctx h r)
+  let (inner,start) := child ctx h r
   let parent ← get
   let path := parent.program.scopePath ++ [parent.nextChild]
   let editor? := b.selection?.map fun _ =>

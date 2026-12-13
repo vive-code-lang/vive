@@ -122,17 +122,11 @@ def Header.bindings (h : Header) : List PlaceBinding := Id.run do
     if b.names matches .fields [] then {b with names := .remaining bound} else b
 
 def Header.exits (h : Header) (arithmetic : ArithmeticMode := h.arithmetic)
-    (qualifier := h.qualifier) : Except String LogicalExits := do
-  let procedure := h.declaration.procedure.get!
+    (qualifier := h.qualifier) : LogicalExits :=
   let claimed := h.inputs.filter (·.mode == "take")
   let cleanup := fun (fields : List String) =>
     claimed.filter (fun p => !fields.contains p.name) |>.map (·.name)
-  let floatParam ← if procedure.name.contains ':' then do
-    let d ← Core.declaredProc procedure.name
-    pure (if d.floatFamily then d.params.head? else none)
-    else pure none
-  return {
-    floatParam, qualifier, masked := h.masked
+  { qualifier, masked := h.masked
     arithmetic := h.declaration.wordArithmetic.getD arithmetic
     success := h.outputs.map (·.name), failure := h.failure
     resultDefaults := h.outputs.filterMap (·.defaultValue?)

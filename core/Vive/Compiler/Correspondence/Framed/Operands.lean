@@ -90,16 +90,13 @@ def fixed (ty : String) : Read Bool :=
   return (← read).source.environment.shapes.fixedInteger ty
 
 def floatName? (ty : String) : Read (Option String) := do
-  let source := (← read).source
-  if source.body.logical.floatParam == some ty then return some ty
-  return source.environment.shapes.floatName? ty
+  return (← read).source.environment.shapes.floatName? ty
 
 def floating (ty : String) : Read Bool :=
   return (← floatName? ty).isSome
 
 def encodingType? (ty : String) : Read (Option Core.Ty) := do
-  let source := (← read).source
-  return source.environment.shapes.bitType? ty source.body.logical.floatParam
+  return (← read).source.environment.shapes.bitType? ty
 
 def bitsConstructor? (target : String) : Read (Option (String × Core.Ty)) := do
   let c ← read
@@ -515,7 +512,7 @@ def projection (e : Expr) (target : Option String) : Read String := do
 abbrev mayWrite := Surface.Frame.mayEdit
 
 def Context.isScalar (c : Context) (ty : String) : Bool :=
-  c.source.environment.shapes.isScalar ty c.source.body.logical.floatParam
+  c.source.environment.shapes.isScalar ty
 
 def scalarType? (place : String) : Read (Option String) := do
   return (← typeOf place).filter (← read).isScalar
@@ -542,8 +539,7 @@ def Environment.singleVisit (env : Environment) : Bool :=
 
 def beginResult (site : Site) (place ty : String) (scratch := false) : Read Unit := do
   let ctx ← read
-  let fp := ctx.source.body.logical.floatParam
-  if ctx.calls.clearOnReentry ctx.source.environment.shapes ty fp (← get).singleVisit scratch then
+  if ctx.calls.clearOnReentry ctx.source.environment.shapes ty (← get).singleVisit scratch then
     effect site "clear" [place]
 
 def resultSlot (site : Site) (ty : String) (scratch := false) : Read String := do

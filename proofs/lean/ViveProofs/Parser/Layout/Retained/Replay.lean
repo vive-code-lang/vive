@@ -21,7 +21,7 @@ structure AuthoredAt (capturedText : FramedText) (file : String) (tables : Frame
   ordinary : ¬h.instructions ∧ h.declaration.words.head? ≠ some "extern"
   extent : CoreSyntax.Logical.Capture capturedText.text row (indented row).1 (indented row).2
   parsed : Body h file (indented row).1 (row.number+1) tables capturedText.sites body.toScopedBody
-  ambientExits : h.exits (ambient capturedText.text row.number) (prefixAt file capturedText.text row.number) = .ok body.logical
+  ambientExits : h.exits (ambient capturedText.text row.number) (prefixAt file capturedText.text row.number) = body.logical
 
 theorem Captured.authored (capture : Captured capturedText file proc codes resolve s) :
     ∃ row h, AuthoredAt capturedText file (h.collections (codes h) s.environment.shapes capturedText.names.types) row h s.body := by
@@ -42,7 +42,7 @@ theorem AuthoredAt.present (source : AuthoredAt capturedText file codes row h bo
 /-- Elaborate a procedure using its catalog tokens and the lexical
     surroundings of the forward pass. -/
 def run (ctx : Context) (s : State) (row : Row) (h : Header) (body : Frame.Body) : Step := do
-  let exits ← h.exits h.arithmetic h.qualifier
+  let exits := h.exits h.arithmetic h.qualifier
   let ds ← Frame.lower ctx.path ctx.file h.declaration {body with logical := exits} s.blocks.shapes (Frame.Logical.bodyCalls ctx.calls ctx.sites)
     (groups h s.blocks.framePlaces) h.headers.defaults.forBody ctx.tables (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals (Frame.Logical.bodyCalls ctx.calls ctx.sites) h)
   return (s.appendFrame ds,row.after.extent (indented row).2)
@@ -79,6 +79,5 @@ theorem AuthoredAt.lower {ctx : Context} {s : State} (source : AuthoredAt captur
         (groups h s.blocks.framePlaces) h.headers.defaults.forBody ctx.tables (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals (Frame.Logical.bodyCalls ctx.calls ctx.sites) h)
       return (s.appendFrame ds,row.after.extent (indented row).2)) := by
   rw [source.step headers sites chosen,run,mode,ns,source.ambientExits]
-  rfl
 
 end ViveProofs.Parser.Layout.Retained

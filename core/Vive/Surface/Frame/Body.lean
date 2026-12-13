@@ -9,7 +9,6 @@ namespace Vive.Surface.Frame
 structure LogicalExits where
   masked : Bool := false
   qualifier : String := ""
-  floatParam : Option String := none
   arithmetic : Source.ArithmeticMode := .checked
   success : List String
   resultDefaults : List Int := []

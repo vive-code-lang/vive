@@ -189,7 +189,7 @@ def workerName (calls : Callables) (procedure : String) (kind : WorkerKind) (suf
 def problem (t : Token) (msg : String) : Compile α := syntaxP (Surface.syntaxError t msg)
 
 def State.isScalar (st : State) (ty : String) : Bool :=
-  st.shapes.isScalar ty st.logical.floatParam
+  st.shapes.isScalar ty
 
 def State.singleVisit (st : State) : Bool :=
   !st.pastLabel && st.loopTargets.isEmpty && st.retryLabel.isNone

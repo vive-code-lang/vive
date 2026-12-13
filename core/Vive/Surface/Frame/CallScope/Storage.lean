@@ -137,8 +137,8 @@ def canForget (calls : Callables) (shapes : RecordShapes) (ty : String) : Bool :
 /-- A backedge can revisit a fresh scalar place or an unbound, forgettable
     value. Core checks that all loans have ended before the clear. -/
 def clearOnReentry (calls : Callables) (shapes : RecordShapes) (ty : String)
-    (floatParam : Option String) (singleVisit scratch : Bool) : Bool :=
-  !singleVisit && (shapes.isScalar ty floatParam ||
+    (singleVisit scratch : Bool) : Bool :=
+  !singleVisit && (shapes.isScalar ty ||
     (scratch && !ty.contains '@' && calls.canForget shapes ty))
 
 /-- Only a wildcard needs the child's header. Share the same type

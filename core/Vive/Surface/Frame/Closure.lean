@@ -12,7 +12,7 @@ private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token
   let s ← get
   let sig := h.declaration.procedure.get!.frame
   let scope := Std.HashSet.ofList (sig.formals.map (·.name))
-  let logical ← liftM <| h.exits s.logical.arithmetic s.logical.qualifier
+  let logical := h.exits s.logical.arithmetic s.logical.qualifier
   let shadow := fun key => scope.contains key || h.hides s.logical.inputGroups key
   let enclosing : Enclosing :=
     ⟨s.cursor.placeNames.toList.mergeSort,fun n => (s.binding? n).getD n,s.path,s.cursor.fieldNames,s.projections,s.types,s.shapes,s.localCalls⟩

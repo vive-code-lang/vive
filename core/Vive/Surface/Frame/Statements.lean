@@ -341,10 +341,9 @@ def CodeScope.forHeader (codes : Codes) (types : TypeNames) (calls : Callables) 
     selections and operand rules as its eventual body. -/
 def Header.inferExpression (h : Header) (path : String) (shapes : RecordShapes)
     (calls : Callables) (tables : Tables) (codes : Codes) : Except String String := do
-  let exits ← h.exits
   let codes := CodeScope.forHeader codes calls.nominals calls h
   let body ← h.expressionBody path (h.collections codes shapes calls.nominals)
-  let st := initial path h.declaration.header.file h.declaration ⟨body,exits⟩
+  let st := initial path h.declaration.header.file h.declaration ⟨body,h.exits⟩
     shapes calls [] h.headers.defaults.forBody tables false codes
   Statements.expressionType st
 
@@ -354,14 +353,13 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
     (sites : Array RowOrigin := #[]) : Except String (Array Source.Declaration) := do
   let procedure := h.declaration.procedure.get!
   let sig := procedure.frame
-  let logical ← h.exits
   let localCalls := bodyCalls calls sites
   let codes := CodeScope.forHeader codes calls.nominals localCalls h
   let body ← h.body path source firstLine (h.collections codes shapes calls.nominals) sites
   let groupFormals := sig.entry.flatMap fun field => match field with
     | .group marker => framePlaces.getD ((marker.drop 1).splitOn ".").head! []
     | _ => []
-  Frame.lower path file h.declaration ⟨body,logical⟩ shapes localCalls groupFormals h.headers.defaults.forBody tables codes
+  Frame.lower path file h.declaration ⟨body,h.exits⟩ shapes localCalls groupFormals h.headers.defaults.forBody tables codes
 
 end Logical
 

@@ -1,9 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Except
 import Vive.Surface.Frame.Logical
 import Vive.Surface.Frame.Logical.Exits
 import ViveProofs.Parser.Headers.Source
-import ViveProofs.CoreSyntax.Types.Declaration
 
 /-! Exit elaboration records both result lists and the cleanup of
     precisely the consumed places absent from the chosen completion. -/
@@ -12,31 +10,20 @@ open Vive.Surface.Frame (LogicalExits PlaceBinding)
 open Vive.Surface.Frame.Logical (Header Parameter Schema)
 open Vive.Source (ArithmeticMode)
 
-def FloatParameter (name : String) (param : Option String) :=
-  if name.contains ':' then ∃ d, CoreSyntax.Types.Declaration name d ∧ (if d.floatFamily then d.params.head? else none) = param
-  else none = param
-
 def release (h : Header) (returned : List String) :=
   ((h.inputs.filter (·.mode == "take")).filter (fun p => !returned.contains p.name)).map Parameter.name
 
-def completion (h : Header) (defaultMode : ArithmeticMode) (qualifier : String) (floatParam : Option String) : LogicalExits :=
+def completion (h : Header) (defaultMode : ArithmeticMode) (qualifier : String) : LogicalExits :=
   let success := h.outputs.map Parameter.name
-  { qualifier, floatParam, masked := h.masked, arithmetic := h.declaration.wordArithmetic.getD defaultMode,
+  { qualifier, masked := h.masked, arithmetic := h.declaration.wordArithmetic.getD defaultMode,
     success, resultDefaults := h.outputs.filterMap (·.defaultValue?), failure := h.failure, clearSuccess := release h success, clearFailure := release h h.failure,
     openings := h.bindings, inputGroups := h.inputGroups, headers := h.headers
     readOnly := Schema.readOnlyNames h.inputs, declaration := h.declaration.header }
 
 def Exits (h : Header) (mode : ArithmeticMode) (qualifier : String) (out : LogicalExits) :=
-  ∃ param, FloatParameter h.declaration.procedure.get!.name param ∧ completion h mode qualifier param = out
+  completion h mode qualifier = out
 
-theorem exits_iff : Header.exits h m q = .ok out ↔ Exits h m q out := by
-  unfold Header.exits Exits FloatParameter completion release
-  dsimp only
-  by_cases named : h.declaration.procedure.get!.name.contains ':' <;>
-    simp only [named,Bool.false_eq_true,↓reduceIte,except_bind_ok_iff,CoreSyntax.Types.declaredProc_iff,pure,Except.pure,Except.ok.injEq]
-  constructor
-  · rintro ⟨a,parsed,p,value,e⟩; exact ⟨p,⟨a,parsed,value⟩,e⟩
-  · rintro ⟨p,⟨a,parsed,value⟩,e⟩; exact ⟨a,parsed,p,value,e⟩
+theorem exits_iff : Header.exits h m q = out ↔ Exits h m q out := Iff.rfl
 
 theorem release_mem (h : Header) (fields : List String) :
     n ∈ release h fields ↔ n ∈ namesWith h.inputs "take" ∧ n ∉ fields := by
@@ -72,12 +59,12 @@ theorem completion_suffix (x : LogicalExits) (e : Vive.Surface.Expr) (rest : Lis
 
 theorem Exits.clear_success (h : Exits source m q out) :
     n ∈ out.clearSuccess ↔ n ∈ namesWith source.inputs "take" ∧ n ∉ out.success := by
-  obtain ⟨_,_,rfl⟩ := h
+  cases h
   exact release_mem _ _
 
 theorem Exits.clear_failure (h : Exits source m q out) :
     n ∈ out.clearFailure ↔ n ∈ namesWith source.inputs "take" ∧ n ∉ out.failure := by
-  obtain ⟨_,_,rfl⟩ := h
+  cases h
   exact release_mem _ _
 
 private def written (h : Header) := h.inputs.filterMap (·.opening?)
@@ -114,7 +101,7 @@ theorem bindings_eq (h : Header) : h.bindings = (written h).map (scopedOpening h
 theorem Exits.opening (h : Exits source m q out) (valid : Checked defaults source) :
     b ∈ out.openings ↔ ∃ x ∈ source.inputs, x.mode ≠ "out" ∧
       ∃ marked, x.opening? = some marked ∧ scopedOpening source marked = b := by
-  obtain ⟨_,_,rfl⟩ := h
+  cases h
   simp only [completion,bindings_eq,written,List.mem_map,List.mem_filterMap]
   constructor
   · rintro ⟨selected,⟨x,mem,mark⟩,eq⟩
@@ -127,12 +114,12 @@ theorem Exits.opening (h : Exits source m q out) (valid : Checked defaults sourc
     exact ⟨selected,⟨x,mem,mark⟩,eq⟩
 
 theorem Exits.headers (h : Exits source m q out) : out.headers = source.headers := by
-  obtain ⟨_,_,rfl⟩ := h
+  cases h
   rfl
 
 theorem Exits.read_only (h : Exits source m q out) :
     n ∈ out.readOnly ↔ ∃ x ∈ source.inputs, x.mode.isEmpty ∧ x.name = n := by
-  obtain ⟨_,_,rfl⟩ := h
+  cases h
   rw [Std.HashSet.mem_iff_contains]
   simp [completion,Schema.readOnlyNames,Std.HashSet.contains_ofList,List.mem_map,and_assoc]
 
@@ -161,7 +148,7 @@ theorem Exits.retained (h : Exits source m q out) (valid : Checked defaults sour
   obtain ⟨yes,no,taken⟩ := valid.retained member keep
   have clear_ : x.name ∉ out.clearSuccess := fun bad => taken (h.clear_success.mp bad).1
   have error_ : x.name ∉ out.clearFailure := fun bad => taken (h.clear_failure.mp bad).1
-  obtain ⟨_,_,rfl⟩ := h
+  cases h
   exact ⟨yes,no,clear_,error_⟩
 
 end ViveProofs.Parser.Headers

@@ -142,8 +142,7 @@ def bitsConstructor? (target : String) : Compile (Option (String × Core.Ty)) :=
   return some (name,ty)
 
 def encodingType? (ty : String) : Compile (Option Core.Ty) := do
-  let s ← get
-  return s.shapes.bitType? ty s.logical.floatParam
+  return (← get).shapes.bitType? ty
 
 private def encodedWindow? : Expr → Option (Expr × Token × Expr × Expr)
   | .index (.field value field) site first =>
