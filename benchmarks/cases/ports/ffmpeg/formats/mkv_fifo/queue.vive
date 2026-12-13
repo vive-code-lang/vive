@@ -13,113 +13,54 @@ extern c proc link = vmqd_link(from:word, to:word) ok = err =
 extern c proc take = vmqd_take(h:word, dest:word, next?:word) ok dest next err dest next
 extern c proc release = vmqd_release(h:word, next?:word) ok next err next
 
-proc new_entry(slot?:EmptyEntry) ok slot err -
-  locals h:word
-  call allocate h ?
+fn new_entry -> slot:EmptyEntry
+  h := allocate()?
   pack slot h
-  return ok
-end
 
-proc store_packet(slot:EmptyEntry, source:word, held?:HeldEntry, why?:word) ok source held err slot source why
-  locals h:word
+fn store_packet take slot:EmptyEntry source:word -> held:HeldEntry ! slot, why:word
   unpack slot h
-  call fill h source why else failed
+  if !try invoke fill(h, source, why)
+    pack slot h
+    fail
   pack held h
-  return ok
-failed:
-  pack slot h
-  return err
-end
 
-proc cancel_entry(slot:EmptyEntry) ok - err -
-  locals h:word
+fn cancel_entry take slot:EmptyEntry
   unpack slot h
-  call cancel h -> done done
-done: return ok
-end
+  invoke cancel h either
 
-pub proc mkv_queue_push(first:word, last:word, source:word, oom:word, front?:word, back?:word, status?:word) ok = front back status err =
-  locals empty:EmptyEntry held:HeldEntry h:word head:word tail:word err:word why?:word
-  set head first
-  set tail last
-  call new_entry empty else no_memory
-  call store_packet empty source held why else refused
+pub fn mkv_queue_push first last source oom:word -> front back status:word
+  if !try invoke new_entry(slot) return first, last, oom
+  if !try invoke store_packet(move slot, source, held, why)
+    invoke cancel_entry slot either
+    return first, last, why
   unpack held h
-  eq last 0 -> initial append
-initial:
-  set head h
-  jump committed
-append:
-  call link last h -> committed committed
-committed:
-  set tail h
-  set err 0
-  jump done
-refused:
-  set err why
-  call cancel_entry empty -> done done
-no_memory: set err oom
-done:
-  set front head
-  set back tail
-  set status err
-  return ok
-end
+  if last == 0 return h, h, 0
+  invoke link last h either
+  return first, h, 0
 
 # The root words in the Matroska context persist between calls. Closing an
 # input releases any entries still rooted there. A delivered AVPacket may
 # outlive its input because the queue moves the entire native reference.
-proc deliver_entry(entry:HeldEntry, dest:word, next?:word) ok dest next err dest next
-  locals h:word
+fn deliver_entry take entry:HeldEntry dest:word -> next:word ! next
   unpack entry h
-  call take h dest next -> done done
-done: return ok
-end
+  invoke take h dest next either
 
-proc release_entry(entry:HeldEntry, next?:word) ok next err next
-  locals h:word
+fn release_entry take entry:HeldEntry -> next:word ! next
   unpack entry h
-  call release h next -> done done
-done: return ok
-end
+  invoke release h next either
 
-pub proc mkv_queue_pop(first:word, last:word, dest:word, front?:word, back?:word, found?:word) ok = front back found err =
-  locals entry:HeldEntry h:word next?:word tail:word read:word
-  set tail last
-  set read 0
-  eq first 0 -> empty pop
-pop:
-  set h first
+pub fn mkv_queue_pop first last dest:word -> front back found:word
+  if first == 0 return 0, 0, 0
+  h := first
+  let entry:HeldEntry
   pack entry h
-  call deliver_entry entry dest next -> moved moved
-moved:
-  set read 1
-  eq next 0 -> empty done
-empty:
-  set tail 0
-  set front 0
-  jump result
-done:
-  set front next
-result:
-  set back tail
-  set found read
-  return ok
-end
+  invoke deliver_entry entry dest next either
+  return next, if next == 0 then 0 else last, 1
 
-pub proc mkv_queue_clear(first:word, empty?:word) ok = empty err =
-  locals cursor:word entry:HeldEntry next?:word
-  set cursor first
-scan:
-  eq cursor 0 -> done drop_entry
-drop_entry:
-  pack entry cursor
-  call release_entry entry next -> advance advance
-advance:
-  set cursor next
-  drop next
-  jump scan
-done:
-  set empty cursor
-  return ok
-end
+pub fn mkv_queue_clear first:word -> empty:word
+  cursor := first
+  while cursor != 0
+    let entry:HeldEntry
+    pack entry cursor
+    invoke release_entry entry cursor either
+  return cursor

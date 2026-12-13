@@ -11,6 +11,8 @@ Run from the repository root. The suite builds the Vive, C++ and Rust implementa
 
 ## Packet ownership
 
+`store_packet` takes an `EmptyEntry`. On success it returns a `HeldEntry`. On refusal it returns the empty node and the error code so `mkv_queue_push` can cancel the node.
+
 Before timing, the driver creates a padded, reference-counted buffer for each payload. It checks all 15 adjacent pairs in the 16-packet fixture. A successful drain empties both source references and returns the original references in order. The driver also checks the first packet’s presentation timestamp and the second packet’s track. Sample timing cycles through adjacent pairs from a seed-selected starting position. [Packet layout and moves](packet.h) · [Pair operation](../mkv_fifo/batch.vive)
 
 Two additional checks exercise the copy path before timing. For a packet with an unreferenced payload, insertion creates an owned copy and the driver checks its address and bytes. When the second insertion refuses that copy, the queue releases the first node, an external reference to its buffer survives, and the second source retains its payload. The caller’s output count retains its original value.
