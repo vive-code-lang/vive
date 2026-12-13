@@ -1179,9 +1179,11 @@ An advancing field write also captures the cursor before it evaluates the value.
 
 ### Update places and branch on a condition
 
-In a logical procedure, assignment to a fresh name introduces a procedure-local place. A word expression gives it type `word`. A call result gives it the type from the resolved signature. An explicit `let` introduces a lexical binding. Its initializer sees the surrounding names. For example, in a nested scope, `let x:word = tick(edit x)?` edits the outer `x` before binding the returned value to the inner `x`.
+An assignment `x = expr` requires a place in scope. A named output is already in scope, even when vacant. An unknown destination is an error, including in a tuple, a chain or a call assignment.
 
-A tuple assignment evaluates its right-hand sides before publishing its destinations. Chained assignment, such as `left = right = step(x)?`, evaluates its expression once. On success it copies the same value to each place from right to left. In a logical procedure, the rightmost typed destination supplies the type for new places. If all names are new, the expression supplies the type. A physical procedure declares its destinations before the chain. On refusal the chain performs no writes. Edits the callee made to explicit arguments remain visible. A bound fallible call such as `first, second = pair(x)?` publishes a declared error output into the corresponding caller destination before propagating refusal. `return` and `fail` select the physical continuation. On a value return the named outputs receive the supplied values. A fallible assignment may use `or return value` to recover locally.
+`x := expr` binds a local in the current block. Its initializer sees the enclosing names. In a nested block, `x := tick(edit x)?` edits the outer `x` before binding the returned value to the inner `x`. To use one place across branches, declare `let x:T` in the enclosing block and assign `x` on each path that reaches a read. A fresh destination introduced by a physical call, primitive or packed read stays in its lexical block.
+
+A tuple assignment evaluates its right-hand sides before publishing its destinations. Chained assignment, such as `left = right = step(x)?`, evaluates its expression once. On success it copies the same value to each place from right to left. The rightmost destination supplies the type for the expression. On refusal the chain performs no writes. Edits the callee made to explicit arguments remain visible. A bound fallible call such as `first, second = pair(x)?` publishes a declared error output into the corresponding caller destination before propagating refusal. `return` and `fail` select the physical continuation. On a value return the named outputs receive the supplied values. A fallible assignment may use `or return value` to recover locally.
 
 A comma-separated assignment can mix local names and nested record fields.
 In `limits.low, limits.high = ..source`, the last field names select
@@ -1244,8 +1246,7 @@ fn decode tag -> kind, width flags=0
 Separate the required prefix and the initialized group with a comma. A type annotation also ends a group, so `kind:word width flags=0` has the same boundary. Use `..0` at the site when it initializes a typed aggregate. A constructor can group related fields into a nominal result when the caller works with that type.
 
 For one destination, `count := ..row` infers the type of `row.count`.
-`count = ..row` uses the destination type, or `word` for a fresh name,
-as it would in a longer destination list.
+`count = ..row` uses the type of the existing `count`.
 
 Inside an indented logical body, a newline within parentheses separates
 tokens in the same statement. Nested groups can continue across several

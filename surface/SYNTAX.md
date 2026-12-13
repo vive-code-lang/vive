@@ -952,10 +952,24 @@ remaining inputs by name. A computed argument works too, as in
 `dimensions(x + 1, y, ..)?`. Use an explicit assignment when the
 caller needs different names.
 
-With `=`, different branches can fill the same procedure-local places.
-With `:=`, the names belong to the current block. Spaces can separate
-simple destination names in both braced and indented functions. In a
-braced body, write `a b := pair(x 3)?;` to bind two fresh results.
+Use `=` for a place already in scope, including a vacant output.
+To share a local across branches, declare it before the branch.
+
+```vive
+pub fn choose(n:word):word
+  let answer:word
+  if n == 0
+    answer = 7
+  else
+    answer = n
+  return answer
+```
+
+Both paths initialize `answer`. Writing `answer := 7` in the first
+branch would bind an inner local and leave the outer place vacant.
+A misspelling such as `anser = n` is an error.
+
+Use `a b := pair(x 3)?` to bind two fresh results in the current block.
 On the right, and after `return` or `fail`,
 use the same positional groups as in calls. For example, `a b = b a`
 reads both values before swapping them. This works for [records with
@@ -1015,8 +1029,8 @@ Use `place` when you need to keep referring to the original fields.
 
 One name works the same way. If `row.count` is a `u8`,
 `count := ..row` binds a local `u8`. With `count = ..row`,
-an existing destination keeps its type. A fresh destination is a
-`word`, so adding one to 255 gives 256. [Worked example](../core/tests/integration/tooling/forward.vive)
+the destination keeps its type. To add one to 255 and get 256,
+bind `count := word(row.count)`. [Worked example](../core/tests/integration/tooling/forward.vive)
 
 ### Construct records from named inputs
 

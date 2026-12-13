@@ -208,17 +208,6 @@ def declare (name : Token) (ty : String) (source : Option String := none) : Comp
   nameLocal name n false
   return n
 
-/-- A first assignment introduces a procedure-wide name. A generated
-    private name receives fresh storage, like a block-local shadow. -/
-def implicitLocal (n : Token) (dst ty : String) : Compile String := do
-  let place ← if privateName n.text then fresh else pure dst
-  localSlot place ty
-  modify fun s => {s with
-    newlyDeclared := place :: s.newlyDeclared
-    scope := if s.nested then s.scope else s.scope.insert n.text
-    cursor := {s.cursor with procedureNames := s.cursor.procedureNames.insert n.text place}}
-  return place
-
 def fallsThrough : Compile Bool := do
   let some line := (← get).lines.back? | return true
   return match line.words.head? with

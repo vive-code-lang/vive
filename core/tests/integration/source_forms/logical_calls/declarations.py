@@ -383,6 +383,25 @@ fn caller(n:word) -> tag:word size value:word
         assert observe(fn, 8) == (0, 8, 255)
         assert observe(fn, 300) == (2, 300, 255)
 
+    def test_branch_binding_and_shared_place(self):
+        source = """pub fn caller(n:word) -> prior selected current:word
+  count := 7
+  let joined:word
+  if n == 1
+    count := count +% 2
+    joined = count
+  else
+    joined = n
+  prior count = count joined
+  return prior, joined, count
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 1) == (7, 9, 9)
+        assert observe(fn, 2) == (7, 2, 2)
+        self.check_framed()
+        self.source.write_text(source.replace("prior count =", "prior cout ="))
+        self.assert_rejected([VIVE, "check", self.source], "unknown place 'cout'")
+
     def test_grouped_initializer(self):
         fn = self.export("""private fn bump(edit n:word) -> value:u8
   n +%= 1

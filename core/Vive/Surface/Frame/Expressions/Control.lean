@@ -163,7 +163,7 @@ private def elements? (ordinal : Option Token) (binding : Logical.ItemBinder)
     let at_ := fun key =>
       let cell := Expr.index source s key
       loan.elim cell fun op => Expr.unary op cell
-    let dst ← if mode == .assign then bindLocal item (← bindingType (at_ i))
+    let dst ← if mode == .assign then writablePlace item
       else declare item (← bindingType (at_ i))
     -- A full traversal supplies i < byteLength / width. This makes its
     -- product exact. An independent range needs a checked conversion.
@@ -202,7 +202,7 @@ private def conditionalBody (site : Site) (block : Compile Unit) : Compile Strin
 
 def refreshSelections : Compile Unit := do
   if (← get).cursor.values?.any (·.selected?.isSome) then
-    modify fun s => {s with cursor := {s.cursor with values? := s.shapes.withSelections s.cursor.values? s.types s.bindings s.cursor.fieldNames s.cursor.procedureNames}}
+    modify fun s => {s with cursor := {s.cursor with values? := s.shapes.withSelections s.cursor.values? s.types s.bindings s.cursor.fieldNames}}
 
 def filteredBody (body : Compile Unit) : Compile Unit := do
   let key ← peek

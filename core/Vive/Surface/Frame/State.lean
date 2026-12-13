@@ -138,7 +138,6 @@ structure State where
   scope : Std.HashSet String := {}
   nested : Bool := false
   reserved : Std.HashSet String := {}
-  assignmentTargets : Option (Std.HashSet String) := none
   vacantOutputs? : Option VacantOutputs := none
   newlyDeclared : List String := (signature.formals.filter (!·.live)).map (·.name)
   pastLabel : Bool := false
@@ -207,7 +206,7 @@ def State.bindPlace (s : State) (name : String) (target : Surface.NamedPlace) : 
       placeNames := s.cursor.placeNames.insert name
       fieldNames := s.cursor.fieldNames.insert name target}}
 
-def State.binding? (s : State) (key : String) := boundPlace? s.bindings s.cursor.procedureNames key
+def State.binding? (s : State) (key : String) := s.bindings[key]?
 
 /-- Resolve the root once, then follow any fields opened in this scope. -/
 def State.path (s : State) (name : String) : String := Id.run do

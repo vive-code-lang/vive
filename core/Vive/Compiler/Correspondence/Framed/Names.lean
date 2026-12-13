@@ -11,9 +11,8 @@ open Surface.Frame
 structure Names where
   bindings : Std.HashMap String String := {}
   projections : Std.HashMap String String := {}
-  procedure : Std.HashMap String String := {}
 
-def Names.binding? (n : Names) (key : String) := boundPlace? n.bindings n.procedure key
+def Names.binding? (n : Names) (key : String) := n.bindings[key]?
 
 /-- A whole-name binding wins. For a qualified place whose full name
     is unbound, rename just its root. -/
@@ -40,7 +39,7 @@ def Names.place (n : Names) (word : String) := n.project (n.rename word)
 /-- Opening the physical record still applies after resolving a short name. -/
 theorem Names.bound_place (n : Names) {name : String} (h : n.bindings[name]? = some path) :
     n.place name = n.project path := by
-  simp [Names.place, Names.rename, Names.binding?, boundPlace?, h]
+  simp [Names.place, Names.rename, Names.binding?, h]
 
 theorem Names.opened_field (n : Names) (h : n.projections[root ++ "." ++ field]? = some slot) :
     n.fields root (field :: rest) = n.fields slot rest := by

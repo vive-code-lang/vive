@@ -28,17 +28,18 @@ def readOnlyReason? (name : String) (consume := false) : Compile (Option String)
 
 def writablePlace (n : Token) (action := "assignment") : Compile String := do
   let place ← resolve n.text
+  let s ← get
+  unless s.cursor.hasPlace n.text || s.types.contains (place.takeWhile (· != '.')) do
+    syntaxP <| Surface.parseError n "S_NAME" s!"unknown place '{n.text}'. Bind a new local with ':=' or declare it with 'let'."
   if let some why ← readOnlyReason? place then
     syntaxP <| Surface.parseError n "S_EFFECT" s!"{action} requires an edit parameter. {why}"
-  unless (← get).outer.isEmpty do captureUse place .edit
+  unless s.outer.isEmpty do captureUse (place.takeWhile (· != '.')) .edit
   return place
 
-/-- An implicit assignment names one place throughout the procedure. A lexical
-    binding shadows that place. Core checks its occupancy at every join. -/
-def bindLocal (n : Token) (ty : String) : Compile String := do
-  let dst ← writablePlace n
-  if n.text.contains '.' || (← get).cursor.hasPlace n.text then return dst
-  implicitLocal n dst ty
+/-- Packed reads and named results can supply a new lexical destination. -/
+def outputPlace (n : Token) (ty : String) : Compile String := do
+  if (← get).cursor.hasPlace n.text || n.text.contains '.' then writablePlace n
+  else declare n ty
 
 /-- Once a place is resolved, its physical root may be shadowed in the
     current scope. Only source names go through lexical lookup. -/
