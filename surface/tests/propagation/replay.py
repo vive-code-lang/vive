@@ -44,7 +44,8 @@ def main():
         if not cc or not lake:
             raise RuntimeError('Pinned Lake and a C compiler are required')
         cc, lake = str(Path(cc).absolute()), str(Path(lake).absolute())
-        env = {**os.environ, 'PATH': str(Path(lake).parent) + os.pathsep + os.environ.get('PATH', '')}
+        env = dict(os.environ, VIVE_LIBRARY_ROOT=str(ROOT),
+                   PATH=str(Path(lake).parent) + os.pathsep + os.environ.get('PATH', ''))
 
         def run(label, argv):
             result = subprocess.run([str(x) for x in argv], cwd=CORE, env=env,
