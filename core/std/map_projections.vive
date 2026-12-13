@@ -8,10 +8,10 @@ pub static table MapProjections
 
 # Opening returns the pair iterator with its unvisited residents. Closing
 # a nonempty iterator instead returns the projection intact.
-pub family IntoPairs Map
+pub family IntoPairs Map close
   pub fn projection_pairs<K,V,M>(take iter:{Map}IntoProjection<K,V,M>) -> pairs:{Map}IntoIter<K,V> ! iter
     unpack iter pairs
 
   pub fn projection_release_empty<K,V,M>(take iter:{Map}IntoProjection<K,V,M>) ! iter
     with move iter as pairs
-      invoke release_empty pairs ?
+      invoke close pairs ?
