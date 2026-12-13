@@ -24,7 +24,7 @@
 @@ -151,4 +151,7 @@
    | .places args =>
      let raw ← callPlaces start target args
-+    if !worker && raw.isEmpty then
++    if raw.isEmpty then
 +      if let some c := (← get).calls.find? (Source.Targets.name target) then
 +        observeEmptyFrame (start.toSite.token target) c false
      let kind ← match policy.opcode raw with
