@@ -36,6 +36,25 @@ def forwarded_role(work):
         assert invoke(caller, *args, cache=cache)["result"] == 22
 
 
+def exclusive_defaults(work):
+    source = "pub fn quantity(edit child:mutslice<word>, n:word=7):word\n  return n\n"
+    provider = package(work, "quantity", source)
+    caller = package(work, "split", """pub fn nested(edit left right:mutslice<word>) -> out:word
+  return quantity(edit left)?
+pub fn test() -> out:word
+  using data:buffer<word> := ..0
+  split.call(nested, data, 0, out)?
+""", "quantity")
+    args = ("run", "--entry", "test")
+    assert invoke(caller, *args)["result"] == 7
+    (provider / "lib.vive").write_text(source.replace("word=7", "word=8"))
+    assert invoke(caller, *args)["result"] == 8
+    invoke(provider, "pack", "--no-summaries", "-o", str(work / "quantity.vpkg"))
+    manifest = caller / "vive.toml"
+    manifest.write_text(manifest.read_text().replace('"../quantity"', '{artifact="../quantity.vpkg"}'))
+    assert invoke(caller, *args)["result"] == 8
+
+
 def shared_numeric_predicate(work):
     """The same nominal specialization is private in both calling units."""
     pkg = package(work, "compare", """module order;
@@ -317,5 +336,5 @@ pub fragment Copy v:expr dest
 
 
 if __name__ == "__main__":
-    run(scope, forwarded_role, shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value,
+    run(scope, forwarded_role, exclusive_defaults, shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value,
         logical_ambiguity, policy_diamond, open_receiver, private_fault, export_promises, review_shapes)
