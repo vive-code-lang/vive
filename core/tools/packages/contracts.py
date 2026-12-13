@@ -187,8 +187,10 @@ def declaration_versions(index, old, revision):
     def declarations(api):
         return {k for k in api if not k.startswith(("proc/", "impl/"))}
 
-    def fields(record):
-        if record and not (record["isPrivate"] or record["isResource"] or record["cases"]):
+    def labels(record):
+        if record and not record["isResource"] and (not record["isPrivate"] or record["openCases"]):
+            if record["cases"]:
+                return [name for name, _ in record["cases"]]
             return [f["name"] for f in record["fields"]]
 
     def layout(record):
@@ -208,7 +210,7 @@ def declaration_versions(index, old, revision):
             continue
         located = revision
         if key.startswith("type/"):
-            if fields(before) != fields(after):
+            if labels(before) != labels(after):
                 static = revision
             if before and after and layout(before) == layout(after):
                 continue

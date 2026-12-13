@@ -852,7 +852,9 @@ In an indented logical procedure, `Color::Blue` means the integer literal 2. It 
 Public variants, including sealed variants, share their visible case
 ordinals through package dependencies. For example, after importing `std.result (Result)`,
 test `reply.tag == Result::Err` without consuming `reply`. This works with
-both source and packed dependencies.
+both source and packed dependencies. When a provider reorders its cases,
+the package cache refreshes these ordinals even in a client that never
+constructs a value of the variant.
 
 Use `u32[Color.len]` for one slot per member. Here the array has three slots. You can also use a positive member value as the length. For example, `u32[Color::Blue]` is exactly `u32[2]`. When the tags have gaps, a member’s tag may exceed the last slot of a member-count array.
 

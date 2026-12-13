@@ -44,6 +44,16 @@ pub fn size():word => sizeof<Row>() +% extent()? +% count()?
         invoke(firm, error=reason)
 
 
+def case_ordinals(work):
+    tags = package(work, "tags", "pub variant Event = Idle | Data value:word\n")
+    bridge = package(work, "bridge", "pub import tags (Event as Wire)\n", tags.name)
+    reader = package(work, "reader", "import bridge (Wire)\npub fn ordinal():word => Wire::Data\n", bridge.name)
+    args = ("run", "--entry", "ordinal")
+    assert invoke(reader, *args)["result"] == 1
+    (tags / "lib.vive").write_text("pub variant Event = Data value:word | Idle\n")
+    assert invoke(reader, *args)["result"] == 0
+
+
 def case_defaults(work):
     settings = package(work, "settings", "pub variant Rate = Short n:u16=3 | Long n:u16=9\n")
     app = package(work, "rate", """import settings (Rate)
@@ -286,4 +296,4 @@ pub fn phase(k:word) -> n:word
 
 
 if __name__ == "__main__":
-    run(declaration_names, case_defaults, packed_empty, typed_empty, child_fields, type_namespaces, registered_type_annotations, selected_families)
+    run(declaration_names, case_ordinals, case_defaults, packed_empty, typed_empty, child_fields, type_namespaces, registered_type_annotations, selected_families)
