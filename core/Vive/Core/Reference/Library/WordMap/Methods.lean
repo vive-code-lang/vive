@@ -9,6 +9,7 @@ import Vive.Core.Reference.Library.WordMap.Init.Read
 import Vive.Core.Reference.Library.WordMap.Write.Read
 import Vive.Core.Reference.Library.WordMap.Remove.Read
 import Vive.Core.Reference.Library.WordMap.Iteration.Read
+import Vive.Core.Reference.Library.MapEntry
 
 /-! Raw word map lifecycle, hash lookup, mutation and iteration.
     Shared queries and returned keys retain their physical loans. -/
@@ -149,6 +150,17 @@ def method : String → Option Raw.Contract
   | "map_drain_finish_empty" => some (finish .drain)
   | "map_drain_discard" => some (drop .drain)
   | _ => none
+private def entryRule (a : MapEntry.Action) : Contract :=
+  let (success,refusal,frame) := match a with
+    | .key => ("Lends the key held by the ticket",always,"Retains the shared ticket and memory")
+    | .cancel => ("Returns the map and original candidate key",always,"Consumes the ticket and preserves memory")
+    | .restore => ("Installs the retained key, cached hash and offered value in the vacant bucket",
+      "An occupied or out-of-range position retains the ticket and offered value",
+      "All other buckets, the mask and memory are unchanged")
+  rule "Vive.Core.Reference.Library.MapEntry.spec"
+    "A ticket holding an indexed map with an exact count and width below 2^64, a position, a hash and a key"
+    success refusal frame "constant" (MapEntry.spec a) (MapEntry.certify? a)
+
 private def seek : Contract :=
   rule "Vive.Core.Reference.Library.MapScan.spec" "A shared hash map and any word cursor"
     "Borrows both fields of the first occupied bucket at or after the cursor and advances past it"
@@ -171,6 +183,9 @@ private def iterate (kind : MapScan.Query) : Contract :=
     (MapScan.Request.shared kind) (MapScan.Shared.certify? kind)
 
 def get : Registry
+  | "map_occupied_key",[_,_] | "map_vacant_key",[_,_] => some (entryRule .key)
+  | "map_vacant_close",[_,_] => some (entryRule .cancel)
+  | "map_close",[_,_] => some (entryRule .restore)
   | "map_scan_next",[_,_] => some seek
   | "map_iter",[_,_] | "map_keys",[_,_] | "map_values",[_,_] => some (iterate .new)
   | "map_iter_len",[_,_] | "map_projection_len",[_,_,_] => some (iterate .len)

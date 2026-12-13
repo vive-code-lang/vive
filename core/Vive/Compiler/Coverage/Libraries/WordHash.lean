@@ -22,6 +22,7 @@ private def anchor (name : String) (result : Value) : Value :=
       | "map_contains" | "map_is_empty" => "S-LIBRARY-035"
       | "map_reserve" | "map_shrink_to" | "map_shrink_to_fit" => "S-LIBRARY-036"
       | "map_clear" => "S-LIBRARY-037"
+      | "map_close" | "map_vacant_close" | "map_occupied_key" | "map_vacant_key" => "VC-007"
       | "map_remove_entry" => "S-LIBRARY-043"
       | _ => if name.startsWith "set_" then "VC-007" else "S-LIBRARY-032"
     operation id name result

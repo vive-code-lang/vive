@@ -152,6 +152,23 @@ pub fn count_twice(rank:word) -> n:word
   return table.copy(&counts, &rank)?
 ```
 
+### Check the ticket after selection
+
+From the repository root, inspect `proofs.librarySemantics` in this export.
+
+```sh
+core/.lake/build/bin/vive coverage core/tests/integration/tooling/hash.vive restore_entry
+```
+
+The [Reference model](../Vive/Core/Reference/Library/MapEntry.lean)
+starts with a selected ticket. An occupied close writes the cached
+hash, original key and offered value together. If the position is
+occupied or outside the backing, both inputs remain intact. The
+`resident_key` caller lends the retained key, and `cancel_entry`
+recovers the map and candidate without a write. These claims cover
+the ticket operations. Hashing and the preceding key search are
+outside their scope.
+
 ## Store keys without values
 
 Use `std.set` when each resident is itself a key. `try_insert` refuses a

@@ -9,6 +9,15 @@ pub fn new_map(n:word) -> map:table.Map<word,word>
 pub fn new_set(n:word) -> set:members.Set<word>
   return members.init(n)?
 
+pub fn resident_key(view:&table.OccupiedEntry<owner,owner>) -> key:&owner@view
+  return table.occupied_key(view)?
+
+pub fn cancel_entry(take ticket:table.VacantEntry<owner,owner>) -> map:table.Map<owner,owner>, key:owner ! ticket
+  map key = table.vacant_close(move ticket)?
+
+pub fn restore_entry(take ticket:table.OccupiedEntry<owner,owner>, take value:owner) -> map:table.Map<owner,owner> ! ticket value
+  map = table.occupied_close(move ticket value)?
+
 pub fn find(map:&table.Map<word,word> key:&word) -> value:&word@map
   value = table.get(map,key)?
 
