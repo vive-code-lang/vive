@@ -2,7 +2,6 @@
 import Vive.Core.Native.BorrowedValues
 import Vive.Core.Native.HostABI.Interface
 import Vive.Core.Native.HostABI.Adapters
-import Vive.Core.IR.CaseFields
 
 /-! A private aggregate lives inline in a typed host carrier. A
     copyable snapshot records readiness. A move-only owner records the
@@ -98,26 +97,9 @@ def objects (p : Checked) (l : Layout) (d : Proc) (owned : Std.HashSet Ty) (byVa
   let handles := carriers {l with namePrefix := "vv_", separate := true} roots owned.contains
   return (cs ++ handles,rust)
 
-/-- At the C boundary, check only the active arm. Public products use
-    their ordinary scalar checks. Inactive union members are unreadable. -/
-partial def validate (l : Layout) (p : Checked) (t : Ty) (x refuse : String) (depth : Nat) : List String := Id.run do
-  if t.isScalar then return Object.checks (.scalar t) x refuse depth true
-  if let .array n elem := t then
-    let i := s!"i{depth}"
-    return Object.elementChecks i (toString n) (validate l p elem s!"{x}.data[{i}]" refuse (depth+1))
-  let .named name args := t | return []
-  let r := (p.findRecord? name).get!
-  let check := fun ((f,i) : Field × Nat) => validate l p f.ty s!"{x}.{l.field t i}" refuse depth
-  if r.cases.isEmpty then return (r.fieldsAt args).zipIdx.flatMap check
-  let cases := (r.casesAt args).zipIdx.filterMap fun ((_,fields),ordinal) =>
-    let checks := fields.flatMap check
-    if checks.isEmpty then none
-    else some (s!"if ({x}.tag == {ordinal}) " ++ "{ " ++ String.intercalate " " checks ++ " }")
-  return s!"if ({x}.tag >= {r.cases.length}) {refuse}" :: cases
-
 def inputChecks (l : Layout) (p : Checked) (t : Ty) (i : Nat) (failure : String) : List String :=
   let refuse := "return " ++ failure ++ ";"
-  s!"  if (!x{i}->ready) {refuse}" :: validate l p t s!"x{i}->value" refuse 0
+  s!"  if (!x{i}->ready) {refuse}" :: Object.checks l p t s!"x{i}->value" refuse
 
 /-- The inline header already imports a stable pointer. A linked entry
     provides its own static pointer for a field without a host carrier. -/

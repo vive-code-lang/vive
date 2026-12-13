@@ -68,19 +68,33 @@ def elementChecks (i count : String) (body : List String) : List String :=
   if body.isEmpty then [] else
     [s!"for (size_t {i}=0; {i}<{count}; ++{i}) " ++ "{ " ++ String.intercalate " " body ++ " }"]
 
-/-- Host object pointers expose complete, suitably aligned native objects.
-    Restricted integer values must be validated before checked code sees them. -/
-partial def checks (shape : ObjectShape) (x failure : String) (depth : Nat := 0) (raw := false)
-    (labels : C.Objects.Labels := .indexed) : List String :=
-  match shape with
-  | .scalar (.integer d) => (Integer.invalid d.storage x).map fun t => "if (" ++ t ++ ") " ++ failure
-  | .scalar .boolean => if raw then [s!"if (*(const unsigned char *)&({x}) > 1) {failure}"] else []
-  | .scalar _ => []
-  | .product _ fs => fs.zipIdx.flatMap fun (f,i) =>
-    checks f s!"{x}.{labels.field i}" failure depth raw (labels.child i)
+/-- Only the active arm is readable. Raw storage also needs a boolean check.
+    Products that need no checks can be skipped at every later occurrence. -/
+private partial def fieldChecks (l : Layout) (p : Checked) (t : Ty) (x failure : String)
+    (depth : Nat) (raw : Bool) : StateM (Std.HashSet Ty) (List String) := do
+  match t with
+  | .integer d => return (Integer.invalid d.storage x).map fun test => "if (" ++ test ++ ") " ++ failure
+  | .boolean => return if raw then [s!"if (*(const unsigned char *)&({x}) > 1) {failure}"] else []
   | .array n elem =>
-    let i := s!"index{depth}"
-    elementChecks i (toString n) (checks elem s!"{x}.data[{i}]" failure (depth+1) raw labels.element)
+    let i := s!"i{depth}"
+    return elementChecks i (toString n) (← fieldChecks l p elem s!"{x}.data[{i}]" failure (depth+1) raw)
+  | .named name args =>
+    if (← get).contains t then return []
+    let r := (p.findRecord? name).get!
+    let check := fun ((f,i) : Field × Nat) => fieldChecks l p f.ty s!"{x}.{l.field t i}" failure depth raw
+    if r.cases.isEmpty then
+      let tests ← (r.fieldsAt args).zipIdx.flatMapM check
+      if tests.isEmpty then modify (·.insert t)
+      return tests
+    let cases ← (r.casesAt args).zipIdx.filterMapM fun ((_,fields),ordinal) => do
+      let tests ← fields.flatMapM check
+      if tests.isEmpty then return none
+      return some (s!"if ({x}.tag == {ordinal}) " ++ "{ " ++ String.intercalate " " tests ++ " }")
+    return s!"if ({x}.tag >= {r.cases.length}) {failure}" :: cases
+  | _ => return []
+
+def checks (l : Layout) (p : Checked) (t : Ty) (x failure : String) (raw := true) : List String :=
+  (fieldChecks l p t x failure 0 raw).run' {}
 
 def isView (ty : Ty) := ty matches .view .. | .slice _ | .ref _
 
@@ -97,8 +111,7 @@ def inputChecks (l : Layout) (p : Checked) (s : Slot) (i : Nat) (failure : Strin
   if Foreign.sharedInterface p.records s.ty then return []
   let check := fun t x => do
     if ← ObjectShape.allBitsValid p.records t then return []
-    let shape ← ObjectShape.ofType p.records t
-    pure (checks shape x ("return " ++ failure ++ ";") (labels := l.labels t))
+    return checks l p t x ("return " ++ failure ++ ";") false
   if let some (elem, _) := address? s then
     return ← check elem s!"(*x{i})"
   match s.ty with

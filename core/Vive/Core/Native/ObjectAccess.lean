@@ -41,7 +41,7 @@ def transfer (labels : C.Objects.Labels) (load : Bool) (shape : ObjectShape)
     Scalar memcpy also permits storage with byte effective type. -/
 private def inspect (e : Emitter) (shape : ObjectShape) (start : String) : String :=
   members (fun t addr _ =>
-    let tests := checks (.scalar t) "value" "valid = false;" (raw := true)
+    let tests := checks e.layout e.graph t "value" "valid = false;"
     if tests.isEmpty then "" else
       "{ " ++ e.layout.ctype t ++ s!" value; memcpy(&value, {addr}, sizeof(value)); " ++
         String.intercalate " " tests ++ " }") shape start ""
@@ -153,10 +153,11 @@ def render (e : Emitter) (pc : Nat) (op : ObjectOp Nat Arg) (yes no : Nat) : Res
     return reject (outside e pc src index) ++ validate (inspect e field.parent start) (reject "!valid") ++
       r dst ++ " = VV_LITERAL(" ++ target ++ "){" ++ start ++ s!" + {field.offset}, {field.count}" ++ "}; " ++ go yes
   | .read dst src index shape =>
-    let ty := e.layout.ctype (← e.typeAt dst)
+    let t ← e.typeAt dst
+    let ty := e.layout.ctype t
     let bounds := reject (outside e pc src index)
     let labels := e.labels dst
-    let tests := checks shape "value" "valid = false;" (raw := true) (labels := labels)
+    let tests := checks e.layout e.graph t "value" "valid = false;"
     -- Separate field loads let the native compiler discard unused fields.
     let selected := if shape matches .scalar _ then {} else e.transferReads.get.getD pc {}
     let byField := ((shape matches .product _ (_ :: _)) || selected.contains []) && tests.isEmpty

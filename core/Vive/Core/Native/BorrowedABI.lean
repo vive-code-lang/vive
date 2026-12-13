@@ -183,7 +183,7 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Projec
   let resultName := symbol ++ "_result"
   let reject := "return (struct " ++ resultName ++ "){0};"
   let check := fun (t : Ty) x =>
-    if t matches .named .. | .array .. | .integer _ then HostABI.Snapshot.validate m.layout m.graph t x reject 0 else []
+    if t matches .named .. | .array .. | .integer _ then Object.checks m.layout m.graph t x reject else []
   let invalid := inputs.flatMap fun (s,i) =>
     match s.ty with
     | .slice e => Object.elementChecks "at" s!"n{i}" (check e s!"p{i}[at]")
