@@ -143,7 +143,8 @@ static table Additions =
   static high := u8.max
   expand Bounds
     high
-  (i8(-128), -1)
+  (i8( # keep the integer width
+     -128), -1)
 pub fn caller():word
   total := 0
   static for x y in Additions

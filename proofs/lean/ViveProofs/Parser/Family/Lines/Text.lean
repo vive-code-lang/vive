@@ -24,6 +24,15 @@ theorem Single.append (a : Single x) (b : Single y) : Single (x ++ y) := by
   change '\n' ∉ x.toList ++ y.toList
   exact fun h => (List.mem_append.mp h).elim a b
 
+theorem take_eq (s : String) (n : Nat) : (s.take n).toList = s.toList.take n := by
+  have h : Text.Suffix s 0 (s.toList.take n ++ s.toList.drop n) := by simpa using Text.Suffix.start s
+  have bound : 0 + s.toSubstring.nextn n ⟨0⟩ = (⟨0 + Text.width (s.toList.take n)⟩ : String.Pos) := by
+    rw [(Text.Suffix.start s).taken]; apply String.Pos.ext
+    simp
+  change (s.extract ⟨0⟩ (0 + s.toSubstring.nextn n ⟨0⟩)).toList = _
+  rw [bound,h.extract]
+  rfl
+
 theorem Single.drop (ok : Single s) (n : Nat) : Single (s.drop n) := by
   change '\n' ∉ (s.drop n).data
   rw [Text.drop_eq]

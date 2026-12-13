@@ -2534,7 +2534,9 @@ In `static for name backward in Utf8Splits`, the first copy binds
 `name` to `split` and `backward` to `0`. The next binds them to
 `rsplit` and `1`. The table can come from an imported module.
 Start each row on its own line or separate rows with commas. A
-parenthesized tuple such as `(rsplit, 1)` can span lines. A named
+parenthesized tuple can span lines. In a generated row like
+`(i8(-128), -1)`, you can break after either opening parenthesis
+or the comma. Keep `i8(` and `-128` intact. A named
 table keeps the spelling of every cell. Even if a fragment has a
 parameter named `split`, the first cell above still supplies `split`.
 To substitute a parameter or a local static binding, write an inline

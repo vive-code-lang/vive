@@ -104,6 +104,26 @@ private theorem schema {row : ExpandedRow} (input : Written lines.toList)
     exact words (original r (.tail _ (List.takeWhile_subset _ in_))) word token
   · rwa [fields.1]
 
+private theorem tupleParts (h : OutputRows rows) :
+    Written (Vive.Surface.Frame.CodeProjection.tupleParts rows) := by
+  induction rows with
+  | nil => simp [Vive.Surface.Frame.CodeProjection.tupleParts,Written]
+  | cons r rs ih =>
+    obtain ⟨one,rest⟩ := List.forall_mem_cons.mp h
+    have src : Single r.text.trimLeft := by
+      unfold Single
+      rw [Text.trimLeft]
+      exact fun m => one (List.dropWhile_subset _ m)
+    rw [Vive.Surface.Frame.CodeProjection.tupleParts]
+    split
+    · exact List.forall_mem_cons.mpr ⟨src,ih rest⟩
+    split
+    · exact List.forall_mem_cons.mpr ⟨src,by simp⟩
+    · refine List.forall_mem_cons.mpr ⟨?_,ih rest⟩
+      unfold Single
+      rw [take_eq]
+      exact fun m => src (List.mem_of_mem_take m)
+
 private theorem leaf {r : ExpandedRow} (raw : Single text) (valid : Environment env)
     (entry : Parser.Family.Projection.Entry src grouped {text,origin} k env r)
     (others : ∀ a, src a → Single a.text) : Single r.text := by
@@ -117,18 +137,19 @@ private theorem leaf {r : ExpandedRow} (raw : Single text) (valid : Environment 
   · obtain ⟨args,scope,sub⟩ := sub
     let hd := Parser.Family.Projection.boundRow k env {text,origin}
     let tail := args.map (Vive.Surface.Frame.CodeProjection.bindMore k env)
-    have all_ : Written ((hd :: tail).flatMap (fun r => Vive.Source.tokens r.text)) := by
-      intro w hit
-      obtain ⟨a,mem,word⟩ := List.mem_flatMap.mp hit
-      rcases List.mem_cons.mp mem with rfl|rest
-      · exact words (one _ k raw) w word
-      · obtain ⟨x,at_,rfl⟩ := List.mem_map.mp rest
-        exact words (one x _ (others _ (scope _ at_))) w word
+    have rows : OutputRows (hd :: tail) := by
+      refine List.forall_mem_cons.mpr ⟨one _ k raw,?_⟩
+      intro r mem
+      obtain ⟨x,at_,rfl⟩ := List.mem_map.mp mem
+      exact one x _ (others _ (scope _ at_))
     have ws : Written (Vive.Surface.Frame.CodeProjection.memberLine grouped hd tail).words := by
       unfold Vive.Surface.Frame.CodeProjection.memberLine
       split
-      · exact assigned_row _ all_
-      · exact all_
+      · apply assigned_row
+        intro w hit
+        obtain ⟨a,mem,word⟩ := List.mem_flatMap.mp hit
+        exact words (rows a mem) w word
+      · exact tupleParts rows
     have kept : Written cells := fun w mem => ws w (sub mem)
     exact Single.append (by decide) (kept.join (by decide))
 

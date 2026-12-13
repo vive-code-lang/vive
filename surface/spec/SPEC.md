@@ -2810,6 +2810,9 @@ In named tables and literal lists, a cell can be a single `infix-op`. Separate i
 Write `-1` as one cell and `- 1` for the subtraction operator and
 a separate integer. A primitive integer cell such as `i8(-128)`
 keeps its type through generated rows and fragment arguments.
+A generated tuple preserves token gaps on each physical line.
+Keep `(` attached to `i8` and `-` attached to the digits.
+A line break after `(` or the tuple comma is whitespace.
 The reader checks its bounds even in an unused table. For
 `static for x in [u8(255)]`, `x +% 1` wraps to zero.
 

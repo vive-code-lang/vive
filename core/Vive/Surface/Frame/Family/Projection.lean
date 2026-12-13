@@ -57,10 +57,22 @@ def select (codes : Codes) (path : String) (row : ExpandedRow) (env : Substituti
 
 def indent (row : ExpandedRow) := FamilyBody.padding row.text
 
+/-- A table tuple keeps each row's token gaps, including the attached
+    type in `i8(-1)`. Stop at a broken literal before another row can close it. -/
+def tupleParts : List ExpandedRow → List String
+  | [] => []
+  | r :: rest =>
+    let text := r.text.trimLeft
+    if (Source.Rows.plainDepth text.toSubstring 0).isSome then text :: tupleParts rest else
+    match lex "" text r.origin.number with
+    | .error _ => [text]
+    | .ok ts => text.take (FamilyFragment.Invocation.endColumn ts.pop - 1) :: tupleParts rest
+
 def memberLine (grouped : Bool) (row : ExpandedRow) (more : List ExpandedRow) : Source.Line :=
-  let words := (row::more).flatMap fun r => Source.tokens r.text
-  let line : Source.Line := ⟨row.origin.number,words,none,1⟩
-  if grouped then Source.Headers.memberRow line else line
+  if grouped then
+    let words := (row::more).flatMap fun r => Source.tokens r.text
+    Source.Headers.memberRow ⟨row.origin.number,words,none,1⟩
+  else ⟨row.origin.number,tupleParts (row::more),none,1⟩
 
 /-- Share a member's cells after substituting each physical operand.
     A literal table retains its tuple. Both use the first row's site. -/
