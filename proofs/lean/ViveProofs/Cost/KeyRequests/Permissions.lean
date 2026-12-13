@@ -44,13 +44,17 @@ private theorem uses (r : Uses k d) (hit : k.borrowed? = some b) : Uses b d := b
 
 private theorem projected {r : Record} (chosen : Uses k d) (row : findDecl? rs Record.name n = some r)
     (read : d.children rs (.named n ts) = some xs) (m : f ∈ fields k r ts) : f.ty ∈ xs := by
+  change (findDecl? rs Record.name n >>= _) = some xs at read
+  rw [row] at read
   rcases chosen with rfl|⟨rfl,rfl⟩
   all_goals
-    by_cases variant : r.cases = [] <;> cases projection : r.hasOrderProjection <;>
-      by_cases portable : r.isResource = false ∧ r.isHostOwned = false <;>
-      simp [Duty.children,row,variant,projection,portable,guard,failure] at read
+    cases projection : r.hasOrderProjection <;> simp [projection,guard,failure] at read
   all_goals
-    rw [←read]
+    -- A successful projection has already passed its record guards.
+    repeat'
+      rw [Option.bind_eq_some] at read
+      obtain ⟨_,_,read⟩ := read
+    rw [←Option.some.inj read]
     first | exact List.mem_map_of_mem (contained m) | exact List.mem_map_of_mem (show f ∈ r.orderFieldsAt ts from m)
 
 def Typed (rs : List Record) := ∀ r ∈ rs, Nominal rs r
