@@ -1,9 +1,11 @@
 module client;
+domain Small = 0..2;
 resource Permit using close;
 open(n:word)->Result[Permit,word] = create_permit;
 close(take permit:Permit)->Result[word,word] = close_permit;
 keep(n:word, abort:bool)->Result[word,word] {
     using keep permit := open(n);
+    small := Small(n);
     if abort { return Err(3); }
     done := close(permit)?;
     return Ok(n);

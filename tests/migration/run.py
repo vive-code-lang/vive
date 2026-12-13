@@ -367,6 +367,11 @@ def check(draft, vive):
                 run(compiler, "build", path, "-o", binary, "--entry", "main", *options)
                 native = run(binary)
                 assert native["status"] == "ok" and native["rows"][0]["word"] == word, (name, native)
+                if name == "permit":
+                    client = path.with_name("client.vive")
+                    run(compiler, "build", client, "-o", binary, "--entry", "score", *options, "--inputs", "3")
+                    denied = run(binary)
+                    assert denied["status"] == "err" and denied["rows"][0]["word"] is None, denied
             print(f"{name} returned {word} on both compilers and both targets.")
 
 
