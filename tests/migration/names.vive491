@@ -4,10 +4,15 @@ fn add(true:word):word
   false := true + 7
   return false
 
+private fn i32(x:word) -> bits:word = x & 0xffffffff
+private fn i32_fn(x:i32):i32 => x
+
 pub fn main():word
   invoke marked(true, true)?
   value := add(true)?
-  return Demo_caller(value)?
+  first := i32(value + 4294967296)?
+  second := i32(first)?
+  return Demo_caller(second)?
 
 namespace Demo
 fn u8(x:word):word => x + 256

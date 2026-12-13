@@ -1,8 +1,25 @@
 """Preserve places and qualified calls that hid reserved spellings."""
 from collections import defaultdict
 
+from .values import fresh
+
+
+def _private(src):
+    declarations = {(p["location"], p["sourceName"]) for p in src.procedures if p["private"] and p["numeric"]}
+    if not declarations:
+        return {}
+    headers = {offset for offset, _ in src.trace("signatures")}
+    used = {t.text for t in src.tokens} | {p["sourceName"] for p in src.procedures}
+    renamed = {}
+    for token in src.tokens:
+        if token.start in headers and (f"{src.path}:{token.line}", token.text) in declarations:
+            renamed[token.text] = fresh(used, token.text + "_fn")
+            src.replace(token.start, token.end, renamed[token.text])
+    return renamed
+
 
 def _numeric(src):
+    renamed = _private(src)
     targets = defaultdict(set)
     for offset, call in src.trace("numeric_names"):
         targets[offset].add(tuple(call))
@@ -14,6 +31,7 @@ def _numeric(src):
             src.review(offset, "numeric name resolves differently across expansions")
             continue
         name, target = next(iter(calls))
+        target = renamed.get(target, target)
         if name == target:
             src.review(offset, f"rename the callable {name} to preserve the primitive conversion")
         elif (token := written.get(offset)) and token.text == name:
