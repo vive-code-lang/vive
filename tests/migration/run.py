@@ -26,6 +26,7 @@ OUTCOMES = {
     "private_words": 47,
     "receivers": 45,
     "residents": 10212020,
+    "schemas": 5,
     "scopes": 19,
     "templates": 307,
     "values": 46,

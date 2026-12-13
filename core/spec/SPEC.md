@@ -1345,6 +1345,11 @@ resolves the type, including aliases and generic arguments, to its
 declared empty constructor. Without the grant the call is rejected.
 The checked worker is internal to the declaration.
 
+Use `packed` to define a named layout on borrowed bytes and `pub packed`
+to publish it. The reader binds its fields to a byte-view schema. The
+declaration takes no product permissions. A transparent `type` alias can
+name the resulting view.
+
 In a line-oriented storage product, consecutive field names may share the type on the last name. For example, `record Cursor repr C start count:word tag:u8 derive copy forget` declares two word fields followed by one byte. Each field keeps its position, layout and permissions. Each group reaches Core with a typed final field. Surface resolves an omitted type from `places: T` and expands a group such as `..Channels:u8` in collection order. All names must be distinct across the product.
 
 A child field can expose the names of selected members. In `bounds(start limit):Span`, both `start` and `limit` must be fields of `Span`, and neither may name another field or selection of the parent. A lone `*` in `bounds(*):Span` selects every directly stored field in declaration order. It excludes projections declared by `Span`, and the same uniqueness and visibility rules apply. Storage and construction use the single `bounds` field. A Surface access to `page.limit` resolves to the same checked path as `page.bounds.limit`.

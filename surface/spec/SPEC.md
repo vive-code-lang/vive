@@ -2662,8 +2662,10 @@ field offset. A compound assignment reads the previous cell before
 evaluating the right-hand side. On refusal, earlier edits remain
 visible and a failed field write changes no bytes.
 
-A `packed` declaration binds a layout name and one or more distinct
-field names. In `packed Packet words:u32le stamp:u16be[3]`, the
+Declare a named wire layout with `packed`, or `pub packed` to export
+the name. The declaration describes borrowed bytes and takes no product
+modifiers or `derive` clause. Supply one or more fields with distinct names.
+In `packed Packet words:u32le stamp:u16be[3]`, the
 `words` projection starts at byte zero. It is a `bytes<u32le>` view
 with checked ordinal indexing, even in wrapping arithmetic. The
 `stamp` field is a scalar at byte offset 3. The offset in a declaration

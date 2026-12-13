@@ -57,8 +57,12 @@ private def variantBody (line : Line) (words : List String) (defaultType : Optio
     change the next row. Nominal admission still resolves every type. -/
 private def productDeclaration (header : Line) (start : Cursor) (text : String)
     (defaultType : Option String) (codes : Frame.Codes) (indexOnly : Bool) : Except String Declaration := do
-  let (_,_,head) := recordModifiers header.words
+  let (hidden,mobile,head) := recordModifiers header.words
   let kind :: name :: rest := head | header.problem "expected a nominal declaration"
+  if kind == "type" && rest.head? == some "packed" then
+    header.problem s!"write 'packed {name}' to declare a wire layout"
+  if kind == "packed" && (hidden || mobile) then
+    header.problem "a packed layout describes borrowed bytes and has no product permissions"
   let complete (line : Line) (words : List String) := do
     unless ["record","resource"].contains kind do return words
     if words.head? == some "vtable" || words matches ["dynamic",_] then return words
@@ -72,6 +76,7 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
     unless state.2.isEmpty do line.problem "derive must end the product"
     if word == "derive" then return ((state.1,words),{})
     if kind == "variant" then
+      if words.contains "|" then line.problem "put each variant case on its own indented line"
       let marker := if state.1.isEmpty then "=" else "|"
       return ((state.1.push marker ++ words.toArray,[]),{})
     if declarationWord word then
