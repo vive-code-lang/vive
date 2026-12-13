@@ -3,7 +3,7 @@ import Vive.Source.Module.Binding
 
 namespace Vive.Source
 
-/-- Bind an embedded set of sibling files using the same import rows and
+/-- Bind an embedded root followed by its sibling files using the same import rows and
     lexical scopes as the file loader. Snapshots keep edges in reverse order. -/
 def Files.embedded (texts : Texts) : Except String Files :=
   let dependencies := Std.HashMap.ofList <| texts.map fun (file,src) =>
