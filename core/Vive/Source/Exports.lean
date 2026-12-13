@@ -34,17 +34,15 @@ def merge (dest src : FileExports) :=
 
 /-- Build methods from declarations of one owner before adding imports.
     Neither a re-export nor a type alias can introduce a method on its target. -/
-def indexMethods (src : FileExports) : FileExports := Id.run do
-  if src.nominals.isEmpty then return src
-  let mut inherent := src.inherent
-  for (n,target) in src.procedures do
-    if !n.contains '_' then continue
-    let mut offset := 0
-    for part in (n.splitOn "_").dropLast do
-      offset := offset + part.length + 1
-      let some id := src.nominals[n.take (offset-1)]? | continue
-      inherent := inherent.insert id ((inherent.getD id {}).insert (n.drop offset) target)
-  return {src with inherent}
+def indexMethods (src : FileExports) : FileExports :=
+  if src.nominals.isEmpty then src else
+  let inherent := src.procedures.fold (init := src.inherent) fun groups name target =>
+    foldPrefixes name '_' groups fun p acc =>
+      match src.nominals[name.extract 0 p]? with
+      | none => acc
+      | some id => acc.alter id fun xs =>
+        some ((xs.getD {}).insert (name.extract (p + '_') name.endPos) target)
+  {src with inherent}
 
 /-- An input group uses the same authored name as a template but occupies
     its own slot under the internal `..` prefix. -/
