@@ -5,6 +5,11 @@ pub variant Report = Hit row:Packet | Miss derive copy forget
 pub fn echo(r:Report):Report
   return r
 
+pub fn pick(key:&Packet, rows:Packet[]):Report
+  i := key.count
+  if i >= rows.len return Miss()
+  return Hit(rows[i])
+
 pub fn reset(edit x:f64, active:bool):bool
   if active
     x = 0.0

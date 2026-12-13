@@ -127,6 +127,21 @@ fields. To supply one array argument, wrap it in the argument list, as in
 {"status":"ok","result":{"tag":"Hit","payload":[{"count":"18446744073709551615","temp":"bits:0","flags":[true,false]}]}}
 ```
 
+A reference `&T` takes the same JSON as a value of `T`. A slice `T[]`
+takes an array of those values, including an empty array. The call borrows
+a snapshot. In this example `pick` uses the first packet's count as an
+index into the slice.
+
+<!-- vive:run -->
+```sh
+./vive run surface/spec/examples/observations.vive --entry pick \
+  --inputs '[{"count":0,"temp":"bits:0","flags":[false,true]},[]]'
+```
+
+```json
+{"status":"ok","result":{"tag":"Miss","payload":[]}}
+```
+
 A read-only host record takes an object with its declared fields. Use JSON
 strings for `str` and arrays for slices of text or host records. Reference
 reads one snapshot throughout the call. It does not run host callbacks.

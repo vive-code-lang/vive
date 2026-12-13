@@ -180,6 +180,10 @@ pub fn other():word
                     return json.loads(proc.stdout)
 
                 self.assertEqual(run("echo", json.dumps(hit)), dict(status="ok", result=hit))
+                key = dict(row, count=0)
+                self.assertEqual(run("pick", json.dumps([key, [row]])), dict(status="ok", result=hit))
+                self.assertEqual(run("pick", json.dumps([key, []])),
+                                 dict(status="ok", result=dict(tag="Miss", payload=[])))
                 self.assertEqual(run("reset", '["-0.0",false]'),
                                  dict(status="ok", result=False, edits={"x": "bits:9223372036854775808"}))
                 self.assertEqual(run("replace", "hex:0123", "1"),
@@ -205,6 +209,8 @@ pub fn other():word
         row = dict(count=str(2**64-1), temp='bits:4286578689', flags=[True, False])
         hit = dict(tag='Hit', payload=[row])
         self.assertEqual(run('echo', json.dumps(hit)), dict(status='ok', result=hit))
+        key = dict(row, count=0)
+        self.assertEqual(run('pick', json.dumps(key), json.dumps([row])), dict(status='ok', result=hit))
         self.assertEqual(run('reset', '-0.0', 'false'),
                          dict(status='ok', result=0, edits={'x': 2**63}))
         escaped = json.dumps({'labels': ['🙂']})
@@ -226,6 +232,8 @@ pub fn other():word
         source = """pub sealed variant Permit = Granted units:word | Denied derive copy forget
 pub record Envelope permit:Permit derive copy forget
 pub fn issue():Envelope => Envelope(Permit.Granted(3))
+pub fn inspect(p:&Envelope):word => 1
+pub fn count(ps:Envelope[]):word => ps.len
 pub fn spend(take e:Envelope):word
   unpack e p
   match p
@@ -234,12 +242,29 @@ pub fn spend(take e:Envelope):word
 """
         envelope = {'permit': {'tag': 'Granted', 'payload': [3]}}
         requests = [dict(operation='run', path='permit.vive', source=source, entry=entry, inputs=inputs)
-                    for entry, inputs in [('issue', []), ('spend', [envelope])]]
+                    for entry, inputs in [('issue', []), ('spend', [envelope]),
+                                          ('inspect', [envelope]), ('count', [[]])]]
         replies = subprocess.check_output([ROOT / 'vive', 'serve'], text=True,
                                           input=''.join(json.dumps(r) + '\n' for r in requests))
-        issued, attempted = map(json.loads, replies.splitlines())
+        issued, *attempted = map(json.loads, replies.splitlines())
         self.assertEqual(issued['result']['observation'], dict(status='ok', result=envelope))
-        self.assertEqual(attempted['error']['diagnostic']['code'], 'S_ENTRY')
+        self.assertEqual([r['error']['diagnostic']['code'] for r in attempted], ['S_ENTRY'] * 3)
+
+    def test_slice_inputs_require_all_elements_and_cannot_escape(self):
+        good = dict(count=0, temp="bits:0", flags=[True, False])
+        bad = dict(good, flags=[1, False])
+        requests = [
+            dict(operation="run", path=str(CALLS), entry="pick", inputs=[good, [good, bad]]),
+            dict(operation="run", path="first.vive", entry="first", inputs=[[7]],
+                 source="pub fn first(xs:u8[]) -> selected:&u8@xs => &xs[0]\n"),
+        ]
+        replies = subprocess.check_output([ROOT / 'vive', 'serve'], text=True,
+                                          input=''.join(json.dumps(r) + '\n' for r in requests))
+        invalid, escaping = [r["error"]["diagnostic"] for r in map(json.loads, replies.splitlines())]
+        self.assertEqual(invalid["code"], "S_INPUT")
+        self.assertIn("rows[1].flags[0]", invalid["message"])
+        self.assertEqual(escaping["code"], "S_ENTRY")
+        self.assertIn("result", escaping["message"])
 
     def test_json_cannot_open_an_opaque_result(self):
         text = "pub opaque record Hidden value:word derive copy forget\npub fn make():Hidden\n  return Hidden(7)\n"

@@ -6536,6 +6536,12 @@ Decoding a result requires permission to inspect it. A `pub sealed variant`
 permits observation of the selected case and its public payload. JSON cannot
 supply such a case as input, even inside another product or variant.
 
+For an input `&T` or `T[]`, Reference borrows a snapshot of one value or
+an array of values, respectively. Each `T` must meet the same construction,
+copying and forgetting requirements as a by-value input. The borrowed
+storage lives for the call. A fresh reference or slice cannot be published
+as a JSON result.
+
 The following encodings apply at every nesting level.
 
 | Value | JSON representation | Example |

@@ -52,6 +52,12 @@ private partial def hostInput (rs : List Record) (name : String) (t : Ty) (v : J
   | _ => return (← Argument.ofJson {name,ty := t} v).input
 
 private partial def ofJson (rs : List Record) (names : String → Option String) (name : String) (t : Ty) (v : Json) : Result Reference.Value := do
+  if let .ref elem := t then
+    return .reference (← ofJson rs names name elem v)
+  if let .slice elem := t then
+    let .arr xs := v | throw s!"{name} expects an array"
+    let items ← xs.mapIdxM fun i x => ofJson rs names s!"{name}[{i}]" elem x
+    return .slice items 0 items.size
   if let .array n elem := t then
     let .arr xs := v | throw s!"{name} expects an array"
     unless xs.size == n do throw s!"{name} expects {n} elements"
@@ -93,18 +99,22 @@ private partial def encoded (rs : List Record) (t : Ty) (v : Reference.Value) : 
   let payload ← ((r.caseFields args n.toNat).zip vs).mapM fun ((f,_),x) => encoded rs f.ty x
   return Json.mkObj [("tag",toJson r.cases[n.toNat]!.1),("payload",.arr payload.toArray)]
 
-private def borrowed (t : Ty) := t.isMemoryView || t.isHostBorrow
+private def inputShape : Ty → Ty
+  | .ref elem | .slice elem => elem
+  | t => t
 
 /-- A JSON caller cannot construct or open a private layout or retain an owner. -/
 def prepareTyped (p : Checked) (root : String) : Result HostEntry := do
   let entry ← prepareHostEntry p root true
   let d := entry.proc.decl
-  let objects := d.args.filter fun s => !s.ty.isScalar && !(s.live && borrowed s.ty)
+  let objects := d.args.filter fun s => !s.ty.isScalar && !(s.live && (s.ty.isMemoryView || s.ty.isHostBorrow))
   if !objects.isEmpty then
     let incoming := Foreign.snapshotRecords entry.program.records (input := true)
     let returned := Foreign.snapshotRecords entry.program.records (input := false)
     for s in objects do
-      unless Foreign.admitsSnapshot (if s.live then incoming else returned) s.ty do
+      let allowed := if s.live then Foreign.admitsSnapshot incoming (inputShape s.ty)
+        else Foreign.admitsSnapshot returned s.ty
+      unless allowed do
         let role := if s.live then s!"input '{d.hostLabel s.name}'" else "result"
         throw s!"{d.location}:1: S_ENTRY: '{d.sourceName}' needs a public copyable {role} for a JSON call"
   return entry
@@ -149,7 +159,7 @@ def runTyped (entry : HostEntry) (bound : Reference.Slots × Reference.Memory) (
     if positional then throw why
     return Json.mkObj ([("status",toJson "trap")] ++ (if regions.isEmpty then [] else [("mutableBytes",toJson regions)]))
   | .returned ok slots =>
-    let results := d.hostResults (vacantParams args) (!borrowed ·)
+    let results := d.hostResults (vacantParams args) (!·.isBorrowed)
     let read := fun (s : Slot) i => do
       if positional then
         if let some rep := s.ty.hostResultRep? then

@@ -340,7 +340,7 @@ pub fn ticks(k:word):word
 
 ### Products, field names and edits
 
-Types can follow callers. `pub opaque record Item read id:word seal:word` exposes only id. Clients can match a `pub sealed variant`. Only its declaring module creates the cases. JSON and Rust can observe a sealed result with public payloads and copy and forget permission. Each field must support the requested `derive copy forget` permissions. Dispose records lacking `forget`. Equality needs visible, comparable fields and ignores `repr C` padding. Records, resources and cases share field groups, `..Fields:T` and `places:` defaults. For `variant Delay = After ticks:u16=9 | Now derive zero(ticks: 1)`, `Delay.After()` stores 9, `Delay.After(..0)` stores 0 and `d:Delay := ..0` stores 1.
+Types can follow callers. `pub opaque record Item read id:word seal:word` exposes only id. Clients can match a `pub sealed variant`. Its module alone creates cases. JSON and Rust can read sealed results with public payloads and `derive copy forget`. Every field must grant the requested permissions. Dispose records lacking `forget`. Equality needs visible, comparable fields and ignores `repr C` padding. Records, resources and cases share field groups, `..Fields:T` and `places:` defaults. For `variant Delay = After ticks:u16=9 | Now derive zero(ticks: 1)`, `Delay.After()` stores 9, `Delay.After(..0)` stores 0 and `d:Delay := ..0` stores 1.
 
 `region.vive`
 
@@ -1187,7 +1187,7 @@ pub fn visit(i:word) -> mask hits:word
   return m, rows[0].hits
 ```
 
-Run `./vive package pack data -o data.vpkg` then `./vive run cache --entry visit --inputs 1`. The result is `["18446744073709551615",0]`. Typed JSON uses decimal strings outside ±(2⁵³ − 1). Pass a read-only `host` input as an object, `str` as text and host slices as arrays. Inspect the archive with `./vive package signature data.vpkg --entry ReadMask`. To re-export a group, select it in a `pub import`.
+Run `./vive package pack data -o data.vpkg` then `./vive run cache --entry visit --inputs 1`. The result is `["18446744073709551615",0]`. Typed JSON uses decimal strings outside ±(2⁵³ − 1). Pass `&T` as a value of T, `T[]` as an array, `host` as an object and `str` as text. Inspect the archive with `./vive package signature data.vpkg --entry ReadMask`. To re-export a group, select it in a `pub import`.
 
 `derive zero` accepts integers or constants in field order. Other fields use `..0`. Aliases inherit this empty value. A physical procedure can use `call ..0<Index<word>> out ?`. Shift defaults to 0. Only row 1 was hit, yielding `word.max,0`. Constructors keep ordinary defaults. `using bins:buffer<word>[4] := ..0` builds independent owners. Pass `edit bins[i]` to grow one. Edits survive refusal.
 
