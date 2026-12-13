@@ -7,16 +7,15 @@ import Vive.Core.Run
 namespace Vive.Core.TaskObservation
 open Reference
 
-private def named (s : String) : Ty := .named s []
-
 /-- Check the actual library declarations and the closing operation's two exits. -/
-private def shape (p : Checked) : Bool := Id.run do
+private def shape (p : Checked) (scope : Vive.Source.FileExports) : Bool := Id.run do
+  let named := fun k => Ty.named (scope.nominals.get! k) []
   let openGroup := named "TaskScope"
   let closing := named "ClosingScope"
   let observations := [named "Observation", named "Observations"]
-  let some close := p.findProc? "scope_close" | return false
+  let some close := (scope.procedures["scope_close"]?).bind p.findProc? | return false
   let [old,new] := close.decl.args | return false
-  let some finish := p.findProc? "scope_finish" | return false
+  let some finish := (scope.procedures["scope_finish"]?).bind p.findProc? | return false
   let [rest] := finish.decl.args | return false
   return openGroup.dropParams p.records == none && closing.dropParams p.records == none &&
     observations.all (fun t => t.scopeRoot? p.records == some openGroup && t.dropParams p.records == some []) &&
@@ -27,8 +26,11 @@ private def shape (p : Checked) : Bool := Id.run do
 open Lean Elab Command in
 run_cmd
   let dir := (System.FilePath.mk (← getFileName)).parent.getD "."
-  let client ← Vive.Compiler.load (dir / "client.vive")
-  unless shape client do throwError "the linked observation and closing declarations do not match the scope proof"
+  let files ← Vive.Source.load (dir / "client.vive")
+  let client ← IO.ofExcept (Vive.Compiler.fromFiles files)
+  let origin := (← IO.FS.realPath (dir / "scope.vive")).toString
+  let some scope := files.exports[origin]? | throwError "missing scope declarations"
+  unless shape client scope do throwError "the linked observation and closing declarations do not match the scope proof"
 
 /-- With a live anchored observation or collection, both the named view and the
     underlying scope remain protected in the actual checker. -/

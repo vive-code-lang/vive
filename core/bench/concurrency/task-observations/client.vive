@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import scope.vive
+import "scope.vive" (ClosingScope, Observation, Observations, TaskScope, observations_new, observations_pop, observations_push, scope_close, scope_finish, scope_open, scope_read, scope_spawn)
 
 # A test-side clock. The worker gates stay outside the library.
-private foreign trusted nounwind proc checkpoint c task_checkpoint in stage:word ok = err =
+extern c proc checkpoint = task_checkpoint in stage:word ok = err =
 
-private proc close_until_joined in scope:TaskScope ok - err -
+proc close_until_joined(scope:TaskScope) ok - err -
   locals pending:ClosingScope
   call scope_close scope pending -> done again
 again:
@@ -13,7 +13,7 @@ done:
   return ok
 end
 
-private proc remember in root:ref<TaskScope> list:Observations@root value:word ok = err =
+proc remember(root:ref<TaskScope>, list:Observations@root, value:word) ok = err =
   locals obs:Observation@root
   call scope_spawn root value obs ?
   call observations_push root list obs else refused
@@ -23,7 +23,7 @@ refused:
   return err
 end
 
-private proc discard_collection in root:ref<TaskScope> arg:word ok = err =
+proc discard_collection(root:ref<TaskScope>, arg:word) ok = err =
   locals list:Observations@root moved:Observations@root obs:Observation@root
   call observations_new root list ?
   call remember root list arg else fail_list
@@ -46,7 +46,7 @@ fail_list:
   return err
 end
 
-private proc keep_first in root:ref<TaskScope> arg:word held?:Observation@root ok = held err =
+proc keep_first(root:ref<TaskScope>, arg:word, held?:Observation@root) ok = held err =
   locals other:Observation@root zero:word
   call scope_spawn root arg held ?
   set zero 0
@@ -58,7 +58,7 @@ fail:
   return err
 end
 
-proc exercise in a:word b:word out?:word ok = out err =
+pub proc exercise(a:word, b:word, out?:word) ok = out err =
   locals first:TaskScope second:TaskScope left:ref<TaskScope> right:ref<TaskScope> held:Observation@right stage:word
   call scope_open first ?
   call scope_open second else fail_first
@@ -99,7 +99,7 @@ failed:
   return err
 end
 
-proc empty_group in out?:word ok out err -
+pub proc empty_group(out?:word) ok out err -
   locals scope:TaskScope
   call scope_open scope ?
   call close_until_joined scope -> done done
@@ -108,7 +108,7 @@ done:
   return ok
 end
 
-private proc read_last in root:ref<TaskScope> list:Observations@root value?:word ok = value err =
+proc read_last(root:ref<TaskScope>, list:Observations@root, value?:word) ok = value err =
   locals obs:Observation@root
   call observations_pop root list obs ?
   call scope_read root obs value else pending
@@ -118,7 +118,7 @@ pending:
   return err
 end
 
-private proc list_words in root:ref<TaskScope> a:word b:word out?:word ok = out err =
+proc list_words(root:ref<TaskScope>, a:word, b:word, out?:word) ok = out err =
   locals list:Observations@root extra:Observation@root stage:word last:word first:word
   call observations_new root list ?
   call remember root list a else fail
@@ -141,7 +141,7 @@ fail:
   return err
 end
 
-proc collection_order in a:word b:word out?:word ok = out err =
+pub proc collection_order(a:word, b:word, out?:word) ok = out err =
   locals scope:TaskScope root:ref<TaskScope>
   call scope_open scope ?
   ref.local root scope
@@ -158,7 +158,7 @@ failed:
 end
 
 # Start a new lifetime in the retired slot while its neighbor still has a worker.
-private proc reread in value:word out?:word ok = out err =
+proc reread(value:word, out?:word) ok = out err =
   locals scope:TaskScope root:ref<TaskScope> obs:Observation@root stage:word
   call scope_open scope ?
   ref.local root scope
@@ -179,7 +179,7 @@ failed:
   return err
 end
 
-proc reuse in a:word b:word out?:word ok = out err =
+pub proc reuse(a:word, b:word, out?:word) ok = out err =
   locals first:TaskScope peer:TaskScope left:ref<TaskScope> right:ref<TaskScope> old:Observation@left held:Observation@right prior:word fresh:word neighbor:word stage:word
   call scope_open first ?
   call scope_open peer else fail_first

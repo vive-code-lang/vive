@@ -12,8 +12,11 @@ def admission(vive):
     rows = {}
     with tempfile.TemporaryDirectory() as td:
         probe = Path(td) / "probe.vive"
-        imports = "".join(f"import {os.path.relpath(path, td)}\n" for path in
-                          (HERE / "files.vive", HERE.parents[2] / "std/owned_vector.vive"))
+        files = os.path.relpath(HERE / "files.vive", td)
+        imports = (f'import "{files}" (FileScope, FileRecovery, FileObservation, Finished, OpenFile, '
+                   'Selected, files_spawn, files_recover, file_close, file_poll, file_take, '
+                   'recovery_poll, recovery_take, recovery_finish)\n'
+                   'import std.owned_vector (Vector, vector_push, vector_release_empty)\n')
 
         def case(name, source, old, new, diagnostic):
             assert source.count(old) == 1, name
@@ -61,7 +64,7 @@ def admission(vive):
         case("fault with outstanding group", opened, "call files_recover scope r -> done done\ndone:\n  return ok",
              "fault", "no implicit disposer")
         case("spawn through recovery", "proc t in r:ref<FileScope> v:word x?:FileObservation@r ok = x err =\n"
-             "  call files_spawn r v v x ?\n  return ok", "r:ref<FileScope>", "r:ref<FileRecovery>", "needs ref<FileScope>")
+             "  call files_spawn r v v x ?\n  return ok", "r:ref<FileScope>", "r:ref<FileRecovery>", "needs ref<")
         retained = """proc t in files:Vector<OpenFile> file:OpenFile ok files err files file
   call vector_push<OpenFile> files file else retain
   return ok

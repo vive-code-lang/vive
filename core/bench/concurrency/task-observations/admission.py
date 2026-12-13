@@ -15,7 +15,11 @@ def admission(vive):
     results = {}
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "client.vive"
-        imports = f"import {os.path.relpath(HERE / 'scope.vive', tmp)}\n"
+        scope = os.path.relpath(HERE / "scope.vive", tmp)
+        imports = (f'import "{scope}" (TaskScope, ClosingScope, Observation, Observations, '
+                   'scope_open, scope_spawn, scope_read, scope_close, scope_finish, '
+                   'observations_new, observations_push, observations_pop)\n'
+                   'import std.owned_vector (Vector)\n')
 
         def pair(name, good, old, new, diagnostic):
             assert good.count(old) == 1, name
@@ -113,7 +117,7 @@ failed_spawn:
              "call scope_read", "drop x\n  call scope_read", "not definitely live")
         pair("spawn while closing", "proc t in root:ref<TaskScope> obs?:Observation@root ok = obs err =\n"
              "  locals v:word\n  set v 0\n  call scope_spawn root v obs ?\n  return ok",
-             "root:ref<TaskScope>", "root:ref<ClosingScope>", "needs ref<TaskScope>")
+             "root:ref<TaskScope>", "root:ref<ClosingScope>", "needs ref<")
     return results
 
 

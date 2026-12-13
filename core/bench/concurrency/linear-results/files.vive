@@ -1,29 +1,29 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-private foreign trusted nounwind proc open_raw c lr_open in group?:word ok group err -
-private foreign trusted nounwind proc spawn_raw c lr_spawn in group:word value:word mode:word key?:word ok = key err =
-private foreign trusted nounwind proc ready_raw c lr_ready in group:word key:word ok = err =
-private foreign trusted nounwind proc take_raw c lr_take in group:word key:word fd?:word ok = fd err =
-private foreign trusted nounwind proc next_raw c lr_next in group:word key?:word ok = key err =
-private foreign trusted nounwind proc finish_raw c lr_finish in group:word ok = err =
-private foreign trusted nounwind proc peek_raw c lr_peek in fd:word out?:word ok = out err =
-private foreign trusted nounwind proc close_raw c lr_close in fd:word ok = err =
+extern c proc open_raw = lr_open in group?:word ok group err -
+extern c proc spawn_raw = lr_spawn in group:word value:word mode:word key?:word ok = key err =
+extern c proc ready_raw = lr_ready in group:word key:word ok = err =
+extern c proc take_raw = lr_take in group:word key:word fd?:word ok = fd err =
+extern c proc next_raw = lr_next in group:word key?:word ok = key err =
+extern c proc finish_raw = lr_finish in group:word ok = err =
+extern c proc peek_raw = lr_peek in fd:word out?:word ok = out err =
+extern c proc close_raw = lr_close in fd:word ok = err =
 
-resource FileScope handle:word
-private record FileObservation anchored FileScope key:word
-private record Finished anchored FileScope key:word
-resource FileRecovery handle:word
-resource Selected recovery:FileRecovery key:word
-resource OpenFile handle:word
+pub resource FileScope handle:word
+pub opaque record FileObservation anchored FileScope key:word
+pub opaque record Finished anchored FileScope key:word
+pub resource FileRecovery handle:word
+pub resource Selected recovery:FileRecovery key:word
+pub resource OpenFile handle:word
 
-proc files_open in scope?:FileScope ok scope err -
+pub proc files_open(scope?:FileScope) ok scope err -
   locals handle:word
   call open_raw handle ?
   pack scope handle
   return ok
 end
 
-private proc group_id in view:ref<FileScope> id?:word ok = id err =
+proc group_id(view:ref<FileScope>, id?:word) ok = id err =
   locals field:ref<word>
   ref.field field view handle
   ref.word id field
@@ -31,7 +31,7 @@ private proc group_id in view:ref<FileScope> id?:word ok = id err =
   return ok
 end
 
-proc files_spawn in view:ref<FileScope> value:word mode:word obs?:FileObservation@view ok = obs err =
+pub proc files_spawn(view:ref<FileScope>, value:word, mode:word, obs?:FileObservation@view) ok = obs err =
   locals id:word key:word
   call group_id view id ?
   call spawn_raw id value mode key ?
@@ -40,7 +40,7 @@ proc files_spawn in view:ref<FileScope> value:word mode:word obs?:FileObservatio
 end
 
 # Pending retains the observation. Both a file and a terminal absence are ready.
-proc file_poll in view:ref<FileScope> obs:FileObservation@view ready?:Finished@view ok view ready err view obs
+pub proc file_poll(view:ref<FileScope>, obs:FileObservation@view, ready?:Finished@view) ok view ready err view obs
   locals id:word key:word
   call group_id view id else pending
   unpack obs key
@@ -54,7 +54,7 @@ pending:
 end
 
 # Only a finished ticket enters this operation. Absence consumes the ticket.
-proc file_take in view:ref<FileScope> ready:Finished@view file?:OpenFile ok view file err view
+pub proc file_take(view:ref<FileScope>, ready:Finished@view, file?:OpenFile) ok view file err view
   locals field:ref<word> id:word key:word fd:word
   ref.field field view handle
   ref.word id field
@@ -66,7 +66,7 @@ proc file_take in view:ref<FileScope> ready:Finished@view file?:OpenFile ok view
 end
 
 # Recovery assumes custody before any join or result transfer can fail.
-proc files_recover in scope:FileScope rest?:FileRecovery ok rest err rest
+pub proc files_recover(scope:FileScope, rest?:FileRecovery) ok rest err rest
   locals id:word
   unpack scope id
   pack rest id
@@ -75,7 +75,7 @@ end
 
 # Selected carries its own recovery owner. A caller cannot pair a key with
 # another group or forget that a selected result still needs disposition.
-proc recovery_poll in rest:FileRecovery selected?:Selected ok selected err rest
+pub proc recovery_poll(rest:FileRecovery, selected?:Selected) ok selected err rest
   locals id:word key:word
   unpack rest id
   call next_raw id key else pending
@@ -87,7 +87,7 @@ pending:
   return err
 end
 
-proc recovery_take in selected:Selected rest?:FileRecovery file?:OpenFile ok rest file err rest
+pub proc recovery_take(selected:Selected, rest?:FileRecovery, file?:OpenFile) ok rest file err rest
   locals id:word key:word fd:word
   unpack selected rest key
   unpack rest id
@@ -100,7 +100,7 @@ absent:
   return err
 end
 
-proc recovery_finish in rest:FileRecovery ok - err rest
+pub proc recovery_finish(rest:FileRecovery) ok - err rest
   locals id:word
   unpack rest id
   call finish_raw id else pending
@@ -110,7 +110,7 @@ pending:
   return err
 end
 
-proc file_peek in file:ref<OpenFile> value?:word ok = value err =
+pub proc file_peek(file:ref<OpenFile>, value?:word) ok = value err =
   locals field:ref<word> fd:word
   ref.field field file handle
   ref.word fd field
@@ -119,7 +119,7 @@ proc file_peek in file:ref<OpenFile> value?:word ok = value err =
   return ok
 end
 
-proc file_close in file:OpenFile ok - err file
+pub proc file_close(file:OpenFile) ok - err file
   locals fd:word
   unpack file fd
   call close_raw fd else retry
