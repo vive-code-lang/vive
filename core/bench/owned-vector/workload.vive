@@ -1,9 +1,9 @@
-import ../../std/owned_vector.vive
+import std.owned_vector (Vector, vector_drop, vector_init, vector_pop, vector_push)
 
-record Entry tag:word payload:owner
+pub record Entry tag:word payload:owner
 
 # Each Entry owns its own two-word allocation, including while the vector grows.
-proc owned_run in n:word reserved:word result?:word ok n reserved result err n reserved
+pub proc owned_run(n:word, reserved:word, result?:word) ok n reserved result err n reserved
   locals vec:Vector<Entry> entry:Entry payload:owner tag:word lo:word hi:word i:word cap:word limit:word
   set result 0
   set cap 4

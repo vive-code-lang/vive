@@ -1,6 +1,6 @@
-import probe.vive
+pub import "probe.vive" (probe)
 
-proc main in data result scratch ok result:word err -
+pub proc main in data result scratch ok result:word err -
   alloc data 0 else failed
   call maybe -> done discard
 done:
@@ -13,7 +13,7 @@ failed:
 end
 
 # The root starts empty. The moved owner can carry a saved word into probe.
-proc maybe in data:owner result scratch ok data:owner result:word err data:owner result:word
+pub proc maybe in data:owner result scratch ok data:owner result:word err data:owner result:word
   branch seed invoke
 seed:
   move data scratch

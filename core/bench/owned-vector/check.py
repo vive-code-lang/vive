@@ -25,41 +25,41 @@ REJECTED = {
     "inline_recursive_layout": ("cyclic record layout through Invalid.child -> Invalid", """
         record Inline<T> item:T
         record Invalid child:Inline<Invalid>
-        proc bad in - ok - err -
+        pub proc bad() ok - err -
           return ok
         end"""),
     "mutual_inline_layout": ("cyclic record layout through Right.payload -> Left.next -> Right", """
         record Wrapper item:Right
         record Left next:Right
         record Right payload:Left
-        proc bad in - ok - err -
+        pub proc bad() ok - err -
           return ok
         end"""),
     "expanding_indirection": ("First.T grows through Second.T in field 'First.peers'", """
         record First<T> peers:slots<Second<buffer<T>>>
         record Second<T> peers:slots<First<T>>
-        proc bad in - ok - err -
+        pub proc bad() ok - err -
           return ok
         end"""),
     "recursive_resource_drop": ("has no implicit disposer", """
         resource Lease id:word
         record Node<T> children:slots<Node<T>> item:T
-        proc bad in tree:Node<Lease> ok - err -
+        pub proc bad(tree:Node<Lease>) ok - err -
           drop tree
           return ok
         end"""),
     "unknown_alias_argument": ("unknown record 'MisspelledRecord'", """
         type SelectWord<T> = word
-        proc bad in x:SelectWord<MisspelledRecord> ok x err x
+        pub proc bad(x:SelectWord<MisspelledRecord>) ok x err x
           return ok
         end"""),
     "duplicate_field": ("duplicate slot in record transfer: 'source'", """
-        proc bad in source:owner out?:Pair ok out err -
+        pub proc bad(source:owner, out?:Pair) ok out err -
           pack out source source
           return ok
         end"""),
     "push_twice": ("'item' is not definitely live", """
-        proc bad in vec:buffer<Entry> item:Entry ok vec err vec item
+        pub proc bad(vec:buffer<Entry>, item:Entry) ok vec err vec item
           call vector_push<Entry> vec item else refused
           call vector_push<Entry> vec item else refused
           return ok
@@ -67,47 +67,47 @@ REJECTED = {
           return err
         end"""),
     "drop_moved": ("'item' is not definitely live", """
-        proc bad in item:Pair dest?:Pair ok dest err -
+        pub proc bad(item:Pair, dest?:Pair) ok dest err -
           move item dest
           drop item
           return ok
         end"""),
     "double_drop": ("'item' is not definitely live", """
-        proc bad in item:Pair ok - err -
+        pub proc bad(item:Pair) ok - err -
           drop item
           drop item
           return ok
         end"""),
     "same_layout_different_type": ("expected Entry, found Lookalike", """
-        proc bad in vec:buffer<Entry> item:Lookalike ok vec err vec item
+        pub proc bad(vec:buffer<Entry>, item:Lookalike) ok vec err vec item
           call vector_push<Entry> vec item else refused
           return ok
         refused:
           return err
         end"""),
     "wrong_vector": ("expected buffer<Lookalike>, found buffer<Entry>", """
-        proc bad in vec:buffer<Entry> item:Lookalike ok vec err vec item
+        pub proc bad(vec:buffer<Entry>, item:Lookalike) ok vec err vec item
           call vector_push<Lookalike> vec item else refused
           return ok
         refused:
           return err
         end"""),
     "leak_failed_push": ("'item' must be vacant", """
-        proc bad in vec:buffer<Entry> item:Entry ok vec err vec
+        pub proc bad(vec:buffer<Entry>, item:Entry) ok vec err vec
           call vector_push<Entry> vec item else refused
           return ok
         refused:
           return err
         end"""),
     "overwrite_on_pop": ("'item' must be vacant", """
-        proc bad in vec:buffer<Pair> item:Pair ok vec item err vec item
+        pub proc bad(vec:buffer<Pair>, item:Pair) ok vec item err vec item
           call vector_pop<Pair> vec item else empty
           return ok
         empty:
           return err
         end"""),
     "leak_local": ("'child' must be vacant", """
-        proc bad in - ok - err -
+        pub proc bad() ok - err -
           locals child:owner
           owner.new child 1 else refused
           return ok
@@ -115,7 +115,7 @@ REJECTED = {
           return err
         end"""),
     "assume_generic_word": ("expected word, found T", """
-        proc bad<T> in item:T ok item err item
+        pub proc bad<T>(item:T) ok item err item
           locals w:word
           set w item
           return ok
@@ -124,8 +124,7 @@ REJECTED = {
 
 
 def check_rejections(vive, temp):
-    library = os.path.relpath(CORE / "std/owned_vector.vive", temp)
-    header = (f"import {library}\n"
+    header = ("import std.owned_vector (vector_pop, vector_push)\n"
               "record Entry tag:word payload:owner\n"
               "record Lookalike tag:word payload:owner\n"
               "record Pair left:owner right:owner\n")

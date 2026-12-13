@@ -1,9 +1,9 @@
-import ../../std/owned_vector.vive
+import std.owned_vector (Vector, vector_drop, vector_init, vector_pop, vector_push)
 
-record Entry tag:word payload:owner
-record Pair left:owner right:owner
+pub record Entry tag:word payload:owner
+pub record Pair left:owner right:owner
 
-proc make_entry in seed:word item?:Entry ok item err -
+pub proc make_entry(seed:word, item?:Entry) ok item err -
   locals child:owner
   owner.new child 2 else no_child
   owner.store child 1 seed else bad_owner
@@ -16,7 +16,7 @@ no_child:
   return err
 end
 
-proc read_entry in item:Entry result?:word ok result err -
+pub proc read_entry(item:Entry, result?:word) ok result err -
   locals tag:word child:owner
   unpack item tag child
   owner.load result child 1 else bad_owner
@@ -30,7 +30,7 @@ end
 
 # The second push must grow. A refused push returns the original record
 # and leaves the first in the vector; read both on that path.
-proc probe_entry in result?:word ok result err -
+pub proc probe_entry(result?:word) ok result err -
   locals vec:Vector<Entry> item:Entry cap:word seed:word returned:word
   set cap 1
   call vector_init<Entry> vec cap else failed
@@ -66,7 +66,7 @@ end
 
 # No Pair exists yet if the second allocation fails; the first owner is
 # still the constructor's responsibility.
-proc make_pair in item?:Pair ok item err -
+pub proc make_pair(item?:Pair) ok item err -
   locals left:owner right:owner
   owner.new left 2 else failed
   owner.store left 1 31 else left_only
@@ -82,7 +82,7 @@ failed:
   return err
 end
 
-proc probe_pair in result?:word ok result err -
+pub proc probe_pair(result?:word) ok result err -
   locals vec:Vector<Pair> item:Pair left:owner right:owner cap:word a:word b:word
   set cap 1
   call vector_init<Pair> vec cap else failed
@@ -114,7 +114,7 @@ failed:
 end
 
 # Neither child is popped manually. Vector disposal drops the inline record.
-proc probe_pair_drop in result?:word ok result err -
+pub proc probe_pair_drop(result?:word) ok result err -
   locals vec:Vector<Pair> item:Pair cap:word
   set cap 1
   call vector_init<Pair> vec cap else failed
@@ -132,7 +132,7 @@ failed:
   return err
 end
 
-proc probe_empty in result?:word ok result err -
+pub proc probe_empty(result?:word) ok result err -
   locals vec:Vector<Pair> item:Pair cap:word
   set cap 0
   call vector_init<Pair> vec cap else failed
@@ -153,7 +153,7 @@ failed:
 end
 
 # All three element layouts must coexist in a single native translation unit.
-proc probe_mixed in result?:word ok result err -
+pub proc probe_mixed(result?:word) ok result err -
   locals first:word second:word total:word vec:Vector<word> cap:word
   call probe_entry first else failed
   call probe_pair second else failed

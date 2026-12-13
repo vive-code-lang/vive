@@ -1,6 +1,6 @@
-import channel
+import std.channel
 
-proc probe in data:owner result ok data:owner result:word err data:owner result:word
+pub proc probe in data:owner result ok data:owner result:word err data:owner result:word
   set result 19
   restore result data -> observed read
 observed:
@@ -11,7 +11,7 @@ done:
   return ok
 end
 
-proc poll in data:owner result:word ok = err =
+pub proc poll(data:owner, result:word) ok = err =
   channel.peer-closed -> closed open
 closed:
   add result result 1

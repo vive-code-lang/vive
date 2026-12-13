@@ -1,6 +1,6 @@
-import probe.vive
+import "probe.vive" (probe)
 
-proc main in data result ok result:word err -
+pub proc main in data result ok result:word err -
   alloc data 1 else failed
   call probe -> done discard
 done:

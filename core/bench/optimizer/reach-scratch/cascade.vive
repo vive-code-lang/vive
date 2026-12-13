@@ -1,6 +1,6 @@
-import probe.vive
+import "probe.vive" (poll, probe)
 
-proc cascade in data:owner result first second ok data:owner result:word err data:owner result:word
+pub proc cascade in data:owner result first second ok data:owner result:word err data:owner result:word
   set result 19
   restore result first -> seed next
 seed:
@@ -18,12 +18,12 @@ failed:
   return err
 end
 
-proc seeded_cascade in data:owner result first second ok data:owner result:word err data:owner result:word
+pub proc seeded_cascade in data:owner result first second ok data:owner result:word err data:owner result:word
   save first 7
   tail cascade
 end
 
-proc main in data result first second ok result:word err -
+pub proc main in data result first second ok result:word err -
   alloc data 1 else failed
   branch empty seeded
 empty:

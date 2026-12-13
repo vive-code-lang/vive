@@ -1,4 +1,4 @@
-proc invalid in data:owner result scratch ok data:owner result:word err data:owner result:word
+pub proc invalid in data:owner result scratch ok data:owner result:word err data:owner result:word
   set result 0
   restore result scratch -> malformed done
 malformed:
