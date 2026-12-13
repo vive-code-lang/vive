@@ -329,7 +329,8 @@ private def packedCase : IO Unit := do
   let unit ← IO.ofExcept l.render
   let inspect := ScalarC.inspectBody l.graph "run" (l.toModule.symbol "run")
   worker (← IO.ofExcept (inspect unit)) 0xff03 0xfe02 (some 0xff03)
-  for (before,after) in [("packed_lane","other_lane"),("z = (x | y)","z = (x & y)"),("b >> (i * 8)","b >> 8")] do
+  for (before,after) in [("_lane_avg_up_8(","_lane_avg_down_8("),("z = (x | y)","z = (x & y)"),
+      ("b >> (i * 8)","b >> 8")] do
     let declarations := unit.declarations.map (·.replace before after)
     if (inspect {unit with declarations}).isOk then
       throw (IO.userError s!"validated a lane average after changing {before} to {after}")
