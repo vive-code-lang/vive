@@ -51,15 +51,22 @@ private def job? (mode : String) : Compile (Option Job) := do
     problem op "scope needs retained inputs and no refusal payload. Use match parallel for separate outcomes"
   return some ⟨names,call⟩
 
-private def prepare (i : Nat) (job : Job) : Compile Arm := do
-  let p ← evaluator.prepareCall job.call none
-  let (target,frame) ← p.workerFrame job.call.target
-  let key := fun j : Nat => s!"p{i}_{j}"
-  let names := Std.HashMap.ofList (frame.mapIdx fun j (f,_) => (f.name, key j))
-  let slots := frame.mapIdx fun j (f,x) =>
-    let ty := f.type.map fun t => reanchor t (fun n => names.getD n n)
-    ({f with name := key j, type := ty},x)
-  return ⟨target,slots,false⟩
+/-- Pass the shared window captures through the ordinary call binder.
+    Each worker gets private formal names in the combined physical frame. -/
+private def prepareJobs (jobs : Array Job) : Compile (Array Arm) := do
+  let mut arms := #[]
+  let mut cuts := {}
+  for job in jobs do
+    let p ← evaluator.prepareCall job.call none (captures? := some cuts)
+    cuts := p.captures
+    let (target,frame) ← p.workerFrame job.call.target
+    let key := fun j : Nat => s!"p{arms.size}_{j}"
+    let names := Std.HashMap.ofList (frame.mapIdx fun j (f,_) => (f.name, key j))
+    let slots := frame.mapIdx fun j (f,x) =>
+      let ty := f.type.map fun t => reanchor t (fun n => names.getD n n)
+      ({f with name := key j, type := ty},x)
+    arms := arms.push ⟨target,slots,false⟩
+  return arms
 
 private def denialFlag : Source.Formal :=
   {name := "denied",type := some "word",live := true,mode := .edit}
@@ -91,30 +98,6 @@ private def window? (slot : Source.Formal × String) : Option Window := do
   let [root,tail] := slot.2.splitOn "[" | none
   let [first,width] := (tail.dropRight 1).splitOn "," | none
   return ⟨slot.1.name,root,first,width,slot.1.mode == .edit⟩
-
-/-- Snapshot a cut before a later argument can change it. Earlier
-    windows that shared the cut must still share its captured slot. -/
-private def prepareJobs (jobs : Array Job) : Compile (Array Arm) := do
-  let mut arms := #[]
-  for job in jobs do
-    let args := job.call.args
-    if args.any mayEdit then
-      let site := job.call.target.toSite
-      let windows := arms.toList.flatMap fun (a : Arm) => a.slots.filterMap window?
-      let cuts := windows.flatMap fun w => [w.first,w.width]
-      let mut saved : Std.HashMap String String := {}
-      for cut in cuts.eraseDups do
-        if cut.toNat?.isNone && (← args.anyM (editsStorage false (.name (site.token cut)))) then
-          let slot ← freshWord
-          emit site ["set",slot,cut]
-          saved := saved.insert cut slot
-      let rename := fun n => saved.getD n n
-      let hold := fun slot => match window? slot with
-        | none => slot
-        | some w => (slot.1,s!"{w.root}[{rename w.first},{rename w.width}]")
-      arms := arms.map fun a => {a with slots := a.slots.map hold}
-    arms := arms.push (← prepare arms.size job)
-  return arms
 
 /-- Core can split a dynamic prefix and suffix at one shared cut. To
     split more windows, lend a prefix up to the next cut, then split that
