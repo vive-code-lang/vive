@@ -1,6 +1,7 @@
-module host_capture_example;
-pub domain Count = 0..63;
-pub run(view store:host Store)->Count {
-  view rows := store.rows;
-  return Count(rows.len);
-}
+pub domain Count = 0..=63
+pub host Row value:word
+pub host Store rows:Row[]
+
+pub fn run(view store:Store):Count
+  view rows := store.rows
+  return Count(rows.len)

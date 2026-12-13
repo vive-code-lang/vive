@@ -1,12 +1,16 @@
-module pair_choice;
-pub domain Digit = 0..9;
-record Pair { left right:Digit; }
+import std.result (Result)
 
-pair(a b) => Pair(a,b);
-choose(p) => if p.right == 0 then Err(p.left) else Ok(p.right);
+pub domain Digit = 0..=9
+record Pair left right:Digit derive copy forget
 
-pub select(a b:Digit) -> Result[Digit,Digit] => choose(pair(a,b));
-pub digit(a b:Digit) -> Digit => match select(a,b) {
-  Ok(x) => x;
-  Err(y) => y;
-};
+fn pair(a b:Digit):Pair => Pair(a, b)
+fn choose(p:Pair):Result<Digit,Digit>
+  if p.right == 0
+    return Result.Err<Digit,Digit>(p.left)
+  return Result.Ok<Digit,Digit>(p.right)
+
+pub fn select(a b:Digit):Result<Digit,Digit> => choose(pair(a, b)?)?
+pub fn digit(a b:Digit):Digit
+  match select(a, b)?
+    Ok(x) => return x
+    Err(y) => return y

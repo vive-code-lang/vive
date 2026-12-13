@@ -1,4 +1,4 @@
-module shifted;
-domain Bits = 0..255;
-domain Count = 0..64;
-pub shifted(n:Bits,k:Count)->Bits { return n >> k; }
+pub domain Bits = 0..=255
+pub domain Count = 0..=64
+
+pub fn shifted(n:Bits, k:Count):Bits => Bits(word(n) >> word(k))

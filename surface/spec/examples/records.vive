@@ -1,36 +1,23 @@
-module spec.records;
+pub domain Count = 0..=20
+type Number = Count
+pub record Pair<T> left right:T derive copy forget
+variant Selected = Found count:Number | Missing derive copy forget
 
-domain Count = 0..20;
-type Number = Count;
-record Pair[T] {
-    left: T;
-    right: T;
-}
-sum Selected { Found(Count), Missing }
-const Limit: Count = 20;
+pub fn choose(view pair:Pair<Count>, first:bool):Count
+  if first
+    return pair.left
+  return pair.right
 
-pub choose(view pair: Pair[Count], first: Bool) -> Count {
-    if first {
-        return pair.left;
-    } else {
-        return pair.right;
-    }
-}
+pub fn selected(value:Count):Count
+  selection := Selected.Found(value)
+  match selection
+    Found(result) => return Reader.read(result)?
+    Missing => return 0
 
-pub selected(value: Count) -> Count {
-    selection: Selected := Selected.Found(value);
-    match selection {
-        Selected.Found(result) => { return result; }
-        Selected.Missing => { return 0; }
-    }
-}
+interface Reader<Item>
+  fn read(value:Self):Item
 
-interface Reader[T] {
-    read(view value: T) -> Count;
-}
+fn read_count(value:Count):Count => value
 
-impl Reader[Count] for Count {
-    read(view value: Count) -> Count {
-        return value;
-    }
-}
+impl Reader<Count> for Count
+  read = read_count

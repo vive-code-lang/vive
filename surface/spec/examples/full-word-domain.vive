@@ -1,3 +1,2 @@
-module full_word_example;
-pub domain Tick = word;
-pub next(n:Tick)->Tick { return n + 1; }
+pub domain Tick = word
+pub fn next(n:Tick):Tick => n + 1

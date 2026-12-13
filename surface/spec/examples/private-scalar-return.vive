@@ -1,25 +1,25 @@
-module private_returns;
-pub domain Gate = 0..1;
-pub domain N = 2..9;
-pub domain Out = 0..99;
-leaf(value) { return value; }
-branch(value,gate:Gate) {
-  if gate==0 { return leaf(value); }
-  return N(Out(leaf(value)));
-}
-relay(value,gate:Gate) { return branch(value,gate); }
-bump(left,right) { return left+right; }
-invert(value) { return !value; }
-uncalled() { return N(5); }
-pub grounded(gate:Gate,spare:Gate)->N {
-  if gate==0 { return relay(3,gate); }
-  return relay(7,gate);
-}
-pub checked(gate:Gate,spare:Gate)->Out {
-  if gate==0 { return Out(bump(N(3),N(4))); }
-  return Out(bump(N(8),N(3)));
-}
-pub boolean(gate:Gate,spare:Gate)->Out {
-  if invert(gate==0) { return 9; }
-  return 2;
-}
+pub domain Gate = 0..=1
+pub domain N = 2..=9
+pub domain Out = 0..=99
+
+fn leaf(value:N):N => value
+fn branch(value:N, gate:Gate):N
+  if gate == 0
+    return leaf(value)?
+  return N(Out(leaf(value)?))
+fn relay(value:N, gate:Gate):N => branch(value, gate)?
+fn bump(left right:N):N => left + right
+fn invert(value:bool):bool => !value
+fn uncalled():N => 5
+
+pub fn grounded(gate spare:Gate):N
+  if gate == 0
+    return relay(3, gate)?
+  return relay(7, gate)?
+
+pub fn checked(gate spare:Gate):Out
+  if gate == 0
+    return Out(bump(3, 4)?)
+  return Out(bump(8, 3)?)
+
+pub fn boolean(gate spare:Gate):Out => if invert(gate == 0)? then 9 else 2

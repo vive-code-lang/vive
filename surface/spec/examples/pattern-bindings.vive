@@ -1,13 +1,12 @@
-module pattern_example;
-domain Count = 0..10;
-domain Error = 0..2;
+pub domain Count = 0..=10
+domain Error = 0..=2
 
-read(ready:Bool)->Result[Count,Error] {
-  if ready return Ok(7);
-  return Err(0);
-}
+fn read(ready:bool) -> count:Count ! code:Error
+  if ready
+    return 7
+  fail 0
 
-pub main(ready:Bool)->Count {
-  Ok(count) := read(ready) else return 0;
-  return count;
-}
+pub fn main(ready:bool):Count
+  match try read(ready)
+    ok(count) => return count
+    err(_) => return 0

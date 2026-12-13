@@ -1,3 +1,2 @@
-module masks;
-domain Bits = 0..255;
-pub masked(n:Bits)->Bits { return n & 15 | 1; }
+pub domain Bits = 0..=255
+pub fn masked(n:Bits):Bits => Bits((word(n) & 15) | 1)

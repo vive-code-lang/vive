@@ -1,9 +1,11 @@
-module projection_group;
+pub domain Count = 0..=4294967295
+pub host Condition descending:bool
+pub host Order conditions:Condition[]
+pub variant CountRead = Err | Ok count:Count derive copy forget
 
-pub domain Count = 0..4294967295;
-pub sum CountRead { Err, Ok(Count) }
-core {host_order_count}->CountRead;
+fn count(view order:Order):Count => Count(order.conditions.len)
 
-pub run(view order:host Order)->CountRead {
-  return host_order_count(order);
-}
+pub fn run(view order:Order):CountRead
+  return match try count(order)
+    ok(n) => CountRead.Ok(n)
+    err => CountRead.Err()

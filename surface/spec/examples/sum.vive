@@ -1,14 +1,10 @@
-module spec.triangle;
+pub domain Count = 0..=20
+pub domain Total = 0..=210
 
-domain Count = 0..20;
-domain Total = 0..210;
-
-pub sum_to(n: Count) -> Total {
-    i := 0;
-    total := 0;
-    while i < n {
-        i++;
-        total += Total(i);
-    }
-    return total;
-}
+pub fn sum_to(n:Count):Total
+  i:Count := 0
+  total:Total := 0
+  while i < n
+    i += 1
+    total += Total(i)
+  return total

@@ -96,7 +96,7 @@ pub fn copy_packet(src:bytes, edit dst:mutbytes, cursor:word):word
 <p>A source file or package can combine functions and physical procedures. Each has one checked entry and two ordinary exits. A native entry must also satisfy the <a href="../../docs/spec/CPU.md">host interface</a> on the selected target.</p>
 <p><a id="s-frame-002"></a>
 <strong>S-FRAME-002 - Typed modules.</strong> Indent a function body under its header. Use <code>=&gt;</code> for a single expression on the header line. For example, <code>fn next(n:word):word =&gt; n +% 1</code> returns one wrapping sum. To name success results, list them after <code>-&gt;</code>. Use <code>!</code> for refusal results. The <a href="#declare-inputs-and-the-two-exits">input and exit rules</a> specify the modes, defaults and origins on each path.</p>
-<p>A named signature supplies the whole contract. Given <code>signature Step n:word -&gt; value:word, limit:word=4</code>, the body <code>fn next:Step =&gt; n +% 1</code> returns the increment and the default limit. A list of expressions supplies named results in order. A header with an inline body cannot have a second, indented body.</p>
+<p>A named signature supplies the whole contract. Given <code>signature Step n:word -&gt; value:word, limit:word=4</code>, the body <code>fn next:Step =&gt; n +% 1</code> returns the increment and the default limit. A list of expressions supplies named results in order. An expression must follow <code>=&gt;</code> on the same line. For an indented body, leave the marker off the header.</p>
 <p>Use <code>pub</code> to publish a declaration. The function below reads a record and returns a reference into it.</p>
 <!-- vive:check -->
 
@@ -109,7 +109,8 @@ pub fn payload&lt;T&gt;(row:&amp;Row&lt;T&gt;) -&gt; item:&amp;T@row
 <p><a id="s-module-023"></a>
 <strong>S-MODULE-023 - Composition by procedure.</strong> Lexical imports form an acyclic graph. Calls can recurse within and across package implementations. Inference must establish a consistent contract for each procedure in a recursive component. A recursive call need not terminate.</p>
 <p>A published contract retains its producer's nominal types, labels, origins and required authority in a source file or compiled package. Two nominal declarations with the same spelling and representation remain distinct. A type alias preserves the type it names. For name resolution, see <a href="#vc-012">module scope</a> and <a href="../../core/spec/SPEC.html#importing-files-modules-and-procedures">file imports</a>.</p>
-<p>Re-exporting a nominal type preserves the defining provider’s public
+<p>When several manifest keys name the same provider, importing through any
+of them selects the same declarations. Re-exporting a nominal type preserves the defining provider’s public
 inherent methods. A packed template retains the bindings of its defining
 file for nested invocations. Its private helpers stay outside the client’s
 import scope.</p>
@@ -236,7 +237,9 @@ results follow <code>-&gt;</code> order. A returned take passed by value is a re
 even when the worker reused its input slot. A C or Rust struct return
 also publishes the <code>!</code> payload on ordinary refusal. The CLI reports it as
 <code>error</code> in <code>!</code> order, with <code>result</code> null. Editable scalar inputs
-keep their written values on either exit. <a href="../../core/spec/SPEC.html#vc-013">Host interfaces</a></p>
+keep their written values on either exit. The public declaration supplies
+the host labels even if the implementation uses different place names.
+<a href="../../core/spec/SPEC.html#vc-013">Host interfaces</a></p>
 <pre><code class="language-vive">pub fn extent(origin size limit:word):word
   if origin &gt;= limit return 0
   if size &lt;= limit - origin return size
@@ -310,9 +313,9 @@ include <code>cursor:Position@data</code>, each cursor belongs to its own group'
 <code>data</code>. An output type can name one input explicitly, as in
 <code>Position@left.data</code>.
 A local function sees the signatures and type defaults visible at its
-enclosing procedure's header. As in a top-level declaration, <code>=&gt;</code>
-introduces one unnamed result of the default place type. Its body can
-be a value on that line or a block. A local formal or group hides an enclosing
+enclosing procedure's header. When there are no declared results,
+<code>=&gt; expr</code> supplies one anonymous result of the default place type.
+A local formal or group hides an enclosing
 group of the same name throughout the local body. Other groups remain
 available for capture. Each lender in an alternative or simultaneous
 loan resolves within that scope. A result annotation alone does not
@@ -436,8 +439,8 @@ A qualifier cannot designate different providers in one file.</p>
 <code>import util.steps as s (Cell, next as advance)</code> binds <code>s.Cell</code>,
 <code>s.next</code>, <code>Cell</code> and <code>advance</code>. A missing, private or duplicate
 selection is an error even if the name is unused. A selection cannot
-shadow a local declaration. Adding an unselected export such as
-<code>min</code> leaves a short call to the builtin <code>min</code> unchanged.</p>
+shadow a local declaration or a built-in numeric conversion. Adding an
+unselected export such as <code>min</code> leaves a call to the builtin unchanged.</p>
 <p><code>pub import util.steps (Cell as Item, next)</code> also publishes <code>Item</code>
 and <code>next</code>. The list is required. The two names retain their defining
 identities, permissions and contracts. Resolving a re-export must end
@@ -446,6 +449,8 @@ Loading a transitive dependency brings none of its names into scope
 without an import or re-export.</p>
 <p>In a standalone file, <code>import std.foo</code> selects the bundled module.
 A quoted path such as <code>"std/foo.vive"</code> always selects a local file.
+It uses text literal escapes, so <code>"caf\u{e9}.vive"</code> and <code>"café.vive"</code>
+select the same file. Supply an ASCII qualifier such as <code>as cafe</code>.
 The protocol imports <code>std.channel</code>, <code>std.publication</code> and
 <code>std.transaction</code> apply to the file that uses their instructions.
 <a href="../../core/spec/SPEC.html#importing-files-modules-and-procedures">Resolution rules</a> ·
@@ -457,36 +462,13 @@ requires a public definition when the program is linked. For example, the
 <a href="https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/aac/coupling/apply.vive">shared AAC coupling pass</a> declares
 <code>import proc aac_cce_span</code>. Its fixed and floating roots each supply a
 definition. Package implementations use their package binding environment.</p>
-<p>In a logical file, <code>types Lane: Packet Header</code> binds <code>Packet</code> to <code>LanePacket</code> and <code>Header</code> to <code>LaneHeader</code>. Each suffix is a separate identifier. <code>private type Row = LanePacket</code> binds a single name to a named type. Both forms apply throughout the file. A target MUST name a declared type in the file or its visible dependencies. Resolve the target in the ordinary type scope before adding any local names. An unknown target, duplicate local name or conflict with an existing type is an error, including for an unused binding. A generic type parameter in a declaration shadows a file-local name in that declaration. Type arguments apply to the resolved constructor, so <code>Packet&lt;word&gt;</code> denotes <code>LanePacket&lt;word&gt;</code>. Field types, procedure signatures and record constructors use the same bindings. Importers and generated interfaces see the canonical names. Declaration families and fragments resolve their expanded text in the file that instantiates them.</p>
-<p>A <code>types</code> selection can also name a visible code family. In a logical
-procedure and its file or procedure <code>codes:</code> selection, resolve an exact
-family first, then use the file's explicit selections. Given
-<code>types Lane: Phase</code> and <code>codes LanePhase = Done</code>,
-<code>Phase::Done</code> selects <code>LanePhase::Done</code>. Selecting the same family by both
-names in one <code>codes:</code> list is a duplicate. The selected name applies to
-qualified members, name and mask queries, length expressions, patterns
-and static iteration within the procedure. In a declaration template
-or generated table, put the <code>types</code> selection before its first use.
-The projection reads the local code families declared so far and the
-visible imported families. If a record and a code family
-both match a short name in a static loop, choose one explicitly or use
-its full name. An array count can use either spelling, as in
-<code>u8[Phase.len]</code> or <code>u8[LanePhase.len]</code>. Column schemas use the
-declared family name.</p>
-<p>A file may declare one <code>namespace types Lane</code>. Each subsequent
-<code>record</code>, <code>variant</code>, <code>type</code>, <code>packed</code>, <code>resource</code>, <code>host</code> or <code>codes</code>
-declaration appends its written name to <code>Lane</code> to form its public name.
-For example, <code>record Packet repr C tag:word derive copy forget</code> declares <code>LanePacket</code>. The
-directive binds each of its declarations to
-its written name throughout the file. An explicit selection of the same
-target agrees with that binding. A conflicting selection is an error.
-A signature or a constructor can name a type declared later in the same file.
-The two spellings denote the same type or vocabulary in constructors,
-field spreads, column values, array dimensions and static loops. An
-importing file uses the public spelling or its own local selection.
-C declarations use the public name. Procedure qualification follows
-the file's <code>namespace</code> directives. <a href="../../core/tests/integration/packages/import_types.py">Two providers with local Row types</a></p>
-<p>In the same file, <code>calls lane: advance observe</code> selects <code>lane_advance</code> and <code>lane_observe</code> under the names <code>advance</code> and <code>observe</code>. Resolve each target in the original procedure scope, including visible imports. A missing or private imported target, a repeated name or a name already in scope is an error, even for an unused binding. The short name applies to calls in the file, including explicit type arguments and <code>invoke</code>. A nested function shadows the binding within its own scope. Importers and generated interfaces see the original procedure names. <a href="../../core/tests/integration/source_forms/logical_calls/declarations.py">Typed call examples</a></p>
+<p>An import selection applies to type constructors, code families, named
+tables and procedures throughout the file. A type parameter shadows the
+selected name inside its own declaration. An ordinary alias such as
+<code>type Row = layout.Packet</code> retains the target's representation and methods.
+A selected catalog name resolves its members, column values, patterns,
+dimensions and static iterations in the defining catalog. A catalog's
+private column types need not be selected by its clients.</p>
 <p><code>namespace lane</code> qualifies the logical procedures in its indented body. For example, <code>pub fn advance(x)</code> in this block publishes <code>lane_advance</code>. Nested names append to the enclosing prefix. An unnamed <code>namespace</code> retains the prefix. The body inherits the enclosing place types, arithmetic policy and code selections. Dedenting restores those settings. A short call first resolves to a visible procedure with the active prefix, then to its unqualified name. Fully qualified names work across groups and files. Places, types, labels, record fields and an external provider's C symbol keep their declared names.</p>
 <pre><code class="language-vive">places: word
 namespace lane
@@ -857,8 +839,17 @@ list of items and an equally long list of collection paths, as in
 the index. Without <code>over</code>, the loop reads lengths in source order and
 refuses at the first mismatch, before binding items or testing <code>where</code>.
 This includes empty collections and those bound to lazy places.
-Each path names a collection or field, optionally borrowed with <code>&amp;</code>.
+Each path can select a field or a byte or typed window.
+An input such as <code>&amp;jobs[first,count]</code> borrows each selected resident.
+Write <code>edit dst[first,count]</code> to open an exclusive window for a
+<code>place</code> binder. An unmarked window is shared.
 Each packed input uses its own cell width at the common index.</p>
+<p>The loop opens each selected window once in input order, before
+evaluating any <code>over</code> bounds. Each window must fit even if the loop
+visits no indices. In a whole traversal the check for equal lengths
+follows each selection. A refused selection or length mismatch skips
+later selections. Window indices start at zero, so
+<code>for i, a b in left[3,2] right[5,2]</code> visits <code>i</code> equal to 0 and 1.</p>
 <p>The loop processes the bindings in order at each index. A bare item
 receives a fresh value. A <code>set</code> or <code>place</code> marker applies to one item.
 For example, <code>for x y place z in a b dst</code>
@@ -1701,7 +1692,7 @@ from another source file, the provider must precede the consumer in the
 dependency order. Packages retain the resulting literal rows.</p>
 <p>A static list in a procedure or a <code>static codes</code> declaration can continue on later lines inside its brackets. Row expansion finishes before call parsing, so each interpolated procedure name sees the row that supplied it. <a href="../../core/tests/integration/source_forms/logical_calls/native_templates.py">Multiline example</a></p>
 <p>Inside a logical procedure, <code>static for name in Color</code> binds one name at a time from a visible code family. Expansion follows declaration order, including when the assigned integers are sparse or decrease. For the first row of <code>Color</code> above, <code>Color::name</code> and <code>Color::{name}</code> both select <code>Color::Red</code>. The call <code>shade_{name}(sample)</code> selects <code>shade_Red(sample)</code>. A literal list can select a subset.</p>
-<p>A top-level loop accepts single names and tuples. It can select an earlier family from the same file, an imported literal family or a resolved family in a package header. If a direct or transitive import has no path back to the consumer, its generated code families and tables are also visible, including names computed by templates. Its generated nominal types participate in short-name selection. Within an import cycle, generated names from another file become available to procedure bodies after declaration expansion. Each row generates declarations, and the incoming arithmetic mode resumes after the loop. <a href="../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller">Static code iteration</a></p>
+<p>A top-level loop accepts single names and tuples. It can select an earlier family from the same file, an imported literal family or a resolved family in a package header. A dependency can export generated code families, tables and nominal types. Each is available through an import qualifier or explicit selection. Within an import cycle, generated names from another file become available to procedure bodies after declaration expansion. Each row generates declarations, and the incoming arithmetic mode resumes after the loop. <a href="../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller">Static code iteration</a></p>
 <p>For a code family with columns, <code>static for (member, event, cost, text) in Action</code> binds the member first, then all three attributes of the same row in schema order. The tuple needs one distinct parameter per field, including the member. Unsigned fields yield word literals, floating fields yield their IEEE bit words, and byte fields yield quoted byte literals. <code>static for member in Action</code> selects only the member. Imported package headers provide the same rows to expansion. <a href="../../core/design/packages.md#attach-attributes-to-named-codes">Column example</a> · <a href="../../proofs/lean/ViveProofs/Parser/Family/Table.lean">Row reader</a></p>
 <p>Inside a named tuple loop, calls accept both whitespace operands and parenthesized operands. For example, <code>invoke pair total value tmp ?</code> passes the current row’s <code>value</code> to <code>pair</code>. A bracketed table starts with <code>in [</code> after the binder.</p>
 <p>Write <code>codes Color c</code> to request the conventional C macro. Insert an
@@ -1817,7 +1808,13 @@ same numeric constant, including signed zero and signed infinity.
 <p>A top-level <code>fragment Name(parameters)</code> defines a reusable sequence of source lines. An indented <code>expand Name(arguments)</code> inserts them at the call site before locals and control flow are elaborated. Parameters and arguments follow the declaration-family substitution rules. A fragment can use the caller's places, labels, arithmetic mode and refusal continuation. A file can expand its own fragments or a public fragment under a qualified or selected name. A fragment can expand another visible fragment. Recursive expansion is rejected at the recursive use. Within an assembly leaf, an ordinary <code>|</code> line retains its assembler text exactly. In a family, static expansion or fragment, start a line with <code>|&gt;</code> to substitute a braced integer or identifier. With <code>width</code> bound to 16, <code>|&gt; movq ${width}, %[result]</code> uses the immediate <code>$16</code>. Bare assembler words are literal. Inside an assembly leaf, an <code>instructions</code> header also accepts indented lines with literal registers and punctuation. Those lines keep their operands and comments even when a name matches a template parameter. An <code>expand</code> call inside the block uses the enclosing template bindings for the fragment name and its arguments. An optional register role in that header, such as <code>instructions sum:%xmm0</code>, substitutes the literal register for a whole operand named <code>@sum</code> in the block. A marked role can also occupy a complete component in an address such as <code>(%rax,@index,4)</code> or a brace suffix such as <code>@sum{@mask}</code>. With <code>instructions .. sum:%xmm0</code>, a bare <code>sum</code> operand also names that register. Write <code>sum:!%xmm0</code> to declare <code>xmm0</code> as a clobber of the current target at the same time. <a href="../../core/spec/SPEC.html#native-assembly">Register roles</a> A bare parameter named <code>instructions</code> still substitutes as usual. <a href="../../core/tools/native.md">Assembly templates</a> Execution and native-library exports use the owning procedure's existing frame.</p>
 <p>A template name can be a dotted path in the visible scope, as in
 <code>instantiate layout.Rows</code> or <code>expand layout.Count(row)</code>. The whole path
-identifies the template.</p>
+identifies the template. A literal nested call uses the lexical
+bindings of the defining file, including private helpers. A name
+supplied through a template parameter uses the file that supplied it.
+Forwarding that name preserves its origin. A literal in a default
+belongs to the declaring file. Recursion is determined by the
+definition site, so aliases denote the same template and equal
+spellings in distinct modules can denote different templates.</p>
 <p>Every statement fragment invocation requires <code>expand</code>, including in another fragment, an assembly block or a generated procedure. An ordinary call never selects a fragment. Adding a procedure, local function or constructor with the same name leaves an explicit expansion unchanged.</p>
 <p>An <code>asm fragment</code> or an <code>instructions</code> block in an assembly declaration or assembly fragment can select source rows. Each instruction block introduces a scope and inherits the enclosing bindings, including those of a declaration family. A selected <code>expand</code> call receives its enclosing bindings, and an inactive branch makes no calls. At each scope’s margin, <code>static for</code> visits a literal list, range or named table in order. A parameter may supply a literal list or a table name from the expanded module, including its imports. <code>static if</code> and <code>static else</code> use the same condition and indentation rules as in a procedure. <code>static let</code> binds a Boolean, a checked unsigned word or a code member’s name for subsequent siblings in that scope. Nested selectors can use the enclosing bindings. In an <code>instructions</code> block, including rows supplied by a fragment, a bound <code>{name}</code> interpolates even after an immediate marker such as <code>#</code>. Register roles, named operands and unbound braces retain their machine syntax. Call the fragment with <code>expand</code>. See the <a href="../../core/tools/native.md">native assembly guide</a> for a complete example.</p>
 <p>Families, fragments and static loops accept both <code>name</code> and <code>{name}</code>
@@ -2282,7 +2279,11 @@ select the visible numeric tables <code>Price_unit</code> and <code>Price_group<
 one index. Floating cells round directly to the declared precision.
 <code>pub table</code> shares the payload, its columns and any offsets with importers.
 An unmarked table keeps all its names in the defining file.
-Source and compiled imports preserve the column types and visibility.</p>
+Source and compiled imports preserve the column types and visibility.
+Selecting a row table also identifies its offsets for traversal.
+For example, after <code>import digits as d (entries as e)</code>,
+<code>e.rows[k]</code> and <code>d.entries.rows[k]</code> use the same endpoints.
+No selection of the offsets name is needed.</p>
 <p>A visible immutable table admits <code>table[index]</code> as an expression. The index is evaluated once. An out-of-range read takes the refusal continuation before publishing the destination. <code>for value in table.rows[key]</code> evaluates the key once and reads consecutive elements between the two declared offsets. In <code>for i, set value in table.rows[key]</code>, <code>i</code> starts at zero in the selected row. Each visit assigns the word to the existing <code>value</code> before testing any <code>where</code> condition. An empty row leaves <code>value</code> unchanged. An invalid key refuses before the first visit. <a href="../../core/tests/integration/source_forms/logical_calls/traversal.py">Row and index cases</a></p>
 <p><a href="../SYNTAX.md#read-or-edit-packed-fields-in-place">Packed reads</a> accept byte
 views, octet slices, initialized octet buffers and arrays, shared references
@@ -2470,22 +2471,23 @@ projected-row = ( projected-name | &quot;(&quot;, projected-name, { projected-na
               | static-binding, NEWLINE
               | &quot;static&quot;, &quot;if&quot;, logical-value, NEWLINE, INDENT, projected-rows, DEDENT,
                 [ &quot;static&quot;, &quot;else&quot;, NEWLINE, INDENT, projected-rows, DEDENT ]
-              | &quot;static&quot;, &quot;for&quot;, family-parameters, &quot;in&quot;, ( code-name | family-name | family-rows ),
+              | &quot;static&quot;, &quot;for&quot;, family-parameters, &quot;in&quot;, ( catalog-name | family-name | family-rows ),
                 NEWLINE, INDENT, projected-rows, DEDENT ;
 code-rows = code-row, { code-row } ;
 code-row = code-member, { code-member }, NEWLINE | INDENT, code-rows, DEDENT ;
 code-member = code-name, [ &quot;=&quot;, ( INT | scalar-member ) ] ;
 code-name = IDENT | reserved-word ;
-code-value = code-name, relative-code ;
+catalog-name = code-name, { &quot;.&quot;, IDENT } ;
+code-value = catalog-name, relative-code ;
 relative-code = &quot;:&quot;, &quot;:&quot;, ( code-name | family-name ) ;
 (* Relative names require a file or procedure default. Sets require one family. *)
 code-number = INT | code-value | relative-code ;
 (* In logical bodies, nameof(Family, expression) uses ordinary call syntax. *)
-code-set = [ code-name ], &quot;:&quot;, &quot;:&quot;, ( &quot;*&quot; | &quot;[&quot;, [ code-name, { &quot;,&quot;, code-name } ], &quot;]&quot; ) ;
+code-set = [ catalog-name ], &quot;:&quot;, &quot;:&quot;, ( &quot;*&quot; | &quot;[&quot;, [ code-name, { &quot;,&quot;, code-name } ], &quot;]&quot; ) ;
 code-attributes = &quot;columns&quot;, code-column, { code-column }, NEWLINE, code-entries
                 | INDENT, code-attributes, DEDENT ;
 column-width = &quot;u8&quot; | &quot;u16&quot; | &quot;u32&quot; | &quot;u64&quot; | &quot;word&quot; ;
-column-family = column-width, &quot;&lt;&quot;, code-name, [ &quot;.&quot;, &quot;mask&quot; ] ;
+column-family = column-width, &quot;&lt;&quot;, catalog-name, [ &quot;.&quot;, &quot;mask&quot; ] ;
 column-type = column-width | column-family, &quot;&gt;&quot; | &quot;f32&quot; | &quot;f64&quot; | &quot;bytes&quot; ;
 column-default = &quot;columns&quot;, &quot;:&quot;, { code-name, { code-name }, &quot;:&quot;, column-type }, NEWLINE ;
 (* A byte column accepts a quoted byte string or a name as literal bytes.
@@ -2540,12 +2542,12 @@ generated-row = literal-table-line | catalog-call
               | static-binding, NEWLINE
               | &quot;static&quot;, &quot;if&quot;, logical-value, NEWLINE, INDENT, generated-rows, DEDENT,
                 [ &quot;static&quot;, &quot;else&quot;, NEWLINE, INDENT, generated-rows, DEDENT ]
-              | &quot;static&quot;, &quot;for&quot;, family-parameters, &quot;in&quot;, ( code-name | family-name | family-rows ),
+              | &quot;static&quot;, &quot;for&quot;, family-parameters, &quot;in&quot;, ( catalog-name | family-name | family-rows ),
                 NEWLINE, INDENT, generated-rows, DEDENT ;
 (* A caller block supplies rows at the fragment's splice. *)
 catalog-call = fragment-call, NEWLINE, [ INDENT, (projected-rows | generated-rows), DEDENT ] ;
-static-binding = &quot;static&quot;, ( family-parameter, &quot;:=&quot; | &quot;let&quot;, family-parameter, &quot;=&quot; ), logical-value ;
-static-header = &quot;static&quot;, &quot;for&quot;, family-parameters, &quot;in&quot;, ( family-rows | code-name ) ;
+static-binding = &quot;static&quot;, family-parameter, &quot;:=&quot;, logical-value ;
+static-header = &quot;static&quot;, &quot;for&quot;, family-parameters, &quot;in&quot;, ( family-rows | catalog-name ) ;
 fragment-header = [ &quot;pub&quot; ], [ &quot;asm&quot; ], &quot;fragment&quot;, template-head, [ &quot;local&quot;, fragment-local, { [ &quot;,&quot; ], fragment-local } ] ;
 fragment-local = family-parameter | &quot;..&quot; ;
 template-head = IDENT, &quot;(&quot;, [ template-names ], &quot;)&quot; | IDENT, { template-parameter } ;
@@ -2785,7 +2787,8 @@ logical-result-type = &quot;:&quot;, frame-word
                     | [ &quot;&amp;&quot; ], ( place-path | family-name ), [ frame-type-arguments ],
                       { &quot;[&quot;, [ dimension ], &quot;]&quot; }, [ &quot;@&quot;, place-path, ( &quot;&amp;&quot;, place-path | { &quot;|&quot;, place-path } ) ] ;
 named-outputs = logical-output, { [ &quot;,&quot; ], logical-output }
-              | required-output, { required-output }, logical-output, &quot;=&quot;, declaration-integer ;
+              | required-output, { required-output }, result-default, { [ &quot;,&quot; ], result-default } ;
+result-default = logical-output, &quot;=&quot;, declaration-integer ;
 required-output = logical-output, &quot;,&quot; | output-names, &quot;:&quot;, plain-frame-word ;
 logical-output = output-names, [ &quot;:&quot;, plain-frame-word ] ;
 output-names = [ &quot;?&quot; ], place-path, { place-path } ;
@@ -2881,7 +2884,7 @@ tuple-column = &quot;each&quot;, finite-column ;
 static-elements = &quot;static&quot;, &quot;for&quot;, family-parameters, &quot;in&quot;,
                   ( family-rows | code-name | family-name ), &quot;=&gt;&quot;, logical-value ;
 frame-primary = &quot;[&quot;, static-elements, &quot;]&quot;
-              | tuple-column | column-test | family-name | [ [ code-name ], &quot;:&quot;, &quot;:&quot; ], computed-word | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | &quot;..&quot;, &quot;0&quot; | &quot;if&quot;, logical-value, &quot;then&quot;, logical-value, &quot;else&quot;, logical-value
+              | tuple-column | column-test | family-name | [ [ catalog-name ], &quot;:&quot;, &quot;:&quot; ], computed-word | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | &quot;..&quot;, &quot;0&quot; | &quot;if&quot;, logical-value, &quot;then&quot;, logical-value, &quot;else&quot;, logical-value
               | &quot;.&quot;, &quot;(&quot;, [ frame-value-arguments ], &quot;)&quot;
               | &quot;(&quot;, [ logical-values ], &quot;)&quot; | &quot;[&quot;, { logical-value, [ &quot;,&quot; ] }, &quot;]&quot; ;
 logical-field-offset = &quot;edit&quot;, CORE-NAME | logical-value ;
@@ -2912,7 +2915,7 @@ logical-line = ( frame-exit | conditional-rule | logical-locals | &quot;invoke&q
                  | ( logical-operation, frame-arguments | call-policy, logical-operation, policy-arguments ), [ frame-successors | &quot;either&quot; | &quot;or&quot;, &quot;retry&quot; ]
                  | &quot;guard&quot;, logical-values, [ frame-successors ]
                  | &quot;if&quot;, logical-condition, ( ( &quot;return&quot; | &quot;fail&quot; ), [ logical-results ] | &quot;break&quot; | &quot;continue&quot; | &quot;goto&quot;, CORE-NAME )
-                 | &quot;return&quot;, [ logical-results ] | &quot;fail&quot;, [ logical-results ]
+                 | ( &quot;return&quot; | &quot;fail&quot; | &quot;yield&quot; ), [ logical-results ]
                  | logical-value, &quot;,&quot;, logical-results
                  | &quot;on&quot;, &quot;fail&quot;, ( &quot;return&quot;, [ logical-results ] | &quot;goto&quot;, CORE-NAME | frame-word, frame-arguments, [ &quot;either&quot; ] )
                  | logical-cleanup
@@ -2923,22 +2926,24 @@ logical-control = logical-scope | ordered-assignment | logical-inline | logical-
                     | indexed-edit | region-edit | logical-using | &quot;on&quot;, &quot;fail&quot; | &quot;with&quot;, &quot;ambient&quot; | logical-opening
                     | &quot;retry&quot; | &quot;repeat&quot;, [ logical-value ] | &quot;if&quot;, logical-condition | &quot;else&quot;, [ &quot;if&quot;, logical-condition ] | &quot;while&quot;, logical-condition
                     | logical-iteration
-                    | &quot;static&quot;, ( &quot;for&quot; | &quot;expand&quot; ), family-parameters, &quot;in&quot;, ( family-body-rows | code-name ) ),
+                    | &quot;static&quot;, ( &quot;for&quot; | &quot;expand&quot; ), family-parameters, &quot;in&quot;, ( family-body-rows | catalog-name ) ),
                   NEWLINE, INDENT, logical-statements, DEDENT
                 | &quot;static&quot;, &quot;if&quot;, logical-value, NEWLINE, INDENT, logical-statements, DEDENT,
                   [ &quot;static&quot;, &quot;else&quot;, NEWLINE, INDENT, logical-statements, DEDENT ]
-                | &quot;match&quot;, match-subject, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
+                | &quot;match&quot;, match-subject, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT
+                | value-match-head, &quot;match&quot;, match-subject, NEWLINE, INDENT, value-arm, { value-arm }, DEDENT ;
 logical-scope = &quot;scope&quot;, NEWLINE, INDENT, launch, { launch }, [ foreground ], [ logical-statements ], DEDENT,
         [ &quot;else&quot;, NEWLINE, INDENT, logical-statements, DEDENT ] ;
 launch = CORE-NAME, &quot;:=&quot;, &quot;spawn&quot;, frame-call, &quot;?&quot;, NEWLINE ;
 foreground = [ destination-names, &quot;:=&quot; ], &quot;foreground&quot;, frame-call, &quot;?&quot;, NEWLINE ;
 logical-iteration = logical-traversal, [ &quot;where&quot;, logical-condition ] ;
 logical-traversal = &quot;for&quot;, CORE-NAME, &quot;in&quot;, logical-interval
-                  | &quot;for&quot;, [ CORE-NAME, &quot;,&quot; ], logical-item, &quot;in&quot;, logical-value, [ &quot;over&quot;, logical-interval ]
+                  | &quot;for&quot;, [ CORE-NAME, &quot;,&quot; ], logical-item, &quot;in&quot;, ( logical-value | collection-path ), [ &quot;over&quot;, logical-interval ]
                   | &quot;for&quot;, [ CORE-NAME, &quot;,&quot; ], logical-item, logical-item, { logical-item }, &quot;in&quot;,
                     collection-path, collection-path, { collection-path }, [ &quot;over&quot;, logical-interval ] ;
 logical-item = [ &quot;set&quot; | &quot;place&quot; ], ( CORE-NAME | opened-place ) ;
-collection-path = [ &quot;&amp;&quot; ], CORE-NAME, { &quot;.&quot;, CORE-NAME } ;
+(* An explicit edit requires a window. *)
+collection-path = [ &quot;&amp;&quot; | &quot;edit&quot; ], frame-place ;
 logical-interval = [ logical-value ], ( &quot;..&quot; | &quot;..=&quot; ), logical-value ;
 logical-places = &quot;place&quot;, place-alias, { &quot;,&quot;, place-alias } ;
 place-alias = alias-part, &quot;=&quot;, alias-path | place-selection ;
@@ -2949,7 +2954,7 @@ alias-part = CORE-NAME | family-name ;
 indexed-edit = &quot;edit&quot;, place-path, &quot;[&quot;, logical-value, &quot;]&quot;, &quot;as&quot;, ( CORE-NAME | opened-place ),
                [ &quot;-&gt;&quot;, named-outputs ], ( &quot;?&quot; | &quot;else&quot;, CORE-NAME ) ;
 region-edit = &quot;edit&quot;, &quot;region&quot;, &quot;&lt;&quot;, plain-frame-word, &quot;&gt;&quot;, &quot;[&quot;, logical-value, &quot;]&quot;, &quot;as&quot;,
-              ( CORE-NAME | opened-place ), [ &quot;-&gt;&quot;, ( &quot;..&quot; | named-outputs ) ], ( &quot;?&quot; | &quot;else&quot;, CORE-NAME ) ;
+              ( CORE-NAME | opened-place ), [ &quot;-&gt;&quot;, named-outputs ], ( &quot;?&quot; | &quot;else&quot;, CORE-NAME ) ;
 logical-opening = &quot;with&quot;, ( &quot;edit&quot; | &quot;move&quot; ), place-path, [ &quot;as&quot;, ( logical-field-bindings | logical-case-bindings ) ] ;
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, &quot;..&quot;, { CORE-NAME } ;
 case-fields = CORE-NAME, { &quot;,&quot;, CORE-NAME } | { CORE-NAME, &quot;,&quot; }, &quot;..&quot;, { &quot;,&quot;, CORE-NAME } ;
@@ -2958,9 +2963,12 @@ logical-case-bindings = CORE-NAME, &quot;(&quot;, [ case-fields ], &quot;)&quot;
 logical-label = code-number | CORE-NAME ;
 place-bindings = &quot;(&quot;, case-fields, &quot;)&quot; ;
 outcome = ( &quot;ok&quot; | &quot;err&quot; ), [ &quot;(&quot;, ( CORE-NAME | &quot;..&quot; ), { [ &quot;,&quot; ], ( CORE-NAME | &quot;..&quot; ) }, &quot;)&quot; ] ;
-match-subject = logical-value, [ &quot;as&quot;, code-name ] | &quot;try&quot;, frame-call | parallel-call ;
-logical-arm = ( outcome, [ &quot;,&quot;, outcome ] | CORE-NAME, place-bindings | logical-label, { &quot;|&quot;, logical-label } | BYTE-STRING, { &quot;|&quot;, BYTE-STRING } | &quot;_&quot; ), &quot;=&gt;&quot;,
-              ( logical-line | logical-body-results, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
+match-subject = logical-value, [ &quot;as&quot;, catalog-name ] | &quot;try&quot;, frame-call | parallel-call ;
+arm-pattern = CORE-NAME, place-bindings | logical-label, { &quot;|&quot;, logical-label } | BYTE-STRING, { &quot;|&quot;, BYTE-STRING }
+            | outcome, [ &quot;,&quot;, outcome ] | &quot;unstarted&quot; | &quot;_&quot; ;
+logical-arm = arm-pattern, &quot;=&gt;&quot;, ( logical-line | logical-inline | NEWLINE, INDENT, logical-statements, DEDENT ) ;
+value-match-head = CORE-NAME, [ &quot;:&quot;, plain-frame-word ], &quot;:=&quot; | frame-place, &quot;=&quot; | &quot;return&quot; | &quot;fail&quot; | &quot;yield&quot; ;
+value-arm = arm-pattern, &quot;=&gt;&quot;, ( logical-body-results, NEWLINE | logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-conditional = &quot;if&quot;, logical-condition, frame-block, [ &quot;else&quot;, ( frame-block | frame-conditional ) ] ;
 frame-exit = &quot;return&quot;, ( &quot;ok&quot; | &quot;err&quot; ), [ &quot;(&quot;, [ frame-output, { &quot;,&quot;, frame-output } ], &quot;)&quot; ] ;
 frame-output = [ CORE-NAME, &quot;=&quot; ], ( logical-value | &quot;move&quot;, ( CORE-NAME | &quot;(&quot;, CORE-NAME, &quot;)&quot; ) ) ;
@@ -2974,7 +2982,7 @@ range-type = &quot;range&quot;, &quot;&lt;&quot;, signed-integer, &quot;,&quot;,
 array-type = &quot;array&quot;, &quot;&lt;&quot;, place-type, &quot;,&quot;, dimension, &quot;&gt;&quot; ;
 dimension = dimension-term, { ( &quot;+&quot; | &quot;-&quot; ), dimension-term } ;
 dimension-term = dimension-atom, { ( &quot;*&quot; | &quot;/&quot; | &quot;%&quot; ), dimension-atom } ;
-dimension-atom = INT | code-value | code-name, &quot;.&quot;, &quot;len&quot; | &quot;(&quot;, dimension, &quot;)&quot; ;
+dimension-atom = INT | code-value | catalog-name, &quot;.&quot;, &quot;len&quot; | &quot;(&quot;, dimension, &quot;)&quot; ;
 object-view = ( &quot;view&quot; | &quot;mutview&quot; ), &quot;&lt;&quot;, place-type, &quot;&gt;&quot; ;
 place-type = &quot;&amp;&quot;, place-type | place-type-base, { &quot;[&quot;, [ dimension ], &quot;]&quot; } ;
 place-type-base = integer-type | range-type | array-type | object-view
@@ -3004,14 +3012,15 @@ record-field = field-prefix, ( place-field | selected-field ), [ field-initializ
 default-fields = ( [ &quot;read&quot; ], [ &quot;order&quot; ] | &quot;order&quot;, &quot;read&quot; ), GROUP-NAME, { GROUP-TAIL } ;
 packed-field = CORE-NAME, &quot;:&quot;, CORE-NAME, [ &quot;[&quot;, INT, &quot;]&quot; ] ;
 (* The named static table or code family supplies field names in declaration order. *)
-product-field = record-field | field-prefix, &quot;..&quot;, CORE-NAME, &quot;:&quot;, place-type, [ field-initializer ]
+product-field = record-field | field-prefix, &quot;..&quot;, catalog-name, &quot;:&quot;, place-type, [ field-initializer ]
              | default-fields, field-initializer ;
 product-fields = product-field, { product-field }, [ default-fields ] | default-fields ;
 payload-fields = { CORE-NAME }, place-field ;
 payload-item = payload-fields | place-type ;
 place-case = CORE-NAME, [ &quot;(&quot;, payload-item, { &quot;,&quot;, payload-item }, &quot;)&quot; ] ;
 logical-domain = &quot;domain&quot;, IDENT, &quot;=&quot;, ( declaration-integer, [ ( &quot;..&quot; | &quot;..=&quot; ), declaration-integer ] | &quot;word&quot; | integer-type ) ;
-logical-type-decl = [ &quot;pub&quot; ], logical-domain, NEWLINE | indented-interface | indented-impl | indented-dynamic | indented-variant | [ &quot;private&quot; | &quot;pub&quot; ], [ &quot;opaque&quot; ], [ &quot;mobile&quot; ], record-header,
+logical-type-decl = [ &quot;pub&quot; ], ( logical-domain, NEWLINE | indented-interface | indented-dynamic | indented-variant )
+                  | indented-impl | [ &quot;private&quot; | &quot;pub&quot; ], [ &quot;opaque&quot; ], [ &quot;mobile&quot; ], record-header,
                     ( [ product-fields ], [ permissions ], NEWLINE
                     | NEWLINE, INDENT, { product-fields, NEWLINE },
                       [ permissions, NEWLINE ], DEDENT )
@@ -3079,16 +3088,17 @@ logical-statement = braced-assignment | conditional-rule, &quot;;&quot; | ( logi
                   | ( frame-assignment | logical-update | logical-unit-update | logical-call-update | member-writes ), &quot;;&quot; ;
 
 place-arm = CORE-NAME, [ place-bindings ], &quot;=&gt;&quot;, frame-block ;
-indented-interface = ( &quot;interface&quot; | &quot;dynamic&quot; ), CORE-NAME, [ procedure-inputs ], NEWLINE, INDENT,
-                     { ( &quot;type&quot;, CORE-NAME | [ &quot;fn&quot; ], CORE-NAME, [ progress ], [ braced-signature ] ), NEWLINE }, DEDENT ;
-indented-impl = &quot;impl&quot;, [ place-parameters ], place-path, &quot;for&quot;, place-type, NEWLINE, INDENT,
-                { ( &quot;type&quot;, CORE-NAME, &quot;=&quot;, place-type | CORE-NAME, &quot;=&quot;, frame-word ), NEWLINE }, DEDENT ;
+indented-interface = &quot;interface&quot;, place-name, NEWLINE, INDENT, interface-method, { interface-method }, DEDENT ;
+interface-method = &quot;fn&quot;, CORE-NAME, [ progress ], [ logical-signature | &quot;:&quot;, CORE-NAME ], NEWLINE ;
+indented-impl = &quot;impl&quot;, [ place-parameters ], place-type, &quot;for&quot;, place-type, NEWLINE,
+                [ INDENT, { CORE-NAME, &quot;=&quot;, frame-word, NEWLINE }, DEDENT ] ;
 dynamic-header = &quot;dynamic&quot;, CORE-NAME, &quot;=&quot;, place-type ;
 dynamic-cases = place-field, { ( &quot;,&quot; | &quot;;&quot; ), place-field } ;
-indented-dynamic = [ &quot;private&quot; ], dynamic-header, NEWLINE,
-                   [ INDENT, dynamic-cases, { NEWLINE, dynamic-cases }, [ &quot;,&quot; | &quot;;&quot; ], NEWLINE, DEDENT ] ;
-indented-variant = [ &quot;private&quot; | &quot;sealed&quot; ], &quot;variant&quot;, place-name, [ anchor ], &quot;=&quot;,
-                   CORE-NAME, { payload-fields }, { &quot;|&quot;, CORE-NAME, { payload-fields } }, [ permissions ], NEWLINE ;
+indented-dynamic = dynamic-header, NEWLINE ;
+indented-variant = [ &quot;opaque&quot; | &quot;sealed&quot; ], [ &quot;mobile&quot; ], &quot;variant&quot;, place-name, [ anchor ],
+                   ( &quot;=&quot;, variant-case, { &quot;|&quot;, variant-case }, [ permissions ], NEWLINE
+                   | NEWLINE, INDENT, variant-case, NEWLINE, { variant-case, NEWLINE }, [ permissions, NEWLINE ], DEDENT ) ;
+variant-case = CORE-NAME, [ product-fields ] ;
 </code></pre>
 <!-- grammar:end -->
 
@@ -3644,7 +3654,9 @@ The full interval of a fixed integer denotes that integer type.</p>
 <code>domain Octet = u8</code> inherits the bounds, signedness and width of <code>u8</code>.
 <code>~x</code> at <code>x:Octet</code> complements eight bits. An explicit conversion is
 required between distinct nominal domains or between a nominal domain
-and a built-in integer. A <code>type</code> alias retains the identity of its target.</p>
+and a built-in integer. A <code>type</code> alias retains the identity of its target.
+A numeric conversion resolves imported type names in the same scope as
+an annotation. A visible procedure takes precedence at a call to its name.</p>
 <p><code>domain T = a..b</code> includes <code>a</code> and excludes <code>b</code>. Write <code>a..=b</code> to
 include <code>b</code>, or a single value for a singleton. Each endpoint is a signed
 integer literal or a built-in integer limit such as <code>i16.min</code>. The interval
@@ -4389,7 +4401,7 @@ evaluates its bounds and produces its slice.</p>
 <li>The journal declares <code>Receipt anchored Store via file</code>. Its <code>commit</code> procedure writes and syncs the file, then packages the sync evidence in a <code>Receipt@store</code>. Acknowledgement consumes that receipt against the same store. In the checked client this rules out skipping the sync, changing the revision in between, substituting a different view or acknowledging twice. The proof relates acknowledgement to successful writes and sync on the same file. Persistence depends on the storage provider and filesystem. <a href="../../examples/durable-kv/journal/journal.vive">Journal</a> · <a href="../../core/tests/integration/foreign_callback/README.md#journal-writes-before-acknowledgement">Journal proof</a></li>
 </ul>
 <h4 id="lending-bytes-to-a-call">Lending bytes to a call</h4>
-<p>A live <code>buffer&lt;u8&gt;</code>, <code>ref&lt;buffer&lt;u8&gt;&gt;</code> or <code>slice&lt;u8&gt;</code> can lend its initialized extent as <code>bytes</code>. Of these three, only a directly held exclusive buffer can lend <code>mutbytes</code>. A mutable byte view can in turn supply one or more shared inputs to a synchronous call. Pass the whole place or use <code>data[first,count]</code> to bound the extent. Bounds and separation must hold before transfer. Shared windows may overlap. A writer needs a range disjoint from every other active loan. On either ordinary exit, the caller regains its original storage and access, including any writes the callee completed before refusal. <a href="../../core/spec/SPEC.html#vc-005">Returned loans and byte windows</a></p>
+<p>An array or buffer of <code>u8</code>, a reference to either, or a <code>u8[]</code> can lend its initialized octets as <code>bytes</code>. A directly held exclusive array or buffer can lend <code>mutbytes</code>. The lender must stay live through the last use of any returned byte view. A mutable byte view can in turn supply one or more shared inputs to a synchronous call. Pass the whole place or use <code>data[first,count]</code> to bound the extent. Bounds and separation must hold before transfer. Shared windows may overlap. A writer needs a range disjoint from every other active loan. On either ordinary exit, the caller regains its original storage and access, including any writes the callee completed before refusal. <a href="../../core/spec/SPEC.html#vc-005">Returned loans and byte windows</a></p>
 <p>A shared reference to a <code>buffer&lt;u8&gt;</code> can also lend a <code>view&lt;u8&gt;</code>.
 The view covers initialized elements and keeps the buffer borrowed
 until its last use.</p>
@@ -5055,7 +5067,7 @@ pub fn norm3(a b c:word):word !{spawn}
 <p><strong>Worker contract.</strong> The same worker safety, sharing and mobility rules apply as for <a href="#join-two-procedures">two procedures</a>. Workers must retain their inputs and have no refusal payload. Their successful results must permit disposal if a peer refuses or a later launch is denied. For a transfer, a mandatory result or an independent refusal payload, bind the individual exits with <code>match parallel</code>.</p>
 <p><a id="s-task-002"></a></p>
 <h4 id="s-task-002-disjoint-mutable-byte-windows">S-TASK-002 - Disjoint mutable byte windows</h4>
-<p>Workers can edit disjoint windows of a shared mutable byte view. For example, pass <code>edit data[..low]</code>, <code>edit data[low..high]</code> and <code>edit data[high..]</code> in ascending or descending address order. All cuts are checked before dispatch. Empty windows are valid. Shared readers can overlap one another.</p>
+<p>Workers can edit disjoint windows of a shared mutable byte view. For example, pass <code>edit data[..low]</code>, <code>edit data[low..high]</code> and <code>edit data[high..]</code> in ascending or descending address order. All cuts are checked before dispatch. Adjacent windows can share a cut of a named integer type. An intervening edit ends that sharing. Empty windows are valid. Shared readers can overlap one another.</p>
 <p>For a six-byte view with cuts 1 and 3, the <a href="../tests/concurrency/scopes/partition.vive">three workers</a> paint one, two and three bytes. Denying the third launch still leaves the first three bytes painted. Reversing the launch order changes which bytes have been written. A reversed interval refuses before any worker starts. <a href="../tests/component/test_scoped_tasks.py">Launch and partial-write tests</a></p>
 <h4 id="evidence-for-earlier-task-profiles">Evidence for earlier task profiles</h4>
 <p>The <a href="../tests/concurrency/scalar-pair/README.md">scalar pair</a>, <a href="../tests/concurrency/scalar-pair/ORDERED.md">ordered holdout</a> and <a href="../tests/concurrency/scalar-pair/QUALIFIED.json">qualification</a> cover the two-worker profile, including a Linux <code>EAGAIN</code> launch refusal. Separate fixtures cover <a href="../tests/concurrency/joined-propagation/QUALIFIED.json">joined propagation</a>, <a href="../tests/concurrency/result-workers/QUALIFIED.json">Result workers</a>, <a href="../tests/concurrency/result-workers/STATUS.md#mixed-width-workers">mixed widths</a>, <a href="../tests/concurrency/disjoint-byte-workers/QUALIFIED.md">two mutable windows</a> and <a href="../tests/concurrency/disjoint-byte-modules/QUALIFIED.md">imported workers</a>. Each receipt identifies its own inputs and observations. <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#tasks-observations-and-results">Original counts and revision history</a></p>
@@ -5094,20 +5106,32 @@ pub fn norm3(a b c:word):word !{spawn}
 <h4 id="preserve-phase-and-instance-identity">Preserve phase and instance identity</h4>
 <p>Two states such as <code>Pending</code> and <code>Ready</code> can have identical fields and permit different operations. Core's nominal type equality preserves all type arguments, including phantom phase arguments nested in other types. Its pending-read library uses two distinct <code>ReadJob</code> phases with the same layout. Type equality and call admission cover those nominal identities. A Surface lowering that needs phase-dependent finalization or instance tracking must use a Core library that checks those obligations, or reject the program. <a href="../../core/examples/resource/pending-read.vive">Pending-read example</a> · <a href="../../core/design/protocol-obligations/README.md">Core obligation study</a></p>
 <p>A structural System frame state records which places are occupied. Core rejects duplicate explicitly named layouts within one frame, including field reorderings. One explicit alias for a full or empty layout is legal, as is raw cleanup. A connector that erases the phase into such a layout loses the distinction required by the protocol.</p>
-<h4 id="candidate-protocol-descriptors-and-file-syntax">Candidate protocol descriptors and file syntax</h4>
-<p>In the candidate interface, <code>resource Handle[State];</code> declares a nominal, opaque, non-copyable family. Only its admitted library may construct, transition or finalize a handle. Client code cannot construct one from scalar bits. The package descriptor must identify the family, states, operations, per-outcome custody, terminal or recovery policy, backing and dependencies, mobility, host assumptions and the selected Core adapter and its laws. An implementation MUST validate the descriptor against the admitted operations and their evidence. S0 specifies the required fields. Serialization in a package manifest remains a proposal.</p>
-<p>The following candidate <code>std.files</code> example uses <code>using</code> to bind each handle under the library's terminal policy. <code>files.copy</code> declares which handle it reads and which it edits. <code>files.FileError</code> must represent the library's policy for an operation error followed by a cleanup error. The physical file descriptor retains one owner throughout. The grammar probe checks this module's syntax. For runnable file operations, use the <a href="../../core/std/os.md">CPU file library</a>. <a href="examples/files.vive">Candidate source</a></p>
-<pre><code class="language-vive">module spec.files;
-import std.files;
+<h4 id="copy-a-file-and-close-both-streams">Copy a file and close both streams</h4>
+<p>The <a href="../../core/std/os.md">OS library</a> returns a <code>Stream</code> only when <code>os_open</code> succeeds. <code>os_close</code> consumes it on either exit. This <a href="examples/files.vive">copy procedure</a> accepts two paths and a block of scratch space. Mode 3 creates a new file and refuses if the destination already exists.</p>
+<!-- vive:check -->
 
-pub copy_file(view input: files.Path, view output: files.Path)
-    -&gt; Result[Unit, files.FileError] !{io, alloc} {
-    using source := files.open(input)?;
-    using sink := files.create(output)?;
-    files.copy(source, sink)?;
-    return Ok(());
-}
+<pre><code class="language-vive">import std.os (os_open, os_close, os_read, os_write_all_at)
+
+pub fn copy_file(input output:bytes, edit block:mutbytes) ! error:word
+  if block.len == 0 fail 22
+  invoke os_open input 0 src error ?
+  invoke os_open output 3 dst error else close_src
+  while true
+    invoke os_read src block n error else close_both
+    if n == 0 break
+    invoke os_write_all_at dst block 0 n error else close_both
+  invoke os_close dst error else close_src
+  invoke os_close src error ?
+  return
+
+  close_both:
+  invoke os_close dst ignored_dst either
+  close_src:
+  invoke os_close src ignored_src either
+  fail
 </code></pre>
+<p>Empty scratch space refuses before the first open. After a read or write failure, the procedure closes the destination and then the source. It preserves the first error and can leave a partial file. A caller that needs atomic replacement must arrange it separately. The native host grants access to <code>std@1/os.vive</code> and trusts the POSIX adapter and OS to honor their declared results.</p>
+<p>A serialized descriptor for a family of protocol states remains a proposal. It would name the legal transitions, custody on each exit, terminal or recovery policy, backing, mobility and host assumptions.</p>
 <p>The <a href="../../docs/vive/07-resources-and-ssh.md#ssh-lifecycle-contract">SSH lifecycle contract</a> is a required worked example. Its original notation records the research design.</p>
 </section><section class="chapter"><h2 id="modules-effects-and-interfaces">Modules, effects and interfaces</h2>
 <p><a id="vc-012"></a></p>
@@ -5254,39 +5278,60 @@ or the loader stages its files for a build.</p>
 <p><a href="#vc-008">Worker admission</a> still checks capture permissions, separation, provider thread safety and joining. Spawn authority says nothing about wait behavior, freedom from deadlock or effects internal to a native provider. Additional source effect names are experimental.</p>
 <h4 id="methods-and-associated-types">Methods and associated types</h4>
 <p>An interface declares methods and associated types. The first input is <code>Self</code> or <code>ref&lt;Self&gt;</code>. The receiver's module owns the implementation, or the interface's module does for a primitive receiver. Each implementation supplies every member exactly once. The receiver fixes the associated types in declaration order, including output types absent from the inputs. After substitution, target and method must agree on types, by-value copying, both exit masks and loan origins. A method promising read access cannot select a target that needs edit access. Specialization checks the selected static requirements.</p>
-<p>An indented or braced logical interface can place a shared input group after
-its name, as in <code>interface Reader self:&amp;Self</code> or <code>dynamic Sink(..Context)</code>.
-Each method starts with those inputs in the declared order and modes, followed
-by its own inputs. The shared group uses the same syntax as the inputs of a
-named signature. Its names are in scope for result annotations, including
-loans such as <code>@self</code>. The complete method must have distinct input names.
-An implementation receives the complete input list. A method can default a
-trailing input with or without parentheses. For example, given
-<code>interface Reader { read self:&amp;Self step:word=5 -&gt; word; }</code>,
-<code>reader.read()?</code> supplies 5 and <code>reader.read(3)?</code> supplies 3.</p>
-<p>For example, <code>pub interface Accumulate { type Item; fn push(edit self:Self, item:Item); }</code> declares a method. <code>impl Accumulate for Total { type Item = word; push = add; }</code> binds its target. The caller writes <code>Accumulate.push(edit total,n)?;</code>. In an indented module, indent the members under their declaration. <a href="../../core/std/accumulate.md">Interface and dispatch examples</a></p>
-<p>With <code>import accumulate as lib</code>, write <code>impl lib.Accumulate for Total</code>. Receiver calls and associated types refer to the interface exported by <code>accumulate</code> under any visible alias, in both standalone files and packages. An implementation of a private interface stays in its declaring file, even if another file exports an interface with the same name.</p>
-<p>A generic implementation such as <code>impl&lt;T&gt; Read for Cell&lt;T&gt;</code> applies the receiver constructor to all implementation parameters in order. Associated types can depend on those parameters. Targets correspond by parameter position. Generic and concrete implementations must be disjoint. After alias resolution, sibling methods must agree on the receiver and associated-type domain. The interface query reports the ordered members and method families.</p>
+<p>Use <code>pub interface</code> to export a contract. Name its associated types in
+angle brackets, in declaration order. Each indented <code>fn</code> declares one
+method. Its parenthesized inputs may span lines. Associated names, method names and the implicit <code>Self</code> must be
+distinct. The declaration needs at least one method.</p>
+<pre><code class="language-vive">pub interface Accumulate&lt;Item&gt;
+  fn push(edit self:Self, item:Item)
+
+impl Accumulate&lt;word&gt; for Total
+  push = add
+</code></pre>
+<p>The caller writes <code>Accumulate.push(edit total,n)?</code>. Each receiver fixes
+one associated-type tuple. With <code>import accumulate as lib</code>, write
+<code>impl lib.Accumulate&lt;word&gt; for Total</code>. The binding refers to the defining
+interface under every visible alias. A private interface and its
+implementations stay in the declaring file. <a href="../../core/std/accumulate.md">Worked examples</a></p>
+<p>A shared input group follows the interface name and associated names,
+as in <code>interface Reader&lt;Item&gt;(self:&amp;Self)</code> or <code>dynamic Sink(..Context)</code>.
+Each method takes those inputs first, in the declared order and modes.
+The shared names are in scope for result origins such as <code>@self</code>.
+The complete method must have distinct input names. An implementation
+receives the complete input list. With <code>fn read(step:word=5):Item</code>
+under that Reader, <code>Reader.read(&amp;r)?</code> supplies 5 and
+<code>Reader.read(&amp;r, 3)?</code> supplies 3.</p>
+<p>A generic implementation such as <code>impl&lt;T&gt; Read&lt;T&gt; for Cell&lt;T&gt;</code> applies the receiver constructor to all implementation parameters in order. Associated types can depend on those parameters. Targets correspond by parameter position. Generic and concrete implementations must be disjoint. After alias resolution, sibling methods must agree on the receiver and associated-type domain. The interface query reports the ordered members and method families.</p>
 <p>A receiver call <code>pair.advance(n)?</code> supplies <code>pair</code> as the first input. The file can select a declaration with <code>methods steps.increment as advance</code> or <code>methods Counter.advance</code> when <code>Counter</code> is an interface. A comma separates selections. Without <code>as</code>, the last component of the selected name becomes the method name. An unknown, inaccessible or repeated selection is an error at the directive, even if unused. A selection applies only to receiver calls in this file. It takes precedence over any inherent method and fixes the declaration before type checking. An incompatible receiver is an error. <a href="../../core/tests/integration/packages/import_methods.py">Imported receiver tests</a></p>
 <p>Without a selection, a <a href="#choosing-a-dynamic-implementation">dynamic receiver</a> or an interface-typed closure supplies the methods of its declared contract. A nominal type <code>Pair</code> can have an inherent procedure <code>Pair_advance</code> declared by its owner. A shared reference or transparent alias uses the same nominal identity. Re-exporting the type with <code>pub import layout (Pair as Row)</code> preserves its public inherent methods. A caller can use <code>row.advance(n)?</code> without a separate import of <code>Pair_advance</code>. A helper in the caller, a procedure named after an alias and an additional interface implementation cannot change this lookup. A module qualifier or a reserved instruction such as <code>owner.grow</code> keeps its meaning.</p>
 <p>With <code>methods Accumulate.push</code>, a generic helper can write <code>state.push(n)?</code>. The qualified call is <code>Accumulate.push(edit state, n)?</code>. Explicit type arguments in <code>state.push&lt;Total, word&gt;(n)?</code> specialize the selected procedure. Otherwise Vive infers them from the receiver, its associated types and the arguments.</p>
 <p>The receiver can be a named place or a path through fields and indexed elements. Parentheses distinguish a method from a field read. In <code>rows[next()?].advance(n)?</code>, the caller evaluates <code>next()?</code> once before <code>n</code>. An <code>edit</code> first input requests exclusive access. A shared reference input borrows the place or passes an existing shared reference through. Both obey the ordinary loan rules. To transfer the receiver, name the function and pass <code>move</code> explicitly. <a href="../../core/tests/integration/callable/client.vive">Imported methods and returned loans</a></p>
 <h4 id="choosing-a-dynamic-implementation">Choosing a dynamic implementation</h4>
-<p><strong>Closed alternatives.</strong> <code>dynamic Op = Accumulate&lt;word&gt; { Sum:Total, Max:Largest }</code> declares a nominal variant. Each alternative satisfies the same associated-type tuple. Dispatch uses an exhaustive checked match. A shared receiver lends the selected payload. A consuming receiver restores its case on exits that retain it. Aliases and compiled packages preserve the defining identities, static bindings and required generic bodies.</p>
-<p><strong>Inline receiver contract.</strong> An open receiver can declare a method
-list under <code>dynamic Reader</code> or inside <code>dynamic Reader { … }</code>.
-This declares <code>interface Reader</code> and binds <code>dynamic Reader = Reader</code>.
+<p><strong>Closed alternatives.</strong> A bodyless <code>impl</code> delegates to an ordinary
+variant’s payloads. Each case must have one payload that implements
+the interface with the same associated types.</p>
+<pre><code class="language-vive">variant Op
+  Sum total:Total
+  Max largest:Largest
+impl Accumulate&lt;word&gt; for Op
+</code></pre>
+<p>Each method dispatches through an exhaustive checked match. A shared
+receiver lends the selected payload. An owned receiver restores its
+case on each exit that retains it. The same variant can delegate
+multiple interfaces. Generic delegation substitutes the variant’s
+type arguments in its payload types. Aliases and compiled packages
+preserve the defining identities and required generic bodies.</p>
+<p><strong>Inline receiver contract.</strong> Indent the method signatures under
+<code>dynamic Reader</code> to declare its interface and bind <code>dynamic Reader = Reader</code>.
 The same visibility applies to both declarations. In an inline open
 contract the first input defaults to <code>&amp;Self</code> by position. An explicit
 type or a named place type takes precedence. A vacant <code>ref&lt;T&gt;</code> or
 <code>slice&lt;T&gt;</code> with an omitted origin borrows from that first input,
 including when an alias supplies the result type or another input
 is borrowed. The frontend resolves the type before applying this rule.
-It checks explicit origins and slot modes as declared. In an
-interface or inline dynamic receiver, <code>fn</code> is optional before
-a method name other than <code>type</code> or <code>fn</code>. Use a separate named
-contract to bind associated types or enumerate alternatives.</p>
-<p><strong>Open host table.</strong> <code>pub dynamic Decoder = Decode&lt;word&gt;;</code> fixes the associated types and leaves the implementation to the host. Each method takes <code>ref&lt;Self&gt;</code>. A <code>ref&lt;Decoder&gt;</code> borrows a host-created descriptor containing an opaque state pointer and a pointer to a table of typed function pointers. The host owns the descriptor. The declaration query lists its table slots in declaration order under <code>openMethods</code>. Borrowed inputs follow the scoped C ABI. Besides <code>edit b:mutbytes</code>, a method may
+It checks explicit origins and slot modes as declared. Use a separate
+named interface to fix associated types on an open receiver.</p>
+<p><strong>Open host table.</strong> <code>pub dynamic Decoder = Decode&lt;word&gt;</code> fixes the associated types and leaves the implementation to the host. Each method takes <code>ref&lt;Self&gt;</code>. A <code>ref&lt;Decoder&gt;</code> borrows a host-created descriptor containing an opaque state pointer and a pointer to a table of typed function pointers. The host owns the descriptor. The declaration query lists its table slots in declaration order under <code>openMethods</code>. Borrowed inputs follow the scoped C ABI. Besides <code>edit b:mutbytes</code>, a method may
 declare <code>edit value:T</code> for a <code>repr C</code> product or <code>edit rows:mutview&lt;T&gt;</code>
 for a contiguous range. Every scalar leaf of an editable object
 must admit all bit patterns. A record is passed by mutable pointer.
@@ -5741,7 +5786,7 @@ the provider. <a href="../../core/tests/integration/foreign_callback/README.md#l
 </code></pre>
 <pre><code class="language-json">{&quot;status&quot;:&quot;ok&quot;,&quot;result&quot;:103}
 </code></pre>
-<p>The forwarded call returns 103. Resolve any relocated import against its original target. At native export, <code>nativeC export FILE NAME C_SYMBOL</code> selects the procedure and the C symbol separately. <a href="../../core/Vive/Surface/Driver/Frame.lean">Frame emission</a></p>
+<p>The forwarded call returns 103. Emitted text preserves selected names, aliases and re-exports. Relative paths are rebased to the output directory. Installed modules keep their <code>std.</code> names. Calls and type annotations refer to those bindings so importing the emitted file from another directory preserves identities. At native export, <code>nativeC export FILE NAME C_SYMBOL</code> selects the procedure and the C symbol separately. <a href="../../core/Vive/Surface/Driver/Frame.lean">Frame emission</a></p>
 <p>If a frame depends on a sibling's private grant, a compiler-generated private capture or an interface identity required by a generic implementation or dynamic receiver, the product imports the original file. The selected Core name remains callable. Only the defining file can use its private grants. The map covers instructions in the generated file and can be empty for a single import. <a href="../tests/component/test_named_exports.py">File and interface examples</a></p>
 <p><a id="s-export-002"></a>
 <strong>S-EXPORT-002 - Callable export groups.</strong> Repeat <code>--entry NAME</code> in <code>emit-core-exports FILE --entry NAME ... --output-dir DIR</code> to select an ordered list of distinct public entries. The <a href="../tools/export_groups.py">group planner</a> writes Core source and a source map for each entry. The manifest records the source revision, public interfaces and selected Core names.</p>
