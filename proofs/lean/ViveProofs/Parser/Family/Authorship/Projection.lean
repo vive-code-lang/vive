@@ -20,9 +20,8 @@ theorem projected (plan : Projection.Expansion path lines pos prev fs books inde
   have ok : Projection.Binds (fun _ => True) index.codes path := by
     intro _ _ _ _ _ d _ _
     cases d <;> simp [Projection.Preserves]
-  rcases Projection.row_origin plan ok True.intro mem with hd | ⟨i,hi,eq⟩ | ⟨_,_,schema⟩ | ⟨i,hi,env,k,_,old,entry,derived⟩
+  rcases Projection.row_origin plan ok True.intro mem with hd | ⟨_,_,schema⟩ | ⟨i,hi,env,k,_,old,entry,derived⟩
   · exact synthetic live (Projection.intro_site hd)
-  · exact synthetic hi (by rw [eq]; rfl)
   · obtain ⟨i,hi,eq⟩ := schema.site
     exact synthetic hi eq
   · rcases derived.site.symm with loc | rfl

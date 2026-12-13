@@ -15,9 +15,7 @@ abbrev Layout := Option (List String)
 def layoutAt (lines : Array String) (pos : Nat) :=
   layoutOf (rawHeader lines pos)
 
-def closing (layout : Layout) (r : String) := Vive.Source.codeBoundary layout.isSome r.toSubstring
-
-def resume (layout : Layout) (stop : Nat) := if layout.isSome then stop else stop + 1
+def closing (r : String) := Vive.Source.Rows.topLevel r.toSubstring
 
 private theorem header_eq : rawHeader lines pos = (Vive.Source.catalogWords lines[pos]!.toSubstring).drop 1 := by
   unfold rawHeader
@@ -107,8 +105,8 @@ theorem Schema.candidate (h : Schema input schema rest) (hit : row ∈ inputs (c
 
 def headerRows (attrs : Bool) (schema : ExpandedRow) := if attrs then #[schema] else #[]
 
-def dataRows (layout : Layout) (stop : Nat) (attrs : Bool) (schema : ExpandedRow) (entries : Array ExpandedRow) :=
-  if layout.isSome then entries else (headerRows attrs schema ++ entries).push ⟨"end",{number:=stop+1}⟩
+def dataRows (layout : Layout) (attrs : Bool) (schema : ExpandedRow) (entries : Array ExpandedRow) :=
+  if layout.isSome then entries else headerRows attrs schema ++ entries
 
 /-- A requested lookup has the ordinary plan on the projected schema and rows. -/
 def Intro (path : String) (words : List String) (exported : Bool) (number : Nat) (types : ColumnTypes) (data intro_ : Array ExpandedRow) :=
@@ -129,12 +127,12 @@ def Expansion (path : String) (lines : Array String) (pos : Nat)
     let layout := layoutAt lines pos
     let attrs := attributes index.types schema layout
     let selected := candidates (content lines pos stop) (attrs && layout.isNone) rest
-    Body.Until lines (closing layout) (pos+1) stop ∧ resume layout stop ≤ lines.size ∧ after_ = resume layout stop ∧
+    Body.Until lines closing (pos+1) stop ∧ stop ≤ lines.size ∧ after_ = stop ∧
     Schema (content lines pos stop) schema rest ∧ (attrs → (fields index.types schema layout).tail.any (·.contains ':')) ∧
     books.advance path previous = .ok index ∧ index.stop = previous.size ∧
     Contributions ((Vive.Surface.Frame.CodeProjection.rawHeader lines pos).head? != some "table") path fs index.codes lines (indent schema) (inputs selected) expanded ∧
     (if lexical selected then Ordered expanded entries.toList else entries.toList = expanded) ∧
-    let data := dataRows layout stop attrs schema entries
+    let data := dataRows layout attrs schema entries
     Intro path ((Vive.Source.catalogWords lines[pos]!.toSubstring).drop 1) (Vive.Source.RowHead.begins lines[pos]!.toSubstring ["pub"]) (pos+1) index.types data intro_ ∧ out = intro_.toList ++ data.toList
 
 private theorem advanced {books : Prefix} (h : books.advance path previous = .ok index) :
@@ -147,12 +145,12 @@ private theorem advanced {books : Prefix} (h : books.advance path previous = .ok
 theorem expanded (h : CodeProjection.expand path lines pos previous books fs = .ok out) :
     Expansion path lines pos previous fs books out.books out.next out.rows.toList := by
   let layout := layoutAt lines pos
-  let stop := FamilyBody.next lines (closing layout) (pos+1)
+  let stop := FamilyBody.next lines closing (pos+1)
   unfold CodeProjection.expand at h
   dsimp only at h
-  change (if h : resume layout stop ≤ lines.size then _ else _) = (Except.ok out : Except String _) at h
-  have live : resume layout stop ≤ lines.size := by
-    by_cases bound : resume layout stop ≤ lines.size
+  change (if h : stop ≤ lines.size then _ else _) = (Except.ok out : Except String _) at h
+  have live : stop ≤ lines.size := by
+    by_cases bound : stop ≤ lines.size
     · exact bound
     · rw [dif_neg bound] at h; contradiction
   rw [dif_pos live] at h
@@ -175,9 +173,9 @@ theorem expanded (h : CodeProjection.expand path lines pos previous books fs = .
   have rows : bound.toList = ys := eq
   rw [← rows] at each
   let entries := if lexical selected then byName raw else raw
-  let data := dataRows layout stop attrs schema entries
+  let data := dataRows layout attrs schema entries
   have done (i : Array ExpandedRow) (title : Intro path (rawHeader lines pos) (Vive.Source.RowHead.begins lines[pos]!.toSubstring ["pub"]) (pos+1) index.types data i) :
-      Expansion path lines pos previous fs books index (resume layout stop) (i ++ data).toList := by
+      Expansion path lines pos previous fs books index stop (i ++ data).toList := by
     rw [header_eq] at title
     refine ⟨stop,schema,rest,raw.toList,entries,i,Body.until_next ..,live,rfl,
       collected,?_,indexed,advanced indexed,⟨bound,raw,each,prepared,rfl⟩,?_,title,Array.toList_append⟩

@@ -1,6 +1,5 @@
 pub codes Form
   Brief=1
-end
 
 pub fn decode(tag:word) -> kind:word width flags:word=0
   on fail return 5

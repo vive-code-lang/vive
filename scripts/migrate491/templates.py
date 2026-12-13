@@ -1,6 +1,8 @@
 """Preserve draft template visibility, operand evaluation and fragment selection."""
 from itertools import groupby
 
+from .products import indent_rows
+
 
 def defaults(tokens, index, name):
     """Find the authored default for a text operand in the enclosing template."""
@@ -74,26 +76,39 @@ def _private(src, row, col):
 
 
 def _bindings(src):
-    # A literal code list can contain the three names in "static let n = 3".
+    # Literal names can spell directives. Generated catalogs can use bindings.
     literal = None
+    marked = None
     private = dict(src.trace("template_private"))
     for line, tokens in groupby(src.tokens, key=lambda t: t.line):
         row = list(tokens)
         if line in private:
             _private(src, row, private[line])
-        if literal == "end":
-            if len(row) == 1 and row[0].text == "end":
-                literal = None
+        if marked:
+            declaration, body, generated = marked
+            body.append(row)
+            if len(row) == 1 and row[0].text == "end" and row[0].column == declaration.column:
+                indent_rows(src, declaration, body)
+                marked = None
+                continue
+            if not generated:
+                continue
+        elif literal is not None and row[0].column > literal:
             continue
-        if literal is not None and row[0].column > literal:
+        elif line in src.code_blocks:
+            explicit, generated = src.code_blocks[line]
+            literal = None if generated or explicit else row[0].column
+            if explicit:
+                marked = row[0], [], generated
+            elif row[-1].text == "=":
+                start = row[-1].start
+                while src.text[start-1] in " \t":
+                    start -= 1
+                src.replace(start, row[-1].end, "")
             continue
-        literal = None
+        else:
+            literal = None
         head = [t.text for t in row[:2]]
-        if len(head) == 2 and head[0] == "codes" and head[1].isidentifier():
-            if row[-1].text == "=" or any(t.text == "columns" for t in row):
-                literal = row[0].column
-            elif all(t.text != "=" for t in row):
-                literal = "end"
         if head == ["static", "let"] and len(row) > 3:
             marker = 5 if row[2].text == "{" else 3
             if marker < len(row) and row[marker].text == "=":

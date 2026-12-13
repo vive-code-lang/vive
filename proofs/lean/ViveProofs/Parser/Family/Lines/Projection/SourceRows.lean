@@ -46,15 +46,15 @@ private theorem line_words (h : Tokens s stop i ts) (line : LineBoundary s i sto
     · refine List.forall_mem_cons.mpr ?_
       exact ⟨by simp [Token.text,extract_empty start,Single],ih (later line (Nat.le_of_lt positive) extent.ordered.2)⟩
 
-theorem codeBody_rows (input : Raw d.body) (read : codeBody text c d layout = .ok (stop,result)) :
+theorem codeBody_rows (input : Raw d.body) (read : codeBody text c d = (stop,result)) :
     Raw result.body := by
   rw [codeBody] at read
   split at read
   · rename_i inside
     let row := c.row text
     let ws := lineTokens row.slice
-    change (if Vive.Source.codeBoundary layout row.slice then .ok ((if layout then c else row.after),d) else
-      codeBody text row.after (CoreSyntax.Headers.codeLine d row ws) layout) = .ok (stop,result) at read
+    change (if Vive.Source.Rows.topLevel row.slice then (c,d) else
+      codeBody text row.after (CoreSyntax.Headers.codeLine d row ws)) = (stop,result) at read
     split at read
     · cases read; exact input
     · apply codeBody_rows _ read
@@ -70,9 +70,7 @@ theorem codeBody_rows (input : Raw d.body) (read : codeBody text c d layout = .o
         rcases hx with hx | rfl
         · exact input _ hx
         · exact safe
-  · split at read
-    · cases read; exact input
-    · cases read
+  · cases read; exact input
 termination_by text.utf8ByteSize - c.byte
 decreasing_by exact c.progress ‹_›
 
@@ -82,16 +80,15 @@ private theorem header_words (row : Vive.Source.Headers.HeaderRow) : Written (li
   change ts.map (Token.text row.slice.str) = lineTokens row.slice at eq
   exact eq ▸ line_words h bound
 
-theorem codeDeclaration_rows (input : Written line.words)
-    (read : Vive.Source.Headers.codeDeclaration text c line = .ok (stop,result)) : Raw result.body := by
-  unfold Vive.Source.Headers.codeDeclaration at read
-  dsimp only at read
-  split at read
-  · cases read
-    exact declaration_raw (form_written input) (by simp [Raw])
-  · simp only [pure_bind] at read
-    obtain ⟨⟨s,raw⟩,made,h'⟩ := Vive.Core.Result.bind_ok read
-    cases h'; exact declaration_raw (form_written input) (fun _ => codeBody_rows (by simp [Raw]) made)
+theorem codeDeclaration_rows (input : Written line.words) :
+    Raw (Vive.Source.Headers.codeDeclaration text c line).2.body := by
+  unfold Vive.Source.Headers.codeDeclaration
+  dsimp only
+  split
+  · exact declaration_raw (form_written input) (by simp [Raw])
+  · generalize made : codeBody text c {header := line} = pair
+    obtain ⟨s,raw⟩ := pair
+    exact declaration_raw (form_written input) (codeBody_rows (by simp [Raw]) made)
 
 open Vive.Source (codeHeaders)
 
@@ -124,11 +121,9 @@ theorem codeHeaders_books : Books (codeHeaders file rows types expansion) := by
     · exact inv
   split <;> try exact inv
   split <;> try exact inv
-  split <;> try exact inv
-  rename_i read _ _ _ dec
+  rename_i dec
   refine declared inv ?_ dec
   apply remapped
-  refine expandedMembers (annotated (codeDeclaration_rows ?_ read))
-  exact publicWords row
+  exact expandedMembers (annotated (codeDeclaration_rows (publicWords row)))
 
 end ViveProofs.Parser.Family.Lines.Projection

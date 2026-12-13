@@ -2140,7 +2140,7 @@ After `import palette as p`, use `p.Color::Blue` for the member,
 table rows. The same qualified names work in array counts, field
 spreads, code columns, `match`, `maskof` and `nameof`.
 
-A short enumeration can share its header row. For example, `codes Phase = Idle Wait=7 Resume` assigns the values 0, 7 and 8. Spaces on either side of the member’s `=` are optional, so `Wait = 7` has the same value. When a member follows the standalone `=` on the header row, the enumeration ends on that row. If `=` ends the header row, indent the members on subsequent lines. The next declaration at the left margin ends the family. In either form, `import Blue as Sky` in the list declares four members. These forms admit and export the same family as the corresponding block with `end`.
+For a short enumeration, put the members after `=` on the same row. For example, `codes Phase = Idle Wait=7 Resume` assigns 0, 7 and 8. Spaces around a member’s `=` are optional. For a longer list, write `codes Phase` and indent one or more rows of members. A dedent or the end of the file closes the declaration.
 
 <a id="s-frame-003"></a>
 **S-FRAME-003 - Named integer codes.** A `codes` declaration assigns a word to each member. By default the values start at zero and increase by one. The following logical procedure returns 2.
@@ -2149,12 +2149,11 @@ A short enumeration can share its header row. For example, `codes Phase = Idle W
 codes Color c VIVE_CODES_COLOR
   Red Green
   Blue
-end
 
-fn blue() -> tag:word = Color::Blue
+pub fn blue():word => Color::Blue
 ```
 
-In the block form, the header and the closing `end` each occupy a line at the left margin. Give one or more names on each member line. Indentation is optional. Even at the left margin, `pub signature Blue` declares three names. At file scope, template keywords are also literal member names. Use `static codes` to generate members. Blank lines and `#` comments contribute no names. Family and member names use ASCII letters or underscore initially and ASCII letters, digits or underscore afterward. Members must be distinct within their family. Family names and requested C macro names must be distinct across the linked declarations.
+An indented member row can contain several names. For example, `import Blue as Sky` declares four members. Template keywords also denote literal names here. Use `static codes` to generate rows. Blank lines and comments introduce no names. Family and member names start with an ASCII letter or underscore and can then include digits. Member names and values are unique within a family. Each family belongs to its defining module. Requested C macro names must be distinct across linked declarations.
 
 Use `Color::Blue` in an indented procedure, a grouped match arm or a family argument. The two colons select the integer value. A single dot in `row.Blue` selects a field. The stored value uses the enclosing field’s declared representation. Appending members preserves the earlier values. Reordering can change implicit values seen by callers and stored records.
 
@@ -2234,7 +2233,6 @@ Write `Name=value` or `Name = value` on one line to specify a wire value. Use an
 codes Event c VIVE_CODES_EVENT
   Start=0x20 Pause Resume
   Stop=0xff
-end
 
 fn known tag:word -> yes:word = tag in Event::*
 fn boundary tag:word -> yes:word = tag in Event::[Start, Stop]
@@ -2309,7 +2307,6 @@ codes Action c VIVE_CODES_ACTION lookup action
   columns event:u8<Event> cost:u16 label:bytes
   Begin Start 40 "begin stream"
   End   Stop  12 "end stream"
-end
 
 fn event_for name:bytes -> code:word
   row = action(name)?
@@ -2770,7 +2767,6 @@ supply the field name in an authored order.
 record Limits<T> low:T high:T derive copy forget
 codes Label lookup label_id
   low high
-end
 
 fn labels<T>(limits:&Limits<T>) -> result:word
   n := 0

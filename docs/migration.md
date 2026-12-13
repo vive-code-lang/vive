@@ -50,6 +50,13 @@ migration adds a tuple field for the indexed reads. In the example's
 initializer, `Weights::{key}` still uses `Tags_val` in the first row,
 while `key_indexed[0]` reads `Tags.val[0]`.
 
+An indented code family now ends at the next declaration or at the
+end of the file. Migration removes a trailing `=` or a closing
+`end` and indents the rows. The
+[block example](../tests/migration/code_blocks.vive491) keeps the
+literal members `import` and `end` and the nested loop in a
+generated family.
+
 When the draft selected code families with `codes:`, migration puts
 the family name on each member use. In the
 [scoped example](../tests/migration/scoped_codes.vive491), the bare

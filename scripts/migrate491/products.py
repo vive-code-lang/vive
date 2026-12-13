@@ -54,10 +54,12 @@ def name_end(tokens):
 
 def indent_rows(src, head, body):
     """Indent draft data rows and remove their closing marker, keeping any comment."""
-    for cells in body[:-1]:
-        cell = cells[0]
-        if cell.column <= head.column:
-            src.replace(cell.start, cell.start, " " * (head.column + 2 - cell.column))
+    # Shift the whole block so a static projection keeps its nested indentation.
+    base = min((cells[0].column for cells in body[:-1]), default=head.column + 1)
+    if base <= head.column:
+        shift = " " * (head.column + 2 - base)
+        for cells in body[:-1]:
+            src.replace(cells[0].start, cells[0].start, shift)
     end, = body[-1]
     start = src.offset(end.line)
     stop = src.text.find("\n", end.end) + 1 or len(src.text)

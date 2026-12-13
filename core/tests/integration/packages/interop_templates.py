@@ -13,7 +13,7 @@ def filtered_catalog(tmp):
     (book / 'vive.toml').write_text('[package]\nlanguage="1"\nname="lanes"\nversion="1"\n')
     manifest = '[package]\nlanguage="1"\nname="operations"\nversion="1"\n[dependencies]\nlanes={path="../lanes"}\n'
     (app / 'lib.vive').write_text("""import lanes (Operation, Lane, Route)
-static codes Parts =
+static codes Parts
   static for member in Operation
     static lane := Operation::{member}.lane
     static if lane == Lane::Single
@@ -252,7 +252,6 @@ static codes Ordinal
   static for rows in Groups
     static for name _ in rows
       name
-end
 static for rows in Groups
   static for name rows in rows
     instantiate Scorer(name, rows, Ordinal)

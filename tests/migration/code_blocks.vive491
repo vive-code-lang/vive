@@ -1,0 +1,15 @@
+codes Plain
+import end
+Blue = 7
+end
+codes Colors =
+  White Yellow
+static table Tags
+  A 3, B 7
+static codes Keys
+columns value:u8
+static for x n in Tags
+  x n
+end
+fn main():word
+  return Plain::end + Plain::Blue + Colors::Yellow + Keys::B.value

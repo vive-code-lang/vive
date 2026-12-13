@@ -233,7 +233,7 @@ private def render (i : Input) (out : FilePath) (entry : String) (ds : Array Sou
       let (family,_) := (Identifier.qualified d.words[1]!).get!
       if emitted.contains family then continue
       let (n,decl) := columns.get[family]!
-      written := written.push (← Source.NumericTables.authored rows.get[n-1]! decl)
+      written := written.push (Source.NumericTables.authored rows.get[n-1]! decl)
       emitted := emitted.insert family
     else written := written.push d
   return product written

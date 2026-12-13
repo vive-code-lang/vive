@@ -16,7 +16,7 @@ pub codes Int32Rules columns load:u8=0 precision:u8=0 clamp_signed:u8=0
   (clamp_i32_to_unsigned clamp_i32_to_signed) clamp_signed: 1
   (f32_via_f64_to_unsigned f32_via_f64_to_signed) precision: 64
 
-pub static codes Int32Map =
+pub static codes Int32Map
   static for key in Int32Rules
     key
 

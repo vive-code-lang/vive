@@ -52,6 +52,7 @@ class Draft(Source):
         self.bindings = report["bindings"]
         self.separators = {self.offset(line, col): mode for line, (col, mode) in report["separators"]}
         self.column_scopes = report["columns"], self.bindings["columns"]
+        self.code_blocks = dict(report["codeBlocks"])
         self.column_inputs = report["columnInputs"]
         self.static_lists = {}
         self.origins = report["origins"]

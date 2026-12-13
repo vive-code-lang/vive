@@ -151,7 +151,6 @@ pub fn caller(edit data:mutbytes, take_first inner:word) -> outer value seen:wor
     def test_match_precedence(self):
         fn = self.export("""codes Event
   Read=1000 Write=1003 Last=1063 pattern=1042
-end
 pub fn caller(x pattern:word) -> selected visits dynamic:word
   visits = 0
   match x as Event

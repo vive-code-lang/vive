@@ -9,22 +9,22 @@ def sibling_files(work):
     pkg = package(work, "siblings", 'pub import "channel.vive" (read, size)\n' + body)
     # Catalog members and instruction labels can spell header directives.
     (pkg / "channel.vive").write_text("""codes Width = echo
-codes Aliased =
+codes Aliased
   import Missing as Name
-codes Plain =
+codes Plain
   codes Width
   imports Next echo
   pub signature Phantom
   family Example
   expand Missing
 pub signature Input x:word
-static codes Copy =
+static codes Copy
   static for member in Width
     member
 pub fn size():word => Copy.len
 fn same(x:array<word,Width.len>):array<word,1> => x
 family Aliases(K)
-  codes K =
+  codes K
     imports Next
 instantiate Aliases(Action)
 fn echo(x:word):word => x

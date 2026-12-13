@@ -216,10 +216,9 @@ def expand (path : String) (lines : Array String) (pos : Nat)
   let site := Site.atPosition (pos+1) 1
   let raw := rawHeader lines pos
   let layout := layoutOf raw
-  let endAt := fun s : String => Source.codeBoundary layout.isSome s.toSubstring
+  let endAt := fun s : String => Source.Rows.topLevel s.toSubstring
   let stop := FamilyBody.next lines endAt (pos+1)
-  let next := if layout.isSome then stop else stop+1
-  if h : next ≤ lines.size then
+  if h : stop ≤ lines.size then
     let exported := Source.RowHead.begins lines[pos]!.toSubstring ["pub"]
     let header : ExpandedRow := ⟨String.intercalate " " (published raw exported),{number:=pos+1}⟩
     let rows := bodyRows (lines.extract (pos+1) stop) (pos+2)
@@ -236,15 +235,15 @@ def expand (path : String) (lines : Array String) (pos : Nat)
     let expanded ← materialize grouped path families index.codes expanded
     let entries := if sorted then byName expanded else expanded
     let columns := if attributes then #[schema] else #[]
-    let data := if layout.isSome then entries else (columns ++ entries).push ⟨"end",{number:=stop+1}⟩
+    let data := if layout.isSome then entries else columns ++ entries
     let intro_ ← if ((Source.codeParts raw).1.drop 2).contains "lookup" then do
       let src := #[header] ++ data
       let lookup ← (CodeLookup.expand path (src.map (·.text)) 0 (Thunk.pure index.types)).mapError ((Expansion.pack src).locateError (some path))
       pure (lookup.map fun text => {header with text})
       else pure #[header]
     have := FamilyBody.next_ge lines endAt (pos+1)
-    have progress : pos < next := by unfold next; split <;> omega
-    return ⟨next,⟨progress,h⟩,intro_ ++ data,index⟩
-  else failAt path site "S_SYNTAX" "expected end after static codes"
+    have progress : pos < stop := by omega
+    return ⟨stop,⟨progress,h⟩,intro_ ++ data,index⟩
+  else failAt path site "S_SYNTAX" "expected a static declaration"
 
 end Vive.Surface.Frame.CodeProjection

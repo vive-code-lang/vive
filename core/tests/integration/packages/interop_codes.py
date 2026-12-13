@@ -55,7 +55,7 @@ pub codes Sample c VIVE_CODES_SAMPLE columns gain:f32 delay:f64=0 note:bytes=""
   TieUp -16777219/16777216 -9007199254740995/9007199254740992 "x"
   Third -0/7 1/3 "x"
 codes BaseGroups = Light=17
-pub static codes Groups =
+pub static codes Groups
   static for group wire in BaseGroups
     group=wire
   Dark=3

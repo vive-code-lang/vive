@@ -68,14 +68,14 @@ def expand (decl : Declaration) : Except String (Array Declaration) := do
     result := result.push d
   return result
 
-def authored (row : Rows.Row) (decl : Declaration) : Except String Declaration := do
-  let (_,raw) ← Headers.codeBody row.slice.str row.after {header := decl.header} true
+def authored (row : Rows.Row) (decl : Declaration) : Declaration :=
+  let (_,raw) := Headers.codeBody row.slice.str row.after {header := decl.header}
   -- Keep type annotations from the lexical column defaults in the header.
   let rows := if let some schema := decl.body[0]? then raw.body.set! 0 schema else raw.body
-  return {raw with body := rows}
+  {raw with body := rows}
 
 def read (row : Rows.Row) (decl : Declaration) : Except String (Array Declaration) := do
-  let d ← authored row decl
+  let d := authored row decl
   if starts d.words then expand d
   else return (← Blocks.finishBlock {file := d.header.file} d).declarations
 

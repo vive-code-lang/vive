@@ -368,7 +368,6 @@ pub fn once() -> value:f32 => static((16777216.0 + 1e0) - 16777216.0)"
     if (Source.parse source).isOk then throw (IO.userError s!"discarded '{extra}' after an inline body")
   let family := "codes Kind
   Red
-end
 fn copy x:word -> y:word => x
 fn probe() -> out:word
   static for k in Kind
@@ -445,7 +444,6 @@ fn probe(Ready:word) -> out:word
   select.eq out Ready Choice::Ready Other::Ready Choice::Ready"
   let (flags,p) ← unit "codes Signal
   Ready=1 Error=63
-end
 record Request level:word derive copy forget
 fn probe(row:Request) -> mask:word
   Ready := row.level != 0

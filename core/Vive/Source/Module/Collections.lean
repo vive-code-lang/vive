@@ -31,7 +31,7 @@ def codeHeaders (file : String) (rows : Array Headers.HeaderRow) (types : Surfac
       let .ok d := Headers.indentedProduct file text r.number none (indexOnly := true) | return state
       return (state.1.includeVariant d.header qualify,state.2)
     unless kind == "codes" do return state
-    let .ok (_,raw) := Headers.codeDeclaration r.slice.str r.toRow.after ⟨r.number,catalogWords r.slice,file,1⟩ | return state
+    let (_,raw) := Headers.codeDeclaration r.slice.str r.toRow.after ⟨r.number,catalogWords r.slice,file,1⟩
     let header : Line := ⟨r.number,["codes",name],file,1⟩
     let body := Surface.Frame.ColumnTypes.annotate state.2 raw.body
     let d := {raw with header,body := Surface.Frame.CodeColumns.expandMembers body}

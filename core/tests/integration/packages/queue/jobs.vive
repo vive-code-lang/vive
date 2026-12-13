@@ -19,7 +19,6 @@ static for (kind, tag, T) in [(mark, Mark, Stamp), (range, Sweep, Range)]
 
 pub codes Bin
   Even Odd
-end
 
 pub record Counts repr C totals:word[Bin.len*Payload.len] derive copy forget
 

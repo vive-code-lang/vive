@@ -311,7 +311,7 @@ static table Rows
   A 4, B 7
 codes Signal = A=1 B=2 C=3
 instantiate Build(weight, Rows, Signal)
-static codes Derived =
+static codes Derived
   expand Derive(Signal)
 pub fn caller() -> literal supplied defaulted:word
   a := weight_0_A() + weight_0_B()
@@ -554,7 +554,7 @@ pub fn caller(n:word) -> x y total:word
 
     def test_selected_static_properties(self):
         fn = self.export("""codes Color = White=4 Black=1
-static codes Meta =
+static codes Meta
   static len := 3
   static White := 8
   static if Color::White < White && Color.len < len
@@ -596,7 +596,7 @@ instantiate Total(Span::Last.stop)
         fn = self.export("""codes Level = A B C
 static for i in Level::B..=Level::C
   fn param_{i}():word => i
-static codes Items =
+static codes Items
   static for i in ..=Level.len
     Item{i}=i
 fn pair(x y:word):word => x *% 10 +% y
@@ -624,7 +624,7 @@ instantiate Labels Level
 """)
         (self.work / "middle.vive").write_text("pub import labels (DeviceLevel as Level, Counts)\n")
         source = """import middle (Level, Counts)
-static codes Summary =
+static codes Summary
   static count := Level.len
   static for label in Counts
     label=count
@@ -672,7 +672,7 @@ pub fn caller(i:word) -> widths lengths flags:word
 pub static table Modes =
   static for key value in Hidden
     (key, value)
-pub static codes Mode lookup find_mode =
+pub static codes Mode lookup find_mode
   static for key value in Modes
     key=value
 """)
@@ -688,7 +688,7 @@ pub fn caller() -> size code tag:word
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "Hidden")
 
     def test_nested_static_rows(self):
-        fn = self.export("""static codes Level =
+        fn = self.export("""static codes Level
   static for n in [3]
     static for {n} in ..{n}
       Item{n}={n}
@@ -872,7 +872,7 @@ pub fn caller(n:word) -> before after last:word
     def test_static_masks(self):
         (self.work / "flags.vive").write_text("pub codes Role = Busy=3 Ready=9 Last=63\n")
         fn = self.export("""import flags (Role)
-static codes Summary =
+static codes Summary
   static Busy := true
   static bits := maskof(Role)
   static low := maskof(Role, Busy: Busy)

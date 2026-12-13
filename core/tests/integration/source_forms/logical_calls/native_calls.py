@@ -37,7 +37,6 @@ fn next(x):word
 fn full(x) -> key, note width => 0, x, 8
 codes Packet
   Header=5
-end
 fn decode(x) -> value:word delta:i8=-2 ! offset:word reason:u8[Packet::Header + 1]
   if x == 0 fail 5, ..0
   return x

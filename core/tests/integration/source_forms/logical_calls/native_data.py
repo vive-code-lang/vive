@@ -98,7 +98,6 @@ pub record Grid cells:Tile[Width.len]
 codes Lane
   Lo
   Hi
-end
 type Pair = word[Lane.len]
 type Window = word[]
 type Grid = u16[3][2]

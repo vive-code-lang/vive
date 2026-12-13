@@ -70,34 +70,31 @@ def Forbidden (raw : List Char) :=
 theorem misplaced_iff : misplaced line ↔ Forbidden line.toList := by
   simp only [misplaced,Forbidden,Bool.or_eq_true,Directive.starts_row,Directive.defines_row,Directive.Defines,Directive.applies_row,or_assoc]
 
-def Allowed (indent : Nat) (codes : Bool) : List String → Prop
+def Allowed (indent : Nat) : List String → Prop
   | [] => True
   | s::rows =>
     let row := (s.drop indent).toSubstring
-    ¬Forbidden (s.toList.drop indent) ∧ (Vive.Source.fileGroupDirective row → codes = true) ∧
-    Allowed indent (Vive.Source.codeRegion codes row) rows
+    ¬Forbidden (s.toList.drop indent) ∧ ¬Vive.Source.fileGroupDirective row ∧
+    Allowed indent rows
 
-def Clean (b : FamilyBody) := Allowed b.indent false b.rows.toList
+def Clean (b : FamilyBody) := Allowed b.indent b.rows.toList
 
-private theorem remaining (b : FamilyBody) (j : Nat) (codes : Bool) :
-    misplacedAt? b j codes = none ↔ Allowed b.indent codes (b.rows.toList.drop j) := by
+private theorem remaining (b : FamilyBody) (j : Nat) :
+    misplacedAt? b j = none ↔ Allowed b.indent (b.rows.toList.drop j) := by
   rw [misplacedAt?]
   by_cases live : j < b.rows.size
   · rw [dif_pos live,List.drop_eq_getElem_cons (by simpa using live),Array.getElem_toList live,Allowed]
     have cut : (b.rows[j].drop b.indent).toList = b.rows[j].toList.drop b.indent := Text.drop_eq ..
-    let row := b.rows[j].drop b.indent
-    have ok := remaining b (j+1) (Vive.Source.codeRegion codes row.toSubstring)
-    dsimp only [row] at ok
-    rw [←cut,←misplaced_iff,←ok]
+    rw [←cut,←misplaced_iff,←remaining b (j+1)]
     dsimp only
-    cases misplaced (b.rows[j].drop b.indent) <;> cases codes <;>
+    cases misplaced (b.rows[j].drop b.indent) <;>
       cases Vive.Source.fileGroupDirective (b.rows[j].drop b.indent).toSubstring <;> simp
   · rw [dif_neg live,List.drop_eq_nil_of_le (by simpa using Nat.le_of_not_gt live)]
     simp [Allowed]
 termination_by b.rows.size - j
 
 theorem clean_iff {b : FamilyBody} : misplacedAt? b = none ↔ Clean b :=
-  remaining b 0 false
+  remaining b 0
 
 theorem validate_iff : Vive.Surface.Frame.Collection.validate path b = .ok () ↔ Clean b := by
   rw [←clean_iff]
@@ -105,9 +102,9 @@ theorem validate_iff : Vive.Surface.Frame.Collection.validate path b = .ok () �
   cases misplacedAt? b <;> simp [Vive.Surface.failAt,pure,Except.pure]
 
 theorem Clean.member (h : Clean b) (mem : row ∈ b.rows) : ¬Forbidden (row.toList.drop b.indent) := by
-  have go {rows codes} (ok : Allowed b.indent codes rows) (here : row ∈ rows) :
+  have go {rows} (ok : Allowed b.indent rows) (here : row ∈ rows) :
       ¬Forbidden (row.toList.drop b.indent) := by
-    induction rows generalizing codes with
+    induction rows with
     | nil => simp at here
     | cons _ rest ih =>
       rcases List.mem_cons.mp here with rfl | tail

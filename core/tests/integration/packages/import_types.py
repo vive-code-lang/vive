@@ -249,7 +249,7 @@ pub fn read(n:N):N
 def selected_families(work):
     tags = package(work, "tags", "pub codes LanePhase = Busy=7 Ready=9\n")
     body = """import tags (LanePhase as Phase)
-static codes Summary =
+static codes Summary
   static tag := Phase::Ready
   Selected=tag
 pub fn phase(k:word) -> n:word

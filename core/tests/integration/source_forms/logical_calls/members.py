@@ -113,7 +113,7 @@ pub fn caller(n:word) -> a b c:word
   Down
   Up low high:word
   derive copy forget
-static codes Tags =
+static codes Tags
   static for key in State
     {key}
 pub fn caller(n:word) -> tag a b:word

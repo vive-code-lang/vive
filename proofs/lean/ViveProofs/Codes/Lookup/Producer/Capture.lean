@@ -33,8 +33,8 @@ def readColumn (file : Option String) (hd : Row) : Except String (Array Declarat
   Vive.Source.NumericTables.read hd d
 
 private theorem Span.payload (h : Span content c hd row) (a : Adjacent content hd row) (ok : Sound c) :
-    Vive.Source.Headers.codeBody content hd.after {header:=File.headerAt file hd} true =
-      .ok (row.after,columnAt file hd row) := by
+    Vive.Source.Headers.codeBody content hd.after {header:=File.headerAt file hd} =
+      (row.after,columnAt file hd row) := by
   have body : row.slice.toString = Render.text c.ns := by
     exact (List.cons.inj (List.cons.inj h.text).2).1
   have front : row.slice.front = ' ' := by
@@ -46,15 +46,15 @@ private theorem Span.payload (h : Span content c hd row) (a : Adjacent content h
     (h.payloadRow.words _).mpr ((Unicode.tokens_iff _).mp rfl)
   have nonempty : (File.written row).isEmpty = false := by
     simp [File.written,body,ok.nonempty_row]
-  have indented : Vive.Source.codeBoundary true row.slice = false := by
-    simp [Vive.Source.codeBoundary,Vive.Source.Rows.topLevel,front]
+  have indented : Vive.Source.Rows.topLevel row.slice = false := by
+    simp [Vive.Source.Rows.topLevel,front]
   rw [Vive.Source.Headers.codeBody,dif_pos a.inside,a.cell]
   simp only [indented,words,nonempty,Bool.false_eq_true,↓reduceIte]
-  change Vive.Source.Headers.codeBody content row.after (columnAt file hd row) true = _
+  change Vive.Source.Headers.codeBody content row.after (columnAt file hd row) = _
   rw [Vive.Source.Headers.codeBody]
   by_cases more : row.after.byte < content.utf8ByteSize
-  · simp [more,Vive.Source.codeBoundary,a.dedent more,pure,Except.pure]
-  · simp [more,pure,Except.pure]
+  · simp [more,a.dedent more]
+  · simp [more]
 
 theorem Span.read (h : Span content c hd row) (a : Adjacent content hd row) (ok : Sound c) :
     readColumn file hd = .ok #[columnAt file hd row] := by
@@ -63,8 +63,8 @@ theorem Span.read (h : Span content c hd row) (a : Adjacent content hd row) (ok 
     ok.head (h.source (file:=file))
   have start : Vive.Source.NumericTables.header hd l = .ok {header:=l} := by
     simp [Vive.Source.NumericTables.header,Declaration.words,head,pure,Except.pure]
-  have body : Vive.Source.NumericTables.authored hd {header:=l} = .ok (columnAt file hd row) := by
-    simp [Vive.Source.NumericTables.authored,h.firstRow.source,h.payload a ok,l,bind,Except.bind,pure,Except.pure]
+  have body : Vive.Source.NumericTables.authored hd {header:=l} = columnAt file hd row := by
+    simp [Vive.Source.NumericTables.authored,h.firstRow.source,h.payload a ok,l]
   have args : Vive.Source.TableOffsets.arguments (columnAt file hd row) =
       ["table",c.name,Physical.Tables.spelling c.table.width] := by
     simp [Vive.Source.TableOffsets.arguments,columnAt,show (File.headerAt file hd).words = _ from head]

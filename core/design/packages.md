@@ -817,7 +817,7 @@ For a wire format, assign values with `Name=number`. Each bare name takes the ne
 
 <!-- vive:check -->
 ```vive
-pub codes Event c VIVE_CODES_EVENT =
+pub codes Event c VIVE_CODES_EVENT
   Start=0x20 Pause Resume
   Stop=0xff
 
@@ -1185,7 +1185,7 @@ while the `Kind` C header exposes just `Read` and `Write`.
 <!-- vive:check -->
 ```vive
 pub codes Kind c = Read=8 Write=42
-static codes OptionalKind =
+static codes OptionalKind
   static for member value in Kind
     member=value
   Absent=255

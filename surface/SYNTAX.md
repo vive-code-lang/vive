@@ -2074,12 +2074,12 @@ For example, `codes Edge = Prefix=u8.max Next Last=word.max` assigns
 255, 256 and the largest unsigned word. A member assignment can have
 spaces around `=`, as in `Prefix = u8.max`.
 
-Write `codes Mode =` to put member names on indented rows. For a
-catalog with metadata, put `columns` after its C and lookup options.
-Both forms end at dedent or at the end of the file. They work with
-`static codes` too. A member named `end` or `columns` occupies an
-ordinary indented row. The block form with a separate `columns`
-line uses a closing `end`.
+Write `codes Mode = Fast Slow` for an inline list. To spread the
+list over several rows, write `codes Mode` and indent the members.
+Put a column schema after the C and lookup options or on the first
+indented row. A dedent or the end of the file closes the declaration.
+The same rule applies to `static codes`. A name such as `end` or
+`columns` can occupy an indented member row of its own.
 
 Put shared types on a `columns:` line. You can write
 `columns: start stop:u16` to give both names the same type.
@@ -2090,7 +2090,7 @@ Use `word` or `u64` for a full-width unsigned column. For example,
 `flags:word<Mode.mask>` can store bit 63 for a member numbered 63.
 
 ```vive
-codes Mode =
+codes Mode
   Fast Slow
 columns: mode:u8<Mode> cost:u16
 codes IOAction c lookup io_action columns mode=Fast cost
@@ -2180,7 +2180,7 @@ Choose members by their attributes at compile time. This example uses
 the `IOAction` and `Mode` tables above.
 
 ```vive
-static codes Quick =
+static codes Quick
   static for action in IOAction
     static if IOAction::{action}.mode == Mode::Fast
       action

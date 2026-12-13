@@ -24,25 +24,27 @@ def request (path : String) (number : Nat) (header : List String) : Except Strin
     failAt path (Site.atPosition number 1) "S_SYNTAX" "invalid lookup procedure name"
   return req
 
-def members (path : String) (lines : Array String) (pos : Nat) (rows : Array Source.Line := #[]) (layout := false) :
+def members (path : String) (lines : Array String) (pos : Nat) (rows : Array Source.Line := #[]) :
     Array Source.Line :=
   if live : pos < lines.size then
     let line := lines[pos]
     let words := Source.tokens line
-    if Source.codeBoundary layout line.toSubstring then rows
+    if Source.Rows.topLevel line.toSubstring then rows
     else
       let acc := if words.isEmpty then rows else rows.push ⟨pos+1,.text words,some path,1⟩
-      members path lines (pos+1) acc layout
+      members path lines (pos+1) acc
   else rows
 termination_by lines.size-pos
 
-def vocabulary (path : String) (pos : Nat) (words : List String) (body : Bool → Array Source.Line) : Array Source.Line :=
-  (Source.Headers.catalogDeclaration (Source.catalog words) ⟨pos+1,.text words,some path,1⟩ body).body
+def vocabulary (path : String) (lines : Array String) (pos : Nat) (words : List String) : Array Source.Line :=
+  let form := Source.catalog words
+  let rows := if form.isInline then #[] else members path lines (pos+1)
+  (Source.Headers.catalogDeclaration form ⟨pos+1,.text words,some path,1⟩ rows).body
 
 def capture (path : String) (lines : Array String) (pos : Nat) (words : List String)
     (types : Thunk ColumnTypes := Thunk.mk fun _ => ColumnTypes.preceding lines pos) : Source.Declaration :=
   {exported:=Source.RowHead.begins lines[pos]!.toSubstring ["pub"],header:=⟨pos+1,.text words,some path,1⟩,
-   body:=CodeColumns.complete (ColumnTypes.capture types (vocabulary path pos words fun layout => members path lines (pos+1) #[] layout))}
+   body:=CodeColumns.complete (ColumnTypes.capture types (vocabulary path lines pos words))}
 
 abbrev Key := Array UInt8 × Nat
 

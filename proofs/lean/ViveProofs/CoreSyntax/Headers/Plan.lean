@@ -42,16 +42,14 @@ theorem numeric_header_size (h : Vive.Source.NumericTables.header r line = .ok d
 /-- Without a column schema, the body is precisely the sequence of
     original lexical rows ending at a dedent or the end of the file. -/
 theorem numeric_rows (r : Row) (cursor : CursorAt r.slice.str r.after) :
-    Vive.Source.NumericTables.authored r {header := line} = .ok d ↔
-      ∃ stop, CodeRows true r.after (remaining r.slice.str r.after) {header := line} stop d := by
-  simp only [Vive.Source.NumericTables.authored,bind_iff,pure,Except.pure,Except.ok.injEq]
-  constructor
-  · rintro ⟨⟨stop,raw⟩,read,rfl⟩
-    exact ⟨stop,(codeBody_iff cursor).mp read⟩
-  · rintro ⟨stop,read⟩
-    exact ⟨(stop,d),(codeBody_iff cursor).mpr read,rfl⟩
+    Vive.Source.NumericTables.authored r {header := line} = d ↔
+      ∃ stop, CodeRows r.after (remaining r.slice.str r.after) {header := line} stop d := by
+  change (Vive.Source.Headers.codeBody r.slice.str r.after {header := line}).2 = d ↔ _
+  simp only [← codeBody_iff cursor]
+  cases Vive.Source.Headers.codeBody r.slice.str r.after {header := line}
+  simp
 
-private theorem retained (rows : CodeRows layout start lines first stop last) :
+private theorem retained (rows : CodeRows start lines first stop last) :
     last.header = first.header ∧ last.isColumn = first.isColumn := by
   induction rows with
   | eof | end_ => exact ⟨rfl,rfl⟩
@@ -62,17 +60,17 @@ private theorem retained (rows : CodeRows layout start lines first stop last) :
 theorem literal_workers (r : Row) (cursor : CursorAt r.slice.str r.after)
     (plain : Vive.Source.NumericTables.starts ({header := line} : Declaration).words = false)
     (read : Vive.Source.NumericTables.read r {header := line} = .ok ds) :
-    ∃ stop d unit, CodeRows true r.after (remaining r.slice.str r.after) {header := line} stop d ∧ d.isColumn = false ∧
+    ∃ stop d unit, CodeRows r.after (remaining r.slice.str r.after) {header := line} stop d ∧ d.isColumn = false ∧
       Vive.Source.Blocks.finishBlock {file := line.file} d = .ok unit ∧ unit.declarations = ds := by
-  simp only [Vive.Source.NumericTables.read,bind_iff] at read
-  obtain ⟨d,authored,step⟩ := read
+  unfold Vive.Source.NumericTables.read at read
+  generalize authored : Vive.Source.NumericTables.authored r {header := line} = d at read
   obtain ⟨stop,rows⟩ := (numeric_rows r cursor).mp authored
   have same : d.header = line := (retained rows).1
   have raw : Vive.Source.NumericTables.starts d.words = false := by
     rw [Declaration.words,same]
     exact plain
-  simp only [raw,same,Bool.false_eq_true,↓reduceIte,bind_iff,pure,Except.pure,Except.ok.injEq] at step
-  obtain ⟨unit,expanded,eq⟩ := step
+  simp only [raw,same,Bool.false_eq_true,↓reduceIte,bind_iff,pure,Except.pure,Except.ok.injEq] at read
+  obtain ⟨unit,expanded,eq⟩ := read
   exact ⟨stop,d,unit,rows,(retained rows).2,expanded,eq⟩
 
 /-- A table's retained declaration contains at most one schema row, and
@@ -134,10 +132,12 @@ theorem plan_iff (row : File.Authored text r) (at_ : CursorAt text r.after) (ctx
     · rintro ⟨_,ds,decl,rfl,rfl⟩; exact ⟨_,ds,⟨rfl,decl⟩,rfl⟩
     · rintro ⟨_,ds,⟨rfl,decl⟩,rfl⟩; exact ⟨_,ds,decl,rfl,rfl⟩
   split
-  · simp only [row.source,CodeGroup,← codeDeclaration_iff at_,bind_iff,Prod.exists,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
+  · simp only [row.source,CodeGroup,← codeDeclaration_iff at_]
+    cases Vive.Source.Headers.codeDeclaration text r.after ⟨r.number,Vive.Source.catalogWords r.slice,ctx.file,1⟩
+    simp only [bind_iff,Prod.exists,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
     constructor
-    · rintro ⟨stop,d,read,_,ds,decl,rfl,rfl⟩; exact ⟨stop,ds,⟨d,read,decl⟩,rfl⟩
-    · rintro ⟨stop,ds,⟨d,read,decl⟩,rfl⟩; exact ⟨stop,d,read,_,ds,decl,rfl,rfl⟩
+    · rintro ⟨_,ds,decl,rfl,rfl⟩; exact ⟨_,ds,⟨_,⟨rfl,rfl⟩,decl⟩,rfl⟩
+    · rintro ⟨_,ds,⟨_,⟨rfl,rfl⟩,decl⟩,rfl⟩; exact ⟨_,ds,decl,rfl,rfl⟩
   split
   · simp only [row.source,IndentedGroup,boundary_eq at_,bind_iff,Prod.exists,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
     constructor

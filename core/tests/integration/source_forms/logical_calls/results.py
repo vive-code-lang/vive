@@ -646,7 +646,6 @@ pub fn caller data:bytes<u16le> pos -> a b c
         fn = self.export("""places: word
 codes Signal
   Idle Retry=6
-end
 fn root(x:f64):f64
   return sqrt(x)
 fn linear(x y:f64):f64

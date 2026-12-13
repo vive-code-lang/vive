@@ -33,7 +33,6 @@ structure Origin (files : Source.Files) (q : CheckedProc) where
   original : files.sourceTexts.lookup q.decl.origin = some text
   location : q.decl.location = s!"{q.decl.origin}:{index+1}"
   live : index < (text.splitOn "\n").length
-  closed : Lookup.closed q.decl.origin text index
   header : header? (Vive.Source.codeParts (document q.decl.origin text index).header.words).1 = some (family,name,field)
   sourceName : qualified text index name = some q.decl.sourceName
   indexed : Group group (names (vocabulary (document q.decl.origin text index)).body)
@@ -54,8 +53,8 @@ def origin? (files : Source.Files) (q : CheckedProc) : Option (Origin files q) :
     match h : header? (Vive.Source.codeParts doc.header.words).1, read : CodeGroup.read doc.header (vocabulary doc).body with
     | some (family,name,field), .ok group =>
       if loc : q.decl.location = s!"{q.decl.origin}:{index+1}" ∧
-          index < (text.splitOn "\n").length ∧ closed q.decl.origin text index ∧ qualified text index name = some q.decl.sourceName then
-        return ⟨text,index,family,name,field,group,found,loc.1,loc.2.1,loc.2.2.1,h,loc.2.2.2,read_sound read⟩
+          index < (text.splitOn "\n").length ∧ qualified text index name = some q.decl.sourceName then
+        return ⟨text,index,family,name,field,group,found,loc.1,loc.2.1,h,loc.2.2,read_sound read⟩
       none
     | _,_ => none
 

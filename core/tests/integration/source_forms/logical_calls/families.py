@@ -70,7 +70,6 @@ static codes Sample lookup sample_id
     expand Member slot_{i}
       low,
       at_{i}
-end
 instantiate Metric measure Measures
 pub fn caller(n) -> forward reverse last
   chosen := sample_id("slot_2_at_2")?
@@ -514,7 +513,6 @@ pub fn caller() -> idle wait cost:word
         source = """places: word
 codes Signal
   Idle Retry=6 Fatal=63
-end
 pub fn caller(active) -> errors enabled all
   errors = maskof(Signal, Retry, Fatal)
   enabled = active & maskof(Signal, Idle, Retry)

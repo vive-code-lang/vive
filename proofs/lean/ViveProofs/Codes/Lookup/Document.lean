@@ -5,22 +5,21 @@ import Vive.Surface.Frame.Family.Lookup
 namespace ViveProofs.Codes.Lookup
 open Vive
 
-def ended (line : String) : Bool := !line.front.isWhitespace && Source.tokens line == ["end"]
-
-def boundary (layout : Bool) (line : String) := Source.codeBoundary layout line.toSubstring
+def boundary (line : String) := Source.Rows.topLevel line.toSubstring
 
 /-- Capture the original vocabulary block at a zero-based source row. -/
 def document (path text : String) (index : Nat) : Source.Declaration :=
   let lines := text.splitOn "\n"
   let types := Thunk.mk fun _ => Surface.Frame.ColumnTypes.preceding lines.toArray index
   let words := Surface.Frame.Codes.namedMacro (Source.catalogWords lines[index]!.toSubstring)
-  let rows := fun (layout : Bool) =>
-    let body := ((lines.drop (index+1)).takeWhile (!boundary layout ·)).zipIdx (index+2)
+  let rows : List Source.Line :=
+    let body := ((lines.drop (index+1)).takeWhile (!boundary ·)).zipIdx (index+2)
     body.filterMap fun (raw,n) => do
       let xs := Source.tokens raw
       guard (!xs.isEmpty)
       return (⟨n, .text xs, some path, 1⟩ : Source.Line)
-  let vocabulary := Surface.Frame.CodeLookup.vocabulary path index words (fun layout => (rows layout).toArray)
+  let vocabulary := (Source.Headers.catalogDeclaration (Source.catalog words)
+    ⟨index+1,.text words,some path,1⟩ rows.toArray).body
   { exported := Source.RowHead.begins lines[index]!.toSubstring ["pub"]
     header := ⟨index+1, .text words, some path, 1⟩
     body := Surface.Frame.CodeColumns.complete (Surface.Frame.ColumnTypes.capture types vocabulary) }
@@ -44,10 +43,5 @@ theorem header_iff {family name : String} : header? xs = some (family,name,field
     all_goals cases Option.some.inj h
     all_goals first | exact .inl rfl | exact .inr ⟨_,rfl⟩
   · rintro (rfl|⟨_,rfl⟩) <;> cases field <;> simp [header?,suffix]
-
-def closed (path text : String) (index : Nat) :=
-  let words := (document path text index).header.words
-  !(Source.catalog words matches .block) ||
-    ((text.splitOn "\n").drop (index+1)).any ended
 
 end ViveProofs.Codes.Lookup

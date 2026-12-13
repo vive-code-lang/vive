@@ -2,7 +2,6 @@
 places: word
 pub codes Mode
   Ready=9
-end
 pub record Cell repr C kind:word derive copy forget
 fn choose(any:word[], index:word, first_value:word, b:word, all:word):word
   place late = any[index]

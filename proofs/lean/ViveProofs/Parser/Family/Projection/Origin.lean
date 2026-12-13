@@ -75,14 +75,12 @@ theorem spelling (hit : x ∈ (members grouped row).toList) :
   · obtain ⟨child,mem,rfl⟩ := List.mem_map.mp hit
     exact .inr ⟨_,(ViveProofs.CodeColumns.Members.origin mem).tokens,rfl⟩
 
-def endRow (n : Nat) := original (n+1) "end"
-
 def intro (file : String) (lines : Array String) (pos : Nat) (row : ExpandedRow) :=
   ∃ types data out, Intro file ((Vive.Source.catalogWords lines[pos]!.toSubstring).drop 1) (Vive.Source.RowHead.begins lines[pos]!.toSubstring ["pub"]) (pos+1) types data out ∧ row ∈ out.toList
 
 theorem row_origin (plan : Expansion path lines pos previous fs books index stop ys) (ok : Binds P index.codes path)
     (valid : P {}) (m : x ∈ ys) :
-    intro path lines pos x ∨ (∃ n, n < lines.size ∧ x = endRow n) ∨
+    intro path lines pos x ∨
       (∃ n rest, Schema (content lines pos n) x rest) ∨
       (∃ j, ∃ hj : j < lines.size, ∃ env margin, P env ∧
         ∃ original ∈ (emittedRows ((Vive.Surface.Frame.CodeProjection.rawHeader lines pos).head? != some "table") {text:=lines[j],origin:={number:=j+1}} margin env).toList, Piece ((Vive.Surface.Frame.CodeProjection.rawHeader lines pos).head? != some "table") path index.codes original x) := by
@@ -90,23 +88,19 @@ theorem row_origin (plan : Expansion path lines pos previous fs books index stop
   rw [List.mem_append] at m
   rcases m with pre|data
   · exact .inl ⟨_,_,_,title,pre⟩
-  have parts : (x = schema ∧ Schema (content lines pos n) schema rest) ∨
-      x ∈ entries.toList ∨ (n < lines.size ∧ x = endRow n) := by
+  have parts : x = schema ∨ x ∈ entries.toList := by
     unfold dataRows at data
     by_cases layout : (layoutAt lines pos).isSome
     · rw [if_pos layout] at data
-      exact .inr (.inl data)
-    · rw [if_neg layout] at data
-      simp only [Array.push_toList,Array.toList_append,List.mem_append,List.mem_singleton] at data
-      rcases data with (hd|entry)|end_
-      · have eq : x = schema := by
-          unfold headerRows at hd
-          split at hd <;> simpa using hd
-        exact .inl ⟨eq,slice⟩
-      · exact .inr (.inl entry)
-      · exact .inr (.inr ⟨by simpa [resume,layout] using live,end_⟩)
-  rcases parts with ⟨eq,_⟩ | entry | ⟨bound,end_⟩
-  · exact .inr (.inr (.inl ⟨n,rest,eq.symm ▸ slice⟩))
+      exact .inr data
+    · rw [if_neg layout,Array.toList_append,List.mem_append] at data
+      rcases data with hd|entry
+      · left
+        unfold headerRows at hd
+        split at hd <;> simpa using hd
+      · exact .inr entry
+  rcases parts with eq | entry
+  · exact .inr (.inl ⟨n,rest,eq.symm ▸ slice⟩)
   · have here : x ∈ expanded := by
       split at order
       · exact order.1.mem_iff.mp entry
@@ -115,8 +109,7 @@ theorem row_origin (plan : Expansion path lines pos previous fs books index stop
     obtain ⟨old,before,derived⟩ := materialized spliced here
     obtain ⟨r,found,env,margin,scope,_,eq⟩ := origin rows ok valid before
     obtain ⟨i,hi,rfl⟩ := member (slice.candidate found)
-    exact .inr (.inr (.inr ⟨i,hi,env,_,scope,old,eq,derived⟩))
-  · exact .inr (.inl ⟨n,bound,end_⟩)
+    exact .inr (.inr ⟨i,hi,env,_,scope,old,eq,derived⟩)
 
 theorem intro_site (h : intro path lines pos row) : row.origin = {number:=pos+1} := by
   obtain ⟨types,data,rs,title,mem⟩ := h

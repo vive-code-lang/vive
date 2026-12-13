@@ -39,7 +39,6 @@ theorem parts_written (input : Written ws) :
     exact input
 
 def FormWritten : Vive.Source.Catalog → Prop
-  | .block => True
   | .row _ first rest => Written (first :: rest)
   | .layout _ schema => Written schema
 
@@ -47,13 +46,12 @@ theorem form_written (input : Written ws) : FormWritten (Vive.Source.catalog ws)
   have tail := (parts_written input).2
   unfold Vive.Source.catalog
   split
-  · simp [FormWritten,Written]
   · rename_i h
     rw [h] at tail
     exact (List.forall_mem_cons.mp tail).2
   · rename_i h
     rw [h] at tail
     exact tail
-  · trivial
+  · simp [FormWritten,Written]
 
 end ViveProofs.Parser.Family.Lines

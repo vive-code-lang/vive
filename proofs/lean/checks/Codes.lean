@@ -15,7 +15,7 @@ fn keep(x:word) -> y:word
 namespace phantom
   */
   y = x
-pub codes\tKind c VIVE_CODES_KIND lookup decode =
+pub codes\tKind c VIVE_CODES_KIND lookup decode
   columns end
   ITEM Ready=32 Prepared
   MultiwordState00A0 MultiwordState00B0=0xffffffffffffffff

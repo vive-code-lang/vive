@@ -22,6 +22,7 @@ OUTCOMES = {
     "checked_slots": 3,
     "captures": 1561,
     "workers": 63202,
+    "code_blocks": 16,
     "collections": 65,
     "columns": 2644,
     "conditions": 30,

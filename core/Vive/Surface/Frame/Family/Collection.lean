@@ -130,11 +130,11 @@ def misplaced (line : String) :=
   let row := line.toSubstring
   FamilyDirective.starts row "import" || FamilyDirective.defines row || FamilyDirective.applies row
 
-def misplacedAt? (body : FamilyBody) (j := 0) (codes := false) : Option Nat :=
+def misplacedAt? (body : FamilyBody) (j := 0) : Option Nat :=
   if h : j < body.rows.size then
     let row := body.rows[j].drop body.indent
-    if misplaced row || (!codes && Source.fileGroupDirective row.toSubstring) then some j
-    else misplacedAt? body (j+1) (Source.codeRegion codes row.toSubstring)
+    if misplaced row || Source.fileGroupDirective row.toSubstring then some j
+    else misplacedAt? body (j+1)
   else none
 termination_by body.rows.size - j
 

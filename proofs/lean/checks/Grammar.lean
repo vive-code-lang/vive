@@ -157,7 +157,7 @@ run_cmd
                  "static for i in Span::First..Span::Last.limit", "static for i in (skip + 1)..Color.len",
                  "static for i in ..(if n then n - 1 else 0)"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "static-header" "row selectors" header .mixed)
-  let family := "codes Palette =
+  let family := "codes Palette
   Dark=7
 fragment Write_dark(value)
   out = value
@@ -217,7 +217,7 @@ static table Labels =
   expand Items
     left 3
     right 5
-static codes Item =
+static codes Item
   static for stem _ in Labels
     expand Items
       {stem}_small

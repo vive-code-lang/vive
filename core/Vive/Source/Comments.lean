@@ -113,10 +113,9 @@ namespace Rows
 
 inductive Section where
   | declarations
-  | catalog (layout literal : Bool)
+  | catalog (literal : Bool)
   | procedure
   | continued (depth : Nat) (header : List String)
-  deriving BEq
 
 /-- Retain a continued function header until its final row selects the
     body reader. Other operands need only their parenthesis depth. -/
@@ -132,19 +131,16 @@ private def Section.group (row : Substring) (depth : Nat) (header : List String 
 private def Section.start (row : Substring) : Section × Bool :=
   if !topLevel row then (Section.group row 0,false)
   else if procedureRow false row then (.procedure,true)
-  else if Headers.numericTableHead row then (.catalog true false,true)
-  else if let some c := catalogAt? row then
-    let next := if c.isInline then .declarations else .catalog c.schema?.isSome (!staticCodes row)
-    (next,true)
+  else if Headers.numericTableHead row || staticCodes row then (.catalog false,true)
+  else if codesHead row then
+    (if (Source.catalog (catalogWords row)).isInline then .declarations else .catalog true,true)
   else (Section.group row 0,true)
 
 /-- Classify one visible row and advance to the section containing the next.
     Code names, instruction labels and grouped operands can spell directives. -/
 @[inline] def Section.advance (s : Section) (row : Substring) : Section × Bool :=
   match s with
-  | .catalog layout _ =>
-    if !codeBoundary layout row then (s,false)
-    else if layout then Section.start row else (.declarations,false)
+  | .catalog _ => if topLevel row then Section.start row else (s,false)
   | .procedure => (if procedureRow true row then s else .declarations,false)
   | .continued depth header => (Section.group row depth header,false)
   | .declarations => Section.start row
@@ -165,7 +161,7 @@ private def Section.start (row : Substring) : Section × Bool :=
     let (next,visible) := section_.advance row
     if (section_ matches .continued ..) ||
         ((section_ matches .procedure) && (Bodies.isPlaceDeclaration row || Bodies.isSignatureDeclaration row)) ||
-        ((section_ matches .catalog _ true) && !visible && next == section_) then
+        ((section_ matches .catalog true) && !visible) then
       inside := (i+1) :: inside
     section_ := next
   return inside

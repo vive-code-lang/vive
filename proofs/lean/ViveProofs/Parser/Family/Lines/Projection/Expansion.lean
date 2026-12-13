@@ -148,9 +148,8 @@ theorem file (h : Parser.Family.Projection.Expansion path lines pos previous fs 
     exact advance input known ok
   refine ⟨?_,scope⟩
   intro x m
-  rcases row_origin h (binds scope) (by intro k v eq; simp at eq) m with hd|⟨_,_,rfl⟩|⟨_,_,s⟩|⟨j,hj,env,k,valid,old,entry,piece⟩
+  rcases row_origin h (binds scope) (by intro k v eq; simp at eq) m with hd|⟨_,_,s⟩|⟨j,hj,env,k,valid,old,entry,piece⟩
   · exact title rows hd
-  · exact (by decide : Single "end")
   · exact schema rows s
   · obtain ⟨_,frag,projected⟩ := piece
     apply rewritten scope projected
