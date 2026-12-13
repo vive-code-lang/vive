@@ -13,12 +13,9 @@ theorem parse_iff : CodeGroup.parseMember line token n = .ok (key,value) ↔ Ass
     split
     · rename_i k l form
       cases read : integerConstant? l with
-      | error e => simp [form,read,Except.mapError, bind, Except.bind]
-      | ok v =>
-        cases v with
-        | none => simp [form,read,Except.mapError,bind,Except.bind,Vive.Source.Line.problem]
-        | some val =>
-          cases val <;> simp [form,read,Except.mapError,bind,Except.bind,Vive.Source.Line.problem,pure,Except.pure,and_assoc]; omega
+      | none => simp [form,read,Vive.Source.Line.problem]
+      | some val =>
+        cases val <;> simp [form,read,Vive.Source.Line.problem,pure,Except.pure,and_assoc]; omega
     · rename_i invalid
       simp only [Vive.Source.Line.problem]
       constructor

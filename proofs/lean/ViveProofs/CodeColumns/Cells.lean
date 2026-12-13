@@ -12,7 +12,7 @@ open Vive.Surface.Frame.CodeColumns
 open Vive.Core.Result (bind_ok)
 
 /-- A numeric attribute is a visible ordinal, a checked family bit or
-    empty mask, a word literal, or a nonnegative scalar member. -/
+    empty mask, a Surface integer, or a nonnegative scalar member. -/
 def Value (codes : Codes) (raw : String) (n : Nat) : Prop :=
   match CodeLabel.joined? raw with
   | some key =>
@@ -45,11 +45,8 @@ private theorem resolve_iff : resolveNumber codes raw = .ok n ↔ Value codes ra
     by_cases empty : raw.endsWith "::[]" = true
     · cases h : codes.group? (raw.dropRight 4) <;> simp [h,empty,bind,Except.bind,pure,Except.pure,eq_comm,throw]
     · cases read : integerConstant? raw with
-      | error err => simp [empty,read,bind,Except.bind,pure,Except.pure]
-      | ok value =>
-        cases value with
-        | none => simp [empty,read,bind,Except.bind,pure,Except.pure,throw]
-        | some val => cases val <;> simp [empty,read,bind,Except.bind,pure,Except.pure,throw]; omega
+      | none => simp [empty,read,throw]
+      | some val => cases val <;> simp [empty,read,bind,Except.bind,pure,Except.pure,throw]; omega
 
 theorem number_iff (codes : Codes) (site : Vive.Source.Line) (raw : String) (w : Vive.Core.IR.WordWidth) :
     cell codes site ⟨name,label,.unsigned w⟩ raw = .ok text ↔

@@ -2050,7 +2050,8 @@ For example, `static eol := 10 in b"\r\n"` binds `true`.
 
 ### Share column types across tables
 
-An explicit code can use a nonnegative built-in scalar member.
+Code assignments and unsigned columns take decimal, `0x` hexadecimal
+or `0b` binary integers, or a nonnegative built-in scalar member.
 For example, `codes Edge = Prefix=u8.max Next Last=word.max` assigns
 255, 256 and the largest unsigned word. A member assignment can have
 spaces around `=`, as in `Prefix = u8.max`.

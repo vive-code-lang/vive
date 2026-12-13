@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Grammar.IntegerBytes
+import ViveProofs.Text.Natural
 import ViveProofs.Grammar.Lexer.Ascii
 
 /-! S-LEX-001. An integer token is a nonempty sequence of ASCII digits,
@@ -91,3 +92,38 @@ theorem integer_iff (raw : String) : integer raw = true ↔ ∃ n, Integer raw n
   simp [integer, Option.isSome_iff_exists, Integer.value_iff]
 
 end ViveProofs.Grammar.Lexical
+
+namespace ViveProofs.Text
+open Grammar.Lexical (DigitAt Digits Integer)
+open Grammar.Lexer (Ascii)
+
+private theorem decimal_digits (h : Suffix raw i cs) (ne : cs ≠ []) (ds : ∀ c ∈ cs, Digit c) (acc : Nat) :
+    Digits raw none i acc (cs.foldl decimalStep acc) := by
+  induction cs generalizing i acc with
+  | nil => contradiction
+  | cons c cs ih =>
+    have dc := ds c (.head _)
+    change 48 ≤ c.toNat ∧ c.toNat ≤ 57 at dc
+    have small : Ascii c := by unfold Ascii; omega
+    have d : DigitAt raw none i (c.toNat - 48) := by
+      refine ⟨h.inside, ?_⟩
+      rw [h.getByte,small.lead]
+      simp [Grammar.Lexical.digitValue,small.value,dc]
+    have after := h.forward small
+    simp only [List.foldl_cons]
+    cases cs with
+    | nil => exact .last d after.empty
+    | cons x xs => exact .more d (ih after (by simp) (fun k member => ds k (.tail _ member)) _)
+
+/-- A plain decimal spelling denotes the same natural number in Surface. -/
+theorem Natural.integer (h : Natural raw n) : Integer raw n := by
+  have no (c : Char) (invalid : ¬ Digit c) : ¬raw.startsWith (String.mk ['0',c]) := by
+    intro yes
+    obtain ⟨tail,eq⟩ := (startsWith_iff ..).mp yes
+    exact invalid (h.digits c (by rw [eq]; simp))
+  have noX : ¬raw.startsWith "0x" := no 'x' (by unfold Digit; decide)
+  have noB : ¬raw.startsWith "0b" := no 'b' (by unfold Digit; decide)
+  rw [Integer,if_neg noX,if_neg noB,←h.value]
+  exact decimal_digits (Suffix.start raw) h.present h.digits 0
+
+end ViveProofs.Text

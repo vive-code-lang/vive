@@ -15,8 +15,8 @@ structure CodeGroup.Builder where
 def CodeGroup.parseMember (line : Source.Line) (token : String) (next : Nat) : Except String (String × Nat) := do
   unless token.contains '=' do return (token,next)
   let [member,raw] := token.splitOn "=" | line.problem s!"invalid code '{token}'"
-  let some (.ofNat n) ← (integerConstant? raw).mapError (line.location ++ ": " ++ ·)
-    | line.problem s!"expected a word value for '{member}'"
+  let some (.ofNat n) := integerConstant? raw
+    | line.problem s!"expected a nonnegative integer or scalar member for '{member}', got '{raw}'"
   return (member,n)
 
 def CodeGroup.Builder.add (family : String) (line : Source.Line) (b : Builder) (token : String) :

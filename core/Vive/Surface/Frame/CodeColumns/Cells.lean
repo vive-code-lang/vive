@@ -31,10 +31,10 @@ def resolveNumber (codes : Codes) (raw : String) : Except String Nat := do
     let family := raw.dropRight 4
     unless (codes.group? family).isSome do throw s!"unknown code family '{family}'"
     return 0
-  match ← integerConstant? raw with
+  match integerConstant? raw with
   | some (.ofNat n) => return n
   | some (.negSucc _) => throw s!"'{raw}' is negative in an unsigned column"
-  | none => throw "expected a code, word literal or integer-valued scalar member"
+  | none => throw s!"expected a code, integer literal or integer-valued scalar member, got '{raw}'"
 
 def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except String String := do
   let atRow := fun msg => site.location ++ ": column '" ++ col.field ++ "': " ++ msg

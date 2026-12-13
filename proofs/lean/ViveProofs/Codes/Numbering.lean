@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Codes
 import ViveProofs.Grammar.Identifier
+import ViveProofs.Grammar.Integer
 import Vive.Core.Result
 
 namespace ViveProofs.Codes
@@ -33,15 +34,13 @@ theorem integerMember_iff : integerMember? raw = some n ↔ ScalarValue raw n :=
 
 /-- A nonnegative declaration value can come from a literal or built-in member. -/
 def NaturalConstant (raw : String) (n : Nat) : Prop :=
-  (∃ w, Vive.Core.wordLiteral? (Vive.Surface.number.decimal raw) = .ok (some w) ∧ w.toNat = n) ∨
-  (Vive.Core.wordLiteral? (Vive.Surface.number.decimal raw) = .ok none ∧ ScalarValue raw (.ofNat n))
+  Grammar.Lexical.Integer raw n ∨
+  (¬∃ v, Grammar.Lexical.Integer raw v) ∧ ScalarValue raw (.ofNat n)
 
-theorem constant_iff : integerConstant? raw = .ok (some (.ofNat n)) ↔ NaturalConstant raw n := by
+theorem constant_iff : integerConstant? raw = some (.ofNat n) ↔ NaturalConstant raw n := by
   unfold integerConstant? NaturalConstant
-  rw [← integerMember_iff]
-  cases read : Vive.Core.wordLiteral? (Vive.Surface.number.decimal raw) with
-  | error err => simp [read,bind,Except.bind]
-  | ok value => cases value <;> simp [read,bind,Except.bind,pure,Except.pure]; omega
+  simp only [← Grammar.Lexical.Integer.value_iff, ← integerMember_iff]
+  cases read : Vive.Surface.number.value? raw <;> simp; omega
 
 /-- An explicit word overrides the counter, including when it moves backward.
     The following implicit member receives one greater than the assigned value. -/

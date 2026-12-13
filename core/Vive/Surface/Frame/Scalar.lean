@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.TypeConstructors
-import Vive.Core.WordLiteral
 import Vive.Core.TypeLayout
 import Vive.IEEE.Bits
 import Vive.Surface.Syntax.Scope
@@ -53,9 +52,8 @@ def integerMember? (raw : String) : Option Int := do
   return n
 
 /-- Read a literal or built-in property in a code or attribute declaration. -/
-def integerConstant? (raw : String) : Except String (Option Int) := do
-  if let some n ← Core.wordLiteral? (number.decimal raw) then return some (.ofNat n.toNat)
-  return integerMember? raw
+def integerConstant? (raw : String) : Option Int :=
+  (number.value? raw).map Int.ofNat <|> integerMember? raw
 
 /-- A type's bit counts are positive and at most one word wide.
     A value field with the same name is not a type query. -/
