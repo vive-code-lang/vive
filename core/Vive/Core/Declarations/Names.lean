@@ -71,17 +71,22 @@ private def Nominal.references (r : Nominal) :=
   typeReferences <| r.fields.map (·.ty) ++ r.alternatives.flatMap Prod.snd ++
     r.anchor.toList ++ r.anchorView?.toList ++ r.pairedRoots?.toList.flatMap (fun (a,b) => [a,b])
 
+/-- Follow checked alias bodies, signatures and accessible fields. -/
+def Interface.reachableTypes (i : Interface) (names : List String) (scope : TypeScope) :=
+  let aliases := names.filterMap fun key => (scope.alias? key).map Prod.snd
+  let edges := Std.HashMap.ofList (i.nominals.map fun n => (n.name, n.references))
+  Source.Reachable.visit edges {} (names ++ typeReferences aliases ++ i.procedures.flatMap Procedure.references)
+
 /-- Expose the selected declarations and the shapes needed to read their
     signatures. An unrelated sibling in the same file adds no new type. -/
-def Interface.nameTypes (i : Interface) (members : Source.FileExports) : Interface := Id.run do
+def Interface.nameTypes (i : Interface) (members : Source.FileExports) (scope : TypeScope) : Interface := Id.run do
   let protocols := members.protocols.fold (init := ({} : Source.Symbols)) fun out name methods =>
     methods.foldl (fun m label => m.insert (name ++ "_" ++ label) name) out
   if members.nominals.isEmpty && protocols.isEmpty && i.nominals.isEmpty && i.byteLayouts.isEmpty then return i
   let labels := members.nominals.labels
   let names := Source.preferredNames members.nominals
   let ty := typeName (fun key => names.getD key key)
-  let edges := Std.HashMap.ofList (i.nominals.map fun n => (n.name, n.references))
-  let seen := Source.Reachable.visit edges {} (names.keys ++ i.procedures.flatMap Procedure.references)
+  let seen := i.reachableTypes names.keys scope
   let expose := fun key => if seen.contains key then
     match labels key with | [] => [key] | ns => ns
     else []

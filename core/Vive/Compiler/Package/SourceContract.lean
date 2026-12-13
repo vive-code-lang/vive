@@ -4,6 +4,7 @@ import Vive.Compiler.Package.Promises
 import Vive.Compiler.Package.Slices
 import Vive.Core.Declarations.Checked
 import Vive.Core.Declarations.Json
+import Vive.Core.Declarations.Names
 import Vive.Surface.Driver.FrameSignature
 
 /-! Caller-visible facts for reviewing an entire standard module, including
@@ -111,7 +112,7 @@ private def cells (m : Member) : Option WordTable := do
   let .step (.lookup _ table) .. ← (← m.body).code[0]? | none
   return table
 
-def describe (a : Admitted) : Json := Id.run do
+def describe (a : Admitted) (scope : TypeScope) : Json := Id.run do
   let u := a.product.image
   let visible := exports a.sources.scope
   let mut frames : Std.HashMap String Source.Declaration := {}
@@ -141,7 +142,21 @@ def describe (a : Admitted) : Json := Id.run do
   let types := rows visible.nominals fun symbol =>
     match records[symbol]? with
     | some r => some (view.nominal r declarations[symbol]?)
-    | none => declaration symbol
+    | none => (declaration symbol).map fun schema =>
+      (scope.alias? symbol).elim schema fun (_,ty) =>
+        schema.setObjVal! "resolved" (toJson (Declarations.typeJson ty))
+  let ids := visible.procedures.values ++ visible.inherent.values.flatMap (·.values)
+  let procedures := ids.filterMap fun key => do
+    let d ← (workers[key]?.map (·.source)) <|> procs[key]?
+    guard (!d.isPrivate)
+    return Declarations.procedure key d view.declarations false
+  let shapes := u.records.map (Declarations.nominal u.records none)
+  let api : Declarations.Interface := ⟨procedures,shapes,[]⟩
+  let published := Std.HashSet.ofList visible.nominals.values
+  let reachable := api.reachableTypes published.toList scope
+  let referenced := u.records.filterMap fun r => do
+    guard (reachable.contains r.name && !published.contains r.name)
+    return (r.name,view.nominal r declarations[r.name]?)
   let tables := rows visible.tables fun symbol =>
     let schema := declaration symbol
     match view.members[symbol]?.bind cells with
@@ -155,7 +170,7 @@ def describe (a : Admitted) : Json := Id.run do
       ("name",toJson symbol),("arithmetic",toJson f.arithmetic),("assembly",toJson f.assembly)]
   return Json.mkObj [
     ("procedures",rows visible.procedures member),("slices",rows visible.procedures slice),
-    ("types",types),("methods",methods),("templates",templates),
+    ("types",types),("referencedTypes",Json.mkObj referenced),("methods",methods),("templates",templates),
     ("codes",rows visible.codes declaration),("tables",tables),
     ("protocols",Json.mkObj (visible.protocols.toList.map fun (n,siblings) => (n,toJson siblings)))]
 

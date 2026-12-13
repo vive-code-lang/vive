@@ -86,6 +86,8 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp).resolve()
         dep = directory / "library.vive"
+        dep.write_text("record Leaf n:word\nrecord Branch child:Leaf\npub type Tree = Branch\nrecord Scratch x:word\n")
+        assert set(by_name(query(dep)["nominals"])) == {"Branch", "Leaf"}
         dep.write_text("""pub opaque record Outer<T> secret:T read id:word
 pub opaque record Position<T> anchored Outer<T> index:word
 pub record First later:Later

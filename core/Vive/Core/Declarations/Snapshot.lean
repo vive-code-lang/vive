@@ -30,7 +30,7 @@ def ofFiles (input : Vive.Source.Files) (callerOrigin : Option String := none)
   let labels := if input.frameImports.isEmpty then none else some (input.callableLabels members)
   let interface ← ofProgram parsed.program callerOrigin labels
   let interface := {interface with byteLayouts := parsed.byteLayouts}
-  return if input.names.isEmpty then interface else interface.nameTypes members
+  return if input.names.isEmpty then interface else interface.nameTypes members input.publicCalls.typeScope
 
 /-- Project supplied module texts without reading the filesystem. -/
 def ofSource (sources : Vive.Source.Texts) (callerOrigin : Option String := none) : Result Interface :=

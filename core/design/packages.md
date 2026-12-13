@@ -4037,13 +4037,17 @@ The [release query](../../scripts/std_contract.py) admits each standard
 module as the sole selection in `std.modules`. It records the public
 declarations available through that selection, including defaults, ordered
 fields and exits, loan origins, generic requirements, method bindings,
-effects, provider trust, static rows and template parameters. Each line
-identifies a selector, a declaration kind and its public name. A `module`
-line records the selector even when it exports no declarations.
+effects, provider trust, static rows and template parameters. A `module`
+line records each selector. Public declarations have a kind and a name.
 
 A re-export appears under the name callers import. Type and template
 facts retain their checked identities. Redirecting an alias to a different
-domain is visible even when its range stays the same. Procedure facts include
+domain is visible even when its range stays the same. An alias reports its
+checked target in `resolved`. If a signature, alias or visible field reaches
+a record or variant with no exported spelling, `referencedTypes` reports
+its accessible shape under the checked identity. For example, a caller can
+read `row.child.n` through `pub type Row = Branch` even if the library
+keeps the names of both records private. Procedure facts include
 the defining owner and name in `definition`. References in
 requirements and public binding targets use `owner::name`, so two
 files declaring the same method keep distinct obligations. A `methods` entry

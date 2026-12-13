@@ -51,8 +51,8 @@ slices, `ssa` and `coverage` select the bounded worker behind the declaration.
 
 Declarations use the selected names throughout the procedure, method and
 requirement rows. If several names denote the same type, references use the
-shortest one, breaking ties alphabetically. A type reached only through a
-signature or a visible field keeps its defining identity. Its shape appears
+shortest one, breaking ties alphabetically. A type reached only through an
+alias, a signature or a visible field keeps its defining identity. Its shape appears
 in `nominals` so a reader can follow the reference.
 
 For example, `lake -q exe declarations --snapshot std/utf8.vive std/byte_order.vive`

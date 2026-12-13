@@ -434,6 +434,14 @@ pub fragment Copy(v, place dest)
     assert old["types"]["Schema"]["fieldDefaults"] != changed["types"]["Schema"]["fieldDefaults"]
     assert not old["templates"]["Copy"]["requires_body"] and changed["templates"]["Copy"]["requires_body"]
 
+    # Callers can project both fields without importing the two record names.
+    tree = "record Leaf n:word\nrecord Branch child:Leaf\npub type Tree = Branch\n"
+    old = capture(tree)
+    assert capture(tree + "record Scratch x:word\n") == old
+    branch = old["types"]["Tree"]["resolved"]["name"]
+    leaf = old["referencedTypes"][branch]["fields"][0]["ty"]["name"]
+    assert capture(tree.replace("n:word", "size:word"))["referencedTypes"][leaf]["fields"][0]["name"] == "size"
+
     (work / "impl.vive").write_text(source)
     forwarded = capture('pub import "impl.vive" (choose as pick, Schema as Box)\n')
     assert list(forwarded["procedures"]) == ["pick"] and list(forwarded["types"]) == ["Box"]
