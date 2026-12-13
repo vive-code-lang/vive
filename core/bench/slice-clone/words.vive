@@ -1,6 +1,5 @@
-import std.owned_vector (Vector)
+import std.owned_vector (Vector, vector_from_slice)
 import std.slice (vector_slice)
-import std.slice_clone as s
 
 pub proc words in n:word first:word stop:word copies:word one:word result?:word ok = result err =
   locals src:Vector<word> dest:Vector<word> root:ref<Vector<word>> view:slice<word> i:word value:word h:word
@@ -17,10 +16,10 @@ open:
   call vector_slice<word> root first stop view else invalid
   eq one 0 -> repeat single
 repeat:
-  call s.slice_repeat_word view copies dest else no_dest
+  call vector_from_slice<word> view copies dest else no_dest
   jump release
 single:
-  call s.slice_to_vec_word view dest else no_dest
+  call vector_from_slice<word> view 1 dest else no_dest
 release:
   drop view
   drop root

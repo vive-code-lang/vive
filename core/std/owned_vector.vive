@@ -204,11 +204,24 @@ namespace vector
   pub fn clear<T>(vec)
     truncate(edit vec, 0)?
 
-  pub fn from_slice<T>(src:T[]) -> vec
-    n := src.len
-    buffer.init vec n ?
+  # Copy one row, then double the initialized prefix. A short final
+  # copy ends at a row boundary. Appending a singleton leaves no spare seed.
+  pub fn from_slice<T>(src:T[], copies:word=1) -> vec
+    width := src.len
+    total := width * copies
+    buffer.init vec total ?
     using on fail vec
-    buffer.extend_from_slice vec src ?
+    if total == 0 return
+    if width == 1
+      while vec.len < total
+        buffer.extend_from_slice vec src ?
+    else
+      buffer.extend_from_slice vec src ?
+      used := width
+      while used < total
+        extra := min(total -% used, used)
+        buffer.extend_within vec 0 extra ?
+        used = vec.len
 
   # Retain a borrowed row beyond the source's lifetime. A failed push
   # returns the fresh row for cleanup and leaves earlier rows intact.

@@ -3,8 +3,14 @@ import std.vector as vec
 import std.binary_heap (heap_init, heap_push, heap_peek, heap_iter, heap_iter_next_back, heap_iter_len, heap_iter_clone)
 
 record Score rank:word derive copy forget
+record Row tag:u8 derive copy
 
 pub fn main()
+  using rows := [Row(3), Row(11)]
+  using tiled := vec.from_slice(rows[..], 3)?
+  using one := vec.from_slice(rows[1,1], 5)?
+  guard tiled.len == 6, tiled[4].tag == 3, tiled[5].tag == 11, one[4].tag == 11
+
   using xs := vec.init<Score>(2)?
   vec.push(edit xs, Score(3))?
   vec.push(edit xs, Score(11))?

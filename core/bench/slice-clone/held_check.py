@@ -66,8 +66,8 @@ bad={
 refused:
   fault
 end"""),
-    "repeat-owner":("expected slice<word>, found slice<owner>","""proc bad in view:slice<owner> count:word result?:Vector<word> ok = result err =
-  call slice_repeat_word view count result ?
+    "repeat-owner":("does not permit copying","""proc bad in view:slice<owner> count:word result?:Vector<owner> ok = result err =
+  call vector_from_slice<owner> view count result ?
   return ok
 end"""),
     "abandon-clones":("disposer","""proc bad in view:slice<Duty> scan:SliceClone<Duty>@view ok view err view
@@ -82,8 +82,8 @@ end"""),
 diagnostics=[]
 for label,(expected,source) in bad.items():
     path=out/(label+".vive")
-    path.write_text('import std.owned_vector (Vector)\n'
-                    'import std.slice_clone (SliceClone, SliceCloneSlot, slice_clone_next, slice_clone_put, slice_repeat_word)\n'
+    path.write_text('import std.owned_vector (Vector, vector_from_slice)\n'
+                    'import std.slice_clone (SliceClone, SliceCloneSlot, slice_clone_next, slice_clone_put)\n'
                     f'import "{duty}" (Duty)\n' + source + "\n")
     p=sp.run([bins/"vive","check",path],text=True,capture_output=True);(out/(label+".stderr")).write_text(p.stderr)
     diagnostics.append((label,p.returncode,expected,p.stderr))

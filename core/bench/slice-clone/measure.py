@@ -11,7 +11,7 @@ issuer,out=map(Path,sys.argv[1:]);out.mkdir()
 here=Path(__file__).resolve().parent
 core=here.parents[1]
 sys.path.insert(0,str(core.parent))
-from core.bench.host_oracle import outline_worker, worker_symbol
+from core.bench.host_oracle import export_workers, outline_worker
 from core.tests.integration.reference_cases import Call, check_calls
 sys.path.insert(0,str(core/'bench/owned-vector'))
 from scoped_ir import read
@@ -46,7 +46,7 @@ def gold(kind,args):
     return h
 
 checks=[];refs=[];profiles=[];rows=[]
-for kind,operation,region in [('words','slice_repeat_word','vive_repeat_region'),('owners','collect','vive_clone_region')]:
+for kind,operation,region in [('words','vector_from_slice','vive_repeat_region'),('owners','collect','vive_clone_region')]:
     d=out/kind;d.mkdir()
     nargs=5 if kind=='words' else 8
     decl=','.join(['uint64_t']*nargs+['uint64_t*'])
@@ -67,9 +67,9 @@ int main(int argc,char**argv) {{
     run([cc,*flags,'-std=c11','-c',driver,'-o',d/'driver.o'])
     src=here/(kind+'.vive')
     (d/'check.stdout').write_text(run([bins/'vive','check',src]))
-    unit=run([bins/'nativeC','export',src,kind,'vive_clone_cost'])
+    unit,workers=export_workers(issuer,src,kind,'vive_clone_cost',[operation])
     (d/'pristine.c').write_text(unit)
-    orig=worker_symbol(issuer,src,kind,operation)
+    orig=workers[operation]
     outlined=outline_worker(unit,orig,region)
     (d/'outlined.c').write_text(outlined)
     for role,source in [('pristine',d/'pristine.c'),('vive',d/'outlined.c'),('clang',here/'cost.cpp')]:

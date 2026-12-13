@@ -3,12 +3,17 @@ import std/slice_clone_by.vive
 
 fn main():word
   using rows := vector_filled(3, word(7))?
-  using src := rows[..]
-  cursor := slice_to_vec(edit src)?
-  using partial := slice_clone_into_partial(src, move cursor)?
+  using data := rows[..]
+  cursor := slice_to_vec(edit data)?
+  using partial := slice_clone_into_partial(data, move cursor)?
+  let saved:Vector<word>
+  vector_from_slice(data, saved)?
+  n := saved.len
+  drop(saved)
+  guard n == 3
   copies := word(5)
-  using many := slice_repeat_word(data: edit src, copies: copies)?
-  using one := slice_to_vec_word(edit src)?
+  using many := slice_repeat_word(data: edit data, copies: copies)?
+  using one := slice_to_vec_word(..)?
   policy := word(0)
   value := word(1)
   using seed := &one[2]

@@ -140,8 +140,18 @@ copying. These operations infer the element type from the source.
 | What you need | Call |
 |---|---|
 | A fresh buffer with exactly enough room | `saved := vector_from_slice(rows[first,count])?` |
+| Several copies in one fresh buffer | `tiled := vector_from_slice(src, copies)?` |
 | A longer vector with the old prefix intact | `vector_extend(edit data, more)?` |
 | Replace the live contents, reusing existing capacity | `vector_assign(edit data, saved[0,saved.len])?` |
+
+The copy count defaults to one. If the length times the count exceeds
+$2^{64}-1$, `vector_from_slice` refuses before allocation. A zero count or an empty source
+requests zero capacity. The [Reference contract](../Vive/Core/Reference/Library/Collection/Cloning/Repeat/Reader.lean)
+checks the selected worker against the ordered concatenation of whole
+copies. The worker appends one-element slices directly. For wider slices
+it copies the source once, then doubles the initialized prefix in
+[at most 64 rounds](../Vive/Core/Reference/Library/Collection/Cloning/Repeat/Model.lean).
+The final round copies just enough to reach the requested length.
 
 To collect rows of different lengths in a `Vector<Vector<T>>`, use
 `vector_push_slice(edit rows, src)?`. It appends an owned copy of

@@ -6,7 +6,7 @@ import Vive.Compiler.Correspondence.Equality
 
 /-! Typed contracts for constructing a vector from borrowed
     originals, lending a succession of source and destination
-    pairs, and copying a word slice one or more times. -/
+    pairs, and repeating a slice of copyable elements. -/
 namespace ViveProofs.Libraries.Authored
 open Vive.Core
 
@@ -38,12 +38,11 @@ def replace := own "Transfer.Slot.put" pair "moves the supplied resident into th
   "a missing vacancy retains the slot and replacement" pure_ Transfer.Slot.put Transfer.put?
 def close_ := own "Transfer.Slot.close" pair "returns the destination with its kept prefix, unread originals and suffix"
   no pure_ Transfer.Slot.close Transfer.close? "unread destination count"
-private def input := "a representable slice of word residents"
-def repeat_ := own "Repeat.Request.spec" (input++" and copy count") "returns the concatenation of the requested copies"
+def repeat_ := own "Repeat.Request.spec" "a representable slice of copyable residents and a copy count"
+  "returns the ordered concatenation of the requested copies with exact capacity"
   "a product exceeding 64 bits refuses before allocation. Denial leaves the destination vacant"
-  alloc Repeat.Request.spec Repeat.read? "source length times copy count"
-def once := own "Repeat.Once.spec" input "copies the source into a new vector of exactly its length"
-  "allocation denial leaves the destination vacant" alloc Repeat.Once.spec Repeat.Once.read? "source length"
+  alloc Repeat.Request.spec Repeat.read?
+  "singleton copies or prefix doubling rounds"
 def registry : Registry
   | "slice_to_vec",[_] => some (create false)
   | "vector_extend_from_slice",[_] => some (create true)
@@ -56,8 +55,7 @@ def registry : Registry
   | "slice_clone_from_next",[_] => some visit
   | "slice_clone_from_put",[_] => some replace
   | "slice_clone_from_finish",[_] => some close_
-  | "slice_repeat_word",[] => some repeat_
-  | "slice_to_vec_word",[] => some once
+  | "vector_from_slice",[_] => some repeat_
   | _,_ => none
 end Catalog.Cloning
 

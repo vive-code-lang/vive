@@ -6,6 +6,7 @@ from .calls import after_type_args
 
 
 _NAMES = {
+    "slice_clone.vive": {"slice_repeat_word": "vector_from_slice", "slice_to_vec_word": "vector_from_slice"},
     "owned_vector.vive": {"vector_order_at": "vector_compare_at"},
     "linked_list.vive": {"list_len_ref": "list_len"},
     **dict.fromkeys(("deque_storage.vive", "owned_deque.vive"), {
@@ -157,6 +158,30 @@ def _init(src, t, args):
         src.review(t.start, "put the vacant map before the reserve in the explicit init frame")
 
 
+def _slice_copy(src, name, args, physical, sep):
+    one = name != "slice_repeat_word"
+    named = any(len(a) > 1 and a[1].text == ":" for a in args)
+    for pos, arg in enumerate(args):
+        if not arg or arg[0].text != "..":
+            continue
+        if named or len(arg) != 1:
+            src.review(arg[0].start, "pass the slice and copy count explicitly")
+            args[pos] = []
+            return
+        # Expand the original roles before adding a count to the frame.
+        roles = ["src" if name == "vector_from_slice" else "data"]
+        if not one:
+            roles.append("copies")
+        if physical:
+            roles.append("1" + sep + "vec" if one else "vec")
+        count = len(roles) + 1 - len(args)
+        src.replace(arg[0].start, arg[0].end, sep.join(roles[pos:pos + count]))
+        args[pos] = []
+    if one and physical and len(args) == 2 and args[1]:
+        dest = args[1][0].start
+        src.replace(dest, dest, ("copies:1" if named else "1") + sep)
+
+
 def _replace_set(src, name, t, i):
     if name == "btree_set_replace":
         row = []
@@ -198,8 +223,9 @@ def _call(src, i, name, module, qualified, physical, inputs):
         i = after_type_args(ts, i)
     if not physical and (i == len(ts) or ts[i].text != "("):
         return False
-    if qualified and (new := _NAMES.get(module, {}).get(name)):
-        src.replace(t.start, t.end, new)
+    selected = _NAMES.get(module, {}).get(name, name)
+    if qualified and name != selected:
+        src.replace(t.start, t.end, selected)
     if generic and name == "btree_get_word":
         close = ts[i - 1].end - 1
         src.replace(close, close, ",word")
@@ -208,12 +234,16 @@ def _call(src, i, name, module, qualified, physical, inputs):
     labels = _LABELS.get(name, {}) if module == "map.vive" else {}
     if name in ("map_contains", "map_remove", "map_take_entry"):
         labels = {"key": "query", "out": "value"}
+    if selected == "vector_from_slice" and name != selected:
+        labels = {"data": "src"}
     length = physical and name in ("list_len_ref", "deque_len_ref")
     if length:
         labels = {"len": "count" if name == "list_len_ref" else "size"}
     if inputs or labels or module == "map.vive" and name == "init":
         positions = {p["name"]: i for i, p in enumerate(inputs)}
         args = list(_arguments(ts, i, src.separators))
+        if selected == "vector_from_slice":
+            _slice_copy(src, name, args, physical, ", " if ts[i].text == "(" else " ")
         if name == "vector_order_at":
             if (not physical and len(args) == 4 and args[-1][-1].text.isidentifier()
                     and [p.text for p in args[-1][:-1]] in (["edit"], ["order", ":", "edit"])):
@@ -343,7 +373,8 @@ def rewrite(src, bindings):
             new = names.get(name)
             if new is None:
                 continue
-            same = new not in names and origins.get(new) == origins[name] and len(plain.get(new, ())) == counts[new]
+            provider = "owned_vector.vive" if new == "vector_from_slice" else origins[name]
+            same = new not in names and origins.get(new) == provider and len(plain.get(new, ())) == counts[new]
             if len(sites) == counts[name] and (new not in counts or same):
                 src.collection_locals[name] = new
                 for t in sites:

@@ -63,14 +63,7 @@ def overhead := r.extra*r.gap.toNat
 def total := r.overhead+weight r.src.entries
 def high := IR.Bin.mulHi.eval r.extra.toUInt64 r.gap
 theorem fits : r.extra<2^64 := Nat.lt_of_le_of_lt (Nat.sub_le _ _) r.src.small
-theorem high_zero : (r.high==0)=decide (r.overhead<2^64) := by
-  have lt : r.overhead<2^64*2^64 := Nat.mul_lt_mul_of_lt_of_lt r.fits r.gap.toNat_lt
-  have n : r.high.toNat=r.overhead/2^64 := by
-    unfold high; rw [IR.Bin.eval,UInt64.toNat_ofNat_of_lt' r.fits]
-    exact UInt64.toNat_ofNat_of_lt' ((Nat.div_lt_iff_lt_mul (by decide)).mpr lt)
-  apply Bool.eq_iff_iff.mpr
-  simp only [beq_iff_eq,decide_eq_true_eq,←UInt64.toNat_inj,UInt64.toNat_zero,n]
-  omega
+theorem high_zero : (r.high == 0) = decide (r.overhead < 2^64) := productFits r.extra r.gap r.fits
 theorem mult : IR.Bin.mul.eval r.extra.toUInt64 r.gap=r.overhead.toUInt64 := by simp [IR.Bin.eval,overhead]
 def okay := decide (r.total<2^64)
 def args (v : Option Value) := #[some r.src.value,word r.gap,v]

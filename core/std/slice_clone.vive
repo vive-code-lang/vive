@@ -1,6 +1,7 @@
 import std.slice
 import std.slice_fill (SliceFill, SliceFillVisit, slice_fill, slice_fill_finish, slice_fill_put, slice_fill_visit, slice_fill_with)
 import std.owned_vector (Vector, vector_reserve)
+pub import std.owned_vector (vector_from_slice)
 
 # The caller supplies one independent clone for each borrowed original.
 # A slot holds the partial destination until that clone is put or cancelled.
@@ -91,34 +92,3 @@ namespace slice
   pub fn clone_from_finish<T> source take scan:CloneFrom<T>@source -> dest:Vector<T> ! dest
     unpack scan ..
     invoke fill_finish fill dest?
-
-  # Words are directly copyable. Check the complete product before allocating
-  # or reading the source, including when either extent is zero.
-  pub fn repeat_word data:word[], copies -> vec:Vector<word>
-    let item:&word, value
-    width := data.len
-    mulhi high width copies
-    guard high == 0 else refused
-    total := width * copies
-    buffer.init vec total else refused
-    if total != 0
-      round := 0
-      repeat
-        at := 0
-        repeat
-          slice.get item data at else discard
-          ref.word value item
-          drop(item)
-          buffer.put vec value else discard
-          at++
-        until at >= width
-        round++
-      until round >= copies
-    return
-    discard:
-    drop(vec)
-    refused:
-    fail
-
-  pub fn to_vec_word data:word[] -> vec:Vector<word>
-    invoke repeat_word data 1 vec?

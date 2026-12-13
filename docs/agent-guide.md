@@ -946,7 +946,7 @@ The set consumes duplicates. Popping yields 4. Empty pop refuses. `set_try_inser
 | Generic vector operation | Contract |
 | --- | --- |
 | `xs:Vector<T> := vector_init(cap)?` | Empty live prefix with requested capacity. Supply a concrete T or a typed destination. |
-| `vector_filled(n, x)?`, `vector_from_slice(src[..])?` | New owner containing copies. |
+| `vector_filled(n, x)?`, `vector_from_slice(src[..], n)?` | New owner. Slice copies default to one. |
 | `vector_reserve(edit xs, extra)?` | Room for **additional** items. May relocate storage. |
 | `vector_push(edit xs, move item)?` | Append, growing as needed. On refusal keep xs and item. |
 | `vector_push_reserved(edit xs, move item)?` | Append only within capacity. No growth. |

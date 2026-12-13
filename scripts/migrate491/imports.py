@@ -288,6 +288,8 @@ def rewrite(src):
             target = collections.renamed(src, path, name) + opening + args
             references.append((plan, role, target, path))
     for name in sorted(needed - published - bindings.keys()):
+        if src.collection_locals.get(name) in needed:
+            continue  # The selected worker already has its own import.
         if path := provider(name):
             selected[path].add(spelling(path, name, name))
 
