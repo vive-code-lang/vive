@@ -308,11 +308,8 @@ theorem Fit.inputs {c : Certificate p q pc} (h : Fit o a s) (safe : Frames.valid
   obtain ⟨fit,apart⟩ := h.valid safe allowed
   exact Inputs.ofCaller fit left.widths right.widths apart (h.captures left) (h.captures right)
 
-private def layout (p : Checked) : Ty → Option Data
-  | .named n params => do
-    let r ← p.records.find? (·.name == n)
-    return .product (← scalarFields? r params)
-  | t => (Scalar.ofType t).map .scalar
+private def layout (p : Checked) (t : Ty) : Option Data :=
+  (Scalar.ofType t).map .scalar <|> (scalarFields? p.records t).map .product
 
 def signature (p : Checked) (d : Proc) : Option Shapes := do
   let shapes ← d.args.zipIdx.mapM fun (slot,i) =>

@@ -1019,9 +1019,17 @@ Some queries establish stronger or more specific results.
   For example, [`joined_steps`](../std/tests/sync/results.vive) can refuse
   a checked addition before launch or inside a worker. A refused addition
   leaves its frame unchanged. In `paint_jobs` and `snapshot_point`, the
-  worker proof tracks the fields of a copyable scalar record through
-  copies, field reads and unpacking. Each owner or loan still has a
-  unique holder. In `snapshot_point`, `dispatchEntry` follows a copy
+  worker proof follows scalar records through moves, copies, field reads
+  and unpacking. In [`settle`](../std/tests/sync/closures.vive), a closure
+  consumes a mobile `Job` with one word field. The source checker enforces
+  its move-only use. Both closure exits carry only scalars. When a worker
+  transfers the payload into another resource, as in `outcomes`, the proof
+  follows the original value through unpacking and repacking. Each captured
+  storage owner or loan has a unique holder.
+  In [`joined_vector`](../bench/concurrency/joined-scalar-views/vector.vive),
+  the worker proof follows the word selected by a key comparison.
+  `dispatchEntry` does not cover that caller's initial allocation.
+  In `snapshot_point`, `dispatchEntry` follows a copy
   for the first worker and a helper that edits the original while
   preparing the second worker. In `split_heads`, it follows the checks
   on two word spans and the end of the first loan if the second fails.

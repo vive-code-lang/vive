@@ -381,14 +381,15 @@ pub fn enclosing() -> n !{spawn}
 
 def joined_workers():
     jobs = {row["procedure"]: row["proofs"] for row in query("coverage", "std/tests/sync/results.vive")["exports"]}
+    moved, = query("coverage", "std/tests/sync/closures.vive", "settle")["exports"]
+    jobs["settle"] = moved["proofs"]
     for name in ("outcomes", "sum_byte", "sum_point", "word_pair", "snapshot_point", "joined_steps", "split_heads",
-                 "split_marks", "distribute", "paint_jobs", "weighted_pair", "four_words", "two_terms"):
-        assert jobs[name]["workerSeparation"]["status"] == "proved", jobs[name]["workerSeparation"]
-        assert jobs[name]["typing"]["status"] == jobs[name]["selectedLink"]["status"] == "proved", jobs[name]
-        assert jobs[name]["referenceFrame"]["status"] == "proved", jobs[name]
-        assert jobs[name]["interleaving"]["status"] == "proved", jobs[name]
-        assert jobs[name]["dispatchEntry"]["status"] == "proved", jobs[name]
-        assert jobs[name]["scheduledReturn"]["status"] == "proved", jobs[name]
+                 "split_marks", "distribute", "paint_jobs", "weighted_pair", "four_words", "two_terms", "settle"):
+        for key in ("workerSeparation", "typing", "selectedLink", "referenceFrame", "interleaving", "dispatchEntry",
+                    "scheduledReturn"):
+            assert jobs[name][key]["status"] == "proved", (name, key, jobs[name][key])
+    vector, = query("coverage", "bench/concurrency/joined-scalar-views/vector.vive", "joined_vector")["exports"]
+    assert vector["proofs"]["interleaving"]["status"] == "proved", vector["proofs"]["interleaving"]
     with tempfile.TemporaryDirectory() as temp:
         source = Path(temp) / "windows.vive"
         source.write_text("""fn stamp(edit dst:mutbytes<u16be>)

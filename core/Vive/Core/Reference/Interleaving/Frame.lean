@@ -137,17 +137,17 @@ private def singleField (records : List Record) : Ty → Bool
     !r.isHostOwned && !r.isHostView && r.cases.isEmpty && (r.fields matches [_])
   | _ => false
 
-def scalarFields? (r : Record) (params : List Ty) : Option (List Scalar) := do
-  guard (r.cases.isEmpty && !r.isHostOwned && !r.isHostView)
-  (r.fieldsAt params).mapM (fun field => Scalar.ofType field.ty)
-
-private def copiedFields? (records : List Record) (ty : Ty) : Option (List Scalar) := do
+/-- A worker that can return a move-only record must preserve its exact
+    payload. If both exits carry only scalars, it can consume the record. -/
+@[inline] def scalarFields? (records : List Record) (ty : Ty) (worker? : Option Proc := none) : Option (List Scalar) := do
   let .named n params := ty | none
   let r ← records.find? (·.name == n)
-  guard (r.derives.contains .duplicate)
-  scalarFields? r params
+  guard (r.cases.isEmpty && !r.isHostOwned && !r.isHostView)
+  guard (worker?.all fun d => r.derives.contains .duplicate || d.args.all fun s =>
+    (Scalar.ofType s.ty).isSome || (!d.liveOnExit true s && !d.liveOnExit false s))
+  (r.fieldsAt params).mapM (fun field => Scalar.ofType field.ty)
 
-def kind (records : List Record) (paths : Thunk (List (List Nat))) (ty : Ty) (i : Nat) : Cell :=
+def kind (records : List Record) (worker : Proc) (paths : Thunk (List (List Nat))) (ty : Ty) (i : Nat) : Cell :=
   if let some t := Scalar.ofType ty then .scalar t else
   let fields t := paths.get.filterMap fun path => (fieldKind records t path.reverse).map (path,·)
   match ty with
@@ -159,7 +159,7 @@ def kind (records : List Record) (paths : Thunk (List (List Nat))) (ty : Ty) (i 
   | .owner => .words i .owner
   | .ref t => .reference i (fields t)
   | .slice t => .slice i (fields t)
-  | _ => if let some ks := copiedFields? records ty then .product ks
+  | _ => if let some ks := scalarFields? records ty (some worker) then .product ks
          else if singleField records ty then .boxed i else .owned i
 
 def inputs (p : Checked) (q : CheckedProc) : Row :=
@@ -167,12 +167,12 @@ def inputs (p : Checked) (q : CheckedProc) : Row :=
   let paths := Thunk.mk fun _ =>
     if q.code.any (· matches .step (.call ..) .. | .step .joinStart ..) then
       ((q :: p.procs).flatMap projected).eraseDups else projected q
-  q.decl.args.zipIdx.toArray.map fun (s,i) => if s.live then kind p.records paths s.ty i else .empty
+  q.decl.args.toArray.mapIdx fun i s => if s.live then kind p.records q.decl paths s.ty i else .empty
 
 theorem inputs_borrowed (i : Fin q.decl.args.length) (borrowed : q.decl.args[i].ty.isBorrowed = true) :
     (inputs p q)[i.val]! = .empty ∨ (inputs p q)[i.val]!.token = some i.val := by
   rw [getElem!_pos _ _ (by simp [inputs,i.isLt])]
-  simp only [inputs, Array.getElem_map, List.getElem_toArray, List.getElem_zipIdx, Nat.zero_add]
+  simp only [inputs,Array.getElem_mapIdx,List.getElem_toArray]
   split
   · right
     generalize q.decl.args[i].ty = ty at borrowed ⊢
@@ -192,11 +192,11 @@ theorem inputs_mutable {i : Nat} (grant : (inputs p q)[i]! = .bytes i true n) : 
     · rw [getElem!_neg (inputs p q) i h] at grant; contradiction
   have arg : i < q.decl.args.length := by simpa [inputs] using inside
   rw [getElem!_pos (inputs p q) i inside] at grant
-  simp only [inputs,Array.getElem_map,List.getElem_toArray,List.getElem_zipIdx,Nat.zero_add] at grant
+  simp only [inputs,Array.getElem_mapIdx,List.getElem_toArray] at grant
   rw [getElem!_pos q.decl.slots i (by simp [Proc.slots];omega)]
   simp only [Proc.slots,List.getElem_append_left arg]
   split at grant <;> try contradiction
-  have fromKind {paths : Thunk (List (List Nat))} {ty : Ty} (w : kind p.records paths ty i = .bytes i true n) :
+  have fromKind {paths : Thunk (List (List Nat))} {ty : Ty} (w : kind p.records q.decl paths ty i = .bytes i true n) :
       ty.isExclusiveView := by
     cases ty <;> simp [kind,Scalar.ofType] at w ⊢ <;> repeat' (first | contradiction | split at w)
     all_goals simp_all [Ty.isExclusiveView]
@@ -238,8 +238,8 @@ theorem Cell.occupation {cell : Cell} (h : cell.holds args v) : v.isSome = cell.
 abbrev Realizes (args : Slots) (row : Row) (s : Slots) :=
   SlotRelation (fun c v => Cell.holds args v c) row s
 
-private theorem kind_token (seen : (kind records paths ty i).holds args (some x))
-    (linear : ∀ t : Entry.Data, ¬t.accepts x) : (kind records paths ty i).token = some i := by
+private theorem kind_token (seen : (kind records worker paths ty i).holds args (some x))
+    (linear : ∀ t : Entry.Data, ¬t.accepts x) : (kind records worker paths ty i).token = some i := by
   unfold kind at seen ⊢
   split <;> rename_i found
   · rw [found] at seen
@@ -266,7 +266,7 @@ theorem Realizes.incoming (ready : Realizes args (inputs p q) args)
   rw [live,getElem!_pos (inputs p q) i valid] at cell
   rw [tokens_toList]
   refine List.mem_filterMap.mpr ⟨(inputs p q)[i],by simp,?_⟩
-  simp only [inputs, Array.getElem_map, List.getElem_toArray, List.getElem_zipIdx, Nat.zero_add] at cell ⊢
+  simp only [inputs,Array.getElem_mapIdx,List.getElem_toArray] at cell ⊢
   split at cell <;> rename_i occupied
   · rw [if_pos occupied]; exact kind_token cell linear
   · contradiction

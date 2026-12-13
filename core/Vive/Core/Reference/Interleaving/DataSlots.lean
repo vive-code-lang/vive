@@ -38,6 +38,8 @@ inductive Rule (a : Array α) : Op → Array α × Bool → Prop where
   | divmod (h : k.word a x ∧ k.word a y) :
       Rule a (.divmod q r x y) ((a.set! q (k.value (.scalar .word))).set! r (k.value (.scalar .word)),
         Operation.canTakeFailure (.divmod q r x y))
+  | select (h : k.word a x ∧ k.word a y ∧ k.word a left ∧ k.word a right) :
+      Rule a (.select f d x y left right) (a.set! d (k.value (.scalar .word)),false)
   | cmp (h : k.word a x ∧ k.word a y) : Rule a (.cmp f x y) (a,true)
   | scalar (h : Scalar.result? (fun i => k.scalar? a[i]!) f = some t) :
       Rule a (.scalar d f) (a.set! d (k.value (.scalar t)),ScalarInstr.canTakeFailure f)
@@ -56,6 +58,8 @@ def rule? (a : Array α) : (op : Op) → Option {e // k.Rule a op e}
   | .set _ x => if h : k.word a x then some ⟨_,.set h⟩ else none
   | .bin _ _ x y => if h : k.word a x ∧ k.word a y then some ⟨_,.bin h⟩ else none
   | .divmod _ _ x y => if h : k.word a x ∧ k.word a y then some ⟨_,.divmod h⟩ else none
+  | .select _ _ x y l r =>
+    if h : k.word a x ∧ k.word a y ∧ k.word a l ∧ k.word a r then some ⟨_,.select h⟩ else none
   | .cmp _ x y => if h : k.word a x ∧ k.word a y then some ⟨_,.cmp h⟩ else none
   | .scalar _ (.copy i) => if h : k.present a[i]! then some ⟨_,.copy h⟩ else none
   | .scalar _ f => match h : Scalar.result? (fun i => k.scalar? a[i]!) f with
@@ -126,6 +130,12 @@ theorem Rule.sound (step : k.Rule a op e) (m : k.Models rel) (h : SlotRelation r
       | reg _ => rfl
     · exact .inl ⟨_,by simp [runOp,hu,hv,zero,bind,Except.bind,pure,Except.pure] <;> rfl,
         (put q (u / v)).put r (m.write (d := .scalar .word) (x := .word (u % v)) True.intro)⟩
+  | @select x y l r f d args =>
+    obtain ⟨u,hu⟩ := nums.word args.1
+    obtain ⟨v,hv⟩ := nums.word args.2.1
+    have selected : k.word a (if f.eval u v then l else r) := by split <;> first | exact args.2.2.1 | exact args.2.2.2
+    obtain ⟨w,hw⟩ := nums.word selected
+    exact .inl ⟨_,by simp [runOp,hu,hv,hw,bind,Except.bind,pure,Except.pure] <;> rfl,put d w⟩
   | @cmp x y f args =>
     obtain ⟨u,hu⟩ := nums.word args.1
     obtain ⟨v,hv⟩ := nums.word args.2
