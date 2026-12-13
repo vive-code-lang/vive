@@ -274,7 +274,9 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
     let body ← m.body
     guard (ownsProcedure doc img body.decl)
     return {body.decl with sourceName := short body.decl.sourceName}
-  return idx.frames procs
+  let prefixes := (a.sources.direct[file]?).elim #[] fun source =>
+    headerNamespaces file source.headers source.expansion
+  return idx.frames procs prefixes
 
 def index? (project : Project) (doc : Document) : Option Index := Id.run do
   for spec in project.packages do
