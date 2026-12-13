@@ -105,14 +105,17 @@ private theorem actuals_window {op : Operation} {row : Actuals op}
   obtain ⟨⟨⟨args,w⟩,state⟩,origin,after_⟩ := Core.Result.bind_ok next
   obtain ⟨v,rfl⟩ := supplied_window source origin
   dsimp only at after_
-  generalize sig.map Surface.Frame.Callable.layout = layout at after_
-  rcases layout with _ | ⟨_, _ | slots⟩
-  · cases after_; exact ⟨v,rfl⟩
-  · cases after_; exact ⟨v,rfl⟩
-  · obtain ⟨_,_,last⟩ := Core.Result.bind_ok after_
-    obtain ⟨_,_,eq⟩ := Core.Result.bind_ok last
-    cases eq
-    exact ⟨v,rfl⟩
+  cases sig with
+  | none => cases after_; exact ⟨v,rfl⟩
+  | some f =>
+    dsimp only at after_
+    generalize f.layout.slots? = slots at after_
+    cases slots
+    case' some => obtain ⟨_,_,after_⟩ := Core.Result.bind_ok after_
+    all_goals
+      obtain ⟨_,_,eq⟩ := Core.Result.bind_ok after_
+      cases eq
+      exact ⟨v,rfl⟩
 
 private theorem invoke_window {op : Operation}
     (source : op.windows? = some terms)
