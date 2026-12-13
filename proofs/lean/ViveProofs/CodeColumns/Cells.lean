@@ -96,8 +96,8 @@ def escapeDigit (pair : String × Bool) (c : Char) :=
   ((if pair.2 then pair.1 ++ "\\x" else pair.1).push c,!pair.2)
 
 theorem token_fold (hex : String) :
-    byteToken hex = (hex.toList.foldl escapeDigit ("\"",true)).1.push '"' := by
-  change (hex.foldl escapeDigit ("\"",true)).1.push '"' = _
+    byteToken hex = (hex.toList.foldl escapeDigit ("b\"",true)).1.push '"' := by
+  change (hex.foldl escapeDigit ("b\"",true)).1.push '"' = _
   rw [String.foldl,(Text.Suffix.start hex).foldl (i:=0)]
 
 private theorem escaped_digits (data : List UInt8) (acc : String) :
@@ -117,9 +117,9 @@ private theorem escaped_digits (data : List UInt8) (acc : String) :
 theorem byte_token (data : List UInt8) :
     Vive.Core.ByteLiterals.decode (byteToken (Text.Hex.encode data)) = .ok data.toArray := by
   apply Grammar.ByteLiterals.decode_iff.mpr
-  refine ⟨_,?_,Text.Hex.literal_body data⟩
+  refine .binary ?_ (Text.Hex.literal_body data)
   rw [token_fold]
-  change (((data.flatMap Text.Hex.digits).foldl escapeDigit ("\"",true)).1.push '"').toList = _
+  change (((data.flatMap Text.Hex.digits).foldl escapeDigit ("b\"",true)).1.push '"').toList = _
   rw [escaped_digits]
   rfl
 

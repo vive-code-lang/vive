@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-imports std/owned_map_core std/btree
+imports std/owned_map_core std/btree std/owned_hash_set std/btree_set
 
 resource Ticket number:word
 
@@ -24,8 +24,29 @@ fn tickets()
 record Priority order rank:word serial:word derive copy forget
 record Amount n:word derive copy forget
 
+fn members()
+  using members := set_init<owner>(1)?
+  let key duplicate:owner
+  owner.from key 42 ?
+  if !try set_try_insert(edit members, move key)
+    drop key
+    fail
+  owner.from duplicate 42 ?
+  if try set_try_insert(edit members, move duplicate)
+    fail
+  using duplicate
+  guard duplicate[0] == 42, set_len(&members)? == 1
+
+  using queue := btree_set_init<Priority>(1)?
+  guard btree_set_insert_if_absent(edit queue, Priority(9, 1))? == 1
+  guard btree_set_insert_if_absent(edit queue, Priority(9, 2))? == 0
+  query := Priority(9, 3)
+  item := btree_set_get(&queue, &query)?
+  guard item.serial == 1
+
 fn main()
   tickets()?
+  members()?
   using tree := btree_init<Priority,Amount>(16)?
   for i in 0..14
     guard btree_insert_if_absent(edit tree, Priority(i, 1), Amount(i))? == 1

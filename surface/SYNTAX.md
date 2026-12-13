@@ -2420,6 +2420,8 @@ See the [signed samples and byte flags](../core/tests/integration/packages/recor
 Use `==` or `!=` on two byte ranges, including quoted byte literals.
 For example, `guard data[..4] == "RIFF"` checks a four-byte prefix.
 It refuses if the window is too short or any byte differs.
+Use `"\u{ff}"` for the Unicode scalar U+00FF (two UTF-8 bytes, C3 BF)
+and `b"\xff"` for the single byte FF. Neither form adds a terminator.
 To measure a literal or take its suffix, count decoded bytes.
 `"é.\0".len` is 4, and `"é.\0"[2..]` selects the dot and the zero byte.
 Pass that range directly to a reader with `read("é.\0"[2..])?`.

@@ -30,7 +30,7 @@ open Shapes
     can be a legal physical name when introduced by the calling scope. -/
 structure LexicalInput (s : Cursor) : Prop where
   names : ∀ tok ∈ s.tokens.toList, Named s tok.text → vocabulary.token "CORE-NAME" tok
-  bytes : ∀ tok ∈ s.tokens.toList, tok.text.startsWith "\"" → vocabulary.token "BYTE-STRING" tok
+  bytes : ∀ tok ∈ s.tokens.toList, Vive.Core.ByteLiterals.quoted tok.text → vocabulary.token "BYTE-STRING" tok
   separated : Applications.Separated s.tokens.toList
 
 def SpawnForm (g : Rules) (body : BlockRule) (s : Cursor) :=
@@ -46,7 +46,7 @@ structure Scope (g : Rules) (body : BlockRule) (s : Cursor) : Prop where
   decimals : Decimals s.tokens
   labels : ∀ {u}, Span s u → (token u).operandName = token u
   names : ∀ {u}, Span s u → Named u (token u).text → vocabulary.token "CORE-NAME" (token u)
-  bytes : ∀ {u}, Span s u → (token u).text.startsWith "\"" → vocabulary.token "BYTE-STRING" (token u)
+  bytes : ∀ {u}, Span s u → Vive.Core.ByteLiterals.quoted (token u).text → vocabulary.token "BYTE-STRING" (token u)
   args : ∀ {u stop}, Span s u → Applications.Candidate u stop → AngleSyntax g spec u {u with pos := stop}
   spawned : ∀ {u}, Span s u → SpawnForm g body u
 

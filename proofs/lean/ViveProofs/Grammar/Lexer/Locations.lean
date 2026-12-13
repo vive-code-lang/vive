@@ -20,8 +20,12 @@ theorem Visited.split (h : Visited mode src before rest) : src = before ++ rest 
   | start => rfl
   | skip best _ _ ih => rw [best.split, ih, List.append_assoc]
 
-private theorem visible_form (h : kind.visible) : Category.form kind mode c = Lexeme mode := by
-  cases kind <;> first | contradiction | rfl
+private theorem visible_form (h : kind.visible) (best : Longest (Category.form kind mode c) src w rest) :
+    Longest (Lexeme mode) src w rest := by
+  cases kind <;> first | contradiction | exact best | skip
+  obtain ⟨_,rfl,_,rfl,tail⟩ := best.valid
+  rw [best.split]
+  exact Lexeme.binary_longest tail rest
 
 /-- A source token at the start of a maximal lexeme. -/
 def Located (mode : Bool) (site : Site) (source : List Char) (t : Token) :=
@@ -106,7 +110,7 @@ private theorem LocatedStream.next (best : Longest ((select mode c cs).form mode
       split at new
       · rename_i shown
         cases List.mem_singleton.mp new
-        rw [visible_form shown] at best
+        have best := visible_form shown best
         exact ⟨[], c, cs, rest, .start, shown, best, rfl⟩
       · contradiction
     · obtain ⟨p, a, as, tail, after, keep, match_, eq⟩ := all t seen
