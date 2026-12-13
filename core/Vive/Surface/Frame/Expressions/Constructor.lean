@@ -83,7 +83,7 @@ def construct? (evalField : Expr → String → Bool → Compile String) (hint :
     (dest : Option String) (checked : Bool) : Compile (Option String) := do
   let ctx ← get
   let expected ← if t.text == "[]" && expected.isNone then some <$> arrayType hint t args else pure expected
-  let some (ty,layout) := constructorType? ctx.shapes ctx.calls t.text expected | do
+  let some (ty,layout) := constructorType? ctx.shapes ctx.calls t expected | do
     if t.text == "." then problem t ".(...) needs an expected record type or fixed array type"
     if t.text == "[]" then problem t "[...] needs a fixed array type or a local bytes[] declaration"
     return none

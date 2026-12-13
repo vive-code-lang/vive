@@ -152,6 +152,10 @@ def missingImport? (s : Callables) (name : String) : Option String := do
 
 private def fromPeer? (s : Callables) (name : String) := (s.peerCalls[name]?).join
 
+/-- Literal type names in a template use the same provider as its calls. -/
+def nominalsAt (s : Callables) (site : Site) : TypeNames :=
+  ((s.module? site).bind (s.definitions[·]?)).elim s.nominals (fun ns => ns.nominals)
+
 def methodAt? (s : Callables) (file stem : String) : Option String := do
   let scope ← s.definitions[file]?
   return Source.Targets.bound (← scope.methods[stem]?)

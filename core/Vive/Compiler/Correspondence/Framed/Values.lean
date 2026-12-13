@@ -327,7 +327,7 @@ private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Boo
     return (← extremumType? target args).getD "word"
   let fallback := do
     if t.text == "[]" then return ← arrayType args
-    if let some (ty,.named record) ← constructorType? t.text none then
+    if let some (ty,.named record) ← constructorType? t none then
       if record.tag.isSome then
         if (← callee? t (args.head?.map Input.term)).isSome then return ← typeFor e
       if record.needsInference then return (← recordItems t.toSite args ty record).1
