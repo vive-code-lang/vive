@@ -164,7 +164,9 @@ def check():
         check_headers(tmp)
         check_memory_inputs(tmp)
         supported = platform.machine().lower() in {"arm64", "aarch64", "amd64", "x86_64"}
-        for source, answer in ((SOURCE, 0x0807060504030201), (HERE / "integers.vive", (1 << 64) - 12)):
+        for source, answer in ((SOURCE, 0x0807060504030201),
+                               (HERE / "integers.vive", (1 << 64) - 12),
+                               (HERE / "exchange.vive", 0x0000000500000005)):
             generated = subprocess.check_output([ISSUER, source, "--trust-asm-module", source])
             assert run_main(tmp / "scalar", generated) == (answer if supported else 99)
             assert run_main(tmp / "scalar", generated, "-DVIVE_DISABLE_ASM") == 99

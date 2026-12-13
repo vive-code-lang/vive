@@ -8,7 +8,7 @@ signature Matrix dst src dp sp rows columns size
 # Each pass exchanges a column bit for a row bit. SSE requires an
 # explicit copy, AVX operates on three registers, and NEON uses TRN.
 asm fragment ExchangePass width unit
-  .macro exchange left,right,low,high
+  .macro pair%= left,right,low,high
   static for size suffix lanes cell in [1 bw 16 b, 2 wd 8 h, 4 dq 4 s, 8 qdq 2 d]
     static if size == unit
       static if width == 0
@@ -29,11 +29,11 @@ asm fragment ExchangePass width unit
         {permute} ${hi}, %\right, %\left, %\high
   .endm
   ..body
-  .purgem exchange
+  .purgem pair%=
 
 pub asm fragment ExchangePair width unit left right low high
   expand ExchangePass ..
-    exchange {left}, {right}, {low}, {high}
+    pair%= {left}, {right}, {low}, {high}
 
 # Each pass doubles the group of contributing rows. Insert a zero
 # column bit at the selected stride, then add that bit for its partner.
@@ -54,7 +54,7 @@ pub asm fragment ExchangeRows width vec count cell bank
           static b := (a + step) % 32
           static low := (output + i + (i / gap) * gap) % 32
           static high := (low + gap) % 32
-          exchange {vec}{a}, {vec}{b}, {vec}{low}, {vec}{high}
+          pair%= {vec}{a}, {vec}{b}, {vec}{low}, {vec}{high}
 
 # Sixteen rows fit in eight registers using two stripes. Word
 # stripes are four rows apart, and halfword stripes eight apart.
@@ -326,33 +326,33 @@ pub asm fragment SeparatePlanes stripe planes groups masks permute active packs
 pub asm fragment PlaneMasks stripe planes span masks parts item unit entry packs
   static width := item / unit
   static length := span / unit
-  .macro column_mask column,mask,offset
-  .set .Lcell, 0
+  .macro column%= column,mask,offset
+  .set .Lcell%=, 0
   .rept {length}
-  .set .Lsource, (.Lcell / {width} * {parts} + \column) * {width} + .Lcell % {width}
+  .set .Lsource%=, (.Lcell%= / {width} * {parts} + \column) * {width} + .Lcell%= % {width}
   static if masks == 3
-    .if .Lsource / {stripe} == \mask
-    .byte .Lsource % {stripe}
+    .if .Lsource%= / {stripe} == \mask
+    .byte .Lsource%= % {stripe}
     .else
     .byte 128
     .endif
   static else
     .if \mask == 0
-    .{entry} .Lsource
-    .elseif .Lsource >= 2 * {stripe}
-    .{entry} .Lsource - {stripe}
+    .{entry} .Lsource%=
+    .elseif .Lsource%= >= 2 * {stripe}
+    .{entry} .Lsource%= - {stripe}
     .else
-    .{entry} \offset + .Lcell
+    .{entry} \offset + .Lcell%=
     .endif
-  .set .Lcell, .Lcell + 1
+  .set .Lcell%=, .Lcell%= + 1
   .endr
   .endm
   static for part in ..packs
     static for mask in ..masks
       static for plane in ..planes
         static column := part * planes + plane
-        column_mask {column}, {mask}, ({plane} * {span})
-  .purgem column_mask
+        column%= {column}, {mask}, ({plane} * {span})
+  .purgem column%=
 
 # The two-source permute gathers pairs or quads in 128-byte groups.
 # Triples split into three groups. A short final tile overlaps its predecessor.

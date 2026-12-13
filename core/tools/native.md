@@ -501,6 +501,9 @@ module](../std/native/transpose.vive), `SquareMask` uses this form.
 column. `ExchangePass` defines an assembler macro for the current
 lane width, inserts the caller’s register pairs with `..body` and
 removes the macro with `.purgem` before the next pass.
+Both fragments suffix their assembler names with `%=` so the
+[caller](../tests/integration/native_assembly/exchange.vive) can keep
+its own macros and symbols in scope.
 
 You can call another fragment inside the block. In the
 [lane example](../tests/integration/native_assembly/lanes.vive),
