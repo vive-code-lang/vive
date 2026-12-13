@@ -48,8 +48,8 @@ theorem supplied (stored : (Reference.entrySlots q args)[i]? = some (some v))
   · rwa [Array.getElem?_append_left inArgs] at stored
   rw [Array.getElem?_append_right (by omega), Array.getElem?_map] at stored
   obtain ⟨slot, _, made⟩ := Option.map_eq_some.mp stored
-  obtain ⟨view, _, rfl⟩ := Option.map_eq_some.mp made
-  contradiction
+  have view := Reference.initial_view made
+  cases v <;> contradiction
 
 private theorem declared_param (sig : Signature q w) (param : q.decl.args[i]? = some slot) :
     ∃ v, w.vars[i]? = some v ∧ storage slot.ty = some v.ty := by
