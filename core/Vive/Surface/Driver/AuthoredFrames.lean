@@ -7,16 +7,16 @@ open Frame
 
 /-- Prefer the caller's alias. A type reached only through an imported
     field or signature keeps its declaring module's name. -/
-def fileTypeNames (files : Source.Files) (scope : Callables) : TypeNames := Id.run do
+def fileTypeNames (files : Source.Files) (scope : Callables) (published : TypeNames := {}) : TypeNames := Id.run do
   let mut names := sourceTypeNames scope
   for (file,local_) in files.names do
-    let owner := (files.preambles[file]?.bind (·.owner?)).getD
-      ((System.FilePath.mk file).fileStem.getD file)
+    let header := files.preambles[file]?.bind (·.owner?)
+    let owner := header.getD ((System.FilePath.mk file).fileStem.getD file)
     for (name,id) in local_.types.bindings do
-      if names.bindings.contains id then continue
+      if names.bindings.contains id || (header.isNone && published.bindings.contains id) then continue
       if (scope.typeOrigins.getD id []).any (·.file == some file) then
         names := names.insert id (owner ++ "." ++ name)
-  return names
+  return published.insertMany names
 
 /-- A module can export one procedure under several source qualifiers.
     Its linker symbol is not an additional authored spelling. -/

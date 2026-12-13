@@ -177,8 +177,8 @@ def check (spec : PackageInput) (deps : List PackageImage) (old : Option Package
     unit := a.product.image, api := modules a.sources.logical, admitted := some a, docs
     templates := a.sources.templates, templateBindings := a.templateBindings
     toSymbolCatalog := catalog r a docs, fileScopes := fileScopes r loaded.files
-    fileTypes := (Surface.Package.frameTypeNames a.sources.scope).insertMany
-      (Surface.Driver.fileTypeNames loaded.files loaded.files.publicCalls) }
+    fileTypes := Surface.Driver.fileTypeNames loaded.files loaded.files.publicCalls
+      (Surface.Package.frameTypeNames a.sources.scope) }
 
 /-- A provider edit rechecks downstream packages. The compiler can reuse
     unchanged admission results from each package's preceding snapshot. -/

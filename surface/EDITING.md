@@ -248,9 +248,11 @@ For either single-body mode, `./vive edit` returns JSON on stdout with exit 0 fo
 
 Imported types use the caller’s local names. If a type appears only in a
 provider signature, context qualifies it with its declaring module name.
-Without a module header, the filename supplies that name. For example, a
-finalizer from `provider.vive` can take a `provider.Ticket` even if the
-caller imports only the operations.
+If the provider has no module header, the project editor uses the type's
+qualified public name, such as `pairs.types.Choice`, when available.
+A standalone file uses the filename without the extension. For example,
+a finalizer from `provider.vive` can take a `provider.Ticket` even if
+the caller imports only the operations.
 
 Use a [signature query](README.md#find-how-to-call-a-procedure) for call syntax. In a source checkout, use `./vive context` to read a function and its helpers. It checks the module and returns the selected body, parameter and result contracts, direct callee signatures, caller names and relevant nominal types. For example, `combine` calls the private helper `join` in the [parameter fixture](tests/parameters/program.vive).
 
