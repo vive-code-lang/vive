@@ -398,6 +398,11 @@ file to include private helpers and imports. It reads headers before
 lowering the body, so it works while you are writing the caller.
 [File query example](README.md#find-how-to-call-a-procedure)
 
+A whole-module `api` also describes public table dimensions. In the
+[status facade](../core/tests/integration/compatibility/1.0/status_api.vive),
+`tables.text.length` counts packed bytes. `tables.text.offsets.length`
+counts the row boundaries, including the end of the final row.
+
 If an imported function returns a type your file cannot name, both
 queries show its declaring module. When that name is missing or
 ambiguous, they show the chain of import qualifiers leading to it. For

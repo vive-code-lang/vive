@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Module.TypeNames
+import Vive.Surface.Driver.FrameData
 import Vive.Surface.Driver.FrameTypes
 import Vive.Surface.Driver.SignatureJson
 import Vive.Surface.Driver.Module
@@ -54,11 +55,12 @@ private def frameTypes (i : Input) (types : Frame.TypeNames) (whole : Bool) :
     Array Source.Declaration → List (String × Json) :=
   let frames := Std.HashMap.ofList (i.declarations.program.procs.map fun p => (p.name,p))
   let describe := reachableTypes i types whole
+  let symbols := Compiler.Entries.published i.files i.root.file.get!
   let aliases := frameAliases i
   fun ds => describe <| ds.toList.flatMap fun d =>
     let proc := d.procedure.get!
-    let key := i.symbol (Source.Targets.name proc.name)
-    match frames[key]? with
+    let name := Source.Targets.name proc.name
+    match frames[symbols.getD name name]? with
     | none => []
     | some p => p.args.map (·.ty) ++ aliases p.params proc.frame
 
@@ -85,10 +87,11 @@ private def frameApi (i : Input) (whole : Bool) : Array Source.Declaration → J
   let public_ := Source.preferredNames (i.files.exports.getD file {}).nominals
   let hidden : Frame.TypeNames := if i.dependencies.isEmpty then {} else i.files.hiddenTypeNames file
   let types := (hidden.insertMany i.typeNames).insertMany public_
+  let data := if whole then exportedData i else []
   let metadata := frameTypes i types whole
   let describe := fun (d : Source.Declaration) => apiDeclaration (types.declaration d.publicLabels)
   fun ds =>
-    let contract := json <| metadata ds ++
+    let contract := json <| data ++ metadata ds ++
       [("profile",Json.str "frame"),("module",.str i.name),("functions",.arr (ds.map describe))]
     contract.setObjVal! "fingerprint" (toJson (apiFingerprint contract))
 

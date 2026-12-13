@@ -200,6 +200,14 @@ also gives `offsetBytes`. The `byteLayouts` array describes public
 `bytefields` declarations, including the extent and each field's offset,
 width and byte order.
 
+For a whole module, `tables` describes each public indexed table under
+its visible name. A numeric table or column gives its cell `type` and
+`length`. For packed rows, `offsets` describes the checked boundary
+table, with a `name` if that table is also public. Its length is the row
+count plus one. A static table gives its row count in `length` and its
+column count in `columns`. These shapes contribute to the module
+fingerprint. The query omits literal cell values.
+
 A module query lists functions by public name and includes every
 exported type. Moving a function within its file preserves the
 fingerprint. Order within each frame still matters. The API prefers a public

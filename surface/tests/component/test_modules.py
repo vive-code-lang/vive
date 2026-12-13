@@ -135,6 +135,32 @@ pub fn copy(x:word) -> y:word => x
         row, = request('signature', path='root.vive', files=files, source=source, entry='a.make')['signatures']
         self.assertEqual(row['success'][0]['type'], 'a.model.Item')
 
+    def test_public_table_shapes_follow_checked_cells_and_hidden_offsets(self):
+        files = {'data.vive': """pub static table Keys
+  mode 5, code 7
+pub table Price
+  columns value:f32 count:u16
+  0.5 3
+pub table labels u8 offsets bounds u16
+  "OK"
+  ""
+"""}
+        query = dict(path='root.vive', files=files, source='pub import data (labels as text, Price, Keys)\n'
+                    'pub fn read():word => 1')
+        before = request('api', **query)
+        self.assertEqual(before['tables'], {
+            'Keys': {'length': 2, 'columns': 2},
+            'Price.value': {'type': 'f32', 'length': 1},
+            'Price.count': {'type': 'u16', 'length': 1},
+            'text': {'type': 'u8', 'length': 2, 'offsets': {'type': 'u16', 'length': 3}},
+        })
+        selected = request('api', entry='read', **query)
+        files['data.vive'] += '  ""\n'
+        after = request('api', **query)
+        self.assertNotEqual(before['fingerprint'], after['fingerprint'])
+        self.assertEqual(after['tables']['text']['offsets']['length'], 4)
+        self.assertEqual(selected, request('api', entry='read', **query))
+
     def test_bundled_owners_share_a_checked_import_closure(self):
         with tempfile.TemporaryDirectory() as directory:
             entry = Path(directory) / 'client.vive'
