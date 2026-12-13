@@ -287,13 +287,62 @@ class Function:
         names = ", ".join(n["text"] for n in a["names"])
         return a["tag"]["text"] + (f"({names})" if names else "")
 
+    def match_subject(self, depth, expr):
+        subject = self.expr(expr)
+        raw = self.expressions.get(site(expr))
+        payload = raw.get("Result", ()) if isinstance(raw, dict) else ()
+        if expr["kind"] == "name" and all(self.ty(t) not in self.module.resources for t in payload):
+            # The draft left a copyable subject available to later reads.
+            saved = self.fresh("stored")
+            self.emit(depth, f"{saved} := {subject}")
+            return saved
+        return subject
+
+    def tag(self, value):
+        enum = self.expr_type(value).split("<", 1)[0]
+        subject = self.expr(value)
+        if value["kind"] != "name":
+            subject = f"({subject})"
+        return subject + ".tag", enum
+
+    def pattern_bind(self, depth, s, rest):
+        """The failure branch transfers control before the new names enter scope."""
+        value, tag = s["value"], s["tag"]["text"]
+        names = [n["text"] for n in s["names"] if n["text"] != "_"]
+        if not names or not rest:
+            subject, enum = self.tag(value)
+            self.emit(depth, f"if {subject} != {enum}::{tag}")
+            self.statements(depth + 1, s["failure"])
+            return False
+        ty = self.expr_type(value)
+        if ty and ty.startswith("Result<"):
+            arities = {"Ok": 1, "Err": 1}
+        elif ty in self.module.tags:
+            arities = {k: len(v) for k, v in self.module.tags[ty].items()}
+        else:
+            raise Review(f"identify the alternatives of {tag}")
+        subject = self.match_subject(depth, value)
+        if len(names) == 1:
+            self.emit(depth, f"{names[0]} := match {subject}")
+            self.emit(depth + 1, self.pattern(s) + " => " + names[0])
+        else:
+            self.emit(depth, "match " + subject)
+            self.emit(depth + 1, self.pattern(s) + " =>")
+            self.statements(depth + 2, rest)
+        for other, arity in arities.items():
+            if other != tag:
+                fields = "(" + ", ".join(["_"] * arity) + ")" if arity else ""
+                self.emit(depth + 1, other + fields + " =>")
+                self.statements(depth + 2, s["failure"])
+        return len(names) > 1
+
     def value(self, depth, prefix, e, *, byte=False):
         if e["kind"] == "matchValue":
             if prefix.endswith(" := "):
                 place = prefix.removesuffix(" := ")
                 self.emit(depth, "let " + place)
                 prefix = place.partition(":")[0] + " = "
-            self.emit(depth, "match " + self.expr(e["value"]))
+            self.emit(depth, "match " + self.match_subject(depth, e["value"]))
             for arm in e["arms"]:
                 self.emit(depth + 1, self.pattern(arm) + " =>")
                 self.value(depth + 2, prefix, arm["value"], byte=byte)
@@ -332,7 +381,7 @@ class Function:
 
     def statements(self, depth, body):
         incoming = self.duties.live
-        for s in body:
+        for position, s in enumerate(body):
             value = s.get("value")
             name = s.get("name", {}).get("text")
             match s["kind"]:
@@ -382,13 +431,21 @@ class Function:
                 case "transfer":
                     self.emit(depth, s["token"]["text"])
                 case "match":
-                    self.emit(depth, "match " + self.expr(value))
-                    for arm in s["arms"]:
-                        self.emit(depth + 1, self.pattern(arm) + " =>")
-                        self.statements(depth + 2, arm["body"])
+                    active = [arm for arm in s["arms"] if arm["body"]]
+                    if len(active) < len(s["arms"]) and all(n["text"] == "_" for a in active for n in a["names"]):
+                        # An unmatched scalar tag falls through.
+                        subject, enum = self.tag(value)
+                        arms = [(enum + "::" + a["tag"]["text"], a["body"]) for a in active]
+                    else:
+                        subject = self.match_subject(depth, value)
+                        arms = [(self.pattern(a), a["body"]) for a in s["arms"]]
+                    self.emit(depth, "match " + subject)
+                    for pattern, arm in arms:
+                        self.emit(depth + 1, pattern + " =>")
+                        self.statements(depth + 2, arm)
                 case "patternBind":
-                    self.emit(depth, self.pattern(s) + " := " + self.expr(value) + " else")
-                    self.statements(depth + 1, s["failure"])
+                    if self.pattern_bind(depth, s, body[position + 1:]):
+                        break
                 case "unpack":
                     names = ", ".join(n["text"] for n in s["names"])
                     self.emit(depth, f"unpack({self.expr(value)}, {names})")

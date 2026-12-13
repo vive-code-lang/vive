@@ -152,19 +152,14 @@ class Duties:
                 self.live = [d for d in self.live if d[0] not in consumes]
                 self.recovery(depth, self.live)
         f.emit(depth, f"let {name}:{ty}")
-        subject = f.expr(expr)
-        if expr["kind"] == "name" and all(f.ty(t) not in f.module.resources for t in raw["Result"]):
-            # Matching consumes an alternative. A draft scalar projection leaves its source live.
-            subject = f.fresh("stored")
-            f.emit(depth, f"{subject} := {f.expr(expr)}")
-        f.emit(depth, "match " + subject)
+        f.emit(depth, "match " + f.match_subject(depth, expr))
         f.emit(depth + 1, f"Ok({value}) =>")
         mode = "move " if ty in f.module.resources else ""
         f.emit(depth + 2, f"{name} = {mode}{value}")
         f.emit(depth + 1, f"Err({code}) =>")
         self.error(depth + 2, code)
         if policy:
-            finish = f.module.resources[ty]
+            finish = f.module.resources.get(ty)
             if finish not in f.module.plans:
                 raise Review(f"bind the finalizer of {ty} to its provider")
             self.live = [*self.live, (name, finish, policy)]
