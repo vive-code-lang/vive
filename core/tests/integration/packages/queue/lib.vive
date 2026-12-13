@@ -1,10 +1,14 @@
-record Queue items:Deque<owner>
+import std.owned_deque (Deque, deque_capacity_ref, deque_init, deque_len, deque_pop_front, deque_push_back)
+import std.owned_vector (vector_filled)
+import std.scratch (WithScratch)
+import std.slot_state (EnsureState, state_install)
+pub record Queue items:Deque<owner>
 
-fn new_queue() -> q:Queue
-  items = deque_init<owner>(0)?
+pub fn new_queue() -> q:Queue
+  items := deque_init<owner>(0)?
   pack q items
 
-fn operate(edit q:Queue, push value:word) -> out:word
+pub fn operate(edit q:Queue, push value:word) -> out:word
   let item:owner
   if push == 0
     item = deque_pop_front(edit q.items)?
@@ -17,159 +21,159 @@ fn operate(edit q:Queue, push value:word) -> out:word
   deque_push_back(edit q.items, move item)?
   return value
 
-fn queue(edit state:slots<Queue>, push value:word) -> out:word
+pub fn queue(edit state:slots<Queue>, push value:word) -> out:word
   expand EnsureState state (new_queue()?)
   edit.call operate state 0 push value out ?
 
-fn pop(edit state:slots<Queue>) -> out:word = queue(edit state, 0, 0)?
+pub fn pop(edit state:slots<Queue>) -> out:word => queue(edit state, 0, 0)?
 
-fn queue_capacity(state:ref<slots<Queue>>) -> room:word
-  let row:ref<Queue>
+pub fn queue_capacity(state:&slots<Queue>) -> room:word
+  let row:&Queue
   slots.borrow row state 0 ?
   return deque_capacity_ref(&row.items)?
 
-private fn queue_length(edit state:slots<Queue>) -> out:word
-  let row:ref<Queue>
+fn queue_length(edit state:slots<Queue>) -> out:word
+  let row:&Queue
   slots.borrow row state 0 ?
   return deque_len(&row.items)?
 
-fn length_if(edit state:slots<Queue>, mode:word) -> out:word
+pub fn length_if(edit state:slots<Queue>, mode:word) -> out:word
   if mode == 2
     fault()
-  if mode return queue_length(edit state)?
+  if mode != 0 return queue_length(edit state)?
   return 0
 
-record Request repr C mode:word derive copy forget
+pub record Request repr C mode:word derive copy forget
 
-fn request_order(requests:slice<Request>)
+pub fn request_order(requests:Request[])
   expand WithScratch seen u8 1 requests.len
     for request in requests
-      guard !seen[request.mode]
+      guard seen[request.mode] == 0
       seen[request.mode] = 1
 
-signature Queues(edit state peer:slots<Queue>, requests:slice<Request>)
+signature Queues(edit state peer:slots<Queue>, requests:Request[])
 
-interface Visitor
-  fn visit(self:ref<Self>, before:word, ..Queues)
-dynamic Visits = Visitor
+pub interface Visitor
+  fn visit(self:&Self, before:word, ..Queues)
+pub dynamic Visits = Visitor
 
-fn visit_queue(v:ref<Visits>, ..Queues) -> added:word
-  before = state.len
+pub fn visit_queue(v:&Visits, ..Queues) -> added:word
+  before := state.len
   v.visit(..)?
   return state.len - before
 
-interface Painter
-  fn paint(self:ref<Self>, edit pixels:buffer<u32>, count:word)
-dynamic Brush = Painter
+pub interface Painter
+  fn paint(self:&Self, edit pixels:buffer<u32>, count:word)
+pub dynamic Brush = Painter
 
-fn paint_rows(brush:ref<Brush>, edit pixels:buffer<u32>, count:word) -> added:word
-  if !count
+pub fn paint_rows(brush:&Brush, edit pixels:buffer<u32>, count:word) -> added:word
+  if count == 0
     fault()
-  before = pixels.len
+  before := pixels.len
   brush.paint(..)?
   return pixels.len - before
 
-fn retry_paint(brush:ref<Brush>, edit pixels:buffer<u32>, count retry:word) -> added:word
+pub fn retry_paint(brush:&Brush, edit pixels:buffer<u32>, count retry:word) -> added:word
   on fail
     return paint_rows(brush, edit pixels, retry)?
   return paint_rows(brush, edit pixels, count)?
 
-interface Work
-  fn run(self:ref<Self>)
-dynamic Action = Work
+pub interface Work
+  fn run(self:&Self)
+pub dynamic Action = Work
 
-interface Groups
-  fn child(self:ref<Self>, id:word) -> group:ref<Self>@self
-  fn actions(self:ref<Self>) -> jobs:slice<Action>@self
-dynamic Group = Groups
+pub interface Groups
+  fn child(self:&Self, id:word) -> group:&Self@self
+  fn actions(self:&Self) -> jobs:Action[]@self
+pub dynamic Group = Groups
 
-fn run_actions(jobs:slice<Action>)
+pub fn run_actions(jobs:Action[])
   for job in &jobs
     job.run()?
 
-fn run_group(root:ref<Group>, id:word)
-  group = root.child(id)?
+pub fn run_group(root:&Group, id:word)
+  group := root.child(id)?
   run_actions(group.actions()?)?
 
-interface Directory
-  fn lookup(self:ref<Self>) -> store:ref<slots<Queue>>@self
-  fn label(self:ref<Self>) -> name:slice<u8>@self
-dynamic Source = Directory
+pub interface Directory
+  fn lookup(self:&Self) -> store:&slots<Queue>@self
+  fn label(self:&Self) -> name:u8[]@self
+pub dynamic Source = Directory
 
-fn queue_label(source:ref<Source>) -> name:slice<u8>@source
+pub fn queue_label(source:&Source) -> name:u8[]@source
   store := source.lookup()?
   name = source.label()?
   on fail drop(name)
   guard store.len > 0
 
-record Other items:Deque<owner>
-fn reserve(edit state:slots<Other>, count:word)
+pub record Other items:Deque<owner>
+pub fn reserve(edit state:slots<Other>, count:word)
   slots.reserve state count ?
 
-fn append_pair(mode:word, edit left:slots<Queue>, value:word, edit notes:slots<word>, edit right:slots<Queue>) -> out:word
-  note = value
+pub fn append_pair(mode:word, edit left:slots<Queue>, value:word, edit notes:slots<word>, edit right:slots<Queue>) -> out:word
+  note := value
   state_install(edit notes, move note)?
-  a = queue(edit left, 1, value)?
-  b = queue(edit right, 1, value + 1)?
+  a := queue(edit left, 1, value)?
+  b := queue(edit right, 1, value + 1)?
   if mode == 1 fail
   if mode == 2
     fault()
   return a + b
 
-record Key repr C align 8 index:range<0,5> derive copy forget
+pub record Key repr C align 8 index:range<0,5> derive copy forget
 
-signature Update(edit dst:Request, offset:word, src:slice<Request>)
-interface Writer
-  fn put(self:ref<Self>, ..Update)
-dynamic Sink = Writer
+signature Update(edit dst:Request, offset:word, src:Request[])
+pub interface Writer
+  fn put(self:&Self, ..Update)
+pub dynamic Sink = Writer
 
-fn forward(sink:ref<Sink>, ..Update)
+pub fn forward(sink:&Sink, ..Update)
   sink.put(..)?
 
-fn put(..Update, key:ref<Key>)
+pub fn put(..Update, key:&Key)
   dst.mode = src[offset].mode + word(key.index)
 
-signature Rows(edit dst:mutview<Request>, src:slice<Request>)
-interface Copier
-  fn copy_row(self:ref<Self>, ..Rows)
-dynamic CopyRows = Copier
+signature Rows(edit dst:mutview<Request>, src:Request[])
+pub interface Copier
+  fn copy_row(self:&Self, ..Rows)
+pub dynamic CopyRows = Copier
 
-fn copy_row(edit dst:Request, src:ref<Request>)
+pub fn copy_row(edit dst:Request, src:&Request)
   dst.mode = src.mode
 
-fn forward_rows(rows:ref<CopyRows>, ..Rows, index:word)
+pub fn forward_rows(rows:&CopyRows, ..Rows, index:word)
   invoke Copier.copy_row rows dst[index,1] src[index,1] ?
 
-interface Updates(self:&Self)
-  choose -> index:word
-  put ..Update
-  copy_row ..Rows
-dynamic Editor = Updates
+pub interface Updates(self:&Self)
+  fn choose -> index:word
+  fn put ..Update
+  fn copy_row ..Rows
+pub dynamic Editor = Updates
 
-fn update_with(port:ref<Editor>, edit first:Request, ..Rows)
+pub fn update_with(port:&Editor, edit first:Request, ..Rows)
   i := port.choose()?
   port.put(edit first, i, src)?
   port.copy_row(edit dst[i,1], src[i,1])?
 
-fn copy_byte(edit dst:mutbytes, src:bytes, key:ref<Key>) -> out:word
+pub fn copy_byte(edit dst:mutbytes, src:bytes, key:&Key) -> out:word
   let i:word
-  index = key.index
+  index := key.index
   int.cast i index ?
   if dst.len == 0 return i
-  value = src[i]?
+  value := src[i]?
   dst[0] = value
   if i == 4
     fault()
   return value
 
-fn suffix(src:u8[], first:word) -> part:u8[]@src
+pub fn suffix(src:u8[], first:word) -> part:u8[]@src
   part = src[first..]
 
-fn stamped_row(src:u8[], gain:f32, i:word, stamp:f64) -> item:word, scale:f32, time:f64, rest:u8[]@src
-  value = word(src[i])
+pub fn stamped_row(src:u8[], gain:f32, i:word, stamp:f64) -> item:word, scale:f32, time:f64, rest:u8[]@src
+  value := word(src[i])
   rest = src[i..]
   item scale time = value gain stamp
 
-fn selected_byte(src:u8[], i:word, score:f32) -> at:ref<u8>@src
-  guard score.bits
+pub fn selected_byte(src:u8[], i:word, score:f32) -> at:&u8@src
+  guard score.bits != 0
   slice.get at src i ?

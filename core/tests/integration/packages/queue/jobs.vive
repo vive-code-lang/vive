@@ -1,36 +1,38 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-record Stamp repr C era tick:u32 derive copy forget
-record Range repr C first last:word derive copy forget
-pub extern c page_offset(page origin:word) -> index:word = relative_page value
-private variant Payload = Mark stamp:Stamp | Sweep range:Range derive copy forget
-private record Job key:word payload:Payload derive copy forget
+import std.owned_vector (vector_push)
+import std.record_fields (BorrowCase)
+pub record Stamp repr C era tick:u32 derive copy forget
+pub record Range repr C first last:word derive copy forget
+pub extern c fn page_offset(page origin:word) -> index:word = relative_page value
+pub opaque variant Payload = Mark stamp:Stamp | Sweep range:Range derive copy forget
+pub opaque record Job key:word payload:Payload derive copy forget
 
-type Jobs = buffer<Job>
+pub type Jobs = buffer<Job>
 
 static for (kind, tag, T) in [(mark, Mark, Stamp), (range, Sweep, Range)]
-  fn put_{kind}(edit jobs:Jobs, key:word, value:T)
-    let job:Job = Job(key, tag(value))
+  pub fn put_{kind}(edit jobs:Jobs, key:word, value:T)
+    job:Job := Job(key, tag(value))
     vector_push(edit jobs, move job)?
 
   instantiate BorrowCase(get_{kind}, Jobs, payload, tag, T)
 
-codes Bin
+pub codes Bin
   Even Odd
 end
 
-record Counts repr C totals:array<word,Bin.len*Payload.len> derive copy forget
+pub record Counts repr C totals:word[Bin.len*Payload.len] derive copy forget
 
-fn tally(jobs:ref<Jobs>, i:word, edit counts:Counts)
+pub fn tally(jobs:&Jobs, i:word, edit counts:Counts)
   bin := jobs[i].key % Bin.len
   kind := jobs[i].payload.tag
   counts.totals[bin * Payload.len + kind] += 1
 
-fn pop_job(edit jobs:Jobs) -> key:word, body:Payload
+pub fn pop_job(edit jobs:Jobs) -> key:word, body:Payload
   buffer.take jobs job ?
   unpack job key body
 
-fn deadline(body:ref<Payload>) -> tick:word
+pub fn deadline(body:&Payload) -> tick:word
   match body
     static for (choice, field) in [(Mark, tick), (Sweep, last)]
-      choice(item) => return item.field
+      choice(item) => return item.{field}

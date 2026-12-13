@@ -14,8 +14,8 @@ def ownership(work):
     (owner/"vive.toml").write_text('[package]\nlanguage="1"\nname="owners"\nversion="1"\n')
     (client/"vive.toml").write_text('[package]\nlanguage="1"\nname="caller"\nversion="1"\n[dependencies]\nowners={path="../owner"}\n')
     consume = owner/"lib.vive"
-    consume.write_text("proc consume in token:owner x:word ok x err token x\n  drop token\n  return ok\nend\n")
-    (client/"lib.vive").write_text("proc finish in token:owner x:word ok x err x\n  call consume token x ?\n  return ok\nend\n")
+    consume.write_text("pub proc consume in token:owner x:word ok x err token x\n  drop token\n  return ok\nend\n")
+    (client/"lib.vive").write_text("import owners (consume)\npub proc finish in token:owner x:word ok x err x\n  call consume token x ?\n  return ok\nend\n")
     cache = work/"ownership-cache"
     invoke(client,cache,"check")
     consume.write_text(consume.read_text().replace("  drop token", "  eq x 0 else refuse\n  drop token")
@@ -29,7 +29,7 @@ def partial_write(work):
     provider.mkdir()
     client.mkdir()
     (provider/"vive.toml").write_text('[package]\nlanguage="1"\nname="getter"\nversion="1"\n')
-    (provider/"lib.vive").write_text("""proc read in data:bytes count:word out?:word ok = out err =
+    (provider/"lib.vive").write_text("""pub proc read in data:bytes count:word out?:word ok = out err =
   locals value:word
   bytes.load value data 0 ?
   add count count 1
@@ -37,19 +37,19 @@ def partial_write(work):
   add out value count
   return ok
 end
-proc remember in slot:owner x:word ok = err =
+pub proc remember in slot:owner x:word ok = err =
   owner.store slot 0 x ?
   return ok
 end
-private proc field in data:mutbytes value:word ok = err =
+proc field in data:mutbytes value:word ok = err =
   bytes.write data 1 u16be value ?
   return ok
 end
-proc header in value:word data:mutbytes ok = err =
+pub proc header in value:word data:mutbytes ok = err =
   call field data value ?
   return ok
 end
-proc mark in row:mutbytes mode:word ok = err =
+pub proc mark in row:mutbytes mode:word ok = err =
   bytes.store row 0 42 else failed
   eq mode 0 -> done failed
 done: return ok
@@ -67,7 +67,8 @@ stamp="vive_stamp"
 [dependencies]
 getter={SOURCE}
 ''')
-    (client/"lib.vive").write_text("""proc observe in data:bytes out?:word ok = out err =
+    (client/"lib.vive").write_text("""import getter (read, remember, header, mark)
+pub proc observe in data:bytes out?:word ok = out err =
   locals first:word second:word count:word
   set count 0
   call read data count first ?
@@ -77,7 +78,7 @@ unexpected: set out second
 refused: add out first count
   return ok
 end
-proc copy in src:bytes dst:mutbytes x:word ok = err =
+pub proc copy in src:bytes dst:mutbytes x:word ok = err =
   locals slot:owner prefix:word value:word
   owner.new slot 1 ?
   call remember slot x else discard
@@ -90,7 +91,7 @@ proc copy in src:bytes dst:mutbytes x:word ok = err =
 discard: drop slot
   return err
 end
-proc stamp in row:mutbytes off:word mode:word ok = err =
+pub proc stamp in row:mutbytes off:word mode:word ok = err =
   call mark row[off,1] mode -> done missed
 done: bytes.store row 0 91 ?
   return ok
@@ -120,7 +121,8 @@ end
             assert copy(b"A", 1, data, n, v) == (result == b"ABC")
             assert data.value == result
         sites = json.loads((emitted/"bounds.json").read_bytes())
-        assert any("copy" in row["procedure"] and row["width"] == 2 for row in sites)
+        call = (client/"lib.vive").read_text().splitlines().index("  call header value dst ?") + 1
+        assert any(row["location"] == f"observer@1/lib.vive:{call}" and row["width"] == 2 for row in sites)
         # A failed window skips the worker. A fault keeps its write and skips both caller exits.
         stamp = image.vive_stamp
         stamp.argtypes = [ctypes.c_void_p, ctypes.c_size_t, word, word]
@@ -187,13 +189,14 @@ def split_frames(work):
     cuts.mkdir()
     user.mkdir()
     (cuts/"vive.toml").write_text('[package]\nlanguage="1"\nname="cuts"\nversion="1"\n')
-    (cuts/"lib.vive").write_text("proc visit in left:mutslice<word> right:mutslice<word> out?:word ok = out err =\n  slice.len out right\n  return ok\nend\n")
+    (cuts/"lib.vive").write_text("pub proc visit in left:mutslice<word> right:mutslice<word> out?:word ok = out err =\n  slice.len out right\n  return ok\nend\n")
     (user/"vive.toml").write_text('[package]\nlanguage="1"\nname="lend"\nversion="1"\n[dependencies]\ncuts={artifact="../cuts.vpkg"}\n')
-    (user/"lib.vive").write_text("""proc split_reader in data:buffer<word> cut:word out?:word ok = out err =
+    (user/"lib.vive").write_text("""import cuts (visit)
+pub proc split_reader in data:buffer<word> cut:word out?:word ok = out err =
   split.call visit data cut out ?
   return ok
 end
-proc range_reader in part:mutslice<word> out?:word ok = out err =
+pub proc range_reader in part:mutslice<word> out?:word ok = out err =
   ranges.call visit part 0 1 2 3 out ?
   return ok
 end
@@ -202,7 +205,8 @@ end
     invoke(cuts,cache,"pack","-o",work/"cuts.vpkg")
     shutil.rmtree(cuts)
     result = invoke(user,cache,"check")
-    assert "split_reader" in result["checked"]
+    public = invoke(user,cache,"interface")["modules"]["lend@1/"]["core"]
+    assert public["split_reader"] in result["checked"]
 
 
 def resident_queue(work):
@@ -231,7 +235,7 @@ def resident_queue(work):
                        input=b"int main(void) { return 0; }", check=True)
     image = src/"image.vive"
     original = image.read_text()
-    image.write_text(original.replace("print_number(job:ref<Print>)", "print_number(job:Print)"))
+    image.write_text(original.replace("print_number(job:&Print)", "print_number(job:Print)"))
     invoke(src, work/"queue-cache", "emit", "-o", work/"headers", error="needs a reference")
     image.write_text(original)
     jobs = src/"jobs.vive"
@@ -248,7 +252,7 @@ def saved_move(work):
   return ok
 end
 
-proc main in - ok - err -
+pub proc main in - ok - err -
   locals src:f64 dst:f64 value:word
   fp.of_word src 12
   save src 42
@@ -264,11 +268,11 @@ end
 
     # Swapping private values alone cannot observe a caller's saved stack.
     (src/"vive.toml").write_text('[package]\nlanguage="1"\nname="banks"\nversion="1"\n[exports]\nrotate="vive_rotate"\n')
-    (src/"lib.vive").write_text("""private fn swap(a b:f32) -> x y:f32
+    (src/"lib.vive").write_text("""fn swap(a b:f32) -> x y:f32
   x = b
   y = a
 
-fn rotate(a b:f32) -> result:f32
+pub fn rotate(a b:f32) -> result:f32
   let x y:f32
   x, y = swap(a, b)?
   x, y = swap(x, y)?
@@ -295,19 +299,19 @@ fn rotate(a b:f32) -> result:f32
     with (src/"vive.toml").open("a") as manifest:
         manifest.write('remember="vive_remember"\nrelay="vive_relay"\n')
     product = """places: word
-record Item repr C value:word derive copy forget
+pub record Item repr C value:word derive copy forget
 fn answer -> value
   value = 42
-proc remember in state:slots<word> ok = err =
+pub proc remember in state:slots<word> ok = err =
   locals value:word
   call answer value ?
   slots.reserve state 1 ?
   slots.put state 0 value ?
   return ok
 end
-fn relay(take src:Item) -> dst:Item
+pub fn relay(take src:Item) -> dst:Item
   move src dst
-fn rotate(take src:Item) -> dst:Item
+pub fn rotate(take src:Item) -> dst:Item
   let marker:word, local:owner
   invoke answer marker ?
   if try owner.new(local, marker)
