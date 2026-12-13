@@ -1,10 +1,10 @@
-import ../std/owned_vector.vive
+import std.owned_vector (Vector, vector_drop, vector_init, vector_pop, vector_push)
 
-record Reading sensor:word samples:owner
+pub record Reading sensor:word samples:owner
 
 # The same vector library works for this client-defined record. On success,
 # pushing moves the record into the vector; popping gives it back to the caller.
-proc main in result?:word ok result err -
+pub proc main(result?:word) ok result err -
   locals readings:Vector<Reading> entry:Reading samples:owner sensor:word cap:word
   set cap 0
   call vector_init<Reading> readings cap -> allocate failed

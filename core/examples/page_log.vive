@@ -1,20 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std/strided_range.vive
+import std.strided_range (affine_slot_count)
 
 places: word
 signature Run origin count stride
 signature Comparison ..previous:Run ..current:Run page_size
-struct Sample before after
+pub record Sample repr C before after derive copy forget
 
-fn pages ..Comparison -> before after
+pub fn pages ..Comparison -> before after
   return affine_slot_count(..previous, page_size)?, affine_slot_count(..current, page_size)?
 
-fn measure edit log:slots<Sample>, i ..Comparison
+pub fn measure edit log:slots<Sample>, i ..Comparison
   edit log[i] as ..sample ?
-    pages(..)?
+    before, after = pages(..)?
 
-fn demo =>
-  using log:slots<Sample> = ..0
+pub fn demo():word
+  using log:slots<Sample> := ..0
   slots.reserve log 1 ?
   start := Sample(..0)
   slots.put log 0 start ?
