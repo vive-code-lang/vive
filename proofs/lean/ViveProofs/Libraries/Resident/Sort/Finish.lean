@@ -56,7 +56,7 @@ private theorem budget {width d : Nat} (size : width < UInt64.size) (same : d + 
     subst d
     have fits := Nat.lt_of_le_of_lt (depth_bound w.sized) (show 126 < UInt64.size by decide)
     have quick := Quick.run (pol := pol) (m := m) g a fits ready (lo := 0) (hi := w.n) ⟨Nat.zero_le _,Nat.le_refl _⟩ (by decide)
-    refine resumeData (w := w) g.quick (g.body.site 21) quick rfl (fun _ => rfl) ?_
+    refine Mutable.resume (r := w.receiver) (v := w.mutable m) g.quick (g.body.site 21) quick rfl (fun _ => rfl) ?_
     rintro ok ys ⟨live,may,out⟩
     cases ok with
     | true => exact returned (g.body.site 22) rfl live out.edits (out.sorted rfl).all

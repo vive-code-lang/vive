@@ -1,9 +1,23 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Resident.Kernel
+import ViveProofs.Libraries.IndexedSort.Mutable
 
 namespace ViveProofs.Libraries.Resident
 
 open Vive.Core Reference Library IndexedSort
+
+def Window.receiver (w : Window) := Mutable.Receiver.slice w.first w.n w.policy
+
+def Window.mutable (w : Window) (m : Memory) : Mutable.Range Value Storage :=
+  ⟨w.root,fun _ => m,0,w.n,w.sized,w.order,w.read,w.Valid,w.mayRefuse⟩
+
+theorem Window.access (w : Window) {e : Engine p} (a : e.Accepts w) :
+    Mutable.Access (w.mutable m) w.receiver e.compareAt e.swapAt pol := by
+  constructor
+  · intro q s P xs n pc yes no i j x y d site valid left right passed received pass fail
+    exact a.compare site valid left right passed received pass fail
+  · intro q s P xs n pc yes no i j x y site valid left right passed received pass fail
+    exact e.exchange site valid left right passed received pass
 
 /-- Subrange of the child. Sizes and positions count residents. -/
 structure Region (w : Window) where
@@ -45,6 +59,20 @@ theorem exchanged (valid : v.ready xs) (live : w.Valid ys)
 theorem edits (valid : v.ready xs) (performed : Moves v.n (v.read v.initial) (v.read xs)) :
     Edits v.base (v.pos v.n) (w.read v.initial) (w.read xs) :=
   Edits.lift performed fun i h => (valid.2 i h).symm
+
+def mutable (m : Memory) : Mutable.Range Value Storage :=
+  ⟨w.root,fun _ => m,v.base,v.n,v.limit,w.order,v.read,v.ready,w.mayRefuse⟩
+
+theorem access {e : Engine p} (a : e.Accepts w) :
+    Mutable.Access (v.mutable m) w.receiver e.compareAt e.swapAt pol := by
+  constructor
+  · intro q s P xs n pc yes no i j x y d site valid left right passed received pass fail
+    exact a.compare site valid.1 (v.member left) (v.member right) passed received pass fail
+  · intro q s P xs n pc yes no i j x y site valid left right passed received pass fail
+    refine e.exchange site valid.1 (v.member left) (v.member right) passed received ?_
+    intro ys live changed
+    obtain ⟨ready,edit⟩ := v.exchanged valid live changed
+    exact pass ys ready edit
 
 end Region
 

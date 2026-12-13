@@ -72,8 +72,8 @@ theorem byOrder :
     refine At.set (g.body.site 0) 1 rfl ?_
     refine At.set (g.body.site 1) w.n.toUInt64 rfl ?_
     exact At.rebase (direction g a ready) rfl
-  obtain ⟨fuel,ok,_,_,ran,ys,rfl,rfl,done⟩ := h
-  exact ⟨fuel,ok,ys,ran,done⟩
+  obtain ⟨fuel,ok,_,_,ran,ys,rfl,rfl,live,may,done⟩ := h
+  exact ⟨fuel,ok,ys,ran,live,may,done⟩
 
 end Unstable
 

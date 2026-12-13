@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Resident.Sort.Access
 import ViveProofs.Libraries.Resident.Workers.Partition
 import ViveProofs.Libraries.Resident.Workers.Insertion
 
@@ -113,7 +112,7 @@ structure Result (w : Window) (xs ys : Storage) (lo hi : Nat) (ok : Bool) : Prop
   range : ResultRange w.order lo hi (w.read xs) ok (w.read ys)
 
 def post (w : Window) (m : Memory) (args : Storage → Slots) (lo hi : Nat) (xs : Storage) : Post :=
-  output m args fun ok ys => Result w xs ys lo hi ok
+  (w.mutable m).exit args (ResultRange w.order lo hi (w.read xs))
 
 end Unstable
 

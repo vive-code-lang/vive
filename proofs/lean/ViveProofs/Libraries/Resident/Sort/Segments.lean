@@ -26,8 +26,8 @@ theorem Layout.heapRange (g : Layout p q) (accepts : g.engine.Accepts w) (part :
   rw [stop] at edits
   refine ⟨ys,rfl,args ys,valid.1,allow,edits,?_⟩
   intro h
-  have sorted := OrderedRange.of_shift (HeapSort.sorted (h ▸ heap))
-  change OrderedRange _ lo (v.pos v.n) _ at sorted
+  have sorted : OrderedRange w.order lo (v.pos v.n) (w.read ys) :=
+    OrderedRange.of_shift (HeapSort.sorted (h ▸ heap))
   rwa [stop] at sorted
 
 end Unstable

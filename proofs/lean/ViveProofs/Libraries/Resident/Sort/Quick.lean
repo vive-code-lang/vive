@@ -24,18 +24,14 @@ theorem run {v : Window} (g : Layout p q) (a : g.engine.Accepts v) (limit : d < 
   have proof : Mutable.Quick.Delegates layout (v.mutable m) pol false := by
     constructor
     · intro xs lo hi part live
-      apply (g.heapRange a ⟨part.order,part.limit⟩ live).weaken
-      rintro ok out t ⟨ys,rfl,same,valid,allow,done⟩
-      exact ⟨ys,rfl,same,valid,allow,done⟩
+      exact g.heapRange a ⟨part.order,part.limit⟩ live
     · intro xs lo hi part inside live
       exact Insertion.pass g.engine a part.order part.limit inside live false
     · intro xs lo hi live high inside
       obtain ⟨fuel,_,_,_,ran,ys,b,rfl,rfl,rfl,valid,edits,split⟩ := Partition.run g.engine a live high inside
       refine ⟨fuel,ys,b,ran,valid,edits,?_⟩
       cases b <;> exact split
-  apply (Mutable.Quick.run layout proof limit ready ⟨band.order,band.limit⟩ safe).weaken
-  rintro ok out t ⟨ys,rfl,same,valid,allow,done⟩
-  exact ⟨ys,rfl,same,valid,allow,done⟩
+  exact Mutable.Quick.run layout proof limit ready ⟨band.order,band.limit⟩ safe
 
 end Unstable.Quick
 end ViveProofs.Libraries.Resident

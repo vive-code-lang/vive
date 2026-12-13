@@ -75,6 +75,12 @@ theorem span (le : lo ≤ hi) : (v.pos hi).toUInt64 - (v.pos lo).toUInt64 = (hi-
 theorem index (i : Nat) : (v.pos 0).toUInt64 + i.toUInt64 = (v.pos i).toUInt64 := by simp [pos,UInt64.add_comm]
 theorem distance (i : Nat) : (v.pos i).toUInt64 - (v.pos 0).toUInt64 = i.toUInt64 := by simp [pos]
 
+theorem after (i : Nat) : (v.pos i).toUInt64 + 1 = (v.pos (i+1)).toUInt64 := by
+  rw [inc,show v.pos i+1 = v.pos (i+1) by unfold pos; omega]
+
+theorem prior (i : Nat) : (v.pos (i+1)).toUInt64 - 1 = (v.pos i).toUInt64 := by
+  rw [show v.pos (i+1) = v.pos i+1 by unfold pos; omega,dec]
+
 def cmpArgs (r : Receiver) (xs : σ) (i j : Nat) (raw : Option UInt64) :=
   r.args (v.root xs) ++ #[reg (v.pos i),reg (v.pos j),raw.map Value.word]
 
