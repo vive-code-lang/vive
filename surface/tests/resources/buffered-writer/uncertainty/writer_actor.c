@@ -11,14 +11,14 @@
 #include <unistd.h>
 
 enum phase { ABSENT, CLEAN, DIRTY, UNCERTAIN, DEAD };
-struct stimulus { unsigned arm, prefix; uint64_t code; bool confirmed, release_error, core_refusal; };
+struct stimulus { unsigned arm, prefix; uint64_t code; bool confirmed, release_error, core_refusal, close_error; };
 /* Adapter stimuli only. No expected score, Source policy, byte or event oracle. */
 static const struct stimulus scenarios[] = {
-    {0,2,0,false,false,false}, {1,1,7,false,false,false},
-    {2,0,0,false,false,false}, {2,2,0,false,false,false},
-    {2,1,0,false,true,false}, {2,2,0,true,false,false},
-    {0,2,0,false,false,false}, {0,0,0,false,false,true},
-    {2,0,64,false,false,false}
+    {.prefix=2}, {.arm=1, .prefix=1, .code=7},
+    {.arm=2}, {.arm=2, .prefix=2},
+    {.arm=2, .prefix=1, .release_error=true}, {.arm=2, .prefix=2, .confirmed=true},
+    {.prefix=2}, {.core_refusal=true},
+    {.arm=2, .code=64}, {.prefix=2, .close_error=true}
 };
 struct snapshot { enum phase phase; uint8_t bytes[2]; size_t count; bool live; };
 static struct {
@@ -125,7 +125,9 @@ bool bw_resolve(uint64_t handle,uint64_t *data) {
 }
 bool bw_close(uint64_t handle,uint64_t *data) {
     require(handle,CLEAN,data);if(w.count) fatal("Clean carries queue");++w.clean_close_calls;
-    close_fd();w.phase=DEAD;*data=0;event("close:W17:ok");return true;
+    close_fd();w.phase=DEAD;
+    if(w.stimulus.close_error) { *data=7;event("close:W17:err7");return false; }
+    *data=0;event("close:W17:ok");return true;
 }
 bool bw_discard(uint64_t handle,uint64_t *data) {
     require(handle,DIRTY,data);++w.discard_calls;char text[8];byte_text(text,w.queue,w.count);

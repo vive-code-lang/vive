@@ -47,3 +47,16 @@ pub fn discard_dirty(take owner:Dirty) -> data:word ! data
 pub fn release_unknown(take owner:Uncertain) -> data:word ! data
   unpack(owner, handle)
   return release(handle)?
+
+extern c fn retry_data(handle:word) -> data:word ! data = bw_retry_known
+extern c fn resolve_data(handle:word) -> data:word ! data = bw_resolve
+
+family Recover name Pending operation
+  pub fn name(take owner:Pending) -> next:Clean ! owner code:word
+    unpack(owner, handle)
+    match try operation(handle)
+      ok(_) => return Clean(handle)
+      err(error) => fail Pending(handle), error
+
+instantiate Recover retry_known Dirty retry_data
+instantiate Recover resolve Uncertain resolve_data

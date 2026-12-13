@@ -1,4 +1,36 @@
-# Private owning alternatives in a module
+# Keep a write policy private across an import
+
+The [scalar client](client.vive) imports the [policy](policy.vive).
+The policy converts a public writer outcome to a private `Pending`
+variant. A known suffix can be retried. An uncertain write can be
+confirmed or released. The [provider](../../match-return-arms/writer.vive)
+returns the original owner when retry or confirmation fails.
+The policy settles that owner on both an ordinary refusal and a failed
+error-code conversion.
+
+```sh
+python3 -m unittest surface.tests.component.test_consuming_variant_source
+python3 -m surface.tests.consuming_variant_cases
+```
+
+The replay uses six [original histories](../../resources/buffered-writer/uncertainty/CASES.json),
+three [cleanup controls](../../resources/buffered-writer/uncertainty/CLEANUP-CONTROLS.json)
+and the separate [close error](../../../authoring/consuming-variants/close-error-counterexample.json).
+For the last case, the file actor first closes the descriptor and then
+reports error 7. The published score is 2125824. No second terminal
+operation may act on the consumed writer.
+
+Reference receives scripted foreign replies and checks results, faults
+and held elements. C checks the real file, events and custody with an
+output pointer and a returned struct. A deliberate replay of the
+uncertain bytes preserves the score but changes the file in three
+histories. Both native layouts detect that change. The actor and host
+file operations remain trusted.
+
+## Earlier qualification
+
+The [draft recipes](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/modules/private-owning-variants)
+and measurements below retain the original restrictions and control groups.
 
 This packet adapts the retained fused writer policy; it is an informed reuse,
 not a new independent runtime-policy cohort. Only the module declaration and

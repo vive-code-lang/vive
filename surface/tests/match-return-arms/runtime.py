@@ -12,14 +12,17 @@ ACTOR = HERE.parent / "resources/buffered-writer/uncertainty"
 OWNERS = HERE.parent / "modules/incoming-owning-sums/EXPECTATIONS.json"
 
 
-def scripted_writer(actions, invalid_payload=False):
-    # Replace only the six foreign leaves. The Reference run sees the
+def scripted_writer(actions, invalid_payload=False, core_refusal=False):
+    # Replace only the foreign leaves. The Reference run sees the
     # scripted replies. The native actor also observes actual file effects.
     flush = actions["flush_outcome"]
     tag = {"Cleaned": 0, "DirtyLeft": 1, "NoReceipt": 2}[flush["arm"]]
     code = 64 if invalid_payload else flush.get("code", 0)
     replies = {"bw_open": "return 17, 0", "bw_queue": "return 0", "bw_flush_outcome": f"return {tag}, {code}"}
-    for name, symbol in (("close", "bw_close"), ("discard", "bw_discard"), ("release", "bw_release_unknown")):
+    if core_refusal:
+        replies["bw_flush_outcome"] = "fail"
+    for name, symbol in (("close", "bw_close"), ("discard", "bw_discard"), ("release", "bw_release_unknown"),
+                         ("retry", "bw_retry_known"), ("resolve", "bw_resolve")):
         terminal = actions.get(name, {"err": 63})
         replies[symbol] = f"return {terminal['ok']}" if "ok" in terminal else f"fail {terminal['err']}"
     for line in (HERE / "writer.vive").read_text().splitlines():

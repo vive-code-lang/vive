@@ -106,6 +106,23 @@ def check_scripts(directory, narrow=False):
             check_calls(source, calls, CORE)
 
 
+def drivers(work, client, provider, entry, flags):
+    run(CORE / ".lake/build/bin/nativeC", "export-many", client, work,
+        entry, "vive_writer_run", entry, "vive_writer_value", "--value-root", "vive_writer_value",
+        "--trust-foreign-module", provider)
+    binary = work / "call"
+    for value in (False, True):
+        root = (["-DVALUE_ROOT", "-DBW_FUNCTION=vive_writer_value",
+                 '-DBW_HEADER="vive_writer_value.h"', "-DBW_RESULT=vive_writer_value_result",
+                 "-DBW_WORD=out0", work / "vive_writer_value.c"] if value
+                else [work / "vive_writer_run.c"])
+        run(os.environ.get("CC", "cc"), "-std=c11", "-D_POSIX_C_SOURCE=200809L", *flags,
+            "-I", CORE / "runtime", "-I", writer.ACTOR, "-I", work,
+            "-include", writer.ACTOR / "writer_actor.h", *root,
+            writer.ACTOR / "writer_actor.c", PUBLIC / "host.c", "-o", binary)
+        yield binary, value
+
+
 def files(work, flags, directory=PUBLIC, narrow=False):
     client, provider = graph(work, directory, narrow)
     shutil.copy(WRITER / "writer.vive", provider)
@@ -113,19 +130,7 @@ def files(work, flags, directory=PUBLIC, narrow=False):
     for entry, row, reply, effect in reports(directory, narrow):
         groups[entry].append((row, reply, effect["expected_native"]["actor"]))
     for entry, cases in groups.items():
-        run(CORE / ".lake/build/bin/nativeC", "export-many", client, work,
-            entry, "vive_writer_run", entry, "vive_writer_value", "--value-root", "vive_writer_value",
-            "--trust-foreign-module", provider)
-        binary = work / "call"
-        for value in (False, True):
-            root = (["-DVALUE_ROOT", "-DBW_FUNCTION=vive_writer_value",
-                     '-DBW_HEADER="vive_writer_value.h"', "-DBW_RESULT=vive_writer_value_result",
-                     "-DBW_WORD=out0", work / "vive_writer_value.c"] if value
-                    else [work / "vive_writer_run.c"])
-            run(os.environ.get("CC", "cc"), "-std=c11", "-D_POSIX_C_SOURCE=200809L", *flags,
-                "-I", CORE / "runtime", "-I", writer.ACTOR, "-I", work,
-                "-include", writer.ACTOR / "writer_actor.h", *root,
-                writer.ACTOR / "writer_actor.c", PUBLIC / "host.c", "-o", binary)
+        for binary, value in drivers(work, client, provider, entry, flags):
             for row, reply, actor in cases:
                 actual = json.loads(run(binary, row["actor_scenario"], *row["inputs"]))
                 expected = dict(ok=reply["ok"], words=reply["words"], actor=actor,

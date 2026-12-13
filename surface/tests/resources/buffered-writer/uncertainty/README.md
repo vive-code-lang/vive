@@ -1,4 +1,14 @@
-# Candidate consuming write outcomes
+# Consuming write outcomes
+
+The [private retry policy](../../../modules/private-owning-variants/CONTRACT.md)
+and [direct consumer](../../../match-return-arms/OWNING-COMPOSITION.md)
+are executable examples. The native file actor includes the original
+nine stimuli and a tenth that injects an error after a successful close.
+
+## Earlier qualification
+
+The [draft sources](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/resources/buffered-writer/uncertainty)
+and their original observations follow.
 
 Six independent manual histories frozen at `ad72cdb1a` before compiler edits.
 The bounded development binder admits `source.vive` with a provider that consumes

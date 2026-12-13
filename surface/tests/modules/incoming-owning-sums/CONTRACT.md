@@ -1,4 +1,15 @@
-# Private incoming stored owning sums: prospective cases
+# Move a stored writer outcome into a consumer
+
+The [current client and replay](../../match-return-arms/OWNING-COMPOSITION.md)
+use the thirteen histories recorded here. Run
+`python3 -m unittest surface.tests.component.test_incoming_owning_sums`
+to check a local move before the transfer. A move makes the old name
+vacant even if the selected arm contains only a scalar.
+
+## Earlier qualification
+
+The original notes, profiles and [draft fixtures](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/modules/incoming-owning-sums)
+follow.
 
 The original packet was frozen before implementation at `2ab9bd5d3`. Its first
 admission at `dad055b34` preserved a control preparation failure: imported Code
