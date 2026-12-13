@@ -346,13 +346,20 @@ structure InputViews where
 def InputViews.slice (v : InputViews) := v.calls.sliceInput
 def InputViews.fields (v : InputViews) := v.shapes.shapeOf? v.lookup
 
-/-- Assigning a shared descriptor borrows its full range. -/
-def wholeRead? (s : Callables) (ty : String) : Option (String × String) :=
+/-- Assigning a window or slice descriptor borrows its full range. -/
+def wholeRead? (s : Callables) (ty target : String) : Option (String × String) :=
   if ty == "word" then none else
-    match s.storageType? ty with
-    | some .bytes => some ("bytes.len","bytes.window")
+    match (s.storageType? ty).map Core.Ty.byteCarrier with
+    | some .bytes | some .mutbytes => some ("bytes.len","bytes.window")
     | some (.slice _) => some ("slice.len","slice.open")
+    | some (.view ..) =>
+      if (s.storageType? target).any Core.Ty.isTypedView then some ("view.len","view.open") else none
     | _ => none
+
+/-- In these units the implicit count covers the whole named descriptor. -/
+def wholeCut (s : Callables) (parent first count : Expr) (src dst op : String) (stride : Nat) : Bool :=
+  (parent matches .name _) && (first matches .literal _ 0) && (count matches .name {text := "..", ..}) &&
+    stride == 1 && (s.wholeRead? src dst).any (·.2 == op)
 
 /-- A bare or explicitly shared buffer place supplies its initialized
     elements. Work through the ordinary window so its length is read here. -/

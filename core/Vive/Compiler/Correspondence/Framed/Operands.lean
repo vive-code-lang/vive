@@ -257,10 +257,10 @@ def put (site : Site) (target : Option String) (value : String) : Read String :=
   if (← fixed ty) && !(← read).calls.reborrows from_ then
     effect site "int.set" [dst,value]
     return dst
-  if let some (length,op) := (← read).calls.wholeRead? from_ then
+  if let some (length,op) := (← read).calls.wholeRead? from_ ty then
     let len ← temporary
     effect site length [len,value]
-    effect site op [dst,value,"0",len] .propagate
+    withFault site (effect site op [dst,value,"0",len] .propagate)
     return dst
   let op := if shapes.boolean from_ && !shapes.boolean ty then "bool-word"
     else if from_ != "word" then "dup" else "set"

@@ -3319,6 +3319,19 @@
       ]
     },
     {
+      "id": "loan-on-refusal",
+      "path": "surface/spec/examples/observations.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "run": false,
+      "note": "The suffix reader lends its complete input on refusal. Optimizer probes compare both exits and byte addresses.",
+      "contracts": [
+        "VC-003",
+        "VC-005"
+      ]
+    },
+    {
       "id": "shared-field-readers",
       "path": "core/spec/examples/shared-field-readers.vive",
       "profile": "storage",

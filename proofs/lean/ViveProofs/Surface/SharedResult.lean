@@ -11,6 +11,32 @@ namespace ViveProofs.Surface.SharedResult
 open Vive.Core Vive.Compiler.Correspondence Framed Reference Frame.Order
 open FrameOccupancy.Composition (resident)
 
+/-- Opening a byte input with its full extent preserves even the empty descriptor. -/
+theorem whole_bytes (parent : readByteView s src = .ok view)
+    (width : readArg s count = .ok n) (extent : n.toNat = view.length) :
+    runOp policy s m (.openWindow ⟨dst,src,.lit 0,count,none⟩) =
+      .ok ⟨true,s.set! dst (some (.byteView view)),m⟩ := by
+  have zero : readArg s (.lit 0) = .ok 0 := rfl
+  simp [runOp,readWindowStart,parent,width,zero,extent,ByteView.window,bind,Except.bind,pure,Except.pure]
+
+/-- Keeping the element type preserves the original count and byte address. -/
+theorem whole_typed (parent : readByteView s src = .ok view)
+    (width : readArg s count = .ok n) (extent : n.toNat = view.length) :
+    runOp policy s m (.object (.view dst src (.lit 0) count ⟨layout,.same⟩)) =
+      .ok ⟨true,s.set! dst (some (.byteView view)),m⟩ := by
+  have zero : readArg s (.lit 0) = .ok 0 := rfl
+  simp [runOp,objectOp,parent,width,zero,extent,ObjectShape.Opening.byElement,bind,Except.bind,pure,Except.pure]
+  rfl
+
+/-- The same opening on a valid slice preserves its backing and both indices. -/
+theorem whole_slice (parent : liveAt s src = .ok (.slice xs lo hi))
+    (valid : lo ≤ hi) (bound : hi ≤ xs.size)
+    (width : readArg s count = .ok n) (extent : n.toNat = hi - lo) :
+    runOp policy s m (.openSlice dst src (.lit 0) count) =
+      .ok ⟨true,s.set! dst (some (.slice xs lo hi)),m⟩ := by
+  have zero : readArg s (.lit 0) = .ok 0 := rfl
+  simp [runOp,parent,width,zero,extent,Span.project,Subarray.size,Array.toSubarray,valid,bound,bind,Except.bind,pure,Except.pure]
+
 structure Cursor where
   slot : Nat
   image : Bool

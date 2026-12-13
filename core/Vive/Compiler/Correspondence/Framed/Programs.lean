@@ -305,16 +305,17 @@ def Rescue.route (r : Rescue) : Read String := do
 
 def failure : Read String := do (← get).scope.rescue.route
 
-/-- A checked integer action under [trap] unwinds to its own fault.
-    Evaluating its operands still uses the enclosing refusal handler. -/
-def numericChecks (site : Site) (checked : Bool) (action : Read α) : Read α := do
-  unless checked && (← read).source.body.logical.arithmetic.word == .trap do return ← action
+/-- Route this operation to its own fault after evaluating its operands. -/
+@[inline] def withFault (site : Site) (action : Read α) : Read α := do
   let outer := (← get).scope.rescue
   let target ← label
   modify fun s => {s with scope.rescue := ⟨some target, s.scope.closing⟩, faults := s.faults.push (site,target)}
   let result ← action
   modify fun s => {s with scope.rescue := outer}
   return result
+
+def numericChecks (site : Site) (checked : Bool) (action : Read α) : Read α := do
+  if checked && (← read).source.body.logical.arithmetic.word == .trap then withFault site action else action
 
 /-- Free operands identify the enclosing places visible to a local
     function. Its direct calls also request all transitively captured

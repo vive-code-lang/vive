@@ -156,7 +156,8 @@ def Evaluator.readWindow (eval : Evaluator) (e parent : Expr) (site : Site)
   if let some w ← arrayWindow? e then
     return ← w.openView site eval.coordinateInput (e matches .unary ..) dest expected
   let parent ← eval.cutSource parent (e matches .unary ..) target
-  let some (op,ty) := (← get).calls.window? (← bindingType parent) (e matches .unary ..) target
+  let from_ ← bindingType parent
+  let some (op,ty) := (← get).calls.window? from_ (e matches .unary ..) target
     | problem token "expected a contiguous sequence and compatible window access"
   let input := ((← byteProjection? parent).map Prod.fst).getD parent
   let src ← if let some path ← sharedSequence? input ty eval.coordinateInput then pure path else do
@@ -164,8 +165,10 @@ def Evaluator.readWindow (eval : Evaluator) (e parent : Expr) (site : Site)
     pure (".".intercalate (place.root :: place.fields))
   let storage ← declaredByteType? input
   let op := Callables.projectedWindow storage op
-  let width := windowCount parent src count
   let stride := (← cellFormat? (some ty)).elim 1 (·.layout.bytes)
+  if (← get).calls.wholeCut parent first count from_ (target.getD ty) op stride then
+    return ← assignSlot site (some (← dest.elim (freshSlot ty) pure)) src
+  let width := windowCount parent src count
   let (a,n,_) ← Observe.group (windowBounds eval.coordinateInput first width false {} stride)
   let dst ← dest.elim (freshSlot ty) pure
   if Callables.needsSlice storage ((← placeType dst).bind (← get).calls.storageType?) then

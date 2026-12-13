@@ -482,7 +482,7 @@ A logical `fn` infers a unique lender even for fields of different types. Choose
 
 `fn prefix(row:&u8[4], n:word):bytes => row[..n]` and `fn first(rows:bytes[]):bytes => rows[0]` lend bytes. Inference prefers windows, then references or `u8[]`, then tables. Returned loans keep slice arguments live.
 
-Compute scalars first, then `return kind, stop, src[start,size]`, or build the window in its result slot. Returning or moving a descriptor copy loses the loan.
+Compute scalars before `return kind, stop, src[start,size]`. A bare window or slice lends its full range, even in `on fail fail src`.
 
 ### Know the unit of every index
 

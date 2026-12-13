@@ -65,18 +65,19 @@ def assignSlot (s : Site) (dest : Option String) (value : String) : Compile Stri
   let source ← placeType value
   -- `dup` can copy through a shared reference. `int.set` takes an
   -- integer slot or a literal in the destination's domain.
-  if (← integerType? out).isSome && !source.any (← get).calls.reborrows then
+  let target := (← placeType out).getD "word"
+  if (← isFixedInteger target) && !source.any (← get).calls.reborrows then
     emit s ["int.set",out,value]
     return out
   let ty := source.getD "word"
-  if let some (length,op) := (← get).calls.wholeRead? ty then
+  if let some (length,op) := (← get).calls.wholeRead? ty target then
     let len ← freshWord
     emit s [length,len,value]
-    emit s [op,out,value,"0",len,"?"]
+    -- No authored refusal can occur between reading the extent and reborrowing it.
+    withFault s (emit s [op,out,value,"0",len,"?"])
     return out
-  let op ← if (← get).shapes.boolean ty && !(← isBoolean dest) then pure "bool-word"
-    else if ty != "word" then pure "dup"
-    else pure "set"
+  let shapes := (← get).shapes
+  let op := if shapes.boolean ty && !shapes.boolean target then "bool-word" else if ty != "word" then "dup" else "set"
   emit s [op,out,value]
   return out
 

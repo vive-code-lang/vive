@@ -296,8 +296,8 @@ pub fn spend(take e:Envelope):word
 
     def test_selected_backing_and_refusal_loan(self):
         source = """pub fn select(a:&u8[4], b:bytes, pick:bool) -> part:bytes@a|b ! previous:bytes@b
-  on fail fault()
-  if b.len > 4 fail b
+  on fail fail b
+  guard b.len <= 4
   if pick return a[2..]
   return b
 """
@@ -307,6 +307,30 @@ pub fn spend(take e:Envelope):word
         self.assertEqual([r["result"]["observation"] for r in serve(requests)],
                          [dict(status="ok", result="hex:abff"), dict(status="ok", result="hex:fe"),
                           dict(status="err", result=None, error="hex:0001020304")])
+
+    def test_whole_descriptor_loans(self):
+        source = """pub fn at(items:u16[], i:word) -> value:&u16 ! rest:u16[]
+  on fail fail items[..]
+  return &items[i]
+
+pub fn edit_tail(edit xs:mutview<u16>, i:word) -> part:mutview<u16> ! all:mutview<u16>
+  on fail fail xs
+  xs[0] = 42
+  return xs[i..]
+
+type BE16 = bytes<u16be>
+pub fn packed(src:BE16) -> whole cells:BE16
+  return src, src[..]
+"""
+        cases = [
+            ("at", [[7, 13], 2], dict(status="err", result=None, error=[7, 13])),
+            ("edit_tail", ["hex:01000200", 3], dict(status="err", result=None, error="hex:2a000200",
+                                                     mutableBytes=[[42, 0, 2, 0]])),
+            ("packed", ["hex:123456"], dict(status="ok", result=["hex:123456", "hex:1234"])),
+        ]
+        requests = [dict(operation="run", path="loan.vive", entry=fn, source=source, inputs=args)
+                    for fn, args, _ in cases]
+        self.assertEqual([r["result"]["observation"] for r in serve(requests)], [v for _, _, v in cases])
 
     def test_same_slot_loans_follow_the_declared_exit_order(self):
         source = """pub fn split(take src:mutbytes, n:word) -> src, tail:mutbytes@src ! src

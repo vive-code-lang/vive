@@ -236,12 +236,9 @@ def borrowed_results(tmp):
                              '--', 'hex:'+data, '0'))
         assert run['match'] and run['native'] == target, run
     assert json.loads(opt('probe', case))['match']
-    skip = tmp/'skip.vive'
-    skip.write_text('pub fn skip(src:bytes, i:word) -> tail:bytes@src ! raw:bytes@src\n'
-                    '  on fail fault()\n  if i > src.len fail src\n  return src[i..]\n')
     for i, target in [('1', {'status': 'ok', 'result': 'hex:0a'}),
                       ('3', {'status': 'err', 'result': None, 'error': 'hex:140a'})]:
-        run = json.loads(opt('probe', skip, 'skip', '--', 'hex:140a', i))
+        run = json.loads(opt('probe', source, 'skip', '--', 'hex:140a', i))
         assert run['match'] and run['native'] == target, run
 
     # At 0002 0002 the header and the returned body have identical bytes.

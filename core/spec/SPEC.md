@@ -1019,6 +1019,14 @@ with offset zero. The same rule applies to a typed sequence, with the
 count in elements. The existing lender and bounds checks apply on both
 shared and exclusive calls.
 
+To lend a whole window or slice, Surface reads its extent and
+immediately opens that many bytes or elements at offset zero.
+The [Reference identities](../../proofs/lean/ViveProofs/Surface/SharedResult.lean)
+show that this step succeeds with the same descriptor given a valid
+input and exact count. Its generated failure edge faults, so this
+implicit check never needs a source refusal payload. A dynamic cut
+still takes its declared refusal edge.
+
 `bytes.window child parent first width pitch rows index ?` selects a row
 from a strided layout. Row `j` starts at byte `first + j * pitch` and
 has length `width`. Interpret `pitch` as a signed 64-bit displacement and

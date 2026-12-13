@@ -58,3 +58,7 @@ pub fn tail(rows:Packet[], i:word) -> chosen:&Packet@rows, rest:Packet[]@rows
 pub fn cells(edit items:mutview<Cell>, lo hi:word) -> picked:mutview<Cell>@items
   items[0] = Cell(true, 258)
   return items[lo..hi]
+
+pub fn skip(src:bytes, i:word) -> tail:bytes ! original:bytes
+  on fail fail src
+  return src[i..]

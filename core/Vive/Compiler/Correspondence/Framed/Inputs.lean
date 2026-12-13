@@ -74,13 +74,17 @@ def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (d
   let target ← dst.elim (pure none) typeOf
   if let some (p,elem) ← window.array? then return ← window.lend site p elem edit dst target
   let window ← window.cutSource edit target
-  let some (op,ty) := (← read).calls.window? (← typeFor window.parent) edit target | throw "expected a contiguous sequence"
+  let from_ ← typeFor window.parent
+  let some (op,ty) := (← read).calls.window? from_ edit target | throw "expected a contiguous sequence"
   let w ← match ← byteProjection? window.parent with
     | some (root,_) => do
       let (name,fields) ← address root
       pure {window with receiver := pure ⟨".".intercalate (name::fields),[]⟩}
     | none => pure window
   let stride := ((← read).calls.storageType? ty).bind Core.Ty.packedFormat? |>.elim 1 (·.layout.bytes)
+  if (← read).calls.wholeCut w.parent w.start w.count from_ (target.getD ty) op stride then
+    let src := (← w.receiver).name
+    return ← put site (some (← result dst ty)) src
   let (src,grant,saved) ← w.evaluate false {} stride
   let some (first,count) := grant.extent? | throw "missing window bounds"
   consumes saved.reads.toList

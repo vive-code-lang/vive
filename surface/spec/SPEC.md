@@ -4835,6 +4835,24 @@ references and `u8[]` second, then `bytes[]` tables. Inference uses
 the first nonempty group if it has one member. Explicit origins can
 name inputs across groups. The checker verifies each returned projection.
 
+Assigning a window or slice to a compatible result borrows the entire
+descriptor. This also works in a refusal handler. The
+[suffix reader](examples/observations.vive) returns the original input
+if the index is out of range.
+
+```vive
+pub fn skip(src:bytes, i:word) -> tail:bytes ! original:bytes
+  on fail fail src
+  return src[i..]
+```
+
+Both results infer `@src`. A whole loan keeps its lender and extent,
+including an empty range. For an unpacked window or slice,
+`src[..]` on a named input has the same effect. For packed bytes,
+`src[..]` selects complete cells, while `src` includes trailing bytes.
+An exclusive result needs an exclusive lender. Typed windows retain
+their element type.
+
 A local `bytes` place can name several shared lenders, for example `let part:bytes@src|rows`. Each lender MUST be a retained read-only input or a shared local reference initialized before it lends. Each assignment MUST project a window from one of them. A conditional initializer can infer these names when at least one branch selects stored octets. Intermediate field and slot borrows can end after the projection. Every named lender MUST stay live until the last use of `part`. Naming a local reference in this way does not allow returning a loan into local storage.
 
 A local `T[]` may name incoming shared references or slices. Every
