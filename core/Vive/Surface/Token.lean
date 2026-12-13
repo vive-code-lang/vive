@@ -38,7 +38,7 @@ inductive RangeStep where
 inductive TokenRole where
   | ordinary
   /-- A receiver and its last selector can come from different modules. -/
-  | qualified (selector : Site)
+  | qualified (selector : Site) (root? : Option String)
   /-- The caller's module qualifier has no authority over this receiver. -/
   | receiver (selector : Site)
   /-- Offsets and widths of private names inside a generated spelling. -/
@@ -145,13 +145,13 @@ def startsSum (head next : String) : Bool := head == "sum" && validName next
     starts there and a dotted call keeps its original root location. -/
 def Token.selectorSite (t : Token) :=
   match t.role with
-  | .qualified site | .receiver site => site
+  | .qualified site _ | .receiver site => site
   | _ => t.toSite
 
 def callName (root : Token) (fields : Array Token) : Token :=
   if fields.isEmpty then root else
     {root with text := String.intercalate "." (root.text :: fields.toList.map (·.text)),
-               role := .qualified fields.back!.toSite}
+               role := .qualified fields.back!.toSite root.constructorName}
 
 /-- Recover the spelling represented by a source coordinate in an editor diagnostic.
     Field reads have separate tokens; a qualified function call carries one name. -/

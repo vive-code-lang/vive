@@ -195,6 +195,26 @@ pub fn caller() -> a b c:word
         self.assertEqual(observe(fn), (24, 2, 17))
         self.check_framed("sourceProgram")
 
+    def test_fragment_endpoint_binds_each_type_at_its_source(self):
+        (self.work / "provider.vive").write_text("""type Tag = u8
+type Lane<T> = T
+fn copy(n:word):word => n
+pub fragment Read(place x, place y, place z, syntax Shape)
+  x = Lane<Shape>.max.bits
+  invoke copy(Lane<Tag>.bit_width, y)?
+  Tag:Tag := Tag.max
+  Lane:Lane<Shape> := Lane<Shape>.from_bits(word(Tag)) +% 1
+  z = word(Lane)
+""")
+        fn = self.export("""import provider (Read)
+type Tag = u32
+type Lane<T> = u16
+pub fn caller() -> a b c:word
+  expand Read(a, b, c, Tag)
+""", [])
+        self.assertEqual(observe(fn), (4294967295, 8, 256))
+        self.check_framed("sourceProgram")
+
     def test_fragment_private_places_preserve_literal_callees(self):
         (self.work / "provider.vive").write_text("""type Lane<T> = T
 type Next = u16

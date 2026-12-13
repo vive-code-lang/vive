@@ -12,7 +12,7 @@ def RecordShapes.bitConstructor? (shapes : RecordShapes) (calls : Callables)
   let target := token.text
   guard (target.endsWith ".from_bits")
   let spelling := target.dropRight ".from_bits".length
-  let name ← calls.typeAt? token.toSite spelling
+  let name ← calls.appliedAt? token spelling
   let ty ← shapes.bitType? name
   if let .integer domain := ty then guard domain.storage.unrestricted
   return (spelling,name,ty)
@@ -94,12 +94,7 @@ def constructorType? (shapes : RecordShapes) (calls : Callables) (token : Token)
   let name := token.text
   if let some (ty,record) := contextualCase? shapes name expected then return (ty,.named record)
   if name != "[]" then
-    let typeName := fun spelling => do
-      let root := Source.Targets.name spelling
-      let id ← calls.typeAt? token.toSite root
-      if root == spelling then return id
-      return id ++ calls.nominals.annotation (spelling.drop root.length)
-    if let some (ty, record) := namedConstructor? shapes typeName name expected then
+    if let some (ty, record) := namedConstructor? shapes (calls.appliedAt? token) name expected then
       if let some target := expected then
         if ty != target && (record.needsInference || record.tag.isSome || record.shape.anchored) then
           if let some args := record.contextArgs? shapes calls ty target then

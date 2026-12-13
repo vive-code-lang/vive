@@ -173,7 +173,7 @@ def callAt (t : Token) : Compile String := do
 def targetToken (t : Token) (target : String) : Token :=
   if t.text == target then t else
     let role := match t.role with
-      | .ordinary | .qualified _ => TokenRole.spelling t.text
+      | .ordinary | .qualified .. => TokenRole.spelling t.text
       | other => other
     {t with text := target, role}
 
@@ -216,8 +216,10 @@ def State.operand (st : State) (stops : List String) : Parse String := do
   return word
 
 def RecordShapes.scalarEndpoint? (shapes : RecordShapes) (calls : Callables)
-    (name : String) (member : NumericMember) : Option ScalarEndpoint :=
-  scalarMember? (shapes.scalar? ∘ calls.nominals.annotation) name member
+    (origin? : Option Token) (name : String) (member : NumericMember) : Option ScalarEndpoint :=
+  scalarMember? (fun ty => do
+    let some origin := origin? | shapes.scalar? (calls.nominals.annotation ty)
+    shapes.scalar? (← calls.appliedAt? origin ty)) name member
 
 def name : Compile Token := syntaxP parseName
 

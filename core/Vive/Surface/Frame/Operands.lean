@@ -12,6 +12,7 @@ namespace Vive.Surface.Frame
 /-- Only names visible in the caller can denote its existing storage.
     A compound or quoted operand can name a slot that no token reserved. -/
 def readOperand (calls : Callables) (cursor : Cursor) (hidden : String → Bool) (stops : List String) : Parse String := do
+  let start ← get
   let site ← Surface.peek
   let word ← parseWord stops
   if cursor.hasPlace word then return word
@@ -23,8 +24,9 @@ def readOperand (calls : Callables) (cursor : Cursor) (hidden : String → Bool)
   mapArgument (fun path => do
     let root := path.takeWhile (· != '.')
     if path != root then
-      let fields := path.splitOn "."
-      if let some (.integer n) := cursor.endpoint? root fields.getLast! (fun () => ".".intercalate fields.dropLast) then
+      let spelling ← if path == word then typeSpelling (boundWord start (← get).pos path true) else pure path
+      let fields := spelling.splitOn "."
+      if let some (.integer n) := cursor.endpoint? {site with text := root} fields.getLast! (fun () => ".".intercalate fields.dropLast) then
         return toString n
     if !cursor.hasPlace root && hidden root then
       syntaxError site s!"no visible place '{root}'"

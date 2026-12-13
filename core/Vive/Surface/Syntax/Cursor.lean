@@ -15,7 +15,7 @@ structure Cursor where
   pos : Nat := 0
   placeNames : Std.HashSet String := {}
   fieldNames : NamedPlaces := {}
-  scalarEndpoint? : String → NumericMember → Option ScalarEndpoint := fun _ _ => none
+  scalarEndpoint? : Option Token → String → NumericMember → Option ScalarEndpoint := fun _ _ _ => none
   typeName? : Option TypeLookup := none
   deriving Inhabited
 
@@ -40,9 +40,9 @@ def Cursor.hasPlace (c : Cursor) (name : String) :=
   Identifier.valid name || name.front == '`' || c.hasPlace name || Identifier.privateName name
 
 /-- A place shadows a type in a dotted expression. -/
-@[inline] def Cursor.endpoint? (c : Cursor) (root field : String) (typeName : Unit → String) : Option ScalarEndpoint :=
+@[inline] def Cursor.endpoint? (c : Cursor) (root : Token) (field : String) (typeName : Unit → String) : Option ScalarEndpoint :=
   (NumericMember.named? field).bind fun member =>
-    if c.hasPlace root then none else c.scalarEndpoint? (typeName ()) member
+    if c.hasPlace root.text then none else c.scalarEndpoint? (some root) (typeName ()) member
 
 open scoped Pass.Recursion
 
@@ -78,7 +78,8 @@ def expect (spelling : String) : Parse Unit := do
     A label describes the callee and uses the fragment's original name. -/
 def Token.operandName (t : Token) : Token :=
   match t.role with
-  | .spelling key => if Identifier.privateName t.text then {t with text := key,role := .ordinary} else t
+  | .spelling key | .qualified _ (some key) =>
+    if Identifier.privateName t.text then {t with text := key,role := .ordinary} else t
   | _ => t
 
 @[inline] def Parser.fieldLabel (spelling : Token → Token := id) (physical := false) : Parse Token := do
@@ -167,7 +168,7 @@ def Parser.signedNumber : Parse Int := do
 def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) (after := c.pos) : Expr := Id.run do
   if !fields.isEmpty then
     let typeName := fun () => (callName root fields.pop).text
-    if let some value := c.endpoint? root.text fields.back!.text typeName then
+    if let some value := c.endpoint? root fields.back!.text typeName then
       -- A raw endpoint is already a word. Keep the bit selector
       -- on that word when a subscript follows its final field.
       if fields.back!.text == "bits" && c.tokens[after]?.any (·.text == "[") then
@@ -180,7 +181,7 @@ def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) (after :
         let n := fields.size - drop
         unless (EncodingPart.ofName? fields[n]!.text).isSome do break
         let typeName := fun () => (callName root (fields.extract 0 (n-1))).text
-        if let some v := c.endpoint? root.text fields[n-1]!.text typeName then
+        if let some v := c.endpoint? root fields[n-1]!.text typeName then
           return (fields.extract n fields.size).foldl .field (v.expr root)
   return fields.foldl .field (c.placeExpr root)
 

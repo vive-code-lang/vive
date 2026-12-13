@@ -98,7 +98,7 @@ structure SyntaxContext where
   places : Std.HashSet String
   fieldNames : Surface.NamedPlaces := {}
   exits : Frame.LogicalExits
-  scalarEndpoint? : String → NumericMember → Option ScalarEndpoint := fun _ _ => none
+  scalarEndpoint? : Option Token → String → NumericMember → Option ScalarEndpoint := fun _ _ _ => none
   callable? : Token → Option Frame.Callable := fun _ => none
   views : Frame.Callables.InputViews := {}
   enclosingExit? : Option Frame.LogicalExits := none

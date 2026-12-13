@@ -175,6 +175,14 @@ def typeAt? (s : Callables) (site : Site) (name : String) : Option String := do
   let some scope := s.scopeAt? site | return s.nominals.resolve name
   (scope.nominals : TypeNames).literal? s.nominals name
 
+/-- Resolve the constructor at its token. Each explicit argument was bound
+    at the token that supplied it before the parser joined the spelling. -/
+def appliedAt? (s : Callables) (t : Token) (spelling : String) : Option String := do
+  let root := Source.Targets.name spelling
+  let key ← s.typeAt? t.toSite ({t with text := root} : Token).operandName.text
+  if root == spelling then return key
+  return key ++ s.nominals.annotation (spelling.drop root.length)
+
 def typeName? (s : Callables) : Option TypeLookup :=
   if s.definitions.isEmpty then none else some (Dimension.lookup s.nominals s.typeAt?)
 

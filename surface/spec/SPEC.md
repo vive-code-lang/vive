@@ -2590,7 +2590,10 @@ a private `read` even if its client supplies a different `read` for
 For example, `{task}_native` uses the cell's scope and `native_{task}`
 uses the template's. In a generated record, variant, resource, alias,
 procedure header or body, each type name uses the scope of the file
-that supplied it. This includes the type in `Unit.from_bits(x)` or
+that supplied it. For `Lane<Arg>.max.bits`, the template can supply
+`Lane` while the caller supplies `Arg`. A place shadows a type name
+only once visible. In `Unit:Unit := Unit.max`, the initializer reads
+the type's limit. The same scope rule applies to `Unit.from_bits(x)`,
 `type.size n Unit` and each family in an array count. When the client
 passes `Lane` for `Arg` in `u8[Lane.len + Arg::First]`, the two terms
 can refer to different families. A literal type

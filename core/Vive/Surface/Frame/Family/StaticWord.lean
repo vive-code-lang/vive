@@ -27,7 +27,7 @@ def checked (path : String) (site : Site) (v : Int) : Except String Int :=
 
 /-- The logical parser exposes integer endpoints as ordinary literals.
     Leave a floating endpoint available for a subsequent raw bit selector. -/
-def scalarEndpoint? (ty : String) (key : NumericMember) :=
+def scalarEndpoint? (_origin : Option Token) (ty : String) (key : NumericMember) :=
   (scalarMember? Core.TypeExpr.builtinAtom ty key).filter (fun value => value matches .integer ..)
 
 /-- At expansion time a type can come from an enclosing row. Only

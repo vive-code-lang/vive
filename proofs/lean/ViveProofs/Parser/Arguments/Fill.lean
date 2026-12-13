@@ -168,7 +168,8 @@ private theorem labelFields_iff : Reads (dottedFields (Parser.fieldLabel id true
 
 theorem operandName_self (t : Token) (plain : ¬Vive.Identifier.privateName t.text) :
     t.operandName = t := by
-  cases role : t.role <;> simp [Token.operandName,role,plain]
+  unfold Token.operandName
+  split <;> simp [plain]
 
 def OperandLabel (s : Cursor) (key : Token × Token) (t : Cursor) :=
   ∃ text u, LabelName (token s).operandName.text ∧ Steps LabelField (token s).operandName.unquoted.text (advance s) text u ∧
