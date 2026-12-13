@@ -927,6 +927,11 @@ and known success destinations. The ordinary type of a computed
 argument can determine the shared type parameter for a bare numeric
 literal or a `.(...)` constructor. A bracket list containing only
 these forms or nested lists of them can use that same context.
+When only integer literal expressions determine a shared type, it
+defaults to `i64` if any contains a negative literal and to `word`
+otherwise. A shift count or the condition of a choice does not affect
+that default. This rule applies through nested rows and through generic
+calls whose inputs are all literal expressions.
 With `fn first<T>(a b:T) -> value:T => a`,
 `item := first(9, u16(n))?` infers `u16`, and
 `first(1.5, f32(2))?` infers `f32`. The same rule applies to

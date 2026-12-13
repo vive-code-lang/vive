@@ -250,16 +250,28 @@ def negativeAtom (e : Expr) := (negatedInteger? e).any (· != 0)
 def signedLiterals (a b : Expr) :=
   (negativeAtom a && integerAtom b) || (negativeAtom b && integerAtom a)
 
-/-- A typed operand fixes the arithmetic width of its subtree. Counts
-    constrain only the shift distance, even when the data is a literal. -/
-def contextualInteger : Expr → Bool
-  | .literal .. => true
-  | .unary op x => (op.text == "~" || op.text == "-") && contextualInteger x
-  | .binary op x y =>
-    contextualInteger x && ((IntegerOp.shift? op.text).isSome || (commonArithmetic op.text && contextualInteger y))
-  | .call {text := "if word", ..} ⟨[_,a,b]⟩ => contextualInteger a && contextualInteger b
-  | .propagate _ arg => contextualInteger arg
-  | _ => false
+/-- The default signedness of integer literal expressions. A typed data
+    operand fixes its own width. Neither a shift count nor a condition
+    constrains the type of the value. -/
+def literalSign? : Expr → Option Bool
+  | .literal .. => some false
+  | e@(.unary op x) =>
+    if negativeAtom e then some true
+    else if op.text == "~" || op.text == "-" then literalSign? x else none
+  | .binary op x y => do
+    let a ← literalSign? x
+    if (IntegerOp.shift? op.text).isSome then return a
+    guard (commonArithmetic op.text)
+    let b ← literalSign? y
+    return a || b
+  | .call {text := "if word", ..} ⟨[_,x,y]⟩ => do
+    let a ← literalSign? x
+    let b ← literalSign? y
+    return a || b
+  | .propagate _ arg => literalSign? arg
+  | _ => none
+
+def contextualInteger (e : Expr) := (literalSign? e).isSome
 
 /-- A decimal expression without a typed operand can take a peer's
     precision. Name resolution distinguishes intrinsics from procedures. -/

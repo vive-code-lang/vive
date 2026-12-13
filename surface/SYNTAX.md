@@ -578,6 +578,13 @@ can use the type of another row. With `b:u16`, `[[1 2], [b 4]]` has
 type `u16[2][2]`. The compiler reads the types first and evaluates
 arguments in order.
 
+When only integer literals determine the type, a negative literal
+selects `i64`. Both `first(1, -2)?` and `[-2, 1]` use `i64` for
+their two values. With no negative literal, the default is `word`.
+A positive literal above `i64.max` cannot share that signed type.
+For unsigned wrapping arithmetic, specify `word`. In a `[wrapping]`
+function, `first<word>(-1, 9223372036854775808)?` returns `word.max`.
+
 Use `T:integer` for arithmetic on an integer type parameter.
 For example, `fn advance<T:integer>(x:T):T => x + 2` uses the
 caller’s range and signedness. If `x` is an `i8` equal to 126,

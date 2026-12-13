@@ -534,6 +534,20 @@ pub fn caller(n:word) -> cell field rounded:word
         assert observe(fn, 0) == (0x3ff0000000000000, 0x8000000000000000, 0x3ff0000000000000)
         self.check_framed()
 
+    def test_negative_literal_sets_the_default_integer_type(self):
+        fn = self.export("""record Pair<T> a b:T derive copy forget
+fn same<T>(x:T):T => x
+fn last<T>(a b:T):T => b
+pub fn caller(n:word) -> picked cell fraction:word
+  value := last(same(2)?, same(-1)?)?
+  rows := [[1, 2], [if n == 0 then -2 else 3, 4]]
+  pair := Pair(same(-3)?, 0.5)
+  return value.bits, rows[1][0].bits, pair.a.bits
+""", [WORD])
+        assert observe(fn, 0) == (2**64 - 1, 2**64 - 2, 0xc008000000000000)
+        assert observe(fn, 1) == (2**64 - 1, 3, 0xc008000000000000)
+        self.check_framed()
+
     def test_computed_constructor_context(self):
         fn = self.export("""record Cell repr C value:u16 derive copy forget
 record Pair<T> repr C a b:T derive copy forget

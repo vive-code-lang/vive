@@ -17,17 +17,17 @@ structure OperandHints (m : Type → Type) (α : Type) where
   floating : Expr → m Bool
   target : Token → m String
 
-/-- An independent operand fixes the type. A decimal or an inferred
-    call can still provide a default for a whole number or initializer. -/
+/-- A fixed operand wins. Otherwise a decimal defaults to f64,
+    a negative integer literal to i64, and other integers to word. -/
 private inductive Evidence where
-  | typed | defaulted | literal
+  | typed | floating | signed | literal
 
 private def OperandHints.evidence {m : Type → Type} [Monad m] (h : OperandHints m α) : Expr → m Evidence
   | .binary {text := ":", ..} (.name _) x => h.evidence x
   | .propagate _ e => h.evidence e
   | e => do
-    if contextualInteger e then return .literal
-    if ← h.floating e then return .defaulted
+    if let some signed := literalSign? e then return if signed then .signed else .literal
+    if ← h.floating e then return .floating
     let .call t ⟨args⟩ := e | return .typed
     if t.text == "." then return .literal
     -- A row or an open generic result can inherit a peer's type.
@@ -37,24 +37,31 @@ private def OperandHints.evidence {m : Type → Type} [Monad m] (h : OperandHint
       let some c := h.calls.find? (← h.target t) | return .typed
       let [out] := c.successResults | return .typed
       unless out.type.any (needsTypeArgument c.typeParams) do return .typed
-    let mut k := if row then Evidence.literal else .defaulted
+    let mut k := Evidence.literal
     for x in args do
       match ← h.evidence x with
       | .typed => return .typed
-      | .defaulted => k := .defaulted
+      | .floating => k := .floating
+      | .signed => if k matches .literal then k := .signed
       | .literal => pure ()
     return k
 
 private structure Peers (α : Type) where
   typed : Array α := #[]
-  defaults : Array α := #[]
+  floats : Array α := #[]
+  signed : Array α := #[]
   literals : Array α := #[]
+
+private def Peers.groups (p : Peers α) := [p.typed,p.floats,p.signed,p.literals]
+
+private def Peers.computed (p : Peers α) := p.typed ++ p.floats ++ p.signed
 
 private def OperandHints.addPeer {m : Type → Type} [Monad m] (h : OperandHints m α)
     (p : Peers β) (x : α) (v : β) : m (Peers β) := do
   match ← h.evidence (h.term x) with
   | .typed => return {p with typed := p.typed.push v}
-  | .defaulted => return {p with defaults := p.defaults.push v}
+  | .floating => return {p with floats := p.floats.push v}
+  | .signed => return {p with signed := p.signed.push v}
   | .literal => return {p with literals := p.literals.push v}
 
 /-- A known place or computed value supplies the type of the other
@@ -65,8 +72,8 @@ def OperandHints.arrayType {m : Type → Type} [Monad m] [MonadLiftT (Except Str
   let types ← if known.isEmpty then do
     let mut p := {}
     for x in values do p ← h.addPeer p x x
-    let peers := if p.typed.isEmpty then p.defaults else p.typed
-    (if peers.isEmpty then values else peers.toList).mapM h.ordinary
+    let peers := p.groups.find? (!·.isEmpty)
+    (peers.getD #[]).toList.mapM h.ordinary
     else pure known
   let resolve : Except String String := do
     let first :: rest := types | throw "a fixed array needs at least one element"
@@ -108,7 +115,7 @@ private def NamedConstructor.infer {m : Type → Type} [Monad m] [MonadLiftT (Ex
     else p ← h.addPeer p value (formal,value)
   -- Keep checking peers of equal priority against one another.
   -- Later groups can fill only the parameters still missing.
-  for peers in [p.typed, p.defaults, p.literals] do
+  for peers in p.groups do
     let known := bindings
     for (formal,value) in peers do
       if (Core.TypeGrowth.variables formal).any (fun (p,_) => (known.lookup p).isNone) then
@@ -170,11 +177,11 @@ def OperandHints.nestedHints {m : Type → Type} [Monad m] (h : OperandHints m �
   unless resolved.typeParams.isEmpty do
     let mut p := {}
     for (f,x) in inputs do p ← h.addPeer p x (f,x)
-    let contextual := p.defaults ++ p.literals
+    let contextual := p.floats ++ p.signed ++ p.literals
     let wanted := resolved.typeParams.filter fun param =>
       contextual.any fun (f,_) => f.type.any (needsTypeArgument [param])
     unless wanted.isEmpty do
-      for (f,x) in p.typed ++ p.defaults do
+      for (f,x) in p.computed do
         if f.type.any (needsTypeArgument wanted) && (h.declared (h.term x)).isNone then
           known := known.push (f, ← h.ordinary x)
       let .ok instance_ := h.calls.inferStorage c known | return {}
@@ -194,7 +201,7 @@ def OperandHints.producedType? {m : Type → Type} [Monad m] (h : OperandHints m
     let mut p := {}
     for (f,x) in c.inputs.zip (← arguments) do
       p ← h.addPeer p x (f, ← h.ordinary x)
-    let .ok instance_ := h.calls.inferExpression c (p.typed ++ p.defaults ++ p.literals) none | return none
+    let .ok instance_ := h.calls.inferExpression c (p.computed ++ p.literals) none | return none
     c := instance_
   let [out] := c.successResults | return none
   return out.type <|> c.frame.resultType out.name
