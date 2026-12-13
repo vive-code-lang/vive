@@ -6,6 +6,7 @@ import Vive.Core.Reference.Library.WordVector.Edit.Reader
 import Vive.Core.Reference.Library.WordVector.Erase.Reader
 import Vive.Core.Reference.Library.WordVector.Transfer.Reader
 import Vive.Core.Reference.Library.BufferRepeat.Resize.Reader
+import Vive.Core.Reference.Library.BufferRepeat.Overwrite.Reader
 import Vive.Core.Reference.Library.Compaction.Clear
 import Vive.Core.Reference.Library.Collection.Dense.Insert.Indexed
 import Vive.Core.Reference.Library.Collection.Dense.Batch.Extend
@@ -56,6 +57,13 @@ def splitOff :=
     "Refuses an invalid cut or denied allocation before changing the source"
     "Retains the source capacity and cut, accounting for any new allocation" "suffix length")
     (packed [some 0,some 1,none] 2) (WordVector.Transfer.Request.spec (q:=.splitOff)) (fun p => WordVector.Transfer.cases_ p .splitOff)
+def fill (wordCopy : Bool) :=
+  rule "BufferRepeat.Overwrite.Request.spec"
+    "a vector with length ≤ capacity < 2^64, a word index and count, and a seed the checker allows copying and forgetting"
+    "repeats the seed over the range, retaining any surrounding residents"
+    "a gap or mathematical end past capacity leaves the vector and memory intact"
+    "retains capacity and seed, accounting for any suffix trimmed before growth" "residents filled"
+    (BufferRepeat.Overwrite.Request.spec (w:=wordCopy)) (BufferRepeat.Overwrite.read? wordCopy)
 def extendTo (wordCopy : Bool) :=
   rule "Vive.Core.Reference.Library.BufferRepeat.Fill.Request.spec" "A vector with length ≤ capacity < 2^64, a target length and a copyable seed"
     "Appends copies up to the target, retaining a longer prefix unchanged"
@@ -161,6 +169,7 @@ def get : Registry
   | "vector_swap",[.word] => some (edit .swap (scalar 3) "Swaps the two selected words" bad)
   | "vector_drop",[.word] => some (edit .release (scalar 1) "Disposes the vector" "Always succeeds")
   | "vector_append",[.word] => some append
+  | "vector_fill_reserved",[t] => some (fill (t == .word))
   | "vector_extend_to",[t] => some (extendTo (t == .word))
   | "vector_grow_to",[t] => some (grow (t == .word))
   | "vector_resize_exact",[t] => some (resize (t == .word) true)

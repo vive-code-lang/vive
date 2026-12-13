@@ -295,6 +295,10 @@ Filling two positions at index one with `u8(33)` then yields `a!!yz`.
 For a long fill of a multi-byte value, the library writes a short run
 and reuses it as the source of bulk copies. The [vector fill benchmark](../../benchmarks/cases/stdlib/vectors/std_vector_fill/README.md)
 measures this on initialized storage and on the reserved tail.
+The [fill model](../Vive/Core/Reference/Library/BufferRepeat/Overwrite/Model.lean)
+covers both paths, including repeated copies from the filled prefix.
+The selected Reference bound is $42+15n$ for $n$ elements filled,
+zero on refusal.
 
 ## Follow one record through both exits
 

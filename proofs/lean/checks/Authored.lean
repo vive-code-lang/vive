@@ -60,7 +60,8 @@ run_cmd
                     ("vector_push",.owner),("vector_insert",.owner),
                     ("vector_push_reserved",.owner),("vector_insert_reserved",.owner),
                     ("vector_extend",pair),("vector_assign",pair),
-                    ("vector_push_slice",pair),("vector_write_reserved",pair)] do
+                    ("vector_push_slice",pair),("vector_write_reserved",pair),
+                    ("vector_fill_reserved",.word),("vector_fill_reserved",pair)] do
     let req ← IO.ofExcept (lib.query name [ty])
     let some model := chooseRule lib.rules req | throwError "missing model for {name}"
     discard <| IO.ofExcept (model.certify req)
