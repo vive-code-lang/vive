@@ -110,6 +110,23 @@ def rounding(work, draft, vive):
     assert list(map(int, values)) == [0, 0x3ff0000000000000, 0x8000000000000000, 0x7ff8000000000000]
 
 
+def imported_values(work, draft, vive):
+    caller, provider = work / "buyer", work / "producer"
+    for path, module in ((caller, "buyer"), (provider, "cap")):
+        path.mkdir()
+        manifest = f'[package]\nname="{path.name}"\nversion="1"\n[[module]]\nname="{module}"\nsurface=["lib.vive"]\n'
+        if path == caller:
+            manifest += '[dependencies]\nproducer = { path = "../producer" }\n'
+        (path / "vive.toml").write_text(manifest)
+    (provider / "lib.vive").write_text("module cap; pub domain Size = 0..63; pub limit()->Size => 22;\n"
+                                       "pub put(edit dst:Bytes,x:Size)->Size { dst[0] = x; return x; }\n")
+    (caller / "lib.vive").write_text("module buyer; import cap as a; import cap as b;\n"
+                                     "pub main(edit dst:Bytes)->b.Size => a.put(dst,b.limit());\n")
+    assert main(["--write", str(caller)], draft=draft, vive=vive) == 0
+    result = run(vive, "run", caller, "--entry", "buyer.main", "--inputs", "hex:ff")
+    assert result == {"status": "ok", "result": 22, "mutableBytes": [[22]]}
+
+
 def aliased_values(work, draft, vive):
     root = work / "modules"
     archived("surface/tests/modules/fixtures", root,
@@ -235,6 +252,7 @@ def check(draft, vive):
         scopes.replay(Path(tmp), draft, vive)
         prefixes(Path(tmp), draft, vive)
         aliased_values(Path(tmp), draft, vive)
+        imported_values(Path(tmp), draft, vive)
         path = Path(tmp) / "input.vive"
         packed_family(path, draft, vive)
         implicit_result(path, draft, vive)

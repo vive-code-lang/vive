@@ -1,6 +1,5 @@
 """Translate draft value declarations with types supplied by the old checker."""
 import re
-from collections import defaultdict
 
 from . import assignments, braced, providers
 from .providers import Review
@@ -53,10 +52,12 @@ class Module:
         self.tags = {self.lexical(n): dict(arms) for n, arms in checked.get("sums", {}).items()}
         self.projections = report.get("projections", set())
         self.value_bodies.update(self.projections)
-        self.instances = defaultdict(list)
-        for f in self.functions.values():
+        self.modes = {self.target(n): modes for n, modes in report.get("modes", {}).items()}
+        for n, f in self.functions.items():
+            modes = [f["access"].get(label) for label, _ in f["parameters"]]
+            self.modes[n] = modes
             if origin := f.get("template_instance"):
-                self.instances[self.lexical(origin["declaration"])].append(f)
+                self.modes.setdefault(self.lexical(origin["declaration"]), modes)
         self.needs_result = False
 
     def target(self, name):
@@ -176,10 +177,8 @@ class Function:
                     args[pos] = f"word({args[pos]})"
             call = f"{name}({', '.join(args)})?"
             return f"{result}({call})" if result in m.domains else call
-        elif key in m.functions or key in m.instances:
-            fn = m.functions.get(key) or m.instances[key][0]
-            for pos, (label, _) in enumerate(fn["parameters"]):
-                mode = fn["access"].get(label)
+        elif key in m.modes:
+            for pos, mode in enumerate(m.modes[key]):
                 if mode in ("edit", "take"):
                     args[pos] = ("edit " if mode == "edit" else "move ") + args[pos]
             suffix = "?"

@@ -141,18 +141,23 @@ private def migrationTree (r : Compiler.Package.SourceRequest) (input : Compiler
     ("line",toJson d.header.number), ("column",toJson d.header.column), ("words",toJson d.header.words)]
   let mut symbols := []
   let mut modules := []
+  let mut modes := []
   let imports := parsed.imports.foldl (fun all dep => all.insert dep.alias.text dep.path.text) m.imports
   for (alias,key) in imports do
     let .ok imported := input.prepared.scope.module? key | continue
     symbols := symbols ++ visibleSymbols imported (alias ++ ".")
     if imported.package != r.identity then
       modules := (alias,toJson (imported.package,imported.name)) :: modules
+      -- A separately admitted callable can have no body in the local index.
+      for fn in ← Surface.Package.appendSignatures imported.package none #[] imported do
+        let member := fn.name.drop (imported.name.length + 1)
+        modes := (alias ++ "." ++ member, toJson (fn.parameters.map (·.mode))) :: modes
   let bodies := index.functions.filterMap fun f =>
     if f.decl.value matches .function {body := .statements _, ..} then some f.decl.name.text else none
   let privateNames := (input.prepared.privateNames.getD disk {}).toList.map fun (n,id) => (id,toJson n)
   return Json.mkObj [("tree",Surface.SyntaxJson.tree parsed), ("frames",.arr rows), ("checked",checked),
     ("api",.arr localApi), ("symbols",Json.mkObj (symbols ++ visibleSymbols m "" ++ privateNames)),
-    ("modules",Json.mkObj modules),("bodies",toJson bodies)]
+    ("modules",Json.mkObj modules),("modes",Json.mkObj modes),("bodies",toJson bodies)]
 
 open Compiler.Package in
 private def packageReport (r : SourceRequest) (input : LoadedSources) (checked : Core.Checked)
