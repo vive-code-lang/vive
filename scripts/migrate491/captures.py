@@ -26,7 +26,7 @@ class Fragment:
         return changed
 
 
-def _insert(src, row, first, values, front):
+def insert_inputs(src, row, first, values, front):
     parens = first < len(row) and row[first].text == "(" and row[first].start == row[first-1].end
     if parens:
         gap = ", " if len(row) > first + 2 else ""
@@ -41,7 +41,7 @@ def _insert(src, row, first, values, front):
 
 def _expose(fragment, src, row, rows, gaps):
     for name in sorted(fragment.conflicts):
-        src.review(row[0].start, f"the draft range selected the caller's {name}. "
+        src.review(row[0].start, f"the draft selected the caller's place {name}. "
                    f"Rename the fragment input {name} and pass the caller's place separately.")
     names = sorted(fragment.inputs)
     if not names:
@@ -52,7 +52,7 @@ def _expose(fragment, src, row, rows, gaps):
     # intact by supplying a prefix in this case, or a same-name suffix.
     front = any(t.text == "=" for t in row[first:end])
     inputs = [("syntax " if name in fragment.workers else "place ") + name for name in names]
-    _insert(src, row[:end], first, inputs, front)
+    insert_inputs(src, row[:end], first, inputs, front)
     for site in fragment.callers:
         caller, args = rows[site]
         if not front and site in gaps:
@@ -60,10 +60,16 @@ def _expose(fragment, src, row, rows, gaps):
             if last.column == gaps[site]:
                 continue
         first = 2 if args[0].text == "expand" else 1
-        _insert(caller, args, first, names if front or site in gaps else [".."], front)
+        insert_inputs(caller, args, first, names if front or site in gaps else [".."], front)
 
 
-def rewrite(files):
+def operands(op):
+    # A frame window contains its base, offset and count.
+    arguments = set(op["words"][1:]) - set(op["targets"])
+    return {n for arg in arguments for n in re.split(r"[\[\],]", arg)}
+
+
+def rewrite(files, sdk=()):
     fragments = defaultdict(Fragment)
     for src in files.values():
         for call, (provider, (line, bindings)) in src.trace("fragment_use"):
@@ -125,16 +131,13 @@ def rewrite(files):
             for op in proc["body"]:
                 site = op["location"]
                 if fragment := owner.get(site):
-                    # A frame window contains its base, offset and count.
-                    operands = set(op["words"][1:]) - set(op["targets"])
-                    outer = {n for operand in operands for n in re.split(r"[\[\],]", operand)
-                             if n in slots and slots[n] is not fragment}
+                    outer = {n for n in operands(op) if n in slots and slots[n] is not fragment}
                     called = {workers[target][0] for target in op["targets"]
                               if target in workers and workers[target][1] is not fragment}
                     fragment.observe(outer, called, words[site], forwarded[site])
 
     # A nested call also needs any caller bindings forwarded implicitly.
-    pending = list(fragments.values())
+    pending = [*fragments.values(), *sdk]
     while pending:
         inner = pending.pop()
         for site in inner.callers:

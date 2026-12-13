@@ -11,7 +11,7 @@ import tomllib
 
 from . import (assignments, builtins, byte_index, call_order, calls, captures, collections, conditions, forwarding, imports,
                interfaces, literals, loops, methods, namespaces, native, numbers, packages, parallel, policies,
-               products, returns, signatures, spawn, substitutions, templates, values)
+               products, returns, sdk_fragments, signatures, spawn, substitutions, templates, values)
 from .build import ROOT, observer
 from .draft import observe_files
 from .edits import Source
@@ -33,14 +33,15 @@ def rewrite(src):
     return ()
 
 
-def propose(paths, draft, features=(), libraries=()):
+def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
     if len(paths) == 1 and (paths[0].is_dir() or paths[0].suffix in (".toml", ".vpkg")):
         if libraries:
             raise ValueError("project sources select providers in the manifest")
         manifests, files = observe_project(paths[0], draft, features)
     else:
         manifests, files = {}, observe_files(paths, draft, libraries)
-    captures.rewrite(files)
+    sdk = sdk_fragments.bind(files, lambda path: current(vive, ["signature", ROOT / path]))
+    captures.rewrite(files, sdk)
     for src in files.values():
         modules = rewrite(src)
         if manifests and modules:
@@ -172,7 +173,7 @@ def main(argv, *, draft=None, vive=ROOT / "vive"):
     args = parser.parse_args(argv)
     paths = [path.resolve() for path in args.paths]
     try:
-        files, result = propose(paths, draft or observer(), args.feature, args.core_library)
+        files, result = propose(paths, draft or observer(), args.feature, args.core_library, vive=vive)
         changed = sorted(path for path in files if result[path] != files[path].text)
         if not args.write:
             for path in changed:

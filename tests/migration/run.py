@@ -39,6 +39,7 @@ OUTCOMES = {
     "residents": 10212020,
     "schemas": 5,
     "scopes": 19,
+    "sdk_fragments": 354,
     "sequence_reads": 114,
     "templates": 307,
     "tuple_choices": 537214,
@@ -327,6 +328,17 @@ def fragment_range(path, draft, vive):
     assert run(vive, "run", path, "--entry", "main")["result"] == 1561
 
 
+def sdk_capture(path, draft, vive):
+    src = (HERE / "sdk_fragments.vive491").read_text()
+    rebound = src.replace("fragment Align\n", "fragment Align fraction\n").replace("expand Align\n", "expand Align 3\n")
+    worker = src.replace("fn main():word\n", "fn main():word\n  clz := fn(x:word) => 61\n")
+    for source, value in ((rebound, 354), (worker, 434)):
+        path.write_text(source)
+        assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", path, "--entry", "main")["value"] == value
+        assert main(["--write", str(path)], draft=draft, vive=vive) == 1
+        assert path.read_text() == source
+
+
 def check(draft, vive):
     with tempfile.TemporaryDirectory() as tmp:
         packages(Path(tmp), draft, vive)
@@ -346,6 +358,7 @@ def check(draft, vive):
         implicit_result(path, draft, vive)
         case_call(path, draft, vive)
         fragment_range(path, draft, vive)
+        sdk_capture(path, draft, vive)
         binary = Path(tmp) / "main"
         for name, word in [*OUTCOMES.items(), ("permit", 763)]:
             shutil.copyfile(HERE / (name + ".vive491"), path)
