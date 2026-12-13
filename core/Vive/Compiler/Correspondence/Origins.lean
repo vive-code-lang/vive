@@ -73,7 +73,12 @@ def Context.frame (c : Context) (i : ProcInstance) (n : String) (raw : Package.B
   let d := decl raw.decl i n
   let temps := (List.range (raw.code.filter snapshot).size).map fun j =>
     ({name := s!"(key snapshot {j})",ty := .word} : Slot)
-  let body := rows.map fun (pc,_) => d.body[pc]?.getD {location := d.location, content := .text []}
+  let body := rows.map fun (pc,ins) =>
+    let line := d.body[pc]?.getD {location := d.location, content := .text []}
+    -- SSA must read the original key home even when an earlier copy is still live.
+    if (ins matches .step (.set _ (.reg _)) ..) && raw.code[pc]?.any snapshot then
+      {line with keySnapshot := true}
+    else line
   {d with locals := d.locals.map (relocate c.pool) ++ temps, callback := cb, body}
 
 def Context.expansion (c : Context) := action c.keys c.source c.linked c.named

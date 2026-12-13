@@ -9,6 +9,12 @@ and a reader. The [client](keys.vive) compares and hashes two packets and
 reads both payloads through the library. It also checks aliases, an empty
 record, a phantom type parameter and an outstanding mandatory resource.
 
+In `word_alias`, `value.hash result result` snapshots the old result before
+writing its hash. The input still holds a copy of the same word. From
+`proofs/lean`, run `lake lean checks/StructuralKeys.lean` to check that
+the independently interpreted source and the selected worker read the
+same slot for this snapshot.
+
 ## Exercise key derivation
 
 The [word fixture](keys.vive) hashes each integer from 0 through 3,499 and combines the results with XOR. The interpreter charges fuel for each derived instruction, including traversal of the key. From `core/` with the [Core tools](../README.md) built, run

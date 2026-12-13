@@ -16,9 +16,10 @@ pub fn triple() -> result:word
   using item := Triple(0, 1, 18446744073709551615)
   value.hash result item
 
-# The generated alias snapshot must avoid both names already in scope.
-pub fn word_alias(take result:word) -> result
+# Snapshot the aliased result while input holds the same word.
+pub fn word_alias(input:word) -> result:word
   let key_snapshot key_snapshot_:word
+  result = input
   value.hash result result
 
 pub fn repeated_word_hash(count:word) -> result:word
