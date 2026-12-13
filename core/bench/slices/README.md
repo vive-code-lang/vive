@@ -2,6 +2,8 @@
 
 A `T[]` in Surface (Core `slice<T>`) borrows a contiguous range of initialized elements. The vector and each element stay in their original allocations. A slice can coexist with overlapping slices of the same vector, including an element borrowed from another window. A live descendant keeps its source alive and prevents moving, resizing or writing the backing vector.
 
+The two vector readers in [`std.slice`](../../std/slice.vive) take `&buffer<T>` because `Vector<T>` is a transparent alias for `buffer<T>`. They borrow its initialized prefix. Slice readers and [matching operations](../../std/slice_match.vive) can be imported without loading the vector growth and mutation procedures.
+
 | Operation | Result |
 |---|---|
 | `vector_as_slice<T>` | Borrow the whole initialized vector. |

@@ -1,5 +1,4 @@
 import std.ordered_bound (OrderedBound)
-import std.slice
 
 places: word
 

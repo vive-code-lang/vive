@@ -1,13 +1,11 @@
-import std.owned_vector (Vector)
-
 places: word
 places item:&T@data data:T[] view:T[]@data
 
 arithmetic wrapping
 
 # An empty slice still borrows its source.
-pub fn vector_slice<T> data:&Vector<T> first end -> view => data[first..end]
-pub fn vector_as_slice<T>(data:&Vector<T>) -> view => data[..]
+pub fn vector_slice<T> data:&buffer<T> first end -> view => data[first..end]
+pub fn vector_as_slice<T>(data:&buffer<T>) -> view => data[..]
 
 namespace slice
   pub fn sub<T> data, first end -> view => data[first..end]
