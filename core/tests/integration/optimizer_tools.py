@@ -315,8 +315,7 @@ def surface_import_snapshot(tmp):
     assert opt('replay', snapshot, 'enter', '--through', 'input') == original
     assert json.loads(opt('replay', snapshot, 'enter', '--emit', 'reference', '--', '3'))['result'] == 6
 
-    bundled = dev_probe('std.utf8', 'utf8_validate', 'hex:c3a9', '--core-library', 'std/utf8.vive',
-                        '--out-dir', tmp, cwd=tmp)
+    bundled = dev_probe('std.utf8', 'utf8_validate', 'hex:c3a9', '--out-dir', tmp, cwd=tmp)
     assert bundled['match'] and bundled['native']['result'] == 2
 
 
