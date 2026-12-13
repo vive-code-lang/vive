@@ -59,10 +59,9 @@ structure Entry where
   arithmetic : ArithmeticMode
   locals? : Option (Array String)
   assembly : Bool
-  modeUse? : Option (Nat × String)
 
 def Entry.family (e : Entry) (path : String) : DeclarationFamily :=
-  ⟨e.params,e.body.rows,path,e.index+2,e.body.indent,e.statements,e.arithmetic,e.body.literal,resolve e.params e.body.rows e.locals?,e.assembly,e.modeUse?,none,none⟩
+  ⟨e.params,e.body.rows,path,e.index+2,e.body.indent,e.statements,e.arithmetic,e.body.literal,resolve e.params e.body.rows e.locals?,e.assembly,none,none⟩
 
 def Forbidden (raw : List Char) :=
   Directive.Starts raw "import" ∨ Directive.Definition raw [] ∨ Directive.Applies raw []
@@ -139,7 +138,6 @@ structure Publishes (path : String) (lines : Array String) (statements : Bool) (
     extends Definition path lines e where
   index : e.index = s.pos
   mode : e.arithmetic = s.arithmetic
-  modeUse : e.modeUse? = s.modeUse?
   context : e.statements = statements
   fresh : s.families[e.name.text]? = none
   once : ¬(statements && (e.body.rows.filter Vive.Surface.Frame.Collection.bodyMarker).size > 1)

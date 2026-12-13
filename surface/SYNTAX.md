@@ -1278,7 +1278,8 @@ Use an indexed edit when the caller has a sequence of updates for one
 resident. The body names the item and captures the outer places it uses.
 
 ```vive
-defaults word wrapping
+places: word
+arithmetic wrapping
 struct Score points
 
 fn add(edit rows:slots<Score>, at, edit attempts, amount) -> total
@@ -3009,23 +3010,18 @@ pub fn step [trap] (n:u8):u8 => n + 1
 stack, bypassing `on fail`. An explicit `+%` still wraps. A failed bounds
 check or a refused call inside `step` would still use its refusal handler.
 
-To set both the type of unannotated places and the arithmetic mode, write
-`defaults word wrapping`. This is equivalent to `places: word` followed by
-`arithmetic wrapping`. For example, `previous(0)` returns the maximum word.
+Choose the default type and arithmetic policy independently.
+Here `previous(0)` returns the maximum word.
 
 ```vive
-defaults word wrapping
-fn previous n => n - 1
+places: word
+arithmetic wrapping
+pub fn previous n => n - 1
 ```
 
-A family can define the place types and signatures shared by several files.
-Use `defaults ..Counters word wrapping` to instantiate `Counters` with the
-argument `word` and select wrapping arithmetic for subsequent declarations.
-If `family Counters T` begins with `defaults T wrapping`, write
-`defaults ..Counters word` for the same effect. An explicit mode overrides
-the family's choice for the caller. Use `instantiate Counters word` to
-keep the caller's current arithmetic mode. Procedures inside `Counters`
-use the mode where they were defined.
+Use `instantiate Counters word` to emit the declarations in a family.
+Each function uses the policy where it was defined. Your own policy stays
+in effect after instantiation.
 [Example with checked and wrapping subtraction](../core/tests/integration/source_forms/logical_calls/families.py)
 
 ### Use the caller’s floating-point environment

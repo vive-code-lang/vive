@@ -369,7 +369,8 @@ fn caller input -> choices matches snapshot
   places: word
   signature: tag:u8
   fn operation n => n - 1
-defaults ..Sample checked wrapping
+instantiate Sample checked
+arithmetic wrapping
 family Following
   fn later n => n - 1
 private fn current n => n - 1
@@ -388,24 +389,21 @@ fn caller n tag -> inner outer inherited
         assert observe(fn, 2, 13) == (1, 1, 1)
         self.check_framed()
 
-    def test_declared_family_defaults(self):
+    def test_imported_family_policy(self):
         (self.work / "lexical.vive").write_text("""codes Method = wrapping=13
 family Profile tag=0 T=word
-  defaults T wrapping
+  places: T
   fn fallback => tag
-  arithmetic checked
-defaults ..Profile Method::wrapping
+instantiate Profile Method::wrapping
+arithmetic wrapping
 family Following
   fn captured n => n - 1
 """)
         fn = self.export("""imports lexical
 places: word
-family Profile T
-  defaults T checked
 instantiate Following
 private fn direct n => n - 1
-defaults ..Profile word wrapping
-fn caller n -> ordinary inherited override
+pub fn caller [wrapping] n -> ordinary inherited override
   ordinary = fallback()?
   if try direct n hit
     ordinary = hit
@@ -418,9 +416,8 @@ fn caller n -> ordinary inherited override
         self.check_framed()
 
     def test_ambient_mode(self):
-        for prefix in ("arithmetic checked ambient\nfn caller", "defaults f64 wrapping ambient\nfn caller",
-                       "fn caller [wrapping ambient]"):
-            self.source.write_text(f"{prefix} x y:f64 -> :f64 = x + y\n")
+        for prefix in ("arithmetic checked ambient\npub fn caller", "pub fn caller [wrapping ambient]"):
+            self.source.write_text(f"{prefix} (x y:f64):f64 => x + y\n")
             self.check_framed()
 
     def test_inline_codes(self):

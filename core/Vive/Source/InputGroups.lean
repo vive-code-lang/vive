@@ -74,7 +74,7 @@ def Provider.plan (p : Provider) (imports : Frame.TemplateScope) (plans : Array 
   let mut signatures : Frame.Logical.Signatures := {}
   for (places,ts) in p.directives do
     if places then
-      defaults := (← Pass.finish (Frame.Logical.placeSettings defaults) {path := p.path,tokens := ts}).1.1
+      defaults := (← Pass.finish (Frame.Logical.placeDefaults defaults) {path := p.path,tokens := ts}).1
     else if Frame.Logical.isDefaults ts then
       defaults := (← Pass.finish (Frame.Logical.signatureDefaults defaults) {path := p.path,tokens := ts}).1
     else

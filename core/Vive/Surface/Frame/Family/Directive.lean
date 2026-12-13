@@ -62,7 +62,7 @@ def control (row : Substring) := (control? row).isSome
     (nextWord tail.str tail.stopPos.byteIdx tail.startPos.byteIdx).toOption.join == some second
 
 def assembly (row : Substring) := pair row "asm" "fragment"
-def applies (row : Substring) := starts row "instantiate" || pair row "defaults" ".."
+def applies (row : Substring) := starts row "instantiate"
 
 def statement (row : Substring) := starts row "fragment" || assembly row
 def defines (row : Substring) := starts row "family" || statement row

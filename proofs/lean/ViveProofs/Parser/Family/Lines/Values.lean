@@ -194,7 +194,7 @@ private theorem defaults (h : Declared.Defaults s env fs xs) : Written (xs.map (
     obtain ⟨_,_,line,_,rest,rfl⟩ := h
     exact List.forall_mem_cons.mpr ⟨line,ih rest⟩
 
-private theorem arranged (values : Declared.Arranged origin p fs s xs t policy) (h : Stream s) :
+private theorem arranged (values : Declared.Arranged origin p fs s xs t) (h : Stream s) :
     Written (xs.map (·.text)) := by
   unfold Declared.Arranged at values
   split at values
@@ -213,7 +213,7 @@ private theorem arranged (values : Declared.Arranged origin p fs s xs t policy) 
 
 theorem arguments (doc : Declared.Document (Declared.Application origin fs mode) path row n u) : Environment u.bindings := by
   obtain ⟨ts,scan,t,spec,_⟩ := doc
-  obtain ⟨xs,_,⟨_,hs,_⟩,_,eq⟩ := spec.2.2.2.2
+  obtain ⟨xs,⟨_,hs,_⟩,eq⟩ := spec.2.2.2.2
   rw [eq]
   exact environment _ (arranged hs ((stream scan).span (Declared.afterFirst_span.trans Declared.opening_span)))
 
@@ -224,7 +224,7 @@ def Saved (u : DeclarationFamily.Use) :=
 
 theorem saved (doc : Declared.Document (Declared.Application origin fs mode) path row n u) : Saved u := by
   obtain ⟨ts,scan,t,spec,_⟩ := doc
-  obtain ⟨xs,_,⟨_,hs,_⟩,_,eq⟩ := spec.2.2.2.2
+  obtain ⟨xs,⟨_,hs,_⟩,eq⟩ := spec.2.2.2.2
   have all := arranged hs ((stream scan).span (Declared.afterFirst_span.trans Declared.opening_span))
   intro v mem text roles got
   rw [eq] at mem

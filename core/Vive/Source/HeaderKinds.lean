@@ -14,7 +14,7 @@ def fileGroupDirective (row : Substring) : Bool :=
   startsWord row "imports" || startsWord row "providers" || publicImport row
 
 def Bodies.isPlaceDeclaration (s : Substring) :=
-  RowHead.begins s ["defaults"] || RowHead.begins s ["places"] || (s.dropPrefix? "places:".toSubstring).isSome
+  RowHead.begins s ["places"] || (s.dropPrefix? "places:".toSubstring).isSome
 
 def Bodies.isSignatureDeclaration (s : Substring) :=
   RowHead.begins s ["pub","signature"] || RowHead.begins s ["signature"] || (s.dropPrefix? "signature:".toSubstring).isSome

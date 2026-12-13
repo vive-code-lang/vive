@@ -288,15 +288,15 @@ signature edit: saved:word
 private fn remember(value, saved)
   saved = value
 
-defaults Count wrapping
+places: Count
+arithmetic wrapping
 family Sample operation
-  defaults Count checked
+  arithmetic checked
   fn operation n => n - 1
 instantiate Sample inner
 
-private defaults n => n - 1
+fn defaults n => n - 1
 
-defaults Count checked
 proc physical in val x:word out?:word ok = out err =
   set out 0
   call remember x out -> done done
@@ -305,7 +305,7 @@ done:
   return ok
 end
 
-fn caller n tag -> inside outside manual
+pub fn caller [checked] n tag -> inside outside manual
   inside = word(tag)
   if try inner n hit
     inside = hit

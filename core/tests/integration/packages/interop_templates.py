@@ -207,7 +207,7 @@ def literal_row_templates(tmp):
     policy = tmp / 'policy'
     policy.mkdir()
     (policy / "vive.toml").write_text('[package]\nname="policy"\nversion="1"\ntemplates=["lib.vive"]\n')
-    (policy / "lib.vive").write_text("family RowPolicy\n  defaults word wrapping\n")
+    (policy / "lib.vive").write_text("family RowPolicy\n  places: word\n")
     table = api / 'rules.vive'
     (api / 'vive.toml').write_text('[package]\nname="rules"\nversion="1"\ntemplates=["rules.vive"]\n'
                                   '[dependencies]\npolicy={path="../policy"}\n')
@@ -226,7 +226,8 @@ static table Extra
 static table Groups =
   static for name in [Main, Extra]
     name
-defaults ..RowPolicy
+instantiate RowPolicy
+arithmetic wrapping
 family Scorer name collection
   fn name val left:word -> result:word
     right := left + 1

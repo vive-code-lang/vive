@@ -299,11 +299,9 @@ def readRange (origin : Option RowOrigin) (paren : Bool) (fields omitted : List 
   let some result := fill origin args i omitted | syntaxError (← peek) "expected '..' as a complete template argument"
   return result
 
-def layout (paren : Bool) (s : Cursor) (fields : List TemplateFormal) (policy := false) :=
+def layout (paren : Bool) (s : Cursor) (fields : List TemplateFormal) :=
   if s.tokens.any (·.text == "..") s.pos then
-    let args := slots paren s fields
-    let tail := if policy && !paren then Logical.policyWidth s.tokens else 0
-    alignArguments (args.take (args.length - tail)) fields id
+    alignArguments (slots paren s fields) fields id
   else ArgumentRange.direct
 
 /-- Fill the omitted suffix in declaration order. Earlier operands are already
@@ -318,13 +316,12 @@ def fillDefaults (s : Cursor) (env : Substitution.Bindings) : List TemplateForma
     let rest ← fillDefaults s (env.insert f.key value) fs
     return ⟨f.key,value,s,s,f.input,none⟩ :: rest
 
-def explicitCount (paren policy : Bool) (s : Cursor) :=
-  let tail := if policy && !paren then Logical.policyWidth s.tokens else 0
-  (suffix paren s s.tokens.size).length - tail
+def explicitCount (paren : Bool) (s : Cursor) :=
+  (suffix paren s s.tokens.size).length
 
-def positional (paren policy : Bool) (fields : List TemplateFormal) : Parse (List Operand) := do
+def positional (paren : Bool) (fields : List TemplateFormal) : Parse (List Operand) := do
   unless fields.any optional do return ← actuals paren false fields
-  let n := explicitCount paren policy (← get)
+  let n := explicitCount paren (← get)
   if n ≥ fields.length then return ← actuals paren false fields
   let args ← actuals paren false (fields.take n)
   let env := Std.HashMap.ofList (args.map fun x => (x.key,x.text))
@@ -332,15 +329,15 @@ def positional (paren policy : Bool) (fields : List TemplateFormal) : Parse (Lis
     | syntaxError (← peek) "expected a family argument or a single-line default"
   return args ++ rest
 
-def arguments (origin : Option RowOrigin) (paren : Bool) (fields : List TemplateFormal) (policy := false) : Parse (List Operand) := do
-  match layout paren (← get) fields policy with
-  | .direct => positional paren policy fields
+def arguments (origin : Option RowOrigin) (paren : Bool) (fields : List TemplateFormal) : Parse (List Operand) := do
+  match layout paren (← get) fields with
+  | .direct => positional paren fields
   | .invalid => syntaxError (← peek) "expected one forwarded argument range within the declared parameters"
   | .gap before _ omitted _ => readRange origin paren fields omitted before.length
 
-def operands (params : Array TemplateFormal) (origin : Option RowOrigin := none) (policy := false) : Parse (List Operand) := do
+def operands (params : Array TemplateFormal) (origin : Option RowOrigin := none) : Parse (List Operand) := do
   let paren ← accept "("
-  let args ← arguments origin paren params.toList policy
+  let args ← arguments origin paren params.toList
   if paren then expect ")"
   return args
 
