@@ -1,7 +1,7 @@
-import ../../../../core/bench/read-span/host/entries.vive
+pub import "../../../../core/bench/read-span/host/entries.vive" (read_at, count_words, retry_cap)
 
 # Inspect another raw element without promising a narrow element domain.
-proc inspect_other in words:span value?:word ok = value err =
+pub proc inspect_other in words:span value?:word ok = value err =
   locals other:word
   span.load other words 1 ?
   set value 7
@@ -9,7 +9,7 @@ proc inspect_other in words:span value?:word ok = value err =
   return ok
 end
 
-proc fault_read in words:span mode:word value?:word ok = value err =
+pub proc fault_read in words:span mode:word value?:word ok = value err =
   eq mode 2 -> interrupted ordinary
 interrupted:
   fault
@@ -18,7 +18,7 @@ ordinary:
   return ok
 end
 
-proc report_error in words:span value?:word ok = value err = value
+pub proc report_error in words:span value?:word ok = value err = value
   set value 0
   span.load value words 0 -> present missing
 present:

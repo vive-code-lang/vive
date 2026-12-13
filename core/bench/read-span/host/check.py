@@ -29,10 +29,10 @@ def main():
         for signature, body, error in [
             ('a:span out?:word ok = out err =', 'owner.store a 0 1 ?', 'expected owner, found span'),
             ('a:span b?:span out?:word ok a b out err a', 'span.open b a 0 0 ?', 'must remain live on both exits'),
-            ('a:ref<word> out?:word ok = out err =', '', 'borrowed word/byte views'),
+            ('a:ref<word> out?:word ok = out err =', 'span.load out a 0 ?', 'expected span'),
         ]:
             source = temp / 'invalid.vive'
-            source.write_text(f'proc bad in {signature}\n  {body}\n  set out 0\n  return ok\nend\n')
+            source.write_text(f'pub proc bad in {signature}\n  {body}\n  set out 0\n  return ok\nend\n')
             failure = subprocess.run([compiler, 'export', source, 'bad', 'vive_bad'], capture_output=True, text=True)
             assert failure.returncode and error in failure.stderr, failure.stderr
         cc = os.environ.get('CC', 'cc')

@@ -1,6 +1,6 @@
 # Both exits expose the exact completed prefix. A failed read of the second
 # view leaves the first view's read from that iteration observable in last.
-private proc prefix in a:bytes b:bytes first:word cap:word seed:word result?:word next?:word last?:word ok = result next last err = result next last
+proc prefix in a:bytes b:bytes first:word cap:word seed:word result?:word next?:word last?:word ok = result next last err = result next last
   locals i:word sum:word x:word y:word
   set i first
   set sum seed
@@ -26,7 +26,7 @@ short:
   return err
 end
 
-proc observe in a:bytes b:bytes first:word cap:word seed:word status?:word result?:word next?:word last?:word ok = status result next last err =
+pub proc observe in a:bytes b:bytes first:word cap:word seed:word status?:word result?:word next?:word last?:word ok = status result next last err =
   call prefix a b first cap seed result next last -> completed refused
 completed:
   set status 1

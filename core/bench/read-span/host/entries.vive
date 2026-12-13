@@ -1,15 +1,15 @@
-proc read_at in words:span index:word value?:word ok = value err =
+pub proc read_at in words:span index:word value?:word ok = value err =
   span.load value words index ?
   return ok
 end
 
-proc count_words in words:span length?:word ok = length err =
+pub proc count_words in words:span length?:word ok = length err =
   span.len length words
   return ok
 end
 
 # Readers can alias. Publish both words together while keeping preceding byte writes.
-proc mixed in left:span first?:word right:span src:bytes dst:mutbytes mode:word length?:word ok = first length err =
+pub proc mixed in left:span first?:word right:span src:bytes dst:mutbytes mode:word length?:word ok = first length err =
   locals a:word b:word c:word
   span.load a left 0 ?
   span.load b right 0 ?
@@ -29,7 +29,7 @@ done:
 end
 
 # A retry attempt reuses the final backoff once it exhausts the schedule.
-proc retry_cap in intervals:span attempt:word cap?:word ok = cap err =
+pub proc retry_cap in intervals:span attempt:word cap?:word ok = cap err =
   locals count:word last:word index:word
   span.len count intervals
   eq count 0 -> empty select

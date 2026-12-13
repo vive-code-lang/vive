@@ -1,4 +1,4 @@
-proc frame in mode:word dst:mutbytes words:span sum?:word echo?:word ok = sum echo err =
+pub proc frame in mode:word dst:mutbytes words:span sum?:word echo?:word ok = sum echo err =
   locals a:word b:word c:word
   span.load a words 4 ?
   span.load b words 2 ?
@@ -17,7 +17,7 @@ aborted:
   fault
 end
 
-proc written_first in dst:mutbytes words:span out?:word ok = out err =
+pub proc written_first in dst:mutbytes words:span out?:word ok = out err =
   locals a:word b:word c:word
   bytes.store dst 0 19 ?
   span.load a words 4 ?
@@ -28,7 +28,7 @@ proc written_first in dst:mutbytes words:span out?:word ok = out err =
   return ok
 end
 
-proc huge in words:span out?:word ok = out err =
+pub proc huge in words:span out?:word ok = out err =
   locals a:word b:word c:word
   span.load a words 1 ?
   span.load b words 18446744073709551615 ?
@@ -38,7 +38,7 @@ proc huge in words:span out?:word ok = out err =
   return ok
 end
 
-proc recover in words:span out?:word ok = out err =
+pub proc recover in words:span out?:word ok = out err =
   locals a:word b:word c:word
   set a 37
   span.load a words 0 else short

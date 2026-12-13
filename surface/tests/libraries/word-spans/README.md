@@ -1,6 +1,6 @@
 # Read-only word inputs
 
-A Surface function that takes `view input:Words` borrows unsigned 64-bit elements for the duration of the call. Its length counts elements. A helper can borrow the entire input or a half-open window. `Value(input[index])` checks the index, reads one word and checks that word against the chosen numeric domain. For `[7, 256]` and `Value = 0..255`, reading index 0 returns 7. Index 1 traps at the domain check, and index 2 traps at the bounds check. [Indexed-read fixture](values/source.vive) · [Word input and window rules](../../../spec/SPEC.md#s-library-004)
+A Surface parameter such as `words:span` borrows unsigned 64-bit elements for the call. Its length counts elements. In [the client](borrowed.vive), `part := words[first..last]?` borrows a half-open window. The [provider](provider.vive) indexes that window from zero. Only the selected word must fit the requested result domain. [Word input and window rules](../../../spec/SPEC.md#s-library-004)
 
 ## Choose a test
 
@@ -14,14 +14,16 @@ A Surface function that takes `view input:Words` borrows unsigned 64-bit element
 
 ## Reproduce
 
-From the repository root after [building the compiler](../../../README.md), run the component tests for declaration binding and the standard library API.
+From the repository root after [building the compiler](../../../README.md), run
 
 ```sh
-python3 -m unittest surface.tests.component.test_word_span_bindings \
-  surface.tests.component.test_std_words
+./vive run surface/tests/libraries/word-spans/borrowed.vive --entry byte_at --inputs span:9,13,25 1 3 1
+python3 -m unittest surface.tests.component.test_word_span_bindings
+python3 core/bench/read-span/host/check.py --sanitize
+python3 core/bench/read-span/host/rust.py
 ```
 
-The binding tests examine Core formal positions, descriptor types and exit obligations. The standard library test assembles a temporary multi-file project and checks that aliases preserve nominal identity. For `test_word_span_source`, restore the `research` artifact group first. That test reads a retained provider declaration from `docs/research/results/readonly-word-spans/core.json.gz`. [Test workflow](../../../TESTING.md) · [Restore guide](../../../../docs/artifacts/README.md)
+The first call selects `[13,25]` and returns `Ok(25)`. Index 2 returns the provider's `Err` case. Selecting a word above 255 fails the narrowing step, even when the caller discards the byte. The component test replays [the histories](behavior.json) through a checked import. The native checks exercise real pointers and Rust slices. [Test workflow](../../../TESTING.md) · [Restore guide](../../../../docs/artifacts/README.md)
 
 For the original end-to-end replay, use the [pinned receiver commands and inputs](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/tests/libraries/word-spans/README.md#reproduce). Start with the passing source baseline, then create a candidate report. The runtime receiver consumes that candidate report. The mutation receiver needs the runtime's generated sources and input tapes in addition to its report. The host and editor receivers use their own frozen inputs. Preserve the tool revision for each phase.
 
