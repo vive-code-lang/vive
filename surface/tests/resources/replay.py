@@ -86,7 +86,7 @@ abandoned:
         }
         for name,(body,diagnostic) in candidates.items():
             candidate=out/(name+'.vive')
-            candidate.write_text(f'import {provider_import}\nproc invalid in cursor:Cursor ok - err -\n  {body}\nend\n')
+            candidate.write_text(f'import "{provider_import}" (Cursor, cursor_destroy, cursor_try_destroy)\nproc invalid in cursor:Cursor ok - err -\n  {body}\nend\n')
             rejected=run(name,[CHECKER,'check',candidate],1)
             assert diagnostic in rejected.stderr, rejected.stderr
             report['rejections'].append({'id':name,'status':'rejected','required_diagnostic':diagnostic})

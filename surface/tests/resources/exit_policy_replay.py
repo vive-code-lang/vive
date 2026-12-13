@@ -148,23 +148,24 @@ def main():
             save()
 
         relocated = original.replace('exit-policy-foreign.vive', os.path.relpath(PROVIDER, out))
+        conflict = "different ownership states for 'resource'"
         rejected = {
             'abandon-after-error': (relocated.replace(
-                'call finish_resource resource cleanup -> operation_error both_errors', 'jump trap'), 'must be vacant'),
+                'call finish_resource resource cleanup -> operation_error both_errors', 'jump trap'), conflict),
             'abandon-after-trap': (relocated.replace(
-                'call finish_resource resource cleanup -> trap trap', 'jump trap'), 'must be vacant'),
+                'call finish_resource resource cleanup -> trap trap', 'jump trap'), conflict),
         }
         for label in ('success', 'both_errors'):
             rejected['retry-after-' + label] = (relocated.replace('\n' + label + ':\n',
                 '\n' + label + ':\n  drop cleanup\n  call finish_resource resource cleanup -> retried retried\nretried:\n'),
                 'not definitely live')
         rejected['unpack-private-resource'] = (
-            f'import {os.path.relpath(PROVIDER, out)}\n'
+            f'import "{os.path.relpath(PROVIDER, out)}" (ExitResource)\n'
             'proc invalid in resource:ExitResource ok - err -\n'
             '  locals handle:word\n  unpack resource handle\n  return ok\nend\n', 'private')
         cursor = CORE / 'examples/resource/cursor.vive'
         rejected['abandon-retained-refusal'] = (
-            f'import {os.path.relpath(cursor, out)}\n'
+            f'import "{os.path.relpath(cursor, out)}" (Cursor, cursor_try_destroy)\n'
             'proc invalid in cursor:Cursor ok - err -\n'
             '  call cursor_try_destroy cursor -> done refused\ndone:\n  return ok\nrefused:\n  return err\nend\n',
             'must be vacant')

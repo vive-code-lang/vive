@@ -1,8 +1,8 @@
 # Hand-authored checked provider/client control, not generated Surface.
 # The provider is a finite model. It does not execute files or foreign calls.
-resource CleanupResource read_failed:word read_data:word close_failed:word close_data:word
+pub resource CleanupResource read_failed:word read_data:word close_failed:word close_data:word
 
-proc read_resource in resource:CleanupResource data?:word trace:word ok resource data trace err resource data trace
+pub proc read_resource in resource:CleanupResource data?:word trace:word ok resource data trace err resource data trace
   locals rf:word rd:word cf:word cd:word
   unpack resource rf rd cf cd
   set data rd
@@ -19,7 +19,7 @@ read_error:
   return err
 end
 
-proc finish_resource in resource:CleanupResource error?:word trace:word closes:word ok trace closes err error trace closes
+pub proc finish_resource in resource:CleanupResource error?:word trace:word closes:word ok trace closes err error trace closes
   locals rf:word rd:word cf:word cd:word
   unpack resource rf rd cf cd
   add closes closes 1
@@ -34,7 +34,7 @@ close_error:
   return err
 end
 
-proc policy in read_failed:word read_data:word close_failed:word close_data:word tag?:word primary?:word secondary?:word trace?:word closes?:word ok read_failed read_data close_failed close_data tag primary secondary trace closes err read_failed read_data close_failed close_data
+pub proc policy in read_failed:word read_data:word close_failed:word close_data:word tag?:word primary?:word secondary?:word trace?:word closes?:word ok read_failed read_data close_failed close_data tag primary secondary trace closes err read_failed read_data close_failed close_data
   locals resource:CleanupResource rf:word rd:word cf:word cd:word read_result:word close_result:word
   set rf read_failed
   set rd read_data

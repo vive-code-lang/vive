@@ -31,9 +31,9 @@ def source(data, case):
     read += '\n  jump eof\n'
     for i, byte in enumerate(data):
         read += f'byte_{i}:\n  set item {byte}\n  jump read_done\n'
-    return f'''resource Cursor id:word position:word remaining:word
+    return f'''pub resource Cursor id:word position:word remaining:word
 
-proc cursor_open in start:word count:word cursor?:Cursor ok start count cursor err start count
+pub proc cursor_open in start:word count:word cursor?:Cursor ok start count cursor err start count
   locals id:word position:word remaining:word
 {select}selected:
   eq id {fail_open} -> refused acquired
@@ -46,7 +46,7 @@ refused:
   return err
 end
 
-proc cursor_next in cursor:Cursor item?:word ok cursor item err cursor
+pub proc cursor_next in cursor:Cursor item?:word ok cursor item err cursor
   locals id:word position:word remaining:word
   unpack cursor id position remaining
   eq remaining 0 -> eof read
@@ -61,7 +61,7 @@ eof:
   return err
 end
 
-proc cursor_destroy in cursor:Cursor ok - err -
+pub proc cursor_destroy in cursor:Cursor ok - err -
   locals id:word position:word remaining:word
   unpack cursor id position remaining
   eq id {fail_close} -> failed done
@@ -71,7 +71,7 @@ failed:
   return err
 end
 
-proc cursor_try_destroy in cursor:Cursor ok - err cursor
+pub proc cursor_try_destroy in cursor:Cursor ok - err cursor
   locals id:word position:word remaining:word
   unpack cursor id position remaining
   {'jump retained' if refuse else f'eq id {fail_close} -> retained done'}
