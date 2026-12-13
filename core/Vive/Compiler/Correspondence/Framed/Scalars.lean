@@ -124,6 +124,31 @@ private def compareSequence (site : Site) (op place : String) (ty : Core.Ty) : R
   effect site "slice.open" [view,place,"0",toString n] .propagate
   return view
 
+def castNumber (site : Site) (dst src : String) : Read Unit := do
+  let ctx ← read
+  match ctx.source.environment.shapes.castInput ctx.calls.storageType? (← typeOf src) (← typeOf dst) with
+  | .integer r => readInteger site dst src r
+  | .floating ty => numericChecks site true do
+    let le := fun x y => effect site "le" [x,y] .propagate
+    let word := typed site none "word"
+    let (raw,sign,aligned,shift) ← ctx.source.environment.shapes.significand ty src word le
+    let positive ← label
+    let negative ← label
+    let done_ ← label
+    let magnitude ← word "set" ["0"]
+    effect site "lt" [shift,"64"] (.otherwise positive)
+    effect site "shr" [magnitude,aligned,shift]
+    effect site "lt" [raw,sign] (.otherwise negative)
+    mark site positive
+    effect site "int.cast" [dst,magnitude] .propagate
+    goto site done_
+    mark site negative
+    le magnitude (toString (2 ^ 63 : Nat))
+    let neg ← word "sub" ["0",magnitude]
+    let signed ← typed site none "i64" "int.bits" [neg]
+    effect site "int.cast" [dst,signed] .propagate
+    mark site done_
+
 private def orderedKeys (s : Site) (ty l r : String) : Read (String × String) := do
   let word := typed s none "word"
   let (sign,low,infinity,ceiling) ← match (← read).source.environment.shapes.floatPrecision? ty with

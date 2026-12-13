@@ -260,7 +260,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     if ← floating ty then
       return ← receiveNumber token.toSite ty dst expected fun out =>
         discard (floatConversion token.toSite ty arg (some out))
-    return ← arg.convertInteger token.toSite ty dst expected
+    return ← arg.convertInteger token.toSite ty dst expected castNumber
   if let some callee ← callee? token (terms.head?.map (·.term)) then
     match ← callee.apply (← callee.writtenInputs terms) (dst.map (fun n => [.place n])) expected with
     | [out] => return out

@@ -1475,6 +1475,17 @@ can itself be a parameter with bound `integer` or `float`. An integer
 rounds once, even in a nominal interval without a bit width.
 A float of the same precision keeps its bits.
 
+In a logical function, an explicit integer conversion `I(x)?` accepts
+a float. It truncates a finite value toward zero and checks the resulting
+integer against the bounds of `I`. This includes named domains and
+specializations of `I:integer` and `F:float`. Both zeros and magnitudes
+below one become zero, which must also fit. NaNs, infinities and
+out-of-range results refuse. Under `[trap]` a failed conversion faults.
+The operand is evaluated once. The conversion reads its encoding and
+neither uses the host rounding mode nor changes floating exception flags.
+It requires an explicit integer constructor even in a checked aggregate.
+[Integer conversions](../../core/tests/integration/ieee_bits/float_int_issuer.vive)
+
 A `with ambient` block uses the native thread’s floating-point environment for `sqrt`, `fma`, binary `+`, `-`, `*`, `/` and the six comparisons on concrete `f32` or `f64` operands. Grant ambient authority to the file that contains the block. Each operator invokes a private leaf in source expression order. Nested control flow inherits the mode. Leaving the block restores the enclosing mode, and calls use the callee’s lexical mode. Conversions, unary negation, explicit `fp.*` and integer arithmetic each follow their own operation rules. Disable contraction in the target compiler when separate rounding matters. [Operators and grant](../../core/design/ieee/README.md) · [Nested example](../../core/tests/integration/ambient_f32/policy.vive)
 
 `f32(x)` and `f64(x)` convert the value of a word, fixed integer, integer range or concrete float. A transparent alias of the destination precision also names the conversion unless a visible procedure has the same name. The source integer type determines its signedness. Converting to the same floating precision copies every bit. A decimal literal in the operand position rounds directly at the requested precision during compilation. Other operands are evaluated once at their own type. Ordinary conversion rounds to nearest with ties to even, including the magnitude of the most negative signed integer. Under ambient policy a runtime conversion between different types invokes the corresponding native leaf with the module's grant and observes the current floating environment. [Typed conversions](../../core/tests/integration/ieee_bits/check.py)

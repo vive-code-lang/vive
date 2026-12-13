@@ -6,6 +6,13 @@ import std.float_int (
 
 instantiate ScaledIntegerToF32 scaled
 
+domain Count = 1..=7
+fn to_integer<I:integer,F:float>(x:F):I => I(x)?
+
+static for F in [f32, f64]
+  static for I in [word, i64, u8, Count]
+    pub fn {F}_as_{I}(x:F):I => to_integer<I,F>(x)?
+
 pub fn narrow_half bits:word -> result:word
   expand NarrowIntegral f32 f16 bits result
 

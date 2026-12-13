@@ -216,11 +216,11 @@ pub fn from_wire(bits:word): word
 
 `./vive run float.vive affine 1.5 2 1` returns 1082130432, the bits of 4.0. For exact inputs try `bits:0x3fc00000`.
 
-`f32(n)` converts numerically. `F.from_bits(raw)?` refuses nonzero upper bits at `f32`. `f64.from_bits(raw)` accepts all 64. Match precision. `q:f32 := static(7 / 2)` gives 3.5, `f32(7 / 2)` gives 3. Multiply and add round separately. Use `fma(a, b, c)` for one rounding.
+`F(n)` rounds an integer or float to `F:float`. `I(x)?` truncates toward zero and checks the integer range. Nonfinite floats refuse. `F.from_bits(raw)?` accepts all words at f64, up to `0xffffffff` at f32. Match precision. `q:f32 := static(7/2)` gives 3.5, `f32(7/2)` gives 3. `a*b+c` rounds twice, `fma(a,b,c)` once.
 
 Signed zeros compare equal. With NaNs only `!=` is true. On ties or NaNs, `min` and `max` preserve the first operand's bits. In `pub fn cap<F:float,G:float>(x:F):G => G(min(x,0.1))`, F sets the precision of 0.1, `F.inf` and `F.nan`. G converts the result.
 
-By default, arithmetic including `sqrt(x)` rounds to nearest, ties to even. Division accepts zero. Any quiet arithmetic NaN is valid. Reference canonicalizes it. Copies preserve signed zero and NaN payloads.
+Arithmetic and `sqrt(x)` default to nearest-even rounding. Division accepts zero. Any quiet arithmetic NaN is valid. Reference canonicalizes it. Copies preserve signed zero and NaN payloads.
 
 `fixed(raw, scale)?` takes two’s-complement words and returns bits for raw × 2^scale. Round once, ties to even. Overflow yields signed infinity. Subnormal results become signed zero **after rounding**.
 

@@ -227,6 +227,34 @@ def toFloat (s : Site) (ty x : String) (dst : Option String) : Compile String :=
   if d.lo >= 0 then return ← floatResult s ty dst "fp.of_word" [bits]
   signedToFloat s ty bits dst
 
+/-- A floating argument to an explicit integer conversion has a
+    mathematical sign and a truncated magnitude. Use a signed carrier
+    for negative inputs so the final checked cast sees the exact value. -/
+def castNumber (s : Site) (dst src : String) : Compile Unit := do
+  let ctx ← get
+  match ctx.shapes.castInput ctx.calls.storageType? (← placeType src) (← placeType dst) with
+  | .integer r => readInteger s dst src r
+  | .floating ty => numericChecks s true do
+    let le := fun x y => emit s ["le",x,y,"?"]
+    let value := floatResult s "word" none
+    let (raw,sign,aligned,shift) ← ctx.shapes.significand ty src value le
+    let cast := fun x => emit s ["int.cast",dst,x,"?"]
+    let positive ← freshLabel
+    let neg ← freshLabel
+    let done_ ← freshLabel
+    let n ← value "set" ["0"]
+    emit s ["lt",shift,"64","else",positive]
+    emit s ["shr",n,aligned,shift]
+    emit s ["lt",raw,sign,"else",neg]
+    mark s positive
+    cast n
+    jump s done_
+    mark s neg
+    le n (toString (2 ^ 63 : Nat))
+    let bits ← value "sub" ["0",n]
+    cast (← floatResult s "i64" none "int.bits" [bits])
+    mark s done_
+
 def selectValue (s : Site) (op dst x y a b : String) : Compile Unit := do
   if op == "str-eq" then
     choose s (fun yes no => emit s [op,x,y,"->",yes,no]) (assignSlot s (some dst) a) (assignSlot s (some dst) b)

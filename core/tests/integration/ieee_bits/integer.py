@@ -22,6 +22,25 @@ def rounding(lib):
                 assert out.value == (n if fits else 71), hex(bits)
 
 
+def integer_casts(lib):
+    targets = [('word', C.c_uint64, 0, 2**64 - 1), ('i64', C.c_int64, -2**63, 2**63 - 1),
+               ('u8', C.c_uint8, 0, 255), ('Count', C.c_uint64, 1, 7)]
+    for width, fmt, arg in [(32, '<f', C.c_uint32), (64, '<d', C.c_uint64)]:
+        for name, ty, lo, hi in targets:
+            fn = getattr(lib, f'vive_f{width}_as_{name}')
+            fn.argtypes, fn.restype = [arg, C.POINTER(ty)], C.c_bool
+            # Include both adjacent encodings even when an integer bound rounds to a power of two.
+            for point in (lo - 1, lo, hi, hi + 1, -0.75, -0., 0., 7.9, 255.5, math.inf, -math.inf, math.nan):
+                center = int.from_bytes(struct.pack(fmt, point), 'little')
+                for offset in (-1, 0, 1):
+                    bits = (center + offset) % (1 << width)
+                    x, = struct.unpack(fmt, bits.to_bytes(width // 8, 'little'))
+                    fits = math.isfinite(x) and lo <= math.trunc(x) <= hi
+                    out = ty(37)
+                    assert fn(bits, out) == fits, (fn.__name__, hex(bits))
+                    assert out.value == (math.trunc(x) if fits else 37), (fn.__name__, hex(bits))
+
+
 def integral_bits(lib):
     out = C.c_uint64()
 
@@ -170,6 +189,7 @@ def check(work):
     export(STD/'float_int.vive', work)
     export(Path(__file__).with_name('float_int_issuer.vive'), work)
     lib = library(work)
+    integer_casts(lib)
     rounding(lib)
     saturating_integer(lib)
     integral_bits(lib)

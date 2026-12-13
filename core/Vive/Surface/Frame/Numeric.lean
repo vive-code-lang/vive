@@ -5,6 +5,7 @@ import Vive.Surface.Frame.TypeNames
 import Vive.Surface.Syntax.Tree
 import Vive.Surface.IntegerOp
 import Vive.Core.WordLiteral
+import Vive.IEEE.Bits
 
 /-! Select operand domains and conversions from the visible scalar types. -/
 namespace Vive.Surface.Frame
@@ -58,14 +59,7 @@ def RecordShapes.needsConstructor (shapes : RecordShapes) (ty : String) :=
   | some t => nominalInteger t
   | none => false
 
-@[inline] def RecordShapes.integerFit (shapes : RecordShapes) (source target : Option String)
-    (explicit := false) :
-    IntegerFit := Id.run do
-  let some u := source | return .checked
-  let some v := target | return .checked
-  if u == v then return .identity
-  let some a := shapes.scalar? u | return .checked
-  let some b := shapes.scalar? v | return .checked
+@[inline] private def scalarFit (a b : Core.Ty) (explicit : Bool) : IntegerFit := Id.run do
   if a == b then return .identity
   if !explicit && (nominalInteger a || nominalInteger b) then return .checked
   let some dst := b.intDomain? | return .checked
@@ -76,6 +70,16 @@ def RecordShapes.needsConstructor (shapes : RecordShapes) (ty : String) :=
     if explicit || (src.rep.signed == dst.rep.signed && src.rep.bits ≤ dst.rep.bits && src != dst) then
       return .wider dst
   return .checked
+
+@[inline] def RecordShapes.integerFit (shapes : RecordShapes) (source target : Option String)
+    (explicit := false) :
+    IntegerFit := Id.run do
+  let some u := source | return .checked
+  let some v := target | return .checked
+  if u == v then return .identity
+  let some a := shapes.scalar? u | return .checked
+  let some b := shapes.scalar? v | return .checked
+  return scalarFit a b explicit
 
 def RecordShapes.widening? (shapes : RecordShapes) (source target : String) :=
   (shapes.integerFit (some source) (some target)).promotion?
@@ -127,11 +131,25 @@ def RecordShapes.floatPrecision? (shapes : RecordShapes) (ty : String) : Option 
   | some (.fp p) => some p
   | _ => none
 
-def RecordShapes.floatName? (shapes : RecordShapes) (ty : String) : Option String :=
-  match shapes.scalar? ty with
-  | some (.fp p) => some p.spelling
-  | some (.var n) => if shapes.floatParam n then some n else none
+@[inline] private def RecordShapes.floatSpelling? (shapes : RecordShapes) : Core.Ty → Option String
+  | .fp p => some p.spelling
+  | .var n => if shapes.floatParam n then some n else none
   | _ => none
+
+def RecordShapes.floatName? (shapes : RecordShapes) (ty : String) : Option String :=
+  (shapes.scalar? ty).bind shapes.floatSpelling?
+
+inductive CastInput where
+  | integer (read : IntegerRead)
+  | floating (ty : String)
+
+/-- Resolve an explicit cast once. Only a non-scalar can be a reference. -/
+def RecordShapes.castInput (shapes : RecordShapes) (resolve : String → Option Core.Ty)
+    (source target : Option String) : CastInput := Id.run do
+  let some a := source.bind shapes.scalar? | return .integer (shapes.integerRead resolve source target true)
+  if let some ty := shapes.floatSpelling? a then return .floating ty
+  let some b := target.bind shapes.scalar? | return .integer {fit := .checked}
+  return .integer {fit := scalarFit a b true}
 
 /-- Evaluate closed expressions in each precision of the receiving type. -/
 def RecordShapes.floatPrecisions? (shapes : RecordShapes) (ty : String) : Option (List IEEE.Precision) :=
@@ -158,6 +176,31 @@ def RecordShapes.numericConstructor? {m} [Monad m] (shapes : RecordShapes)
 def floatIntegerLeaf (rep : Core.IntRep) :=
   let promoted := if rep.bits < 32 then {rep with width := .u32} else rep
   "from_" ++ promoted.spelling
+
+/-- Align the significand of a binary32 or binary64 encoding. Every
+    exponent above bias + 63, including the special exponent, refuses.
+    The hidden one occupies bit 63. A shift of at least 64 gives zero. -/
+def RecordShapes.significand {m : Type → Type} [Monad m] (shapes : RecordShapes)
+    (ty x : String) (word : String → List String → m String)
+    (le : String → String → m Unit) : m (String × String × String × String) := do
+  let (sign,mask,frac,pad,last) ← if let some p := shapes.floatPrecision? ty then
+      let top := 2 ^ (p.width - 1)
+      pure (toString top, toString (top - 1), toString p.fractionBits,
+        toString (63 - p.fractionBits), toString (p.bias + 63))
+    else do
+      let sign ← word "type.msb_mask" [ty]
+      let mask ← word "sub" [sign,"1"]
+      let frac ← word "type.fraction_bits" [ty]
+      let pad ← word "sub" ["63",frac]
+      let last ← word "add" [← word "type.exponent_bias" [ty],"63"]
+      pure (sign,mask,frac,pad,last)
+  let raw ← word "fp.bits" [x]
+  let magnitude ← word "and" [raw,mask]
+  let exponent ← word "shr" [magnitude,frac]
+  le exponent last
+  let shift ← word "sub" [last,exponent]
+  let aligned ← word "or" [← word "shl" [magnitude,pad],toString (2 ^ 63 : Nat)]
+  return (raw,sign,aligned,shift)
 
 /-- A decimal defaults to f64. A typed peer can supply f32 or a
     floating parameter. Core checks that the materialized pair agrees. -/

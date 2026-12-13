@@ -933,7 +933,7 @@ reads `columns` and `pitch` from `grid` and widens them to words.
 
 From a built `core/` checkout, run `python3 bench/ieee/signed64/check.py --out /tmp/vive-signed64`. The [runner](../bench/ieee/signed64/check.py) checks the [Reference proof](../bench/ieee/signed64/Signed.lean) against the library source and compares Reference and native results to an independent bit oracle. The native probes require Clang 18 and GCC 13.
 
-Select the `float_int` standard module for checked binary64 conversions to unsigned words. `f64_ceil_u64(x)?` rounds toward positive infinity and `f64_trunc_u64(x)?` rounds toward zero. Both zeros and values strictly between −1 and 0 yield zero. NaNs, infinities, values at or below −1 and values at or above 2⁶⁴ refuse with no result. Both procedures read the stored bits and require no foreign grant or specific host rounding mode. [Source](float_int.vive) · [Native checks](../tests/integration/ieee_bits/integer.py)
+Use `I(x)?` to truncate a float toward zero and check that the integer fits in `I`. The `float_int` module also supplies two binary64 conversions to unsigned words. `f64_ceil_u64(x)?` rounds toward positive infinity and `f64_trunc_u64(x)?` rounds toward zero. Both zeros and values strictly between −1 and 0 yield zero. NaNs, infinities, values at or below −1 and values at or above 2⁶⁴ refuse with no result. Both procedures read the stored bits and require no foreign grant or specific host rounding mode. [Source](float_int.vive) · [Native checks](../tests/integration/ieee_bits/integer.py)
 
 To choose a different range policy, use `TruncateFloatWord`. Supply the
 raw bits in the format's width. Magnitudes below one give zero without

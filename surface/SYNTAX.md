@@ -2877,6 +2877,11 @@ whether `x:F` is finite at either precision. Use
 `f32.nan.bits` to get its exact encoding or `f32.from_bits(raw)` to
 choose a different payload.
 
+To convert a float to an integer, use the integer type as a function.
+`u8(x)?` takes the whole part toward zero, so 255.9 gives 255 and
+−0.75 gives zero. It refuses −1, 256, infinities and NaNs. The same
+rule applies to a named domain or an integer parameter.
+
 For integers, choose `u8(x)` to check that the value fits or
 `u8.from_bits(x)` to keep the low eight bits. A signed value's
 `.bits` extends the sign to a full word. `word.from_bits(x)`
