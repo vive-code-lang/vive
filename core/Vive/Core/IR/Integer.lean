@@ -69,6 +69,22 @@ namespace IntDomain
 def full (r : IntRep) : IntDomain := ⟨r,r.lower,r.upper⟩
 def octet := full ⟨false,.u8⟩
 def word := full ⟨false,.u64⟩
+/-- Each representation has a single full domain. Reuse those bounds
+    across checks and evaluations. -/
+@[inline] private def atWidth (width : IR.WordWidth) (signed : Bool) : IntDomain :=
+  if signed then full ⟨true,width⟩ else full ⟨false,width⟩
+
+private def sharedFull (r : IntRep) : IntDomain :=
+  match r.width with
+  | .u8 => atWidth .u8 r.signed
+  | .u16 => atWidth .u16 r.signed
+  | .u32 => atWidth .u32 r.signed
+  | .u64 => atWidth .u64 r.signed
+
+@[csimp] private theorem full_eq_sharedFull : full = sharedFull := by
+  funext ⟨sign,width⟩
+  cases sign <;> cases width <;> rfl
+
 def unrestricted (d : IntDomain) := d == full d.rep
 def contains (d : IntDomain) (n : Int) : Bool := d.lo ≤ n && n ≤ d.hi
 
