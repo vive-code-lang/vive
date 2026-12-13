@@ -56,3 +56,8 @@ even when the caller passes a constant selector.
 [Rows](rows.rs) lends a table of borrowed byte slices. The returned
 suffix keeps the original descriptor and payload addresses. Rust
 rejects a descriptor that would outlive its backing vector.
+
+The [C](../checked_optimizer/host_driver.c) and
+[Rust](../checked_optimizer/host_driver.rs) callers borrow a subrange
+of padded records with boolean fields. A possible byte lender in
+[`mixed`](inputs.vive) prevents exposing its result as Rust booleans.

@@ -29,6 +29,10 @@ pub record Padded repr C small:u8 large:word derive copy forget
 pub fn expose(edit data:mutbytes) -> out:mutview<Padded>@data
   view.open out data 0 1 ?
 
+pub fn mixed(edit cells:mutview<bool>, edit data:mutbytes, use_cells:bool) -> chosen:mutview<bool>@cells|data
+  if use_cells return cells[..1]
+  view.open chosen data 0 1 ?
+
 pub fn choose(src:&u8[4], other:u8[], n:word):bytes@src|other
   if n == 4 return other[..2]
   return src[1,n]

@@ -235,6 +235,11 @@ the two unrelated containers leave scope.
 [Choose](../tests/integration/host_text/choose.rs) returns bytes from
 either an array reference or a slice. Keep both lenders live until the
 last use of the returned window.
+[Cells](../../surface/spec/examples/observations.vive) returns a
+subrange of a typed slice. Its records contain a boolean and padding.
+The [Rust caller](../tests/integration/checked_optimizer/host_driver.rs)
+can write a whole record through the returned `&mut [Cell]` because
+each lender already stores `Cell` values.
 
 For `bytes[]`, build each descriptor with `Bytes::new(&data)`
 and lend the descriptor slice to `evaluate`. In the

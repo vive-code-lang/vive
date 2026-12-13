@@ -14,7 +14,7 @@ namespace Vive.Core.Native.HostABI
 abbrev Lenders := Std.HashMap Nat (List Nat)
 
 def checkLenders (records : List Record) (d : Proc)
-    (owned : Std.HashSet Ty) : Result Lenders := do
+    (owned : Std.HashSet Ty) (safeRust := false) : Result Lenders := do
   let loans := Analysis.Indexed.filterMap d.args fun k s =>
     if !s.live && s.ty.isLoan then some (s,k) else none
   if loans.isEmpty then return {}
@@ -24,9 +24,16 @@ def checkLenders (records : List Record) (d : Proc)
   let mut origins : Lenders := {}
   for (s,k) in loans do
     if isState s.ty then throw "a native loan result needs a C object element"
-    if let .view _ elem := s.ty then
-      unless (← ObjectShape.allBitsValid records elem) do
-        throw s!"borrowed result '{s.name}' requires unrestricted elements"
+    if let .view writable elem := s.ty then
+      let typed := s.roots.all fun root => lenders[root]?.any fun (parent,_) =>
+        parent.ty == s.ty || parent.ty == .view true elem
+      unless typed do
+        unless (← ObjectShape.allBitsValid records elem) do
+          throw s!"borrowed result '{s.name}' requires unrestricted elements"
+        -- Assigning a Rust product can leave padding uninitialized in the backing bytes.
+        if safeRust && writable then
+          unless (← ObjectShape.byteLayoutOf records elem).2 do
+            throw "a mutable Rust result requires elements without padding"
     let missing := s!"borrowed result '{s.name}' needs a retained host lender"
     if s.roots.isEmpty then throw missing
     for root in s.roots do

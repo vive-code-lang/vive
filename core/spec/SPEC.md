@@ -3116,6 +3116,13 @@ storage alive and unchanged through the last use of every result.
 Refusal leaves earlier results in the caller's output slots untouched.
 [Typed projection](../design/packages.md#grow-a-buffer-and-lend-its-contents)
 
+A `view<T>` or `mutview<T>` result publishes `vv_bytes` or `vv_mutbytes`
+with a length in elements. When each named lender is a view over the
+same `T`, the result can include restricted fields such as booleans.
+With any other lender, `T` must admit every bit pattern.
+The [cells example](../../surface/spec/examples/observations.vive)
+lends a mutable subrange of the caller's records.
+
 A fresh result may be a private product, variant or fixed array of
 copyable, forgettable values. The status ABI stores the snapshot in caller
 storage, with a lifetime independent of the original store. It cannot
@@ -3403,9 +3410,11 @@ A byte window can borrow a retained reference or octet slice, including
 A `bytes[]` input or result borrows a slice of `Bytes` descriptors.
 Each `Bytes::new` borrows the input octets. For `Bytes<'a>`, `as_slice`
 returns `&'a [u8]`. [Row example](../tests/integration/host_text/rows.rs)
-A returned view requires unrestricted elements. A mutable view also
-requires elements without padding because assigning a Rust value can
-leave padding uninitialized in the backing bytes. An empty window
+If all possible lenders are views over the same element type, a
+returned view can borrow their Rust elements directly. Otherwise
+elements must be unrestricted. A mutable result in that case must
+also have no padding because assigning a Rust value can leave
+padding uninitialized in the backing bytes. An empty window
 returns an empty Rust slice. [Loan example](../tests/integration/host_text/detail.rs)
 
 For example, the [lookup worker](../tests/integration/host_text/results.vive)

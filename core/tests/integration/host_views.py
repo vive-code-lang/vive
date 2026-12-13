@@ -40,6 +40,8 @@ def main():
         manifest = json.loads((bundle / "manifest.json").read_text())
         run([binary / "nativeC", "export-many", "--rust-bindings", bundle / manifest["core_module"], out,
              manifest["entries"][0]["core_entry"], "vive_select", "--value-root", "vive_select"], check=True)
+        observations = CORE.parent / "surface/spec/examples/observations.vive"
+        run([binary / "nativeC", "export-many", observations, out, "cells", "vive_cells"], check=True)
         rust = [CORE / "tools/rust_host.py", "export-many", "--lib-dir", out, "--library", "hosts"]
         # The Rust driver distinguishes these workers even though their Rust interfaces match.
         run([*rust, source, "dynamic", out / "guarded.rs"], check=True)
@@ -55,6 +57,7 @@ def main():
         run([CORE / "tools/rust_host.py", "export-many", CORE / "spec/examples/storage-u48.vive", "swap_field",
              out / "swap.rs", CORE / "bench/ieee/sqrt.vive", "root32", out / "root32.rs",
              CORE / "std/bit_reader_le.vive", "bits_ones_le", out / "ones.rs",
+             observations, "cells", out / "cells.rs",
              CORE / "spec/examples/borrowed-rust-boundaries.vive", "recursive", out / "recursive.rs"], check=True)
         probe_test = out / "rust-view-probe-test"
         run([os.environ.get("RUSTC", "rustc"), "--edition=2021", "--test", CORE / "tools/rust_views.rs",

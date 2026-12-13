@@ -13,6 +13,7 @@
 #include "vive_lookup_at.h"
 #include "vive_lookup.h"
 #include "vive_denied.h"
+#include "vive_cells.h"
 #include "vive_inspect.h"
 #include "vive_after_edit.h"
 #include "vive_cached.h"
@@ -163,6 +164,12 @@ int main(void) {
     item = vive_lookup(&source);
     assert(item.ok && !item.refused && item.out_value.ready);
     assert(!vive_denied(&item.out_reason, &denied));
+
+    vv_obj_Cell cells[2] = {0};
+    vv_mutbytes picked;
+    assert(vive_cells(cells, 2, 1, 2, &picked));
+    assert(picked.data == (uint8_t *)&cells[1] && picked.len == 1);
+    assert(cells[0].field_ready && cells[0].field_score == 258);
 
     check_field_reuse();
     check_cell_stores();

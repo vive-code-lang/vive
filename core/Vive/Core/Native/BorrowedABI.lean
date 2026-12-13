@@ -149,12 +149,7 @@ private def checkedOutputs (m : Module) (proc : CheckedProc) (request : Projecti
   let outputs := decl.hostResults vacant fun t => t.isScalar || (t matches .named .. | .array ..)
   let mut lenders : HostABI.Lenders := {}
   if outputs.fields.any (·.1.ty.isLoan) then
-    lenders ← HostABI.checkLenders m.graph.records decl {}
-    -- A Rust assignment may leave padding uninitialized in the lending byte array.
-    for (s,_) in outputs.fields do
-      if let .view true e := s.ty then
-        unless (← ObjectShape.byteLayoutOf m.graph.records e).2 do
-          throw "a mutable Rust result requires elements without padding"
+    lenders ← HostABI.checkLenders m.graph.records decl {} (safeRust := true)
   let roots := outputs.fields.filterMap fun (s,_) => inlineValue? s.ty
   let (layouts,values) ← Values.prepare m.graph m.layout inputs roots
   return ⟨outputs, values request.label, layouts, lenders⟩

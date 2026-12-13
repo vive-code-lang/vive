@@ -52,6 +52,7 @@ def main():
                     raise ValueError("expected a loan of local storage to fail: " + bad.stderr)
         for source, entry, error in (("results.vive", "conceal", "public, copyable"),
                                      ("inputs.vive", "expose", "without padding"),
+                                     ("inputs.vive", "mixed", "unrestricted elements"),
                                      ("inputs.vive", "status", "constructible, copyable")):
             hidden = subprocess.run([CORE / ".lake/build/bin/nativeC", "bind-rust", HERE / source,
                                      out, entry, "vive_hidden"], capture_output=True, text=True)

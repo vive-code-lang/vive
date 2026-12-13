@@ -26,6 +26,7 @@ impl dynamic::Host for Binding {
 mod concrete { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/concrete.rs")); }
 mod swap { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/swap.rs")); }
 mod ones { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/ones.rs")); }
+mod cells { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/cells.rs")); }
 mod root32 { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/root32.rs")); }
 mod recursive { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/recursive.rs")); }
 
@@ -112,6 +113,12 @@ fn main() {
     assert_eq!(used, [5]);
     assert!(request.get().is_none());
     assert!(!vive_select::call(&mut request, &[], &mut used).ok);
+
+    use cells::values::Cell;
+    let mut items = [Cell { ready: false, score: 0 }; 2];
+    cells::evaluate(&mut items, 1, 2).unwrap()[0] = Cell { ready: true, score: 9 };
+    assert_eq!((items[0].score, items[1].score), (258, 9));
+    assert!(items.iter().all(|x| x.ready));
 
     check_member_reads();
     let live = [std::cell::Cell::new(5), std::cell::Cell::new(19)];
