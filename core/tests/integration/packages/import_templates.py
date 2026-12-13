@@ -185,6 +185,10 @@ pub fragment Touch(place vec, place size, syntax caller)
     provider = package(work, "recipes", recipes)
     app = package(work, "use_recipes", client, provider.name)
     assert invoke(app, "run", "--entry", "go")["result"] == 23
+    # A warm client cannot substitute its own change after the provider renames the handler.
+    (provider / "lib.vive").write_text(recipes.replace("fn change(", "fn renamed("))
+    invoke(app, error="template's defining scope")
+    (provider / "lib.vive").write_text(recipes)
     pack_dependency(provider, app)
     assert invoke(app, "run", "--entry", "go", cache="cold")["result"] == 23
     (app / "lib.vive").write_text(client.replace("expand Touch(vec, size, change)",

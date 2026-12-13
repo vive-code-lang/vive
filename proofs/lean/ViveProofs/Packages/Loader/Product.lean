@@ -11,7 +11,7 @@ open ViveProofs.Diagnostics.Editor (Returned)
 
 /-- The builder and editor call the same producer with the previous rows supplied for reuse. -/
 theorem admitted_product (run : Returned (admitSources r deps old overlay) u a v) :
-    admit r.identity a.modules deps ⟨old,r.memoRecords⟩ a.sources.origins a.sources.hidden
+    admit (r.issuer a.sources) a.modules deps ⟨old,r.memoRecords⟩ a.sources.origins a.sources.hidden
       (r.dataSymbols.getD []) = .ok a.product := by
   unfold admitSources at run
   obtain ⟨loaded,_,_,run⟩ := Returned.then_.mp run

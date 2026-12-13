@@ -41,7 +41,7 @@ theorem replay (h : Eligible r prev) :
   rintro ⟨source_,headers⟩ decls
   apply common
   intro env dep
-  let c : SourceContext := ⟨r.identity,preparedSource source_.program combined r.dataSymbols r.origins,env,r.memoRecords⟩
+  let c : SourceContext := ⟨r.issuer,preparedSource source_.program combined r.dataSymbols r.origins,env,r.memoRecords⟩
   have context_ : r.context = .ok c := by
     unfold Request.context
     rw [input]; simp only [bind,Except.bind]

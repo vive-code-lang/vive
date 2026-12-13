@@ -10,7 +10,7 @@ open Vive.Core Admission
 open Vive.Compiler.Package (Previous packageMemo)
 open Diagnostics.Cache (key restored obtainProc)
 
-def selected (saved : Saved) (c : Bodies) (b : Body) := (restored c (packageMemo "" saved) b).isSome
+def selected (saved : Saved) (c : Bodies) (b : Body) := (restored c (packageMemo {} saved) b).isSome
 
 def Recorded (c : Bodies) (b : Body) (old : Previous) :=
   ∃ fresh, c.admit b (c.plan b) = .ok fresh ∧ retained old = payload fresh

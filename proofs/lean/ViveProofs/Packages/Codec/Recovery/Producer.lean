@@ -57,12 +57,12 @@ theorem producer {r : Request} {c : Contents} (fixed_ : Memo.Frozen c)
   obtain ⟨b,bound,values⟩ := Cost.Cache.prepared_rows safe
   let prog := preparedSource source_.program u r.dataSymbols r.origins
   let saved := Cost.Cache.savedRows c.previous.toList r.memoRecords prog.records
-  let j : Job := ⟨r.identity,prog,env,b,r.memoRecords⟩
+  let j : Job := ⟨r.issuer,prog,env,b,r.memoRecords⟩
   have ready : r.prepare = .ok j := by
     unfold Request.prepare
     rw [merged]; simp only [bind,Except.bind]
     rw [parsed]; simp only [imports]
-    change (do let b ← Admission.bindBodies prog false env (some (packageMemo r.identity {})); return Job.mk r.identity prog env b r.memoRecords) = _
+    change (do let b ← Admission.bindBodies prog false env (some (packageMemo r.issuer {})); return Job.mk r.issuer prog env b r.memoRecords) = _
     rw [Cost.Cache.binds] at bound
     rw [bound]; rfl
   obtain ⟨describe,ok,rest⟩ := Result.bind_ok done

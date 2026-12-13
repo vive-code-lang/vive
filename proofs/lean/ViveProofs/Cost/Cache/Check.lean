@@ -11,17 +11,17 @@ open Vive.Core Admission
 open Vive.Compiler.Package (packageMemo)
 
 def SourceContext.memo (c : SourceContext) (prev : Archive) :=
-  packageMemo c.identity (savedRows prev c.memoRecords c.program.records)
+  packageMemo c.issuer (savedRows prev c.memoRecords c.program.records)
 
 def ValidAt (ctx : SourceContext) (prev : Archive) :=
-  ∀ b, bindBodies ctx.program false ctx.env (some (packageMemo ctx.identity {})) = .ok b →
+  ∀ b, bindBodies ctx.program false ctx.env (some (packageMemo ctx.issuer {})) = .ok b →
     Authentic (b.batch ctx.env) b.locals (savedRows prev ctx.memoRecords ctx.program.records)
 
 theorem Eligible.valid (h : Eligible r prev) (ctx : r.context = .ok s) : ValidAt s prev := by
   intro b bound
-  have job : r.prepare = .ok {identity := s.identity,program := s.program,env := s.env,bound := b,memoRecords := s.memoRecords} := by
+  have job : r.prepare = .ok {issuer := s.issuer,program := s.program,env := s.env,bound := b,memoRecords := s.memoRecords} := by
     rw [prepared,ctx]
-    change (bindBodies s.program false s.env (some (packageMemo s.identity {}))).bind _ = _
+    change (bindBodies s.program false s.env (some (packageMemo s.issuer {}))).bind _ = _
     rw [bound]; rfl
   exact h _ job
 

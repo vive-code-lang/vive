@@ -61,7 +61,7 @@ theorem prepared_eq (s : BoundBodies) (same : visible a = visible b) : s.batch a
   rw [←prepared_view s a,same,prepared_view]
 
 structure SourceContext where
-  identity : String
+  issuer : Vive.Core.Admission.Issuer
   program : Program
   env : Imports
   memoRecords : Option Vive.Compiler.Package.RecordTerms := none
@@ -70,22 +70,22 @@ def Request.context (r : Request) : Result SourceContext := do
   let combined ← coalesce r.dependencies
   let (source,_) ← Vive.Frontend.packageDeclarations r.modules ([combined].flatMap (·.headers))
   let env ← imported [combined]
-  return ⟨r.identity,preparedSource source.program combined r.dataSymbols r.origins,env,r.memoRecords⟩
+  return ⟨r.issuer,preparedSource source.program combined r.dataSymbols r.origins,env,r.memoRecords⟩
 
-def SourceContext.descriptor (s : SourceContext) := (s.identity,s.program,visible s.env)
+def SourceContext.descriptor (s : SourceContext) := (s.issuer,s.program,visible s.env)
 
 def Request.descriptor (r : Request) := r.context.map SourceContext.descriptor
 
 private def dispatch (s : SourceContext) : Result Job := do
-  let b ← bindBodies s.program false s.env (some (packageMemo s.identity {}))
-  return ⟨s.identity,s.program,s.env,b,s.memoRecords⟩
+  let b ← bindBodies s.program false s.env (some (packageMemo s.issuer {}))
+  return ⟨s.issuer,s.program,s.env,b,s.memoRecords⟩
 
 theorem prepared (r : Request) : r.prepare = (r.context >>= dispatch) := by
   simp only [Request.prepare,Request.context,bind_assoc,pure_bind,dispatch]
 
 /-- Changes to loaded implementation bodies, requirement facts and
-    resident edits are permitted when the local input program and
-    visible import interface agree. -/
+    resident edits are permitted when the package, template files,
+    local input program and visible import interface agree. -/
 theorem carries (r q : Request) (same : r.descriptor = q.descriptor) : Carries r q := by
   intro job done
   rw [prepared] at done

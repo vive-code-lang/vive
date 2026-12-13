@@ -71,10 +71,13 @@ def inputs (records : Std.HashMap String Record) (callees : Std.HashMap String P
       if let some args := (d.body[pc]?).bind (·.resolvedCall) then types := args ++ types
   return ⟨d, code, calls, recordTerms records types, preserved⟩
 
-/-- A cache receives compiler inputs and returns a previous result for equal inputs. -/
-structure Memo where
+/-- The current package and the files that can issue private template calls. -/
+structure Issuer where
   package : String := ""
   templateFiles : Std.HashSet String := {}
+
+/-- A cache receives compiler inputs and returns a previous result for equal inputs. -/
+structure Memo extends Issuer where
   restore : Inputs → SSA.Signatures → Option CheckedProc := fun _ _ => none
 
 structure Row where

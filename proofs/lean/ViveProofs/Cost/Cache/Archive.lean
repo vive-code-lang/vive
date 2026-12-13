@@ -10,7 +10,7 @@ open Vive.Core Admission
 open Vive.Compiler.Package (Product packageMemo admit preparedSource imported coalesce)
 
 structure Request where
-  identity : String
+  issuer : Vive.Core.Admission.Issuer
   modules : List Vive.Source.Module
   dependencies : List Vive.Compiler.Package.Unit
   origins : Std.HashMap String String := {}
@@ -19,10 +19,10 @@ structure Request where
   dataSymbols : List (String × Nat) := []
 
 def Request.produce (r : Request) (previous : Archive) :=
-  admit r.identity r.modules r.dependencies ⟨previous,r.memoRecords⟩ r.origins r.hidden r.dataSymbols
+  admit r.issuer r.modules r.dependencies ⟨previous,r.memoRecords⟩ r.origins r.hidden r.dataSymbols
 
 structure Job where
-  identity : String
+  issuer : Vive.Core.Admission.Issuer
   program : Program
   env : Imports
   bound : BoundBodies
@@ -33,12 +33,12 @@ def Request.prepare (r : Request) : Result Job := do
   let (source,_) ← Vive.Frontend.packageDeclarations r.modules ([combined].flatMap (·.headers))
   let program := preparedSource source.program combined r.dataSymbols r.origins
   let env ← imported [combined]
-  let bound ← bindBodies program false env (some (packageMemo r.identity {}))
-  return ⟨r.identity,program,env,bound,r.memoRecords⟩
+  let bound ← bindBodies program false env (some (packageMemo r.issuer {}))
+  return ⟨r.issuer,program,env,bound,r.memoRecords⟩
 
 def Job.batch (j : Job) := j.bound.batch j.env
 def Job.saved (j : Job) (cache : Archive) : Saved := savedRows cache j.memoRecords j.program.records
-def Job.memo (j : Job) (cache : Archive) := packageMemo j.identity (j.saved cache)
+def Job.memo (j : Job) (cache : Archive) := packageMemo j.issuer (j.saved cache)
 def Job.check (j : Job) (cache : Archive) := j.batch.check j.bound.locals (some (j.memo cache)) {}
 
 theorem binds (p env identity saved) :
@@ -80,13 +80,12 @@ theorem written (done : Request.produce r prev = .ok product) :
   obtain ⟨s,safe,done⟩ := Result.bind_ok more
   obtain ⟨b,bound,values⟩ := prepared_rows safe
   let prog := preparedSource source_.program combined r.dataSymbols r.origins
-  let j : Job := ⟨r.identity,prog,env,b,r.memoRecords⟩
+  let j : Job := ⟨r.issuer,prog,env,b,r.memoRecords⟩
   have ready : r.prepare = .ok j := by
     unfold Request.prepare
     rw [merged]; simp only [bind,Except.bind]
     rw [parsed]; simp only [imports]
-    change (do let b ← bindBodies prog false env (some (packageMemo r.identity {})); return Job.mk r.identity prog env b r.memoRecords) = _
-    change bindBodies prog false env (some (packageMemo r.identity (j.saved prev))) = .ok b at bound
+    change (do let b ← bindBodies prog false env (some (packageMemo r.issuer {})); return Job.mk r.issuer prog env b r.memoRecords) = _
     rw [binds] at bound
     rw [bound]; rfl
   obtain ⟨_,_,more⟩ := Result.bind_ok done

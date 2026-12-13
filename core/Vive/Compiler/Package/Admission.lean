@@ -164,16 +164,14 @@ def preparedSource (p : Program) (dep : Unit) (symbols : List (String × Nat))
     (origins : Std.HashMap String String) :=
   admissionProgram (bindData (bindDisposers p dep.records) symbols) origins
 
-def admitDeclared (identity : String) (previous : MemoSnapshot) (origins : Std.HashMap String String)
+def admitDeclared (issuer : Admission.Issuer) (previous : MemoSnapshot) (origins : Std.HashMap String String)
     (hidden : Std.HashSet String) (dataSymbols : List (String × Nat))
-    (dep : Unit) (source : Frontend.SourceDeclarations) (headers : List Source.Module) (summaries := true)
-    (templateFiles : Std.HashSet String := {}) : Result Product := do
+    (dep : Unit) (source : Frontend.SourceDeclarations) (headers : List Source.Module) (summaries := true) : Result Product := do
   let dependencies := [dep]
   let program := preparedSource source.program dep dataSymbols origins
   let deps ← imported dependencies
   let saved := previous.openRows program.records
-  let memo := {packageMemo identity saved with templateFiles}
-  let snap ← Core.checkPackage program deps memo
+  let snap ← Core.checkPackage program deps (packageMemo issuer saved)
   let p := snap.checked
   let rows := snap.rows
   let describe ← describeMember p dependencies (rows.map (·.member.signature.name)) snap.selected summaries
@@ -194,10 +192,10 @@ def admitDeclared (identity : String) (previous : MemoSnapshot) (origins : Std.H
     checked := (rows.filter (!·.reused)).map (·.member.signature.name),
     reused := (rows.filter (·.reused)).map (·.member.signature.name)}
 
-def admit (identity : String) (modules : List Source.Module) (dependencies : List Unit)
+def admit (issuer : Admission.Issuer) (modules : List Source.Module) (dependencies : List Unit)
     (previous : MemoSnapshot) (origins : Std.HashMap String String := {})
     (hidden : Std.HashSet String := {}) (dataSymbols : List (String × Nat) := []) : Result Product :=
-  withDeclarations modules dependencies (admitDeclared identity previous origins hidden dataSymbols)
+  withDeclarations modules dependencies (admitDeclared issuer previous origins hidden dataSymbols)
 
 /-- A dependency changed optional effects or native ABI facts while the
     admission inputs stayed equal. Recompute summaries over admitted graphs. -/

@@ -9,6 +9,9 @@ import Vive.Compiler.Package.Promises
 namespace Vive.Compiler.Package
 open Lean Core
 
+def SourceRequest.issuer (r : SourceRequest) (p : Surface.Package.Prepared) : Admission.Issuer :=
+  {package := r.identity, templateFiles := p.templateFiles}
+
 def Admitted.templateBindings (a : Admitted) :=
   linkedTemplates a.sources.templateBindings a.product.image.templateMembers
 
@@ -63,9 +66,9 @@ private def moduleDiagnostic (scope : Surface.Package.Scope) (files : Std.HashMa
 def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : List Unit)
     (old : List (String × Previous)) (openTables? : Option OpenTables := none) (summaries := true) : IO Admitted := do
   let ⟨files,modules,paths,localFiles,prepared,editor⟩ := loaded
-  let check := fun dep source headers => admitDeclared r.identity ⟨old,r.memoRecords⟩
+  let check := fun dep source headers => admitDeclared (r.issuer prepared) ⟨old,r.memoRecords⟩
     prepared.origins prepared.hidden (r.dataSymbols.getD [])
-    dep source headers summaries prepared.templateFiles
+    dep source headers summaries
   let report := moduleDiagnostic prepared.scope files.names deps
   let result ← match openTables? with
     | none => IO.ofExcept ((withDeclarations modules deps check).mapError report)

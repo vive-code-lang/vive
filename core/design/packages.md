@@ -4495,7 +4495,10 @@ the client's receiver call.
 The disk cache stores each procedure's checked frame and inputs together.
 A rebuild reads the frames in declaration order and writes only changed rows.
 On both a first build and an edit, Vive expands the current declarations
-and looks up calls from computed tables. Before checking the package,
+and looks up calls from computed tables. The [loader](../../proofs/lean/ViveProofs/Packages/Loader/Product.lean)
+supplies the package identity and the current files that define templates.
+Private handler lookup uses these inputs even when a saved frame is reused.
+Before checking the package,
 it requests any missing helper bodies, including those of imported
 tables. An unrelated call still depends on its provider’s interface.
 If a callee cannot be resolved from these declarations, the driver
