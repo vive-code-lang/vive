@@ -5,6 +5,7 @@ import Vive.Compiler.Correspondence.Framed.Owners
 import Vive.Compiler.Correspondence.Framed.Script
 import Vive.Compiler.Correspondence.Framed.Statements
 import Vive.Compiler.Correspondence.Framed.Loops
+import Vive.Compiler.Correspondence.Framed.Tasks
 
 /-! Control syntax after layout. A statement keeps its complete operand
     phrase until lexical bindings are available. Branch alternatives are
@@ -47,6 +48,9 @@ private def form (head : Phrase) (body : List Flow) (after : Tail) : Core.Result
       return ← after.insert (.dispatch site head (flattenArms body []))
     if value.head?.any (fun t => [":",":="].contains t.val.text) then return ← after.insert (.letFn head body)
     match token.val.text, value with
+    | "scope", [] =>
+      let (jobs,tail) := Tasks.jobs body
+      return ⟨none, .tasks token jobs tail (after.alternative.getD []) :: after.rest⟩
     | "if", test => return ⟨none, choice test :: after.rest⟩
     | "else", [] => return ⟨some body, ← after.complete⟩
     | "else", next :: test =>
@@ -165,6 +169,8 @@ def interpret (flow : List Flow) : Read Unit :=
       modify fun s => {s with pastLabel := true}
       mark token.val.toSite (Surface.Frame.symbolText token.val)
     | .scope body => scopedBody (interpret body)
+    | .tasks head jobs yes no =>
+      Tasks.group head.val.toSite jobs (interpret yes) (if no.isEmpty then none else some (interpret no))
     | .ambient body => scopedBody do
       modify fun st => {st with scope := {st.scope with ambient := true}}
       interpret body

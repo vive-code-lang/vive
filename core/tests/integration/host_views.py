@@ -81,8 +81,7 @@ def main():
             env={**os.environ, "VIVE_TEST_EXPORTS": str(out)}, check=True)
         run([out / "rust-driver"], check=True)
         # Reusing a symbol for a scalar entry retires its generated host-layout header.
-        scalar = CORE / "tests/integration/linked_calls/main.vive"
-        run([binary / "nativeC", "export-many", scalar, out, "run_twice", "vive_guarded"], check=True)
+        run([binary / "nativeC", "export-many", source, out, "exchange", "vive_guarded"], check=True)
         assert not (out / "vive_guarded.h").exists()
     print("Reference, native C and both Rust binding interfaces agreed on host access and refusal.")
 

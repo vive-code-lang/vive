@@ -1,12 +1,12 @@
 # Borrowing an implementation from a plugin
 
-The [host](host.vive) runs `measure` on a `ref<Decoder>`. The descriptor pairs a pointer to plugin state with a typed method table. The [interface declaration](decoder.vive) fixes the associated `Value` type to `word` and leaves the choice of implementation to the host.
+The [host](host.vive) runs `measure` on a borrowed `Decoder`. The descriptor pairs a pointer to plugin state with a typed method table. The [interface declaration](decoder.vive) fixes the associated `Value` type to `word` and leaves the choice of implementation to the host.
 
 ```vive
 pub dynamic Decoder = Decode<word>
 ```
 
-The [plugin](plugin.vive) declares `impl Decode<word> for Scale`. On a three-byte input, `weight` returns 3, `active` checks that the length fits the scale factor, and `scale` multiplies the length by that factor. Passing a `ref<Scale>` specializes `measure` for the concrete type. Passing a `ref<Decoder>` dispatches through the table.
+The [plugin](plugin.vive) declares `impl Decode<word> for Scale`. On a three-byte input, `weight` returns 3, `active` checks that the length fits the scale factor, and `scale` multiplies the length by that factor. Passing a borrowed `Scale` specializes `measure` for the concrete type. Passing a borrowed `Decoder` dispatches through the table.
 
 The host imports `Decoder` and `measure`. The descriptor carries its binding to `Decode`. The host’s `verify` calls `reader.weight(input)?` and compares the result with an expected value. It uses the same table slot as `Decode.weight(reader, input)?`, including when the interface comes from a compiled package. The C client exercises both an unequal result and a refusal by the plugin.
 
@@ -169,22 +169,21 @@ returned by `factor` stays tied to that receiver even if it passes
 through another procedure.
 
 ```vive
-interface Values
-  fn factor(self:ref<Self>) -> n:ref<word>@self
-  fn samples(self:ref<Self>, id:word) -> row:slice<u8>@self
-dynamic Reader = Values
+dynamic Reader(self)
+  fn factor() -> n:&word@self
+  fn samples(id:word) -> row:u8[]@self
 ```
 
 | Result on success | Output arguments to the C callback |
 | --- | --- |
-| `ref<T>@self` | `const T **value` |
-| `slice<T>@self` | `const T **data, size_t *count` |
-| `slice<bytes>@self` | `const vv_bytes **data, size_t *count` |
-| `ref<slots<T>>@self` | `const vv_slot_state **handle` |
-| `ref<buffer<T>>@self` | `const vv_buffer_state **handle` |
+| `&T@self` | `const T **value` |
+| `T[]@self` | `const T **data, size_t *count` |
+| `bytes[]@self` | `const vv_bytes **data, size_t *count` |
+| `&slots<T>@self` | `const vv_slot_state **handle` |
+| `&buffer<T>@self` | `const vv_buffer_state **handle` |
 
 For the first two rows, use the generated C name of an unrestricted
-object or an open interface. Use `slice<u8>` for UTF-8 bytes. The sample [plugin](plugin.vive)
+object or an open interface. Use `u8[]` for UTF-8 bytes. The sample [plugin](plugin.vive)
 lends a scalar and an array together. The [C client](host.c) checks their
 addresses against the original fields. Read [the queue example](../packages/queue/lib.vive)
 for a handle loan that spans a second callback.
@@ -210,11 +209,10 @@ The [queue example](../packages/queue/lib.vive) runs any number of
 workers in order. Each worker can have its own implementation.
 
 ```vive
-interface Work
-  fn run(self:ref<Self>)
-dynamic Action = Work
+dynamic Action(self)
+  fn run()
 
-fn run_actions(jobs:slice<Action>)
+fn run_actions(jobs:Action[])
   for job in &jobs
     job.run()?
 ```
@@ -243,8 +241,8 @@ needs no allocation and neither callable moves. Keep both callables
 and their captures alive at the same addresses for the whole call.
 
 A method can also lend another receiver or a list of them. In the
-same example, `root.child(id)?` returns a `ref<Self>@self`. Calling
-`group.actions()?` then lends a `slice<Action>@self` to the loop.
+same example, `root.child(id)?` returns `&Self@self`. Calling
+`group.actions()?` then lends a `Action[]@self` to the loop.
 Each loan ends by the time its parent loan ends. Descriptors, tables
 and contexts must remain valid during reentry. Declare any edits to
 Vive's live places as method arguments. A capture must never bypass a

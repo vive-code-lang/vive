@@ -439,7 +439,9 @@ the qualifier is the last module component or the filename stem.
 For example, <code>import util.steps, "other steps.vive" as other</code> binds
 <code>steps.next</code> and <code>other.next</code> if each provider exports <code>next</code>.
 A qualifier cannot designate different providers in one file.</p>
-<p>List exact selections in parentheses to bind short names.
+<p>List exact selections in parentheses to bind short names. A selection
+can span several lines between the parentheses. Outside them a newline
+ends the import, even after a comma.
 <code>import util.steps as s (Cell, next as advance)</code> binds <code>s.Cell</code>,
 <code>s.next</code>, <code>Cell</code> and <code>advance</code>. A missing, private or duplicate
 selection is an error even if the name is unused. A selection cannot

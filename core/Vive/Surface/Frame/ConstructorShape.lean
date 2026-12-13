@@ -81,10 +81,11 @@ private def NamedConstructor.contextArgs? (c : NamedConstructor) (shapes : Recor
 def contextualConstructor (name : String) := name == "." || name == "[]"
 
 /-- A concrete array supplies the element type even through a local alias. -/
-def constructorType? (shapes : RecordShapes) (calls : Callables) (name : String)
+def constructorType? (shapes : RecordShapes) (calls : Callables) (token : Token)
     (expected : Option String) : Option (String × ConstructorFields) := do
+  let name := token.text
   if name != "[]" then
-    if let some (ty, record) := namedConstructor? shapes calls.nominals name expected then
+    if let some (ty, record) := namedConstructor? shapes (calls.nominalsAt token.toSite) name expected then
       if let some target := expected then
         if ty != target && (record.needsInference || record.tag.isSome || record.shape.anchored) then
           if let some args := record.contextArgs? shapes calls ty target then

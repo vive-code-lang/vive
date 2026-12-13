@@ -1,0 +1,7 @@
+type Prefix packed value:u16le[0]
+private packed Suffix value:u16le[2]
+fn get(p:Prefix, q:Suffix):word = p.value + q.value
+pub fn main():word
+  data:u8[4] := [1 0 2 0]
+  other:u8[4] := [3 0 4 0]
+  return get(data, other)?

@@ -1,4 +1,4 @@
-pub import std.owned_map_core (ClaimRow, EmptyValue, HashMap, HashMapDrain, HashMapFilter, HashMapFilterVisit, HashMapIntoIter, HashMapIntoProjection, HashMapIter, HashMapIterMut, HashMapLookup, HashMapMutEntry, HashMapProjection, HmBucket, HmDisjointKey, MapDisjoint, MapEntry, MapKeyValues, MapOnlyKeys, MapOnlyValues, MapVacant, ProbeBucket, ReadMap, ReplaceValue, UpdateMapValue, Zero, map_capacity, map_clear, map_close, map_contains, map_copy, map_copy_or_insert, map_disjoint_close, map_drain, map_drain_close, map_drain_discard, map_drain_finish_empty, map_drain_len, map_drain_next, map_drop, map_edit, map_edit_value, map_entry, map_filter, map_filter_close, map_filter_keep, map_filter_key, map_filter_next, map_filter_take, map_get, map_get_disjoint_mut, map_get_key_value, map_get_key_value_by, map_init, map_insert_if_absent, map_intern, map_intern_empty_row, map_intern_row, map_into_discard, map_into_iter, map_into_keys, map_into_keys_next, map_into_len, map_into_next, map_into_projection_len, map_into_projection_pairs, map_into_projection_release_empty, map_into_release_empty, map_into_values, map_into_values_next, map_is_empty, map_iter, map_iter_len, map_iter_mut, map_iter_mut_close, map_iter_mut_key, map_iter_mut_len, map_iter_mut_next, map_iter_mut_put, map_iter_next, map_keys, map_keys_next, map_len, map_merge, map_merge_values, map_occupied_key, map_occupied_remove, map_open, map_projection_clone, map_projection_len, map_put, map_release_empty, map_remove, map_remove_entry, map_remove_entry_by, map_remove_ref, map_reserve, map_scan_next, map_shrink_to, map_shrink_to_fit, map_take_entry, map_try_insert, map_vacant_close, map_vacant_insert, map_vacant_key, map_values, map_values_mut, map_values_next)
+pub import std.owned_map_core (ClaimRow, EmptyValue, HashMap, HashMapDrain, HashMapFilter, HashMapFilterVisit, HashMapIntoIter, HashMapIntoProjection, HashMapIter, HashMapIterMut, HashMapLookup, HashMapMutEntry, HashMapProjection, HmBucket, HmDisjointKey, MapDisjoint, MapEntry, MapKeyValues, MapOnlyKeys, MapOnlyValues, MapVacant, ProbeBucket, ReadMap, ReplaceValue, UpdateMapValue, Zero, map_capacity, map_clear, map_close, map_contains, map_copy, map_copy_or_insert, map_disjoint_close, map_drain, map_drain_close, map_drain_discard, map_drain_finish_empty, map_drain_len, map_drain_next, map_drop, map_edit, map_edit_value, map_entry, map_filter, map_filter_close, map_filter_keep, map_filter_key, map_filter_next, map_filter_take, map_get, map_get_disjoint_mut, map_get_key_value, map_get_key_value_by, map_init, map_insert_if_absent, map_intern, map_intern_empty_row, map_intern_row, map_into_discard, map_into_iter, map_into_keys, map_into_keys_next, map_into_len, map_into_next, map_into_projection_len, map_into_projection_pairs, map_into_projection_release_empty, map_into_release_empty, map_into_values, map_into_values_next, map_is_empty, map_iter, map_iter_len, map_iter_mut, map_iter_mut_close, map_iter_mut_key, map_iter_mut_len, map_iter_mut_next, map_iter_mut_put, map_iter_next, map_keys, map_keys_next, map_len, map_merge, map_merge_values, map_occupied_key, map_occupied_remove, map_open, map_projection_clone, map_projection_len, map_put, map_release_empty, map_remove, map_remove_entry, map_remove_entry_by, map_reserve, map_scan_next, map_shrink_to, map_shrink_to_fit, map_try_insert, map_vacant_close, map_vacant_insert, map_vacant_key, map_values, map_values_mut, map_values_next)
 import std.hash_buckets (ByteQuery)
 import std.packed_bytes (PackedBytes, packed_bytes_hash, packed_eq_bytes, packed_from)
 places: word
@@ -19,7 +19,7 @@ impl ByteQuery<PackedBytes> for PackedQuery
 
 # Pack a borrowed key once. On refusal return the value to the caller.
 pub fn map_put_bytes<V> edit map:HashMap<PackedBytes,V>, key:bytes, take value:V ! value
-  using on fail owned := packed_from(edit key, 0, key.len)?
+  using on fail owned := packed_from(key, 0, key.len)?
   map_put(edit map, move owned value)?
 
 places value:V
@@ -37,10 +37,10 @@ namespace map
     dup value found
 
 namespace map_remove
-  pub fn entry_bytes<V> edit map:HashMap<PackedBytes,V> edit query:bytes -> stored:PackedBytes, value
+  pub fn entry_bytes<V> edit map:HashMap<PackedBytes,V>, query:bytes -> stored:PackedBytes, value
     using policy := PackedQuery()
     invoke map_remove_entry_by .. ?
 
-  pub fn bytes<V> edit map:HashMap<PackedBytes,V> edit query:bytes -> value
+  pub fn bytes<V> edit map:HashMap<PackedBytes,V>, query:bytes -> value
     invoke entry_bytes .. ?
     drop(stored)

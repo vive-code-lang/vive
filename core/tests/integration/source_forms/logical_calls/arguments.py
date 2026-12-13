@@ -66,6 +66,31 @@ pub fn caller(val n:word) -> saved original edited:word
         assert observe(fn, 5) == (5, 5, 6)
         self.check_framed()
 
+    def test_private_copy_and_computed_transfer(self):
+        fn = self.export("""record Row value:word derive copy
+fn advance(edit row:Row):word
+  row.value +%= 1
+  guard row.value != 0
+  return row.value
+fn consume(val first:Row, take second:Row, width:word):word
+  unpack first saved
+  unpack second offset
+  guard width < 4
+  return saved +% offset
+pub fn caller(n:word) -> accepted sum current:word
+  using p := Row(n)
+  on fail return 0, 0, p.value
+  if try invoke consume(p, Row(10), advance(edit p)?, v)
+    w := consume(p, Row(20), advance(edit p)?)?
+    return 2, v +% w, p.value
+  return 1, 0, p.value
+""", [WORD])
+        assert observe(fn, 1) == (2, 33, 3)
+        assert observe(fn, 2) == (0, 0, 4)
+        assert observe(fn, 3) == (1, 0, 4)
+        assert observe(fn, 2**64 - 1) == (0, 0, 0)
+        self.check_framed()
+
     def test_widened_frame(self):
         fn = self.export("""places: word
 record Row repr C tag:u8 derive copy forget

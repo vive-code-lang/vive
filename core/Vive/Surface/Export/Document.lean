@@ -64,7 +64,8 @@ private def importLabel (path : String) :=
   else PathLiteral.render path
 
 private def writeHeader (name : Option String) (d : Declaration) (text : String) : String := Id.run do
-  if (Frame.TypeNames.declared? d).isSome then return writeWords name d.nominalWords text
+  if (d.exported && d.procedure.isNone) || (Frame.TypeNames.declared? d).isSome then
+    return writeWords name d.nominalWords text
   let words := match sourceHeader d.header.words with
     | "import" :: path :: tail => "import" :: importLabel path :: tail
     | "pub" :: "import" :: path :: tail => "pub" :: "import" :: importLabel path :: tail

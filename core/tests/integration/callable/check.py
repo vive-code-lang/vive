@@ -47,9 +47,9 @@ def implementations(work):
            "slot 2 'value' has type ref<U>, expected ref<word>")
     reject(work, """
 interface Read
-  fn item(self:ref<Self>, other:ref<Self>) -> value:ref<word>@self
+  fn item(self:&Self, other:&Self) -> value:&word@self
 record Cell payload:word
-fn wrong(left:ref<Cell>, right:ref<Cell>) -> borrowed:ref<word>@right => &right.payload
+fn wrong(left:&Cell, right:&Cell) -> borrowed:&word@right => &right.payload
 impl Read for Cell
   item = wrong
 """, "'borrowed' has a loan from slot 2, expected a loan from slot 1")
@@ -135,7 +135,7 @@ def receivers(work):
            "no implementation")
     other = """
 interface Current
-  fn current(self:ref<Self>) -> value:ref<word>@self
+  fn current(self:&Self) -> value:&word@self
 impl Current for Total
   current = get_total
 """

@@ -6,23 +6,23 @@ import Vive.Surface.Frame.Expressions.Lower
 namespace Vive.Surface.Frame.Tasks
 open Expressions
 
-private structure Arm where
+structure Arm where
   target : String
   slots : List (Source.Formal × String)
   joined : Bool := false
   deriving Inhabited
 
-private def Arm.results (a : Arm) := a.slots.filter (!·.1.live)
+def Arm.results (a : Arm) := a.slots.filter (!·.1.live)
 
-private def Arm.call (a : Arm) :=
-  a.target :: (a.slots.map (·.1.name) ++ if a.joined then ["denied"] else [])
+def Arm.call (a : Arm) :=
+  workerCut a.target (a.slots.map (·.1.name) ++ if a.joined then ["denied"] else [])
 
 private def helper (site : Site) (entry : List Source.Formal) (body : List (List String)) :
     Compile String := do
   let s ← get
   let line := fun words => ({number := site.line,content := .text words,file := s.file,column := site.column} : Source.Line)
   let outputs := (entry.filter (!·.live)).map (·.name)
-  let frame := {entry := entry.map .slot,ok := ⟨true,outputs⟩,err := ⟨true,[]⟩ : Source.Signature}
+  let frame := {entry := entry.map relaySlot,ok := ⟨true,outputs⟩,err := ⟨true,[]⟩ : Source.Signature}
   let worker := s.workerName .task (toString s.helpers.size)
   let decl := Source.Declaration.worker (line []) worker.declaration frame (body.map line).toArray
   modify fun st => {st with helpers := st.helpers.push decl}
@@ -51,6 +51,15 @@ private def job? (mode : String) : Compile (Option Job) := do
     problem op "scope needs retained inputs and no refusal payload. Use match parallel for separate outcomes"
   return some ⟨names,call⟩
 
+/-- Give every argument a unique name in a combined worker frame. -/
+def Arm.worker (i : Nat) (target : String) (frame : List (Source.Formal × String)) : Arm :=
+  let key := fun j : Nat => s!"p{i}_{j}"
+  let names := Std.HashMap.ofList (frame.mapIdx fun j (f,_) => (f.name, key j))
+  let slots := frame.mapIdx fun j (f,x) =>
+    let ty := f.type.map fun t => reanchor t (fun n => names.getD n n)
+    ({f with name := key j, type := ty},x)
+  ⟨target,slots,false⟩
+
 /-- Pass the shared window captures through the ordinary call binder.
     Each worker gets private formal names in the combined physical frame. -/
 private def prepareJobs (jobs : Array Job) : Compile (Array Arm) := do
@@ -60,28 +69,24 @@ private def prepareJobs (jobs : Array Job) : Compile (Array Arm) := do
     let p ← evaluator.prepareCall job.call none (captures? := some cuts)
     cuts := p.captures
     let (target,frame) ← p.workerFrame job.call.target
-    let key := fun j : Nat => s!"p{arms.size}_{j}"
-    let names := Std.HashMap.ofList (frame.mapIdx fun j (f,_) => (f.name, key j))
-    let slots := frame.mapIdx fun j (f,x) =>
-      let ty := f.type.map fun t => reanchor t (fun n => names.getD n n)
-      ({f with name := key j, type := ty},x)
-    arms := arms.push ⟨target,slots,false⟩
+    arms := arms.push (Arm.worker arms.size target frame)
   return arms
 
-private def denialFlag : Source.Formal :=
+def denialFlag : Source.Formal :=
   {name := "denied",type := some "word",live := true,mode := .edit}
 
 /-- A right arm starts on a child thread. The left arm starts subsequent
     children in order and runs the foreground. Only a launch denial sets
     the flag. Any worker refusal takes precedence over an inner denial. -/
-private def join (site : Site) (left right : Arm) : Compile Arm := do
+private def join (site : Site) (left right : Arm) (peer : Bool) : Compile Arm := do
   let slots := right.slots ++ left.slots
   let drop := fun (a : Arm) => a.results.map fun (f,_) => ["drop",f.name]
   let gate := ["parallel"] ++ left.call ++ ["|"] ++ right.call ++
     ["->","both","left_only","right_only","refused","unstarted"]
+  -- Without a foreground the innermost left worker only returns ok.
+  let peerFailure := if peer then drop right ++ [["return","err"]] else []
   let target ← helper site (slots.map Prod.fst ++ [denialFlag]) <|
-    [gate,["both:"],["return","ok"],["right_only:"]] ++ drop right ++
-    [["return","err"],["left_only:"]] ++ drop left ++
+    [gate,["right_only:"]] ++ peerFailure ++ [["both:"],["return","ok"],["left_only:"]] ++ drop left ++
     [["refused:"],["set","denied","0"],["return","err"],
      ["unstarted:"],["set","denied","1"],["return","err"]]
   return ⟨target,slots,true⟩
@@ -102,7 +107,7 @@ private def window? (slot : Source.Formal × String) : Option Window := do
 /-- Core can split a dynamic prefix and suffix at one shared cut. To
     split more windows, lend a prefix up to the next cut, then split that
     prefix in the next frame. All window checks precede the first launch. -/
-private def splitPrefix (site : Site) (arm : Arm) (a b c : Window) : Compile Arm := do
+private def splitPrefix (arm : Arm) (a b c : Window) : List (Source.Formal × String) × List String :=
   let cut := b.name ++ "_cut"
   let width := b.name ++ "_width"
   let inner := arm.slots.map fun (f,_) =>
@@ -115,10 +120,10 @@ private def splitPrefix (site : Site) (arm : Arm) (a b c : Window) : Compile Arm
       [({f with mode := .edit,type := some "mutbytes"},s!"{a.root}[0,{c.first}]")]
     else if f.name == b.name then [(word cut,b.first),(word width,b.width)]
     else [(f,x)]
-  let body := [["call",arm.target] ++ inner ++ ["denied","?"],["return","ok"]]
-  return ⟨← helper site (slots.map Prod.fst ++ [denialFlag]) body,slots,true⟩
+  (slots, inner ++ ["denied"])
 
-private def splitWindows (site : Site) (arm : Arm) : Compile Arm := do
+def splitWindows [Monad m] (arm : Arm)
+    (wrap : List Source.Formal → String → List String → m String) : m Arm := do
   let windows := arm.slots.filterMap window?
   let roots := (windows.filter (·.writable)).map (·.root) |>.eraseDups
   let mut result := arm
@@ -129,7 +134,9 @@ private def splitWindows (site : Site) (arm : Arm) : Compile Arm := do
     let a := ws[0]!
     if a.first != "0" || a.width != ws[1]!.first then continue
     for i in [1:ws.size-1] do
-      result ← splitPrefix site result a ws[i]! ws[i+1]!
+      let (slots,inner) := splitPrefix result a ws[i]! ws[i+1]!
+      let target ← wrap (slots.map Prod.fst ++ [denialFlag]) result.target inner
+      result := ⟨target,slots,true⟩
   return result
 
 /-- An immutable byte descriptor can be repeated directly. For a shared
@@ -189,16 +196,24 @@ def scope (head : Token) (statement block : Compile Unit) : Compile Unit := do
       jobs := jobs.push child
     if jobs.isEmpty then problem head "scope must begin with 'name := spawn worker(inputs)?'"
     let front ← job? "foreground"
+    let enclosing := (← get).closing
+    let keep := (← get).mark
     let arms ← prepareJobs (jobs ++ front.toArray)
     let children := jobs.zip arms
     let initial : Arm ← match arms[jobs.size]? with
       | some arm => pure arm
       | none => do pure ⟨← helper site [] [["return","ok"]],[],false⟩
     let mut left := initial
-    for (child,right) in children.reverse do left ← join child.call.target.toSite left right
-    left ← splitWindows site left
+    for (child,right) in children.reverse do
+      left ← join child.call.target.toSite left right (front.isSome || left.joined)
+    left ← splitWindows left fun entry target args =>
+      helper site entry [["call",target] ++ args ++ ["?"],["return","ok"]]
     emit site ["set",denied,"0"]
-    emitCall site left.target ((← actuals site left) ++ [denied]) (.otherwise failed)
+    let refused ← recoveryTarget ⟨failed,keep⟩
+    emitCall site left.target ((← actuals site left) ++ [denied]) (.otherwise refused)
+    if keep != (← get).mark then
+      closeTo keep
+      modify fun s => {s with closing := enclosing}
     let ty ← ticketType site
     for (child,arm) in children do observe child.names[0]! arm ty
     if let some job := front then

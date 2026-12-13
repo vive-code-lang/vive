@@ -102,7 +102,7 @@ private def openDispatch (calls : Callables) (d : Source.Declaration) (name rece
   let mut methods := #[]
   for (member,call) in c.methods do
     unless call.frame.formals.head?.any (fun f => f.live && f.type == some "ref<Self>") do
-      d.header.problem "open dispatch requires a shared ref<Self> receiver"
+      d.header.problem "open dispatch requires a shared &Self receiver"
     let types := receiver :: args
     let specialized ← call.specialize types
     let signature := specialized.frame

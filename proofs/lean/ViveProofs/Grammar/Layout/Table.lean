@@ -31,12 +31,12 @@ theorem Rows.table (h : Rows prev levels .table (cells ++ close :: rest) ys)
     simp only [List.forall_mem_cons] at before
     cases h with
     | same _ eq tail =>
-      have inside : within levels .table a = .table := by simp [within,before.1]
+      have inside : within .table a = .table := by simp [within,before.1]
       rw [inside] at tail
       obtain ⟨_,rest,rfl⟩ := ih tail before.2
       exact ⟨_,rest,by simp [tableLines,eq]⟩
     | continued _ later _ tail =>
-      have inside : within levels .table a = .table := by simp [within,before.1]
+      have inside : within .table a = .table := by simp [within,before.1]
       rw [inside] at tail
       obtain ⟨_,rest,rfl⟩ := ih tail before.2
       exact ⟨_,rest,by simp [tableLines,Nat.ne_of_lt later,gap]⟩

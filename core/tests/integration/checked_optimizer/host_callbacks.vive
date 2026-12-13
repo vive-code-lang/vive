@@ -1,16 +1,16 @@
-import member_fields.vive
+import member_fields (Payload as Detail, Row, Group)
 
-private foreign trusted nounwind proc replace c replace_rows in mode:word ok = err =
-private foreign trusted nounwind proc touch c touch_cache in key:word ok = err =
+extern c proc replace = replace_rows in mode:word ok = err =
+extern c proc touch = touch_cache in key:word ok = err =
 
-private proc edit in val mode:word ok = err =
+proc edit in val mode:word ok = err =
   call replace mode else refused
   return ok
 refused:
   return err
 end
 
-proc after_edit in val group:Group val i:word val mode:word result?:word ok = result err =
+pub proc after_edit in val group:Group val i:word val mode:word result?:word ok = result err =
   locals rows:slice.Row count:word row:Row
   field rows group Group.rows
   len count rows
@@ -25,7 +25,7 @@ refused:
   return err
 end
 
-proc missed_refresh in val group:Group val mode:word result?:word ok = result err =
+pub proc missed_refresh in val group:Group val mode:word result?:word ok = result err =
   locals rows:slice.Row
   field rows group Group.rows
   call edit mode -> refresh read
@@ -36,14 +36,14 @@ read:
   return ok
 end
 
-private proc read_cached in val row:Row val key:word result?:word ok = result err =
+proc read_cached in val row:Row val key:word result?:word ok = result err =
   call touch key -> read read
 read:
   field result row Row.visits
   return ok
 end
 
-proc cached in val group:Group val key:word result?:word ok = result err =
+pub proc cached in val group:Group val key:word result?:word ok = result err =
   locals rows:slice.Row row:Row
   field rows group Group.rows
   get row rows key else refused
@@ -53,7 +53,7 @@ refused:
   return err
 end
 
-private proc count_before_touch in val key:word val rows:slice.Row n?:word ok = n err =
+proc count_before_touch in val key:word val rows:slice.Row n?:word ok = n err =
   len n rows
   call touch key -> done done
 done:
@@ -61,7 +61,7 @@ done:
 end
 
 # The helper reads before the callback. Its caller still needs a fresh projection.
-proc cached_change in val group:Group val key:word result?:word ok = result err =
+pub proc cached_change in val group:Group val key:word result?:word ok = result err =
   locals rows:slice.Row before:word
   field rows group Group.rows
   call count_before_touch key rows before ?
@@ -70,7 +70,7 @@ proc cached_change in val group:Group val key:word result?:word ok = result err 
   return ok
 end
 
-fn copied_rows(val group:Group, val key:word) -> result:word
+pub fn copied_rows(val group:Group, val key:word) -> result:word
   view items := group.rows
   rows:Row[] := items
   invoke touch(key)?

@@ -224,9 +224,16 @@ def binding (origin : Option RowOrigin) (formal : String) : String × LocalKey :
 
 def Operand.site (x : Operand) := atToken x.begin_.tokens x.begin_.pos
 
-/-- Read the substituted argument in the same grammar as an explicit
-    cell. Its authored extent is the marker, including for a capture. -/
+/-- A default has no caller tokens. Evaluate its source under the
+    preceding bindings after this invocation has its private names. -/
+def defaultOperand (s : Cursor) (f : TemplateFormal) : Option Operand := do
+  let src ← f.default?
+  guard (!src.contains '\n')
+  return ⟨f,src,s,s,some {}⟩
+
+/-- A required name occupies the range marker, including for a capture. -/
 def supply (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) : Option Operand := do
+  if optional f then return ← defaultOperand gap.begin_ f
   let (raw,roles) := binding origin f.key
   let text ← (readLine textual gap.begin_.path raw gap.site.line).toOption
   return {gap with toTemplateFormal := f, text, supplied? := some roles}
@@ -251,18 +258,6 @@ def layout (paren : Bool) (s : Cursor) (fields : List TemplateFormal) :=
     alignArguments (suffix paren s s.tokens.size) fields id
   else ArgumentRange.direct
 
-/-- Fill the omitted suffix in declaration order. Earlier operands are already
-    bound. The resulting text is checked wherever the family uses it. -/
-def fillDefaults (s : Cursor) (env : Substitution.Bindings) : List TemplateFormal → Option (List Operand)
-  | [] => some []
-  | f::fs => do
-    let some src := f.default? | none
-    let value := if f.input.captured then src else Substitution.text src env
-    -- Imported declarations also supply defaults. Keep the expansion on one row.
-    guard (!value.contains '\n')
-    let rest ← fillDefaults s (env.insert f.key value) fs
-    return ⟨f,value,s,s,some {}⟩ :: rest
-
 def explicitCount (paren : Bool) (s : Cursor) :=
   (suffix paren s s.tokens.size).length
 
@@ -271,8 +266,7 @@ def positional (paren : Bool) (fields : List TemplateFormal) : Parse (List Opera
   let n := explicitCount paren (← get)
   if n ≥ fields.length then return ← actuals paren false fields
   let args ← actuals paren false (fields.take n)
-  let env := Std.HashMap.ofList (args.map fun x => (x.key,x.text))
-  let some rest := fillDefaults (← get) env (fields.drop n)
+  let some rest := (fields.drop n).mapM (defaultOperand (← get))
     | syntaxError (← peek) "expected a family argument or a single-line default"
   return args ++ rest
 

@@ -28,6 +28,11 @@ theorem named (ok : Elaboration.readTarget d.params ln spec = .ok (key,types)) :
   | some ts =>
     cases ts <;> simp only [Elaboration.readTarget,e] at ok <;> cases Except.ok.inj ok <;> simp [Named,e]
 
+/-- Static dispatch can choose a narrower implementation. Callers still
+    require the authority granted by the lexical declaration. -/
+def annotated (decl : Proc) (site : Line) :=
+  {site with requiresSpawn := site.requiresSpawn || decl.spawn? == some true}
+
 abbrev Actual := Nat × Option CallWindow
 
 def operation (target : Proc) (types : List Ty) (args : List Actual) : Op :=
@@ -59,7 +64,7 @@ structure Choice (p : Program) (scope : ProcedureScope) (methods : MethodLookup)
   target : Proc
   types : List Ty
   named : Named d ln inv.target key spelled
-  lookup : scope.resolveCall d.layoutSite key = .ok decl
+  lookup : scope.resolveAt d.layoutSite ln.issuedIn key = .ok decl
   bound : inv.binding.bind key (ValueInputs.bindings d) decl.args.length = .ok inputs
   wiring : Arguments.Wired p.records d ln methods decl inputs spelled inferred actuals
   selected : callTarget p methods decl inferred = .ok (target,types)

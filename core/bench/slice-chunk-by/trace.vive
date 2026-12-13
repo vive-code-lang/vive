@@ -1,12 +1,12 @@
-import ../../std/slice_chunk_by.vive
+import std.slice_chunk_by (ChunkGroups, GroupProbe, GroupScan, slice_chunk_by, slice_chunk_by_answer, slice_chunk_by_finish, slice_chunk_by_next, slice_chunk_by_next_back, slice_chunk_by_probe, slice_chunk_by_size_hint)
 
-private proc record in wanted:word events:word token:word result:word ok = err =
+proc record in wanted:word events:word token:word result:word ok = err =
   select.eq result wanted events token result
   add events events 1
   return ok
 end
 
-private proc compare_pair in left:ref<owner> right:ref<owner> mode:word calls:word yes?:word token?:word ok = yes token err =
+proc compare_pair in left:ref<owner> right:ref<owner> mode:word calls:word yes?:word token?:word ok = yes token err =
   locals li:word ri:word lkey:word rkey:word tmp:word
   ref.load li left 0 ?
   ref.load ri right 0 ?
@@ -46,7 +46,7 @@ emit:
   return ok
 end
 
-private proc chunk_event in part:slice<owner> token?:word ok = token err =
+proc chunk_event in part:slice<owner> token?:word ok = token err =
   locals n:word first:ref<owner> last:ref<owner> a:word b:word
   slice.len n part
   slice.get first part 0 ?
@@ -68,7 +68,7 @@ drop_first:
   return err
 end
 
-private proc traverse in data:slice<owner> mode:word schedule:word wanted:word out?:word ok = out err =
+proc traverse in data:slice<owner> mode:word schedule:word wanted:word out?:word ok = out err =
   locals groups:ChunkGroups<owner>@data scan:GroupScan<owner>@data probe:GroupProbe<owner>@data part:slice<owner> left:ref<owner> right:ref<owner> events:word calls:word result:word token:word low:word high:word yes:word turn:word side:word mix:word n:word
   set events 0
   set calls 0
@@ -152,7 +152,7 @@ failed_scan:
   return err
 end
 
-proc group_trace in n:word mode:word schedule:word ordinal:word out?:word ok = out err =
+pub proc group_trace in n:word mode:word schedule:word ordinal:word out?:word ok = out err =
   locals cells:buffer<owner> box:owner data:slice<owner> i:word key:word
   buffer.init cells n ?
   set i 0

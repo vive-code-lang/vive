@@ -107,7 +107,7 @@ def bitsConstructor? (target : String) : Read (Option (String × Core.Ty)) := do
   if c.calls.contains (resolveTarget c target) || (← nameType key).isSome then return none
   return some (ty,kind)
 
-def constructorType? (key : String) (expected : Option String) : Read (Option (String × Surface.Frame.ConstructorFields)) := do
+def constructorType? (key : Surface.Token) (expected : Option String) : Read (Option (String × Surface.Frame.ConstructorFields)) := do
   let c ← read
   return Surface.Frame.constructorType? c.source.environment.shapes c.calls key expected
 
@@ -165,6 +165,9 @@ def arrayField? (parent first count : Expr) : Read (Option (Selected × Core.Ty)
 def typeFor : Expr → Read String
   | .boolean .. => pure "bool"
   | .propagate _ e => typeFor e
+  | .awaitTask _ arg => do
+    let [result] := (← observation arg).results | throw "expected one task result"
+    return (← typeOf result).getD "word"
   | e@(.window x _ i n) | e@(.unary { text := "edit", .. } (.window x _ i n)) => do
     if let some (_,elem) ← arrayField? x i n then
       return (Core.Ty.view (e matches .unary ..) elem).spelling
@@ -227,7 +230,7 @@ def typeFor : Expr → Read String
           if ty == "f32" || ty == "f64" then return ty
     -- A qualified tag also looks like a receiver call. The complete
     -- operand reader decides that role before using the family type.
-    if let some (ty,.named record) ← constructorType? t.text none then
+    if let some (ty,.named record) ← constructorType? t none then
       if record.tag.isNone then return ty
     return "word"
   | _ => pure "word"

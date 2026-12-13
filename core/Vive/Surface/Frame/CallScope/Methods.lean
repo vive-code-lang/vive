@@ -43,39 +43,40 @@ private def physicalName (root name : String) : Bool :=
 
 /-- A nominal declaration and its inherent procedure belong to the same owner.
     Package symbols can differ from the qualified names in the caller. -/
-private def inherentTarget? (s : Callables) (name method : String) : Option String := do
+private def inherentTarget? (s : Callables) (scope : Option Source.FileExports)
+    (name method : String) : Option String := do
   if s.fileScope.isSome then
-    let target ← s.inherent? name method
+    let owner? := do
+      let members ← (← scope).inherent[name]?
+      return Source.Targets.bound (← members[method]?)
+    let target ← owner? <|> s.inherent? name method
     guard ((s.find? target).any (·.frame.member.isNone))
     return target
-  let owner := (s.package.bind (·.typeName? name)).getD name
-  let target := owner ++ "_" ++ method
+  let target := name ++ "_" ++ method
   let c ← s.find? target
   guard (c.frame.member.isNone && (s.typeOrigins.getD name []).any (·.file == c.modulePath))
   return target
 
-/-- A template literal keeps its defining module even when the caller
-    supplies the receiver. A supplied method name uses its own scope. -/
-private def selectedMethod? (s : Callables) (site : Site) (stem : String) : Option String :=
-  match s.module? site with
-  | some file => s.methodAt? file stem
+private def selectedMethod? (s : Callables) (scope : Option Source.FileExports) (stem : String) : Option String :=
+  match scope with
+  | some origin => origin.methods[stem]?.map Source.Targets.bound
   | none => s.methods[stem]?.map fun (n,_) => (s.memberTarget? n).getD n
 
 def methodTarget? (s : Callables) (site : Site) (ty method : String) : Option String := do
   let stem := Source.Targets.name method
-  let target ← match s.selectedMethod? site stem with
+  let scope := s.scopeAt? site
+  let target ← match s.selectedMethod? scope stem with
     | some target => some target
     | none => do
       let .named name _ := (← s.storageType? ty).referent | none
-      s.associated.bound[(name,stem)]? <|> s.inherentTarget? name stem
+      s.associated.bound[(name,stem)]? <|> s.inherentTarget? scope name stem
   return if stem == method then target else s.nominals.call (target ++ method.drop stem.length)
 
 /-- Only failed calls need to enumerate suggestions. Never use them for selection. -/
 private def missingMethod (s : Callables) (ty stem : String) : String := Id.run do
   let reason := s!"no method '{stem}' selected for {ty}."
-  let aliases := s.memberNames (·.protocols.toList.flatMap Prod.snd)
-  let choices := aliases.filterMap fun alias => do
-    let name := alias.qualifier ++ "." ++ stem
+  let choices := s.members.protocols.keys.filterMap fun owner => do
+    let name := owner ++ "." ++ stem
     let target ← s.memberTarget? name
     let c ← s.find? target
     let first ← c.inputs.head?
@@ -94,14 +95,14 @@ def requireMethod (s : Callables) (path : String) (site : Site) (ty method : Str
   | none => failAt path site "S_CALL" (s.missingMethod ty (Source.Targets.name method))
 
 def writesBytes (s : Callables) (site : Site) (ty method : String) : Bool :=
-  method == "write" && s.storageType? ty == some .mutbytes && (s.selectedMethod? site method).isNone
+  method == "write" && s.storageType? ty == some .mutbytes && (s.selectedMethod? (s.scopeAt? site) method).isNone
 
 def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
     (t : Token) (cursor : Cursor) (typeOf : String → m (Option String))
     (indexedType : Expr → m (Option String)) : m (Option (Receiver × String)) := do
   let some (key,member,args) := qualifiedMember? t.text | return none
   let root :: fields := key.splitOn "." | return none
-  if s.fileScope.any (·.qualifiers.contains root) || s.package.any (·.qualifier root) || physicalName root t.text then return none
+  if s.fileScope.any (·.qualifiers.contains root) || physicalName root t.text then return none
   let method := member ++ args
   let start := cursor.placeExpr {t with text := root}
   let select := fun (owner : Expr) (name : String) =>

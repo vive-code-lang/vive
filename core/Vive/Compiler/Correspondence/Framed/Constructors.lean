@@ -75,7 +75,7 @@ def construct? (site : Site) (key : String) (args : List Input)
     (expected dst : Option String) (checked := false) : Read (Option String) := do
   let expected := (← dst.mapM typeOf).join <|> expected
   let expected ← if key == "[]" && expected.isNone then some <$> arrayType args else pure expected
-  let some (ty, layout) ← constructorType? key expected | do
+  let some (ty, layout) ← constructorType? (site.token key) expected | do
     if Surface.Frame.contextualConstructor key then throw s!"unknown value constructor '{key}'"
     return none
   let (ty, tag, items) ← match layout with

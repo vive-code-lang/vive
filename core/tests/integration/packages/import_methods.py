@@ -158,25 +158,28 @@ def qualified_receivers(work):
 
 
 def template_selection(work):
-    owner = """fn own(x:word):word => x +% 1
+    owner = """pub record Box x:word derive copy forget
+fn Box_size(box:&Box):word => box.x
+fn own(x:word):word => x +% 1
 methods own as bump
 pub fragment Via(place dst, place items, syntax pick=bump)
   expand Use(dst, items, pick)
 fragment Use(place dst, place items, syntax op)
-  dst = dst . bump()?
-  dst +%= items[0].op()?
+  dst.x = dst.x . bump()?
+  dst.x = dst.size()? +% items[0].op()?
 """
     lib = package(work, "library", owner)
-    app = package(work, "client", """import library
+    app = package(work, "client", """import library (Box)
 fn own(x:word):word => x +% 10
-methods own as bump
+fn size(box:&Box):word => 99
+methods own as bump, size
 pub fn sample():word
-  count := 2
+  count := Box(2)
   rows:word[1] := ..0
   rows[0] = 4
   expand library.Via(count,rows)
   expand library.Via(count,rows,bump)
-  return count
+  return count.x
 """, "library")
     # The two literals and one default add 1. Only the supplied
     # selector adds 10. Both indexed calls use the stored 4.

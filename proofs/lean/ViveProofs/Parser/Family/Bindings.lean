@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Named.Source
+import ViveProofs.Parser.Family.Lines.Defaults
 import ViveProofs.Packages.Enumeration
 
 /-! Exact lookup for the shared parameter environment. Every
@@ -44,22 +45,71 @@ theorem Header.bindings (h : Header scope s f t) (hit : row ∈ f.rows.toList) :
     simp [List.mem_iff_getElem?,List.getElem?_zip_eq_some,and_comm]
 
 namespace Declared
+open Frame.DeclarationFamily (Operand Use preceding scopedArguments)
+
+/-- Defaults are an ordered sequence of textual substitutions. Location
+    marks have no effect on which characters a default contributes. -/
+def materialize (f : Frame.DeclarationFamily) (env : Frame.Substitution.Bindings) (ds : List (String × String)) :=
+  ds.foldl (fun e (key,src) => e.insert key (Frame.Substitution.text src (preceding f e key))) env
+
+theorem completion (u : Use) :
+    (scopedArguments u).1 = materialize u.family u.bindings u.omitted := by
+  unfold materialize scopedArguments
+  symm
+  apply List.foldl_hom Prod.fst (init := (u.bindings,u.keys))
+  rintro ⟨env,keys⟩ ⟨name,src⟩
+  dsimp only
+  rw [Lines.marking]
+
+theorem unaffected (h : k ∉ ds.map Prod.fst) : (materialize f e ds)[k]? = e[k]? := by
+  induction ds generalizing e with
+  | nil => rfl
+  | cons arg rest ih =>
+    rcases arg with ⟨name,src⟩
+    simp only [List.map_cons,List.mem_cons,not_or] at h
+    change (materialize f _ rest)[k]? = _
+    rw [ih h.2,HashMap.getElem?_insert]
+    simp [Ne.symm h.1]
+
+/-- Every operand occupies its own formal's position and carries its
+    original spelling. Only defaulted syntax is replaced after binding.
+    Fragment substitution waits for the private names at expansion. -/
+def Initialized (u : Use) (xs : List Operand) :=
+  xs.map (·.key) = u.family.names.toList ∧
+  ∃ env, Bindings u.family.names.toList (xs.map Operand.text) env ∧
+    u.bindings = if u.family.statements then env else materialize u.family env u.omitted
+
+theorem Initialized.lookup (h : Initialized u xs) (explicit : k ∉ u.omitted.map Prod.fst) :
+    u.bindings[k]? = some v ↔ ∃ i : Nat, u.family.names[i]? = some k ∧ (xs.map Operand.text)[i]? = some v := by
+  obtain ⟨_,env,exact_,result⟩ := h
+  rw [result]
+  split
+  · simpa using exact_.2 k v
+  · rw [unaffected explicit]
+    simpa using exact_.2 k v
 
 theorem Arguments.bindings (h : Arguments source s out t) (known : out.family.names.toList.Nodup) :
-    ∃ xs, Supplied source out.family.parameters s xs t ∧ Bindings out.family.names.toList (xs.map (·.text)) out.bindings := by
+    ∃ xs, Supplied source out.family.parameters s xs t ∧ Initialized out xs := by
   obtain ⟨xs,chosen,eq⟩ := h
   refine ⟨xs,chosen,?_⟩
-  have lookup := congrArg Frame.DeclarationFamily.Use.bindings eq
-  rw [lookup]
   obtain ⟨_,cells,_⟩ := chosen
-  exact Family.bindings known (by simpa [Frame.DeclarationFamily.names] using cells.length)
+  have keys : xs.map (·.key) = out.family.names.toList := by
+    simpa [Frame.DeclarationFamily.names] using cells.keys
+  have lookup := Family.bindings known (values := xs.map Operand.text)
+    (by simpa using congrArg List.length keys)
+  refine ⟨keys,_,lookup,?_⟩
+  rw [eq]
+  simp only [Frame.DeclarationFamily.bound]
+  split
+  · rfl
+  · rw [completion]
 
 theorem Document.bindings (h : Document (Application source fs kind) path row lineNum out)
     (known : out.family.names.toList.Nodup) :
     ∃ ts name u xs t, Scanned path row lineNum ts ∧
       Path (advance {path,tokens:=ts}) name u ∧ name.text = out.name ∧
       Supplied source out.family.parameters u xs t ∧
-      t.pos+1 = ts.size ∧ Bindings out.family.names.toList (xs.map (·.text)) out.bindings := by
+      t.pos+1 = ts.size ∧ Initialized out xs := by
   obtain ⟨ts,scan,t,⟨_,name,u,token_,key,_,_,args⟩,last⟩ := h
   obtain ⟨xs,chosen,bound⟩ := args.bindings known
   exact ⟨ts,name,u,xs,t,scan,token_,key,chosen,last,bound⟩

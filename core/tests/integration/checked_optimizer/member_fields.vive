@@ -1,7 +1,7 @@
-host Detail amount:word ready:bool
-host Row label:str detail:Detail visits:word
-host Group rows:Row[]
+pub host Payload amount:word ready:bool
+pub host Row label:str detail:Payload visits:word
+pub host Group rows:Row[]
 
-fn checked_amount(val detail:Detail) -> amount:word ! amount
+pub fn checked_amount(detail:Payload) -> amount:word ! amount
   amount = detail.amount
   guard detail.ready

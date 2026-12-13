@@ -7,6 +7,23 @@ from caller import Caller, NATIVE, SOURCE, SURFACE, VIVE, WORD, observe
 
 
 class Members(Caller):
+    def test_physical_file_entries(self):
+        self.source.write_text("""pub proc answer in out?:word ok out err -
+  call hidden out ?
+  return ok
+end
+proc hidden in out?:word ok out err -
+  set out 11
+  return ok
+end
+""")
+        interface = self.work / "api.json"
+        subprocess.run([NATIVE, "export-many", "--interface", interface, self.source, self.work / "out",
+                        "--public-prefix", "vive_"], check=True)
+        assert [r["procedure"] for r in json.loads(interface.read_text())["exports"]] == ["answer"]
+        rows = json.loads(subprocess.check_output([VIVE, "coverage", self.source]))["exports"]
+        assert [r["sourceName"] for r in rows] == ["answer"]
+
     def test_standalone_reexport_aliases(self):
         (self.work / "leaf.vive").write_text("""pub fn step(x:word) -> a b c:word
   return x, x + 1, x + 2
@@ -95,12 +112,13 @@ pub fn caller(n:word) -> tag a b:word
     def test_case_defaults_follow_the_tag(self):
         data = self.work / "data.vive"
         data.write_text("""places: u16
-static table Names
+pub static table Names
   a, b
+pub codes Bit = Clear Set
 pub variant Setting
   Low a b = 9
   High ..Names:u16=13
-  derive copy forget zero
+  derive copy forget zero(a: 5)
 pub fn value(take s:Setting):word
   match s
     Low(..) => return word(a) + word(b)
@@ -109,14 +127,16 @@ pub fn value(take s:Setting):word
         target = self.work / "emitted.vive"
         subprocess.run([SURFACE, "emit-core-export", data, "--entry", "value", "-o", target], check=True)
         for provider in (data, target):
-            fn = self.export(f"""import "{provider.name}" (Setting, value)
+            fn = self.export(f"""import "{provider.name}" as cfg
+record Pair ..cfg.Names:u16 derive forget
 pub fn caller() -> low high zero:word
-  x := Setting.Low(1)
-  y := Setting.High()
-  z:Setting := ..0
-  return value(move x)?, value(move y)?, value(move z)?
+  pair := Pair(0, cfg.Bit::Set)
+  x := cfg.Setting.Low(pair.b)
+  y := cfg.Setting.High()
+  z:cfg.Setting := ..0
+  return cfg.value(move x)?, cfg.value(move y)?, cfg.value(move z)?
 """, [])
-            assert observe(fn) == (10, 26, 0)
+            assert observe(fn) == (10, 26, 5)
         data.write_text(data.read_text().replace("=13", "=65536"))
         self.assert_rejected([VIVE, "check", data], "for 'High.a' requires an integer field in range")
 

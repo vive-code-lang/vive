@@ -1326,7 +1326,10 @@ on either return edge.
 An empty buffer or slot store uses its checked `init`
 operation with zero capacity. A private Surface product can grant an
 empty value through `derive zero`. A variant with this permission
-constructs the empty value of each payload field and injects its first case. Where a representation is hidden
+injects its first case. Named integer overrides in `derive zero` apply
+to that case, and each remaining field takes its own typed empty value.
+A trusted region edit that faults restores the same first case and overrides.
+Where a representation is hidden
 or requires special initializers, the fill calls a checked procedure
 from its declaring module. A constructor stages unnamed owned
 fields and drops them in reverse order on a later propagated refusal.
@@ -1338,12 +1341,17 @@ Start top-level declarations in column 1. Blank lines and indented comments are 
 `repr C` fixes a record's object layout. Copy and forget are independent
 permissions. To request both for a C product, write
 `pub record Point repr C x y:word derive copy forget`.
-The checker verifies each requested permission on every field. Emitted
-Core text restores the published type name, the field defaults and any
-`derive zero` initializers. A physical call such as `call ..0<Counter> out ?`
+The checker verifies each requested permission on every field. Emitted type,
+static table and code family declarations preserve public visibility.
+Type headers also retain field defaults and any `derive zero` initializers. A physical call such as `call ..0<Counter> out ?`
 resolves the type, including aliases and generic arguments, to its
 declared empty constructor. Without the grant the call is rejected.
 The checked worker is internal to the declaration.
+
+Use `packed` to define a named layout on borrowed bytes and `pub packed`
+to publish it. The reader binds its fields to a byte-view schema. The
+declaration takes no product permissions. A transparent `type` alias can
+name the resulting view.
 
 In a line-oriented storage product, consecutive field names may share the type on the last name. For example, `record Cursor repr C start count:word tag:u8 derive copy forget` declares two word fields followed by one byte. Each field keeps its position, layout and permissions. Each group reaches Core with a typed final field. Surface resolves an omitted type from `places: T` and expands a group such as `..Channels:u8` in collection order. All names must be distinct across the product.
 
@@ -2280,7 +2288,7 @@ The [task library](../std/sync.md) consumes two jobs on launch and returns their
 
 Surface [S-TASK-001](../../surface/spec/SPEC.md#s-task-001) prepares the typed arguments of a group, then calls a private dispatcher. [S-TASK-002](../../surface/spec/SPEC.md#s-task-002) uses checked prefix splits to admit adjacent mutable byte windows before the first launch. Repeated readers of a span or typed slice receive separate loans.
 
-Each binary gate runs its child in the right arm. The left arm starts the remaining children and finally runs the optional foreground. On success the dispatcher returns the result places. On refusal it drops any completed results and distinguishes failure to start from worker refusal. A worker refusal overrides a nested launch denial. The five continuations, thread safety and custody checks apply to each gate. All started workers have joined before either parent continuation runs.
+Each binary gate runs its child in the right arm. The left arm starts the remaining children and finally runs the optional foreground. On success the dispatcher returns the result places. Without a foreground, the innermost left arm only returns success. A lone child can therefore return a mandatory result. On refusal the dispatcher drops any completed peer results and distinguishes failure to start from worker refusal. A worker refusal overrides a nested launch denial. The five continuations, thread safety and custody checks apply to each gate. All started workers have joined before either parent continuation runs.
 
 The success continuation packs an empty private record for each observation. An `await` unpacks that record and exposes the already joined result places. The record permits disposal on fault, but cannot be copied or forgotten. Core requires the local to be [vacant at each ordinary return](../Vive/Core/Check/ReturnAdmission.lean) and consistent across incoming edges. A second unpack requires a live record. The observation grants no access to an executing worker.
 
@@ -2432,13 +2440,18 @@ A worker may publish that an index fits a particular view and width on success o
 
 An expression reads scalar operands in source order. Surface can infer a specialized input slot's type from a later expression. A numeric literal, a `.(...)` constructor or an array of such literals uses that slot's type. When a `u16` result and a literal add with `+%` in that domain, an inferred local receives the `u16` sum. A declared `word` local receives the widened sum. A later edit or move cannot change an earlier operand, including a call argument or a store index. A call can omit ordinary refusal only if every possible implementation permits it. A replaceable default alone cannot justify the omission.
 
+Surface emits a checked `drop` when a private input copy requires
+explicit disposal. Both ordinary exits leave that copy with the caller.
+A computed transfer remains with the caller through preparation. On
+propagated refusal, the caller drops it only if the exit returns it.
+
 Header inference unfolds local and imported aliases with the same substitution rules as final type checking. A generic result can therefore name a public alias such as `Index<T>` for a map of records. Inference preserves the underlying nominal identities and origins. The caller of a lookup can release a temporary text query while the returned field still borrows the collection.
 
 Local type declarations and explicit specializations in physical procedures use the same defining identities as logical procedures, including across imports. In a value-compatible frame with input `x` and fresh word output `y`, the exits `ok(x,y) err(x)` retain `x` just as `ok(=,y) err(=)` does.
 
 #### Named frames and private representations
 
-Named frames are elaboration-time storage descriptions. `frame Name fields...` declares physical fields; `expose` permits selected word fields as arguments; `state Name fields...` identifies a live subset. Two explicit state declarations of one frame MUST select different field memberships. `%Name` expands all declared fields; `%Name.state` selects a declared live state; `%Name.empty` selects none. An explicit full or empty state is permitted when its layout is unique among the explicit declarations. The physical frame still contains every slot.
+Named frames are elaboration-time storage descriptions. Importing a worker keeps every frame field and state name unchanged, even when a field shares the worker’s name. `frame Name fields...` declares physical fields; `expose` permits selected word fields as arguments; `state Name fields...` identifies a live subset. Two explicit state declarations of one frame MUST select different field memberships. `%Name` expands all declared fields; `%Name.state` selects a declared live state; `%Name.empty` selects none. An explicit full or empty state is permitted when its layout is unique among the explicit declarations. The physical frame still contains every slot.
 
 The header requires a name and at least one field. A live state can list declared `word` and `owner` fields. A bare field or an explicitly `vacant` field keeps its physical position in every layout and cannot be listed as live. For example, `frame Buffer pending:vacant` followed by `state filled pending` rejects at the state clause. Declare the intended live type for `pending` if `filled` holds a value. Each explicit state emits its live mask over the same physical fields, and two distinct explicit states must have distinct masks. [Frame schema proof](../../proofs/lean/ViveProofs/CoreSyntax/Frame/Mask.lean)
 
@@ -3142,11 +3155,10 @@ checked graph. The following procedure reads one word from an application
 record.
 
 ```vive
-host Point value:word
-proc read_point in val point:Point result?:word ok result:word err result:word
-  field result point Point.value
-  return ok
-end
+pub host Point value:word
+
+pub fn read_point(point:Point) -> result:word ! result
+  return point.value
 ```
 
 An indexed host path resolves every segment against the selected public schema. It can traverse multiple host-record slices before a scalar read, text comparison or leading capture. Evaluate each index after its receiver. Failure closes acquired handles in reverse order and settles only duties still live after the failing step. See [host selections](../../surface/spec/SPEC.md#s-library-008).
@@ -3164,6 +3176,11 @@ lake exe nativeC export-many --interface "$out/interface.json" \
 ```
 
 The binding describes the logical records in terms of existing C structs.
+C and Rust projection files resolve record names in the exporting file's
+scope. Here `import member_fields (Payload as Detail, Row, Group, checked_amount)`
+makes `Detail.ready` and `member_fields.Payload.ready` name the same field.
+Rust's generated trait uses the unqualified type name when available.
+If several aliases qualify, it uses the first in lexical order.
 
 ```text
 include members.h
@@ -3176,7 +3193,7 @@ Row.label name array
 Row.detail values address
 Row.visits hits
 Detail.amount amount
-Detail.ready ready
+member_fields.Payload.ready ready
 ```
 
 | Mapping | Meaning |
@@ -3990,6 +4007,13 @@ the [source name or its escaped spelling](../../python/README.md#generate-c-for-
 Imports retain the provider's choice, including through a packed archive.
 Both modes use the same size, alignment and field offsets.
 
+For each public nominal name that identifies one C product or open
+interface in the exporting package, the header exposes its `vv_obj_`
+typedef. Open interfaces also expose the corresponding `_vtable`.
+A re-exported alias names the defining module's C type. If two public
+module members share the same short name but designate different types,
+neither receives that short typedef.
+
 With [`VIVE_CPP_NAMES`](../design/packages.md#use-source-names-in-c),
 C++17 callers can use `vive::types` aliases for public products and
 interfaces and `vive::codes` enums for exported code families. The
@@ -4377,6 +4401,7 @@ The optional header clause `offsets index index-width` declares a second table w
 The declaration defines a nongeneric, in-place word procedure. `call name index else outside` replaces an in-range index with its table value. An out-of-range lookup takes the refusal edge and preserves the index. A live read loan prevents overwriting the index. An unmarked table is local to its declaring module. Native code emits a read-only array and a bounds check. The checker records the lookup internally as `table.lookup`.
 
 A Surface row traversal calls the offsets worker for both endpoints before calling the payload worker. Renaming or re-exporting the payload retains the offsets worker from the defining file. The payload indices are absolute. For the second row above they are 2 and 3, while the loop body sees indices 0 and 1 and values 7 and 8.
+When sharing a cursor with another collection or using explicit bounds, the row length is the difference between its endpoints. A visit at relative index `i` reads the payload at the lower endpoint plus `i`. An explicit range checks `i` against that row length before each read.
 
 #### Computed tables
 

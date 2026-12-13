@@ -1,4 +1,4 @@
-proc root32 in raw:word out?:word ok = out err =
+pub proc root32 in raw:word out?:word ok = out err =
   locals x:f32
   fp.from_bits x raw ?
   fp.sqrt x x
@@ -6,7 +6,7 @@ proc root32 in raw:word out?:word ok = out err =
   return ok
 end
 
-proc root64 in raw:word out?:word ok = out err =
+pub proc root64 in raw:word out?:word ok = out err =
   locals x:f64
   fp.from_bits x raw
   fp.sqrt x x

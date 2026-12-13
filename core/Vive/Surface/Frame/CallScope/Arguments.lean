@@ -44,10 +44,6 @@ def Callable.widenInputs {m : Type → Type} [Monad m] (c : Callable) (shapes : 
     binding can receive the callee's partial result before refusal. -/
 def refusalBinding? (dst : Option String) := dst.filter (· != anonymousResult)
 
-/-- A failing window leaves the call's fresh slots vacant. A callee
-    that enters and refuses may instead leave a partial result live. -/
-def refusalDiscard (window : Bool) : String := if window then "clear" else "drop"
-
 namespace Callable
 
 /-- A storage group stays intact until Core expands its private members. -/

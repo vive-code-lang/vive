@@ -270,7 +270,7 @@ In `following`, overflow or an invalid prefix propagates before entry. Only a fa
 
 ### Evaluate once, publish deliberately
 
-Calls read scalars and `val` inputs left to right, including in `invoke`. To pass an updated value, finish the edit first.
+Calls read scalars and `val` inputs left to right, including in `invoke`. The caller releases saved copies on either exit. Edit first to pass the new value.
 
 Swap with `a b = b a` or `r.x, r.y = r.y, r.x`. Tuples stage values. `set r(...)` writes in sequence. In `x y := f(a)?, g(b)?` edits by f survive g’s refusal. Validate in locals or publish progress on both exits.
 
@@ -337,7 +337,7 @@ pub fn ticks(k:word):word
 
 ### Products, field names and edits
 
-Types can follow their callers. `pub` exports the type name. `pub opaque record Item read id:word seal:word` exposes only id. Clients can match a `pub sealed variant`. `derive copy forget` needs both permissions on every field. Dispose records lacking `forget`. `repr C` includes padding. Equality ignores padding and needs visible, comparable fields. Records, resources and variant cases share field groups, `..Fields:T` and trailing `places:` types. With `variant Delay = Now | After ticks:u16=9`, `Delay.After()` stores 9. `Delay.After(..0)` stores 0.
+Types can follow their callers. `pub` exports the type name. `pub opaque record Item read id:word seal:word` exposes only id. Clients can match a `pub sealed variant`. `derive copy forget` needs both permissions on every field. Dispose records lacking `forget`. `repr C` includes padding. Equality ignores padding and needs visible, comparable fields. Records, resources and variant cases share field groups, `..Fields:T` and trailing `places:` types. With `variant Delay = After ticks:u16=9 | Now derive zero(ticks: 1)`, `Delay.After()` stores 9, `Delay.After(..0)` stores 0 and `d:Delay := ..0` stores 1 in the first case.
 
 `region.vive`
 
@@ -663,7 +663,7 @@ pub fn shifted(dx:i16): word
 - `for x in xs` copies, `for i, x in xs` adds the index, `for x in &xs` borrows. Open `row(x y)` selectively. A window such as `xs[first,count]` or a selected `table.rows[key]` starts at index zero.
 - `for i, place row in rows` accesses native fields without copying. `place ..row` opens all direct fields. Write `in edit rows[first,count]` for a writable window. `in &rows` fails for native views.
 - `for set x in xs` updates a local, unchanged on empty input. `over a..b` or `over a..=b` sets the range once. Every reached access must fit.
-- `where predicate` filters visits. Without `over`, unequal lengths refuse before any visit. With `over`, a short input can refuse after edits.
+- `where predicate` filters visits. Paired inputs like `for x y in table.rows[key] ys` require equal lengths before the first visit. With `over`, a short input can refuse after edits. Each index must fit the selected row.
 
 `blend.vive`
 
@@ -989,7 +989,7 @@ With `m:&HashMap<PackedBytes,V>`, `invoke map_get_bytes m key resident ?` lends 
 | `map_put` | Insert or replace the value, keeping the resident key. |
 | `map_get(&m, &k)?` | Borrow `&V` from m. Missing key refuses. |
 | `map_copy(&m, &k)?` | Copy V. Missing key refuses. |
-| `map_remove(edit m, edit k)?` | Take V. `map_take_entry` also returns the stored key. |
+| `map_remove(edit m, &k)?` | Take V. `map_remove_entry` also returns the stored key. |
 | `map_copy_or_insert(edit m, move k, default_value)?` | Copy the resident or insert and return the default. |
 | `map_intern(edit ids, move k)?` | Dense zero-based IDs if only interning from empty. |
 | `map_intern_row(edit ids, move k, edit rows, move initial)?` | Dense append-only IDs. Keep existing or prefilled rows, else append initial. Consume both offers or return both. |
@@ -1133,7 +1133,7 @@ Call the type owner’s `fn Run_size(r:Run):word` as `r.size()?`. Aliases share 
 
 ### Share a group and an opaque type
 
-`pub signature` exports a nonempty input group with the provider’s types, modes and defaults. Publish groups, generics and fragments through a template root.
+`pub signature` exports a nonempty input group with the provider’s types, modes and defaults. Re-export with `pub import`.
 
 `data/vive.toml`
 
@@ -1187,7 +1187,7 @@ pub fn visit(i:word) -> mask hits:word
   return m, rows[0].hits
 ```
 
-Run `./vive package pack data -o data.vpkg` then `./vive run cache --entry visit --inputs 1`. Inspect the archive with `./vive package signature data.vpkg --entry ReadMask`. To re-export a group, select it in a `pub import`.
+Run `./vive package pack data -o data.vpkg` then `./vive run cache --entry visit --inputs 1`. The result is `["18446744073709551615",0]`. Typed JSON uses a decimal string for integers that binary64 cannot represent exactly. Inspect the archive with `./vive package signature data.vpkg --entry ReadMask`. To re-export a group, select it in a `pub import`.
 
 `derive zero` accepts integers or constants in field order. Other fields use `..0`. Aliases inherit this empty value. A physical procedure can use `call ..0<Index<word>> out ?`. Shift defaults to 0. Only row 1 was hit, yielding `word.max,0`. Constructors keep ordinary defaults. `using bins:buffer<word>[4] := ..0` builds independent owners. Pass `edit bins[i]` to grow one. Edits survive refusal.
 
@@ -1366,7 +1366,7 @@ pub fn both(n:word) -> low high:word => cap_small(n)?, cap_large(n)?
 Input 40 yields 15 and 40. Export with `pub`. Fragments require `expand` and share the caller’s refusal path. Literal calls and defaults use the defining file’s bindings, including private helpers. Names passed as arguments keep their original scope. In `row.length()?`, the file that supplied `length` selects the method, even if another file supplied `row`.
 
 - `x` or `x:T` saves one value. `place dst` binds one path. Both initialize in order before the body. `static n` binds a constant. `syntax term` passes a name or repeated, possibly skipped expression. Group compound arguments. Defaults can read earlier inputs. `local ..` hides simple declarations and loop binders. List private destinations written only by calls.
-- `..body` inserts an indented block including its exits. `expand Foo(..)` and `instantiate Bar(..)` forward matching arguments. Pass `(base:word, delta:u8)` as one text argument.
+- `..body` inserts an indented block including its exits. `expand Foo(..)` and `instantiate Bar(..)` forward required names and keep defaults. Pass `(base:word, delta:u8)` as one text argument.
 - Inline forms `a:word[4] := [static for i in ..4 => base + i]` and `rows:bytes[] := [static for i in ..4 => data[i,1]]` evaluate once per selected row, in order until refusal. `v{i}` names an earlier binding.
 - `static for i in 1..4` scopes 1, 2, 3 separately. `1..=4` includes 4. Try `..Color.len` or `..(2 * n)`. Use `lane{i}`, `{(4 * i)}` or `row.{field}`. In `static for bits in [4]`, `x.bits[..bits]` reads four low bits. Bind shifts outside braces. `static expand` keeps generated locals in one scope.
 - Iterate rows, tables or codes. Use `static wide := n > 1`, `static if wide`, `static else`. Static integers use operand widths and yield words, e.g. `static x := u8(255) +% 1` gives 0. `instantiate Family(word)` emits declarations under the caller’s arithmetic policy.
@@ -1461,7 +1461,7 @@ Declare `!{spawn}` after both exits of each public caller, even through a privat
 
 **Pass incoming views** to `parallel`. For local windows call `both(src[..cut], src[cut..])?`, then launch inside `fn both(a b:bytes)`. Repeat incoming immutable `bytes` freely. Scalar reads and `val` aggregates with `copy forget` get separate snapshots. Give edits and transfers disjoint storage. Opaque and sealed types need `mobile` for transfer, `derive share` for sharing and eligible fields. Check provider thread safety. Cancellation cannot undo writes.
 
-A `scope` starts with `h := spawn square(n)?`. Consume each result once with `await h` after all workers join.
+In a `scope`, bind each child with `h := spawn square(n)?`. An optional `z := foreground square(m)?` ends the launch list. After the join, use `await h` once per child. A lone child without a foreground can return a mandatory resource. Peers need disposable results.
 
 ## 13. Choose a numeric domain or a variant
 

@@ -138,7 +138,9 @@ locates every member at a physical row of the original source.
 reads of named family and fragment headers and their applications.
 The resulting document fixes the template and context. For distinct
 formal names, `Document.bindings` recovers a one-to-one association
-between formal and actual positions with an exact environment lookup.
+between formal and actual positions. `Initialized.lookup` recovers the
+exact spelling of a supplied operand. `completion` characterizes ordered
+substitution of omitted defaults, independent of location marks.
 `Family.Form.header_syntax` and `application_syntax` project the
 entire consumed stream onto its maintained EBNF production under
 one per-edition schema. Every argument retains its lexical class,

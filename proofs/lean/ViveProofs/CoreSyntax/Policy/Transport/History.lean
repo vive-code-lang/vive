@@ -28,7 +28,7 @@ structure History (p : Program) (scope : ProcedureScope) (methods : MethodLookup
     (n : Nat) (s : Stream) (starts : Array Nat) : Prop where
   count : starts.size = n
   calls : ∀ pc, pc < n → ∀ ln, d.body[pc]? = some ln → Direct ln →
-    ∃ op i edge, Chosen p scope methods d ln op ∧ Span starts s.1.size pc i ∧ Recorded s i ln op edge
+    ∃ i edge, Span starts s.1.size pc i ∧ Chosen p scope methods d ln (fun site op => Recorded s i site op edge)
 
 private theorem prior (done : Instructions.prior (Preparation.step p scope methods d names)
     d.body (Preparation.initial d) n = .ok (last,starts)) : History p scope methods d n (stream last) starts := by
@@ -47,10 +47,10 @@ private theorem prior (done : Instructions.prior (Preparation.step p scope metho
       obtain ⟨fit,rfl⟩ := Array.getElem?_eq_some_iff.mp found
       change Direct d.body[k]! → _ at hits
       rw [getElem!_pos d.body k fit] at hits
-      obtain ⟨op,chosen,_,i,e,lo,seen⟩ := hits request
-      exact ⟨op,i,e,chosen,past.count ▸ Span.last xs lo seen.bound,seen⟩
-    obtain ⟨op,i,e,choice,range_,at_⟩ := past.calls j (by omega) ln found request
-    exact ⟨op,i,e,choice,range_.next,extend.record_ at_⟩
+      obtain ⟨inv,read_,c,_,i,e,lo,seen⟩ := hits request
+      exact ⟨i,e,past.count ▸ Span.last xs lo seen.bound,inv,read_,c,seen⟩
+    obtain ⟨i,e,range_,inv,read_,c,at_⟩ := past.calls j (by omega) ln found request
+    exact ⟨i,e,range_.next,inv,read_,c,extend.record_ at_⟩
 
 theorem history (ok : prepareLines p scope methods d names = .ok (b,starts)) :
     History p scope methods d d.body.size (stream b) starts := by

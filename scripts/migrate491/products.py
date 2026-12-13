@@ -54,6 +54,16 @@ def rewrite(src):
             src.replace(row[-1].end, row[-1].end, ")")
     for row, k, body in declarations(src.tokens):
         head, kind = row[0], row[k]
+        if kind.text == "packed":
+            # The draft stripped product modifiers and published the layout.
+            src.replace(head.start, kind.start, "pub ")
+            continue
+        if kind.text == "type" and len(row) > k + 2:
+            end = name_end(row[k+1:])
+            marker = next((t for t in row if t.start >= end), None)
+            if marker and marker.text == "packed":
+                src.replace(kind.start, kind.end, "packed")
+                src.replace(end, marker.end, "")
         if head.text == "private":
             if kind.text in {"type", "table"}:
                 src.replace(head.start, row[1].start, "")

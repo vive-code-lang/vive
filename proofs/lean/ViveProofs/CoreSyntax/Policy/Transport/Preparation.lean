@@ -47,13 +47,14 @@ def Offset (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d : 
 
 theorem prepared (ok : prepare p scope methods d matches_ = .ok built) {pc : Nat}
     (at_ : d.body[pc]? = some ln) (request : Direct ln) :
-    ∃ i op edge, Offset p scope methods d matches_ pc i ∧ Chosen p scope methods d ln op ∧ Prepared built i ln op edge := by
+    ∃ i edge, Offset p scope methods d matches_ pc i ∧
+      Chosen p scope methods d ln (fun site op => Prepared built i site op edge) := by
   have enable := request.enabled (names:=matches_) (Array.mem_of_getElem? at_)
   simp only [prepare,enable,if_true,pure_bind] at ok
   obtain ⟨⟨b,starts⟩,lines_,ok⟩ := Result.bind_ok ok
-  obtain ⟨op,i,edge,choice,span_,present⟩ := (history lines_).calls pc (Array.getElem?_eq_some_iff.mp at_).1 ln at_ request
+  obtain ⟨i,edge,span_,inv,read_,c,present⟩ := (history lines_).calls pc (Array.getElem?_eq_some_iff.mp at_).1 ln at_ request
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   cases Except.ok.inj ok
-  exact ⟨_,op,edge,⟨b,starts,i,lines_,span_,rfl⟩,choice,recorded present⟩
+  exact ⟨_,edge,⟨b,starts,i,lines_,span_,rfl⟩,inv,read_,c,recorded present⟩
 
 end ViveProofs.CoreSyntax.Policy.Transport

@@ -35,13 +35,22 @@ def integerType? (place : String) : Compile (Option String) := do
   let some ty ← placeType place | return none
   return if ← isFixedInteger ty then some ty else none
 
+/-- Prefer a selected type name when its qualified name is also in scope. -/
+def visibleScalar (types : TypeNames) (ty : String) : String := Id.run do
+  let mut best : Option String := none
+  for (name,target) in types.bindings do
+    if target == ty && best.all (fun prev => name.length < prev.length || name.length == prev.length && name < prev) then
+      best := some name
+  return best.getD ty
+
 /-- A tuple, nested call or shadowed local can receive a value in
     generated storage. Name the destination only if it occurs in source. -/
 def conversionError (t : Token) (dst ty source : String) (arg := "value") : Compile α := do
+  let ty := visibleScalar (← get).calls.nominals ty
   let named := dst != anonymousResult && !privateName dst && (← get).reserved.contains dst
   let place := if named then s!"'{dst}'" else "The result"
   syntaxP <| parseError t "S_TYPE"
-    s!"{place} expects {ty}. {source}. Use {ty}({arg}) to check the conversion."
+    s!"{place} expects {ty}. {source}. Use {ty}({arg})? to check the conversion."
 
 def floatResult (site : Site) (ty : String) (dest : Option String)
     (operation : String) (args : List String) : Compile String := do

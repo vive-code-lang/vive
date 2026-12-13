@@ -2,21 +2,32 @@
 import ViveProofs.Parser.Family.Named.Document
 
 /-! A supplied range retains the explicitly parsed prefix and suffix.
-    Each inserted value has the grammar of a template argument, the
-    position of its marker and the enclosing binding's private marks. -/
+    Required names preserve the marker and the caller's bindings.
+    Optional inputs keep the same defaults as a positional call. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface
 open Frame (TemplateFormal RowOrigin)
-open Frame.DeclarationFamily (Operand readLine textual supply binding provided layout fill readRange arguments)
+open Frame.DeclarationFamily (Operand readLine textual optional defaultOperand supply binding provided layout fill readRange arguments)
 
 namespace Declared
 
+/-- Only a declared default can supply an operand without caller tokens. -/
+def Default (s : Cursor) (f : TemplateFormal) (x : Operand) :=
+  ∃ src, f.default? = some src ∧ '\n' ∉ src.toList ∧ x = ⟨f,src,s,s,some {}⟩
+
+theorem default_iff : defaultOperand s f = some x ↔ Default s f x := by
+  cases h : f.default? <;> simp [defaultOperand,Default,h,Option.bind_eq_bind,Option.bind_eq_some,eq_comm (a:=x),guard,Bool.eq_false_iff,Text.contains_iff]
+
 def Inserted (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) (x : Operand) :=
-  ∃ text, Document Textual gap.begin_.path (binding origin f.key).1 gap.site.line text ∧
-    x = {gap with toTemplateFormal:=f, text, supplied?:=some (binding origin f.key).2}
+  if optional f then Default gap.begin_ f x else
+    ∃ text, Document Textual gap.begin_.path (binding origin f.key).1 gap.site.line text ∧
+      x = {gap with toTemplateFormal:=f, text, supplied?:=some (binding origin f.key).2}
 
 theorem inserted_iff : supply origin gap f = some x ↔ Inserted origin gap f x := by
   unfold supply Inserted
+  by_cases h : optional f
+  · simp [h,default_iff]
+  simp only [h,↓reduceIte]
   cases hb : binding origin f.key with
   | mk raw roles =>
     simp only [←readLine_iff textual_iff]
@@ -50,8 +61,16 @@ theorem inserts_iff : fs.mapM (supply origin gap) = some xs ↔ Inserts origin g
       cases h with
       | more first rest => simp [inserted_iff.mpr first, ih.mpr rest]
 
-theorem Inserts.length (h : Inserts origin gap fs xs) : xs.length = fs.length := by
-  induction h <;> simp_all
+theorem Inserts.keys (h : Inserts origin gap fs xs) : xs.map (·.key) = fs.map (·.key) := by
+  induction h with
+  | empty => rfl
+  | more first _ ih =>
+    unfold Inserted at first
+    split at first
+    · obtain ⟨_,_,_,rfl⟩ := first
+      simp [ih]
+    · obtain ⟨_,_,rfl⟩ := first
+      simp [ih]
 
 def Replaced (origin : Option RowOrigin) (args : List Operand) (i : Nat) (missing : List TemplateFormal)
     (xs : List Operand) :=
@@ -89,33 +108,28 @@ theorem expanded_iff : Reads (readRange origin p fs omitted i) s xs t ↔ Expand
   · rintro ⟨args,got,put⟩
     exact ⟨args,t,got,by simp [replaced_iff.mpr put]⟩
 
-/-- Each omitted argument uses exactly the bindings to its left and
-    occupies no tokens. A required argument cannot be supplied here. -/
-def Defaults (s : Cursor) (env : Frame.Substitution.Bindings) : List TemplateFormal → List Operand → Prop
+def Defaults (s : Cursor) : List TemplateFormal → List Operand → Prop
   | [], xs => xs = []
-  | f::fs, xs => ∃ src, f.default? = some src ∧
-      let value := if f.input.captured then src else Frame.Substitution.text src env
-      '\n' ∉ value.toList ∧ ∃ ys, Defaults s (env.insert f.key value) fs ys ∧ xs = ⟨f,value,s,s,some {}⟩ :: ys
+  | f::fs, xs => ∃ x, Default s f x ∧ ∃ ys, Defaults s fs ys ∧ xs = x :: ys
 
-theorem defaults_iff : Frame.DeclarationFamily.fillDefaults s env fs = some xs ↔ Defaults s env fs xs := by
-  induction fs generalizing env xs with
-  | nil => simp [Frame.DeclarationFamily.fillDefaults,Defaults,eq_comm]
+theorem defaults_iff : fs.mapM (defaultOperand s) = some xs ↔ Defaults s fs xs := by
+  induction fs generalizing xs with
+  | nil => simp [Defaults,eq_comm]
   | cons f fs ih =>
-    cases h : f.default? <;> simp [Frame.DeclarationFamily.fillDefaults,Defaults,h,
-      Option.bind_eq_bind,Option.bind_eq_some,ih,eq_comm (a:=xs),guard,Bool.eq_false_iff,Text.contains_iff]
+    simp [List.mapM_cons,Option.bind_eq_bind,Option.bind_eq_some,default_iff,ih,Defaults,eq_comm (a:=xs)]
 
-theorem Defaults.keys (h : Defaults s env fs xs) : xs.map (·.key) = fs.map (·.key) := by
-  induction fs generalizing env xs with
+theorem Defaults.keys (h : Defaults s fs xs) : xs.map (·.key) = fs.map (·.key) := by
+  induction fs generalizing xs with
   | nil => cases h; rfl
   | cons f fs ih =>
-    obtain ⟨_,_,_,_,rest,rfl⟩ := h
+    obtain ⟨_,⟨_,_,_,rfl⟩,_,rest,rfl⟩ := h
     exact congrArg (f.key :: ·) (ih rest)
 
 def Positional (p : Bool) (fs : List TemplateFormal) (s : Cursor) (xs : List Operand) (t : Cursor) :=
   let n := Frame.DeclarationFamily.explicitCount p s
   if fs.any Frame.DeclarationFamily.optional ∧ n < fs.length then
     ∃ ys zs, Chosen p false (fs.take n) s ys t ∧
-      Defaults t (Std.HashMap.ofList (ys.map fun x => (x.key,x.text))) (fs.drop n) zs ∧ xs = ys ++ zs
+      Defaults t (fs.drop n) zs ∧ xs = ys ++ zs
   else Chosen p false fs s xs t
 
 theorem positional_iff : Reads (Frame.DeclarationFamily.positional p fs) s xs t ↔
@@ -192,18 +206,29 @@ theorem layout_bounds (h : layout p s fs = .gap left marker mid right) :
   · exact alignment h
   · cases h
 
-theorem Arranged.length (h : Arranged origin p fs s xs t) : xs.length = fs.length := by
+theorem Arranged.keys (h : Arranged origin p fs s xs t) : xs.map (·.key) = fs.map (·.key) := by
   unfold Arranged at h
   split at h
-  · simpa using congrArg List.length h.keys
+  · exact h.keys
   · contradiction
   · rename_i left marker mid right eq
-    have bound := (layout_bounds eq).1
+    obtain ⟨fit,part⟩ := layout_bounds eq
     obtain ⟨args,raw,_,body,_,_,_,ins,rfl⟩ := h
-    have n := ins.length
-    have total := raw.length
-    simp only [provided,List.length_append,List.length_take,List.length_drop,List.length_cons,List.length_nil] at total ⊢
-    omega
+    rw [List.map_append,List.map_append,List.map_take,List.map_drop,raw.keys,ins.keys]
+    simp only [←List.map_take,←List.map_drop,←List.map_append]
+    congr 1
+    have len : (fs.take left.length).length = left.length := by simp; omega
+    have splice (a b : List TemplateFormal) (g : TemplateFormal) (n : Nat) (size : a.length = n) :
+        (a ++ [g] ++ b).take n ++ mid ++ (a ++ [g] ++ b).drop (n+1) = a ++ (mid ++ b) := by
+      subst n
+      simp only [List.append_assoc,List.take_left,List.drop_append]
+      rfl
+    rw [provided,splice _ _ _ _ len]
+    generalize hn : mid.length = n at part ⊢
+    rw [←List.drop_drop,part,List.take_append_drop,List.take_append_drop]
+
+theorem Arranged.length (h : Arranged origin p fs s xs t) : xs.length = fs.length := by
+  simpa using congrArg List.length h.keys
 
 end Declared
 

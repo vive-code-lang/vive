@@ -107,6 +107,11 @@ clang -std=c11 -O2 -Iruntime -I"$f" -c "$out/vive_inspect.c" -o "$out/vive_inspe
 
 Include `vive_inspect.abi.h` in the caller and link `vive_inspect.o`. The entry borrows `const struct batch *` arguments. The mapping `borrow Group active` identifies the readable part of the struct and leaves its sibling result field writable. If a callback replaces the array, subsequent reads must project it from the group again. Grant `preserves SYMBOL` only when the callback keeps that storage valid. See the [callback examples](../tests/integration/checked_optimizer/host_callbacks.vive).
 
+Use the record names in scope in the source you export. This example
+imports `Payload as Detail` from `member_fields`. Both C and Rust
+projections can use `Detail.ready` or `member_fields.Payload.ready`.
+The Rust trait calls the associated type `Detail`.
+
 - Use `--public-prefix PREFIX` for concrete public procedures defined in the module. To select entries individually, pass `PROCEDURE C_SYMBOL` pairs. The [incremental exporter](native_artifacts.py) removes retired exports for each requested source and prefix. Groups sharing an output directory need distinct C symbols.
 - Add `--interface FILE` for headers and a JSON manifest. Each item in `exports` names its declaration, files, providers and checked workers. Worker symbols describe generated C before Clang optimization. Source coordinates survive elimination of a separate worker definition.
 - `sources` lists the selected files and paths that could change the selection. For example, `import std.words` can resolve to the bundled module while the project's `std/words.vive` is absent. The [incremental exporter](native_artifacts.py) checks whether the override has appeared, so unrelated files in the same directory can change without triggering an export. See the [CMake and Ninja guide](../../python/README.md#rebuild-on-edits-with-ninja) for tracking these paths in an external build.

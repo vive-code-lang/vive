@@ -57,6 +57,9 @@ theorem inputs (src : check raw = .ok p) (found : p.instancesFrom roots = .ok al
     exact borrowed ⟨loc,pc,_,live,row,rfl⟩ (use _) src (findDecl?_member hit).1 _
   trivial
 
+/-- Reification constructs rows for the concrete checker. An unresolved
+    integer endpoint stays symbolic. Admission still requires an integer
+    destination under `CoreSyntax.StorageOp.Integer.result_iff`. -/
 theorem reifies (ready : Inputs p named d bs ins) :
     ∃ emitted, reifyInstruction (.build p named key) d bs locals line ins more = .ok emitted := by
   unfold reifyInstruction

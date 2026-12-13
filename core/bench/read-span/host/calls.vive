@@ -1,17 +1,17 @@
-private proc read_three in data:span seen:word ok = err =
+proc read_three in data:span seen:word ok = err =
   span.load seen data 0 ?
   span.load seen data 1 ?
   span.load seen data 2 ?
   return ok
 end
 
-private proc mark in seen:word refuse:word ok = err =
+proc mark in seen:word refuse:word ok = err =
   add seen seen 17
   eq refuse 0 ?
   return ok
 end
 
-proc gather in data:span pos:word refuse:word seen?:word ok = seen err =
+pub proc gather in data:span pos:word refuse:word seen?:word ok = seen err =
   set seen 99
   span.load seen data pos else done
   add pos pos 1
@@ -23,7 +23,7 @@ done:
   return ok
 end
 
-proc mixed_fields in data:bytes pos:word seen?:word ok = seen err =
+pub proc mixed_fields in data:bytes pos:word seen?:word ok = seen err =
   set seen 99
   bytes.read seen data pos u16be else done
   add pos pos 2
@@ -34,12 +34,12 @@ done:
   return ok
 end
 
-private proc seek in pos:word target:word ok = err =
+proc seek in pos:word target:word ok = err =
   set pos target
   return ok
 end
 
-proc redirected in data:span pos:word target:word seen?:word ok = seen err =
+pub proc redirected in data:span pos:word target:word seen?:word ok = seen err =
   set seen 99
   span.load seen data pos else done
   add pos pos 1
@@ -50,7 +50,7 @@ done:
   return ok
 end
 
-private proc read_prefix in data:span pos:word seen:word ok = err =
+proc read_prefix in data:span pos:word seen:word ok = err =
   span.load seen data pos ?
   add pos pos 1
   span.load seen data pos ?
@@ -59,7 +59,7 @@ private proc read_prefix in data:span pos:word seen:word ok = err =
   return ok
 end
 
-proc recovered_prefix in data:span pos:word out?:word ok = out err =
+pub proc recovered_prefix in data:span pos:word out?:word ok = out err =
   locals seen:word
   set seen 99
   call read_prefix data pos seen -> done done
@@ -68,14 +68,14 @@ done:
   return ok
 end
 
-private proc wait_flag in flag:word ok = err =
+proc wait_flag in flag:word ok = err =
 spin:
   eq flag 0 -> done spin
 done:
   return ok
 end
 
-proc before_short in data:bytes pos:word flag:word out?:word ok = out err =
+pub proc before_short in data:bytes pos:word flag:word out?:word ok = out err =
   locals a:word b:word c:word
   bytes.load a data pos ?
   add pos pos 1
@@ -87,7 +87,7 @@ proc before_short in data:bytes pos:word flag:word out?:word ok = out err =
   return ok
 end
 
-proc guarded_fields in data:bytes mode:word out?:word ok = out err =
+pub proc guarded_fields in data:bytes mode:word out?:word ok = out err =
   locals a:word b:word c:word
   bytes.read a data 1 u16be ?
   eq mode 0 else first
@@ -100,7 +100,7 @@ first:
   return ok
 end
 
-proc partial_words in data:span seed:word status?:word seen?:word ok = status seen err =
+pub proc partial_words in data:span seed:word status?:word seen?:word ok = status seen err =
   call read_three data seed -> full short
 full:
   set status 1
@@ -113,7 +113,7 @@ done:
 end
 
 # Two side entries skip different parts of the first lap.
-proc side_entry in data:span pos:word limit:word mode:word refuse:word total?:word ok = total err =
+pub proc side_entry in data:span pos:word limit:word mode:word refuse:word total?:word ok = total err =
   locals field:word
   set total 0
   set field 5
@@ -137,7 +137,7 @@ done:
   return ok
 end
 
-private proc prefix_worker in data:bytes pos:word endpos:word bound:word last:word reason?:word ok = reason err = reason
+proc prefix_worker in data:bytes pos:word endpos:word bound:word last:word reason?:word ok = reason err = reason
 loop:
   lt pos endpos else done
   bytes.load last data pos else short
@@ -163,7 +163,7 @@ short:
   return err
 end
 
-proc byte_prefix in data:bytes start:word endpos:word bound:word cursor?:word octet?:word reason?:word ok = cursor octet reason err =
+pub proc byte_prefix in data:bytes start:word endpos:word bound:word cursor?:word octet?:word reason?:word ok = cursor octet reason err =
   locals pos:word last:word code:word
   set pos start
   set last 999
@@ -177,7 +177,7 @@ end
 
 # Finding key transfers control to a second comparison, including when that
 # comparison advances on the same byte. The false equality edge is the search.
-proc search_then_test in data:bytes start:word stop:word key:word cap:word result?:word ok = result err =
+pub proc search_then_test in data:bytes start:word stop:word key:word cap:word result?:word ok = result err =
   locals pos:word value:word
   set pos start
 head: lt pos stop else done
@@ -193,7 +193,7 @@ done: set result stop
 short: return err
 end
 
-proc paired_stride in a:word b:word ap:word bp:word na:word nb:word ae:word be:word x?:word y?:word left?:word right?:word last_a?:word last_b?:word ok = x y left right last_a last_b err =
+pub proc paired_stride in a:word b:word ap:word bp:word na:word nb:word ae:word be:word x?:word y?:word left?:word right?:word last_a?:word last_b?:word ok = x y left right last_a last_b err =
 head: le a b -> left_first right_first
 left_first: add ae a 2
   le ae b else done

@@ -5,7 +5,7 @@ pub import std.owned_map_storage (
   map_reserve as reserve, map_shrink_to as shrink_to, map_shrink_to_fit as shrink_to_fit,
   map_clear as clear, map_get as get, map_get_key_value as get_key_value, map_copy as copy,
   map_try_insert as try_insert, map_insert_if_absent as insert_if_absent, map_put as put,
-  map_copy_or_insert as copy_or_insert, map_remove_ref as remove, map_remove_entry as remove_entry
+  map_copy_or_insert as copy_or_insert, map_remove as remove, map_remove_entry as remove_entry
 )
 pub import std.owned_map_core (
   HashMapIter as Iter, HashMapIntoIter as IntoIter, HashMapDrain as Drain, MapDisjoint as Disjoint,

@@ -1,8 +1,9 @@
-import member_fields.vive
+import member_fields (Payload as Detail, Row, Group, checked_amount)
 type Fallback = Group
 
-fn inspect(val group:Fallback, val groups:Group[], val needle:str, val index:word) -> result:word ! result
+pub fn inspect(group:Fallback, groups:Group[], needle:str, index:word) -> result:word ! result
   result = 7
+  let row:Row
   if groups.len == 0
     row = group.rows[index]
   else

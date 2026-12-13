@@ -13,7 +13,7 @@ open Vive.Core (Result)
 
 def meta (d : Declaration) : Declaration := {d with body := #[], procedure := none}
 
-def mark (p : Procedure) := (p.name,p.cold)
+def mark (p : Procedure) := (p.name,p.cold,p.frame.logical)
 
 structure SameDecl (a b : Declaration) : Prop where
   info : meta b = meta a
@@ -37,7 +37,7 @@ theorem SameDecl.names (h : SameDecl a b) : b.sourceName? = a.sourceName? ∧ b.
   exact ⟨name,slots⟩
 
 theorem SameDecl.proc (h : SameDecl a b) (parsed : b.procedure = some p) :
-    ∃ q, a.procedure = some q ∧ p.name = q.name ∧ p.cold = q.cold := by
+    ∃ q, a.procedure = some q ∧ p.name = q.name ∧ p.cold = q.cold ∧ p.frame.logical = q.frame.logical := by
   have eq := h.identity
   rw [parsed] at eq
   cases entry : a.procedure <;> simp [entry,mark] at eq

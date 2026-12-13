@@ -229,17 +229,17 @@ Use `set_replace` to keep the **offered** key when two equal keys own distinct a
 
 A shared lookup lends the resident from the **collection**. You can release an independently owned query as soon as lookup returns. End the result loan before editing the collection. For `PackedBytes` keys, pass a byte view or a checked window such as `query[start,count]`. Lookup hashes the window directly and allocates nothing. [Typed lookup examples](../bench/borrowed-hash/collections.vive) · [Packed-byte queries](../bench/packed-lookup/README.md)
 
-| Task | Shared `ref<K>` query | Byte query for `PackedBytes` |
+| Task | Shared `&K` query | Byte query for `PackedBytes` |
 | --- | --- | --- |
 | Borrow map key and value | `map_get_key_value` | `map_get_key_value_bytes` |
 | Borrow map value | `map_get` | `map_get_bytes` |
 | Borrow set key | `set_get` | `set_get_bytes` |
 | Remove and transfer map key and value | `map_remove_entry` | `map_remove_entry_bytes` |
-| Dispose of map key and transfer value | `map_remove_ref` | `map_remove_bytes` |
-| Remove and transfer set key | `set_take_ref` | `set_take_bytes` |
-| Remove and dispose of set key | `set_erase_ref` | `set_erase_bytes` |
+| Dispose of map key and transfer value | `map_remove` | `map_remove_bytes` |
+| Remove and transfer set key | `set_take` | `set_take_bytes` |
+| Remove and dispose of set key | `set_erase` | `set_erase_bytes` |
 
-Removal preserves the query and searches once. A miss leaves its outputs vacant. The operations that dispose of the key require an implicit key disposer. For a query held as a `K` place, `map_take_entry` transfers both residents and `map_remove` transfers the value after disposing of the key. `map_contains` preserves its query on either exit.
+Removal preserves the query and searches once. A miss leaves its outputs vacant. The operations that dispose of the key require an implicit key disposer. To test membership, call `map_contains(&map, &key)?` or `set_contains(&set, &key)?`. Either can run while you hold a loan of a resident. To transfer the resident after its last use, call `set_take(edit set, &key)?`. If you already have a shared query, pass it directly.
 
 ## Choose how keys compare
 

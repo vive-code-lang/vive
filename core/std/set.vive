@@ -6,7 +6,7 @@ pub import std.owned_hash_set (
   set_reserve as reserve, set_shrink_to as shrink_to, set_shrink_to_fit as shrink_to_fit,
   set_clear as clear, set_contains as contains, set_get as get, set_get_bytes as get_bytes,
   set_try_insert as try_insert, set_insert_if_absent as insert_if_absent, set_replace as replace,
-  set_take_ref as take, set_take_bytes as take_bytes, set_erase_ref as erase, set_erase_bytes as erase_bytes,
+  set_take as take, set_take_bytes as take_bytes, set_erase as erase, set_erase_bytes as erase_bytes,
   set_scan_next as scan_next, set_iter as iter, set_iter_len as iter_len, set_iter_next as iter_next,
   set_into_iter as into_iter, set_into_next as into_next,
   set_into_len as into_len, set_into_release_empty as into_release_empty,

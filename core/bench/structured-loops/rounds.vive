@@ -1,4 +1,4 @@
-private proc adjust in i:word trigger:word delta:word behavior:word ok = err =
+proc adjust in i:word trigger:word delta:word behavior:word ok = err =
   eq i trigger else done
   add i i delta
   set trigger 0xffffffffffffffff
@@ -9,7 +9,7 @@ faulted: fault
 done: return ok
 end
 
-proc observe in data:mutbytes start:word entry:word trigger:word delta:word behavior:word index?:word sum?:word last?:word reason?:word ok = index sum last reason err =
+pub proc observe in data:mutbytes start:word entry:word trigger:word delta:word behavior:word index?:word sum?:word last?:word reason?:word ok = index sum last reason err =
   locals i:word acc:word x:word tmp:word
   set i start
   set acc 37
@@ -44,7 +44,7 @@ observed:
   return ok
 end
 
-proc progress in mask:word result?:word ok = result err =
+pub proc progress in mask:word result?:word ok = result err =
   locals i:word x:word
   set i 0
   set x 0

@@ -42,10 +42,6 @@ def interfaces (names : FileNames) (s : Surface.Frame.Callables) (name : String)
   s.shared[key]?
 
 def calls (names : FileNames) (s : Surface.Frame.Callables) : Surface.Frame.Callables :=
-  let members := names.protocols.fold (init := {}) fun (members : Surface.Frame.MemberNames) n methods =>
-    match names.interfaces s n,methods.head? with
-    | some c,some first => members.add (n ++ "_" ++ first) c
-    | _,_ => members
   let localTypes := Std.HashMap.ofList (names.own.nominals.toList.map Prod.swap)
   let inherent? := fun receiver method => do
     if let some name := localTypes[receiver]? then
@@ -53,7 +49,7 @@ def calls (names : FileNames) (s : Surface.Frame.Callables) : Surface.Frame.Call
       if names.own.procedures.contains key then return key
     let methods ← names.inherent[receiver]?
     return Targets.bound (← methods[method]?)
-  {s with members, inherent?, nominals := names.types}
+  {s with members := {protocols := names.protocols}, inherent?, nominals := names.types}
 
 /-- Physical frames refer to the grant by type. The worker belongs to the
     defining file, so its symbol can change when this file is imported. -/
@@ -77,6 +73,7 @@ def bindLine (calls : Surface.Frame.Callables) (site : Line) (resolve : String �
     itself. A place or a field can use the same spelling independently. -/
 def linkDeclaration (names : FileNames) (calls : Surface.Frame.Callables) (d : Declaration) :
     Except String Declaration := do
+  if d.words.head? == some "frame" then return d
   let privateId? := fun n => (Targets.bound? n).filter calls.privateCalls.contains
   let resolve := fun (site : Line) (n : String) => do
     if let some id := privateId? n then return id.takeWhile (· != '@')

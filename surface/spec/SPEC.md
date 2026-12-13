@@ -486,7 +486,9 @@ For example, `import util.steps, "other steps.vive" as other` binds
 `steps.next` and `other.next` if each provider exports `next`.
 A qualifier cannot designate different providers in one file.
 
-List exact selections in parentheses to bind short names.
+List exact selections in parentheses to bind short names. A selection
+can span several lines between the parentheses. Outside them a newline
+ends the import, even after a comma.
 `import util.steps as s (Cell, next as advance)` binds `s.Cell`,
 `s.next`, `Cell` and `advance`. A missing, private or duplicate
 selection is an error even if the name is unused. A selection cannot
@@ -697,7 +699,10 @@ on either exit of `combine`.
 When a later argument can edit an earlier input of type `T`, saving
 that value requires a copy. The compiler infers this requirement from
 the declared permissions, including forwarded inputs and captured edits.
-An unrelated owner passed to the same call can remain borrowed.
+The caller releases a private copy after either exit or if preparation
+refuses. A record can derive `copy` alone when its fields permit
+explicit disposal. An unrelated owner can remain borrowed.
+[Copy and transfer examples](../../core/tests/integration/source_forms/logical_calls/arguments.py)
 Edits, transfers and physical places without a read or value mode
 retain their storage identity. To read the updated scalar, evaluate the
 edit in a separate statement before the call.
@@ -1138,6 +1143,8 @@ its list, as in `read, write = flags(x)?`.
 `permit[i] = n` is an indexed write. A place named `permit` leaves
 `permit[] invoke f(x)?` unchanged. Likewise, `return [a, b]` and
 `fail [a, b]` provide array values even when those keywords name places.
+Functions named `while` or `repeat` leave the loop headers
+`while (busy)` and `repeat (count)` unchanged.
 
 For one local, `x:T := expression` supplies the type of the new place. The
 initializer can read an outer `x`. End a label's line at the colon
@@ -1409,8 +1416,9 @@ With `T(..)`, required fields come from visible places and optional
 fields use their declared defaults. `T(..row)` takes each field from
 `row` if present and applies defaults for missing fields. A named
 override takes precedence. `T(..0)` supplies explicit zeros.
-An imported declaration preserves its defaults, including when the
-provider was emitted as Core text. Constructor defaults and explicit
+Imported types preserve their constructor defaults. Emitting a type,
+static table or code family declaration as Core text also preserves its
+public visibility. Constructor defaults and explicit
 `derive zero` initializers remain independent. Deriving an empty value
 leaves existing procedure names available. The generated constructor may
 be used through the type's zero initializer only. It adds no procedure
@@ -1680,8 +1688,10 @@ initializer creates a fresh empty store with the ordinary checked
 zero-capacity operation. It needs no value of `T`.
 
 On a variant, `derive zero` makes a typed `..0` initialize the first
-case. Each field of that case must admit its own typed empty value.
-Typed `..0` supplies those values even when the case declares defaults.
+case. As on an opaque record, named integer overrides in the grant
+apply in field order. For example, `variant Level = Active n:range<1,9> | Off derive zero(n: 1)`
+uses `Active(1)` for a typed `..0`. Every other field must admit its own
+typed empty value, even if it declares a constructor default.
 The initializer selects the case
 directly, even when a callable has the same name. Importing the
 initializer does not grant access to a private representation.
@@ -2185,7 +2195,7 @@ A top-level `fragment Name(parameters)` defines a reusable sequence of source li
 
 A template name can be a dotted path in the visible scope, as in
 `instantiate layout.Rows` or `expand layout.Count(row)`. The whole path
-identifies the template. A literal template or procedure call uses the lexical
+identifies the template. Literal template calls, procedure calls and constructors use the lexical
 bindings of the defining file, including private helpers. In a generated
 namespace, a sibling emitted by that provider is local to the namespace. A name
 supplied through a template parameter uses the file that supplied it.
@@ -2198,6 +2208,9 @@ For example, [`IndexedQuick`](../../core/std/indexed_sort.vive) takes
 `heap`, `insertion`, `partition` and `quick` as syntax parameters.
 `expand IndexedQuick ..` supplies those names from the caller.
 The fragment imports `order_small_partition` in its own file.
+Declaration families can use the same forwarding. For instance,
+[`instantiate ByteLookups(false, ..)`](../../core/std/byte_translate.vive)
+supplies the caller’s `byte_translate` and `translate_row_blocks` procedures.
 
 Every statement fragment invocation requires `expand`, including in another fragment, an assembly block or a generated procedure. An ordinary call never selects a fragment. Adding a procedure, local function or constructor with the same name leaves an explicit expansion unchanged.
 
@@ -2512,16 +2525,18 @@ the path at each use. If the fragment changes `i`, later uses see the new
 index. Copy `i` to a separate local before expansion to keep the selection
 fixed. Ordinary field permissions and bounds checks apply at each use.
 
-A declaration family or statement fragment can give trailing text
-parameters defaults with `=`.
+A declaration family or statement fragment can give trailing parameters
+defaults with `=`.
 For example, `family Pool Entry Fresh=(Entry(..0))` lets the caller
 write `instantiate Pool Row` or `instantiate Pool Row (new_row()?)`.
 Defaults use the same text arguments as an instantiation. The reader
 binds explicit operands first and expands the omitted suffix from left
 to right. A default can refer to an earlier parameter, including one
 that used its own default. Required parameters precede defaulted ones.
-An explicit `..` forwards names across the whole parameter list, including
-parameters with defaults. Statement fragments keep their required inputs.
+A single `..` covers the inputs between the explicit prefix and suffix.
+It forwards required names and uses the declared defaults of optional
+inputs. A same-named caller place cannot override a default. To supply
+the last input explicitly, write `instantiate Pool(.., (new_row()?))`.
 
 The expansion retains parentheses, quoted literals and normal name
 visibility. A constructor in a default runs only where the generated
@@ -2534,7 +2549,7 @@ For example, the same fragment can update a record or a selected field of
 a mutable view.
 
 ```text
-fragment Count(row)
+fragment Count(place row)
   row.visits += 1
 ```
 
@@ -2659,8 +2674,10 @@ field offset. A compound assignment reads the previous cell before
 evaluating the right-hand side. On refusal, earlier edits remain
 visible and a failed field write changes no bytes.
 
-A `packed` declaration binds a layout name and one or more distinct
-field names. In `packed Packet words:u32le stamp:u16be[3]`, the
+Declare a named wire layout with `packed`, or `pub packed` to export
+the name. The declaration describes borrowed bytes and takes no product
+modifiers or `derive` clause. Supply one or more fields with distinct names.
+In `packed Packet words:u32le stamp:u16be[3]`, the
 `words` projection starts at byte zero. It is a `bytes<u32le>` view
 with checked ordinal indexing, even in wrapping arithmetic. The
 `stamp` field is a scalar at byte offset 3. The offset in a declaration
@@ -2724,6 +2741,8 @@ For example, after `import digits as d (entries as e)`,
 No selection of the offsets name is needed.
 
 A visible immutable table admits `table[index]` as an expression. The index is evaluated once. An out-of-range read takes the refusal continuation before publishing the destination. `for value in table.rows[key]` evaluates the key once and reads consecutive elements between the two declared offsets. In `for i, set value in table.rows[key]`, `i` starts at zero in the selected row. Each visit assigns the word to the existing `value` before testing any `where` condition. An empty row leaves `value` unchanged. An invalid key refuses before the first visit. [Row and index cases](../../core/tests/integration/source_forms/logical_calls/traversal.py)
+
+`for x y in a.rows[k] b.rows[j]` selects the two rows in source order and requires equal lengths. Either source may also be an ordinary collection. With `over first..limit` or `over first..=last`, the indices are relative to each selected row. Reaching the end of a short row refuses before its next value is assigned, even when more words follow in the underlying table.
 
 [Packed reads](../SYNTAX.md#read-or-edit-packed-fields-in-place) accept byte
 views, octet slices, initialized octet buffers and arrays, shared references
@@ -5210,7 +5229,7 @@ pub fn norm3(a b c:word):word !{spawn}
 
 **Lifetime.** Consume every observation exactly once on each ordinary path. Bind the results before a calculation that might refuse. Branches that rejoin must agree on which observations remain. Names expire at the end of the block. A child observation cannot be copied, passed to a helper, captured or returned. A fault unwinds eligible results after the join.
 
-**Worker contract.** The same worker safety, sharing and mobility rules apply as for [two procedures](#join-two-procedures). Workers must retain their inputs and have no refusal payload. Their successful results must permit disposal if a peer refuses or a later launch is denied. For a transfer, a mandatory result or an independent refusal payload, bind the individual exits with `match parallel`.
+**Worker contract.** The same worker safety, sharing and mobility rules apply as for [two procedures](#join-two-procedures). Workers must retain their inputs and have no refusal payload. A lone child without a foreground can return a [mandatory resource](../tests/component/test_scoped_tasks.py). Bind it with `await` and consume or transfer it. With peers, successful results must permit disposal if a peer refuses or a later launch is denied. Use `match parallel` to transfer inputs, receive mandatory results from peers or bind independent refusal payloads.
 
 <a id="s-task-002"></a>
 #### S-TASK-002 - Disjoint mutable byte windows
@@ -5459,7 +5478,7 @@ A generic implementation such as `impl<T> Read<T> for Cell<T>` applies the recei
 
 A receiver call `pair.advance(n)?` supplies `pair` as the first input. The file can select a declaration with `methods steps.increment as advance` or `methods Counter.advance` when `Counter` is an interface. A comma separates selections. Without `as`, the last component of the selected name becomes the method name. An unknown, inaccessible or repeated selection is an error at the directive, even if unused. The file that supplied the method name controls the selection. In a template, a literal `row.advance()` uses the template's selection even when the caller supplies `row`. Supplying `advance` through a syntax parameter uses the caller's selection. Forwarding or indexing the receiver preserves that choice. It takes precedence over any inherent method and fixes the declaration before type checking. An incompatible receiver is an error. [Imported receiver tests](../../core/tests/integration/packages/import_methods.py)
 
-Without a selection, a [dynamic receiver](#choosing-a-dynamic-implementation) or an interface-typed closure supplies the methods of its declared contract. A nominal type `Pair` can have an inherent procedure `Pair_advance` declared by its owner. A shared reference or transparent alias uses the same nominal identity. Re-exporting the type with `pub import layout (Pair as Row)` preserves its public inherent methods. A caller can use `row.advance(n)?` without a separate import of `Pair_advance`. A helper in the caller, a procedure named after an alias and an additional interface implementation cannot change this lookup. A module qualifier or a reserved instruction such as `owner.grow` keeps its meaning.
+Without a selection, a [dynamic receiver](#choosing-a-dynamic-implementation) or an interface-typed closure supplies the methods of its declared contract. A nominal type `Pair` can have an inherent procedure `Pair_advance` declared by its owner. A shared reference or transparent alias uses the same nominal identity. Re-exporting the type with `pub import layout (Pair as Row)` preserves its public inherent methods. A caller can use `row.advance(n)?` without a separate import of `Pair_advance`. If an inherent procedure is private, a literal method name supplied by its defining file can still call it from an exported template. A helper in the caller, a procedure named after an alias and an additional interface implementation cannot change this lookup. A module qualifier or a reserved instruction such as `owner.grow` keeps its meaning.
 
 With `methods Accumulate.push`, a generic helper can write `state.push(n)?`. The qualified call is `Accumulate.push(edit state, n)?`. Explicit type arguments in `state.push<Total, word>(n)?` specialize the selected procedure. Otherwise Vive infers them from the receiver, its associated types and the arguments.
 

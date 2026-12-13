@@ -166,4 +166,4 @@ fn translate_row_blocks src table:bytes width:word val rows count:word pitch:wor
       return
   fail
 
-instantiate ByteLookups true
+instantiate ByteLookups(true, ..)

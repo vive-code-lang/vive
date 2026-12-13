@@ -13,8 +13,10 @@ if __name__=='__main__':
     p.add_argument('--sanitize',action='store_true')
     args=p.parse_args()
     with tempfile.TemporaryDirectory() as d:
-        unit=Path(d)/'unit.c';exe=Path(d)/'roundtrip'
-        unit.write_bytes(subprocess.check_output([CORE/'.lake/build/bin/nativeC','export',HERE/'probe.vive','packed_roundtrip','vive_roundtrip']))
+        exe=Path(d)/'roundtrip'
+        subprocess.run([CORE/'.lake/build/bin/nativeC', 'export-many', HERE/'probe.vive', d,
+                        'packed_roundtrip', 'vive_roundtrip', 'packed_patch', 'vive_patch'], check=True)
         flags=['-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-omit-frame-pointer'] if args.sanitize else []
-        subprocess.run([os.getenv('CC','cc'),'-std=c11','-O2',*flags,'-I',CORE/'runtime',unit,HERE/'write_host.c','-o',exe],check=True)
+        subprocess.run([os.getenv('CC','cc'),'-std=c11','-O2',*flags,'-I',CORE/'runtime',
+                        *Path(d).glob('*.c'), HERE/'write_host.c','-o',exe],check=True)
         print(subprocess.check_output([exe],text=True),end='')

@@ -5,7 +5,7 @@ pub fragment LookupCells syntax src syntax table syntax dst syntax cell syntax n
   for i, key in src
     dst.{cell}[@i * n] = table.{cell}[@key * n]
 
-pub family ByteLookups Packed
+pub family ByteLookups Packed byte_translate translate_row_blocks
   # Apply one row without retrying the grid provider.
   fn lookup_row src table:bytes width:word edit dst:mutbytes
     if width == 1

@@ -517,6 +517,26 @@ pub fn caller(n:word) -> tag:word size value:word
         self.source.write_text(source.replace("prior count =", "prior cout ="))
         self.assert_rejected([VIVE, "check", self.source], "unknown place 'cout'")
 
+    def test_loop_heads_precede_call_lookup(self):
+        fn = self.export("""fn while(flag:bool):word => 19
+fn repeat(n:word):word => n
+fn break(edit count:word)
+  count +%= 1
+pub fn caller(n:word) -> a b c:word
+  count := 0
+  while (count < n)
+    break(edit count)?
+    if count == 2
+      break
+  total := count
+  repeat (n)
+    total +%= count
+  return total, count, n
+""", [WORD])
+        assert observe(fn, 0) == (0, 0, 0)
+        assert observe(fn, 5) == (12, 2, 5)
+        self.check_framed()
+
     def test_bracketed_statement_keywords(self):
         fn = self.export("""fn bump(edit x:word)
   x +%= 2

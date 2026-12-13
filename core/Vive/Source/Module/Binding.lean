@@ -226,7 +226,7 @@ def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan 
     let scope : Surface.Frame.FileScope :=
       {paths,packageTypes := seed.typeOrigins,
        qualifiers := (files.importPlan.scopes.getD file {}).qualifiers,
-       names := ns.procedures,protocols := ns.protocols}
+       names := ns.procedures}
     let calls := ns.calls (definitions.forFile file scope)
     let calls := {calls with nominals := calls.nominals.insertMany (plan.dimensions.getD file {})}
     let layouts : Surface.Frame.RecordShapes := {indirect := some (fun id => shapes[id]?), selectedNames}

@@ -37,14 +37,13 @@ def scopedArguments (u : Use) : Substitution.Bindings × LocalKeys :=
 def bound (name : String) (family : DeclarationFamily) (args : List Operand) (origin : Option RowOrigin) : Use :=
   let keys := forwarded origin args
   let values := (args.filterMap Operand.capture?).toArray
-  -- A capture gets its name when this invocation enters the caller's scope.
   let omitted := args.filterMap fun x =>
-    if let some src := x.default? then
-      if !x.input.captured && x.begin_.pos == x.last.pos then some (x.key,src) else none
-    else none
+    if !x.input.captured && x.begin_.pos == x.last.pos then some (x.key,x.text) else none
   let bindings := Std.HashMap.ofList (family.names.toList.zip (args.map (·.text)))
   let u : Use := {name,family,bindings,keys,values,omitted}
-  {u with keys := if family.statements then keys else (scopedArguments u).2}
+  -- Fragment defaults must wait for capture and local names in the caller's scope.
+  let final := if family.statements then (bindings,keys) else scopedArguments u
+  {u with bindings := final.1, keys := final.2}
 
 def applyTemplate (families : TemplateScope) (statements : Bool) (origin : Option RowOrigin)
     (name : Token) : Parse Use := do

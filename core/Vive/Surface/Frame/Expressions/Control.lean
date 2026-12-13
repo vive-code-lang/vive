@@ -22,8 +22,9 @@ def condition (yes no : String) : Compile Unit := do
         if let some call ← logicalCall? true then
           discard <| evaluator.callResults call none (test? := some ⟨accepted,refused⟩)
           return
+        let enclosing := (← get).closing
         let (site,words) ← operationHead callOperands
-        return ← emitBranch site words accepted refused
+        return ← branchInputs site enclosing (emitBranch site words) accepted refused
   evaluator.branch (← syntaxP valueExpression) yes no
 
 private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := do
@@ -115,13 +116,56 @@ private def loopBody (stop next : String) (block : Compile Unit) : Compile Unit 
   block
   modify fun s => {s with loopTargets := outer}
 
-private structure Elements where
-  length : Expr
-  bindItem : Bool → String → String → Compile Unit
+private abbrev Visits := RangeSeed (Compile Unit)
+
+private inductive Items where
+  | direct (seed : Visits)
+  | indexed (length : Expr) (bindItem : Bool → String → Compile Unit)
+
+/-- A single complete row advances the absolute payload offset. Paired
+    sources and explicit bounds use one shared, row-relative cursor. -/
+private def tableItems (s : Site) (ordinal : Option Token) (binding : Logical.ItemBinder)
+    (payload : TableRead) (key : Expr) (indexed : Bool) : Compile Items := do
+  let table := payload.target
+  let .rows offsets := payload.kind
+    | problem table "row iteration requires a table with offsets"
+  let binder := binding.item
+  if binding.mode == .place || !binding.fields.isEmpty then problem binder "a table row supplies word values"
+  if binder.text == table.text || ordinal.any (fun n => n.text == binder.text || n.text == table.text) then
+    problem binder "traversal needs distinct index, item and collection names"
+  let row ← expressionValue key
+  let base ← freshWord
+  let stop ← freshWord
+  let position ← (if indexed then none else ordinal).mapM fun n => do
+    let next ← freshWord
+    emit s ["set",next,"0"]
+    return (← declare n "word",next)
+  emit s ["set",base,row]; emit s ["call",offsets,base,"?"]
+  emit s ["add",stop,row,"1"]; emit s ["call",offsets,stop,"?"]
+  let assign := binding.mode == .assign
+  let target := if assign then freshWord else declare binder "word"
+  let load := fun value => do
+    emit s ["call",table.text,value,"?"]
+    if let some (dst,next) := position then
+      emit s ["set",dst,next]; emit s ["add",next,next,"1"]
+    if assign then expressionTo (← writablePlace binder) (.name (s.token value))
+  if indexed then
+    emit s ["sub",stop,stop,base]
+    return .indexed (.name (s.token stop)) fun independent i => do
+      if independent then emit s ["lt",i,stop,"?"]
+      let dst ← target
+      emit s ["add",dst,base,i]
+      load dst
+  let dst ← target
+  let deliver := do emit s ["set",dst,base]; load dst
+  return .direct ⟨row,stop,base,some (.index dst),deliver,some (offsets,table.text)⟩
 
 /-- Resolve a named item independently of its traversal bounds. -/
-private def elements? (ordinal : Option Token) (binding : Logical.ItemBinder)
-    (input : Expr) (required : Bool) : Compile (Option Elements) := do
+private def elements (s : Site) (ordinal : Option Token) (binding : Logical.ItemBinder)
+    (input : Expr) (required : Bool) : Compile Items := do
+  if let .index (.field base field) _ key := input then
+    if field.text == "rows" then
+      if let some table ← indexedTable? base then return ← tableItems s ordinal binding table key required
   let item := binding.item
   let mode := binding.mode
   let (loan,source) := match input with
@@ -130,7 +174,16 @@ private def elements? (ordinal : Option Token) (binding : Logical.ItemBinder)
   let ty ← fieldType? source
   let packed ← indexedBytes? source
   if mode == .fresh && !required && ordinal.isNone && loan.isNone && packed.isNone &&
-      (ty.bind (← get).shapes.indexed?).isNone then return none
+      (ty.bind (← get).shapes.indexed?).isNone then
+    let base ← expressionValue source
+    let some kind := (← placeType base).bind (← get).calls.wordView?
+      | problem item "expected a byte or word view"
+    let limit ← freshWord
+    emit s [kind ++ ".len",limit,base]
+    let dst ← declare item "word"
+    let i ← freshWord
+    let value := if kind == "bytes" then RangeItem.byte dst base else .word dst base
+    return .direct ⟨"0",limit,i,some value,emit s [kind ++ ".load",dst,base,i,"?"],none⟩
   let some (root,path) := (placePath source).orElse (fun _ => source.namedSelector?)
     | problem item "expected a named collection"
   if item.text == root.text || ordinal.any (fun n => n.text == root.text || n.text == item.text) then
@@ -138,11 +191,11 @@ private def elements? (ordinal : Option Token) (binding : Logical.ItemBinder)
   let s := source.site
   let length := Expr.field source (s.token "len")
   let width := (packed.bind (·.2.packedFormat?)).elim 1 (·.layout.bytes)
-  let bindItem := fun bounded visible counter => do
+  let bindItem := fun independent counter => do
     if mode == .place then
       if loan.isSome then problem item "expected an indexed place for a place binder"
       return ← bindPlaceNames (PlaceBinding.element root path item) [.saved counter]
-    let i := Expr.name (ordinal.getD {item with text := visible})
+    let i := Expr.name (ordinal.getD {item with text := counter})
     let at_ := fun key =>
       let cell := Expr.index source s key
       loan.elim cell fun op => Expr.unary op cell
@@ -150,41 +203,10 @@ private def elements? (ordinal : Option Token) (binding : Logical.ItemBinder)
       else declare item (← bindingType (at_ i))
     -- A full traversal supplies i < byteLength / width. This makes its
     -- product exact. An independent range needs a checked conversion.
-    let key := if width == 1 || bounded then i
+    let key := if width == 1 || independent then i
       else (Expr.binary (s.token "*%") i (.literalAt s width)).atByte
     expressionTo dst (at_ key)
-  return some ⟨length,bindItem⟩
-
-private abbrev Visits := RangeSeed (Compile Unit)
-
-/-- The table workers take absolute payload offsets. An optional visible
-    index counts from zero in the selected row. -/
-private def tableVisits (s : Site) (h : Logical.TraversalHead)
-    (payload : TableRead) (key : Expr) : Compile Visits := do
-  let table := payload.target
-  let .rows offsets := payload.kind
-    | problem table "row iteration requires a table with offsets"
-  let binder := h.first.item
-  if h.first.mode == .place || !h.fields.isEmpty then problem binder "a table row supplies word values"
-  if binder.text == table.text || h.ordinal.any (fun n => n.text == binder.text || n.text == table.text) then
-    problem binder "traversal needs distinct index, item and collection names"
-  let row ← expressionValue key
-  let i ← freshWord
-  let stop ← freshWord
-  let ordinal ← h.ordinal.mapM fun n => do
-    let next ← freshWord
-    emit s ["set",next,"0"]
-    return (← declare n "word",next)
-  emit s ["set",i,row]; emit s ["call",offsets,i,"?"]
-  emit s ["add",stop,row,"1"]; emit s ["call",offsets,stop,"?"]
-  let assign := h.first.mode == .assign
-  let value ← if assign then freshWord else declare binder "word"
-  let deliver := do
-    emit s ["set",value,i]; emit s ["call",table.text,value,"?"]
-    if let some (dst,next) := ordinal then
-      emit s ["set",dst,next]; emit s ["add",next,next,"1"]
-    if assign then expressionTo (← writablePlace binder) (.name (s.token value))
-  return ⟨row,stop,i,some (.index value),deliver,some (offsets,table.text)⟩
+  return .indexed length bindItem
 
 private def bounds (lo hi : Expr) : Compile (String × String) := do
   let value ← expressionValue lo
@@ -215,36 +237,25 @@ private def visits (s : Site) (h : Logical.TraversalHead) : Compile Visits := do
     let dst ← declare binder "word"
     let i ← freshWord
     return ⟨first,limit,i,some (.index dst),emit s ["set",dst,i],none⟩
-  if let .index (.field base field) _ key := src then
-    if field.text == "rows" && h.companions.isEmpty && (h.extent matches .whole) then
-      if let some table ← indexedTable? base then return ← tableVisits s h table key
-  let src ← collection src
   let over := h.extent.bounds?
-  let some head ← elements? h.ordinal h.first src (over.isSome || !h.companions.isEmpty) | do
-    let base ← expressionValue src
-    let some kind := (← placeType base).bind (← get).calls.wordView?
-      | problem binder "expected a byte or word view"
-    let limit ← freshWord
-    emit s [kind ++ ".len",limit,base]
-    let dst ← declare binder "word"
+  match ← elements s h.ordinal h.first (← collection src) (over.isSome || !h.companions.isEmpty) with
+  | .direct seed => return seed
+  | .indexed length readFirst =>
+    let (lo,hi) := over.getD (.literalAt src.site 0,length)
+    let whole ← if over.isSome then pure none else some <$> bounds lo hi
+    let mut items := #[readFirst]
+    for (item,input) in h.companions do
+      let .indexed len readNext ← elements s h.ordinal item (← collection (← prepareSelection input)) true
+        | problem item.item "expected a named collection"
+      if let some (_,limit) := whole then emit len.site ["eq",limit,← expressionValue len,"?"]
+      items := items.push readNext
+    let (first,limit) ← whole.elim (bounds lo hi) pure
+    let ordinal ← h.ordinal.mapM (declare · "word")
     let i ← freshWord
-    let item := if kind == "bytes" then RangeItem.byte dst base else .word dst base
-    return ⟨"0",limit,i,some item,emit s [kind ++ ".load",dst,base,i,"?"],none⟩
-  let (lo,hi) := over.getD (.literalAt src.site 0,head.length)
-  let whole ← if over.isSome then pure none else some <$> bounds lo hi
-  let mut items := #[head]
-  for (item,input) in h.companions do
-    let some next ← elements? h.ordinal item (← collection (← prepareSelection input)) true
-      | problem item.item "expected a named collection"
-    if let some (_,limit) := whole then emit next.length.site ["eq",limit,← expressionValue next.length,"?"]
-    items := items.push next
-  let (first,limit) ← whole.elim (bounds lo hi) pure
-  let ordinal ← h.ordinal.mapM (declare · "word")
-  let i ← freshWord
-  let deliver := do
-    if let some dst := ordinal then emit s ["set",dst,i]
-    for next in items do next.bindItem over.isSome (ordinal.getD i) i
-  return ⟨first,limit,i,ordinal.map RangeItem.index,deliver,none⟩
+    let deliver := do
+      if let some dst := ordinal then emit s ["set",dst,i]
+      for readItem in items do readItem over.isSome i
+    return ⟨first,limit,i,ordinal.map RangeItem.index,deliver,none⟩
 
 /-- Count ranges, collections and table rows share the same test,
     continue edge and last-iteration rule. -/
@@ -293,8 +304,7 @@ def filteredBody (body : Compile Unit) : Compile Unit := do
 
 /-- Parse a structured control statement. The supplied block reader owns lexical
     scope and can mix place operations and nested word control. -/
-partial def structured? (block : Compile Unit) (itemBody : List PlaceBinding → Compile Unit) : Compile Bool := do
-  let tok ← peek
+partial def structured? (tok : Token) (block : Compile Unit) (itemBody : List PlaceBinding → Compile Unit) : Compile Bool := do
   let s := tok.toSite
   match tok.text with
   | "if" =>
@@ -305,7 +315,8 @@ partial def structured? (block : Compile Unit) (itemBody : List PlaceBinding →
       let done_ ← freshLabel
       if fall then jump s done_
       mark s no
-      if (← peek).text == "if" then discard <| structured? block itemBody else block
+      let next ← peek
+      if next.text == "if" then discard <| structured? next block itemBody else block
       if fall then mark s done_
     else mark s no
   | "repeat" =>
@@ -347,6 +358,7 @@ partial def structured? (block : Compile Unit) (itemBody : List PlaceBinding →
     let inputs ← syntaxP (Logical.traversalHead (← get).logical.isSome)
     counted s inputs (itemBody inputs.fields)
   | "break" | "continue" =>
+    unless (← peekAt 1).text == ";" do return false
     discard take
     let (stop,test,keep)::_ := (← get).loopTargets | problem tok "loop transfer outside a loop"
     expect ";"

@@ -22,7 +22,7 @@ def memberHeader (scope : HeaderScope) (file : Option String) (shared : Array To
   unless Identifier.valid name && h.expression.isEmpty && !Logical.hasBodyMarker tokens do
     Surface.syntaxError first "expected an interface method signature"
   unless h.inputs.head?.any (fun x => ["Self","ref<Self>"].contains x.ty) do
-    Surface.syntaxError first "the first method input must be Self or ref<Self>"
+    Surface.syntaxError first "the first method input must be Self or &Self"
   return h.declaration
 
 @[specialize] def rows (item : Parse α) : Parse (Array α) := do

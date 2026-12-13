@@ -64,7 +64,7 @@ private theorem complete (sorted : Sorted (x :: (xs ++ [r]))) (plain : Unmarked 
     have le := first y (.head _)
     obtain ⟨ok,tail⟩ := List.forall_mem_cons.mp plain
     obtain ⟨no,more⟩ := List.forall_mem_cons.mp inside
-    have active : within [1] .table y = .table := by simp [within,no]
+    have active : within .table y = .table := by simp [within,no]
     have sub := ih rest tail more
     rw [←active] at sub
     rw [List.cons_append,tableLines]

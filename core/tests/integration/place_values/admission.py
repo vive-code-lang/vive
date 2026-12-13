@@ -32,12 +32,12 @@ end
         subprocess.check_output([VIVE, 'check', example])
         rejected(root, 'escaped_table', '''
 fn leak(src:bytes[]) -> part:bytes[]@src
-  let local:bytes[] = [src[0]]
+  local:bytes[] := [src[0]]
   return local[..]
 ''', 'must derive from')
         rejected(root, 'edited_row', '''
-fn conflict(edit src:mutbytes, row:word) -> :word
-  let parts:bytes[] = [src[..4]]
+fn conflict(edit src:mutbytes, row:word):word
+  parts:bytes[] := [src[..4]]
   src.u32le[0] = 7
   cell := parts[row]
   return cell.u32le[0]
@@ -47,32 +47,32 @@ fn conflict(edit src:mutbytes, row:word) -> :word
         base = SOURCE.read_text()
         rejected(root, 'ended_lender', '''
 record Table row:buffer<u8>
-fn invalid(edit table:Table) -> :bytes@table
+fn invalid(edit table:Table):bytes@table
   held := &table
-  let view:bytes@held = held.row[..]
+  view:bytes@held := held.row[..]
   drop(held)
   return view[..]
 ''', 'cannot end a named lender')
-        rejected(root, 'wrong_slice', base.replace('part := if n > 1', 'let part:u16[]@bank = if n > 1'),
+        rejected(root, 'wrong_slice', base.replace('part := if n > 1', 'part:u16[]@bank := if n > 1'),
                  "must derive from 'bank'")
-        rejected(root, 'wrong_local', base.replace('first:bytes = if', 'first:bytes@fallback = if'),
+        rejected(root, 'wrong_local', base.replace('first:bytes := if', 'first:bytes@fallback := if'),
                  "must derive from 'fallback'")
         rejected(root, 'wrong_lender', base.replace('@src|other', '@src'), "must derive from 'src'")
         rejected(root, 'edited_array', base + '''
-fn conflict() -> :word
-  let src:u8[4] = .(2,3,5,7)
+fn conflict():word
+  src:u8[4] := .(2,3,5,7)
   part := suffix(&src,2)?
   src[1] = 9
   return part[0]
 ''', 'live read span or reference')
         rejected(root, 'temporary_image', '''
-fn invalid(src:&u32[4]) -> :bytes@src
-  let words:view<u32> = src[..]
+fn invalid(src:&u32[4]):bytes@src
+  words:view<u32> := src[..]
   return words[..]
 ''', 'must derive from')
         rejected(root, 'temporary_owner', base + '''
-fn invalid(src:&u8[4]) -> :bytes@src
-  let local:u8[4] = .(2,3,5,7)
+fn invalid(src:&u8[4]):bytes@src
+  local:u8[4] := .(2,3,5,7)
   return suffix(&local,2)?
 ''', 'must derive from')
         rejected(root, 'partial', base + '''
@@ -103,8 +103,8 @@ proc invalid in ticket:Ticket ok - err ticket
   fault
 end
 ''', 'has no implicit disposer')
-        rejected(root, 'owned_projection', '''private record Payload item:owner
-private record Position anchored word data:Payload
+        rejected(root, 'owned_projection', '''opaque record Payload item:owner
+opaque record Position anchored word data:Payload
 proc invalid in base:ref<word> result?:ref<owner>@base ok = result err =
   locals temp:Position@base data:Payload item:owner part:ref<Payload>
   owner.from item 77 ?
@@ -117,9 +117,9 @@ proc invalid in base:ref<word> result?:ref<owner>@base ok = result err =
 end
 ''', 'must derive from')
         rejected(root, 'tableorigin', '''
-fn invalid(src:bytes[], one:bytes) -> :word
-  let table:bytes[]@src = [one]
-  table.len
+fn invalid(src:bytes[], one:bytes):word
+  table:bytes[]@src := [one]
+  return table.len
 ''', "must derive from 'src'")
         rejected(root, 'origin', base + '''
 proc invalid in one:ref<Point> two:ref<Point> choice?:Found@one ok = choice err =
@@ -144,11 +144,11 @@ end
 ''', 'live read span or reference')
         # The first borrow of 'loan' expires. The second still spans the edit call.
         error = rejected(root, 'rebound', """places: word
-private fn overwrite(edit n)
+fn overwrite(edit n)
   n = 1
   return
 fn invalid(edit n, src) -> dst
-  loan = &src
+  loan := &src
   ref.word dst loan
   loan = &n
   overwrite(edit n)

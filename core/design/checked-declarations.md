@@ -541,7 +541,7 @@ size, alignment and destructor symbol. The destructor is trusted.
 | `sourceEvaluation`, `sourceOwnership` | Does this entry preserve expression order and checked arithmetic? Who owns the outputs on each return? |
 | `sourceFramed` | Does the [framed reader](../Vive/Compiler/Correspondence/Framed/Storage.lean) recover the operations of the selected procedure and its helpers from their lexical bodies? For an [indexed read](../Vive/Compiler/Correspondence/Framed/Indexed/Recording.lean) it follows each loan or snapshot. For a packed write it checks the editor, including which row, window, layout and value it uses, and the arguments retained on both exits. |
 | `sourceTables` | Does each selected literal table have the width and elements decoded from its declaration? A lookup returns the element at a valid index and refuses with the original index outside the table. The report counts table workers and words. [Lookup theorem](../../proofs/lean/ViveProofs/Tables.lean) |
-| `sourceTraversal` | Does each recorded `for` range deliver consecutive indices, bytes, span elements or the decoded source line at the selected table key to its body? The report counts the sites and the selected workers containing them. An interruption visits a prefix. A false range test exhausts the written interval. In a typed [scheduled worker tree](../../proofs/lean/ViveProofs/Traversal/Scheduled.lean), the range history applies to each active frame, suspended caller and completed child. [Traversal theorem](../../proofs/lean/ViveProofs/Traversal.lean) |
+| `sourceTraversal` | Does each recorded `for` range visit consecutive indices in order? The proof identifies direct index, byte and span deliveries. For one whole table row, it also reconstructs the decoded source line. For paired sources and explicit bounds, it covers the cursor and ordered commands. An interruption visits a prefix. A false test exhausts the interval. The report counts sites and their workers. In a typed [scheduled worker tree](../../proofs/lean/ViveProofs/Traversal/Scheduled.lean), the range history applies to each active frame, suspended caller and completed child. [Traversal theorem](../../proofs/lean/ViveProofs/Traversal.lean) |
 | `instanceClosure` | Does the inventory include each instance reachable from the concrete root through feasible calls and declared callbacks exactly once? `counts.sourceInstances` counts those instances. `counts.specializedWorkers` includes reachable generated helpers. [Instance selection](../../proofs/lean/ViveProofs/Packages/Instances.lean) |
 | `selectedLink` | Do the selected procedures, layouts, library functions and method bindings agree with the admitted instances? |
 | `selectedExecution` | Do the linked and prepared graphs agree on completed observations for typed arguments and common initial memory and policy? The report records the scheduler options, both call preflights and their diagnostics. When both preflights succeed, the callable comparison covers return or refusal and public argument slots, or a fault, with final memory. It abstracts instruction counts and fault location text. [Comparison theorem](../../proofs/lean/ViveProofs/Optimization/Selected.lean) · [Paired results](../../benchmarks/results/2026-12-03-proof-census/README.md#paired-results-on-4-december-2026) |
@@ -574,6 +574,15 @@ connect lexical place lookups, closure captures and nested bindings to
 the Surface parser’s scope. The
 [call recording proofs](../Vive/Compiler/Correspondence/Framed/CallRecording.lean)
 identify the target and operands that a call contributes to the lexical program.
+
+For a [task scope](../../surface/spec/examples/tasks.vive),
+`sourceFramed` [reads](../Vive/Compiler/Correspondence/Framed/Tasks.lean)
+each worker’s inputs, the five ways a join can finish, the denial handler
+and the results each `await` exposes. It shares the numbering of worker
+formals and the layout of nested byte windows with Surface.
+`sourceTaskObservations` checks consumption on ordinary returns.
+`sourceInterleaving` checks schedule replay between the Reference graphs.
+None of these checks guarantees termination or native scheduling.
 
 An exclusive child such as `right` in a `split.call` has a shared
 backing owner and its own start and count. When `flip(edit right, 1)?`

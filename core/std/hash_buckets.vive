@@ -17,7 +17,7 @@ pub fragment ScanBuckets
   if try slots.borrow bucket cells pos
     repeat
       if bucket.hash == hash
-        held = &bucket.key
+        held := &bucket.key
         ..body
         if same != 0 return
         drop same
@@ -65,7 +65,6 @@ pub family HashBuckets prefix Cell
 
   namespace prefix
     fn probe_by<P,K,V> edit cells:&slots<Cell<K,V>>, mask hash ..ByteSearch -> pos vacant, bucket:&Cell<K,V>@cells ! pos vacant
-      let held:ref<K>
       vacant = 0
       expand ScanQuery
       vacant = 1

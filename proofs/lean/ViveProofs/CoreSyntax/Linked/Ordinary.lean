@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Linked.Program
+import ViveProofs.CoreSyntax.Linked.Sites
 import ViveProofs.CoreSyntax.Resolved.Header
 import ViveProofs.CoreSyntax.Body.Position
 
@@ -44,7 +45,7 @@ def entry (v : Vocabulary) (f : Inputs) (d : Declaration) (src : Procedure) (hea
 
 def BodyRead (v : Vocabulary) (f : Inputs) (d : Declaration) (src : Procedure) (head result : Proc) :=
   Vive.Frontend.Body.read v.types.resolve v.records v.fields (locatedLine f.path d.header).location
-    (entry v f d src head) (d.body.map (locatedLine f.path)) = .ok result
+    (entry v f d src head) (locatedBody f.path d) = .ok result
 
 def Typed (v : Vocabulary) (f : Inputs) (d : Declaration) (src : Procedure) (p : Proc) :=
   ∃ n h, Contract v f d src n h ∧ BodyRead v f d src h p
@@ -53,7 +54,9 @@ theorem typed_iff (v : Vocabulary) (file : Inputs) : read v file (ordinary file.
     Typed v file d src p := by
   simp only [read,Vocabulary.scoped,procedure,rawSignature,ordinary,pure_bind,Bool.false_eq_true,if_false,
     bind_iff,pure,Except.pure,Except.ok.injEq,problem_iff,Resolved.read_iff]
-  unfold Typed Contract BodyRead entry ordinary
+  unfold Typed Contract BodyRead entry
+  rw [←ordinary_body file.path d src]
+  unfold ordinary
   simp only [exists_const,exists_eq_left',true_and]
   constructor
   · rintro ⟨h,⟨n,a⟩,b⟩; exact ⟨n,h,a,b⟩

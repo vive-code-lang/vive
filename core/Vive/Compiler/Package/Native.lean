@@ -164,7 +164,7 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders) (policy : R
     pure {Native.Layout.fromTypes graph types false with
                        namePrefix := l.layout.namePrefix, separate := true,
                        imports? := some ⟨"vv_link_" ++ symbol, stores, workers⟩}
-  let layout ← layout.withMembers graph policy.sourceMembers
+  let layout ← layout.withMembers graph policy.sourceMembers policy.productAliases
   let l := {l with layout}
   let wrapper ← Native.HostABI.exportWrapper l.toModule (recipe.hostWorker q) symbol
     {protectCancellation := false, embedded := true, byValue := recipe.valueLabels.isSome}
@@ -328,7 +328,7 @@ def Recipe.prepareUnit (recipe : Recipe) (policy : RenderPolicy) (coEntries : Li
   else do
     let layout ← Native.Layout.make l.graph (l.layout.types ++ recipe.stateTypes)
     pure {layout with separate := true, runStores := l.layout.runStores}
-  let layout ← layout.withMembers graph policy.sourceMembers
+  let layout ← layout.withMembers graph policy.sourceMembers policy.productAliases
   return (graph, {l with layout})
 
 def render (recipe : Recipe) (headers : ProviderHeaders := {}) (options : RenderPolicy := {}) : Result NativeProduct := do
@@ -355,7 +355,7 @@ def stateProducts (entries : List Recipe) (headers : ProviderHeaders) (options :
     for r in entry.records do records := records.insert r.name r
   let graph : Checked := {records := records.toList.map Prod.snd, procs := []}
   let layout ← Native.Layout.make graph types
-  let layout ← layout.withMembers graph options.sourceMembers
+  let layout ← layout.withMembers graph options.sourceMembers options.productAliases
   let layout := {layout with separate := true}
   let decls ← layout.emit graph (providerIncludes := includes headers layout (entries.flatMap (·.bodies)))
   -- Release each decoded entry once its declaration scope and product are known.

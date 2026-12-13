@@ -80,7 +80,7 @@ pub family Float16Rows Providers Splits=[] Wideners=[] Transcoders=[] Narrowers=
       available := src.len
       expand PackedTraversal ..
       fill := 0
-      expand Float16Native Providers src mode advance first ..
+      expand Float16Native Providers src mode advance first .. Wideners
       static if mode == Float16Map::f32_bits_to_signed_nan_bf16_bits
         static for provider lanes minimum in Narrowers
           if total >= minimum && columns >= lanes && advance == unit

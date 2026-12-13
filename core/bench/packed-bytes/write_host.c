@@ -5,6 +5,7 @@
 #include <string.h>
 
 extern bool vive_roundtrip(const uint8_t *,size_t,uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t *);
+extern bool vive_patch(const uint8_t *,size_t,uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t *);
 int main(void) {
     uint8_t source[272],expected[272],dest[272];
     for (size_t i=0;i<sizeof(source);++i) source[i]=(uint8_t)(i*47+(i>>2)*17);
@@ -23,8 +24,17 @@ int main(void) {
             bool ok=vive_roundtrip(source+3,so+n,dest+9,available,start,count,dst,&written);
             assert(ok==valid && written==(ok?count:UINT64_MAX));
             assert(memcmp(dest,expected,sizeof(dest))==0);
+            memset(dest,0xb9,sizeof(dest));
+            uint64_t first=UINT64_MAX, end=UINT64_MAX;
+            if (valid) {
+                end=dst;
+                while (end<dst+count && expected[9+end]<128) ++end;
+            }
+            ok=vive_patch(source+3,so+n,dest+9,available,start,count,dst,&first);
+            assert(ok==valid && first==end);
+            assert(memcmp(dest,expected,sizeof(dest))==0);
             ++cases;refusals+=!ok;
         }
     }
-    printf("%zu packed writes, %zu refusals retained the whole destination and count\n",cases,refusals);
+    printf("%zu cases each for packed writes and range edits, %zu refusals each retained the destination and result\n",cases,refusals);
 }

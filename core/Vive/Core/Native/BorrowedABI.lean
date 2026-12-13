@@ -11,6 +11,7 @@ open HostView
 structure Request where
   host : Option String := none
   members : List Member := []
+  label : String → String := id
 
 private def tuple (items : List String) : String := match items with
   | [item] => item
@@ -122,7 +123,7 @@ private def checkedOutputs (m : Module) (proc : CheckedProc) (request : Request)
   if decl.args.any (·.ty == .owner) then checkOwnerBorrows m.graph
   if m.frames.banked decl.name || m.faulty.contains decl.name then throw "Rust bindings require an ordinary return without scheduler banks or faults"
   if request.host.isSome && m.layout.hostViews.isEmpty then throw "a concrete host binding needs a declared host record"
-  Member.validate request.members m.graph.records
+  Member.validate request.members m.graph.records request.label
   return decl.hostResults vacant
 
 def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Request := {})
@@ -133,7 +134,7 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   let inputs := decl.args.zipIdx.filter (·.1.live)
   let projected := m.layout.types.any fun t => t matches .host (.record _) | .host (.slice _)
   let schema := m.layout.hostViews
-  let host := Rust.bindings schema request.members
+  let host := Rust.bindings schema request.members request.label
   let rootViews := entryViews m.layout decl host.records
   let shapes := host.shapes
   let (foreigns, context) := if concrete.isSome then Rust.Adapter.direct host symbol rootViews else ([], [])
@@ -181,7 +182,7 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   let generics := if schema.isEmpty || concrete.isSome then "'call" else "'call, H: Host"
   let resolve := fun (t : String) => if concrete.isSome then t.replace "H::" "<BoundHost as Host>::" else t
   let safe := inputs.map fun (s,i) =>
-    s!"x{i}: " ++ (if s.hostEdit then "&'call mut " else "") ++ resolve (rustType s.ty)
+    s!"x{i}: " ++ (if s.hostEdit then "&'call mut " else "") ++ resolve (rustType (Rust.labelType request.label s.ty))
   let raw := joined (params.map (·.rust))
   let actual := joined (params.map (·.actual))
   let hostTrait := if schema.isEmpty then [] else

@@ -218,7 +218,7 @@ pub fn retained(dx dy:word) -> x y:word
 
     run(*driver, "package", "pack", "data", "-o", "data.vpkg")
     (directory / "data").rename(directory / "unavailable")
-    for index, value in [(0, [U, 1]), (1, [U, 0]), (2, None)]:
+    for index, value in [(0, [str(U), 1]), (1, [str(U), 0]), (2, None)]:
         output = run(*driver, "run", "cache", "--entry", "visit", "--inputs", index)
         expect(("cache.visit", index), json.loads(output),
                {"status": "err" if value is None else "ok", "result": value})

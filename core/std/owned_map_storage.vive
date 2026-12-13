@@ -58,7 +58,6 @@ namespace hm
   instantiate BufferRoom buffer
 
   fn probe<K,V> open in owned_map_core.vive edit cells:&slots<HmBucket<K,V>>, mask edit key:&K -> hash pos, bucket:&HmBucket<K,V>@cells ! hash pos
-    let held:ref<K>
     invoke hm_digest<K> key hash either
     expand ScanBuckets
       invoke hm_equal held key same either
@@ -230,24 +229,15 @@ fn hm_take_at<K,V> edit map pos -> stored value
     unpack bucket tag stored value
     invoke hm_close .. pos either
 
-namespace map_remove
-  pub fn entry<K,V> edit map query -> stored value
+namespace map
+  pub fn remove_entry<K,V> edit map, query -> stored value
     view := &map
     invoke hm_lookup view .. ?
     invoke hm_take_at .. ?
 
-  pub fn ref<K,V> edit map query -> value
-    invoke entry .. ?
+  pub fn remove<K,V> edit map, query -> value
+    invoke remove_entry .. ?
     drop(stored)
-
-namespace map
-  pub fn take_entry<K,V> edit map key -> stored, out:V
-    query := &key
-    invoke remove_entry .. out ?
-
-  pub fn remove<K,V> edit map key -> out:V
-    query := &key
-    invoke remove_ref .. out ?
 
 # The ticket keeps the map, its temporary hole, and the original key and hash.
 # The caller exclusively owns the value until close; abandoning the ticket
@@ -294,7 +284,6 @@ namespace hm
 
   # Keep ownership here so a fault obligation names the query policy.
   fn position_by<P,K,V> edit map ..ByteSearch hash -> pos ! pos
-    let held:ref<K>
     cells := &map.cells
     mask := map.mask
     expand ScanQuery

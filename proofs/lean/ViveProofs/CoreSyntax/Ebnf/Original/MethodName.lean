@@ -54,10 +54,7 @@ theorem method_published (run : declarations ms = .ok out) (unit : m ∈ ms) (ro
   obtain ⟨after,member,exact_⟩ := same.decls.target row
   rw [←exact_.header] at name
   obtain ⟨sig,ok⟩ := selects name (next.file.getD "")
-  obtain ⟨f,group,_,exp,emit⟩ := plan.each hit member ok
-  have singleton : group = [pending (next.file.getD "") after s sig] := (Except.ok.inj exp).symm
-  rw [singleton] at emit
-  obtain ⟨p,worker,read⟩ := emit _ (.head _)
+  obtain ⟨_,_,p,worker,read⟩ := plan.each hit member ok
   exact ⟨p,worker,typed read⟩
 
 end ViveProofs.CoreSyntax.Ebnf

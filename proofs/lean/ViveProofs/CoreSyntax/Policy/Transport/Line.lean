@@ -33,19 +33,20 @@ theorem Direct.active (src : Direct ln) : ln.content.call? ≠ .ok none := by
     obtain ⟨_,_,bad⟩ := Result.bind_ok h
     cases Except.ok.inj bad
 
-def Chosen (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d : Proc) (ln : Line) (op : Op) :=
-  ∃ inv, ln.content.call? = .ok (some inv) ∧ ∃ c : Choice p scope methods d ln inv, op = c.op
+def Chosen (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d : Proc) (ln : Line) (atCall : Line → Op → Prop) :=
+  ∃ inv, ln.content.call? = .ok (some inv) ∧
+    ∃ c : Choice p scope methods d ln inv, atCall (annotated c.decl ln) c.op
 
 theorem line {frames : Frames visible d} (ok : prepareLine p scope methods d visible names b pc site frames = .ok out) :
     Extends (stream b) (stream out) ∧
-      (Direct site → ∃ op, Chosen p scope methods d site op ∧ Issued (stream b) (stream out) site op) := by
+      (Direct site → Chosen p scope methods d site (Issued (stream b) (stream out))) := by
   unfold prepareLine at ok
   obtain ⟨inv,read,ok⟩ := Result.bind_ok ok
   cases inv with
   | some v =>
     simp only [bind_pure] at ok
     obtain ⟨c,h⟩ := invocation_as rfl read ok
-    exact ⟨h.1,fun _ => ⟨c.op,⟨v,read,c,rfl⟩,h⟩⟩
+    exact ⟨h.1,fun _ => ⟨v,read,c,h⟩⟩
   | none =>
     refine ⟨?_,fun call_ => (call_.active read).elim⟩
     simp only [pure_bind] at ok

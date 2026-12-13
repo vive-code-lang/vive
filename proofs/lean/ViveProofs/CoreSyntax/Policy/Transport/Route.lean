@@ -55,15 +55,23 @@ structure Route (s : Path o) (q : CheckedProc) (idx : Nat) (src : Line) where
   preparedPC : Nat
   offset : Offset o.source o.scope o.raw.methods s.matched s.results matchedPC preparedPC
   edge : Check.Continuation
-  plan : Prepared s.prepared preparedPC src choice.op edge
+  plan : Prepared s.prepared preparedPC (annotated choice.decl src) choice.op edge
   pc : Nat
   row : Line
-  same : metadata row = metadata src
+  same : metadata row = metadata (annotated choice.decl src)
   site : Passage s preparedPC pc row choice.op
   reads : ReadMap
   typed : reads.Typed q.decl.slots.toArray
   output : StepAt q.decl q.code pc row (.call choice.target.name choice.types (choice.actuals.map Prod.fst)
     ((choice.actuals.filterMap Prod.snd).map reads.window))
+
+theorem Route.authority (r : Route s q i src) :
+    r.row.requiresSpawn = (src.requiresSpawn || r.choice.decl.spawn? == some true) :=
+  congrArg Line.requiresSpawn r.same
+
+theorem Route.issuer (r : Route s q i src) : r.row.issuedIn = src.issuedIn := by
+  have eq := congrArg Line.issuedIn r.same
+  exact eq
 
 def Route.windows (r : Route s q idx src) : List CallWindow :=
   (r.choice.actuals.filterMap Prod.snd).map r.reads.window
@@ -78,7 +86,7 @@ theorem Route.window (r : Route s q idx src) (mem : w ∈ r.windows) :
 theorem route (s : Path o) (f : o.Frame q s.candidate) {pc : Nat}
     (hit : s.input.body[pc]? = some ln) (direct : Direct ln) : Nonempty (Route s q pc ln) := by
   obtain ⟨at_,k,move⟩ := before s hit direct
-  obtain ⟨j,_,edge,offset,⟨inv,read,c,rfl⟩,plan⟩ := prepared s.prepare move.present direct
+  obtain ⟨j,edge,offset,inv,read,c,plan⟩ := prepared s.prepare move.present direct
   obtain ⟨i,ln,reads,same,from_,typed,output⟩ := plan.allocated f
   exact ⟨⟨at_,k,move,inv,read,c,j,offset,edge,plan,i,ln,same,from_,reads,typed,output⟩⟩
 

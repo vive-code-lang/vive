@@ -165,8 +165,13 @@ def Arm.fields (arm : Arm) :=
   arm.2.map fun f => {f.toField with name := arm.1 ++ "." ++ f.name}
 
 def variant (r : RecordSource) (a : Attributes) (arms : List Arm) : Record :=
+  -- Region recovery uses the same field names as the physical payload.
+  let emptyValue? := do
+    let fields ← r.emptyValue?
+    let (tag,_) ← arms.head?
+    return fields.map fun (k,n) => (tag ++ "." ++ k,n)
   {r.common a (arms.flatMap Arm.fields) with
-    cases := arms.map fun arm => (arm.1,arm.2.length), openCases := r.openCases}
+    emptyValue?, cases := arms.map fun arm => (arm.1,arm.2.length), openCases := r.openCases}
 
 def declaration (resolve : Resolve) (r : RecordSource) : Result Record :=
   match r.fields with

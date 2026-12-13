@@ -134,6 +134,23 @@ pub fn run():word !{spawn}
         overlap = source.replace('[low..high]', '[low..]')
         self.native(overlap, [((0, 1, 3), '70000008 0 99 99')], '-DPARTITION')
 
+    def test_lone_child_transfers_a_mandatory_result(self):
+        source = """mobile resource Handle serial:word
+fn issue(src:bytes):Handle
+  return Handle(src[1])
+pub fn run(src:bytes) -> tag value:word !{spawn}
+  scope
+    child := spawn issue(src)?
+    handle := await child
+    unpack handle n
+    return 0,n
+  else
+    return 1,0
+"""
+        self.native(source, [((0,), 'LJ 1 0 7'), ((1,), 'X 1 1 0')], '-DREADERS=uint8_t')
+        peer = source.replace('    handle :=', '    other := foreground issue(src)?\n    unpack other m\n    handle :=')
+        self.reject(peer, 'no implicit disposer')
+
     def test_instantiated_result_types_follow_each_observation(self):
         source = """record Pair lo:word hi:u8 derive copy forget
 fn same<T>(x:T):T

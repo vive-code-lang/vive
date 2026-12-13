@@ -26,14 +26,23 @@ def snapshotInput (site : Site) (mode : CallMode) (actual : String)
   effect site op [copy, actual]
   return copy
 
+def workerFrame (site : Site) (target : String) (sig : Surface.Frame.Callable)
+    (places : List String) : Read (String × List (Source.Formal × String)) := do
+  let slots ← (sig.frame.formals.zip places).mapM fun (f,p) => do
+    return (f, ← snapshotInput site (sig.mode f) p f.type)
+  let some closure := (← read).localCalls[target]? | return (target,slots)
+  let hidden ← closure.actuals.mapM fun (p,m) => do
+    let f : Source.Formal := {
+      name := p, type := ← typeOf p, live := true
+      mode := if m == .edit then .edit else if m == .read then .read else .place}
+    return (f, ← snapshotInput site m p f.type)
+  return (closure.target,slots ++ hidden)
+
 def workerSlots (site : Site) (target : String) (sig : Surface.Frame.Callable)
     (places : List String) : Read (List String) := do
-  let fs := sig.frame.formals
-  unless fs.length == places.length do return workerCut target places
-  let slots ← (fs.zip places).mapM fun (f, p) => snapshotInput site (sig.mode f) p f.type
-  let some closure := (← read).localCalls[target]? | return workerCut target slots
-  let hidden ← closure.actuals.mapM fun (p, m) => snapshotInput site m p
-  return workerCut closure.target (slots ++ hidden)
+  unless sig.frame.formals.length == places.length do return workerCut target places
+  let (name,slots) ← workerFrame site target sig places
+  return workerCut name (slots.map Prod.snd)
 
 private def worker (site : Site) (op : Operation) : Read (List String) := do
   let target := resolveTarget (← read) op.target

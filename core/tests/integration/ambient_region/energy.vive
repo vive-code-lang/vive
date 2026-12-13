@@ -1,23 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-places: word
-arithmetic wrapping
-private ambient accumulate f64.region_expr x0 + x1*x1
-private ambient ordered_square f64.region_expr ordered x0 + x1*x1
-extern c observe_sum value = region_observe_sum
-private ambient accumulate32 f32.region_expr x0 + x1*x1
+ambient fn accumulate = f64.region_expr x0 + x1*x1
+ambient fn ordered_square = f64.region_expr ordered x0 + x1*x1
+extern c fn observe_sum(value:word) = region_observe_sum
+ambient fn accumulate32 = f32.region_expr x0 + x1*x1
 
-private fn add_energy samples:bytes count, seed:f32 -> total:f32
+fn add_energy(samples:bytes, count:word, seed:f32) -> total:f32
   let sum x next:f32
   sum = seed
   for i in 0..count
-    raw = samples.u32le[i * 4]?
+    raw := samples.u32le[@i *% 4]?
     fp.from_bits x raw ?
     invoke accumulate32 sum x next ?
     sum = next
     drop x, next
   total = sum
 
-fn seeded_energy samples:bytes count seed_bits -> result
+pub fn seeded_energy(samples:bytes, count seed_bits:word) -> result:word
   let seed sum:f32
   fp.from_bits seed seed_bits ?
   invoke add_energy samples count seed sum ?
@@ -32,26 +30,26 @@ static for (name, layout, step, combine, watch) in [
   (watched_energy, u64le, accumulate, false, true),
   (network_watched_energy, u64be, accumulate, false, true)
 ]
-  fn {name} samples:bytes edit output:mutbytes rows width -> written
+  pub fn {name}(samples:bytes, edit output:mutbytes, rows width:word) -> written:word
     let sum sample next:f64
     for row in 0..rows
       fp.from_bits sum 0
       for col in 0..width
-        raw = samples.layout[(row * width + col) * 8]?
+        raw := samples.layout[@(row *% width +% col) *% 8]?
         fp.from_bits sample raw
         invoke step sum sample next ?
         sum = next
         static if watch
-          current = sum.bits
+          current := sum.bits
           invoke observe_sum current ?
         drop sample, next
-      output.layout[row * 8] = sum.bits
+      output.layout[@row *% 8] = sum.bits
       drop(sum)
     static if combine
       # The final fold carries its accumulator in the first output cell.
       for i in 1..rows
-        head = output.layout[0]?
-        term = output.layout[i * 8]?
+        head := output.layout[0]?
+        term := output.layout[@i *% 8]?
         fp.from_bits sum head
         fp.from_bits sample term
         invoke step sum sample next ?

@@ -1017,6 +1017,8 @@ A variant can share a type within a case. The
 Field groups, `places:`, static field spreads and integer defaults
 work separately in each case. With `variant Delay = Short ticks:u16=5 | Long ticks:u16=9`,
 `Delay.Long()` supplies 9. Use `Delay.Long(..0)` for zero ticks.
+Add `derive zero(ticks: 1)` to the variant and `d:Delay := ..0` gives
+`Short(1)`, the first case with the specified override.
 
 A variant gives each case a zero-based ordinal. In the
 [queue example](../core/tests/integration/packages/queue/jobs.vive),
@@ -1233,6 +1235,7 @@ To visit a collection, choose what the loop body needs.
 | `for i, value in data[start,size].u24be` | The index and word within the selected byte range |
 | `for i, job in &jobs[first,count]` | The index within the selected window and a reference to the job |
 | `for i, value in table.rows[key]` | The index within this immutable row and that word |
+| `for a b in table.rows[key] xs over first..limit` | Elements at the same index within this row and `xs` |
 | `for i, job in &jobs over first..limit` | The original index and a shared reference |
 | `for value in data.u24be over ..count` | The first `count` packed words |
 
@@ -1676,6 +1679,12 @@ or `row.update()?`. These selections leave ordinary calls such as
 declarations have the same name. Importing another implementation
 cannot displace either selection. An interface-typed closure or open
 host table already designates its interface.
+
+Inside an exported fragment, a literal `row.size()?` uses the defining
+file's selections. It can also call that file's private inherent method
+on its own type. For a caller-selected operation, declare `syntax op`
+and write `row.op()?`. The [packed client](../core/tests/integration/packages/import_methods.py)
+exercises both forms in one nested fragment.
 
 To use the same arithmetic on several integer types, [bind a typed
 method in a declaration loop](design/private-domain-generics.md#share-integer-arithmetic-in-logical-functions).
@@ -2253,7 +2262,7 @@ The loop supplies its own amounts and skips the zero row.
 
 ```vive
 family Step(name, amount=1)
-  fn step_{name}(n:word) -> result:word = n + amount
+  fn step_{name}(n:word) -> result:word => n + amount
 
 instantiate Step(one)
 static for name amount in [small 1, same 0, large 2]
@@ -2268,7 +2277,10 @@ Each use of `Fresh` in the generated code evaluates that expression.
 
 Statement fragments also accept trailing defaults. A default can
 use earlier parameters. For a value input such as `n`,
-it uses the value saved when the fragment started.
+it uses the value saved when the fragment started. In both templates,
+`..` supplies required names and keeps optional defaults. In the loop
+above, `instantiate Step(..)` would use 1 on every selected row.
+Pass `instantiate Step(.., amount)` to use the row’s amount.
 
 Import [`std/catalog_rows.vive`](../core/std/catalog_rows.vive) to use
 `Cases` inside a procedure. With one column, give its name and the
@@ -2942,7 +2954,9 @@ pub fn invert(x:Octet):Octet => ~x
 If `units.vive` exports `pub domain Volume = 0..=1000`, write
 `import units as u` and convert with `v := u.Volume(raw)?`.
 To use `Volume(raw)?` without a qualifier, select `import units (Volume)`.
-Both calls refuse when `raw` exceeds 1000.
+Both calls refuse when `raw` exceeds 1000. Assigning a `word` such as
+`raw` directly to a `u.Volume` slot gives `S_TYPE`. The suggested
+conversion uses a name in the importing file's scope.
 
 Use an interval to give each value a checked range. `domain Count = 0..20`
 ends at 19. `domain Count = 0..=20` ends at 20. The bounds may select

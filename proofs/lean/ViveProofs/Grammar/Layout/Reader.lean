@@ -50,15 +50,15 @@ private def rows {p : List Token → Prop} (prev : Token) (levels : List Nat) (m
   | t :: rest =>
     let ok ← plain t
     if same : prev.line = t.line then
-      rows t levels (within levels mode t) rest (t :: rev) (fun _ h => finish _ (.same ok.down same h))
+      rows t levels (within mode t) rest (t :: rev) (fun _ h => finish _ (.same ok.down same h))
     else if later : prev.line < t.line then
-      if outside : mode = .row 0 then
+      if outside : mode.complete then
         let s ← shift t levels
         rows t s.val.2 (enter s.val.2 t rest) rest (t :: s.val.1.reverseAux (newline prev :: rev)) (fun ys h => by
           rw [List.reverseAux,prepend]
           exact finish _ (.next ok.down later outside s.property h))
       else
-        rows t levels (within levels mode t) rest (t :: (gap mode prev t).reverseAux rev) (fun _ h => by
+        rows t levels (within mode t) rest (t :: (gap mode prev t).reverseAux rev) (fun _ h => by
           rw [List.reverseAux,prepend]
           exact finish _ (.continued ok.down later outside h))
     else throw s!"out-of-order token at line {t.line}"

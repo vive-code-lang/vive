@@ -109,9 +109,9 @@ def main(work):
     for entry, fields in [("raw", "repr C id:word derive copy forget"), ("owned", "id:word")]:
         record.write_text(f"""record Cargo {fields}
 interface Sink
-  fn send(self:ref<Self>, take cargo:Cargo)
+  fn send(self:&Self, take cargo:Cargo)
 dynamic Port = Sink
-pub fn run(port:ref<Port>, data:bytes) -> sent:bytes@data
+pub fn run(port:&Port, data:bytes) -> sent:bytes@data
   port.send(Cargo(data.len))?
   return data[..]
 """)
@@ -122,11 +122,11 @@ pub fn run(port:ref<Port>, data:bytes) -> sent:bytes@data
     bad = work / "bad.vive"
     src = VIEW.read_text().split("pub fn measure")[0]
     for text, reason in [
-        ("dynamic Port\n  fn ready(num:word)\n", "bad.vive:2:3: S_SYNTAX: the first method input must be Self or ref<Self>"),
-        (src.replace("self:&Self", "edit self:Self"), "shared ref<Self>"),
+        ("dynamic Port\n  fn ready(num:word)\n", "bad.vive:2:3: S_SYNTAX: the first method input must be Self or &Self"),
+        (src.replace("self:&Self", "edit self:Self"), "shared &Self"),
         (src.replace("n:word", "edit n:word"), "'Decoder.active' (word): open edits require"),
         (src.replace("n:word) -> ready:bool", "take data:buffer<Value>) ! data"), "both exits"),
-        (src.replace("input:bytes) -> weight:Value", "input:ref<Value>) -> weight:ref<Value>@input"), "borrow the receiver"),
+        (src.replace("input:bytes) -> weight:Value", "input:&Value) -> weight:&Value@input"), "borrow the receiver"),
         (src + "pub fn fake(d:Decoder)\n  return\n", "borrowed interface receiver"),
         ("record Decoder vtable weight\n"
          "record Pair count:word decoder:Decoder\n"

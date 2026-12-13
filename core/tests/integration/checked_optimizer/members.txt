@@ -2,4 +2,4 @@ Group.rows rows
 Row.label name
 Row.detail values
 Detail.amount amount
-Detail.ready phase is u16 super::Phase::Ready
+member_fields.Payload.ready phase is u16 super::Phase::Ready

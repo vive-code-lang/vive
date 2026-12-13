@@ -1,6 +1,6 @@
-import ../../../std/owned_deque.vive
+import std.owned_deque (Deque, DequeIter, deque_get, deque_init, deque_iter_next, deque_iter_next_back, deque_len_ref, deque_push_back, deque_push_front, deque_range)
 
-private proc layout in n:word mode:word front?:word ok = front err =
+proc layout in n:word mode:word front?:word ok = front err =
   locals wrapped:word
   and wrapped mode 1
   shr front n 2
@@ -8,7 +8,7 @@ private proc layout in n:word mode:word front?:word ok = front err =
   return ok
 end
 
-private proc rank in i:word front:word id?:word ok = id err =
+proc rank in i:word front:word id?:word ok = id err =
   set id i
   lt i front -> reverse stamp
 reverse:
@@ -20,7 +20,7 @@ stamp:
   return ok
 end
 
-private proc place<T> in q:Deque<T> item:T i:word front:word ok q i front err =
+proc place<T> in q:Deque<T> item:T i:word front:word ok q i front err =
   lt i front -> first last
 first:
   call deque_push_front<T> q item -> done retained
@@ -32,7 +32,7 @@ retained:
   return err
 end
 
-private proc bounds in n:word op:word start?:word stop?:word ok = start stop err =
+proc bounds in n:word op:word start?:word stop?:word ok = start stop err =
   shr start n 2
   eq op 1 -> empty singleton
 empty:
@@ -63,7 +63,7 @@ interior:
   return ok
 end
 
-private proc walk<T:ord> in root:ref<Deque<T>> it:DequeIter<T>@root pivot:ref<T> op:word h:word ok = err =
+proc walk<T:ord> in root:ref<Deque<T>> it:DequeIter<T>@root pivot:ref<T> op:word h:word ok = err =
   locals item:ref<T> code:word back:word mixed:word
   select.eq back op 5 1 0
   select.eq mixed op 6 1 0
@@ -84,7 +84,7 @@ done:
   return ok
 end
 
-private proc traverse<T:ord> in root:ref<Deque<T>> mode:word h?:word ok = h err =
+proc traverse<T:ord> in root:ref<Deque<T>> mode:word h?:word ok = h err =
   locals pivot:ref<T> item:ref<T> it:DequeIter<T>@root n:word q:word mid:word op:word start:word stop:word code:word
   set h 7
   call deque_len_ref<T> root n else refused
@@ -120,12 +120,12 @@ refused:
   return err
 end
 
-private proc release<T> in q:Deque<T> ok - err -
+proc release<T> in q:Deque<T> ok - err -
   drop q
   return ok
 end
 
-private proc make_word in q?:Deque<word> n:word mode:word ok q n mode err n mode
+proc make_word in q?:Deque<word> n:word mode:word ok q n mode err n mode
   locals i:word front:word id:word cell:word
   call deque_init<word> q n else refused
   call layout n mode front else discard
@@ -148,7 +148,7 @@ refused:
   return err
 end
 
-proc range_word in n:word mode:word h?:word ok = h err =
+pub proc range_word in n:word mode:word h?:word ok = h err =
   locals q:Deque<word> root:ref<Deque<word>>
   call make_word q n mode else refused
   ref.local root q
@@ -166,7 +166,7 @@ refused:
   return err
 end
 
-private proc make_owner in q?:Deque<owner> n:word mode:word ok q n mode err n mode
+proc make_owner in q?:Deque<owner> n:word mode:word ok q n mode err n mode
   locals i:word front:word id:word cell:owner tail:word
   call deque_init<owner> q n else refused
   call layout n mode front else discard
@@ -190,7 +190,7 @@ refused:
   return err
 end
 
-proc range_owner in n:word mode:word h?:word ok = h err =
+pub proc range_owner in n:word mode:word h?:word ok = h err =
   locals q:Deque<owner> root:ref<Deque<owner>>
   call make_owner q n mode else refused
   ref.local root q

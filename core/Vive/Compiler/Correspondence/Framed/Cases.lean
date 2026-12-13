@@ -236,7 +236,7 @@ private def exitCases (site : Site) (subject : Phrase) (arms : List Arm) (parall
       | throw "missing exit arm"
     pure target
   let selector ← liftM (subject.read ctx Surface.Frame.valueExpression)
-  let (frames,unstarted) ← if parallel then do
+  let (frames,captures) ← if parallel then do
       let .binary op lhs rhs := selector | throw "expected two workers"
       unless op.text == "|" do throw "expected worker separator"
       let (a,first,l) ← matchFrame lhs
@@ -246,15 +246,15 @@ private def exitCases (site : Site) (subject : Phrase) (arms : List Arm) (parall
       effect site "parallel" (left ++ ["|"] ++ right ++ ["->"] ++ targets)
       pure ([l,r],second.untilEntry ++ first.untilEntry)
     else do
-      let (_,_,frame) ← matchFrame selector (some (.branch targets[0]! targets[1]!))
-      pure ([frame],[])
+      let (_,inputs,frame) ← matchFrame selector (some (.branch targets[0]! targets[1]!))
+      pure ([frame],inputs.untilEntry)
   let done_ ← label
   for (arm,(tags,target)) in arms.zip bindings do
     mark site target
     nested do
-      if tags == [("unstarted",[])] then
-        for step in unstarted do effect step.site step.words.head! step.words.tail
-      else
+      let unstarted := tags == [("unstarted",[])]
+      releaseInputs captures unstarted
+      unless unstarted do
         for (frame,(tag,names)) in frames.zip tags do bindExit site frame tag names
       scopedBody arm.body
       if ← fallsThrough then goto site done_

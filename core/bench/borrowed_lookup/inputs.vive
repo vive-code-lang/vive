@@ -1,6 +1,6 @@
-import ../ordered/order.vive
+import "../ordered/order.vive" (ordered_index)
 
-proc borrow_pair in rank:word data?:owner ok rank data err rank
+pub proc borrow_pair in rank:word data?:owner ok rank data err rank
   locals other:word
   xor other rank 90
   owner.from data rank other else refused
@@ -9,7 +9,7 @@ refused:
   return err
 end
 
-proc borrow_fold in data:ref<owner> h:word ok = err =
+pub proc borrow_fold in data:ref<owner> h:word ok = err =
   locals a:word b:word
   ref.load a data 0 else broken
   ref.load b data 1 else broken
@@ -22,7 +22,7 @@ broken:
   fault
 end
 
-proc borrow_rank in n:word mode:word i:word query:word rank:word ok = err =
+pub proc borrow_rank in n:word mode:word i:word query:word rank:word ok = err =
   locals mixed:word hits:word lane:word
   and mixed mode 1
   call ordered_index n mixed i rank else bad
