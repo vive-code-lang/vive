@@ -1,5 +1,5 @@
 """Preserve draft template visibility, operand evaluation and fragment selection."""
-from itertools import groupby, pairwise
+from itertools import chain, groupby, pairwise
 import re
 
 from .products import indent_rows
@@ -43,10 +43,11 @@ def rewrite(src):
 def _actuals(caller, row, qualified):
     tokens = {t.column: t for t in row}
     supplied, defaults = {}, {}
-    for key, (col, value) in dict(caller.trace("template_actuals"))[row[0].line]:
+    instances = (args for line, args in caller.trace("template_actuals") if line == row[0].line)
+    for key, (col, value) in chain.from_iterable(instances):
         if col is None:
-            defaults[key] = qualified.get((key, value), value)
-        else:
+            defaults.setdefault(key, set()).add(qualified.get((key, value), value))
+        elif key not in supplied:
             # Every forwarded operand shares the draft's one marker.
             operand = tokens.pop(col, key)
             if not isinstance(operand, str) and operand.text == "..":
@@ -56,13 +57,21 @@ def _actuals(caller, row, qualified):
 
 
 def _arguments(order, added, inherited, supplied, defaults):
+    inherited = inherited - supplied.keys()
     later = added - inherited
     given, hidden = supplied.keys() | later, set(inherited)
+    values = {k: k for k in added}
     for key in order:
         later.discard(key)
         if key not in defaults:
             continue
-        value = defaults[key]
+        choices = defaults[key]
+        if len(choices) == 1:
+            values[key] = next(iter(choices))
+        else:
+            # Keep a varying default implicit across all static iterations.
+            hidden.add(key)
+        value = " ".join(choices)
         refers = set(re.findall(r"\w+", value))
         # Only the provider can name a private declaration or a saved
         # argument. A caller override binds subsequent defaults.
@@ -75,7 +84,7 @@ def _arguments(order, added, inherited, supplied, defaults):
               key=lambda s: (len(s), s[-1] == order[-1]), default=[])
     if hidden and not gap:
         return None
-    values = {k: k for k in added} | defaults | supplied
+    values.update(supplied)
     if gap:
         start = order.index(gap[0])
         tail = order[start + len(gap):]
@@ -89,8 +98,8 @@ def _orders(row, first, header, mixed, actuals):
     # it and make the earlier defaults explicit at the affected calls.
     dependencies = {}
     for _, defaults in actuals.values():
-        for key, value in defaults.items():
-            dependencies.setdefault(key, set()).update(re.findall(r"\w+", value))
+        for key, choices in defaults.items():
+            dependencies.setdefault(key, set()).update(re.findall(r"\w+", " ".join(choices)))
     order = []
     for key in header:
         needed = mixed.intersection(dependencies.get(key, ()))
@@ -141,7 +150,7 @@ def lexical_defaults(src, row, first, inputs, rows, private, mixed):
     required = [k for k in inputs if k not in mixed]
     qualified = src.qualified_defaults.get(row[0].line, {})
     actuals = {s: _actuals(*rows[s], qualified) for s in private}
-    for order, move in _orders(row, first, header, mixed, actuals):
+    for order, move in _orders(row, first, header, mixed - header.keys(), actuals):
         plans = {s: _arguments(order, mixed, private[s] & mixed, *a) for s, a in actuals.items()}
         if any(a is None for a in plans.values()):
             continue
@@ -154,6 +163,11 @@ def lexical_defaults(src, row, first, inputs, rows, private, mixed):
             caller, actual = rows[site]
             yield caller, actual, argument_start(actual), required + fields
         return
+    for site, (_, defaults) in actuals.items():
+        if varying := next((k for k, values in defaults.items() if len(values) > 1), None):
+            caller, actual = rows[site]
+            caller.review(actual[0].start, f"Pass '{varying}' explicitly for each static row")
+            return
     src.review(row[0].start, "Give these callers separate templates to retain their private defaults.")
 
 

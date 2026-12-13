@@ -24,9 +24,10 @@ def receiver_call(ts, i, method):
         member = i
         while member + 2 < len(ts) and ts[member + 1].text == ".":
             member += 2
-    if i < 0 or i == member or ts[member].text != method:
+    key = member + 1 if ts[member].text == "{" else member
+    if i < 0 or i == member or ts[key].text != method:
         return None
-    return i, member, after_type_args(ts, member + 1)
+    return i, member, after_type_args(ts, key + (2 if key != member else 1))
 
 
 def _direct(src, i, method, target, mode, physical):
@@ -47,8 +48,9 @@ def _direct(src, i, method, target, mode, physical):
 
     def call(render):
         place = render(begin, ts[member - 1].start)
-        applied = render(ts[member].end, end)
-        return f"{prefix}{target}{applied}{marker}{place}{comma}"
+        last = member + 2 if ts[member].text == "{" else member
+        callee = render(ts[member].start, ts[last].end) if method == target else target
+        return f"{prefix}{callee}{render(ts[last].end, end)}{marker}{place}{comma}"
 
     src.replace(begin, end, call)
 
@@ -76,6 +78,11 @@ def rewrite(src):
     for offset, (method, target, origin, mode, receiver, protocol) in src.trace("methods"):
         automatic = (offset, target) in bound
         method, target, receiver = (s.partition("<")[0] for s in (method, target, receiver))
+        if name := src.worker_inputs.get(offset):
+            if method != target or protocol:
+                src.review(offset, "Pass the selected method as a family input and call it directly")
+            direct[offset].add((name, name, mode))
+            continue
         if protocol:
             owner = target.removesuffix("_" + method)
             target = f"{owner}.{method}"

@@ -4,6 +4,12 @@ codes Order = A B C
 codes: Order::*
 instantiate Build(read)
 instantiate Score(client_score)
+fn sample(n:word):word => n + 1
+fn two(n:word):word => n + 2
+instantiate Collect(default_sample)
+static for output worker in [one_sample sample, other_sample two]
+  instantiate Collect(output, [worker])
+instantiate Single(client_single)
 fn next(edit counter:word):word
   counter += 1
   return counter
@@ -11,6 +17,8 @@ fn main():word
   dst := 0
   Compute dst
   guard read_C()? == 5
+  guard default_sample()? == 1 && one_sample()? == 1 && other_sample()? == 2
+  guard client_single()? == 1 && local_pair()? == 88
   guard client_score()? == 1 && provider_score()? == 12
   subtotal := 0
   Append subtotal 2

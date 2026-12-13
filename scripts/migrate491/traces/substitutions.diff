@@ -40,6 +40,13 @@ diff --git a/core/Vive/Surface/Frame/Family/Instances.lean b/core/Vive/Surface/F
 +    (CodeProjection.action w.codes w.path body.rows row env previous body.first).mapError
        (LocatedMessage.locate origin (some w.path))
    else .ok none
+@@ -109,5 +109,5 @@ def namedSelection
+     put := fun _ body env i s => do
+       let row ← body.expandRow f.file i env
+-      return s.add {row with origin := {row.origin with file := some f.file}}}
++      return s.add {row with origin := {row.origin with file := some f.file, invocations := u.invocations}}}
+   let result ← selectionRows writer body (relativeRows body) u.bindings 0 (out.selectMode line u.initialMode) none
+   return result.selectMode line (u.after?.getD out.arithmetic)
 diff --git a/core/Vive/Surface/Frame/Family/Projection.lean b/core/Vive/Surface/Frame/Family/Projection.lean
 --- a/core/Vive/Surface/Frame/Family/Projection.lean
 +++ b/core/Vive/Surface/Frame/Family/Projection.lean

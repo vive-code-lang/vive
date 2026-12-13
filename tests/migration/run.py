@@ -650,18 +650,32 @@ def imported_worker(work, draft, vive):
     lib, app = work / "bits.vive", work / "client.vive"
     lib.write_text("places: word\ntype Byte = u8\nprivate type Limit = Byte\nprivate type Step = Byte\n"
                    "fragment Count dst\n  dst = clz(1)\n"
+                   "family CountWorker(name, {clz})\n  static for worker in [clz]\n"
+                   "    fn name():word => worker(1)? + {clz}\n"
                    "fragment Endpoint dst\n  next := Step(255) +% 1\n  dst = Limit.max + word(next)\n"
                    "fragment Last dst\n  expand Endpoint dst\n")
     app.write_text('places: word\nimport "bits.vive"\ntype Limit = u16\ntype Step = u16\n'
                    "fn clz(n:word):word => n + 99\n"
+                   "instantiate CountWorker(recorded, 2)\n"
                    "fn main():word\n  let score:word\n  expand Count score\n  return score\n"
                    "fn high():word\n  let limit:word\n  expand Last limit\n  return limit\n")
-    outcomes = {"main": 100, "high": 65535 + 256}
+    outcomes = {"main": 100, "recorded": 102, "high": 65535 + 256}
     for entry, value in outcomes.items():
         assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", app, "--entry", entry)["value"] == value
     assert main(["--write", str(app)], draft=draft, vive=vive) == 0
     for entry, value in outcomes.items():
         assert run(vive, "run", app, "--entry", entry)["result"] == value
+
+    # Both calls have the same draft target and line. Forwarding only the
+    # literal name would leave the pasted call using the private worker.
+    functions = ("private fn sample():word => 8\nfamily Pair(name, tail=ple)\n"
+                 "  fn name():word => sample()? + sam{tail}()?\n")
+    client = 'import "bits.vive"\nfn sample():word => 1\ninstantiate Pair(main)\n'
+    lib.write_text(functions)
+    app.write_text(client)
+    assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", app, "--entry", "main")["value"] == 2
+    assert main(["--write", str(app)], draft=draft, vive=vive) == 1
+    assert (app.read_text(), lib.read_text()) == (client, functions)
 
 
 def word_constructor(path, draft, vive):

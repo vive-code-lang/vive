@@ -87,10 +87,10 @@ private def columnInputs (files : Source.Files) (path : String) (tokens : Array 
       {selector := c.pos, fields := b.fields,first,stop}
     let width := b.fields.size
     if tokens[c.pos]!.text != "[" then
-      let .ok rows := scope.rows tokens[c.pos]!.text (b.tuple || width > 1) width | continue
+      let rows := (scope.rows tokens[c.pos]!.text (b.tuple || width > 1) width).toOption.getD #[]
       let contextual := (scope.codes.namedRows? tokens[c.pos]!.text).isSome
-      if contextual || rows.any (·.any (·.contains '_')) then
-        columns := columns.push {inputs (c.pos+1) with rows,contextual}
+      let rows := if contextual || rows.any (·.any (·.contains '_')) then rows else #[]
+      columns := columns.push {inputs (c.pos+1) with rows,contextual}
       continue
     let .ok (cells,last) := Pass.finish (Family.literalWith width cell) c | continue
     columns := columns.push {inputs last.pos with cells}

@@ -54,7 +54,8 @@ class Draft(Source):
         self.column_scopes = report["columns"], self.bindings["columns"]
         self.catalogs = dict(report["catalogs"])
         self.code_blocks = {i: layout for i, layout in self.catalogs.items() if layout is not None}
-        self.column_inputs = report["columnInputs"]
+        self.selectors = report["columnInputs"]
+        self.column_inputs = [s for s in self.selectors if s["rows"] or s["cells"]]
         self.column_types = {}
         self.input_patterns = set()
         self.static_lists = {}
@@ -64,6 +65,7 @@ class Draft(Source):
         self.shared_templates = {}
         self.shared_markers = set()
         self.instance_inputs = {}
+        self.worker_inputs = {}
         self.invocations = {tuple(site): calls for site, calls in report["invocations"]}
         self.origins = report["origins"]
         self.indents = {}
