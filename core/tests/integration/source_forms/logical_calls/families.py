@@ -264,9 +264,9 @@ fn caller(index) -> first second used
         assert observe(fn, 0, largest, 1) == (7, 1, largest)
         assert observe(fn, 4, largest, 5) == (99, 5, largest)
         invalid = self.work / "bad.vive"
-        invalid.write_text("fn bad(x:word, y:word) -> :word\n  all [x y] == x + 1\n")
+        invalid.write_text("fn bad(x:word, y:word):bool\n  return all [x y] == x + 1\n")
         self.assert_rejected([VIVE, "check", invalid],
-                             ":2:18: S_SYNTAX: parenthesize a complete predicate list")
+                             ":2:25: S_SYNTAX: parenthesize a complete predicate list")
 
     def test_fragment_locals(self):
         fn = self.export("""places: word

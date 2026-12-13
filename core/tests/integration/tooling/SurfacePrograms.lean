@@ -329,10 +329,10 @@ private def framedSyntax : IO Unit := do
   framedEdits (fileCatalog file p) p [("choose","x","y"),("choose","22","23"),("choose","11","10")]
   let suffix ← IO.FS.readFile "tests/integration/source_forms/declared_results.vive"
   let typed := "kind:word width flags:word=0"
-  for fields in [typed, "kind:word, width flags:word=0"] do
+  for fields in [typed, "kind:word, width flags:word=0", "kind:word, width:word=0, flags:word=1"] do
     let (file,p) ← unit (suffix.replace typed fields)
     framedEdits (fileCatalog file p) p [("decode","5","8"),("decode","6","9"),("pair","4","5"),("small","4","5")]
-  for fields in ["kind width flags:word=0", "kind:word, width:word=0, flags:word=1"] do
+  for fields in ["kind width flags:word=0", "kind:word, width:word=0, flags:word"] do
     if (Source.parse (suffix.replace typed fields)).isOk then throw (IO.userError s!"accepted ambiguous result defaults '{fields}'")
   let (file,program) ← unit "module scale
 pub fn once() -> value:f32 => static((16777216.0 + 1e0) - 16777216.0)"

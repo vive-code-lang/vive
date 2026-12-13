@@ -1,21 +1,24 @@
 methods present, step
 places: word
-struct Bound threshold
-private step(edit value) -> prior
-  old = value
+record Bound threshold derive copy forget
+
+fn step(edit value) -> prior
+  old := value
   value += 1
-  if !old return value
+  if old == 0 return value
   return old
-private present n => n != 0
-private keep flag other =>
-  return any [flag other].present()
-private probe(edit left right, bound:Bound) =>
-  hit = keep(any [left right].step()? == left, 0)?
+
+fn present(n):bool => n != 0
+fn keep(flag other):bool => any [flag other].present()
+
+fn probe(edit left right, bound:Bound):word
+  hit := keep(any [left right].step()? == left, 0)?
   if all [left right] >= bound.threshold && hit return 7
   if any [left right] == bound.threshold return 2
-  return hit
-fn caller(x y n) -> selected first second
-  a b = x y
+  return word(hit)
+
+pub fn caller(x y n) -> selected first second
+  a b := x, y
   bound := Bound(n)
-  if try probe(edit a b, bound, choice) return choice, a, b
+  if try invoke probe(edit a, edit b, bound, choice) return choice, a, b
   return 99, a, b

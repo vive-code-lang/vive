@@ -1,17 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 places: word
-codes Mode
+pub codes Mode
   Ready=9
 end
-struct Cell kind:word
-private fn choose(any:word[], index:word, first_value:word, b:word, all:word) =>
+pub record Cell repr C kind:word derive copy forget
+fn choose(any:word[], index:word, first_value:word, b:word, all:word):word
   place late = any[index]
   static for x in [first_value]
-    if all return all [x b late] == Mode::Ready
+    if all != 0 return all [x b late] == Mode::Ready
   return any [first_value b late] == Mode::Ready
-private fn empty(a:Cell, b:Cell) =>
-  return !any [a b].kind
-fn caller(data:word[], index:word, x:word, y:word, both:word) -> flag:word status:word cold:word
+fn empty(a:Cell, b:Cell):word
+  return !any [a b].kind != 0
+pub fn caller(data:word[], index:word, x:word, y:word, both:word) -> flag:word status:word cold:word
   cold = empty(Cell(x), Cell(y))?
-  if try choose(data, index, x, y, both, value) return value, 1, cold
+  if try invoke choose(data, index, x, y, both, value) return value, 1, cold
   return 0, 0, cold
