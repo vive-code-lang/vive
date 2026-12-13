@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Reachable.Fold
 import Vive.Core.IR.ExitMasks
 import Vive.Core.CLayout.Types
 import Vive.Core.CallEffects.Sources
@@ -26,21 +27,24 @@ private structure Owners where
   byName : Std.HashMap String Owner := {}
   byType : Std.HashMap Ty Owner := {}
 
-private partial def movable (p : Checked) (ty : Ty) (active : List Ty := []) : Result Unit :=
-  match ty with
-  | .word | .owner => pure ()
-  | .cell t | .buf t | .slots t => movable p t active
-  | t@(.named ..) => do
-    if active.contains t then return ()
-    if (t.scopedRoots? p.records).isSome then
-      throw s!"{t.spelling}: scoped owner requires a live shared view and cannot be exported"
-    if (t.hostOwnedBinding p.records).isSome then return ()
-    let some params := t.dropParams p.records
-      | throw s!"{t.spelling}: no implicit disposer; first owning profile requires closed structural disposal"
-    unless params.isEmpty do
-      throw s!"{t.spelling}: first profile requires a closed structural disposer"
-    for f in ← concreteFields p t do movable p f.ty (t :: active)
-  | t => throw s!"{t.spelling}: first profile rejects borrowed, address-dependent, cursor and unresolved storage"
+/-- A store can hold another owner of the same type. Check each reachable
+    type once, even across siblings or a cycle of store descriptors. -/
+private def movable (p : Checked) (ty : Ty) : Result Unit := do
+  discard <| Analysis.Reachable.extendFromRoots [ty] children {}
+where
+  children : Ty → Result (List Ty)
+    | .word | .owner => return []
+    | .cell t | .buf t | .slots t => return [t]
+    | t@(.named ..) => do
+      if (t.scopedRoots? p.records).isSome then
+        throw s!"{t.spelling}: scoped owner requires a live shared view and cannot be exported"
+      if (t.hostOwnedBinding p.records).isSome then return []
+      let some params := t.dropParams p.records
+        | throw s!"{t.spelling}: no implicit disposer; first owning profile requires closed structural disposal"
+      unless params.isEmpty do
+        throw s!"{t.spelling}: first profile requires a closed structural disposer"
+      return (← concreteFields p t).map (·.ty)
+    | t => throw s!"{t.spelling}: first profile rejects borrowed, address-dependent, cursor and unresolved storage"
 
 private def ownerFor (p : Checked) (owners : Owners) (ty : Ty) : Result Owner := do
   let target := match ty with | .ref t => t | _ => ty
