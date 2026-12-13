@@ -16,7 +16,7 @@ open Result (bind_ok)
     extent must still be resolved before admission. -/
 theorem linked_local (marked : token.contains '=') (read : localSlot resolve ps loc token = .ok s) :
     ∃ symbol, token = s.name ++ ":bytes=" ++ symbol ∧
-      Grammar.Lexical.Name s.name ∧ Grammar.Lexical.Name symbol ∧
+      Grammar.Lexical.Name s.name true ∧ Grammar.Lexical.Name symbol ∧
       s.ty = .bytes ∧ s.live ∧ s.byteLiteral = some {data := #[], linked := some (symbol,0)} := by
   simp only [localSlot,marked,↓reduceIte] at read
   split at read <;> try contradiction
@@ -25,7 +25,7 @@ theorem linked_local (marked : token.contains '=') (read : localSlot resolve ps 
   rename_i valid
   obtain ⟨nm,sym⟩ := Bool.and_eq_true_iff.mp valid
   cases read
-  refine ⟨symbol,?_,(Grammar.Lexical.name_iff ..).mp nm,(Grammar.Lexical.name_iff ..).mp sym,rfl,rfl,rfl⟩
+  refine ⟨symbol,?_,(Grammar.Lexical.name_iff _ true).mp nm,(Grammar.Lexical.name_iff ..).mp sym,rfl,rfl,rfl⟩
   rw [←Text.Pattern.joined token ":bytes=",fields]
   rfl
 
@@ -35,7 +35,7 @@ private theorem slots (scope : TypeScope)
   obtain ⟨word,_,ok⟩ := ((Linked.mapped _ _ h).2 _).mp m
   by_cases marked : word.contains '='
   · obtain ⟨_,_,name,_⟩ := linked_local marked ok
-    exact .inl (Grammar.Lexer.name_hyphen name)
+    exact .inl name
   simp only [localSlot,marked,if_false,pure_bind] at ok
   obtain ⟨_,slot,result⟩ := bind_ok ok
   cases result

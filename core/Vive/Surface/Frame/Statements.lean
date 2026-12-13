@@ -80,8 +80,7 @@ private def bindStaticBytes (t : Token) : Compile Unit := do
   discard take; discard take
   let symbol ← name
   let binding ← if ← accept "as" then name else pure symbol
-  unless Identifier.valid symbol.text && placeName binding.text do
-    problem t "a static byte binding requires a local name and a data symbol"
+  unless Identifier.valid symbol.text do problem t "static bytes requires a data symbol"
   expect ";"
   discard <| declare binding "bytes" (some symbol.text)
 

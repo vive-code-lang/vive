@@ -3140,6 +3140,8 @@ inputs, before the fragment’s statements and its `..body` splice.
 
 In a logical procedure, `static bytes SYMBOL` or `static bytes SYMBOL as LOCAL`
 introduces a read-only `bytes` view in the current lexical scope.
+`LOCAL` is a place name. In `` static bytes levels as `ramp-data` ``,
+only `levels` names a [package data symbol](../../core/tests/integration/packages/data/lib.vive).
 The [package](../../core/design/packages.md#compute-a-shared-byte-array-at-build-time)
 supplies the symbol and extent. Ordinary byte access, subview and loan
 rules apply. A capture creates no new return lifetime.

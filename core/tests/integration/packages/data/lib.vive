@@ -12,8 +12,8 @@ fn sample(i) -> y
   return adjust(stride[0] * i)?
 
 pub fn lookup(i) -> y
-  static bytes levels as ramp
-  return ramp[i]
+  static bytes levels as `ramp-data`
+  return `ramp-data`[i]
 
 pub fn last() -> y
   static bytes levels

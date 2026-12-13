@@ -166,7 +166,7 @@ def start (p : Proc) : Reader :=
 def localSlot (resolve : Resolve) (params : List String) (loc token : String) : Result Slot := do
   if token.contains '=' then
     let [name,symbol] := token.splitOn ":bytes=" | throw s!"expected NAME:bytes=SYMBOL, got '{token}'"
-    unless Identifier.valid name && Identifier.valid symbol do
+    unless Identifier.valid name true && Identifier.valid symbol do
       throw "a static byte binding requires a local name and a data symbol"
     return { name, ty := .bytes, live := true, location := some loc,
              byteSource := some (.literal { data := #[], linked := some (symbol,0) }) }

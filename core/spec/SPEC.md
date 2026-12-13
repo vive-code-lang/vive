@@ -1267,7 +1267,9 @@ the callee can write to `dst`.
 
 `locals table:bytes=palette` binds a live immutable view to the
 [package data symbol](../design/packages.md#compute-a-shared-byte-array-at-build-time)
-`palette`. The package or a direct dependency must declare its positive
+`palette`. The slot takes an ordinary physical name, so
+`locals color-table:bytes=palette` refers to the same symbol.
+The package or a direct dependency must declare its positive
 byte size. Reference resolves the symbol to one interned payload.
 Native workers refer to the same constant array by name and size.
 No view of this storage may be used for a mutable access or escape
