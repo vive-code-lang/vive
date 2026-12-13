@@ -1,25 +1,29 @@
 
-private proc drain_cap in table:@TABLE@ cap?:word ok table cap err table
-  locals root:ref<@TABLE@>
-  ref.local root table
-  call @CAP@ root cap -> got missing
-got:
-  drop root
-  return ok
-missing:
-  drop root
-  return err
-end
+arithmetic wrapping
 
-private proc drain_size in cursor:@CURSOR@ n?:word ok cursor n err cursor
-  locals root:ref<@CURSOR@>
-  ref.local root cursor
-  call @DLEN@ root n -> got missing
-got:
-  drop root
-  return ok
-missing:
-  drop root
-  return err
-end
+fn drain_until(edit table:@TABLE@, count holes limit old:word) -> consumed valid digest:word
+  cursor := collection.drain(move table)?
+  consumed, valid, digest = 0, 1, 0
+  while consumed < limit
+    invoke collection.drain_next cursor @RET@ else finish
+    let tag:word
+    @TAG@
+    guard tag < count else invalid
+    if holes != 0 && (holes != 1 || (tag & 1) == 0) then valid = 0
+    @OBSERVE@
+    goto release
+    invalid:
+    valid = 0
+    release:
+    @DROP@
+    consumed++
+  finish:
+  remaining := collection.drain_len(&cursor)
+  if remaining != old - consumed then valid = 0
+  if try invoke collection.drain_finish_empty cursor table
+    if remaining != 0 then valid = 0
+  else
+    if remaining == 0 then valid = 0
+    close:
+    invoke collection.drain_close cursor table else close
 
