@@ -7,7 +7,7 @@ import Vive.Surface.Frame.Parser
     five-way continuation distinguishes all result combinations. -/
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Site)
-open Surface.Frame (CallMode)
+open Surface.Frame (CallMode workerCut)
 
 def outcomes (yes no : String) := [yes, no, no, no, no]
 
@@ -29,16 +29,16 @@ def snapshotInput (site : Site) (mode : CallMode) (actual : String)
 def workerSlots (site : Site) (target : String) (sig : Surface.Frame.Callable)
     (places : List String) : Read (List String) := do
   let fs := sig.frame.formals
-  unless fs.length == places.length do return target :: places
+  unless fs.length == places.length do return workerCut target places
   let slots ← (fs.zip places).mapM fun (f, p) => snapshotInput site (sig.mode f) p f.type
-  let some closure := (← read).localCalls[target]? | return target :: slots
+  let some closure := (← read).localCalls[target]? | return workerCut target slots
   let hidden ← closure.actuals.mapM fun (p, m) => snapshotInput site m p
-  return closure.target :: slots ++ hidden
+  return workerCut closure.target (slots ++ hidden)
 
 private def worker (site : Site) (op : Operation) : Read (List String) := do
   let target := resolveTarget (← read) op.target
   let args ← actuals site op target
-  let some sig := args.signature | return target :: args.places
+  let some sig := args.signature | return workerCut target args.places
   workerSlots site target sig args.places
 
 def joined (site : Site) (lhs rhs : Operation) (exit : JoinExit) : Read Unit := do

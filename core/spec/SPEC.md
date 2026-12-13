@@ -386,7 +386,8 @@ An ordinary call binds its operands to the callee’s named formals in declarati
 
 In a Surface procedure, `invoke f(...)` supplies the physical frame.
 `invoke f()` supplies no places. `invoke f(..)` forwards same-named places
-and storage groups in the declared order.
+and storage groups in the declared order. Each arm of `invoke parallel`
+uses the same rules.
 A logical call `f(...)` supplies live inputs. In `if try f(...)`,
 fresh results occupy temporary slots. Core checks retained inputs,
 returned owners and temporary slots on both exits. To name the slots

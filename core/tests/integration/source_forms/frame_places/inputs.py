@@ -168,6 +168,26 @@ pub fn placed(seed:word):word
         assert rejected.returncode == 1 and b"'adjust' expects 2 arguments" in rejected.stderr, rejected.stderr
 
 
+def worker_cut(work):
+    path = work / 'worker.vive'
+    source = """fn idle()
+  return
+fn check(n:word)
+  guard n > 3
+pub fn run(n:word):word !{spawn}
+  invoke parallel check(..) | idle() else refused
+  return n
+  refused:
+  return 0
+"""
+    path.write_text(source)
+    run_cases(path, run=[(6, 6), (2, 0)])
+    check_framed(path, 'run')
+    path.write_text(source.replace('check(..)', 'check()'))
+    rejected = subprocess.run([BIN / 'vive', 'check', path], capture_output=True)
+    assert rejected.returncode == 1 and b"'check' expects 1" in rejected.stderr, rejected.stderr
+
+
 def scoped_modes(work):
     source = work / 'modes.vive'
     source.write_text("""fn pair(n:word) -> first second:word => n,n
@@ -212,4 +232,4 @@ pub fn choices(`true`:word):word
 
 
 if __name__ == '__main__':
-    run(named_exits, qualified_inputs, projected_inputs, typed_inputs, shared_inputs, grouped_cut, scoped_modes, boolean_names)
+    run(named_exits, qualified_inputs, projected_inputs, typed_inputs, shared_inputs, grouped_cut, worker_cut, scoped_modes, boolean_names)

@@ -878,7 +878,7 @@ and occupancy checks happen when the place is used. Moving a new collection
 into the owner therefore makes the alias refer to the replacement at the
 captured position. [Example with both exits](../../core/tests/integration/source_forms/live_fields.vive)
 
-An explicit frame call can forward a contiguous run of same-named places. In `invoke send(header, .., written) ?`, the first and last operands are explicit. The caller supplies each intervening place under the corresponding formal name. Locals and scoped field bindings obey ordinary lexical lookup. `invoke send(..)?` forwards the entire named frame. A storage group such as `%State` occupies one position in this range. Core expands its fields in declaration order, just as for `invoke send(%State)?`. An empty argument list supplies no caller places.
+An explicit frame call can forward a contiguous run of same-named places. In `invoke send(header, .., written) ?`, the first and last operands are explicit. The caller supplies each intervening place under the corresponding formal name. Locals and scoped field bindings obey ordinary lexical lookup. `invoke send(..)?` forwards the entire named frame. A storage group such as `%State` occupies one position in this range. Core expands its fields in declaration order, just as for `invoke send(%State)?`. An empty argument list supplies no caller places, including on either arm of `invoke parallel`.
 
 In a logical call or constructor, a single `edit` or `move` marks
 consecutive places up to the next comma. For example, `pair(edit a[i].x

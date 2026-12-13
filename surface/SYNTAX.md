@@ -309,7 +309,8 @@ advance(.., clock.tick)?
 Here the declaration is `fn advance(edit clock:Clock, previous:word)`.
 The gap supplies `edit clock`. Write `invoke` when you want to pass
 physical places, including destinations. `invoke step()?` supplies no
-places. If `step` declares a storage group `%State`, pass it with
+places. The same rule applies to each arm of `invoke parallel`.
+If `step` declares a storage group `%State`, pass it with
 `invoke step(%State)?` or forward it with `invoke step(..)?`.
 [Forwarding rules](spec/SPEC.md#physical-frame-procedures)
 and [examples](../core/tests/integration/source_forms/frame_places.py)
