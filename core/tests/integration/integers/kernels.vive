@@ -153,6 +153,7 @@ pub fn wrapping(x:u16, y:u16) -> result:u16 => x *% y
 pub fn unsigned(x:u64, y:u64) -> result:u64 => x * y
 pub fn quotient(x:i64, y:i64) -> result:i64 => x / y
 pub fn remainder(x:i64, y:i64) -> result:i64 => x % y
+pub fn zero_divisor(x:i64):i64 => x / 0
 
 static for op in [signed_divmod, signed_divmod32]
   pub fn result_{op}(a b part:word) -> result:word

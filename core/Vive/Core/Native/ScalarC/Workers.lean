@@ -34,7 +34,7 @@ inductive Rule (proc : CheckedProc) (site : Nat) (w : Worker) (pcs : List Nat) :
   | ret : Rule proc site w pcs (.ret ok) (.ret ok)
   | jump (next : pc ∈ pcs) : Rule proc site w pcs (.jump pc) (jump pc)
   | integer (typed : Types w op dst x y) (c : ScalarC.Certificate (layout w) op x y dst
-      (C.label yes) (C.label no) (some fragment)) (ok : yes ∈ pcs) (err : no ∈ pcs) :
+      (C.label yes) (C.label no) (some fragment)) (ok : yes ∈ pcs ∨ fragment.next ≠ C.label yes) (err : no ∈ pcs) :
       Rule proc site w pcs (.step (.scalar dst (.integer op x y)) yes no) (.transfer fragment)
   | plainInteger (typed : PlainTypes w op dst x y) (c : Plain.Certificate (layout w) op x y dst
       (C.label yes) (some fragment)) (ok : yes ∈ pcs) :
@@ -100,7 +100,7 @@ def checkRule (frame : Frame proc w pcs) (site : Nat) (i : Instr) (b : Block) :
   | .step (.scalar dst (.integer op x y)) yes no,.transfer f => do
     if op.fn.checked then
       let c ← ScalarC.certify? vars.homes op x y dst (C.label yes) (C.label no) (some f)
-      if h : Types w op dst x y ∧ yes ∈ pcs ∧ no ∈ pcs then
+      if h : Types w op dst x y ∧ (yes ∈ pcs ∨ f.next ≠ C.label yes) ∧ no ∈ pcs then
         return ⟨Rule.integer h.1 (vars.homes_eq ▸ c) h.2.1 h.2.2⟩
       else none
     else

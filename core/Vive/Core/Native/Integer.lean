@@ -84,6 +84,9 @@ structure CheckedPlan where
   precheck : Precheck
   compute : Stage
 
+def CheckedPlan.checksDivisor (p : CheckedPlan) : Bool :=
+  p.precheck matches .divisor _
+
 /-- A conversion checks the source value unchanged against the result domain. -/
 def CheckedPlan.checksSource (p : CheckedPlan) : Bool :=
   (p.compute matches .convert) && p.src.bits <= p.dst.rep.bits

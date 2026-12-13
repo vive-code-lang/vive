@@ -19,6 +19,11 @@ open Vive.C (Statement go)
 namespace Vive.Core.Native
 open Instructions
 
+/-- A literal zero takes the failure edge without emitting an undefined division. -/
+def Emitter.checkedInteger (e : Emitter) (plan : Integer.CheckedPlan) (x y : Arg) (dst yes no : Nat) :=
+  if plan.checksDivisor ∧ y = .lit 0 then go no
+  else plan.render (e.arg x) (e.arg y) (e.place dst) (go no) ++ go yes
+
 /-- C guarantees at least 65535 for SIZE_MAX. A larger literal offset
     can exceed the target's largest array. Convert it to size_t in the
     runtime helper after the logical bounds check. -/
@@ -101,7 +106,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       return edges.branch (e.layout.viewABI.textEq (r x) (r y))
   | .scalar i instr =>
     if let .integer fn x y := instr then
-      if let some plan := Integer.checkedPlan? fn then return plan.render (a x) (a y) (r i) (go no) ++ go yes
+      if let some plan := Integer.checkedPlan? fn then return e.checkedInteger plan x y i yes no
     let expression := match instr with
       | .sqrt p src => squareRoot p (orderedValue (e.place src)) (e.domainRoots.get.contains pc)
       | _ => checkedScalar e.place e.arg instr (fun src => e.layout.tag e.slots[src]!.ty.referent) e.labels

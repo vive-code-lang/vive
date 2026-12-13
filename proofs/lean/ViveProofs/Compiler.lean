@@ -34,7 +34,7 @@ def Renders (op : IntOp) (plan : CheckedPlan) : Prop :=
       (body : Optimizer.Body) (gate : Option (GuardedAccess e.proc e.elisions.descriptors))
       (fitsBinary32 : Bool),
     Instructions.emitOp e plans pc (.scalar dst (.integer op x y)) yes no body gate fitsBinary32 =
-      .ok (plan.render (e.arg x) (e.arg y) (e.place dst) (Vive.C.go no) ++ Vive.C.go yes)
+      .ok (e.checkedInteger plan x y dst yes no)
 
 theorem renders (selected : checkedPlan? op = some plan) : Renders op plan := by
   intro e plans pc dst x y yes no body gate fitsBinary32
@@ -43,9 +43,9 @@ theorem renders (selected : checkedPlan? op = some plan) : Renders op plan := by
   rfl
 
 /-- Successful resolution of a checked instruction selects a plan. Every
-    generic scalar emission of that instruction renders this plan and its
-    two edges. The staged result has the mathematical meaning of the
-    resolved operation for every representable pair of operands. -/
+    generic scalar emission renders that plan, selecting the failure edge
+    directly for a literal zero divisor. For every representable pair of
+    operands, the plan implements the resolved operation. -/
 theorem emitted_checked
     (resolved : Check.resolveInteger scope fn dest args = .ok (.scalar dst (.integer op x y)))
     (checked : fn.checked) :

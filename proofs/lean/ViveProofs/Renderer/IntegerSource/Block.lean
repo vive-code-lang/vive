@@ -67,7 +67,7 @@ theorem Code.enclose (body : Code scope src rows) (r : IntRep) (yes : Nat) :
 theorem plan (selected : Integer.checkedPlan? op = some p)
     (args : ScalarC.Operands) (a : Simple sa args.left scope) (b : Simple sb args.right scope)
     (dst : Simple sd (.load (.outer args.dst)) scope) (uses : Targets) (yes no : Nat) :
-    Captured (plain uses (p.render sa sb sd (go no) ++ go yes)) (ScalarC.block p args (label yes) (label no)) := by
+    Captured (plain uses (p.render sa sb sd (go no) ++ go yes)) (ScalarC.staged p args (label yes) (label no)) := by
   obtain ⟨_,_,guard_,step⟩ := selected_valid selected
   have x := casted p.src a
   have y := casted p.src b
@@ -76,18 +76,38 @@ theorem plan (selected : Integer.checkedPlan? op = some p)
   by_cases convert : p.checksSource
   · have assign := Code.assign temp (x.power 1) (by decide)
     have body := ((refinements x p.sourceDomain uses no).concat assign).concat commit
-    simpa only [Integer.CheckedPlan.render,ScalarC.block,if_pos convert,Statement.append,Statement.text,
+    simpa only [Integer.CheckedPlan.render,ScalarC.staged,if_pos convert,Statement.append,Statement.text,
       Statement.text_append,Statement.append_text,good,String.append_assoc] using body.enclose p.dst.rep yes
   · have computation := guarded guard_ x y no (stage step x y uses no)
     have body := (computation.concat (refinements temp p.dst uses no)).concat commit
-    simpa only [Integer.CheckedPlan.render,ScalarC.block,if_neg convert,Statement.append,Statement.text_append,
+    simpa only [Integer.CheckedPlan.render,ScalarC.staged,if_neg convert,Statement.append,Statement.text_append,
       Statement.append_text,good,String.append_assoc] using body.enclose p.dst.rep yes
+
+private theorem divisor_zero {homes : ScalarC.Homes} (h : homes.operands x y dst = some args) :
+    args.right = .literal .u64 0 ↔ y = .lit 0 := by
+  obtain ⟨_,_,h⟩ := Option.bind_eq_some.mp h
+  obtain ⟨right,arg,h⟩ := Option.bind_eq_some.mp h
+  obtain ⟨_,_,h⟩ := Option.bind_eq_some.mp h
+  cases Option.some.inj h
+  cases y with
+  | lit n =>
+    cases Option.some.inj arg
+    simp [←UInt64.toNat_inj]
+    omega
+  | reg i =>
+    obtain ⟨_,_,arg⟩ := Option.bind_eq_some.mp arg
+    cases Option.some.inj arg
+    split <;> simp
 
 theorem rendered (selected : Integer.checkedPlan? op = some p) (e : Emitter) (x y : Arg) (dst yes no : Nat) :
     ∃ args, (ScalarC.homes e).operands x y dst = some args ∧ ∀ uses,
-      Captured (plain uses (p.render (e.arg x) (e.arg y) (e.place dst) (go no) ++ go yes))
+      Captured (plain uses (e.checkedInteger p x y dst yes no))
         (ScalarC.block p args (label yes) (label no)) := by
   obtain ⟨args,h,a,b,d⟩ := Operands.local_operands e x y dst available
-  exact ⟨args,h,fun uses => plan selected args a b d uses yes no⟩
+  refine ⟨args,h,fun uses => ?_⟩
+  simp only [Emitter.checkedInteger, ScalarC.block, divisor_zero h]
+  split
+  · simpa only [Statement.jump,String.empty_append] using Code.empty.finish no
+  · exact plan selected args a b d uses yes no
 
 end ViveProofs.Renderer.IntegerSource

@@ -27,7 +27,7 @@ theorem whole (selected : Integer.checkedPlan? op = some p) :
     ∃ text args, ScalarC.rendered e pc dst op x y yes no = .ok text ∧
       (ScalarC.homes e).operands x y dst = some args ∧ Captured text (ScalarC.block p args (label yes) (label no)) := by
   obtain ⟨args,inputs,parse⟩ := rendered selected e x y dst yes no
-  let stmt := p.render (e.arg x) (e.arg y) (e.place dst) (Vive.C.go no) ++ Vive.C.go yes
+  let stmt := e.checkedInteger p x y dst yes no
   refine ⟨renderLines [stmt],args,?_,inputs,parse (targets [stmt])⟩
   rw [ScalarC.rendered,Compiler.renders selected]
   rfl

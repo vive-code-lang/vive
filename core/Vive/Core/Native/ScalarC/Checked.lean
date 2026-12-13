@@ -67,13 +67,17 @@ structure Operands where
   dst : Place
   deriving DecidableEq, Repr
 
-def block (plan : CheckedPlan) (args : Operands) (yes no : String) : Fragment :=
+def staged (plan : CheckedPlan) (args : Operands) (yes no : String) : Fragment :=
   let a := Expr.cast (.fixed plan.src) args.left
   let b := Expr.cast (.fixed plan.src) args.right
   let checked := if plan.checksSource then
       refinements plan.sourceDomain no a ++ [.assign temp a]
     else checks plan.precheck a b no ++ [compute plan.compute a b no] ++ refinements plan.dst no
   ⟨[.fixed plan.dst.rep],checked ++ [.assign (.outer args.dst) (.load temp)],yes⟩
+
+def block (plan : CheckedPlan) (args : Operands) (yes no : String) : Fragment :=
+  if plan.checksDivisor ∧ args.right = .literal .u64 0 then ⟨[],[],no⟩
+  else staged plan args yes no
 
 /-- A physical home for each slot and the operand widening used when
     the compiler retains only its low word. -/

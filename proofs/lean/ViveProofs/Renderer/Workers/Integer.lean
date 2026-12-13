@@ -42,7 +42,8 @@ private theorem same_types (types : Types w op dst x y) : op.fn ≠ .cast → op
 
 theorem integer_step (types : Types w op dst x y)
     (c : ScalarC.Certificate (layout w) op x y dst (Vive.C.label yes) (Vive.C.label no) (some block))
-    (onYes : yes ∈ pcs) (onNo : no ∈ pcs) (live : Aligned w addr store slots) (sep : Distinct w addr)
+    (onYes : yes ∈ pcs ∨ block.next ≠ Vive.C.label yes) (onNo : no ∈ pcs)
+    (live : Aligned w addr store slots) (sep : Distinct w addr)
     (hit : q.code[pc]? = some (.step (.scalar dst (.integer op x y)) yes no))
     (ran : advance graph policy ⟨q,pc,slots⟩ [] m = .ok out) :
     ∃ s, block.exec addr store = some s ∧ Related q w pcs addr m out (.running s) := by
@@ -56,6 +57,7 @@ theorem integer_step (types : Types w op dst x y)
     ⟨live.operand argX left ha, live.operand argY right hb, writable⟩
   have target := block_correct (yes := Vive.C.label yes) (no := Vive.C.label no)
     c.selected (same_types types) types.1 input
+  have execution := target
   rw [← Option.some.inj c.parsed] at target
   have logical := advance_integer (p := graph) (policy := policy) (stack := []) (mem := m)
     ⟨q,pc,slots⟩ hit types.1 ha hb left right
@@ -66,7 +68,14 @@ theorem integer_step (types : Types w op dst x y)
   | some n =>
     have fit := meaning_range types.1 h
     have put := live.put sep var (show destination.ty.Fits n from ty.symm ▸ fit) (ty.symm ▸ stored fit)
-    apply Related.next onYes
+    have next : block.next = Vive.C.label yes := by
+      rw [Option.some.inj c.parsed, ScalarC.block]
+      split
+      · rename_i zero
+        rw [ScalarC.block, if_pos zero, h] at execution
+        exact congrArg Exit.label (Option.some.inj execution)
+      · rfl
+    apply Related.next (onYes.resolve_right (fun h => h next))
     simpa [writeVar, homeEq, ty, written, finish, successor] using put
 
 private theorem boolean_result (cmp : op.fn.compares) (h : meaning op a b = some n) : n = 0 ∨ n = 1 := by

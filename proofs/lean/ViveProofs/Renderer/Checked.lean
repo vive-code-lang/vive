@@ -42,10 +42,10 @@ theorem cast_range {get : Lookup} (read : Eval get (.cast (.fixed r) x) (.fixed 
 private theorem block_exec (arithmetic : ¬p.checksSource) (check : ValidCheck p.src p.precheck) (stage : ValidCompute p.src p.compute)
     (reads : Reads store addr args p.src p.dst.rep a b) (hd : Representable p.dst)
     (defined : Compiler.run p a b ≠ .undefined) :
-    (ScalarC.block p args yes no).exec addr store = result store addr args.dst p.dst.rep yes no (Compiler.run p a b) := by
+    (ScalarC.staged p args yes no).exec addr store = result store addr args.dst p.dst.rep yes no (Compiler.run p a b) := by
   have ha := cast_range reads.left
   have hb := cast_range reads.right
-  simp only [Fragment.exec_specified, ScalarC.block, if_neg arithmetic, List.append_assoc, List.singleton_append]
+  simp only [Fragment.exec_specified, ScalarC.staged, if_neg arithmetic, List.append_assoc, List.singleton_append]
   rw [execute_append, checks_exec reads.left reads.right ha hb check]
   by_cases refuse : Compiler.rejects p.precheck a b
   · simp [Compiler.run,refuse,result,State.enter]
@@ -70,12 +70,27 @@ theorem block_correct (h : Integer.checkedPlan? op = some p) (same : op.fn ≠ .
   have defined : Compiler.run p a b ≠ .undefined := by rw [plan]; cases meaning op a b <;> simp [Compiler.outcome]
   rw [← src, ← dst] at reads
   rw [← dst] at hd
+  unfold ScalarC.block
+  split
+  · rename_i zero
+    have right := reads.right
+    rw [zero.2] at right
+    have z := eval_cast_eq (get := (initial store p.dst.rep).lookup addr)
+      (eval_literal (t := .u64) (n := 0) (by decide)) (fits_zero (.fixed p.src))
+    have eq : b = 0 := by simpa using right.symm.trans z
+    subst b
+    have bad : Compiler.rejects p.precheck a 0 := by
+      cases test : p.precheck <;> simp_all [Integer.CheckedPlan.checksDivisor,Compiler.rejects]
+    have fail : meaning op a 0 = none := by
+      cases value : meaning op a 0 <;> simp_all [Compiler.run,Compiler.outcome]
+    rw [fail]
+    rfl
   by_cases cv : p.checksSource
   · have eq : op.fn = .cast := by
       obtain ⟨fn, rep, d⟩ := op
       cases fn <;> simp only [Integer.checkedPlan?, Option.some.injEq] at h <;>
         first | contradiction | subst p <;> first | rfl | contradiction
-    simp only [Fragment.exec_specified, ScalarC.block, if_pos cv, List.append_assoc, List.singleton_append]
+    simp only [Fragment.exec_specified, ScalarC.staged, if_pos cv, List.append_assoc, List.singleton_append]
     rw [execute_append, source_tests p hd reads.left (cast_range reads.left)]
     simp only [meaning, eq, ← dst, checked]
     by_cases ok : p.dst.lo ≤ a ∧ a ≤ p.dst.hi
