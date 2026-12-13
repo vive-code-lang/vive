@@ -240,7 +240,7 @@ def resident_queue(work):
     image.write_text(original)
     jobs = src/"jobs.vive"
     jobs.write_text(jobs.read_text().replace(", (Sweep, last)", ""))
-    invoke(src, work/"queue-cache", "check", error="missing Sweep")
+    invoke(src, work/"queue-cache", "check", error="missing Payload arm 'Sweep'")
 
 
 def saved_move(work):
