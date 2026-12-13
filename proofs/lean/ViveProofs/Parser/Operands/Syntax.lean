@@ -12,9 +12,8 @@ open Grammar.Lexical (vocabulary)
 
 def frameClasses := ["CORE-NAME","INT","BYTE-STRING","FLOAT"]
 
-private theorem frame_spelling (h : k ∈ frameClasses) : k ≠ "FRAGMENT-TOKEN" := by
-  rintro rfl
-  simp [frameClasses] at h
+private theorem frame_spelling (h : k ∈ frameClasses) : Grammar.Lexer.OperandClass k :=
+  (by unfold Grammar.Lexer.OperandClass; decide : ∀ name ∈ frameClasses, Grammar.Lexer.OperandClass name) k h
 
 private def marks := [".","..","+","-"]
 

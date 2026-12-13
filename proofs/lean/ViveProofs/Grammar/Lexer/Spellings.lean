@@ -62,10 +62,13 @@ theorem float_bare (h : Lexical.Floating text) : BareWord text := by
   · exact digit_char d
   · exact (by decide : ∀ x ∈ ['_', '.', 'e', 'E', '+', '-'], WordChar x) c mark
 
-/-- All names and literals are bare or quoted. A fragment input can
-    also carry punctuation for the expression reader. -/
-theorem class_form {t : Token} (word : kind ≠ "FRAGMENT-TOKEN")
+/-- Fragments carry punctuation. Core integer tables have their own
+    word and big-endian byte spellings. Neither adds a frame operand class. -/
+def OperandClass (kind : String) := kind ∉ ["FRAGMENT-TOKEN","WORD-LITERAL","BE-QUOTED-BYTES"]
+
+theorem class_form {t : Token} (word : OperandClass kind)
     (h : Lexical.vocabulary.token kind t) : BareWord t.text ∨ Quoted t.text := by
+  simp [OperandClass] at word
   unfold Lexical.vocabulary at h
   dsimp only at h
   split at h
@@ -78,6 +81,8 @@ theorem class_form {t : Token} (word : kind ≠ "FRAGMENT-TOKEN")
     cases lit with
     | text eq body => exact .inr (.plain eq (by decide) body.quoted)
     | binary eq body => exact .inr (.binary eq body.quoted)
+  · simp at word
+  · simp at word
   · rcases (Lexical.core_name_iff t).mp h with name | ⟨_,eq,body⟩
     · exact .inl (name_bare name)
     · exact .inr (.plain eq (by decide) body)
@@ -88,7 +93,7 @@ theorem class_form {t : Token} (word : kind ≠ "FRAGMENT-TOKEN")
       all _ (List.contains_iff_mem.mp hit)
     exact bare base (by unfold BareWord Run; decide)
   · exact .inl (name_bare ((Lexical.group_name_iff t).mp h).1)
-  · contradiction
+  · simp at word
   · exact .inl (name_bare ((Lexical.group_tail_iff t).mp h).1)
   · contradiction
 

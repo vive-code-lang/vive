@@ -32,7 +32,8 @@ private theorem balanced_ref (safe : balanced g) (hit : g.lookup name = some bod
 
 private def possible (raw : String) :=
   Vive.Surface.validName raw || raw.front.isDigit || Lexical.floating raw || Lexical.stringLiteral raw ||
-    ByteLiterals.byteString raw || Lexical.physicalName raw || Vive.Core.Foreign.isCBase raw || Lexical.fragmentWord raw
+    ByteLiterals.byteString raw || (Vive.Core.ByteLiterals.decode ("b" ++ raw.drop 2)).isOk ||
+    Lexical.physicalName raw || Vive.Core.Foreign.isCBase raw || Lexical.fragmentWord raw
 
 private theorem classification (valid : vocabulary.token kind t) : possible t.text := by
   simp only [vocabulary] at valid
@@ -46,6 +47,10 @@ private theorem classification (valid : vocabulary.token kind t) : possible t.te
       have spelling : t.text = String.mk (c::cs) := congrArg String.mk e
       have digit : t.text.front.isDigit := by rw [spelling]; exact first
       simp [digit]
+  · by_cases digit : t.text.front.isDigit
+    · simp [digit]
+    · simp [Vive.Core.wordLiteral?,digit,pure,Except.pure] at valid
+  · simp [(Bool.and_eq_true_iff.mp valid).2]
   · have name : Lexical.physicalName t.text := (Lexical.core_name_iff t).mpr (.inl ((Lexical.group_name_iff t).mp valid).1)
     simp [name]
   · have name : Lexical.physicalName t.text := (Lexical.core_name_iff t).mpr (.inl ((Lexical.group_tail_iff t).mp valid).1)

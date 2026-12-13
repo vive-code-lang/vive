@@ -110,7 +110,7 @@ theorem assemble (t : Token) (h : BareWord t.text ∨ Quoted t.text) (delims : �
     exact ⟨_,quoted.tokens path line,parsed⟩
 
 /-- The operand reader recovers a complete name or literal up to EOF. -/
-theorem class_word {t : Token} (word : kind ≠ "FRAGMENT-TOKEN")
+theorem class_word {t : Token} (word : Grammar.Lexer.OperandClass kind)
     (h : Grammar.Lexical.vocabulary.token kind t) (path : String) (line : Nat) :
     ∃ tokens, lex path t.text line = .ok tokens ∧
       Reads (Frame.parseWord [",",")"]) {path,tokens} (Frame.symbolText t) {path,tokens,pos := tokens.size-1} :=
