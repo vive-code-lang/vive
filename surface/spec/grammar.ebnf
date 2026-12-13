@@ -612,7 +612,8 @@ product-fields = product-field, { product-field }, [ default-fields ] | default-
 payload-fields = { CORE-NAME }, place-field ;
 payload-item = payload-fields | place-type ;
 place-case = CORE-NAME, [ "(", payload-item, { ",", payload-item }, ")" ] ;
-logical-type-decl = indented-interface | indented-impl | indented-dynamic | indented-variant | [ "private" | "pub" ], [ "opaque" ], [ "mobile" ], record-header,
+logical-domain = "domain", IDENT, "=", ( declaration-integer, [ ( ".." | "..=" ), declaration-integer ] | "word" | integer-type ) ;
+logical-type-decl = [ "pub" ], logical-domain, NEWLINE | indented-interface | indented-impl | indented-dynamic | indented-variant | [ "private" | "pub" ], [ "opaque" ], [ "mobile" ], record-header,
                     ( [ product-fields ], [ permissions ], NEWLINE
                     | NEWLINE, INDENT, { product-fields, NEWLINE },
                       [ permissions, NEWLINE ], DEDENT )

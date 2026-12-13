@@ -29,7 +29,7 @@ theorem Original.ofHeaders (raw : needsFrameImports text = false)
     cases hit : p.headers[n]? with
     | none => rfl
     | some header =>
-      obtain ⟨_,_,r,_,_,_,i,_,head,_⟩ := bound.logical_origin hit
+      obtain ⟨_,_,r,_,_,i,_,head,_⟩ := bound.logical_origin hit
       obtain ⟨rows,stop,doc⟩ := Document.exists text
       have rowAt : rows[n-1]? = some r := by rw [←doc.all]; simpa using i
       have bad : needsFrameImports text := by

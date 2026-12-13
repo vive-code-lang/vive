@@ -47,14 +47,14 @@ theorem Bound.recorded (b : Bound text file exports types locate p codes) :
 
 theorem Bound.logical_origin (b : Bound text file exports types locate p codes) (hit : p.headers[n]? = some h) :
     let ctx := start text file exports types locate codes
-    exports = false ∧ ¬Comments.Masked text n ∧ ∃ r s overlay raw,
+    exports = false ∧ ¬Comments.Masked text n ∧ ∃ r s raw,
       (Vive.Source.Rows.all text)[n-1]? = some r ∧ r.number = n ∧ Vive.Source.Bodies.logicalHead r.slice ∧
-        Read ctx s r overlay raw ∧ renamed ctx s raw = h := by
+        Read ctx s r raw ∧ renamed ctx s raw = h := by
   obtain ⟨r,s,t,index,rfl,plan⟩ := b.recorded.logical _ _ hit
   obtain ⟨visible,head,h⟩ := plan.logical
-  obtain ⟨private_,ov,raw,read,eq⟩ := h.origin
+  obtain ⟨private_,raw,read,eq⟩ := h.origin
   exact ⟨private_, fun masked => visible ((ignored_iff rfl).mpr (.inr (.inr masked))),
-    r,s,ov,raw,index,rfl,head,read,eq⟩
+    r,s,raw,index,rfl,head,read,eq⟩
 
 theorem Bound.ready (b : Bound text file exports types locate p codes) : File.Ready text p := by
   obtain ⟨out,walk,rfl⟩ := b

@@ -64,7 +64,7 @@ line number reported by file discovery.
 Core text with any imported lexical context. `Headers.frameHeaders_iff`
 and `prepareFrame_iff` recover the indexed header pass, optional family
 expansion, and remapped callable origins. `Bound.logical_origin` identifies
-the visible row and parameter evidence for each cached logical header.
+the visible row and lexical defaults for each cached logical header.
 `Prepared.ready` establishes that all cached interface endpoints are
 physical cursors in the selected text. `File.parse_complete` applies the
 two-pass relation to every standalone source.

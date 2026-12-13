@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.FrameSource
-import Vive.Source.PrivateTypes
 import Vive.Source.Ambient
 import Vive.Source.Headers.Dimensions
 import Vive.Source.NumericTables
@@ -18,15 +17,6 @@ namespace Vive.Source.Headers
 open Bodies (logicalHead isPlaceDeclaration isNamespace namespacePrefix)
 open Surface hiding Cursor
 open Rows (Cursor Row)
-
-abbrev Overlays := Std.HashMap Nat Frame.PlaceTypes
-
-def privateDefaults (defaults : Frame.PlaceTypes) (overlays : Overlays) (line : Nat) : Frame.PlaceTypes :=
-  match overlays[line]? with
-  | none => defaults
-  | some inferred => {defaults with
-      named := inferred.named.fold (fun m n ty => m.insert n ty) defaults.named
-      locals? := some (defaults.locals?.getD defaults.named)}
 
 structure Context extends HeaderBindings where
   file : Option String
@@ -48,7 +38,6 @@ structure Settings where
 structure Scope extends Settings where
   parents : List Settings := []
   physicalBody : Bool := false
-  privateTypes : Overlays := {}
   privateTables : Frame.Tables := {}
   privateCases : Frame.Codes := {}
   codes : Frame.Codes := {}
@@ -187,23 +176,13 @@ def checkLineHeader (path : String) (tokens : Array Token) : Except String Unit 
   failAt path tokens[i]!.toSite "S_SYNTAX"
     "a braced procedure needs a module header. Start the file with 'module name;' or indent the body without braces or semicolons."
 
-def Context.header (ctx : Context) (s : Scope) (r : Row) (overlays : Overlays) := do
+def Context.header (ctx : Context) (s : Scope) (r : Row) := do
   let tokens ← ctx.tokens r
   checkLineHeader ctx.path tokens
   let assembly := assemblyPrefix tokens
   let input := if assembly then #[tokens[0]!.toSite.token "fn"] ++ tokens.extract 2 tokens.size else tokens
-  let h ← Frame.Logical.parseTokens ctx.path ctx.file input s.signatures
-    (privateDefaults s.defaults overlays r.number) s.qualifier
+  let h ← Frame.Logical.parseTokens ctx.path ctx.file input s.signatures s.defaults s.qualifier
   if assembly then assemblyHeader input h else pure h
-
-def Context.resolve (ctx : Context) (s : Scope) (r : Row) : Except String (Overlays × Frame.Logical.Header) := do
-  match ctx.header s r s.privateTypes with
-  | .ok h => return (s.privateTypes,h)
-  | .error e =>
-    unless s.privateTypes.isEmpty && Bodies.privateHead r.slice do throw e
-    -- The first incomplete private header requests evidence from typed callers.
-    let privateTypes ← PrivateTypes.infer ctx.path r.slice.str s.defaults.groups
-    return (privateTypes,← ctx.header s r privateTypes)
 
 def Context.hiddenName? (ctx : Context) (r : Row) : Except String (Option String) := do
   unless ctx.exportedOnly && Bodies.privateHead r.slice do return none
@@ -214,13 +193,13 @@ def Context.hiddenName? (ctx : Context) (r : Row) : Except String (Option String
 def Context.logical (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
   if let some name ← ctx.hiddenName? r then
     return ({s with calls := s.calls.hide (s.qualifier ++ name) (ctx.line r)},.skip)
-  let (privateTypes,h) ← ctx.resolve s r
+  let h ← ctx.header s r
   let h := {h with
     declaration := ctx.types.declaration h.declaration h.resolved
     codeNames := s.codeNames, arithmetic := s.arithmetic, qualifier := s.qualifier}
   let (name,callable) ← Frame.Callable.ofProcedure h.declaration.header h.declaration.procedure.get!
   let calls := s.calls.declare name callable ctx.exportedOnly h.declaration.peer?
-  return ({s with privateTypes,calls},if ctx.exportedOnly then .skip else .logical h)
+  return ({s with calls},if ctx.exportedOnly then .skip else .logical h)
 
 def addTable (tables : Frame.Tables) : List String → Frame.Tables
   | ["table",n,ty] => tables.insert n (NumericTables.kind ty)

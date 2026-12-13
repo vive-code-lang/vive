@@ -1,0 +1,6 @@
+domain Length = 0..=255
+domain Offset = 0..=255
+places: Length
+
+fn identity(n):Length => n
+pub fn wrong(n:Offset):Length => identity(n)?

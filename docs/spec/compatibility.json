@@ -3614,60 +3614,81 @@
       ]
     },
     {
-      "id": "logical-private-word-type-holes",
-      "path": "surface/tests/inference/private-package/ebml/type-holes.vive",
-      "profile": "storage",
+      "id": "lexical-input-call-graph",
+      "path": "core/spec/examples/private-call-graph.vive",
+      "profile": "typed-cpu",
       "kind": "positive",
       "check": "check",
+      "grammar": true,
       "contracts": [
         "VC-002",
+        "VC-004",
         "VC-005"
       ]
     },
     {
-      "id": "logical-private-word-conflicting-call",
-      "path": "surface/tests/inference/private-package/ebml/refused/conflicting-call.vive",
-      "profile": "storage",
-      "kind": "negative",
+      "id": "lexical-input-recursion",
+      "path": "core/spec/examples/private-recursion.vive",
+      "profile": "typed-cpu",
+      "kind": "positive",
       "check": "check",
+      "grammar": true,
       "contracts": [
         "VC-002",
-        "VC-005"
+        "VC-012"
       ],
-      "diagnostic": "incompatible contracts"
+      "run": true,
+      "expected_result": 5
     },
     {
-      "id": "logical-private-word-underdetermined",
-      "path": "surface/tests/inference/private-package/ebml/refused/underdetermined.vive",
-      "profile": "storage",
+      "id": "lexical-input-missing-type",
+      "path": "core/spec/examples/private-input-invalid.vive",
+      "profile": "typed-cpu",
       "kind": "negative",
       "check": "check",
+      "grammar": true,
       "contracts": [
         "VC-002",
-        "VC-005"
+        "VC-012"
       ],
-      "diagnostic": "unresolved private type hole"
+      "diagnostic": "missing type for 'n'"
     },
     {
-      "id": "logical-private-word-public-hole",
-      "path": "surface/tests/inference/private-package/ebml/refused/public-hole.vive",
-      "profile": "storage",
+      "id": "lexical-input-default-type",
+      "path": "core/spec/examples/public-input-invalid.vive",
+      "profile": "typed-cpu",
       "kind": "negative",
       "check": "check",
+      "grammar": true,
       "contracts": [
         "VC-002",
-        "VC-005"
+        "VC-012"
       ],
-      "diagnostic": "missing type"
+      "diagnostic": "missing type for 'limit'"
     },
     {
-      "id": "logical-private-word-readonly-raw",
-      "path": "surface/tests/inference/private-package/ebml/refused/readonly-raw.vive",
-      "profile": "storage",
+      "id": "lexical-input-conflict",
+      "path": "core/spec/examples/private-conflict-invalid.vive",
+      "profile": "typed-cpu",
       "kind": "negative",
       "check": "check",
+      "grammar": true,
       "contracts": [
         "VC-002",
+        "VC-012"
+      ],
+      "diagnostic": "expected Length, found Offset"
+    },
+    {
+      "id": "lexical-input-readonly",
+      "path": "core/spec/examples/private-edit-invalid.vive",
+      "profile": "typed-cpu",
+      "kind": "negative",
+      "check": "check",
+      "grammar": true,
+      "contracts": [
+        "VC-002",
+        "VC-004",
         "VC-005"
       ],
       "diagnostic": "requires edit"
@@ -3733,53 +3754,6 @@
         "--trust-foreign-module",
         "tests/integration/ambient_region/energy.vive"
       ]
-    },
-    {
-      "id": "logical-private-word-call-graph",
-      "path": "surface/tests/inference/private-call-graph/type-holes.vive",
-      "profile": "storage",
-      "kind": "positive",
-      "check": "check",
-      "contracts": [
-        "VC-002",
-        "VC-005"
-      ]
-    },
-    {
-      "id": "logical-private-word-call-graph-unanchored",
-      "path": "surface/tests/inference/private-call-graph/refused/no-anchor.vive",
-      "profile": "storage",
-      "kind": "negative",
-      "check": "check",
-      "contracts": [
-        "VC-002",
-        "VC-005"
-      ],
-      "diagnostic": "S_INFERENCE"
-    },
-    {
-      "id": "logical-private-word-call-graph-conflict",
-      "path": "surface/tests/inference/private-call-graph/refused/conflicting-word-bool.vive",
-      "profile": "storage",
-      "kind": "negative",
-      "check": "check",
-      "contracts": [
-        "VC-002",
-        "VC-005"
-      ],
-      "diagnostic": "S_TYPE"
-    },
-    {
-      "id": "logical-private-word-call-graph-cycle",
-      "path": "surface/tests/inference/private-call-graph/refused/mutual-cycle.vive",
-      "profile": "storage",
-      "kind": "positive",
-      "check": "check",
-      "contracts": [
-        "VC-002",
-        "VC-005"
-      ],
-      "note": "Check the recursive positional contracts without executing the nonterminating fixture."
     },
     {
       "id": "generic-field-loan",
@@ -3857,17 +3831,6 @@
         "VC-003",
         "VC-008",
         "VC-009",
-        "VC-012"
-      ]
-    },
-    {
-      "id": "logical-private-word-self-cycle",
-      "path": "surface/tests/inference/private-call-graph/refused/self-cycle.vive",
-      "profile": "surface-physical-frame",
-      "kind": "positive",
-      "check": "check",
-      "contracts": [
-        "VC-002",
         "VC-012"
       ]
     },

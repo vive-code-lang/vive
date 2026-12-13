@@ -449,80 +449,24 @@ images without source slot modes. Logical writers must declare `edit`.
 The physical argument layout stays the same.
 [Independent effect controls](../tests/readonly-effects/CONTRACT.md)
 
-### Infer private word parameters from their callers
+### Share input declarations
 
-In a plain Core-facing file, a local monomorphic private helper MAY omit word
-input types when exact constraints determine them. A direct positional physical
-call supplies the explicit type of each caller place. A direct private logical
-call equates its actual formal's cell with the corresponding callee input cell.
-In the outermost body scope of a typed public logical caller, its formal
-places supply their declared types. Nested public scopes can shadow those
-places and require explicit private input types. Only header annotations,
-declared type defaults and explicitly typed physical caller/local places
-supply ground contracts. Literals, name spellings and body
-arithmetic MUST NOT select a word default. Every missing input MUST resolve to
-exactly `word`; exact conflicting contracts or unresolved cells MUST refuse.
+A private helper and a public entry use the same rules for input types. Group names before a type, give a group a lexical default with `places`, or reuse a `signature`. A call checks the resulting contract.
 
-A private helper reads the same preceding signatures as a fully typed
-procedure. After `signature edit: saved:word`, a private header
-`fn remember(value, saved)` declares an edited word for `saved`. A physical
-caller can determine the missing type of `value` (VC-004, VC-012).
-The input types of `fn relay:Bounds` come from `Bounds`.
-If `Bounds` contains `..limits:Pair`, a member such as `limits.high`
-is a direct formal place. It can supply type evidence just like a
-separately written input.
-A logical call can omit trailing defaults or name later inputs in
-declaration order. For example, `limit(limits.x, ceiling:limits.bound)?`
-can skip a defaulted `floor` before `ceiling`. The supplied place
-determines the type of the named input. A parameter written
-`limit:word=7` supplies its declared type to the component. A parameter
-written `limit=7` still needs its type from a declaration or a caller
-that supplies the argument.
-
-The private-call extension accepts direct call statements in a separate
-body, optionally followed by `?`. Write `within(x limits.high)?` or
-`within x limits.high ?`. A direct call can supply the whole returned
-value, as in `return next(x)?`, or the entire outcome test before an
-indented body, as in `if !try within x limits.high`.
-Each actual MUST be a direct formal place. A local declaration or a
-loop index such as `n` in `for n in 0..2` can hide a private formal.
-The local cannot supply that formal's type. Leaving the block restores
-the formal.
-In `valid(valid)?` only the callee denotes the helper. The argument
-names a place. The ordinary call binder checks any `edit`, `move` or
-`&` mode on an argument. Private inference does not
-admit arbitrary expression calls, assignments of call results, `invoke`, nested
-or compound calls. Both sides of each participating new private edge MUST have
-only absent or exactly `word` formal annotations, including explicit outputs.
-A non-word or owning frame requires the ordinary fully annotated path; this
-permission infers no ownership or resource contract.
-
-A selected private component uses eligible typed headers as ground constraints. A typed intermediate header must preserve conflicts from other callers. Formal identities are local to a declaration and parameter. Selected names must be unambiguous. For recursive components, every missing contract must resolve consistently before lowering.
-
-The same solved per-line overlay MUST feed both cached header passes, retaining
-original source bytes and sites. Modes, readonly obligations, result types and
-both ordinary exit masks remain explicit and receive normal Core checking.
-A result declared `:vacant` keeps its ordinary flow typing. Only omitted
-input annotations start an inference component or receive a solved type.
-Selected inference requires local metadata without imports/includes or foreign
-declarations. Public, generic, inline, borrowed, owning and foreign interfaces
-receive no new inference permission. Unrelated valid typed generic/inline/
-signature-backed declarations retain their ordinary path. Files with no selected
-holes, including fully typed and declared-default controls, bypass the inference
-prepass. The original call-free cohort and its evidence remain preserved.
-
+<!-- vive:check -->
 ```vive
-private fn width_step(byte, maximum, edit marker, edit width)
-  ebml_width(byte, maximum, edit marker, edit width)?
+signature edit: total:word
 
-private fn width_route(byte, maximum, edit marker, edit width)
-  width_step(byte, maximum, edit marker, edit width)?
+fn accumulate(n:word, total)
+  total += n
+
+pub fn from_seed(n:word):word
+  total := 10
+  accumulate(n, edit total)?
+  return total
 ```
 
-The [complete private-call example](../../core/spec/examples/private-call-graph.vive) retains the
-EBML leaf and physical observers. [Original call-free controls](../tests/inference/private-package/ebml/CONTRACT.md)
-and [private-call contract](../tests/inference/private-call-graph/CONTRACT.md)
-keep their distinct qualification cohorts. The scalar accessors expose the helper status, marker and width separately. On refusal, the reported values include partial writes. The [qualification record](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#physical-frame-procedures) identifies tool revisions, input histories and the observed accessor results.
+Here `total` in the helper inherits `edit total:word`. In the caller, `total := 10` initializes a local. Calling `from_seed(3)` returns 13. A shared header can also declare both exits. The [EBML reader](../../core/spec/examples/private-call-graph.vive) passes two edited words through three helpers. Its callers observe the last marker and width even when the reader refuses.
 
 ### Resolve names and bind foreign procedures
 
@@ -3500,7 +3444,8 @@ product-fields = product-field, { product-field }, [ default-fields ] | default-
 payload-fields = { CORE-NAME }, place-field ;
 payload-item = payload-fields | place-type ;
 place-case = CORE-NAME, [ "(", payload-item, { ",", payload-item }, ")" ] ;
-logical-type-decl = indented-interface | indented-impl | indented-dynamic | indented-variant | [ "private" | "pub" ], [ "opaque" ], [ "mobile" ], record-header,
+logical-domain = "domain", IDENT, "=", ( declaration-integer, [ ( ".." | "..=" ), declaration-integer ] | "word" | integer-type ) ;
+logical-type-decl = [ "pub" ], logical-domain, NEWLINE | indented-interface | indented-impl | indented-dynamic | indented-variant | [ "private" | "pub" ], [ "opaque" ], [ "mobile" ], record-header,
                     ( [ product-fields ], [ permissions ], NEWLINE
                     | NEWLINE, INDENT, { product-fields, NEWLINE },
                       [ permissions, NEWLINE ], DEDENT )
@@ -4665,27 +4610,11 @@ These rules supersede the [draft's value-function result and product conventions
 
 #### Inferring a private signature
 
-Monomorphic inference determines one type for a parameter or result across all uses of the function. When two callers need distinct nominal numeric types, declare a [numeric scheme](#s-infer-003). When the available constraints leave the type ambiguous, write the annotation.
-
 <a id="s-infer-001"></a>
-**S-INFER-001 - Private scalar parameters.** In scalar-0, a private parameter may omit `: Type` when the module's calls and bodies determine its exact type. Conflicting nominal domains, conflicting Boolean and numeric uses, and unconstrained parameters all reject, including in an unused function. The compiler resolves conversion contexts after call and body constraints. Declaration order cannot choose the domain. Multiple incompatible contexts for an unresolved conversion operand require an annotation. Ordinary public value functions specify parameter and result types. [S-MODULE-004](#s-module-004) derives an entire forwarding signature from a selected imported public contract.
-
-An expected type on a record field or a propagated `Result` is retained while the receiver’s type is unresolved. In `drive(item) -> A { return item.field + sink(Read(item)); }`, the return type constrains the arithmetic and the field. The call can then resolve the procedure whose parameter gives `item` its record type. An annotated local `value:A := item?;` supplies the corresponding constraint for propagation. [Delayed projection](../../proofs/lean/ViveProofs/Inference/Discovery/Projection.lean)
-
-A replacement of a scalar local can constrain the result of a private helper. The checker also uses the declared type of a record field being assigned and revisits the assignment once the receiver’s type becomes known. Independently inferred scalar components propagate through chains of replacements at the end of an inference round. [Inference examples](../../core/tests/unit/SurfaceInference.lean)
-
-In `inc(n) -> Tiny { return n + 1; }`, the result type fixes `n` to `Tiny`. In `narrow(n) -> Tiny { return Tiny(n); }`, calls can establish a distinct input domain because the conversion supplies the return type. A second incompatible caller is an error.
-
-An origin annotation follows an explicit parameter type. For example, `edit it:d.Iter@q` ties the iterator to parameter `q`. Use a bare name for an inferred scalar. The parser rejects an orphaned marker such as `f(n@)`. [Parameter grammar](#read-the-grammar) · [Iterator parameters](#s-loan-001)
+**S-INFER-001 - Input types.** Resolve each input in the declaring file. In `fn subtract(left right:i32):i32`, both inputs are signed 32-bit integers. An unannotated name must obtain its type from the enclosing declarations, a shared signature or an inherited interface contract. A call, a default value such as `=7` or the function’s result cannot supply a missing input type. These rules apply even to an unused or recursive helper. [Input groups](#share-input-declarations) · [Recursive example](../../core/spec/examples/private-recursion.vive)
 
 <a id="s-infer-002"></a>
-**S-INFER-002 - Exact private copyable inputs.** A private function with a body MAY omit the type of a copyable Result, named alternative or closed record when calls, typed locals, replacements or the result contract determine its complete nominal type. Direct forwarding and local aliases can carry that information. All calls and uses MUST agree, even for an otherwise unused input. For example, the return annotation determines the type of `work`, allowing a caller to supply a contextual constructor.
-
-```vive
-pass(work) -> Result[Value,Error] { return work; }
-```
-
-An outcome constructor or match requires a known outcome type. A record constructor names its declaration. A projection requires a known record type even if its field name appears unique. A projection from an unresolved input rejects with `S_INFERENCE`. A missing field on a known record rejects with `S_TYPE`. A replacement by an independently typed copyable value can establish the input’s type. For example, assigning `Pair(2,3)` to an input fixes its type to `Pair`. An outcome tag alone cannot supply its enclosing type. The compiler solves these constraints to a fixed point before checking every use, replacement, payload, return and duty. Owners, owning outcomes, access modes, public inputs and Core prototype inputs require explicit contracts, subject to the private view rule below. Scalar conversions retain their own inference rules. [Outcome inference cases](../tests/inference/outcomes/README.md) · [Record inference cases](../tests/records/inference/README.md)
+**S-INFER-002 - Nominal inputs.** A record, variant or domain input keeps its declaring type. A shared signature can name that type once. Equal fields or bounds do not make two declarations interchangeable. For a procedure that accepts several integer types, declare a [type parameter](#s-infer-003). A new local such as `pair := Pair(a, b)` takes its type from the constructor.
 
 <a id="s-infer-004"></a>
 **S-INFER-004 - Private value return contracts.** A private monomorphic value function with a braced or concise body and no authored effects MAY omit `-> Type`. Before body checking, its result and each input passed by value MUST have an exact copyable type. Eligible types are intrinsic Bool, numeric domains, records, named sums and Results. A `view` input MUST declare its type or meet [S-INFER-008](#s-infer-008). Each `edit` or `take` input MUST declare its type. All access and custody rules still apply. Public, interface, provider and generic declarations require a result contract. A matching interface can supply an inherited signature. Inferred returns cannot transfer ownership or expose borrowed descriptors.
@@ -4697,14 +4626,12 @@ All calls and returns must agree, including across chains of helpers. The checke
 Discovery precedes body checking, without speculative body checks or generic requests. An already resolved helper can supply the type of a [match arm](#s-outcome-022). A local match binding with only untyped literal results needs a type at the binding site. A later use cannot establish it. Ordinary guards, effects, custody, API closure and native admission apply. A private body edit MUST invalidate the inferred signature and dependent checked output, even with identical public headers. [Scalar example](examples/private-scalar-return.vive) · [Copyable signature tests](../tests/component/test_private_value_signatures.py) · [Earlier scalar-only qualification](../tests/inference/private-scalar-returns/QUALIFIED.md)
 
 <a id="s-infer-008"></a>
-**S-INFER-008 - Private readonly resource inputs.** Under [S-MODULE-023](#s-module-023), a private monomorphic helper with a braced or concise body MAY omit a resource input’s type if it writes `view`. Each input is checked independently. For example, `query(view vec queue) -> Counts` can accept a vector and a deque. The group shares a mode. Its unannotated members need not have the same type. Public, interface, provider and generic declarations require explicit input types, even if linking hides them.
-
-Before body checking or numeric defaults, calls and uses MUST determine one exact named Surface resource at each such position. The resource needs a prepared ordinary Core carrier and a selected finalizer that takes that exact resource and returns a scalar Result. Identical carriers do not establish nominal identity. Ambiguous or conflicting input types reject. A scalar, record, owning outcome, host or view descriptor cannot fill a resource view position. Write the type on `view data:bytes`, `view values:words` and each `edit` or `take` input.
-
-The inferred view remains borrowed. The helper cannot alias it, reassign it or pass it for editing or taking. The ordinary rules for calls, effects, live duties and [loop exits](#s-iter-004) apply. [Resource view cases](../tests/component/test_private_resource_view_inference.py) · [Grouped view case](../tests/component/test_private_value_signatures.py) · [Earlier single-view qualification](../tests/inference/private-resource-views/QUALIFIED.md)
+**S-INFER-008 - Borrowing a resource.** Declare the resource type for each input, directly or through a [shared declaration](#share-input-declarations). A read-only borrow leaves custody with the caller. An edit requires exclusive access, and a take transfers custody. A shared physical representation cannot authorize a different nominal resource or finalizer. [Access modes](#vc-004)
 
 <a id="s-infer-009"></a>
-**S-INFER-009 - Results for private resource views.** The result can be a scalar, a record or an outcome, including a sum with record payloads. A helper with an inferred resource view MAY also omit its result type under [S-INFER-004](#s-infer-004). The checker validates the complete nominal result, its active payload and the custody of every input. After `import std.vector as v;`, the call in `size(view xs) => v.len(xs);` determines the vector input and the copyable result `Result[v.Count,v.Refused]`. Returning ownership requires an explicit result type. An inferred view cannot escape as a result. [Result cases](../tests/component/test_private_view_query_results.py) · [Earlier scalar and flat-sum qualification](../tests/inference/private-resource-view-results/QUALIFIED.md)
+**S-INFER-009 - Results of a borrowing call.** A returned view must have a valid origin on the selected exit. A result that transfers ownership must satisfy the declared custody rules. A result with no loan or owner, such as a collection length, can be copied after the borrow ends. [Loan origins](#vc-005) · [Returning an owner](#following-an-owner-through-a-call)
+
+The [draft 491 rules](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/spec/SPEC.md#inferring-a-private-signature) described inference from calls in the same file. The [migration tool](../../docs/migration.md) preserves those checked input types in the new headers.
 
 #### Specializing an integer procedure
 
