@@ -734,10 +734,10 @@ it in the loop. Editing the formula updates both the table and the loop.
 
 ### Share integer codes with a C or C++ caller
 
-Declare the names in order. Values start at zero and continue across lines. Append names to preserve existing values.
+Declare the names in order. Values start at zero and continue across lines. Use `pub` on the family to share its codes and lookup with other files. A generated family or table uses `pub static codes` or `pub static table`.
 
 ```text
-codes Color c lookup read_color
+pub codes Color c lookup read_color
   Red Green Blue
 end
 
@@ -855,7 +855,7 @@ transitive imports if the provider has no import path back to the consumer.
 Mutually importing files share literal families during declaration expansion.
 Their procedure bodies can also use the generated families.
 
-The optional trailing `lookup read_color` defines a public `fn read_color name:bytes -> tag:word` in the current namespace. It compares the complete spelling, including case, and refuses on a miss. Small vocabularies use literal comparisons. For larger vocabularies the compiler estimates the dependent reads of a binary search inside each bucket. If testing one candidate saves reads within the same storage budget, the compiler first groups spellings by byte length. For multiple lengths it tries the first and final windows of each spelling, choosing a salt per length to place every member in a distinct slot. If this placement fails, it lets the first window move within the key, using an offset indexed by length. A second placement strategy selects the group from the length and middle window, then uses a one-byte selector to locate two windows. Both strategies verify the entire spelling before returning its tag. The compiler uses a sorted bucket search when placement fails. Only declarations requesting lookup generate the private tables and [search procedure](../std/code_lookup.vive). Each generated table must fit Core's 65,536-element limit.
+The optional trailing `lookup read_color` defines `fn read_color name:bytes -> tag:word` with the family’s visibility. It compares the complete spelling, including case, and refuses on a miss. Small vocabularies use literal comparisons. For larger vocabularies the compiler estimates the dependent reads of a binary search inside each bucket. If testing one candidate saves reads within the same storage budget, the compiler first groups spellings by byte length. For multiple lengths it tries the first and final windows of each spelling, choosing a salt per length to place every member in a distinct slot. If this placement fails, it lets the first window move within the key, using an offset indexed by length. A second placement strategy selects the group from the length and middle window, then uses a one-byte selector to locate two windows. Both strategies verify the entire spelling before returning its tag. The compiler uses a sorted bucket search when placement fails. Only declarations requesting lookup generate the private tables and [search procedure](../std/code_lookup.vive). Each generated table must fit Core's 65,536-element limit.
 
 With `c`, the package header exposes `VIVE_CODES_COLOR`. To keep a different symbol for existing callers, specify it after `c`. Its list of names and ordinals can supply both an enum and a string table.
 

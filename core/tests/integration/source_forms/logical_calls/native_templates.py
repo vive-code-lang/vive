@@ -126,8 +126,8 @@ fn caller -> count pairValue total:word
     def test_imported_static_length(self):
         labels = self.work / "labels.vive"
         labels.write_text("""family Labels T
-  codes Device{T} = First=8 Last=3
-  static table Counts
+  pub codes Device{T} = First=8 Last=3
+  pub static table Counts
     Members
 instantiate Labels Level
 """)
@@ -144,6 +144,27 @@ fn caller -> size total width:word
   return n, Summary::Members, sizeof<Samples>() +% sizeof<u8[Level::First]>()
 """
         assert observe(self.export(source, [])) == (2, 2, 12)
+
+    def test_exported_projection_keeps_source_rows_private(self):
+        (self.work / "provider.vive").write_text("""static table Hidden
+  Fast 7
+pub static table Modes =
+  static for key value in Hidden
+    (key, value)
+pub static codes Mode lookup find_mode =
+  static for key value in Modes
+    key=value
+""")
+        source = """import provider.vive
+pub fn caller() -> size code tag:word
+  n := 0
+  static for _ value in Modes
+    n += value
+  return n, Mode::Fast, find_mode("Fast")?
+"""
+        assert observe(self.export(source, [])) == (7, 7, 7)
+        self.source.write_text(source.replace("in Modes", "in Hidden"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "Hidden")
 
     def test_nested_static_rows(self):
         fn = self.export("""static codes Level =
@@ -178,7 +199,7 @@ fn caller(i:word) -> total arguments saved:word
         assert observe(fn, 10) == (24, 15, 9)
 
     def test_table_cells_in_nested_scopes(self):
-        (self.work / "rows.vive").write_text("static table Entries\n  First value, Second 4\n")
+        (self.work / "rows.vive").write_text("pub static table Entries\n  First value, Second 4\n")
         source = """import rows.vive
 codes Key = value=8 Other=1
 fn pair(x y:word) -> out:word = x *% 10 +% y
@@ -310,7 +331,7 @@ fn caller(n:word) -> before after last:word
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "twice")
 
     def test_static_masks(self):
-        (self.work / "flags.vive").write_text("codes Role = Busy=3 Ready=9 Last=63\n")
+        (self.work / "flags.vive").write_text("pub codes Role = Busy=3 Ready=9 Last=63\n")
         fn = self.export("""import flags.vive
 static codes Summary =
   static Busy := 1

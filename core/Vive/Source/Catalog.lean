@@ -7,9 +7,15 @@ import Vive.Source.Rows.Indented
     marker. Discovery and member collection share these boundaries. -/
 namespace Vive.Source
 
-def staticTable (row : Substring) := RowHead.begins row ["static","table"]
+def catalogHead (row : Substring) := (RowHead.after? row "pub").getD row
 
-def staticCodes (row : Substring) := RowHead.begins row ["static","codes"]
+def catalogWords (row : Substring) := (lineTokens row).drop (RowHead.begins row ["pub"]).toNat
+
+def codesHead (row : Substring) := RowHead.begins row ["codes"] || RowHead.begins row ["pub","codes"]
+
+def staticTable (row : Substring) := RowHead.begins (catalogHead row) ["static","table"]
+
+def staticCodes (row : Substring) := RowHead.begins (catalogHead row) ["static","codes"]
 
 /-- A generated token table selects and substitutes rows before the
     ordinary literal-table reader captures its published cells. -/
@@ -63,9 +69,9 @@ def Catalog.schema? : Catalog → Option (List String)
     an explicit marker. Ordinary code families can also fit on one row. -/
 @[inline] def catalogAt? (row : Substring) : Option Catalog :=
   if staticCodes row then
-    let form := catalog (lineTokens row).tail!
+    let form := catalog (catalogWords row).tail!
     some (if form.schema?.isSome then form else .block)
-  else if RowHead.begins row ["codes"] then some (catalog (lineTokens row))
+  else if codesHead row then some (catalog (catalogWords row))
   else none
 
 def codeGroup (row : Substring) := catalogAt? row matches some .block
@@ -102,7 +108,7 @@ inductive Catalog.Position where
     | .member => members := (i+1) :: members
     | .terminator => body := none
     | .outside =>
-      body := if RowHead.begins row ["codes"] then some (catalog (lineTokens row)) else none
+      body := if codesHead row then some (catalog (catalogWords row)) else none
   return members
 
 end Vive.Source

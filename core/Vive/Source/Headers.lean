@@ -90,10 +90,13 @@ def importShape (shapes : Surface.Frame.RecordShapes) (d : Declaration) :
 
 def Context.codes (ctx : Context) (s : Scope) (d : Declaration) : Except String (Scope × Array Declaration) := do
   let d ← Frame.CodeColumns.qualify d ctx.locate
-  let (codes,group) ← Frame.CodeColumns.declare s.codes d ctx.owned.names
-  let mut tables := s.tables
+  let resolve := fun n => ctx.types.getD n (ctx.owned.name d.header.number n)
+  let d := {d with header := LocalNames.nameCodes resolve d.header}
+  let (codes,group) ← Frame.CodeColumns.declare (if d.exported then s.codes else s.privateCases) d ctx.types.bindings
+  let mut tables := if d.exported then s.tables else s.privateTables
   for (n,kind) in ← Frame.CodeColumns.tables d ctx.locate do tables := tables.insert n kind
-  return ({s with codes,tables},#[← Frame.CodeColumns.header group d ctx.locate])
+  let next := if d.exported then {s with codes,tables} else {s with privateCases := codes,privateTables := tables}
+  return (next,#[← Frame.CodeColumns.header group d ctx.locate])
 
 /-- One declaration reader supplies the lexical name and physical header,
     whether the members follow the name or occupy indented rows. -/
@@ -191,15 +194,19 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
   let row := (({} : Cursor).row text).slice
   if staticTable row then
     let d ← Frame.LiteralTable.read ctx.file text first
-    let name := d.header.words[2]!
-    if s.codes.staticTables.contains name then
+    let source := d.header.words[2]!
+    let name := ctx.types.getD source source
+    let d := {d with header := {d.header with content := .text ["static","table",name]}}
+    if s.codes.staticTables.contains name || s.privateCases.staticTables.contains name then
       failAt ctx.path (Site.atPosition first 1) "S_SYNTAX" s!"duplicate static table '{name}'"
-    return ({s with codes := s.codes.includeTable d},#[d])
+    let next := if d.exported then {s with codes := s.codes.includeTable d}
+      else {s with privateCases := s.privateCases.includeTable d}
+    return (next,#[d])
   let ds ← if Frame.Interface.starts row then
       Frame.Interface.indented ctx.file text first ⟨s.signatures, s.defaults⟩
     else
       let codes := {s.codes with
-        inheritedRows? := ctx.imported.namedRows?
+        inheritedRows? := fun n => s.privateCases.namedRows? n <|> ctx.imported.namedRows? n
         indirect := some fun n => s.privateCases.group? n <|> ctx.imported.group? n}
       pure #[← indentedProduct ctx.file text first s.defaults.defaultType (Frame.Logical.CodeScope.withTypes codes ctx.types)]
   if Frame.variantHead row then return (ctx.variant s ds[0]!, ds.map ctx.types.declaration)
@@ -354,9 +361,9 @@ def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope ×
   if numericTableHead slice then
     let (next,ds) ← ctx.numeric s r
     return (next,.group (NumericTables.stop slice.str r.after) ds)
-  if RowHead.begins slice ["codes"] then
-    let (stop,d) ← codeDeclaration slice.str r.after (ctx.line r)
-    let (next,ds) ← ctx.codes s {d with header := LocalNames.nameCodes (ctx.owned.name r.number) d.header, body := s.columnTypes.annotate d.body}
+  if codesHead slice then
+    let (stop,d) ← codeDeclaration slice.str r.after ⟨r.number,catalogWords slice,ctx.file,1⟩
+    let (next,ds) ← ctx.codes s {d with exported := RowHead.begins slice ["pub"], body := s.columnTypes.annotate d.body}
     return (next,.group stop ds)
   if indentedHead slice then
     let stop := Rows.endIndented slice.str r.after

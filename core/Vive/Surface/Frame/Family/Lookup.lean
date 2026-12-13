@@ -41,7 +41,7 @@ def vocabulary (path : String) (pos : Nat) (words : List String) (body : Bool �
 
 def capture (path : String) (lines : Array String) (pos : Nat) (words : List String)
     (types : Thunk ColumnTypes := Thunk.mk fun _ => ColumnTypes.preceding lines pos) : Source.Declaration :=
-  {header:=⟨pos+1,.text words,some path,1⟩,
+  {exported:=Source.RowHead.begins lines[pos]!.toSubstring ["pub"],header:=⟨pos+1,.text words,some path,1⟩,
    body:=CodeColumns.complete (ColumnTypes.capture types (vocabulary path pos words fun layout => members path lines (pos+1) #[] layout))}
 
 abbrev Key := Array UInt8 × Nat
@@ -106,14 +106,18 @@ where
       return packed ++ searchBody family [operation,group,toString longest,toString mask]
     | .single t => return t.render group ++ searchBody family (operation::group::t.shape.parameters)
 
+def publish (exported : Bool) (line : String) :=
+  if exported && (line.startsWith "fn " || line.startsWith "codes ") then "pub " ++ line else line
+
 def expand (path : String) (lines : Array String) (pos : Nat)
     (types : Thunk ColumnTypes := Thunk.mk fun _ => ColumnTypes.preceding lines pos) : Except String (Array String) := do
-  let header := Codes.namedMacro (Source.tokens lines[pos]!)
+  let header := Codes.namedMacro (Source.catalogWords lines[pos]!.toSubstring)
   let parts := Source.codeParts header
   let req ← request path (pos+1) parts.1
-  let labels ← keys (capture path lines pos header types) req.field
+  let doc := capture path lines pos header types
+  let labels ← keys doc req.field
   let group := "_codes_" ++ header[1]!
   let body ← standard req.operation group labels
-  return body.push (String.intercalate " " (req.plain ++ parts.2))
+  return (body.push (String.intercalate " " (req.plain ++ parts.2))).map (publish doc.exported)
 
 end Vive.Surface.Frame.CodeLookup

@@ -1,0 +1,63 @@
+"""Preserve symbolic member selections and use-site table captures."""
+from collections import defaultdict
+
+
+def _members(tokens):
+    """Locate bare member and label tokens, including split :: qualifiers."""
+    by_line = defaultdict(list)
+    for i, t in enumerate(tokens):
+        if not t.text.isidentifier():
+            continue
+        left = [p.text for p in tokens[max(0, i - 2):i] if p.line == t.line]
+        right = [p.text for p in tokens[i + 1:i + 3] if p.line == t.line]
+        if (left[-1:] in (["."], ["::"]) or left == [":", ":"]
+                or right[:1] == [":"] and right != [":", ":"]):
+            by_line[t.line].append(t)
+    return by_line
+
+
+def _replaced(t, changes):
+    """Replay the draft edits forward until one consumes this whole token."""
+    offset = t.column - 1
+    for start, removed, inserted in reversed(changes):
+        if offset >= start + removed:
+            offset += inserted - removed
+        elif offset >= start:
+            return offset == start and removed == len(t.text)
+    return False
+
+
+def rewrite(src):
+    members = _members(src.tokens)
+    choices = defaultdict(set)
+    captures = defaultdict(set)
+    for file, rows in src.origins.items():
+        for owner, line, changes, declared, bindings in rows:
+            if (owner or file) != str(src.path):
+                continue
+            for t in members.get(line, ()):
+                if t.text in bindings and not declared.get(t.text):
+                    choices[t.start].add(_replaced(t, changes))
+
+    for pos, (name, decision) in src.trace("substitutions"):
+        start = src.offset(*pos)
+        if isinstance(decision, list):
+            literal = "[" + ", ".join(" ".join(row) for row in decision) + "]"
+            captures[start].add((name, literal))
+        else:
+            choices[start].add(decision)
+
+    for t in src.tokens:
+        options = choices.get(t.start)
+        if options and True in options and t.text.isidentifier():
+            if False in options:
+                src.review(t.start, "this member is literal in some rows and substituted in others")
+            else:
+                src.replace(t.start, t.end, lambda render, t=t: "{" + render(t.start, t.end) + "}")
+        if t.start in captures:
+            options = captures[t.start]
+            name, literal = next(iter(options))
+            if len(options) != 1 or name != t.text:
+                src.review(t.start, "specialize this table selector with its captured bindings")
+            else:
+                src.replace(t.start, t.end, literal)
