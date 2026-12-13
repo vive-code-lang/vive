@@ -23,7 +23,8 @@ private def source? (dst : Nat) : Instr → Option (Nat × Method)
   | .step (.object (.lend i h n t)) .. => if i = dst then some (h,.elements n t) else none
   | .step (.host (.shareBytes i h)) .. => if i = dst then some (h,.shared) else none
   | .step (.lendOctets i h) .. => if i = dst then some (h,.dense) else none
-  | .step (.object (.view i h a n ⟨layout,.same⟩)) .. => if i = dst then some (h,.view a n layout) else none
+  | .step (.object (.view i h a n v)) .. =>
+    if ok : i = dst ∧ v.byElement then some (h,.view a n ⟨v,ok.2⟩) else none
   | .step (.openSpan i h a n) .. => if i = dst then some (h,.span a n) else none
   | .step (.openSlice i h a n) .. => if i = dst then some (h,.slice a n) else none
   | .step (.openWindow ⟨i,h,a,n,none⟩) .. => if i = dst then some (h,.bytes a n) else none
@@ -106,9 +107,9 @@ private def supply (g : Checked) (q : CheckedProc) (actuals : List Nat) (slot : 
 def scopedLoan (g : Checked) (q : CheckedProc) (slot dst : Nat)
     (mode : Option Method) (want : Option Bounds) : Bool :=
   match mode with
-  | some (.view _ _ layout) =>
+  | some (.view _ _ opening) =>
     want.isSome && decide ((ObjectShape.opening g.records (Check.slotAt q.decl slot).ty
-      (Check.slotAt q.decl dst).ty).toOption = some ⟨layout,.same⟩)
+      (Check.slotAt q.decl dst).ty).toOption = some opening.val)
   | some (.elements .slice t) =>
     (Check.slotAt q.decl slot).ty == .slice t && (Check.slotAt q.decl dst).ty == .view false t
   | _ => true

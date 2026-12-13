@@ -33,9 +33,10 @@ inductive Image (s : Slots) (raw : Reference.Value) (m : Memory) : Method → Re
       Image s raw m (.slice a b) (.slice view.array view.start view.stop) m
   | view (carrier : raw = .byteView parent) (start : readArg s a = .ok i) (count : readArg s b = .ok n)
       (fits : i.toNat + n.toNat ≤ parent.length) :
-      Image s raw m (.view a b layout)
-        (.byteView {parent with start := if n.toNat == 0 then parent.start else parent.start + i.toNat * layout.size,
-                                length := n.toNat}) m
+      Image s raw m (.view a b opening)
+        (.byteView {parent with
+          start := if n.toNat == 0 then parent.start else parent.start + i.toNat * opening.val.layout.size,
+          length := if opening.val.mode == .toBytes then n.toNat * opening.val.layout.size else n.toNat}) m
   | bytes (view : raw = .byteView parent) (start : readArg s a = .ok i) (count : readArg s b = .ok n)
       (projected : parent.window i.toNat n.toNat = some child) :
       Image s raw m (.bytes a b) (.byteView child) m
@@ -94,12 +95,12 @@ theorem Method.image {c : Method} (ran : runOp policy s m (c.operation dst owner
         rw [hit]
         exact words) start count cut,rfl⟩
     · cases done; contradiction
-  | view a b layout =>
+  | view a b opening =>
     obtain ⟨parent,read,more⟩ := Result.bind_ok ran
     obtain ⟨i,start,more⟩ := Result.bind_ok more
     obtain ⟨n,count,done⟩ := Result.bind_ok more
     dsimp only at done
-    rw [if_pos (show (ObjectShape.Opening.mk layout .same).byElement = true from rfl)] at done
+    rw [if_pos opening.property] at done
     split at done
     · cases done; contradiction
     · rename_i fits

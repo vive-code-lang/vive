@@ -15,7 +15,7 @@ inductive Method where
   | shared
   | elements (extent : LoanExtent) (elem : Ty)
   | slice (first count : Arg)
-  | view (first count : Arg) (layout : ObjectShape.Layout)
+  | view (first count : Arg) (opening : {v : ObjectShape.Opening // v.byElement})
   | bytes (first count : Arg)
   | span (first count : Arg)
   deriving DecidableEq
@@ -28,7 +28,7 @@ def Method.operation (d h : Nat) : Method → Op
   | .elements n t => .object (.lend d h n t)
   | .slice a b => .openSlice d h a b
   | .span a b => .openSpan d h a b
-  | .view a b layout => .object (.view d h a b ⟨layout,.same⟩)
+  | .view a b opening => .object (.view d h a b opening.val)
   | .bytes a b => .openWindow ⟨d,h,a,b,none⟩
 
 @[simp] def Method.bounds? : Method → Option (Arg × Arg)

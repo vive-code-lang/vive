@@ -20,7 +20,7 @@ private theorem length (step : Performs g d policy s (.len n src) sample ok t)
   | scheduled no => cases no
 
 def opening (layout : Option ObjectShape.Layout) (first count : Arg) :=
-  layout.elim (.bytes first count) (Method.view first count)
+  layout.elim (.bytes first count) fun row => Method.view first count ⟨⟨row,.same⟩,rfl⟩
 
 @[simp] private theorem opening_coordinates (layout : Option ObjectShape.Layout) :
     (opening layout first count).coordinates = [first,count] := by cases layout <;> rfl

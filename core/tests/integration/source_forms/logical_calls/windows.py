@@ -226,9 +226,11 @@ pub fn caller(src:bytes, width i:word) -> accepted value returned:word
   zero := u8(0)
   buffer.repeat data 4 zero?
   using data"""]:
-            fn = self.export(copy + f"""pub fn caller(width:word) -> status first second:word
+            fn = self.export(copy + f"""fn seed(edit dst:mutbytes)
+  dst[0] = 7
+pub fn caller(width:word) -> status first second:word
   {storage}
-  data[0] = 7
+  if !try seed(edit data[..]) fail
   status = 0
   on fail goto finished
   if try invoke copy(data[..width], edit data[width,width], n, reason)
