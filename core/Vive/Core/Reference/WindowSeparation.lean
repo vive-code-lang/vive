@@ -30,12 +30,14 @@ private theorem touched (r : WindowSlice s w parent child) (width : w.stride = n
   simp only [extent,Nat.add_mul] at hit ⊢
   by_cases empty : k.toNat = 0 <;> simp [empty] at hit <;> omega
 
-private theorem empty (r : WindowSlice s w parent child) (zero : w.count = .lit 0)
-    (width : w.stride = n) (hit : covers (extent child n) region pos) : False := by
-  obtain ⟨_,_,_,read,lower,upper⟩ := touched r width hit
+theorem WindowSlice.empty (r : WindowSlice s w parent child) (zero : w.count = .lit 0)
+    (hit : covers (extent child n) region pos) : False := by
+  obtain ⟨_,_,_,read,view⟩ := r
   rw [zero] at read
   cases read
-  simp at upper
+  unfold ByteView.window at view
+  split at view <;> cases view
+  simp [covers,extent] at hit
   omega
 
 /-- Adjacent element ranges remain disjoint in bytes. Empty ranges can
@@ -45,14 +47,14 @@ theorem Portion.apart (left : Portion s parent x a) (right : Portion s parent y 
     (ok : windowsApart a b = true) (l : covers (extent x n) r i) (h : covers (extent y n) r i) : False := by
   cases a <;> cases b
   · contradiction
-  · exact empty right (by simpa [windowsApart] using ok) (bw _ rfl) h
-  · exact empty left (by simpa [windowsApart] using ok) (aw _ rfl) l
+  · exact WindowSlice.empty right (by simpa [windowsApart] using ok) h
+  · exact WindowSlice.empty left (by simpa [windowsApart] using ok) l
   · simp only [windowsApart,Bool.or_eq_true,decide_eq_true_eq] at ok
     obtain ⟨_,_,u,un,ux,uy⟩ := touched left (aw _ rfl) l
     obtain ⟨_,_,v,vn,vx,vy⟩ := touched right (bw _ rfl) h
     rcases ok with ((zero | zero) | before) | before
-    · exact empty left zero (aw _ rfl) l
-    · exact empty right zero (bw _ rfl) h
+    · exact WindowSlice.empty left zero l
+    · exact WindowSlice.empty right zero h
     · have := Nat.mul_le_mul_right n (ByteRanges.Window.before_sound before u un v)
       omega
     · have := Nat.mul_le_mul_right n (ByteRanges.Window.before_sound before v vn u)

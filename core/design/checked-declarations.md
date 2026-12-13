@@ -790,8 +790,9 @@ still needs to be transferred or disposed of.
 A tested call can read `data[..n]` and edit `data[n,n]` when
 `data` is a mutable byte view, an octet array or a byte buffer.
 Call preflight checks both ranges. A private worker lends them together
-using `borrow.place` to return each prepared descriptor intact. It can
-also lend a literal empty window alongside the whole view. The
+using `borrow.place` to return each prepared descriptor intact. When an
+empty window accompanies a whole byte or typed view, the whole operand
+passes through preflight with its original address and length. The
 [projection proof](../Vive/Compiler/Correspondence/Framed/Grants/Siblings.lean)
 follows each descriptor to the caller’s next invocation.
 In the [matched copy](../tests/integration/source_forms/logical_calls/windows.py),

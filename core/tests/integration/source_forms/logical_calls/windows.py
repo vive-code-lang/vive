@@ -268,19 +268,21 @@ pub fn caller(width:word) -> status first second:word
             self.check_framed("sourceOwnership")
 
     def test_empty_window_beside_whole_view(self):
-        fn = self.export("""fn touch(empty:bytes<u24be>, edit whole:mutbytes<u24be>):word
+        for view, slot, values in [("bytes<u24be>", c.c_uint8, (1, 2, 3, 4, 5, 6)),
+                                   ("view<word>", WORD, (1, 0x040506))]:
+            fn = self.export(f"""fn touch(empty:{view}, edit whole:mut{view}):word
   guard empty.len == 0
   whole[0] = 9
   return whole.len
-pub fn caller(edit data:mutbytes<u24be>) -> width first last:word
+pub fn caller(edit data:mut{view}) -> width first last:word
   if try invoke touch(data[0,0], edit data, n)
     return n, data[0], data[n - 1]
   return 0, 0, 0
-""", [BYTE, c.c_size_t])
-        data = (c.c_uint8 * 6)(1, 2, 3, 4, 5, 6)
-        assert observe(fn, data, 6) == (2, 9, 0x040506)
-        assert observe(fn, data, 0) == (0, 0, 0)
-        self.check_framed()
+""", [c.POINTER(slot), c.c_size_t])
+            data = (slot * len(values))(*values)
+            assert observe(fn, data, len(data)) == (2, 9, 0x040506)
+            assert observe(fn, data, 0) == (0, 0, 0)
+            self.check_framed("renderedObjects")
 
     def test_returned_byte_view_of_local_array(self):
         self.source.write_text("""fn borrow(edit src:mutbytes) -> out:mutbytes@src

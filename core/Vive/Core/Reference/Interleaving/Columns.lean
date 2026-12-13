@@ -10,7 +10,7 @@ inductive Coordinate where
   | start
   | aligned (stride : Nat)
   | field (stride : Nat) (area : FieldRange) (next : Coordinate)
-  | unknown
+  | unknown | empty
   deriving DecidableEq, Inhabited
 
 namespace Coordinate
@@ -22,9 +22,11 @@ def valid (base : Nat) (v : ByteView) : Coordinate → Prop
     r.stop ≤ n ∧ ∃ i, base + i*n + r.start ≤ v.start ∧ v.start + v.length ≤ base + i*n + r.stop ∧
       valid (base + i*n + r.start) v sub
   | .unknown => True
+  | .empty => ∀ r i, ¬covers v r i
 
 def after : Coordinate → Coordinate → Coordinate
   | .start, next => next
+  | .empty, _ | .aligned _, .empty | .field .., .empty | .unknown, .empty => .empty
   | .aligned n, .start => .aligned n
   | .aligned n, .aligned k => if k = n then .aligned k else .unknown
   | .aligned n, .field k r sub => if k = n then .field k r sub else .unknown
@@ -38,12 +40,16 @@ theorem follow {old next : Coordinate} (held : old.valid base v)
   | start => cases held; exact formed
   | field n r sub ih =>
     obtain ⟨room,i,lo,hi,rest⟩ := held
-    exact ⟨room,i,Nat.le_trans lo inside.lower,Nat.le_trans inside.upper hi,ih rest⟩
-  | unknown => exact True.intro
+    cases next <;> first
+      | exact formed
+      | exact ⟨room,i,Nat.le_trans lo inside.lower,Nat.le_trans inside.upper hi,ih rest⟩
+  | empty => exact fun r i hit => held r i (hit.inside inside)
+  | unknown => cases next <;> first | exact True.intro | exact formed
   | aligned n =>
     obtain ⟨i,offset⟩ := held
     cases next with
     | start => exact ⟨i,formed.trans offset⟩
+    | empty => exact formed
     | unknown => exact True.intro
     | aligned k =>
       by_cases e : k = n
@@ -61,6 +67,7 @@ theorem follow {old next : Coordinate} (held : old.valid base v)
       · simp [after,e,valid]
 
 def separate : Coordinate → Coordinate → Bool
+  | .empty, _ | _, .empty => true
   | .field n x a, .field k y b => n == k && (x.apart y || (x.start == y.start && a.separate b))
   | _,_ => false
 
@@ -70,8 +77,10 @@ private theorem rowIndex {i n pos base : Nat} (lo : base + i*n ≤ pos) (hi : po
 theorem apart {left right : Coordinate} (sep : left.separate right) (l : left.valid base v)
     (r : right.valid base w) (x : covers v bank pos) (y : covers w bank pos) : False := by
   induction left generalizing base right with
+  | empty => exact l _ _ x
   | field n a sub ih =>
     cases right <;> try contradiction
+    case empty => exact r _ _ y
     obtain ⟨same,split⟩ := Bool.and_eq_true_iff.mp sep
     cases eq_of_beq same
     obtain ⟨ra,i,loa,hia,lsub⟩ := l
@@ -85,7 +94,7 @@ theorem apart {left right : Coordinate} (sep : left.separate right) (l : left.va
     have same := (row i (by omega) (by omega)).symm.trans (row j (by omega) (by omega))
     rw [same,eq_of_beq origin] at lsub
     exact ih fields lsub rsub
-  | start | unknown | aligned => cases right <;> contradiction
+  | start | unknown | aligned => cases right <;> first | contradiction | exact r _ _ y
 
 def ofOp : Op → Coordinate
   | .object (.project _ _ _ pr) => .field pr.parent.layout.size pr.range .start

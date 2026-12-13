@@ -15,8 +15,8 @@ variable {q : CheckedProc} {p : Frame.Order.Program} {pc : Nat} {policy : RunPol
 inductive Delivery (s : Slots) (log : List Event) (dst : Nat) : Method → Reference.Value → Prop where
   | opened {effect : Reference.Effect} (source : raw = v ∨ raw = .reference v) (image : Image s raw m method item effect.mem)
       (observed : Event.primitive m effect ∈ log) (received : liveAt s dst = .ok item) : Delivery s log dst method v
-  | returned (b : Siblings.Call) (place : b.dst = dst) (observed : b.Receipt s log v child)
-      (received : liveAt s dst = .ok (.byteView child)) : Delivery s log dst b.method (.byteView v)
+  | returned (b : Siblings.Call) (place : b.dst = dst) (mode : b.method? = some method) (observed : b.Receipt s log v child)
+      (received : liveAt s dst = .ok (.byteView child)) : Delivery s log dst method (.byteView v)
 
 def Contains (s : Slots) (log : List Event) (slot : Nat) (path : Core.PlacePath) (dst : Nat) : Option Method → Prop
   | none => readPlace s slot path = liveAt s dst
@@ -72,9 +72,12 @@ theorem Carrier.image {slot dst : Nat} {path : Core.PlacePath} (h : Carrier g q 
   | sibling b bare parent child valid =>
     subst path; subst slot
     obtain ⟨v,sub,seen,held⟩ := valid.delivered size path_ call
-    refine ⟨.byteView v,?_,.returned b child seen (child ▸ held)⟩
-    rw [Custody.read_select,seen.current.1]
-    rfl
+    have primary : readPlace s b.parent {} = .ok (.byteView v) := by rw [Custody.read_select,seen.current.1]; rfl
+    cases mode : b.method?
+    · have nil : b.part? = none := by simpa [Siblings.Call.method?] using mode
+      have eq : sub = v := by simpa [nil,Portion] using seen.current.2
+      exact primary.trans (eq ▸ child ▸ held).symm
+    · exact ⟨.byteView v,primary,.returned b child mode seen (child ▸ held)⟩
   | issued r e route target cert _ =>
     subst slot; subst path; subst dst
     exact ((cert.issued size path_ call use_).image size cert.1).contains

@@ -497,12 +497,7 @@ def lend (site : Surface.Site) (fields : List Source.Formal) (actual : Array Nam
       let loans := Surface.Frame.Sibling.loans group ((← typeOf x.actual).bind calls.storageType?)
       let target ← siblingWorker site loans
       let slots ← loans.mapM fun ty => temporary ty.spelling
-      let views ← Surface.Frame.Sibling.arguments group x.actual (fun v => actual[v.position]!.bounds?) do
-        let len ← temporary
-        if ((← typeOf x.actual).bind calls.storageType?).any Core.Ty.isByteView then
-          effect site "bytes.len" [len,x.actual]
-        else effect site "read.place" [len,x.actual,"len"]
-        pure len
+      let views := group.toList.map fun v => actual[v.position]!.bounds?.getD x.actual
       effect site "call" (target :: views ++ slots) .propagate
       for v in group, dst in slots do
         let src := actual[v.position]!

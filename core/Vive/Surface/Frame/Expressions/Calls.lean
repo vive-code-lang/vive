@@ -250,13 +250,7 @@ private def lendArguments (t : Token) (slots : List (Source.Formal × String))
       let loans := Sibling.loans group ((← placeType src).bind calls.storageType?)
       let target ← siblingWorker t loans
       let children ← loans.mapM fun ty => freshSlot ty.spelling
-      let cut? := fun (v : Sibling) => (extent? v.position fields[v.position]!).map (windowText src)
-      let actuals ← Sibling.arguments group src cut? do
-        let len ← freshWord
-        if ((← placeType src).bind calls.storageType?).any Core.Ty.isByteView then
-          emit t.toSite ["bytes.len",len,src]
-        else emit t.toSite (Core.FieldProjection.words len src ["len"])
-        pure len
+      let actuals := group.toList.map fun v => (extent? v.position fields[v.position]!).elim src (windowText src)
       emitCall t.toSite target (actuals ++ children) .propagate
       for sibling in group, dst in children do places := places.set! sibling.position dst
       siblings := siblings.erase src

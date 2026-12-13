@@ -78,8 +78,19 @@ theorem Frames.valid.issue (prior : Frames.valid o m) (fresh : Origin.valid f m)
     · exact prior unit old
     · cases List.mem_singleton.mp last; exact fresh
 
+private def coordinate (w : CallWindow) : Coordinate :=
+  if w.count == .lit 0 then .empty else .unknown
+
+private theorem cut_coordinate (cut : WindowSlice s w parent child) :
+    (coordinate w).valid parent.start (extent n child) := by
+  unfold coordinate
+  split
+  · rename_i zero
+    exact fun _ _ hit => cut.empty (eq_of_beq zero) (n := max 1 n) (by simpa [extent,ByteOrigin.extent_scale] using hit)
+  · exact True.intro
+
 private def Shape.atWindow (frame : Nat) (d : Proc) (i : Nat) : Option CallWindow → Shape → Shape
-  | some _, .bytes roots w n => .bytes (⟨frame,i,.start⟩::roots.advance .unknown) (w && editableAt d i) n
+  | some win, .bytes roots w n => .bytes (⟨frame,i,.start⟩::roots.advance (coordinate win)) (w && editableAt d i) n
   | _, other => other
 
 def rebase (frame : Nat) (row : Shapes) (d : Proc) (xs : List Nat) (ws : List CallWindow) : Shapes :=
@@ -106,7 +117,7 @@ private theorem Received.shape {shape : Shape} (h : Received s win old new) (see
   | part cut =>
     obtain ⟨roots,w,n,rfl,prior⟩ := Shape.byte seen
     have within := enclosed (win := some _) cut units
-    have narrow := (prior.grow (issued_grows (f := Origin.mk d args sizes) (ws := ws))).narrow within
+    have narrow := (prior.grow (issued_grows (f := Origin.mk d args sizes) (ws := ws))).advance within (cut_coordinate cut)
     have someCut : ws.isEmpty = false := by cases ws <;> first | contradiction | rfl
     refine ⟨_,rfl,by simp,fun pos member => ?_⟩
     rcases List.mem_cons.mp member with rfl | earlier

@@ -14,7 +14,7 @@ inductive Carrier (g : Checked) (q : CheckedProc) (actuals : List Nat) (slot : N
   | bridge (size raw : Nat) (bare : path = {}) (first : (windowRoute slot raw size).Valid g q operand)
       (last : (windowRoute raw dst size).Valid g q operand) : Carrier g q actuals slot path dst operand (some (.window size))
   | sibling (b : Siblings.Call) (bare : path = {}) (parent : b.parent = slot) (child : b.dst = dst)
-      (valid : b.Valid g q actuals) : Carrier g q actuals slot path dst operand (some b.method)
+      (valid : b.Valid g q actuals) : Carrier g q actuals slot path dst operand b.method?
   | same (held : slot = dst) (root : path = {}) : Carrier g q actuals slot path dst operand none
   | issued (r : Route) (held : r.slot = slot) (root : r.path = path) (borrowed : r.target = dst)
       (flow : r.Valid g q operand) (closed : Sealed r g q operand) : Carrier g q actuals slot path dst operand (some r.method)
@@ -31,10 +31,10 @@ private def source? (dst : Nat) : Instr → Option (Nat × Method)
   | _ => none
 
 private def candidate (g : Checked) (q : CheckedProc) (actuals : List Nat) (slot : Nat) (path : Core.PlacePath)
-    (dst operand holder : Nat) (method : Method) (worker? : Option Siblings.Call := none) :
-    Option (PLift (Carrier g q actuals slot path dst operand (some method))) := do
+    (dst operand holder : Nat) (method : Option Method) (worker? : Option Siblings.Call := none) :
+    Option (PLift (Carrier g q actuals slot path dst operand method)) := do
   if let some b := worker? then
-    if ok : path = {} ∧ b.parent = slot ∧ b.dst = dst ∧ b.method = method then
+    if ok : path = {} ∧ b.parent = slot ∧ b.dst = dst ∧ b.method? = method then
       let checked ← b.check g q actuals
       return ⟨ok.2.2.2 ▸ .sibling b ok.1 ok.2.1 ok.2.2.1 checked.down⟩
     none
@@ -44,14 +44,15 @@ private def candidate (g : Checked) (q : CheckedProc) (actuals : List Nat) (slot
     let ends ← r.seal g q operand
     return ⟨.issued r rfl rfl rfl ok.down ends.down⟩
   match method with
-  | .bytes (.lit 0) (.reg n) =>
+  | none => none
+  | some (.bytes (.lit 0) (.reg n)) =>
     if holder == slot then issue (.window n)
     else if bare : path = {} then do
       let first ← (windowRoute slot holder n).check g q operand
       let last ← (windowRoute holder dst n).check g q operand
       return ⟨.bridge n holder bare first.down last.down⟩
     else none
-  | m => issue m
+  | some m => issue m
 
 /-- A subrange of inline elements has two descriptors. The full loan
     remains available until the call returns, while its clipped child
@@ -90,16 +91,16 @@ private def supply (g : Checked) (q : CheckedProc) (actuals : List Nat) (slot : 
   if same : slot = dst ∧ path = {} then some (Supply.direct (.same same.1 same.2))
   else q.code.findSome? fun ins => do
     let worker? := Siblings.Call.candidate? g q dst ins
-    let (full,method) ← source? dst ins <|> worker?.map (fun b => (b.parent,b.method))
+    let (full,method) ← (source? dst ins).map (fun (s,m) => (s,some m)) <|> worker?.map (fun b => (b.parent,b.method?))
     if let some proof := candidate g q actuals slot path dst dst full method worker? then
       return Supply.direct proof.down
-    unless method matches .view .. | .bytes .. do none
+    unless method matches some (.view ..) | some (.bytes ..) | none do none
     let cut ← candidate g q actuals full {} dst dst full method worker?
     q.code.findSome? fun loan => do
       let (holder,initial) ← source? full loan
-      if shape : typedProjection g q slot full path (some initial) (some method) then
-        let owner ← candidate g q actuals slot path full dst holder initial
-        return ⟨full,some initial,some method,owner.down,cut.down,shape⟩
+      if shape : typedProjection g q slot full path (some initial) method then
+        let owner ← candidate g q actuals slot path full dst holder (some initial)
+        return ⟨full,some initial,method,owner.down,cut.down,shape⟩
       none
 
 /-- A view opens the requested interval. A slice lends its whole

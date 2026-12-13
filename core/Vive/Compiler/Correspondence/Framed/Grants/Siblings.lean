@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Grants.Image
 import Vive.Core.Optimize.LoanSplitProof
+import Vive.Core.WordInputs
+import Vive.Core.Reference.WindowSeparation
 
 /-! When a call lends disjoint byte ranges, its grant worker returns
     each prepared descriptor intact. Check the direct reborrow and
@@ -22,62 +24,78 @@ structure Call where
   types : List Ty
   args : List Nat
   windows : List CallWindow
-  part : CallWindow
+  input : Nat
   layout : Option ObjectShape.Layout
-  last : CallWindow
+  last : Nat
   out : Nat
 
 namespace Call
 variable {b : Call}
 
 def op (b : Call) : Op := .call b.name b.types b.args b.windows
-def method (b : Call) := opening b.layout b.part.start b.part.count
-def route (b : Call) : Route := ⟨⟨b.parent,{},b.parent⟩,b.dst,b.method⟩
+def part? (b : Call) := b.windows.find? (·.position == b.input)
+def method? (b : Call) := b.part?.map fun w => opening b.layout w.start w.count
+/-- Without a cut, the route keeps just the parent descriptor in scope. -/
+def route (b : Call) : Route := ⟨⟨b.parent,{},b.parent⟩,b.dst,b.method?.getD .shared⟩
 
 abbrev Positions (b : Call) :=
-  (b.part.stride = b.layout.elim 1 (·.size) ∧ (b.windows.map (·.position)).Nodup) ∧ (∀ w ∈ b.windows, w.position < b.args.length ∧ w.position ≠ b.out) ∧
-  b.part ∈ b.windows ∧ b.args[b.part.position]? = some b.parent ∧
-  b.last ∈ b.windows ∧ Analysis.ListCounts.Last b.args b.parent b.last.position ∧ Analysis.ListCounts.Last b.args b.dst b.out
+  (b.windows.map (·.position)).Nodup ∧ (∀ w ∈ b.windows, w.position < b.args.length ∧ w.position ≠ b.out) ∧
+  b.part?.all (·.stride == b.layout.elim 1 (·.size)) ∧ b.args[b.input]? = some b.parent ∧
+  (∃ w ∈ b.windows, b.args[w.position]? = some b.parent) ∧
+  Analysis.ListCounts.Last b.args b.parent b.last ∧ Analysis.ListCounts.Last b.args b.dst b.out
 
 abbrev Worker (b : Call) (q : CheckedProc) :=
-  q.decl.nativeLeaf = none ∧ b.args.length = q.decl.args.length ∧ LoanSplit.forwards b.part.position b.out q
+  q.decl.nativeLeaf = none ∧ b.args.length = q.decl.args.length ∧ LoanSplit.forwards b.input b.out q ∧
+  q.code.all (ScalarInputs.keeps b.last)
 
 private theorem copied {args : Slots} (checked : b.Worker q) (positions : b.Positions)
     (ready : prepareCall s b.args b.windows = .ok (some (args,parents)))
     (history : Provider.History g policy supply q (entrySlots q args) pc back)
     (ret : q.code[pc]? = some (.ret true)) :
     ∃ v child, s[b.parent]! = some (.byteView v) ∧
-      (restoreParents parents back)[b.out]! = some (.byteView child) ∧ WindowSlice s b.part v child := by
-  obtain ⟨_,arity,passes⟩ := checked
-  obtain ⟨⟨_,single⟩,range_,use_,base,_,_,dst⟩ := positions
+      (restoreParents parents back)[b.out]! = some (.byteView child) ∧ Portion s v child b.part? := by
+  obtain ⟨_,arity,passes,_⟩ := checked
+  obtain ⟨single,range_,_,base,⟨anchor,here,host⟩,_,dst⟩ := positions
   have fits := fun w h => (range_ w h).1
   have n := prepare_size ready
   have size := entrySlots_width (q:=q) (n.trans arity)
   rcases prepare_exact b.windows (preparedInputs ready fits) single with no|⟨_,_,prep,all⟩
   · rw [ready] at no; cases no
   cases Option.some.inj (Except.ok.inj (prep.symm.trans ready))
-  obtain ⟨v,child,source,target,cut⟩ := all b.part use_
   have space : b.out < (entrySlots q args).size := by
     have output := (List.getElem?_eq_some_iff.mp dst.1).1
     simpa [size,Proc.slots,←arity] using Nat.lt_add_right q.decl.locals.length output
-  refine ⟨v,child,by simpa [base] using source,?_,cut⟩
   rw [restore_plain_value ready (fun w h => (range_ w h).2),LoanSplit.forwarded passes space history ret,
-    entrySlots_value (n.symm ▸ fits _ use_)]
-  exact target
+    entrySlots_value (n.symm ▸ (List.getElem?_eq_some_iff.mp base).1)]
+  cases part : b.part? with
+  | some w =>
+    have pos := List.find?_some part
+    have index : w.position = b.input := by simpa using pos
+    obtain ⟨v,child,source,target,cut⟩ := all w (List.mem_of_find?_eq_some part)
+    exact ⟨v,child,by simpa [index,base] using source,index ▸ target,cut⟩
+  | none =>
+    obtain ⟨v,_,source,_⟩ := all anchor here
+    have plain : ∀ w ∈ b.windows, w.position ≠ b.input := by simpa [part?] using part
+    rw [prepare_value ready plain base]
+    have held : s[b.parent]! = some (.byteView v) := by simpa [host] using source
+    exact ⟨v,v,held,held,rfl⟩
 
 /-- The caller sees a successful projection and the same child in
     the returned frame. Keep its coordinates until their use. -/
 def Receipt (b : Call) (s : Slots) (log : List Event) (v child : ByteView) :=
   ∃ before returned, Event.returned (Frame.Order.invocation before b.name b.types b.args b.windows) true returned ∈ log ∧
     b.Positions ∧ before[b.parent]! = some (.byteView v) ∧ returned[b.out]! = some (.byteView child) ∧
-    WindowSlice before b.part v child ∧ b.route.Available s before
+    Portion before v child b.part? ∧ b.route.Available s before
 
 theorem Receipt.current (h : b.Receipt s log v child) :
-    liveAt s b.parent = .ok (.byteView v) ∧ WindowSlice s b.part v child := by
-  obtain ⟨_,_,_,_,source,_,⟨a,n,start,count,cut⟩,held⟩ := h
-  exact ⟨(held (.reg b.parent) (by simp [Route.keys,route])).trans (liveAt_iff.mpr source),
-    a,n,(sameArg (held _ (by simp [Route.keys,route,method]))).trans start,
-    (sameArg (held _ (by simp [Route.keys,route,method]))).trans count,cut⟩
+    liveAt s b.parent = .ok (.byteView v) ∧ Portion s v child b.part? := by
+  obtain ⟨_,_,_,_,source,_,part,held⟩ := h
+  refine ⟨(held (.reg b.parent) (by simp [Route.keys,route])).trans (liveAt_iff.mpr source),?_⟩
+  cases selected : b.part? <;> rw [selected] at part
+  · exact part
+  obtain ⟨a,n,start,count,cut⟩ := part
+  exact ⟨a,n,(sameArg (held _ (by simp [Route.keys,route,method?,selected]))).trans start,
+    (sameArg (held _ (by simp [Route.keys,route,method?,selected]))).trans count,cut⟩
 
 private def issued (b : Call) (s : Slots) (log : List Event) :=
   ∃ v child, b.Receipt s log v child ∧ liveAt s b.dst = .ok (.byteView child)
@@ -97,17 +115,16 @@ structure Valid (b : Call) (g : Checked) (q : CheckedProc) (actuals : List Nat) 
   source : b.parent < q.decl.slots.length
   slot : b.dst < q.decl.slots.length
   roles : b.Positions
-  stable : b.method.coordinates.all (Frame.Lifetime.stable b.op)
+  stable : b.route.method.coordinates.all (Frame.Lifetime.stable b.op)
   helper : ∃ w, g.findProc? b.name = some w ∧ b.Worker w
   consumed : ∀ pc state, b.flow.Seen g q pc state → consumes q actuals pc → state = true
 
 private theorem accept (h : b.Valid g q actuals) (width : s.size = q.decl.slots.length)
     (took : Performs g q.decl policy s b.op sample true t) : b.issued t (log ++ [sample]) := by
   obtain ⟨src,dst,positions,coords,⟨q',target,worker⟩,_⟩ := h
-  have ⟨final,last,output⟩ := positions.2.2.2.2
+  have ⟨_,last,output⟩ := positions.2.2.2.2
   have keep := fun a mem => Frame.Lifetime.unchanged took (List.all_eq_true.mp coords a mem)
   unfold op at took
-  have restored := took.parent target worker.1 final last.1 last.2 (width.symm ▸ src)
   generalize ws : b.windows = wins at took
   generalize tag : true = ok at took
   cases took with
@@ -118,6 +135,8 @@ private theorem accept (h : b.Valid g q actuals) (width : s.size = q.decl.slots.
     cases tag
     subst wins
     obtain ⟨_,_,_,_,_,prep,history,ret,rfl⟩ := reply.worker target worker.1
+    have preserved := WordInputs.reference_kept worker.2.2.2 history.toRaw
+    have restored := restored_slot last.1 last.2 (width.symm ▸ src) (restore_formal prep last.1 preserved)
     obtain ⟨v,child,raw,arrived,cut⟩ := copied worker positions prep history ret
     refine ⟨v,child,⟨_,_,by simp,positions,raw,arrived,cut,?_⟩,?_⟩
     · intro key member
@@ -157,7 +176,7 @@ def check (b : Call) (g : Checked) (q : CheckedProc) (actuals : List Nat) : Opti
   | none => none
   | some w =>
     if outer : b.parent < q.decl.slots.length ∧ b.dst < q.decl.slots.length ∧ b.Positions ∧
-        b.method.coordinates.all (Frame.Lifetime.stable b.op) then
+        b.route.method.coordinates.all (Frame.Lifetime.stable b.op) then
       if worker : b.Worker w then
         let kept ← (b.flow.checkAt g q (consumes q actuals) "missing view grant").toOption
         return ⟨outer.1,outer.2.1,outer.2.2.1,outer.2.2.2,⟨w,target,worker⟩,kept.down⟩
@@ -167,13 +186,14 @@ def candidate? (g : Checked) (q : CheckedProc) (dst : Nat) : Instr → Option Ca
   | .step (.call name ts ids ws) .. => do
     guard (!ws.isEmpty)
     let out ← ids.idxOf? dst
-    let part ← ws.find? (fun w => w.position + ids.length / 2 == out)
-    let src ← ids[part.position]?
-    let last ← ws.find? fun w => decide (Analysis.ListCounts.Last ids src w.position)
+    let count := ids.length / 2
+    guard (out ≥ count)
+    let input := out - count
+    let src ← ids[input]?
     let layout ← match q.decl.slots[src]!.ty with
       | .view _ elem => (ObjectShape.layoutOf g.records elem).toOption.map some
       | _ => some none
-    return ⟨src,dst,name,ts,ids,ws,part,layout,last,out⟩
+    return ⟨src,dst,name,ts,ids,ws,input,layout,count-1,out⟩
   | _ => none
 
 end Call
