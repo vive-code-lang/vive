@@ -8,7 +8,7 @@ CORE=HERE.parents[1]
 with tempfile.TemporaryDirectory() as tmp:
     root=Path(tmp)
     lib=("std.slice_split_predicate (SliceSplit, SplitAtMost, SplitBothEnds, SplitBounds, "
-         "SplitProbe, SplitScan, slice_split, slice_split_answer, slice_split_finish, "
+         "SplitProbe, SplitScan, slice_split, slice_split_answer as answer, slice_split_finish, "
          "slice_split_next, slice_split_next_back)")
     tests={
         "bounded_back":("expected SliceSplit<word,SplitBothEnds>", """
@@ -21,7 +21,7 @@ end"""),
         "crossed_probe":("different view", """
 pub proc bad(a:slice<word>, b:slice<word>, probe:SplitProbe<word,SplitBothEnds>@a, yes:word) ok = err =
   locals scan:SplitScan<word,SplitBothEnds>@b
-  call slice_split_answer<word,SplitBothEnds> b probe yes scan -> issue issue
+  call answer<word,SplitBothEnds> b probe yes scan -> issue issue
 issue:
   fault
 end"""),
@@ -55,4 +55,6 @@ end""")
         src=root/(label+".vive");src.write_text("import "+lib+"\n"+body+"\n")
         r=sp.run([CORE/".lake/build/bin/vive","check",src],capture_output=True,text=True)
         assert r.returncode==1 and message in r.stderr,(label,r.returncode,r.stderr)
+        if label == "crossed_probe":
+            assert "call answer<" in r.stderr, r.stderr
         print(label,r.stderr.strip())

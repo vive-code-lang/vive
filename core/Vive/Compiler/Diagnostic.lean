@@ -36,10 +36,12 @@ def localNominals (files : Std.HashMap String Source.FileNames) (visible known :
 def file (files : Source.Files) (message : String) : String := Id.run do
   let site := files.texts.findSome? fun (path,_) => if message.startsWith (path ++ ":") then some path else none
   let path := site.getD ((files.texts.head?.map Prod.fst).getD "")
-  let visible := (files.names.getD path {}).nominals
-  let known := visible.fold (init := ({} : Source.Symbols)) fun ids label key =>
-    if ids[key]?.any (· < label) then ids else ids.insert key label
-  let names := localNominals files.names visible known
+  let scope := files.names.getD path {}
+  let mut known : Source.Symbols := {}
+  for bindings in [scope.nominals,scope.procedures,scope.tables] do
+    known := bindings.fold (init := known) fun ids label key =>
+      if ids[key]?.any (· < label) then ids else ids.insert key label
+  let names := localNominals files.names scope.nominals known
   let location := site.getD ""
   return location ++ render names (message.drop location.length)
 
