@@ -72,6 +72,7 @@ fn capture<""")
             ('record A self:A\n' + text, 'cyclic record layout'),
             ('record A b:B\nrecord B a:A\n' + text, 'cyclic record layout'),
             (text.replace('returned.bonus', 'returned.item.missing'), "has no field 'missing'"),
+            (text.replace('returned.item.ready', 'returned.item.missing'), "has no field 'missing'"),
             (twin.replace('Bundle(leaf,1)', 'Bundle(Twin(0,true),1)'), 'Twin'),
         ):
             with self.subTest(reason=reason):

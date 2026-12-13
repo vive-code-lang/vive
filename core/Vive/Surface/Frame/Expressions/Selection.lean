@@ -176,7 +176,7 @@ def Evaluator.readWindow (eval : Evaluator) (e parent : Expr) (site : Site)
   return dst
 
 def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
-    (dest : Option String) : Compile String := do
+    (dest expected : Option String) : Compile String := do
   match byteLiteralProperty? base field.text with
   | .error why => problem (base.site.token "") why
   | .ok (some n) => return ← assignSlot field.toSite dest (toString n)
@@ -216,21 +216,23 @@ def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
         let codes := (← get).codes
         if let some group := codes.groupAt? n then
           return ← assignSlot field.toSite dest (toString group.members.size)
-  let place ← resolvePlace field base
-  if !(← get).projections.isEmpty then
-    let path := ".".intercalate (place.root :: place.fields ++ [field.text])
-    if let some opened := (← get).projections[path]? then
-      return ← assignSlot field.toSite dest opened
-  let r ← match dest with | some name => pure name | none => freshSlot (← bindingType e)
-  if !place.fields.isEmpty && descriptorField field.text then
-    -- A declared field remains readable after a sibling has moved.
-    if (← fieldType? e).isNone then
-      let view ← freshSlot (← place.borrowType field)
-      emit field.toSite (Core.FieldProjection.words view place.root place.fields (borrow := true))
-      emit field.toSite (Core.FieldProjection.words r view [field.text])
-      emit field.toSite ["drop",view]
-      return r
-  emit field.toSite (Core.FieldProjection.words r place.root (place.fields ++ [field.text]))
+  let place ← resolvePlace field e
+  if place.fields.isEmpty then return ← assignSlot field.toSite dest place.root
+  let st ← get
+  let property := descriptorField field.text
+  let nested := property && place.fields.length > 1
+  let ty := if dest.isSome && !nested then none else
+    st.types[place.root]?.bind (fun parent => (st.shapes.project parent place.fields).toOption)
+  let r ← match dest with
+    | some name => pure name
+    | none => freshSlot (ty.getD (if property then "word" else expected.getD "word"))
+  if nested && ty.isNone then
+    let parent := {place with fields := place.fields.dropLast}
+    let view ← freshSlot (← parent.borrowType field)
+    emit field.toSite (Core.FieldProjection.words view place.root parent.fields (borrow := true))
+    emit field.toSite (Core.FieldProjection.words r view [field.text])
+    emit field.toSite ["drop",view]
+  else emit field.toSite (Core.FieldProjection.words r place.root place.fields)
   return r
 
 def Evaluator.readIndex (eval : Evaluator) (e base : Expr) (s : Site) (idx : Expr)

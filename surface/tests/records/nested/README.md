@@ -4,7 +4,8 @@ The [current component test](../../component/test_nested_records.py) replays all
 seven original outcomes and the deeper copy in [the follow-up](informed/CASES.json)
 using [typed record helpers](../inference/checked.vive). It also edits a nested
 field after copying, passes a layout with 512 leaf fields through a helper,
-and checks cycles and nominal mismatches.
+and checks cycles and nominal mismatches. A missing field in a condition
+is reported by name, just as it is in an arithmetic expression.
 
 ## Historical results
 

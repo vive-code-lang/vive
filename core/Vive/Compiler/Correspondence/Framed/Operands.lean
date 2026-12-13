@@ -302,8 +302,10 @@ private def namedField (base : Expr) (f : Surface.Token) (target : Option String
   let e := Expr.field base f
   let (root, fields) ← address e
   if fields.isEmpty then return ← put site target root
-  let dst ← result target (← typeFor e)
-  if fields.length > 1 && Surface.Frame.descriptorField f.text && (← typeOf (".".intercalate (root :: fields))).isNone then
+  let shapes := (← read).source.environment.shapes
+  let ty := (← get).types[root]?.bind (fun parent => (shapes.project parent fields).toOption)
+  let dst ← result target (ty.getD "word")
+  if fields.length > 1 && Surface.Frame.descriptorField f.text && ty.isNone then
     let view ← borrow site base none
     effect site "read.place" [dst, view, f.text]
     effect site "drop" [view]
