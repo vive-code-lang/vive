@@ -21,10 +21,21 @@ private def digit (site : Site) (bit : Bool) : Compile Unit :=
 private def immediate? : Expr → Option Nat
   | .literal _ n => some n
   | .field x {text := "bits", ..} => immediate? x
+  | .window (.field x {text := "bits", ..}) _ (.literal {text := "..", ..} 0) (.literal _ 64) =>
+    immediate? x
   | .call {text := "word", ..} ⟨[x]⟩ => if x matches .literal .. then none else immediate? x
   | _ => none
 
+/-- A shorter prefix masked the same immediate into a word slot. A single
+    family can use both widths at one operand. -/
+private def masked? : Expr → Option Nat
+  | .window (.field x {text := "bits", ..}) _ (.literal {text := "..", ..} 0) (.literal _ width) =>
+    if width < 64 then (immediate? x).map (· % 2^width) else none
+  | .field x {text := "bits", ..} | .call {text := "word", ..} ⟨[x]⟩ => masked? x
+  | _ => none
+
 def rawWidth (e : Expr) (target : Option String) (subtract? : Option Site := none) : Compile Unit := do
+  if let some n := masked? e then preserve e.site s!"word({n})" "masked"
   let shapes := (← get).shapes
   let some ty := target.filter shapes.fixedInteger | return
   let some d := shapes.integerDomain? ty | return
@@ -167,6 +178,7 @@ def interval (args : Array Expr) (types : Array String) (peer? : Option String) 
 /-- Constrain the shift itself. Its immediate need not inhabit the count's refinement. -/
 def shift (op : Token) (a : Expr) (count : String) : Compile Unit := do
   unless (IntegerOp.shift? op.text).isSome do return
+  if (masked? a).isSome then preserve op.toSite "word" "maskedShift"
   let some ty := (← placeType count).filter (← get).shapes.fixedInteger | return
   if let .boolean site bit := a then digit site bit
   else unless integerAtom a || (immediate? a).isSome do return

@@ -23,6 +23,14 @@ instantiate Pick(right, u8, i8)
 type Scale = range<4,70,u8>
 type Debt = range<-40,-3,i8>
 
+family Prefix name width
+  fn name():word
+    n := word(u8(255) +% 1.bits[..{width}])
+    on fail return n + 42
+    return n + word(1.bits[..{width}] >> Scale(4))
+instantiate Prefix part 8
+instantiate Prefix whole 64
+
 private fn negative_input():word
   on fail return 2
   return word(1) > -1
@@ -37,6 +45,8 @@ pub fn main():word
   guard (-i64.min.bits).bits == 0x8000000000000000
   guard last_byte(257)? == 1 && last_short(257)? == 257
   guard word(u8(255) +% 1.bits) == 0
+  guard part()? == 256 && whole()? == 42
+  guard word(u8(255) +% 1.bits[0,64]) == 256
   guard word(u8(255) +% (1+0).bits) == 256
   flag:bool := true
   guard word(u8(255) +% flag) == 256 && word(u8(255) +% true) == 0

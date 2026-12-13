@@ -40,6 +40,7 @@ def _word_literals(src):
     """Locate word properties and the static aliases that the draft folded to literals."""
     ends = {}
     scope = []
+    windows = []
     for _, cells in groupby(src.tokens, key=lambda t: t.line):
         row = list(cells)
         indent = row[0].column
@@ -47,7 +48,11 @@ def _word_literals(src):
             scope.pop()
         names = {name: raw for _, name, raw in scope}
         for i, t in enumerate(row):
-            if i and t.text in _WORD_FIELDS and row[i-1].text == ".":
+            if t.text == "[":
+                windows.append(i and row[i-1].end in ends)
+            elif t.text == "]" and windows and windows.pop():
+                ends[t.end] = None
+            elif i and t.text in _WORD_FIELDS and row[i-1].text == ".":
                 ends[t.end] = None
             elif names.get(t.text):
                 ends[t.end] = names[t.text]
@@ -75,6 +80,8 @@ def _cast(ty, value, negative):
 def _fixed_encoding(expr, caller):
     # A family can construct different endpoints at the same source location.
     body = re.sub(r"word\s*\(|[()\s]", "", expr).removeprefix("-")
+    width = r"(?:0[xX][\da-fA-F_]+|\d[\d_]*)" if caller else r"\{?\w+\}?"
+    body = re.sub(rf"\[\.\.{width}\]", "", body)
     value = re.sub(r"(?:\.bits)+$", "", body)
     if value != body and re.fullmatch(r"0[xX][\da-fA-F_]+|\d[\d_]*", value):
         return True
@@ -106,11 +113,12 @@ def _instance_arguments(src, requests):
             active = line if line in calls else None
     used = {t.text for t in src.tokens}
     parameters, result = {}, {}
-    for span, (base, instances) in requests.items():
+    for role, (base, instances) in requests.items():
+        span, _ = role
         common = set.intersection(*({key for key, arg in binding if values == {arg}}
                                     for binding, values in instances.items()))
         if len(common) == 1:
-            result[span], = common
+            result[role], = common
             continue
         head = owners.get(src.position(span[0])[0])
         inputs = defaultdict(set)
@@ -134,7 +142,7 @@ def _instance_arguments(src, requests):
                 args = rows[site]
                 first = {"instantiate": 2, "defaults": 3}.get(args[0].text, 1)
                 insert_inputs(src.files[site[0]], args, first, [value], front)
-        result[span] = parameters[head, actual]
+        result[role] = parameters[head, actual]
     return result
 
 
@@ -153,6 +161,8 @@ def rewrite(src):
     events = src.trace("numbers")
     raw = _word_literals(src) if events else {}
     needed = {start for start, (_, (reason, _)) in events if reason == "value"}
+    masked = {start for start, (_, (reason, _)) in events if reason in ("masked", "maskedShift")}
+    widths = {}
     negative = set()
     arms, magnitudes = {}, defaultdict(set)
     for start, (ty, (reason, last)) in events:
@@ -166,7 +176,7 @@ def rewrite(src):
                 continue
         folded = reason in ("literal", "negated", "offset", "amount")
         if last is None:
-            if not folded and reason not in ("arm", "armMagnitude"):
+            if not folded and reason not in ("arm", "armMagnitude", "masked", "maskedShift"):
                 src.review(start, f"insert an explicit {ty} conversion in the generated expression")
             continue
         filename, (line, col) = last
@@ -183,6 +193,15 @@ def rewrite(src):
                 src.review(start, f"locate the operand that needs conversion to {ty} before expansion")
             continue
         span = start, src.offset(line, col)
+        if start in masked and reason in ("masked", "maskedShift", "value", "shift"):
+            role = span, reason in ("shift", "maskedShift")
+            key = tuple(sorted(caller.items()))
+            window = reason in ("masked", "maskedShift")
+            widths.setdefault(role, {}).setdefault(key, set()).add("word" if window else ty)
+            if reason == "maskedShift":
+                continue
+            if reason == "masked":
+                reason = "amount"
         if reason in ("arm", "offset", "amount"):
             key = tuple(sorted(caller.items()))
             observations = arms if reason == "arm" else amounts
@@ -226,20 +245,24 @@ def rewrite(src):
         if len(values) == 1 and all(_fixed_encoding(expr, dict(key)) for key in instances):
             src.replace(*span, values.pop())
         else:
-            requests[span] = "integer_offset", instances
+            requests[span, False] = "integer_offset", instances
+    for role, instances in widths.items():
+        if role in casts and len(set().union(*instances.values())) > 1:
+            requests[role] = "operand_type", instances
     for span, instances in arms.items():
-        widths = set().union(*instances.values())
-        if (span, False) in casts and "word" in widths and len(widths) > 1:
-            requests[span] = "choice_type", instances
+        types = set().union(*instances.values())
+        if (span, False) in casts and "word" in types and len(types) > 1:
+            requests[span, False] = "choice_type", instances
     selected = _instance_arguments(src, requests)
-    for span in offsets & selected.keys():
-        src.replace(*span, selected.pop(span))
+    for span in offsets:
+        if (span, False) in selected:
+            src.replace(*span, selected[span, False])
     for (span, shift), (types, aliases) in casts.items():
         start, end = span
         # A bare shift with a word count needs no draft cast. Its narrower
         # instances must use the template parameter even if all report u32.
-        if not shift and span in selected:
-            ty = selected[span]
+        if (span, shift) in selected:
+            ty = selected[span, shift]
             if span in negative:
                 # The word instance checked or wrapped the subtraction from zero.
                 values = magnitudes[span]
