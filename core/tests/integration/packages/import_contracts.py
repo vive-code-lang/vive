@@ -487,6 +487,24 @@ pub fragment Copy(v, place dest)
 
     assert adjust(False) != adjust(True)
 
+    # ask<Pass,word> needs adjust<word> through a private receiver worker.
+    impl = work / "impl.vive"
+    wrapper = impl.read_text() + """pub opaque record Pass
+pub method forward<R,P> in val seed:word out?:word ok out err -
+fn via<P>(val x:word):word => adjust<P>(x)?
+bind forward<Pass,_> via
+pub fn ask<R,P>(n:word):word => forward<R,P>(n)?
+"""
+    impl.write_text(wrapper)
+
+    def bindings(selection):
+        return capture(f"pub import impl ({selection})\n")["referencedBindings"]
+
+    old = {s: bindings(s) for s in ("ask", "Pass")}
+    impl.write_text(wrapper.replace("bind adjust<word>", "bind adjust<u32>"))
+    for s, before in old.items():
+        assert bindings(s) != before
+
     (work / "policy.vive").write_text("""pub domain Digit = 0..=9
 pub family Reader(name)
   pub fn name(x:Digit):word => word(x)

@@ -157,6 +157,14 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
   let published := Std.HashSet.ofList visible.nominals.values
   let (templates,roots) ← Surface.Driver.templateFacts files visible.templates
   let reachable := api.reachableTypes (published.toList ++ roots) scope
+  let entries := ids.flatMap fun key => (workers[key]?).elim [key] (·.entries.map Prod.snd)
+  let required := if u.methods.isEmpty then [] else view.declarations.requiredBindings entries reachable
+  let bindings := required.map fun (d,b) =>
+    let name := reference d
+    (name,view.bindings name b)
+  let reachable := if required.isEmpty then reachable else
+    let policies := required.map fun (d,_) => Declarations.procedure d.name d view.declarations false
+    ({api with procedures := policies} : Declarations.Interface).reachableTypes reachable.toList scope
   let referenced := reachable.toList.filterMap fun symbol => do
     guard (!published.contains symbol)
     return (symbol,← typeContract symbol)
@@ -177,6 +185,7 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
     ("procedures",rows visible.procedures member),("slices",rows visible.procedures slice),
     ("types",rows visible.nominals typeContract),("referencedTypes",Json.mkObj referenced),
     ("methods",methods),("templates",templates),
+    ("referencedBindings",Json.mkObj bindings),
     ("codes",rows visible.codes declaration),("tables",rows visible.tables table),
     ("referencedTables",Json.mkObj companions),
     ("protocols",Json.mkObj (visible.protocols.toList.map fun (n,siblings) => (n,toJson siblings)))]

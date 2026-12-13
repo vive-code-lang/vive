@@ -5,6 +5,7 @@ import Vive.Core.Requirements.Predicate
 import Vive.Core.Requirements.Uses
 import Vive.Core.TypeBindings
 import Vive.Core.IR.TypeTraversal
+import Vive.Source.Reachable
 
 /-! Project the duties of a public generic after substituting the types supplied
     by its forwarding calls. Concrete admission still selects the actual body. -/
@@ -119,5 +120,31 @@ def RequirementView.forProcedure (v : RequirementView) (d : Proc) : List Use :=
   match v.caller with
   | none => row
   | some local_ => row.map (·.rename fun n => local_.names[n]?.getD n)
+
+private def serves (types : Source.Reachable.Paths) (b : ProcedureBindings) :=
+  let receiver := fun (t : Ty) => match t with | .named n _ => types.contains n | _ => false
+  b.targets.any (·.1.head?.any receiver) || b.receivers.any (receiver ·.1) || b.families.any (types.contains ·.1)
+
+/-- A public generic or a nominal receiver can bring implementations into
+    scope without re-exporting the method. Follow the original duties since
+    projection can discharge an exact binding. -/
+def RequirementView.requiredBindings (v : RequirementView) (roots : List String)
+    (types : Source.Reachable.Paths := {}) : List (Proc × ProcedureBindings) := Id.run do
+  let selected := Std.HashSet.ofList roots
+  let mut pending := roots
+  let mut edges : Source.Reachable.Imports := {}
+  for (name,d) in v.procedures do
+    let calls := (v.rows.getD name []).flatMap fun u =>
+      let chosen := u.selectedBody.toList.map (·.name)
+      match u.goal with
+      | .binding a | .workerSafe a | .isolated a | .restricted a _ | .sharedBank a _ | .disposeOnFault a _ =>
+        a.name :: chosen
+      | _ => chosen
+    let choices := v.methods.lookup name
+    if !d.isPrivate && choices.any (serves types) then pending := name :: pending
+    edges := edges.insert name (choices.elim calls (·.implementations ++ calls))
+  return (Source.Reachable.visit edges {} pending).toList.filterMap fun name => do
+    guard (!selected.contains name)
+    return (← v.procedures[name]?,← v.methods.lookup name)
 
 end Vive.Core.Declarations

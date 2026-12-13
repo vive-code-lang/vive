@@ -4103,7 +4103,14 @@ Procedure facts include the defining owner and name in `definition`.
 Each method binding reports the obligations, effects and guarantees of
 its own specialization. A public target also identifies its definition as
 `owner::name`, even if the module re-exports only the method. Requirements
-use the same spelling to distinguish methods in different files. A `methods` entry
+use the same spelling to distinguish methods in different files.
+A public generic can require a method with no exported spelling.
+A nominal type can supply an implementation of a method from another
+module. In both cases, `referencedBindings` reports the choices available
+through the selection. For example, `std.slice_natural_order` supplies
+an implementation of `slice_order_by.compare_by` for `NaturalSliceOrder`.
+Removing a binding can break a caller even if the generic’s parameters
+and requirements stay the same. A `methods` entry
 lists the inherent methods of an exported type, including those available
 through a type alias. Importing a helper into the module does not publish
 it. Numeric lookup tables report the stored width and values in `cells`.
