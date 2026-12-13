@@ -137,10 +137,14 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
       (c.frame.exitFields c.frame.ok).map (exitText paths),(c.frame.exitFields c.frame.err).map (exitText paths)⟩) }
 
 private def templateParameter (f : TemplateFormal) : Json :=
-  Json.mkObj <| ("name", toJson f.key) :: match f.input with
-    | .text => []
-    | .capture ty => [("type",toJson (ty.elim "expr" Subtype.val))]
-    | .fallback value => [("default",toJson value)]
+  let (mode,ty) := match f.input with
+    | .text => ("syntax",none)
+    | .capture .place => ("place",none)
+    | .capture .constant => ("static",none)
+    | .capture (.value ty) => ("value",ty.map Subtype.val)
+  Json.mkObj <| [("name", toJson f.key), ("mode", toJson mode)] ++
+    ty.toList.map (fun t => ("type",toJson t)) ++
+    f.default?.toList.map (fun v => ("default",toJson v))
 
 private def groupParameters (inputs : PublishedInputs) : Array Json :=
   let known := Logical.indexPlaces inputs.val

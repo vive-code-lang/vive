@@ -2330,32 +2330,38 @@ For example, `.(static for field in [p.y p.x] => field)` supplies
 Code-family members keep their spelling even if an outer parameter
 has the same name.
 
-An unmarked family or fragment parameter substitutes its argument at each
-use. Enclose an expression in parentheses to supply it as one argument,
-as in `expand Set dst (next(edit counter)?)`. Substitution preserves the
-parentheses, token boundaries and private names, including through `..`.
-The expanded expression is parsed at its use and evaluated each time that
-use is reached. A skipped branch does not evaluate it. When the first
-argument is a grouped expression, use a parenthesized argument list,
-as in `expand SetFrom((next(edit counter)?), dst)`.
+A declaration family or assembly fragment substitutes its arguments when
+generating source. An ordinary statement fragment distinguishes four
+operand modes.
 
-A fragment parameter with an annotation receives one value in a private place.
-Use `:expr` for an inferred `:=` initializer. For `:T`, an unmarked
-parameter named `T` supplies the type. Otherwise `T` names a type in
-scope, even if a captured value has that name. Bind the value as
-an ordinary `name:T := argument`. A named alias can denote a compound
-type. Initialize all marked parameters in argument order before the first
-statement or `..body`. Each use of the parameter in the fragment
-refers to that place. A refusal during initialization takes the
-caller’s current refusal continuation. Owner transfer, loans and
-cleanup follow ordinary initializer and statement rules.
+| Parameter | Meaning at an `expand` site |
+| --- | --- |
+| `value` or `value:T` | Initialize one private place, with the inferred or specified type. |
+| `place dst` | Bind an ordinary place alias once, including any subscript calculation. Reads and writes use that place. |
+| `static n` | Bind a compile-time constant as with `static n := expression`. |
+| `syntax term` | Substitute caller syntax at each use. The body decides when and how often to evaluate it. |
+
+Initialize operands in declaration order before the first statement or
+`..body`. A refusal takes the caller’s refusal path immediately.
+Value reuse, owner transfer, loans and cleanup obey the rules of the
+corresponding ordinary declarations. A trailing default uses the same
+mode as an explicit argument. In `fragment Add(place dst, n, delta=n)`,
+omitting `delta` reads the saved `n` and never repeats its initializer.
+
+Use `syntax` to pass a binding name, type, callable, grouped input list
+or deliberately lazy expression. For `fragment F(syntax T, input:T)`
+the caller supplies the type. A runtime operand named `T` does not
+shadow a type annotation. Substitution preserves grouping and private
+names through `..`. For example, with `syntax read`, the argument
+`(next(edit counter)?)` changes the counter each time execution reaches
+a use of `read`. A skipped branch leaves the counter alone.
 
 In `expand F(dst, value + 1, get(src, i)?)`, commas separate
 arguments outside nested groups and generic calls. In the bare form
-`expand F dst (value + 1) get(src, i)?`, enclose a nonfinal marked
-argument if it contains spaces outside a group. The final marked
-argument may extend to the end of the line. The caller’s lexical
-scope supplies the names in each expression after static substitution.
+`expand F dst (value + 1) get(src, i)?`, group a nonfinal operand
+containing spaces. Group compound syntax even in the final position.
+When the first operand is grouped syntax, use an outer argument list,
+as in `expand Apply((first, second), dst)`.
 
 After its parameters, a statement fragment may list private names
 separated by spaces or commas. Each expansion gets fresh names. A

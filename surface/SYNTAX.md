@@ -40,10 +40,9 @@ when only the input types vary. A family can also vary the operation.
 For example, [`ViewFold`](../core/std/README.md#reduce-a-view-to-one-value)
 walks a typed view and combines each item with the running result.
 Use a [fragment](../core/std/record_fields.vive) for statements that must
-work on the caller's own places. A fragment can evaluate an argument
-more than once if it uses that argument several times. Mark the input
-[`:expr`](#capture-a-value-in-a-fragment) to evaluate it once.
-Leave it unmarked when the body decides whether to evaluate it.
+work on the caller's own places. [Ordinary inputs](#capture-a-value-in-a-fragment)
+evaluate once. Use `place` to update a caller's place and `syntax`
+when the body decides whether to evaluate an expression.
 For example, [`expand EnsureState state (new_queue()?)`](../core/design/packages.md#keep-private-state-between-c-or-c-calls)
 creates a queue only when the handle is empty.
 
@@ -2256,8 +2255,8 @@ uses `Fresh=(Entry(..0))` so most callers can omit the initializer.
 If a field needs a constructor, pass an expression such as `(new_row()?)`.
 Each use of `Fresh` in the generated code evaluates that expression.
 
-Statement fragments also accept trailing text defaults. A default can
-use earlier parameters. For a captured parameter such as `n:expr`,
+Statement fragments also accept trailing defaults. A default can
+use earlier parameters. For a value input such as `n`,
 it uses the value saved when the fragment started.
 
 Import [`std/catalog_rows.vive`](../core/std/catalog_rows.vive) to use
@@ -3092,12 +3091,11 @@ Here `expand Add(result, .., 1)` expands to `expand Add(result, x, y, 1)`.
 The declaration loop supplies `name` and `T` to `instantiate Sum ..`.
 
 ```vive
-places: word
-fragment Add(dst, x, y, extra)
+fragment Add(place dst, x, y, extra)
   dst = x + y + extra
 
 family Sum(name, T)
-  fn name(x y:T) =>
+  pub fn name(x y:T) -> result:T
     expand Add(result, .., 1)
     return result
 
@@ -3117,33 +3115,32 @@ one argument. The indented addition completes the declaration opened
 by `Named`. The fragment passes two values to that procedure.
 
 ```vive
-places: word
 family Named name inputs
-  fn name inputs =>
+  fn name inputs -> result:word
 
 instantiate Named offset (base:word, delta:u8)
-  base + word(delta)
+  return base + word(delta)
 
-fragment Apply worker inputs
+fragment Apply syntax worker syntax inputs
   return worker inputs?
 
-fn shifted base =>
+pub fn shifted(base:word) -> result:word
   expand Apply offset (base, u8(7))
 ```
 
 ### Capture a value in a fragment
 
-To have a fragment guard an expression, leave the parameter unmarked
+To have a fragment guard an expression, declare a `syntax` parameter
 and put the expression in parentheses. For example, `expand Set dst
 (next(edit counter)?)` evaluates the call each time the body reaches a
 use of the parameter. If the body skips every use, the counter is unchanged.
 
-Mark a parameter with `:expr` to evaluate its argument once. Each
+An ordinary parameter evaluates its argument once. Each
 invocation gets a private place for the value. In `Head`, `using`
 holds the supplied owner until the caller leaves the scope.
 
 ```vive
-fragment Head(dst, block:expr)
+fragment Head(place dst, block)
   using block
   dst = block[0]
 
@@ -3155,7 +3152,7 @@ fn first(x:word) -> result:word
 ```
 
 To transfer an existing owner, write `expand Head(result, move item)`.
-Several marked parameters initialize in argument order before the
+Runtime values and place aliases initialize in argument order before the
 first body statement. If an initializer refuses, the caller takes
 its refusal path immediately.
 
@@ -3164,7 +3161,7 @@ compute. For example, `value:word` widens a byte into a private
 word. A type parameter lets the caller choose the width.
 
 ```vive
-fragment Twice T dst value:T
+fragment Twice syntax T place dst value:T
   dst = value + value
 
 fn twice_byte(x:u8) -> n:word
@@ -3183,7 +3180,7 @@ when the same operations apply to places with different storage.
 ```vive
 record Tally repr C count bytes_seen:word derive copy forget
 
-fragment Count(row, size)
+fragment Count(place row, size)
   row.count += 1
   row.bytes_seen += size
 
@@ -3198,8 +3195,8 @@ use the caller's refusal path. An ordinary procedure call and an
 expansion can use the same name without changing each other's meaning.
 
 A subscript such as `rows[i +% 1]` also fits in one operand.
-In the second expansion each statement reads the current `i` and
-updates one field of the borrowed row. Earlier writes survive a later
+The second expansion reads `i` once and updates both fields of the
+selected borrowed row. Earlier writes survive a later
 refusal or fault. To check a whole row before calling a procedure and
 skip writeback on fault, [pass `edit rows[i]` to that procedure](../core/spec/SPEC.md#editing-and-forwarding-a-mutable-child).
 
@@ -3602,7 +3599,7 @@ A fragment inserts statements into the caller's scope. Use one when
 several acquisitions need the same cleanup rule.
 
 ```vive
-fragment OpenBuffer(name, elem, capacity)
+fragment OpenBuffer(syntax name, syntax elem, capacity)
   let name:buffer<elem>
   buffer.init name capacity ?
   on fail drop(name)
@@ -3648,7 +3645,7 @@ caller can read or write as parameters. Each expansion gets fresh
 scratch names, even inside another expansion.
 
 ```vive
-fragment Swap a b local ..
+fragment Swap place a place b local ..
   saved := a
   a = b
   b = saved
