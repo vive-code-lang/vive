@@ -13,17 +13,6 @@ def code : List Instr :=
    .step (.drop 2) 3 3,
    .ret true]
 
-def wrapper (name : String) : List Instr :=
-  [.step (.call name [] [0,1] []) 1 1, .ret true]
-
-theorem forward (t : Target p) (g : Body q (wrapper t.name) 0)
-    (ran : Returns p pol fuel (Machine.frame t.proc #[obj,none]) m true #[obj,val] m) :
-    ∃ cost, Returns p pol cost (Machine.frame q #[obj,none]) m true #[obj,val] m := by
-  apply Produces.returns
-  refine Produces.start g (n:=2) (s:=Bank.empty.set 0 obj) ?_ rfl
-  refine At.call t (g.site 0) (·.set 1 val) ran rfl (restore_set rfl) ?_
-  exact At.finish (g.site 1) #[obj,val] rfl ⟨rfl,rfl,rfl⟩
-
 def args (v : Arena) (size : Option Value) := #[ref v.object,size]
 
 theorem count (g : Body q code 1) (v : Arena) :
@@ -34,20 +23,6 @@ theorem count (g : Body q code 1) (v : Arena) :
   refine At.write (g.site 1) 1 v.n.toUInt64 rfl ?_
   refine Resident.dropRef (g.site 2) v.entries rfl ?_
   exact At.finish (g.site 3) (args v (reg v.n)) rfl ⟨rfl,rfl,rfl⟩
-
-structure Layout (p : Checked) (q : CheckedProc) where
-  target : Target p
-  body : Body q (wrapper target.name) 0
-  callee : Body target.proc code 1
-
-def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
-  let t ← target p q 0
-  return ⟨t,(← body? q (wrapper t.name) 0).down,(← body? t.proc code 1).down⟩
-
-theorem worker (g : Layout p q) (v : Arena) :
-    ∃ fuel, Returns p pol fuel (Machine.frame q (args v none)) m true (args v (reg v.n)) m := by
-  obtain ⟨_,ran⟩ := count (p:=p) (m:=m) (pol:=pol) g.callee v
-  exact forward g.target g.body ran
 
 end Length
 

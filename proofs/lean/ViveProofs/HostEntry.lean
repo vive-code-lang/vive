@@ -249,7 +249,7 @@ structure Serial (g : Checked) (name : String) (n : Typing.Notes) : Prop where
 
 theorem Serial.lowered (code : Typed.Lowered g) (typed : Typing.WellTyped g name n)
     (tags : Typed.WordTags g.records) (ordinary : Typed.Unscheduled g) : Serial g name n :=
-  ⟨typed, code.dispatch typed, code.mono.instantiated typed, tags, code.keys.sequential ordinary typed, ordinary⟩
+  ⟨typed, code.dispatch typed, code.mono.instantiated typed, tags, code.sequential ordinary typed, ordinary⟩
 
 theorem Prepared.serial (prep : Prepared p name g proc) (typed : Typing.WellTyped g name n)
     (mono : Typed.Monomorphic g) (keys : Typed.NoKeys g)

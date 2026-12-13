@@ -236,9 +236,9 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
       | failAt ctx.path (.atPosition r.number 1) "S_SYNTAX" "expected arithmetic checked, wrapping or trap, optionally followed by ambient"
     return {s with arithmetic}
   if LocalNames.starts slice then return s
-  if starts ["table"] then return {s with tables := addTable s.tables (lineTokens slice)}
-  if starts ["private","table"] && !ctx.exportedOnly then
-    return {s with privateTables := addTable s.privateTables (lineTokens slice).tail!}
+  if starts ["pub","table"] then return {s with tables := addTable s.tables (catalogWords slice)}
+  if starts ["table"] && !ctx.exportedOnly then
+    return {s with privateTables := addTable s.privateTables (lineTokens slice)}
   if isPlaceDeclaration slice then
     let (defaults,_) ← Pass.finish (Frame.Logical.placeDefaults s.defaults) {path := ctx.path,tokens := ← ctx.tokens r}
     return {s with defaults}
@@ -269,8 +269,7 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
   return s
 
 def numericTableHead (row : Substring) : Bool :=
-  if RowHead.begins row ["table"] then NumericTables.starts (lineTokens row)
-  else RowHead.begins row ["private","table"] && NumericTables.starts (lineTokens row).tail!
+  RowHead.begins (catalogHead row) ["table"] && NumericTables.starts (catalogWords row)
 
 def Context.numeric (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Array Declaration) := do
   let d ← NumericTables.header r (ctx.line r)

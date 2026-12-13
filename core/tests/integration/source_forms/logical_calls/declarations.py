@@ -233,6 +233,23 @@ pub fn caller n -> count echoed err
         assert observe(fn, 100) == (100, 100, 100)
         assert observe(fn, 256) == (0, 256, 27)
 
+    def test_interleaved_result_and_returned_take(self):
+        source = """signature Exchange(?out:word, take old:word, add:word) -> out old ! old
+proc exchange:Exchange
+  if add == 0 fail old
+  return old +% add, old
+
+pub fn caller(seed:word) -> old incremented ok:word
+  old = 9
+  invoke exchange(incremented, old, seed) else refused
+  return old, incremented, 1
+  refused:
+  return old, 0, 0
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 5) == (9, 14, 1)
+        assert observe(fn, 0) == (9, 0, 0)
+
     def test_anonymous_results(self):
         source = """places: u32
 signature Input result

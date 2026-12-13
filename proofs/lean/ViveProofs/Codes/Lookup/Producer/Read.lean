@@ -28,7 +28,7 @@ theorem Sound.grammar (ok : Sound c) (r : Ebnf.Tables.Rules g) :
   have row : Ebnf.Tables.Row (Vive.Source.tokens (text c.ns)) :=
     ⟨ok.nonempty_row,fun _ m => let ⟨_,entry⟩ := ok.series.member m; Ebnf.Tables.value entry⟩
   have block : Ebnf.Tables.Block g (Vive.Source.tokens c.header) [Vive.Source.tokens (text c.ns)] :=
-    ⟨r.header_iff.mpr (Ebnf.Tables.simple ok.header),by simpa⟩
+    ⟨r.header_iff.mpr ⟨false,_,_,_,[],c.header_tokens ok.name,c.named ok.name,.inl rfl,.inl rfl⟩,by simpa⟩
   simpa [Ebnf.Tables.content,Ebnf.Tables.printed] using block.derives r
 
 def Source (c : Column) (d : Declaration) :=

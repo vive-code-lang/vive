@@ -116,32 +116,41 @@ theorem portFrame_iff : Schema.frame s = f ↔ PortFrame s f := by
       by_cases marked : p.mode = "take" <;> simp [marked,ih]
   cases h : s.taken.isEmpty <;> simp [Schema.frame,PortFrame,empty,h,slot_typed,eq_comm]
 
-inductive Individual (file : Option String) (site : Token) (vis : List String) (name : String) (cold : Bool)
-    (defaults : PlaceTypes) (s : Cursor) : Header → Cursor → Prop
-  | declared (input : Declared defaults s ps u) (valid : Legal (ps.schema defaults))
-      (sig : PortFrame (ps.schema defaults) frame) (tail : Tail u expr t) :
-      Individual file site vis name cold defaults s (assembly file site vis name cold defaults ps frame expr) t
+def Kind (k : Token) (physical : Bool) :=
+  k.text = (if physical then "proc" else "fn") ∨ k.text = "signature"
 
-theorem individual_iff : Reads (portHeader file site vis name cold defaults) s h t ↔
-    Individual file site vis name cold defaults s h t := by
-  simp only [portHeader,Schema.header,reads_bind,declared_iff,validate_iff,reads_pure,tail_iff,
+theorem kind_iff : Reads (Vive.Surface.Frame.Logical.checkKind k b) s x t ↔
+    Kind k b ∧ s = t := by
+  cases x
+  simp [Vive.Surface.Frame.Logical.checkKind,Kind,reads_ite]
+
+inductive Individual (kind : Token) (file : Option String) (site : Token) (vis : List String) (name : String) (cold : Bool)
+    (defaults : PlaceTypes) (s : Cursor) : Header → Cursor → Prop
+  | declared (input : Declared defaults s ps u) (style : Kind kind (ps.declared.any (·.mode == "out")))
+      (valid : Legal (ps.schema defaults))
+      (sig : PortFrame (ps.schema defaults) frame) (tail : Tail u expr t) :
+      Individual kind file site vis name cold defaults s (assembly file site vis name cold defaults ps frame expr) t
+
+theorem individual_iff : Reads (portHeader file site vis name cold defaults kind) s h t ↔
+    Individual kind file site vis name cold defaults s h t := by
+  simp only [portHeader,Schema.header,reads_bind,declared_iff,kind_iff,validate_iff,reads_pure,tail_iff,
     and_assoc,exists_and_left,exists_eq_left']
   constructor
-  · rintro ⟨_,_,ps,legal,_,_,_,expr,rfl,rfl⟩
-    exact .declared ps legal (portFrame_iff.mp rfl) expr
-  · rintro ⟨ps,legal,sig,expr⟩
+  · rintro ⟨_,_,ps,style,legal,_,_,_,_,expr,rfl,rfl⟩
+    exact .declared ps style legal (portFrame_iff.mp rfl) expr
+  · rintro ⟨ps,style,legal,sig,expr⟩
     cases portFrame_iff.mpr sig
-    exact ⟨_,_,ps,legal,(),_,_,expr,rfl,rfl⟩
+    exact ⟨_,_,ps,style,legal,(),(),_,_,expr,rfl,rfl⟩
 
-theorem Individual.span (h : Individual file site vis name cold defaults s x t) : Span s t := by
-  cases h with | declared ps _ _ expr => exact ps.span.trans expr.span
+theorem Individual.span (h : Individual kind file site vis name cold defaults s x t) : Span s t := by
+  cases h with | declared ps _ _ _ expr => exact ps.span.trans expr.span
 
-theorem Individual.call (h : Individual file site vis name cold defaults s x t) :
+theorem Individual.call (h : Individual kind file site vis name cold defaults s x t) :
     ∃ ps u f, Declared defaults s ps u ∧ Legal (ps.schema defaults) ∧
       PortFrame (ps.schema defaults) f ∧ Tail u x.expression t ∧
       ∃ q, x.declaration.procedure = some q ∧ q.name = name ∧ q.cold = cold ∧
         q.frame.spawn? = ps.spawn? ∧ q.frame.logical = some (contract ps) ∧ (∀ i, i ∈ q.frame.requiredReadOnly ↔ ReadOnly ps f i) := by
-  obtain ⟨input,legal,sig,tail⟩ := h
+  obtain ⟨input,_,legal,sig,tail⟩ := h
   cases portFrame_iff.mpr sig
   exact ⟨_,_,_,input,legal,sig,tail,_,rfl,rfl,rfl,rfl,logical_contract _ _ _,fun _ => readOnly_iff _ _ legal⟩
 

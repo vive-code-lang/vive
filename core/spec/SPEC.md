@@ -395,9 +395,11 @@ At a join, the incoming paths must agree on the occupancy of slots with ownershi
 
 For example, the [loop regression](../tests/unit/CoreTyping.lean) initializes `scratch` before the loop and clears it on the back edge. The loop may return after either path because it can discard `scratch`. Reading `scratch` at that return fails admission because the back edge leaves it vacant. [Step through the two paths](../design/explicit-typing.md#what-the-checker-decides)
 
-An ordinary call binds its operands to the callee’s named formals in declaration order. The caller can supply explicit operands, including reordered locations or projected byte windows. Omitting the operand list selects the first caller formals. A `val` word initializes a private binding, so mutations are local and the caller retains its original word on both exits. A call also passes the declared grants and returns their resulting states. Nested calls and joined workers follow the same rules. [Linked calls and FIFO service](../../core/tests/integration/linked_calls/)
+An ordinary call binds its operands to the callee’s named formals in declaration order. The caller can supply explicit operands, including reordered locations or projected byte windows. In handwritten Core, omitting the operand list selects the first caller formals. A `val` word initializes a private binding, so mutations are local and the caller retains its original word on both exits. A call also passes the declared grants and returns their resulting states. Nested calls and joined workers follow the same rules. [Linked calls and FIFO service](../../core/tests/integration/linked_calls/)
 
 In a Surface procedure, `invoke f(...)` supplies the physical frame.
+`invoke f()` supplies no places. `invoke f(..)` forwards same-named places
+and storage groups in the declared order.
 A logical call `f(...)` supplies live inputs. In `if try f(...)`,
 fresh results occupy temporary slots. Core checks retained inputs,
 returned owners and temporary slots on both exits. To name the slots
@@ -485,7 +487,8 @@ importer can call. Logical signatures retain the input modes and ordered results
 exits alongside the physical frame. `fn f(x:T):U` allocates one
 anonymous slot of type `U`, vacant on entry and live only on success.
 `fn f(x:T) -> U` names a place `U` whose type comes from the
-enclosing defaults. An imported call uses the declaring
+enclosing defaults. Use `proc` to place a vacant output anywhere in the entry list or to
+select a named frame state. An imported call uses the declaring
 module's signature, including the order of a returned taken input among
 the results. A wildcard in a Surface input opens direct field paths after
 reserving the explicit parameter, result and field names of the header.
@@ -1669,7 +1672,7 @@ storage-directive = "locals", TYPED-SLOTS, NL
 table-width = "u8" | "u16" | "u32" | "u64" | "word" ;
 table-row = table-entry, { table-entry }, NL ;
 table-entry = WORD-LITERAL | BE-QUOTED-BYTES | QUOTED-BYTES ;
-table-header = [ "private" ], "table", NAME, table-width, [ "offsets", NAME, table-width ] ;
+table-header = [ "pub" ], "table", NAME, table-width, [ "offsets", NAME, table-width ] ;
 storage-table = table-header, NL, { table-row }, "end", NL ;
 byte-layout = "u8" | "u16le" | "u16be" | "u24le" | "u24be"
             | "u32le" | "u32be" | "u48le" | "u48be" | "u64le" | "u64be" ;
@@ -4309,7 +4312,7 @@ valid. Its failure must lead back to the corresponding checked execution.
 
 #### Literal tables and row offsets
 
-`[private] table name width`, followed by rows and `end`, declares 1..65,536 immutable words. Whitespace separates entries. Outside quotes, `#` begins a comment. A decimal or hexadecimal integer MUST fit the declared width. Use `word` or `u64` for 64-bit entries, including row offsets.
+`[pub] table name width`, followed by rows and `end`, declares 1..65,536 immutable words. Whitespace separates entries. Outside quotes, `#` begins a comment. A decimal or hexadecimal integer MUST fit the declared width. Use `word` or `u64` for 64-bit entries, including row offsets.
 
 A quoted byte sequence (`QUOTED-BYTES`) in a `u8` table contributes one entry per decoded byte, with no trailing terminator. It uses the UTF-8 and escape rules for [quoted byte arguments](#quoted-byte-arguments). Numeric entries and strings can appear together. For example, `0 "é"` contributes `0 195 169`. The 65,536-entry limit applies after decoding.
 

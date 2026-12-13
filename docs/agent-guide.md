@@ -8,13 +8,7 @@ Start CPU code with an indented `fn`. Design and test **both** exits. Match the 
 
 Build with `./dev build` (Python 3.11+, Clang, elan’s `lake`). Run `./vive check FILE_OR_DIR`. The `vive-compiler` wheel provides `vive` without Lean. Full proof reports need a checkout.
 
-| Task | Source |
-| --- | --- |
-| Bytes, typed rows, owners or several results | `fn` in this file, `pub fn` for importers |
-| Bounded calculations and tagged values | `module name;`, braced value functions, explicit `pub` |
-| Typed module with exported procedures | `module name;`, braced `pub fn` with place contracts |
-| Exact slots, instructions, exits or scheduling | Physical `proc` with explicit continuations |
-| Application, native tests, shared code or host exports | Project directory containing `vive.toml` |
+Use `fn` for calculations, owners, typed rows and calls. Write `pub fn` to export a function. Use `proc` to specify physical slots and continuations. Add `vive.toml` to build a library, executable or test suite.
 
 ### Start with one file
 
@@ -35,7 +29,7 @@ pub fn test_score()
 
 `places: word` defaults types to word. `=>` gives an expression body. `?` propagates refusal. The last test detects unexpected success.
 
-`./vive run demo/lib.vive score 5` gives `{"status":"ok","result":16}`. Pass live inputs in order, even to `main`. Use `hex:010203` for bytes, `span:10,20` for words, `true` or `false` for bool. Booleans return 1 or 0. Zero or several results form an array. Service entries report `rows`. **Read `status`**. Refusal exits 0 with `"err"`. Edits appear in `mutableBytes`. For typed values use `--entry NAME --inputs VALUE...` (§§13–14).
+`./vive run demo/lib.vive score 5` gives `{"status":"ok","result":16}`. Pass live inputs in order, even to `main`. Use `hex:010203` for bytes, `span:10,20` for words, `true` or `false` for bool. Booleans return 1 or 0. Zero or several results form an array. Service entries report `rows`. **Read `status`**. Refusal exits 0 with `"err"`. Edits appear in `mutableBytes`.
 
 ### Smallest useful project
 
@@ -65,9 +59,9 @@ boundaries = "test_score"
 
 Tests exit 0. `./vive run demo --bin scores` **exits 16**. Public binary and test entries take no inputs. Return nothing (exit 0) or a word 0..255. Refusal or a larger value exits 1.
 
-### Keep the grammars separate
+### Write indented blocks
 
-Indented procedures use `#` comments, `fn` and `return x`. Omit braces, semicolons, `end` and the colon after `if`. Braced values use `//`, domains and `pub f(x:word) -> word => x;`. Adding `fn` selects **place** types and exits.
+Indent the body of a function, branch or loop. Use `return x` to exit with a value. Omit braces, semicolons, `end` and the colon after `if`.
 
 Beside `units.vive` (§14), `import units as u` and call `u.twice(x)?`. Use distinct aliases. Type public boundaries.
 
@@ -82,7 +76,7 @@ A **place** is typed storage, live or vacant. Logical results follow `->` in ord
 | `edit x:T` | `edit x` | Completed updates survive refusal. |
 | `take x:T` | `move x` | Callee owns x. List x on exits returning it. |
 | `x:&T` | `&item` or an existing reference | Shared borrow. The owner stays live. |
-| `?out:T` | Vacant frame slot | May sit between inputs. Exits specify liveness. |
+| `?out:T` in `proc` | Vacant frame slot | May sit between inputs. Exits specify liveness. |
 | `-> out:T` | Bind result | Fresh on success. Add `! out` to publish on both exits. |
 | `! reason:T` | Supply frame destination | Fresh on refusal. Success-only outputs stay vacant. |
 
@@ -244,7 +238,7 @@ Within `with ambient`, covered floating operators use the host thread’s enviro
 | `invoke parse src y else bad` | Jump to `bad:` on refusal. |
 | `invoke parse src y -> good, bad` | Name both continuations. `either` joins compatible states. |
 
-A **logical call** supplies live inputs. Use `invoke` for a **frame call**. Supply parameters including `?slot`, then fresh places from `->` and `!`. Shared places occur once. With `if try invoke read(..g, value: n, code: why)`, group g supplies its inputs. Omitted inputs take defaults.
+Logical calls supply live inputs. `invoke` takes parameters including `?slot`, then fresh `->` and `!` places. Use `..` for matching names and groups, `()` for none. In `if try invoke read(..g, value: n, code: why)`, g supplies inputs. Omitted inputs take defaults.
 
 `bounds.vive`
 
@@ -1290,7 +1284,7 @@ This braced closure captures n. Inputs 2 and 3 give 5 then 10. Moving a capture 
 
 ### Codes and lookup tables
 
-Use `pub codes`, `pub static codes` or `pub static table` to export rows and any lookup.
+Prefix `codes`, `table` and their `static` forms with `pub` to export rows and any lookup.
 
 `operations.vive`
 

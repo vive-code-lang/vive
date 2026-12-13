@@ -289,7 +289,10 @@ advance(.., clock.tick)?
 
 Here the declaration is `fn advance(edit clock:Clock, previous:word)`.
 The gap supplies `edit clock`. Write `invoke` when you want to pass
-physical places, including destinations. [Forwarding rules](spec/SPEC.md#physical-frame-procedures)
+physical places, including destinations. `invoke step()?` supplies no
+places. If `step` declares a storage group `%State`, pass it with
+`invoke step(%State)?` or forward it with `invoke step(..)?`.
+[Forwarding rules](spec/SPEC.md#physical-frame-procedures)
 and [examples](../core/tests/integration/source_forms/frame_places.py)
 
 For a call you have already written,
@@ -584,6 +587,25 @@ If the count is wrong, the diagnostic shows the expected parameter list.
 A consuming parameter can take a literal, an arithmetic result or
 an indexed read directly. Passing `rows[i]` reads a copy and transfers
 it. Use `move row` to transfer an existing local.
+
+### Place an output between inputs
+
+A `fn` allocates fresh results after the inputs. Use `proc` to choose
+a slot explicitly or to name a Core frame state such as `%Deque.empty`.
+
+```vive
+signature Exchange(?out:word, take old:word, add:word) -> out old ! old
+proc exchange:Exchange
+  if add == 0 fail old
+  return old +% add, old
+```
+
+`invoke exchange(dst, value, step) else refused` supplies all three
+physical slots. At entry `dst` is vacant. With `value = 9` and
+`step = 5`, the call writes 14 to `dst` and returns 9 in `value`.
+For a zero step the refusal leaves `dst` vacant and returns `value`.
+The logical arguments are `move value, step` in that order.
+[Runnable caller](../core/tests/integration/source_forms/logical_calls/declarations.py)
 
 ### Return one value
 

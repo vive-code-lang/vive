@@ -169,6 +169,14 @@ A free function starts with `fn` and is private to its defining file.
 on a private function widens access to that sibling alone.
 [Imported procedures](../../core/tests/integration/source_forms/logical_calls.vive)
 
+Use `proc` when the header places vacant slots among its inputs or
+names a Core frame state. A reused signature follows the same rule.
+In `proc exchange(?out:word, take old:word, add:word) -> out old ! old`,
+the first physical slot is vacant at entry. A logical call takes just
+`old` and `add`. Success fills `out` and returns `old`. Refusal
+returns `old` in its original slot and keeps `out` vacant.
+[Interleaved slots](../../core/tests/integration/source_forms/logical_calls/declarations.py)
+
 A colon after the parenthesized inputs declares one anonymous result.
 For example, `pub fn identity(n:word):word => n` returns a word.
 A refusal clause may follow the result type. An expression call receives
@@ -322,7 +330,7 @@ supplies the optional input and the second starts the body. A default
 also works at the end of a named input signature and before `=>` or
 `!`. See the [bitmap operations](../../core/std/bitmap.vive).
 
-`places: word` sets the type of subsequent unannotated logical parameters, results and locals in that module. An explicit annotation takes precedence, followed by a named place declaration, then the module default. A named frame such as `fn seq_init(%Deque.empty) -> %Deque` uses the existing ordered fields and private names of the Core frame. Each omitted exit preserves the incoming frame state. A trailing `cold` before the opening parenthesis retains the worker placement hint.
+`places: word` sets the type of subsequent unannotated logical parameters, results and locals in that module. An explicit annotation takes precedence, followed by a named place declaration, then the module default. A named frame such as `proc seq_init(%Deque.empty) -> %Deque` uses the existing ordered fields and private names of the Core frame. Each omitted exit preserves the incoming frame state. A trailing `cold` before the opening parenthesis retains the worker placement hint.
 
 In `places left right:word ready:bool`, the annotation closes the group of
 names sharing its type. A comma between typed groups is optional.
@@ -862,7 +870,7 @@ and occupancy checks happen when the place is used. Moving a new collection
 into the owner therefore makes the alias refer to the replacement at the
 captured position. [Example with both exits](../../core/tests/integration/source_forms/live_fields.vive)
 
-An explicit frame call can forward a contiguous run of same-named places. In `invoke send(header, .., written) ?`, the first and last operands are explicit. The caller supplies each intervening place under the corresponding formal name. Locals and scoped field bindings obey ordinary lexical lookup. `invoke send(..) ?` forwards the entire named frame.
+An explicit frame call can forward a contiguous run of same-named places. In `invoke send(header, .., written) ?`, the first and last operands are explicit. The caller supplies each intervening place under the corresponding formal name. Locals and scoped field bindings obey ordinary lexical lookup. `invoke send(..)?` forwards the entire named frame. A storage group such as `%State` occupies one position in this range. Core expands its fields in declaration order, just as for `invoke send(%State)?`. An empty argument list supplies no caller places.
 
 In a logical call or constructor, a single `edit` or `move` marks
 consecutive places up to the next comma. For example, `pair(edit a[i].x
@@ -2673,7 +2681,7 @@ the same field boundary. If the second count edits `cut`, both
 windows still use the earlier boundary. Later arguments see the
 edit. [Worked call](../../core/tests/integration/object_views/access.vive)
 
-A literal table can derive row boundaries for a logical caller. For example, `private table octets u8 offsets ends u16` defines ordinary private lookup procedures for the payload and its endpoints. Consecutive endpoint lookups delimit one encoded fragment. [Core literal tables](../../core/spec/SPEC.md#vc-016)
+A literal table can derive row boundaries for a logical caller. For example, `table octets u8 offsets ends u16` defines ordinary private lookup procedures for the payload and its endpoints. Consecutive endpoint lookups delimit one encoded fragment. [Core literal tables](../../core/spec/SPEC.md#vc-016)
 
 A [numeric table](../../core/design/packages.md#attach-attributes-to-named-codes)
 uses the zero-based row index as its key. With `table Price` and
@@ -2683,7 +2691,8 @@ When `Price` names neither a place nor a code family, these expressions
 select the visible numeric tables `Price_unit` and `Price_group`.
 `table Rate f64` accepts several values on one line. Each value takes
 one index. Floating cells round directly to the declared precision.
-`private table` keeps the generated names in their defining file.
+`pub table` shares the payload, its columns and any offsets with importers.
+An unmarked table keeps all its names in the defining file.
 Source and compiled imports preserve the column types and visibility.
 
 A visible immutable table admits `table[index]` as an expression. The index is evaluated once. An out-of-range read takes the refusal continuation before publishing the destination. `for value in table.rows[index]` reads consecutive elements between the two declared row offsets in order. An empty row runs no iterations. An invalid row refuses before entering the body. Ordinary loop transfers and effects in the body apply as usual.
@@ -6311,34 +6320,39 @@ the window, callback index and visit order in the selected Reference
 program. The draft walker also has [native observations of eight cases](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/libraries/scoped-byte-traversal/README.md#observe-callback-entries-and-returns)
 at its original revision.
 
-#### Candidate: structured parallel traversal
+#### Split an edit across two workers
 
-`parallel for edit item, index in values { ... }` is a candidate, not an
-admitted Surface spelling. A connector would have to preserve original
-logical indices and exact visitation under the selected Plan's
-normal-completion conditions. Each child would get disjoint edit access;
-captures would have to meet access and mobility requirements and the parent
-could not use conflicting authority while the children run.
+The [window example](examples/traversal.vive) clears a mutable byte view. The child receives `[0, cut)`. The caller runs the other worker on `[cut, len)`. If the length is odd, the second window holds one extra byte.
 
-A serial threshold or refused spawn must not skip or duplicate completed
-work. Allocation, cancellation and host panic retain their separate
-boundaries. The [Core Plan API](../../core/spec/SPEC.md#vc-014) is the target,
-not a frontend connector. The first proposed selector is tracked in
-[#75](https://github.com/vive-code-lang/vive/issues/75).
-
+<!-- vive:check -->
 ```vive
-module spec.traversal;
-import std.slices;
-domain Value = 0..1000;
+fn zero_window(edit values:mutbytes)
+  for place value in values
+    value = 0
 
-pub zero(edit values: slices.Span[Value]) -> Unit !{spawn, alloc} {
-    parallel for edit item, index in values {
-        item = 0;
-    }
-}
+pub fn zero(edit values:mutbytes) !{spawn}
+  cut := values.len / 2
+  scope
+    left := spawn zero_window(edit values[..cut])?
+    foreground zero_window(edit values[cut..])?
+    await left
 ```
 
-Each `item` is an exclusive single-element loan, not a copied scalar. The parent regains its full span authority after traversal completion. A callback that retains `item` beyond its admitted lifetime or captures conflicting parent access must be rejected. This is a source contract for the pending Plan connector.
+The two workers edit disjoint regions. Each loop uses indexes local to its window. An operation that needs an index in the original input must add its window’s starting offset. The scope joins the child before the caller regains access to the full view. [Launch refusal and observation](#vc-008)
+
+<!-- vive:run -->
+```sh
+./vive run surface/spec/examples/traversal.vive zero hex:0102030405
+```
+
+```json
+{"status":"ok","result":[],"mutableBytes":[[0,0,0,0,0]]}
+```
+
+<a id="candidate-structured-parallel-traversal"></a>
+#### Scope of the traversal model
+
+The broader [Core Plan API](../../core/spec/SPEC.md#vc-014) specifies visitation and logical indexes for an automatically partitioned traversal. Its proposed [Surface connector](https://github.com/vive-code-lang/vive/issues/75) would have to preserve those properties, including on launch refusal and serial fallback. The example above explicitly chooses the partition and workers.
 
 Core separately supports serial packed-byte maps with optional reverse source-element visitation and forward destination writes. Each element retains its declared byte order, and reverse maps require separate disjoint views. This Core form adds no Surface syntax or parallel traversal connector.
 
