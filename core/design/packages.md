@@ -398,7 +398,11 @@ new = { package = "packets", version = "2", path = "../packets-v2" }
 
 `import old.packet as a` and `import new.packet as b` select different
 declarations. A re-export keeps the identity of the selected declaration.
-Only direct dependencies are available by name.
+Only direct dependencies are available by name. Re-exporting a nominal
+type also preserves its public inherent methods. If `Box` becomes `Cell`
+in a client, `row.read()` still selects the provider’s `Box_read` even
+when the client declares `Cell_read`. An explicit method selection can
+override it.
 
 ### Publish source templates
 
@@ -418,7 +422,9 @@ sources = ["rows.vive"]
 Run `vive signature schema.vpkg` or pass the source package directory
 to list its public templates. The consumer checks the expanded operations
 and their grants. Editing a template can require checking clients even
-when their generated code does not call the provider.
+when their generated code does not call the provider. A packed template
+retains its defining file’s bindings for nested invocations. A private
+helper in that file stays private to the provider.
 [Standard field templates](../../surface/SYNTAX.md#visit-and-copy-record-fields)
 
 ### Share a private helper across modules
@@ -427,7 +433,7 @@ A family can generate a private helper in each importing file. In
 `arithmetic.vive`, export the family and keep the generated function private.
 
 ```vive
-pub family Sum name
+pub family Sum(name)
   fn name(x y:f32):f32 => x + y
 ```
 
@@ -435,7 +441,7 @@ The consumer selects the family and chooses its local function name.
 
 ```vive
 import "arithmetic.vive" (Sum)
-instantiate Sum add
+instantiate Sum(add)
 pub fn run(x y:f32):f32 => add(x, y)?
 ```
 

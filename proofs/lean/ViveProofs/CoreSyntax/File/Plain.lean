@@ -19,20 +19,22 @@ def direct (source : String) := !needsFrameImports source && !Rows.any source (!
 
 def Original (p : Option FrameSource) :=
   let frame := p.getD {}
-  frame.expansion = none ∧ frame.localNames.aliases = #[] ∧ ∀ n : Nat, frame.interfaces[n]? = none
+  frame.expansion = none ∧ frame.localNames.aliases = #[] ∧
+    (∀ n : Nat, frame.headers[n]? = none) ∧ ∀ n : Nat, frame.interfaces[n]? = none
 
-theorem Original.none : Original none := ⟨rfl,rfl,by simp⟩
+theorem Original.none : Original none := ⟨rfl,rfl,by simp,by simp⟩
 
-private theorem simple (at_ : physical (r : Row).slice) (clear : ctx.interfaces[r.number]? = none) : Local ctx r := by
+private theorem simple (at_ : physical (r : Row).slice)
+    (raw : ctx.headers[r.number]? = none) (clear : ctx.interfaces[r.number]? = none) : Local ctx r := by
   simp only [physical,Bool.and_eq_true,Bool.not_eq_true',Option.isNone_iff_eq_none] at at_
   obtain ⟨normal,body⟩ := at_
-  obtain ⟨logical,instructions⟩ := Bool.or_eq_false_iff.mp body
+  obtain ⟨_,instructions⟩ := Bool.or_eq_false_iff.mp body
   intro cur
   cases cur with
   | none =>
     cases found : Vive.Surface.Lexer.noteRows? r.slice with
     | some _ => simp [Vive.Source.Bodies.directive,found,Id.run] at normal
-    | none => cases ctx.surfaceNotes <;> simpa [Vive.Source.Bodies.directive,logical,clear,found] using normal
+    | none => cases ctx.surfaceNotes <;> simpa [Vive.Source.Bodies.directive,raw,clear,found] using normal
   | some d => simp [Vive.Source.Bodies.directive,instructions,clear,Id.run]
 
 def scope (file : Option String) (imports : FrameInterface) (prep : Option FrameSource) :=
@@ -51,7 +53,7 @@ private theorem same_rows (h : direct source) (frame : Original prep) (doc : Doc
   intro r mem
   have empty : (scope file imports prep).sites = #[] := by simp [scope,bodyContext,frame.1]
   refine ⟨?_, (requirePlain_iff ..).mpr (by simp [empty])⟩
-  apply simple (clear := frame.2.2 _)
+  apply simple (raw := frame.2.2.1 _) (clear := frame.2.2.2 _)
   cases e : physical r.slice
   · have bad : Vive.Source.Rows.any source (!physical ·) := doc.any_iff.mpr ⟨_,mem,by simp [e]⟩
     rw [no] at bad

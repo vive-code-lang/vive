@@ -101,6 +101,11 @@ pub fn payload<T>(row:&Row<T>) -> item:&T@row
 
 A published contract retains its producer's nominal types, labels, origins and required authority in a source file or compiled package. Two nominal declarations with the same spelling and representation remain distinct. A type alias preserves the type it names. For name resolution, see [module scope](#vc-012) and [file imports](../../core/spec/SPEC.md#importing-files-modules-and-procedures).
 
+Re-exporting a nominal type preserves the defining provider’s public
+inherent methods. A packed template retains the bindings of its defining
+file for nested invocations. Its private helpers stay outside the client’s
+import scope.
+
 A package module can supply bodyless `fn` declarations in its `interface` file.
 Each has exactly one implementation among that module's `sources`.
 `implements f(x, y)` binds the live inputs in declaration order.
@@ -186,7 +191,8 @@ or trailing input without an argument must have a default.
 With bare `..`, required inputs take the caller’s visible places by
 public path. For a qualified input such as `price.base`, the caller
 can supply that path through an input group or a record named `price`.
-Generated slot names do not participate in lookup.
+Generated slot names do not participate in lookup. An argument label
+names the callee's role regardless of the caller's slot names.
 Optional inputs take their declared defaults. Write `fee: fee`
 to pass a visible place for an optional role. With `..p`, a record or
 named input group supplies its visible members. A missing optional
@@ -2570,7 +2576,18 @@ a symbolic alias. After `static Last := true`, `maskof(Level, Last: Last)`
 sets bit 3. Use explicit interpolation to include a number in a spelling,
 as in `Level::Item{i}`.
 
-A scalar initializer uses the expression grammar of a logical procedure. It admits integer and Boolean literals, word operators, nested `if … then … else …`, and membership in sets and intervals. For example, `x in Op::[Read Write]` compares with two assigned values and `x in Op::*` uses the full family. An evaluated step must fit in an unsigned 64-bit word. Explicit wrapping operators retain their usual meaning. A file's arithmetic mode does not change this rule. The reader checks Boolean conditions on both paths, then evaluates only the selected arm. `&&` and `||` short-circuit. An evaluated path cannot read a runtime value or call a procedure.
+A scalar initializer uses ordinary integer and Boolean literals, integer
+operators and conversions, conditional expressions and membership in sets
+or intervals. For example, `x in Op::[Read Write]` compares with two
+assigned values and `x in Op::*` uses the full family.
+Each operation follows the [operand width and widening rules](#fixed-integers-and-ranges).
+For example, `u8(255) +% 1` yields 0 and `1 << u8(8)` yields 256.
+Intermediate results can be signed. A numeric result must fit a word.
+Ordinary arithmetic is checked regardless of file policy. Failure on
+an evaluated path rejects the expansion. The reader checks Boolean
+conditions on both paths and evaluates only the selected arm. `&&`
+and `||` short-circuit. An evaluated path cannot read runtime places or
+call a procedure.
 
 An initializer can read the [numeric properties](#fixed-integers-and-ranges)
 of a built-in type after substitution of enclosing static bindings.
@@ -2863,13 +2880,16 @@ ambient-bits = INT | "(", ambient-bits, ")" ;
 ambient-term = { "!" | "-" }, ( FLOAT | "bits", "(", ambient-bits, ")" | "(", ambient-expression, ")"
              | ambient-name, [ "(", ambient-expressions, ")" ] ) ;
 ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
-local-names = ( "types" | "calls" ), path, ":", ( IDENT, { IDENT } | "*" ), NEWLINE
-            | "private", "type", IDENT, "=", path, NEWLINE ;
+import-member = IDENT, [ "as", IDENT ] ;
+import-source = ( path | STRING ), [ "as", IDENT ] ;
+import-members = "(", import-member, { ",", import-member }, ")" ;
+import-item = import-source, [ import-members ] ;
+import-declaration = "import", ( "proc", CORE-NAME | import-item, { ",", import-item } ), NEWLINE
+                   | "pub", "import", import-source, import-members, { ",", import-source, import-members }, NEWLINE ;
 method = place-path, [ "as", CORE-NAME ] ;
 logical-declaration = "methods", method, { ",", method }, NEWLINE
-                    | local-names | ambient-declaration | logical-type-decl | code-declaration | numeric-table | code-default | column-default | static-code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
-                    | [ "pub" ], "imports", frame-word, { frame-word }, NEWLINE
-                    | "pub", "import", frame-word, NEWLINE
+                    | import-declaration | ambient-declaration | logical-type-decl | code-declaration
+                    | numeric-table | code-default | column-default | static-code-declaration
                     | "namespace", [ CORE-NAME ], NEWLINE
                     | "namespace", CORE-NAME, "for", CORE-NAME, NEWLINE
                     | "namespace", "types", IDENT, NEWLINE
@@ -3266,7 +3286,8 @@ logical-unit-update = frame-place, unit-op ;
 logical-call-update = frame-place, ".", "=", CORE-NAME, [ frame-type-arguments ], frame-arguments, [ "?" ] ;
 member-writes = "set", frame-place, "(", member-write, { ",", member-write }, ")", [ "?" ] ;
 member-write = CORE-NAME, [ ":", logical-value ] ;
-frame-window = [ logical-value ], "..", [ logical-value ] | logical-value, ",", logical-value ;
+frame-window = [ logical-value ], "..", [ logical-value ] | logical-value, ",", logical-value
+             | [ logical-value ], "..=", logical-value ;
 (* A leading "@" requires a scalar byte layout. The expression counts bytes. *)
 frame-index = [ "@" ], logical-value ;
 (* In logical bodies, the braces start with an adjacent opening parenthesis.
@@ -3452,7 +3473,7 @@ product-fields = product-field, { product-field }, [ default-fields ] | default-
 payload-fields = { CORE-NAME }, place-field ;
 payload-item = payload-fields | place-type ;
 place-case = CORE-NAME, [ "(", payload-item, { ",", payload-item }, ")" ] ;
-logical-type-decl = indented-interface | indented-impl | indented-dynamic | indented-variant | [ "private" | "pub" ], [ "mobile" ], record-header,
+logical-type-decl = indented-interface | indented-impl | indented-dynamic | indented-variant | [ "private" | "pub" ], [ "opaque" ], [ "mobile" ], record-header,
                     ( [ product-fields ], [ permissions ], NEWLINE
                     | NEWLINE, INDENT, { product-fields, NEWLINE },
                       [ permissions, NEWLINE ], DEDENT )
@@ -6712,7 +6733,7 @@ The [release checks](../../docs/spec/CPU.md#release-checks) run these clients. T
 | [frame-places](../../core/tests/integration/source_forms/frame_places.py) | [VC-002](#vc-002), [VC-003](#vc-003), [VC-004](#vc-004), [VC-005](#vc-005), [VC-012](#vc-012), [VC-013](#vc-013), [VC-015](#vc-015) |
 | [ieee-bits](../../core/tests/integration/ieee_bits/check.py) | [VC-001](#vc-001), [VC-002](#vc-002), [VC-013](#vc-013), [VC-015](#vc-015) |
 | [package-signatures](../tests/component/test_package_signatures.py) | [VC-003](#vc-003), [VC-012](#vc-012), [VC-015](#vc-015), [VC-018](#vc-018), [VC-019](#vc-019) |
-| [source-1.0](../../core/tests/integration/compatibility/1.0/check.py) | [VC-002](#vc-002), [VC-003](#vc-003), [VC-004](#vc-004), [VC-005](#vc-005), [VC-020](#vc-020) |
+| [source-1.0](../../core/tests/integration/compatibility/1.0/check.py) | [VC-002](#vc-002), [VC-003](#vc-003), [VC-004](#vc-004), [VC-005](#vc-005), [VC-012](#vc-012), [VC-020](#vc-020) |
 <!-- compatibility:end -->
 
 ## Resource coverage appendix

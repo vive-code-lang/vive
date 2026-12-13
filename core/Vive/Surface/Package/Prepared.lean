@@ -6,10 +6,12 @@ import Lean.Data.Json
 namespace Vive.Surface.Package
 
 abbrev Templates := List (String × Frame.DeclarationFamily)
+abbrev TemplateBindings := List (String × Source.FileExports)
 
 structure Prepared where
   localAliases : Array Source.LocalNames.Alias := #[]
   templates : Templates := []
+  templateBindings : TemplateBindings := []
   direct : Std.HashMap String FramedText := {}
   lexical : Std.HashMap String Source.FrameInterface := {}
   scope : Scope := {}

@@ -17,6 +17,7 @@ structure SourceRequest where
   sources : List String
   dependencyNames : Option (List (String × String)) := none
   templateImports : Option Templates := none
+  templateBindings : Option Surface.Package.TemplateBindings := none
   logicalModules : Option (List Surface.Package.ModuleSpec) := none
   logicalImports : Option (List Json) := none
   providers : List (String × String) := []
@@ -77,13 +78,26 @@ private def ImportedHeaders.bind (inputs : ImportedHeaders) (captured : Source.F
       tables := if tables.isEmpty then env.tables else tables.insertMany env.tables.toList}
   return {files with frameImports}
 
-private def templatesFor (files : Source.Files) (origin : String → String) (path src : String) : Result Templates := do
-  let env := files.frameImports.getD path {}
-  let definitions ← Surface.Frame.declarationFamilies path src
-  let groups := env.ownInputs.map fun _ d =>
-    {d with sourceSite? := d.sourceSite?.map fun (file,col) => (origin file,col)}
+/-- A nested literal resolves at its definition even after packing. Keep its
+    private helpers and lexical selections separate from the public exports. -/
+private def collectTemplates (files : Source.Files) (origin : String → String)
+    (path : String) (out : Surface.Package.Prepared) : Surface.Package.Prepared := Id.run do
+  let names := files.names.getD path {}
+  if names.own.templates.isEmpty then return out
+  let defs := files.families.getD path {}
+  let groups := (files.frameImports.getD path {}).ownInputs
   let file := origin path
-  return (definitions.union groups).toList.map fun (name,d) => (name,{d with file})
+  let templates := (defs.union groups).fold (init := out.templates) fun rows name d =>
+    let sourceSite? := d.sourceSite?.map fun (p,col) => (origin p,col)
+    (names.own.templates[name]!,{d with file,sourceSite?}) :: rows
+  if defs.isEmpty then return {out with templates}
+  let aliases := Surface.Package.fileAliases files path (files.preparedFrames.getD path {})
+  let scope := aliases.foldl (init := names.toFileExports) fun scope a =>
+    match a.kind with
+    | .nominal => {scope with nominals := scope.nominals.insert a.name a.target}
+    | .procedure => {scope with procedures := scope.procedures.insert a.name (names.symbol a.target)}
+    | .method => {scope with methods := scope.methods.insert a.name a.target}
+  return {out with templates,templateBindings := (file,scope) :: out.templateBindings}
 
 /-- An editor replays the exact expanded headers and lexical scope used
     in admission. Imported template sites retain their own origin. -/
@@ -136,6 +150,7 @@ def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.Ha
     (interfaces := Std.HashSet.ofList inputs.interfaces.values)
   for (path,_) in captured.texts do
     unless path.startsWith dir do outsideSource r.identity path
+  let captured := {captured with templateBindings := .ofList (r.templateBindings.getD [])}
   let imports ← IO.ofExcept (ImportedHeaders.read r.identity deps)
   let files ← IO.ofExcept (imports.bind captured inputs.symbol dependencies templates retainReaderTypes)
   let (files,initial) ← IO.ofExcept (inputs.bindBodies files (inputs.publish files))
@@ -145,19 +160,15 @@ def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.Ha
     if path.startsWith dir then home ++ path.drop dir.length else inputs.scope.names.getD path path
   let rows ← IO.ofExcept (files.mapModules (some origin) fun src result => do return (src,← result))
   let mut modules := #[]
-  let mut published := []
   for ((path,src),unit) in rows do
     let owner := inputs.owners.getD path ""
     let qualify := fun n => if owner.isEmpty then n else owner ++ "." ++ n
     let declarations := unit.declarations.map fun d =>
       if d.isPrivate then d else {d with sourceName? := d.sourceName?.map qualify}
     modules := modules.push {unit with declarations,dependencies := unit.dependencies.map origin}
-    let keys := (files.exports.getD path {}).templates
-    unless keys.isEmpty do
-      for (n,f) in ← IO.ofExcept (templatesFor files origin path src) do
-        if let some symbol := keys[n]? then published := (symbol,f) :: published
+    prepared := collectTemplates files origin path prepared
     if overlay.isSome then prepared := captureBody prepared files origin path src
-  prepared := {prepared with templates := ← IO.ofExcept (unionBy published Prod.fst toJson)}
+  prepared := {prepared with templates := ← IO.ofExcept (unionBy prepared.templates Prod.fst toJson)}
   let paths := (r.providers.flatMap fun (a,b) => [dir++a,dir++b]) ++ files.sourcePaths.toList
   let localFiles := overlay.isNone && r.contract.isNone && r.providers.isEmpty && specs.isEmpty &&
     r.sources.all (fun p => !(System.FilePath.mk p).isAbsolute) && files.localImports && files.aliases.isEmpty

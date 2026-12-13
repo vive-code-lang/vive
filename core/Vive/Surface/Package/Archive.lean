@@ -8,26 +8,43 @@ open Lean
 def jsonPairs (j : Json) : Result (List (String × Json)) := do
   return (← j.getObj?).fold (fun xs k v => (k,v) :: xs) []
 
+private def readMap (decode : Json → Result α) (j : Json) : Result (Std.HashMap String α) := do
+  (← jsonPairs j).foldlM (fun table (n,v) => do return table.insert n (← decode v)) {}
+
 private def readNames [FromJson α] (j : Json) (key : String) : Result (Std.HashMap String α) := do
-  let rows ← jsonPairs (← j.getObjVal? key)
-  rows.foldlM (fun table (n,v) => do return table.insert n (← fromJson? v)) {}
+  readMap fromJson? (← j.getObjVal? key)
 
 private def nameObject [ToJson α] (names : Std.HashMap String α) :=
   Json.mkObj (names.toList.map fun (k,v) => (k,toJson v))
 
+private def fields (s : Source.FileExports) : List (String × Json) :=
+  [("core",nameObject s.procedures),("nominals",nameObject s.nominals),
+   ("templates",nameObject s.templates),("codes",nameObject s.codes),
+   ("tables",nameObject s.tables),("protocols",nameObject s.protocols),
+   ("inherent",Json.mkObj (s.inherent.toList.map fun (n,ms) => (n,nameObject ms)))]
+
+private def readExports (j : Json) : Result Source.FileExports := do
+  return {
+    procedures := ← readNames j "core", nominals := ← readNames j "nominals"
+    templates := ← readNames j "templates", codes := ← readNames j "codes"
+    tables := ← readNames j "tables", protocols := ← readNames j "protocols"
+    inherent := ← readMap (readMap fromJson?) (← j.getObjVal? "inherent") }
+
+/-- Method selections are lexical. Only private template scopes carry them. -/
+instance : ToJson Source.FileExports where
+  toJson s := Json.mkObj (("methods",nameObject s.methods) :: fields s)
+
+instance : FromJson Source.FileExports where
+  fromJson? j := do
+    let s ← readExports j
+    return {s with methods := ← readNames j "methods"}
+
 def Interface.publish (m : Interface) : Json :=
-  Json.mkObj [("module",toJson m.name),("package",toJson m.package),("origin",toJson m.origin),
-    ("core",nameObject m.core),("nominals",nameObject m.nominals),
-    ("templates",nameObject m.exports.templates),("codes",nameObject m.exports.codes),
-    ("tables",nameObject m.exports.tables),("protocols",nameObject m.exports.protocols)]
+  Json.mkObj ([("module",toJson m.name),("package",toJson m.package),("origin",toJson m.origin)] ++ fields m.exports)
 
 def Interface.fromApi (j : Json) : Result Interface := do
   let name ← j.getObjValAs? String "module"
   let package ← j.getObjValAs? String "package"
-  let exports := {
-    procedures := ← readNames j "core", nominals := ← readNames j "nominals"
-    templates := ← readNames j "templates", codes := ← readNames j "codes"
-    tables := ← readNames j "tables", protocols := ← readNames j "protocols" : Source.FileExports }
-  return ⟨package,name,exports⟩
+  return ⟨package,name,← readExports j⟩
 
 end Vive.Surface.Package
