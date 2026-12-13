@@ -58,7 +58,7 @@ def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValu
   let providers ← Native.checkForeignSymbols l symbol
   let concurrent := Native.Mask.required p
   let wrapper ← match binding with
-    | some b => Native.BorrowedABI.render l.toModule decl symbol b concurrent
+    | some b => Native.BorrowedABI.render l.toModule decl symbol (b decl.decl.origin) concurrent
     | none =>
       Native.HostABI.exportWrapper l.toModule decl symbol {protectCancellation := concurrent, embedded, byValue, workspace}
   let header := if embedded then [] else [l.layout.exportHeader l.fpEnvironment]

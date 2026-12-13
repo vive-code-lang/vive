@@ -9,7 +9,7 @@ open Vive.Core
 open Vive.Core.Native
 
 /-- The layout variant is emitted for a projection with known member shapes. -/
-def genericOnly (m : Module) (req : BorrowedABI.Request) :=
+def genericOnly (m : Module) (req : BorrowedABI.Projection) :=
   (Vive.HostView.Rust.bindings m.layout.hostViews req.members req.label).shapes.isEmpty
 
 theorem both_entries (built : BorrowedABI.render m q symbol req true = .ok w) :

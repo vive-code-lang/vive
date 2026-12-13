@@ -3220,6 +3220,10 @@ scope. Here `import member_fields (Payload as Detail, Row, Group, checked_amount
 makes `Detail.ready` and `member_fields.Payload.ready` name the same field.
 Rust's generated trait uses the unqualified type name when available.
 If several aliases qualify, it uses the first in lexical order.
+For a reexport, Rust resolves a projection or type missing from this
+scope in the file that declares the selected procedure. If that type's
+name is already bound to another type in the exporting file, the binding
+prepends `::` before applying the Rust escaping rules.
 
 ```text
 include members.h
@@ -3308,9 +3312,10 @@ returns an empty Rust slice. [Loan example](../tests/integration/host_text/detai
 For example, the [lookup worker](../tests/integration/host_text/results.vive)
 returns `Result<values::Reply, values::Missing>`. Its
 [Rust caller](../tests/integration/host_text/results.rs) distinguishes
-`Ok(Reply::Empty)` from `Err(Missing::Denied)`. Rust names follow the
-binding’s escaping rules. If several concrete instances would share a
-name, each uses its full type label. The generated C and Rust declarations
+`Ok(Reply::Empty)` from `Err(Missing::Denied)`. Rust uses the same name
+resolution and escaping rules for these values as for host records.
+If several instances share a name, each uses its full type label with
+the same source spellings for its arguments. The C and Rust declarations
 agree on record alignment and on the discriminant preceding a variant’s
 payload union. Compile the two files together.
 

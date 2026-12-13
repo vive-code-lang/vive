@@ -183,6 +183,9 @@ the selected exit. In [`exchange`](../tests/integration/checked_optimizer/hosts.
 gives `Err((2, 9))`.
 
 The binding's `values` module names copyable inline records and variants.
+When a bundle reexports only the function, Rust uses type names from
+the file that declares it. The [lookup caller](../tests/integration/host_text/results.rs)
+can use `Reply` and `Missing` through either entry.
 Construct an empty record with `Default::default()`. An array wraps its
 elements in `Array { data: [...] }`.
 Pass a value for `val` or `take`, `&value` for a shared reference and

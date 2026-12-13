@@ -61,7 +61,13 @@ def Values.prepare (p : Checked) (l : Layout) (inputs : List Ty) (outputs : Host
   let nominals := types.filterMap fun t => match t with
     | .named id args => some (id,args)
     | _ => none
-  -- A binding with several instances names each by its complete type key.
+  -- Qualify specializations with the same source names used for their fields.
+  let spell := {Naming.symbolSpellings with
+    nominal := Naming.symbolSpellings.nominal ∘ label
+    integer := fun d => Naming.symbolSpellings.integer (match d with
+      | .fixed n r => .fixed (label n) r
+      | .interval n a b => .interval (label n) a b
+      | t => t) }
   let mut counts : Std.HashMap String Nat := {}
   for (id,_) in nominals do
     let n := label id
@@ -69,7 +75,7 @@ def Values.prepare (p : Checked) (l : Layout) (inputs : List Ty) (outputs : Host
   let names := Std.HashMap.ofList (nominals.map fun (id,args) =>
     let t := Ty.named id args
     let n := label id
-    (t, Rust.associated (if counts[n]! == 1 then n else Naming.typeLabel t)))
+    (t, Rust.associated (if counts[n]! == 1 then n else t.spell spell)))
   let rs := Record.byName p.records
   let declarations := nominals.map fun (id,args) =>
     "#[derive(Clone, Copy, Debug)] " ++ declaration names rs[id]! args

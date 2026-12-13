@@ -50,11 +50,8 @@ structure ExportGroup where
   sources : Array String
   withInterface : Bool
 
-/-- A projection names a type in the exporting file. Prefer an unqualified
-    import for Rust associated types, breaking ties in lexical order. -/
-private def rustRequest (names : Source.Symbols) (req : Core.Native.BorrowedABI.Request) :
-    Core.Native.BorrowedABI.Request := Id.run do
-  let members := req.members.map fun m => {m with record := names.getD m.record m.record}
+/-- Prefer an unqualified import for Rust, breaking ties in lexical order. -/
+private def rustLabels (names : Source.Symbols) : Source.Symbols := Id.run do
   let mut labels : Source.Symbols := {}
   for (name,key) in names do
     if let some prev := labels[key]? then
@@ -62,10 +59,28 @@ private def rustRequest (names : Source.Symbols) (req : Core.Native.BorrowedABI.
         if prev < name then continue
       else if name.contains '.' then continue
     labels := labels.insert key name
-  return {req with members, label := fun key => labels.getD key key}
+  return labels
+
+private def rustRequest (files : Source.Files) (names : Source.Symbols) (req : Core.Native.BorrowedABI.Projection) :
+    Core.Native.BorrowedABI.Request :=
+  let root := files.texts.head!.1
+  let labels := rustLabels names
+  fun origin =>
+    -- A bundle can reexport only the function. Its signature still names
+    -- types in the file that declared it.
+    let declared := if origin == root then {} else (files.names.getD origin {}).nominals
+    let localNames := rustLabels declared
+    let members := req.members.map fun m =>
+      {m with record := names.getD m.record (declared.getD m.record m.record)}
+    let label key :=
+      match labels[key]?, localNames[key]? with
+      | some name, _ => name
+      | none, some name => if names.contains name then "::" ++ name else name
+      | none, none => key
+    {req with members, label}
 
 def ExportGroup.prepare (path : String) (selection : ExportSelection) (flags : List String) (withInterface := false)
-    (binding : Option Core.Native.BorrowedABI.Request := none) : IO ExportGroup := do
+    (binding : Option Core.Native.BorrowedABI.Projection := none) : IO ExportGroup := do
   let options ← readExportOptions flags
   let ⟨root,input⟩ ← CommandSource.capture path options.modules
   let graph ← checkFiles input
@@ -75,7 +90,7 @@ def ExportGroup.prepare (path : String) (selection : ExportSelection) (flags : L
   let symbols := entries.map Prod.snd
   options.validate symbols
   let names := (input.names.getD input.texts.head!.1 {}).nominals
-  let binding := binding.map (rustRequest names)
+  let binding := binding.map (rustRequest input names)
   let cBinding ← options.cBinding.mapM fun b => IO.ofExcept (b.resolve names)
   let emit ← IO.ofExcept (exporter graph symbols options.trusted options.valueRoots (← loopPolicy)
     options.optimizer options.workspaceRoots binding cBinding withInterface)

@@ -29,6 +29,7 @@ In the [accessor example](names.vive), both `A_b.c` and `A.b_c` would produce th
 The [lookup worker](results.vive) returns an exposed variant on each exit.
 The [Rust caller](results.rs) reads a nested fixed array and distinguishes
 an empty success, a pair with different integer widths and a refusal.
+It runs unchanged against a bundle reexporting only `lookup`.
 The binding also rejects a result containing a nested opaque field.
 
 In the [input workers](inputs.vive), [post](post.rs) returns a taken

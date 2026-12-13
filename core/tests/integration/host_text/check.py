@@ -1,4 +1,5 @@
 """Check borrowed host data, Rust names and typed results."""
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -12,12 +13,19 @@ EXPORT = CORE / "tools/rust_host.py"
 def main():
     with tempfile.TemporaryDirectory(prefix="vive-host-text-") as name:
         out = Path(name)
+        bundle = out / "bundle"
+        subprocess.run([CORE.parent / "vive", "emit-core-exports", HERE / "results.vive",
+                        "--entry", "lookup", "--bundle", "--output-dir", bundle],
+                       check=True, timeout=120, stdout=subprocess.DEVNULL)
+        manifest = json.loads((bundle / "manifest.json").read_text())
         for source, procedure, driver, variable, expected in (
             ("equal.vive", "equal_pair", "driver.rs", "VIVE_TEXT_EQUALITY_MODULE",
              "4490 independent complete-byte equality histories; 8980 policy observations\n"),
             ("record.vive", "read_value", "record_driver.rs", "VIVE_TEXT_RECORD_MODULE", ""),
             ("names.vive", "difference", "names.rs", "VIVE_NAMES_MODULE", ""),
             ("results.vive", "lookup", "results.rs", "VIVE_LOOKUP_MODULE", ""),
+            (bundle / manifest["core_module"], manifest["entries"][0]["core_entry"],
+             "results.rs", "VIVE_LOOKUP_MODULE", ""),
             ("inputs.vive", "post", "post.rs", "VIVE_POST_MODULE", ""),
             ("inputs.vive", "select", "select.rs", "VIVE_SELECT_MODULE", ""),
             ("inputs.vive", "detail", "detail.rs", "VIVE_DETAIL_MODULE", ""),

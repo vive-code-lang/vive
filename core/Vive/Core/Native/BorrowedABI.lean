@@ -10,10 +10,13 @@ import Vive.HostView.Rust.Adapter
 namespace Vive.Core.Native.BorrowedABI
 open HostView
 
-structure Request where
+structure Projection where
   host : Option String := none
   members : List Member := []
   label : String → String := id
+
+/-- Resolve a projection in the defining file of each selected entry. -/
+abbrev Request := String → Projection
 
 private def tuple (items : List String) : String := match items with
   | [item] => item
@@ -123,7 +126,7 @@ private structure ReturnPlan where
   values : Values
   lenders : HostABI.Lenders
 
-private def checkedOutputs (m : Module) (proc : CheckedProc) (request : Request) : Result ReturnPlan := do
+private def checkedOutputs (m : Module) (proc : CheckedProc) (request : Projection) : Result ReturnPlan := do
   let decl := proc.decl
   if !m.layout.allocators.isEmpty || m.graph.procs.any (·.decl.needsHost) then throw "a safe Rust binding cannot call a foreign provider"
   HostABI.checkEdits m proc
@@ -148,7 +151,7 @@ private def checkedOutputs (m : Module) (proc : CheckedProc) (request : Request)
           throw "a mutable Rust result requires elements without padding"
   return ⟨outputs, ← Values.prepare m.graph m.layout inlineTypes outputs request.label, lenders⟩
 
-def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Request := {})
+def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Projection := {})
     (protect := Mask.required m.graph) : Result HostABI.Wrapper := do
   let concrete := request.host
   let decl := proc.decl
