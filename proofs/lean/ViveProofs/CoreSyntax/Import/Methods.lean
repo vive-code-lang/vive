@@ -1,0 +1,78 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Associations.Map
+import Vive.Source.FileNames
+import Vive.Surface.Frame.CallScope.Methods
+
+/-! An explicit method selection does not depend on the receiver's
+    inherent methods or on additional implementations. -/
+namespace ViveProofs.CoreSyntax.Import.Methods
+open Vive
+open Surface.Frame (Callables TypeNames interfaceTarget? qualifiedMember?)
+open Source (FileNames)
+open Source.Targets (name bound)
+
+/-- Qualification requires a visible interface and an actual sibling.
+    An unrelated procedure with the flattened spelling cannot qualify. -/
+theorem visible_iff : interfaceTarget? groups spelling = some target ↔
+    ∃ owner member args members, qualifiedMember? spelling = some (owner,member,args) ∧
+      groups[owner]? = some members ∧ member ∈ members ∧ target = owner ++ "_" ++ member ++ args := by
+  constructor
+  · intro hit
+    unfold interfaceTarget? at hit
+    obtain ⟨_,_,hit⟩ := Option.bind_eq_some.mp hit
+    obtain ⟨⟨owner,member,args⟩,parse,hit⟩ := Option.bind_eq_some.mp hit
+    obtain ⟨_,visible,key⟩ := Option.bind_eq_some.mp hit
+    cases members : groups[owner]? with
+    | none => simp [members,guard] at visible
+    | some siblings =>
+      refine ⟨owner,member,args,siblings,parse,members,?_,?_⟩
+      · simpa [members,guard] using visible
+      · exact (Option.some.inj key).symm
+  · rintro ⟨owner,member,args,siblings,parse,group,member_,rfl⟩
+    have filled : groups.isEmpty = false := by
+      cases empty : groups.isEmpty
+      · rfl
+      exact False.elim (Std.HashMap.isEmpty_iff_forall_not_mem.mp empty owner
+        (by simp [Std.HashMap.mem_iff_contains,Std.HashMap.contains_eq_isSome_getElem?,group]))
+    simp [interfaceTarget?,filled,parse,group,member_,guard]
+
+/-- Imports that preserve the one named group cannot change qualification. -/
+theorem qualification (groups more : Source.Protocols)
+    (same : ∀ g m ts, qualifiedMember? spelling = some (g,m,ts) → groups[g]? = more[g]?) :
+    interfaceTarget? groups spelling = interfaceTarget? more spelling := by
+  apply Option.ext
+  intro target
+  change interfaceTarget? groups spelling = some target ↔ interfaceTarget? more spelling = some target
+  rw [visible_iff,visible_iff]
+  constructor
+  · rintro ⟨g,m,ts,ms,parse,h,rest⟩
+    exact ⟨g,m,ts,ms,parse,(same _ _ _ parse).symm.trans h,rest⟩
+  · rintro ⟨g,m,ts,ms,parse,h,rest⟩
+    exact ⟨g,m,ts,ms,parse,(same _ _ _ parse).trans h,rest⟩
+
+/-- Type arguments are the only part of the application still to resolve. -/
+def application (types : TypeNames) (spelling target : String) :=
+  let stem := name spelling
+  if stem == spelling then target else types.call (target ++ spelling.drop stem.length)
+
+theorem selected {s : Callables} (hit : s.selectedMethod? (s.scopeAt? site) (name spelling) = some target) :
+    s.methodTarget? site ty spelling = some (application s.nominals spelling target) := by
+  simp only [Callables.methodTarget?,hit]
+  rfl
+
+theorem caller {s : Callables} (local_ : s.scopeAt? site = none)
+    (choice : s.methods[name spelling]? = some (n,line)) :
+    s.methodTarget? site ty spelling =
+      some (application s.nominals spelling ((s.memberTarget? n).getD n)) := by
+  apply selected
+  simp [local_,Callables.selectedMethod?,choice]
+
+theorem template {s : Callables} {ns : FileNames} (scope : s.scopeAt? site = some (ns.definition choices))
+    (choice : choices[name spelling]? = some (n,line)) :
+    s.methodTarget? site ty spelling =
+      some (application s.nominals spelling (bound (ns.symbol ((interfaceTarget? ns.protocols n).getD n)))) := by
+  apply selected
+  simp [scope,Callables.selectedMethod?,FileNames.definition,
+    FileNames.methodBindings,Analysis.Associations.lookup_map,choice]
+
+end ViveProofs.CoreSyntax.Import.Methods

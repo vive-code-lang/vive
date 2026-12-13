@@ -57,7 +57,8 @@ private def inherentTarget? (s : Callables) (scope : Option Source.FileExports)
   guard (c.frame.member.isNone && (s.typeOrigins.getD name []).any (·.file == c.modulePath))
   return target
 
-private def selectedMethod? (s : Callables) (scope : Option Source.FileExports) (stem : String) : Option String :=
+/-- A provider issues a worker identity. A local directive uses its visible declaration. -/
+def selectedMethod? (s : Callables) (scope : Option Source.FileExports) (stem : String) : Option String :=
   match scope with
   | some origin => origin.methods[stem]?.map Source.Targets.bound
   | none => s.methods[stem]?.map fun (n,_) => (s.memberTarget? n).getD n
