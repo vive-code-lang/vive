@@ -1,9 +1,12 @@
-import ../../std/utf8_view.vive
+import std.byte_vector (ByteVector, byte_vector_from_bytes, byte_vector_len, byte_vector_write)
+import std.utf8 (Utf8String, utf8_string_clear, utf8_string_from_byte_vector, utf8_string_into_bytes, utf8_string_len, utf8_string_truncate)
+import std.utf8_scalar (Utf8Scalar, utf8_scalar_value)
+import std.utf8_view (utf8_string_pop)
 
-private foreign trusted nounwind proc meter c text_meter in active:word sample:word ok = err =
+extern c proc meter = text_meter in active:word sample:word ok = err =
 
 # Construct the byte owner before timing and emit every remaining byte after.
-proc measure_text in src:bytes dst:mutbytes action:word cut:word result?:word ok = result err =
+pub proc measure_text in src:bytes dst:mutbytes action:word cut:word result?:word ok = result err =
   locals vec:ByteVector text:Utf8String held:ref<Utf8String> bytes:ref<ByteVector> valid:word error:word code:word scalar:Utf8Scalar size:word flag:word
   call byte_vector_from_bytes src vec ?
   eq action 0 -> validation already_valid

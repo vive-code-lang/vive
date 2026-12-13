@@ -1,10 +1,13 @@
-import ../../std/utf8_view.vive
+import std.byte_vector (ByteVector, byte_vector_capacity, byte_vector_from_bytes, byte_vector_len, byte_vector_push, byte_vector_truncate, byte_vector_write)
+import std.utf8 (Utf8String, utf8_string_clear, utf8_string_from_byte_vector, utf8_string_into_bytes, utf8_string_truncate)
+import std.utf8_scalar (Utf8Scalar, utf8_scalar_value)
+import std.utf8_view (utf8_string_pop)
 
-private proc checkpoint in val phase:word ok = err =
+proc checkpoint in val phase:word ok = err =
   return ok
 end
 
-private proc write_result in vec:ref<ByteVector> out:mutbytes tag:word valid:word error:word scalar:word before:word growth:word ok = err =
+proc write_result in vec:ref<ByteVector> out:mutbytes tag:word valid:word error:word scalar:word before:word growth:word ok = err =
   locals size:word cap:word
   call byte_vector_len vec size ?
   call byte_vector_capacity vec cap ?
@@ -22,7 +25,7 @@ end
 
 # With prepare=1, the byte vector grows first and removes an invalid byte.
 # Validation must stop at the live length even when storage retains it.
-proc string_history in src:bytes out:mutbytes prepare:word mode:word cut:word result?:word ok = result err =
+pub proc string_history in src:bytes out:mutbytes prepare:word mode:word cut:word result?:word ok = result err =
   locals vec:ByteVector text:Utf8String hold:ref<ByteVector> valid:word error:word scalar:word ch:Utf8Scalar before:word growth:word tag:word size:word
   call byte_vector_from_bytes src vec ?
   set growth 0

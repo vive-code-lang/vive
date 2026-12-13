@@ -10,16 +10,16 @@ from check import run,HERE
 def measure(issuer,baseline,out):
     out.mkdir()
     cc,rust=os.environ['CC'],os.environ['RUSTC']
-    bins=issuer/'.lake/build/bin';objects=[]
+    objects=[]
     for label,name,entry,symbol in [('owned','measure.vive','measure_text','vive_text'),('raw','raw.vive','measure_raw','vive_raw_now'),('before','raw.vive','measure_raw','vive_raw_before')]:
-        source=HERE/name
-        if label=='before':
-            source=out/'earlier.vive'
-            relative=os.path.relpath(baseline/'core/std/utf8.vive',out)
-            source.write_text((HERE/name).read_text().replace('../../std/utf8.vive',relative))
+        core = baseline/'core' if label == 'before' else issuer
+        source = core/'bench'/HERE.name/name if label == 'before' else HERE/name
         unit=out/(label+'.c')
-        unit.write_text(run([bins/'nativeC','export',source,entry,symbol,'--trust-foreign-module',source]))
-        obj=out/(label+'.o');run([cc,'-O3','-march=x86-64-v3','-std=c11','-I',issuer/'runtime','-c',unit,'-o',obj]);objects.append(obj)
+        with unit.open('w') as emitted:
+            subprocess.run([core/'.lake/build/bin/nativeC', 'export', source, entry, symbol,
+                            '--trust-foreign-module', source], stdout=emitted, check=True,
+                           env={**os.environ, 'VIVE_LIBRARY_ROOT': str(core.resolve().parent)})
+        obj=out/(label+'.o');run([cc,'-O3','-march=x86-64-v3','-std=c11','-I',core/'runtime','-c',unit,'-o',obj]);objects.append(obj)
     meter=out/'meter.o';run([cc,'-O3','-march=x86-64-v3','-std=c11','-c',HERE/'meter.c','-o',meter])
     run(['ar','rcs',out/'libtext.a',*objects,meter])
     exe=out/'run'

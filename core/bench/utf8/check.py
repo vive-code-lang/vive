@@ -94,14 +94,15 @@ for line in rows:
 observed = check_calls(source, calls, issuer)
 reference = f"{len(rows)} Rust validation outcomes and {len(observed) - len(rows)} owned Reference outcomes"
 bad=out/'forge.vive'
-bad.write_text('import '+os.path.relpath(CORE/'std/utf8.vive',out)+"""
-proc bad in value:ByteVector text?:Utf8String ok text err value
+bad.write_text("""import std.byte_vector (ByteVector)
+import std.utf8 (Utf8String)
+pub proc bad in value:ByteVector text?:Utf8String ok text err value
   pack text value
   return ok
 end
 """)
 reject={}
-for name,args in [('check',[bins/'vive','check',bad]),('export',[bins/'nativeC','export',bad,'bad','bad'])]:
+for name,args in [('check',[bins/'vive','check',bad]),('export',[bins/'nativeC','export',bad,'bad','vive_bad'])]:
     result=sp.run(args,text=True,capture_output=True)
     assert result.returncode==1 and 'private' in result.stderr.lower(),(name,result.stderr)
     reject[name]=result.stderr

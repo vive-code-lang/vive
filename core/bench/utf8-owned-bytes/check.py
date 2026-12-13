@@ -75,15 +75,14 @@ def qualify(issuer,out):
     version=run([rust,'--version']).strip()
     assert version.startswith('rustc 1.88.0 ')
     run([rust,'--edition=2021','-O',HERE/'stock.rs','-o',out/'stock'])
-    prefix='private proc checkpoint in val phase:word ok = err =\n  return ok\nend'
+    prefix='proc checkpoint in val phase:word ok = err =\n  return ok\nend'
     native=[]
     for name,observe,flags in [('release',False,['-O3']),('observed',True,['-O3']),('fatal',True,['-O2','-fsanitize=address,undefined','-fno-sanitize-recover=all'])]:
         stage=out/name;stage.mkdir()
         target=source;extra=[]
         if observe:
             target=stage/'history.vive'
-            relative=os.path.relpath(HERE/'../../std/utf8_view.vive',stage)
-            target.write_text(source.read_text().replace('../../std/utf8_view.vive',relative).replace(prefix,'extern c proc checkpoint = text_checkpoint in phase:word ok = err ='))
+            target.write_text(source.read_text().replace(prefix,'extern c proc checkpoint = text_checkpoint in phase:word ok = err ='))
             extra=['--trust-foreign-module',target]
         (stage/'unit.c').write_text(run([bins/'nativeC','export',target,'string_history','vive_text_history',*extra]))
         exe=stage/'run'

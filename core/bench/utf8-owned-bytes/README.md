@@ -14,6 +14,8 @@ out=$(mktemp -d)
 python3 bench/utf8-owned-bytes/check.py "$PWD" "$out/transfer"
 ```
 
+To compare instruction counts, set `baseline` to a checkout containing the earlier raw probe and its built `nativeC`. Run `python3 bench/utf8-owned-bytes/profile.py "$PWD" "$baseline" "$out/profile"` with Valgrind installed. Each raw scan uses its own checkout’s probe, compiler, library and runtime headers, so the difference includes compiler changes.
+
 ## Ownership and validation
 
 Rust 1.88 uses actual `String::from_utf8`, `FromUtf8Error::into_bytes`, `String::into_bytes` and the ordinary tail-edit methods. The release and sanitizer hosts compare the full result bytes, scalar, error offset and length, capacity and the allocator's attempts. A parameterized run grows the vector, stores an invalid byte beyond the logical end, then validates the shortened vector. Malformed leads and continuations are also placed in each of the four two-byte lanes at different word offsets. [Rust caller](stock.rs) · [Allocator observer](native.c) · [Reference](../../tests/integration/ReferenceCases.lean)
