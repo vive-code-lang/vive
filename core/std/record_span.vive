@@ -11,16 +11,12 @@ arithmetic wrapping
 
 namespace record
   pub fn span_mut data val first count width -> span
-    n := data.len
-    guard first <= n, width != 0
-    limit := (n - first) / width
-    guard count <= limit
-    let base size stride:word
-    base, size, stride = first, count, width
-    pack span base size stride
+    guard first <= data.len, width != 0
+    guard count <= (data.len - first) / width
+    return RecordSpanMut(first count width)
 
   pub fn span_close data take span ! span
-    unpack span ..
+    drop span
 
   # The two records are either identical or disjoint. Both indices are validated
   # before the first write and every byte, including native padding, is exchanged.
@@ -57,19 +53,12 @@ namespace record
       if i != j
         exchange .. ?
 
-  # Row construction checks a whole window. Its byte offsets are relative to the
-  # row, and its lifetime is tied to the caller's original descriptor.
-  pub fn span_row edit data span val i -> row:bytes
-    lt i span.count ?
-    set width span.width
-    at := i * width
-    add at at span.base
-    bytes.window row data at width ?
+  pub fn span_row data ..span val i -> row:bytes@data
+    guard i < count
+    return data[base + i * width, width]
 
-  pub fn span_u32le edit data span val i field -> value
-    let row:bytes
-    invoke span_row .. ?
-    value = row.u32le[@field]
+  pub fn span_u32le data span val i field -> value
+    return span_row(..)?.u32le[@field]
 
 # Start with the input run (5 undecided, 6 nondecreasing, 7 strictly descending).
 # On its first inversion use adjacent insertion for short tables, otherwise a heap.
@@ -161,11 +150,8 @@ namespace record
       fail
 
   # The caller can lend these exact windows to a noescape byte comparator.
-  pub fn compare_windows data edit compare -> a b size
-    with edit compare as ..
-      a = left *% width +% base
-      b = right *% width +% base
-      size = width
+  pub fn compare_windows data ..compare -> a b size
+    return base +% left *% width, base +% right *% width, width
 
   pub fn sort_answer edit data take compare val relation -> order ! compare
     guard relation <= 2 else invalid
@@ -224,14 +210,8 @@ signature sort_signature data take order -> span ! order
 namespace record
   arithmetic checked
   pub fn sort_finish: sort_signature
-    let limit next root best step
-    with move order as ..
-      unpack progress ..
-      if step == 4
-        pack span ..
-        return
-      pack progress ..
-      fail
+    guard order.progress.step == 4
+    return sort_cancel(data, move order)?
 
   pub fn sort_cancel: sort_signature
     unpack order ..

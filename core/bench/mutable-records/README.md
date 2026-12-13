@@ -6,6 +6,22 @@ The sorter asks the caller to compare two byte windows inside that same descript
 
 Vive's checker ties a mutable position to its exact descriptor. Mutating the underlying bytes directly, passing them around the position, transferring the position to a different view or declaring two live mutable positions on one formal descriptor are errors. Distinct descriptor roots can carry independent positions. The FFmpeg adapter explicitly trusts one private nonescaping foreign leaf. The type checker cannot establish what arbitrary foreign code does with a pointer.
 
+## Read a row
+
+`record_span_row` and `record_span_u32le` borrow the descriptor and
+position for reading. A returned row remains tied to `data` after the
+position closes. A swap needs `edit data span` and validates both indices
+before writing.
+
+<!-- vive:check -->
+```vive
+import std.record_span (record_span_mut, record_span_row)
+
+pub fn row(data:mutbytes, count width i:word) -> view:bytes@data
+  using span := record_span_mut(data, 0, count width)?
+  return record_span_row(data span, i)?
+```
+
 ## Reproduce the byte comparisons
 
 Start in `core/` with the [Core tools](../README.md) built and GCC with ASan/UBSan installed. The first script checks descriptor exclusivity at calls, including rejected programs. The second compares the complete byte images, including padding and the untouched bytes on both sides of the selected span.
