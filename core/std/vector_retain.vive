@@ -1,45 +1,22 @@
 import std.owned_vector (Vector)
-import std.compaction (compact_finish)
+import std.compaction (CompactRange, compact_finish)
 
-# The scan owns the backing. Only the selected interval can supply a visit.
-pub resource VectorRetain<T> cursor:compact<T> left:word
-pub resource VectorRetainVisit<T> cursor:compact<T> left:word
+instantiate CompactRange vector_retain VectorRetain VectorRetainVisit vector_extract_if end
 
 places: word
 
 places item:T vec:Vector<T>
 places scan:VectorRetain<T> visit:VectorRetainVisit<T>
 
-namespace vector
-  pub fn extract_if<T> take vec, first end -> scan ! vec
-    let cursor:compact<T>
-    n := vec.len
-    guard first <= end, end <= n
-    left := end -% first
-    compact.open cursor vec first ?
-    pack scan ..
-
-  pub fn retain<T> take vec -> scan ! vec
-    first := 0
-    n := vec.len
-    invoke extract_if .. n scan ?
+pub fn vector_retain<T> take vec -> scan ! vec => vector_extract_if(move vec, 0, vec.len)?
 
 namespace vector_retain
   # Read the next original slot before the caller decides whether to move it.
-
   pub fn probe<T> scan:&VectorRetain<T> -> item:&T
     guard scan.left != 0
     cursor := &scan.cursor
     first := cursor[..1]
     item = &first[0]
-
-  # The visit holds the vacancy while the caller exclusively owns the element.
-  pub fn visit<T> take scan -> visit, item ! scan
-    with move scan as ..
-      guard left != 0
-      compact.next cursor item ?
-      left -%= 1
-      pack visit ..
 
   # Only a successful compact.next produces a visit, so its keep has a vacancy.
   pub fn refill<T> take visit item -> scan ! scan
@@ -61,8 +38,3 @@ namespace vector_retain
     let visit
     invoke visit .. ?
     invoke omit .. either
-
-  # Recover the untouched prefix, kept elements and every unvisited suffix owner.
-  pub fn finish<T> take scan -> vec ! vec
-    unpack scan ..
-    invoke compact_finish cursor vec either

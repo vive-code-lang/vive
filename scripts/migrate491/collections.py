@@ -242,6 +242,12 @@ def _call(src, i, name, module, qualified, physical, inputs):
                 src.review(arg[0].start, "name the collection and result places explicitly")
             if j >= len(inputs) or not arg:
                 continue
+            if module == "slice_clone_by.vive" and name == "clone_resident_from" and j == 0 and not physical:
+                if len(arg) == 1 and arg[0].text.isidentifier():
+                    src.replace(arg[0].start, arg[0].start, "edit ")
+                elif arg[0].text not in ("edit", ".."):
+                    src.review(arg[0].start, "bind the clone policy to a local and pass it with edit")
+                continue
             inherited = src.separators.get(arg[0].start) == "edit"
             if not inherited and not (len(arg) > 1 and arg[0].text == "edit"):
                 continue

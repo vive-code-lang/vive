@@ -10,3 +10,29 @@ pub fn compact_finish<T>(take cur:compact<T>) -> vec:buffer<T> ! vec
   exhausted:
   compact.close vec cur -> done, exhausted
   done:
+
+# Each visit transfers one resident of the selected interval. The caller
+# must settle its vacancy before another visit or final compaction.
+pub family CompactRange prefix Scan Visit acquire bound
+  pub resource Scan<T> cursor:compact<T> left:word
+  pub resource Visit<T> cursor:compact<T> left:word
+
+  pub fn acquire<T> take vec:buffer<T>, first {bound}:word -> scan:Scan<T> ! vec
+    let cursor:compact<T>
+    n := vec.len
+    guard first <= bound, bound <= n
+    left := bound -% first
+    compact.open cursor vec first ?
+    pack scan ..
+
+  namespace prefix
+    pub fn visit<T> take scan:Scan<T> -> visit:Visit<T>, item:T ! scan
+      with move scan as ..
+        guard left != 0
+        compact.next cursor item ?
+        left -%= 1
+        pack visit ..
+
+    pub fn finish<T> take scan:Scan<T> -> vec:buffer<T> ! vec
+      unpack scan ..
+      invoke compact_finish cursor vec either

@@ -1,8 +1,7 @@
 import std.owned_vector (Vector)
-import std.compaction (compact_finish)
+import std.compaction (CompactRange, compact_finish)
 
-pub resource SliceFill<T> cursor:compact<T> left:word
-pub resource SliceFillVisit<T> cursor:compact<T> left:word
+instantiate CompactRange slice_fill SliceFill SliceFillVisit slice_fill_with stop
 
 places: word
 
@@ -10,26 +9,7 @@ places scan:SliceFill<T> edit:SliceFillClone<T>
 places item:T vec:Vector<T>
 
 namespace slice_fill
-  # There is no open hole between visits. Closing keeps the untouched suffix.
-
-  pub fn with<T> take vec edit first, stop -> scan ! vec
-    let cursor:compact<T>
-    size := vec.len
-    guard first <= stop, stop <= size
-    compact.open cursor vec first ?
-    left := stop -% first
-    pack scan ..
-
-  pub fn remaining<T>(edit scan:&SliceFill<T>) -> left
-    left = scan.left
-
-  # Only a visit can own both the vacancy and the original destination value.
-  pub fn visit<T> take scan -> visit:SliceFillVisit<T>, item ! scan
-    with move scan as ..
-      guard left != 0
-      compact.next cursor item ?
-      left -%= 1
-      pack visit ..
+  pub fn remaining<T> scan:&SliceFill<T> -> left => scan.left
 
   pub fn put<T> take visit:SliceFillVisit<T> take item -> scan ! visit item
     with move visit as ..
@@ -44,41 +24,28 @@ namespace slice_fill
     invoke put .. else put
     move old item
 
-  pub fn finish<T> take scan -> vec ! vec
-    unpack scan ..
-    invoke compact_finish cursor vec either
-
 pub resource SliceFillClone<T> scan:SliceFill<T> seed:T
 pub resource SliceFillCloneVisit<T> visit:SliceFillVisit<T> seed:T
 
 namespace slice
   # The seed stays inside the clone cursor until the final assignment or cancellation.
 
-  pub fn fill<T> take vec edit first stop take seed:T -> edit ! vec, seed
+  pub fn fill<T> take vec val first stop take seed:T -> edit ! vec, seed
     let scan
     invoke fill_with .. ?
     pack edit ..
-    return
 
 namespace slice_fill
   # Each nonfinal destination goes through the caller's clone_from operation.
 
   pub fn clone_next<T>(take edit) -> visit:SliceFillCloneVisit<T>, old:T ! edit
-    let scan, seed:T, left, current:SliceFillVisit<T>
-    unpack edit ..
-    anchor := &scan
-    invoke remaining anchor left else no_count
-    guard left <= 1 -> last, next
-    next:
-    invoke visit scan current old else last
-    pack visit current seed
-    return
-    no_count:
-    last:
-    pack edit ..
-    fail
+    let current:SliceFillVisit<T>
+    with move edit as scan seed
+      if remaining(&scan)? <= 1 fail
+      invoke visit scan current old ?
+      pack visit current seed
 
-  pub fn seed<T>(edit visit:&SliceFillCloneVisit<T>) -> seed:&T => &visit.seed
+  pub fn seed<T> visit:&SliceFillCloneVisit<T> -> seed:&T => &visit.seed
 
   pub fn clone_put<T> take visit:SliceFillCloneVisit<T> take old:T -> edit ! visit, old
     let current:SliceFillVisit<T>, scan, seed:T
@@ -88,26 +55,16 @@ namespace slice_fill
 
   pub fn cancel<T>(take edit) -> vec, seed:T ! vec, seed
     unpack edit ..
-    invoke finish .. -> done, done
-    done:
+    invoke finish .. either
 
   # Move the original seed into the last destination. On an empty range the
   # caller receives the unused seed; on a nonempty range it receives the old last value.
   pub fn last<T>(take edit) -> vec, retired:T ! edit
-    let left
-    unpack(edit, scan, retired)
-    anchor := &scan
-    invoke remaining anchor left else no_count
-    guard left <= 1 else restore
-    if left != 0
-      invoke replace scan retired else restore
-    invoke finish .. -> done, done
-    done:
-    return
-    no_count:
-    restore:
-    pack(edit, scan, retired)
-    fail
+    with move edit as scan retired
+      left := remaining(&scan)?
+      guard left <= 1
+      if left != 0 then invoke replace scan retired ?
+      invoke finish .. either
 
   pub fn words(edit vec:Vector<word>, first stop value)
     size := vec.len

@@ -12,7 +12,7 @@ places: word
 places scan:SliceClone<T>@data slot:SliceCloneSlot<T>@data
 places vec:Vector<T> data source:T[]
 
-pub fn slice_to_vec<T> edit data -> scan
+pub fn slice_to_vec<T> data -> scan
   let dest:Vector<T>
   count := data.len
   buffer.init dest count ?
@@ -21,16 +21,16 @@ pub fn slice_to_vec<T> edit data -> scan
 
 # Reserve the complete suffix before the first clone. On refusal the
 # original vector and shared source are both available to the caller.
-pub fn vector_extend_from_slice<T> edit data take vec -> scan ! vec
+pub fn vector_extend_from_slice<T> data take vec -> scan ! vec
   count := data.len
   invoke vector_reserve vec count ?
   at := 0
   pack scan vec ..
 
 namespace slice_clone
-  pub fn next<T> edit data take scan -> slot, item:&T@data ! scan
+  pub fn next<T> data take scan -> slot, item:&T@data ! scan
     with move scan as ..
-      slice.get item data at ?
+      item = &data[at]
       pack slot ..
 
 namespace slice_clone
@@ -63,7 +63,7 @@ pub opaque record CloneFromVisit<T> anchored T[] fill:SliceFillVisit<T> at:word
 
 namespace slice
   arithmetic wrapping
-  pub fn clone_from<T> edit source take dest:Vector<T> val first stop -> scan:CloneFrom<T>@source ! dest
+  pub fn clone_from<T> source take dest:Vector<T> val first stop -> scan:CloneFrom<T>@source ! dest
     let fill:SliceFill<T>
     guard first <= stop
     count := stop - first
@@ -72,15 +72,13 @@ namespace slice
     at := 0
     pack scan ..
 
-  pub fn clone_from_next<T> edit source take scan:CloneFrom<T>@source -> visit:CloneFromVisit<T>@source, old:T, item:&T@source ! scan
+  pub fn clone_from_next<T> source take scan:CloneFrom<T>@source -> visit:CloneFromVisit<T>@source, old:T, item:&T@source ! scan
     let current:SliceFillVisit<T>
     with move scan as ..
-      if try slice.get(item, source, at)
-        if try invoke fill_visit(fill, current, old)
-          pack visit current at
-          return
-        drop(item)
-      fail
+      item = &source[at]
+      using on fail item
+      invoke fill_visit fill current old ?
+      pack visit current at
 
   pub fn clone_from_put<T> source take visit:CloneFromVisit<T>@source take replacement:T -> scan:CloneFrom<T>@source ! visit replacement
     let fill:SliceFill<T>
@@ -96,7 +94,7 @@ namespace slice
 
   # Words are directly copyable. Check the complete product before allocating
   # or reading the source, including when either extent is zero.
-  pub fn repeat_word edit data:word[] copies -> vec:Vector<word>
+  pub fn repeat_word data:word[], copies -> vec:Vector<word>
     let item:&word, value
     width := data.len
     mulhi high width copies
@@ -122,5 +120,5 @@ namespace slice
     refused:
     fail
 
-  pub fn to_vec_word(edit data:word[]) -> vec:Vector<word>
+  pub fn to_vec_word data:word[] -> vec:Vector<word>
     invoke repeat_word data 1 vec?

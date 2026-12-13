@@ -1,0 +1,17 @@
+import std/slice_clone.vive
+import std/slice_clone_by.vive
+
+fn main():word
+  using rows := vector_filled(3, word(7))?
+  using src := rows[..]
+  cursor := slice_to_vec(edit src)?
+  using partial := slice_clone_into_partial(src, move cursor)?
+  copies := word(5)
+  using many := slice_repeat_word(data: edit src, copies: copies)?
+  using one := slice_to_vec_word(edit src)?
+  policy := word(0)
+  value := word(1)
+  using seed := &one[2]
+  clone_resident_from(policy: policy, source: edit seed, resident: edit value)?
+  guard many[14] == 7, value == 7
+  return partial.capacity +% many.len +% one.len

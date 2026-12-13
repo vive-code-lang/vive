@@ -155,6 +155,12 @@ to duplicate part of the same buffer. For an owned element, start
 next original with `vector_extend_within_source(&growth)?`. Each
 accepted clone advances the source toward the original stop.
 For a separate source slice use the [clone cursor](slice_clone.vive).
+Pass the same shared slice to `slice_to_vec(src)?` and each
+`slice_clone_next(src, move scan)?`. Each visit lends one original.
+To update an existing mutable slice, call
+`slice_clone_from_by(edit dest, src, edit policy)?`. A
+[clone provider](slice_clone_by.vive) can edit the policy and destination
+resident while it reads the source resident.
 
 ## Copy bytes into a fresh buffer
 
