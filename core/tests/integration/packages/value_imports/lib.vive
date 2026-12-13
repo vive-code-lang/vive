@@ -9,9 +9,9 @@ pub fn length(src:bytes, limit:word):word
     ok(n) => return min(n, limit)
     err(prefix, error) => return 0
 
-pub fn splice(edit out:mutbytes, src replacement:bytes, first last:word):word
+pub fn splice(out:mutbytes, src replacement:bytes, first last:word):word
   using text := own(src)?
   using patch := own(replacement)?
   replace(edit text, first, last, &patch, 0, size(&patch)?)?
-  write(&text, edit out, 0)?
+  write(&text, out, 0)?
   return size(&text)?
