@@ -104,10 +104,10 @@ private def Site.sharedBanks (q : CheckedProc) (p : Checked) (s : Site) : List U
     else none
 
 private def Site.numericUses (q : CheckedProc) (s : Site) : List Use := Id.run do
-  let .step (.openScalar dst operation reads literals) .. := s.instruction | return []
+  let .step (.openScalar dst operation args) .. := s.instruction | return []
   let line := q.decl.body[s.pc]!
   let target := q.decl.slots[dst]!.ty
-  let source := q.decl.slots[reads.head?.getD dst]!.ty
+  let source := q.decl.slots[(args.findSome? OpenArg.reg?).getD dst]!.ty
   let use := fun need => Use.mk need line.location (.direct line.words.head!) none
   match operation with
   | .floating fn =>
@@ -119,7 +119,7 @@ private def Site.numericUses (q : CheckedProc) (s : Site) : List Use := Id.run d
     if !fn.compares && target != source then needs := .property .integer target :: needs
     if fn == .bits then needs := .integerLimit source .width :: needs
     if let some limit := IntegerLimit.bits? fn then needs := .integerLimit target limit :: needs
-    for literal in literals do
+    for literal in args do
       let .value value := literal | continue
       needs := .integerLimit source (if fn == .set then .stored value else .operand value) :: needs
     return needs.map use

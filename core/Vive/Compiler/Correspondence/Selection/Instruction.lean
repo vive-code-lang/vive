@@ -115,35 +115,45 @@ def specializedLiteral (src : Inputs) (d : Proc) (args : List (String × Ty))
     (TypeLayout.measure src.records (t.subst args) query).toOption
   | _ => return old
 
-/-- Re-read an open numeric instruction at the selected type. The SSA
-    allocation may have moved a read to its incoming value parameter. -/
-def specializedScalar (d : Proc) (subst : List (String × Ty)) (pc dst : Nat)
-    (fn : OpenFn) (reads : List Nat) (literals : List IntLiteral) : Option ScalarInstr := do
-  let line ← d.body[pc]?
-  let opcode :: out :: args := Check.Continuation.operationWords line.words | none
-  let scope := Check.OperandScope.ofProc (ValueInputs.bodyScope d)
-  let actual := {scope with slots := scope.slots.map fun (s : Slot) => {s with ty := s.ty.subst subst}}
-  let op ← match fn with
-    | .integer f => do
-      guard (IntFn.parse? opcode == some f)
-      (Check.typedInteger scope f out args).toOption
-    | .floating f => do
-      guard (FloatFn.ofName? opcode == some f)
-      (Check.typedFloating scope opcode out args).toOption
-  let .openScalar i _ xs ns := op | none
-  guard (i == dst && xs.length == reads.length && ns == literals)
-  if let [.endpoint upper] := literals then
-    let domain ← (actual.slot dst).ty.intDomain?
-    return .integer ⟨.set,domain.rep,domain⟩ (.lit (intWord (if upper then domain.hi else domain.lo))) (.lit 0)
-  let resolved ← match fn with
-    | .integer f => (Check.resolveInteger actual f out args).toOption
-    | .floating _ => (Check.resolveScalar actual opcode out args).toOption
-  let .scalar _ scalar := resolved | none
-  let homes := xs.zip reads
-  guard (homes.all fun (src,home) => src == home || (scope.slot home).binding == some (.value (scope.slot src).name))
-  scalar.traverse (homes.lookup ·) fun
-    | .lit n => some (.lit n)
-    | .reg j => do return .reg (← homes.lookup j)
+private def numericArg (target : Ty) : OpenArg Nat → Option Arg
+  | .reg i => some (.reg i)
+  | .value n => some (.lit (intWord n))
+  | .endpoint upper => do
+    let domain ← target.intDomain?
+    return .lit (intWord (if upper then domain.hi else domain.lo))
+
+/-- Allocation has already selected a home for each read. Substitution
+    changes the scalar type and its bounds, preserving operand order. -/
+def specializedScalar (d : Proc) (subst : List (String × Ty)) (dst : Nat)
+    (fn : OpenFn) (args : List (OpenArg Nat)) : Option ScalarInstr := do
+  let ty := fun i => (Check.slotAt d i).ty.subst subst
+  let target := ty dst
+  let source := ty ((args.findSome? OpenArg.reg?).getD dst)
+  let inputs ← args.mapM (numericArg target)
+  match fn with
+  | .integer f =>
+    let out ← if f.compares then pure IntDomain.word else target.intDomain?
+    let input ← source.intDomain?
+    guard (inputs.length == if f.unary then 1 else 2)
+    return .integer ⟨f,input.rep,out⟩ inputs.head! (inputs[1]?.getD (.lit 0))
+  | .floating f =>
+    let .fp p := if f == .bits then source else target | none
+    match f,inputs with
+    | .bits,[.reg i] => return .bits p i
+    | .fromBits,[a] => return .fromBits p a
+    | .fromBits,[a,b] => return .fromBits p (if p == .binary32 then a else b)
+    | .ofWord,[a] => return .ofWord p a
+    | .convert,[.reg i] =>
+      let .fp q := source | none
+      return if p == q then .copy i else .convert q p i
+    | .neg,[.reg i] => return .neg p i
+    | .sqrt,[.reg i] => return .sqrt p i
+    | .add,[.reg i,.reg j] => return .binary p .add i j
+    | .sub,[.reg i,.reg j] => return .binary p .sub i j
+    | .mul,[.reg i,.reg j] => return .binary p .mul i j
+    | .div,[.reg i,.reg j] => return .binary p .div i j
+    | .fma,[.reg i,.reg j,.reg k] => return .fma p i j k
+    | _,_ => none
 
 def instruction (src : Inputs) (linked : Checked) (named : Names)
     (d : Proc) (args : List (String × Ty)) (pc : Nat) : Instr → Option Instr
@@ -153,8 +163,8 @@ def instruction (src : Inputs) (linked : Checked) (named : Names)
     let ty := (Check.slotAt d s).ty
     if ty != .word && ty.subst args == .word then some (.step (.set dst (.reg s)) y z)
     else some ins
-  | .step (.openScalar dst fn reads literals) y z =>
-    (specializedScalar d args pc dst fn reads literals).map fun op => .step (.scalar dst op) y z
+  | .step (.openScalar dst fn operands) y z =>
+    (specializedScalar d args dst fn operands).map fun op => .step (.scalar dst op) y z
   | .step (.object op) y z =>
     (specializedObject src d args op).map fun resolved => .step (.object resolved) y z
   | .step (.set dst (.lit value)) y z =>

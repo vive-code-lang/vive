@@ -32,11 +32,9 @@ def resolveScalar (d : OperandScope) (name dst : String) (args : List String) : 
     | _, _ => throw s!"unknown or malformed scalar instruction '{name}'"
   return .scalar i instr
 
-def floatReads (xs : List Arg) := xs.filterMap fun | .reg i => some i | _ => none
-
-def floatLiterals (xs : List Arg) := xs.filterMap fun
-  | .lit n => some (IntLiteral.value n.toNat)
-  | _ => none
+def floatArg : Arg → OpenArg Nat
+  | .reg i => .reg i
+  | .lit n => .value n.toNat
 
 def floatInput (d : OperandScope) (fn : FloatFn) (name : String) : Result Arg :=
   if fn.wordInput then d.word name else do return .reg (← d.index name)
@@ -54,13 +52,10 @@ def typedFloating (d : OperandScope) (name dst : String) (args : List String) : 
   let some fn := FloatFn.ofName? name | throw s!"unknown scalar instruction '{name}'"
   let i ← d.index dst
   let xs ← args.mapM (floatInput d fn)
-  let reads := floatReads xs
-  let target := (d.slot i).ty
-  let inputs := reads.map fun j => (d.slot j).ty
-  let literals := floatLiterals xs
-  unless fn.accepts target inputs literals do
+  let inputs := xs.map floatArg
+  unless fn.accepts (d.slot i).ty (inputs.map (OpenArg.map fun j => (d.slot j).ty)) do
     throw s!"'{name}' requires matching floating operands. Convert different precisions explicitly"
-  return .openScalar i (.floating fn) reads literals
+  return .openScalar i (.floating fn) inputs
 
 def resolveLane (scope : OperandScope) (target : String) (op : IR.LaneOp)
     (args : List String) : Result Op := do

@@ -39,8 +39,9 @@ theorem slots_run (r : IR.Role) (ids : List Nat) (s : Indices) :
 theorem packing : operands (.pack d ids) = (ids.reverse.map (.take,·) ++ [(.write,d)],[]) := by
   simp [operands_eq,Operation.traverse,StateT.run_bind,StateT.run_pure,recordSlot_run,slots_run]
 
-theorem openScalar : operands (.openScalar d fn ids ns) = (ids.reverse.map (.read,·) ++ [(.write,d)],[]) := by
-  simp [operands_eq,Operation.traverse,StateT.run_bind,StateT.run_pure,recordSlot_run,slots_run]
+theorem openScalar : operands (.openScalar d fn args) =
+    ((OpenArg.reads args).reverse.map (.read,·) ++ [(.write,d)],[]) := by
+  simp [operands_eq,Operation.traverse,StateT.run_bind,StateT.run_pure,recordSlot_run,OpenArg.reads_state,slots_run]
 
 theorem unpacking : operands (.unpack d ids) = (ids.reverse.map (.write,·) ++ [(.take,d)],[]) := by
   simp [operands_eq,Operation.traverse,StateT.run_bind,StateT.run_pure,recordSlot_run,slots_run]

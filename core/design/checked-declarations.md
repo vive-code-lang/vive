@@ -671,8 +671,15 @@ covers `all_bits_valid<T>()` and view stride. Folded arithmetic keeps
 its literal value, so a loop over fixed-width cells can still use
 that width when selecting a lane map.
 
-For a generic integer operation, [selection](../Vive/Compiler/Correspondence/Selection/Instruction.lean)
-keeps the source operand order. A `val` input has a working copy.
+A generic numeric instruction retains each slot, literal and type bound
+in operand order. [Selection](../Vive/Compiler/Correspondence/Selection/Instruction.lean)
+reads that list at the caller’s type. For `5 - x`, it rejects a worker
+that computes `x - 5`. In [`constant32`](../tests/integration/integers/generic.vive),
+`fp.from_bits raw 1065353216 large` needs no refusal edge. At `f32` it
+reads the literal, which fits in 32 bits. At `f64` it reads all 64 bits
+of `large`.
+
+A `val` input has a working copy.
 The checked operation may read the original input until the copy changes.
 If `a` changes before `a < b`, the comparison can use the copy of `a`
 and the incoming value of `b`.

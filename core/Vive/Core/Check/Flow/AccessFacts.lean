@@ -153,6 +153,7 @@ theorem primitive (one : simple op) :
     intro i hi prev ok
     exact ⟨ok,required (Result.forM_ok (f := fun j => requireState c.decl s j true) (by assumption) hi)⟩
   case openScalar =>
+    rw [OpenArg.reads_state]
     refine many _ ?_ (fresh (by assumption))
     intro i hi prev ok
     exact ⟨ok,required (Result.forM_ok (f := fun j => requireState c.decl s j true) (by assumption) hi)⟩

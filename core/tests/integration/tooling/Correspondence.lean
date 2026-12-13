@@ -79,6 +79,20 @@ private def testValues : IO Unit := do
       throw (IO.userError s!"certified {edit} against {original}")
   packaged files "example"
 
+private def testScalarOrder : IO Unit := do
+  let body := "fn distance<T:integer>(val x:T):T => 5 - x
+pub fn run(x:i16):i16 => distance(x)?"
+  let (files,p) ← unit body
+  allClaims p (report files p) ["run"]
+  let (graph,names) ← IO.ofExcept (p.prepareRoots "run")
+  let reverse : Instr → Instr
+    | .step (.scalar dst (.integer op (.lit a) (.reg b))) y z =>
+      .step (.scalar dst (.integer op (.reg b) (.lit a))) y z
+    | ins => ins
+  let procs := graph.procs.map fun q => Selection.physical q.decl (q.code.map reverse) q.cleanup q.occupancy
+  if (Selection.validate (Selection.standalone p) p {graph with procs} names "run").isOk then
+    throw (IO.userError "selected x - 5 for 5 - x")
+
 private def frames := "module example
 pub record Pair a:word b:word derive copy forget
 pub fn loan(x:&Pair,y:&Pair) -> ref:&word@x
@@ -497,6 +511,7 @@ private def testPlatformClock : IO Unit := do
 def ProgramTests.correspondence : IO Unit := do
   testPlatformClock
   testValues
+  testScalarOrder
   testFrames
   testCalls
   testTransitive

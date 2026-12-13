@@ -12,12 +12,28 @@ namespace Vive.Core
 
 export IR (Arg Cmp)
 
-/-- Endpoints become exact integers after substitution. They impose
-    no extra restriction on the domain selected by the caller. -/
-inductive IntLiteral where
+/-- Retain the position of each operand until specialization supplies
+    the representation and the bounds of an integer or float. -/
+inductive OpenArg (S : Type) where
+  | reg (slot : S)
   | value (n : Int)
   | endpoint (upper : Bool)
   deriving Repr, Inhabited, DecidableEq
+
+def OpenArg.reg? : OpenArg S → Option S
+  | .reg i => some i
+  | _ => none
+
+def OpenArg.reads (args : List (OpenArg S)) : List S :=
+  args.filterMap OpenArg.reg?
+
+@[specialize inst] def OpenArg.traverse [inst : Monad m] (f : S → m T) : OpenArg S → m (OpenArg T)
+  | .reg i => return .reg (← f i)
+  | .value n => pure (.value n)
+  | .endpoint upper => pure (.endpoint upper)
+
+def OpenArg.map (f : S → T) (a : OpenArg S) : OpenArg T :=
+  Id.run (a.traverse (m := Id) f)
 
 inductive FloatFn where
   | bits | fromBits | ofWord | convert | neg | sqrt | add | sub | mul | div | fma
@@ -48,16 +64,15 @@ def Ty.admitsFloat (t : Ty) := t matches .fp _ | .var _
 
 /-- Register and immediate types needed before the precision is selected.
     Only bit interchange and numeric conversion can change the input type. -/
-def FloatFn.accepts (fn : FloatFn) (dst : Ty) (reads : List Ty) (ns : List IntLiteral) : Bool :=
-  let arity := reads.length + ns.length
-  let input := if fn.wordInput then Ty.word else reads.head?.getD dst
-  (arity == fn.arity || (fn == .fromBits && arity == 2)) &&
+def FloatFn.accepts (fn : FloatFn) (dst : Ty) (args : List (OpenArg Ty)) : Bool :=
+  let input := if fn.wordInput then Ty.word else (args.findSome? OpenArg.reg?).getD dst
+  (args.length == fn.arity || (fn == .fromBits && args.length == 2)) &&
     (if fn == .bits then dst == .word else dst.admitsFloat) &&
-    (if fn.wordInput then ns.all fun
-      | .value n => 0 ≤ n && n < UInt64.size
-      | _ => false
-    else ns.isEmpty && input.admitsFloat && (fn == .convert || fn == .bits || input == dst)) &&
-    reads.all (· == input)
+    (fn.wordInput || (input.admitsFloat && (fn == .convert || fn == .bits || input == dst))) &&
+    args.all fun
+      | .reg ty => ty == input
+      | .value n => fn.wordInput && 0 ≤ n && n < UInt64.size
+      | .endpoint _ => false
 
 inductive OpenFn where
   | integer (fn : IntFn)
@@ -304,7 +319,7 @@ inductive Operation (Slot Word : Type) where
   | call (name : String) (types : List Ty) (args : List Slot) (windows : List (CallRange Word))
   /-- Reads, refusal edge and literal requirements of a polymorphic scalar
       operation. Specialization resolves it in the selected representation. -/
-  | openScalar (dst : Slot) (fn : OpenFn) (reads : List Slot) (literals : List IntLiteral)
+  | openScalar (dst : Slot) (fn : OpenFn) (args : List (OpenArg Slot))
   deriving Repr, Inhabited
 
 abbrev Op := Operation Nat Arg
@@ -351,6 +366,7 @@ def ScalarInstr.canTakeFailure : ScalarInstr → Bool
     Checking still requires the source operands to be live. -/
 def Operation.canTakeFailure (op : Op) : Bool := match op with
   | .scalar _ f => ScalarInstr.canTakeFailure f
+  | .openScalar _ (.floating .fromBits) (.value narrow :: _) => !(narrow < 2^32)
   | .equal a b => a != b
   | .divmod _ _ _ (.lit divisor) => divisor == 0
   | _ => op.mayFail

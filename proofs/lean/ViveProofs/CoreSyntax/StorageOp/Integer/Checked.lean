@@ -22,7 +22,7 @@ private theorem roles (fn : IntFn) : Fixed integerOps (spelling fn)
 
 theorem lexical_on (names : NamesOn s (spelling fn::out::args)) (read : Accepted s fn out args op) :
     integerOps.accepts (spelling fn::out::args) := by
-  rcases read with read | ⟨_,i,_,_,_,target,_,_,_,_,count,inputs,_⟩
+  rcases read with read | ⟨_,i,_,_,target,_,_,_,_,count,inputs,_⟩
   case inr =>
     apply (roles fn).accepts
     rcases args with _ | ⟨a, _ | ⟨b, _ | ⟨_,_⟩⟩⟩ <;> cases h : fn.unary <;> simp [h] at count

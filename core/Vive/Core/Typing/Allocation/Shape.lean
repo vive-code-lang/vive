@@ -36,9 +36,22 @@ set_option maxHeartbeats 500000 in
 theorem shape (m : r.Typed g.slots) (h : Shape g op) : Shape g (r.operation op) := by
   cases op <;> try exact h
   case call => exact call r h
-  case openScalar d fn args lits =>
-    cases fn <;> cases args <;> simpa [ReadMap.operation,ReadMap.operand,Operation.mapOperands,Operation.traverse,
-      Id.run,Shape,view m.places,List.mapM_id,List.forall_mem_map,List.map_map,Function.comp_def] using h
+  case openScalar d fn args =>
+    let f := r.operand .read
+    have regs : OpenArg.reads (args.map (OpenArg.map f)) = (OpenArg.reads args).map f := by
+      clear h
+      induction args with
+      | nil => rfl
+      | cons a as ih =>
+        cases a <;> simp_all [OpenArg.reads,OpenArg.reg?,OpenArg.map,OpenArg.traverse,Id.run]
+    have tys : (OpenArg.map g.ty) ∘ OpenArg.map f = OpenArg.map g.ty := by
+      funext a
+      cases a <;> simp [OpenArg.map,OpenArg.traverse,Id.run,f,ReadMap.operand,view m.places]
+    have mapped : r.operation (.openScalar d fn args) = .openScalar d fn (args.map (OpenArg.map f)) := by
+      simp [ReadMap.operation,Operation.mapOperands,Operation.traverse,Id.run,List.mapM_id,OpenArg.map,f,written]
+    rw [mapped]
+    cases fn <;> simp only [Shape,regs,List.length_map,List.forall_mem_map,List.map_map,tys] at h ⊢
+    all_goals cases ids : OpenArg.reads args <;> simpa [ids,f,ReadMap.operand,view m.places] using h
   case' destination op | object op | host op | protocol op | bank op => cases op <;> try exact h
   case' returnOctets _ _ edit => cases edit
   case' object.restore _ _ _ _ edit => cases edit

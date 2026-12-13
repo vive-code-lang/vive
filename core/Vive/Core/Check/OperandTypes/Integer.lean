@@ -174,24 +174,27 @@ theorem Matched.integers (m : Matched d g) : Ensures (Typing.HasOperands g) (res
   apply valid (m.bound hit)
   exact ⟨target m refined,allowed,t,detect origin a b,src,domain read,rfl,a,b⟩
 
-private theorem openArgs (m : Matched d g) (ok : openOperands d t names_ = .ok (ids,ns)) :
-    ids.length + ns.length = names_.length ∧ (∀ i ∈ ids, Typed g i t) ∧
-    (ids = [] → ∀ n ∈ names_, d.integerRegister? n = none) := by
-  induction names_ generalizing ids ns with
+private theorem openArgs {names_ : List String} (m : Matched d g) (ok : names_.mapM (openOperand d t) = .ok args) :
+    args.length = names_.length ∧ (∀ i ∈ OpenArg.reads args, Typed g i t) ∧
+    (OpenArg.reads args = [] → ∀ n ∈ names_, d.integerRegister? n = none) := by
+  induction names_ generalizing args with
   | nil =>
     cases Except.ok.inj ok
-    simp
+    simp [OpenArg.reads]
   | cons x xs ih =>
-    simp only [openOperands] at ok
-    obtain ⟨⟨ys,vs⟩,rest,ok⟩ := bind_ok ok
-    obtain ⟨count,items,missing⟩ := ih rest
-    obtain ⟨value,lit,ok⟩ := bind_ok ok
-    cases value <;> simp only [pure_bind] at ok
-    · obtain ⟨j,typed_,eq⟩ := bind_ok ok
+    rw [List.mapM_cons] at ok
+    obtain ⟨a,first,ok⟩ := bind_ok ok
+    obtain ⟨rest,tail,eq⟩ := bind_ok ok
+    cases Except.ok.inj eq
+    obtain ⟨count,items,missing⟩ := ih tail
+    unfold openOperand at first
+    obtain ⟨value,lit,first⟩ := bind_ok first
+    cases value <;> simp only [pure_bind] at first
+    · obtain ⟨j,typed_,eq⟩ := bind_ok first
       cases Except.ok.inj eq
-      exact ⟨by simp; omega, List.forall_mem_cons.mpr ⟨m.typed typed_, items⟩, by simp⟩
-    cases Except.ok.inj ok
-    refine ⟨by simp; omega,items,fun h => List.forall_mem_cons.mpr ⟨?_,missing h⟩⟩
+      exact ⟨congrArg Nat.succ count,List.forall_mem_cons.mpr ⟨m.typed typed_,items⟩,by simp [OpenArg.reads,OpenArg.reg?]⟩
+    cases Except.ok.inj first
+    refine ⟨congrArg Nat.succ count,items,fun h => List.forall_mem_cons.mpr ⟨?_,missing h⟩⟩
     cases eq : d.index x <;> simp [integerRegister?,lit,eq,guard,Except.toOption,Option.bind]
 
 private theorem boundShape (hit : integerEndpoint? d fn t names_ = some upper) :
@@ -202,16 +205,14 @@ private theorem boundShape (hit : integerEndpoint? d fn t names_ = some upper) :
   rename_i free
   simp [Option.isNone_iff_eq_none.mp (Bool.and_eq_true_iff.mp free).2]
 
-private theorem openShape (m : Matched d g) (ok : openInputs d fn t names_ = .ok (ids,ns)) :
-    ids.length + ns.length = names_.length ∧ (∀ i ∈ ids, Typed g i t) ∧
-    (ids = [] → ∀ n ∈ names_, d.integerRegister? n = none) := by
+private theorem openShape (m : Matched d g) (ok : openInputs d fn t names_ = .ok args) :
+    args.length = names_.length ∧ (∀ i ∈ OpenArg.reads args, Typed g i t) ∧
+    (OpenArg.reads args = [] → ∀ n ∈ names_, d.integerRegister? n = none) := by
   cases hit : integerEndpoint? d fn t names_ <;> simp only [openInputs,hit,pure_bind] at ok
-  · obtain ⟨⟨_,_⟩,args,eq⟩ := bind_ok ok
-    cases Except.ok.inj eq
-    simpa using openArgs m args
+  · exact openArgs m ok
   cases Except.ok.inj ok
   obtain ⟨size,miss⟩ := boundShape hit
-  simpa [size] using miss
+  simpa [size,OpenArg.reads,OpenArg.reg?] using miss
 
 theorem Matched.typedIntegers (m : Matched d g) : Ensures (Typing.HasOperands g) (typedInteger d fn dst names_) := by
   have closed := m.integers (fn:=fn) (dst:=dst) (inputs:=names_)
@@ -235,17 +236,17 @@ theorem Matched.typedIntegers (m : Matched d g) : Ensures (Typing.HasOperands g)
   by_cases size_ : (names_.length == (if fn.unary then 1 else 2)) = true <;>
     simp only [size_,Bool.false_eq_true,↓reduceIte] at ok
   case neg => contradiction
-  obtain ⟨⟨ids,ns⟩,args,eq⟩ := bind_ok ok
+  obtain ⟨operands,args,eq⟩ := bind_ok ok
   cases Except.ok.inj eq
   obtain ⟨size,items,missing⟩ := openShape m args
-  have source : g.ty (ids.head?.getD i) = t := by
-    cases ids with
-    | cons j _ => exact (items j List.mem_cons_self).2
+  have source : g.ty ((OpenArg.reads operands).head?.getD i) = t := by
+    cases ids : OpenArg.reads operands with
+    | cons j _ => exact (items j (by simp [ids])).2
     | nil =>
       have relation := selected origin
       split at relation
       · obtain ⟨n,mem,read⟩ := relation
-        rw [missing rfl n mem] at read
+        rw [missing ids n mem] at read
         contradiction
       exact (m.ty i).symm.trans relation
   have selected_ : fn.compares ∨ fn == .cast ∨ fn == .bits ∨ t = g.ty i := by

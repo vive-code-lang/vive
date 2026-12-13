@@ -45,7 +45,7 @@ private theorem pureList (xs : List α) : (xs.mapM pure : StateM Bool (List α))
   simpa using List.mapM_pure (m := StateM Bool) (l := xs) (f := id)
 
 local macro "fold" : tactic => `(tactic|
-  simp [traversal,refreshAll,Operation.traverse,ScalarOp.traverse,runBind,runMap,runPure,runRecord,many,pureList,changed])
+  simp [traversal,refreshAll,Operation.traverse,ScalarOp.traverse,runBind,runMap,runPure,runRecord,OpenArg.reads_state,many,pureList,changed])
 
 @[simp] theorem touches_endLoans : touches (.endLoans xs) i = xs.contains i := by fold
 
@@ -62,7 +62,7 @@ local macro "fold" : tactic => `(tactic|
 
 @[simp] theorem touches_fromWords : touches (.fromWords d xs) i = (d == i) := by fold
 
-@[simp] theorem touches_openScalar : touches (.openScalar d fn xs ns) i = (d == i) := by fold
+@[simp] theorem touches_openScalar : touches (.openScalar d fn xs) i = (d == i) := by fold
 
 @[simp] theorem touches_call : touches (.call n ts xs windows) i = xs.contains i := by fold
 

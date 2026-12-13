@@ -73,6 +73,14 @@ theorem canTakeFailure_eq (r : ReadMap) (op : Op) :
     cases expr <;> try rfl
     case octetOfWord a => cases a <;> rfl
     case fromBits precision a => cases precision <;> cases a <;> rfl
+  case openScalar _ fn args =>
+    simp only [ReadMap.operation,Operation.mapOperands,Operation.traverse,Id.run,List.mapM_id]
+    cases fn <;> try rfl
+    rename_i f
+    cases f <;> try rfl
+    cases args <;> try rfl
+    rename_i first _
+    cases first <;> rfl
   case divmod _ _ _ divisor | compactOpen _ _ divisor => cases divisor <;> rfl
 
 theorem map_call (r : ReadMap) :
@@ -85,6 +93,7 @@ theorem mayRefuse_eq (d : Proc) (r : ReadMap) (op : Op) :
   case destination op | object op | host op | protocol op | bank op => cases op <;> rfl
   case call name types args windows => rw [map_call]; cases windows <;> rfl
   case scalar d expr => exact canTakeFailure_eq r (.scalar d expr)
+  case openScalar d fn args => exact canTakeFailure_eq r (.openScalar d fn args)
   case divmod q m a b => exact canTakeFailure_eq r (.divmod q m a b)
   case compactOpen d b i => exact canTakeFailure_eq r (.compactOpen d b i)
 

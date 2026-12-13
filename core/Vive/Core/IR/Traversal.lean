@@ -34,6 +34,11 @@ private theorem optionRelated {r : σ → τ → Prop} {f : α → StateM σ β}
 
 variable {σ τ S A T B U C : Type} {r : σ → τ → Prop}
 
+private theorem openRelated {s : S → StateM σ T} {s' : S → StateM τ U}
+    (a : OpenArg S) (slot : ∀ i, Related r (s i) (s' i)) :
+    Related r (a.traverse s) (a.traverse s') := by
+  cases a <;> first | exact pureRelated _ _ | exact bindRelated (slot _) (fun _ _ => pureRelated _ _)
+
 private theorem scalarRelated {s : S → StateM σ T} {s' : S → StateM τ U}
     {w : A → StateM σ B} {w' : A → StateM τ C} (op : ScalarOp S A)
     (slot : ∀ i, Related r (s i) (s' i)) (word : ∀ a, Related r (w a) (w' a)) :
@@ -56,6 +61,7 @@ private theorem related {s : IR.Role → S → StateM σ T} {s' : IR.Role → S 
     | apply bindRelated
     | apply listRelated
     | apply optionRelated
+    | exact openRelated _ (slot _)
     | exact scalarRelated _ (slot _) word
     | intro
 

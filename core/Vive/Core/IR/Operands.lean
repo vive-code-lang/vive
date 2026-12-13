@@ -163,7 +163,8 @@ def repeatedSlots (args : List Nat) (slot : Nat) : Bool :=
   | .hashRef d a => return .hashRef (← s .write d) (← s .read a)
   | .equal a b => return .equal (← s .address a) (← s .address b)
   | .compareKeys d a b => return .compareKeys (← s .write d) (← s .address a) (← s .address b)
-  | .openScalar d fn args literals => return .openScalar (← s .write d) fn (← args.mapM (s .read)) literals
+  | .openScalar d fn args =>
+    return .openScalar (← s .write d) fn (← args.mapM (OpenArg.traverse (s .read)))
   | .call name types args windows => do
     let actuals ← args.mapM (s .actual)
     let ranges ← windows.mapM fun v => do return ⟨v.position, ← w v.start, ← w v.count⟩
@@ -185,6 +186,18 @@ abbrev Operation.implicitFrame (op : Operation S A) : Bool :=
   let visitSlot := fun role i => show StateM σ S from do modify (slot · role i); return i
   let visitWord := fun a => show StateM σ A from do modify (word · a); return a
   ((op.traverse visitSlot visitWord).run init).2
+
+theorem OpenArg.reads_state (xs : List (OpenArg S)) (visit : S → StateM σ T) (init : σ) :
+    ((xs.mapM (OpenArg.traverse visit)).run init).2 = (((OpenArg.reads xs).mapM visit).run init).2 := by
+  induction xs generalizing init with
+  | nil => rfl
+  | cons x xs ih =>
+    rw [List.mapM_cons]
+    cases x with
+    | reg i =>
+      simp only [OpenArg.reads, List.filterMap_cons, OpenArg.reg?, List.mapM_cons]
+      exact ih (visit i init).2
+    | value _ | endpoint _ => exact ih init
 
 private theorem map_state (xs : List α) (visit : α → StateM σ β) (init : σ) :
     ((xs.mapM visit).run init).2 = xs.foldl (fun state x => (visit x state).2) init := by

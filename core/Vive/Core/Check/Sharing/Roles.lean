@@ -84,7 +84,10 @@ private theorem footprint (op : Op) (known : (written true op).isSome) :
       simp [notes]
     · change ((fields.mapM note).run []).2 ⊆ fields
       simp [notes]
-  case fromWords d words | openScalar d _ words _ =>
+  case openScalar d _ args =>
+    change ((args.mapM (OpenArg.traverse pass)).run [d]).2 ⊆ [d]
+    simp [OpenArg.reads_state,passes]
+  case fromWords d words =>
     change ((words.mapM pass).run [d]).2 ⊆ [d]
     simp [passes]
   case call n ts args windows =>

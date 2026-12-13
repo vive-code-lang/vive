@@ -34,6 +34,10 @@ private theorem optionMatches {s : α → Option β} {t : α → Id β} (h : ∀
   | none => exact pureMatches _
   | some a => exact bindMatches (h a) (fun _ => pureMatches _)
 
+private theorem openMatches {s : S → Option T} {s' : S → Id T} (a : OpenArg S)
+    (slot : ∀ i, Matches (s i) (s' i)) : Matches (a.traverse s) (a.traverse s') := by
+  cases a <;> first | exact pureMatches _ | exact bindMatches (slot _) (fun _ => pureMatches _)
+
 private theorem scalarMatches {s : S → Option T} {s' : S → Id T} {w : A → Option B} {w' : A → Id B} (op : ScalarOp S A)
     (slot : ∀ i, Matches (s i) (s' i)) (word : ∀ a, Matches (w a) (w' a)) :
     Matches (op.traverse s w) (op.traverse s' w') := by
@@ -55,6 +59,7 @@ private theorem operandsMatch {s : IR.Role → S → Option T} {s' : IR.Role →
     | apply bindMatches
     | apply listMatches
     | apply optionMatches
+    | exact openMatches _ (slot _)
     | exact scalarMatches _ (slot _) word
     | intro
 

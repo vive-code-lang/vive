@@ -20,6 +20,10 @@ theorem traverse_map {m : Type → Type} [Monad m] [LawfulMonad m] (op : Operati
   case' destination op | object op | host op | protocol op | bank op => cases op <;> try rfl
   case scalar d expr => cases expr <;> rfl
   case openWindow w => cases w; rename_i d src start count series; cases series <;> rfl
+  case openScalar d fn args =>
+    have h : OpenArg.traverse (t .read) ∘ OpenArg.traverse (m := Id) (s .read) =
+        OpenArg.traverse (fun i => t .read (s .read i)) := by funext a; cases a <;> rfl
+    simp [Id.run, mapOperands, traverse, List.mapM_id, mapped, h]
   all_goals simp [Id.run, mapOperands, traverse, List.mapM_id, mapped, Function.comp_def]
 
 theorem mapOperands_comp (op : Operation S A)
@@ -33,6 +37,9 @@ theorem mapOperands_identity (op : Operation S A) : op.mapOperands (fun _ => id)
   case' destination op | object op | host op | protocol op | bank op => cases op <;> try rfl
   case scalar d expr => cases expr <;> rfl
   case openWindow w => cases w; rename_i d src start count series; cases series <;> rfl
+  case openScalar d fn args =>
+    have h : OpenArg.traverse (m := Id) (id : S → S) = id := by funext a; cases a <;> rfl
+    simp [Id.run,mapOperands,traverse,List.mapM_id,h]
   all_goals simp [Id.run,Operation.mapOperands,Operation.traverse,List.mapM_id]
 
 attribute [local simp] Operation.traverse ScalarOp.traverse

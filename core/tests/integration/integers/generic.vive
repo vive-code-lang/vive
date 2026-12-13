@@ -40,6 +40,15 @@ proc read_encoded<A,B> in small:word large:word bits?:word ok = bits err =
   return ok
 end
 
+proc constant32<F> in large:word bits?:word ok = bits err =
+  locals raw:F
+  fp.from_bits raw 1065353216 large
+  fp.bits bits raw
+  return ok
+end
+
+pub fn literal32(n:word):word => constant32<f32>(n)?
+pub fn payload64(n:word):word => constant32<f64>(n)?
 pub fn encoded32(a b:word):word => read_encoded<f32,f64>(a, b)?
 pub fn encoded64(a b:word):word => read_encoded<f64,f64>(a, b)?
 pub fn bounded(x:Band):Band => advance(x)?

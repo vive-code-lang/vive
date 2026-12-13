@@ -27,7 +27,6 @@ variant_codec IR.LaneWidth
 variant_codec IR.Bin
 record_codec IntRep
 instance : Roundtrip IntDomain := ⟨domain⟩
-variant_codec IntLiteral
 variant_codec IntFn
 variant_codec FloatFn
 variant_codec OpenFn
@@ -68,6 +67,7 @@ instance : Roundtrip ObjectShape.Opening where
     cases mode <;> exact same
 
 variable {α β : Type} [Lean.ToJson α] [Lean.ToJson β] [Lean.FromJson α] [Lean.FromJson β] [Roundtrip α] [Roundtrip β]
+variant_codec (OpenArg α)
 variant_codec (Vive.Std.ProtocolOp α)
 variant_codec (Vive.HostView.Operation α β)
 variant_codec (IR.BankOp α β)

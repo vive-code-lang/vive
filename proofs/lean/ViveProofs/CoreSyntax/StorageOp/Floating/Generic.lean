@@ -51,8 +51,8 @@ private theorem inputs_iff : args.mapM (floatInput s fn) = .ok xs ↔ Inputs s f
 
 def Open (s : OperandScope) (key dst : String) (args : List String) (op : Op) :=
   ∃ fn, FloatFn.ofName? key = some fn ∧ ∃ i, SystemOp.Place s dst i ∧ ∃ xs, Inputs s fn args xs ∧
-    fn.accepts (s.slot i).ty ((floatReads xs).map fun j => (s.slot j).ty) (floatLiterals xs) ∧
-    op = .openScalar i (.floating fn) (floatReads xs) (floatLiterals xs)
+    fn.accepts (s.slot i).ty ((xs.map floatArg).map (OpenArg.map fun j => (s.slot j).ty)) ∧
+    op = .openScalar i (.floating fn) (xs.map floatArg)
 
 def Accepted (s : OperandScope) (key dst : String) (args : List String) (op : Op) :=
   (¬Generic s key dst args ∧ Meaning s key dst args op) ∨
@@ -78,12 +78,6 @@ theorem typed_iff : typedFloating s key dst args = .ok op ↔ Accepted s key dst
       constructor
       · intro bad; cases bad
       · exact fun h => (denied h.1).elim
-
-private theorem size (xs : List Arg) : (floatReads xs).length + (floatLiterals xs).length = xs.length := by
-  induction xs with
-  | nil => rfl
-  | cons a xs ih =>
-    cases a <;> simp only [floatReads,floatLiterals,List.filterMap_cons,List.length_cons] at * <;> omega
 
 private def role (fn : FloatFn) := if fn.wordInput then Role.word else Role.place
 
@@ -117,7 +111,7 @@ theorem Accepted.lexical_on (names : NamesOn s (key::dst::args)) (h : Accepted s
   · exact Floating.lexical_on names closed
   have arity : args.length = fn.arity ∨ fn = .fromBits ∧ args.length = 2 := by
     simp only [FloatFn.accepts,Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq,List.length_map,
-      size,Result.mapM_length (inputs_iff.mpr actual)] at valid
+      Result.mapM_length (inputs_iff.mpr actual)] at valid
     exact valid.1.1.1
   exact (roles tag arity).accepts ⟨(names.get dst) i index,fits actual names.tail.tail⟩
 

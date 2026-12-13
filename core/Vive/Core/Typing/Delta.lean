@@ -121,7 +121,7 @@ private theorem actual_group (xs : List Nat) : xs.reverse.filterMap (editing w t
   simp [editing]
 
 macro "delta_facts" loc:(Lean.Parser.Tactic.location)? : tactic => `(tactic|
-  simp [-List.filterMap_reverse,traversal,Operation.traverse,ScalarOp.traverse,runBind,runMap,runPure,runRecord,many,pureList,
+  simp [-List.filterMap_reverse,traversal,Operation.traverse,ScalarOp.traverse,runBind,runMap,runPure,runRecord,OpenArg.reads_state,many,pureList,
     write_group,take_group,clear_group,actual_group,editing] $[$loc]?)
 
 @[simp] theorem changes_endLoans : changes (.endLoans xs) w t = group xs (fun _ => .vacant) := by delta_facts
@@ -142,7 +142,7 @@ theorem changes_get : changes (.host (.get d a i)) w t = [(d,w d)] := rfl
 
 @[simp] theorem changes_fromWords : changes (.fromWords d xs) w t = [(d,w d)] := by delta_facts
 
-@[simp] theorem changes_openScalar : changes (.openScalar d fn xs ns) w t = [(d,w d)] := by delta_facts
+@[simp] theorem changes_openScalar : changes (.openScalar d fn xs) w t = [(d,w d)] := by delta_facts
 
 @[simp] theorem changes_call : changes (.call n ts xs windows) w t = [] := by delta_facts
 

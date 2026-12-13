@@ -60,12 +60,9 @@ def resolveInteger (scope : OperandScope) (op : IntFn) (out : String) (args : Li
 
 /-- Exact literals constrain the eventual carrier. Only register operands
     have a storage location to read in the polymorphic frame. -/
-def openOperands (scope : OperandScope) (source : Ty) : List String → Result (List Nat × List Int)
-  | [] => pure ([],[])
-  | arg :: rest => do
-    let (reads,literals) ← openOperands scope source rest
-    if let some n ← intLiteral? arg then return (reads,n :: literals)
-    return ((← scope.typed arg source) :: reads,literals)
+def openOperand (scope : OperandScope) (source : Ty) (arg : String) : Result (OpenArg Nat) := do
+  if let some n ← intLiteral? arg then return .value n
+  return .reg (← scope.typed arg source)
 
 /-- A place in the frame takes precedence over a type member. -/
 def integerEndpoint? (s : OperandScope) (fn : IntFn) (t : Ty) (xs : List String) :=
@@ -79,10 +76,9 @@ def integerEndpoint? (s : OperandScope) (fn : IntFn) (t : Ty) (xs : List String)
   | _,_,_ => none
 
 def openInputs (scope : OperandScope) (fn : IntFn) (t : Ty) (args : List String) :
-    Result (List Nat × List IntLiteral) := do
-  if let some upper := integerEndpoint? scope fn t args then return ([],[.endpoint upper])
-  let (ids,ns) ← openOperands scope t args
-  return (ids,ns.map .value)
+    Result (List (OpenArg Nat)) := do
+  if let some upper := integerEndpoint? scope fn t args then return [.endpoint upper]
+  args.mapM (openOperand scope t)
 
 def openIntegerTarget (op : IntFn) (dst : Slot) : Result Unit := do
   if op.compares then expectTy dst .boolean
@@ -101,7 +97,6 @@ def typedInteger (scope : OperandScope) (op : IntFn) (out : String) (args : List
   openIntegerTarget op (scope.slot i)
   unless source.admitsInteger do throw s!"expected an integer, found {source.spelling}"
   unless args.length == (if op.unary then 1 else 2) do throw "wrong integer operand count"
-  let (reads,literals) ← openInputs scope op source args
-  return .openScalar i (.integer op) reads literals
+  return .openScalar i (.integer op) (← openInputs scope op source args)
 
 end Vive.Core.Check

@@ -49,7 +49,7 @@ private theorem openedFloat (opened : openFloating d name dst inputs)
     (tag : FloatFn.ofName? name = some fn) (index : d.index dst = .ok i)
     (read : inputs.mapM (floatInput d fn) = .ok xs) :
     ((d.slot i).ty matches .var _) ∨
-      ((d.slot ((floatReads xs).head?.getD i)).ty matches .var _) := by
+      ((d.slot ((OpenArg.reads (xs.map floatArg)).head?.getD i)).ty matches .var _) := by
   simp only [openFloating,Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq,index] at opened
   rcases opened.2 with target | ⟨op,head⟩
   · exact .inl target
@@ -68,14 +68,14 @@ private theorem openedFloat (opened : openFloating d name dst inputs)
       | cons a rest =>
         rw [List.map_cons,hit,List.map_cons] at pair
         cases Except.ok.inj (List.cons.inj pair).1
-        simpa [access,floatReads] using head
+        simpa [access,OpenArg.reads,OpenArg.reg?,floatArg] using head
 
 theorem typedFloating_cases (ok : typedFloating d name dst inputs = .ok op) :
     resolveScalar d name dst inputs = .ok op ∨
     ∃ fn i xs, d.index dst = .ok i ∧ inputs.mapM (floatInput d fn) = .ok xs ∧
-      ((((d.slot i).ty matches .var _) ∨ ((d.slot ((floatReads xs).head?.getD i)).ty matches .var _)) ∧
-        fn.accepts (d.slot i).ty ((floatReads xs).map fun j => (d.slot j).ty) (floatLiterals xs)) ∧
-      op = .openScalar i (.floating fn) (floatReads xs) (floatLiterals xs) := by
+      ((((d.slot i).ty matches .var _) ∨ ((d.slot ((OpenArg.reads (xs.map floatArg)).head?.getD i)).ty matches .var _)) ∧
+        fn.accepts (d.slot i).ty ((xs.map floatArg).map (OpenArg.map fun j => (d.slot j).ty))) ∧
+      op = .openScalar i (.floating fn) (xs.map floatArg) := by
   by_cases opened : openFloating d name dst inputs <;>
     simp only [typedFloating,opened,Bool.false_eq_true,↓reduceIte,pure_bind,bind_pure] at ok
   case neg => exact .inl ok
@@ -99,8 +99,9 @@ theorem Matched.typedFloats (m : Matched d g) : Ensures (Typing.HasOperands g) (
   simp [Typing.Traversal.openScalar,List.forall_mem_append]
   rintro role j (⟨h,_⟩ | ⟨_,rfl⟩)
   · obtain ⟨a,mem,eq⟩ := List.mem_filterMap.mp h
-    cases a <;> cases eq
-    obtain ⟨_,_,read⟩ := mapM_produced args mem
+    obtain ⟨x,origin,rfl⟩ := List.mem_map.mp mem
+    cases x <;> cases eq
+    obtain ⟨_,_,read⟩ := mapM_produced args origin
     unfold floatInput at read
     split at read
     · exact (m.word read).1
