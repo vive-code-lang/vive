@@ -124,8 +124,9 @@ the family name on each member use. It joins split colons into `::` and
 keeps any intervening comment after the selector. In the
 [scoped example](../tests/migration/scoped_codes.vive491), the bare
 `Blue.value` becomes `Color::Blue.value` and the static loop's
-`::k.value` becomes `Color::{k}.value`. The local named `Red` keeps
-its value. A [fragment default](../tests/migration/catalog.vive491)
+`::k.value` becomes `Color::{k}.value`. Inside `status_total`, the
+nested loops keep their own `Status::{status}` selector. The local named
+`Red` keeps its value. A [fragment default](../tests/migration/catalog.vive491)
 such as `k=(sample + ::B)` becomes `k=(sample + Order::B)`, even
 when the fragment saves `sample` from a call. In a
 [fragment that reads a local at some calls](../tests/migration/member_defaults.vive491),

@@ -92,10 +92,11 @@ class Draft(Source):
         path = self.labels.get(str(name), name)
         return os.path.normpath(self.path.parent / path)
 
-    def authored(self, filename, line, column, *, argument=False, single=False):
+    def authored(self, filename, line, column, *, argument=False, single=False, dedented=True):
         """Follow the compiler's reverse substitution history for an expanded row."""
         filename = self.locate(filename)
-        column += self.indents.get((filename, line), 0)
+        if dedented:
+            column += self.indents.get((filename, line), 0)
         if argument and (loc := self.arguments.get((filename, line, column))):
             name, position = loc
             if single or not name:
@@ -134,13 +135,18 @@ class Draft(Source):
             else:
                 argument = isinstance(site, dict)
                 filename, (line, column) = site["argument"] if argument else site
+                # One visible code family binds before static layout. Multiple
+                # families choose their member after the loop body is dedented.
+                dedented = True
+                if name == "member_prefixes":
+                    payload, dedented = payload
                 member = name in ("member_shadows", "bare_members", "member_prefixes")
                 # A comma belongs to the set that consumed a substituted name.
                 gap = name == "member_prefixes" and payload == ","
                 if member or name in ("shared_roles", "column_schemas", "signature_read", "all_fields", "cell_integer", "value_ops"):
                     payload = (filename, line), payload
                 single = member or name in ("alias_read", "columns", "byte_writers", "value_ops")
-                path, line, column = self.authored(filename, line, column,
+                path, line, column = self.authored(filename, line, column, dedented=dedented,
                                                    argument=argument or single, single=single and not gap)
                 src = sources.get(path)
                 if src:

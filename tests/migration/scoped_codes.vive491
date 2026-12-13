@@ -9,7 +9,15 @@ private fn offset(x:word):word
   codes: Status
   if x in ::[Idle Green] return ::Idle
   return 0
+private fn status_total():word
+  codes: Status
+  sum := 0
+  static for status in [Idle Green]
+    static for weight in [1 2]
+      sum += ::status * weight
+  return sum
 fn main():word
+  guard status_total()? == 21
   Red := 3
   x := Red
   y := Blue.value

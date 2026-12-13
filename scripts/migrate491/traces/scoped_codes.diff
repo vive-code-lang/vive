@@ -56,7 +56,7 @@
 +    .ok names
  
  structure Selection where
-@@ -166,5 +169,16 @@
+@@ -166,5 +169,17 @@
  @[specialize] def apply (path : String) (ts : Array Token) (start : Nat) (active : Bool)
      (edit : Nat → Except String Spelling) : Except String (Array Token) :=
 -  if !active || ts.isEmpty then .ok ts else atPath path (spell edit ts start #[])
@@ -69,12 +69,13 @@
 +      | _ => ""
 +    unless name.isEmpty do
 +      let site := Lean.toJson (path,t.line,t.column)
-+      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "member_prefixes",site,.str name]).compress)
++      let payload := Lean.toJson (name, (result matches .ok (.join ..)))
++      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "member_prefixes",site,payload]).compress)
 +    return result
 +  if !active || ts.isEmpty then .ok ts else atPath path (spell observe ts start #[])
  
  def prepare (path : String) (ts : Array Token) (start : Nat) (groups : Families) :=
-@@ -179,4 +193,7 @@
+@@ -179,4 +194,7 @@
      Except String (Families × Array Token) := do
    let (start,groups) ← atPath path (settings ts codes inherited)
 +  if start != 0 then
