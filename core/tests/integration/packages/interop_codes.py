@@ -28,7 +28,9 @@ pub codes Kind c VIVE_CODES_KIND lookup kind_decode = Other ITEM Small=0x21 Larg
 """)
     (tags/'getter.vive').write_text("""pub import codes (ColorDark, EntrySize, Sizes, Limit, Kind, kind_decode, read_limit)
 columns: kind fallback:u8<Kind> label:bytes
-fn advance(edit n:word) = core
+fn advance(
+  edit n:word
+) = core
 columns:
   add n n 1
 signature: return ok
@@ -91,8 +93,9 @@ pub record Counts cells:array<word,Kind.len> marks:array<word,Limit.len> derive 
 pub fn mark(edit slot:word)
   slot = 1
 type Size = EntrySize
+signature: result:word
 pub family Select(operation)
-  pub fn operation() -> result:word
+  pub fn operation() -> result
     tag:u8 := Kind::Small
     Kind := Size(tag)
     return word(Kind.Large)

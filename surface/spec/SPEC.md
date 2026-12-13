@@ -473,9 +473,10 @@ names sharing its type. A comma between typed groups is optional.
 Use `signature: row:&Row left right:word` for named types
 that apply only to later procedure headers and named signatures in
 the file. A local named `row` in another body keeps its own type.
-Instruction labels such as `signature:` and `columns:` inside a function
-with an `= core` body leave these file settings unchanged. An explicit annotation
-wins. Within one group, each name may be declared once
+A function with an `= core` body can use instruction labels such as
+`signature:` and `places:`. Even when the header spans several lines,
+the labels leave the defaults for later declarations and templates
+unchanged. An explicit annotation wins. Within one group, each name may be declared once
 across `signature:` and named `places` declarations.
 
 `signature edit:` declares named types with an input mode.
