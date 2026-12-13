@@ -188,6 +188,13 @@ all denote the same untyped vacant slot. They publish `dst?:vacant` and
 give the same fingerprint. A typed slot such as `dst?:word` retains its
 declared type. Typed groups of ordinary places expand to individual slots.
 
+For a named frame, `frames` records the kinds of its `slots` in
+declaration order. Its `exposed` names map to zero-based positions.
+Each declared name in `states` maps to its live positions in ascending
+order. These facts affect the fingerprint. A module query includes
+layouts available through imports. An entry query includes the
+layouts referenced by the selected header.
+
 For a logical function, `frame` retains access modes, public group
 labels and both physical exits. The `logical` object gives any integer
 `defaults` as exact decimal strings. If the caller transfers inputs,

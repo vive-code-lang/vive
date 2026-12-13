@@ -8,6 +8,7 @@ import Vive.Surface.Driver.Module
 import Vive.Surface.Driver.Native
 import Vive.Surface.Driver.Fingerprint
 import Vive.Compiler.HostCall.Typed
+import Vive.Compiler.FrameFacts
 import Vive.Compiler.ProviderFacts
 import Vive.Surface.Frame.CodeColumns.Source
 import Vive.Surface.Frame.Interface.Declaration
@@ -137,6 +138,7 @@ private def frameApi (i : Input) (whole : Bool) : Except String (Array Source.De
     let hidden : Frame.TypeNames := i.files.hiddenTypeNames file (preferExports := true)
     let own := Source.preferredNames (i.files.names.getD file {}).own.nominals
     (hidden.insertMany own).insertMany (Source.preferredNames names.nominals)
+  let frames ← Compiler.namedFrameFacts (i.root :: i.dependencies)
   let (data,roots) ← if whole then exportedData i types else pure ([],[])
   let metadata := frameMetadata i types whole roots
   let excluded ← i.bodyExcludes
@@ -144,9 +146,10 @@ private def frameApi (i : Input) (whole : Bool) : Except String (Array Source.De
   let (methods,used) := if whole then inherentMethods i names describe else ([],[])
   return fun ds =>
     let entries := ds.map (describe none)
+    let layouts := Compiler.frameSection frames (if whole then none else some ds)
     let bindings := apiBindings i types whole ds excluded
     let extra := metadata.fields (some bindings) (used ++ entries.toList.flatMap Prod.snd)
-    let contract := json <| data ++ methods ++ extra ++
+    let contract := json <| layouts ++ data ++ methods ++ extra ++
       [("profile",Json.str "frame"),("module",.str i.name),("functions",.arr (entries.map Prod.fst))]
     contract.setObjVal! "fingerprint" (toJson (apiFingerprint contract))
 

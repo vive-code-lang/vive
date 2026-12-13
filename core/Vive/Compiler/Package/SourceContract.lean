@@ -2,6 +2,7 @@
 import Vive.Compiler.Package.Admitted
 import Vive.Compiler.Package.Promises
 import Vive.Compiler.Package.Slices
+import Vive.Compiler.FrameFacts
 import Vive.Compiler.ProviderFacts
 import Vive.Core.Declarations.Checked
 import Vive.Core.Declarations.Json
@@ -211,7 +212,8 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
     return (index,← table index)
   let methods := rows visible.nominals fun symbol =>
     visible.inherent[symbol]?.map fun names => rows names fun worker => member worker <|> slice worker
-  return Json.mkObj [
+  let layouts ← namedFrameFacts u.headers
+  return Json.mkObj <| frameSection layouts ++ [
     ("procedures",rows visible.procedures member),("slices",rows visible.procedures slice),
     ("types",rows visible.nominals typeContract),("referencedTypes",Json.mkObj referenced),
     ("methods",methods),("templates",templates),

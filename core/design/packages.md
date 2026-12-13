@@ -4125,6 +4125,14 @@ For example, a caller can
 read `row.child.n` through `pub type Row = Branch` even if the library
 keeps the names of both records private. A public alias for `bytes<P>`
 also exposes the field widths and byte order of the packed layout `P`.
+
+The `frames` object includes named layouts available through imports,
+even if the selected exports do not use them. For `%Deque.capacity`,
+`frames.Deque.slots` lists storage kinds, `exposed` maps visible names
+to zero-based positions, and `states.capacity` lists the live positions.
+Removing an exposed field or a state can break a caller without changing
+any procedure’s entry or exit.
+
 Procedure facts include the defining owner and name in `definition`.
 Each method binding reports the obligations, effects and guarantees of
 its own specialization. A public target also identifies its definition as

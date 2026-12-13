@@ -185,6 +185,33 @@ pub fn run(n:u.N):u.N
         result = request('run', **fields, entry='go', inputs=[1])
         self.assertEqual(result['observation']['result'], str(mask ^ 1))
 
+    def test_provider_api_covers_states_and_exposed_frame_slots(self):
+        provider = """frame State data:word held:word
+  expose held
+  state active held data
+end
+pub fn spare():word => 4
+pub proc idle(%State)
+  return
+"""
+        buyer = """import provider (spare)
+pub proc use in out?:word %State.active ok out %State.active err %State.active
+  set out held
+  return ok
+end
+"""
+        def api(source, **options):
+            return request('api', path='provider.vive', source=source, **options)
+
+        before = api(provider)
+        self.assertEqual(api(provider, entry='idle')['frames'], before['frames'])
+        self.assertNotIn('frames', api(provider, entry='spare'))
+        request('check', path='buyer.vive', source=buyer, files={'provider.vive': provider})
+        for changed in (provider.replace('expose held', 'expose data'), provider.replace('active', 'ready')):
+            self.assertNotEqual(api(changed)['fingerprint'], before['fingerprint'])
+            with self.assertRaises(Diagnostic):
+                request('check', path='buyer.vive', source=buyer, files={'provider.vive': changed})
+
     def test_signature_for_a_returned_group_member(self):
         source = "signature Input take x:word n:word\nfn bump(..a:Input) -> a.x => a.x +% a.n\n"
         row = request('signature', path='take.vive', source=source, entry='bump')['signatures'][0]

@@ -458,6 +458,13 @@ pub fragment Copy(v, place dest)
     assert old["types"]["Schema"]["fieldDefaults"] != changed["types"]["Schema"]["fieldDefaults"]
     assert not old["templates"]["Copy"]["requires_body"] and changed["templates"]["Copy"]["requires_body"]
 
+    frame = "frame Pool data:owner n:word old\n  expose n\n  state ready n data\nend\npub fn spare():word => 0\n"
+    layout = capture(frame)
+    assert layout["frames"]["Pool"] == {
+        "slots": ["owner", "word", "vacant"], "exposed": {"n": 1}, "states": {"ready": [0, 1]}}
+    assert layout == capture(frame.replace("n data", "data n").replace("data", "private_slot"))
+    assert layout != capture(frame.replace("ready n data", "ready n"))
+
     # A generated header uses the defining file's defaults and private aliases.
     typed = "type Width = u16\nsignature: x:Width\npub family Typed name\n  pub fn name(x):word => word(x)\n"
     old = capture(typed)

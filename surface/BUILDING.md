@@ -526,6 +526,12 @@ readable cases and `fieldDefaults` for public constructors. Look in
 affect the fingerprint. Omit `--entry` to see the whole file, including
 its exported types and public `bytefields` in `byteLayouts`.
 
+For `%Deque.capacity`, look in `frames.Deque`. The `slots` array
+gives the storage kind at each position. `exposed` maps visible names
+to zero-based positions. `states.capacity` lists live positions in
+declaration order. A whole-file report includes named frames from
+imports. With `--entry`, it includes only frames that the call uses.
+
 An exported type can carry methods even if the file offers no free
 functions. If the owner publishes `Item_count` and a facade declares
 `pub import model (Item as Cell)`, look for `count` in `methods.Cell`.
