@@ -1,4 +1,6 @@
 import catalog.vive
+fragment Ordinal dst count key
+  dst = count + key
 instantiate Score(provider_score, 4)
 pub fn provider_sum():word
   dst := 0

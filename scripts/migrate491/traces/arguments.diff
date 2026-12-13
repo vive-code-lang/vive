@@ -9,13 +9,19 @@
 +abbrev ArgumentMap := Std.HashMap String ArgumentSites
  
  /-- The template owning a generated row. Replaying replacements in
-@@ -60,5 +64,28 @@
+@@ -60,5 +64,34 @@
    caller : Substitution.Bindings := {}
    privateRoots : PrivateRoots := .pure {}
 +  invocations : Invocations := []
 +  template : String := ""
 +  arguments : ArgumentMap := {}
    deriving Inhabited
++
++def RowOrigin.migrationSite (s : RowOrigin) : Lean.Json :=
++  .arr #[Lean.toJson s.file,Lean.toJson s.number,
++    Lean.toJson (s.changes.map fun e => [e.start,e.removed,e.inserted]),
++    Lean.Json.mkObj ((s.fragment.map (·.keys.toList)).getD [] |>.map fun (k,v) => (k,Lean.toJson v.declared)),
++    Lean.Json.mkObj (s.caller.toList.map fun (k,v) => (k,Lean.toJson v))]
 +
 +/-- Track tokens contributed by a caller through substitution and reindentation.
 +    Offsets in the expanded row are zero-based. Authored coordinates are one-based. -/

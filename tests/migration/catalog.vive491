@@ -10,7 +10,8 @@ fragment Compute dst
 family Build(name)
   static n := Order.len
   static for k in Order
-    fn {name}_{k}():word => n + Order::k
+    fn {name}_{k}() -> total:word
+      expand Ordinal total n (Order::k)
 family Score(name, k=B, rate=(Order: :A))
   pub fn name():word => k + 8 * rate
 fragment Weight dst sample k=(sample + B) a=sample rate=Order::A b=sample

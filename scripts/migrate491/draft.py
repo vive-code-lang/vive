@@ -60,6 +60,7 @@ class Draft(Source):
         self.static_lists = {}
         self.added_inputs = {}
         self.template_lines = {}
+        self.fragment_inputs = set()
         self.instance_inputs = {}
         self.invocations = {tuple(site): calls for site, calls in report["invocations"]}
         self.origins = report["origins"]
@@ -190,6 +191,14 @@ def collect(sources, events):
     if sources:
         next(iter(sources.values())).collect(events, sources)
     for src in sources.values():
+        # An expansion can consume the caller's only use of an imported
+        # fragment. Recover it before the package selects dependencies.
+        declared = dict(src.bindings["origins"])
+        for path, name, origin, row in src.trace("fragment_read"):
+            caller = sources.get(Path(src.locate(path)))
+            if caller and caller is not src and origin not in (str(src.path), declared.get(name)):
+                caller.bindings["used"].append(name)
+                src.fragment_inputs.add((row[1], name))
         columns.rewrite(src)
         scoped_codes.rewrite(src)
 

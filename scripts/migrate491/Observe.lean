@@ -20,12 +20,6 @@ private def importInfo (dep : Source.FileImport × String) : Json :=
   Json.mkObj [("line",toJson d.line), ("name",toJson d.name), ("alias",toJson d.alias),
               ("kind",toJson kind), ("path",toJson path)]
 
-private def origins (sites : Array Surface.Frame.RowOrigin) : Json :=
-  .arr <| sites.map fun s => .arr #[toJson s.file, toJson s.number,
-    toJson (s.changes.map fun e => [e.start,e.removed,e.inserted]),
-    Json.mkObj ((s.fragment.map (·.keys.toList)).getD [] |>.map fun (k,v) => (k,toJson v.declared)),
-    Json.mkObj (s.caller.toList.map fun (k,v) => (k,toJson v))]
-
 private def argumentOrigins (files : Source.Files) : Json × Json := Id.run do
   let mut sites := #[]
   let mut invocations := #[]
@@ -137,7 +131,7 @@ private def separators (ts : Array Surface.Token) : Json := Id.run do
 
 private def shared (files : Source.Files) (checked : Core.Checked) : Json :=
   let sites := files.preparedFrames.toList.filterMap fun (file,frame) =>
-    frame.expansion.map fun e => (file,origins e.sites)
+    frame.expansion.map fun e => (file,Json.arr (e.sites.map (·.migrationSite)))
   let (parents,refusals) := callSites checked
   let (arguments,invocations) := argumentOrigins files
   Json.mkObj [("sources",toJson (files.sourceTexts.map Prod.fst)),

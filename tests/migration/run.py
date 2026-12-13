@@ -111,16 +111,17 @@ def packages(work, draft, vive):
     app.mkdir()
     limits = work / "limits"
     limits.mkdir()
-    (limits / "range.toml").write_text('[package]\nname = "limits"\nversion = "1"\nsources = []\n'
+    (limits / "range.toml").write_text('[package]\nname = "limits"\nversion = "1"\nsources = []\ntemplates = ["step.vive"]\n'
                                        '[features.small]\nsources = ["ceiling.vive"]\n')
     (limits / "ceiling.vive").write_text("fn ceiling():word => 99\n")
+    (limits / "step.vive").write_text("fragment AddOne dst x\n  dst = word(x +% 1.bits)\n")
     (helper / "vive.toml").write_text('[package]\nname = "helper"\nversion = "1"\ntemplates = ["lib.vive"]\n'
                                       '[dependencies]\nlimits = { path = "../limits/range.toml", features = ["small"] }\n')
     (app / "vive.toml").write_text('[package]\nname = "app"\nversion = "1"\n'
                                    '[dependencies]\nhelper = { path = "../helper" }\n'
                                    'std = { modules = "option format" }\n')
     (helper / "lib.vive").write_text("import raw.vive\nfragment Twice item\n  item +%= item\n  seen += 1\n"
-                                      "fragment Increment dst\n  value:Cell := 255\n  dst = word(value +% 1)\n")
+                                      "fragment Increment dst\n  value:Cell := 255\n  expand AddOne dst value\n")
     (helper / "schema.vive").write_text("bytefields Header 7 tag:u16be@1\n")
     (helper / "raw.vive").write_text("import schema.vive\n"
                                      "proc bump in x:word y?:word ok = y err =\n"

@@ -306,6 +306,11 @@ def syntax_names(value):
 def _syntax_reads(files, owner, words):
     bindings = {src: syntax_scope(src) for src in files.values()}
     for src in files.values():
+        for line, name in src.fragment_inputs:
+            site = f"{src.path}:{line}"
+            template = owner.get(site)
+            if template and name in words[site] | template.default_names:
+                template.share({name})
         qualified = {pos for key in ("bare_members", "member_prefixes") for pos, _ in src.trace(key)}
         for pos, (path, value) in chain(src.trace("syntax_read"), _selectors(src, owner)):
             site = f"{src.path}:{src.position(pos)[0]}"

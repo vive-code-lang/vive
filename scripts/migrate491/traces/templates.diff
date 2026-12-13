@@ -6,7 +6,7 @@
  import Vive.Surface.Frame.Family.Direct
  import Vive.Surface.Frame.Family.Collection
  import Vive.Surface.Frame.Family.Assembly
-@@ -188,8 +189,19 @@
+@@ -188,8 +189,23 @@
    | [] => return (out,items)
    | (r,active)::rest =>
      let masked := ignore at_
@@ -21,6 +21,10 @@
 +    if !masked && selected then
        let u ← resolve path fs r active
 +      let (owner,header,_) := u.family.declarationSite
++      let u := if file path r == path && r.origin.changes.isEmpty then u else
++        let read := Lean.Json.arr #[.str path,.str u.name,.str owner,r.origin.migrationSite]
++        let event := Lean.Json.arr #[.str "fragment_read",.str (file path r),read]
++        dbgTrace ("VIVE491 " ++ event.compress) fun _ => u
 +      let use := Lean.toJson (r.origin.number, owner, header, u.bindings.toList)
 +      let event := Lean.Json.arr #[.str "fragment_use", Lean.toJson (file path r), use]
 +      let u := dbgTrace ("VIVE491 " ++ event.compress) fun _ => u.invoked (file path r) r.origin

@@ -77,20 +77,28 @@ def _late_names(src, expansions, choices):
                 choices[x.start].add(True)
 
 
+def _origins(src):
+    for file, rows in src.origins.items():
+        for row in rows:
+            if (row[0] or file) == str(src.path):
+                yield row
+    # Expanding a fragment removed the invocation row. Its arguments
+    # may already contain member names selected by a static loop.
+    for _, _, _, row in src.trace("fragment_read"):
+        yield row
+
+
 def rewrite(src):
     members = _members(src.tokens)
     choices = defaultdict(set)
     captures = defaultdict(set)
     expansions = _static_rows(src.tokens)
-    for file, rows in src.origins.items():
-        for owner, line, changes, declared, bindings in rows:
-            if (owner or file) != str(src.path):
-                continue
-            if line in expansions:
-                expansions[line][1].update(bindings.items())
-            for t in members.get(line, ()):
-                if t.text in bindings and not declared.get(t.text):
-                    choices[t.start].add(_replaced(t, changes))
+    for _, line, changes, declared, bindings in _origins(src):
+        if line in expansions:
+            expansions[line][1].update(bindings.items())
+        for t in members.get(line, ()):
+            if t.text in bindings and not declared.get(t.text):
+                choices[t.start].add(_replaced(t, changes))
 
     for pos, (name, decision) in src.trace("substitutions"):
         start = src.offset(*pos)

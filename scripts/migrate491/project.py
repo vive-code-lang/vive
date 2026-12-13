@@ -229,6 +229,9 @@ def observe_project(path: Path, draft: Path, features=()):
             for row in rows:
                 if row[0] is not None:
                     row[0] = locate(row[0])
+        for _, calls in report["invocations"]:
+            for site, _ in calls:
+                site[0] = locate(site[0])
         for name, info in files.items():
             for proc in info["procedures"]:
                 proc["location"] = locate(proc["location"])
@@ -267,7 +270,9 @@ def observe_project(path: Path, draft: Path, features=()):
             continue
         if name in ("fragment_use", "family_use"):
             payload[1][0] = locate(payload[1][0], home)
-        if name in ("syntax_read", "signature_read") or name == "all_fields" and payload:
+        if name == "fragment_read":
+            payload[2] = locate(payload[2], home)
+        if name in ("syntax_read", "signature_read", "fragment_read") or name == "all_fields" and payload:
             payload[0] = locate(payload[0], home)
         site = locate_site(site, lambda label: locate(label, home))
         traces.append((name, site, payload))
