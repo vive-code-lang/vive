@@ -77,11 +77,11 @@ def suite(work):
     cache = work/"cache"
     provider.mkdir()
     client.mkdir()
-    (provider/"vive.toml").write_text('[package]\nname="index"\nversion="1"\n')
+    (provider/"vive.toml").write_text('[package]\nlanguage="1"\nname="index"\nversion="1"\n')
     source = provider/"lib.vive"
     source.write_text(HELPERS)
     manifest = client/"vive.toml"
-    manifest.write_text('[package]\nname="client"\nversion="1"\n[dependencies]\n'
+    manifest.write_text('[package]\nlanguage="1"\nname="client"\nversion="1"\n[dependencies]\n'
                         'index={path="../index", version="1"}\n[exports]\n'
                         + "".join(f'{n}="vive_{n}"\n' for n in CASES))
     (client/"lib.vive").write_text("\n".join(

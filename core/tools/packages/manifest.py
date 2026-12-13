@@ -1,6 +1,6 @@
 """Resolve local packages, explicit feature choices and provider bindings."""
 from dataclasses import dataclass, field
-from functools import cached_property
+from functools import cache, cached_property
 import json
 import os
 import re
@@ -23,30 +23,34 @@ def manifest_path(path):
     return path / "vive.toml" if path.is_dir() else path
 
 
-def public_worker(pkg, image, name):
-    module, _, local = name.rpartition('.')
-    api = image.get('logical', {}).get(pkg.identity+'/'+module, {})
-    for member in api.get("functions", ()):
-        if member["name"] == local:
-            return member["symbol"]
-    return api.get('core', {}).get(local)
+@cache
+def compiler_release():
+    installed = SDK_ROOT / "version"
+    if installed.is_file():
+        return installed.read_text().strip().partition("+")[0].removesuffix(".dev0")
+    return tomllib.loads((SDK_ROOT / "lakefile.toml").read_text())["version"]
+
+
+def check_language(path, package):
+    if "language" not in package:
+        raise ValueError(f'{path}: missing package.language. Migrate draft sources before setting language = "1".')
+    if package["language"] != "1":
+        raise ValueError(f'{path}: unsupported package.language {package["language"]!r}. This compiler reads "1".')
+    if "min_compiler" in package:
+        minimum = package["min_compiler"]
+        if not isinstance(minimum, str) or not re.fullmatch(r"1\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", minimum):
+            raise ValueError(f'{path}: package.min_compiler must name a 1.x release, for example "1.0.0".')
+        release = compiler_release()
+        if tuple(map(int, minimum.split("."))) > tuple(map(int, release.split("."))):
+            raise ValueError(f"{path} requires Vive {minimum} or later, found {release}.")
 
 
 def exported_member(pkg, image, name):
-    if '.' not in name:
-        return name
-    symbol = public_worker(pkg, image, name)
-    if symbol is not None:
-        return symbol
-    raise ValueError(f'{pkg.path}: unknown or private export {name}')
-
-
-def requested_member(pkg, image, name):
-    """Look up a command's source name in the root package, including a packed root."""
-    module = name.rpartition(".")[0]
-    if pkg.modules or pkg.identity + "/" + module in image.get("logical", {}):
-        return exported_member(pkg, image, name)
-    return name
+    module, _, label = name.rpartition(".")
+    api = image.get("logical", {}).get(pkg.identity + "/" + module)
+    if api and label in api["core"]:
+        return api["core"][label]
+    raise ValueError(f"{pkg.path}: unknown or private export {name}")
 
 
 def provider_headers(native):
@@ -325,6 +329,7 @@ def resolve(root, requested):
             return previous, None
         if not binary:
             data = tomllib.loads(path.read_text())
+            check_language(path, data["package"])
         decl = data["package"]
         modules = data.get("module", [])
         templates = [os.path.normpath(name) for name in source_files(decl.get("templates", ()))]

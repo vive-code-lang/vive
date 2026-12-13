@@ -10,7 +10,7 @@ from edit_plans import build, driver, emit, value
 
 def repeated_calls(work):
     """Repeated template sites can share placement while the body changes."""
-    (work / "vive.toml").write_text('[package]\nname="edits"\nversion="1"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="edits"\nversion="1"\n'
                                     '[exports]\napply="vive_apply"\nother="vive_other"\n')
     for count in (2, 4, 1):
         (work / "lib.vive").write_text(f"""private bump(n:word) -> x:word = n +% 1
@@ -27,7 +27,7 @@ fn other(n:word) -> x:word = n +% 7
 
 
 def copied_definition(work):
-    (work / "vive.toml").write_text('[package]\nname="copies"\nversion="1"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="copies"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n'
                                     '[native]\nlocal=["vive_first","vive_other"]\n')
     program = """places: word
@@ -74,7 +74,7 @@ fn other n -> word = process(n)?
 
 
 def supplied_branch(work):
-    (work / "vive.toml").write_text('[package]\nname="branch"\nversion="1"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="branch"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\nother="vive_other"\ntotal="vive_total"\n')
     program = """places: word
 fn select_word mode n -> word
@@ -117,7 +117,7 @@ fn total n -> result
 
 def loop_keys(work):
     """Two comparisons per lap can share the same key calculation."""
-    (work / "vive.toml").write_text('[package]\nname="ordering"\nversion="1"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="ordering"\nversion="1"\n'
                                     '[exports]\ncount="vive_count"\n[native]\nmembers="source"\n')
     program = """defaults word wrapping
 fn key x shift mask keep =>
@@ -142,7 +142,7 @@ fn count n -> total
 
 
 def traversal_calls(work):
-    (work / "vive.toml").write_text('[package]\nname="rows"\nversion="1"\nsources="lib op"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="rows"\nversion="1"\nsources="lib op"\n'
                                    '[exports]\nscan="vive_scan"\nwalk="vive_walk"\n[native]\nmembers="source"\n')
     (work / "lib.vive").write_text("""imports op
 defaults word wrapping
@@ -170,7 +170,7 @@ fn scan n =>
 
 def literal_family(work):
     """A fixed shape exposes a worker and its implementation in the caller's unit."""
-    (work / "vive.toml").write_text('[package]\nname="shapes"\nversion="1"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="shapes"\nversion="1"\n'
                                     'sources=["lib.vive","step.vive"]\n'
                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n')
     (work / "step.vive").write_text("""defaults word wrapping
@@ -209,6 +209,7 @@ fn other value => {other}
 def prepared_group(work):
     """Two linked workers share an object. Change the second frame independently."""
     (work / "vive.toml").write_text("""[package]
+language = "1"
 name = "steps"
 version = "1"
 [exports]
@@ -257,7 +258,7 @@ fn run n a b c d e f g h -> result
 
 def grouped_workers(work):
     manifest, source = work / "vive.toml", work / "lib.vive"
-    config = ('[package]\nname="readers"\nversion="1"\n'
+    config = ('[package]\nlanguage="1"\nname="readers"\nversion="1"\n'
               '[[exports]]\nprocedures="first indexed"\n'
               '[native]\nlocal=["lib.vive#first indexed"]\n')
     body = """places: word

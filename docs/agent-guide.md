@@ -40,12 +40,13 @@ fn test_score()
 
 ### Smallest useful project
 
-Add a manifest beside the default `lib.vive`.
+Beside `lib.vive`, declare source major `language` and your package's `version`.
 
 `demo/vive.toml`
 
 ```toml
 [package]
+language = "1"
 name = "scores"
 version = "1"
 
@@ -63,7 +64,7 @@ boundaries = "test_score"
 ./vive build demo
 ```
 
-Expect `boundaries: exit 0`. `./vive run demo --bin scores` **exits 16**. Binary and test entries are public with no inputs. Return nothing (exit 0) or a word 0..255. Refusal or larger values exit 1.
+Tests exit 0. `./vive run demo --bin scores` **exits 16**. Public binary and test entries take no inputs. Return nothing (exit 0) or a word 0..255. Refusal or a larger value exits 1.
 
 ### Keep the grammars separate
 
@@ -1135,6 +1136,7 @@ Call `fn Run_size(r:Run) -> word` as `r.size()?`. `all [a b c].size()? >= n` and
 
 ```toml
 [package]
+language = "1"
 name = "data"
 version = "1"
 templates = ["lib.vive"]
@@ -1158,6 +1160,7 @@ fn index_mask<T>(index:&Index<T>): word = index.mask
 
 ```toml
 [package]
+language = "1"
 name = "cache"
 version = "1"
 
@@ -1379,6 +1382,7 @@ Select dependencies and grant native providers separately. This POSIX command co
 
 ```toml
 [package]
+language = "1"
 name = "show"
 version = "1"
 
@@ -1790,6 +1794,7 @@ Export concrete public wrappers for promised specializations.
 
 ```toml
 [package]
+language = "1"
 name = "levels"
 version = "1"
 
@@ -1884,8 +1889,8 @@ int main() {
 
 ### Package decisions
 
-- In `[package]`, `sources = ["a.vive", "b.vive"]` replaces `lib.vive`. Use relative `import helper.vive`. Mark helpers `private`.
-- `[dependencies]` accepts `codec = { path = "../codec", version = "1" }`. `./vive deps DIR` shows selections, `./vive lock DIR` records them, `./vive check DIR --locked` verifies them. Local source stays editable.
+- Set `sources = ["a.vive", "b.vive"]` to replace `lib.vive`.
+- In `[dependencies]`, use `codec = { path = "../codec", version = "1" }`. `./vive deps DIR` lists selections, `lock DIR` records them and `check DIR --locked` verifies them. Local source stays editable.
 - Under `[exports]` map entries to distinct ASCII C identifiers starting with `vive_`. For grouped `[[exports]]` set `prefix = "vive_codec_"` and `procedures = ["read", "write"]`.
 - For typed calls, list braced files under `surface` in a named `[[module]]`. An `interface` is optional. Quote dotted `[exports]` names.
 - `./vive build DIR --kind shared -o FILE --header HEADER` builds a shared library. `./vive package emit DIR -o OUTDIR` stages C. Build with the listed units and runtime.
@@ -1899,6 +1904,7 @@ int main() {
 
 ```toml
 [package]
+language = "1"
 name = "rates"
 version = "1"
 
@@ -1956,6 +1962,7 @@ implements bounded(n, d, cap) {
 
 ```toml
 [package]
+language = "1"
 name = "foreign"
 version = "1"
 
@@ -2070,4 +2077,4 @@ For `??prior`, try `./dev holes meter.vive --fill prior old` (installed `vive ho
 python3 scripts/check_agent_guide.py
 ```
 
-Add `--native` for C probes and `--installed` for the wheel. Run `make docs-budget` after integration. Test changed and displaced skills with `scripts/probe_agent_guide.py` and unseen tasks. Keep answers outside this 25,000-token `o200k_base` guide.
+Use `--native` for C probes, `--installed` for the wheel. After integration run `make docs-budget` and retest changed and displaced skills with `scripts/probe_agent_guide.py` and unseen tasks.

@@ -21,7 +21,7 @@ from .admission import admit, installed_wheel, source_request, wheel_identity
 from .cache import CacheRace, Store, publish, stamp
 from .compiler import package_compiler, write
 from .contracts import declaration_name, public_contracts
-from .manifest import SDK_ROOT, lock, manifest_path, public_worker, requested_member, resolve
+from .manifest import SDK_ROOT, lock, manifest_path, exported_member, resolve
 from .regions import Regions
 
 CORE = SDK_ROOT
@@ -66,24 +66,13 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     images = project.images
     entry = args.entry
     if entry and args.action in ("run", "inspect", "calls"):
-        header = images.header(root)
-        if args.surface:
-            # Select reachable bodies. The compiler diagnoses missing value declarations.
-            entry = public_worker(root, header, entry) or entry
-        else:
-            entry = requested_member(root, header, entry)
+        entry = exported_member(root, images.header(root), entry)
     if args.action == "calls":
         return images.call_graph(packages, entry), None
-    if args.action == "contract":
-        return session.query("contract", images.contract_query(root, args.entry)), None
+    if args.action in ("contract", "signature"):
+        request = declaration_query(packages, images, args.entry, contract=args.action == "contract")
+        return session.query(args.action, request), None
     stats["check_seconds"] = time.perf_counter() - args.started
-    if args.action == "signature":
-        header = images.header(root)
-        frames, sites = signature_headers(root.identity, header, args.entry)
-        logical = images.logical_interfaces(packages) if frames else header.get("logical", {})
-        query = dict(identity=root.identity, logical=logical, entry=args.entry,
-                     templates=header.get("templates", []), frames=frames, valueSites=sites)
-        return session.query("signature", query), None
     if args.action == "interface":
         header = images.header(root)
         public = {m["signature"]["name"]: m for m in header["members"] if not m["signature"]["isPrivate"]}
@@ -107,42 +96,35 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
             refs = {r for p in packages for n, names in images.header(p).get("dataReads", {}).items()
                     if n in needed for r in names}
             query["byteFiles"] = data.files(sorted(refs))
-        query["entryRanges"] = images.header(root).get("entryRanges", {}).get(entry, [])
-        if args.surface:
-            logical = images.logical_interfaces(packages)
-            site = next((d["header"] for d in procedure_headers(root.identity, header)
-                         if d["procedure"]["name"] == entry), None)
-            query["valueCall"] = dict(identity=root.identity, entry=args.entry, logical=logical, site=site)
         return session.query(args.action, query), None
     return args.native.NativeBuild(session, args, project, data).run()
 
 
-def procedure_headers(identity, header):
-    return (d for file in header["headers"] if file["file"].startswith(identity + "/")
-            for d in file["declarations"] if d["procedure"])
-
-
-def signature_headers(identity, header, entry):
-    """Select frames and value implementation sites by their public source names."""
-    modules = [m for m in header.get("logical", {}).values() if m["package"] == identity]
-    values = {f["symbol"]: m["module"] + "." + f["name"] for m in modules for f in m["functions"]
-              if not entry or entry == m["module"] + "." + f["name"]}
-    selected = {symbol for m in modules for name, symbol in m["core"].items()
-                if not entry or entry == m["module"] + "." + name}
-    signatures = (m["signature"] for m in header["members"])
-    selected.update(s["name"] for s in signatures if not s["isPrivate"] and not s["isMethod"]
-                    and (not entry or s["name"] == entry) and (not modules or s["sourceName"] == s["name"]))
-    if not selected and not values:
-        return [], []
-    frames, sites = [], []
-    for d in procedure_headers(identity, header):
-        symbol = declaration_name(d["procedure"]["name"])
-        if symbol in selected:
-            frames.append(d)
-        if symbol in values:
-            # The value contract is in the logical API. Only send the worker's coordinates.
-            sites.append((values[symbol], dict(d["header"], words=[])))
-    return frames, sites
+def declaration_query(packages, images, entry, *, contract):
+    """Read each defining header once even if several exports select it."""
+    root = packages[-1]
+    logical = images.logical_interfaces(packages)
+    request = dict(identity=root.identity, logical=logical, entry=entry, frames=[])
+    needed = set()
+    for m in logical.values():
+        if m["package"] == root.identity:
+            prefix = m["module"] + "." if m["module"] else ""
+            needed.update(s for n, s in m["core"].items() if entry is None or entry == prefix + n)
+    if contract:
+        request["members"] = []
+    else:
+        request["templates"] = images.header(root).get("templates", [])
+    for pkg in reversed(packages):
+        if not needed:
+            break
+        image = images.header(pkg)
+        workers = {m["signature"]["name"]: m for m in image["members"] if m["signature"]["name"] in needed}
+        if contract:
+            request["members"].extend(workers.values())
+        request["frames"].extend(d for file in image["headers"] for d in file["declarations"]
+                                 if d["procedure"] and declaration_name(d["procedure"]["name"]) in workers)
+        needed.difference_update(workers)
+    return request
 
 
 def build_target(args, root, name, entry):
@@ -274,7 +256,6 @@ def parse_args(args):
     target.add_argument("--bin", help="select a native program by name")
     target.add_argument("--test", help="select one native test by name")
     p.add_argument("--inputs", nargs="*", default=[])
-    p.add_argument("--surface", action="store_true", help="call a public module entry as declared")
     p.add_argument("--locked", action="store_true")
     p.add_argument("--profile", choices=("dev", "release"), default="release")
     p.add_argument("--target")
@@ -297,8 +278,6 @@ def parse_args(args):
     argv = list(sys.argv[1:] if args is None else args)
     separator = argv.index("--") if "--" in argv else len(argv)
     ns = p.parse_args(argv[:separator])
-    if ns.surface and (ns.action != "run" or not ns.entry):
-        p.error("--surface requires run --entry MODULE.MEMBER")
     if ns.cache_key is not None and ns.reuse_from:
         p.error("--cache-key selects a writable cache and cannot be combined with --reuse-from")
     if (ns.reuse_from or ns.seed_from) and ns.action not in ("emit", "build"):
@@ -380,13 +359,8 @@ def main(args=None, *, compiler_path=None, report=print_report):
                 failures += code != 0
             return int(failures != 0)
         if ns.action in ("run", "signature"):
-            record = results[0]
-            code = 0
-            if ns.surface:
-                code = {"ok": 0, "err": 0, "trap": 1, "rejected": 2, "tool-error": 3}[record["status"]]
-            print(json.dumps(record, separators=(",", ":"), ensure_ascii=False),
-                  file=sys.stderr if code >= 2 else sys.stdout)
-            return code
+            print(json.dumps(results[0], separators=(",", ":"), ensure_ascii=False))
+            return 0
         report(results[0] if len(results) == 1 else {"targets": results})
         return 0
     except (ValueError, KeyError, OSError, sqlite3.Error) as e:

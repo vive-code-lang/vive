@@ -381,7 +381,7 @@ def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export)
     flags := layout.convention.flags.getD root 0
     callSite := entry.callSite, boundCall := entry.boundCall
     boundEntries := if direct || (layout.framesFor root).isEmpty then [] else entry.boundEntry?.toList
-    optimize := options.optimize, debugDirs? := options.debugDirs?, entryRanges := entry.entryRanges
+    optimize := options.optimize, debugDirs? := options.debugDirs?
     runtime := layout.convention.runtime root || q.decl.args.head?.any (·.ty == .owner)
     stateTypes := headerStores records wrapper.decl inlineBodies
     bodies, records, inlineBodies
@@ -408,7 +408,7 @@ def hostFrom (layout : Placement) (options : RecipeOptions) (build : Produce Str
   return ({worker with
     symbol := entry.symbol, root, host := true, freshBanks := true
     callSite := entry.callSite, boundCall := entry.boundCall, boundEntries := []
-    entryRanges := entry.entryRanges, stateTypes := (hostStateTypes worker.records q.decl ++ worker.stateTypes).eraseDups
+    stateTypes := (hostStateTypes worker.records q.decl ++ worker.stateTypes).eraseDups
     runtime := layout.convention.runtime root || q.decl.args.head?.any (·.ty == .owner)},uses)
 
 abbrev buildHost (layout : Placement) (options : RecipeOptions) :=

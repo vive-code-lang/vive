@@ -191,7 +191,7 @@ def attach_metadata(image, source):
             image[key] = value
     if logical := source.get("logical"):
         image.update(logical=logical, clientSignatures=source.get("clientSignatures", {}),
-                     entryRanges=source.get("entryRanges", {}), entryNames=source["entryNames"])
+                     entryNames=source["entryNames"])
 
 
 class PackageReader:
@@ -302,15 +302,10 @@ class PackageReader:
             except ValueError:
                 if full or not deps:
                     raise
-                queries.update(dependencies.import_hints(pkg))
-                selected = self.visibility.imports(self.scope, queries)
-                if len(selected) > len(deps):
-                    deps = selected
-                else:
-                    complete = closure(pkg)
-                    # A tabulated initializer can require checked bodies.
-                    full = len(complete) == len(deps)
-                    deps = complete
+                complete = closure(pkg)
+                # A tabulated initializer can require checked bodies.
+                full = len(complete) == len(deps)
+                deps = complete
                 continue
             edges = dependencies.import_edges(result)
             uses, observed = dependencies.observations(result, self.lookup, edges, full, tables)
@@ -318,8 +313,7 @@ class PackageReader:
                 key = "static/" + dep.identity
                 if version := self.lookup(key):
                     uses[key] = version
-            # Builtins and short module names can resolve differently when
-            # another scoped provider supplies a queried spelling.
+            # Open definitions can depend on another scoped provider.
             if missing := uses.keys() - queries:
                 queries.update(missing)
                 selected = self.visibility.imports(self.scope, queries)

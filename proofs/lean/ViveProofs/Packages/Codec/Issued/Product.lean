@@ -58,8 +58,8 @@ theorem selection (files : Serialized deps)
 
 theorem reference (files : Serialized deps)
     (run : admit identity modules deps old origins hidden (refineMember visible rules) edits symbols = .ok product) (root : String) :
-    (reopen (product.image :: deps) >>= fun units => invokeReference units root ins ranges fuel bytes) =
-      invokeReference (product.image :: deps) root ins ranges fuel bytes :=
+    (reopen (product.image :: deps) >>= fun units => invokeReference units root ins fuel bytes) =
+      invokeReference (product.image :: deps) root ins fuel bytes :=
   reference_call (sources (Select.inputs files) run) root
 
 end ViveProofs.Packages.Codec.Issued

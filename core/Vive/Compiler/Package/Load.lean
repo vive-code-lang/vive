@@ -143,7 +143,10 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
   if let some contract := r.contract then
     let path := System.FilePath.mk r.directory / contract
     let expected ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
-    IO.ofExcept ((Promises.check result.image prepared.logical expected).mapError fun err => s!"{path}: {err}")
+    let units := result.image :: deps
+    let published := Promises.publish r.identity (prepared.scope.modules.toList.map Prod.snd)
+      (units.flatMap (·.members)) (units.flatMap fun u => u.headers.flatMap (·.declarations.toList))
+    IO.ofExcept ((Promises.check published expected).mapError fun err => s!"{path}: {err}")
   let children := editor && result.image.members.any (fun m => !m.signature.childWindows.isEmpty)
   return ⟨result,modules,paths,prepared,if children then some (r.identity,deps) else none,localFiles,expanded⟩
 

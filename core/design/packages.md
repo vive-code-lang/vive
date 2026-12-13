@@ -14,6 +14,7 @@ Create a temporary project with a program and a test. The program parses a decim
 project=$(mktemp -d)
 cat > "$project/vive.toml" <<'TOML'
 [package]
+language = "1"
 name = "calculator"
 version = "1"
 [dependencies]
@@ -56,12 +57,21 @@ A program or test entry is a public procedure with no inputs and at most one res
 
 The shorter commands select the package driver for a directory or a manifest path. You can omit `DIR` when running the driver in the directory with `vive.toml`. `./vive package --help` lists the explicit package commands and flags.
 
+## Choose a language and compiler release
+
+Every source package, including each dependency, declares `language = "1"` under `[package]`. A standalone file uses language 1 when you pass it to a Vive 1.x compiler. A package's `version` identifies the package in dependencies, grants and diagnostics. For example, a library named `codec` with `version = "7"` still uses language 1 and its identity is `codec@7`.
+
+To require a minimum compiler release, set `min_compiler` to a 1.x version with all three components, such as `"1.0.0"`. Run `vive --version` to see the installed version. The driver compares the numeric release, ignoring wheel build suffixes. It checks every source manifest before reusing any compiled package. The [1.x compatibility policy](../../docs/spec/CPU.md#compatibility-policy) tells you what to expect when upgrading.
+
+For a [draft project](../../docs/migration.md), translate and check its sources before adding the language declaration. Repack draft `.vpkg` dependencies from migrated sources.
+
 ## Declare dependencies and exports
 
 `lib.vive` is the default Core source. The [guarded reader manifest](../tests/integration/packages/guarded/vive.toml) selects `client.vive`, imports a local library and publishes a C symbol.
 
 ```toml
 [package]
+language = "1"
 name = "guarded"
 version = "1"
 sources = ["client.vive"]
@@ -333,28 +343,15 @@ packet=core/tests/integration/packages/mixed
 
 The first call returns `{"status":"ok","result":1}`. The reader found the little-endian word 1 at offset 0. The short buffer returns `{"status":"ok","result":0}` because `valid` handles the short read and returns false. `signature` shows the policy’s source parameters and result. For `packet.accept` it shows the caller’s frame and both exit masks. Omit `--entry` to list public callables. The same queries work on the packed archive without the source files. A frame shows local nominal types by name and imported types by their defining module. For example, `wire.Utf8Key@packet` is a key anchored to `packet`. Substitute your local import alias for `wire` when writing the call. `inspect` shows its checked Core representation. Reference execution needs the reachable checked bodies, including those in dependencies.
 
-For a value function with a stored implementation header, `declaration`
-locates the implementation in both the source package and its archive.
-For example, `packet.valid` points to `packets@1/policy.vive`, line 2,
-column 12. Its parameter types and result come from the shared
-[`packet` interface](../tests/integration/packages/mixed/interface.vive).
-
-Use `./vive surface run "$packet" --entry packet.valid --inputs hex:01000000 0`
-to read `{"status":"ok","value":true}`. This form takes [typed inputs](../../surface/BUILDING.md#call-a-package-function-by-its-declared-types)
-and uses the public declaration to decode results and split exits. Select
-`packet.accept` to call a framed procedure with the same inputs. Its
-response repeats the physical `result` in `value` as in a file. To run
-a packed copy, include the reachable bodies with `pack --body '*'`.
-Both `run` forms accept the same qualified names in the archive.
+A reexport has the name callers use and the location of its defining declaration. The archive retains this header even when it omits the body. To run a packed copy, include the reachable bodies with `pack --body '*'`.
 If a checked body is missing, Reference names the procedure, its
 origin and the `--body` selection to use in the declaring package.
 For a private worker, use the full ID from the diagnostic or from
 `package calls`, including any source filename.
 
 The [command proof](../../proofs/lean/ViveProofs/Packages/Codec/Text/Pipeline.lean)
-covers both forms. Given the same request and byte payloads, reading certified
-images of the admitted package and its dependencies preserves the reply,
-including a logical call’s diagnostics. File reads and writes remain external.
+covers Reference calls. Given the same request and byte payloads, reading certified
+images of the admitted package and its dependencies preserves the reply. File reads and writes remain external.
 
 `calls` starts at `packet.valid` and finds `packet.read`. Use the IDs in
 `roots` and each node’s `calls` to look up `nodes[id]`. Its `sourceName`
@@ -443,6 +440,7 @@ A template-only library can omit `sources`.
 
 ```toml
 [package]
+language = "1"
 name = "schema"
 version = "1"
 templates = ["rows.vive"]
@@ -666,6 +664,7 @@ public header gives C and C++ the same array.
 
 ```toml
 [package]
+language = "1"
 name = "levels"
 version = "1"
 
@@ -3935,11 +3934,11 @@ Run `./vive package contract DIR --entry MODULE.MEMBER` to see the guarantees in
 {"module.read": {"requires": [], "ensures": ["isolated", "workerSafe"]}}
 ```
 
-Here a new generic requirement or the loss of either guarantee fails admission, even if current clients never instantiate the affected type. A replacement can relax requirements or add guarantees. `readOnly` lists scalar positions that accept read-only actuals. `bankWrites`, `trust` and `effects` set upper bounds. Unknown effects cannot satisfy an empty bound. `frame` pins input slots, loan origins, exit obligations and logical calling conventions. [Numeric schemes](../../surface/design/package-numeric-schemes.md) publish logical signatures and domain requirements and check each concrete instantiation.
+Here a new generic requirement or the loss of either guarantee fails admission, even if current clients never instantiate the affected type. A replacement can relax requirements or add guarantees. `readOnly` lists scalar positions that accept read-only actuals. `bankWrites`, `trust` and `effects` set upper bounds. Unknown effects cannot satisfy an empty bound. `frame` pins input slots, loan origins, exit obligations and logical calling conventions.
 
 In `requires`, `binding.method` names a required method and `binding.types` lists its type arguments. If the requirement depends on selecting a default body, `when` identifies that application and `goal` contains the requirement.
 
-For a logical `fn`, `frame.logical.edits` lists the edit inputs in declaration order. Pinning `frame` preserves those permissions even if the body leaves every input unchanged.
+Each row of `frame.logical.formals` pairs a source label with its declared mode. Pinning `frame` preserves argument names, defaults and permissions even when a worker renames its internal slots or leaves an edited input unchanged. A reexport pins the defining worker’s contract under the name you publish.
 
 Omitted fields retain inferred behavior. The editor and compiler enforce the same promises. Editing only the contract triggers admission for that package. To review a proposed change that violates the old promise, run `contract` again. This query infers the root’s current properties while enforcing dependency contracts. Actual admitted properties govern ordinary calls and object-only imports.
 
