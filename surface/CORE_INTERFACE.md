@@ -198,21 +198,15 @@ the procedure is named `main`. A [service main](../core/spec/SPEC.md#reference-e
 starts without live inputs and reports physical rows.
 [Floating calls](../core/design/ieee/README.md#call-a-floating-procedure)
 
-With a Core provider, choose an export name outside its public procedures.
-If the provider exports `surface_export`, pass another name with `--export-name`.
-The default name and generated helpers cannot overlap public procedures imported
-into the unit. A saved interface reserves each public name even if Surface
-cannot read its signature. You can still select another procedure.
+Choose an ASCII identifier for `--export-name`. It must be available
+among the emitted module’s local procedures and public imports. A
+private procedure in another file can use the same name.
 
-Frame aliases use Core name syntax, which allows a hyphen after the first
-character. They must avoid all local procedures and public imports. A private
-procedure in another file keeps its own meaning if you reuse its name.
-For `--entry 'pass<K:key>' --export-name keep`, the forwarding declaration
-and map name `keep<K:key>`. A caller can specialize it as `keep<word>`.
+For `pub fn pass<K:key>(x:word):word => x`, use
+`--entry pass --export-name keep`. The exported procedure retains
+`<K:key>` and the map gives `core_entry` as `keep`. A caller can
+specialize it as `keep<word>`.
 [Examples](tests/component/test_named_exports.py)
-
-In a mixed source file, generated value helpers also avoid every local
-`fn` and `proc` name, including declarations the value entry never calls.
 
 Fixed-input execution generates `main`. If an imported provider already exports
 `main`, rename that procedure or declare it `private` in the provider.
