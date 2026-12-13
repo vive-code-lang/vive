@@ -293,9 +293,9 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
   let trace ← if let some field := selected then pure (some {field with middle? := some (value,← checkpoint arg.term.site)})
     else if copy || generic || actual.any (← read).isScalar then pure (some (InputRead.mk value (← checkpoint arg.term.site) none none))
     else pure none
-  let capture ← if f.byValue && later && actual.isSome && !actual.any (← read).isScalar then pure true
-    else if generic && later then
-      pure (decide (i < (← liftM changes.get).getD (some value) 0))
+  let aggregate := f.byValue && actual.isSome && !actual.any (← read).isScalar
+  let capture ← if later && (generic || aggregate) then
+      pure ((← liftM changes.get).changesAfter i value)
     else pure false
   if copy || capture then
     let start := (← get).program.commands.size
@@ -474,7 +474,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let authored := args.map Input.term
     let original := bufferArguments buffers fields authored
     let st ← get
-    let changes : Thunk (Core.Result InputEdits) := if ctx.calls.parameters.isEmpty then ⟨fun _ => .ok {}⟩ else ⟨fun _ =>
+    let changes : Thunk (Core.Result InputEdits) := ⟨fun _ =>
       ((InputEdits.collect scope.names.place (editedOperands none) original.toArray).run ctx).run' st⟩
     let mut pending := args.countP edits
     let mut held : Windows.Saved := {}

@@ -188,5 +188,10 @@ def collect {m} [Monad m] (path : String → String) (call : Token → Array Exp
     edits ← visit path call i edits e
   return edits
 
+/-- Editing a member also changes the value of its enclosing product. -/
+def changesAfter (edits : InputEdits) (i : Nat) (place : String) : Bool :=
+  edits.toList.any fun (target,j) => i < j && target.any fun n =>
+    n == place || n.startsWith (place ++ ".") || place.startsWith (n ++ ".")
+
 end InputEdits
 end Vive.Surface.Frame

@@ -302,11 +302,10 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     let mut snap? := none
     if mode.isEmpty && i < last && (f.byValue || !(← get).calls.parameters.isEmpty) then
       if let some ty ← placeType v then
-        if f.byValue && !(← get).isScalar ty then snap? := some ty
-        else if (← get).calls.abstractInput ty then
+        if (f.byValue && !(← get).isScalar ty) || (← get).calls.abstractInput ty then
           let edits ← changes.elim (InputEdits.collect (← get).path (editedOperands none) args) pure
           changes := some edits
-          if i < edits.getD (some v) 0 then snap? := some ty
+          if edits.changesAfter i v then snap? := some ty
     let value ← if copyWord || snap?.isSome then Observe.read v do
       let tmp ← freshSlot (snap?.getD "word")
       emit arg.site [if copyWord then "set" else "dup",tmp,v]

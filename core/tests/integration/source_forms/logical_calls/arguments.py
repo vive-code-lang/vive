@@ -49,6 +49,23 @@ fn caller(n:word) -> sent accepted result:word
         assert observe(fn, 17) == (17, 1, 18)
         self.check_framed()
 
+    def test_copy_only_value_across_disjoint_edit(self):
+        fn = self.export("""record Row value:word derive copy
+fn step(edit n:word):word
+  n +%= 1
+  return n
+fn first(val row:Row, x:word):word
+  unpack row saved
+  return saved
+pub fn caller(val n:word) -> saved original edited:word
+  r := Row(n)
+  result := first(r, step(edit n)?)?
+  unpack r cost
+  return result, cost, n
+""", [WORD])
+        assert observe(fn, 5) == (5, 5, 6)
+        self.check_framed()
+
     def test_widened_frame(self):
         fn = self.export("""places: word
 struct Row tag:u8
