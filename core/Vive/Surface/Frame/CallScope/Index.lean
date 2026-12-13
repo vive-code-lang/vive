@@ -135,9 +135,13 @@ def missingImport? (s : Callables) (name : String) : Option String := do
 
 private def fromPeer? (s : Callables) (name : String) := (s.peerCalls[name]?).join
 
-/-- Literal type names in a template use the same provider as its calls. -/
+/-- Each token in an expansion belongs to the file that supplied it.
+    A receiver and its method can therefore use different scopes. -/
+def scopeAt? (s : Callables) (site : Site) : Option Source.FileExports :=
+  (s.module? site).bind fun file => s.definitions[file]?
+
 def nominalsAt (s : Callables) (site : Site) : TypeNames :=
-  ((s.module? site).bind (s.definitions[·]?)).elim s.nominals (fun ns => ns.nominals)
+  (s.scopeAt? site).elim s.nominals (fun ns => ns.nominals)
 
 def find? (s : Callables) (name : String) : Option Callable :=
   if let some id := Source.Targets.bound? name then s.privateCalls[id]? <|> s.shared[id]? else

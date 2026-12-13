@@ -57,11 +57,6 @@ private def inherentTarget? (s : Callables) (scope : Option Source.FileExports)
   guard (c.frame.member.isNone && (s.typeOrigins.getD name []).any (·.file == c.modulePath))
   return target
 
-/-- A template literal keeps its defining module even when the caller
-    supplies the receiver. A supplied method name uses its own scope. -/
-private def methodScope? (s : Callables) (site : Site) : Option Source.FileExports :=
-  (s.module? site).bind fun file => s.definitions[file]?
-
 private def selectedMethod? (s : Callables) (scope : Option Source.FileExports) (stem : String) : Option String :=
   match scope with
   | some origin => origin.methods[stem]?.map Source.Targets.bound
@@ -69,7 +64,7 @@ private def selectedMethod? (s : Callables) (scope : Option Source.FileExports) 
 
 def methodTarget? (s : Callables) (site : Site) (ty method : String) : Option String := do
   let stem := Source.Targets.name method
-  let scope := s.methodScope? site
+  let scope := s.scopeAt? site
   let target ← match s.selectedMethod? scope stem with
     | some target => some target
     | none => do
@@ -100,7 +95,7 @@ def requireMethod (s : Callables) (path : String) (site : Site) (ty method : Str
   | none => failAt path site "S_CALL" (s.missingMethod ty (Source.Targets.name method))
 
 def writesBytes (s : Callables) (site : Site) (ty method : String) : Bool :=
-  method == "write" && s.storageType? ty == some .mutbytes && (s.selectedMethod? (s.methodScope? site) method).isNone
+  method == "write" && s.storageType? ty == some .mutbytes && (s.selectedMethod? (s.scopeAt? site) method).isNone
 
 def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
     (t : Token) (cursor : Cursor) (typeOf : String → m (Option String))
