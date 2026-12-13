@@ -62,6 +62,8 @@ def interface_reexports(work):
     """A type brings its methods. A fragment keeps its private expansion scope."""
     package(work, "steps", """pub record Box n:word derive copy forget
 pub fn Box_read(row:Box):word => row.n
+pub type Alias = Box
+pub fn Alias_read(row:Alias):word => 99
 record Secret n:word
 pub fn extra():word => 17
 pub interface Fetch
@@ -89,6 +91,11 @@ pub fn advance(n:word):word
     public = {k for k in report["contracts"] if k.startswith(("proc/", "type/", "template/"))}
     assert public == {"proc/" + read, "type/" + item, "template/" + step}
     args = ("run", "--entry", "advance", "--inputs", "4")
+    assert invoke(caller, *args)["result"] == 5
+    (api / "lib.vive").write_text("pub import steps (Alias as Item, Next as Step)\n")
+    report = invoke(api, "interface")
+    module, = report["modules"].values()
+    assert module["inherent"][module["nominals"]["Item"]]["read"] == read
     assert invoke(caller, *args)["result"] == 5
     archive = work / "step_api.vpkg"
     invoke(api, "pack", "--body", "*", "-o", archive)

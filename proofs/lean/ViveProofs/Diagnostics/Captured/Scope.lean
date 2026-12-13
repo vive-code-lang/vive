@@ -98,7 +98,7 @@ def Resolved (start out : Files) (calls : Vive.Surface.Frame.Callables)
     start.planHeaders callers templates codes types symbol = .ok plan ∧
     plan.files.readProviders (({} : Vive.Surface.Frame.Callables).publish calls)
       symbol plan.sources plan.bindings = .ok providers ∧
-    plan.files.bindExports providers.own providers.public_ true = .ok lexical ∧
+    plan.files.bindExports providers.own providers.public_ (some providers.calls.bindAliases) = .ok lexical ∧
     providers.compose lexical = .ok final_ ∧ out.names = final_.names
 
 private theorem headers (ok : Files.bindHeaders start focus calls symbol types codes templates retain = .ok out) :

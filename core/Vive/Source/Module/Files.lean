@@ -98,10 +98,27 @@ def Files.planImports (files : Files) : Except String ImportPlan := do
     plan ← plan.add file (files.owner file) deps
   plan.order
 
+/-- A re-export can name a transparent alias without exporting its target.
+    Selection uses the alias ID, while receiver lookup uses the nominal ID. -/
+private def receiverAliases (units : ExportIndex) (calls : Surface.Frame.Callables) : ExportIndex := Id.run do
+  let some prepared := calls.aliasScope | return units
+  let methods := units.fold (fun acc _ src => FileExports.overlay acc src.inherent) {}
+  if methods.isEmpty then return units
+  let .ok types := prepared.get | return units
+  return units.map fun _ src => Id.run do
+    let mut inherent := src.inherent
+    for (_,key) in src.nominals do
+      let some (_,ty) := types.alias? key | continue
+      inherent := inherent.erase key
+      let .named target _ := ty.referent | continue
+      let some members := methods[target]? | continue
+      inherent := (inherent.insert key members).insert target members
+    return {src with inherent}
+
 /-- Concatenate published declarations of sibling files before resolving
     re-exports. Private interface members are visible only to siblings. -/
 def Files.bindExports (files : Files) (declarations published : ExportIndex)
-    (complete := false) : Except String Files := do
+    (complete : Option Surface.Frame.Callables := none) : Except String Files := do
   let mut units := files.moduleExports
   for (_,owner) in files.owners do units := units.erase owner
   let mut internal : ExportIndex := {}
@@ -111,11 +128,12 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
     units := units.insert owner ((units.getD owner {}).merge public_)
     if files.interfaces.contains file then
       internal := internal.insert owner ((internal.getD owner {}).merge (declarations.getD file {}))
-  if complete then
+  if complete.isSome then
     for owner in Std.HashSet.ofList (files.texts.map (files.owner ·.1)) do
       units := units.insert owner (units.getD owner {}).indexMethods
   let base := units
   units := files.importPlan.publish units
+  units := complete.elim units (receiverAliases units)
   let mut names := {}
   let mut exports := {}
   let mut moduleExports := files.moduleExports
@@ -126,7 +144,7 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
     let shared := (base.getD owner {}).merge (internal.getD owner {})
     let scope := files.importPlan.scopes.getD file {}
     let lexical := (scope.bind units (public_.merge shared)).merge own
-    if complete then scope.check units file owner shared own lexical
+    if complete.isSome then scope.check units file owner shared own lexical
     let imports := (files.importsAt file src).foldl (fun (paths : Symbols) (row,dep) =>
       let label := if files.moduleExports.contains dep then row.label
         else relativeImport dep ((System.FilePath.mk file).parent.getD ".")

@@ -181,7 +181,7 @@ def HeaderProviders.resolveShapes (providers : HeaderProviders)
     their defining file. Keep those workers out of ordinary name lookup. -/
 def HeaderProviders.bindCalls (p : HeaderProviders) (files : Files) (seed : Surface.Frame.Callables) :
     Surface.Frame.Callables := Id.run do
-  let calls := p.calls.bindAliases
+  let calls := p.calls
   let mut associated := calls.associated
   let mut defs := files.templateBindings
   let mut privateCalls := seed.privateCalls
@@ -268,7 +268,8 @@ def Files.bindHeaders (files : Files) (focus : Option String)
   -- Repeated imports can offer different local names for one declaration.
   let seedCalls := ({} : Surface.Frame.Callables).publish seed
   let providers ← files.readProviders seedCalls symbol plan.sources plan.bindings
-  let files ← files.bindExports providers.own providers.public_ true
+  let providers := {providers with calls := providers.calls.bindAliases}
+  let files ← files.bindExports providers.own providers.public_ (some providers.calls)
   let files ← providers.compose files
   let providers := {providers with calls := providers.bindCalls files seed,codes := codes.includeDirect providers.codes}
   let imported := providers.imports files plan seed symbol

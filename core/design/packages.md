@@ -463,10 +463,11 @@ both imports still work and refer to the same declarations. The
 traces each visible dependency to a manifest selection.
 A re-export keeps the identity of the selected declaration.
 Only direct dependencies are available by name. Re-exporting a nominal
-type also preserves its public inherent methods. If `Box` becomes `Cell`
-in a client, `row.read()` still selects the provider’s `Box_read` even
-when the client declares `Cell_read`. An explicit method selection can
-override it.
+type or a transparent alias preserves the type’s public inherent methods.
+For example, a library can declare `pub type Item = Box` and a second
+library can publish just `Item` as `Cell`. On a `Cell`, `row.read()` selects
+the defining library’s `Box_read`. Functions named `Item_read` or `Cell_read`
+do not override it. Use an explicit method selection to change the target.
 
 ### Publish source templates
 
