@@ -44,6 +44,8 @@ def lastPart (t : String) := ["<eof>",";",")","]","}"].contains t
 
 def atToken (ts : Array Token) (i : Nat) := ts[i]?.getD ts.back!
 
+private def separated (a b : Token) := a.line < b.line || a.endColumn < b.column
+
 /-- An attached group can contain brackets and nested commas. For an
     annotation the angle is its type depth. For an actual operand it
     marks the end of a specialized call, excluding comparisons. -/
@@ -55,7 +57,7 @@ def valueEnd (ts : Array Token) (bare outer : Bool) (start i angle fuel : Nat)
     let t := atToken ts i
     let outside := angle == 0 || (!typed && i ≥ angle)
     if lastPart t.text || (outer && outside && (t.text == "," || (typed && t.text == "=") ||
-        (bare && i > start && t.column > ts[i-1]!.endColumn))) then
+        (bare && i > start && separated ts[i-1]! t))) then
       if typed && angle != 0 then none else some i
     else match partner? t.text with
       | some close => do
@@ -103,7 +105,7 @@ def Operand.capture? (x : Operand) : Option Capture :=
 def tokenText (s : Cursor) (stop : Nat) :=
   String.intercalate "" ((List.range' s.pos (stop-s.pos)).map fun i =>
     let t := atToken s.tokens i
-    if i > s.pos && t.column > s.tokens[i-1]!.endColumn then " " ++ t.text else t.text)
+    if i > s.pos && separated s.tokens[i-1]! t then " " ++ t.text else t.text)
 
 /-- Parentheses carry syntax through substitution, including its grouping. -/
 def textual : Parse String := do

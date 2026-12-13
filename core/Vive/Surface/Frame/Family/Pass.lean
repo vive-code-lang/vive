@@ -25,15 +25,15 @@ inductive Kind where
   | hidden | lookup | project | definition | instance_ | selection | iteration | literal
   deriving BEq, DecidableEq
 
-def classify (masked : Bool) (line : String) : Kind :=
-  let row := line.toSubstring
+def classify (masked : Bool) (lines : Array String) (i : Nat) : Kind :=
+  let row := lines[i]!.toSubstring
   if masked then .hidden
   else if hasCodeLookup row then .lookup
   else if Source.projectedCollection row then .project
   else if FamilyDirective.defines row then .definition
   else if FamilyDirective.applies row then .instance_
   else if Source.Bodies.isNamespace row then .iteration
-  else if FamilyDirective.selection row then if StaticBlock.needsScope line then .iteration else .selection
+  else if FamilyDirective.selection row then if StaticBlock.needsScope (FamilyBody.group lines i).2 then .iteration else .selection
   else .literal
 
 def original (line : Nat) (text : String) : ExpandedRow := ⟨text,{number:=line}⟩
@@ -55,7 +55,7 @@ def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (fam
   let first := s.pos+1
   let line := lines[s.pos]!
   let out := s.output
-  match classify (hidden.contains first) line with
+  match classify (hidden.contains first) lines s.pos with
   | .hidden => return ⟨first,out.push (original first line),s.expanded,s.books⟩
   | .lookup =>
     let generated ← CodeLookup.expand path lines s.pos (Thunk.mk fun _ => ColumnTypes.preceding lines s.pos sites)
@@ -63,20 +63,22 @@ def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (fam
   | .project =>
     let group ← CodeProjection.expand path lines s.pos out s.books families
     return ⟨group.next,out ++ group.rows,true,group.books⟩
-  | .definition => return ⟨FamilyBody.limit lines first,out,true,s.books⟩
+  | .definition => return ⟨FamilyBody.limit lines (FamilyBody.groupEnd lines s.pos),out,true,s.books⟩
   | .instance_ =>
-    let use ← DeclarationFamily.application path line first families
+    let head := FamilyBody.group lines s.pos
+    let use ← DeclarationFamily.application path head.2 first families
     if FamilyOutput.needsCollections use then
       let books ← s.books.advance path out
-      return ⟨first,← FamilyOutput.namedSelection books.codes use first out,true,books⟩
-    return ⟨first,← FamilyOutput.named use first out,true,s.books⟩
+      return ⟨head.1,← FamilyOutput.namedSelection books.codes use first out,true,books⟩
+    return ⟨head.1,← FamilyOutput.named use first out,true,s.books⟩
   | .iteration =>
     let books ← s.books.advance path out
-    let header := original first line
+    let head := FamilyBody.group lines s.pos
+    let header := original first head.2
     let family ← iteration books.codes path header
-    let body ← FamilyBody.read path lines first
+    let body ← FamilyBody.read path lines head.1
     let rows ← FamilyOutput.instances books.codes path families hidden.contains ⟨family,body⟩ {} #[]
-    return s.finish body.stop books (enclose header rows)
+    return s.finish body.stop books (enclose (original first line) rows)
   | .selection =>
     let b ← StaticBlock.read path lines s.pos
     if FamilyOutput.composed hidden.contains b then

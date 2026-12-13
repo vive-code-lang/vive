@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.Group
 import Vive.Surface.Frame.Family.Header
 import Vive.Source.Comments
 import Vive.Source.AssemblyText
@@ -95,9 +96,10 @@ def closing (line : String) := line.trimLeft.startsWith "]"
 
 def header (path : String) (lines : Array String) (start : Nat) : Except String (Array Token × Nat) := do
   let number := start+1
-  let tokens ← lex path lines[start]! number
-  unless tokens[tokens.size-2]?.any (·.text == "[") do return (tokens,number)
-  let stop := FamilyBody.next lines closing number
+  let head := FamilyBody.group lines start
+  let tokens ← lex path head.2 number
+  unless tokens[tokens.size-2]?.any (·.text == "[") do return (tokens,head.1)
+  let stop := FamilyBody.next lines closing head.1
   if stop == lines.size then failAt path (Site.atPosition number 1) "S_SYNTAX" "unterminated family rows"
   let text := String.intercalate "\n" (lines.extract start (stop+1)).toList
   return (← lex path text number,stop+1)

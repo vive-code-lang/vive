@@ -8,7 +8,7 @@ import ViveProofs.Parser.Family.Composed.Emission
     and the exact rows it emits. The cause retains the selected
     definition or static block, including its parameters. -/
 namespace ViveProofs.Parser.Family
-open Vive.Surface.Frame (ExpandedRow TemplateScope StaticBlock)
+open Vive.Surface.Frame (ExpandedRow TemplateScope StaticBlock FamilyBody)
 open Vive.Surface.Frame.FamilyPass
 open Vive.Surface.Frame.DeclarationFamily (Use)
 open Vive.Core.Result (bind_ok)
@@ -82,22 +82,22 @@ inductive Step (path : String) (lines : Array String) (mask : Nat → Prop) (fs 
       (made : Vive.Surface.Frame.CodeProjection.expand path lines s.pos s.output s.books fs = .ok group) :
       Step path lines mask fs s ⟨s.pos,group.next,.project,group.rows.toList⟩
         ⟨group.next,s.output ++ group.rows,true,group.books⟩
-  | definition (at_ : route mask lines s.pos = .definition) (extent : Body.Extent lines (s.pos+1) stop) :
+  | definition (at_ : route mask lines s.pos = .definition) (extent : Body.Extent lines (FamilyBody.groupEnd lines s.pos) stop) :
       Step path lines mask fs s ⟨s.pos,stop,.definition,[]⟩ ⟨stop,s.output,true,s.books⟩
   | instance_ (at_ : route mask lines s.pos = .instance_)
-      (call : Declared.Document (Declared.UseSpec fs false) path lines[s.pos]! (s.pos+1) u)
+      (call : Declared.Document (Declared.UseSpec fs false) path (FamilyBody.group lines s.pos).2 (s.pos+1) u)
       (flat : ¬ Composed.Loops u)
       (emit : Output.Named u (s.pos+1) rows) (state : Output.Flow s.output rows b) :
-      Step path lines mask fs s ⟨s.pos,s.pos+1,.instance_ u,rows⟩ ⟨s.pos+1,b,true,s.books⟩
+      Step path lines mask fs s ⟨s.pos,(FamilyBody.group lines s.pos).1,.instance_ u,rows⟩ ⟨(FamilyBody.group lines s.pos).1,b,true,s.books⟩
   | repeated (at_ : route mask lines s.pos = .instance_)
-      (call : Declared.Document (Declared.UseSpec fs false) path lines[s.pos]! (s.pos+1) u)
+      (call : Declared.Document (Declared.UseSpec fs false) path (FamilyBody.group lines s.pos).2 (s.pos+1) u)
       (loops : Composed.Loops u) (indexed : s.books.advance path s.output = .ok books)
       (emit : Composed.Expanded books.codes u (s.pos+1) rows) (state : Output.Flow s.output rows b) :
-      Step path lines mask fs s ⟨s.pos,s.pos+1,.repeated u,rows⟩ ⟨s.pos+1,b,true,books⟩
+      Step path lines mask fs s ⟨s.pos,(FamilyBody.group lines s.pos).1,.repeated u,rows⟩ ⟨(FamilyBody.group lines s.pos).1,b,true,books⟩
   | iteration (at_ : route mask lines s.pos = .iteration)
       (indexed : s.books.advance path s.output = .ok books)
-      (family : Iteration books.codes path (copy lines s.pos) f)
-      (body : Body lines (s.pos+1) part)
+      (family : Iteration books.codes path (original (s.pos+1) (FamilyBody.group lines s.pos).2) f)
+      (body : Body lines (FamilyBody.group lines s.pos).1 part)
       (made : Composed.Plan books.codes path fs (masked mask) ⟨f,part⟩ buf.toList) :
       Step path lines mask fs s ⟨s.pos,part.stop,.iteration,(enclose (copy lines s.pos) buf).toList⟩
         ⟨part.stop,s.output ++ enclose (copy lines s.pos) buf,true,books⟩
@@ -141,12 +141,18 @@ theorem Step.forward (h : Step path lines mask fs s e t) (live : s.pos < lines.s
     s.pos < t.pos ∧ t.pos ≤ lines.size := by
   cases h with
   | selection _ block | instances _ block => obtain ⟨_,_,_⟩ := block.bounds live; dsimp only; omega
-  | iteration _ _ _ body _ => obtain ⟨_,_,_⟩ := body.bounds; dsimp only; omega
+  | iteration _ _ _ body _ =>
+    have := FamilyBody.group_bounds live
+    obtain ⟨_,_,_⟩ := body.bounds
+    dsimp only; omega
   | @project group _ _ => exact group.progress
   | assembly _ picked => exact Staged.leaf_span live picked
+  | instance_ | repeated => exact FamilyBody.group_bounds live
   | definition _ extent =>
+    have first : s.pos < FamilyBody.groupEnd lines s.pos ∧ FamilyBody.groupEnd lines s.pos ≤ lines.size :=
+      FamilyBody.group_bounds live
     have := extent.order
-    have := extent.within (show s.pos+1 ≤ lines.size by omega)
+    have := extent.within first.2
     dsimp only; omega
   | _ => dsimp only; omega
 

@@ -18,8 +18,8 @@ private theorem same_cause (h : Step path lines mask fs s e t) (k : Step path li
     have p := (Lookup.expand_iff (out:=x.toArray)).mpr a
     have q := (Lookup.expand_iff (out:=y.toArray)).mpr b
     exact congrArg Array.toList (Except.ok.inj (p.symm.trans q))
-  have named {x y} (a : Declared.Document (Declared.UseSpec fs false) path lines[s.pos]! (s.pos+1) x)
-      (b : Declared.Document (Declared.UseSpec fs false) path lines[s.pos]! (s.pos+1) y) : x = y :=
+  have named {x y} (a : Declared.Document (Declared.UseSpec fs false) path (Vive.Surface.Frame.FamilyBody.group lines s.pos).2 (s.pos+1) x)
+      (b : Declared.Document (Declared.UseSpec fs false) path (Vive.Surface.Frame.FamilyBody.group lines s.pos).2 (s.pos+1) y) : x = y :=
     Except.ok.inj ((Declared.application_iff.mpr a).symm.trans (Declared.application_iff.mpr b))
   have select {x y} (a : Block path lines s.pos x) (b : Block path lines s.pos y) : x = y :=
     Except.ok.inj (((Block.read_iff live).mpr a).symm.trans ((Block.read_iff live).mpr b))

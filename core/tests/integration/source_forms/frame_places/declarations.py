@@ -95,6 +95,44 @@ pub fn probe(n:word):word => forward(n)?
 """)
     run_cases(source, probe=[(1, 1), (2**64 - 1, 2**64 - 1)])
 
+    provider = work / 'templates.vive'
+    provider.write_text("""pub family Shift(
+  output, amount
+)
+  pub fn output(x:word):word => x +% amount
+pub fragment Finish(
+  syntax value
+)
+  return value
+""")
+    source.write_text("""import "templates.vive" (Shift, Finish)
+instantiate Shift(
+shifted, (1 +% # (
+  2)
+)
+pub fn keep(x:word):word
+  expand Finish(shifted(x)?)
+""")
+    templates = json.loads(subprocess.check_output([BIN/'surfaceCompiler', 'signature', provider]))['templates']
+    assert {t['name']: t['declaration']['line'] for t in templates} == {'Shift': 1, 'Finish': 5}
+    run_cases(source, keep=[(7, 10), (2**64 - 1, 2)])
+    report = json.loads(subprocess.check_output([BIN/'vive', 'coverage', source, 'shifted']))
+    entry, = report['exports']
+    assert entry['location'] == f'{provider.resolve()}:4'
+    assert entry['proofs']['sourceProgram']['status'] == 'proved'
+
+    source.write_text("""codes Steps = two=2
+static for (worker, # )
+amount) in Steps
+  fn worker(x:word):word => x +% amount
+static for (name,
+offset) in [
+  (keep, 1)
+]
+  pub fn name(x:word):word => two(x +% offset)?
+""")
+    run_cases(source, keep=[(7, 10), (2**64 - 1, 2)])
+
 
 def embedded_markers(work):
     source = work / 'markers.vive'

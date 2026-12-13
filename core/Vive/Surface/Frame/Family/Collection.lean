@@ -152,15 +152,17 @@ def publish (path : String) (lines : Array String) (statements : Bool) (s : Stat
   let row := lines[s.pos]!
   let asm := FamilyDirective.assembly row.toSubstring
   let exported := FamilyDirective.starts row.toSubstring "pub"
-  let (n,args,locals) ← DeclarationFamily.readLine (DeclarationFamily.reader statements asm exported) path row first
+  let head := FamilyBody.group lines s.pos
+  let (n,args,locals) ← DeclarationFamily.readLine (DeclarationFamily.reader statements asm exported) path head.2 first
   if s.families.contains n.text then failAt path n.toSite "S_SYNTAX" s!"duplicate family '{n.text}'"
-  let body ← FamilyBody.read path lines first
+  let body ← FamilyBody.read path lines head.1
   validate path body
   if statements && (body.rows.filter bodyMarker).size > 1 then
     failAt path n.toSite "S_SYNTAX" "a fragment can contain only one ..body"
   let locals := FragmentLocals.resolve (statements && !asm) args body.rows locals
   let family : DeclarationFamily :=
-    { parameters := args, body := body.rows, file := path, firstLine := first+1,
+    { parameters := args, body := body.rows, file := path, firstLine := body.first+1,
+      sourceSite? := if body.first == first then none else some (path,first,1),
       indent := body.indent, statements, arithmetic := s.arithmetic, literal := body.literal,
       locals, assembly := asm, exported, roles := if statements then #[] else s.roles }
   return {s with pos := body.stop, families := s.families.insert n.text family}
@@ -169,7 +171,7 @@ def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s :
   if hidden.contains (s.pos+1) then return {s with pos:=s.pos+1}
   let row := lines[s.pos]!.toSubstring
   -- Skip explicit tables, which can span several unindented header rows.
-  if FamilyDirective.selection row && !StaticBlock.needsScope lines[s.pos]! then
+  if FamilyDirective.selection row && !StaticBlock.needsScope (FamilyBody.group lines s.pos).2 then
     let block ← StaticBlock.read path lines s.pos
     return {s with pos := block.body.stop}
   if FamilyDirective.defines row then

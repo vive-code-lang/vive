@@ -1484,6 +1484,10 @@ keeps its full name. A parameter or result named `word` is legal, and
 Declare the default type for unannotated places with `places: Type`.
 Use `arithmetic mode` to select the arithmetic policy independently.
 
+Parentheses in a `family` or `fragment` header and in an `instantiate`
+argument list allow line breaks. The indented definition starts after
+the closing parenthesis.
+
 `instantiate Name args` emits the declarations of a family. Its functions
 use the mode in effect at their definition sites. Instantiation leaves the
 caller's arithmetic policy unchanged. An operand called `wrapping` is an
@@ -2250,8 +2254,9 @@ so changing that order can change stored codes. An explicit `codes`
 family of the same name takes precedence for named constants.
 
 Use `static for member in Answer` or `static for (member, value) in Answer`
-to generate code for each alternative. For a code family without columns,
-the pair binds the assigned value, including any gaps.
+to generate code for each alternative. Parenthesized selectors and tuple rows
+can span lines. For a code family without columns, the pair binds the assigned
+value, including any gaps.
 
 A fixed array count can combine integer literals, visible member values and
 family lengths with `+`, `-`, `*`, `/`, `%` and parentheses. The calculation

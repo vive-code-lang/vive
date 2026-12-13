@@ -23,7 +23,7 @@ theorem Document.elected {files : Vive.Source.Files}
   Scope.resolved_iff loaded (Scope.layers_iff.mpr h.scope)
 
 private theorem Step.named (h : Step path lines mask fs s e t) (pick : e.cause = .instance_ u) :
-    Declared.Document (Declared.UseSpec fs false) path lines[e.first]! (e.first+1) u ∧
+    Declared.Document (Declared.UseSpec fs false) path (Vive.Surface.Frame.FamilyBody.group lines e.first).2 (e.first+1) u ∧
       Output.Named u (e.first+1) e.rows := by
   cases h <;> cases pick
   exact ⟨by assumption,by assumption⟩
@@ -41,7 +41,7 @@ theorem Document.direct (h : Document path text deps p lines es last codes) (at_
 theorem Document.named {files : Vive.Source.Files}
     (h : Document path text deps p lines es last codes)
     (loaded : Scope.Imports files path deps) (at_ : e ∈ es) (pick : e.cause = .instance_ u) :
-    Declared.Document (Declared.UseSpec p.families false) path lines[e.first]! (e.first+1) u ∧
+    Declared.Document (Declared.UseSpec p.families false) path (Vive.Surface.Frame.FamilyBody.group lines e.first).2 (e.first+1) u ∧
       Scope.Resolved files path text u.name u.family ∧ Output.Named u (e.first+1) e.rows := by
   obtain ⟨_,_,_,step⟩ := h.event at_
   obtain ⟨call,rows⟩ := step.named pick
@@ -50,7 +50,7 @@ theorem Document.named {files : Vive.Source.Files}
 theorem Document.repeated {files : Vive.Source.Files}
     (h : Document path text deps p lines es last codes)
     (loaded : Scope.Imports files path deps) (at_ : e ∈ es) (pick : e.cause = .repeated u) :
-    Declared.Document (Declared.UseSpec p.families false) path lines[e.first]! (e.first+1) u ∧
+    Declared.Document (Declared.UseSpec p.families false) path (Vive.Surface.Frame.FamilyBody.group lines e.first).2 (e.first+1) u ∧
       Scope.Resolved files path text u.name u.family ∧ ∃ scope, Composed.Expanded scope u (e.first+1) e.rows := by
   obtain ⟨_,_,_,step⟩ := h.event at_
   cases step <;> cases pick

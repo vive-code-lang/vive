@@ -26,15 +26,15 @@ private theorem branch_failed {q : Bool} {a b : Except ε α} :
 def Problem (path : String) (lines : Array String) (mask : Nat → Prop) (fs : TemplateScope)
     (s : State) (msg : String) : Prop :=
   let n := s.pos+1
-  let row := lines[s.pos]!
+  let head := Vive.Surface.Frame.FamilyBody.group lines s.pos
   match route mask lines s.pos with
   | .lookup => expand path lines s.pos = .error msg
   | .project => Vive.Surface.Frame.CodeProjection.expand path lines s.pos s.output s.books fs = .error msg
   | .iteration =>
       s.books.advance path s.output = .error msg ∨ ∃ books, s.books.advance path s.output = .ok books ∧
-        let read := Vive.Surface.Frame.FamilyPass.iteration books.codes path (original n row)
-        read = .error msg ∨ ∃ f, read = .ok f ∧ (Vive.Surface.Frame.FamilyBody.read path lines n = .error msg ∨
-          ∃ b, Body lines n b ∧ instances books.codes path fs (masked mask) ⟨f,b⟩ {}
+        let read := Vive.Surface.Frame.FamilyPass.iteration books.codes path (original n head.2)
+        read = .error msg ∨ ∃ f, read = .ok f ∧ (Vive.Surface.Frame.FamilyBody.read path lines head.1 = .error msg ∨
+          ∃ b, Body lines head.1 b ∧ instances books.codes path fs (masked mask) ⟨f,b⟩ {}
             #[] = .error msg)
   | .selection => StaticBlock.read path lines s.pos = .error msg ∨
       ∃ b, Block path lines s.pos b ∧
@@ -42,8 +42,8 @@ def Problem (path : String) (lines : Array String) (mask : Nat → Prop) (fs : T
           ∃ books, s.books.advance path s.output = .ok books ∧
             instances books.codes path fs (masked mask) b {} #[] = .error msg)) ∨
         (¬ Composed.Needed (masked mask) b ∧ selected path b s.output = .error msg))
-  | .instance_ => application path row n fs = .error msg ∨
-      ∃ u, Declared.Document (Declared.UseSpec fs false) path row n u ∧
+  | .instance_ => application path head.2 n fs = .error msg ∨
+      ∃ u, Declared.Document (Declared.UseSpec fs false) path head.2 n u ∧
         ((Composed.Loops u ∧ (s.books.advance path s.output = .error msg ∨
           ∃ books, s.books.advance path s.output = .ok books ∧ namedSelection books.codes u n s.output = .error msg)) ∨
         (¬ Composed.Loops u ∧ named u n s.output = .error msg))

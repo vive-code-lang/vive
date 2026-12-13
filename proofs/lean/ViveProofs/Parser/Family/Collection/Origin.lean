@@ -24,27 +24,42 @@ theorem Origin.publication (h : Origin path source key d) :
 theorem Origin.parameters (h : Origin path source key d) :
     d.file = path ∧ 2 ≤ d.firstLine ∧ d.names.toList.Nodup ∧ 0 < d.indent := by
   obtain ⟨_,e,_,_,_,_,_,pub,_,rfl⟩ := h.publication
+  have := (Vive.Surface.Frame.FamilyBody.group_bounds pub.live).1
+  have := pub.body.bounds.1
   exact ⟨rfl,by dsimp [Entry.family]; omega,pub.toDefinition.distinct,pub.body.positive⟩
 
 theorem Origin.assembly (h : Origin path source key d) (staged : d.assembly) : d.statements := by
   obtain ⟨_,e,_,_,_,_,see,pub,_,rfl⟩ := h.publication
   exact see.2.2.1.mpr (.inr (pub.staged.mp staged))
 
+/-- All authored header rows, ending just before the template body. -/
+def declarationText (lines : Array String) (d : DeclarationFamily) :=
+  String.intercalate "\n" (lines.extract (d.declarationSite.2.1-1) (d.firstLine-1)).toList
+
 theorem Origin.header (h : Origin path source key d) (schema : Form.Schema g) :
-    ∃ lines ts name written, Input source lines ∧ ¬Protected source (d.firstLine-1) ∧ name.text = key ∧
-      Scanned path lines[d.firstLine-2]! (d.firstLine-1) ts ∧ Whole (Declared.Definition d.statements d.assembly d.exported) path ts (name,d.parameters,written) ∧
+    ∃ lines ts name written, Input source lines ∧ ¬Protected source d.declarationSite.2.1 ∧ name.text = key ∧
+      Scanned path (declarationText lines d) d.declarationSite.2.1 ts ∧ Whole (Declared.Definition d.statements d.assembly d.exported) path ts (name,d.parameters,written) ∧
       d.locals = Vive.Surface.Frame.FragmentLocals.resolve (d.statements && !d.assembly) d.parameters d.body written ∧
       Derives g vocabulary (.ref (Form.definitionName d.statements)) ts.toList.dropLast := by
   have marker := h.assembly
   obtain ⟨lines,e,_,_,input,_,see,pub,word,rfl⟩ := h.publication
   obtain ⟨ts,scan,whole,grammar⟩ := Form.definition_syntax schema pub.header marker
-  exact ⟨lines,ts,e.name,e.locals?,input,see.1,word,scan,whole,rfl,grammar⟩
+  rw [Entry.site]
+  refine ⟨lines,ts,e.name,e.locals?,input,see.1,word,?_,whole,rfl,grammar⟩
+  rw [declarationText,Entry.site]
+  change Scanned path (String.intercalate "\n" (lines.extract e.index e.body.first).toList) (e.index+1) ts
+  have count : e.body.first = Vive.Surface.Frame.FamilyBody.groupEnd lines e.index := pub.body.bounds.1
+  rw [count,←Body.group_text pub.live]
+  exact scan
 
 theorem Origin.body (h : Origin path source key d) :
     ∃ lines part, Input source lines ∧ Body lines (d.firstLine-1) part ∧ part.rows = d.body ∧ part.indent = d.indent ∧
       Clean part := by
   obtain ⟨lines,e,_,_,input,_,_,pub,_,rfl⟩ := h.publication
-  exact ⟨lines,e.body,input,pub.body,rfl,rfl,pub.allowed⟩
+  refine ⟨lines,e.body,input,?_,rfl,rfl,pub.allowed⟩
+  change Body lines e.body.first e.body
+  rw [pub.body.bounds.1]
+  exact pub.body
 
 theorem Origin.member (h : Origin path source key d) (live : j < d.body.size) :
     ∃ original, (source.splitOn "\n")[d.firstLine+j-1]? = some original ∧ d.body[j].length = original.length ∧

@@ -59,10 +59,14 @@ structure Entry where
   roles : Vive.Surface.Frame.RoleDirectives
 
 def Entry.family (e : Entry) (path : String) : DeclarationFamily :=
-  { parameters := e.params, body := e.body.rows, file := path, firstLine := e.index+2,
+  { parameters := e.params, body := e.body.rows, file := path, firstLine := e.body.first+1,
+    sourceSite? := if e.body.first == e.index+1 then none else some (path,e.index+1,1),
     indent := e.body.indent, statements := e.statements, arithmetic := e.arithmetic, literal := e.body.literal,
     locals := resolve (e.statements && !e.assembly) e.params e.body.rows e.locals?,
     assembly := e.assembly, exported := e.exported, roles := if e.statements then #[] else e.roles }
+
+theorem Entry.site (e : Entry) (path : String) : (e.family path).declarationSite = (path,e.index+1,1) := by
+  by_cases same : e.body.first = e.index+1 <;> simp [DeclarationFamily.declarationSite,Entry.family,same]
 
 def Forbidden (raw : List Char) :=
   Directive.Starts raw "import" ∨ Directive.Definition raw [] ∨ Directive.Applies raw []
@@ -116,8 +120,8 @@ structure Definition (path : String) (lines : Array String) (e : Entry) : Prop w
   live : e.index < lines.size
   staged : e.assembly ↔ Directive.Assembly lines[e.index]!.toList []
   exported : e.exported ↔ Directive.Starts lines[e.index]!.toList "pub"
-  header : Document (Declared.Definition e.statements e.assembly e.exported) path lines[e.index]! (e.index+1) (e.name,e.params,e.locals?)
-  body : Body lines (e.index+1) e.body
+  header : Document (Declared.Definition e.statements e.assembly e.exported) path (FamilyBody.group lines e.index).2 (e.index+1) (e.name,e.params,e.locals?)
+  body : Body lines (FamilyBody.group lines e.index).1 e.body
   allowed : Clean e.body
 
 theorem Definition.marker (h : Definition path lines e) :
@@ -134,8 +138,9 @@ theorem Definition.distinct (h : Definition path lines e) : (e.params.map (·.ke
 
 theorem Definition.extent (h : Definition path lines e) :
     e.index+1 < e.body.stop ∧ e.body.stop ≤ lines.size ∧ (e.family path).firstLine + (e.family path).body.size = e.body.stop+1 := by
-  obtain ⟨_,gt,hi⟩ := h.body.bounds
-  exact ⟨gt,hi,by dsimp [Entry.family]; have := h.body.size; omega⟩
+  obtain ⟨at_,gt,hi⟩ := h.body.bounds
+  have first := (FamilyBody.group_bounds h.live).1
+  exact ⟨by omega,hi,by dsimp [Entry.family]; have := h.body.size; omega⟩
 
 structure Publishes (path : String) (lines : Array String) (statements : Bool) (s : State) (e : Entry) : Prop
     extends Definition path lines e where
