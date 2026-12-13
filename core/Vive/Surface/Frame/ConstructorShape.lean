@@ -38,6 +38,17 @@ private def qualifiedCase? (shapes : RecordShapes) (typeName : String → Option
   guard (shape.layout matches .variant _)
   return (ty,⟨family,some owner,shape,args,some tag⟩)
 
+/-- A case name belongs to the receiving variant, even when a lexical
+    procedure or scalar conversion has the same name. -/
+def contextualCase? (shapes : RecordShapes) (name : String) (expected : Option String) :
+    Option (String × NamedConstructor) := do
+  let ty ← expected
+  let key := unanchored ty
+  let (family,args) ← if key.back == '>' then (shapes.application key).toOption else some (key,[])
+  let shape ← shapes.lookup? family
+  guard (shape.case? name).isSome
+  return (ty,⟨family,none,shape,args,some name⟩)
+
 /-- A bare tag or contextual constructor uses the destination's type.
     A named record or qualified case can introduce a fresh local. -/
 private def namedConstructor? (shapes : RecordShapes) (typeName : String → Option String) (name : String)
@@ -45,7 +56,6 @@ private def namedConstructor? (shapes : RecordShapes) (typeName : String → Opt
   if let some ty := expected then
     if let .ok (record,args) := shapes.application (unanchored ty) then
       if let some shape := shapes.lookup? record then
-        if (shape.case? name).isSome then return (ty,⟨record,none,shape,args,some name⟩)
         if shape.isRecord && (name == "." || typeName name == some record) then
           let spelling := if name == "." then none else some name
           return (ty,⟨record,spelling,shape,args,none⟩)
@@ -84,6 +94,7 @@ def contextualConstructor (name : String) := name == "." || name == "[]"
 def constructorType? (shapes : RecordShapes) (calls : Callables) (token : Token)
     (expected : Option String) : Option (String × ConstructorFields) := do
   let name := token.text
+  if let some (ty,record) := contextualCase? shapes name expected then return (ty,.named record)
   if name != "[]" then
     let typeName := fun spelling => do
       let root := Source.Targets.name spelling

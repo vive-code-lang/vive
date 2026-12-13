@@ -301,23 +301,33 @@ def Evaluator.input (eval : Evaluator) (e : Expr) (ty : Option String) (expected
       return ← eval.value e (some (← freshSlot t))
   eval.value e none expected
 
-/-- Constructors and procedure results produce fresh storage when no
-    destination is supplied. A consuming parameter can receive it directly. -/
-def Evaluator.application? (eval : Evaluator) (e : Expr) (expected dest : Option String)
+def Evaluator.inject? (eval : Evaluator) (t : Token) (args : Array Expr)
+    (context dest : Option String) (checked : Bool) : Compile (Option String) := do
+  let some (ty,record) := contextualCase? (← get).shapes t.text context | return none
+  return some (← construct eval.payload (bindingHint true) t args context dest checked ty (.named record))
+
+def Evaluator.callResult? (eval : Evaluator) (t : Token) (args : Array Expr)
+    (context dest : Option String) (checked : Bool) : Compile (Option String) := do
+  if let some call ← resolveCall? t args then
+    -- A declared destination already contributes its type to inference.
+    let hint := if dest.isSome then none else context
+    let results ← eval.callResults call (dest.map fun n => #[Destination.place n]) hint
+    match results.toList with
+    | [] => return some ""
+    | [result] => return some result
+    | _ => problem t "bind the result places together"
+  construct? eval.payload (bindingHint true) t args context dest checked
+
+/-- An assignment supplies a place. A consuming parameter receives a
+    fresh result directly, using its declared type as context. -/
+def Evaluator.application? (eval : Evaluator) (e : Expr) (hint dest : Option String)
     (checked := false) : Compile (Option String) := do
   match e with
-  | .propagate _ arg => eval.application? arg expected dest true
+  | .propagate _ arg => eval.application? arg hint dest true
   | .call t args =>
-    if let some call ← resolveCall? t args then
-      let results ← eval.callResults call (dest.map fun n => #[Destination.place n]) expected
-      match results.toList with
-      | [] => return some ""
-      | [result] => return some result
-      | _ => problem t "bind the result places together"
-    let expected ← match dest with
-      | some dst => placeType dst
-      | none => pure expected
-    construct? eval.payload (bindingHint true) t args expected dest checked
+    let context := (← dest.mapM placeType).join <|> hint
+    if let some x ← eval.inject? t args context dest checked then return some x
+    eval.callResult? t args context dest checked
   | _ => return none
 
 end Vive.Surface.Frame.Expressions

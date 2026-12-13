@@ -130,12 +130,13 @@ private def Evaluator.binary (eval : Evaluator) (e : Expr) (op : Token) (lhs rhs
 
 private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args : Array Expr)
     (dest expected : Option String) (checked : Bool) : Compile String := do
+  let context := (← dest.mapM placeType).join <|> expected
+  if let some x ← eval.inject? t args context dest checked then return x
   if ← staticFloat t then
     let #[expr] := args | problem t "static expects one floating expression"
     return ← floatConstant t expr dest
   if t.text == "if word" then
     let #[test,yes,no] := args | problem t "expected two conditional values"
-    let context := (← dest.mapM placeType).join <|> expected
     let shapes := (← get).shapes
     let select := fun result => choose t.toSite (eval.branch test) (eval.value yes (some result)) (eval.value no (some result))
     if context.any shapes.isInteger && !contextualInteger e then
@@ -225,7 +226,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
         if (decimalAtom? a).isSome then discard <| eval.value a (some dst)
         else discard <| toFloat t.toSite ty (← eval.word a) (some dst)
     return ← eval.convertInteger t.toSite a ty dest expected
-  if let some result ← eval.application? e expected dest checked then return result
+  if let some result ← eval.callResult? t args context dest checked then return result
   requireVisibleCall {t with text := ← callAt t}
   let call := {target := t, args, callee := Callable.valueFrame args.size}
   let results ← eval.callResults call (dest.map fun n => #[Destination.place n])

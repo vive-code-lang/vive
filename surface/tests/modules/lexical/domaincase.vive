@@ -6,4 +6,4 @@ pub domain Ok = 0..=7
 
 pub fn cast(n:N):Ok => Ok(n)
 
-pub fn wrapped(n:N):Result<Ok,E> => Result.Ok(Ok(n))
+pub fn wrapped(n:N):Result<Ok,E> => Ok(Ok(n))

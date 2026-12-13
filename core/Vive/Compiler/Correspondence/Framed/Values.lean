@@ -210,6 +210,9 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
   let args := terms.map Term.toInput
   if let some out ← copyBytes? token args dst then return out
   let ctx ← read
+  let context := (← dst.mapM typeOf).join <|> expected
+  if (Surface.Frame.contextualCase? ctx.source.environment.shapes token.text context).isSome then
+    if let some out ← construct? token.toSite token.text args context dst checked then return out
   if staticFloat ctx token.text then
     let [arg] := args | throw "static expects one decimal expression"
     return ← decimal token.toSite arg.term dst

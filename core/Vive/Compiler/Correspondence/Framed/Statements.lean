@@ -239,8 +239,8 @@ private def chain (names : List Surface.Token) (v : Expr) : Read Unit := do
 
 private def assign (token : Surface.Token) (fresh : Bool) (e : Expr) : Read Unit := do
   let e ← resultOperand e
-  if ← applyCall? e (some [.binding token.text fresh]) then return
-  if fresh then initialValue token (← valueType e) e
+  if fresh then
+    unless ← applyCall? e (some [.binding token.text true]) do initialValue token (← valueType e) e
   else discard <| valueInto e (← writablePlace token.text)
 
 def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (words : Phrase)

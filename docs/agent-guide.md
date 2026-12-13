@@ -416,7 +416,7 @@ pub fn update(previous factor:word): word
   return apply(move action, previous)?
 ```
 
-With type context use `a:Action := Keep()`. `Set(..)?` checks conversion of n. Test `a.tag == Action::Set`. Group fields as `Shift first last:word`. In a match `Set(..)` binds declared names. Cover every arm by value or reference. `case(item, Some, value)?` refuses a mismatch. Restore consumed owners before joining or exit separately.
+With `a:Action := Keep()`, the tag wins over a function or conversion named `Keep`. `Set(..)?` checks conversion of n. Test `a.tag == Action::Set`. Group fields as `Shift first last:word`. In a match `Set(..)` binds declared names. Cover every arm by value or reference. `case(item, Some, value)?` refuses a mismatch. Restore consumed owners before joining or exit separately.
 
 Select `Option` and its helpers from `std.option`. `option_ref(&opt)?` lends the payload. `option_take(edit opt)?` extracts it, installing None. `option_put(edit opt, move item)?` accepts into None or returns the item. `with edit opt as Some(value)?` refuses a mismatch and restores the edited arm on either exit. Nest as `with edit row.data as Chunk(buf)?`.
 

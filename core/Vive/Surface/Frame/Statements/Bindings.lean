@@ -300,7 +300,8 @@ def assignLocals (first : Token) : Compile Unit := do
     expect "="
   let e ← prepareSelection (← syntaxP valueExpression)
   if targets.size == 1 then
-    unless ← bindCall? targets e do expressionTo (← writablePlace first) e
+    let dst ← writablePlace first
+    if (← Expressions.evaluator.application? e none (some dst)).isNone then expressionTo dst e
   else
     targets := targets.reverse
     let destinations ← targets.mapM fun n => writablePlace n

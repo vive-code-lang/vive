@@ -78,15 +78,10 @@ def recordItems (hint : Expr → Compile String) (t : Token) (args : Array Expr)
 
 /-- Evaluate fields from left to right before packing. A named moved field
     stays in its source until every fallible operand has succeeded. -/
-def construct? (evalField : Expr → String → Bool → Compile String) (hint : Expr → Compile String)
+def construct (evalField : Expr → String → Bool → Compile String) (hint : Expr → Compile String)
     (t : Token) (args : Array Expr) (expected : Option String)
-    (dest : Option String) (checked : Bool) : Compile (Option String) := do
+    (dest : Option String) (checked : Bool) (ty : String) (layout : ConstructorFields) : Compile String := do
   let ctx ← get
-  let expected ← if t.text == "[]" && expected.isNone then some <$> arrayType hint t args else pure expected
-  let some (ty,layout) := constructorType? ctx.shapes ctx.calls t expected | do
-    if t.text == "." then problem t ".(...) needs an expected record type or fixed array type"
-    if t.text == "[]" then problem t "[...] needs a fixed array type or a local bytes[] declaration"
-    return none
   let (ty,tag,items) ← match layout with
     | .named record =>
       let (ty,items) ← recordItems hint t args ty record
@@ -106,8 +101,19 @@ def construct? (evalField : Expr → String → Bool → Compile String) (hint :
     | none => ["pack",result]
     | some name => ["inject",result,name]
   emit t.toSite (head ++ operands)
-  let some dst := dest | return some result
+  let some dst := dest | return result
   if result != dst then emit t.toSite ["move",result,dst]
-  return some dst
+  return dst
+
+def construct? (evalField : Expr → String → Bool → Compile String) (hint : Expr → Compile String)
+    (t : Token) (args : Array Expr) (expected : Option String)
+    (dest : Option String) (checked : Bool) : Compile (Option String) := do
+  let ctx ← get
+  let expected ← if t.text == "[]" && expected.isNone then some <$> arrayType hint t args else pure expected
+  let some (ty,layout) := constructorType? ctx.shapes ctx.calls t expected | do
+    if t.text == "." then problem t ".(...) needs an expected record type or fixed array type"
+    if t.text == "[]" then problem t "[...] needs a fixed array type or a local bytes[] declaration"
+    return none
+  return some (← construct evalField hint t args expected dest checked ty layout)
 
 end Vive.Surface.Frame.Expressions

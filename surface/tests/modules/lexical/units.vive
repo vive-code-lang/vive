@@ -13,7 +13,7 @@ pub fn next(n:N):N => Ok(n)?
 
 pub fn later(n:N):N => Err(n)?
 
-pub fn wrapped(n:N):Result<N,E> => Result.Ok(Ok(n)?)
+pub fn wrapped(n:N):Result<N,E> => Ok(Ok(n)?)
 
 pub fn failed(n:N):Result<N,E> => Result.Err(0)
 

@@ -1650,6 +1650,12 @@ also supply the type of a nested constructor. Use the record name when
 introducing a local whose type comes from its initializer.
 
 Use a bare case name when the expected type supplies the variant.
+In an expression, a matching case takes precedence over a function or
+numeric conversion of the same name, including when followed by `?`.
+Each payload has its own expected type. For example, in
+`fn wrapped(n:N):Result<N,E> => Ok(Ok(n)?)` the outer `Ok` constructs
+the result. The inner `Ok` resolves in the context of `N`.
+Use `invoke` to select a procedure explicitly.
 A qualified case such as `Offset.Shift(first, last)` also names the
 family and can introduce a local with `:=`. The family uses the same
 visible type names and aliases as an annotation. A matching destination

@@ -41,6 +41,24 @@ class ModuleOutcomes(unittest.TestCase):
             got = request('run', path='sample.vive', source=source, entry='run', inputs=[5])
             self.assertEqual(got['observation']['result'], 5)
 
+    def test_variant_context_selects_a_case_before_a_same_named_callable(self):
+        source = """variant Report = Value payload:word derive copy forget
+fn Value(n:word):Report => Report.Value(n + 1)
+fn read(val report:Report):word
+  match report
+    Value(v) => return v
+fn direct(n:word):Report => Value(n)
+pub fn probe(n:word) -> initial changed nested returned fresh explicit:word
+  item:Report := Value(n)
+  first := read(item)?
+  item = Value(n)?
+  local := Value(n)?
+  invoke Value(n, from_call) ?
+  return first, read(item)?, read(Value(n))?, read(direct(n)?)?, read(local)?, read(from_call)?
+"""
+        got = request('run', path='sample.vive', source=source, entry='probe', inputs=[2])
+        self.assertEqual(got['observation']['result'], [2, 2, 2, 2, 3, 3])
+
     def test_qualified_nominals_and_lexical_payload_calls(self):
         path = HERE/'entry.vive'
         rows = {r['name']: r for r in request('signature', path=path)['signatures']}
