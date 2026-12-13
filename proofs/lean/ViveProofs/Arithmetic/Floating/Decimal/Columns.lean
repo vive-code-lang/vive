@@ -125,7 +125,7 @@ open CodeColumns (carrier Schema typeName line)
 
 theorem floating_table {c : Column} {j : Nat} (h : Schema d layout) (read : columns d locate = .ok fields)
     (ok : elaborate codes d locate = .ok out) (col : fields[j]? = some c) (typed : c.encoding = .floating p) :
-    ∃ table ∈ out.toList.tail, table.header = line d.header ["table",c.name,typeName (.unsigned (carrier p))] ∧
+    ∃ table ∈ out.toList.tail, table.header = line d.header (CodeColumns.tableWords d.exported ["table",c.name,typeName (.unsigned (carrier p))]) ∧
       table.body.size = d.body.size - 1 ∧ ∀ k src, d.body[k+1]? = some src →
         ∃ bits, Cell p src.words.tail[j]! bits ∧ table.body[k]? = some (line src [toString bits.toNat]) := by
   obtain ⟨table,mem,head,size,entries⟩ := CodeColumns.floating_table h read ok col typed

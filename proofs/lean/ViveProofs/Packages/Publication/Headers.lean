@@ -11,18 +11,18 @@ import Vive.Core.Check.Declared.Signature
 namespace ViveProofs.Packages.Publication.Naming
 open Vive.Core
 open Result
-open CoreSyntax.Header (Name)
+open CoreSyntax.Physical.Tables (WorkerName)
 open Vive.Frontend (packageDeclarations)
 open Vive.Compiler.Package (coalesce admit admissionProgram bindData bindDisposers preparedSource)
 open Admission (bindBodies)
 
 def Exposed (src : List Proc) (hidden : Std.HashSet String) (d : Proc) :=
-  Private d ∨ (d.isPrivate = hidden.contains d.name ∧ Name d.name ∧ Public src d)
+  Private d ∨ (d.isPrivate = hidden.contains d.name ∧ WorkerName true d.name ∧ Public src d)
 
-def Valid (d : Proc) := (Private d ∨ Name d.name) ∧ Typing.Signature.Header d
+def Valid (d : Proc) := (Private d ∨ WorkerName true d.name) ∧ Typing.Signature.Header d
 
 theorem parsed (ran : packageDeclarations modules hs = .ok (s,headers)) (member : d ∈ s.program.procs) :
-    Name d.name := by
+    WorkerName true d.name := by
   obtain ⟨_,_,more⟩ := bind_ok ran
   obtain ⟨_,_,more⟩ := bind_ok more
   obtain ⟨_,ok,done⟩ := bind_ok more
@@ -38,7 +38,7 @@ theorem before (origins) (src : Program)
   obtain ⟨v,m,rfl⟩ := List.mem_map.mp mem
   exact ⟨v,m,priv,coord⟩
 
-private theorem spelled (spell : ∀ d ∈ xs, Name d.name) (own : Public xs d) : Name d.name := by
+private theorem spelled (spell : ∀ d ∈ xs, WorkerName true d.name) (own : Public xs d) : WorkerName true d.name := by
   obtain ⟨src,mem,_,pos⟩ := own
   rw [(Prod.mk.inj pos).1]
   exact spell src mem
@@ -66,7 +66,7 @@ private theorem retained (run : Cost.Cache.rows c locals memo = .ok rows) (mem :
   cases done
   exact (List.of_mem_zip source).1
 
-private theorem tagged (source : Assigned srcs d) (spell : ∀ t ∈ srcs, Name t.name) :
+private theorem tagged (source : Assigned srcs d) (spell : ∀ t ∈ srcs, WorkerName true t.name) :
     Exposed srcs hidden (mark (hidden.contains d.name) (header d)) := by
   rcases source with priv | ⟨pub,own⟩
   · left; unfold Private mark
@@ -103,12 +103,17 @@ theorem published (ran : admit id_ modules deps old origins hidden symbols = .ok
   have identified := tagged (hidden := hidden) origin (fun _ m => parsed read m)
   refine ⟨identified,?_,advertised shape⟩
   exact identified.imp_right fun h => h.2.1
-private theorem reserved (ok : Name n) : '@' ∉ n.toList := by
-  apply CoreSyntax.Header.Name.excludes ok
-  unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial
-  decide
+private theorem reserved (ok : WorkerName true n) : '@' ∉ n.toList := by
+  have bad : ∀ h, ¬Grammar.Lexical.Subsequent '@' h := by
+    intro h
+    unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial
+    cases h <;> decide
+  rcases ok with plain | ⟨_,owner,field,rfl,h,f⟩
+  · exact plain.excludes (bad _)
+  · simp
+    exact ⟨h.excludes (bad _),f.excludes (bad _)⟩
 
-theorem Valid.internal_iff (ok : Valid d) : '@' ∈ d.name.toList ↔ ¬ Name d.name := by
+theorem Valid.internal_iff (ok : Valid d) : '@' ∈ d.name.toList ↔ ¬ WorkerName true d.name := by
   rcases ok.1 with priv | public_
   · exact ⟨fun _ h => reserved h priv.2,fun _ => priv.2⟩
   · exact ⟨fun tag _ => reserved public_ tag,fun h => (h public_).elim⟩
@@ -117,13 +122,17 @@ theorem Valid.named (ok : Valid d) : d.name ≠ "" := by
   cases ok.1 with
   | inl priv => intro eq; simp [Private,eq] at priv
   | inr valid =>
-    obtain ⟨_,_,form,_⟩ := CoreSyntax.Header.Name.first valid
-    intro eq; simp [eq] at form
+    rcases valid with name | ⟨_,owner,field,key⟩
+    · obtain ⟨_,_,form,_⟩ := name.first
+      intro eq; simp [eq] at form
+    · intro eq
+      have dot : '.' ∈ d.name.toList := by simp [key.1]
+      simp [eq] at dot
 
 theorem Exposed.public_iff (h : Exposed srcs hidden d) :
-    d.isPrivate = false ↔ Name d.name ∧ hidden.contains d.name = false := by
+    d.isPrivate = false ↔ WorkerName true d.name ∧ hidden.contains d.name = false := by
   rcases h with priv | ⟨flag,lex,_⟩
-  · have no : ¬ Name d.name := fun valid => reserved valid priv.2
+  · have no : ¬ WorkerName true d.name := fun valid => reserved valid priv.2
     simp [no,priv.1]
   · simp [flag,lex]
 
