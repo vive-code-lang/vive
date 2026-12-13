@@ -5341,7 +5341,10 @@ For a typed mutable view, `edit.call(update_sample, rows, i, visits, mode)` pass
 
 `edit.call` can edit a resident of a fixed `T[N]` or an exclusive array field when `T` supports `copy` and `forget`. An index at least `N` refuses before invoking the handler. The handler retains the resident and its live inputs on either ordinary exit. Only success publishes fresh results. The checked worker exchanges the updated value back into the same cell. An eligible native worker lends the cell directly.
 
-With `edit.call` the handler, container and index precede the handler’s remaining places. `..` fills one contiguous sequence of those places by parameter name. An explicit output can rename a result. In `edit.call replace_at holder 0 .. previous ?`, the handler edits cell zero, receives the caller’s `index` and `value`, and binds its `old` result to `previous`. A logical procedure can infer the fresh result type from a generic handler and the resident. [Editor example](../../core/tests/integration/objects/storage.vive)
+For `edit.call`, `split.call` and `ranges.call`, write the handler, store and coordinates explicitly. The store supplies the handler’s first resident or first two children. In the remaining places, `..` fills one contiguous sequence by parameter name. A logical caller can infer a fresh output’s type from the store and the other inputs. An explicit destination can rename that output. In a fragment, forwarded names refer to the fragment’s inputs and locals.
+
+- `edit.call replace_at holder 0 .. previous ?` edits cell zero, passes `index` and `value`, and binds `old` to `previous`. [Editor example](../../core/tests/integration/objects/storage.vive)
+- `split.call pick rows 1 .. x ?` passes the two children, forwards `index` and binds `item` to `x`. With the same handler, `ranges.call(pick, rows, 1, 2, 0, 1, ..) ?` selects the two ranges in the given order and names the output `item`. [Pair example](../../core/tests/integration/source_forms/logical_calls/windows.py)
 
 `buffer.repeat dst count seed ?` initializes a vacant `buffer<T>` with `count` copies of a live, copyable `T`. Success sets both length and capacity to `count`. A zero count creates an empty buffer. Refusal leaves the destination vacant. Both exits preserve the count and seed, including floating-point bits. Named success and refusal edges are available.
 

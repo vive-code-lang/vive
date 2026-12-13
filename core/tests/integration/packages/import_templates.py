@@ -181,9 +181,9 @@ pub fn go():word
   y := 4
   buffer.put vec x ?
   buffer.put vec y ?
-  size := 0
-  expand Touch(vec, size, change)
-  return vec[0] * 100 + vec[1] + size
+  total := 0
+  expand Touch(vec, total, change)
+  return vec[0] * 100 + vec[1] + total
 """
     recipes = """fn change(edit item:word)
   item += 1
@@ -197,8 +197,8 @@ fn score(n:word):word => n + 1
 pub fragment Touch(place vec, place size, syntax caller)
   edit.call(change, vec, 0) ?
   edit.call caller vec 0 ?
-  split.call visit vec 1 size ?
-  ranges.call(visit, vec, 0, 1, 1, 2, size) ?
+  split.call visit vec 1 .. ?
+  ranges.call(visit, vec, 0, 1, 1, 2, ..) ?
   size = score(size)?
 """
     app = package(work, "gather", client)
@@ -206,7 +206,7 @@ pub fragment Touch(place vec, place size, syntax caller)
     # The two edits give 14. Exchanging with size twice leaves [16, 4] and size 2.
     assert invoke(app, "run", "--entry", "go")["result"] == 1607
     prove(app / "lib.vive")
-    (app / "lib.vive").write_text(client.replace("expand Touch(vec, size, change)",
+    (app / "lib.vive").write_text(client.replace("expand Touch(vec, total, change)",
                                                  "edit.call(recipes.change, vec, 0) ?"))
     invoke(app, error="recipes.change")
 
@@ -221,8 +221,8 @@ pub fragment Touch(place vec, place size, syntax caller)
     (provider / "lib.vive").write_text(recipes)
     pack_dependency(provider, app)
     assert invoke(app, "run", "--entry", "go", cache="cold")["result"] == 1607
-    (app / "lib.vive").write_text(client.replace("expand Touch(vec, size, change)",
-                                                 "split.call recipes.visit vec 1 size ?"))
+    (app / "lib.vive").write_text(client.replace("expand Touch(vec, total, change)",
+                                                 "split.call recipes.visit vec 1 total ?"))
     invoke(app, error="recipes.visit")
 
 

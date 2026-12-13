@@ -20,7 +20,7 @@ private def needsDeclaration (f : Source.Formal) (n : String) : Compile Bool := 
 /-- Core infers the concrete call once the caller's slots are known. Surface
     only needs a substitution to declare a missing generic destination. -/
 private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
-    (actuals : List String) (store : Option String) : Compile (Callable × List Source.Formal) := do
+    (actuals : List String) (store : Option (HandlerKind × String)) : Compile (Callable × List Source.Formal) := do
   if c.typeParams.isEmpty then return (c,formals)
   let args := formals.zip actuals
   let needed ← args.anyM fun (f,n) => do
@@ -28,12 +28,12 @@ private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
     let ty := (f.type <|> c.frame.resultType f.name).getD "word"
     return needsTypeArgument c.typeParams (unanchored ty)
   unless needed do return (c,formals)
-  let mut evidence := (← get).calls.residentEvidence c (← store.mapM nameType).join
+  let mut evidence ← (← get).calls.handlerEvidence c store nameType
   for (f,n) in args do
     if let some ty := (← nameType n) <|> (← get).placeTypes.named? n then
       evidence := evidence.push (f,ty)
   let c ← liftM ((← get).calls.inferStorage c evidence)
-  return (c,c.frame.formals.drop (if store.isSome then 1 else 0))
+  return (c,c.frame.formals.drop (store.elim 0 (·.1.roles)))
 
 private def originIndex (row : List (Source.Formal × String)) : Thunk (Std.HashMap String String) :=
   ⟨fun _ => row.foldl (fun m (f,n) => m.insert f.name n) {}⟩
@@ -65,7 +65,7 @@ def declareCallOutputs (start : Token) (c : Callable) (formals : List Source.For
 def State.checkDestination (s : State) (t : Token) : Parse Unit := do
   if let some why := s.missingInput? t true then Surface.parseError t "S_NAME" why
 
-private def editorActuals (site : Token) (tokens : List Token) (fields : List Source.Formal) :
+private def handlerActuals (site : Token) (tokens : List Token) (fields : List Source.Formal) :
     Compile (List String) := do
   let s ← get
   let args ← expandRangeM site tokens fields (·.text == "..") fun gap omitted =>
@@ -74,21 +74,20 @@ private def editorActuals (site : Token) (tokens : List Token) (fields : List So
     if !f.live then syntaxP (s.checkDestination t)
   return args.map Token.text
 
-/-- An editor's first formal comes from the indexed store. The remaining
-    places use the same forwarding and output inference as an ordinary call. -/
+/-- Forward the places following any roles supplied by a store. -/
 def callPlaces (start : Token) (known : Option CallLayout) (args : List String)
-    (store : Option String := none) (written : List Token := []) : Compile (List String) := do
+    (store : Option (HandlerKind × String) := none) (written : List Token := []) : Compile (List String) := do
   let named := args.contains ".."
   let some ⟨c,slots?⟩ := known
     | if named then problem start s!"unknown signature for {start.text}" else pure args
-  let skip := if store.isSome then 1 else 0
+  let skip := store.elim 0 (·.1.roles)
   let some slots := slots? | do
     unless named do return args
     match forwardPlaces args ((c.frameOperands (·.name)).drop skip) id with
     | .ok places => return places
     | .error why => problem start why
   let formals := slots.drop skip
-  let actuals ← if !written.isEmpty then editorActuals start written formals
+  let actuals ← if !written.isEmpty then handlerActuals start written formals
     else if named then forwardActuals start args formals (·.name) (·.live)
     else pure args
   let (callee,fields) ← inferOutputStorage c formals actuals store
@@ -132,12 +131,6 @@ private def primitiveOperands (start : Token) (op : String) (args : List String)
     Compile (List String) := do
   declarePrimitiveOutputs start.toSite op args
   if (Source.LayoutQuery.fromOp? op).isSome then return (← get).calls.nominals.layoutOperands args
-  if op == "edit.call" then
-    let handler :: store :: index :: rest := args
-      | problem start "edit.call requires a handler, store and index"
-    let t := start.toSite.token handler
-    let places ← callPlaces t ((← lookupCall t).map Callable.layout) rest (some store) (tokens.drop 3)
-    return handler :: store :: index :: places
   if op == "pack" || op == "unpack" then
     let gap := (tokens.find? (·.text == "..")).getD start
     return ← recordOperands gap args (op == "unpack")
@@ -185,18 +178,20 @@ def primitiveOperation (start : Token) (op : String) : Compile (List String) := 
   -- A private procedure can share a primitive's spelling. Mention
   -- it only when the operands cannot form the primitive.
   let words ← try
-    -- A literal handler belongs to the template. A substituted one
-    -- belongs to the caller, even on the same operation line.
-    let handler? ← if handlerVerbs.contains op then
-        some <$> syntaxP (Surface.peekAt 1)
-      else pure none
     let (args,tokens) ← syntaxP (st.calls.primitiveArguments op (st.operand [",",")"]))
-    let args ← match handler?,args with
-      | some t, name :: rest => pure ((← callAt {t with text := name}) :: rest)
-      | _,_ => pure args
+    if let some kind := handlerVerbs.lookup op then
+      let handler :: store :: index :: rest := args
+        | problem start s!"{op} requires a handler, store and coordinates"
+      -- A substituted handler can belong to a different file from the operator.
+      let t := tokens.head?.getD (start.toSite.token handler)
+      let t := {t with text := ← callAt t}
+      let n := kind.extraBounds
+      let places ← callPlaces t ((← lookupCall t).map Callable.layout) (rest.drop n)
+        (some (kind,store)) (tokens.drop (3+n))
+      return ← resolveOperands (op :: t.text :: store :: index :: rest.take n ++ places)
     syntaxP (primitiveDestinations st op tokens)
     let raw ← primitiveOperands start op args tokens
-    let words ← if handler?.isSome || st.logical.qualifier.isEmpty then pure (op :: raw)
+    let words ← if st.logical.qualifier.isEmpty then pure (op :: raw)
       else Source.Targets.mapM (op :: raw) callTarget
     resolveOperands words
   catch error =>

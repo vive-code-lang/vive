@@ -4,7 +4,7 @@ import Vive.Surface.Frame.OperationSyntax
 
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Site)
-open Surface.Frame (Callable)
+open Surface.Frame (Callable HandlerKind)
 open Core.Check (Continuation)
 
 def routed (site : Site) (suffix : Suffix) (act : Continuation → Read Unit) : Read Unit := do
@@ -25,12 +25,12 @@ private def needsPlace (key : String) : Read Bool := do
 
 /-- A vacant position has the type selected for the formal. For a
     returned record with a loan, its anchor names the actual root. -/
-def freshResults (site : Site) (callee : Callable) (args : List String) (store : Option String := none) : Read Unit := do
-  let skip := if store.isSome then 1 else 0
+def freshResults (site : Site) (callee : Callable) (args : List String) (store : Option (HandlerKind × String) := none) : Read Unit := do
+  let skip := store.elim 0 (·.1.roles)
   let c ← read
   let some slots := callee.layout.slots? | return
   let formals := slots.drop skip
-  let mut evidence := c.calls.residentEvidence callee (← store.mapM nameType).join
+  let mut evidence ← c.calls.handlerEvidence callee store nameType
   for (f, key) in formals.zip args do
     if let some ty := (← nameType key) <|> c.source.defaults.named? key then
       evidence := evidence.push (f, ty)
@@ -161,15 +161,16 @@ def arguments (ctx : Context) (env : Names) (op : String) (args : List String) :
 
 def Operation.invokes (op : Operation) := !(op.policy matches .primitive)
 
-private def editorArgs (c : Context) (site : Site) (range? : Option RangeScope)
+private def handlerArgs (kind : HandlerKind) (c : Context) (site : Site) (range? : Option RangeScope)
     (target store : String) (written : List String) : Read (EditCall.Extra range? written) := do
   let signature ← liftM (c.calls.lookup target)
   if signature.isNone && written.contains ".." then throw s!"unknown signature for {target}"
-  let fields := signature.elim [] (fun t => (t.frame.formals.drop 1).map (·.name))
+  let n := kind.extraBounds
+  let fields := written.take n ++ signature.elim [] (fun t => (t.frame.formals.drop kind.roles).map (·.name))
   match h : forwarded written (rangeFields range? fields) id with
   | .error why => throw why
   | .ok actual =>
-    if let some callee := signature then freshResults site callee actual (some store)
+    if let some callee := signature then freshResults site callee (actual.drop n) (some (kind,store))
     return ⟨fields,actual,forwarded_iff.mp h⟩
 
 /-- Literal and substituted handlers can belong to different files on one line. -/
@@ -193,14 +194,11 @@ private def callbackPlan (c : Context) (site : Site) (op : Operation)
   | _ => throw "missing resident edit arguments"
 
 def Operation.issueEditor (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
-  let plan ← callbackPlan c site op (editorArgs c site op.range?)
+  let plan ← callbackPlan c site op (handlerArgs .edit c site op.range?)
   plan.val.dispatch edge
 
-private def pairArgs (scope? : Option RangeScope) (_ _ : String) (xs : List String) : Read (EditCall.Extra scope? xs) :=
-  if h : ∀ x ∈ xs, x ≠ ".." then pure ⟨[],xs,.explicit h⟩ else throw "missing pair argument"
-
 def Operation.issuePair (splitAt : Bool) (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
-  let plan ← callbackPlan c site op (pairArgs op.range?)
+  let plan ← callbackPlan c site op (handlerArgs (if splitAt then .split else .ranges) c site op.range?)
   effect site (PairCall.form splitAt) plan.val.request edge
   let pair := PairCall.Plan.mk plan.val splitAt
   modify fun s => {s with program := {s.program with pairs := s.program.pairs.push pair}}

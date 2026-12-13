@@ -3606,6 +3606,11 @@ For a word span `xs` and an owner `box`, write
 borrows all of `xs`. Only the second arm checks `start`.
 [Span selection](../core/tests/integration/source_forms/logical_calls/windows.py)
 
+If `pick` takes two children and an `index` and returns an `item`,
+write `split.call pick rows 1 .. x ?` to pass `index` and name the
+result `x`. In `ranges.call`, give all four endpoints before `..`.
+Both forms can infer a generic result type from the parent.
+
 In a `split.call` or `ranges.call` callback, a `mutslice<T>` child can
 lend a shared slice. For example, `view := right[..]` borrows the whole
 right child. `scan(right[1..3])?` lends its second and third residents.

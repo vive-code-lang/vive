@@ -19,10 +19,29 @@ def permitActual (args : List String) (item : String) : Except String Core.Effec
         return ← Core.Effects.parsePermit args (label ++ "@" ++ toString i ++ path.drop actual.length)
   Core.Effects.parsePermit args item
 
-def handlerVerbs := ["edit.call","split.call","ranges.call"]
+/-- The store supplies the handler's leading roles. The first coordinate
+    is an index, a cut or the start of a pair of ranges. -/
+inductive HandlerKind where
+  | edit | split | ranges
+
+def HandlerKind.roles : HandlerKind → Nat | .edit => 1 | _ => 2
+def HandlerKind.extraBounds : HandlerKind → Nat | .ranges => 3 | _ => 0
+
+def handlerVerbs : List (String × HandlerKind) :=
+  [("edit.call",.edit),("split.call",.split),("ranges.call",.ranges)]
+
+/-- Infer from the resident type or from the two same-typed children. -/
+def Callables.handlerEvidence [Monad m] (calls : Callables) (callee : Callable)
+    (store : Option (HandlerKind × String)) (typeOf : String → m (Option String)) :
+    m (Array (Source.Formal × String)) := do
+  let some (kind,key) := store | return #[]
+  if callee.typeParams.isEmpty then return #[]
+  let some first := callee.frame.formals.head? | return #[]
+  let some elem := (← typeOf key).bind calls.residentType? | return #[]
+  return #[(first,if kind matches .edit then elem else s!"mutslice<{elem}>")]
 
 private def requests : Std.HashSet String :=
-  .ofList (Frontend.bankNames ++ handlerVerbs ++ Vive.Std.Primitives.verbs)
+  .ofList (Frontend.bankNames ++ handlerVerbs.map Prod.fst ++ Vive.Std.Primitives.verbs)
 
 def primitiveName (name : String) :=
   Source.StorageOp.isVerb name || requests.contains name || (Source.LayoutQuery.fromOp? name).isSome

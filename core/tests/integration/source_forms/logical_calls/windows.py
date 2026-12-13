@@ -595,6 +595,28 @@ fn visit(edit left right:Child):word
         self.source.write_text(header.replace("mutview<word>", "word[]") + "  return count(edit right[..])?\n")
         self.assert_rejected([VIVE, "check", self.source], "edit data", "Bind the slice")
 
+    def test_forwarded_pair_outputs(self):
+        fn = self.export("""record Row amount:word derive copy forget
+
+fn pick<T>(left right:mutslice<T>, index:word) -> item:T
+  using data := right[..]
+  item = data[index]
+
+pub fn caller(index:word) -> first second size:word
+  using rows:buffer<Row> := ..0
+  buffer.reserve rows 2 ?
+  a := Row(3)
+  b := Row(19)
+  buffer.put rows a ?
+  buffer.put rows b ?
+  split.call pick rows 1 .. x ?
+  ranges.call(pick, rows, 1, 2, 0, 1, ..) ?
+  return x.amount, item.amount, rows.len
+""", [WORD])
+        assert observe(fn, 0) == (19, 3, 2)
+        assert not fn(1, *(c.byref(WORD()) for _ in range(3)))
+        self.check_framed("sourceOwnership", "sourceSlicePair")
+
     def test_mutable_child_place(self):
         fn = self.export("""places: word
 mobile record Row count:word values:buffer<word>

@@ -160,16 +160,6 @@ def residentType? (calls : Callables) (ty : String) : Option String := do
     return elem.spelling
   | _ => none
 
-/-- The resident has no named actual. Use the store's element type to
-    infer a generic output just as a regular input type would. -/
-def residentEvidence (calls : Callables) (callee : Callable)
-    (store : Option String) : Array (Source.Formal × String) := Id.run do
-  let some ty := store | return #[]
-  if callee.typeParams.isEmpty then return #[]
-  let some resident := callee.frame.formals.head? | return #[]
-  let some elem := calls.residentType? ty | return #[]
-  return #[(resident,elem)]
-
 def typeAt? (s : Callables) (site : Site) (name : String) : Option String := do
   if s.parameters.contains name then return name
   let some scope := s.scopeAt? site | return s.nominals.resolve name
