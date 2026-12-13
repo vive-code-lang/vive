@@ -170,6 +170,13 @@ The public `api` of a physical module includes the frame of each public
 `proc` and `method`. A method's declared inputs and both exits contribute
 to the module fingerprint. Typed groups expand to individual slots.
 
+For a logical function, `frame` retains access modes, public group
+labels and both physical exits. The `logical` object gives any integer
+`defaults` as exact decimal strings. If the caller transfers inputs,
+`take` lists them and `success` and `failure` give the ordered result
+slots on each exit. An input can appear again as a result. These details
+contribute to the API fingerprint. Physical declarations omit `logical`.
+
 The `domains` object describes named integer domains in the public frames
 and reachable field types. Each interval has inclusive `bounds`. Each
 fixed-width domain names its `storage`. Bounds outside the JSON safe

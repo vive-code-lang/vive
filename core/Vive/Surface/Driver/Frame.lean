@@ -79,12 +79,28 @@ private def frameDomains (i : Input) (types : Frame.TypeNames) (whole : Bool) :
         domains := (name,info) :: domains
     return domains
 
+/-- Physical slots retain access modes and exit masks. When a logical
+    transfer reuses a slot, those masks alone cannot identify the results. -/
+private def apiDeclaration (d : Source.Declaration) : Json := Id.run do
+  let p := d.procedure.get!
+  let describe := fun (view : Source.Declaration) =>
+    json [("name",p.name),("frame",toJson view.frameWords)]
+  let paths := Source.inputLabels p.frame.logical
+  let sig := if paths.isEmpty then p.frame else p.frame.relabel (fun n => paths.getD n n)
+  let some caller := sig.logical | return describe d
+  let frame := describe (d.writeFrame sig)
+  let mut logical := json []
+  if !caller.consumed.isEmpty then
+    logical := json [("take",toJson caller.consumed), ("success",toJson caller.success),
+      ("failure",toJson caller.failure)]
+  if let some defaults := caller.defaults? then
+    logical := logical.setObjVal! "defaults" (json (defaults.map fun (n,v) => (n,toJson (toString v))))
+  return frame.setObjVal! "logical" logical
+
 private def frameApi (i : Input) (whole : Bool) : Array Source.Declaration → Json :=
   let types := i.typeNames
   let domains := frameDomains i types whole
-  let describe := fun (d : Source.Declaration) =>
-    let d := types.declaration d.publicLabels
-    json [("name",d.procedure.get!.name),("frame",toJson d.frameWords)]
+  let describe := fun (d : Source.Declaration) => apiDeclaration (types.declaration d.publicLabels)
   fun ds =>
     let contract := json [("profile","frame"),("module",i.name),("functions",.arr (ds.map describe))]
     let rows := domains ds

@@ -103,6 +103,22 @@ pub fn tagged<T>(item:T, tag:Wide):word => word(tag)
         self.assertEqual(all_types['Wide']['bounds'], [0, '18446744073709551615'])
         self.assertEqual(request('api', path=types, entry='tagged<T>')['domains'], {'Wide': all_types['Wide']})
 
+    def test_api_keeps_caller_modes_defaults_and_returned_input_names(self):
+        code = '''signature Input take x:word n:word=0x123456789abcdef
+pub fn bump(..a:Input) -> a.x => a.x +% a.n
+pub fn echo(value:word):word => value
+'''
+        worker = self.write('worker.vive', code)
+        root = self.write('root.vive', 'pub import "worker.vive" (bump as step, echo)\n')
+        old = {name: request('api', path=root, entry=name) for name in ('step', 'echo')}
+        step, = old['step']['functions']
+        self.assertEqual(step['logical'], dict(take=['a.x'], success=['a.x'], failure=[],
+                                               defaults={'a.n': str(0x123456789abcdef)}))
+        worker.write_text(code.replace('abcdef', 'abcdee').replace('echo(value', 'echo(edit value'))
+        group = request('export-group', path=root, entries=['step', 'echo'], bundle=True)
+        for entry in group['entries']:
+            self.assertNotEqual(entry['api']['fingerprint'], old[entry['entry']]['fingerprint'])
+
     def test_unselected_import_needs_a_public_provider(self):
         leaf = self.write('leaf.vive', '''import proc byte_equal
 pub fn head(a:bytes):word => word(a[0])

@@ -33,6 +33,11 @@ Try `10` to get 55. With `21`, the command rejects the input before running the 
 
 ## Find how to call a procedure
 
+In a logical function’s API, `frame` shows input access and slot
+occupancy on both exits. If the function takes an input, `logical`
+identifies the transfer and the ordered results. It also reports any
+integer defaults.
+
 Use `signature` in the file where you are writing the call. It reports the declaration, inputs, values available on each exit and suggested call syntax. Omit `--entry` to list the visible names.
 
 ```sh
