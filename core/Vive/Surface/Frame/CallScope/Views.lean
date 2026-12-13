@@ -356,6 +356,11 @@ def InputViews.cut? (views : InputViews) (formal : Option String) (arg : Expr) :
   guard (ty.referent matches .buf _)
   return fullWindow src
 
+/-- A declared aggregate field is a place. Pass its path so the call
+    reads the selected field at entry, after preparing other operands. -/
+def aggregatePlace (s : Callables) (ty : String) : Bool :=
+  s.storageType? ty matches some (.named ..) | some (.array ..)
+
 inductive RepeatedRead where
   | window (ty : String)
   | copy (ty : String)
@@ -371,7 +376,7 @@ def InputReads.add (reads : InputReads) (s : Callables) (shapes : RecordShapes) 
   let formal := f.type.getD "word"
   if formal == "word" || formal == "bytes" then return reads
   let some prior := reads.first[src]? | return {reads with first := reads.first.insert src f}
-  let some name := types[src]? | return reads
+  let some name := shapes.placeType? types src | return reads
   let deferRead := fun action => {reads with pending := reads.pending.push (pos,f.name,action)}
   match s.storageType? name with
   | some (.view _ elem) =>

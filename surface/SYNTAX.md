@@ -344,6 +344,10 @@ To bind the physical output of the same call, write
 live inputs. Pass a destination after the range or name it as an override.
 For a read or `val` scalar, `invoke read(pair.x, pair.y, out)?`
 can read both fields while a shared reference to `pair.y` is live.
+For a record, variant or fixed array, an ordinary read of a field sees
+its contents when the callee starts. Use `val` on the parameter to
+retain its value before later arguments edit that field. This also
+applies to a field supplied by `..packet`.
 
 Ranges and overrides with simple values can share a group. For example,
 `count(.. limit: n)?` forwards the local `data` and supplies `n` for

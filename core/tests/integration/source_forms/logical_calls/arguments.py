@@ -72,6 +72,32 @@ pub fn caller():word
 """)
         self.assert_rejected([VIVE, "check", self.source], "duplicate slot")
 
+    def test_forwarded_record_field_is_read_after_later_argument_edits(self):
+        fn = self.export("""record Row x:word derive copy forget
+type Inner = Row
+record Box inner:Inner derive copy forget
+fn revise(edit r:Box):word
+  r.inner.x = 9
+  return 1
+fn values(val before:Row, inner b:Row, tick:word) -> old left right:word
+  return before.x + tick, inner.x, b.x
+pub fn caller(n:word) -> old left right:word
+  r := Box(Row(n))
+  return values(r.inner, ..r, b: r.inner, tick: revise(edit r)?)?
+""", [WORD])
+        assert observe(fn, 2) == (3, 9, 9)
+        self.check_framed("sourceContract", "sourceProgram")
+        self.source.write_text("""record Row x:word derive copy forget
+record Box inner:Row derive copy forget
+fn revise(a:Row, edit b:Row):word
+  b.x = 9
+  return a.x
+pub fn caller(n:word):word
+  r := Box(Row(n))
+  return revise(r.inner,edit r.inner)?
+""")
+        self.assert_rejected([VIVE, "check", self.source], "duplicate slot")
+
     def test_repeated_generic_inputs_require_copy_and_forget(self):
         fn = self.export("""record Box<T> value:T derive copy forget
 fn second<T>(a b:T) => b
