@@ -1,15 +1,12 @@
 import "policies.vive" (ConstantBuilder, RotateBuilder, constant_builder, key_at, rotate_builder)
+pub import "sets.vive" (History, constant_set, rotate_set)
 import std.hash_policy (
-  PolicyMap, PolicySet, policy_hash, policy_map_get_key_value, policy_map_hasher,
-  policy_map_reserve, policy_map_take_entry, policy_map_try_insert,
-  policy_map_with_capacity_and_hasher, policy_set_get, policy_set_hasher,
-  policy_set_insert_if_absent, policy_set_reserve, policy_set_take,
-  policy_set_with_capacity_and_hasher
+  PolicyMap, policy_hash, policy_map_get_key_value, policy_map_hasher,
+  policy_map_reserve, policy_map_take_entry, policy_map_try_insert, policy_map_with_capacity_and_hasher
 )
 
 places: word
 arithmetic wrapping
-signature History n seed cap reserve -> result
 
 fn map_history<P> take builder:P, n cap reserve -> result
   let map:PolicyMap<word,owner,P>
@@ -39,27 +36,5 @@ fn map_history<P> take builder:P, n cap reserve -> result
   last := 23
   return 33 * h + policy_hash(policy_map_hasher(map)?, &last)?
 
-fn set_history<P> take builder:P, n cap reserve -> result
-  let set:PolicySet<word,P>
-  size := if reserve == 0 then 0 else cap
-  using on fail builder
-    set = policy_set_with_capacity_and_hasher(size, move builder)?
-  using set
-  h := 7
-  for i in ..n
-    if policy_set_insert_if_absent(edit set, key_at(i))? != 1 then fault()
-    if policy_set_insert_if_absent(edit set, key_at(i))? != 0 then fault()
-  policy_set_reserve(edit set, n + 37)?
-
-  on fail fault()
-  for i in ..n
-    key := key_at(i)
-    h = 33 * h + word(policy_set_get(set, &key)?)
-    h = 33 * h + policy_set_take(edit set, &key)?
-  last := 23
-  return 33 * h + policy_hash(policy_set_hasher(set)?, &last)?
-
-pub fn rotate_map:History => map_history(rotate_builder(seed)?, n, cap, reserve)?
-pub fn rotate_set:History => set_history(rotate_builder(seed)?, n, cap, reserve)?
-pub fn constant_map:History => map_history(constant_builder(seed)?, n, cap, reserve)?
-pub fn constant_set:History => set_history(constant_builder(seed)?, n, cap, reserve)?
+pub fn rotate_map:History => map_history(rotate_builder(seed)?, ..)?
+pub fn constant_map:History => map_history(constant_builder(seed)?, ..)?

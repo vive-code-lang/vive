@@ -1,13 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import "../../../../../core/bench/hash-bound/words.vive" (rotate_set, constant_set)
+import "../../../../../core/bench/hash-bound/sets.vive" (rotate_set, constant_set)
 
-pub proc history(mode:word, n:word, seed:word, cap:word, reserve:word, result?:word) ok = result err =
-  eq mode 2 -> rotating collision
-rotating:
-  call rotate_set n seed cap reserve result ?
-  return ok
-collision:
-  eq mode 3 ?
-  call constant_set n seed cap reserve result ?
-  return ok
-end
+pub fn history mode n seed cap reserve:word -> result:word
+  if mode == 2 return rotate_set(..)?
+  guard mode == 3
+  return constant_set(..)?

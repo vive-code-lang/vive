@@ -8,10 +8,14 @@ A directory of chain heads points into a slot arena. Each cell holds the
 original pair and its digest. A probe compares keys with matching digests,
 and growth reuses the saved digests. Removing a pair frees its slot.
 
-The [word histories](words.vive) share a signature for both builders.
+The [set histories](sets.vive) run with either builder. The [word histories](words.vive)
+export both set and map queries with the same signature. The benchmark
+[entry](../../../benchmarks/cases/stdlib/hash/hash_policy_probe/history.vive)
+imports only the set so checking it skips the map histories and their owners.
 The [dual history](dual.vive) keeps two builders installed at once.
-These clients import the builder types by name so `vive loops` can select
-a worker such as `policy_find<word,word,RotateBuilder>`.
+The clients import the builder types by name. In `vive loops`, select
+`policy_set_get<word,RotateBuilder>` for `rotate_set` or
+`policy_find<word,word,RotateBuilder>` for `simultaneous_history`.
 The [constructor](constructor.vive) retries with the returned builder.
 The [owning cases](owners.vive) lend `box(i)?` to each lookup. The caller
 frees the query before reading the original key or value.
