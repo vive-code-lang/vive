@@ -48,7 +48,7 @@ pub fragment IndexedSift syntax child syntax compare syntax swap local ..
     swap child parent_pos chosen_pos ?
   done:
 
-pub fragment IndexedHeap syntax swap local ..
+pub fragment IndexedHeap syntax swap syntax sift local ..
   n := end -% base
   i := n >> 1
   zero := 0

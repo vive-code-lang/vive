@@ -21,7 +21,7 @@ pub family ViewHeapSort ties=HeapTies::KeepEqual
     expand IndexedSift child compare_at view_swap_at
 
   fn heap<T:ord> edit child val base end
-    expand IndexedHeap view_swap_at
+    expand IndexedHeap view_swap_at sift
 
 places: word
 places child:mutview<T>
@@ -88,7 +88,7 @@ namespace view
 
   fn quick<T:ord> edit child val base end limit
     let depth hi lo nleft nright width:word
-    expand IndexedQuick heap
+    expand IndexedQuick ..
 
   fn direction<T:ord> edit child val n -> direction
     let i prior:word

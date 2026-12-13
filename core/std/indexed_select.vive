@@ -1,6 +1,8 @@
+import std.order_policy (order_small_partition)
+
 # Gather one median from each group of five at the front of this range.
 # Every exchange stays within the original range.
-pub fragment IndexedGroupMedians syntax store syntax swap
+pub fragment IndexedGroupMedians syntax store syntax swap syntax insertion
   let complete
   prefix = pos = base
   while pos < end
@@ -17,7 +19,7 @@ pub fragment IndexedGroupMedians syntax store syntax swap
 
 # Charge each cheap partition against a linear budget. After exhausting it,
 # select the median of the group medians, including during recursive pivot selection.
-pub fragment IndexedSelect
+pub fragment IndexedSelect syntax insertion syntax partition syntax group_medians syntax select_range syntax partition_at
   let left right prefix complete
   lo, hi, budget, zero = base, end, credit, 0
   next:

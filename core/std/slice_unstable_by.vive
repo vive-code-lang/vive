@@ -16,7 +16,7 @@ namespace child
     expand IndexedSift child slice_order_code_at slice.swap
 
   fn heap<P,T> edit child policy val base end
-    expand IndexedHeap slice.swap
+    expand IndexedHeap slice.swap sift
 
 namespace child
   arithmetic wrapping
@@ -49,7 +49,7 @@ namespace child
   arithmetic wrapping
   fn quick<P,T> edit child policy val base end limit
     let depth hi lo nleft nright width:word
-    expand IndexedQuick heap
+    expand IndexedQuick ..
 
   fn direction<P,T> edit data:slice<T> edit policy val n -> direction
     let i prior:word
@@ -107,11 +107,11 @@ pub fn slice_sort_unstable_by<P,T> edit child policy
 namespace child
   fn group_medians<P,T> edit child policy val base end -> prefix_end
     let middle pos prefix stop width:word
-    expand IndexedGroupMedians child slice.swap
+    expand IndexedGroupMedians child slice.swap insertion
 
   fn select_range<P,T> edit child policy val base end rank credit
     let budget hi lo middle width zero:word
-    expand IndexedSelect
+    expand IndexedSelect ..
 
   # Selecting an endpoint needs one read-only scan and at most one swap.
   fn extreme<P,T> edit data:slice<T> edit policy val n wanted -> position

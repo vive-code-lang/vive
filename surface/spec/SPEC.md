@@ -2194,6 +2194,11 @@ belongs to the declaring file. Recursion is determined by the
 definition site, so aliases denote the same template and equal
 spellings in distinct modules can denote different templates.
 
+For example, [`IndexedQuick`](../../core/std/indexed_sort.vive) takes
+`heap`, `insertion`, `partition` and `quick` as syntax parameters.
+`expand IndexedQuick ..` supplies those names from the caller.
+The fragment imports `order_small_partition` in its own file.
+
 Every statement fragment invocation requires `expand`, including in another fragment, an assembly block or a generated procedure. An ordinary call never selects a fragment. Adding a procedure, local function or constructor with the same name leaves an explicit expansion unchanged.
 
 An `asm fragment` or an `instructions` block in an assembly declaration or assembly fragment can select source rows. Each instruction block introduces a scope and inherits the enclosing bindings, including those of a declaration family. A selected `expand` call receives its enclosing bindings, and an inactive branch makes no calls. At each scope’s margin, `static for` visits a literal list, range or named table in order. A parameter may supply a literal list or a table name from the expanded module, including its imports. `static if` and `static else` use the same condition and indentation rules as in a procedure. `static let` binds a Boolean, a checked unsigned word or a code member’s name for subsequent siblings in that scope. Nested selectors can use the enclosing bindings. In an `instructions` block, including rows supplied by a fragment, a bound `{name}` interpolates even after an immediate marker such as `#`. Register roles, named operands and unbound braces retain their machine syntax. Call the fragment with `expand`. See the [native assembly guide](../../core/tools/native.md) for a complete example.

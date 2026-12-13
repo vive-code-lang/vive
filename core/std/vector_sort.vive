@@ -37,7 +37,7 @@ namespace order
 
   fn quick<T>(vec, base end limit)
     let depth hi lo nleft nright width:word
-    expand IndexedQuick vector_heap_sort_range
+    expand IndexedQuick vector_heap_sort_range ..
 
   # Finish a monotone vector, reversing a descending run in place.
   fn single_run<T>(vec, n) -> handled
