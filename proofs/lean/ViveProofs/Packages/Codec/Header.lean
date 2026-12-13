@@ -21,6 +21,8 @@ payload_codec LogicalCall
 record_codec Signature
 record_codec Procedure
 payload_codec Procedure
+variant_codec TableType
+payload_codec TableType
 variant_codec WordArithmetic
 payload_codec WordArithmetic
 private theorem words (mode : ArithmeticMode) :
