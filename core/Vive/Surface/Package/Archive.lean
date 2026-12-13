@@ -30,14 +30,14 @@ private def readExports (j : Json) : Result Source.FileExports := do
     tables := ← readNames j "tables", protocols := ← readNames j "protocols"
     inherent := ← readMap (readMap fromJson?) (← j.getObjVal? "inherent") }
 
-/-- Method selections are lexical. Only private template scopes carry them. -/
+/-- Only private template scopes carry qualifiers and method selections. -/
 instance : ToJson Source.FileExports where
-  toJson s := Json.mkObj (("methods",nameObject s.methods) :: fields s)
+  toJson s := Json.mkObj (("methods",nameObject s.methods) :: ("imports",nameObject s.imports) :: fields s)
 
 instance : FromJson Source.FileExports where
   fromJson? j := do
     let s ← readExports j
-    return {s with methods := ← readNames j "methods"}
+    return {s with methods := ← readNames j "methods",imports := ← readNames j "imports"}
 
 def Interface.publish (m : Interface) : Json :=
   Json.mkObj ([("module",toJson m.name),("package",toJson m.package),("origin",toJson m.origin)] ++ fields m.exports)

@@ -42,7 +42,7 @@ def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall
 
 def resolveCall? (t : Token) (args : Array Expr) (expression := true) : Compile (Option ResolvedCall) := do
   if t.isIntrinsic || t.isConstructor || contextualConstructor t.text then return none
-  if t.indexedMethod?.isSome then return ← receiverCall? t args
+  if t.isReceiver || t.indexedMethod?.isSome then return ← receiverCall? t args
   let token := targetToken t (← callAt t)
   if t.text.contains '.' && !(← hasCall (Source.Targets.name token.text)) then
     if let some c ← receiverCall? t args then return some c
@@ -132,6 +132,7 @@ def floatInputType (hint : Expr → Compile String) (args : Array Expr) : Compil
 
 def numericConstructor? (t : Token) : Compile (Option String) := do
   let s ← get
+  if t.isReceiver then return none
   let bound := if t.isConstructor then fun _ => pure false else hasCall
   s.shapes.numericConstructor? s.calls.nominals bound t.text
 
@@ -250,7 +251,8 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
           unless ty.isEmpty do return ty
         if call.callee.successResults.any (·.type == some "") then
           syntaxP <| Surface.parseError t "S_INFERENCE" s!"declare the result type of '{t.text}' to resolve this call"
-    if let .ok (some call) := (← get).calls.lookup target then
+    let calls := (← get).calls
+    if let .ok (some call) := if t.isReceiver then .ok none else calls.lookup target then
       if let [out] := call.successResults then
         if let some ty := out.type then
           if ty == "f32" || ty == "f64" then return ty

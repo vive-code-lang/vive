@@ -10,7 +10,6 @@ namespace Vive.Source
 /-- Published, selected and file-local names refer to declarations by
     identity. A local qualifier has no effect on the provider's symbols. -/
 structure FileNames extends FileExports where
-  imports : Symbols := {}
   types : Surface.Frame.TypeNames := {}
   own : FileExports := {}
   published : FileExports := {}

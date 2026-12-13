@@ -145,9 +145,13 @@ def Callables.valueNames? (calls : Callables) (shapes : RecordShapes)
         if let some scope := calls.scopeOf? owner then
           let name := Source.Targets.name t.text
           let constructor := scope.nominals.contains name
-          guard (constructor || Callables.reservedValue name)
+          let receiver := name.contains '.' && Id.run do
+            let root := name.takeWhile (· != '.')
+            return !scope.imports.contains root && calls.fileScope.any (·.qualifiers.contains root)
+          guard (constructor || receiver || Callables.reservedValue name)
           guard (calls.definitionProcedure? qualifier name owner scope (localWorker name)).isNone
-          return {t with role := if constructor then .constructor else .intrinsic}
+          let role : TokenRole := if constructor then .constructor else if receiver then .receiver t.selectorSite else .intrinsic
+          return {t with role}
       let n := t.text
       if extremum n then
         let target := (calls.resolveTarget qualifier n).1
@@ -159,7 +163,7 @@ def Callables.valueNames? (calls : Callables) (shapes : RecordShapes)
 
 def callAt (t : Token) : Compile String := do
   let st ← get
-  if t.isIntrinsic then return st.calls.nominals.call t.text
+  if t.isIntrinsic || t.isReceiver then return st.calls.nominals.call t.text
   match st.calls.definitionTarget? st.logical.qualifier t (st.localCalls.contains t.text) with
   | .ok none => callTarget t.text
   | .ok (some target) => pure target

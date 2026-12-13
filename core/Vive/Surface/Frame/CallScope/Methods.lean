@@ -103,7 +103,10 @@ def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
     (indexedType : Expr → m (Option String)) : m (Option (Receiver × String)) := do
   let some (key,member,args) := qualifiedMember? t.text | return none
   let root :: fields := key.splitOn "." | return none
-  if s.fileScope.any (·.qualifiers.contains root) || physicalName root t.text then return none
+  let qualified := match s.scopeAt? t.toSite with
+    | some scope => scope.imports.contains root
+    | none => s.fileScope.any (·.qualifiers.contains root)
+  if qualified || physicalName root t.text then return none
   let method := member ++ args
   let start := cursor.placeExpr {t with text := root}
   let select := fun (owner : Expr) (name : String) =>

@@ -53,7 +53,7 @@ private def member? (ctx : Context) (t : Token) (first : Option Expr) : Read (Op
 def callee? (t : Token) (first : Option Expr := none) : Read (Option Callee) := do
   if t.isIntrinsic || t.isConstructor || Surface.Frame.contextualConstructor t.text then return none
   let ctx ← read
-  if t.indexedMethod?.isSome then return ← member? ctx t first
+  if t.isReceiver || t.indexedMethod?.isSome then return ← member? ctx t first
   let name ← liftM (ctx.targetAt t)
   let signature ← liftM (ctx.calls.lookup name)
   if let some c := signature then return some (resolved ctx (← get) t name c)

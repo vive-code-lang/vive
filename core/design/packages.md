@@ -515,6 +515,9 @@ retains its defining file’s bindings for nested invocations and closure
 interfaces. For example, a literal `worker:Fetch := fn` uses the
 template's `Fetch`, even if the client has another interface by that
 name. A family can also generate an interface and its worker together.
+The archive also retains the file’s import qualifiers. After
+`import steps as row`, a literal `row.advance()` requires that export
+from `steps`. Rename the qualifier if `row` should name a receiver.
 A private helper in the defining file stays private to the provider.
 An exported fragment can call its own resident edit or exclusive-slice handler.
 The archive keeps the handler’s source signature and checked workers so the

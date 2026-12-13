@@ -15,8 +15,9 @@ def contains (s : FileExports) (name : String) :=
 
 @[inline] private def update (dest src : FileExports) (f : Symbols → Symbols → Symbols)
     (templates := f) : FileExports :=
-  ⟨f dest.procedures src.procedures, f dest.nominals src.nominals, templates dest.templates src.templates,
-   f dest.codes src.codes, f dest.tables src.tables,dest.protocols,dest.inherent,dest.methods⟩
+  {dest with
+    procedures := f dest.procedures src.procedures, nominals := f dest.nominals src.nominals
+    templates := templates dest.templates src.templates, codes := f dest.codes src.codes, tables := f dest.tables src.tables}
 
 /-- Most files leave several declaration groups empty. Reuse the
     populated index when it is the only source of entries. -/

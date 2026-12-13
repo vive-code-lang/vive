@@ -434,7 +434,7 @@ def resolveTarget (ctx : Context) (spelling : String) : String := Id.run do
 /-- Resolve a literal at its template's declaration site. Spliced
     operands and ordinary calls retain their own lexical bindings. -/
 def Context.targetAt (ctx : Context) (t : Surface.Token) : Except String String := do
-  if t.isIntrinsic then return ctx.calls.nominals.call t.text
+  if t.isIntrinsic || t.isReceiver then return ctx.calls.nominals.call t.text
   if let some target ← ctx.calls.definitionTarget? ctx.source.body.logical.qualifier t (ctx.localCalls.contains t.text) then
     return target
   return resolveTarget ctx t.text

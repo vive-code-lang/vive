@@ -190,6 +190,11 @@ and that changes to unrelated exports leave its lookup unchanged.
 For template literals, [`builtinType` and `literalConversion`](../../proofs/lean/ViveProofs/CoreSyntax/Headers/Frame.lean)
 show that built-in type and numeric conversion names retain their spelling.
 
+A literal qualifier in a template belongs to the file that wrote it.
+If that file imports `steps as row`, `row.advance()` needs the corresponding
+export. A missing export [cannot select a receiver method](../../proofs/lean/ViveProofs/CoreSyntax/Import/Methods.lean)
+even when an input has the same name.
+
 Physical procedures use the same names. After `import schema as s (Row as Item)`,
 `rows:slice.Item` and `row:s.Row` use the same host record. A selector such as
 `field amount row Item.amount` resolves the record and keeps the field name.

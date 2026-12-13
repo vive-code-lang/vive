@@ -178,6 +178,35 @@ def qualified_receivers(work):
     invoke(app, error="unknown method 'right.grade'")
 
 
+def template_qualifiers(work):
+    rival = package(work, "rival", "pub fn size():word => 33\n")
+    source = """pub record Box x:word derive copy forget
+pub fn Box_size(box:&Box):word => box.x
+pub family Measure(Name)
+  pub fn Name(box:&Box):word => box.size()?
+"""
+    firm = package(work, "firm", source, "rival")
+    client = """import firm (Box)
+instantiate firm.Measure(measure)
+pub fn sample():word
+  b := Box(7)
+  return measure(&b)?
+"""
+    qualifier = "import rival as box\n"
+    app = package(work, "observer", qualifier + client, "firm", "rival")
+    args = ("run", "--entry", "sample")
+    assert invoke(app, *args)["result"] == 7
+    (app / "lib.vive").write_text(client)
+    (firm / "lib.vive").write_text(qualifier + source)
+    assert invoke(app, *args)["result"] == 33
+
+    (rival / "lib.vive").write_text("pub fn other():word => 5\n")
+    invoke(firm, "pack", "-o", work / "firm.vpkg")
+    manifest = app / "vive.toml"
+    manifest.write_text(manifest.read_text().replace('firm="../firm"', 'firm={artifact="../firm.vpkg"}'))
+    invoke(app, error="box.size")
+
+
 def template_selection(work):
     owner = """pub record Box x:word derive copy forget
 fn Box_size(box:&Box):word => box.x
@@ -248,4 +277,4 @@ pub fn sample(n:word) -> r:word => code(n, Counter(n))?
 
 if __name__ == "__main__":
     run(qualified_selections, explicit_selections, packed_diamond, receiver_calls,
-        qualified_receivers, template_selection, projected_inputs, conversion_input)
+        qualified_receivers, template_qualifiers, template_selection, projected_inputs, conversion_input)

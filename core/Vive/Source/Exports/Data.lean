@@ -24,8 +24,9 @@ structure FileExports where
   protocols : Protocols := {}
   /-- Canonical receiver ID → member → worker. Aliases preserve this map. -/
   inherent : Std.HashMap String Symbols := {}
-  /-- Method selections belong to a template's defining file. -/
+  /-- Lexical bindings retained by a template's defining file. -/
   methods : Symbols := {}
+  imports : Symbols := {}
   deriving Inhabited
 
 abbrev ExportIndex := Std.HashMap String FileExports

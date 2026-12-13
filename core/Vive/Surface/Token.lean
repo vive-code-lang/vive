@@ -39,6 +39,8 @@ inductive TokenRole where
   | ordinary
   /-- A receiver and its last selector can come from different modules. -/
   | qualified (selector : Site)
+  /-- The caller's module qualifier has no authority over this receiver. -/
+  | receiver (selector : Site)
   /-- Offsets and widths of private names inside a generated spelling. -/
   | composed (holes : List (Nat × Nat))
   /-- The actual place for an explicitly forwarded template input. -/
@@ -76,6 +78,7 @@ structure Token extends Site where
 /-- A resolved column cannot denote a local place. -/
 @[inline] def Token.isColumn (t : Token) := t.role matches .column _
 
+@[inline] def Token.isReceiver (t : Token) := t.role matches .receiver _
 @[inline] def Token.isIntrinsic (t : Token) := t.role matches .intrinsic
 @[inline] def Token.isConstructor (t : Token) := t.role matches .constructor
 
@@ -137,7 +140,7 @@ def startsSum (head next : String) : Bool := head == "sum" && validName next
     starts there and a dotted call keeps its original root location. -/
 def Token.selectorSite (t : Token) :=
   match t.role with
-  | .qualified site => site
+  | .qualified site | .receiver site => site
   | _ => t.toSite
 
 def callName (root : Token) (fields : Array Token) : Token :=

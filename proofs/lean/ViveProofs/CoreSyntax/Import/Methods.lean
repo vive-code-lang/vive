@@ -127,4 +127,15 @@ theorem template {s : Callables} {ns : FileNames} (scope : s.scopeAt? site = som
   simp [scope,Callables.selectedMethod?,FileNames.definition,
     FileNames.methodBindings,Analysis.Associations.lookup_map,choice]
 
+/-- A qualified template call cannot become a receiver call when the
+    provider has no matching export, regardless of the caller's imports. -/
+theorem qualified {s : Callables} {t : Surface.Token}
+    (member : qualifiedMember? t.text = some (key,op,args))
+    (parts : key.splitOn "." = root :: fields)
+    (owned : s.scopeAt? t.toSite = some scope)
+    (bound : scope.imports.contains root) :
+    s.receiverTarget? (m := Except String) t cursor typeOf indexedType = .ok none := by
+  simp [Callables.receiverTarget?,member,parts,owned,bound]
+  rfl
+
 end ViveProofs.CoreSyntax.Import.Methods
