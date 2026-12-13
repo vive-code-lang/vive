@@ -1,0 +1,98 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Interface
+import Vive.Core.IR.TypeTraversal
+import Vive.Source.Exports.Labels
+
+/-! Present checked identities in the scope selected by a file query.
+    A type reached only through a signature keeps its defining identity. -/
+namespace Vive.Core.Declarations
+
+private def typeName (name : String → String) (t : Ty) : Ty :=
+  match t with
+  | .named n ts => .named (name n) (ts.map (typeName name))
+  | .host (.record n) => .host (.record (name n))
+  | .host (.slice (.record n)) => .host (.slice (.record (name n)))
+  | .packedBytes w (.packet n) => .packedBytes w (.packet ((PackedName.ofDeclaration? (name n)).getD n))
+  | .integer (.fixed n r) => .integer (.fixed (name n) r)
+  | .integer (.interval n lo hi) => .integer (.interval (name n) lo hi)
+  | .view w x => .view w (typeName name x)
+  | .array n x => .array n (typeName name x)
+  | .arrayPrefix n x => .arrayPrefix n (typeName name x)
+  | .destinations x => .destinations (typeName name x)
+  | .destination x => .destination (typeName name x)
+  | .cell x => .cell (typeName name x)
+  | .buf x => .buf (typeName name x)
+  | .slots x => .slots (typeName name x)
+  | .compact x => .compact (typeName name x)
+  | .ref x => .ref (typeName name x)
+  | .slice x => .slice (typeName name x)
+  | other => other
+
+private def Procedure.nameTypes (p : Procedure) (ty : Ty → Ty) (protocols : Source.Symbols) : Procedure :=
+  let app := fun (a : ProcInstance) => {a with types := a.types.map ty}
+  let rows := fun (xs : List (List Ty)) => xs.map (·.map ty)
+  {p with
+    interfaceMember? := p.interfaceMember?.map fun m => {m with protocol := protocols.getD p.name m.protocol}
+    formals := p.formals.map fun f => {f with ty := ty f.ty}
+    methodBindings? := p.methodBindings?.map rows
+    methodFamilies? := p.methodFamilies?.map rows
+    methodReceiverBindings? := p.methodReceiverBindings?.map (·.map fun b => {b with receiver := ty b.receiver})
+    defaultOverrides := rows p.defaultOverrides
+    requirements := p.requirements.map fun u => {u with goal := u.goal.map ty app, selectedBody := u.selectedBody.map app} }
+
+private def Nominal.nameTypes (r : Nominal) (ty : Ty → Ty) : Nominal :=
+  {r with
+    fields := r.fields.map fun f => {f with ty := ty f.ty}
+    alternatives := r.alternatives.map fun (n,ts) => (n,ts.map ty)
+    anchor := r.anchor.map ty
+    anchorView? := r.anchorView?.map ty
+    pairedRoots? := r.pairedRoots?.map fun (a,b) => (ty a,ty b) }
+
+private def typeReferences (ts : List Ty) :=
+  ts.foldl (init := []) fun ns t => match t with
+    | .host (.record n) | .host (.slice (.record n)) => n :: ns
+    | .packedBytes _ (.packet n) => n.val :: ns
+    | _ => t.foldNamed (fun xs n _ => n :: xs) ns
+
+private def requirementTypes (u : Requirements.Use) : List Ty :=
+  match u.reported with
+  | .inr app => app.types
+  | .inl (.property _ t) | .inl (.integerLimit t _) | .inl (.bytePlain t) => [t]
+  | .inl (.binding a) | .inl (.workerSafe a) | .inl (.isolated a)
+  | .inl (.restricted a _) | .inl (.sharedBank a _) => a.types
+  | .inl (.disposeOnFault a t) => t :: a.types
+
+private def Procedure.references (p : Procedure) :=
+  typeReferences <| p.formals.map (·.ty) ++ p.requirements.flatMap requirementTypes ++
+    (p.methodBindings?.getD []).flatten ++ (p.methodFamilies?.getD []).flatten ++
+    (p.methodReceiverBindings?.getD []).map (·.receiver) ++ p.defaultOverrides.flatten
+
+private def Nominal.references (r : Nominal) :=
+  typeReferences <| r.fields.map (·.ty) ++ r.alternatives.flatMap Prod.snd ++
+    r.anchor.toList ++ r.anchorView?.toList ++ r.pairedRoots?.toList.flatMap (fun (a,b) => [a,b])
+
+/-- Expose the selected declarations and the shapes needed to read their
+    signatures. An unrelated sibling in the same file adds no new type. -/
+def Interface.nameTypes (i : Interface) (members : Source.FileExports) : Interface := Id.run do
+  let protocols := members.protocols.fold (init := ({} : Source.Symbols)) fun out name methods =>
+    methods.foldl (fun m label => m.insert (name ++ "_" ++ label) name) out
+  if members.nominals.isEmpty && protocols.isEmpty && i.nominals.isEmpty && i.byteLayouts.isEmpty then return i
+  let labels := members.nominals.labels
+  let names := members.nominals.fold (init := ({} : Source.Symbols)) fun names label key =>
+    let old := names.getD key label
+    let shorter := label.length < old.length || (label.length == old.length && label < old)
+    names.insert key (if shorter then label else old)
+  let ty := typeName (fun key => names.getD key key)
+  let edges := Std.HashMap.ofList (i.nominals.map fun n => (n.name, n.references))
+  let seen := Source.Reachable.visit edges {} (names.keys ++ i.procedures.flatMap Procedure.references)
+  let expose := fun key => if seen.contains key then
+    match labels key with | [] => [key] | ns => ns
+    else []
+  let procedures := i.procedures.map (·.nameTypes ty protocols)
+  let nominals := i.nominals.flatMap fun r =>
+    let named := r.nameTypes ty
+    (expose r.name).map fun name => {named with name}
+  let layouts := i.byteLayouts.flatMap fun r => (expose r.name).map fun name => {r with name}
+  return ⟨procedures,nominals,layouts⟩
+
+end Vive.Core.Declarations

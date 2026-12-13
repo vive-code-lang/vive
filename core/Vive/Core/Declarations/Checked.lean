@@ -84,7 +84,8 @@ private def requirementView (methods : MethodTable) (rows : Requirements.Table)
 
 /-- Check the whole program. An external client sees public declarations; a supplied
     origin sees that module's lexical scope. Both use original source spellings. -/
-def ofProgram (p : Program) (callerOrigin : Option String := none) : Result Interface :=
+def ofProgram (p : Program) (callerOrigin : Option String := none)
+    (labels? : Option (String → List String) := none) : Result Interface :=
   withRequirements p fun scope methods _ rows =>
     let entries := (p.procs.zip scope.procs).filterMap fun (source, authored) => do
       let visible ← match callerOrigin with
@@ -92,9 +93,11 @@ def ofProgram (p : Program) (callerOrigin : Option String := none) : Result Inte
         | some origin => (scope.resolveCall ⟨origin,some origin⟩ source.name).toOption
       guard (visible.name == authored.name)
       return (source.name, authored)
-    let caller := callerOrigin.map fun origin =>
-      let names := entries.foldl (fun names (name,d) => names.insert d.name name) ({} : Std.HashMap String String)
-      {origin, names : LocalNames}
+    let entries := labels?.elim entries fun labels =>
+      entries.flatMap fun (key,d) => (labels key).map (·,d)
+    let caller := if callerOrigin.isNone && labels?.isNone then none else
+      let names := entries.foldl (fun names (name,d) => names.insertIfNew d.name name) ({} : Std.HashMap String String)
+      some {origin := callerOrigin, names : LocalNames}
     let view := requirementView methods rows scope.procs p.records caller
     let procedures := entries.map fun (name,d) => procedure name d view (callerOrigin == some d.origin)
     -- Checking topologically orders records for layout. Preserve declaration order,

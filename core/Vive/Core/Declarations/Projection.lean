@@ -25,21 +25,27 @@ structure Session where
 def Session.create : IO Session := do
   return ⟨← IO.mkRef none⟩
 
-private def project (files : Source.Files) : IO (Thunk (Result Interface)) := do
+private def project (files : Source.Files) (roots : List System.FilePath) : IO (Thunk (Result Interface)) := do
   let bound ← IO.ofExcept files.bindFrameImports
-  return Thunk.mk fun _ => ofFiles bound
+  if roots.length < 2 then return Thunk.mk fun _ => ofFiles bound
+  let dir ← IO.currentDir
+  let redirects := Std.HashMap.ofList files.aliases.toList
+  let names := roots.map fun path =>
+    let key := (dir / path).toString
+    redirects.getD key key
+  return Thunk.mk fun _ => ofFiles bound none names
 
 /-- Resolve every import and read the current files on every request. Identical
     texts can still select different bodies after an import is redirected. -/
 def readPublic (roots : List System.FilePath) (session? : Option Session) (supplied : Source.Texts := []) :
     IO (Source.Files × Thunk (Result Interface)) := do
   let files ← Source.captureRoots roots supplied {}
-  let some session := session? | return (files, ← project files)
+  let some session := session? | return (files, ← project files roots)
   let (sources,redirects) := files.sourceSnapshot
   let input : Input := {roots, sources, redirects, imports := files.dependencies.toList}
   if let some (old,public) ← session.previous.get then
     if old == input then return (files,public)
-  let public ← project files
+  let public ← project files roots
   session.previous.set (some (input,public))
   return (files,public)
 
@@ -57,7 +63,7 @@ def queryFile (path : System.FilePath) (within : Bool) (session? : Option Sessio
   let input ← Source.load origin
   return ofFiles input (some origin.toString)
 
-/-- The public interface of a library and its imports, as seen from outside. -/
+/-- The library's published declarations, including explicit re-exports. -/
 def fromFile (path : System.FilePath) : IO Interface := do
   IO.ofExcept (← queryFile path false)
 

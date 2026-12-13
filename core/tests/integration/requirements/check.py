@@ -15,6 +15,31 @@ def declarations(source, *, within=False):
     return {r["name"]: r for r in rows["procedures"]}
 
 
+def reexports(folder):
+    (folder / "leaf.vive").write_text("""pub record Tag n:word
+pub record Box<T> item:T
+pub record Spare x:word
+pub fn wrap(n:word):Box<Tag> => Box(Tag(n))
+pub interface Transform<Item>
+  fn apply(edit self:Self, item:Item) -> value:Item
+pub fn other(n:word):word => n
+""")
+    (folder / "api.vive").write_text('pub import "leaf.vive" (Box as Parcel, wrap, Transform, other)\n')
+    root = folder / "client.vive"
+    root.write_text('pub import "api.vive" (Parcel as Envelope, wrap as next, Transform as Change)\n')
+    public = json.loads(subprocess.check_output([BIN / "declarations", root]))
+    rows = {p["name"]: p for p in public["procedures"]}
+    assert rows.keys() == {"next", "Change_apply"}
+    assert rows["Change_apply"]["interface"]["name"] == "Change"
+    result = rows["next"]["formals"][1]["ty"]
+    assert result["name"] == "Envelope"
+    shapes = {r["name"]: r for r in public["nominals"]}
+    tag = result["arguments"][0]["name"]
+    assert shapes.keys() == {"Envelope", tag}
+    assert shapes[tag]["fields"][0]["name"] == "n"
+    assert "api.other" in declarations(root, within=True)
+
+
 def check():
     source = HERE / "library.vive"
     library = declarations(source, within=True)
@@ -80,6 +105,7 @@ def check():
     assert child["orderParams"] == ["K"]
 
     with TemporaryDirectory() as temp:
+        reexports(Path(temp))
         bad = Path(temp) / "bad.vive"
         bad.write_text(source.read_text().replace("call even unused v n h", "call even v unused n h"))
         failure = subprocess.run([BIN / "vive", "check", bad], text=True, capture_output=True)

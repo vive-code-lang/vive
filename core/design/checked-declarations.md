@@ -38,8 +38,8 @@ the selected implementation never launches. The bound leaves both exit masks unc
 
 | Invocation | Scope of the JSON reply |
 | --- | --- |
-| `declarations FILE` | Public interface of the file and its imports, using the compiler's resolver. |
-| `declarations --within FILE` | Lexical view inside the entry file, including local private names. A local name shadows an imported public name. |
+| `declarations FILE` | Declarations published by the file, including its explicit re-exports. |
+| `declarations --within FILE` | Lexical view inside the file, including private declarations, qualified imports and local selections. |
 | `declarations --snapshot FILE...` | Resolved entry path, loaded source texts and the public `interface` checked from those exact texts. Use this when an editor needs both the source and its declarations. |
 | `declarations --sources FILE...` | Resolved entry path and loaded source texts. This mode stops before checking the interface. |
 
@@ -47,6 +47,12 @@ To run or inspect a re-export, use the name published by the entry file.
 For `pub import "step.vive" (increment as next)`, select `next` with
 `nativeC reference`, `vive run`, `vive ssa` or `vive coverage`. The SSA
 listing uses the original worker's identity.
+
+Declarations use the selected names throughout the procedure, method and
+requirement rows. If several names denote the same type, references use the
+shortest one, breaking ties alphabetically. A type reached only through a
+signature or a visible field keeps its defining identity. Its shape appears
+in `nominals` so a reader can follow the reference.
 
 For example, `lake -q exe declarations --snapshot std/utf8.vive std/byte_order.vive`
 checks the two libraries together. When you supply several files, `roots`
@@ -56,6 +62,10 @@ once in `sources`. If a requested import resolves to a different path, both
 queries also return `aliases` as ordered `[requested, selected]` path pairs.
 For example, a symlink can switch between two already loaded files without
 changing `sources`. Compare `aliases` as well when checking freshness.
+
+The snapshot combines the public interfaces of the listed roots. If two
+roots publish different declarations under the same name, give them
+distinct names with `pub import` and `as` in one entry file.
 
 When a typed module uses namespace directories above its own folder, the
 queries include those base directories in `moduleRoots`. To relocate the

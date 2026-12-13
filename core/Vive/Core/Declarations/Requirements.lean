@@ -14,7 +14,7 @@ open Requirements (Use Table)
 
 /-- Spellings that resolve to the given procedure in the requesting module. -/
 structure LocalNames where
-  origin : String
+  origin : Option String
   names : Std.HashMap String String
 
 structure RequirementView where
@@ -26,7 +26,7 @@ structure RequirementView where
 
 private def RequirementView.visibleType (v : RequirementView) (t : Ty) : Bool :=
   !t.anyTerm fun
-    | .named n _ => (v.records.find? (·.name == n)).any (fun r => r.isPrivate && !v.caller.any (·.origin == r.origin))
+    | .named n _ => (v.records.find? (·.name == n)).any (fun r => r.isPrivate && v.caller.bind (·.origin) != some r.origin)
     | _ => false
 
 private def RequirementView.visible (v : RequirementView) (app : ProcInstance) : Bool :=
