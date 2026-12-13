@@ -191,6 +191,11 @@ the refusal returns the taken request and leaves the updated counter
 visible. [Select](../tests/integration/host_text/select.rs) borrows a
 typed slice and writes into an exclusive view.
 
+A returned reference or slice borrows its declared lender.
+[Detail](../tests/integration/host_text/detail.rs) reads a field, borrows
+a suffix and edits a typed view. The field reference remains valid after
+the two unrelated containers leave scope.
+
 Pass integers within the declared range. In `checked_code` from the same
 file, `evaluate(9, false)` gives `Err(9)`. The Rust parameter type `u8`
 can also hold 2, which lies outside `range<4,9>`. That call panics before

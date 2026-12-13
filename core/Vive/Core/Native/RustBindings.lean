@@ -11,31 +11,32 @@ structure Argument where
   foreign : List String
   actual : List String
 
-private def view (i : Nat) (element : String) (writable : Bool) : Argument :=
-  let reference := if writable then "&mut " else "&"
+def reference (scope : String) (writable : Bool) :=
+  "&" ++ (if scope.isEmpty then "" else scope ++ " ") ++ (if writable then "mut " else "")
+
+private def view (scope : String) (i : Nat) (element : String) (writable : Bool) : Argument :=
   let pointer := if writable then "*mut " else "*const "
   let access := if writable then "as_mut_ptr" else "as_ptr"
-  ⟨s!"x{i}: {reference}[{element}]", [s!"p{i}: {pointer}{element}", s!"n{i}: usize"],
+  ⟨s!"x{i}: {reference scope writable}[{element}]", [s!"p{i}: {pointer}{element}", s!"n{i}: usize"],
     [s!"x{i}.{access}()", s!"x{i}.len()"]⟩
 
-def argument (name : Ty → String) : Input → Argument
+def argument (name : Ty → String) (scope : String) : Input → Argument
   | .host i .text => ⟨s!"x{i}: &str", [s!"p{i}: *const u8", s!"n{i}: usize"], [s!"x{i}.as_ptr()", s!"x{i}.len()"]⟩
   | .host i (.record _) => ⟨s!"x{i}: *const core::ffi::c_void", [s!"x{i}: *const core::ffi::c_void"], [s!"x{i}"]⟩
   | .host i (.slice _) | .object i (.slice .bytes) => ⟨s!"p{i}: *const core::ffi::c_void, n{i}: usize",
     [s!"p{i}: *const core::ffi::c_void", s!"n{i}: usize"], [s!"p{i}", s!"n{i}"]⟩
   | .address i e w =>
-    let reference := if w then "&mut " else "&"
     let pointer := if w then "*mut " else "*const "
-    ⟨s!"x{i}: {reference}{name e}", [s!"x{i}: {pointer}{name e}"], [s!"x{i}"]⟩
-  | .object i (.view w e) => view i (name e) w
-  | .object i (.slice e) => view i (name e) false
+    ⟨s!"x{i}: {reference scope w}{name e}", [s!"x{i}: {pointer}{name e}"], [s!"x{i}"]⟩
+  | .object i (.view w e) => view scope i (name e) w
+  | .object i (.slice e) => view scope i (name e) false
   | .object i ty => ⟨s!"x{i}: {name ty}", [s!"x{i}: {name ty}"], [s!"x{i}"]⟩
-  | .span i => view i "u64" false
-  | .bytes i writable => view i "u8" writable
+  | .span i => view scope i "u64" false
+  | .bytes i writable => view scope i "u8" writable
 
 /-- Lend each Rust input and return the fields selected by the checked exit. -/
 def render (symbol : String) (foreignProviders : Bool) (shape : ValueSignature) : String :=
-  let args := shape.inputs.map (argument Object.rustType)
+  let args := shape.inputs.map (argument Object.rustType "")
   let joined := String.intercalate ", "
   let rawHost := shape.inputs.any fun i => i matches .host _ (.record _) | .host _ (.slice _) | .object _ (.slice .bytes)
   let safety := if rawHost then ["    /// # Safety", "    /// Supply live records and slices matching the generated C header for the entire call." ] ++

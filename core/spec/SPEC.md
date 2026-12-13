@@ -3248,7 +3248,7 @@ lake exe nativeC bind-rust spec/examples/host.vive "$out" read_point vive_read_p
 ```
 
 For a logical function, each payload follows its declared order and includes
-any value taken and returned in the original input slot. For a physical frame,
+any by-value input taken and returned in its original slot. For a physical frame,
 each payload selects the initially vacant formals live on that exit in
 declaration order. The Rust return type depends on the two ordered lists.
 
@@ -3258,7 +3258,7 @@ declaration order. The Rust return type depends on the two ordered lists.
 | Both exits have the same nonempty list of slots | A tuple beginning with the boolean status, followed by those values |
 | Refusal has results and the lists differ | `Result<Success, Refusal>` |
 
-A fresh result can be a scalar, fixed array, record or variant. Every nested
+An inline result can be a scalar, fixed array, record or variant. Every nested
 type must admit copying and forgetting. Record fields must be open to the
 caller. A variant can be sealed if callers may match its cases. The Rust
 binding names concrete records and variants in its `values` module.
@@ -3278,6 +3278,15 @@ The worker checks a view element when it reads that element.
 An ordinary refusal preserves edits that preceded it.
 [Input examples](../tests/integration/host_text/inputs.vive)
 
+A loan result borrows storage from its named, retained inputs. An
+ordinary reference returns `&T`, a slice or shared view returns `&[T]`
+and an exclusive view returns `&mut [T]`. Each possible lender must
+outlive that result. Independent results can have different lifetimes.
+A returned view requires unrestricted elements. A mutable view also
+requires elements without padding because assigning a Rust value can
+leave padding uninitialized in the backing bytes. An empty window
+returns an empty Rust slice. [Loan example](../tests/integration/host_text/detail.rs)
+
 For example, the [lookup worker](../tests/integration/host_text/results.vive)
 returns `Result<values::Reply, values::Missing>`. Its
 [Rust caller](../tests/integration/host_text/results.rs) distinguishes
@@ -3289,8 +3298,8 @@ payload union. Compile the two files together.
 
 A nonzero error payload or a partially computed position reaches the caller
 when its slot is live on refusal. Internal calls, including checked recursion
-and byte windows, follow the declared exits. A fresh result cannot contain
-a call-scoped reference.
+and byte windows, follow the declared exits. A host accessor's projection
+cannot escape the call.
 
 An out-of-domain integer argument can prevent entry. When the worker
 declares refusal results or requires floating-point admission,

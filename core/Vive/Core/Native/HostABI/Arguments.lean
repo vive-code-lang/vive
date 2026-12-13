@@ -9,17 +9,20 @@ import Vive.Core.Native.HostABI.State
 /-! Plan the parameters, carriers and admission checks of a host frame. -/
 namespace Vive.Core.Native.HostABI
 
-/-- Only caller storage can back a result. Return the input windows
-    whose C++ adapters must also refuse a temporary owning container. -/
-private def checkLenders (records : List Record) (d : Proc) (byValue : Bool)
-    (owned : Std.HashSet Ty) : Result (Std.HashSet Nat) := do
-  let loans := d.args.filter fun s => !s.live && s.ty.isLoan
+/-- Input position to the positions of results it can lend. A C++ range
+    lender needs stable storage. A Rust input outlives each listed result. -/
+abbrev Lenders := Std.HashMap Nat (List Nat)
+
+def checkLenders (records : List Record) (d : Proc) (byValue : Bool)
+    (owned : Std.HashSet Ty) : Result Lenders := do
+  let loans := Analysis.Indexed.filterMap d.args fun k s =>
+    if !s.live && s.ty.isLoan then some (s,k) else none
   if loans.isEmpty then return {}
   let lenders := d.withExitMask true d.args.length fun live =>
     Std.HashMap.ofList <| Analysis.Indexed.filterMap d.args fun i s =>
       if s.live && live s.name then some (s.name, (s,i)) else none
-  let mut windows : Std.HashSet Nat := {}
-  for s in loans do
+  let mut origins : Lenders := {}
+  for (s,k) in loans do
     if byValue || isState s.ty || s.ty == .slice .bytes then
       throw "a native loan result needs the status ABI and a C object element"
     if let .view _ elem := s.ty then
@@ -30,11 +33,10 @@ private def checkLenders (records : List Record) (d : Proc) (byValue : Bool)
     for root in s.roots do
       let some (parent,i) := lenders[root]? | throw missing
       if s.ty.isWindow then
-        if parent.ty.isWindow then windows := windows.insert i
-        else unless parent.hostEdit && owned.contains parent.ty && (parent.ty matches .named ..) do throw missing
-      else if parent.ty matches .slice _ then windows := windows.insert i
-      else unless parent.ty matches .ref _ | .slots _ | .buf _ do throw missing
-  return windows
+        unless parent.ty.isWindow || (parent.hostEdit && owned.contains parent.ty && (parent.ty matches .named ..)) do throw missing
+      else unless parent.ty matches .slice _ | .ref _ | .slots _ | .buf _ do throw missing
+      origins := origins.insert i (k :: origins.getD i [])
+  return origins
 
 def Input.ofSlot (s : Slot) (i : Nat) : Input :=
   if let .host kind := s.ty then .host i kind
@@ -44,7 +46,7 @@ def Input.ofSlot (s : Slot) (i : Nat) : Input :=
   else if let some (ty, writable) := Object.address? s then .address i ty writable
   else .object i s.ty
 
-def Input.direct (arg : Input) (layout : Layout) (windows : Std.HashSet Nat := {}) : Parameter := match arg with
+def Input.direct (arg : Input) (layout : Layout) (windows : Lenders := {}) : Parameter := match arg with
   | .host i (.record name) => .single (layout.ctype (.host (.record name))) s!"x{i}"
   | .host i .text => .range "const uint8_t" i true
   | .host i (.slice elem) =>
@@ -56,7 +58,7 @@ def Input.direct (arg : Input) (layout : Layout) (windows : Std.HashSet Nat := {
   | .span i => .range "const uint64_t" i
   | .bytes i w => .range (if w then "uint8_t" else "const uint8_t") i true (windows.contains i)
 
-private def Input.parameter (layout : Layout) (hidden owned : Std.HashSet Ty) (windows : Std.HashSet Nat)
+private def Input.parameter (layout : Layout) (hidden owned : Std.HashSet Ty) (windows : Lenders)
     (arg : Input) : Parameter := Id.run do
   if let .address i e w := arg then
     unless layout.isPublicObject e do return Snapshot.parameter e (owned.contains e) (!w) s!"x{i}"

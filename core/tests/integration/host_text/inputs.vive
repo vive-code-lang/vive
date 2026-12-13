@@ -18,3 +18,13 @@ pub fn select(take request:Request, rows:Amount[], edit used:mutview<range<1,8>>
 
 pub sealed variant State = Ready | Stopped derive copy forget
 pub fn status(s:State):word => s.tag
+
+pub fn detail(price:&Counter, codes:u8[], edit counts:mutview<u32>, first:word) -> total:&word@price, tags:u8[]@codes, rows:mutview<u32>@counts
+  tags = codes[first..]
+  on fail drop(tags)
+  rows = counts[first..]
+  total = &price.total
+
+pub record Padded repr C small:u8 large:word derive copy forget
+pub fn expose(edit data:mutbytes) -> out:mutview<Padded>@data
+  view.open out data 0 1 ?

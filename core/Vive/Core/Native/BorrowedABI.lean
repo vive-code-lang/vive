@@ -27,7 +27,7 @@ private structure Argument extends RustBindings.Argument where
 /-- Application records cross through their projection table. Inline values
     and borrowed memory share the ordinary C and Rust parameter printers. -/
 private def argument (layout : Layout) (values : Values) (roots : List (String × String))
-    (label : String → String) (s : Slot) (i : Nat) : Argument := Id.run do
+    (label : String → String) (scope : String) (s : Slot) (i : Nat) : Argument := Id.run do
   let x := s!"x{i}"
   if let .host h := Rust.labelType label s.ty then
     let parameter := x ++ ": " ++ Rust.ty h
@@ -48,17 +48,37 @@ private def argument (layout : Layout) (values : Values) (roots : List (String �
                cInit := ["  " ++ layout.ctype s.ty ++ " " ++ x ++ " = {" ++ s!"p{i}, n{i}, api" ++ "};"] }
   let input := HostABI.Input.ofSlot s i
   let cInit := if HostABI.hasDescriptor s.ty || s.ty == .owner then [HostABI.descriptor layout s.ty i] else []
-  return { toArgument := RustBindings.argument values.ty input, c := fun l => (input.direct l).c, cInit }
+  return { toArgument := RustBindings.argument values.ty scope input, c := fun l => (input.direct l).c, cInit }
+
+private def resultScope (i : Nat) := s!"'r{i}"
+
+private def rawType (v : Values) (t : Ty) :=
+  if let .ref e := t then "*const " ++ v.ty e
+  else if t.isLoan then "RawSlice"
+  else v.ty t
+
+/-- Decode only a selected field. Empty native windows may contain a null
+    or unaligned pointer, which Rust cannot use even for a zero-length slice. -/
+private def field (v : Values) (s : Slot) (i : Nat) : String × String := Id.run do
+  let x := s!"out.f{i}"
+  if !s.ty.isLoan then return (v.ty s.ty, x)
+  let w := s.ty.isExclusiveView
+  let ref := RustBindings.reference (resultScope i) w
+  let t := v.ty (inlineType s.ty)
+  if s.ty matches .ref _ then return (ref ++ t, "unsafe { &*" ++ x ++ " }")
+  let call := if w then "from_raw_parts_mut" else "from_raw_parts"
+  let ptr := x ++ ".data" ++ (if w then ".cast_mut()" else "") ++ ".cast()"
+  return (ref ++ "[" ++ t ++ "]",
+    "if " ++ x ++ ".len == 0 { " ++ RustBindings.reference "" w ++ "[] } else { unsafe { core::slice::" ++ call ++ "(" ++ ptr ++ ", " ++ x ++ ".len) } }")
 
 private def rustResult (payload : Values) (outputs : HostResults) : String × String := Id.run do
-  let types := fun (xs : List (Slot × Nat)) => xs.map fun (s, _) => payload.ty s.ty
-  let values := fun (xs : List (Slot × Nat)) => xs.map fun (_, i) => s!"out.f{i}"
-  let yes := outputs.yes
-  let no := outputs.no
-  if no.isEmpty then return ("Option<" ++ tuple (types yes) ++ ">", "if out.ok { Some(" ++ tuple (values yes) ++ ") } else { None }")
-  if yes.map Prod.snd == no.map Prod.snd then return (tuple ("bool" :: types yes), tuple ("out.ok" :: values yes))
-  return ("Result<" ++ tuple (types yes) ++ ", " ++ tuple (types no) ++ ">",
-    "if out.ok { Ok(" ++ tuple (values yes) ++ ") } else { Err(" ++ tuple (values no) ++ ") }")
+  let fields := fun (xs : List (Slot × Nat)) => (xs.map fun (s,i) => field payload s i).unzip
+  let (types,values) := fields outputs.yes
+  if outputs.no.isEmpty then return ("Option<" ++ tuple types ++ ">", "if out.ok { Some(" ++ tuple values ++ ") } else { None }")
+  if outputs.yes.map Prod.snd == outputs.no.map Prod.snd then return (tuple ("bool" :: types), tuple ("out.ok" :: values))
+  let (errors,refusal) := fields outputs.no
+  return ("Result<" ++ tuple types ++ ", " ++ tuple errors ++ ">",
+    "if out.ok { Ok(" ++ tuple values ++ ") } else { Err(" ++ tuple refusal ++ ") }")
 
 /-- A retained word owner can be lent as a slice only when the reachable workers
     read its extent or elements, or pass it to another such formal. -/
@@ -101,6 +121,7 @@ def finish (protect : Bool) (prefix_ : List String) (target ty yes no : String) 
 private structure ReturnPlan where
   outputs : HostResults
   values : Values
+  lenders : HostABI.Lenders
 
 private def checkedOutputs (m : Module) (proc : CheckedProc) (request : Request) : Result ReturnPlan := do
   let decl := proc.decl
@@ -109,9 +130,7 @@ private def checkedOutputs (m : Module) (proc : CheckedProc) (request : Request)
   let vacant ← decl.hostEntryResults (borrowOwner := true) (objects := true)
   let inlineTypes := decl.args.filterMap fun s => do
     guard (s.live && !s.ty.isHostBorrow && !s.ty.isMemoryView && s.ty != .owner)
-    let ty := match s.ty with
-      | .slice e | .view _ e | .ref e => e
-      | t => t
+    let ty := inlineType s.ty
     guard (!ty.isScalar)
     return ty
   if decl.args.any (·.ty == .owner) then checkOwnerBorrows m.graph
@@ -119,7 +138,15 @@ private def checkedOutputs (m : Module) (proc : CheckedProc) (request : Request)
   if request.host.isSome && m.layout.hostViews.isEmpty then throw "a concrete host binding needs a declared host record"
   Member.validate request.members m.graph.records request.label
   let outputs := decl.hostResults vacant fun t => t.isScalar || (t matches .named .. | .array ..)
-  return ⟨outputs, ← Values.prepare m.graph m.layout inlineTypes outputs request.label⟩
+  let mut lenders : HostABI.Lenders := {}
+  if outputs.fields.any (·.1.ty.isLoan) then
+    lenders ← HostABI.checkLenders m.graph.records decl false {}
+    -- A Rust assignment may leave padding uninitialized in the lending byte array.
+    for (s,_) in outputs.fields do
+      if let .view true e := s.ty then
+        unless (← ObjectShape.byteLayoutOf m.graph.records e).2 do
+          throw "a mutable Rust result requires elements without padding"
+  return ⟨outputs, ← Values.prepare m.graph m.layout inlineTypes outputs request.label, lenders⟩
 
 def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Request := {})
     (protect := Mask.required m.graph) : Result HostABI.Wrapper := do
@@ -136,7 +163,8 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   let shapes := host.shapes
   let (foreigns, context) := if concrete.isSome then Rust.Adapter.direct host symbol rootViews else ([], [])
   let needsTable := projected && concrete.isNone
-  let args := inputs.map fun (s,i) => argument m.layout values rootViews request.label s i
+  let inputScope := fun i => if plan.lenders.contains i then s!"'x{i}" else ""
+  let args := inputs.map fun (s,i) => argument m.layout values rootViews request.label (inputScope i) s i
   let params := if needsTable then
       let api : Argument := {
         parameter := "", foreign := ["api: *const HostApi"]
@@ -157,7 +185,9 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   -- Preflight has no worker payload to return on a nonempty refusal.
   let checkAdmission := m.entryFP || (!outputs.no.isEmpty && (protect || !invalid.isEmpty))
   let fields := fun (l : Layout) => (if checkAdmission then ["  bool admitted;"] else []) ++
-    outputs.fields.map fun (s,i) => s!"  {l.ctype s.ty} f{i};"
+    outputs.fields.map fun (s,i) =>
+      let ty := if let .ref e := s.ty then "const " ++ l.ctype e ++ " *" else l.ctype s.ty
+      s!"  {ty} f{i};"
   let ret := fun ok =>
     let members := (if ok then outputs.yes else outputs.no).map fun (_,i) => s!".f{i} = x{i}"
     "(struct " ++ resultName ++ "){ " ++ joined ((".ok = " ++ toString ok) :: (if checkAdmission then [".admitted = true"] else []) ++ members) ++ " }"
@@ -166,7 +196,8 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   let target := HostABI.workerInvocation m decl.name [] decl.args.zipIdx Prod.snd fun (s,i) byValue =>
     let x := s!"x{i}"
     if s.hostEdit != byValue then x else if byValue then "*" ++ x else "&" ++ x
-  let locals := (vacantParams decl.args.zipIdx).map fun (s,i) => s!"  {m.layout.ctype s.ty} x{i};"
+  let vacant := vacantParams decl.args.zipIdx
+  let locals := vacant.map fun (s,i) => s!"  {m.layout.ctype s.ty} x{i};"
   let shapedName := Rust.Adapter.symbolPrefix symbol ++ "_layout"
   let comparesText := !schema.isEmpty && m.graph.procs.any fun q => q.code.any fun ins => ins matches .step (.host (.textEq ..)) ..
   -- Each entry supplies a constant projection table. Inline this call so Clang can
@@ -190,10 +221,15 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
     String.join (values.c.map (· ++ "\n")) ++
       HostABI.resultType symbol (fields publicLayout)
   let publicHeader := HostABI.hostHeaderStart symbol ++ HostABI.resultIncludes ++
+    (if plan.lenders.isEmpty then "" else HostABI.hostInclude ++ "\n") ++
     (if needsTable then "struct vv_host_api;\n" else "") ++
     publicTypes ++ HostABI.cLinkage declaration ++ "#endif\n"
   let (returnType, convert) := rustResult values outputs
-  let generics := if schema.isEmpty || concrete.isSome then "'call" else "'call, H: Host"
+  let scopes := if plan.lenders.isEmpty then [] else
+    (vacant.filterMap fun (s,i) => if s.ty.isLoan then some (resultScope i) else none) ++
+    (inputs.filterMap fun (_,i) => plan.lenders[i]?.map fun results =>
+      inputScope i ++ ": " ++ String.intercalate " + " (results.map resultScope))
+  let generics := joined (["'call"] ++ scopes ++ (if schema.isEmpty || concrete.isSome then [] else ["H: Host"]))
   let resolve := fun (t : String) => if concrete.isSome then t.replace "H::" "<BoundHost as Host>::" else t
   let safe := args.map fun a => resolve a.parameter
   let raw := joined (params.flatMap (·.foreign))
@@ -214,9 +250,10 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   let rejection := if m.entryFP && invalid.isEmpty && !protect then "unsupported native floating-point environment"
     else "Vive rejected the host call before entering the worker"
   let binding := String.intercalate "\n" (values.rust ++ hostTrait ++ tags ++ concrete.toList.map (fun name => "type BoundHost = " ++ name ++ ";") ++ ["#[allow(unsafe_code, non_snake_case, dead_code)]", "mod binding {", "#[allow(unused_imports)] use super::*;"] ++
-    (if host.members.isEmpty then [] else ["extern crate alloc;"]) ++ (if projected then [Rust.Adapter.table host concrete.isSome symbol] else []) ++ mirrors ++
+    (if host.members.isEmpty then [] else ["extern crate alloc;"]) ++
+    (if projected then [Rust.Adapter.table host concrete.isSome symbol] else if plan.lenders.isEmpty then [] else [Rust.Adapter.rawSlice]) ++ mirrors ++
     (if shapes.isEmpty then [] else ["const MATCHES_LAYOUT: bool = " ++ String.intercalate " &&\n    " matchesLayout ++ ";"]) ++ ["#[repr(C)]", "struct Output { ok: bool,"] ++
-    (if checkAdmission then ["admitted: bool,"] else []) ++ outputs.fields.map (fun (s,i) => s!"f{i}: {values.ty s.ty},") ++ ["}", "unsafe extern \"C-unwind\" {", s!"#[link_name = \"{symbol}\"]",
+    (if checkAdmission then ["admitted: bool,"] else []) ++ outputs.fields.map (fun (s,i) => s!"f{i}: {rawType values s.ty},") ++ ["}", "unsafe extern \"C-unwind\" {", s!"#[link_name = \"{symbol}\"]",
     "fn entry(" ++ raw ++ ") -> Output;"] ++
     (if shapes.isEmpty then [] else [s!"#[link_name = \"{shapedName}\"]", "fn entry_layout(" ++ raw ++ ") -> Output;"]) ++
     ["}", "#[inline]",

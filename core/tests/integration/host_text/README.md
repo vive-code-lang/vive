@@ -37,3 +37,8 @@ copy of the quote. [Select](select.rs) checks nested integer bounds in
 the active request and the whole borrowed slice. The worker can overwrite
 an out-of-range view element without reading it. A sealed variant can be
 a readable result but callers cannot construct it as a worker input.
+
+[Detail](detail.rs) returns a reference and two slices with independent
+lifetimes. It checks pointer identity, edits through the returned view
+and empty results. Compiling its `escape` case must fail because a local
+vector cannot outlive the returned slice.

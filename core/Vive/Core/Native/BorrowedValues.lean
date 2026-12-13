@@ -21,6 +21,10 @@ private def valueType (names : Std.HashMap Ty String) (scope : String) : Ty → 
 
 def Values.ty (v : Values) := valueType v.names "values::"
 
+def inlineType : Ty → Ty
+  | .slice e | .view _ e | .ref e => e
+  | t => if t.isByteView then .octet else t
+
 private def declaration (names : Std.HashMap Ty String) (r : Record) (args : List Ty) : String := Id.run do
   let name := names[Ty.named r.name args]!
   let member := valueType names ""
@@ -39,7 +43,9 @@ private def declaration (names : Std.HashMap Ty String) (r : Record) (args : Lis
   return product ++ " { " ++ String.intercalate ", " fields ++ " }"
 
 def Values.prepare (p : Checked) (l : Layout) (inputs : List Ty) (outputs : HostResults) (label : String → String) : Result Values := do
-  let roots := outputs.fields.filterMap fun (s,_) => if s.ty.isScalar then none else some s.ty
+  let roots := outputs.fields.filterMap fun (s,_) =>
+    let t := inlineType s.ty
+    if t.isScalar then none else some t
   if roots.isEmpty && inputs.isEmpty then return {}
   unless inputs.isEmpty do
     let publicInputs := Foreign.snapshotRecords p.records (input := true)

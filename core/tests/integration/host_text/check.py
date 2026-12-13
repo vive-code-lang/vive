@@ -20,20 +20,28 @@ def main():
             ("results.vive", "lookup", "results.rs", "VIVE_LOOKUP_MODULE", ""),
             ("inputs.vive", "post", "post.rs", "VIVE_POST_MODULE", ""),
             ("inputs.vive", "select", "select.rs", "VIVE_SELECT_MODULE", ""),
+            ("inputs.vive", "detail", "detail.rs", "VIVE_DETAIL_MODULE", ""),
         ):
             generated = out / (procedure + ".rs")
             emitted = subprocess.run([EXPORT, "export", HERE / source, procedure],
                                      stdout=subprocess.PIPE, text=True, check=True, timeout=120)
             generated.write_text(emitted.stdout)
             binary = out / procedure
-            subprocess.run([CORE / "tools/rust_host.py", "rustc", "--edition=2021",
-                            "-Awarnings", "-Copt-level=2", HERE / driver, "-o", binary],
-                           env={**os.environ, variable: str(generated)}, check=True, timeout=120)
+            build = [CORE / "tools/rust_host.py", "rustc", "--edition=2021",
+                     "-Awarnings", "-Copt-level=2", HERE / driver, "-o", binary]
+            env = {**os.environ, variable: str(generated)}
+            subprocess.run(build, env=env, check=True, timeout=120)
             result = subprocess.run([binary], capture_output=True, text=True,
                                     check=True, timeout=120)
             if result.stderr or result.stdout != expected:
                 raise ValueError(f"Unexpected output for {procedure}\n{result.stderr}{result.stdout!r}")
+            if procedure == "detail":
+                bad = subprocess.run([*build, "--cfg", "escape"], env=env, timeout=120,
+                                     capture_output=True, text=True)
+                if not bad.returncode or "E0515" not in bad.stderr:
+                    raise ValueError("expected a loan of local storage to fail: " + bad.stderr)
         for source, entry, error in (("results.vive", "conceal", "public, copyable"),
+                                     ("inputs.vive", "expose", "without padding"),
                                      ("inputs.vive", "status", "constructible, copyable")):
             hidden = subprocess.run([CORE / ".lake/build/bin/nativeC", "bind-rust", HERE / source,
                                      out, entry, "vive_hidden"], capture_output=True, text=True)
