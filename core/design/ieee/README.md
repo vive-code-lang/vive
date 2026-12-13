@@ -239,7 +239,10 @@ transfers at each width. A shift keeps the full count even when the data
 uses a narrower representation. A signed input stored in a Reference word is
 sign-extended from its C storage width. An unsigned input is zero-extended.
 The proof recovers the live Reference result from the C object's value,
-including an octet or a negative integer.
+including an octet or a negative integer. When constant propagation leaves
+only literals in an integer comparison or cast, the checked instruction
+supplies the source width and signedness. The destination interval still
+determines which casts succeed.
 
 The [numeric proof client](../../../proofs/lean/checks/Numeric.lean) also checks
 the [truncation formula](../../../proofs/lean/ViveProofs/Arithmetic/Floating/Truncation.lean)

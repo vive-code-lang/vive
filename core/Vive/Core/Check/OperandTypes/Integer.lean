@@ -123,15 +123,9 @@ private theorem positions (m : Matched d g) {fn : IntFn} (choose : integerSource
   cases List.mem_singleton.mp mem
   exact .inl (left slot)
 
-private def detected (g : Typing.Env) (dst : Ty) (fn : IntFn) (a b : Arg) :=
-  if separate fn then match a,b with
-    | .reg x,_ | _,.reg x => some (g.ty x)
-    | _,_ => none
-  else some dst
-
 private theorem detect (origin : hasOrigin fn dst t a b) (left : g.intArg t src assign a)
-    (right : tailArg g t src fn b) : detected g dst fn a b = some t := by
-  unfold detected hasOrigin at *
+    (right : tailArg g t src fn b) : Typing.intSource g dst ⟨fn,src.rep,out⟩ a b = t := by
+  simp only [Typing.intSource,hasOrigin,separate] at *
   split at origin
   · rename_i yes
     have noshift : fn.shifts = false := by cases fn <;> first | rfl | contradiction
@@ -156,7 +150,7 @@ private theorem valid {g : Typing.Env} (dst : i < g.slots.size) (shape : Typing.
   refine ⟨shape,?_⟩
   rw [operands_eq]
   refine ⟨by simpa using dst,?_⟩
-  obtain ⟨_,_,_,_,_,_,_,x,y⟩ := shape
+  obtain ⟨_,_,_,_,_,x,y⟩ := shape
   intro k has
   refine ⟨?_,.inl rfl⟩
   rcases List.mem_append.mp has with second | first
@@ -190,7 +184,9 @@ theorem Matched.integers (m : Matched d g) : Ensures (Typing.HasOperands g) (res
   obtain ⟨a,b,origin⟩ := positions m choice count typed_
   rw [m.ty] at origin
   apply valid (m.bound hit)
-  exact ⟨target m refined,allowed,t,detect origin a b,src,domain read,rfl,a,b⟩
+  refine ⟨target m refined,allowed,?_⟩
+  rw [detect origin a b]
+  exact ⟨src,domain read,rfl,a,b⟩
 
 private theorem openArgs {names_ : List String} (m : Matched d g) (ok : names_.mapM (openOperand d t) = .ok args) :
     args.length = names_.length ∧ (∀ i ∈ OpenArg.reads args, Typed g i t) ∧

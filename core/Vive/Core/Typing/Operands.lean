@@ -16,12 +16,14 @@ namespace Vive.Core.Typing
 
 attribute [local instance] decideDistinct
 
-def intSource (g : Env) (dst : Ty) (op : IntFn) (a b : Arg) : Option Ty :=
-  if op.compares || op == .cast || op == .bits then
+/-- Propagation can replace the last typed register with a literal.
+    The checked instruction still carries its source representation. -/
+def intSource (g : Env) (dst : Ty) (op : IntOp) (a b : Arg) : Ty :=
+  if op.fn.compares || op.fn == .cast || op.fn == .bits then
     match a,b with
-    | .reg x,_ | _,.reg x => some (g.ty x)
-    | _,_ => none
-  else some dst
+    | .reg x,_ | _,.reg x => g.ty x
+    | _,_ => .ofIntDomain (.full op.src)
+  else dst
 
 def Env.intArg (g : Env) (ty : Ty) (src : IntDomain) (assign : Bool) : Arg → Prop
   | .reg i => i < g.slots.size ∧ g.ty i = ty
@@ -47,7 +49,8 @@ def Scalar (g : Env) (dst : Ty) : ScalarInstr → Prop
   | .integer i a b =>
     (if i.fn.compares then dst = .boolean ∧ i.dst = .word else dst.intDomain? = some i.dst) ∧
     (i.fn.checked ∨ i.fn == .set ∨ i.dst.unrestricted) ∧
-    Found (intSource g dst i.fn a b) fun ty => Found ty.intDomain? fun src =>
+    let ty := intSource g dst i a b
+    Found ty.intDomain? fun src =>
       src.rep = i.src ∧ g.intArg ty src (i.fn == .set) a ∧
       ((i.fn.unary ∧ b = .lit 0) ∨ (!i.fn.unary ∧ g.rightArg i.fn ty src b))
   | .copy a => dst = g.ty a

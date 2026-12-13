@@ -45,7 +45,7 @@ theorem scalar_inputs (types : HasOperands g (.scalar d expr)) (reads : Reads g 
   have shape := types.1
   cases expr <;> simp only [Shape, Scalar] at shape
   case integer op x y =>
-    obtain ⟨_, _, t, _, src, domain, _, a, b⟩ := shape
+    obtain ⟨_, _, src, domain, _, a, b⟩ := shape
     have regs := reads.1
     operand_facts at regs
     refine ⟨int_arg domain a regs.2, ?_⟩

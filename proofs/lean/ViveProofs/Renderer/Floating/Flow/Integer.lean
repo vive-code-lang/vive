@@ -103,7 +103,7 @@ private theorem readableInt (typed : Typing.WellTyped p root notes) (here : AtPh
     (∃ w, readInteger slots x = .ok w) ∧ (∃ w, readInteger slots y = .ok w) := by
   obtain ⟨_,st,types,reads,_⟩ := AtFrame.instruction typed here hit Realizes.weaken
   let state := st.retire (.scalar dst (.integer op x y))
-  obtain ⟨_,_,_,_,d,dom,_,left,right⟩ := types.1
+  obtain ⟨_,_,d,dom,_,left,right⟩ := types.1
   constructor
   · cases x with
     | lit w => exact ⟨w,rfl⟩

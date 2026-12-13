@@ -171,8 +171,9 @@ run_cmd do
   if (Vive.Core.Native.FloatingC.Hosted.inspect c.issued.target name (c.lowering.toModule.symbol name) altered).isOk then
     throwError "accepted a float conversion outside the declared integer range"
   let src := "pub fn scaled(x:f32, n:i8, k:word):i8 => (i8(x)? + n) << k\n" ++
-    "pub fn roundtrip(n:u8):u8 => u8(f32(n))?\n"
-  for root in ["scaled", "roundtrip"] do
+    "pub fn roundtrip(n:u8):u8 => u8(f32(n))?\n" ++
+    "pub fn too_large():u8\n  k:word := 256\n  return u8(k)?\n"
+  for root in ["scaled", "roundtrip", "too_large"] do
     discard <| IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile {texts := [("mixed.vive",src)]} root)
   let integer ← Vive.Source.load "../../core/tests/integration/integers/precisions.vive"
   for root in ["integer64", "temperature32"] do

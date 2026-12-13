@@ -98,14 +98,11 @@ private theorem read_slots (reads : Typing.Reads g held (.scalar dst (.integer o
     independently of the destination. -/
 theorem typed_rep (typed : Typing.HasOperands g (.scalar dst (.integer op a b))) :
     op.fn = .cast ∨ op.fn == .bits ∨ op.fn.compares ∨ op.src = op.dst.rep := by
-  obtain ⟨target, _, ty, source, d, domain, src, _⟩ := typed.1
+  obtain ⟨target, _, d, domain, src, _⟩ := typed.1
   cases fn : op.fn <;> simp +decide
   all_goals
-    rw [fn] at source target
-    change some (g.ty dst) = some ty at source
-    change (g.ty dst).intDomain? = some op.dst at target
-    rw [Option.some.inj source, domain] at target
-    rw [← Option.some.inj target, src]
+    simp +decide [Typing.intSource,fn] at domain target
+    rw [Option.some.inj (target.symm.trans domain),src]
 
 /-- Checked arithmetic uses the data representation for the
     destination. A cast carries its own source representation. -/
@@ -119,7 +116,7 @@ theorem typed_inputs (typed : Typing.HasOperands g (.scalar dst (.integer op lhs
     (aligned : IntegerFrame g held slots) :
     ∃ a b, IntegerInputs slots op lhs rhs a b := by
   obtain ⟨leftLive, rightLive⟩ := read_slots reads
-  obtain ⟨target, _, ty, source, d, domain, src, left, right⟩ := typed.1
+  obtain ⟨target, _, d, domain, src, left, right⟩ := typed.1
   have valid : Representable op.dst := by
     split at target
     · rw [target.2]
@@ -130,11 +127,8 @@ theorem typed_inputs (typed : Typing.HasOperands g (.scalar dst (.integer op lhs
     read_operand aligned domain lhs (op.fn == .set) leftLive (by cases lhs <;> exact left)
   have assignment (h : op.fn == .set) : op.dst.contains a := by
     have same : op.fn = .set := by cases eq : op.fn <;> simp +decide [eq] at h ⊢
-    rw [same] at source target
-    change some (g.ty dst) = some ty at source
-    change (g.ty dst).intDomain? = some op.dst at target
-    rw [Option.some.inj source, domain] at target
-    rw [← Option.some.inj target]
+    simp +decide [Typing.intSource,same] at domain target
+    rw [Option.some.inj (target.symm.trans domain)]
     exact assign h
   rw [src] at ha
   rcases right with ⟨_, rfl⟩ | ⟨_, right⟩
