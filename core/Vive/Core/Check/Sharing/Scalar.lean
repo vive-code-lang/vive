@@ -26,7 +26,7 @@ structure ScalarWorker (q : CheckedProc) : Prop where
 theorem ScalarScope.worker (h : ScalarScope p) (m : q ∈ p.procs) : ScalarWorker q :=
   ⟨h.methods _ m,h.linked _ m,h.leaves _ m,h.stores _ m⟩
 
-private theorem no_bytes {ty : Ty} (scalar : ty.isScalar) : ty.isByteView = false := by
+private theorem no_view {ty : Ty} (scalar : ty.isScalar) : ty.isView = false := by
   cases ty <;> first | rfl | contradiction
 
 private theorem external (noLink : ∀ w, d.nativeLeaf ≠ some (.linked w))
@@ -93,8 +93,8 @@ theorem permits_keeps (ty : t.isScalar)
   refine ⟨?_,forwarded h⟩
   unfold permits at h
   split at h
-  · exact call_keeps (no_bytes ty)
-  · exact scalar_keeps (no_bytes ty) separate h
+  · exact call_keeps (no_view ty)
+  · exact scalar_keeps (no_view ty) separate h
   unfold Keeps
   split <;> simp_all
 

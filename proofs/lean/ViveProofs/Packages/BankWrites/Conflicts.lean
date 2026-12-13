@@ -133,9 +133,9 @@ theorem conflict_iff : Conflict (outgoing p procs) k ↔ MayWrite p procs k := b
 
 def Required (p : Checked) (procs : Procedures) (banked : String → Bool) (n : String) (i : Nat) :=
   ∃ q ∈ p.procs, q.decl.name = n ∧ banked n ∧
-    (∃ s, q.decl.args[i]? = some s ∧ s.ty.isByteView) ∧ MayWrite p procs (parameter q,i)
+    (∃ s, q.decl.args[i]? = some s ∧ s.ty.isView) ∧ MayWrite p procs (parameter q,i)
 
-/-- Each published position is a banked byte-view formal from which
+/-- Each published position is a banked view formal from which
     a conflict can be reached by forwarding. Every such position is
     present, including through a chain of selected implementations. -/
 theorem required_iff (ok : byteBankWrites p procs banked = .ok table) :

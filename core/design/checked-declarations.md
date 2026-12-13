@@ -201,7 +201,7 @@ byte sequences, even when the hashes agree.
 The [storage decision](../Vive/Core/Check/Elaboration/Calls.lean) for
 an omitted output contains its scalar type. A supplied place can keep
 its slot, open a range or reuse a loan descriptor. If multiple
-fresh byte results name the same destination, earlier results use
+fresh shared view results name the same destination, earlier results use
 temporary slots. The last result remains visible.
 `CallArgs.issue` applies these decisions in formal order.
 [`materialize_keeps`](../Vive/Core/Check/Elaboration/CallStages.lean)
@@ -317,7 +317,7 @@ state **before** that instruction.
   window preflight keeps the input frame. `mayFault`, `workerSafe` and
   `isolated` include callees. Null means the effect depends on a type or
   implementation still to be selected. `byteBankWrites` lists zero-based
-  formals requiring separate saved-word stacks. For an open declaration the
+  span and view formals requiring separate saved-word stacks. For an open declaration the
   list includes potential writes by implementations the caller could select.
   A `sharedBank` obligation names the target, type arguments and zero-based
   `position` whose stack the selected implementation must leave untouched.

@@ -628,7 +628,7 @@ pub fn check_quote(src expected:bytes): word
 | `slots<T>` | Sparse storage with occupied and vacant positions. A valid index can still be empty. |
 | `cell<T>` | Single owned heap cell. Index zero selects its item. |
 
-`f(data[..cut], edit data[cut..])?` lends disjoint read/write windows. Signed indices check nonnegativity **after** evaluation at declared width. An unrestricted scalar slice can supply a temporary, nonescaping shared native view. `u8[3][2]` holds two rows of three bytes.
+Logical calls and `invoke` can pass one span or view to several readers. `f(data[..cut], edit data[cut..])?` lends disjoint read/write windows. Signed indices check nonnegativity **after** evaluation at declared width. An unrestricted scalar slice can supply a temporary, nonescaping shared native view. `u8[3][2]` holds two rows of three bytes.
 
 `rows:bytes[] := [header payload[..n]]` borrows both regions. Pass `rows` or `rows[i][..n]` to a helper. The row check precedes the window check. `part := (if use then data[start..] else rows[i])[..n]` evaluates only the selected source.
 

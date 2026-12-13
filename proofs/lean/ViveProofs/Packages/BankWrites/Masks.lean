@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.BankWrites.Walk
 
-/-! The emitted mask records each demanded byte-view position whose
+/-! The emitted mask records each demanded view position whose
     bank can change, in its original formal order. -/
 namespace ViveProofs.Packages.BankWrites
 open Vive.Core BankEffects
@@ -9,7 +9,7 @@ open Vive.Core BankEffects
 def parameter (q : CheckedProc) := ProcInstance.mk q.decl.name (q.decl.params.map Ty.var)
 
 def Demanded (p : Checked) (banked : String → Bool) (k : Formal) :=
-  ∃ q ∈ p.procs, banked q.decl.name ∧ k.1 = parameter q ∧ ∃ s, q.decl.args[k.2]? = some s ∧ s.ty.isByteView
+  ∃ q ∈ p.procs, banked q.decl.name ∧ k.1 = parameter q ∧ ∃ s, q.decl.args[k.2]? = some s ∧ s.ty.isView
 
 theorem demand_iff : k ∈ demand p banked ↔ Demanded p banked k := by
   rw [demand,List.mem_flatMap]
@@ -29,7 +29,7 @@ theorem demand_iff : k ∈ demand p banked ↔ Demanded p banked k := by
     refine ⟨q,m,?_⟩
     simp only [flag,Bool.not_true,Bool.false_eq_true,if_false]
     refine List.mem_filterMap.mpr ⟨(s,k.2),List.mk_mem_zipIdx_iff_getElem?.mpr hit,?_⟩
-    change (if s.ty.isByteView then some (parameter q,k.2) else none) = some k
+    change (if s.ty.isView then some (parameter q,k.2) else none) = some k
     rw [if_pos ty,←eq]
 
 private theorem absent (m : Reached [] next k) : False := by

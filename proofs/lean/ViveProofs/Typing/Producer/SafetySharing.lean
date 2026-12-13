@@ -69,14 +69,14 @@ private theorem repeat_ (src : Vive.Core.check raw = .ok p) (keep : sourceGraph?
   obtain ⟨_,len,scan,_⟩ := read
   have type_ := argument (plan:={}) q.decl p slot
   have body_type : ((ValueInputs.bodyScope r.decl).slots.toArray[slot]!).ty = (env p q.decl {}).ty slot := by rwa [←frame.decl]
-  rcases app.repeated_type many with number | bytes
+  rcases app.repeated_type many with number | descriptor
   · have scalar_ : ((ValueInputs.bodyScope r.decl).slots.toArray[slot]!).ty.isScalar := by rwa [body_type]
     have plan := repeated_plan s scan len (findDecl?_member chosen).1 at_ manyArgs pos many scalar_ found
     exact scalar align targets (input_scope src keep) (shape src keep) vis plan valid.2
-  have byte : ((ValueInputs.bodyScope r.decl).slots.toArray[slot]!).ty.isByteView := by rwa [body_type]
-  have plan := repeated_bank s scan len (findDecl?_member chosen).1 at_ manyArgs pos many byte (by simp [BankEffects.needsSelection,zero])
+  have view : ((ValueInputs.bodyScope r.decl).slots.toArray[slot]!).ty.isView := by rwa [body_type]
+  have plan := repeated_bank s scan len (findDecl?_member chosen).1 at_ manyArgs pos many view (by simp [BankEffects.needsSelection,zero])
   exact bank src keep align targets methods_ (shape src keep) vis plan
-    (target_byte keep (produced_byte made old hit pos bytes) valid)
+    (target_view keep (produced_view made old hit pos descriptor) valid)
 
 theorem sharing {unit : Admission.Prepared} {n : Notes} (accepted : Vive.Core.check raw = .ok unit.checked)
     (stage : Admission.Safety unit s visits) (keep : sourceGraph? unit.checked all = .ok (some g))

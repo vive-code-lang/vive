@@ -4,7 +4,7 @@ import Vive.Core.Check.Frames
 import Vive.Core.Typing.Aliases
 
 /-! Separation admits a repeated actual only at scalar positions
-    or at byte views. Reborrowing preserves that classification. -/
+    or at view descriptors. Reborrowing preserves that classification. -/
 namespace Vive.Core
 open Typing
 
@@ -34,7 +34,7 @@ private theorem places (arity : args.length = q.args.length) :
   rw [←List.map_map,List.zipIdx_map_fst,List.map_fst_zip (by omega)]
 
 private theorem compatible (eq : a.slot = b.slot) (pair : WindowActual.compatible a b) :
-    a.formal.isScalar ∨ a.formal.isByteView := by
+    a.formal.isScalar ∨ a.formal.isView := by
   simp [WindowActual.compatible,eq] at pair
   rcases pair with h | h
   · exact .inl h.1
@@ -42,7 +42,7 @@ private theorem compatible (eq : a.slot = b.slot) (pair : WindowActual.compatibl
 
 private theorem classified (pairs : List.Pairwise (fun a b : WindowActual => a.compatible b) xs)
     (repeat_ : 1 < (xs.map WindowActual.slot).count i) :
-    ∃ a ∈ xs, a.slot = i ∧ (a.formal.isScalar ∨ a.formal.isByteView) := by
+    ∃ a ∈ xs, a.slot = i ∧ (a.formal.isScalar ∨ a.formal.isView) := by
   induction xs with
   | nil => simp at repeat_
   | cons a xs ih =>
@@ -56,7 +56,7 @@ private theorem classified (pairs : List.Pairwise (fun a b : WindowActual => a.c
     exact ⟨b,List.mem_cons_of_mem _ member,fit⟩
 
 theorem Application.repeated_type (ok : Application g q ts args windows) (repeat_ : 1 < args.count i) :
-    (g.ty i).isScalar ∨ (g.ty i).isByteView := by
+    (g.ty i).isScalar ∨ (g.ty i).isView := by
   obtain ⟨_,arity,_,_,_,_,accept,pairs⟩ := ok
   rw [←places (ts := ts) (windows := windows) arity] at repeat_
   obtain ⟨a,member,here,role⟩ := classified pairs repeat_
@@ -64,9 +64,9 @@ theorem Application.repeated_type (ok : Application g q ts args windows) (repeat
   · rw [←here,same]
     exact role
   rw [here] at borrow
-  obtain ⟨fmt,mutable_,_⟩ | ⟨_,_,typed⟩ := Ty.sharedView_cases borrow
+  obtain ⟨fmt,mutable_,_⟩ | ⟨_,typed,_⟩ := Ty.sharedView_cases borrow
   · rw [mutable_]; cases fmt <;> exact .inr rfl
-  simp [typed,Ty.isScalar,Ty.isByteView] at role
+  rw [typed]; exact .inr rfl
 
 end Typing
 end Vive.Core

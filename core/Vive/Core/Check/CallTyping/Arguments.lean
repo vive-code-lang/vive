@@ -63,7 +63,8 @@ theorem checkCallArgs_named {d : Proc} {indices : List Nat} {args : List (Nat ×
     (ok : checkCallArgs (.ofProc d) indices args = .ok ()) (member : (i, .named name params) ∈ args) :
     d.slots[i]!.ty = .named name params ∧ indices.count i = 1 := by
   obtain ⟨unique, matchesTy⟩ := checkCallArg_admitted (checkCallArgs_member ok _ member)
-  have atMost : indices.count i ≤ 1 := by simpa [Ty.requiresUniqueActual] using unique
+  change (true && indices.count i > 1) = false at unique
+  have atMost : indices.count i ≤ 1 := by simpa using unique
   have present : i ∈ indices := slots ▸ List.mem_map.mpr ⟨_, member, rfl⟩
   rcases (Ty.acceptsCallArg_iff _ _).mp matchesTy with eq | shared
   · exact ⟨eq, Nat.le_antisymm atMost (List.count_pos_iff.mpr present)⟩
@@ -92,7 +93,7 @@ theorem checkWindowArgs_pairs {d : Caller} {args : List WindowActual}
 /-- An owning or reference actual stays unique even in a windowed call. -/
 theorem checkWindowArgs_distinct {d : Caller} {args : List WindowActual} {a b : WindowActual}
     (ok : checkWindowArgs d args = .ok ()) (pair : List.Sublist [a,b] args)
-    (other : a.formal.isByteView = false ∨ b.formal.isByteView = false)
+    (other : a.formal.isView = false ∨ b.formal.isView = false)
     (nonScalar : a.formal.isScalar = false ∨ b.formal.isScalar = false) : a.slot ≠ b.slot := by
   intro same
   have allowed := List.pairwise_iff_forall_sublist.mp (checkWindowArgs_pairs ok) pair

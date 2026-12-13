@@ -88,11 +88,11 @@ end
         assert obs['native']['mutableBytes'] == [prefix + [170]*(n-len(prefix))]
 
 
-def repeated_byte_results(tmp):
+def repeated_view_results(tmp):
     source = tmp/'results.vive'
     program = """pub proc pick in src:bytes first?:{view}@src second?:{view}@src ok = first second err =
-  bytes.window second src 0 2 ?
-  bytes.window first src 0 1 else crash
+  {opening} second src 0 2 ?
+  {opening} first src 0 1 else crash
   return ok
 crash:
   fault
@@ -101,13 +101,14 @@ end
 pub proc main in out?:word ok = out err =
   locals result:{view}
   call pick "abc" result result ?
-  bytes.len out result
+  {length} out result
   return ok
 end
 """
     # The caller receives the second formal, even when it was written first.
-    for view in ('bytes<u16le>', 'bytes'):
-        source.write_text(program.format(view=view))
+    for view in ('view<u8>', 'bytes<u16le>', 'bytes'):
+        ops = ('view.open', 'view.len') if view == 'view<u8>' else ('bytes.window', 'bytes.len')
+        source.write_text(program.format(view=view, opening=ops[0], length=ops[1]))
         seen = json.loads(opt('probe', source, 'main'))
         assert seen['match'] and seen['native']['result'] == 2, seen
     # If the last formal returns vacant, reading it is an ownership error.
@@ -354,7 +355,7 @@ def main():
         word_instructions()
         partitioned_bounds(tmp)
         window_calls(tmp)
-        repeated_byte_results(tmp)
+        repeated_view_results(tmp)
         joined_accesses(tmp)
         host_probes(tmp)
         native_faults(tmp)

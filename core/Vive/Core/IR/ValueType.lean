@@ -243,6 +243,8 @@ def Ty.isView (t : Ty) := t.isMemoryView || t.isTypedView
 
 def Ty.isExclusiveView (t : Ty) := t == .mutbytes || (t matches .view true _ | .packedBytes true _)
 
+def Ty.isSharedView (t : Ty) := t.isView && !t.isExclusiveView
+
 def Ty.isLoan : Ty → Bool
   | .packedBytes .. => true
   | .view .. | .ref _ | .slice _ | .span | .bytes | .mutbytes => true

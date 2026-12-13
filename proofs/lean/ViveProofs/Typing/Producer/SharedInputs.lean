@@ -65,11 +65,11 @@ theorem check_guarded (ok : Vive.Core.check raw = .ok p) (mono : Monomorphic p) 
   obtain ⟨_,_,_,run⟩ := check_scanned ok plain
   exact guarded_shares scope_ (check_unique ok) run
 
-/-- Evidence needed only for positions sharing byte-bank storage. -/
+/-- Evidence needed only for positions sharing a saved-word stack. -/
 def BankSharing (p : Checked) (on : String → Nat → Bool) :=
   ∀ q ∈ p.procs, ∀ pc : Nat, ∀ name ts args ws y z,
     q.code[pc]? = some (.step (.call name ts args ws) y z) →
-    ∀ slot index, (slot,index) ∈ args.zipIdx → 1 < args.count slot → ((env p q.decl {}).ty slot).isByteView →
+    ∀ slot index, (slot,index) ∈ args.zipIdx → 1 < args.count slot → ((env p q.decl {}).ty slot).isView →
       ∃ held, (name,index) ∈ held ∧ Retains p on held
 
 def Offer (p : Checked) (on : String → Nat → Bool) (key : Input) :=
@@ -83,14 +83,14 @@ private theorem at_call {o : Admission.Origin} (ok : o.Produces input mode exclu
   obtain ⟨slot,index,manyArgs,pos,many,rfl⟩ := repeated_call seed
   rcases (produced_operator (plan := {}) ok member hit).resolved with typed | absent <;> try contradiction
   obtain ⟨_,callee,app⟩ := typed.1
-  rcases app.repeated_type many with scalar | bytes
+  rcases app.repeated_type many with scalar | descriptor
   · obtain ⟨_,len,done,_⟩ := passed
     obtain ⟨f,found,_⟩ := Option.map_eq_some'.mp callee
     have visible : ((ValueInputs.bodyScope q.decl).slots.toArray[slot]!).ty.isScalar := by
       rw [ValueInputs.body_type]
       cases read : q.decl.slots[slot]? <;> simpa [env,Env.ty,Env.slot,getElem!_def,read] using scalar
     exact .inl (repeated_plan p done len member hit manyArgs pos many visible found)
-  exact .inr (bank q member pc name ts args ws y z hit slot index pos many bytes)
+  exact .inr (bank q member pc name ts args ws y z hit slot index pos many descriptor)
 
 theorem produced_offers {o : Admission.Origin} (ok : o.Produces input mode excluded p)
     (bank : BankSharing p on) (passed : Scanned p)
@@ -124,17 +124,17 @@ theorem check_sharing (ok : Vive.Core.check raw = .ok p) (mono : Monomorphic p) 
   exact produced_shares issued scope_ bank (check_scanned ok plain) (check_unique ok)
 
 
-theorem produced_byte {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+theorem produced_view {o : Admission.Origin} (ok : o.Produces input mode excluded p)
     (member : q ∈ p.procs)
     (hit : q.code[(pc : Nat)]? = some (.step (.call name ts args ws) y no))
-    (pos : (slot,index) ∈ args.zipIdx) (ty : ((env p q.decl {}).ty slot).isByteView) :
-    BankEffects.Byte p (name,index) := by
+    (pos : (slot,index) ∈ args.zipIdx) (ty : ((env p q.decl {}).ty slot).isView) :
+    BankEffects.ViewInput p (name,index) := by
   rcases (produced_operator (plan := {}) ok member hit).resolved with typed | absent <;> try contradiction
   obtain ⟨_,callee,app⟩ := typed.1
   obtain ⟨f,found,rfl⟩ := Option.map_eq_some'.mp callee
-  exact ⟨f,found,app.formal_byte pos ty⟩
+  exact ⟨f,found,app.formal_view pos ty⟩
 
-theorem carries {o : Admission.Origin} (ok : o.Produces input mode excluded p) : BankEffects.ForwardsBytes p := by
+theorem carries {o : Admission.Origin} (ok : o.Produces input mode excluded p) : BankEffects.ForwardsViews p := by
   intro q member i s slot ty ins loc k carried
   obtain ⟨pc,bound,at_⟩ := List.getElem_of_mem loc
   have hit : q.code[pc]? = some ins :=
@@ -145,7 +145,7 @@ theorem carries {o : Admission.Origin} (ok : o.Produces input mode excluded p) :
   by_cases same : j = i <;> simp [same] at eq
   subst j
   subst k
-  exact produced_byte ok member hit pos (by rw [formal slot]; exact ty)
+  exact produced_view ok member hit pos (by rw [formal slot]; exact ty)
 
 private theorem visited {o : Admission.Origin} (ok : o.Produces input mode excluded p)
     (visits : Requirements.Visits p notes) : BankEffects.Reached p notes.active := by
@@ -167,12 +167,12 @@ theorem produced_banks {o : Admission.Origin} (ok : o.Produces input mode exclud
   intro q member pc name ts args ws y z hit slot index pos many ty
   have repeated_ : ¬args.Nodup := fun d =>
     Nat.not_lt_of_ge (Vive.Analysis.ListCounts.nodup_iff.mp d slot) many
-  have actual : ((ValueInputs.bodyScope q.decl).slots.toArray[slot]!).ty.isByteView := by
+  have actual : ((ValueInputs.bodyScope q.decl).slots.toArray[slot]!).ty.isView := by
     rw [ValueInputs.body_type]
     cases read : q.decl.slots[slot]? <;> simpa [env,Env.ty,Env.slot,getElem!_def,read] using ty
   obtain ⟨sources,len,run,_⟩ := scanned
   have plan := repeated_bank p run len member hit repeated_ pos many actual (by simp [BankEffects.needsSelection,plain])
-  exact plan.shares (produced_byte ok member hit pos ty) plain reached (carries ok)
+  exact plan.shares (produced_view ok member hit pos ty) plain reached (carries ok)
 
 theorem scanned_shares {o : Admission.Origin} (ok : o.Produces input mode excluded p)
     (mono : Monomorphic p) (plain : p.methods = []) (scanned : Scanned p)

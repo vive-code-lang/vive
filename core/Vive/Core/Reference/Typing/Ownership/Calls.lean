@@ -51,7 +51,7 @@ private theorem aliases (app : Application g d [] xs ws) :
       rcases split_ with (apart | scalar) | views
       · simp [diff] at apart
       · exact inert_scalar scalar.1
-      · exact inert_byteView views.1.1
+      · exact inert_view views.1.1
     have same := (actual_layout (rs := g.records) app (getElem?_pos xs i li) (getElem?_pos d.args i fi)).1
     refine ⟨⟨fun {r} a v h => little.value (r := r) a v ?_⟩,_,getElem?_pos d.args i fi,little⟩
     rwa [← same]

@@ -2,7 +2,7 @@
 import ViveProofs.Packages.BankWrites.Conflicts
 import Vive.Core.Requirements.Graph
 
-/-! A repeated byte-view argument may share its auxiliary bank if
+/-! A repeated view argument may share its auxiliary bank if
     every forwarded position preserves it. On a generic caller,
     unresolved method choices produce residual requirements. -/
 namespace ViveProofs.Packages.BankWrites

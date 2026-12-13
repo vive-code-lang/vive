@@ -153,18 +153,17 @@ private theorem Boundary.fits_of {a b : WindowActual} (order : sweepOrder backwa
   · rw [precedes_swap,windowsApart_comm]
     exact apart_iff order
 
-private theorem byte_not_scalar {t : Ty} (h : t.isByteView) : t.isScalar = false := by
-  unfold Ty.isByteView at h
-  split at h <;> first | rfl | contradiction
+private theorem view_not_scalar {t : Ty} (h : t.isView) : t.isScalar = false := by
+  cases t <;> first | rfl | contradiction
 
 private theorem WindowGroup.views_add_iff {all exclusive : Boundary} {a b : WindowActual}
-    (same : a.slot = b.slot) (order : sweepOrder backward a b) (view : a.formal.isByteView) :
+    (same : a.slot = b.slot) (order : sweepOrder backward a b) (view : a.formal.isView) :
     (addView all exclusive a backward).accept b backward ↔
       (views all exclusive).accept b backward ∧ a.compatible b := by
-  by_cases second : b.formal.isByteView
-  · simp only [addView,accept,WindowActual.compatible,same,view,second,byte_not_scalar view,
+  by_cases second : b.formal.isView
+  · simp only [addView,accept,WindowActual.compatible,same,view,second,view_not_scalar view,
       bne_self_eq_false,Bool.false_and,Bool.false_or,Bool.true_and]
-    cases a.formal.byteCarrier == .bytes <;> cases b.formal.byteCarrier == .bytes <;>
+    cases (!a.formal.isExclusiveView) <;> cases (!b.formal.isExclusiveView) <;>
       simp [Boundary.join_fits,Boundary.fits_of order]
   · simp [addView,accept,second]
 
@@ -174,20 +173,20 @@ private theorem WindowGroup.accept_add_iff {g : WindowGroup} {a b : WindowActual
     (g.add a backward).accept b backward ↔ g.accept b backward ∧ a.compatible b := by
   cases g with
   | empty =>
-    by_cases view : a.formal.isByteView
-    · simp only [add,byte_not_scalar view,view,Bool.false_eq_true,if_false,if_true,views_add_iff same order view]
-      simp [accept,Boundary.fits,WindowActual.compatible,same,view,byte_not_scalar view]
+    by_cases view : a.formal.isView
+    · simp only [add,view_not_scalar view,view,Bool.false_eq_true,if_false,if_true,views_add_iff same order view]
+      simp [accept,Boundary.fits,WindowActual.compatible,same,view,view_not_scalar view]
     · cases scalar : a.formal.isScalar <;> simp [add,accept,WindowActual.compatible,same,scalar,view]
   | scalars =>
-    by_cases view : b.formal.isByteView
-    · cases scalar : a.formal.isScalar <;> simp [add,accept,scalar,byte_not_scalar view]
+    by_cases view : b.formal.isView
+    · cases scalar : a.formal.isScalar <;> simp [add,accept,scalar,view_not_scalar view]
     · cases scalar : a.formal.isScalar <;> simp [add,accept,WindowActual.compatible,same,scalar,view]
   | unique => simp [add,accept]
   | views all exclusive =>
-    by_cases view : a.formal.isByteView
+    by_cases view : a.formal.isView
     · simp only [add,view,if_true,views_add_iff same order view]
-    by_cases second : b.formal.isByteView
-    · simp [add,accept,WindowActual.compatible,same,view,byte_not_scalar second]
+    by_cases second : b.formal.isView
+    · simp [add,accept,WindowActual.compatible,same,view,view_not_scalar second]
     · simp [add,accept,view,second]
 
 /-- Visiting one operand adds exactly its compatibility condition for each successor. -/

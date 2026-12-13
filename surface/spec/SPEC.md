@@ -4901,13 +4901,15 @@ The temporary loan cannot escape, and writes completed
 before an ordinary refusal remain visible.
 [Edit a range of records](../../core/tests/integration/objects/storage.vive)
 
-A logical call can use the same `view<T>` or `mutview<T>` binding
-for multiple shared `view<T>` parameters. After evaluating the
-arguments, the caller opens a full shared window for each additional
-reader. The window can anchor a result that borrows the parent.
-Opening the window precedes the transfer of any owners to the callee.
-This rule grants no exclusive access. An explicit `invoke` still
-requires distinct typed view slots.
+A synchronous call, including an explicit `invoke`, can pass one
+`span` to several `span` readers. It can also pass one `view<T>` or
+`mutview<T>` to several shared `view<T>` parameters. They read the
+same descriptor after argument evaluation. Each reader and its
+callees MUST leave the corresponding saved-word stack untouched.
+To give a helper a separate stack, bind `other := rows[..]` and pass
+`rows` and `other`. A returned loan keeps the parent borrowed. If
+an `invoke` binds several fresh read-only view results to one place,
+the last formal sets its value or vacancy.
 [Example with a returned row](../../core/tests/integration/object_views/access.vive)
 
 A reader that takes `view<T>` can also accept a whole `T[]` when

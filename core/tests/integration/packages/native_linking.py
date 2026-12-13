@@ -318,6 +318,13 @@ pub fn network [deadlock_free]() !{spawn}
 
 
 def shared_banks(work):
+    for kind, args in (("mutbytes", "x[0,1] x[1,1]"), ("view<word>", "x x")):
+        case = work / kind.split("<")[0]
+        case.mkdir()
+        shared_bank_pair(case, kind, args)
+
+
+def shared_bank_pair(work, kind, args):
     # Both versions need banks. Only the second writes to a shared
     # formal, so the already admitted window caller must be rechecked.
     provider, app = work/"banked", work/"windows"
@@ -325,26 +332,26 @@ def shared_banks(work):
     app.mkdir()
     (provider/"vive.toml").write_text('[package]\nlanguage="1"\nname="banked"\nversion="1"\n')
     (app/"vive.toml").write_text('[package]\nlanguage="1"\nname="windows"\nversion="1"\n[dependencies]\nbanked={artifact="../banked.vpkg"}\n')
-    (app/"lib.vive").write_text("""import banked (deliver, split, windows)
+    (app/"lib.vive").write_text(f"""import banked (deliver, split, windows)
 record Choice
 bind deliver<Choice> split
-pub proc client in x:mutbytes scratch:bytes ok = err =
+pub proc client in x:{kind} scratch:bytes ok = err =
   call windows<Choice> x scratch ?
   return ok
 end
 """)
     cache = work/"bank-cache"
     for home in ("scratch", "view"):
-        (provider/"lib.vive").write_text(f"""pub method deliver<T> in a:mutbytes b:mutbytes scratch:bytes ok = err =
-pub proc windows<T> in x:mutbytes scratch:bytes ok = err =
-  call deliver<T> x[0,1] x[1,1] scratch ?
+        (provider/"lib.vive").write_text(f"""pub method deliver<T> in a:{kind} b:{kind} scratch:bytes ok = err =
+pub proc windows<T> in x:{kind} scratch:bytes ok = err =
+  call deliver<T> {args} scratch ?
   return ok
 end
-proc store in view:mutbytes scratch:bytes ok = err =
+proc store in view:{kind} scratch:bytes ok = err =
   save {home} 19
   return ok
 end
-pub proc split in a:mutbytes b:mutbytes scratch:bytes ok = err =
+pub proc split in a:{kind} b:{kind} scratch:bytes ok = err =
   call store b scratch ?
   return ok
 end

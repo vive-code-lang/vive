@@ -56,7 +56,7 @@ private theorem remember (old : Known p ⟨shared,seen⟩) (ok : Established p k
   exact old.1 _ mem
 
 private def Required (p : Checked) (caller : Proc) (slots : Array Slot) (inst : ProcInstance) (arg : Nat × Nat) :=
-  if slots[arg.1]!.ty.isByteView then
+  if slots[arg.1]!.ty.isView then
     BankEffects.needsSelection p caller inst.types = false → BankEffects.Plan p (inst,arg.2)
   else Established p (inst.name,arg.2)
 
@@ -95,9 +95,9 @@ private theorem inspected (ok : checkCalls p sources = .ok ()) :
     refine ⟨_,rfl,maintaining (Known p) (Required p q.decl slots inst) args initial ?_⟩
     rintro ⟨slot,i⟩ ⟨shared,seen⟩ state initial h
     split at h
-    · rename_i bytes
-      change slots[slot]!.ty.isByteView = true at bytes
-      simp only [Required,bytes,if_true]
+    · rename_i view
+      change slots[slot]!.ty.isView = true at view
+      simp only [Required,view,if_true]
       split at h
       · rename_i defer
         cases h
@@ -113,7 +113,7 @@ private theorem inspected (ok : checkCalls p sources = .ok ()) :
       obtain ⟨closed,plan⟩ := initial.2.extend found insert
       exact ⟨_,rfl,⟨initial.1,closed⟩,fun _ => plan⟩
     rename_i ordinary
-    change ¬slots[slot]!.ty.isByteView = true at ordinary
+    change ¬slots[slot]!.ty.isView = true at ordinary
     simp only [Required,ordinary,if_false]
     split at h
     · rename_i cached
@@ -142,14 +142,14 @@ private theorem repeated_checked (p : Checked) (scan : checkCalls p sources = .o
     (hit : q.code[(pc : Nat)]? = some (.step (.call name ts args ws) y z))
     (repeat_ : ¬args.Nodup) (pos : (slot,index) ∈ args.zipIdx) (many : 1 < args.count slot)
     (sort : ((ValueInputs.bodyScope q.decl).slots.toArray[slot]!).ty.isScalar ∨
-      ((ValueInputs.bodyScope q.decl).slots.toArray[slot]!).ty.isByteView) :
+      ((ValueInputs.bodyScope q.decl).slots.toArray[slot]!).ty.isView) :
     Required p q.decl (ValueInputs.bodyScope q.decl).slots.toArray ⟨name,ts⟩ (slot,index) := by
   obtain ⟨src,mem⟩ := paired len member
   let slots := (ValueInputs.bodyScope q.decl).slots.toArray
   have calls := inspected scan (q,src) mem
   have selected := calls _ (repeated_candidate hit repeat_)
   have present : (slot,index) ∈ candidateArguments slots src.slotCount args := by
-    simp only [candidateArguments,List.mem_filter,Bool.or_eq_true,Bool.and_eq_true]
+    simp only [candidateArguments,withRepeatedSlots,repeatedSlots,List.mem_filter,Bool.or_eq_true,Bool.and_eq_true]
     exact ⟨pos,.inr ⟨sort,decide_eq_true many⟩⟩
   exact selected _ present
 
@@ -161,7 +161,7 @@ theorem repeated_plan (p : Checked) (scan : checkCalls p sources = .ok ())
     (target : p.findProc? name = some f) : ReadPlan p (name,index) := by
   have accepted := repeated_checked p scan len member hit repeat_ pos many (.inl scalar)
   let slots := (ValueInputs.bodyScope q.decl).slots.toArray
-  have safe : slots[slot]!.ty.isByteView = false := by
+  have safe : slots[slot]!.ty.isView = false := by
     change slots[slot]!.ty.isScalar = true at scalar
     cases eq : slots[slot]!.ty <;> rw [eq] at scalar <;> first | rfl | contradiction
   change Required p q.decl slots _ _ at accepted
@@ -172,10 +172,10 @@ theorem repeated_bank (p : Checked) (scan : checkCalls p sources = .ok ())
     (len : p.procs.length = sources.length) (member : q ∈ p.procs)
     (hit : q.code[(pc : Nat)]? = some (.step (.call name ts args ws) y z))
     (repeat_ : ¬args.Nodup) (pos : (slot,index) ∈ args.zipIdx) (many : 1 < args.count slot)
-    (bytes : ((ValueInputs.bodyScope q.decl).slots.toArray[slot]!).ty.isByteView)
+    (view : ((ValueInputs.bodyScope q.decl).slots.toArray[slot]!).ty.isView)
     (ready : BankEffects.needsSelection p q.decl ts = false) : BankEffects.Plan p (⟨name,ts⟩,index) := by
-  have accepted := repeated_checked p scan len member hit repeat_ pos many (.inr bytes)
-  simp only [Required,bytes,if_true] at accepted
+  have accepted := repeated_checked p scan len member hit repeat_ pos many (.inr view)
+  simp only [Required,view,if_true] at accepted
   exact accepted ready
 
 end Vive.Core.ScalarInputs

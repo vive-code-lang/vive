@@ -6,7 +6,7 @@ import Vive.Frontend.Body
     first such formal, and emitted local names reflect the number
     of locals already allocated at the source call. -/
 namespace ViveProofs.CoreSyntax.Ebnf.StorageCall.Parallel
-open Vive.Core (Proc Line Slot)
+open Vive.Core (Proc Line Slot Ty)
 open Vive.Frontend (parallelInputs)
 
 def Matches (slot : Slot) (name : String) :=
@@ -31,7 +31,7 @@ private def lookup (q : Proc) (seen : List String) (name : String) :=
 
 private theorem lookup_iff : lookup p seen a = some i ↔ Shared p seen a i := by
   by_cases before : a ∈ seen <;>
-    simp [lookup,Shared,Matches,Slot.sharedViewInput,and_assoc,before,List.findIdx?_eq_some_iff_getElem,beq_iff_eq]
+    simp [lookup,Shared,Matches,Slot.sharedViewInput,Ty.isSharedView,and_assoc,before,List.findIdx?_eq_some_iff_getElem,beq_iff_eq]
 
 private theorem skipped : lookup p seen a = none ↔ ∀ i, ¬Shared p seen a i := by
   simp only [←lookup_iff]

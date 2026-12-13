@@ -2,6 +2,7 @@
 import Vive.Core.CallEffects.Faults
 import Vive.Core.CallEffects.Restrictions
 import Vive.Core.Check.BankEffects
+import Vive.Core.IR.SlotCounts
 import Vive.Core.Requirements.Predicate
 import Vive.Core.Requirements.Uses
 
@@ -97,10 +98,10 @@ private def Site.sharedBanks (q : CheckedProc) (p : Checked) (s : Site) : List U
   let .step (.call name types args _) .. := s.instruction | return []
   unless BankEffects.needsSelection p q.decl types && !args.Nodup do return []
   let slots := q.decl.slots.toArray
-  return args.zipIdx.filterMap fun (i,j) =>
+  return withRepeatedSlots 0 args fun repeated => args.zipIdx.filterMap fun (i,j) =>
     let slot := slots[i]!
-    if slot.ty.isByteView && args.count i > 1 then
-      some ⟨.sharedBank ⟨name,types⟩ j, q.decl.body[s.pc]!.location, .direct s!"repeated byte slot '{slot.name}'", none⟩
+    if slot.ty.isView && repeated i then
+      some ⟨.sharedBank ⟨name,types⟩ j, q.decl.body[s.pc]!.location, .direct s!"repeated view slot '{slot.name}'", none⟩
     else none
 
 private def Site.numericUses (q : CheckedProc) (s : Site) : List Use := Id.run do

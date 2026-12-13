@@ -74,7 +74,7 @@ def Slot.captured (s : Slot) := s.byteSource matches some (.input _)
 
 /-- A shared descriptor may be captured again without widening its
     authority or changing its element layout. -/
-def Slot.sharedViewInput (s : Slot) := s.live && s.ty.isView && !s.ty.isExclusiveView
+def Slot.sharedViewInput (s : Slot) := s.live && s.ty.isSharedView
 
 def ByteSource.admitted (args : List Slot) (ty : Ty) : ByteSource → Bool
   | .literal lit => ty == .bytes && lit.linked.all (fun (_,size) => size > 0)
@@ -82,8 +82,8 @@ def ByteSource.admitted (args : List Slot) (ty : Ty) : ByteSource → Bool
 
 theorem ByteSource.captured (legal : (ByteSource.input i).admitted args ty) :
     ∃ s, args[i]? = some s ∧ s.ty = ty ∧ s.live ∧ s.ty.isView := by
-  cases hit : args[i]? <;> simp [ByteSource.admitted,Slot.sharedViewInput,hit] at legal
-  exact ⟨_,rfl,legal.2,legal.1.1⟩
+  cases hit : args[i]? <;> simp [ByteSource.admitted,Slot.sharedViewInput,Ty.isSharedView,hit] at legal
+  exact ⟨_,rfl,legal.2,legal.1.1,legal.1.2.1⟩
 
 theorem ByteSource.view (legal : ByteSource.admitted args ty src) : ty.isView := by
   cases src with

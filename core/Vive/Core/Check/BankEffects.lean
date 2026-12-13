@@ -5,7 +5,7 @@ import Vive.Core.IR.BodyFlow
 import Vive.Core.Instantiation.Selection
 import Vive.Core.TypeBindings
 
-/-! Byte windows can be disjoint while sharing one auxiliary bank. -/
+/-! View windows can be disjoint while sharing one auxiliary bank. -/
 namespace Vive.Core.BankEffects
 
 abbrev Formal := ProcInstance × Nat
@@ -102,7 +102,7 @@ def shared (methods : MethodTable) (tables : Index) (key : Formal) (stop : Forma
 def demand (p : Checked) (banked : String → Bool) :=
   p.procs.flatMap fun q =>
     if !banked q.decl.name then [] else Analysis.Indexed.filterMap q.decl.args fun i s =>
-      if s.ty.isByteView then some (ProcInstance.mk q.decl.name (q.decl.params.map Ty.var),i) else none
+      if s.ty.isView then some (ProcInstance.mk q.decl.name (q.decl.params.map Ty.var),i) else none
 
 /-- A missing forwarding row requires exclusive use of its bank. -/
 def next? (methods : MethodTable) (tables : Index) (key : Formal) :=

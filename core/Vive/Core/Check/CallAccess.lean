@@ -87,12 +87,7 @@ def Proc.regionLender (d : Proc) (find : String → Option Record) (view owner :
      else owner.ty.isWindowOwner find)
 
 /-- Repeated scalar positions also require a read-only body in ScalarInputs.checkCalls. -/
-def Ty.requiresUniqueActual : Ty → Bool
-  | .bytes | .packedBytes false _ | .boolean | .word | .octet | .integer _ | .fp _ => false
-  | _ => true
-
--- Generate the equations here so importing proofs can reuse this module's matcher.
-attribute [local simp] Ty.requiresUniqueActual
+def Ty.requiresUniqueActual (t : Ty) := !(t.isScalar || t.isSharedView)
 
 /-- A transfer between two byte parameters inherits separation when its destination
     is exclusive. Using the same mutable parameter twice gives no such fact. -/
@@ -127,11 +122,11 @@ structure WindowActual where
   formal : Ty
   window : Option CallWindow
 
-/-- Repeated byte views must share read access or have disjoint half-open ranges.
+/-- Repeated views must share read access or have disjoint half-open ranges.
     The body check separately certifies repeated scalar inputs. -/
 def WindowActual.compatible (a b : WindowActual) : Bool :=
-  a.slot != b.slot || (a.formal.isScalar && b.formal.isScalar) || (a.formal.isByteView && b.formal.isByteView &&
-    ((a.formal.byteCarrier == .bytes && b.formal.byteCarrier == .bytes) || windowsApart a.window b.window))
+  a.slot != b.slot || (a.formal.isScalar && b.formal.isScalar) || (a.formal.isView && b.formal.isView &&
+    ((!a.formal.isExclusiveView && !b.formal.isExclusiveView) || windowsApart a.window b.window))
 
 namespace CallWindow
 export CallRange (needsBounds)

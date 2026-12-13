@@ -6,6 +6,19 @@ from caller import BYTE, Caller, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Windows(Caller):
+    def test_repeated_read_views(self):
+        data = (WORD * 3)(5, 8, 2)
+        mark = (c.c_uint8 * 2)(1, 2)
+        for view in ("span", "view<word>"):
+            fn = self.export(f"""fn pair(a b:{view}, mark:bytes):word
+  return a[0] +% b[1] +% mark.len
+pub fn caller(xs:{view}, mark:bytes) -> a b count:word
+  invoke pair(xs, xs, mark, n)?
+  return n, pair(xs, xs, mark[..1])?, xs.len
+""", [OUT, c.c_size_t, BYTE, c.c_size_t])
+            assert observe(fn, data, 3, mark, 2) == (15, 14, 3)
+            self.check_framed('typing', 'sourceOwnership', 'byteAuthority')
+
     def test_word_subspan(self):
         fn = self.export("""places: word
 fn head(xs:span):word

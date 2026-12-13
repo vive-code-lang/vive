@@ -527,7 +527,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let mut pending := args.countP edits
     let mut held : Windows.Saved := cuts?.getD {}
     let mut actual := #[]
-    let mut views : Surface.Frame.Callables.InputReads := {}
+    let mut reads : Surface.Frame.Callables.InputReads := {}
     let mut residents := #[]
     let outer := (← get).scope.rescue.closing
     let mut owners := #[]
@@ -560,17 +560,13 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           let o : Surface.Frame.TemporaryOwner := ⟨f.name,arg.term.site,v.actual,retained⟩
           owners := owners.push (o,← keepInput o)
       if v.grant?.isNone then
-        views := views.add (← read).calls scope.shapes c.signature f (← get).types v.actual actual.size
+        reads := reads.add (← read).calls scope.shapes c.signature f (← get).types v.actual actual.size
       actual := actual.push v
       held := next
-    for (pos,_,action) in views.pending do
+    for (pos,_,ty) in reads.pending do
       let some v := actual[pos]? | throw "missing repeated input"
-      let dst ← match action with
-        | .window ty => openWholeView c.target.toSite v.actual ty
-        | .copy ty => do
-          let dst ← temporary ty
-          effect c.target.toSite "dup" [dst,v.actual]
-          pure dst
+      let dst ← temporary ty
+      effect c.target.toSite "dup" [dst,v.actual]
       actual := actual.set! pos {v with actual := dst}
     if separate then
       let extent? : String → Option (String × String) := fun name => do

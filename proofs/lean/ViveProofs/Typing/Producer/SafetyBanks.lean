@@ -30,11 +30,11 @@ theorem methods (stage : Admission.Safety unit s visits) : s.methods = unit.chec
     exact preparing made
   rw [choices.1]
 
-def ByteTarget (g : Checked) (pos : Input) := Byte g pos ∧ g.methods.lookup pos.1 = none
-noncomputable instance : Decidable (ByteTarget g k) := Classical.propDecidable _
+def ViewTarget (g : Checked) (pos : Input) := ViewInput g pos ∧ g.methods.lookup pos.1 = none
+noncomputable instance : Decidable (ViewTarget g k) := Classical.propDecidable _
 
-theorem target_byte (keep : sourceGraph? p all = .ok (some g)) (pos : Byte p i)
-    (direct : g.methods.lookup i.1 = none ∧ (g.findProc? i.1).isSome) : ByteTarget g i := by
+theorem target_view (keep : sourceGraph? p all = .ok (some g)) (pos : ViewInput p i)
+    (direct : g.methods.lookup i.1 = none ∧ (g.findProc? i.1).isSome) : ViewTarget g i := by
   obtain ⟨q,hit⟩ := Option.isSome_iff_exists.mp direct.2
   obtain ⟨mem,name⟩ := findDecl?_member hit
   have raw := (Packages.WorkerLookup.reused keep).2 q mem
@@ -46,26 +46,26 @@ theorem target_byte (keep : sourceGraph? p all = .ok (some g)) (pos : Byte p i)
 private theorem follows (src : Vive.Core.check raw = .ok p) (keep : sourceGraph? p all = .ok (some g))
     (targets : Packages.Preparation.Targets g) (member : q ∈ g.procs) (impl : q.LocalBody)
     (live : Visited q.code pc) (hit : q.code[pc]? = some ins)
-    (slot : q.decl.args[i]? = some s) (ty : s.ty.isByteView) (fwd : child ∈ forwards i ins) : ByteTarget g child := by
+    (slot : q.decl.args[i]? = some s) (ty : s.ty.isView) (fwd : child ∈ forwards i ins) : ViewTarget g child := by
   obtain ⟨_,made⟩ := check_bodies src
   have old := ((sourceGraph_workers keep).2.2 q member).1
-  have bytes := carries made _ old _ _ slot ty _ (Array.mem_toList_iff.mpr (Array.mem_of_getElem? hit)) _ fwd
+  have descriptor := carries made _ old _ _ slot ty _ (Array.mem_toList_iff.mpr (Array.mem_of_getElem? hit)) _ fwd
   obtain ⟨ts,_,_,_,_,rfl⟩ := SharedProjection.invoked (.inr ⟨i,fwd⟩)
-  exact target_byte keep bytes (targets _ member impl child.1 ts ⟨pc,_,_,_,_,live,hit⟩)
+  exact target_view keep descriptor (targets _ member impl child.1 ts ⟨pc,_,_,_,_,live,hit⟩)
 
 private noncomputable def positions (g : Checked) (seen : BankEffects.Seen) : Shared :=
-  .ofList ((seen.toList.map key).filter (fun k => decide (ByteTarget g k)))
+  .ofList ((seen.toList.map key).filter (fun k => decide (ViewTarget g k)))
 
-private theorem relevant {pos : Input} : pos ∈ positions g seen ↔ (∃ k ∈ seen, key k = pos) ∧ ByteTarget g pos := by
+private theorem relevant {pos : Input} : pos ∈ positions g seen ↔ (∃ k ∈ seen, key k = pos) ∧ ViewTarget g pos := by
   simp [positions,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList]
 
 theorem bank {n : Notes} (src : Vive.Core.check raw = .ok p) (keep : sourceGraph? p all = .ok (some g))
     (align : Matches g s) (targets : Packages.Preparation.Targets g) (same : s.methods = g.methods)
     (shapes : ∀ b ∈ g.procs, CodeShape b) (vis : Requirements.Visits g n)
-    (read : BankEffects.Plan s seed) (byte : ByteTarget g (key seed)) :
+    (read : BankEffects.Plan s seed) (loan : ViewTarget g (key seed)) :
     ∃ used, key seed ∈ used ∧ Typing.Retains g n.active used := by
   obtain ⟨seen,covered,plan⟩ := read
-  refine ⟨positions g seen,relevant.mpr ⟨⟨seed,covered,rfl⟩,byte⟩,?_⟩
+  refine ⟨positions g seen,relevant.mpr ⟨⟨seed,covered,rfl⟩,loan⟩,?_⟩
   intro pos m
   obtain ⟨⟨⟨inst,i⟩,k,rfl⟩,⟨q,found,slot,arg,ty⟩,fixed⟩ := relevant.mp (show pos ∈ positions g seen by simpa using m)
   change g.methods.lookup inst.name = none at fixed

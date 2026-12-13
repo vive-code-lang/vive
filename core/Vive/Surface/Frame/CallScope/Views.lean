@@ -363,33 +363,23 @@ def aggregatePlace (s : Callables) (shapes : RecordShapes) (types : Std.HashMap 
   !readOnly.contains (path.takeWhile (· != '.')) &&
     ((shapes.placeType? types path).bind s.storageType? matches some (.named ..) | some (.array ..))
 
-inductive RepeatedRead where
-  | window (ty : String)
-  | copy (ty : String)
-
 structure InputReads where
   first : Std.HashMap String Source.Formal := {}
-  pending : Array (Nat × String × RepeatedRead) := #[]
+  pending : Array (Nat × String × String) := #[]
 
-/-- A repeated read needs its own slot. By-value inputs edited by later
-    operands were captured earlier. Other reads see the value at entry. -/
+/-- Copy a repeated aggregate read at entry. By-value inputs edited by
+    later operands were captured earlier. Core can share view descriptors. -/
 def InputReads.add (reads : InputReads) (s : Callables) (shapes : RecordShapes) (c : Callable) (f : Source.Formal)
     (types : Std.HashMap String String) (src : String) (pos : Nat) : InputReads := Id.run do
   let formal := f.type.getD "word"
   if formal == "word" || formal == "bytes" then return reads
   let some prior := reads.first[src]? | return {reads with first := reads.first.insert src f}
+  let read := fun x => c.mode x matches .read | .value
+  unless read prior && read f do return reads
   let some name := shapes.placeType? types src | return reads
-  let deferRead := fun action => {reads with pending := reads.pending.push (pos,f.name,action)}
-  match s.storageType? name with
-  | some (.view _ elem) =>
-    let shared := fun x => c.mode x == .read && (x.type.bind s.storageType? matches some (.view false _))
-    unless shared prior && shared f do return reads
-    return deferRead (.window (Core.Ty.view false elem).spelling)
-  | some ty@(.named ..) | some ty@(.array ..) | some ty@(.var _) =>
-    let read := fun x => c.mode x matches .read | .value
-    if read prior && read f && (s.snapshotParams? shapes ty).isSome then return deferRead (.copy name)
-    return reads
-  | _ => return reads
+  let some ty := s.storageType? name | return reads
+  unless (ty matches .named .. | .array .. | .var _) && (s.snapshotParams? shapes ty).isSome do return reads
+  return {reads with pending := reads.pending.push (pos,f.name,name)}
 
 /-- Keep these arguments as places. Core checks the layout and access mode. -/
 def viewStorage (s : Callables) (ty : String) : Bool :=

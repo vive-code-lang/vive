@@ -37,18 +37,18 @@ theorem forwarding_safe {p : Checked} (plain : p.methods = []) (found : p.findPr
     i ∉ inherited q ∧ ∃ sites, q.reachable = .ok sites ∧ ∀ s ∈ sites, Safe q.decl.args.length i s children :=
   forwarding_selected (by rw [plain]; rfl) found bound read
 
-theorem bank_provider (no : i ∉ inherited q) (byte : s.ty.isByteView) : Typing.ProviderKeeps q.decl i s := by
+theorem bank_provider (no : i ∉ inherited q) (view : s.ty.isView) : Typing.ProviderKeeps q.decl i s := by
   unfold Typing.ProviderKeeps
   split
   · rename_i w yes
-    simpa [byte,inherited,yes] using no
-  all_goals exact .inl byte
+    simpa [view,inherited,yes] using no
+  all_goals exact .inl view
 
-theorem bank_keeps {ty : Ty} (byte : ty.isByteView) (bound : i < arity) (no : i ∉ writes arity ins) :
+theorem bank_keeps {ty : Ty} (view : ty.isView) (bound : i < arity) (no : i ∉ writes arity ins) :
     Typing.Keeps d i ty ins := by
   cases ins <;> try trivial
   rename_i op y z
-  simp only [Typing.Keeps,byte,if_true]
+  simp only [Typing.Keeps,view,if_true]
   cases op <;> try trivial
   case move a b =>
     change i ≠ a ∧ i ≠ b

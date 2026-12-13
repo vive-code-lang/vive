@@ -62,12 +62,12 @@ def accept (g : WindowGroup) (a : WindowActual) (backward := false) : Bool :=
   | .scalars => a.formal.isScalar
   | .unique => false
   | .views all exclusive =>
-    a.formal.isByteView && (if a.formal.byteCarrier == .bytes then exclusive else all).fits a.window backward
+    a.formal.isView && (if !a.formal.isExclusiveView then exclusive else all).fits a.window backward
 
 def addView (all exclusive : Boundary) (a : WindowActual) (backward : Bool) :=
   let bound := Boundary.ofWindow a.window backward
   views (all.join bound backward)
-    (if a.formal.byteCarrier == .bytes then exclusive else exclusive.join bound backward)
+    (if !a.formal.isExclusiveView then exclusive else exclusive.join bound backward)
 
 /-- Scanning past a conflict can mix scalars and views. Every further
     operand then conflicts with at least one member of that slot group. -/
@@ -75,10 +75,10 @@ def add (g : WindowGroup) (a : WindowActual) (backward := false) : WindowGroup :
   match g with
   | .empty =>
     if a.formal.isScalar then .scalars
-    else if a.formal.isByteView then addView .empty .empty a backward
+    else if a.formal.isView then addView .empty .empty a backward
     else .unique
   | .views all exclusive =>
-    if a.formal.isByteView then addView all exclusive a backward else .unique
+    if a.formal.isView then addView all exclusive a backward else .unique
   | .scalars => if a.formal.isScalar then .scalars else .unique
   | .unique => .unique
 

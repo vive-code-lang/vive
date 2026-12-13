@@ -1,6 +1,6 @@
 import Vive.Core.FieldProjection
 import Vive.Core.Check.BankEffects
-import Vive.Core.DeferredIndex
+import Vive.Core.IR.SlotCounts
 import Vive.Core.SourceScope
 import Vive.Core.ScalarInputs.Uses
 import Vive.Core.ScalarInputs.WordActual
@@ -203,11 +203,11 @@ def candidateCalls (caller : CheckedProc) (slotCount firstLiteral : Nat) : List 
   return calls.reverse
 
 def candidateArguments (slots : Array Slot) (firstLiteral : Nat) (args : List Nat) :=
-  args.zipIdx.filter fun (slot, _) =>
+  withRepeatedSlots 0 args fun repeated => args.zipIdx.filter fun (slot, _) =>
     let actual := slots[slot]!
     (slot ≥ firstLiteral && FieldProjection.isActual actual.name && !actual.ty.isBorrowed) ||
       (actual.ty.isScalar && slot ≥ firstLiteral && isLiteralSlot actual.name) ||
-      ((actual.ty.isScalar || actual.ty.isByteView) && args.count slot > 1)
+      ((actual.ty.isScalar || actual.ty.isView) && repeated slot)
 
 /-- Repeated positions and literals have no separate caller places available
     for writeback. Once a resolved parameter is verified, every call in this
@@ -232,13 +232,13 @@ def checkCalls (program : Checked) (sources : List Proc) (cache : Requests progr
         requireReadOnly ctx cache target (sharedCalls target selected Prod.snd)
       for (slot, position) in selected do
         let actual := slots[slot]!
-        if actual.ty.isByteView then
+        if actual.ty.isView then
           if BankEffects.needsSelection program caller.decl inst.types then continue
           let key := (inst,position)
           if shared.contains key then continue
           let trace := BankEffects.shared program.methods tables.get key shared.contains
           let reached ← problemAt location (trace.mapError fun why =>
-            s!"repeated byte slot '{actual.name}' shares its auxiliary bank with {why}")
+            s!"repeated view slot '{actual.name}' shares its auxiliary bank with {why}")
           for x in reached do shared := shared.insert x
         else
           let key := (inst.name,position)

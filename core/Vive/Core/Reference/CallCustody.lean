@@ -90,7 +90,7 @@ theorem window_once {actuals : List (Nat × Option CallWindow)} {formals : List 
     (bindings : List (String × Ty)) (arity : actuals.length = formals.length)
     (resolved : typed = actuals.zipWith (fun (i,w) (f : Slot) => ⟨i, f.ty.subst bindings, w⟩) formals)
     (admitted : checkWindowArgs (.ofProc d) typed = .ok ()) (parameter : a ∈ typed)
-    (scalar : a.formal.isScalar = false) (view : a.formal.isByteView = false) :
+    (scalar : a.formal.isScalar = false) (view : a.formal.isView = false) :
     (actuals.map Prod.fst).count a.slot = 1 := by
   rw [← window_slots bindings arity, ← resolved]
   clear resolved arity actuals formals bindings

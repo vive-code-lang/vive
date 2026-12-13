@@ -13,15 +13,16 @@ def Permissions (d : Proc) (actuals : List WindowActual) :=
     actuals.Pairwise (fun a b => a.compatible b)
 
 private theorem shared {t a : Ty} (perm : t.acceptsCallArg a) (copy : t.requiresUniqueActual = false) :
-    (a.isScalar ∧ t.isScalar) ∨ (a.isByteView ∧ t.byteCarrier = .bytes) := by
+    (a.isScalar ∧ t.isScalar) ∨ (a.isView ∧ t.isView ∧ t.isExclusiveView = false) := by
   rcases (Ty.acceptsCallArg_iff _ _).mp perm with rfl | borrowed
-  · cases a <;> simp_all [Ty.isScalar,Ty.isByteView,Ty.requiresUniqueActual,Ty.byteCarrier]
-    case packedBytes w f => cases w <;> first | rfl | contradiction
-  rcases Ty.sharedView_cases borrowed with ⟨fmt,rfl,rfl⟩ | ⟨_,_,rfl⟩
-  · cases fmt <;> exact .inr ⟨rfl,rfl⟩
-  · contradiction
+  · simp only [Ty.requiresUniqueActual,Ty.isSharedView,Bool.not_eq_false',Bool.or_eq_true,
+      Bool.and_eq_true,Bool.not_eq_true'] at copy
+    exact copy.imp (fun h => ⟨h,h⟩) (fun h => ⟨h.1,h⟩)
+  rcases Ty.sharedView_cases borrowed with ⟨fmt,rfl,rfl⟩ | ⟨_,rfl,rfl⟩
+  · cases fmt <;> exact .inr ⟨rfl,rfl,rfl⟩
+  · exact .inr ⟨rfl,rfl,rfl⟩
 
-private theorem disjoint (a : Ty) (byte : a.isByteView) (scalar : a.isScalar) : False := by
+private theorem disjoint (a : Ty) (view : a.isView) (scalar : a.isScalar) : False := by
   cases a <;> contradiction
 
 private theorem allowed (ok : checkCallType (.ofProc d) i t = .ok ()) : t.acceptsCallArg (slotAt d i).ty := by
@@ -55,14 +56,12 @@ private theorem whole_pairs (all : xs.map Prod.fst = slots) (ok : checkCallArgs 
     obtain ⟨ap,ac⟩ := use_ (checkCallArgs_member ok a (pair.subset (by simp)))
     obtain ⟨bp,bc⟩ := use_ (checkCallArgs_member ok b (pair.subset (by simp)))
     rw [e] at ap ac
-    rcases shared ap (ac twice) with ⟨scalar,x⟩ | ⟨byte,x⟩ <;>
-      rcases shared bp (bc twice) with ⟨scalar',y⟩ | ⟨byte',y⟩
+    rcases shared ap (ac twice) with ⟨scalar,x⟩ | ⟨view,x⟩ <;>
+      rcases shared bp (bc twice) with ⟨scalar',y⟩ | ⟨view',y⟩
     · simp [whole,WindowActual.compatible,x,y]
-    · exact (disjoint _ byte' scalar).elim
-    · exact (disjoint _ byte scalar').elim
-    · have av : a.snd.isByteView := by rw [←Ty.carrier_isByteView,x]; rfl
-      have bv : b.snd.isByteView := by rw [←Ty.carrier_isByteView,y]; rfl
-      simp [whole,WindowActual.compatible,x,y,av,bv]
+    · exact (disjoint _ view' scalar).elim
+    · exact (disjoint _ view scalar').elim
+    · simp [whole,WindowActual.compatible,x.1,x.2,y.1,y.2]
   · simp [whole,WindowActual.compatible,e]
 
 private theorem const (seq : Sequence i xs fs) (plain : projections xs = []) :

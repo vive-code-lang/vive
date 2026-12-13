@@ -126,10 +126,10 @@ private theorem unknown (op : Op) (h : written true op = none) (disjoint : SlotU
     simp only [Bool.and_eq_true] at done
     exact prev done.1
 
-theorem scalar_keeps (noBytes : ty.isByteView = false)
+theorem scalar_keeps (noView : ty.isView = false)
     (separate : backingStore op ≠ some i)
     (h : primitiveKeeps i op) : Keeps d i ty (.step op y no) := by
-  simp only [Keeps,noBytes,Bool.false_eq_true,↓reduceIte]
+  simp only [Keeps,noView,Bool.false_eq_true,↓reduceIte]
   constructor
   · intro cleanup
     split at cleanup <;> contradiction
@@ -147,8 +147,8 @@ theorem scalar_keeps (noBytes : ty.isByteView = false)
     · simpa [eq,List.contains_iff_mem] using (show i ∉ slots from by simpa [eq] using h)
         (by simpa [eq] using changed)
 
-theorem call_keeps (noBytes : ty.isByteView = false) : Keeps d i ty (.step (.call name ts args windows) y no) := by
-  simp only [Keeps,noBytes,Bool.false_eq_true,↓reduceIte]
+theorem call_keeps (noView : ty.isView = false) : Keeps d i ty (.step (.call name ts args windows) y no) := by
+  simp only [Keeps,noView,Bool.false_eq_true,↓reduceIte]
   refine ⟨fun h => by contradiction,reads _ ?_⟩
   change i ∉ ((windows.mapM pass).run ((args.mapM pass).run []).2).2
   simp [passes]

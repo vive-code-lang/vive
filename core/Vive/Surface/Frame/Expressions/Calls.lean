@@ -286,7 +286,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
   let mut residents : Residents := {}
   let mut names : Std.HashMap String String := {}
   let mut windows : Extents := {}
-  let mut views : Callables.InputReads := {}
+  let mut reads : Callables.InputReads := {}
   let mut saved := captures?.getD {}
   let last ← lastInputEdit args id
   -- A later worker can edit a cut. Capture it once for the whole group.
@@ -377,7 +377,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       else if mode.isEmpty then hold arg v (i < last) else pure v
     if mode.isEmpty then
       let s ← get
-      views := views.add s.calls s.shapes callee f s.types value i
+      reads := reads.add s.calls s.shapes callee f s.types value i
     names := names.insert f.name value
     let retained := snap?.isSome || (before.any (!·.contains value) && (← get).types.contains value)
     if temporary.isSome || retained then
@@ -386,14 +386,9 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
         let owner : TemporaryOwner := ⟨f.name,a.site,value,retained⟩
         protect owner
         owners := owners.push owner
-  for (_,formal,action) in views.pending do
-    let src := names.get! formal
-    let dst ← match action with
-      | .window ty => openWholeView t.toSite src ty
-      | .copy ty => do
-        let dst ← freshSlot ty
-        emit t.toSite ["dup",dst,src]
-        pure dst
+  for (_,formal,ty) in reads.pending do
+    let dst ← freshSlot ty
+    emit t.toSite ["dup",dst,names.get! formal]
     names := names.insert formal dst
   if separate && !residents.rows.isEmpty then
     let calls := (← get).calls

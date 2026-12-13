@@ -10,14 +10,14 @@ namespace Vive.Core.Check.Elaboration
 private def unusedResult (pc pos : Nat) := s!"unused result {pc}.{pos}"
 
 /-- The reference return restores actuals in formal order. When two
-    fresh byte descriptors share a destination, the last one is visible
+    fresh view descriptors share a destination, the last one is visible
     in the caller. Give earlier descriptors independent storage so the
     callee can initialize its results in any order. -/
-private def freshByteResult (formal : Slot) (window : Option CallWindow) :=
-  !formal.live && formal.ty.byteCarrier == .bytes && window.isNone
+private def freshViewResult (formal : Slot) (window : Option CallWindow) :=
+  !formal.live && formal.ty.isSharedView && window.isNone
 
-private def byteOutput : Operand × Slot → Option Nat
-  | (.place _ i window,formal) => if freshByteResult formal window then some i else none
+private def viewOutput : Operand × Slot → Option Nat
+  | (.place _ i window,formal) => if freshViewResult formal window then some i else none
   | _ => none
 
 private def loanType (callee : Proc) (types : List Ty) (src formal : Slot) (w : Option CallWindow) : Ty :=
@@ -89,7 +89,7 @@ abbrev Operand.Storage : Operand → Type
     return ty
   | .place _ i w => do
     let src := slots[i]!
-    if freshByteResult formal w && ResultSlots.overridden last.get i pos then return .shadow src
+    if freshViewResult formal w && ResultSlots.overridden last.get i pos then return .shadow src
     let ty := loanType callee types src formal w
     if let some (first,count) := rangeBounds? slots src.ty ty w formal.live then
       if roots.get.contains formal.name then
@@ -152,7 +152,7 @@ def materializeArgs (records : List Record) (callee : Proc) (name : String) (typ
   -- Byte windows of one lender must share a descriptor for separation checks.
   let roots := deferredIndex fun _ => callee.args.foldl (init := ({} : Std.HashSet String))
     fun seen arg => arg.roots.foldl (·.insert ·) seen
-  let last := deferredIndex fun _ => ResultSlots.latest byteOutput (operands.zip callee.args).zipIdx
+  let last := deferredIndex fun _ => ResultSlots.latest viewOutput (operands.zip callee.args).zipIdx
   Analysis.Indexed.foldPairsM operands callee.args {builder := b} fun args pos operand formal => do
     let mode ← selectStorage records callee name types roots last args.builder.slots formal pos operand
     return args.issue line pc edge pos operand mode
