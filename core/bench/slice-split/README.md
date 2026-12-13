@@ -4,6 +4,8 @@ The four constructors follow Rust 1.88 slice `split`, `rsplit`, `splitn`, and `r
 
 Only unbounded cursors support advancing from either end. A bound of zero yields no chunks. A bound of one yields the entire remainder without probing an element. Adjacent separators and separators at either end yield empty chunks in Rust traversal order.
 
+In the [held client](held.vive), each step moves the previous position or probe. Its `using on fail` block closes that position if the step refuses. The first element reference and two result slices remain tied to `data`, so the client can inspect them after dropping the final position.
+
 For a fixed equality separator, keep a shared reference to the key and call `slice_split_next_equal(data, edit iter, needle)?`. Each call advances the existing cursor and returns an original subslice. Unbounded cursors also support `slice_split_next_back_equal`. The separator may live outside the source. A bounded final part returns the whole remainder without comparing its elements.
 
 The [equality receiver](equality/check.py) compares the exact order of key comparisons and the source offsets of returned subslices against Rust. It covers independent owner keys, duplicate runs, empty slices, mixed directions, early stop and allocation refusal. Run it from `core` with `lake env python3 bench/slice-split/equality/check.py /tmp/vive-split-equality "$PWD"`.
@@ -18,6 +20,10 @@ lake env lean bench/slice-split/Split.lean
 ```
 
 The Rust receiver calls the standard methods with its stateful predicates. The split probe replays every input and allocation refusal in Reference. The native receiver checks values and call order. A second build records predicate addresses, returned chunk contents, allocations, and destruction of the original residents. The held-borrow client keeps a reference to a mandatory resource and an earlier chunk live through later traversal, including when a later allocation fails. Four rejected clients cover the bounded cursor direction, a probe from another root, private cursor construction, and releasing a borrowed source. The crossed-root refusal names the selected `answer` procedure and its type arguments in the caller’s scope. The Lean proofs cover cursor progress, separated intervals, and the elements of a returned subrange.
+
+### Resident queries
+
+Run `python3 bench/slice-split/query/measure.py --out /tmp/vive-split-queries` from `core/` to compare the [predicate workload](query/workload.vive) with Rust. Include `--cpu N` to time traversal on CPU N. Each predicate reads the first resident and counts every probe. In periodic modes every eighth probe also matches. The alternating mode tries one step from each end in turn, stopping when either step refuses. The [fixed-key control](query/equal.vive) accepts mode 2 and uses the same [resident inputs](../slice-chunks/traversal/inputs.vive).
 
 ### Borrowed-key traversal cost
 

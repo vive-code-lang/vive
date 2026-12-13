@@ -1,175 +1,53 @@
-import std.slice_split_predicate (SliceSplit, SplitAtMost, SplitBothEnds, SplitProbe, SplitScan, slice_rsplit, slice_rsplitn, slice_split, slice_split_answer, slice_split_finish, slice_split_next, slice_split_next_back, slice_split_probe, slice_splitn)
+import "../../slice-chunks/traversal/inputs.vive" (Resident)
+import std.slice_split_predicate (
+  SliceSplit, SplitBothEnds, SplitScan, slice_split, slice_rsplit, slice_splitn, slice_rsplitn,
+  slice_split_next, slice_split_next_back, slice_split_probe, slice_split_answer, slice_split_finish
+)
 
-# Probe the predicate in the caller's own frame. Match the first resident or
-# each mask+1-th call. A zero mask searches for the first resident alone.
-proc consume<T:key,D>(data:slice<T>, scan:SplitScan<T,D>@data, mask:word, calls:word, h:word, it?:SliceSplit<T,D>@data) ok data mask calls h it err data mask calls h
-  locals probe:SplitProbe<T,D>@data item:ref<T> needle:ref<T> part:slice<T> equal:word tick:word periodic:word yes:word n:word
-probe_item:
-  call slice_split_probe<T,D> data scan probe item -> compare finish
-compare:
-  slice.get needle data 0 else release
-  ref.eq equal item needle
-  drop needle
-  drop item
-  and tick calls mask
-  select.eq periodic tick mask 1 0
-  select.eq periodic mask 0 0 periodic
-  or yes equal periodic
-  add calls calls 1
-  call slice_split_answer<T,D> data probe yes scan -> advanced failed_probe
-advanced:
-  drop yes
-  jump probe_item
-finish:
-  call slice_split_finish<T,D> data scan it part else failed_scan
-  slice.len n part
-  drop part
-  mul h h 33
-  add h h n
-  return ok
-release:
-  drop item
-failed_probe:
-  drop probe
-  return err
-failed_scan:
-  drop scan
-  return err
-end
+places: word
+arithmetic wrapping
 
-proc walk<T:key,D>(data:slice<T>, it:SliceSplit<T,D>@data, mask:word, calls:word, h:word) ok data mask calls h err data mask calls h
-  locals scan:SplitScan<T,D>@data
-again:
-  call slice_split_next<T,D> data it scan -> visit done
-visit:
-  call consume<T,D> data scan mask calls h it else bad
-  jump again
-done:
+# Answer each predicate in the caller. Periodic splits also match every eighth probe.
+fn consume<T:key,D>(data:T[], take scan:SplitScan<T,D>@data, periodic:bool, edit calls h) -> it:SliceSplit<T,D>@data
+  while try invoke slice_split_probe(data, move scan, probe, item)
+    using on fail probe
+    needle := &data[0]
+    let equal
+    ref.eq equal item needle
+    drop needle
+    drop item
+    calls += 1
+    hit := equal | word(periodic && calls & 7 == 0)
+    scan = slice_split_answer(data, move probe, hit)?
+  let part:T[]
+  using on fail scan
+  it, part = slice_split_finish(data, move scan)?
+  h = h * 33 + part.len
+
+fn walk<T:key,D>(data:T[], take it:SliceSplit<T,D>@data, periodic:bool) -> h
+  calls, sum := 0, 7
+  while try invoke slice_split_next(data, move it, scan)
+    it = consume(data, move scan, periodic, edit calls, edit sum)?
   drop it
-  return ok
-bad:
-  return err
-end
+  return sum * 33 + calls
 
-proc alternate<T:key>(data:slice<T>, it:SliceSplit<T,SplitBothEnds>@data, mask:word, calls:word, h:word) ok data mask calls h err data mask calls h
-  locals scan:SplitScan<T,SplitBothEnds>@data back:word
-  set back 0
-again:
-  eq back 0 -> front tail
-front:
-  call slice_split_next<T,SplitBothEnds> data it scan -> visit done
-tail:
-  call slice_split_next_back<T> data it scan -> visit done
-visit:
-  call consume<T,SplitBothEnds> data scan mask calls h it else bad
-  xor back back 1
-  jump again
-done:
+fn alternate<T:key>(data:T[], take it:SliceSplit<T,SplitBothEnds>@data) -> h
+  calls, sum := 0, 7
+  let scan:SplitScan<T,SplitBothEnds>@data
+  while true
+    static for next in [slice_split_next, slice_split_next_back]
+      if !try invoke next(data, move it, scan) break
+      it = consume(data, move scan, true, edit calls, edit sum)?
   drop it
-  return ok
-bad:
-  return err
-end
+  return sum * 33 + calls
 
-proc traverse<T:key>(data:slice<T>, mode:word, h?:word) ok = h err =
-  locals all:SliceSplit<T,SplitBothEnds>@data bounded:SliceSplit<T,SplitAtMost>@data mask:word calls:word limit:word
-  set h 7
-  set calls 0
-  select.eq mask mode 2 0 7
-  lt mode 2 -> short unbounded
-short:
-  set limit mode
-  jump limited
-unbounded:
-  lt mode 4 -> forward reverse
-forward:
-  call slice_split<T> data all else bad
-  jump forward_walk
-reverse:
-  lt mode 6 -> reverse_all bound
-reverse_all:
-  call slice_rsplit<T> data all else bad
-  eq mode 5 -> mixed forward_walk
-forward_walk:
-  call walk<T,SplitBothEnds> data all mask calls h else bad
-  jump done
-mixed:
-  call alternate<T> data all mask calls h else bad
-  jump done
-bound:
-  set limit 4
-  eq mode 7 -> reverse_limit limited
-limited:
-  call slice_splitn<T> data limit bounded else bad
-  jump pieces
-reverse_limit:
-  call slice_rsplitn<T> data limit bounded else bad
-pieces:
-  call walk<T,SplitAtMost> data bounded mask calls h else bad
-done:
-  mul h h 33
-  add h h calls
-  return ok
-bad:
-  drop h
-  return err
-end
+fn traverse<T:key>(data:T[], mode) -> h
+  if mode < 2 return walk(data, slice_splitn(data, mode)?, true)?
+  if mode == 2 return walk(data, slice_split(data)?, false)?
+  if mode == 3 return walk(data, slice_split(data)?, true)?
+  if mode == 4 return walk(data, slice_rsplit(data)?, true)?
+  if mode == 5 return alternate(data, slice_rsplit(data)?)?
+  if mode == 7 return walk(data, slice_rsplitn(data, 4)?, true)?
+  return walk(data, slice_splitn(data, 4)?, true)?
 
-pub proc split_word(n:word, mode:word, h?:word) ok = h err =
-  locals vec:buffer<word> i:word id:word item:word data:slice<word>
-  buffer.init vec n else refused
-  set i 0
-fill:
-  lt i n else view
-  mul id i 33
-  add id id 7
-  set item id
-  buffer.put vec item else bad_item
-  add i i 1
-  jump fill
-view:
-  slice.open data vec 0 n else discard
-  call traverse<word> data mode h else bad_view
-  drop data
-  drop vec
-  return ok
-bad_view:
-  drop data
-discard:
-  drop vec
-refused:
-  return err
-bad_item:
-  drop item
-  jump discard
-end
-
-pub proc split_owner(n:word, mode:word, h?:word) ok = h err =
-  locals vec:buffer<owner> i:word id:word item:owner data:slice<owner> tail:word
-  buffer.init vec n else refused
-  set i 0
-fill:
-  lt i n else view
-  mul id i 33
-  add id id 7
-  xor tail id 90
-  owner.from item id tail else discard
-  buffer.put vec item else bad_item
-  add i i 1
-  jump fill
-view:
-  slice.open data vec 0 n else discard
-  call traverse<owner> data mode h else bad_view
-  drop data
-  drop vec
-  return ok
-bad_view:
-  drop data
-discard:
-  drop vec
-refused:
-  return err
-bad_item:
-  drop item
-  jump discard
-end
+instantiate Resident split traverse
