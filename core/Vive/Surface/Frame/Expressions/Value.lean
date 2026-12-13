@@ -96,9 +96,14 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
     let context := (← dest.mapM placeType).join <|> expected
     let ty := ((← placeType x) <|> context).getD "word"
     let shapes := (← get).shapes
-    let some d := shapes.integerDomain? (if arg matches .boolean .. then "bool" else ty)
-      | problem op "bitwise complement requires an integer"
-    let mask := if d.rep.signed then "-1" else toString d.rep.upper
+    let ty := if arg matches .boolean .. then "bool" else ty
+    let mask ← if shapes.scalar? ty matches some (.var _) then do
+        let ones ← freshSlot ty
+        emit op.toSite ["int.wrap_sub",ones,"0","1"]
+        pure ones
+      else do
+        let some d := shapes.integerDomain? ty | problem op "bitwise complement requires an integer"
+        pure (if d.rep.signed then "-1" else toString d.rep.upper)
     return ← arithmetic {op with text := "^"} x mask dest expected (shapes.isWord ty)
   match op.text with
   | "@" => problem op "expected a scalar packed layout for a byte address"

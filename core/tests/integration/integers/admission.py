@@ -20,6 +20,8 @@ def invalid_inputs(root):
                  'proc bad in x?:i16 ok x err -\n  int.set x -\n  return ok\nend',
                  'fn id<T:integer>(x:T):T => x\n'
                  'pub fn bad(flag:bool):bool => id(flag)?',
+                 'pub domain Count = 0..=255\nfn raw<T:integer>(x:T):word => x.bits\n'
+                 'pub fn bad(c:Count):word => raw(c)?',
                  'type Bad = range<0,256,u8>', 'pub fn bad(x:i16):i8 => x',
                  'type T = u8\nfn pass<T>(take x:T):T => move x\n'
                  'pub fn bad(val x:i64):u16 => pass(move x)?',

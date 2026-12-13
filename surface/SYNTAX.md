@@ -552,7 +552,10 @@ caller’s range and signedness. If `x` is an `i8` equal to 126,
 `advance(x)?` propagates refusal. `T.min` and `T.max` are the least
 and greatest values in the caller's domain. A predicate like
 `fn earlier<T:integer>(x y:T):bool => x < y` returns a fixed
-`bool` for every integer type. See the [integer examples](../core/tests/integration/integers/generic.vive).
+`bool` for every integer type. For a type with a width, read `x.bits`
+as a word. An unrestricted type also supports `~x` and
+`T.from_bits(255)`. The latter gives −1 at `i8` and 255 at `u16`.
+See the [integer examples](../core/tests/integration/integers/generic.vive).
 
 An inferred arithmetic local keeps the chosen width. With `item:u16`
 and `fn second<T>(a b:T) -> value:T = b`, `v := second(9, item)? +% 1`

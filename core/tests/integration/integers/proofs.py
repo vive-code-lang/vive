@@ -1,4 +1,4 @@
-"""Check refined slot reads, signed guards and specialized integer endpoints."""
+"""Check refined slot reads, signed guards and specialized integer expressions."""
 import json
 import subprocess
 
@@ -15,3 +15,5 @@ if __name__ == '__main__':
     cover('slot_value', 'sourceEvaluation')
     cover('next_step', 'sourceFramed')
     cover('signed_edge', 'sourceProgram', HERE / 'generic.vive')
+    cover('flip_byte', 'sourceFramed', HERE / 'generic.vive')
+    cover('signed_pattern', 'sourceProgram', HERE / 'generic.vive')

@@ -67,6 +67,10 @@ def strided_fields(carrier, size):
 
 
 def integer_bounds():
+    yield Probe('flip_byte', [u8], u8, [(0, 255), (255, 0)], HERE / 'generic.vive')
+    yield Probe('flip_word', [u64], u64, [(1, 2**64 - 2)], HERE / 'generic.vive')
+    yield Probe('raw_byte', [i8], u64, [(-2, 2**64 - 2), (3, 3)], HERE / 'generic.vive')
+    yield Probe('signed_pattern', [], i8, [(-1,)], HERE / 'generic.vive')
     yield Probe('bounded', [u8], u8, [(20, 22), (39, None)], HERE / 'generic.vive')
     yield Probe('signed', [i8], i8, [(-3, -1), (126, None)], HERE / 'generic.vive')
     yield Probe('band_edge', [u8], u8, [(20, 40), (32, 20)], HERE / 'generic.vive')

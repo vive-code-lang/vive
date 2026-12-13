@@ -133,7 +133,9 @@ def bitSlice? (source start : Input) (count : Expr) : Read (Option Input) := do
 private def rawEncoding (site : Site) (value : String) (kind : Core.Ty) (dst : Option String) : Read String := do
   if kind == .word then return ← put site dst value
   let out ← result dst
-  effect site (if kind matches .octet | .integer .. then "int.bits" else "fp.bits") [out,value]
+  let integer := kind matches .integer .. | .octet ||
+    (kind matches .var _ && (← read).source.environment.shapes.isInteger kind.spelling)
+  effect site (if integer then "int.bits" else "fp.bits") [out,value]
   return out
 
 /-- The window still evaluates its two coordinates in its original units. -/

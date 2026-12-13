@@ -104,9 +104,14 @@ private def complement (e : Expr) (t : Token) (input : Term) : Term :=
     let context := (← dst.mapM typeOf).join <|> expected
     let ty := ((← typeOf a) <|> context).getD "word"
     let shapes := (← read).source.environment.shapes
-    let some d := shapes.integerDomain? (if input.term matches .boolean .. then "bool" else ty)
-      | throw "expected an integer"
-    let ones := toString (d.rep.decode (UInt64.ofNat (UInt64.size - 1)))
+    let ty := if input.term matches .boolean .. then "bool" else ty
+    let ones ← if shapes.scalar? ty matches some (.var _) then do
+        let mask ← temporary ty
+        effect t.toSite "int.wrap_sub" [mask,"0","1"]
+        pure mask
+      else do
+        let some d := shapes.integerDomain? ty | throw "expected an integer"
+        pure (toString (d.rep.decode (UInt64.ofNat (UInt64.size - 1))))
     let xor := {t with text := "^"}
     if shapes.isWord ty then arithmetic xor a ones dst
     else calculate xor a ones dst (expected := expected)

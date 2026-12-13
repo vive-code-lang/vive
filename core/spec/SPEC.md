@@ -302,7 +302,10 @@ In a logical procedure, `~x` uses Core `xor` for a word or `int.xor`
 for a fixed-width integer. The second operand has all bits set in
 the first operand's type. For literal data, Surface determines the
 type from the enclosing operation or destination before choosing
-that mask. Any widening follows the XOR.
+that mask. In a generic integer frame, `int.wrap_sub mask 0 1` forms
+the all-ones value at the selected width. Any widening follows the XOR.
+An `int.bits` source of parameter type requires a width. Its result
+requires an unrestricted representation.
 
 Integer extrema and conditional expressions preserve the selected
 operand type. Surface compares fixed-width extrema with `int.lt`

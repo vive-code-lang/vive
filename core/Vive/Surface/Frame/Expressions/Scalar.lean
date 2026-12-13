@@ -287,7 +287,9 @@ def fromRawBits (site : Site) (ty : String) (repr : Core.Ty)
     match repr with
     | .fp p => emit site (["fp.from_bits",dst,bits] ++ if p == .binary32 then ["?"] else [])
     | .word => emit site ["set",dst,bits]
-    | _ => emit site ["int.bits",dst,bits]
+    | _ => do
+      let value ← if bits.isNat then assignSlot site (some (← freshWord)) bits else pure bits
+      emit site ["int.bits",dst,value]
 
 def packedRead (site : Site) (precision : Option IEEE.Precision)
     (dest : Option String) (read : String → Compile Unit) : Compile String := do
@@ -308,7 +310,8 @@ def scalarProjection (field : Token) (part : EncodingPart) (src : Core.Ty) (x : 
   let rawDest := if start == 0 then direct else none
   let bits ← if src == .word then assignSlot field.toSite rawDest x else do
     let dst ← resultPlace rawDest
-    let op := if src matches .integer .. | .octet then "int.bits" else "fp.bits"
+    let integer := src matches .integer .. | .octet || (src matches .var _ && (← get).shapes.isInteger src.spelling)
+    let op := if integer then "int.bits" else "fp.bits"
     emit field.toSite [op,dst,x]
     pure dst
   let op := bitOperation field.toSite

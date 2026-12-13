@@ -110,6 +110,7 @@ private def Site.integerUses (q : CheckedProc) (s : Site) : List Use := Id.run d
   let source := q.decl.slots[reads.head?.getD dst]!.ty
   let mut needs := [Predicate.property .integer source]
   if !fn.compares && target != source then needs := .property .integer target :: needs
+  if fn == .bits then needs := .integerLimit source .width :: needs
   if let some limit := IntegerLimit.bits? fn then needs := .integerLimit target limit :: needs
   for literal in literals do
     let .value value := literal | continue

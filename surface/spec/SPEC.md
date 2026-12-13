@@ -3647,6 +3647,12 @@ the lower bound determines which operation succeeds.
 operands evaluate even in `0 & rhs` or `-1 | rhs`. Boolean `&&` and
 `||` short-circuit. [Precedence](#s-expr-001)
 
+For a parameter `T:integer`, `x.bits` with `x:T` requires a width.
+`T.from_bits(pattern)` and `~x` also require an unrestricted result.
+The checker records these requirements on the generic declaration and
+checks the caller's type. For example, `T.from_bits(255)` gives −1 at
+`i8` and 255 at `u16`.
+
 For unsigned width `w`, `~x` gives 2ʷ − 1 − `x`. For signed values
 it gives −1 − `x`. Complementing zero in `domain Octet = u8`
 gives 255. For `domain Level = 0..256`, write `Level(~u8(x))`

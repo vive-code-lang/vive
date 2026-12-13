@@ -1,5 +1,8 @@
 type T = u8
 fn advance<T:integer>(x:T):T => x + 2
+fn inverted<T:integer>(x:T):T => ~x
+fn encoding<T:integer>(x:T):word => x.bits
+fn pattern<T:integer>():T => T.from_bits(255)
 fn earlier<T:integer>(a b:T):bool => a < b
 fn edge<T:integer>(x:T):T => if x == T.min then T.max else T.min
 fn convert<T:integer,U:integer>(x:T):U => U(x)?
@@ -7,6 +10,11 @@ fn step<T:integer>(edit x:T)
   x += 1
 fn choose<T:integer>(left:bool, a b:T):T => if left then a else b
 type Band = range<20,40,u8>
+pub domain Octet = u8
+pub fn flip_byte(x:Octet):Octet => inverted(x)?
+pub fn flip_word(x:word):word => inverted(x)?
+pub fn raw_byte(x:i8):word => encoding(x)?
+pub fn signed_pattern():i8 => pattern<i8>()?
 pub fn bounded(x:Band):Band => advance(x)?
 pub fn signed(x:i8):i8 => advance(x)?
 pub fn band_edge(x:Band):Band => edge(x)?

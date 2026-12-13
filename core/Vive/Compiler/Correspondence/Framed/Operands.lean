@@ -425,7 +425,9 @@ def fromRawBits (site : Site) (ty : String) (kind : Core.Ty)
     | .fp .binary32 => effect site "fp.from_bits" [out,bits] .propagate
     | .fp .binary64 => effect site "fp.from_bits" [out,bits]
     | .word => effect site "set" [out,bits]
-    | _ => effect site "int.bits" [out,bits]
+    | _ => do
+      let src ← if bits.isNat then put site (some (← temporary)) bits else pure bits
+      effect site "int.bits" [out,src]
 
 def packedRead (site : Site) (precision : Option IEEE.Precision) (dst : Option String)
     (load : String → Read Unit) : Read String := do

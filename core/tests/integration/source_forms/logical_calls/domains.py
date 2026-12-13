@@ -6,11 +6,12 @@ from caller import Caller, VIVE, WORD, observe
 
 class Domains(Caller):
     def test_alias_keeps_the_declared_width_and_identity(self):
-        source = """pub domain Code = u8
+        (self.work / "units.vive").write_text("pub domain Code = u8\n")
+        source = """import units as u (Code)
 type Alias = Code
 pub fn caller(x:Code) -> inv next width:word
   y:Alias := ~x
-  z := x +% 1
+  z := x +% u.Code.from_bits(1)
   return y.bits, z.bits, Alias.bit_width
 """
         fn = self.export(source, [c.c_uint8])

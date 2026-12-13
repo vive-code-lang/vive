@@ -12,8 +12,7 @@ def RecordShapes.bitConstructor? (shapes : RecordShapes) (calls : Callables)
   if target == "literal f32" then return (target,"f32",.fp .binary32)
   if target == "literal f64" then return (target,"f64",.fp .binary64)
   guard (target.endsWith ".from_bits")
-  let [spelling,_] := target.splitOn "." | none
-  guard (!calls.parameters.contains spelling)
+  let spelling := target.dropRight ".from_bits".length
   let name := calls.nominals.resolve spelling
   let ty ← shapes.bitType? name
   if let .integer domain := ty then guard domain.storage.unrestricted
