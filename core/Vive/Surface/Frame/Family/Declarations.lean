@@ -52,10 +52,7 @@ def DeclarationFamily.names (f : DeclarationFamily) := f.parameters.map (·.key)
 
 abbrev DeclarationFamilies := Std.HashMap String DeclarationFamily
 
-abbrev StatementRule := String → String → Bool
-
 structure PublishedTemplates where
-  rule? : Option StatementRule := none
   candidates : Thunk (Std.HashMap String (List DeclarationFamily)) := Thunk.pure {}
   visible : String → Bool := fun _ => false
   definitionMode? : DeclarationFamily → Option Source.ArithmeticMode := fun _ => none
@@ -73,9 +70,6 @@ structure TemplateScope where
   deriving Inhabited
 
 instance : Coe DeclarationFamilies TemplateScope := ⟨fun direct => {direct}⟩
-
-def TemplateScope.withRule (s : TemplateScope) (rule : Option StatementRule) :=
-  {s with published := {s.published with rule? := rule}}
 
 def TemplateScope.extend (s : TemplateScope) (defs : DeclarationFamilies) :=
   {s with direct := s.direct.union defs}

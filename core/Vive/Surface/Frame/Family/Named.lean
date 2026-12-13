@@ -32,8 +32,7 @@ def callHead (statements : Bool) : Parse Bool := do
     expect "defaults"
     expect ".."
     return true
-  if !statements || (← peek).text == "expand" then
-    expect (if statements then "expand" else "instantiate")
+  expect (if statements then "expand" else "instantiate")
   return false
 
 /-- A declaration header can offer an arithmetic default on its first content row. -/
@@ -83,8 +82,6 @@ def invoke (path : String) (r : ExpandedRow) (fs : TemplateScope) (statements :=
 /-- Root positions are physical ordinals after declarations expand.
     Nested positions belong to their provider's ordered body. -/
 structure Active where
-  veto : Std.HashSet (List Nat) := {}
-  site? : Option (ExpandedRow → Option (String → Bool)) := none
   root : Nat
   parents : List (String × Nat) := []
   privateRoots : PrivateRoots := .pure {}

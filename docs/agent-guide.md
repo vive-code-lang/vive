@@ -183,7 +183,7 @@ fn change(x y:i16): Delta = Delta(i32(x) - i32(y))
 
 `pages` rounds up without `n + per_page - 1`. `fits` admits empty intervals at the end. `next_index(255)` gives 256, `next_byte(255)` gives 0. Typed operands can widen together. An untyped literal or shift count won’t widen x. In `(x + 1) + y` a wider y arrives too late.
 
-In `std/bit_indices.vive`, `EachBit i mask` visits a snapshot’s set bits low to high. `DrainBits` clears before the body, `ScanBits` on advancing.
+In `std/bit_indices.vive`, `expand EachBit i mask` visits a snapshot’s set bits low to high. `DrainBits` clears before the body, `ScanBits` on advancing.
 
 In `std/bit_unpack.vive`, `bits_gather_lanes(x, k)?` packs the low k bits of each byte low first (k ≤ 8). `bits_spread_lanes` zeroes gaps. `expand StrideFields x 4 4 true u32 2` packs the low two nibbles per four into x, discarding the upper word half. `false` spreads. Choose power-of-two widths and strides, `0 ≤ kept ≤ stride`.
 
@@ -1359,7 +1359,7 @@ instantiate Caps(Limits)
 fn both(n:word) -> low high:word = cap_small(n)?, cap_large(n)?
 ```
 
-Input 40 yields 15 and 40. In a concrete `fn` write `Clamp(result, n, limit)` or `Clamp result n limit` on its own line, without `?`. Use `Name()` for no arguments. **Keep `expand` for templates, shared or computed names.** A procedure can shadow a fragment.
+Input 40 yields 15 and 40. Use `expand` for every fragment. Its statements share the caller’s refusal path. An ordinary call never selects a fragment.
 
 - Untyped parameters substitute syntax, repeating effects. `input:expr` or `input:word` captures once. Parenthesize compound arguments. `local ..` hides simple assignment targets, declarations and loop binders. List private destinations written only by calls. Expose outputs as parameters. `width = row.width` keeps the field spelling. In `fragment Add rows i local {row}`, `edit rows[i] as {row}_0?` preserves the caller’s `row_0`.
 - `..body` inserts an indented block including its exits. `expand Foo(..)` and `instantiate Bar(..)` forward matching arguments. Pass `(base:word, delta:u8)` as one text argument.
@@ -1809,7 +1809,7 @@ fn sample(src:bytes<u16le>, val at:word): word = src[@at]
 fn suffix(src:bytes at:word) -> part:bytes@src = src[at..]
 
 fn peak(edit history:slots<word>, x:word): word
-  EnsureState history 0
+  expand EnsureState history 0
   history[0] = max(history[0], x)
   return history[0]
 ```
