@@ -49,7 +49,7 @@ theorem Inventory.original (a : Inventory m c path) (member : q ∈ declarations
 
 theorem Inventory.specialized (a : Inventory m c path) (member : q ∈ declarations c.source.input path)
     (retained : worker ∈ c.source.selected.graph.procs) (named : worker.decl.sourceName = q.decl.sourceName) :
-    ∃ op ∈ m.routines, op.name = q.decl.sourceName ∧ ∃ ty, worker.decl.args.map (·.ty) = op.signature ty ∧
+    ∃ op ∈ m.routines, op.name = q.decl.sourceName ∧ ∃ ty, worker.decl.args.map (·.ty) ∈ op.signatures c.source.input.records ty ∧
       op.contract c.source.input.records c.source.selected.graph worker ty := by
   obtain ⟨op,hit,same⟩ := a.original member
   exact ⟨op,hit,same,c.contract retained op (named.trans same.symm)⟩

@@ -279,7 +279,9 @@ proves that owning and borrowed comparisons return the same
 three-way code from arbitrary initial values of the result slot.
 
 For `slice_match` and `slice_search`, `Catalog.SliceSearch` uses
-the key declared by the selected element type. `Slices.Edge.Matches`
+the key declared by the selected element type. `Slices.Contains.First`
+identifies the first match on an unsorted window or excludes every
+position when the result is absent. `Slices.Edge.Matches`
 specifies prefix and suffix agreement in the window. Stripping
 returns the exact remaining subrange on success. The binary bounds
 always lie between zero and the window length. On a sorted window,

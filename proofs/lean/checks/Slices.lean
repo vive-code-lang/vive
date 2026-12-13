@@ -11,6 +11,7 @@ run_cmd
     ("borrow-origins/slices.vive",["choose_window"]),
     ("slice-match/probe.vive",["match_trace","ticket_order"]),
     ("slice-match/workload.vive",["match_word"]),
+    ("../std/tests/collections/slice_keys.vive",["main"]),
     ("utf8-mutate/word_equal.vive",["word_equal"]),
     ("vector-dedup-by/trace.vive",["dedup_trace"])]
   let modules : List Module := [.slices,.matching,.comparing,.search]

@@ -36,6 +36,13 @@ def member := Keyed.make (rs := rs) (ty := ty) "Slices.Contains.Member" input
     let g ← Slices.Contains.inspect rs p q ty
     return Keyed.worker g.witness.declared fun r => Keyed.decision (Slices.Contains.run g r.live r.ready)
 
+def firstKey : Keyed.Model Query := fun k r =>
+  ⟨Slices.Contains.args r.view r.needle none,r.mem,r.policy,Slices.Contains.position k r.view r.needle r.mem⟩
+def firstIndex := Keyed.make (rs := rs) (ty := ty) "Slices.Contains.First" input
+  "Some(i) at the first matching key, None if no element matches" "total" frame firstKey fun p q => do
+    let g ← Slices.Contains.search? rs p q ty
+    return Keyed.worker g.witness.declared fun r => Slices.Contains.find g r.live r.ready
+
 def sorted : Keyed.Model Window := fun k r =>
   Keyed.decides r.policy r.mem (Slices.OrderTest.args r.view) (IndexedSort.Sorted k.order r.view.read r.view.n)
 def ordered := Keyed.make (rs := rs) (ty := ty) "Slices.OrderTest.run" input
@@ -126,6 +133,7 @@ def equal := relation "Slices.WordEquality.region" "two windows of words"
 def registry : Registry
   | "slice_equal",[t] => some (sameKeys rs t)
   | "slice_contains",[t] => some (member rs t)
+  | "slice_find",[t] => some (firstIndex rs t)
   | "slice_is_sorted",[t] => some (ordered rs t)
   | "slice_starts_with",[t] => some (checkEdge rs t .front)
   | "slice_ends_with",[t] => some (checkEdge rs t .back)

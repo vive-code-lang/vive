@@ -50,6 +50,8 @@ def Match.contract (rs : List Record) (p : Checked) (q : CheckedProc) (ty : Ty) 
     Decides p pol q m (Ends.args a b) (Equal.Same key a b)
   | .contains => WithKey rs ty .structural fun key => ∀ pol m (v : View) x, v.Valid key → key.Ready x →
     Decides p pol q m (Contains.args v x) (Contains.Member key v x)
+  | .find => WithKey rs ty .structural fun key => ∀ pol m (v : View) x, v.Valid key → key.Ready x →
+    Produces p pol (Machine.frame q (Contains.args v x none)) m (Contains.position key v x m)
   | .sorted => WithKey rs ty .ordering fun key => ∀ pol m (v : View), v.Valid key →
     Decides p pol q m (OrderTest.args v) (Sorted key.order v.read v.n)
   | .check side => WithKey rs ty .structural fun key => ∀ pol m (v pat : View), v.Valid key → pat.Valid key →
@@ -62,6 +64,7 @@ theorem Match.correct (op : Match) (g : op.Implementation rs p q ty) : op.contra
   | equal => exact fun _ _ _ _ => WordEquality.run g.down
   | same => exact ⟨_,g.edge.witness.declared,fun _ _ _ _ => Equal.run g⟩
   | contains => exact ⟨_,g.witness.declared,fun _ _ _ _ a b => Contains.run g a b⟩
+  | find => exact ⟨_,g.witness.declared,fun _ _ _ _ a b => Contains.find g a b⟩
   | sorted => exact ⟨_,g.witness.declared,fun _ _ _ a => OrderTest.run g a⟩
   | check _ => exact ⟨_,g.worker.witness.declared,fun _ _ _ _ => Ends.Test.run g⟩
   | strip _ => exact ⟨_,g.worker.edge.witness.declared,fun _ _ _ _ => Ends.Remove.run g⟩
@@ -84,7 +87,7 @@ theorem Routine.correct (op : Routine) (g : op.Implementation rs p q ty) : op.co
   | binary => exact ⟨_,g.bound.worker.witness.declared,fun _ _ _ _ => Binary.run g⟩
 
 theorem Verified.sound (h : Verified rs p q) (op : Routine) (name : q.decl.sourceName = op.name) :
-    ∃ ty, q.decl.args.map (·.ty) = op.signature ty ∧ op.contract rs p q ty := by
+    ∃ ty, q.decl.args.map (·.ty) ∈ op.signatures rs ty ∧ op.contract rs p q ty := by
   obtain ⟨worker⟩ := h op name
   exact ⟨worker.ty,worker.params,op.correct worker.implementation⟩
 
@@ -92,7 +95,7 @@ theorem Verified.sound (h : Verified rs p q) (op : Routine) (name : q.decl.sourc
     functional contract for each applicable worker. -/
 theorem Certificate.contract (c : Certificate files root) (worker : q ∈ c.source.selected.graph.procs) (op : Routine)
     (name : q.decl.sourceName = op.name) :
-    ∃ ty, q.decl.args.map (·.ty) = op.signature ty ∧ op.contract c.source.input.records c.source.selected.graph q ty :=
+    ∃ ty, q.decl.args.map (·.ty) ∈ op.signatures c.source.input.records ty ∧ op.contract c.source.input.records c.source.selected.graph q ty :=
   (c.workers q worker).sound op name
 
 end ViveProofs.Libraries.Slices

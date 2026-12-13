@@ -469,6 +469,12 @@ use just the fields marked `order`. Marking a field for ordering does
 not grant key equality. For prefix, suffix and containment tests, import
 [`slice_match`](slice_match.vive), which also exports both queries.
 
+Use `slice_find(rows[..], &key)?` for the first matching position in
+an unsorted window. `Some(i)` counts from the window's start. `None`
+means no element matches, including when the window is empty. The
+[duplicate-key example](tests/collections/slice_keys.vive) searches
+a suffix using a borrowed element as the query.
+
 The [complete example](../examples/compare_windows.vive) compares overlapping
 windows of two-field keys. The first pair differs. The last two keys match.
 

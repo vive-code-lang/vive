@@ -39,12 +39,12 @@ theorem named_eq (op : Routine) : named op.name = some op := by
     | check side | strip side => cases side <;> decide
     | _ => decide
 
-def signature (op : Routine) (ty : Ty) :=
+def signatures (op : Routine) (rs : List Record) (ty : Ty) :=
   match op with
-  | .basic b => b.signature ty
-  | .matching k => k.signature ty
-  | .bound _ => [.slice ty,.ref ty,.word]
-  | .binary => [.slice ty,.ref ty,.word,.word]
+  | .basic b => [b.signature ty]
+  | .matching k => k.signatures rs ty
+  | .bound _ => [[.slice ty,.ref ty,.word]]
+  | .binary => [[.slice ty,.ref ty,.word,.word]]
 
 def Implementation (rs : List Record) (p : Checked) (q : CheckedProc) (ty : Ty) : Routine → Type
   | .basic b => PLift (Body q b.code b.locals)
@@ -61,7 +61,7 @@ private def inspect (rs : List Record) (p : Checked) (q : CheckedProc) (ty : Ty)
 
 structure Worker (rs : List Record) (p : Checked) (q : CheckedProc) (op : Routine) where
   ty : Ty
-  params : q.decl.args.map (·.ty) = op.signature ty
+  params : q.decl.args.map (·.ty) ∈ op.signatures rs ty
   implementation : op.Implementation rs p q ty
 
 private def element : Ty → Option Ty
@@ -71,7 +71,7 @@ private def element : Ty → Option Ty
 def read (op : Routine) (rs : List Record) (p : Checked) (q : CheckedProc) : Option (Worker rs p q op) := do
   let input ← q.decl.args.head?
   let ty ← element input.ty
-  if h : q.decl.args.map (·.ty) = op.signature ty then
+  if h : q.decl.args.map (·.ty) ∈ op.signatures rs ty then
     let w ← op.inspect rs p q ty
     return ⟨ty,h,w⟩
   else none

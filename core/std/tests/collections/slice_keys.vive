@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.slice_match (slice_is_sorted, slice_contains, slice_strip_prefix)
+import std.slice_match (slice_is_sorted, slice_contains, slice_find, slice_strip_prefix)
 import std.slice_search (slice_binary_search, slice_upper_bound)
 record Key group id:word derive copy forget
 
@@ -12,3 +12,11 @@ pub fn main()
   guard slice_contains(rest, key)? == 1
   pos found := slice_binary_search(values, key)?
   guard pos == 1, found == 1, slice_upper_bound(rest, key)? == 2
+
+  # Query the second copy. Positions are relative to the borrowed window.
+  match slice_find(rest, &values[2])?
+    Some(at) => guard at == 0
+    None => fail
+  match slice_find(rest, &values[0])?
+    Some(_) => fail
+    None => return

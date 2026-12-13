@@ -319,7 +319,7 @@ be sorted. Both imports use the same vector type and ordering.
 
 `vector_get` takes a `ref<Vector<T>>` and an index. It returns a `ref<T>` tied to that view, or refuses with the item slot vacant. Several item references can coexist. End all loans and the vector view before editing or moving the vector. `vector_len`, `vector_is_empty` and `vector_capacity` inspect the same shared view. `vector_read_word` copies a word. The same lifetime rule lets `heap_peek` lend the maximum from its private vector. [Borrowed results and lifetime checks](../bench/borrow-results/README.md)
 
-A `slice<T>` borrows a half-open interval. You can hold overlapping windows and split them at either end. Slice search reports an index relative to the window. [Vector search](vector_search.vive) reports an index in the original vector. For a walk from either end, open `vector_iter` on the shared view and pass that view to each step. [Typed slices](../bench/slices/README.md) · [Borrowed iteration](borrowed-iteration.md)
+A `slice<T>` borrows a half-open interval. You can hold overlapping windows and split them at either end. [`slice_find(vec[..], &key)?`](slice_match.vive) returns the first matching position or `None`, in any order. On a subrange the index is relative to that window. [Sorted vector search](vector_search.vive) reports an index in the original vector. For a walk from either end, open `vector_iter` on the shared view and pass that view to each step. [Typed slices](../bench/slices/README.md) · [Borrowed iteration](borrowed-iteration.md)
 
 ## Move or replace a range
 
