@@ -15,8 +15,10 @@ inductive Method where
   | elements (extent : LoanExtent) (elem : Ty)
   | slice (first count : Arg)
   | view (first count : Arg) (layout : ObjectShape.Layout)
-  | window (size : Nat)
+  | bytes (first count : Arg)
   deriving DecidableEq
+
+def Method.window (size : Nat) := Method.bytes (.lit 0) (.reg size)
 
 def Method.operation (d h : Nat) : Method → Op
   | .dense => .lendOctets d h
@@ -24,11 +26,10 @@ def Method.operation (d h : Nat) : Method → Op
   | .elements n t => .object (.lend d h n t)
   | .slice a b => .openSlice d h a b
   | .view a b layout => .object (.view d h a b ⟨layout,.same⟩)
-  | .window n => .openWindow ⟨d,h,.lit 0,.reg n,none⟩
+  | .bytes a b => .openWindow ⟨d,h,a,b,none⟩
 
 def Method.coordinates : Method → List Arg
-  | .slice a b | .view a b _ => [a,b]
-  | .window n => [.reg n]
+  | .slice a b | .view a b _ | .bytes a b => [a,b]
   | _ => []
 
 theorem Method.executed {method : Method}
@@ -44,7 +45,7 @@ theorem Method.executed {method : Method}
   | returned => cases method <;> cases eq
 
 def Method.issued (m : Method) (tag : Bool) : Bool := match m with
-  | .slice .. | .view .. | .window .. => tag
+  | .slice .. | .view .. | .bytes .. => tag
   | _ => true
 
 theorem Method.success {method : Method} (hit : method.issued tag)
@@ -52,7 +53,7 @@ theorem Method.success {method : Method} (hit : method.issued tag)
   cases method
   case slice => exact hit
   case view => exact hit
-  case window => exact hit
+  case bytes => exact hit
   all_goals
     cases step with
     | primitive raw =>

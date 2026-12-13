@@ -43,10 +43,10 @@ theorem Frames.actual_eq (f : Frames visible d) (b : Builder) :
 /-- Project a quoted operand in the actual checker to the ordered
     descriptor model used by the source and native byte proofs. -/
 theorem Builder.byte_binding (b : Builder) (d : Proc) (line : Line) (token : String)
-    (quoted : token.front = '"') :
+    (quoted : ByteLiterals.quoted token) :
     (b.literal d line token).map (fun (next, name) => (name, next.byteLiterals.data)) =
       (ByteLiterals.decode token).map (fun bytes => ByteLiterals.bind b.byteLiterals.data bytes line.location) := by
-  simp only [Builder.literal, quoted, beq_self_eq_true, if_true]
+  simp only [Builder.literal, quoted, if_true]
   cases ByteLiterals.decode token with
   | error => rfl
   | ok bytes =>

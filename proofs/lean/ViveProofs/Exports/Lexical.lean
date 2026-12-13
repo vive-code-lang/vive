@@ -215,18 +215,4 @@ theorem total (expr : Expressions.WordProcedure v.source v.body.entry.proc) (xs 
   exact ⟨lexical,(v.returns_iff xs count out).mp lexical⟩
 
 end ValueCall
-/-- Capture the original brace source and certify its public C function. -/
-structure TextCall (text root : String) (req : Request) where
-  source : Surface.BraceTranslation text root
-  value : ValueCall source.selected req
-
-def certifyText (text root : String) (req : Request) : Result (TextCall text root req) := do
-  let source ← Surface.certifyBrace text root
-  return ⟨source, ← certifyValue source.selected req⟩
-
-theorem TextCall.original (call : TextCall text root req) : call.value.source = call.source.body := by
-  have retained := call.value.read
-  simp [Catalog.retained, call.source.source, bind, Except.bind, pure, Except.pure] at retained
-  exact retained.symm
-
 end ViveProofs.Exports

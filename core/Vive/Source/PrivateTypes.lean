@@ -23,8 +23,6 @@ private def unmarked : List String → List String
   | "pub" :: "policy" :: rest | "pub" :: rest => rest
   | words => words
 
-local instance [Inhabited α] : Inhabited (Thunk α) := ⟨.pure default⟩
-
 private structure Header where
   name : Token
   line : Nat
@@ -35,7 +33,6 @@ private structure Header where
   holes : Array (Nat × Token)
   positions : Std.HashMap String Nat
   groups : InputGroups
-  places : Thunk (Std.HashSet String)
   wordsOnly : Bool
   deriving Inhabited
 
@@ -132,14 +129,8 @@ private def selected (path text : String) (line : Nat) (signatures : Frame.Logic
       failAt path name.toSite "S_SIGNATURE" "logical input is absent from its authored frame"
     live := live.push i
     if input.defaultValue?.isNone then required := live.size
-  let groups := checked.inputGroups
-  -- A relay can make many marked calls using the same lexical scope.
-  let places := Thunk.mk fun _ =>
-    let names : Std.HashSet String := .emptyWithCapacity (positions.size + groups.widths.size)
-    let names := positions.fold (fun acc name _ => acc.insert name) names
-    groups.widths.fold (fun acc name _ => acc.insert name) names
   let wordsOnly := types.all (·.all (· == "word"))
-  return some {name,line,types,liveSlots := live,inputs := checked.inputs,required,holes,positions,groups,places,wordsOnly}
+  return some {name,line,types,liveSlots := live,inputs := checked.inputs,required,holes,positions,groups := checked.inputGroups,wordsOnly}
 
 private def top (text : String) : Bool := Rows.topLevel text.toSubstring
 
@@ -336,16 +327,7 @@ private def rememberLocals (path : String) (tokens : Array Token) (h : Header) (
         else Frame.localNames Frame.parseName
       seen := (first :: rest).foldl remember seen
       discard Frame.localAnnotation
-      -- Only destinations can hide a formal. The initializer may use
-      -- other body locals and is read later in its complete scope.
-      let mut depth := 0
-      repeat
-        let t := (← peek).text
-        if t == "<eof>" || (depth == 0 && t == ",") then break
-        if t == "(" || t == "[" then depth := depth+1
-        else if t == ")" || t == "]" then depth := depth-1
-        discard take
-      unless ← accept "," do break
+      if !explicit || !(← accept ",") then break
     return seen
   return (← Pass.finish read c).1
 
@@ -355,15 +337,14 @@ private def formal? (groups : InputGroups) (arg : Expr) : Option Token := do
   let name ← groups.members[".".intercalate (root.text :: fields)]?
   return {root with text := name}
 
-private def directCall (path : String) (tokens : Array Token) (caller : Header) :
+private def directCall (path : String) (tokens : Array Token) :
     Except String (Token × Array Expr) := do
   let parse : Parse Expr := do
     let e ← Surface.expression
     expect "<eof>"
     return e
-  let placeNames := if tokens.any (fun t => transferWord t.text) then caller.places.get else {}
   let pos := if tokens[0]!.text == "return" then 1 else (Frame.Logical.Calls.testHead? tokens 0).getD 0
-  let (expression,_) ← Pass.finish parse {path,pos,tokens := Frame.Logical.markedInputs tokens,logicalFrame := true,placeNames}
+  let (expression,_) ← Pass.finish parse {path,pos,tokens := Frame.Logical.markedInputs tokens,logicalFrame := true}
   let expression := match expression with | .propagate _ e => e | e => e
   let .call target args := expression |
     failAt path tokens[0]!.toSite "S_UNSUPPORTED" "expected a direct private helper call statement"
@@ -379,7 +360,7 @@ private def namedInputs (h : Header) (args : Array Expr) : Except String (List (
 private def connect (path : String) (hs : Array Header) (byName : Std.HashMap String Nat)
     (caller : Header) (from_ : Option Nat) (sites : CallSites) (out : Array Equality)
     (hidden : Shadows := []) : Except String (Array Equality) := do
-  let (target,args) ← directCall path sites.tokens caller
+  let (target,args) ← directCall path sites.tokens
   let some which := byName[Frame.symbolText target]? |
     failAt path sites.targets[0]!.2.toSite "S_UNSUPPORTED" "selected helper used outside the direct call target"
   let callee := hs[which]!

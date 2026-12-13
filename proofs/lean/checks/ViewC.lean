@@ -260,9 +260,9 @@ fn rows edit bank:mutbytes values:bytes mode mask
     if mode == op
       for i in ..(bank.len / 4)
         at = 4 * i
-        a = bank.u32le[at]
-        b = values.u32le[at]
-        bank.u32le[at] = apply(op a b {sign})?.low
+        a = bank.u32le[@at]
+        b = values.u32le[@at]
+        bank.u32le[@at] = apply(op a b {sign})?.low
       return"
       let (graph,_) ← IO.ofExcept (input.prepareRoots "rows")
       let plan := Vive.Core.ContextCalls.prepare graph "rows" {}
@@ -339,7 +339,7 @@ private fn change(rows:mutview<Row>, i:word) -> offset:word
 fn read_field(bytes:mutbytes, i:word) -> old:word
   let rows:mutview<Row>
   view.open rows bytes 0 1 ?
-  return rows[0].data.u16be[change(rows,i)?]")
+  return rows[0].data.u16be[@change(rows,i)?]")
   let r : Request := {symbol := "vive_entry"}
   let g ← IO.ofExcept (Objects.specialize r input "read_field")
   let worker ← IO.ofExcept (r.prepare g "read_field")
@@ -628,8 +628,8 @@ private fn shifted src:bytes start stop, bias:f64 -> out
   let acc x y next:f64
   fp.from_bits acc 0
   for i in start..stop
-    a = src.u64be[8 * i]?
-    b = src.u64le[(i - start) * 8]?
+    a = src.u64be[@8 * i]?
+    b = src.u64le[@(i - start) * 8]?
     fp.from_bits x a
     fp.from_bits y b
     invoke dot acc x y bias next ?

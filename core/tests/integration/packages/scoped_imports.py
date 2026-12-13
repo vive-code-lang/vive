@@ -5,7 +5,7 @@ from check import invoke as run_package, replay
 def package(work, name, body, *deps, module=None):
     pkg = work / name
     pkg.mkdir(exist_ok=True)
-    manifest = f'[package]\nname="{name}"\nversion="1"\n[dependencies]\n'
+    manifest = f'[package]\nlanguage="1"\nname="{name}"\nversion="1"\n[dependencies]\n'
     manifest += "".join(f'{dep}="../{dep}"\n' for dep in deps)
     if module:
         manifest += f'[[module]]\nname="{module}"\nsurface=["lib.vive"]\n'

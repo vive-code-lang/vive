@@ -28,7 +28,7 @@ Use `python3 scripts/artifacts.py list` to find groups. Select several with `pyt
 
 A Git restore writes a temporary uncompressed tar file for each asset with missing files. Allow space for the largest selected asset plus tar headers in the temporary directory and for the missing files in the checkout.
 
-`make test-surface-component`, `make test-surface-evidence`, `make test-surface` and `make spec-check` restore the `research` group as part of the check. The separate `count-resource` group includes file-observer transcripts, fixed inputs and the first failed cleanup attempt. To inspect those records, run `python3 scripts/artifacts.py restore count-resource --from release`. [Surface test targets](../../Makefile) · [Spec checker](../../scripts/specs.py)
+`make test-surface-component`, `make test-surface-evidence` and `make test-surface` restore the `research` group as part of the check. The separate `count-resource` group includes file-observer transcripts, fixed inputs and the first failed cleanup attempt. To inspect those records, run `python3 scripts/artifacts.py restore count-resource --from release`. [Surface test targets](../../Makefile) · [Historical specification checks](../spec/README.md#normal-commands)
 
 ### Find the restored files
 

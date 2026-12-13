@@ -62,6 +62,8 @@ local macro "fold" : tactic => `(tactic|
 
 @[simp] theorem touches_fromWords : touches (.fromWords d xs) i = (d == i) := by fold
 
+@[simp] theorem touches_openInteger : touches (.openInteger d fn xs ns) i = (d == i) := by fold
+
 @[simp] theorem touches_call : touches (.call n ts xs windows) i = xs.contains i := by fold
 
 @[simp] theorem touches_scalar : touches (.scalar d expr) i = (d == i) := by

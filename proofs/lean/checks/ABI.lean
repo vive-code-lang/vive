@@ -122,7 +122,7 @@ private def packageChecks : IO Unit := do
       (Tuple.inspect candidate symbol false input.schema.shape.width result.output.width
         (recipe.entryRanges.map Packages.GuardC.rejects)).isOk
     for r in recipe.entryRanges do
-      if accepts (text.replace r.invalidInput "false") then
+      if accepts (text.replace (r.invalidInput fun i => s!"x{i}") "false") then
         throw (IO.userError s!"{logical}: accepted a disabled word guard")
     for line in text.splitOn "\n" do
       if (line.splitOn "vv_byte_range").length > 1 && accepts (text.replace line "") then

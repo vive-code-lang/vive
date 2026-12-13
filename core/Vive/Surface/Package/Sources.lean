@@ -14,21 +14,10 @@ open Lean
 
 structure FrameDirectory where
   find? : String → Option Frame.Callable
-  providers : Thunk (Std.HashMap String (List (String × String)))
 
-/-- Sibling archives can offer different receiver names for one declaration.
-    Index them once per package, then qualify them in each file's scope. -/
 def Prepared.frameDirectory (p : Prepared) (peers : Frame.Callables) : FrameDirectory :=
   let signatures := p.signatures
-  let find? := fun target => signatures[target]? <|> peers.find? target
-  let providers := Thunk.mk fun _ => Id.run do
-    let mut providers : Std.HashMap String (List (String × String)) := {}
-    for (method,entries) in peers.members.providers do
-      for entry in entries do
-        let prior := providers.getD entry.name []
-        providers := providers.insert entry.name ((method,entry.origin) :: prior)
-    return providers
-  ⟨find?, providers⟩
+  ⟨fun target => signatures[target]? <|> peers.find? target⟩
 
 /-- Resolve the source spelling with the same lexical aliases and visibility
     used to link the emitted call. -/
@@ -38,15 +27,10 @@ def FrameDirectory.frameScope (directory : FrameDirectory) (ctx : Names) (calls 
   let hidden := fun n => (ctx.hiddenProcedure? n).map fun (path,site) =>
     ({number := site.line,column := site.column,file := some path,content := .text []} : Source.Line)
   let members := Thunk.mk fun _ => Id.run do
-    let providers := directory.providers.get
     let add := fun (names : Frame.MemberNames) (owner : Interface) (qualifier : String) =>
       owner.core.fold (fun acc n symbol =>
         match directory.find? symbol with
-        | some c =>
-          let name := qualifier ++ n
-          (providers.getD symbol []).foldl (fun acc (method,origin) =>
-            if c.frame.providerMethod? == some method then acc
-            else acc.addProvider method name origin) (Frame.MemberNames.add acc name c)
+        | some c => acc.add (qualifier ++ n) c
         | none => acc) names
     let mut names := add {} ctx.owner ""
     for (alias,mod) in ctx.owner.imports do
@@ -54,7 +38,15 @@ def FrameDirectory.frameScope (directory : FrameDirectory) (ctx : Names) (calls 
         names := add names owner (alias ++ ".")
     return names
   let qualifier := fun n => n == ctx.owner.name || ctx.owner.imports.contains n
-  {calls with package := some ⟨resolve,hidden,members,qualifier,symbol?⟩,
+  let types := Thunk.mk fun _ => Id.run do
+    let add := fun (out : Std.HashMap String String) (owner : Interface) (q : String) =>
+      owner.nominals.fold (fun acc name symbol =>
+        if symbol == memberName owner.package owner.name name then acc.insert symbol (q ++ name) else acc) out
+    let mut names := add {} ctx.owner ""
+    for (alias,mod) in ctx.owner.imports do
+      if let .ok owner := ctx.scope.module? mod then names := add names owner (alias ++ ".")
+    return names
+  {calls with package := some ⟨resolve,hidden,members,qualifier,fun name => types.get[name]?⟩,
               nominals := calls.nominals.insertMany ctx.typeNames}
 
 /-- The original typed declarations before frame materialization and value lowering. -/

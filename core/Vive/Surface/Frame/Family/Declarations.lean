@@ -38,11 +38,11 @@ structure DeclarationFamily where
   literal : Source.AssemblyText.Literals body := ⟨_,rfl⟩
   locals? : Option (Array FragmentLocal) := none
   assembly : Bool := false
-  modeUse? : Option (Nat × String) := none
   /-- A public signature carries the inputs resolved in its declaring scope. -/
   inputs? : Option PublishedInputs := none
   /-- An expansion can publish a declaration authored in a separate file. -/
   sourceSite? : Option (String × Nat) := none
+  exported : Bool := false
 
 def DeclarationFamily.declarationSite (d : DeclarationFamily) : String × Nat × Nat :=
   let (path,column) := d.sourceSite?.getD (d.file,1)
@@ -52,13 +52,9 @@ def DeclarationFamily.names (f : DeclarationFamily) := f.parameters.map (·.key)
 
 abbrev DeclarationFamilies := Std.HashMap String DeclarationFamily
 
-abbrev StatementRule := String → String → Bool
-
 structure PublishedTemplates where
-  rule? : Option StatementRule := none
   candidates : Thunk (Std.HashMap String (List DeclarationFamily)) := Thunk.pure {}
   visible : String → Bool := fun _ => false
-  definitionMode? : DeclarationFamily → Option Source.ArithmeticMode := fun _ => none
 
 instance : Inhabited PublishedTemplates := ⟨{}⟩
 
@@ -73,9 +69,6 @@ structure TemplateScope where
   deriving Inhabited
 
 instance : Coe DeclarationFamilies TemplateScope := ⟨fun direct => {direct}⟩
-
-def TemplateScope.withRule (s : TemplateScope) (rule : Option StatementRule) :=
-  {s with published := {s.published with rule? := rule}}
 
 def TemplateScope.extend (s : TemplateScope) (defs : DeclarationFamilies) :=
   {s with direct := s.direct.union defs}
@@ -111,9 +104,7 @@ structure Use where
   keys : LocalKeys := {}
   values : Array Capture := #[]
   books : BookSource := Thunk.pure (.ok {})
-  after? : Option Source.ArithmeticMode := none
   omitted : List (String × String) := []
-  scope : TemplateScope := {}
   privateRoots : PrivateRoots := .pure {}
 
 def Use.privateKeys (u : Use) :=

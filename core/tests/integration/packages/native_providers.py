@@ -64,11 +64,11 @@ fn report(io:ref<Observer>, step:word)
   deliver(..)?
 """
     (provider/"lib.vive").write_text(helper)
-    (provider/"vive.toml").write_text('[package]\nname="notes"\nversion="1"\n'
+    (provider/"vive.toml").write_text('[package]\nlanguage="1"\nname="notes"\nversion="1"\n'
                                       '[native]\ntrust=["notes@1/lib.vive"]\n')
     cache = work/"controls-cache"
     invoke(provider, cache, "pack", "--profile", "release", "-o", work/"notes.vpkg")
-    exports = '[package]\nname="client"\nversion="1"\n[exports]\nstrict_sum="vive_strict_sum"\nreport="vive_report"\n'
+    exports = '[package]\nlanguage="1"\nname="client"\nversion="1"\n[exports]\nstrict_sum="vive_strict_sum"\nreport="vive_report"\n'
     for mode in ("local", "separate", "archive"):
         if mode == "archive":
             config = '[dependencies]\nnotes={artifact="../notes.vpkg"}\n[native]\ntrust=["notes@1/lib.vive"]\n'
@@ -96,6 +96,7 @@ def masked_calls(work):
     app = work / "masked"
     app.mkdir()
     (app / "vive.toml").write_text("""[package]
+language = "1"
 name = "masked"
 version = "1"
 [exports]
@@ -143,7 +144,7 @@ def host_grants(work):
     provider, app = work/"provider", work/"importer"
     provider.mkdir()
     app.mkdir()
-    (provider/"vive.toml").write_text('[package]\nname="provider"\nversion="1"\n[native]\ntrust=["provider@1/lib.vive"]\n')
+    (provider/"vive.toml").write_text('[package]\nlanguage="1"\nname="provider"\nversion="1"\n[native]\ntrust=["provider@1/lib.vive"]\n')
     (provider/"lib.vive").write_text("""places: word
 pub extern c threadsafe fn read_pair n -> first second = external_provider
 method sum<P> in n:word out?:word ok = out err =
@@ -166,9 +167,9 @@ private fn dispatch<P> val n -> out
 fn public_leaf n -> out
   invoke dispatch<Concurrent> n out ?
 """)
-    (app/"vive.toml").write_text('[package]\nname="importer"\nversion="1"\n[dependencies]\nprovider={artifact="../provider.vpkg"}\n[exports]\ncall_leaf="vive_call_leaf"\n')
+    (app/"vive.toml").write_text('[package]\nlanguage="1"\nname="importer"\nversion="1"\n[dependencies]\nprovider={artifact="../provider.vpkg"}\n[exports]\ncall_leaf="vive_call_leaf"\n')
     (app/"lib.vive").write_text("""fn call_leaf(n:word) -> out:word
-  parallel public_leaf(n, first) | public_leaf(n, second) ?
+  invoke parallel public_leaf(n, first) | public_leaf(n, second) ?
   guard first == second
   return first
 """)
@@ -219,14 +220,14 @@ def held_callback(work):
     library = provider/"lib.vive"
     callbacks = (ROOT/"core/bench/static-methods/callbacks.vive").read_text()
     library.write_text(callbacks)
-    (provider/"vive.toml").write_text('[package]\nname="callbacks"\nversion="1"\n')
+    (provider/"vive.toml").write_text('[package]\nlanguage="1"\nname="callbacks"\nversion="1"\n')
     source = (HERE/"held-callback.vive").read_text()
     for mode, dependency in (("source", 'path="../callbacks"'), ("archive", 'artifact="../callbacks.vpkg"')):
         cache = work/("receipt-" + mode + "-cache")
         if mode == "archive":
             invoke(provider, cache, "pack", "-o", work/"callbacks.vpkg")
             shutil.rmtree(provider)
-        (client/"vive.toml").write_text('[package]\nname="receipts"\nversion="1"\n[dependencies]\n'
+        (client/"vive.toml").write_text('[package]\nlanguage="1"\nname="receipts"\nversion="1"\n[dependencies]\n'
                                         f'callbacks={{{dependency}}}\n[exports]\nobserved="vive_observed"\n')
         buyer = client/"lib.vive"
         buyer.write_text(source)

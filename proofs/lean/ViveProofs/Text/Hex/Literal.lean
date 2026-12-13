@@ -10,8 +10,8 @@ open ViveProofs.Grammar.ByteLiterals
 
 def escaped (b : UInt8) := ['\\','x'] ++ digits b
 
-private theorem escape_byte (b : UInt8) (tail : Body rest bs) :
-    Body (escaped b ++ rest) (b :: bs) := by
+private theorem escape_byte (b : UInt8) (tail : Body true rest bs) :
+    Body true (escaped b ++ rest) (b :: bs) := by
   have valid (d : Nat) (h : d < 16) : Nibble d.digitChar d :=
     hex_iff.mp ((by decide : ∀ i : Fin 16, Vive.Core.ByteLiterals.hex i.val.digitChar = some i.val) ⟨d,h⟩)
   have bound := b.toNat_lt
@@ -22,7 +22,7 @@ private theorem escape_byte (b : UInt8) (tail : Body rest bs) :
     simp [octet,restore]
   simpa [escaped,digits,same] using Body.hex high low tail
 
-theorem literal_body (data : List UInt8) : Body (data.flatMap escaped ++ ['"']) data := by
+theorem literal_body (data : List UInt8) : Body true (data.flatMap escaped ++ ['"']) data := by
   induction data with
   | nil => exact Body.endMark
   | cons b xs ih => simpa [List.append_assoc] using escape_byte b ih

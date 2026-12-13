@@ -159,7 +159,7 @@ def fixedPacket? (e : Expr) : Compile (Option Expr) := do
   let some (source,field) ← packedMember? base tag | return none
   let some offset := field.offset | return none
   let raw := Expr.field source {tag with text := field.format.spelling}
-  return some (.index raw tag.toSite (.literalAt tag.toSite offset))
+  return some (.index raw tag.toSite (Expr.literalAt tag.toSite offset).atByte)
 
 /-- The raw extent includes any incomplete final field. Converting a
     projected descriptor to bytes exposes that exact extent. -/
@@ -181,17 +181,34 @@ def byteExtent? (e : Expr) : Compile (Option (Expr × Core.Ty)) := do
   if e matches .window .. then return ← (← get).calls.byteReceiver? declaredByteType? e
   byteProjection? e
 
-def cellLayout? (source : Expr) : Compile (Option (Token × PackedLayout)) := do
-  let format ← match source with
-    | .field base tag => do
-      if let some (_,member) ← packedMember? base tag then
-        pure (if member.offset.isNone then some member.format else none)
-      else cellFormat? (← fieldType? source)
-    | .window .. => do
-      pure ((← byteExtent? source).bind (·.2.packedFormat?))
-    | _ => cellFormat? (← fieldType? source)
-  let some fmt := format | return none
-  return some (source.site.token (if fmt.isPacket then "u8" else fmt.spelling),PackedLayout.ofFormat fmt)
+/-- Both a projection and a stored descriptor supply the same cell layout. -/
+def indexedBytes? (source : Expr) : Compile (Option (Expr × Core.Ty)) := do
+  if let some view ← byteExtent? source then return some view
+  let some ty@(.packedBytes ..) := (← fieldType? source).bind (← get).calls.storageType? | return none
+  return some (source,ty)
+
+structure PackedIndex where
+  source : Expr
+  tag : Token
+  layout : PackedLayout
+  pos : Expr
+  stride : Nat
+
+def packedIndex? (base index : Expr) (dynamic := false) : Compile (Option PackedIndex) := do
+  let byte := index.bytePosition?
+  let access := fun src tag (fmt : PackedLayout) =>
+    some {source := src,tag,layout := fmt,pos := byte.getD index,stride := if byte.isSome then 1 else fmt.bytes : PackedIndex}
+  if dynamic then
+    let .field src tag := base | problem (base.site.token "") "expected view.layout(endian)"
+    let some fmt := PackedLayout.parse? tag.text true | problem tag "unknown packed layout"
+    return access src tag fmt
+  let view ← indexedBytes? base
+  let fmt := view.bind (·.2.packedFormat?)
+  if byte.isSome && !fmt.any (!·.isPacket) then
+    problem (index.site.token "@") "expected a scalar packed layout for a byte address"
+  let some (src,_) := view | return none
+  let scalar := (fmt.filter (!·.isPacket)).getD (.integer .u8)
+  return access src (base.site.token scalar.spelling) (PackedLayout.ofFormat scalar)
 
 /-- A full window on a fixed array selected from an object view lends
     the original field. Bare indexed edits use a resident snapshot. -/

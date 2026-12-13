@@ -8,7 +8,7 @@ namespace Vive.Compiler.Correspondence.Framed
 open Surface.Frame
 open Requests (merged)
 
-def names (s : State) : Names := ⟨s.bindings, s.projections, s.cursor.procedureNames⟩
+def names (s : State) : Names := ⟨s.bindings, s.projections⟩
 
 /-- A read or detached value is weaker than an edit, and an edit is
     weaker than a transfer. Closure captures record their strongest use. -/
@@ -107,7 +107,7 @@ theorem path_names (s : State) (word : String) :
   change (names s).project _ = _
   congr 1
   simp only [names, Names.rename, Names.binding?, State.binding?]
-  cases h : boundPlace? s.bindings s.cursor.procedureNames word with
+  cases h : s.bindings[word]? with
   | some x => rfl
   | none =>
     cases word.contains '.' with
@@ -115,7 +115,7 @@ theorem path_names (s : State) (word : String) :
     | true =>
       cases word.splitOn "." with
       | nil => rfl
-      | cons root rest => cases hb : boundPlace? s.bindings s.cursor.procedureNames root <;> simp [hb, Id.run]
+      | cons root rest => cases hb : s.bindings[root]? <;> simp [hb, Id.run]
 
 /-- A scoped field refers to its physical root, even if a lexical
     binding of the same spelling would rename that root. -/

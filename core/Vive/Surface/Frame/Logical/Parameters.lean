@@ -101,9 +101,16 @@ def placeIndex : Parse Expr := do
     return .literal t (← Surface.number t)
   return .name (← parseName)
 
+def placeSubscript (index : Parse Expr) : Parse Expr := do
+  let t ← Surface.peek
+  if t.text == "@" then
+    discard Surface.take
+    return .unary t (← index)
+  index
+
 def indexedFields (index : Parse Expr := placeIndex) : Parse (Expr × Array Token) := do
   discard Surface.take
-  let i ← index
+  let i ← placeSubscript index
   Surface.expect "]"
   return (i, ← directFields)
 
@@ -292,13 +299,17 @@ def addDefaults (known : PlaceTypes) (xs : List Parameter) (named : Std.HashMap 
     | some binding => m.insert p.name binding
     | none => m) known.inputOpenings
   let editInputs := if edit then xs.foldl (fun s p => s.insert p.name) known.editInputs else known.editInputs
-  {known with named, editInputs, inputOpenings}
+  {known with named, editInputs, inputOpenings, locals? := some (known.locals?.getD known.named)}
+
+def addPlaces (known : PlaceTypes) (xs : List Parameter) (named : Std.HashMap String String) : PlaceTypes :=
+  let locals? := known.locals?.map fun types => xs.foldl (fun m p => m.insert p.name p.ty) types
+  {known with named, locals?}
 
 def namedDefaults (known : PlaceTypes) (part : HeaderPart) (edit := false) : Parse PlaceTypes := do
   modify declarationGroups
   let xs ← parameters ["<eof>"] part {}
   let named ← xs.foldlM remember known.named
-  return if part matches .roles then addDefaults known xs named edit else {known with named}
+  return if part matches .roles then addDefaults known xs named edit else addPlaces known xs named
 
 def signatureDefaults (known : PlaceTypes) : Parse PlaceTypes := do
   Surface.expect "signature"
@@ -313,18 +324,8 @@ def placeDefaults (known : PlaceTypes) : Parse PlaceTypes := do
     return {known with defaultType := some ty}
   namedDefaults known .places
 
-def placeSettings (known : PlaceTypes) : Parse (PlaceTypes × Option Source.ArithmeticMode) := do
-  if (← Surface.peek).text == "defaults" then
-    let (ty,mode) ← typePolicy
-    return ({known with defaultType := some ty}, some mode)
-  return (← placeDefaults known, none)
-
-def readPlaceSettings (path : String) (line : Nat) (text : String) (known : PlaceTypes) :
-    Except String (PlaceTypes × Option Source.ArithmeticMode) := do
-  return (← Pass.finish (placeSettings known) {path,tokens := ← lexFrame path text line}).1
-
 def placeTypes (path : String) (line : Nat) (text : String) (known : PlaceTypes) : Except String PlaceTypes := do
-  return (← readPlaceSettings path line text known).1
+  return (← Pass.finish (placeDefaults known) {path,tokens := ← lexFrame path text line}).1
 
 def frameState : Parse String := do
   Surface.expect "%"

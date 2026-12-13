@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Syntax.Scope
+import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Lexer.ASCII
 import Vive.Surface.Pass.Recursion
 
@@ -16,7 +17,6 @@ structure Cursor where
   recordHeads : Bool := false
   statementHeads : StatementHeads := {}
   placeNames : Std.HashSet String := {}
-  procedureNames : Std.HashMap String String := {}
   collectedCalls : Option (List String) := none
   logicalFrame : Bool := false
   fieldNames : NamedPlaces := {}
@@ -31,7 +31,7 @@ def Cursor.placeExpr (c : Cursor) (t : Token) : Expr :=
   | some path => path.expression t
 
 def Cursor.hasPlace (c : Cursor) (name : String) :=
-  c.placeNames.contains name || c.procedureNames.contains name
+  c.placeNames.contains name
 
 /-- Field labels and vacant arguments can be place names before any
     local of that name exists. Expression heads still use `hasPlace`
@@ -140,7 +140,7 @@ def Parser.power (s : String) : Nat :=
   match s.front with
   | '|' => if s == "||" then 1 else 6
   | '&' => if s == "&&" then 2 else 8
-  | '=' | '!' => if s == "==" || s == "!=" then 3 else 0
+  | '=' | '!' => if s == "==" || s == "!=" then 4 else 0
   | '<' | '>' => if s == "<<" || s == ">>" then 9 else 4
   | '^' => 7
   | '+' | '-' => if s == "->" then 0 else 10
@@ -162,15 +162,17 @@ abbrev Cursor.shadows (c : Cursor) (name : String) := c.hasPlace name || c.field
 
 @[inline] def transferWord (name : String) := name == "edit" || name == "move"
 
-/-- A statement's implicit separator can follow a transfer word. Decide
-    here, where both names have their lexical roles. A written comma, a
-    place named `edit` or `move`, and two fresh outputs stay positional. -/
+@[inline] def accessPrefix (word next : String) :=
+  (word == "&" && next != "(") || (transferWord word && Frame.placeName next)
+
+/-- An inserted separator can join a mode to a place. A written comma
+    always starts a new operand. Neither decision needs name lookup. -/
 def Cursor.separatedMode (c : Cursor) (i : Nat) :=
   let mode := (c.tokens[i]?).getD c.tokens.back!
   transferWord mode.text &&
     let gap := (c.tokens[i+1]?).getD c.tokens.back!
     gap.text == "," && c.tokens[i+2]?.any fun owner =>
-      gap.insertedBefore owner && c.logicalFrame && !c.shadows mode.text && c.shadows owner.text
+      gap.insertedBefore owner && c.logicalFrame && Frame.placeName owner.text
 
 def Cursor.openedMember? (c : Cursor) (name : String) : Except String (Option Nat) :=
   if c.shadows name then .ok none

@@ -55,7 +55,7 @@ def qualified (symbol : String) (bare : Bool) : Parse String := do
 /-- When a nested table forwards a place, the outer row has already
     joined its fields and indices into one cell. -/
 def pathCell (s : String) :=
-  (Lexer.letter (Lexer.byteAt s 0) || privateName s) && (s.contains '[' || s.contains '.')
+  (Lexer.letter (Lexer.byteAt s 0) || privateName s) && (s.contains '[' || s.contains '.') && !Core.ByteLiterals.binary s
 
 def placeCell (s : String) := placeName s || pathCell s
 
@@ -66,7 +66,7 @@ def groupCell (s : String) :=
 
 def value (bare := false) : Parse String := do
   let t ← take
-  if t.text.startsWith "\"" then
+  if Core.ByteLiterals.quoted t.text then
     if let .error e := Core.ByteLiterals.decode t.text then syntaxError t e
     return t.text
   if placeCell t.text then
@@ -116,10 +116,11 @@ def locatedRow : Parse (Nat × Array String) := do
 
 def tableLine : Parse (Array (Nat × Array String)) := series locatedRow moreTableRows
 
-def tableName : Parse Token := do
+def tableName : Parse (Bool × Token) := do
+  let exported ← accept "pub"
   expect "static"
   expect "table"
-  identifier
+  return (exported, ← identifier)
 
 /-- An enclosing expansion can join a braced name into one token
     or supply the private symbol of a statement fragment. -/

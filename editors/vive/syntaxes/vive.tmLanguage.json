@@ -28,7 +28,7 @@
       }
     },
     {
-      "match": "\\b(domain|types?|calls|codes|struct|record|resource|sum|variant|interface|frame|opaque|signature)\\s+(?!edit:)([A-Za-z_]\\w*)",
+      "match": "\\b(domain|types?|calls|codes|packed|host|record|resource|variant|interface|frame|opaque(?!\\s+(?:mobile|record|variant)\\b)|signature)\\s+(?!edit:)([A-Za-z_]\\w*)",
       "captures": {
         "1": { "name": "storage.type.vive" },
         "2": { "name": "entity.name.type.vive" }

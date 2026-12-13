@@ -17,19 +17,21 @@ private def region (index : Nat) (ty : String) (values : List String) (writable 
     [s!"  for (size_t i = 0; i < {size}; ++i) printf(\"%02x\", (unsigned){name}[i]);","  putchar('\\n');"] else []
   ⟨[(pointer,name),("size_t",size)],some ("  " ++ ty ++ " " ++ name ++ "[] = {" ++ initializer ++ "};"),observe⟩
 
-private def number (rep : Core.IntRep) (n : UInt64) : ArgumentC :=
-  {parameters := [(rep.ctype,s!"({rep.ctype})UINT64_C({n})")]}
-
-private def argument (i : Nat) (a : Argument) : ArgumentC :=
+private def argument (i : Nat) (s : Core.Slot) (a : Argument) : ArgumentC :=
+  let scalar := fun (ty value : String) =>
+    if s.hostEdit then
+      {parameters := [(ty ++ " *",s!"&in{i}")], declaration := some s!"  {ty} in{i} = {value};" : ArgumentC}
+    else {parameters := [(ty,value)]}
+  let number := fun (rep : Core.IntRep) (n : UInt64) => scalar rep.ctype s!"({rep.ctype})UINT64_C({n})"
   match a.value with
   | .word rep n => number rep n
   | .fp p bits => number p.hostRep bits.toNat.toUInt64
-  | .boolean b => {parameters := [("bool",toString b)]}
+  | .boolean b => scalar "bool" (toString b)
   | .bytes data writable => region i "uint8_t" (data.data.toList.map (toString ·.toNat)) writable
   | .span data => region i "uint64_t" (data.toList.map fun n => s!"UINT64_C({n})") false
 
-def caller (abi : HostCall) : String :=
-  let arguments := abi.arguments.mapIdx argument
+def caller (abi : HostCall) (entry : Core.Proc) : String :=
+  let arguments := ((entry.args.filter (·.live)).zip abi.arguments).mapIdx fun i (s,a) => argument i s a
   let indices := List.range abi.outputs.size
   let parameters := arguments.flatMap (·.parameters) ++ indices.map fun i =>
     (abi.outputs[i]!.2.ctype ++ " *",s!"&out{i}")

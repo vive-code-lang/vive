@@ -3,7 +3,6 @@ import Vive.Source.Module.Files
 import Vive.Surface.Frontend
 import Vive.Compiler.Correspondence.Lexical.Module
 import Vive.Compiler.Correspondence.Lexical.Link
-import Vive.Source.Module.Values
 import Vive.Surface.ModuleGraph.Traversal
 
 /-! Connect an independently resolved lexical module to a selected
@@ -20,9 +19,7 @@ def resolveText (text : String) (path := "<source>") : Result Surface.Frontend :
 
 def resolveFiles (files : Vive.Source.Files) : Result Surface.Frontend := do
   let some (file,text) := files.texts.head? | throw "missing entry document"
-  match files.surfaceCaptures[file]? with
-  | some saved => files.admitValues (← Surface.ModuleGraph.restore saved (files.lexicalTexts.insertMany files.texts))
-  | none => resolveText text file
+  resolveText text file
 
 def Program.resolved (source : Result Surface.Frontend) : Result Program :=
   source.map fun front => ofModule front.checked

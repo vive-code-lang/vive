@@ -61,7 +61,7 @@ theorem Point.column (h : Point path f n text row) : 0 < row.column ∧ row.colu
   obtain ⟨_,t,p,tail,_,_,kw,_,eq,_,_,col⟩ := h.spelling
   have len : 0 < t.text.toList.length := by
     simp only [Keyword,List.mem_cons,List.not_mem_nil,or_false] at kw
-    rcases kw with h|h|h|h <;> rw [h] <;> decide
+    rcases kw with h|h|h <;> rw [h] <;> decide
   change 0 < row.column ∧ row.column ≤ text.toList.length
   rw [eq,col]
   simp only [List.length_append]

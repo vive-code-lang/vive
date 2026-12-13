@@ -13,7 +13,7 @@ def boundary (layout : Bool) (line : String) := Source.codeBoundary layout line.
 def document (path text : String) (index : Nat) : Source.Declaration :=
   let lines := text.splitOn "\n"
   let types := Thunk.mk fun _ => Surface.Frame.ColumnTypes.preceding lines.toArray index
-  let words := Surface.Frame.Codes.namedMacro (Source.tokens lines[index]!)
+  let words := Surface.Frame.Codes.namedMacro (Source.catalogWords lines[index]!.toSubstring)
   let rows := fun (layout : Bool) =>
     let body := ((lines.drop (index+1)).takeWhile (!boundary layout ·)).zipIdx (index+2)
     body.filterMap fun (raw,n) => do
@@ -21,7 +21,8 @@ def document (path text : String) (index : Nat) : Source.Declaration :=
       guard (!xs.isEmpty)
       return (⟨n, .text xs, some path, 1⟩ : Source.Line)
   let vocabulary := Surface.Frame.CodeLookup.vocabulary path index words (fun layout => (rows layout).toArray)
-  { header := ⟨index+1, .text words, some path, 1⟩
+  { exported := Source.RowHead.begins lines[index]!.toSubstring ["pub"]
+    header := ⟨index+1, .text words, some path, 1⟩
     body := Surface.Frame.CodeColumns.complete (Surface.Frame.ColumnTypes.capture types vocabulary) }
 
 def header? : List String → Option (String × String × Option String)

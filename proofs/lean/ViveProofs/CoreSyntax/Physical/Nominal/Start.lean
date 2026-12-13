@@ -18,7 +18,7 @@ def Kind.word : Kind → String
   | .owned => "opaque"
 
 inductive Modifiers where
-  | plain | hidden | mobile | hiddenMobile | sealed
+  | plain | hidden | mobile | hiddenMobile | sealed | sealedMobile
 
 namespace Modifiers
 
@@ -28,24 +28,25 @@ def words : Modifiers → List String
   | .mobile => ["mobile"]
   | .hiddenMobile => ["private","mobile"]
   | .sealed => ["sealed"]
+  | .sealedMobile => ["sealed","mobile"]
 
 def allowed : Modifiers → Kind → Prop
   | .plain, _ => True
   | .hidden, k => k ≠ .host ∧ k ≠ .owned
-  | .mobile, k => k = .record ∨ k = .resource
-  | .hiddenMobile, k => k = .record
-  | .sealed, k => k = .variant
+  | .mobile, k => k = .record ∨ k = .resource ∨ k = .variant
+  | .hiddenMobile, k => k = .record ∨ k = .variant
+  | .sealed, k | .sealedMobile, k => k = .variant
 
 def isPrivate : Modifiers → Bool
-  | .hidden | .hiddenMobile | .sealed => true
+  | .hidden | .hiddenMobile | .sealed | .sealedMobile => true
   | _ => false
 
 def movable : Modifiers → Bool
-  | .mobile | .hiddenMobile => true
+  | .mobile | .hiddenMobile | .sealedMobile => true
   | _ => false
 
 def expose : Modifiers → Bool
-  | .sealed => true
+  | .sealed | .sealedMobile => true
   | _ => false
 
 def text (m : Modifiers) (k : Kind) (more : List String) := m.words ++ k.word :: more
@@ -70,16 +71,20 @@ theorem start_iff : nominalHead words ↔ Start words := by
     unfold nominalHead at h
     split at h <;> simp [or_assoc] at h
     · rcases h with rfl
-      exact ⟨.sealed,.variant,_,by simp [Modifiers.allowed],rfl⟩
+      exact ⟨.sealedMobile,.variant,_,by simp [Modifiers.allowed],rfl⟩
     · rcases h with rfl
-      exact ⟨.hiddenMobile,.record,_,by simp [Modifiers.allowed],rfl⟩
+      exact ⟨.sealed,.variant,_,by simp [Modifiers.allowed],rfl⟩
+    · rcases h with rfl | rfl
+      · exact ⟨.hiddenMobile,.record,_,by simp [Modifiers.allowed],rfl⟩
+      · exact ⟨.hiddenMobile,.variant,_,by simp [Modifiers.allowed],rfl⟩
     · rcases h with rfl | rfl | rfl
       · exact ⟨.hidden,.record,_,by simp [Modifiers.allowed],rfl⟩
       · exact ⟨.hidden,.resource,_,by simp [Modifiers.allowed],rfl⟩
       · exact ⟨.hidden,.variant,_,by simp [Modifiers.allowed],rfl⟩
-    · rcases h with rfl | rfl
+    · rcases h with rfl | rfl | rfl
       · exact ⟨.mobile,.record,_,by simp [Modifiers.allowed],rfl⟩
       · exact ⟨.mobile,.resource,_,by simp [Modifiers.allowed],rfl⟩
+      · exact ⟨.mobile,.variant,_,by simp [Modifiers.allowed],rfl⟩
     · rcases h with rfl | rfl | rfl | rfl | rfl
       · exact ⟨.plain,.record,_,by simp [Modifiers.allowed],rfl⟩
       · exact ⟨.plain,.resource,_,by simp [Modifiers.allowed],rfl⟩

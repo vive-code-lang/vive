@@ -1,5 +1,10 @@
 host Point value:word
 
+pub fn exchange(take left right:word, go:bool) -> right left ! left right
+  left +%= 1
+  guard go
+  return
+
 proc scan_status in data:bytes stop:word cursor?:word value?:word ok = cursor value err = cursor value
   set cursor 0
   set value 999

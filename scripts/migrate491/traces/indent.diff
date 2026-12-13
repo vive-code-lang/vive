@@ -1,0 +1,17 @@
+--- a/core/Vive/Surface/Frame/Logical.lean
++++ b/core/Vive/Surface/Frame/Logical.lean
+@@ -237,4 +237,14 @@
+   let (groups,scopedBody) ← CodeScope.read path tokens tables.codes names
+   let expanded ← Static.expandWithQueries tables path (placeCalls scopedBody)
++  if scopedBody.any (·.text == "static") then
++    let starts := fun (ts : Array Token) =>
++      ts.foldr (fun t m => m.insert t.line t.column) ({} : Std.HashMap Nat Nat)
++    let original := starts scopedBody
++    let shifts := (starts expanded.tokens).toList.filterMap fun (line,col) =>
++      let removed := original.getD line col - col
++      if removed == 0 then none else some (line,removed)
++    if !shifts.isEmpty then
++      let event := Lean.Json.arr #[Lean.toJson "indent",Lean.toJson path,Lean.toJson shifts]
++      dbg_trace ("VIVE491 " ++ event.compress)
+   let rules ← ResultRules.expand path expanded.tokens
+   let qualified ← CodeScope.resolve path groups (← InputGroup.bind path h (selectPaths rules))

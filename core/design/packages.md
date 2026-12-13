@@ -14,6 +14,7 @@ Create a temporary project with a program and a test. The program parses a decim
 project=$(mktemp -d)
 cat > "$project/vive.toml" <<'TOML'
 [package]
+language = "1"
 name = "calculator"
 version = "1"
 [dependencies]
@@ -56,12 +57,21 @@ A program or test entry is a public procedure with no inputs and at most one res
 
 The shorter commands select the package driver for a directory or a manifest path. You can omit `DIR` when running the driver in the directory with `vive.toml`. `./vive package --help` lists the explicit package commands and flags.
 
+## Choose a language and compiler release
+
+Every source package, including each dependency, declares `language = "1"` under `[package]`. A standalone file uses language 1 when you pass it to a Vive 1.x compiler. A package's `version` identifies the package in dependencies, grants and diagnostics. For example, a library named `codec` with `version = "7"` still uses language 1 and its identity is `codec@7`.
+
+To require a minimum compiler release, set `min_compiler` to a 1.x version with all three components, such as `"1.0.0"`. Run `vive --version` to see the installed version. The driver compares the numeric release, ignoring wheel build suffixes. It checks every source manifest before reusing any compiled package. The [1.x compatibility policy](../../docs/spec/CPU.md#compatibility-policy) tells you what to expect when upgrading.
+
+For a [draft project](../../docs/migration.md), translate and check its sources before adding the language declaration. Repack draft `.vpkg` dependencies from migrated sources.
+
 ## Declare dependencies and exports
 
 `lib.vive` is the default Core source. The [guarded reader manifest](../tests/integration/packages/guarded/vive.toml) selects `client.vive`, imports a local library and publishes a C symbol.
 
 ```toml
 [package]
+language = "1"
 name = "guarded"
 version = "1"
 sources = ["client.vive"]
@@ -443,6 +453,7 @@ A template-only library can omit `sources`.
 
 ```toml
 [package]
+language = "1"
 name = "schema"
 version = "1"
 templates = ["rows.vive"]
@@ -666,6 +677,7 @@ public header gives C and C++ the same array.
 
 ```toml
 [package]
+language = "1"
 name = "levels"
 version = "1"
 
@@ -722,10 +734,10 @@ it in the loop. Editing the formula updates both the table and the loop.
 
 ### Share integer codes with a C or C++ caller
 
-Declare the names in order. Values start at zero and continue across lines. Append names to preserve existing values.
+Declare the names in order. Values start at zero and continue across lines. Use `pub` on the family to share its codes and lookup with other files. A generated family or table uses `pub static codes` or `pub static table`.
 
 ```text
-codes Color c lookup read_color
+pub codes Color c lookup read_color
   Red Green Blue
 end
 
@@ -831,8 +843,9 @@ Within a generated table or declaration family, a nested loop reads
 its selector before binding new names. If the outer `n` is 3,
 `static for {n} in ..{n}` gives `{n}` the values 0, 1 and 2 in its
 body. Bare `n` still means 3. Code-family members keep their
-spelling. A named static table resolves symbolic cells at each use.
-In `[filled items]`, an argument supplied for `items` occupies one
+spelling. A named static table supplies the same tokens to every client.
+Write an inline list to use the enclosing bindings. In `[filled items]`,
+an argument supplied for `items` occupies one
 cell. It can be a path such as `u8.max`, a grouped expression such
 as `(x +% 1)`, or a list such as `[2,3]` or `[]`.
 
@@ -842,7 +855,7 @@ transitive imports if the provider has no import path back to the consumer.
 Mutually importing files share literal families during declaration expansion.
 Their procedure bodies can also use the generated families.
 
-The optional trailing `lookup read_color` defines a public `fn read_color name:bytes -> tag:word` in the current namespace. It compares the complete spelling, including case, and refuses on a miss. Small vocabularies use literal comparisons. For larger vocabularies the compiler estimates the dependent reads of a binary search inside each bucket. If testing one candidate saves reads within the same storage budget, the compiler first groups spellings by byte length. For multiple lengths it tries the first and final windows of each spelling, choosing a salt per length to place every member in a distinct slot. If this placement fails, it lets the first window move within the key, using an offset indexed by length. A second placement strategy selects the group from the length and middle window, then uses a one-byte selector to locate two windows. Both strategies verify the entire spelling before returning its tag. The compiler uses a sorted bucket search when placement fails. Only declarations requesting lookup generate the private tables and [search procedure](../std/code_lookup.vive). Each generated table must fit Core's 65,536-element limit.
+The optional trailing `lookup read_color` defines `fn read_color name:bytes -> tag:word` with the family’s visibility. It compares the complete spelling, including case, and refuses on a miss. Small vocabularies use literal comparisons. For larger vocabularies the compiler estimates the dependent reads of a binary search inside each bucket. If testing one candidate saves reads within the same storage budget, the compiler first groups spellings by byte length. For multiple lengths it tries the first and final windows of each spelling, choosing a salt per length to place every member in a distinct slot. If this placement fails, it lets the first window move within the key, using an offset indexed by length. A second placement strategy selects the group from the length and middle window, then uses a one-byte selector to locate two windows. Both strategies verify the entire spelling before returning its tag. The compiler uses a sorted bucket search when placement fails. Only declarations requesting lookup generate the private tables and [search procedure](../std/code_lookup.vive). Each generated table must fit Core's 65,536-element limit.
 
 With `c`, the package header exposes `VIVE_CODES_COLOR`. To keep a different symbol for existing callers, specify it after `c`. Its list of names and ordinals can supply both an enum and a string table.
 
@@ -3927,6 +3940,40 @@ and [where the entry or its separate executor protects the worker call](../../pr
 when the worker requires a cancellation scope. These proofs assume
 live host storage and correct execution by the native toolchain.
 
+## Compare standard library releases
+
+Use a clean checkout of each release so the compiler and the standard
+library come from the same revision. From the candidate checkout, set
+`previous` to the path of the preceding 1.x release and run
+
+```sh
+reports=$(mktemp -d)
+(cd "$previous" && ./dev build packageCore && python3 scripts/std_contract.py > "$reports/previous.jsonl") &&
+./dev build packageCore &&
+python3 scripts/std_contract.py > "$reports/current.jsonl" &&
+diff -u "$reports/previous.jsonl" "$reports/current.jsonl"
+```
+
+The [release query](../../scripts/std_contract.py) admits each standard
+module as the sole selection in `std.modules`. It records the public
+declarations available through that selection, including defaults, ordered
+fields and exits, loan origins, generic requirements, method bindings,
+effects, provider trust, static rows and template parameters. A declaration
+can appear under several selectors. To inspect one, run
+`python3 scripts/std_contract.py option`.
+
+For an exclusive-slice procedure, effect and permission positions count
+the public slots from zero. If the first parameter is an exclusive child
+and the second is a lock, an effect on the lock names slot 1.
+The worker's private start and count positions are omitted.
+
+Review additions as well as changed or missing entries. A new variant case
+can make an existing match incomplete. A new method binding can select a
+different body. A `selectedCall` requirement depends on the concrete
+specialization. Replay [unchanged clients](../../docs/spec/CPU.md#release-checks)
+to exercise these choices, template expansion and observable behavior.
+Identical reports alone do not establish source compatibility.
+
 ## Pin a public promise
 
 Run `./vive package contract DIR --entry MODULE.MEMBER` to see the guarantees inferred for a public member. Omit `--entry` to inspect all members. Save the fields you intend to enforce in `api.json` and set `contract = "api.json"` under `[package]`. For a generic reader, the promise might be
@@ -3936,6 +3983,8 @@ Run `./vive package contract DIR --entry MODULE.MEMBER` to see the guarantees in
 ```
 
 Here a new generic requirement or the loss of either guarantee fails admission, even if current clients never instantiate the affected type. A replacement can relax requirements or add guarantees. `readOnly` lists scalar positions that accept read-only actuals. `bankWrites`, `trust` and `effects` set upper bounds. Unknown effects cannot satisfy an empty bound. `frame` pins input slots, loan origins, exit obligations and logical calling conventions. [Numeric schemes](../../surface/design/package-numeric-schemes.md) publish logical signatures and domain requirements and check each concrete instantiation.
+
+In `requires`, the string `"spawn"` means that callers must have worker launch authority. A replacement can remove this requirement. A procedure promised with `"requires":[]` cannot add it. [Authority and each exit](../../surface/spec/SPEC.md#s-effect-001)
 
 In `requires`, `binding.method` names a required method and `binding.types` lists its type arguments. If the requirement depends on selecting a default body, `when` identifies that application and `goal` contains the requirement.
 
@@ -3956,6 +4005,14 @@ archive=$(mktemp -d)
 
 Place the archive beside the client directory and change the dependency to `wire = { artifact = "../wire.vpkg" }`. The interface and native objects are trusted compiler outputs. Editable sources and VIR go through admission.
 
+For a module worker, `sourceEntry` preserves the public labels and modes
+alongside its positional slots. If `select(..)` forwards a local `x` and
+the provider changes the required input from `x` to `y`, the next build
+resolves the call again against `y`, even if both slots have the same type.
+An exclusive-slice function also keeps its public signature in source and
+compiled packages. For example, if `quantity` accepts `edit child:mutslice<word>`
+and `n:word=7`, a caller can write `quantity(edit child)?`. A change to
+the default takes effect on the next build.
 Each saved source slot carries a `mode` of `place`, `read`, `edit` or `value`.
 Core derives the required readonly positions from those slots after
 expanding the layout. If a compiled package cannot be decoded, the
@@ -4247,11 +4304,10 @@ When requests overlap, the package driver runs separate compiler processes.
 Sequential requests reuse the most recently idle process so the next phase
 can reuse its memory. The processes exit when the build ends.
 
-Files that open a type family share the package's index of visible declarations.
-For a short name such as `Key` in a file with `types Tree: *`, a cached result
-depends on the choice of `TreeKey` and the absence of competing declarations.
-If a new type could turn a call into a constructor, the package records that
-dependency too. A new, unrelated type leaves those choices unchanged.
+With `types Tree: Key`, the cache tracks the selected `TreeKey`
+and the local spelling `Key`. Adding `OtherKey` leaves the selection
+unchanged. The same rule applies to procedure selections such as
+`calls tree: lookup`.
 
 A call such as `counter.step()?` can depend on which interfaces
 provide `step` for the type of `counter`. The cache records the

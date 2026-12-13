@@ -29,7 +29,7 @@ def Builder.addLine (b : Builder) (line : Line) :=
   {b with lines := (b.lines ++ b.before).push line, before := #[]}
 
 def Builder.literal (b : Builder) (d : Proc) (line : Line) (token : String) : Result (Builder × String) := do
-  if token.front == '"' then
+  if ByteLiterals.quoted token then
     let size := b.byteLiterals.data.size
     let (name,pool) := b.byteLiterals.bind (← ByteLiterals.decode token) line.location
     let next := {b with byteLiterals := pool}

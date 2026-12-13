@@ -30,6 +30,7 @@ def header_examples(root):
     object_source = (root / 'object.vive').read_text()
     for symbol, reason in [('vv_obj_w', 'conflicts with a C type name'),
                            ('vv_buffer', 'conflicts with a C type name'),
+                           ('vv_rt_init', 'is reserved by the native runtime'),
                            ('main', 'is reserved by the native runtime')]:
         collision.write_text(object_source.replace('= foo', '= ' + symbol))
         rejected = subprocess.run([NATIVE, 'export', collision, 'entry', 'vive_entry',
@@ -56,28 +57,23 @@ no:
   return err
 end
 """)
-    def export(entry, symbol):
-        return subprocess.run([NATIVE, 'export', source, entry, symbol, '--trust-foreign-module', source],
-                              text=True, capture_output=True)
-
-    # The unbanked branch and the copied owner both require runtime.h.
-    for entry, symbol, conflict in [('flip', 'vive_pair_first', 'vive_pair_first'),
-                                    ('read', 'vive_read', 'vive_reserve_private')]:
-        result = export(entry, symbol)
-        assert result.returncode == 1 and f"'{conflict}' is reserved" in result.stderr, result.stderr
-    # A second root can bring runtime declarations into the shared namespace.
-    out = root / 'mixed'
-    for batch, symbol, conflict in [(['export-many', source, out], 'vive_pair_first', 'vive_pair_first'),
-                                    (['export-local', source], 'vive_read', 'vive_reserve_private')]:
-        result = subprocess.run([NATIVE, *batch, 'receive', symbol, 'flip', 'vive_flip',
-                                 '--trust-foreign-module', source], text=True, capture_output=True)
-        assert result.returncode == 1 and f"'{conflict}' is reserved" in result.stderr, result.stderr
-        assert not out.exists() and not result.stdout
-    # Selecting the provider alone omits the runtime and frees both names.
-    bare = export('receive', 'vive_pair_first')
-    bare.check_returncode()
-    subprocess.run([os.environ.get('CC', 'clang'), '-std=c11', '-I', CORE / 'runtime',
-                    '-x', 'c', '-c', '-', '-o', root / 'bare.o'], input=bare.stdout, text=True, check=True)
+    # Neither the copied owner nor the branch can take names from the provider
+    # or another public entry in the same translation unit.
+    unit = subprocess.check_output([NATIVE, 'export-local', source, 'receive', 'vive_pair_first',
+                                    'read', 'vive_init', 'flip', 'vive_allocation_policy',
+                                    '--trust-foreign-module', source], text=True)
+    caller = root / 'mixed.c'
+    caller.write_text(unit + """
+bool vive_reserve_private(uint64_t *out) { *out = 41; return true; }
+int main(void) {
+    uint64_t out;
+    return !(vive_pair_first(&out) && out == 41 && vive_init(NULL, 0, &out) && out == 41
+             && vive_allocation_policy(&out) && out == 1);
+}
+""")
+    subprocess.run([os.environ.get('CC', 'clang'), '-std=c11', '-pthread', '-I', CORE / 'runtime',
+                    caller, CORE / 'runtime/runtime.c', '-o', root / 'mixed'], check=True)
+    subprocess.run([root / 'mixed'], check=True)
 
 
 def observed_provider(root):

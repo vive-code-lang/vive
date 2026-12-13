@@ -4,7 +4,6 @@ import Vive.Source.Bodies.Dispatch
 import Vive.Source.Blocks
 import Vive.Source.FileNames
 import Vive.Surface.Frame.CodeColumns
-import Vive.Surface.Frame.Family.Arithmetic
 import Vive.Surface.Framed
 import Vive.Surface.Frame.Logical
 import Vive.Surface.Frame.Module
@@ -27,6 +26,7 @@ structure Context where
   calls : Surface.Frame.Callables
   tables : Surface.Frame.Tables
   codes : Surface.Frame.Codes
+  shapes : Surface.Frame.RecordShapes
   retain : Bool
   surfaceNotes : Bool := false
   sites : Array Surface.Frame.RowOrigin := #[]
@@ -37,9 +37,6 @@ structure State where
   helpers : Surface.GeneratedHelpers := {}
   blocks : Blocks.State
   embedded : Embedded := {}
-  arithmetic : ArithmeticMode := .checked
-  defaults : Surface.Frame.PlaceTypes := {}
-  qualifier : String := ""
 
 def State.append (s : State) (group : Array Declaration) : State :=
   {s with blocks.result.declarations := s.blocks.result.declarations ++ group}
@@ -108,17 +105,16 @@ def Context.logical (ctx : Context) (row : Rows.Row) (state : State) (header : S
     return (state.append ds,{})
   let (body,stop) := Rows.indented row
   let group ← Surface.Frame.Logical.lower ctx.path ctx.file header body (row.number + 1)
-    state.blocks.shapes ctx.calls state.blocks.framePlaces state.defaults state.arithmetic ctx.tables state.qualifier ctx.codes ctx.sites
+    state.blocks.shapes ctx.calls state.blocks.framePlaces ctx.tables ctx.codes ctx.sites
   return (state.appendFrame group,row.after.extent stop)
 
 def Context.elaborate (ctx : Context) (row : Rows.Row) (state : State) (d : Declaration) : Except String State := do
-  let shapes := state.blocks.shapes.declare d
   let ds ← if d.words.head? == some "codes" then
       -- parseCore remaps the generated rows and their diagnostics together.
       Surface.Frame.CodeColumns.elaborate (ctx.codes.columnScope d) d id
     else if NumericTables.starts d.words then NumericTables.read row d
-    else Surface.Frame.elaborateDeclaration ctx.calls shapes d
-  return {state.append ds with blocks.shapes := shapes}
+    else Surface.Frame.elaborateDeclaration ctx.calls state.blocks.shapes d
+  return state.append ds
 
 def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
   match directive ctx.headers ctx.interfaces row state.blocks.current ctx.surfaceNotes with
@@ -144,18 +140,8 @@ def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
     return ({state with blocks},{})
   | some (.surface decl) => ctx.surface row state decl
   | some (.instructions decl) => ctx.instructions row state decl
-  | some .arithmetic =>
-    let some mode := Surface.Frame.arithmeticMode? row.slice
-      | Surface.failAt ctx.path (Surface.Site.atPosition row.number 1) "S_SYNTAX" "expected arithmetic checked or wrapping, optionally followed by ambient"
-    return ({state with arithmetic := mode},{})
   | some (.note n) => return (state,row.after.extent (afterNote row n))
   | some .metadata => return (state,{})
-  | some .namespace_ =>
-    let qualifier ← namespacePrefix ctx.path row.number row.slice
-    return ({state with qualifier},{})
-  | some .places =>
-    let (defaults,mode) ← Surface.Frame.Logical.readPlaceSettings ctx.path row.number row.slice.toString state.defaults
-    return ({state with defaults, arithmetic := mode.getD state.arithmetic},{})
   | some (.interface stop ds) => return (← ds.foldlM (ctx.elaborate row) state, row.after.extent stop)
   | some (.logical header) => ctx.logical row state header
 

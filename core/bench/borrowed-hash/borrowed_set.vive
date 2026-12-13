@@ -32,7 +32,7 @@ fill:
   lt i n else probes
   call borrow_rank n mode i query rank else bad
   call borrow_pair rank key else bad
-  call set_insert<owner> set key inserted else bad_key
+  call set_insert_if_absent<owner> set key inserted else bad_key
   drop inserted
   add i i 1
   jump fill

@@ -1,0 +1,65 @@
+--- a/core/Vive/Surface/Frame/Operations.lean
++++ b/core/Vive/Surface/Frame/Operations.lean
+@@ -196,8 +196,22 @@
+ 
+ private def singleOperation (callArgs : Token → Compile CallArguments) (worker := false) : Compile (Site × List String) := do
++  let cursor := (← get).cursor
+   let ⟨start,policy,target⟩ ← syntaxP (CallHead.read worker)
+   let op ← callTarget target
+   if worker || !(policy matches .infer) || ((← get).logical.isSome && (← hasCall (Source.Targets.name op))) then
++    if !worker && !(policy matches .invoke) then
++      let pos := (← get).cursor.pos
++      let i := match policy with
++        | .permit _ => ((cursor.tokens.extract cursor.pos pos).findIdx? (·.text == "]")).getD 0 + 1
++        | .isolated => 1
++        | _ => 0
++      let t := cursor.tokens[cursor.pos+i]!
++      if t.text != "invoke" then
++        let event := Lean.Json.arr #[Lean.toJson "calls",Lean.toJson (cursor.path,t.line,t.column),Lean.toJson "invoke"]
++        dbg_trace ("VIVE491 " ++ event.compress)
+     return (start.toSite, ← invocation start op policy worker callArgs)
++  if op == "call" || op.startsWith "call." then
++    let event := Lean.Json.arr #[Lean.toJson "calls",Lean.toJson (cursor.path,start.line,start.column),Lean.toJson op]
++    dbg_trace ("VIVE491 " ++ event.compress)
+   let raw ← primitiveOperands start op (← arguments)
+   let hasScope := !(← get).calls.localTargets.isEmpty || (← get).logical.any (!·.qualifier.isEmpty)
+--- a/core/Vive/Surface/Frame/Expressions/Store.lean
++++ b/core/Vive/Surface/Frame/Expressions/Store.lean
+@@ -301,5 +301,5 @@
+     lhs := inner
+   if lhs.indexedMethodCall then
+-    invokeExpression lhs
++    invokeExpression lhs (some first)
+     expect ";"
+     return
+--- a/core/Vive/Surface/Frame/Expressions/Lower.lean
++++ b/core/Vive/Surface/Frame/Expressions/Lower.lean
+@@ -63,8 +63,13 @@
+ def expressionIndex (e : Expr) := evaluator.coordinateInput e
+ 
+-def invokeExpression (e : Expr) : Compile Unit := do
++def invokeExpression (e : Expr) (first? : Option Token := none) : Compile Unit := do
+   if forwardsTuple e then
+     if let some call ← expressionCall? e then
+       if let some names := call.callee.tupleNames? then
++        let t := first?.getD call.target
++        let c := (← get).cursor
++        let row := names.map fun n => (n,c.hasPlace n)
++        let event := Lean.Json.arr #[Lean.toJson "calls",Lean.toJson (c.path,t.line,t.column),Lean.toJson row]
++        dbg_trace ("VIVE491 " ++ event.compress)
+         let slots := names.toArray.map fun n => Destination.forwarded (call.target.toSite.token n)
+         return ← discard <| evaluator.callResults call (some slots)
+--- a/core/Vive/Surface/Frame/Expressions/Control.lean
++++ b/core/Vive/Surface/Frame/Expressions/Control.lean
+@@ -16,4 +16,11 @@
+   modify fun s => {s with cursor := next}
+   let (inputs,outputs) ← liftM (call.callee.testedInputs call.args)
++  if !outputs.isEmpty then
++    let site := ((← get).cursor.path,t.line,t.column)
++    let event := Lean.Json.arr #[Lean.toJson "calls",Lean.toJson site,Lean.toJson "receiver"]
++    dbg_trace ("VIVE491 " ++ event.compress)
++    let roles := (call.callee.inputs.length,outputs.map Prod.fst)
++    let info := Lean.Json.arr #[Lean.toJson "tested_receiver",Lean.toJson site,Lean.toJson roles]
++    dbg_trace ("VIVE491 " ++ info.compress)
+   discard <| evaluator.callResults {call with args := inputs} none (test? := some ⟨outputs,yes,no⟩)
+   return true

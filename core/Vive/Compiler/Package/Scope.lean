@@ -16,6 +16,8 @@ def dependencyCalls (deps : List Unit) : Result Surface.Frame.Callables := do
   for dep in deps do
     let publicNames := Std.HashSet.ofList (dep.members.filterMap fun m =>
       if m.signature.isPrivate then none else some m.signature.name)
+    -- An exclusive-slice signature has only private physical workers.
+    let publicNames := publicNames.insertMany (dep.slices.map (·.source.name))
     for file in dep.headers do
       for d in file.declarations do
         calls := calls.withType d
@@ -24,6 +26,8 @@ def dependencyCalls (deps : List Unit) : Result Surface.Frame.Callables := do
         if d.isPrivate then calls := calls.hide name d.header
         else if publicNames.contains name then calls := calls.insert name c
   for dep in deps do
+    let indirect := Std.HashSet.ofList (dep.members.filterMap fun m =>
+      if m.signature.nativeLeaf matches some (.indirect _) then some m.signature.name else none)
     for (name,row) in dep.methods do
       let some c := calls.find? name | continue
       if c.frame.member.isNone then continue
@@ -31,9 +35,9 @@ def dependencyCalls (deps : List Unit) : Result Surface.Frame.Callables := do
         let key := c.memberKey name
         let types := family.associated.map Core.Ty.spelling
         calls := {calls with associated := calls.associated.insert key (.ordered types family.params)}
-      for (types,_) in row.targets do
+      for (types,target) in row.targets do
         let key := c.memberKey types.head!.spelling
-        calls := {calls with associated := calls.associated.insert key (.ordered (types.tail!.map Core.Ty.spelling))}
+        calls := {calls with associated := calls.associated.insert key (.ordered (types.tail!.map Core.Ty.spelling) [] (indirect.contains target))}
   return calls
 
 /-- Apply the same key and collision rules to imported and queried templates. -/

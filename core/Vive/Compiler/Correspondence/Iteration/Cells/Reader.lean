@@ -32,7 +32,7 @@ instance : Decidable (Layout.condition l c facts target op) := by unfold Layout.
 
 def rule (p : Order.Program) (l : Layout) (r : Iteration.Range) (target : String) (pc : Nat) (facts : Facts) (op : Op) : Prop :=
   retains p.graph l.parent op ∧ l.condition r.index facts target op ∧
-    (pc = r.seed → r.first = .lit 0 ∧ role r.index facts (.reg r.limit) = some .requested)
+    (pc = r.seed → r.first = .lit 0 ∧ r.inclusive = false ∧ role r.index facts (.reg r.limit) = some .requested)
 
 instance : Decidable (rule p l c name pc facts op) := by unfold rule; infer_instance
 
@@ -128,10 +128,10 @@ theorem Valid.bounds (checked : Valid p l initial.size c name) (picked : c.deliv
     · exact ih earlier
     obtain ⟨a,b,seed,first,read,rfl,rfl⟩ := c.opened picked here
     obtain ⟨_,_,facts,seen,held⟩ := checked.before input (records_iff.mp ⟨_,prior⟩)
-    obtain ⟨zero,count⟩ := (checked.condition _ facts _ _ _ seen site).2.2 seed
+    obtain ⟨zero,exclusive,count⟩ := (checked.condition _ facts _ _ _ seen site).2.2 seed
     rw [zero] at first
     cases first
-    rw [held.value count read]
+    rw [held.value count read,exclusive]
     exact ⟨rfl,rfl⟩
 
 /-- The loop and all calls to its selected target share the same

@@ -22,7 +22,7 @@ def byteLiteralOperands (line : Line) : List Nat :=
     | some "bytes.len" | some "bytes.load" | some "bytes.read" | some "bytes.window" => [2]
     | some "bytes.equal" => [2,3]
     | _ => []
-  views.filter fun i => line.words[i]?.any (·.startsWith "\"")
+  views.filter fun i => line.words[i]?.any ByteLiterals.quoted
 
 def needsPreparation (d : Proc) (results : MatchResults) :=
   results.originals?.isSome || d.body.any (fun l => l.words.head? == some "call" || l.words.head? == some "view.open" ||

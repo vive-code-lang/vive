@@ -13,20 +13,14 @@ structure RangeEdit where
 /-- Where the omitted inputs of one positional run come from. -/
 private inductive Supply where
   | scope
-  | fields (path : String) (locals : Bool)
+  | fields (path : String)
   | literal (spelling : String)
   deriving BEq
 
 private def Supply.spelling : Supply → String
   | .scope => ".."
-  | .fields path locals => ".." ++ path ++ if locals then " .." else ""
+  | .fields path => ".." ++ path
   | .literal token => ".." ++ token
-
-private def Supply.extend? (a b : Supply) : Option Supply :=
-  match a, b with
-  | .fields p _, .scope | .scope, .fields p _ => some (.fields p true)
-  | .fields p _, .fields q _ => if p == q then some a else none
-  | _, _ => if a == b then some a else none
 
 /-- Try a scalar literal or a named place, including a converted field.
     Only rechecking the enclosing procedure can authorize the edit. -/
@@ -43,7 +37,7 @@ private def inputSource? (e : Surface.Expr) (name : String) : Option Supply := d
   let path := root.text :: tail
   guard (path.getLast? == some name)
   if tail.isEmpty then return .scope
-  return .fields (".".intercalate path.dropLast) false
+  return .fields (".".intercalate path.dropLast)
 
 /-- The same ranges can supply call inputs and tuples of local results. -/
 private abbrev Operand := Nat × Nat × Surface.Expr
@@ -63,12 +57,12 @@ private def bestRange? (args : Array Operand) (names : List String) (call : Bool
   for ((start,stop,arg),name) in args.toList.zip names do
     let some source := inputSource? arg name | run := none; continue
     if !call && source == .scope then run := none; continue
-    let prior := run.bind fun (begin_,last) => (last.extend? source).map (begin_,·)
-    let (begin_,joined) := prior.getD (start,source)
-    run := some (begin_,joined)
+    let prior := run.filter (·.2 == source)
+    let begin_ := (prior.map Prod.fst).getD start
+    run := some (begin_,source)
     let convertedField := !call && (arg matches .call ..) && (source matches .fields ..)
     unless prior.isSome || convertedField do continue
-    let text := joined.spelling
+    let text := source.spelling
     let gain := stop - begin_ - text.length
     if gain > saved then
       best := some {start := begin_, stop, text}

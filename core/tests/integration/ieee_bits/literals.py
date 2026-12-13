@@ -44,7 +44,7 @@ def literals(work):
     # Constructing a constant must preserve a worker's fault-free contract.
     (work/'pair.vive').write_text('fn pair -> a b:f32\n  a = 1.0\n  b = -2.5\n')
     manifest = work/'vive.toml'
-    manifest.write_text('[package]\nname="pair"\nversion="1"\nsources=["pair.vive"]\n'
+    manifest.write_text('[package]\nlanguage="1"\nname="pair"\nversion="1"\nsources=["pair.vive"]\n'
                         '[exports]\npair="vive_pair"\n')
     contract = subprocess.check_output([CORE/'.lake/build/bin/vive', 'package', 'contract',
                                         manifest, '--cache', work/'cache'])

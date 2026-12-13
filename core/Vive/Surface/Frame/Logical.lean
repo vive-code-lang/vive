@@ -8,7 +8,6 @@ import Vive.Surface.Frame.Logical.Static
 import Vive.Surface.Frame.Logical.Layout.Line
 import Vive.Surface.Frame.Logical.Updates
 import Vive.Surface.Frame.Logical.ColumnTest
-import Vive.Surface.Frame.Logical.AssignmentRules
 import Vive.Surface.Frame.Logical.Calls
 import Vive.Surface.Frame.Codes
 
@@ -57,29 +56,6 @@ def render (path : String) (tokens : Array Token) (codes : Codes) (start stop : 
       s!"expected an indented block after '{first.text}', start its body beyond column {first.column}"
   return emission
 
-/-- Read the whole group before inserting statement delimiters when
-    a destination introduces ordered values. -/
-def assignmentEnd (ts : Array Token) (i last : Nat) :=
-  if ResultRules.assignmentHead ts i last then
-    Rows.indented ts ts[i]!.column last
-  else last
-
-theorem assignment_forward (ts : Array Token) (i last : Nat) : last ≤ assignmentEnd ts i last := by
-  unfold assignmentEnd
-  split
-  · exact Rows.indented_forward _ _ _
-  · exact Nat.le_refl _
-
-def ordinaryRow (ts : Array Token) (i stop last : Nat) :=
-  stop == last && (AssignmentRules.foldedHead? ts i last).isNone
-
-def renderRegion (path : String) (ts : Array Token) (codes : Codes) (enabled : Bool)
-    (i stop : Nat) (row : Nat × Bool) : Except String Emission := do
-  if ordinaryRow ts i stop row.1 then return ← render path ts codes i stop row.2
-  let raw := ts.extract i stop
-  let group ← if enabled then codes.resolve path raw else pure raw
-  AssignmentRules.indented path group
-
 def boundary (head : Token) (out : Array Token) :=
   if head.text == "\n" then out else out.push head
 
@@ -95,9 +71,8 @@ def walk (path : String) (tokens : Array Token) (codes : Codes) (hasCodes : Bool
     else
       have progress : pos < (scan tokens tokens[pos].line hasCodes pos false).1 := scan_progress active
       let row := scan tokens head.line hasCodes pos false
-      have extended := assignment_forward tokens pos (scan tokens tokens[pos].line hasCodes pos false).1
-      let stop := assignmentEnd tokens pos row.1
-      let emission ← renderRegion path tokens codes hasCodes pos stop row
+      let stop := row.1
+      let emission ← render path tokens codes pos stop row.2
       let level := if emission.ending.opens then tokens[stop]!.column else head.column
       let parents := if emission.ending.opens then head.column :: parents else parents
       walk path tokens codes hasCodes stop level parents (emission.write out)
@@ -125,8 +100,8 @@ def Header.bindings (h : Header) : List PlaceBinding := Id.run do
   return openings.map fun b =>
     if b.names matches .fields [] then {b with names := .remaining bound} else b
 
-def Header.exits (h : Header) (arithmetic : ArithmeticMode := .checked)
-    (qualifier := "") : Except String LogicalExits := do
+def Header.exits (h : Header) (arithmetic : ArithmeticMode := h.arithmetic)
+    (qualifier := h.qualifier) : Except String LogicalExits := do
   let procedure := h.declaration.procedure.get!
   let claimed := h.inputs.filter (·.mode == "take")
   let cleanup := fun (fields : List String) =>
@@ -235,17 +210,14 @@ end InputGroup
 def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (names : List CodeSelection) (h : Header := default) :
     Except String ScopedBody := do
   let (groups,scopedBody) ← CodeScope.read path tokens tables.codes names
-  let expanded ← Static.expandWithQueries tables path (placeCalls scopedBody)
-  let rules ← ResultRules.expand path expanded.tokens
-  let qualified ← CodeScope.resolve path groups (← InputGroup.bind path h (selectPaths rules))
+  let expanded ← expandStatic tables path (placeCalls scopedBody)
+  let qualified ← CodeScope.resolve path groups (← InputGroup.bind path h (selectPaths expanded))
   let result ← normalizeBody path (← Layout.read path (markedInputs qualified) tables.codes)
-  let keys := CodeScope.queries tables.codes groups qualified expanded.queries
-  return ⟨result,⟨CodeScope.symbols groups result,keys⟩⟩
+  return ⟨result,CodeScope.symbols groups result⟩
 
 def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope := {}) : Except String ScopedBody := do
   let s := h.expression[0]!.toSite
-  let body := if h.expression[0]!.text == "if" || h.outputs.isEmpty then h.expression
-    else Terminal.result h.expression
+  let body := #[s.token "return"] ++ h.expression
   prepareBody path (body.push (s.token "<eof>")) tables h.codeNames h
 
 /-- A static binder may still supply a private selector. Keep its
@@ -263,20 +235,13 @@ def privateTokens (sites : Array RowOrigin) (ts : Array Token) (defer := false) 
         | .member key => if defer then {t with text := key,role := .member (privateSymbol t.text)}
                          else {t with text := key}
 
-def Header.anonymousOutput (h : Header) := h.outputs.any (·.name == anonymousResult)
-
-def Header.hasFinalValue (h : Header) := h.anonymousOutput || h.outputs.length > 1
-
-def Header.indented (h : Header) (path : String) (ts : Array Token) :=
-  if h.hasFinalValue then Terminal.mark path ts (!h.anonymousOutput) else .ok ts
-
 def bodyTables (tables : Family.Scope) (sites : Array RowOrigin) : Family.Scope :=
   {tables with sites}
 
 def Header.body (h : Header) (path source : String) (firstLine : Nat) (tables : Family.Scope := {})
     (sites : Array RowOrigin := #[]) : Except String ScopedBody := do
   let tokens ← lexFrame path source firstLine
-  if h.expression.isEmpty then prepareBody path (← h.indented path (privateTokens sites tokens true)) (bodyTables tables sites) h.codeNames h
+  if h.expression.isEmpty then prepareBody path (privateTokens sites tokens true) (bodyTables tables sites) h.codeNames h
   else if _extra : tokens.size > 1 then
     failAt path tokens[0].toSite "S_SYNTAX" "unexpected indented text after an inline body"
   else h.expressionBody path (bodyTables tables sites)

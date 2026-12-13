@@ -72,15 +72,15 @@ def forwarding (w : Function) (ts : Tokens) : Option Function := do
   let private_ := (List.range n).map fun i => s!"&locals[{i}]"
   let frame := String.intercalate ", " (public_++private_)
   let args := String.intercalate ", " ("frame" :: h.params.map Variable.name)
-  let init := if h.reserved then s!"vive_init_private_at(locals, {n}, first);" else s!"vive_init_private(locals, {n});"
-  let cleanup := if w.catalog.observed then s!"vive_dispose(locals, {n});" else ""
+  let init := if h.reserved then s!"vv_rt_init_private_at(locals, {n}, first);" else s!"vv_rt_init_private(locals, {n});"
+  let cleanup := if w.catalog.observed then s!"vv_rt_dispose(locals, {n});" else ""
   let required := s!"struct vive_row locals[{n}]" ++ " = {0};" ++ init ++
     "struct vive_row *frame[] = {" ++ frame ++ "};" ++ s!"int status = {w.symbol}({args});" ++ cleanup ++ "return status;}"
   let rest ← consume required ts
   if h.reserved then
     let (entry,tail) ← header rest
     guard (!entry.reserved && entry.name == symbol && matchesHeader w entry)
-    let actuals := String.intercalate ", " (s!"vive_reserve_private({n})" :: "banks" :: entry.params.map Variable.name)
+    let actuals := String.intercalate ", " (s!"vv_rt_reserve_private({n})" :: "banks" :: entry.params.map Variable.name)
     guard (tail == (← Scalar.Lexer.tokenize ("{return " ++ h.name ++ "(" ++ actuals ++ ");}")))
   else
     guard rest.isEmpty

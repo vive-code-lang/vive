@@ -54,10 +54,10 @@ def ordinary (path : String) (d : Vive.Source.Declaration) (p : Vive.Source.Proc
    sig := [],frame := some p.frame,peer? := d.peer?,cold := p.cold,isPrivate := d.isPrivate,body := d.body.map (locatedLine path)}
 
 def nominalHead : List String → Bool
-  | "sealed" :: kind :: _ => kind == "variant"
-  | "private" :: "mobile" :: kind :: _ => kind == "record"
+  | "sealed" :: "mobile" :: kind :: _ | "sealed" :: kind :: _ => kind == "variant"
+  | "private" :: "mobile" :: kind :: _ => kind == "record" || kind == "variant"
   | "private" :: kind :: _ => kind == "record" || kind == "resource" || kind == "variant"
-  | "mobile" :: kind :: _ => kind == "record" || kind == "resource"
+  | "mobile" :: kind :: _ => kind == "record" || kind == "resource" || kind == "variant"
   | kind :: _ => ["record", "resource", "variant", "host", "opaque"].contains kind
   | [] => false
 

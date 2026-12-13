@@ -11,6 +11,7 @@ def table_domain(work):
     project = work / "palette"
     project.mkdir()
     (project / "vive.toml").write_text("""[package]
+language = "1"
 name = "palette"
 version = "1"
 sources = ["levels.vive", "colors.vive"]
@@ -20,7 +21,8 @@ procedures = ["Queries::*", "tint"]
 inline = true
 """)
     (project / "colors.vive").write_text("""imports levels
-defaults word wrapping
+places: word
+arithmetic wrapping
 codes Queries = shade alternate
 struct Swatch bits:word[2] value:u8
 fn palette_row i -> :Swatch
@@ -75,6 +77,7 @@ def lane_tables(work):
     project = work / "ranges"
     project.mkdir()
     (project / "vive.toml").write_text("""[package]
+language = "1"
 name = "ranges"
 version = "1"
 sources = ["lookup.vive"]
@@ -84,7 +87,8 @@ convert = "vive_convert"
     # Shrinking the domain makes ordinal 33 succeed through the ordinary
     # provider, followed by refusal at 34 after exactly 31 final stores.
     for step, extent in enumerate((37, 33, 37)):
-        (project / "lookup.vive").write_text(f"""defaults word wrapping
+        (project / "lookup.vive").write_text(f"""places: word
+arithmetic wrapping
 private coefficient key -> :u8
   tabulate {extent}
   if key == {extent + 1} fail
@@ -126,6 +130,7 @@ def typed_tables(work):
     project = work / "tiles"
     project.mkdir()
     (project / "vive.toml").write_text("""[package]
+language = "1"
 name = "tiles"
 version = "1"
 sources = ["geometry.vive", "regions.vive"]
@@ -136,7 +141,8 @@ edge_pair = "vive_edge_pair"
 separate = ["geometry.vive#origin"]
 """)
     (project / "regions.vive").write_text("""imports geometry
-defaults word wrapping
+places: word
+arithmetic wrapping
 struct Region point:Point edges:u8[2] first:i64
 
 private fn edge_row(index:word): u8[2]
@@ -166,7 +172,8 @@ fn edge_pair left right column:word -> :u8
 
     geometry = project / "geometry.vive"
     for shift in (8, 4):
-        geometry.write_text(f"""defaults word wrapping
+        geometry.write_text(f"""places: word
+arithmetic wrapping
 codes Tile = Center Left Right Top Bottom
 struct Point x y:i16
 
@@ -199,6 +206,7 @@ fn origin index:i32 -> :Point
     client = work / "tile_client"
     client.mkdir()
     (client / "vive.toml").write_text("""[package]
+language = "1"
 name = "tile_client"
 version = "1"
 [dependencies]
@@ -229,6 +237,7 @@ def prepared_worker_calls(work):
     app, cache = work / "visits", work / "visits-cache"
     app.mkdir()
     (app / "vive.toml").write_text('''[package]
+language = "1"
 name = "visits"
 version = "1"
 [exports]

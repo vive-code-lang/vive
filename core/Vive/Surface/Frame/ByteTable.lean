@@ -20,7 +20,7 @@ def rowValue? (e : Expr) (ty : Option Core.Ty) : Option Expr := Id.run do
     if let .cell inner := item then
       if octetSequence inner then return some (fullWindow (.index e e.site (.literalAt e.site 0)))
   if let .name t := e then
-    if t.text.front != '"' then return none
+    if !Core.ByteLiterals.quoted t.text then return none
   return some e
 
 /-- Retain the written layout selectors when a subscript yields a

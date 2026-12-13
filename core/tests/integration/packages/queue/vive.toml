@@ -1,4 +1,5 @@
 [package]
+language = "1"
 name = "queue"
 version = "1"
 sources = ["lib.vive", "notes.vive", "image.vive", "jobs.vive"]

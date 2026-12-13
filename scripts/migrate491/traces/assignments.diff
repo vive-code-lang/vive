@@ -1,0 +1,77 @@
+--- a/core/Vive/Surface/Frame/Emit.lean
++++ b/core/Vive/Surface/Frame/Emit.lean
+@@ -212,6 +212,27 @@
+     private name receives fresh storage, like a block-local shadow. -/
+ def implicitLocal (n : Token) (dst ty : String) : Compile String := do
+   let place ← if privateName n.text then fresh else pure dst
++  let s ← get
++  let earlier := s.lines.any fun line => line.words.contains place
++  let mut escapes := false
++  if s.nested then
++    let ts := s.cursor.tokens
++    let mut depth := 0
++    for i in [s.cursor.pos:ts.size] do
++      if ts[i]!.text == "}" && depth == 0 then
++        escapes := (ts.extract (i+1) ts.size).any fun t => t.text == n.text || (t.text == ".." && !privateName n.text)
++        break
++      if ts[i]!.text == "{" then depth := depth + 1
++      if ts[i]!.text == "}" then depth := depth - 1
++  let header := s.logical.get!.declaration
++  let site := Lean.toJson (s.cursor.path,n.line,n.column)
++  let owner := Lean.toJson (s.cursor.path,header.number,header.column)
++  let payload := Lean.Json.mkObj [
++    ("name",Lean.toJson n.text),("type",Lean.toJson ty),
++    ("shared",Lean.toJson (earlier || escapes)),
++    ("site",site)]
++  let target := if privateName n.text then site else owner
++  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[Lean.toJson "assignments",target,payload]).compress)
+   localSlot place ty
+   modify fun s => {s with
+     newlyDeclared := place :: s.newlyDeclared
+--- a/core/Vive/Surface/Frame/Statements/Bindings.lean
++++ b/core/Vive/Surface/Frame/Statements/Bindings.lean
+@@ -58,6 +58,9 @@
+   | .error reason => syntaxP (Surface.parseError place "S_TYPE" reason)
+ 
+ def localPlaces (compact := false) : Compile Unit := do
++  let site ← peek
++  let mut observations := #[]
++  let mut initialized := false
+   unless compact do expect "let"
+   if (← get).logical.isSome && (← accept "..") then
+     let target ← name
+@@ -84,10 +87,23 @@
+     else
+       let context := (← get).placeTypes
+       for n in group.first :: group.rest do discard <| declare n ((ty <|> context.lookup n.text).getD "")
++    if !compact then
++      let s ← get
++      let n := group.first
++      let infer := ty.isNone && (!group.rest.isEmpty || (s.placeTypes.lookup n.text).isSome)
++      let inferred := if infer then (n :: group.rest).map (fun t => s.types.get! (s.path t.text)) else []
++      let last := s.cursor.tokens[s.cursor.pos-1]!
++      initialized := initialized || group.initial?.isSome
++      observations := observations.push (Lean.Json.arr #[
++        Lean.toJson (s.cursor.path,n.line,n.column),Lean.toJson group.initial?.isSome,
++        Lean.toJson inferred,Lean.toJson (last.line,last.column)])
+     if !(← accept ",") then break
+     if compact then
+       let groups := if (← get).logical.isSome then "a b := x, y" else "let a:T = x, b:T = y"
+       problem (← peek) s!"a typed binding takes one initializer. Use '{groups}' for separate values"
++  if initialized then
++    let loc := Lean.toJson ((← get).cursor.path,site.line,site.column)
++    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[Lean.toJson "initializers",loc,Lean.Json.arr observations]).compress)
+   expect ";"
+ 
+ private def returnName (token : String) := (Source.splitFields token ':').head!
+@@ -250,6 +266,10 @@
+     let first ← syntaxP resultOperand
+     if (← peek).text == ";" then
+       if ← bindCall? names first declaration then
++        if !declaration then
++          let first := names[0]!
++          let loc := Lean.toJson ((← get).cursor.path,first.line,first.column)
++          dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[Lean.toJson "tuple_calls",loc,Lean.toJson true]).compress)
+         expect ";"
+         return
+     exprs ← resultOperands names[0]! first (names.toList.map tupleRole)

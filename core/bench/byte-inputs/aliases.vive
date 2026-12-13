@@ -43,7 +43,7 @@ private proc read_word in data:bytes offset:word result?:word ok = result err =
 end
 
 proc literal_at in offset:word result?:word ok = result err =
-  call read_word "< #\0\xffé\"\\" offset result ?
+  call read_word b"< #\0\xffé\"\\" offset result ?
   return ok
 end
 

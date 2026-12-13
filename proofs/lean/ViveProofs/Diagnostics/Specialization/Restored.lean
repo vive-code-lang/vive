@@ -63,7 +63,7 @@ theorem textual (all : Textual.all files) (compiled : Vive.Compiler.fromFiles fi
     and run a checked entry. In the absence of reachable key operands,
     the fault comes from the file at the exact input ordinal, on a
     literal physical line between the original header and closing end. -/
-theorem restored (format : Captured.standalone texts) (read : (Captured.snapshot texts deps).restore #[] = .ok files)
+theorem restored (format : Captured.standalone texts) (read : (Captured.snapshot texts deps).bindFrameImports = .ok files)
     (compiled : Vive.Compiler.fromFiles files = .ok g) (no : ¬Nonempty (Dependency g name))
     (run : runHostObserved g name args fuel policy = .ok (report,regions)) (fault : report.fault = some msg) :
     ∃ r : Authored files g name args fuel policy msg, r.source.snapshot = files ∧

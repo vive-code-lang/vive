@@ -18,9 +18,14 @@ namespace Segments
 
 def inputs (s : Segments) := if s.grouped then "(" :: s.entry ++ [")"] else "in" :: s.entry
 def words (s : Segments) := s.inputs ++ "ok" :: (s.yes ++ "err" :: s.no)
+def bound : Option Bool → List (List String)
+  | none => []
+  | some true => [["!{spawn}"]]
+  | some false => [["!{}"]]
+
 def groups (s : Segments) :=
   (if s.grouped then [["("],s.entry,[")"]] else [["in"],s.entry]) ++
-    [["ok"],s.yes,["err"],s.no,["\n"]]
+    [["ok"],s.yes,["err"],Header.refusal s.no] ++ bound (Header.authority? s.no) ++ [["\n"]]
 
 def canonical (s : Segments) := (if s.grouped then ")" else "ok") ∉ s.entry ∧ "err" ∉ s.yes
 
@@ -29,11 +34,19 @@ def Entry (s : Segments) (fields : List Vive.Source.Field) :=
   else Slots s.entry fields
 
 def Forms (s : Segments) (f : Signature) :=
-  ∃ entry yes no, s.Entry entry ∧ Header.ExitClause s.yes yes ∧ Header.ExitClause s.no no ∧
-    f = {entry, ok := yes, err := no}
+  ∃ entry yes no, s.Entry entry ∧ Header.ExitClause s.yes yes ∧ Header.ExitClause (Header.refusal s.no) no ∧
+    f = {entry, ok := yes, err := no, spawn? := Header.authority? s.no}
+
+theorem suffix (no : List String) : Header.refusal no ++ (bound (Header.authority? no)).flatten = no := by
+  cases last : no.getLast? with
+  | none => simp [Header.refusal,Header.authority?,bound,last]
+  | some w =>
+    obtain ⟨xs,rfl⟩ := List.getLast?_eq_some_iff.mp last
+    by_cases grant : w = "!{spawn}" <;> by_cases empty : w = "!{}" <;>
+      simp [Header.refusal,Header.authority?,bound,grant,empty]
 
 theorem flatten (s : Segments) : s.groups.flatten = s.words ++ ["\n"] := by
-  cases g : s.grouped <;> simp [groups,words,inputs,g]
+  cases g : s.grouped <;> simp [groups,words,inputs,g,←List.append_assoc,suffix] <;> simp
 
 theorem frame (ok : s.canonical) (h : Forms s f) : Header.Frame s.words f := by
   obtain ⟨_,_,_,entry,yes,no,rfl⟩ := h
@@ -59,10 +72,19 @@ end Segments
 
 namespace MethodRules
 
+theorem authority_end (a : Option Bool) : Grouped g (.seq authority (.token "NL")) (Segments.bound a ++ [["\n"]]) := by
+  apply Grammar.Derives.seq _ (.token (by decide))
+  cases a with
+  | none => exact .absent
+  | some b =>
+    cases b
+    · exact .present (.right (.literal (by decide)))
+    · exact .present (.left (.literal (by decide)))
+
 theorem form (link : MethodRules g) (s : Segments) :
     Grouped g (ref "storage-signature") s.groups ↔ ∃ f, Segments.Forms s f := by
   have form : (∃ f, s.Forms f) ↔ (∃ a, s.Entry a) ∧
-      (∃ y, Header.ExitClause s.yes y) ∧ ∃ n, Header.ExitClause s.no n :=
+      (∃ y, Header.ExitClause s.yes y) ∧ ∃ n, Header.ExitClause (Header.refusal s.no) n :=
     ⟨fun ⟨_,_,_,_,x,y,z,_⟩ => ⟨⟨_,x⟩,⟨_,y⟩,⟨_,z⟩⟩,
      fun ⟨⟨_,x⟩,⟨_,y⟩,⟨_,z⟩⟩ => ⟨_,_,_,_,x,y,z,rfl⟩⟩
   have typed : (∃ fields fs, Header.GroupedEntry s.entry fs ∧ fields = fs.map Vive.Source.Field.slot) ↔
@@ -71,7 +93,7 @@ theorem form (link : MethodRules g) (s : Segments) :
   rw [Grouped.reference link.signature_,form]
   cases kind : s.grouped <;>
     simp [signature,Segments.groups,kind,Grouped.choice,Grouped.reassoc,Grouped.word,Grouped.next,
-          Grouped.newline,Grouped.slots,Grouped.typed,Grouped.live,Segments.Entry,typed]
+          authority_end,Grouped.slots,Grouped.typed,Grouped.live,Segments.Entry,typed]
 
 theorem signature_iff (link : MethodRules g) : (∃ f, Signature.parse words = .ok f) ↔
     ∃ s : Segments, s.words = words ∧ s.canonical ∧ Grouped g (ref "storage-signature") s.groups := by

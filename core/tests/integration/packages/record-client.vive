@@ -138,8 +138,9 @@ fn edit_rows(count) -> result
   expand ReserveTo(rows, rows[1].stamp + 2)
   guard rows.capacity == 6
   ok := 0
-  if try stamp(edit rows[1,count])
-    ok = 100
+  if count < rows.len
+    if try stamp(edit rows[1,count])
+      ok = 100
   first := edit rows[0,1]
   first[0].stamp = 3
   total := ok + word(rows[0].stamp) + word(rows[1].stamp) + word(rows[2].stamp)

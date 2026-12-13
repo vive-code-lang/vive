@@ -11,8 +11,9 @@ def named_products(work):
     provider, client = work/"planes", work/"shelf"
     provider.mkdir()
     client.mkdir()
-    manifest = '[package]\nname="planes"\nversion="1"\n[exports]\ndimensions="vive_dimensions"\n'
-    (provider/"lib.vive").write_text("""defaults word wrapping
+    manifest = '[package]\nlanguage="1"\nname="planes"\nversion="1"\n[exports]\ndimensions="vive_dimensions"\n'
+    (provider/"lib.vive").write_text("""places: word
+arithmetic wrapping
 struct Plane width:u8 signed field_signed f0 UINT64_MAX
 struct Palette rows:Plane[2]
 struct Scale kind:u8 factor:f32
@@ -27,7 +28,8 @@ fn dimensions seed -> :Palette
   array.fill rows plane
   return Palette(rows)
 """)
-    (client/"lib.vive").write_text("""defaults word wrapping
+    (client/"lib.vive").write_text("""places: word
+arithmetic wrapping
 struct Shelf palette:Palette scale:Scale stamp:f64
 fn shelf seed -> :Shelf
   return Shelf(dimensions(seed)?, Scale(3, 1.0), 0.0)
@@ -40,7 +42,7 @@ fn install(edit data:mutbytes, seed)
   palette := dimensions(seed)?
   view.write output 0 palette ?
 """)
-    config = '[package]\nname="shelf"\nversion="1"\n[exports]\nshelf="vive_shelf"\nlabels="vive_labels"\ninstall="vive_install"\n'
+    config = '[package]\nlanguage="1"\nname="shelf"\nversion="1"\n[exports]\nshelf="vive_shelf"\nlabels="vive_labels"\ninstall="vive_install"\n'
     cache, lib = work/"shelf-cache", work/"shelf.a"
     provider_args = ("--kind", "static", "--header", work/"plane.h", "-o", work/"plane.a")
     (provider/"vive.toml").write_text(manifest)
@@ -118,6 +120,7 @@ fn remember x limit
 """)
     source = project / "vive.toml"
     spec = """[package]
+language="1"
 name="entries"
 version="1"
 [exports]
@@ -216,7 +219,7 @@ def pure_function_names(work):
     app = work / "pure"
     app.mkdir()
     (app / "lib.vive").write_text("fn accept x:word\n  guard x < 42\n")
-    (app / "vive.toml").write_text('[package]\nname="pure"\nversion="1"\n'
+    (app / "vive.toml").write_text('[package]\nlanguage="1"\nname="pure"\nversion="1"\n'
                                    '[[exports]]\nprocedures="accept"\ninline=true\n'
                                    '[native]\nsplit_headers=true\n')
     archive = invoke(app, work/"cache", "build", "--kind", "static")["output"]
@@ -239,13 +242,14 @@ int main() {{ return !calls::accept(41) || calls::accept(42); }}
 def inline_exports(work):
     sums = work / "sums"
     sums.mkdir()
-    (sums / "vive.toml").write_text('[package]\nname="sums"\nversion="1"\n')
+    (sums / "vive.toml").write_text('[package]\nlanguage="1"\nname="sums"\nversion="1"\n')
     inc = sums / "lib.vive"
     inc.write_text("fn increment(n:word) -> next:word = n +% 1\n")
     app = work / "inline"
     app.mkdir()
     shutil.copy(HERE.parent / "native_assembly/lanes.vive", app)
     manifest = """[package]
+language = "1"
 name = "ratios"
 version = "1"
 sources = "lib lanes.vive"

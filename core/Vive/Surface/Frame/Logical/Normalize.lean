@@ -71,7 +71,7 @@ def arithmeticAt (path : String) (tokens : Array Token) (i : Nat) :
   unless marker.text == "[" do
     let last := tokens[i-1]!
     return (tokens, none, last.endColumn)
-  let some mode := modeAt? tokens i | failAt path marker.toSite "S_SYNTAX" "expected [checked] or [wrapping], optionally with ambient before ]"
+  let some mode := modeAt? tokens i | failAt path marker.toSite "S_SYNTAX" "expected [checked], [wrapping] or [trap], optionally with ambient before ]"
   return (removeMarker tokens i (3 + mode.ambient.toNat),some mode,0)
 
 /-- Read an optional body modifier before normalizing the signature. It

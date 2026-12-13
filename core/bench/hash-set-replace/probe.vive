@@ -12,14 +12,12 @@ end
 # A returned equal key must still be present, whereas a refused insertion
 # returns the candidate and leaves its key absent.
 private proc replace_one in set:HashSet<owner> id:word h:word ok = err =
-  locals key:owner returned:HashSetReturned<owner> recovered:owner present:word tag:word expected:word kind:word
+  locals key:owner present:word tag:word expected:word kind:word
   call make_key id key else refused
-  call set_replace<owner> set key returned -> inserted returned_key
+  match call set_replace<owner> set key else denied with None -> inserted | Some key -> replaced
 inserted:
   set kind 1
   jump record
-returned_key:
-  call set_replace_result<owner> returned recovered -> replaced denied
 replaced:
   set kind 2
   set expected 1
@@ -28,11 +26,11 @@ denied:
   set kind 3
   set expected 0
 inspect:
-  owner.load tag recovered 0 else bad_key
+  owner.load tag key 0 else bad_key
   eq tag id else bad_key
-  call set_contains<owner> set recovered present else bad_key
+  call set_contains<owner> set key present else bad_key
   eq present expected else bad_key
-  drop recovered
+  drop key
 record:
   mul h h 33
   add h h kind
@@ -53,7 +51,7 @@ fill:
   lt i n else cut
   mul id i 2
   call make_key id key else discard
-  call set_insert<owner> set key inserted else discard_key
+  call set_insert_if_absent<owner> set key inserted else discard_key
   drop inserted
   add i i 1
   jump fill

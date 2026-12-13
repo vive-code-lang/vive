@@ -17,6 +17,7 @@ with tempfile.TemporaryDirectory() as directory:
     work = Path(directory)
     (work / "vive.toml").write_text('''
 [package]
+language = "1"
 name = "arrays"
 version = "1"
 sources = ["arrays.vive"]

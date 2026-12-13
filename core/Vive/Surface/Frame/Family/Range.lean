@@ -5,8 +5,10 @@ import Vive.Surface.Frame.Family.StaticWord
     static expression. Locate it before introducing the loop binders. -/
 namespace Vive.Surface.Frame.Family
 
+def rangeMark (t : Token) := t.text == ".." || t.text == "..="
+
 /-- A following row can start with a splice after a named selection. -/
-def explicitRange (first next : Token) := next.text == ".." && first.line == next.line
+def explicitRange (first next : Token) := rangeMark next && first.line == next.line
 
 namespace Range
 
@@ -40,7 +42,7 @@ def next (ts : Array Token) (i : Nat) := i + (extra? ts i).getD 0 + 1
 
 def dots? (ts : Array Token) (i : Nat) : Option Nat := do
   let t ← ts[i]?
-  if t.text == ".." then return i
+  if rangeMark t then return i
   let j := next ts i
   guard (ts[j]?.any (explicitRange t))
   return j
@@ -53,7 +55,7 @@ def value (codes : Codes) (s : Cursor) (size : Nat) : Except String Nat := do
   let site := s.tokens[s.pos]!.toSite
   let ts := s.tokens.extract s.pos (s.pos + size)
   let (n,_) ← StaticWord.atLine (.pure (.ok codes)) s.path (ts.push (site.token "<eof>")) site 0
-  return n.toNat
+  return n.number.toNat
 
 end Range
 end Vive.Surface.Frame.Family

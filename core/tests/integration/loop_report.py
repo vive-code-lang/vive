@@ -115,11 +115,12 @@ map swap u16le u16be mix with word
 
         rows = Path(tmp) / "rows.vive"
         # All rows are edge strips. A single rectangle preflight still wins.
-        rows.write_text("""defaults word wrapping
+        rows.write_text("""places: word
+arithmetic wrapping
 fn permute src:bytes edit dst:mutbytes
   for x in ..7
     for y in ..13
-      dst.u32le[64*x + 4*y] = src.u32le[28*y + 4*x]
+      dst.u32le[@64*x + 4*y] = src.u32le[@28*y + 4*x]
 """)
         assert any(o["kind"] == "affine" for o in selected(binary, rows, "permute"))
         # An unselected helper arm can loop. The comparison still has
@@ -136,16 +137,17 @@ private combine which a b =>
 fn minimum edit bank:mutbytes src dst limit how =>
   state = 65535
   for i in ..limit
-    x = bank.u16le[src +% 2 *% i]
+    x = bank.u16le[@src +% 2 *% i]
     if !i then state = x
     else state = combine(how state x)?
-    bank.u16le[dst +% 2 *% i] = state & 65535
+    bank.u16le[@dst +% 2 *% i] = state & 65535
   return state
 """)
         assert any(o["kind"] == "lanes" for o in selected(binary, rows, "minimum"))
         # A separate indirect lookup does not invalidate the row bounds.
         for guard in ("", "  guard src.len == 288, dst.len == 144, lut.len == 256"):
-            rows.write_text(f"""defaults word wrapping
+            rows.write_text(f"""places: word
+arithmetic wrapping
 private fn difference a b => a ^ b
 fn combine src lut:bytes edit dst:mutbytes
 {guard}
@@ -153,9 +155,9 @@ fn combine src lut:bytes edit dst:mutbytes
     for i in ..12
       from = row * 96 + 4 * i
       to = row * 48 + 4 * i
-      value = src.u32le[from]
+      value = src.u32le[@from]
       key = (value >> 24) | ((value & 255) != 0)
-      dst.u32le[to] = difference(lut[key], src.u32le[from + 48])?
+      dst.u32le[@to] = difference(lut[key], src.u32le[@from + 48])?
 """)
             clipped = any(o["kind"] == "lanes" for o in selected(binary, rows, "combine"))
             assert clipped == (guard == "")
