@@ -82,11 +82,11 @@ private def checkSum (program : Checked) (p : CheckedProc) (plan : Loops.Lanes.P
       committed.attempts == result.attempts && committed.held == result.held &&
       committed.hostReleased == result.hostReleased) "prepared sum diverged from checked state"
 
-private def windows := "private proc alter in data:bytes value:word ok = err =
+private def windows := "proc alter in data:bytes value:word ok = err =
   set value 42
   return err
 end
-proc reader in src:bytes token:owner value:word width:word again:word ok = err =
+pub proc reader in src:bytes token:owner value:word width:word again:word ok = err =
 head:
   lt again 1 -> invoke joined
 invoke:
@@ -121,7 +121,7 @@ private def checkWindows : IO Unit := do
       cells == #[7] && final.held == 1 && final.released.isEmpty) "wrong refusal frame"
 
 private def checkCyclicHomes : IO Unit := do
-  let graph ← IO.ofExcept (Vive.Compiler.fromSource "proc swap in x:word y:word n:word token:owner ok = err =
+  let graph ← IO.ofExcept (Vive.Compiler.fromSource "pub proc swap in x:word y:word n:word token:owner ok = err =
   locals tmp:word
 head: eq n 0 -> done exchange
 exchange:
@@ -204,8 +204,8 @@ check_marker: eq a reject"
     require (prepared.isSome == (marker ≥ 128)) "lane acceptance ignored which arm tested the marker"
 
 private def checkNested (source : String) : IO Unit := do
-  let nested := source.replace "private proc sum_unless" "private proc sum_leaf" ++ "
-private proc sum_unless in a:word b:word reject:word value?:word ok = value err =
+  let nested := source.replace "proc sum_unless" "proc sum_leaf" ++ "
+proc sum_unless in a:word b:word reject:word value?:word ok = value err =
   call sum_leaf a b reject value ?
   return ok
 end
@@ -224,8 +224,7 @@ end
   require ((planAt graph p r).isNone) "speculated a divergent nested mapper"
 
 def LoopPlanCases.reference (path : String) : IO Unit := do
-  let text ← IO.FS.readFile path
-  let source := text.replace "import storage\n" ""
+  let source ← IO.FS.readFile path
   let program ← IO.ofExcept (Vive.Compiler.fromSource source)
   let p ← IO.ofExcept (program.entry "combine")
   let some r := (Loops.discover p).regions[0]? | throw (IO.userError "missing sum loop")

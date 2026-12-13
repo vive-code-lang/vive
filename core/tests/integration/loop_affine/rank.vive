@@ -1,8 +1,8 @@
-import ../../fixtures/media/idct.vive
+import "../../fixtures/media/idct.vive" (jpeg_idct_equation)
 
 # The row and column outputs are independent. Each output needs its own
 # increasing-k Horner reduction, whose wrapping order is visible in all 64 bits.
-proc rank_transform in src:bytes dst:mutbytes rows:word cols:word ok = err =
+pub proc rank_transform in src:bytes dst:mutbytes rows:word cols:word ok = err =
   locals row:word col:word k:word at:word a:word b:word sum:word
   set row 0
 rows: lt row rows else done
@@ -36,7 +36,7 @@ end
 
 # Put the column body before both headers. The two callers specialize the
 # dependent upper bound to row or row+1.
-private proc triangle in src:bytes dst:mutbytes rows:word diagonal:word ok = err =
+proc triangle in src:bytes dst:mutbytes rows:word diagonal:word ok = err =
   locals row:word col:word limit:word from:word to:word value:word
   set row 0
   jump rows
@@ -57,19 +57,19 @@ columns: lt col limit -> body next_row
 done: return ok
 end
 
-proc triangle_strict in src:bytes dst:mutbytes rows:word ok = err =
+pub proc triangle_strict in src:bytes dst:mutbytes rows:word ok = err =
   call triangle src dst rows 0 ?
   return ok
 end
 
-proc triangle_inclusive in src:bytes dst:mutbytes rows:word ok = err =
+pub proc triangle_inclusive in src:bytes dst:mutbytes rows:word ok = err =
   call triangle src dst rows 1 ?
   return ok
 end
 
 # Read a byte produced by the preceding row and next column. Exchanging row
 # and column would read its old value. The two k lanes are independent.
-proc rank_flow in data:mutbytes rows:word cols:word ok = err =
+pub proc rank_flow in data:mutbytes rows:word cols:word ok = err =
   locals row:word col:word k:word base:word at:word from:word to:word value:word
   set row 0
 rows: lt row rows else done
@@ -98,7 +98,7 @@ end
 
 # Read the following row before a later iteration overwrites it. This swaps
 # the read and write addresses of rank_flow and exercises an anti-dependence.
-proc rank_anti in data:mutbytes rows:word cols:word ok = err =
+pub proc rank_anti in data:mutbytes rows:word cols:word ok = err =
   locals row:word col:word k:word base:word at:word from:word to:word value:word
   set row 0
 rows: lt row rows else done
@@ -127,7 +127,7 @@ end
 
 # Expose the real MJPEG transform's owner through ordinary byte views. Publish
 # its complete block after either outcome, including temporary horizontal sums.
-proc rank_idct in src:bytes dst:mutbytes ac:word precision:word ok = err =
+pub proc rank_idct in src:bytes dst:mutbytes ac:word precision:word ok = err =
   locals block?:owner n:word rem:word i:word at:word value:word accepted:word
   bytes.len n src
   divmod n rem n 8 ?

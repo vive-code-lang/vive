@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 # Opposite unit-stride dimensions make the strided copy a tile candidate.
-proc transpose_band in src:bytes dst:mutbytes rows:word cols:word ok = err =
+pub proc transpose_band in src:bytes dst:mutbytes rows:word cols:word ok = err =
   locals row:word col:word from:word to:word value:word
   set row 0
 rows: lt row rows else done
@@ -21,7 +21,7 @@ done: return ok
 end
 
 # The store becomes contiguous when rows are the inner dimension.
-proc fill_columns in dst:mutbytes rows:word cols:word ok = err =
+pub proc fill_columns in dst:mutbytes rows:word cols:word ok = err =
   locals row:word col:word to:word value:word
   set row 0
 rows: lt row rows else done
@@ -39,7 +39,7 @@ done: return ok
 end
 
 # Each consumer reads only the byte just produced at the same index.
-proc pointwise_pair in data:mutbytes count:word ok = err =
+pub proc pointwise_pair in data:mutbytes count:word ok = err =
   locals i:word j:word first:word second:word
   set i 0
 produce: lt i count else between
@@ -58,7 +58,7 @@ done: return ok
 end
 
 # Two independent borrowed reads exercise the same ordered strip in safe Rust.
-proc read_pairs in a:bytes b:bytes count:word sum?:word ok = sum err = sum
+pub proc read_pairs in a:bytes b:bytes count:word sum?:word ok = sum err = sum
   locals i:word x:word y:word
   set sum 0
   set i 0
@@ -73,7 +73,7 @@ done: return ok
 end
 
 # A fallible column-major lookup publishes the last successfully read sample.
-proc last_column_sample in src:bytes rows:word cols:word value?:word ok = value err = value
+pub proc last_column_sample in src:bytes rows:word cols:word value?:word ok = value err = value
   locals row:word col:word at:word
   set value 0
   set row 0
@@ -91,7 +91,7 @@ done: return ok
 end
 
 # The consumer reads a future producer byte. Pointwise fusion is illegal.
-proc shifted_pair in data:mutbytes count:word ok = err =
+pub proc shifted_pair in data:mutbytes count:word ok = err =
   locals i:word j:word first:word second:word next:word
   set i 0
 produce: lt i count else between
@@ -111,7 +111,7 @@ end
 
 # Each stage visits a complete four-byte row. Their private column homes
 # differ, while both use the same address and sample scratch words.
-proc row_pair in data:mutbytes rows:word ok = err =
+pub proc row_pair in data:mutbytes rows:word ok = err =
   locals r:word c:word y:word x:word at:word value:word
   set r 0
 produce: lt r rows else between
@@ -143,7 +143,7 @@ end
 
 # Keep the four-tap Horner reduction ordered when interchanging two axes
 # over a read-only host slice. Refusal publishes its exact partial value.
-proc read_volume in src:bytes rows:word cols:word sum?:word ok = sum err = sum
+pub proc read_volume in src:bytes rows:word cols:word sum?:word ok = sum err = sum
   locals row:word col:word tap:word at:word sample:word
   set sum 0
   set row 0
@@ -169,11 +169,11 @@ next_row: add row row 1
 done: return ok
 end
 
-private fn copy_owner(edit dst:mutbytes, src:&owner, count:word)
+fn copy_owner(edit dst:mutbytes, src:&owner, count:word)
   for i in ..count
     dst[i] = src[i] & 255
 
-fn borrowed_words(edit dst:mutbytes, size count:word)
+pub fn borrowed_words(edit dst:mutbytes, size count:word)
   let src:owner
   owner.new src size ?
   using src
@@ -182,9 +182,9 @@ fn borrowed_words(edit dst:mutbytes, size count:word)
   copy_owner(edit dst, &src, count)?
 
 # Each 32-byte record contributes one little-endian tag.
-fn tag_digest(tags:bytes, first source_bytes:word) -> :word
-  code = 17
-  stop = source_bytes / 32
+pub fn tag_digest(tags:bytes, first source_bytes:word):word
+  code := 17
+  stop := source_bytes / 32
   for i in first..stop
-    code = code *% 37 +% tags.u32le[i *% 4]
-  code
+    code = code *% 37 +% tags.u32le[@i *% 4]
+  return code

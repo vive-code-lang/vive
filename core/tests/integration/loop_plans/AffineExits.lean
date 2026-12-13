@@ -10,7 +10,7 @@ private def program (rows cols : Nat) (priorColumn postTest : Bool) :=
   let before := if priorColumn then "col" else "row"
   let test := if postTest then "" else s!"test:\n  lt col {cols} else next\n"
   let back := if postTest then s!"lt col {cols} -> pixel next" else "jump test"
-  s!"proc permute in target:owner col:word ok = err =
+  s!"pub proc permute in target:owner col:word ok = err =
   locals row:word value:word at:word
   set row 0
 row_test:

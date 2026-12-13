@@ -1,17 +1,19 @@
 # Two odd dimensions, independent byte origins and padded rows.
-defaults word wrapping
+places: word
+arithmetic wrapping
 
-fragment Permute(src, dst, layout, width, value)
+fragment Permute(place src, place dst, syntax layout, static width, place value) local ..
   for row in 0..19
     for col in 0..15
-      value = src.{layout}[168 * col + width * row + 1]
-      dst.{layout}[136 * row + width * col + 3] = value
+      value = src.{layout}[@168 * col + width * row + 1]
+      dst.{layout}[@136 * row + width * col + 3] = value
 
 static for name layout width in [permute_u8 u8 1, permute_u16be u16be 2, permute_u32le u32le 4, permute u64be 8]
-  fn {name} src:bytes edit dst:mutbytes
+  pub fn {name} src:bytes edit dst:mutbytes
+    let value:word
     expand Permute(src, dst, layout, width, value)
 
-fn permute_last src:bytes edit dst:mutbytes =>
-  value = 0
+pub fn permute_last(src:bytes, edit dst:mutbytes):word
+  value := 0
   expand Permute(src, dst, u64be, 8, value)
-  value
+  return value

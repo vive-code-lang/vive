@@ -1,4 +1,4 @@
-proc chase in src:bytes cursor:word x:word y:word out?:word ok = out err = out
+pub proc chase in src:bytes cursor:word x:word y:word out?:word ok = out err = out
   locals i:word bias:word factor:word scaled:word next:word side:word
   set i 0
   set out 19
@@ -28,7 +28,7 @@ refused:
   return err
 end
 
-proc peeled in src:bytes cursor:word x:word y:word out?:word ok = out err = out
+pub proc peeled in src:bytes cursor:word x:word y:word out?:word ok = out err = out
   locals i:word bias:word factor:word scaled:word next:word
   set i 0
   set out 19
@@ -53,7 +53,7 @@ refused:
 end
 
 # Publish every observable word, including those returned by a refused call.
-proc observe_motion in src:bytes cursor:word x:word y:word mode:word status?:word last?:word value?:word ok = status last value err =
+pub proc observe_motion in src:bytes cursor:word x:word y:word mode:word status?:word last?:word value?:word ok = status last value err =
   eq mode 0 -> tested first_lap
 tested:
   call chase src cursor x y value -> success refused

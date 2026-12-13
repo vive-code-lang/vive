@@ -1,6 +1,6 @@
 # The divide returns the same word on the path that reaches the old position.
 # On the bypass, speculative placement introduces refusal instead.
-proc div_guarded in x:word y:word out?:word ok = out err =
+pub proc div_guarded in x:word y:word out?:word ok = out err =
   locals rem:word
   eq y 0 -> bypass divide
 divide:
@@ -11,7 +11,7 @@ bypass:
   return ok
 end
 
-proc div_early in x:word y:word out?:word ok = out err =
+pub proc div_early in x:word y:word out?:word ok = out err =
   locals rem:word
   divmod out rem x y ?
   eq y 0 -> bypass done
@@ -22,7 +22,7 @@ done:
 end
 
 # One edge reaches the divide and another may spin forever without it.
-proc div_cycle in x:word y:word flag:word out?:word ok = out err =
+pub proc div_cycle in x:word y:word flag:word out?:word ok = out err =
   locals rem:word
 spin:
   eq flag 0 -> spin divide
@@ -31,7 +31,7 @@ divide:
   return ok
 end
 
-private proc may_wait in flag:word ok = err =
+proc may_wait in flag:word ok = err =
 spin:
   eq flag 0 -> spin done
 done:
@@ -39,7 +39,7 @@ done:
 end
 
 # Both call continuations reach the divide, but the callee need not return.
-proc div_call in x:word y:word flag:word out?:word ok = out err =
+pub proc div_call in x:word y:word flag:word out?:word ok = out err =
   locals rem:word
   call may_wait flag -> divide divide
 divide:
@@ -48,7 +48,7 @@ divide:
 end
 
 # No bypass here. Only the second branch changes a candidate operand.
-proc div_changed in x:word y:word flag:word out?:word ok = out err =
+pub proc div_changed in x:word y:word flag:word out?:word ok = out err =
   locals rem:word
   eq flag 0 -> divide change
 change:
@@ -59,7 +59,7 @@ divide:
 end
 
 # Both arms enter a shared suffix before the divide. Neither redefines x or y.
-proc div_diamond in x:word y:word flag:word out?:word ok = out err =
+pub proc div_diamond in x:word y:word flag:word out?:word ok = out err =
   locals rem:word
   eq flag 0 -> left right
 left:
@@ -74,7 +74,7 @@ joined:
 end
 
 # A total candidate needs no all-path reach argument for refusal safety.
-proc total_guarded in x:word y:word out?:word ok = out err =
+pub proc total_guarded in x:word y:word out?:word ok = out err =
   eq y 0 -> bypass combine
 combine:
   xor out x y
