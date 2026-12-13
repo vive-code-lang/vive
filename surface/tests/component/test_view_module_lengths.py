@@ -1,65 +1,53 @@
-"""Linked view members remain local fields rather than imported values."""
+"""Imported readers resolve a view's length on the local place."""
 from pathlib import Path
-import tempfile
+from tempfile import TemporaryDirectory
 import unittest
 
-from surface.tests.native import Diagnostic, export, load
+from surface.tools.native_frontend import Diagnostic, request
 
 
 class ViewModuleLengths(unittest.TestCase):
-    def tree(self, root, family='Bytes', mode='view', expression='input.len', declarations=''):
-        root.joinpath('library.vive').write_text('module library; pub domain N=0..255; '
-            + declarations + f' pub size({mode} input:{family})->N {{return N({expression});}}')
-        source=root/'client.vive'
-        source.write_text('module client; import library as lib; '
-            f'pub size({mode} input:{family})->lib.N {{return lib.size(input);}}')
-        return source
+    def setUp(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.library = root / 'library.vive'
+        self.client = root / 'client.vive'
 
-    def test_exact_normal_view_lengths_link_in_both_routes(self):
-        for family,mode,operation in [('Bytes','view','bytes.len'),('Bytes','edit','bytes.len'),
-                                      ('Words','view','span.len')]:
-            with self.subTest(family=family,mode=mode), tempfile.TemporaryDirectory() as directory:
-                checked=load(self.tree(Path(directory),family,mode))
-                for strategy in ('inline', 'shared'):
-                    text,mapping=export(checked, 'size', calls=strategy)
-                    self.assertIn(operation+' ',text)
-                    self.assertTrue(mapping)
+    def link(self, family='bytes', field='input.len', body=None):
+        mode = 'edit' if family == 'mutbytes' else 'view'
+        argument = 'edit input' if family == 'mutbytes' else 'input'
+        self.library.write_text('pub domain N = 0..=255\npub domain Bytes = 0..=255\n'
+                                f'pub fn size({mode} input:{family}):N => N({field})\n')
+        ty = 'lib.Bytes' if family == 'Bytes' else family
+        entry = body or f'pub fn size({mode} input:{ty}):lib.N => lib.size({argument})?'
+        self.client.write_text(f'import "library.vive" as lib\n{entry}\n')
 
-    def test_other_members_do_not_receive_length_authority(self):
-        with tempfile.TemporaryDirectory() as directory, self.assertRaises(Diagnostic):
-            load(self.tree(Path(directory),expression='input.capacity'))
+    def observe(self, actual):
+        return request('run', path=self.client, entry='size', inputs=[actual])['observation']
 
-    def test_unknown_local_roots_do_not_receive_length_authority(self):
-        with tempfile.TemporaryDirectory() as directory, self.assertRaises(Diagnostic):
-            load(self.tree(Path(directory),expression='missing.len'))
+    def test_lengths_preserve_elements_and_the_imported_result_domain(self):
+        for kind, actual, count in [('bytes', 'hex:000203', 3), ('mutbytes', 'hex:0405', 2),
+                                    ('span', 'span:1,2,3,4', 4)]:
+            with self.subTest(kind=kind):
+                self.link(kind)
+                result = self.observe(actual)
+                self.assertEqual((result['status'], result['result']), ('ok', count))
+        self.link()
+        self.assertEqual(self.observe('hex:' + '00' * 256)['status'], 'err')
 
-    def test_nominal_lookalikes_do_not_receive_length_authority(self):
-        with tempfile.TemporaryDirectory() as directory, self.assertRaises(Diagnostic):
-            root=Path(directory)
-            root.joinpath('library.vive').write_text('module library; pub domain N=0..255; '
-                'pub domain Bytes=0..255; pub size(input:Bytes)->N {return N(input.len);}')
-            source=root/'client.vive';source.write_text('module client; import library as lib; '
-                'pub size(input:lib.Bytes)->lib.N {return lib.size(input);}')
-            load(source)
+    def test_only_a_view_place_has_length(self):
+        self.link('Bytes', 'input')
+        self.assertEqual(self.observe(19)['result'], 19)
+        for family, field, reason in [('bytes', 'input.capacity', 'ref.field'),
+                                      ('bytes', 'missing.len', "unknown place 'missing'"),
+                                      ('Bytes', 'input.len', 'ref.field')]:
+            with self.subTest(family=family, field=field):
+                self.link(family, field)
+                with self.assertRaisesRegex(Diagnostic, reason):
+                    request('check', path=self.client)
 
-    def test_view_and_import_alias_can_share_a_name(self):
-        with tempfile.TemporaryDirectory() as directory:
-            source = self.tree(Path(directory))
-            source.write_text("module client; import library as lib; "
-                              "pub size(view lib:Bytes)->lib.N { return lib.N(lib.len); }")
-            text, _ = export(load(source), "size")
-            self.assertIn("bytes.len ", text)
-
-    def test_import_qualified_values_remain_refused(self):
-        with tempfile.TemporaryDirectory() as directory, self.assertRaises(Diagnostic):
-            source=self.tree(Path(directory))
-            source.write_text(source.read_text().replace('lib.size(input)','lib.len'))
-            load(source)
-
-    def test_raw_profile_does_not_gain_view_authority(self):
-        with tempfile.TemporaryDirectory() as directory, self.assertRaises(Diagnostic):
-            load(self.tree(Path(directory)), source_profile='control')
-
-
-if __name__=='__main__':
-    unittest.main()
+    def test_import_alias_is_a_value_only_when_also_bound_locally(self):
+        self.link(body='pub fn size(lib:bytes):lib.N => lib.N(lib.len)')
+        self.assertEqual(self.observe('hex:0910')['result'], 2)
+        self.link(body='pub fn size(input:bytes):lib.N => lib.N(lib.len)')
+        with self.assertRaisesRegex(Diagnostic, "unknown place 'lib'"):
+            request('check', path=self.client)
