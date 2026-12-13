@@ -27,7 +27,7 @@ private def tables (i : Input) (published : Source.Symbols) : Json := Id.run do
           let bounds := (preferred[index]?).elim bounds (fun n => bounds.setObjVal! "name" (.str n))
           pure (name,(cells name ty).setObjVal! "offsets" bounds)
         | _ => continue
-      for name in labels symbol do rows := (name,info) :: rows
+      for name in labels.spellings symbol do rows := (name,info) :: rows
   return json rows
 
 private def codeFamily (g : Frame.CodeGroup) : Json :=
