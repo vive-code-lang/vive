@@ -1,6 +1,6 @@
 # An owned read with separate target and cancellation receipts
 
-The read owns a buffer and a finite request ID. When cancellation is in flight, the target and the acknowledgement can arrive in either order. A target receipt returns the buffer immediately. The request ID becomes reusable only after both receipts arrive. This experiment implements that policy as ordinary Vive procedures with private records, an affine permit and two typed exits. It changes no language rule. [Library](protocol.vive) · [Histories frozen before implementation](expectations.json)
+The read owns a buffer and a finite request ID. When cancellation is in flight, the target and the acknowledgement can arrive in either order. A target receipt returns the buffer immediately. The request ID becomes reusable only after both receipts arrive. This experiment implements that policy as ordinary Vive procedures with public opaque records, an affine permit and two typed exits. It changes no language rule. [Library](protocol.vive) · [Histories frozen before implementation](expectations.json)
 
 | Event | Buffer after the event | Request ID after the event |
 | --- | --- | --- |

@@ -1,4 +1,6 @@
-proc probe in gen:word target_gen:word ack_gen:word kind?:word payload?:word identity?:word receipt?:word ok = kind payload identity receipt err =
+import "provider.vive" (Ack, Both, Read, Receipt, Target, setup_read)
+import "client.vive" (finish_read)
+pub proc probe(gen:word, target_gen:word, ack_gen:word, kind?:word, payload?:word, identity?:word, receipt?:word) ok = kind payload identity receipt err =
   locals home:buffer<word> slot:slice<word> data:buffer<word> both:Read<Both>@slot target:Receipt<Target>@slot ack:Receipt<Ack>@slot word:word
   buffer.init home 0 ?
   slice.open slot home 0 0 else bad_home

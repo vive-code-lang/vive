@@ -16,9 +16,9 @@ def run(args, **kwargs):
 def prepare(out):
     provider = HERE.parent / "owned-read/protocol.vive"
     (out / "provider.vive").write_text(provider.read_text() + (HERE / "fixture.vive.in").read_text())
-    (out / "client.vive").write_text("import provider.vive\n" + (HERE / "finish.vive.in").read_text())
+    (out / "client.vive").write_text((HERE / "finish.vive.in").read_text())
     entry = out / "entry.vive"
-    entry.write_text("import provider.vive\nimport client.vive\n" + (HERE / "entry.vive.in").read_text())
+    entry.write_text((HERE / "entry.vive.in").read_text())
     return entry
 
 

@@ -64,9 +64,12 @@ end Vive.ReadContinuations
 
 def main : List String → IO Unit
   | [source] => do
-    let checked ← Vive.Compiler.load source
-    let client ← IO.ofExcept (findProc checked "finish_read")
+    let path ← IO.FS.realPath source
+    let files ← Vive.Source.load path
+    let checked ← Vive.Compiler.checkFiles files
+    let client ← IO.ofExcept (findProc checked ((files.names.getD path.toString {}).symbol "finish_read"))
+    let names := files.names.getD client.decl.origin {}
     for (call,retained) in [("target_first","ack"),("late_ack","data"),("recycle","data")] do
-      let site ← IO.ofExcept (Vive.ReadContinuations.retainedAt client call retained)
+      let site ← IO.ofExcept (Vive.ReadContinuations.retainedAt client (names.symbol call) retained)
       IO.println s!"{call}\tpc={site.pc}\t{retained}=slot{site.slot}\tsuccess={site.yes}\trefusal={site.no}"
   | _ => throw (IO.userError "expected the Core entry source")

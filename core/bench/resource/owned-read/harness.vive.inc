@@ -2,14 +2,14 @@
 # mode 0 refuses submission, 1 is ordinary completion, 2 is ack first,
 # 3 is target first, 4 submits a duplicate ack, 5 offers an old target tag,
 # 6 runs at generation exhaustion, and 7 stops observing then resumes.
-private proc fixture_close in slot:slice<word> ready:Ready@slot observed?:word ok slot observed err slot
+proc fixture_close(slot:slice<word>, ready:Ready@slot, observed?:word) ok slot observed err slot
   locals p:Permit
   unpack ready p
   unpack p observed
   return ok
 end
 
-proc probe in mode:word gen:word out?:word noted?:word advanced?:word generation?:word ok mode gen out noted advanced generation err mode gen
+pub proc probe(mode:word, gen:word, out?:word, noted?:word, advanced?:word, generation?:word) ok mode gen out noted advanced generation err mode gen
   locals home:buffer<word> slot:slice<word> data:buffer<word> ready:Ready@slot op:Read<Submitted>@slot both:Read<Both>@slot after:Read<AfterAck>@slot late:LateAck@slot done:Settled@slot target:Receipt<Target>@slot ack:Receipt<Ack>@slot tmp:word allow:word payload:word changed:word wrong:word mark:word recycled:word tracegen:word seen:word
   buffer.init home 0 ?
   slice.open slot home 0 0 else bad_home
@@ -107,7 +107,7 @@ bad_home:
 end
 
 # The reference CLI observes one word. The native entry returns all four together.
-proc observe in mode:word gen:word component:word out?:word ok = out err =
+pub proc observe(mode:word, gen:word, component:word, out?:word) ok = out err =
   locals data:word mark:word reusable:word generation:word
   call probe mode gen data mark reusable generation else refused
   eq component 0 else next

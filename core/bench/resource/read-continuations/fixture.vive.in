@@ -2,7 +2,7 @@
 # The test adapter supplies target and acknowledgement as independent inputs.
 # This file is appended to the original scripted provider. The client that
 # calls its operations is a different source module.
-proc setup_read in slot:slice<word> data:buffer<word> gen:word target_gen:word ack_gen:word both?:Read<Both>@slot target?:Receipt<Target>@slot ack?:Receipt<Ack>@slot ok slot gen target_gen ack_gen both target ack err slot data gen target_gen ack_gen
+pub proc setup_read(slot:slice<word>, data:buffer<word>, gen:word, target_gen:word, ack_gen:word, both?:Read<Both>@slot, target?:Receipt<Target>@slot, ack?:Receipt<Ack>@slot) ok slot gen target_gen ack_gen both target ack err slot data gen target_gen ack_gen
   locals ready:Ready@slot op:Read<Submitted>@slot allow:word
   call fixture_ready slot gen ready else refused
   set allow 1
@@ -20,7 +20,7 @@ refused:
   return err
 end
 
-private proc sample_data in data:buffer<word> sample?:word ok data sample err data sample
+proc sample_data(data:buffer<word>, sample?:word) ok data sample err data sample
   locals view:ref<word>
   buffer.borrow view data 0 else empty
   ref.word sample view
@@ -31,7 +31,7 @@ empty:
   return ok
 end
 
-private proc finish_identity in slot:slice<word> done:Settled@slot ok slot err slot
+proc finish_identity(slot:slice<word>, done:Settled@slot) ok slot err slot
   locals next:Ready@slot
   call recycle slot done next else closed
   call close_ready slot next -> closed closed
@@ -41,7 +41,7 @@ end
 
 # Observe the incoming roles before doing any recovery. Every outstanding
 # operation is settled through the original public protocol.
-proc on_pending in slot:slice<word> both:Read<Both>@slot ack:Receipt<Ack>@slot kind?:word payload?:word identity?:word receipt?:word ok slot kind payload identity receipt err slot
+pub proc on_pending(slot:slice<word>, both:Read<Both>@slot, ack:Receipt<Ack>@slot, kind?:word, payload?:word, identity?:word, receipt?:word) ok slot kind payload identity receipt err slot
   locals p:Permit data:buffer<word> n:word after:Read<AfterAck>@slot target:Receipt<Target>@slot done:Settled@slot
   set kind 0
   unpack both p data
@@ -67,7 +67,7 @@ release:
   return ok
 end
 
-proc on_late in slot:slice<word> data:buffer<word> late:LateAck@slot kind?:word payload?:word identity?:word receipt?:word ok slot kind payload identity receipt err slot
+pub proc on_late(slot:slice<word>, data:buffer<word>, late:LateAck@slot, kind?:word, payload?:word, identity?:word, receipt?:word) ok slot kind payload identity receipt err slot
   locals p:Permit n:word ack:Receipt<Ack>@slot done:Settled@slot
   set kind 1
   set receipt 0
@@ -86,7 +86,7 @@ release:
   return ok
 end
 
-proc on_ready in slot:slice<word> data:buffer<word> next:Ready@slot kind?:word payload?:word identity?:word receipt?:word ok slot kind payload identity receipt err slot
+pub proc on_ready(slot:slice<word>, data:buffer<word>, next:Ready@slot, kind?:word, payload?:word, identity?:word, receipt?:word) ok slot kind payload identity receipt err slot
   locals p:Permit n:word
   set kind 2
   set receipt 0
@@ -103,7 +103,7 @@ release:
   return ok
 end
 
-proc on_retired in slot:slice<word> data:buffer<word> kind?:word payload?:word identity?:word receipt?:word ok slot kind payload identity receipt err slot
+pub proc on_retired(slot:slice<word>, data:buffer<word>, kind?:word, payload?:word, identity?:word, receipt?:word) ok slot kind payload identity receipt err slot
   set kind 3
   set identity 0
   set receipt 0

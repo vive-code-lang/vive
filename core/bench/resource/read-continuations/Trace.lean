@@ -49,10 +49,13 @@ private def trace (p : Checked) (client : String) (handlers : List (String × St
 
 def main : List String → IO Unit
   | [source] => do
-    let checked ← Vive.Compiler.load source
-    let client ← IO.ofExcept (findProc checked "finish_read")
+    let path ← IO.FS.realPath source
+    let files ← Vive.Source.load path
+    let checked ← Vive.Compiler.checkFiles files
+    let client ← IO.ofExcept (findProc checked ((files.names.getD path.toString {}).symbol "finish_read"))
+    let names := files.names.getD client.decl.origin {}
     let handlers ← IO.ofExcept (["on_pending","on_late","on_ready","on_retired"].mapM fun name => do
-      let target ← findProc checked name
+      let target ← findProc checked (names.symbol name)
       return (target.decl.location,name))
     let p ← IO.ofExcept (lowerKeys checked "probe")
     let root ← IO.ofExcept (findProc p "probe")

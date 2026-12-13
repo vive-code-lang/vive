@@ -1,7 +1,8 @@
+import "provider.vive" (Ack, Both, LateAck, Read, Ready, Receipt, Settled, Target, late_ack, on_late, on_pending, on_ready, on_retired, recycle, target_first)
 # The four continuations belong to the caller. Each accepts exactly the
 # remaining resource roles on its edge. Their eventual scalar observations
 # are part of this test caller, outside the lexical operation.
-proc finish_read in slot:slice<word> both:Read<Both>@slot target:Receipt<Target>@slot ack:Receipt<Ack>@slot value:word kind?:word payload?:word identity?:word receipt?:word ok slot value kind payload identity receipt err slot value
+pub proc finish_read(slot:slice<word>, both:Read<Both>@slot, target:Receipt<Target>@slot, ack:Receipt<Ack>@slot, value:word, kind?:word, payload?:word, identity?:word, receipt?:word) ok slot value kind payload identity receipt err slot value
   locals data:buffer<word> late:LateAck@slot done:Settled@slot next:Ready@slot
   call target_first slot both target value data late -> target_hit target_miss
 target_miss:

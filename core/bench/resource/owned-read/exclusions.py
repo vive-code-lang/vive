@@ -93,24 +93,24 @@ end
     bad_sibling=one(one(sibling,'tag:Receipt<Target>@a','tag:Receipt<Target>@b'),'call decode_target a one tag','call decode_target b one tag')
     case('same-empty-sibling',protocol+sibling,protocol+bad_sibling,'belongs to a different view')
     (d/'protocol.vive').write_text(protocol)
-    client_good="""import protocol.vive
+    client_good="""import "protocol.vive" (Ready, close_ready)
 proc retire in slot:slice<word> ready:Ready@slot ok slot err slot
   call close_ready slot ready -> done done
 done:
   return ok
 end
 """
-    forge="""import protocol.vive
+    forge="""import "protocol.vive" (Permit, Ready)
 proc forge in slot:slice<word> p:Permit ready?:Ready@slot ok slot ready err slot p
   pack ready p
   return ok
 end
 """
     case('private-construction',client_good,forge,'private to its module')
-    external=one(client_good,'call close_ready slot ready -> done done','call fixture_ready slot ready -> done done')
-    case('private-issuer',client_good,external,'private')
+    external=client_good.replace('close_ready','fixture_ready')
+    case('private-issuer',client_good,external,"does not export 'fixture_ready'")
     for kind in ('target','ack'):
-        raw = f"""import protocol.vive
+        raw = f"""import "protocol.vive" (Receipt, {kind.title()}, decode_{kind})
 proc forge_receipt in slot:slice<word> generation:word tag?:Receipt<{kind.title()}>@slot ok = tag err =
   call decode_{kind} slot generation tag else refused
   return ok
@@ -118,7 +118,7 @@ refused:
   return err
 end
 """
-        case('private-'+kind+'-decoder',client_good,raw,'private')
+        case('private-'+kind+'-decoder',client_good,raw,f"does not export 'decode_{kind}'")
     print('paired checker controls/negatives:',len(rows))
 if __name__=='__main__':
     main()

@@ -77,8 +77,8 @@ private def runOne (p : Checked) (d : CheckedProc) (entry : Entry) (checkedGener
 def main : IO Unit := do
   let source := include_str "protocol.vive"
   let guardLine := "  call matches p n else wrong\n"
-  let target := "private proc take_target<P>"
-  let badAck ← IO.ofExcept (edit source "proc late_ack in" guardLine "")
+  let target := "proc take_target<P>("
+  let badAck ← IO.ofExcept (edit source "pub proc late_ack(" guardLine "")
   let badTarget ← IO.ofExcept (edit source target guardLine "")
   let otherWrite ← IO.ofExcept (edit source target "  set written value\n" "  set written 0\n")
   for (name,src,ackGuard,targetGuard,zeroWrite) in [
