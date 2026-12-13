@@ -20,10 +20,10 @@ namespace Subset
 inductive Items (decl : List String) : List Token → List Token → Prop where
   | nil : Items decl [] []
   | sep (comma : t.text = ",") (more : Items decl ts ys) : Items decl (t::ts) (t::ys)
-  | item (name : t.text ≠ ",") (wire : Has decl t.text n) (more : Items decl ts ys) :
+  | item (name : t.text ≠ ",") (wire : Has decl t.operandName.text n) (more : Items decl ts ys) :
       Items decl (t::ts) (token t n::ys)
 
-def Interior (t : Token) := t.text ≠ "[" ∧ t.text ≠ "]" ∧ t.text ≠ "*"
+def Interior (t : Token) := t.operandName.text ≠ "[" ∧ t.text ≠ "]" ∧ t.operandName.text ≠ "*"
 
 theorem Items.sites (part : Items decl ts ys) : ys.map Token.toSite = ts.map Token.toSite := by
   induction part <;> simp [token, *]
@@ -33,9 +33,9 @@ variable {g : CodeGroup} {codes : Codes} {decl : List String} {f path : String}
 include group model
 
 private theorem hit (t : Token) (ok : Interior t) :
-    fragment (codes.atSite key.toSite) path pre t f t.text = .ok xs ↔ ∃ n, Has decl t.text n ∧ xs = [token t n] := by
+    fragment (codes.atSite key.toSite) path pre t f t.operandName.text = .ok xs ↔ ∃ n, Has decl t.operandName.text n ∧ xs = [token t n] := by
   simp only [fragment,group,ok.1,ok.2.2,false_and,↓reduceIte,←model.member_iff]
-  cases g.byName[t.text]? <;> simp [unknown,Vive.Surface.failAt,eq_comm]
+  cases g.byName[t.operandName.text]? <;> simp [unknown,Vive.Surface.failAt,eq_comm]
 
 omit group model in
 private theorem plain (eq : reference codes sub t ts = none) :
@@ -82,7 +82,7 @@ theorem items_iff (ts : List Token) (body : ∀ t ∈ ts, Interior t) (close : e
         cases part with
         | sep _ tail => exact ⟨_,tail,by simpa [List.append_assoc] using done⟩
         | item not_ => contradiction
-    · rw [named (fam:=f) (k:=t.text) (e:=0) (by simp [reference,comma,ok.2.1])]
+    · rw [named (fam:=f) (k:=t.operandName.text) (e:=0) (by simp [reference,comma,ok.2.1])]
       simp only [atRef,Option.elim,beq_iff_eq,ok.1,↓reduceIte,List.drop_zero,hit group model t ok,loop]
       constructor
       · rintro ⟨xs,⟨n,wire,rfl⟩,ys,part,done⟩
@@ -92,7 +92,7 @@ theorem items_iff (ts : List Token) (body : ∀ t ∈ ts, Interior t) (close : e
         | sep eq => contradiction
         | item _ h part => exact ⟨_,⟨_,h,rfl⟩,_,part,by simpa [List.append_assoc] using done⟩
 
-theorem expand_iff (name : key.text = f) (simple : CodeLabel.joined? f (codes.atSite key.toSite) = none)
+theorem expand_iff (name : key.operandName.text = f) (simple : CodeLabel.joined? f (codes.atSite key.toSite) = none)
     (start : pre.getLast?.any (·.text == "in")) (sep opening end_ : Token)
     (selector : sep.text = "::") (opened : opening.text = "[") (close : end_.text = "]")
     (body : ∀ t ∈ ts, Interior t) :
@@ -109,7 +109,7 @@ omit group model in
     the membership keyword. The rest resumes in the ordinary scope. -/
 theorem resolved {d : Vive.Source.Declaration} (head : d.header.words = "codes" :: f :: opts)
     (keyword key sep opening end_ : Token) (declared : Codes.add prior d = .ok (codes.atSite key.toSite))
-    (use_ : keyword.text = "in") (name : key.text = f)
+    (use_ : keyword.text = "in") (name : key.operandName.text = f)
     (selector : sep.text = "::") (opened : opening.text = "[") (close : end_.text = "]")
     (body : ∀ t ∈ ts, Interior t) :
     (codes.resolve path (keyword::key::sep::opening::(ts ++ end_::tail)).toArray).map Array.toList = .ok out ↔
@@ -117,17 +117,20 @@ theorem resolved {d : Vive.Source.Declaration} (head : d.header.words = "codes" 
         Rewrite codes path ([keyword,{key with text := "["}] ++ ys ++ [end_]) tail (.ok out) := by
   obtain ⟨g,scope,model⟩ := family head declared
   have valid := (added head declared).1.1
-  have miss : f ≠ "::" := by
+  have raw (t : Token) (k : String) (eq : t.text = k) (plain : Vive.Identifier.privateName k = false) :
+      t.operandName.text = k := by simp [Token.operandName,Token.privateSpelling?,eq,plain]
+  have keywordName := raw keyword "in" use_ (by decide)
+  have miss : key.text ≠ "::" := by
     intro e
-    rw [e] at valid
+    rw [← name, raw key _ e (by decide)] at valid
     exact (by unfold Grammar.Lexical.Initial; decide : ¬ Grammar.Lexical.Initial ':') valid.1
-  have dot : f ≠ "." := by
+  have dot : key.text ≠ "." := by
     intro e
-    rw [e] at valid
+    rw [← name, raw key _ e (by decide)] at valid
     exact (by unfold Grammar.Lexical.Initial; decide : ¬ Grammar.Lexical.Initial '.') valid.1
   rw [resolve_iff, List.toList_toArray]
   unfold Rewrite
-  rw [plain (by simp [reference,label,use_,name,miss,dot,unjoinedLabel (show Grammar.Lexical.Name "in" by unfold Grammar.Lexical.Name Grammar.Lexical.Subsequent Grammar.Lexical.Initial; simp)])]
+  rw [plain (by simp [reference,label,keywordName,miss,dot,unjoinedLabel (show Grammar.Lexical.Name "in" by unfold Grammar.Lexical.Name Grammar.Lexical.Subsequent Grammar.Lexical.Initial; simp)])]
   simp only [ite_self,List.nil_append]
   exact expand_iff (pre:=[keyword]) scope model name (unjoinedSymbol valid) (by simp [use_]) sep opening end_ selector opened close body
 

@@ -27,14 +27,14 @@ def values (t : Token) (i : Nat) : CodeRead → List Token
   | .mask => [token t (1 <<< i)]
   | .column table => [table.token t.toSite,t.toSite.token "[",token t i,t.toSite.token "]"]
 
-private theorem written {family sep item : Token} (plain : CodeLabel.joined? family.text (cs.atSite family.toSite) = none)
+private theorem written {family sep item : Token} (plain : CodeLabel.joined? family.operandName.text (cs.atSite family.toSite) = none)
     (selector : sep.text = "::") :
-    let prop := property? (cs.atSite family.toSite) family.text item.text tail
+    let prop := property? (cs.atSite family.toSite) family.operandName.text item.text tail
     reference cs none family (sep::item::tail) =
-      some ⟨family.text,item.text,if prop.isSome then 4 else 2,prop.getD .ordinal⟩ := by
+      some ⟨family.operandName.text,item.text,if prop.isSome then 4 else 2,prop.getD .ordinal⟩ := by
   simp [property?,reference,atRef,label,plain,selector]
   split
-  · cases tail[1]?.bind (fun t => CodeRead.suffix? (cs.atSite family.toSite) family.text t.text) <;> simp
+  · cases tail[1]?.bind (fun t => CodeRead.suffix? (cs.atSite family.toSite) family.operandName.text t.text) <;> simp
   · rfl
 
 private theorem member_name (h : Has raw key i) : key ≠ "*" ∧ key ≠ "[" := by
@@ -52,10 +52,10 @@ theorem fragment_tag {read : CodeRead} (scope : group? cs f = some g) (rows : Gr
 
 /-- Substitution of any qualified read follows the source family's
     numbering, including when another family assigns the same ordinal. -/
-theorem substitute {family sep item : Token} (name : Grammar.Lexical.Name family.text)
-    (scope : group? (cs.atSite family.toSite) family.text = some g) (rows : Group g keys)
+theorem substitute {family sep item : Token} (name : Grammar.Lexical.Name family.operandName.text)
+    (scope : group? (cs.atSite family.toSite) family.operandName.text = some g) (rows : Group g keys)
     (selector : sep.text = "::") (member : Has keys item.text i)
-    (mode : property? (cs.atSite family.toSite) family.text item.text tail = prop) (fits : prop.getD .ordinal = CodeRead.mask → i < 64)
+    (mode : property? (cs.atSite family.toSite) family.operandName.text item.text tail = prop) (fits : prop.getD .ordinal = CodeRead.mask → i < 64)
     (rest : Rewrite cs path (values family i (prop.getD .ordinal)) (if prop.isSome then tail.drop 2 else tail) result) :
     (cs.resolve path (family::sep::item::tail).toArray).map Array.toList = result := by
   apply (resolve_iff ..).mpr
@@ -66,10 +66,10 @@ theorem substitute {family sep item : Token} (name : Grammar.Lexical.Name family
 
 /-- An unrecognized member fails before processing the suffix. -/
 theorem missing {cs : Codes} {d : Vive.Source.Declaration} {f sep item : Token}
-    (head : d.header.words = "codes" :: f.text :: opts) (ok : Codes.add prior d = .ok (cs.atSite f.toSite))
+    (head : d.header.words = "codes" :: f.operandName.text :: opts) (ok : Codes.add prior d = .ok (cs.atSite f.toSite))
     (selector : sep.text = "::") (plain : item.text ≠ "*")
     (absent : ∀ i, ¬ Has (names d.body) item.text i) :
-    (cs.resolve path (f::sep::item::tail).toArray).map Array.toList = unknown path f f.text item.text := by
+    (cs.resolve path (f::sep::item::tail).toArray).map Array.toList = unknown path f f.operandName.text item.text := by
   obtain ⟨g,scope,_⟩ := family head ok
   have none_ : g.byName[item.text]? = none := by
     cases read : g.byName[item.text]? with
