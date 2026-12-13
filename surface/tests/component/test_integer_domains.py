@@ -8,7 +8,7 @@ from surface.tools.native_frontend import Diagnostic, request
 
 def outcome(source, *inputs, entry="f", path="<source>"):
     row = request("run", path=path, source=source, entry=entry, inputs=inputs)["observation"]
-    return row["status"], row["value"]
+    return row["status"], row["result"]
 
 
 class IntegerDomains(unittest.TestCase):
@@ -35,13 +35,13 @@ pub fn f(n:Offset):Size => Size(n)
 
     def test_restricted_domain_uses_the_exact_lower_limit(self):
         source = "pub domain Below = i64.min..0\npub fn f():Below => Below.min\n"
-        self.assertEqual(outcome(source), ("ok", -(2**63)))
+        self.assertEqual(outcome(source), ("ok", str(-(2**63))))
         with self.assertRaisesRegex(Diagnostic, "exceeds i64"):
             outcome(source.replace("..0", "..=word.max"))
 
     def test_exclusive_limit_is_normalized_before_storage_selection(self):
         source = "pub domain Last = word.max..18446744073709551616\npub fn f():Last => Last.max\n"
-        self.assertEqual(outcome(source), ("ok", 2**64 - 1))
+        self.assertEqual(outcome(source), ("ok", str(2**64 - 1)))
         with self.assertRaisesRegex(Diagnostic, "empty domain"):
             outcome(source.replace("word.max..18446744073709551616", "i64.min..i64.min"))
 
@@ -52,7 +52,7 @@ pub fn f(n:Offset):Size => Size(n)
             outcome("pub fn f():u8 => u16.max\n")
 
     def test_bound_supplies_an_unconstrained_comparison_domain(self):
-        self.assertEqual(outcome("pub fn f():bool => word.max == 18446744073709551615\n"), ("ok", 1))
+        self.assertEqual(outcome("pub fn f():bool => word.max == 18446744073709551615\n"), ("ok", True))
 
     def test_imported_bound_and_shadowing_record_path(self):
         with TemporaryDirectory() as folder:
@@ -77,4 +77,4 @@ pub fn negative(x:Negative):bool => last(x)?
 """
         for entry, end in (("small", 7), ("negative", -2)):
             for x in (end - 1, end):
-                self.assertEqual(outcome(source, x, entry=entry), ("ok", int(x == end)))
+                self.assertEqual(outcome(source, x, entry=entry), ("ok", x == end))
