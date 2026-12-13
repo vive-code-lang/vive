@@ -1,7 +1,8 @@
 """Opened fields and members of selected records."""
+import subprocess
 import unittest
 
-from caller import Caller, NATIVE, SOURCE, VIVE, WORD, observe
+from caller import Caller, NATIVE, SOURCE, SURFACE, VIVE, WORD, observe
 
 
 class Members(Caller):
@@ -23,6 +24,31 @@ pub fn caller(x:word) -> a b c:word
         self.check_framed()
         self.source.write_text(source.replace("m.stamp", "m.secret"))
         self.assert_rejected([VIVE, "check", self.source], "private to its module")
+
+    def test_relocated_nominal_grant(self):
+        data = self.work / "state-data.vive"
+        data.write_text("""pub opaque record Count<T> read n:word derive copy forget zero(n: 7)
+pub fn offset(n:word):word => n + 2
+""")
+        self.source.write_text("""pub import "state-data.vive" (Count as Bucket, offset as delta)
+pub fn score(n:word):word
+  row:Bucket<word> := ..0
+  return delta(row.n)? + n
+""")
+        target = self.work / "out" / "moved.vive"
+        target.parent.mkdir()
+        subprocess.run([SURFACE, "emit-core-export", self.source, "--entry", "score", "-o", target],
+                       check=True)
+        fn = self.export("""import "out/moved.vive" (Bucket, score, delta)
+pub fn caller(n:word) -> a b c:word
+  z:Bucket<word> := ..0
+  let total:word
+  invoke score(n, total)?
+  return z.n, total, delta(z.n)?
+""", [WORD])
+        assert observe(fn, 5) == (7, 14, 9)
+        data.write_text(data.read_text().replace(" zero(n: 7)", ""))
+        self.assert_rejected([VIVE, "check", target], "does not grant derive zero")
 
     def test_indented_case_ordinals(self):
         fn = self.export("""pub variant State

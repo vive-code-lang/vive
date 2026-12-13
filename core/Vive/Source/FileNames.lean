@@ -2,7 +2,7 @@
 import Vive.Source.Exports
 import Vive.Source.Procedure
 import Vive.Surface.Frame.Tables
-import Vive.Surface.Frame.CallScope.Index
+import Vive.Surface.Frame.CallScope.Storage
 
 namespace Vive.Source
 
@@ -46,14 +46,31 @@ def calls (names : FileNames) (s : Surface.Frame.Callables) : Surface.Frame.Call
     return Targets.bound (← methods[method]?)
   {s with members, inherent?, nominals := names.types}
 
+/-- Physical frames refer to the grant by type. The worker belongs to the
+    defining file, so its symbol can change when this file is imported. -/
+private def initializer (calls : Surface.Frame.Callables) (site : Line) (target : String) : Except String String := do
+  let [ty] ← Core.TypeExpr.applicationArgs target "..0" | site.problem "expected ..0<Type>"
+  let some t@(.named n _) := calls.storageType? ty | site.problem s!"'{ty}' does not grant derive zero"
+  unless calls.emptyOwners.contains n do site.problem s!"'{ty}' does not grant derive zero"
+  return calls.zeroFactory t.spelling
+
+def bindLine (calls : Surface.Frame.Callables) (site : Line) (resolve : String → Except String String) :
+    Except String Line := do
+  let .text words := site.content |
+    return {site with content := ← Targets.mapInstruction site.content resolve}
+  let words ← Targets.mapApplications words fun target => do
+    let n := Targets.name target
+    if n == "..0" then return ← initializer calls site target
+    return (← resolve n) ++ target.drop n.length
+  return {site with content := .text words}
+
 /-- Rewrite only call operands, callback targets and the declaration
     itself. A place or a field can use the same spelling independently. -/
 def link (names : FileNames) (unit : Module) (calls : Surface.Frame.Callables := {}) : Except String Module := do
   let resolve := fun (site : Line) (n : String) => do
     if let some reason := calls.missingImport? n then site.problem reason
     return names.symbol n
-  let rename := fun (l : Line) => do
-    return {l with content := ← Targets.mapInstruction l.content (resolve l)}
+  let rename := fun (l : Line) => bindLine calls l (resolve l)
   let declarations ← unit.declarations.mapM fun d => do
     if let ["import",label,"as",alias] := d.words then
       return {d with header := {d.header with content := ["import",names.imports.getD alias label]}}

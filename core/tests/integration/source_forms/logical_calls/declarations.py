@@ -76,7 +76,7 @@ pub fn caller(n:word) -> a b c:word
         assert observe(fn, 41) == (41, 2, 47)
         self.source.write_text(self.source.read_text().replace(
             "z:Counter := ..0", "let z:Counter\n  invoke __vive_empty_Counter_(z)?"))
-        self.assert_rejected([VIVE, "check", self.source], "private to its module")
+        self.assert_rejected([VIVE, "check", self.source], "unknown procedure")
 
     def test_type_limits_fill_omitted_inputs_and_fields(self):
         source = """record Meter repr C initial:word=u16.max derive copy forget
