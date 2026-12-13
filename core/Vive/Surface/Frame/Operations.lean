@@ -91,11 +91,10 @@ def callPlaces (start : Token) (known : Option CallLayout) (args : List String)
   let c := layout.callee
   let skip := store.elim 0 (·.1.roles)
   let operands := if named && written.isEmpty then args.map start.toSite.token else written
-  let actuals ← if operands.isEmpty then pure args else handlerActuals start c operands (c.frame.entry.drop skip)
-  let values ← match store,layout.slots? with
-    | none,some slots => c.widenInputs (← get).shapes slots actuals nameType fun x ty d => do
-      promoteInteger start.toSite (← resolve x) ty d
-    | _,_ => pure actuals
+  let fields := c.frame.entry.drop skip
+  let actuals ← if operands.isEmpty then pure args else handlerActuals start c operands fields
+  let values ← c.widenInputs (← get).shapes fields actuals nameType fun x ty d => do
+    promoteInteger start.toSite (← resolve x) ty d
   if c.frame.entry.any (fun | .slot f => !f.live | _ => false) then
     let (formals,places) := layout.individuals skip actuals
     let (callee,fields) ← inferOutputStorage c formals places store
@@ -193,7 +192,7 @@ def primitiveOperation (start : Token) (op : String) : Compile (List String) := 
       let n := kind.extraBounds
       let places ← callPlaces t ((← lookupCall t).map Callable.layout) (rest.drop n)
         (some (kind,store)) (tokens.drop (3+n))
-      return ← resolveOperands (op :: t.text :: store :: index :: rest.take n ++ places)
+      return op :: t.text :: (← (store :: index :: rest.take n ++ places).mapM resolveArgument)
     syntaxP (primitiveDestinations st op tokens)
     let raw ← primitiveOperands start op args tokens
     let words ← if st.logical.qualifier.isEmpty then pure (op :: raw)

@@ -61,18 +61,21 @@ def Operation.supplied (op : Operation) (formals : List String) : Read (List Str
   | none => pure ()
   return (← liftM (forwarded op.operands formals id),none)
 
+private def preparePlaces (site : Site) (signature : Option Callable) (args : List String)
+    (store : Option (HandlerKind × String) := none) : Read (List String) := do
+  let some callee := signature | return args
+  let fields := callee.frame.entry.drop (store.elim 0 (·.1.roles))
+  let values ← callee.widenInputs (← read).source.environment.shapes fields args nameType fun x ty d => do
+    promoteInteger site (← name x) ty d
+  freshResults site callee.layout args store
+  return values
+
 def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op) := do
   let c ← read
   let signature ← liftM (c.calls.lookup target)
   let names := signature.elim [] fun f => f.frameOperands (·.name)
   let (args,windows) ← op.supplied names
-  let mut values := args
-  if let some callee := signature then
-    let layout := callee.layout
-    if let some slots := layout.slots? then
-      values ← callee.widenInputs c.source.environment.shapes slots args nameType fun x ty d => do
-        promoteInteger site (← name x) ty d
-    freshResults site layout args
+  let values ← preparePlaces site signature args
   return ⟨signature,args,values.map (← get).scope.names.argument,windows⟩
 
 /-- Both exits publish their selected slots directly, including live
@@ -174,8 +177,8 @@ private def handlerArgs (kind : HandlerKind) (c : Context) (site : Site) (range?
   match h : forwarded written (EditCall.operands range? fields defaults) id with
   | .error why => throw why
   | .ok actual =>
-    if let some callee := signature then freshResults site callee.layout (actual.drop n) (some (kind,store))
-    return ⟨fields,defaults,actual,forwarded_iff.mp h⟩
+    let values ← preparePlaces site signature (actual.drop n) (some (kind,store))
+    return ⟨fields,defaults,actual,actual.take n ++ values,forwarded_iff.mp h⟩
 where
   prepareDefaults (signature : Option Callable) (n : Nat) : Read (Std.HashMap String String) := do
     let some sig := signature | return {}

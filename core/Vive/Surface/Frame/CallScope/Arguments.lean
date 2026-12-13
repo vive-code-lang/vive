@@ -53,10 +53,12 @@ def Callable.layout (c : Callable) : CallLayout :=
       | _ => none).unzip
 
 def Callable.widenInputs {m : Type → Type} [Monad m] (c : Callable) (shapes : RecordShapes)
-    (slots : List Source.Formal) (args : List String) (typeOf : String → m (Option String))
+    (entry : List Source.Field) (args : List String) (typeOf : String → m (Option String))
     (promote : String → String → Core.IntDomain → m String) : m (List String) := do
-  unless slots.length == args.length do return args
-  (slots.zip args).mapM fun (f,x) => c.widenInput shapes f x typeOf promote
+  unless entry.length == args.length do return args
+  (entry.zip args).mapM fun
+    | (.slot f,x) => c.widenInput shapes f x typeOf promote
+    | (_,x) => pure x
 
 /-- The anonymous return slot belongs only to the success exit. A named
     binding can receive the callee's partial result before refusal. -/

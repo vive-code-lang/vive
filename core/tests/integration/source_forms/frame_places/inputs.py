@@ -228,6 +228,9 @@ pub fn handlers(seed:word):word
 proc echo<T>(item:T, %State, answer?:T) ok(item,%State,answer) err(=)
   data +%= 1
   answer = item
+proc advance<T>(item:T, view bias:word, %State, val step:word)
+  step +%= 1
+  data +%= bias +% step
 pub fn inferred(seed:word):word
   data := 11
   held := 7
@@ -239,11 +242,14 @@ pub fn inferred(seed:word):word
   x := u8(13)
   buffer.put rows x ?
   edit.call(echo, rows, 0, .., byte) ?
-  return answer +% word(byte) +% data
+  step := u8(255)
+  invoke advance(input, byte, ..)?
+  edit.call(advance, rows, 0, byte, ..) ?
+  return answer +% word(byte) +% data +% word(step)
 """
     path.write_text(source)
     run_cases(path, placed=[(13, 25)], filled=[(13, 13)], handlers=[(0, 33), (13, 114)],
-              inferred=[(17, 43)])
+              inferred=[(17, 836)])
     for name in ('placed', 'filled', 'handlers', 'inferred'):
         check_framed(path, name)
     for args in ('..', '.., %State'):

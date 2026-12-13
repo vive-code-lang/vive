@@ -18,6 +18,7 @@ structure Extra (range? : Option RangeScope) (written : List String) where
   fields : List String
   defaults : Std.HashMap String String
   supplied : List String
+  values : List String
   expansion : Forward id written (operands range? fields defaults) supplied
 
 structure Plan where
@@ -36,7 +37,7 @@ structure Plan where
 
 def Plan.owner (x : Plan) := x.scope.argument x.root
 def Plan.index (x : Plan) := x.scope.argument x.pos
-def Plan.state (x : Plan) := x.extra.supplied.map x.scope.argument
+def Plan.state (x : Plan) := x.extra.values.map x.scope.argument
 def Plan.request (x : Plan) := x.target :: x.owner :: x.index :: x.state
 
 end Vive.Compiler.Correspondence.Framed.EditCall

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Places
 import Vive.Surface.Frame.Arguments
+import ViveProofs.CoreSyntax.Layouts.Order
 import ViveProofs.Parser.Arguments.Binding
 import ViveProofs.Parser.Pass
 
@@ -232,5 +233,58 @@ theorem grouped_ordered (c : CallLayout) (skip : Nat) (args : List α)
       | slot _ => exact .slot tail
       | group _ => exact .group tail
       | capability _ => exact .capability tail
+
+section Widening
+open CoreSyntax.Layouts (Matches)
+
+variable (c : Callable) (shapes : RecordShapes) (typeOf : String → Compile (Option String))
+    (promote : String → String → Vive.Core.IntDomain → Compile String)
+
+def InputValue (row : Vive.Source.Field × String) (value : String) :=
+  value = row.2 ∨ ∃ f ty src domain s t u,
+    row.1 = .slot f ∧ (c.mode f = .read ∨ c.mode f = .value) ∧ c.inputHint f = some ty ∧
+    Reads (typeOf row.2) s src t ∧ shapes.integerFit src (some ty) = .wider domain ∧
+    Reads (promote row.2 ty domain) t value u
+
+private theorem inputValue (read : Reads (c.widenInput shapes f x typeOf promote) s y t) :
+    InputValue c shapes typeOf promote (.slot f,x) y := by
+  unfold Callable.widenInput at read
+  by_cases ok : (c.mode f == .read || c.mode f == .value) = true
+  · simp only [ok,if_true,pure_bind] at read
+    split at read
+    · rename_i ty hint
+      obtain ⟨src,mid,prior,after_⟩ := (reads_bind _ _).mp read
+      split at after_
+      · rename_i d fit
+        right
+        refine ⟨f,ty,src,d,s,mid,t,rfl,?_,hint,prior,fit,after_⟩
+        generalize c.mode f = mode at ok ⊢
+        cases mode <;> first | exact .inl rfl | exact .inr rfl | contradiction
+      · left; exact ((reads_pure _).mp after_).1.symm
+    · left; exact ((reads_pure _).mp read).1.symm
+  · simp only [if_neg ok] at read
+    left; exact ((reads_pure _).mp read).1.symm
+
+/-- Each supplied place stays at its declared position. Changing
+    an operand requires a readable integer and a wider target. -/
+theorem widened_ordered (width : entry.length = xs.length)
+    (read : Reads (c.widenInputs shapes entry xs typeOf promote) s ys t) :
+    Matches (InputValue c shapes typeOf promote) (entry.zip xs) ys := by
+  simp only [Callable.widenInputs,width,beq_self_eq_true,if_true,pure_bind] at read
+  generalize entry.zip xs = rows at *
+  induction rows generalizing s ys with
+  | nil => cases read; exact .nil
+  | cons row rows ih =>
+    rw [List.mapM_cons] at read
+    obtain ⟨y,u,first,after_⟩ := (reads_bind _ _).mp read
+    obtain ⟨rest,_,more,finish⟩ := (reads_bind _ _).mp after_
+    cases finish
+    refine .cons ?_ (ih more)
+    obtain ⟨f,x⟩ := row
+    cases f with
+    | slot f => exact inputValue c shapes typeOf promote first
+    | group _ | capability _ => left; exact ((reads_pure _).mp first).1.symm
+
+end Widening
 
 end ViveProofs.Parser.Ranges

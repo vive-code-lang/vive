@@ -1684,6 +1684,12 @@ type](#fixed-integers-and-ranges) of the same signedness. To narrow a `word` to 
 checks the conversion once. On refusal neither local is initialized.
 [Typed call example](../../core/tests/integration/source_forms/logical_calls/declarations.py)
 
+In `invoke` and the trailing arguments of `edit.call`, `split.call`
+and `ranges.call`, a read-only or `val` integer can widen at its
+declared position. A named frame occupies one position. Edits and
+transfers keep the caller's place and type.
+[Grouped example](../../core/tests/integration/source_forms/frame_places/inputs.py)
+
 In a logical procedure, `a b := p(x)?` binds both results in the
 current lexical scope. In `a b := u16(x), u32(y)`, the expressions
 supply the types. They evaluate from left to right with the enclosing

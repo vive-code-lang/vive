@@ -650,7 +650,11 @@ When each group occupies one argument,
 [`grouped_ordered`](../../proofs/lean/ViveProofs/Parser/Arguments/Order.lean)
 relates every individual slot to the operand at its original position.
 A logical caller can infer the type of a fresh destination on either
-side of the group.
+side of the group. For read-only and value inputs,
+[`widened_ordered`](../../proofs/lean/ViveProofs/Parser/Arguments/Order.lean)
+shows that each changed operand comes from the selected integer
+conversion at the same position. Replay retains the original
+forwarding and records the conversion before the call.
 
 An exclusive child such as `right` in a `split.call` has a shared
 backing owner and its own start and count. When `flip(edit right, 1)?`
