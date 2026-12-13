@@ -195,6 +195,26 @@ derive `copy` or `forget`.
 | [A fragment shared a label or introduced a place](../tests/migration/fragment_bindings.vive491) | The patch passes a shared name as a `syntax` input and writes `{target}:` for a supplied label. If the caller uses a generated place such as `cell_a`, it supplies the prefix of `cell_{i}` as a syntax input. It lists private destinations of physical operations after `local`. In an indexed edit, it keeps the resident in the block and passes any name the caller reads after expansion as a `syntax` input. |
 | An import, selector or alias chose a declaration implicitly | Check the selected provider and the public names visible to downstream callers. Two aliases of one draft value module still name the same declarations. Unpublished types stay private. |
 
+### Check names and permissions by hand
+
+- [Quoted import paths](../core/spec/SPEC.md#importing-files-modules-and-procedures)
+  use Vive text escapes. Write `\\` for a literal backslash.
+- In an expression, attach type arguments to the name, as in
+  `first<u8>(rows)?`. Keep the two colons together in `Color::Red`.
+  A grouped call inside a fragment uses that fragment’s places. Pass
+  any caller places it needs as arguments.
+- Export a [byte map](../core/spec/SPEC.md#packed-byte-maps) with `pub map`.
+  Select the mapper by its local or qualified name. If it needs spawn
+  authority, end the public declaration with `!{spawn}`.
+- Review each [package promise](../core/design/packages.md#pin-a-public-promise)
+  against the original library before replacing a pin. Its `when`
+  conditions now form an array and can name nested defaults. Check
+  which methods each caller selects.
+- Recheck [proof coverage](../core/design/checked-declarations.md#check-proof-coverage)
+  for the migrated entry with its actual imports. The same declaration
+  reader handles standalone functions and library workers. Inspect the
+  selected workers, their input roles and both exits.
+
 ## Replace draft SDK value wrappers
 
 The draft could load a second standard library for braced source. Its
@@ -297,10 +317,17 @@ make public and select it in each slot caller.
 
 A retained input can no longer silently modify owned storage. If
 `fn add(q:Deque<word>)` pushes onto the caller's deque, change the
-parameter to `edit q:Deque<word>` and each logical call to `add(edit q)`.
+parameter to `edit q:Deque<word>` and each statement call to `` `add`(edit q)? ``.
+The quotes select the procedure named `add`.
 Apply the same rule to helpers that forward the deque or lend a
 destination arena from a retained owner. When only a
 private copy of a copyable record should change, use `val`.
+
+A byte destination can stay shared while the operation writes to its
+backing storage. Check the destination and scalar modes when migrating
+Base64, JSON, binary framing, row copies and OS transfers. Keep `edit`
+on the stream or cursor that advances. Pass stored row positions and
+packed word windows directly to read-only queries.
 
 A draft header such as `edit dst offset value` declared all three inputs
 editable. If the worker left the two scalars unchanged, its C wrapper
