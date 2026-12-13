@@ -249,7 +249,7 @@ pub fn caller(n) -> first second summary
             ("s(absent):Span", "return 0", "unknown field 's.absent'"),
             ("s(low):&Span", "low = 1\n  return 0", "read-only"),
             ("s[0](low):&slots<Span>", "low = 1\n  return 0", "exclusive slice parameter"),
-            ("?..s:Span", "return 0", "vacant parameter"),
+            ("..s?:Span", "return 0", "vacant parameter"),
             ("s(low)", "return low", "missing type for 's'"),
             ("..s:Span, ..other:Span", "return high", "duplicate local 'low'"),
             ("..s:ref<Span>", "low = 1\n  return high", "read-only"),

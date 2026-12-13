@@ -169,6 +169,8 @@ def openedParameter (stop : List String) (part : HeaderPart) (mode : String) (de
   let all ← Surface.accept ".."
   let n ← symbol
   let binding ← selection (marker.toSite.token n) all none
+  let suffix ← Surface.peek
+  if suffix.text == "?" then Surface.syntaxError suffix s!"cannot open fields of vacant parameter '{n}'"
   let p ← parameter part {defaults with defaultType := none} mode (← annotation stop) n
   return {p with opening? := some binding}
 

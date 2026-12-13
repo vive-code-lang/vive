@@ -70,10 +70,11 @@ theorem openingBefore_absent (h : Reads (openingBefore? sep) s none t) : t = s :
 
 def Opening (s : Cursor) (n : String) (binding : PlaceBinding) (t : Cursor) :=
   let all := if (token s).text = ".." then true else false
-  ∃ u, Symbol (if all then advance s else s) n u ∧ Selection ((token s).toSite.token n) all none u binding t
+  ∃ u, Symbol (if all then advance s else s) n u ∧
+    Selection ((token s).toSite.token n) all none u binding t ∧ (token t).text ≠ "?"
 
 theorem Opening.span (g : Opening s n binding t) : Span s t := by
-  obtain ⟨_,root,tail⟩ := g
+  obtain ⟨_,root,tail,_⟩ := g
   split at root
   · exact Span.advance.trans (root.span.trans tail.span)
   · exact root.span.trans tail.span
@@ -92,14 +93,14 @@ theorem opened_iff : Reads (openedParameter stop part m defaults) s p t ↔ Open
       parameter_iff,annotation_iff,and_assoc,exists_and_left]
   all_goals
     constructor
-    · rintro ⟨n,u,root,b,v,sel,ann,w,read,_,⟨ty,known,rfl,rfl⟩,eq⟩
-      exact ⟨n,b,v,⟨u,root,sel⟩,ann,read,ty,known,eq⟩
-    · rintro ⟨n,b,v,⟨u,root,sel⟩,ann,read,ty,known,eq⟩
-      exact ⟨n,u,root,b,v,sel,ann,t,read,_,⟨ty,known,rfl,rfl⟩,eq⟩
+    · rintro ⟨n,u,root,b,v,sel,live,ann,w,read,_,⟨ty,known,rfl,rfl⟩,eq⟩
+      exact ⟨n,b,v,⟨u,root,sel,live⟩,ann,read,ty,known,eq⟩
+    · rintro ⟨n,b,v,⟨u,root,sel,live⟩,ann,read,ty,known,eq⟩
+      exact ⟨n,u,root,b,v,sel,live,ann,t,read,_,⟨ty,known,rfl,rfl⟩,eq⟩
 
 theorem Opened.root (h : Opened stop part m defaults s p t) :
     ∃ b, p.opening? = some b ∧ b.target.text = p.name := by
-  obtain ⟨n,b,_,⟨_,_,sel⟩,_,_,_,_,rfl⟩ := h
+  obtain ⟨n,b,_,⟨_,_,sel,_⟩,_,_,_,_,rfl⟩ := h
   exact ⟨b,rfl,congrArg Token.text sel.target⟩
 
 def Defaulted (part : HeaderPart) (xs : List Parameter) (s : Cursor) (ys : List Parameter) (t : Cursor) :=

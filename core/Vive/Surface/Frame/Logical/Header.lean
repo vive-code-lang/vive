@@ -100,7 +100,7 @@ def contents (sig : Array Token) : Array Token :=
   sig.extract 1 stop
 
 def opening (table : Signatures) (defaults : PlaceTypes) (ts : List Token) :=
-  ts[1]?.any (·.text == ":") ||
+  ts[1]?.any (fun t => t.text == ":" || t.text == "?") ||
     ts.head?.any fun name => defaults.named.contains name.text && !(groupTokens? table defaults (signaturePath name ts.tail).1).isSome
 
 def item (path : String) (table : Signatures) (defaults : PlaceTypes) (name : Token) (rest : List Token) : Except String (Array Token) := do
