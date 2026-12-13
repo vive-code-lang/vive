@@ -86,7 +86,8 @@ def attached (ts : Array Token) (i : Nat) :=
     | "}" => i ≥ 2 && Template.hole ts (i-2)
     | text => !["?","->",";",":="].contains text
 
-def symbol (ts : Array Token) (i : Nat) := placeName ts[i]!.text || Template.hole ts i
+def symbol (ts : Array Token) (i : Nat) :=
+  placeName ts[i]!.text || ts[i]!.text.front == '`' || Template.hole ts i
 
 def atom (ts : Array Token) (i : Nat) :=
   let word := ts[i]!.text
@@ -123,6 +124,13 @@ def first? (ts : Array Token) (start limit : Nat) : Option Nat := do
   guard (!suffix word && !["in","then"].contains word)
   return i
 
+/-- A transfer mode and its operand form one argument, including in
+    a call without parentheses. Explicit commas always separate them. -/
+def attachedOperand (ts : Array Token) (call : Bool) (i j : Nat) :=
+  attached ts j || (call && transferWord ts[j-1]!.text &&
+    (j == i+1 || ts[j-2]!.text == ":") && !suffix ts[j]!.text &&
+    (transferOperand ts[j]!.text || Template.hole ts j))
+
 /-- Collect maximal attached tokens starting at each argument head.
     The first unconsumed token, if present, starts the continuation. -/
 def arguments (ts : Array Token) (limit i : Nat) (out : Array Token) (call := true) : Option (Nat × Array Token) :=
@@ -130,13 +138,13 @@ def arguments (ts : Array Token) (limit i : Nat) (out : Array Token) (call := tr
     let head := ts[i]!
     if call && suffix head.text then some (i,out)
     else if atom ts i then
-      let j := through limit (attached ts) (i+1)
+      let j := through limit (attachedOperand ts call i) (i+1)
       let out := if out.isEmpty then out else out.push (head.toSite.token ",")
       arguments ts limit j (out ++ ts.extract i j) call
     else none
   else some (i,out)
 termination_by limit-i
-decreasing_by have := forward limit (attached ts) (i+1); omega
+decreasing_by have := forward limit (attachedOperand ts call i) (i+1); omega
 
 structure Group where
   first : Nat
@@ -235,9 +243,10 @@ def walk (ts : Array Token) (i copied : Nat) (out : Array Token) : Array Token :
       walk ts (Template.bracketEnd ts i 0) copied out
     else
       let j := segmentEnd ts i
-      match inspect ts i j with
-      | none => walk ts j copied out
-      | some ins => walk ts j ins.stop (ins.write ts copied out)
+      let next := match inspect ts i j with
+        | none => (copied,out)
+        | some ins => (ins.stop,ins.write ts copied out)
+      walk ts j next.1 next.2
   else if copied == 0 then ts else out ++ ts.extract copied ts.size
 termination_by ts.size-i
 decreasing_by

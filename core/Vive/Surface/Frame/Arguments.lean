@@ -124,8 +124,8 @@ private def contextualInputs (windows : Callables.InputViews) (args : List Frame
       if windows.slice ty then return true
       typed := typed || ty != "word"
     | _ => expanded := false
-  return expanded && args.any fun arg => match arg.value with
-    | .place name => name == "true" || name == "false" || (typed && name.front.isDigit)
+  return expanded && typed && args.any fun arg => match arg.value with
+    | .place name => name.front.isDigit
     | _ => false
 
 /-- A bare range can supply defaults. Scalar literals and buffer
@@ -137,9 +137,6 @@ def bindsFrameInputs (windows : Callables.InputViews) (args : List FrameActual) 
 /-- Use the expression reader for typed literals. -/
 private def inputAtom? (cursor : Cursor) (site : Site) (ty name : String) : Option Expr := do
   guard cursor.logicalFrame
-  if name == "true" || name == "false" then
-    guard (!cursor.hasPlace name)
-    return .boolean site (name == "true")
   guard (ty != "word" && name.front.isDigit && (cursor.scalarEndpoint? ty .width).isSome)
   let t := site.token name
   if t.isDecimal then return .name t

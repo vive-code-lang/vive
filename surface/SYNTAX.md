@@ -56,6 +56,11 @@ In the [signed difference example](spec/examples/value-widths.vive),
 pub fn difference(a b:u8):i16 => i16(a) - i16(b)
 ```
 
+`true` and `false` are Boolean literals, including in call arguments.
+If an interface requires a place with either name, quote it with backticks
+when declaring or reading it. In `` fn read(`true`:word):word => `true` ``,
+the input label is `true`, so `read(true: 9)?` returns 9.
+
 For a longer body, put the statements on indented lines.
 This definition produces the same result.
 

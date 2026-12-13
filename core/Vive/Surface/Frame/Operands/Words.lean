@@ -5,16 +5,20 @@ import Vive.Surface.Syntax.Cursor
 /-! Read names, compound operands and groups from a framed declaration. -/
 namespace Vive.Surface.Frame
 
-/-- Backticks quote one symbol, including punctuation in an external name.
-    Double quotes denote a byte literal and are retained for Core. -/
-def symbolText (t : Token) : String :=
-  if t.text.front == '`' then (t.text.drop 1).dropRight 1 else t.text
+@[inline] def symbolText (t : Token) := t.unquoted.text
 
-def parseName : Parse Token := do
+/-- Template expansion can generate private names in a body.
+    Public labels and signature roles use source names. -/
+def bindingName (local_ : Bool) : Parse Token := do
   let t ← Surface.take
-  let s := symbolText t
-  unless Identifier.valid s (allowHyphen := true) || privateName t.text do Surface.syntaxError t "expected a place or label name"
-  return {t with text := s}
+  if booleanWord t.text then
+    Surface.syntaxError t s!"{t.text} is a Boolean literal. Quote the place name with backticks."
+  let name := t.unquoted
+  unless Identifier.valid name.text (allowHyphen := true) || (local_ && privateName t.text) do
+    Surface.syntaxError t "expected a place name or label"
+  return name
+
+abbrev parseName := bindingName true
 
 open scoped Vive.Surface.Pass.Recursion in
 /-- Collect one compound operand. Commas inside type arguments and windows

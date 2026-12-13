@@ -1508,8 +1508,8 @@ a read-only scalar input or an explicit shared loan such as `&rows[i]`.
 A bare numeric literal takes the parameter's scalar type, including
 transparent aliases. An integer must fit the parameter's domain.
 A decimal rounds at the declared floating-point precision. For a
-Boolean input use `true` or `false`. An existing place of either name
-keeps its meaning. [Literal inputs](../../core/tests/integration/source_forms/frame_places.py)
+Boolean input use `true` or `false`. To pass a place of either name,
+quote it with backticks. [Literal inputs](../../core/tests/integration/source_forms/frame_places/inputs.py)
 
 For example, `if try vector_swap(edit values,
 i, i + 7)` computes the second index before invoking the swap. Expressions
@@ -2800,12 +2800,16 @@ A hexadecimal prefix needs a digit after `0x`, and a separator needs a digit aft
 
 In the value grammar, `IDENT` excludes exactly the spellings in `reserved-word`, including `view`, `true` and `false`. Other quoted words can serve as identifiers outside the productions that give them a special meaning. At the start of a declaration, `sum` followed by a type name introduces a sum type. A function, local or field named `sum` leaves the interpretation of record declarations unchanged. The function `safe` takes a parameter named `fail` and binds a local named `checked` in the [match example](examples/match-result-inference.vive). Library and built-in type names follow ordinary name resolution.
 
-Physical and logical procedures use `CORE-NAME` for places. A frame expression can read a reserved spelling when it names a place in scope. In the parameter `edit edit` of [`resize_clone_seed`](../../core/std/sequence_resize.vive), the first `edit` sets the access mode and the second names the place read by `edit.remaining`. The [Lean specification](../../proofs/lean/README.md) checks the reserved words against the parser and characterizes this scope rule.
+Physical and logical procedures use `CORE-NAME` for places. A mode and its operand form one argument even in a call without parentheses. A comma after a mode word makes it a separate name. In the parameter `edit edit` of [`resize_clone_seed`](../../core/std/sequence_resize.vive), the first `edit` sets the access mode and the second names the place read by `edit.remaining`. The [Lean specification](../../proofs/lean/README.md) describes the lexical rules.
 
 Logical field selectors and fresh frame destinations use place names.
 For example, `page.view` reads a field and `if try invoke page_read(&page, value: view)`
-can introduce `view` in the caller. At the start of an expression,
-an unbound `true` or `false` is still a Boolean literal.
+can introduce `view` in the caller. Bare `true` and `false` always denote
+Boolean literals in expressions. Declaring either as a place requires
+backticks. The quotes preserve the name in the public interface. For
+example, `` fn read(`true`:word):word => `true` `` accepts `read(true: 9)?`
+and returns 9. Quote a place such as `` `if` `` when an expression would
+otherwise start with a keyword.
 [Field and destination names](../../core/tests/integration/source_forms/logical_calls/places.py)
 
 `C-BASE` is an unquoted ASCII C identifier excluding C11 keywords, or one of `char`, `void`, `short`, `int`, `long`, `unsigned`, `signed`, `float` and `double`. It names the type pointed to by a C argument.

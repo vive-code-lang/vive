@@ -9,19 +9,19 @@ namespace ViveProofs.Parser.ValueShapes
 open Grammar (Rule Rules Supplies Grants)
 open Grammar.Rule (ref literal)
 
-private theorem lit (kw : keyword s = word) (nonempty : word ≠ "") :
-    Syntax g (literal word) s (advance s) := .literal (keyword_text kw nonempty)
+private theorem lit (kw : keyword s = word) :
+    Syntax g (literal word) s (advance s) := .literal kw
 
 private theorem unary (read : Children g child) (plain : PlainNames s)
-    (kw : keyword s = word) (text : word ≠ "") (include_ : Grants g "prefix-op" (literal word))
+    (kw : keyword s = word) (include_ : Grants g "prefix-op" (literal word))
     (value : child 12 (advance s) e t) : Span s t ∧ Prefixed g s t := by
   obtain ⟨span,_,term⟩ := read.flat 12 plain.advance value
-  exact ⟨Span.advance.trans span,.unary ((lit kw text).grant include_) (term rfl)⟩
+  exact ⟨Span.advance.trans span,.unary ((lit kw).grant include_) (term rfl)⟩
 
 private theorem boolean (forms : Supplies g expressionShapes)
-    (kw : keyword s = word) (text : word ≠ "") (include_ : Grants g "atom" (literal word)) :
+    (kw : keyword s = word) (include_ : Grants g "atom" (literal word)) :
     Span s (advance s) ∧ Prefixed g s (advance s) :=
-  ⟨.advance,.atom forms ((lit kw text).grant include_)⟩
+  ⟨.advance,.atom forms ((lit kw).grant include_)⟩
 
 theorem initial_syntax (read : Children g child) (blocks : Produces g (ref "block") body)
     (forms : Supplies g expressionShapes) (plain : PlainNames s)
@@ -33,7 +33,7 @@ theorem initial_syntax (read : Children g child) (blocks : Produces g (ref "bloc
   all_goals try solve
     | rename_i kw
       obtain ⟨x,val,_⟩ := h
-      exact unary read plain kw (by decide) (forms _ _ (by simp [expressionShapes])) val
+      exact unary read plain kw (forms _ _ (by simp [expressionShapes])) val
   · rename_i kw
     obtain ⟨_,_,cond,then_,_,_,yes,else_,_,no,_⟩ := h
     obtain ⟨a,test⟩ := read.term forms plain.advance cond
@@ -42,25 +42,25 @@ theorem initial_syntax (read : Children g child) (blocks : Produces g (ref "bloc
     have second := (first.trans b).trans .advance
     obtain ⟨c,right⟩ := read.term forms (plain.span second) no
     have pair := (Syntax.literal then_).seq (left.seq ((Syntax.literal else_).seq right))
-    have form := (lit kw (by decide)).seq (test.seq pair)
+    have form := (lit kw).seq (test.seq pair)
     exact ⟨second.trans c,.start (form.grant (forms _ choice (by simp [expressionShapes])))⟩
   · rename_i kw
-    obtain ⟨span,tree⟩ := matchValue_syntax forms (read.term forms) plain (keyword_text kw (by decide)) h
+    obtain ⟨span,tree⟩ := matchValue_syntax forms (read.term forms) plain kw h
     exact ⟨span,.atom forms (tree.grant (forms _ _ (by simp [expressionShapes])))⟩
   · rename_i kw
     obtain ⟨name,_,b,_⟩ := h
     obtain ⟨span,tree⟩ := blocks plain.advance.advance b
-    have form := (lit kw (by decide)).seq ((Syntax.ident (plain.advance _ name)).seq tree)
+    have form := (lit kw).seq ((Syntax.ident (plain.advance _ name)).seq tree)
     exact ⟨(Span.advance.trans .advance).trans span,.atom forms (form.grant (forms _ spawn (by simp [expressionShapes])))⟩
   all_goals try solve
     | rename_i kw
       obtain ⟨_,rfl⟩ := h
-      exact boolean forms kw (by decide) (forms _ _ (by simp [expressionShapes]))
+      exact boolean forms kw (forms _ _ (by simp [expressionShapes]))
   · rename_i kw
     obtain ⟨_,v,close,rfl⟩ := h
     obtain ⟨span,tree⟩ := read.term forms plain.advance v
     have exprList := tree.grant (forms "expression-list" (ref "expression") (by simp [expressionShapes]))
-    have form := (lit kw (by decide)).seq (exprList.seq (Syntax.literal close))
+    have form := (lit kw).seq (exprList.seq (Syntax.literal close))
     exact ⟨(Span.advance.trans span).trans .advance,.start (form.grant (forms _ parens (by simp [expressionShapes])))⟩
   split at h
   · rename_i mark

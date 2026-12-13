@@ -7,10 +7,7 @@ import Vive.Surface.Syntax.Lists
 namespace Vive.Surface.Frame.Logical
 open Parser (manyWhile commaList)
 
-@[inline] def placeToken : Parse Token := do
-  let t ← Surface.take
-  unless Identifier.valid t.text (allowHyphen := true) do Surface.syntaxError t "expected a place name"
-  return t
+abbrev placeToken := bindingName false
 
 def symbol : Parse String := do return (← placeToken).text
 
@@ -42,8 +39,8 @@ def parameterMode : HeaderPart → Parse String
   | .results _ | .suffix _ => do discard <| Surface.accept "?"; return ""
   | .inputs => do
     if ← Surface.accept "?" then return "out"
-    let next := (← Surface.peekAt 1).text
-    if (Identifier.valid next || next == "..") && ["edit","take","val","view"].contains (← Surface.peek).text then
+    let next := symbolText (← Surface.peekAt 1)
+    if (Identifier.valid next true || next == "..") && ["edit","take","val","view"].contains (← Surface.peek).text then
       return (← Surface.take).text
     return ""
 
