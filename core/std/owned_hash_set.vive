@@ -28,11 +28,22 @@ places item key stored:K meta:owner query:&K cells:slots<K>
 
 pub fn set_len<K>(&set) -> n => set.cells.len
 
-pub fn set_is_empty<K>(&set) -> empty
-  empty = set.cells.len == 0
+pub fn set_is_empty<K>(&set) -> empty => set.cells.len == 0
 
-pub fn set_capacity<K>(&set) -> count
-  count = set.cells.capacity
+pub fn set_capacity<K>(&set) -> count => set.cells.capacity
+
+# Each mismatch follows the current slot to its successor. A miss leaves
+# the probe at the terminal link so insertion can reuse it.
+fragment ProbeChain syntax matches place pred place resident place cells place meta place mask place hash place idx
+  let matches
+  dirs := mask +% 1
+  pred = hash & mask
+  while true
+    invoke set_chain_key .. pred idx resident ?
+    ..body
+    if matches == 1 break
+    pred = dirs +% idx
+    drop resident, idx
 
 namespace
   arithmetic wrapping
@@ -74,84 +85,57 @@ namespace
     fault()
 
   fn set_find<K> &cells, &meta, mask query hash -> pred idx, resident:&K@cells ! pred
-    let matches
-    dirs := mask + 1
-    pred = hash & mask
-    probe:
-    invoke set_chain_key .. pred idx resident ?
-    ref.eq matches resident query
-    if matches != 1
-      drop(resident)
-      pred = dirs + idx
-      drop(idx)
-      goto probe
+    expand ProbeChain matches ..
+      ref.eq matches resident query
 
-  # Allocate both replacements before taking any key. A walk in physical order
-  # preserves the relative visit order while compacting holes left by removals.
-  fn set_rehash<K> cold(edit cells, edit meta, edit mask top free, val next_cap)
-    let fresh:slots<K>, nextmeta:owner, newmask prev hash, key, resident:&K
-    let dirs i head link at out:word
-    if next_cap != cells.capacity
-      # A dense growth keeps every physical index. Rebuild only the directory
-      # and reserve its cells before replacing anything in the published set.
-      if next_cap > cells.capacity
-        guard free == 0 else compact
-        dirs = next_cap + next_cap
-        words := dirs + next_cap
-        owner.new nextmeta words else refused
-        target := next_cap
-        slots.reserve cells target else release_directory
-        newmask = dirs - 1
-        i = 0
-        while i < top
-          slots.borrow resident cells i else invalid_directory
-          ref.hash hash resident
-          drop(resident)
-          head = hash & newmask
-          owner.load prev nextmeta head else invalid_directory
-          link = i + 1
-          owner.store nextmeta head link else invalid_directory
-          at = dirs + i
-          owner.store nextmeta at prev else invalid_directory
-          i++
-        drop(meta)
-        move nextmeta meta
-        mask = newmask
-        return
-        invalid_directory:
-        fault()
-        release_directory:
-        drop(nextmeta)
-        fail
-      compact:
-      invoke chained_storage fresh nextmeta next_cap newmask else refused
-      dirs = newmask + 1
-      out = i = 0
-      on fail goto broken
+  # Prepend one resident to the chain selected by its hash.
+  fn set_link edit meta, mask dirs hash slot
+    head := hash & mask
+    previous := meta[head]?
+    meta[head] = slot + 1
+    meta[dirs + slot] = previous
+
+  fn set_rehash<K> cold(edit cells meta mask top free, next_cap)
+    let fresh:slots<K>, nextmeta:owner, newmask hash, key, resident:&K
+    let dirs i out:word
+    if next_cap == cells.capacity return
+    # Dense growth retains all slot indices. Stage the new directory
+    # before resizing the arena so either refusal keeps the original set.
+    if next_cap > cells.capacity && free == 0
+      dirs = next_cap + next_cap
+      words := dirs + next_cap
+      owner.new nextmeta words ?
+      using on fail nextmeta
+      slots.reserve cells next_cap ?
+      newmask = dirs - 1
+      i = 0
       while i < top
-        if try slots.take(cells, i, key)
-          value.hash hash key
-          slots.put fresh out key else broken_key
-          head = hash & newmask
-          owner.load prev nextmeta head ?
-          link = out + 1
-          owner.store nextmeta head link ?
-          at = dirs + out
-          owner.store nextmeta at prev ?
-          out++
+        if !try slots.borrow(resident, cells, i) then fault()
+        ref.hash hash resident
+        drop(resident)
+        if !try set_link(edit nextmeta,newmask dirs hash i) then fault()
         i++
-      slots.release_empty cells ?
       drop(meta)
-      move fresh cells
       move nextmeta meta
-      mask, top, free = newmask, out, 0
-    return
-    refused:
-    fail
-    broken:
-    fault()
-    broken_key:
-    fault()
+      mask = newmask
+      return
+
+    # Stage both replacements, then compact holes in visit order.
+    invoke chained_storage fresh nextmeta next_cap newmask ?
+    dirs = newmask + 1
+    out = i = 0
+    while i < top
+      if try slots.take(cells, i, key)
+        value.hash hash key
+        if !try slots.put(fresh, out, key) then fault()
+        if !try set_link(edit nextmeta,newmask dirs hash out) then fault()
+        out++
+      i++
+    if !try slots.release_empty(cells) then fault()
+    drop(meta)
+    move fresh cells
+    move nextmeta meta
+    mask, top, free = newmask, out, 0
 
 namespace set
   arithmetic wrapping
@@ -232,7 +216,7 @@ namespace set
 
   # A bucket or preceding slot points to this resident. Replace that link with
   # its successor, then put the vacant slot on the free list.
-  fn unlink_at<K> edit cells meta free, pred edit slot, link_cell -> key
+  fn unlink_at<K> edit cells meta free, pred slot link_cell -> key
     let follow
     on fail goto broken
     owner.load follow meta link_cell ?
@@ -244,7 +228,7 @@ namespace set
     broken:
     fault()
 
-  fn take_at<K> edit set, pred edit slot -> stored
+  fn take_at<K> edit set, pred slot -> stored
     unpack set ..
     at := mask + 1 + slot
     if try invoke unlink_at(.., at, stored)
@@ -445,31 +429,22 @@ namespace set
     mask = set.mask
 
 fn set_lookup<K> ..Reader query -> pred idx, key:&K@set
-  let cells:&slots<K>, meta:&owner, hash
-  invoke set_parts .. ?
+  invoke set_parts(set cells meta mask)?
+  let hash
   ref.hash hash query
   if try invoke set_find(.., key) return
   drop(pred)
   fail
 
 fn set_lookup_bytes set:&HashSet<PackedBytes>, query:bytes -> pred idx, key:&PackedBytes
-  let cells:&slots<PackedBytes>, meta:&owner, hash mask equal
-  hash = packed_bytes_hash(query)?
-  invoke set_parts .. ?
-  at := hash & mask
-  dirs := mask +% 1
-  probe:
-  invoke set_chain_key .. idx key ?
-  if try invoke packed_eq_bytes(key, query, equal)
-    if equal != 1
-      drop equal, key
-      at = dirs +% idx
-      drop(idx)
-      goto probe
-    pred = at
-    return
-  drop key, idx
-  fail
+  hash := packed_bytes_hash(query)?
+  invoke set_parts(set cells meta mask)?
+  let at
+  expand ProbeChain matches at key ..
+    using on fail key
+    using on fail idx
+    matches = packed_eq_bytes(key query)?
+  pred = at
 
 pub fn set_contains<K> ..Reader query -> found
   if try invoke set_get(set, query, key) return 1
@@ -479,28 +454,22 @@ pub fn set_get<K> ..Reader query -> key:&K@set
   invoke set_lookup .. ?
 
 pub fn set_take<K> edit set, query -> stored
-  let key:&K, pred idx
-  view := &set
-  invoke set_lookup view .. ?
+  invoke set_lookup(set query pred idx resident)?
   invoke set_take_at .. idx stored ?
 
 pub fn set_erase<K> edit set, query
-  let stored
-  invoke set_take .. ?
+  stored := set_take(edit set,query)?
   drop(stored)
 
 pub fn set_get_bytes set:&HashSet<PackedBytes>, query:bytes -> key:&PackedBytes
   invoke set_lookup_bytes .. ?
 
 pub fn set_take_bytes edit set:HashSet<PackedBytes>, query:bytes -> stored:PackedBytes
-  let key:&PackedBytes, pred idx
-  view := &set
-  invoke set_lookup_bytes view .. ?
+  invoke set_lookup_bytes(set query pred idx resident)?
   invoke set_take_at .. idx stored ?
 
 pub fn set_erase_bytes(edit set:HashSet<PackedBytes>, query:bytes)
-  let stored:PackedBytes
-  invoke set_take_bytes .. ?
+  stored := set_take_bytes(edit set,query)?
   drop(stored)
 
 namespace set

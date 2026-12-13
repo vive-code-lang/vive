@@ -54,14 +54,14 @@ private def reader (p : Checked) : (k : Phase) → Reader (fields k) p
 private def checker (p : Checked) : Flow.Flexible scheme p := ⟨phases,includes,reader p,sound⟩
 abbrev Worker (p : Checked) (proc : CheckedProc) := Implementation spec p proc
 private def price (rate : Nat) : Cost := ⟨rate*2,rate⟩
-private theorem run (c : Flow.Proof scheme.invariant p q) (vac : VacantLocals q 18) (x : Input) :
+private theorem run (c : Flow.Proof scheme.invariant p q) (vac : VacantLocals q 12) (x : Input) :
     (spec x).runs p q ((price c.rate).bound x.t.top) := by
   have eq : c.rate*scheme.invariant.potential (entered x) = (price c.rate).bound x.t.top := by
     change c.rate*(x.t.top+2)=c.rate*2+c.rate*x.t.top
     rw [Nat.mul_add,Nat.add_comm]
   rw [←eq,Call.runs,Machine.frame,entry_vacant_locals vac]; exact c.runs (entered x)
 def raw? (p : Checked) (proc : CheckedProc) : Option (Worker p proc) := do
-  if h : VacantLocals proc 18 then
+  if h : VacantLocals proc 12 then
     let c ← (checker p).certify? proc
     return ⟨price c.rate,run c h⟩
   none

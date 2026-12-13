@@ -363,8 +363,9 @@ restore the same word at the same index without changing the directory
 or allocating memory. Insertion, replacement and membership use the
 [same borrowed chain search](../Vive/Core/Reference/Library/WordSet/Find/Model.lean).
 On a miss, the search returns the terminal link. Insertion can reuse it
-until the directory grows. Set `is_empty` borrows the set and returns
-1 exactly when its resident count is zero.
+until the directory grows. Packed-byte sets follow the same chain
+with a byte comparison, outside the word proof. Set `is_empty`
+borrows the set and returns 1 exactly when its resident count is zero.
 
 Run the same command with `subset` in place of `find` to check a shared
 set relation. The [word-set model](../Vive/Core/Reference/Library/WordSet/Relation/Model.lean)
@@ -386,7 +387,9 @@ legal capacity that accommodates both the minimum and the residents.
 Otherwise it leaves storage alone. `fit` uses a minimum of zero.
 If allocation fails, the caller keeps the original set. On a move,
 the loop skips holes and writes consecutive residents to the new
-storage. Its instruction bound counts visited slots, including holes.
+storage. Dense growth keeps the slot indices. Both paths build their
+new directory by linking each key at the head of its hash chain.
+The shrink bound counts visited slots, including holes.
 
 The `absent` caller inverts the membership result, so the membership
 contract does not apply. The `held` caller stores owners, outside the
