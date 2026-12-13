@@ -1,0 +1,25 @@
+diff --git a/core/Vive/Surface/Driver/Request.lean b/core/Vive/Surface/Driver/Request.lean
+index e18a2c3959..97ac8efa75 100644
+--- a/core/Vive/Surface/Driver/Request.lean
++++ b/core/Vive/Surface/Driver/Request.lean
+@@ -216,6 +216,20 @@ def handle (r : Json) (authoring : String → Json → IO Json)
+   let mapped := field? r "includeMap" != some (.bool false)
+   let source ← FileInput.read path opts supplied
+   if let .modules graph := source then
++    if op == "migration" then
++      let tree := SyntaxJson.tree graph.modules[0]!.parsed
++      let frames := (graph.frames[graph.root]?.map (·.unit.declarations)).getD #[]
++      let front ← if !graph.frames.isEmpty then do
++          let (_,front,_) ← FrameRequest.capture path source r
++          pure front
++        else do
++          let buffers ← providerBuffers (FilePath.mk graph.modules[0]!.path) opts.files
++          let p ← Program.ofGraph graph {opts with providerBuffers := buffers} session?
++          pure (some p.toFrontend)
++      let checked ← front.mapM fun p => IO.ofExcept ((interface {toFrontend := p} opts).inspect true)
++      let declarations := frames.map fun d =>
++        json [("line",toJson d.header.number),("column",toJson d.header.column),("words",toJson d.header.words)]
++      return json [("tree",tree),("checked",toJson checked),("frames",.arr declarations)]
+     if op == "authoring-graph" && !graph.frames.contains graph.root then
+       return Authoring.graphJson graph (← ModuleGraph.libraries)
+     if graph.frames.isEmpty then return ← handleValues path op r opts graph session? mapped
