@@ -5,6 +5,7 @@ import sys
 
 from check import ROOT, invoke, run
 from scoped_imports import package
+from import_templates import pack_dependency
 
 sys.path.insert(0, str(ROOT / "python"))
 from vive.ffi import Bindings
@@ -16,6 +17,55 @@ def run_host(app, source):
     (app / "client.c").write_text('#include "host.h"\n' + source)
     subprocess.run(["cc", "-std=c11", "-I", ROOT / "core/runtime", app / "client.c", lib, "-o", app / "check"], check=True)
     subprocess.run([app / "check"], check=True)
+
+
+def template_delegates(work):
+    """A generated callback, mapper and cleanup keep the file that supplied their target."""
+    firm = package(work, "firm", """extern c noescape fn observe(x:word) = note
+fn release(x:word)
+  observe(x +% 1)?
+type Kind = word
+fn target<T>(x:&T):word => 7
+fn adjust(edit x:word)
+  x = x +% 1
+pub family Install callback K
+  pub map bump u8 u8 adjust
+  extern c noescape fn home(n:&word) -> value:word = visit via target<Kind>
+  extern c noescape fn given(n:&K) -> value:word = visit via callback<K>
+  pub opaque mobile record Item dispose via release value:word
+  pub fn execute(x:word):word
+    item := Item(x)
+    drop item
+    n := K(x)?
+    return home(&x)? *% 100 +% given(&n)?
+""")
+    app = package(work, "client", """import firm (Install)
+extern c noescape fn observe(x:word) = note
+fn release(x:word)
+  observe(x +% 9)?
+type Kind = u8
+fn target<T>(x:&T):word => 99
+fn adjust(edit x:word)
+  x = x +% 9
+instantiate Install target Kind
+""", firm.name)
+    with (firm / "vive.toml").open("a") as manifest:
+        manifest.write('[native]\ntrust=["firm@1/lib.vive"]\n')
+    with (app / "vive.toml").open("a") as manifest:
+        manifest.write('[exports]\nexecute="vive_execute"\nbump="vive_bump"\n'
+                       '[native]\ntrust=["client@1/lib.vive","firm@1/lib.vive"]\n')
+    pack_dependency(firm, app)
+    run_host(app, """
+static uint64_t cleaned;
+bool note(uint64_t x) { cleaned = x; return true; }
+bool visit(bool (*fn)(void *, uint64_t *), void *ctx, uint64_t *out) { return fn(ctx, out); }
+int main(void) {
+    uint64_t result;
+    uint8_t in = 42, out;
+    if (!vive_execute(42, &result) || result != 799 || cleaned != 43) return 1;
+    return !vive_bump(&in, 1, &out, 1, &result) || out != 43 || result != 1;
+}
+""")
 
 
 def callback_owner(tmp):
@@ -335,4 +385,4 @@ def signed_domain_calls(tmp):
 
 if __name__ == "__main__":
     run(renamed_edit, qualified_variant, package_recursion, package_spawn_permission, package_framed_peer, package_generated_peer,
-        signed_domain_calls, provider_aliases, callback_owner)
+        signed_domain_calls, provider_aliases, callback_owner, template_delegates)

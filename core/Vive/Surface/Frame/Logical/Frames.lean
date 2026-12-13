@@ -15,6 +15,7 @@ structure Header where
   failure : List String
   inputs : List Parameter
   expression : Array Token
+  callbackTokens : Array Token := #[]
   /-- Additional physical rows consumed before the indented body. -/
   trailing : Nat := 0
   instructions : Bool := false

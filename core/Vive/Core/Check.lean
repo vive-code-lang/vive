@@ -60,7 +60,7 @@ def Admission.lowerSlices (rechecking : Bool) (p : Program) (headers : List Proc
 /-- Bind the names in a procedure header without changing its body or formals. -/
 def Admission.bindBody (scope : ProcedureScope) (d : Proc) : Result Proc := do
   if let some (name,types) := d.callback then
-    let target ← atSource d.location (scope.resolve d.origin name "callback")
+    let target ← atSource d.location (scope.resolveBinding d.origin name d.callbackIssuer? "callback")
     let types ← if !types.isEmpty || target.params.isEmpty then pure types else do
       let some actual := d.args.head? | throw "missing callback context"
       let some formal := target.args.head? | throw "missing callback receiver"
@@ -68,7 +68,7 @@ def Admission.bindBody (scope : ProcedureScope) (d : Proc) : Result Proc := do
       inferredCallTypes name target.params bindings
     return {d with callback := some (target.name,types)}
   else if let some spec := d.byteMap then
-    let mapper ← atSource d.location (scope.resolve d.origin spec.mapper "map procedure")
+    let mapper ← atSource d.location (scope.resolveBinding d.origin spec.mapper spec.issuer? "map procedure")
     return { d with byteMap := some { spec with mapper := mapper.name } }
   else
     return d
@@ -79,7 +79,7 @@ def Admission.bindBodies (p : Program) (rechecking : Bool)
   let headers := imports.members.map (·.signature)
   let p ← Check.parallelProviders {p with procs := sources} headers
   let (p, workers, authored, residents) ← Admission.lowerSlices rechecking p headers imports memo
-  let localScope ← ProcedureScope.bind p.procs memo.isSome
+  let localScope ← ProcedureScope.bind p.procs (p.privateLinks memo.isSome)
   let scope ← localScope.addImports headers
   let bodyCalls := ExclusiveSlices.callScope scope headers workers authored
   -- Private names are assigned after all generated workers enter the program.

@@ -149,7 +149,7 @@ def bindDisposers (p : Program) (imports : List Record) : Program := Id.run do
   unless p.records.any (fun r => (r.disposer.bind StorageProvider.worker?).isSome) do return p
   let imported := Std.HashMap.ofList (imports.map fun r => ((r.origin,r.name),r.disposer))
   let locals := Std.HashMap.ofList (p.procs.map fun d =>
-    ((d.origin,d.name), (ProcedureScope.assignName {} true d 0).name))
+    ((d.origin,d.name), (ProcedureScope.assignName {} .archive d 0).name))
   let records := p.records.map fun r =>
     match r.disposer.bind StorageProvider.worker? with
     | none => r

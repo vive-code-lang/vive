@@ -8,6 +8,16 @@ open Vive.Core (Line)
 open Vive.Frontend (locatedLine)
 open Vive.Source (Declaration)
 
+/-- A header's worker grant never substitutes for the declaration's own
+    peer authority. The two slots reach the frontend independently. -/
+theorem delegate_origin (line : Line) (d : Declaration)
+    (latest : d.callSites.back? = some (0,#[some file])) :
+    let header := Vive.Frontend.locatedDelegate line d
+    header.issuedIn = line.issuedIn ∧ header.issuers[1]?.join = some file := by
+  unfold Vive.Frontend.locatedDelegate
+  rw [latest]
+  exact ⟨rfl,rfl⟩
+
 def locatedRow (path : String) (d : Declaration) (i : Nat) (row : Vive.Source.Line) : Line :=
   {locatedLine path row with issuers := (d.callSites.toList.reverse.lookup i).getD #[]}
 

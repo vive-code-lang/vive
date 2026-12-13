@@ -68,6 +68,8 @@ structure MapSpec where
   /-- Without a separate output view, update each input element in place. -/
   separateOutput : Option ByteLayout
   mapper : String
+  /-- A template can select a private mapper from its defining file. -/
+  issuer? : Option String := none
   capture : Option MapCapture := none
   reverseInput : Bool := false
   /-- Preserve the source permission when rechecking the generated loop. -/
@@ -128,6 +130,8 @@ structure Proc where
   spawn? : Option Bool := none
   /-- The synchronous target of a noescape provider. Its first slot receives the context. -/
   callback : Option (String × List Ty) := none
+  /-- Defining file of a private callback selected by a template. -/
+  callbackIssuer? : Option String := none
   /-- Number of explicitly named arguments bound to the synchronous C context. -/
   callbackPrefix : Nat := 0
   /-- A source signature whose implementation is selected by concrete type arguments. -/

@@ -26,7 +26,7 @@ def index (program : Program) (headers : List Proc := []) (slices : List SliceIn
   let sources ← program.procs.mapM ValueInputs.expand
   let (p,workers,some authored,_) ← ExclusiveSlices.lower {program with procs := sources}
     headers slices identity true templates | return {}
-  let scope ← (← ProcedureScope.bind p.procs (!identity.isEmpty)).addImports headers
+  let scope ← (← ProcedureScope.bind p.procs (p.privateLinks (!identity.isEmpty))).addImports headers
   let requests := requests program.records authored
   let scope := ExclusiveSlices.callScope scope headers workers (some authored)
   let mut result := {}

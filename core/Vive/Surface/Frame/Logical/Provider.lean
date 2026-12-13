@@ -10,6 +10,7 @@ namespace Vive.Surface.Frame.Logical
 structure Provider where
   contract : List String
   target : List String
+  callbackTokens : Array Token
 
 def cPointer (head : Token) : Parse String := do
   let ro := head.text == "const"
@@ -86,14 +87,16 @@ def cABI (address : Bool) : Parse (List String) := do
   let hints := if inputs.isEmpty then "" else "<" ++ String.intercalate "," inputs ++ ">"
   return ["abi",mode.text ++ hints]
 
-def callback : Parse (List String) := do
-  unless ← Surface.accept "via" do return []
+def callback : Parse (List String × Array Token) := do
+  unless ← Surface.accept "via" do return ([],#[])
+  let first ← get
   let target ← parseWord ["(","effect","nowait","<eof>"]
   let start ← Surface.peek
-  if start.text != "(" then return ["via",target]
+  let tokens := first.tokens.extract first.pos (← get).pos
+  if start.text != "(" then return (["via",target],tokens)
   let names ← Parser.parens inputLabel
   if names.isEmpty then Surface.syntaxError start "expected a nonempty callback prefix"
-  return ["via",target,"bind",String.intercalate "," names.toList]
+  return (["via",target,"bind",String.intercalate "," names.toList],tokens)
 
 def effect : Parse (List String) := do
   let mark ← Surface.peek
@@ -124,7 +127,7 @@ def headerRead (kind : Core.Foreign.HeaderRead) : Parse String := do
   if kind = .size ∨ kind = .alignment then Surface.expect ")"
   return kind.mark ++ name.text
 
-def providerTarget : Parse (List String) := do
+def providerTarget : Parse (List String × Array Token) := do
   let address ← Surface.accept "*"
   let target ← if address then inputLabel else do
     let head ← Surface.take
@@ -136,7 +139,8 @@ def providerTarget : Parse (List String) := do
       unless Identifier.valid head.text do Surface.syntaxError head "expected a C symbol or function address"
       pure head.text
   let abi ← cABI address
-  return [target] ++ (← callback) ++ (← effect) ++ abi
+  let via ← callback
+  return ([target] ++ via.1 ++ (← effect) ++ abi,via.2)
 
 /-- Singletons have a fixed extent. Initialization has no owner fields. -/
 def singleExtent (address : String) : String :=
@@ -144,19 +148,19 @@ def singleExtent (address : String) : String :=
 
 def adapterName (op : String) := if op == "initialize" then "construct" else op
 
-def regionTarget : Parse (List String) := do
+def regionTarget : Parse (List String × Array Token) := do
   let address ← Surface.take
   unless Identifier.valid address.text do
     Surface.syntaxError address "expected an address field, initialize, edit, location or layout"
   if address.text ∈ ["edit","initialize"] && (← Surface.peek).text == "via" then
-    let ["via",worker] ← callback | Surface.syntaxError address "expected via WORKER"
+    let (["via",worker],tokens) ← callback | Surface.syntaxError address "expected via WORKER"
     Surface.expect "<eof>"
-    return [adapterName address.text,"-","via",worker]
-  if ← Surface.accept "<eof>" then return [address.text,singleExtent address.text]
+    return ([adapterName address.text,"-","via",worker],tokens)
+  if ← Surface.accept "<eof>" then return ([address.text,singleExtent address.text],#[])
   let extent ← Surface.take
   unless Identifier.valid extent.text do Surface.syntaxError extent "expected an extent field"
   Surface.expect "<eof>"
-  return [address.text,extent.text]
+  return ([address.text,extent.text],#[])
 
 def providerHead? (ts : Array Token) := ts.findIdx? (fun t => t.text == "fn" || t.text == "proc")
 
@@ -181,7 +185,7 @@ def readProvider (path : String) (tokens : Array Token) : Except String (Array T
     failAt path site "S_SIGNATURE" "expected = followed by a provider target"
   let read := if kind == "region" then regionTarget else providerTarget
   let (target,_) ← Pass.finish read {path,tokens := ts,pos := binding+1}
-  return (#[site.token ts[0]!.text] ++ ts.extract 1 binding ++ #[ts.back!], {contract,target})
+  return (#[site.token ts[0]!.text] ++ ts.extract 1 binding ++ #[ts.back!], {contract,target := target.1,callbackTokens := target.2})
 
 structure Prepared where
   peer? : Option String := none

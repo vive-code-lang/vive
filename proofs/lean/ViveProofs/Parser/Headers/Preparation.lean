@@ -29,7 +29,7 @@ def Binding (path : String) (ts : Array Token) (out : Array Token × Provider) :
     ∃ i, External.Assignment body i ∧ ∃ target end_,
       (if kind = "region" then External.Region else External.Target)
         {path,tokens := body,pos := i+1} target end_ ∧
-      (externalTokens ts start i, {contract := (ts.extract 1 start).toList.map (·.text),target}) = out
+      (externalTokens ts start i, {contract := (ts.extract 1 start).toList.map (·.text),target := target.1,callbackTokens := target.2}) = out
 
 theorem binding_iff : readProvider path ts = .ok out ↔ Binding path ts out := by
   unfold readProvider Binding

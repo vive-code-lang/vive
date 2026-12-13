@@ -51,6 +51,7 @@ def decorate (raw : RawProc) (p : Proc) : Proc :=
   let modifiers := raw.header.words.drop (raw.header.words.idxOf kind + 2)
   let deadlockFree := (modifiers.dropWhile (· == "cold")).head? == some "deadlock_free"
   {p with
+    callbackIssuer? := raw.header.issuers[1]?.join,
     deadlockFree, issuedIn := raw.header.issuedIn, peer? := raw.peer?.map (Source.peerPath p.origin),
     sourceName := raw.sourceName?.getD p.name, sourceSlots := raw.sourceSlots
     cold := raw.cold, policyDefault := raw.header.words.head? == some "policy"}
@@ -59,6 +60,7 @@ def procedure (resolve : Resolve) (records : List Record) (fields : List ByteFie
     (file : String) (imports : List Vive.Std.Library) (raw : RawProc) : Result Proc := do
   let loc := raw.header.location
   if let some spec := raw.byteMap then
+    let spec := {spec with issuer? := raw.header.issuers[1]?.join}
     return {(spec.declaration raw.name file loc raw.isPrivate) with sourceName := raw.sourceName?.getD raw.name}
   if let some width := raw.tableWidth then
     return ← WordTable.procedure raw.name file loc raw.isPrivate width raw.body (raw.sourceName?.getD raw.name)

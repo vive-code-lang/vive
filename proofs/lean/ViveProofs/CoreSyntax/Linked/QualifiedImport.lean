@@ -90,13 +90,11 @@ private theorem late {ws : List String} (hit : ws.set i value = ["import",dep]) 
 private theorem callback {f : String → Except String String}
     (mapped : Declaration.mapCallback src f = .ok d) (hit : d.header.words = ["import",dep]) :
     src.header.words = ["import",dep] := by
-  unfold Declaration.mapCallback at mapped
-  dsimp only at mapped
-  repeat' first
-    | split at mapped <;> try simp only [pure_bind] at mapped
-    | obtain ⟨_,_,mapped⟩ := Vive.Core.Result.bind_ok mapped
-    | (cases mapped; exact hit)
-  all_goals cases mapped; exact late hit (by omega)
+  rcases ViveProofs.CoreSyntax.Linked.delegated mapped with eq | ⟨i,_,_,_,_,_,off,eq⟩
+  · subst d
+    exact hit
+  · subst d
+    exact late hit off
 
 theorem joined (linked : (names : FileNames).link m calls = .ok out)
     (has : d ∈ out.declarations.toList) (hit : d.header.words = ["import",lib.name]) :

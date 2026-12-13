@@ -75,6 +75,8 @@ structure Record where
   alignment : Option Nat := none
   allocator : Option StorageAllocator := none
   disposer : Option String := none
+  /-- The file and local name of a private disposal worker. -/
+  privateDisposer? : Option (String × String) := none
   /-- The declaring module's empty constructor and its scalar overrides. -/
   emptyValue? : Option (List (String × Int)) := none
   deriving Repr, Inhabited

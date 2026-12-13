@@ -19,7 +19,7 @@ def Admitted.templateBindings (a : Admitted) :=
     The usual checker handles unresolved calls and indirect selections. -/
 private def tableImports (program : Program) (dep : Unit) : Result (List String) := do
   if !program.procs.any (·.tabulate.isSome) && !dep.members.any (·.signature.tabulate.isSome) then return []
-  let own ← ProcedureScope.bind program.procs true
+  let own ← ProcedureScope.bind program.procs .archive
   let scope ← own.addImports (dep.members.map (·.signature))
   let local_ := Analysis.toMap own.procs fun d => (d.name,d)
   let external := Analysis.toMap dep.members fun m => (m.signature.name,m)

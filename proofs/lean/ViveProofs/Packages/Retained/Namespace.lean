@@ -70,7 +70,7 @@ private theorem initial (built : ConcreteImage.build p root all requestList = .o
   simp only [helperSymbol,String.append_assoc] at has
   exact (internal_ root _ has).elim
 
-private theorem installed (done : ProcedureScope.bind ds false = .ok s) (mem : q ∈ s.procs)
+private theorem installed (done : ProcedureScope.bind ds links = .ok s) (mem : q ∈ s.procs)
     (ok : Possible q.name) : ∃ d ∈ ds, d.name = q.name := by
   rw [(ProcedureScope.bind_lexical done).ordered] at mem
   obtain ⟨d,m,rfl⟩ := List.mem_map.mp mem
@@ -80,7 +80,11 @@ private theorem installed (done : ProcedureScope.bind ds false = .ok s) (mem : q
   obtain ⟨_,_,_,eq⟩ := ProcedureScope.installed_eq done
   rw [eq _ _ idx] at ok ⊢
   unfold ProcedureScope.assignName at ok ⊢
-  simp only [Bool.false_and,Bool.false_eq_true,↓reduceIte] at ok ⊢
+  split at ok <;> rename_i pinned
+  · change Possible (x.name ++ "@" ++ x.origin ++ "") at ok
+    rw [String.append_empty] at ok
+    exact (decorated _ _ ok).elim
+  rw [if_neg pinned]
   split at ok <;> rename_i k
   · change Possible (x.name ++ "@" ++ toString i ++ "") at ok
     rw [String.append_empty] at ok

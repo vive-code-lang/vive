@@ -23,9 +23,9 @@ theorem map_ports (spec : MapSpec) (name origin loc v body) :
   cases ip : spec.inPlace <;> cases body <;>
     simp [MapSpec.procedure,ip,Id.run,port,List.map_map,Function.comp_def]
 
-theorem remap_ports (spec : MapSpec) (target : String) : mapPorts {spec with mapper := target} = mapPorts spec := by
+theorem remap_ports (spec : MapSpec) (target : String) {issuer? : Option String} : mapPorts {spec with mapper := target,issuer?} = mapPorts spec := by
   unfold mapPorts ports
-  have same : ({spec with mapper := target} : MapSpec).inPlace = spec.inPlace := rfl
+  have same : ({spec with mapper := target,issuer?} : MapSpec).inPlace = spec.inPlace := rfl
   cases ip : spec.inPlace <;> simp [MapSpec.procedure,ip,Id.run,same]
 
 def declaredPorts (d : Proc) := d.byteMap.elim (ports d) mapPorts

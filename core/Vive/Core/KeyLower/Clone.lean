@@ -128,13 +128,14 @@ def clone (plan : ClonePlan) (nameAt : Nat → String) (at_ : ProcInstance) (own
       let target ← plan.dispatch (ProcInstance.ofCall name types bindings)
       let some symbol := plan.symbols.lookup target | throw s!"missing callback instance '{name}'"
       return (symbol,[])
-    return {d with name := ownName, params := [], args := d.args.map concrete, callback}
+    -- A concrete symbol already identifies the selected worker.
+    return {d with name := ownName, params := [], args := d.args.map concrete, callback, callbackIssuer? := none}
   -- The checker elaborates a map body from its declaration after linking the mapper.
   if let some spec := d.byteMap then
     let mapper := match plan.symbols.lookup ⟨spec.mapper, []⟩ with
       | some name => name
       | none => nameAt plan.symbols.entries.length
-    return { d with name := ownName, byteMap := some { spec with mapper } }
+    return { d with name := ownName, byteMap := some {spec with mapper,issuer? := none} }
   let scope := ValueInputs.bodyScope d
   let read := Check.Ordinals.shared scope
   let emit := reifyInstruction plan scope bindings (read := read)

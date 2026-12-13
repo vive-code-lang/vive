@@ -151,14 +151,18 @@ def productFields (m : RecordMembers) : List String :=
 
 end RecordMembers
 
-/-- Parse the layout options that precede a loan origin or a list of fields. -/
-@[inline] def recordOptions (source : List String) : RecordMembers × List String :=
+/-- Read the layout prefix before binding a disposal worker. -/
+@[inline] def layoutOptions (source : List String) : RecordMembers × List String :=
   let (peer, source) := RecordMembers.peerFile source
   let (reprC, source) := RecordMembers.representation source
   let (alignment, source) := RecordMembers.align source
   let (allocator, source) := RecordMembers.allocate source
+  ({peer, reprC, alignment, allocator, fields := []}, source)
+
+@[inline] def recordOptions (source : List String) : RecordMembers × List String :=
+  let (layout, source) := layoutOptions source
   let (disposer, source) := RecordMembers.dispose source
-  ({peer, reprC, alignment, allocator, disposer, fields := []}, source)
+  ({layout with disposer}, source)
 
 def recordMembers (source : List String) : RecordMembers :=
   let (options, source) := recordOptions source

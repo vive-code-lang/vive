@@ -200,7 +200,7 @@ theorem private_origin (linked : bind ps stable = .ok base) (ready : base.addImp
     contradiction
 
 
-private def assigned (shared : Std.HashSet String) (stable : Bool) (di : Proc × Nat) :=
+private def assigned (shared : Std.HashSet String) (stable : PrivateLinks) (di : Proc × Nat) :=
   assignName shared stable di.1 di.2
 
 private abbrev RenameState := MProd (Std.HashSet String) (MProd (Array Proc) (MProd (Std.HashMap Key Proc) (Std.HashMap String String)))
@@ -213,12 +213,13 @@ private theorem assign_order (done : bind ps stable = .ok scope) :
   split at done
   · rename_i plain
     cases done
-    simp only [Bool.and_eq_true,Bool.not_eq_true'] at plain
+    simp only [Bool.and_eq_true] at plain
+    have no : stable = .file := by cases stable <;> simp_all [PrivateLinks.isFile]
     obtain ⟨⟨_,_,_,_⟩,_,start⟩ := Result.bind_ok start
     cases start
     have eq : assigned shared stable = Prod.fst := by
       funext di
-      simp [assigned,assignName,plain.2,Std.HashSet.contains_of_isEmpty plain.1]
+      simp [assigned,assignName,no,PrivateLinks.fixed,Std.HashSet.contains_of_isEmpty plain.1]
     rw [eq,List.zipIdx_map_fst]
   · simp only [pure_bind] at done
     obtain ⟨state,loop,last⟩ := Result.bind_ok done

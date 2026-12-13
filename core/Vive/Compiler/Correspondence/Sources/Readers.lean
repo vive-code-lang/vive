@@ -27,7 +27,8 @@ def Definitions.providers (names : Definitions) (modules : List Source.Module) :
 
 def Definitions.callback (names : Definitions) (p : Checked) (d : Proc) : Result (Option (String × List Ty)) := do
   let some (n,ts) := d.callback | return none
-  let some key := names.resolve d.origin n | throw s!"unknown lexical callback '{n}'"
+  let key := d.callbackIssuer?.elim (names.resolve d.origin n) fun file => names.locals[(file,n)]?
+  let some key := key | throw s!"unknown lexical callback '{n}'"
   let target := (← p.procedure key).decl
   let ts ← if !ts.isEmpty || target.params.isEmpty then pure ts else do
     let some actual := d.args.head? | throw "missing callback context"

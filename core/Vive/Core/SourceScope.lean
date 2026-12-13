@@ -66,22 +66,43 @@ def ProcedureScope.index (procs : List Proc) : Result (ProcedureScope × Std.Has
 def ProcedureScope.checkNames (procs : List Proc) : Result Unit := do
   discard <| ProcedureScope.index procs
 
-def ProcedureScope.assignName (shared : Std.HashSet String) (stablePrivate : Bool) (p : Proc) (i : Nat) : Proc :=
-  if stablePrivate && p.isPrivate then
+/-- A private disposer needs a fixed identity when record layout is
+    checked. A package fixes all private workers for later imports. -/
+inductive PrivateLinks where
+  | file
+  | archive
+  | disposers (workers : Std.HashSet (String × String))
+
+def Program.privateLinks (p : Program) (archive : Bool) : PrivateLinks :=
+  if archive then .archive else
+    match p.records.filterMap (·.privateDisposer?) with
+    | [] => .file
+    | workers => .disposers (Std.HashSet.ofList workers)
+
+def PrivateLinks.isFile (links : PrivateLinks) := links matches .file
+
+def PrivateLinks.fixed (links : PrivateLinks) (d : Proc) :=
+  match links with
+  | .file => false
+  | .archive => true
+  | .disposers workers => workers.contains (d.origin,d.name)
+
+def ProcedureScope.assignName (shared : Std.HashSet String) (links : PrivateLinks) (p : Proc) (i : Nat) : Proc :=
+  if links.fixed p && p.isPrivate then
     {p with name := s!"{p.name}@{p.origin}"}
   else if p.isPrivate && shared.contains p.name then
     {p with name := s!"{p.name}@{i}"}
   else p
 
-def ProcedureScope.bind (procs : List Proc) (stablePrivate := false) : Result ProcedureScope := do
+def ProcedureScope.bind (procs : List Proc) (links := PrivateLinks.file) : Result ProcedureScope := do
   let (scope, shared) ← ProcedureScope.index procs
-  if shared.isEmpty && !stablePrivate then return scope
+  if shared.isEmpty && links.isFile then return scope
   let mut locals := scope.locals
   let mut names := scope.names
   let mut linked := #[]
   let mut ids : Std.HashSet String := {}
   for (p, i) in procs.zipIdx do
-    let d := ProcedureScope.assignName shared stablePrivate p i
+    let d := ProcedureScope.assignName shared links p i
     if d.name != p.name then locals := locals.insert (p.origin, p.name) d
     -- '@' is unspellable in source; a programmatic declaration could still collide with a generated ID.
     if ids.contains d.name then throw "duplicate procedure name"
@@ -149,9 +170,9 @@ def ProcedureScope.resolveAt (s : ProcedureScope) (site : LayoutSite) (issuedIn 
 
 /-- An expanded template can name a private worker in the issuing file.
     Ordinary binding operands resolve in the implementing module. -/
-def ProcedureScope.resolveBinding (s : ProcedureScope) (origin name : String) (issuer? : Option String) :=
+def ProcedureScope.resolveBinding (s : ProcedureScope) (origin name : String) (issuer? : Option String) (kind := "procedure") :=
   match issuer? with
-  | none => s.resolve origin name
+  | none => s.resolve origin name kind
   | some file => s.resolveAt origin (some file) name
 
 /-- A bare statement can spell a built-in operation and a private procedure.

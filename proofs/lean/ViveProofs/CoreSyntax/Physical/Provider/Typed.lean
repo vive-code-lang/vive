@@ -15,7 +15,7 @@ open Header (bind_iff)
 def Head (ws : List String) := ∃ args, ws = "extern" :: args ∨ ws = "private" :: "extern" :: args
 
 def pending (path : String) (d : Declaration) (b : ForeignBinding) : RawProc :=
-  {header := locatedLine path d.header,name := b.procedure.name,sourceName? := d.sourceName?,
+  {header := Vive.Frontend.locatedDelegate (locatedLine path d.header) d,name := b.procedure.name,sourceName? := d.sourceName?,
    sig := [],frame := some b.procedure.frame,isPrivate := d.isPrivate,nativeLeaf := some b.target,
    foreignMode := b.mode,callback := b.callback,effect := b.effect,abi := b.abi}
 

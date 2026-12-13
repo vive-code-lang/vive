@@ -54,25 +54,12 @@ theorem framed (spec : Declared path d f) : Framed d.header.words := by
 
 private theorem callback {d out : Declaration} {f : String → Except String String}
     (ok : d.mapCallback f = .ok out) (h : Framed out.header.words) : Framed d.header.words := by
-  have slot (i : Nat) (off : 2 ≤ i) (run : (do
-      let some name := d.header.words[i]? | return d
-      let v ← f name
-      return {d with header := {d.header with content := .text (d.header.words.set i v)}}
-      : Except String Declaration) = .ok out) : Framed d.header.words := by
-    split at run
-    · obtain ⟨v,_,eq⟩ := Result.bind_ok run
-      cases Except.ok.inj eq
-      obtain ⟨j,rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : i ≠ 0)
-      exact restore (fun _ => by omega) h
-    · cases Except.ok.inj run
-      exact h
-  unfold Declaration.mapCallback at ok
-  simp only [pure_bind] at ok
-  split at ok
-  · exact slot _ (by omega) ok
-  · split at ok <;> split at ok <;> first
-    | exact slot _ (by omega) ok
-    | cases Except.ok.inj ok; exact h
+  rcases ViveProofs.CoreSyntax.Linked.delegated ok with eq | ⟨i,_,_,_,_,_,off,eq⟩
+  · subst out
+    exact h
+  · subst out
+    obtain ⟨_,rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : i ≠ 0)
+    exact restore (fun _ => by omega) h
 
 private theorem fixed (ok : FileNames.bindLine calls site resolve = .ok out) (h : Framed out.words) :
     Framed site.words := by

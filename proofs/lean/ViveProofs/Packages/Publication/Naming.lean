@@ -57,7 +57,7 @@ theorem bound (tr : ScopeTrace p false deps (some memo) b) (mem : d ∈ tr.local
   · simp only [ProcedureScope.assignName,h,Bool.and_false,Bool.false_and,Bool.false_eq_true,↓reduceIte]
     exact .inr ⟨h,per _ m h⟩
   left
-  simp [Private,ProcedureScope.assignName,h]
+  simp [Private,ProcedureScope.assignName,Vive.Core.Program.privateLinks,Vive.Core.PrivateLinks.fixed,h]
   exact .inr (.inr (.inl (.head _)))
 
 theorem local_names (ok : bindBodies p false deps (some memo) = .ok b) (mem : d ∈ b.locals) :

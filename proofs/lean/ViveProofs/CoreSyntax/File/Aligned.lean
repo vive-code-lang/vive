@@ -87,7 +87,7 @@ theorem Event.resume (p : Aligned text ctx.interfaces) (pos : Authored text r) (
       split at h
       · obtain ⟨_,_,rfl⟩ := h; exact at_.headerSkip pos _
       split at h
-      · obtain ⟨_,_,_,rfl⟩ := h; exact at_.headerSkip pos _
+      · obtain ⟨_,_,_,_,_,rfl⟩ := h; exact at_.headerSkip pos _
       · obtain ⟨_,_,_,span,_,_,eq⟩ := h
         rw [eq]
         exact span.resume (pos.through _) (at_.through pos _)

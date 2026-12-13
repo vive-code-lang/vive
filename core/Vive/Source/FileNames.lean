@@ -99,6 +99,17 @@ def issuedRows (calls : Surface.Frame.Callables) (d : Declaration) := Id.run do
       unless files.isEmpty do callSites := callSites.push (i,files)
   return callSites
 
+/-- A record fixes its cleanup name before procedure names are assigned.
+    Include local private disposers as well as literal template workers. -/
+def delegateIssuer? (calls : Surface.Frame.Callables) (d : Declaration) : Option String := do
+  let i ← workerOperand? d.header.words
+  let n := Targets.name (← d.header.words[i]?)
+  if let some (_,owner) := privateTarget? calls n then return owner
+  guard ((recordModifiers d.header.words).2.2.head? == some "record")
+  let c ← calls.own[n]?
+  guard (c.origin.words.head? == some "private")
+  c.modulePath
+
 /-- Rewrite only call operands, callback targets and the declaration
     itself. A place or a field can use the same spelling independently. -/
 def linkDeclaration (names : FileNames) (calls : Surface.Frame.Callables) (d : Declaration) :
@@ -121,7 +132,8 @@ def linkDeclaration (names : FileNames) (calls : Surface.Frame.Callables) (d : D
       | ty => ty
     let sourceName? := if key == name then d.sourceName? else some (d.sourceName?.getD name)
     return {d with header := {d.header with content := .text words},tableType?,sourceName?}
-  let callSites := issuedRows calls d
+  let sites := issuedRows calls d
+  let callSites := (delegateIssuer? calls d).elim sites fun file => sites.push (0,#[some file])
   let d ← d.mapCallback (bindTarget calls d.header (resolve d.header))
   let d := {d with callSites}
   let body ← d.body.mapM rename

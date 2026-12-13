@@ -96,7 +96,7 @@ def Check.disposalWorker (r : Record) (d : Proc) : Result Unit := do
       d.args.length == r.fields.length &&
       d.args.all (fun s => s.live && s.ty == .word && s.brand.isNone && s.methodMode == .input) do
     throw s!"'{r.name}': disposer '{d.sourceName}' must accept one word per field and return no values"
-  if d.isPrivate && d.origin != r.origin then
+  if d.isPrivate && d.origin != (r.privateDisposer?.map Prod.fst).getD r.origin then
     throw s!"'{r.name}': private disposer '{d.sourceName}' belongs to another module"
 
 def Check.checkDisposalWorker (p : Program) (r : Record) (concreteImage : Bool) : Result Unit := do

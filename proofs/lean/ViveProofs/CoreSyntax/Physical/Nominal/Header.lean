@@ -24,7 +24,7 @@ def build (path : String) (ln : RecordHeader) (mods : Modifiers) (k : Kind) (n :
   {location := ln.location, origin := path, name := n, params := ps, fields := fs,
    isPrivate := mods.isPrivate, isResource := k.word == "resource", isHostOwned := k.word == "opaque",
    isHostView := k.word == "host", isVariant := k.word == "variant", openCases := mods.expose, mobile := mods.movable,
-   issuedIn := ln.issuedIn, emptyValue? := ln.emptyValue?}
+   issuedIn := ln.issuedIn, disposerIssuer? := ln.issuers[1]?.join, emptyValue? := ln.emptyValue?}
 
 def NameForm (raw n : String) (ps : List String) :=
   Types.Declaration raw ⟨n,ps,[]⟩ ∧ TypeName n

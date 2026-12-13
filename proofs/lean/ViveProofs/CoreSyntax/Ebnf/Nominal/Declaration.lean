@@ -21,6 +21,16 @@ private theorem symbols (ok : Approved (RecordSource.product raw m a fs rs)) : S
   obtain ⟨one,two,_⟩ := ok.symbols ⟨x,y⟩ (by simp [RecordSource.product,chosen])
   exact ⟨one,two⟩
 
+private theorem writtenDisposer (ok : Approved (RecordSource.product raw m a fs rs)) : Disposer m.disposer := by
+  cases h : m.disposer with
+  | none => rfl
+  | some n =>
+    cases via : Vive.Core.StorageProvider.worker? n with
+    | some _ => simp [Disposer,via]
+    | none =>
+      have good := ok.dispose
+      cases f : raw.disposerIssuer? <;> simpa [RecordSource.product,h,f,via] using good
+
 private theorem descriptor (k : Kind) (owner : k = .owned → ps = [] ∧ fs = [])
     (h : Physical.Nominal.Borrowed (build path ln mods k n ps fs)) (start : fs = "vtable" :: ws) : k = .record := by
   cases k <;> simp_all [Kind.word,Physical.Nominal.Borrowed,build]
@@ -50,10 +60,10 @@ theorem Rules.declaration (r : Rules g) (src : Source path ln raw) (read : Physi
       cases k with
       | variant => exact (no rfl).elim
       | record =>
-        have payload := r.ordinary label cut a fields_ (symbols guards) guards.dispose
+        have payload := r.ordinary label cut a fields_ (symbols guards) (writtenDisposer guards)
         exact (r.stored allowed payload).grant (r.forms _ _ (by simp [shapes]))
       | resource =>
-        have payload := r.ordinary label cut a fields_ (symbols guards) guards.dispose
+        have payload := r.ordinary label cut a fields_ (symbols guards) (writtenDisposer guards)
         exact (r.resident allowed payload).grant (r.forms _ _ (by simp [shapes]))
       | host =>
         cases plain allowed (.inl rfl)

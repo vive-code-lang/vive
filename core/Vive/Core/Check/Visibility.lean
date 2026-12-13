@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Result.Lists
+import Vive.Core.Result.Location
 import Vive.Core.Check.Provenance
 import Vive.Core.SourceScope.Visibility
 
@@ -81,6 +82,59 @@ theorem publication (made : bindBody scope d = .ok out) : Publication d out := b
     | have no {x : String × List Ty} (present : d.callback = some x) : False := by rw [absent] at present; cases present
       exact (no (by assumption)).elim
 
+/-- A grant on a provider selects a private worker in that file. -/
+theorem callback_issued {scope : ProcedureScope} {d out : Proc}
+    (grant : d.callbackIssuer? = some file) (input : d.callback = some (name,ts))
+    (pub : bindBody scope d = .ok out) :
+    ∃ q : Proc, scope.resolveAt d.origin (some file) name = .ok q ∧
+      q.origin = file ∧ q.isPrivate ∧ out.callback.map Prod.fst = some q.name := by
+  simp only [bindBody,input,grant,ProcedureScope.resolveBinding] at pub
+  obtain ⟨q,site,pub⟩ := bind_ok pub
+  have hit := Check.atSource_ok site
+  obtain ⟨owner,priv,_⟩ := ProcedureScope.resolveAt_private hit
+  repeat' first | obtain ⟨_,_,pub⟩ := bind_ok pub | split at pub | contradiction
+  all_goals cases pub; exact ⟨q,hit,owner,priv,rfl⟩
+
+theorem mapper_issued {scope : ProcedureScope} {d out : Proc}
+    (no : d.callback = none) (input : d.byteMap = some spec) (grant : spec.issuer? = some file)
+    (pub : bindBody scope d = .ok out) :
+    ∃ q : Proc, scope.resolveAt d.origin (some file) spec.mapper = .ok q ∧
+      q.origin = file ∧ q.isPrivate ∧ out.byteMap = some {spec with mapper := q.name} := by
+  simp only [bindBody,no,input] at pub
+  obtain ⟨q,site,pub⟩ := bind_ok pub
+  simp only [grant,ProcedureScope.resolveBinding] at site
+  have hit := Check.atSource_ok site
+  obtain ⟨owner,priv,_⟩ := ProcedureScope.resolveAt_private hit
+  cases pub
+  exact ⟨q,hit,owner,priv,rfl⟩
+
+/-- Even a newly imported worker of the same name cannot move the
+    private entry already fixed by a record. -/
+theorem assigned_disposer {p : Program} (mem : r ∈ p.records)
+    (used : r.privateDisposer? = some (d.origin,d.name)) (priv : d.isPrivate) :
+    (assignName shared (p.privateLinks archive) d i).name = d.name ++ "@" ++ d.origin := by
+  have fixed : (p.privateLinks archive).fixed d := by
+    have selected : (d.origin,d.name) ∈ p.records.filterMap (·.privateDisposer?) :=
+      List.mem_filterMap.mpr ⟨r,mem,used⟩
+    cases archive
+    · unfold Program.privateLinks
+      simp only [Bool.false_eq_true,↓reduceIte]
+      split
+      · simp_all
+      · simpa [PrivateLinks.fixed,Std.HashSet.contains_ofList] using selected
+    · rfl
+  simp [assignName,fixed,priv]
+  change ("" ++ d.name ++ "@" ++ d.origin ++ "") = d.name ++ "@" ++ d.origin
+  simp
+
+/-- Every private cleanup must be owned by its issuer. -/
+theorem disposer_issuer (ready : Check.disposalWorker r d = .ok ()) (priv : d.isPrivate) :
+    d.origin = (r.privateDisposer?.map Prod.fst).getD r.origin := by
+  by_cases same : d.origin = (r.privateDisposer?.map Prod.fst).getD r.origin
+  · exact same
+  · simp [Check.disposalWorker,priv,same] at ready
+    split at ready <;> contradiction
+
 /-- Compiler stages leading to the source, final declaration and call
     scopes. The generated workers are read from the exact split lowering. -/
 structure ScopeTrace (p : Program) (concrete : Bool) (deps : Imports) (memo : Option Memo) (bound : BoundBodies) where
@@ -94,7 +148,7 @@ structure ScopeTrace (p : Program) (concrete : Bool) (deps : Imports) (memo : Op
   providers : Check.parallelProviders {p with procs := expanded} (headers deps) = .ok parallel
   split : lowerSlices concrete parallel (headers deps) deps memo =
     .ok (lowered,workers,bound.authored,residents)
-  bind : ProcedureScope.bind lowered.procs memo.isSome = .ok localScope
+  bind : ProcedureScope.bind lowered.procs (lowered.privateLinks memo.isSome) = .ok localScope
   attach : localScope.addImports (headers deps) = .ok bound.scope
   source : bound.sourceScope = (bound.authored.map (·.scope)).getD bound.scope
   calls : bound.calls = callScope bound.scope (headers deps) workers bound.authored
@@ -178,10 +232,10 @@ theorem ScopeTrace.interface (trace : ScopeTrace p concrete deps memo bound) :
   have owner := trace.source
   cases a : bound.authored
   · simp [Original,a] at h owner
-    exact ⟨trace.localScope,memo.isSome,h ▸ trace.bind,by simpa [interfaceHeaders,a,owner] using trace.attach⟩
+    exact ⟨trace.localScope,trace.parallel.privateLinks memo.isSome,h ▸ trace.bind,by simpa [interfaceHeaders,a,owner] using trace.attach⟩
   · simp [Original,a] at h owner
     obtain ⟨base,init,imports⟩ := h
-    exact ⟨base,false,init,by simpa [interfaceHeaders,a,owner] using imports⟩
+    exact ⟨base,.file,init,by simpa [interfaceHeaders,a,owner] using imports⟩
 
 theorem ScopeTrace.call_visible (trace : ScopeTrace p concrete deps memo bound)
     (ordinary : name ∉ publishedNames trace.workers bound.authored) :

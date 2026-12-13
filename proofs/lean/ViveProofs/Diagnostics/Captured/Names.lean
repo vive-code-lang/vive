@@ -91,13 +91,11 @@ private theorem callback {resolve : String → Except String String}
     (Physical out.header.words → Physical d.header.words) ∧ out.body = d.body ∧
     out.header.file = d.header.file ∧ out.header.number = d.header.number ∧ out.sourceName? = d.sourceName? ∧
     out.procedure = d.procedure := by
-  unfold Declaration.mapCallback at read
-  dsimp only at read
-  repeat' first
-    | split at read <;> try simp only [pure_bind] at read
-    | obtain ⟨_,_,read⟩ := Result.bind_ok read
-    | (cases read; exact ⟨id,rfl,rfl,rfl,rfl,rfl⟩)
-  all_goals cases read; exact ⟨fun now => late now (by omega),rfl,rfl,rfl,rfl,rfl⟩
+  rcases ViveProofs.CoreSyntax.Linked.delegated read with eq | ⟨i,_,_,_,_,_,off,eq⟩
+  · subst out
+    exact ⟨id,rfl,rfl,rfl,rfl,rfl⟩
+  · subst out
+    exact ⟨fun now => late now off,rfl,rfl,rfl,rfl,rfl⟩
 
 private theorem rewriteRow (run : FileNames.bindLine calls site resolve = .ok out) : Row site out := by
   obtain ⟨g,rfl⟩ := rebound run

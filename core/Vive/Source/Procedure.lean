@@ -82,17 +82,25 @@ def Declaration.foreignBinding (d : Declaration) : Except String ForeignBinding 
   let (abi,sig) := ForeignBinding.readABI sig
   return ⟨← read sig,target,mode,callback,effect,abi⟩
 
-/-- Mapper and callback targets belong to the declaring file's lexical scope. -/
+/-- The target operand of a mapper, callback or `dispose via` clause.
+    The same positions apply to raw and visibility-normalized rows. -/
+def workerOperand? (words : List String) : Option Nat := do
+  let start := (words.head?.any (["pub","private"].contains ·)).toNat
+  let head := words[start]?
+  if head == some "map" then
+    return start + 4 + (words[start+2]? == some "reverse").toNat
+  let via ← if head == some "extern" then
+    pure (words.idxOf "proc" + 4 + (words[start+1]? == some "region").toNat)
+  else do
+    let (_,_, "record" :: _ :: attrs) := recordModifiers (nominalHeader words).2 | none
+    let rest := (layoutOptions attrs).2
+    let "dispose" :: mode :: _ := rest | none
+    pure (words.length - rest.length + 1 + (mode == "clobbers_fp").toNat)
+  if words[via]? == some "via" then some (via+1) else none
+
 def Declaration.mapCallback [Monad m] (d : Declaration) (resolve : String → m String) : m Declaration := do
   let words := d.header.words
-  let i ← if d.words.head? == some "map" then
-      pure (words.idxOf "map" + 4 + (d.words[2]? == some "reverse").toNat)
-    else do
-      let via := if d.words.head? == some "extern" then
-          words.idxOf "proc" + 4 + (d.words[1]? == some "region").toNat
-        else words.idxOf "dispose" + 1
-      unless words[via]? == some "via" do return d
-      pure (via+1)
+  let some i := workerOperand? words | return d
   let some name := words[i]? | return d
   let target ← resolve name
   return {d with header := {d.header with content := .text (words.set i target)}}

@@ -40,8 +40,15 @@ def locatedLine (path : String) (ln : Vive.Source.Line) : Line :=
 def locatedHeader (path : String) (d : Vive.Source.Declaration) : Line :=
   {locatedLine path d.header with issuers := ((d.issuedIn path).map some).toArray}
 
+/-- The declaration and its delegated worker can have distinct authors. -/
+def locatedDelegate (ln : Line) (d : Vive.Source.Declaration) : Line :=
+  let issuers := match d.callSites.back? with
+    | none => ln.issuers
+    | some (_,targets) => #[ln.issuedIn,targets[0]?.join]
+  {ln with issuers}
+
 def locatedRecord (path : String) (d : Vive.Source.Declaration) : RecordHeader :=
-  {toLine := locatedHeader path d, emptyValue? := d.emptyValue?.map Prod.snd}
+  {toLine := locatedDelegate (locatedHeader path d) d, emptyValue? := d.emptyValue?.map Prod.snd}
 
 def locatedBinding (path : String) (d : Vive.Source.Declaration) : BindingHeader :=
   let issuer? := fun (i : Nat) => d.callSites.back?.bind fun (_,files) => files[i]?.join
@@ -93,7 +100,7 @@ def worker (path : String) (d : Vive.Source.Declaration) : Result RawProc := do
   let loc := ln.location
   match ln.words with
   | "map" :: args | "private" :: "map" :: args =>
-    problemAt loc (RawProc.mapping ln d.isPrivate d.sourceName? args)
+    problemAt loc (RawProc.mapping (locatedDelegate ln d) d.isPrivate d.sourceName? args)
   | "table" :: args | "private" :: "table" :: args =>
     let raw ← problemAt loc (RawProc.table ln d.isPrivate args d.isColumn)
     return {raw with sourceName? := d.sourceName?,body := d.body.map (locatedLine path)}
@@ -105,7 +112,7 @@ def worker (path : String) (d : Vive.Source.Declaration) : Result RawProc := do
   | "extern" :: _ | "private" :: "extern" :: _ =>
     let binding ← d.foreignBinding
     return {
-      header := ln,name := binding.procedure.name,sourceName? := d.sourceName?,sig := [],frame := some binding.procedure.frame,
+      header := locatedDelegate ln d,name := binding.procedure.name,sourceName? := d.sourceName?,sig := [],frame := some binding.procedure.frame,
       isPrivate := d.isPrivate,nativeLeaf := some binding.target,foreignMode := binding.mode,
       callback := binding.callback,effect := binding.effect,abi := binding.abi}
   | "method" :: name :: sig | "private" :: "method" :: name :: sig =>

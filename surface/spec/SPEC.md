@@ -108,6 +108,10 @@ can start two different workers named `right`. The first comes from
 the definition. If the caller supplied `right` for `callback`, the
 second comes from the caller. Each worker keeps its own visibility
 also in [nested expansions and indexed calls](../../core/tests/integration/typed_modules/check.py).
+The same rule applies to a generated [mapper, provider callback or disposal worker](../../core/tests/integration/packages/interop_calls.py).
+A literal worker belongs to the definition’s scope. A worker supplied
+as a family argument belongs to the caller’s scope. Each type argument
+in a callback such as `via worker<Kind>` likewise resolves where written.
 
 When several manifest keys name the same provider, importing through any
 of them selects the same declarations. A qualified import that denotes

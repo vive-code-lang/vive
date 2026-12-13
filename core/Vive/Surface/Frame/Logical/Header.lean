@@ -254,7 +254,7 @@ def asForeign (provider : Provider) (h : Header) : Header :=
   let vis := if h.declaration.isPrivate then ["private"] else []
   let words := vis ++ ["extern"] ++ provider.contract ++
     ["proc",h.declaration.procedure.get!.name,"="] ++ provider.target ++ h.declaration.words.drop 2
-  {h with declaration := {h.declaration with header := {h.declaration.header with content := .text words}}}
+  {h with callbackTokens := provider.callbackTokens, declaration := {h.declaration with header := {h.declaration.header with content := .text words}}}
 
 /-- Only an expression without a declared result or place default leaves
     its anonymous result untyped while the lexical interfaces are bound. -/

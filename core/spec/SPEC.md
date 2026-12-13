@@ -1316,7 +1316,7 @@ An implicit worker generated while lowering a declaration cannot
 satisfy an authored call in the same module. Printing Core source
 gives the worker a fresh private name and emits its declaration.
 
-Procedure names must be unique within their defining module. Public procedure names must also be unique across the linked program. An ordinary call or byte-map mapper first resolves to a declaration in the calling module and otherwise to a public declaration. An expanded template binds a private worker to the file that supplied that target operand. The other targets of a `parallel`, `fork`, `dispatch` or `taildispatch` keep their own scope, even when they use the same spelling. In a generated `bind` declaration, the method and implementation can each select a private worker. Each such operand retains its own issuing file at link time. The receiver and specialization ownership rules still use the module that owns the binding. Independent modules may reuse the same private procedure name, including for generic helpers, tables and trusted foreign leaves. Native export of a foreign leaf requires authorization for its declaring module and uses its declared C symbol. [Cross-module checks](../bench/foreign/private_names.py)
+Procedure names must be unique within their defining module. Public procedure names must also be unique across the linked program. An ordinary call or byte-map mapper first resolves to a declaration in the calling module and otherwise to a public declaration. An expanded template binds a private worker to the file that supplied that target operand. This rule also covers the mapper in a byte map and the worker named by `via` in a provider or record. The other targets of a `parallel`, `fork`, `dispatch` or `taildispatch` keep their own scope, even when they use the same spelling. In a generated `bind` declaration, the method and implementation can each select a private worker. Each such operand retains its own issuing file at link time. The receiver and specialization ownership rules still use the module that owns the binding. Independent modules may reuse the same private procedure name, including for generic helpers, tables and trusted foreign leaves. Native export of a foreign leaf requires authorization for its declaring module and uses its declared C symbol. [Cross-module checks](../bench/foreign/private_names.py)
 
 A manifest module identifies its public workers by package, module and member. Re-exporting a member preserves its identity. A public declaration from a file included only by relative path retains that file's component. Each component contributes its exact UTF-8 spelling. A file-private worker retains its defining file and name. [Public identities](../../proofs/lean/ViveProofs/Effects/Package/Names.lean) · [Private identities](../../proofs/lean/ViveProofs/Packages/Loader/Private.lean)
 
@@ -1539,7 +1539,7 @@ suppresses the call for that token. An explicit `resource` still
 needs its own terminal operation.
 
 In a native package, `dispose via worker` names a concrete procedure
-visible in the declaring module. It takes one unbranded input word per
+visible where the worker operand was written. It takes one unbranded input word per
 field in declaration order, has no protocol capabilities and returns no
 values. The package links a private entry for every reachable worker,
 including workers selected by nested records. Cleanup discards its status.

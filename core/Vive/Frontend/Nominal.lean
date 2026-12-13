@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.RecordSyntax
 import Vive.Core.Syntax.Alternatives
+import Vive.Core.StorageProvider
 import Vive.Frontend.Header
 import Vive.Frontend.Inputs
 
@@ -24,6 +25,7 @@ structure RecordSource where
   openCases : Bool
   mobile : Bool
   issuedIn : Option String
+  disposerIssuer? : Option String
   emptyValue? : Option (List (String × Int)) := none
 
 def RecordSource.header (origin : String) (ln : RecordHeader) : Result RecordSource := do
@@ -35,7 +37,7 @@ def RecordSource.header (origin : String) (ln : RecordHeader) : Result RecordSou
   if reservedTypeName name then throw s!"reserved type name '{name}'"
   if isHostOwned && (!params.isEmpty || !fields.isEmpty) then
     throw "an opaque host type is concrete and has no source fields"
-  return ⟨ln.location, origin, name, params, fields, isPrivate, isResource, isHostOwned, kind == "host", kind == "variant", ln.words.head? == some "sealed", mobile, ln.issuedIn, ln.emptyValue?⟩
+  return ⟨ln.location, origin, name, params, fields, isPrivate, isResource, isHostOwned, kind == "host", kind == "variant", ln.words.head? == some "sealed", mobile, ln.issuedIn, ln.issuers[1]?.join, ln.emptyValue?⟩
 
 namespace RecordSource
 
@@ -129,9 +131,13 @@ where
 
 def product (r : RecordSource) (m : Vive.Source.RecordMembers) (a : Attributes)
     (fields : List Field) (readable : List String) : Record :=
+  let privateDisposer? := do
+    let file ← r.disposerIssuer?
+    return (file,← m.disposer.bind StorageProvider.worker?)
+  let disposer := privateDisposer?.elim m.disposer fun (file,_) => m.disposer.map (· ++ "@" ++ file)
   {r.common a fields with
     isResource := r.isResource, isHostOwned := r.isHostOwned, isHostView := r.isHostView,
-    disposer := m.disposer,
+    disposer, privateDisposer?,
     allocator := m.allocator.map (fun (allocate,release) => {allocate,release}),
     alignment := a.alignment, reprC := m.reprC, readableFields := readable,
     issuedIn := r.issuedIn, peer := m.peer.map (Vive.Source.peerPath r.origin)}

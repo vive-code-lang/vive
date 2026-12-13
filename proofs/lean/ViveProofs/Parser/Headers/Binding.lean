@@ -112,13 +112,13 @@ theorem abi_iff : Reads (cABI address) s words t ↔ ABI address s words t := by
   by_cases hints : (token s).text = "(" <;> cases address <;>
     simp [Hints,hints,parens,function_iff,reads_ite,ResultHint,schema,capture_iff,and_assoc,exists_and_left]
 
-inductive Callback (s : Cursor) : List String → Cursor → Prop
-  | none_ (no : (token s).text ≠ "via") : Callback s [] s
+inductive Callback (s : Cursor) : List String × Array Token → Cursor → Prop
+  | none_ (no : (token s).text ≠ "via") : Callback s ([],#[]) s
   | named (kw : (token s).text = "via") (cb : Operand ["(","effect","nowait","<eof>"] (advance s) n t)
-      (no : (token t).text ≠ "(") : Callback s ["via",n] t
+      (no : (token t).text ≠ "(") : Callback s (["via",n],s.tokens.extract (s.pos+1) t.pos) t
   | bound (kw : (token s).text = "via") (cb : Operand ["(","effect","nowait","<eof>"] (advance s) n u)
       (args : Parens Capture u names t) (some_ : names ≠ []) :
-      Callback s ["via",n,"bind",String.intercalate "," names] t
+      Callback s (["via",n,"bind",String.intercalate "," names],s.tokens.extract (s.pos+1) u.pos) t
 
 theorem callback_iff : Reads callback s words t ↔ Callback s words t := by
   simp [callback,accept_bind,reads_ite,Operands.operand_iff,parens_iff,capture_iff,
@@ -167,7 +167,7 @@ theorem readName_iff : Reads (headerRead kind) s name t ↔ ReadName kind s name
     simp [ReadName,headerRead,reads_ite,←Grammar.Lexical.name_iff,sz,and_assoc,exists_and_left]
   simp only [and_comm,and_left_comm,and_assoc,implies_true]
 
-def Target (s : Cursor) (words : List String) (t : Cursor) :=
+def Target (s : Cursor) (out : List String × Array Token) (t : Cursor) :=
   let address := decide ((token s).text = "*")
   let head := if address then advance s else s
   let arg := advance head
@@ -176,7 +176,7 @@ def Target (s : Cursor) (words : List String) (t : Cursor) :=
     | none => Name (token head).text false ∧ (token head).text = name ∧ arg = next
     | some op => ReadName op arg name next) ∧ ∃ abi v, ABI address next abi v ∧
     ∃ cb u, Callback v cb u ∧ ∃ mark, Effect u mark t ∧
-      [name] ++ cb ++ mark ++ abi = words
+      ([name] ++ cb.1 ++ mark ++ abi,cb.2) = out
 
 theorem target_iff : Reads providerTarget s words t ↔ Target s words t := by
   by_cases addr : (token s).text = "*" <;>

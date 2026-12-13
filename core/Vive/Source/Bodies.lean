@@ -69,12 +69,44 @@ def Context.instructions (ctx : Context) (row : Rows.Row) (s : State) (d : Decla
     Surface.failAt ctx.path (.atPosition row.number (indent+1)) "S_SYNTAX" "expected an indented assembly instruction"
   return ({s with blocks.current := some {d with body}},row.after.extent stop)
 
+private def lexicalWorker (calls : Surface.Frame.Callables) (line : Line) (t : Surface.Token) : Except String String := do
+  let n := Targets.name t.text
+  match calls.definitionTarget? "" {t with text := n} with
+  | .ok key => return key.getD n ++ t.text.drop n.length
+  | .error why => line.problem why
+
+def Context.headerWorker (ctx : Context) (row : Rows.Row) (d : Declaration)
+    (tokens : Array Surface.Token := #[]) : Except String Declaration := do
+  if ctx.sites.isEmpty then return d
+  d.mapCallback fun name => do
+    let calls := Surface.Frame.Logical.bodyCalls ctx.calls ctx.sites
+    let first ← match tokens[0]? with
+      | some t => pure t
+      | none => do
+        let words := lineTokens row.slice
+        let some i := workerOperand? words | return name
+        pure (Headers.wordTokens row words)[i]!
+    let worker := Targets.name name
+    let name ← if worker == name then pure name else do
+      let some route := calls.typeName? | pure name
+      let words := d.header.words
+      let route := Headers.withParameters route (words[words.idxOf "proc"+1]?.getD "")
+      if tokens.isEmpty then
+        let ty ← Headers.memberType route ctx.path (name.drop worker.length) first.line (first.column+worker.length)
+        pure (worker ++ ty)
+      else
+        match Surface.Frame.boundWord {path := ctx.path,tokens,typeName? := some route} tokens.size name true with
+        | .ok n => pure n
+        | .error t => Surface.failAt ctx.path t.toSite "S_SYNTAX" s!"'{t.text}' is not in the template's defining scope"
+    lexicalWorker calls d.header {first with text := name}
+
 def Context.logical (ctx : Context) (row : Rows.Row) (state : State) (header : Surface.Frame.Logical.Header) : Step := do
   if header.instructions then
     ctx.requirePlain row.number (row.number+header.trailing)
     return ({state with blocks.current := some header.declaration},row.headerSkip header.trailing)
   if header.declaration.words.head? == some "extern" then
-    let ds ← Surface.Frame.Interface.elaborate ctx.calls header.declaration
+    let d ← ctx.headerWorker row header.declaration header.callbackTokens
+    let ds ← Surface.Frame.Interface.elaborate ctx.calls d
     return (state.append ds,row.headerSkip header.trailing)
   let last := row.through header.trailing
   let (body,stop) := Rows.indented last
@@ -88,6 +120,7 @@ def Context.elaborate (ctx : Context) (row : Rows.Row) (state : State) (d : Decl
       Surface.Frame.CodeColumns.elaborate (ctx.codes.columnScope d) d id
     else if d.words.head? == some "table" then NumericTables.read row d
     else
+      let d ← ctx.headerWorker row d
       let calls := if d.words matches "impl" :: _ | ["record",_,"dynamic",_] then
         Surface.Frame.Logical.bodyCalls ctx.calls ctx.sites else ctx.calls
       Surface.Frame.elaborateDeclaration calls state.blocks.shapes d
@@ -116,7 +149,8 @@ def Context.bindOperands (ctx : Context) (row : Rows.Row) (current : Option Decl
   if ctx.sites.isEmpty then return line
   let calls := Surface.Frame.Logical.bodyCalls ctx.calls ctx.sites
   if current.isNone && line.words.head? != some "bind" then
-    return ← Headers.physicalHeader calls.typeName? row line
+    let d : Declaration := {header := ← Headers.physicalHeader calls.typeName? row line}
+    return (← ctx.headerWorker row d).header
   if current.any (·.procedure.isNone) then return line
   let (label,op :: args) := statement line.words | return line
   let targets := Targets.indices (op :: args)
@@ -129,14 +163,8 @@ def Context.bindOperands (ctx : Context) (row : Rows.Row) (current : Option Decl
   let mut words := #[]
   for t in tokens.toList.drop head, i in [1:args.length+1] do
     let t ← route.elim (pure t) (bindType · ctx.path op targets i t)
-    if targets.contains i then
-      let n := Targets.name t.text
-      let target ← match calls.definitionTarget? "" {t with text := n} with
-        | .ok key => pure (key.getD n)
-        | .error why => line.problem why
-      words := words.push {t with text := target ++ t.text.drop n.length}
-    else
-      words := words.push {t with text := ← calls.extentAt t}
+    let text ← if targets.contains i then lexicalWorker calls line t else calls.extentAt t
+    words := words.push {t with text}
   let args ← calls.fieldArgs op words.toList
   return {line with content := .text (line.words.take head ++ args)}
 

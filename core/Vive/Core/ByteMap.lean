@@ -17,6 +17,11 @@ theorem reverseElementBounds {i count width len : Nat} (inside : i < count)
     _ ≤ count * width := Nat.mul_le_mul_right width h
     _ ≤ len := fits
 
+/-- Only the loop’s call to the mapper receives the lexical grant. -/
+def MapSpec.row (spec : MapSpec) (location : String) (words : List String) : Line :=
+  let issuers := if words.head? == some "call" then (spec.issuer?.map some).toArray else #[]
+  {location,content := .text words,issuers}
+
 /-- Read one scalar using the byte order of its source layout. -/
 def MapSpec.loadElement (layout : ByteLayout) (view : String) : List (List String) :=
   ["set", "sample", "0"] :: (List.range layout.bytes).flatMap fun i =>
@@ -90,7 +95,7 @@ def MapSpec.procedure (spec : MapSpec) (name origin location : String)
   for (label, lines) in blocks do
     if !label.isEmpty then labels := (label, body.size) :: labels
     for words in lines do
-      body := body.push { location, content := .text words }
+      body := body.push (spec.row location words)
   let locals := ["length", "count", "residue", "read", if sharedCursor then "left" else "written", "sample"] ++
     (if borrowed then [] else ["byte"]) ++
     (if spec.inPlace then [] else ["capacity"]) ++ (if spec.capture == some .word then ["arg"] else [])
