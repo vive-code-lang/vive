@@ -11,7 +11,7 @@ python3 bench/utf8-view/check.py "$PWD" "$out/range"
 python3 bench/utf8-borrow/check.py "$PWD" "$out/scan" "$out/range" "$out/borrow"
 ```
 
-The borrowed calls must create no owners and attempt no allocations. Inspect `$out/borrow/scoped.vive` for a checked procedure whose anchored result has no inline host layout. It keeps the refusal details local so the C exporter checks the result.
+The borrowed calls must create no owners and attempt no allocations. Inspect `$out/borrow/scoped.vive` for a checked procedure whose anchored result has no inline host layout. It keeps the refusal details local so the C exporter checks the result. The export diagnostic names `BorrowedStr` as selected in that file.
 
 Rust 1.88 supplied 1,362,076 validation results and 28,870 nested-range and split results. Release and fatal ASan/UBSan native runs agreed with both complete oracles. There were 907,991 protected-edge validator inputs and 18,830 protected-edge range inputs. The allocator refused every first allocation and counted zero attempts throughout. Input bytes stayed intact. The reference machine matched 65 validation and 108 range results. Both the checker and the native exporter rejected a forged position, a cross-owner use, a projected constructor and a projected reader. Exporting the scoped result through the C ABI was also rejected. An untraced leak-enabled native replay had no diagnostics; its positive control detected a 73-byte leak. [Replay](check.py) · [Native guard pages and allocator](native.c) · [Reference program](../../tests/integration/ReferenceCases.lean)
 

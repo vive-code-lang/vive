@@ -1,6 +1,6 @@
-import ../../std/utf8_borrow.vive
+import std.utf8_borrow (BorrowedStr, utf8_borrow_get, utf8_borrow_len, utf8_borrow_split_at_checked, utf8_from_bytes)
 
-private proc range_loop in text:bytes full:BorrowedStr@text limit:word h:word ok = err =
+proc range_loop(text:bytes, full:BorrowedStr@text, limit:word, h:word) ok = err =
   locals n:word i:word lo:word mid:word a:word b:word part:BorrowedStr@text left:BorrowedStr@text right:BorrowedStr@text
   call utf8_borrow_len text full n ?
   set i 0
@@ -41,7 +41,7 @@ bad_both:
   return err
 end
 
-proc ranges in input:bytes limit:word result?:word ok = result err =
+pub proc ranges(input:bytes, limit:word, result?:word) ok = result err =
   locals full:BorrowedStr@input valid:word error:word h:word
   call utf8_from_bytes input full valid error else invalid
   set h 0

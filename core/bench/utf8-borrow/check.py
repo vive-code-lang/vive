@@ -67,9 +67,9 @@ for line in (range_history / "reference.tsv").read_text().splitlines():
 observed = check_calls(source, calls, issuer)
 reference = f"{scan_count} raw validation and {len(observed) - scan_count} raw range Reference results, zero allocations"
 refusals={}
-module='import '+os.path.relpath(core/'std/utf8_borrow.vive',out)+'\n'
+module='import std.utf8_borrow (BorrowedStr, utf8_borrow_byte, utf8_borrow_len, utf8_from_bytes)\n'
 fixtures={
- 'retarget':('different view',"""proc bad in a:bytes b:bytes result?:word ok = result err =
+ 'retarget':('different view',"""pub proc bad(a:bytes, b:bytes, result?:word) ok = result err =
   locals v:BorrowedStr@a valid:word error:word
   call utf8_from_bytes a v valid error else invalid
   call utf8_borrow_len b v result else release
@@ -81,7 +81,7 @@ release:
 invalid:
   return err
 end"""),
- 'projected_open':('a scoped position requires its original byte view',"""proc bad in a:bytes at:word count:word result?:word ok = result err =
+ 'projected_open':('a scoped position requires its original byte view',"""pub proc bad(a:bytes, at:word, count:word, result?:word) ok = result err =
   locals v:BorrowedStr@a valid:word error:word
   call utf8_from_bytes a[at,count] v valid error else invalid
   call utf8_borrow_len a v result else release
@@ -92,7 +92,7 @@ release:
 invalid:
   return err
 end"""),
- 'projected_read':('a scoped position requires its original byte view',"""proc bad in a:bytes at:word count:word result?:word ok = result err =
+ 'projected_read':('a scoped position requires its original byte view',"""pub proc bad(a:bytes, at:word, count:word, result?:word) ok = result err =
   locals v:BorrowedStr@a valid:word error:word zero:word
   call utf8_from_bytes a v valid error else invalid
   set zero 0
@@ -104,7 +104,7 @@ release:
 invalid:
   return err
 end"""),
- 'forge':('private',"""proc bad in a:bytes result?:BorrowedStr@a ok = result err =
+ 'forge':('private',"""pub proc bad(a:bytes, result?:BorrowedStr@a) ok = result err =
   locals first:word stop:word
   set first 0
   set stop 1
@@ -120,7 +120,7 @@ for name,(reason,body) in fixtures.items():
         refusals[name+'/'+mode]=proc.stderr.strip()
 # Keep refusal-only slots local so the exporter reaches the anchored result.
 scoped = out / "scoped.vive"
-scoped.write_text(module + """proc scoped in src:bytes out?:BorrowedStr@src ok src out err src
+scoped.write_text(module + """pub proc scoped(src:bytes, out?:BorrowedStr@src) ok src out err src
   locals valid:word error:word
   call utf8_from_bytes src out valid error ?
   return ok

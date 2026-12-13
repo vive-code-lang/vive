@@ -1,6 +1,7 @@
-import ../../std/utf8_view.vive
+import std.utf8_view (Utf8Str, utf8_as_str, utf8_str_get, utf8_str_len, utf8_str_split_at_checked)
+import std.utf8 (Utf8String, utf8_string_from_bytes)
 
-private proc range_loop in text:ref<Utf8String> full:Utf8Str@text limit:word h:word ok = err =
+proc range_loop(text:ref<Utf8String>, full:Utf8Str@text, limit:word, h:word) ok = err =
   locals n:word i:word lo:word mid:word a:word b:word part:Utf8Str@text left:Utf8Str@text right:Utf8Str@text
   call utf8_str_len text full n ?
   set i 0
@@ -41,7 +42,7 @@ bad_both:
   return err
 end
 
-proc ranges in input:bytes limit:word result?:word ok = result err =
+pub proc ranges(input:bytes, limit:word, result?:word) ok = result err =
   locals text:Utf8String root:ref<Utf8String> full:Utf8Str@root h:word
   call utf8_string_from_bytes input text else fail
   ref.local root text

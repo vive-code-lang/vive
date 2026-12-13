@@ -69,8 +69,9 @@ native=run([out/'native',out/'cases.bin',out/'oracle.bin']).strip()
 observed = check_calls(source, calls, issuer)
 reference = f"{len(observed)} reference outcomes for anchored subranges and splits"
 bad=out/'retarget.vive'
-bad.write_text('import '+os.path.relpath(CORE/'std/utf8_view.vive',out)+"""
-proc bad in a:ref<Utf8String> b:ref<Utf8String> size?:word ok = size err =
+bad.write_text("""import std.utf8_view (Utf8Str, utf8_as_str, utf8_str_len)
+import std.utf8 (Utf8String)
+pub proc bad(a:ref<Utf8String>, b:ref<Utf8String>, size?:word) ok = size err =
   locals view:Utf8Str@a
   call utf8_as_str a view else refused
   call utf8_str_len b view size else release

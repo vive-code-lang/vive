@@ -1,6 +1,6 @@
-import ../../std/utf8_borrow.vive
+import std.utf8_borrow (BorrowedStr, utf8_borrow_byte, utf8_borrow_get, utf8_borrow_is_char_boundary, utf8_borrow_is_empty, utf8_borrow_len, utf8_borrow_split_at_checked, utf8_from_bytes)
 
-private proc fold_text in text:bytes view:BorrowedStr@text index:word h:word ok = err =
+proc fold_text(text:bytes, view:BorrowedStr@text, index:word, h:word) ok = err =
   locals size:word empty:word boundary:word at:word byte:word
   call utf8_borrow_len text view size ?
   call utf8_borrow_is_empty text view empty ?
@@ -31,7 +31,7 @@ done:
   return ok
 end
 
-private proc split_fold in text:bytes view:BorrowedStr@text mid:word index:word h:word ok = err =
+proc split_fold(text:bytes, view:BorrowedStr@text, mid:word, index:word, h:word) ok = err =
   locals left:BorrowedStr@text right:BorrowedStr@text
   mul h h 33
   call utf8_borrow_split_at_checked text view mid left right else done
@@ -49,7 +49,7 @@ bad_right:
   return err
 end
 
-proc borrowed_views in data:bytes lo:word hi:word mid:word index:word result?:word ok = result err =
+pub proc borrowed_views(data:bytes, lo:word, hi:word, mid:word, index:word, result?:word) ok = result err =
   locals full:BorrowedStr@data part:BorrowedStr@data valid:word error:word h:word
   call utf8_from_bytes data full valid error else invalid
   set h 17
@@ -77,7 +77,7 @@ invalid:
 end
 
 # Encode both error fields in the same format as the Rust UTF-8 oracle.
-proc borrowed_scan in data:bytes result?:word ok = result err =
+pub proc borrowed_scan(data:bytes, result?:word) ok = result err =
   locals view:BorrowedStr@data valid:word error:word size:word
   call utf8_from_bytes data view valid error else invalid
   call utf8_borrow_len data view size else bad

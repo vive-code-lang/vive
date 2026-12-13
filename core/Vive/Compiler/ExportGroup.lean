@@ -80,7 +80,7 @@ def ExportGroup.prepare (path : String) (selection : ExportSelection) (flags : L
   let emit ← IO.ofExcept (exporter graph symbols options.trusted options.valueRoots (← loopPolicy)
     options.optimizer options.workspaceRoots binding cBinding withInterface)
   let emit : Exporter := fun name symbol placement => do
-    emit (← Entries.inFile graph file name members) symbol placement
+    (emit (← Entries.inFile graph file name members) symbol placement).mapError (Diagnostic.file input)
   if !withInterface then return ⟨entries, emit, path, #[], false⟩
   let mut sources := input.sourcePaths ++ options.inputs
   if let some file ← IO.getEnv "VIVE_LOOP_PROFILE" then
