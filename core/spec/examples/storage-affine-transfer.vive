@@ -1,4 +1,4 @@
-import ../../std/owned_channel.vive
+import std.owned_channel (BufferSender, buffer_send)
 
 resource LocalTicket id:word
 proc bad in tx:BufferSender<LocalTicket> batch:buffer<LocalTicket> wait:word ok tx wait err =

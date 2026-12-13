@@ -1360,6 +1360,11 @@ source procedure and the missing or conflicting parameter. For example,
 neither input of the [cached slice sorter](../bench/slice-bound-sort/README.md#cached-key-sorting)
 determines its key type. Supply the type arguments at the call.
 
+When an imported procedure requires a property that a concrete argument
+lacks, the error identifies the source procedure at the call site. In the
+[buffer transfer example](../spec/examples/storage-affine-transfer.vive),
+`buffer_send` requires a mobile element. `LocalTicket` lacks that permission.
+
 A helper using `ref.hash` on `ref<T>` requires `key(T)`. Passing `ref<A>`
 propagates `key(A)` to the caller. `keyParams` and `orderParams` include
 unconditional inferred and declared bounds in parameter order. A key

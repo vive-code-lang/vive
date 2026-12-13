@@ -58,35 +58,44 @@ private def Context.cachedParameters (c : Context) (kind : Property) (ty : Ty) :
   · exact (congrFun c.objectParams.property t).symm
   · rfl
 
+private def Context.sourceName (ctx : Context) (name : String) : String :=
+  ctx.procs[name]?.elim name (·.decl.sourceName)
+
+private def Context.witness (ctx : Context) (use : Use) : String :=
+  let origin := match use.origin with
+    | .call name => Origin.call (ctx.sourceName name)
+    | op => op
+  s!"{use.location}: {origin.describe}"
+
 def reduce (ctx : Context) (procedure : String) (use : Use) : Result (List Fact) := do
   let program := ctx.program
   let fact := fun g => Fact.mk procedure { use with goal := g }
   let properties := fun (kind : Property) (ty : Ty) => do
     let some ps := ctx.parameters kind ty
-      | throw s!"{use.location}: {use.origin.describe}: {kind.refusal ty}"
+      | throw s!"{ctx.witness use}: {kind.refusal ty}"
     return ps.map fun n => fact (.property kind (.var n))
   match use.goal with
   | .property kind ty => properties kind ty
   | .integerLimit ty limit =>
     if ty matches .var _ then return [fact use.goal]
-    (limit.check ty).mapError fun why => s!"{use.location}: {use.origin.describe}: {why}"
+    (limit.check ty).mapError fun why => s!"{ctx.witness use}: {why}"
     return []
   | .bytePlain ty =>
     unless TypeGrowth.isGround ty do return [fact use.goal]
     discard <| (ObjectShape.opening program.records (.view false ty) .bytes).mapError fun why =>
-      s!"{use.location}: {use.origin.describe}: '{ty.spelling}': {why}"
+      s!"{ctx.witness use}: '{ty.spelling}': {why}"
     return []
   | .sharedBank app i =>
     let pending := if ctx.isConcrete procedure then fun _ => false else BankEffects.conditional program.methods
     let reached ← (BankEffects.shared program.methods ctx.banks.get (app,i) pending).mapError
-      fun why => s!"{use.location}: {use.origin.describe} shares its auxiliary bank with {why}"
+      fun why => s!"{ctx.witness use} shares its auxiliary bank with {why}"
     return reached.filterMap fun key =>
       if pending key then some (fact (.sharedBank key.1 key.2)) else none
   | .restricted app policy =>
     if !ctx.isConcrete procedure && !app.types.isEmpty then return [fact use.goal]
     let some workers := ctx.workers | throw "missing worker effects"
     let name := if policy == .deadlockFree then "deadlock_free" else "restricted call"
-    let explain := fun reason => s!"{use.location}: {name} '{app.name}': {reason}"
+    let explain := fun reason => s!"{use.location}: {name} '{ctx.sourceName app.name}': {reason}"
     unless workers.callEffect app.name app.types == .safe && !workers.external app.types do
       let detail ← workers.explain program .concurrent app
       throw (explain ("requires a worker-safe target" ++ detail))
@@ -101,20 +110,20 @@ def reduce (ctx : Context) (procedure : String) (use : Use) : Result (List Fact)
     match effects.callEffect app.name app.types with
     | .safe =>
       if effects.external app.types then
-        throw s!"{use.location}: {kind} '{app.name}' uses storage with an implicit native provider"
+        throw s!"{use.location}: {kind} '{ctx.sourceName app.name}' uses storage with an implicit native provider"
       -- Open type arguments can acquire an allocator or an opaque host
       -- representation even if the selected procedure never changes.
       if !ctx.isConcrete procedure && !app.types.isEmpty then return [fact use.goal]
       return []
     | .conditional =>
-      if ctx.isConcrete procedure then throw s!"{use.location}: cannot establish {kind} safety for '{app.name}'"
+      if ctx.isConcrete procedure then throw s!"{use.location}: cannot establish {kind} safety for '{ctx.sourceName app.name}'"
       return [fact use.goal]
     | .excluded =>
       let reason := if isolated then "can fault, communicate or use a native provider"
         else "can fault or reach a foreign provider without the threadsafe contract"
       let policy := if isolated then CallPolicy.isolated else .concurrent
       let detail ← effects.explain program policy app
-      throw s!"{use.location}: {kind} '{app.name}' {reason}{detail}"
+      throw s!"{use.location}: {kind} '{ctx.sourceName app.name}' {reason}{detail}"
   | .disposeOnFault app ty =>
     match ctx.faults.callEffect app.name app.types with
     | .safe => return []
