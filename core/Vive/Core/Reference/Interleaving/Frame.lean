@@ -6,7 +6,7 @@ import Vive.Core.Reference.Interleaving.Values
 
 namespace Vive.Core.Reference.Interleaving
 
-/-- A live nonscalar input carries its formal index across moves and
+/-- An owner or loan carries its formal index across moves and
     product opening. A derived loan records the input it borrows. -/
 inductive Cell where
   | empty
@@ -82,6 +82,16 @@ private def singleField (records : List Record) : Ty → Bool
     !r.isHostOwned && !r.isHostView && r.cases.isEmpty && (r.fields matches [_])
   | _ => false
 
+def scalarFields? (r : Record) (params : List Ty) : Option (List Scalar) := do
+  guard (r.cases.isEmpty && !r.isHostOwned && !r.isHostView)
+  (r.fieldsAt params).mapM (fun field => Scalar.ofType field.ty)
+
+private def copiedFields? (records : List Record) (ty : Ty) : Option (List Scalar) := do
+  let .named n params := ty | none
+  let r ← records.find? (·.name == n)
+  guard (r.derives.contains .duplicate)
+  scalarFields? r params
+
 def kind (records : List Record) (paths : Thunk (List (List Nat))) (ty : Ty) (i : Nat) : Cell :=
   if let some t := Scalar.ofType ty then .scalar t else
   let fields t := paths.get.filterMap fun path => (fieldKind records t path.reverse).map (path,·)
@@ -91,7 +101,8 @@ def kind (records : List Record) (paths : Thunk (List (List Nat))) (ty : Ty) (i 
   | .span | .owner => .words i
   | .ref t => .reference i (fields t)
   | .slice t => .slice i (fields t)
-  | _ => if singleField records ty then .boxed i else .owned i
+  | _ => if let some ks := copiedFields? records ty then .product ks
+         else if singleField records ty then .boxed i else .owned i
 
 def inputs (p : Checked) (q : CheckedProc) : Row :=
   -- Only live references and slices need projection paths. Share their scan.
@@ -124,7 +135,7 @@ theorem inputs_mutable {i : Nat} (grant : (inputs p q)[i]! = .bytes i true) :
   split at grant <;> try contradiction
   have fromKind {paths : Thunk (List (List Nat))} {ty : Ty} (w : kind p.records paths ty i = .bytes i true) :
       (ty == .mutbytes) = true := by
-    cases ty <;> simp [kind,Scalar.ofType] at w ⊢ <;> split at w <;> cases w
+    cases ty <;> simp [kind,Scalar.ofType] at w ⊢ <;> repeat' (first | contradiction | split at w)
   exact fromKind grant
 
 def Cell.holds (args : Slots) (value : Option Value) : Cell → Prop
@@ -162,21 +173,24 @@ abbrev Realizes (args : Slots) (row : Row) (s : Slots) :=
   SlotRelation (fun c v => Cell.holds args v c) row s
 
 private theorem kind_token (seen : (kind records paths ty i).holds args (some x))
-    (linear : ∀ k : Scalar, ¬k.accepts x) : (kind records paths ty i).token = some i := by
+    (linear : ∀ t : Entry.Data, ¬t.accepts x) : (kind records paths ty i).token = some i := by
   unfold kind at seen ⊢
-  cases sk : Scalar.ofType ty with
-  | some k =>
-    rw [sk] at seen
+  split <;> rename_i found
+  · rw [found] at seen
     obtain ⟨_,same,shape⟩ := seen
     cases same
-    exact (linear k shape).elim
-  | none =>
-    simp only [sk]
-    split <;> first | rfl | split <;> rfl
+    exact (linear (.scalar _) shape).elim
+  · split <;> try rfl
+    split <;> rename_i fields
+    · simp only [found,fields] at seen
+      obtain ⟨_,same,shape⟩ := seen
+      cases same
+      exact (linear (.product _) shape).elim
+    · split <;> rfl
 
-/-- Every live nonscalar input carries its own formal index. -/
+/-- An input containing anything beyond scalar data carries its own index. -/
 theorem Realizes.incoming (ready : Realizes args (inputs p q) args)
-    (live : args[i]! = some x) (linear : ∀ k : Scalar, ¬k.accepts x) : i ∈ tokens (inputs p q) := by
+    (live : args[i]! = some x) (linear : ∀ t : Entry.Data, ¬t.accepts x) : i ∈ tokens (inputs p q) := by
   have valid : i < (inputs p q).size := by
     rw [ready.size]
     by_cases h : i < args.size

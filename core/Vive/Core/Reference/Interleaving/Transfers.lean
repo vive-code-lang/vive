@@ -105,7 +105,7 @@ theorem Realizes.resident {j : Nat} (entry : Realizes args (inputs p q) args) (h
   have atLoan := held.slot j
   rw [loan] at atLoan
   obtain ⟨xs,lo,hi,index,x,root,target,found,_⟩ := atLoan
-  have incoming := entry.incoming root (by intro k; cases k <;> simp [Scalar.accepts])
+  have incoming := entry.incoming root (by intro t; cases t <;> simp [Entry.Data.accepts, Scalar.accepts])
   obtain ⟨i,token,only⟩ := kept.position incoming
   have holder := held.slot i.val
   have whole : row[i.val]!.isPayload = false := by

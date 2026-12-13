@@ -63,6 +63,9 @@ private theorem Realizes.data (h : Realizes args a s) (shape : a[i]!.data? = som
   cases eq : a[i]! <;> rw [eq] at cell shape <;> cases shape
   all_goals obtain ⟨_,hv,ok⟩ := cell; exact ⟨_,read hv,ok⟩
 
+def Cell.projected (c : Cell) (via : Bool) : Option Fields :=
+  if via then c.fields? else c.data?.map Entry.Data.readable
+
 private theorem Realizes.scalars (h : Realizes args a s) : Scalar.Readable (fun i => a[i]!.scalar?) s := by
   intro i k head
   change a[i]!.scalar? = some k at head
@@ -107,8 +110,9 @@ inductive Rule (entry a : Row) : Op → Edges → Prop where
   | cmp (hx : WordArg a x) (hy : WordArg a y) : Rule entry a (.cmp f x y) [(true,a),(false,a)]
   | scalar (h : Scalar.result? (fun i => a[i]!.scalar?) op = some k) :
       Rule entry a (.scalar d op) [(true,a.set! d (.scalar k)),(false,a)]
-  | project (h : a[i]!.fields? = some fields) (readable : fields.lookup path = some k) :
-      Rule entry a (.scalar d (.project i ⟨true,path⟩)) [(true,a.set! d (.scalar k))]
+  | copy (h : a[i]!.present = true) : Rule entry a (.scalar d (.copy i)) [(true,a.set! d a[i]!)]
+  | project (h : a[i]!.projected via = some fields) (readable : fields.lookup path = some k) :
+      Rule entry a (.scalar d (.project i ⟨via,path⟩)) [(true,a.set! d (.scalar k))]
   | cell (h : a[i]! = .slice j fields) (idx : WordArg a x) :
       Rule entry a (.borrowCell d i x) [(true,a.set! d (.derived j fields)),(false,a)]
   | borrow {kind : Entry.Data} (data : a[i]!.data? = some kind) :
@@ -139,8 +143,9 @@ def classify (entry a : Row) : (op : Op) → Option {e : Edges // Rule entry a o
   | .set _ x => if h : WordArg a x then some ⟨_,.set h⟩ else none
   | .bin _ _ x y => if h : WordArg a x ∧ WordArg a y then some ⟨_,.bin h.1 h.2⟩ else none
   | .cmp _ x y => if h : WordArg a x ∧ WordArg a y then some ⟨_,.cmp h.1 h.2⟩ else none
-  | .scalar _ (.project i ⟨true,path⟩) =>
-    match h : a[i]!.fields? with
+  | .scalar _ (.copy i) => if h : a[i]!.present then some ⟨_,.copy h⟩ else none
+  | .scalar _ (.project i ⟨via,path⟩) =>
+    match h : a[i]!.projected via with
     | some fields =>
       match readable : fields.lookup path with
       | some _ => some ⟨_,.project h readable⟩
@@ -192,6 +197,17 @@ private theorem target (h : liveAt slots i = .ok (.reference x)) :
   simp [h,bind,Except.bind,pure,Except.pure]
   rfl
 
+private theorem Realizes.projection (h : Realizes args a s) (kind : a[i]!.projected via = some fields) :
+    ∃ v, readPlace s i ⟨via,[]⟩ = .ok v ∧ Fields.accepts fields v := by
+  cases via with
+  | true =>
+    obtain ⟨_,loc,shape⟩ := h.target kind
+    exact ⟨_,Interleaving.target loc,shape⟩
+  | false =>
+    obtain ⟨_,data,rfl⟩ := Option.map_eq_some.mp kind
+    obtain ⟨_,loc,shape⟩ := h.data data
+    exact ⟨_,Entry.target loc,Entry.Data.canRead shape⟩
+
 private theorem descend (start : readPlace s i root = .ok v) (accept : Scalar.shaped k path v) :
     ∃ x, readPlace s i (root.extend path.reverse) = .ok x ∧ k.accepts x := by
   induction path generalizing root v with
@@ -239,9 +255,13 @@ theorem Rule.sound (rule : Rule entry a op edges) (h : Realizes args a s) (held 
     rcases h.scalars.execute (d := d) (m := m) (policy := policy) kind with ⟨v,run,ok⟩ | refused
     · exact ⟨_,_,run,List.mem_cons_self,h.put d ⟨v,rfl,ok⟩,.refl⟩
     · exact ⟨_,a,refused,by simp,h,.refl⟩
+  | @copy i d live =>
+    obtain ⟨v,loc⟩ := Option.isSome_iff_exists.mp ((Cell.occupation (h.slot i)).trans live)
+    exact ⟨⟨true,_,m⟩,_,by simp [runOp,scalarResult,read loc,bind,Except.bind,pure,Except.pure] <;> rfl,
+      List.mem_cons_self,h.put d (loc ▸ h.slot i),.refl⟩
   | project kind readable =>
-    obtain ⟨_,loc,shape⟩ := h.target kind
-    obtain ⟨value,loaded,ok⟩ := descend (target loc) (shape _ _ readable)
+    obtain ⟨_,loc,shape⟩ := h.projection kind
+    obtain ⟨value,loaded,ok⟩ := descend loc (shape _ _ readable)
     simp only [PlacePath.extend,List.reverse_reverse,List.append_nil] at loaded
     exact ⟨⟨true,_,m⟩,_,by simp [runOp,scalarResult,loaded,bind,Except.bind,pure,Except.pure] <;> rfl,
       List.mem_cons_self,h.put _ ⟨value,rfl,ok⟩,.refl⟩

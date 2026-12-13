@@ -85,6 +85,7 @@ theorem Fit.gather (h : Fit o a s) (xs : List Nat) :
 def Fits (i : Nat) : Shape → Cell → Prop
   | .empty, .empty => True
   | .value (.scalar k), .scalar t => k = t
+  | .value (.product ks), .product ts => ks = ts
   | .value (.product [_]), .boxed j => i = j
   | .value _, .owned j => i = j
   | .bytes .., .bytes j _ | .span, .words j | .owner, .words j => i = j
@@ -100,6 +101,10 @@ private theorem Fits.capture {shape : Shape} {cell : Cell} (h : Fits i shape cel
   split at h
   · exact ok
   · cases h; exact ok
+  · cases h
+    obtain ⟨v,hv,terms⟩ := ok
+    cases v <;> try contradiction
+    exact ⟨_,hv,terms⟩
   · cases h
     obtain ⟨v,hv,terms⟩ := ok
     cases v <;> try contradiction
@@ -199,8 +204,7 @@ theorem Fit.inputs {c : Certificate p q pc} (h : Fit o a s) (safe : Origin.valid
 private def layout (p : Checked) : Ty → Option Data
   | .named n params => do
     let r ← p.records.find? (·.name == n)
-    guard (r.cases.isEmpty && !r.isHostOwned && !r.isHostView)
-    return .product (← (r.fieldsAt params).mapM (fun field => Scalar.ofType field.ty))
+    return .product (← scalarFields? r params)
   | t => (Scalar.ofType t).map .scalar
 
 def signature (p : Checked) (d : Proc) : Option Shapes := do
