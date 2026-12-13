@@ -7,6 +7,8 @@ _NAMES = {
     "linked_list.vive": {"list_len_ref": "list_len"},
     **dict.fromkeys(("deque_storage.vive", "owned_deque.vive"), {"deque_len_ref": "deque_len"}),
     **dict.fromkeys(("deque_iter_mut.vive", "deque_mut_slices.vive", "deque_search.vive"), {}),
+    **dict.fromkeys(("slice.vive", "slice_compare.vive", "slice_match.vive", "slice_order_by.vive",
+                     "slice_search.vive", "slice_search_by.vive", "vector_search.vive"), {}),
     "btree.vive": {
         "btree_read_len": "btree_len",
         "btree_get_word": "btree_copy",
@@ -59,6 +61,15 @@ def local_name(src, name):
 # Replacements for written edits, in receiver and query order. An explicit
 # invoke without modes already borrows an owner to fill a reference role.
 _EDITS = {
+    **dict.fromkeys(("slice_first", "slice_last", "slice_get", "slice_sub", "slice_is_empty",
+                     "slice_split_first", "slice_split_last", "slice_split_at", "slice_is_sorted",
+                     "slice_binary_search_by", "slice_search_probe", "slice_partition_answer",
+                     "deque_partition_answer", "vector_as_slice", "vector_slice"), ("",)),
+    **dict.fromkeys(("slice_equal_words", "slice_contains", "slice_starts_with", "slice_ends_with",
+                     "slice_strip_prefix", "slice_strip_suffix", "slice_is_sorted_by",
+                     "slice_lower_bound", "slice_upper_bound", "slice_binary_search"), ("", "")),
+    **dict.fromkeys(("vector_lower_bound", "vector_upper_bound", "vector_binary_search"), ("", None, None, "")),
+    "slice_search_key_answer": ("", None, "", ""),
     **{f"{seq}_{op}": ("",) for seq in ("list", "deque")
        for op in ("front", "back", "iter", "iter_next", "iter_next_back")},
     **dict.fromkeys(("deque_get", "deque_range", "deque_runs", "deque_binary_search_by", "deque_search_probe",

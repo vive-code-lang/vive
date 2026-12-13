@@ -40,6 +40,7 @@ OUTCOMES = {
     "schemas": 5,
     "scopes": 19,
     "sdk_fragments": 354,
+    "search_reads": 311131,
     "sequence_reads": 114,
     "templates": 307,
     "tuple_choices": 537214,
