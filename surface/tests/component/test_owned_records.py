@@ -1,66 +1,66 @@
-"""Classify real Source records and observe their checked provider bindings."""
+"""An opaque product keeps its owning vector and nominal identity across imports."""
+from ctypes import c_uint64 as Word
+import json
+from pathlib import Path
+import subprocess
 import tempfile
 import unittest
-from pathlib import Path
 
-from surface.tests.fixtures.owned_product import PROVIDER, SOURCE, checked, declared, interface
-from surface.tests.native import Diagnostic, Provider, load
+from core.tests.integration.scalar_cases import Probe, check_probes
+
+ROOT = Path(__file__).resolve().parents[3]
+HERE = ROOT / "surface/tests/modules/composition"
+BIN = ROOT / "core/.lake/build/bin"
+PROVIDER = HERE / "owned.vive"
+CLIENT = HERE / "parcel.vive"
+
+
+def within(path):
+    report = json.loads(subprocess.check_output([BIN / "declarations", "--within", path]))
+    return {name: {row["name"]: row for row in report[name]} for name in ("nominals", "procedures")}
 
 
 class OwnedRecords(unittest.TestCase):
-    def test_ordinary_record_and_private_owner_declarations_keep_distinct_layouts(self):
-        program = checked(SOURCE + 'record Pair { x:Meta; } record Bundle { data:Numbers; pair:Pair; }')
-        value = declared(program)
-        self.assertEqual(program.observation['records']['Pair'], [['x', 'Meta']])
-        self.assertEqual(value['logicalFields'], [['data','Numbers'], ['pair','Pair']])
-        self.assertEqual(value['terminalName'], 'discard')
-        self.assertNotIn('Bundle', program.observation['resources'])
+    def test_private_metadata_range_and_owner_transfer(self):
+        # The provider admits 17 despite the client's narrower Meta. 18 refuses after allocation.
+        check_probes(CLIENT, [Probe("run", [Word], Word, [(0, 3), (11, 22), (17, 34), (18, None)])])
 
-    def test_linked_module_uses_its_own_owner_and_domain_declarations(self):
+    def test_opaque_fields_are_visible_only_in_the_defining_file(self):
+        local = within(PROVIDER)["nominals"]
+        self.assertIn("copy", local["Stamp"]["derives"])
+        data, stamp = local["Bundle"]["fields"]
+        self.assertEqual((data["ty"]["kind"], stamp["ty"]["name"]), ("buffer", "Stamp"))
+        client = within(CLIENT)
+        owner = client["procedures"]["finish"]["formals"][0]
+        self.assertEqual((owner["entry"], owner["ok"], owner["err"]), (True, False, False))
+        private = client["nominals"][owner["ty"]["name"]]
+        self.assertFalse(private["constructible"])
+        self.assertFalse(private["fields"])
+
+    def test_same_layout_cannot_supply_another_nominal_terminal(self):
+        declaration = "opaque record Bundle data:vector.Vector<word> stamp:Stamp"
+        spare = declaration.replace("Bundle", "Spare")
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root / 'owned.vive').write_text(SOURCE.replace('domain Meta=', 'pub domain Meta=') + 'record Bundle { data:Numbers; stamp:Meta; ready:Bool; }')
-            entry = root / 'main.vive'
-            entry.write_text('module root; import owned as o; pub run(flag:Bool)->Bool{return flag;}')
-            model = load(entry, Provider.for_source(PROVIDER, interface()))
-            value = declared(model, 'owned.Bundle')
-        self.assertEqual(value['module'], 'owned')
-        self.assertEqual(value['logicalFields'], [['data','owned.Numbers'], ['stamp','owned.Meta'], ['ready','Bool']])
-        self.assertEqual(value['terminalName'].split('.')[-1], 'discard')
-
-    def test_nominal_names_distinguish_two_private_products_independent_of_order(self):
-        a = 'record Alpha { data:Numbers; ready:Bool; }'
-        z = 'record Zed { data:Numbers; stamp:Meta; }'
-        first, second = checked(SOURCE + a + z), checked(SOURCE + z + a)
-        names = [declared(first, key)['coreName'] for key in ('Alpha','Zed')]
-        self.assertEqual(len(set(names)), 2)
-        self.assertEqual(names, [declared(second, key)['coreName'] for key in ('Alpha','Zed')])
-
-    def test_buffer_product_report_requires_a_single_buffer_terminal(self):
-        source = SOURCE + 'record Bundle { data:Numbers; stamp:Meta; }'
-        opaque = interface()
-        opaque['procedures'][0]['formals'][0]['ty'] = dict(kind='nominal', name='OtherOwner', arguments=[])
-        opaque['nominals'] = [dict(name='OtherOwner', params=[], resource=True, hostOwned=False,
-                                  constructible=False, fields=[])]
-        extra = interface()
-        extra['procedures'][0]['formals'].append(dict(name='out', ty={'kind':'word'},
-                                                     entry=False, ok=True, err=False))
-        for projection in (opaque, extra):
-            with self.subTest(projection=projection):
-                model = checked(source, projection)
-                with self.assertRaisesRegex(RuntimeError, 'buffer'):
-                    declared(model)
-
-    def test_public_aggregates_cannot_expose_private_resources(self):
-        for declaration in (
-            'pub record Bundle { data:Numbers; }',
-            'sum Inner { Have(Numbers) } pub sum Outer { Present(Inner), Empty }',
-            'sum Inner { Have(Numbers), Empty } pub outer()->Result[Inner,Done] { return Ok(Empty()); }',
-        ):
-            with self.subTest(declaration=declaration):
-                with self.assertRaises(Diagnostic) as caught:
-                    checked(SOURCE + declaration)
-                self.assertEqual(caught.exception.code, 'S_VISIBILITY')
-
-if __name__ == '__main__':
-    unittest.main()
+            provider, client = (Path(directory) / p.name for p in (PROVIDER, CLIENT))
+            client.write_text(CLIENT.read_text())
+            ids = []
+            for order in ((declaration, spare), (spare, declaration)):
+                text = PROVIDER.read_text().replace(declaration, "\n".join(order))
+                provider.write_text(text + "\npub fn discard(take row:Spare)\n  drop row\n")
+                procedures = within(client)["procedures"]
+                ids.append([procedures[n]["formals"][0]["ty"] for n in ("finish", "owned.discard")])
+            self.assertEqual(*ids)
+            self.assertNotEqual(*ids[0])
+            for original, replacement, reason in [
+                ("make, finish", "make, finish, Bundle", "does not export 'Bundle'"),
+                ("match move result", "alias := result\n  match move alias", "does not permit copying"),
+                ("return finish(move row)?", "\n      unpack row data stamp\n      drop data\n      return 0",
+                 "private to its module"),
+                ("return finish(move row)?", "\n      owned.discard(move row)?\n      return 0",
+                 "expected Spare, found Bundle"),
+            ]:
+                with self.subTest(reason=reason):
+                    client.write_text(CLIENT.read_text().replace(original, replacement))
+                    result = subprocess.run([BIN / "vive", "check", client], capture_output=True, text=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(reason, result.stderr)
