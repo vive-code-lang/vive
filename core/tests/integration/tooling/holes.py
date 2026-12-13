@@ -278,6 +278,14 @@ fn choice(x:word):Choice => ??tag
         assert fills[hole["name"]] in options(hole)
     assert not query(path, **fills)
 
+    path.write_text("""fn add(`else` n:word):word => `else` + n
+pub fn run(`else` n:word):word => ??result
+""")
+    hole, = query(path)
+    chosen = options(hole)["add(`else`, n)?"]
+    assert chosen["call"]["bindings"][0]["formal"] == "else"
+    assert not query(path, result=chosen["text"])
+
 
 def task_observations(path):
     path.write_text("""mobile resource Handle serial:word

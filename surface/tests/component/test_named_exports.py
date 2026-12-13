@@ -31,6 +31,47 @@ pub fn `quote-price`(..`base-prices`:Rates) -> `true`:word => `base-prices`.`uni
                        outputDir=self.base)
         self.assertEqual(self.replay(unit, 15)['result'], 15)
 
+    def test_captured_else_and_refusal_target_survive_export(self):
+        source = """pub fn run(`else`:word):word
+  divide := fn(else_:word):word => else_ / `else`
+  let next:word
+  invoke divide(16, next) else refused
+  return next
+  refused:
+  return 123
+"""
+        unit = request('emit-core-export', path='divide.vive', source=source, entry='run',
+                       outputDir=self.base)
+        for x, expected in [(8, 2), (0, 123)]:
+            result = request('run', path='divide.vive', source=source, entry='run', inputs=[x])
+            self.assertEqual(result['observation']['result'], expected)
+            self.assertEqual(self.replay(unit, x), result['observation'])
+
+    def test_private_window_bound_keeps_the_literal_bytes(self):
+        source = """fn first(xs:bytes):word => xs[0]
+fn nth(`else`:word):word => first("@`else`"[`else`,1])?
+pub fn run(n:word):word => nth(n)?
+"""
+        unit = request('emit-core-export', path='window.vive', source=source, entry='run',
+                       outputDir=self.base)
+        self.assertEqual(self.replay(unit, 1)['result'], ord('`'))
+
+    def test_quoted_lender_and_anonymous_body_slot_survive_export(self):
+        source = """record Row else:word derive copy forget
+pub fn get(`else`:&Row) -> value:&word@`else` => &`else`.`else`
+pub fn extract(x:&word):word = core(`else`)
+  ref.word `else` x
+  return ok
+end
+pub fn run(x:word):word
+  row := Row(x)
+  ptr := get(&row)?
+  return extract(ptr)?
+"""
+        unit = request('emit-core-export', path='run.vive', source=source, entry='run',
+                       outputDir=self.base)
+        self.assertEqual(self.replay(unit, 8)['result'], 8)
+
     def test_invalid_names_leave_existing_output_and_map_untouched(self):
         source = self.base / 'step.vive'
         source.write_text('pub fn next(n:word):word\n  return n + 1\n')

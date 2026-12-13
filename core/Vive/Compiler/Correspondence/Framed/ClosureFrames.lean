@@ -101,7 +101,9 @@ inductive FrameOrigin where
 def FrameOrigin.signature (header : Source.Signature) : FrameOrigin → Source.Signature
   | .authored => header
   | .relay call => call.signature
-  | .lifted written plan receiver => Surface.Frame.Closure.signature written plan.selected receiver
+  | .lifted written plan receiver =>
+    let frame := Surface.Frame.Closure.signature written plan.selected receiver
+    if frame.hasElseSlot then frame.relabel SourceSlots.operandName else frame
   | .adapter receiver => {receiver.call.frame with member := none}
   | .octets _ frame | .siblings _ frame => frame
   | .resident assignment row value => assignment.signature row value

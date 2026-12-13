@@ -24,7 +24,7 @@ def term : Role → Rule
 
 abbrev extent := token "BYTE-EXTENT"
 abbrev arg := Rule.alt (term .place) (token "WORD-LITERAL")
-abbrev slot := Rule.alt (token "NAME") (token "FIELD-PATH")
+abbrev slot := Rule.alt (token "OPERAND-NAME") (token "FIELD-PATH")
 abbrev intArg := Rule.alt (term .word) (token "NEGATIVE-DECIMAL")
 abbrev bits := Rule.alt (alternatives widths (by decide)) extent
 abbrev lane := Rule.alt (alternatives laneWidths (by decide)) extent

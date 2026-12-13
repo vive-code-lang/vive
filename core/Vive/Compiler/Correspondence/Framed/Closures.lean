@@ -18,8 +18,14 @@ private def child (ctx : Context) (h : Header) (r : Inherited) : Context × Envi
   let source := {ctx.source with declaration := h.declaration
                                  signature := h.declaration.procedure.get!.frame
                                  body := {ctx.source.body with logical := exits}}
-  let (ctx_, state) := initial source ctx.origin
-  ({ctx_ with calls := ctx.calls, localCalls := r.calls}, r.enter state)
+  let protect := r.scope.declared.contains "else"
+  let (ctx_, state) := initial (if protect then source.operandNames else source) ctx.origin
+  let state := r.enter state
+  let state := if protect then
+    {state with types := Source.operandTypes state.types
+                scope.names.bindings := state.scope.names.bindings.insert "else" SourceSlots.quotedElse}
+  else state
+  ({ctx_ with calls := ctx.calls, localCalls := r.calls}, state)
 
 private def carried (r : Surface.Frame.EditResult) (p : Program) : Program :=
   let locals := r.outputs.map fun f => (f.name,f.type.getD "word")

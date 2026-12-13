@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Call
+import Vive.Source.Procedure
 import Vive.Surface.Frame.Conditions
 import Vive.Surface.Frame.State
 
@@ -85,6 +86,7 @@ def State.refusal? (s : State) : Option String :=
     ownership. Only places resolved in the enclosing lexical scope participate. -/
 def captureAs (n : String) (mode : CallMode) (exiting : Bool) : Compile Unit := do
   let st ← get
+  let n := SourceSlots.operandLabel n
   unless st.outer.contains n do return
   let editor? := if mode == .take && !exiting then st.editor?.map (·.take n) else st.editor?
   let previous := st.captures[n]?
@@ -241,7 +243,7 @@ def localStorage (name : Token) (ty : String) (source : Option String := none) :
   -- A previously selected generic bound such as T.max keeps its
   -- type identity even if this local has a field named max.
   let authored := name.text != "_" && !privateName name.text
-  let hidden := !authored || st.nested || st.types.contains name.text || st.calls.parameters.contains name.text
+  let hidden := !authored || st.nested || name.text == "else" || st.types.contains name.text || st.calls.parameters.contains name.text
   let n ← if hidden then fresh else pure name.text
   localSlot n ty source
   modify fun s => {s with
@@ -287,6 +289,13 @@ def scopedBody (body : Compile Unit) : Compile Unit := withScope do
   body
   if (← get).mark != keep && (← fallsThrough) then closeTo keep
 
+/-- The lexical key stays visible for shadowing and capture. -/
+def State.physicalBindings (s : State) : State :=
+  if !s.types.contains "else" then s else
+    {s with signature := s.signature.relabel SourceSlots.operandName
+            logical := s.logical.operandNames, types := Source.operandTypes s.types
+            bindings := s.bindings.insert "else" SourceSlots.quotedElse}
+
 def State.procedureBody (s : State) (declaration : Source.Declaration) : Source.Declaration := Id.run do
   let start := s.cursor.tokens[0]!.toSite
   let file := s.file
@@ -298,6 +307,10 @@ def State.procedureBody (s : State) (declaration : Source.Declaration) : Source.
       if let some guardLines := s.matchGuards[i]? then lines := lines ++ guardLines
       lines := lines.push s.lines[i]
   let bindings := s.closeNames
+  let declaration := if s.types.contains SourceSlots.quotedElse && declaration.procedure.get!.frame.hasElseSlot then
+    let d := declaration.withFrame (declaration.procedure.get!.frame.relabel SourceSlots.operandName)
+    {d with sourceSlots := (SourceSlots.quotedElse,"else") :: d.sourceSlots}
+  else declaration
   return {declaration with
     body := lines, sourceSlots := s.slotLabels ++ declaration.sourceSlots
     scopedPlaces? := if bindings.isEmpty then none else some bindings

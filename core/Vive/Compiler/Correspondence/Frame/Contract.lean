@@ -2,6 +2,7 @@
 import Vive.Frontend.Header
 import Vive.Frontend.Layouts
 import Vive.Source.FrameInterface
+import Vive.Source.Signature.Labels
 import Vive.Surface.Frame.Observations
 import Vive.Surface.Frame.Body
 import Vive.Core.ByteFields
@@ -33,6 +34,12 @@ structure Source where
   imports : List Vive.Std.Library := []
   /-- A lifted worker replays the lexical body in its enclosing scope. -/
   enclosing : Option (Vive.Source.Declaration × Vive.Source.Signature) := none
+
+/-- Derive physical operands from the written signature before reading
+    its body. The declaration retains the labels used by callers. -/
+def Source.operandNames (s : Source) : Source :=
+  {s with signature := s.signature.relabel Vive.SourceSlots.operandName
+          body := {s.body with logical := s.body.logical.operandNames}}
 
 /-- Use the type tuple selected by the closed call graph. -/
 def Source.specialize (s : Source) (args : List Ty) : Source :=

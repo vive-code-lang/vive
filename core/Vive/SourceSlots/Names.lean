@@ -11,6 +11,16 @@ abbrev Result := Except String
     keeps the name out of the namespace of authored symbols. -/
 def anonymousResult := "#`result"
 
+/-- Bare `else` starts a continuation in Core. Keep the author's
+    backticks on this operand and its loan roots. -/
+def quotedElse := "`else`"
+
+def operandName (label : String) :=
+  if label == "else" then quotedElse else label
+
+def operandLabel (name : String) :=
+  if name == quotedElse then "else" else name
+
 def identifier (name : String) : Result String :=
   if Identifier.valid name (allowHyphen := true) then .ok name
   else if name.isEmpty then .error "expected a name"

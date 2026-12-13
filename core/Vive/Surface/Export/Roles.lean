@@ -70,7 +70,7 @@ def roleHeader? (d : Declaration) (result? : Option String) (offset : Nat) : Opt
   let flags := (d.words.drop 2).takeWhile (["cold","deadlock_free"].contains ·)
   let hint := if flags.isEmpty then "" else " " ++ " ".intercalate flags ++ " "
   let target ← if d.words.head? == some "extern" then foreignTarget? d
-    else some ("core" ++ result?.elim "" (fun n => "(" ++ n ++ ")"))
+    else some ("core" ++ result?.elim "" (fun n => "(" ++ spellName (SourceSlots.operandLabel n) ++ ")"))
   return (groups,head ++ hint ++ ins ++ ok ++ err ++ spawn ++ " = " ++ target)
 
 end Vive.Surface.Export

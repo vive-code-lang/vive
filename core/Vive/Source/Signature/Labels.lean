@@ -4,6 +4,15 @@ import Vive.Surface.Frame.TypeAnnotation
 
 namespace Vive.Source
 
+def Signature.hasElseSlot (frame : Signature) :=
+  frame.entry.any fun f => match f with
+    | .slot a => a.name == "else"
+    | _ => false
+
+def operandTypes (types : Std.HashMap String String) :=
+  Std.HashMap.ofList (types.toList.map fun (name,ty) =>
+    (SourceSlots.operandName name,Surface.Frame.mapAnchors ty SourceSlots.operandName))
+
 /-- Entry positions, access modes and ownership on each exit are unchanged.
     Rename loan roots along with the places they borrow. -/
 def Signature.relabel (frame : Signature) (name : String → String) : Signature :=

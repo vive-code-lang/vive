@@ -17,7 +17,7 @@ local infixr:60 " ⋅ " => Rule.seq
 
 def term := ref "storage-branch"
 def destination := literal "->" ⋅ token "LABEL"
-def shape := token "NAME" ⋅ many (token "NAME") ⋅ destination
+def shape := token "NAME" ⋅ many (token "OPERAND-NAME") ⋅ destination
 def group := term ⋅ many (literal "|" ⋅ term)
 
 structure Schema (g : Rules) : Prop where
@@ -26,10 +26,10 @@ structure Schema (g : Rules) : Prop where
 
 instance : Decidable (Schema g) := decidable_of_iff (_ ∧ _) ⟨fun h => ⟨h.1,h.2⟩,fun h => ⟨h.branch,h.branches⟩⟩
 
-private theorem single : Accepts g (token "NAME") ws ↔ ∃ s, Header.Name s ∧ ws = [s] := by
-  rw [name_iff]; simp only [and_comm]
+private theorem single : Accepts g (token "OPERAND-NAME") ws ↔ ∃ s, CoreSyntax.StorageOp.OperandName s ∧ ws = [s] := by
+  rw [operandName_iff]; simp only [and_comm]
 
-private theorem names (ws : List String) : Accepts g (many (token "NAME")) ws ↔ ∀ s ∈ ws, Header.Name s := by
+private theorem names (ws : List String) : Accepts g (many (token "OPERAND-NAME")) ws ↔ ∀ s ∈ ws, CoreSyntax.StorageOp.OperandName s := by
   have h := series (emit:=fun s => [s]) (fun ws => single (g:=g) (ws:=ws)) (ws:=ws)
   simpa using h
 

@@ -13,9 +13,9 @@ open Vive.SourceSlots (identifier)
 
 abbrev Resolve := List String → String → Result Ty
 
-/-- A grouped lender is a marked lexical slot or its path in Core text. -/
+/-- Loan roots can use a protected operand, a marked slot or a group path. -/
 def lender (name : String) : Result String :=
-  if Identifier.privateName name || (name.contains '.' && (name.splitOn ".").all (Identifier.valid · true))
+  if (name == SourceSlots.quotedElse || Identifier.privateName name) || (name.contains '.' && (name.splitOn ".").all (Identifier.valid · true))
   then .ok name else identifier name
 
 def annotation (name spelling : String) : Result (String × Option (LoanOrigin String)) :=

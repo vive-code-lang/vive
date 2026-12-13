@@ -45,7 +45,7 @@ private def body (run : Compile Unit) (at_ : Site) (h : Logical.Header) (tokens 
         logical.declaration := h.declaration.header}
       pure (h,child)
     else pure (h,child)
-  let (_,compiled) ← liftM <| Pass.finish run child
+  let (_,compiled) ← liftM <| Pass.finish run child.physicalBindings
   let used := captures.filterMap fun x => compiled.captures[x.name]?.map fun m => {x with mode := m}
   return (h,compiled,used.toList)
 

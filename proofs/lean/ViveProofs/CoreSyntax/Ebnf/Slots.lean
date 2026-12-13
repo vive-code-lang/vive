@@ -36,14 +36,15 @@ private theorem compact_join (sep : String) (h : compact sep = sep) (items : Lis
       List.map_cons,Text.intercalate_cons _ _ _ (by simpa using empty)]
 
 private theorem compact_lender (h : Resolved.Lender s) : Resolved.Lender (compact s) := by
-  rcases h with id_ | marked | ⟨dot,parts⟩
+  rcases h with id_ | (quote | marked) | ⟨dot,parts⟩
   · rw [Types.packed_name id_]; exact .inl id_
+  · subst s; exact .inr (.inl (.inl rfl))
   · open Vive.Identifier in
     simp only [privateName,Bool.and_eq_true,Text.extractPrefix_iff] at marked
     obtain ⟨tail,e⟩ := (Text.startsWith_iff s privatePrefix).mp marked.2
     have spelling : s = privatePrefix ++ String.mk tail := congrArg String.mk e
     rw [spelling,Text.compact_append,show compact privatePrefix = privatePrefix from rfl]
-    right; left
+    right; left; right
     simp only [privateName,Bool.and_eq_true,Text.extractPrefix_iff]
     constructor
     · exact (Text.front_iff _ '#' (by decide)).mpr rfl

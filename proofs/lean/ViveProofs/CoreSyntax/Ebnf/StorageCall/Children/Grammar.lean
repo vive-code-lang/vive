@@ -12,13 +12,13 @@ open Forms (Linked Inputs Suffix)
 open Grammar (Rules)
 
 def Arguments (g : Rules) (r : Request) :=
-  Header.Name r.parent ∧ (∀ k ∈ r.access.bounds, Index k) ∧
+  CoreSyntax.StorageOp.OperandName r.parent ∧ (∀ k ∈ r.access.bounds, Index k) ∧
     ∃ inputs suffix_, r.rest = inputs ++ suffix_ ∧ Inputs g inputs ∧ Suffix suffix_
 
-private theorem start {r : Request} (linked : Linked g) (t : Written g Forms.target [r.target]) (owner : Header.Name r.parent)
+private theorem start {r : Request} (linked : Linked g) (t : Written g Forms.target [r.target]) (owner : CoreSyntax.StorageOp.OperandName r.parent)
     (bounds : ∀ k ∈ r.access.bounds, Index k) (args : Inputs g inputs) :
     Written g Forms.child ([r.access.op,r.target,r.parent] ++ r.access.bounds ++ inputs) := by
-  have root := Written.name (g:=g) owner
+  have root := Written.one ((operandName_iff (g:=g)).mpr ⟨_,rfl,owner⟩)
   have rest := args.written
   cases req : r.access with
   | split k | edit k =>

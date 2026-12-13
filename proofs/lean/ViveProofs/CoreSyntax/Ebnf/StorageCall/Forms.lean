@@ -20,8 +20,8 @@ abbrev child := ref "storage-child"
 abbrev workers := ref "storage-workers"
 
 def single := Rule.alt (literal "split.call") (literal "edit.call")
-def task := single ⋅ target ⋅ token "NAME" ⋅ index ⋅ many item
-def ranges := literal "ranges.call" ⋅ target ⋅ token "NAME" ⋅ index ⋅ index ⋅ index ⋅ index ⋅ many item
+def task := single ⋅ target ⋅ token "OPERAND-NAME" ⋅ index ⋅ many item
+def ranges := literal "ranges.call" ⋅ target ⋅ token "OPERAND-NAME" ⋅ index ⋅ index ⋅ index ⋅ index ⋅ many item
 def exits := label ⋅ label ⋅ label ⋅ label ⋅ label
 def pair := literal "parallel" ⋅ target ⋅ many item ⋅ literal "|" ⋅ target ⋅ many item ⋅ literal "->" ⋅ exits
 

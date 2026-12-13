@@ -561,7 +561,9 @@ authority, the two exit contexts and any live loans at the call.
 To implement the declared roles with Core instructions, append `= core`
 and end the instructions with `end`. A qualified input keeps its full
 path. For example, `set out price.base` reads the member `base` of
-the input group `price` as one slot.
+the input group `price` as one slot. Keep backticks on a slot
+named `` `else` ``, including the root of a path such as `` `else`.cost ``. In ``call next `else` out else refused``,
+the call reads the slot and branches to `refused` on failure.
 The [paired grammar reader](../../proofs/lean/ViveProofs/CoreSyntax/Composition/Forms.lean)
 checks the role header against Surface and the instruction block against Core.
 When a declaration family ends in an `= core` header, place the instructions
@@ -1893,7 +1895,7 @@ byte-field = NAME, ":", byte-layout, "@", WORD-LITERAL ;
 storage-map = [ "pub" ], "map", SYMBOL, [ "reverse" ],
               ( byte-layout, byte-layout | "inplace", byte-layout ),
               ( SYMBOL | MODULE ), [ "with", ( "word" | "bytes" ) ], [ "!{spawn}" | "!{}" ], NL ;
-place = NAME | FIELD-PATH ;
+place = OPERAND-NAME | FIELD-PATH ;
 storage-word = place | WORD-LITERAL ;
 storage-integer = storage-word | NEGATIVE-DECIMAL ;
 bit-width = ( "8" | "16" | "32" | "64" ) | BYTE-EXTENT ;
@@ -2008,24 +2010,24 @@ storage-slot-op = ( "slots.prepare" | "slots.init" | "slots.reserve" | "slots.ha
 storage-edges = "else", NAME | "->", NAME, NAME | "?" ;
 storage-target = GENERIC-NAME | NAME, ".", storage-target
                | NAME, "<", storage-target, { ",", storage-target }, ">" ;
-storage-index = NAME | WORD-LITERAL ;
-storage-window = NAME, "[", storage-index, ",", storage-index, "]" ;
-storage-projection = NAME, ".", NAME, { ".", NAME } ;
+storage-index = OPERAND-NAME | WORD-LITERAL ;
+storage-window = OPERAND-NAME, "[", storage-index, ",", storage-index, "]" ;
+storage-projection = OPERAND-NAME, ".", NAME, { ".", NAME } ;
 storage-operand = storage-projection | storage-index | storage-window | frame-ref | CUT-CAPABILITY
                 | QUOTED-BYTES, [ "[", storage-index, ",", storage-index, "]" ] ;
-storage-argument = storage-operand | storage-index, "=>", NAME ;
+storage-argument = storage-operand | storage-index, "=>", OPERAND-NAME ;
 storage-cut = "-" | storage-argument, { storage-argument } ;
 storage-direct = ( "call" | "call.isolated" | "call.permit[", [ permit, { ",", permit } ], "]" ),
                  storage-target, [ [ "with" ], storage-cut ] ;
-storage-child = ( "split.call" | "edit.call" ), storage-target, NAME, storage-index, { storage-operand }
-              | "ranges.call", storage-target, NAME, storage-index, storage-index, storage-index, storage-index, { storage-operand } ;
+storage-child = ( "split.call" | "edit.call" ), storage-target, OPERAND-NAME, storage-index, { storage-operand }
+              | "ranges.call", storage-target, OPERAND-NAME, storage-index, storage-index, storage-index, storage-index, { storage-operand } ;
 storage-workers = "parallel", storage-target, { storage-operand }, "|", storage-target, { storage-operand },
                   "->", LABEL, LABEL, LABEL, LABEL, LABEL ;
-storage-branch = NAME, { NAME }, "->", LABEL ;
+storage-branch = NAME, { OPERAND-NAME }, "->", LABEL ;
 storage-branches = storage-branch, { "|", storage-branch } ;
-storage-match = "match", NAME, storage-branches ;
+storage-match = "match", OPERAND-NAME, storage-branches ;
 storage-match-call = "match", "call", storage-target, { storage-operand }, [ "else", LABEL ], "with", storage-branches ;
-storage-return = "return", NAME, NAME, { storage-operand } ;
+storage-return = "return", OPERAND-NAME, NAME, { storage-operand } ;
 storage-call = ( storage-direct | storage-child ), [ edges ]
              | "tail", storage-target, [ [ "with" ], storage-cut ]
              | "fork", storage-target, storage-target, "with", cut, "->", LABEL, LABEL
@@ -2034,9 +2036,9 @@ storage-call = ( storage-direct | storage-child ), [ edges ]
 
 `GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. The dotted prefix in `slice.Row` constructs `slice<Row>` and can also occur within a type argument. `WORD-LITERAL` follows the decimal/hexadecimal rule above. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Inline fields must have finite size. Recursion through an owned storage descriptor is admitted when the reachable generic specializations are finite. A resource is opaque. Mark it `mobile` to allow transfer and `pub` to publish its name. The defining module controls packing and unpacking. An opaque host type uses the complete header `opaque NAME`. [Resource declarations](../tests/integration/private_resource_headers/provider.vive) · [Nominal declaration parser](../Vive/Frontend/Nominal.lean)
 
-A `LOAN-ROOT` names a lending input. Use its full path for a grouped input, as in `@price.data`. Each alternative in `@a|b` or member of `@a&b` can use a path. The compiler also uses marked names in lowered slots. These marks have no source spelling.
+A `LOAN-ROOT` names a lending input. Use its full path for a grouped input, as in `@price.data`. For the role named `` `else` ``, write `` @`else` ``. Each alternative in `@a|b` or member of `@a&b` can use a path. The compiler also uses marked names in lowered slots. These marks have no source spelling.
 
-A `FIELD-PATH` is one word with at least two dot-separated Core names. A `FIELD-REF` joins a layout or host type `SYMBOL` and a field name with a dot. `BYTE-EXTENT` selects a declared byte layout’s extent with `Name.extent`. For a static width, its value must be one of the listed widths. `NEGATIVE-DECIMAL` is a minus sign followed by at least one decimal digit. An integer literal must fit its operand representation. The operation productions give the lexical arguments. Slot types, layout visibility, aliasing, and continuations are checked in their enclosing procedure.
+An `OPERAND-NAME` is a Core name or the protected spelling `` `else` ``. A `FIELD-PATH` joins an operand name and one or more field names with dots. A `FIELD-REF` joins a layout or host type `SYMBOL` and a field name with a dot. `BYTE-EXTENT` selects a declared byte layout’s extent with `Name.extent`. For a static width, its value must be one of the listed widths. `NEGATIVE-DECIMAL` is a minus sign followed by at least one decimal digit. An integer literal must fit its operand representation. The operation productions give the lexical arguments. Slot types, layout visibility, aliasing, and continuations are checked in their enclosing procedure.
 
 A `provider-spec` occupies one physical word. `pure` has no operands. A named effect such as `lock.acquire@id:wait` has an ASCII identifier in each dot-separated label component. Its identity and optional wait flag name formal slots in the same provider. Lock and channel transitions determine their own wait behavior. For a custom effect label, `nowait` marks the provider as immediate. [Provider effect reader](../Vive/Frontend/Provider.lean)
 

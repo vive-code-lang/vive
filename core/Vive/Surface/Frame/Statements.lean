@@ -289,7 +289,7 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
     (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) (observe := false)
     (codes : Codes := {}) : Except String State := do
   let st := initial path file declaration body shapes calls groupFormals placeTypes tables observe codes
-  let (_,s) ← Pass.finish (compileBody contents) st
+  let (_,s) ← Pass.finish (compileBody contents) st.physicalBindings
   return s
 
 /-- All operation semantics, slot lifetimes and entry/exit obligations are

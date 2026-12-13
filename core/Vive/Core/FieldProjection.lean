@@ -2,7 +2,7 @@
 import Vive.Core.IR.Declarations
 import Vive.Core.IR.FieldLookup
 import Vive.Core.IR.Operation
-import Vive.Identifier
+import Vive.SourceSlots.Names
 
 namespace Vive.Core.FieldProjection
 
@@ -27,7 +27,7 @@ def resolve (records : List Record) (origin : LayoutSite) (base : Ty) (fields : 
 def path? (s : String) (privateRoot := true) : Option (String × List String) := do
   guard (candidate s)
   let root :: first :: rest := s.splitOn "." | none
-  guard (Identifier.valid root true || (privateRoot && Identifier.privateName root))
+  guard (Identifier.valid root true || root == SourceSlots.quotedElse || (privateRoot && Identifier.privateName root))
   guard ((first :: rest).all fun n => Identifier.valid n true)
   return (root, first :: rest)
 

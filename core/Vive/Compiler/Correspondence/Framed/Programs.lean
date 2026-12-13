@@ -141,6 +141,10 @@ def initial (source : Frame.Source) (origin : String) : Context × Environment :
   let scope : Scope := {
     ambient := source.body.logical.arithmetic.ambient
     declared := Std.HashSet.ofList (declared.map (·.name))}
+  let scope := if scope.declared.contains SourceSlots.quotedElse then
+    {scope with declared := (scope.declared.erase SourceSlots.quotedElse).insert "else"
+                names.bindings := scope.names.bindings.insert "else" SourceSlots.quotedElse}
+  else scope
   return (⟨source, origin, calls, clearSuccess, clearFailure, ⟨_,rfl⟩, {}⟩,
           {types, scope, newlyDeclared := (declared.filter (!·.live)).map (·.name)})
 
@@ -162,6 +166,7 @@ def intern (kind : Surface.Frame.WorkerKind) (suffix : String) := internAs kind 
 
 def request (place : String) (mode : Surface.Frame.CallMode) (exiting := false) : Read Unit := do
   let s ← get
+  let place := SourceSlots.operandLabel place
   if s.uses.outer.contains place then
     let editor? := if mode == .take && !exiting then s.editor?.map (·.take place) else s.editor?
     set {s with editor?,uses := s.uses.add place mode}
@@ -226,7 +231,7 @@ def localStorage (key ty : String) : Read String := do
   let env ← get
   -- An inferred field or result can have a spelling absent from the source tokens.
   let ctx ← read
-  let privateName := key == "_" || key.startsWith ctx.privateStem.val || Surface.Frame.privateName key || ctx.calls.parameters.contains key
+  let privateName := key == "else" || key == "_" || key.startsWith ctx.privateStem.val || Surface.Frame.privateName key || ctx.calls.parameters.contains key
   let place ← if env.scope.inner || env.types.contains key || privateName then temporary ty else slot key ty
   modify fun s => {s with newlyDeclared := place :: s.newlyDeclared}
   return place

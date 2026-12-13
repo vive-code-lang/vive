@@ -13,12 +13,17 @@ private theorem dotted (parsed : path? name false = some (root,rest)) : Path nam
   split at parsed
   · rename_i base first tail parts
     simp [guard,Option.bind_eq_some] at parsed
-    refine ⟨by simp [parts],fun n mem => (Grammar.Lexical.name_iff n true).mp ?_⟩
-    simp only [parts,List.mem_cons] at mem
-    rcases mem with rfl | rfl | mem
-    · exact parsed.1
-    · exact parsed.2.1.1
-    · exact parsed.2.1.2 n mem
+    refine ⟨by simp [parts],?_,?_⟩
+    · rw [parts]
+      by_cases valid : Vive.Identifier.valid base true
+      · exact .inl ((Grammar.Lexical.name_iff base true).mp valid)
+      · right; simpa [valid,Vive.SourceSlots.quotedElse] using parsed.1
+    · intro n mem
+      simp only [parts,List.tail_cons,List.mem_cons] at mem
+      apply (Grammar.Lexical.name_iff n true).mp
+      rcases mem with rfl | mem
+      · exact parsed.2.1.1
+      · exact parsed.2.1.2 n mem
   · contradiction
 
 private theorem projected (name : Named s b)

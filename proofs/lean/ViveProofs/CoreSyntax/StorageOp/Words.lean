@@ -13,9 +13,19 @@ open Header (Name)
 scoped instance names : Decidable (Name s) :=
   decidable_of_iff (Vive.Identifier.valid s true) (Grammar.Lexical.name_iff s true)
 
+def OperandName (s : String) := Name s ∨ s = "`else`"
+
+instance : Decidable (OperandName s) := by unfold OperandName; infer_instance
+
+theorem OperandName.excludes (h : OperandName s) (invalid : ¬ Grammar.Lexical.Subsequent c true)
+    (quoted : c ∉ "`else`".toList) : c ∉ s.toList := by
+  rcases h with plain | rfl
+  · exact plain.excludes invalid
+  · exact quoted
+
 def Path (s : String) :=
   let parts := s.splitOn "."
-  2 ≤ parts.length ∧ ∀ n ∈ parts, Name n
+  2 ≤ parts.length ∧ OperandName (parts.headD "") ∧ ∀ n ∈ parts.tail, Name n
 
 def Member (s : String) := match s.splitOn "." with
   | [base,field] => Header.Symbol base ∧ Name field
@@ -27,7 +37,7 @@ def Negative (s : String) := s.startsWith "-" ∧ ∃ n, Text.Signed s n
 
 def Unsigned (s : String) := ∃ n : UInt64, Physical.Numeral s n.toNat
 
-def Place (s : String) := Name s ∨ Path s
+def Place (s : String) := OperandName s ∨ Path s
 
 def Word (s : String) := Place s ∨ Unsigned s
 
@@ -52,7 +62,7 @@ instance : Decidable (Place s) := by unfold Place; infer_instance
 
 instance : Decidable (Word s) := by unfold Word; infer_instance
 
-theorem path_iff : Path s ↔ ∃ parts, Text.Delimited '.' s.toList parts ∧ 2 ≤ parts.length ∧ ∀ n ∈ parts, Name n := by
+theorem path_iff : Path s ↔ ∃ parts, Text.Delimited '.' s.toList parts ∧ 2 ≤ parts.length ∧ OperandName (parts.headD "") ∧ ∀ n ∈ parts.tail, Name n := by
   simp only [←Text.splitOn_iff,exists_eq_left',Path]
   rfl
 

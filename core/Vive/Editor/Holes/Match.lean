@@ -74,7 +74,7 @@ private def bindCall (ctx : Context) (f : Frame) (peer : Peer) : Option CallInpu
     unless formal.live do
       indices := indices.push (← dst.lookup formal.name)
       continue
-    let label := Surface.Frame.inputLabel labels formal.name
+    let label := (labels[formal.name]? <|> q.decl.sourceSlots.lookup formal.name).getD formal.name
     let preferred := (parents.lookup formal.name).elim label (Surface.Frame.inputLabel f.labels)
     let (name,i,bindings) ← select preferred f.available fun index => do
       guard (!indices.contains index)

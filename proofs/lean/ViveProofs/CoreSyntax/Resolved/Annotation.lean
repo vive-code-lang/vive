@@ -11,15 +11,15 @@ open ViveProofs.Text
 open Vive.Frontend.Header (annotation lender)
 open CoreSyntax.Header (Name bind_iff identifier_iff)
 
-/-- Origins can name a local, a marked lexical slot, or an authored
+/-- Origins can name a local, a protected or marked slot, or an authored
     path of ordinary names in a Core instruction body. -/
 def Lender (n : String) :=
-  Name n ∨ Vive.Identifier.privateName n ∨ (n.contains '.' ∧ ∀ part ∈ n.splitOn ".", Name part)
+  Name n ∨ (n = "`else`" ∨ Vive.Identifier.privateName n) ∨ (n.contains '.' ∧ ∀ part ∈ n.splitOn ".", Name part)
 
 theorem lender_iff : lender text = .ok name ↔ Lender text ∧ name = text := by
   unfold lender
   split <;> rename_i h <;>
-    simp only [Bool.or_eq_true,Bool.and_eq_true,List.all_eq_true,Grammar.Lexical.name_iff] at h
+    simp only [Vive.SourceSlots.quotedElse,Bool.or_eq_true,beq_iff_eq,Bool.and_eq_true,List.all_eq_true,Grammar.Lexical.name_iff] at h
   · have allowed : Lender text := .inr h
     simp only [allowed,true_and,Except.ok.injEq,eq_comm]
   · rw [identifier_iff]

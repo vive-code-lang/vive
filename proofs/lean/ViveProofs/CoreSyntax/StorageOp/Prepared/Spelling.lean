@@ -11,7 +11,7 @@ open Header (Name)
 
 def Spelling (n : String) := Place n ∨ Authored.Private n
 
-theorem public_ (h : Authored.Original n) : Spelling n := h.imp_left Or.inl
+theorem public_ (h : Authored.Original n) : Spelling n := h.imp_left fun name => .inl (.inl name)
 
 theorem Spelling.place (h : Spelling n) (w : Authored.Token n) : Place n :=
   h.elim id (fun p => (p.unwritten w).elim)
@@ -23,10 +23,15 @@ theorem project (h : Place n) (field : Name k) : Path (n ++ "." ++ k) := by
   have end_ : (n ++ "." ++ k).splitOn "." = n.splitOn "." ++ [k] := Text.split_last _ '.' (nodot field)
   unfold Path
   rw [end_]
-  rcases h with name | ⟨len,parts⟩
-  · have single : n.splitOn "." = [n] := (Text.splitOn_iff n '.').mpr (.last (nodot name))
+  rcases h with name | ⟨len,root,parts⟩
+  · have clean : '.' ∉ n.toList := name.elim nodot (by rintro rfl; decide)
+    have single : n.splitOn "." = [n] := (Text.splitOn_iff n '.').mpr (.last clean)
     simp [single,name,field]
-  · exact ⟨by simp; omega,List.forall_mem_append.mpr ⟨parts,by simp [field]⟩⟩
+  · generalize n.splitOn "." = xs at len root parts ⊢
+    cases xs with
+    | nil => simp at len
+    | cons base rest =>
+      exact ⟨by simp,root,List.forall_mem_append.mpr ⟨parts,by simp [field]⟩⟩
 
 theorem Spelling.child (h : Spelling n) (field : Name k) : Spelling (n ++ "." ++ k) :=
   h.imp (fun q => .inr (project q field)) (fun p => (p.append ".").append k)

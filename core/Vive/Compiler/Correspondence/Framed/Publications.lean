@@ -34,7 +34,8 @@ def ReturnSite.verify (site : ReturnSite) (checks : Frame.Lifetime.Checks s q) :
 def FrameOrigin.outputs (from_ : FrameOrigin) (s : Frame.Source) (ok : Bool) : Option (List String) :=
   match from_ with
   | .authored => some (exitNames s.body.logical ok)
-  | .lifted header .. => header.logical.map (fun h => if ok then h.success else h.failure)
+  | .lifted header .. => header.logical.map fun h =>
+    (if ok then h.success else h.failure).map SourceSlots.operandName
   | _ => none
 
 abbrev Program.Declared (p : Program) (s : Frame.Source) :=

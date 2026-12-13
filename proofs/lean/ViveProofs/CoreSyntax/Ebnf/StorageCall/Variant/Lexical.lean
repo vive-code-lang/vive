@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Variant.Read
 import ViveProofs.CoreSyntax.Header.Names
+import ViveProofs.CoreSyntax.StorageOp.Words
 
 /-! The lexical alphabets of case names, payload names and
     labels exclude both standalone separators. A printed list
@@ -10,29 +11,30 @@ open Physical.Nominal (Sections)
 open Types (Each)
 namespace Variant
 open Header (Name)
+open CoreSyntax.StorageOp (OperandName)
 
-def Named (a : Arm) := Name a.1 ∧ (∀ s ∈ a.2.1, Name s) ∧ Name a.2.2
+def Named (a : Arm) := Name a.1 ∧ (∀ s ∈ a.2.1, OperandName s) ∧ Name a.2.2
 
 def Declared (arms : List Arm) := ∀ a ∈ arms, Named a
 
-private theorem no_arrow (h : Name s) : s ≠ "->" := by
+private theorem no_arrow (h : OperandName s) : s ≠ "->" := by
   rintro rfl
-  have no := h.excludes (c:='>') (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)
+  have no := h.excludes (c:='>') (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide)
   contradiction
 
-private theorem no_pipe (h : Name s) : s ≠ "|" := by
+private theorem no_pipe (h : OperandName s) : s ≠ "|" := by
   rintro rfl
-  have no := h.excludes (c:='|') (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)
+  have no := h.excludes (c:='|') (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide)
   contradiction
 
-theorem Named.pattern (h : Named a) : ∀ w ∈ Variant.pattern a, Name w := List.forall_mem_cons.mpr ⟨h.1,h.2.1⟩
+theorem Named.pattern (h : Named a) : ∀ w ∈ Variant.pattern a, OperandName w := List.forall_mem_cons.mpr ⟨.inl h.1,h.2.1⟩
 
 theorem Named.pipe (h : Named a) : "|" ∉ spell a := by
   simp only [spell,List.mem_append,List.mem_cons,List.not_mem_nil,or_false]
   rintro (before|sep|eq)
   · exact no_pipe (h.pattern _ before) rfl
   · contradiction
-  · exact no_pipe h.2.2 eq.symm
+  · exact no_pipe (.inl h.2.2) eq.symm
 
 theorem Named.branch (h : Named a) : Branch (spell a) a := ⟨rfl,fun m => no_arrow (h.pattern _ m) rfl⟩
 

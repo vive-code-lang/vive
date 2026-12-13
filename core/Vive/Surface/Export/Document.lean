@@ -80,6 +80,22 @@ private def writeHeader (name : Option String) (d : Declaration) (text : String)
   let text := writeWords name args text ++ ") "
   return writeWords name tail.tail text
 
+/-- A private worker can interleave named captures and anonymous
+    results. Its physical header takes plain names in slot order. -/
+private def physicalWorker (d : Declaration) : Declaration := Id.run do
+  unless d.sourceSlots.any (·.1 == SourceSlots.quotedElse) do return d
+  let p := d.procedure.get!
+  let occupied := Std.HashSet.ofList (slotNames p.frame (leadingLocals d.body 0 []).1)
+  let name := Identifier.fresh occupied.inner '_' "else_"
+  let rename := fun (w : String) => w.replace SourceSlots.quotedElse name
+  let d := d.withFrame (p.frame.relabel rename)
+  -- A literal can carry window bounds after its closing quote.
+  let operand := fun w => if Core.ByteLiterals.quoted w then
+      let bounds := (w.toSubstring.takeRightWhile (· != '"')).toString
+      w.dropRight bounds.length ++ rename bounds
+    else rename w
+  return {d with body := d.body.map fun ln => {ln with content := .text (ln.words.map operand)}}
+
 def Document.declarations (out : Document) (declarations : Array Declaration) (sourceFiles := true) :
     Document := Id.run do
   let mut out := out
@@ -87,7 +103,9 @@ def Document.declarations (out : Document) (declarations : Array Declaration) (s
     -- The restored derive clause emits its own worker on the next read.
     if d.emptyValue?.isSome && d.procedure.isSome then continue
     let name := resultName? d
-    if let some (groups,role) := roleHeader? d name out.lines then
+    let role? := roleHeader? d name out.lines
+    let d := if role?.isSome then d else physicalWorker d
+    if let some (groups,role) := role? then
       for sig in groups do out := out.line sig
       out := out.line role
     else out := out.row (writeHeader name d)

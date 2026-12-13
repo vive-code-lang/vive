@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.SourceSlots.Names
 import Vive.Source.Syntax
 import Vive.Surface.Syntax.Scope
 
@@ -20,6 +21,12 @@ structure LogicalExits where
   inputGroups : Source.InputGroups := {}
   headers : HeaderScope := {}
   deriving Inhabited
+
+def LogicalExits.operandNames (e : LogicalExits) : LogicalExits :=
+  {e with
+    success := e.success.map SourceSlots.operandName, failure := e.failure.map SourceSlots.operandName
+    clearSuccess := e.clearSuccess.map SourceSlots.operandName, clearFailure := e.clearFailure.map SourceSlots.operandName
+    readOnly := if e.readOnly.contains "else" then e.readOnly.insert SourceSlots.quotedElse else e.readOnly}
 
 structure Body where
   tokens : Array Token

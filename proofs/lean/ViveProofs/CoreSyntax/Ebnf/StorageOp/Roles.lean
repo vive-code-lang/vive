@@ -34,7 +34,7 @@ private theorem dotted : Single g extent Extent :=
 
 private theorem place (s : Link g) : Single g (term .place) Place :=
   select (s.role (show ("place",slot) ∈ roles by simp [roles]))
-    (union (fun _ => name_iff) (leaf (fun w => decided (Path w))))
+    (union (fun _ => operandName_iff) (leaf (fun w => decided (Path w))))
 
 private theorem unsigned : Single g (token "WORD-LITERAL") Unsigned :=
   fun ws => by simp only [word_literal_iff,Unsigned,exists_and_left]

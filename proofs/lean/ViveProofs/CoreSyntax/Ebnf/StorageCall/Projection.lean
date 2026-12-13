@@ -22,10 +22,10 @@ private theorem next (schema : Schema g) :
 
 namespace Window
 
-def Form (w : Window) := Header.Name w.owner ∧ Index w.start ∧ Index w.count
+def Form (w : Window) := CoreSyntax.StorageOp.OperandName w.owner ∧ Index w.start ∧ Index w.count
 
 theorem form_iff (schema : Schema g) : Accepts g (ref "storage-window") ws ↔ ∃ w, ws = w.parts ∧ Form w := by
-  simp only [reference schema.window,windowForm,name_first,keyword,next schema,literal_iff]
+  simp only [reference schema.window,windowForm,operandName_first,keyword,next schema,literal_iff]
   constructor
   · rintro ⟨o,_,rfl,owner,_,rfl,a,_,rfl,start,_,rfl,b,_,rfl,count,rfl⟩
     exact ⟨⟨o,a,b⟩,rfl,owner,start,count⟩

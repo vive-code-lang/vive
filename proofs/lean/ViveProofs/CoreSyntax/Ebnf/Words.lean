@@ -32,6 +32,7 @@ def vocabulary : Grammar.Vocabulary String where
     | "QUOTED-BYTES" => (Vive.Core.ByteLiterals.decode text).isOk
     | "BE-QUOTED-BYTES" => text.startsWith "be\"" && (Vive.Core.ByteLiterals.decode ("b" ++ text.drop 2)).isOk
     | "TARGET-MACRO" => text.startsWith "__" && Vive.Identifier.valid text
+    | "OPERAND-NAME" => decide (StorageOp.OperandName text)
     | "FIELD-PATH" => decide (StorageOp.Path text)
     | "FIELD-REF" => decide (StorageOp.Member text)
     | "LOAN-ROOT" => (Vive.Frontend.Header.lender text).isOk
@@ -185,6 +186,13 @@ private theorem token_first {g k right ws} {P : String → Prop}
   constructor
   · rintro ⟨_,_,rfl,⟨t,rfl,val⟩,d⟩; exact ⟨t,_,rfl,val,d⟩
   · rintro ⟨t,_,rfl,val,d⟩; exact ⟨[t],_,rfl,⟨t,rfl,val⟩,d⟩
+
+theorem operandName_iff : Accepts g (.token "OPERAND-NAME") ws ↔ ∃ text, ws = [text] ∧ StorageOp.OperandName text := by
+  simp only [token_iff,vocabulary,decide_eq_true_eq]
+
+theorem operandName_first : Accepts g (.seq (.token "OPERAND-NAME") right) ws ↔
+    ∃ name rest, ws = name :: rest ∧ StorageOp.OperandName name ∧ Accepts g right rest :=
+  token_first fun _ => operandName_iff
 
 theorem name_first : Accepts g (.seq (.token "NAME") right) ws ↔
     ∃ name rest, ws = name :: rest ∧ Header.Name name ∧ Accepts g right rest :=

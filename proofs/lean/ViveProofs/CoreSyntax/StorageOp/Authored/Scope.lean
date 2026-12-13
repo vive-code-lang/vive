@@ -37,6 +37,6 @@ theorem Entries.indexed (h : Entries slots ws) (i : Index slots w n) (m : w ∈ 
 
 theorem Entries.scope (p : Proc) (h : Entries (SystemOp.names p) ws) : NamesOn (.ofProc p) ws := by
   intro w mem i idx
-  exact .inl (h.indexed ((SystemOp.place_iff p).mp idx) mem)
+  exact .inl (.inl (h.indexed ((SystemOp.place_iff p).mp idx) mem))
 
 end ViveProofs.CoreSyntax.StorageOp.Authored

@@ -10,8 +10,8 @@ open Grammar (Rules Rule)
 open Grammar.Rule (token ref literal)
 local infixr:60 " ⋅ " => Rule.seq
 
-def indexForm := Rule.alt (token "NAME") (token "WORD-LITERAL")
-def windowForm := token "NAME" ⋅ literal "[" ⋅ ref "storage-index" ⋅ literal "," ⋅ ref "storage-index" ⋅ literal "]"
+def indexForm := Rule.alt (token "OPERAND-NAME") (token "WORD-LITERAL")
+def windowForm := token "OPERAND-NAME" ⋅ literal "[" ⋅ ref "storage-index" ⋅ literal "," ⋅ ref "storage-index" ⋅ literal "]"
 
 structure Schema (g : Rules) : Prop where
   index : g.lookup "storage-index" = some indexForm
@@ -19,7 +19,7 @@ structure Schema (g : Rules) : Prop where
 
 instance : Decidable (Schema g) := decidable_of_iff (_ ∧ _) ⟨fun h => ⟨h.1,h.2⟩,fun h => ⟨h.index,h.window⟩⟩
 
-def Index (w : String) := Header.Name w ∨ ∃ k : UInt64, Physical.Numeral w k.toNat
+def Index (w : String) := CoreSyntax.StorageOp.OperandName w ∨ ∃ k : UInt64, Physical.Numeral w k.toNat
 
 theorem numeral (s : String) : vocabulary.token "WORD-LITERAL" s ↔ ∃ k : UInt64, Physical.Numeral s k.toNat := by
   simp only [←Physical.word_iff,vocabulary]
@@ -28,7 +28,7 @@ theorem numeral (s : String) : vocabulary.token "WORD-LITERAL" s ↔ ∃ k : UIn
   | error _ => simp
 
 theorem index_iff (schema : Schema g) : Accepts g (ref "storage-index") ws ↔ ∃ s, ws = [s] ∧ Index s := by
-  rw [reference schema.index,indexForm,choice,name_iff,token_iff]
+  rw [reference schema.index,indexForm,choice,operandName_iff,token_iff]
   simp only [numeral,Index]
   constructor
   · rintro (⟨s,rfl,h⟩|⟨s,rfl,h⟩)
@@ -40,16 +40,16 @@ theorem index_iff (schema : Schema g) : Accepts g (ref "storage-index") ws ↔ �
 
 theorem Index.excludes (h : Index s) (mark : c ∈ ['[',',']) : c ∉ s.toList := by
   rcases h with h|⟨k,h⟩
-  · apply h.excludes
-    simp at mark
-    rcases mark with rfl|rfl <;> unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial <;> decide
+  · simp at mark
+    rcases mark with rfl|rfl <;>
+      exact h.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide)
   · apply h.excludes
     simp at mark
     rcases mark with rfl|rfl <;> unfold Physical.Alphabet Text.Digit <;> decide
 
-def NamedSlots (d : Vive.Core.Proc) := ∀ s ∈ d.slots, Header.Name s.name
+def NamedSlots (d : Vive.Core.Proc) := ∀ s ∈ d.slots, CoreSyntax.StorageOp.OperandName s.name
 
-theorem NamedSlots.named (h : NamedSlots d) (hit : Vive.Core.Check.slotIndex d w = .ok i) : Header.Name w := by
+theorem NamedSlots.named (h : NamedSlots d) (hit : Vive.Core.Check.slotIndex d w = .ok i) : CoreSyntax.StorageOp.OperandName w := by
   obtain ⟨s,mem,rfl⟩ := List.mem_map.mp ((Vive.Core.Check.slotIndex_iff ..).mp hit).1
   exact h s mem
 
