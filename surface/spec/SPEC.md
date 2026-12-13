@@ -2732,6 +2732,8 @@ No selection of the offsets name is needed.
 
 A visible immutable table admits `table[index]` as an expression. The index is evaluated once. An out-of-range read takes the refusal continuation before publishing the destination. `for value in table.rows[key]` evaluates the key once and reads consecutive elements between the two declared offsets. In `for i, set value in table.rows[key]`, `i` starts at zero in the selected row. Each visit assigns the word to the existing `value` before testing any `where` condition. An empty row leaves `value` unchanged. An invalid key refuses before the first visit. [Row and index cases](../../core/tests/integration/source_forms/logical_calls/traversal.py)
 
+`for x y in a.rows[k] b.rows[j]` selects the two rows in source order and requires equal lengths. Either source may also be an ordinary collection. With `over first..limit` or `over first..=last`, the indices are relative to each selected row. Reaching the end of a short row refuses before its next value is assigned, even when more words follow in the underlying table.
+
 [Packed reads](../SYNTAX.md#read-or-edit-packed-fields-in-place) accept byte
 views, octet slices, initialized octet buffers and arrays, shared references
 to them, and typed octet views. An indexed packed integer read returns a word. Normal

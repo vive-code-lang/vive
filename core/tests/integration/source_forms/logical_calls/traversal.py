@@ -51,6 +51,31 @@ pub fn caller(key:word) -> last total complete:word
         assert observe(fn, 2) == (99, 394, 1)
         assert observe(fn, 3) == (11, 0, 0)
 
+    def test_paired_rows(self):
+        source = """table cells u16 offsets starts u8
+  2 4
+  7
+  8 3
+end
+pub fn caller(a b count:word) -> total last done:word
+  total last done = 0, 9, 0
+  on fail goto exit
+  for i, x set last in cells.rows[a] cells.rows[b] over ..count
+    total = total * 10 + x * last + i
+  done = 1
+  exit:
+"""
+        fn = self.export(source.replace(" over ..count", ""), [WORD] * 3)
+        self.check_framed("sourceTraversal")
+        assert observe(fn, 0, 2, 0) == (173, 3, 1)
+        assert observe(fn, 0, 1, 0) == (0, 9, 0)
+        fn = self.export(source, [WORD] * 3)
+        self.check_framed("sourceTraversal")
+        # Neither access may continue into the next row of the flat payload.
+        assert observe(fn, 0, 1, 2) == (14, 7, 0)
+        assert observe(fn, 1, 0, 2) == (14, 2, 0)
+        assert observe(fn, 0, 1, 0) == (0, 9, 1)
+
     def test_inclusive_range(self):
         fn = self.export("""pub fn caller(first last:word, src:bytes) -> count:word sum:word first_two:word
   visits := 0

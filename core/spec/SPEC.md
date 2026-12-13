@@ -4389,6 +4389,7 @@ The optional header clause `offsets index index-width` declares a second table w
 The declaration defines a nongeneric, in-place word procedure. `call name index else outside` replaces an in-range index with its table value. An out-of-range lookup takes the refusal edge and preserves the index. A live read loan prevents overwriting the index. An unmarked table is local to its declaring module. Native code emits a read-only array and a bounds check. The checker records the lookup internally as `table.lookup`.
 
 A Surface row traversal calls the offsets worker for both endpoints before calling the payload worker. Renaming or re-exporting the payload retains the offsets worker from the defining file. The payload indices are absolute. For the second row above they are 2 and 3, while the loop body sees indices 0 and 1 and values 7 and 8.
+When sharing a cursor with another collection or using explicit bounds, the row length is the difference between its endpoints. A visit at relative index `i` reads the payload at the lower endpoint plus `i`. An explicit range checks `i` against that row length before each read.
 
 #### Computed tables
 

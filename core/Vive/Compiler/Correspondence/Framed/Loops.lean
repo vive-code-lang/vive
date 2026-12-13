@@ -28,14 +28,17 @@ private def view (site : Site) (binder : Token) (src : Expr) : Read Extent := do
   let item := if kind == "bytes" then Surface.Frame.RangeItem.byte dst base else .word dst base
   return ⟨"0",stop,i,some item,effect site (kind ++ ".load") [dst,base,i] .propagate,none⟩
 
-private def table (site : Site) (r : RangeSource) (payload : Surface.Frame.TableRead)
-    (index : Expr) : Read Extent := do
-  let key := payload.target.text
+private inductive Items where
+  | direct (seed : Extent)
+  | indexed (length : Expr) (select : Bool → String → Read Unit)
+
+private def table (site : Site) (ordinal : Option Token) (item : Surface.Frame.Logical.ItemBinder)
+    (payload : Surface.Frame.TableRead) (key : Expr) (indexed : Bool) : Read Items := do
   let .rows offsets := payload.kind | throw "missing row offsets"
-  let row ← word index
+  let row ← word key
   let first ← temporary
   let stop ← temporary
-  let ordinal ← r.inputs.ordinal.mapM fun n => do
+  let index ← (if indexed then none else ordinal).mapM fun n => do
     let pos ← temporary
     effect site "set" [pos,"0"]
     return (← introduce n.text "word",pos)
@@ -43,24 +46,31 @@ private def table (site : Site) (r : RangeSource) (payload : Surface.Frame.Table
   effect site "call" [offsets, first] .propagate
   effect site "add" [stop, row, "1"]
   effect site "call" [offsets, stop] .propagate
-  let name := r.inputs.first.item.text
-  let assigned := r.inputs.first.mode == .assign
-  let value ← if assigned then temporary else introduce name "word"
-  let publish := do
-    effect site "set" [value, first]
-    effect site "call" [key, value] .propagate
-    if let some (dst,pos) := ordinal then
+  let name := item.item.text
+  let assigned := item.mode == .assign
+  let target := if assigned then temporary else introduce name "word"
+  let publish := fun value => do
+    effect site "call" [payload.target.text, value] .propagate
+    if let some (dst,pos) := index then
       effect site "set" [dst,pos]
       effect site "add" [pos,pos,"1"]
     if assigned then discard <| valueInto (.name (site.token value)) (← writablePlace name)
-  return ⟨row,stop,first,some (.index value),publish,some (offsets,key)⟩
+  if indexed then
+    effect site "sub" [stop,stop,first]
+    return .indexed (.name (site.token stop)) fun independent i => do
+      if independent then effect site "lt" [i,stop] .propagate
+      let dst ← target
+      effect site "add" [dst,first,i]
+      publish dst
+  let value ← target
+  let readItem := do effect site "set" [value,first]; publish value
+  return .direct ⟨row,stop,first,some (.index value),readItem,some (offsets,payload.target.text)⟩
 
-private inductive Items where
-  | view (src : Expr)
-  | indexed (site : Site) (length : Expr) (select : Bool → String → String → Read Unit)
-
-private def items (ordinal : Option Token) (item : Surface.Frame.Logical.ItemBinder)
+private def items (site : Site) (ordinal : Option Token) (item : Surface.Frame.Logical.ItemBinder)
     (source : Expr) (required : Bool) : Read Items := do
+  if let .index (.field base field) _ row := source then
+    if field.text == "rows" then
+      if let some payload ← indexedTable? base then return ← Framed.table site ordinal item payload row required
   let (loan,src) := match source with
     | .unary op src => if op.text == "&" then (some op,src) else (none,source)
     | _ => (none,source)
@@ -73,11 +83,11 @@ private def items (ordinal : Option Token) (item : Surface.Frame.Logical.ItemBin
   let packed ← indexedBytes? src
   if item.mode == .fresh && ordinal.isNone && !required && loan.isNone && packed.isNone &&
       (ty.bind (← read).source.environment.shapes.indexed?).isNone then
-    return .view src
+    return .direct (← view site item.item src)
   let s := src.site
   let length := Expr.field src (s.token "len")
   let width := (packed.bind (·.2.packedFormat?)).elim 1 (·.layout.bytes)
-  let selectItem := fun independent visible counter => do
+  let selectItem := fun independent counter => do
     if item.mode == .place then
       if loan.isSome then throw "expected an indexed place for a place binder"
       let some (root :: fields) := (components src).orElse (fun _ =>
@@ -85,7 +95,7 @@ private def items (ordinal : Option Token) (item : Surface.Frame.Logical.ItemBin
         | throw "expected a named collection"
       let b := Surface.Frame.PlaceBinding.element (s.token root) fields item.item
       return ← bindPlaceNames b [.saved counter]
-    let i := Expr.name (ordinal.getD {item.item with text := visible})
+    let i := Expr.name (ordinal.getD {item.item with text := counter})
     let at_ := fun key =>
       let cell := Expr.index src s key
       loan.elim cell fun op => Expr.unary op cell
@@ -96,7 +106,7 @@ private def items (ordinal : Option Token) (item : Surface.Frame.Logical.ItemBin
     let key := if width == 1 || independent then i
       else (Expr.binary (s.token "*%") i (.literalAt s width)).atByte
     discard <| valueInto (at_ key) target
-  return .indexed s length selectItem
+  return .indexed length selectItem
 
 private def RangeSource.bounds (r : RangeSource) (site : Site) : Read Extent := do
   let {ordinal,first,source,companions,extent} := r.inputs
@@ -106,17 +116,14 @@ private def RangeSource.bounds (r : RangeSource) (site : Site) : Read Extent := 
     let i ← temporary
     return ⟨start,stop,i,some (.index dst),effect site "set" [dst,i],none⟩
   let bounds := extent.bounds?
-  if let .index (.field base field) _ row := source then
-    if bounds.isNone && companions.isEmpty && field.text == "rows" then
-      if let some payload ← indexedTable? base then return ← Framed.table site r payload row
-  match ← items ordinal first source (bounds.isSome || !companions.isEmpty) with
-  | .view src => view site first.item src
-  | .indexed startOf length readFirst =>
-    let (start,stop) := bounds.getD (.literalAt startOf 0,length)
+  match ← items site ordinal first source (bounds.isSome || !companions.isEmpty) with
+  | .direct seed => return seed
+  | .indexed length readFirst =>
+    let (start,stop) := bounds.getD (.literalAt source.site 0,length)
     let whole ← if bounds.isNone then some <$> endpoints start stop else pure none
     let mut reads := #[readFirst]
     for (item,src) in companions do
-      let .indexed _ len select ← items ordinal item src true | throw "missing companion collection"
+      let .indexed len select ← items site ordinal item src true | throw "missing companion collection"
       if let some (_,hi) := whole then effect len.site "eq" [hi, ← word len] .propagate
       reads := reads.push select
     let (lo,hi) ← whole.elim (endpoints start stop) pure
@@ -124,7 +131,7 @@ private def RangeSource.bounds (r : RangeSource) (site : Site) : Read Extent := 
     let i ← temporary
     let readItems := do
       if let some visible := dst then effect site "set" [visible,i]
-      for select in reads do select bounds.isSome (dst.getD i) i
+      for select in reads do select bounds.isSome i
     return ⟨lo,hi,i,dst.map Surface.Frame.RangeItem.index,readItems,none⟩
 
 /-- Tests run in the enclosing scope. Only the repeated block introduces a lexical scope. -/

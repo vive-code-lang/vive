@@ -18,12 +18,14 @@ import Vive.Source.Module
     takes a separate step to bind the item after each successful test.
     Inspect `positions .guard` for the entered positions, `positions .binder`
     for deliveries and `Mark.received` for their operands and values.
-    A `table.rows[key]` loop selects the literal payload between the
+    A loop over a single whole `table.rows[key]` selects the payload between the
     two offsets at `key` and `key + 1`. Apply `Valid.rowPrefix` or
     `Valid.rowExact` to the marks returned with its range certificate.
     `Valid.authoredRow` identifies this slice with the decoded line at
     the same key in the lexical table declaration. `Chain.rejected`
-    identifies absence of an endpoint.
+    identifies absence of an endpoint. Paired and explicitly bounded
+    row traversals have a shared relative cursor. Their range certificate
+    covers the sequence of indices and ordered commands.
 
     At a call with a one-byte window, `Frame.Order.Performs.cell`
     identifies its child descriptor and the worker history. For an

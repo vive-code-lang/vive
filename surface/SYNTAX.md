@@ -1235,6 +1235,7 @@ To visit a collection, choose what the loop body needs.
 | `for i, value in data[start,size].u24be` | The index and word within the selected byte range |
 | `for i, job in &jobs[first,count]` | The index within the selected window and a reference to the job |
 | `for i, value in table.rows[key]` | The index within this immutable row and that word |
+| `for a b in table.rows[key] xs over first..limit` | Elements at the same index within this row and `xs` |
 | `for i, job in &jobs over first..limit` | The original index and a shared reference |
 | `for value in data.u24be over ..count` | The first `count` packed words |
 
