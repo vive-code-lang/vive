@@ -300,7 +300,7 @@ def store (field : Bool) : Compile Unit := do
     let .propagate _ inner := lhs | break
     lhs := inner
   if lhs.indexedMethodCall then
-    invokeExpression lhs
+    discard <| expressionValue lhs
     expect ";"
     return
   writableProjection lhs

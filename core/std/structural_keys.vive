@@ -15,9 +15,9 @@ fn hash_finish(edit result)
 
 # The compiler specializes this fold call for each requested record type.
 private structural_hash_pipeline(edit key:&word, edit result)
-  hash_seed result either
-  fold_ref_word key result either
-  hash_finish result either
+  invoke hash_seed result either
+  invoke fold_ref_word key result either
+  invoke hash_finish result either
 
 fn fold_word key edit state
   expand FoldWord state key

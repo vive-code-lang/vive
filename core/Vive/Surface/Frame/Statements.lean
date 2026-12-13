@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.CallRole
 import Vive.Surface.Frame.Closure
 import Vive.Surface.Frame.Expressions
 import Vive.Surface.Frame.Open
@@ -136,22 +135,11 @@ private def withBlock (contents block : Compile Unit) : Compile Unit := do
     return
   openPlace contents
 
-private def procedureStatement? (head : Token) : Compile Bool := do
-  let s ← get
-  let last? := if s.logical.any (·.success == [anonymousResult]) then Logical.Terminal.outerStop? s.cursor.tokens else none
-  let direct := fun name => do
-    let target ← callTarget name
-    if ← hasCall target then return some (s.calls.get! target)
-    return none
-  let member := fun t => do return (← receiverCall? t #[]).map (·.callee)
-  let some role ← callRole? s.cursor s.shapes s.calls last? direct member | return false
-  if role matches .result then
-    let some exits := s.logical | return false
-    logicalExit (head.toSite.token "return") exits
-  else if ← role.physical then operation
-  else
-    invokeExpression (← syntaxP valueExpression)
-    expect ";"
+private def procedureStatement? : Compile Bool := do
+  let some call ← logicalCall? | return false
+  unless ← accept ";" do
+    problem (← peek) "use 'invoke' with an explicit call continuation"
+  discard <| Expressions.evaluator.callResults call none
   return true
 
 /-- Resolve implicit scalar modes after imported aliases and local formals
@@ -278,7 +266,7 @@ mutual
       readCase t block
     else if logical.isSome && t.text == "retry" then retryBlock t block
     else if logical.isSome && t.text == "with" then withBlock contents block
-    else if logical.isSome && ["(","<","."].contains next && (← procedureStatement? t) then pure ()
+    else if logical.isSome && ["(","<","."].contains next && (← procedureStatement?) then pure ()
     else if t.text == "{" then block
     else if t.text == ";" then
       -- Indented layout stamps the inserted delimiter at the start of its line.

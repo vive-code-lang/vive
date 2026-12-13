@@ -25,16 +25,15 @@ places: word
 
 fn score(n) => n * 3 + 1
 
-fn main() =>
-  score(5)?
+fn main() => score(5)?
 
 fn test_score()
   guard score(0)? == 1
   guard score(5)? == 16
-  if try score(word.max, unexpected) fail
+  if try score(word.max) fail
 ```
 
-`places: word` defaults types to word. `=>` takes the final expression as one anonymous result. `?` propagates refusal. The last test detects unexpected success.
+`places: word` defaults types to word. `=>` gives an expression body. `?` propagates refusal. The last test detects unexpected success.
 
 `./vive run demo/lib.vive score 5` gives `{"status":"ok","result":16}`. Pass live inputs in order, even to `main`. Use `hex:010203` for bytes, `span:10,20` for words, `true` or `false` for bool. Booleans return 1 or 0. Zero or several results form an array. Service entries report `rows`. **Read `status`**. Refusal exits 0 with `"err"`. Edits appear in `mutableBytes`. For typed values use `--entry NAME --inputs VALUE...` (§§13–14).
 
@@ -100,7 +99,7 @@ private fn charge(edit balance, amount) -> before ! deficit
   return old
 
 fn settle(val balance, amount) -> left short
-  if try charge(edit balance, amount, before, deficit)
+  if try invoke charge(edit balance, amount, before, deficit)
     return balance 0
   else
     return balance deficit
@@ -135,7 +134,7 @@ fn settle(val balance, amount) -> left short
 
 **Assignment makes an output live.** For success-only `-> total`, accumulate into `acc := 0` across fallible steps, then `return acc`. For partial progress initialize `total` and declare `-> total ! total`.
 
-Read only places live on every path. Restore loans and owners before looping. Fresh scalar x in `if try f(src, x)` starts vacant each visit, even after a refusal writes it. For an existing x, `drop x` on live back edges. Join owners with a variant or exit separately.
+Read only places live on every path. Restore loans and owners before looping. Fresh scalar x in `if try invoke f(src, x)` starts vacant each visit, even after a refusal writes it. For an existing x, `drop x` on live back edges. Join owners with a variant or exit separately.
 
 ## 3. Choose arithmetic before writing expressions
 
@@ -237,13 +236,13 @@ Within `with ambient`, covered floating operators use the host thread’s enviro
 | `y := parse(src)?` | Bind one result or propagate refusal. |
 | `lo hi := split(x)?` | Bind in `->` order. `return split(x)?` forwards compatible results. |
 | `put(edit dst, x)?` or `put edit dst x ?` | No success result. |
-| `if try parse(src, y)` | Supply the frame. `else` handles refusal. |
-| `if !try parse(src, y) return 0` | Continue with `y` on success. |
+| `if try parse(src)` | Test success. Ignore fresh results that permit forgetting. |
+| `if !try invoke parse(src, y) return 0` | Continue with `y` on success. |
 | `invoke parse src y ?` | Supply places in declaration order. |
 | `invoke parse src y else bad` | Jump to `bad:` on refusal. |
 | `invoke parse src y -> good, bad` | Name both continuations. `either` joins compatible states. |
 
-A **result call** supplies live inputs. A **frame call** supplies parameters including `?slot`, then fresh places from `->` and `!`. Shared places occur once. With `if try read(..g, value: n, code: why)`, group g supplies its inputs. Omitted inputs take defaults.
+A **logical call** supplies live inputs. Use `invoke` for a **frame call**. Supply parameters including `?slot`, then fresh places from `->` and `!`. Shared places occur once. With `if try invoke read(..g, value: n, code: why)`, group g supplies its inputs. Omitted inputs take defaults.
 
 `bounds.vive`
 
@@ -255,7 +254,7 @@ private fn interval(?first, start, count) -> first past
   return start stop
 
 fn span_length(start, count) =>
-  if !try interval(lo, start, count, hi) return 0
+  if !try invoke interval(lo, start, count, hi) return 0
   return hi - lo
 
 fn endpoints(start, count) -> a b = interval(start, count)?
@@ -263,7 +262,7 @@ fn endpoints(start, count) -> a b = interval(start, count)?
 private fn peek(src:bytes, i) => src[i]
 
 fn following(src:bytes, n index) =>
-  if try peek(src[..n], index + 1, octet) return octet
+  if try invoke peek(src[..n], index + 1, octet) return octet
   return 256
 ```
 
@@ -330,7 +329,7 @@ fn ticks(k) =>
 ```
 
 - Indent under `if test`. Align `else` with `if`. Inline use `if test then x += 1`. Before `break`, `continue`, `fail` or `return` omit `then`.
-- `if test then x else y` selects a value. Standalone `test => a, b` returns on true. An anonymous result can end in a fallback expression. Final `f(x)?` drops partial results on refusal.
+- `if test then x else y` selects a value. Standalone `test => a, b` returns on true. An anonymous result can end in a fallback expression. `return f(x)?` drops unbound partial results on refusal.
 - `dst[i] |= active => mask` updates and **continues**. False skips index and value. Indent alternatives under `dst[i] =` or `dst[i] |=`. First match wins. End with `_ =>` to initialize on every path.
 - `Tag => invoke f(..)?` **continues** on success. `Tag => f(..)?` **returns**, even for void calls. Indent statements below `Tag =>` to continue. `ticks(0)` gives 1, `ticks(1)` gives 0. Unmatched arms fall through. Use `|` for alternatives and `_ => fail` to refuse. Quoted arms match whole byte strings including zeroes.
 - `x in a..b` excludes `b`, `x in a..=b` includes it, `x in [2 5 9]` tests a set. `x in "ABC"` tests a **single byte** against the three alternatives. `guard a, b` checks predicates in order.
@@ -610,7 +609,7 @@ fn check_quote(src expected:bytes): word
 
 | Module | Operations |
 | --- | --- |
-| `leb128_read` | `next value = src.uleb64_prefix(at)?` defaults to canonical. Set `bounded=0` to truncate extra bits in a terminating tenth byte, `minimal=0` for redundant zero groups. `if try uleb64_prefix src at bounded minimal next value issue` gets `UlebFault` on refusal. |
+| `leb128_read` | `next value = src.uleb64_prefix(at)?` defaults to canonical. Set `bounded=0` to truncate extra bits in a terminating tenth byte, `minimal=0` for redundant zero groups. `if try invoke uleb64_prefix src at bounded minimal next value issue` gets `UlebFault` on refusal. |
 | `leb128` | `next value := uleb64_read(src, at)?` reads a canonical word. Require `next == src.len` to forbid trailing bytes. `end := uleb64_write(dst, at, n)?` can leave a prefix. Reserve one byte plus one per nonzero successive `n >> 7`. |
 | `serialization` | `frame_read` checks a canonical unsigned LEB128 length and payload. `frame_write(src, edit dst, at)?` checks space for both before writing and returns the end. |
 | `json` | `json_quote` checks encoding and space first. `next size := json_unquote(src, at, edit dst)?` decodes one token into the destination prefix. A failed decode can leave partial output. |
@@ -839,7 +838,7 @@ fn cancel(take work:Pending)
 
 fn completed(id reply:word): word
   work := begin(id)?
-  if try confirm(move work, reply, receipt)
+  if try invoke confirm(move work, reply, receipt)
     drop receipt
     return 1
   cancel(move work)?
@@ -1094,7 +1093,7 @@ private fn blocks(..Runs, width:word=8) -> reads writes
 
 fn measure(edit history:slots<Stats>, i, ..Runs)
   edit history[i] as ..row ?
-    blocks(..)?
+    reads writes = blocks(..)?
     peak .= max(reads writes)
 
 fn compare(start count stride) -> a b high
@@ -1108,7 +1107,7 @@ fn compare(start count stride) -> a b high
 
 Integer field defaults must fit. `Stats()` uses defaults, `Stats(reads: 4)` overrides one. `..` prefers visible names, `..0` zeroes even peak. After a gap name fields in order.
 
-Groups flatten in order. `source.origin` selects one place, `..source` three. `blocks(..)?` forwards names, defaults width to 8 and binds both results by name. `x .= f(y)?` evaluates x once as the first input and writes on success. A vacant slot skips the edit. `return` inside `edit store[i] as row(field) -> x:word?` ends that body. Edits survive refusal.
+Groups flatten in order. `source.origin` selects one place, `..source` three. `reads writes = blocks(..)?` forwards inputs, defaults width to 8 and writes both results. `x .= f(y)?` evaluates x once as the first input and writes on success. A vacant slot skips the edit. `return` inside `edit store[i] as row(field) -> x:word?` ends that body. Edits survive refusal.
 
 `affine_slot_count(origin,count,stride,width)?` counts distinct aligned width-byte blocks visited. Stride carries signed bits. Empty runs give zero. Otherwise require positive width and representable addresses. `compare(7,9,2)` yields `3,2,3`. `byte_rows_envelope(width,count,stride)?` gives the first row's offset and enclosing size including gaps and final row.
 
@@ -2001,9 +2000,9 @@ fn test_codes()
   guard read_code(19)? == 3
   fp := reader_address()?
   guard indirect(fp, 34)? == 2
-  if try indirect(0, 34, unexpected) fail
+  if try indirect(0, 34) fail
   guard channel("\x00")? == 0
-  if try channel("ab", value) fail
+  if try channel("ab") fail
 ```
 
 Run `./vive test foreign`. Grant the defining package, version and source path. Link external implementations with `--provider-object FILE`. Match the C declaration. `value` accepts zero as data, `zero` requires status zero. `nonnegative` checks signed status, `nonnull` an address. Without a return convention use Vive’s Boolean outcome and staged outputs.
@@ -2042,7 +2041,7 @@ python3 scripts/check_agent_guide.py --extract "$D"
 ./vive signature "$D/distinct.vive" --entry 'vector_push<word>'
 ./vive signature "$D/data/lib.vive" --entry ReadMask
 ./vive signature std.search --entry lower
-./vive inspect "$D/meter.vive" settle line:10 --shorten --try 'if try charge(..)'
+./vive inspect "$D/meter.vive" settle line:10 --shorten --try 'if try invoke charge(..)'
 ./vive package calls "$D/demo" --entry test_score
 ./vive package signature "$D/ratio" --entry rate.bounded
 ```

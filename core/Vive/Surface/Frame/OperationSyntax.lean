@@ -17,9 +17,9 @@ def permitActual (args : List String) (item : String) : Except String Core.Effec
         return ← Core.Effects.parsePermit args (label ++ "@" ++ toString i ++ path.drop actual.length)
   Core.Effects.parsePermit args item
 
-/-- An unmarked target can be either a visible procedure or a primitive. -/
+/-- A procedure’s physical frame is selected by invoke. -/
 inductive CallPrefix where
-  | infer
+  | primitive
   | invoke
   | isolated
   | permit (items : List String)
@@ -33,13 +33,13 @@ def CallPrefix.parse (worker := false) : Parse CallPrefix := do
     Surface.expect "["
     let items ← if (← Surface.peek).text == "]" then pure [] else (·.splitOn ",") <$> parseWord ["]"]
     Surface.expect "]"
-    discard <| Surface.accept "invoke"
+    Surface.expect "invoke"
     return .permit items
   if !worker && first == "isolated" && placeName (← Surface.peekAt 1).text then
     discard Surface.take
-    discard <| Surface.accept "invoke"
+    Surface.expect "invoke"
     return .isolated
-  return if ← Surface.accept "invoke" then .invoke else .infer
+  return if ← Surface.accept "invoke" then .invoke else .primitive
 
 structure CallHead where
   start : Token
@@ -53,7 +53,7 @@ def CallPrefix.opcode (policy : CallPrefix) (args : List String) : Except String
   match policy with
   | .permit items => return Core.Effects.callSpelling (← items.mapM (permitActual args))
   | .isolated => return "call.isolated"
-  | .invoke | .infer => return "call"
+  | .invoke | .primitive => return "call"
 
 /-- A joined operand may start with a private root and still name a field
     or index. Only the complete simple name can introduce a slot. -/

@@ -15,7 +15,7 @@ fn read(page:ref<Page>) -> value:word
 namespace
 fn caller(n:word) -> ok input out:word
   using page := Page(n)
-  if try page.read(value: view)
+  if try invoke page_read(&page, value: view)
     return 1 n view
   return 0 n 0
 """, [WORD])
@@ -65,7 +65,7 @@ fn caller(index:word) -> attempts accepted value:word
   one := 1
   seed := u8(37)
   buffer.repeat msg one seed ?
-  if !try lanes[index].inbox.receive(move msg, first)
+  if !try invoke messages_receive(edit lanes[index].inbox, move msg, first)
     using msg
       return lanes[1].inbox.attempts, 0, word(msg[0])
   return lanes[0].inbox.attempts, 1, first

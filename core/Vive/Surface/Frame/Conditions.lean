@@ -47,43 +47,4 @@ def compoundGuard : Expr → Bool
   | .binary op .. => op.text == "&&" || op.text == "||"
   | _ => false
 
-/-- A tested receiver evaluates its live inputs as a logical call.
-    Only the trailing vacant places participate in destination binding. -/
-def Callable.testedInputs (c : Callable) (xs : Array Expr) : Except String (Array Expr × List (String × String)) := do
-  let vacant := c.frame.formals.filterMap fun f => if f.live then none else some f.name
-  if vacant.isEmpty then return (xs,[])
-  let scope? := xs.find? fun a => operandRange? a matches some .scope
-  let mut args := xs
-  let mut places := []
-  for _ in vacant do
-    let some e := args.back? | throw "supply a name for each vacant method argument"
-    if operandRange? e matches some .scope then break
-    -- Leave live overrides with the range for the logical input binder.
-    if scope?.isSome && (namedArgument? e).any (fun pair => !vacant.contains pair.1.text) then break
-    args := args.pop
-    places := e :: places
-  let bound ← if let some scope := scope? then do
-      let (labels,tail) := places.span fun e => (namedArgument? e).isSome
-      let gap := vacant.take (vacant.length - tail.length)
-      if gap.contains anonymousResult then throw "supply the anonymous result positionally"
-      let inferred ← namedSuffix "method place" gap id labels namedArgument?
-        (fun name => some (.name (scope.site.token name)))
-      pure (inferred ++ tail)
-    else if places.any (fun e => (namedArgument? e).isSome) then
-      namedSuffix "method place" vacant id places namedArgument? (fun _ => none)
-    else pure places
-  let outputs ← (vacant.zip bound).mapM fun (key,e) => do
-    let .name n := e | throw "supply a name for each vacant method argument"
-    return (key,n.text)
-  return (args,outputs)
-
-def testedMethod? (cursor : Cursor) : Option (Token × Array Expr × Cursor) := do
-  let sel ← cursor.tokens[cursor.pos+1]?
-  guard (sel.text == "." || sel.text == "[")
-  let root := cursor.tokens[cursor.pos]!.text
-  guard (cursor.hasPlace root || cursor.fieldNames.contains root)
-  let .ok (.call t args) next := valueExpression 1 cursor | none
-  guard (t.text.contains '.')
-  return (t,args,next)
-
 end Vive.Surface.Frame
