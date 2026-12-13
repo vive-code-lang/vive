@@ -1,219 +1,80 @@
-"""Independent metadata controls; these do not execute or authenticate Core."""
-from copy import deepcopy
+"""Read borrowed host schemas through the same source interface as their callers."""
+from pathlib import Path
+import tempfile
 import unittest
 
-from surface.tools.native_frontend import request
-
-
-def schemas(data, roots):
-    return request('provider-inquiry', path='', action='schemas', providerInterface=data, roots=roots)
-
-
-def record(name, fields=()):
-    return {'name': name, 'params': [], 'resource': False, 'hostOwned': False,
-            'anchor': None, 'constructible': True, 'hostView': True,
-            'fields': [{'name': field, 'ty': deepcopy(ty)} for field, ty in fields]}
-
-
-def interface():
-    # Provider order deliberately differs from root and dependency order.
-    return {'procedures': [], 'nominals': [
-        record('Condition', [('fields', {'kind': 'host-slice', 'element': {'kind': 'str'}}),
-                             ('desc', {'kind': 'bool'})]),
-        record('Unused'),
-        record('Index', [('fields', {'kind': 'host-slice', 'element': {
-            'kind': 'host-record', 'name': 'IndexField'}})]),
-        record('Order', [('conditions', {'kind': 'host-slice', 'element': {
-            'kind': 'host-record', 'name': 'Condition'}})]),
-        record('IndexField', [('name', {'kind': 'str'}), ('desc', {'kind': 'bool'})]),
-    ]}
+from surface.tools.native_frontend import Diagnostic, request
 
 
 class HostSchemas(unittest.TestCase):
-    def test_selected_closure_keeps_provider_and_field_order(self):
-        data = interface()
-        self.assertEqual(schemas(data, ['Order', 'Index', 'Order']), [
-            {'name': 'Condition', 'hostView': True, 'fields': [
-                {'name': 'fields', 'type': {'kind': 'host-slice', 'element': {'kind': 'str'}}},
-                {'name': 'desc', 'type': {'kind': 'bool'}}]},
-            {'name': 'Index', 'hostView': True, 'fields': [
-                {'name': 'fields', 'type': {'kind': 'host-slice', 'element': {
-                    'kind': 'host-record', 'name': 'IndexField'}}}]},
-            {'name': 'Order', 'hostView': True, 'fields': [
-                {'name': 'conditions', 'type': {'kind': 'host-slice', 'element': {
-                    'kind': 'host-record', 'name': 'Condition'}}}]},
-            {'name': 'IndexField', 'hostView': True, 'fields': [
-                {'name': 'name', 'type': {'kind': 'str'}},
-                {'name': 'desc', 'type': {'kind': 'bool'}}]},
-        ])
+    def test_recursive_views_survive_core_export(self):
+        source = """pub host Leaf parent:Root
+pub host Root
+  text:str ready:bool count:word
+  leaf:Leaf texts:str[] children:Root[]
+pub fn inspect(val root:Root):word
+  child := root.children[0]?
+  name := child.texts[0]?
+  guard child.ready, name == root.text
+  return child.leaf.parent.count
+"""
+        emitted = request('emit-core-export', path='<source>', source=source, entry='inspect')
+        request('check', path='<source>', source=emitted['core'])
 
-    def test_empty_unused_records_and_empty_selection(self):
-        data = interface()
-        self.assertEqual(schemas(data, ['Unused', 'Unused']),
-                         [{'name': 'Unused', 'hostView': True, 'fields': []}])
-        self.assertEqual(schemas(data, []), [])
+    def test_schema_requires_distinct_fields_and_declared_host_types(self):
+        for declaration, message in (
+            ('host Row n:word n:bool', 'duplicate record field'),
+            ('host Row<T> item:T', 'no type parameters'),
+            ('host Row items:Missing[]', "unknown record 'Missing'"),
+            ('record Item n:word\nhost Row item:Item', 'host fields'),
+            ('host Row item:owner', 'host fields'),
+            ('host Row item:&word', 'host fields'),
+            ('host Row items:word[4]', 'host fields'),
+            ('host Row n:word\ndomain Row = 0..=9', 'both a record and an alias'),
+        ):
+            with self.subTest(declaration=declaration), self.assertRaisesRegex(Diagnostic, message):
+                request('check', path='<source>', source=declaration)
 
-    def test_all_supported_field_kinds_and_recursive_records(self):
-        data = {'nominals': [record('Leaf', [('parent', {'kind': 'host-record', 'name': 'Root'})]),
-                             record('Root', [('count', {'kind': 'word'}),
-                                             ('ready', {'kind': 'bool'}),
-                                             ('text', {'kind': 'str'}),
-                                             ('leaf', {'kind': 'host-record', 'name': 'Leaf'}),
-                                             ('texts', {'kind': 'host-slice', 'element': {'kind': 'str'}}),
-                                             ('children', {'kind': 'host-slice', 'element': {
-                                                 'kind': 'host-record', 'name': 'Root'}})])]}
-        result = schemas(data, ['Root'])
-        self.assertEqual([row['name'] for row in result], ['Leaf', 'Root'])
-        self.assertEqual(result[0]['fields'], [
-            {'name': 'parent', 'type': {'kind': 'host-record', 'name': 'Root'}}])
-        self.assertEqual([f['name'] for f in result[1]['fields']],
-                         ['count', 'ready', 'text', 'leaf', 'texts', 'children'])
+    def test_view_cannot_escape_or_mutate_the_host(self):
+        for use, message in (
+            ('record Held point:Point', 'cannot be stored'),
+            ('variant Held = Empty | Borrowed point:Point', 'cannot be stored'),
+            ('fn escape(point:Point):Point => point', 'must remain live on both exits'),
+            ('fn write(edit point:Point)\n  point.n = 42', 'read-only host data'),
+        ):
+            with self.subTest(use=use), self.assertRaisesRegex(Diagnostic, message):
+                request('check', path='<source>', source='pub host Point n:word\n' + use)
 
-    def test_query_and_catalogue_results_are_independent_copies(self):
-        data = interface()
-        before = deepcopy(data)
-        first = schemas(data, ['Order'])
-        second = schemas(data, ['Order'])
-        first[0]['fields'][0]['type']['element']['kind'] = 'word'
-        first[1]['fields'].clear()
-        first[0]['name'] = 'Changed'
-        self.assertEqual(data, before)
-        self.assertEqual(second[0]['fields'][0]['type'],
-                         {'kind': 'host-slice', 'element': {'kind': 'str'}})
-        data['nominals'][0]['fields'][0]['ty']['element']['kind'] = 'bool'
-        self.assertEqual(second[0]['fields'][0]['type']['element'], {'kind': 'str'})
+    def test_qualified_name_selects_host_schema_or_ordinary_type(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/'order.vive').write_text("""pub host Order conditions:Condition[]
+host Condition fields:str[] desc:bool
+pub domain N = 0..=9
+pub variant Reply = Err | Ok value:N derive copy forget
+pub fn choose(value:N):Reply => Reply.Ok(value)
+""")
+            path = str(root/'client.vive')
+            source = """import "order.vive" as host
+domain Order = 0..=9
+pub fn count(val input:host.Order, scalar:Order):word
+  cond := input.conditions[0]?
+  guard cond.desc
+  return cond.fields.len +% word(scalar)
+pub fn ordinary(value:host.N):host.Reply => host.choose(value)?
+"""
+            signature, = request('signature', path=path, source=source, entry='count')['signatures']
+            self.assertEqual([p['type'] for p in signature['parameters']], ['host.Order', 'Order'])
+            result = request('run', path=path, source=source, entry='ordinary', inputs=[7])
+            self.assertEqual(result['observation']['result'], {'tag': 'Ok', 'payload': [7]})
+            emitted = request('emit-core-export', path=path, source=source, entry='count', outputDir=tmp)
+            request('check', path=str(root/'export.vive'), source=emitted['core'])
+            with self.assertRaisesRegex(Diagnostic, r'host\.Condition'):
+                request('check', path=path, source=source + 'fn hidden(value:host.Condition):word => 0\n')
 
-    def test_marker_is_exact_on_roots_and_transitive_records(self):
-        for index in (0, 3):
-            for marker in (False, None, 1, 'true', [], {}):
-                data = interface()
-                data['nominals'][index]['hostView'] = marker
-                with self.subTest(index=index, marker=marker), self.assertRaises(RuntimeError):
-                    schemas(data, ['Order'])
-            data = interface()
-            del data['nominals'][index]['hostView']
-            with self.subTest(index=index, marker='absent'), self.assertRaises(RuntimeError):
-                schemas(data, ['Order'])
-
-    def test_missing_roots_and_transitive_schemas_are_not_reconstructed(self):
-        data = interface()
-        data['nominals'] = [n for n in data['nominals'] if n['name'] != 'Condition']
-        data['source'] = 'host Condition fields:slice.str desc:bool'
-        for roots in (['Order'], ['Missing']):
-            with self.subTest(roots=roots), self.assertRaisesRegex(RuntimeError, 'missing'):
-                schemas(data, roots)
-
-    def test_formals_and_matching_ordinary_shapes_do_not_grant_authority(self):
-        data = {'procedures': [{'name': 'choose', 'formals': [
-            {'name': 'arg', 'ty': {'kind': 'host-record', 'name': 'Plain'}}]}],
-            'nominals': [record('Plain', [('value', {'kind': 'word'})])]}
-        del data['nominals'][0]['hostView']
-        with self.assertRaisesRegex(RuntimeError, 'hostView'):
-            schemas(data, ['Plain'])
-
-    def test_unrelated_nominal_contents_are_not_host_dependencies(self):
-        data = interface()
-        data['nominals'].extend([
-            {'name': 'Plain', 'hostView': False, 'fields': 'not a host schema'},
-            {'name': 'Hidden', 'constructible': False, 'fields': []},
-            {'name': 'Opaque', 'hostOwned': True, 'params': ['T']},
-        ])
-        data['procedures'] = [{'name': 'unrelated', 'ty': {'kind': 'host-record', 'name': 'Missing'}}]
-        self.assertEqual(schemas(data, ['Unused']),
-                         [{'name': 'Unused', 'hostView': True, 'fields': []}])
-        for name in ('Plain', 'Hidden', 'Opaque'):
-            with self.subTest(name=name), self.assertRaises(RuntimeError):
-                schemas(data, [name])
-
-    def test_public_availability_and_exact_owner_flags_are_required(self):
-        for key, values in (
-                ('constructible', (False, None, 1, 'true')),
-                ('resource', (True, None, 0, 'false')),
-                ('hostOwned', (True, None, 0, 'false'))):
-            for value in values:
-                data = interface()
-                data['nominals'][0][key] = value
-                with self.subTest(key=key, value=value), self.assertRaises(RuntimeError):
-                    schemas(data, ['Order'])
-        # A partial checked projection is not repaired from source or a marker.
-        data = interface()
-        data['nominals'][0].update(constructible=False, fields=[])
-        with self.assertRaisesRegex(RuntimeError, 'complete available public'):
-            schemas(data, ['Order'])
-
-    def test_generic_scoped_and_variant_records_are_refused(self):
-        for key, value in (
-                ('params', ['T']), ('params', None), ('params', {}),
-                ('anchor', {'kind': 'word'}), ('anchorView', {'kind': 'bytes'}),
-                ('anchorField', 'root'), ('pairedRoots', []), ('pairedFields', []),
-                ('alternatives', [{'name': 'Case', 'payload': []}]), ('alternatives', None)):
-            data = interface()
-            data['nominals'][0][key] = value
-            with self.subTest(key=key, value=value), self.assertRaises(RuntimeError):
-                schemas(data, ['Order'])
-
-    def test_mandatory_selected_record_facts_cannot_be_omitted(self):
-        for key in ('params', 'resource', 'hostOwned', 'anchor', 'constructible', 'fields'):
-            data = interface()
-            del data['nominals'][0][key]
-            with self.subTest(key=key), self.assertRaises(RuntimeError):
-                schemas(data, ['Order'])
-
-    def test_duplicate_nominal_and_field_names_are_ambiguous(self):
-        for name in ('Condition', 'Unused'):
-            data = interface()
-            data['nominals'].append(record(name))
-            with self.subTest(name=name), self.assertRaisesRegex(RuntimeError, 'ambiguous'):
-                schemas(data, ['Order'])
-        data = interface()
-        data['nominals'][0]['fields'].append(deepcopy(data['nominals'][0]['fields'][0]))
-        with self.assertRaisesRegex(RuntimeError, 'duplicate host field'):
-            schemas(data, ['Order'])
-
-    def test_only_exact_admitted_field_type_shapes_are_supported(self):
-        invalid = [None, 'word', {}, {'kind': 'word', 'width': 64}, {'kind': 'span'},
-                   {'kind': 'bytes'}, {'kind': 'nominal', 'name': 'Unused', 'arguments': []},
-                   {'kind': 'ref', 'element': {'kind': 'word'}},
-                   {'kind': 'host-record', 'name': 'Unused', 'arguments': []},
-                   {'kind': 'host-record', 'name': ''},
-                   {'kind': 'host-record', 'name': 7},
-                   {'kind': 'host-slice', 'element': {'kind': 'word'}},
-                   {'kind': 'host-slice', 'element': {'kind': 'bool'}},
-                   {'kind': 'host-slice', 'element': {'kind': 'str', 'encoding': 'utf8'}},
-                   {'kind': 'host-slice', 'element': {'kind': 'host-slice', 'element': {'kind': 'str'}}},
-                   {'kind': 'host-slice', 'element': {'kind': 'host-record', 'name': 'Unused'}, 'mutable': False}]
-        for ty in invalid:
-            data = {'nominals': [record('Root', [('field', ty)])]}
-            with self.subTest(ty=ty), self.assertRaises(RuntimeError):
-                schemas(data, ['Root'])
-
-    def test_malformed_or_hidden_field_metadata_is_not_silently_erased(self):
-        for fields in (None, {}, [None], [{'name': 'x'}],
-                       [{'name': 'x', 'type': {'kind': 'word'}}],
-                       [{'name': 'x', 'ty': {'kind': 'word'}, 'visible': False}],
-                       [{'name': '', 'ty': {'kind': 'word'}}],
-                       [{'name': 'bad\x00name', 'ty': {'kind': 'word'}}]):
-            row = record('Root')
-            row['fields'] = fields
-            with self.subTest(fields=fields), self.assertRaises(RuntimeError):
-                schemas({'nominals': [row]}, ['Root'])
-
-    def test_malformed_envelopes_roots_and_nominal_names_reject(self):
-        for data in (None, [], {}, {'nominals': None}, {'nominals': {}},
-                     {'nominals': [None]}, {'nominals': [{}]},
-                     {'nominals': [{'name': False}]}, {'nominals': [{'name': 'bad name'}]}):
-            with self.subTest(data=data), self.assertRaises(RuntimeError):
-                schemas(data, [])
-        for roots in (None, False, 1, 'Order', {'root': 'Order'}, [None], [1], [''], ['Order\n'], ['a\x00b']):
-            with self.subTest(roots=roots), self.assertRaises(RuntimeError):
-                schemas(interface(), roots)
-
-    def test_core_names_are_not_restricted_to_source_identifier_spelling(self):
-        data = {'nominals': [record('namespace.Order-λ', [('field-name', {'kind': 'str'})])]}
-        self.assertEqual(schemas(data, ['namespace.Order-λ']), [
-            {'name': 'namespace.Order-λ', 'hostView': True,
-             'fields': [{'name': 'field-name', 'type': {'kind': 'str'}}]}])
-
-
-if __name__ == '__main__':
-    unittest.main()
+    def test_host_can_name_a_domain_or_function(self):
+        for source in ('domain host = 0..=9\npub fn run(x:host):host => x',
+                       'fn host(x:word):word => x\npub fn run(x:word):word => host(x)?'):
+            with self.subTest(source=source):
+                observed = request('run', path='<source>', source=source, entry='run', inputs=[8])
+                self.assertEqual(observed['observation']['result'], 8)
