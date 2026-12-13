@@ -671,8 +671,7 @@ pub fn caller(divisor:word) -> a:word b:word c:word
     def test_input_groups(self):
         source = """places: word
 static for rank in [0, 1]
-  places lane{rank}:mutbytes
-  signature Bank{rank}(edit lane{rank}, val index{rank},)
+  signature Bank{rank}(edit lane{rank}:mutbytes, val index{rank},)
 signature Banks ..Bank0 ..Bank1
 signature Transfer ..Banks -> first last ! first
 fn exchange: Transfer
