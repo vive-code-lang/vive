@@ -129,7 +129,8 @@ private def mnemonic (roles : Roles) (started directive : Bool) : List Char → 
       else c :: mnemonic roles false false rest
     else c :: mnemonic roles true (directive || (!started && (c == '.' || c == '/'))) rest
 
-def rename (roles : Roles) (text : List Char) :=
-  if roles.bindings.isEmpty || (!roles.opened && !text.contains '@') then text else mnemonic roles false false text
+def rename (roles : Roles) (text : String) :=
+  if roles.bindings.isEmpty || (!roles.opened && !text.contains '@') then text
+  else String.mk (mnemonic roles false false text.toList)
 
 end Vive.Source.AssemblyText

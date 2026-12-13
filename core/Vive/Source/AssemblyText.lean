@@ -7,12 +7,15 @@ import Vive.Surface.Frame.Family.Directive
 /-! Literal rows share the ordinary GNU template and operand checks.
     An explicit pipe keeps the author's template spelling. -/
 namespace Vive.Source.AssemblyText
+open Vive.Surface.Lexer (ascii)
 
-def width (row : Substring) := row.trimLeft.startPos.byteIdx - row.startPos.byteIdx
+@[inline] def width (row : Substring) := row.trimLeft.startPos.byteIdx - row.startPos.byteIdx
 
-def blank (row : Substring) := row.trimLeft.isEmpty || row.trimLeft.front == '#'
+@[inline] def blank (row : Substring) :=
+  let head := row.trimLeft
+  head.isEmpty || head.front == '#'
 
-def inside (row : Substring) (indent : Nat) := blank row || width row > indent
+@[inline] def inside (row : Substring) (indent : Nat) := width row > indent || blank row
 
 /-- GNU AArch64 takes braces in register lists literally. Targets with
     dialect alternatives need an escape for each literal brace. -/
@@ -23,28 +26,34 @@ def quoteBraces (body : Array Line) : Bool :=
   target != some "aarch64" && target != some "__aarch64__"
 
 /-- Named operands, their one-letter modifiers and unique labels survive.
-    GNU template punctuation and register percent signs are otherwise literal. -/
-private def quote (braces : Bool) : List Char → List Char
-  | [] => []
-  | '%' :: tail =>
-    let placeholder := match tail with
-      | '[' :: _ | '=' :: _ => true
-      | c :: '[' :: _ => c.isAlpha
-      | _ => false
-    if placeholder then '%' :: quote braces tail else '%' :: '%' :: quote braces tail
-  | c :: tail =>
-    if braces && (c == '{' || c == '}') then '%' :: c :: quote braces tail else c :: quote braces tail
+    GNU template punctuation and register percent signs are otherwise literal.
+    Split the original UTF-8 text only at ASCII escapes. -/
+private def quote (braces : Bool) (s : String) : String :=
+  scan 0 0 ""
+where
+  placeholder (i : String.Pos) :=
+    let c := s.get i
+    c == '[' || c == '=' || (c.isAlpha && s.get (s.next i) == '[')
+  scan (i start : Nat) (out : String) : String :=
+    if h : i < s.utf8ByteSize then
+      let c := s.getUtf8Byte i h
+      let escape := (c == ascii '%' && !placeholder ⟨i+1⟩) ||
+        (braces && (c == ascii '{' || c == ascii '}'))
+      if escape then scan (i+1) i ((out ++ s.extract ⟨start⟩ ⟨i⟩).push '%')
+      else scan (i+1) start out
+    else if out.isEmpty then s else out ++ s.extract ⟨start⟩ s.endPos
+  termination_by s.utf8ByteSize - i
 
 /-- The CR in a CRLF line ending is outside the instruction template. -/
-def text (row : Substring) : String :=
+@[inline] def text (row : Substring) : String :=
   let s := row.trimLeft
   (if (s.takeRight 1).front == '\r' then s.dropRight 1 else s).toString
 
-def payload (roles : Roles) (braces : Bool) (row : Substring) :=
+@[inline] def payload (roles : Roles) (braces : Bool) (row : Substring) :=
   let s := row.trimLeft
-  if s.front == '|' then text (s.drop 1) else String.mk (quote braces (rename roles (text s).toList))
+  if s.front == '|' then text (s.drop 1) else quote braces (rename roles (text s))
 
-def member (roles : Roles) (braces : Bool) (file : Option String) (row : Rows.Row) : Option Line :=
+@[inline] def member (roles : Roles) (braces : Bool) (file : Option String) (row : Rows.Row) : Option Line :=
   if blank row.slice then none else
     some {number := row.number, file, content := .text ["|",payload roles braces row.slice]}
 
@@ -70,9 +79,18 @@ def Roles.start (roles : Roles) (file : Option String) (number : Nat) (out : Arr
   if roles.clobbers.isEmpty then out
   else out.push {number, file, content := .text ("clobber" :: roles.clobbers.toList)}
 
+inductive RowKind where
+  | instruction | call | selector
+
 /-- Only source selections and calls open a group among literal instructions. -/
-def usesSource (row : Substring) :=
-  Surface.Frame.FamilyDirective.invokes row || Surface.Frame.FamilyDirective.control row.trimLeft
+@[inline] def kind (row : Substring) : RowKind :=
+  let head := row.trimLeft
+  let first := RowHead.firstByte head
+  if first == ascii 's' && Surface.Frame.FamilyDirective.control head then .selector
+  else if first == ascii 'e' && Surface.Frame.FamilyDirective.invokes row then .call
+  else .instruction
+
+def usesSource (row : Substring) := !(kind row matches .instruction)
 
 def selectorDepth (row : Substring) (depth : Nat) :=
   if depth != 0 || usesSource row then Rows.nesting row depth else 0

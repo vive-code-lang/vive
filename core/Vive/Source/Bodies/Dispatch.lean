@@ -48,8 +48,12 @@ def directive (headers : Headers) (prepared : Interfaces) (row : Rows.Row) (curr
 def instructionSelector? (header : Rows.Row) : Option Rows.Row :=
   let indent := AssemblyText.width header.slice
   let find := fun (r : Rows.Row) depth =>
-    if depth == 0 && (!AssemblyText.inside r.slice indent || Surface.Frame.FamilyDirective.control r.slice.trimLeft)
-    then none else some (AssemblyText.selectorDepth r.slice depth)
+    if depth != 0 then some (Rows.nesting r.slice depth)
+    else if !AssemblyText.inside r.slice indent then none
+    else match AssemblyText.kind r.slice with
+      | .instruction => some 0
+      | .call => some (Rows.nesting r.slice 0)
+      | .selector => none
   let (_,row) := Rows.seekBy header.slice.str find header.after (Rows.nesting header.slice 0)
   row.filter (fun r => AssemblyText.inside r.slice indent)
 

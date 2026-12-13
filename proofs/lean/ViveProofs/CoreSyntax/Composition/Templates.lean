@@ -124,6 +124,27 @@ def syntax_ (c : Closed sg) (cg : Rules) (path : String) (names : Array String) 
   · exact sentence c _ _ _ _
   · infer_instance
 
+open Vive.Source Vive.Surface.Frame Vive.Surface.Lexer in
+/-- Dispatch by the first byte agrees with both complete directive readers. -/
+theorem instruction_kind (row : Substring) :
+    AssemblyText.kind row = if FamilyDirective.control row.trimLeft then .selector
+      else if FamilyDirective.invokes row then .call else .instruction := by
+  have absent (key : String) (nonempty : key.isEmpty = false)
+      (different : RowHead.firstByte row.trimLeft ≠ byteAt key 0) :
+      FamilyDirective.after row.trimLeft key = none := by
+    simp [FamilyDirective.after,RowHead.dropPrefix?,nonempty,beq_iff_eq,different]
+  have selector : (RowHead.firstByte row.trimLeft == ascii 's' && FamilyDirective.control row.trimLeft) =
+      FamilyDirective.control row.trimLeft := by
+    by_cases h : RowHead.firstByte row.trimLeft = ascii 's'
+    · simp [h]
+    · simp [FamilyDirective.control,FamilyDirective.control?,FamilyDirective.keyword?,absent "static" rfl h]
+  have call : (RowHead.firstByte row.trimLeft == ascii 'e' && FamilyDirective.invokes row) =
+      FamilyDirective.invokes row := by
+    by_cases h : RowHead.firstByte row.trimLeft = ascii 'e'
+    · simp [h]
+    · simp [FamilyDirective.invokes,FamilyDirective.starts,absent "expand" rfl h]
+  simp only [AssemblyText.kind,selector,call]
+
 def directive (raw : String) := Vive.Source.AssemblyText.usesSource raw.toSubstring
 
 structure Group where
