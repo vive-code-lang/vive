@@ -166,7 +166,7 @@ fn choose ..left:Row ..right:Row => ??n
     assert not query(path, n="size(..)?")
 
     path.write_text("""places: word
-pub proc choose(?out, x) -> out
+pub proc choose(out?, x) -> out
   step := fn(y) => ??n
   return step(x)?
 """)

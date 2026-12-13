@@ -1311,7 +1311,7 @@ argument.
 
 - `(val x y:word, low? high?:word)` passes both inputs by value and
   reserves two results. The mode and type apply to the whole group.
-  The vacancy marker `?` belongs to one name. Separate groups with
+  As in a role header, `?` follows each vacant name. Separate groups with
   whitespace or a comma. In `(n:range<1,99>,out?:word)`, the first
   comma belongs to the type and the second starts a new group.
   A trailing comma is optional. `()` is an empty entry.

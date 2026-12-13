@@ -208,6 +208,24 @@ def _parentheses(src, h, stop):
         src.replace(left, end, lambda render: "(" + render(start, end) + ")")
 
 
+def _vacancies(src, h):
+    tokens = h.tokens
+    starts = {s.arguments for s in h.selections}.union(*(s.commas for s in h.selections))
+    ends = {":", ",", ")", "->", "!", "="}
+    for i, marker in enumerate(tokens):
+        if marker.text != "?" or (marker.start not in starts and tokens[i - 1].text not in ("(", ",")):
+            continue
+        src.replace(marker.start, marker.end, "")
+        for j in range(i + 1, len(tokens)):
+            name = tokens[j]
+            if name.text in ends or name.start in starts:
+                break
+            # A generated name can span several adjacent tokens.
+            if j + 1 < len(tokens) and name.end == tokens[j + 1].start and tokens[j + 1].text not in ends:
+                continue
+            src.replace(name.start, name.end, lambda render, n=name: render(n.start, n.end) + "?")
+
+
 def _result(src, h):
     tokens = h.tokens
     types = {s.anonymous for s in h.selections}
@@ -282,4 +300,6 @@ def rewrite(src):
         if h.kind == "map":
             _map(src, h)
         elif h.kind not in PHYSICAL:
+            if h.physical:
+                _vacancies(src, h)
             _result(src, h)

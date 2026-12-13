@@ -123,11 +123,11 @@ def nesting (before : Nat) (word : String) : Nat :=
   else if word == ")" || word == "]" then before - 1
   else depth before word
 
-def mode (word : String) := ["edit","val","take","?"].contains word
+def mode (word : String) := ["edit","val","take"].contains word
 
 def separator (g : Group) (prior t next : Token) :=
   let name := Identifier.valid t.unquoted.text (!g.inputs)
-  let complete := g.closed && (name || t.text == "?" || t.text == "..")
+  let complete := g.closed && (name || t.text == "..")
   let direct := g.kind == .bare && g.names &&
     (mode t.text || t.text == ".." || t.text == "&" || (name && startsSelector next))
   g.nesting == g.level && (t.line > prior.line || t.column > prior.endColumn) &&

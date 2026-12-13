@@ -10,7 +10,7 @@ pub type Vector<T> = buffer<T>
 places: word
 
 namespace vector
-  pub proc init<T>(?vec:Vector<T>, cap) -> vec
+  pub proc init<T>(vec?:Vector<T>, cap) -> vec
     buffer.init vec cap ?
 
   instantiate BufferRoom Vector

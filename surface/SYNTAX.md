@@ -108,7 +108,7 @@ which variant this constructs.
 A *place* is a typed location that can hold a value or be vacant. The signature describes its state at entry and on each exit. Consider `pair` in the [logical call examples](../core/tests/integration/source_forms/logical_calls.vive). The file sets the default place type to `word`.
 
 ```vive
-fn pair(?low, val x, ?high) -> low high ! low high
+pub proc pair(low?, val x, high?) -> low high ! low high
   low = x
   high = x +% 1
   guard x < 8
@@ -124,7 +124,7 @@ A [public caller that can launch workers](../core/std/sync.md#join-two-calls)
 also needs `!{spawn}`. Write it after both exits. In `! left, right !{spawn}`,
 the names describe custody on refusal and the braces grant launch authority.
 
-`+%` wraps on overflow. `guard` takes the refusal path when its condition is false. In the same file, `observe` uses `first, second = pair(..)?` to bind the outputs under local names and propagate refusal. Here `..` supplies the input by name. The trailing `?` describes control flow. The leading `?` in `?low` describes the place on entry. The [native caller test](../core/tests/integration/source_forms/logical_calls/native_calls.py) reads both outputs on each exit.
+`+%` wraps on overflow. `guard` takes the refusal path when its condition is false. In the same file, `observe` uses `first, second = pair(..)?` to bind the outputs under local names and propagate refusal. Here `..` supplies the input by name. After a call, `?` propagates refusal. After a slot name, as in `low?`, it marks that slot vacant at entry. The [native caller test](../core/tests/integration/source_forms/logical_calls/native_calls.py) reads both outputs on each exit.
 
 In a logical signature, `view x:word` and `x:word` both give read access
 to one word. Use `view x` to read a place whose role would normally
@@ -648,15 +648,16 @@ A `fn` allocates fresh results after the inputs. Use `proc` to choose
 a slot explicitly or to name a Core frame state such as `%Deque.empty`.
 
 ```vive
-signature Exchange(?out:word, take old:word, add:word) -> out old ! old
+signature Exchange(take old:word, out? add:word) -> out old ! old
 proc exchange:Exchange
   if add == 0 fail old
   return old +% add, old
 ```
 
-`invoke exchange(dst, value, step) else refused` supplies all three
-physical slots. At entry `dst` is vacant. With `value = 9` and
-`step = 5`, the call writes 14 to `dst` and returns 9 in `value`.
+`invoke exchange(value, dst, step) else refused` supplies all three
+physical slots. Both `out` and `add` are words. The caller supplies a
+vacant `dst` for `out`. With `value = 9` and `step = 5`, the call
+writes 14 to `dst` and returns 9 in `value`.
 For a zero step the refusal leaves `dst` vacant and returns `value`.
 The logical arguments are `move value, step` in that order.
 [Runnable caller](../core/tests/integration/source_forms/logical_calls/declarations.py)

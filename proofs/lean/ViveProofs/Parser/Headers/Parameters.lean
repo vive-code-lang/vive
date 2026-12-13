@@ -82,7 +82,7 @@ theorem Opening.valid (g : Opening s n binding t) : Name n true :=
   let ⟨_,root,_⟩ := g; root.2.1
 
 def Opened (stop : List String) (part : HeaderPart) (m : String) (defaults : PlaceTypes) (s : Cursor) (p : Parameter) (t : Cursor) :=
-  m ≠ "out" ∧ ∃ n binding v, Opening s n binding v ∧ ∃ ann, Annotation stop v ann t ∧
+  ∃ n binding v, Opening s n binding v ∧ ∃ ann, Annotation stop v ann t ∧
     ∃ ty, lookup part {defaults with defaultType := none} ann n = some ty ∧
       ⟨[],n,ty,inputMode part {defaults with defaultType := none} m ann n,some binding,none,false⟩ = p
 
@@ -91,7 +91,6 @@ theorem opened_iff : Reads (openedParameter stop part m defaults) s p t ↔ Open
     simp [openedParameter,Opened,Opening,reads_ite,accept_bind,all,symbol_iff,selection_iff,
       parameter_iff,annotation_iff,and_assoc,exists_and_left]
   all_goals
-    intro _
     constructor
     · rintro ⟨n,u,root,b,v,sel,ann,w,read,_,⟨ty,known,rfl,rfl⟩,eq⟩
       exact ⟨n,b,v,⟨u,root,sel⟩,ann,read,ty,known,eq⟩
@@ -100,7 +99,7 @@ theorem opened_iff : Reads (openedParameter stop part m defaults) s p t ↔ Open
 
 theorem Opened.root (h : Opened stop part m defaults s p t) :
     ∃ b, p.opening? = some b ∧ b.target.text = p.name := by
-  obtain ⟨_,n,b,_,⟨_,_,sel⟩,_,_,_,_,rfl⟩ := h
+  obtain ⟨n,b,_,⟨_,_,sel⟩,_,_,_,_,rfl⟩ := h
   exact ⟨b,rfl,congrArg Token.text sel.target⟩
 
 def Defaulted (part : HeaderPart) (xs : List Parameter) (s : Cursor) (ys : List Parameter) (t : Cursor) :=
@@ -132,8 +131,8 @@ theorem Defaulted.span (h : Defaulted part xs s ys t) : Span s t := by
 def NamedGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) (m : String) (u : Cursor)
     (ps : List Parameter) (t : Cursor) :=
   let ends := if part matches .inputs then "=" :: stop else stop
-  ∃ names v, Names ends part u names v ∧ ∃ ty w xs, Annotation ends v ty w ∧
-    Typed part (receiverTypes part defaults names) m ty names xs ∧ Defaulted part xs w ps t
+  ∃ names v, Slots ends part m u names v ∧ ∃ ty w xs, Annotation ends v ty w ∧
+    Typed part (receiverTypes part defaults names) ty names xs ∧ Defaulted part xs w ps t
 
 theorem namedGroup_iff : Reads (namesGroup stop part defaults m) u ps t ↔ NamedGroup stop part defaults m u ps t := by
   unfold namesGroup NamedGroup
@@ -141,9 +140,9 @@ theorem namedGroup_iff : Reads (namesGroup stop part defaults m) u ps t ↔ Name
   constructor
   · rintro ⟨ns,v,names,ty,w,ann,xs,next,typed,last⟩
     obtain ⟨known,rfl⟩ := typed_iff.mp typed
-    exact ⟨ns,v,names_iff.mp names,ty,w,xs,annotation_iff.mp ann,known,default_iff.mp last⟩
+    exact ⟨ns,v,(namesWith_iff namedSlot_iff).mp names,ty,w,xs,annotation_iff.mp ann,known,default_iff.mp last⟩
   · rintro ⟨ns,v,names,ty,w,xs,ann,typed,last⟩
-    exact ⟨ns,v,names_iff.mpr names,ty,w,annotation_iff.mpr ann,xs,w,typed_iff.mpr ⟨typed,rfl⟩,default_iff.mpr last⟩
+    exact ⟨ns,v,(namesWith_iff namedSlot_iff).mpr names,ty,w,annotation_iff.mpr ann,xs,w,typed_iff.mpr ⟨typed,rfl⟩,default_iff.mpr last⟩
 
 /-- A reader borrows one named type, retaining the role's field
     selection without its edit permission or an ambient type. -/
@@ -214,7 +213,7 @@ theorem Group.span (h : Group stop part defaults s ps t) : Span s t := by
   rcases h with ⟨_,_,⟨_,_,name,_⟩,_⟩ | ⟨_,h⟩
   · exact Span.advance.trans name.span
   obtain ⟨_,_,m,⟨_,group⟩ | ⟨_,group⟩⟩ := h
-  · obtain ⟨_,⟨_,_,_,_,n,_,ty,_⟩,_⟩ := group
+  · obtain ⟨_,⟨_,_,_,n,_,ty,_⟩,_⟩ := group
     exact m.span.trans (n.span.trans ty.span)
   · obtain ⟨_,_,ns,_,_,_,ty,_,d⟩ := group
     exact ((m.span.trans ns.span).trans ty.span).trans d.span

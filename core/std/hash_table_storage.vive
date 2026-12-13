@@ -7,7 +7,7 @@ namespace chained
   # Grow before transferring any resident. The directory is always a power of
   # two, so hashing into it requires only its mask.
 
-  pub proc storage<T>(?cells:slots<T>, ?meta:owner, cap, ?mask) -> cells meta mask
+  pub proc storage<T>(cells?:slots<T>, meta?:owner, cap, mask?) -> cells meta mask
     dirs := cap + cap
     words := dirs + cap
     if try slots.init(cells, cap)

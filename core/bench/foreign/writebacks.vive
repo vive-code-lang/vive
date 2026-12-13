@@ -1,6 +1,6 @@
 places: word
 
-extern c proc choose(mode, ?first, take kept, ?second common unused) -> common kept first ! common second = vf_choose
+extern c proc choose(mode, first?, take kept, second? common? unused?) -> common kept first ! common second = vf_choose
 extern c fn sample(left right) -> kept = vf_sample
 
 pub proc ordinary_outputs in mode:word result?:word common?:word ok mode result common err mode

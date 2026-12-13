@@ -32,7 +32,7 @@ fn tree_alloc<K,V> val cap -> tree:BTreeMap<K,V>
   free, top, free_node := 0, 0, 0
   pack tree ..
 
-pub proc btree_init<K,V>(?tree:BTreeMap<K,V>, reserve) -> tree
+pub proc btree_init<K,V>(tree?:BTreeMap<K,V>, reserve) -> tree
   return tree_alloc(max(reserve, 4))?
 
 places cur:BTreeCursor<K,V> iter:BTreeIntoIter<K,V> entry:BTreeMutEntry<K,V,M,S>
@@ -749,7 +749,7 @@ namespace
   arithmetic wrapping
   # On a hit the caller keeps its incoming key; the occupied ticket owns the
   # distinct resident. On a miss the vacant ticket owns the incoming key.
-  pub proc btree_entry_recover_key<K,V>(take tree, take candidate:K, ?occupied:BTreeOccupied<K,V>, ?value, ?vacant:BTreeVacant<K,V>) -> candidate occupied value ! vacant
+  pub proc btree_entry_recover_key<K,V>(take tree, take candidate:K, occupied?:BTreeOccupied<K,V>, value?, vacant?:BTreeVacant<K,V>) -> candidate occupied value ! vacant
     let nodes, entries, links, root, top_node, free_node, top, free, needle, node, pos, slot, pair:KeyValue<K,V>, stored:K
     unpack tree ..
     slot = pos = node = 0
@@ -769,7 +769,7 @@ namespace
 
   # Replace only a key that compares equal. The occupied entry owns the precise
   # vacant slot left by its take; restoring this slot needs no allocation.
-  pub proc btree_replace_or_vacant<K,V>(take tree, take candidate:K, ?displaced:K, ?vacant:BTreeVacant<K,V>) -> tree displaced ! vacant
+  pub proc btree_replace_or_vacant<K,V>(take tree, take candidate:K, displaced?:K, vacant?:BTreeVacant<K,V>) -> tree displaced ! vacant
     let occupied:BTreeOccupied<K,V>, value
     invoke btree_entry_recover_key tree candidate occupied value vacant?
     unpack occupied .. displaced
@@ -821,7 +821,7 @@ namespace
   # Probe a resident pair without moving or reconstructing it. Both the value and
   # its comparison are available so an equal binding can be returned in place.
 
-  proc tree_probe_ref<K,V>(nodes:ref<owner>, entries:ref<slots<KeyValue<K,V>>>, query at, ?pair:ref<KeyValue<K,V>>@entries, edit order) -> pair
+  proc tree_probe_ref<K,V>(nodes:ref<owner>, entries:ref<slots<KeyValue<K,V>>>, query at, pair?:ref<KeyValue<K,V>>@entries, edit order) -> pair
     let slot, key:ref<K>
     ref.load slot nodes at ?
     slots.borrow pair entries slot ?

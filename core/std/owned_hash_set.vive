@@ -11,7 +11,7 @@ pub opaque record HashSet<K> cells:slots<K> meta:owner mask top free:word
 
 places: word
 
-pub proc set_init<K>(?set:HashSet<K>, reserve) -> set
+pub proc set_init<K>(set?:HashSet<K>, reserve) -> set
   let cells:slots<K>, meta:owner, cap, mask, top, free
   cap = 0
   invoke chained_capacity_for cap reserve ?

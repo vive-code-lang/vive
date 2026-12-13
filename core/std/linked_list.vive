@@ -10,7 +10,7 @@ places: word
 
 arithmetic wrapping
 
-pub proc list_init<T>(?list:LinkedList<T>, capacity) -> list
+pub proc list_init<T>(list?:LinkedList<T>, capacity) -> list
   let entries:slots<T>, links:owner
   guard capacity <= i64.max
   words := capacity + capacity

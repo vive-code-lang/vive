@@ -60,7 +60,7 @@ def mixed_calls(work):
     path = work/'mixed.vive'
     path.write_text("""domain Word = word
 fn step(x:Word):Word => Word(word(x) +% 1)
-proc twice(val x:word, ?out:word) -> out
+proc twice(val x:word, out?:word) -> out
   let y:Word
   invoke step(Word(x), y)?
   return word(y) *% 2

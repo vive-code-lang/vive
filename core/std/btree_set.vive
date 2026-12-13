@@ -9,7 +9,7 @@ pub opaque record BTreeSet<K> map:BTreeMap<K,word>
 places: word
 
 namespace btree
-  pub proc set_init<K>(?set:BTreeSet<K>, reserve) -> set
+  pub proc set_init<K>(set?:BTreeSet<K>, reserve) -> set
     invoke init set.map reserve?
     return
 

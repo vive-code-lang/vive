@@ -403,7 +403,7 @@ namespace deque
 
   pub fn drain_len<T> drain:&DequeDrain<T> -> size => drain.back - drain.front
 
-  proc drain_end<T>(edit ..drain, ?item, reverse) -> item
+  proc drain_end<T>(edit ..drain, item?, reverse) -> item
     guard front != back
     let pos:word
     pos = if reverse == 0 then front else back - 1

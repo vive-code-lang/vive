@@ -24,7 +24,7 @@ pub opaque record DequeEntry<T> deq:Deque<T> bucket:word
 
 namespace deque
   arithmetic wrapping
-  pub proc init<T>(?deq, cap) -> deq
+  pub proc init<T>(deq?, cap) -> deq
     let cells
     let head size:word
     size = head = 0
@@ -102,7 +102,7 @@ namespace deque
         expand RingPosition pos head len cap
         slots.put cells pos item ?
 
-  proc pop_end<T>(deq, ?item, front) -> item
+  proc pop_end<T>(deq, item?, front) -> item
     let pos:word
     unpack deq ..
     len := cells.len

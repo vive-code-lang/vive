@@ -10,7 +10,7 @@ import ViveProofs.Parser.Declarations.Collect
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor Token)
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Parameter HeaderPart PlaceTable inputMode inheritedOpening symbol parameterMode parameterNames memberPath exitName typeWord annotation parameter openingFields)
+open Vive.Surface.Frame.Logical (Parameter HeaderPart PlaceTable inputMode inheritedOpening symbol parameterMode parameterNames fieldName namedSlot memberPath exitName typeWord annotation parameter openingFields)
 open Operands (Operand operand_iff)
 open Declarations (Series manyWhile_iff)
 open Grammar.Lexical (Name name_iff)
@@ -32,27 +32,22 @@ def mode (part : HeaderPart) (s : Cursor) (m : String) (t : Cursor) : Prop :=
   match part with
   | .places | .roles | .results _ | .suffix _ => m = "" ∧ t = s
   | .inputs =>
-    if (token s).text = "?" then m = "out" ∧ t = advance s
-    else (hasMode s ∧ m = (token s).text ∧ t = advance s) ∨ (¬hasMode s ∧ m = "" ∧ t = s)
+    (hasMode s ∧ m = (token s).text ∧ t = advance s) ∨ (¬hasMode s ∧ m = "" ∧ t = s)
 
 theorem mode_iff : Reads (parameterMode part) s m t ↔ mode part s m t := by
   cases part with
   | places | roles | results | suffix => simp [parameterMode,mode,eq_comm]
   | inputs =>
-    by_cases q : (token s).text = "?" <;>
-      simp [parameterMode,mode,accept_bind,reads_ite,q,Vive.Surface.Frame.symbolText,name_iff,hasMode,and_assoc,exists_and_left]
-    all_goals simp only [eq_comm,and_comm,and_assoc,and_left_comm]
+    simp [parameterMode,mode,reads_ite,Vive.Surface.Frame.symbolText,name_iff,hasMode,and_assoc,exists_and_left]
+    simp only [eq_comm,and_comm,and_assoc,and_left_comm]
 
 theorem mode.span (h : mode part s m t) : Span s t := by
   cases part with
   | places | roles | results | suffix => rw [h.2]; exact .refl
   | inputs =>
-    simp only [mode] at h
-    split at h
-    · rw [h.2]; exact .advance
-    · rcases h with ⟨_,_,rfl⟩ | ⟨_,_,rfl⟩
-      · exact .advance
-      · exact .refl
+    rcases h with ⟨_,_,rfl⟩ | ⟨_,_,rfl⟩
+    · exact .advance
+    · exact .refl
 
 def further (stop : List String) (s : Cursor) := (token s).text ∉ ":" :: "," :: stop
 
@@ -115,13 +110,37 @@ theorem FieldName.span (h : FieldName part s n t) : Span s t := by
     · exact h.span
   cases part <;> first | exact Symbol.span h | exact member h
 
-inductive Names (stop : List String) (part : HeaderPart) (s : Cursor) : List String → Cursor → Prop
-  | group (name : FieldName part s x u) (others : Series (further stop) (FieldName part) u xs t) :
-      Names stop part s (x :: xs) t
+theorem fieldName_iff : Reads (fieldName part) s n t ↔ FieldName part s n t := by
+  cases part <;> first | exact symbol_iff | exact exitName_iff
 
-private theorem namesWith_iff {read : Vive.Surface.Parse String}
-    (field : ∀ {s n t}, Reads read s n t ↔ FieldName part s n t) :
-    Reads (Vive.Surface.Frame.Logical.parameterNamesWith stop read) s xs t ↔ Names stop part s xs t := by
+def Slot (part : HeaderPart) (m : String) (s : Cursor) (entry : String × String) (t : Cursor) :=
+  ∃ n u, FieldName part s n u ∧
+    ((part = .inputs ∧ (token u).text = "?" ∧ m.isEmpty ∧ (n,"out") = entry ∧ advance u = t) ∨
+     (¬ (part = .inputs ∧ (token u).text = "?") ∧ (n,m) = entry ∧ u = t))
+
+theorem namedSlot_iff : Reads (namedSlot part m) s x t ↔ Slot part m s x t := by
+  unfold namedSlot Slot
+  simp only [reads_bind,fieldName_iff]
+  refine exists_congr fun n => exists_congr fun u => and_congr_right fun _ => ?_
+  cases part <;> by_cases q : (token u).text = "?" <;>
+    simp [q,reads_ite,and_assoc,exists_and_left]
+  exact fun _ => and_comm
+
+theorem Slot.span (h : Slot part m s x t) : Span s t := by
+  rcases h with ⟨_,_,name,⟨_,_,_,_,rfl⟩ | ⟨_,_,rfl⟩⟩
+  · exact name.span.trans .advance
+  · exact name.span
+
+inductive Entries (stop : List String) (field : Cursor → α → Cursor → Prop) (s : Cursor) : List α → Cursor → Prop
+  | group (name : field s x u) (others : Series (further stop) field u xs t) :
+      Entries stop field s (x :: xs) t
+
+abbrev Names stop part := Entries stop (FieldName part)
+abbrev Slots stop part mode := Entries stop (Slot part mode)
+
+theorem namesWith_iff {read : Vive.Surface.Parse α} {r : Cursor → α → Cursor → Prop}
+    (field : ∀ {s n t}, Reads read s n t ↔ r s n t) :
+    Reads (Vive.Surface.Frame.Logical.parameterNamesWith stop read) s xs t ↔ Entries stop r s xs t := by
   have no (xs : List String) (x : String) : xs.contains x = false ↔ x ∉ xs := by simp
   simp only [Vive.Surface.Frame.Logical.parameterNamesWith,reads_bind,field,
     manyWhile_iff field,reads_pure,Bool.not_eq_true',no]
@@ -133,9 +152,12 @@ private theorem namesWith_iff {read : Vive.Surface.Parse String}
     exact ⟨_,_,n,tail.toArray,_,rest,rfl,rfl⟩
 
 theorem names_iff : Reads (parameterNames stop part) s xs t ↔ Names stop part s xs t := by
-  cases part <;> first | exact namesWith_iff symbol_iff | exact namesWith_iff exitName_iff
+  exact namesWith_iff fieldName_iff
 
 theorem Names.span (h : Names stop part s xs t) : Span s t := by
+  cases h with | group n others => exact n.span.trans (others.span (fun x => x.span))
+
+theorem Slots.span (h : Slots stop part m s xs t) : Span s t := by
   cases h with | group n others => exact n.span.trans (others.span (fun x => x.span))
 
 def TypeWord (stop : List String) (s : Cursor) (ty : String) (t : Cursor) :=
@@ -174,20 +196,23 @@ theorem Annotation.span (h : Annotation stop s ty t) : Span s t := by
 def lookup (part : HeaderPart) (defaults : PlaceTypes) (supplied : Option String) (n : String) :=
   supplied <|> part.declaredType? n <|> (defaults.named[n]? <|> defaults.defaultType)
 
-inductive Typed (part : HeaderPart) (defaults : PlaceTypes) (m : String) (supplied : Option String) : List String → List Parameter → Prop
-  | nil : Typed part defaults m supplied [] []
-  | field (found : lookup part defaults supplied n = some ty) (rest : Typed part defaults m supplied ns xs) :
-      Typed part defaults m supplied (n :: ns) (⟨[],n,ty,inputMode part defaults m supplied n,inheritedOpening part defaults m supplied n,none,false⟩ :: xs)
+inductive Typed (part : HeaderPart) (defaults : PlaceTypes) (supplied : Option String) :
+    List (String × String) → List Parameter → Prop
+  | nil : Typed part defaults supplied [] []
+  | field (found : lookup part defaults supplied n = some ty) (rest : Typed part defaults supplied ns xs) :
+      Typed part defaults supplied ((n,m) :: ns) (⟨[],n,ty,inputMode part defaults m supplied n,inheritedOpening part defaults m supplied n,none,false⟩ :: xs)
 
 theorem parameter_iff : Reads (parameter part defaults m ann n) s p t ↔
     ∃ ty, lookup part defaults ann n = some ty ∧ p = ⟨[],n,ty,inputMode part defaults m ann n,inheritedOpening part defaults m ann n,none,false⟩ ∧ s = t := by
   unfold parameter lookup PlaceTypes.lookup
   cases ann <|> part.declaredType? n <|> (defaults.named[n]? <|> defaults.defaultType) <;> simp [eq_comm]
 
-theorem typed_iff {ns : List String} : Reads (ns.mapM (parameter part defaults m ann)) s ps t ↔ Typed part defaults m ann ns ps ∧ s = t := by
+theorem typed_iff {ns : List (String × String)} :
+    Reads (ns.mapM fun (n,m) => parameter part defaults m ann n) s ps t ↔ Typed part defaults ann ns ps ∧ s = t := by
   induction ns generalizing s ps with
   | nil => simp; intro _; exact ⟨fun e => by cases e; exact .nil, fun h => by cases h; rfl⟩
   | cons x xs ih =>
+    obtain ⟨n,m⟩ := x
     simp [List.mapM_cons,parameter_iff,ih,and_assoc,exists_and_left]
     constructor
     · rintro ⟨_,_,⟨_,known,rfl,rfl⟩,_,tail,rfl,rfl⟩
@@ -195,17 +220,18 @@ theorem typed_iff {ns : List String} : Reads (ns.mapM (parameter part defaults m
     · rintro ⟨h,rfl⟩
       cases h with | field known tail => exact ⟨_,_,⟨_,known,rfl,rfl⟩,_,tail,rfl,rfl⟩
 
-theorem Typed.names (h : Typed part defaults m ann ns ps) : ps.map Parameter.name = ns := by
+theorem Typed.names (h : Typed part defaults ann ns ps) : ps.map Parameter.name = ns.map Prod.fst := by
   induction h <;> simp_all
 
-theorem Typed.fields (h : Typed part defaults m ann ns ps) (x : Parameter) (mem : x ∈ ps) :
-    x.mode = inputMode part defaults m ann x.name ∧ lookup part defaults ann x.name = some x.ty := by
+theorem Typed.fields (h : Typed part defaults ann ns ps) (x : Parameter) (mem : x ∈ ps) :
+    ∃ m, (x.name,m) ∈ ns ∧ x.mode = inputMode part defaults m ann x.name ∧ lookup part defaults ann x.name = some x.ty := by
   induction h with
   | nil => simp at mem
   | field ty _ ih =>
     rcases List.mem_cons.mp mem with rfl | rest
-    · exact ⟨rfl,ty⟩
-    · exact ih rest
+    · exact ⟨_,.head _,rfl,ty⟩
+    · obtain ⟨m,member,field⟩ := ih rest
+      exact ⟨m,.tail _ member,field⟩
 
 def OpeningFields (s : Cursor) (fs : List String) (t : Cursor) :=
   ((token s).text = ".." ∧ [] = fs ∧ advance s = t) ∨

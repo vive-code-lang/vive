@@ -112,7 +112,7 @@ pub fn caller x:word -> a b c:word => x, next(x)?, x +% 2
     def test_import_emitted_roles(self):
         self.source.write_text("""signature Pair take left right:word
 signature Job(..pair:Pair, go:bool)
-pub proc exchange(?total:word, ..job:Job, fee:word=7) -> job.pair.right total job.pair.left ! job.pair.left job.pair.right
+pub proc exchange(total?:word, ..job:Job, fee:word=7) -> job.pair.right total job.pair.left ! job.pair.left job.pair.right
   if job.go return job.pair.right, job.pair.left +% fee, job.pair.left
   fail job.pair.left, job.pair.right
 
@@ -420,14 +420,14 @@ pub fn caller(n:word) -> x y flag:word
         assert observe(fn, 256) == (11, 12, 0)
 
     def test_interleaved_result_and_returned_take(self):
-        source = """signature Exchange(?out:word, take old:word, add:word) -> out old ! old
+        source = """signature Exchange(take old:word, out? add:word) -> out old ! old
 proc exchange:Exchange
   if add == 0 fail old
   return old +% add, old
 
 pub fn caller(seed:word) -> old incremented ok:word
   old = 9
-  invoke exchange(incremented, old, seed) else refused
+  invoke exchange(old, incremented, seed) else refused
   return old, incremented, 1
   refused:
   return old, 0, 0

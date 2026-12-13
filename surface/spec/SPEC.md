@@ -131,7 +131,7 @@ In the typed CPU profile, this rule supersedes graph-wide exclusions, caller cou
 
 <!-- vive:check -->
 ```vive
-pub proc split(?low:word, val x:word, ?high:word) -> low high ! low
+pub proc split(low?:word, val x:word, high?:word) -> low high ! low
   if x == 0
     fail 7
   return x & 15, x >> 4
@@ -142,7 +142,7 @@ pub fn rejoin(x:word):word
   return low
 ```
 
-Here `?low` and `?high` start vacant. `val x` supplies a word between them. The caller passes all three places to `invoke split(low, x, high)`.
+Here `low?` and `high?` start vacant. `val x` supplies a word between them. The caller passes all three places to `invoke split(low, x, high)`.
 
 | Exit | Results in declared order | What `rejoin` observes |
 | --- | --- | --- |
@@ -289,8 +289,10 @@ on a private function widens access to that sibling alone.
 
 Use `proc` when the header places vacant slots among its inputs or
 names a Core frame state. A reused signature follows the same rule.
-In `proc exchange(?out:word, take old:word, add:word) -> out old ! old`,
-the first physical slot is vacant at entry. A logical call takes just
+A role header can declare a single unnamed result with `):T` and use
+`=>` for an expression body.
+In `proc exchange(take old:word, out? add:word) -> out old ! old`,
+the second physical slot is vacant at entry. A logical call takes just
 `old` and `add`. Success fills `out` and returns `old`. Refusal
 returns `old` in its original slot and keeps `out` vacant.
 [Interleaved slots](../../core/tests/integration/source_forms/logical_calls/declarations.py)
@@ -334,7 +336,7 @@ Each condition runs once if execution reaches it. Only a selected return evaluat
 
 Use `if` and `else if` to choose among updates. Only the selected statement evaluates the destination's indices and the new value. Without an `else`, all conditions can be false and leave the destination in its prior state. [Ordered updates](../SYNTAX.md#assign-the-first-matching-value)
 
-A `?place:Type` parameter reserves a vacant position anywhere in the caller’s frame. Its inclusion in each exit determines whether that exit publishes a value. A reserved place omitted from both exits provides scratch storage. The list after `!` names outputs or consumed inputs that must be live on refusal. A typed place after `!` introduces a fresh failure-only output. For example, B-tree entry returns an occupied handle and its value on success, and a vacant handle on refusal.
+Write `name?` to reserve a vacant slot anywhere in the caller’s frame. In `(low? x high?:word)`, all three are words. Only `x` is live. Every slot in a group with an access mode must be live. A reserved slot becomes live on each exit that lists it. Omit it from both exits for scratch storage. The list after `!` names outputs or consumed inputs that must be live on refusal. A typed place after `!` introduces a fresh failure-only output. For example, B-tree entry returns an occupied handle and its value on success, and a vacant handle on refusal.
 
 A lexical `signature name(...)` shares an interface among `fn name: signature` declarations in the same physical module. Ordinary Core callers and package exports use the resulting physical signature directly.
 
@@ -3432,9 +3434,9 @@ core-binding = ( function-header | frame-header ), "=", "core", [ "(", CORE-NAME
 frame-header = procedure-visibility, "proc", place-name, [ "cold" ], ( frame-signature | ":", place-path ), [ authority ] ;
 frame-procedure = frame-header, logical-body ;
 frame-signature = "(", [ frame-formal, { ",", frame-formal } ], ")",
-                  ( "ok", frame-arguments, "err", frame-arguments | [ "->", frame-roles ], [ "!", frame-roles ] ) ;
+                  ( "ok", frame-arguments, "err", frame-arguments | [ ":", role-type | "->", frame-roles ], [ "!", frame-roles ] ) ;
 frame-roles = frame-state, { ",", frame-state } | named-outputs ;
-frame-formal = frame-state | [ "take" | "val" | "read" | "edit" | "?" ], ( frame-word | frame-slot, { frame-slot }, ":", role-type ) ;
+frame-formal = frame-state | [ "take" | "val" | "read" | "edit" ], ( frame-word | frame-slot, { frame-slot }, ":", role-type ) ;
 frame-slot = CORE-NAME, [ "?" ] ;
 frame-state = "%", CORE-NAME, [ ".", CORE-NAME ] ;
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
@@ -3462,10 +3464,10 @@ authority = "!", "{", [ "spawn" ], "}" ;
 procedure-signature = ( logical-signature | ":", place-path ), [ authority ] ;
 function-header = procedure-visibility, "fn", place-name, [ "cold" ], [ "open", "in", frame-word ],
                   [ progress ], [ "[", arithmetic-mode, "]" ], [ procedure-signature | authority ] ;
-logical-procedure = function-header, ( "=>", logical-body-results, NEWLINE | logical-body ) ;
+logical-procedure = function-header, logical-body ;
 (* In the token stream of a logical body, a physical line break inside
    open parentheses is whitespace. The next NEWLINE occurs at depth zero. *)
-logical-body = NEWLINE, INDENT, [ code-default ], logical-statements, DEDENT ;
+logical-body = "=>", logical-body-results, NEWLINE | NEWLINE, INDENT, [ code-default ], logical-statements, DEDENT ;
 code-default = "codes", ":", ( code-imports, [ [ "," ], "*", code-imports ] | "*", code-imports ), NEWLINE ;
 code-imports = code-import, { [ "," ], code-import } ;
 code-import = catalog-name, [ ":", ":", "*" ] ;

@@ -82,6 +82,9 @@ private def checkTemplates (pair : CoreSyntax.Composition.Reference sg cg) : IO 
   for path in ["../../core/tests/integration/typed_modules/places.vive",
                "../../core/spec/examples/typed-grants.vive","../../core/spec/examples/grouped-provider.vive"] do
     discard <| IO.ofExcept (pair.read path (← IO.FS.readFile path))
+  let interleaved := "pub proc next(scratch? n:word):word => n +% 1\n"
+  discard <| IO.ofExcept (pair.read "interleaved" interleaved)
+  discard <| IO.ofExcept (pair.prepare "interleaved" interleaved)
   let roles := "pub policy fn next(result:word):word = core(out)\n"
   let block := roles ++ "  add out result 1\n  return ok\nend\n"
   discard <| IO.ofExcept (pair.read "roles" block)

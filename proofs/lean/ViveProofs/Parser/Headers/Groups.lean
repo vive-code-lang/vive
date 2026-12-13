@@ -148,13 +148,11 @@ theorem mode.allowed (h : mode part s m t) :
     split
     · simp [permitted]
     simp only [mode] at h
-    split at h
-    · simp [permitted,h.1]
-    · rcases h with ⟨active,rfl,_⟩ | ⟨_,rfl,_⟩
-      · have marker := active.2
-        simp [permitted,shared] at marker ⊢
-        exact Or.inr (Or.inr marker)
-      · simp [permitted]
+    rcases h with ⟨active,rfl,_⟩ | ⟨_,rfl,_⟩
+    · have marker := active.2
+      simp [permitted,shared] at marker ⊢
+      exact Or.inr (Or.inr marker)
+    · simp [permitted]
 
 open Grammar.Lexical (Name Subsequent Initial)
 
@@ -175,7 +173,7 @@ def FieldLabel (part : HeaderPart) (n : String) : Prop :=
   | .results _ | .suffix _ => RoleName n
   | _ => Name n true
 
-private theorem seriesNames {P : String → Prop} (seq : Declarations.Series more r s ns t)
+private theorem seriesNames {P : α → Prop} (seq : Declarations.Series more r s ns t)
     (valid : ∀ {u n v}, r u n v → P n) : ∀ n ∈ ns, P n := by
   induction seq with
   | stop => simp
@@ -194,6 +192,15 @@ theorem FieldName.valid (h : FieldName part s n t) : FieldLabel part n := by
 theorem Names.valid (h : Names stop part s names t) : ∀ n ∈ names, FieldLabel part n := by
   cases h with | group x rest => exact List.forall_mem_cons.mpr ⟨x.valid,seriesNames rest FieldName.valid⟩
 
+private theorem Slots.valid (h : Slots stop part m s entries t) (mark : mode part u m v) :
+    ∀ e ∈ entries, FieldLabel part e.1 ∧ permitted part (inputMode part defaults e.2 ty e.1) := by
+  have valid {s e t} (field : Slot part m s e t) :
+      FieldLabel part e.1 ∧ permitted part (inputMode part defaults e.2 ty e.1) := by
+    rcases field with ⟨_,_,n,⟨rfl,_,_,rfl,_⟩ | ⟨_,rfl,_⟩⟩
+    · exact ⟨n.valid,by simp [inputMode,permitted,show "out".isEmpty = false from rfl]⟩
+    · exact ⟨n.valid,mark.allowed⟩
+  cases h with | group first rest => exact List.forall_mem_cons.mpr ⟨valid first,seriesNames rest valid⟩
+
 private def Valid (part : HeaderPart) (x : Parameter) :=
   (if x.inputPath.isEmpty then FieldLabel part x.name
     else x.name = Parameter.slotName x.inputPath ∧ ∀ n ∈ x.inputPath, Name n true) ∧ permitted part x.mode
@@ -206,7 +213,7 @@ private theorem Valid.role (h : Valid part x) : RoleName x.name ∧ permitted pa
   · rw [name.1]
     exact .grouped name.2
 
-private theorem Typed.unqualified (h : Typed part defaults m ann ns ps) :
+private theorem Typed.unqualified (h : Typed part defaults ann ns ps) :
     ∀ x ∈ ps, x.inputPath = [] := by
   induction h <;> simp_all
 
@@ -220,16 +227,16 @@ private theorem Group.fields (h : Group stop part defaults s ps t) :
   rcases h with ⟨⟨rfl,_⟩,_,⟨_,_,name,_,_,rfl⟩,rfl⟩ | ⟨_,h⟩
   · exact List.forall_mem_singleton.mpr ⟨name.2.1,by simp [permitted]⟩
   obtain ⟨_,_,m,⟨_,group⟩ | ⟨_,group⟩⟩ := h
-  · obtain ⟨_,⟨_,_,_,_,n,_,_,_,_,rfl⟩,rfl⟩ := group
+  · obtain ⟨_,⟨_,_,_,n,_,_,_,_,rfl⟩,rfl⟩ := group
     refine List.forall_mem_singleton.mpr ⟨?_,m.allowed⟩
     cases part <;> first | exact n.valid | exact .written n.valid
   · obtain ⟨_,_,ns,_,_,xs,_,types,defaults⟩ := group
     have valid : ∀ x ∈ xs, Valid part x := by
       intro x mem
       simp only [Valid,types.unqualified x mem,List.isEmpty_nil,↓reduceIte]
-      refine ⟨ns.valid _ (types.names ▸ List.mem_map.mpr ⟨x,mem,rfl⟩),?_⟩
-      rw [(types.fields x mem).1]
-      exact m.allowed
+      obtain ⟨_,member,access,_⟩ := types.fields x mem
+      rw [access]
+      exact ns.valid m _ member
     rcases defaults with ⟨_,rfl,_⟩ | ⟨_,_,_,_,rfl⟩
     · exact valid
     · intro x mem

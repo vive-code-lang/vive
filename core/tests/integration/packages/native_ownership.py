@@ -139,7 +139,7 @@ def logical_results(work):
     (provider/"vive.toml").write_text('[package]\nlanguage="1"\nname="update"\nversion="1"\n')
     step = provider/"lib.vive"
     step.write_text("""places: word
-pub proc step(?right, edit count, ?left) -> left right ! left
+pub proc step(right?, edit count, left?) -> left right ! left
   count +%= 1
   left = count
   guard count < 10

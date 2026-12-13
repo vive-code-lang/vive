@@ -51,10 +51,10 @@ def roleHeader? (d : Declaration) (result? : Option String) (offset : Nat) : Opt
   let ty := fun (f : Formal) => Frame.mapAnchors (f.type.getD "vacant") label
   let param := fun (f : Formal) =>
     let path := (paths[f.name]?).getD [f.name]
-    let mode := if !f.live then "?" else match f.mode with
+    let mode := if !f.live then "" else match f.mode with
       | .edit => "edit " | .value => "val " | .place => "take " | .read => ""
     let init := (defaults[f.name]?).elim "" (fun v => "=" ++ toString v)
-    (path.dropLast,mode ++ path.getLast! ++ ":" ++ ty f ++ init)
+    (path.dropLast,mode ++ path.getLast! ++ (if f.live then ":" else "?:") ++ ty f ++ init)
   let (groups,ins) := arguments offset (declared.map param)
   let exit := fun (mark : String) (names : List String) (seen : String → Bool) =>
     let fields := names.map fun n => if seen n then label n else n ++ ":" ++ ty byName[n]!

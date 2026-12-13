@@ -54,7 +54,7 @@ namespace
 
 namespace heap
   arithmetic wrapping
-  pub proc init<T>(?heap, cap) -> heap
+  pub proc init<T>(heap?, cap) -> heap
     let cells
     buffer.init cells cap ?
     pack heap cells

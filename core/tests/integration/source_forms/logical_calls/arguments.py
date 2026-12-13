@@ -817,7 +817,7 @@ pub fn caller ..Banks -> a b c
         left[1] = 0
         assert observe(fn, left, 2, 0, right, 1, 1) == (7, 99, 0)
         assert left[1] == 42
-        for signature in ("signature Frame(x, ?hidden)", "signature Frame(x) -> y"):
+        for signature in ("signature Frame(x, hidden?)", "signature Frame(x) -> y"):
             path = self.work / "bad.vive"
             path.write_text(f"places: word\n{signature}\nfn f(..Frame) -> y => x\n")
             self.assert_rejected([VIVE, "check", path], "inputs only")

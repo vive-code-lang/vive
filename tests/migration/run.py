@@ -56,6 +56,7 @@ OUTCOMES = {
     "templates": 307,
     "tuple_choices": 537214,
     "tuples": 48,
+    "vacant_slots": 756,
     "values": 46,
 }
 

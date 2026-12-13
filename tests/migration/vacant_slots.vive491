@@ -1,0 +1,12 @@
+places: word
+signature Split(?low high, val n) -> low high ! high
+fn split:Split
+  if n == 0 fail 7
+  return n, n +% 1
+
+fn main():word
+  if try invoke split(a, b, 0)
+    return 0
+  if try invoke split(c, d, 5)
+    return b * 100 + c * 10 + d
+  return 0

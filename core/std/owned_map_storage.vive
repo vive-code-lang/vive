@@ -18,7 +18,7 @@ signature KeyQuery ..ReadMap query:&K
 instantiate HashBuckets hm HmBucket
 
 
-pub proc map_init<K,V>(?map:HashMap<K,V>, reserve) -> map
+pub proc map_init<K,V>(map?:HashMap<K,V>, reserve) -> map
   let mask:word
   let cells:slots<HmBucket<K,V>>
   expand AllocateBuckets hm_buckets ..

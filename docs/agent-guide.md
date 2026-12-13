@@ -76,7 +76,7 @@ A **place** is typed storage, live or vacant. Logical results follow `->` in ord
 | `edit x:T` | `edit x` | Completed updates survive refusal. |
 | `take x:T` | `move x` | Callee owns x. List x on exits returning it. |
 | `x:&T` | `&item` or an existing reference | Shared borrow. The owner stays live. |
-| `?out:T` in `proc` | Vacant frame slot | May sit between inputs. Exits specify liveness. |
+| `out?:T` in `proc` | Vacant frame slot | May sit between inputs. Exits specify liveness. |
 | `-> out:T` | Bind result | Fresh on success. Add `! out` to publish on both exits. |
 | `! reason:T` | Supply frame destination | Fresh on refusal. Success-only outputs stay vacant. |
 
@@ -243,14 +243,14 @@ Within `with ambient`, covered floating operators use the host thread’s enviro
 | `invoke parse src y else bad` | Jump to `bad:` on refusal. |
 | `invoke parse src y -> good, bad` | Name both continuations. `either` joins compatible states. |
 
-Logical calls supply live inputs. `invoke` takes parameters including `?slot`, then fresh `->` and `!` places. Use `..` for matching names and groups, `()` for none. In `if try invoke read(..g, value: n, code: why)`, g supplies inputs. Defaults fill skipped and trailing inputs.
+Logical calls supply live inputs. `invoke` also takes vacant slots in declaration order, then fresh `->` and `!` places. Use `..` for matching names and groups, `()` for none. In `if try invoke read(..g, value: n, code: why)`, g supplies inputs. Defaults fill skipped and trailing inputs.
 
 `bounds.vive`
 
 ```vive
 places: word
 
-proc interval(?first, start, count) -> first past
+proc interval(first? start count) -> first past
   stop := start + count
   return start stop
 

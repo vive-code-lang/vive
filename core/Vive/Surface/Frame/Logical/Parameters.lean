@@ -31,7 +31,6 @@ def HeaderPart.declaredType? (part : HeaderPart) (name : String) : Option String
 def parameterMode : HeaderPart → Parse String
   | .places | .roles | .results _ | .suffix _ => pure ""
   | .inputs => do
-    if ← Surface.accept "?" then return "out"
     let next := symbolText (← Surface.peekAt 1)
     if (Identifier.valid next true || next == "..") && ["edit","take","val","view"].contains (← Surface.peek).text then
       return (← Surface.take).text
@@ -55,9 +54,23 @@ def exitName (known : PlaceTable) : Parse String := do
     Surface.syntaxError t s!"unknown input group member '{String.intercalate "." path}'"
   return name
 
-def parameterNames (stop : List String) : HeaderPart → Parse (List String)
-  | .results known | .suffix known => parameterNamesWith stop (exitName known)
-  | _ => parameterNamesWith stop symbol
+def fieldName : HeaderPart → Parse String
+  | .results known | .suffix known => exitName known
+  | _ => symbol
+
+def parameterNames (stop : List String) (part : HeaderPart) :=
+  parameterNamesWith stop (fieldName part)
+
+/-- Each entry slot has its own occupancy, even when it shares a type. -/
+def namedSlot (part : HeaderPart) (mode : String) : Parse (String × String) := do
+  let name ← fieldName part
+  if part matches .inputs then
+    let marker ← Surface.peek
+    if marker.text == "?" then
+      unless mode.isEmpty do Surface.syntaxError marker s!"{mode} input '{name}' must be live"
+      discard Surface.take
+      return (name,"out")
+  return (name,mode)
 
 def annotation (stop : List String) : Parse (Option String) := do
   if ← Surface.accept ":" then return some (← typeWord ("," :: stop))
@@ -153,7 +166,6 @@ def openingBefore? (separator : Option String) : Parse (Option (Token × List Pl
     absent. Named signatures have already been spliced. -/
 def openedParameter (stop : List String) (part : HeaderPart) (mode : String) (defaults : PlaceTypes) : Parse Parameter := do
   let marker ← Surface.peek
-  if mode == "out" then Surface.syntaxError marker "cannot open a vacant parameter"
   let all ← Surface.accept ".."
   let n ← symbol
   let binding ← selection (marker.toSite.token n) all none
@@ -176,18 +188,18 @@ def readDefault (part : HeaderPart) (ps : List Parameter) : Parse (List Paramete
 
 /-- A written annotation takes precedence over the positional default.
     A named place type is itself a declaration. -/
-def receiverTypes (part : HeaderPart) (defaults : PlaceTypes) (names : List String) : PlaceTypes :=
+def receiverTypes (part : HeaderPart) (defaults : PlaceTypes) (names : List (String × String)) : PlaceTypes :=
   match part,names with
-  | .inputs, receiver :: _ =>
+  | .inputs, (receiver,_) :: _ =>
     if defaults.inlineOpen then {defaults with named := defaults.named.insertIfNew receiver "ref<Self>"} else defaults
   | _, _ => defaults
 
 def namesGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) (mode : String) : Parse (List Parameter) := do
   let stop := if part matches .inputs then "=" :: stop else stop
-  let names ← parameterNames stop part
+  let names ← parameterNamesWith stop (namedSlot part mode)
   let ty ← annotation stop
   let defaults := receiverTypes part defaults names
-  readDefault part (← names.mapM (parameter part defaults mode ty))
+  readDefault part (← names.mapM fun (n,m) => parameter part defaults m ty n)
 
 /-- A loan names one typed input role. Its selection stays with the
     owner, and the ordinary reference type supplies read permission. -/
