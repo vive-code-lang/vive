@@ -51,6 +51,7 @@ class Draft(Source):
         self.arguments = {(file, line, col): (Path(dest), row, offset)
                           for (file, (line, col)), (dest, (row, offset)) in report["arguments"]}
         self.signatures = report["signatures"]
+        self.shared_roles = {}
         self.spawn = report["spawn"]
         self.procedures = report["procedures"]
         self.sources = list(map(Path, report["sources"]))

@@ -99,6 +99,26 @@ def aliased_values(work, draft, vive):
     assert denied.returncode and b"Small" in denied.stderr, denied
 
 
+def mixed_packet(work, draft, vive):
+    for body in ("policy.vive", "policy-core.vive"):
+        app = work / Path(body).stem
+        archived("core/tests/integration/packages/mixed", app,
+                 ("interface.vive", "reader.vive", "client.vive", "vive.toml", body))
+        if body == "policy-core.vive":
+            manifest = app / "vive.toml"
+            manifest.write_text(manifest.read_text().replace('core = [', 'core = ["policy-core.vive", ')
+                                .replace('surface = ["policy.vive"]', ''))
+        reader = app / "reader.vive"
+        reader.write_text(reader.read_text().replace("value", "slot"))
+        assert main(["--write", str(app)], draft=draft, vive=vive) == 0
+        for index, expected in (("0", True), ("1", False)):
+            args = ["--inputs", "hex:01000000", index]
+            typed = run(vive, "run", app, "--entry", "packet.valid", *args)
+            frame = run(vive, "run", app, "--entry", "packet.accept", *args)
+            assert typed["result"] is expected
+            assert frame == {"status": "ok", "result": int(expected)}
+
+
 def value_results(work, draft, vive):
     folder = work / "values"
     archived("surface/tests/propagation", folder, ("program.vive",))
@@ -185,6 +205,7 @@ def check(draft, vive):
         projected_task(Path(tmp), draft, vive)
         value_results(Path(tmp), draft, vive)
         rounding(Path(tmp), draft, vive)
+        mixed_packet(Path(tmp), draft, vive)
         scopes.replay(Path(tmp), draft, vive)
         prefixes(Path(tmp), draft, vive)
         aliased_values(Path(tmp), draft, vive)

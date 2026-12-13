@@ -76,7 +76,8 @@ def check_files(vive, paths, files, result):
 def compare_signatures(src, signatures, prefix=""):
     visible = {s["name"]: s for s in signatures if s["public"] and s["scope"] != "imported"}
     module = None
-    for old in src.signatures:
+    authored = [s for s in src.signatures if s["name"] not in src.shared_roles]
+    for old in [*authored, *src.shared_roles.values()]:
         if not old["public"] or old["scope"] != "local":
             continue
         name = prefix + old["name"]

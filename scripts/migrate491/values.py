@@ -50,8 +50,9 @@ class Module:
         self.frames = {s["name"]: s for s in signatures if s["kind"] == "logical"}
         self.domains = {self.lexical(n): (int(lo), int(hi)) for n, (lo, hi) in checked.get("domains", {}).items()}
         self.products = {self.lexical(n) for n in checked.get("records", {})}
-        self.tags = {self.lexical(n): {tag for tag, _ in arms}
-                     for n, arms in checked.get("sums", {}).items()}
+        self.tags = {self.lexical(n): dict(arms) for n, arms in checked.get("sums", {}).items()}
+        self.projections = report.get("projections", set())
+        self.value_bodies.update(self.projections)
         self.instances = defaultdict(list)
         for f in self.functions.values():
             if origin := f.get("template_instance"):
@@ -163,6 +164,8 @@ class Function:
             name = "Result." + name + result[6:]
         elif name in tags:
             name = result + "." + name
+        elif key in m.projections:
+            suffix = "?"
         elif name in m.frames and key not in m.plans:
             fn = m.frames[name]
             for pos, param in enumerate(fn["parameters"]):

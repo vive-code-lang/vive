@@ -40,6 +40,7 @@ For a [caller with a scoped owner](../tests/migration/permit.vive491), the draft
 | Draft behavior | What the 1.0 caller should see |
 | --- | --- |
 | Braced values | A bare `return;` refuses with `fail`. A stored `Result` projection becomes a match. Earlier arguments run first, and `&&` and `||` inspect the right operand only when needed. A copyable named result remains available for later reads. |
+| Mixed package calls | A shared declaration keeps its nominal parameter and result types. When a physical body implements a mapped variant, a private helper retains the original slots and `match try` constructs the declared tag and payload on each exit. For a physical call of a value body, a helper converts between the slot and value types. Review any changed frame that is also a native export. |
 | Package variants | When a value body implements a mapped interface, its callers match the stored variant. The patch keeps the public launch grant and selects `result` in the package's standard modules when needed. Mapped native exports and physical providers need an adapter preserving each exit. |
 | [Repeated type or arithmetic defaults](../tests/migration/policies.vive491) | Each indented `namespace` group keeps its original procedure prefix, place types and arithmetic. Dedenting restores the enclosing defaults. |
 | Count loops and byte stores | The loop converts a named numeric bound to `word` and gives the index its original type inside the body. An octet store converts a named numeric value to `word` and still refuses a value above 255. |

@@ -133,6 +133,7 @@ def same_roles(roles, actual, names, binders):
 
 def observe_project(path: Path, draft: Path, features=()):
     from .draft import Draft, _run, collect, locate_site
+    from .mixed import bind
 
     draft = draft.resolve()
     inputs = plan(draft, path.resolve(), features)
@@ -201,6 +202,8 @@ def observe_project(path: Path, draft: Path, features=()):
     collect(sources, traces)
     for src in sources.values():
         manifests[src.manifest].update(import_dependencies(src, dependencies[src.manifest]))
+    for package in local:
+        bind(package, sources)
     return manifests, sources
 
 
