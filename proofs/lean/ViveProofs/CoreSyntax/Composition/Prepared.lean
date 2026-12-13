@@ -82,12 +82,22 @@ def Emitted (r : Reference s c) (path text : String) (types : TypeScope) (out : 
   Program r.rules r.storage.rules path (generated text out) ⟨types,.prepared⟩ ∨
     out.isSome ∧ Trivia path (generated text out)
 
+inductive PreparedText (r : Reference s c) (path text : String) (types : TypeScope) (out : Option Expansion) where
+  | program (certificate : Certificate r path (generated text out) ⟨types,.prepared⟩)
+  | trivia (empty : out.isSome ∧ Trivia path (generated text out))
+
 structure CheckedModule (r : Reference s c) (path text : String)
     (deps : TemplateScope) (types : TypeScope) (codes : Codes) where
   original : Certificate r path text {types}
   out : Option Expansion
   expansion : Preparation path text deps out codes
-  emitted : Emitted r path text types out
+  prepared : PreparedText r path text types out
+
+theorem CheckedModule.emitted (cert : CheckedModule r path text deps types codes) :
+    Emitted r path text types cert.out := by
+  cases cert.prepared with
+  | program c => exact .inl c.program
+  | trivia h => exact .inr h
 
 theorem CheckedModule.compiler (cert : CheckedModule r path text deps types codes)
     (cached : Vive.Source.prepareFrame text (some path) deps exports nominalNames codes = .ok frame) :
@@ -105,9 +115,9 @@ def Reference.readModule (r : Reference s c) (path text : String)
   | .ok out =>
     let body := generated text out
     match r.read path body ⟨types,.prepared⟩ with
-    | .ok cert => return ⟨original,out,preparation_iff.mp ok,.inl cert.program⟩
+    | .ok cert => return ⟨original,out,preparation_iff.mp ok,.program cert⟩
     | .error reason =>
-      if h : out.isSome ∧ Trivia path body then return ⟨original,out,preparation_iff.mp ok,.inr h⟩
+      if h : out.isSome ∧ Trivia path body then return ⟨original,out,preparation_iff.mp ok,.trivia h⟩
       else .error reason
 
 theorem Reference.readModule_iff (r : Reference s c) :

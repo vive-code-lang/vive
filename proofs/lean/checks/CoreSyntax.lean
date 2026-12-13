@@ -237,7 +237,7 @@ run_cmd
   if (reference.readDocument "import no.path\n").isOk then throwError "expected file names or paths"
   let template := "pub fragment Increase syntax x\n  {x} += 1"
   let library ← IO.ofExcept (pair.readModule "increment" template)
-  unless library.out.any (fun out => decide (CoreSyntax.Composition.Trivia "increment" out.source)) do
+  unless library.prepared matches .trivia _ do
     throwError "expected no remaining declarations in an uninstantiated fragment"
   for bad in [template.replace "+= 1" "+=", "# Empty source"] do
     if (pair.readModule "invalid" bad).isOk then throwError "expected a complete original program"
