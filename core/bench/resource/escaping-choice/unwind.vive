@@ -1,7 +1,7 @@
-import choice.vive
-import handles.vive
+import "choice.vive" (Choice, choose, left_choice, right_choice)
+import "handles.vive" (HeldFile, hold_file, use_file)
 
-private proc acquire in arm:word tag:word choice?:Choice<HeldFile,owner> ok = choice err =
+proc acquire(arm:word, tag:word, choice?:Choice<HeldFile,owner>) ok = choice err =
   locals file:HeldFile heap:owner observed:word
   eq arm 0 -> file_arm heap_arm
 file_arm:
@@ -21,7 +21,7 @@ refused:
 end
 
 # The ordinary refusal returns to the caller. A fault skips that continuation.
-private proc interrupt in edge:word trace:mutbytes ok = err =
+proc interrupt(edge:word, trace:mutbytes) ok = err =
   locals scratch:owner
   eq edge 0 -> refuse crash
 refuse:
@@ -35,7 +35,7 @@ short:
   return err
 end
 
-proc unwind_choice in arm:word tag:word edge:word trace:mutbytes ok = err =
+pub proc unwind_choice(arm:word, tag:word, edge:word, trace:mutbytes) ok = err =
   locals choice:Choice<HeldFile,owner> file:HeldFile heap:owner observed:word
   call acquire arm tag choice ?
   call choose<HeldFile,owner> choice file heap -> file_arm heap_arm

@@ -1,9 +1,9 @@
-import ../choice.vive
+import "../choice.vive" (Choice, choose, left_choice, right_choice)
 
-resource One value:word
-resource Two first:word second:word
+pub resource One value:word
+pub resource Two first:word second:word
 
-private proc make_row in arm:word x:word y:word row?:Choice<One,Two> ok = row err =
+proc make_row(arm:word, x:word, y:word, row?:Choice<One,Two>) ok = row err =
   locals one:One two:Two a:word b:word
   set a x
   eq arm 0 -> single paired
@@ -24,7 +24,7 @@ refused_two:
   return err
 end
 
-private proc score_row in row:Choice<One,Two> value?:word ok value err value
+proc score_row(row:Choice<One,Two>, value?:word) ok value err value
   locals one:One two:Two a:word b:word
   call choose<One,Two> row one two -> single paired
 single:
@@ -37,7 +37,7 @@ paired:
   return ok
 end
 
-private proc drain in table:buffer<Choice<One,Two>> digest:word ok digest err digest
+proc drain(table:buffer<Choice<One,Two>>, digest:word) ok digest err digest
   locals row:Choice<One,Two> value:word
 next:
   buffer.take table row -> one empty
@@ -53,7 +53,7 @@ empty:
   return ok
 end
 
-proc choice_table in n:word seed:word mode:word result?:word ok = result err =
+pub proc choice_table(n:word, seed:word, mode:word, result?:word) ok = result err =
   locals table:buffer<Choice<One,Two>> row:Choice<One,Two> i:word x:word y:word arm:word digest:word unused:word
   set i 0
   set x seed

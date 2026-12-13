@@ -18,8 +18,9 @@ def run(args, **kwargs):
 
 def check_boundaries(vive, out):
     provider = HERE.parent / "owned-read/protocol.vive"
-    imports = "".join(f"import {os.path.relpath(path, out)}\n"
-                      for path in [provider, HERE / "choice.vive"])
+    choice = HERE / "choice.vive"
+    imports = (f'import "{os.path.relpath(provider, out)}" (LateAck)\n'
+               f'import "{os.path.relpath(choice, out)}" (Choice, left_choice)\n')
     forwarded = out / "forward.vive"
     forwarded.write_text(imports + """
 proc keep in slot:slice<word> late:LateAck@slot ok slot late err slot late

@@ -34,7 +34,7 @@ def main():
     (out / "unwind_generated.c").write_text(c)
     source = src.read_text()
     for module in ("choice.vive", "handles.vive"):
-        source = source.replace("import " + module, "import " + os.path.relpath(HERE / module, out))
+        source = source.replace(f'"{module}"', f'"{os.path.relpath(HERE / module, out)}"')
     for label, ty in (("hidden", "Choice<HeldFile,owner>"), ("mandatory", "HeldFile")):
         invalid = out / (label + ".vive")
         invalid.write_text(source + f"""
