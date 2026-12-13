@@ -79,7 +79,7 @@ theorem supplied (init : Inputs p.records a.proc.decl args) (st : Storage (param
   obtain ⟨y,fit,rfl⟩ := exists_wire shape
   rw [representation_box fit] at repr_
   cases repr_
-  exact ⟨kind,by simp [physical fit st hit]⟩
+  exact ⟨by simp [Renderer.Floating.Flow.nativeType,kind],by simp [physical fit st hit]⟩
 
 variable {out : Effect} {ret : C.Scalar.Store}
 abbrev Posted := Renderer.Floating.Hosted.Published (route a) args m out ret
