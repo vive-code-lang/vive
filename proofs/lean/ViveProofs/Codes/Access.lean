@@ -27,12 +27,12 @@ def values (t : Token) (i : Nat) : CodeRead → List Token
   | .mask => [token t (1 <<< i)]
   | .column table => [table.token t.toSite,t.toSite.token "[",token t i,t.toSite.token "]"]
 
-private theorem written {family sep colon item : Token} (plain : CodeLabel.joined? family.text (cs.atSite family.toSite) = none)
-    (syntax₁ : sep.text = ":") (syntax₂ : colon.text = ":") :
+private theorem written {family sep item : Token} (plain : CodeLabel.joined? family.text (cs.atSite family.toSite) = none)
+    (selector : sep.text = "::") :
     let prop := property? (cs.atSite family.toSite) family.text item.text tail
-    reference cs none family (sep::colon::item::tail) =
-      some ⟨family.text,item.text,if prop.isSome then 5 else 3,prop.getD .ordinal⟩ := by
-  simp [property?,reference,atRef,label,plain,syntax₁,syntax₂]
+    reference cs none family (sep::item::tail) =
+      some ⟨family.text,item.text,if prop.isSome then 4 else 2,prop.getD .ordinal⟩ := by
+  simp [property?,reference,atRef,label,plain,selector]
   split
   · cases tail[1]?.bind (fun t => CodeRead.suffix? (cs.atSite family.toSite) family.text t.text) <;> simp
   · rfl
@@ -52,31 +52,31 @@ theorem fragment_tag {read : CodeRead} (scope : group? cs f = some g) (rows : Gr
 
 /-- Substitution of any qualified read follows the source family's
     numbering, including when another family assigns the same ordinal. -/
-theorem substitute {family sep colon item : Token} (name : Grammar.Lexical.Name family.text)
+theorem substitute {family sep item : Token} (name : Grammar.Lexical.Name family.text)
     (scope : group? (cs.atSite family.toSite) family.text = some g) (rows : Group g keys)
-    (syntax₁ : sep.text = ":") (syntax₂ : colon.text = ":") (member : Has keys item.text i)
+    (selector : sep.text = "::") (member : Has keys item.text i)
     (mode : property? (cs.atSite family.toSite) family.text item.text tail = prop) (fits : prop.getD .ordinal = CodeRead.mask → i < 64)
     (rest : Rewrite cs path (values family i (prop.getD .ordinal)) (if prop.isSome then tail.drop 2 else tail) result) :
-    (cs.resolve path (family::sep::colon::item::tail).toArray).map Array.toList = result := by
+    (cs.resolve path (family::sep::item::tail).toArray).map Array.toList = result := by
   apply (resolve_iff ..).mpr
-  have ref := written (cs := cs) (tail := tail) (item := item) (unjoinedLabel name) syntax₁ syntax₂
+  have ref := written (cs := cs) (tail := tail) (item := item) (unjoinedLabel name) selector
   rw [mode] at ref
   apply RewriteCells.named ref (fragment_tag scope rows member fits)
   cases prop <;> simpa [(member_name member).2] using rest
 
 /-- An unrecognized member fails before processing the suffix. -/
-theorem missing {cs : Codes} {d : Vive.Source.Declaration} {f sep colon item : Token}
+theorem missing {cs : Codes} {d : Vive.Source.Declaration} {f sep item : Token}
     (head : d.header.words = "codes" :: f.text :: opts) (ok : Codes.add prior d = .ok (cs.atSite f.toSite))
-    (syntax₁ : sep.text = ":") (syntax₂ : colon.text = ":") (plain : item.text ≠ "*")
+    (selector : sep.text = "::") (plain : item.text ≠ "*")
     (absent : ∀ i, ¬ Has (names d.body) item.text i) :
-    (cs.resolve path (f::sep::colon::item::tail).toArray).map Array.toList = unknown path f f.text item.text := by
+    (cs.resolve path (f::sep::item::tail).toArray).map Array.toList = unknown path f f.text item.text := by
   obtain ⟨g,scope,_⟩ := family head ok
   have none_ : g.byName[item.text]? = none := by
     cases read : g.byName[item.text]? with
     | none => rfl
     | some i => exact (absent i ((tag head ok ..).mp (by simp [lookup,scope,read]))).elim
   apply (resolve_iff ..).mpr
-  apply RewriteCells.invalid (written (unjoinedSymbol (added head ok).1.1) syntax₁ syntax₂)
+  apply RewriteCells.invalid (written (unjoinedSymbol (added head ok).1.1) selector)
   simp [atRef,fragment,scope,plain,none_,unknown,Vive.Surface.failAt]
 
 /-- A whole-family fragment in a membership expression denotes exactly the

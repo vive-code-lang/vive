@@ -114,7 +114,7 @@ def operandLabelAt (ts : Array Token) (pos : Nat) : Bool := Id.run do
   for i in [pos+1:ts.size:2] do
     match ts[i]!.text with
     | "." => continue
-    | ":" => return !ts[i+1]?.any (·.text == ":")
+    | ":" => return true
     | _ => return false
   return false
 
@@ -189,7 +189,7 @@ def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) (after :
     argument. Outside it, a right shift can close two argument lists. -/
 def Parser.angleDepth (prior word : String) (depth : Nat) (inCount : Bool) : Option Nat :=
   if inCount then
-    if Identifier.valid word || word.front.isDigit || [".",":","+","-","*","/","%","]"].contains word
+    if Identifier.valid word || word.front.isDigit || [".","::","+","-","*","/","%","]"].contains word
     then some depth else none
   else match word with
   | "<" => some (depth+1)

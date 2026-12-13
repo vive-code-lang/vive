@@ -14,7 +14,7 @@ def inName (c : Char) :=
   c.isAlphanum || c == '_' || c == '-' || c == '#' || c == '`' || c == '@'
 
 def joined (number : Bool) (x y : Char) :=
-  inName x && inName y && !(number && x == '-')
+  x == ':' && y == ':' || inName x && inName y && !(number && x == '-')
 
 def words (s : String) :=
   (s.toList.splitBy (joined (s.front == '(' || s.front == '-'))).map String.mk

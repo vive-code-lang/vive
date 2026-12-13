@@ -27,7 +27,7 @@ private def defaultConstants (f : Frame.DeclarationFamily) (b : Source.HeaderBin
     let earlier := f.parameters.extract 0 i
     let codes := b.books f.file
     for j in [:ts.size] do
-      if j > 0 && [".",":"].contains ts[j-1]!.text then continue
+      if j > 0 && [".","::"].contains ts[j-1]!.text then continue
       let first := ts[j]!
       if earlier.any (·.key == first.text) then continue
       let extra ← match Frame.Codes.codeAt? first.text ts j codes with

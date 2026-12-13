@@ -196,7 +196,7 @@ def write (path : String) (scopes : Nat → Source.InputGroups) (ts : Array Toke
           let value := {t with text := name, role, width := t.widthThrough ts[stop-1]!}
           return ← write path scopes ts (max stop (i+1)) (out.push value)
         -- A bare keyword keeps its meaning. A qualifier can also name an import.
-        unless prev == ".." || [":","."].contains ts[i+1].text || reserved t.text do
+        unless prev == ".." || ["::","."].contains ts[i+1].text || reserved t.text do
           failAt path t.toSite "S_SIGNATURE" s!"select or forward an input of '{t.text}'"
     return ← write path scopes ts (i+1) (out.push t)
   else return out.push ts.back!

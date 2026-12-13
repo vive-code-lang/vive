@@ -15,11 +15,10 @@ def indexSymbol (word : String) := placeName word || (Codes.qualified? word).isS
 def indexKey : Parse String := do
   let i ← take
   let next ← peek
-  if next.text == "." || next.text == ":" then
+  if next.text == "." || next.text == "::" then
     unless Identifier.valid i.text do syntaxError i "expected a code family"
     let family ← referenceFields i.text
-    expect ":"
-    expect ":"
+    expect "::"
     let member ← Parser.fieldLabel
     return family ++ "::" ++ member.text
   unless indexSymbol i.text do discard (number i)
@@ -47,8 +46,7 @@ def indices (stem : String) (bare : Bool) : Parse String := do
   return path
 
 def qualified (symbol : String) (bare : Bool) : Parse String := do
-  if ← accept ":" then
-    expect ":"
+  if ← accept "::" then
     let member ← take
     unless member.text == "*" || Identifier.valid member.text do
       syntaxError member "expected a code member name or '*'"

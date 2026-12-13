@@ -7,16 +7,16 @@ open Vive.Core.Result (bind_ok)
 
 open Vive.Surface (Site Token failAt)
 
-/-- A family path precedes both colons and the selected member. -/
+/-- A family path precedes the selector and member. -/
 @[simp] def writtenLabel (name : String) (extra : Nat) : List Token → Option CodeLabel
-  | a :: b :: key :: rest =>
-    if a.text = ":" ∧ b.text = ":" then some ⟨name,key.text,extra,.ordinal⟩
-    else if a.text = "." then writtenLabel (name ++ "." ++ b.text) (extra+2) (key::rest)
+  | a :: key :: rest =>
+    if a.text = "::" then some ⟨name,key.text,extra,.ordinal⟩
+    else if a.text = "." then writtenLabel (name ++ "." ++ key.text) (extra+2) rest
     else none
   | _ => none
 
 def label (codes : Codes) (t : Token) (xs : List Token) : Option CodeLabel := do
-  let ref ← CodeLabel.joined? t.text codes <|> writtenLabel t.text 3 xs
+  let ref ← CodeLabel.joined? t.text codes <|> writtenLabel t.text 2 xs
   if xs[ref.extra]?.any (·.text == ".") && !xs[ref.extra+2]?.any (·.text == "(")
       && ref.read == .ordinal && Vive.Identifier.valid ref.member then
     if let some term := xs[ref.extra+1]?.bind (fun t => CodeRead.suffix? codes ref.family t.text) then
@@ -47,16 +47,15 @@ private theorem marker (ts : Array Token) (i extra : Nat) (name : String) :
     have one (j : Nat) (live : j < ts.size) :
         ts.toList.drop j = ts[j] :: ts.toList.drop (j+1) :=
       List.drop_eq_getElem_cons live
-    rw [one i (by omega),one (i+1) (by omega),one (i+2) h,writtenLabel]
+    rw [one i (by omega),one (i+1) h,writtenLabel]
     simp only [Bool.and_eq_true,beq_iff_eq]
     split <;> try rfl
     split <;> try rfl
-    rw [←one (i+2) h]
     exact marker ts (i+2) (extra+2) _
   · rename_i h
-    have short : (ts.toList.drop i).length < 3 := by simp; omega
+    have short : (ts.toList.drop i).length < 2 := by simp; omega
     generalize ts.toList.drop i = xs at *
-    rcases xs with _ | ⟨a, _ | ⟨b, _ | ⟨c,xs⟩⟩⟩ <;> simp_all; omega
+    rcases xs with _ | ⟨a, _ | ⟨b,xs⟩⟩ <;> simp_all; omega
 termination_by ts.size - i
 
 private theorem label_at (ts : Array Token) (inside : i < ts.size) :

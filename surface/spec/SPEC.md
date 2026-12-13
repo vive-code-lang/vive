@@ -2289,7 +2289,7 @@ Use `Color::Blue` in an indented procedure, a grouped match arm or a family argu
 Use a qualified member such as `Color::Red` in comparisons, arithmetic,
 template arguments and type dimensions. Adding a tag to an imported
 family leaves local names, field paths, labels and calls unchanged.
-Keep the family name adjacent to the first colon.
+The two colons in `::` form one token. Keep them together.
 
 In `tag in Color::[Red Blue]`, each name belongs to `Color`.
 Use `Color::*` for the whole family. A mixed list can combine

@@ -12,14 +12,12 @@ def explicitRange (last next : Token) := rangeMark next && last.line == next.lin
 
 namespace Range
 
-/-- Return the position of the last selected member. A code qualifier
-    occupies two colon tokens. Its unsigned column can follow a dot. -/
+/-- Return the position of the last selected member or column. -/
 def memberEnd? (ts : Array Token) (line i : Nat) : Option Nat :=
   if h : i < ts.size then
     let sep := ts[i]
-    let pair := sep.text == ":" && ts[i+1]?.any (fun t => t.line == line && t.text == ":")
-    let k := i+1+pair.toNat
-    if sep.line == line && (sep.text == "." || pair) &&
+    let k := i+1
+    if sep.line == line && (sep.text == "." || sep.text == "::") &&
         ts[k]?.any (fun t => t.line == line && (Identifier.valid t.text || t.text.contains '{')) then
       some ((memberEnd? ts line (k+1)).getD k)
     else none

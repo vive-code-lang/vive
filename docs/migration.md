@@ -69,7 +69,8 @@ literal members `import` and `end` and the nested loop in a
 generated family.
 
 When the draft selected code families with `codes:`, migration puts
-the family name on each member use. In the
+the family name on each member use. It joins split colons into `::` and
+keeps any intervening comment after the selector. In the
 [scoped example](../tests/migration/scoped_codes.vive491), the bare
 `Blue.value` becomes `Color::Blue.value` and the static loop's
 `::k.value` becomes `Color::{k}.value`. The local named `Red` keeps

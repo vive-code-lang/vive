@@ -2,7 +2,7 @@
 import Vive.Surface.Frame.Family.Paths
 
 /-! Splitting a selected path can never introduce an end marker. A
-    multi-character part ends in a name character, whereas the lexer
+    multi-character part ends in a name character or colon. The lexer
     marker ends in a closing angle bracket. -/
 namespace ViveProofs.Parser.Layout.Template.Selector
 open Vive.Surface

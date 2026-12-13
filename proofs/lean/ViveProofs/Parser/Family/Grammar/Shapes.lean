@@ -18,7 +18,7 @@ abbrev word := ref "code-name"
 abbrev cell := ref "family-constant"
 abbrev rowCell := ref "static-family-cell"
 def symbol := word ⋅ many (literal "." ⋅ ident)
-def qualified (member : Rule) := symbol ⋅ literal ":" ⋅ literal ":" ⋅ member ⋅ many (literal "." ⋅ ident)
+def qualified (member : Rule) := symbol ⋅ literal "::" ⋅ member ⋅ many (literal "." ⋅ ident)
 def indexKey := Rule.alt word (ref "code-number")
 def selection := literal "[" ⋅ optional (literal "@") ⋅ indexKey ⋅ literal "]" ⋅ many (literal "." ⋅ ident)
 def adjacentItems (item : Rule) := item ⋅ many item
@@ -51,7 +51,7 @@ def definitionName (kind : Bool) := if kind then "fragment-header" else "family-
 def useName (kind : Bool) := if kind then "fragment-call" else "family-instance"
 
 def values : Rules := [
-  ("code-selector", literal ":" ⋅ literal ":" ⋅ word), ("catalog-name", symbol),
+  ("code-selector", literal "::" ⋅ word), ("catalog-name", symbol),
   ("code-value", ref "catalog-name" ⋅ ref "code-selector"),
   ("code-number", ref "code-value"), ("code-number", Rule.token "INT"),
   ("code-name", ident), ("code-name", ref "reserved-word"),

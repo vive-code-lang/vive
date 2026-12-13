@@ -17,7 +17,7 @@ fn main():word
     x += ::k.value
   tag := ::Blue
   if tag in [Blue 2]
-    x += offset(2)?
+    x += offset(x: ::Green)?
   Increase x
   Increase x 5
   return x + y

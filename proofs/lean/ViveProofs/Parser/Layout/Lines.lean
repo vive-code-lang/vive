@@ -60,7 +60,7 @@ theorem Span.follows (x : Span ts within row d i j) (lo : i ≤ k) (hi : k < j)
 
 def qualifier (ts : Array Token) (i : Nat) :=
   let word := ts[i]!.text
-  if word == ":" then ts[i+1]!.text == ":" else word.contains ':'
+  word.contains ':' && !(word matches ":" | ":=")
 
 def Qualified (ts : Array Token) (lo hi : Nat) := ∃ i, lo ≤ i ∧ i < hi ∧ qualifier ts i
 
@@ -94,7 +94,7 @@ private theorem scan_row (h : scan ts line enabled i prev within d = (last,hit))
       rw [start rest.forward]
       unfold qualifier
       simp only [getElem!_pos ts i initial]
-      cases prev <;> cases enabled <;> simp_all
+      cases prev <;> cases enabled <;> simp_all <;> rfl
     · rename_i different
       cases h
       have ne : ts[i]!.line ≠ line ∧ d = 0 := by simpa [getElem!_pos ts i initial] using different

@@ -6,10 +6,7 @@ import Vive.Surface.Frame.Logical.Calls
 namespace Vive.Surface.Frame.Logical.SetList
 
 def header (ts : Array Token) (i : Nat) : Bool :=
-  let text := fun j => ts[i-j]!.text
-  i ≥ 1 && text 0 == "[" && (text 1 == "in" ||
-    (i ≥ 3 && text 1 == ":" && text 2 == ":" &&
-      (text 3 == "in" || (i ≥ 4 && Identifier.valid (text 3) && text 4 == "in"))))
+  i > 0 && ts[i]!.text == "[" && (ts[i-1]!.text matches "in" | "::")
 
 private def negative (sign number : Token) : Bool :=
   sign.text == "-" && sign.endColumn == number.column && number.text.front.isDigit

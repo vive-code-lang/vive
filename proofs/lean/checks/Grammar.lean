@@ -80,10 +80,10 @@ run_cmd
       throwError "accepted an incomplete staged call argument '{source}'"
 
   let schema ← IO.ofExcept (Parser.Logical.schema grammar)
-  for expr in ["[Left Right 7]", "[1 -2]", "catalog.Mode::*", "Mode::[Left Right]",
+  for expr in ["[Left Right 7]", "[1 -2]", "catalog.Mode::*", "catalog.Mode::[Left Right]",
       "[1 + 2]", "[u8(255) +% 1, 7]"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-membership-set" expr expr .mixed)
-  for expr in ["[1 +]", "[Left Right, 7]", "[Left Mode::Right]", "::[Left Right]", "::*"] do
+  for expr in ["[1 +]", "[Left Right, 7]", "[Left Mode::Right]", "::[Left Right]", "::*", "Mode : : *"] do
     if (Grammar.recognize grammar "logical-membership-set" expr expr .mixed).isOk then
       throwError "accepted an incomplete or mixed-separator set '{expr}'"
   for expr in ["first<word,word>(x,y)", "x in [u8(255) +% 1, 7]", "x in y +% 1 .. z", "x in y..=z", "first<word,Item<word>>(x,y)", "x < y >> (z)",

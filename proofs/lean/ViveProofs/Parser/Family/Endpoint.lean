@@ -36,8 +36,7 @@ private theorem member {ts : Array Token} {line i j : Nat}
   dsimp only at hit
   split at hit <;> try contradiction
   rename_i live valid
-  let pair := ts[i].text == ":" && ts[i+1]?.any (fun t => t.line == line && t.text == ":")
-  let k := i+1+pair.toNat
+  let k := i+1
   change some ((Frame.Family.Range.memberEnd? ts line (k+1)).getD k) = some j at hit
   have present : ts[k]?.any (fun t => t.line == line && (Vive.Identifier.valid t.text || t.text.contains '{')) :=
     (Bool.and_eq_true_iff.mp valid).2

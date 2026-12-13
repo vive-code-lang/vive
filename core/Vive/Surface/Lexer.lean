@@ -12,7 +12,7 @@ def symbols : Array (String × List (UInt8 × String)) := Id.run do
   let mut table := Array.replicate 128 ("",[])
   for c in "{}(),:.+*<>=!?/%&|^[]-@~$".toList do
     table := table.set! c.toNat (String.singleton c,[])
-  for s in ["+%","-%","*%","==",":=","!=","<=",">=","<<",">>","||","&&","..","->","=>"] do
+  for s in ["+%","-%","*%","==",":=","::","!=","<=",">=","<<",">>","||","&&","..","->","=>"] do
     table := table.modify s.front.toNat fun (one,more) => (one,(byteAt s 1,s)::more)
   return table
 

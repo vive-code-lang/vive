@@ -32,11 +32,8 @@ def elementClose? (ts : Array Token) (i : Nat) : Option String := do
 /-- Fields and qualified members follow their selector. A bare label
     precedes a single colon. A range or code qualifier stays intact. -/
 def memberSite (ts : Array Token) (i : Nat) :=
-  let after := i > 0 && match ts[i-1]!.text with
-    | "." | "::" => true
-    | ":" => i > 1 && ts[i-2]!.text == ":"
-    | _ => false
-  after || (ts[i+1]?.any (·.text == ":") && !ts[i+2]?.any (·.text == ":") &&
+  let after := i > 0 && (ts[i-1]!.text matches "." | "::")
+  after || (ts[i+1]?.any (·.text == ":") &&
     !(i > 0 && Substitution.procedureHead ts[i-1]!.text))
 
 def LocalMark.token (m : LocalMark) (t : Token) :=

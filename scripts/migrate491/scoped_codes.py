@@ -5,12 +5,19 @@ from .templates import defaults
 
 
 def rewrite(src):
+    # Join split selectors, keeping the label in `arg: ::Member`.
+    tokens = src.tokens
+    for i in range(len(tokens) - 2):
+        a, b = tokens[i], tokens[i + 1]
+        if a.text == b.text == ":" and a.end < b.start and tokens[i + 2].text != ":":
+            gap = src.text[a.end:b.start]
+            src.replace(a.start, b.end, "::" + (gap if "\n" in gap else gap.rstrip()))
+
     headers = src.trace("code_headers")
     prefixes = src.trace("member_prefixes")
     bare = src.trace("bare_members")
     if not headers and not prefixes and not bare:
         return
-    tokens = src.tokens
     indices = {t.start: i for i, t in enumerate(tokens)}
     for start, _ in headers:
         i = indices[start]

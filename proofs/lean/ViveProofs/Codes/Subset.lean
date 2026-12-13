@@ -93,14 +93,14 @@ theorem items_iff (ts : List Token) (body : ∀ t ∈ ts, Interior t) (close : e
         | item _ h part => exact ⟨_,⟨_,h,rfl⟩,_,part,by simpa [List.append_assoc] using done⟩
 
 theorem expand_iff (name : key.text = f) (simple : CodeLabel.joined? f (codes.atSite key.toSite) = none)
-    (start : pre.getLast?.any (·.text == "in")) (a b opening end_ : Token)
-    (left : a.text = ":") (right : b.text = ":") (opened : opening.text = "[") (close : end_.text = "]")
+    (start : pre.getLast?.any (·.text == "in")) (sep opening end_ : Token)
+    (selector : sep.text = "::") (opened : opening.text = "[") (close : end_.text = "]")
     (body : ∀ t ∈ ts, Interior t) :
-    Rewrite codes path pre (key::a::b::opening::(ts ++ end_::tail)) (.ok out) ↔
+    Rewrite codes path pre (key::sep::opening::(ts ++ end_::tail)) (.ok out) ↔
     ∃ ys, Items decl ts ys ∧ Rewrite codes path (pre ++ [{key with text := "["}] ++ ys ++ [end_]) tail (.ok out) := by
   unfold Rewrite
   have marker : Vive.Identifier.valid "[" = false := by decide
-  rw [named (fam:=f) (k:="[") (e:=3) (by simp [reference,atRef,label,name,simple,left,right,opened,marker])]
+  rw [named (fam:=f) (k:="[") (e:=2) (by simp [reference,atRef,label,name,simple,selector,opened,marker])]
   simp only [atRef,Option.elim,fragment,group,start,and_self,↓reduceIte,Except.ok.injEq,beq_self_eq_true,List.drop_succ_cons,List.drop_zero]
   simp only [items_iff group model ts body close,exists_eq_left']
 
@@ -108,16 +108,16 @@ omit group model in
 /-- Actual reader result for a qualified subset starting with
     the membership keyword. The rest resumes in the ordinary scope. -/
 theorem resolved {d : Vive.Source.Declaration} (head : d.header.words = "codes" :: f :: opts)
-    (keyword key a b opening end_ : Token) (declared : Codes.add prior d = .ok (codes.atSite key.toSite))
+    (keyword key sep opening end_ : Token) (declared : Codes.add prior d = .ok (codes.atSite key.toSite))
     (use_ : keyword.text = "in") (name : key.text = f)
-    (left : a.text = ":") (right : b.text = ":") (opened : opening.text = "[") (close : end_.text = "]")
+    (selector : sep.text = "::") (opened : opening.text = "[") (close : end_.text = "]")
     (body : ∀ t ∈ ts, Interior t) :
-    (codes.resolve path (keyword::key::a::b::opening::(ts ++ end_::tail)).toArray).map Array.toList = .ok out ↔
+    (codes.resolve path (keyword::key::sep::opening::(ts ++ end_::tail)).toArray).map Array.toList = .ok out ↔
       ∃ ys, Items (names d.body) ts ys ∧
         Rewrite codes path ([keyword,{key with text := "["}] ++ ys ++ [end_]) tail (.ok out) := by
   obtain ⟨g,scope,model⟩ := family head declared
   have valid := (added head declared).1.1
-  have miss : f ≠ ":" := by
+  have miss : f ≠ "::" := by
     intro e
     rw [e] at valid
     exact (by unfold Grammar.Lexical.Initial; decide : ¬ Grammar.Lexical.Initial ':') valid.1
@@ -129,7 +129,7 @@ theorem resolved {d : Vive.Source.Declaration} (head : d.header.words = "codes" 
   unfold Rewrite
   rw [plain (by simp [reference,label,use_,name,miss,dot,unjoinedLabel (show Grammar.Lexical.Name "in" by unfold Grammar.Lexical.Name Grammar.Lexical.Subsequent Grammar.Lexical.Initial; simp)])]
   simp only [ite_self,List.nil_append]
-  exact expand_iff (pre:=[keyword]) scope model name (unjoinedSymbol valid) (by simp [use_]) a b opening end_ left right opened close body
+  exact expand_iff (pre:=[keyword]) scope model name (unjoinedSymbol valid) (by simp [use_]) sep opening end_ selector opened close body
 
 end Subset
 

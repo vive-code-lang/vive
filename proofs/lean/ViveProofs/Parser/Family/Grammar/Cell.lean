@@ -24,8 +24,8 @@ private theorem name (valid : Schema g) (id : Vive.Identifier.valid (token s).te
 private theorem keySyntax (h : IndexKey s v t) (valid : Schema g) (src : Input s) : Syntax g indexKey s t := by
   simp only [IndexKey] at h
   split at h
-  · obtain ⟨family,_,_,fields,colon,second,member,_,rfl⟩ := h
-    have suffix := (Syntax.literal colon).seq ((Syntax.literal second).seq (name valid member))
+  · obtain ⟨family,_,_,fields,selector,member,_,rfl⟩ := h
+    have suffix := (Syntax.literal selector).seq (name valid member)
     have path := (name valid family).seq (fields.grammar)
     have book := path.grant (valid.cells "catalog-name" symbol (by simp [values]))
     have label := book.seq (suffix.grant (valid.cells "code-selector" _ (by simp [values])))
@@ -65,12 +65,12 @@ private theorem reference (valid : Schema g) (input : Input u) (stem : Syntax g 
   unfold Qualified at q
   split at q
   next mark =>
-    obtain ⟨colon,member,_,fields,_⟩ := q
+    obtain ⟨member,_,fields,_⟩ := q
     have suffix := fields.grammar (g:=g)
     rcases member with star | id
-    · have form := stem.seq ((Syntax.literal mark).seq ((Syntax.literal colon).seq ((Syntax.literal star).seq suffix)))
+    · have form := stem.seq ((Syntax.literal mark).seq ((Syntax.literal star).seq suffix))
       exact form.grant (valid.cells _ (qualified (literal "*")) (by simp [values]))
-    · have form := stem.seq ((Syntax.literal mark).seq ((Syntax.literal colon).seq ((name valid id).seq suffix)))
+    · have form := stem.seq ((Syntax.literal mark).seq ((name valid id).seq suffix))
       exact form.grant (valid.cells _ (qualified word) (by simp [values]))
   next =>
     exact (stem.seq (selections q valid input)).grant (valid.cells _ _ (by simp [values]))

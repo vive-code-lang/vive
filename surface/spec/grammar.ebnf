@@ -75,10 +75,10 @@ code-member = code-name, [ "=", ( INT | scalar-member ) ] ;
 code-name = IDENT | reserved-word ;
 catalog-name = code-name, { ".", IDENT } | family-name ;
 code-value = catalog-name, code-selector ;
-code-selector = ":", ":", ( code-name | family-name ) ;
+code-selector = "::", ( code-name | family-name ) ;
 code-number = INT | code-value ;
 (* In logical bodies, nameof(Family, expression) uses ordinary call syntax. *)
-code-set = catalog-name, ":", ":", ( "*" | "[", [ code-name, { ",", code-name } ], "]" ) ;
+code-set = catalog-name, "::", ( "*" | "[", [ code-name, { ",", code-name } ], "]" ) ;
 code-attributes = "columns", column-line, code-entries ;
 column-width = "u8" | "u16" | "u32" | "u64" | "word" ;
 column-family = column-width, "<", catalog-name, [ ".", "mask" ] ;
@@ -111,7 +111,7 @@ byte-parts = "(", byte-part, { byte-part }, ")" ;
 byte-part = BYTE-STRING | ".." ;
 projected-key = code-name | family-name ;
 projected-piece = byte-part | family-parameter | "..", projected-key, ".", projected-key
-                | projected-key, ":", ":", projected-key, ".", projected-key ;
+                | projected-key, "::", projected-key, ".", projected-key ;
 projected-bytes = "(", projected-piece, { projected-piece }, ")" ;
 (* A final header can receive its body at instantiation. *)
 family-declaration = family-member | logical-type-decl | ambient-declaration
@@ -186,7 +186,7 @@ static-family-cell = family-constant | infix-op ;
    Each braced parameter supplies its spelling before name resolution. *)
 family-name = [ code-name ], "{", CORE-NAME, "}", { code-name | INT | "{", CORE-NAME, "}" } ;
 family-symbol = ( code-name | family-name ), { ".", ( IDENT | family-name ) },
-                ( ":", ":", ( code-name | family-name | "*" ), { ".", ( IDENT | family-name ) }
+                ( "::", ( code-name | family-name | "*" ), { ".", ( IDENT | family-name ) }
                 | { "[", [ "@" ], ( code-name | code-number ), "]", { ".", ( IDENT | family-name ) } } ) ;
 family-constant = family-symbol | INT | FLOAT | BYTE-STRING ;
 signed-integer = [ "-" ], INT ;
@@ -232,7 +232,7 @@ policy-actual = frame-argument | frame-word, ",", "=>", ",", CORE-NAME ;
 frame-call = call-policy, logical-operation, policy-arguments ;
 frame-word = frame-part, { frame-part } | [ plain-frame-word ], "=", [ frame-word ] ;
 plain-frame-word = frame-part, { frame-part } ;
-frame-part = CORE-NAME | family-name | computed-word | INT | BYTE-STRING | FLOAT | ":" | "." | "?" | "@" | "%" | "|" | "-"
+frame-part = CORE-NAME | family-name | computed-word | INT | BYTE-STRING | FLOAT | ":" | "::" | "." | "?" | "@" | "%" | "|" | "-"
            | "->" | "+" | "*" | "/" | "<<" | ">>" | ".." | "&"
            | frame-type-arguments
            | "[", "]" | "[", frame-word, { ",", frame-word }, "]" | "[", frame-window, "]" ;
@@ -320,7 +320,7 @@ logical-set-member = logical-bound ;
 (* A flat list uses a gap between each pair of cells on the same row. *)
 plain-set-member = INT | IDENT | "-", INT ;
 plain-set = "[", plain-set-member, plain-set-member, { plain-set-member }, "]"
-          | catalog-name, ":", ":", "[", code-name, code-name, { code-name }, "]" ;
+          | catalog-name, "::", "[", code-name, code-name, { code-name }, "]" ;
 logical-membership-set = code-set | plain-set | BYTE-STRING | "[", [ logical-set-member, { ",", logical-set-member } ], "]" ;
 (* A braced operator in a template must expand to a single infix-op. *)
 logical-value = frame-prefix, { ( infix-op | "{", CORE-NAME, "}" ), frame-prefix | "in", ( logical-membership-set | logical-bound, ( ".." | "..=" ), logical-bound ) } ;
@@ -361,7 +361,7 @@ static-elements = "static", "for", family-parameters, "in",
                   ( family-rows | catalog-name ), "=>", logical-value ;
 frame-primary = "[", static-elements, "]"
               | tuple-column | column-test | family-name, [ frame-type-arguments ]
-              | [ catalog-name, ":", ":" ], computed-word, [ frame-type-arguments ]
+              | [ catalog-name, "::" ], computed-word, [ frame-type-arguments ]
               | atom | code-value | BYTE-STRING | CORE-NAME, [ frame-type-arguments ]
               | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
               | ".", "(", [ frame-value-arguments ], ")"

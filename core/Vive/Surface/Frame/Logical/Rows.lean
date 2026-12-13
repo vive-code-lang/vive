@@ -16,9 +16,7 @@ namespace Vive.Surface.Frame.Logical.Rows
   if h : pos < tokens.size ∧ inside pos then
     let tok := tokens[pos]
     if tok.line == row || depth != 0 then
-      let found := if codes && !qualified then
-        if tok.text == ":" then tokens[pos+1]!.text == ":" else tok.text.contains ':'
-      else qualified
+      let found := qualified || codes && tok.text.contains ':' && !(tok.text matches ":" | ":=")
       scan tokens tok.line codes (pos+1) found inside (depthAfter tok.text depth)
     else (pos,qualified)
   else (pos,qualified)

@@ -12,4 +12,4 @@ static for x n in Tags
   x n
 end
 fn main():word
-  return Plain::end + Plain::Blue + Colors::Yellow + Keys::B.value
+  return Plain::end + Plain : /* wire value */ : Blue + Colors : : Yellow + Keys::B.value

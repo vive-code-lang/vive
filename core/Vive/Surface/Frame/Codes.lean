@@ -128,9 +128,9 @@ def CodeLabel.joined? (name : String) (codes : Codes := {}) : Option CodeLabel :
 
 /-- Dots before `::` qualify the family. A dot after its member selects a column. -/
 def CodeLabel.written? (name : String) (ts : Array Token) (i extra : Nat) : Option CodeLabel :=
-  if h : i+2 < ts.size then
-    if ts[i].text == ":" && ts[i+1].text == ":" then
-      some ⟨name,ts[i+2].text,extra,.ordinal⟩
+  if h : i+1 < ts.size then
+    if ts[i].text == "::" then
+      some ⟨name,ts[i+1].text,extra,.ordinal⟩
     else if ts[i].text == "." then
       CodeLabel.written? (name ++ "." ++ ts[i+1].text) ts (i+2) (extra+2)
     else none
@@ -139,7 +139,7 @@ termination_by ts.size - i
 
 /-- Count the tokens after the first that belong to this code reference. -/
 def Codes.codeAt? (name : String) (tokens : Array Token) (i : Nat) (codes : Codes := {}) : Option CodeLabel := do
-  let ref ← CodeLabel.joined? name codes <|> CodeLabel.written? name tokens (i+1) 3
+  let ref ← CodeLabel.joined? name codes <|> CodeLabel.written? name tokens (i+1) 2
   let j := i+1+ref.extra
   if tokens[j]?.any (·.text == ".") && !tokens[j+2]?.any (·.text == "(")
       && ref.read == .ordinal && Identifier.valid ref.member then

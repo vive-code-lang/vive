@@ -480,7 +480,9 @@ pub fn caller(x) -> mixed qualified explicit
     Light::go | Signal::off | 9 => mixed = 1
     _ => mixed = 0
   return mixed,""")
-        for body in (members, numeric, expanded, alternatives):
+        (self.work / "lights.vive").write_text("pub codes Light = go=3 wait=4\n")
+        imported = "import lights as road\n" + members.replace("codes Light = go=3 wait=4\n", "")
+        for body in (members, numeric, expanded, alternatives, imported.replace("Light::", "road.Light::")):
             fn = self.export(body, [WORD])
             for x in range(11):
                 assert observe(fn, x) == (x in (3, 8, 9), x in (3, 4), x in (4, 8))

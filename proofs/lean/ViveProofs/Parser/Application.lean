@@ -9,7 +9,7 @@ open Vive.Surface.Parser (applicationEnd applicationName angleDepth angleEnd spl
 
 def piece (w : String) : Prop := Vive.Identifier.valid w ∨ w.front.isDigit ∨ w ∈ [",",".","-","["]
 
-def punctuation := [".",":","+","-","*","/","%"]
+def punctuation := [".","::","+","-","*","/","%"]
 
 def countPiece (w : String) : Prop :=
   Vive.Identifier.valid w ∨ w.front.isDigit ∨ w ∈ punctuation ++ ["]"]
