@@ -247,7 +247,8 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
       throw "workspace input requires a stable owner header and ordinary exits"
     return ← copiedBuffer layout entry symbol target options mayFault module.entryFP module.frames
   if workspace then throw "workspace export requires a copied owner input"
-  let outputs ← entry.hostSuccessResults true
+  let vacant ← entry.hostEntryResults (objects := true)
+  let outputs := (entry.hostResults vacant layout.isPublicObject).yes
   let publication := Publication.ofSlots symbol byValue outputs
   let host ← Arguments.prepare module.graph layout entry publication form reborrow
   let snapshotStates := host.snapshotStates layout
@@ -262,10 +263,10 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let minimum := if module.fixedReads then LoadRuns.entryMinimum? proc else none
   let abi := host.parameters ++ host.destinations
   let failure := publication.decline
-  let slots := entry.args.toArray
-  let fp := if module.entryFP && !cleanupFP then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else []
-  let admit := fun ranges => fp ++ ranges ++ host.refinements
+  let values := if module.entryFP && !cleanupFP then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else []
+  let admit := fun ranges => values ++ ranges ++ host.refinements
   let frame := fun (_ : Unit) =>
+    let slots := entry.args.toArray
     BoundFrame.ofParams symbol abi (fun i => layout.ctype slots[i]!.ty) host.loans
   if form.prepared then
     let b := frame ()
@@ -308,7 +309,8 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let early := if protectCancellation && publication.lanes.isEmpty && !byValue &&
       module.debugInfo.isNone && form == .ordinary then
     ((module.effects.summary entry.name).earlySuccess?).toList.map fun e =>
-      let word := C.word (fun i => Object.inputValue slots[i]! i)
+      let slots := entry.args.toArray
+      let word := C.word fun i => Object.inputValue slots[i]! i
       let test := C.compare e.op (word e.left) (word e.right)
       let test := if e.whenTrue then test else "!(" ++ test ++ ")"
       s!"  if ({test}) return true;"

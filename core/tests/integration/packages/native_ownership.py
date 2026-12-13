@@ -160,9 +160,9 @@ fn observe(n) -> first second count
         advance = ctypes.CDLL(str(library)).vive_step
         word = ctypes.c_uint64
         advance.argtypes, advance.restype = [ctypes.POINTER(word)] * 3, ctypes.c_bool
-        count, right, left = word(8), word(), word()
-        assert advance(count, right, left) and (count.value, right.value, left.value) == (9, 7, 9)
-        assert not advance(count, right, left) and (count.value, right.value, left.value) == (10, 7, 9)
+        count, left, right = word(8), word(), word()
+        assert advance(count, left, right) and (count.value, left.value, right.value) == (9, 9, 7)
+        assert not advance(count, left, right) and (count.value, left.value, right.value) == (10, 9, 7)
         (app/"vive.toml").write_text(config)
         out = work/(mode+"-counter.so")
         invoke(app, cache, "build", "-o", out)
