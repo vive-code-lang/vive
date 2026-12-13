@@ -1,41 +1,41 @@
-record Row repr C key:word grade:i16 derive copy forget
-private record Bias n:word
+pub record Row repr C key:word grade:i16 derive copy forget
+pub opaque record Bias n:word
 
-private fn weigh(state:ref<Bias>, row:ref<Row>, weights:slice<word>) -> value:word
+fn weigh(state:ref<Bias>, row:ref<Row>, weights:slice<word>) -> value:word
   let first:ref<word>
   slice.get(first,weights,0)?
   let w:word
   ref.word(w,first)
   return state.n +% row.key *% w
 
-extern c noescape apply(state:ref<Bias>) -> value:word = call_weigh via weigh
+extern c noescape fn apply(state:ref<Bias>) -> value:word = call_weigh via weigh
 
-fn weighted(n:word) -> value:word
-  let bias:Bias = Bias(n)
+pub fn weighted(n:word) -> value:word
+  bias:Bias := Bias(n)
   on fail
     drop(bias)
     fail
   value = apply(&bias)?
   drop(bias)
 
-private fn shifted(row:ref<Row>, shift:word) -> value:word
-  if shift return row.key +% 1
+fn shifted(row:ref<Row>, shift:word) -> value:word
+  if shift != 0 return row.key +% 1
   return row.key
 
-extern c noescape request(row:ref<Row>) -> value:word = visit_row via shifted
+extern c noescape fn request(row:ref<Row>) -> value:word = visit_row via shifted
 
-fn distance(n:word) -> result:word
+pub fn distance(n:word) -> result:word
   row := Row(n, i16(0))
   plain := shifted(&row, 0)?
   changed := request(&row)?
   return changed -% plain
 
-private fn line_word(row:ref<Row>, part:bytes) -> value:word
-  return part.u64le[0]
+fn line_word(row:ref<Row>, part:bytes) -> value:word
+  return part.u64le[@0]
 
-extern c noescape read_line(row:ref<Row>, data:bytes) -> value:word = visit_lines via line_word
+extern c noescape fn read_line(row:ref<Row>, data:bytes) -> value:word = visit_lines via line_word
 
-fn high_bits(data:bytes) -> result:word
+pub fn high_bits(data:bytes) -> result:word
   guard data.len == 8
   row := Row(0, i16(0))
   low := line_word(&row, data)? & 255

@@ -66,13 +66,13 @@ asm fn put:Write
     movq %[src], (%[dst])
     movq %[src], %[answer]
 end
-fn apply edit dst:Area src:word -> answer:word
+pub fn apply(edit dst:Area, src:word) -> answer:word
   guard dst.len >= 8
   return put(edit dst, src)?
 """
     source.write_text(body)
     subprocess.check_output(command)
-    physical = body.replace("return put(edit dst, src)?", "invoke put dst src answer ?")
+    physical = body.replace("return put(edit dst, src)?", "invoke put(dst, src, answer) ?")
     source.write_text(physical)
     typed = subprocess.check_output(command)
     source.write_text(physical.replace("asm fn put:Write", "asm proc put in dst:Area src:word answer?:word ok = answer err ="))
@@ -84,11 +84,11 @@ family Store copy
     target x86_64
     instructions
       static for direct slot in [0 dst, 1 answer]
-        static if direct
+        static if direct != 0
           expand copy slot
         static else
           movq %[src], (%[{slot}])
-      static if 0
+      static if false
         expand Missing
   end
 instantiate Store CopyTo
@@ -97,7 +97,7 @@ instantiate Store CopyTo
         "    instructions\n", "    expand Block\n")
     loop = supplied.replace("family Store copy", "static for copy in [CopyTo]").replace("instantiate Store CopyTo\n", "")
     for declarations in (selection, supplied, loop):
-        source.write_text(physical[:physical.index("asm")] + declarations + physical[physical.index("fn apply"):])
+        source.write_text(physical[:physical.index("asm")] + declarations + physical[physical.index("pub fn apply"):])
         assert subprocess.check_output(command) == typed
     # The caller supplies the instruction block. Its operand keeps its
     # name even when it matches the fragment's length parameter.
@@ -108,10 +108,10 @@ asm fragment Arm arch
   target arch
   instructions
     expand Add 2
-asm fn step src:word -> result:word
+asm fn step(src:word) -> result:word
   expand Arm aarch64
 end
-fn apply src:word -> result:word
+pub fn apply(src:word) -> result:word
   return step(src)?
 """)
     arm = subprocess.check_output(command)
@@ -150,7 +150,7 @@ def check():
                 assert run_main(exe, generated, f"-D__builtin_cpu_supports(f)={support}") == answer
         variant = tmp / "parts.vive"
         source = lanes.read_text()
-        variant.write_text(source.replace("static if part", "static if false"))
+        variant.write_text(source.replace("static if part != 0", "static if false"))
         repeated = subprocess.run([ISSUER, variant, "--trust-asm-module", variant], capture_output=True)
         assert repeated.returncode and b"can select ..body only once" in repeated.stderr
         for parts, error in (("[8 4]", None), ("Absent", b"unknown code family or record"),
@@ -245,14 +245,14 @@ def check():
         ordinary = tmp / "ordinary.vive"
         ordinary.write_text("""places: word
 fragment Select(instructions)
-  if result
+  if result != 0
     result = 7
   instructions
     /*
     expand Inactive()
     */
     result = 3
-fn main() -> result
+pub fn main() -> result
   result = 1
   expand Select(else)
 """)

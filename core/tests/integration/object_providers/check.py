@@ -20,9 +20,9 @@ def header_examples(root):
         ('unsigned_field', 'vive_unsigned_field', 'u32', 'w', 'other'),
     ):
         source = root / f'{entry}.vive'
-        source.write_text(f'record w repr C value:{member} derive copy forget\n'
+        source.write_text(f'pub record w repr C value:{member} derive copy forget\n'
                           f'extern c fn send(value:{argument}) -> result:word = {provider}\n'
-                          f'fn entry(value:{argument}) -> result:word = send(value)?\n')
+                          f'pub fn entry(value:{argument}) -> result:word => send(value)?\n')
         subprocess.run([NATIVE, 'export-many', '--interface', root / f'{entry}.json', source, root / entry,
                         'entry', symbol, '--trust-foreign-module', source], check=True)
 
@@ -41,14 +41,14 @@ def header_examples(root):
 def frame_symbols(root):
     source = root / 'frames.vive'
     source.write_text("""pub extern c proc receive = vive_reserve_private in x?:word ok x err -
-proc read in data:owner x?:word ok data x err data x
+pub proc read in data:owner x?:word ok data x err data x
   call receive x else refused
   return ok
 refused:
   set x 0
   return err
 end
-proc flip in x?:word ok x err -
+pub proc flip in x?:word ok x err -
   branch yes no
 yes:
   set x 1
@@ -79,7 +79,7 @@ int main(void) {
 def observed_provider(root):
     source, unit, provider = (root / name for name in ('main.vive', 'main.c', 'provider.c'))
     source.write_text('extern c fn receive() -> value:word = host_reply\n'
-                      'fn main() -> value:word = receive()?\n')
+                      'pub fn main() -> value:word => receive()?\n')
     provider.write_text('#include <stdbool.h>\n#include <stdint.h>\n'
                         'bool host_reply(uint64_t *out) { *out = 73; return true; }\n')
     unit.write_bytes(subprocess.check_output([NATIVE, '--observe', source, '--trust-foreign-module', source]))
@@ -135,12 +135,12 @@ def main():
             result = subprocess.run([VIVE, 'check', bad], text=True, capture_output=True)
             assert result.returncode == 1 and why in result.stderr, result.stderr
         # A plain provider receives a copy. A callback can edit the original state.
-        source = """record Item repr C x:u32 derive copy forget
-private fn bump(item:Item) -> count:word
+        source = """pub record Item repr C x:u32 derive copy forget
+fn bump(item:Item) -> count:word
   item.x = 9
   return word(item.x)
 extern c noescape fn visit(item:Item) -> count:word = host_visit
-fn inspect(item:Item) -> count:word = visit(item)?
+pub fn inspect(item:Item) -> count:word => visit(item)?
 """
         cmd = [NATIVE, 'export', bad, 'inspect', 'vive_inspect', '--trust-foreign-module', bad]
         bad.write_text(source)
