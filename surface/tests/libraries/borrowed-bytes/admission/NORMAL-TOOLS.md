@@ -1,4 +1,20 @@
-# Normal byte tools and host gate
+# Check declared byte roles
+
+Write `input:bytes` for a shared view and `edit input:mutbytes` for a
+writable view. Types named `Bytes` retain their declared numeric,
+variant or resource identity. Importing a byte library does not change
+that identity or give unrelated functions access to a buffer.
+
+The [profile tests](../../../component/test_byte_source_profile.py) and
+[identity tests](../../../component/test_byte_type_identity.py) exercise
+unused endpoints, imported types and the original owner provider.
+
+```sh
+python3 -m unittest surface.tests.component.test_byte_source_profile \
+  surface.tests.component.test_byte_type_identity
+```
+
+## Historical tool and host qualification
 
 The [frozen tool/host contract](normal-tools.json) preceded normal selection.
 The bounded read-only profile is now qualified through actual CLI/API/context,

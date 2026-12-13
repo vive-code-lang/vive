@@ -1,153 +1,92 @@
-"""Candidate Source byte identity is independent of provider selection."""
+"""Declared byte roles, nominal values and owner identities across imports."""
 import json
 from pathlib import Path
 import tempfile
 import unittest
 
-from surface.tests.fixtures.byte_views import probe_interface as interface
-from surface.tests.native import Diagnostic, Provider, check, export, load
+from surface.tests.native import Diagnostic, check, load, request
 
-ROOT = Path(__file__).resolve().parents[3]
-HERE = ROOT / 'surface/tests/libraries/borrowed-bytes/admission'
+HERE = Path(__file__).resolve().parents[1] / 'libraries/borrowed-bytes/admission'
+CANDIDATE = json.loads((HERE / 'candidate.json').read_text())
+N = 'pub domain N = 0..=9\n'
+PROBE = N + '''pub variant Reply = Err size:N | Ok size:N derive copy forget
 
-
-def resource_interface():
-    owner = dict(kind='nominal', name='Bytes', arguments=[])
-    def formal(name, kind, entry, ok, err):
-        return dict(name=name, ty=kind, entry=entry, ok=ok, err=err)
-    return dict(nominals=[dict(name='Bytes', params=[], resource=True, hostOwned=False,
-                              constructible=False, fields=[], anchor=None)], procedures=[
-        dict(name='acquire', params=[], keyParams=[], orderParams=[], formals=[
-            formal('owner', owner, False, True, False), formal('code', {'kind': 'word'}, False, False, True)]),
-        dict(name='finish', params=[], keyParams=[], orderParams=[], formals=[
-            formal('owner', owner, True, False, False)])])
+pub fn run(input:bytes, first last:N):Reply
+  if try invoke probe(input, word(first), word(last), size)
+    return Ok(N(size)?)
+  return Err(N(size)?)
+'''
 
 
 class ByteSourceProfile(unittest.TestCase):
-    def library(self, directory):
-        return Provider(HERE.parent / 'window-outcomes/provider.vive', interface(), directory,
-                           experimental_word_outcomes=True, source_byte_bindings=True)
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.source = self.root / 'source.vive'
 
-    def write(self, directory, files):
-        for name, text in files.items():
-            path = directory / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text)
-        return directory / 'source.vive'
+    def test_unused_endpoints_check_domains_without_slicing(self):
+        (self.root / 'reader.vive').write_text('pub fn keep(input:bytes):bool => true\n')
+        variants = {
+            'no-provider-root': N + 'pub fn run(input:bytes, first last:N):bool => true\n',
+            'no-provider-helper': N + 'fn keep(input:bytes, first last:N):bool => true\n'
+                                      'pub fn run(input:bytes, first last:N):bool => keep(..)?\n',
+            'module-view': 'import reader as lib\n' + N +
+                           'pub fn run(input:bytes, first last:N):bool => lib.keep(input)?\n',
+        }
+        for name, source in variants.items():
+            self.source.write_text(source)
+            for case in CANDIDATE['unused_root_cases']:
+                with self.subTest(client=name, case=case['id']):
+                    args = dict(path=self.source, entry='run', inputs=['hex:' + case['hex'], *case['inputs']])
+                    if case['ok']:
+                        result = request('run', **args)['observation']
+                        self.assertEqual(result, dict(status='ok', result=bool(case['words'][0])))
+                    else:
+                        with self.assertRaisesRegex(Diagnostic, 'S_INPUT'):
+                            request('run', **args)
 
-    def test_frozen_accepted_sources_and_explicit_fixture_correction(self):
-        corpus = json.loads((HERE / 'candidate.json').read_text())
-        correction = json.loads((HERE / 'candidate-corrections.json').read_text())
-        for row in corpus['accepted']:
-            with self.subTest(case=row['id']), tempfile.TemporaryDirectory() as temporary:
-                directory = Path(temporary)
-                files = correction['files'] if row['id'] == correction['case'] else row['files']
-                source = self.write(directory, files)
-                library = self.library(directory) if row['provider'] else None
-                checked = load(source, library, source_profile='readonly-bytes')
-                self.assertEqual(checked.api(row['entry'])['profile'], row['profile'])
-                for core, mapping in (export(checked, row['entry']), export(checked, row['entry'], calls='shared')):
-                    self.assertTrue(mapping)
-                    self.assertEqual(':bytes' in core, row['profile'] == 'scalar-0-readonly-bytes')
-
-    def test_frozen_refusals_and_explicit_literal_supersession(self):
-        corpus = json.loads((HERE / 'candidate.json').read_text())
-        adoption = json.loads((HERE.parent / 'syntax/position-adoption.json').read_text())
-        superseded = {r['case']: r for r in adoption['superseded_refusals']}
-        helper_adoption = json.loads((HERE.parent/'helpers/adoption.json').read_text())
-        superseded.update({r['case']: r for r in helper_adoption['superseded_refusals']
-                           if r['corpus'].endswith('admission/candidate.json')})
-        reborrow = json.loads((ROOT/'surface/tests/libraries/byte-reborrows/ADOPTION.json').read_text())
-        for item in reborrow['cases']:
-            if item.get('historical_cases') == 'surface/tests/libraries/borrowed-bytes/admission/candidate.json':
-                superseded[item['id']] = dict(historical=dict(status='rejected',code=item['historical_code']),
-                    profile=item['expected_profile'], source=item['source'])
-        for row in corpus['rejected']:
-            with self.subTest(case=row['id']), tempfile.TemporaryDirectory() as temporary:
-                directory = Path(temporary)
-                source = self.write(directory, {'source.vive': row['source']})
-                library = self.library(directory) if row['provider'] else None
-                if row['id'] == 'two-roots':
-                    load(source, library, source_profile='readonly-bytes')
-                    continue
-                if row['id'] in superseded:
-                    self.assertEqual(superseded[row['id']]['historical'],
-                                     dict(status='rejected', code=row['diagnostic']))
-                    checked = load(source, library, source_profile='readonly-bytes')
-                    if row['id']=='writable-access':
-                        self.assertEqual(row['source'],superseded[row['id']]['source'])
-                        self.assertEqual(checked.api(row['entry'])['profile'],'scalar-0-mutable-bytes')
-                    else:self.assertEqual(checked.api(row['entry'])['profile'], 'scalar-0-readonly-bytes')
-                    self.assertTrue(export(checked, row['entry'])[0])
-                    continue
-                with self.assertRaises(Diagnostic) as error:
-                    load(source, library, source_profile='readonly-bytes')
-                self.assertEqual(error.exception.code, 'S_LIBRARY' if row['id']=='mixed-resource' else row['diagnostic'])
-
-    def test_unused_provider_does_not_change_declared_value_identities(self):
-        corpus = json.loads((HERE / 'candidate.json').read_text())
-        for row in corpus['accepted']:
-            if row['profile'] != 'scalar-0':
-                continue
-            with self.subTest(case=row['id']), tempfile.TemporaryDirectory() as temporary:
-                directory = Path(temporary)
-                source = self.write(directory, row['files'])
-                control = load(source, source_profile='control')
-                for library in (None, self.library(directory)):
-                    candidate = load(source, library, source_profile='readonly-bytes')
-                    self.assertEqual(control.api(row['entry']), candidate.api(row['entry']))
-                    self.assertEqual(export(control, row['entry']),
-                                     export(candidate, row['entry']))
-
-    def test_resource_named_Bytes_keeps_opaque_owner_contract_and_exact_lowering(self):
-        row = json.loads((HERE / 'resource-identity.json').read_text())
-        library = Provider(HERE / row['provider'], resource_interface(),
-                              experimental_word_outcomes=True, source_byte_bindings=True)
-        control = load(HERE / row['source'], library, source_profile='control')
-        candidate = load(HERE / row['source'], library, source_profile='readonly-bytes')
-        self.assertEqual(control.api(), candidate.api())
-        self.assertEqual(candidate.api()['fingerprint'], row['expected_fingerprint'])
-        self.assertEqual(export(control, row['entry']), export(candidate, row['entry']))
-        self.assertEqual(export(control, row['entry'], calls='shared'), export(candidate, row['entry'], calls='shared'))
-
-    def test_raw_controls_remain_closed_after_normal_profile_selection(self):
-        source = 'module candidate;pub run(view input:Bytes)->Bool{return true;}'
-        with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            path = self.write(directory, {'source.vive': source})
-            for attempt in (lambda: check(source), lambda: check(source, self.library(directory)),
-                          lambda: load(path, source_profile='control')):
-                with self.assertRaises(Diagnostic):
-                    attempt()
+    def test_provider_exits_remain_distinct_after_import(self):
+        provider = (HERE.parent / 'window-outcomes/provider.vive').read_text()
+        (self.root / 'library.vive').write_text(PROBE + provider)
+        imported = ('import library as lib\n'
+                    'pub fn run(input:bytes, first last:lib.N):lib.Reply => lib.run(..)?\n')
+        for source in (PROBE + provider, imported):
+            self.source.write_text(source)
+            for first, tag in [(0, 'Err'), (1, 'Ok')]:
+                result = request('run', path=self.source, entry='run', inputs=['hex:abcd', first, 0])
+                self.assertEqual(result['observation'], dict(status='ok', result=dict(tag=tag, payload=[2])))
         with self.assertRaises(Diagnostic):
-            check('module x;pub run()->Bool{return input[0..1];}', source_profile='control')
-        with self.assertRaises((Diagnostic, RuntimeError)):
-            check(source, source_profile='unknown-profile')
-        with self.assertRaises((Diagnostic, RuntimeError)):
-            check(source, Provider(HERE / 'resource-identity-provider.vive', interface(), source_byte_bindings=True))
+            load(self.source, source=PROBE)
 
-    def test_normal_loader_and_explicit_profile_have_identical_closed_contracts(self):
-        corpus = json.loads((HERE / 'candidate.json').read_text())
-        correction = json.loads((HERE / 'candidate-corrections.json').read_text())
-        for row in corpus['accepted']:
-            with self.subTest(case=row['id']), tempfile.TemporaryDirectory() as temporary:
-                directory = Path(temporary)
-                files = correction['files'] if row['id'] == correction['case'] else row['files']
-                source = self.write(directory, files)
-                provider = (Provider.for_source(HERE.parent / 'window-outcomes/provider.vive', interface(), directory)
-                            if row['provider'] else None)
-                normal = load(source, provider)
-                candidate = load(source, provider, source_profile='readonly-bytes')
-                self.assertEqual(normal.api(row['entry']), candidate.api(row['entry']))
-                self.assertEqual(export(normal, row['entry']),
-                                 export(candidate, row['entry']))
+    def test_imported_scalar_named_bytes_has_no_view_access(self):
+        (self.root / 'value.vive').write_text('pub domain Bytes = 0..=9\n')
+        source = 'import value\npub fn identity(n:value.Bytes):value.Bytes => n\n'
+        self.source.write_text(source)
+        original = load(self.source).api('identity')
+        self.source.write_text(source + '\npub fn measure(input:bytes):word => input.len\n')
+        self.assertEqual(load(self.source).api('identity'), original)
+        result = request('run', path=self.source, entry='identity', inputs=[9])
+        self.assertEqual(result['observation'], dict(status='ok', result=9))
+        with self.assertRaises(Diagnostic):
+            load(self.source, source=source + '\npub fn invalid(n:value.Bytes):word => n[0]\n')
 
-    def test_selected_scalar_api_does_not_inherit_an_unrelated_view_profile(self):
-        source = 'module mixed;pub domain N=0..9;pub bytes(view input:Bytes)->Bool{return true;}pub identity(n:N)->N{return n;}'
-        checked = check(source, source_profile='readonly-bytes')
-        self.assertEqual(checked.api('identity')['profile'], 'scalar-0')
-        self.assertEqual(checked.api('bytes')['profile'], 'scalar-0-readonly-bytes')
+    def test_a_resource_named_bytes_must_be_consumed(self):
+        case = json.loads((HERE / 'resource-identity.json').read_text())
+        source = (HERE / case['provider']).read_text() + N + '''
+pub fn run():N
+  if try invoke acquire(owner, code)
+    if try invoke finish(owner)
+      return 7
+    return 8
+  return N(code)?
+'''
+        actual = request('run', path=self.source, source=source, entry=case['entry'], inputs=[])
+        self.assertEqual(actual['observation'], dict(status='ok', result=case['expected_output']))
+        with self.assertRaises(Diagnostic):
+            check(source.replace('if try invoke finish(owner)', 'if true'))
 
-
-if __name__ == '__main__':
-    unittest.main()
+    def test_a_view_cannot_be_rebound_to_a_scalar_or_escalated(self):
+        for source in ('pub fn run(input:bytes)\n  input = 0\n',
+                       'pub fn run(input:bytes):mutbytes => input\n',
+                       'pub fn run(input:bytes):word => input\n'):
+            with self.subTest(source=source), self.assertRaises(Diagnostic):
+                check(source)
