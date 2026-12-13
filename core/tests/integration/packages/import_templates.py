@@ -96,16 +96,17 @@ pub fn main() -> result:word
 
 def private_constructor_lookup(work):
     provider = package(work, "hidden", "")
-    app = package(work, "visible", """struct Item cell:word
+    app = package(work, "visible", """import hidden
+record Item cell:word derive copy forget
 variant Kind = Present cell:word | Missing derive copy forget
-fn sample() -> value:word
+pub fn sample() -> value:word
   row := Item(7)
-  let kind:Kind = Present(row.cell)
+  kind:Kind := Present(row.cell)
   return row.cell +% kind.tag
 """, provider.name)
     invoke(app)
-    (provider / "lib.vive").write_text("private fn Item(input:word) -> result:word = input +% 42\n"
-                                        "private fn Present(input:word) -> result:word = input\n")
+    (provider / "lib.vive").write_text("fn Item(input:word):word => input +% 42\n"
+                                        "fn Present(input:word):word => input\n")
     for cache in ("cache", "cold-constructor"):
         assert invoke(app, "run", "--entry", "sample", cache=cache)["result"] == 7
 
@@ -195,19 +196,22 @@ pub fn run() -> result:word
 
 
 def first_publication(work):
-    provider = package(work, "catalog", "pub signature Options(n:word=8)\n")
+    provider = package(work, "catalog", "signature Options(n:word=8)\n")
     api = package(work, "shelf", "", provider.name)
-    app = package(work, "reader_client", """imports helpers
-fn picked ..Options -> result:word = n
-fn read() -> result:word = picked()?
-""", api.name)
-    (app / "helpers.vive").write_text("pub imports fallback\n")
+    body = """import helpers (Options), shelf
+fn picked(..Options):word => n
+pub fn read():word => picked()?
+"""
+    app = package(work, "reader_client", body, api.name)
+    (app / "helpers.vive").write_text("pub import fallback (Options)\n")
     (app / "fallback.vive").write_text("pub signature Options(n:word=3)\n")
     assert invoke(app, "run", "--entry", "read")["result"] == 3
-    manifest = provider / "vive.toml"
-    manifest.write_text(manifest.read_text().replace("[dependencies]", 'templates=["lib.vive"]\n[dependencies]'))
+    (provider / "lib.vive").write_text("pub signature Options(n:word=8)\n")
+    (api / "lib.vive").write_text("pub import catalog (Options)\n")
     for cache in ("cache", "cold-publication"):
-        assert invoke(app, "run", "--entry", "read", cache=cache)["result"] == 8
+        assert invoke(app, "run", "--entry", "read", cache=cache)["result"] == 3
+    (app / "lib.vive").write_text(body.replace("helpers (Options), shelf", "shelf (Options)"))
+    assert invoke(app, "run", "--entry", "read")["result"] == 8
 
 
 def table_dependencies(work):
