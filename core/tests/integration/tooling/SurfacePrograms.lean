@@ -2,8 +2,10 @@
 import Vive.Compiler.Correspondence.Framed.Certificate
 import Vive.Compiler.Correspondence.ResidentEdit.Source
 import Vive.Compiler.Correspondence.Scheduling
+import Vive.Compiler.Correspondence.Selection
 import Vive.Compiler.Correspondence.Sources.Packages
 import Vive.Compiler.Coverage.Load
+import Vive.Compiler.Load
 import Vive.Compiler.Package.Load
 import Vive.Core.Reference.Host
 import Vive.Core.Typing
