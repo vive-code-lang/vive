@@ -5,7 +5,6 @@ import ViveProofs.Parser.Family.Scope.Published
     own source scope takes precedence over bindings from its archive.
     Each selected key still leads back to an authored template. -/
 namespace ViveProofs.Parser.Family.Scope
-open Std (HashMap)
 open Vive.Source (Files Symbols)
 open Vive.Surface.Frame (DeclarationFamily DeclarationFamilies)
 
@@ -17,11 +16,6 @@ def Definition (files : Files) (provider name : String) (d : DeclarationFamily) 
     ((providerNames files provider).bind (·[name]?)) = some (issuedKey files d.file original) ∧
     Collection.Origin d.file src original d
 
-private theorem merge (a b : HashMap String α) : a.insertMany b = a.union b := by
-  rw [HashMap.union,HashMap.fold_eq_foldl_toList,←Vive.Analysis.insertMany_foldl]
-  simp only [HashMap.insertMany,Std.DHashMap.Const.insertMany,Std.DHashMap.Internal.Raw₀.Const.insertMany,
-    HashMap.forIn_eq_forIn_toList]
-
 theorem defined (loaded : files.availableFamilies = .ok table)
     (owner : ((files.templateScopes table {}).get path).definitions[provider]? = some env)
     (found : env[name]? = some d) : Definition files provider name d := by
@@ -30,10 +24,10 @@ theorem defined (loaded : files.availableFamilies = .ok table)
   · simp at owner
   · let bind := fun (names : Symbols) => names.filterMap fun _ key => (registry files table)[key]?
     have scope : (providerNames files provider).map bind = some env := by
-      simp only [merge,overlay,Vive.Analysis.Associations.lookup_map] at owner
+      simp only [HashMaps.lookup_insertMany,Vive.Analysis.Associations.lookup_map] at owner
       unfold providerNames
-      cases own : files.names[provider]? <;> cases archive : files.templateBindings[provider]? <;>
-        simpa [own,archive,bind,registry,issuedKey] using owner
+      rw [Option.map_orElse,Option.map_map,Option.map_map]
+      exact owner
     obtain ⟨names,hit,rfl⟩ := Option.map_eq_some'.mp scope
     simp only [bind,Optimization.Parameters.Overrides.filterMap,Option.bind_eq_some,registry_iff] at found
     obtain ⟨key,granted,reg⟩ := found

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Family.Scope.Union
+import ViveProofs.HashMaps
+import ViveProofs.Parser.Family.Scope.Order
 import ViveProofs.Parser.Family.Collection.Origin
 
 /-! Module-local shadowing. The local prepass is avoided when
@@ -64,7 +65,7 @@ private theorem extended (s : TemplateScope) (defs : DeclarationFamilies) (n : S
     (s.extend defs).lookup? n = (defs[n]? <|> s.lookup? n) := by
   unfold TemplateScope.lookup? TemplateScope.extend
   dsimp only
-  rw [overlay]
+  rw [HashMaps.lookup_union]
 
 theorem Layers.lookup (h : Layers file src deps env) :
     env.lookup? n = some d ↔ Prefer (Origin file src n) (deps.lookup? n = some ·) d := by

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Exports
-import ViveProofs.Parser.Family.Scope.Union
+import ViveProofs.HashMaps
 
 /-! An import qualifier cannot change a short nominal binding. Of
     the provider's exports, only exact selections can affect it. -/
@@ -70,7 +70,7 @@ theorem overlay (dest src : HashMap String α) (key : String) :
   split
   · rw [HashMap.getElem?_of_isEmpty ‹dest.isEmpty›]
     cases src[key]? <;> rfl
-  exact Parser.Family.Scope.overlay dest src key
+  exact HashMaps.lookup_union dest src key
 
 /-- Short nominal lookup before the independent collision check. -/
 theorem lexical_type (scope : ImportScope) (units : ExportIndex) (base own : FileExports)
