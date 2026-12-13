@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Span
 import Vive.Core.Reference.Interleaving.Transfers
 import Vive.Core.Reference.Interleaving.Objects
 
@@ -364,6 +365,8 @@ inductive Setup (a : Shapes) : Op → Shapes → Bool → Prop where
   | length (kind : a[i]!.hasLength) : Setup a (.len d i) (a.set! d (.value (.scalar .word))) false
   | span (kind : a[i]!.words) (start : word a x) (count : word a y) :
       Setup a (.openSpan d i x y) (a.set! d .span) true
+  | slice (kind : a[i]! = .slice t) (start : word a x) (count : word a y) :
+      Setup a (.openSlice d i x y) (a.set! d (.slice t)) true
   | window (kind : a[i]!.origin?.isSome) (start : word a x) (count : word a y) :
       Setup a (.openWindow ⟨d,i,x,y,none⟩) (a.set! d a[i]!) true
   | objects (kind : a[i]! = .bytes roots edit width) (start : word a x) (count : word a y)
@@ -375,6 +378,11 @@ def setup? (a : Shapes) : (op : Op) → Option {next : Shapes × Bool // Setup a
   | .len d i => if h : a[i]!.hasLength then some ⟨(a.set! d (.value (.scalar .word)),false),.length h⟩ else none
   | .openSpan d i x y => if h : a[i]!.words ∧ word a x ∧ word a y then
       some ⟨(a.set! d .span,true),.span h.1 h.2.1 h.2.2⟩ else none
+  | .openSlice d i x y =>
+    match kind : a[i]! with
+    | .slice t => if h : word a x ∧ word a y then
+        some ⟨(a.set! d (.slice t),true),.slice kind h.1 h.2⟩ else none
+    | _ => none
   | .openWindow ⟨d,i,x,y,none⟩ => if h : a[i]!.origin?.isSome ∧ word a x ∧ word a y then
       some ⟨(a.set! d a[i]!,true),.window h.1 h.2.1 h.2.2⟩ else none
   | .object (.view d i x y shape) =>
@@ -421,6 +429,19 @@ theorem Setup.sound (step : Setup row op next refuses) (h : Fit o row s) :
     obtain ⟨n,seen⟩ := h.length kind
     exact .inl ⟨_,by simp [runOp,seen,bind,Except.bind,pure,Except.pure] <;> rfl,
       h.put _ ⟨.word n.toUInt64,rfl,True.intro⟩⟩
+  | @slice j _ _ _ _ kind start count =>
+    have source := h.slot j
+    rw [kind] at source
+    obtain ⟨xs,lo,hi,hv,valid⟩ := source
+    obtain ⟨i,first⟩ := h.word start
+    obtain ⟨n,size⟩ := h.word count
+    cases cut : Span.project (xs.toSubarray lo hi) i.toNat n.toNat
+    · exact .inr ⟨rfl,by simp [runOp,liveAt_iff.mpr hv,first,size,cut,bind,Except.bind,pure,Except.pure]⟩
+    · refine .inl ⟨_,by simp [runOp,liveAt_iff.mpr hv,first,size,cut,bind,Except.bind,pure,Except.pure] <;> rfl,
+        h.put _ ⟨_,_,_,rfl,?_⟩⟩
+      intro pos v seen
+      rw [Span.restore_endpoints,Span.read_project cut] at seen
+      split at seen <;> first | exact valid _ _ seen | contradiction
   | span kind start count =>
     obtain ⟨xs,_,seen,_⟩ := h.words kind
     obtain ⟨i,hi⟩ := h.word start

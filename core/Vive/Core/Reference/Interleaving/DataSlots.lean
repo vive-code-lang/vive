@@ -35,6 +35,9 @@ structure Models (rel : α → Option Value → Prop) : Prop where
 inductive Rule (a : Array α) : Op → Array α × Bool → Prop where
   | set (h : k.word a x) : Rule a (.set d x) (a.set! d (k.value (.scalar .word)),false)
   | bin (h : k.word a x ∧ k.word a y) : Rule a (.bin f d x y) (a.set! d (k.value (.scalar .word)),false)
+  | divmod (h : k.word a x ∧ k.word a y) :
+      Rule a (.divmod q r x y) ((a.set! q (k.value (.scalar .word))).set! r (k.value (.scalar .word)),
+        Operation.canTakeFailure (.divmod q r x y))
   | cmp (h : k.word a x ∧ k.word a y) : Rule a (.cmp f x y) (a,true)
   | scalar (h : Scalar.result? (fun i => k.scalar? a[i]!) f = some t) :
       Rule a (.scalar d f) (a.set! d (k.value (.scalar t)),ScalarInstr.canTakeFailure f)
@@ -52,6 +55,7 @@ inductive Rule (a : Array α) : Op → Array α × Bool → Prop where
 def rule? (a : Array α) : (op : Op) → Option {e // k.Rule a op e}
   | .set _ x => if h : k.word a x then some ⟨_,.set h⟩ else none
   | .bin _ _ x y => if h : k.word a x ∧ k.word a y then some ⟨_,.bin h⟩ else none
+  | .divmod _ _ x y => if h : k.word a x ∧ k.word a y then some ⟨_,.divmod h⟩ else none
   | .cmp _ x y => if h : k.word a x ∧ k.word a y then some ⟨_,.cmp h⟩ else none
   | .scalar _ (.copy i) => if h : k.present a[i]! then some ⟨_,.copy h⟩ else none
   | .scalar _ f => match h : Scalar.result? (fun i => k.scalar? a[i]!) f with
@@ -112,6 +116,16 @@ theorem Rule.sound (step : k.Rule a op e) (m : k.Models rel) (h : SlotRelation r
     obtain ⟨u,hu⟩ := nums.word args.1
     obtain ⟨v,hv⟩ := nums.word args.2
     exact .inl ⟨_,by simp [runOp,hu,hv,bind,Except.bind,pure,Except.pure] <;> rfl,put d (f.eval u v)⟩
+  | @divmod x y q r args =>
+    obtain ⟨u,hu⟩ := nums.word args.1
+    obtain ⟨v,hv⟩ := nums.word args.2
+    by_cases zero : v == 0
+    · refine .inr ⟨?_,by simp [runOp,hu,hv,zero,bind,Except.bind,pure,Except.pure]⟩
+      cases y with
+      | lit _ => cases Except.ok.inj hv; exact zero
+      | reg _ => rfl
+    · exact .inl ⟨_,by simp [runOp,hu,hv,zero,bind,Except.bind,pure,Except.pure] <;> rfl,
+        (put q (u / v)).put r (m.write (d := .scalar .word) (x := .word (u % v)) True.intro)⟩
   | @cmp x y f args =>
     obtain ⟨u,hu⟩ := nums.word args.1
     obtain ⟨v,hv⟩ := nums.word args.2

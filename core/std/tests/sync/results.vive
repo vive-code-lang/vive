@@ -119,6 +119,13 @@ pub fn weighted_pair(weights:bytes<u16be>, counts:view<word>):word !{spawn}
   invoke parallel weighted_count(weights, counts, 0, x) | weighted_count(weights, counts, 1, y)?
   return x +% y
 
+fn scale(weights:bytes<u16be>, counts:word[]):word
+  return weights[0] *% counts[0]
+
+pub fn two_terms(weights:bytes<u16be>, counts:word[]):word !{spawn}
+  invoke parallel scale(weights[..1], counts[..1], x) | scale(weights[1..], counts[1..], y)?
+  return x +% y
+
 fn copy_head(edit dst:mutbytes, source:bytes)
   dst[0] = source[0]
 
