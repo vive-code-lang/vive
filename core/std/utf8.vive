@@ -185,9 +185,9 @@ pub fragment ScanUtf8()
 namespace utf8
   arithmetic wrapping
   pub fn validate src -> valid ! valid, error:word
-    let room:word
     let window used
     n := src.len
+    let room:word
     valid = 0
     expand ScanUtf8()
       invoke borrowed_prefix src valid n .. else truncated
