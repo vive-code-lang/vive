@@ -34,8 +34,27 @@ and conversion cases. The [signed cases](../signed/README.md) include
 records and variants.
 
 The [count example](count-limit.vive) accepts the entire word interval.
-It returns on the first iteration, even for `word.max`. The
-[earlier programs and receivers](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/numeric)
+It returns on the first iteration, even for `word.max`.
+
+## Replay borrowed host reads
+
+The [capture](captured.vive), [bitwise operations](../bitwise/host.vive),
+[division](../division/host.vive) and [shifts](../shifts/host.vive)
+take a borrowed store. With Lean, a C compiler and Rust installed, run
+the [host test](../hosts.py) from the repository root.
+
+```sh
+python3 -m unittest surface.tests.numeric.hosts
+```
+
+These programs use ordinary checked arithmetic. The historical host
+observer recorded a refusal with no fault when a capture, conversion
+or arithmetic operation failed. The test checks the Reference outcome
+and the exact sequence of [Rust field callbacks](../trace.rs). A failing
+left operand skips reads on the right. An eager bitwise operation still
+reads the right operand even if the left operand fixes the final bits.
+
+The [earlier programs and receivers](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/numeric)
 belong to their original compiler and calling conventions.
 
 ## Earlier qualification

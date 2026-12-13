@@ -1,6 +1,9 @@
-module full_word_capture;
-pub domain Word = 0..18446744073709551615;
-pub run(view store:host Store,n:Word)->Word {
-    view row := store.rows[0];
-    return n + 1;
-}
+pub host Store rows:Row[] mirrors:Twin[] child:Row
+pub host Row value:word ready:bool
+pub host Twin value:word ready:bool
+
+pub domain Word = word
+
+pub fn run(view store:Store, n:Word):Word
+  view row := store.rows[0]
+  return n + 1

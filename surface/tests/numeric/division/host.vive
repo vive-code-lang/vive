@@ -1,13 +1,16 @@
-module division_host;
-pub domain Word = 0..18446744073709551615;
-pub domain Positive = 2..18446744073709551615;
-domain Left = 2..17;
-domain Right = 0..17;
-pub run(view store:host Store,n:Word)->Word {
-    view saved := store.child;
-    return Word(Left(store.rows[0].value)) / Word(Right(store.mirrors[0].value));
-}
-pub selected(view store:host Store,n:Word)->Positive {
-    view saved := store.child;
-    return Positive(store.rows[0].value) % Positive(store.mirrors[0].value);
-}
+pub host Store rows:Row[] mirrors:Twin[] child:Row
+pub host Row value:word ready:bool
+pub host Twin value:word ready:bool
+
+pub domain Word = word
+pub domain Positive = 2..=word.max
+domain Left = 2..=17
+domain Right = 0..=17
+
+pub fn run(view store:Store, n:Word):Word
+  view saved := store.child
+  return Word(Left(store.rows[0].value)) / Word(Right(store.mirrors[0].value))
+
+pub fn selected(view store:Store, n:Word):Positive
+  view saved := store.child
+  return Positive(store.rows[0].value) % Positive(store.mirrors[0].value)
