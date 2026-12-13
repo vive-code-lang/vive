@@ -62,8 +62,6 @@ structure Index where
   properties : PropertyScope := {}
   calls : Surface.Frame.Callables := {}
   typeNames : Std.HashMap String String := {}
-  /-- Public types mentioned by imported contracts can lack a lexical name. -/
-  typeOrigin? : String → Option String := fun _ => none
   locals : Array Binding := #[]
   scopedPlaces : Std.HashMap String (List Source.ScopedPlace) := {}
   /-- Receiver targets selected by frame lowering. -/
