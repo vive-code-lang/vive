@@ -163,15 +163,15 @@ def Arguments.prepare (graph : Checked) (layout : Layout) (entry : Proc)
   let loans ← scopedInputs supplied layout hidden owned reborrow
   let parameters := inputs.map (Input.parameter layout hidden owned windows)
   let destinations := publication.pointers.map (Lane.parameter layout owned)
-  let failure := publication.decline
+  let reject := "return " ++ publication.decline ++ ";"
   let check := fun ((s,i) : Slot × Nat) => do
     if !s.live || isState s.ty then return []
     if let some t := Snapshot.type? layout s then
       if Snapshot.reads owned s then
-        return [s!"  if ({Snapshot.wrongDomain layout t s!"x{i}"}) return {failure};"]
-      if owned.contains t then return [s!"  if (x{i}->drop != {layout.dropName t}) return {failure};"]
-      return Snapshot.inputChecks layout graph t i failure
-    let checks ← Object.inputChecks layout graph s i ("return " ++ failure ++ ";") false
+        return [s!"  if ({Snapshot.wrongDomain layout t s!"x{i}"}) {reject}"]
+      if owned.contains t then return [s!"  if (x{i}->drop != {layout.dropName t}) {reject}"]
+      return s!"  if (!x{i}->ready) {reject}" :: (← Object.checks layout graph t s!"x{i}->value" reject)
+    let checks ← Object.inputChecks layout graph s i reject false
     if form.prepared && !checks.isEmpty && !loans.contains s!"x{i}" then
       if let .slice elem := s.ty then
         let ty := layout.ctype elem
@@ -180,7 +180,7 @@ def Arguments.prepare (graph : Checked) (layout : Layout) (entry : Proc)
     return checks
   let checksBySlot := (args.mapM check).run' {}
   let vacancies := publication.pointers.filterMap fun lane =>
-    if owned.contains lane.carrier then some s!"  if ({lane.name}->drop) return {failure};" else none
+    if owned.contains lane.carrier then some s!"  if ({lane.name}->drop) {reject}" else none
   -- The dispatch half loads only the frame fields needed to check the call.
   let dispatchInputs := if form == .bound .dispatch then
       Std.HashSet.ofList <| (args.zip checksBySlot).filterMap fun ((s,i),checks) =>

@@ -97,10 +97,6 @@ def objects (p : Checked) (l : Layout) (d : Proc) (owned : Std.HashSet Ty) (byVa
   let handles := carriers {l with namePrefix := "vv_", separate := true} roots owned.contains
   return (cs ++ handles,rust)
 
-def inputChecks (l : Layout) (p : Checked) (t : Ty) (i : Nat) (failure : String) : List String :=
-  let refuse := "return " ++ failure ++ ";"
-  s!"  if (!x{i}->ready) {refuse}" :: Object.checks l p t s!"x{i}->value" refuse
-
 /-- The inline header already imports a stable pointer. A linked entry
     provides its own static pointer for a field without a host carrier. -/
 def readOutput (l : Layout) (t : Ty) (i : Nat) : List String :=

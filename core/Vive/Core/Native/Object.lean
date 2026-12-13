@@ -69,10 +69,13 @@ private def elementChecks (i count : String) (body : List String) : List String 
   if body.isEmpty then [] else
     [s!"for (size_t {i}=0; {i}<{count}; ++{i}) " ++ "{ " ++ String.intercalate " " body ++ " }"]
 
-/-- Only the active arm is readable. Raw storage also needs a boolean check.
-    Products that need no checks can be skipped at every later occurrence. -/
+/-- A product can need no checks as a C value but still contain booleans
+    that require validation when read as raw storage. -/
+abbrev Checks := StateM (Std.HashSet (Ty × Bool))
+
+/-- Only the active arm is readable. -/
 private partial def fieldChecks (l : Layout) (p : Checked) (t : Ty) (x failure : String)
-    (depth : Nat) (raw : Bool) : StateM (Std.HashSet Ty) (List String) := do
+    (depth : Nat) (raw : Bool) : Checks (List String) := do
   match t with
   | .integer d => return (Integer.invalid d.storage x).map fun test => "if (" ++ test ++ ") " ++ failure
   | .boolean => return if raw then [s!"if (*(const unsigned char *)&({x}) > 1) {failure}"] else []
@@ -80,13 +83,14 @@ private partial def fieldChecks (l : Layout) (p : Checked) (t : Ty) (x failure :
     let i := s!"i{depth}"
     return elementChecks i (toString n) (← fieldChecks l p elem s!"{x}.data[{i}]" failure (depth+1) raw)
   | .named name args =>
-    if (← get).contains t then return []
+    let key := (t,raw)
+    if (← get).contains key then return []
     let r := (p.findRecord? name).get!
     if !r.vtable.isEmpty then return []
     let check := fun ((f,i) : Field × Nat) => fieldChecks l p f.ty s!"{x}.{l.field t i}" failure depth raw
     if r.cases.isEmpty then
       let tests ← (r.fieldsAt args).zipIdx.flatMapM check
-      if tests.isEmpty then modify (·.insert t)
+      if tests.isEmpty then modify (·.insert key)
       return tests
     let cases ← (r.casesAt args).zipIdx.filterMapM fun ((_,fields),ordinal) => do
       let tests ← fields.flatMapM check
@@ -95,8 +99,8 @@ private partial def fieldChecks (l : Layout) (p : Checked) (t : Ty) (x failure :
     return s!"if ({x}.tag >= {r.cases.length}) {failure}" :: cases
   | _ => return []
 
-def checks (l : Layout) (p : Checked) (t : Ty) (x failure : String) : List String :=
-  (fieldChecks l p t x failure 0 true).run' {}
+def checks (l : Layout) (p : Checked) (t : Ty) (x failure : String) :=
+  fieldChecks l p t x failure 0 true
 
 def isView (ty : Ty) := ty matches .view .. | .slice _ | .ref _
 
@@ -111,7 +115,7 @@ def address? (s : Slot) : Option (Ty × Bool) :=
 /-- The declaration pass validates the layouts. Reuse unrestricted products
     across inputs of the same adapter. -/
 def inputChecks (l : Layout) (p : Checked) (s : Slot) (i : Nat)
-    (failure : String) (raw : Bool) : StateM (Std.HashSet Ty) (List String) := do
+    (failure : String) (raw : Bool) : Checks (List String) := do
   let check := fun (t : Ty) x =>
     if t matches .named .. | .array .. | .integer _ then fieldChecks l p t x failure 0 raw else pure []
   match s.ty with
