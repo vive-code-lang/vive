@@ -14,12 +14,12 @@ CORE = ROOT / 'core'
 model = import_module('surface.tests.resources.stack-four.model')
 
 
-def statement_control(source, parameters):
+def statement_control(source, parameters, types=('Choice', 'Pair')):
     """Move each two-arm selection to a helper that returns from a statement match."""
     lines = source.splitlines()
     names = ','.join(name for name, _ in parameters)
     inputs = ','.join(name + ':' + ty for name, ty in parameters)
-    for ty in ('Choice', 'Pair'):
+    for ty in types:
         first = next(i for i, row in enumerate(lines) if row.startswith(f'      picked:{ty} := match '))
         expression = lines[first].split(' := ', 1)[1]
         arms = lines[first + 1:first + 3]
@@ -80,20 +80,25 @@ def replay(test, packet, *, imported, worker=None, domains=('Flow', 'Gate'), par
         test.assertEqual(*profiles)
 
 
-def compare(test, path, binary, row, policy, expected):
+def observe(path, binary, row, policy):
     control = row['provider']
-    words = expected['words']
     selector = '3' if policy == 'keep' else '4'
     actual = json.loads(subprocess.check_output(
         [binary, selector, *map(str, row['inputs']), *model.native_args(control)]))
+    provider = path.with_name('provider.vive')
+    provider.write_text(re.sub(r'^(resource |proc )', r'pub \1', model.core(control), flags=re.M))
+    ref = request('run', path=path, entry='observe_' + policy, inputs=row['inputs'])
+    return actual, ref['observation']
+
+
+def compare(test, path, binary, row, policy, expected):
+    actual, ref = observe(path, binary, row, policy)
+    words = expected['words']
     test.assertEqual(actual, {
         'status': expected['status'], 'words': words or [],
         'raw_words': words or [987654321, 987654322],
         'events': expected['events'], 'finalizations': expected['finalizations'],
         'live': expected['live'],
     })
-    provider = path.with_name('provider.vive')
-    provider.write_text(re.sub(r'^(resource |proc )', r'pub \1', model.core(control), flags=re.M))
-    ref = request('run', path=path, entry='observe_' + policy, inputs=row['inputs'])
     status = 'ok' if expected['status'] == 'returned' else 'err'
-    test.assertEqual(ref['observation'], dict(status=status, result=words or None))
+    test.assertEqual(ref, dict(status=status, result=words or None))

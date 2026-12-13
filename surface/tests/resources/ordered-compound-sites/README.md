@@ -1,5 +1,16 @@
 # Ordered ordinary duties at copyable joins
 
+The [typed worker](typed.vive) reads a pair, a result or a variant with
+two, three or four open leases. For gate 1 it closes the newest lease
+before selecting the match arm. The [component test](../../component/test_ordered_compound_sites.py)
+replays all 12 [histories](CASES.json) with both expression matches and
+statement helpers. Reference checks the return or refusal. The
+[native caller](../stack-four/observer.c) sees the output words and
+close order. It does not observe the intermediate aggregate or the
+point when an arm starts.
+
+## Historical results
+
 This packet precedes the count-fence implementation. The matched Source actors
 are frozen in separate cohesive commits for record2, Result3 and named4 owners.
 Twelve manually specified full-live/innermost-already-settled normal/trap cases
