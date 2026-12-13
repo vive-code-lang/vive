@@ -304,8 +304,7 @@ def filteredBody (body : Compile Unit) : Compile Unit := do
 
 /-- Parse a structured control statement. The supplied block reader owns lexical
     scope and can mix place operations and nested word control. -/
-partial def structured? (block : Compile Unit) (itemBody : List PlaceBinding → Compile Unit) : Compile Bool := do
-  let tok ← peek
+partial def structured? (tok : Token) (block : Compile Unit) (itemBody : List PlaceBinding → Compile Unit) : Compile Bool := do
   let s := tok.toSite
   match tok.text with
   | "if" =>
@@ -316,7 +315,8 @@ partial def structured? (block : Compile Unit) (itemBody : List PlaceBinding →
       let done_ ← freshLabel
       if fall then jump s done_
       mark s no
-      if (← peek).text == "if" then discard <| structured? block itemBody else block
+      let next ← peek
+      if next.text == "if" then discard <| structured? next block itemBody else block
       if fall then mark s done_
     else mark s no
   | "repeat" =>
@@ -358,6 +358,7 @@ partial def structured? (block : Compile Unit) (itemBody : List PlaceBinding →
     let inputs ← syntaxP (Logical.traversalHead (← get).logical.isSome)
     counted s inputs (itemBody inputs.fields)
   | "break" | "continue" =>
+    unless (← peekAt 1).text == ";" do return false
     discard take
     let (stop,test,keep)::_ := (← get).loopTargets | problem tok "loop transfer outside a loop"
     expect ";"

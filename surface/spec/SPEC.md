@@ -1143,6 +1143,8 @@ its list, as in `read, write = flags(x)?`.
 `permit[i] = n` is an indexed write. A place named `permit` leaves
 `permit[] invoke f(x)?` unchanged. Likewise, `return [a, b]` and
 `fail [a, b]` provide array values even when those keywords name places.
+Functions named `while` or `repeat` leave the loop headers
+`while (busy)` and `repeat (count)` unchanged.
 
 For one local, `x:T := expression` supplies the type of the new place. The
 initializer can read an outer `x`. End a label's line at the colon

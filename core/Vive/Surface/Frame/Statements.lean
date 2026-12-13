@@ -284,14 +284,15 @@ mutual
     else if logical.isSome && t.text == "scope" && next == "{" then Tasks.scope t statement block
     else if logical.isSome && t.text == "retry" then retryBlock t block
     else if logical.isSome && t.text == "with" then withBlock contents block
-    else if logical.isSome && ["(","<","."].contains next && (← procedureStatement?) then pure ()
     else if t.text == "{" then block
     else if t.text == ";" then
       -- Indented layout stamps the inserted delimiter at the start of its line.
       let prev := cursor.tokens[cursor.pos-1]!
       let at_ := if prev.text == ";" && prev.line == t.line && prev.column > t.column then prev else t
       problem at_ "unexpected ';'. End an indented statement at the newline. In a braced body, use one semicolon."
-    else if !(← structured? block itemBody) then operation
+    else if ← structured? t block itemBody then pure ()
+    else if logical.isSome && ["(","<","."].contains next && (← procedureStatement?) then pure ()
+    else operation
 
   private partial def contents : Compile Unit := do
     expect "{"
