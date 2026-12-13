@@ -1,6 +1,8 @@
-proc direct_read in data:bytes index:word out?:word consumed?:word ok = out consumed err =
+import wire (wire_read, wire_copy)
+
+pub proc direct_read in data:bytes index:word out?:word consumed?:word ok = out consumed err =
   locals value:word
-  call wire_read with data index value ?
-  call wire_copy<word> with value out consumed ?
+  call wire_read data index value ?
+  call wire_copy<word> value out consumed ?
   return ok
 end

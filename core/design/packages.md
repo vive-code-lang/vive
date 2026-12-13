@@ -83,6 +83,13 @@ wire = { path = "../wire", version = "1" }
 guarded_read = "vive_guarded_read"
 ```
 
+The [caller](../tests/integration/packages/guarded/client.vive) selects
+`wire_read` and `wire_copy` with `import wire (wire_read, wire_copy)`.
+If a changed signature makes an existing call invalid, the diagnostic
+can identify the defining member as `wire@1/wire_read`. The
+[application](../tests/integration/packages/application/lib.vive)
+uses `pub import` to expose both readers.
+
 - **Sources.** List entry files in `sources`. The loader follows file imports
   recursively, relative to each importing file. If an earlier entry already
   imports a file, you can omit its later listing. Keep it as an entry if

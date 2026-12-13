@@ -32,14 +32,16 @@ private def tableImports (program : Program) (dep : Unit) : Result (List String)
 
 abbrev OpenTables := List String → IO (List Member)
 
-/-- Display the source identity of a packaged type on refusal. Only replace
+/-- Display the defining package and spelling of each declaration on refusal. Only replace
     complete identifiers belonging to the loaded modules. -/
-private def nominalDiagnostic (scope : Surface.Package.Scope) (message : String) : String := Id.run do
+private def moduleDiagnostic (scope : Surface.Package.Scope) (message : String) : String := Id.run do
   let mut names : Std.HashMap String String := {}
   for (_,m) in scope.modules do
-    for (name,id) in m.nominals do
-      if id == Surface.Package.memberName m.package m.name name then
-        names := names.insert id (m.origin ++ "." ++ name)
+    let owner := if m.name.isEmpty then m.origin else m.origin ++ "."
+    for members in [m.nominals,m.core,m.exports.tables] do
+      for (name,id) in members do
+        if id == Surface.Package.memberName m.package m.name name then
+          names := names.insert id (owner ++ name)
   return Diagnostic.render names message
 
 /-- The package builder and editor admit the same units. Only an editor
@@ -50,7 +52,7 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
   let check := fun dep source headers => admitDeclared r.identity ⟨old,r.memoRecords⟩
     prepared.origins prepared.hidden (r.dataSymbols.getD [])
     dep source headers summaries
-  let report := nominalDiagnostic prepared.scope
+  let report := moduleDiagnostic prepared.scope
   let result ← match openTables? with
     | none => IO.ofExcept ((withDeclarations modules deps check).mapError report)
     | some supply => do

@@ -18,7 +18,8 @@ def worker_recovery(work):
         input="".join(json.dumps(cmd)+"\n" for cmd in commands), text=True)
     error, success = map(json.loads, replies.splitlines())
     assert "missing.json" in error and success is None
-    assert "wire_read" in json.loads(output.read_text())["checked"]
+    admitted = json.loads(output.read_text())
+    assert admitted["logical"]["wire@1/"]["core"]["wire_read"] in admitted["checked"]
 
 
 def published_scalar_expression(work):
@@ -69,12 +70,14 @@ def suite(work):
     cold, lib = build("cold", "--emit-dir", work/"c")
     readers(lib, "little", 4)
     assert len(cold["checked"]) == 5 and len(cold["objects"]) == 3, cold
-    copy, = {s for names in cold["imported_bodies"].values() for s in names if "wire_5f_copy" in s}
+    wire_names = invoke(source/"wire", cache, "interface")["modules"]["wire@1/"]["core"]
+    read_unit, = set(cold["objects"]) - {"vive_guarded_read", "vive_direct_read"}
+    copy, = cold["imported_bodies"]["vive_direct_read"]
     assert copy not in cold["objects"]
     assert set(invoke(app, cache, "loops")["units"]) == set(cold["objects"])
     sites = json.loads((work/"c/bounds.json").read_bytes())
     assert any(s["proved"] and "guarded" in s["procedure"] and "wire@1/lib.vive" in s["location"] for s in sites)
-    assert any(not s["proved"] and "wire_5f_read" in s["procedure"] for s in sites)
+    assert any(not s["proved"] and s["procedure"] == read_unit for s in sites)
     header = work / "readers.h"
     clean, shared = build("clean", "--header", header)
     archive = work / "libreaders.a"
@@ -99,12 +102,12 @@ int main(void) {
     assert len(private["checked"]) == 1 and not private["plan_rebuilt"] and not private["objects"]
     wire.write_text(wire.read_text().replace("u32le", "u32be"))
     order, lib = build("order")
-    assert set(order["checked"]) == {"wire_read"} and len(order["objects"]) == 3, order
+    assert set(order["checked"]) == {wire_names["wire_read"]} and len(order["objects"]) == 3, order
     readers(lib, "big", 4)
     wire.write_text(wire.read_text().replace("set consumed 4", "set consumed 8"))
     generic, lib = build("generic")
     importers = {unit for unit, bodies in cold["imported_bodies"].items() if copy in bodies}
-    assert set(generic["checked"]) == {"wire_copy"}
+    assert set(generic["checked"]) == {wire_names["wire_copy"]}
     assert set(generic["objects"]) == importers
     readers(lib, "big", 8)
     wire.write_text(wire.read_text().replace("index:word", "val index:word", 1))
@@ -115,7 +118,7 @@ int main(void) {
     # their last successful executable and cache generation usable.
     last = lib.read_bytes()
     wire.write_text(wire.read_text().replace("index:word", "index:word extra:word", 1))
-    invoke(app, cache, "build", "-o", lib, error="'wire_read' expects 4 arguments")
+    invoke(app, cache, "build", "-o", lib, error="'wire@1/wire_read' expects 4 arguments")
     assert lib.read_bytes() == last
     wire.write_text(original)
     restored, lib = build("restored")
@@ -129,7 +132,7 @@ int main(void) {
     invoke(source/"wire", cache, "pack", "-o", work/"wire.vpkg")
     with ZipFile(work/"wire.vpkg") as ar:
         members = json.loads(ar.read("interface.json"))["members"]
-        i = next(i for i, m in enumerate(members) if m["signature"]["name"] == "wire_read")
+        i = next(i for i, m in enumerate(members) if m["signature"]["name"] == wire_names["wire_read"])
         assert f"bodies/{i}.json" not in ar.namelist()
     _, lib = build("summarized", "--emit-dir", work/"summarized-c")
     readers(lib, "little", 4)
@@ -165,7 +168,7 @@ int main(void) {
     invoke(source/"wire", cache, "pack", "-o", work/"wire.vpkg", "--no-summaries")
     with ZipFile(work/"wire.vpkg") as ar:
         meta = json.loads(ar.read("interface.json"))
-        reader = next(i for i, m in enumerate(meta["members"]) if m["signature"]["name"] == "wire_read")
+        reader = next(i for i, m in enumerate(meta["members"]) if m["signature"]["name"] == wire_names["wire_read"])
         assert f"bodies/{reader}.json" not in ar.namelist()
         assert "optimization.json" not in ar.namelist()
     shutil.rmtree(source/"wire")
@@ -174,7 +177,7 @@ int main(void) {
     readers(lib, "little", 4)
     # The archive retains generic bodies for specialization by either caller.
     assert all(name == copy for bodies in binary["imported_bodies"].values() for name in bodies)
-    assert not any("wire_5f_read" in name for name in binary["objects"])
+    assert read_unit not in binary["objects"]
     thin, lib = build("thin", "--thinlto", "--cc", "clang")
     readers(lib, "little", 4)
     for name in ("guarded", "direct"):
@@ -196,36 +199,40 @@ def name_lookup(work):
         (pkg/"vive.toml").write_text(f'[package]\nlanguage="1"\nname="{pkg.name}"\nversion="1"\n')
     with (caller/"vive.toml").open("a") as f:
         f.write('[dependencies]\nsteps={path="../steps"}\n')
-    (caller/"lib.vive").write_text("""places: word
-private fn step(x) -> value = x +% 1
+    (caller/"lib.vive").write_text("""import steps
+places: word
+fn step(x) -> value => x +% 1
 namespace lane
-fn observe(x) -> value = step(x)? +% min(x, 1)
+  pub fn observe(x) -> value => step(x)? +% min(x, 1)
 """)
 
     def observe(cache):
         return invoke(caller, cache, "run", "--entry", "lane_observe", "--inputs", "9")["result"]
 
     lib = steps/"lib.vive"
-    lib.write_text("places: word\nfn other(x) -> value = x\n")
+    lib.write_text("places: word\npub fn other(x) -> value => x\n")
     assert observe(cache) == 11
-    # The dependency supplies an exact name for min, while the short step
-    # still belongs to the caller's lexical scope.
-    lib.write_text(lib.read_text() + "fn lane_step(x) -> value = x +% 2\nfn min(x, y) -> value = x\n")
-    assert observe(cache) == observe(work/"lane-cold") == 19
+    # Added exports cannot capture the local helper or the built-in min.
+    lib.write_text(lib.read_text() + "pub fn lane_step(x) -> value => x +% 2\npub fn min(x, y) -> value => x\n")
+    assert observe(cache) == observe(work/"lane-cold") == 11
+    source = caller / "lib.vive"
+    source.write_text(source.read_text().replace("min(x, 1)", "steps.min(x, 1)?"))
+    assert observe(cache) == 19
 
     # Edited defaults must reach both an omitted input and a constructed field.
-    (caller / "lib.vive").write_text("""places: word
+    (caller / "lib.vive").write_text("""import steps (Byte, Request, bias)
+places: word
 type Input = Byte
-private fn value(inc:Input=1) -> :Byte = inc
-fn lane_observe(x) =>
+fn value(inc:Input=1):Byte => inc
+pub fn lane_observe(x):word
   item := Request(payload: x)
   return bias(item.payload)? +% bias(x, value()?)? +% word(item.fee)
 """)
     for n, fee in ((3, 2), (7, 2), (7, 5), (3, 2)):
         lib.write_text(f"""places: word
-type Byte = u8
-struct Request fee:Byte={fee} payload:word
-fn bias(x, delta:Byte={n}) => x +% word(delta)
+pub type Byte = u8
+pub record Request repr C fee:Byte={fee} payload:word derive copy forget
+pub fn bias(x:word, delta:Byte={n}):word => x +% word(delta)
 """)
         assert observe(cache) == 19 + n + fee
     invoke(steps, cache, "pack", "-o", work / "steps.vpkg")
@@ -252,44 +259,45 @@ def policies(work):
     app.mkdir()
     (provider/"vive.toml").write_text('[package]\nlanguage="1"\nname="effects"\nversion="1"\n[native]\ntrust=["effects@1/lib.vive"]\n')
     (app/"vive.toml").write_text('[package]\nlanguage="1"\nname="checked"\nversion="1"\n[dependencies]\neffects={artifact="../effects.vpkg"}\n')
-    original = """record Pair fd:word peer:word
+    original = """pub record Pair fd:word peer:word
 extern c threadsafe fn flush(id:word) = external_flush effect sync@id
 extern c threadsafe fn acquire(id:word) = external_lock effect lock.acquire@id
 extern c threadsafe fn release(id:word) = external_unlock effect lock.release@id
-fn public_leaf(edit pair:Pair)
-  id = pair.fd
+pub fn public_leaf(edit pair:Pair)
+  id := pair.fd
   invoke flush(id)?
-fn protected(id:word)
+pub fn protected(id:word)
   invoke acquire(id)?
   invoke release(id) either
 pub extern c threadsafe fn open() -> id:word = new_queue effect channel.open@id
 extern c threadsafe fn send(id:word) = put effect channel.select@id
 extern c threadsafe fn recv(id:word) = get effect channel.offer@id
-fn sender(tx:word,rx:word)
+pub fn sender(tx:word,rx:word)
   send tx ?
   send tx ?
   recv rx ?
   recv rx ?
-fn peer(tx:word,rx:word)
+pub fn peer(tx:word,rx:word)
   recv rx ?
   send tx ?
   recv rx ?
   send tx ?
 """
-    (app/"lib.vive").write_text("""method action<T> in pair:Pair ok = err =
+    (app/"lib.vive").write_text("""import effects (Pair, public_leaf, protected, open, sender, peer)
+method action<T> in pair:Pair ok = err =
 record Local
 bind action<Local> public_leaf
 proc guard<T> in pair:Pair ok = err =
   call.permit[sync@pair.fd] action<T> pair ?
   return ok
 end
-fn barrier(edit pair:Pair)
+pub fn barrier(edit pair:Pair)
   invoke guard<Local>(pair)?
-fn lock(id:word)
+pub fn lock(id:word)
   invoke protected(id)?
-fn caller [deadlock_free](id:word)
+pub fn caller [deadlock_free](id:word)
   invoke lock(id)?
-fn network [deadlock_free]()
+pub fn network [deadlock_free]() !{spawn}
   invoke open(a)?
   invoke open(b)?
   invoke parallel sender(a,b) | peer(b,a) either
@@ -317,25 +325,26 @@ def shared_banks(work):
     app.mkdir()
     (provider/"vive.toml").write_text('[package]\nlanguage="1"\nname="banked"\nversion="1"\n')
     (app/"vive.toml").write_text('[package]\nlanguage="1"\nname="windows"\nversion="1"\n[dependencies]\nbanked={artifact="../banked.vpkg"}\n')
-    (app/"lib.vive").write_text("""record Choice
+    (app/"lib.vive").write_text("""import banked (deliver, split, windows)
+record Choice
 bind deliver<Choice> split
-proc client in x:mutbytes scratch:bytes ok = err =
+pub proc client in x:mutbytes scratch:bytes ok = err =
   call windows<Choice> x scratch ?
   return ok
 end
 """)
     cache = work/"bank-cache"
     for home in ("scratch", "view"):
-        (provider/"lib.vive").write_text(f"""method deliver<T> in a:mutbytes b:mutbytes scratch:bytes ok = err =
-proc windows<T> in x:mutbytes scratch:bytes ok = err =
+        (provider/"lib.vive").write_text(f"""pub method deliver<T> in a:mutbytes b:mutbytes scratch:bytes ok = err =
+pub proc windows<T> in x:mutbytes scratch:bytes ok = err =
   call deliver<T> x[0,1] x[1,1] scratch ?
   return ok
 end
-private proc store in view:mutbytes scratch:bytes ok = err =
+proc store in view:mutbytes scratch:bytes ok = err =
   save {home} 19
   return ok
 end
-proc split in a:mutbytes b:mutbytes scratch:bytes ok = err =
+pub proc split in a:mutbytes b:mutbytes scratch:bytes ok = err =
   call store b scratch ?
   return ok
 end
@@ -356,14 +365,14 @@ def reordered_records(work):
     src = app/"lib.vive"
     item = "record Item id:word derive copy forget\n"
     wrapper = "record Box<T> value:word derive copy forget\n"
-    body = "proc size in n?:word ok = n err =\n  type.size n Box<Item>\n  return ok\nend\n"
+    body = "pub proc size in n?:word ok = n err =\n  type.size n Box<Item>\n  return ok\nend\n"
     src.write_text(item + wrapper + body)
-    invoke(app, cache, "check")
+    size, = invoke(app, cache, "check")["checked"]
     src.write_text(wrapper + item + body)
-    assert invoke(app, cache, "check")["reused"] == ["size"]
+    assert invoke(app, cache, "check")["reused"] == [size]
     # The layout is unchanged, but Item is still a dependency through the phantom argument.
     src.write_text(wrapper + item.replace("word", "u8") + body)
-    assert invoke(app, cache, "check")["checked"] == ["size"]
+    assert invoke(app, cache, "check")["checked"] == [size]
 
 
 def propagated_effect(work):
@@ -373,29 +382,33 @@ def propagated_effect(work):
     (leaf/"vive.toml").write_text('[package]\nlanguage="1"\nname="leaf"\nversion="1"\n')
     (client/"vive.toml").write_text('[package]\nlanguage="1"\nname="forwarder"\nversion="1"\n[dependencies]\nleaf={path="../leaf"}\n')
     source = leaf/"lib.vive"
-    source.write_text("proc touch in data:mutbytes lookup:bytes idx:word ok = err =\n  locals tmp:word\n  bytes.load tmp lookup idx ?\n  bytes.load tmp data idx ?\n  return ok\nend\n")
-    (client/"lib.vive").write_text("proc forward in data:mutbytes lookup:bytes idx:word ok = err =\n  call touch data lookup idx ?\n  return ok\nend\n")
+    source.write_text("pub proc touch in data:mutbytes lookup:bytes idx:word ok = err =\n  locals tmp:word\n  bytes.load tmp lookup idx ?\n  bytes.load tmp data idx ?\n  return ok\nend\n")
+    preamble = "import leaf (touch)\n"
+    (client/"lib.vive").write_text(preamble + "pub proc forward in data:mutbytes lookup:bytes idx:word ok = err =\n  call touch data lookup idx ?\n  return ok\nend\n")
     cache = work/"effects-cache"
-    before = invoke(client,cache,"interface")["optimization"]["forward"]["during"]
+    api = invoke(client,cache,"interface")
+    key = api["modules"]["forwarder@1/"]["core"]["forward"]
+    touch = invoke(leaf,cache,"interface")["modules"]["leaf@1/"]["core"]["touch"]
+    before = api["optimization"][key]["during"]
     assert not before["writes"]
     source.write_text(source.read_text().replace("bytes.load tmp data idx", "bytes.store data idx tmp"))
     changed = invoke(client,cache,"check")
-    assert changed["checked"] == ["touch"] and changed["refreshed_packages"] == ["forwarder@1"], changed
-    after = invoke(client,cache,"interface")["optimization"]["forward"]["during"]
+    assert changed["checked"] == [touch] and changed["refreshed_packages"] == ["forwarder@1"], changed
+    after = invoke(client,cache,"interface")["optimization"][key]["during"]
     assert after["writes"] == 1
     # Reopening a refreshed body can reuse its frame. Moving it must still
     # update the located declaration that an archive consumer opens.
     path = client/"lib.vive"
-    forward = path.read_text()
+    forward = path.read_text().removeprefix(preamble)
     sibling = forward.replace("proc forward ", "proc sibling ")
     archive = work/"forward.vpkg"
-    for line, text in ((2, forward + sibling), (6, sibling + forward)):
-        path.write_text(text)
+    for line, text in ((3, forward + sibling), (7, sibling + forward)):
+        path.write_text(preamble + text)
         report = invoke(client,cache,"pack","--body","forward","-o",str(archive))
-        assert "forward" in report["reused"]
+        assert key in report["reused"]
         with ZipFile(archive) as z:
             members = json.loads(z.read("interface.json"))["members"]
-            i = next(i for i, m in enumerate(members) if m["signature"]["name"] == "forward")
+            i = next(i for i, m in enumerate(members) if m["signature"]["name"] == key)
             body = json.loads(z.read(f"bodies/{i}.json"))
             assert body["decl"]["body"][0]["location"] == f"forwarder@1/lib.vive:{line}"
 

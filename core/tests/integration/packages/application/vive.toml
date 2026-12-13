@@ -2,7 +2,6 @@
 language = "1"
 name = "readers"
 version = "1"
-sources = []
 
 [dependencies]
 guarded = { path = "../guarded" }
