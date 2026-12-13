@@ -14,10 +14,10 @@ def code : List Instr := checks .narrow 36 ++ [
   .step (.scalar 16 (.integer cast (.reg 17) (.lit 0))) 18 36,
   .step (.scalar 18 (.integer lt (.reg 8) (.reg 16))) 19 19, .step (.scalar 19 (.wordOfBool 18)) 20 20,
   .step (.cmp .eq (.reg 19) (.lit 1)) 21 22, .step (.scalar 8 (.integer setMax (.reg 16) (.lit 0))) 22 22,
-  .step (.bin .band 21 (.reg 14) (.lit 0x10000)) 23 23, .step (.bin .shr 20 (.reg 21) (.lit 16)) 24 24,
+  .step (.bin .band 22 (.reg 14) (.lit 0x10000)) 23 23, .step (.bin .shr 20 (.reg 22) (.lit 16)) 24 24,
   .step (.bin .add 23 (.reg 14) (.lit 0x7fff)) 25 25, .step (.bin .add 24 (.reg 23) (.reg 20)) 26 26,
-  .step (.bin .band 22 (.reg 24) (.lit 0xffffffff)) 27 27, .step (.bin .shl 25 (.reg 13) (.lit 1)) 28 28,
-  .step (.bin .shr 26 (.reg 22) (.lit 16)) 29 29, .step (.byteStore 0 (.reg 25) (.reg 26) .u16le) 30 36,
+  .step (.bin .band 21 (.reg 24) (.lit 0xffffffff)) 27 27, .step (.bin .shl 25 (.reg 13) (.lit 1)) 28 28,
+  .step (.bin .shr 26 (.reg 21) (.lit 16)) 29 29, .step (.byteStore 0 (.reg 25) (.reg 26) .u16le) 30 36,
   .step (.bin .add 13 (.reg 13) (.lit 1)) 31 31, .jump 12,
   .step (.scalar 27 (.integer lt (.reg 8) (.lit limit.toUInt64))) 33 33, .step (.scalar 28 (.wordOfBool 27)) 34 34,
   .step (.cmp .eq (.reg 28) (.lit 1)) 35 36, .ret true, .ret false]
@@ -38,8 +38,8 @@ def slots (r : Windows) (i : Nat) (prev : Option Nat) (pc peak : Nat) : Slots :=
     r.s .narrow, r.two .narrow, val peak, r.n .narrow, r.w .narrow, word (r.src.length.toUInt64 % 4),
     field 13 Nat.toUInt64, val i, field 15 bits, field 14 (fun j => (j*4).toUInt64),
     field 17 m, field 16 m, field 18 larger, field 19 larger,
-    field 23 (fun j => odd (bits j)), field 22 (fun j => bits j &&& 0x10000),
-    field 26 (fun j => biased (bits j)), field 24 (fun j => bits j + 0x7fff),
+    field 23 (fun j => odd (bits j)), field 26 (fun j => biased (bits j)),
+    field 22 (fun j => bits j &&& 0x10000), field 24 (fun j => bits j + 0x7fff),
     field 25 (fun j => bits j + 0x7fff + odd (bits j)), field 27 (fun j => (j*2).toUInt64),
     field 28 (value r), none, none].toArray
 def state (r : Windows) (i : Nat) (prev : Option Nat) (pc : Nat) :=

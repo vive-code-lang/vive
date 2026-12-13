@@ -52,7 +52,7 @@ theorem kept (h : ¬ largest r i < mag r i) : ss 21 = ss 22 := by
 theorem dest (h : i < r.count .narrow) :
     op (ss 27) mem (.bin .shl 25 (.reg 13) (.lit 1)) = .ok ⟨true,ss 28,mem⟩ :=
   binary (scaled false (Nat.lt_trans h (r.count_size .narrow))) rfl rfl
-theorem half : op (ss 28) mem (.bin .shr 26 (.reg 22) (.lit 16)) = .ok ⟨true,ss 29,mem⟩ :=
+theorem half : op (ss 28) mem (.bin .shr 26 (.reg 21) (.lit 16)) = .ok ⟨true,ss 29,mem⟩ :=
   binary (fn:=.shr) (y:=16) (rounded bits) rfl rfl
 theorem wrote (ready : r.ready .narrow) (h : i < r.count .narrow) :
     op (ss 29) mem (.byteStore 0 (.reg 25) (.reg 26) .u16le) = .ok ⟨true,ss 30,image r (i+1)⟩ :=

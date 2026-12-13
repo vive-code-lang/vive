@@ -71,12 +71,13 @@ static for kind in [bf16 bf16_flush]
 # At the midpoint above the largest finite BF16, ties round to infinity.
 # The same magnitude test excludes either infinity and every NaN.
 pub fn f32_to_finite_bf16_row edit dst:mutbytes src:bytes
-  let count odd rounded:word
+  let count:word
   expand BfloatExtent src dst
   largest:i32 := 0
   for i, bits in src.u32le
     magnitude := i32(bits & i32.max)
     if magnitude > largest then largest = magnitude
+    let odd rounded:word
     expand RoundBfloat ..
     dst.u16le[@i << 1] = rounded >> 16
   guard largest < 0x7f7f8000
