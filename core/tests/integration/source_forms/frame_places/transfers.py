@@ -56,10 +56,10 @@ def transfers(work):
         check_framed(frame, name)
     run_cases(caller, client=CASES)
     imported_split(work)
-    # The second return argument still names the second place after a named first.
-    frame.write_text(SOURCE.read_text().replace('low = x & 15, high = x >> 4', 'high = x & 15, x >> 4'))
+    # Writing high twice leaves the required low slot vacant on success.
+    frame.write_text(SOURCE.read_text().replace('low, high = x', 'high, high = x'))
     rejected = subprocess.run([BIN/'vive', 'check', frame], capture_output=True, text=True)
-    assert rejected.returncode == 1 and "duplicate return destination 'high'" in rejected.stderr, rejected
+    assert rejected.returncode == 1 and "'low' is not definitely live" in rejected.stderr, rejected
     # Consuming an affine input on both paths invalidates a later release.
     frame.write_text(SOURCE.read_text().replace('ref.local(key, item)',
                                                  'drop(box)\n  ref.local(key, item)'))

@@ -588,10 +588,10 @@ class Function:
                     self.scope(depth, s["body"])
                 case "ret":
                     if value is None:
-                        self.emit(depth, "return err" if self.destination else "fail")
+                        self.emit(depth, "fail")
                     elif self.destination:
                         self.value(depth, self.destination + " = ", value)
-                        self.emit(depth, "return ok")
+                        self.emit(depth, "return")
                     else:
                         self.value(depth, "return ", value)
                 case "bind":

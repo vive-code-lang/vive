@@ -1,7 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Membership
-import Vive.Analysis.NameIndex
-import Vive.Source.Delimited
 import Vive.Surface.Frame.ByteTable
 import Vive.Surface.Frame.Arguments
 import Vive.Surface.Frame.Expressions.Lower
@@ -111,67 +109,6 @@ def localPlaces (compact := false) : Compile Unit := do
     if !(← accept ",") then break
     if compact then problem (← peek) "a typed binding takes one initializer. Use separate bindings for distinct values"
   expect ";"
-
-private def returnName (token : String) := (Source.splitFields token ':').head!
-
-/-- Prepare each lookup only if the return uses that form. Keep the thunks
-    outside the loop so specializing a lookup cannot rebuild it per argument. -/
-@[noinline] private def positionalPlaces (exit_ : Source.Exit) := Thunk.mk fun _ =>
-  (exit_.fields.filterMap fun token =>
-    if Source.hasMarker token '@' || Source.hasMarker token '%' then none else some (returnName token)).toArray
-
-/-- A field group can contribute additional names when expanded. -/
-@[noinline] private def namedPlaces (sig : Source.Signature) (exit_ : Source.Exit) :
-    Thunk (Analysis.NameIndex Bool) := Thunk.mk fun _ =>
-  let names := (exit_.tokens sig.entry).map returnName
-  if names.any (Source.hasMarker · '%') then ⟨fun _ => true⟩
-  else Analysis.withMembers names.length names fun has => ⟨has⟩
-
-/-- A returned scalar is copied; a move explicitly consumes its origin. Stage
-    each RHS before publishing to the frame, including retained places. -/
-def returns (site : Site) : Compile Unit := do
-  let arm ← take
-  unless arm.text == "ok" || arm.text == "err" do problem arm "expected return ok or return err"
-  let sig := (← get).signature
-  let mut writes : Array (String × String × Bool) := #[]
-  if (← accept "(") && !(← accept ")") then
-    let exit_ := if arm.text == "ok" then sig.ok else sig.err
-    let positional := positionalPlaces exit_
-    let available := namedPlaces sig exit_
-    let mut written : Std.HashSet String := {}
-    repeat
-      let t ← peek
-      let dst ← if (← peekAt 1).text == "=" then do
-        let n ← name
-        expect "="
-        unless available.get.get n.text do
-          problem n s!"{n.text} is not present on the {arm.text} exit"
-        pure n.text
-      else match positional.get[writes.size]? with
-        | some n => pure n
-        | none => problem t s!"no positional place on the {arm.text} exit"
-      let (duplicate,next) := written.containsThenInsert dst
-      if duplicate then problem t s!"duplicate return destination '{dst}'"
-      written := next
-      let (tmp,consume) ← if let some source ← syntaxP movedOutput? then do
-        let src ← resolveOperand source
-        let ty := ((← placeType src) <|> sig.resultType dst).getD ""
-        let tmp ← freshSlot ty
-        emit t.toSite ["move",src,tmp]
-        pure (tmp,true)
-      else do
-        let ty := ((← placeType dst) <|> sig.resultType dst).getD "word"
-        let tmp ← freshSlot ty
-        expressionInto tmp
-        pure (tmp,ty != "word")
-      writes := writes.push (dst,tmp,consume)
-      if ← accept ")" then break
-      expect ","
-  expect ";"
-  for (dst,tmp,moving) in writes do
-    emit site (if moving then ["move",tmp,dst] else ["set",dst,tmp])
-  closeTo 0 (arm.text == "err")
-  emit site ["return",arm.text]
 
 /-- A word that is still in its original place at publication can be
     read directly. Preserve every earlier operand that a later expression

@@ -398,7 +398,7 @@ frame-match = "match", "(", name-part, ",", frame-branch, { ",", "|", ",", frame
 logical-line = "on", "fail", logical-line
              | frame-match, NEWLINE
              | "if", logical-condition, ( ( "return" | "fail" ), [ logical-results ] | "break" | "continue" | "goto", name-part ), NEWLINE
-             | ( frame-exit | logical-locals | "invoke", parallel-call, [ frame-successors | "either" ] | logical-place-call, [ frame-successors ]
+             | ( logical-locals | "invoke", parallel-call, [ frame-successors | "either" ] | logical-place-call, [ frame-successors ]
                  | "..", "body" (* once inside a statement fragment *)
                  | fragment-call | lexical-expression
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
@@ -463,8 +463,6 @@ arm-pattern = CORE-NAME, place-bindings | logical-label, { "|", logical-label } 
 logical-arm = arm-pattern, "=>", ( logical-line | logical-inline | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 value-match-head = CORE-NAME, [ ":", role-type ], ":=" | frame-place, "=" | "return" | "fail" | "yield" ;
 value-arm = arm-pattern, "=>", ( logical-body-results, [ logical-fallback ], NEWLINE | logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;
-frame-exit = "return", ( "ok" | "err" ), [ "(", [ frame-output, { ",", frame-output } ], ")" ] ;
-frame-output = [ CORE-NAME, "=" ], logical-value ;
 frame-successors = "?" | "else", name-part | "->", name-part, { ",", name-part } ;
 
 (* S-FRAME-002. A declaration can name a Core operation directly. *)

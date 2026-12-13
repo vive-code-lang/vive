@@ -52,6 +52,7 @@ OUTCOMES = {
     "ordered": 1791,
     "packed": 3082,
     "patterns": 18,
+    "physical_exits": 42,
     "policies": 256,
     "private_words": 47,
     "receivers": 45,

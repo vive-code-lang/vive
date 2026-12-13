@@ -173,12 +173,12 @@ For direct control of retained storage, list the physical slots and their live s
 ```vive
 signature Pair(a:u8, b:u8, val n:word) ok(=) err(=)
 pub proc advance:Pair
-  return ok(a = b, b = u8(n)?)
+  a, b = b, u8(n)?
 ```
 
-Here `=` includes all live inputs. Each exit assignment evaluates in its destination type before publication. With `a = 11` and `b = 12`, passing 5 writes 12 and 5. Passing 256 refuses and leaves the original values intact. Use `move source` to consume an owner during evaluation. Finish with `return ok` or `return err` when the required slots are already live. Both exits close scoped resources. [Shared masks and staged writes](../../core/tests/integration/source_forms/logical_calls/declarations.py)
+Here `=` includes all live inputs. A simultaneous assignment evaluates each expression in its destination type before publishing the row. With `a = 11` and `b = 12`, passing 5 writes 12 and 5. Passing 256 refuses and leaves the original values intact. Use `move source` to consume an owner during evaluation. An indented body succeeds at its end. Use `return` to succeed earlier or `fail` to refuse. Assign the required slots before taking an exit. Both exits close scoped resources. [Shared masks and staged writes](../../core/tests/integration/source_forms/logical_calls/declarations.py)
 
-A mask header marks each vacant slot by suffix. For example, `(val x:word, low? high?:word) ok(=, low, high) err(=, low)` starts with two vacant words. `return err(low = 7)` publishes only the first. A type and leading `val`, `read` or `edit` apply to every name in a group.
+A mask header marks each vacant slot by suffix. For example, `(val x:word, low? high?:word) ok(=, low, high) err(=, low)` starts with two vacant words. Writing `low = 7` then `fail` returns the first and leaves the second vacant. A type and leading `val`, `read` or `edit` apply to every name in a group.
 
 The [`api` query](../BUILDING.md#call-the-frontend-from-a-tool) of a physical module includes the frame of each public
 `proc` and `method`. A method's declared inputs and both exits contribute
@@ -4060,7 +4060,7 @@ logical-locals = "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
 (* A complete statement after then occupies a branch-local block. *)
 logical-inline = [ "else" ], "if", logical-condition, "then", logical-line ;
 logical-alternate = "else", logical-line ;
-logical-line = ( frame-exit | logical-locals | "invoke", parallel-call, [ frame-successors | "either" ] | logical-place-call, [ frame-successors ]
+logical-line = ( logical-locals | "invoke", parallel-call, [ frame-successors | "either" ] | logical-place-call, [ frame-successors ]
                  | "..", "body" (* once inside a statement fragment *)
                  | fragment-call | lexical-expression
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
@@ -4124,8 +4124,6 @@ arm-pattern = CORE-NAME, place-bindings | logical-label, { "|", logical-label } 
 logical-arm = arm-pattern, "=>", ( logical-line | logical-inline | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 value-match-head = CORE-NAME, [ ":", role-type ], ":=" | frame-place, "=" | "return" | "fail" | "yield" ;
 value-arm = arm-pattern, "=>", ( logical-body-results, NEWLINE | logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;
-frame-exit = "return", ( "ok" | "err" ), [ "(", [ frame-output, { ",", frame-output } ], ")" ] ;
-frame-output = [ CORE-NAME, "=" ], logical-value ;
 frame-successors = "?" | "else", CORE-NAME | "->", CORE-NAME, { ",", CORE-NAME } ;
 
 (* S-FRAME-002. A declaration can name a Core operation directly. *)

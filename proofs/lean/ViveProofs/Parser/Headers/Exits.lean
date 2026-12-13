@@ -15,7 +15,7 @@ def release (h : Header) (returned : List String) :=
 
 def completion (h : Header) (defaultMode : ArithmeticMode) (qualifier : String) : LogicalExits :=
   let success := h.outputs.map Parameter.name
-  { qualifier, masked := h.masked, arithmetic := h.declaration.wordArithmetic.getD defaultMode,
+  { qualifier, arithmetic := h.declaration.wordArithmetic.getD defaultMode,
     success, resultDefaults := h.outputs.filterMap (·.defaultValue?), failure := h.failure, clearSuccess := release h success, clearFailure := release h h.failure,
     openings := h.bindings, inputGroups := h.inputGroups, headers := h.headers
     readOnly := Schema.readOnlyNames h.inputs, declaration := h.declaration.header }

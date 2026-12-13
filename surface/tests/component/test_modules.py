@@ -330,6 +330,34 @@ pub fn main():word
             with self.assertRaises(Diagnostic):
                 request('check', path='main.vive', source=malformed)
 
+    def test_shared_frame_spelling_keeps_both_exits(self):
+        buyer = """import owner (Ready)
+pub proc bump:Ready
+  if n == 0
+    n = 7
+    fail
+  n +%= 1
+  return
+"""
+        owner = """import buyer (bump)
+frame Counter n:word
+  expose n
+pub signature Ready(%Counter)
+proc advance(%Counter)
+  invoke bump(..)?
+pub fn caller(value:word):word
+  n := value
+  if try invoke advance(n)
+    return n
+  return n +% 100
+"""
+        for masks in ("", " ok(=) err(=)"):
+            source = owner.replace("Ready(%Counter)", "Ready(%Counter)" + masks)
+            for value, result in ((41, 42), (0, 107)):
+                run = request('run', path='owner.vive', source=source, files={'buyer.vive': buyer},
+                              entry='caller', inputs=[value])
+                self.assertEqual(run['observation']['result'], result)
+
     def test_signature_for_a_returned_group_member(self):
         source = "signature Input take x:word n:word\nfn bump(..a:Input) -> a.x => a.x +% a.n\n"
         row = request('signature', path='take.vive', source=source, entry='bump')['signatures'][0]

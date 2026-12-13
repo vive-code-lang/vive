@@ -67,14 +67,6 @@ def Operation.target (op : Operation) := op.callee.text
 def Operation.windows? (op : Operation) := op.selections?.filter fun args =>
   !args.any (· matches .resident ..)
 
-inductive Value where
-  | scalar (expr : Expr)
-  | moved (place : String)
-
-structure Output where
-  target : Option String
-  value : Value
-
 inductive JoinExit where
   | group (exit : Suffix)
   | distinct (labels : List String)
@@ -92,7 +84,6 @@ inductive Statement where
   | write (to_ : Expr) (value : Expr) (update : Option Token)
   | openedLocal (place : Token) (fields : List Frame.PlaceBinding) (expr : Expr)
   | assign (place : Token) (introduced : Bool) (expr : Expr)
-  | exit (success : Bool) (items : List Output)
   | returnValues (success : Bool) (values : List Expr)
   | leave (success : Bool) (values : List Expr)
   | operation (op : Operation) (suffix : Suffix)
@@ -183,27 +174,6 @@ private def locals (compact : Bool) : Parse Statement := do
   if (← peek).text == ".." then return .fieldLocals (← take) (← named)
   if compact then return .locals [← Frame.localGroup true]
   return .locals (← commaList (Frame.localGroup false))
-
-private def output : Parse Output := do
-  let target ← if (← peekAt 1).text == "=" then do
-    let dst ← named
-    expect "="
-    pure (some dst.text)
-  else pure none
-  let value ← if let some src ← Frame.movedOutput? then
-    pure (Value.moved src.text)
-  else Value.scalar <$> Frame.valueExpression
-  return ⟨target, value⟩
-
-private def exit : Parse Statement := do
-  let arm ← take
-  unless ["ok", "err"].contains arm.text do syntaxError arm "expected a frame exit"
-  let items ← if (← accept "(") && !(← accept ")") then do
-    let xs ← commaList output
-    expect ")"
-    pure xs
-  else pure []
-  return .exit (arm.text == "ok") items
 
 private def suffix (propagate := false) : Parse Suffix := do
   if ← accept "either" then return .either
@@ -373,10 +343,9 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     return .usingPlace ⟨place,[],none,initial,false⟩ failureOnly (op == ":=")
   if first == "let" && next != "(" then return ← locals false
   if first == "goto" && next != "(" then discard take; return .goto (← named).text
-  if !ctx.exits.masked && Frame.Logical.Layout.Line.exitWord first then
+  if Frame.Logical.Layout.Line.exitWord first then
     let t ← take
     return ← values ctx (t.text == "return")
-  if first == "return" && next != "(" then discard take; return ← exit
   if first == "guard" then
     discard take
     return .guard (← commaList Frame.valueExpression) (← suffix true)

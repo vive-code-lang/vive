@@ -19,7 +19,6 @@ structure Header where
   /-- Additional physical rows consumed before the indented body. -/
   trailing : Nat := 0
   instructions : Bool := false
-  masked : Bool := false
   inputGroups : Source.InputGroups := ((declaration.procedure.bind (·.frame.logical)).getD {}).inputGroups
   headers : HeaderScope := {}
   arithmetic : ArithmeticMode := .checked
@@ -62,7 +61,7 @@ def physicalHeader (file : Option String) (site : Token) (vis : List String) (n 
   let frame ← liftM <| Source.Signature.parse words
   let frame := {frame with spawn?}
   return {declaration := sourceDeclaration file site vis n cold frame,
-          masked, inputs := [], outputs := [], failure := [], expression := #[]}
+          inputs := [], outputs := [], failure := [], expression := #[]}
 
 def expressionTail : Parse (Array Token) := do
   let marker ← Surface.take

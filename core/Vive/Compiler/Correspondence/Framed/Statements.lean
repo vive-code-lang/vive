@@ -25,44 +25,6 @@ def handler (site : Site) (body : Read Unit) : Read Unit := do
   mark site body_
   install rescue
 
-structure Publication where
-  destination : String
-  source : String
-  moving : Bool
-
-/-- Semantic writes happen in order after all the right-hand sides
-    have been inspected. The move case consumes the saved resource. -/
-def Publication.command (p : Publication) : Command :=
-  if p.moving then .effect "move" [p.source, p.destination] .next
-  else .effect "set" [p.destination, p.source] .next
-
-private def publish (site : Site) (saved : List Publication) : Read Unit :=
-  modify fun s =>
-    let writes := saved.toArray.map (fun p => (site, p.command))
-    {s with program := {s.program with commands := s.program.commands ++ writes}}
-
-private def physical (site : Site) (ok : Bool) (items : List Output) : Read Unit := do
-  let sig := (← read).source.signature
-  let arm := if ok then sig.ok else sig.err
-  let slots := arm.fields.filterMap fun raw =>
-    if raw.startsWith "@" || raw.startsWith "%" then none else (raw.splitOn ":").head?
-  let saved ← items.zipIdx.mapM fun (item, i) => do
-    let some dst := item.target <|> slots[i]? | throw "missing exit place"
-    match item.value with
-    | .moved n =>
-      let src ← name n
-      let ty := ((← typeOf src) <|> sig.resultType dst).getD "word"
-      let temp ← temporary ty
-      effect site "move" [src, temp]
-      return Publication.mk dst temp true
-    | .scalar e =>
-      let ty := ((← typeOf dst) <|> sig.resultType dst).getD "word"
-      let temp ← temporary ty
-      let src ← valueInto e temp
-      return Publication.mk dst src (ty != "word")
-  publish site saved
-  finish site ok
-
 private def initialValue (token : Surface.Token) (ty : String) (e : Expr) : Read String := do
   let key := token.text
   let dst ← if let some items := Surface.Frame.ByteTable.initializer? (← read).calls ty e then do
@@ -310,7 +272,6 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
     if failureOnly then handler site (effect token.toSite "drop" [owner])
     else register token.toSite ["drop",owner]
     return
-  | .exit ok xs => physical site ok xs
   | .returnValues ok es => logicalExit site ok es
   | .leave ok es => authoredExit site ok es
   | .fields base start items => Framed.fields base start items

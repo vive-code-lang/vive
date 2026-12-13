@@ -231,7 +231,7 @@ def frameReply (ctx : Context) (q : CheckedProc) (decl : Source.Declaration)
     | .assign _ (some before) => ((decl.labelPlaces.lookup before).getD [],(duties before).tasks)
     | _ => (bindings,pending.tasks)
   let body := site.body
-  let logical := decl.procedure.bind (·.frame.logical)
+  let logical := if hole.raw then none else decl.procedure.bind (·.frame.logical)
   let labels := Surface.Frame.inputLabels logical
   let (bySlot,aliases) := openedPlaces body labels aliases
   let names ← match kind with
@@ -263,7 +263,7 @@ def frameReply (ctx : Context) (q : CheckedProc) (decl : Source.Declaration)
       closing, exits := exit?, destinations := dests }
     if kind == .statement then
       for ok in [true,false] do
-        let head := if logical.isNone then (if ok then "return ok" else "return err")
+        let head := if hole.raw then (if ok then "return ok" else "return err")
           else (if ok then "return" else "fail")
         if (f.finish live (some ok)).isOk then
           options := options ++ [{text := head}]

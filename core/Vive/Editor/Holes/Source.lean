@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Document
+import Vive.Source.Comments
 import Vive.Surface.Frame.Logical.Provider
 
 namespace Vive.Editor.Holes
@@ -17,6 +18,7 @@ structure Hole where
   name : String
   marker : String
   kind : Kind
+  raw : Bool
   range : Range
   mask : TextEdit
 
@@ -83,8 +85,8 @@ private def locate (doc : Document) (tokens : Array Token) : Array Marker := Id.
     if Identifier.valid b.text && ["fn","proc","implements"].contains a.text then
       let tokens := doc.row a.line
       let row := between doc (doc.start a) (doc.stop tokens.back!)
-      raw := if a.text == "proc" then !Source.structuredProc row.toSubstring
-        else a.text == "implements" && tokens[2]?.any (·.text == "in")
+      raw := if a.text == "implements" then tokens[2]?.any (·.text == "in")
+        else Source.procedureRow false row.toSubstring
     if let some stop := markerEnd? tokens i then marks := marks.push ⟨i,stop,raw⟩
   return marks
 
@@ -146,7 +148,7 @@ private def Marker.mask (m : Marker) (doc : Document) (tokens : Array Token)
     else if !same then
       pure (.statement,a,last,suspension)
     else throw s!"{name}: select a return, fail, assignment, or whole statement"
-  return ⟨name,marker,kind,range,{range := doc.span (first,stop),newText := text}⟩
+  return ⟨name,marker,kind,raw,range,{range := doc.span (first,stop),newText := text}⟩
 
 /-- Marker tokens occur only in editor requests. Strings and comments belong to
     the ordinary lexer. Distinct names survive changes to neighboring branches. -/

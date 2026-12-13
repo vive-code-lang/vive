@@ -404,8 +404,9 @@ pub fn caller n -> count echoed err
 proc exchange:Exchange
   using scratch:slots<word> := ..0
   if n == 0
-    return err(a = 7)
-  return ok(a = b, b = u8(n)?)
+    a = 7
+    fail
+  a, b = b, u8(n)?
 
 pub fn caller(n:word) -> x y flag:word
   a:u8 := 11

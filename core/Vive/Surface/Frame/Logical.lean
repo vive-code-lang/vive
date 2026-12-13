@@ -121,7 +121,7 @@ def Header.exits (h : Header) (arithmetic : ArithmeticMode := h.arithmetic)
   let claimed := h.inputs.filter (·.mode == "take")
   let cleanup := fun (fields : List String) =>
     claimed.filter (fun p => !fields.contains p.name) |>.map (·.name)
-  { qualifier, masked := h.masked
+  { qualifier,
     arithmetic := h.declaration.wordArithmetic.getD arithmetic
     success := h.outputs.map (·.name), failure := h.failure
     resultDefaults := h.outputs.filterMap (·.defaultValue?)

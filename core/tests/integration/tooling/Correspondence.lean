@@ -103,14 +103,14 @@ pub fn mul(a:word,b:word) -> result:word
   return a*b
 pub proc take_if(n:word,a:owner,b?:owner) ok(n,b) err(n,a)
   if n == 0
-    return err
+    fail
   move(a,b)
-  return ok
+  return
 pub proc write(n:word,b:owner) ok(=) err(=)
   while 0 < n
     sub(n,n,1)
     owner.store(b,n,2)?
-  return ok
+  return
 "
 
 private def testFrames : IO Unit := do

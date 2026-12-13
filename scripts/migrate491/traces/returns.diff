@@ -1,6 +1,40 @@
 --- a/core/Vive/Surface/Frame/Statements/Bindings.lean
 +++ b/core/Vive/Surface/Frame/Statements/Bindings.lean
-@@ -222,6 +222,11 @@
+@@ -109,6 +109,9 @@
+     each RHS before publishing to the frame, including retained places. -/
+ def returns (site : Site) : Compile Unit := do
+   let arm ← take
++  let path := (← get).cursor.path
++  let at_ := fun (t : Token) => Lean.toJson (path,t.line,t.column)
++  let mut fields := #[]
+   unless arm.text == "ok" || arm.text == "err" do problem arm "expected return ok or return err"
+   let sig := (← get).signature
+   let mut writes : Array (String × String × Bool) := #[]
+@@ -131,6 +134,7 @@
+       let (duplicate,next) := written.containsThenInsert dst
+       if duplicate then problem t s!"duplicate return destination '{dst}'"
+       written := next
++      let value ← peek
+       let (tmp,consume) ← if let some source ← syntaxP movedOutput? then do
+         let src ← resolve source.text
+         let ty := ((← placeType src) <|> sig.resultType dst).getD ""
+@@ -143,9 +147,14 @@
+         expressionInto tmp
+         pure (tmp,ty != "word")
+       writes := writes.push (dst,tmp,consume)
++      fields := fields.push (Lean.Json.arr #[.str dst,at_ t,at_ value,at_ (← peek)])
+       if ← accept ")" then break
+       expect ","
+-  expect ";"
++  let stop ← peek
++  expect ";"
++  let begin := Lean.toJson (path,site.line,site.column)
++  let row := Lean.Json.arr #[.str arm.text,at_ stop,.arr fields]
++  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "frame_exit",begin,row]).compress)
+   for (dst,tmp,moving) in writes do
+     emit site (if moving then ["move",tmp,dst] else ["set",dst,tmp])
+   emit site ["return",arm.text]
+@@ -222,6 +231,11 @@
    for n in (if failing then exits.clearFailure else exits.clearSuccess) do emit site ["clear",n]
  
  def logicalExit (t : Token) (exits : LogicalExits) : Compile Unit := do

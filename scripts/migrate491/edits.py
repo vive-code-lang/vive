@@ -8,6 +8,12 @@ from typing import Callable
 Render = Callable[[int, int], str]
 
 
+def comments(src, tokens):
+    # Comments fall outside the authored token spans.
+    return "".join(gap + "\n" for a, b in zip(tokens, tokens[1:])
+                   if (gap := src.text[a.end:b.start].strip()))
+
+
 @dataclass(eq=False)
 class Edit:
     start: int

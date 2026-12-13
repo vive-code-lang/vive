@@ -1,7 +1,10 @@
 """Make the transfers selected by draft lowering explicit."""
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from itertools import groupby
 from textwrap import indent
+
+from .edits import comments
 
 
 def _offset(src, site):
@@ -234,9 +237,54 @@ def _stores(src, tokens, event):
         yield tokens[offset], [tuple(tokens[p] for p in arm) for arm in sorted(arms)]
 
 
+def _frame_exits(src, tokens):
+    """Keep the draft's chosen destinations and publish the whole row together."""
+    exits = defaultdict(set)
+    for start, (arm, end, fields) in src.trace("frame_exit"):
+        if start not in tokens or tokens[start].text != "return":
+            continue
+        row = tuple((name, *(_offset(src, pos) for pos in sites)) for name, *sites in fields)
+        exits[start].add((arm, _offset(src, end), row))
+    starts = list(tokens) if exits else []
+    for start, choices in exits.items():
+        if len(choices) != 1:
+            src.review(start, "expansions select different physical return slots")
+            continue
+        arm, end, row = choices.pop()
+        action = "return" if arm == "ok" else "fail"
+
+        left = [start] + [last for _, _, _, last in row]
+        right = [first for _, _, first, _ in row] + [end]
+        notes = "".join(comments(src, src.tokens[bisect_left(starts, a):bisect_right(starts, b)])
+                        for a, b in zip(left, right))
+
+        for _, _, first, last in row:
+            # The draft exit reader also accepted move(place).
+            value = src.tokens[bisect_left(starts, first):bisect_left(starts, last)]
+            if value[0].text == "move" and len(value) > 1 and value[1].text == "(":
+                src.replace(value[1].start, value[1].end, " ")
+                src.replace(value[-1].start, value[-1].end, "")
+
+        def write(render, row=row, action=action, notes=notes):
+            if not row:
+                return notes + action
+            names, values = [], []
+            for name, key, first, last in row:
+                if key != first:
+                    name = render(key, tokens[key].end)
+                elif name in ("true", "false"):
+                    name = f"`{name}`"
+                names.append(name)
+                values.append(render(first, last).strip())
+            return notes + ", ".join(names) + " = " + ", ".join(values) + "\n" + action
+
+        src.replace(start, end, write)
+
+
 def rewrite(src):
     tokens = {t.start: t for t in src.tokens}
     rows = {n: list(group) for n, group in groupby(src.tokens, key=lambda t: t.line)}
+    _frame_exits(src, tokens)
     _exits(src, rows, tokens)
     for dst, arms in _stores(src, tokens, "choices"):
         _assignment(src, dst, arms)

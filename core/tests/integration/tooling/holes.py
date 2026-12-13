@@ -148,10 +148,21 @@ fn wrap<T>(x:&T) -> n:word => pick(x)?
     path.write_text(generic + "fn use(x:&word) -> n:word => wrap(x)?\n")
     assert "Choose()?" not in options(query(path)[0])
 
-    path.write_text("import std.channel\npub proc choose in x:word @tx ok x @tx err x\n  ??keep\nend\n")
-    hole, = query(path)
-    assert hole["heldGrants"] == ["@tx"] and list(options(hole)) == ["return ok"]
-    query(path, keep="return err", reject="grants")
+    for body, yes, no in [
+        ("pub proc choose in x:word @tx ok x @tx err x\n  ??keep\nend\n", "return ok", "return err"),
+        ("pub proc choose(x:word, @tx) ok(x, @tx) err(x)\n  ??keep\n", "return", "fail"),
+    ]:
+        path.write_text("import std.channel\n" + body)
+        hole, = query(path)
+        assert hole["heldGrants"] == ["@tx"] and list(options(hole)) == [yes]
+        assert not query(path, keep=yes)
+        query(path, keep=no, reject="grants")
+
+    path.write_text("pub fn choose(x:word):word = core(out)\n  ??keep\nend\n")
+    assert list(options(query(path)[0])) == ["return err"]
+    path.write_text("pub fn choose(take x:word):word = core(out)\n  set out x\n  ??keep\nend\n")
+    assert not options(query(path)[0])
+    assert not query(path, keep="clear x\n  return ok")
 
     path.write_text("""places: word
 arithmetic wrapping

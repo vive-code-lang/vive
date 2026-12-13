@@ -1,0 +1,19 @@
+frame module physical;
+
+proc split(val x:word, low? high?:word) ok(=, low, high) err(=, low) {
+  if x == 0 {
+    return err(low = 7);
+  }
+  upper:word := x >> 4;
+  return ok(low = x, move(upper));
+}
+
+proc main(out?:word) ok(out) err(-) {
+  let a b low high:word;
+  invoke split(0, a, b) -> bad, probe;
+probe:
+  invoke split(33, low, high) else bad;
+  return ok(a + low + high);
+bad:
+  return err;
+}

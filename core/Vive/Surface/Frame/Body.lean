@@ -3,11 +3,10 @@ import Vive.SourceSlots.Names
 import Vive.Source.Syntax
 import Vive.Surface.Syntax.Scope
 
-/-! A retained body carries its tokens and logical exit obligations. -/
+/-! A retained body carries its tokens, result roles and cleanup obligations. -/
 namespace Vive.Surface.Frame
 
 structure LogicalExits where
-  masked : Bool := false
   qualifier : String := ""
   arithmetic : Source.ArithmeticMode := .checked
   success : List String

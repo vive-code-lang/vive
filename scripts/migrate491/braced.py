@@ -4,6 +4,7 @@ from itertools import groupby
 from textwrap import indent
 
 from . import interfaces
+from .edits import comments
 
 
 def indented(src):
@@ -69,12 +70,6 @@ def declarations(tokens):
             first = i + 1
     if first < len(tokens):
         yield tokens[first:]
-
-
-def comments(src, tokens):
-    # Comments fall outside the authored token spans.
-    return "".join(gap + "\n" for a, b in zip(tokens, tokens[1:])
-                   if (gap := src.text[a.end:b.start].strip()))
 
 
 def separate(src, end):

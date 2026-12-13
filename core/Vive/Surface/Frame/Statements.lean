@@ -190,7 +190,6 @@ mutual
     refreshSelections
     let t ← peek
     let next := (← peekAt 1).text
-    let logical := (← get).logical
     let cursor := (← get).cursor
     let binding := localHead cursor next
     let closure := Closure.read (compileBody contents)
@@ -224,10 +223,8 @@ mutual
     else if t.text == "yield" then
       discard take
       yieldValue t
-    else if !logical.masked && Logical.Layout.Line.exitWord t.text then
+    else if Logical.Layout.Line.exitWord t.text then
       logicalExit (← take)
-    else if t.text == "return" && next != "(" then
-      discard take; returns t.toSite
     else if t.text == "goto" && next != "(" then
       discard take; let n ← readLabel; expect ";"; jump t.toSite n.text
     else if t.text == "guard" then guardEdges

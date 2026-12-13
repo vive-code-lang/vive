@@ -87,7 +87,7 @@ private def checkTemplates (pair : CoreSyntax.Composition.Reference sg cg) : IO 
   discard <| IO.ofExcept (pair.read "receiver" receiver)
   let interleaved := "pub proc next(scratch? n:word):word => n +% 1\n" ++
     "signature Input<T>(x:T)\nfn value:Input:T => x\nfn named:Input -> y:T => x\n" ++
-    "signature Slots(n y?:word)\nproc pick:Slots ok(n,y) err(n)\n  return ok(y = n)\n"
+    "signature Slots(n y?:word)\nproc pick:Slots ok(n,y) err(n)\n  y = n\n"
   discard <| IO.ofExcept (pair.read "interleaved" interleaved)
   discard <| IO.ofExcept (pair.prepare "interleaved" interleaved)
   let roles := "pub policy fn next(result:word):word = core(out)\n"
@@ -104,7 +104,7 @@ private def checkTemplates (pair : CoreSyntax.Composition.Reference sg cg) : IO 
   discard <| IO.ofExcept (pair.prepare "steps" supplied)
   if (pair.prepare "steps" (supplied.replace "end\n" "")).isOk then
     throw <| IO.userError "unclosed supplied worker"
-  let comment := "proc run(slot:word) ok(=) err(=)\n  /*\nend\n  */\n  return ok\n"
+  let comment := "proc run(slot:word) ok(=) err(=)\n  /*\nend\n  */\n  return\n"
   discard <| IO.ofExcept (pair.read "comment" comment)
   let propagate := "proc test in a:word ok = err =\n  eq a a ?\nelse: return ok\nend"
   discard <| IO.ofExcept (Vive.Compiler.fromSource propagate)

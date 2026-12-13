@@ -123,6 +123,11 @@ indents `expose` and `state` under the header and removes the closing
 `end`. Keep the `end` on a raw procedure or assembly instruction block.
 Frame names, live positions and exposure grants stay the same.
 
+In an [indented procedure with exit masks](../tests/migration/physical_exits.vive491),
+the patch assigns the selected slots together, then writes `return` or
+`fail`. It uses the draft compiler’s destination for each positional value.
+Raw instruction blocks keep `return ok` and `return err`.
+
 If a standalone draft caller needed a provider on the command line, select that same file with `./vive migrate client.vive --core-library provider.vive`. Repeat `--core-library` for additional providers. A file reached again through a sibling import keeps the provider selection of the original caller. An imported draft value module inherits the provider selection of its entry file. When another file defines the selected operation or owner, the patch imports that file into the module that uses it. The patch preserves the concrete resource type and includes edits to local provider files. Package manifests already select their providers.
 
 Bound collection operations keep their original provider and type arguments.

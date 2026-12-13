@@ -96,7 +96,6 @@ def session(work):
         "module shift\n" + "\n" * 4 +
         "pub proc shiftval(val input:word, output?:word) ok(=,output) err(=)\n"
         "  output = input\n"
-        "  return ok\n"
     )
     open_file("caller",
               "module caller\n"

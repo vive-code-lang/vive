@@ -76,7 +76,7 @@ inductive Physical (file : Option String) (site : Token) (vis : List String) (na
       (auth : Authority w a z) (end_ : (token z).text = "<eof>") (sig : CoreSyntax.Header.Frame words f) :
       Physical file site vis name cold masked s
         { declaration := sourceDeclaration file site vis name cold {f with spawn? := a},
-          outputs := [], failure := [], inputs := [], expression := #[], masked } (advance z)
+          outputs := [], failure := [], inputs := [], expression := #[] } (advance z)
 
 theorem physical_iff : Reads (physicalHeader file site vis name cold masked) s h t ↔
     Physical file site vis name cold masked s h t := by

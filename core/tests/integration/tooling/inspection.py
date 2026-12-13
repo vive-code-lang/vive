@@ -123,7 +123,7 @@ def protocol_scope(path):
     path.write_text("import std.channel, std.publication\n"
                     "namespace state\n"
                     "  pub proc keep(@tx, @pub:root) ok(@tx, @pub:root) err(@tx, @pub:root)\n"
-                    "    return ok\n")
+                    "    return\n")
     entry, = query("coverage", path, "state_keep")["exports"]
     proof = entry["proofs"]["sourceProgram"]
     assert proof["status"] == "proved", proof

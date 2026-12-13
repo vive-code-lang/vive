@@ -202,13 +202,13 @@ pub fn placed(seed:word):word
   data := 11
   invoke via(%State)?
   return data
-proc one(item:word, delta:word, %State) ok(=) err(=)
+proc one(item:word, delta:word, %State)
   held +%= item
   data +%= delta
-proc two(a b:mutslice<word>, delta:word, %State) ok(=) err(=)
+proc two(a b:mutslice<word>, delta:word, %State)
   held +%= 1
   data +%= delta
-  if delta == 7 return err
+  if delta == 7 fail
 fragment Pair(place rows, place delta, syntax state)
   split.call(two, rows, 1, .., state) ?
 pub fn handlers(seed:word):word

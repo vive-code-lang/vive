@@ -379,7 +379,7 @@ fn add:q.Add
   if n == 0 fail 7
   return n
 proc choose:Choose
-  return ok(out = n)
+  out = n
 fn echo:q.Echo => x
 fn copy<T:integer>:q.Generic => data
 pub fn typed():word => copy<word>(70000)?
