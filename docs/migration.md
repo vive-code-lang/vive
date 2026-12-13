@@ -74,6 +74,7 @@ For a [caller with a scoped owner](../tests/migration/permit.vive491), the draft
 | [Several initializers in one `let`](../tests/migration/braced.vive491) | Each initializer gets a `:=` binding in declaration order. Vacant places keep `let`. |
 | A first write created procedure-wide storage | `:=` for a new local or a vacant `let` outside the branches that initialize it. Later writes use `=`. |
 | An indexed name distinguished a pair of comparisons from a generic call | Attach type arguments to the callee, as in `pick<u16[2],word>(rows,n)`. Put a space before `<` in `both(n < rows[0], n > (1))`. |
+| [An inline condition selected a whole tuple](../tests/migration/tuple_choices.vive491) | A Boolean `match` selects the row. A call tested by `if try` or `if !try` keeps a separate assignment on each exit. |
 | Layout selected a return or inline call | An explicit `return` or local `yield` at the original transfer. A physical call uses `invoke`. |
 | A [spaced call](../tests/migration/tuples.vive491) ended in `.. ?` and wrote named results | Bind the results of the parenthesized call explicitly. For fresh places, `pair .. ?` becomes `low, high := pair(..)?`. Existing places use `=`. |
 | An empty frame call or parallel arm selected the first caller slots | Pass those places in order, or use `..` when the names agree. `()` now supplies no places. |

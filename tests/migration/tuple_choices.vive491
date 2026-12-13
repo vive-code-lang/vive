@@ -1,0 +1,10 @@
+fn permit(n:word)
+  guard n
+
+fn probe(n:word):word
+  a b := 1, 2
+  a, b, c = if n then (b, a, n) else (3, 5, 7)
+  a b = if !try permit(n) then b, a else a, b
+  return a * 100 + b * 10 + c
+
+fn main():word => probe(0)? * 1000 + probe(4)?

@@ -2,8 +2,7 @@
 import Vive.Surface.Lexer
 
 /-! Inline logical conditionals select top-level delimiters, skipping
-    those belonging to nested conditional values. Each resulting
-    branch publishes its value to the original destination. -/
+    those belonging to nested conditional values. -/
 namespace Vive.Surface.Frame.Logical.Conditional
 
 def nesting (depth : Nat) (word : String) :=
@@ -27,21 +26,5 @@ termination_by tokens.size - i
 
 /-- The first token introduces the outer conditional. -/
 def boundary (tokens : Array Token) (words : List String) := seek tokens words 1 0
-
-def values (dest branch : Array Token) :=
-  if dest.any (·.text == ",") && branch[0]?.any (·.text == "(") && branch.back?.any (·.text == ")") then
-    branch.extract 1 (branch.size-1)
-  else branch
-
-def arm (site : Site) (dest branch : Array Token) :=
-  #[site.token "{"] ++ dest ++ values dest branch ++ #[site.token ";",site.token "}"]
-
-def arms (path : String) (tokens dest : Array Token) : Except String (Array Token) := do
-  let site := tokens[0]!.toSite
-  let some yes := boundary tokens ["then"] | failAt path site "S_SYNTAX" "expected then"
-  let some no := boundary tokens ["else"] | failAt path site "S_SYNTAX" "expected else"
-  unless yes < no && no+1 < tokens.size do failAt path site "S_SYNTAX" "expected two conditional values"
-  return tokens.extract 0 yes ++ arm site dest (tokens.extract (yes+1) no) ++
-    #[site.token "else"] ++ arm site dest (tokens.extract (no+1) tokens.size)
 
 end Vive.Surface.Frame.Logical.Conditional

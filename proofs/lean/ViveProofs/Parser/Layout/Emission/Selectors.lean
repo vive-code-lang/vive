@@ -1,12 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Layout.Line
-import ViveProofs.Parser.Layout.Conditional.Arms
+import ViveProofs.Parser.Layout.Conditional.Boundary
+import ViveProofs.Parser.Layout.Sites
 import ViveProofs.Grammar.Identifier
 
 /-! Candidate spans within one line. A recovery uses the first 'or'
-    followed by 'return', and a conditional tuple assignment uses the first
-    '=' followed by 'if'. Inline conditional exits additionally
-    respect the nesting of conditional expressions. -/
+    followed by 'return'. Inline conditional exits respect the
+    nesting of conditional expressions. -/
 namespace ViveProofs.Parser.Layout.Emission
 open Vive.Surface
 open Vive.Surface.Frame.Logical.Layout.Line
@@ -137,12 +137,6 @@ def Recovery (ts : Array Token) (opens : Bool) (i : Nat) :=
 
 theorem recovery_iff : recovery ts opens = some i ↔ Recovery ts opens i := by
   cases opens <;> simp [recovery,Recovery,first_iff,word_iff]
-
-def Assignment (ts : Array Token) (i : Nat) :=
-  First ts "=" i ∧ Has ts (i+1) "if" ∧ "," ∈ (ts.extract 0 i).toList.map Token.text
-
-theorem assignment_iff : assignment ts = some i ↔ Assignment ts i := by
-  simp only [assignment, Assignment, Option.filter_eq_some, Option.mem_iff, first_iff, Bool.and_eq_true, word_iff, marked]
 
 def exits (deep : Bool) := "then" :: if deep then ["return","fail","yield"] else transfers
 

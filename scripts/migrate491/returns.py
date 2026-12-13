@@ -45,6 +45,24 @@ def _assignment(src, head, arms):
     src.replace(head.start, arms[-1][-1].end, write)
 
 
+def _tuple_update(src, first, head, then, other, last):
+    indent = "\n" + " " * (head.column - 1)
+
+    def write(render):
+        def values(start, end):
+            row = render(start, end).strip()
+            return row[1:-1] if row.startswith("(") and row.endswith(")") else row
+
+        dest = render(head.start, first.start)
+        test = render(first.end, then.start).strip()
+        yes, no = values(then.end, other.start), values(other.end, last.end)
+        if test.removeprefix("!").lstrip().startswith("try "):
+            return f"if {test}{indent}  {dest}{yes}{indent}else{indent}  {dest}{no}"
+        return f"{dest}match {test}{indent}  true => {yes}{indent}  false => {no}"
+
+    src.replace(head.start, last.end, write)
+
+
 def _tuple_body(src, row, token):
     # An inline header used to accept comma-separated results on
     # either side of 'else', including a shorter list with defaults.
@@ -158,15 +176,25 @@ def _exits(src, rows, tokens):
             src.replace(after.start, after.start, op + " ", order=-5)
 
 
+def _stores(src, tokens, event):
+    groups = defaultdict(set)
+    for offset, sites in src.trace(event):
+        groups[offset].add(tuple(_offset(src, site) for site in sites))
+    for offset, arms in groups.items():
+        if offset not in tokens or any(p not in tokens for arm in arms for p in arm):
+            src.review(offset, "locate this conditional assignment in the expanded source")
+            continue
+        yield tokens[offset], [tuple(tokens[p] for p in arm) for arm in sorted(arms)]
+
+
 def rewrite(src):
     tokens = {t.start: t for t in src.tokens}
     rows = {n: list(group) for n, group in groupby(src.tokens, key=lambda t: t.line)}
     _exits(src, rows, tokens)
-    groups = defaultdict(set)
-    for offset, sites in src.trace("choices"):
-        groups[offset].add(tuple(_offset(src, site) for site in sites))
-    for offset, arms in groups.items():
-        if offset not in tokens or any(p not in tokens for arm in arms for p in arm):
-            src.review(offset, "locate this ordered assignment in the expanded source")
-            continue
-        _assignment(src, tokens[offset], [tuple(tokens[p] for p in arm) for arm in sorted(arms)])
+    for dst, arms in _stores(src, tokens, "choices"):
+        _assignment(src, dst, arms)
+    for first, arms in _stores(src, tokens, "tupleConditions"):
+        if len(arms) == 1:
+            _tuple_update(src, first, *arms[0])
+        else:
+            src.review(first.start, "expansions differ in the tuple assignment they select")

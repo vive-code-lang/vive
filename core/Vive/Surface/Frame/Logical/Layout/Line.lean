@@ -108,12 +108,6 @@ def pending (line : Array Token) (indented : Bool) :=
 def recovery (line : Array Token) (opens : Bool) :=
   if opens then none else (line.findIdx? (·.text == "or")).filter fun n => word line (n+1) "return"
 
-/-- A tuple assignment stages the values of one selected branch. A
-    single destination uses the ordinary conditional expression. -/
-def assignment (line : Array Token) :=
-  (line.findIdx? (·.text == "=")).filter fun i =>
-    word line (i+1) "if" && (line.extract 0 i).any (·.text == ",")
-
 /-- With an indented body a transfer name can occur as a place in
     the condition. -/
 def transfer (line : Array Token) (opens indented : Bool) :=
@@ -123,14 +117,12 @@ def transfer (line : Array Token) (opens indented : Bool) :=
 
 inductive Form where
   | handler (pos : Nat)
-  | assignment (pos : Nat)
   | transfer (pos : Nat)
   | plain (opens : Bool)
 
 def classify (line : Array Token) (indented : Bool) : Form := Id.run do
   let opens := pending line indented
   if let some i := recovery line opens then return .handler i
-  if let some i := assignment line then return .assignment i
   if let some i := transfer line opens indented then return .transfer i
   return .plain opens
 
@@ -160,16 +152,13 @@ def ending (line : Array Token) (opens : Bool) : Ending :=
     if first.text == "using" && !storedHeader line then .binding first else .block first
   else if line.back!.text == ":" then .complete else .semi first.toSite
 
-def spell (path : String) (line : Array Token) : Form → Except String Emission
-  | .handler i => .ok ⟨handler line i,.complete⟩
-  | .assignment i => do
-    let arms ← Conditional.arms path (line.extract (i+1) line.size) (line.extract 0 (i+1))
-    return ⟨arms,.complete⟩
-  | .transfer i => .ok ⟨exit line i,.complete⟩
-  | .plain opens => .ok ⟨tableUpdate line,ending line opens⟩
+def spell (line : Array Token) : Form → Emission
+  | .handler i => ⟨handler line i,.complete⟩
+  | .transfer i => ⟨exit line i,.complete⟩
+  | .plain opens => ⟨tableUpdate line,ending line opens⟩
 
-def read (path : String) (line : Array Token) (indented : Bool) :=
-  spell path line (classify line indented)
+def read (line : Array Token) (indented : Bool) :=
+  spell line (classify line indented)
 
 end Line
 
@@ -207,10 +196,8 @@ def encloseStatement (path : String) (line : Array Token) (pos : Nat) (child : E
 
 def emitStatement (path : String) (line : Array Token) (indented : Bool) : Except String Emission :=
   match inlineStatement? line indented with
-  | none => Line.read path line indented
-  | some i => do
-    let child ← Line.read path (line.extract (i+1) line.size) false
-    encloseStatement path line i child
+  | none => .ok (Line.read line indented)
+  | some i => encloseStatement path line i (Line.read (line.extract (i+1) line.size) false)
 
 /-- Both spellings of a match arm run an ordinary scoped statement. -/
 def emit (path : String) (line : Array Token) (indented : Bool) : Except String Emission :=

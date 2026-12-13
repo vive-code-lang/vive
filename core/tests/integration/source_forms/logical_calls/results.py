@@ -89,9 +89,10 @@ pub fn caller(k:word):word
       yield x, y
   place last = x
   last x = 0, x
+  x y = if k == 0 then y else x, x +% y
   return calls *% 100 +% x *% 10 +% y
 """, [WORD])
-        assert [observe(fn, k)[0] for k in range(3)] == [103, 134, 123]
+        assert [observe(fn, k)[0] for k in range(3)] == [133, 137, 125]
         self.check_framed()
 
     def test_match_values(self):

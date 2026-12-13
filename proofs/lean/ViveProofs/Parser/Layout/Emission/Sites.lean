@@ -30,7 +30,6 @@ theorem Tokens.sites (h : Tokens ts form out) (fit : Bounded ts form) (src : Sit
     Sites p out.toList := by
   cases form with
   | handler i => rw [show out.toList = _ from h]; exact handler_sites src fit
-  | assignment i => exact Conditional.Arms.sites h (src.extract _ _) (src.extract _ _)
   | transfer i => rw [show out.toList = _ from h]; exact transfer_sites src ne
   | plain _ => rw [show out.toList = _ from h]; exact ordinary_sites src
 

@@ -49,3 +49,16 @@
    let h := if forward.exits then declared else h
    let flag? ← if forward.continues then do
        let flag ← freshWord
+--- a/core/Vive/Surface/Frame/Logical/Conditional.lean
++++ b/core/Vive/Surface/Frame/Logical/Conditional.lean
+@@ -33,6 +33,10 @@
+   let some yes := boundary tokens ["then"] | failAt path site "S_SYNTAX" "expected then"
+   let some no := boundary tokens ["else"] | failAt path site "S_SYNTAX" "expected else"
+   unless yes < no && no+1 < tokens.size do failAt path site "S_SYNTAX" "expected two conditional values"
++  if dest.any (·.text == ",") then
++    let at_ := fun (t : Token) => Lean.toJson (path,t.line,t.column)
++    let row := Lean.Json.arr #[at_ dest[0]!,at_ tokens[yes]!,at_ tokens[no]!,at_ tokens.back!]
++    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "tupleConditions",at_ tokens[0]!,row]).compress)
+   return tokens.extract 0 yes ++ arm site dest (tokens.extract (yes+1) no) ++
+     #[site.token "else"] ++ arm site dest (tokens.extract (no+1) tokens.size)
+ 

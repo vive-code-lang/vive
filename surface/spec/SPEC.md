@@ -1194,6 +1194,10 @@ A tuple update publishes its operands together. In
 `a` before the call, even when `a` is a record.
 For example, `a b = move b, move a` exchanges two owners without
 copying either one. Each move vacates its source as it is evaluated.
+An `if … then … else …` expression selects one operand. In
+`x y = if test then a else b, c`, the second operand is always `c`.
+To select all the operands together, use `x y = match test` with
+`true` and `false` arms.
 
 A returned tuple reads scalar operands in order and stages their values before publication. Suppose `pos` is 5 and `bump(edit pos)` returns its old value, then increments it. `return pos, bump(edit pos)?, pos` returns `(5, 5, 6)`, including when the first result is named `pos`. A private temporary holding a scalar call result is vacated when its value has been published, so the result place can be used again in the next loop iteration. [Tuple and nested-call cases](../../core/tests/integration/source_forms/logical_calls/results.py)
 
