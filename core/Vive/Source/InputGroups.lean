@@ -39,9 +39,10 @@ def provider? (file source : String) (bindings : HeaderBindings) (expansion : Op
     let site := (expansion.bind (·.site? decl.line)).getD {number := decl.line}
     let path := site.file.getD file
     let column := site.column decl.column
-    let sourceSite? := if path == file && column == 1 then none else some (path,column)
+    let line := site.instance?.getD site.number
+    let sourceSite? := if path == file && column == 1 && line == site.number then none else some (path,site.number,column)
     names := names.insert (publicKey ts[2]!.text)
-      {file,sourceSite?,exported := true,firstLine := site.number+1,parameters := #[],body := #[],indent := 0,statements := false,arithmetic := .checked}
+      {file,sourceSite?,exported := true,firstLine := line+1,parameters := #[],body := #[],indent := 0,statements := false,arithmetic := .checked}
   let locate := fun issue => expansion.elim issue fun e => e.locateError (some file) issue
   return if names.isEmpty then none else some ⟨file,bindings,directives,names,locate⟩
 

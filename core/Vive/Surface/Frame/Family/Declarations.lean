@@ -51,7 +51,7 @@ structure DeclarationFamily where
   /-- A public signature carries the inputs resolved in its declaring scope. -/
   inputs? : Option PublishedInputs := none
   /-- An expansion can publish a declaration authored in a separate file. -/
-  sourceSite? : Option (String × Nat) := none
+  sourceSite? : Option (String × Nat × Nat) := none
   exported : Bool := false
   roles : RoleDirectives := #[]
   selectors : {data // data = selectorInputs file firstLine body assembly} := ⟨_,rfl⟩
@@ -77,8 +77,7 @@ theorem DeclarationFamily.selector_eq (d : DeclarationFamily) (i : Nat) :
   · simp [h]
 
 def DeclarationFamily.declarationSite (d : DeclarationFamily) : String × Nat × Nat :=
-  let (path,column) := d.sourceSite?.getD (d.file,1)
-  (path,d.firstLine-1,column)
+  d.sourceSite?.getD (d.file,d.firstLine-1,1)
 
 /-- Import aliases share an identity. Equal spellings in different
     modules can designate different templates on the same call path. -/
