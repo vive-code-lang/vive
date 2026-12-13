@@ -18,11 +18,7 @@ def advance (s : Cursor) : Cursor :=
 
 @[simp] theorem peekAt_eq (s : Cursor) : peekAt n s = .ok (token s n) s := rfl
 
-@[simp] theorem peek_eq (s : Cursor) : peek s = .ok (token s) s := by
-  change (if h : s.pos < s.tokens.size then (pure s.tokens[s.pos] : Parse Token) else pure s.tokens.back!) s = _
-  split
-  · simp_all [token]; rfl
-  · simp [token, Array.getElem?_eq_none (show s.tokens.size ≤ s.pos by omega)]; rfl
+@[simp] theorem peek_eq (s : Cursor) : peek s = .ok (token s) s := rfl
 
 @[simp] theorem take_eq (s : Cursor) : take s = .ok (token s) (advance s) := by
   simp only [take, bind, EStateM.bind, peek_eq]

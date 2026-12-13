@@ -48,13 +48,11 @@ open scoped Pass.Recursion
 
 abbrev Parse := Pass Cursor
 
-@[inline] def peekAt (n : Nat := 0) : Parse Token := do
-  let c ← get
-  return (c.tokens[c.pos+n]?).getD c.tokens.back!
+@[inline] def Cursor.tokenAt (c : Cursor) (pos := c.pos) : Token :=
+  (c.tokens[pos]?).getD c.tokens.back!
 
-@[inline] def peek : Parse Token := do
-  let c ← get
-  if h : c.pos < c.tokens.size then return c.tokens[c.pos] else return c.tokens.back!
+@[inline] def peekAt (n : Nat := 0) : Parse Token := fun c => .ok (c.tokenAt (c.pos+n)) c
+@[inline] def peek : Parse Token := fun c => .ok c.tokenAt c
 @[inline] def take : Parse Token := do let t ← peek; modify fun s => {s with pos := s.pos+1}; return t
 @[inline] def accept (spelling : String) : Parse Bool := do
   if (← peek).text != spelling then return false

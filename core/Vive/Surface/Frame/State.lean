@@ -169,8 +169,8 @@ def workerName (calls : Callables) (procedure : String) (kind : WorkerKind) (suf
   | .ok a c => .ok a {st with cursor := c}
   | .error e _ => .error e st
 
-@[inline] def peek := syntaxP Surface.peek
-@[inline] def peekAt (n : Nat) := syntaxP (Surface.peekAt n)
+@[inline] def peekAt (n : Nat) : Compile Token := fun s => .ok (s.cursor.tokenAt (s.cursor.pos+n)) s
+@[inline] def peek : Compile Token := fun s => .ok s.cursor.tokenAt s
 @[inline] def take := syntaxP Surface.take
 @[inline] def expect (s : String) := syntaxP (Surface.expect s)
 @[inline] def accept (s : String) := syntaxP (Surface.accept s)
