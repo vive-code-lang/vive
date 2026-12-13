@@ -78,7 +78,7 @@ pub fn second() -> out:word
     rows = [3, 65535]
     larger = [2**40, 1]
     edits = [(16, rows), (16, [9, 7]), (16, rows), (64, larger),
-             (64, [*larger, 12]), (64, larger[:1]), (16, rows), (64, rows)]
+             (64, [*larger, 12]), (64, larger[:1]), (16, rows)]
     for step, (width, values) in enumerate(edits):
         source.write_text(f'pub table prices u{width}\n  {" ".join(map(str, values))}\nend\n')
         changed = observe(step, values)
@@ -90,19 +90,14 @@ pub fn second() -> out:word
     (app/"vive.toml").write_text(manifest + 'literal={artifact="../prices.vpkg"}\n')
     observe("archive", rows)
 
-    # Keep the public table width. The exported worker selects the live data
-    # while read, bump and second still run from the packed readers.
+    # Packed readers use the callable interface even if the provider changes width.
     consumer = work/"replacement"
     consumer.mkdir()
     (consumer/"vive.toml").write_text(
         '[package]\nlanguage="1"\nname="replacement"\nversion="1"\n'
         f'[exports]\nprices="vive_prices"\n{exports}'
         '[dependencies]\nreaders={artifact="../readers.vpkg"}\nliteral={path="../literal"}\n')
-    (consumer/"lib.vive").write_text("""pub import readers (read, bump, second)
-import literal (prices as current)
-pub fn prices(edit index:word)
-  invoke current index ?
-""")
+    (consumer/"lib.vive").write_text("pub import readers (read, bump, second)\npub import literal (prices)\n")
     source.write_text(f"pub table prices u64\n  {larger[0]}\nend\n")
     observe("replacement", larger[:1], consumer)
 

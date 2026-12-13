@@ -4278,10 +4278,11 @@ updates readers that use its bounds or layout. When the optimizer knows
 the index at a call site, it replaces the read with the selected value
 or follows the refusal edge. It tracks the provider's body in the
 reader's recipe, so editing a value can also rebuild that reader.
-Packed readers keep
-the callable interface, so a later link can replace the source table
-even if its shape changes. A declaration-only dependency also uses
-the callable interface. [Edit and archive example](../tests/integration/packages/native_tables.py)
+Packed readers call the provider. A later link can change a word table’s
+length and stored cell width while keeping its checked signature. In
+`[exports]`, use the name of the `pub table` or its public reexport to
+select that provider. A declaration-only dependency also uses the
+callable interface. See the [replacement example](../tests/integration/packages/native_objects.py).
 
 For successive checkouts, `--cache-key worker` selects a writable
 store by package name, version and key within the compiler's cache.

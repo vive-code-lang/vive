@@ -56,8 +56,10 @@ def public_names(identity, logical, field):
 def selected_member(pkg, image, name):
     module, _, label = name.rpartition(".")
     api = image.get("logical", {}).get(pkg.identity + "/" + module)
-    if api and label in api["core"]:
-        return api["core"][label], api
+    if api:
+        for field in ("core", "tables"):
+            if label in api[field]:
+                return api[field][label], api
     raise ValueError(f"{pkg.path}: unknown or private export {name}")
 
 

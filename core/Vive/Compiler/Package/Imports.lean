@@ -27,9 +27,14 @@ def Member.merge (old m : Member) : Result Member := do
     if let some b := m.effects then unless a == b do throw s!"conflicting effects for '{n}'"
   return {old with body := old.body.orElse (fun _ => m.body), effects := old.effects.orElse (fun _ => m.effects)}
 
-/-- Compare the derived empty constructor as a checked member. -/
+/-- Empty constructors are checked as members. Packed word-table readers
+    call the provider, so their contract is independent of its cell width. -/
 def headerContract (h : Source.Module) : Source.Module :=
-  {h with declarations := h.declarations.filter fun d => d.emptyValue?.isNone || d.procedure.isNone}
+  {h with declarations := h.declarations.filterMap fun d =>
+    if d.emptyValue?.isSome && d.procedure.isSome then none
+    else match d.words, d.tableType? with
+      | ["table", _, _], none => some {d with header := {d.header with content := .text d.header.words.dropLast}}
+      | _, _ => some d}
 
 def unionHeaders (headers : List Source.Module) : Result (List Source.Module) :=
   unionBy headers (fun h => h.file.getD "") (Normalized.header ∘ headerContract)

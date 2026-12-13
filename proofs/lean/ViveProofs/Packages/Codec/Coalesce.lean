@@ -84,8 +84,13 @@ theorem table (us : List Image) : mergeMethods (us.map image) = mergeMethods us 
 
 private theorem contract_stable (x : Vive.Source.Module) : header (headerContract (header x)) = header (headerContract x) := by
   have commute : headerContract (header x) = header (headerContract x) := by
-    simp only [headerContract,header,Array.filter_map,Array.map_map]
-    rfl
+    simp only [headerContract,header,Array.filterMap_map,Array.map_filterMap]
+    congr 2
+    funext d
+    simp only [Function.comp_apply,show (declaration d).words = d.words from rfl]
+    dsimp [declaration,line]
+    split <;> try rfl
+    split <;> rfl
   rw [commute,header_stable]
 
 theorem coalesce_image (us : List Image) : coalesce (us.map image) = (coalesce us).map image := by
