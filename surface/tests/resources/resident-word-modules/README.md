@@ -1,5 +1,10 @@
 # Module-private resident word wrappers
 
+The [current vector example and tests](../resident-word-loans/README.md#borrow-copy-and-edit-a-vector-entry)
+replay these histories with typed functions.
+
+## Historical provider adapter
+
 The defining vector module keeps its resident role and Core producer private.
 The public fixture helper borrows a view parent and returns copied scalar words
 after closing the resident arm. The importing caller retains its owner and

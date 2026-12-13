@@ -1,5 +1,45 @@
 # Lexical resident word loans
 
+## Borrow, copy and edit a vector entry
+
+The [caller](history.vive) borrows a word from a vector, copies the
+value, then replaces and pops the entry. The [imported helpers](cells.vive)
+also return scalar and record fields, or the first matching index.
+An element reference keeps its parent live until its last use.
+
+```sh
+./vive run surface/tests/resources/resident-word-loans/history.vive local 1 11 0 7
+```
+
+The result is `[0,11,7,264]`. The caller found the entry, saved 11
+and read 7 after replacement. Popping 7 gives the check value 257 + 7.
+
+Run the [tests](../../component/test_resident_word_loans.py) from the
+repository root to compare Reference and native C on each packet.
+
+```sh
+lake -d core build vive surfaceCompiler nativeC collectionCases
+python3 -m unittest surface.tests.component.test_resident_word_loans
+```
+
+| Entry | What it exercises | Input and output expectations |
+| --- | --- | --- |
+| `local` | Loan in a match arm | [8 queries](CASES.json) |
+| `imported` | Private lender in another module | [Same 8 queries](../resident-word-modules/CASES.json) |
+| `prefix` | End the loan at each while iteration | [8 prefix scans](../resident-word-loops/CASES.json) |
+| `counted` | End the loan at each for iteration | [Same 8 scans](../resident-word-count/CASES.json) |
+| `records` | Copy a pair and a nested record | [5 record results](../resident-record-returns/CASES.json) |
+| `search` | Return the first match from inside a loop | [8 reused searches](../resident-copied-returns/CASES.json) |
+| `conditional` | Convert only the selected value | [3 range checks](../resident-copied-returns/guard/CASES.json) |
+
+The [observer](../../stdlib/vector-views/observer.c) also compares allocation
+sizes, frees and untouched output slots on refusal. Its historical `trap`
+label includes an ordinary error return. The Reference rows record faults
+separately. The [Core controls](core/EXPECTED.json) use the current
+`std.vector` import and retain the original instruction bodies.
+
+## Historical provider adapter
+
 One local Vector/finalizer family binds the real vector_get<word> producer to a
 private lexical Cell. The direct Ok(cell) arm projects cell.value twice through
 explicit Value conversions, then falls through. Parent replace/get/pop/release

@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.vector as v
+import cells (Words, Small, Search, snapshot, scan, count, guarded, pair, envelope, find)
+
+domain Code = 0..=1099511627775
+pub domain Mode = 0..=7
+pub domain Flag = 0..=1
+pub domain Projection = 0..=2
+
+fn push(edit vec:Words, val item:word)
+  v.push(edit vec, move item)?
+
+fn drain(edit vec:Words):word
+  contents:Code := 1
+  while try invoke v.pop vec item
+    contents = contents * 257 + Code(item)
+  return word(contents)
+
+fn replace(edit vec:Words, i was:word, val next:word):word
+  v.exchange(edit vec, i, edit next)?
+  guard next == was
+  return vec[i]
+
+fn local_snapshot(vec:&Words, i cap:word) -> missing saved:word
+  match try v.get(edit vec, i)
+    ok(cell) =>
+      copy:word := cell
+      guard copy == word(cell)
+      if cap == 3 then guard word(Small(cell)) == copy
+      return 0, copy
+    err => return 1, 0
+
+static for (entry, get) in [(local, local_snapshot), (imported, snapshot)]
+  pub fn entry(cap item index replacement:word) -> tag saved after contents:word
+    on fail return 2, 0, 0, 0
+    using vec := v.init<word>(cap)?
+    on fail return 3, 0, 0, 0
+    if cap != 0 then push(edit vec, item)?
+    on fail fail
+    missing, old := get(&vec, index, cap)?
+    if missing != 0 then return 1, drain(edit vec)?, 0, 0
+    guard old == item
+    if cap == 4 then guard word(Small(old)) == old
+    new := replace(edit vec, index, old, replacement)?
+    return 0, old, new, drain(edit vec)?
+
+static for (entry, read) in [(prefix, scan), (counted, count)]
+  pub fn entry(cap item limit replacement:word) -> tag total after contents:word
+    on fail return 2, 0, 0, 0
+    using vec := v.init<word>(cap)?
+    for i in 0..cap
+      push(edit vec, item + i)?
+    on fail fail
+    missing, sum := read(&vec, limit, cap)?
+    new := 0
+    if cap != 0 then new = replace(edit vec, 0, item, replacement)?
+    return missing, sum, new, drain(edit vec)?
+
+pub fn records(cap item:word, mode:Projection, replacement:word) -> tag score after contents:word
+  on fail return 1, 0, 0, 0
+  using vec := v.init<word>(cap)?
+  push(edit vec, item)?
+  on fail fail
+  a := pair(&vec, mode == 1)?
+  b := envelope(&vec, mode == 2)?
+  new := replace(edit vec, 0, item, replacement)?
+  sum := word(a.narrow) + a.full + word(b.pair.narrow) + b.pair.full + b.mirror + word(b.selected)
+  return 0, sum, new, drain(edit vec)?
+
+pub fn search(mode:Mode, key first second:word) -> tag position length observed:word
+  cap := 3
+  if mode == 0 then cap = 0
+  if mode == 1 then cap = 4
+  if mode == 6 then cap = 2
+  on fail return 3, 0, 0, 0
+  using vec := v.init<word>(cap)?
+  on fail return 4, 0, 0, 0
+  third := if mode == 4 then first else 33
+  if mode >= 2
+    push(edit vec, first)?
+    push(edit vec, second)?
+    if mode <= 5 then push(edit vec, third)?
+  on fail return 2, 0, 0, 0
+  n := vec.len
+  answer := find(&vec, key)?
+  guard vec.len == n
+  pos, value := 0, 0
+  match answer
+    Found(i) =>
+      pos = i
+      value = vec[i]
+      guard value == key
+    Missing => pos = n
+  if mode == 7 then push(edit vec, 33)?
+  if mode >= 2
+    if mode != 6 then guard v.pop(edit vec)? == third
+    guard v.pop(edit vec)? == second, v.pop(edit vec)? == first
+  guard vec.len == 0
+  if pos != n then return 0, pos, n, value
+  return 1, n, key, 0
+
+pub fn conditional(cap item:word, selected:Flag, replacement:word) -> tag saved after contents:word
+  on fail return 1, 0, 0, 0
+  using vec := v.init<word>(cap)?
+  push(edit vec, item)?
+  on fail fail
+  n := guarded(&vec, selected == 1)?
+  new := replace(edit vec, 0, item, replacement)?
+  return 0, word(n), new, drain(edit vec)?

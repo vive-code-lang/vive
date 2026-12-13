@@ -1,5 +1,10 @@
 # Readonly resident while scans
 
+The [current vector example and tests](../resident-word-loans/README.md#borrow-copy-and-edit-a-vector-entry)
+replay these histories with typed functions.
+
+## Historical provider adapter
+
 The Source pair scans one original readonly view parent, accumulating copied
 values and reporting an ordinary refusal prefix. The caller later replaces,
 reads and drains the parent. Each resident arm closes before the next loop step.

@@ -1,5 +1,10 @@
 # Counted resident word scans
 
+The [current vector example and tests](../resident-word-loans/README.md#borrow-copy-and-edit-a-vector-entry)
+replay these histories with typed functions.
+
+## Historical provider adapter
+
 The Source pair changes only the scan helper's local cursor, while condition
 and manual increment into `for index in 0..limit`. Callers are byte-identical
 to the qualified while packet. Both treatments keep copied scalar prefix

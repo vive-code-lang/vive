@@ -1,174 +1,87 @@
-"""Fresh resident word loans have lexical Source authority and ordered Core cleanup."""
-from copy import deepcopy
+"""Copy vector entries in local and imported scopes before editing their parent."""
+import json
 from pathlib import Path
+import unittest
 
-from surface.tests.native import Diagnostic, Provider, export, load
-from surface.tests.fixtures.core import ProviderTestCase
+from surface.tests.fixtures.word_resources import check_source, word_histories
+from surface.tools.native_frontend import Diagnostic, request
 
-ROOT = Path(__file__).resolve().parents[3]
-PACKET = ROOT/'surface/tests/resources/resident-word-loans'
-CORE = ROOT/'core/std/vector_transfer.vive'
+RESOURCES = Path(__file__).resolve().parents[1] / "resources"
+PACKET = RESOURCES / "resident-word-loans"
+SOURCE = PACKET / "history.vive"
 
 
-class ResidentWordLoans(ProviderTestCase):
-    provider_path = CORE
-
-    def setUp(self):
-        self.source = (PACKET/'candidate.vive').read_text()
-        self.control = (PACKET/'control.vive').read_text()
-
-    def checked(self, source=None, library=None):
-        return load(self.directory/'probe.vive', library or self.library,
-                    source=self.source if source is None else source)
-
-    def replace_one(self, source, before, after):
-        self.assertEqual(source.count(before), 1, before)
-        return source.replace(before, after, 1)
-
-    def refused(self, source, code='S_RESOURCE', message=None):
-        with self.assertRaises(Diagnostic) as caught:
-            self.checked(source)
-        self.assertEqual(caught.exception.code, code)
-        if message is not None:
-            self.assertIn(message, caught.exception.message)
-
-    def test_real_catalog_mapping_keeps_resident_separate_and_default_key_absent(self):
-        # provider() first Core-checks the real file, then reads its actual snapshot.
-        raw = next(p for p in self.library.interface['procedures'] if p['name'] == 'vector_get')
-        self.assertEqual(raw['params'], ['T'])
-        self.assertEqual([f['name'] for f in raw['formals']], ['vec', 'index', 'item'])
-        checked = self.checked()
-        at = checked.observation['providers']['at']
-        self.assertEqual(at['callee'], 'vector_get<word>')
-        self.assertEqual(at['inputs'], [0, 1])
-        self.assertEqual(at['ownerViews'], [0])
-        self.assertEqual(at['resident'], {'role': 'Cell', 'parentInput': 0, 'reference': 0, 'output': 2})
-        self.assertEqual(at['ok'], {'outputs': [2], 'singleton': None})
-        self.assertEqual(at['err'], {'outputs': [], 'singleton': 0})
-        reference, index, item = at['formals']
-        self.assertEqual(reference['ty']['kind'], 'ref')
-        for formal in (reference, index):
-            self.assertTrue(formal['entry'] and formal['ok'] and formal['err'])
-            self.assertIsNone(formal['loanFrom'])
-        self.assertEqual(item['ty'], {'kind': 'ref', 'element': {'kind': 'word'}})
-        self.assertFalse(item['entry'])
-        self.assertTrue(item['ok'])
-        self.assertFalse(item['err'])
-        self.assertEqual(item['loanFrom'], 'vec')
-        self.assertIsNone(item['loanFromAny'])
-        self.assertIsNone(item['pairedFrom'])
-        self.assertNotIn('Cell', checked.observation['owner_types'])
-        for name, plan in self.checked(self.control).observation['providers'].items():
-            with self.subTest(default=name):
-                self.assertNotIn('resident', plan)
-
-    def test_copied_and_loan_controls_keep_API_and_actual_Core_in_both_modes(self):
-        copied = self.checked(self.control)
-        resident = self.checked()
-        self.assertEqual(copied.api('run'), resident.api('run'))
-        api = resident.api('run')['functions']['run']
-        self.assertEqual(api['parameters'], [['cap', 'Count'], ['item', 'Value'],
-                                             ['index', 'Count'], ['replacement', 'Value']])
-        self.assertEqual(api['result'], 'Report')
-        for treatment, checked in [('copy', copied), ('resident', resident)]:
-            for mode in ('inline', 'shared'):
-                with self.subTest(treatment=treatment, mode=mode):
-                    core, mapping = export(checked, 'run', calls=mode)
-                    self.assertTrue(mapping)
-                    if treatment == 'resident':
-                        self.assertIn('call vector_get<word> ', core)
-                        self.assertIn('ref.word ', core)
-                    target = self.directory/(treatment+'-'+mode+'.vive')
-                    target.write_text(core)
-                    self.core_admits(target)
-
-    def test_direct_match_escape_and_exact_lexical_binder_fences(self):
-        self.checked()
-        renamed = self.source.replace('Ok(cell)', 'Ok(borrowed)').replace('cell.value', 'borrowed.value')
-        self.assertEqual(self.checked(renamed).api('run'), self.checked().api('run'))
-        stored = self.replace_one(self.source, 'match at(vec,index) {',
-                                  'held:=at(vec,index);\n      match held {')
-        self.refused(stored, message='direct lexical match')
-        copied = self.replace_one(self.source, 'saved=Value(cell.value);',
-                                  'alias:=cell; saved=Value(cell.value);')
-        self.refused(copied)
-        # An unused named binding is legal; discarding the linear payload is not.
-        unused = self.source.replace('Value(cell.value)', 'item').replace('Small(cell.value)', 'Small(item)')
-        self.checked(unused)
-        self.refused(self.replace_one(unused, 'Ok(cell) => {', 'Ok(_) => {'))
-        # The same genuine call cannot be forwarded as an ordinary helper result.
-        forwarded = self.source+'\nforward(view vec:Vector,index:Count)->Result[Cell,Empty] { return at(vec,index); }\n'
-        self.refused(forwarded, code='S_LIBRARY')
-
-    def test_parent_mutation_and_abandonment_are_rejected_inside_a_loan(self):
-        self.checked()
-        marker = '          saved=Value(cell.value);'
-        for label, statement, message in [
-            ('edit', 'changed:=replace(vec,index,replacement);', 'parent cannot be edited or taken'),
-            ('take', 'closed:=release(vec);', 'parent cannot be edited or taken'),
+class WordLoans(unittest.TestCase):
+    def test_vector_queries_and_copied_results(self):
+        for name, entry in [
+            ("word-loans", "local"),
+            ("word-modules", "imported"),
+            ("word-loops", "prefix"),
+            ("word-count", "counted"),
+            ("record-returns", "records"),
+            ("copied-returns", "search"),
+            ("copied-returns/guard", "conditional"),
         ]:
-            with self.subTest(gate=label):
-                self.refused(self.replace_one(self.source, marker, '          '+statement+'\n'+marker), message=message)
-        self.refused(self.replace_one(self.source, '          if cap==3 { checked:=Small(cell.value); }',
-            '          if cap==3 { checked:=Small(cell.value); }\n          if cap==2 { return Invalid(); }'),
-            message='ordinary return must consume')
-        loop = 'while false { saved=saved; }'
-        control = self.replace_one(self.source, '      if saved!=repeated || saved!=item',
-                                   '      '+loop+'\n      if saved!=repeated || saved!=item')
-        self.checked(control)
-        self.checked(self.replace_one(self.source, marker, '          '+loop+'\n'+marker))
-        # A genuine Result context is needed to reach propagation admission.
-        header = self.source[:self.source.index('pub sum Report')].replace(
-            'domain Empty = 0..0;', 'pub domain Empty = 0..0;', 1)
-        control = header+'''maybe(value:Value)->Result[Value,Empty] { return Ok(value); }
-pub run(cap:Count,item:Value,index:Count,replacement:Value)->Result[Value,Empty] {
-  match init(cap) {
-    Err(_) => { return Err(0); }
-    Ok(vec) => {
-      match push(vec,item) { Err(_) => { closed:=release(vec); return Err(0); } Ok(_) => {} }
-      saved:Value:=0;
-      match at(vec,index) {
-        Ok(cell) => { saved=Value(cell.value); }
-        Err(_) => { closed:=release(vec); return Err(0); }
-      }
-      closed:=release(vec);
-      after:=maybe(saved)?;
-      return Ok(after);
-    }
-  }
-}
-'''
-        self.checked(control)
-        self.refused(self.replace_one(control, 'Ok(cell) => { saved=Value(cell.value); }',
-            'Ok(cell) => { saved=Value(cell.value); inside:=maybe(saved)?; }'),
-            message='propagation can abandon')
+            with self.subTest(packet=name):
+                word_histories(self, SOURCE, RESOURCES / ("resident-" + name), entry)
 
-    def test_genuine_catalog_corruption_is_rejected(self):
-        self.checked()
-        for change in ('mutable-parent', 'missing-origin', 'wrong-origin', 'alternative-origin',
-                       'not-fresh', 'failure-output', 'wrong-element', 'parent-not-retained'):
-            data = deepcopy(self.library.interface)
-            worker = next(p for p in data['procedures'] if p['name'] == 'vector_get')
-            reference, index, item = worker['formals']
-            if change == 'mutable-parent':
-                reference['ty'] = {'kind': 'mutslice', 'element': {'kind': 'parameter', 'name': 'T'}}
-            elif change == 'missing-origin': item['loanFrom'] = None
-            elif change == 'wrong-origin': item['loanFrom'] = index['name']
-            elif change == 'alternative-origin':
-                item['loanFrom'] = None; item['loanFromAny'] = [reference['name']]
-            elif change == 'not-fresh': item['entry'] = True
-            elif change == 'failure-output': item['err'] = True
-            elif change == 'wrong-element':
-                item['ty'] = {'kind': 'ref', 'element': {'kind': 'buffer',
-                                                       'element': {'kind': 'parameter', 'name': 'T'}}}
-            else: reference['err'] = False
-            library = Provider.for_source(CORE, data, self.directory)
-            with self.subTest(corruption=change), self.assertRaises(Diagnostic) as caught:
-                self.checked(library=library)
-            self.assertEqual(caught.exception.code, 'S_LIBRARY')
+    def test_child_must_close_before_its_view_and_parent(self):
+        controls = PACKET / "core"
+        cases = json.loads((controls / "EXPECTED.json").read_text())["cases"]
+        for case in cases:
+            with self.subTest(source=case["source"]):
+                # Keep the instructions and their locations. Use the current library import.
+                source = (controls / case["source"]).read_text().replace(
+                    "import ../../../../../core/std/vector_transfer.vive",
+                    "import std.vector (Vector, get as vector_get, clear as vector_clear)",
+                )
+                result = check_source(source)
+                self.assertEqual(result.returncode, case["expected_exit"], result.stderr)
+                if "message_contains" in case:
+                    self.assertIn(case["message_contains"], result.stderr)
 
-    def test_typed_resident_reads_preserve_the_loan_and_domain_guards(self):
-        direct = self.replace_one(self.source, 'saved=Value(cell.value);', 'saved=cell.value;')
-        direct = self.replace_one(direct, 'checked:=Small(cell.value);', 'checked:Small:=cell.value;')
-        self.assertEqual(export(self.checked(direct), 'run')[0], export(self.checked(), 'run')[0])
-        self.refused(direct.replace('checked:Small:=', 'checked:='), code='S_INFERENCE')
+    def test_importing_a_copy_helper_keeps_its_private_lender_hidden(self):
+        with self.assertRaisesRegex(Diagnostic, "does not export 'resident'"):
+            request("check", path=PACKET / "client.vive", source="import cells (resident)\npub fn f():word => 0")
+
+    def test_iteration_holds_the_original_index_and_closes_its_loan_on_each_exit(self):
+        source = """import std.vector as v
+pub fn run():word
+  using vec := v.filled<word>(3, 4)?
+  limit := 3
+  sum := 0
+  for i in 0..limit
+    ref := &vec[i]
+    limit = 0
+    if i == 0 then continue
+    if i == 2 then break
+    i = 99
+    sum += word(ref)
+  vec[0] = 9
+  return sum + vec[0]
+"""
+        result = request("run", path="loop.vive", source=source, entry="run")["observation"]
+        self.assertEqual(result, {"status": "ok", "result": 13})
+        with self.assertRaisesRegex(Diagnostic, "unknown place 'ref'"):
+            request("check", path="loop.vive", source=source.replace("sum + vec[0]", "sum + word(ref)"))
+
+    def test_nested_payload_copies_values_from_an_editable_parent(self):
+        source = """import std.vector as v
+pub variant Item = Leaf twice:word active:bool derive copy forget
+pub variant Answer = Found item:Item | Empty derive copy forget
+fn twice(n:word):word => n * 2
+fn project(edit vec:v.Vector<word>):Answer
+  item := &vec[0]
+  return Answer.Found(Item.Leaf(twice(word(item))?, word(item) != 0))
+pub fn run(n:word):Answer
+  using vec := v.filled<word>(1, n)?
+  answer := project(edit vec)?
+  vec[0] = 7
+  return answer
+"""
+        for n in (0, 3):
+            row = request("run", path="copy.vive", source=source, entry="run", inputs=[n])["observation"]
+            leaf = {"tag": "Leaf", "payload": [2 * n, n != 0]}
+            self.assertEqual(row, {"status": "ok", "result": {"tag": "Found", "payload": [leaf]}})
+        with self.assertRaisesRegex(Diagnostic, "'vec' must be vacant"):
+            request("check", path="copy.vive", source=source.replace("using vec :=", "vec :="))

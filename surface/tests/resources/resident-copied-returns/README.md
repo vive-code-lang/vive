@@ -1,5 +1,10 @@
 # Copied returns from lexical resident loans
 
+The [current vector example and tests](../resident-word-loans/README.md#borrow-copy-and-edit-a-vector-entry)
+replay these histories with typed functions.
+
+## Historical provider adapter
+
 The search candidate returns `Found(index)` directly from the successful word
 loan arm. The control copies into a temporary and returns after closure. Both
 retain the exact public Search/find/get contracts and original callers.

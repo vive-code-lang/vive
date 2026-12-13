@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.vector as v
+
+pub type Words = v.Vector<word>
+pub domain Small = 0..=7
+pub record Pair narrow:Small full:word derive copy forget
+pub record Envelope pair:Pair mirror:word selected:bool derive copy forget
+pub variant Search = Found index:word | Missing derive copy forget
+
+fn resident(vec:&Words, i:word) -> cell:&word@vec
+  return &vec[i]
+
+pub fn snapshot(vec:&Words, i cap:word) -> missing saved:word
+  if !try invoke resident(vec, i, cell) then return 1, 0
+  copy:word := cell
+  repeated:word := cell
+  guard copy == repeated
+  if cap == 3 then guard word(Small(cell)) == copy
+  return 0, copy
+
+pub fn scan(vec:&Words, limit cap:word) -> missing prefix:word
+  sum := 0
+  i := 0
+  while i < limit
+    if !try invoke resident(vec, i, cell) then return 1, sum
+    n:word := cell
+    sum += n
+    if cap == 3 then guard word(Small(cell)) == n
+    i++
+  return 0, sum
+
+pub fn count(vec:&Words, limit cap:word) -> missing prefix:word
+  sum := 0
+  for i in 0..limit
+    if !try invoke resident(vec, i, cell) then return 1, sum
+    n:word := cell
+    sum += n
+    if cap == 3 then guard word(Small(cell)) == n
+  return 0, sum
+
+pub fn pair(vec:&Words, selected:bool):Pair
+  n := resident(vec, 0)?
+  if selected then return Pair(Small(n), word(n))
+  return Pair(0, word(n))
+
+pub fn envelope(vec:&Words, selected:bool):Envelope
+  n := resident(vec, 0)?
+  if selected then return Envelope(Pair(Small(n), word(n)), word(n) + 1, true)
+  return Envelope(Pair(0, word(n)), word(n) + 1, false)
+
+pub fn find(vec:&Words, key:word):Search
+  for i in 0..vec.len
+    cell := resident(vec, i)?
+    n:word := cell
+    if n == key then return Search.Found(i)
+  return Search.Missing()
+
+pub fn guarded(vec:&Words, selected:bool):Small
+  n := resident(vec, 0)?
+  return if selected then Small(n) else Small.min
