@@ -316,15 +316,20 @@ stale context, a valid later occurrence and a preserved trap. Count complete
 task cost, including retrieval, repair failures and validation. Only expand
 to custody if a separate pending-duty oracle is ready.
 
-Use the existing checked `authoring-sites` index to identify an authored
-`return` in the selected entry. Its `return_contract` describes the nominal
-obligation; an exact expression range must come from that same captured source,
-not a text search for a similar expression. Bind provider cases to the
-existing provider-aware revision even when a private edit leaves the API
-unchanged. Start with the outer scalar return payload, not inferred obligations
-inside arbitrary expressions. Give both trial arms the same task, writer,
-freshness gate and callable inspection options; put held-out behavior
-expectations outside their prompt. Keep invalid drafts out of the compiler.
+The [scalar return study](../surface/tests/editing/typed-draft/README.md)
+used a statement index and token range from one captured source revision.
+Replay it with the registered frontend. For a new trial, select the exact
+return payload in the captured body, then replace it with a [typed
+hole](../editors/vive/README.md#typed-holes) in a scratch copy. Read
+`expected` from `./vive holes` for the result type and any required loan
+origins. Submit a completed body through the [checked
+writer](../surface/EDITING.md) with the original revision. Include the
+provider in that revision when supplied separately. A private edit can
+leave the public API unchanged.
+
+Start with the whole return payload. Give both arms the same task, writer,
+revision check and inspection options. Keep held-out expectations outside
+the prompt and unfinished drafts out of executable programs.
 
 The [first paired trial](research/math-corpus-coverage/experiments.md#preview-a-scalar-surface-return-without-executable-holes)
 accepted one typed repair and no text-only repair. Both arms failed the
