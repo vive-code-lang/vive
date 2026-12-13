@@ -177,6 +177,14 @@ labels and both physical exits. The `logical` object gives any integer
 slots on each exit. An input can appear again as a result. These details
 contribute to the API fingerprint. Physical declarations omit `logical`.
 
+A generic procedure or method uses its ordinary name, including for
+`--entry`. Its API row has ordered `type_params` and a sorted `requires`
+list. The list includes declared bounds and inferred obligations on the
+caller, including those forwarded by private helpers. Requirements and
+the types they expose contribute to the fingerprint. An obligation that
+depends on a hidden implementation can name the public call as
+`selectedCall`.
+
 The `domains` object describes named integer domains in the public frames
 and reachable field types. Each interval has inclusive `bounds`. Each
 fixed-width domain names its `storage`. Bounds outside the JSON safe

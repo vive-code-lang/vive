@@ -15,6 +15,21 @@ HERE = Path(__file__).resolve().parents[1] / 'modules'
 
 
 class Modules(unittest.TestCase):
+    def test_renamed_generic_reports_the_width_required_by_a_private_callee(self):
+        provider = 'fn inspect<T:integer>(x:T):word => T.is_signed\npub fn visit<I:integer>(x:I):word => inspect(x)?'
+        fields = dict(path='root.vive', files={'model.vive': provider}, source='pub import model (visit as query)')
+        before = request('api', entry='query', **fields)
+        fields['files']['model.vive'] = provider.replace('T.is_signed', 'x.bits')
+        after = request('api', entry='query', **fields)
+        row, = after['functions']
+        self.assertEqual((row['name'], row['type_params']), ('query', ['I']))
+        width = {'kind': 'integerWidth', 'type': {'kind': 'parameter', 'name': 'I'}}
+        self.assertIn(width, row['requires'])
+        self.assertNotIn(width, before['functions'][0]['requires'])
+        self.assertNotEqual(before['fingerprint'], after['fingerprint'])
+        fields['files']['model.vive'] = fields['files']['model.vive'].replace('inspect', 'helper')
+        self.assertEqual(request('api', entry='query', **fields), after)
+
     def test_imported_value_helpers_preserve_local_frame_names(self):
         fields = dict(path='root.vive', files={
             'helpers.vive': 'pub fn identity(b:bool):bool => b',

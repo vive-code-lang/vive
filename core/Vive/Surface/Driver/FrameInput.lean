@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Entries
+import Vive.Core.Declarations.Requirements
 import Vive.Compiler.Load
 import Vive.Source.Signature.Render
 import Vive.Surface.Driver.Origins
@@ -31,6 +32,7 @@ structure Input where
   checked : Core.Checked
   entries : Thunk Source.Module
   physical : Thunk Physical
+  requirements : Thunk (Source.Symbols × Core.Declarations.RequirementView)
 
 /-- Capture physical file imports through the same loader as Core and package clients. -/
 def capture (path : FilePath) (source : String) (r : Json) (retainReaderTypes := false) :
@@ -137,15 +139,20 @@ def load (path : FilePath) (source : String) (r : Json) (retainReaderTypes := fa
   let modules ← admitted files files.modules
   let declarations ← admitted files (Frontend.declarations modules)
   let program := declarations.program
-  let checked ← admitted files (Core.check program)
   let some root := modules.head? | throw (IO.userError "missing frame module")
+  let (checked,requirements) ← admitted files <| Core.withRequirements program fun scope methods checked rows =>
+    (checked,Thunk.mk fun _ =>
+      let symbols := Compiler.Entries.published files root.file.get!
+      let names := Source.preferredNames symbols
+      let procs := Std.HashMap.ofList (scope.procs.map fun p => (p.name,p))
+      (symbols,Core.Declarations.RequirementView.mk (.ofList methods) rows procs program.records (some ⟨none,names⟩)))
   return ⟨moduleName files path,root,modules.tail,files,providers,declarations,checked,
     Thunk.mk (fun _ => publicView files root modules.tail),
     Thunk.mk (fun _ =>
       -- A lowered header omits import proc. Keep the declarations that
       -- supplied its worker, including bindings in a dependent file.
       let bound := !providers.isEmpty || files.preparedFrames.values.any fun frame => !frame.localScope.calls.bindings.isEmpty
-      physicalModule root program (bound || needsScope files root))⟩
+      physicalModule root program (bound || needsScope files root)),requirements⟩
 
 /-- Use the loader's saved edges. Resolving a symlink again here could
     associate the checked text with a different destination. -/

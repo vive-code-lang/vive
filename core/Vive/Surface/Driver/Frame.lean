@@ -33,12 +33,12 @@ private def publicPosition (m : Source.Module) (name : String) (pos? : Option Na
   return pos
 
 private def position? (m : Source.Module) (name : String) :=
-  m.declarations.findIdx? (·.procedure.any (·.name == name))
+  m.declarations.findIdx? (·.procedure.any fun p => Source.Targets.name p.name == name)
 
 private def positions (m : Source.Module) : Std.HashMap String Nat := Id.run do
   let mut index : Std.HashMap String Nat := {}
   for d in m.declarations, pos in [:m.declarations.size] do
-    if let some p := d.procedure then index := index.insertIfNew p.name pos
+    if let some p := d.procedure then index := index.insertIfNew (Source.Targets.name p.name) pos
   return index
 
 private def entryDecl (m : Source.Module) (name : String) : Except String Source.Declaration := do
@@ -51,25 +51,12 @@ private def Input.typeNames (i : Input) : Frame.TypeNames :=
 private def Input.typeLabel (i : Input) (symbol : String) : Option String :=
   i.typeNames.bindings[symbol]?
 
-private def frameTypes (i : Input) (types : Frame.TypeNames) (whole : Bool) (roots : List String) :
-    Array Source.Declaration → List (String × Json) :=
-  let frames := Std.HashMap.ofList (i.declarations.program.procs.map fun p => (p.name,p))
-  let describe := reachableTypes i types whole roots
-  let symbols := Compiler.Entries.published i.files i.root.file.get!
-  let aliases := frameAliases i
-  fun ds => describe <| ds.toList.flatMap fun d =>
-    let proc := d.procedure.get!
-    let name := Source.Targets.name proc.name
-    match frames[symbols.getD name name]? with
-    | none => []
-    | some p => p.args.map (·.ty) ++ aliases p.params proc.frame
-
 /-- Physical slots retain access modes and exit masks. When a logical
     transfer reuses a slot, those masks alone cannot identify the results. -/
-private def apiDeclaration (d : Source.Declaration) : Json := Id.run do
+private def apiDeclaration (name : String) (d : Source.Declaration) : Json := Id.run do
   let p := d.procedure.get!
   let describe := fun (view : Source.Declaration) =>
-    json [("name",p.name),("frame",toJson view.frameWords)]
+    json [("name",name),("frame",toJson view.frameWords)]
   let paths := Source.inputLabels p.frame.logical
   let sig := if paths.isEmpty then p.frame else p.frame.relabel (fun n => paths.getD n n)
   let some caller := sig.logical | return describe d
@@ -82,6 +69,27 @@ private def apiDeclaration (d : Source.Declaration) : Json := Id.run do
     logical := logical.setObjVal! "defaults" (json (defaults.map fun (n,v) => (n,toJson (toString v))))
   return frame.setObjVal! "logical" logical
 
+/-- Project the checked requirements into the same vocabulary as the frame.
+    Include types that appear only in a forwarded method or property. -/
+private def apiFunction (i : Input) (types : Frame.TypeNames) : Source.Declaration → Json × List Core.Ty :=
+  let aliases := frameAliases i
+  let (symbols,view) := i.requirements.get
+  let label := fun n => types.bindings.getD n n
+  fun d => Id.run do
+    let proc := d.procedure.get!
+    let name := Source.Targets.name proc.name
+    let row := apiDeclaration name (types.declaration d.publicLabels)
+    let some p := view.procedures[symbols.getD name name]? | return (row,[])
+    let used := p.args.map (·.ty) ++ aliases p.params proc.frame
+    if p.params.isEmpty then return (row,used)
+    let duties := view.forProcedure p
+    let canonical := Std.TreeMap.ofList <| duties.map fun u =>
+      let j := Core.Declarations.asJson integerJson (Core.Declarations.requirementAs label false u)
+      (j.compress,j)
+    let row := (row.setObjVal! "type_params" (toJson p.params)).setObjVal! "requires"
+      (.arr (canonical.toList.map Prod.snd).toArray)
+    return (row, used ++ duties.flatMap Core.Declarations.requirementTypes)
+
 private def frameApi (i : Input) (whole : Bool) : Except String (Array Source.Declaration → Json) := do
   let file := i.root.file.get!
   let public_ := Source.preferredNames (i.files.exports.getD file {}).nominals
@@ -90,11 +98,12 @@ private def frameApi (i : Input) (whole : Bool) : Except String (Array Source.De
   let own := Source.preferredNames (i.files.names.getD file {}).own.nominals
   let types := (hidden.insertMany own).insertMany public_
   let (data,roots) ← if whole then exportedData i types else pure ([],[])
-  let metadata := frameTypes i types whole roots
-  let describe := fun (d : Source.Declaration) => apiDeclaration (types.declaration d.publicLabels)
+  let metadata := reachableTypes i types whole roots
+  let describe := apiFunction i types
   return fun ds =>
-    let contract := json <| data ++ metadata ds ++
-      [("profile",Json.str "frame"),("module",.str i.name),("functions",.arr (ds.map describe))]
+    let entries := ds.map describe
+    let contract := json <| data ++ metadata (entries.toList.flatMap Prod.snd) ++
+      [("profile",Json.str "frame"),("module",.str i.name),("functions",.arr (entries.map Prod.fst))]
     contract.setObjVal! "fingerprint" (toJson (apiFingerprint contract))
 
 private def api (i : Input) (name : Option String) : Except String Json := do
@@ -103,7 +112,8 @@ private def api (i : Input) (name : Option String) : Except String Json := do
     | some n => pure #[← entryDecl view n]
     | none =>
       let public_ := view.declarations.filter fun d => !d.isPrivate && d.procedure.isSome && d.emptyValue?.isNone
-      pure (public_.qsort fun a b => a.procedure.get!.name < b.procedure.get!.name)
+      let named := public_.map fun d => (Source.Targets.name d.procedure.get!.name,d)
+      pure ((named.qsort fun a b => a.1 < b.1).map Prod.snd)
   return (← frameApi i name.isNone) ds
 
 private def entryInput (d : Source.Declaration) : Except String α → Except String α :=

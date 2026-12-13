@@ -56,7 +56,7 @@ def typeReferences (ts : List Ty) : List String :=
     | .packedBytes _ (.packet n) => some n.val
     | _ => none
 
-private def requirementTypes (u : Requirements.Use) : List Ty :=
+def requirementTypes (u : Requirements.Use) : List Ty :=
   match u.reported with
   | .inr app => app.types
   | .inl (.property _ t) | .inl (.integerLimit t _) | .inl (.bytePlain t) => [t]

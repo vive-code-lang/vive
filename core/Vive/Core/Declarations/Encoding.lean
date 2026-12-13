@@ -53,20 +53,17 @@ instance : Encode Formal := ⟨fun f => object <|
   optional "loanFromAny" f.loanFromAny? ++ optional "pairedFrom" f.pairedFrom? ++
   optional "valueInput" f.valueInput?⟩
 
-private def application (app : ProcInstance) (key := "procedure") : List (String × Value) :=
-  [(key, encode app.name), ("types", encode app.types)]
-
-def requirement (explain : Bool) (use : Requirements.Use) : Value :=
+def requirementAs (label : String → String) (explain : Bool) (use : Requirements.Use) : Value :=
   let fields := match use.selectedBody with
     | some app => ("kind", encode "selectedCall") :: application app
     | none => match use.goal with
-      | .property kind t => [("kind", encode kind.name), ("type", encode t)]
-      | .integerLimit ty limit => ("type", encode ty) :: match limit with
+      | .property kind t => [("kind", encode kind.name), ("type", typeJsonAs label t)]
+      | .integerLimit ty limit => ("type", typeJsonAs label ty) :: match limit with
         | .width => [("kind", encode "integerWidth")]
         | .unrestricted => [("kind", encode "integerBits")]
         | .operand n => [("kind", encode "integerOperand"), ("value", encode n)]
         | .stored n => [("kind", encode "integerValue"), ("value", encode n)]
-      | .bytePlain t => [("kind", encode "bytePlain"), ("type", encode t)]
+      | .bytePlain t => [("kind", encode "bytePlain"), ("type", typeJsonAs label t)]
       | .binding app => ("kind", encode "binding") :: application app "method"
       | .restricted app policy =>
         let bound := match policy with
@@ -76,9 +73,14 @@ def requirement (explain : Bool) (use : Requirements.Use) : Value :=
       | .isolated app => ("kind", encode "isolated") :: application app
       | .workerSafe app => ("kind", encode "workerSafe") :: application app
       | .sharedBank app i => ("kind", encode "sharedBank") :: application app ++ [("position", encode i)]
-      | .disposeOnFault app t => [("kind", encode "dispose"), ("type", encode t),
+      | .disposeOnFault app t => [("kind", encode "dispose"), ("type", typeJsonAs label t),
           ("ifFault", object (application app))]
   object (fields ++ (if explain then [("operation", encode use.origin.describe), ("location", encode use.location)] else []))
+where
+  application (app : ProcInstance) (key := "procedure") : List (String × Value) :=
+    [(key, encode app.name), ("types", .array (app.types.map (typeJsonAs label)))]
+
+def requirement := requirementAs id
 
 instance : Encode ReceiverBinding := ⟨fun b => object
   [("receiver", encode b.receiver), ("keyParams", encode b.keyParams), ("orderParams", encode b.orderParams)]⟩

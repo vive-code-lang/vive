@@ -471,6 +471,11 @@ typed slots contribute the same frame to the fingerprint.
 
 Use `api FILE --entry NAME` to inspect the types reachable through one
 public call. It prints compact UTF-8 JSON with sorted object keys.
+For `pub fn raw<T:integer>(x:T):word => x.bits`, choose `--entry raw`.
+The function lists `T` in `type_params`. Its `requires` list includes
+both `integer` and `integerWidth`, so a widthless interval cannot call
+it. Forwarding through a private helper carries the same requirement.
+
 The `domains` object gives integer bounds or storage. The
 `nominals` array shows readable fields, ordered variant cases and whether
 a caller can construct each type. It also gives `payloadNames` for
