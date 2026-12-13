@@ -1,6 +1,5 @@
 """Use the shared custody auditor on Rust's double-ended inclusive split."""
 import importlib.util
-import os
 from pathlib import Path
 import sys
 import tempfile
@@ -22,8 +21,8 @@ def corpus():
 
 with tempfile.TemporaryDirectory() as folder:
     work = Path(folder)
-    common = (shared/"trace.vive.in").read_text().split("private proc scan_one",1)[0]
-    library = os.path.relpath(here.parents[1]/"std/slice_split_inclusive.vive",work)
+    trace = (shared/"trace.vive.in").read_text()
+    common = trace[trace.index("proc predicate("):trace.index("proc scan_one<")]
     source = work/"probe.vive"
-    source.write_text((here/"trace.vive.in").read_text().replace("@COMMON@",common.replace("@STD@",library)))
+    source.write_text((here/"trace.vive.in").read_text().replace("@COMMON@",common))
     suite.check(work, True, source, here/"stock.rs", corpus)
