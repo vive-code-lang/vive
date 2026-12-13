@@ -1,10 +1,10 @@
 # Shared predicate splitting
 
-The four constructors follow Rust 1.88 slice `split`, `rsplit`, `splitn`, and `rsplitn`. Vive lets the caller keep predicate state in its own frame. Each probe provides a shared reference to the original element. The caller evaluates its predicate and gives the answer back to the scan. Finishing the scan returns a subslice of the original data and a cursor for the remaining interval. This interface does not accept a first-class Rust-style closure.
+The four constructors follow Rust 1.88 slice `split`, `rsplit`, `splitn`, and `rsplitn`. Open the cursor with a shared slice, as in `slice_split(data)?` or `slice_rsplitn(data, limit)?`. The steps, probe and finish all read `data`. The caller keeps predicate state in its own frame. Each probe provides a shared reference to the original element. The caller evaluates its predicate and gives the answer back to the scan. Finishing the scan returns a subslice of the original data and a cursor for the remaining interval. This interface does not accept a first-class Rust-style closure.
 
 Only unbounded cursors support advancing from either end. A bound of zero yields no chunks. A bound of one yields the entire remainder without probing an element. Adjacent separators and separators at either end yield empty chunks in Rust traversal order.
 
-For a fixed equality separator, keep a shared reference to the key and call `slice_split_next_equal`. Each call advances the existing cursor and returns an original subslice. Unbounded cursors also support `slice_split_next_back_equal`. The separator may live outside the source. A bounded final part returns the whole remainder without comparing its elements.
+For a fixed equality separator, keep a shared reference to the key and call `slice_split_next_equal(data, edit iter, needle)?`. Each call advances the existing cursor and returns an original subslice. Unbounded cursors also support `slice_split_next_back_equal`. The separator may live outside the source. A bounded final part returns the whole remainder without comparing its elements.
 
 The [equality receiver](equality/check.py) compares the exact order of key comparisons and the source offsets of returned subslices against Rust. It covers independent owner keys, duplicate runs, empty slices, mixed directions, early stop and allocation refusal. Run it from `core` with `lake env python3 bench/slice-split/equality/check.py /tmp/vive-split-equality "$PWD"`.
 

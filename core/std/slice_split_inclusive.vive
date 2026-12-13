@@ -9,46 +9,35 @@ places: word
 
 places scan:InclusiveScan<T>@data it:InclusiveSplit<T>@data data:T[]
 
-pub fn slice_split_inclusive<T> edit data -> it
-  first := 0
-  end := data.len
-  pack it ..
-
-namespace
-  arithmetic wrapping
-  pub fn slice_split_inclusive_size_hint<T> data edit it -> low high
-    with edit it as ..
-      high = end - first
-      select.nz low high 1 0
-
-  fn inclusive_start<T> data take it back -> scan ! it back
-    with move it as ..
-      if first != end
-        last := end - 1
-        select.nz cut back last first
-        stopped := 0
-        pack scan ..
-        return
-      fail
-
-  static for step reverse in IterSteps
-    pub fn slice_split_inclusive_{step}<T> edit data take it -> scan ! it
-      back := reverse
-      invoke inclusive_start .. ?
+pub fn slice_split_inclusive<T> data -> it => InclusiveSplit<T>(0, data.len)
 
 namespace slice_split_inclusive
   arithmetic wrapping
+
+  pub fn size_hint<T> data it -> low high
+    high = it.end - it.first
+    select.nz low high 1 0
+
+  static for step reverse in IterSteps
+    pub fn step<T> data take it -> scan ! it
+      with move it as ..
+        guard first != end
+        cut := if reverse == 0 then first else end - 1
+        stopped := 0
+        back := reverse
+        pack scan ..
+
   # A backwards search skips the final element. It already belongs to the
   # returned suffix regardless of whether the caller would mark it a separator.
 
-  pub fn probe<T> edit data take scan -> probe:InclusiveProbe<T>@data, item:&T@data ! scan
+  pub fn probe<T> data take scan -> probe:InclusiveProbe<T>@data, item:&T@data ! scan
     with move scan as ..
       guard stopped == 0
       select.nz limit back first end
       guard cut != limit
       prev := cut - 1
       select.nz index back prev cut
-      slice.get item data index ?
+      item = &data[index]
       pack probe ..
 
   pub fn answer<T> data take probe:InclusiveProbe<T>@data separator -> scan ! probe
@@ -60,7 +49,7 @@ namespace slice_split_inclusive
     select.nz cut back prev next
     pack scan ..
 
-  pub fn finish<T> edit data take scan -> it, part:T[]@data ! scan
+  pub fn finish<T> data take scan -> it, part:T[]@data ! scan
     let next_end next_first:word
     with move scan as ..
       if stopped == 0

@@ -64,6 +64,7 @@ OUTCOMES = {
     "slice_chunks": 3245,
     "slice_groups": 139,
     "slice_order": 7123,
+    "slice_separators": 7915,
     "static_binders": 31,
     "structural_reads": 285,
     "templates": 307,
