@@ -3538,7 +3538,7 @@ The root arguments stay valid for the synchronous call. A record, text or slice 
 
 #### Borrowing application records from Rust
 
-A Rust binding selects a public monomorphic entry through `nativeC bind-rust FILE OUT_DIR PROCEDURE SYMBOL`. The exporter writes the native C worker and a thin Rust interface. Words and booleans cross the ABI as scalars. Byte and word slices borrow the original allocation. Mutable bytes take an exclusive borrow. Retained word owners can be lent as shared slices when their reachable uses preserve the owner and only read its words. A Rust host can bind arbitrary record types through lifetime-bound accessors. C receives opaque references, element strides and accessors for the duration of the call. Nested strings and slices remain borrowed.
+A Rust binding selects a public monomorphic entry through `nativeC bind-rust FILE OUT_DIR PROCEDURE SYMBOL`. The exporter writes the native C worker and a thin Rust interface. Words and booleans cross the ABI as scalars. Byte and word slices borrow the original allocation. Mutable bytes take an exclusive borrow. Rust can lend `&[u64]` as a word `owner`. Every worker that receives this owner must retain it on both exits. It may read the length or elements and forward the owner to another worker under the same rules. A [worker](../tests/integration/host_text/owners.vive) may edit and drop other owners it creates. A Rust host can bind arbitrary record types through lifetime-bound accessors. C receives opaque references, element strides and accessors for the duration of the call. Nested strings and slices remain borrowed.
 
 For the `Point` example, run the following command from `core/`.
 

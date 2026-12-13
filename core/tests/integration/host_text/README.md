@@ -20,6 +20,11 @@ The [Rust host driver](../../../tools/rust_host.py) compiles C workers into stat
 
 ## What the clients compare
 
+The [word-slice client](owners.rs) lends both populated and empty slices.
+The [worker](owners.vive) passes the slice and a local word owner to the
+same helper. Exporting `overwrite` fails because it passes the slice as
+the helper's writable destination.
+
 The [equality client](driver.rs) uses Rust's complete byte-slice equality as the expected result for 4,490 input pairs. It runs every pair with the default `Host::INLINE_TEXT = false` and with the constant set to `true`, for 8,980 observations. Both settings call the same [native comparison](../../../runtime/host_text.h). Inputs cover lengths 0–40 and the boundaries around 64, 128 and 256 bytes, unequal lengths in both orders, a mismatch or NUL at each position, and multibyte UTF-8 across the 16-byte boundary.
 
 The host record is named `INLINE_TEXT`, which is also the name of the generated trait constant. To avoid the collision, the [binding generator](../../../Vive/HostView/Rust.lean) escapes the Rust associated type. The [second client](record_driver.rs) uses the same escaped name for a [record with a single word](record.vive), whose binding omits the constant. The two clients check that adding a text comparison preserves the associated type and ordinary accessor spellings.

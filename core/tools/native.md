@@ -188,6 +188,13 @@ Ok(42)
 
 The [wrapper](../Vive/Core/Native/BorrowedABI.lean) returns `Result` when refusal has a payload and `Option` otherwise. Even when both exits return the same place, match `Ok(value)` or `Err(value)`. Logical results follow `->` or `!` order and include returned scalars taken by value. Physical frames select vacant formals live on the chosen exit in formal order. The interface can lend word slices, bytes, mutable bytes and text directly. The binding encapsulates unsafe FFI and can live in a separate crate. Use raw Rust identifiers for keywords, as in [`r#type`](../tests/integration/host_text/names.rs).
 
+Rust can lend `&[u64]` to an [`owner` parameter](../tests/integration/host_text/owners.vive).
+Each worker that receives it must retain it on both exits. It can read
+the length and elements, forward the owner under the same rules, and
+edit or drop other owners it creates. The [Lean proof](../../proofs/lean/ViveProofs/ABI/BorrowedOwners.lean)
+covers the operand restrictions in the selected worker graph. Runtime
+behavior also depends on native lowering and the host.
+
 For several entries, run `python3 tools/rust_host.py export-many SOURCE PROCEDURE MODULE.rs ...`.
 Repeat the three arguments for each entry and choose distinct output paths.
 The builder checks each source once and links all the modules against one

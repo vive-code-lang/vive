@@ -2,7 +2,8 @@
 import Vive.Core.Native.BorrowedValues
 import Vive.Core.Native.HostABI
 import Vive.Core.Native.RustBindings
-import Vive.Core.SlotUse
+import Vive.Analysis.Reachable.Fold
+import Vive.Core.ScalarInputs.Forwarding
 import Vive.HostView.Rust.Adapter
 
 /-! A synchronous native entry borrows caller storage for the duration of the call.
@@ -91,21 +92,41 @@ private def rustResult (payload : Values) (outputs : HostResults) : String × St
   return ("Result<" ++ tuple types ++ ", " ++ tuple errors ++ ">",
     "if out.ok { Ok(" ++ tuple values ++ ") } else { Err(" ++ tuple refusal ++ ") }")
 
-/-- A retained word owner can be lent as a slice only when the reachable workers
-    read its extent or elements, or pass it to another such formal. -/
-private def checkOwnerBorrows (graph : Checked) : Result Unit := do
-  for q in graph.procs do
-    for (s,i) in q.decl.slots.zipIdx do
-      if s.ty != .owner then continue
-      unless i < q.decl.args.length && s.live && q.decl.liveOnExit true s && q.decl.liveOnExit false s do
-        throw "a borrowed word owner must be retained on both exits"
-      for ins in q.code do
-        if let .step op .. := ins then
-          match op with
-          | .len _ v | .load _ v _ => if i == v then continue
-          | .call .. => continue
-          | _ => pure ()
-          unless SlotUse.disjoint i op do throw "a shared word slice cannot lend a writable owner"
+abbrev OwnerUses := Result (List ScalarInputs.Formal)
+
+private def unretained : OwnerUses := .error "a borrowed word owner must be retained on both exits"
+
+/-- Calls introduce obligations at the corresponding formal positions.
+    Of the other operands, only a length or load source can be lent. -/
+def ownerStep (uses : Array OwnerUses) (ins : Instr) : Array OwnerUses :=
+  match ins with
+  | .step (.call name _ args _) .. =>
+    Analysis.Indexed.foldl args uses fun uses j i =>
+      uses.modify i (·.map ((name,j) :: ·))
+  | .step op .. =>
+    let reject := fun (u : OwnerUses) => u.bind fun _ => .error "a shared word slice cannot lend a writable owner"
+    if op.implicitFrame then uses.map reject
+    else
+      let read := match op with | .len _ v | .load _ v _ => some v | _ => none
+      SlotUse.fold op uses fun uses _ i => if read == some i then uses else uses.modify i reject
+  | _ => uses
+
+/-- Inspect a worker once even if it receives several word slices. -/
+def ownerUses (q : CheckedProc) : Array OwnerUses :=
+  let d := q.decl
+  let start := d.withExitMasks d.args.length fun yes no =>
+    d.args.toArray.map fun s =>
+      if s.ty == .owner && s.live && yes s.name && no s.name then .ok []
+      else unretained
+  q.code.foldl ownerStep start
+
+def checkOwnerBorrows (graph : Checked) (d : Proc) : Result Unit := do
+  let roots := Analysis.Indexed.filterMap d.args fun i s =>
+    if s.ty == .owner then some (d.name, i) else none
+  let uses := graph.indexByName fun q => Thunk.mk fun _ => ownerUses q
+  let next := fun ((name,i) : ScalarInputs.Formal) =>
+    (uses[name]?.bind fun row => row.get[i]?).getD unretained
+  discard <| Analysis.Reachable.extendFromRoots roots next {}
 
 /-- A one-field record used only as an entry root can cross as its borrowed slice.
     A nested occurrence would require the Rust record representation at the same reads. -/
@@ -129,19 +150,19 @@ def finish (protect : Bool) (prefix_ : List String) (target ty yes no : String) 
   if protect then Mask.render (Mask.parent ("(" ++ ty ++ "){0}") "reply" (region prefix_ target ty yes no))
   else String.intercalate "\n" (prefix_ ++ ["  if (" ++ target ++ ") return " ++ yes ++ ";","  return " ++ no ++ ";"])
 
-private structure ReturnPlan where
+structure ReturnPlan where
   outputs : HostResults
   values : Values
   layouts : List Object.Declaration
   lenders : HostABI.Lenders
 
-private def checkedOutputs (m : Module) (proc : CheckedProc) (request : Projection) : Result ReturnPlan := do
+def checkedOutputs (m : Module) (proc : CheckedProc) (request : Projection) : Result ReturnPlan := do
   let decl := proc.decl
   if !m.layout.allocators.isEmpty || m.graph.procs.any (·.decl.needsHost) then throw "a safe Rust binding cannot call a foreign provider"
   HostABI.checkEdits m proc
   let vacant ← decl.hostEntryResults (borrowOwner := true) (objects := true)
   let inputs := decl.args.filterMap fun s => if s.live then inlineValue? s.ty else none
-  if decl.args.any (·.ty == .owner) then checkOwnerBorrows m.graph
+  if decl.args.any (·.ty == .owner) then checkOwnerBorrows m.graph decl
   if m.frames.banked decl.name || m.faulty.contains decl.name then throw "Rust bindings require an ordinary return without scheduler banks or faults"
   if request.host.isSome && m.layout.hostViews.isEmpty then throw "a concrete host binding needs a declared host record"
   Member.validate request.members m.graph.records request.label

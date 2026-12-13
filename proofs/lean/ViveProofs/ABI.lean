@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.ABI.Publication
+import ViveProofs.ABI.BorrowedOwners
 import ViveProofs.ABI.Tuple.Services.Closed
 import ViveProofs.ABI.Aggregates
 import ViveProofs.ABI.Aggregates.Public

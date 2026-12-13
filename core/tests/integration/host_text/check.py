@@ -31,6 +31,7 @@ def main():
             ("inputs.vive", "detail", "detail.rs", "VIVE_DETAIL_MODULE", ""),
             ("inputs.vive", "choose", "choose.rs", "VIVE_CHOOSE_MODULE", ""),
             ("inputs.vive", "rows", "rows.rs", "VIVE_ROWS_MODULE", ""),
+            ("owners.vive", "first", "owners.rs", "VIVE_FIRST_MODULE", ""),
         ):
             generated = out / (procedure + ".rs")
             emitted = subprocess.run([EXPORT, "export", HERE / source, procedure],
@@ -53,6 +54,7 @@ def main():
         for source, entry, error in (("results.vive", "conceal", "public, copyable"),
                                      ("inputs.vive", "expose", "without padding"),
                                      ("inputs.vive", "mixed", "unrestricted elements"),
+                                     ("owners.vive", "overwrite", "cannot lend a writable owner"),
                                      ("inputs.vive", "status", "constructible, copyable")):
             hidden = subprocess.run([CORE / ".lake/build/bin/nativeC", "bind-rust", HERE / source,
                                      out, entry, "vive_hidden"], capture_output=True, text=True)
