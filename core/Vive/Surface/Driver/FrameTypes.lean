@@ -39,6 +39,23 @@ private def aliasInfo (name : String → String) (key : String) (params : List S
   let resolved := Core.Declarations.typeJsonAs name ty
   return ("aliases",json [("params",toJson params),("resolved",Core.Declarations.asJson integerJson resolved)])
 
+/-- Core checks the physical fields. The same source inventory used by
+    constructors supplies named arguments and omitted integer values. -/
+private def constructorInfo (shapes : Frame.RecordShapes) (r : Core.Declarations.Nominal) (row : Json) :
+    Json := Id.run do
+  let some shape := shapes.lookup? r.name | return row
+  let mut row := row
+  if r.constructible && !shape.constructorDefaults.isEmpty then
+    let values := shape.constructorDefaults.map fun (k,v) => (k,toJson (toString v))
+    row := row.setObjVal! "fieldDefaults" (json values)
+  if let .variant cases := shape.layout then
+    let labels := r.alternatives.filterMap fun (tag,ts) => do
+      guard (!ts.isEmpty)
+      let fields ← cases[tag]?
+      return (tag,toJson (fields.map Prod.fst))
+    unless labels.isEmpty do row := row.setObjVal! "payloadNames" (json labels)
+  return row
+
 /-- Index the external view once for the entire export group. The edges
     include readable fields and cases. Opaque fields have no outgoing edges. -/
 def reachableTypes (i : Input) (types : Frame.TypeNames) (whole : Bool) :
@@ -51,8 +68,10 @@ def reachableTypes (i : Input) (types : Frame.TypeNames) (whole : Bool) :
   let labels := exported.labels
   let preferred := fun key => types.bindings.getD key key
   let encode := Core.Declarations.asJson integerJson
+  let shapes := (i.files.frameImports.getD i.root.file.get! {}).shapes
   let records := declared.map fun r =>
-    (r.name,("nominals",Thunk.mk fun _ => encode (Core.Declarations.nominalJsonAs preferred r)))
+    let render := Thunk.mk fun _ => constructorInfo shapes r (encode (Core.Declarations.nominalJsonAs preferred r))
+    (r.name,("nominals",render))
   let layouts := i.declarations.byteLayouts.map fun l =>
     (l.name,("byteLayouts",Thunk.mk fun _ => encode (JsonOutput.encode l)))
   let indexed := Std.HashMap.ofList (records ++ layouts)

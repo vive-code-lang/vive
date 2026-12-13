@@ -185,8 +185,12 @@ integer range are decimal strings, including in nested field types.
 The `nominals` array describes records, variants and resources using the
 external Core declaration view. It lists types by name. Within each type,
 readable `fields`, `alternatives` and their `payload` types keep their
-declared order. A sealed variant can expose its cases while
-`constructible` is false. Hidden fields do not contribute their types.
+declared order. `payloadNames` lists the names of each readable case's
+arguments in the same order. On a constructible type, `fieldDefaults`
+gives omitted integer values as exact decimal strings. Its keys are
+field names for a record and `Case.field` for a variant. A sealed
+variant can expose its cases while `constructible` is false. Hidden fields and
+inaccessible constructor defaults do not affect the fingerprint.
 
 The `aliases` object gives the type parameters (`params`) and the
 `resolved` Core type for each transparent alias in the selected frame.

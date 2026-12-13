@@ -210,6 +210,34 @@ pub fn report():Report => Report.Empty()
                     (path.parent / 'shapes.vive').write_text(types.replace(old, new))
                     self.assertNotEqual(query()['fingerprint'], api['fingerprint'])
 
+    def test_named_constructor_changes_are_public_only_when_visible(self):
+        source = """pub record Box key:word=9007199254740993 derive copy forget
+pub variant Reply = Good left:word | No code:word=9 derive copy forget
+pub opaque record Secret hidden:word=3
+"""
+        client = """pub import shapes (Box, Reply, Secret)
+pub fn box():Box => Box()
+pub fn reply():Reply => Reply.Good(7)
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            path = write_files(Path(directory), {'entry.vive': client, 'shapes.vive': source})
+            provider = path.with_name('shapes.vive')
+            api = request('api', path=path)
+            box, reply, secret = api['nominals']
+            self.assertEqual(box['fieldDefaults'], {'key': '9007199254740993'})
+            self.assertEqual(reply['payloadNames'], {'Good': ['left'], 'No': ['code']})
+            self.assertEqual(reply['fieldDefaults'], {'No.code': '9'})
+            self.assertNotIn('fieldDefaults', secret)
+            provider.write_text(source.replace('hidden:word=3', 'hidden:word=4'))
+            self.assertEqual(request('api', path=path), api)
+            provider.write_text(source.replace('9007199254740993', '8'))
+            self.assertEqual(request('run', path=path, entry='box')['observation']['result'], {'key': 8})
+            self.assertNotEqual(request('api', path=path)['fingerprint'], api['fingerprint'])
+            provider.write_text(source.replace('left:word', 'head:word'))
+            self.assertNotEqual(request('api', path=path)['fingerprint'], api['fingerprint'])
+            changed, = context.inspect(path, 'reply')['nominals']
+            self.assertEqual(changed['payloadNames']['Good'], ['head'])
+
     def test_selected_alias_includes_accessible_packet_projections(self):
         wire = """packed P key:u16le item:u8[9007199254740993]
 pub type Words = bytes<P>

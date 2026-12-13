@@ -280,8 +280,10 @@ that domain. Omitted bodies contribute only their signatures.
 As in `api`, an entry in `domains` gives inclusive `bounds` for an interval or
 `storage` for a fixed-width domain. A visible caller alias such as `u.Count`
 is the key. The `nominals` array describes records, variants and resources
-with their readable fields and cases in declaration order. Opaque fields
-and internal task tickets stay hidden. For a transparent type used in a
+with their readable fields and cases in declaration order. Look in
+`payloadNames` for a case's named arguments and in `fieldDefaults` for
+values that the caller can omit. Opaque fields and internal task tickets
+stay hidden. For a transparent type used in a
 signature, `aliases` gives its parameters and resolved type. A named
 packed view exposes its field layouts in `packets`.
 

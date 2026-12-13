@@ -436,9 +436,11 @@ typed slots contribute the same frame to the fingerprint.
 Use `api FILE --entry NAME` to inspect the types reachable through one
 public call. The `domains` object gives integer bounds or storage. The
 `nominals` array shows readable fields, ordered variant cases and whether
-a caller can construct each type. Look in `aliases` for the resolved
-target of a `type` declaration and in `packets` for named projections
-of a packed byte view. Those details affect the fingerprint. Omit
+a caller can construct each type. It also gives `payloadNames` for
+readable cases and `fieldDefaults` for public constructors. Look in
+`aliases` for the resolved target of a `type` declaration and in
+`packets` for named projections of a packed byte view. These details
+affect the fingerprint. Omit
 `--entry` to include every public call and exported type, including
 `bytefields` declarations in `byteLayouts`.
 
