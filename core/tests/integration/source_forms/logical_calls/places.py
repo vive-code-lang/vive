@@ -8,11 +8,9 @@ from caller import BYTE, Caller, WORD, observe
 class Places(Caller):
     def test_field_and_fresh_method_place(self):
         fn = self.export("""struct Page view:word
-namespace page for Page
-fn read(page:ref<Page>) -> value:word
+fn Page_read(page:ref<Page>) -> value:word
   guard page.view
   return page.view
-namespace
 fn caller(n:word) -> ok input out:word
   using page := Page(n)
   if try page.read(value: view)
@@ -31,6 +29,7 @@ fn advance(edit i:word) -> old:word
   i +%= 1
 
 fn Cell_value(c:&Cell) -> n:word = c.value + 10
+methods write
 fn write(edit c:Cell, n:word)
   c.value = n
 
@@ -50,14 +49,12 @@ fn caller(start:word) -> left right end:word
     def test_tested_method(self):
         fn = self.export("""struct Inbox capacity attempts:word
 struct Lane inbox:Inbox
-namespace messages for Inbox
-fn receive(edit inbox:Inbox, take msg:buffer<u8>) -> first:word ! msg
+fn Inbox_receive(edit inbox:Inbox, take msg:buffer<u8>) -> first:word ! msg
   inbox.attempts += 1
   guard msg.len <= inbox.capacity
   first = word(msg[0])
   drop(msg)
 
-namespace
 fn caller(index:word) -> attempts accepted value:word
   let lanes:Lane[2] = ..0
   lanes[0].inbox.capacity = 1
@@ -131,7 +128,7 @@ private fn advance(edit low high:word, amount:word)
   low += amount
   high += 1
 
-private fn mark(edit cell:Cell)
+private fn Cell_mark(edit cell:Cell)
   cell.low = 12
 
 fn caller(start:word) -> sum left right:word
@@ -245,6 +242,7 @@ private apply box offset
   data.LE16[next(..)?] += change(..)?
   data.u16be[offset] = data.LE16[1]
 
+methods pack_count
 private pack_count(edit value:word) =>
   value = value << 16
   value

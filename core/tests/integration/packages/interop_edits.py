@@ -42,7 +42,7 @@ signature: row:&Row
 signature Filter mask:word
 fragment CheckMask(v)
   guard v != (0)
-namespace sample for Window
+namespace sample
 fn read row ..Filter -> n:word
   expand CheckMask(mask)
   checked:

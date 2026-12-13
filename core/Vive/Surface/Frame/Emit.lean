@@ -269,7 +269,6 @@ def State.procedureBody (s : State) (declaration : Source.Declaration) : Source.
     labelCleanup? := if s.labelCleanup.isEmpty then none else some s.labelCleanup
     wordArithmetic := s.logical.map (·.arithmetic)
     missingCalls? := if s.missingCalls.isEmpty then none else some s.missingCalls.toList
-    missingTypes? := s.typeQueries declaration.missingTypes?
-    memberLookups? := if s.memberLookups.isEmpty then none else some s.memberLookups.toList}
+    missingTypes? := s.typeQueries declaration.missingTypes?}
 
 end Vive.Surface.Frame

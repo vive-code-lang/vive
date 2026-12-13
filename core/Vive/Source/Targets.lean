@@ -6,6 +6,7 @@ namespace Vive.Source.Targets
 
 /-- One file's explicit procedure bindings and opened procedure families. -/
 structure Local where
+  methods : Std.HashMap String String := {}
   selected : Std.HashMap String String := {}
   prefixes : List String := []
   deriving Inhabited

@@ -133,7 +133,7 @@ def statementRule? (src : String) (templates : Surface.Frame.TemplateScope) (loc
   let text := (initial.expansion.map (·.source)).getD src
   unless Rows.any text (Surface.Frame.FamilyFragment.Direct.possible (templates.extend local_)) do none
   let env := env.includeProvider initial.localScope
-  return env.calls.indexProviders.permitsFragment env.shapes
+  return env.calls.permitsFragment env.shapes
 
 def finishHeader (file src : String) (templates : Surface.Frame.TemplateScope) (bindings : HeaderBindings)
     (codes : Surface.Frame.Codes) (select : FrameSource → Option Surface.Frame.StatementRule)
@@ -255,11 +255,9 @@ def Files.bindHeaders (files : Files) (focus : Option String)
   if callers.isEmpty then return files
   let available ← files.availableFamilies
   let plan ← files.planHeaders available callers templates codes seed types
-  -- Repeated imports can offer different local names for one declaration.
   let seedCalls := ({} : Surface.Frame.Callables).publish seed
-  let members := {seedCalls.members with providers := seedCalls.members.providers.insertMany seed.members.providers}
   let drafts := files.headerDrafts plan.sources plan.bindings
-  let providers ← files.readProviders {seedCalls with members} symbol available drafts
+  let providers ← files.readProviders seedCalls symbol available drafts
   let imported := providers.imports files plan seed
   let preparedFrames ← bindStatements available plan.templates imported drafts
   let readerInputs? : Option ReaderInputs := if retainReaderTypes then

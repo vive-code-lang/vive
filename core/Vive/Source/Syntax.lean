@@ -76,8 +76,6 @@ structure Declaration where
       may select a different target when any of these become visible. -/
   missingCalls? : Option (List String) := none
   missingTypes? : Option (List String) := none
-  /-- Interface selection depends on bindings for this receiver and method. -/
-  memberLookups? : Option (List (Core.Ty × String)) := none
   deriving Inhabited
 
 def Declaration.words (d : Declaration) : List String :=

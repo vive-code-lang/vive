@@ -127,6 +127,7 @@ private sample(flag:Second<u8,bool>, x:Second<u8,f32>) =>
 private fn record_value(input, detail=0) =>
   input +% detail
 
+methods offset
 private fn offset(x, delta:i16=-1, high low:Byte=0xff) =>
   x +% (delta.bits & 255) +% word(high) +% word(low)
 
@@ -171,6 +172,7 @@ fn bound(x, size=7) -> left right
 """)
         fn = self.export("""imports rates
 defaults word wrapping
+methods price
 struct Adjustment delta:i16
 private fn next edit x -> current
   x += 1
@@ -305,6 +307,7 @@ fn caller(n:word) -> narrow wide original:word
 
     def test_indexed_receiver_arguments(self):
         fn = self.export("""struct Pair<A,B> left:A right:B
+methods first
 private fn first<A,B>(left:A, right:B):A = left
 fn caller(word:word):word
   row:u16[2] := .(13,word)?

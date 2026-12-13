@@ -1125,7 +1125,7 @@ Groups flatten in order. `source.origin` selects one place, `..source` three. `b
 
 Trailing read or `val` integers allow defaults, including `u8.max`. For `fn f(x:word, a b:u8=1)`, `f(x, b: 9)?` uses the default 1 for a. `f(x, .., b: 9)?` prefers the caller’s a. Keep named arguments in order. In `-> kind:word, width flags:word=0` omit flags or both defaulted outputs. Positional physical calls supply every slot. `each [x y] + each [p q]` pairs equal-length columns. Effects survive refusal.
 
-Call `fn Run_size(r:Run) -> word` as `r.size()?`. `all [a b c].size()? >= n` and `any [a b c].flag` stop when decided. A reached method can refuse.
+Call the type owner’s `fn Run_size(r:Run):word` as `r.size()?`. Aliases share methods. `all [a b c].size()? >= n` and `any [a b c].flag` stop when decided. A reached method can refuse.
 
 ### Share a group and an opaque type
 
@@ -1225,7 +1225,7 @@ fn total(mode n:word): word
   return twice(&plan, n, 1)?
 ```
 
-The receiver keeps its mode on `Self` or `&Self`. In generic `twice`, qualify the method or declare `calls Weight: cost` to use `policy.cost(a)?`. Dispatch is static for Rate. Plan selects between two implementations with `Item = word` at runtime.
+`methods Weight.cost` enables `policy.cost(a)?` in this file. `methods bill as cost` would select `bill` even if Rate gained an inherent method. Rate dispatches statically. Plan chooses at runtime.
 
 In this open host table `source` defaults to `&Self`. `Catalog_labels` lends `bytes[]@source`. Shared references and aliases also inherit the receiver’s lifetime.
 

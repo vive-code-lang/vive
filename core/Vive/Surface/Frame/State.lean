@@ -116,7 +116,6 @@ structure State where
   calls : Callables := {}
   missingCalls : Std.HashSet String := {}
   missingTypes : Std.HashSet String := {}
-  memberLookups : Std.HashSet (Core.Ty × String) := {}
   tables : Tables := {}
   matchStack : List MatchContext := []
   matchGuards : Std.HashMap Nat (Array Source.Line) := {}

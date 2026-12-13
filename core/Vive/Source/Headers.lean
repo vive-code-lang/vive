@@ -4,7 +4,6 @@ import Vive.Source.PrivateTypes
 import Vive.Source.Ambient
 import Vive.Source.Headers.Dimensions
 import Vive.Source.NumericTables
-import Vive.Surface.Frame.CallScope.Methods
 import Vive.Surface.Frame.CodeColumns
 import Vive.Surface.Frame.Family.LiteralTable
 import Vive.Surface.Frame.Interface
@@ -52,7 +51,6 @@ structure Scope where
   columnTypes : Frame.ColumnTypes := {}
   defaults : Frame.PlaceTypes := {}
   qualifier : String := ""
-  receiver? : Option String := none
 
 inductive Entry where
   | skip
@@ -284,23 +282,11 @@ def Context.hiddenName? (ctx : Context) (r : Row) : Except String (Option String
   if (Frame.Logical.siblingAt? tokens (Frame.Logical.argumentStart tokens)).isSome then return none
   return some tokens[2]!.text
 
-/-- A binding covers the operations whose first input names the provider's
-    receiver type. The declared procedure name keeps its namespace prefix. -/
-def Scope.bindProvider (s : Scope) (d : Declaration) : Declaration := Id.run do
-  let some receiver := s.receiver? | return d
-  let some proc := d.procedure | return d
-  let some arg := proc.frame.formals.find? (·.live) | return d
-  let some ty := arg.type | return d
-  let .ok heads := Frame.Callables.receiverHeads (ty.splitOn "@").head! | return d
-  if !heads.contains receiver then return d
-  let localName := ((proc.name.drop s.qualifier.length).splitOn "<").head!
-  return {d with procedure := some {proc with frame.providerMethod? := some localName}}
-
 def Context.logical (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
   if let some name ← ctx.hiddenName? r then
     return ({s with calls := s.calls.hide (s.qualifier ++ name) (ctx.line r)},.skip)
   let (privateTypes,h) ← ctx.resolve s r
-  let h := {h with declaration := s.bindProvider (ctx.types.declaration h.declaration h.resolved), codeNames := s.codeNames}
+  let h := {h with declaration := ctx.types.declaration h.declaration h.resolved, codeNames := s.codeNames}
   let (name,callable) ← Frame.Callable.ofProcedure h.declaration.header h.declaration.procedure.get!
   let calls := s.calls.declare name callable ctx.exportedOnly h.declaration.peer?
   let calls := if RowHead.begins r.slice ["extern"] then calls.hide name (ctx.line r) else calls
@@ -318,8 +304,7 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     let ["import","proc",name] := lineTokens slice | throw "expected import proc NAME"
     return {s with calls.bindings := s.calls.bindings.insert name}
   if isNamespace slice then
-    let (qualifier,receiver?) ← Bodies.namespaceHeader ctx.path r.number slice
-    return {s with qualifier, receiver? := receiver?.map ctx.types.resolve}
+    return {s with qualifier := ← namespacePrefix ctx.path r.number slice}
   if LocalNames.starts slice then return s
   if Frame.variantHead slice then return ctx.variant s {header := ctx.line r}
   let product := (RowHead.after? slice "private").getD slice

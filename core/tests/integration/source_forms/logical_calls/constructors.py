@@ -155,7 +155,7 @@ type View<T> = Held
 private fn hold(p:&Receiver) -> item:View<word>@p
   if p.base return View.Present(&p.base)
   return Held.Present(&p.base)
-private fn Empty(self:&Receiver) -> n:word
+private fn Receiver_Empty(self:&Receiver) -> n:word
   return self.base
 fn caller(n:word) -> x y z:word
   Maybe := Receiver(n)

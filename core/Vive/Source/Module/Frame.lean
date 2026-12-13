@@ -105,8 +105,7 @@ def FrameInterface.bodyTemplates (imports : FrameInterface) (source : String) (f
   let templates := imports.templates
   let env := Thunk.mk fun _ =>
     (prepareFrame source file templates false {inputs? := imports.inputs?} imports.codes).toOption.map fun prepared =>
-      let scope := imports.includeProvider prepared.localScope
-      {scope with calls := scope.calls.indexProviders}
+      imports.includeProvider prepared.localScope
   templates.withRule (some (FrameInterface.permit env))
 
 def isSurface (text : String) := Surface.Preamble.value text

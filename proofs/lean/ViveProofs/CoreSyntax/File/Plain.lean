@@ -43,11 +43,8 @@ def scope (file : Option String) (imports : FrameInterface) (prep : Option Frame
 def initialShapes (imports : FrameInterface) (p : FrameSource) :=
   imports.shapes.withChildNames ((imports.includeProvider p.localScope).calls.childNames p.scope.calls)
 
-/-- Indexing receiver methods leaves the type scope of a child projection unchanged. -/
 theorem contextShapes (file imports prepared retain) :
-    (bodyContext file imports prepared retain).initialShapes imports prepared = initialShapes imports prepared := by
-  simp only [initialShapes,Vive.Source.Bodies.Context.initialShapes,bodyContext,
-    Vive.Surface.Frame.Callables.childNames,Vive.Surface.Frame.Callables.indexProviders]
+    (bodyContext file imports prepared retain).initialShapes imports prepared = initialShapes imports prepared := rfl
 
 private theorem same_rows (h : direct source) (frame : Original prep) (doc : Document source rows stop) :
     Plain (scope file imports prep) rows := by

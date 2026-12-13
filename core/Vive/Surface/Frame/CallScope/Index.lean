@@ -16,50 +16,21 @@ structure InterfaceAlias where
   qualifier : String
   first : String
 
-/-- A namespace offers a method under one visible procedure name. -/
-structure ProviderAlias where
-  name : String
-  origin : String
-
-/-- Cache the tables themselves in the thunk. Each alias retains its
-    position among the candidates of the same method. -/
-structure ProviderIndex where
-  exacts : Std.HashMap Core.Ty (List (Nat × ProviderAlias)) := {}
-  heads : Std.HashMap UInt64 (List (Nat × ProviderAlias)) := {}
-  anyType : List (Nat × ProviderAlias) := []
-
 structure MemberNames where
   protocols : Std.HashMap String (List InterfaceAlias) := {}
-  /-- All protocols that declare each spelling, including later members. -/
-  declaring : Std.HashMap String (Std.HashSet String) := {}
-  providers : Std.HashMap String (List ProviderAlias) := {}
-  indexes : Thunk (Std.HashMap String (Thunk ProviderIndex)) := Thunk.pure {}
   privateProtocols : Std.HashSet String := {}
-
-instance : Inhabited MemberNames := ⟨{}⟩
-
-def MemberNames.addProvider (ns : MemberNames) (method name origin : String) : MemberNames :=
-  let names := ns.providers.getD method []
-  {ns with providers := ns.providers.insert method (⟨name,origin⟩ :: names), indexes := Thunk.pure {}}
+  deriving Inhabited
 
 def MemberNames.add (ns : MemberNames) (name : String) (c : Callable) : MemberNames := Id.run do
-  if let some method := c.frame.providerMethod? then
-    return ns.addProvider method name (c.modulePath.getD "")
   let some id := c.frame.member | return ns
   if id.siblings.head? != some id.name then return ns
   let qualifier := name.dropRight (id.name.length + 1)
   let names := ns.protocols.getD id.protocol []
-  let declaring := id.siblings.foldl (fun m method =>
-    m.insert method ((m.getD method {}).insert id.protocol)) ns.declaring
-  return {ns with protocols := ns.protocols.insert id.protocol (⟨qualifier,id.name⟩ :: names), declaring}
+  return {ns with protocols := ns.protocols.insert id.protocol (⟨qualifier,id.name⟩ :: names)}
 
-/-- Local declarations precede imports. Index the combined method groups
-    only after the lexical scope is complete. -/
 def MemberNames.withLocals (shared own : MemberNames) : MemberNames :=
   let protocols := own.protocols.fold (fun m k names => m.insert k (names ++ m.getD k [])) shared.protocols
-  let providers := own.providers.fold (fun m k names => m.insert k (names ++ m.getD k [])) shared.providers
-  let declaring := own.declaring.fold (fun m k names => m.insert k ((m.getD k {}).union names)) shared.declaring
-  {protocols,declaring,providers, privateProtocols := own.privateProtocols}
+  {own with protocols}
 
 /-- Scope updates share the package lookups. A function field
     directly on the scope can capture the previous scope on each update. -/
@@ -68,7 +39,7 @@ structure PackageResolver where
   hidden : String → Option Source.Line
   members : Thunk MemberNames
   qualifier : String → Bool
-  symbol? : String → Option String
+  typeName? : String → Option String
 
 /-- A public procedure reached through file paths. Keep the module
     names so a conflicting short call can name its alternatives. -/
@@ -359,7 +330,7 @@ def withImplementation (s : Callables) (d : Source.Declaration) : Callables := I
     return {s with associated := s.associated.insert (.group name key) (.named types params)}
   | ["dynamic",spec,receiver] | ["record",receiver,"dynamic",spec] =>
     let .ok (name,args) := qualifiedApplication spec | return s
-    return {s with associated := s.associated.insert (.group name receiver) (.ordered args)}
+    return {s with associated := s.associated.insert (.group name receiver) (.ordered args [] true)}
   | _ => return s
 
 /-- An importer can share a protocol's spelling without owning any of
@@ -387,7 +358,7 @@ def publish (scope declarations : Callables) (symbol : String → String := id) 
     if c.origin.words.head? == some "private" then s.hide (symbol n) (declarations.hidden[n]?.getD c.origin)
     else
       let target := symbol n
-      let members := if c.frame.providerMethod?.isSome || c.frame.member.any (fun m => target == m.protocol ++ "_" ++ m.name)
+      let members := if c.frame.member.any (fun m => target == m.protocol ++ "_" ++ m.name)
         then s.members.add target c else s.members
       {s with shared := s.shared.insert target c, members}) scope
 

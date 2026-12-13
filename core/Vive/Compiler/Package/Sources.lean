@@ -273,8 +273,12 @@ def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.Ha
       else pure none
       IO.ofExcept (Surface.Package.prepare inputs provider overlay.isSome dependencies)
   let files ← loadPhysical r deps overlay root choices dependencies prepared templates retainReaderTypes
-  let localAliases := files.files.preparedFrames.fold (init := #[]) fun out _ f =>
-    out ++ f.localNames.aliases
+  let localAliases := files.files.preparedFrames.fold (init := #[]) fun out file f =>
+    out ++ f.localNames.aliases.map fun a =>
+      if a.kind != .method then a else
+        let imports := (files.files.frameImports.getD file {}).calls
+        let name := (imports.memberTarget? a.target).getD a.target
+        {a with target := (files.files.names[file]?).elim name (·.symbol name)}
   let prepared := {prepared with
     localAliases, direct := files.direct, lexical := files.lexical, templates := files.templates}
   return ⟨files.files,files.modules,files.paths,files.localFiles,prepared,overlay.isSome⟩

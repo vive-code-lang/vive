@@ -204,6 +204,7 @@ fn caller edit rows:mutview<Entry> first limit skip stop -> sum visits last
 
         # Dispatch on the value read from the place, including the floating layout.
         fn = self.export("""places: word
+methods word_next as next, f32_next as double
 fn word_next(x:word) => x + 1
 fn f32_next(x:f32) -> :f32 = x + x
 fn caller edit tags:mutbytes edit pairs:mutbytes<u16le> edit weights:mutbytes<f32le> -> a b c
@@ -212,7 +213,7 @@ fn caller edit tags:mutbytes edit pairs:mutbytes<u16le> edit weights:mutbytes<f3
   for place pair in pairs
     pair = pair.next()?
   for place weight in weights
-    weight = weight.next()?
+    weight = weight.double()?
   return tags.len pairs.len weights.len
 """, [BYTE, WORD] * 3)
         self.check_framed()

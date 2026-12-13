@@ -1769,18 +1769,31 @@ opening any fields, write its type explicitly.
 
 ### Call a method on a place
 
-If `pair` has no type-specific `advance` method, `pair.advance(n)?`
-can call a function named `advance` in scope. Use the ordinary function
-call if the receiver name also names a module or protocol. A storage
-name such as `buffer` can act as a receiver in `buffer.advance(n)?`.
-The exact instruction `buffer.init(data, n)?` keeps its meaning even
-with a free `init` in scope. The function's first parameter determines how
-it uses `pair`. A parameter `edit pair:Pair` requests exclusive access.
-The call has the same effect and loan checks as
-`advance(edit pair, n)?`. Write `pairs[i].advance(n)?` to edit one
-indexed pair. The caller evaluates `i` once before `n`. A caller holding only `pair:&Pair`
-cannot make that edit. If the function takes ownership of the receiver,
-name the function and pass `move pair` explicitly.
+A method supplies the place before the dot as the first input. An inherent
+method such as `Pair_read` lives in the module that declares `Pair`. Use
+`methods` to select another function or an interface member for this file.
+
+```vive
+record Pair left right:word derive copy forget
+type Row = Pair
+
+fn Pair_read(p:&Pair):word => p.left + p.right
+fn increment(edit p:Pair, n:word)
+  p.left += n
+
+methods increment as advance
+pub fn total(n:word):word
+  let p:Row = Pair(1, 2)
+  p.advance(n)?
+  return p.read()?
+```
+
+For input 4, `total` returns 7. `p.advance(n)?` supplies `edit p` to
+`increment`. Adding an inherent `Pair_advance` leaves that selection
+unchanged. The alias `Row` shares `Pair`’s methods, so `p.read()?` borrows
+`&p` for `Pair_read`. Use `rows[i].advance(n)?` for an indexed pair.
+The caller evaluates `i` once before `n`. A shared reference cannot make
+that edit. To transfer the receiver, name the function and pass `move p`.
 
 Use `if try` or `if !try` to handle a method's refusal. Name any vacant
 result places after the inputs. In the [inbox example](../core/tests/integration/source_forms/logical_calls/places.py),
@@ -1789,21 +1802,12 @@ if the index is invalid or the inbox refuses it. On success the inbox
 takes `msg` and returns its first byte in `first`. A refusal while
 computing an operand still propagates to the enclosing handler.
 
-A library can offer a shorter spelling for a qualified function.
-For example, the [vector library](../core/std/owned_vector.vive)
-uses `namespace vector for Vector`. If no type-specific method or
-free `push` is in scope, `rows.items.push(move item)?` calls
-`vector_push(edit rows.items, move item)?`. A transparent alias of
-`Vector<T>` works too. If two libraries offer that method for the
-same type, call the function by its full name. Importing the same
-function as both `left.score` and `right.score` leaves one candidate.
-A private function in another module stays private.
-
-This also works through a packed library. If two dependencies import the
-same function and only one publishes the method, the shorter spelling
-is available through that dependency. Hiding it leaves the other
-dependency’s full name usable. Both imports must still agree on the
-function’s signature, permissions and definition.
+With `methods Weight.cost, lib.adjust as update`, write `policy.cost(x)?`
+or `row.update()?`. These selections leave ordinary calls such as
+`cost(x)?` unchanged. Choose different method names with `as` if two
+declarations have the same name. Importing another implementation
+cannot displace either selection. An interface-typed closure or open
+host table already designates its interface.
 
 To use the same arithmetic on several integer types, [bind a typed
 method in a declaration loop](design/private-domain-generics.md#share-integer-arithmetic-in-logical-functions).
@@ -2833,7 +2837,7 @@ as in `u8[0x10]` or `u8[1_024]`.
 names the input that keeps the slice alive. Use the same notation in
 calls. For example, `sizeof<u8[4]>()` returns 4, and
 `keep<u8[4]>(row)?` passes a four-byte row to a generic procedure.
-With a receiver, `row.first<u8[4],word>(n)?` supplies the same
+After `methods first`, `row.first<u8[4],word>(n)?` supplies the same
 arguments as `first<u8[4],word>(row,n)?`.
 In aliases and fields, counts can use parentheses and members of an
 imported code family. Write `type Row = u8[(Width.len + 1) * 2]` or,

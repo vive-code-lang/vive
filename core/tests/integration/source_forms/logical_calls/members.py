@@ -145,6 +145,7 @@ private fn score limit marker n => limit + marker * n
 private fn from_row(row(limit):&Window, n) => score(..row ..)?
 private fn adjust(edit row(limit):Window, n)
   limit += n
+methods bump
 private fn bump(edit cell:Cell)
   cell.payload++
 fn caller(n) -> value bound result

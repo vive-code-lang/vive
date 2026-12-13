@@ -38,6 +38,7 @@ fn caller n -> sum accepted refused
 
     def test_forwarded_results(self):
         fn = self.export("""places: word
+methods pair
 private fn pair(val key) -> low high ! low
   low = key
   guard key < 8
@@ -208,6 +209,7 @@ private fn item data:bytes<u16le> pos -> sample ! sample
   sample = 99
   if !data.len fail
   sample = data[pos]
+methods load_item
 private fn load_item data:bytes<u16le> pos =>
   item(..)?
 private fn lookup data:bytes<u16le> pos =>

@@ -12,7 +12,6 @@ def contract_index(image):
     # A mode or result-order edit can change a caller's lowering without
     # changing the provider's checked physical frame.
     frames = {}
-    providers = {}
     selected_fields = {}
     field_defaults = {}
     vocabulary = []
@@ -27,8 +26,6 @@ def contract_index(image):
                 if words[0] != "private":
                     name = declaration_name(proc["name"])
                     frames[name] = proc["frame"]
-                    if method := proc["frame"].get("providerMethod"):
-                        providers.setdefault(method, set()).add("proc/" + name)
             elif words[0] == "record" and "(" in words:
                 # The checked layout keeps only stored fields. Clients also
                 # observe the selections in the canonical source header.
@@ -65,9 +62,6 @@ def contract_index(image):
         if name in field_defaults:
             r = dict(r, fieldDefaults=field_defaults[name])
         index["type/" + name] = r
-    for method, candidates in providers.items():
-        if public := sorted(candidates & index.keys()):
-            index["provider/" + method] = public
     for name, template in image.get("templates") or ():
         index["template/" + name] = template
     index["vocabulary"] = vocabulary + image["slices"]
@@ -124,7 +118,7 @@ def archive_revisions(image, revision):
 def declaration_versions(index, old, revision):
     """Track what expansion, native layout and source diagnostics can each observe."""
     def declarations(api):
-        return {k for k in api if not k.startswith(("proc/", "impl/", "provider/"))}
+        return {k for k in api if not k.startswith(("proc/", "impl/"))}
 
     def fields(record):
         if record and not (record["isPrivate"] or record["isResource"] or record["cases"]):

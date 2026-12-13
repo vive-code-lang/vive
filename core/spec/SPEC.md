@@ -1206,10 +1206,11 @@ Use an explicit failure label when a refusal needs cleanup, recovery or another 
 [Surface constructor ranges](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields) lower to the same explicit field operands of `pack` or `inject`. A qualified variant case selects the same tag for `inject` as a bare case with a declared destination. For a generic record or variant, Surface supplies the same specialized slot type whether the arguments came from the constructor, the destination or the fields. Numeric literals take the inferred field type. Core checks every operand against its specialized field. For a fixed array, Surface `[a, b]` and `.(a, b)` lower to the same ordered `pack` of the two elements. If the bracket list supplies the type, the Core slot still declares the element type and length. A local `bytes[]` list, with a declared or inferred type, lowers to `slice.table` with a borrowed descriptor for each row.
 
 Surface groups of edited or moved places expand to separate ordered inputs.
-In a storage namespace the full instruction name has priority over a
-free procedure on a receiver. For example, `buffer.init(data, n)?`
-retains both physical operands even when a local is named `buffer`
-and a free procedure is named `init`.
+A [receiver call](../../surface/spec/SPEC.md#methods-and-associated-types)
+lowers to the selected procedure with the receiver as its first input.
+Core checks the same argument modes, loan origins and exit obligations
+as for an ordinary call. The storage instruction `buffer.init(data, n)?`
+retains both operands even if a local is named `buffer`.
 Surface can initialize a typed place, constructor fields or fresh
 `val` and `take` inputs with `..0`. Each fresh input has its own slot.
 If a later input refuses before the call, the caller drops staged owners.

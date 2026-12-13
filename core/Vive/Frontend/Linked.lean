@@ -207,7 +207,7 @@ def packageDeclarations (modules imports : List Vive.Source.Module) :
     let some p ← d.procedure? | return none
     return some {d with
       procedure := some p, body := #[], labelCleanup? := none
-      missingCalls? := none, missingTypes? := none, memberLookups? := none}
+      missingCalls? := none, missingTypes? := none}
   let headers ← own.mapM fun m => do return {m with declarations := ← m.declarations.filterMapM header}
   return (← parseLinked (own ++ imported), headers)
 
