@@ -47,7 +47,7 @@ def check(work):
         shutil.copy(source, directory)
         (directory / 'vive.toml').write_text(
             f'[package]\nlanguage="1"\nname="{source.stem}"\nversion="1"\n'
-            f'[[module]]\nname="{source.stem}"\nsurface=["{source.name}"]\n' + extra)
+            f'sources=["{source.name}"]\n' + extra)
         return directory
 
     native = '[native]\ntrust=["pool@1/pool.vive"]\n'
@@ -57,12 +57,12 @@ def check(work):
                              '--no-summaries', '-o', work / 'pool.vpkg'])
     shutil.rmtree(library)
     app = package(CLIENT, '[dependencies]\npool={artifact="../pool.vpkg"}\n'
-                          '[exports]\n"client.temp"="vive_hidden"\n')
+                          '[exports]\ntemp="vive_hidden"\n')
     build = [*cli, 'build', app, '--cache', work / 'consumer-cache', '--kind', 'static', '-o', work / 'client.a']
     refused(build, "requires host grant 'pool@1/pool.vive'")
     with (app / 'vive.toml').open('a') as f:
-        f.write('"client.tree"="vive_chain"\n"client.control"="vive_plain"\n'
-                '"client.inspect"="vive_inspect"\n"client.put"="vive_put"\n' + native)
+        f.write('tree="vive_chain"\ncontrol="vive_plain"\n'
+                'inspect="vive_inspect"\nput="vive_put"\n' + native)
     subprocess.check_output(build)
     subprocess.run([*cc, work / 'vive_indexed_rows.c', work / 'client.a'], check=True)
     subprocess.run([work / 'probe'], check=True)
@@ -73,23 +73,23 @@ def check_headers(work):
     lib, app = work/'tickets', work/'reader'
     lib.mkdir()
     app.mkdir()
-    (lib/'lib.vive').write_text("""private record Ticket dispose c release_ticket id:word
-record Cell allocator c get_storage put_storage value:word
-private record Cache<T> items:buffer<T> pages:slots<T>
-private record Envelope ticket:Ticket cache:Cache<Ticket> tag:u8
-fn consume(id:word)
+    (lib/'lib.vive').write_text("""opaque record Ticket dispose c release_ticket id:word
+pub record Cell allocator c get_storage put_storage value:word
+record Cache<T> items:buffer<T> pages:slots<T>
+record Envelope ticket:Ticket cache:Cache<Ticket> tag:u8
+pub fn consume(id:word)
   ticket := Ticket(id)
   drop ticket
-private fn revise(edit ticket:Ticket)
+fn revise(edit ticket:Ticket)
   ticket.id += 1
   fault()
-fn interrupted(id:word)
+pub fn interrupted(id:word)
   using ticket := Ticket(id)
   revise(edit ticket)?
-fn initialize(id:word)
-  let row:Envelope = .(Ticket(id), ..0, u8(id))
+pub fn initialize(id:word)
+  row:Envelope := .(Ticket(id), ..0, u8(id))
   drop row
-fn reserve(edit rows:buffer<Cell>)
+pub fn reserve(edit rows:buffer<Cell>)
   buffer.reserve rows 1 ?
 """)
     grant = '[native]\ntrust=["tickets@1/lib.vive"]\n'
@@ -111,11 +111,11 @@ static inline void put_storage(void *p) { free(p); }
     (lib/'vive.toml').write_text('[package]\nlanguage="1"\nname="tickets"\nversion="1"\n' + grant + header)
     (lib/'providers.h').write_text('#pragma once\n' + provider)
     subprocess.check_output([*cli, 'pack', lib, '--cache', cache, '--body', 'consume', '-o', work/'tickets.vpkg'])
+    (app/'lib.vive').write_text('pub import tickets (consume, interrupted, initialize, reserve)\n')
     project = """[package]
 language="1"
 name="reader"
 version="1"
-sources=[]
 [dependencies]
 tickets={artifact="../tickets.vpkg"}
 [exports]
@@ -229,17 +229,17 @@ fn inline_keys(edit shelf:Shelf) -> data:view<u32>@shelf
 """)
     refused(build, "derive from 'shelf'")
     pin.write_text(valid.replace('fn key_views(', 'fn read_keys(') + """
-fn key_views(data:bytes) -> flag:view<bool>@data
+pub fn key_views(data:bytes) -> flag:view<bool>@data
   view.open flag data 0 1 ?
 """)
     refused(build, "borrowed result 'flag' requires unrestricted elements")
     pin.write_text(valid.replace('  rows[index].count', '  drop page\n  rows[index].count'))
     refused(build, "Finish using 'rows'")
     pin.write_text(valid + """
-private fn dangling_row(take table:PageTable, index:word) -> value:word
+fn dangling_row(take table:PageTable, index:word) -> value:word
   using table
   rows := page_table(&table)?
-  row = rows[index]
+  row := rows[index]
   drop table
   return row[0]
 """)

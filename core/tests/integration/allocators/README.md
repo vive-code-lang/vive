@@ -62,7 +62,7 @@ and `child` exercise refusal during operand evaluation, inside the
 callee and at a vacant indexed slot.
 
 In `paint_page`, `page_bytes` borrows the address and extent from
-`PageOwner`, a private record declared in the same file. Its `PagePin`
+`PageOwner`, an opaque record declared in the same file. Its `PagePin`
 keeps the memory live until `release_page`. The provider gives Vive
 exclusive access during the loan. The caller edits two disjoint byte
 windows as aligned `u32` views. It ends the loan with `drop data`
