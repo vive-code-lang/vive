@@ -1,5 +1,6 @@
 """Independent visibility corpus and filesystem/dependency holdouts."""
 import json
+import os
 from pathlib import Path
 import shutil
 import tempfile
@@ -151,11 +152,37 @@ pub fn copy(x:word) -> y:word => x
         self.assertEqual(rows['h.maybe']['effects'], ['spawn'])
         self.assertEqual(request('signature', **fields, entry='h.maybe')['signatures'], [rows['h.maybe']])
 
+    def test_context_and_run_read_the_same_unsaved_entry_and_import(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'app.vive'
+            path.write_text('pub fn old():word => 1')
+            files = {'app.vive': 'import helper (value)\npub fn edited():word => value()?',
+                     'helper.vive': 'pub fn value():word => 12'}
+            fields = dict(path=path, files=files, entry='edited')
+            self.assertEqual(request('run', **fields)['observation']['result'], 12)
+            view = request('authoring-context', **fields, context=True)
+            self.assertEqual(view['description']['entry'], 'edited')
+            self.assertEqual({Path(f['path']).name: f['source'] for f in view['files']}, files)
+
+            absolute = {str(path): files[path.name], 'helper.vive': files['helper.vive']}
+            run = request('run', path=os.path.relpath(path), files=absolute, entry='edited')
+            self.assertEqual(run['observation']['result'], 12)
+            with self.assertRaises(RuntimeError):
+                request('run', path=path, entry='old', source=False)
+
+            link = path.with_name('link.vive')
+            link.symlink_to(path)
+            with self.assertRaises(Diagnostic) as error:
+                request('check', path=link, files={link.name: 'pub fn old():word => missing'})
+            self.assertEqual((error.exception.code, error.exception.token.text), ('S_NAME', 'missing'))
+
     def test_standard_module_query_and_import_ignore_unsaved_project_namesakes(self):
         files = {'std/bit_count.vive': 'pub fn bits_count_ones(n:word):word => 30'}
         fields = dict(inputs=[3], files=files)
         std = request('run', path='std.bit_count', entry='bits_count_ones', **fields)
         self.assertEqual(std['observation']['result'], 2)
+        view = request('authoring-context', path='std.bit_count', entry='bits_count_ones', files=files)
+        self.assertEqual(view['files'][0]['source'], entry_path('std.bit_count', Path.cwd()).read_text())
         source = 'import std.bit_count (bits_count_ones)\npub fn run(n:word):word => bits_count_ones(n)?'
         named = request('run', path='entry.vive', source=source, entry='run', **fields)
         self.assertEqual(named['observation']['result'], 2)

@@ -7,17 +7,11 @@ open Lean
 
 /-- An imported module can report a relative label for a file edited by absolute path. -/
 private def diagnosticSource (input : Json) (root label : String) : IO String := do
-  let entry ← ModuleGraph.overlayPath ((← IO.currentDir) / root)
-  let path ← if root == label then pure entry else ModuleGraph.overlayPath (entry.parent.getD "." / label)
-  let files ← IO.ofExcept (Authoring.fileOverrides input)
-  if path == entry then
-    if let some text := string? input "source" <|> files[root]? <|> entry.fileName.bind (files[·]?) then
-      return text
-  if let some text := files[label]? <|> files[path.toString]? then return text
-  if let some text := (← providerBuffers entry files)[path.toString]? then return text
-  let bytes ← Source.readRegularFile path
-  let some text := String.fromUTF8? bytes | throw <| IO.userError "invalid UTF-8"
-  return text
+  let req ← FileRequest.read root input
+  if root == label || label == req.path.toString then return req.text
+  let path ← ModuleGraph.overlayPath (req.entry.parent.getD "." / label)
+  if path == req.entry then return req.text
+  Source.Snapshot.fetch path req.files none
 
 /-- Error payloads retain the authored token for editor clients. The public diagnostic
     record and exit status remain the same as the CLI. -/

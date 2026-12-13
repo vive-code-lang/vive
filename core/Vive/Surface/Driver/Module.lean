@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Authoring.Graph
+import Vive.Source.Module
 
 namespace Vive.Surface.Driver
 open Lean _root_.System
@@ -26,15 +27,33 @@ def providerFiles (obj : Json) : Except String (List FilePath) := do
   let some files := field? obj "providerFiles" | return []
   return (← fromJson? (α := List String) files).map FilePath.mk
 
-/-- Resolve source overrides beside the entry. Physical imports and generated
-    calls use the same absolute names as the provider catalog. -/
-def providerBuffers (entry : FilePath) (files : Std.HashMap String String) :
-    IO (Std.HashMap String String) := do
+/-- One root text and absolute dependency overlay for file and editor queries. -/
+structure FileRequest where
+  path : FilePath
+  entry : FilePath
+  text : String
+  files : Std.HashMap String String
+  options : Json
+
+def FileRequest.read (name : String) (r : Json) (rootOnly := false) : IO FileRequest := do
+  let files ← IO.ofExcept (Authoring.fileOverrides r)
+  let source ← (field? r "source").mapM fun v => IO.ofExcept v.getStr?
+  let requested := FilePath.mk name
+  let direct := source <|> files[name]? <|> requested.fileName.bind (files[·]?)
+  -- Lexing an edited root needs no filesystem or dependency resolution.
+  if rootOnly then
+    if let some text := direct then return ⟨requested,requested,text,{},r⟩
+  let path ← if direct.isSome then pure requested else ModuleGraph.entryPath requested files
+  let absolute := (← IO.currentDir) / path
+  let entry ← ModuleGraph.overlayPath absolute
   let dir := entry.parent.getD "."
+  let mut text? := direct <|> files[path.toString]? <|> files[absolute.toString]? <|> files[entry.toString]?
   let mut buffers := {}
-  for (name,text) in files do
-    let path ← ModuleGraph.overlayPath (dir / name)
-    unless path == entry do buffers := buffers.insert path.toString text
-  return buffers
+  for (key,edit) in files do
+    let target ← ModuleGraph.overlayPath (dir / key)
+    if target != entry then buffers := buffers.insert target.toString edit
+    else if text?.isNone && path == requested then text? := some edit
+  let text ← text?.elim (Source.Snapshot.fetch path {} none) pure
+  return ⟨path,entry,text,buffers,r⟩
 
 end Vive.Surface.Driver

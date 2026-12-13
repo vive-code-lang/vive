@@ -34,10 +34,9 @@ private def frameContext (input : Driver.FrameRequest.Input) (files : CapturedSo
 def request (operation : String) (obj : Json) : IO Json := do
   if operation != "authoring-context" then return ← parseRequest operation obj
   let path ← Driver.stringField obj "path"
-  let supplied ← IO.ofExcept (fileOverrides obj)
-  let text ← Source.Snapshot.fetch path ((Driver.string? obj "source").elim supplied (supplied.insert path)) none
+  let req ← Driver.FileRequest.read path obj
   let q ← IO.ofExcept (query obj)
-  let input ← Driver.FrameRequest.load path text obj
+  let input ← Driver.FrameRequest.load req
   let files := Driver.FrameRequest.capturedSources input.files input.providers
   let value ← reply (frameContext input files q)
   let lib ← ModuleGraph.library

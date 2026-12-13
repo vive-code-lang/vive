@@ -31,16 +31,10 @@ def handle (r : Json) (authoring : String → Json → IO Json)
     let file := FilePath.mk path
     let roots := (r.getObjValAs? (List String) "additionalRoots").toOption.getD []
     return ← providerReply file (← Core.Declarations.sourceEnvelope file (op == "provider-snapshot") (roots.map FilePath.mk) session?)
-  let files ← IO.ofExcept (Authoring.fileOverrides r)
-  let path' := FilePath.mk path
-  let supplied := string? r "source" <|> files[path]? <|> (path'.fileName.bind (files[·]?))
-  let path ← if supplied.isNone then FilePath.toString <$> ModuleGraph.entryPath path' files else pure path
-  let supplied := supplied <|> files[path]?
-  let mapped := field? r "includeMap" != some (.bool false)
-  let source ← Source.Snapshot.fetch path (supplied.elim files (files.insert path)) none
-  if op == "lex" then return .arr <| (← IO.ofExcept (lex path source 1)).map SyntaxJson.token
-  if op == "parse" then return ← FrameRequest.parse path source r
-  if op == "signature" then return ← signatures path source r
-  FrameRequest.handle path source op r mapped
+  let req ← FileRequest.read path r (rootOnly := op == "lex")
+  if op == "lex" then return .arr <| (← IO.ofExcept (lex req.path.toString req.text 1)).map SyntaxJson.token
+  if op == "parse" then return ← FrameRequest.parse req
+  if op == "signature" then return ← signatures req
+  FrameRequest.handle op req
 
 end Vive.Surface.Driver

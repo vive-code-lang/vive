@@ -40,8 +40,8 @@ private def fileSignatures (files : Source.Files) (only : Option String) :
     {name, family, types, scope := if family.file == path then "local" else "imported"
      captures := templateCaptures family (files.names.getD family.file {}).nominals}
 
-def signatures (path source : String) (r : Json) : IO Json := do
-  let (files,_) ← FrameRequest.capture path source r
-  IO.ofExcept (fileSignatures files (← selectedEntry r))
+def signatures (req : FileRequest) : IO Json := do
+  let (files,_) ← FrameRequest.capture req
+  IO.ofExcept (fileSignatures files (← selectedEntry req.options))
 
 end Vive.Surface.Driver

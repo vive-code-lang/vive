@@ -661,7 +661,19 @@ or [a loan into an imported collection](RESOURCES.md#follow-two-owners-through-a
 
 The installed compiler supports both commands below as `vive request` and `vive serve`. In a source checkout, `./vive request` reads one JSON object from stdin. `./vive serve` reads one object per line and writes one response per line until stdin closes. Each request supplies its own path and options. Each response is compact UTF-8 JSON with sorted object keys and a `result` or an `error` field. Check the field on every line of a persistent session.
 
-Set `source` to the unsaved entry text. In `files`, map dependency paths to their unsaved text. Include edits to indirect imports, such as a value module reached through a framed caller. To override physical imports or provider files, use absolute paths or keys relative to the entry directory. Checking, `run` and `build` use those edits for the current request only. If an edit has a syntax error, `error.token` reports the token at the diagnostic location in the edited text when one is available. If you compile emitted Core separately, its imports still refer to files on disk.
+Set `source` to the unsaved entry text. It must be a string. When
+you omit it, a file or context query looks in `files` under the
+requested path, then its basename, then the resolved file path
+before reading from disk. For example, if `path` is
+`/project/app.vive`, the query can use `files["app.vive"]`. A
+dotted name such as `std.bit_count` selects the installed module. Use
+absolute paths or keys relative to the entry directory for edited
+dependencies, including indirect imports and provider files.
+
+The edits apply to one request. If the source is invalid,
+`error.token` gives the token at the reported site when available.
+When you compile emitted Core separately, its imports refer to
+files on disk.
 
 If Core refuses a captured frame, the Surface command exits 2 with `status` set to `rejected`. Read `diagnostic.message` and any `source`, `line` or `column` inside `diagnostic`. A Core refusal has code `S_CORE_REJECTED`. The phase is `core-admission` for a checked frame and `core-declarations` for a provider query. In `request` and `serve`, these fields are inside `error`.
 

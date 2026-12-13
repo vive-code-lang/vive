@@ -35,12 +35,12 @@ structure Input where
   requirements : Thunk (Source.Symbols × Core.Declarations.RequirementView)
 
 /-- Capture physical file imports through the same loader as Core and package clients. -/
-def capture (path : FilePath) (source : String) (r : Json) (retainReaderTypes := false) :
+def capture (req : FileRequest) (retainReaderTypes := false) :
     IO (Source.Files × List String) := do
-  let entry ← ModuleGraph.overlayPath ((← IO.currentDir) / path)
-  let buffers ← providerBuffers entry (← IO.ofExcept (Authoring.fileOverrides r))
-  let supplied := (entry.toString,source) :: buffers.toList
-  let providers ← ModuleGraph.providerPaths (← IO.ofExcept (providerFiles r)) buffers
+  let entry := req.entry
+  let buffers := req.files
+  let supplied := (entry.toString,req.text) :: buffers.toList
+  let providers ← ModuleGraph.providerPaths (← IO.ofExcept (providerFiles req.options)) buffers
   let files ← Source.loadEntry entry supplied providers retainReaderTypes
   -- Release definition-time roles before lowering a file with no public templates.
   let files := if retainReaderTypes && (files.exports.getD files.texts.head!.1 {}).templates.isEmpty then
@@ -135,8 +135,8 @@ private def admitted (files : Source.Files) (result : Except String α) : IO α 
 def moduleName (files : Source.Files) (path : FilePath) : String :=
   (files.preambles[files.texts.head!.1]?.bind (·.owner?)).getD (path.fileStem.getD path.toString)
 
-def load (path : FilePath) (source : String) (r : Json) (retainReaderTypes := false) : IO Input := do
-  let (files,providers) ← capture path source r retainReaderTypes
+def load (req : FileRequest) (retainReaderTypes := false) : IO Input := do
+  let (files,providers) ← capture req retainReaderTypes
   let modules ← admitted files files.modules
   let declarations ← admitted files (Frontend.declarations modules)
   let program := declarations.program
@@ -155,7 +155,7 @@ def load (path : FilePath) (source : String) (r : Json) (retainReaderTypes := fa
         some (files.exports.values.foldl (fun ids f => ids.insertMany f.nominals.values) {})
       let caller := Core.Declarations.LocalNames.mk none names publicTypes?
       (symbols,Core.Declarations.RequirementView.mk (.ofList methods) rows procs program.records (some caller)))
-  return ⟨moduleName files path,root,modules.tail,files,providers,declarations,checked,
+  return ⟨moduleName files req.path,root,modules.tail,files,providers,declarations,checked,
     Thunk.mk (fun _ => publicView files root modules.tail),
     Thunk.mk (fun _ =>
       -- A lowered header omits import proc. Keep the declarations that

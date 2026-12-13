@@ -17,11 +17,11 @@ import Vive.SourceSlots.Names
 namespace Vive.Surface.Driver.FrameRequest
 open Lean _root_.System
 
-def parse (path : FilePath) (text : String) (r : Json) : IO Json := do
-  let (files,_) ← capture path text r
+def parse (req : FileRequest) : IO Json := do
+  let (files,_) ← capture req
   let (origin,source) :: _ := files.texts | throw (IO.userError "missing frame module")
   let m ← IO.ofExcept <| (files.moduleAt origin source).mapError (Compiler.Diagnostic.file files)
-  let name := moduleName files path
+  let name := moduleName files req.path
   return json [("profile","frame"),("module",name),("declarations",.arr <| m.declarations.map fun d =>
     json [("words",toJson d.headerWords),("body",toJson (d.body.map (·.words)))])]
 
@@ -344,11 +344,11 @@ private def Input.caller (i : Input) (name : String) (inputs : Except String (Ar
     else render i out "main" captured)
 
 /-- Body inspection also works before a faulty body has been repaired. -/
-private def graph (path : FilePath) (text : String) (r : Json) : IO Json := do
-  let (files,providers) ← capture path text r
+private def graph (req : FileRequest) : IO Json := do
+  let (files,providers) ← capture req
   let sources := capturedSources files providers
   let lib ← ModuleGraph.library
-  let outline ← IO.ofExcept (Authoring.outline path.toString text)
+  let outline ← IO.ofExcept (Authoring.outline req.path.toString req.text)
   return json [("profile","frame"),("root",outline),("files",sources.filesJson lib),
                ("moduleRoots",toJson files.moduleRoots),("capture",toJson sources.capture)]
 
@@ -383,10 +383,12 @@ private def groupEntries (i : Input) (out : FilePath) (entries : Array String)
     let p := publish authored.declarations[pos]! name
     describe (productJson p mapped) n pos
 
-def handle (path : String) (source : String) (op : String) (r : Json) (mapped : Bool) : IO Json := do
-  if op == "authoring-graph" then return ← graph path source r
+def handle (op : String) (req : FileRequest) : IO Json := do
+  if op == "authoring-graph" then return ← graph req
+  let r := req.options
+  let mapped := field? r "includeMap" != some (.bool false)
   let whole := op == "api" && (field? r "entry").isNone
-  let i ← load path source r (retainReaderTypes := whole)
+  let i ← load req (retainReaderTypes := whole)
   match op with
   | "export-group" =>
     let entries ← IO.ofExcept <| r.getObjValAs? (Array String) "entries"
@@ -422,6 +424,6 @@ def handle (path : String) (source : String) (op : String) (r : Json) (mapped : 
     if op == "emit-core" then return report
     let checked ← if direct then pure i.checked else IO.ofExcept (Compiler.check (unit :: i.dependencies))
     return report.setObjVal! "observation" (← buildCore checked r (if direct then root else "main"))
-  | _ => throw <| IO.userError s!"{path}:1:1: S_UNSUPPORTED: {op} does not apply to a frame module"
+  | _ => throw <| IO.userError s!"{req.path}:1:1: S_UNSUPPORTED: {op} does not apply to a frame module"
 
 end Vive.Surface.Driver.FrameRequest
