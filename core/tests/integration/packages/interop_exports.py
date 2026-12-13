@@ -27,7 +27,7 @@ def native_returns(tmp):
     invoke(project, cache, 'check', error='first live word input')
     lib.write_text(original.replace('out:uint64_t*) value', 'out:uint64_t*) value(size_t)'))
     invoke(project, cache, 'check', error='product result uses its declared C type')
-    lib.write_text(original.replace('struct Item', 'private record Item'))
+    lib.write_text(original.replace('pub record Item repr C', 'pub record Item'))
     invoke(project, cache, 'check', error='needs repr C')
     lib.write_text(original.replace('end(data)', 'end(item)'))
     invoke(project, cache, 'check', error='named byte view')
@@ -49,22 +49,21 @@ total = "vive_total"
 inline = ["vive_apply", "vive_rows"]
 headers = { "visitor@1/lib.vive" = "tally.h" }
 """
-    source = """places: word
-record Item repr C tag:u8 count:word derive copy forget
+    source = """pub record Item repr C tag:u8 count:word derive copy forget
 interface Visitor
   fn advance(self:ref<Self>, edit current:Item, edit others:mutview<Item>) -> seen:word
-dynamic Observer = Visitor
+pub dynamic Observer = Visitor
 extern c noescape fn tally(item:ref<Item>, count:word) -> seen:word = host_tally
-private fn add_count(item:ref<Item>, count:word) -> seen:word = tally(item, count)?
-fn total(items:slice<Item>) -> seen:word
-  acc = 0
+fn add_count(item:ref<Item>, count:word):word => tally(item, count)?
+pub fn total(items:slice<Item>) -> seen:word
+  acc := 0
   for item in &items
     acc = add_count(item, acc)?
   return acc
-fn apply(src:ref<Observer>, edit item:Item, edit items:mutview<Item>) -> seen:word
+pub fn apply(src:ref<Observer>, edit item:Item, edit items:mutview<Item>) -> seen:word
   count := src.advance(edit item, edit items)?
   return add_count(&item, count)?
-fn open_rows(src:ref<Observer>, edit item:Item, edit data:mutbytes, n:word) -> seen:word
+pub fn open_rows(src:ref<Observer>, edit item:Item, edit data:mutbytes, n:word) -> seen:word
   let rows:mutview<Item>
   view.open rows data 0 n ?
   return apply(src, edit item, edit rows)?
@@ -149,10 +148,10 @@ def archived_lender(tmp):
     trust = '[native]\ntrust = ["catalog@1/lib.vive"]\n'
     (lib/'vive.toml').write_text('[package]\nlanguage="1"\nname="catalog"\nversion="1"\n' + trust)
     (lib/'lib.vive').write_text("""type Labels = bytes[]
-dynamic Reader catalog
-  get -> offsets:&buffer<u8>, labels:Labels
-fn read_label(r:ref<Reader>) -> first:word
-  offsets, labels = r.get()?
+pub dynamic Reader(catalog)
+  fn get() -> offsets:&buffer<u8>, labels:Labels
+pub fn read_label(r:ref<Reader>) -> first:word
+  offsets, labels := r.get()?
   label := labels[word(offsets[0])]
   return word(label[0])
 """)
@@ -167,7 +166,8 @@ catalog = { artifact = "../catalog.vpkg" }
 select_label = "vive_select"
 read_label = "vive_read"
 """ + trust)
-    (app/'lib.vive').write_text("""fn select_label(edit offsets:buffer<u8>)
+    (app/'lib.vive').write_text("""pub import catalog (Reader, read_label)
+pub fn select_label(edit offsets:buffer<u8>)
   buffer.reserve offsets 1 ?
   chosen := u8(1)
   buffer.put offsets chosen ?
