@@ -28,35 +28,38 @@ def yieldValue (site : Site) (values : Phrase) : Read Unit := do
     exitValue site true true values
     modify fun s => {s with editor? := editor?.map (·.yielded s.editor?)}
   | .exit ok => exitValue site ok false values
-  | .slot place? join keep =>
-    let e ← liftM (values.read (← syntaxContext) Surface.Frame.resultOperand)
-    let dst ← match place? with
-      | some p => pure p
-      | none => do
-        let p ← temporary (← (term e).toInput.typeHint true)
-        modify fun s => {s with blockValue? := some (.slot (some p) join keep)}
-        pure p
-    discard <| valueInto e dst
+  | .slots names places join keep =>
+    let destinations ← if names.size > 1 then do
+        let es ← liftM (values.read (← syntaxContext) (tupleOperands names.toList))
+        if places.isEmpty then nested do
+          tuple names.toList true es
+          names.mapM fun n => name n.text
+        else
+          tuple names.toList false es places.toList
+          pure places
+      else do
+        let e ← liftM (values.read (← syntaxContext) Surface.Frame.resultOperand)
+        let dst ← if places.isEmpty then temporary (← (term e).toInput.typeHint true) else pure places[0]!
+        discard <| valueInto e dst
+        pure #[dst]
+    if places.isEmpty then
+      modify fun s => {s with blockValue? := some (.slots names destinations join keep)}
     closeTo keep
     goto site join
 
-private def destination : Surface.Parse (Token × Option String × Bool) := do
-  let token ← Surface.Frame.parseName
-  let ty ← Surface.Frame.localAnnotation
-  let fresh ← Surface.accept ":="
-  unless fresh do Surface.expect "="
-  return (token,ty,fresh)
-
-private def intoSlot (site : Site) (cases : Read Unit) (dst? : Option String) : Read (Option String) := do
+private def intoSlots (site : Site) (cases : Read Unit) (names : Array Token) (places : Array String)
+    (fresh : Bool) : Read Unit := do
   let previous := (← get).blockValue?
   let join ← label
-  modify fun s => {s with blockValue? := some (.slot dst? join (markOf s.scope.closing))}
+  modify fun s => {s with blockValue? := some (.slots names places join (markOf s.scope.closing))}
   cases
   mark site join
   let result := (← get).blockValue?
   modify fun s => {s with blockValue? := previous}
-  let some (.slot place? ..) := result | return none
-  return place?
+  if fresh then
+    let some (.slots _ slots ..) := result | throw "missing match result"
+    if slots.isEmpty then throw "missing match result"
+    for n in names, slot in slots do nameLocal n.text slot
 
 def matched (site : Site) (subject : Phrase) (arms : List Arm) : Read Unit := do
   let ts := subject.tokens.toArray
@@ -70,19 +73,22 @@ def matched (site : Site) (subject : Phrase) (arms : List Arm) : Read Unit := do
     modify fun s => {s with blockValue? := previous}
     return
   let parser ← syntaxContext
+  if i > 2 then
+    if let .ok (names,fresh) := Phrase.read parser (subject.take i) Surface.Frame.tupleHead then
+      if names.size > 1 then
+        let places ← if fresh then pure #[] else names.mapM fun n => writablePlace n.text
+        return ← intoSlots site cases names places fresh
   if ts[i-1]!.text == "=" && (i > 2 || parser.fieldNames[ts[0]!.text]?.any (·.projected)) then
     let head := subject.take (i+1)
     match h : Statement.parse parser head with
     | .error e => throw e
     | .ok stmt =>
       let some w := WrittenStore.ofStatement parser head stmt h | throw "missing match destination"
-      return ← write site w (some fun dst => discard <| intoSlot site cases (some dst))
-  let (key,ty,fresh) ← liftM (Phrase.read parser (subject.take i) destination)
-  let dst? ← if fresh then ty.mapM (fun ty => do temporary ((← read).calls.nominals.annotation ty))
-    else some <$> writablePlace key.text
-  let result ← intoSlot site cases dst?
-  if fresh then
-    let some dst := result | throw "missing match result"
-    nameLocal key.text dst
+      return ← write site w (some fun dst => intoSlots site cases #[] #[dst] false)
+  let (key,rest,ty,fresh) ← liftM (Phrase.read parser (subject.take i) Surface.Frame.matchDestination)
+  let ty := ty.map (← read).calls.nominals.annotation
+  let dst? ← if fresh then ty.mapM (fun t => temporary t) else some <$> writablePlace key.text
+  intoSlots site cases #[key] dst?.toArray fresh
+  if let some t := ty then for sibling in rest do initialValue sibling t (.name key)
 
 end Vive.Compiler.Correspondence.Framed

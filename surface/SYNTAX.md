@@ -733,6 +733,13 @@ Use `item.rate = match kind` or `rates[i] = match kind` to update
 an existing place. The index is evaluated before `kind`. An arm that
 leaves the function skips the store. Write
 `return match kind` to return the selected value directly.
+
+For `item count := match kind`, supply both results together with
+`yield move job, n` or forward a call that returns both. Use
+`item count = match kind` to update two existing places.
+With a shared type, `a b:word := match kind` selects one word for
+both locals. [Examples with owners and shadowed names](../core/tests/integration/source_forms/logical_calls/results.py)
+
 [Coverage and transfer rules](spec/SPEC.md#match-values)
 
 ### Assign the first matching value

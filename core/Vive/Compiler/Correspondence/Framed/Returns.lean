@@ -14,10 +14,10 @@ private structure Held where
   saved : String
   readAt : String
 
-private def inspect (dst : String) (e : Expr) (later : Bool) : Read Held := do
+private def inspect (dst : String) (e : Expr) (later distinct : Bool) : Read Held := do
   let ty := (← typeOf dst).getD "word"
   if let .name token := e then
-    if (← name token.text) == dst then
+    if distinct && (← name token.text) == dst then
       let tag ← checkpoint e.site
       let held ← hold e dst later
       return ⟨dst, dst, held.saved, tag⟩
@@ -33,9 +33,9 @@ private def inspect (dst : String) (e : Expr) (later : Bool) : Read Held := do
   return ⟨dst, saved, saved, ← checkpoint e.site⟩
 
 private def stage (destinations : List String) (exprs : List Expr) : Read (List Held) := stageOperands do
-  let checked ← Tuple.prepare destinations exprs Held.saved fun dst e later ready => do
+  let checked ← Tuple.prepare destinations exprs Held.saved fun dst e later distinct ready => do
     if let some src := ready then return ⟨dst,src,src,← checkpoint e.site⟩
-    inspect dst e later
+    inspect dst e later distinct
   return checked.val
 
 private def Held.publish (site : Site) (x : Held) : Read ReturnedPlace := do
@@ -44,6 +44,9 @@ private def Held.publish (site : Site) (x : Held) : Read ReturnedPlace := do
     if (← typeOf x.destination) == some "word" then effect site "set" [x.destination, x.saved]
     else effect site "move" [x.saved, x.destination]
   return ⟨x.place,x.saved,x.destination,x.readAt,write⟩
+
+def publishTuple (names : List Surface.Token) (places : List String) (es : List Expr) : Read Unit := do
+  for n in names, x in ← stage places es do discard <| x.publish n.toSite
 
 private def destination (dst : String) (e : Expr) : Read String := do
   let names := (← get).scope.names

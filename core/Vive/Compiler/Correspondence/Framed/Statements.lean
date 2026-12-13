@@ -63,7 +63,7 @@ private def physical (site : Site) (ok : Bool) (items : List Output) : Read Unit
   publish site saved
   finish site ok
 
-private def initialValue (token : Surface.Token) (ty : String) (e : Expr) : Read Unit := do
+def initialValue (token : Surface.Token) (ty : String) (e : Expr) : Read Unit := do
   let key := token.text
   if let some items := Surface.Frame.ByteTable.initializer? (← read).calls ty e then
     let rows ← items.mapM fun e => do
@@ -200,9 +200,10 @@ def write (site : Site) (origin : WrittenStore) (block? : Option (String → Rea
     discard <| valueInto rhs dst
   | _ => throw "unsupported assignment target"
 
-private def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) : Read Unit := do
+def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) (slots : List String := []) : Read Unit := do
   if let [e] := es then
-    if ← applyCall? e (some (names.map fun n => .binding n.text fresh)) then return
+    let targets := if slots.isEmpty then names.map fun n => Destination.binding n.text fresh else slots.map Destination.place
+    if ← applyCall? e (some targets) then return
   unless names.length = es.length do throw "tuple assignment arity"
   if fresh then
     let slots ← es.mapM fun e => do
@@ -213,20 +214,11 @@ private def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) :
       valueInto e (← temporary (← valueType e))
     for (n, src) in names.zip slots do nameLocal n.text src false
     return
-  let places ← names.mapM (fun n => writablePlace n.text)
+  let places ← if slots.isEmpty then names.mapM (fun n => writablePlace n.text) else pure slots
   if let [dst] := places then
     discard <| valueInto es.head! dst
     return
-  let staged ← Tuple.prepare places es id fun n e _ ready => do
-    if let some src := ready then return src
-    let ty := (← typeOf n).getD "word"
-    valueInto e (← temporary ty)
-  for n in names, dst in places, src in staged.val do
-    let ty := (← typeOf dst).getD "word"
-    if ty == "word" then effect n.toSite "set" [dst, src]
-    else
-      effect n.toSite "dup" [dst, src]
-      effect n.toSite "clear" [src]
+  publishTuple names places es
 
 private def chain (names : List Surface.Token) (v : Expr) : Read Unit := do
   let names := names.reverse

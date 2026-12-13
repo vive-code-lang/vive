@@ -43,6 +43,17 @@ def localNames (key : Parse Token) : Parse (Token × List Token) := do
   while ![":",",",";","<eof>","="].contains (← Surface.peek).text do rest := (← key) :: rest
   return (first,rest.reverse)
 
+/-- Names sharing an annotation copy a single initializer. An
+    unannotated tuple uses the ordered operands of its own head. -/
+def matchDestination : Parse (Token × List Token × Option String × Bool) := do
+  let (first,rest) ← if (← Surface.peekAt 1).text == ":=" then do
+      pure (← parseName,[])
+    else localNames parseName
+  let ty ← localAnnotation
+  let fresh ← Surface.accept ":="
+  unless fresh do Surface.expect "="
+  return (first,rest,ty,fresh)
+
 def localGroup (compact : Bool) : Parse LocalGroup := do
   let c ← get
   if compact && (Logical.viewInitializer? c.tokens c.pos).isSome then

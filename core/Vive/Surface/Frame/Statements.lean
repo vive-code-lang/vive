@@ -225,7 +225,7 @@ mutual
       mark n.toSite n.text
     else if ["read","write"].contains t.text &&
         placeName next && (← peekAt 2).text == "[" then fieldSequence
-    else if (binding matches .tuple) || (← syntaxP (roleAssignment next)) then tupleAssign
+    else if (binding matches .tuple) || (← syntaxP (roleAssignment next)) then tupleAssign t block
     else if t.text == "place" && (next == ".." || placeName next) then nameFields
     else if projected then store (storeMatch t.toSite block)
     else if next == ":=" || next == "=" then assignLocals (← name)

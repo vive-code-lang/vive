@@ -38,6 +38,48 @@ pub fn caller(key:word):word
         assert [observe(fn, k)[0] for k in (0, 2, 9)] == [11, 5, 1]
         self.check_framed()
 
+    def test_match_ordered_owners(self):
+        fn = self.export("""resource Job id:word
+fn issue(k:word) -> result:Job, score:word
+  return Job(k), k
+pub fn caller(k:word):word
+  left rank := match k
+    0 => issue(k)?
+    _ => Job(8), k
+  right := Job(3)
+  left right = match rank
+    1 =>
+      held := move right
+      yield move held, move left
+    _ => move left, move right
+  unpack left i
+  unpack right j
+  return i *% 10 +% j
+""", [WORD])
+        assert [observe(fn, k)[0] for k in range(3)] == [3, 38, 83]
+        self.check_framed()
+
+    def test_match_shared_initializer_and_update(self):
+        fn = self.export("""fn bump(edit n:word):word
+  n = n +% 1
+  return n
+pub fn caller(k:word):word
+  calls := 0
+  x y:word := match bump(edit calls)?
+    1 => 3
+    _ => 9
+  x y = match k
+    1 => x, bump(edit x)?
+    _ =>
+      x := k
+      yield x, y
+  place last = x
+  last x = 0, x
+  return calls *% 100 +% x *% 10 +% y
+""", [WORD])
+        assert [observe(fn, k)[0] for k in range(3)] == [103, 134, 123]
+        self.check_framed()
+
     def test_match_values(self):
         source = """fn check(edit n:word) -> value:word ! rejected:word
   n +%= 1

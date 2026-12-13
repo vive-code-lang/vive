@@ -244,6 +244,10 @@ private def results (names : List String) : Parse (List Expr) := do
   let some supply := Frame.resultRange? es names.length | return es
   liftM (forwarded es (names.map supply) (fun x => if Frame.rangeArgument x then ".." else ""))
 
+def tupleOperands (keys : List Surface.Token) : Parse (List Expr) := do
+  if let some es ← Frame.eachOperands? keys.length then return es.toList
+  results (keys.map Frame.tupleRole)
+
 def invocation : Expr → Option (Token × Array Expr)
   | .call t args => some (t, args)
   | .propagate _ e => invocation e
@@ -298,8 +302,7 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
   if (binding matches .tuple) || (← Frame.roleAssignment next) then
     let (targets,fresh) ← Frame.tupleHead
     let keys := targets.toList
-    if let some es ← Frame.eachOperands? keys.length then return .tuple keys fresh es.toList
-    return .tuple keys fresh (← results (keys.map Frame.tupleRole))
+    return .tuple keys fresh (← tupleOperands keys)
   if first == "place" && (next == ".." || Frame.placeName next) then
     discard take
     -- Each sibling sees the places introduced so far. Locate its

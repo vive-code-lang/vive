@@ -25,16 +25,22 @@ def yieldValue (t : Token) : Compile Unit := do
     logicalExit (t.toSite.token "return") true
     modify fun s => {s with editor? := editor?.map (·.yielded s.editor?)}
   | .exit ok => logicalExit (t.toSite.token (if ok then "return" else "fail"))
-  | .slot place? join keep =>
-    let value ← syntaxP resultOperand
-    expect ";"
-    let dst ← match place? with
-      | some place => pure place
-      | none => do
-        let place ← freshSlot (← Expressions.bindingHint true value)
-        modify fun s => {s with blockValue? := some (.slot (some place) join keep)}
-        pure place
-    expressionTo dst value
+  | .slots names places join keep =>
+    let destinations ← if names.size > 1 then do
+        if places.isEmpty then withScope do
+          tupleValues names true
+          names.mapM fun n => resolveArgument n.text
+        else
+          tupleValues names false places
+          pure places
+      else do
+        let value ← syntaxP resultOperand
+        expect ";"
+        let dst ← if places.isEmpty then freshSlot (← Expressions.bindingHint true value) else pure places[0]!
+        expressionTo dst value
+        pure #[dst]
+    if places.isEmpty then
+      modify fun s => {s with blockValue? := some (.slots names destinations join keep)}
     closeTo keep
     Expressions.jump t.toSite join
 
@@ -43,19 +49,29 @@ private def selected (block : Compile Unit) : Compile Unit := do
   block
   if ← fallsThrough then problem opening "a value arm must yield a value or transfer control"
 
-private def intoSlot (site : Site) (block : Compile Unit) (place? : Option String) : Compile (Option String) := do
+private def intoSlots (site : Site) (block : Compile Unit) (names : Array Token) (places : Array String)
+    (fresh : Bool) : Compile Unit := do
   let previous := (← get).blockValue?
   let join ← freshLabel
-  modify fun s => {s with blockValue? := some (.slot place? join s.mark)}
+  modify fun s => {s with blockValue? := some (.slots names places join s.mark)}
   readMatch (← peek) (selected block) true
   Expressions.mark site join
   let result := (← get).blockValue?
   modify fun s => {s with blockValue? := previous}
-  let some (.slot dst? ..) := result | return none
-  return dst?
+  if fresh then
+    let some (.slots _ slots ..) := result | problem names[0]! "missing match result"
+    if slots.isEmpty then problem names[0]! "no yielded value establishes the type of this binding"
+    for n in names, slot in slots do nameLocal n slot
 
 def storeMatch (site : Site) (block : Compile Unit) (place : String) : Compile Unit :=
-  discard <| intoSlot site block (some place)
+  intoSlots site block #[] #[place] false
+
+def tupleAssign (t : Token) (block : Compile Unit) : Compile Unit := do
+  let (names,fresh) ← syntaxP tupleHead
+  let c := (← get).cursor
+  unless Line.valueSource c.tokens c.pos do return ← tupleValues names fresh
+  let places ← if fresh then pure #[] else names.mapM (fun n => writablePlace n)
+  intoSlots t.toSite block names places fresh
 
 def valueMatch (t : Token) (block : Compile Unit) : Compile Unit := do
   let previous := (← get).blockValue?
@@ -68,13 +84,11 @@ def valueMatch (t : Token) (block : Compile Unit) : Compile Unit := do
     readMatch (← peek) (selected block) true
     modify fun s => {s with blockValue? := previous}
   else
-    let n ← name
-    let ty ← syntaxP localAnnotation
-    if ← accept "=" then return ← storeMatch t.toSite block (← writablePlace n)
-    expect ":="
-    let place? ← ty.mapM (fun ty => do freshSlot ((← get).calls.nominals.annotation ty))
-    let some dst ← intoSlot t.toSite block place? |
-      problem n "no yielded value establishes the type of this binding"
-    nameLocal n dst
+    let (n,rest,ty,fresh) ← syntaxP matchDestination
+    unless fresh do return ← storeMatch t.toSite block (← writablePlace n)
+    let ty := ty.map (← get).calls.nominals.annotation
+    let place? ← ty.mapM freshSlot
+    intoSlots t.toSite block #[n] place?.toArray true
+    if let some t := ty then for sibling in rest do initialValue sibling t (.name n)
 
 end Vive.Surface.Frame.Statements

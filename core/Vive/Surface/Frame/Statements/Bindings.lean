@@ -40,7 +40,7 @@ def nameFields : Compile Unit := do
   expect ";"
 
 /-- The initializer sees the enclosing bindings and can fill the vacant slot. -/
-private def initialValue (n : Token) (ty : String) (e : Expr) : Compile Unit := do
+def initialValue (n : Token) (ty : String) (e : Expr) : Compile Unit := do
   if let some items := ByteTable.initializer? (← get).calls ty e then
     let rows ← items.mapM byteTableRow
     let home ← freshWord
@@ -172,46 +172,48 @@ private def readyWord? (dst : String) (e : Expr) (later : Bool)
   | .boolean _ v => return some (if v then "1" else "0")
   | _ => return none
 
-private def stageValues (destinations : List String) (values : List Expr)
-    (save : String → Expr → Bool → Compile String) : Compile (Array String) := do
-  let select := destinations.length > 1 && Vive.allDistinct destinations
-  let mut edits := values.countP mayEdit
-  let mut staged := #[]
-  let mut published := {}
-  for (dst,e) in destinations.zip values do
-    if mayEdit e then edits := edits - 1
-    let later := edits != 0
-    let held ← if select then readyWord? dst e later published else pure none
-    let src ← match held with
-      | some value => pure value
-      | none => save dst e later
-    staged := staged.push src
-    if src != dst then published := published.insert dst
-  return staged
+private def stagePlace (dst : String) (e : Expr) (single distinct later : Bool) : Compile String := do
+  -- A sole result can transfer a taken input in its original slot.
+  -- In a tuple, a move must still vacate its source before later reads.
+  let scope ← get
+  let source? := match e with
+    | .name src => some src
+    | _ => if single then movedField? scope.path e else none
+  if let some src := source? then
+    if distinct && (← resolveOperand src) == dst then return ← hold e dst later
+  let slot := (← get).calls.resultPlace ((← placeType dst).getD "word")
+  let place ← if single || slot.direct then pure dst else freshSlot slot.ty
+  expressionTo place e
+  -- Loans open in the result slot. On implicit refusal, undo a new
+  -- grant unless the failure exit keeps it. A handler owns its cleanup.
+  if !single && slot.direct && (← get).recoveryLabel.isNone &&
+      !(← get).logical.failure.contains dst then
+    closeOnExit e.site ["drop",dst] false
+  return place
 
-private def stageReturn (destinations : List String) (values : List Expr) :
+private def stageRow (destinations : List String) (values : List Expr) :
     Compile (Array (String × String)) := Observe.group do
   let single := destinations.length == 1
-  let prepare := stageValues destinations values fun dst e later => do
-    -- A sole result can transfer a taken input in its original slot.
-    -- In a tuple, a move must still vacate its source before later reads.
-    let scope ← get
-    let source? := match e with
-      | .name src => some src
-      | _ => if single then movedField? scope.path e else none
-    if let some src := source? then
-      if (← resolveOperand src) == dst then return ← hold e dst later
-    let slot := (← get).calls.resultPlace ((← placeType dst).getD "word")
-    let place ← if single || slot.direct then pure dst else freshSlot slot.ty
-    expressionTo place e
-    -- Loans open in the result slot. On implicit refusal, undo a new
-    -- grant unless the failure exit keeps it. A handler owns its cleanup.
-    if !single && slot.direct && (← get).recoveryLabel.isNone &&
-        !(← get).logical.failure.contains dst then
-      closeOnExit e.site ["drop",dst] false
-    return place
-  let sources ← if single then prepare else Expressions.stageOperands prepare
-  return destinations.toArray.zip sources
+  let distinct := single || Vive.allDistinct destinations
+  let prepare := do
+    let mut edits := values.countP mayEdit
+    let mut staged := #[]
+    let mut published := {}
+    for (dst,e) in destinations.zip values do
+      if mayEdit e then edits := edits - 1
+      let later := edits != 0
+      let held ← if !single && distinct then readyWord? dst e later published else pure none
+      let src ← match held with
+        | some value => pure value
+        | none => stagePlace dst e single distinct later
+      staged := staged.push (dst,src)
+      if src != dst then published := published.insert dst
+    return staged
+  if single then prepare else Expressions.stageOperands prepare
+
+private def publishOne (site : Site) (dst src : String) : Compile Unit := do
+  if dst != src then
+    emit site (if (← placeType dst) == some "word" then ["set",dst,src] else ["move",src,dst])
 
 private def resultOperands (site : Token) (first : Expr) (names : List String) : Compile (Array Expr) := do
   let mut es := #[first]
@@ -254,13 +256,13 @@ def logicalExit (t : Token) (local_ := false) : Compile Unit := do
       let args ← resultOperands t first roles
       let values := exits.complete (!failing) args.toList
       unless destinations.length == values.length do problem t s!"expected {destinations.length} return values"
-      for (dst,src) in ← stageReturn destinations values do
-        if dst != src then
-          emit t.toSite (if (← placeType dst) == some "word" then ["set",dst,src] else ["move",src,dst])
+      for (dst,src) in ← stageRow destinations values do publishOne t.toSite dst src
   finishExit t.toSite (!failing) destinations editor?
 
-def tupleAssign : Compile Unit := do
-  let (names,declaration) ← syntaxP tupleHead
+/-- An arm writes to the outer destinations even if its payload
+    shadows their source spellings. -/
+def tupleValues (names : Array Token) (declaration : Bool) (places : Array String := #[]) : Compile Unit := do
+  let start ← peek
   let mut exprs := #[]
   if let some values ← syntaxP (eachOperands? names.size) then
     expect ";"
@@ -268,24 +270,17 @@ def tupleAssign : Compile Unit := do
   else
     let first ← syntaxP resultOperand
     if (← peek).text == ";" then
-      if ← bindCall? names first declaration then
+      let bound ← if places.isEmpty then bindCall? names first declaration else returnCall? places.toList first
+      if bound then
         expect ";"
         return
     exprs ← resultOperands names[0]! first (names.toList.map tupleRole)
-  unless exprs.size == names.size do problem names[0]! "tuple assignment arity mismatch"
+  unless exprs.size == names.size do problem start s!"expected {names.size} tuple values, found {exprs.size}"
   if declaration then return ← declareTuple names exprs
-  let destinations ← names.mapM fun n => writablePlace n
+  let destinations ← if places.isEmpty then names.mapM (fun n => writablePlace n) else pure places
   if let #[dst] := destinations then return ← expressionTo dst exprs[0]!
-  let values ← stageValues destinations.toList exprs.toList fun dst e _ => do
-    let tmp ← freshSlot ((← placeType dst).getD "word")
-    expressionTo tmp e
-    return tmp
-  for n in names, dst in destinations, tmp in values do
-    let ty := (← placeType dst).getD "word"
-    if ty == "word" then emit n.toSite ["set",dst,tmp]
-    else
-      emit n.toSite ["dup",dst,tmp]
-      emit n.toSite ["clear",tmp]
+  for n in names, (dst,src) in ← stageRow destinations.toList exprs.toList do
+    publishOne n.toSite dst src
 
 /-- A chained assignment evaluates its value once. The rightmost place receives
     it first after successful evaluation. The refusal continuation sees no chained writes. -/

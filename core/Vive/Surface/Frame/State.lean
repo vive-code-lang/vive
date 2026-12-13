@@ -14,7 +14,7 @@ namespace Vive.Surface.Frame
 inductive BlockValue where
   | resident
   | exit (ok : Bool)
-  | slot (place? : Option String) (join : String) (keep : Nat)
+  | slots (names : Array Token) (places : Array String) (join : String) (keep : Nat)
 
 /-- Actions for places whose lifetime ends at a structured scope boundary.
     A moved record is restored on refusal alone. -/

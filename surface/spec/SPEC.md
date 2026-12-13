@@ -1187,6 +1187,10 @@ names still in scope. Each result gets a fresh place, subject to the
 usual rules for moves, loans and cleanup. Duplicate names in the
 same block are an error. [Example](../SYNTAX.md#read-both-exits-of-a-procedure)
 
+A tuple update uses the same publication rules as a returned tuple.
+For example, `a b = move b, move a` exchanges two owners without
+copying either one. Each move vacates its source as it is evaluated.
+
 A returned tuple reads scalar operands in order and stages their values before publication. Suppose `pos` is 5 and `bump(edit pos)` returns its old value, then increments it. `return pos, bump(edit pos)?, pos` returns `(5, 5, 6)`, including when the first result is named `pos`. A private temporary holding a scalar call result is vacated when its value has been published, so the result place can be used again in the next loop iteration. [Tuple and nested-call cases](../../core/tests/integration/source_forms/logical_calls/results.py)
 
 Borrowed results open directly in their destination slots. If a later operand of the same return propagates refusal, cleanup drops the earlier grants in reverse order, except those kept by the failure exit. An explicit recovery handler controls its own cleanup. Returning a result already in its named slot keeps the existing grant. For example, `return src[..cut], src[cut..]` lends two windows of `src` on success and leaves both result slots vacant on implicit refusal. [Borrowed results](#vc-005)
@@ -1255,6 +1259,13 @@ In a statement match, a complete statement after `=>` has the same meaning as th
 <a id="match-values"></a>
 
 A **value match** supplies a new local (`x := match tag`), a typed local (`x:T := match tag`), an existing place (`x = match tag`, `rows[i].rate = match tag`) or an exit (`return match tag`, `fail match tag`). Its selector and matching rules are the same as for a statement. An indexed assignment evaluates its coordinates once, before the selector. If an arm yields, the store updates the selected place, retaining changes the arm made to other fields. A transfer out of the match skips that store. An integer or byte match must end with `_`. A Boolean match covers `true` and `false`, with `_` allowed for the remainder. Cover every variant case or call exit.
+
+Use `a b := match tag` to bind two results or `a b = match tag` to
+update two known places. Each yielding arm supplies both values in order
+or forwards a single call with both results. For example, an arm can
+end in `yield move item, count`. A shared annotation in `a b:T := match tag`
+selects one value of type `T` and copies it to `b`, just like an
+ordinary [grouped initializer](#update-places-and-branch-on-a-condition).
 
 A value after `=>` supplies the arm's result. In an indented arm, use `yield value` to supply it or `yield match ...` to select it in a nested match. Each path must yield or transfer control. `yield fail` follows the enclosing refusal handler. `return` and `fail` take the function's own exits. The destination is resolved outside the match. A new name becomes visible after the match and takes its type from the annotation or the first yielded value. Every yielding path must satisfy the same destination type and custody obligations. [Example](../SYNTAX.md#get-a-value-from-a-match)
 
