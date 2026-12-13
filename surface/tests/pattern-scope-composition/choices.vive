@@ -1,0 +1,11 @@
+pub import "../pattern-in-scope/provider.vive" (Byte, Wide as Total, Code)
+import std.result (Result)
+
+pub type Answer = Result<Total,Code>
+pub variant Choice = No | Yes value:Byte derive copy forget
+
+pub fn pick(flag:bool):Choice
+  if flag return Choice.Yes(7)
+  return Choice.No()
+
+pub fn fallback():Answer => Answer.Err(0)

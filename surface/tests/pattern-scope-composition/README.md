@@ -1,26 +1,30 @@
-# Pattern helpers and resource scopes
+# Match in a helper while the caller holds a reader
 
-The reader fixture keeps the resource in the caller while a helper extracts a scalar payload. The helper's `else` returns an ordinary error. The caller's `?` then runs the marked cleanup policy before returning that error. [Complete reader fixture](sources/reader/keep.vive) · [Pattern rule](../../spec/SPEC.md#s-outcome-007) · [Custody rule](../../spec/SPEC.md#vc-004)
+[The caller](scopes.vive) installs an `on fail` handler before calling
+a helper. The helper can [select a case or call a fallback](choices.vive),
+read through `edit held`, or check the three words from a
+[Core producer](providers/word-group.vive). The caller then removes
+the handler and moves the reader into [settle](../pattern-in-scope/provider.vive).
+A range failure in a payload, even one the match discards, triggers cleanup
+before a fallback can run.
 
-```vive
-read_value(edit h:Reader) -> Result[Total,Code] {
-  Ok(value) := read_reader(h) else { return Err(0); }
-  return Ok(Total(value));
-}
-
-pub run() -> Result[Total,Code] {
-  using keep h := open_reader();
-  value := read_value(h)?;
-  done := close_reader(h)?;
-  return Ok(value);
-}
-```
-
-From the repository root after `./dev build`, restore the research group for the provider prerequisites. Run the component suite to test called and unused helpers, imported constructors, nested scopes and current custody diagnostics. The in-scope corpus covers the later extension where a pattern appears in the same function as `using`. [Artifact restoration](../../../docs/artifacts/README.md) · [In-scope cases](../pattern-in-scope/README.md)
+With the Vive tools and a C compiler available, run this check from the repository root.
 
 ```sh
-python3 scripts/artifacts.py restore research
 python3 -m unittest surface.tests.component.test_pattern_scope_composition
 ```
 
-The original 20 expectations were frozen at `bae5e3e6d`. Case C01 records the migration of the old unrelated-function refusal. The replay at `7c1d1be3e` produced 102 Reference and 204 native observations. The summary distinguishes the failed initial preflight, completed execution and later inspection of saved artifacts. [Contract](CONTRACT.md) · [Cases](cases.json) · [Provider preparation](../../../docs/research/results/surface-pattern-scope/preparation-summary.json) · [Runtime summary](results/summary.json) · [Tool and module follow-up](FOLLOWTHROUGH.md) · [Original study notes](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/tests/pattern-scope-composition/README.md)
+The 29 outcomes from [the saved cases](cases.json) exercise both error
+policies. Reference reopens the exported module with scripted file replies.
+The native client uses the original file observer and compares events,
+acquisitions, reads, close attempts, finalizations and live handles.
+It also checks that refusal leaves all pointer results untouched.
+Both use the actual three-word producer.
+
+Only the behavior rows in the original table describe these runs.
+The active tests separately check an unused helper, a missing qualified
+callee and two ownership errors. The
+[earlier experiment](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/pattern-scope-composition)
+records the former syntax, limits and diagnostic expectations.
+See the [same-function examples](../pattern-in-scope/README.md)
+for matches directly inside the scope.

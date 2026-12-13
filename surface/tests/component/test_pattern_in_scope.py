@@ -13,25 +13,6 @@ client = import_module("surface.tests.pattern-in-scope.check")
 HERE = client.HERE
 
 
-def callbacks(control):
-    """Model the replies for a single read. The native observer checks the actual event order."""
-    opened = f"fail {control['open_code']}" if control["open_refused"] else "return Reader(1), 0"
-    read = f"fail {control['read_code']}" if control["read_error_at"] else f"return {control['bytes'][0]}"
-    close = ("fail " if control["close_refused"] else "return ") + str(control["close_code"])
-    return f"""pub resource Reader handle:word
-
-pub fn open_reader() -> owner:Reader, data:word ! data
-  {opened}
-
-pub fn read_reader(edit owner:Reader) -> data:word ! data
-  {read}
-
-pub fn close_reader(take owner:Reader) -> data:word ! data
-  unpack owner _
-  {close}
-"""
-
-
 class PatternInScope(unittest.TestCase):
     def test_typed_results_and_refusals_with_scripted_callbacks(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -43,7 +24,7 @@ class PatternInScope(unittest.TestCase):
                 shutil.copyfile(HERE / file, root / file)
             for (form, _), rows in client.groups().items():
                 for row in rows:
-                    provider.write_text(callbacks(row["provider"]))
+                    provider.write_text(client.callbacks(row["provider"]))
                     arg, = row["inputs"]
                     if form == "prefix":
                         arg = bool(arg)

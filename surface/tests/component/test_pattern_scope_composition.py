@@ -1,149 +1,107 @@
-"""Separate pattern helpers keep normal scope, custody and expansion limits.
-
-These Source-only checks use retained declaration metadata. Real provider
-admission and Reference/native behavior have separate qualification gates.
-"""
-from copy import deepcopy
-import gzip
+"""Compare reader custody and selected payloads across lexical helper calls."""
+from importlib import import_module
 import json
+import os
 from pathlib import Path
+import shutil
+import subprocess
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, check, export, load
-from surface.tests.component.pattern_scope_support import binding_names
-from surface.tests.fixtures.failure_scopes import library as lossless_library
+from surface.tools.json_wire import encode
+from surface.tools.native_frontend import Diagnostic, request
 
-ROOT = Path(__file__).resolve().parents[3]
-HERE = ROOT / 'surface/tests/pattern-scope-composition'
+reader = import_module("surface.tests.pattern-in-scope.check")
+HERE = reader.HERE.parent / "pattern-scope-composition"
+SOURCE = HERE / "scopes.vive"
+FACTS = json.loads((HERE / "cases.json").read_text())
+
+
+def histories():
+    for case in FACTS["cases"]:
+        if "entry" not in case:
+            continue
+        entry = case["entry"]
+        if entry == "run":
+            entry = "via_plain"
+        for row in case.get("histories", [case]):
+            provider = FACTS["provider"]["default_controls"] | row["control_changes"]
+            expected = row["expected"]
+            for policy in ("keep", "replace"):
+                if policy in expected:
+                    yield case["id"], entry, row["inputs"], provider, policy, expected
 
 
 class PatternScopeComposition(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        receipt = json.loads(gzip.decompress((ROOT /
-            'docs/research/results/surface-count-resource/prerequisites.json.gz').read_bytes()))
-        cls.reader = json.loads(next(row['stdout'] for row in receipt['commands']
-            if row['label'] == 'legacy-provider-snapshot'))['interface']
-        cls.packet = json.loads((HERE / 'cases.json').read_text())
+    def test_relocated_reference_matches_through_imported_helpers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for path in (SOURCE, HERE / "choices.vive", HERE / "providers/word-group.vive",
+                         reader.HERE / "provider.vive"):
+                dst = root / path.relative_to(HERE.parent)
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(path, dst)
+            provider = root / reader.PROVIDER.relative_to(HERE.parent)
+            provider.parent.mkdir(parents=True)
+            provider.write_text(reader.callbacks(FACTS["provider"]["default_controls"]))
+            unit = request("emit-core-export", path=root / HERE.name / SOURCE.name,
+                           entry="via_plain", outputDir=root)
+            exported = root / "exported.vive"
+            exported.write_text(unit["core"])
+            for name, entry, inputs, controls, policy, expected in histories():
+                with self.subTest(case=name, policy=policy, controls=controls):
+                    provider.write_text(reader.callbacks(controls))
+                    if entry in ("via_word", "via_mismatch"):
+                        args = [*inputs, entry == "via_mismatch"]
+                        entry = "via_word"
+                    else:
+                        args = [bool(inputs[0])]
+                    result = request("run", path=exported, entry=entry,
+                                     inputs=encode([*args, policy == "replace"]))["observation"]
+                    answer = expected[policy]
+                    if answer == ["Trap"]:
+                        self.assertEqual(result, {"status": "err", "result": None})
+                    else:
+                        self.assertEqual(result, {"status": "ok", "result": {"tag": answer[0], "payload": answer[1:]}})
 
-    def library(self):
-        return Provider(HERE / 'providers/reader.vive', deepcopy(self.reader))
+    def test_native_payload_checks_precede_fallback_and_finalization(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            binaries = {}
+            for name, entry, inputs, controls, policy, expected in histories():
+                if entry not in binaries:
+                    directory = Path(tmp) / entry
+                    directory.mkdir()
+                    imports = f'import "{os.path.relpath(SOURCE, directory)}" as s'
+                    if entry in ("via_word", "via_mismatch"):
+                        mismatch = "true" if entry == "via_mismatch" else "false"
+                        call = f"s.via_word(s.Input(arg), s.Mode(spare), {mismatch}, policy == 1)"
+                    else:
+                        call = f"s.{entry}(arg == 1, policy == 1)"
+                    binaries[entry] = reader.build(directory, reader.observe(imports, call))
+                switches = ("open_refused", "open_code", "read_error_at", "read_code", "close_refused", "close_code")
+                data = controls["bytes"]
+                args = [*(inputs + [0])[:2], int(policy == "replace"), *(int(controls[k]) for k in switches),
+                        len(data), *(data + [0, 0, 0])[:3]]
+                with self.subTest(case=name, policy=policy, controls=controls):
+                    got = json.loads(subprocess.check_output([binaries[entry], *map(str, args)]))
+                    answer = expected[policy]
+                    self.assertEqual(got["ok"], answer != ["Trap"])
+                    if got["ok"]:
+                        self.assertEqual(got["words"], [int(answer[0] == "Err"), answer[1], 0])
+                    else:
+                        self.assertEqual(got["outputs_after"], got["outputs_before"])
+                    self.assertEqual(got["events"], expected["events"])
+                    self.assertEqual([got[k] for k in FACTS["custody_order"]], expected["custody"])
+                    self.assertEqual(got["physical"]["read_and_close_use_exact_opened_file"], bool(got["acquisitions"]))
 
-    def source(self, name):
-        return load(HERE / name, self.library())
-
-    def test_frozen_case_inventory_and_historical_migration_stay_distinct(self):
-        self.assertEqual(len(self.packet['cases']), 20)
-        self.assertEqual(self.packet['pending_cases'], [])
-        old = json.loads((ROOT / 'surface/tests/pattern-bindings/rejections.json').read_text())
-        case = next(x for x in old['cases'] if x['id'] == 'using-in-unrelated-function')
-        migrated = (HERE / 'sources/migration/using-in-unrelated-function.vive').read_text()
-        self.assertEqual(migrated, case['source'])
-        self.assertEqual(case['expected'], dict(status='rejected', code='S_SCOPE'))
-        with tempfile.TemporaryDirectory() as temporary:
-            path = Path(temporary) / 'candidate.vive'; path.write_text(migrated)
-            for checked in (load(path, lossless_library()), check(migrated, lossless_library())):
-                self.assertIn('n', binding_names(checked, None, 'scalar_guard'))
-                self.assertTrue(checked.observation['failure_scope_report']['ownership_checked'])
-                for style in ('inline', 'shared'):
-                    core, positions = export(checked, 'run', calls=style)
-                    self.assertTrue(core and positions)
-
-    def test_called_unused_and_retained_helpers_recheck_and_lower_both_ways(self):
-        for policy in ('keep', 'replace'):
-            checked = self.source(f'sources/reader/{policy}.vive')
-            explicit = self.source(f'sources/reader-match/{policy}.vive')
-            self.assertEqual(checked.api(), explicit.api())
-            self.assertTrue(checked.observation['failure_scope_report']['ownership_checked'])
-            self.assertTrue(checked.observation['failure_scope_report']['public_admission'])
-            self.assertIn('n', binding_names(checked, None, 'unused_guard'))
-            for entry in ('via_plain', 'via_read'):
-                for style in ('inline', 'shared'):
-                    text, mapping = export(checked, entry, calls=style)
-                    self.assertIn('call close_reader ', text)
-                    self.assertTrue(mapping)
-
-    def test_imported_constructor_and_fallback_keep_their_qualified_identity(self):
-        checked = self.source('sources/modules/entry.vive')
-        self.assertIn('choices.fallback', checked.functions['helpers.guard']['calls'])
-        self.assertNotIn('fallback', checked.functions['helpers.guard']['calls'])
-        self.assertIn('n', binding_names(checked, 'helpers', 'unused'))
-        self.assertEqual(checked.functions['helpers.unused']['parameters'][0][1], 'choices.Read')
-        for style in ('inline', 'shared'):
-            text, mapping = export(checked, 'run', calls=style)
-            self.assertIn('call close_reader ', text)
-            self.assertTrue({'entry.vive', 'worker.vive', 'helpers.vive', 'choices.vive'}.issuperset(
-                {m['source'] for m in mapping}))
-            self.assertIn('helpers.vive', {m['source'] for m in mapping})
-
-    def test_historical_same_function_packet_and_current_custody_frontiers(self):
-        # C12's old oracle remains frozen. #316 adopts that exact Source via a
-        # separate migration contract instead of rewriting historical evidence.
-        case = next(c for c in self.packet['cases'] if c['id'] == 'C12-same-function-mix')
-        self.assertEqual(case['expected']['code'], 'S_SCOPE')
-        checked = self.source(case['source'])
-        self.assertEqual(len(checked.functions), 11)
-        self.assertTrue(checked.observation['failure_scope_report']['ownership_checked'])
-        for label in ('C13-owning-pattern',
-                      'C15-ambient-edit-owner-loss', 'C16-nonterminal-else', 'C19-unused-helper-name'):
-            case = next(c for c in self.packet['cases'] if c['id'] == label)
-            with self.subTest(case=label), self.assertRaises(Diagnostic) as caught:
-                self.source(case['source'])
-            self.assertEqual(caught.exception.code, case['expected']['code'])
-
-    def test_patterns_can_surround_scopes_and_occur_in_fallbacks(self):
-        base = (HERE / 'sources/reader/keep.vive').read_text()
-        pattern = 'Ok(v) := choose(flag) else { return Err(0); }'
-        scope = 'using keep owner := open_reader(); done := close_reader(owner)?;'
-        bodies = [
-            pattern + scope + 'return Ok(Total(v));',
-            scope + pattern + 'return Ok(Total(v));',
-            'Ok(v) := choose(flag) else {' + scope + 'return Err(0); } return Ok(Total(v));',
-            pattern + 'while false {' + scope + '} return Ok(Total(v));',
-        ]
-        for body in bodies:
-            with self.subTest(body=body), tempfile.TemporaryDirectory() as directory:
-                path = Path(directory) / 'candidate.vive'
-                path.write_text(base + '\nunused_mixed(flag:Bool)->Result[Total,Code]{' + body + '}\n')
-                load(path, self.library())
-
-    def test_pattern_only_file_and_control_paths_emit_identical_products(self):
-        path = ROOT / 'surface/spec/examples/pattern-bindings.vive'
-        source = path.read_text()
-        normal = load(path)
-        control = load(path, source=source, source_profile='control')
-        self.assertEqual(normal.api(), control.api())
-        for style in ('inline', 'shared'):
-            self.assertEqual(export(normal, 'main', calls=style), export(control, 'main', calls=style))
-
-    def test_payload_scope_and_qualified_fallback_are_checked_even_in_private_helpers(self):
-        path = HERE / 'sources/modules/entry.vive'
-        helper = (path.parent / 'helpers.vive').read_text()
-        for old, new, code in (('Yes(n) := x', 'Yes(_) := x', 'S_NAME'),
-                               ('return c.fallback();', 'return fallback();', 'S_NAME'),
-                               ('Yes(n) := x', 'Missing(n) := x', 'S_MATCH')):
-            with self.subTest(mutation=new):
-                self.assertEqual(helper.count(old), 1)
-                with tempfile.TemporaryDirectory() as temporary:
-                    directory = Path(temporary)
-                    for unit in path.parent.glob('*.vive'):
-                        text = helper.replace(old, new) if unit.name == 'helpers.vive' else unit.read_text()
-                        (directory / unit.name).write_text(text)
-                    with self.assertRaises(Diagnostic) as caught:
-                        load(directory / path.name, self.library())
-                    self.assertEqual(caught.exception.code, code)
-                    self.assertEqual(caught.exception.token.source, 'helpers.vive')
-
-    def test_under_budget_private_helpers_still_check_their_selected_payloads(self):
-        path = HERE / 'sources/budgets/normalized-over/entry.vive'
-        # Drop one imported helper, preserving the other three in full.
-        source = path.read_text().replace('import snap3 as d;\n', '')
-        self.assertNotEqual(source, path.read_text())
-        checked = load(path, self.library(), source=source)
-        self.assertIn('snap0.guard', checked.functions)
-        self.assertIn('snap2.guard', checked.functions)
-        self.assertTrue(checked.observation['failure_scope_report']['ownership_checked'])
-
-
-if __name__ == '__main__': unittest.main()
+    def test_unused_helper_and_consuming_edges_are_checked(self):
+        source = SOURCE.read_text()
+        for old, new, reason in [
+            ("No => 0", "No => c.Total(n)", "unknown place 'n'"),
+            ("c.fallback()?", "c.missing()?", "unknown procedure 'c.missing'"),
+            ("prior := read_value(edit held)?", "prior := plain(flag)?\n  return prior", "'held' must be vacant"),
+            ("return match read_reader(edit held)?", "invoke unwind held either\n  return match read_reader(edit held)?",
+             "'held' is not definitely live"),
+        ]:
+            with self.subTest(new=new), self.assertRaisesRegex(Diagnostic, reason):
+                request("inspect", path=SOURCE, source=source.replace(old, new, 1))
