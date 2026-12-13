@@ -1,4 +1,4 @@
-"""Expose the caller places used by checked draft fragment expansions."""
+"""Expose the caller places and workers used by checked draft fragment expansions."""
 from collections import defaultdict
 from dataclasses import dataclass, field
 from itertools import groupby
@@ -12,15 +12,17 @@ class Fragment:
     bound: set = field(default_factory=set)
     rebound: set = field(default_factory=set)
     slots: set = field(default_factory=set)
+    workers: set = field(default_factory=set)
     inputs: set = field(default_factory=set)
     conflicts: set = field(default_factory=set)
 
-    def observe(self, slots, written, forwarded):
+    def observe(self, slots, workers, written, forwarded):
         self.conflicts.update(self.rebound & forwarded & slots)
-        required = ((written | forwarded) & slots) - self.bound
-        changed = bool(required - self.inputs or slots - self.slots)
+        required = ((written | forwarded) & (slots | workers)) - self.bound
+        changed = bool(required - self.inputs or slots - self.slots or workers - self.workers)
         self.inputs.update(required)
         self.slots.update(slots)
+        self.workers.update(workers)
         return changed
 
 
@@ -49,7 +51,8 @@ def _expose(fragment, src, row, rows, gaps):
     # Required inputs precede defaults. Keep the old positional bindings
     # intact by supplying a prefix in this case, or a same-name suffix.
     front = any(t.text == "=" for t in row[first:end])
-    _insert(src, row[:end], first, ["place " + name for name in names], front)
+    inputs = [("syntax " if name in fragment.workers else "place ") + name for name in names]
+    _insert(src, row[:end], first, inputs, front)
     for site in fragment.callers:
         caller, args = rows[site]
         if not front and site in gaps:
@@ -111,7 +114,12 @@ def rewrite(files):
                 elif kind == "mixed" and override and override.split()[-1].lstrip("&") == name:
                     forwarded[site].add(name)
 
+    declarations = {(target, f"{src.path}:{src.position(pos)[0]}"): name
+                    for src in files.values() for pos, (target, name) in src.trace("worker")}
     for src in files.values():
+        # A caller can compile a local worker written in an imported fragment.
+        workers = {p["name"]: (name, owner.get(p["location"])) for p in src.procedures
+                   if (name := declarations.get((p["sourceName"], p["location"])))}
         for proc in src.procedures:
             slots = {s["name"]: owner.get(s["at"]) for s in proc["args"] + proc["locals"]}
             for op in proc["body"]:
@@ -121,15 +129,17 @@ def rewrite(files):
                     operands = set(op["words"][1:]) - set(op["targets"])
                     outer = {n for operand in operands for n in re.split(r"[\[\],]", operand)
                              if n in slots and slots[n] is not fragment}
-                    fragment.observe(outer, words[site], forwarded[site])
+                    called = {workers[target][0] for target in op["targets"]
+                              if target in workers and workers[target][1] is not fragment}
+                    fragment.observe(outer, called, words[site], forwarded[site])
 
-    # A nested call uses both the places written as operands and the
-    # caller places that its own expansion forwarded implicitly.
+    # A nested call also needs any caller bindings forwarded implicitly.
     pending = list(fragments.values())
     while pending:
         inner = pending.pop()
         for site in inner.callers:
-            if (outer := owner.get(site)) and outer.observe(inner.slots, words[site], forwarded[site] | inner.inputs):
+            if (outer := owner.get(site)) and outer.observe(
+                    inner.slots, inner.workers, words[site], forwarded[site] | inner.inputs):
                 pending.append(outer)
     for site, fragment in fragments.items():
         if fragment.inputs or fragment.conflicts:

@@ -1,0 +1,15 @@
+places: word
+fragment Count(dst)
+  dst = clz(1)
+fragment Nested
+  expand Count score
+fn first():word
+  let score:word
+  expand Nested
+  return score
+fn main():word
+  offset := 99
+  clz := fn(x:word) => x + offset
+  let score:word
+  expand Nested
+  return first()? * 1000 + score

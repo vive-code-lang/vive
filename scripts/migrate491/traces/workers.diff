@@ -1,0 +1,11 @@
+--- a/core/Vive/Surface/Frame/Closure.lean
++++ b/core/Vive/Surface/Frame/Closure.lean
+@@ -50,6 +50,8 @@
+ private def lexical (t : Token) (target : String) (c : Callable) (captures : List Capture)
+     (moveAll : Bool) : Compile Unit := do
++  let site := Lean.toJson ((← get).cursor.path, t.line, t.column)
++  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "worker", site, Lean.toJson (target, t.text)]).compress)
+   let mut actuals := #[]
+   for cap in captures do
+     let actual ← if cap.mode == .take || moveAll then do
+         let dst ← freshSlot cap.ty

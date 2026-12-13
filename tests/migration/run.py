@@ -19,6 +19,7 @@ OUTCOMES = {
     "braced": 83,
     "call_order": 11,
     "captures": 1561,
+    "workers": 63100,
     "collections": 65,
     "columns": 2138,
     "conditions": 30,
