@@ -10,8 +10,6 @@ namespace Vive.Surface.Frame
 def RecordShapes.bitConstructor? (shapes : RecordShapes) (calls : Callables)
     (token : Token) : Option (String × String × Core.Ty) := do
   let target := token.text
-  if target == "literal f32" then return (target,"f32",.fp .binary32)
-  if target == "literal f64" then return (target,"f64",.fp .binary64)
   guard (target.endsWith ".from_bits")
   let spelling := target.dropRight ".from_bits".length
   let name ← calls.typeAt? token.toSite spelling

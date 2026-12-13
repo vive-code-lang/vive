@@ -29,6 +29,8 @@ def order(lib, width, infinity, quiet):
     compare.restype = C.c_bool
     not_less = getattr(lib, f'vive_f{width}_not_less')
     not_less.argtypes, not_less.restype = [lane, lane], C.c_bool
+    finite = getattr(lib, f'vive_f{width}_finite_or_nan')
+    finite.argtypes, finite.restype = [lane, C.POINTER(C.c_uint64)], C.c_bool
     lib.seed_round()
     assert compare(infinity + 1, 0, *results) and lib.retained_flags()
     score = lane()
@@ -47,6 +49,7 @@ def order(lib, width, infinity, quiet):
 
     classify = [word_op(lib, f'f{width}_bits_{op}') for op in ('is_nan', 'canonical')]
     for bits in cases:
+        assert finite(bits, out) and out.value == (bits if math.isfinite(decode(bits)) else quiet)
         nan = math.isnan(decode(bits))
         raw = bits | noise
         for fn, expected in zip(classify, (nan, quiet if nan else raw)):

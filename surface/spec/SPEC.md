@@ -4059,10 +4059,13 @@ short-circuit rules and possible failures.
 [Pinned-page example](../../core/tests/integration/allocators/pins.vive)
 
 In a logical function, `T.inf` is positive infinity and `T.nan` is a positive
-quiet NaN for `f32`, `f64` or a transparent alias. Use `-T.inf` for negative
-infinity. `f32.nan.bits` is `0x7fc00000` and `f64.nan.bits` is
-`0x7ff8000000000000`. You can use `T.inf.bits` and `T.nan.bits` directly
-in word expressions and instruction operands. As with integer endpoints,
+quiet NaN for `f32`, `f64`, a `float` parameter or a transparent alias.
+For a parameter, specialization selects the precision of both the typed
+value and its encoding. Use `-T.inf` for negative infinity.
+`f32.nan.bits` is `0x7fc00000` and `f64.nan.bits` is
+`0x7ff8000000000000`. Use `T.inf.bits` and `T.nan.bits` in word expressions.
+For an instruction operand, use a concrete type or first bind the
+encoding to a word. As with integer endpoints,
 a local place named `T` takes precedence for field access. Use `T.from_bits`
 for a particular payload or a signaling NaN.
 

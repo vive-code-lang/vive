@@ -2898,7 +2898,9 @@ while preserving signed zero and every NaN payload. To work with
 the encoding directly, use `f32.from_bits(raw)` and `sample.bits`.
 
 Write `f32.inf`, `-f32.inf` or `f32.nan` for a typed infinity or quiet
-NaN. The same names work on `f64` and transparent aliases. Use
+NaN. The same names work on `f64`, a parameter `F:float` and
+transparent aliases. For example, `-F.inf < x && x < F.inf` tests
+whether `x:F` is finite at either precision. Use
 `f32.nan.bits` to get its exact encoding or `f32.from_bits(raw)` to
 choose a different payload.
 

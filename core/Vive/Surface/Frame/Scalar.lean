@@ -10,6 +10,9 @@ namespace Vive.Surface.Frame
 
 export Core.TypeLayout (encodingWidth?)
 
+def specialBits (p : IEEE.Precision) (nan : Bool) : Nat :=
+  (if nan then IEEE.quietNaN p else IEEE.infinity p false).toNat
+
 /-- A raw endpoint selects its type before asking the current scope to resolve it. -/
 def scalarMember? (resolve : String → Option Core.Ty)
     (ty : String) (member : NumericMember) : Option ScalarEndpoint := do
@@ -24,17 +27,18 @@ def scalarMember? (resolve : String → Option Core.Ty)
   if let .query kind := member then
     if let .var name := scalar then return .query name kind
     return .integer (← Core.TypeLayout.numeric? scalar kind)
-  if let .fp p := scalar then
-    match member with
-    | .infinity | .nan =>
-      let bits := (if member matches .nan then IEEE.quietNaN p else IEEE.infinity p false).toNat
-      return if raw then .integer bits else .floating p bits
+  if member matches .infinity | .nan then
+    let nan := member matches .nan
+    let key := if nan then "nan" else "inf"
+    match scalar with
+    | .fp p => return if raw then .integer (specialBits p nan) else .typed p.spelling key
+    | .var n => return .typed n key
     | _ => none
   if let .var n := scalar then
     guard (!raw)
     match member with
-    | .lower => return .parameter n false
-    | .upper => return .parameter n true
+    | .lower => return .typed n "min"
+    | .upper => return .typed n "max"
     | _ => none
   let d ← scalar.intDomain?
   let n ← member.bound? d.lo d.hi

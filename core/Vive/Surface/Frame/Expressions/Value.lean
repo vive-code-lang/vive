@@ -326,8 +326,12 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
       emit field.toSite [field.text,out,ty]
       return out
     if let .endpoint ty := field.role then
-      return ← scalarResult field.toSite ty dest expected fun out =>
-        emit field.toSite ["int.set",out,ty ++ "." ++ field.text]
+      return ← scalarResult field.toSite ty dest expected fun out => do
+        if field.text == "inf" || field.text == "nan" then
+          let some ps := (← get).shapes.floatPrecisions? ty | problem field "expected a floating type"
+          let bits := ps.map fun p => toString (specialBits p (field.text == "nan"))
+          emit field.toSite ("fp.from_bits" :: out :: bits)
+        else emit field.toSite ["int.set",out,ty ++ "." ++ field.text]
     eval.readField e base field dest
   | .index base s idx => eval.readIndex e base s idx dest
   | .call t args => eval.callValue e t args dest expected checked

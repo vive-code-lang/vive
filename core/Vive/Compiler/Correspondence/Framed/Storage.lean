@@ -254,7 +254,12 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
       effect key.toSite key.text [out,ty]
       return out
     if let .endpoint ty := key.role then
-      return ← receiveNumber key.toSite ty dst none fun out => effect key.toSite "int.set" [out,ty ++ "." ++ key.text]
+      return ← receiveNumber key.toSite ty dst none fun out => do
+        if key.text == "inf" || key.text == "nan" then
+          let some ps := (← read).source.environment.shapes.floatPrecisions? ty | throw "expected a floating type"
+          let bits := ps.map fun p => toString (Surface.Frame.specialBits p (key.text == "nan"))
+          effect key.toSite "fp.from_bits" (out :: bits)
+        else effect key.toSite "int.set" [out,ty ++ "." ++ key.text]
     if key.text == "len" || key.text == "stride" then
       if let some (src,ty) ← byteProjection? base.term then
         if let some (.array _ .octet) ← declaredType? src then

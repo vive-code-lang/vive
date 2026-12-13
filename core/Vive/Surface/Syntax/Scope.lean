@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Std.Data.TreeMap.Basic
 import Vive.Surface.Syntax.Tree
-import Vive.IEEE.Format
 import Vive.Source.LayoutQuery
 
 /-! Lexical bindings and member resolution shared by framed headers and bodies. -/
@@ -66,9 +65,8 @@ def endpointHead? (owner : Expr) (field : Token) : Option (Token × Option Token
 
 inductive ScalarEndpoint where
   | integer (value : Int)
-  | parameter (name : String) (upper : Bool)
+  | typed (name member : String)
   | query (name : String) (kind : Source.LayoutQuery)
-  | floating (precision : IEEE.Precision) (bits : Nat)
 
 inductive MemberAccess where
   | field (name : String)
@@ -79,17 +77,13 @@ inductive MemberOwner where
   | child (name : String)
   | payload
 
-/-- The floating form is a resolved bit constructor. Its internal call spelling
-    keeps subsequent lookup independent of local methods and type aliases. -/
+/-- A typed endpoint keeps the resolved owner through local name lookup. -/
 def ScalarEndpoint.expr (root : Token) : ScalarEndpoint → Expr
   | .integer value =>
     let magnitude := Expr.literalAt root.toSite value.natAbs
     if value < 0 then .unary {root with text := "-"} magnitude else magnitude
-  | .parameter name upper =>
-    let key := if upper then "max" else "min"
-    .field (.name root) {root with text := key, role := .endpoint name}
+  | .typed name key => .field (.name root) {root with text := key, role := .endpoint name}
   | .query name kind => .field (.name root) {root with text := kind.op, role := .typeQuery name}
-  | .floating p bits => .call (root.toSite.token ("literal " ++ p.spelling)) #[.literalAt root.toSite bits]
 
 structure ValueNames where
   find? : String → Except String (Option Nat) := fun _ => pure none
