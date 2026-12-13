@@ -3026,6 +3026,12 @@ arguments. Substituted accesses use the types and permissions of their
 actual places. Enumeration does not reveal private layouts, select a
 variant case, or inspect a type parameter. A code family of the same
 name takes precedence.
+Static queries and constant set members follow the same lexical rule
+as annotations. A type name passed to an imported family belongs
+to the caller. A literal name in the family belongs to the provider.
+Neither `T.bit_width` nor `static for field in T` can inspect a
+procedure's open type parameter `T`.
+[Static lookup proof](../../proofs/lean/ViveProofs/Parser/Layout/Origin.lean)
 
 One bare parameter takes each literal cell as a row. For example,
 `static for field in [start count]` selects `start` and then `count`.

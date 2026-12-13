@@ -20,7 +20,7 @@ import Vive.Surface.IntegerConstant
 namespace Vive.Surface.Frame.StaticWord
 
 inductive NameUse where
-  | annotation | conversion | intrinsic
+  | annotation | conversion | intrinsic | fields
 
 abbrev TypeAt := Site → String → NameUse → Option String
 
@@ -44,9 +44,14 @@ def otherwise (path : String) (site : Site) : Option Bool → Except String Bool
 /-- Each operand may come from the template or from an argument supplied
     by a different file. Resolve the name at the token that introduced it. -/
 def resolve (names : TypeNames) (owner? : Site → Option Source.FileExports)
-    (callable : String → Bool) : TypeAt := fun site name role =>
+    (callable : String → Bool) (parameter? : Site → String → Option String) : TypeAt := fun site name role =>
   TypeNames.headAt? name fun head => do
+    let bound := parameter? site head
+    guard (bound != some head)
     let owner := owner? site
+    if role matches .fields then
+      if let some o := owner then return ← o.nominals[head]?
+      return names.getD head head
     unless role matches .annotation do
       let procedure := match owner with | some o => o.procedures.contains head | none => callable head
       guard (!procedure)
@@ -54,8 +59,9 @@ def resolve (names : TypeNames) (owner? : Site → Option Source.FileExports)
       let nominal := match owner with
         | some o => o.nominals.contains head
         | none => (names.lookup? head).isSome
-      guard (!nominal)
+      guard (bound.isNone && !nominal)
       return head
+    if let some key := bound then return key
     if let some o := owner then return ← (o.nominals : TypeNames).literal? names head
     return names.getD head head
 

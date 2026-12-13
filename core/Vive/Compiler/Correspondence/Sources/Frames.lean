@@ -169,9 +169,9 @@ def candidate (doc : Document) (target : Proc) (resolve : String → Option Stri
   if !own && (body.splitOn "fn").length ≤ 1 && !generatedOwner target d then return none
   let scope ← prior
   let types := sig.params.foldl Surface.Frame.TypeNames.erase doc.snapshot.names.types
-  let codes := Surface.Frame.Logical.CodeScope.forHeader doc.env.codes types doc.env.calls h
-  let environment := {doc.env with codes,shapes := scope.shapes}
-  let body ← h.body doc.file body (last.number+1) (h.collections codes scope.shapes types doc.env.calls.contains) doc.snapshot.sites
+  let books := h.collections doc.env.codes scope.shapes doc.env.calls doc.snapshot.names.types types
+  let environment := {doc.env with codes := books.codes,shapes := scope.shapes}
+  let body ← h.body doc.file body (last.number+1) books doc.snapshot.sites
   let logical := h.exits scope.arithmetic scope.qualifier
   let source : Frame.Source := {
     signature := d.frame,body := ⟨body,logical⟩,types,resolve,params := sig.params

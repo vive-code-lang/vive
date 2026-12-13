@@ -33,8 +33,8 @@ def headerTypes (snapshot : FramedText) (h : Header) :=
   (sig.map (·.params) |>.getD []).foldl Vive.Surface.Frame.TypeNames.erase snapshot.names.types
 
 def headerCodes (env : Vive.Source.FrameInterface) (snapshot : FramedText) (h : Header) :=
-  Vive.Surface.Frame.Logical.CodeScope.forHeader env.codes (headerTypes snapshot h)
-    (Vive.Surface.Frame.Logical.bodyCalls env.calls snapshot.sites) h
+  (h.collections env.codes env.shapes (Vive.Surface.Frame.Logical.bodyCalls env.calls snapshot.sites)
+    snapshot.names.types (headerTypes snapshot h)).codes
 
 /-- The original logical procedure before any helper selection. -/
 structure AtHeader (snapshot : FramedText) (file : String) (codes : Vive.Surface.Frame.Codes)
@@ -48,7 +48,7 @@ structure AtHeader (snapshot : FramedText) (file : String) (codes : Vive.Surface
   expansion : owner.expansion = snapshot.expansion
   types : owner.types = headerTypes snapshot h
   imports : owner.imports = imported file snapshot.text line
-  source : Input snapshot file line h (h.collections codes owner.environment.shapes (headerTypes snapshot h) owner.environment.calls.contains) owner.body.tokens
+  source : Input snapshot file line h (h.collections codes owner.environment.shapes owner.environment.calls snapshot.names.types {}) owner.body.tokens
   ambientExits : h.exits (ambient snapshot.text snapshot.sites line) (prefixAt file snapshot.text line) = owner.body.logical
   signature : ∃ d sig, h.declaration.procedure = some d ∧ declaredProc d.name = .ok sig ∧
     owner.params = sig.params ∧ (Flat d.frame → owner.signature = d.frame)
@@ -94,6 +94,7 @@ theorem candidate_read (ok : candidate (LogicalSource.prepare schemas environmen
           k.imports.trans (preceding_imports readScope),
           by
             rw [headerCodes,types,k.body,k.environment]
+            erw [reuse_codes]
             exact ⟨row,indexed,origin.1,span,(body_iff h).mp b⟩,
           by rw [k.body,arithmetic,prefix_],
           ⟨decl,sig,found,read,k.params,k.signature⟩⟩
@@ -166,7 +167,7 @@ theorem Captured.imports (h : Captured snapshot file proc codes resolve s) :
 
 theorem Captured.tokens (h : Captured snapshot file proc codes resolve s) :
     ∃ line header, snapshot.headers[line]? = some header ∧
-      Input snapshot file line header (header.collections (codes header) s.environment.shapes (headerTypes snapshot header) s.environment.calls.contains) s.body.tokens ∧
+      Input snapshot file line header (header.collections (codes header) s.environment.shapes s.environment.calls snapshot.names.types {}) s.body.tokens ∧
       s.body.logical.declaration = header.declaration.header ∧ s.body.logical.success = header.outputs.map (·.name) ∧
       s.body.logical.failure = header.failure := by
   obtain ⟨line,header,owner,found,h,route⟩ := h

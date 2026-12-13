@@ -314,28 +314,26 @@ def lower (path : String) (file : Option String) (declaration : Source.Declarati
 
 namespace Logical
 
-/-- Static expressions and field enumeration see the same lexical type names as a constructor. -/
-def Header.collections (h : Header) (codes : Codes) (shapes : RecordShapes) (types : TypeNames)
-    (callable : String → Bool) : Family.Scope :=
-  let names := types.shadow h.declaration.procedure.get!.name
-  {codes, record? := fun name => (names.literal? types name).bind shapes.lookup?,
-   typeAt? := StaticWord.resolve names codes.definition? callable}
-
 def bodyCalls (calls : Callables) (sites : Array RowOrigin) : Callables :=
   if sites.isEmpty then calls else {calls with bodySites := sites}
 
-def CodeScope.forHeader (codes : Codes) (types : TypeNames) (calls : Callables) (h : Header) :=
-  let codes := CodeScope.withTypes codes (types.shadow h.declaration.procedure.get!.name)
-  if calls.definitions.isEmpty then codes else {codes with definition? := calls.scopeAt?}
+/-- Static fields, code selections and expressions share the procedure's lexical types. -/
+def Header.collections (h : Header) (codes : Codes) (shapes : RecordShapes) (calls : Callables)
+    (types := calls.nominals) (names := h.headers.defaults.parameters.foldl TypeNames.erase types) : Family.Scope :=
+  let codes := CodeScope.withTypes codes names
+  let codes := if calls.definitions.isEmpty then codes else {codes with definition? := calls.scopeAt?}
+  let parameter? := fun site n =>
+    if (h.binders.lookup n).any (fun decl => sameScope calls.bodySites decl site) then some n else none
+  {codes, record? := shapes.lookup?, typeAt? := StaticWord.resolve types codes.definition? calls.contains parameter?}
 
 /-- Type a private expression with the same lexical inputs, member
     selections and operand rules as its eventual body. -/
 def Header.inferExpression (h : Header) (path : String) (shapes : RecordShapes)
     (calls : Callables) (tables : Tables) (codes : Codes) : Except String String := do
-  let codes := CodeScope.forHeader codes calls.nominals calls h
-  let body ← h.expressionBody path (h.collections codes shapes calls.nominals calls.contains)
+  let scope := h.collections codes shapes calls
+  let body ← h.expressionBody path scope
   let st := initial path h.declaration.header.file h.declaration ⟨body,h.exits⟩
-    shapes calls [] h.headers.defaults.forBody tables false codes
+    shapes calls [] h.headers.defaults.forBody tables false scope.codes
   Statements.expressionType st
 
 def lower (path : String) (file : Option String) (h : Header) (source : String)
@@ -345,12 +343,12 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
   let procedure := h.declaration.procedure.get!
   let sig := procedure.frame
   let localCalls := bodyCalls calls sites
-  let codes := CodeScope.forHeader codes calls.nominals localCalls h
-  let body ← h.body path source firstLine (h.collections codes shapes calls.nominals calls.contains) sites
+  let scope := h.collections codes shapes localCalls
+  let body ← h.body path source firstLine scope sites
   let groupFormals := sig.entry.flatMap fun field => match field with
     | .group marker => framePlaces marker
     | _ => []
-  Frame.lower path file h.declaration ⟨body,h.exits⟩ shapes localCalls groupFormals h.headers.defaults.forBody tables codes
+  Frame.lower path file h.declaration ⟨body,h.exits⟩ shapes localCalls groupFormals h.headers.defaults.forBody tables scope.codes
 
 end Logical
 

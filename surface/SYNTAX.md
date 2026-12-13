@@ -2351,6 +2351,10 @@ as in `instantiate layout.Rows` or `expand layout.Count(row)`.
 Inside a procedure, `static for field in Cursor` expands its body once
 for each declared field. Use `(field, index)` for the zero-based position.
 Each copy is checked against the actual field type.
+Use a record name here. A procedure's open type parameter has no
+fields to enumerate. If the parameter shadows the record, declare
+`type Layout = T` outside the procedure and loop over `Layout`.
+An imported family can take the caller's record as an input.
 
 For numbered names, `static for i in ..4` binds `i` to 0, 1, 2 and
 3. Write `w{i}` to select `w0` through `w3` in order. Use `1..4`

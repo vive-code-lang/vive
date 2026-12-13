@@ -105,10 +105,7 @@ def Scope.boundRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :=
   s.rows (s.collection name) tuple arity
 
 def Scope.atSite (s : Scope) (site : Site) :=
-  match s.codes.definition? site with
-  | none => s
-  | some owner => {s with codes := s.codes.inDefinition owner,
-                          record? := fun n => owner.nominals[n]?.bind s.record?}
+  {s with codes := s.codes.atSite site, record? := fun n => (s.typeAt? site n .fields).bind s.record?}
 
 def Scope.constants (s : Scope) : StaticWord.Scope :=
   {codes := .pure (.ok s.codes), shapes := {indirect := some s.record?},

@@ -455,6 +455,32 @@ pub fn run() -> direct nested lifted:word
     invoke(app, error="unknown signature 'factory.Whole'")
 
 
+def static_types(work):
+    source = """type Width = u16
+pub family Measure number product
+  pub fn size<Width,Cell>():word
+    static bits := number.bit_width
+    total:word := bits
+    static for field in product
+      total = total +% 1
+    if 0 in [word(number(255) +% 1),17] return total
+    return 0
+"""
+    lib = package(work, "measure", source)
+    app = package(work, "client", """import measure (Measure)
+type Width = u8
+record Cell a b:word derive copy forget
+instantiate Measure Width Cell
+pub fn test():word => size<word,word>()?
+""", lib.name)
+    (lib / "lib.vive").write_text(source.replace("number.bit_width", "Width.bit_width"))
+    invoke(app, error="expected a constant word expression")
+    (lib / "lib.vive").write_text(source)
+    assert invoke(app, "run", "--entry", "test")["result"] == 10
+    pack_dependency(lib, app)
+    assert invoke(app, "run", "--entry", "test", cache="cold")["result"] == 10
+
+
 def generated_dimensions(work):
     # Issued is a private element type and a generated code family.
     source = """codes Lane = First=7 Last=8 Third=9
@@ -581,6 +607,7 @@ fn trim(i:word):word => spare(i)?
 
 
 if __name__ == "__main__":
+    run(static_types)
     run(public_templates, fragment_lookups, archive_fragments, handler_scope, private_constructor_lookup, public_signatures,
         grouped_imports, whole_signatures, family_signatures, generated_dimensions, column_dimensions,
         first_publication, table_dependencies)
