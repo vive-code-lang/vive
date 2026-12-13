@@ -51,12 +51,6 @@ def Inputs.bindBodies (i : Inputs) (files : Source.Files) (published : Prepared)
       throw s!"{h.declaration.header.location}: {owner}.{n}: missing implementation"
   return ({files with preparedFrames := frames, names, frameImports},{published with signatures,origins,hidden})
 
-def fileMethods (files : Source.Files) (file : String) (src : Source.FrameSource) : Source.Symbols :=
-  let own := src.scope.calls
-  if own.methods.isEmpty then {} else
-  let calls := (files.frameImports.getD file {}).calls.withLocals own
-  ((files.names.getD file {}).definition calls).methods
-
 /-- For an import like `a.b.c`, either `a` or `a.b` can be a dependency
     key. An absent competing module is a dependency of this resolution. -/
 def Inputs.importUses (i : Inputs) (files : Source.Files) (dependencies : List (String × String)) :
@@ -92,7 +86,7 @@ def Inputs.publish (i : Inputs) (files : Source.Files) : Prepared := Id.run do
     scope := {scope with modules := scope.modules.insert key m}
     logical := (key,m.publish) :: logical
   let methods := files.preparedFrames.fold (init := #[]) fun out file f =>
-    (fileMethods files file f).fold (fun acc _ target => acc.push target) out
+    ((files.names.getD file {}).methodBindings f.scope.calls.methods).fold (fun acc _ target => acc.push target) out
   return {scope,logical := Lean.Json.mkObj logical,methods}
 
 end Vive.Surface.Package

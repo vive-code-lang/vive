@@ -156,16 +156,6 @@ def HeaderProviders.compose (p : HeaderProviders) (files : Files) : Except Strin
     names := names.insert file scope
   return {files with names}
 
-/-- An interface belongs to the file that declared the implementation.
-    Resolve its qualifier after binding the complete procedure table. -/
-def HeaderProviders.bindMethods (providers : HeaderProviders) (files : Files) : HeaderProviders :=
-  let calls := providers.calls.bindAliases
-  let associated := providers.headers.fold (fun acc file env =>
-    if env.calls.implementations.isEmpty then acc else
-    let names := files.names.getD file {}
-    calls.indexImplementations (names.publicInterface? calls) env.calls.implementations acc (Targets.bound ∘ names.symbol)) calls.associated
-  {providers with calls := {calls with associated}}
-
 /-- Derive public alias layouts from the complete nominal index. -/
 def HeaderProviders.resolveShapes (providers : HeaderProviders)
     (names : Surface.Frame.ChildNames) : Std.HashMap String Surface.Frame.RecordShape := Id.run do
@@ -187,30 +177,36 @@ def HeaderProviders.resolveShapes (providers : HeaderProviders)
       shapes := shapes.insert name (shape.resolveSelectors names)
   return shapes
 
-/-- A literal in an imported template can call a provider-local helper.
-    That helper is absent from the importer's lexical name table. -/
-def HeaderProviders.definitions (p : HeaderProviders) (files : Files)
-    (seed : Surface.Frame.Callables) : Surface.Frame.Callables := Id.run do
+/-- An imported template and an open descriptor can issue calls in
+    their defining file. Keep those workers out of ordinary name lookup. -/
+def HeaderProviders.bindCalls (p : HeaderProviders) (files : Files) (seed : Surface.Frame.Callables) :
+    Surface.Frame.Callables := Id.run do
+  let calls := p.calls.bindAliases
+  let mut associated := calls.associated
   let mut defs := files.templateBindings
   let mut privateCalls := seed.privateCalls
   let mut privateOrigins := seed.tables.privateOrigins
-  for (file,families) in files.families do
-    if families.isEmpty then continue
-    let ns := files.names.getD file {}
-    let calls := (p.headers.getD file {}).calls
-    let mut own := ns.own
-    for (n,_) in (p.preparedFrames.getD file {}).privateTables do
-      if let some key := own.tables[n]? then privateOrigins := privateOrigins.insert key file
-    for (n,c) in calls.own do
-      if c.origin.words.head? != some "private" then continue
-      let id := ns.declarationSymbol n ++ "@" ++ file
-      privateCalls := privateCalls.insert id c
-      own := {own with procedures := own.procedures.insert n id}
-    let ns := {ns with own,procedures := ns.procedures.insertMany own.procedures}
-    let env := {p.calls with fileScope := some {paths := importsFor files.dependencies file,packageTypes := {},names := ns.procedures}}
-    defs := defs.insert file (ns.definition (env.withLocals calls))
+  for (file,env) in p.headers do
+    let templates := !(files.families.getD file {}).isEmpty
+    let entries := env.calls.implementations
+    if !templates && entries.isEmpty then continue
+    let mut ns := files.names.getD file {}
+    if templates || entries.any (fun (name,_,t) => t.bound && ns.privateInterface name) then
+      let mut own := ns.own
+      for (n,c) in env.calls.own do
+        if c.origin.words.head? != some "private" || (!templates && c.frame.member.isNone) then continue
+        let id := ns.declarationSymbol n ++ "@" ++ file
+        privateCalls := privateCalls.insert id c
+        own := {own with procedures := own.procedures.insert n id}
+      ns := {ns with own,procedures := ns.procedures.insertMany own.procedures}
+    if templates then
+      for (n,_) in (p.preparedFrames.getD file {}).privateTables do
+        if let some key := ns.own.tables[n]? then privateOrigins := privateOrigins.insert key file
+      defs := defs.insert file (ns.definition env.calls.methods)
+    let resolve := ns.interface? {calls with privateCalls}
+    associated := calls.indexImplementations resolve entries associated (Targets.bound ∘ ns.symbol)
   let workers := if defs.isEmpty then {} else p.tables.insertMany seed.tables.workers
-  return {p.calls with privateCalls,definitions := defs,tables := {workers,privateOrigins}}
+  return {calls with associated,privateCalls,definitions := defs,tables := {workers,privateOrigins}}
 
 /-- Project each file's lexical calls and rows onto shared declaration indexes. -/
 def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan : HeaderPlan)
@@ -224,14 +220,13 @@ def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan 
   let shapes := providers.resolveShapes names
   let selectedNames := shapes.fold (fun keys _ shape => shape.indexSelectors keys) {}
   let catalog := Thunk.pure providers.codes
-  let definitions := providers.definitions files seed
   plan.scopes.foldl (init := {}) fun imported (file,paths) =>
     let ns := files.names.getD file {}
     let scope : Surface.Frame.FileScope :=
       {paths,symbolPrefix := files.symbolFor symbol file "",packageTypes := seed.typeOrigins,
        qualifiers := (files.importPlan.scopes.getD file {}).qualifiers,
        names := ns.procedures}
-    let calls := ns.calls (definitions.forFile file scope)
+    let calls := ns.calls (providers.calls.forFile file scope)
     let calls := {calls with nominals := calls.nominals.insertMany (plan.dimensions.getD file {})}
     let layouts : Surface.Frame.RecordShapes := {indirect := some (fun id => shapes[id]?), selectedNames}
     let layouts := (peerLayouts[file]?).elim layouts layouts.includeDirect
@@ -257,7 +252,7 @@ def Files.bindHeaders (files : Files) (focus : Option String)
   let providers ← files.readProviders seedCalls symbol plan.sources plan.bindings
   let files ← files.bindExports providers.own providers.public_ true
   let files ← providers.compose files
-  let providers := {providers.bindMethods files with codes := codes.includeDirect providers.codes}
+  let providers := {providers with calls := providers.bindCalls files seed,codes := codes.includeDirect providers.codes}
   let imported := providers.imports files plan seed symbol
   let pending := providers.preparedFrames.fold (fun batch file p =>
     if p.inferred.isEmpty then batch else (file,p) :: batch) []

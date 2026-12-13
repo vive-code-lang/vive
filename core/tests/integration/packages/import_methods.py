@@ -68,13 +68,13 @@ def packed_diamond(work):
     pack("numbers", "pub record Number value:word derive copy forget\npub type Count = Number\n")
     pack("scoring", """import numbers (Number)
 pub fn score(n:&Number):word => n.value
-pub interface Read<Item>
+interface Read<Item>
   fn lower(self:&Self):Item
   fn upper(self:&Self):Item
 pub dynamic Port = Read<word>
 """, "numbers")
-    # The contract is absent from the consumer's scope. Both table slots
-    # still belong to the re-exported descriptor.
+    # Only the descriptor crosses the package boundary. Its two slots
+    # still dispatch through the private contract after re-export.
     pack("adapter", "pub import scoring (score, Port as View)\n", "scoring")
     pack("consumer", """import numbers (Count)
 import adapter (View)
@@ -83,6 +83,9 @@ type Counted = Count
 pub fn score_of(n:Counted):word => n.score()?
 pub fn spread(p:&View):word => p.upper()? -% p.lower()?
 """, "numbers", "adapter", trust="scoring@1/lib.vive")
+    adapter = work / "adapter"
+    (adapter / "lib.vive").write_text("import scoring (Read)\n")
+    invoke(adapter, error="does not export 'Read'")
 
 
 def receiver_calls(work):

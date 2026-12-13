@@ -5557,7 +5557,7 @@ An ordinary refusal keeps edits to existing inputs.
 · [Return an owner](../../core/design/packages.md#return-an-owner-from-a-host-method)
 · [Checked custody](../../proofs/lean/ViveProofs/Cost/NativeLayout/Slots.lean)
 
-An exported descriptor such as `pub dynamic Port = Read<word>` carries its interface binding through a type alias or re-export. A client that imports only `Port` can call its bound methods. Use a [variant and a bodyless implementation](#choosing-a-dynamic-implementation) for a closed choice. [Indented interface grammar](../../proofs/lean/ViveProofs/Parser/Frames/Indented.lean)
+An exported descriptor such as `pub dynamic Port = Read<word>` carries its interface binding through a type alias or re-export. A client that imports only `Port` can call its bound methods even if `Read` is private. The descriptor grants no access to the private interface name or to its other implementations. Use a [variant and a bodyless implementation](#choosing-a-dynamic-implementation) for a closed choice. [Indented interface grammar](../../proofs/lean/ViveProofs/Parser/Frames/Indented.lean)
 
 `nativeC export-vtable FILE VIEW RECEIVER SYMBOL OUT_DIR` specializes an implementation and emits a C header and constant table. It requires C-representable state and fresh results published only on success. Refusal or fault returns false without publishing results. Reachable indirect dispatch requires the declaring module's foreign grant. The host supplies matching state and table, keeps the library and memory live, and honors the synchronous, non-escaping, non-unwinding contract. A host table requires native execution. [Plugin and host](../../core/tests/integration/open_interface/README.md)
 

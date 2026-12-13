@@ -27,18 +27,22 @@ def symbol (names : FileNames) (n : String) :=
 def selectTables (names : FileNames) (tables : Surface.Frame.Tables) : Surface.Frame.Tables :=
   names.tables.filterMap fun _ key => tables[key]?.map (·.mapOffsets Targets.bound)
 
-/-- A template retains its provider's selections and its own private members. -/
-def definition (ns : FileNames) (calls : Surface.Frame.Callables) : FileExports :=
-  let methods := calls.methods.map fun _ (target,_) =>
+def methodBindings (ns : FileNames) (selected : Targets.Methods) : Symbols :=
+  selected.map fun _ (target,_) =>
     ns.symbol ((Surface.Frame.interfaceTarget? ns.protocols target).getD target)
-  let own := {ns.own with inherent := ns.inherent}.indexMethods
-  {ns.toFileExports with methods,inherent := own.inherent}
 
-def publicInterface? (names : FileNames) (s : Surface.Frame.Callables) (name : String) : Option Surface.Frame.Callable := do
-  guard (!names.own.protocols.contains name || names.published.protocols.contains name)
-  let method ← names.protocols[name]?.bind List.head?
-  let key ← names.procedures[name ++ "_" ++ method]?
-  s.shared[key]?
+/-- A template retains its provider's selections and its own private members. -/
+def definition (ns : FileNames) (selected : Targets.Methods) : FileExports :=
+  let own := {ns.own with inherent := ns.inherent}.indexMethods
+  {ns.toFileExports with methods := ns.methodBindings selected, inherent := own.inherent}
+
+def privateInterface (ns : FileNames) (name : String) :=
+  ns.own.protocols.contains name && !ns.published.protocols.contains name
+
+def interface? (ns : FileNames) (s : Surface.Frame.Callables) (name : String) : Option Surface.Frame.Callable := do
+  let member ← ns.protocols[name]?.bind List.head?
+  let key ← ns.procedures[name ++ "_" ++ member]?
+  if ns.privateInterface name then s.privateCalls[key]? else s.shared[key]?
 
 def calls (names : FileNames) (s : Surface.Frame.Callables) : Surface.Frame.Callables :=
   let localTypes := Std.HashMap.ofList (names.own.nominals.toList.map Prod.swap)

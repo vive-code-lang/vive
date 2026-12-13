@@ -35,7 +35,7 @@ def linkedTemplates (scopes : Surface.Package.TemplateBindings) (members : List 
 def dependencyCalls (deps : List Unit) (hasTemplates : Bool := false) : Result Surface.Frame.Callables := do
   let mut calls : Surface.Frame.Callables := {}
   for dep in deps do
-    let ids : PrivateNames := if hasTemplates then privateNames dep.members else {}
+    let ids : PrivateNames := if hasTemplates || !dep.methods.isEmpty then privateNames dep.members else {}
     let publicNames := Std.HashSet.ofList (dep.members.filterMap fun m =>
       if m.signature.isPrivate then none else some m.signature.name)
     -- An exclusive-slice signature has only private physical workers.
@@ -52,6 +52,7 @@ def dependencyCalls (deps : List Unit) (hasTemplates : Bool := false) : Result S
           calls := calls.insert name c
         else
           calls := calls.hide name d.header
+          if !hasTemplates && c.frame.member.isNone then continue
           let id := (file.file.getD "",d.sourceName?.getD name)
           if let some target := ids[id]? then
             calls := {calls with privateCalls := calls.privateCalls.insert target c}
@@ -59,7 +60,7 @@ def dependencyCalls (deps : List Unit) (hasTemplates : Bool := false) : Result S
     let indirect := Std.HashSet.ofList (dep.members.filterMap fun m =>
       if m.signature.nativeLeaf matches some (.indirect _) then some m.signature.name else none)
     for (name,row) in dep.methods do
-      let some c := calls.find? name | continue
+      let some c := calls.find? name <|> calls.privateCalls[name]? | continue
       if c.frame.member.isNone then continue
       for (name,family) in row.families do
         let key := c.memberKey name
