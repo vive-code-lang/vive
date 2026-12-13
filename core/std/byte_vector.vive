@@ -16,8 +16,9 @@ fn rounded_capacity(val requested):word
   return (requested + 7) & 0xfffffffffffffff8
 
 arithmetic wrapping
-signature edit: vec:ByteVector part:u8[]
-signature Read edit vec:&ByteVector
+places part:u8[]
+signature edit: vec:ByteVector
+signature Read vec:&ByteVector
 signature Range vec val first stop
 
 namespace byte_vector
@@ -27,7 +28,7 @@ namespace byte_vector
     buffer.init data rounded ?
     pack vec data capacity
 
-  pub fn from_bytes edit src:bytes -> vec
+  pub fn from_bytes src:bytes -> vec
     size := src.len
     physical := rounded_capacity(size)?
     let data:buffer<u8>
@@ -106,7 +107,7 @@ namespace byte_vector
     part := vec.data[first, count]
     if width == 2
       guard second <= u8.max
-      return octet_pair_position(edit part, wanted, second, reverse)?
+      return octet_pair_position(part, wanted, second, reverse)?
     static for i in [0, 1]
       guard i < count
       pos := if reverse != 0 then count - 1 - i else i
@@ -192,7 +193,7 @@ namespace byte_vector
 
   # Extend with the replacement and tail bytes that land beyond the old end.
   # Move the rest of the tail once, then fill the gap inside the old extent.
-  pub fn replace_range ..Range edit source:u8[]
+  pub fn replace_range(..Range, source:u8[])
     n := vec.data.len
     guard first <= stop, stop <= n
     removed := stop - first
@@ -221,13 +222,13 @@ namespace byte_vector
     wire := byte << 56
     append_word(.., 1)?
 
-  pub fn extend_range vec edit source:&ByteVector val start count
+  pub fn extend_range(vec, source:&ByteVector, val start count)
     part := source.data[start, count]
     reserve(.., count)?
     with edit vec as data cap
       buffer.extend_from_slice data part ?
 
-  pub fn equal_range edit left:&ByteVector val start edit right:&ByteVector val from count -> equal
+  pub fn equal_range(left:&ByteVector, val start, right:&ByteVector, val from count) -> equal
     return left.data[start, count] == right.data[from, count]
 
   # Change ASCII letters in the original allocation. Other octets keep their bit pattern.

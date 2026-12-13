@@ -26,6 +26,8 @@ Use `utf8_as_str` to borrow a view of an owned string. Check its byte length or 
 
 For a byte consumer, `utf8_string_as_bytes` lends the string's entire initialized prefix and `utf8_str_as_bytes` lends the selected range. Even an empty slice retains its owner. [Byte-slice example](../../bench/owned-octets/real_string.vive)
 
+[Byte vector queries](../byte_vector.vive) take a shared reference. For example, `byte_vector_len(&vec)?` reads the byte count. To append bytes from another owner, call `byte_vector_extend_range(edit dst, &src, start, count)?`. Pass an existing reference or slice directly. Only the destination needs `edit`.
+
 ## Search, split and trim
 
 - **Find a literal.** Test for membership, find the first or last occurrence, or split once at that occurrence. A missing position takes the ordinary failure exit. An empty pattern matches the start in forward search and the end in reverse search. Both split results borrow the searched text. Prefix and suffix tests and stripping work without allocating, even when the pattern comes from another string. [Literal search](../utf8_search.vive) · [Prefix and suffix comparisons](../../bench/utf8-mutate/README.md#split-and-literal-edges)

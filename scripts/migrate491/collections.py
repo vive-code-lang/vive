@@ -11,6 +11,7 @@ _NAMES = {
         "btree_get_word": "btree_copy",
         "btree_take": "btree_remove_entry",
     },
+    "byte_vector.vive": {},
     "btree_set.vive": {"btree_set_read_len": "btree_set_len"},
     # Both public providers reexport the storage workers.
     **dict.fromkeys(("owned_map_storage.vive", "owned_map_core.vive", "owned_hash_map.vive"), {
