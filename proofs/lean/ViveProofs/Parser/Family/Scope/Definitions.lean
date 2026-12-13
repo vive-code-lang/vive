@@ -30,7 +30,7 @@ theorem defined (loaded : files.availableFamilies = .ok table)
   · simp at owner
   · let bind := fun (names : Symbols) => names.filterMap fun _ key => (registry files table)[key]?
     have scope : (providerNames files provider).map bind = some env := by
-      simp only [merge,overlay,Packages.BankWrites.mapped] at owner
+      simp only [merge,overlay,Vive.Analysis.Associations.lookup_map] at owner
       unfold providerNames
       cases own : files.names[provider]? <;> cases archive : files.templateBindings[provider]? <;>
         simpa [own,archive,bind,registry,issuedKey] using owner

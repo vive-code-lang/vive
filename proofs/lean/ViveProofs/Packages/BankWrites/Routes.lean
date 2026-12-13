@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Packages.BankWrites.Index
+import Vive.Analysis.Associations.Map
 import ViveProofs.Packages.BankWrites.Masks
 
 /-! A forwarding step uses the selected implementation's indexed
@@ -33,7 +33,7 @@ theorem route_iff : forwarding methods (index procs) key = .ok children ↔ Rout
   constructor
   · intro hit
     obtain ⟨inst,sel,hit⟩ := Result.bind_ok hit
-    rw [index,mapped] at hit
+    rw [index,Vive.Analysis.Associations.lookup_map] at hit
     cases read : procs[inst.name]? <;> rw [read] at hit
     · contradiction
     rename_i q
@@ -43,7 +43,7 @@ theorem route_iff : forwarding methods (index procs) key = .ok children ↔ Rout
   · rintro ⟨inst,q,rows,xs,sel,read,ran,has,rfl⟩
     obtain ⟨lim,at_⟩ := Array.getElem?_eq_some_iff.mp has
     have entry : rows[i]! = .ok xs := by rw [getElem!_pos rows i lim,at_]
-    simp only [sel,index,mapped,read,bind,Except.bind]
+    simp only [sel,index,Vive.Analysis.Associations.lookup_map,read,bind,Except.bind]
     change ((uses q) >>= _) = _
     rw [ran]
     simp only [bind,Except.bind,entry,Except.mapError,pure,Except.pure]

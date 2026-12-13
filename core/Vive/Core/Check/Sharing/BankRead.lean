@@ -2,26 +2,16 @@
 import Vive.Core.Check.Sharing.BankRows
 import Vive.Core.Result.Lists
 import Vive.Core.Typing.Contracts
-import Std.Data.DHashMap.Internal.RawLemmas
+import Vive.Analysis.Associations.Map
 
 /-! Look up an inferred bank row in the producer's actual lazy table and
     recover the corresponding source-site and provider guarantees. -/
 namespace Vive.Core.BankEffects
-open Std.DHashMap.Internal
-
-private theorem map_lookup {α β γ : Type} [BEq α] [Hashable α] [LawfulBEq α] [LawfulHashable α]
-    (m : Std.HashMap α β) (f : α → β → γ) {k : α} {v : β} (h : m[k]? = some v) : (m.map f)[k]? = some (f k v) := by
-  rw [←Std.HashMap.mem_toList_iff_getElem?_eq_some] at h ⊢
-  simp only [Std.HashMap.toList,Std.DHashMap.Const.toList,Raw.Const.toList_eq_toListModel_map,List.mem_map] at h ⊢
-  let raw : Raw₀ α (fun _ => β) := ⟨m.inner.val,m.inner.property.size_buckets_pos⟩
-  have perm := Raw₀.toListModel_map (m := raw) (f := f)
-  obtain ⟨⟨k',v'⟩,mem,rfl,rfl⟩ := h
-  refine ⟨_,perm.mem_iff.mpr (List.mem_map.mpr ⟨⟨_,_⟩,mem,rfl⟩),rfl⟩
 
 private theorem lookup {p : Checked} (hit : p.findProc? name = some q) :
     (index p.proceduresByName)[name]? = some (q, Thunk.mk fun _ => uses q) := by
-  apply map_lookup
-  exact (Typing.Contracts.indexed _ _).trans hit
+  rw [index,Analysis.Associations.lookup_map,Typing.Contracts.indexed,hit]
+  rfl
 
 theorem forwarding_selected {p : Checked} (chosen : p.methods.select inst = .ok inst) (found : p.findProc? inst.name = some q)
     (bound : i < q.decl.args.length)

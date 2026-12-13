@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Scope.Imports
-import ViveProofs.Packages.BankWrites.Index
+import Vive.Analysis.Associations.Map
 import ViveProofs.Optimization.Parameters.Overrides
 
 /-! A direct lookup must name a lexical grant for the exact issued
@@ -43,7 +43,7 @@ theorem imported_iff (loaded : files.availableFamilies = .ok table) :
     change ((scopes.getD file {}).filter _)[name]? = some d ↔ _
     rw [filtered]
     simp only [Bool.not_eq_true',HashMap.contains_eq_isSome_getElem?]
-    simp only [scopes,Granted,HashMap.getD_eq_getD_getElem?,Packages.BankWrites.mapped]
+    simp only [scopes,Granted,HashMap.getD_eq_getD_getElem?,Vive.Analysis.Associations.lookup_map]
     cases files.names[file]? with
     | none => simp
     | some names => simp [Optimization.Parameters.Overrides.filterMap,Option.bind_eq_some,registry_iff]
