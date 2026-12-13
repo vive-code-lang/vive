@@ -1,99 +1,99 @@
 places: word
 
-fn threshold_flags src:bytes edit dst:mutbytes key
-  flags last = ..0
+pub fn threshold_flags src:bytes edit dst:mutbytes key
+  flags last:word := ..0
   for i in ..16
-    last = src.u16le[1 +% 2 *% i]
+    last = src.u16le[@1 +% 2 *% i]
     flags |= (key <= (last & 32767)) <<% i
-  dst.u16le[0] = flags
-  dst.u16le[2] = last
+  dst.u16le[@0] = flags
+  dst.u16le[@2] = last
 
-fn double_row src:bytes edit dst:mutbytes row count
+pub fn double_row src:bytes edit dst:mutbytes row count
   for i in ..count
     dst[row *% 2 +% i] = src[(row >> 1) *% 4 +% (i >> 1)]
 
-fn distance_bins src limits:bytes edit dst:mutbytes
+pub fn distance_bins src limits:bytes edit dst:mutbytes
   for i in ..dst.len
-    control = limits[i]
-    distance = src[i] -% (control & 127)
+    control := limits[i]
+    distance := src[i] -% (control & 127)
     dst[i] = min(distance >> 2, control >> 3)
 
-fn running_peak src:bytes edit dst:mutbytes count seed flip =>
-  best = seed
+pub fn running_peak(src:bytes, edit dst:mutbytes, count seed flip):word
+  best := seed
   for i in ..count
-    key = src.u32le[4 *% i] ^ flip
+    key := src.u32le[@4 *% i] ^ flip
     best = max(best key)
-    dst.u32le[4 *% i] = best ^ flip
-  best
+    dst.u32le[@4 *% i] = best ^ flip
+  return best
 
-family Packed(name,bits)
-  fn {name} edit dst:mutbytes a b
-    d = lane.absdiff(a,b,bits)
-    dst.u64le[0] = lane.reduce_add(d,bits)
-    dst.u64le[8] = lane.dot(a,b,bits)
-    dst.u64le[16] = lane.avg(a,b,bits)
-    dst.u64le[24] = lane.avg_up(a,b,bits)
-    dst.u64le[32] = lane.add_sat(a,b,bits)
-    dst.u64le[40] = lane.sub_sat(a,b,bits)
-    dst.u64le[48] = lane.sub(lane.add(a,b,bits),lane.mul(a,b,bits),bits)
-    dst.u64le[56] = lane.shl(lane.min(a,b,bits),b,bits)
-    dst.u64le[64] = lane.shr(lane.max(a,b,bits),a,bits)
-    dst.u64le[72] = lane.splat(b,bits)
-    dst.u64le[80] = lane.widen_lo(a,bits)
-    dst.u64le[88] = lane.widen_hi(b,bits)
-    dst.u64le[96] = lane.pack(a,b,bits)
+pub family Packed(name,bits)
+  pub fn {name} edit dst:mutbytes a b
+    d := lane.absdiff(a,b,bits)
+    dst.u64le[@0] = lane.reduce_add(d,bits)
+    dst.u64le[@8] = lane.dot(a,b,bits)
+    dst.u64le[@16] = lane.avg(a,b,bits)
+    dst.u64le[@24] = lane.avg_up(a,b,bits)
+    dst.u64le[@32] = lane.add_sat(a,b,bits)
+    dst.u64le[@40] = lane.sub_sat(a,b,bits)
+    dst.u64le[@48] = lane.sub(lane.add(a,b,bits),lane.mul(a,b,bits),bits)
+    dst.u64le[@56] = lane.shl(lane.min(a,b,bits),b,bits)
+    dst.u64le[@64] = lane.shr(lane.max(a,b,bits),a,bits)
+    dst.u64le[@72] = lane.splat(b,bits)
+    dst.u64le[@80] = lane.widen_lo(a,bits)
+    dst.u64le[@88] = lane.widen_hi(b,bits)
+    dst.u64le[@96] = lane.pack(a,b,bits)
 instantiate Packed(bytes8,8)
 instantiate Packed(halves4,16)
 instantiate Packed(ints2,32)
 
-family PairedMask(name, cell, step, stride)
-  fn {name} edit dst:mutbytes source mask output first limit
+pub family PairedMask(name, cell, step, stride)
+  pub fn {name} edit dst:mutbytes source mask output first limit
     for i in first..limit
-      x = dst.cell[source +% stride *% i]
-      y = dst.cell[mask +% step *% i]
-      dst.cell[output +% step *% i] = x ^ y
+      x := dst.{cell}[@source +% stride *% i]
+      y := dst.{cell}[@mask +% step *% i]
+      dst.{cell}[@output +% step *% i] = x ^ y
 instantiate PairedMask(paired_half, u16le, 2, 4)
 instantiate PairedMask(paired_mask, u32le, 4, 8)
 
-family PitchedMask(name, stride)
-  fn {name} edit dst:mutbytes rows pitch source mask output first count
-    last = 0
+pub family PitchedMask(name, stride)
+  pub fn {name} edit dst:mutbytes rows pitch source mask output first count
+    last := 0
     for row in first..rows
-      start = row *% pitch
-      x = source +% start
-      y = start +% mask
-      z = output +% start
+      start := row *% pitch
+      x := source +% start
+      y := start +% mask
+      z := output +% start
       for i in ..count
-        last = dst.u32le[x +% stride *% i] ^ dst.u32le[y +% 4 *% i]
-        dst.u32le[z +% 4 *% i] = last
-    dst.u32le[0] = last
+        last = dst.u32le[@x +% stride *% i] ^ dst.u32le[@y +% 4 *% i]
+        dst.u32le[@z +% 4 *% i] = last
+    dst.u32le[@0] = last
 instantiate PitchedMask(pitched_mask, 8)
 instantiate PitchedMask(dense_mask, 4)
 
-fn split_mask src:bytes edit dst:mutbytes rows pitch source mask output first count px py
-  last = 0
+pub fn split_mask src:bytes edit dst:mutbytes rows pitch source mask output first count px py
+  last := 0
   for row in first..rows
-    x = source +% row *% px
-    y = mask +% row *% py
-    z = output +% row *% pitch
+    x := source +% row *% px
+    y := mask +% row *% py
+    z := output +% row *% pitch
     for i in ..count
-      last = src.u32le[x +% 8 *% i] ^ dst.u32le[y +% 4 *% i]
-      dst.u32le[z +% 4 *% i] = last
-  dst.u32le[0] = last
+      last = src.u32le[@x +% 8 *% i] ^ dst.u32le[@y +% 4 *% i]
+      dst.u32le[@z +% 4 *% i] = last
+  dst.u32le[@0] = last
 
-fn extract_field src:bytes edit dst:mutbytes field width low count
-  shift = if low then 0 else (field % (32 / width)) *% width
-  mask = (1 <<% width) -% 1
+pub fn extract_field src:bytes edit dst:mutbytes field width low count
+  shift:word := if low != 0 then 0 else (field % (32 / width)) *% width
+  mask := (1 <<% width) -% 1
   for i in ..count
-    dst[i] = (src.u32le[4 *% i] >> shift) & mask
+    dst[i] = (src.u32le[@4 *% i] >> shift) & mask
 
-fn extract_bit src:bytes edit dst:mutbytes field count
+pub fn extract_bit src:bytes edit dst:mutbytes field count
   extract_field(src, edit dst, field 1 0 count)?
 
-family FieldCopy(name, cell, ss, ds)
-  fn {name} src:bytes edit dst:mutbytes origin target first limit
+pub family FieldCopy(name, cell, ss, ds)
+  pub fn {name} src:bytes edit dst:mutbytes origin target first limit
     for i in first..limit
-      dst.cell[target +% ds *% i] = src.cell[origin +% ss *% i]
+      dst.{cell}[@target +% ds *% i] = src.{cell}[@origin +% ss *% i]
 instantiate FieldCopy(take_half, u16le, 4, 2)
 instantiate FieldCopy(put_half, u16le, 2, 4)
 instantiate FieldCopy(copy_half, u16le, 4, 4)
@@ -103,21 +103,21 @@ instantiate FieldCopy(reverse_in, u32le, 0xfffffffffffffffc, 4)
 instantiate FieldCopy(reverse_both, u48le, 0xfffffffffffffffa, 0xfffffffffffffffa)
 instantiate FieldCopy(reverse_odd, u48le, 6, 0xfffffffffffffffa)
 
-fn checked_reverse src:bytes edit dst:mutbytes origin
+pub fn checked_reverse src:bytes edit dst:mutbytes origin
   for i in ..dst.len
     dst[i] = src[origin +% 0xffffffffffffffff * i]
 
 static for op in [and or xor]
   static for cell step in [u8 1, u16le 2, u32le 4]
-    fn running_{op}_{cell}(edit bank:mutbytes, source target count seed mask:word) -> result:word
-      state = seed
+    pub fn running_{op}_{cell}(edit bank:mutbytes, source target count seed mask:word) -> result:word
+      state := seed
       for i in ..count
-        x = bank.cell[source +% step *% i]
+        x := bank.{cell}[@source +% step *% i]
         op state state x
-        bank.cell[target +% step *% i] = state ^ mask
+        bank.{cell}[@target +% step *% i] = state ^ mask
       return state
 
-static table PrefixCases
+pub static table PrefixCases
   total +% u8 1 255
   difference -% u16le 2 65535
   product *% u32le 4 0xffffffff
@@ -125,66 +125,66 @@ static table PrefixCases
   total64 +% u64le 8 0xffffffffffffffff
 
 static for name join cell size bits in PrefixCases
-  fn prefix_{name} edit bank:mutbytes src dst first limit seed flip =>
-    state = seed
+  pub fn prefix_{name}(edit bank:mutbytes, src dst first limit seed flip):word
+    state := seed
     for i in first..limit
-      place x = bank.cell[src +% size *% i]
-      state = if !i then x else (state join x) & bits
-      bank.cell[dst +% size *% i] = (state ^ flip) & bits
+      place x = bank.{cell}[@src +% size *% i]
+      state = if i == 0 then x else (state join x) & bits
+      bank.{cell}[@dst +% size *% i] = (state ^ flip) & bits
     return state
 
-fn prefix_least edit bank:mutbytes src dst first limit seed flip =>
-  state = seed
+pub fn prefix_least(edit bank:mutbytes, src dst first limit seed flip):word
+  state := seed
   for i in first..limit
-    x = bank.u16le[src +% 2 *% i]
-    if !i then state = x
+    x := bank.u16le[@src +% 2 *% i]
+    if i == 0 then state = x
     else state = if (x ^ flip) < (state ^ flip) then x else state
-    bank.u16le[dst +% 2 *% i] = (state ^ flip) & 65535
+    bank.u16le[@dst +% 2 *% i] = (state ^ flip) & 65535
   return state
 
-fn divide_pairs src:bytes edit dst:mutbytes
+pub fn divide_pairs src:bytes edit dst:mutbytes
   for i in ..(src.len / 8)
-    at = i *% 8
-    n = src.u32le[at]
-    d = src.u32le[at +% 4]
+    at := i *% 8
+    n := src.u32le[@at]
+    d := src.u32le[@at +% 4]
     divmod q r n d ?
-    dst.u32le[at] = q
-    dst.u32le[at +% 4] = r
+    dst.u32le[@at] = q
+    dst.u32le[@at +% 4] = r
 
-private shift_cell how prev x =>
-  how == 2 => (prev <<% x) & 255
-  how == 4 => (prev >>% x) & 255
-  how < 4 => ((prev >>% x) +% x) & 255
-  ((prev >> 1) +% x) & 255
+fn shift_cell(how prev x):word
+  if how == 2 return (prev <<% x) & 255
+  if how == 4 return (prev >>% x) & 255
+  if how < 4 return ((prev >>% x) +% x) & 255
+  return ((prev >> 1) +% x) & 255
 
-private compare_cell how prev x =>
-  how == 0 => prev == x
-  how == 1 => ~prev & 255
-  how == 5 => (prev +% 37) & 255
-  how == 128 => (prev ^ 128) < (x ^ 128)
-  shift_cell(..)?
+fn compare_cell(how prev x):word
+  if how == 0 return prev == x
+  if how == 1 return ~prev & 255
+  if how == 5 return (prev +% 37) & 255
+  if how == 128 return (prev ^ 128) < (x ^ 128)
+  return shift_cell(..)?
 
-fn prefix_compare edit bank:mutbytes src dst first limit seed how =>
-  state = seed
+pub fn prefix_compare(edit bank:mutbytes, src dst first limit seed how):word
+  state := seed
   for i in first..limit
-    x = bank[src +% i]
-    state = if !i then x else compare_cell(how state x)?
+    x := bank[src +% i]
+    state = if i == 0 then x else compare_cell(how state x)?
     place out = bank[dst +% i]
-    out = if seed then (state ^ how) & 255 else state
-  state
+    out = if seed != 0 then (state ^ how) & 255 else state
+  return state
 
-fn prefix_toggle edit bank:mutbytes src dst first limit seed flip =>
-  state = seed
+pub fn prefix_toggle(edit bank:mutbytes, src dst first limit seed flip):word
+  state := seed
   for i in first..limit
-    x = bank.u64le[src +% 8 *% i]
-    state = if !i then x else (state != 0) ^ (x != 0)
-    bank.u64le[dst +% 8 *% i] = state ^ flip
-  state
+    x := bank.u64le[@src +% 8 *% i]
+    state = if i == 0 then x else (state != 0) ^ (x != 0)
+    bank.u64le[@dst +% 8 *% i] = state ^ flip
+  return state
 
 static for bits in [32 64]
-  fn divide_row_{bits} src:bytes edit dst:mutbytes divisor
+  pub fn divide_row_{bits} src:bytes edit dst:mutbytes divisor
     for i in ..(src.len / (bits / 8))
-      n = src.u{bits}le[i *% (bits / 8)]
+      n := src.u{bits}le[@i *% (bits / 8)]
       divmod q r n divisor ?
-      dst.u{bits}le[i *% (bits / 4)] = q
-      dst.u{bits}le[i *% (bits / 4) +% (bits / 8)] = r
+      dst.u{bits}le[@i *% (bits / 4)] = q
+      dst.u{bits}le[@i *% (bits / 4) +% (bits / 8)] = r

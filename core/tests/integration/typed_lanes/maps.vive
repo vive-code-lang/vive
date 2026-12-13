@@ -1,216 +1,215 @@
-pub imports channels
-import ../../../std/view_fold.vive
-import ../../../std/byte_views.vive
-import ../../fixtures/media/planar.vive
+pub import "channels.vive" (channel_difference, channel_dot_difference, split_ratio)
+import std.view_fold (ColumnSums, PairwiseColumnSums, PairwiseSum, RowSums)
+import std.byte_views (byte_split_mut)
+import "../../fixtures/media/planar.vive" (sws_planar_rgb)
 
-fragment AddRows output start
+fragment AddRows syntax output syntax start local i offset x y
   for i in start..16
-    offset = 4 * i
-    x = bank.u32le[first +% offset]
-    y = bank.u32le[second +% offset]
-    bank.u32le[output +% offset] = (x +% y) & u32.max
+    offset := 4 * i
+    x := bank.u32le[@first +% offset]
+    y := bank.u32le[@second +% offset]
+    bank.u32le[@output +% offset] = (x +% y) & u32.max
 
 # Two rows of one mutable view can coincide or overlap in either direction.
-fn add_rows(edit bank:mutbytes, dest source pitch start:word)
-  first second = dest *% pitch, source *% pitch
+pub fn add_rows(edit bank:mutbytes, dest source pitch start:word)
+  first second := dest *% pitch, source *% pitch
   expand AddRows first start
 
 # Multiplication can wrap and move two rows closer together. At index
 # word.max / 68 the product fits, but adding the tag offset wraps.
 static for (name, mask) in [(tagged_rows,255), (wrapped_rows,0xffffffffffffffff), (last_row,0x3c3c3c3c3c3c3c3)]
-  fn name(edit bank:mutbytes, dest source:word)
-    first = (dest & mask) *% 68
-    second = (source & mask) *% 68
+  pub fn name(edit bank:mutbytes, dest source:word)
+    first := (dest & mask) *% 68
+    second := (source & mask) *% 68
     guard bank[first +% 64] != 0, bank[second +% 64] != 0
     expand AddRows first 0
 
 # The last input can have its own checked row tag or a raw byte offset.
-static for (name, tagged) in [(tagged_sum,1), (offset_sum,0)]
-  fn name(edit bank:mutbytes, dest left right:word)
-    output first = (each [dest left] & 255) *% 68
+static for (name, tagged) in [(tagged_sum,true), (offset_sum,false)]
+  pub fn name(edit bank:mutbytes, dest left right:word)
+    output first := (each [dest left] & 255) *% 68
     guard bank[output +% 64] != 0, bank[first +% 64] != 0
-    second = right
+    second := right
     static if tagged
       second = (right & 255) *% 68
       guard bank[second +% 64] != 0
     expand AddRows output 0
 
 # A final short group also works for big-endian comparisons.
-fn brighten(edit bank:mutbytes, first second:word)
+pub fn brighten(edit bank:mutbytes, first second:word)
   for i in ..23
-    at = i * 2
-    x = bank.u16be[first +% at]
-    y = bank.u16be[second +% at]
-    bank.u16be[first +% at] = max(x y)
+    at := i * 2
+    x := bank.u16be[@first +% at]
+    y := bank.u16be[@second +% at]
+    bank.u16be[@first +% at] = max(x y)
 
 # The advancing counter fits a nibble throughout the strict prefix.
 # An inclusive final lap at 16 still refuses the byte store.
-fn tint_through(src:bytes, edit dst:mutbytes, first count:word)
-  stop = (count & 15) + 1
-  i = first
+pub fn tint_through(src:bytes, edit dst:mutbytes, first count:word)
+  stop := (count & 15) + 1
+  i := first
   while i <= stop
     dst[i] = src[i] ^ (i << 4)
     i += 1
 
-fn converted_rows(keys:bytes, edit dst:mutbytes, rows width pitch:word)
+pub fn converted_rows(keys:bytes, edit dst:mutbytes, rows width pitch:word)
   for row in ..rows
-    key = keys.u32le[row *% 4]
-    base = row *% pitch
+    key := keys.u32le[@row *% 4]
+    base := row *% pitch
     for col in ..width
-      index = base +% 4 *% col
-      raw = dst.u32le[index]
+      index := base +% 4 *% col
+      raw := dst.u32le[@index]
       let value:f32
       fp.of_word value raw
-      dst.u32le[index] = value.bits ^ key
+      dst.u32le[@index] = value.bits ^ key
 
-fn finite_words(src:bytes, edit dst:mutbytes, n:word)
+pub fn finite_words(src:bytes, edit dst:mutbytes, n:word)
   for i in ..n
-    dst[i] = f32(src.u32le[4 *% i]).bits < f32.inf.bits
+    dst[i] = f32(src.u32le[@4 *% i]).bits < f32.inf.bits
 
-type Pixel = bytes<u32le>
+pub type Pixel = bytes<u32le>
 
-fn color_cells edit dst:mutbytes split:word
+pub fn color_cells edit dst:mutbytes split:word
   for i in ..(dst.len >> 2)
-    v = i
+    v := i
     if i < split
       v = v +% 1
-      if i & 1 then v ^= 2
+      if i & 1 != 0 then v ^= 2
     dst.Pixel[i] = v.low
 
-type Position = bytes<u64be>
+pub type Position = bytes<u64be>
 
-fn relative_cells edit dst:mutbytes split:word
+pub fn relative_cells edit dst:mutbytes split:word
   for i in ..(dst.len / 8)
-    pos = i
+    pos := i
     if i >= split then pos = i -% split
     dst.Position[i] = pos
 
-fn copy_after_extent(src:bytes, edit dst:mutbytes, n:word)
+pub fn copy_after_extent(src:bytes, edit dst:mutbytes, n:word)
   for i in ..n
     dst[src.len +% i] = src[i]
 
-fn copy_before_extent(src:bytes, edit dst:mutbytes, n:word)
+pub fn copy_before_extent(src:bytes, edit dst:mutbytes, n:word)
   for i in ..n
     dst[127 -% (src.len +% i)] = src[i]
 
-fn copy_cells(src:bytes, edit dst:mutbytes, row first n:word)
+pub fn copy_cells(src:bytes, edit dst:mutbytes, row first n:word)
   for i in ..n
-    dst.Pixel[first +% i] = src.u32le[(row <<% 3) +% (i <<% 2)]
+    dst.Pixel[first +% i] = src.u32le[@(row <<% 3) +% (i <<% 2)]
 
-fn mark_cells(edit dst:mutbytes, first limit:word) -> :word
-  sum = 0
+pub fn mark_cells(edit dst:mutbytes, first limit:word):word
+  sum := 0
   for i in first..limit
-    value = dst.Pixel[i]
-    if !value return sum
+    value := dst.Pixel[i]
+    if value == 0 return sum
     sum = sum *% 17 +% value
     dst.Pixel[i] = value | 1
   return sum
 
-fn split_halves(src:bytes, edit dst:mutbytes, offset count:word)
+pub fn split_halves(src:bytes, edit dst:mutbytes, offset count:word)
   for i in ..count
-    value := src.u32le[4 *% i]
-    dst.u16le[2 *% i] = value & 65535
-    dst.u16le[offset +% 2 *% i] = value >> 16
+    value := src.u32le[@4 *% i]
+    dst.u16le[@2 *% i] = value & 65535
+    dst.u16le[@offset +% 2 *% i] = value >> 16
 
-fn split_views(src:bytes, edit dst:mutbytes, offset first count:word)
+pub fn split_views(src:bytes, edit dst:mutbytes, offset first count:word)
   low high := byte_split_mut(edit dst, offset)?
   for i in first..count
-    x := src.u32le[4 *% i]
-    low.u16le[2 *% i] = x & 65535
-    high.u16le[2 *% i] = x >> 16
+    x := src.u32le[@4 *% i]
+    low.u16le[@2 *% i] = x & 65535
+    high.u16le[@2 *% i] = x >> 16
 
-fn square_planes(edit dst:mutbytes, start limit:word)
+pub fn square_planes(edit dst:mutbytes, start limit:word)
   for i in start..limit
-    x := dst.f32le[4 *% i]
+    x := dst.f32le[@4 *% i]
     y := x * x
     z := x + y
-    dst.f32le[4 *% i] = y
-    dst.f32le[128 +% 4 *% i] = z
+    dst.f32le[@4 *% i] = y
+    dst.f32le[@128 +% 4 *% i] = z
 
-fn pair_exponents(a b:bytes, edit dst:mutbytes, n:word)
+pub fn pair_exponents(a b:bytes, edit dst:mutbytes, n:word)
   for i in ..n
-    pos = 4 *% i
-    x := a.f32le[pos]
-    y := b.f32le[pos]
-    left = (x * x).bits & f32.inf.bits
-    right = f32.inf.bits & (y * y).bits
-    dst.f32le[pos] = f32(max(left right) >> 23)
+    pos := 4 *% i
+    x := a.f32le[@pos]
+    y := b.f32le[@pos]
+    left := (x * x).bits & f32.inf.bits
+    right := f32.inf.bits & (y * y).bits
+    dst.f32le[@pos] = f32(max(left right) >> 23)
 
-fn selected_word(x y:bytes, edit dst:mutbytes, mode n:word)
+pub fn selected_word(x y:bytes, edit dst:mutbytes, mode n:word)
   for i in ..n
-    at = 8 *% i
-    a = x.u64le[at]
-    dst.u64le[at] =
-      mode == 3 => a ^ 255
-      mode == 5 => a & y.u64le[at]
-      _ => a ^ mode
+    at := 8 *% i
+    a := x.u64le[@at]
+    if mode == 3 then dst.u64le[@at] = a ^ 255
+    else if mode == 5 then dst.u64le[@at] = a & y.u64le[@at]
+    else dst.u64le[@at] = a ^ mode
 
-fn selected_default(src:bytes, edit dst:mutbytes, mode:word)
+pub fn selected_default(src:bytes, edit dst:mutbytes, mode:word)
   for i in ..dst.len
-    a = dst[i]
-    dst[i] =
-      static for key in [3 5 7 11 13 17 19 23]
-        mode == key => a ^ key
-      _ => src[i]
+    a := dst[i]
+    match mode
+      static expand key in [3 5 7 11 13 17 19 23]
+        key => dst[i] = a ^ key
+      _ => dst[i] = src[i]
 
-fn selected_square(src:bytes, edit dst:mutbytes, n:word)
+pub fn selected_square(src:bytes, edit dst:mutbytes, n:word)
   for i in ..n
-    pos = 4 *% i
-    raw = if src.len then src.u32le[pos] else dst.u32le[pos]
+    pos := 4 *% i
+    raw := if src.len != 0 then src.u32le[@pos] else dst.u32le[@pos]
     x := f32.from_bits(raw)?
-    bits = (x * x).bits
-    magnitude = bits & 0x7fffffff
+    bits := (x * x).bits
+    magnitude := bits & 0x7fffffff
     select.lt result f32.inf.bits magnitude 0x7fc00000 bits
-    dst.u32le[pos] = result
+    dst.u32le[@pos] = result
 
-fn shared_product(src:bytes, edit dst:mutbytes, n:word)
+pub fn shared_product(src:bytes, edit dst:mutbytes, n:word)
   for i in ..n
-    x := src.f32le[4 * i]
-    wide = (x + x).bits *% 9
-    adjusted = wide *% 3 +% 19
+    x := src.f32le[@4 * i]
+    wide := (x + x).bits *% 9
+    adjusted := wide *% 3 +% 19
     select.lt value u32.max wide adjusted 23
-    dst.u32le[4 * i] = value.low
+    dst.u32le[@4 * i] = value.low
 
-fragment WriteSums rows
-  expand RowSums rows n 4 src pos (src.f32le[pos])
+fragment WriteSums syntax rows
+  expand RowSums rows n 4 src pos (src.f32le[@pos])
   static for j, value row in rows
-    dst.f32le[4 * j] = value
+    dst.f32le[@4 * j] = value
 
-fn ordered_sums [wrapping] (a b c d e:bytes, edit dst:mutbytes, n:word)
+pub fn ordered_sums [wrapping] (a b c d e:bytes, edit dst:mutbytes, n:word)
   expand WriteSums [aa a, bb b, cc c, dd d, ee e]
 
-fn seeded_sums [wrapping] (a b c d:bytes, edit dst:mutbytes, n:word)
+pub fn seeded_sums [wrapping] (a b c d:bytes, edit dst:mutbytes, n:word)
   expand WriteSums [aa a, bb b, cc c, dd d]
 
 static for bits in [32 64]
-  fn pairwise_sum{bits}(edit dst:mutbytes, leaves:word)
+  pub fn pairwise_sum{bits}(edit dst:mutbytes, leaves:word)
     expand PairwiseSum bits dst leaves
 
-  fn pairwise_columns{bits}(edit dst:mutbytes, leaves columns pitch:word)
+  pub fn pairwise_columns{bits}(edit dst:mutbytes, leaves columns pitch:word)
     expand PairwiseColumnSums bits dst leaves columns pitch
 
-fn normalized_columns(src:bytes, edit dst:mutbytes, start scale rows:word)
-  length = dst.len
+pub fn normalized_columns(src:bytes, edit dst:mutbytes, start scale rows:word)
+  length := dst.len
   let row:bytes
   bytes.window row src start length scale rows 0 ?
-  size = row.len / 4
+  size := row.len / 4
   expand ColumnSums 32 dst src size rows start scale
   for i in ..size
-    bits = dst.u32le[4 * i]
-    magnitude = bits & i32.max
+    bits := dst.u32le[@4 * i]
+    magnitude := bits & i32.max
     select.lt value f32.inf.bits magnitude f32.nan.bits bits
-    dst.u32le[4 * i] = value
+    dst.u32le[@4 * i] = value
 
-fn subtract_broadcast(src:bytes, edit dst:mutbytes, n:word)
-  offset = src.u32be[0]
+pub fn subtract_broadcast(src:bytes, edit dst:mutbytes, n:word)
+  offset := src.u32be[@0]
   for i in ..n
-    delta = dst.u32le[4 *% i]
+    delta := dst.u32le[@4 *% i]
     x := f32.from_bits(delta)?
     y := f32.from_bits(offset)?
-    dst.u32le[4 *% i] = (x - y).bits
+    dst.u32le[@4 *% i] = (x - y).bits
 
 # Every row subtracts from the same columns. The last lane can stop the loop.
-proc subtract_rows in src:bytes dst:mutbytes width:word pitch:word rows:word ok = err =
+pub proc subtract_rows in src:bytes dst:mutbytes width:word pitch:word rows:word ok = err =
   locals row:word col:word base:word pos:word index:word x:word y:word a:f32 b:f32
   set row 0
   set y 0
@@ -235,12 +234,12 @@ advance: lt y 2147483648 else done
 done: return ok
 end
 
-proc mark_bits in src:bytes dst:mutbytes seed:word start:word ok = err =
+pub proc mark_bits in src:bytes dst:mutbytes seed:word start:word ok = err =
   call mark_columns src dst seed start ?
   return ok
 end
 
-proc mark_pair in src:bytes dst:mutbytes seed:word start:word ok = err =
+pub proc mark_pair in src:bytes dst:mutbytes seed:word start:word ok = err =
   locals sum:word
   call mark_columns src dst seed start ?
   bytes.read sum dst 0 u64le ?
@@ -248,7 +247,7 @@ proc mark_pair in src:bytes dst:mutbytes seed:word start:word ok = err =
   return ok
 end
 
-private proc mark_columns in src:bytes dst:mutbytes seed:word start:word ok = err =
+proc mark_columns in src:bytes dst:mutbytes seed:word start:word ok = err =
   locals bit:word x:word flag:word value:word acc:word
   set bit start
   set acc seed
@@ -265,7 +264,7 @@ done: bytes.write dst 0 u64le acc ?
   return ok
 end
 
-private proc sample_exponent in distance:word bias:f32 value?:word ok = value err =
+proc sample_exponent in distance:word bias:f32 value?:word ok = value err =
   locals sample:f32 shifted:f32 root:f32 bits:word
   fp.of_word sample distance
   fp.add shifted sample bias
@@ -276,7 +275,7 @@ private proc sample_exponent in distance:word bias:f32 value?:word ok = value er
   return ok
 end
 
-proc exponent_map in src:bytes dst:mutbytes origin:word bias_bits:word ok = err =
+pub proc exponent_map in src:bytes dst:mutbytes origin:word bias_bits:word ok = err =
   locals pos:word stop:word byte:word value?:word bias:f32
   fp.from_bits bias bias_bits ?
   bytes.len stop dst
@@ -293,7 +292,7 @@ done: return ok
 end
 
 # Both arms produce the input to one FP expression. Only the low arm may refuse.
-private proc fold_byte in x:word reject:word distance?:word ok = distance err =
+proc fold_byte in x:word reject:word distance?:word ok = distance err =
   lt x 128 -> low high
 low: eq x reject -> refused copy
 copy: set distance x
@@ -303,7 +302,7 @@ measure: return ok
 refused: return err
 end
 
-proc sample_map in src:bytes dst:mutbytes stop:word reject:word bias_bits:word ok = err =
+pub proc sample_map in src:bytes dst:mutbytes stop:word reject:word bias_bits:word ok = err =
   locals pos:word byte:word distance?:word value?:word bias:f32
   fp.from_bits bias bias_bits ?
   set pos 0
@@ -320,47 +319,47 @@ done: return ok
 end
 
 static for (name, changing) in [(optional_payload, 0), (alternating_payload, 1)]
-  fn name(src extra:bytes, edit dst:mutbytes, val mode:word)
+  pub fn name(src extra:bytes, edit dst:mutbytes, val mode:word)
     for i in ..src.len
       value := src[i] +% mode
       if mode < 7 then value ^= extra[i]
       dst[i] = value & 255
-      if changing then mode ^= 1
+      if changing != 0 then mode ^= 1
 
-private fn payload_word(src:bytes, i narrow:word) -> value:word
-  if narrow then value = src.u16le[2 *% i] <<% 16
-  else value = src.u32le[4 *% i]
+fn payload_word(src:bytes, i narrow:word) -> value:word
+  if narrow != 0 then value = src.u16le[@2 *% i] <<% 16
+  else value = src.u32le[@4 *% i]
 
 static for (name, changing) in [(payload_width, 0), (alternating_width, 1)]
-  fn name(src:bytes, edit dst:mutbytes, val narrow:word)
+  pub fn name(src:bytes, edit dst:mutbytes, val narrow:word)
     for i in ..(dst.len / 4)
-      dst.u32le[4 *% i] = payload_word(src i narrow)?
-      if changing then narrow ^= 1
+      dst.u32le[@4 *% i] = payload_word(src i narrow)?
+      if changing != 0 then narrow ^= 1
 
-fn selected_inputs(src other:bytes, edit dst:mutbytes, left right pitch offset:word)
+pub fn selected_inputs(src other:bytes, edit dst:mutbytes, left right pitch offset:word)
   for row in ..2
     first := row *% 34
     second := row *% pitch
     out := offset +% first
     for i in ..17
       at := first +% 2 *% i
-      a := if left then dst.u16le[at] else src.u16le[at]
+      a := if left != 0 then dst.u16le[@at] else src.u16le[@at]
       at = second +% 2 *% i
-      b := if right == 2 then dst.u16le[at] else other.u16le[at]
-      dst.u16le[out +% 2 *% i] = ((a ^ b) +% 1) & 65535
+      b := if right == 2 then dst.u16le[@at] else other.u16le[@at]
+      dst.u16le[@out +% 2 *% i] = ((a ^ b) +% 1) & 65535
 
-fn selected_sum(src other:bytes, edit dst:mutbytes, held:word)
+pub fn selected_sum(src other:bytes, edit dst:mutbytes, held:word)
   for i in ..(dst.len / 4)
     at := 4 *% i
-    bits := if held then dst.u32le[at] else src.u32le[at]
+    bits := if held != 0 then dst.u32le[@at] else src.u32le[@at]
     a := f32.from_bits(bits)?
-    b := f32.from_bits(other.u32le[at])?
+    b := f32.from_bits(other.u32le[@at])?
     bits = (a + b).bits
     magnitude := bits & i32.max
     select.lt bits f32.inf.bits magnitude f32.nan.bits bits
-    dst.u32le[at] = bits
+    dst.u32le[@at] = bits
 
-fn threshold_mask(src:bytes, edit dst:mutbytes)
+pub fn threshold_mask(src:bytes, edit dst:mutbytes)
   for i in ..dst.len
     bits := src[i]
     magnitude := bits & 127
@@ -372,51 +371,51 @@ fn threshold_mask(src:bytes, edit dst:mutbytes)
     select.lt tag 17 magnitude 1 0
     dst[i] = value ^ tag
 
-fn nested_masks(src:bytes, edit dst:mutbytes, key bits:word)
+pub fn nested_masks(src:bytes, edit dst:mutbytes, key bits:word)
   guard src.len == dst.len
   mask := bits & 0xffffffff
   for i, x in src.u8
-    value = x +% key
+    value := x +% key
     value = value *% key
     value = value -% key
     value = value & mask
     value = value +% key
     dst[i] = value & 255
 
-fn collect_bits(src:bytes, edit dst:mutbytes, count seed:word)
-  common seen sum = seed seed 0
-  low high = seed seed
+pub fn collect_bits(src:bytes, edit dst:mutbytes, count seed:word)
+  common seen low high:word := seed
+  sum := 0
   on fail goto done
   for i in ..count
-    value = src.u16be[2 *% i]
+    value := src.u16be[@2 *% i]
     common = value & common
     seen |= value
     sum +%= value
     low = min(value low)
     high = max(high value)
   done:
-  dst.u64le[0] = common
-  dst.u64le[8] = seen
-  dst.u64le[16] = sum
-  dst.u64le[24] = low
-  dst.u64le[32] = high
+  dst.u64le[@0] = common
+  dst.u64le[@8] = seen
+  dst.u64le[@16] = sum
+  dst.u64le[@24] = low
+  dst.u64le[@32] = high
 
-fn pack_octets(src:bytes, edit dst:mutbytes, first:word)
+pub fn pack_octets(src:bytes, edit dst:mutbytes, first:word)
   for group in ..dst.len
-    start = group *% 8
-    mask = 0
+    start := group *% 8
+    mask := 0
     for bit in first..8
       mask |= (src[start +% bit] & 1) << bit
     dst[group] = mask & 255
 
-fn intersect_flags(src:bytes, edit dst:mutbytes)
-  mask = word.max
+pub fn intersect_flags(src:bytes, edit dst:mutbytes)
+  mask := word.max
   for i in ..32
     mask &= (src[i] & 1) << i
-  dst.u64le[0] = mask
+  dst.u64le[@0] = mask
 
-fn retain_full(src:bytes, edit dst:mutbytes, bias:word) -> result:word
-  last = 0
+pub fn retain_full(src:bytes, edit dst:mutbytes, bias:word) -> result:word
+  last := 0
   on fail return last
   for i in ..src.len
     v := src[i] +% bias
@@ -424,33 +423,33 @@ fn retain_full(src:bytes, edit dst:mutbytes, bias:word) -> result:word
     last = v
   return last
 
-fn retain_shifted(edit data:mutbytes, offset count bias:word) -> result:word
-  last = 0
+pub fn retain_shifted(edit data:mutbytes, offset count bias:word) -> result:word
+  last := 0
   on fail return last
   for i in ..count
-    pos = 2 *% i
-    x := data.u16le[pos]
+    pos := 2 *% i
+    x := data.u16le[@pos]
     v := bias +% x
     sub := bias -% x
     select.lt v x 128 v sub
-    data.u16le[offset +% pos] = v & 65535
+    data.u16le[@offset +% pos] = v & 65535
     last = v
   return last
 
-fn present_payload(src extra:bytes, edit dst:mutbytes, start key:word)
+pub fn present_payload(src extra:bytes, edit dst:mutbytes, start key:word)
   for i in ..dst.len
     value := src[start +% i]
-    if extra.len
+    if extra.len != 0
       value = (value +% extra[i]) ^ key
     dst[i] = value & 255
 
-fn endpoint_payload(src:bytes, edit dst:mutbytes, start:word)
+pub fn endpoint_payload(src:bytes, edit dst:mutbytes, start:word)
   for i in ..(dst.len / 2)
     at := start +% 2 *% i
-    value := if at == src.len then 0 else src.u16le[at]
-    dst.u16le[2 *% i] = value
+    value := if at == src.len then 0 else src.u16le[@at]
+    dst.u16le[@2 *% i] = value
 
-fn conditional_map(src:bytes, edit dst:mutbytes, reject:word)
+pub fn conditional_map(src:bytes, edit dst:mutbytes, reject:word)
   for i in ..dst.len
     value := src[i]
     if value < 128
@@ -460,13 +459,13 @@ fn conditional_map(src:bytes, edit dst:mutbytes, reject:word)
 
 # 4:2:0 requires room for nine chroma samples, writes eight pixel pairs,
 # and leaves the odd final pixel and physical row padding untouched.
-proc planar_rows in y:bytes u:bytes v:bytes dst:mutbytes written?:word ok = written err =
+pub proc planar_rows in y:bytes u:bytes v:bytes dst:mutbytes written?:word ok = written err =
   call sws_planar_rgb y u v dst 17 2 19 11 11 72 written ?
   return ok
 end
 
 # The same backing can feed a later lane from a byte of an earlier packed store.
-proc packed_cells in data:mutbytes cursor:word stop:word read_base:word write_base:word ok = err =
+pub proc packed_cells in data:mutbytes cursor:word stop:word read_base:word write_base:word ok = err =
   locals pos:word byte:word value:word
 head: lt cursor stop else done
   shr pos cursor 1
@@ -483,7 +482,7 @@ done: return ok
 end
 
 # The first lap has sqrt(+1); subsequent laps have sqrt(-1).
-proc carried_fenv in src:bytes dst:mutbytes ok = err =
+pub proc carried_fenv in src:bytes dst:mutbytes ok = err =
   locals i:word n:word value:word previous:f32 discarded?:f32
   set i 0
   bytes.len n src
@@ -499,7 +498,7 @@ loop: lt i n else done
   jump loop
 done: return ok
 end
-private proc put_record in record:mutbytes value:word reject:word ok = err =
+proc put_record in record:mutbytes value:word reject:word ok = err =
   bytes.write record 4 u16be value ?
   eq value reject -> refused low
 low:
@@ -509,7 +508,7 @@ refused:
   return err
 end
 
-proc scatter in src:bytes dst:mutbytes count:word reject:word ok = err =
+pub proc scatter in src:bytes dst:mutbytes count:word reject:word ok = err =
   locals i:word value:word off:word
   set i 0
 next:
@@ -523,7 +522,7 @@ done:
   return ok
 end
 
-proc scatter_in_place in dst:mutbytes count:word reject:word ok = err =
+pub proc scatter_in_place in dst:mutbytes count:word reject:word ok = err =
   locals i:word value:word off:word
   set i 0
 next:
@@ -537,14 +536,14 @@ done:
   return ok
 end
 
-fn stamp_pairs(edit dst:mutbytes, base:word, count:word)
+pub fn stamp_pairs(edit dst:mutbytes, base:word, count:word)
   for i in 0..count
-    pos = i *% 4
-    dst.u16be[pos +% 4] = 0x7100 | (i & 255)
-    sample = dst[pos +% base]
+    pos := i *% 4
+    dst.u16be[@pos +% 4] = 0x7100 | (i & 255)
+    sample := dst[pos +% base]
     dst[pos +% 6] = sample
 
-proc magnitude in dst:mutbytes raw:word ok = err =
+pub proc magnitude in dst:mutbytes raw:word ok = err =
   locals x:f64 xx:f64 r:f64 bits:word
   fp.from_bits x raw
   fp.mul xx x x
@@ -556,7 +555,7 @@ proc magnitude in dst:mutbytes raw:word ok = err =
 end
 
 # Both arms fit 32 bits, but the comparison and right shifts need the high half.
-private proc fold_word in x:word y?:word ok = y err =
+proc fold_word in x:word y?:word ok = y err =
   locals a:word b:word t:word
   shl a x 95
   shr t x 31
@@ -570,7 +569,7 @@ private proc fold_word in x:word y?:word ok = y err =
   return ok
 end
 
-proc fold_words in src:bytes dst:mutbytes stop:word ok = err =
+pub proc fold_words in src:bytes dst:mutbytes stop:word ok = err =
   locals i:word pos:word x:word y?:word
   set i 0
 head: lt i stop else done
@@ -586,15 +585,16 @@ done: return ok
 end
 
 # The captured operand and shift count have different bounds at each loop header.
-fn shift_fields(src:bytes, edit dst:mutbytes, stop:word, width:word)
+pub fn shift_fields(src:bytes, edit dst:mutbytes, stop:word, width:word)
   let bias by:word
+  let x y k high low other shifted mixed smaller:word
   static for (size, layout, mask) in [(4, u32le, 15), (8, u64le, 63)]
     if width == size
       bytes.read bias src 0 layout ?
       by = src[1] & mask
       for i in 0..stop
-        x = src.u64le[i *% 8]
-        y = src.u32le[i *% 8]
+        x = src.u64le[@i *% 8]
+        y = src.u32le[@i *% 8]
         k = x & 31
         high = (x >> k) & 0xffffffff
         low = y >> k
@@ -602,78 +602,78 @@ fn shift_fields(src:bytes, edit dst:mutbytes, stop:word, width:word)
         shifted = (bias >> 16) & 0xffffffff
         mixed = bias ^ y
         select.lt smaller mixed y mixed y
-        dst.u32le[i *% 4] = high ^ low ^ other ^ shifted ^ (y >> by) ^ smaller
+        dst.u32le[@i *% 4] = high ^ low ^ other ^ shifted ^ (y >> by) ^ smaller
 
-private fn shifted_mix(raw:word) -> out:word
-  x = raw >> 32
-  count = raw & 0xffffffff
-  moved = x <<% (count & 31)
+fn shifted_mix(raw:word) -> out:word
+  x := raw >> 32
+  count := raw & 0xffffffff
+  moved := x <<% (count & 31)
   select.lt field count 32 moved 0
-  square = x *% x
+  square := x *% x
   select.eq product count 0 x square
   out = (field & 0xffffffff) ^ (product & 0xffffffff) ^ (product >> 32)
 
-fn mix_fields(src:bytes, edit dst:mutbytes)
+pub fn mix_fields(src:bytes, edit dst:mutbytes)
   for i in 0..(src.len >> 3)
-    raw = src.u64le[i *% 8]
-    mixed = shifted_mix(raw)?
-    dst.u32le[i *% 4] = mixed
+    raw := src.u64le[@i *% 8]
+    mixed := shifted_mix(raw)?
+    dst.u32le[@i *% 4] = mixed
 
-fn maximum_square(src:bytes, edit dst:mutbytes)
-  best = 0
+pub fn maximum_square(src:bytes, edit dst:mutbytes)
+  best := 0
   for raw in src.u64le
-    mixed = shifted_mix(raw)?
+    mixed := shifted_mix(raw)?
     best = max(best mixed)
-  dst.u64le[0] = best *% best
+  dst.u64le[@0] = best *% best
 
-fn expand_dimensions(src:bytes, edit dst:mutbytes)
+pub fn expand_dimensions(src:bytes, edit dst:mutbytes)
   for i in 0..(src.len >> 2)
-    n = src.u32le[i *% 4] & 65535
-    if !n then n = 65536
-    dst.u64le[i *% 8] = n
+    n := src.u32le[@i *% 4] & 65535
+    if n == 0 then n = 65536
+    dst.u64le[@i *% 8] = n
 
-private fn shifted_score(x distance:u32) -> :u32
-  value = (x <<% distance) ^ (x -% 7)
+fn shifted_score(x distance:u32):u32
+  value := (x <<% distance) ^ (x -% 7)
   if value > 0xfffffff0 then value = 0
   return value
 
-fn typed_peak(src:bytes, edit dst:mutbytes, backward shift:word)
-  length = src.len >> 2
-  last = 4 *% (length -% 1)
-  distance = u32(shift)
+pub fn typed_peak(src:bytes, edit dst:mutbytes, backward shift:word)
+  length := src.len >> 2
+  last := 4 *% (length -% 1)
+  distance := u32(shift)
   best := u32(0)
   for i in ..length
-    offset = if backward then last -% i *% 4 else i *% 4
-    candidate = shifted_score(u32(src.u32le[offset]), distance)?
+    offset := if backward != 0 then last -% i *% 4 else i *% 4
+    candidate := shifted_score(u32(src.u32le[@offset]), distance)?
     best = max(best, candidate)
-    dst.u32le[4 *% i] = best.bits
+    dst.u32le[@4 *% i] = best.bits
 
-fn count_prefix(src:bytes, edit dst:mutbytes)
+pub fn count_prefix(src:bytes, edit dst:mutbytes)
   for i in 0..(src.len >> 3)
-    x = src.u64le[i *% 8]
+    x := src.u64le[@i *% 8]
     clz full x
     x &= 0xffffffff
     clz low x
-    dst.u16le[i *% 2] = full | (low <<% 8)
+    dst.u16le[@i *% 2] = full | (low <<% 8)
 
-fn zero_counts(src:bytes, edit dst:mutbytes)
+pub fn zero_counts(src:bytes, edit dst:mutbytes)
   for i in 0..(dst.len >> 2)
-    raw = src.u64le[8 *% i]
-    low = raw & 0xffffffff
+    raw := src.u64le[@8 *% i]
+    low := raw & 0xffffffff
     clz a raw
     clz b low
     ctz c raw
-    code = a +% (b <<% 7) +% (c <<% 14)
+    code := a +% (b <<% 7) +% (c <<% 14)
     let value:f32
     fp.of_word value code
-    dst.u32le[4 *% i] = value.bits
+    dst.u32le[@4 *% i] = value.bits
 
-family ResizeFields(name, source, dest, stride, step, offset)
-  fn name(edit dst:mutbytes, stop:word)
+pub family ResizeFields(name, source, dest, stride, step, offset)
+  pub fn name(edit dst:mutbytes, stop:word)
     for i in 0..stop
-      pos = i *% stride
+      pos := i *% stride
       bytes.read x dst pos source ?
-      value = (x ^ (x >> 16)) & 0xffff
+      value := (x ^ (x >> 16)) & 0xffff
       pos = i *% step +% offset
       bytes.write dst pos dest value ?
 
@@ -681,11 +681,11 @@ instantiate ResizeFields(shrink, u32be, u16le, 4, 2, 0)
 instantiate ResizeFields(shifted, u32be, u16le, 4, 2, 3)
 instantiate ResizeFields(expand, u16be, u32le, 2, 4, 0)
 
-private fn advance_row(edit row:mutbytes)
+fn advance_row(edit row:mutbytes)
   if row.len != 0
     row[1] = row[0] + 1
 
-fn mark_rows(edit dst:mutbytes, first:word, width:word, pitch:word, rows:word)
+pub fn mark_rows(edit dst:mutbytes, first:word, width:word, pitch:word, rows:word)
   for i in 0..rows
     dst[0] = i & 255
     let row:mutbytes
@@ -693,24 +693,24 @@ fn mark_rows(edit dst:mutbytes, first:word, width:word, pitch:word, rows:word)
     advance_row(edit row)?
     drop(row)
 
-fn add_ratio(edit dst:mutbytes)
+pub fn add_ratio(edit dst:mutbytes)
   for i in 0..9
-    x = dst.u64le[8 *% i]
-    dst.u64le[8 *% i] = x +% (8 / 4)
+    x := dst.u64le[@8 *% i]
+    dst.u64le[@8 *% i] = x +% (8 / 4)
 
-fn extrema(src:bytes, edit dst:mutbytes, val limit:word)
-  high = 0
-  low = 0xffffffff
+pub fn extrema(src:bytes, edit dst:mutbytes, val limit:word)
+  high := 0
+  low := 0xffffffff
   for i in 0..(src.len >> 2)
-    x = src.u32le[4 *% i]
+    x := src.u32le[@4 *% i]
     select.le low x low x low
     select.lt high x high high x
   select.lt high high limit high limit
-  dst.u32le[0] = low
-  dst.u32le[4] = high
+  dst.u32le[@0] = low
+  dst.u32le[@4] = high
 
 # Add unsigned deltas to unaligned f32 records in the same backing store.
-proc add_deltas in src:bytes dst:mutbytes stop:word start:word ok = err =
+pub proc add_deltas in src:bytes dst:mutbytes stop:word start:word ok = err =
   locals i:word pos:word offset:word x:word d:word value:f32 delta:f32
   set i 0
 head: lt i stop else done
@@ -731,87 +731,87 @@ head: lt i stop else done
 done: return ok
 end
 
-fn scaled_counts(src:bytes, edit dst:mutbytes, count:word)
+pub fn scaled_counts(src:bytes, edit dst:mutbytes, count:word)
   for i in 0..count
-    n = src.u32le[4 *% i]
-    ticks = n & 127
+    n := src.u32le[@4 *% i]
+    ticks := n & 127
     let x y:f64
     fp.of_word x n
     fp.of_word y ticks
     x = x + y * 0.5
-    dst.u64le[8 *% i] = x.bits
+    dst.u64le[@8 *% i] = x.bits
 
 static for (name, mask) in [(exact_count, 0x1fffffffffffff), (rounded_count, 0xffffffffffffffff)]
-  fn name(src:bytes, edit dst:mutbytes, count:word)
+  pub fn name(src:bytes, edit dst:mutbytes, count:word)
     for i in 0..count
-      raw = src.u64le[8 *% i]
-      n = (raw & mask) +% 1
+      raw := src.u64le[@8 *% i]
+      n := (raw & mask) +% 1
       let value:f64
       fp.of_word value n
-      dst.u64le[8 *% i] = value.bits
+      dst.u64le[@8 *% i] = value.bits
 
 static for (name, limit, mask) in [(magnitude8, 255, 255), (magnitude16, 65535, 65535), (magnitude32, 0xffffffff, 0xffffffff), (wide_min, 0xffffffff, 255)]
-  fn name(src:bytes, edit dst:mutbytes, count:word)
+  pub fn name(src:bytes, edit dst:mutbytes, count:word)
     for i in 0..count
-      raw = src.u32le[4 *% i]
-      x = raw & limit
-      neg = (0 -% x) & mask
-      dst.u32le[4 *% i] = min(x neg)
+      raw := src.u32le[@4 *% i]
+      x := raw & limit
+      neg := (0 -% x) & mask
+      dst.u32le[@4 *% i] = min(x neg)
 
-fn reflect_samples(src:bytes, edit dst:mutbytes, count:word)
+pub fn reflect_samples(src:bytes, edit dst:mutbytes, count:word)
   for i in 0..count
-    sample := dst.f32le[4 *% i]
+    sample := dst.f32le[@4 *% i]
     if src[i] != 0 then sample = -sample
-    dst.f32le[4 *% i] = sample
+    dst.f32le[@4 *% i] = sample
 
-fn signed_input(src:bytes, edit dst:mutbytes, count:word)
+pub fn signed_input(src:bytes, edit dst:mutbytes, count:word)
   for i in 0..count
-    raw = src.u32le[4 *% i]
+    raw := src.u32le[@4 *% i]
     value := f32(i32.from_bits(raw))
-    dst.u32le[4 *% i] = value.bits
+    dst.u32le[@4 *% i] = value.bits
 
 static for (name, variable) in [(signed_product, 0), (shifted_product, 1)]
-  fn name(src:bytes, edit dst:mutbytes, count:word)
+  pub fn name(src:bytes, edit dst:mutbytes, count:word)
     for i in 0..count
-      raw = src.u64le[8 *% i]
-      product = raw *% 3
-      distance = 0
-      if variable then distance = raw +% 1
+      raw := src.u64le[@8 *% i]
+      product := raw *% 3
+      distance := 0
+      if variable != 0 then distance = raw +% 1
       let result:word
       sar result product distance 32
       value := f32(i32.from_bits(result & 0xffffffff))
-      dst.u32le[4 *% i] = value.bits
+      dst.u32le[@4 *% i] = value.bits
 
-fn signed_pair(src:bytes, edit dst:mutbytes, count:word)
+pub fn signed_pair(src:bytes, edit dst:mutbytes, count:word)
   for i in 0..count
-    raw = src.u32le[4 *% i]
-    x = raw & 0xffffffff
-    neg = (0 -% x) & 0xffffffff
-    mag = min(x neg)
+    raw := src.u32le[@4 *% i]
+    x := raw & 0xffffffff
+    neg := (0 -% x) & 0xffffffff
+    mag := min(x neg)
     positive := f32(mag)
     value := positive
     if 0x80000000 <= x then value = -positive
-    dst.u64le[8 *% i] = (value.bits << 32) | positive.bits
+    dst.u64le[@8 *% i] = (value.bits << 32) | positive.bits
 
-fn signed_count(src:bytes, edit dst:mutbytes, count:word)
+pub fn signed_count(src:bytes, edit dst:mutbytes, count:word)
   for i in 0..count
-    raw = src.u64le[8 *% i]
+    raw := src.u64le[@8 *% i]
     value := f32(i64.from_bits(raw))
-    dst.u32le[4 *% i] = value.bits
+    dst.u32le[@4 *% i] = value.bits
 
 # A small cap orders below any wrapped difference. The equality test
 # touches the negative endpoint whose projection collides with 2^31.
-fn clipped_delta(src:bytes, edit dst:mutbytes, count:word)
+pub fn clipped_delta(src:bytes, edit dst:mutbytes, count:word)
   for i in 0..count
-    raw = src.u32le[4 *% i]
-    delta = (raw & 0x800000ff) -% raw.bits[8,8]
+    raw := src.u32le[@4 *% i]
+    delta := (raw & 0x800000ff) -% raw.bits[8,8]
     value := f32(min(delta 128))
-    negative = 0 -% (raw & 0x80000000)
-    dst.u32le[4 *% i] = value.bits | ((negative == 0x80000000) << 31)
+    negative := 0 -% (raw & 0x80000000)
+    dst.u32le[@4 *% i] = value.bits | ((negative == 0x80000000) << 31)
 
-fn wide_root(src:bytes, edit dst:mutbytes, count:word)
+pub fn wide_root(src:bytes, edit dst:mutbytes, count:word)
   for i in 0..count
-    raw = src.u32le[4 *% i]
+    raw := src.u32le[@4 *% i]
     let sample result:f32
     let wide unity:f64
     fp.from_bits sample raw ?
@@ -820,125 +820,125 @@ fn wide_root(src:bytes, edit dst:mutbytes, count:word)
     fp.from_bits unity 0x3ff0000000000000
     wide = unity / wide
     fp.convert result wide
-    dst.u32le[4 *% i] = result.bits
+    dst.u32le[@4 *% i] = result.bits
 
 static for layout in [u32le u64le]
-  fn sum_{layout} src rhs:bytes<layout> edit dst:mutbytes<u64le>
+  pub fn sum_{layout} src rhs:bytes<layout> edit dst:mutbytes<u64le>
     for i, x in src
       dst[i] = x + rhs[i]
 
-fn indexed_sum src:bytes edit dst:mutbytes first stop:word -> last:word
-  high = word.max
+pub fn indexed_sum src:bytes edit dst:mutbytes first stop:word -> last:word
+  high := word.max
   for i in first..stop
     mulhi high i 4
-    at = i *% 4
-    x := f32.from_bits(dst.u32le[at])?
-    y := f32.from_bits(src.u32le[at])?
-    dst.u32le[at] = (x + y).bits
+    at := i *% 4
+    x := f32.from_bits(dst.u32le[@at])?
+    y := f32.from_bits(src.u32le[@at])?
+    dst.u32le[@at] = (x + y).bits
   return high
 
-fn lookup_cells src:bytes table:bytes<u32le> edit dst:mutbytes<u32le>
+pub fn lookup_cells src:bytes table:bytes<u32le> edit dst:mutbytes<u32le>
   for i, key in src
     dst[i] = table[key]
 
-fn lookup_after src table:bytes edit dst:mutbytes first:word
-  i = first
+pub fn lookup_after src table:bytes edit dst:mutbytes first:word
+  i := first
   for key in src
-    dst.u32le[4 * i +% 4] = table.u32le[key * 4]
+    dst.u32le[@4 * i +% 4] = table.u32le[@key * 4]
     i = i +% 1
 
-private fn add_samples(a b:f32) -> value:f32 = a + b
+fn add_samples(a b:f32) -> value:f32 => a + b
 
-fn lookup_fixed src:bytes table:&u32[256], edit dst:mutbytes
+pub fn lookup_fixed src:bytes table:&u32[256], edit dst:mutbytes
   for i, code in src
-    dst.u32le[4 * i] = table[code]
+    dst.u32le[@4 * i] = table[code]
 
-fn lookup_slice src:bytes table:u32[], edit dst:mutbytes
+pub fn lookup_slice src:bytes table:u32[], edit dst:mutbytes
   for i, code in src
-    dst.u32le[4 * i] = table[code]
+    dst.u32le[@4 * i] = table[code]
 
-fn check_table_repeat(table:u32[], edit dst:mutbytes, rounds:word)
+pub fn check_table_repeat(table:u32[], edit dst:mutbytes, rounds:word)
   for row in ..rounds
     for i in ..16
       pos := 4 * i
-      x := dst.f32le[pos]
+      x := dst.f32le[@pos]
       cell := table[i & 15]
-      dst.f32le[pos] = x + x
+      dst.f32le[@pos] = x + x
 
-fn lookup_scale src table:bytes edit dst:mutbytes
+pub fn lookup_scale src table:bytes edit dst:mutbytes
   for i in 0..src.len
-    code = src[i]
-    index = (code & 15) *% 8 +% 4
-    raw = table.u32be[index]
+    code := src[i]
+    index := (code & 15) *% 8 +% 4
+    raw := table.u32be[@index]
     let x:f32
     fp.from_bits x raw ?
     x = add_samples(x, x)?
-    dst.u32le[i *% 4] = x.bits
+    dst.u32le[@i *% 4] = x.bits
 
 # Both operations contribute exceptions even when only the square is stored.
-fn lookup_pair src table:bytes edit dst:mutbytes val square_only:word
+pub fn lookup_pair src table:bytes edit dst:mutbytes val square_only:word
   for i in ..src.len
-    x := table.f32le[4 *% (src[i] & 1)]
+    x := table.f32le[@4 *% (src[i] & 1)]
     square := x * x
     ratio := x / x
-    raw = square.bits
-    masked = raw & ratio.bits
+    raw := square.bits
+    masked := raw & ratio.bits
     select.nz value square_only raw masked
-    dst.u32le[4 *% i] = value
+    dst.u32le[@4 *% i] = value
 
 # Clearing a sign preserves the NaN class. Clearing the quiet bit does not.
 static for (name, mask) in [(magnitude_chain, 0x7fffffffffffffff), (payload_chain, 0x7ff7ffffffffffff)]
-  fn name(src:bytes, edit dst:mutbytes)
+  pub fn name(src:bytes, edit dst:mutbytes)
     let x two:f64
     two = 2.0
     for i in 0..(src.len >> 3)
-      raw = src.u64le[8 *% i]
+      raw := src.u64le[@8 *% i]
       fp.from_bits x raw
       x = x + two
-      mag = x.bits & mask
+      mag := x.bits & mask
       fp.from_bits x mag
       x = x * two
-      dst.u64le[8 *% i] = x.bits
+      dst.u64le[@8 *% i] = x.bits
 
-fn wide_fma(src:bytes, edit dst:mutbytes, scale:word, bias:word)
+pub fn wide_fma(src:bytes, edit dst:mutbytes, scale:word, bias:word)
   let factor offset:f64
   fp.from_bits factor scale
   fp.from_bits offset bias
   for i in 0..(src.len >> 2)
-    raw = src.u32le[4 *% i]
+    raw := src.u32le[@4 *% i]
     let sample result:f32
     let wide:f64
     fp.from_bits sample raw ?
     fp.convert wide sample
     fp.fma wide wide factor offset
     fp.convert result wide
-    dst.u32le[4 *% i] = result.bits
+    dst.u32le[@4 *% i] = result.bits
 
-private fn xor_key(x key:word) -> y:word = x ^ key
+fn xor_key(x key:word) -> y:word => x ^ key
 
-fn xor_bytes(src:bytes, edit dst:mutbytes, seed:word)
-  key = seed & 255
+pub fn xor_bytes(src:bytes, edit dst:mutbytes, seed:word)
+  key := seed & 255
   for i, x in src.u8
     dst.u8[i] = xor_key(x key)
 
-fn xor_indexes(src:bytes, edit dst:mutbytes)
+pub fn xor_indexes(src:bytes, edit dst:mutbytes)
   for i, x in src.u8
     dst.u8[i] = xor_key(x i)
 
-fn paired_taps(src:bytes, edit dst:mutbytes, n:word)
-  let scale:f32[2] = ..0
+pub fn paired_taps(src:bytes, edit dst:mutbytes, n:word)
+  scale:f32[2] := ..0
   scale[0] = 2.0
   scale[1] = 0.5
   for i in ..n
-    let samples:f32[2] = ..0
-    samples[0] = scale[0] * src.f32le[4 * i]
-    samples[1] = scale[1] * src.f32le[4 * i + 4]
-    dst.f32le[4 * i] = samples[0] + samples[1]
+    samples:f32[2] := ..0
+    samples[0] = scale[0] * src.f32le[@4 * i]
+    samples[1] = scale[1] * src.f32le[@4 * i + 4]
+    dst.f32le[@4 * i] = samples[0] + samples[1]
 
-fn previous_cell(src:bytes, edit dst:mutbytes, n:word) -> :word
-  let cell:word[1] = ..0
+pub fn previous_cell(src:bytes, edit dst:mutbytes, n:word):word
+  cell:word[1] := ..0
   for i in ..n
-    old = cell[0]
+    old := cell[0]
     cell[0] = src[i]
     dst[i] = old
   return cell[0]
