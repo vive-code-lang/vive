@@ -5,24 +5,25 @@ import Vive.Core.Reference.Library.WordDeque.Layout
 /-! A wrapped ring contains a prefix at its high addresses and a
     suffix at zero. A linear ring places both in order above its head. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Contiguous
 open Image.Blocks
 
-def front (v : Ring) := v.items.take v.high
-def back (v : Ring) := v.items.drop v.high
-def free (v : Ring) := v.cap-v.len
-def parts (v : Ring) (a b : Nat) := pair v.cap a (front v) b (back v)
-def linear (v : Ring) (d : Nat) := single v.cap d v.items
-def reversed (v : Ring) (d : Nat) := single v.cap d (back v ++ front v)
+def front (v : Ring α) := v.items.take v.high
+def back (v : Ring α) := v.items.drop v.high
+def free (v : Ring α) := v.cap-v.len
+def parts (v : Ring α) (a b : Nat) := pair v.cap a (front v) b (back v)
+def linear (v : Ring α) (d : Nat) := single v.cap d v.items
+def reversed (v : Ring α) (d : Nat) := single v.cap d (back v ++ front v)
 
-variable {v : Ring} {a b d : Nat}
+variable {v : Ring α} {a b d : Nat}
 
-@[simp] theorem splice (v : Ring) : front v ++ back v = v.items := List.take_append_drop ..
+@[simp] theorem splice (v : Ring α) : front v ++ back v = v.items := List.take_append_drop ..
 theorem front_size (h : v.wraps) : (front v).length = v.high := by
   simp [front,Nat.min_eq_left (show v.high ≤ v.items.length from Nat.le_of_lt h)]
-@[simp] theorem back_size (v : Ring) : (back v).length = v.low := List.length_drop ..
-@[simp] theorem total (v : Ring) : (back v ++ front v).length = v.len := by
+@[simp] theorem back_size (v : Ring α) : (back v).length = v.low := List.length_drop ..
+@[simp] theorem total (v : Ring α) : (back v ++ front v).length = v.len := by
   rw [List.length_append,Nat.add_comm,←List.length_append,splice]; rfl
 
 theorem initial (h : v.Valid) (wraps : v.wraps) : v.image.storage = (parts v v.head 0).storage := by
@@ -59,11 +60,11 @@ theorem ordered (wraps : v.wraps) : parts v d (d+v.high) = linear v d := by
   unfold parts linear
   rw [←front_size wraps,join,splice]
 
-theorem backward (v : Ring) (d) : parts v (d+v.low) d = reversed v d := by
+theorem backward (v : Ring α) (d) : parts v (d+v.low) d = reversed v d := by
   unfold parts reversed
   rw [←back_size,Image.Blocks.flip _ (.inr (Nat.le_refl _)),join]
 
-structure Space (v : Ring) : Prop where
+structure Space (v : Ring α) : Prop where
   valid : v.Valid
   wraps : v.wraps
   active : 0 < v.len

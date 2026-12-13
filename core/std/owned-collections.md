@@ -55,6 +55,11 @@ lends the selected resident and removes it from the remaining window.
 Both ends refuse once that window is empty. The deque and Reference memory
 stay unchanged. The [run model](../Vive/Core/Reference/Library/WordDeque/Runs/Model.lean)
 proves that the two physical windows, read in order, cover the same items.
+[Rotation](../Vive/Core/Reference/Library/WordDeque/Rotate/Model.lean)
+changes their logical order. Making a ring
+[contiguous](../Vive/Core/Reference/Library/WordDeque/Contiguous/Model.lean)
+preserves that order and places all residents in one physical run.
+Both operations keep the allocation and Reference memory unchanged.
 
 ### Grow, split or empty a deque
 

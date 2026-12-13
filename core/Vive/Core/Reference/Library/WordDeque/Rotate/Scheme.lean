@@ -5,15 +5,16 @@ import Vive.Core.Reference.Library.WordDeque.Rotate.Slots
     path’s live frame represents one turn toward the same final
     list, independently of unused registers. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Rotate
 open Adapter
 
 variable {q d : Operation}
 private def validAt (q : Operation) (k : Phase) :=
-  ∀ x : Input q k, ∀ slots, (scheme q).invariant.progress ⟨_,x⟩ 0 ((dest q k).destination true (env q k x) slots)
+  ∀ x : Input α q k, ∀ slots, (scheme (α:=α) q).invariant.progress ⟨_,x⟩ 0 ((dest q k).destination true (env q k x) slots)
 
-private theorem notMoving (h : s = .invalid ∨ s = .skip) : validAt q (.start s) := by
+private theorem notMoving (h : s = .invalid ∨ s = .skip) : validAt (α:=α) q (.start s) := by
   intro x slots
   have route_ : route q x.val = s := x.property
   have enabled_ := enters route_
@@ -23,7 +24,7 @@ private theorem notMoving (h : s = .invalid ∨ s = .skip) : validAt q (.start s
     change goal q _ x = _
     simp [goal,enabled_,Operation.result,route_]; rfl
 
-private theorem dense : validAt q (.start .full) := by
+private theorem dense : validAt (α:=α) q (.start .full) := by
   intro x _
   have route_ : route q x.val = .full := x.property
   obtain ⟨ok,_,eq⟩ := holds route_
@@ -34,7 +35,7 @@ private theorem dense : validAt q (.start .full) := by
   rw [decide_eq_true ok,storage,Operation.result,route_]
   rfl
 
-private theorem prepare : validAt q (.start (.sparse d)) := by
+private theorem prepare : validAt (α:=α) q (.start (.sparse d)) := by
   intro x slots
   have t : route q x.val = .sparse d := x.property
   let run := Run.enter q d x.val t slots
@@ -49,14 +50,14 @@ private theorem prepare : validAt q (.start (.sparse d)) := by
   · change 1+(amount q x.val d+1) ≤ q.work x.val+2
     rw [Operation.work,t]; dsimp only; omega
 
-private theorem stop : validAt q (.loop d .stop) := by
+private theorem stop : validAt (α:=α) q (.loop d .stop) := by
   intro x slots
   have z := stopped _ x.property
   refine ⟨?_,by change 1 ≤ x.val.k+1; omega⟩
   change Flow.End.mk true (params q (x.val.final d) x.val.r.a) x.val.r.mem = _
   rw [Run.final,z,zero _ x.val.r.valid]; rfl
 
-private theorem nextPosition (x : Input q (.loop d (.step b))) :
+private theorem nextPosition (x : Input α q (.loop d (.step b))) :
     (one d x.val.r.deq).head.toUInt64 = (env q (.loop d (.step b)) x).number (changedHead d b) := by
   let r := x.val.r
   have nz : 0 < r.deq.cap := Nat.lt_of_le_of_lt (Nat.zero_le _) x.val.spare
@@ -70,7 +71,7 @@ private theorem nextPosition (x : Input q (.loop d (.step b))) :
     · rw [if_pos (of_decide_eq_true eq)]; rfl
   · rfl
 
-private theorem progress : validAt q (.loop d (.step b)) := by
+private theorem progress : validAt (α:=α) q (.loop d (.step b)) := by
   intro x slots
   have nz := (active _ x.property).1
   let next := x.val.step d nz slots
@@ -84,7 +85,7 @@ private theorem progress : validAt q (.loop d (.step b)) := by
     rw [same_view,render,←nextPosition]; rfl
   · change 1+(x.val.k-1+1) ≤ x.val.k+1; omega
 
-theorem sound (q : Operation) : (scheme q).soundFor true := by
+theorem sound (q : Operation) : (scheme (α:=α) q).soundFor true := by
   intro k
   cases k with
   | start r =>

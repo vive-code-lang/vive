@@ -5,6 +5,7 @@ import Vive.Core.Reference.Library.WordDeque.Rotate.Phase
     The other count and the two scratch positions can hold any
     values left by the preceding iteration. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Rotate
 open Adapter
@@ -37,16 +38,16 @@ def dest (q : Operation) : Phase → Flow.Target Frame Nat
   | .start (.sparse d) => .more ⟨phasePc d,mid q d false (.ref .head) (selected q d),0⟩
   | .loop d (.step b) => .more ⟨phasePc d,mid q d true (changedHead d b) .dec,0⟩
 
-def added (q : Operation) (r : Request) : Phase → Nat
+def added (q : Operation) (r : Request α) : Phase → Nat
   | .start _ => r.deq.head + amount q r .left
   | .loop .left _ => r.deq.head + r.deq.len
   | .loop .right _ => r.deq.prior + r.deq.len
-def bucket (q : Operation) (r : Request) : Phase → Nat
+def bucket (q : Operation) (r : Request α) : Phase → Nat
   | .start _ => r.deq.pos (amount q r .left)
   | .loop .left _ => toPos .left r.deq
   | .loop .right _ => fromPos .right r.deq
 
-def values (q : Operation) (k : Phase) (x : Input q k) : Env Mark Bool :=
+def values (q : Operation) (k : Phase) (x : Input α q k) : Env Mark Bool :=
   let r := request q k x
   {scalar
     | .input => r.a | .rest => (rest r).toUInt64
@@ -58,38 +59,38 @@ def values (q : Operation) (k : Phase) (x : Input q k) : Env Mark Bool :=
    policy := r.policy
    memory _ := r.mem
    saved := saved q k x}
-abbrev env (q : Operation) (k : Phase) := World.structured (values q k)
+abbrev env (q : Operation) (k : Phase) := World.structured (values (α:=α) q k)
 
-def scheme (q : Operation) : Flow.Scheme (Input q) Mark (Payload Mark Bool) where
+def scheme (q : Operation) : Flow.Scheme (Input α q) Mark (Payload Mark Bool) where
   world := env q
   site := site q
   target := dest q
   result := goal q
   potential := budget q
 
-theorem selected_val (q d : Operation) (k : Phase) (x : Input q k) :
+theorem selected_val (q d : Operation) (k : Phase) (x : Input α q k) :
     (env q k x).scalar (selected q d) = (amount q (request q k x) d).toUInt64 := by
   unfold selected amount
   split
   · exact UInt64.ofNat_toNat.symm
   · rfl
 
-def view (q d : Operation) (r : Request) (store : Value) (h n : UInt64) (scratch : Slots) : Flow.Site Slots Memory :=
+def view (q d : Operation) (r : Request α) (store : Value) (h n : UInt64) (scratch : Slots) : Flow.Site Slots Memory :=
   ⟨phasePc d,#[none,word r.a,word q.reverse,scratch[3]!,scratch[4]!,
     if d = .left then word n else scratch[5]!, if d = .right then word n else scratch[6]!,
     some store,word h,word r.deq.len.toUInt64,word r.deq.cap.toUInt64],r.mem⟩
 
-theorem render (q d : Operation) (k : Phase) (x : Input q k) (b : Bool) (h : Number Mark) (m : Mark) (slots : Slots) :
+theorem render (q d : Operation) (k : Phase) (x : Input α q k) (b : Bool) (h : Number Mark) (m : Mark) (slots : Slots) :
     (Flow.Site.mk (phasePc d) (mid q d b h m) 0).eval ((env q k x).withSaved slots) =
       view q d (request q k x) ((values q k x).object b) ((env q k x).number h) ((env q k x).scalar m) slots := by
   cases d <;> cases h <;> rfl
 
-theorem present (q d : Operation) (x : Run) :
-    (scheme q).invariant.state ⟨_,node q d x⟩ =
+theorem present (q d : Operation) (x : Run α) :
+    (scheme (α:=α) q).invariant.state ⟨_,node q d x⟩ =
       view q d x.r x.r.deq.image.storage x.r.deq.head.toUInt64 x.k.toUInt64 x.saved := by
   exact render q d (.loop d (event d x)) (node q d x) false (.ref .head) .count x.saved
 
-theorem same_view (q d : Operation) (x : Run) (h : x.k ≠ 0) (slots t w n) :
+theorem same_view (q d : Operation) (x : Run α) (h : x.k ≠ 0) (slots t w n) :
     view q d (x.step d h slots).r t w n slots = view q d x.r t w n slots := by
   simp [view,Run.step]
 

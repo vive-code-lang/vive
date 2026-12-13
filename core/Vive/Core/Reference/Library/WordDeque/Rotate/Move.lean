@@ -5,26 +5,27 @@ import Vive.Core.Reference.Library.WordDeque.Rotate.Scheme
     other. The rightward source computed from the previous physical
     head coincides with the logical last element. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Rotate
 open Adapter
 
 variable {q d : Operation}
-abbrev Current (q d : Operation) (b : Bool) := Input q (.loop d (.step b))
-private def metrics (q : Operation) (k : Phase) : Image.Metrics (values q k) false :=
+abbrev Current (α : Type) [Resident α] (q d : Operation) (b : Bool) := Input α q (.loop d (.step b))
+private def metrics (q : Operation) (k : Phase) : Image.Metrics (values (α:=α) q k) false α :=
   ⟨fun x => (request q k x).deq.image,.ref .len,.ref .cap,fun _ => rfl,fun _ => rfl,fun _ => rfl⟩
 private def fromKey : Operation → Mark | .left => .head | .right => .wrapped
 private def toKey : Operation → Mark | .left => .wrapped | .right => .prev
 
-private theorem source (x : Current q d b) :
+private theorem source (x : Current α q d b) :
     (env q (.loop d (.step b)) x).scalar (fromKey d) = (fromPos d x.val.r.deq).toUInt64 := by
   cases d
   · exact congrArg Nat.toUInt64 (start x.val.r.valid).symm
   · rfl
-private theorem target (x : Current q d b) :
+private theorem target (x : Current α q d b) :
     (env q (.loop d (.step b)) x).scalar (toKey d) = (toPos d x.val.r.deq).toUInt64 := by cases d <;> rfl
 
-private theorem move (x : Current q d b) (f : Frame) (h : Image.located f i false)
+private theorem move (x : Current α q d b) (f : Frame) (h : Image.located f i false)
     (a : f.number? key = some (.ref (fromKey d))) (c : f.number? dst_ = some (.ref (toKey d))) :
     let e := env q (.loop d (.step b)) x
     runOp policy (e.slots f) m (.smove i key i dst_) = .ok ⟨true,e.slots (f.set! i (atom true)),m⟩ := by
@@ -46,7 +47,7 @@ private theorem move (x : Current q d b) (f : Frame) (h : Image.located f i fals
   rfl
 
 private def moving (q : Operation) (k : Phase) (op : Op) (f : Frame) (m : Nat) :
-    Option (Adapter.Effect (env q k) op f m) := match k,op with
+    Option (Adapter.Effect (env (α:=α) q k) op f m) := match k,op with
   | .loop dir (.step _),.smove i a j b =>
     if h : i=j ∧ Image.located f i false ∧ f.number? a = some (.ref (fromKey dir)) ∧ f.number? b = some (.ref (toKey dir)) then
       some ⟨true,f.set! i (atom true),m,fun x => by
@@ -54,14 +55,14 @@ private def moving (q : Operation) (k : Phase) (op : Op) (f : Frame) (m : Nat) :
   | _,_ => none
 
 def primitive (q : Operation) (k : Phase) (op : Op) (f : Frame) (m : Nat) :=
-  moving q k op f m <|> (metrics q k).effect? op f m <|> structured? (values q k) op f m
+  moving q k op f m <|> (metrics q k).effect? op f m <|> structured? (values (α:=α) q k) op f m
 
-private theorem fullWrap (x : Input q (.start .full)) :
+private theorem fullWrap (x : Input α q (.start .full)) :
     DequeRead.wrapped (x.val.deq.head+amount q x.val .left).toUInt64 x.val.deq.cap.toUInt64 =
       (x.val.deq.pos (amount q x.val .left)).toUInt64 :=
   x.val.valid.wrap _ (Nat.le_trans (amount_le (holds x.property).1) x.val.valid.bound)
 
-private theorem sparseWrap (x : Current q d b) :
+private theorem sparseWrap (x : Current α q d b) :
     DequeRead.wrapped (added q x.val.r (.loop d (.step b))).toUInt64 x.val.r.deq.cap.toUInt64 =
       (bucket q x.val.r (.loop d (.step b))).toUInt64 := by
   cases d
@@ -75,7 +76,7 @@ private theorem sparseWrap (x : Current q d b) :
     change DequeRead.wrapped (v.prior+v.len).toUInt64 v.cap.toUInt64 = (fromPos .right v).toUInt64
     rw [wrapped (by omega) valid.word,prev valid on]
 
-def worker [DecidableEq Instr] (p : Checked) (q : Operation) : (k : Phase) → Summarize (env q k) p
+def worker [DecidableEq Instr] (p : Checked) (q : Operation) : (k : Phase) → Summarize (env (α:=α) q k) p
   | .start .full => Wrap.worker (.ref .sum) (.ref .cap) (.ref .wrapped) fullWrap
   | .loop d (.step b) => Wrap.worker (.ref .sum) (.ref .cap) (.ref .wrapped) (sparseWrap (d := d) (b := b))
   | _ => fun _ _ _ => none

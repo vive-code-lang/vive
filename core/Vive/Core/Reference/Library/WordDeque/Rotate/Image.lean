@@ -4,11 +4,12 @@ import Vive.Core.Reference.Library.WordDeque.Rotate.Ring
 /-! In a sparse ring a unit turn is one physical move. Its origin
     is occupied and the slot just beyond the opposite end is vacant. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Rotate
 open Adapter
 
-private theorem front (xs : Words) (pos : 0 < xs.length) (spare : xs.length < cap_) (i : Nat) :
+private theorem front (xs : List β) (pos : 0 < xs.length) (spare : xs.length < cap_) (i : Nat) :
     (cut xs 1)[Cycle.distance cap_ 1 i]? =
       if xs.length = i then xs[0]? else if 0 = i then none else xs[i]? := by
   rw [atIndex xs pos]
@@ -25,7 +26,7 @@ private theorem front (xs : Words) (pos : 0 < xs.length) (spare : xs.length < ca
   · rw [if_pos (by omega),Nat.add_sub_of_le (show 1 ≤ i by omega)]
   · rw [if_neg (by omega),if_neg (by omega),getElem?_neg xs i lt]
 
-private theorem back (xs : Words) (pos : 0 < xs.length) (lt : i < cap_) :
+private theorem back (xs : List β) (pos : 0 < xs.length) (lt : i < cap_) :
     (cut xs (xs.length-1))[Cycle.distance cap_ (cap_-1) i]? =
       if cap_-1 = i then xs[xs.length-1]? else if xs.length-1 = i then none else xs[i]? := by
   rw [atIndex xs (Nat.sub_le ..)]
@@ -42,7 +43,7 @@ private theorem back (xs : Words) (pos : 0 < xs.length) (lt : i < cap_) :
   · rw [if_pos (by omega),Nat.add_sub_cancel]
   · rw [if_neg (by omega),getElem?_neg xs i small]
 
-theorem moved (q : Operation) {v : Ring} (h : v.Valid) (active : 0 < v.len) (spare : v.len < v.cap) :
+theorem moved (q : Operation) {v : Ring α} (h : v.Valid) (active : 0 < v.len) (spare : v.len < v.cap) :
     (v.image.move (fromPos q v) (toPos q v)).storage = (one q v).image.storage := by
   have a := Nat.lt_trans (origin q active) spare
   have b := (space q spare).2

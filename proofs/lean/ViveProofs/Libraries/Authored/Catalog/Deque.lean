@@ -96,10 +96,10 @@ def swap (q : Swap.Operation) (success : String) :=
     (q.spec (α:=Reference.Value)) (fun p => Swap.cases_ p q)
 def rotate (q : Rotate.Operation) (direction : String) :=
   project (model "Rotate.Operation.spec" ("Rotates the logical sequence "++direction++" by the count")
-    "Refuses a count larger than the length" local_ "positions moved in a partially filled ring")
-    (scalar 2) q.spec (fun p => Rotate.Public.cases_ p q)
-def contiguous := project (model "Contiguous.spec" "Moves the complete sequence into one contiguous run" always local_)
-  (scalar 1) Contiguous.spec Contiguous.paths
+    "Refuses a count larger than the length" local_ "positions moved in a partially filled ring" residents)
+    (scalar 2) (q.spec (α:=Reference.Value)) (fun p => Rotate.Public.cases_ p q)
+def contiguous := project (model "Contiguous.spec" "Moves the complete sequence into one contiguous run" always local_ (input:=residents))
+  (scalar 1) (Contiguous.spec (α:=Reference.Value)) Contiguous.paths
 def resize (k : Resize.Kind) (success : String) (α : Type := Reference.Value) [Resident α] : Rule :=
   ⟨model "Resize.Kind.raw" success (if k=.cut then always else alloc)
     "Tracks reservation and releases deleted items in logical order" "items inserted or removed"
@@ -155,9 +155,6 @@ def base : String → Option Rule
   | "deque_is_empty" => some isEmpty
   | "deque_runs" => some runs
   | "deque_drop" => some (read .release "Disposes the ring" (scalar 1))
-  | "deque_rotate_left" => some (rotate .left "left")
-  | "deque_rotate_right" => some (rotate .right "right")
-  | "deque_make_contiguous" => some contiguous
   | "deque_drain" => some drain
   | "deque_drain_len" => some drainLen
   | "deque_drain_next" => some (drainNext .front)
@@ -168,6 +165,9 @@ def base : String → Option Rule
   | _ => none
 
 def get : Registry
+  | "deque_make_contiguous",[_] => some contiguous
+  | "deque_rotate_left",[_] => some (rotate .left "left")
+  | "deque_rotate_right",[_] => some (rotate .right "right")
   | "deque_swap",[_] => some (swap .swap "Exchanges the two indexed items")
   | "deque_swap_remove_front",[_] => some (swap (.remove .front) "Exchanges the indexed item with the front, then removes and returns it")
   | "deque_swap_remove_back",[_] => some (swap (.remove .back) "Exchanges the indexed item with the back, then removes and returns it")

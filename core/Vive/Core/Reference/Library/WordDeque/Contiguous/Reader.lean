@@ -6,17 +6,18 @@ import Vive.Core.Reference.Library.WordDeque.Contiguous.Tests
     and its exact worker. Metrics, guards, moves and the final owner
     all refer to the original sequence. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Contiguous
 open Image.Blocks
 
 open Adapter
-private def reader (s : Route) (p : Checked) : Reader (env (s := s)) p where
+private def reader (s : Route) (p : Checked) : Reader (env (α:=α) (s:=s)) p where
   compare := compare s
   calculate := calculate s
   primitive op f m := movement s op f m <|> metrics.effect? op f m <|> structured? values op f m
 
-def paths (p : Checked) : Cases spec Route Mark (Payload Mark State) p where
+def paths (p : Checked) : Cases (spec (α:=α)) Route Mark (Payload Mark State) p where
   all := Route.all
   covers := Route.covers
   classify := fun r => classify r.deq

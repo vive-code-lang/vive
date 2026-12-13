@@ -5,17 +5,18 @@ import Vive.Core.Reference.Library.WordDeque.Image.Range
     position misses the other run. Moving a run across itself
     preserves its original order. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Image.Blocks
 open IndexedBuffer.Move
 
-def single (cap a : Nat) (xs : Words) : Image :=
+def single (cap a : Nat) (xs : List α) : Image α :=
   ⟨cap,xs.length,fun i => if a ≤ i then xs[i-a]? else none⟩
-def pair (cap a : Nat) (xs : Words) (b : Nat) (ys : Words) : Image :=
+def pair (cap a : Nat) (xs : List α) (b : Nat) (ys : List α) : Image α :=
   ⟨cap,xs.length+ys.length,fun i => if inside a xs.length i then xs[i-a]? else (single cap b ys).cell i⟩
 def separate (a m b n : Nat) := a+m ≤ b ∨ b+n ≤ a
 
-variable {cap a b d i : Nat} {xs ys : Words}
+variable {cap a b d i : Nat} {xs ys : List α}
 
 theorem separate.reverse (s : separate a m b n) : separate b n a m := s.symm
 theorem separate.out (s : separate a m b n) (h : inside a m i) : ¬inside b n i := by
@@ -31,7 +32,7 @@ theorem missing (h : ¬inside a xs.length i) : (single cap a xs).cell i = none :
 theorem hit (h : inside a xs.length i) : (pair cap a xs b ys).cell i = xs[i-a]? := by simp [pair,h]
 theorem other (h : ¬inside a xs.length i) : (pair cap a xs b ys).cell i = (single cap b ys).cell i := by simp [pair,h]
 
-private theorem same {s t : Image} (cap : s.cap = t.cap) (count : s.count = t.count) (cells : s.cell = t.cell) : s = t := by
+private theorem same {s t : Image α} (cap : s.cap = t.cap) (count : s.count = t.count) (cells : s.cell = t.cell) : s = t := by
   cases s; cases t; cases cap; cases count; cases cells; rfl
 
 theorem flip (cap : Nat) (s : separate a xs.length b ys.length) : pair cap a xs b ys = pair cap b ys a xs := by
@@ -73,7 +74,7 @@ theorem move_other (src : b+ys.length ≤ cap) (dest : d+ys.length ≤ cap)
   rw [flip cap s,flip cap t]
   exact move src dest s.reverse t.reverse
 
-theorem join (cap a : Nat) (xs ys : Words) :
+theorem join (cap a : Nat) (xs ys : List α) :
     pair cap a xs (a+xs.length) ys = single cap a (xs++ys) := by
   have cells : (pair cap a xs (a+xs.length) ys).cell = (single cap a (xs++ys)).cell := by
     funext i

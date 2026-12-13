@@ -8,27 +8,28 @@ import Vive.Core.Reference.Library.Adapter.Flow.Reader
     only the head for a full ring or moves the shorter side across
     the vacant interval. No allocation participates. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Rotate
 open Adapter
 
-abbrev n (r : Request) := r.a.toNat
-def enabled (r : Request) := n r ≤ r.deq.len
-instance (r : Request) : Decidable (enabled r) := inferInstanceAs (Decidable (_ ≤ _))
-def rest (r : Request) := r.deq.len - n r
-def amount (q : Operation) (r : Request) (dir : Operation) := if q = dir then n r else rest r
-def short (q : Operation) (r : Request) := amount q r .left ≤ amount q r .right
-instance (q : Operation) (r : Request) : Decidable (short q r) := inferInstanceAs (Decidable (_ ≤ _))
+abbrev n (r : Request α) := r.a.toNat
+def enabled (r : Request α) := n r ≤ r.deq.len
+instance (r : Request α) : Decidable (enabled r) := inferInstanceAs (Decidable (_ ≤ _))
+def rest (r : Request α) := r.deq.len - n r
+def amount (q : Operation) (r : Request α) (dir : Operation) := if q = dir then n r else rest r
+def short (q : Operation) (r : Request α) := amount q r .left ≤ amount q r .right
+instance (q : Operation) (r : Request α) : Decidable (short q r) := inferInstanceAs (Decidable (_ ≤ _))
 
 inductive Route where | invalid | skip | full | sparse (side : Operation)
   deriving DecidableEq
-def route (q : Operation) (r : Request) :=
+def route (q : Operation) (r : Request α) :=
   if ¬enabled r then Route.invalid else if n r = 0 then .skip else if r.deq.cap = r.deq.len then .full
   else .sparse (if short q r then .left else .right)
 
-variable {q dir : Operation} {r : Request}
+variable {q dir : Operation} {r : Request α}
 
-def Holds (q : Operation) (r : Request) : Route → Prop
+def Holds (q : Operation) (r : Request α) : Route → Prop
   | .invalid => ¬ enabled r
   | .skip => enabled r ∧ n r = 0
   | .full => enabled r ∧ n r ≠ 0 ∧ r.deq.cap = r.deq.len
@@ -59,13 +60,13 @@ theorem amount_le (h : enabled r) : amount q r dir ≤ r.deq.len := by
   · exact h
   · exact Nat.sub_le ..
 
-def Operation.work (q : Operation) (r : Request) := match route q r with | .sparse dir => amount q r dir | _ => 0
-def Operation.result (q : Operation) (r : Request) := match route q r with
+def Operation.work (q : Operation) (r : Request α) := match route q r with | .sparse dir => amount q r dir | _ => 0
+def Operation.result (q : Operation) (r : Request α) := match route q r with
   | .invalid | .skip => r.deq
   | .full => turn .left r.deq (amount q r .left)
   | .sparse dir => turn dir r.deq (amount q r dir)
 
-private theorem equivalent (q dir : Operation) (r : Request) (h : enabled r) :
+private theorem equivalent (q dir : Operation) (r : Request α) (h : enabled r) :
     (turn dir r.deq (amount q r dir)).items = q.list r.deq.items (n r) := by
   rw [←asList q r.deq.items h]
   change cut r.deq.items (dir.cut r.deq.len (amount q r dir)) = cut _ (q.cut r.deq.len (n r))
@@ -73,7 +74,7 @@ private theorem equivalent (q dir : Operation) (r : Request) (h : enabled r) :
   unfold enabled at le
   cases q <;> cases dir <;> simp [Operation.cut,amount,rest,Nat.sub_sub_self le]
 
-theorem Operation.properties (q : Operation) (r : Request) :
+theorem Operation.properties (q : Operation) (r : Request α) :
     let v := q.result r
     v.Valid ∧ v.cap = r.deq.cap ∧ v.len = r.deq.len ∧
       (if enabled r then v.items = q.list r.deq.items (n r) else v = r.deq) := by
@@ -90,7 +91,7 @@ theorem Operation.properties (q : Operation) (r : Request) :
     rw [if_pos h]
     exact ⟨valid _ r.valid (amount_le h),rfl,length ..,equivalent _ _ r h⟩
 
-theorem Operation.cost (q : Operation) (r : Request) :
+theorem Operation.cost (q : Operation) (r : Request α) :
     q.work r = if r.deq.cap = r.deq.len then 0 else min (n r) (rest r) := by
   unfold work route
   by_cases enabled_ : enabled r
@@ -103,7 +104,7 @@ theorem Operation.cost (q : Operation) (r : Request) :
   · have no : rest r = 0 := by unfold rest enabled at *; omega
     simp [enabled_,no]
 
-theorem Operation.full (q : Operation) (r : Request) (h : r.deq.cap = r.deq.len) :
+theorem Operation.full (q : Operation) (r : Request α) (h : r.deq.cap = r.deq.len) :
     (q.result r).image.storage = r.deq.image.storage := by
   unfold result
   cases e : route q r
@@ -112,9 +113,9 @@ theorem Operation.full (q : Operation) (r : Request) (h : r.deq.cap = r.deq.len)
   · exact Rotate.full r.valid h _ (amount_le (holds e).1)
   · have := (holds e).2.2.1; omega
 
-def Operation.spec (q : Operation) (r : Request) :=
+def Operation.spec (q : Operation) (r : Request α) :=
   r.call false .one (some (q.result r).owner) (if enabled r then some 0 else none) r.mem (q.work r)
-abbrev Certificate (p : Checked) (proc : CheckedProc) (q : Operation) := ScalarCall false .one q.spec p proc
+abbrev Certificate (p : Checked) (proc : CheckedProc) (q : Operation) := ScalarCall false .one (q.spec (α:=UInt64)) p proc
 
 end Rotate
 

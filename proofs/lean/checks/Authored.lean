@@ -74,6 +74,8 @@ run_cmd
   let deque ← IO.ofExcept (discover (← Vive.Source.load "../../core/std/owned_deque.vive"))
   discard <| IO.ofExcept (DequeTransfer.certify deque .owner)
   for (name,ty) in [("deque_clear",Vive.Core.Ty.owner),
+                    ("deque_make_contiguous",.owner),
+                    ("deque_rotate_left",.owner),("deque_rotate_right",.owner),
                     ("deque_swap",.owner),("deque_swap_remove_front",.owner),("deque_swap_remove_back",.owner),
                     ("deque_front",.owner),("deque_back",.owner),("deque_run_get",.owner),
                     ("deque_range",.owner),("deque_iter_next",.owner),("deque_iter_next_back",.owner),

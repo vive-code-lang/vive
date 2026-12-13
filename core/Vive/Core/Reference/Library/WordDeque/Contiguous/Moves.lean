@@ -5,13 +5,14 @@ import Vive.Core.Reference.Library.WordDeque.Contiguous.Layout
     place the two runs in logical order. The dense paths pack the
     runs in reverse order for one adjacent exchange. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Contiguous
 open Image.Blocks
 
-variable {v : Ring} {a b d : Nat}
+variable {v : Ring α} {a b d : Nat}
 
-structure Transfer (s : Image) (first stop dst : Nat) (t : Image) : Prop where
+structure Transfer (s : Image α) (first stop dst : Nat) (t : Image α) : Prop where
   ordered : first ≤ stop
   valid : s.Movable first dst (stop-first)
   result : s.transfer first dst (stop-first) = t
@@ -32,8 +33,8 @@ private theorem tailMove (h : Space v) (src : b+v.low ≤ v.cap) (dst : d+v.low 
   obtain ⟨ok,eq⟩ := move_other src dst s t
   exact ⟨by omega,by simpa [parts,Nat.add_sub_cancel_left] using ok,by simpa [parts,Nat.add_sub_cancel_left] using eq⟩
 
-def orig (v : Ring) := if v.wraps then parts v v.head 0 else v.image
-def shifted (v : Ring) := parts v v.head v.high
+def orig (v : Ring α) := if v.wraps then parts v v.head 0 else v.image
+def shifted (v : Ring α) := parts v v.head v.high
 
 theorem orig_eq (h : v.Valid) : (orig v).storage = v.image.storage := by
   unfold orig; split

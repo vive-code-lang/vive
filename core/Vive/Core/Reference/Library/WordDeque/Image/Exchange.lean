@@ -5,20 +5,21 @@ import Vive.Core.Reference.Library.WordDeque.Image.Blocks
 /-! The checked occupied-range rotation exchanges adjacent runs
     in one storage operation. The prefix and suffix stay vacant. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Image.Blocks
 open IndexedBuffer
-variable {cap a : Nat} {xs ys : Words}
+variable {cap a : Nat} {xs ys : List α}
 
-private def filled (xs : Words) := xs.map (some ∘ Value.word)
+private def filled (xs : List α) := xs.map (some ∘ Resident.value)
 private def pad (n : Nat) := List.replicate n (none : Option Value)
-private def packed (cap a : Nat) (xs : Words) :=
+private def packed (cap a : Nat) (xs : List α) :=
   pad a ++ filled xs ++ pad (cap-(a+xs.length))
 
 @[simp] private theorem size_pad (a) : (pad a).length = a := List.length_replicate ..
-@[simp] private theorem size_filled (xs) : (filled xs).length = xs.length := List.length_map ..
-@[simp] private theorem filled_append (xs ys) : filled (xs++ys) = filled xs ++ filled ys := List.map_append ..
-@[simp] private theorem live (xs) : (filled xs).all Option.isSome := by simp [filled,List.all_eq_true]
+@[simp] private theorem size_filled (xs : List α) : (filled xs).length = xs.length := List.length_map ..
+@[simp] private theorem filled_append (xs ys : List α) : filled (xs++ys) = filled xs ++ filled ys := List.map_append ..
+@[simp] private theorem live (xs : List α) : (filled xs).all Option.isSome := by simp [filled,List.all_eq_true]
 
 private theorem exact_size (h : a+xs.length ≤ cap) : (packed cap a xs).length = cap := by simp [packed]; omega
 private theorem physical (h : a+xs.length ≤ cap) : (single cap a xs).cells = (packed cap a xs).toArray := by
@@ -28,7 +29,7 @@ private theorem physical (h : a+xs.length ≤ cap) : (single cap a xs).cells = (
   · intro i lt b
     have fit : i < cap := by rw [size] at lt; exact lt
     rw [atIndex (single cap a xs) i fit]
-    change (if a ≤ i then xs[i-a]? else none).map Value.word = (packed cap a xs)[i]
+    change (if a ≤ i then xs[i-a]? else none).map Resident.value = (packed cap a xs)[i]
     unfold packed pad filled
     by_cases left : i < a
     · simp [left,Nat.not_le.mpr left]
@@ -40,8 +41,8 @@ private theorem physical (h : a+xs.length ≤ cap) : (single cap a xs).cells = (
 
 private theorem prefix_take (a) (xs : List (Option Value)) : (pad a ++ xs).take a = pad a := by simp
 private theorem prefix_drop (a) (xs : List (Option Value)) : (pad a ++ xs).drop a = xs := by simp
-private theorem block_take (xs) (ys : List (Option Value)) : (filled xs ++ ys).take xs.length = filled xs := by simp
-private theorem block_drop (xs) (ys : List (Option Value)) : (filled xs ++ ys).drop xs.length = ys := by simp
+private theorem block_take (xs : List α) (ys : List (Option Value)) : (filled xs ++ ys).take xs.length = filled xs := by simp
+private theorem block_drop (xs : List α) (ys : List (Option Value)) : (filled xs ++ ys).drop xs.length = ys := by simp
 
 theorem exchange (h : a+xs.length+ys.length ≤ cap) :
     rotateOccupied (single cap a (xs++ys)).cells a (a+xs.length) (a+(xs++ys).length) =
