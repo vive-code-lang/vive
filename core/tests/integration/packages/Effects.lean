@@ -8,7 +8,7 @@ open Vive Vive.Core
 
 -- An opaque joined arm and an ordinary constant caller share the same
 -- private callee. Only the ordinary site may redirect to the fast body.
-private def source := "private proc select_value in n:word out?:word ok = out err =\n  eq n 1 -> one other\none: set out 11\n  return ok\nother: set out 17\n  return ok\nend\nproc joined in a:word b:word x?:word y?:word ok = x y err =\n  locals l:word r:word\n  parallel select_value a l | select_value b r -> both fail fail fail fail\nboth: set x l\n  set y r\n  return ok\nfail: return err\nend\nproc direct in out?:word ok = out err =\n  locals n:word\n  set n 1\n  call select_value n out ?\n  return ok\nend"
+private def source := "proc select_value in n:word out?:word ok = out err =\n  eq n 1 -> one other\none: set out 11\n  return ok\nother: set out 17\n  return ok\nend\nproc joined in a:word b:word x?:word y?:word ok = x y err =\n  locals l:word r:word\n  parallel select_value a l | select_value b r -> both fail fail fail fail\nboth: set x l\n  set y r\n  return ok\nfail: return err\nend\nproc direct in out?:word ok = out err =\n  locals n:word\n  set n 1\n  call select_value n out ?\n  return ok\nend"
 
 private def callTargets (caller : CheckedProc) : List String :=
   caller.code.toList.filterMap fun instr =>
@@ -36,7 +36,7 @@ private def exactAccesses : IO Unit := do
 private def refined (width : Nat) (byMode := false) : IO Unit := do
   let dynamic := if byMode then width else 8
   let fixed := if byMode then 8 else width
-  let text := s!"proc convert in mode:word width:word bias:word x:word out?:word ok = out err =
+  let text := s!"pub proc convert in mode:word width:word bias:word x:word out?:word ok = out err =
   eq mode 1 -> shifted mixed
 shifted: add out x width
   return ok
@@ -45,7 +45,7 @@ mixed: add out x bias
   mul out out mode
   return ok
 end
-proc pair in mode:word x:word a?:word b?:word c?:word d?:word ok = a b c d err =
+pub proc pair in mode:word x:word a?:word b?:word c?:word d?:word ok = a b c d err =
   locals p:word q:word r:word s:word
   call convert 1 8 0 x p ?
   call convert mode {dynamic} 0 x q ?
@@ -76,11 +76,11 @@ private def forwarded : IO Unit := do
   set b q
   return ok
 end
-private proc relay in tag:word x:word y?:word ok = y err =
+proc relay in tag:word x:word y?:word ok = y err =
   call pick tag x y ?
   return ok
 end
-private proc pick in tag:word x:word y?:word ok = y err =
+proc pick in tag:word x:word y?:word ok = y err =
   eq tag 1 -> keep other
 keep: set y x
   return ok
@@ -101,19 +101,19 @@ private def partialDispatch : IO Unit := do
   let checked ← IO.ofExcept (Compiler.fromSource "places: word
 arithmetic wrapping
 fn checked x -> out
-  guard x
+  guard x != 0
   return x ^ 17
 
-fn dispatch mode x -> out
+pub fn dispatch mode x -> out
   if mode == 0 then return (x * 13 + 1) ^ x
   if mode == 1 then return ((x - 1) * x) ^ 3
   invoke checked x out ?
 
-fn select mode x -> out
-  a = dispatch(2 3)?
-  b = dispatch(2 x)?
-  c = dispatch(mode x)?
-  d = dispatch(0 x)?
+pub fn select mode x -> out
+  a := dispatch(2 3)?
+  b := dispatch(2 x)?
+  c := dispatch(mode x)?
+  d := dispatch(0 x)?
   return (a + b) ^ c ^ d")
   let plan := ContextCalls.prepare checked "select" (InputPlan.analyze checked)
   let caller ← IO.ofExcept (plan.graph.procedure "select")

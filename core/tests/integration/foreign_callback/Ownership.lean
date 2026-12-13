@@ -47,7 +47,7 @@ private def sync : NativeLeaf → Bool
 /-- Check the exact graphs used to build the server. The negative
     control connects commit refusal to the normal acknowledgement path. -/
 private def guarded (p : Checked) : IO Unit := do
-  let issue ← bySource p "os_sync_written"
+  let issue ← bySource p "os.os_sync_written"
   let leaf ← bySource p "os_sync_raw"
   let commit ← bySource p "commit"
   let run ← bySource p "journal.execute"
@@ -90,7 +90,7 @@ private def checkProviders (p : Checked) : IO Unit := do
   unless cert.frame.names.contains journal.decl.name && Interleaving.Hosted.views p cert.frame.names do
     throw <| IO.userError "missing proof of packet identity"
   IO.println s!"KV service.main qualifies for hosted scheduling with {providers.length} accounted providers."
-  for name in ["commit","os_sync_written","os_read_at","journal.execute","exchange","worker"] do
+  for name in ["commit","os.os_sync_written","os.os_read_at","journal.execute","exchange","worker"] do
     let q ← bySource p name
     checkFrame p q
     IO.println s!"Frame covered for {name}."
@@ -176,7 +176,7 @@ private def exchange (p : Checked) : IO Unit := do
   let (true,ix,mem,host) ← launch p "index.init" #[none] m initial | throw <| IO.userError "index init failed"
   let index ← IO.ofExcept <| liveAt ix 0
   let store := Value.record [.record [.word 11,.word 0],index,.word 0]
-  let (true,shared,mem,host) ← launch p "shared_new" #[some store,none,none] mem host
+  let (true,shared,mem,host) ← launch p "sync.shared_new" #[some store,none,none] mem host
     | throw <| IO.userError "could not entrust the store to its lock"
   let handles : Slots := #[some (.record [.word 17,.word 1]),shared[2]!,some (.record [.record [.word 23]])]
   let lock ← bySource p "shared_lock_raw"
@@ -214,9 +214,9 @@ private def exchange (p : Checked) : IO Unit := do
     let bytes := mem.regions[0]!.data
     unless bytes == #[77,77] ++ packet.toArray ++ #[77,77] ++ state.response.toArray ++ #[77,77] do
       throw <| IO.userError "write outside the request and response views"
-    let (true,_,mem,released) ← launch p "shared_release" #[slots[1]!] mem (state,bank)
+    let (true,_,mem,released) ← launch p "sync.shared_release" #[slots[1]!] mem (state,bank)
       | throw <| IO.userError "share release failed"
-    let (true,returned,_,_,bank) ← launch p "shared_close" #[shared[1]!,none] mem released
+    let (true,returned,_,_,bank) ← launch p "sync.shared_close" #[shared[1]!,none] mem released
       | throw <| IO.userError "store still held"
     let some (.record [.record [.word 11,.word 0],_,.word failed]) := returned[1]!
       | throw <| IO.userError "lost store"
@@ -325,7 +325,7 @@ private def callbacks : IO Unit := do
 private def ownedCallback : IO Unit := do
   let p ← IO.ofExcept <| Compiler.fromSource "
 record Stash data:buffer<word>
-private fn replace(edit bag:Stash, n:word)
+fn replace(edit bag:Stash, n:word)
   let item:buffer<word>
   if n == 3
     fault()
@@ -370,7 +370,7 @@ private def windows : IO Unit := do
   let row := Interleaving.inputs p q
   unless !ws.isEmpty && decide (Provider.Worker.Allowed leaf.decl row row xs ws) do
     throw <| IO.userError "mutable child view outside worker profile"
-  if decide (Provider.Worker.Allowed leaf.decl (row.set! 0 (.bytes 0 false)) row xs ws) then
+  if decide (Provider.Worker.Allowed leaf.decl (row.set! 0 (.bytes 0 false 1)) row xs ws) then
     throw <| IO.userError "worker wrote a read-only input"
   let driver : Driver Bool := fun d args mem _ => do
     let child ← readByteView args 0

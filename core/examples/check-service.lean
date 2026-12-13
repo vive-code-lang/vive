@@ -54,12 +54,12 @@ private def handoff : Frontend.Result Unit := do
 private def checkModuleCalls : IO Unit := IO.FS.withTempDir fun dir => do
   let root := dir / "caller.vive"
   let lib := dir / "helper.vive"
-  let caller := "import helper.vive\nimport channel\nimport publication\n" ++
+  let caller := "import helper (assist)\nimport std.channel\nimport std.publication\n" ++
     "proc hold in n:word @tx @pub:writer @txn:fresh ok = err =\n" ++
-    "  call word -> done failed\ndone: return ok\nfailed: return err\nend"
-  let helper := "proc word cold in n:word ok = err =\nreturn ok\nend\n" ++
+    "  call assist -> done failed\ndone: return ok\nfailed: return err\nend"
+  let helper := "pub proc assist cold in n:word ok = err =\nreturn ok\nend\n" ++
     "proc hold_txn in @txn:fresh ok = err =\nreturn ok\nend"
-  let withTxn := fun source => "import transaction\n" ++ source
+  let withTxn := fun source => "import std.transaction\n" ++ source
   let checkFiles := fun (a b : String) => do
     IO.FS.writeFile root a
     IO.FS.writeFile lib b
@@ -69,6 +69,6 @@ private def checkModuleCalls : IO Unit := IO.FS.withTempDir fun dir => do
   for (a, b) in [(caller, withTxn helper), (withTxn caller, helper)] do
     match ← checkFiles a b with
     | .ok _ => throw (IO.userError "builtin import leaked across files")
-    | .error msg => unless msg.endsWith "requires 'import transaction'" do throw (IO.userError msg)
+    | .error msg => unless msg.endsWith "requires 'import std.transaction'" do throw (IO.userError msg)
 
 #eval checkModuleCalls
