@@ -13,7 +13,7 @@ open CoreSyntax.Call (Direct)
 
 private theorem indices_pos (words : List String) : 0 ∉ indices words := by
   unfold indices
-  split <;> simp [List.mem_range']
+  split <;> simp [List.mem_range'] <;> omega
 
 private def update (f : String → Id String) (i : Nat) (xs : Array String) : Id (ForInStep (Array String)) := do
   let some v := xs[i]? | return .yield xs
