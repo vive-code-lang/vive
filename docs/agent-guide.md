@@ -10,7 +10,7 @@ Build with `./dev build` (Python 3.11+, Clang, elan’s `lake`). Run `./vive che
 
 | Task | Source |
 | --- | --- |
-| Bytes, typed rows, owners or several results | Indented `fn` (public) or `private fn` |
+| Bytes, typed rows, owners or several results | `fn` in this file, `pub fn` for importers |
 | Bounded calculations and tagged values | `module name;`, braced value functions, explicit `pub` |
 | Typed module with exported procedures | `module name;`, braced `pub fn` with place contracts |
 | Exact slots, instructions, exits or scheduling | Physical `proc` with explicit continuations |
@@ -23,12 +23,11 @@ Build with `./dev build` (Python 3.11+, Clang, elan’s `lake`). Run `./vive che
 ```vive
 places: word
 
-fn score(n) => n * 3 + 1
+pub fn score(n) => n * 3 + 1
 
-fn main() =>
-  score(5)?
+pub fn main() => score(5)?
 
-fn test_score()
+pub fn test_score()
   guard score(0)? == 1
   guard score(5)? == 16
   if try score(word.max, unexpected) fail
@@ -111,7 +110,7 @@ fn settle(val balance, amount) -> left short
 ### Spell the types and modes once
 
 - `fn f(a b:word, edit row:Row, val step:u8)` groups adjacent names by type and mode. Types end groups, e.g. `fn mix(x:u8 y:word)`. Header parentheses are optional. Separate complex expressions with commas.
-- One built-in, capitalized or compound type gives an unnamed result, e.g. `-> word`, `-> Row`, `-> &Row@src`. A declared place like `left.item` wins. Force any type, even lowercase, with `): T` or `-> :T`. Under `places: word`, `=>` returns a word, `-> size` names it size, `-> bytes:word` names it bytes.
+- For one unnamed result, put the type after the input parentheses, as in `fn read(src:bytes):bytes@src`. After `->` and `!`, list places. Under `places: word`, `-> bytes` names a word result. `-> left.item` returns a taken group member.
 - In `-> hi lo:u8 count:word ! count tag code:u8`, count stays word on both exits. Both fresh pairs are u8. A comma ends a group.
 - `places row:Row done:bool` sets file defaults. For headers alone use `signature: row:Row` or `signature edit: row:Row`. Explicit types and modes win.
 - With outputs filled, end the body or `return`. `return a, b + 1` supplies results in order. `fail code` supplies a refusal result. Bare `fail`, false guards and bounds failures must satisfy that exit.
@@ -1707,12 +1706,12 @@ In a braced `proc`, try `a b:u8 := 0;`. **Primitives take slots or literals.** S
 
 ## 15. Read or write a physical Core procedure
 
-Core specifies slots, continuations and overflow. Repeat a method’s `read` on each implementation.
+Use `proc` within the file and `pub proc` for importers. Repeat a method’s `read` on each implementation.
 
 `charge.vive`
 
 ```vive
-private proc multiply(n rate cost?:word) ok = cost err =
+proc multiply(n rate cost?:word) ok = cost err =
   locals hi:word
   mulhi hi n rate
   eq hi 0 ?
@@ -1720,7 +1719,7 @@ private proc multiply(n rate cost?:word) ok = cost err =
   return ok
 end
 
-proc budget(units rate credit left?:word) ok = left err =
+pub proc budget(units rate credit left?:word) ok = left err =
   locals cost:word
   call multiply units rate cost ?
   le cost credit ?
@@ -1728,7 +1727,7 @@ proc budget(units rate credit left?:word) ok = left err =
   return ok
 end
 
-fn available(units rate credit:word): word = budget(units, rate, credit)?
+pub fn available(units rate credit:word):word => budget(units, rate, credit)?
 ```
 
 Physical `mul`, `sub`, `add` wrap. Reject a nonzero high product and insufficient credit. `budget` returns 7 for `4 3 19`, refuses `4 3 9`.
@@ -2020,7 +2019,7 @@ Check failing and passing calls.
 
 | Symptom | First thing to try |
 | --- | --- |
-| Unexpected `fn`, colon or brace | Check the driver and form (§1). Values need `module name;`. For one unnamed result try `-> word`. |
+| Unexpected `fn`, colon or brace | Check the driver and form (§1). Values need `module name;`. For one unnamed result use `(inputs):word`. |
 | Unknown type or literal | Declare domains, convert nominal types, annotate bindings. Try `places: word`. |
 | Unknown call or arity | Check imports, visibility, types and destinations **from the caller**. |
 | `S_CALL`, `S_EFFECT` | Use `val` to copy, `edit` to write, `move` to consume, `&` to share. |

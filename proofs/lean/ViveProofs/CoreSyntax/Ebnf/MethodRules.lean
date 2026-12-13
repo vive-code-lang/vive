@@ -17,7 +17,7 @@ def signature := Rule.alt (literal "in" ⋅ token "TYPED-SLOTS")
 def head := token "GENERIC-NAME" ⋅ Rule.optional (literal "cold") ⋅
   Rule.optional (literal "deadlock_free") ⋅ ref "storage-signature"
 
-def method := Rule.optional (literal "private") ⋅ literal "method" ⋅ ref "storage-header"
+def method := Rule.optional (literal "pub") ⋅ literal "method" ⋅ ref "storage-header"
 
 def binding := literal "bind" ⋅ token "GENERIC-NAME" ⋅ token "GENERIC-NAME" ⋅ token "NL"
 

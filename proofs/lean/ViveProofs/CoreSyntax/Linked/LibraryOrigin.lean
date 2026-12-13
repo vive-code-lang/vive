@@ -34,8 +34,9 @@ private theorem literal (input : Textual files path text) (parse : Diagnostics.C
   have hdr := site.stable (by simp [File.Immediate.StableTag,File.Names.Stable]) kind
   have idx := site.index
   rw [←doc.all,hdr] at idx
-  refine ⟨r,by simpa [File.header,File.lineAt,File.located] using idx,site.position,?_⟩
-  rw [hdr]
+  refine ⟨r,by simpa [File.header,File.headerAt,File.located] using idx,site.position,?_⟩
+  have source : d.header.words = Vive.Source.visibleHeader (File.written r) := by rw [hdr]; rfl
+  rw [Header.stable_words source kind (by simp)]
   exact (site.position.words _).mp site.position.written
 
 theorem source (input : Textual files path text) (read_ : files.moduleAt path text = .ok m)

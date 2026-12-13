@@ -79,7 +79,7 @@ Value functions and logical procedures can share a module. A source package can 
 <a id="s-frame-002"></a>
 **S-FRAME-002 - Typed modules.** Both `module` and `frame module` admit braced logical procedures. Their signatures use the same types, modes, named results, refusal results after `!` and returned origins as [indented procedures](#physical-frame-procedures). End each statement in a braced body with a semicolon. A single expression can follow `=`. In an ordinary module, `pub` exports a declaration. Other declarations are local to the defining module.
 
-After the exits written in a logical procedure header, `=` or `=>` introduces an inline body. For example, `fn next n:word -> word => n +% 1` returns a word. A list of expressions supplies named results in order. Both markers also work after a named signature. Given `signature Step n:word -> value:word, limit:word=4`, `fn next:Step => n +% 1` returns the incremented value and the default limit. The signature supplies every exit. A signature with no results cannot return a value. The following indented interval may contain whitespace and comments. Further visible tokens require an ordinary indented body. Standalone `//` and multiline `/* … */` notes can separate logical declarations or precede the first one in a logical module.
+After the exits written in a logical procedure header, `=` or `=>` introduces an inline body. For example, `fn next(n:word):word => n +% 1` returns a word. A list of expressions supplies named results in order. Both markers also work after a named signature. Given `signature Step n:word -> value:word, limit:word=4`, `fn next:Step => n +% 1` returns the incremented value and the default limit. The signature supplies every exit. A signature with no results cannot return a value. The following indented interval may contain whitespace and comments. Further visible tokens require an ordinary indented body. Standalone `//` and multiline `/* … */` notes can separate logical declarations or precede the first one in a logical module.
 
 In a braced logical body, `drop value;` and `clear value;` can take a nonempty comma-separated list of place names. Indented bodies use the same form with a newline terminator. The operation for each named place follows the Core disposal or vacancy rule. [Braced example](../../core/tests/integration/typed_modules/frame.vive)
 
@@ -190,20 +190,27 @@ error. Record field ranges and `..0` keep their own rules. Core calls
 and the native interface still use the complete frame. Changing a default changes calls
 that omit it when those callers are rebuilt.
 
-In an indented file, `fn` and `pub fn` both export a procedure. In an ordinary braced module, `fn` is local and `pub fn` exports the procedure. [Imported procedures](../../core/tests/integration/source_forms/logical_calls.vive)
+A free function starts with `fn` and is private to its defining file.
+`pub fn` makes it available to importers. An explicit `open in sibling.vive`
+on a private function widens access to that sibling alone.
+[Imported procedures](../../core/tests/integration/source_forms/logical_calls.vive)
 
-A private logical procedure can start with `private` and its name. For instance, `private identity n => n` declares the same procedure as `private fn identity n => n`. Use the explicit `fn` if the name starts with a declaration keyword such as `table`, or with a quoted token. The same rule applies in braced modules.
+A colon after the parenthesized inputs declares one anonymous result.
+For example, `pub fn identity(n:word):word => n` returns a word.
+A refusal clause may follow the result type. An expression call receives
+the value. An explicit invocation supplies its destination by position.
+The destination is vacant on entry and live only on success.
 
-A logical procedure can return one anonymous value. Write `fn identity n:word -> word = n`, or use `fn identity n => n` when `places: word` supplies the type. An indented body can follow either header. An explicit refusal clause can follow a written result type. An expression call receives the value. A frame call supplies its destination by position, as in `if try identity(.., answer)`. That destination is vacant on entry and live only on success.
-
-For a single bare name after `->`, a parameter or named place default takes precedence. Otherwise a builtin type such as `word` or a name starting with an uppercase letter such as `Row` denotes an anonymous result type. Other bare names denote output places. A compound type such as `Box<T>`, `u8[]` or `&Row@src` is anonymous. A list of outputs always names places. Write `-> :Type` or, after parenthesized inputs, `): Type` to force a type, including a lowercase alias. Write `-> bytes:word` to keep an output named `bytes` whose type is `word`. These distinctions apply before nominal type resolution. [Pixel encoder](../../core/examples/byte_pixels.vive)
+The roles after `->` and `!` are place names. Their spelling has no
+effect on how the header parses. Under `places: word`, `-> Row` and
+`-> bytes` each name a word result. `-> count:word` declares the type
+at the point of use. [Named and anonymous results](../../core/tests/integration/source_forms/logical_calls/declarations.py)
 
 A dotted exit place MUST name an exact input group member. A taken
 member returned on either exit keeps its physical input slot. For
 example, `-> pair.left.box ! pair.right.box` returns the left owner on
-success and the right owner on refusal. A single `-> m.Item` denotes
-a qualified type if no such member exists. Write `-> :m.Item` to force
-the type in either case. [Returned buffers](../../core/tests/integration/source_forms/frame_places.py)
+success and the right owner on refusal. Use `fn f():m.Item` to return
+a value of the qualified type. [Returned buffers](../../core/tests/integration/source_forms/frame_places.py)
 
 With several named results, the last outermost line may supply the
 values in order. A comma after the first expression begins a tuple.
@@ -476,9 +483,9 @@ exactly `word`; exact conflicting contracts or unresolved cells MUST refuse.
 
 A private helper reads the same preceding signatures as a fully typed
 procedure. After `signature edit: saved:word`, a private header
-`remember(value, saved)` declares an edited word for `saved`. A physical
+`fn remember(value, saved)` declares an edited word for `saved`. A physical
 caller can determine the missing type of `value` (VC-004, VC-012).
-The input types of `private fn relay: Bounds` come from `Bounds`.
+The input types of `fn relay:Bounds` come from `Bounds`.
 If `Bounds` contains `..limits:Pair`, a member such as `limits.high`
 is a direct formal place. It can supply type evidence just like a
 separately written input.

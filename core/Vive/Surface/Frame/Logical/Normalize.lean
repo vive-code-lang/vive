@@ -11,8 +11,8 @@ def bodyMarkers := ["=", "=>"]
 def headerEnd := bodyMarkers ++ ["<eof>"]
 
 def nameIndex (tokens : Array Token) :=
-  if tokens[0]?.any (fun t => ["private","policy","pub"].contains t.text) &&
-      tokens[1]?.any (·.text == "fn") then 2 else 1
+  let i := if tokens[0]?.any (·.text == "pub") then 1 else 0
+  if tokens[i]?.any (·.text == "policy") then i+2 else i+1
 
 def startsSelector (next : Token) := ["(", "[", "."].contains next.text
 

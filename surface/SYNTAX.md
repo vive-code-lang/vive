@@ -287,8 +287,8 @@ See [private value inference](spec/SPEC.md#s-infer-004).
 
 In a logical procedure, a named signature can supply word types
 to a private helper. For example, after `signature Bounds(x high:word)`,
-`private fn relay: Bounds` can call `within(x high)?` to supply both
-types for `private fn within(n limit)`. With `..cfg:Bounds` as the
+`fn relay:Bounds` can call `within(x high)?` to supply both
+types for `fn within(n limit)`. With `..cfg:Bounds` as the
 input group, write `within(cfg.x cfg.high)?` or `within cfg.x cfg.high ?`.
 You can name a trailing input, as in `within(cfg.x, limit:cfg.high)?`.
 The supplied place determines the type of `limit` even when you skip
@@ -391,10 +391,10 @@ fields become the two inputs of the tested call.
 
 ```vive
 places: word
-struct Point x y:word
-private ordered x y
+record Point x y:word derive copy forget
+fn ordered x y
   guard x < y
-fn width low high -> size
+pub fn width low high -> size
   p := Point(low high)
   if try ordered(p.x p.y)
     return p.y - p.x
@@ -417,15 +417,8 @@ In an indented call statement, `advance edit dst count ?` means
 Repeat it for another owner, as in `if try choose move left move right key`.
 Keep a borrow together as `&src`. [Examples with both exits](../core/tests/integration/source_forms/frame_places.py)
 
-In this indented file, the newline ends each statement. Omit the trailing
-semicolon. `fn width` exports the procedure. You can also
-write `pub fn width`. To use braces and semicolons, start the file
-with a module declaration such as `module dimensions;`. In that
-module, write `pub fn` to export a procedure.
-
-`private ordered` declares a helper visible in this module.
-`private fn ordered` means the same thing. Keep `fn` when generating
-a name that might itself be a declaration keyword such as `table`.
+A newline ends each statement. The header `pub fn width` exports
+the procedure. `fn ordered` declares a helper local to this file.
 If a qualified call such as `math.ordered(x, y)?` names a private
 helper, the diagnostic points to its declaration. Call a public
 wrapper from the importing file.
@@ -770,24 +763,20 @@ it. Use `move row` to transfer an existing local.
 
 ### Return one value
 
-Write `-> word` or `-> Point` to return one unnamed value.
+For one unnamed result, put its type after the closing parenthesis.
 
 ```vive
-struct Point x y:word
-fn point x y:word -> Point = .(..)
-fn origin(): Point = point(0, 0)?
+record Point x y:word derive copy forget
+fn point(x y:word):Point => .(..)
+pub fn origin():Point => point(0, 0)?
 ```
 
-A single builtin type, capitalized name or compound type such as
-`&Point@src` works after `->`. A declared place wins if it has the
-same name. Use `-> :T` to force a type, including a lowercase alias.
-With parenthesized inputs, `): T` also works. Use `=>` for the default
-place type. A framed call supplies an unnamed destination by position.
+`origin()` returns a point with both coordinates zero. A physical
+invocation supplies the unnamed destination by position.
 
-Use `-> count:word` to name a result that callers can forward. Under
-`places: word`, `-> count` is enough. If an older procedure used
-`-> bytes` to name a word count, write `-> bytes:word` to keep its
-name and type.
+Use `-> count:word` to name a result. Under `places: word`, `-> count`
+is enough. Even `-> Point` names a word result in that scope. To
+return a borrowed point, write `(src:&Point):&Point@src`.
 
 `vive signature` leaves the result unnamed. In its call examples
 it chooses a fresh destination, even when an input is named `result`.
@@ -797,7 +786,7 @@ computes it. To share the result type, write `signature Read(x): word`
 and `fn peek: Read = x` under `places: word`.
 
 After a result written in the header, use `=` or `=>` for an inline
-body. For example, `fn next n:word -> word => n +% 1` wraps at the
+body. For example, `fn next(n:word):word => n +% 1` wraps at the
 largest word. A named signature such as `fn next: Step` uses `=`.
 
 An indented function with one anonymous result can end with a value
@@ -1268,7 +1257,7 @@ Given `signature Offer(take box:buffer<word>)`, a procedure with
 `(..left:Offer, ..right:Offer) -> left.box ! right.box` returns the
 left buffer on success and the right buffer on refusal. The caller
 gets each buffer back in its original place. If a path also names an
-imported type, write `-> :module.Type` to select the type. In the body,
+imported type, write `(inputs):module.Type` to select the type. In the body,
 `let value:m.Row = m.Row(m.Row)` selects the type, its constructor,
 and the input in that order.
 
@@ -3367,7 +3356,7 @@ initialized rows. The worker edits them in place. If a
 `count_rows(edit pool[index], size)?`. A vacant slot refuses before
 the loop starts.
 
-If only this module calls the worker, declare it `private fn`.
+If only this module calls the worker, use `fn`.
 The [package compiler](../core/design/packages.md#compile-a-host-export-with-its-callees)
 can then specialize a single call site for a known array length.
 

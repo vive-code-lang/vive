@@ -35,10 +35,7 @@ private theorem group (g : Group file vis b s xs t) (kw : (token s).text = "impo
 
 private theorem batch (read : Batch file true s xs t) (kw : (token s).text = "import") (next_ : (token s 1).text ≠ "(") :
     ∀ x ∈ xs, x.declaration.procedure = none := by
-  have ordinary : ¬Vive.Surface.Frame.Logical.implicitHeader s.tokens s.pos := by
-    cases hit : s.tokens[s.pos]? <;> simp [token,hit] at kw <;> simp [Frame.Logical.implicitHeader,hit,kw]
   simp [Batch,kw] at read
-  rw [DeclarationsBatch,if_neg ordinary] at read
   obtain ⟨_,_,vis,b,_,mob,h⟩ := read
   simp [Visibility,kw] at vis
   cases vis.2
