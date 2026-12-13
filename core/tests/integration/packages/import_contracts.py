@@ -547,15 +547,18 @@ pub family Make name
   pub codes {name}Mode = Lower Upper
 """
     old = capture(family)["templates"]
+    assert capture(family.replace("Lower Upper", "Lower=0 Upper=1"))["templates"] == old
     assert capture(family.replace("Slots=2", "Slots=1"))["templates"] != old
     assert capture(family.replace("Lower Upper", "Upper Lower"))["templates"] != old
     selected = """codes Keys = A B
 pub family Make name enabled=1
   static if enabled == 1
     static for suffix in Keys
-      pub record {name}{suffix} n:word derive copy forget
+      pub record {name}{suffix} m n:word derive copy forget
 """
     old = capture(selected)["templates"]
+    grouped = selected.replace("== 1", "==1").replace("m n:word", "m:word n:word")
+    assert capture(grouped)["templates"] == old
     for edit in (("A B", "B"), ("== 1", "== 0"), ("n:word", "n:u8")):
         assert capture(selected.replace(*edit))["templates"] != old
     leaves = """pub family Build name

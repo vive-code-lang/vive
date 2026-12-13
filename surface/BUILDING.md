@@ -448,6 +448,8 @@ shows one heading named `{Read}_{name}`. Substituting `decode_compact`
 and `bf16` gives `decode_compact_bf16`.
 The same view shows the typed inputs and exits of a generated
 `asm fn` or a worker with an `= core` body.
+The report gives each grouped field its type, so `x y:word`
+appears as `x:word y:word`.
 Look under `expansions` for each known nested fragment’s input modes,
 types and names supplied by `..`. If the helper requires `word[N]`
 and the caller supplies `Sizes.len`, the type shows that caller’s count.

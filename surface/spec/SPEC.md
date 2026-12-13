@@ -366,14 +366,19 @@ If a heading needs additional syntax to resolve, query the instantiated
 worker for its contract.
 `data` lists direct type, code and static table declarations the reader can resolve
 with those placeholders. Each string shows the normalized declaration,
-including visibility, member defaults and any code rows. Field types,
+including visibility, member defaults and any code rows. Plain code
+labels show their numbers. The reader expands shared field types and
+normalizes spacing in type arguments. Field types,
 borrow origins and alias targets can reach private types. Code reads
 in their dimensions contribute to `constants`.
 `selections` lists declaration-level `static for`, `static if` and
 `static else` blocks in source order. Each shows the `selector`
 and the block’s own `headers`, `data` and nested `selections`.
 The reader retains one symbolic copy of the declarations and preserves
-braces in composed names. A known named collection contributes its
+braces in composed names. It normalizes operator spacing and reads
+literal row groups before displaying a selector. Literal cells keep
+their spelling because a cell can supply part of a generated name.
+A known named collection contributes its
 `rows`. Declaration-level static initializers appear in `bindings`
 in their scope. The reader evaluates neither the branches nor the
 workers for this report.

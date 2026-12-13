@@ -758,6 +758,10 @@ pub family Build name
         self.assertEqual(request('run', **call)['observation']['result'], 300)
         args['files']['data.vive'] = source.replace('word(n)', 'word(n) + 0')
         self.assertEqual(before, request('api', **query)['fingerprint'])
+        args['files']['data.vive'] = source.replace('suffix T in [A Width, B u8]',
+                                                    '(suffix,T) in [(A,Width), (B,u8)]')
+        self.assertEqual(request('run', **call)['observation']['result'], 300)
+        self.assertEqual(before, request('api', **query)['fingerprint'])
         for edit in (source.replace('A Width, ', ''), source.replace('= word', '= u8'),
                      source.replace('{name}{suffix}', 'namesuffix')):
             args['files']['data.vive'] = edit

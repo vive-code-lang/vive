@@ -23,10 +23,29 @@ structure Scopes where
 
 def Scopes.at? (g : Scopes) (i : Nat) := g.sites[i]?.map fun k => g.groups[k]!
 
+private def expression (tokens : Array Token) : String := Id.run do
+  let mut out := ""
+  let mut space := false
+  for t in tokens do
+    if t.text == "<eof>" then break
+    if space && ![".", "::", ")", "]", ",", "..", "..="].contains t.text then out := out.push ' '
+    out := out ++ number.decimal t.text
+    space := ![".", "::", "(", "[", "..", "..=", "!", "~"].contains t.text
+  return out
+
 private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
     (catalog : String → Option (Frame.Codes × String)) (needed : Bool) : Option Scope := do
   let (b,c) ← (Pass.finish (Frame.Family.loopHead true false) {path,tokens}).toOption
   let arity := b.fields.size
+  let literal? := (Pass.finish (Frame.Family.literal arity <* expect "<eof>") c).toOption.map (·.1)
+  let input := match literal? with
+    | none => expression (tokens.extract c.pos tokens.size)
+    | some rows =>
+      let cells := rows.toList.map fun row => " ".intercalate row.toList
+      "[" ++ (if arity == 1 then " " else ", ").intercalate cells ++ "]"
+  let names := " ".intercalate b.fields.toList
+  let names := if b.tuple && arity == 1 then "(" ++ names ++ ")" else names
+  let selector := "static for " ++ b.index?.elim "" (· ++ ", ") ++ names ++ " in " ++ input
   let rows? := do
     let (key,_) ← (Pass.finish (reference <* expect "<eof>") c).toOption
     let (codes,name) ← catalog key.text
@@ -37,11 +56,11 @@ private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
     bindings := bindings.insert name name
   let mut columns := g.columns
   if needed then
-    let rows := rows?.getD <| ((Pass.finish (Frame.Family.literal arity) c).toOption.map (·.1)).getD #[]
+    let rows := (rows? <|> literal?).getD #[]
     for i in [:arity] do
       let name := Frame.Family.unbraced b.fields[i]!
       if name != "_" then columns := columns.insert name (rows.toList.filterMap (·[i]?))
-  return {g with bindings,columns,rows?}
+  return {g with selector,bindings,columns,rows?}
 
 /-- Keep one symbolic copy of each declaration block. A named collection
     contributes the rows it binds without multiplying the emitted headings. -/
@@ -58,7 +77,7 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     let some op := Frame.FamilyDirective.control? s | continue
     let (next,.ok raw) := f.selector i | continue
     let tokens := Frame.rowTemplate raw
-    let selector := " ".intercalate <| (f.body.extract i next).toList.flatMap Source.tokens
+    let selector := if op == "for" then "" else expression tokens
     if op == "let" then
       let .ok (key,_) := Frame.StaticWord.binder f.file tokens 0 | continue
       let name := Frame.Family.unbraced key
@@ -126,11 +145,31 @@ private def spelling (row name : String) := Id.run do
   let root := name.takeWhile (· != '<')
   return if key.contains '{' && key != "{" ++ root ++ "}" then key ++ name.drop root.length else name
 
-private def dataText (source : String) (d : Source.Declaration) :=
+private def expanded (d : Source.Declaration) : Source.Declaration := Id.run do
+  let kind :: _ :: tail := (Source.recordModifiers d.header.words).2.2 | return d
+  unless ["record","resource","variant"].contains kind do return d
+  let m := Source.recordMembers tail
+  if m.fields.contains "(" || !m.fields.any (Source.RecordMembers.bare · true) then return d
+  let first := d.header.words.length - m.fields.length - m.derives.length
+  let fields := if kind == "variant" then
+      "=" :: List.intercalate ["|"] (Core.Syntax.Variants.declaredArms m.fields)
+    else m.productFields
+  let words := d.header.words.take first ++ fields ++ m.derives
+  return {d with header := {d.header with content := .text words}}
+
+private def typeSpacing (s : String) :=
+  if !s.contains '<' || !s.any Char.isWhitespace then s else
+  ["<",",",">"].foldl (fun ty sep => sep.intercalate ((ty.splitOn sep).map (·.trim))) s
+
+private def dataText (source : String) (d : Source.Declaration) : String := Id.run do
   let name := (dataTypes d).1
-  let words := d.nominalWords.replace name (spelling source name)
+  let words := ((expanded d).nominalWords.replace name (spelling source name)).map typeSpacing
+  if d.header.words.head? == some "codes" && (Frame.CodeColumns.schema? d).isNone then
+    if let .ok group := Frame.CodeGroup.read d.header d.body then
+      let labels := group.members.toList.map fun (key,n) => s!"{key}={n}"
+      return " ".intercalate (words ++ ["="] ++ labels)
   let rows := d.body.toList.map fun line => "  " ++ " ".intercalate line.words
-  "\n".intercalate (" ".intercalate words :: rows)
+  return "\n".intercalate (" ".intercalate words :: rows)
 
 abbrev Heading := Nat × String × Bool × Frame.Logical.Header
 
