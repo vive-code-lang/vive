@@ -61,7 +61,7 @@ def State.role? (s : State) (label : Token) : Option Token := do
   let some inputs := s.fragment? label.toSite | return label
   if s.workerInput inputs label.text then return label
   let t ← s.calls.inputRole? inputs label
-  guard (s.missingInput? t).isNone
+  guard (s.missingInput? t true).isNone
   return t
 
 /-- A result can acquire a fresh name. Required inputs need a visible place. -/

@@ -3251,7 +3251,8 @@ static for name T in [(add_offset, word)]
 
 Forwarding uses the formal’s spelling. In a fragment that declares
 `local {value}`, a forwarded `{value}` names the private place.
-A forwarded `value` reads the caller’s plain `value`.
+For a plain `value` formal, pass `{value}` explicitly. The range
+can use only the fragment’s inputs and locals.
 [Binding rules](spec/SPEC.md#expand-declarations-at-compile-time)
 
 ### Pass a mixed input list through a template
@@ -3322,6 +3323,9 @@ the addition in the argument uses bytes and refuses at 255. Write
 
 Pass every caller place that the body uses, including the record
 opened by `with edit` or the collection in `edit rows[i] as row?`.
+When `bytes.load byte src 0 ?` creates `byte`, list `local byte` at
+the end of the header, or accept `syntax byte` and let the caller
+choose where the result goes. The same rule applies to `invoke`.
 If the body calls a local function from the caller, pass its name
 as a `syntax` input. In this example the
 `..` in `next(..)` selects the fragment input named `n`.

@@ -2701,7 +2701,10 @@ parameters and explicit locals in either spelling.
 Assignments, jumps, member selections, indexed stores, composed
 names, call destinations and a caller's `..body` introduce no private
 names. A `set` traversal item updates its existing place. List other
-private names in `local`. Use a parameter for a caller-visible name.
+private names in `local`. If a primitive operation or physical call
+introduces a destination, list it in `local` or pass its name as a
+`syntax` input. This also applies to the places produced by `unpack`
+and `edit.call`.
 Local functions, including those with private names, resolve in their
 lexical scope. This applies to expression calls, `try` conditions,
 and calls restricted by `isolated` or `permit`. Captured places

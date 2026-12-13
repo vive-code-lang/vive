@@ -126,9 +126,9 @@ def Operation.invoke (site : Site) (op : Operation) (target : String) (edge : Co
   let plan := Windows.Plan.mk op target names rows.val rows.property first last
   modify fun s => {s with program := {s.program with windows := s.program.windows.push plan}}
 
-private def parts (op : String) (args : List String) : Read (List String) := do
+private def parts (op : String) (args : List String) (range? : Option RangeScope) : Read (List String) := do
   if op == "tabulate" then return args.map (← read).source.environment.codes.extent
-  if let some (shape,dsts,src) := Vive.Surface.Frame.ResultShape.operands? op args then
+  if let some (shape,dsts,src) := Vive.Surface.Frame.ResultShape.operands? op args id then
     let c ← read
     if let some types := shape.types? c.calls c.source.environment.shapes (← nameType src) then
       for (dst,ty) in dsts.zip types do
@@ -141,7 +141,7 @@ private def parts (op : String) (args : List String) : Read (List String) := do
   let some ty ← nameType root | return args
   let source := (← read).source
   let some fields := (source.environment.shapes.fields ty).toOption | return args
-  let expanded ← liftM (forwarded actual (fields.map Prod.fst) id)
+  let expanded ← liftM (forwarded actual (rangeFields range? (fields.map Prod.fst)) id)
   unless op == "unpack" && expanded.length == fields.length do return root :: expanded
   let places ← (expanded.zip fields).mapM fun (n, (_, field)) => do
     if n == "_" then return ← temporary field
@@ -161,18 +161,19 @@ def arguments (ctx : Context) (env : Names) (op : String) (args : List String) :
 
 def Operation.invokes (op : Operation) := !(op.policy matches .primitive)
 
-private def editorArgs (c : Context) (site : Site) (target store : String) (written : List String) :
-    Read (EditCall.Extra written) := do
+private def editorArgs (c : Context) (site : Site) (range? : Option RangeScope)
+    (target store : String) (written : List String) : Read (EditCall.Extra range? written) := do
   let signature ← liftM (c.calls.lookup target)
   if signature.isNone && written.contains ".." then throw s!"unknown signature for {target}"
   let fields := signature.elim [] (fun t => (t.frame.formals.drop 1).map (·.name))
-  match h : forwarded written fields id with
+  match h : forwarded written (rangeFields range? fields) id with
   | .error why => throw why
   | .ok actual =>
     if let some callee := signature then freshResults site callee actual (some store)
     return ⟨fields,actual,forwarded_iff.mp h⟩
 
-private def callbackPlan (c : Context) (more : String → String → (xs : List String) → Read (EditCall.Extra xs)) (site : Site) (op : Operation) :
+private def callbackPlan (c : Context) (site : Site) (op : Operation)
+    (more : String → String → (xs : List String) → Read (EditCall.Extra op.range? xs)) :
     Read {p : EditCall.Plan // p.site = site ∧ p.op = op ∧ p.target = resolveTarget c p.handler} := do
   match h : op.operands with
   | handler :: store :: index :: state =>
@@ -184,14 +185,14 @@ private def callbackPlan (c : Context) (more : String → String → (xs : List 
   | _ => throw "missing resident edit arguments"
 
 def Operation.issueEditor (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
-  let plan ← callbackPlan c (editorArgs c site) site op
+  let plan ← callbackPlan c site op (editorArgs c site op.range?)
   plan.val.dispatch edge
 
-private def pairArgs (_ _ : String) (xs : List String) : Read (EditCall.Extra xs) :=
+private def pairArgs (scope? : Option RangeScope) (_ _ : String) (xs : List String) : Read (EditCall.Extra scope? xs) :=
   if h : ∀ x ∈ xs, x ≠ ".." then pure ⟨[],xs,.explicit h⟩ else throw "missing pair argument"
 
 def Operation.issuePair (splitAt : Bool) (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
-  let plan ← callbackPlan c pairArgs site op
+  let plan ← callbackPlan c site op (pairArgs op.range?)
   effect site (PairCall.form splitAt) plan.val.request edge
   let pair := PairCall.Plan.mk plan.val splitAt
   modify fun s => {s with program := {s.program with pairs := s.program.pairs.push pair}}
@@ -214,7 +215,7 @@ def Operation.performIn (c : Context) (site : Site) (op : Operation) (edge : Con
   if target = "ranges.call" then return ← op.issuePair false c site edge
   for dst in op.operands.take (Surface.Frame.wordResults target) do
     if Surface.Frame.simpleDestination dst && !(← get).hasPlace dst then discard <| introduce dst "word"
-  let xs ← parts target op.operands
+  let xs ← parts target op.operands op.range?
   let args := arguments c (← get).scope.names target xs
   if ["clear", "drop"].contains target && args.length > 1 then
     for arg in args do effect site target [arg]

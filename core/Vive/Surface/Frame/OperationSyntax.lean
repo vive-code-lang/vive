@@ -119,7 +119,7 @@ def wordResults : String → Nat
 inductive ResultShape where
   | range | slice | copy | item | loan | cell | buffer | payload (tag : String)
 
-def ResultShape.operands? (op : String) (args : List String) : Option (ResultShape × List String × String) :=
+def ResultShape.operands? (op : String) (args : List α) (text : α → String) : Option (ResultShape × List α × α) :=
   match op, args with
   | "view.open", [dst,src,_,_] => some (.range,[dst],src)
   | "slice.open", [dst,src,_,_] => some (.slice,[dst],src)
@@ -129,7 +129,7 @@ def ResultShape.operands? (op : String) (args : List String) : Option (ResultSha
   | "slots.take", [src,_,dst] | "buffer.take", [src,dst] | "cell.take", [src,dst] => some (.item,[dst],src)
   | "slots.borrow", [dst,src,_] | "buffer.borrow", [dst,src,_]
   | "cell.borrow", [dst,src,_] | "cell.borrow", [dst,src] => some (.loan,[dst],src)
-  | "case", src :: tag :: dst :: rest => some (.payload tag,dst :: rest,src)
+  | "case", src :: tag :: dst :: rest => some (.payload (text tag),dst :: rest,src)
   | _, _ => none
 
 def ResultShape.types? (shape : ResultShape) (calls : Callables) (records : RecordShapes)

@@ -630,6 +630,12 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
   if let some ⟨c, some formals⟩ := known then
     let views := (← get).inputViews
     let supplied ← suppliedFrame target written c views
+    let st ← get
+    unless st.calls.bodySites.isEmpty do
+      for arg in supplied, field in formals do
+        if !field.live then
+          if let .place n := arg.value then
+            if let some t := arg.origin? then syntaxP (st.checkDestination {t with text := n})
     let names? := if permitted then some (frameNames supplied) else none
     return (frameResidents target supplied formals views (← get).cursor,names?)
   if written.any fun a => a.mode?.isSome || a.label?.isSome || (a.value matches .resident ..) then

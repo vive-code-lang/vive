@@ -98,6 +98,67 @@ pub fn caller() -> cell_a cell_b sum:word
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                              "no visible place 'n'")
 
+    def test_fragment_pack_and_unpack_selected_roles(self):
+        fn = self.export("""record Item n:word derive copy forget
+fragment Bump(place dest, syntax n)
+  pack dest ..
+  dest.n +%= 1
+  unpack dest ..
+pub fn caller() -> first second total:word
+  a := 3
+  b := 7
+  static for v in [a b]
+    let item:Item
+    expand Bump(item, v)
+  return a, b, a +% b
+""", [])
+        self.assertEqual(observe(fn), (4, 8, 12))
+        self.check_framed("sourceProgram")
+
+    def test_fragment_shared_fresh_destinations(self):
+        source = """fn give() -> byte:word
+  return 9
+fragment Read syntax dst
+  bytes.load dst "A" 0 ?
+fragment Give syntax dst
+  invoke give dst ?
+pub fn caller() -> a b c:word
+  expand Read left
+  expand Give right
+  return left, right, left +% right
+"""
+        fn = self.export(source, [])
+        self.assertEqual(observe(fn), (65, 9, 74))
+        self.check_framed("sourceProgram")
+        for op, name in (("bytes.load", "left"), ("invoke give", "right")):
+            self.source.write_text(source.replace(op + " dst", op + " " + name))
+            self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                                 f"list '{name}' after local")
+
+    def test_fragment_editor_forwards_a_fresh_destination(self):
+        source = """fn replace(edit item:word, value:word) -> old:word
+  old = item
+  item = value
+
+fragment Change(place holder, value, syntax old)
+  edit.call replace holder 0 .. ?
+
+pub fn caller() -> a b c:word
+  let holder:buffer<word>
+  buffer.init holder 1 ?
+  using holder
+  initial := 7
+  buffer.put holder initial ?
+  expand Change(holder, 17, prior)
+  return holder[0], prior, holder[0] + prior
+"""
+        fn = self.export(source, [])
+        self.assertEqual(observe(fn), (17, 7, 24))
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("0 .. ?", "0 value prior ?"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                             "list 'prior' after local")
+
     def test_fragment_worker_roles(self):
         fn = self.export("""fn next(x:word):word => x +% 1
 fragment Compute(place dst)

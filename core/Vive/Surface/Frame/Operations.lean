@@ -62,10 +62,22 @@ def declareCallOutputs (start : Token) (c : Callable) (formals : List Source.For
       let dst ← declare (start.toSite.token n) place.ty
       beginResult start.toSite dst place.ty
 
+def State.checkDestination (s : State) (t : Token) : Parse Unit := do
+  if let some why := s.missingInput? t true then Surface.parseError t "S_NAME" why
+
+private def editorActuals (site : Token) (tokens : List Token) (fields : List Source.Formal) :
+    Compile (List String) := do
+  let s ← get
+  let args ← expandRangeM site tokens fields (·.text == "..") fun gap omitted =>
+    omitted.mapM fun f => s.forwardRole gap f.name f.live id
+  for t in args, f in fields do
+    if !f.live then syntaxP (s.checkDestination t)
+  return args.map Token.text
+
 /-- An editor's first formal comes from the indexed store. The remaining
     places use the same forwarding and output inference as an ordinary call. -/
 def callPlaces (start : Token) (known : Option CallLayout) (args : List String)
-    (store : Option String := none) : Compile (List String) := do
+    (store : Option String := none) (written : List Token := []) : Compile (List String) := do
   let named := args.contains ".."
   let some ⟨c,slots?⟩ := known
     | if named then problem start s!"unknown signature for {start.text}" else pure args
@@ -76,7 +88,9 @@ def callPlaces (start : Token) (known : Option CallLayout) (args : List String)
     | .ok places => return places
     | .error why => problem start why
   let formals := slots.drop skip
-  let actuals ← if named then forwardActuals start args formals (·.name) (·.live) else pure args
+  let actuals ← if !written.isEmpty then editorActuals start written formals
+    else if named then forwardActuals start args formals (·.name) (·.live)
+    else pure args
   let (callee,fields) ← inferOutputStorage c formals actuals store
   let values ← if store.isSome then pure actuals else
     c.widenInputs (← get).shapes formals actuals nameType fun x ty d => do
@@ -85,7 +99,7 @@ def callPlaces (start : Token) (known : Option CallLayout) (args : List String)
   return values
 
 private def declarePrimitiveOutputs (site : Site) (op : String) (args : List String) : Compile Unit := do
-  if let some (shape,dsts,src) := ResultShape.operands? op args then
+  if let some (shape,dsts,src) := ResultShape.operands? op args id then
     if ← dsts.anyM needsPlace then
       if let some types := shape.types? (← get).calls (← get).shapes (← nameType src) then
         for (dst,ty) in dsts.zip types do
@@ -114,16 +128,19 @@ private def recordOperands (start : Token) (args : List String) (unpack : Bool) 
     return n
   return record :: places
 
-private def primitiveOperands (start : Token) (op : String) (args : List String) : Compile (List String) := do
+private def primitiveOperands (start : Token) (op : String) (args : List String) (tokens : List Token) :
+    Compile (List String) := do
   declarePrimitiveOutputs start.toSite op args
   if (Source.LayoutQuery.fromOp? op).isSome then return (← get).calls.nominals.layoutOperands args
   if op == "edit.call" then
     let handler :: store :: index :: rest := args
       | problem start "edit.call requires a handler, store and index"
     let t := start.toSite.token handler
-    let places ← callPlaces t ((← lookupCall t).map Callable.layout) rest (some store)
+    let places ← callPlaces t ((← lookupCall t).map Callable.layout) rest (some store) (tokens.drop 3)
     return handler :: store :: index :: places
-  if op == "pack" || op == "unpack" then return ← recordOperands start args (op == "unpack")
+  if op == "pack" || op == "unpack" then
+    let gap := (tokens.find? (·.text == "..")).getD start
+    return ← recordOperands gap args (op == "unpack")
   return args
 
 private def workerArgument (site : Site) (mode : CallMode) (x : String)
@@ -152,6 +169,15 @@ def workerFrame (site : Site) (target : String) (c : Callable) (args : List Stri
 
 def workerWords (row : String × List (Source.Formal × String)) := workerCut row.1 (row.2.map Prod.snd)
 
+/-- A primitive can introduce storage. A written destination has its
+    own scope even when the operator came from a different file. -/
+private def primitiveDestinations (s : State) (op : String) (tokens : List Token) : Parse Unit := do
+  if tokens.isEmpty then return
+  let outputs := match ResultShape.operands? op tokens Token.text with
+    | some (_,destinations,_) => destinations
+    | none => if op == "unpack" then tokens.drop 1 else tokens.take (wordResults op)
+  for t in outputs do s.checkDestination t
+
 def primitiveOperation (start : Token) (op : String) : Compile (List String) := do
   if op == "call" || op.startsWith "call." then
     problem start "use 'invoke' for a physical call"
@@ -164,11 +190,12 @@ def primitiveOperation (start : Token) (op : String) : Compile (List String) := 
     let handler? ← if op == "edit.call" || op == "split.call" || op == "ranges.call" then
         some <$> syntaxP (Surface.peekAt 1)
       else pure none
-    let args ← syntaxP (st.calls.primitiveArguments op (st.operand [",",")"]))
+    let (args,tokens) ← syntaxP (st.calls.primitiveArguments op (st.operand [",",")"]))
     let args ← match handler?,args with
       | some t, name :: rest => pure ((← callAt {t with text := name}) :: rest)
       | _,_ => pure args
-    let raw ← primitiveOperands start op args
+    syntaxP (primitiveDestinations st op tokens)
+    let raw ← primitiveOperands start op args tokens
     let words ← if handler?.isSome || st.logical.qualifier.isEmpty then pure (op :: raw)
       else Source.Targets.mapM (op :: raw) callTarget
     resolveOperands words

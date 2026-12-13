@@ -200,12 +200,15 @@ def State.workerInput (s : State) (inputs : StatementInputs) (name : String) :=
 
 /-- Literal names in a statement fragment have no access to the
     caller's places. Explicit inputs retain their original scopes. -/
-def State.missingInput? (s : State) (t : Token) : Option String := do
+def State.missingInput? (s : State) (t : Token) (destination := false) : Option String := do
   guard (!privateName t.text && !(t.role matches .forwarded))
   let inputs ← s.fragment? t.toSite
   let root := t.text.takeWhile (· != '.')
-  guard (s.cursor.hasPlace root && !s.workerInput inputs root)
-  return s!"fragment needs an input for '{root}'. Pass a value or place to expand."
+  guard (!s.workerInput inputs root)
+  if s.cursor.hasPlace root then
+    return s!"fragment needs an input for '{root}'. Pass a value or place to expand."
+  guard (destination && Identifier.valid t.text && t.text != "_")
+  return s!"list '{root}' after local or pass its name as a syntax input"
 
 def State.binding? (s : State) (key : String) := s.bindings[key]?
 

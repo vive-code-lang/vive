@@ -23,11 +23,30 @@ inductive Suffix where
   | either
   | retry
 
+/-- The marker can have a different owner from the primitive name. -/
+structure RangeScope where
+  marker : Token
+  calls : Frame.Callables
+  inputs : Frame.StatementInputs
+
+private def rangeScope? (calls : Frame.Callables) (tokens : List Token) : Option RangeScope := do
+  let t ← tokens.find? (·.text == "..")
+  let inputs ← (calls.owner? t.toSite).bind (·.inputs?)
+  return ⟨t,calls,inputs⟩
+
+def rangeFields (scope? : Option RangeScope) (fields : List String) : List String :=
+  match scope? with
+  | none => fields
+  | some r => fields.map fun key =>
+    let label := {r.marker with text := key}
+    ((r.calls.inputRole? r.inputs label).getD label).text
+
 structure Operation where
   policy : Frame.CallPrefix
   target : String
   operands : List String
   selections? : Option (List Frame.CallOperand)
+  range? : Option RangeScope := none
 
 def Operation.windows? (op : Operation) := op.selections?.filter fun args =>
   !args.any (· matches .resident ..)
@@ -212,9 +231,10 @@ private def operation (ctx : SyntaxContext) (worker := false) : Parse Operation 
   let ⟨site,policy,target⟩ ← Frame.CallHead.read worker
   if policy matches .primitive then
     let operand := Frame.readOperand ctx.views.calls (← get) (fun _ => false) [",",")"]
-    return ⟨policy,target.text,← ctx.views.calls.primitiveArguments target.text operand,none⟩
+    let (args,tokens) ← ctx.views.calls.primitiveArguments target.text operand
+    return ⟨policy,target.text,args,none,rangeScope? ctx.views.calls tokens⟩
   let (args, selections?) ← callArguments ctx site (ctx.callable? target.text)
-  return ⟨policy, target.text, args, selections?⟩
+  return ⟨policy, target.text, args, selections?,none⟩
 
 private def parallelCall (ctx : SyntaxContext) : Parse Statement := do
   let left ← operation ctx true

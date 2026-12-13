@@ -8,10 +8,10 @@ import Vive.Compiler.Correspondence.Framed.Names
     after the handler's first resident parameter. -/
 namespace Vive.Compiler.Correspondence.Framed.EditCall
 
-structure Extra (written : List String) where
+structure Extra (range? : Option RangeScope) (written : List String) where
   fields : List String
   supplied : List String
-  expansion : Forward id written fields supplied
+  expansion : Forward id written (rangeFields range? fields) supplied
 
 structure Plan where
   site : Surface.Site
@@ -22,7 +22,7 @@ structure Plan where
   pos : String
   written : List String
   terms : op.operands = handler :: root :: pos :: written
-  extra : Extra written
+  extra : Extra op.range? written
   scope : Names
   key : String
   relay? : Option {r : Relay // r.written.toSite = site ∧ r.at root pos} := none
