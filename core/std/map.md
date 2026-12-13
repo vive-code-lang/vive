@@ -354,9 +354,10 @@ candidate [map](../Vive/Core/Reference/Library/WordMap/Methods.lean) or
 candidate must account for every argument slot, including vacant outputs.
 The reader then checks the caller's exits, slot contents, memory effects
 and Reference instruction bound, including any steps before the call.
-These models require word keys and word map values. For example, `obtain` returns
-the resident word or inserts the proposal. Its caller keeps the proposal
-on both exits and also keeps the key if insertion fails. A `try_insert`
+The keyed write and removal proofs require word keys and word map values.
+For example, `obtain` returns the resident word or inserts the proposal.
+Its caller keeps the proposal on both exits and also keeps the key if
+insertion fails. A `try_insert`
 caller keeps its offer on a duplicate or failed growth. On a set hit,
 `replace` returns `Some` of the displaced word. Its sparse take and put
 restore the same word at the same index without changing the directory
@@ -391,14 +392,22 @@ storage. Dense growth keeps the slot indices. Both paths build their
 new directory by linking each key at the head of its hash chain.
 The shrink bound counts visited slots, including holes.
 
-The `absent` caller inverts the membership result, so the membership
-contract does not apply. The `held` caller stores owners, outside the
-word model. Both omit this field. See [proof coverage](../design/checked-declarations.md#check-proof-coverage)
+Select `held` to check a lookup that lends an owner. The
+[word-key probe](../Vive/Core/Reference/Library/WordMap/Candidate.lean)
+visits the first matching bucket or stops at a vacancy. The
+[lookup model](../Vive/Core/Reference/Library/WordMap/Borrow.lean)
+allows an arbitrary stored value for each distinct word key.
+It covers `contains`, `get` and `get_key_value` without changing
+either input or memory. Key membership follows from the table's
+placement and reachability invariant.
+
+The `absent` caller inverts the membership result, so its export
+omits that claim. See [proof coverage](../design/checked-declarations.md#check-proof-coverage)
 for the other guarantees and native trust assumptions.
 
 The [Lean check](../../proofs/lean/checks/WordHash.lean) covers the
-registered word and owner workers and their direct callers. From
-`proofs/lean`, run
+registered word and owner workers and their direct callers, including
+maps from words to owners. From `proofs/lean`, run
 
 ```sh
 VIVE_LIBRARY_ROOT=$(cd ../.. && pwd) lake lean checks/WordHash.lean

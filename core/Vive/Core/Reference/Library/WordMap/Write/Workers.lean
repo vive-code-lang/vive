@@ -14,10 +14,10 @@ namespace Write
 open Adapter
 variable {s : Case}
 
-private def probe : Lookup Mark State := ⟨.original,.mask,.key,.hash,.pos,.old⟩
+private def probe : Lookup Mark State := ⟨.original,.mask,.key,.hash,.pos,.word (.ref .old)⟩
 
 private theorem resident (x : Sample s) : probe.Describes (env x) (s == .hit) := by
-  refine ⟨x.r.table,x.r.key,x.r.valid,Nat.le_max_left ..,rfl,x.found,?_⟩
+  refine ⟨x.r.table,x.r.key,wordValue,x.r.valid,Nat.le_max_left ..,rfl,x.found,?_⟩
   unfold Candidate.result
   by_cases hit : s = .hit
   · subst s; rw [x.resident]; rfl

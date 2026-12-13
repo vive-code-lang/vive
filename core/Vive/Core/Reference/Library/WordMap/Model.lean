@@ -12,7 +12,9 @@ structure Pair where
   value : UInt64
   deriving DecidableEq, Repr
 
-def Pair.record (e : Pair) : Value := .record [.word (digest e.key),.word e.key,.word e.value]
+def wordValue (e : Pair) := Value.word e.value
+def Pair.record (e : Pair) (read : Pair → Value := wordValue) : Value :=
+  .record [.word (digest e.key),.word e.key,read e]
 
 structure Table where
   cells : Array (Option Pair)
@@ -29,18 +31,19 @@ def capacity (t : Table) := room t.width
 def get (t : Table) (key : UInt64) : Option UInt64 :=
   (t.entries.find? (·.key == key)).map Pair.value
 
-/-- The concrete representation includes the cached placement digest,
-    exact count and bit mask. -/
-def buckets (t : Table) := t.cells.map (Option.map Pair.record)
-def storage (t : Table) : Value := .indexed t.len t.buckets
-def owner (t : Table) : Value := .record [t.storage,.word (mask t.width)]
+/-- Distinct keys index arbitrary resident values through `read`. The
+    default representation holds the model's words directly. -/
+def buckets (t : Table) (read : Pair → Value := wordValue) := t.cells.map (Option.map (·.record read))
+def storage (t : Table) (read : Pair → Value := wordValue) : Value := .indexed t.len (t.buckets read)
+def owner (t : Table) (read : Pair → Value := wordValue) : Value := .record [t.storage read,.word (mask t.width)]
 
-theorem buckets_at (t : Table) (i : Nat) :
-    t.buckets[i]?.join = (t.at? i).map Pair.record := by
+theorem buckets_at (t : Table) (i : Nat) (read : Pair → Value := wordValue) :
+    (t.buckets read)[i]?.join = (t.at? i).map (·.record read) := by
   rw [buckets,Array.getElem?_map,at?]
   cases t.cells[i]? <;> rfl
 
-@[simp] theorem buckets_size (t : Table) : t.buckets.size = t.width := Array.size_map ..
+@[simp] theorem buckets_size (t : Table) (read : Pair → Value := wordValue) :
+    (t.buckets read).size = t.width := Array.size_map ..
 
 theorem len_le (t : Table) : t.len ≤ t.width := by
   simpa [len,entries,width] using List.length_filterMap_le id t.cells.toList
@@ -114,7 +117,7 @@ end Table
 
 
 theorem Pair.trivial (x : Pair) (m : Memory) : release x.record m = m := by
-  simp [record,release]
+  simp [record,wordValue,release]
 
 def Table.disposed (t : Table) (m : Memory) := {m with held := m.held - t.width}
 

@@ -14,7 +14,7 @@ structure Lookup (W S : Type) where
   key : W
   hash : W
   cursor : W
-  value : W
+  value : Payload W S
 
 namespace Lookup
 variable {W S I : Type} (l : Lookup W S)
@@ -24,15 +24,15 @@ private def frame (hash pos item : Symbol W (Payload W S)) : Structured W S :=
 
 def args := l.frame .vacant .vacant .vacant
 def result (found : Bool) :=
-  let pair := Payload.tuple [.word (.ref l.hash),.word (.ref l.key),.word (.ref l.value)]
+  let pair := Payload.tuple [.word (.ref l.hash),.word (.ref l.key),l.value]
   l.frame (.word (.ref l.hash)) (.word (.ref l.cursor)) (if found then .object (.ref pair) else .vacant)
 
 /-- The input and both exits describe the same table and key.
     The caller's work measure bounds the number of skipped buckets. -/
 def Describes (e : Env W (Payload W S)) (found : Bool) : Prop :=
-  ∃ (t : Table) (k : UInt64), t.Valid ∧ t.depth k ≤ e.units ∧
-    e.slots l.args = Candidate.args t k ∧ (t.get k).isSome = found ∧
-    e.slots (l.result found) = Candidate.result t k
+  ∃ (t : Table) (k : UInt64) (read : Pair → Value), t.Valid ∧ t.depth k ≤ e.units ∧
+    e.slots l.args = Candidate.args read t k ∧ (t.get k).isSome = found ∧
+    e.slots (l.result found) = Candidate.result read t k
 
 def worker? [DecidableEq Instr] [DecidableEq W] [DecidableEq S]
     {e : World I W (Payload W S)} (p : Checked) (model : ∀ x, l.Describes (e x) found) :
@@ -40,7 +40,7 @@ def worker? [DecidableEq Instr] [DecidableEq W] [DecidableEq S]
   if match_ : inputs = l.args then
     let c ← Candidate.certify? p proc
     return ⟨found,l.result found,m,⟨20,6⟩,false,fun x => by
-      obtain ⟨t,k,valid,bound,input,hit,output⟩ := model x
+      obtain ⟨t,k,read,valid,bound,input,hit,output⟩ := model x
       simp only [entry,match_,input,output,Cost.bound]
       rw [←hit]
       exact (c.probe valid).extend (by omega),by intro h; contradiction⟩

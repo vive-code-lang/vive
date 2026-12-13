@@ -57,10 +57,10 @@ def values (d : Sample status) : Env Mark Unit where
 
 abbrev env (d : Sample status) := (values d).structured
 
-private def probe : Lookup Mark Unit := ⟨(),.mask,.key,.hash,.cursor,.value⟩
+private def probe : Lookup Mark Unit := ⟨(),.mask,.key,.hash,.cursor,.word (.ref .value)⟩
 
 private theorem resident (x : Sample status) : probe.Describes (env x) status.found := by
-  refine ⟨x.table,x.key,x.valid,Nat.le_refl _,rfl,?_,?_⟩
+  refine ⟨x.table,x.key,wordValue,x.valid,Nat.le_refl _,rfl,?_,?_⟩
   · rw [x.lookup]; cases status.found <;> rfl
   · unfold Candidate.result
     rw [x.lookup]; cases status.found <;> rfl

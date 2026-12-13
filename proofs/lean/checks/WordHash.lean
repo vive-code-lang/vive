@@ -10,8 +10,12 @@ open ViveProofs.Libraries.Authored
 run_cmd
   for file in ["owned_map_storage","owned_map_core","owned_hash_set"] do
     let lib ← IO.ofExcept (discover (← Vive.Source.load ("../../core/std/" ++ file ++ ".vive")))
-    for (profile,kind) in [("word",Vive.Core.Ty.word),("owner",.owner)] do
-      let rows := (requests lib).map fun q => {q with types := q.types.map fun _ => kind}
+    let values : List (String × Vive.Core.Ty × Vive.Core.Ty) :=
+      [("word",.word,.word),("owner",.owner,.owner)]
+    let profiles := if file == "owned_hash_set" then values else values ++ [("word-owner",.word,.owner)]
+    for (profile,key,value) in profiles do
+      let rows := (requests lib).map fun q =>
+        {q with types := q.types.mapIdx fun i _ => if i=0 then key else value}
       let methods := rows.filter fun q => (chooseRule Catalog.hash q).isSome
       if methods.isEmpty then throwError "no {profile} contracts for {file}"
       for ans in batch lib methods do

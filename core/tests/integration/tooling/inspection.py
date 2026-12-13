@@ -495,7 +495,7 @@ def owned_collections():
                            ("resident_key", "map_occupied_key"), ("cancel_entry", "map_vacant_close"),
                            ("restore_entry", "map_close"),
                            ("obtain", "map_copy_or_insert"), ("add", "set_try_insert"),
-                           ("find", "map_get"), ("pop", "map_remove"), ("replace", "set_replace"),
+                           ("find", "map_get"), ("held", "map_get"), ("pop", "map_remove"), ("replace", "set_replace"),
                            ("close", "map_drain_close"), ("finish", "map_release_empty"),
                            ("shrink", "set_shrink_to"), ("fit", "set_shrink_to_fit"),
                            ("subset", "set_is_subset"), ("present", "set_contains"),
@@ -508,7 +508,7 @@ def owned_collections():
                            ("recover_map", "map_drain_finish_empty"), ("clear_drain", "map_drain_close"),
                            ("pairs", "map_iter"), ("next_pair", "map_iter_next"), ("bucket", "map_scan_next")):
         assert proofs[caller]["status"] == "proved" and proofs[caller]["operation"] == worker
-    assert all(proofs[name] is None for name in ("absent", "held", "rewind", "skip", "swapped", "swapped_pair"))
+    assert all(proofs[name] is None for name in ("absent", "rewind", "skip", "swapped", "swapped_pair"))
     # update starts with map_init but has a larger argument frame.
     update, = query("coverage", "tests/integration/objects/storage.vive", "update")["exports"]
     assert "librarySemantics" not in update["proofs"]

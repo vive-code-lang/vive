@@ -68,10 +68,10 @@ theorem physical (x : Sample s) : (env x).value (map s) = some (result x.table x
 
 def keyRef : Slot := .object (.ref (field .key))
 
-private def probe : Lookup Mark Store := ⟨.before,.mask,.key,.hash,.pos,.value⟩
+private def probe : Lookup Mark Store := ⟨.before,.mask,.key,.hash,.pos,.word (.ref .value)⟩
 
 private theorem resident (x : Sample s) : probe.Describes (env x) s := by
-  refine ⟨x.table,x.key,x.valid,x.table.depth_le _,rfl,?_,?_⟩
+  refine ⟨x.table,x.key,wordValue,x.valid,x.table.depth_le _,rfl,?_,?_⟩
   · rw [x.lookup]; cases s <;> rfl
   · unfold Candidate.result
     rw [x.lookup]; cases s <;> rfl

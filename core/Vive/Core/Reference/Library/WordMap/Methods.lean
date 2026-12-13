@@ -3,6 +3,7 @@ import Vive.Core.Reference.Library.MapScan.Seek
 import Vive.Core.Reference.Library.MapScan.Shared
 import Vive.Core.Reference.Library.MapInto.Methods
 import Vive.Core.Reference.Library.Adapter.Projection
+import Vive.Core.Reference.Library.WordMap.Borrow
 import Vive.Core.Reference.Library.WordMap.Read
 import Vive.Core.Reference.Library.WordMap.Size.Read
 import Vive.Core.Reference.Library.WordMap.Clear.Read
@@ -205,6 +206,15 @@ private def iterate (kind : MapScan.Query) : Contract :=
     "Retains the map, every pair and memory" "new 64-bucket groups through the next pair"
     (MapScan.Request.shared kind) (MapScan.Shared.certify? kind)
 
+private def borrow (kind : Borrow.Query) : Contract :=
+  let (success,refusal) := match kind with
+    | .has => ("Returns one exactly when the key is present",always)
+    | .get => ("Lends the resident value matching the query",miss)
+    | .pair => ("Lends the stored key and its matching value",miss)
+  rule "Vive.Core.Reference.Library.WordMap.Borrow.spec"
+    "A valid table of distinct word keys with their placement hashes, arbitrary stored values and a shared word query"
+    success refusal "Retains both inputs, all residents and memory" "skipped buckets" (Borrow.spec kind) (Borrow.certify? kind)
+
 def get : Registry
   | "map_occupied_key",[_,_] | "map_vacant_key",[_,_] => some (entryRule .key)
   | "map_vacant_close",[_,_] => some (entryRule .cancel)
@@ -217,6 +227,9 @@ def get : Registry
   | "map_keys_next",[_,_] => some (iterate .key)
   | "map_values_next",[_,_] => some (iterate .value)
   | name,[.word,.word] => method name
+  | "map_get",[.word,_] => some (borrow .get)
+  | "map_get_key_value",[.word,_] => some (borrow .pair)
+  | "map_contains",[.word,_] => some (borrow .has)
   | "map_init",[_,_] => some init
   | "map_into_projection_len",[.word,.word,_] => some (count .drain)
   | "map_into_projection_pairs",[.word,.word,_] => some pairs
