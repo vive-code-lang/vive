@@ -98,9 +98,10 @@ def Scope.observe (environment : Source.FrameInterface) (file : String) (hidden 
   else
     pure {header := ⟨row.number,Source.lineTokens row.slice,some file,1⟩}
   let d := environment.calls.nominals.declaration (← decl)
-  let library := match d.words with
-    | ["import",name] => (Vive.Std.Library.resolve name).toOption
-    | _ => none
+  let imports ← if Source.fileGroupDirective row.slice then do
+      let (items,_) ← Source.FileImport.readRow file row
+      pure <| items.foldl (fun libs item => item.protocol?.elim libs (· :: libs)) s.imports
+    else pure s.imports
   let places := if Source.Bodies.isPlaceDeclaration row.slice then
     Surface.Frame.Logical.placeTypes file row.number row.slice.toString s.defaults else .ok s.defaults
   let scope ← if Source.Bodies.isNamespace row.slice then do
@@ -113,7 +114,7 @@ def Scope.observe (environment : Source.FrameInterface) (file : String) (hidden 
   return {
     scope with
     arithmetic := (Surface.Frame.arithmeticMode? row.slice).getD s.arithmetic
-    imports := library.toList ++ s.imports
+    imports
     shapes := s.shapes.declare d}
 
 def preceding (schemas : Thunk (Result Layouts)) (environment : Source.FrameInterface)

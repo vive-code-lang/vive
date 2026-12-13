@@ -9,11 +9,26 @@ open Vive.Compiler.Correspondence.LogicalSource
 open Vive.Source.Rows (Row all)
 open Vive.Source.Bodies (isNamespace isNamespaceEnd namespacePrefix)
 open Vive.Source.Comments (hidden)
+open Vive.Source (FileImport fileGroupDirective)
+open Vive.Std (Library)
 open Vive.Surface.Frame (arithmeticMode?)
 open Vive.Core.Result (bind_ok)
 
 def mode? (mask : Std.HashSet Nat) (r : Row) :=
   if visible mask r then arithmeticMode? r.slice else none
+
+def protocols (file : String) (mask : Std.HashSet Nat) (r : Row) : List Library :=
+  if visible mask r && fileGroupDirective r.slice then
+    ((FileImport.readRow file r).toOption.map (·.1.toList.filterMap FileImport.protocol?)).getD []
+  else []
+
+private theorem collect (items : List FileImport) (libs : List Library) :
+    items.foldl (fun ls item => item.protocol?.elim ls (· :: ls)) libs =
+      (items.filterMap FileImport.protocol?).reverse ++ libs := by
+  induction items generalizing libs with
+  | nil => rfl
+  | cons item items ih =>
+    cases hit : item.protocol? <;> simp [hit,ih,List.append_assoc]
 
 private def names (s : Scope) := (s.qualifier, s.parents.map Prod.fst)
 
@@ -34,35 +49,47 @@ private theorem same (file : String) (r : Row) :
   split <;> (try split) <;> rfl
 
 private theorem observed (h : Scope.observe env file mask s r = .ok t) :
-    t.arithmetic = (mode? mask r).getD s.arithmetic ∧ enter mask (names s) r = some (names t) := by
+    t.arithmetic = (mode? mask r).getD s.arithmetic ∧ enter mask (names s) r = some (names t) ∧
+      t.imports = (protocols file mask r).reverse ++ s.imports := by
   unfold Scope.observe at h
   by_cases yes : visible mask r
   · simp only [yes,↓reduceIte,pure_bind] at h
     obtain ⟨decl,_,h⟩ := bind_ok h
-    simp only [mode?,enter,yes,↓reduceIte,pure_bind]
-    by_cases group : isNamespace r.slice
-    · simp only [if_pos group] at h ⊢
-      obtain ⟨name,ok,done⟩ := bind_ok h
-      cases done
-      rw [same file,ok]
-      simp [names,Except.toOption]
-    · simp only [if_neg group,pure_bind] at h ⊢
-      by_cases end_ : isNamespaceEnd r.slice
-      · simp only [if_pos end_] at h ⊢
-        cases parents : s.parents with
-        | nil => rw [parents] at h; cases h
-        | cons outer rest =>
-          obtain ⟨label,defaults⟩ := outer
-          rw [parents] at h
-          cases h
-          simp [names,parents]
-      · simp only [if_neg end_,pure_bind] at h ⊢
-        obtain ⟨_,_,done⟩ := bind_ok h
+    by_cases directive : fileGroupDirective r.slice
+    case' pos =>
+      rw [if_pos directive] at h
+      obtain ⟨⟨items,skip⟩,read_,h⟩ := bind_ok h
+      simp only [protocols,yes,directive,Bool.true_and,if_true,read_,Except.toOption,Option.map_some,
+        Option.getD_some]
+      simp only [←Array.foldl_toList,collect] at h
+    case' neg =>
+      simp only [if_neg directive] at h
+      simp only [protocols,yes,directive,Bool.true_and,Bool.false_eq_true,if_false,List.reverse_nil,List.nil_append]
+    all_goals
+      simp only [mode?,enter,yes,↓reduceIte,pure_bind]
+      by_cases group : isNamespace r.slice
+      · simp only [if_pos group] at h ⊢
+        obtain ⟨name,ok,done⟩ := bind_ok h
         cases done
-        exact ⟨rfl,rfl⟩
+        rw [same file,ok]
+        simp [names,Except.toOption]
+      · simp only [if_neg group,pure_bind] at h ⊢
+        by_cases end_ : isNamespaceEnd r.slice
+        · simp only [if_pos end_] at h ⊢
+          cases parents : s.parents with
+          | nil => rw [parents] at h; cases h
+          | cons outer rest =>
+            obtain ⟨label,defaults⟩ := outer
+            rw [parents] at h
+            cases h
+            simp [names,parents]
+        · simp only [if_neg end_,pure_bind] at h ⊢
+          obtain ⟨_,_,done⟩ := bind_ok h
+          cases done
+          exact ⟨rfl,rfl,rfl⟩
   · simp only [if_neg yes] at h
     cases h
-    simp [mode?,enter,yes]
+    simp [mode?,enter,protocols,yes]
 
 private theorem last (step : Scope → Row → Except String Scope) (field : Scope → α) (set_ : Row → Option α)
     (effect : ∀ {s r t}, step s r = .ok t → field t = (set_ r).getD (field s))
@@ -83,8 +110,17 @@ private theorem nested (rows : List Row) (h : rows.foldlM (Scope.observe env fil
   | cons r rows ih =>
     rw [List.foldlM_cons] at h ⊢
     obtain ⟨mid,one,rest⟩ := bind_ok h
-    rw [(observed one).2]
+    rw [(observed one).2.1]
     exact ih rest
+
+private theorem libraries (rows : List Row) (h : rows.foldlM (Scope.observe env file mask) s = .ok t) :
+    t.imports = (rows.flatMap (protocols file mask)).reverse ++ s.imports := by
+  induction rows generalizing s with
+  | nil => cases h; rfl
+  | cons r rows ih =>
+    rw [List.foldlM_cons] at h
+    obtain ⟨_,one,rest⟩ := bind_ok h
+    rw [ih rest,(observed one).2.2,List.flatMap_cons,List.reverse_append,List.append_assoc]
 
 def active? (mask : Std.HashSet Nat) (rows : Array Row) :=
   (rows.toList.foldlM (enter mask) ("",[])).map Prod.fst
@@ -150,6 +186,15 @@ def prior (text : String) (n : Nat) := (all text).extract 0 (n-1)
 def ambient (text : String) (n : Nat) := ((prior text n).toList.reverse.findSome? (mode? (hidden text))).getD .checked
 def prefixAt? (text : String) (n : Nat) := active? (hidden text) (prior text n)
 def prefixAt (_file text : String) (n : Nat) := (prefixAt? text n).getD ""
+def imported (file text : String) (n : Nat) := ((prior text n).toList.flatMap (protocols file (hidden text))).reverse
+
+theorem preceding_imports (h : preceding schemas env file (hidden text) (prior text n) = .ok scope) :
+    scope.imports = imported file text n := by
+  unfold preceding at h
+  obtain ⟨_,_,h⟩ := bind_ok h
+  dsimp only at h
+  rw [←Array.foldlM_toList] at h
+  simpa only [List.append_nil,imported] using libraries _ h
 
 theorem preceding_prefix (h : preceding schemas env file (hidden text) (prior text n) = .ok scope) :
     prefixAt? text n = some scope.qualifier := (previous h).2

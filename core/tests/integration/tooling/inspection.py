@@ -112,6 +112,16 @@ def provider_clients():
         assert refused.returncode == 1 and "load_byte: no public Core procedure" in refused.stderr, refused
 
 
+def protocol_scope(path):
+    path.write_text("import std.channel, std.publication\n"
+                    "namespace state\n"
+                    "  pub proc keep(@tx, @pub:root) ok(@tx, @pub:root) err(@tx, @pub:root)\n"
+                    "    return ok\n")
+    entry, = query("coverage", path, "state_keep")["exports"]
+    proof = entry["proofs"]["sourceProgram"]
+    assert proof["status"] == "proved", proof
+
+
 def library_protocols():
     jobs = CORE / "examples/resource/read-jobs.vive"
     entry, = query("coverage", jobs, "read_jobs")["exports"]
@@ -266,6 +276,7 @@ def check():
         package_selectors(Path(directory))
         sibling_layout(Path(directory) / "layout")
         policy_loan(Path(directory) / "fallback.vive")
+        protocol_scope(Path(directory) / "grants.vive")
         compact_bindings(Path(directory))
         qualified_inputs(Path(directory))
         conditional_values(Path(directory))
