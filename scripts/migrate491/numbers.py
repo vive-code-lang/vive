@@ -14,7 +14,7 @@ _PROPERTIES = {"min", "max", "bits", "bit_width", "bit_mask", "msb_mask", "is_si
                "fraction_bits", "exponent_bits", "exponent_bias"}
 _SLOTS = {"masked", "maskedShift", "predicate", "storedBits"}
 _LITERALS = {"bound", "naturalBound", "wrappedMagnitude", "magnitude"}
-_ADVISORY = _SLOTS | _LITERALS | {"materialized", "arm", "receiver"}
+_ADVISORY = _SLOTS | _LITERALS | {"materialized", "arm", "receiver", "subtract"}
 _BOUND = re.compile(r"(\.\s*(?:min|max))\s*\)*$")
 
 
@@ -341,9 +341,20 @@ def _integer_cells(src):
     if not src.selectors:
         return {}
     tables = _caller_rows(src)
+    policies = defaultdict(set)
+    for pos, (_, (reason, last)) in src.trace("numbers"):
+        if last and reason in ("subtract", "wrappedMagnitude"):
+            while src.text[pos] in "({" or src.text[pos].isspace():
+                pos += 1
+            policies[pos, src.locate(last[0]), last[1][0]].add(reason)
     selected = {}
     for pos, ((file, line), (member, n)) in src.trace("cell_integer"):
         caller, instance = observed_instance(src, file, line)
+        # A signed endpoint in a word context refused or trapped when
+        # checked. Under wrapping it yielded the two's complement encoding.
+        policy = policies.get((pos, file, line), ())
+        if n.startswith("-") and "subtract" in policy:
+            n = str((1 << 64) + int(n)) if "wrappedMagnitude" in policy else f"i64({n})"
         aliases = {key + member[len(v):] for key, v in caller.items() if member.startswith(v + ".")}
         for name in aliases | {member}:
             selected[pos, (instance, name)] = n
@@ -408,10 +419,18 @@ def rewrite(src):
     for span in bounds:
         widths[span, "value"][_Instance(None, ())] = {"word"}
     predicates, receivers = set(), {}
-    negative = set()
+    negative, word_negations = set(), set()
     arms = {}
     for span, ty, reason, caller, key in _observations(src, events, raw, _integer_cells(src)):
         start, end = span
+        if reason == "subtract":
+            # A folded endpoint already has its signed or wrapping conversion.
+            if end not in raw and (minus := re.match(r"[\s(]*-", src.text[start:end])):
+                pos = start + minus.end() - 1
+                src.replace(pos, pos + 1, "0 -" if src.text[pos+1].isspace() else "0 - ")
+                if pos == start and not (src.text[start-1:start] == "(" and src.text[end:end+1] == ")"):
+                    word_negations.add(span)
+            continue
         if reason in ("magnitude", "wrappedMagnitude"):
             operands[span].setdefault(key, set()).add("-" + ty)
             expr = src.text[start:end]
@@ -541,6 +560,9 @@ def rewrite(src):
     for span in offsets:
         if (span, "value") in selected:
             src.replace(*span, selected[span, "value"])
+    for a, b in word_negations:
+        if ((a, b), "value") not in casts:
+            src.replace(a, b, lambda render, a=a, b=b: "(" + render(a, b) + ")")
     for role, (types, aliases) in casts.items():
         span, kind = role
         start, end = span

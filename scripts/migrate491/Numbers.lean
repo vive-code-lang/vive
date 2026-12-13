@@ -16,6 +16,9 @@ private def preserve (site : Site) (ty : String) (reason := "value") : Compile U
 private def digit (site : Site) (bit : Bool) : Compile Unit :=
   preserve site (if bit then "1" else "0") "digit"
 
+def wordSubtract (site : Site) : Compile Unit :=
+  preserve site "word" "subtract"
+
 /-- A projection on a word immediate passed the number through. A typed
     receiver allocated a slot, even if its value was constant. -/
 private def immediate? : Expr → Option Nat

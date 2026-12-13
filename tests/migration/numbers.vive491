@@ -130,6 +130,11 @@ fn shared_exit():word
 defaults word wrapping
 private fn wrapped_bound() -> result:word
   guard word(i8.min) == i8.min.bits
+  guard word(-1) == word.max
+  static for n in [255]
+    guard word(-n) == word.max - 254
+  static for n in [i8.min]
+    guard word(n) == i8.min.bits
   expand Lower result i8
 
 namespace small
