@@ -194,7 +194,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
     return ty
   | .name n =>
     if n.isDecimal then return "f64"
-    return (← nameType n.text).getD "word"
+    return (← operandType n).getD "word"
   | .field base field =>
     if let .endpoint ty := field.role then return ty
     if field.role matches .typeQuery _ then return "word"

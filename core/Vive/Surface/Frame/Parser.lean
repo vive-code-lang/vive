@@ -25,27 +25,30 @@ def unknownPlace (t : Token) : Compile α :=
     else "Bind a new local with ':=' or declare it with 'let'."
   syntaxP <| Surface.parseError t "S_NAME" s!"unknown place '{t.text}'. {hint}"
 
+private def State.lastOperand (s : State) (name : String) (fallback : Token) : Token :=
+  let root := name.takeWhile (· != '.')
+  let t := (s.cursor.tokens[:s.cursor.pos].findRev? (·.unquoted.text == root)).getD fallback
+  {t with text := name}
+
 /-- A type probe may name a fresh destination or a method's type.
     An ordinary operand must be available at this point in the body. -/
-@[inline] def readName (required : Bool) (name : String) : Compile String := do
+@[inline] def readName (required : Bool) (source? : Option Token) (name : String) : Compile String := do
   let s ← get
   let place := s.path name
   if required && !s.available name place then
-    let root := name.takeWhile (· != '.')
-    let t := (s.cursor.tokens[:s.cursor.pos].findRev? (·.unquoted.text == root)).getD (← peek)
-    unknownPlace {t with text := name}
+    return ← unknownPlace (source?.getD (s.lastOperand name (← peek)))
   if !s.observations.isEmpty && s.observations.contains place then
-    problem (← peek) s!"use 'await {name}' to consume this task's observation"
+    return ← problem (source?.getD (s.lastOperand name (← peek))) s!"use 'await {spellName name}' to consume this task's observation"
   unless s.outer.isEmpty do captureUse ((place.splitOn ".").head!) .read
   return place
 
-def probe := readName false
-def resolve := readName true
+def probe := readName false none
+def resolve := readName true none
 
 def resolveOperand (t : Token) (required := true) : Compile String := do
   if let some why := (← get).missingInput? t then
     syntaxP <| Surface.parseError t "S_NAME" why
-  readName required t.text
+  readName required (some t) t.text
 
 /-- Allocate a Core label at the first definition or jump. Place
     aliases have their own namespace and scope. -/
@@ -96,10 +99,13 @@ def placeType (name : String) : Compile (Option String) := do
   let st ← get
   return st.shapes.placeType? st.types name
 
-def nameType (name : String) : Compile (Option String) := do
-  let ty ← placeType (← probe name)
+@[inline] private def nameTypeAt (source? : Option Token) (name : String) : Compile (Option String) := do
+  let ty ← placeType (← readName false source? name)
   let st ← get
   return ty <|> st.shapes.indexedAliasType? st.cursor.fieldNames name
+
+def nameType := nameTypeAt none
+def operandType (t : Token) := nameTypeAt (some t) t.text
 
 /-- Resolve either a concrete precision or a floating parameter. -/
 def floatName? (ty : String) : Compile (Option String) := do

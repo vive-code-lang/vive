@@ -126,6 +126,10 @@ def reserved (name : String) := keywords.contains name
 
 def validName (name : String) : Bool := Identifier.valid name && !reserved name
 
+/-- Spell a resolved source identifier in an expression. -/
+def spellName (name : String) : String :=
+  if validName name then name else "`" ++ name ++ "`"
+
 /-- A following type name distinguishes a sum declaration from a function named sum. -/
 def startsSum (head next : String) : Bool := head == "sum" && validName next
 

@@ -6,6 +6,7 @@ import Vive.Editor.Properties
 import Vive.Identifier.Qualified
 import Vive.Model.Encoding
 import Vive.Source.Syntax
+import Vive.Surface.Token
 
 /-! Local completions use the checked places and exit obligations
     at the marker. They do not need to load or inspect other workers. -/
@@ -78,7 +79,7 @@ def Frame.awaits (f : Frame) (standalone : Bool) : List String :=
         pure (if ty.isScalar then Op.readPlace dst src ty {} else .move src dst)
       next ← (next.apply op).toOption
     guard (next.finish next.live next.exits).isOk
-    return "await " ++ name
+    return "await " ++ Surface.spellName name
 
 /-- The first literal supplies the default for a tuple component. -/
 def integerLiterals (lo hi : Int) : List Int :=

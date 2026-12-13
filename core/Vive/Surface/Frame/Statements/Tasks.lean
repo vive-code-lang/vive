@@ -197,7 +197,7 @@ private def observe (binding : Token) (arm : Arm) (ty : String) : Compile Unit :
   nameLocal binding key false ticket
   let obs : Observation := ⟨ticket,arm.results.map Prod.snd⟩
   modify fun s => {s with observations := s.observations.insert key obs
-                          slotLabels := (ticket,"await " ++ binding.text) :: s.slotLabels}
+                          slotLabels := (ticket,"await " ++ spellName binding.text) :: s.slotLabels}
 
 def await (t : Token) : Compile Unit := do
   discard take

@@ -283,7 +283,7 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
       if shapes.isInteger ty then
         let from_ ← match e with
           | .name n => do
-            let ty ← nameType n.text
+            let ty ← operandType n
             if ty.isNone && validName n.text then
               syntaxP <| Surface.parseError n "S_NAME" s!"unknown place '{n.text}'"
             pure (ty.getD "")

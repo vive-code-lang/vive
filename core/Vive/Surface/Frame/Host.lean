@@ -19,7 +19,7 @@ partial def hostType? (e : Expr) : Compile (Option String) := do
   match e with
   | .propagate _ arg => hostType? arg
   | .name t => do
-    let ty ← nameType t.text
+    let ty ← operandType t
     let calls := (← get).calls
     return ty.filter fun n => (calls.hostType? n).isSome
   | .field .. | .index .. =>

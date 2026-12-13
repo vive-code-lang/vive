@@ -273,7 +273,7 @@ pub fn retain(ticket:word):Handle !{spawn}
 pub fn choose(n:word) -> head tail:word !{spawn}
   scope
     first := spawn pair(n)?
-    second := spawn pair(n)?
+    `if` := spawn pair(n)?
     ??settle
     return ??answer
 """)
@@ -285,8 +285,8 @@ pub fn choose(n:word) -> head tail:word !{spawn}
     assert not answer["reachable"]
     fills = dict(send="return await ticket", settle="await first")
     answer, = query(path, **fills)
-    assert "await second" in options(answer) and "await first" not in options(answer)
-    assert not query(path, **fills, answer="await second")
+    assert "await `if`" in options(answer) and "await first" not in options(answer)
+    assert not query(path, **fills, answer="await `if`")
 
 
 def scoped_exits(path):

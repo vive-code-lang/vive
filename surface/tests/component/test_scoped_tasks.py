@@ -91,7 +91,8 @@ pub fn run():word !{spawn}
 
     def test_observations_follow_lexical_scope_and_control_flow(self):
         for old, new, reason in (
-            ('h := await hundreds', 'h := hundreds', 'await hundreds'),
+            ('h := await hundreds', 'h := hundreds +% (await hundreds)',
+             ":18:10: S_SYNTAX: use 'await hundreds'"),
             ('h := await hundreds', 'h := move hundreds', 'await hundreds'),
             ('u := await units', 'u := await hundreds', "'await hundreds' has no live observation"),
             ('        await units', '', "Use 'await units'"),
