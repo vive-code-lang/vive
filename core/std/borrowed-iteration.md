@@ -53,9 +53,9 @@ items. Use those coordinates to visit the same positions in two views.
 
 <!-- vive:check -->
 ```vive
-imports std/segments
+import std.segments (Chunks)
 
-fn changed_blocks(left right:bytes, width:word) -> result:word
+pub fn changed_blocks(left right:bytes, width:word) -> result:word
   guard left.len == right.len
   changed := 0
   expand Chunks left.len width first count
@@ -68,7 +68,7 @@ For ten bytes and width four, the pairs are `(0, 4)`, `(4, 4)` and
 visits zero chunks, including when the width is zero. Width zero causes
 refusal before the first visit to a nonempty range.
 
-Use `expand IndexedChunks length width i first count` to get the
+Select `IndexedChunks` and use `expand IndexedChunks length width i first count` to get the
 zero-based chunk index too. The largest index is
 `(length - 1) / width`, so `i * width` is at most `length - 1`.
 Adding the active count takes you at most to `length`. These bounds
@@ -81,17 +81,17 @@ in a flat view. This example reads the first byte of each record.
 
 <!-- vive:check -->
 ```vive
-imports std/segments
+import std.segments (Offsets)
 
-fn tag_sum(data:bytes, count stride:word) -> total:word
-  sum = 0
+pub fn tag_sum(data:bytes, count stride:word) -> total:word
+  sum := 0
   expand Offsets i pos count stride
     sum += word(data[pos])
   return sum
 ```
 
-`Offsets` binds `pos = i * stride` for `i` in `0..count`.
-Use `expand OffsetsFrom i pos base count stride` to start at `base`.
+`Offsets` binds `pos` to `i * stride` for `i` in `0..count`.
+Select `OffsetsFrom` and use `expand OffsetsFrom i pos base count stride` to start at `base`.
 The loop reads the base and stride before each visit. It uses ordinary
 checked arithmetic, and each access checks the view it uses.
 
