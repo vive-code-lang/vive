@@ -108,14 +108,9 @@ private def byteMatch (site : Site) (subject : String) (body : Compile Unit) : C
   jump site fallback
   mark site done_
 
-/-- Each arm binds fresh lexical names. One exhaustive Core match checks
-    the case set and transfers or lends the selected payload. -/
-private def variantMatch (site : Site) (subject ty : String) (shared : Bool)
-    (block : Compile Unit) : Compile Unit := do
-  let shapes := (← get).shapes
+/-- A closed match binds each payload in a fresh lexical scope. -/
+private def closedArms (site : Site) (block : Compile Unit) (bind : Token → Compile α) : Compile (Array α) := do
   let done_ ← freshLabel
-  let at_ := (← get).lines.size
-  emit site ["match",subject]
   expect "{"
   let mut arms := #[]
   let mut depth := 1
@@ -124,32 +119,103 @@ private def variantMatch (site : Site) (subject ty : String) (shared : Bool)
     if depth == 0 then break
     discard <| accept "case"
     let tag ← name
-    let fields ← liftM <| shapes.fields ty (some tag.text)
-    let target ← freshLabel
-    mark tag.toSite target
-    let payload ← withScope do
-      let mut payload := #[]
-      let bindings ← matchLabels tag fields
-      for ((_,field),binding) in fields.zip bindings do
-        let field := shapes.caseType ty shared field
-        let dst ← if binding.text == "_" then do
-            let temp ← freshSlot field
-            emit binding.toSite ["drop",temp]
-            pure temp
-          else declare binding field
-        payload := payload.push dst
+    let arm ← withScope do
+      let arm ← bind tag
       expect "=>"
       block
       if ← fallsThrough then jump site done_
-      pure payload
-    arms := arms.push (tag.text :: payload.toList ++ ["->",target])
+      pure arm
+    arms := arms.push arm
     discard <| accept ","
+  mark site done_
+  return arms
+
+private def variantMatch (site : Site) (subject ty : String) (shared : Bool)
+    (block : Compile Unit) : Compile Unit := do
+  let shapes := (← get).shapes
+  let at_ := (← get).lines.size
+  emit site ["match",subject]
+  let arms ← closedArms site block fun tag => do
+    let fields ← liftM <| shapes.fields ty (some tag.text)
+    let target ← freshLabel
+    mark tag.toSite target
+    let mut payload := #[]
+    let bindings ← matchLabels tag fields
+    for ((_,field),binding) in fields.zip bindings do
+      let field := shapes.caseType ty shared field
+      let dst ← if binding.text == "_" then do
+          let temp ← freshSlot field
+          emit binding.toSite ["drop",temp]
+          pure temp
+        else declare binding field
+      payload := payload.push dst
+    return tag.text :: payload.toList ++ ["->",target]
   let dispatch := ["match",subject] ++ List.intercalate ["|"] arms.toList
   modify fun s => {s with lines := s.lines.modify at_ fun l => {l with content := .text dispatch}}
-  mark site done_
+
+open Expressions (PreparedCall)
+
+private def matchedCall : Compile (Token × PreparedCall) := do
+  let start ← peek
+  let .call t args ← syntaxP (valueExpression (Surface.Parser.power "|" + 1))
+    | problem start "expected a procedure call"
+  let some call ← resolveCall? t args false | problem t s!"unknown procedure '{t.text}'"
+  return (call.target, ← Expressions.evaluator.prepareCall call none)
+
+private def exitPattern (call : PreparedCall) (tag : Token) : Compile (List (Token × String)) := do
+  unless tag.text == "ok" || tag.text == "err" do problem tag "expected ok or err"
+  let fields := call.fields (tag.text == "ok")
+  let names ← matchLabels tag fields
+  if names.any (·.text == anonymousResult) then problem tag "bind the anonymous result positionally"
+  return names.zip (fields.map Prod.snd)
+
+/-- Route each ordinary outcome to its own checked continuation. A refused
+    launch still owns both sets of inputs, including computed temporaries. -/
+private def callMatch (site : Site) (parallel : Bool) (block : Compile Unit) : Compile Unit := do
+  let enclosing := (← get).closing
+  let (t,left) ← matchedCall
+  let order := if parallel then #["ok, ok","ok, err","err, ok","err, err","unstarted"] else #["ok","err"]
+  let targets ← order.mapM fun _ => freshLabel
+  let right? ← if parallel then do
+      let a ← left.worker t
+      expect "|"
+      let (u,right) ← matchedCall
+      let b ← right.worker u
+      emit site ("parallel" :: a ++ ["|"] ++ b ++ ["->"] ++ targets.toList)
+      pure (some right)
+    else do
+      left.enter t (.branch targets[0]! targets[1]!)
+      pure none
+  modify fun s => {s with closing := enclosing}
+  let written ← closedArms site block fun first => do
+    let mut key := first.text
+    let mut bindings := []
+    unless parallel && key == "unstarted" do
+      bindings ← exitPattern left first
+      if let some right := right? then
+        expect ","
+        let second ← name
+        key := key ++ ", " ++ second.text
+        bindings := bindings ++ (← exitPattern right second)
+    mark first.toSite targets[order.idxOf key]!
+    if key == "unstarted" then
+      right?.forM PreparedCall.unstarted
+      left.unstarted
+    for (label,slot) in bindings do
+      if label.text == "_" then emit label.toSite ["drop",slot]
+      else nameLocal label slot false
+    return (first,key)
+  let mut seen := #[]
+  for (tag,key) in written do
+    if seen.contains key then problem tag s!"duplicate exit arm '{key}'"
+    seen := seen.push key
+  for key in order do
+    unless seen.contains key do problem (site.token "match") s!"missing exit arm '{key}'"
 
 def readMatch (t : Token) (arms block : Compile Unit) : Compile Unit := do
   discard take
+  if ← accept "try" then return ← callMatch t.toSite false block
+  if ← accept "parallel" then return ← callMatch t.toSite true block
   let source ← syntaxP valueExpression
   let ty ← bindingType source
   if ty == "bytes" || ty == "mutbytes" then

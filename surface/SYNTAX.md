@@ -656,6 +656,16 @@ owner back. Test the call with `if try process(move msg)`. In the
 callee, `return msg` and `return move msg` both keep the original
 slot live. Use `fail msg` or `fail move msg` on refusal.
 
+To bind both exits without listing vacant slots, use [`match try`](spec/SPEC.md#bind-the-two-exits-of-a-call). For a call that returns a count or refuses with the original message, write
+
+```vive
+  match try send(move msg)
+    ok(n) => return n
+    err(msg) => fail move msg
+```
+
+Each name belongs to its arm. For [two workers](spec/SPEC.md#join-two-procedures), use `match parallel left(inputs) | right(inputs)` with a pair of tags per arm and a separate `unstarted` arm.
+
 Pass scalar literals directly to typed inputs. For a procedure that
 takes `tag:u8`, `scale:f32` and `ready:bool` and returns a single
 value, write `if try decode(0xff, 2.5, true, result)`.

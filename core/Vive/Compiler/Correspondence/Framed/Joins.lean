@@ -26,16 +26,20 @@ def snapshotInput (site : Site) (mode : CallMode) (actual : String)
   effect site (if scalar == .word then "set" else "dup") [copy, actual]
   return copy
 
+def workerSlots (site : Site) (target : String) (sig : Surface.Frame.Callable)
+    (places : List String) : Read (List String) := do
+  let fs := sig.frame.formals
+  unless fs.length == places.length do return target :: places
+  let slots ← (fs.zip places).mapM fun (f, p) => snapshotInput site (sig.mode f) p f.type
+  let some closure := (← read).localCalls[target]? | return target :: slots
+  let hidden ← closure.actuals.mapM fun (p, m) => snapshotInput site m p
+  return closure.target :: slots ++ hidden
+
 private def worker (site : Site) (op : Operation) : Read (List String) := do
   let target := resolveTarget (← read) op.target
   let args ← actuals site op target
   let some sig := args.signature | return target :: args.places
-  let fs := sig.frame.formals
-  unless fs.length == args.places.length do return target :: args.places
-  let slots ← (fs.zip args.places).mapM fun (f, p) => snapshotInput site (sig.mode f) p f.type
-  let some closure := (← read).localCalls[target]? | return target :: slots
-  let hidden ← closure.actuals.mapM fun (p, m) => snapshotInput site m p
-  return closure.target :: slots ++ hidden
+  workerSlots site target sig args.places
 
 def joined (site : Site) (lhs rhs : Operation) (exit : JoinExit) : Read Unit := do
   let left ← worker site lhs
