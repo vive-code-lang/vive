@@ -1,0 +1,14 @@
+struct Row count:u8
+
+fn probe(n:word):word
+  if n == 0
+    extra = 7
+  else
+    extra = n
+  row := Row(255)
+  count = ..row
+  count += 1
+  return count + extra
+
+fn main():word
+  return probe(0)? + probe(5)?

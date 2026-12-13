@@ -28,6 +28,7 @@ def PlaceBinding.capture [Monad m] (b : PlaceBinding) (seen : PlaceIndices)
   let mut seen := seen
   let mut indices := #[]
   for (position,_) in b.items do
+    let position := position.bytePosition?.getD position
     if mayEdit position then seen := {}
     let key? := position.bareName?.map (physical ·.text)
     if let some idx := key?.bind (fun k => seen[k]?) then indices := indices.push idx
@@ -69,7 +70,7 @@ private def PlaceBinding.spelling (b : PlaceBinding) : String :=
     a selected item inherit its fixed selectors, including in a closure. -/
 def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : RecordShapes)
     (types : Std.HashMap String String) (aliases : NamedPlaces) (base : String)
-    (indices : List PlaceIndex) (cells : Option Core.PackedFormat := none) : Except String (List (Token × NamedPlace)) := do
+    (indices : List PlaceIndex) : Except String (List (Token × NamedPlace)) := do
   let mut path ← if let some prior := aliases[b.target.text]?.filter (!·.items.isEmpty) then do
       selectFields calls shapes prior (b.path.splitOn ".").tail!
     else do
@@ -80,10 +81,12 @@ def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : Record
       | .error _ =>
         let .ok path := selectFields calls shapes ⟨ty,root,[],[]⟩ fields | throw s!"unknown field '{b.path}'"
         pure path
-  if let some fmt := cells then
-    let ty := (Core.Ty.packedBytes false fmt).spelling
-    path := path.append [ty] ty
-  for idx in indices, (_,fields) in b.items do
+  for idx in indices, (position,fields) in b.items do
+    let idx ← if position.bytePosition?.isSome then do
+      unless ((calls.storageType? path.ty).bind Core.Ty.packedFormat?).any (!·.isPacket) do
+        throw "expected a scalar packed layout for a byte address"
+      pure idx.atByte
+      else pure idx
     let elem ← match shapes.indexed? path.ty with
       | some (_,elem) => pure elem
       | none =>

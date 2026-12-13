@@ -6,7 +6,7 @@ import ViveProofs.CoreSyntax.Protocol.Clauses
     names from result tokens. Successful linking supplies the
     actual procedure name and the three ordinary clause derivations. -/
 namespace ViveProofs.CoreSyntax.Ebnf.Ordinary
-open Vive.Source (Declaration Procedure)
+open Vive.Source (Declaration Procedure sourceHeader)
 open Linked (AuthoredWorker)
 open Grammar (Rules)
 open Grammar.Rule (ref)
@@ -17,18 +17,29 @@ private theorem outputs (out : Header.ExitClause words_ edge) : edge.fields ⊆ 
   · rw [empty]; simp
   · rw [eq]; exact fun _ m => m
 
-private theorem tokens (parsed : Header.Declared ws p) : p.frame.ok.fields ++ p.frame.err.fields ⊆ ws := by
+private theorem tail_kept (ws : List String) : ws.tail ⊆ sourceHeader ws := by
+  unfold sourceHeader
+  split
+  · exact fun _ hit => hit
+  have sub : ws.tail ⊆ ws := by cases ws <;> simp
+  split
+  · exact fun _ hit => List.mem_cons_of_mem _ (sub hit)
+  · exact sub
+
+private theorem tokens (parsed : Header.Declared ws p) :
+    p.frame.ok.fields ++ p.frame.err.fields ⊆ sourceHeader ws := by
   obtain ⟨pre,c,rfl,_,_,_,yes,no,_,y,n,shape⟩ := Protocol.source_clauses parsed
   rw [shape]
   intro w mem
+  apply tail_kept
   rcases List.mem_append.mp mem with a | b
   · have hit := outputs y a
-    simp [Segments.words,hit]
+    cases pre <;> cases grouped : c.grouped <;> simp [Segments.words, Segments.inputs,grouped,hit]
   · have hit := outputs n b
-    simp [Segments.words,hit]
+    cases pre <;> cases grouped : c.grouped <;> simp [Segments.words, Segments.inputs,grouped,hit]
 
 def Literal (d : Declaration) (p : Procedure) :=
-  Header.Declared d.header.words p ∧ ∃ chars, Unicode.Sentence chars d.header.words
+  Header.Declared d.header.words p ∧ ∃ chars, Unicode.Sentence chars (sourceHeader d.header.words)
 
 theorem Literal.spellable (lit : Literal d p) : Spellable p.frame := by
   obtain ⟨src,_,words_⟩ := lit
@@ -40,7 +51,10 @@ theorem literal (site : File.Site file rows d) (hit : d.procedure = some p) : Li
   cases Option.some.inj (sig.symm.trans hit)
   unfold Literal
   rw [i.opening]
-  exact ⟨parsed,head.slice.toString.toList,(Unicode.tokens_iff _).mp rfl⟩
+  refine ⟨parsed,head.slice.toString.toList,?_⟩
+  change Unicode.Sentence _ (sourceHeader (Vive.Source.visibleHeader (File.written head)))
+  rw [parsed.spelled]
+  exact (Unicode.tokens_iff _).mp rfl
 
 def Prefix (d : Declaration) := ProcedureLine.Prefix "proc" d.header.words
 
@@ -80,7 +94,7 @@ theorem Syntax.checked (r : Syntax g) (methods : MethodRules g) (w : AuthoredWor
   exact ⟨⟨x,src,canon,frame,stored,r.entry a ok.1,r.outputs b ok.2.1,r.outputs c ok.2.2,valid⟩⟩
 
 theorem HeaderProof.derives (h : HeaderProof g ws proc) (r : Syntax g) (name_ : Header.Name proc.name)
-    (body : ∀ row ∈ rows, BodyRow g row) : Written g (ref "procedure") (ws ++ FrameRules.block rows) := by
+    (body : ∀ row ∈ rows, BodyRow g row) : Written g (ref "procedure") (sourceHeader ws ++ FrameRules.block rows) := by
   rw [←h.original]
   exact r.derives _ (h.fields.1 ▸ name_) h.fields.2.2 h.checked body
 

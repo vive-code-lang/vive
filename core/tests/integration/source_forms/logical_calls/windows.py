@@ -67,10 +67,26 @@ fn caller(index cut mode) -> result low high
         assert observe(fn, 1, 2, 1) == (2, 0, 0)
         assert observe(fn, 1, 2, 2) == (2, 0, 22)
         assert observe(fn, 1, 2, 3) == (11, 0, 22)
-        # Both select row 1. Only the logical call snapshots i before the cut.
-        assert observe(fn, 1, 2, 4) == (12, 0, 2)
+        # Both calls read i and select row 1 before the cut edits i.
+        assert observe(fn, 1, 2, 4) == (12, 0, 1)
         assert observe(fn, 1, 2, 5) == (12, 0, 1)
         assert observe(fn, 0, 5, 0) == (0, 0, 0)
+        self.check_framed()
+
+    def test_value_before_editing_window(self):
+        fn = self.export("""record Row value:word derive copy forget
+fn step(edit row:Row):word
+  row.value += 1
+  return row.value
+fn sample(val item:Row, src:bytes) -> before width:word
+  return item.value, src.len
+pub fn caller(data:bytes, n:word) -> before width after:word
+  p := Row(n)
+  invoke sample(p, data[..step(edit p)?], before, width)?
+  after = p.value
+""", [BYTE, c.c_size_t, WORD])
+        data = (c.c_uint8 * 2)()
+        assert observe(fn, data, len(data), 1) == (1, 2, 2)
         self.check_framed()
 
     def test_captured_window(self):
@@ -293,7 +309,7 @@ private append(edit values:buffer<word>, prior:&word) =>
   ref.word n prior
   buffer.reserve values 1 ?
   buffer.put values n ?
-  values[0]
+  return values[0]
 
 private observe(edit count:word, edit row:&Row)
   count += row.count

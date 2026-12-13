@@ -11,7 +11,6 @@ import Vive.Core.Native.HostABI.Worker
 import Vive.Core.Native.Object
 import Vive.Core.Native.Target
 import Vive.Core.Optimize.LoadRunPlan
-import Vive.Core.ScalarInputs
 
 /-! Host signatures, argument checks and result publication for native value exports. -/
 namespace Vive.Core.Native.HostABI
@@ -20,11 +19,6 @@ namespace Vive.Core.Native.HostABI
 def checkEdits (m : Module) (entry : CheckedProc) : Result Unit := do
   let d := entry.decl
   let args := d.args.toArray
-  for (s,i) in args.zipIdx do
-    let some (.edit _) := s.binding | continue
-    if s.ty.isScalar && !ScalarInputs.acceptsReadOnly m.graph entry i then
-      let site := s.location.getD d.location
-      throw s!"{site}: '{d.sourceName}': native export passes edit input '{s.name}' by value. Use 'val' for a local copy. To expose the edit, export a wrapper that returns the updated value."
   for i in d.requiredReadOnly do
     let s := args[i]!
     unless s.ty matches .named .. | .array .. do continue
@@ -119,7 +113,7 @@ structure Wrapper extends Interface where
 private def acquisition (banked workspace : Bool) : String × List String :=
   let acquire := if workspace then "vv_workspace_snapshot(&x0, workspace, data, count)" else "vv_owner_from(&x0, data, count)"
   if banked then
-    ("!vive_allocation_allowed(&rows[0], count) || !" ++ acquire, ["  vv_issue_owner(&rows[0], &x0);"])
+    ("!vv_rt_allocation_allowed(&rows[0], count) || !" ++ acquire, ["  vv_issue_owner(&rows[0], &x0);"])
   else if workspace then
     ("!vv_admits_allocation(0, 0) || !" ++ acquire, ["#ifdef VV_OBSERVE_OWNERS", "  x0.issued = true;", "#endif"])
   else ("!vv_copy_entry_owner(&x0, data, count)", [])
@@ -181,14 +175,15 @@ def workerCall (m : Module) (name : String) (formals : List (Slot × Nat))
       let arg := s!"x{i}"
       let bound := prepared && s.live && hasDescriptor s.ty && !loans.contains arg
       let place := if bound then "frame->" ++ arg else arg
-      if Object.edited s || byValue then place else "&" ++ place
+      if s.hostEdit then (if byValue then "*" ++ place else place)
+      else if byValue then place else "&" ++ place
 
 /-- Admission precedes every handoff. A taken carrier lends its storage
     to the worker and recovers its disposer only on a live return. -/
 def frameBinding (m : Module) (entry : Proc) (part := BoundPart.whole) : StateBinding :=
   let fault := m.faulty.contains entry.name
   let retired := if fault && part != .dispatch then entry.args.zipIdx.filterMap fun (s,i) => do
-    guard (Object.edited s)
+    guard s.hostEdit
     let t ← Snapshot.type? m.layout s
     let field := if Foreign.admitsSnapshot m.graph.records t then "ready = 0" else "drop = NULL"
     return s!"    x{i}->{field};"
@@ -244,7 +239,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let entry := proc.decl
   let copied := entry.args.head?.any fun s => s.live && s.ty == .owner
   checkEdits module proc
-  checkSymbol symbol (copied || module.frames.runtime)
+  checkSymbol symbol
   if copied then
     let target := module.symbol entry.name
     let mayFault := module.faulty.contains entry.name
@@ -267,9 +262,10 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let minimum := if module.fixedReads then LoadRuns.entryMinimum? proc else none
   let abi := host.parameters ++ host.destinations
   let failure := publication.decline
-  let values := if module.entryFP && !cleanupFP then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else []
+  let slots := entry.args.toArray
+  let fp := if module.entryFP && !cleanupFP then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else []
+  let admit := fun ranges => fp ++ ranges ++ host.refinements
   let frame := fun (_ : Unit) =>
-    let slots := entry.args.toArray
     BoundFrame.ofParams symbol abi (fun i => layout.ctype slots[i]!.ty) host.loans
   if form.prepared then
     let b := frame ()
@@ -278,9 +274,10 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
       let prepare := ranges ++ host.descriptors layout false ++ b.save ++
         ["  frame->owner = (uintptr_t)frame;", "  return true;"]
       b.bindSignature ++ " {\n" ++ String.intercalate "\n" prepare ++ "\n}\n"
-    let admit := values ++ host.refinements
+    let admit := admit []
     let code := if dispatch then
-        let run := b.live ++ b.load host.dispatchInputs.contains ++ admit ++ state.prepare
+        let uses := fun n => host.dispatchInputs.contains n
+        let run := b.live ++ b.load uses ++ admit ++ state.prepare
         snapshotStates ++ (if sharedFrame then "" else b.declaration storageDeclared) ++ bind ++ b.runSignature ++
           " {\n" ++ String.intercalate "\n" run ++ "\n" ++ b.forward
       else
@@ -307,13 +304,12 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
         module.fixedReads minimum failure
     | some p => p.checks (guardHostRanges layout host.owned host.views ("site" :: results) false
         module.fixedReads minimum failure)
-  let admit := fun ranges => values ++ ranges ++ host.refinements
   -- Finish host admission before testing the effect-free edge. No resource
   -- or output crosses it, so cancellation can stay in the caller's state.
   let early := if protectCancellation && publication.lanes.isEmpty && !byValue &&
       module.debugInfo.isNone && form == .ordinary then
     ((module.effects.summary entry.name).earlySuccess?).toList.map fun e =>
-      let word := C.word fun i => s!"x{i}"
+      let word := C.word value
       let test := C.compare e.op (word e.left) (word e.right)
       let test := if e.whenTrue then test else "!(" ++ test ++ ")"
       s!"  if ({test}) return true;"

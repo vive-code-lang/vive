@@ -8,7 +8,7 @@ import ViveProofs.CoreSyntax.Ebnf.StorageProc.Shapes
     declaration name and both parsed continuation signatures.
     All its terminals retain the physical source words. -/
 namespace ViveProofs.CoreSyntax.Ebnf.StorageProc
-open Vive.Source (Declaration Procedure)
+open Vive.Source (Declaration Procedure visibleHeader sourceHeader usesPublicMarker)
 open Vive.Core (ProcedureName declaredProc)
 open Header (Visible Ordinary)
 
@@ -38,7 +38,7 @@ private theorem line (s : Link g) (p : ProcedureLine) (name : Generic p.name) (f
   have flatten (xs : List String) : (xs.map (fun w => [w])).flatten = xs := (atoms_spec xs).2
   simpa [MethodRules.before,Segments.flatten,flatten] using present
 
-theorem Link.head (s : Link g) (h : Start ws p n) : Represented g head_ (ws ++ ["\n"]) := by
+theorem Link.head (s : Link g) (h : Start (visibleHeader ws) p n) : Represented g head_ (ws ++ ["\n"]) := by
   obtain ⟨bare,mark,kind,⟨free,args,id,f⟩,name⟩ := h
   have full := lead id kind
   obtain ⟨c,_,sig,rfl⟩ := Segments.frame_iff.mp f
@@ -46,9 +46,20 @@ theorem Link.head (s : Link g) (h : Start ws p n) : Represented g head_ (ws ++ [
     rw [full]
     exact line s ⟨false,p.name,p.cold,free,c⟩ (.inr ⟨_,name⟩) sig
   refine Represented.ref (s.forms "storage-proc-header" header (by simp [shapes])) ?_
-  rcases mark with rfl | rfl | rfl
-  · exact (Represented.ofWords Written.absent).seq parsed
-  · exact (Represented.ofWords (Written.lit "private").left.present).seq parsed
-  · exact (Represented.ofWords (Written.lit "policy").right.present).seq parsed
+  have valid : (visibleHeader ws).take 2 ≠ ["private","private"] := by
+    rcases mark with e | e | e <;> simp [e,full]
+  rw [←Header.source_header ws valid]
+  have yes : usesPublicMarker bare := by simp [usesPublicMarker,full]
+  rcases mark with mark | mark | mark <;> rw [mark]
+  · have public_ : sourceHeader bare = "pub" :: bare := by simp [sourceHeader,yes,kind]
+    rw [public_]
+    exact (Represented.ofWords ((Written.lit "pub").seq Written.absent).present).seq parsed
+  · have hidden : sourceHeader ("private" :: bare) = bare := by simp [sourceHeader,yes]
+    rw [hidden]
+    exact (Represented.ofWords Written.absent).seq parsed
+  · have policy : sourceHeader ("policy" :: bare) = "pub" :: "policy" :: bare := by
+      simp [sourceHeader,usesPublicMarker,full]
+    rw [policy]
+    exact (Represented.ofWords ((Written.lit "pub").seq (Written.lit "policy").present).present).seq parsed
 
 end ViveProofs.CoreSyntax.Ebnf.StorageProc

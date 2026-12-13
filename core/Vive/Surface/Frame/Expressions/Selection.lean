@@ -14,7 +14,6 @@ def endianAccess (site : Site) (width endian : String)
     (access : String → Compile Unit) : Compile Unit := do
   let little := width ++ "le"
   let big := width ++ "be"
-  let .ok _ := Core.ByteLayout.parse little | problem (site.token width) "unknown packed layout"
   if let some value := endian.toNat? then return ← access (if value == 0 then little else big)
   let other ← freshLabel
   let done_ ← freshLabel
@@ -63,11 +62,11 @@ def Evaluator.withPackedView (eval : Evaluator) (base : Expr) (editing : Bool)
 
 /-- A fixed array is a value. As with nested element reads, retain that
     value when evaluating the subscript can replace the selected row. -/
-private def Evaluator.withPackedRead (eval : Evaluator) (base index : Expr)
+private def Evaluator.withPackedRead (eval : Evaluator) (base index : Expr) (order : Option Expr)
     (access : String → String → Compile Unit) : Compile Unit := do
   let source := ((← byteProjection? base).map Prod.fst).getD base
   if let some ty@(.array _ .octet) ← declaredByteType? source then
-    if ← editsStorage false source index then
+    if (← editsStorage false source index) || (← order.elim (pure false) (editsStorage false source)) then
       let snapshot ← eval.value source (some (← freshSlot ty.spelling))
       eval.withPackedView (.name (base.site.token snapshot)) false access
       emit base.site ["clear",snapshot]
@@ -206,7 +205,7 @@ def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
       eval.withPackedView input false fun _ _ => emit field.toSite ["set",out,toString stride]
       return out
   if field.text == "len" then
-    if let some (input,ty) ← byteExtent? base then
+    if let some (input,ty) ← indexedBytes? base then
       let raw ← freshWord
       if (placePath input).isSome && (← declaredByteType? input).any Callables.octetSequence then
         discard <| eval.value (.field input field) (some raw)
@@ -214,10 +213,6 @@ def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
       if let some fmt := ty.packedFormat? then
         return ← arithmetic (field.toSite.token "/") raw (toString fmt.layout.bytes) dest
       return ← assignSlot field.toSite dest raw
-    if let some (_,fmt) ← cellLayout? base then
-      let raw ← freshWord
-      eval.withPackedView base false fun root _ => emit field.toSite ["bytes.len",raw,root]
-      return ← arithmetic (field.toSite.token "/") raw (toString fmt.bytes) dest
     if let .name n := base then
       if (← nameType n.text).isNone then
         let codes := (← get).codes
@@ -264,34 +259,26 @@ def Evaluator.readIndex (eval : Evaluator) (e base : Expr) (s : Site) (idx : Exp
       return ← assignSlot s dest out
     return r
   if let some row ← eval.rowReceiver? base then return ← eval.value (.index row s idx) dest
-  if let some (src,.bytes) ← byteExtent? base then
-    let r ← resultPlace dest
-    eval.withPackedRead src idx fun root op => do
-      emit s [op,r,root,← eval.coordinateInput idx,"u8","?"]
-    return r
-  if let some (_,fmt) ← cellLayout? base then
-    return ← packedRead s fmt.precision dest fun r =>
-      eval.withPackedRead base idx fun root op => do
-        let offset ← cellOffset s fmt.bytes (← eval.coordinateInput idx)
-        emit s [op,r,root,offset,fmt.raw,"?"]
-  let layout := PackedLayout.access? base
-  return ← packedRead s (layout.bind (·.precision)) dest fun r => do
-    match base with
-    | .name t =>
-      let (root,op) ← viewAccess t .load
-      emit s [op,r,root,← eval.coordinateInput idx,"?"]
-    | .field input format =>
-      let some fmt := layout | problem format "unknown byte layout"
-      eval.withPackedRead input idx fun root op => do
-        emit s [op,r,root,← eval.coordinateInput idx,fmt.raw,"?"]
-    | .call t #[order] =>
-      let [name,_] := t.text.splitOn "." | problem t "expected view.layout(endian)"
-      let some fmt := layout | problem t "unknown packed layout"
-      eval.withPackedView (.name {t with text := name}) false fun root op => do
-        let (endian,index) ← Observe.group do
-          let endian ← holdBefore order (← eval.wordInput order) idx
-          return (endian,← eval.coordinateInput idx)
-        endianAccess s fmt.raw endian fun name => emit s [op,r,root,index,name,"?"]
-    | _ => problem (s.token "[") "expected a named view"
+  let (base,order) ← match base with
+    | .call t #[order] => do
+      let [root,width] := t.text.splitOn "." | problem t "expected view.layout(endian)"
+      pure (Expr.field (.name {t with text := root}) {t with text := width},some order)
+    | _ => pure (base,none)
+  if let some p ← packedIndex? base idx order.isSome then
+    return ← packedRead s p.layout.precision dest fun r =>
+      eval.withPackedRead p.source p.pos order fun root op => do
+        let offset := do cellOffset s p.stride (← eval.coordinateInput p.pos)
+        if let some order := order then
+          let (endian,i) ← Observe.group do
+            let endian ← holdBefore order (← eval.wordInput order) p.pos
+            return (endian,← offset)
+          endianAccess s p.layout.raw endian fun name => emit s [op,r,root,i,name,"?"]
+        else emit s [op,r,root,← offset,p.layout.raw,"?"]
+  if let .field _ tag := base then problem tag "unknown byte layout"
+  let .name t := base | problem (s.token "[") "expected a named view"
+  let r ← resultPlace dest
+  let (root,op) ← viewAccess t .load
+  emit s [op,r,root,← eval.coordinateInput idx,"?"]
+  return r
 
 end Vive.Surface.Frame.Expressions

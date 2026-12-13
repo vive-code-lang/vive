@@ -6,9 +6,11 @@ from caller import Caller, NATIVE, SOURCE, VIVE, WORD, observe
 
 class Members(Caller):
     def test_opaque_payload_of_sealed_reply(self):
-        (self.work / "provider.vive").write_text("""pub opaque record Meter read stamp:word secret:word derive forget
-pub sealed variant Reply = Missing | Found meter:Meter derive forget
-pub fn query(x:word) -> reply:Reply => Reply.Found(Meter(x, 7))
+        (self.work / "provider.vive").write_text("""pub fn query(x:word) -> reply:Reply => Reply.Found(Alias<word>(x))
+type Alias<T> = Hidden<T>
+type Hidden<T> = Meter<T>
+pub sealed variant Reply = Missing | Found meter:Meter<word> derive forget
+pub opaque record Meter<T> read stamp:T secret:word=7 derive forget
 """)
         source = """import "provider.vive"
 pub fn caller(x:word) -> a b c:word
@@ -18,6 +20,7 @@ pub fn caller(x:word) -> a b c:word
     Found(m) => return 1, m.stamp, 0
 """
         assert observe(self.export(source, [WORD]), 19) == (1, 19, 0)
+        self.check_framed()
         self.source.write_text(source.replace("m.stamp", "m.secret"))
         self.assert_rejected([VIVE, "check", self.source], "private to its module")
 
@@ -175,9 +178,10 @@ fn lend(row:&Window) -> cell:&Cell@row = &row.first
 places: word
 struct Target limit:word
 private fn score limit marker n => limit + marker * n
-private fn from_row(row(limit):&Window, n) => score(..row ..)?
+private fn from_row(row(limit):&Window, n) => score(..row, n)?
 private fn adjust(edit row(limit):Window, n)
   limit += n
+methods bump
 private fn bump(edit cell:Cell)
   cell.payload++
 fn caller(n) -> value bound result
@@ -193,7 +197,7 @@ fn caller(n) -> value bound result
   target := Target(..copy)
   cell := lend(&copy)?
   limit := n
-  both := from_row(&copy, n)? + score(..copy .., limit: limit)?
+  both := from_row(&copy, n)? + score(..copy, limit: limit, n)?
   return cell.payload, target.limit, both
 """
         fn = self.export(source, [WORD])
@@ -208,8 +212,6 @@ fn caller(n) -> value bound result
             ("struct Bad span(*):Span limit:word", "duplicate record field"),
             ("struct Bad a(*):Span b(limit):Span", "duplicate record field"),
             ("struct Bad span(missing):Span", "no field 'missing'"),
-            ("struct Target limit:word\nfn ranges(row:&Window, limit:word) -> x:Target = Target(..row ..)",
-             "ambiguous 'limit' between 'row.span.limit' and local 'limit'"),
             ("struct Target payload:word\nfn ranges(row:&Window) -> x:Target = Target(..row)",
              "has no field 'payload'"),
             ("fn conflict(edit row:Window) -> x:word\n"

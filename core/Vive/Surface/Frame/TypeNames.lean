@@ -65,7 +65,7 @@ def expandNotation (ty : String) : String := Id.run do
   let value := ty.takeWhile (· != '@')
   return explicitType value.length value ++ ty.drop value.length
 
-/-- Nominal declarations after lowering struct and packed headers. -/
+/-- Nominal declarations after lowering packed headers. -/
 abbrev dataKinds := ["type","domain","record","variant","resource","host","opaque"]
 
 def declared? (d : Source.Declaration) : Option String := do

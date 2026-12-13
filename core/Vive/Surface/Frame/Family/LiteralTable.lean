@@ -1,9 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Block
 
-/-! A static table owns literal rows shared by declaration and statement
-    selectors. Its archived header carries spellings, including symbolic
-    operands resolved independently at each use. -/
+/-! A static table preserves literal cells and their order in source and
+    archived headers. A selector binds those same cells in every scope. -/
 namespace Vive.Surface.Frame.LiteralTable
 
 def readLines (file : Option String) (lines : Array String) (first : Nat) : Except String Source.Declaration := do

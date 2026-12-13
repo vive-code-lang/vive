@@ -22,16 +22,17 @@ def typeNamespace? (s : Substring) : Option String := do
   return name
 
 def starts (s : Substring) :=
-  (typeNamespace? s).isSome || RowHead.begins s ["private","type"] ||
+  (typeNamespace? s).isSome || RowHead.begins s ["methods"] || RowHead.begins s ["private","type"] ||
     ((RowHead.begins s ["types"] || RowHead.begins s ["calls"]) && (members? (lineTokens s).tail!).isSome)
 
 inductive Kind where
-  | nominal | procedure
+  | nominal | procedure | method
   deriving Inhabited, BEq
 
 def Kind.description : Kind → String
   | .nominal => "type"
   | .procedure => "procedure"
+  | .method => "method"
 
 structure Alias where
   kind : Kind
@@ -66,10 +67,21 @@ private def group (site : Line) (kind : Kind) (words : List String) : Except Str
   unless !names.isEmpty && names.all Surface.validName do site.problem message
   return names.map fun name => ⟨kind,name,lead ++ name,site⟩
 
+private def methods (site : Line) (words : List String) : Except String (List Alias) :=
+  (" ".intercalate words |>.splitOn ",").mapM fun item => do
+    let error := "expected methods NAME [as NAME], ..."
+    let (target,name) ← match lineTokens item.toSubstring with
+      | [target] => pure (target,(target.splitOn ".").getLast!)
+      | [target,"as",name] => pure (target,name)
+      | _ => site.problem error
+    unless qualified target && Surface.validName name do site.problem error
+    return ⟨.method,name,target,site⟩
+
 def parse (site : Line) : Except String (List Alias) :=
   match site.words with
   | "types" :: words => group site .nominal words
   | "calls" :: words => group site .procedure words
+  | "methods" :: words => methods site words
   | ["private","type",name,"=",target] =>
     if Surface.validName name && qualified target then pure [⟨.nominal,name,target,site⟩]
     else site.problem "expected private type Short = Name"
@@ -78,7 +90,7 @@ def parse (site : Line) : Except String (List Alias) :=
 def nominal? (line : Line) : Option String :=
   let words := (nominalHeader line.words).2
   match (recordModifiers words).2.2 with
-  | "packed" :: name :: _ | "struct" :: name :: _ => some (name.splitOn "<").head!
+  | "packed" :: name :: _ => some (name.splitOn "<").head!
   | _ => TypeNames.declared? {header := {line with content := .text words}}
 
 def nameCodes (published : String → String) (header : Line) : Line :=
@@ -155,20 +167,24 @@ def read (file : Option String) (src : String) (hidden : Std.HashSet Nat) (types
     let raw := if alias.site.words.head? == some "private" then scope.owned.names.getD alias.target alias.target else alias.target
     let target := if alias.kind == .nominal then types.resolve raw else raw
     if alias.site.words.head? == some "namespace" && scope.types.bindings[alias.name]? == some target then continue
-    if scope.types.bindings.contains alias.name || scope.targets.selected.contains alias.name || scope.own.contains alias.name ||
+    if alias.kind == .method then
+      if let some first := scope.targets.methods[alias.name]? then
+        alias.site.problem s!"method '{alias.name}' already selects '{first}'. Give '{target}' a different name with 'as'."
+    else if scope.types.bindings.contains alias.name || scope.targets.selected.contains alias.name || scope.own.contains alias.name ||
         TypeNames.intrinsic alias.name || types.bindings[alias.name]?.any (· != target) then
       alias.site.problem s!"{alias.kind.description} name '{alias.name}' is already in scope"
     scope := {scope with aliases := scope.aliases.push {alias with target}}
     scope := match alias.kind with
       | .nominal => {scope with types := scope.types.insert alias.name target}
       | .procedure => {scope with targets.selected := scope.targets.selected.insert alias.name target}
+      | .method => {scope with targets.methods := scope.targets.methods.insert alias.name target}
   return scope
 
 /-- Imports have been bound before body elaboration. Validate even a
     declaration that no expression references. -/
 def Scope.check (s : Scope) (hasType hasCall hasCode : String → Bool) : Except String Unit := do
   for a in s.aliases do
-    if hasType a.name || (a.kind == .procedure && hasCall a.name) then
+    if a.kind != .method && (hasType a.name || (a.kind == .procedure && hasCall a.name)) then
       a.site.problem s!"{a.kind.description} name '{a.name}' is already in scope"
     let known ← match a.kind with
       | .nominal => do
@@ -177,7 +193,7 @@ def Scope.check (s : Scope) (hasType hasCall hasCode : String → Bool) : Except
           if hasCode a.name then a.site.problem s!"code family '{a.name}' is already in scope"
           pure true
         else pure false
-      | .procedure => pure (hasCall a.target)
+      | .procedure | .method => pure (hasCall a.target)
     unless known do a.site.problem s!"unknown {a.kind.description} '{a.target}'"
 
 end Vive.Source.LocalNames
@@ -187,18 +203,12 @@ namespace Vive.Source.Bodies
 def isNamespace (s : Substring) :=
   s.trimRight == "namespace".toSubstring || (RowHead.begins s ["namespace"] && (LocalNames.typeNamespace? s).isNone)
 
-def namespaceHeader (path : String) (line : Nat) (s : Substring) : Except String (String × Option String) :=
-  match lineTokens s with
-  | ["namespace"] => pure ("",none)
-  | ["namespace",name] =>
-    if Identifier.valid name then pure (name ++ "_",none)
-    else Surface.failAt path (Surface.Site.atPosition line 1) "S_SYNTAX" "expected a namespace name"
-  | ["namespace",name,"for",receiver] =>
-    if Identifier.valid name && Identifier.valid receiver then pure (name ++ "_",some receiver)
-    else Surface.failAt path (Surface.Site.atPosition line 1) "S_SYNTAX" "expected a namespace and receiver name"
-  | _ => Surface.failAt path (Surface.Site.atPosition line 1) "S_SYNTAX" "expected a namespace name"
-
 def namespacePrefix (path : String) (line : Nat) (s : Substring) : Except String String :=
-  Prod.fst <$> namespaceHeader path line s
+  match lineTokens s with
+  | ["namespace"] => pure ""
+  | ["namespace",name] =>
+    if Identifier.valid name then pure (name ++ "_")
+    else Surface.failAt path (Surface.Site.atPosition line 1) "S_SYNTAX" "expected a namespace name"
+  | _ => Surface.failAt path (Surface.Site.atPosition line 1) "S_SYNTAX" "expected a namespace name"
 
 end Vive.Source.Bodies

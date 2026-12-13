@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.CallInputs
 import Vive.Compiler.Correspondence.Framed.ChildForward
-import Vive.Surface.Frame.CallRole
 
 /-! Calls have one ordered physical frame and two publication plans.
     On refusal an unbound fresh result is disposed. A bound result is
@@ -15,13 +14,12 @@ inductive Destination where
   | place (resolved : String)
   | word (resolved : String)
   | binding (key : String) (fresh : Bool)
-  | forwarded (key : String)
 
 def Destination.type? : Destination → Read (Option String)
   | .temporary => pure none
   | .place n | .word n => typeOf n
   | .binding key true => do return (← read).source.defaults.named[key]?
-  | .forwarded key | .binding key false => do return (← nameType key) <|> (← read).source.defaults.named[key]?
+  | .binding key false => nameType key
 
 private def resultHints (dest : Option (List Destination)) (expected : Option String) :=
   dest.elim (pure [expected]) (·.mapM Destination.type?)
@@ -37,7 +35,7 @@ def Destination.allocate (d : Destination) (ty : String) : Read String :=
     let ctx ← read
     if ctx.source.environment.shapes.convertsToWord ctx.calls.storageType? ty then Framed.temporary ty else pure n
   | .binding key true => introduce key ty
-  | .forwarded key | .binding key false => ensure key ty
+  | .binding key false => writablePlace key
 
 private def instanceFor (sig : Callable) (actual : Bindings) (dest : List Destination)
     (expected : Option String) (hints : Bindings) : Read Callable := do
@@ -68,14 +66,13 @@ theorem CallFrame.actual (cs : CallFrame) {i : Nat} (formal : cs.signature.frame
     cs.row[i]? = some place := by
   simp [CallFrame.row, formal, CallFrame.slot, found]
 
-private def prepare (site : Site) (sig : Callable) (inputs : Bindings) (outs : Option (List Destination))
+def CallFrame.prepare (site : Site) (sig : Callable) (inputs : Bindings) (outs : Option (List Destination))
     (expected : Option String) (declared : List String) (hints : Bindings := []) (physical := false) : Read CallFrame := do
   let callee ← instanceFor sig inputs (outs.getD []) expected hints
   let calls := (← read).calls
   let storage := fun (f : Source.Formal) =>
     calls.resultPlace ((f.type <|> callee.frame.resultType f.name).getD "word")
       (fun n => (inputs.lookup n).getD n)
-  let start := (← get).program.locals.size
   let destinations ← outs.mapM fun places => do
     unless places.length = callee.successResults.length do throw "result binding arity"
     (callee.successResults.zip places).mapM fun (f, d) => do
@@ -84,23 +81,22 @@ private def prepare (site : Site) (sig : Callable) (inputs : Bindings) (outs : O
   let st ← get
   let ctx ← read
   let results := (destinations.getD []).map Prod.snd
-  let freshTuple := !st.singleVisit && st.scope.rescue.target.isNone && st.scope.retry.isNone &&
-    outs.any (fun ds => ds.all (· matches .forwarded _)) &&
-    Surface.Frame.freshScalarTuple callee.successResults results (st.program.locals.size - start) (fun f => ctx.isScalar (storage f).ty)
-  let reuse := if st.singleVisit then Surface.Frame.Callables.freshResults results declared st.newlyDeclared
-    else ⟨fun _ => freshTuple⟩
+  let reuse := Surface.Frame.Callables.freshResults results declared st.newlyDeclared
   let fresh ← vacants.mapM fun f => do
     let place := storage f
     let env ← get
     let dst := (destinations.bind (·.lookup f.name)).filter fun n =>
       let target := ctx.source.environment.shapes.placeType? env.types n
       physical || place.directTo callee ctx.source.environment.shapes target ||
-        (reuse.get n && target.any (calls.inlineResult place.ty))
-    let slot ← dst.elim (resultSlot site place.ty (scratch := outs.isNone)) fun n => do
-      if freshTuple then beginResult site n place.ty
-      pure n
+        (st.singleVisit && reuse.get n && target.any (calls.inlineResult place.ty))
+    let slot ← dst.elim (resultSlot site place.ty (scratch := outs.isNone)) pure
     return (f.name, slot)
   return ⟨callee, inputs, fresh, destinations⟩
+
+def Callee.matchFrame (callee : Callee) (given : List Input) : Read (Arguments × CallFrame) := do
+  let declared := (← get).newlyDeclared
+  let args := (← callee.evaluate given).val
+  return (args, ← CallFrame.prepare callee.target.toSite callee.signature args.row none none declared)
 
 inductive Transfer where
   | publish (src dst : String)
@@ -217,7 +213,7 @@ def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Dest
     (expected : Option String := none) (edge : Option Core.Check.Continuation := none) : Read (List String) := do
   let declared := (← get).newlyDeclared
   let supplied ← callee.evaluate given false (resultHints dest expected)
-  let frame ← prepare callee.target.toSite callee.signature supplied.val.row dest expected declared [] edge.isSome
+  let frame ← CallFrame.prepare callee.target.toSite callee.signature supplied.val.row dest expected declared [] edge.isSome
   let span ← supplied.val.invoke (frame.invoke callee.target supplied.val.inputs (edge.getD .propagate))
   let results ← frame.accepted callee.target.toSite
   unless results.names = callee.signature.successResults.map (·.name) ∧
@@ -233,7 +229,7 @@ private def relayPlan (site : Site) (target owner slot : String) (state : List S
     (source : Option {r : EditCall.Relay // r.written.toSite = site ∧ r.at owner slot} := none) :
     Core.Result EditCall.Plan :=
   if h : ∀ x ∈ state, x ≠ ".." then
-    let op : Operation := ⟨.infer,"edit.call",target :: owner :: slot :: state,none⟩
+    let op : Operation := ⟨.primitive,"edit.call",target :: owner :: slot :: state,none⟩
     .ok ⟨site,op,target,target,owner,slot,state,rfl,⟨[],state,.explicit h⟩,{},at_,source⟩
   else .error "unexpanded resident forwarding"
 
@@ -273,11 +269,9 @@ def Arguments.testedEdge (args : Arguments) (edge : Core.Check.Continuation) : R
   return .branch yes (← route.route)
 
 def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List Destination))
-    (expected : Option String) (edge : Option Core.Check.Continuation := none)
-    (outputs? : Option Bindings := none) : Read (List String) := do
+    (expected : Option String) (edge : Option Core.Check.Continuation := none) : Read (List String) := do
   let declared := (← get).newlyDeclared
-  let dispatch? ← if edge.isSome && outputs?.isNone then some <$> label else pure none
-  let args := (← callee.evaluate given true (resultHints dest expected) dispatch?).val
+  let args := (← callee.evaluate given true (resultHints dest expected)).val
   let paths := EditCall.paths args
   let selections := EditCall.selections args
   match first : selections.head? with
@@ -291,14 +285,7 @@ def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List 
         | throw "missing resident field"
       let ty ← liftM (args.scope.shapes.project element fields)
       return (key,cuts.input ctx.calls key ty ((paths.lookup key).isSome))
-    let dest ← if let some outputs := outputs? then do
-      let targets ← callee.signature.successResults.mapM fun f => do
-        if f.live then return Destination.place (args.row.lookup f.name).get!
-        let some key := outputs.lookup f.name | throw "expected a result place"
-        return Destination.binding key false
-      pure (some targets)
-    else pure dest
-    let frame ← prepare callee.target.toSite callee.signature args.row dest expected declared hints edge.isSome
+    let frame ← CallFrame.prepare callee.target.toSite callee.signature args.row dest expected declared hints edge.isSome
     let c := frame.signature
     unless c.preflightRefusal &&
         c.inputs.all (fun f => (paths.lookup f.name).isNone || c.mode f == .edit) &&
@@ -314,7 +301,6 @@ def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List 
     let target ← r.worker target?
     let site := callee.written.toSite
     let slot := (args.row.lookup field).get!
-    if let some position := dispatch? then mark site position
     let at_ ← checkpoint site
     let plan ← if edit : EditCall.EditedRow args owner slot then
         liftM (relayPlan site target owner slot layout.state at_ (some ⟨r,rfl,_,first,⟨rfl,rfl⟩,edit⟩))

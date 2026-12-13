@@ -830,8 +830,9 @@ Within a generated table or declaration family, a nested loop reads
 its selector before binding new names. If the outer `n` is 3,
 `static for {n} in ..{n}` gives `{n}` the values 0, 1 and 2 in its
 body. Bare `n` still means 3. Code-family members keep their
-spelling. A named static table resolves symbolic cells at each use.
-In `[filled items]`, an argument supplied for `items` occupies one
+spelling. A named static table supplies the same tokens to every client.
+Write an inline list to use the enclosing bindings. In `[filled items]`,
+an argument supplied for `items` occupies one
 cell. It can be a path such as `u8.max`, a grouped expression such
 as `(x +% 1)`, or a list such as `[2,3]` or `[]`.
 
@@ -3926,6 +3927,35 @@ and [where the entry or its separate executor protects the worker call](../../pr
 when the worker requires a cancellation scope. These proofs assume
 live host storage and correct execution by the native toolchain.
 
+## Compare standard library releases
+
+Use a clean checkout of each release so the compiler and the standard
+library come from the same revision. From the candidate checkout, set
+`previous` to the path of the preceding 1.x release and run
+
+```sh
+reports=$(mktemp -d)
+(cd "$previous" && ./dev build packageCore && python3 scripts/std_contract.py > "$reports/previous.jsonl") &&
+./dev build packageCore &&
+python3 scripts/std_contract.py > "$reports/current.jsonl" &&
+diff -u "$reports/previous.jsonl" "$reports/current.jsonl"
+```
+
+The [release query](../../scripts/std_contract.py) admits each standard
+module as the sole selection in `std.modules`. It records the public
+declarations available through that selection, including defaults, ordered
+fields and exits, loan origins, generic requirements, method bindings,
+effects, provider trust, static rows and template parameters. A declaration
+can appear under several selectors. To inspect one, run
+`python3 scripts/std_contract.py option`.
+
+Review additions as well as changed or missing entries. A new variant case
+can make an existing match incomplete. A new method binding can select a
+different body. A `selectedCall` requirement depends on the concrete
+specialization. Replay [unchanged clients](../../docs/spec/CPU.md#release-checks)
+to exercise these choices, template expansion and observable behavior.
+Identical reports alone do not establish source compatibility.
+
 ## Pin a public promise
 
 Run `./vive package contract DIR --entry MODULE.MEMBER` to see the guarantees inferred for a public member. Omit `--entry` to inspect all members. Save the fields you intend to enforce in `api.json` and set `contract = "api.json"` under `[package]`. For a generic reader, the promise might be
@@ -3955,6 +3985,14 @@ archive=$(mktemp -d)
 
 Place the archive beside the client directory and change the dependency to `wire = { artifact = "../wire.vpkg" }`. The interface and native objects are trusted compiler outputs. Editable sources and VIR go through admission.
 
+For a module worker, `sourceEntry` preserves the public labels and modes
+alongside its positional slots. If `select(..)` forwards a local `x` and
+the provider changes the required input from `x` to `y`, the next build
+resolves the call again against `y`, even if both slots have the same type.
+An exclusive-slice function also keeps its public signature in source and
+compiled packages. For example, if `quantity` accepts `edit child:mutslice<word>`
+and `n:word=7`, a caller can write `quantity(edit child)?`. A change to
+the default takes effect on the next build.
 Each saved source slot carries a `mode` of `place`, `read`, `edit` or `value`.
 Core derives the required readonly positions from those slots after
 expanding the layout. If a compiled package cannot be decoded, the

@@ -96,10 +96,10 @@ def Frames.lower (optimized : Optimizer.Program) (inputs : InputPlan) (faulty : 
     may hold saved words need disposal. Private rows start after the formals. -/
 def Frames.dispose (frames : Frames) (name rows : String) (first count : Nat) : List String :=
   let saved := (frames.saved.getD name []).filter fun i => first ≤ i && i < first + count
-  let all := s!"  vive_dispose({rows}, {count});"
+  let all := s!"  vv_rt_dispose({rows}, {count});"
   if count == 0 then []
   else if saved.length == count then [all]
   else ["#if VIVE_OBSERVE", all] ++ (if saved.isEmpty then [] else ["#else"] ++
-    saved.map fun i => s!"  vive_forget_saved(&{rows}[{i-first}]);") ++ ["#endif"]
+    saved.map fun i => s!"  vv_rt_forget_saved(&{rows}[{i-first}]);") ++ ["#endif"]
 
 end Vive.Core.Native

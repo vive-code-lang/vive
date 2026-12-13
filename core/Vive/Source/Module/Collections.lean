@@ -79,7 +79,7 @@ def Files.projectionIndex (files : Files) (select : String → Surface.Frame.Tem
 def Files.declarationIndex (files : Files) (external : Surface.Frame.Codes := {})
     (templates : Surface.Frame.DeclarationFamilies := {})
     (available : FamilyMap := files.availableFamilies.toOption.getD {})
-    (published := files.templateProviders templates available) : DeclarationScopes :=
+    (published := files.publishedTemplates available) : DeclarationScopes :=
   let seed : DeclarationIndex × Std.HashMap String (String × List Collection) := ({},{})
   let (literal,pending) := files.texts.foldl (init:=seed) fun (index,pending) (file,src) =>
     let declared := Headers.declarations src

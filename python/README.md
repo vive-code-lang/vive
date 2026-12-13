@@ -196,10 +196,10 @@ VIVE
 vive inspect decode.vive decode line:5 --shorten
 ```
 
-Look for `byte_lookup_rows(..shape .., edit dst)?` under
-`shorter.trial.line`. The first four grid properties come from
-`shape`. The other inputs come from local names. The explicit edit
-remains visible. Vive offers the edit only if the checked frame and
+Look for `byte_lookup_rows(src, table, ..shape, edit dst)?` under
+`shorter.trial.line`. The range supplies four fields from `shape`.
+The two byte inputs and the destination stay explicit.
+Vive offers the edit only if the checked frame and
 instructions stay the same. The [inspection command](../core/design/checked-declarations.md#inspect-a-call)
 also accepts your own replacement with `--try LINE` and leaves the file alone.
 
@@ -275,7 +275,8 @@ followed by the argument types in `packet.h`. Bind once and reuse the returned
 The binding preserves integer widths, including floating-point bit patterns
 carried as integers. Raw pointers use `c_void_p`. Supply correctly sized and
 aligned storage, keep it alive and respect the borrow and ownership rules
-in the header. Use the exact C spelling to specify a stricter pointer
+in the header. For `edit pos:word`, pass `C.byref(pos)` with `pos = C.c_uint64(0)`.
+Read `pos.value` on either exit. Use the exact C spelling to specify a stricter pointer
 type or the layout of a by-value record.
 
 ```python

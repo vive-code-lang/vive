@@ -7,7 +7,7 @@ import ViveProofs.Parser.Declarations.Module
     and its native target, or retains a local function's mode and site. -/
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor)
-open Vive.Surface.Frame.Logical (Provider Prepared readPeer adapterName readRegion readProvider explicitHeader prepareHeader providerMode progressAt argumentStart)
+open Vive.Surface.Frame.Logical (Provider Prepared readPeer adapterName readRegion readProvider prepareHeader providerMode progressAt argumentStart)
 open Declarations (except_bind_ok)
 open Direct (word word_test)
 
@@ -108,7 +108,7 @@ theorem Binding.valid (h : Binding path ts export_ (raw,p)) :
   · exact h.valid
 
 def exported (ts : Array Token) := ts[0]?.any (·.text == "pub")
-def spelling (ts : Array Token) := if exported ts then ts.extract 1 ts.size else explicitHeader ts
+def spelling (ts : Array Token) := if exported ts then ts.extract 1 ts.size else ts
 
 def Preparation (path : String) (ts : Array Token) (out : Prepared) :=
   let raw := spelling ts
@@ -116,7 +116,7 @@ def Preparation (path : String) (ts : Array Token) (out : Prepared) :=
     ∃ tokens provider, Binding path raw (exported ts) (tokens,provider) ∧
       {tokens,provider := some provider} = out
   else
-    ∃ input peer tokens mode column, readPeer path raw = .ok (input,peer) ∧
+    ∃ input peer tokens mode column, readPeer path raw (exported ts) = .ok (input,peer) ∧
       Direct.Arithmetic input (tokens,mode,column) ∧
       {tokens,mode,column,peer? := peer,progress := progressAt input (argumentStart input)} = out
 
@@ -124,7 +124,7 @@ theorem prepare_iff : prepareHeader path ts = .ok out ↔ Preparation path ts ou
   unfold prepareHeader Preparation spelling exported
   dsimp only
   simp only [word_test]
-  generalize (if word ts 0 = some "pub" then ts.extract 1 ts.size else explicitHeader ts) = raw
+  generalize (if word ts 0 = some "pub" then ts.extract 1 ts.size else ts) = raw
   by_cases ext : word raw 0 = some "extern" <;> by_cases area : word raw 1 = some "region" <;>
     simp [Binding,ext,area,except_bind_ok,Prod.exists,foreign_iff,region_iff,Direct.arithmetic_iff,pure,Except.pure]
 

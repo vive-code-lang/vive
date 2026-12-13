@@ -60,6 +60,18 @@ If an upgrade makes an existing call ambiguous or requires another annotation, r
 
 A target run qualifies its recorded cases and toolchain. For a formal claim, identify the particular theorem, modeled operations and assumptions. Native code generation, foreign providers and the OS each have their own trust boundary. [Proof coverage](../../core/design/checked-declarations.md#check-proof-coverage)
 
+### Replay unchanged 1.x source
+
+First [compare standard library declarations](../../core/design/packages.md#compare-standard-library-releases) with the preceding 1.x release. Then run the [1.0 clients](../../core/tests/integration/compatibility/1.0/check.py) on the candidate compiler.
+
+```sh
+python3 scripts/specs.py --client source-1.0 --fixture source-1.0-drop-owner source-1.0-wrong-backing
+```
+
+The [packet reader](../../core/tests/integration/compatibility/1.0/packet.vive) starts one byte into the source. A short payload leaves the destination intact. A short destination retains the bytes written before refusal. The [quote](../../core/tests/integration/compatibility/1.0/quote.vive) reads the first argument before the second edits it and distinguishes a default fee from a fee supplied by a record. The [ticket](../../core/tests/integration/compatibility/1.0/ticket.vive) returns a taken resource on each exit. Reference and generated C must agree with the original expectations. The two rejection cases protect a linear obligation and a loan origin.
+
+Keep these sources and expected observations unchanged. For each minor release, add a sibling directory for its new features and register its clients alongside the earlier ones. A finite corpus can expose a regression. Passing it does not establish compatibility for every valid program.
+
 ### Replay selected CPU clients
 
 Use IDs from the [CPU conformance table](../../core/spec/SPEC.md#cpu-conformance)

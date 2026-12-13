@@ -18,7 +18,7 @@ private def writeBytes (t : Token) (dst at_ src : String) (dest : Option String)
   let length ← freshWord
   emit s ["bytes.len",length,dst]
   emit s ["le",at_,length,"?"]
-  let count ← if src.startsWith "\"" then do
+  let count ← if Core.ByteLiterals.quoted src then do
     let data ← liftM <| Core.ByteLiterals.decode src
     let window ← freshSlot "mutbytes"
     emit s ["bytes.window",window,dst,at_,toString data.size,"else",slow]
@@ -92,20 +92,21 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
       if n != 0 && dest.isNone && expected.isNone && (← get).logical.isSome then
         return ← assignSlot op.toSite (some (← freshSlot "i64")) ("-" ++ toString n)
   if op.text == "~" then
-    let x ← eval.value arg
-    let ty := (← placeType x).getD (if arg matches .boolean .. then "bool" else "word")
+    let x ← if contextualInteger arg then eval.intOperand arg arg dest else eval.value arg
+    let context := (← dest.mapM placeType).join <|> expected
+    let ty := ((← placeType x) <|> context).getD "word"
     let shapes := (← get).shapes
-    let some d := shapes.integerDomain? ty | problem op "bitwise complement requires an integer"
+    let some d := shapes.integerDomain? (if arg matches .boolean .. then "bool" else ty)
+      | problem op "bitwise complement requires an integer"
     let mask := if d.rep.signed then "-1" else toString d.rep.upper
     return ← arithmetic {op with text := "^"} x mask dest expected (shapes.isWord ty)
-  let x ← if op.text == "!" then eval.wordInput arg
-    else if op.text == "-" && (← contextualFloat arg) then eval.intOperand arg arg dest else eval.word arg
+  let x ← if op.text == "!" then eval.conditionInput arg
+    else if op.text == "-" then eval.intOperand arg arg dest else eval.word arg
   match op.text with
   | "!" =>
     let r ← resultPlace dest
-    let (l,rhs) ← zeroOperands op.toSite x
     Observe.choice "==" x "0" r 1 0
-    emit op.toSite ["select.eq",r,l,rhs,"1","0"]
+    emit op.toSite ["select.eq",r,x,"0","1","0"]
     return r
   | "-" =>
     if let some ty ← floatType? x then return ← floatResult op.toSite ty dest "fp.neg" [x]
@@ -113,20 +114,21 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
   | _ => problem op "unknown unary word operator"
 
 private def Evaluator.binary (eval : Evaluator) (e : Expr) (op : Token) (lhs rhs : Expr)
-    (dest expected : Option String) (test : Bool) : Compile String := do
+    (dest expected : Option String) : Compile String := do
   if op.text == "&&" || op.text == "||" then return ← eval.materialize e dest
-  if op.text == "^" && (← isBoolean dest) then
+  if op.text == "^" && ((← isBoolean dest) || (dest.isNone && (← bindingType e) == "bool")) then
+    let out ← dest.elim (freshSlot "bool") pure
     let (x,y) ← Observe.group do
       let x ← holdBefore lhs (← eval.input lhs (some "bool")) rhs
       return (x,← eval.input rhs (some "bool"))
-    emit op.toSite ["bool-xor",dest.get!,x,y]
-    return dest.get!
+    emit op.toSite ["bool-xor",out,x,y]
+    return out
   let mixed := commonArithmetic op.text
-  let (x,y) ← eval.pair lhs rhs dest (comparison? op.text).isSome mixed
+  let (x,y) ← eval.pair lhs rhs dest (comparison? op.text).isSome mixed (IntegerOp.shift? op.text).isSome
   let (y,x) ← if mixed then
       (← get).shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger op.toSite)
     else pure (y,x)
-  arithmetic op x y dest expected (test := test)
+  arithmetic op x y dest expected
 
 private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args : Array Expr)
     (dest expected : Option String) (checked : Bool) : Compile String := do
@@ -135,12 +137,18 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     return ← floatConstant t expr dest
   if t.text == "if word" then
     let #[test,yes,no] := args | problem t "expected two conditional values"
+    let context := (← dest.mapM placeType).join <|> expected
+    let shapes := (← get).shapes
+    let select := fun result => choose t.toSite (eval.branch test) (eval.value yes (some result)) (eval.value no (some result))
+    if context.any shapes.isInteger && !contextualInteger e then
+      if let some ty := shapes.selectionType? false yes no (← bindingHint true yes) (← bindingHint true no) then
+        return ← scalarResult t.toSite ty dest expected select
     let result ← if let some slot := dest then pure slot
       else freshSlot ((← get).initialType (← bindingType e) e)
     if let (.literal _ first, .literal _ second) := (yes, no) then
       if (← placeType result).any (← get).shapes.isWord then
         let truth := fun _ => do
-          let x ← eval.wordInput test
+          let x ← eval.conditionInput test
           Observe.choice "!=" x "0" result first second
           pure ("eq",x,"0",true)
         let (op,left,right,reversed) ← match test with
@@ -156,7 +164,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
         let b ← eval.word no
         selectValue t.toSite op result left right (if reversed then b else a) (if reversed then a else b)
         return result
-    choose t.toSite (eval.branch test) (eval.value yes (some result)) (eval.value no (some result))
+    select result
     return result
   if membership t.text then
     return ← eval.materialize e dest
@@ -164,7 +172,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     if let [receiver,method] := t.text.splitOn "." then
       let root ← resolve receiver
       if let some ty ← placeType root then
-        if ty == "mutbytes" && method == "write" then
+        if (← get).calls.writesBytes ty method then
           let #[offset,source] := args | problem t "write expects an offset and a byte view"
           let (pos,src) ← eval.pair offset source
           return ← writeBytes t root pos src dest
@@ -200,36 +208,26 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       let args := extremumOperands t args
       let #[a,b] := args | problem t "min and max require at least two operands"
       let s ← get
-      if let some ty := s.shapes.selectionType? s.ambientArithmetic a b (← bindingHint true a) (← bindingHint true b) then
+      let target := (← dest.mapM placeType).join <|> expected
+      if let some ty := s.shapes.selectionType? s.ambientArithmetic a b (← bindingHint true a) (← bindingHint true b) target then
         if (s.shapes.floatName? ty).isSome then
           let (x,y) ← eval.pair a b dest
           let p := (← floatType? x).getD ty
           return ← ambient t.toSite p (t.text ++ "_first") [x,y] p dest
         return ← scalarResult t.toSite ty dest expected fun out => do
-          let (x,y) ← eval.pair a b (some out) (compared := true)
+          let (x,y) ← eval.pair a b (some out)
+          let x ← if integerAtom a && integerAtom b then assignSlot a.site (some (← freshSlot ty)) x else pure x
           let (y,x) ← s.shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger t.toSite)
           let p ← integerPredicate t.toSite "lt" x y
           let (u,v) := if t.text == "min" then (x,y) else (y,x)
           choose t.toSite (fun yes no => emit t.toSite ["eq",p,"1","->",yes,no])
             (assignSlot t.toSite (some out) u) (assignSlot t.toSite (some out) v)
-      let target := (← dest.mapM placeType).join.filter s.shapes.fixedInteger
-      let (x,y) ← if let some ty := target then do
-        let (x,y) ← eval.pair a b
-        let widen := fun (e : Expr) (src : String) => do
-          let from_ ← placeType src
-          unless s.shapes.extremumFits ty src from_ do problem t s!"{t.text} operand does not fit {ty}"
-          if from_.any s.shapes.fixedInteger then promoteInteger e.site src "word" .word else pure src
-        pure (← widen a x, ← widen b y)
-      else do
-        let #[x,y] ← eval.operands args | problem t "min and max take two words"
-        pure (x,y)
-      let r ← resultPlace (if target.isSome then none else dest)
+      if let some ty := (← dest.mapM integerType?).join then
+        problem t s!"{t.text} operand does not fit {ty}"
+      let #[x,y] ← eval.operands args | problem t "min and max take two words"
+      let r ← resultPlace dest
       let (yes,no) := if t.text == "min" then (x,y) else (y,x)
       emit t.toSite ["select.lt",r,x,y,yes,no]
-      if let some ty := target then
-        let out ← dest.elim (freshSlot ty) pure
-        castInto t.toSite out r
-        return out
       return r
     let args ← eval.operands args
     let r ← resultPlace dest
@@ -242,7 +240,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
         if ty == "f32" || ty == "f64" then
           if (decimalAtom? a).isSome then discard <| eval.value a (some dst)
           else discard <| toFloat t.toSite ty (← eval.word a) (some dst)
-        else if a matches .literal .. | .unary { text := "-", .. } (.literal ..) then
+        else if contextualInteger a then
           discard <| eval.value a (some dst)
         else if (← eval.typedPredicate? a (some dst) none).isNone then
           castInto t.toSite dst (← eval.word a)
@@ -278,7 +276,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
   return results[0]!
 
 def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := none)
-    (expected : Option String := none) (checked := false) (test := false) : Compile String := do
+    (expected : Option String := none) (checked := false) : Compile String := do
   let e ← eval.prepareSelection e
   if let some selected ← fixedPacket? e then return ← eval.value selected dest expected checked
   if let some (site,payload,start,width) ← bitField? bindingType e then
@@ -335,7 +333,7 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
   | .boolean s b => assignBoolean s dest b
   | .name t => assignSlot t.toSite dest (← resolve t.text)
   | .unary op arg => eval.unary op arg dest expected
-  | .binary op lhs rhs => eval.binary e op lhs rhs dest expected test
+  | .binary op lhs rhs => eval.binary e op lhs rhs dest expected
   | .field base field => eval.readField e base field dest
   | .index base s idx => eval.readIndex e base s idx dest
   | .call t args => eval.callValue e t args dest expected checked

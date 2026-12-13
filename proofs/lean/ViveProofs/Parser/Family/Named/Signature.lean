@@ -34,7 +34,7 @@ theorem more_iff : Reads Frame.DeclarationFamily.moreParameters s flag t ↔ Mor
 
 def Input (statements : Bool) (s : Cursor) (v : Frame.TemplateInput) (t : Cursor) :=
   if (token s).text = "=" then
-    ∃ text, Textual true (advance s) text t ∧ v = .fallback text
+    ∃ text, Textual (advance s) text t ∧ v = .fallback text
   else if statements = true ∧ (token s).text = ":" then
     let x := token (advance s)
     ∃ h : validName x.text,

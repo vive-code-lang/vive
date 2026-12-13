@@ -15,8 +15,7 @@ def forwarded (origin : Option RowOrigin) (values : List Operand) : LocalKeys :=
       if roles.isEmpty then keys else keys.insert x.key {marks:=roles}) {}
   else {}
 
-def bound (name : String) (family : DeclarationFamily) (args : List Operand) (origin : Option RowOrigin)
-    (after? : Option Source.ArithmeticMode := none) (scope : TemplateScope := {}) : Use :=
+def bound (name : String) (family : DeclarationFamily) (args : List Operand) (origin : Option RowOrigin) : Use :=
   let keys := forwarded origin args
   let values := (args.filterMap Operand.capture?).toArray
   -- A capture gets its name when this invocation enters the caller's scope.
@@ -24,56 +23,22 @@ def bound (name : String) (family : DeclarationFamily) (args : List Operand) (or
     if let .fallback src := x.input then
       if x.begin_.pos == x.last.pos then some (x.key,src) else none
     else none
-  ⟨name,family,Std.HashMap.ofList (family.names.toList.zip (args.map (·.text))),
-    keys, values, Thunk.pure (.ok {}),after?,omitted,scope,.pure {}⟩
+  let bindings := Std.HashMap.ofList (family.names.toList.zip (args.map (·.text)))
+  {name,family,bindings,keys,values,omitted}
 
-def callHead (statements : Bool) : Parse Bool := do
-  if !statements && (← peek).text == "defaults" then
-    expect "defaults"
-    expect ".."
-    return true
-  expect (if statements then "expand" else "instantiate")
-  return false
-
-/-- A declaration header can offer an arithmetic default on its first content row. -/
-def declaredMode? (family : DeclarationFamily) (args : List Operand) : Option Source.ArithmeticMode := do
-  let first ← family.body.find? FamilyBody.content
-  let row := first.trim
-  if !FamilyDirective.starts row.toSubstring "defaults" then none else
-  let bindings := Substitution.environment family.names (args.map (·.text)).toArray
-  (Logical.defaultsPolicy (Substitution.text row bindings)).toOption
-
-def callMode (policy : Bool) (family : DeclarationFamily) (args : List Operand) :
-    Parse (Option Source.ArithmeticMode) := do
-  if !policy then return none
-  let next ← peek
-  if next.text == "<eof>" then
-    let some mode := declaredMode? family args | syntaxError next "expected a mode or a family with leading defaults"
-    return some mode
-  return some (← Logical.arithmeticPolicy)
-
-def call (families : TemplateScope) (statements : Bool) (origin : Option RowOrigin := none) : Parse Use := do
-  let policy ← callHead statements
-  let name ← identifier
+def applyTemplate (families : TemplateScope) (statements : Bool) (origin : Option RowOrigin)
+    (name : Token) : Parse Use := do
   let some family := families.lookup? name.text | syntaxError name (families.unknown name.text)
   if family.statements != statements then syntaxError name "template used in the wrong context"
-  let args ← operands family.parameters origin policy
-  return bound name.text family args origin (← callMode policy family args) families
+  let args ← operands family.parameters origin
+  return bound name.text family args origin
+
+def call (families : TemplateScope) (statements : Bool) (origin : Option RowOrigin := none) : Parse Use := do
+  expect (if statements then "expand" else "instantiate")
+  applyTemplate families statements origin (← reference)
 
 def application (path line : String) (number : Nat) (families : TemplateScope) (statements := false) :=
   readLine (call families statements) path line number
-
-/-- Read the header in its definition's scope, after all family names are known. -/
-def definitionMode? (family : DeclarationFamily) (scope : TemplateScope) : Option Source.ArithmeticMode := do
-  let (number,row) ← family.modeUse?
-  let use ← (application family.file row number scope).toOption
-  use.after?
-
-def initialMode (family : DeclarationFamily) (scope : TemplateScope) : Source.ArithmeticMode :=
-  if family.modeUse?.isNone then family.arithmetic else
-    (scope.published.definitionMode? family <|> family.definitionMode? scope).getD family.arithmetic
-
-def Use.initialMode (u : Use) := u.family.initialMode u.scope
 
 def invoke (path : String) (r : ExpandedRow) (fs : TemplateScope) (statements := true) :=
   let origin := if r.origin.fragment.isSome || !r.origin.caller.isEmpty then some r.origin else none

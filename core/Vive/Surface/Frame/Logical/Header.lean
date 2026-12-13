@@ -205,7 +205,7 @@ def parseTokens (path : String) (file : Option String) (input : Array Token)
     (shared : Array Token := #[]) : Except String Header := do
   let prepared ← prepareHeader path input
   let tokens := InputGroup.prepend shared (← substitute path prepared.tokens signatures defaults qualifier)
-  let h := (← Pass.finish (parseHeader file defaults) {path,tokens}).1
+  let h := (← Pass.finish (parseHeader file defaults (input[0]?.any (·.text == "pub"))) {path,tokens}).1
   completeHeader path tokens prepared {h with headers := ⟨signatures,defaults⟩}
 
 /-- The lexical type pass has already run for published inputs. -/
@@ -237,7 +237,7 @@ def Header.hides (h : Header) (outer : Source.InputGroups) (name : String) : Boo
 def localHeader (path : String) (file : Option String) (scope : HeaderScope)
     (fn : Token) (worker : String) (params : Array Token) :=
   let t := fn.toSite.token
-  parseTokens path file (#[t "private", fn, t worker] ++ params ++ #[t "<eof>"]) scope.signatures scope.defaults
+  parseTokens path file (#[fn, t worker] ++ params ++ #[t "<eof>"]) scope.signatures scope.defaults
 
 def header (path : String) (file : Option String) (line : Nat) (text : String)
     (signatures : Signatures := {}) (defaults : PlaceTypes := {}) (qualifier := "") : Except String Header := do

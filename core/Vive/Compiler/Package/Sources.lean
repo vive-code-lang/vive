@@ -132,7 +132,8 @@ private def templatesFor (files : Source.Files) (origin : String → String) (pa
   let definitions ← Surface.Frame.declarationFamilies path src
   let groups := env.ownInputs.map fun _ d =>
     {d with sourceSite? := d.sourceSite?.map fun (file,col) => (origin file,col)}
-  return (Surface.Frame.Collection.captureModes (origin path) (definitions.union groups) env.templates).toList
+  let file := origin path
+  return (definitions.union groups).toList.map fun (name,d) => (name,{d with file})
 
 private def locate (file : Option String) (d : Source.Declaration) :=
   let site := fun (l : Source.Line) => {l with file}
@@ -269,8 +270,12 @@ def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.Ha
       else pure none
       IO.ofExcept (Surface.Package.prepare inputs provider overlay.isSome dependencies)
   let files ← loadPhysical r deps overlay root choices dependencies prepared templates retainReaderTypes
-  let localAliases := files.files.preparedFrames.fold (init := #[]) fun out _ f =>
-    out ++ f.localNames.aliases
+  let localAliases := files.files.preparedFrames.fold (init := #[]) fun out file f =>
+    out ++ f.localNames.aliases.map fun a =>
+      if a.kind != .method then a else
+        let imports := (files.files.frameImports.getD file {}).calls
+        let name := (imports.memberTarget? a.target).getD a.target
+        {a with target := (files.files.names[file]?).elim name (·.symbol name)}
   let prepared := {prepared with
     localAliases, direct := files.direct, lexical := files.lexical, templates := files.templates}
   return ⟨files.files,files.modules,files.paths,files.localFiles,prepared,overlay.isSome⟩

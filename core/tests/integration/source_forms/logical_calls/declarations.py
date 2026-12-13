@@ -14,8 +14,8 @@ class Declarations(Caller):
         return signature
 
     def test_inline_arrow_after_typed_results(self):
-        source = """private fn next n:word -> word => n +% 1
-fn caller x:word -> a b c:word => x, next(x)?, x +% 2
+        source = """fn next(n:word):word => n +% 1
+pub fn caller x:word -> a b c:word => x, next(x)?, x +% 2
 """
         fn = self.export(source, [WORD])
         assert observe(fn, 2**64 - 1) == (2**64 - 1, 0, 1)
@@ -82,7 +82,7 @@ signature Region src:view<word> i, edit dst:mutview<word>
 
 private fn bump edit dst:mutview<word>, i, src:view<word> =>
   dst[i] += src[0]
-  dst[i]
+  return dst[i]
 
 private fn current dst:mutview<word>, i => dst[i]
 
@@ -91,7 +91,7 @@ private fn pair ..a:Region ..b:Region =>
     return bump(..a, i: 0)?
   before = update()?
   after = bump(..b)?
-  before + after
+  return before + after
 
 fn caller ..left:Region ..right:Region -> total first second
   x = pair(..left, ..right)?
@@ -188,29 +188,25 @@ fn caller src:bytes -> x y z:word
 
     def test_typed_result(self):
         source = """places: word
-struct Plan count
-signature Make(Plan): Plan ! reason:word
-private make: Make
-  if !Plan fail 27
-  .(Plan)
-private empty() -> Plan = .(0)
-private named(value) -> Plan:word = value
-fn caller n -> count echoed err
-  if try make(n, plan, reason)
-    return plan.count, named(n)?, 0
-  zero := empty()?
-  return zero.count, 0, reason
+record Plan count:word derive copy forget
+signature Make(Plan):Plan ! reason:word
+fn make:Make
+  if Plan > 100 fail 27
+  return .(Plan)
+fn named(value) -> Plan => value
+fn size(n) -> bytes => n
+pub fn caller n -> count echoed err
+  let plan:Plan
+  let reason:word
+  invoke make(n, plan, reason) else invalid
+  return plan.count, named(n)?, size(n)?
+  invalid:
+  return 0, named(n)?, reason
 """
         fn = self.export(source, [WORD])
         self.check_framed()
-        assert observe(fn, 8) == (8, 8, 0)
-        assert observe(fn, 0) == (0, 0, 27)
-        original = self.work / "original.vive"
-        original.write_text(source.replace("): Plan", ") -> :Plan")
-                            .replace("empty() -> Plan", "empty(): Plan")
-                            .replace("named(value) -> Plan:word", "named(value, ?Plan) -> Plan"))
-        unit = subprocess.check_output([NATIVE, "export", original, "caller", "vive_caller"])
-        assert unit == (self.work / "caller.c").read_bytes()
+        assert observe(fn, 100) == (100, 100, 100)
+        assert observe(fn, 256) == (0, 256, 27)
 
     def test_anonymous_results(self):
         source = """places: u32
@@ -244,12 +240,10 @@ fn caller n -> a b c:word
             bad.write_text(source.replace(old, new))
             self.assert_rejected([VIVE, "check", bad], diagnostic)
 
-    def test_bare_type_result_diagnostics(self):
-        self.source.write_text("fn count(src:bytes, n:word) -> bytes = n\n")
-        self.assert_rejected([VIVE, "check", self.source], "write '-> bytes:word'")
-        self.source.write_text("fn count(n:word) -> bytes = n\n")
+    def test_result_origins(self):
+        self.source.write_text("pub fn count(n:word):bytes => n\n")
         self.assert_rejected([VIVE, "check", self.source], "borrowed result of type bytes needs an explicit origin")
-        self.source.write_text("fn get(src:bytes, peer:bytes) -> bytes@src = peer\n")
+        self.source.write_text("pub fn get(src:bytes, peer:bytes):bytes@src => peer\n")
         self.assert_rejected([VIVE, "check", self.source], "reference result of type bytes must derive from 'src'")
 
     def test_forwarded_scope(self):
@@ -389,6 +383,25 @@ fn caller(n:word) -> tag:word size value:word
         assert observe(fn, 8) == (0, 8, 255)
         assert observe(fn, 300) == (2, 300, 255)
 
+    def test_branch_binding_and_shared_place(self):
+        source = """pub fn caller(n:word) -> prior selected current:word
+  count := 7
+  let joined:word
+  if n == 1
+    count := count +% 2
+    joined = count
+  else
+    joined = n
+  prior count = count joined
+  return prior, joined, count
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 1) == (7, 9, 9)
+        assert observe(fn, 2) == (7, 2, 2)
+        self.check_framed()
+        self.source.write_text(source.replace("prior count =", "prior cout ="))
+        self.assert_rejected([VIVE, "check", self.source], "unknown place 'cout'")
+
     def test_grouped_initializer(self):
         fn = self.export("""private fn bump(edit n:word) -> value:u8
   n +%= 1
@@ -460,7 +473,7 @@ fn ring(x:word) -> result:Packet<word> = Packet(x, x +% 1)
 fn caller(x:word) -> a b c:word
   let left:Header = lane(x)?
   let right:RingPacket<word> = ring(x)?
-  return left.unwrap()?, right.first, right.second
+  return unwrap(&left)?, right.first, right.second
 """, [WORD])
         assert observe(fn, 19) == (20, 19, 20)
         self.check_framed()
@@ -594,16 +607,16 @@ fn caller(x:word) -> a b c:word
 
     def test_private_calls(self):
         (self.work / "provider.vive").write_text("""places: word
-private fn pair(x) -> a b = x, x
+fn pair(x) -> a b => x, x
 extern c field x -> value = test_field
-private fn update(edit x)
+fn update(edit x)
   x +%= 1
-private fn clear(x) -> y = x
+fn clear(x) -> y => x
 namespace scope
-fn read(x) -> y = clear(x)?
+pub fn read(x) -> y => clear(x)?
 """)
         src = self.work / "client.vive"
-        header = "import provider.vive\nplaces: word\nfn client(val x) -> a b\n"
+        header = "import provider.vive\nplaces: word\npub fn client(val x) -> a b\n"
         cmd = [VIVE, "check", src]
         for name, statement, line, remedy in [
             ("pair", "a, b = pair(x)?", 2, "public wrapper"),
@@ -615,7 +628,7 @@ fn read(x) -> y = clear(x)?
             self.assert_rejected(cmd, *expected)
         # The imported private `clear` cannot shadow the Core instruction.
         # The importer’s new public name cannot change what clear(x) means inside the provider.
-        src.write_text(header + "  clear(x)\n  return 0, 0\nfn scope_clear(x, y) -> z = x\n")
+        src.write_text(header + "  clear(x)\n  return 0, 0\npub fn scope_clear(x, y) -> z => x\n")
         subprocess.run(cmd, stdout=subprocess.DEVNULL, check=True)
 
     def test_extraction(self):

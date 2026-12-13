@@ -95,14 +95,6 @@ structure WorkerName where
 
 abbrev WorkerNames := Std.HashMap (WorkerKind × String) WorkerName
 
-/-- First uses of the caller's initially vacant places, up to the last
-    instruction inspected for a direct result binding. -/
-structure VacantOutputs where
-  locals : Nat := 0
-  through : Nat := 0
-  names : Std.HashSet String
-  deriving Inhabited
-
 structure State where
   observed : Option ObservedFrame := none
   procedure : String := ""
@@ -115,7 +107,6 @@ structure State where
   placeTypes : PlaceTypes := {}
   calls : Callables := {}
   missingCalls : Std.HashSet String := {}
-  memberLookups : Std.HashSet (Core.Ty × String) := {}
   tables : Tables := {}
   matchStack : List MatchContext := []
   matchGuards : Std.HashMap Nat (Array Source.Line) := {}
@@ -129,7 +120,6 @@ structure State where
   file : Option String
   lines : Array Source.Line := #[]
   locals : Array String := #[]
-  conditionSlot : Option String := none
   bindings : Std.HashMap String String := {}
   labelPlaces : List (String × List (String × String)) := []
   labelCleanup : List (String × Source.LabelCleanup) := []
@@ -137,8 +127,6 @@ structure State where
   scope : Std.HashSet String := {}
   nested : Bool := false
   reserved : Std.HashSet String := {}
-  assignmentTargets : Option (Std.HashSet String) := none
-  vacantOutputs? : Option VacantOutputs := none
   newlyDeclared : List String := (signature.formals.filter (!·.live)).map (·.name)
   pastLabel : Bool := false
   loopTargets : List (String × String × Nat) := []
@@ -147,6 +135,7 @@ structure State where
   retryLabel : Option Recovery := none
   cleanups : Std.HashMap (Nat × Recovery) String := {}
   cleanupBodies : Array (Array (String × Close) × String) := #[]
+  faults : Array (Site × String) := #[]
   serial : Nat := 0
   codes : Codes := {}
 
@@ -206,7 +195,7 @@ def State.bindPlace (s : State) (name : String) (target : Surface.NamedPlace) : 
       placeNames := s.cursor.placeNames.insert name
       fieldNames := s.cursor.fieldNames.insert name target}}
 
-def State.binding? (s : State) (key : String) := boundPlace? s.bindings s.cursor.procedureNames key
+def State.binding? (s : State) (key : String) := s.bindings[key]?
 
 /-- Resolve the root once, then follow any fields opened in this scope. -/
 def State.path (s : State) (name : String) : String := Id.run do

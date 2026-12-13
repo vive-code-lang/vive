@@ -116,7 +116,7 @@ inductive Walk : Frame.Family.Scope → String → Array Token → Nat → List 
 inductive Copies : Frame.Family.Scope → String → Pattern → List (Array String × Nat) → List Token → Prop
   | nil : Copies codes path p [] []
   | cons (bind : p.Binds row.1 bound)
-      (nested : Expansion (Frame.Family.Scope.withRow codes p.names row.1) path (bound.push p.marker) body)
+      (nested : Expansion codes path (bound.push p.marker) body)
       (more : Copies codes path p rest tail) :
       Copies codes path p (row :: rest) (p.block codes row.2 body ++ tail)
 end

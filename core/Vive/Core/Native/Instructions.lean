@@ -43,7 +43,7 @@ def Emitter.placeMove (e : Emitter) (ty : Ty) (src dst : Nat) : PlaceMove :=
   ⟨e.place src,e.place dst,ty,if swap then some (e.bank src,e.bank dst) else none⟩
 
 def PlaceMove.render (t : PlaceMove) (layout : Layout) : String :=
-  let exchange := t.banks.elim "" fun (a,b) => s!"vive_swap_banks({a}, {b}); "
+  let exchange := t.banks.elim "" fun (a,b) => s!"vv_rt_swap_banks({a}, {b}); "
   exchange ++ layout.transfer t.ty t.destination t.source
 
 def byteTableName (pc : Nat) : String := "vv_rows" ++ toString pc
@@ -119,17 +119,17 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .lendOctets dst src => Object.render e pc (.lend dst src (.buffer (.scalar .octet)) .octet) yes no
   | .bank op =>
     match op with
-    | .save i value => return edges.success s!"vive_save({e.bank i}, {a value});"
-    | .restore dst i => return edges.branch s!"vive_restore({e.bank i}, &{r dst})"
+    | .save i value => return edges.success s!"vv_rt_save({e.bank i}, {a value});"
+    | .restore dst i => return edges.branch s!"vv_rt_restore({e.bank i}, &{r dst})"
     | .copy dst offset src start count =>
-      return edges.branch s!"vive_copy_cells({r dst}.data, {r dst}.len, {a offset}, {r src}.data, {r src}.len, {a start}, {a count}, false)"
+      return edges.branch s!"vv_rt_copy_cells({r dst}.data, {r dst}.len, {a offset}, {r src}.data, {r src}.len, {a start}, {a count}, false)"
     | .views i body => return Statement.join " " (NativeViews.emitCells (r i ++ ".data") (r i ++ ".len") yes no body)
     | .cleanup =>
       let owners := (e.proc.unwindAt (pc)).filter fun i => e.slots[i]!.ty == .owner
       let drops := owners.map fun i => e.disposeValue .owner (r i)
-      let forget := if e.banked then ((e.frames.saved.getD e.proc.decl.name []).filter (fun i => !ValueInputs.retained e.proc.decl i)).map fun i => s!"vive_forget_saved({e.bank i});" else []
+      let forget := if e.banked then ((e.frames.saved.getD e.proc.decl.name []).filter (fun i => !ValueInputs.retained e.proc.decl i)).map fun i => s!"vv_rt_forget_saved({e.bank i});" else []
       return edges.success (String.intercalate " " (drops ++ forget))
-  | .choice => return edges.branch "vive_branch"
+  | .choice => return edges.branch "vv_rt_branch"
   | .protocol op =>
     match ← Vive.Std.Native.lower op e.place with
     | .test expr => return edges.branch expr
@@ -310,6 +310,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     return edges.branch ((← e.indexedStore i).bulk "move_within" [a first,a stop,a dest])
   | .smove src x dst y => e.slotMove edges src x dst y
   | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "native: key derivation was not lowered"
+  | .openInteger .. => throw "native: integer parameter was not specialized"
   | .call name _ args windows =>
     let callee ← lookupProc e.graph name
     e.invoke plans pc yes no callee name args windows (← e.callActuals name callee.decl.args args windows)

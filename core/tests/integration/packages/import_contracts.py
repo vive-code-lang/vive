@@ -1,7 +1,8 @@
 """Recheck aliases, inherited policies and promises on procedure exits."""
 import json
+import subprocess
 
-from check import HERE, run
+from check import HERE, ROOT, run
 from scoped_imports import invoke, package
 
 METHODS = HERE.parents[2] / "bench/static-methods"
@@ -36,6 +37,39 @@ def scope(work):
     package(work, "shortcut", "", "base")
     for cache in ("cache", "cold"):
         assert invoke(root, "run", "--entry", "f", "--inputs", "7", cache=cache)["result"] == 7
+
+
+def forwarded_role(work):
+    provider = package(work, "labels", "pub fn select(x:word):word\n  return x\n")
+    caller = package(work, "forwarded", "import labels.api as m\n"
+                     "pub fn pick(x:word, y:word):word\n  return m.select(..)?\n", "labels")
+    for pkg, name in ((provider, "api"), (caller, "main")):
+        with (pkg / "vive.toml").open("a") as manifest:
+            manifest.write(f'[[module]]\nname="{name}"\ncore=["lib.vive"]\n')
+    args = ("run", "--entry", "main.pick", "--inputs", "11", "22")
+    assert invoke(caller, *args)["result"] == 11
+    (provider / "lib.vive").write_text("pub fn select(y:word):word\n  return y\n")
+    for cache in ("cache", "cold"):
+        assert invoke(caller, *args, cache=cache)["result"] == 22
+
+
+def exclusive_defaults(work):
+    source = "pub fn quantity(edit child:mutslice<word>, n:word=7):word\n  return n\n"
+    provider = package(work, "quantity", source)
+    caller = package(work, "split", """pub fn nested(edit left right:mutslice<word>) -> out:word
+  return quantity(edit left)?
+pub fn test() -> out:word
+  using data:buffer<word> := ..0
+  split.call(nested, data, 0, out)?
+""", "quantity")
+    args = ("run", "--entry", "test")
+    assert invoke(caller, *args)["result"] == 7
+    (provider / "lib.vive").write_text(source.replace("word=7", "word=8"))
+    assert invoke(caller, *args)["result"] == 8
+    invoke(provider, "pack", "--no-summaries", "-o", str(work / "quantity.vpkg"))
+    manifest = caller / "vive.toml"
+    manifest.write_text(manifest.read_text().replace('"../quantity"', '{artifact="../quantity.vpkg"}'))
+    assert invoke(caller, *args)["result"] == 8
 
 
 def shared_numeric_predicate(work):
@@ -291,6 +325,33 @@ end
     invoke(app, error="observe.frame changed")
 
 
+def review_shapes(work):
+    source = """record Schema<T> value:T n:word=1 derive copy forget
+fn choose<T>(left:&Schema<T>, right:&Schema<T>, n:word=0) -> result:&T@left
+  result = &left.value
+pub fragment Copy v:expr dest
+  dest = v
+"""
+    request, report = work / "request", work / "report"
+    request.write_text(json.dumps(dict(identity="review@1", directory=str(work), imports=[], providers=[],
+                                       sources=["lib.vive"], templates=["lib.vive"])))
+
+    def capture(text):
+        (work / "lib.vive").write_text(text)
+        subprocess.run([ROOT/"core/.lake/build/bin/packageCore", "source-contract", request, report], check=True)
+        return json.loads(report.read_bytes())
+
+    old = capture(source)
+    assert capture("private fn helper(x:word):word = x +% 17\n" + source) == old
+    changed = capture(source.replace("word=1", "word=3").replace("word=0", "word=2")
+                      .replace("@left", "@right").replace("&left.value", "&right.value") + "  ..body\n")
+    before, after = (r["procedures"]["choose"]["frame"] for r in (old, changed))
+    assert before["logical"]["defaults"] != after["logical"]["defaults"]
+    assert before["slots"][-1]["from"] != after["slots"][-1]["from"]
+    assert old["types"]["Schema"]["fieldDefaults"] != changed["types"]["Schema"]["fieldDefaults"]
+    assert not old["templates"]["Copy"]["requires_body"] and changed["templates"]["Copy"]["requires_body"]
+
+
 if __name__ == "__main__":
-    run(dependency_language, scope, shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value,
-        logical_ambiguity, policy_diamond, open_receiver, private_fault, export_promises)
+    run(dependency_language, scope, forwarded_role, exclusive_defaults, shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value,
+        logical_ambiguity, policy_diamond, open_receiver, private_fault, export_promises, review_shapes)

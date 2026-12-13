@@ -20,7 +20,7 @@ open Surface
 open Surface.Frame.Logical (placeToken)
 
 private def unmarked : List String → List String
-  | "private" :: rest | "policy" :: rest | "pub" :: rest => rest
+  | "pub" :: "policy" :: rest | "pub" :: rest => rest
   | words => words
 
 local instance [Inhabited α] : Inhabited (Thunk α) := ⟨.pure default⟩
@@ -96,7 +96,7 @@ private def selected (path text : String) (line : Nat) (signatures : Frame.Logic
   let index := Frame.Logical.nameIndex tokens
   let start := Frame.Logical.argumentStart tokens
   if tokens[start+1]?.any (·.text == "%") then return none
-  let read := fun types => (Pass.finish (Frame.Logical.parseHeader (some path) types) {path,tokens}).map Prod.fst
+  let read := fun types => (Pass.finish (Frame.Logical.parseHeader (some path) types (!inferInputs)) {path,tokens}).map Prod.fst
   if tokens[index+1]?.any (·.text == "<") then return ← (read defaults).map fun _ => none
   let name := tokens[index]!
   let unknown ← if !inferInputs || defaults.defaultType.isSome then pure #[] else
@@ -166,9 +166,8 @@ private def headers (path : String) (spans : Comments.Spans) (groups : Frame.Inp
     let words := Source.tokens text
     if words.isEmpty then continue
     let raw := unmarked words
-    let short := Bodies.shortHead text.toSubstring
-    if short || ["fn","proc"].contains (raw.head!) then
-      if let some name := raw[if short then 0 else 1]? then
+    if ["fn","proc"].contains (raw.head!) then
+      if let some name := raw[1]? then
         let bare := ((name.splitOn "<").head!.splitOn ":").head!
         let bare := Frame.symbolText ((Site.atPosition line 1).token bare)
         if names.contains bare then ambiguous := ambiguous.insert bare
