@@ -236,11 +236,12 @@ def localStorage (name : Token) (ty : String) (source : Option String := none) :
   let st ← get
   -- A previously selected generic bound such as T.max keeps its
   -- type identity even if this local has a field named max.
-  let hidden := st.nested || name.text == "_" || st.types.contains name.text || st.calls.parameters.contains name.text || privateName name.text
+  let authored := name.text != "_" && !privateName name.text
+  let hidden := !authored || st.nested || st.types.contains name.text || st.calls.parameters.contains name.text
   let n ← if hidden then fresh else pure name.text
   localSlot n ty source
   modify fun s => {s with
-    slotLabels := if hidden && name.text != "_" then (n,name.text) :: s.slotLabels else s.slotLabels
+    slotLabels := if hidden && authored then (n,name.text) :: s.slotLabels else s.slotLabels
     newlyDeclared := if source.isNone then n :: s.newlyDeclared else s.newlyDeclared}
   return n
 
