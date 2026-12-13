@@ -56,6 +56,22 @@ theorem byName?_eq_map (make : IntRep → α) (n : String) :
 def decode (r : IntRep) (raw : UInt64) : Int :=
   (Int.ofNat raw.toNat - r.lower) % IntegerBounds.pow2 r.bits + r.lower
 
+/-- At each width the native integer type reads the same low bits
+    and sign as the mathematical decoder. -/
+private def decodeCarrier (r : IntRep) (raw : UInt64) : Int :=
+  match r.width with
+  | .u8 => if r.signed then raw.toUInt8.toInt8.toInt else .ofNat raw.toUInt8.toNat
+  | .u16 => if r.signed then raw.toUInt16.toInt16.toInt else .ofNat raw.toUInt16.toNat
+  | .u32 => if r.signed then raw.toUInt32.toInt32.toInt else .ofNat raw.toUInt32.toNat
+  | .u64 => if r.signed then raw.toInt64.toInt else .ofNat raw.toNat
+
+@[csimp] private theorem decode_eq_carrier : decode = decodeCarrier := by
+  funext ⟨sign,width⟩ raw
+  have bound := UInt64.toNat_lt raw
+  cases sign <;> cases width <;>
+    simp [decode, decodeCarrier, lower, bits, IR.WordWidth.bits,
+      Int8.toInt, Int16.toInt, Int32.toInt, Int64.toInt, BitVec.toInt] <;> omega
+
 end IntRep
 
 structure IntDomain where
@@ -152,6 +168,16 @@ def IntOp.transfersToWord (op : IntOp) (ok : Bool) : Bool :=
     (!op.src.signed || (ok && op.fn matches .cast)) && op.dst == .word
 
 def intWord (x : Int) : UInt64 := (x % 2^64).toNat.toUInt64
+
+/-- The native conversion retains the low 64 bits of any integer. -/
+private def encodeCarrier (x : Int) := x.toInt64.toUInt64
+
+@[csimp] private theorem intWord_eq_carrier : intWord = encodeCarrier := by
+  funext x
+  apply UInt64.toNat_inj.mp
+  change (intWord x).toNat = (BitVec.ofInt 64 x).toNat
+  simp [intWord]
+  omega
 
 def IntOp.eval (op : IntOp) (x y : UInt64) : Option UInt64 := do
   let a := op.src.decode x
