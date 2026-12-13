@@ -70,7 +70,7 @@ pub fn probe():word
     source = manifest.read_text()
     packed = source.replace('"../bridge"', '{artifact="../bridge.vpkg"}')
     packed += 'prior={artifact="../prior.vpkg"}\n'
-    for n, token in ((2**64 - 1, "word.max"), (63, "63")):
+    for token, expected in (("word.max", str((2**64 - 1) ^ 8)), ("63", 63 ^ 8)):
         (owner / "lib.vive").write_text(body.replace("word.max", token))
         invoke(bridge, "pack", "-o", archive)
         # Native fault recovery uses the record's empty value. Both archives
@@ -80,7 +80,7 @@ pub fn probe():word
         invoke(prior, "pack", "-o", work / "prior.vpkg")
         for route in (source, packed):
             manifest.write_text(route)
-            assert invoke(app, "run", "--entry", "probe")["result"] == n ^ 8
+            assert invoke(app, "run", "--entry", "probe")["result"] == expected
 
     (app / "lib.vive").write_text(client.replace("index_mask(&cache.item)?", "cache.item.mask"))
     invoke(app, error="private to its module")
