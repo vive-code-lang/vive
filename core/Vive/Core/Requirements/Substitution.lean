@@ -51,8 +51,9 @@ private theorem nominal (typed : FieldsTyped rs r) (size : ts.length = r.params.
     d.children rs ((Ty.named name ts).subst bs) =
       (d.children rs (.named name ts)).map (List.map (·.subst bs)) := by
   have access (a : ThreadAccess) := allowed a rs name (ts.map (·.subst bs)) ts
-  cases d <;>
-    simp [Ty.subst,Duty.children,hit,typed.fields_subst ts size,order typed size,access,when_,mapIf,List.map_map,Function.comp_def]
+  simp only [Ty.subst]
+  cases d <;> dsimp only [Duty.children] <;>
+    simp [hit,typed.fields_subst ts size,order typed size,access,when_,mapIf,List.map_map,Function.comp_def]
 
 private theorem transport {d : Duty} (typed : ∀ r ∈ rs, Nominal rs r) (rep : Representation rs ps t)
     (notVar : ∀ n, t ≠ .var n) (read : d.children rs t = some xs) :
@@ -74,7 +75,7 @@ private theorem descend {d : Duty} (typed : ∀ r ∈ rs, Nominal rs r) (rep : R
     obtain ⟨decl,known,field,hf,rfl⟩ := Typing.Nominals.named_children mem
     cases Option.some.inj (known.symm.trans lookup)
     exact ((typed _ (findDecl?_member lookup).1).2.2.2 field hf).representation.substitute (.zip size args)
-  all_goals simp only [Duty.children] at mem
+  all_goals dsimp only [Duty.children] at mem
   all_goals (try split at mem) <;> try contradiction
   all_goals rw [List.mem_singleton.mp mem]
   all_goals rcases rep with loan | ⟨_,h⟩

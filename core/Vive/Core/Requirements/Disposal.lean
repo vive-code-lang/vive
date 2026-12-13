@@ -77,7 +77,7 @@ private theorem Settled.children (hs : Settled rs t) (good : Stores rs) :
   cases hs
   case named n r ts seen args =>
     obtain ⟨res,host,ok⟩ := good r (findDecl?_member seen).1
-    refine ⟨(r.fieldsAt ts).map Field.ty,by simp [Duty.children,seen,res,host,guard],?_⟩
+    refine ⟨(r.fieldsAt ts).map Field.ty,by dsimp only [Duty.children]; simp [seen,res,host,guard],?_⟩
     simp only [Record.fieldsAt,List.forall_mem_map]
     intro f mem
     apply (ok f mem).subst

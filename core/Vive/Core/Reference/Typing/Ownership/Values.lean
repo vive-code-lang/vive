@@ -116,8 +116,8 @@ private theorem fields {r : Record} (duty : k = Duty.copy ∨ k = .forget)
     (found : findDecl? rs Record.name name = some r)
     (read : k.children rs (.named name args) = some ts) :
     r.isHostOwned = false ∧ ts = (r.fieldsAt args).map Field.ty := by
-  rcases duty with rfl | rfl <;>
-    simp only [Duty.children,found,bind,Option.bind,guard, show (Duty.copy == Duty.copy) = true from rfl,
+  rcases duty with rfl | rfl <;> dsimp only [Duty.children] at read <;>
+    simp only [found,bind,Option.bind,guard, show (Duty.copy == Duty.copy) = true from rfl,
       show (Duty.forget == Duty.copy) = false from rfl, Bool.false_eq_true, ↓reduceIte] at read
   all_goals
     repeat' first | contradiction | split at read
