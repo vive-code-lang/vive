@@ -32,8 +32,7 @@ def profile(issuer,out,projections=False):
     compiler=issuer/".lake/build/bin/nativeC"
     cc,rust=os.environ["CC"],os.environ["RUSTC"]
     units=[]
-    for kind,source in zip(("map","set"),subjects(out,projections),strict=True):
-        name=kind+"_trace"
+    for name, source in subjects(projections):
         unit=out/(name+".c")
         unit.write_text(run([compiler,"export",source,name,"vive_"+name]))
         units.append(unit)

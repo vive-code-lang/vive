@@ -45,20 +45,9 @@ def tape(rows):
                    for mode,fork,deny,keys,ops in rows)
 
 
-def subjects(out, projections):
-    if not projections:
-        return [HERE/"map.vive", HERE/"set.vive"]
-    template = (HERE/"projection.vive.in").read_text()
-    programs = []
-    for entry, group, marker, shift in [("map_trace","keys","BTreeKeys",16), ("set_trace","values","BTreeValues",32)]:
-        source = out/(group+".vive")
-        body = template
-        for key, value in [("ENTRY",entry),("GROUP",group),("MARKER",marker),("SHIFT",str(shift)),
-                           ("WORD_MAP",os.path.relpath(HERE/"word_map.vive",out))]:
-            body = body.replace("@"+key+"@",value)
-        source.write_text(body)
-        programs.append(source)
-    return programs
+def subjects(projections):
+    return [(kind + "_trace", HERE / ("projections.vive" if projections else f"{kind}.vive"))
+            for kind in ("map", "set")]
 
 
 def grade(core, out, projections=False):
@@ -70,10 +59,9 @@ def grade(core, out, projections=False):
     bins = core/".lake/build/bin"
     units = []
     checks = []
-    programs = subjects(out, projections)
-    for kind,source in zip(("map","set"), programs, strict=True):
+    programs = subjects(projections)
+    for entry, source in programs:
         checks.append(run([bins/"vive","check",source]).strip())
-        entry = kind+"_trace"
         unit = out/(entry+".c")
         unit.write_text(run([bins/"nativeC","export",source,entry,"vive_"+entry]))
         units.append(unit)
@@ -121,14 +109,14 @@ def grade(core, out, projections=False):
                 refused_builds += 1
             if (i%59==0 and len(keys)<=31) or (deny>=0 and len(keys)<=9 and i%7==0) or (i%357==0 and len(keys)==64):
                 print(mode,fork,deny+1,ok,written,attempts,len(keys),len(plan),*keys,*plan,*result,file=stream)
-                entry = ("map_trace", "set_trace")[mode]
+                entry = programs[mode][0]
                 args = ("hex:" + keys.hex(), "hex:" + plan.hex(), fork, "hex:" + "a5" * len(result))
                 calls[mode].append(Call(entry, args, int(written) if ok == "1" else None, after=result,
                                         attempts=int(attempts), deny=deny, fuel=10_000_000))
             held_cases += int(fork>0 and len(set(plan[fork:]))>=2)
     assert all(denied_clones) and refused_builds
     count = sum(len(check_calls(source.resolve(), samples, core))
-                for source, samples in zip(programs, calls, strict=True))
+                for (_, source), samples in zip(programs, calls, strict=True))
     ref = f"{count} complete ordered iterator frames"
     invalid = HERE/("projected-wrong-owner.vive" if projections else "incompatible-owner.vive")
     negative = {}

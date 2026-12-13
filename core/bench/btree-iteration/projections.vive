@@ -1,0 +1,17 @@
+import "reader.vive" (Trace)
+import "word_map.vive" (build_word_tree)
+import std.btree (
+  BTreeMap, BTreeProjection, BTreeKeys, BTreeValues,
+  btree_keys, btree_keys_next, btree_keys_next_back,
+  btree_values, btree_values_next, btree_values_next_back,
+  btree_projection_len as btree_keys_len, btree_projection_try_clone as btree_keys_try_clone,
+  btree_projection_len as btree_values_len, btree_projection_try_clone as btree_values_try_clone
+)
+
+type Map = BTreeMap<word,word>
+type Keys = BTreeProjection<word,word,BTreeKeys>
+type Values = BTreeProjection<word,word,BTreeValues>
+
+static for kind prefix Iter shift in [map btree_keys Keys 16, set btree_values Values 32]
+  fn encode_{kind} item:&word => word(item) <<% shift
+  instantiate Trace kind prefix Map Iter word build_word_tree encode_{kind}
