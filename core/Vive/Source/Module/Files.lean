@@ -68,7 +68,7 @@ def Files.importsAt (files : Files) (file src : String) : Array (FileImport × S
   if deps.isEmpty then #[] else
   let rows := match files.preambles[file]? with
     | some head => head.items
-    | none => fileImports src none
+    | none => fileImports src
   importBindings rows deps
 
 /-- Manifest units can share an owner. A standalone file owns its own scope. -/
@@ -168,7 +168,7 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
     Revisit generated declarations after expanding the source templates. -/
 def Files.dataExports (files : Files) (symbol : String → String → String)
     (file src : String) : FileExports × FileExports := Id.run do
-  let declared := LocalNames.inventory src (Comments.hidden src)
+  let declared := LocalNames.inventory src
   let key := files.symbolFor symbol file
   let localKey := if !files.owners.contains file then key else
     let root := (System.FilePath.mk files.texts.head!.1).parent.getD "."

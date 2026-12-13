@@ -23,16 +23,15 @@ def publicHead (s : Substring) := RowHead.begins s ["pub","signature"]
 
 def provider? (file source : String) (bindings : HeaderBindings) (expansion : Option Frame.Expansion) :
     Except String (Option Provider) := do
-  let hidden := Comments.hidden source
   let bindings := expansion.elim bindings bindings.expanded
-  let ctx : Headers.Context := {bindings with file := some file,hidden,locate := id,exportedOnly := true}
+  let ctx : Headers.Context := {bindings with file := some file,hidden := {},locate := id,exportedOnly := true}
   let select := fun (rows : Array (Bool × Rows.Row)) (r : Rows.Row) =>
     let places := Bodies.isPlaceDeclaration r.slice
     if places || Bodies.isSignatureDeclaration r.slice || Bodies.isNamespace r.slice || Bodies.isNamespaceEnd r.slice then
       rows.push (places,r) else rows
   let mut directives := #[]
   let mut names : Frame.DeclarationFamilies := {}
-  for (places,r) in Rows.foldHeaders source hidden select #[] do
+  for (places,r) in Rows.foldHeaders source select #[] do
     let ts ← ctx.tokens r
     directives := directives.push (places,ts)
     unless ts[0]!.text == "pub" do continue

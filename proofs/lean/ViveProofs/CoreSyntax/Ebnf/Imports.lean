@@ -94,7 +94,7 @@ theorem parameter_iff (r : Ruleset g) :
 
 /-- Each discovered source import emits a grammatical Core directive
     with a corresponding visible declaration in the original file. -/
-theorem discovered (r : Ruleset g) (hit : d ∈ Vive.Source.fileImports text none) :
+theorem discovered (r : Ruleset g) (hit : d ∈ Vive.Source.fileImports text) :
     (∃ row ∈ Vive.Source.Rows.all text, Import.Introduced "<source>" text row d) ∧
       Accepts g (ref "import-line") (d.words ++ ["\n"]) := by
   obtain ⟨_,header,member⟩ := (Import.member_iff text).mp hit

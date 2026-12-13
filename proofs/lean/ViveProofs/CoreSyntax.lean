@@ -2,7 +2,6 @@
 import ViveProofs.CoreSyntax.Import.Discover
 import ViveProofs.CoreSyntax.Import.Methods
 import ViveProofs.CoreSyntax.Import.Nominals
-import ViveProofs.CoreSyntax.Comments.Spans
 import ViveProofs.CoreSyntax.File.Immediate.Imports
 import ViveProofs.CoreSyntax.File.Label
 import ViveProofs.CoreSyntax.File.Names.Position
@@ -53,8 +52,9 @@ import ViveProofs.CoreSyntax.Physical
 
 `Import.group_iff` and `Import.moduleRow_iff` recognize a whole
 declaration, including its continuation lines. `Import.list_iff`
-characterizes file discovery as an ordered walk over these declarations.
-`Import.Collected.origin` locates each dependency in a visible group,
+characterizes file discovery as an ordered walk over the lexical rows
+produced by the comment reader. `Import.Collected.origin` locates
+each dependency at a recognized import header,
 and `Import.Collected.ordered` proves nondecreasing source line numbers.
 `Import.Provider.output` ties each provider to its own token and requires
 explicit selections for a re-export. `Ebnf.Imports.discovered` derives
@@ -124,10 +124,9 @@ physical rows under an imported lexical context.
 `Comments.mayOpenNote_iff` specifies the byte search for `/*` and `//` as
 adjacent scalars. `Comments.continued_iff` counts LF boundaries within
 maximal lexical spans through the last continued row. `Comments.hidden_iff`
-characterizes which one-based rows the import and declaration prepasses
-skip inside comments. Literal assembly rows keep their marker text. `Comments.spans_iff`
-recovers the contiguous source span and original line number read by
-private parameter inference for each visible row.
+characterizes the row starts covered by block comments.
+`Comments.scalar` relates each original character to the lexical input
+of the import and declaration readers. Literal assembly rows keep their marker text.
 For an indented logical declaration, `Logical.indexed_iff` recovers
 the exact authored body text and cursor from its row number.
 `Logical.step_iff` relates the dispatch of its prepared header to

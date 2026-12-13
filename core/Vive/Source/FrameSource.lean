@@ -19,7 +19,7 @@ instance : Coe Surface.Frame.TypeNames HeaderBindings := ⟨fun types => {types}
 /-- A generated header can refer forward to a type in its own instance.
     Only a possible collision with a client binding requires this index. -/
 private def issuedTypes (e : Surface.Frame.Expansion) : Std.HashMap String Nat :=
-  Rows.foldHeaders e.source (Comments.hidden e.source) (fun out row => Id.run do
+  Rows.foldHeaders e.source (fun out row => Id.run do
     let some i := (e.site? row.number).bind (·.instance?) | return out
     let some n := LocalNames.nominal? ⟨row.number,lineTokens row.slice,none,1⟩ | return out
     return out.insert n i) {}

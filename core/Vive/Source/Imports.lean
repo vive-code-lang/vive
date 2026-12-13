@@ -144,9 +144,8 @@ structure ImportHeader where
   items : Array FileImport := #[]
   deriving Inhabited
 
-def ImportHeader.step (path : String) (hidden : Std.HashSet Nat) (row : Rows.Row)
+def ImportHeader.step (path : String) (row : Rows.Row)
     (state : Rows.Section × ImportHeader) : Except String ((Rows.Section × ImportHeader) × Rows.Extent) := do
-  if hidden.contains row.number then return (state, {})
   let (next,decl) := state.1.advance row.slice
   let info := state.2
   unless decl do return ((next,info),{})
@@ -160,14 +159,12 @@ def ImportHeader.step (path : String) (hidden : Std.HashSet Nat) (row : Rows.Row
     return ((next,{info with items := info.items ++ deps}),extent)
   return ((next,info),{})
 
+/-- The capture has already rendered source comments. -/
 def ImportHeader.read (path source : String) : Except String ImportHeader := do
-  let step := ImportHeader.step path (Comments.hidden source)
-  return (← Rows.foldM source step {} (.declarations,{})).2
+  return (← Rows.foldM source (ImportHeader.step path) {} (.declarations,{})).2
 
-def fileImports (source : String) (unit : Option Module) : Array FileImport :=
-  match unit with
-  | some m => m.declarations.filterMap fun d => FileImport.parse? d.header.number d.words
-  | none => ((ImportHeader.read "<source>" source).toOption.getD {}).items
+def fileImports (source : String) : Array FileImport :=
+  ((ImportHeader.read "<source>" source).toOption.getD {}).items
 
 /-- Preserve source order, including repeated imports of the same provider. -/
 def importBindings (rows : Array α) (edges : List String) : Array (α × String) :=

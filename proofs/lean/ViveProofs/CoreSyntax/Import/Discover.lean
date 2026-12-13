@@ -13,7 +13,6 @@ open File (Authored Walk)
 abbrev State := Section × ImportHeader
 
 def Event (path text : String) (r : Row) (s t : State) (skip : Extent) : Prop :=
-  if (Vive.Source.Comments.hidden text).contains r.number then s = t ∧ skip = {} else
   let (next,decl) := s.1.advance r.slice
   if decl && Vive.Source.RowHead.begins r.slice ["module"] then
     s.2.owner? = none ∧ ∃ name, Written Module path text r name skip ∧
@@ -24,11 +23,8 @@ def Event (path text : String) (r : Row) (s t : State) (skip : Extent) : Prop :=
   else (next,s.2) = t ∧ skip = {}
 
 theorem event_iff (pos : Authored text r) :
-    ImportHeader.step path (Vive.Source.Comments.hidden text) r s = .ok (t,skip) ↔ Event path text r s t skip := by
+    ImportHeader.step path r s = .ok (t,skip) ↔ Event path text r s t skip := by
   unfold ImportHeader.step Event
-  by_cases hidden : (Vive.Source.Comments.hidden text).contains r.number
-  · simp [hidden,pure,Except.pure,eq_comm]
-  simp only [hidden,Bool.false_eq_true,↓reduceIte,pure_bind]
   generalize s.1.advance r.slice = route
   obtain ⟨next,decl⟩ := route
   cases decl
@@ -53,8 +49,6 @@ theorem event_iff (pos : Authored text r) :
 theorem Event.resume (pos : Authored text r) (src : File.CursorAt text r.after)
     (h : Event path text r s t skip) : File.CursorAt text (r.after.advance skip) := by
   unfold Event at h
-  split at h
-  · rw [h.2]; exact src
   generalize s.1.advance r.slice = route at h
   obtain ⟨next,decl⟩ := route
   dsimp only at h
@@ -70,10 +64,10 @@ def Collected (path text : String) (h : ImportHeader) :=
   ∃ last, Walk (all text).toList (Event path text) 0 (.declarations,{}) (last,h)
 
 /-- A successful header is exactly the ordered walk over the file's
-    authored rows, including each multiline import's complete extent. -/
+    lexical rows, including each multiline import's complete extent. -/
 theorem list_iff : ImportHeader.read path text = .ok h ↔ Collected path text h := by
   obtain ⟨_,doc⟩ := File.all_iff.mp (rfl : (all text).toList = _)
-  have ok : File.Agreement text (ImportHeader.step path (Vive.Source.Comments.hidden text)) (Event path text) :=
+  have ok : File.Agreement text (ImportHeader.step path) (Event path text) :=
     ⟨fun _ pos _ _ _ _ => event_iff pos,fun _ pos src _ _ _ => Event.resume pos src⟩
   unfold ImportHeader.read Collected
   simp only [Header.bind_iff,pure,Except.pure,Except.ok.injEq]
@@ -83,22 +77,19 @@ theorem list_iff : ImportHeader.read path text = .ok h ↔ Collected path text h
   · rintro ⟨_,walk⟩
     exact ⟨_,(File.walk_iff doc ok .start).mpr walk,rfl⟩
 
-theorem member_iff (text : String) : d ∈ fileImports text none ↔
+theorem member_iff (text : String) : d ∈ fileImports text ↔
     ∃ h, Collected "<source>" text h ∧ d ∈ h.items := by
   simp only [fileImports,←list_iff]
   cases ImportHeader.read "<source>" text <;> simp [Except.toOption]
 
 def Introduced (path text : String) (r : Row) (d : FileImport) :=
-  ¬(Vive.Source.Comments.hidden text).contains r.number ∧ d.protocol? = none ∧
+  fileGroupDirective r.slice = true ∧ d.protocol? = none ∧
     ∃ deps skip, WrittenGroup path text r deps skip ∧ d ∈ deps
 
 private theorem Event.effect (h : Event path text r s t k) :
-    t.2.items = s.2.items ∨ ¬(Vive.Source.Comments.hidden text).contains r.number ∧
+    t.2.items = s.2.items ∨ fileGroupDirective r.slice = true ∧
       ∃ deps, WrittenGroup path text r deps k ∧ t.2.items = s.2.items ++ deps.filter (·.protocol?.isNone) := by
   unfold Event at h
-  split at h
-  · rw [h.1]; exact .inl rfl
-  rename_i visible
   generalize s.1.advance r.slice = route at h
   obtain ⟨next,decl⟩ := route
   dsimp only at h
@@ -106,8 +97,9 @@ private theorem Event.effect (h : Event path text r s t k) :
   · obtain ⟨_,_,_,rfl⟩ := h
     exact .inl rfl
   split at h
-  · obtain ⟨deps,written,rfl⟩ := h
-    exact .inr ⟨visible,deps,written,rfl⟩
+  · rename_i visible
+    obtain ⟨deps,written,rfl⟩ := h
+    exact .inr ⟨(Bool.and_eq_true_iff.mp visible).2,deps,written,rfl⟩
   · rw [←h.1]; exact .inl rfl
 
 private theorem Event.delta (h : Event path text r s t k) (mem : d ∈ t.2.items) :
@@ -130,7 +122,7 @@ private theorem origin (walk : Walk rows (Event path text) i s t) (mem : d ∈ t
       · exact .inr ⟨_,List.mem_of_getElem? hit,fresh⟩
     · exact .inr found
 
-/-- Each reported dependency occurs in an authored, visible import
+/-- Each reported dependency occurs in a lexical import
     declaration and contributes a file edge, excluding protocols. -/
 theorem Collected.origin (ok : Collected path text h) (mem : d ∈ h.items) :
     ∃ row ∈ all text, Introduced path text row d := by
@@ -169,9 +161,5 @@ theorem Collected.ordered (ok : Collected path text h) :
     h.items.toList.Pairwise (fun a b => a.line ≤ b.line) := by
   obtain ⟨_,walk⟩ := ok
   exact walk_order walk (by simp [Before])
-
-theorem module_iff : d ∈ fileImports text (some m) ↔
-    ∃ head ∈ m.declarations, Form head.header.number head.words d := by
-  simp [fileImports,form_iff]
 
 end ViveProofs.CoreSyntax.Import

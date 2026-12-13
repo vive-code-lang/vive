@@ -150,9 +150,8 @@ inductive Section where
     else if codeGroup row then (.codes,true)
     else (s,true)
 
-@[inline] def foldHeaders (source : String) (hidden : Std.HashSet Nat) (step : α → Row → α) (init : α) :=
+@[inline] def foldHeaders (source : String) (step : α → Row → α) (init : α) :=
   let visit := fun (state : Section × α) (row : Row) =>
-    if hidden.contains row.number then state else
     let (next,header) := state.1.advance row.slice
     (next, if header then step state.2 row else state.2)
   (foldl source visit {} (.declarations,init)).2

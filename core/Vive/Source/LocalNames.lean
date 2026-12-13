@@ -67,8 +67,8 @@ def Inventory.add (found : Inventory) (site : Line) (public_ : Bool) : Inventory
     if kind != "variant" then return found
     return {found with codes := found.codes.push (name,public_ && !hidden)}
 
-def inventory (src : String) (hidden : Std.HashSet Nat) :=
-  Rows.foldHeaders src hidden (fun (out : Inventory) row =>
+def inventory (src : String) :=
+  Rows.foldHeaders src (fun (out : Inventory) row =>
     let words := lineTokens row.slice
     out.add ⟨row.number,words,none,1⟩ (words.head? == some "pub")) {}
 

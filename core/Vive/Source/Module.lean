@@ -107,43 +107,6 @@ def loadEntry (path : System.FilePath) (supplied : Texts) (providers : List Syst
   let snap ← Snapshot.capture [path] supplied {} {} providers
   IO.ofExcept snap.toFiles.bindFrameImports
 
-/-- Module aliases live in the manifest. Leave their rows for the logical
-    reader and traverse only file imports in the provisional header graph. -/
-private def physicalImports (source : String) (modules : Std.HashSet String) : String × Bool :=
-  let deps := fileImports source none
-  let skip := Std.HashSet.ofList ((deps.filter (modules.contains ·.name)).toList.map (·.line))
-  let raw := if skip.isEmpty then source else
-    "\n".intercalate ((source.splitOn "\n").zipIdx.map fun (row,i) => if skip.contains (i+1) then "" else row)
-  (raw, deps.any fun dep => !modules.contains dep.name)
-
-/-- A mixed package binds explicit raw declarations before replacing its
-    `implements` headers from the shared interface. Imported input groups
-    contribute the same typed slots in this pass and in the body reader. -/
-def declarationHeaders (sources : Texts) (choices : Implementations) (overlay : Std.HashMap String String)
-    (templates : Surface.Frame.DeclarationFamilies := {}) (modules : Std.HashSet String := {}) :
-    IO (Std.HashMap String Surface.Frame.Callables) := do
-  let mut roots := []
-  -- The capture prefers earlier entries. Mask manifest imports in the
-  -- roots while keeping unsaved versions of their physical dependencies.
-  let mut supplied := overlay.toList
-  for (file,src) in sources.reverse do
-    let (text,imports) := physicalImports src modules
-    supplied := (file,text)::supplied
-    if imports || Rows.any src familyHead then roots := System.FilePath.mk file :: roots
-  let files ← if roots.isEmpty then pure ({} : Files) else captureRoots roots supplied choices
-  let files ← IO.ofExcept files.bindFileNames
-  let plan ← IO.ofExcept (files.planHeaders (files.texts.map Prod.fst) templates)
-  let expanded := Std.HashMap.ofList (plan.sources.map fun input => (input.file,input))
-  let mut result := {}
-  for (file,src) in sources do
-    let bindings : HeaderBindings := {inputs? := (plan.bindings file).inputs?}
-    -- Masking a manifest import can change the text used for discovery.
-    let h ← IO.ofExcept <| match expanded[file]?.filter (·.source == src) with
-      | some input => input.headers true bindings
-      | none => prepareFrame src (some file) (plan.templates file) true bindings (plan.codes file)
-    result := result.insert file h.scope.calls
-  return result
-
 def load (path : System.FilePath) (supplied : Texts := []) (choices : Implementations := {}) :=
   loadRoots [path] supplied choices
 
