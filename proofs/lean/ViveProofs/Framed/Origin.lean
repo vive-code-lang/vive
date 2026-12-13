@@ -32,13 +32,6 @@ theorem located_header (retained : Retained.FromText text file proc raw)
   subst s
   exact retained.authored
 
-theorem located_block (retained : Retained.Registered unit file proc raw)
-    (selected : s = {raw with inst := args}) :
-    ∃ d ∈ unit.unit.declarations.toList, unit.bodies[Retained.site d]? = some s.body ∧
-      (s.enclosing.map Prod.fst).getD s.declaration = d := by
-  subst s
-  exact retained.source
-
 /-- The original retained worker and its concrete instantiation. -/
 theorem lexical_source {catalog : Catalog} (found : (Whole.read catalog named n).map retained = .ok (some s)) :
     ∃ inst raw, Selection.instanceOf named n = some inst ∧ catalog.lookup inst.name = .ok (some (.framed raw)) ∧
