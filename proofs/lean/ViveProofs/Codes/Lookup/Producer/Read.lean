@@ -16,7 +16,7 @@ open Vive.Core (WordTable)
 open Vive.Frontend (locatedLine)
 
 theorem Sound.header (ok : Sound c) : Physical.Tables.HeaderForm (Vive.Source.tokens c.header) c.name c.table.width :=
-  ⟨_,.inr (c.header_tokens ok.name),.inl rfl,c.named ok.name⟩
+  ⟨_,.inl (c.header_tokens ok.name),.inl rfl,c.named ok.name⟩
 
 theorem Sound.nonempty_row (ok : Sound c) : Vive.Source.tokens (text c.ns) ≠ [] := by
   have := List.length_pos_iff.mp ok.nonempty
@@ -32,11 +32,11 @@ theorem Sound.grammar (ok : Sound c) (r : Ebnf.Tables.Rules g) :
   simpa [Ebnf.Tables.content,Ebnf.Tables.printed] using block.derives r
 
 def Source (c : Column) (d : Declaration) :=
-  d.header.words = Vive.Source.tokens c.header ∧ ∃ row, d.body = #[row] ∧ row.words = Vive.Source.tokens (text c.ns)
+  d.header.words = Vive.Source.visibleHeader (Vive.Source.tokens c.header) ∧ ∃ row, d.body = #[row] ∧ row.words = Vive.Source.tokens (text c.ns)
 
 theorem Sound.head (h : Sound c) (src : Source c d) :
-    d.header.words = ["private","table",c.name,Physical.Tables.spelling c.table.width] :=
-  src.1.trans (c.header_tokens h.name)
+    d.header.words = ["private","table",c.name,Physical.Tables.spelling c.table.width] := by
+  rw [src.1,c.header_tokens h.name]; rfl
 
 theorem Sound.private_ (h : Sound c) (src : Source c d) : d.isPrivate = true := by
   rw [Declaration.isPrivate,h.head src]; rfl
@@ -68,7 +68,7 @@ def Column.proc (c : Column) (path : String) (d : Declaration) :=
 
 theorem Sound.typed (h : Sound c) (src : Source c d) :
     Physical.Tables.Typed path d (c.proc path d) := by
-  refine ⟨c.name,c.table.width,src.1.symm ▸ h.header,c.table.words,h.contents src,?_⟩
+  refine ⟨c.name,c.table.width,⟨_,.inr (h.head src),.inl rfl,c.named h.name⟩,c.table.words,h.contents src,?_⟩
   rw [h.private_ src]; rfl
 
 theorem Sound.read (h : Sound c) (src : Source c d) :
