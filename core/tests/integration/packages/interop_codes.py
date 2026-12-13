@@ -316,12 +316,16 @@ pub fn sample(id:word) -> gain:word, delay:word
 
 
 def named_column(tmp):
-    rates = package(tmp, "rates", "pub table Rate\n  columns amount:u16\n  9\n", module="prices")
+    rates = package(tmp, "rates", 'pub import "middle.vive" (Day as Rate)\n', module="prices")
+    (rates / "middle.vive").write_text('pub import "book.vive" (Price as Day)\n')
+    (rates / "book.vive").write_text("pub table Price\n  columns amount:u16\n  9\n")
+    manifest = rates / "vive.toml"
+    manifest.write_text(manifest.read_text().replace('["lib.vive"]', '["lib.vive","book.vive","middle.vive"]'))
     selector = "prices.Rate.amount"
     pack = (rates, tmp / "cache", "pack", "--body", selector, "-o", tmp / "rates.vpkg")
     invoke(*pack)
-    with (rates / "vive.toml").open("a") as manifest:
-        manifest.write('[[module]]\nname="prices.Rate"\nsources=["other.vive"]\n')
+    with manifest.open("a") as f:
+        f.write('[[module]]\nname="prices.Rate"\nsources=["other.vive"]\n')
     (rates / "other.vive").write_text("pub fn amount(i:word):u16 => 19\n")
     invoke(*pack, error="ambiguous --body " + selector)
     assert invoke(rates, tmp / "cache", "run", "--entry", selector, "--inputs", "0")["result"] == 19

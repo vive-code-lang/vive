@@ -13,11 +13,14 @@ def contains (s : FileExports) (name : String) :=
   s.procedures.contains name || s.nominals.contains name || s.templates.contains name ||
     s.templates.contains (".." ++ name) || s.codes.contains name || s.tables.contains name || s.protocols.contains name
 
+@[inline] def withTables (s : FileExports) (tables : Symbols) :=
+  {s with tables,columns := default}
+
 @[inline] private def update (dest src : FileExports) (f : Symbols → Symbols → Symbols)
     (templates := f) : FileExports :=
-  {dest with
+  {dest.withTables (f dest.tables src.tables) with
     procedures := f dest.procedures src.procedures, nominals := f dest.nominals src.nominals
-    templates := templates dest.templates src.templates, codes := f dest.codes src.codes, tables := f dest.tables src.tables}
+    templates := templates dest.templates src.templates, codes := f dest.codes src.codes}
 
 /-- Most files leave several declaration groups empty. Reuse the
     populated index when it is the only source of entries. -/
@@ -61,12 +64,11 @@ def select (dest src : FileExports) (name local_ : String) : FileExports :=
   let inherent := (src.nominals[name]?).elim dest.inherent fun id =>
     (src.inherent[id]?).elim dest.inherent (dest.inherent.insert id)
   let tables := if !src.tables.contains name then out.tables else
-    src.tables.fold (fun acc column id =>
-      if column.startsWith (name ++ ".") then acc.insert (local_ ++ column.drop name.length) id else acc) out.tables
+    (src.columns.val.get.getD name #[]).foldl (fun acc (suffix,id) => acc.insert (local_ ++ suffix) id) out.tables
   let members := src.protocols[name]?
   let procedures := (members.getD []).foldl (fun keys m =>
     copy (name ++ "_" ++ m) (local_ ++ "_" ++ m) keys src.procedures) out.procedures
-  {out with inherent,tables,procedures,protocols := members.elim dest.protocols (dest.protocols.insert local_)}
+  {out.withTables tables with inherent,procedures,protocols := members.elim dest.protocols (dest.protocols.insert local_)}
 
 end FileExports
 
@@ -137,6 +139,11 @@ def ImportPlan.order (plan : ImportPlan) : Except String ImportPlan := do
 def ImportPlan.publish (plan : ImportPlan) (units : ExportIndex) : ExportIndex :=
   plan.forwarding.foldl (fun index (owner,d) =>
     let src := index.getD d.source {}
+    -- A selection cannot shadow a declared table. Reuse its index when
+    -- another file in the same unit forwards it under a different name.
+    let src := if owner != d.source then src else
+      let own := units.getD owner {}
+      if own.tables.contains d.name then {src with tables := own.tables,columns := own.columns} else src
     index.alter owner fun old => some ((old.getD {}).select src d.name d.local_)) units
 
 def ImportScope.bind (scope : ImportScope) (units : ExportIndex) (initial : FileExports := {}) : FileExports :=

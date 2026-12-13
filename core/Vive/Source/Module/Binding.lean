@@ -130,8 +130,8 @@ def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
           let [root,field] := n.splitOn "." | continue
           let some parent := ns.own.tables[root]? | continue
           let id := (Surface.ColumnName.mk parent field).qualified
-          own := {own with tables := own.tables.insert n id}
-          if public_.tables.contains root then public_ := {public_ with tables := public_.tables.insert n id}
+          own := own.withTables (own.tables.insert n id)
+          if public_.tables.contains root then public_ := public_.withTables (public_.tables.insert n id)
           pure id
       let kind := kind.mapOffsets (fun offsets => own.tables.getD offsets offsets)
       tables := tables.insert id kind
