@@ -92,7 +92,6 @@ private def definition (entry : Proc) (embedded : Bool) (signature : String) : S
 /-- Admission and storage shared by an entry and its prepared companions. -/
 structure FrameOptions where
   protectCancellation : Bool
-  invalidInputs : List ((Nat → String) → String) := []
   reborrow : List Nat := []
   sharedFrame : Bool := false
   storageDeclared : Bool := false
@@ -235,7 +234,7 @@ private def activation (module : Module) (entry : Proc) (options : WrapperOption
 def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     (options : WrapperOptions) : Result Wrapper := do
   let {toFrameOptions, form, embedded, byValue, workspace, cleanupFP} := options
-  let {protectCancellation, invalidInputs, reborrow, sharedFrame, storageDeclared} := toFrameOptions
+  let {protectCancellation, reborrow, sharedFrame, storageDeclared} := toFrameOptions
   let layout := module.layout
   let entry := proc.decl
   let copied := entry.args.head?.any fun s => s.live && s.ty == .owner
@@ -248,7 +247,8 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
       throw "workspace input requires a stable owner header and ordinary exits"
     return ← copiedBuffer layout entry symbol target options mayFault module.entryFP module.frames
   if workspace then throw "workspace export requires a copied owner input"
-  let outputs ← entry.hostSuccessResults true
+  let vacant ← entry.hostEntryResults (objects := true)
+  let outputs := entry.hostResults vacant layout.isPublicObject
   let publication := Publication.ofSlots symbol byValue outputs
   let host ← Arguments.prepare module.graph layout entry publication form reborrow
   let snapshotStates := host.snapshotStates layout
@@ -263,15 +263,10 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let minimum := if module.fixedReads then LoadRuns.entryMinimum? proc else none
   let abi := host.parameters ++ host.destinations
   let failure := publication.decline
-  let slots := entry.args.toArray
-  let value := fun i => Object.inputValue slots[i]! i
-  let checks := invalidInputs.map fun test => "  if (" ++ test value ++ ") return " ++ failure ++ ";"
-  let fp := if module.entryFP && !cleanupFP then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else []
-  -- Check raw words immediately, but admit edited addresses before loading them.
-  let readsEdits := !checks.isEmpty && slots.any (fun s => s.hostEdit && s.ty.isScalar)
-  let admit := fun ranges =>
-    (if readsEdits then fp ++ ranges ++ checks else checks ++ fp ++ ranges) ++ host.refinements
+  let values := if module.entryFP && !cleanupFP then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else []
+  let admit := fun ranges => values ++ ranges ++ host.refinements
   let frame := fun (_ : Unit) =>
+    let slots := entry.args.toArray
     BoundFrame.ofParams symbol abi (fun i => layout.ctype slots[i]!.ty) host.loans
   if form.prepared then
     let b := frame ()
@@ -282,8 +277,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
       b.bindSignature ++ " {\n" ++ String.intercalate "\n" prepare ++ "\n}\n"
     let admit := admit []
     let code := if dispatch then
-        let uses := fun n => readsEdits || host.dispatchInputs.contains n
-        let run := b.live ++ b.load uses ++ admit ++ state.prepare
+        let run := b.live ++ b.load host.dispatchInputs.contains ++ admit ++ state.prepare
         snapshotStates ++ (if sharedFrame then "" else b.declaration storageDeclared) ++ bind ++ b.runSignature ++
           " {\n" ++ String.intercalate "\n" run ++ "\n" ++ b.forward
       else
@@ -302,7 +296,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let api : Prototype := ⟨symbolName, ret, params⟩
   let signature := api.declare embedded
   let typeDecl := if byValue then
-    resultType symbol (publication.fields.map fun l => "  " ++ layout.ctype l.carrier ++ " " ++ l.name ++ ";")
+    resultType symbol ((publication.members layout.ctype).map fun (n,t) => s!"  {t} {n};")
     else ""
   let descriptors := host.descriptors layout false
   let ranges := match site with
@@ -315,7 +309,8 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let early := if protectCancellation && publication.lanes.isEmpty && !byValue &&
       module.debugInfo.isNone && form == .ordinary then
     ((module.effects.summary entry.name).earlySuccess?).toList.map fun e =>
-      let word := C.word value
+      let slots := entry.args.toArray
+      let word := C.word fun i => Object.inputValue slots[i]! i
       let test := C.compare e.op (word e.left) (word e.right)
       let test := if e.whenTrue then test else "!(" ++ test ++ ")"
       s!"  if ({test}) return true;"
@@ -324,8 +319,8 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     start ++ String.intercalate "\n" (admit ranges ++ early ++ active.prepare ++ descriptors ++ active.locals) ++ "\n" ++ active.finish
   let data := site.elim "" fun p => p.storage symbol ++ "\n"
   let head := data ++ typeDecl ++ definition entry embedded signature ++ " {\n"
-  let project := form == .ordinary && !byValue && !outputs.isEmpty &&
-    outputs.all (fun (s,_) => s.ty.isLoan || layout.isPublicObject s.ty)
+  let project := form == .ordinary && !byValue && !outputs.yes.isEmpty &&
+    outputs.yes.all (fun (s,_) => s.ty.isLoan || layout.isPublicObject s.ty)
   let projectionRanges := if embedded && project then
     some (guardHostRanges layout host.owned host.views [] false module.fixedReads minimum failure)
     else none
@@ -366,7 +361,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     else some (typedHeader.getD (resultIncludes ++ cLinkage (signature ++ ";")) ++ adapter)
   return { code, signature, prototype? := some api, typedHeader, typeExtents, snapshots := host.snapshots, emitHeader, inlineBorrowed := if embedded then adapter else "",
            valueSignature := if byValue && !embedded then
-             some ⟨host.inputs, publication.fields.map (fun l => (l.name, Object.rustType l.carrier)), host.rustObjects⟩ else none }
+             some ⟨host.inputs, publication.members Object.rustType, host.rustObjects⟩ else none }
 
 /-- A companion shares the standard admission, invocation and publication
     rules. Only flat address ranges can be reused across calls. -/

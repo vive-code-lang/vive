@@ -34,11 +34,11 @@ private theorem cached_key {c : Admission.Bodies} (hit : selected saved c b) :
     exact ⟨old,lookup,Bool.and_eq_true_iff.mp both⟩
   · contradiction
 
-theorem former {c : Admission.Bodies} (got : c.cached (packageMemo label saved f) sig (.ok b) = .ok r) (hit : r.reused) :
+theorem former {c : Admission.Bodies} (got : c.cached (packageMemo label saved) sig (.ok b) = .ok r) (hit : r.reused) :
     ∃ old, saved.frames[r.inputs.decl.name]? = some old ∧
       saved.matches old.key r.inputs.records ∧ old.key.agrees r.inputs := by
   rw [Cost.Cache.issued] at got
-  cases ok : Cost.Cache.refined c saved f b <;> rw [ok] at got
+  cases ok : Diagnostics.Cache.obtainProc c (packageMemo label saved) b <;> rw [ok] at got
   · contradiction
   cases got
   exact cached_key hit
@@ -87,7 +87,7 @@ private theorem copied {r : Admission.Row} {saved : Saved} (known : saved.frames
   simp [was,Std.HashMap.getElem!_eq_get!_getElem?,known]
 
 theorem encoded {c : Admission.Bodies} (old : Stored saved)
-    (got : c.cached (packageMemo label saved f) sig (.ok b) = .ok r) :
+    (got : c.cached (packageMemo label saved) sig (.ok b) = .ok r) :
     (cacheEntry saved r).2.key.encode = (InputKey.logical r.inputs).compress := by
   by_cases h : r.reused
   · obtain ⟨p,seen,_,ok⟩ := former got h
@@ -97,7 +97,7 @@ theorem encoded {c : Admission.Bodies} (old : Stored saved)
   · simp only [cacheEntry,if_neg h];rfl
 
 theorem same_key {c : Admission.Bodies}
-    (got : c.cached (packageMemo label saved f) sig (.ok b) = .ok r) (was : r.reused) :
+    (got : c.cached (packageMemo label saved) sig (.ok b) = .ok r) (was : r.reused) :
     ∃ old, saved.frames[r.inputs.decl.name]? = some old ∧ (cacheEntry saved r).2.key = old.key := by
   obtain ⟨p,seen,_⟩ := former got was
   exact ⟨p,seen,copied seen was⟩

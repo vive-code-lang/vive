@@ -69,7 +69,8 @@ private def positionalCalls (program : Checked) (counts : Bool) : IO Unit := do
       entries := next
       let run ← IO.ofExcept (Vive.Compiler.HostCall.parseRunArgs inputs)
       let call ← IO.ofExcept (Vive.Compiler.HostCall.prepare program name run.positionals)
-      let report ← IO.ofExcept (entry.runObserved (call.arguments.map (·.input)) run.fuel run.policy)
+      let (stop, mem) ← IO.ofExcept (call.invoke entry run.fuel run.policy)
+      let report ← IO.ofExcept (entry.report stop mem)
       let views := call.arguments.filter (fun arg => arg.byteRegion.isSome)
       unless report.2.size == views.length do
         throw (IO.userError s!"expected {views.length} byte regions, got {report.2.size}")
@@ -77,7 +78,7 @@ private def positionalCalls (program : Checked) (counts : Bool) : IO Unit := do
         if let .bytes before false := view.value then
           unless before.data == got.data do
             throw (IO.userError s!"read-only {view.name} changed: {regionDifference #[got] #[before]}")
-      let outcome ← IO.ofExcept (call.observe report)
+      let outcome ← IO.ofExcept (call.observe stop report.2)
       unless released report.1 do throw (IO.userError s!"incomplete release: {repr report.1}")
       let mut json := Lean.toJson outcome
       if counts then

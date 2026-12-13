@@ -1,7 +1,4 @@
-module packet;
-implements valid(input, index) {
-    match read(input, index) {
-        Found(value) => { return value != 0; }
-        Short => { return false; }
-    }
-}
+implements valid(src, pos)
+  match try read(src, pos)
+    ok(value) => return value != 0
+    err => return false

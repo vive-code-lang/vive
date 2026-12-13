@@ -10,15 +10,20 @@ private def differingIndex? [BEq α] (xs ys : Array α) : Option Nat := Id.run d
     if xs[i]? != ys[i]? then return some i
   return none
 
-/-- Compare exits, then output pointers in declaration order, then writable
-    regions in argument order. Slot names survive removal of other formals. -/
+/-- Compare the selected exit, its payload and edits by source name. -/
 def firstDifference (abi : HostCall) (expected actual : Observation) : Option ProbeDifference := Id.run do
   if expected.ok != actual.ok then
     return some ⟨[toJson "status"],"status",toJson expected.status,toJson actual.status⟩
-  if let some i := differingIndex? expected.words actual.words then
-    let (field,kind) := if expected.ok then ("result","value") else ("refusal","clobbered")
-    let name := (abi.outputs[i]?.map (toJson ·.1)).getD (toJson i)
-    return some ⟨[toJson field,name],kind,toJson expected.words[i]?,toJson actual.words[i]?⟩
+  let (key,fields,xs,ys) := if expected.ok then ("result",abi.outputs,expected.words,actual.words)
+    else if abi.errors.isEmpty then ("refusal",abi.outputs,expected.words,actual.words)
+    else ("error",abi.errors,expected.errors,actual.errors)
+  if let some i := differingIndex? xs ys then
+    let name := (fields[i]?.map (toJson ·.name)).getD (toJson i)
+    let kind := if key == "refusal" then "clobbered" else "value"
+    return some ⟨[toJson key,name],kind,toJson xs[i]?,toJson ys[i]?⟩
+  if let some i := differingIndex? expected.edits actual.edits then
+    return some ⟨[toJson "edits",toJson abi.edits[i]!.name],"value",
+      toJson (expected.edits[i]?.map Prod.snd), toJson (actual.edits[i]?.map Prod.snd)⟩
   if let some i := differingIndex? expected.regions actual.regions then
     let slots := abi.arguments.filter (·.byteRegion == some true)
     let name := (slots[i]?.map (toJson ·.name)).getD (toJson i)
@@ -29,13 +34,20 @@ def firstDifference (abi : HostCall) (expected actual : Observation) : Option Pr
     return some ⟨path,"value",toJson expected.regions[i]?,toJson actual.regions[i]?⟩
   return none
 
+private def payload? (j : Json) (key : String) : Option (Array Int) := do
+  let value ← (j.getObjVal? key).toOption
+  if let .ok n := value.getInt? then some #[n] else (fromJson? value).toOption
+
 private def readExpected? (abi : HostCall) (j : Json) : Option Observation := do
   let status ← (j.getObjValAs? String "status").toOption
-  let result ← (j.getObjVal? "result").toOption
-  let words ← if status == "err" then some (Array.replicate abi.outputs.size sentinel)
-    else if let .ok n := result.getInt? then some #[n] else (fromJson? result).toOption
+  let ok := status == "ok"
+  let words ← if ok then payload? j "result" else some abi.withheld
+  let errors ← if ok || abi.errors.isEmpty then some #[] else payload? j "error"
   let regions := (j.getObjValAs? (Array (Array Nat)) "mutableBytes").toOption.getD #[]
-  let o : Observation := ⟨status == "ok",words,regions⟩
+  let edits ← abi.edits.mapM fun f => do
+    let named ← (j.getObjVal? "edits").toOption
+    return (f.name, ← (named.getObjValAs? Int f.name).toOption)
+  let o : Observation := ⟨ok,words,errors,regions,edits⟩
   guard (toJson o == j)
   return o
 
@@ -46,9 +58,19 @@ def expectedDifference (abi : HostCall) (j : Json) (actual : Observation) : Opti
 def native (abi : HostCall) (output : String) : Result (Observation × Nat) := do
   let clock :: status :: rest := (output.splitOn "\n").dropLast | throw "invalid native observation"
   let some ns := clock.toNat? | throw "invalid native clock"
-  let words ← (rest.take abi.outputs.size).mapM HostCall.decodeWord
-  let regions ← (rest.drop abi.outputs.size).mapM fun text => do
+  let ok := status == "1"
+  let failure := !ok && !abi.errors.isEmpty
+  let fields := if failure then abi.errors else abi.outputs
+  let payload ← (fields.toList.zip rest).mapM fun (f,text) => do
+    let value := f.rep.decode (← HostCall.decodeWord text)
+    return if !ok && !failure && value == f.rep.decode 0xffffffffffffffff then sentinel else value
+  let words := if failure then #[] else payload.toArray
+  let errors := if failure then payload.toArray else #[]
+  let tail := rest.drop fields.size
+  let edits ← (abi.edits.toList.zip tail).mapM fun (f,text) => do
+    return (f.name,f.rep.decode (← HostCall.decodeWord text))
+  let regions ← (tail.drop abi.edits.size).mapM fun text => do
     return (← decodeHex text).data.map UInt8.toNat
-  return (⟨status == "1",abi.integers (status == "1") words.toArray,regions.toArray⟩,ns)
+  return (⟨ok,words,errors,regions.toArray,edits.toArray⟩,ns)
 
 end Vive.Compiler.HostCall

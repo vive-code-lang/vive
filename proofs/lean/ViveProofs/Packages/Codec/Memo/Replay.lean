@@ -8,20 +8,18 @@ namespace ViveProofs.Packages.Codec.Memo
 open Lean (Json ToJson FromJson fromJson? toJson)
 open Vive.Core
 
-open Vive.Compiler.Package (SourceRequest Admitted admitSources refineMember editPositions)
+open Vive.Compiler.Package (SourceRequest Admitted admitSources)
 open Diagnostics.Editor (Returned)
-open Cost.Cache (Refine Request History)
+open Cost.Cache (Request History)
 
 def job (source : SourceRequest) (deps : List Image) (p : Admitted) : Request :=
-  ⟨source.identity,p.modules,deps,Loader.origins source.identity p.sources,Loader.hidden p.sources,
-    editPositions p.sources,source.memoRecords,source.dataSymbols.getD []⟩
-
-def refinement (p : Admitted) : Refine := refineMember (Loader.surface p.sources) (Loader.contracts p.sources)
+  ⟨source.identity,p.modules,deps,p.sources.origins,p.sources.hidden,
+    source.memoRecords,source.dataSymbols.getD []⟩
 
 /-- The remaining source checks inspect the resulting image, after
     reading the same files and preparing the same surface declarations. -/
 theorem replace_product (ran : Returned (admitSources r deps prior overlay) u a v)
-    (accepted : (job r deps a).produce old (refinement a) = .ok p) (same : p.image = a.product.image) :
+    (accepted : (job r deps a).produce old = .ok p) (same : p.image = a.product.image) :
     Returned (admitSources r deps old overlay) u {a with product := p} v := by
   unfold admitSources at ran ⊢
   obtain ⟨input,t,files,run⟩ := Returned.then_.mp ran
@@ -34,7 +32,7 @@ theorem replace_product (ran : Returned (admitSources r deps prior overlay) u a 
       | (cases (Returned.given.mp done).1; exact ⟨rfl,rfl,rfl⟩)
       | obtain ⟨_,_,_,done⟩ := Returned.then_.mp done
       | split at done
-  unfold job refinement at accepted
+  unfold job at accepted
   rw [info.2.1,info.2.2] at accepted
   rw [info.1] at same
   refine Returned.before.mpr ⟨p,?_,?_⟩
@@ -48,20 +46,20 @@ theorem replace_product (ran : Returned (admitSources r deps prior overlay) u a 
 
 theorem issued (ran : Returned (admitSources r deps prior overlay) u a v)
     (valid : History (job r deps a) prior) : History (job r deps a) a.product.cache :=
-  valid.publish ordinary (Loader.admitted_product ran)
+  valid.publish (Loader.admitted_product ran)
 
 theorem load_eligible (cold : Returned (admitSources r deps [] overlay) u a v)
     (valid : Cost.Cache.Eligible (job r deps a) saved) :
     ∃ p, Returned (admitSources r deps saved overlay) u {a with product := p} v ∧
       Cost.Cache.result p = Cost.Cache.result a.product ∧ History (job r deps a) p.cache := by
-  have ok : (job r deps a).produce [] (refinement a) = .ok a.product := Loader.admitted_product cold
-  have eq := Cost.Cache.replay valid (refinement a)
+  have ok : (job r deps a).produce [] = .ok a.product := Loader.admitted_product cold
+  have eq := Cost.Cache.replay valid
   rw [ok] at eq
-  cases success : (job r deps a).produce saved (refinement a) <;> rw [success] at eq
+  cases success : (job r deps a).produce saved <;> rw [success] at eq
   · contradiction
   have same := Except.ok.inj eq
   have img := congrArg Vive.Compiler.Package.AdmissionReport.image same
-  exact ⟨_,replace_product cold success img,same,.certified valid ordinary success⟩
+  exact ⟨_,replace_product cold success img,same,.certified valid success⟩
 
 /-- Resolve and validate the source once with a cold memo. Supplying
     authentic entries at the same starting file state returns identical

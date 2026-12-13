@@ -13,7 +13,7 @@ end
 
 ## Return through pointers
 
-The default wrapper takes live inputs in declaration order, followed by one writable pointer per vacant word, also in declaration order. Every output must be live on success. The `ok` clause above lists `c b a`, and the C caller supplies pointers for `a b c`. A procedure with all inputs live can return a Boolean status with no trailing pointer.
+The default wrapper takes live inputs in declaration order, followed by one writable pointer per success result. A physical frame selects initially vacant words live on success in formal order. The `ok` clause above lists `c b a`, and the caller supplies pointers for `a b c`. A logical function uses `->` order, including returned inputs taken by value.
 
 ```c
 bool vive_three(uint64_t seed, uint64_t *a, uint64_t *b, uint64_t *c);
@@ -44,12 +44,16 @@ cat "$out/vive_three.h"
 `--value-root` selects the public C symbol within its source group. The command writes the implementation to `vive_three.c`, the declaration to `vive_three.h`, and the Rust binding to `vive_three.rs`. The header declares `struct vive_three_result vive_three(uint64_t x1)`. `export-local` includes the same result type in the calling translation unit. Other symbols in the group keep their pointer signatures. Regenerating the symbol in pointer mode removes its generated value header.
 
 The type `struct vive_three_result` contains `bool ok` followed by one
-`uint64_t` per vacant formal in declaration order. The members are `out_a`,
+`uint64_t` per success result. The members are `out_a`,
 `out_b` and `out_c` for `three`. A name containing a hyphen uses `outN`, where
-`N` is its zero-based position among the results. On success the fields hold
-the checked words. Refusal, fault or invalid input ranges return `ok == false`
-with all result words zero. Incoming view permissions and writes performed
-before failure have the same behavior as the pointer form.
+`N` is its zero-based position. On success the fields hold the checked words.
+
+The `frame_shape` fixture also returns `pcm` on refusal. Its struct has
+`bool refused` after `bool ok`. With a rate of 0, `refused` is true and
+`out_pcm` contains the returned count. With a rate of 1 the worker faults.
+Both flags are false and every result field is zero. An invalid input range
+also returns zeros. Edits made before a refusal or fault remain visible.
+The [C caller](host.c) and [Rust caller](host.rs) check all three worker outcomes.
 
 Link the generated C and include the Rust file to call `vive_three::call(seed)`. Its `Output` has the same `ok` and named fields as the C result. The Rust binding lends a `&[u8]`, `&mut [u8]` or `&[u64]` for a `bytes`, `mutbytes` or `span` argument and supplies the pointer and length. An entry with foreign providers exposes an `unsafe` call because the caller must uphold their additional preconditions. Regenerating the symbol without Rust bindings removes its generated Rust file. [Native export manual](../../tools/native.md)
 
@@ -74,8 +78,9 @@ reports physical `rows`.
 {"status":"ok","result":[7,8,9]}
 ```
 
-On refusal, `result` is null. A completed byte store still appears in
-`mutableBytes`. Here `copy_pair` copies the first byte and refuses
+On refusal, `result` is null. A nonempty refusal payload appears in
+`error`. A completed byte store still appears in `mutableBytes`.
+Here `copy_pair` copies the first byte and refuses
 when the second byte is absent.
 
 <!-- vive:run -->
@@ -85,6 +90,18 @@ when the second byte is absent.
 
 ```json
 {"status":"err","result":null,"mutableBytes":[[170,0]]}
+```
+
+`advance` increments an editable scalar before reading a byte. With two
+bytes and an initial cursor of 1, the read refuses at position 2.
+
+<!-- vive:run -->
+```sh
+./vive run core/bench/host-results/results.vive advance hex:0102 1
+```
+
+```json
+{"status":"err","result":null,"edits":{"cursor":2}}
 ```
 
 `ByteRanges.export_results_iff` connects the wrapper's range checks

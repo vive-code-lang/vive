@@ -209,22 +209,22 @@ theorem published (ran : plan p exports trusted config = .ok out) :
 theorem compiled_host {req : LinkRequest} (ran : req.compile us = .ok out) :
     ∃ p, link us = .ok p ∧ ∀ e, Selected req.exports req.selection e →
       ∃ src r, e.name ∈ out.reads ∧ p.findProc? e.name = some src ∧ r ∈ out.units ∧ r.host ∧
-        r.symbol = e.symbol ∧ r.entryRanges = e.entryRanges ∧
+        r.symbol = e.symbol ∧
           r.root = workerSymbol p.records src (Instances.concrete e.name) := by
   obtain ⟨p,_,_,_,loaded,cert⟩ := compiled ran
   refine ⟨p,loaded,fun e picked => ?_⟩
   obtain ⟨src,r,_,find,mem,form,roots⟩ := cert.selected_entry picked
-  exact ⟨src,r,(cert.host_binding picked).1,find,mem.1,form.host,form.symbol,form.ranges,roots⟩
+  exact ⟨src,r,(cert.host_binding picked).1,find,mem.1,form.host,form.symbol,roots⟩
 
 /-- A full request always binds its host root. Its public recipe retains
-    the caller's external symbol and the exact declared scalar bounds. -/
+    the caller's external symbol. -/
 theorem host_origin (ran : plan p exports trusted ⟨o,objects,archive,closed,none⟩ = .ok out)
     (entry : e ∈ exports) (host : e.host) :
     ∃ source r, p.findProc? e.name = some source ∧ r ∈ out.units ∧ r.host ∧ r.symbol = e.symbol ∧
-      r.entryRanges = e.entryRanges ∧ r.root = workerSymbol p.records source (Instances.concrete e.name) := by
+      r.root = workerSymbol p.records source (Instances.concrete e.name) := by
   obtain ⟨_,_,_,h⟩ := planned ran
   obtain ⟨src,r,_,read,mem,cert,roots⟩ := h.public_entry ⟨entry,host,True.intro⟩ (List.mem_map.mpr ⟨e,entry,rfl⟩)
-  exact ⟨src,r,read,mem.1,cert.host,cert.symbol,cert.ranges,roots⟩
+  exact ⟨src,r,read,mem.1,cert.host,cert.symbol,roots⟩
 
 /-- Local replacements required by a prebuilt object have their own
     recipe, including private definitions with one source caller. -/

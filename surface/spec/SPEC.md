@@ -101,6 +101,15 @@ pub fn payload<T>(row:&Row<T>) -> item:&T@row
 
 A published contract retains its producer's nominal types, labels, origins and required authority in a source file or compiled package. Two nominal declarations with the same spelling and representation remain distinct. A type alias preserves the type it names. For name resolution, see [module scope](#vc-012) and [file imports](../../core/spec/SPEC.md#importing-files-modules-and-procedures).
 
+A package module can supply bodyless `fn` declarations in its `interface` file.
+Each has exactly one implementation among that module's `sources`.
+`implements f(x, y)` binds the live inputs in declaration order.
+`implements f in x y result?` binds the physical frame, including vacant
+outputs. Local renames preserve the declared labels, defaults, modes,
+ordered results and loan roots for callers. Private declarations in the
+interface are visible within the module. A `pub` declaration is also
+available to importers. [Packet example](../../core/design/packages.md#mix-surface-and-core-procedures)
+
 The checker determines admissible values, modes and capabilities at the point of use. Each procedure’s inputs, grants, effects, cleanup and export eligibility depend on that procedure and its calls. A signed value keeps its interpretation beside a byte or word view, provider, host input or opaque resource. Each projected provider formal must match its selected Core declaration. The selected entry’s contract determines the available ABI. Native grants and target requirements include reachable callees.
 
 In the typed CPU profile, this rule supersedes graph-wide exclusions, caller counts, operation placement restrictions and source-size limits in earlier S-MODULE, S-ITER, S-OWNER, S-RECORD, S-OUTCOME, S-LIBRARY and S-INFER rules. Apply the local type, custody, loan, validity and provider checks to each call. For the exact earlier refusals and the revision they describe, see the [earlier reference and fixtures](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md).
@@ -213,6 +222,13 @@ success and the right owner on refusal. Use `fn f():m.Item` to return
 a value of the qualified type. [Returned buffers](../../core/tests/integration/source_forms/frame_places.py)
 
 Use `return` to supply success values in order or `fail` to supply refusal values. A statement body that reaches its end succeeds with its named places in their current states. Every required result must be live. The last statement has the same meaning as every other statement.
+
+For a public logical declaration, C success pointers and positional CLI
+results follow `->` order. A returned take passed by value is a result,
+even when the worker reused its input slot. A C or Rust struct return
+also publishes the `!` payload on ordinary refusal. The CLI reports it as
+`error` in `!` order, with `result` null. Editable scalar inputs
+keep their written values on either exit. [Host interfaces](../../core/spec/SPEC.md#vc-013)
 
 ```vive
 pub fn extent(origin size limit:word):word
@@ -497,64 +513,33 @@ keep their distinct qualification cohorts. The scalar accessors expose the helpe
 
 ### Resolve names and bind foreign procedures
 
-In line-based source, `imports bounds detail/rows` at the left margin
-loads `bounds.vive` and `detail/rows.vive` relative to the importing
-file. A group accepts sibling names and relative paths, each with an
-optional `.vive` suffix. It has the same visibility and order as the
-individual file imports. A single path containing a slash also accepts
-the optional suffix. Both `import ./channel` and `imports channel`
-load `channel.vive`. The bare `import channel` selects the protocol. Write file groups outside
-templates. A physical file path can use double quotes and JSON string
-escapes in line-based or braced source. For example, write
-`import "my files/rows.vive"` on its own line, or end the same import
-with a semicolon inside a brace module.
+An import names a module or a quoted relative `.vive` file. Separate
+imports with commas. `as` gives a file-local qualifier. Without it,
+the qualifier is the last module component or the filename stem.
+For example, `import util.steps, "other steps.vive" as other` binds
+`steps.next` and `other.next` if each provider exports `next`.
+A qualifier cannot designate different providers in one file.
 
-A line-based caller can use `import alpha` and `import beta as right`
-when both modules export a value function named `value`. The
-calls `alpha.value(x)?` and `right.value(x)?` select their respective
-providers using the lowered signatures. With `import alpha.vive`,
-the caller and files that import it can use `value(x)?` directly.
+List exact selections in parentheses to bind short names.
+`import util.steps as s (Cell, next as advance)` binds `s.Cell`,
+`s.next`, `Cell` and `advance`. A missing, private or duplicate
+selection is an error even if the name is unused. A selection cannot
+shadow a local declaration. Adding an unselected export such as
+`min` leaves a short call to the builtin `min` unchanged.
 
-Without `as`, a module name supplies its last component as the qualifier.
-In line-based source, the three bare names `channel`, `publication` and
-`transaction` select protocols. Use an explicit alias to select a module
-with one of those names.
+`pub import util.steps (Cell as Item, next)` also publishes `Item`
+and `next`. The list is required. The two names retain their defining
+identities, permissions and contracts. Resolving a re-export must end
+at a declaration. Local qualifiers and unselected exports stay local.
+Loading a transitive dependency brings none of its names into scope
+without an import or re-export.
 
-In a standalone file, `import std.utf8 as u` looks for a local module,
-then the bundled value module and its checked provider. Value functions
-and place procedures in one braced module use this same selection. A dotted name
-without a bundled value module can select a named Core module such as
-`std.map`. A path such as `import std/utf8.vive` selects a local file
-or the bundled Core file.
-
-A [package Surface unit](../../core/design/packages.md#select-standard-value-modules)
-can import a bundled value module selected by its dotted name in
-`std.modules`, such as `"std.utf8"`. Its Core provider is a dependency
-of the value library. Selecting `"utf8"` admits the Core file directly.
-Both forms share the same provider.
-
-In a file-based program, a procedure can call its own declarations and the
-public procedures in its transitive file imports. A file path opens the short
-names of public procedures in a typed module. A local declaration takes
-precedence, including a private one. In a registered package module, its
-public procedures can be declared in another file of that module. Two paths
-to the same imported module count once. Without a local declaration, a
-short call to `value` offered by two files is ambiguous in either import
-order. Write `import alpha as a` and call `a.value(x)?` to select one.
-A qualifier is one identifier, even when the imported module name has
-several parts. It belongs to the file that declares it. For example,
-`import alpha` and `import tools as alpha` conflict even if `tools` is
-registered in the package and `alpha` is a file module. Give one of
-them a different alias. If `a.value` is
-unexpected, check that this file declares the import and that `alpha`
-exports `value`. A direct path can supply a short type name if it
-resolves to one identity. An exact type name declared locally or in
-a directly imported plain file takes precedence. Reordering the
-[direct type bindings](../../proofs/lean/ViveProofs/CoreSyntax/Import/Nominals.lean)
-preserves the chosen identity. If two typed modules offer `Cell`, write `a.Cell` or
-select that type locally with `private type Cell = a.Cell`. The same
-qualifier names the constructor in a package body, such as `a.Cell(x)`.
-[Typed import examples](../../core/tests/integration/typed_modules/check.py) · [Local target proof](../../proofs/lean/ViveProofs/CoreSyntax/Frame/Linked/Names.lean) · [Qualifier proof](../../proofs/lean/ViveProofs/CoreSyntax/Import/Targets.lean)
+In a standalone file, `import std.foo` selects the bundled module.
+A quoted path such as `"std/foo.vive"` always selects a local file.
+The protocol imports `std.channel`, `std.publication` and
+`std.transaction` apply to the file that uses their instructions.
+[Resolution rules](../../core/spec/SPEC.md#importing-files-modules-and-procedures) ·
+[Typed import examples](../../core/tests/integration/typed_modules/check.py)
 
 To supply a procedure at composition
 time, put `import proc NAME` in the file that uses it. The selected provider's
@@ -602,25 +587,9 @@ In the same file, `calls lane: advance observe` selects `lane_advance` and `lane
 
 A file selects receiver methods independently of ordinary procedure names. For example, `methods lane_advance as advance, Reader.read` selects exactly those two procedures for `.advance(…)` and `.read(…)`. See [Methods and associated types](#methods-and-associated-types).
 
-For namespace lookup, a file sees public procedures in its direct imports
-and any files they re-export. Write `pub import path.vive` or `pub imports a b`
-at the left margin, outside templates. The singular form requires an
-unaliased relative file path. After the first import, every edge on the
-path to the procedure must be public for the short name to resolve.
-Fully qualified names retain their ordinary transitive visibility.
-Re-exporting a file preserves each declaration's origin, private layout
-restrictions and native grants. It does not forward file-local bindings.
-
-The same public paths carry declaration families and fragments.
-A `pub family`, `pub fragment` or `pub asm fragment` marks the template
-name for export. Each declaration generated by a family has its own visibility. A local
-definition takes precedence, followed by direct imports in their usual
-order. If these leave a name unbound, a single re-exported definition
-supplies it. Several paths to the same defining file count once. Using a
-name supplied by distinct re-exported files reports an ambiguity.
-Templates keep their source locations and expand in the caller’s scope.
-The package manifest still selects the files that publish templates to
-dependent packages.
+Mark a declaration template `pub family`, `pub fragment` or
+`pub asm fragment` to publish its name. Each declaration generated
+by a family has its own visibility.
 
 A logical module binds a C provider with an ordinary logical signature. The binding is private by default. Prefix it with `pub extern c` to let direct importers call the bound procedure. For example, `extern c fn parse(job) -> width size ! failure = ff_parse` takes one live word and publishes width and size on success or failure on refusal when the module declares `places: word`. Use `proc` in place of `fn` to position a vacant argument among the live inputs. The ABI preserves that order. A failure-only result can use a named place type or the module default. The C provider must return normally. The optional `noescape`, `threadsafe`, `threadsafe noescape` and `transfer` contracts select the corresponding Core foreign calling convention. A host grants the declaring module authority to use these symbols. Direct calls and provider aliases use the same argument order and success and refusal places as the Core declaration.
 
@@ -5574,7 +5543,7 @@ Source visibility and host export have separate conditions. A public function wi
 
 #### Preserving a package promise
 
-Set `contract = "api.json"` under `[package]` to pin selected public promises. A replacement MUST preserve the declared frame, exact loan origins and exit duties. It may weaken its requirements or strengthen its guarantees. These promises cover generic requirements, permitted effects and provider authority. The editor and compiler enforce the same package contract. In a value-compatible frame with input `x` and fresh word output `y`, the exits `ok(x,y) err(x)` and `ok(=,y) err(=)` both retain `x`. A call can omit its ordinary refusal path only when every possible implementation permits it, including replacements for a default. [Package contracts](../../core/design/packages.md#pin-a-public-promise)
+Set `contract = "api.json"` under `[package]` to pin selected public promises. A replacement MUST preserve public labels and defaults, the declared frame, exact loan origins and exit duties. It may weaken its requirements or strengthen its guarantees. These promises cover generic requirements, permitted effects and provider authority. The editor and compiler enforce the same package contract. In a value-compatible frame with input `x` and fresh word output `y`, the exits `ok(x,y) err(x)` and `ok(=,y) err(=)` both retain `x`. A call can omit its ordinary refusal path only when every possible implementation permits it, including replacements for a default. [Package contracts](../../core/design/packages.md#pin-a-public-promise)
 
 For a self-contained numeric package body, the checker treats each numeric parameter as fixed but abstract at definition and reload. The `numeric` requirement records the signedness, bounds and fixed-width requirements needed for specialization. A replacement may relax them. Each closed instance must satisfy the nominal type, carrier, interval and Core checks. [Numeric domain requirements](../../surface/design/package-numeric-schemes.md)
 
@@ -6327,7 +6296,7 @@ Private `lrint` and `llrint` expressions return integers under the native roundi
 
 ### Rust bindings and owned values
 
-The borrowed Rust binding calls the checked native worker and decodes the declared payload on either ordinary exit. For a logical function, the tuple follows the selected `->` or `!` list, including returned scalar takes. The binding can lend shared or exclusive bytes, word slices, records and strings for the duration of a call. Rust accessors preserve each projection's lifetime. A typed slice and its attached position stay in the worker. A word-facing interface may use internal floating arithmetic subject to Core entry checks. The exposed formals still use their declared host types. [Core host bindings](../../core/spec/SPEC.md#vc-013)
+The borrowed Rust binding calls the checked native worker and decodes the declared payload on either ordinary exit. It can lend shared or exclusive bytes, word slices, records and strings for the duration of a call. Rust accessors preserve each projection's lifetime. A typed slice and its attached position stay in the worker. A word-facing interface may use internal floating arithmetic subject to Core entry checks. The exposed formals still use their declared host types. [Core host bindings](../../core/spec/SPEC.md#vc-013)
 
 Core's experimental `nativeOwn` packages a checked graph with explicit grants for opaque Rust values inside ordinary owners, resident loans rooted at a receiver and synchronous incoming `&[u8]`. Admission requires compatible target geometry, live objects, valid borrowed payloads and non-unwinding providers. Moving an owner across threads requires a thread-neutral provider assertion and the transitive Rust bounds. A freestanding anchored or paired record depends on a live view that this host cannot represent, even if the record is disposable. The dependency occupies no runtime field. Surface must retain the dependency or reject the connector.
 
@@ -6618,27 +6587,13 @@ For a scalar signature, the [binding theorem](../../proofs/lean/ViveProofs/Wire/
 #### Inspect a package's public callables
 
 <a id="s-tool-002"></a>
-**S-TOOL-002 - Checked package signatures.** From the repository root, run `./vive package signature ROOT [--entry NAME]` on a source package directory or its root `.vpkg` archive. The report describes public logical Surface functions, required numeric schemes and public procedures with an admitted frame in that package. If `[package].sources` and the module `packet` both publish `valid`, the report lists both. Use `--entry valid` for the top-level procedure and `--entry packet.valid` for the module member. The query MUST admit the package and decode every logical module before selecting entries. Each map key must match its module's canonical origin. Missing or malformed [required definitions](#s-infer-005) invalidate even a query for a different member. Dependency and cache checks apply to both forms of input.
+**S-TOOL-002 - Checked package signatures.** Run `./vive signature ROOT [--entry NAME]` on a source package or its `.vpkg` archive. Each public spelling selects the checked declaration that defines it, including a reexport from a dependency. If the package root and its module `packet` both publish `valid`, use `--entry valid` for the root and `--entry packet.valid` for the module. Omit `--entry` to list both. A private or unknown name gives `S_SIGNATURE`. Each supplied module descriptor MUST agree with its registered origin.
 
-`templates` describes the root package's published declarations in the same
-form as the file query. Use an unqualified template name to select it. This
-lookup uses the stored declaration and its original source location.
-[Template lookup](../../core/design/packages.md#publish-source-templates)
-
-Rows in `signatures` are sorted by qualified callable name. Each row gives the declaration origin, type binders, parameter names, types and access modes, result lists, and example import and call expressions. Interpret type names in the declaring module. For a value function with a stored implementation header, `declaration` locates the implementation in source and archive queries. A serialized member can have zero for an unknown line or column. Embedded definitions retain their source locations. The archive retains required bodies for checking. The report omits those bodies, native symbols and private finalizers.
+The `signatures` list is sorted by public name. Each row gives the defining source location, type parameters, labeled inputs with modes and defaults, results on both exits, physical frame and example calls. Type names use the publishing module's aliases. Two aliases for one worker each have their own row. The `templates` list describes [published templates](../../core/design/packages.md#publish-source-templates). The query works without the implementation bodies required by Reference.
 
 A declared `!{spawn}` appears as `"effects":["spawn"]` even if the implementation never launches. The compact signature report omits `effects` for other declarations. For a private unannotated function, admission infers any requirement from its body. [S-EFFECT-001](#s-effect-001)
 
-| Selection | Result |
-| --- | --- |
-| Private member or finalizer, even if malformed metadata marks the finalizer public | `S_VISIBILITY` |
-| Unknown name or missing module qualifier | `S_SIGNATURE` |
-| Public Core procedure with its checked header | A frame row with the original location, entry, exits and example calls |
-| Physical export in a logical-only projection without its checked header | `S_UNSUPPORTED` |
-
-[Package query](../../core/Vive/Compiler/Package/Signature.lean) · [Logical projection](../../core/Vive/Surface/Package/Signature.lean) · [Design](../tests/queries/package-signatures/DESIGN.md) · [Expected reports](../tests/queries/package-signatures/EXPECTED.json) · [Effect cases](../tests/queries/package-signatures/EFFECTS.md) · [Recorded checks](../tests/queries/package-signatures/QUALIFIED.md)
-
-The [logical query theorem](../../proofs/lean/ViveProofs/Signatures.lean) identifies each public row selected from the logical map, its original module and its compact fields. The command also adds admitted physical procedures and implementation locations. Those steps are outside this theorem. The [required-definition proof](../../proofs/lean/ViveProofs/Signatures/DecodeRequired.lean) follows each embedded body through the ordinary parser and numeric checker before selection. For two admitted logical maps with unique names, [visible agreement](../../proofs/lean/ViveProofs/Signatures/Agreement.lean) transfers a successful reply when the requested public metadata and visibility agree.
+The [query theorem](../../proofs/lean/ViveProofs/Signatures.lean) covers the [compiler request](../../core/Vive/Compiler/Package/Signature.lean) after the driver supplies module descriptors, declarations and templates. It relates the sorted reply to each selected public alias and its [defining header](../../proofs/lean/ViveProofs/Signatures/Projection.lean). For unique public names, a permutation of the same selected metadata preserves the reply. The theorem does not certify the Python driver's choice of inputs.
 
 ## Compilation budgets and agent cost
 

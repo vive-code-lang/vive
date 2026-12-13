@@ -53,16 +53,9 @@ def Proc.hostResults (d : Proc) (vacant : List (Slot × Nat))
       ⟨fields,d.yes.filterMap named.get,d.no.filterMap named.get⟩
     else ⟨fields,fields.filter (yes ·.1.name),fields.filter (no ·.1.name)⟩
 
-/-- The C status ABI publishes results on success. -/
-def Proc.hostSuccessResults (d : Proc) (objects := false) : Result (List (Slot × Nat)) := do
-  let outputs ← d.hostEntryResults (objects := objects)
-  d.withHostExit true outputs.length fun live => do
-    for (output, _) in outputs do
-      unless live output do throw s!"value entry result '{output.name}' must be live on success"
-    return outputs
-
 def Proc.hostEntryResult (d : Proc) : Result Nat := do
-  let [(_, i)] ← d.hostSuccessResults | throw "value entry needs exactly one vacant word result"
+  let [(s, i)] ← d.hostEntryResults | throw "value entry needs exactly one vacant word result"
+  unless d.liveOnExit true s do throw s!"value entry result '{s.name}' must be live on success"
   return i
 
 def Proc.wordEntryResult (d : Proc) : Result Nat := do

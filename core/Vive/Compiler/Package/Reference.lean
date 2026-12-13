@@ -1,35 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Imports
-import Vive.Compiler.Package.Codec.Declaration
-import Vive.Compiler.Package.WordContract
 import Vive.Compiler.HostCall
 
 namespace Vive.Compiler.Package
 open Core Lean
-
-def clientSignatures (image : Unit) :=
-  image.members.filterMap fun m => m.signature.linkageOrigin.map fun _ =>
-    (m.signature.name,toJson (clientSignature m.signature))
-
-/-- The package driver stores this table in the admitted header
-    and passes the selected row to Reference and native exports. -/
-def entryRanges (clients : List (String × Json)) (rules : List CallContract) : Json :=
-  let names := Std.HashSet.ofList (clients.map Prod.fst)
-  Json.mkObj (rules.filterMap fun c =>
-    let entry := c.ranges.filter (·.when == "entry")
-    if !entry.isEmpty && names.contains c.name then some (c.name,toJson entry) else none)
-
-/-- Package inputs arrive as raw carriers. The logical interface
-    supplies the entry ranges before the worker is invoked. -/
-def runPrepared (p : Checked) (root : String) (abi : HostCall) (ranges : List WordContract)
-    (fuel : Nat) : Result Lean.Json := do
-  let words := abi.arguments.toArray.map (·.word?)
-  if ranges.any (!·.accepts words) then return abi.refused
-  abi.reference p root fuel
-
-def runReference (p : Checked) (root : String) (inputs : List String) (ranges : List WordContract)
-    (fuel := 100000) : Result Lean.Json := do
-  runPrepared p root (← HostCall.prepare p root inputs) ranges fuel
 
 abbrev BytePayloads := Std.HashMap String (Array UInt8)
 
@@ -63,9 +37,10 @@ def referenceProgram (units : List Unit) (bytes : BytePayloads := {}) : Result C
       s!"Repack the declaring package with --body '{quoted}' and include the bodies it calls."
   bindByteData (← link units) bytes
 
-def invokeReference (units : List Unit) (root : String) (inputs : List String) (ranges : List WordContract)
+def invokeReference (units : List Unit) (root : String) (inputs : List String)
     (fuel := 100000) (bytes : BytePayloads := {}) : Result Lean.Json := do
-  runReference (← referenceProgram units bytes) root inputs ranges fuel
+  let p ← referenceProgram units bytes
+  (← HostCall.prepare p root inputs).reference p root fuel
 
 /-- Both dependency discovery and evaluation select the same concrete methods.
     Check isolation before Reference can decline an assembly provider. -/

@@ -28,7 +28,6 @@ import ViveProofs.Packages.Receipts
 import ViveProofs.Packages.Reselection.Receipts
 import ViveProofs.Packages.Symbol
 import ViveProofs.Packages.Colocation
-import ViveProofs.Packages.Refinements.Public
 
 /-! VC-012/015/017. The production package linker reads decoded units and retained sources.
     A validated entry has a closed set of callees. Its finite reference traces
