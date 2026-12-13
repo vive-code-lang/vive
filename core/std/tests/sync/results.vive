@@ -50,7 +50,7 @@ private fn read(cell:ref<u8>, delta:Bias) -> out
   out = n +% offset
 
 private fn read_pair(first second:ref<u8>, bias:Bias) -> total
-  parallel read(first, bias, x) | read(second, bias, y) ?
+  invoke parallel read(first, bias, x) | read(second, bias, y) ?
   total = x +% y
 
 pub fn sum_byte(input) -> count
@@ -70,7 +70,7 @@ pub fn sum_point(val x:word, val y:word) -> sum:word
   on fail drop(p)
   a := &p
   b := &p
-  parallel point_sum(a,left) | point_sum(b,right) ?
+  invoke parallel point_sum(a,left) | point_sum(b,right) ?
   sum = left +% right
   drop p
 

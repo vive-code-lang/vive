@@ -292,7 +292,7 @@ fn caller [deadlock_free](id:word)
 fn network [deadlock_free]()
   invoke open(a)?
   invoke open(b)?
-  parallel sender(a,b) | peer(b,a) either
+  invoke parallel sender(a,b) | peer(b,a) either
 """)
     cache = work/"resource-cache"
     def pack(body):

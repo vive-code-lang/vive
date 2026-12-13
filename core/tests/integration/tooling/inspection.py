@@ -323,7 +323,7 @@ private fn idle()
   return
 fn enclosing() -> n
   shared_release(1, n) either
-  parallel idle() | idle() -> done, done, done, done, done
+  invoke parallel idle() | idle() -> done, done, done, done, done
   done:
   return n
 """)

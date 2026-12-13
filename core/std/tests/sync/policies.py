@@ -83,7 +83,7 @@ private fn use(a:word,b:word)
 fn root [deadlock_free]()
   invoke make(x)?
   invoke make(y)?
-  parallel use(x,y) | use(x,y) either
+  invoke parallel use(x,y) | use(x,y) either
 """
     check(ordered)
     check(ordered.replace("| use(x,y)", "| use(y,x)"), "circular wait")
@@ -99,7 +99,7 @@ fn root [deadlock_free]()
 fn idle()
   return
 fn joined()
-  parallel main() | idle() either
+  invoke parallel main() | idle() either
 """)
     for name in ("main", "joined"):
         proof = json.loads(subprocess.check_output([VIVE, "coverage", path, name, "--waits"]))
@@ -125,12 +125,12 @@ private fn idle()
   return
 fn root [deadlock_free](edit s:Shared<word>)
   shared_clone s other either
-  parallel edit_one(other) | edit_one(s) either
+  invoke parallel edit_one(other) | edit_one(s) either
   shared_release other either
 """
     check(joined)
-    check(joined.replace("  parallel edit_one(other) | edit_one(s) either", """  shared_lock s held n either
-  parallel edit_one(other) | idle() either
+    check(joined.replace("  invoke parallel edit_one(other) | edit_one(s) either", """  shared_lock s held n either
+  invoke parallel edit_one(other) | idle() either
   shared_unlock held n s either"""), "circular wait")
     print("Effect permits, callback isolation and wait-cycle checks passed")
 
