@@ -500,10 +500,14 @@ sources = ["rows.vive"]
 ```
 
 Run `vive signature schema.vpkg` or pass the source package directory
-to list its public templates. For a re-exported signature, the query uses
-the publishing module’s names for input types. For example, after
+to list its public templates. For a re-exported signature or fragment,
+the query uses the publishing module’s names for declared input types.
+For example, after
 `pub import rows (StoreCell as Inventory, Update)`, the signature of
 `Update` shows `Inventory` as the type of a `StoreCell` input.
+In a fragment with `syntax T, input:T`, the query keeps the spelling
+`T` because the caller supplies that type. With `input:T, syntax T=StoreCell`,
+the query shows `Inventory` as the default for `T`.
 The consumer checks the expanded operations
 and their grants. Editing a template can require checking clients even
 when their generated code does not call the provider. A packed template
@@ -4089,7 +4093,7 @@ when its file supplies a default type or names with declared types.
 Each named role records its input type, edit permission, any field selection
 and the type available to body locals, if any. For example, changing
 `places: u16` to `places: u32` widens an unannotated generated input.
-If a signature, captured role, alias or visible field reaches
+If a signature, typed fragment input, captured role, alias or visible field reaches
 a type with no exported spelling, `referencedTypes` reports
 its accessible shape under the checked identity. For example, a caller can
 read `row.child.n` through `pub type Row = Branch` even if the library

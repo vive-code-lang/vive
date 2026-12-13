@@ -203,6 +203,8 @@ signature Delta(amount:u32=8)
 pub signature Update(edit ..state:StoreCell, ..Delta)
 pub signature Read(data:bytes)
 pub signature Pair(..left:Read, ..right:Read)
+pub fragment ReadTotal(place dst, item:StoreCell)
+  dst = item.total
 """
     names = "Update, Pair, StoreCell as Remote"
     client = """record StoreCell time:word derive copy forget
@@ -219,7 +221,7 @@ pub fn run() -> result:word
     owner = lib / "owner.vive"
     owner.write_text(source)
     for side in ("left", "right"):
-        (lib / f"{side}.vive").write_text("pub import owner (StoreCell, Update, Pair, Read)\n")
+        (lib / f"{side}.vive").write_text("pub import owner (StoreCell, Update, Pair, Read, ReadTotal)\n")
     assert invoke(lib, "run", "--entry", "run")["result"] == 15
     owner.write_text(source.replace("amount:u32=8", "amount:u32=5"))
     assert invoke(lib, "run", "--entry", "run")["result"] == 12
@@ -231,7 +233,7 @@ pub fn run() -> result:word
     invoke(lib, error="duplicate import selection 'Update'")
     main.write_text(f"import owner ({names}), right\n" + client)
     assert invoke(lib, "run", "--entry", "run")["result"] == 12
-    main.write_text("pub import left (StoreCell as Inventory, Update, Pair, Read)\n")
+    main.write_text("pub import left (StoreCell as Inventory, Update, Pair, Read, ReadTotal)\n")
     report = invoke(lib, "signature", "--entry", "Update")
     update, = report["templates"]
     assert update["parameters"] == [{"name": "state", "type": "Inventory", "mode": "edit", "opens": []},
@@ -240,6 +242,8 @@ pub fn run() -> result:word
     invoke(lib, "pack", "-o", archive)
     shutil.rmtree(lib)
     assert invoke(archive, "signature", "--entry", "Update") == report
+    total, = invoke(archive, "signature", "--entry", "ReadTotal")["templates"]
+    assert total["parameters"][1]["type"] == "Inventory"
     client = "import groups (Update, Pair, Inventory as Remote)\n" + client
     app = package(work, "use_groups", client)
     with (app / "vive.toml").open("a") as f:

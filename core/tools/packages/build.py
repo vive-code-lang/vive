@@ -114,7 +114,7 @@ def declaration_query(packages, images, entry, *, contract):
         request.update(members=[], slices=[])
         templates = set()
     else:
-        request["templates"] = []
+        request.update(templates=[], templateBindings=[])
         templates = symbols("templates")
     for pkg in reversed(packages):
         if not needed and not templates:
@@ -125,6 +125,8 @@ def declaration_query(packages, images, entry, *, contract):
             # compiler applies the same collision rule on import and query.
             rows = [form for form in image.get("templates", ()) if form[0] in templates]
             request["templates"].extend(rows)
+            files = {row["file"] for _, row in rows if row["statements"]}
+            request["templateBindings"].extend(s for s in image.get("templateBindings", ()) if s[0] in files)
             templates.difference_update(key for key, _ in rows)
         if not needed:
             continue

@@ -27,6 +27,7 @@ def ContractRequest.report (r : ContractRequest) : Result Json := do
 
 structure SignatureRequest extends DeclarationRequest where
   templates : Surface.Package.Templates
+  templateBindings : Surface.Package.TemplateBindings
   deriving FromJson
 
 namespace SignatureRequest
@@ -64,6 +65,7 @@ def frameInfos (r : SignatureRequest) (modules : List Interface) : Result (List 
 
 def forms (r : SignatureRequest) (modules : List Interface) : Result (List Surface.Driver.TemplateInfo) := do
   let defs := Std.HashMap.ofList (← readTemplates r.templates)
+  let bindings := Std.HashMap.ofList r.templateBindings
   let scope := Surface.Package.signatureScope r.identity modules
   let types := scope.modules.map fun _ m => Thunk.mk fun _ => Surface.Package.frameTypeNames scope (some m)
   return (Surface.Package.exportedNames r.identity modules (·.exports.templates)).filterMap fun e => do
@@ -72,8 +74,9 @@ def forms (r : SignatureRequest) (modules : List Interface) : Result (List Surfa
     let label ← Source.templateName? e.localName family
     let name := {e with localName := label}.name
     guard (r.entry.all (· == name))
-    let types := if family.inputs?.isSome then (types.getD e.source.origin (.pure {})).get else {}
-    return {name, family, types, scope := "package", imported? := some e.source.qualifiedName}
+    let captures := Surface.Driver.templateCaptures family (bindings.getD family.file {}).nominals
+    let types := if family.inputs?.isNone && captures.isEmpty then {} else (types.getD e.source.origin (.pure {})).get
+    return {name, family, types, captures, scope := "package", imported? := some e.source.qualifiedName}
 
 def report (r : SignatureRequest) : Result Json := do
   let modules ← Surface.Package.signatureModules r.logical

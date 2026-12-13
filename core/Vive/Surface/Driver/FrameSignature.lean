@@ -166,15 +166,16 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
     physical? := some (Thunk.mk fun _ => ⟨c.frame.entry.map (entryText paths (!c.logical)),
       (c.frame.exitFields c.frame.ok).map (exitText paths),(c.frame.exitFields c.frame.err).map (exitText paths)⟩) }
 
-private def templateParameter (spell : String → String) (f : TemplateFormal) : Json :=
+private def templateParameter (spell : String → String) (f : TemplateFormal) (bound? : Option String) : Json :=
   let (mode,ty) := match f.input with
     | .text => ("syntax",none)
     | .capture .place => ("place",none)
     | .capture .constant => ("static",none)
-    | .capture (.value ty) => ("value",ty.map Subtype.val)
+    | .capture (.value ty) => ("value",bound? <|> ty.map Subtype.val)
+  let default? := if f.input.captured then f.default? else bound?.map spell <|> f.default?
   Json.mkObj <| [("name", toJson f.key), ("mode", toJson mode)] ++
     ty.toList.map (fun t => ("type",toJson (spell t))) ++
-    f.default?.toList.map (fun v => ("default",toJson v))
+    default?.toList.map (fun v => ("default",toJson v))
 
 def reportOpening (facts : Json) (selection : Option PlaceBinding) : Json :=
   selection.elim facts fun op =>
@@ -193,10 +194,44 @@ private def groupParameters (inputs : PublishedInputs) (types : TypeNames) (spel
     let param : SignatureParameter := ⟨name,spell ty,if p.mode == "" then "read" else p.mode,p.defaultValue?⟩
     reportOpening param.report p.opening?
 
-def templateSchema (f : DeclarationFamily) (types : TypeNames := {}) (spell : String → String := id) : Json :=
+/-- Keep aliases inside references and arrays even when a template
+    also contains type parameters that only the caller can resolve. -/
+private def constructors : Core.TypeExpr → List String
+  | .app n args => n :: args.flatMap constructors
+  | .array _ t => constructors t
+  | .integer _ => []
+
+def typeRoots (types : List String) : List String :=
+  (types.filterMap fun t => (Core.TypeExpr.read (unanchored t)).toOption).flatMap constructors
+
+/-- Literal annotations belong to the definition. All syntax parameters
+    are visible in an annotation. Only earlier ones are visible in a default. -/
+def templateCaptures (f : DeclarationFamily) (defining : TypeBindings) : TypeBindings := Id.run do
+  if !f.statements || defining.isEmpty then return {}
+  let vars := f.parameters.toList.filter (!·.input.captured)
+  let mut owner := vars.foldl (fun ns p => ns.erase p.key) (defining : TypeNames)
+  let mut bound : TypeBindings := {}
+  let mut used := []
+  for p in f.parameters do
+    let .capture (.value (some ty)) := p.input | continue
+    if let some symbol := owner.nominal? ty.val then bound := bound.insert p.key symbol
+    else used := ty.val :: used
+  for p in vars.reverse do
+    if let some id := defining[p.key]? then owner := owner.insert p.key id
+    unless used.contains p.key do continue
+    let some ty := p.default?.map TypeNames.expandNotation | continue
+    let roots := typeRoots [ty]
+    if roots.any (fun n => (owner.nominal? n).isSome) then bound := bound.insert p.key (owner.resolve ty)
+    used := roots ++ used
+  return bound
+
+def templateSchema (f : DeclarationFamily) (types : TypeNames := {}) (spell : String → String := id)
+    (captures : TypeBindings := {}) : Json :=
   let (kind,params) := match f.inputs? with
     | some inputs => ("signature",groupParameters inputs types spell)
-    | none => (if f.statements then "fragment" else "family",f.parameters.map (templateParameter spell))
+    | none =>
+      let params := f.parameters.map fun p => templateParameter spell p (captures[p.key]?.map types.resolve)
+      (if f.statements then "fragment" else "family",params)
   Json.mkObj [
     ("kind",kind), ("public",toJson f.exported), ("parameters",.arr params),
     ("requires_body",toJson (f.statements && f.body.any Collection.bodyMarker))]
@@ -206,6 +241,7 @@ structure TemplateInfo where
   name : String
   family : DeclarationFamily
   types : TypeNames
+  captures : TypeBindings := {}
   scope : String
   imported? : Option String := none
 
@@ -223,7 +259,7 @@ def TemplateInfo.report (row : TemplateInfo) : Json :=
       let args := (f.parameters.toList.takeWhile (!DeclarationFamily.optional ·)).map (Family.unbraced ·.key)
       (form,form ++ " " ++ target ++ "(" ++ ", ".intercalate args ++ ")")
   let imports := row.imported?.toList.map fun m => Json.mkObj [("form","import"),("text",toJson ("import " ++ m))]
-  (templateSchema f row.types logicalType).mergeObj <| Json.mkObj [
+  (templateSchema f row.types logicalType row.captures).mergeObj <| Json.mkObj [
     ("name",row.name), ("scope",row.scope),
     ("declaration",Json.mkObj [("file",file),("line",toJson line),("column",toJson column)]),
     ("calls",.arr (imports.toArray.push (Json.mkObj [("form",form),("text",call)])))]

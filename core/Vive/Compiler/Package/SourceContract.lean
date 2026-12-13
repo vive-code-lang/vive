@@ -114,13 +114,6 @@ private def roleFacts (r : Surface.Frame.PlaceTypes) : Json :=
     (name,Surface.Driver.reportOpening row r.inputOpenings[name]?)
   Json.mkObj <| Json.opt "default" r.defaultType ++ [("named",Json.mkObj named)]
 
-/-- Template types can still contain parameters. Follow their bound
-    constructors, including aliases inside a reference or an array. -/
-private def constructors : TypeExpr → List String
-  | .app n args => n :: args.flatMap constructors
-  | .array _ t => constructors t
-  | .integer _ => []
-
 private def templateFacts (files : Source.Files) (selected : Source.Symbols) : Result (Json × List String) := do
   let wanted := Std.HashSet.ofList selected.values
   let mut facts : Std.HashMap String Json := {}
@@ -131,7 +124,9 @@ private def templateFacts (files : Source.Files) (selected : Source.Symbols) : R
     for (name,symbol) in names.own.templates do
       unless wanted.contains symbol do continue
       let some f := defs[name]? <|> groups[name]? | continue
-      let mut row := (Surface.Driver.templateSchema f).mergeObj <| Json.mkObj [
+      let captures := Surface.Driver.templateCaptures f names.nominals
+      types := captures.values ++ types
+      let mut row := (Surface.Driver.templateSchema f (captures := captures)).mergeObj <| Json.mkObj [
         ("name",toJson symbol),("arithmetic",toJson f.arithmetic),("assembly",toJson f.assembly)]
       if let some g := f.inputs? then types := g.val.map (·.ty) ++ types
       unless f.roles.isEmpty do
@@ -140,8 +135,7 @@ private def templateFacts (files : Source.Files) (selected : Source.Symbols) : R
         row := row.setObjVal! "roles" (roleFacts roles)
         types := roles.defaultType.toList ++ roles.named.values ++ types
       facts := facts.insert symbol row
-  let roots := (types.filterMap fun t => (TypeExpr.read t).toOption).flatMap constructors
-  return (rows selected fun symbol => facts[symbol]?,roots)
+  return (rows selected fun symbol => facts[symbol]?,Surface.Driver.typeRoots types)
 
 /-- Numeric tables, including offsets, lower to checked lookup workers.
     Package headers retain at most the schema of these tables. -/
