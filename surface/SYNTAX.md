@@ -3339,6 +3339,7 @@ without arguments, write `expand Name()`. The inserted statements
 use the caller's refusal path. An ordinary procedure call and an
 expansion can use the same name without changing each other's meaning.
 
+A subscript such as `rows[i +% 1]` also fits in one operand.
 In the second expansion each statement reads the current `i` and
 updates one field of the borrowed row. Earlier writes survive a later
 refusal or fault. To check a whole row before calling a procedure and

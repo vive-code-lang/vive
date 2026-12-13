@@ -2511,7 +2511,8 @@ Use the same rows as in a static loop. In `expand VisitLabels emit row ["begin" 
 a space separates the label and field, and a comma separates the two
 rows. With one column, `[first last]` supplies two rows. `[]` supplies
 zero rows. Between bare arguments a space before `[` introduces a table.
-An attached `[` indexes the preceding place. The first row determines whether every row uses
+An attached `[` indexes the preceding place. A balanced subscript,
+including an expression such as `rows[i +% 1]`, belongs to that operand. The first row determines whether every row uses
 parentheses. The consuming loop checks each row against its binders. A [package](../../core/design/packages.md#publish-source-templates)
 publishes named templates from each selected file and the files it
 re-exports. A private import does not publish templates. Consumers get
