@@ -6,6 +6,19 @@ from caller import BYTE, Caller, HERE, NATIVE, VIVE, WORD, observe
 
 
 class Results(Caller):
+    def test_return_inside_unconditional_loop(self):
+        source = """pub fn caller(val a b:word):word
+  while true
+    if b == 0 return a
+    a b = b, a % b
+"""
+        fn = self.export(source, [WORD, WORD])
+        assert observe(fn, 70, 14)[0] == 14
+        assert observe(fn, 21, 13)[0] == 1
+        self.check_framed()
+        self.source.write_text(source.replace("return a", "break"))
+        self.assert_rejected([VIVE, "check", self.source], "not definitely live")
+
     def test_tuple_copies_record_before_later_edit(self):
         fn = self.export("""record Value n:word derive copy forget
 fn bump(edit x:Value):word

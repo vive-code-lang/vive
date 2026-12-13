@@ -22,7 +22,12 @@ def condition (yes no : String) : Compile Unit := do
           discard <| evaluator.callResults call none (test? := some ⟨accepted,refused⟩)
           return
       return ← (← evaluator.operationHead).branch accepted refused
-  evaluator.branch (← syntaxP valueExpression) yes no
+  let e ← syntaxP valueExpression
+  -- Structured statements place the true arm immediately after the test.
+  if let .boolean site b := e then
+    unless b do jump site no
+    return
+  evaluator.branch e yes no
 
 private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := do
   if let ["else",no] := refusal then

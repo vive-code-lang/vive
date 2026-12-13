@@ -4561,6 +4561,21 @@ For operator grouping and named arguments, see [precedence](#s-expr-001).
 
 #### Control transfers and live values
 
+When an `if`, `while`, `where` or `until` test is the literal `true`
+or `false`, only the selected edge contributes to the live places.
+For example, every success in this loop returns a word.
+
+<!-- vive:check -->
+```vive
+pub fn gcd(val a b:word):word
+  while true
+    if b == 0 return a
+    a b = b, a % b
+```
+
+Replacing `return a` with `break` would leave the result vacant at
+the end of the function.
+
 At a loop header the checker knows which places are live and what they
 depend on. Every edge returning to the header must restore those facts.
 A `break`, `continue`, return or propagated error must account for every

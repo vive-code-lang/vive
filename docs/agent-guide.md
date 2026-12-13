@@ -334,7 +334,7 @@ pub fn ticks(k:word):word
 - `x := match tag`, `x = match tag` and `return match tag` require coverage. End integer and byte matches with `_`. `a b := match tag` selects a pair, `a b:word := match tag` a shared initializer. `if` selects one operand. `rows[i].rate = match tag` evaluates `i` first. Write a value inline or indent statements ending in `yield value`. `yield fail` refuses the block. `return` leaves the function.
 - `x in a..b` excludes `b`, `x in a..=b` includes it. List constants as `x in [2 5 9]`. Separate expressions with commas as in `x in [1 << 4, 31]`. `x in "ABC"` tests for byte values 65–67. These tests also work in static conditions. `guard a, b` checks predicates in order.
 - `for i in ..n` starts at 0. `..=n` includes n, even `word.max`. `repeat n` omits the index. `repeat` with `until done` runs at least once. Backwards, decrement from n under `while i > 0` before indexing.
-- After `while true` with all successes inside, end with `fail` to avoid implicit success with vacant results.
+- `while true` has no implicit exit. Use `break` to reach the following statement.
 
 ## 5. Represent data and lend it to a caller
 

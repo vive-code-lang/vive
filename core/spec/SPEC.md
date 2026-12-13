@@ -434,6 +434,10 @@ Direct `branch`, `jump`, `return` and `fault` instructions carry their complete 
 
 `jump` transfers to a label. `branch yes no` represents an external choice. A comparison selects an edge from its operands. `else no` falls through on success and jumps to `no` on refusal. `-> yes no` names both successors. A single `-> target` names a common successor where the operation permits it. An instruction without a suffix ordinarily continues to the next instruction. The final instruction needs a successor or a return.
 
+A [literal Boolean test](../../surface/spec/SPEC.md#control-transfers-and-live-values)
+in a Surface control statement needs no comparison. Its true arm follows the
+test, so `true` falls through and `false` jumps to the other arm.
+
 The checker permits fallthrough when the operands rule out refusal. For
 example, `value.eq k k` compares a live key with itself, and `divmod q r n 5`
 uses a nonzero literal divisor. Each proceeds to the next instruction.

@@ -35,6 +35,9 @@ def condition (tokens : Phrase) (yes no : String) : Read Unit := do
         return ← joined t.val.toSite left right (.group (.edge (.branch accepted refused)))
       | _ => throw "expected a tested operation"
   let e ← liftM (tokens.read ctx Surface.Frame.valueExpression)
+  if let .boolean site b := e then
+    unless b do goto site no
+    return
   branch e (.result yes no)
 
 private def test (e : Expr) (target : Option String) : Read Unit := do
