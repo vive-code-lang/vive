@@ -85,7 +85,8 @@ failure still has its own `reason`.
   that the program behaves differently.
 
 With `--allow-local-renaming`, private locals in a logical body without
-authored labels may differ in spelling. For example, two assignments
+authored labels may differ in spelling, including nested locals named
+in diagnostics. For example, two assignments
 to `first` and `last` can become `first last := base, base + count`
 if the tuple creates the same slots in the same order. The joint check
 compares the typed frames and instructions, including refusal paths.

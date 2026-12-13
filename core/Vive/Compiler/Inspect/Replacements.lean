@@ -116,8 +116,8 @@ private def renameOperands (place label : String → String) : Source.Instructio
 /-- In an unlabeled logical body only the local slot spellings and the
     generated jump labels are private. Keep declarations in order and let
     the joint admission compare the checked instructions in that frame. -/
-private def privateBody (d : Source.Declaration) : Array Source.Line := Id.run do
-  if d.wordArithmetic.isNone || !d.labelPlaces.isEmpty then return d.body
+private def normalizeLocals (d : Source.Declaration) : Source.Declaration := Id.run do
+  if d.wordArithmetic.isNone || !d.labelPlaces.isEmpty then return d
   let mut names : Std.HashMap String String := {}
   let mut labels : Std.HashMap String String := {}
   for row in d.body do
@@ -133,14 +133,17 @@ private def privateBody (d : Source.Declaration) : Array Source.Line := Id.run d
           let id := "#label" ++ toString labels.size
           labels := (labels.insert n id).insert label (id ++ ":")
   let rename := renameOperands (fun w => names.getD w w) (fun w => labels.getD w w)
-  return d.body.map fun row => {row with content := rename row.content}
+  return {d with
+    body := d.body.map fun row => {row with content := rename row.content}
+    sourceSlots := d.sourceSlots.filter fun (n,_) => !names.contains n}
 
 /-- A fresh read replaces source intervals, private completion names
     and negative lookups. Authored label bindings are compared below. -/
 private def declaration (allowLocalRenaming : Bool) (d : Source.Declaration) : Source.Declaration :=
+  let d := if allowLocalRenaming then normalizeLocals d else d
   { d with
     header := withoutPosition d.header
-    body := (if allowLocalRenaming then privateBody d else d.body).map withoutPosition
+    body := d.body.map withoutPosition
     labelPlaces := []
     scopedPlaces? := none
     missingCalls? := none}

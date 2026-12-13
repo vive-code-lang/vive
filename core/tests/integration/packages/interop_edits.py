@@ -58,6 +58,11 @@ record Slot<T> first:T derive copy forget
 fn slot<T>(row:&Slot<T>) -> n:T => row.first
 static for name scalar in [tiny u8, big word]
   pub fn name(r:&Slot<scalar>) -> value:scalar => slot(r)?
+pub fn nested(flag:word):word
+  if flag != 0
+    saved := flag +% 1
+    return saved
+  return flag
 '''
     first.write_text(source)
     (root / 'second.vive').write_text('import first (Reply)\nplaces item:word\npub fn wide() -> n:word\n  expand Reply(item)\n')
@@ -100,16 +105,18 @@ static for name scalar in [tiny u8, big word]
         assert reasons[i]['kind'] == 'reader' and 'S_SYNTAX' in reasons[i]['reason']
 
     bounds = '  first := base +% 3\n  last := base +% 9'
+    nested = '    saved := flag +% 1\n    return saved'
     visible = '  saved := flag +% 1\n  ready:\n  return saved'
     changes.write_text(json.dumps([
         span(bounds, '  first last := base +% 3, base +% 9'),
         span(visible, visible.replace('saved', 'prior')),
+        span(nested, nested.replace('saved', 'prior')),
         span('bounds(base:word) -> width:word', 'bounds(base:word) -> length:word'),
     ]))
     args = (root, directory / 'cache', 'inspect', '--edits', changes)
     assert invoke(*args)['selected'] == []
     report = invoke(*args, '--allow-local-renaming')
-    assert report['trials'] == [True, False, False] and report['joint'], report
+    assert report['trials'] == [True, False, True, False] and report['joint'], report
 
     # Expanding v to mask shifts both proposed spans by three characters.
     changes.write_text(json.dumps([span(' != (0)', ' != 0'), span(' != (0)', ' == 0')]))
