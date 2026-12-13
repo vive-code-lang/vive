@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Signature
 import Vive.Source.Signature.Render
+import Vive.Source.Signature.Labels
 import Vive.Source.Syntax
 import Vive.Core.IR.Declarations
 
@@ -62,8 +63,14 @@ def Declaration.foreignBinding (d : Declaration) : Except String ForeignBinding 
   let (mode, words) := if kind == "region" then (.noescape, raw) else ForeignBinding.readMode raw
   let "proc" :: name :: "=" :: first :: sig := words |
     d.header.problem "expected a provider mode and proc NAME = TARGET followed by a frame signature"
+  -- A C binding uses the visible input paths. Keep the caller's
+  -- role signature intact and name the native slots at this boundary.
   let read := fun sig => match d.procedure with
-    | some p => pure p
+    | some p =>
+      if kind != "c" || (p.frame.logical.bind (·.inputPaths?)).isNone then pure p
+      else
+        let names := inputLabels p.frame.logical
+        pure {p with frame := p.frame.relabel fun n => names.getD n n}
     | none => d.readSignature name false sig
   if kind == "region" then
     let extent :: body := sig | d.header.problem "expected region ADDRESS EXTENT"
@@ -147,6 +154,14 @@ def Declaration.writeFrame (d : Declaration) (frame : Signature) : Declaration :
   let pre := words.take (words.length - (frameParts d).2.length)
   { d with header := {d.header with content := .text (pre ++ frame.render (physical := true))}
            procedure := d.procedure.map fun p => {p with frame} }
+
+/-- The implementation was checked with its local place names. Publish
+    the declaration's labels on the resolved frame in the client header. -/
+def Declaration.publicLabels (d : Declaration) : Declaration := Id.run do
+  if d.sourceSlots.isEmpty then return d
+  let some proc := d.procedure | return d
+  let names := Std.HashMap.ofList d.sourceSlots
+  return d.writeFrame (proc.frame.relabel fun n => names.getD n n)
 
 /-- Reconstruct the physical contract for a generated logical worker. The
     structured signature keeps logical modes and ordered results as well. -/

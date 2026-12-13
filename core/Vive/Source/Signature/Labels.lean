@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Source.Procedure
+import Vive.Source.Signature.Types
 import Vive.Surface.Frame.TypeAnnotation
 
 namespace Vive.Source
@@ -19,13 +19,5 @@ def Signature.relabel (frame : Signature) (name : String → String) : Signature
     defaults? := l.defaults?.map (·.map fun (n,v) => (name n,v))
     inputPaths? := l.inputPaths?.map (·.map fun (n,path) => (name n,path))}
   {frame with entry, ok := exit frame.ok, err := exit frame.err, logical, openReceiver? := frame.openReceiver?.map name}
-
-/-- The implementation was checked with its local place names. Publish
-    the declaration's labels on the resolved frame in the client header. -/
-def Declaration.publicLabels (d : Declaration) : Declaration := Id.run do
-  if d.sourceSlots.isEmpty then return d
-  let some proc := d.procedure | return d
-  let names := Std.HashMap.ofList d.sourceSlots
-  return d.writeFrame (proc.frame.relabel fun n => names.getD n n)
 
 end Vive.Source

@@ -2970,6 +2970,10 @@ selected for each generic call. A strict caller gets its own controls
 back when the provider returns, even if the callback refuses.
 [Callback and rounding example](../core/tests/integration/foreign_callback/rounding.vive)
 
+In a [native binding](../core/spec/examples/grouped-provider.vive), name a grouped input
+by its full path. This works for an address such as `*reader.fp`, a byte view
+in `end(reader.src)`, a callback capture and a protocol operand.
+
 A scoped C driver can carry several views in one opaque context.
 For example, `via add_weight(weights, dst)` binds the first two
 driver inputs in declaration order. C supplies the remaining callback

@@ -3624,10 +3624,10 @@ template-effect-name = [ place-path, "." ], family-name, { ".", ( CORE-NAME | fa
 effect-path = place-path, effect-target ;
 effect-target = "@", ( CORE-NAME | INT ), { ".", CORE-NAME } ;
 call-policy = [ "isolated" | "permit", "[", [ effect-path, { ",", effect-path } ], "]" ], "invoke" ;
-provider-effect = "effect", "pure" | ( "effect" | "nowait" ), effect-path, [ ":", CORE-NAME ] ;
+provider-effect = "effect", "pure" | ( "effect" | "nowait" ), effect-path, [ ":", place-path ] ;
 provider-mode = "noescape", [ "ambient" | "default_fp" | "saved_fp" ] | "threadsafe", [ "noescape", [ "ambient" | "default_fp" | "saved_fp" ] ] | "transfer" ;
-provider-target = ( CORE-NAME | family-name ), [ provider-abi ], [ "via", frame-word, [ "(", code-name, { ",", code-name }, ")" ] ]
-                | "*", CORE-NAME, [ c-arguments ], c-function-result
+provider-target = ( CORE-NAME | family-name ), [ provider-abi ], [ "via", frame-word, [ "(", place-path, { ",", place-path }, ")" ] ]
+                | "*", place-path, [ c-arguments ], c-function-result
                 | ".", CORE-NAME, "(", c-pointer, ")", ( "value" | "nonnull" | "nullable" )
                 | "const", CORE-NAME, ( "value" | "nonnull" | "nullable" )
                 | "address", CORE-NAME, ( "nonnull" | "nullable" )
@@ -3638,7 +3638,7 @@ c-input = "_" | "fn", ":", CORE-NAME | [ "data", ":" ], c-pointer | "len", ":", 
         | ( "out" | "inout" ), ":", c-cell
         | "out", ":", CORE-NAME, "*", ".", CORE-NAME ;
 c-cell = C-BASE, "*" | c-pointer, "*" ;
-c-end = "end", "(", CORE-NAME, ")" ;
+c-end = "end", "(", place-path, ")" ;
 c-pointer = [ "const" ], C-BASE, "*" ;
 c-function-result = "value", [ "(", C-BASE, ")" ] | "zero" | "nonzero" | "nonnegative" | "void" | c-end
                   | ( "nonnull" | "nullable" ), "(", c-pointer, ")" ;
@@ -6087,6 +6087,13 @@ A granted C provider can receive fixed scalars, inline arrays and public C produ
 The provider must honor layout, valid representations, writable extents, aliasing, retention and the non-unwinding contract. For a `noescape` provider, an initialized `ref<T>` with a C object representation crosses as a const pointer. A `slice<T>` also supplies the element count. Byte descriptors supply the byte count. Borrowed inputs remain live on both exits. Concurrent calls additionally require `threadsafe`. In a logical declaration, `extern c threadsafe noescape` lets a worker lend initialized bytes for the call. One immutable Core `bytes` input can supply two joined workers or two read parameters of a single worker. Each read has its own logical capture. Writable views and owners require exclusive access. [Worker example](../../core/spec/examples/worker-shared-bytes.vive)
 
 Use `via` on a scoped foreign declaration to bind a checked callback. For example, `extern c noescape fn walk<C>(edit state:C, data:bytes) -> sum:word = visit_lines via Visitor.line<C>` supplies `state` as the receiver. The receiver is a nominal value or shared reference retained on both exits. The driver must grant the editing authority the callback needs. At the C boundary a typed boolean callback pointer and opaque context pointer replace the receiver. On each invocation the callback receives that same context first. The other arguments follow the scoped ABI. The callback cannot return borrowed slots or transfer owned buffers.
+
+A provider binding can name inputs from a [qualified signature group](#share-input-declarations).
+With `..reader:Reader`, [`*reader.fp(data:const char*) end(reader.src)`](../../core/spec/examples/grouped-provider.vive)
+calls the address in the first input and accepts a returned pointer at the end of the selected byte view.
+Callback captures and protocol operands use the same paths, as in `via add_weight(ctx.weights, ctx.dst)`
+and `effect channel.send@task.id:task.wait`. Each path must identify one declared input.
+[How the labels preserve modes and exit roles](../../proofs/lean/ViveProofs/Effects/Package/Labels.lean)
 
 Use `via add_weight(weights, dst)` to bind the named leading parameters to the opaque
 context in declaration order. The first parameter may also be a borrowed byte view or

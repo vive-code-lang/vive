@@ -1,0 +1,2 @@
+signature Reader(fp:word, src:bytes)
+pub extern c noescape fn exact(..reader:Reader) = *reader.fp(data:const char*) end(reader.src)

@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.HeaderKinds
-import Vive.Surface.Frame.Logical.Normalize
-import Vive.Surface.Syntax.Lists
+import Vive.Surface.Frame.Logical.Parameters
 import Vive.Core.IR.CCall
 
 /-! Normalize a native declaration to the same logical signature
@@ -66,6 +65,10 @@ def functionHint (mode : String) : Parse String := do
     return "fn<" ++ base.text ++ ">"
   return "fn"
 
+/-- The addressed input, end view and callback prefix all use the
+    labels visible in the procedure's declared input groups. -/
+def inputLabel : Parse String := do return ".".intercalate (← memberPath)
+
 def cABI (address : Bool) : Parse (List String) := do
   let start ← Surface.peek
   if !address && ["via","effect","nowait","<eof>"].contains start.text then return []
@@ -77,10 +80,9 @@ def cABI (address : Bool) : Parse (List String) := do
   if address then inputs := (← functionHint mode.text) :: inputs
   if mode.text == "end" then
     Surface.expect "("
-    let name ← Surface.take
-    unless Identifier.valid name.text do Surface.syntaxError name "expected a byte view name"
+    let name ← inputLabel
     Surface.expect ")"
-    inputs := name.text :: inputs
+    inputs := name :: inputs
   let hints := if inputs.isEmpty then "" else "<" ++ String.intercalate "," inputs ++ ">"
   return ["abi",mode.text ++ hints]
 
@@ -89,10 +91,7 @@ def callback : Parse (List String) := do
   let target ← parseWord ["(","effect","nowait","<eof>"]
   let start ← Surface.peek
   if start.text != "(" then return ["via",target]
-  let names ← Parser.parens do
-    let input ← Surface.take
-    unless Identifier.valid input.text do Surface.syntaxError input "expected a captured parameter name"
-    return input.text
+  let names ← Parser.parens inputLabel
   if names.isEmpty then Surface.syntaxError start "expected a nonempty callback prefix"
   return ["via",target,"bind",String.intercalate "," names.toList]
 
@@ -127,13 +126,13 @@ def headerRead (kind : Core.Foreign.HeaderRead) : Parse String := do
 
 def providerTarget : Parse (List String) := do
   let address ← Surface.accept "*"
-  let head ← Surface.take
-  let arg ← Surface.peek
-  let result ← Surface.peekAt 1
-  let kind := if address then none else readKind? head.text arg.text result.text
-  let target ← match kind with
+  let target ← if address then inputLabel else do
+    let head ← Surface.take
+    let arg ← Surface.peek
+    let result ← Surface.peekAt 1
+    match readKind? head.text arg.text result.text with
     | some op => headerRead op
-    | none => do
+    | none =>
       unless Identifier.valid head.text do Surface.syntaxError head "expected a C symbol or function address"
       pure head.text
   let abi ← cABI address

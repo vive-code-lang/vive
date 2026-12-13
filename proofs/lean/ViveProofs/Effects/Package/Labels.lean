@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Source.Signature.Labels
+import Vive.Source.Procedure
 
 /-! A caller and an implementation can give a place different names.
     Position, access, occupancy and the ordered transfers on both exits
@@ -39,5 +39,16 @@ theorem public_frame (d : Declaration) (decl : d.procedure = some p)
       frame := p.frame.relabel
         (fun n => (Std.HashMap.ofList d.sourceSlots).getD n n)} := by
   simp [Declaration.publicLabels,Declaration.writeFrame,Id.run,decl,aliases]
+
+/-- Native operands use the same qualified labels as named arguments.
+    The relabeling preserves access and both ordered exits. -/
+theorem c_group_frame (d : Declaration) (decl : d.procedure = some p)
+    (c : d.words = "extern" :: "c" :: ws) (groups : p.frame.logical.bind (·.inputPaths?) = some paths)
+    (read : d.foreignBinding = .ok b) :
+    b.procedure = {p with frame := p.frame.relabel (fun n => (inputLabels p.frame.logical).getD n n)} := by
+  simp only [Declaration.foreignBinding,c,decl,groups] at read
+  simp [ForeignBinding.readTarget,pure,Except.pure,bind,Except.bind] at read
+  split at read <;> cases read
+  rfl
 
 end ViveProofs.Effects.Package

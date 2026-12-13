@@ -159,6 +159,32 @@ pub fn caller(n:i8) -> a b c:word
         assert observe(fn, -128) == (7, 128, 13)
         assert self.signature("saved")["success"] == [{"name": "", "type": "u8"}]
 
+    def test_grouped_provider_address_and_end(self):
+        sample = CORE / "spec/examples/grouped-provider.vive"
+        target = self.work / "reader.vive"
+        subprocess.run([SURFACE, "emit-core-export", sample, "--entry", "exact", "-o", target], check=True)
+        fn = self.export("""import reader (exact)
+pub fn caller(fp:word, src:bytes) -> first last n:word
+  exact(reader.fp: fp, reader.src: src)?
+  return src[0], src[src.len - 1], src.len
+""", [WORD, BYTE, c.c_size_t], "--trust-foreign-module", target)
+        advance = c.CFUNCTYPE(c.c_void_p, c.c_void_p)(lambda addr: addr + 2)
+        fp = c.cast(advance, c.c_void_p).value
+        data = (c.c_uint8 * 2)(42, 81)
+        assert observe(fn, fp, data, 2) == (42, 81, 2)
+        assert not fn(fp, data, 1, *(c.byref(WORD()) for _ in range(3)))
+
+    def test_grouped_provider_wait_operands(self):
+        self.source.write_text("""signature Send(wait id:word)
+extern c threadsafe fn open() -> id:word = create effect channel.open@id
+extern c threadsafe fn send(..task:Send) = publish effect channel.send@task.id:task.wait
+pub fn caller()
+  id := open()?
+  send(0, id)?
+""")
+        proof = json.loads(subprocess.check_output([VIVE, "coverage", self.source, "caller", "--waits"]))
+        assert proof["status"] == "proved", proof["firstUnsupported"]
+
     def test_import_emitted_product_defaults(self):
         self.source.write_text("""pub record Stats repr C x y:word=2 derive copy forget
 pub opaque record Counter read n:word derive forget zero(n: 7)

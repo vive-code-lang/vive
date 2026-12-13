@@ -1,14 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Provider
 import ViveProofs.Parser.Headers.Arithmetic
-import ViveProofs.Parser.Operands.Reader
+import ViveProofs.Parser.Headers.Fields
 import ViveProofs.Parser.Lists.Syntax
 
-/-! The first outer equals sign introduces a symbol or an address. An optional C
+/-! The final equals sign introduces a symbol or an address. An optional C
     signature precedes the callback and effect clauses. -/
 namespace ViveProofs.Parser.Headers.External
 open Vive.Surface (Token Cursor)
-open Vive.Surface.Frame.Logical (cPointer cCell cInput functionHint cABI callback effect providerTarget)
+open Vive.Surface.Frame.Logical (cPointer cCell cInput functionHint inputLabel cABI callback effect providerTarget)
 open Operands (Operand)
 open Grammar.Lexical (Name)
 
@@ -68,7 +68,7 @@ def FunctionHint (mode : String) (s : Cursor) (hint : String) (t : Cursor) :=
       advance (advance (advance s)) = t ∧ "fn<" ++ (token (advance s)).text ++ ">" = hint
   else "fn" = hint ∧ s = t
 
-theorem function_iff : Reads (functionHint mode) s hint t ↔ FunctionHint mode s hint t := by
+theorem function_iff {mode : String} : Reads (functionHint mode) s hint t ↔ FunctionHint mode s hint t := by
   by_cases ret : mode = "nullable" ∨ mode = "nonnull"
   · simp [functionHint,FunctionHint,ret,pointer_iff,and_assoc,exists_and_left]
   by_cases value : mode = "value" <;> by_cases scalar : (token s).text = "(" <;>
@@ -77,10 +77,17 @@ theorem function_iff : Reads (functionHint mode) s hint t ↔ FunctionHint mode 
 def schema (mode : String) (inputs : List String) :=
   ["abi", mode ++ (if inputs.isEmpty then "" else "<" ++ String.intercalate "," inputs ++ ">")]
 
+def Capture (s : Cursor) (name : String) (t : Cursor) :=
+  ∃ parts, MemberPath s parts t ∧ String.intercalate "." parts = name
+
+private theorem capture_iff : Reads inputLabel = Capture := by
+  funext s name t
+  apply propext
+  simp [inputLabel,Capture,memberPath_iff,and_assoc,exists_and_left]
+
 def ResultHint (mode : String) (inputs : List String) (s : Cursor) (words : List String) (t : Cursor) :=
-  (mode = "end" ∧ (token s).text = "(" ∧ Name (token (advance s)).text false ∧
-    (token (advance (advance s))).text = ")" ∧
-    advance (advance (advance s)) = t ∧ schema mode ((token (advance s)).text :: inputs) = words) ∨
+  (mode = "end" ∧ (token s).text = "(" ∧ ∃ view u, Capture (advance s) view u ∧
+    (token u).text = ")" ∧ advance u = t ∧ schema mode (view :: inputs) = words) ∨
   (mode ≠ "end" ∧ schema mode inputs = words ∧ s = t)
 
 def ABI (address : Bool) (s : Cursor) (words : List String) (t : Cursor) :=
@@ -103,19 +110,7 @@ theorem abi_iff : Reads (cABI address) s words t ↔ ABI address s words t := by
   split
   · simp
   by_cases hints : (token s).text = "(" <;> cases address <;>
-    simp [Hints,hints,parens,function_iff,reads_ite,ResultHint,schema,←Grammar.Lexical.name_iff,and_assoc,exists_and_left]
-
-def Capture (s : Cursor) (name : String) (t : Cursor) :=
-  Name (token s).text false ∧ (token s).text = name ∧ advance s = t
-
-private theorem capture_iff : Reads (do
-    let input ← Vive.Surface.take
-    unless Vive.Identifier.valid input.text do
-      Vive.Surface.syntaxError input "expected a captured parameter name"
-    return input.text) = Capture := by
-  funext s name t
-  apply propext
-  simp [Capture,reads_ite,←Grammar.Lexical.name_iff,and_assoc]
+    simp [Hints,hints,parens,function_iff,reads_ite,ResultHint,schema,capture_iff,and_assoc,exists_and_left]
 
 inductive Callback (s : Cursor) : List String → Cursor → Prop
   | none_ (no : (token s).text ≠ "via") : Callback s [] s
@@ -126,9 +121,7 @@ inductive Callback (s : Cursor) : List String → Cursor → Prop
       Callback s ["via",n,"bind",String.intercalate "," names] t
 
 theorem callback_iff : Reads callback s words t ↔ Callback s words t := by
-  have captured := capture_iff
-  simp at captured
-  simp [callback,accept_bind,reads_ite,Operands.operand_iff,parens_iff,captured,
+  simp [callback,accept_bind,reads_ite,Operands.operand_iff,parens_iff,capture_iff,
     and_assoc,exists_and_left]
   constructor
   · rintro (⟨no,rfl,rfl⟩ | ⟨kw,_,_,cb,rest⟩)
@@ -178,8 +171,8 @@ def Target (s : Cursor) (words : List String) (t : Cursor) :=
   let address := decide ((token s).text = "*")
   let head := if address then advance s else s
   let arg := advance head
-  let kind := if address then none else readKind? (token head).text (token arg).text (token arg 1).text
-  ∃ name next, (match kind with
+  let kind := readKind? (token head).text (token arg).text (token arg 1).text
+  ∃ name next, (if address then Capture head name next else match kind with
     | none => Name (token head).text false ∧ (token head).text = name ∧ arg = next
     | some op => ReadName op arg name next) ∧ ∃ abi v, ABI address next abi v ∧
     ∃ cb u, Callback v cb u ∧ ∃ mark, Effect u mark t ∧
@@ -187,7 +180,7 @@ def Target (s : Cursor) (words : List String) (t : Cursor) :=
 
 theorem target_iff : Reads providerTarget s words t ↔ Target s words t := by
   by_cases addr : (token s).text = "*" <;>
-    simp [providerTarget,Target,addr,accept_bind,reads_ite,←Grammar.Lexical.name_iff,
+    simp [providerTarget,Target,addr,accept_bind,reads_ite,capture_iff,←Grammar.Lexical.name_iff,
       abi_iff,callback_iff,effect_iff,and_assoc,exists_and_left]
   split <;> simp_all [readName_iff,abi_iff,callback_iff,effect_iff,reads_ite,and_assoc,exists_and_left]
 

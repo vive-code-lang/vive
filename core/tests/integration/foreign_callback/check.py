@@ -32,10 +32,13 @@ def main(work):
 
     exercise(work / "vive_score.c", work / "vive_cancel.c", work / "vive_round_pair.c", work / "vive_score_weights.c")
 
-    # Use the same C client after the package linker has renamed the callbacks.
+    # Package the captures as a named group and run the same client after callback relocation.
     library = work / "weights"
     library.mkdir()
-    (library / loans.name).write_text(loans.read_text())
+    captured = loans.read_text()
+    grouped = captured.replace("walk_weights(weights:bytes, edit dst:mutbytes,", "walk_weights(..ctx:Weights,")
+    grouped = grouped.replace("via add_weight(weights, dst)", "via add_weight(ctx.weights, ctx.dst)")
+    (library / loans.name).write_text("signature Weights(weights:bytes, edit dst:mutbytes)\n" + grouped)
     (library / "vive.toml").write_text("""[package]
 language = "1"
 name = "weights"
@@ -93,7 +96,6 @@ inline = ["vive_at", "vive_accumulate"]
         ("weight:word", "weight:bytes@part", "remain live on both exits"),
     ]:
         reject(lines.read_text().replace(old, new), reason)
-    captured = loans.read_text()
     reject(captured.replace("via add_weight(weights, dst)", "via add_weight(dst, weights)"),
            "must name an initial parameter prefix")
     reject(captured.replace("walk_weights(weights:bytes, edit dst", "walk_weights(weights:bytes, dst")

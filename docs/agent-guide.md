@@ -1944,7 +1944,7 @@ Run `./vive test foreign`. Grant the defining package, version and path. Link wi
 
 Give one C hint per operand. For a view, `_` passes pointer and length. `data:const void*` passes only the pointer, so pass `src.len` as `n`. `out:uint64_t*` supplies `code`. Construct `opaque record Pin dispose c unpin id:word` after acquisition. Grant its file for `void unpin(uint64_t)`.
 
-Indirect calls take a trusted address first. Parenthesize hints after `*fp` for the remaining inputs. Null refuses. Match the pointer type, here `uint64_t (*)(uint64_t)`.
+Indirect calls take a trusted address first. Parenthesize remaining hints after `*fp` or a grouped label like `*ctx.fp`. Null refuses. Match the type, here `uint64_t (*)(uint64_t)`.
 
 Promise `noescape` only when borrowed addresses stay within the call, `threadsafe` only for concurrent providers. Verify on the native target.
 

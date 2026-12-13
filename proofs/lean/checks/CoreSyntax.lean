@@ -74,10 +74,9 @@ run_cmd
     if (test false true).isOk then throwError "an injected declaration used the grant"
 
 private def checkTemplates (pair : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
-  let embedded := "../../core/tests/integration/typed_modules/places.vive"
-  discard <| IO.ofExcept (pair.read embedded (← IO.FS.readFile embedded))
-  let grants := "../../core/spec/examples/typed-grants.vive"
-  discard <| IO.ofExcept (pair.read grants (← IO.FS.readFile grants))
+  for path in ["../../core/tests/integration/typed_modules/places.vive",
+               "../../core/spec/examples/typed-grants.vive","../../core/spec/examples/grouped-provider.vive"] do
+    discard <| IO.ofExcept (pair.read path (← IO.FS.readFile path))
   let roles := "pub policy fn next(result:word):word = core(out)\n"
   let block := roles ++ "  add out result 1\n  return ok\nend\n"
   discard <| IO.ofExcept (pair.read "roles" block)

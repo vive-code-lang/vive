@@ -3,7 +3,7 @@ import Vive.Core.ByteMap
 import Vive.Core.Result.Location
 import Vive.Core.Syntax.Map
 import Vive.Source.FrameSource
-import Vive.Source.Signature.Labels
+import Vive.Source.Procedure
 import Vive.Source.Ambient
 import Vive.Source.Headers.CoreBody
 import Vive.Source.Headers.Dimensions
