@@ -23,7 +23,21 @@ private def expressionOrder (s : FrameSource) : Except String (List Nat) := do
     (Targets.name s.headers[row]!.declaration.procedure.get!.name, row))
   let (rows,_) ← Analysis.Postorder.ofRoots s.inferred fun row => do
     let h := s.headers[row]!
-    return h.expression.toList.filterMap fun t => names[h.qualifier ++ t.text]? <|> names[t.text]?
+    let ts := h.expression
+    let mut deps := []
+    for i in [:ts.size] do
+      let t := ts[i]!
+      let local? := if t.text == "." then do
+        let next ← ts[i+2]?
+        guard (next.text == "(" || next.text == "<")
+        let receiver ← ts[i-1]?
+        let method ← ts[i+1]?
+        let x ← h.inputs.find? (·.name == receiver.text)
+        names[← s.scope.calls.methodTarget? method.toSite x.ty method.text]?
+      else if h.qualifier.isEmpty then names[t.text]?
+      else names[h.qualifier ++ t.text]? <|> names[t.text]?
+      if let some dep := local? then deps := dep :: deps
+    return deps.reverse
   return rows
 
 private def size (sources : List (String × FrameSource)) :=
