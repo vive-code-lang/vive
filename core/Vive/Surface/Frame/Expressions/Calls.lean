@@ -220,16 +220,20 @@ private structure SuppliedInputs where
   windows : Std.HashMap String String
   residents : Residents
   owners : Array TemporaryOwner
+  cuts : WindowCaptures
 
 private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Callable)
-    (args : Array Expr) (hints : Std.HashMap String String) (complete := false) : Compile SuppliedInputs := Observe.group do
+    (args : Array Expr) (hints : Std.HashMap String String) (complete := false)
+    (captures? : Option WindowCaptures := none) : Compile SuppliedInputs := Observe.group do
   let mut owners : Array TemporaryOwner := #[]
   let mut residents : Residents := {}
   let mut names : Std.HashMap String String := {}
   let mut windows : Std.HashMap String String := {}
   let mut views : Callables.ViewReads := {}
-  let mut saved : WindowCaptures := {}
+  let mut saved := captures?.getD {}
   let last ← lastInputEdit args id
+  -- A later worker can edit a cut. Capture it once for the whole group.
+  let lastCut := if captures?.isSome then args.size else last
   let mut changes : Option InputEdits := none
   for h : i in [:args.size], f in callee.inputs do
     let mut a := args[i]
@@ -259,7 +263,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       if mayEdit arg then saved := {}
       continue
     if (indexed && mode == "edit") || sibling then
-      let (next,bounds) ← residents.add eval.coordinateInput t callee f arg mode (i < last) saved
+      let (next,bounds) ← residents.add eval.coordinateInput t callee f arg mode (i < lastCut) saved
       residents := next
       saved := bounds
       names := names.insert f.name f.name
@@ -278,7 +282,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       if mayEdit root then saved := {}
       let receiver := if projected then .name (root.site.token name) else root
       let width := windowCount receiver name count
-      let (value,next) ← windowActual eval.coordinateInput name first width (i < last) saved
+      let (value,next) ← windowActual eval.coordinateInput name first width (i < lastCut) saved
       saved := next
       names := names.insert f.name name
       windows := windows.insert f.name value
@@ -324,7 +328,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
   for (_,formal,ty) in views.windows do
     let dst ← openWholeView t.toSite (names.get! formal) ty
     names := names.insert formal dst
-  return {names,windows,residents,owners}
+  return {names,windows,residents,owners,cuts := saved}
 
 private def publishSuccess (t : Token) (callee : Callable) (success : List Source.Formal)
     (names : Std.HashMap String String) (destinations : Array String)
@@ -361,9 +365,12 @@ structure PreparedCall extends SuppliedInputs where
   bound : Std.HashMap String String
   destinations : Array String
 
+def PreparedCall.captures (c : PreparedCall) := c.cuts
+
 def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Option (Array Destination))
     (expected : Option String := none)
-    (test? : Option TestedCall := none) : Compile PreparedCall := do
+    (test? : Option TestedCall := none)
+    (captures? : Option WindowCaptures := none) : Compile PreparedCall := do
   let ⟨t,_,callee⟩ := call
   let args ← call.operands
   let hints ← if !callee.typeParams.isEmpty then do
@@ -375,7 +382,7 @@ def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Opti
   -- A result may borrow a later input, so evaluate all supplied actuals
   -- before allocating vacant result storage and substituting loan origins.
   let declared := (← get).newlyDeclared
-  let ⟨places,windows,residents,owners⟩ ← eval.captureInputs t callee args hints
+  let ⟨places,windows,residents,owners,cuts⟩ ← eval.captureInputs t callee args hints (captures? := captures?)
   let mut names := places
   let callee ← inferResultStorage residents t callee names dests expected
   let formals := callee.frame.formals
@@ -427,7 +434,7 @@ def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Opti
       names := names.insert f.name tmp
       fresh := fresh.push (f,tmp)
       actuals := actuals.push tmp
-  return {names,windows,residents,owners,callee,success,actuals,fresh,bound,destinations}
+  return {names,windows,residents,owners,cuts,callee,success,actuals,fresh,bound,destinations}
 
 def PreparedCall.enter (p : PreparedCall) (t : Token) (edge : Core.Check.Continuation) : Compile Unit := do
   if p.residents.rows.isEmpty then emitCall t.toSite t.text p.actuals.toList edge
@@ -454,7 +461,7 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
     (test? : Option TestedCall := none) : Compile (Array String) := do
   let enclosing := (← get).closing
   let prepared ← eval.prepareCall call dests expected test?
-  let ⟨⟨names,windows,_,owners⟩,callee,success,_,fresh,bound,destinations⟩ := prepared
+  let ⟨⟨names,windows,_,owners,_⟩,callee,success,_,fresh,bound,destinations⟩ := prepared
   let t := call.target
   let failure := Std.HashSet.ofList ((callee.failureResults).map (·.name))
   -- At the call, keep only the temporaries the refusal exit returns.
@@ -550,7 +557,7 @@ def Evaluator.callOperands (eval : Evaluator) (target : Token) : Compile CallArg
     else
       let .place n := arg | problem target s!"{f.name} requires a vacant place"
       outputs := outputs.push (f.name,n)
-  let ⟨places,windows,residents,_⟩ ← eval.captureInputs target c inputs {} true
+  let ⟨places,windows,residents,_,_⟩ ← eval.captureInputs target c inputs {} true
   let names := outputs.foldl (fun m (k,v) => m.insert k v) places
   let actuals := formals.map fun f => windows.getD f.name (names.get! f.name)
   if residents.rows.isEmpty then return .places actuals
