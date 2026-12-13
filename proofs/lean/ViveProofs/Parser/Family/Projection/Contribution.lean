@@ -51,7 +51,7 @@ theorem piece (h : contribution grouped path fs codes parent body = .ok rs) (mem
     rw [ViveProofs.CoreSyntax.File.fields_eq] at rows
     exact .inr ⟨src,ys,rows,y,hit,rfl⟩
 
-private theorem places {rs : List ExpandedRow} (h : contribute grouped path fs codes rs acc = .ok out)
+private theorem places {rs : List ExpandedRow} (h : contribute grouped path fs codes lines sites rs acc = .ok out)
     (mem : r ∈ out.toList) : r ∈ acc.toList ∨ ∃ item ∈ rs, FragmentPiece grouped path codes item r := by
   cases rs with
   | nil =>
@@ -62,7 +62,7 @@ private theorem places {rs : List ExpandedRow} (h : contribute grouped path fs c
     rw [contribute] at h
     dsimp only at h
     split at h
-    · generalize eq : tail.span (fun r => indent x < indent r) = pair at h
+    · generalize eq : tail.span (follows sites true (indent x)) = pair at h
       obtain ⟨body,next⟩ := pair
       have cut := CoreSyntax.cut_iff.mp eq
       obtain ⟨fresh,ok,more⟩ := bind_ok h
@@ -84,7 +84,7 @@ decreasing_by
   · simp
   · rw [cut.source,List.length_cons,List.length_append]; omega
 
-theorem fragmentSource (h : fragments grouped path fs codes rs = .ok out) (mem : r ∈ out.toList) :
+theorem fragmentSource (h : fragments grouped path fs codes lines sites rs = .ok out) (mem : r ∈ out.toList) :
     ∃ item ∈ rs.toList, FragmentPiece grouped path codes item r := by
   unfold fragments at h
   split at h
@@ -96,7 +96,7 @@ theorem fragmentSource (h : fragments grouped path fs codes rs = .ok out) (mem :
 def Piece (grouped : Bool) (path : String) (codes : Codes) (parent r : ExpandedRow) :=
   ∃ before, FragmentPiece grouped path codes parent before ∧ Rewritten codes before r
 
-theorem materialized (h : materialize grouped path fs codes rs = .ok out) (mem : r ∈ out.toList) :
+theorem materialized (h : materialize grouped path fs codes lines sites rs = .ok out) (mem : r ∈ out.toList) :
     ∃ item ∈ rs.toList, Piece grouped path codes item r := by
   unfold materialize at h
   obtain ⟨expanded,frags,h⟩ := bind_ok h

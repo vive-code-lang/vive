@@ -43,7 +43,8 @@ pub fn caller(n:word):word => sizeof<Grid>() +% sizeof<t.Tile>() +% n
     def test_named_literal_rows(self):
         rows = self.work / 'rows.vive'
         rows.write_text("""pub static table Measures
-  expand left 1, (expand, right, 3)
+  expand left 1, (
+expand, right, 3)
   /* ignore
 static table Hidden
   */
@@ -67,7 +68,8 @@ pub family Metric name collection
 places: word
 static codes Sample lookup sample_id
   static for i, _ _ _ in Measures
-    expand Member slot_{i}
+    expand Member(
+slot_{i})
       low,
       at_{i}
 instantiate Metric measure Measures
@@ -113,7 +115,7 @@ pub fn caller(n) -> first second hits
             ('import other (Measures)\n' + source, "duplicate import selection 'Measures'"),
             ('codes Measures = a b\n' + source, "ambiguous collection 'Measures'"),
             (source.replace('_ item weight in', 'item weight in'), "has 3 columns, found 2 binders"),
-            ('static table Broken\n  left 1, right\n' + source, 'expected 2 columns in static table row, found 1'),
+            ('static table Broken\n  (left,\n1), right\n' + source, '3:5: S_SYNTAX: expected 2 columns in static table row, found 1'),
             (operators.replace('combine factor in', 'combine in'), 'has 2 columns, found 1 binders'),
             (operators.replace('+% 1,', '+%1,'), 'expected a standalone infix operator'),
             (operators.replace('+% 1,', '1+%,'), 'expected a standalone infix operator'),

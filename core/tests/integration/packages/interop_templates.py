@@ -23,7 +23,8 @@ Operation::{member}.lane)
       static if (lane ==
 Lane::Pair)
         static span := nameof(Lane, lane)
-        (lo_{member}_{span} hi_{member}_{span})
+        (lo_{member}_{span} # )
+hi_{member}_{span})
 
 family PairEnd(name)
   static position := (
@@ -218,7 +219,8 @@ def literal_row_templates(tmp):
 pub static table Factors =
   left 2
   static for key coefficient in [left 3, right 5]
-    (key, coefficient)
+    (key,
+coefficient)
 pub static table Shape
   left 7, right 0
 pub static table Single

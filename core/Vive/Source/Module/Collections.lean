@@ -13,7 +13,7 @@ def codeHeaders (file : String) (rows : Array Headers.HeaderRow) (types : Surfac
   let qualify := fun n => types.getD n n
   rows.foldl (init := ({} : Surface.Frame.Codes)) fun state r => Id.run do
     if staticTable r.slice && !generatedTable r.slice then
-      let text := r.slice.str.extract r.slice.startPos ⟨(Rows.endIndented r.slice.str r.after).byte⟩
+      let text := r.slice.str.extract r.slice.startPos ⟨(Rows.bodyEnd r.slice.str r.after).byte⟩
       let .ok d := Surface.Frame.LiteralTable.read file text r.number | return state
       let name := qualify d.header.words[2]!
       let d := {d with header := {d.header with content := .text ["static","table",name]}}

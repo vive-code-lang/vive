@@ -111,7 +111,9 @@ pub codes Variant columns current = First kind:u8<Labels> = First
     # Run identical column lookups in the source provider and its archive consumer.
     reporting = """static codes ReportedKey lookup key_reported by text columns text:bytes
   static for (part,tag) in [(Pieces,Ending)]
-    (first second) (.. "/" ..Labels.label ..{part}.value {part}::{tag}.value)
+    (first second expand
+fragment) (.. "/" ..Labels.label
+..{part}.value {part}::{tag}.value)
 static for (member,wire,_,_) in Channel
   fn reported_{member}() -> n:word => wire
 fn reported_at_end(row: ref<array<word,Kind::Small>>) -> value:word => row[32]?
@@ -147,6 +149,7 @@ pub fn reported() -> value:word
   guard index_key(Index.label[2])? == 2
   guard io_key("io/input\\0")? == 0, io_key("io/output\\0")? == 1
   guard key_reported(b"second/one\\xffA\\x007\\x007")? == 1
+  guard key_reported(b"expand/one\\xffA\\x007\\x007")? == 2
   guard Index.group[2] == 17 && Tokens.row[2] == 2
   static for (_,left) in Groups
     static for (_,right) in Groups

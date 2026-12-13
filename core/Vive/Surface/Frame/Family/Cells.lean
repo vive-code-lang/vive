@@ -113,10 +113,10 @@ def moreTableRows : Parse Bool := do
   unless ← accept "," do return false
   return (← peek).text != "<eof>"
 
-def locatedRow : Parse (Nat × Array String) := do
-  return ((← peek).column,← tableRow)
+def locatedRow : Parse (Site × Array String) := do
+  return ((← peek).toSite,← tableRow)
 
-def tableLine : Parse (Array (Nat × Array String)) := series locatedRow moreTableRows
+def tableLine : Parse (Array (Site × Array String)) := series locatedRow moreTableRows
 
 def tableName : Parse (Bool × Token) := do
   let exported ← accept "pub"

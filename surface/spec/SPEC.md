@@ -2460,7 +2460,7 @@ fn boundary tag:word -> yes:word = tag in Event::[Start, Stop]
 
 A static row inside a logical procedure supplies whole names and parts of names. With `name` bound to `Red`, `Color::{name}` selects `Color::Red` and `shade_{name}(x)` calls `shade_Red(x)`. Nested rows can use qualified names from an outer row. [Static calls](../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller)
 
-A `static table` names literal rows for reuse in `static for`, `static expand` and `static codes`. Each indented line supplies one or more rows separated by commas. A row consists of space-separated cells or a parenthesized tuple. The first row establishes the width, and each selector binds that many fields. Use `_` for a field you want to skip. The compiler keeps repeated rows in source order and resolves symbols in the generated declarations or statements.
+A `static table` names literal rows for reuse in `static for`, `static expand` and `static codes`. An indented line starts one or more comma-separated rows. A row consists of space-separated cells or a parenthesized tuple. The tuple may span lines at any indentation. The first row establishes the width, and each selector binds that many fields. Use `_` for a field you want to skip. The compiler keeps repeated rows in source order and resolves symbols in the generated declarations or statements.
 
 ```vive
 static table Contributions
@@ -2577,7 +2577,7 @@ read its defining file's codes and tables. A selector supplied through
 an argument keeps the caller's scope.
 [Derived catalog](../SYNTAX.md#derive-a-catalog)
 
-In a projected row, `(alias_{member} member)` names two entries with the same cells. The compiler substitutes the loop bindings and expands each group before sorting. Place `order by name` before the first member row, after any schema, to sort the expanded rows lexically by member name before the compiler assigns values. Duplicate names are errors. Name lookup, lookup by a byte column, static iteration and the C header all use this final order. [Combining code families](../../core/design/packages.md#derive-a-lookup-from-several-code-families)
+In a projected row, `(alias_{member} member)` names two entries with the same cells. A parenthesized name list or fragment argument list may span physical lines. The current iteration binds each operand, and any supplied block begins after the closing parenthesis. Names in the list stay literal even if they spell `expand` or `fragment`. The compiler substitutes the loop bindings and expands each group before sorting. Place `order by name` before the first member row, after any schema, to sort the expanded rows lexically by member name before the compiler assigns values. Duplicate names are errors. Name lookup, lookup by a byte column, static iteration and the C header all use this final order. [Combining code families](../../core/design/packages.md#derive-a-lookup-from-several-code-families)
 
 A parenthesized byte cell joins its pieces after static substitution. A quoted
 piece supplies its literal bytes, and `..` supplies the exact member name. For example, the row

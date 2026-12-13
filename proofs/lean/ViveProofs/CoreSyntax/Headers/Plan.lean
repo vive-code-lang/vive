@@ -5,7 +5,7 @@ import ViveProofs.CoreSyntax.Headers.Codes
 import ViveProofs.CoreSyntax.Headers.Prefix.Interface
 
 /-! Header processing at one authored row. A code declaration
-    claims its rows through a standalone end. An interface or product
+    claims its indented members. An interface or product
     ends at the next top-level lexical row. A logical declaration
     records its header under the current scope. -/
 namespace ViveProofs.CoreSyntax.Headers
@@ -94,8 +94,17 @@ def CodeGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cu
       exported := Vive.Source.RowHead.begins r.slice ["pub"]
       body := Vive.Surface.Frame.CodeColumns.annotate d.body} = .ok (t,ds)
 
+def indentedStop (text : String) (r : Row) :=
+  if Vive.Source.staticTable r.slice then (File.findBy Vive.Source.Rows.bodyStep r.after 0 (remaining text r.after)).1
+  else boundary text r
+
+theorem indentedStop_eq (h : CursorAt text r.after) : indentedStop text r =
+    (if Vive.Source.staticTable r.slice then Vive.Source.Rows.bodyEnd text r.after else endIndented text r.after) := by
+  obtain ⟨_,tail⟩ := remaining_trace h
+  simp only [indentedStop,Vive.Source.Rows.bodyEnd,tail.seekBy_eq,boundary_eq h]
+
 def IndentedGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cursor) (ds : Array Declaration) :=
-  stop = boundary text r ∧ ctx.indented s (text.extract r.slice.startPos ⟨stop.byte⟩) r.number = .ok (t,ds)
+  stop = indentedStop text r ∧ ctx.indented s (text.extract r.slice.startPos ⟨stop.byte⟩) r.number = .ok (t,ds)
 
 def Plan (text : String) (ctx : Context) (r : Row) (s t : Scope) (entry : Entry) : Prop :=
   if s.physicalBody then t = {s with physicalBody := Vive.Source.procedureRow true r.slice} ∧ entry = .skip
@@ -137,7 +146,7 @@ theorem plan_iff (row : File.Authored text r) (at_ : CursorAt text r.after) (ctx
     · rintro ⟨_,ds,decl,rfl,rfl⟩; exact ⟨_,ds,⟨_,⟨rfl,rfl⟩,decl⟩,rfl⟩
     · rintro ⟨_,ds,⟨_,⟨rfl,rfl⟩,decl⟩,rfl⟩; exact ⟨_,ds,decl,rfl,rfl⟩
   split
-  · simp only [row.source,IndentedGroup,boundary_eq at_,bind_iff,Prod.exists,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
+  · simp only [row.source,IndentedGroup,indentedStop_eq at_,bind_iff,Prod.exists,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
     constructor
     · rintro ⟨_,ds,decl,rfl,rfl⟩; exact ⟨_,ds,⟨rfl,decl⟩,rfl⟩
     · rintro ⟨_,ds,⟨rfl,decl⟩,rfl⟩; exact ⟨_,ds,decl,rfl,rfl⟩
@@ -184,7 +193,7 @@ theorem Plan.resume (h : Plan text ctx r s t (.group stop ds)) (cur : CursorAt t
   · exact cur
   · rw [eq,boundary_eq cur]; exact cur.seekBy _ _
   · exact rows.resume cur
-  · rw [eq,boundary_eq cur]; exact cur.seekBy _ _
+  · rw [eq,indentedStop_eq cur]; split <;> exact cur.seekBy _ _
   · exact cur.through auth _
 
 theorem Plan.logical (h : Plan text ctx r s t (.logical head)) :

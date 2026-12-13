@@ -2393,7 +2393,8 @@ pub static table Utf8Splits
 In `static for name backward in Utf8Splits`, the first copy binds
 `name` to `split` and `backward` to `0`. The next binds them to
 `rsplit` and `1`. The table can come from an imported module.
-Put each row on its own line or separate rows with commas. A named
+Start each row on its own line or separate rows with commas. A
+parenthesized tuple such as `(rsplit, 1)` can span lines. A named
 table keeps the spelling of every cell. Even if a fragment has a
 parameter named `split`, the first cell above still supplies `split`.
 To substitute a parameter or a local static binding, write an inline

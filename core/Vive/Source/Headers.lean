@@ -347,7 +347,7 @@ def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope ×
     let (next,ds) ← ctx.codes s {d with exported := RowHead.begins slice ["pub"], body := Frame.CodeColumns.annotate d.body}
     return (next,.group stop ds)
   if indentedHead slice then
-    let stop := Rows.endIndented slice.str r.after
+    let stop := if staticTable slice then Rows.bodyEnd slice.str r.after else Rows.endIndented slice.str r.after
     let (next,ds) ← ctx.indented s (slice.str.extract slice.startPos ⟨stop.byte⟩) r.number
     return (next,.group stop ds)
   if Bodies.isSignatureDeclaration slice then

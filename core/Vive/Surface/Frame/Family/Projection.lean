@@ -55,12 +55,14 @@ def select (codes : Codes) (path : String) (row : ExpandedRow) (env : Substituti
 
 def indent (row : ExpandedRow) := FamilyBody.padding row.text
 
-/-- Split a grouped row after substituting its names and cells. Sorting
-    and lookup then see each member with the same authored source line. -/
-def members (grouped : Bool) (row : ExpandedRow) : Array ExpandedRow :=
-  if !grouped || row.text.toSubstring.trimLeft.front != '(' then #[row] else
-    let line : Source.Line := ⟨row.origin.number,Source.tokens row.text,none,1⟩
-    ((CodeColumns.groupedRow line).map fun child =>
+/-- Share a member's cells after substituting each physical operand.
+    A literal table retains its tuple. Both use the first row's site. -/
+def members (grouped : Bool) (row : ExpandedRow) (more : List ExpandedRow) : Array ExpandedRow :=
+  if more.isEmpty && (!grouped || row.text.toSubstring.trimLeft.front != '(') then #[row] else
+    let words := (row::more).flatMap fun r => Source.tokens r.text
+    let line : Source.Line := ⟨row.origin.number,words,none,1⟩
+    let entries := if grouped then CodeColumns.groupedRow line else [line]
+    (entries.map fun child =>
       {text := "  " ++ String.intercalate " " child.words, origin := {number:=row.origin.number}}).toArray
 
 /-- Catalogs and declaration bodies share a selector. Parentheses continue
@@ -110,8 +112,11 @@ def continuations (rows : List ExpandedRow) : Std.HashSet Nat := Id.run do
     depth := Source.Rows.nesting row.text.toSubstring depth
   return sites
 
-def inside (sites : Std.HashSet Nat) (margin : Nat) (row : ExpandedRow) :=
-  margin < indent row || sites.contains row.origin.number
+@[inline] def follows (sites : Std.HashSet Nat) (block : Bool) (margin : Nat) (row : ExpandedRow) :=
+  block && margin < indent row || sites.contains row.origin.number
+
+def bindMore (margin : Nat) (env : Substitution.Bindings) (r : ExpandedRow) :=
+  Substitution.instantiate r.origin r.text (min margin (indent r)) env "  "
 
 def emit (grouped : Bool) (codes : Codes) (path : String) (lines : Array String) (sites : Std.HashSet Nat)
     (env : Substitution.Bindings) (margin : Nat) (rows : List ExpandedRow) (out : Array ExpandedRow) (previous : Option Bool := none)
@@ -121,17 +126,17 @@ def emit (grouped : Bool) (codes : Codes) (path : String) (lines : Array String)
   unless indent row == margin do failAt path site "S_SYNTAX" "inconsistent code row indentation"
   match ← action codes path lines row env previous read with
   | none =>
-    let bindRow := fun (r : ExpandedRow) => Substitution.instantiate r.origin r.text margin env "  "
-    let bound := bindRow row
-    if FamilyFragment.invokes bound then
-      let (body,rest) := tail.span (fun r => margin < indent r)
-      emit grouped codes path lines sites env margin rest (out.push bound ++ (body.map bindRow).toArray) none read
-    else emit grouped codes path lines sites env margin tail (out ++ members grouped bound) none read
+    let bound := Substitution.instantiate row.origin row.text margin env "  "
+    let call := FamilyFragment.invokes bound
+    let (body,rest) := tail.span (follows sites call margin)
+    let more := body.map (bindMore margin env)
+    let entries := if call then (bound::more).toArray else members grouped bound more
+    emit grouped codes path lines sites env margin rest (out ++ entries) none read
   | some (stop, .binding name value) =>
     emit grouped codes path lines sites (env.insert name value) margin (tail.dropWhile (·.origin.number ≤ stop)) out none read
   | some (stop, .rows f test) =>
     let rest := tail.dropWhile (·.origin.number ≤ stop)
-    let (body,next) := rest.span (inside sites margin)
+    let (body,next) := rest.span (follows sites true margin)
     let first :: _ := body | failAt path site "S_SYNTAX" "expected an indented code row"
     let out ← f.rows.foldlM (fun acc values =>
       emit grouped codes path lines sites (env.insertMany (Substitution.columns f.names values)) (indent first) body acc none read) out
@@ -168,22 +173,27 @@ def contribution (grouped : Bool) (path : String) (families : TemplateScope) (co
     (source.locateError (some path))
   return members_.map fun r => {text:=r.text,origin:={number:=row.origin.number}}
 
+/-- A shared name list can emit a row spelled `expand ...`. An
+    invocation, including a bound command, comes from outside such a list. -/
+def calls (lines : Array String) (row : ExpandedRow) :=
+  FamilyFragment.invokes row && lines[row.origin.number-1]!.toSubstring.trimLeft.front != '('
+
 /-- Bind each supplied block to its own invocation after the outer table
     selectors have run. The ordinary fragment expander owns splicing. -/
 def contribute (grouped : Bool) (path : String) (families : TemplateScope) (codes : Codes)
-    (rows : List ExpandedRow) (out : Array ExpandedRow) : Except String (Array ExpandedRow) := do
+    (lines : Array String) (sites : Std.HashSet Nat) (rows : List ExpandedRow) (out : Array ExpandedRow) : Except String (Array ExpandedRow) := do
   let row :: rest := rows | return out
-  if FamilyFragment.invokes row then
-    let (body,next) := rest.span (fun r => indent row < indent r)
+  if calls lines row then
+    let (body,next) := rest.span (follows sites true (indent row))
     let fresh ← contribution grouped path families codes row body
-    contribute grouped path families codes next (out ++ fresh)
-  else contribute grouped path families codes rest (out.push row)
+    contribute grouped path families codes lines sites next (out ++ fresh)
+  else contribute grouped path families codes lines sites rest (out.push row)
 partial_fixpoint
 
 def fragments (grouped : Bool) (path : String) (families : TemplateScope) (codes : Codes)
-    (rows : Array ExpandedRow) : Except String (Array ExpandedRow) := do
-  unless rows.any FamilyFragment.invokes do return rows
-  contribute grouped path families codes rows.toList #[]
+    (lines : Array String) (sites : Std.HashSet Nat) (rows : Array ExpandedRow) : Except String (Array ExpandedRow) := do
+  unless rows.any (calls lines) do return rows
+  contribute grouped path families codes lines sites rows.toList #[]
 
 /-- Substitute a visible column after loop and fragment expansion. The
     published rows use only ordinary byte literals, including in lookup keys. -/
@@ -204,8 +214,8 @@ def spliceRow (codes : Codes) (path : String) (row : ExpandedRow) : Except Strin
   | .error msg => failAt path (Site.atPosition row.origin.number (indent row+1)) "S_SYNTAX" msg
 
 def materialize (grouped : Bool) (path : String) (families : TemplateScope) (codes : Codes)
-    (rows : Array ExpandedRow) : Except String (Array ExpandedRow) := do
-  let rows ← fragments grouped path families codes rows
+    (lines : Array String) (sites : Std.HashSet Nat) (rows : Array ExpandedRow) : Except String (Array ExpandedRow) := do
+  let rows ← fragments grouped path families codes lines sites rows
   if grouped then rows.mapM (spliceRow codes path) else return rows
 
 def label (r : ExpandedRow) := (Source.tokens r.text).head!.takeWhile (· != '=')
@@ -264,8 +274,9 @@ def expand (path : String) (lines : Array String) (pos : Nat)
     let grouped := raw.head? != some "table"
     let entries := if sorted then body.drop 1 else body
     let read := (headers path lines (pos+1) stop).read
-    let expanded ← emit grouped index.codes path lines (continuations entries) {} (indent schema) entries #[] none read
-    let expanded ← materialize grouped path families index.codes expanded
+    let sites := continuations entries
+    let expanded ← emit grouped index.codes path lines sites {} (indent schema) entries #[] none read
+    let expanded ← materialize grouped path families index.codes lines sites expanded
     let entries := if sorted then byName expanded else expanded
     let columns := if attributes then #[schema] else #[]
     let data := if layout.isSome then entries else columns ++ entries

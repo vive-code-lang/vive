@@ -77,15 +77,20 @@ private theorem schema {row : ExpandedRow} (input : Written lines.toList)
   · rwa [fields.1]
 
 private theorem leaf {r : ExpandedRow} (raw : Single text) (valid : Environment env)
-    (entry : r ∈ (Parser.Family.Projection.emittedRows grouped {text,origin} k env).toList) : Single r.text := by
-  have one : Single (Vive.Surface.Frame.Substitution.instantiate origin text k env "  ").text := by
+    (entry : Parser.Family.Projection.Entry src grouped {text,origin} k env r)
+    (others : ∀ a, src a → Single a.text) : Single r.text := by
+  have one (r : ExpandedRow) (n) (src : Single r.text) :
+      Single (Vive.Surface.Frame.Substitution.instantiate r.origin r.text n env "  ").text := by
     unfold Single
     simp only [String.toList,output]
-    exact ordinary raw (by decide : Single "  ") valid
-  unfold Parser.Family.Projection.emittedRows Parser.Family.Projection.boundRow at entry
+    exact ordinary src (by decide : Single "  ") valid
   rcases Parser.Family.Projection.spelling entry with rfl | ⟨cells,sub,rfl⟩
-  · exact one
-  · have kept : Written cells := fun _ m => words one _ (sub m)
+  · exact one _ k raw
+  · have kept : Written cells := by
+      intro w mem
+      rcases sub w mem with first | ⟨a,hit,token⟩
+      · exact words (one _ k raw) w first
+      · exact words (one a _ (others _ hit)) w token
     exact Single.append (by decide) (kept.join (by decide))
 
 private theorem concat (h : Written xs) (init : Single s) : Single (xs.foldl (· ++ ·) s) := by
@@ -154,13 +159,18 @@ theorem file (h : Parser.Family.Projection.Expansion path lines pos previous fs 
   · obtain ⟨_,frag,projected⟩ := piece
     apply rewritten scope projected
     rcases frag with rfl | ⟨src,ys,plan,y,hit,rfl⟩
-    · exact leaf (rows _ (Array.mem_toList_iff.mpr (Array.getElem_mem hj))) valid entry
+    · apply leaf (rows _ (Array.mem_toList_iff.mpr (Array.getElem_mem hj))) valid entry
+      rintro _ ⟨i,hi,rfl⟩
+      exact rows _ (Array.mem_toList_iff.mpr (Array.getElem_mem hi))
     · obtain ⟨r,mem,env,_,env_,_,entry⟩ := Parser.Family.Projection.origin plan (binds scope) (by intro k v eq; simp at eq) hit
       obtain ⟨i,live,_,rfl⟩ := Parser.Family.Projection.physical_member mem
       have text : Written (Parser.Family.Projection.physical src.source).toList := by
         simpa [Parser.Family.Projection.physical,Written,Single] using ((Text.splitOn_iff src.source '\n').mp rfl).clean
       change Single y.text
-      exact leaf (text _ (Array.mem_toList_iff.mpr (Array.getElem_mem live))) env_ entry
+      apply leaf (text _ (Array.mem_toList_iff.mpr (Array.getElem_mem live))) env_ entry
+      intro a hit
+      obtain ⟨j,hj,_,rfl⟩ := Parser.Family.Projection.physical_member hit
+      exact text _ (Array.mem_toList_iff.mpr (Array.getElem_mem hj))
 
 end Projection
 

@@ -253,15 +253,7 @@ partial_fixpoint
 end Body
 
 /-- Code members and literal table cells can spell fragment keywords. -/
-def tableMask (p : FamilyPass.Prepared) : List Nat := Id.run do
-  let mut inside := false
-  let mut rows := Source.Rows.literalRows p.rows ExpandedRow.text
-  for h : i in [:p.rows.size] do
-    let r := p.rows[i]
-    if Source.staticTable r.text.toSubstring then inside := true
-    else if inside && Source.Rows.topLevel r.text.toSubstring then inside := false
-    else if inside && invokes r then rows := (i+1)::rows
-  return rows
+def tableMask (p : FamilyPass.Prepared) := Source.Rows.literalRows p.rows ExpandedRow.text
 
 def hidden (p : FamilyPass.Prepared) : Std.HashSet Nat := .ofList (tableMask p)
 

@@ -93,27 +93,26 @@ attribute [local irreducible] Substitution.instantiate
 def boundRow (margin : Nat) (env : Substitution.Bindings) (r : ExpandedRow) :=
   Substitution.instantiate r.origin r.text margin env "  "
 
+def payload (grouped : Bool) (margin : Nat) (env : Substitution.Bindings) (r : ExpandedRow) (body : List ExpandedRow) :=
+  let bound := boundRow margin env r
+  let more := body.map (bindMore margin env)
+  if FamilyFragment.invokes bound then bound::more else (members grouped bound more).toList
+
 mutual
   /-- Nesting extends the bindings only within the indented body. -/
   inductive Rows (grouped : Bool) (codes : Codes) (path : String) (lines : Array String) (sites : Std.HashSet Nat) :
       Substitution.Bindings → Option Bool → Nat → List ExpandedRow → List ExpandedRow → Prop where
     | nil : Rows grouped codes path lines sites env prev margin [] []
     | row (align : indent r = margin) (plain : Choice codes path lines r env prev none)
-        (single : ¬FamilyFragment.invokes (boundRow margin env r))
-        (rest : Rows grouped codes path lines sites env none margin tail out) :
-        Rows grouped codes path lines sites env prev margin (r::tail)
-          ((members grouped (boundRow margin env r)).toList ++ out)
-    | supplied (align : indent r = margin) (plain : Choice codes path lines r env prev none)
-        (call : FamilyFragment.invokes (boundRow margin env r) = true)
-        (cut : CoreSyntax.Cut (fun r => margin < indent r) tail body next_)
+        (cut : CoreSyntax.Cut (follows sites (FamilyFragment.invokes (boundRow margin env r)) margin) tail body next_)
         (rest : Rows grouped codes path lines sites env none margin next_ out) :
         Rows grouped codes path lines sites env prev margin (r::tail)
-          ((r::body).map (boundRow margin env) ++ out)
+          (payload grouped margin env r body ++ out)
     | binding (align : indent r = margin) (read : Choice codes path lines r env prev (some (stop, .binding key_ value_)))
         (rest : Rows grouped codes path lines sites (env.insert key_ value_) none margin (tail.dropWhile (·.origin.number ≤ stop)) out) :
         Rows grouped codes path lines sites env prev margin (r::tail) out
     | loop (align : indent r = margin) (read : Choice codes path lines r env prev (some (stop, .rows f test)))
-        (cut : CoreSyntax.Cut (inside sites margin)
+        (cut : CoreSyntax.Cut (follows sites true margin)
           (tail.dropWhile (·.origin.number ≤ stop)) (first::body) next_)
         (each : Copies grouped codes path lines sites env f.names (indent first) (first::body) f.rows.toList expanded)
         (rest : Rows grouped codes path lines sites env test margin next_ out) :
@@ -162,16 +161,14 @@ theorem emitted (h : emit grouped codes path lines sites env m rows acc prev = .
       cases d with
       | none =>
         dsimp only at h
-        split at h
-        next call =>
-          generalize eq : tail.span (fun r => m < indent r) = pair at h
-          obtain ⟨body,next⟩ := pair
-          have cut := CoreSyntax.cut_iff.mp eq
-          obtain ⟨ys,rest,b⟩ := emitted h (fun y mem => tail_ y (cut.source.symm ▸ List.mem_append_right _ mem))
-          exact ⟨_,.supplied (beq_iff_eq.mp aligned) step call cut rest,by simpa [List.append_assoc,boundRow] using b⟩
-        next single =>
-          obtain ⟨ys,rest,b⟩ := emitted h tail_
-          exact ⟨_,.row (beq_iff_eq.mp aligned) step single rest,by simpa [List.append_assoc,boundRow] using b⟩
+        generalize eq : tail.span (follows sites (FamilyFragment.invokes (Substitution.instantiate r.origin r.text m env "  ")) m) = pair at h
+        obtain ⟨body,next⟩ := pair
+        have cut := CoreSyntax.cut_iff.mp eq
+        obtain ⟨ys,rest,b⟩ := emitted h (fun y mem => tail_ y (cut.source.symm ▸ List.mem_append_right _ mem))
+        refine ⟨_,.row (beq_iff_eq.mp aligned) step cut rest,?_⟩
+        by_cases call : FamilyFragment.invokes (boundRow m env r)
+        all_goals unfold boundRow at call
+        all_goals simpa [List.append_assoc,payload,boundRow,call] using b
       | some pair =>
         obtain ⟨stop,op⟩ := pair
         cases op with
@@ -181,7 +178,7 @@ theorem emitted (h : emit grouped codes path lines sites env m rows acc prev = .
           exact ⟨ys,.binding (beq_iff_eq.mp aligned) step rest,b⟩
         | rows f test =>
           dsimp only at h
-          generalize eq : (tail.dropWhile (·.origin.number ≤ stop)).span (inside sites m) = pair at h
+          generalize eq : (tail.dropWhile (·.origin.number ≤ stop)).span (follows sites true m) = pair at h
           obtain ⟨body,next⟩ := pair
           cases body with
           | nil => contradiction

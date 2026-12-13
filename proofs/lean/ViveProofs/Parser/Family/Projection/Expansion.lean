@@ -119,7 +119,7 @@ def Intro (path : String) (words : List String) (exported : Bool) (number : Nat)
 def Contributions (grouped : Bool) (path : String) (fs : TemplateScope) (codes : Codes) (lines : Array String)
     (margin : Nat) (source expanded : List ExpandedRow) :=
   ∃ bound raw : Array ExpandedRow, Rows grouped codes path lines (continuations source) {} none margin source bound.toList ∧
-    materialize grouped path fs codes bound = .ok raw ∧ expanded = raw.toList
+    materialize grouped path fs codes lines (continuations source) bound = .ok raw ∧ expanded = raw.toList
 
 def Expansion (path : String) (lines : Array String) (pos : Nat)
     (previous : Array ExpandedRow) (fs : TemplateScope) (books index : Prefix) (after_ : Nat) (out : List ExpandedRow) :=

@@ -130,7 +130,7 @@ namespace Rows
 
 inductive Section where
   | declarations
-  | catalog (literal : Bool)
+  | catalog (literal : Bool) (depth : Nat)
   | procedure
   | continued (depth : Nat) (header : List String)
 
@@ -148,15 +148,17 @@ private def Section.group (row : Substring) (depth : Nat) (header : List String 
 private def Section.start (row : Substring) : Section × Bool :=
   if !topLevel row then (Section.group row 0,false)
   else if procedureRow false row then (.procedure,true)
-  else if Headers.numericTableHead row || staticCodes row then (.catalog false,true)
-  else if codesHead row then (.catalog true,true)
+  else if Headers.numericTableHead row || staticCodes row then (.catalog false 0,true)
+  else if codesHead row || staticTable row then (.catalog (!generatedTable row) 0,true)
   else (Section.group row 0,true)
 
 /-- Classify one visible row and advance to the section containing the next.
     Code names, instruction labels and grouped operands can spell directives. -/
 @[inline] def Section.advance (s : Section) (row : Substring) : Section × Bool :=
   match s with
-  | .catalog _ => if topLevel row then Section.start row else (s,false)
+  | .catalog literal depth =>
+    if depth == 0 && topLevel row then Section.start row
+    else (.catalog literal (nesting row depth),false)
   | .procedure => (if procedureRow true row then s else .declarations,false)
   | .continued depth header => (Section.group row depth header,false)
   | .declarations => Section.start row
@@ -175,9 +177,9 @@ private def Section.start (row : Substring) : Section × Bool :=
   for h : i in [:rows.size] do
     let row := (text rows[i]).toSubstring
     let (next,visible) := section_.advance row
-    if (section_ matches .continued ..) ||
+    if (section_ matches .continued .. | .catalog _ (_+1)) ||
         ((section_ matches .procedure) && (Bodies.isPlaceDeclaration row || Bodies.isSignatureDeclaration row)) ||
-        ((section_ matches .catalog true) && !visible) then
+        ((section_ matches .catalog true _) && !visible) then
       inside := (i+1) :: inside
     section_ := next
   return inside

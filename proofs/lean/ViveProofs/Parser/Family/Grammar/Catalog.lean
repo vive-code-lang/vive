@@ -50,8 +50,8 @@ theorem row (read : Reads Frame.Family.tableRow s vs t) :
     exact ⟨by simpa using List.length_pos_iff.mpr seq.nonempty,
       true,rfl,_,_,reads_accept_yes.mp left,cells seq rfl,reads_expect.mp right⟩
 
-theorem entry (read : Reads Frame.Family.tableLine s line t) (found : (column,vs) ∈ line.toList) :
-    ∃ start stop tuple, column = (token start).column ∧ 0 < vs.size ∧
+theorem entry (read : Reads Frame.Family.tableLine s line t) (found : (site_,vs) ∈ line.toList) :
+    ∃ start stop tuple, site_ = (token start).toSite ∧ 0 < vs.size ∧
       Reads (Frame.Family.row tuple vs.size) start vs stop := by
   obtain ⟨start,stop,h⟩ := (series_iff.mp read).every found
   simp [Frame.Family.locatedRow,eq_comm] at h

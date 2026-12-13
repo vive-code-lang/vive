@@ -5,28 +5,31 @@ import Vive.Surface.Frame.Family.Block
     archived headers. A selector binds those same cells in every scope. -/
 namespace Vive.Surface.Frame.LiteralTable
 
-def readLines (file : Option String) (lines : Array String) (first : Nat) : Except String Source.Declaration := do
+/-- Read an indented table directly from its module or an isolated
+    header. The first ungrouped dedent ends the capture. -/
+def readLines (file : Option String) (lines : Array String) (first : Nat) (start := 0) : Except String Source.Declaration := do
   let path := file.getD "<source>"
-  let (exported,name) ← DeclarationFamily.readLine Family.tableName path lines[0]! first
+  let (exported,name) ← DeclarationFamily.readLine Family.tableName path lines[start]! (first+start)
   let mut rows : Array Source.Line := #[]
-  for i in [1:lines.size] do
-    let raw := lines[i]!
-    unless FamilyBody.content raw do continue
-    let number := first+i
-    let fields ← DeclarationFamily.readLine Family.tableLine path raw number
-    for (column,cells) in fields do
+  let mut next := start+1
+  for i in [start+1:lines.size] do
+    if i < next || !FamilyBody.content lines[i]! then continue
+    if Source.Rows.topLevel lines[i]!.toSubstring then break
+    let (stop,raw) := FamilyBody.group lines i
+    next := stop
+    let fields ← DeclarationFamily.readLine Family.tableLine path raw (first+i)
+    for (site,cells) in fields do
       if !rows.isEmpty && rows[0]!.words.length != cells.size then
-        failAt path (Site.atPosition number column) "S_SYNTAX"
+        failAt path site "S_SYNTAX"
           s!"expected {rows[0]!.words.length} columns in static table row, found {cells.size}"
-      rows := rows.push ⟨number,.text cells.toList,file,column⟩
+      rows := rows.push ⟨site.line,.text cells.toList,file,site.column⟩
   if rows.isEmpty then failAt path name.toSite "S_SYNTAX" "expected rows after static table"
-  return {exported,header := ⟨first,["static","table",name.text],file,1⟩,body := rows}
+  return {exported,header := ⟨first+start,["static","table",name.text],file,1⟩,body := rows}
 
 def read (file : Option String) (text : String) (first : Nat) :=
   readLines file (Source.Comments.templateRows text) first
 
 def capture (path : String) (lines : Array String) (i : Nat) : Except String Source.Declaration :=
-  let stop := FamilyBody.next lines (fun row => Source.Rows.topLevel row.toSubstring) (i+1)
-  readLines path (lines.extract i stop) (i+1)
+  readLines path lines 1 i
 
 end Vive.Surface.Frame.LiteralTable
