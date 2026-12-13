@@ -371,7 +371,7 @@ and `expand WideLane(16, [4 2])` supply rows to the same
 `static if` includes its body
 for a nonzero word. For zero, it selects the optional `static else`
 block at the same margin. Write `static name := expression` or
-`static let name = expression` to bind a checked unsigned word for
+`static name := expression` to bind a constant for
 the following siblings in its scope. A nested selector can use enclosing
 bindings. An assembly fragment can select whole blocks. To select individual
 instructions, put the directives inside `instructions` in an assembly

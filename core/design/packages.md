@@ -597,10 +597,10 @@ static table Fields
 
 static table Masks =
   static for channel shift bits in Fields
-    static let mask = (1 << bits) - 1
+    static mask := (1 << bits) - 1
     (channel, shift, mask)
 
-struct Pixel ..Fields:u8
+record Pixel ..Fields:u8 derive copy forget
 ```
 
 `Masks` has three rows with masks 7, 7 and 3. `Pixel` takes its

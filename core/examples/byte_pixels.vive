@@ -4,23 +4,23 @@ static table Fields
 
 static table Masks =
   static for channel shift bits in Fields
-    static let mask = (1 << bits) - 1
+    static mask := (1 << bits) - 1
     (channel, shift, mask)
 
-struct Pixel ..Fields:u8
+record Pixel ..Fields:u8 derive copy forget
 
-fn pixel code:u8 -> Pixel
+fn pixel(code:u8):Pixel
   tabulate 256
   static expand channel shift mask in Masks
     {channel} := (code >> shift) & mask
   return Pixel(..)
 
-fn encode item:Pixel -> u8
-  let code:u8 = 0
+fn encode(item:Pixel):u8
+  code:u8 := 0
   static for channel shift mask in Masks
     guard item.{channel} <= mask
     code |= item.{channel} << shift
   return code
 
-fn demo -> word
+pub fn demo():word
   return word(encode(pixel(213)?)?)

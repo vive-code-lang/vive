@@ -27,24 +27,17 @@ theorem atLine_iff :
   · rintro ⟨_,v,rfl,rfl⟩; exact ⟨rfl,v⟩
   · rintro ⟨rfl,v⟩; exact ⟨_,v,rfl,rfl⟩
 
-/-- The optional keyword fixes the position of the name and its delimiter. -/
 def BindingPrefix (path : String) (ts : Array Token) (i : Nat) (key : String) (u : Cursor) :=
-  let long := ts[i+1]!.text = "let"
-  ∃ t, Family.Binder true {path,tokens:=ts,pos:=if long then i+2 else i+1} key t ∧
-    (token t).text = (if long then "=" else ":=") ∧ advance t = u
+  ∃ t, Family.Binder true {path,tokens:=ts,pos:=i+1} key t ∧ (token t).text = ":=" ∧ advance t = u
 
-private theorem marked_iff : Pass.finish (Frame.Family.parameter true <* expect mark) s = .ok (key,u) ↔
-    ∃ t, Family.Binder true s key t ∧ (token t).text = mark ∧ advance t = u := by
+theorem binder_iff : binder path ts i = .ok (key,u) ↔ BindingPrefix path ts i key u := by
+  unfold binder BindingPrefix
   rw [finish_iff]
-  change Reads (Frame.Family.parameter true >>= fun x => expect mark >>= fun _ => pure x) s key u ↔ _
+  change Reads (Frame.Family.parameter true >>= fun x => expect ":=" >>= fun _ => pure x) _ key u ↔ _
   simp [Family.binder_iff,and_assoc,exists_and_left]
   constructor
   · rintro ⟨_,t,h,sep,next_,rfl⟩; exact ⟨t,h,sep,next_⟩
   · rintro ⟨t,h,sep,next_⟩; exact ⟨key,t,h,sep,next_,rfl⟩
-
-theorem binder_iff : binder path ts i = .ok (key,u) ↔ BindingPrefix path ts i key u := by
-  unfold binder Frame.FamilyDirective.bindingHead BindingPrefix
-  by_cases long : ts[i+1]!.text = "let" <;> simp only [beq_iff_eq,long,↓reduceIte] <;> exact marked_iff
 
 def Binding (books : Frame.DeclarationFamily.BookSource) (path : String) (ts : Array Token) (i : Nat) (key text : String) (stop : Nat) :=
   ∃ t, BindingPrefix path ts i key t ∧ Line ts ts[i]!.line t.pos stop ∧
@@ -52,9 +45,9 @@ def Binding (books : Frame.DeclarationFamily.BookSource) (path : String) (ts : A
 
 theorem Binding.progress (h : Binding books path ts i key text stop) : i < stop := by
   obtain ⟨_,⟨t,name,_,rfl⟩,run,_⟩ := h
-  have pos : (if ts[i+1]!.text = "let" then i+2 else i+1) < t.pos := name.span.2
+  have pos : i+1 < t.pos := name.span.2
   have last : t.pos+1 ≤ stop := run.forward
-  split at pos <;> omega
+  omega
 
 theorem binding_iff : Frame.StaticWord.read books path ts i = .ok (key,text,stop) ↔ Binding books path ts i key text stop := by
   unfold Frame.StaticWord.read Binding

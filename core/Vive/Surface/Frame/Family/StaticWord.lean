@@ -369,8 +369,7 @@ def named (books : DeclarationFamily.BookSource) (path : String) (ts : Array Tok
   value books path words site
 
 def binder (path : String) (ts : Array Token) (i : Nat) :=
-  let (pos,marker) := FamilyDirective.bindingHead ts i
-  Pass.finish (Family.parameter true <* expect marker) {path,tokens:=ts,pos}
+  Pass.finish (Family.parameter true <* expect ":=") {path,tokens:=ts,pos:=i+1}
 
 def lineEnd (tokens : Array Token) (line i : Nat) :=
   (Logical.Rows.scan tokens line false i false (fun j => tokens[j]!.text != "<eof>")).1

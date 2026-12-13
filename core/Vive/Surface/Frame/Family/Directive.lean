@@ -36,23 +36,19 @@ def selection (row : Substring) := keyword? row == some "for"
 def staged (key : Option String) := key.any (["let", "if", "else"].contains ·)
 
 /-- A braced binder may still span three tokens before interpolation. -/
-def shortBinding (ts : Array Token) (i : Nat) : Bool :=
+def isBinding (ts : Array Token) (i : Nat) : Bool :=
   let pos := if ts[i+1]!.text == "{" then i+4 else i+2
   ts[pos]?.any (fun t => t.text == ":=" && t.line == ts[i]!.line)
 
-/-- Both binding forms use the same static initializer and lexical scope. -/
 def operation (ts : Array Token) (i : Nat) :=
-  if shortBinding ts i then "let" else ts[i+1]!.text
-
-def bindingHead (ts : Array Token) (i : Nat) : Nat × String :=
-  if ts[i+1]!.text == "let" then (i+2,"=") else (i+1,":=")
+  if isBinding ts i then "let" else ts[i+1]!.text
 
 /-- Name the directive before selecting a declaration or assembly row. -/
 def control? (row : Substring) : Option String := do
   let key ← keyword? row
   if key == "for" || staged (some key) then return key
   let ts ← (lexFrame "" row.toString 1).toOption
-  guard (shortBinding ts 0)
+  guard (isBinding ts 0)
   return "let"
 
 def control (row : Substring) := (control? row).isSome

@@ -2169,7 +2169,7 @@ static codes Quick =
 `Quick` contains `Poll` and `Check`. If you change `Scan` to `Fast`,
 the compiler includes it too. Numbering starts at zero in the new
 family. To keep the original numbers, bind
-`static let wire = IOAction::{action}` and write `action=wire`.
+`static wire := IOAction::{action}` and write `action=wire`.
 
 Use `static else` at the same indentation to emit a different row.
 The choice introduces no runtime branch or storage.
@@ -2327,7 +2327,7 @@ Cases [1 7, 3 7] (weight, tag) code tag
 For `code == 7` the second example adds both weights. Each row tests
 the current operands, including changes made by a preceding row.
 
-You can also use `static else` and `static let` in the loop or at the
+You can also use `static else` and `static name := value` in the loop or at the
 declaration margin inside a family. Bindings and arithmetic mode changes
 inside an arm end at its dedent. Every declaration loop restores the
 incoming arithmetic mode. If later declarations relied on a directive
@@ -2396,11 +2396,11 @@ fn read_wide(data:bytes, width:word) -> value:word
 For the false case, follow that body with `static else` at the same
 indentation as `static if`. A plain `else` still pairs with a run-time
 `if` in the selected statements.
-You can also write `static let wide = n > 1` followed by `static if wide`.
+You can also write `static wide := n > 1` followed by `static if wide`.
 The ordinary `if` above selects the read at run time.
 
-Write `static name := expression` or `static let name = expression`
-to calculate a Boolean or integer during expansion. Both forms work in a procedure,
+Write `static name := expression`
+to calculate a Boolean or integer during expansion. A binding works in a procedure,
 a declaration template, a generated table or an assembly fragment.
 Use the result in names, loop limits and expressions.
 After `static top := u8(255)`, `static byte := top +% 1` binds zero.
@@ -2433,19 +2433,19 @@ example, to request wrapping addition explicitly.
 
 When several variants share an algorithm, choose its parameters first.
 The [row conversions](../core/std/float16_rows_api.vive) bind
-`static let read = if mode & 2 then 16 else 32` once for each policy.
+`static read := if mode & 2 then 16 else 32` once for each policy.
 The row and cell procedures both use that width. A wrapper with a known
-policy uses `static let id = mode` to call `float16_cells_{id}` directly.
+policy uses `static id := mode` to call `float16_cells_{id}` directly.
 Only callers with a runtime policy expand a choice among the procedures.
 This saves checking a copy of every alternative for every policy.
 An ordinary `if` still requires both branches to be well-typed.
 
 In `static for name in Opcode`, use
 `static if Opcode::{name}.kind == Op::Copy` to select rows by an
-unsigned column. A `static let` can also read a qualified member,
+unsigned column. A static binding can also read a qualified member,
 its `.mask` or its unsigned columns. The compiler resolves these
 names before evaluating the expression. To use the spelling of a
-member in a template, write `static let op = nameof(Op, tag)`. If
+member in a template, write `static op := nameof(Op, tag)`. If
 the tag belongs to `Op::Copy`, then `{op}` expands to `Copy`.
 A number bound to `len` leaves the property in `Opcode.len` unchanged.
 
@@ -2453,9 +2453,9 @@ Test several values with `static if tag in Op::[Copy Add]`. The same
 condition accepts a whole family (`tag in Op::*`), a literal set or an
 interval (`tag in 1..=4`).
 
-Both `static let` and `static if` can use the integer-valued properties
+Static bindings and `static if` can use the integer-valued properties
 of built-in numeric types. Inside `static for F in [f32, f64]`,
-`static let integral = F.exponent_bias + F.fraction_bits` computes the
+`static integral := F.exponent_bias + F.fraction_bits` computes the
 first biased exponent for which all finite values are integral. Use
 `i64.min.bits` for the word encoding of a negative limit and
 `f32.inf.bits` for a floating encoding. This stage runs before type
@@ -3733,7 +3733,7 @@ fragment Swap place a place b
 `saved` in the caller's argument still denotes the field. Names in
 a caller's `..body` block also keep their original meaning. Inside
 `instructions`, a supplied block can use `static if`, `static for` and
-`static let`. An assembly fragment can select its `..body` at most once.
+`static name := value`. An assembly fragment can select its `..body` at most once.
 
 Private bindings include `:=` declarations, typed groups such as
 `a b:T := value`, all groups in a `let`, initialized `using` names,

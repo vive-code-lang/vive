@@ -73,7 +73,7 @@ def targets (tokens : Array Token) : Array String := Id.run do
     return ((Pass.finish traversal c).toOption.map Prod.fst).getD #[]
   if head == "static" then
     if FamilyDirective.operation ts start == "let" then
-      return #[word (FamilyDirective.bindingHead ts start).1]
+      return #[second]
     if Logical.Calls.loopHead ts[start]! ts[start+1]? then
       let .ok (b,_) := Pass.finish (Family.binders true <* Surface.expect "in") { c with pos := start+2 } | return #[]
       return b.names

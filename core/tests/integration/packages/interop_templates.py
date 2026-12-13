@@ -15,16 +15,16 @@ def filtered_catalog(tmp):
     (app / 'lib.vive').write_text("""import lanes (Operation, Lane, Route)
 static codes Parts =
   static for member in Operation
-    static let lane = Operation::{member}.lane
+    static lane := Operation::{member}.lane
     static if lane == Lane::Single
       member
     static else
       static if lane == Lane::Pair
-        static let span = nameof(Lane, lane)
+        static span := nameof(Lane, lane)
         (lo_{member}_{span} hi_{member}_{span})
 
 family PairEnd(name)
-  static let position = Parts::hi_{name}_Pair
+  static position := Parts::hi_{name}_Pair
   fn end_{name}():word => position
 
 static for key in Operation
@@ -35,10 +35,10 @@ static for key in Operation
 
 pub fn last():word => end_Scale()? + end_Move()?
 pub fn route():word
-  static let selected = Route::Pair.lane + Route::Single.lane
+  static selected := Route::Pair.lane + Route::Single.lane
   return selected
 pub fn flags():word
-  static let selected = Operation::Move.bits + Operation::Copy.bits + Operation::Scale.bits
+  static selected := Operation::Move.bits + Operation::Copy.bits + Operation::Scale.bits
   return selected
 """)
     for mode, expected in (("Hidden", 2), ("Single", 3)):
