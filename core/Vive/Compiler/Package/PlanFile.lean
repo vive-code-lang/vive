@@ -39,7 +39,7 @@ def Recipe.summary (r : Recipe) : Json := Id.run do
   let products := r.records.filter Record.reprC
   let out := Json.mkObj [
     ("productSources",toJson (Std.HashSet.ofList (products.map Record.origin)).toList),
-    ("products",toJson ((r.records.filter (fun t => t.reprC || !t.vtable.isEmpty)).map Record.name)),
+    ("products",toJson (r.records.map Record.name)),
     ("symbol",toJson r.symbol), ("root",toJson r.root), ("host",toJson (r.host && !r.symbol.startsWith StorageProvider.cleanupPrefix)),
     ("runtime",toJson r.runtime), ("imports",toJson r.imports), ("states",toJson r.stateTypes),
     ("foreign",toJson (providerOrigins r.bodies storage)), ("inlineForeign",toJson (providerOrigins r.inlineBodies)),

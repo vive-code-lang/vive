@@ -896,6 +896,11 @@ lets callers use `vv_obj_SensorRow`. For an interface `Reader`, use
 `vv_obj_Reader_vtable` for its callbacks. If two modules publish different
 records called `Row`, re-export them under distinct names.
 
+Public names work for opaque values too. A copyable `Payload` has a
+`vv_snapshot_Payload` carrier. For a move-only `Image`, use
+`vv_owned_Image` and `vv_borrow_Image(&image)`. A re-export gives the
+same carrier and its loan operations the new spelling.
+
 Define `VIVE_CPP_NAMES` before including the first package header. In
 C++17 and later, `vive::types::Row` names the existing `vv_obj_Row`
 record or interface. In C++20 with `VIVE_CPP_SPANS` it can also name
@@ -2869,11 +2874,11 @@ owns its own allocation. This avoids reserving a one-element store
 just to hold the record.
 
 ```vive
-record Image pixels:buffer<u32>
+pub record Image pixels:buffer<u32>
 
-fn new_image() -> image:Image = Image(..0)
+pub fn new_image() -> image:Image => Image(..0)
 
-fn row(image:ref<Image>, first count:word) -> part:slice<u32>@image
+pub fn row(image:ref<Image>, first count:word) -> part:slice<u32>@image
   return read_pixels(&image.pixels, first, count)?
 ```
 

@@ -223,17 +223,20 @@ structure Declaration where
 def Declaration.ofType (l : Layout) (t : Ty) (text : String) : Declaration :=
   ⟨text, if l.isPublicObject t then some (objectName t) else none⟩
 
+def aliasTypes (l : Layout) : Ty → List Ty
+  | .named n args => (l.productAliases.getD n []).map fun label => .named label args
+  | _ => []
+
 /-- Keep the nominal C type shared across modules. Each public spelling
     gives a typedef and, for an open interface, a name for its method table. -/
 def aliasNames (p : Checked) (l : Layout) (types : List Ty) : List (String × String) :=
   if l.productAliases.isEmpty then [] else types.flatMap fun t => Id.run do
-    let .named n args := t | return []
-    let some names := l.productAliases[n]? | return []
-    if !l.isPublicObject t then return []
+    let exposed := aliasTypes l t
+    if exposed.isEmpty || !l.isPublicObject t then return []
     let source := objectName t
     let dynamic := Foreign.isInterface p.records t
-    return names.flatMap fun label =>
-      let target := objectName (.named label args)
+    return exposed.flatMap fun alias =>
+      let target := objectName alias
       (target,source) :: (if dynamic then [(target ++ "_vtable",source ++ "_vtable")] else [])
 
 def aliases (p : Checked) (l : Layout) (types : List Ty) : List Declaration :=

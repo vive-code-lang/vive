@@ -43,6 +43,16 @@ def parameter (t : Ty) (owned shared : Bool) (name : String) : Parameter :=
     let cv := if shared then "const " else ""
     .wrapped (cv ++ carrier t owned ++ " *") (cv ++ "vv_val_" ++ label t) name
 
+private def publicAlias (t name : Ty) (owned : Bool) : Object.Declaration :=
+  let target := carrier name owned
+  let state := s!"typedef {carrier t owned} {target};"
+  let helper := if owned then
+    [s!"typedef {reader t} {reader name};", s!"typedef {loan t} {loan name};",
+     s!"#define vv_borrow_{label name} vv_borrow_{label t}"] ++
+     ["bind", "open", "close"].map (fun op => s!"#define {loan name}_{op} {loan t}_{op}")
+    else []
+  ⟨String.intercalate "\n" (state :: helper), some target⟩
+
 def declarations (p : Checked) (l : Layout) (owned : Std.HashSet Ty) (roots : List Ty) : Result (List Object.Declaration) := do
   if roots.isEmpty then return []
   let l := {l with namePrefix := "vv_", separate := true}
@@ -53,15 +63,21 @@ def declarations (p : Checked) (l : Layout) (owned : Std.HashSet Ty) (roots : Li
     if (← reachableTypes p owners).any Ty.isBorrowed then
       throw "persistent state cannot contain a call-scoped borrow"
   let mut out : Array Object.Declaration := if owned.isEmpty then #[] else #[{text := hostInclude}]
-  for t in ← headerTypes p roots do
+  let layouts ← headerTypes p roots
+  for t in layouts do
     if !(t matches .named .. | .array ..) then continue
     let d ← if l.isPublicObject t then objectDeclaration p l t true else headerProduct p l t
     out := out.push (.ofType l t d)
+  out := out ++ (Object.aliases p l layouts).toArray
+  let mut types := #[]
   for t in roots do
     let mobile := owned.contains t
     out := out.push {text := state l t mobile, publicName := some (carrier t mobile)}
-  let types := roots.map fun t => aliasDecl t (owned.contains t)
-  return out.toList ++ [{text := wrappedDeclarations types}]
+    types := types.push (aliasDecl t mobile)
+    for name in Object.aliasTypes l t do
+      out := out.push (publicAlias t name mobile)
+      types := types.push (aliasDecl name mobile)
+  return out.toList ++ [{text := wrappedDeclarations types.toList}]
 
 def objects (p : Checked) (l : Layout) (d : Proc) (owned : Std.HashSet Ty) (byValue : Bool) (roots : List Ty) (args : List (Slot × Nat)) :
     Result (List Object.Declaration × List String) := do

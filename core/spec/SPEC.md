@@ -4025,7 +4025,12 @@ A re-exported alias names the defining module's C type. If two public
 module members share the same short name but designate different types,
 neither receives that short typedef.
 
-An included dependency provider header resolves these C type names
+The same rule names the status ABI's opaque carriers. A copyable value
+uses `vv_snapshot_X`. An owner uses `vv_owned_X`, `vv_read_X` and
+`vv_loan_X` with the corresponding borrow and loan functions. All
+spellings of one type share a carrier, destructor and lifetime.
+
+An included dependency provider header resolves C product and interface names
 within its own package. The preprocessor substitutes the canonical
 names for the duration of that include. Caller-facing typedefs use
 the exporting package's public names.
