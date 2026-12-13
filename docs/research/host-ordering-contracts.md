@@ -227,10 +227,10 @@ S-LIBRARY-005/D84/C95. All 1,253 Python tests pass; the 41-case cohort matches
 Core clients; it does not qualify Source runtime behavior. Core implementation,
 ABI, grants and reviewed 9ef remain unchanged.
 
-The [current control guide](../../surface/tests/host-ordering/README.md#bounded-source-frontend-implementation)
-tracks the separate 15-case / 74-history Source runtime receiver. Its first
-actual campaign at `3ab059929` passes 148 Reference and 296 native observations
-with matching tools `69b1e55aa`. Subsequent separate gates pass eight target
+The [first Source runtime replay](../../surface/tests/host-ordering/README.md#first-source-runtime-replay)
+at `3ab059929` covered 74 histories across 15 cases. With tools from
+`69b1e55aa`, all 148 Reference and 296 native observations matched.
+Subsequent separate gates pass eight target
 product-preservation controls, six stale/two invalid edit refusals and admitted
 ABI/behavior counterexamples. The [editor receipt](results/host-source-tools/summary.json)
 retains 24 Reference/48 native observations and its first pre-runtime import
