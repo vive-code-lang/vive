@@ -59,7 +59,7 @@ private theorem assigned (g : Graph) (seed : Facts) (path : String) (d : Declara
 theorem publishes (ms : List Module) :
     let c := constraints ms
     Matches (Published c.graph c.initial) ms (infer ms) := by
-  unfold infer
+  unfold infer Vive.Frontend.Layouts.annotations
   split
   · apply Matches.map
     intro m

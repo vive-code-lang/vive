@@ -24,14 +24,28 @@ structure PackagePlan (ms hs : List Module) (out : SourceDeclarations) where
   layout : Vive.Frontend.Layouts.resolve (ms ++ hs) = .ok units
   program : Plan (units.take ms.length ++ imports (units.drop ms.length)) files scope out
 
+open Vive.Frontend.Layouts in
+private theorem project_layouts (ms : List Module) (f : Bool → List Module → α) (g : α → β) :
+    (withLayouts ms f).map g = withLayouts ms (fun grouped xs => g (f grouped xs)) := by
+  unfold withLayouts
+  cases frames ms with
+  | error _ => rfl
+  | ok fs =>
+    simp only [bind, Except.bind]
+    split
+    · rfl
+    · cases ms.mapM (expandModule fs) <;> rfl
+
 theorem package (run : packageDeclarations locals headers = .ok (out,hs)) :
     Nonempty (PackagePlan locals headers out) := by
-  obtain ⟨units,ok,more⟩ := Vive.Core.Result.bind_ok run
+  obtain ⟨⟨units,declared⟩,ok,more⟩ := Vive.Core.Result.bind_ok run
+  have physical := congrArg (Except.map Prod.fst) ok
+  rw [project_layouts] at physical
   obtain ⟨_,_,more⟩ := Vive.Core.Result.bind_ok more
   obtain ⟨_,read,done⟩ := Vive.Core.Result.bind_ok more
   cases done
   obtain ⟨files,scope,plan⟩ := parseLinked_iff.mp read
-  exact ⟨⟨units,files,scope,ok,plan⟩⟩
+  exact ⟨⟨units,files,scope,physical,plan⟩⟩
 
 private theorem take {rule : α → β → Prop} (same : Layouts.Matches rule xs ys) (n : Nat) :
     Layouts.Matches rule (xs.take n) (ys.take n) := by

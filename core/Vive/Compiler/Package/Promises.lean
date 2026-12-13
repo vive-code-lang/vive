@@ -69,7 +69,11 @@ def offer (m : Member) (logical : Option Json) : Json :=
     and permissions of the published declaration, even for an unwritten edit. -/
 def sourceShape (frame : Source.Signature) : Json :=
   let call := frame.logical.elim (Json.mkObj []) toJson
-  call.setObjVal! "formals" (toJson (frame.formals.map fun f => (f.name,f.mode)))
+  let roles := frame.entry.filterMap fun
+    | .slot f => some (f.name,f.mode)
+    | .group marker => some (marker,.place)
+    | .capability _ => none
+  call.setObjVal! "formals" (toJson roles)
 
 def shapes (frames : List Source.Declaration) : Std.HashMap String Json :=
   .ofList (frames.filterMap fun d => d.procedure.map fun proc =>

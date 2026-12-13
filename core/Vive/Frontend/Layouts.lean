@@ -102,10 +102,13 @@ def annotate (facts : Facts) (path : String) (d : Source.Declaration) : Source.D
 def annotated (facts : Facts) (m : Source.Module) : Source.Module :=
   {m with declarations := m.declarations.map (annotate facts (m.file.getD ""))}
 
-def infer (modules : List Source.Module) : List Source.Module :=
+/-- Use the same physical slot facts for the body and the authored headers. -/
+@[inline] def annotations (modules : List Source.Module) : List Source.Module → List Source.Module :=
   if modules.any (fun m => m.declarations.any (fun d => d.procedure.any needsType)) then
-    modules.map (annotated (collectFacts modules))
-  else modules
+    List.map (annotated (collectFacts modules))
+  else id
+
+def infer (modules : List Source.Module) := annotations modules modules
 
 def expandDeclaration (schemas : List FrameSyntax.Frame) (file : String) (d : Source.Declaration) :
     Except String Source.Declaration := do
@@ -121,9 +124,12 @@ def expandModule (schemas : List FrameSyntax.Frame) (m : Source.Module) : Except
 def usesGroups (modules : List Source.Module) :=
   modules.any fun m => m.declarations.any fun d => d.procedure.any fun p => grouped p.frame
 
-def resolve (modules : List Source.Module) : Except String (List Source.Module) := do
+@[inline] def withLayouts (modules : List Source.Module) (finish : Bool → List Source.Module → α) : Except String α := do
   let schemas ← frames modules
   let expanded ← if schemas.isEmpty && !usesGroups modules then pure modules else modules.mapM (expandModule schemas)
-  return infer expanded
+  return finish (!schemas.isEmpty) expanded
+
+def resolve (modules : List Source.Module) : Except String (List Source.Module) :=
+  withLayouts modules fun _ expanded => infer expanded
 
 end Vive.Frontend.Layouts

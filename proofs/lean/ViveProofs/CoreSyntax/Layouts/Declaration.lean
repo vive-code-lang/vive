@@ -92,13 +92,13 @@ theorem typed (facts) (m : Module) : SameUnit m (annotated facts m) := by
 abbrev Retains := Matches SameUnit
 
 theorem inference (modules : List Module) : Retains modules (infer modules) := by
-  unfold infer
+  unfold infer Vive.Frontend.Layouts.annotations
   split
   · exact Matches.map (typed _) _
   · exact .refl SameUnit.refl _
 
 theorem resolve (h : Vive.Frontend.Layouts.resolve ms = .ok ns) : Retains ms ns := by
-  unfold Vive.Frontend.Layouts.resolve at h
+  unfold Vive.Frontend.Layouts.resolve Vive.Frontend.Layouts.withLayouts at h
   obtain ⟨_,_,h⟩ := Result.bind_ok h
   split at h
   · cases h; exact inference ms

@@ -331,6 +331,38 @@ pub fn run() -> result:word
     invoke(files, error="unknown signature")
 
 
+def grouped_imports(work):
+    provider = package(work, "gauges", """frame State data:word count:word
+end
+pub proc step(delta:word, %State) ok(delta, %State) err(delta, %State)
+  data +%= delta
+proc again(delta:word, %State) ok(delta, %State) err(delta, %State)
+  invoke step(..)?
+  count +%= 1
+pub fragment Apply(place delta, syntax members)
+  invoke again(.., members)?
+""")
+    client = """import gauges (step, Apply)
+pub proc update(seed:word, %State) ok(seed, %State) err(seed, %State)
+  invoke step(seed, ..)?
+  expand Apply(seed, %State)
+"""
+    app = package(work, "measurement", client, provider.name)
+    frame = invoke(provider, "contract")["step"]["frame"]
+    assert frame["logical"]["formals"] == [["delta", "place"], ["%State", "place"]]
+    invoke(app)
+    pack_dependency(provider, app)
+    invoke(app, cache="cold")
+    (app / "lib.vive").write_text("""import gauges (Apply)
+pub fn forge(seed:word):word
+  data := 7
+  count := 0
+  expand Apply(seed, %State)
+  return data
+""")
+    invoke(app, error="frame mismatch")
+
+
 def whole_signatures(work):
     lib = package(work, "contracts", "pub import owner (P as Code, Add, Choose, Echo, Generic)\n")
     (lib / "owner.vive").write_text("""pub domain P = 3..=12
@@ -510,4 +542,4 @@ fn trim(i:word):word => spare(i)?
 
 if __name__ == "__main__":
     run(public_templates, fragment_lookups, archive_fragments, handler_scope, private_constructor_lookup, public_signatures,
-        whole_signatures, family_signatures, generated_dimensions, first_publication, table_dependencies)
+        grouped_imports, whole_signatures, family_signatures, generated_dimensions, first_publication, table_dependencies)

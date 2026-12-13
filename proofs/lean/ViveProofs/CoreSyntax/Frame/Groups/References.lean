@@ -73,7 +73,7 @@ def Covered (ms : List Module) (fs : List Frame) :=
   ∀ m ∈ ms, ∀ d ∈ m.declarations.toList, ∀ p, d.procedure = some p → Fields p.frame → References fs p.frame
 
 theorem covered (read : Vive.Frontend.Layouts.resolve ms = .ok out) : ∃ fs, Collection ms fs ∧ Covered ms fs := by
-  unfold Vive.Frontend.Layouts.resolve at read
+  unfold Vive.Frontend.Layouts.resolve Vive.Frontend.Layouts.withLayouts at read
   obtain ⟨fs,discover,tail⟩ := bind_iff.mp read
   have c := frames_iff.mp discover
   refine ⟨fs,c,fun m file d decl p sig valid => ?_⟩

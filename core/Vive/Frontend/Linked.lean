@@ -220,7 +220,11 @@ def Vocabulary.retains (d : Vive.Source.Declaration) : Bool :=
     procedure bodies and method bindings have already passed Core admission. -/
 def packageDeclarations (modules imports : List Vive.Source.Module) :
     Result (SourceDeclarations × List Vive.Source.Module) := do
-  let all ← Frontend.Layouts.resolve (modules ++ imports)
+  -- A client supplies each named group once. Preserve its declared states
+  -- and infer the types of ordinary slots from the fully expanded program.
+  let (all,declared?) ← Layouts.withLayouts (modules ++ imports) fun framed expanded =>
+    let annotate := Layouts.annotations expanded
+    (annotate expanded, if framed then some (annotate modules) else none)
   let own := all.take modules.length
   let imported := (all.drop modules.length).map fun m =>
     {m with declarations := m.declarations.filter Vocabulary.retains}
@@ -234,7 +238,7 @@ def packageDeclarations (modules imports : List Vive.Source.Module) :
       procedure := some p, body := #[], labelDuties? := none
       missingCalls? := none}
     return some call.publicLabels
-  let headers ← own.mapM fun m => do return {m with declarations := ← m.declarations.filterMapM header}
+  let headers ← (declared?.getD own).mapM fun m => do return {m with declarations := ← m.declarations.filterMapM header}
   return (← parseLinked (own ++ imported), headers)
 
 end Vive.Frontend

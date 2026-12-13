@@ -92,13 +92,13 @@ theorem Kept.annotated (h : Kept ms a b) (facts : Facts) : Kept ms a (Vive.Front
   exact post original (fun _ _ h => h.annotated facts)
 
 theorem preserved (ok : Matches (Kept ms) ms us) : Matches (Kept ms) ms (infer us) := by
-  unfold infer
+  unfold infer Vive.Frontend.Layouts.annotations
   split
   · exact post ok (fun _ _ h => h.annotated _)
   · exact ok
 
 theorem resolved (ok : Vive.Frontend.Layouts.resolve ms = .ok us) : Matches (Kept ms) ms us := by
-  unfold Vive.Frontend.Layouts.resolve at ok
+  unfold Vive.Frontend.Layouts.resolve Vive.Frontend.Layouts.withLayouts at ok
   obtain ⟨fs,spec,tail⟩ := bind_iff.mp ok
   have c := frames_iff.mp spec
   split at tail

@@ -38,12 +38,12 @@ theorem Hole.parameter (hole : Hole ms a k f) : Parameter ms a k f := by
 
 theorem Hole.active (hole : Hole ms a k f) : infer ms = ms.map (annotated (collectFacts ms)) := by
   obtain ⟨m,d,p,hm,hd,hp,hf,_,bare,none_⟩ := hole
-  unfold infer
+  unfold infer Vive.Frontend.Layouts.annotations
   have empty : p.frame.resultType f.name = none := by
     cases x : p.frame.resultType f.name
     · rfl
     · exact False.elim (none_ _ (Index.result_iff.mp x))
-  apply if_pos
+  rw [if_pos]
   refine List.any_eq_true.mpr ⟨m,List.mem_of_getElem? hm,?_⟩
   rw [←Array.any_toList]
   refine List.any_eq_true.mpr ⟨d,List.mem_of_getElem? (by simpa using hd),?_⟩
@@ -67,7 +67,7 @@ private theorem mapped (source : Parameter ms a key f) (facts : Facts) :
 theorem parameter (before : Parameter ms a key f) :
     ∃ g, Parameter (infer ms) a key g ∧
       (g = f ∨ ∃ ty, f.type = none ∧ Deduces ms (key,ty) ∧ g = {f with type := some ty}) := by
-  unfold infer
+  unfold infer Vive.Frontend.Layouts.annotations
   split
   · refine ⟨_,mapped before _,?_⟩
     cases t : f.type
@@ -102,7 +102,7 @@ theorem hole_stays_bare (closed : Isolated ms component) (bare : Ungrounded ms c
   exact val
 
 theorem physical (plain : frames ms = .ok []) (off : Vive.Frontend.Layouts.usesGroups ms = false) : Vive.Frontend.Layouts.resolve ms = .ok (infer ms) := by
-  simp [Vive.Frontend.Layouts.resolve,plain,off,pure,Except.pure,bind,Except.bind]
+  simp [Vive.Frontend.Layouts.resolve,Vive.Frontend.Layouts.withLayouts,plain,off,pure,Except.pure,bind,Except.bind]
 
 theorem resolved_iff (plain : frames ms = .ok []) (off : Vive.Frontend.Layouts.usesGroups ms = false) (hole : Hole ms a key f) (ok : Consistent ms) :
     (∃ ns, Vive.Frontend.Layouts.resolve ms = .ok ns ∧ Parameter ns a key {f with type := some ty}) ↔ Deduces ms (key,ty) := by

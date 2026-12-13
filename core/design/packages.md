@@ -439,6 +439,15 @@ the bounded worker. Use the published name, including any re-export alias.
 edited group member, the JSON `edits` key is the full path such as
 `price.base`, even if the implementation names that place `acc`.
 
+In source and packed dependencies, a named group such as `%State`
+occupies one position in the declared frame. For a worker taking
+`delta` and `%State`, `invoke step(seed, ..)?` passes `seed` and
+forwards the group. The package contract lists the marker in
+`frame.logical.formals` and its checked fields in `frame.slots`.
+Callers outside the defining file need the original group.
+Same-named locals cannot supply its private fields.
+[Checked import example](../tests/integration/packages/import_templates.py)
+
 The [paired test](../tests/integration/packages/interop_policies.py)
 switches to a [Core policy](../tests/integration/packages/mixed/policy-core.vive)
 without changing either caller.
