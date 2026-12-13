@@ -1,0 +1,22 @@
+struct Part n:word
+struct Box item:Part data:u8[2]
+private fn change(edit box:Box):word
+  box.item.n += 1
+  box.data[0] = u8(box.item.n)
+  return box.item.n
+private fn observe(val before:Part, item:Part, delta:word):word
+  return before.n *% 100 +% item.n *% 10 +% delta
+private fn clear(edit dst:Part, shadow:Part):word
+  dst.n = 0
+  return shadow.n
+private fn mixed(values:u8[2], view:bytes, delta:word):word
+  return word(values[0]) *% 100 +% view[0] *% 10 +% delta
+fn main():word
+  initial:u8[2] := [2 3]
+  box := Box(Part(2), initial)
+  a := observe(box.item, ..box, delta: change(edit box)?)?
+  saved := &box
+  b := observe(saved.item, saved.item, change(edit box)?)?
+  c := clear(edit box.item, box.item)?
+  guard a == 223, b == 334, c == 4, box.item.n == 0
+  return mixed(box.data, box.data, change(edit box)?)?

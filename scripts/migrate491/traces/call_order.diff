@@ -1,6 +1,6 @@
 --- a/core/Vive/Surface/Frame/Expressions/Calls.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Calls.lean
-@@ -343,4 +343,34 @@
+@@ -343,4 +343,46 @@
    return destinations
  
 +private def reportOrder (t : Token) (c : Callable) (args : Array Expr)
@@ -8,26 +8,38 @@
 +  let state ← get
 +  let fields := if frame then c.frame.formals else c.inputs
 +  let cuts := tested && args.any fun a => (inputOperand a).1 matches .window ..
-+  unless cuts || ((frame || fields.any (·.byValue)) && args.any mayEdit) do return
++  let projected := !frame && args.any fun a => (inputOperand a).1 matches .field ..
++  let shared := projected && args.any fun a => !(inputOperand a).2.isEmpty
++  unless cuts || shared || ((frame || projected || fields.any (·.byValue)) && args.any mayEdit) do return
 +  let edits ← InputEdits.collect state.path (editedOperands none) args
 +  let mut delayed := false
 +  let mut kinds := #[]
 +  for a in args, f in fields, i in [:args.size] do
 +    let (e,mark) := inputOperand a
-+    let place := (placePath e).map fun (n,fs) => state.path (".".intercalate (n.text :: fs))
++    let original := (placePath e).map fun (n,fs) => ".".intercalate (n.text :: fs)
++    let place := original.map state.path
 +    let window := e matches .window ..
-+    let scalar := (← placeType (place.getD "")).any state.isScalar
++    let path := place.getD ""
++    let ty ← placeType path
++    let scalar := ty.any state.isScalar
 +    let read_ := c.mode f == .read || f.byValue
 +    let changed := place.any fun x => edits.toList.any fun (name,j) => i < j && name.any fun y =>
 +      x == y || x.startsWith (y ++ ".") || y.startsWith (x ++ ".")
-+    let held := !frame && (scalar || (← placeType (place.getD "")).any state.calls.abstractInput)
++    let held := !frame && (scalar || ty.any state.calls.abstractInput)
++    let root := path.takeWhile (· != '.')
++    let formal := state.calls.typeScope.resolve c.typeParams (unanchored (f.type.getD "word"))
++    let snapshot := projected && (e matches .field ..) && read_ && mark.isEmpty &&
++      !formal.toOption.any Core.Ty.isBorrowed && !state.logical.any (·.readOnly.contains root) &&
++      (state.types[root]?.bind state.calls.storageType? matches some (.named ..)) &&
++      (ty.bind state.calls.storageType? matches some (.named ..) | some (.array ..)) &&
++      (shared || edits.toList.any fun (_,j) => i < j)
 +    let readLater := read_ && mark.isEmpty && changed
-+    delayed := delayed || (readLater && !held && (scalar || f.byValue))
-+    let kind := if window then "window" else if readLater && held then "value"
++    delayed := delayed || (readLater && !held && !snapshot && (scalar || f.byValue))
++    let kind := if snapshot then "snapshot" else if window then "window" else if readLater && held then "value"
 +      else if place.isSome || (e matches .literal .. | .boolean ..) then "place"
 +      else if read_ && mark.isEmpty then "value" else "selected"
-+    kinds := kinds.push (kind,f.type.getD "")
-+  if delayed || cuts then
++    kinds := kinds.push (kind,if snapshot then original.get! else f.type.getD "")
++  if delayed || cuts || kinds.any (·.1 == "snapshot") then
 +    let site := (state.cursor.path,t.line,t.column)
 +    let data := Lean.Json.mkObj [("late",Lean.toJson delayed),("tested",Lean.toJson cuts),("inputs",Lean.toJson kinds)]
 +    let event := Lean.Json.arr #[Lean.toJson "call_order",Lean.toJson site,data]
@@ -35,13 +47,13 @@
 +
  def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option (Array Destination))
      (expected : Option String := none)
-@@ -348,4 +378,5 @@
+@@ -348,4 +390,5 @@
    let ⟨t,_,callee⟩ := call
    let args ← call.operands
 +  reportOrder t callee args false test?.isSome
    let hints ← if !callee.typeParams.isEmpty then do
      let results ← match dests with
-@@ -470,4 +501,10 @@
+@@ -470,4 +513,10 @@
      unless args.length == formals.size do problem target "supply every frame position for this call"
      callee? := some c
 +  if let some c := known then

@@ -39,10 +39,14 @@ def _arguments(tokens):
 def _rewrite(src, offset, event, tokens, names):
     args, suffix = _arguments(tokens)
     fields = event["inputs"]
-    computed = event["late"] or any(kind in ("value", "selected") for kind, _ in fields)
+    last_copy = max((i + 1 for i, (kind, _) in enumerate(fields) if kind == "snapshot"), default=0)
+    computed = event["late"] or last_copy > 0 or any(kind in ("value", "selected") for kind, _ in fields)
     computed |= any(t.text == "(" for arg in args for t in arg)
     if computed and len(args) != len(fields):
         raise ValueError("bind the computed arguments of this expanded call explicitly")
+    if last_copy and not (event["late"] or event["tested"]):
+        # Later expressions can run at the call after the required field reads.
+        args, fields = args[:last_copy], fields[:last_copy]
     steps, checks, moves = [], [], []
     bounds = {}
 
@@ -55,7 +59,7 @@ def _rewrite(src, offset, event, tokens, names):
         if plain in bounds:
             moves.append((a, b, bounds[plain]))
             return bounds[plain]
-        if ty not in ("word", "bool", "f32", "f64", "u8", "i8", "u16", "i16", "u32", "i32", "u64", "i64"):
+        if ty and ty not in ("word", "bool", "f32", "f64", "u8", "i8", "u16", "i16", "u32", "i32", "u64", "i64"):
             raise ValueError("bind the argument in its original type before this call")
         i = len(steps)
         while (name := f"_arg{i}") in names:
@@ -65,7 +69,8 @@ def _rewrite(src, offset, event, tokens, names):
             bounds[plain] = name
         else:
             bounds.clear()
-        steps.append((f"{name}:{ty} := ", a, b))
+        label = f"{name}:{ty}" if ty else name
+        steps.append((f"{label} := ", a, b))
         moves.append((a, b, name))
         return name
 
@@ -76,6 +81,11 @@ def _rewrite(src, offset, event, tokens, names):
             arg = arg[2:]
         if kind == "selected":
             raise ValueError("preserve the selected place while staging this call")
+        if kind == "snapshot":
+            if arg[0].text == "..":
+                src.replace(arg[0].start, arg[-1].end, ty)
+            hold(arg, "", required=True)
+            continue
         if kind == "value":
             hold(arg, ty, required=True)
             continue
@@ -111,7 +121,7 @@ def _rewrite(src, offset, event, tokens, names):
 
     if windows != sum(kind == "window" for kind, _ in fields):
         raise ValueError("locate the expanded windows before testing this call")
-    if not event["late"] and not checks:
+    if not event["late"] and not last_copy and not checks:
         return
     valid = [" && ".join(dict.fromkeys(checks))] if checks else []
     _stage(src, offset, suffix, steps, moves, valid)
