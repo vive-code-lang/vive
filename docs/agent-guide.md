@@ -656,7 +656,7 @@ fn shifted(dx:i16): word
 `shifted(1)` gives 39. Widen before squaring. For atomic `shift`, check additions before writing. Importers use `CloudPoint` (§11).
 
 - Pass arrays or vectors to `Row[]` or slice `items[first,count]` over live elements. Vector length is read before the next argument.
-- **Name the slice** `xs:Row[] := items[..]`. `for x in xs` copies, `for i, x in xs` adds the absolute index, `for x in &xs` borrows. Open `row(x y)` selectively.
+- Name the slice `xs:Row[] := items[..]`. `for x in xs` copies, `for i, x in xs` adds the index, `for x in &xs` borrows. Open `row(x y)` selectively. In `table.rows[key]`, indices start at zero within that row.
 - `for i, place row in rows` accesses native fields without copying. `for place ..row in rows` opens all direct fields. `in &rows` fails for native views.
 - `for set x in xs` updates a local, unchanged on empty input. `over a..b` or `over a..=b` sets the range once. Every reached access must fit.
 - `where predicate` filters visits. Without `over`, unequal lengths refuse before any visit. With `over`, a short input can refuse after edits.

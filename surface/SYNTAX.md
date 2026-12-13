@@ -1193,6 +1193,7 @@ To visit a collection, choose what the loop body needs.
 | `for value in data.u24be` | One word per complete three-byte big-endian cell |
 | `for i, value in data.u24be` | The cell index and that word |
 | `for i, value in data[start,size].u24be` | The index and word within the selected byte range |
+| `for i, value in table.rows[key]` | The index within this immutable row and that word |
 | `for i, job in &jobs over first..limit` | The original index and a shared reference |
 | `for value in data.u24be over ..count` | The first `count` packed words |
 
