@@ -44,8 +44,8 @@ def native(role, path, here, issuer, previous):
     library = (here.parents[1] if role=="extract" else previous)/"std/linked_list.vive"
     worker = here/("walk.vive.in" if role=="extract" else "cursor.vive.in")
     src = path/"caller.vive"
-    src.write_text((here/"cost.vive.in").read_text().replace("@LIBRARY@",os.path.relpath(library,path))
-                  .replace("@WORKER@",worker.read_text()))
+    src.write_text((here/"cost.vive.in").read_text().replace("@WORKER@",worker.read_text())
+                  .replace("@LIBRARY@",os.path.relpath(library,path)))
     checked = run([bins/"vive","check",src]).strip()
     body = run([bins/"nativeC","export",src,"measure_extract","vive_measure_extract"])
     (path/"unit.c").write_text(body)
@@ -53,13 +53,15 @@ def native(role, path, here, issuer, previous):
     roots = re.findall(r"\b(vv_p_\w+)\(", exported)
     assert len(set(roots)) == 1, roots
     root = roots[0]
-    definition = re.search(r"^static inline bool "+root+r"\([^\n]*\) \{\n(.*?)^\}",body,re.M|re.S)
+    definition = re.search(r"\bbool "+root+r"\([^\n]*\) \{\n(.*?)^\}",body,re.M|re.S)
     assert definition, root
     calls = [(m.group(1),m.group(2)) for m in re.finditer(r"\b(vv_p_\w+)\((.*)\)\) goto ",definition[1])
              if len(m.group(2).split(",")) == 4]
     assert len(calls)==1,(root,calls,definition[1])
     symbol,_ = calls[0]
-    declaration = re.search(r"^static inline bool "+symbol+r"\(([^\n]*)\);$",body,re.M)
+    # Target clones optionally force inlining. Remove the worker's attribute
+    # along with its inline qualifier to keep the same measured call boundary.
+    declaration = re.search(r"^static inline\s+(?:(?:#|__attribute__)[^\n]*\n)*bool "+symbol+r"\(([^\n]*)\);$",body,re.M)
     assert declaration, symbol
     args = declaration[1]
     wrapper = ("extern void list_start(void), list_stop(void);\n"
@@ -68,7 +70,7 @@ def native(role, path, here, issuer, previous):
     left,right = definition.span(1)
     body = body[:left]+body[left:right].replace(symbol+"(","clock_walk(")+body[right:]
     body = body.replace(declaration[0],wrapper,1)
-    head = f"static inline bool {symbol}({args}) {{"
+    head = declaration[0][:-1] + " {"
     assert body.count(head)==1
     body = body.replace(head,f"__attribute__((noinline)) bool extract_work({args}) {{",1)
     profiled = path/"profiled.c"

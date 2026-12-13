@@ -1,4 +1,6 @@
-private proc measure_walk in list:LinkedList<word> mask:word limit:word sum:word ok = err =
+import "@LIBRARY@" (ListCursor, ListExtractIf, ListVisit, list_cursor_close, list_extract_close, list_extract_if, list_extract_keep, list_extract_next, list_extract_take, list_visit_close)
+
+proc measure_walk in list:LinkedList<word> mask:word limit:word sum:word ok = err =
   locals scan:ListExtractIf<word> visit:ListVisit<word> cur:ListCursor<word> item:word selected:word visited:word bit:word
   set selected 0
   set visited 0

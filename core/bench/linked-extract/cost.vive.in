@@ -1,8 +1,8 @@
-import @LIBRARY@
+import "@LIBRARY@" (LinkedList, list_init, list_pop_front, list_push_back)
 
 @WORKER@
 
-proc measure_extract in n:word mask:word limit:word digest?:word ok = digest err =
+pub proc measure_extract in n:word mask:word limit:word digest?:word ok = digest err =
   locals list:LinkedList<word> i:word item:word
   add i n 1
   call list_init<word> list i ?

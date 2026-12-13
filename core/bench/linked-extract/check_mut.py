@@ -14,8 +14,9 @@ issuer, out = map(Path, sys.argv[1:])
 out.mkdir()
 bins = issuer/".lake/build/bin"
 source = out/"mutable.vive"
-common = (here/"held.vive").read_text().replace("../../std/linked_list.vive", os.path.relpath(core/"std/linked_list.vive",out))
-source.write_text(common+"\n"+(here/"mut_walk.vive.in").read_text())
+imports = ("import std.linked_list (ListIterMut, ListIterMutVisit, list_iter_mut, list_iter_mut_close, "
+           "list_iter_mut_len, list_iter_mut_next, list_iter_mut_next_back, list_iter_mut_put)\n")
+source.write_text(imports + (here/"held.vive").read_text() + "\n" + (here/"mut_walk.vive.in").read_text())
 checked = run([bins/"vive","check",source]).strip()
 (out/"unit.c").write_text(run([bins/"nativeC","export",source,"mut_iter_case","vive_list_mut_case"]))
 for name, flags in (("release",["-O3"]),("fatal",["-O2","-fsanitize=address,undefined","-fno-sanitize-recover=all"])):
@@ -112,7 +113,7 @@ rejects=[
     ("borrow", borrowed, "live read span or reference")]
 for name,body,reason in rejects:
     path=out/(name+".vive")
-    path.write_text("import "+os.path.relpath(core/"std/linked_list.vive",out)+"\n"+body)
+    path.write_text(imports + "import std.linked_list (LinkedList)\n" + body)
     for tool,args in ((bins/"vive",["check",path]),(bins/"nativeC",["export",path,"bad","bad"])):
         result=subprocess.run([tool,*args],capture_output=True,text=True)
         assert result.returncode and reason in result.stderr.partition(": ")[2],(name,result.stderr)

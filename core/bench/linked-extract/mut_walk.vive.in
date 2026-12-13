@@ -1,4 +1,4 @@
-proc mut_iter_case in out:mutbytes n:word layout:word mask:word replace:word limit:word result?:word ok = result err =
+pub proc mut_iter_case in out:mutbytes n:word layout:word mask:word replace:word limit:word result?:word ok = result err =
   locals list:LinkedList<Ticket> iter:ListIterMut<Ticket> held:ListIterMutVisit<Ticket> item:Ticket incoming:Ticket view:ref<Ticket> scan:ref<ListIterMut<Ticket>> pos:word i:word left:word expected:word direction:word old:word changed:word tag:word
   set pos 0
   set i 0

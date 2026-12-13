@@ -1,8 +1,8 @@
-import ../../std/linked_list.vive
+import std.linked_list (LinkedList, ListCursor, ListExtractIf, ListVisit, list_cursor_close, list_extract_close, list_extract_if, list_extract_keep, list_extract_next, list_extract_take, list_init, list_pop_front, list_push_back, list_push_front, list_release_empty, list_visit_close)
 # A mandatory payload belongs to this caller so the predicate can mutate its words.
-resource Ticket payload:owner
+pub resource Ticket payload:owner
 
-private proc make_ticket in tag:word item?:Ticket ok = item err =
+proc make_ticket in tag:word item?:Ticket ok = item err =
   locals data:owner check:word
   xor check tag 90
   owner.from data tag check ?
@@ -10,14 +10,14 @@ private proc make_ticket in tag:word item?:Ticket ok = item err =
   return ok
 end
 
-private proc settle_ticket in item:Ticket ok - err -
+proc settle_ticket in item:Ticket ok - err -
   locals data:owner
   unpack item data
   drop data
   return ok
 end
 
-private proc ticket_tag in item:ref<Ticket> tag?:word ok = tag err =
+proc ticket_tag in item:ref<Ticket> tag?:word ok = tag err =
   locals data:ref<owner>
   ref.field data item payload
   ref.load tag data 0 else bad
@@ -28,7 +28,7 @@ bad:
   return err
 end
 
-private proc emit in out:mutbytes pos:word kind:word value:word ok = err =
+proc emit in out:mutbytes pos:word kind:word value:word ok = err =
   locals code:word at:word
   shl code kind 16
   or code code value
@@ -38,7 +38,7 @@ private proc emit in out:mutbytes pos:word kind:word value:word ok = err =
   return ok
 end
 
-private proc settle_list in list:LinkedList<Ticket> ok - err -
+proc settle_list in list:LinkedList<Ticket> ok - err -
   locals item:Ticket
 next:
   call list_pop_front<Ticket> list item else empty
@@ -49,7 +49,7 @@ done:
   return ok
 end
 
-private proc build_list in n:word layout:word list?:LinkedList<Ticket> ok = list err =
+proc build_list in n:word layout:word list?:LinkedList<Ticket> ok = list err =
   locals cap:word i:word tag:word odd:word item:Ticket
   add cap n 1
   call list_init<Ticket> list cap ?
@@ -82,7 +82,7 @@ refused:
   return err
 end
 
-private proc mutate in item:Ticket ordinal:word old:word changed:word ok = err =
+proc mutate in item:Ticket ordinal:word old:word changed:word ok = err =
   locals data:owner tag:word next:word check:word
   unpack item data
   owner.load tag data 0 else failed
@@ -100,7 +100,7 @@ failed:
   return err
 end
 
-proc extract_case in out:mutbytes n:word layout:word mask:word halt:word limit:word result?:word ok = result err =
+pub proc extract_case in out:mutbytes n:word layout:word mask:word halt:word limit:word result?:word ok = result err =
   locals list:LinkedList<Ticket> scan:ListExtractIf<Ticket> visit:ListVisit<Ticket> cur:ListCursor<Ticket> item:Ticket view:ref<Ticket> pos:word visited:word yielded:word old:word value:word resident:word bit:word
   set pos 0
   set old 0

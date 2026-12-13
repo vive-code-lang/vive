@@ -78,7 +78,7 @@ for index, (case, row, expected) in enumerate(zip(fail_cases, denied, fail_expec
         references.append((*case,0,len(image),*image))
 observed = reference(issuer, src, "extract_case", out, references)
 
-borrowed = f"""import {os.path.relpath(here.parents[1] / "std/linked_list.vive", out)}
+borrowed = """import std.linked_list (ListVisit, ListExtractIf, list_extract_take)
 resource Ticket payload:owner
 proc extract_case in visit:ListVisit<Ticket> scan?:ListExtractIf<Ticket> ok scan err visit
   locals loan:ref<ListVisit<Ticket>>
