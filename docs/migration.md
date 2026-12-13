@@ -315,6 +315,11 @@ when adapting a call by hand or replacing a local wrapper.
   with `byte_copy(src, dst)?` to discard the count. A physical call
   supplies `_` for the count. Copies, moves and fills retain the
   mutable byte view descriptor, so omit `edit`.
+- For a [writable byte plane](../core/std/byte_plane.vive), pass the
+  backing descriptor directly. The row call
+  `byte_plane_row_mut(edit data plane, y)?` becomes
+  `byte_plane_row_mut(data, edit plane, y)?`. The row still writes into
+  `data`. Its length excludes readable padding.
 - [Byte index policies](../tests/migration/byte_policy.vive491) borrow the
   query in `digest`, `matches` and `append`. Migration removes explicit
   `edit` markers from borrowed parameters of local implementations and
