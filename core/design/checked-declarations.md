@@ -858,7 +858,7 @@ one row. The scheduling check compares the actual worker actions and edges.
 | [`octetLoans`](../Vive/Compiler/Coverage/Octets.lean) | For an immutable grant, the descriptor retains exactly the live source’s selected bytes. Issuance leaves the region store unchanged and accepted byte windows stay backed across changes to that store. For a materialized loan, the report covers the fresh region, shared return or exclusive writeback, and retirement. A worker graph with both forms lists both sets of guarantees. [Issuance proofs](../Vive/Core/Reference/OctetLifetime/Issue.lean) |
 | `byteOrigins` | Where does each borrowed byte range come from at a read, a call or a return? [This example](../tests/integration/place_values/values.vive) passes a suffix of a local `bytes[]` table to a helper. For a returned window into typed storage, this proof bounds the interval in an immutable image and checks that the declaration names a shared input. The loan checker tracks the actual lender. External results keep their original interval guarantees. The [report](../Vive/Compiler/Coverage/ByteOrigin.lean) lists any assumptions about external replies. |
 | `byteAuthority` | Backing of original storage and confinement of writes to the mutable entry ranges, including typed views. A serial proof can also cover explicit faults. |
-| `workerSeparation` | At most one active worker can write an original byte. Given exclusive writable inputs, the proof protects sibling views. It follows an unchanged input, a stable copy of an input or a local narrowed by the call immediately preceding dispatch. [Examples](../std/tests/sync/results.vive) |
+| `workerSeparation` | At most one active worker can write an original byte. Given exclusive writable inputs, the proof protects sibling views. It follows unchanged inputs, stable copies, windows returned just before dispatch and [disjoint field projections](../Vive/Core/Reference/Interleaving/FieldSource.lean). [Examples](../std/tests/sync/results.vive) |
 | `hostedFrame`, `providerABI` | Required output shapes, callbacks and input preservation at provider calls. |
 | `destinationOwnership`, `destinationWorker` | Ownership while results are pending and the single-use reservation protocol. Check the stated prerequisites for each arena and ticket. |
 | `libraryProtocols` | For listed source-library instances, the [request sequence](../Vive/Core/Reference/Library/Dialogue/Visible.lean) and public values match the compiled body under its callback contracts. The [two-read client](../Vive/Core/Reference/Library/ReadJobs/Provider.lean) joins each issued handle and restores the host inventory under the worker contract. The [construction wrapper](../Vive/Core/Reference/Library/Construction.lean) forwards the publisher's result or disposes of the returned draft. The [cancellation proof](../Vive/Core/Reference/Library/Cancellation/Provider.lean) accounts for cloned tokens and checks their response after a request under the atomic provider contract. The [shared edit wrapper](../Vive/Core/Reference/Library/SharedEdit.lean) unlocks with the modified payload on both callback exits. Each instance lists its selected targets. |
@@ -1023,6 +1023,12 @@ Some queries establish stronger or more specific results.
   Each worker reads and rebuilds a record using its scalar fields.
   `renderedObjects` reads the thread declaration before finding the
   array projection at its label in the caller’s emitted C function.
+  In `fork_fields` and `relay_fields`, both captures borrow from
+  one typed view. The [field proof](../Vive/Core/Reference/Interleaving/Columns.lean)
+  compares byte intervals within a row and allows the row indices
+  to differ. A typed cut advances by whole rows. If a field contains
+  more rows, the proof follows each cut and projection inside it.
+  This covers a direct launch and a launch in a helper.
   In `save_history`, a worker projects an inline field itself.
   The schedule proof confines the write to that field inside
   the worker’s original window.

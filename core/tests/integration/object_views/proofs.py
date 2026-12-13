@@ -56,7 +56,7 @@ if __name__ == '__main__':
     prove(SOURCE, 'edit_fields', 'sourceOwnership', 'selectedLink', 'renderedObjects')
     prove(SOURCE, 'cut_width', 'sourceOwnership')
     prove(SOURCE, 'copy_entry', 'renderedObjects', 'renderedDestruction')
-    for name in ('shift_entries', 'swap_pairs', 'save_history'):
+    for name in ('shift_entries', 'swap_pairs', 'save_history', 'fork_fields', 'relay_fields'):
         prove(SOURCE, name, 'selectedLink', 'workerSeparation', 'renderedObjects',
               'dispatchEntry', 'interleaving')
     with tempfile.TemporaryDirectory() as tmp:

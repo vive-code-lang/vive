@@ -415,6 +415,20 @@ pub fn fork_fields(edit raw:mutbytes, first second:word):word !{spawn}
   invoke parallel set_data(edit rows[first].packet.data[..]) | set_tags(edit rows[second].packet.tags[..])?
   return rows.len
 
+fn mark_fields(edit xs:mutview<u32>, edit tags:mutview<u8>) !{spawn}
+  invoke parallel set_data(edit xs[1..]) | set_tags(edit tags)?
+
+record Bundle repr C pair:Envelope[2] derive copy forget
+
+pub fn relay_fields(edit raw:mutbytes, start index:word):word !{spawn}
+  rows := byte_view_mut<Bundle>(raw)?
+  suffix := edit rows[start..]
+  pair := edit suffix[0].pair[..]
+  steps := 0
+  mark_fields(edit pair[column(edit steps, 0)?].packet.data[..],
+              edit pair[column(edit steps, index)?].packet.tags[..])?
+  return steps
+
 pub fn edit_fields(edit raw:mutbytes, first second:word):word
   rows := byte_view_mut<Envelope>(raw)?
   steps := 0

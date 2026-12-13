@@ -31,7 +31,7 @@ theorem writes_inside (prepare : prepareCall slots xs ws = .ok (some (given,pare
   have grant := (allowed _ (List.getElem_mem bound) edit (by simp [shape,Shape.origin?])).1
   have writable : w = true := by cases w <;> simp_all [Shape.writable]
   obtain ⟨root,member⟩ := List.exists_mem_of_ne_nil roots nonempty
-  obtain ⟨f,base,frame,held,within,allow⟩ := below root member
+  obtain ⟨f,base,frame,held,within,allow,_⟩ := below root member
   cases List.mem_singleton.mp (List.mem_of_getElem? frame)
   have mutable := allow writable
   simp only [strides,shape,Shape.width] at sized

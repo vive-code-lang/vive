@@ -47,6 +47,11 @@ def inline_arrays(dll, probe):
     body = before[:4] + struct.pack('=I', 73) + before[8:]
     paint(envelope, (0, 0), 1, body[:13] + bytes([91]) + envelope[14:])
     paint(envelope + malformed, (0, 1), None, envelope + malformed)
+    relay = probe('relay_fields', word, word, word)
+    data = envelope[:8] + struct.pack('=I', 73) + envelope[12:]
+    tags = envelope[:13] + bytes([91]) + envelope[14:]
+    relay(envelope * 4, (1, 1), 2, envelope * 2 + data + tags)
+    relay(envelope + malformed, (0, 0), None, envelope + malformed)
 
     write = probe('edit_fields', word, word, word)
     left = struct.pack('=I', 11) + envelope[4:]

@@ -19,7 +19,7 @@ theorem Projection.run (proj : Projection word op d i parent child) (ready : ∀
     (src : max 1 width = parent) (dst : 1 ≤ child) (read : readByteView s i = .ok v) :
     let run := runOp policy s m op
     run = .ok ⟨false,s,m⟩ ∨ ∃ w, run = .ok ⟨true,s.set! d (some (.byteView w)),m⟩ ∧
-      ByteOrigin.Within (extent width v) (extent child w) := by
+      ByteOrigin.Within (extent width v) (extent child w) ∧ (Coordinate.ofOp op).valid v.start (extent child w) := by
   simp only [extent,src,Nat.max_eq_right dst]
   cases proj with
   | window start count =>

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.Columns
 import Vive.Core.Reference.Interleaving.Layouts
 import Vive.Core.Reference.FrameOccupancy.Backing
 import Vive.Core.Reference.FrameOccupancy.Facts
@@ -178,7 +179,8 @@ theorem opening {opening : ObjectShape.Opening} (read : readByteView s src = .ok
     (lo : readArg s start = .ok first) (len : readArg s count = .ok n) :
     let run := runOp policy s mem (.object (.view dst src start count opening))
     run = .ok ⟨false,s,mem⟩ ∨ ∃ v, run = .ok ⟨true,s.set! dst (some (.byteView v)),mem⟩ ∧
-      ByteOrigin.Within (scale p opening.parentStride) (scale v opening.childStride) := by
+      ByteOrigin.Within (scale p opening.parentStride) (scale v opening.childStride) ∧
+      (Coordinate.ofOp (.object (.view dst src start count opening))).valid p.start (scale v opening.childStride) := by
   simp only [runOp, objectOp, read, lo, len, bind, Except.bind, pure, Except.pure]
   split
   · rename_i typed
@@ -187,7 +189,7 @@ theorem opening {opening : ObjectShape.Opening} (read : readByteView s src = .ok
     have room := Nat.mul_le_mul_right opening.layout.size
       (show first.toNat + n.toNat ≤ p.length by omega)
     rw [Nat.add_mul] at room
-    refine .inr ⟨_,rfl,rfl,?_,?_⟩
+    refine .inr ⟨_,rfl,⟨rfl,?_,?_⟩,?_⟩
     · dsimp only [scale]; split <;> omega
     · have extent : (if opening.mode == .toBytes then n.toNat * opening.layout.size else n.toNat) *
           opening.childStride = n.toNat * opening.layout.size := by
@@ -195,6 +197,9 @@ theorem opening {opening : ObjectShape.Opening} (read : readByteView s src = .ok
         split <;> simp
       simp only [scale,extent,ObjectShape.Opening.parentStride,typed,if_true]
       split <;> omega
+    · apply Coordinate.opened lo
+      simp only [scale,ObjectShape.Opening.parentStride,typed,if_true]
+      split <;> simp
   rename_i bytes
   have stride : opening.childStride = opening.layout.size := by
     obtain ⟨_,m⟩ := opening
@@ -207,9 +212,13 @@ theorem opening {opening : ObjectShape.Opening} (read : readByteView s src = .ok
       unfold ByteView.window at formed
       split at formed <;> cases formed; rfl
     obtain ⟨region,lower,upper⟩ := ByteView.window_within formed
-    refine .inr ⟨_,rfl,region,lower,?_⟩
-    simp only [scale,stride,ObjectShape.Opening.parentStride,bytes,Bool.false_eq_true,if_false,Nat.mul_one]
-    omega
+    refine .inr ⟨_,rfl,⟨region,lower,?_⟩,?_⟩
+    · simp only [scale,stride,ObjectShape.Opening.parentStride,bytes,Bool.false_eq_true,if_false,Nat.mul_one]
+      omega
+    · apply Coordinate.opened lo
+      simp only [scale,ObjectShape.Opening.parentStride,bytes,Bool.false_eq_true,if_false,Nat.mul_one]
+      unfold ByteView.window at formed
+      split at formed <;> cases formed; split <;> simp
   · exact .inl rfl
 
 theorem openedRange {opening : ObjectShape.Opening} (raw : runOp policy s mem (.object (.view dst src start count opening)) = .ok out) :
@@ -219,7 +228,7 @@ theorem openedRange {opening : ObjectShape.Opening} (raw : runOp policy s mem (.
   obtain ⟨_,lo,next⟩ := Result.bind_ok next
   obtain ⟨_,len,_⟩ := Result.bind_ok next
   rcases Objects.opening (opening := opening) (dst := dst) (policy := policy) (mem := mem) read lo len with
-    refused | ⟨v,success,within⟩
+    refused | ⟨v,success,within,_⟩
   · cases raw.symm.trans refused; exact .inl rfl
   · cases raw.symm.trans success; exact .inr ⟨p,v,read,rfl,within.region,within.lower,within.upper⟩
 
@@ -234,7 +243,8 @@ theorem projecting (read : readByteView s src = .ok p) (idx : readArg s index = 
     (room : pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size) :
     let run := runOp policy s mem (.object (.project dst src index pr))
     run = .ok ⟨false,s,mem⟩ ∨ ∃ v, run = .ok ⟨true,s.set! dst (some (.byteView v)),mem⟩ ∧
-      ByteOrigin.Within (scale p pr.parent.layout.size) (scale v pr.layout.size) := by
+      ByteOrigin.Within (scale p pr.parent.layout.size) (scale v pr.layout.size) ∧
+      (Coordinate.ofOp (.object (.project dst src index pr))).valid p.start (scale v pr.layout.size) := by
   simp only [runOp,objectOp,read,idx,bind,Except.bind,pure,Except.pure]
   split
   · exact .inl rfl
@@ -242,7 +252,8 @@ theorem projecting (read : readByteView s src = .ok p) (idx : readArg s index = 
   rw [Nat.add_mul,Nat.one_mul] at bound
   split
   · exact .inl rfl
-  · exact .inr ⟨_,rfl,rfl,by dsimp only [scale]; omega,by dsimp only [scale]; omega⟩
+  · exact .inr ⟨_,rfl,⟨rfl,by dsimp only [scale]; omega,by dsimp only [scale]; omega⟩,
+      room,i.toNat,Nat.le_refl _,by simp [ObjectShape.Projection.range,scale,Nat.add_assoc],rfl⟩
 
 theorem projectedRange (raw : runOp policy s mem (.object (.project dst src index pr)) = .ok out)
     (room : pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size) :
@@ -250,7 +261,7 @@ theorem projectedRange (raw : runOp policy s mem (.object (.project dst src inde
       v.region = p.region ∧ p.start ≤ v.start ∧ v.start + v.length * pr.layout.size ≤ p.start + p.length * pr.parent.layout.size := by
   obtain ⟨p,read,next⟩ := Result.bind_ok raw
   obtain ⟨_,idx,_⟩ := Result.bind_ok next
-  rcases projecting (dst := dst) (policy := policy) (mem := mem) read idx room with refused | ⟨v,success,within⟩
+  rcases projecting (dst := dst) (policy := policy) (mem := mem) read idx room with refused | ⟨v,success,within,_⟩
   · cases raw.symm.trans refused; exact .inl rfl
   · cases raw.symm.trans success; exact .inr ⟨p,v,read,rfl,within.region,within.lower,within.upper⟩
 

@@ -79,7 +79,7 @@ theorem Frames.valid.issue (prior : Frames.valid o m) (fresh : Origin.valid f m)
     · cases List.mem_singleton.mp last; exact fresh
 
 private def Shape.atWindow (frame : Nat) (d : Proc) (i : Nat) : Option CallWindow → Shape → Shape
-  | some _, .bytes roots w n => .bytes ((frame,i)::roots) (w && editableAt d i) n
+  | some _, .bytes roots w n => .bytes (⟨frame,i,.start⟩::roots.advance .unknown) (w && editableAt d i) n
   | _, other => other
 
 def rebase (frame : Nat) (row : Shapes) (d : Proc) (xs : List Nat) (ws : List CallWindow) : Shapes :=
@@ -113,9 +113,9 @@ private theorem Received.shape {shape : Shape} (h : Received s win old new) (see
     · refine ⟨⟨d,args,sizes⟩,_,by simp [issued,someCut],cell,?_,?_⟩
       · change sizes i = n at size
         dsimp only; rw [size]; exact .refl _
-      · exact fun both => (Bool.and_eq_true_iff.mp both).2
-    · obtain ⟨_,_,frame,held,extent,allow⟩ := narrow.2 pos earlier
-      exact ⟨_,_,frame,held,extent,fun both => allow (Bool.and_eq_true_iff.mp both).1⟩
+      · exact ⟨fun both => (Bool.and_eq_true_iff.mp both).2,rfl⟩
+    · obtain ⟨_,_,frame,held,extent,allow,coordinate⟩ := narrow.2 pos earlier
+      exact ⟨_,_,frame,held,extent,fun both => allow (Bool.and_eq_true_iff.mp both).1,coordinate⟩
 
 private theorem prepared (ready : ∀ w ∈ ws, WindowInputs s xs w) (unique : (ws.map (·.position)).Nodup) :
     prepareCall s xs ws = .ok none ∨ ∃ args kept, prepareCall s xs ws = .ok (some (args,kept)) ∧

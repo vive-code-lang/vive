@@ -2,6 +2,7 @@
 import Vive.Core.Reference.Interleaving.Rights
 import Vive.Core.Reference.Interleaving.Windows
 import Vive.Core.Reference.Interleaving.WindowSources
+import Vive.Core.Reference.Interleaving.FieldSource
 import Vive.Core.CallTargets
 
 namespace Vive.Core.Reference.Interleaving.Hosted
@@ -20,12 +21,13 @@ structure InputRange where
   slot : Nat
   size : Nat
   window? : Option CallWindow
+  coordinate : Coordinate
 
 /-- Distinct inputs inherit the caller's separation. For a repeated
-    actual, separation comes from the same preflight operands as Core. -/
+    actual, compare preflight windows or the fields of a common parent. -/
 def InputRange.apart (x y : InputRange) (rs : List Record) (q : CheckedProc) :=
   x.window?.all (·.stride == x.size) = true ∧ y.window?.all (·.stride == y.size) = true ∧
-  if x.slot = y.slot then x.size = y.size ∧ windowsApart x.window? y.window? = true
+  if x.slot = y.slot then x.size = y.size ∧ (windowsApart x.window? y.window? ∨ x.coordinate.separate y.coordinate)
   else Incompatible q x.slot q y.slot = true ∧ x.size = width rs q.decl x.slot ∧ y.size = width rs q.decl y.slot
 
 instance (x y rs q) : Decidable (InputRange.apart x y rs q) := by unfold InputRange.apart; infer_instance
@@ -43,22 +45,37 @@ instance (rs q f g cross) (xs : InputRanges n) (ys : InputRanges m) :
     Decidable (Division rs q f xs g ys cross) := by unfold Division; infer_instance
 
 def callRanges (rs : List Record) (f : CheckedProc) (xs : List Nat) (ws : List CallWindow) : InputRanges xs.length :=
-  fun i => some ⟨xs[i],width rs f.decl i,Entry.window ws i⟩
-
-abbrev Selections (rs : List Record) (q child : CheckedProc) (xs : List Nat) (ws : List CallWindow) :=
-  let inputs := callRanges rs child xs ws
-  Division rs q child inputs child inputs false
+  fun i => some ⟨xs[i],width rs f.decl i,Entry.window ws i,.unknown⟩
 
 abbrev Carrier := Nat → Nat → Option InputRange
 
+def field? (row : List Column) : Carrier := fun slot size =>
+  (Column.pick row slot size).map fun c => ⟨c.slot,c.size,none,c.coordinate⟩
+
+def fieldRanges (rs : List Record) (row : List Column) (child : CheckedProc)
+    (xs : List Nat) (ws : List CallWindow) : InputRanges xs.length := fun i =>
+  let n := width rs child.decl i
+  if (Entry.window ws i).all (·.stride == n) then
+    field? row xs[i] n <|> callRanges rs child xs ws i
+  else callRanges rs child xs ws i
+
+abbrev Selections (rs : List Record) (q : CheckedProc) (pc : Nat) (child : CheckedProc)
+    (xs : List Nat) (ws : List CallWindow) :=
+  let inputs := callRanges rs child xs ws
+  let fields := fieldRanges rs (Column.atPC q pc) child xs ws
+  Division rs q child inputs child inputs false ∨ Division rs q child fields child fields false
+
 def incoming (p : Checked) (parent : CheckedProc) : Carrier := fun slot size =>
-  (incomingSlot? p parent slot).map fun src => ⟨src,size,none⟩
+  (incomingSlot? p parent slot).map fun src => ⟨src,size,none,.unknown⟩
 
 /-- Resolve unchanged descriptors before following returned grants. -/
 def returnedGrants (p : Checked) (parent child : CheckedProc) (xs : List Nat) (ws : List CallWindow) : Carrier :=
   fun slot size => incoming p parent slot size <|>
     (windowSource? p child xs ws slot size).map fun src =>
-      ⟨xs[src]!,width p.records child.decl src,Entry.window ws src⟩
+      ⟨xs[src]!,width p.records child.decl src,Entry.window ws src,.unknown⟩
+
+def projected (p : Checked) (q : CheckedProc) (row : List Column) : Carrier :=
+  fun slot size => incoming p q slot size <|> field? row slot size
 
 def Carrier.worker (source : Carrier) (rs : List Record) (f : CheckedProc) (arm : Parallel.Arm) :
     InputRanges arm.slots.length := fun i => source arm.slots[i] (width rs f.decl i)
@@ -82,13 +99,14 @@ def publishedBy (p : Checked) (at_ : Nat) (accept : CheckedProc → List Nat →
 
 def grantedGate (p : Checked) (q : CheckedProc) (pc : Nat) (gate : Parallel.Site) (l r : CheckedProc) :=
   decide (Gates (incoming p q) p.records q gate l r) ||
-    (pc != 0 && q.code.all (publishedBy p pc (windowGrants p q gate l r)))
+    (pc != 0 && q.code.all (publishedBy p pc (windowGrants p q gate l r))) ||
+    decide (Gates (projected p q (Column.atPC q pc)) p.records q gate l r)
 
 def partitionSite (p : Checked) (reaches : List String) (q : CheckedProc) (pc : Nat) : Bool :=
   match q.code[pc]? with
   | some (.step (.call name _ xs ws) ..) => (p.findProc? name).any fun child =>
       !reaches.contains child.decl.name || (reaches.contains q.decl.name && xs.length == child.decl.args.length && decide (Windows xs ws) &&
-        decide (Selections p.records q child xs ws))
+        decide (Selections p.records q pc child xs ws))
   | some (.step .joinStart ..) => reaches.contains q.decl.name && (Parallel.site q pc).toOption.any fun gate =>
       (p.findProc? gate.left.name).any fun l => (p.findProc? gate.right.name).any fun r =>
         grantedGate p q pc gate l r

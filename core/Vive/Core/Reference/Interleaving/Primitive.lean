@@ -321,7 +321,7 @@ theorem Rule.sound (rule : Rule entry a op edges) (h : Realizes args a s) (held 
         List.mem_cons_self,h.put d ⟨.word (v.wordAt m n.toNat l),rfl,True.intro⟩,.refl⟩
   | @objects op d i parent child j proj kind src dst =>
     obtain ⟨_,_,root,hv,inside⟩ := h.view kind
-    rcases proj.run (policy := policy) (m := m) nums.word src dst hv with refusal | ⟨w,done,part⟩
+    rcases proj.run (policy := policy) (m := m) nums.word src dst hv with refusal | ⟨w,done,part,_⟩
     · exact ⟨_,a,refusal,by simp,h,.refl⟩
     exact ⟨_,_,done,List.mem_cons_self,h.put _ ⟨_,w,root,rfl,inside.then part⟩,.refl⟩
   | @objectRead i j x rs shape ty d kind width idx typed =>

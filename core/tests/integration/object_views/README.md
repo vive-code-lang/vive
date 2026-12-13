@@ -233,7 +233,11 @@ pair edits a packet’s data and tags through the same typed view.
 The fields occupy disjoint bytes even when both indices select the
 same row. Each argument checks its own row, including the `ready`
 flag. If the second selection refuses, the callee never starts and
-the first field is unchanged.
+the first field is unchanged. `relay_fields` skips whole bundles,
+selects an inline pair and evaluates two indices that update a counter.
+A helper narrows the data field before launching the workers.
+`dispatchEntry` follows both projections, and `workerSeparation`
+shows that neither worker can write into its sibling’s field.
 
 To lend the bytes of a range of rows, give `view.open` a byte destination.
 Both coordinates count **elements**. The resulting length counts **bytes**.
