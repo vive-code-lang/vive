@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Image
+import Vive.Compiler.Package.Slices
 import Vive.Compiler.Package.Promises.Frame
 import Vive.Core.Requirements.Predicate
 import Vive.Surface.Package.Signature
@@ -87,8 +88,9 @@ structure Published where
   shape : Option Json
 
 def publish (identity : String) (modules : List Surface.Package.Interface)
-    (members : List Member) (frames : List Source.Declaration) : List Published :=
-  let workers := Std.HashMap.ofList (members.map fun m => (m.signature.name,m))
+    (members : List Member) (frames : List Source.Declaration) (slices : List Core.SliceInterface) : List Published :=
+  let exposed := sliceMembers slices members ++ members
+  let workers := Std.HashMap.ofList (exposed.map fun m => (m.signature.name,m))
   let headers := shapes frames
   (Surface.Package.exportedNames identity modules).filterMap fun e => do
     let m ← workers[e.symbol]?

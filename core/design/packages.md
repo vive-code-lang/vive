@@ -3968,7 +3968,7 @@ Here a new generic requirement or the loss of either guarantee fails admission, 
 
 In `requires`, `binding.method` names a required method and `binding.types` lists its type arguments. If the requirement depends on selecting a default body, `when` identifies that application and `goal` contains the requirement.
 
-Each row of `frame.logical.formals` pairs a source label with its declared mode. Pinning `frame` preserves argument names, defaults and permissions even when a worker renames its internal slots or leaves an edited input unchanged. A reexport pins the defining worker’s contract under the name you publish.
+Each row of `frame.logical.formals` pairs a source label with its declared mode. Pinning `frame` preserves argument names, defaults and permissions even when a worker renames its internal slots or leaves an edited input unchanged. A reexport pins the defining worker’s contract under the name you publish. For an exclusive child slice, `signature` and `contract` count only source slots. The backing store and interval coordinates of the generated worker are private.
 
 Omitted fields retain inferred behavior. The editor and compiler enforce the same promises. Editing only the contract triggers admission for that package. To review a proposed change that violates the old promise, run `contract` again. This query infers the root’s current properties while enforcing dependency contracts. Actual admitted properties govern ordinary calls and object-only imports.
 

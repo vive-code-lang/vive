@@ -111,19 +111,25 @@ def declaration_query(packages, images, entry, *, contract):
             prefix = m["module"] + "." if m["module"] else ""
             needed.update(s for n, s in m["core"].items() if entry is None or entry == prefix + n)
     if contract:
-        request["members"] = []
+        request.update(members=[], slices=[])
     else:
         request["templates"] = images.header(root).get("templates", [])
     for pkg in reversed(packages):
         if not needed:
             break
         image = images.header(pkg)
-        workers = {m["signature"]["name"]: m for m in image["members"] if m["signature"]["name"] in needed}
+        slices = [s for s in image["slices"] if s["source"]["name"] in needed]
+        names = needed.intersection(m["signature"]["name"] for m in image["members"])
+        names.update(s["source"]["name"] for s in slices)
         if contract:
-            request["members"].extend(workers.values())
+            # An exclusive worker has hidden coordinate slots. The compiler
+            # projects its grants and effects onto the public slice arguments.
+            workers = names | {dict(s["entries"])[""] for s in slices}
+            request["members"].extend(m for m in image["members"] if m["signature"]["name"] in workers)
+            request["slices"].extend(slices)
         request["frames"].extend(d for file in image["headers"] for d in file["declarations"]
-                                 if d["procedure"] and declaration_name(d["procedure"]["name"]) in workers)
-        needed.difference_update(workers)
+                                 if d["procedure"] and declaration_name(d["procedure"]["name"]) in names)
+        needed.difference_update(names)
     return request
 
 
