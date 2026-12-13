@@ -1,12 +1,12 @@
-"""Check refined slot reads and the framed signed guard."""
+"""Check refined slot reads, signed guards and specialized integer endpoints."""
 import json
 import subprocess
 
-from check import SOURCE, VIVE
+from check import HERE, SOURCE, VIVE
 
 
-def cover(name, claim):
-    report, = json.loads(subprocess.check_output([VIVE, 'coverage', SOURCE, name]))['exports']
+def cover(name, claim, source=SOURCE):
+    report, = json.loads(subprocess.check_output([VIVE, 'coverage', source, name]))['exports']
     proof = report['proofs'][claim]
     assert proof['status'] == 'proved', (name, proof)
 
@@ -14,3 +14,4 @@ def cover(name, claim):
 if __name__ == '__main__':
     cover('slot_value', 'sourceEvaluation')
     cover('next_step', 'sourceFramed')
+    cover('signed_edge', 'sourceProgram', HERE / 'generic.vive')

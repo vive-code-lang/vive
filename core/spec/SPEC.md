@@ -280,7 +280,11 @@ An `int.set` literal must belong to the selected domain. An arithmetic
 operand need only fit the representation. For example, `int.add next x 2 ?`
 at `range<20,40,u8>` produces 22 when `x` is 20 and refuses at 39.
 The compiler substitutes the actual slot types and rechecks the operation
-before Reference or native execution. [Example](../tests/integration/integers/generic.vive)
+before Reference or native execution. To inspect both endpoints in the
+[signed example](../tests/integration/integers/generic.vive), run
+`./vive coverage core/tests/integration/integers/generic.vive signed_edge`
+from the repository root. The `sourceProgram` reader resolves each
+endpoint in the selected instance.
 
 [Scalar bit selectors](../../surface/spec/SPEC.md#select-bits-of-a-scalar)
 use a word directly or obtain one with `int.bits` or `fp.bits`.

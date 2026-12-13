@@ -102,6 +102,17 @@ private def appendStatement (s : Source) (input : Checked) (d : Proc) (location 
   let op :: args := words | return d
   let raw : Core.Line := {location,content := .text words}
   match op with
+  | "int.set" =>
+    let dst :: src :: edge := args | return emit d raw
+    if s.inst.isEmpty || !src.contains '.' then return emit d raw
+    let n := src.takeWhile (· != '.')
+    let some ty := (s.params.zip s.inst).lookup n | return emit d raw
+    let scope := Check.OperandScope.ofProc d
+    let some upper := Check.integerEndpoint? scope .set (.var n) [src] | return emit d raw
+    discard <| scope.typed dst ty
+    let domain ← Check.integerDomain ty
+    let value := if upper then domain.hi else domain.lo
+    return emit d {raw with content := .text (op :: dst :: toString value :: edge)}
   | "tabulate" =>
     let (width,size) ← match args with
       | [size] => pure (none,size)
