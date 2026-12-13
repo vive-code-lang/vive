@@ -85,7 +85,7 @@ def owned (kind read : Kind) (ty : Ty) (name : Kind → Ty → String) : Proc :=
 
 /-- Folding observes sign-extended bits. Signed order becomes unsigned
     word order after flipping the top bit of each extended value. -/
-def integerTraversal (kind : Kind) (d : IntDomain) (name : Kind → Ty → String) : Proc :=
+def integerTraversal (kind : Kind) (d : IntType) (name : Kind → Ty → String) : Proc :=
   let ty := Ty.integer d
   let folding := kind == .foldRef
   let operands := if folding then ["key"] else ["left","right"]
@@ -94,7 +94,7 @@ def integerTraversal (kind : Kind) (d : IntDomain) (name : Kind → Ty → Strin
   let read := operands.flatMap fun n =>
     let bits := n ++ "Bits"
     [["dup","x",n],["int.bits",bits,"x"]] ++
-      (if d.rep.signed && kind == .compareRef then [["xor",bits,bits,"9223372036854775808"]] else [])
+      (if d.storage.rep.signed && kind == .compareRef then [["xor",bits,bits,"9223372036854775808"]] else [])
   let finish := if folding then [["xor","out","out","keyBits"],["mul","out","out","1099511628211"]]
     else if kind == .compareRef then [["value.cmp","out","leftBits","rightBits"]]
     else [["select.eq","out","leftBits","rightBits","1","0"]]

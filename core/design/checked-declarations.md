@@ -1320,8 +1320,10 @@ requirement or supply a concrete integer type.
 Generic `int.*` operations also infer `integer`. An `integerValue`
 requirement asks the chosen domain to contain the stored `value`.
 `integerOperand` asks the underlying representation to contain the
-operand `value`. `integerWidth` requires an unrestricted result domain
-for wrapping or bitwise operations. Each requirement names the `type`
+operand `value`. Checked shifts require `integerWidth`. Wrapping and
+bitwise operations require `integerBits`, a width with every bit
+pattern allowed. A nominal interval supplies neither, even if its
+bounds cover the full word range. Each requirement names the `type`
 to substitute. [Integer example](../tests/integration/integers/generic.vive)
 
 Lending the bytes of a typed view infers `bytePlain` on its **whole

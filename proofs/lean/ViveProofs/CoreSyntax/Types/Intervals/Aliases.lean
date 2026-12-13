@@ -27,10 +27,14 @@ private theorem adm₃ (P : α → β → γ → δ → Prop) : admissible (spec
 private theorem adm₄ (P : α → β → γ → δ → ε → Prop) : admissible (spec₄ P) :=
   admissible_pi_apply (fun a => spec₃ (P a)) (fun a => adm₃ (P a))
 
-def Definitions (defs : Std.HashMap String Alias) := ∀ (n:String) (a:Alias), defs[n]? = some a → Parsed a.rhs
+def Target : AliasTarget → Prop
+  | .expression rhs => Parsed rhs
+  | .concrete ty => Ranged ty
+
+def Definitions (defs : Std.HashMap String Alias) := ∀ (n:String) (a:Alias), defs[n]? = some a → Target a.rhs
 
 private def visit (_ : Std.HashSet String) (scope : TypeScope) (a : Alias) (next : TypeScope) :=
-  Parsed a.rhs → Templates scope → Templates next
+  Target a.rhs → Templates scope → Templates next
 
 private def body (_ : Std.HashSet String) (bound : List (String × Ty)) (e : TypeExpr) (scope : TypeScope) (out : Ty × TypeScope) :=
   Bound bound → Parsed e → Templates scope → Ranged out.1 ∧ Templates out.2
@@ -38,19 +42,20 @@ private def body (_ : Std.HashSet String) (bound : List (String × Ty)) (e : Typ
 private def progress (xs : MProd TypeScope (Array Ty)) := Templates xs.1 ∧ Children xs.2.toList
 
 theorem visited (defs : Definitions ds) (read : TypeScope.bindAliases.visit ds used scope a = .ok out)
-    (syntax_ : Parsed a.rhs) (aliases : Templates scope) : Templates out := by
+    (syntax_ : Target a.rhs) (aliases : Templates scope) : Templates out := by
   refine (TypeScope.bindAliases.visit.fixpoint_induct ds (spec₃ visit) (spec₄ body) (adm₃ visit) (adm₄ body) ?_ ?_).1 used scope a out read syntax_ aliases
   · intro produce ih active scope alias out done parsed old
     simp only [pure_bind] at done
     split at done
     · cases done; exact old
     split at done <;> try contradiction
-    split at done
-    · cases done
+    cases rhs : alias.rhs <;> simp only [rhs,Target] at parsed done
+    case concrete =>
+      cases done
       intro name ps ty hit
       simp only [TypeScope.alias?,Std.HashMap.getElem?_insert] at hit
       split at hit
-      · cases hit; exact .packedBytes
+      · cases hit; exact parsed
       exact old _ _ _ hit
     obtain ⟨⟨t,after⟩,read,eq⟩ := bind_ok done
     cases eq

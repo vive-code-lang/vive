@@ -3955,6 +3955,21 @@ The checker rejects empty intervals and intervals that exceed the chosen
 type. Type identity includes both the interval and its representation.
 The full interval of a fixed integer denotes that integer type.
 
+A `domain` gives an integer a nominal identity. For example,
+`domain Octet = u8` inherits the bounds, signedness and width of `u8`.
+`~x` at `x:Octet` complements eight bits. An explicit conversion is
+required between distinct nominal domains or between a nominal domain
+and a built-in integer. A `type` alias retains the identity of its target.
+
+`domain T = a..b` includes `a` and excludes `b`. Write `a..=b` to
+include `b`, or a single value for a singleton. Each endpoint is a signed
+integer literal or a built-in integer limit such as `i16.min`. The interval
+must be nonempty and all values must fit signed 64-bit storage if the lower
+bound is negative, unsigned 64-bit storage otherwise. An interval has no
+bit width. Convert to an integer with a width before a bit selection,
+bitwise operation, shift or wrapping operation.
+[Nominal integer examples](../../core/tests/integration/source_forms/logical_calls/domains.py)
+
 In a logical function, `T.min` and `T.max` denote the inclusive endpoints
 of an integer type, including `word`, fixed integers, named ranges and their
 aliases. Each endpoint acts as a mathematical integer literal in the receiving

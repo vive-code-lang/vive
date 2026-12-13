@@ -17,7 +17,10 @@ def literalTag (name : String) : Bool :=
 def symbolEscape (tag : Char) (s : String) := "!".push tag ++ Identifier.component s
 
 def symbolSpellings : Ty.Spellings := {
-  integer := fun d => if d == .octet then symbolEscape 'i' "" else d.spelling
+  integer := fun
+    | .structural d => if d == .octet then symbolEscape 'i' "" else d.spelling
+    | .fixed n r => symbolEscape 'd' n ++ "<" ++ r.spelling ++ ">"
+    | .interval n a b => symbolEscape 'r' n ++ s!"<{a},{b}>"
   nominal := fun n => if literalTag n then n else symbolEscape 'n' n
   parameter := fun n => symbolEscape 'v' n
   host := fun

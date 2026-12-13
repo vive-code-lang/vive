@@ -15,15 +15,15 @@ def refined : Ty → Bool
 /-- An encoded mathematical integer in its declared interval, or
     an exact zero/one for Boolean values. -/
 def Denotes : Ty → Value → Prop
-  | .integer d, v => Representable d → ∃ x, d.contains x ∧ v = integerValue d (intWord x)
+  | .integer d, v => Representable d.storage → ∃ x, d.storage.contains x ∧ v = integerValue d.storage (intWord x)
   | .boolean, v => v = .word 0 ∨ v = .word 1
   | _, _ => True
 
 theorem Denotes.plain (h : ¬refined t) : Denotes t v := by
   cases t <;> first | contradiction | trivial
 
-theorem Denotes.integer (h : Denotes (.integer d) v) (domain : Representable d) :
-    ∃ x, d.contains x ∧ ObjectCodec.Scalar (.integer d) v (intWord x) := by
+theorem Denotes.integer (h : Denotes (.integer d) v) (domain : Representable d.storage) :
+    ∃ x, d.storage.contains x ∧ ObjectCodec.Scalar (.integer d) v (intWord x) := by
   obtain ⟨x,ok,rfl⟩ := h domain
   have range := range_of_contains domain ok
   exact ⟨x,ok,.int rfl range.1 range.2 ok⟩
