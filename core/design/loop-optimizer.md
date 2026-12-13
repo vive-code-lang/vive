@@ -340,6 +340,10 @@ The [selection proof](../../proofs/lean/ViveProofs/Renderer/ByteAccess/Demand/Se
 checks coverage and byte order using word arithmetic. The
 [load proof](../../proofs/lean/ViveProofs/Renderer/ByteAccess/Demand.lean)
 applies those facts to a backed byte view.
+Forward maps keep the declared input layout in their scalar loops. This
+lets the [element proof](../bench/packed-lanes/README.md) compare both
+paths using identical mapper arguments, even when the mapper uses only
+a few bits of the sample.
 
 For `x & 255`, the planner uses the literal's zero bits to restrict the
 mask on `x`. It can skip looking up `x` to refine the mask on the

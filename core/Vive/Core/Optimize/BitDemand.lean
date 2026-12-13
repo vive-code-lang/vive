@@ -94,7 +94,9 @@ partial_fixpoint
 def solve (c : Context) (inputs : Inputs) (exits : Exits) : StateM Cache Demand :=
   drain c (seed c.p inputs exits)
 
-def hasWide (p : CheckedProc) := p.code.any fun
+/-- Look for a wide load eligible for bit-demand analysis. Forward maps pass
+    the same complete sample to the mapper on either loop path. -/
+def hasWide (p : CheckedProc) := p.decl.byteMap.all (·.reverseInput) && p.code.any fun
   | .step (.byteLoad _ _ _ l) .. | .step (.octetLoad _ _ _ l) .. => l.bytes > 1
   | _ => false
 

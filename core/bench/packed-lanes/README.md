@@ -2,7 +2,7 @@
 
 Consider a map that reads a two-byte element, shifts it right by eight bits and writes its low byte. For input bytes `[0x12, 0x34]`, a big-endian read returns `0x1234`, so the output is `0x12`. A little-endian read returns `0x3412`, so the output is `0x34`. The compiler can select the required physical byte directly when the layout, shift and input extent justify it. [Element analysis](../../Vive/Core/Optimize/Loops/Elements.lean) · [C lowering](../../Vive/Core/Native/LoopOrdered.lean)
 
-The planner follows copies, masks and shifts on the checked success path. It guards the selector and extents before entering the fast path. Other selectors use the original mapper, including its modulo-64 shift semantics. The fast path keeps stores in source order, so writes to overlapping views affect subsequent reads as they do in the original loop.
+The planner follows the checked loop edges and matches the declared load and store, their cursor increments, the mapper arguments and the refusal exits. It follows copies, masks and shifts inside the mapper. It guards the selector and extents before entering the fast path. Other selectors use the original mapper, including its modulo-64 shift semantics. The fast path keeps stores in source order, so writes to overlapping views affect subsequent reads as they do in the original loop.
 
 The [C reader](../../Vive/C/Views/Mapping/Rows.lean) checks each
 whole-element load, cursor advance, helper call and store in the

@@ -32,13 +32,13 @@ def LoopPlanCases.orderedMaps (path : String) : IO Unit := do
       unless actual.input == spec.input && actual.output == spec.output &&
           actual.zeroIdentity == (spec.capture == some .word) do
         throw (IO.userError s!"incorrect byte mapping or zero-capture specialization at {p.decl.name}")
-    -- A declaration remains a hint if an edited checked body masks out a bit.
-    if let some pc := p.code.findIdx? (fun i => i matches .step (.bin .band _ _ (.lit 255)) ..) then
-      let changed := p.code.modify pc fun ins => match ins with
-        | .step (.bin .band d a _) yes no => .step (.bin .band d a (.lit 254)) yes no
-        | _ => ins
-      if (selected g (p.withCode changed)).isSome then
-        throw (IO.userError s!"replaced an observable output mask in {p.decl.name}")
+    -- The declaration must not override the checked store's width or byte order.
+    let wrong : ByteLayout := if spec.output == .u16le then .u16be else .u16le
+    let changed := p.code.map fun
+      | .step (.byteStore dst index value _) yes no => .step (.byteStore dst index value wrong) yes no
+      | ins => ins
+    if (selected g (p.withCode changed)).isSome then
+      throw (IO.userError s!"replaced a different store layout in {p.decl.name}")
     maps := maps+1
   unless maps == 6 do throw (IO.userError s!"expected six concrete packet maps, observed {maps}")
   IO.println "Six concrete PCM/DAUD maps recovered across folded and permuted SSA graphs."
