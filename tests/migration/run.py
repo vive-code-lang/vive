@@ -76,6 +76,7 @@ OUTCOMES = {
     "slice_separators": 7915,
     "static_binders": 31,
     "instruction_names": 84,
+    "instruction_exports": 178,
     "packed_receiver": 9110,
     "structural_reads": 285,
     "templates": 307,
@@ -716,7 +717,7 @@ def check(draft, vive):
             shutil.copyfile(HERE / (name + ".vive491"), path)
             options = []
             for aux in {"scopes": ("units",), "family_captures": ("catalog", "fallback"),
-                        "signature_names": ("signature_provider",)}.get(name, ()):
+                        "instruction_exports": ("ops",), "signature_names": ("signature_provider",)}.get(name, ()):
                 shutil.copyfile(HERE / f"{aux}.vive491", Path(tmp) / f"{aux}.vive")
             if name in ("permit", "buffer"):
                 path.rename(path.with_name("client.vive"))
