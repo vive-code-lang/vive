@@ -33,8 +33,8 @@ def transfer (h : Handle) (wrap : Bool) :=
     noFailure "Transfers custody, preserving the contents and memory"
 
 private def shapes : List (String × Nat × Handle × Bool) :=
-  [("vector",1,.dense,true),("deque",1,.deque,true),("deque_into",1,Handle.deque.wrapped,false),
-   ("heap",1,.heap,true),("list",1,.list,true),("list_into",1,Handle.list.wrapped,false),
+  [("vector",1,.dense,true),("deque",1,.deque,true),("deque_into",1,Handle.deque.wrapped,true),
+   ("heap",1,.heap,true),("list",1,.list,true),("list_into",1,Handle.list.wrapped,true),
    ("map",2,.map,true),("set",1,.set,true),("policy_map",3,.custom,true),("policy_set",2,Handle.custom.wrapped,true),
    ("btree",2,.tree,true),("btree_set",1,Handle.tree.wrapped,true),
    ("btree_into",2,.treeInto,true),("btree_set_into",1,Handle.treeInto.wrapped,true),

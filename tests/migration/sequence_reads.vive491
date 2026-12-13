@@ -1,5 +1,7 @@
 import std/owned_deque.vive
 import std/linked_list.vive
+import std/deque_into_iter.vive
+import std/list_into_iter.vive
 import std/vector_transfer.vive
 import std/vector_iter.vive
 import std/binary_heap.vive
@@ -50,4 +52,8 @@ fn main():word
   pivot := word(0)
   using suffix := split_off <word>(edit items, at: edit pivot)?
   deque_push_back(edit q, vector_pop(edit suffix)?)?
+  using remaining := deque_into_iter(deque_init<word>(0)?)?
+  using nodes := list_into_iter(list_init<word>(0)?)?
+  guard deque_into_len(edit remaining)? == 0
+  guard list_into_len(edit nodes)? == 0
   return peek(&q)? +% 100 *% found

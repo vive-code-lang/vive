@@ -157,7 +157,7 @@ Each iterator can advance from either end. The two ends share one remaining coun
 | --- | --- | --- |
 | Shared | Open `list_iter` with a shared list view. `list_iter_next` and `list_iter_next_back` return references tied to that view. `list_iter_len` gives the remainder. | Drop the iterator. Returned references can outlive the iterator while the original view remains live. See [borrowed iteration](borrowed-iteration.md). |
 | Mutable | `list_iter_mut` takes the list. `list_iter_mut_next` and `list_iter_mut_next_back` yield a visit and one owned item. `list_iter_mut_put` restores the edited item or a replacement before either end can advance. `list_iter_mut_len` reads the remainder. | After restoring the item, `list_iter_mut_close` returns the whole list, including any edits. See the [mutable client and checks](../bench/linked-extract/README.md#double-ended-mutable-iteration). |
-| Consuming | `list_into_iter` takes the list. `list_into_next` and `list_into_next_back` transfer owners out. `list_into_len` reads the remainder. | `list_into_remaining` returns the arena with its surviving nodes in constant time. `list_into_release_empty` releases empty storage or returns the nonempty iterator for retry. Settle or transfer any resource you take. |
+| Consuming | `list_into_iter` takes the list. `list_into_next` and `list_into_next_back` transfer owners out. `list_into_len(&iter)?` counts the remaining residents through a shared loan. | `list_into_remaining` returns the arena with its surviving nodes in constant time. `list_into_release_empty` releases empty storage or returns the nonempty iterator for retry. Settle or transfer any resource you take. |
 
 ## Lazy extraction
 

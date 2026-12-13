@@ -120,6 +120,8 @@ def into (q : Into.Operation) (result frame : String) (layout : Layout) :=
     layout q.spec (fun p => Into.cases_ p q)
 def remaining : Layout :=
   ⟨[.input 0,.vacant],.original,[.vacant,(Layout.Place.output 0).field 0],[]⟩
+def intoLen : Layout :=
+  ⟨[(Layout.Place.input 0).loan,.vacant],.original,[(Layout.Place.output 0).loan,.output 2],[]⟩
 
 def drainLayout : Layout := {packed [some 0,some 1,some 2,none] 3 with
   refusal := [(Layout.Place.output 3).field 1,.output 1,.output 2,.vacant]}
@@ -178,7 +180,7 @@ def base : String → Option Rule
   | "deque_iter_next" => some (iter .next "Borrows the first remaining word and advances the front")
   | "deque_iter_next_back" => some (iter .back "Borrows the last remaining word and retreats the back")
   | "deque_into_iter" => some (into .construct "Returns an owning iterator" "Transfers the ring to the iterator" (packed [some 0,none] 1))
-  | "deque_into_len" => some (into .len "Returns the number of remaining items" readOnly (scalar 1 true))
+  | "deque_into_len" => some (into .len "Returns the number of remaining items" readOnly intoLen)
   | "deque_into_remaining" => some (into .len "Returns the remaining ring" "Transfers the ring from the iterator, retaining memory" remaining)
   | "deque_into_next" => some (pop ⟨.iter,.front⟩)
   | "deque_into_next_back" => some (pop ⟨.iter,.back⟩)

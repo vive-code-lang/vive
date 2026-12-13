@@ -13,7 +13,9 @@ namespace Into
 def wrapped (r : Full) := Value.record [r.arena.pack]
 def open_ (r : Full) := r.toState.call #[some r.arena.pack,none] true #[none,some (wrapped r)]
 def rest_ (r : Full) := r.toState.call #[some (wrapped r),none] true #[none,some r.arena.pack]
-def size (r : Full) := r.toState.call #[some (wrapped r),none] true #[some (wrapped r),word r.items.length.toUInt64]
+def size (r : Full) :=
+  let it := some (Value.reference (wrapped r))
+  r.toState.call #[it,none] true #[it,word r.items.length.toUInt64]
 def settle (r : Full) :=
   {r.mem with held:=r.mem.held-r.arena.cap-r.arena.links.size,released:=r.mem.released.push r.arena.id}
 def finish (r : Full) : Adapter.Call :=
@@ -32,7 +34,7 @@ theorem side_eq (r : Full) (b w : Bool) : Removal.spec (.pop w b) r=side b w r :
 def handle : Handle := {source:=Code.rows,owner:=Code.list,release:=[store Code.links]}
 def from_ := Handle.wrap handle
 def remaining := Handle.recover handle
-def length := handle.wrapped.count false
+def length := handle.wrapped.count
 def dispose := handle.wrapped.releaseEmpty
 theorem build (r : Full) : from_.spec r.input=open_ r := rfl
 theorem recover (r : Full) : remaining.spec r.input=rest_ r := rfl
