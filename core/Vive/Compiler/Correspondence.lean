@@ -3,6 +3,7 @@ import Vive.Compiler.Correspondence.Expression.Framed
 import Vive.Compiler.ProofReport.Fields
 import Vive.Compiler.Correspondence.Framed.Certificate
 import Vive.Compiler.Correspondence.Framed.TaskDuty.Report
+import Vive.Compiler.Correspondence.Tasks.History.Account
 import Vive.Compiler.Correspondence.ResidentEdit.Report
 import Vive.Compiler.Correspondence.SlicePair.Report
 import Vive.Compiler.Correspondence.Reader
@@ -184,10 +185,12 @@ private def schedule {v : Selection.Validation src linked graph named root}
     "Observations erase program counters and fault messages"]
   let replay := proved ["Scheduling.stock_equivalent","Scheduling.hosted_equivalent","Scheduling.recording_stock","Scheduling.recording_driven",
     "Scheduling.stock_diverges","Scheduling.hosted_diverges","Scheduling.stock_total","Scheduling.hosted_total",
-    "Scheduling.execute_replay","Scheduling.callable_replay","Scheduling.callable_total"]
+    "Scheduling.execute_replay","Scheduling.callable_replay","Scheduling.callable_total",
+    "Tasks.History.Account.scheduled","Tasks.History.Account.hosted","Tasks.History.Account.executed"]
     ["Every finite Reference schedule in either graph has a schedule in the other with the same actions, worker paths and intermediate states",
      "A tick can be repeated or omitted for unconditional jumps. The ticks of all other actions agree, including waits, cancellation polls and joins",
      "The trace preserves memory, leases, grant and bank state, pending workers, provider state and the first failed visit",
+     "In an ordinary completion, a denied launch preserves its inputs and world. Each admitted launch has two interleaved worker histories and one join before the caller resumes",
      "One graph admits an infinite schedule of live visits exactly when the other does, including repeated provider waits",
      "For any postcondition on the terminal outcome, held grants, banks, world and host state, the two graphs agree on whether every schedule terminates successfully with that postcondition",
      "The selected built-in runner has the same public result as a replay of the source workers, including released-bank receipts",

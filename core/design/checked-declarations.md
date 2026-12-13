@@ -596,6 +596,10 @@ It shares the numbering of worker formals and the layout of nested
 byte windows with Surface.
 `sourceTaskObservations` checks consumption on ordinary returns.
 `sourceInterleaving` checks schedule replay between the Reference graphs.
+On an ordinary return, the [history of each launch](../Vive/Compiler/Correspondence/Tasks/History/Account.lean)
+shows a denial with unchanged inputs and world or the interleaved histories
+of both workers followed by a single join. Each worker has its own
+address in the tree, even when both call the same procedure.
 None of these checks guarantees termination or native scheduling.
 
 An exclusive child such as `right` in a `split.call` has a shared
