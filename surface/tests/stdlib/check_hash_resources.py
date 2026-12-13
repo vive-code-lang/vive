@@ -38,17 +38,18 @@ SET_DENIALS = [
     ('reserve-growth', 5, [2, 0, 0, 0]),
 ]
 PACKETS = {
-    'hashmap-drain': ('hashmap', {
+    'hashmap': (None, ()),
+    'hashmap-drain': ({
         'partial-drain-finish-refused': MAP_RELEASED,
         'full-drain-emptied-map': MAP_RELEASED,
         'init-refused': MAP_INIT_REFUSED,
     }, ()),
-    'hashmap-into': ('hashmap', {
+    'hashmap-into': ({
         'converted-and-released': MAP_RELEASED,
         'emptied-then-released': MAP_RELEASED,
         'init-refused': MAP_INIT_REFUSED,
     }, ()),
-    'hashmap-pair': ('hashmap', {
+    'hashmap-pair': ({
         'drain-complete-order-a': MAP_RELEASED,
         'drain-complete-order-b': MAP_RELEASED,
         'into-complete-order-a': MAP_RELEASED,
@@ -57,7 +58,7 @@ PACKETS = {
         'into-release-early': MAP_RELEASED,
         'init-refused': MAP_INIT_REFUSED,
     }, ()),
-    'hashset': ('hashset', SET_EVENTS, SET_DENIALS),
+    'hashset': (SET_EVENTS, SET_DENIALS),
 }
 
 
@@ -65,5 +66,5 @@ if __name__ == '__main__':
     parser = replay_parser(__doc__)
     parser.add_argument('packet', choices=PACKETS)
     args = parser.parse_args()
-    facade, events, denials = PACKETS[args.packet]
-    replay(args, args.packet, facade, events, denials, append_to_facade=args.packet == 'hashmap-pair')
+    source = 'insert.vive' if args.packet == 'hashmap' else 'application.vive'
+    replay(args, args.packet, *PACKETS[args.packet], source=source)

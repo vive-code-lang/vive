@@ -1,7 +1,12 @@
-# Checked word-map into-iterator family
+# Consuming map iterator
+
+The [typed client](application.vive) checks the remaining length and release of an iterator that owns the map.
+[Run the controls](../hashmap/README.md) with packet `hashmap-into`.
+
+## Draft qualification
 
 Three independent [histories](CASES.json) run through the ordinary public
-[Source client](application.vive). The client is mode-dispatched and each
+[Source client](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/stdlib/hashmap-into/application.vive). The client is mode-dispatched and each
 mode takes one owned map: mode 0 inserts three entries, converts the map
 with into_iter, reads into_len at three, and releases the untouched
 iterator; mode 1 empties the map through three removals first, converts the

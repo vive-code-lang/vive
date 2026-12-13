@@ -1,4 +1,4 @@
-# Word map controls
+# Word map and set controls
 
 The [typed insertion client](insert.vive) checks the original word offers,
 duplicate flags, usable capacity and refusal cleanup. The [word-map
@@ -12,9 +12,23 @@ chain from the older placement. A mandatory ticket can be offered through
 From the repository root, run
 
 ```sh
-(cd core && lake build vive collectionCases)
+(cd core && lake build vive nativeC collectionCases)
 python3 -m unittest surface.tests.component.test_std_hashmap
+python3 surface/tests/stdlib/check_hash_resources.py hashmap-pair --output /tmp/hashmap-pairs --cc gcc
 ```
+
+The second command runs the Reference histories. The third replays one
+packet on Reference and native C at `-O0`, `-O2` and with AddressSanitizer and
+UndefinedBehaviorSanitizer. It checks the size and order of allocation and
+release requests. Choose a fresh output directory for each packet.
+
+| Packet | Histories |
+| --- | --- |
+| `hashmap` | 5 offers and refusals |
+| [`hashmap-drain`](../hashmap-drain/application.vive) | 3 drains |
+| [`hashmap-into`](../hashmap-into/application.vive) | 3 consuming iterators |
+| [`hashmap-pair`](../hashmap-pair/application.vive) | 7 pair walks |
+| [`hashset`](../hashset/application.vive) | 5 set histories and 5 denied allocations |
 
 The [map guide](../../../../core/std/map.md) explains the typed operations.
 The original candidate, source and controls below belong to the draft

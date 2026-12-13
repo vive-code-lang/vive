@@ -1,7 +1,12 @@
-# Checked word-map drain family
+# Map drain
+
+The [typed client](application.vive) checks the empty map recovered from a drain and the release of its storage.
+[Run the controls](../hashmap/README.md) with packet `hashmap-drain`.
+
+## Draft qualification
 
 Three independent [histories](CASES.json) run through the ordinary public
-[Source client](application.vive). The client is mode-dispatched and each
+[Source client](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/stdlib/hashmap-drain/application.vive). The client is mode-dispatched and each
 mode takes one owned map holding (first,first+10) through
 (fourth,fourth+10): mode 0 drains the four-entry map and leaves every
 resident unconsumed — drain_len reads four before and after the refused

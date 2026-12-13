@@ -1,4 +1,9 @@
-# Private word-map pair-yield qualification
+# Map drain and iterator pairs
+
+The [typed client](application.vive) compares the key and value of each yielded pair, including partial walks.
+[Run the controls](../hashmap/README.md) with packet `hashmap-pair`.
+
+## Draft qualification
 
 The replay appends a test fragment to an isolated copy of the defining
 `std.hashmap` module. The two private prototypes bind

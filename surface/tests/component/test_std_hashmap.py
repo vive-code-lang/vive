@@ -14,13 +14,15 @@ STORAGE = STDLIB.parents[2] / 'core/std/owned_map_storage.vive'
 
 
 class StandardHashmap(unittest.TestCase):
-    def test_insertion_flags_and_copied_offers(self):
-        packet = STDLIB / 'hashmap'
-        cases = json.loads((packet / 'CASES.json').read_text())['cases']
-        rows = collection_rows(packet / 'insert.vive', cases, entry='run')
-        for case, row in zip(cases, rows, strict=True):
-            with self.subTest(history=case['id']):
-                self.assertEqual(row, case['reference_expected'])
+    def test_offers_drains_and_owned_iterators(self):
+        for name in ('hashmap', 'hashmap-drain', 'hashmap-into', 'hashmap-pair', 'hashset'):
+            packet = STDLIB / name
+            source = 'insert.vive' if name == 'hashmap' else 'application.vive'
+            cases = json.loads((packet / 'CASES.json').read_text())['cases']
+            rows = collection_rows(packet / source, cases, entry='run')
+            for case, row in zip(cases, rows, strict=True):
+                with self.subTest(packet=name, history=case['id']):
+                    self.assertEqual(row, case['reference_expected'])
 
     def test_edits_preserve_residents_and_release_storage(self):
         for name, attempts in [

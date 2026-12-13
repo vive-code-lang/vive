@@ -1,7 +1,12 @@
-# Checked word-set facade histories
+# Word set
+
+The [typed client](application.vive) checks replacements, removals and cleanup when storage growth is refused.
+[Run the controls](../hashmap/README.md) with packet `hashset`.
+
+## Draft qualification
 
 Five independent [histories](CASES.json) run through the ordinary public
-[Source client](application.vive) over all ten members of the `std.hashset`
+[Source client](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/stdlib/hashset/application.vive) over all ten members of the `std.hashset`
 facade. The client is mode-dispatched and each mode takes one owned set
 initialized at four: mode 0 inserts three residents, probes membership
 (contains finds each resident and misses the absent fourth key), and reads

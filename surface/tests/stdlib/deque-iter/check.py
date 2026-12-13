@@ -24,4 +24,4 @@ NATIVE_EVENTS = {
 
 if __name__ == '__main__':
     args = replay_parser(__doc__).parse_args()
-    replay(args, 'deque-iter', 'deque', NATIVE_EVENTS, [('early-exit-close', 1, [2, 0, 0, 0])])
+    replay(args, 'deque-iter', NATIVE_EVENTS, [('early-exit-close', 1, [2, 0, 0, 0])])
