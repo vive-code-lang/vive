@@ -17,7 +17,9 @@ theorem Stored.addresses_iff (h : Stored files table path text ty p) (generated 
     e.site? (i+1) = some origin ↔ ∃ addr r,
       Reached (some path) text (table.imports files path) i addr r table.codes ∧ r.origin = origin ∧
         ∀ hop ∈ addr.hops, Authored (table.lexical files) path text hop := by
-  rw [h.ready.addresses_iff generated]
+  obtain ⟨_,read,edit⟩ := h.ready
+  rw [edit.expansion] at generated
+  rw [read.addresses_iff generated]
   constructor
   · rintro ⟨addr,r,hit,eq⟩
     exact ⟨addr,r,hit,eq,fun _ use => hit.authored h.imports h.present use⟩

@@ -13,20 +13,26 @@ open Diagnostics.Captured (installed)
 structure Stored (files : Files) (table : Snapshot) (path src : String) (ty : Vive.Source.HeaderBindings) (p : FrameSource) : Prop where
   inventory : (table.lexical files).availableFamilies = .ok table.families
   present : (path,src) ∈ files.texts
-  ready : Ready src (some path) (table.imports files path) false ty p table.codes
+  ready : ∃ raw, Ready src (some path) (table.imports files path) false ty raw table.codes ∧ Updated raw p
   books : Books table.codes
 
 theorem Stored.imports (s : Stored files table path src ty p) :
     Scope.Imports (table.lexical files) path (table.imports files path) := Scope.imports s.inventory
+
+theorem Stored.expand (s : Stored files table path src ty p) :
+    Vive.Source.expandFrame (some path) src (table.imports files path) table.codes = .ok p.expansion := by
+  obtain ⟨_,read,edit⟩ := s.ready
+  rw [edit.expansion]
+  exact read.expand
 
 def Selected (files : Files) (path : String) (p : FrameSource) := ∃ env src types, Stored files env path src types p
 
 private theorem selected (backed : SourceBacked files)
     (names : files.bindFileNames symbol = .ok linked)
     (built : linked.planHeaders keys {} {} types symbol = .ok plan)
-    (hit : ∃ i ∈ plan.sources, i.file = key ∧ i.headers false (plan.bindings key) = .ok p) :
+    (hit : ∃ i ∈ plan.sources, ∃ raw, Candidate plan key i raw ∧ Updated raw p) :
     Selected files key p := by
-  obtain ⟨i,member,rfl,parsed⟩ := hit
+  obtain ⟨i,member,raw,⟨rfl,parsed⟩,edit⟩ := hit
   obtain ⟨known,text,defs⟩ := inventory names backed
   have source_ := planned built Lines.Projection.init i member
   let table : Snapshot := ⟨linked.names,linked.families,i.codes⟩
@@ -38,7 +44,7 @@ private theorem selected (backed : SourceBacked files)
     rw [(scopes built).2]
     simp only [Snapshot.imports,Snapshot.lexical,Files.templateScopes,table,defs]
   rw [ExpandedSource.headers,source_.expansion,env] at parsed
-  exact prepare_iff.mp parsed
+  exact ⟨raw,prepare_iff.mp parsed,edit⟩
 
 theorem cached {files : Files} {key : String} (binding : files.bindFrameImports focus seed symbol types = .ok result)
     (hit : result.preparedFrames[key]? = some p) (backed : SourceBacked files) :
@@ -90,11 +96,11 @@ theorem imported_iff {files : Files} (binding : files.bindFrameImports focus see
   obtain ⟨read,same,_⟩ := inventory names backed
   rw [←same] at member
   have called : file ∈ callers linked focus seed := invoked member req
-  rcases choice with ⟨none_,_⟩ | ⟨_,plan,built,_,p,base,views⟩
+  rcases choice with ⟨none_,_⟩ | ⟨_,plan,built,_,p,base,calls,views⟩
   · rw [none_] at called; contradiction
   have issued := published p base plan seed symbol file
   obtain ⟨keys,env⟩ := scopes built
-  rw [←views,keys,if_pos called,env] at issued
+  rw [←lexical _ calls file,←views,keys,if_pos called,env] at issued
   obtain ⟨scope,found,eq⟩ := Option.map_eq_some.mp issued
   rw [Std.HashMap.getD_eq_getD_getElem?,found,Option.getD_some,eq]
   exact Scope.imported_iff read

@@ -221,7 +221,13 @@ by the number of unused definitions. `Edge.grammar` and
 definition, with a source-column map for the chosen child.
 `Family.Loader.bound` distinguishes a reused cache from a fresh
 header plan. `prepared` identifies the last provider read for a
-path. `published` gives the exact template view of each caller.
+path. If a private expression has an inferred result, `updated`
+tracks every existing header through the dependency retries.
+`Updated.header` finds the original header and a chain of
+successful result inferences. `Retyped.point` preserves its file,
+line and column. `Updated.complete` proves that a frame with no
+pending inferences is unchanged. `published` and `lexical` give
+the exact template view of each caller.
 For a loader using source templates and codes, `imported_iff`
 explains the selected names using the first lexical name table.
 `loaded_iff` and `loaded_row` trace freshly installed sites and

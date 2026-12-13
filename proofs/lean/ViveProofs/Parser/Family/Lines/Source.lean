@@ -35,20 +35,20 @@ private theorem authored (h : Stored files table path text ty p) :
 
 theorem Stored.field_iff (h : Stored files table path text ty p) (loaded : p.expansion = some e) :
     Mapped e i r ↔ ∃ addr, From files table path text i addr r := by
-  have src := h.ready.expand.trans (congrArg Except.ok loaded)
+  have src := h.expand.trans (congrArg Except.ok loaded)
   simp only [authored h]
   exact Lines.reached_iff (Lines.imported h.inventory path) src h.books
 
 theorem Stored.visited_iff (h : Stored files table path text ty p) (loaded : p.expansion = some e) :
     Visited e i r ↔ (∃ addr, From files table path text i addr r) ∧ Active e i r := by
-  have src := h.ready.expand.trans (congrArg Except.ok loaded)
+  have src := h.expand.trans (congrArg Except.ok loaded)
   simp only [authored h]
   exact Lines.physical_iff (Lines.imported h.inventory path) src h.books
 
 theorem Stored.visits {i : Nat} (h : Stored files table path text ty p) (loaded : p.expansion = some e)
     (indexed : (all e.source)[i]? = some raw) :
     ∃ addr r, From files table path text i addr r ∧ r.text = raw.slice.toString ∧ e.site? raw.number = some r.origin := by
-  have src := h.ready.expand.trans (congrArg Except.ok loaded)
+  have src := h.expand.trans (congrArg Except.ok loaded)
   simp only [authored h]
   exact Lines.address (Lines.imported h.inventory path) src indexed h.books
 

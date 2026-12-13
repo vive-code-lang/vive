@@ -60,7 +60,7 @@ def resolveExpressions (imports : String → FrameInterface) (pending : List (St
         let n := Targets.name proc.name
         let c := {calls.own[n]! with frame := proc.frame,origin.content := d.header.content}
         calls := calls.insert n c
-        headers := headers.insert row h
+        headers := headers.modify row fun _ => h
         if let some id := (calls.definitions[file]?).bind (·.procedures[n]?) then
           calls := {calls with privateCalls := calls.privateCalls.insert id c}
           templates := some calls.privateCalls
