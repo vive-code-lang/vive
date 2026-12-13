@@ -158,7 +158,7 @@ def bitField? (typeOf : Expr → Compile String) (e : Expr) : Compile (Option (S
   unless (← encodingType? (← typeOf value)).isSome do return none
   let .literal _ width := count | problem field "expected a constant bit count"
   if width > 64 then problem field "bit count exceeds word width"
-  let start := if first matches .literal {text := "..", ..} 0 then none else some first
+  let start := if first matches .literal _ 0 then none else some first
   return some (field.toSite,.field value field,start,width)
 
 private def isProducer : Expr → Bool

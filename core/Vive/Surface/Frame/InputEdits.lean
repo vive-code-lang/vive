@@ -11,7 +11,7 @@ namespace Vive.Surface.Frame
 def RecordShapes.namesScalar {m} [Monad m] (shapes : RecordShapes)
     (resolve : String → m String) : Expr → m Bool
   | .name t => pure (!t.isDecimal)
-  | .window (.field _ {text := "bits", ..}) _ (.literal {text := "..", ..} 0) (.literal _ 64)
+  | .window (.field _ {text := "bits", ..}) _ (.literal _ 0) (.literal _ 64)
   | .field .. => pure true
   | .propagate _ e => shapes.namesScalar resolve e
   | .call n _ => do return shapes.isWord (← resolve n.text)

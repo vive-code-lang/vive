@@ -485,7 +485,7 @@ Compute scalars first, then `return kind, stop, src[start,size]`, or build the w
 | Expression | Meaning |
 | --- | --- |
 | `src[first,count]` | Start and length. Empty windows may start at the end. `edit` lends exclusively. |
-| `src[first..stop]` | Exclusive end. Either bound can be omitted. |
+| `src[first..stop]` | Omit either bound. `..=` includes the required last index. `..` excludes it. |
 | `src.u32le[i]`, `src.u32le[@i]` | Read at byte `4*i` or byte `i`. |
 | `dst.u16(order)[@at] += n` | Zero selects little endian, otherwise big endian. Field and result must fit. |
 | `s:bytes<u24be>` | Same indexing. `s.stride` is 3, `s.len` counts whole cells, `s.bytes` includes tails. |

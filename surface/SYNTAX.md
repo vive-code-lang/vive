@@ -3385,8 +3385,9 @@ Use `part := row[first, count]` to name a shared window, or pass
 `scan(row[first, count])?` directly. The second bound is a length.
 Write `row[..count]` for the first `count` elements or
 `edit row[..count]` for an exclusive loan of that prefix.
-When you know the endpoint, use `row[first..stop]` to exclude `stop`
-or `row[first..]` to continue to the end. For example,
+Use `row[first..stop]` to exclude `stop`, `row[first..=last]` to
+include `last`, or `row[first..]` to continue to the end. `row[..=3]`
+selects the first four elements. Reversed endpoints fail. For example,
 `for sample in data[4..].u24be` skips four bytes and visits each
 complete three-byte cell. In `data.u24be[4..]`, the cut skips four cells.
 

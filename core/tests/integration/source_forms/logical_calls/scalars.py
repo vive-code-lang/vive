@@ -585,24 +585,24 @@ fn caller x -> echo low high
 
     def test_bit_selectors(self):
         source = """places: word
-struct Row bits:array<word,2>
-private fn read_row(xs:slice<word>) -> value = xs[1]
-private fn echo<T>(x:T) -> value:T = x
-private fn combine(a b) -> value = a ^ b
-private fn reset(edit raw) -> value
+record Row bits:word[2] derive copy forget
+fn read_row(xs:word[]):word => xs[1]
+fn echo<T>(x:T):T => x
+fn combine(a b):word => a ^ b
+fn reset(edit raw):word
   raw = 0
   return raw
-private fn mark(edit trace:mutbytes, digit raw) -> value
+fn mark(edit trace:mutbytes, digit raw):word
   trace[0] = 10 * trace[0] + digit
   if digit == 1 then guard raw != 0
   return raw
-fn caller(edit trace:mutbytes, raw pos) -> shifted field fraction
+pub fn caller(edit trace:mutbytes, raw pos) -> shifted field fraction
   selected := combine(mark(edit trace, 1, raw)?, (mark(edit trace, 2, raw)?).bits[mark(edit trace, 3, pos)?,0])?
-  guard f32.nan.bits[23,8] == 255
-  saved := selected.bits[..64] & (selected.bits ^ reset(edit selected)?)
-  let row:Row = ..0
+  guard f32.nan.bits[23..=30] == 255
+  saved := selected.bits[..=63] & (selected.bits ^ reset(edit selected)?)
+  row:Row := ..0
   row.bits[1] = f64.from_bits(raw).bits[..52]
-  low = read_row(row.bits[..2])?
+  low := read_row(row.bits[..2])?
   byte := i8.from_bits(raw)
   offset := u8(60)
   return saved.bits[pos,64], (echo(byte)?).bits[offset,8] ^ raw.bits[pos], low
