@@ -27,13 +27,13 @@ pub fn run(mode:Mode, first second third fourth:word) -> tag n cap evidence:word
   on fail
     drop iter
     return 2, 0, 0, 0
-  invoke h.into_len iter count ?
+  count := h.into_len(iter)?
   if mode == 0
     mark(edit bits,4,count == 3)?
   else
     mark(edit bits,64,count == 0)?
-    invoke h.into_len iter again ?
-    mark(edit bits,128,again == 0)?
+    view := &iter
+    mark(edit bits,128,h.into_len(view)? == 0)?
   invoke map_into_discard iter else broken
   if mode == 0
     return 0, count, room, bits | 8

@@ -74,7 +74,7 @@ fn hm_iter<K,V,M> ..ReadMap -> iter
   ready = next_group = 0
   pack iter ..
 
-pub fn map_projection_len<K,V,M> map:&HashMap<K,V> edit iter -> n => iter.left
+pub fn map_projection_len<K,V,M> ..ReadMap iter -> n => iter.left
 
 pub fn map_iter<K,V> ..ReadMap -> iter:HashMapIter<K,V>@map
   invoke hm_iter .. ?
@@ -94,13 +94,10 @@ fn hm_iter_bucket<K,V,M> ..ReadMap edit iter -> bucket:&HmBucket<K,V>@map
     slots.borrow bucket cells index else scan
     left -%= 1
 
-pub fn map_iter_len<K,V> ..ReadMap edit iter:HashMapIter<K,V>@map -> n
+pub fn map_iter_len<K,V> ..ReadMap iter:HashMapIter<K,V>@map -> n
   invoke map_projection_len .. ?
 
-pub fn map_projection_clone<K,V,M> map:&HashMap<K,V> edit iter -> copy:HashMapProjection<K,V,M>@map
-  let left next_group ready:word
-  next_group ready left = ..iter
-  pack copy ..
+pub fn map_projection_clone<K,V,M> ..ReadMap iter -> copy:HashMapProjection<K,V,M>@map => HashMapProjection(..iter)
 
 pub fn map_iter_next<K,V> ..ReadMap edit iter:HashMapIter<K,V>@map -> key:&K, value:&V
   invoke hm_iter_bucket .. ?
@@ -135,7 +132,7 @@ namespace map_into
       slots.take cells pos bucket else scan
       unpack bucket ..
 
-  pub fn len<K,V> edit iter:HashMapIntoIter<K,V> -> count => iter.cells.len
+  pub fn len<K,V> iter:&HashMapIntoIter<K,V> -> count => iter.cells.len
 
   pub fn release_empty<K,V> take iter:HashMapIntoIter<K,V> ! iter
     with move iter as ..

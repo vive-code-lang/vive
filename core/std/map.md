@@ -269,30 +269,38 @@ preserve payloads, including linear values.
 
 ## Iteration and draining
 
-For a shared scan, create a cursor with `iter(view,cursor)`. Use
-`iter_len(view,cursor,left)` to read the exact remainder and
-`iter_next(view,cursor,key,value)` to borrow a pair. Keep using the same view.
-Each pair borrows the map, so an earlier pair can stay live while the cursor
-advances. End the cursor and its loans before editing the map. For a scan
-using a word position, initialize the position to zero and call
-`scan_next(view,position,key,value)` until it refuses. Scan order depends on the
+For a shared scan, keep one named view of the map.
+
+```vive
+view := &map
+using cursor := table.iter(view)?
+left := table.iter_len(view, cursor)?
+key value := table.iter_next(view, edit cursor)?
+```
+
+Reading the remaining length leaves the cursor unchanged. Advancing edits
+the cursor and lends a key and value from the map. An earlier pair can
+stay live while the cursor advances. End the cursor and its loans before
+editing the map. For a positional scan, initialize a word to zero and use
+`invoke table.scan_next view pos key value ?`. Scan order depends on the
 table layout. [Shared iteration guide](borrowed-iteration.md)
 
 To consume a map, call `table.into_iter(move map)?`. Each successful
 `invoke table.into_next iter key value ?` transfers both owners.
-`table.into_len(edit iter)?` counts unread pairs. `into_release_empty`
-consumes an exhausted iterator and returns a nonempty one on refusal. You
-can drop an iterator early if its contents permit disposal. The same
-operations on `std.set` transfer one key per step.
+`table.into_len(iter)?` counts unread pairs and also accepts an existing
+shared reference. `into_release_empty` consumes an exhausted iterator and
+returns a nonempty one on refusal. You can drop an iterator early if its
+contents permit disposal. The same operations on `std.set` transfer one key
+per step.
 
-To reuse the backing after transferring entries, call `drain(map,held)`. Each successful
-`drain_next(held,key,value)` gives you both owners. Choose the close that
-matches the remaining entries.
+To reuse the backing, acquire `held := table.drain(move map)?`. Each
+successful `invoke table.drain_next held key value ?` transfers both owners.
+Choose how to handle unread pairs.
 
 | Close | What happens to unread pairs |
 | --- | --- |
-| `drain_finish_empty(held,map)` | If any remain, the call refuses and you keep the drain. Transfer or settle each pair and retry. |
-| `drain_close(held,map)` | Dispose of the unread pairs. Both types must permit disposal. |
+| `table.drain_finish_empty(move held)` | If any remain, the call refuses and returns the drain. Transfer or settle each pair and retry. |
+| `table.drain_close(move held)` | Dispose of the unread pairs. Both types must permit disposal. |
 
 Both successful closes return an empty map with its backing storage. The
 [iteration example](../tests/integration/typed_modules/map_iteration.vive)

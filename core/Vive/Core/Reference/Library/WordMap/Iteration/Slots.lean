@@ -59,7 +59,7 @@ def owner (k : Kind) (changed : Bool) (pos : Number Mark) : Part :=
   if k = .into then v else .tuple [v]
 def cursor (k : Kind) := owner k false (.ref .pos)
 def held (k : Kind) := (cursor k).symbol
-def counter (k : Kind) := if k = .drain then (Payload.ref (cursor k)).symbol else held k
+def counter (k : Kind) := (Payload.ref (cursor k)).symbol
 def boxed (success : Bool) (v : Part) := (Payload.tuple [.word (.lit (if success then 0 else 1)),v]).symbol
 
 def input : Task → Frame

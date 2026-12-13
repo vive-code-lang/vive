@@ -34,13 +34,11 @@ def signature (q : Operation) (proc : CheckedProc) : Bool :=
   let words := fun ty => fields == [(ty,true),(.word,false),(.word,false)]
   match q with
   | .enter _ => box (.named "HashMap" [.word,.word])
-  | .count .drain => words (.ref (carrier .drain))
-  | .count .into => words (carrier .into)
+  | .count k => words (.ref (carrier k))
   | .recover => box (carrier .drain)
   | .release k => words (carrier k)
 
-def counter (c : Cursor) (k : Kind) :=
-  if k = .drain then Value.reference (c.value k) else c.value k
+def counter (c : Cursor) (k : Kind) := Value.reference (c.value k)
 
 def boxed (ok : Bool) (v : Value) := Value.record [.word (if ok then 0 else 1),v]
 def recovery (c : Cursor) := if c.len = 0 then boxed true c.table.owner else boxed false (c.value .drain)

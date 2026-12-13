@@ -1,130 +1,53 @@
-import std.owned_hash_map (HashMap, HashMapProjection, MapOnlyKeys, MapOnlyValues, map_init, map_keys, map_keys_next, map_len, map_projection_clone, map_projection_len, map_put, map_remove, map_values, map_values_next)
-import "rows.vive" (make_item, write_owner)
+import std.map as m
+import std.owned_map_core (map_keys, map_keys_next, map_projection_clone, map_projection_len, map_values, map_values_next)
+import rows (make_item, write_owner)
 
-proc map_read(view:ref<HashMap<word,owner>>, limit:word, mode:word, out:mutbytes, rows?:word, left?:word, held?:word) ok = rows left held err =
-  locals keys:HashMapProjection<word,owner,MapOnlyKeys>@view values:HashMapProjection<word,owner,MapOnlyValues>@view second:HashMapProjection<word,owner,MapOnlyValues>@view first:ref<owner> item:ref<owner> pos:word key:ref<word> k:word v:word
-  call map_keys<word,owner> view keys else bad_iter
-  call map_values<word,owner> view values else bad_iter2
-  call map_projection_clone<word,owner,MapOnlyValues> view values second else bad_clone
-  set rows 0
-  set pos 0
-  call map_values_next<word,owner> view second first else empty
-  eq mode 2 -> bad_fault step
-step:
-  lt rows limit else close
-  call map_keys_next<word,owner> view keys key else endcheck
-  call map_values_next<word,owner> view values item else bad_next
-  ref.word k key
-  ref.load v item 0 else bad_ref_load
-  drop key
-  eq k v else bad_mismatch
-  call map_projection_len<word,owner,MapOnlyValues> view values left else bad_len
-  call write_owner out pos item left else bad_write_owner
-  drop left
-  drop item
-  add rows rows 1
-  jump step
-endcheck:
-  call map_values_next<word,owner> view values item -> bad_next close
-close:
-  call map_projection_len<word,owner,MapOnlyValues> view values left else bad_len2
-  drop keys
-  drop values
-  drop second
-  ref.load held first 0 else bad_ref_load2
-  drop first
-  return ok
-empty:
-  call map_keys_next<word,owner> view keys key -> bad_next2 none
-none:
-  call map_projection_len<word,owner,MapOnlyValues> view values left else bad_len3
-  drop keys
-  drop values
-  drop second
-  set held 0xffffffffffffffff
-  return ok
-bad_iter:
-  fault
-bad_clone:
-  fault
-bad_iter2:
-  fault
-bad_fault:
-  fault
-bad_ref_load:
-  fault
-bad_mismatch:
-  fault
-bad_len:
-  fault
-bad_write_owner:
-  fault
-bad_next:
-  fault
-bad_len2:
-  fault
-bad_ref_load2:
-  fault
-bad_next2:
-  fault
-bad_len3:
-  fault
-end
+fn map_read(view:&m.Map<word,owner>, limit mode:word, edit out:mutbytes) -> rows left held:word
+  on fail
+    fault()
+  let first:&owner
+  using keys := map_keys(view)?
+    using values := map_values(view)?
+    using second := map_projection_clone(view, values)?
+    let item:&owner, key:&word, k:word
+    if !try invoke map_values_next view second first
+      if try invoke map_keys_next view keys key then fault()
+      return 0, map_projection_len(view, values)?, 0xffffffffffffffff
+    using on fail first
+    if mode == 2 then fault()
+    pos := 0
+    rows = 0
+    while rows < limit
+      if !try invoke map_keys_next view keys key
+        if try invoke map_values_next view values item then fault()
+        break
+      item = map_values_next(view, edit values)?
+      ref.word k key
+      guard k == item[0]
+      remaining := map_projection_len(view, values)?
+      invoke write_owner out pos item remaining ?
+      drop key
+      drop item
+      rows +%= 1
+    left = map_projection_len(view, values)?
+  held = first[0]
 
-pub proc map_history(n:word, reserve:word, prune:word, unused:word, limit:word, mode:word, out:mutbytes, rows?:word, left?:word, held?:word) ok = rows left held err =
-  locals table:HashMap<word,owner> view:ref<HashMap<word,owner>> data:owner i:word rank:word flag:word observed:word
-  call map_init<word,owner> table reserve ?
-  set i 0
-fill:
-  lt i n else prepared
-  mul rank i 17
-  add rank rank 3
-  call make_item rank data else bad_make_item
-  call map_put<word,owner> table rank data else bad_put
-  add i i 1
-  jump fill
-prepared:
-  eq prune 0 -> open holes
-holes:
-  set i 0
-remove:
-  lt i n else open
-  and flag i 3
-  eq flag 0 -> advance erase
-erase:
-  mul rank i 17
-  add rank rank 3
-  call map_remove<word,owner> table rank data else bad_remove
-  drop data
-advance:
-  add i i 1
-  jump remove
-open:
-  eq mode 1 -> baseline read
-baseline:
-  set rows 0
-  ref.local view table
-  call map_len<word,owner> table left else bad_len
-  call map_len<word,owner> view observed else bad_len
-  eq observed left else bad_len
-  drop view
-  set held 0xffffffffffffffff
-  jump done
-read:
-  ref.local view table
-  call map_read view limit mode out rows left held else bad_read
-  drop view
-done:
-  drop table
-  return ok
-bad_make_item:
-  fault
-bad_put:
-  fault
-bad_remove:
-  fault
-bad_len:
-  fault
-bad_read:
-  fault
-end
+pub fn map_history(n reserve prune unused limit mode:word, edit out:mutbytes) -> rows left held:word
+  using table := m.init<word,owner>(reserve)?
+  on fail
+    fault()
+  for i in ..n
+    rank := i *% 17 +% 3
+    using on fail data := make_item(rank)?
+    m.put(edit table, move rank, move data)?
+  if prune != 0
+    for i in ..n
+      if i & 3 == 0 then continue
+      rank := i *% 17 +% 3
+      using removed := m.remove(edit table, rank)?
+  if mode == 1
+    view := &table
+    size := m.len(table)?
+    guard m.len(view)? == size
+    return 0, size, 0xffffffffffffffff
+  return map_read(table, limit, mode, edit out)?

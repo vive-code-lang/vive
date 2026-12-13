@@ -570,9 +570,7 @@ namespace set
     next := 0
     pack iter ..
 
-  pub fn iter_len<K> &set edit iter:HashSetIter<K>@set -> n
-    with edit iter as ..
-      n = left
+  pub fn iter_len<K> &set iter:HashSetIter<K>@set -> n => iter.left
 
   pub fn iter_next<K> ..Reader edit iter:HashSetIter<K>@set -> key:&K
     with edit iter as ..
@@ -599,9 +597,7 @@ namespace set_into
       next +%= 1
       slots.take cells at key else scan
 
-  pub fn len<K>(edit iter:HashSetIntoIter<K>) -> count
-    with edit iter as ..
-      count = cells.len
+  pub fn len<K>(iter:&HashSetIntoIter<K>) -> count => iter.cells.len
 
   pub fn release_empty<K>(take iter:HashSetIntoIter<K>) ! iter
     with move iter as ..
