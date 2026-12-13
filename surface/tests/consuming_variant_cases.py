@@ -5,7 +5,7 @@ import tempfile
 
 from surface.tests.envelope_cases import TESTS, WRITER, drivers, graph, observe, rows, writer
 from surface.tests.fixtures.sources import load_fixture
-from surface.tests.owned_wrapper_cases import reference, run
+from surface.tests.fixtures.word_observers import reference, run
 
 HERE = TESTS / "modules/private-owning-variants"
 ACTOR = writer.ACTOR

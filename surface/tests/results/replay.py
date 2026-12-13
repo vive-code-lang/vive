@@ -5,8 +5,7 @@ import os
 from pathlib import Path
 import tempfile
 
-from core.tests.integration.reference_cases import Call, check_calls
-from surface.tests.owned_wrapper_cases import CORE, native, reference
+from surface.tests.fixtures.word_observers import check_words, native, reference
 from . import forwarding_oracle, local_oracle, matching_oracle, oracle
 
 HERE = Path(__file__).resolve().parent
@@ -89,12 +88,7 @@ def check(name):
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         source, probes = changes(work) if name == "changes" else prepare(work, name)
-        calls = []
-        for entry, row in probes:
-            words = row["expected"]["words"]
-            value = words[0] if words and entry == "scalar" else words or None
-            calls.append(Call(entry, tuple(row["inputs"]), value))
-        check_calls(source, calls, CORE)
+        check_words(source, probes)
 
 
 def main():
@@ -108,7 +102,7 @@ def main():
             source, probes = changes(work) if name == "changes" else prepare(work, name)
             reference(work, probes, source)
             print(f"Matched {len(probes)} {name} Reference cases.")
-            native(work, probes, source, blank=(123456789, 987654321), scores=("scalar",))
+            native(work, probes, source, blank=(123456789, 987654321), fields={"scalar": ("score",)})
 
 
 if __name__ == "__main__":

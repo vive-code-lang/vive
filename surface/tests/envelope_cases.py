@@ -6,9 +6,8 @@ from pathlib import Path
 import shutil
 import tempfile
 
-from core.tests.integration.reference_cases import Call, check_calls
 from surface.tests.fixtures.sources import load_fixture
-from surface.tests.owned_wrapper_cases import CORE, native, reference, run
+from surface.tests.fixtures.word_observers import CORE, check_words, native, reference, run
 
 TESTS = CORE.parent / "surface/tests"
 PRIVATE = TESTS / "modules/private-envelope-returns"
@@ -100,10 +99,7 @@ def scripts(work, directory=PUBLIC, narrow=False):
 def check_scripts(directory, narrow=False):
     with tempfile.TemporaryDirectory() as output:
         for source, batch in scripts(Path(output), directory, narrow):
-            calls = [Call(entry, tuple(r["inputs"]),
-                          r["expected"]["words"][0] if r["expected"]["native_ok"] else None)
-                     for entry, r in batch]
-            check_calls(source, calls, CORE)
+            check_words(source, batch)
 
 
 def drivers(work, client, provider, entry, flags):

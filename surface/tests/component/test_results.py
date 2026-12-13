@@ -2,7 +2,7 @@
 import json
 import unittest
 
-from surface.tests.owned_wrapper_cases import CORE, run
+from surface.tests.fixtures.word_observers import CORE, run
 from surface.tests.results.replay import HERE, check
 from surface.tools.native_frontend import Diagnostic, request
 

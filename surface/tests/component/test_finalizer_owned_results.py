@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from core.tests.integration.reference_cases import Call, check_calls
-from surface.tests.owned_wrapper_cases import CORE, run
+from surface.tests.fixtures.word_observers import CORE, run
 from surface.tools.native_frontend import Diagnostic, request
 
 HERE = CORE.parent / "surface/tests/resources/finalizer-owned-results"

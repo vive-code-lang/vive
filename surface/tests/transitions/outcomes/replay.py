@@ -5,8 +5,7 @@ import os
 from pathlib import Path
 import tempfile
 
-from core.tests.integration.reference_cases import Call, check_calls
-from surface.tests.owned_wrapper_cases import CORE, reference, run
+from surface.tests.fixtures.word_observers import CORE, check_words, reference, run
 
 HERE = Path(__file__).resolve().parent
 RETAINED = HERE.parent / "retained"
@@ -62,8 +61,7 @@ def scripts(work):
 def check_scripts():
     with tempfile.TemporaryDirectory() as directory:
         for source, batch in scripts(Path(directory)):
-            calls = [Call(entry, tuple(row["inputs"]), row["expected"]["words"] or None) for entry, row in batch]
-            check_calls(source, calls, CORE)
+            check_words(source, batch)
 
 
 def native(work, flags):
