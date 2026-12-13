@@ -1,460 +1,187 @@
-import std.btree_set (BTreeSet, BTreeSetAlgebra, BTreeSetIntoIter, btree_set_algebra_next, btree_set_algebra_size_hint, btree_set_algebra_try_clone, btree_set_difference, btree_set_init, btree_set_intersection, btree_set_into_iter, btree_set_into_next, btree_set_into_release_empty, btree_set_symmetric_difference, btree_set_try_insert, btree_set_union)
+import "operations.vive" (open_kind)
+import std.btree_set (BTreeSet, BTreeSetAlgebra, btree_set_algebra_next, btree_set_algebra_size_hint, btree_set_algebra_try_clone, btree_set_init, btree_set_into_iter, btree_set_into_next, btree_set_into_release_empty, btree_set_try_insert)
 
 pub resource AlgebraKey order rank:word payload:owner
+type Set = BTreeSet<AlgebraKey>
+type Reader = BTreeSetAlgebra<AlgebraKey>
 
-proc settle in key:AlgebraKey ok - err -
-  locals rank:word payload:owner
+places: word
+arithmetic wrapping
+
+fn settle take key:AlgebraKey
   unpack key rank payload
-  drop payload
-  return ok
-end
+  drop(payload)
 
-proc release_set in tree:BTreeSet<AlgebraKey> ok - err -
-  locals iter:BTreeSetIntoIter<AlgebraKey> key:AlgebraKey
-open:
-  call btree_set_into_iter<AlgebraKey> tree iter else open
-drain:
-  call btree_set_into_next<AlgebraKey> iter key else close
-  call settle key -> drain drain
-close:
-  call btree_set_into_release_empty<AlgebraKey> iter else drain
-  return ok
-end
+fn release_set take tree:Set
+  while !try invoke btree_set_into_iter(move tree, iter)
+    continue
+  repeat
+    while try invoke btree_set_into_next(edit iter, key)
+      settle(move key)?
+  until try btree_set_into_release_empty(move iter)
 
-proc build in n:word base:word step:word side:word reverse:word tree?:BTreeSet<AlgebraKey> ok = tree err =
-  locals i:word rank:word tag:word payload:owner key:AlgebraKey cap:word
-  set cap 0
-  call btree_set_init<AlgebraKey> tree cap ?
-  set i 0
-fill:
-  lt i n else ready
-  eq reverse 0 -> asc desc
-asc:
-  set rank i
-  jump make
-desc:
-  sub rank n i
-  sub rank rank 1
-make:
-  mul rank rank step
-  add rank rank base
-  mul tag rank 3
-  add tag tag side
-  owner.from payload tag else bad
-  pack key rank payload
-  call btree_set_try_insert<AlgebraKey> tree key else bad_key
-  add i i 1
-  jump fill
-ready:
-  return ok
-bad_key:
-  call settle key -> bad bad
-bad:
-  call release_set tree -> failed failed
-failed:
-  return err
-end
+fn build n base step side reverse -> tree:Set
+  tree = btree_set_init(0)?
+  on fail release_set(move tree)?
+  for i in ..n
+    index := if reverse == 0 then i else n - 1 - i
+    rank := base + index * step
+    tag := rank * 3 + side
+    let payload:owner
+    owner.from payload tag ?
+    key := AlgebraKey(rank, move payload)
+    on fail settle(move key)?
+    btree_set_try_insert(edit tree, move key)?
 
-proc fold in key:ref<AlgebraKey> h:word ok = err =
-  locals rank:ref<word> data:ref<owner> x:word
-  ref.field rank key rank
-  ref.word x rank
-  drop rank
-  mul h h 33
-  add h h x
-  ref.field data key payload
-  ref.load x data 0 else bad
-  drop data
-  mul h h 33
-  add h h x
-  return ok
-bad:
-  drop data
-  return err
-end
+fn fold key:&AlgebraKey edit h
+  using data := &key.payload
+  h = (h * 33 + key.rank) * 33 + data[0]
 
-proc open_kind in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> op:word pos?:BTreeSetAlgebra<AlgebraKey>@a&b ok = pos err =
-  eq op 0 -> union intersection
-union:
-  call btree_set_union<AlgebraKey> a b pos ?
-  return ok
-intersection:
-  eq op 1 -> common difference
-common:
-  call btree_set_intersection<AlgebraKey> a b pos ?
-  return ok
-difference:
-  eq op 2 -> only sym
-only:
-  call btree_set_difference<AlgebraKey> a b pos ?
-  return ok
-sym:
-  call btree_set_symmetric_difference<AlgebraKey> a b pos ?
-  return ok
-end
+fn prefix a b:&Set edit pos:Reader@a&b, limit edit h -> count
+  i := 0
+  while i < limit
+    if !try invoke btree_set_algebra_next(edit a b pos, item) break
+    using item
+    fold(item, edit h)?
+    i += 1
+  return i
 
-proc read in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> op:word limit:word retry:word result?:word ok = result err =
-  locals pos:BTreeSetAlgebra<AlgebraKey>@a&b held:ref<AlgebraKey> item:ref<AlgebraKey> h:word i:word mark:word
-  set h 7
-  eq op 4 -> baseline open
-baseline:
-  set result h
-  return ok
-open:
-  call open_kind a b op pos -> ready retry_open
-retry_open:
-  eq retry 0 -> bad again
-again:
-  call open_kind a b op pos ?
-ready:
-  eq limit 0 -> unopened first
-unopened:
-  drop pos
-  mul result h 33
-  add result result 224
-  return ok
-first:
-  call btree_set_algebra_next<AlgebraKey> a b pos held else none
-  call fold held h else bad_held
-  set i 1
-next:
-  eq i limit -> limited step
-step:
-  call btree_set_algebra_next<AlgebraKey> a b pos item else exhausted
-  call fold item h else bad_item
-  drop item
-  add i i 1
-  jump next
-exhausted:
-  call btree_set_algebra_next<AlgebraKey> a b pos item -> bad_item fused
-fused:
-  set mark 225
-  jump done
-limited:
-  set mark 224
-done:
-  mul h h 33
-  add h h mark
-  drop pos
-  call fold held h else bad_after
-  drop held
-  set result h
-  return ok
-none:
-  call btree_set_algebra_next<AlgebraKey> a b pos item -> bad_extra empty
-empty:
-  drop pos
-  mul result h 33
-  add result result 225
-  return ok
-bad_extra:
-  drop item
-  drop pos
-  return err
-bad_item:
-  drop item
-bad_held:
-  drop pos
-bad_after:
-  drop held
-bad:
-  return err
-end
+fn fused a b:&Set edit pos:Reader@a&b
+  if try invoke btree_set_algebra_next(edit a b pos, item)
+    drop(item)
+    fail
 
-pub proc algebra in n:word m:word base_a:word base_b:word step_a:word step_b:word op:word flags:word limit:word result?:word ok = result err =
-  locals left:BTreeSet<AlgebraKey> right:BTreeSet<AlgebraKey> a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> alias:ref<BTreeSet<AlgebraKey>> reverse:word side:word same:word retry:word
-  and reverse flags 1
-  set side 1
-  call build n base_a step_a side reverse left ?
-  and reverse flags 2
-  set side 2
-  call build m base_b step_b side reverse right else bad_left
-  ref.local a left
-  ref.local b right
-  ref.local alias left
-  and retry flags 8
-  and same flags 4
-  eq same 0 -> distinct shared
-distinct:
-  call read a b op limit retry result -> done bad
-shared:
-  call read a alias op limit retry result -> done bad
-done:
-  drop alias
-  drop b
-  drop a
-  call release_set right -> close close
-close:
-  call release_set left -> yes yes
-yes:
-  return ok
-bad:
-  drop alias
-  drop b
-  drop a
-  call release_set right -> bad_left bad_left
-bad_left:
-  call release_set left -> miss miss
-miss:
-  return err
-end
+fn read a b:&Set, op limit retry -> result
+  h := 7
+  if op == 4 return h
+  let pos:Reader@a&b
+  if !try invoke open_kind(a, b, op, pos)
+    guard retry != 0
+    pos = open_kind(a, b, op)?
+  if limit == 0
+    drop(pos)
+    return h * 33 + 224
+  if !try invoke btree_set_algebra_next(edit a b pos, held)
+    using pos
+    fused(a, b, edit pos)?
+    return h * 33 + 225
+  using held
+  using pos
+    fold(held, edit h)?
+    count := prefix(a, b, edit pos, limit - 1, edit h)?
+    if count == limit - 1
+      h = h * 33 + 224
+    else
+      fused(a, b, edit pos)?
+      h = h * 33 + 225
+  # The first key is still borrowed after the reader closes.
+  fold(held, edit h)?
+  return h
 
-proc clone_drain in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> pos:BTreeSetAlgebra<AlgebraKey>@a&b h:word ok a b h err a b h
-  locals item:ref<AlgebraKey>
-again:
-  call btree_set_algebra_next<AlgebraKey> a b pos item else empty
-  call fold item h else bad
-  drop item
-  jump again
-empty:
-  drop pos
-  return ok
-bad:
-  drop item
-  drop pos
-  return err
-end
+fn drain a b:&Set take pos:Reader@a&b edit h
+  using pos
+  while try invoke btree_set_algebra_next(edit a b pos, item)
+    using item
+    fold(item, edit h)?
 
-proc clone_tails in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> pos:BTreeSetAlgebra<AlgebraKey>@a&b copy:BTreeSetAlgebra<AlgebraKey>@a&b h:word ok a b h err a b h
-  mul h h 33
-  add h h 61
-  call clone_drain a b pos h else bad
-  mul h h 33
-  add h h 62
-  call clone_drain a b copy h ?
-  return ok
-bad:
-  drop copy
-  return err
-end
+fn tails a b:&Set take pos copy:Reader@a&b edit h
+  h = h * 33 + 61
+  using on fail copy
+    drain(a, b, move pos, edit h)?
+  h = h * 33 + 62
+  drain(a, b, move copy, edit h)?
 
-proc read_clone in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> op:word limit:word retry:word result?:word ok = result err =
-  locals pos:BTreeSetAlgebra<AlgebraKey>@a&b copy:BTreeSetAlgebra<AlgebraKey>@a&b held:ref<AlgebraKey> item:ref<AlgebraKey> h:word i:word
-  set h 7
-  set i 0
-  call open_kind a b op pos ?
-prefix:
-  lt i limit else fork
-  call btree_set_algebra_next<AlgebraKey> a b pos item else fork
-  call fold item h else bad_item
-  drop item
-  add i i 1
-  jump prefix
-fork:
-  call btree_set_algebra_try_clone<AlgebraKey> a b pos copy else refused
-  jump first
-refused:
-  eq retry 0 -> bad retry_clone
-retry_clone:
-  call btree_set_algebra_try_clone<AlgebraKey> a b pos copy else bad
-first:
-  call btree_set_algebra_next<AlgebraKey> a b copy held else empty
-  call fold held h else bad_held
-  call clone_tails a b pos copy h else bad_last
-  call fold held h else bad_last
-  drop held
-  jump ready
-empty:
-  call clone_tails a b pos copy h ?
-ready:
-  set result h
-  return ok
-bad_held:
-  drop copy
-  drop pos
-bad_last:
-  drop held
-  return err
-bad_item:
-  drop item
-bad:
-  drop pos
-  return err
-end
+fn read_clone a b:&Set, op limit retry -> result
+  h := 7
+  pos := open_kind(a, b, op)?
+  let copy:Reader@a&b
+  using on fail pos
+    prefix(a, b, edit pos, limit, edit h)?
+    if !try invoke btree_set_algebra_try_clone(edit a b pos, copy)
+      guard retry != 0
+      copy = btree_set_algebra_try_clone(edit a b pos)?
+  if try invoke btree_set_algebra_next(edit a b copy, held)
+    using held
+    scope
+      using on fail pos
+      using on fail copy
+      fold(held, edit h)?
+    tails(a, b, move pos copy, edit h)?
+    fold(held, edit h)?
+  else
+    tails(a, b, move pos copy, edit h)?
+  return h
 
-# Fork after each yield. Width zero performs the same scan without cloning.
-proc read_forks in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> op:word width:word result?:word ok = result err =
-  locals pos:BTreeSetAlgebra<AlgebraKey>@a&b copy:BTreeSetAlgebra<AlgebraKey>@a&b held:ref<AlgebraKey> item:ref<AlgebraKey> h:word i:word
-  set h 7
-  call open_kind a b op pos ?
-again:
-  call btree_set_algebra_next<AlgebraKey> a b pos held else done
-  call fold held h else bad_held
-  eq width 0 -> joined fork
-fork:
-  call btree_set_algebra_try_clone<AlgebraKey> a b pos copy else bad_held
-  set i 0
-branch:
-  lt i width else close
-  call btree_set_algebra_next<AlgebraKey> a b copy item else close
-  call fold item h else bad_item
-  drop item
-  add i i 1
-  jump branch
-close:
-  drop copy
-joined:
-  call fold held h else bad_held
-  drop held
-  jump again
-done:
-  drop pos
-  set result h
-  return ok
-bad_item:
-  drop item
-  drop copy
-bad_held:
-  drop held
-  drop pos
-  return err
-end
+# Fork after every yield. Width zero traverses the same keys without cloning.
+fn forks a b:&Set, op width -> result
+  h := 7
+  using pos := open_kind(a, b, op)?
+  while try invoke btree_set_algebra_next(edit a b pos, held)
+    using held
+    fold(held, edit h)?
+    if width != 0
+      using copy := btree_set_algebra_try_clone(edit a b pos)?
+      prefix(a, b, edit copy, width, edit h)?
+    fold(held, edit h)?
+  return h
 
-proc clone_work in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> op:word limit:word retry:word result?:word ok = result err =
-  locals kind:word
-  lt op 4 -> once forks
-once:
-  call read_clone a b op limit retry result ?
-  return ok
-forks:
-  sub kind op 4
-  call read_forks a b kind limit result ?
-  return ok
-end
+fn clone_work a b:&Set, op limit retry -> result
+  if op < 4 return read_clone(a, b, op, limit, retry)?
+  return forks(a, b, op - 4, limit)?
 
-pub proc algebra_clone in n:word m:word base_a:word base_b:word step_a:word step_b:word op:word flags:word limit:word result?:word ok = result err =
-  locals left:BTreeSet<AlgebraKey> right:BTreeSet<AlgebraKey> a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> alias:ref<BTreeSet<AlgebraKey>> reverse:word side:word same:word retry:word
-  and reverse flags 1
-  set side 1
-  call build n base_a step_a side reverse left ?
-  and reverse flags 2
-  set side 2
-  call build m base_b step_b side reverse right else bad_left
-  ref.local a left
-  ref.local b right
-  ref.local alias left
-  and retry flags 8
-  and same flags 4
-  eq same 0 -> distinct shared
-distinct:
-  call clone_work a b op limit retry result -> done bad
-shared:
-  call clone_work a alias op limit retry result -> done bad
-done:
-  drop alias
-  drop b
-  drop a
-  call release_set right -> close close
-close:
-  call release_set left -> yes yes
-yes:
-  return ok
-bad:
-  drop alias
-  drop b
-  drop a
-  call release_set right -> bad_left bad_left
-bad_left:
-  call release_set left -> miss miss
-miss:
-  return err
-end
+fn mix_hint a b:&Set edit pos:Reader@a&b edit h
+  lower, upper := btree_set_algebra_size_hint(a, b, edit pos)?
+  h = (h * 33 + lower) * 33 + upper
 
-proc mix_hint in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> pos:BTreeSetAlgebra<AlgebraKey>@a&b h:word ok = err =
-  locals lo:word hi:word
-  call btree_set_algebra_size_hint<AlgebraKey> a b pos lo hi ?
-  mul h h 33
-  add h h lo
-  mul h h 33
-  add h h hi
-  return ok
-end
+fn hint_scan a b:&Set, op each _retry -> result
+  h := 7
+  pos := open_kind(a, b, op)?
+  if each == 0
+    using on fail pos
+      mix_hint(a, b, edit pos h)?
+    drain(a, b, move pos, edit h)?
+    return h
+  using pos
+  while true
+    mix_hint(a, b, edit pos h)?
+    if !try invoke btree_set_algebra_next(edit a b pos, held) break
+    using held
+    fold(held, edit h)?
+  return h
 
-proc hint_scan in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> op:word each:word result?:word ok = result err =
-  locals pos:BTreeSetAlgebra<AlgebraKey>@a&b held:ref<AlgebraKey> h:word
-  call open_kind a b op pos ?
-  set h 7
-  call mix_hint a b pos h else bad
-next:
-  call btree_set_algebra_next<AlgebraKey> a b pos held else done
-  call fold held h else bad_item
-  drop held
-  eq each 0 -> next size
-size:
-  call mix_hint a b pos h -> next bad
-done:
-  drop pos
-  set result h
-  return ok
-bad_item:
-  drop held
-bad:
-  drop pos
-  return err
-end
+static table Cases
+  algebra read
+  algebra_clone clone_work
+  algebra_hint hint_scan
 
-# An actual client queries once on opening or after each yield. Both arms
-# construct and explicitly settle the same two sets of payload-owning keys.
-pub proc hint_client_run in n:word mode:word result?:word ok = result err =
-  locals kind:word op:word scenario:word each:word left:BTreeSet<AlgebraKey> right:BTreeSet<AlgebraKey> a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> na:word nb:word a0:word b0:word sa:word sb:word tag:word reverse:word
-  divmod each kind mode 20 else bad
-  divmod scenario op kind 4 else bad
-  set na n
-  set nb n
-  set a0 0
-  set b0 1
-  set sa 2
-  set sb 2
-  eq scenario 0 -> make equal_test
-equal_test:
-  eq scenario 1 -> equal small_right_test
-equal:
-  set b0 0
-  jump make
-small_right_test:
-  eq scenario 2 -> small_right small_left_test
-small_right:
-  add nb n 31
-  shr nb nb 5
-  set b0 2
-  set sb 64
-  jump make
-small_left_test:
-  eq scenario 3 -> small_left touching
-small_left:
-  add na n 31
-  shr na na 5
-  set a0 2
-  set sa 64
-  set b0 0
-  jump make
-touching:
-  sub b0 n 1
-  mul b0 b0 2
-make:
-  set tag 1
-  set reverse 1
-  call build na a0 sa tag reverse left ?
-  set tag 2
-  set reverse 0
-  call build nb b0 sb tag reverse right else bad_left
-  ref.local a left
-  ref.local b right
-  call hint_scan a b op each result -> close release
-close:
-  drop b
-  drop a
-  call release_set right -> left_done left_done
-left_done:
-  call release_set left -> ok ok
-ok:
-  return ok
-release:
-  drop b
-  drop a
-  call release_set right -> bad_left bad_left
-bad_left:
-  call release_set left -> bad bad
-bad:
-  return err
-end
+static for name run in Cases
+  pub fn name n m base_a base_b step_a step_b op flags limit -> result
+    left := build(n, base_a, step_a, 1, flags & 1)?
+    on fail release_set(move left)?
+    right := build(m, base_b, step_b, 2, flags & 2)?
+    let h:word
+    scope
+      on fail release_set(move right)?
+      if (flags & 4) == 0
+        h = run(&left, &right, op, limit, flags & 8)?
+      else
+        h = run(&left, &left, op, limit, flags & 8)?
+    release_set(move right)?
+    release_set(move left)?
+    return h
+
+# Vary the overlap and the size of each operand.
+pub fn algebra_shape n scenario -> size_a size_b base_a base_b step_a step_b
+  match scenario
+    1 => return n, n, 0, 0, 2, 2
+    2 => return n, (n + 31) >> 5, 0, 2, 2, 64
+    3 => return (n + 31) >> 5, n, 2, 0, 64, 2
+    4 => return n, n, 0, n * 2, 2, 2
+    _ => return n, n, 0, 1, 2, 2
+
+pub fn hint_client_run n mode -> result
+  scenario := (mode % 20) >> 2
+  na, nb, a, b, sa, sb := algebra_shape(n, scenario)?
+  if scenario == 4
+    b -= 2
+  return algebra_hint(na, nb, a, b, sa, sb, mode & 3, 1, mode / 20)?

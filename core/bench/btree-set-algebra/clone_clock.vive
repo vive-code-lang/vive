@@ -1,43 +1,18 @@
-import "algebra.vive" (algebra, algebra_clone)
+import "algebra.vive" (algebra_clone, algebra_shape)
+arithmetic wrapping
 
-pub proc clone_clock in n:word mode:word result?:word ok = result err =
-  locals scenario:word op:word m:word zero:word b:word step:word sb:word flags:word limit:word
-  shr scenario mode 2
-  and op mode 3
-  set m n
-  set zero 0
-  set b 1
-  set step 2
-  set sb 2
-  set flags 1
-  set limit 0
-  eq scenario 0 -> ready equal_test
-equal_test:
-  eq scenario 1 -> equal skew_test
-equal:
-  set b 0
-  shr limit n 1
-  jump ready
-skew_test:
-  eq scenario 2 -> skew empty_test
-skew:
-  add m n 31
-  shr m m 5
-  set b 2
-  set sb 64
-  jump ready
-empty_test:
-  eq scenario 3 -> exhausted forks
-exhausted:
-  add limit n n
-  jump ready
-forks:
-  add op op 4
-  set b 0
-  eq scenario 4 -> ready width
-width:
-  select.eq limit scenario 5 1 8
-ready:
-  call algebra_clone n m zero b step sb op flags limit result ?
-  return ok
-end
+pub fn clone_clock n mode:word -> result:word
+  scenario := mode >> 2
+  op := mode & 3
+  shape := if scenario < 3 then scenario else if scenario == 3 then 0 else 1
+  na, nb, a, b, sa, sb := algebra_shape(n, shape)?
+  limit := 0
+  if scenario == 1
+    limit = n >> 1
+  else if scenario == 3
+    limit = n * 2
+  else if scenario >= 4
+    op += 4
+    if scenario > 4
+      limit = if scenario == 5 then 1 else 8
+  return algebra_clone(na, nb, a, b, sa, sb, op, 1, limit)?
