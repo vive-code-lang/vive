@@ -102,7 +102,8 @@ numeric-table = [ "pub" ], "table", code-name,
                 | ( ( "f32" | "f64" ), NEWLINE, INDENT | NEWLINE, INDENT, "columns", code-column, { code-column }, NEWLINE ),
                   numeric-row, { numeric-row } ), DEDENT ;
 integer-row = integer-cell, { integer-cell }, NEWLINE ;
-integer-cell = INT | [ "be" ], BYTE-STRING ;
+(* WORD-LITERAL and BE-QUOTED-BYTES use the Core table token classes. *)
+integer-cell = WORD-LITERAL | BYTE-STRING | BE-QUOTED-BYTES ;
 numeric-row = numeric-cell, { numeric-cell }, NEWLINE ;
 (* A ratio occupies one floating data cell. Both operands are whole
    decimal numerals adjoining "/" and the denominator is positive. *)

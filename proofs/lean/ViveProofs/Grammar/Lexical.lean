@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Cursor
 import Vive.Core.IR.CCall
+import Vive.Core.WordLiteral
 import Vive.Source.RecordSyntax
 import ViveProofs.Grammar.Derivation
 import ViveProofs.Grammar.Identifier
@@ -43,6 +44,8 @@ def vocabulary : Vocabulary Token where
     | "FLOAT" => floating t.text
     | "STRING" => stringLiteral t.text
     | "BYTE-STRING" => ByteLiterals.byteString t.text
+    | "WORD-LITERAL" => if let .ok (some _) := Vive.Core.wordLiteral? t.text then true else false
+    | "BE-QUOTED-BYTES" => t.text.startsWith "be\"" && (Vive.Core.ByteLiterals.decode ("b" ++ t.text.drop 2)).isOk
     | "CORE-NAME" => physicalName t.text
     | "C-BASE" => Vive.Core.Foreign.isCBase t.text
     | "GROUP-NAME" => Vive.Source.RecordMembers.bare t.text true

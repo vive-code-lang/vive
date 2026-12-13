@@ -5,7 +5,8 @@ import ast
 import re
 from typing import NamedTuple
 
-EXTERNAL = {'IDENT', 'INT', 'FLOAT', 'STRING', 'BYTE-STRING', 'CORE-NAME', 'C-BASE', 'GROUP-NAME', 'GROUP-TAIL', 'FRAGMENT-TOKEN', 'NEWLINE', 'INDENT', 'DEDENT'}
+EXTERNAL = {'IDENT', 'INT', 'FLOAT', 'STRING', 'BYTE-STRING', 'WORD-LITERAL', 'BE-QUOTED-BYTES',
+            'CORE-NAME', 'C-BASE', 'GROUP-NAME', 'GROUP-TAIL', 'FRAGMENT-TOKEN', 'NEWLINE', 'INDENT', 'DEDENT'}
 GROUP_PREFIXES = {'read', 'order', 'repr', 'align', 'allocator', 'anchored', 'paired', 'vtable'}
 C_BASE_EXCLUDED = {
     'auto', 'break', 'case', 'const', 'continue', 'default', 'do', 'else', 'enum', 'extern',
@@ -24,8 +25,9 @@ META = re.compile(
 )
 SOURCE = re.compile(
     r'(?P<skip>\s+|#[^\n]*|//[^\n]*|/\*[\s\S]*?\*/)'
-    r'|(?P<quoted>b?"(?:[^"\\\n]|\\(?:["\\nrt0]|x[0-9A-Fa-f]{2}|u\{[0-9A-Fa-f]+\}))*")'
+    r'|(?P<quoted>(?:be?)?"(?:[^"\\\n]|\\(?:["\\nrt0]|x[0-9A-Fa-f]{2}|u\{[0-9A-Fa-f]+\}))*")'
     rf'|(?P<FLOAT>{DIGITS}(?:\.{DIGITS}(?:{EXPONENT})?|{EXPONENT}))'
+    r'|(?P<hexword>0X[0-9A-Fa-f]+)'
     rf'|(?P<INT>0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*|0b[01](?:_?[01])*|{DIGITS})'
     rf'|(?P<IDENT>{IDENT.pattern})'
     r'|(?P<literal>`(?:[^`\\\n]|\\[^\n])*`|@|\+%|-%|\*%|:=|->|=>|<<%|>>%|<<|>>|<=|>=|==|!=|&&|\|\||\.\.=?'
@@ -66,6 +68,8 @@ def string_kind(word, offset):
                 raise SourceError(offset, 'invalid Unicode scalar in source string')
         elif escape == 'x' and not binary:
             raise SourceError(offset, 'byte escape in text literal')
+    if word.startswith('be'):
+        return 'BE-QUOTED-BYTES'
     return 'BYTE-STRING' if binary else 'quoted'
 
 
@@ -142,6 +146,14 @@ def terminals(words, position):
         matches['literal', '>>'] = end + 1
     if kind == 'quoted':
         matches['STRING'] = matches['BYTE-STRING'] = end
+    if kind == 'hexword' or (kind == 'INT' and '_' not in value and not value.startswith('0b')):
+        if value.startswith(('0x', '0X')):
+            fits = len(value[2:].lstrip('0')) <= 16
+        else:
+            digits = value.lstrip('0')
+            fits = (len(digits), digits) <= (20, '18446744073709551615')
+        if fits:
+            matches['WORD-LITERAL'] = end
     if kind not in ('NEWLINE', 'INDENT', 'DEDENT') and value not in (';', '(', ')', '[', ']', '{', '}'):
         matches['FRAGMENT-TOKEN'] = end
     if GROUP.fullmatch(value) and value != 'derive':
