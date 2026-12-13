@@ -66,6 +66,10 @@ private def rustDeclaration (p : Checked) (t : Ty) : Result String := do
   return "#[allow(non_camel_case_types)] #[repr(" ++ repr ++ ")] pub struct " ++
     objectName t ++ " { " ++ String.intercalate " " fields ++ " }"
 
+def elementChecks (i count : String) (body : List String) : List String :=
+  if body.isEmpty then [] else
+    [s!"for (size_t {i}=0; {i}<{count}; ++{i}) " ++ "{ " ++ String.intercalate " " body ++ " }"]
+
 /-- Host object pointers expose complete, suitably aligned native objects.
     Restricted integer values must be validated before checked code sees them. -/
 partial def checks (shape : ObjectShape) (x failure : String) (depth : Nat := 0) (raw := false)
@@ -78,9 +82,7 @@ partial def checks (shape : ObjectShape) (x failure : String) (depth : Nat := 0)
     checks f s!"{x}.{labels.field i}" failure depth raw (labels.child i)
   | .array n elem =>
     let i := s!"index{depth}"
-    let body := checks elem s!"{x}.data[{i}]" failure (depth+1) raw labels.element
-    if body.isEmpty then [] else
-      [s!"for (size_t {i}=0; {i}<{n}; ++{i}) " ++ "{ " ++ String.intercalate " " body ++ " }"]
+    elementChecks i (toString n) (checks elem s!"{x}.data[{i}]" failure (depth+1) raw labels.element)
 
 def isView (ty : Ty) := ty matches .view .. | .slice _ | .ref _
 
@@ -103,10 +105,7 @@ def inputChecks (l : Layout) (p : Checked) (s : Slot) (i : Nat) (failure : Strin
     return ← check elem s!"(*x{i})"
   match s.ty with
   | .slice .bytes => return []
-  | .slice elem =>
-    let body ← check elem s!"p{i}[at]"
-    if body.isEmpty then return []
-    return [s!"for (size_t at=0; at<n{i}; ++at) " ++ "{ " ++ String.intercalate " " body ++ " }"]
+  | .slice elem => return elementChecks "at" s!"n{i}" (← check elem s!"p{i}[at]")
   | .integer _ | .array .. | .named .. => check s.ty s!"x{i}"
   | _ => return []
 

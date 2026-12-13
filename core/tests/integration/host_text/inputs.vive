@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub record Amount repr C align 32 index:range<1,8> derive copy forget
+pub variant Request = Idle | Credit amount:Amount derive copy forget
+pub record Counter total:word derive copy forget
+
+pub fn post(take request:Request, edit current:Counter, val quote:Counter, fee:&Counter, accept:bool) -> request, n:word ! request
+  quote.total +%= fee.total
+  current.total +%= quote.total
+  guard accept
+  n = current.total
+
+pub fn select(take request:Request, rows:Amount[], edit used:mutview<range<1,8>>):Amount
+  match request
+    Idle => return rows[0]
+    Credit(amount) =>
+      used[0] = amount.index
+      return amount
+
+pub sealed variant State = Ready | Stopped derive copy forget
+pub fn status(s:State):word => s.tag

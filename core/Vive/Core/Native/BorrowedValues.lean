@@ -3,7 +3,7 @@ import Vive.Core.HostEntry
 import Vive.Core.Native.Object
 import Vive.HostView.Rust
 
-/-! Public inline data returned by a synchronous Rust binding. -/
+/-! Public inline data in a synchronous Rust binding. -/
 namespace Vive.Core.Native.BorrowedABI
 open HostView
 
@@ -34,24 +34,28 @@ private def declaration (names : Std.HashMap Ty String) (r : Record) (args : Lis
     return "#[repr(" ++ repr ++ ")] pub enum " ++ name ++ " { " ++ String.intercalate ", " arms ++ " }"
   let align := r.alignment.elim "" fun a => s!", align({a})"
   let fields := (r.fieldsAt args).map fun f => "pub " ++ Rust.associated f.name ++ ": " ++ member f.ty
-  let fields := if fields.isEmpty then "_unused: u8" else String.intercalate ", " fields
-  return "#[repr(C" ++ align ++ ")] pub struct " ++ name ++ " { " ++ fields ++ " }"
+  let product := "#[repr(C" ++ align ++ ")] pub struct " ++ name
+  if fields.isEmpty then return "#[derive(Default)] " ++ product ++ " { _unused: u8 }"
+  return product ++ " { " ++ String.intercalate ", " fields ++ " }"
 
-def Values.prepare (p : Checked) (l : Layout) (outputs : HostResults) (label : String → String) : Result Values := do
+def Values.prepare (p : Checked) (l : Layout) (inputs : List Ty) (outputs : HostResults) (label : String → String) : Result Values := do
   let roots := outputs.fields.filterMap fun (s,_) => if s.ty.isScalar then none else some s.ty
-  if roots.isEmpty then return {}
+  if roots.isEmpty && inputs.isEmpty then return {}
+  unless inputs.isEmpty do
+    let publicInputs := Foreign.snapshotRecords p.records (input := true)
+    for t in inputs.eraseDups do
+      unless Foreign.admitsSnapshot publicInputs t do throw "a safe Rust input needs constructible, copyable fields"
   let public_ := Foreign.snapshotRecords p.records (input := false)
   for t in roots do
     unless Foreign.admitsSnapshot public_ t do throw "a safe Rust result needs public, copyable fields"
-  let types := (← headerTypes p roots).filter (!·.isScalar)
+  let types := (← headerTypes p (inputs ++ roots)).filter (!·.isScalar)
   let c ← Object.hostDeclarations p l types false
   let array := if types.any (· matches .array ..) then
     ["#[derive(Clone, Copy, Debug)] #[repr(C)] pub struct Array<T, const N: usize> { pub data: [T; N] }"] else []
   let nominals := types.filterMap fun t => match t with
     | .named id args => some (id,args)
     | _ => none
-  -- Name an unambiguous specialization after its source declaration. If a
-  -- result contains several instances, use each complete type key.
+  -- A binding with several instances names each by its complete type key.
   let mut counts : Std.HashMap String Nat := {}
   for (id,_) in nominals do
     let n := label id

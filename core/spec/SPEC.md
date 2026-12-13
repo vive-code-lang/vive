@@ -3248,7 +3248,7 @@ lake exe nativeC bind-rust spec/examples/host.vive "$out" read_point vive_read_p
 ```
 
 For a logical function, each payload follows its declared order and includes
-any taken scalar returned in the original input slot. For a physical frame,
+any value taken and returned in the original input slot. For a physical frame,
 each payload selects the initially vacant formals live on that exit in
 declaration order. The Rust return type depends on the two ordered lists.
 
@@ -3266,6 +3266,17 @@ Record fields keep their source names. Fixed arrays use the binding's
 `Array<T, N>` type with a public `data: [T; N]` field. An empty variant case
 has no fields. Other cases have positional fields in declaration order.
 Only the selected alternative carries a payload.
+
+An inline input uses the same Rust representation. Every nested type
+must be constructible by the caller and admit copying and forgetting.
+An ordinary, `val` or `take` input passes by value. A shared reference
+uses `&T` and an edit uses `&mut T`. A typed slice or view uses `&[T]`
+or `&mut [T]` according to its access mode. Before the worker runs,
+the binding checks integer domains in inline values, shared references
+and every slice element. It reads only the active arm of each variant.
+The worker checks a view element when it reads that element.
+An ordinary refusal preserves edits that preceded it.
+[Input examples](../tests/integration/host_text/inputs.vive)
 
 For example, the [lookup worker](../tests/integration/host_text/results.vive)
 returns `Result<values::Reply, values::Missing>`. Its

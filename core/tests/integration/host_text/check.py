@@ -18,6 +18,8 @@ def main():
             ("record.vive", "read_value", "record_driver.rs", "VIVE_TEXT_RECORD_MODULE", ""),
             ("names.vive", "difference", "names.rs", "VIVE_NAMES_MODULE", ""),
             ("results.vive", "lookup", "results.rs", "VIVE_LOOKUP_MODULE", ""),
+            ("inputs.vive", "post", "post.rs", "VIVE_POST_MODULE", ""),
+            ("inputs.vive", "select", "select.rs", "VIVE_SELECT_MODULE", ""),
         ):
             generated = out / (procedure + ".rs")
             emitted = subprocess.run([EXPORT, "export", HERE / source, procedure],
@@ -31,10 +33,12 @@ def main():
                                     check=True, timeout=120)
             if emitted.stderr or result.stderr or result.stdout != expected:
                 raise ValueError("unexpected generic host text result: " + procedure)
-        hidden = subprocess.run([CORE / ".lake/build/bin/nativeC", "bind-rust", HERE / "results.vive",
-                                 out, "conceal", "vive_hidden"], capture_output=True, text=True)
-        if not hidden.returncode or "public, copyable" not in hidden.stderr:
-            raise ValueError("nested opaque result was exposed: " + hidden.stderr)
+        for source, entry, error in (("results.vive", "conceal", "public, copyable"),
+                                     ("inputs.vive", "status", "constructible, copyable")):
+            hidden = subprocess.run([CORE / ".lake/build/bin/nativeC", "bind-rust", HERE / source,
+                                     out, entry, "vive_hidden"], capture_output=True, text=True)
+            if not hidden.returncode or error not in hidden.stderr:
+                raise ValueError(entry + " exposed a protected value: " + hidden.stderr)
     print("Generic host text policies and Rust name resolution passed.")
 
 

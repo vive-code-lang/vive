@@ -182,6 +182,15 @@ the selected exit. In [`exchange`](../tests/integration/checked_optimizer/hosts.
 `evaluate(1, 9, true)` gives `Ok((9, 2))`, and `evaluate(1, 9, false)`
 gives `Err((2, 9))`.
 
+The binding's `values` module names copyable inline records and variants.
+Construct an empty record with `Default::default()`. An array wraps its
+elements in `Array { data: [...] }`.
+Pass a value for `val` or `take`, `&value` for a shared reference and
+`&mut value` for an edit. In the [post example](../tests/integration/host_text/post.rs),
+the refusal returns the taken request and leaves the updated counter
+visible. [Select](../tests/integration/host_text/select.rs) borrows a
+typed slice and writes into an exclusive view.
+
 Pass integers within the declared range. In `checked_code` from the same
 file, `evaluate(9, false)` gives `Err(9)`. The Rust parameter type `u8`
 can also hold 2, which lies outside `range<4,9>`. That call panics before

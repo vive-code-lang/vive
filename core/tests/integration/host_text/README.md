@@ -30,3 +30,10 @@ The [lookup worker](results.vive) returns an exposed variant on each exit.
 The [Rust caller](results.rs) reads a nested fixed array and distinguishes
 an empty success, a pair with different integer widths and a refusal.
 The binding also rejects a result containing a nested opaque field.
+
+In the [input workers](inputs.vive), [post](post.rs) returns a taken
+request on both exits while editing a counter and changing a private
+copy of the quote. [Select](select.rs) checks nested integer bounds in
+the active request and the whole borrowed slice. The worker can overwrite
+an out-of-range view element without reading it. A sealed variant can be
+a readable result but callers cannot construct it as a worker input.

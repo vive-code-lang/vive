@@ -36,34 +36,35 @@ private def checkLenders (records : List Record) (d : Proc) (byValue : Bool)
       else unless parent.ty matches .ref _ | .slots _ | .buf _ do throw missing
   return windows
 
-private def hostInput? (s : Slot) (i : Nat) : Option Input :=
-  if !s.live then none
-  else if let .host kind := s.ty then some (.host i kind)
-  else if s.ty == .span then some (.span i)
-  else if s.ty.isByteView then some (.bytes i s.ty.isExclusiveView)
-  else if isState s.ty then some (.object i s.ty)
-  else if let some (ty, writable) := Object.address? s then some (.address i ty writable)
-  else if s.ty == .boolean then some (.boolean i)
-  else some (.object i s.ty)
+def Input.ofSlot (s : Slot) (i : Nat) : Input :=
+  if let .host kind := s.ty then .host i kind
+  else if s.ty == .span || s.ty == .owner then .span i
+  else if s.ty.isByteView then .bytes i s.ty.isExclusiveView
+  else if isState s.ty then .object i s.ty
+  else if let some (ty, writable) := Object.address? s then .address i ty writable
+  else .object i s.ty
 
-private def Input.parameter (layout : Layout) (hidden owned : Std.HashSet Ty) (windows : Std.HashSet Nat) : Input → Parameter
-  | .boolean i => .single "bool " s!"x{i}"
+def Input.direct (arg : Input) (layout : Layout) (windows : Std.HashSet Nat := {}) : Parameter := match arg with
   | .host i (.record name) => .single (layout.ctype (.host (.record name))) s!"x{i}"
   | .host i .text => .range "const uint8_t" i true
   | .host i (.slice elem) =>
     .range ("const " ++ HostView.C.elementType layout.namePrefix elem layout.viewABI.cBinding?) i
-  | .address i e w =>
-    if !layout.isPublicObject e then Snapshot.parameter e (owned.contains e) (!w) s!"x{i}"
-    else .pointer ((if w then "" else "const ") ++ layout.ctype e ++ " *") s!"x{i}"
+  | .address i e w => .pointer ((if w then "" else "const ") ++ layout.ctype e ++ " *") s!"x{i}"
   | .object i (.view w e) => .range ((if w then "" else "const ") ++ layout.ctype e) i false (windows.contains i)
   | .object i (.slice e) => .range ("const " ++ layout.ctype e) i false (windows.contains i)
-  | .object i ty =>
-    if isState ty then stateParameter hidden ty i
-    else if !layout.isPublicObject ty then
-      .consumed (Snapshot.carrier ty (owned.contains ty) ++ " *") ("vv_val_" ++ Snapshot.label ty) s!"x{i}"
-    else .single (layout.ctype ty ++ " ") s!"x{i}"
+  | .object i ty => .single (layout.ctype ty ++ " ") s!"x{i}"
   | .span i => .range "const uint64_t" i
   | .bytes i w => .range (if w then "uint8_t" else "const uint8_t") i true (windows.contains i)
+
+private def Input.parameter (layout : Layout) (hidden owned : Std.HashSet Ty) (windows : Std.HashSet Nat)
+    (arg : Input) : Parameter := Id.run do
+  if let .address i e w := arg then
+    unless layout.isPublicObject e do return Snapshot.parameter e (owned.contains e) (!w) s!"x{i}"
+  if let .object i ty := arg then
+    if isState ty then return stateParameter hidden ty i
+    if (ty matches .named .. | .array ..) && !layout.isPublicObject ty then
+      return .consumed (Snapshot.carrier ty (owned.contains ty) ++ " *") ("vv_val_" ++ Snapshot.label ty) s!"x{i}"
+  return arg.direct layout windows
 
 private def Lane.window (layout : Layout) (lane : Lane) (elem : Ty) : Parameter :=
   let name := if lane.carrier.isExclusiveView then "mutview" else "view"
@@ -96,8 +97,8 @@ private def scopedInputs (args : List (Slot × Nat)) (layout : Layout) (hidden o
   let slots := args.toArray
   for i in indices do
     let some (slot,_) := slots[i]? | throw s!"unknown reborrow position {i}"
-    let some input := hostInput? slot i | throw s!"cannot reborrow output '{slot.name}'"
-    let arg := input.parameter layout hidden owned {}
+    unless slot.live do throw s!"cannot reborrow output '{slot.name}'"
+    let arg := (Input.ofSlot slot i).parameter layout hidden owned {}
     if (arg matches .single ..) || slot.ty == .slice .bytes then
       throw s!"reborrow position {i} requires a flat borrowed input"
     loans := loans.insert arg.field
@@ -141,7 +142,7 @@ def Arguments.prepare (graph : Checked) (layout : Layout) (entry : Proc)
   let supplied := if snaps.isEmpty then args else args.map fun (s,i) =>
     if Snapshot.privateInput layout s && Snapshot.copies entry s i then ({s with ty := .ref s.ty},i)
     else (s,i)
-  let inputs := supplied.filterMap fun (s,i) => hostInput? s i
+  let inputs := supplied.filterMap fun (s,i) => if s.live then some (Input.ofSlot s i) else none
   let views := supplied.filter fun (s,_) =>
     s.live && (s.ty.isMemoryView || s.ty.isHostBorrow || Object.isView s.ty || s.hostEdit ||
       Snapshot.privateInput layout s || isState s.ty)
@@ -181,13 +182,17 @@ def Arguments.snapshotStates (a : Arguments) (layout : Layout) :=
 
 /-- Bound inputs keep a descriptor in the frame. A reborrowed input
     gets its descriptor from the current invocation instead. -/
+def descriptor (layout : Layout) (ty : Ty) (i : Nat) : String :=
+  let cast := match ty with
+    | .view true _ => "(uint8_t *)"
+    | .view false _ => "(const uint8_t *)"
+    | .owner => "(uint64_t *)"
+    | _ => ""
+  "  " ++ layout.ctype ty ++ s!" x{i} = " ++ "{ " ++ s!"{cast}p{i}, n{i}" ++ " };"
+
 def Arguments.descriptors (a : Arguments) (layout : Layout) (reborrowed : Bool) : List String :=
   a.views.filterMap fun (s,i) => do
     guard (hasDescriptor s.ty && (a.loans.contains s!"x{i}" == reborrowed))
-    let cast := match s.ty with
-      | .view true _ => "(uint8_t *)"
-      | .view false _ => "(const uint8_t *)"
-      | _ => ""
-    return "  " ++ layout.ctype s.ty ++ s!" x{i} = " ++ "{ " ++ s!"{cast}p{i}, n{i}" ++ " };"
+    return descriptor layout s.ty i
 
 end Vive.Core.Native.HostABI

@@ -9,7 +9,6 @@ namespace HostABI
 
 /-- The live inputs of an admitted host entry, in parameter order. -/
 inductive Input where
-  | boolean (index : Nat)
   | object (index : Nat) (ty : Ty)
   | address (index : Nat) (ty : Ty) (writable : Bool)
   | host (index : Nat) (kind : HostView.Kind)

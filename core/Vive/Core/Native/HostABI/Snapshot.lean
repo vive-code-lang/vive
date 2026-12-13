@@ -83,13 +83,11 @@ def objects (p : Checked) (l : Layout) (d : Proc) (owned : Std.HashSet Ty) (byVa
 
 /-- At the C boundary, check only the active arm. Public products use
     their ordinary scalar checks. Inactive union members are unreadable. -/
-private partial def validate (l : Layout) (p : Checked) (t : Ty) (x refuse : String) (depth : Nat) : List String := Id.run do
+partial def validate (l : Layout) (p : Checked) (t : Ty) (x refuse : String) (depth : Nat) : List String := Id.run do
   if t.isScalar then return Object.checks (.scalar t) x refuse depth true
   if let .array n elem := t then
     let i := s!"i{depth}"
-    let body := validate l p elem s!"{x}.data[{i}]" refuse (depth+1)
-    if body.isEmpty then return []
-    return [s!"for (size_t {i}=0; {i}<{n}; ++{i}) " ++ "{ " ++ String.intercalate " " body ++ " }"]
+    return Object.elementChecks i (toString n) (validate l p elem s!"{x}.data[{i}]" refuse (depth+1))
   let .named name args := t | return []
   let r := (p.records.find? (·.name == name)).get!
   let check := fun ((f,i) : Field × Nat) => validate l p f.ty s!"{x}.{l.field t i}" refuse depth
