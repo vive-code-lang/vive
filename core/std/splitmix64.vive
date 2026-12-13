@@ -6,7 +6,7 @@ codes Golden = Step=0x9e3779b97f4a7c15
 
 fragment ProbeFrom slot key mask occupied stored destination candidate check local home
   static if check
-    home = slot
+    home := slot
   static for {row} in destination
     {row} = candidate
   while occupied && stored != key
@@ -18,9 +18,9 @@ fragment ProbeFrom slot key mask occupied stored destination candidate check loc
 
 # Find a key or vacancy in a power-of-two table.
 fragment FindBucket slot key:word capacity:word occupied stored=occupied destination=[] candidate=0 local mask hash
-  mask = capacity -% 1
-  guard capacity, !(capacity & mask)
-  hash = key *% Golden::Step
+  mask := capacity -% 1
+  guard capacity != 0, capacity & mask == 0
+  hash := key *% Golden::Step
   mulhi slot hash capacity
   expand ProbeFrom .. 1
 
@@ -40,5 +40,6 @@ fragment SplitMix64 input mixed shifted
     mixed ^= shifted
 
 # Apply the SplitMix64 finalizer to an already advanced state word.
-fn splitmix64_mix(input:word) -> mixed:word
-  SplitMix64 ..
+pub fn splitmix64_mix(input:word) -> mixed:word
+  let shifted:word
+  expand SplitMix64 ..

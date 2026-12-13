@@ -123,7 +123,7 @@ def reader_builds(cc, work):
 def ranker_project(work):
     work.mkdir(exist_ok=True)
     shutil.copyfile(RANKER, work/"rank.vive")
-    (work/"vive.toml").write_text('[package]\nname="ranker"\nversion="1"\nsources=["rank.vive"]\n'
+    (work/"vive.toml").write_text('[package]\nlanguage="1"\nname="ranker"\nversion="1"\nsources=["rank.vive"]\n'
                                   '[exports]\nrank_select="vive_rank_select"\n')
 
 

@@ -40,6 +40,8 @@ private structure Argument where
 
 private def argument (layout : Layout) (roots : List (String × String)) (s : Slot) (i : Nat) : Argument := Id.run do
   let x := s!"x{i}"
+  if s.hostEdit then
+    return { params := [⟨layout.ctype s.ty ++ " *" ++ x, x ++ ": *mut " ++ rustType s.ty, x⟩] }
   let length : String → Parameter := fun value => ⟨s!"size_t n{i}", s!"n{i}: usize", value⟩
   if let .host (.record name) := s.ty then
     if let some key := roots.lookup name then
@@ -134,7 +136,6 @@ def finish (protect : Bool) (prefix_ : List String) (target ty yes no : String) 
 private def checkedOutputs (m : Module) (proc : CheckedProc) (symbol : String)
     (request : Request) : Result Outputs := do
   let decl := proc.decl
-  HostABI.checkEdits m proc
   HostABI.checkSymbol symbol m.frames.runtime
   if !m.layout.allocators.isEmpty || m.graph.procs.any (·.decl.needsHost) then throw "a safe Rust binding cannot call a foreign provider"
   let vacant ← decl.hostEntryResults (borrowOwner := true)
@@ -176,7 +177,7 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   -- substitute its getters throughout the worker even when several entries share it.
   let signature := fun name => "struct " ++ resultName ++ " " ++ name ++ "(" ++ HostABI.cParameters (params.map (·.c)) ++ ")"
   let invalid := inputs.flatMap fun (s,i) => match s.ty with
-    | .integer d => Integer.invalid d s!"x{i}"
+    | .integer d => Integer.invalid d (Object.inputValue s i)
     | _ => []
   let inlineCall := if shapes.isEmpty then [] else ["#if defined(__clang__)", "  [[clang::always_inline]]", "#endif"]
   let end_ := finish protect inlineCall target ("struct " ++ resultName) (ret true) (ret false)
@@ -197,7 +198,8 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   let (returnType, convert) := rustResult outputs
   let generics := if schema.isEmpty || concrete.isSome then "'call" else "'call, H: Host"
   let resolve := fun (t : String) => if concrete.isSome then t.replace "H::" "<BoundHost as Host>::" else t
-  let safe := inputs.map fun (s,i) => s!"x{i}: {resolve (rustType s.ty)}"
+  let safe := inputs.map fun (s,i) =>
+    s!"x{i}: " ++ (if s.hostEdit then "&'call mut " else "") ++ resolve (rustType s.ty)
   let raw := joined (params.map (·.rust))
   let actual := joined (params.map (·.actual))
   let hostTrait := if schema.isEmpty then [] else

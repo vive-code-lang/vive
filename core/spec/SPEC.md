@@ -31,7 +31,7 @@ In a rule, **MUST**, **MUST NOT**, **SHOULD** and **MAY** specify requirements f
 
 ## Typed CPU programs
 
-Handwritten Core procedures, indented logical procedures and braced Surface modules can contribute to one CPU program. Each call must satisfy the selected declaration's entry contract and account for the live places on both exits. An export must also satisfy its host ABI. Consult the [CPU target matrix](../../docs/spec/CPU.md) for the supported systems and release checks.
+A CPU program can combine Surface functions with handwritten Core procedures. Each call must satisfy the selected declaration's entry contract and account for the live places on both exits. An export must also satisfy its host ABI. Consult the [CPU target matrix](../../docs/spec/CPU.md) for the supported systems and release checks.
 
 | Question | Rule |
 | --- | --- |
@@ -148,6 +148,11 @@ access = "read" | "write" ;
 
 Write `x:word`, `%Vector.live` and `@txn:fresh` without spaces inside a token. `PUBSTATE`, `TXNSTATE` and `CUT-CAPABILITY` come from the [selected protocol library](#vc-010). Compilation requires at least one procedure, with a nonempty body and an instruction for each label. Slot, procedure and label names must be unique in their respective scopes. See the [signature parser](../Vive/Source/Signature.lean) for the entry and exit forms.
 
+For a file-local abbreviation, list each suffix in `types Lane: Header Packet`
+or `calls lane: read write`. Each name binds one exact type, code family
+or procedure. The Core declaration uses the resolved name.
+[Surface selections](../../surface/spec/SPEC.md#resolve-names-and-bind-foreign-procedures)
+
 Protocol states occupy a separate position in the header. `@txn:fresh` and `@pub:root` denote their respective states even in a module importing types named `fresh` and `root`. Value slots can use the imported types. [Nominal substitution](../../proofs/lean/ViveProofs/CoreSyntax/Protocol/Nominal.lean)
 
 ### Importing files, modules and procedures
@@ -224,9 +229,11 @@ definition. Package implementations use their package binding environment.
 
 A [code family](../../surface/spec/SPEC.md#s-frame-003) assigns word values to names, starting at zero and incrementing unless a member supplies an explicit value. Write `Blue=7` or `Blue = 7` on the same row. In an indented logical body, `Color::Blue` supplies its assigned value as a word literal. A file or body can select `codes: Color` and use `::Blue` for that literal. When it selects several families, the member must be unambiguous after static substitution. Each importing module can use the authored rows to generate its own workers. An optional C macro, with a conventional or explicit name, exposes the same members and values in the generated package header. Choose the integer carrier for a field independently. [Code families in packages](../design/packages.md#share-integer-codes-with-a-c-or-c-caller)
 
-An indexed Surface selection supplies its position as a decimal literal in each generated declaration or statement. For `static for i, name in Color`, the first member gives `i` the value 0. A reference to `Color::name` supplies that member’s assigned code. The Core checker sees both substituted values.
+An indexed Surface selection supplies its position as a decimal literal in each generated declaration or statement. For `static for i, name in Color`, the first member gives `i` the value 0. A reference to `Color::{name}` supplies that member’s assigned code. With `static for i, n in 3..=4`, the pairs are `(0, 3)` and `(1, 4)`. The Core checker sees both substituted values. A named static table supplies the same literal rows in source and in a compiled package. Use an inline list for cells that read enclosing static bindings.
 
 In an indented or braced logical procedure, `n +%= step` reads `n`, adds `step` with wrapping arithmetic and writes the result to the same place. A static row can substitute an infix operator. Core checks the resulting expression or update under the same operand types, arithmetic policy and refusal rules as the written operator.
+
+Under the [Surface trap policy](../../surface/spec/SPEC.md#select-word-arithmetic-and-floating-precision), a failed integer check runs pending scope cleanup and reaches `fault` at the operator or conversion. Core checks the disposal obligations there and in calling frames. There is no ordinary return or refusal from this edge. A scalar C export returns false and leaves fresh output pointers untouched. [Reference and native cases](../tests/integration/source_forms/logical_calls/scalars.py)
 
 A logical `nameof(Color, tag)` uses an immutable byte literal and a checked window. For equally spaced tags, [the index](../../proofs/lean/ViveProofs/Codes/Spelling/Rows.lean#L38) is the distance from the first tag divided by the spacing. A nonzero remainder or an out-of-range index takes the refusal path. Consecutive tags use eight-byte spelling offsets. For a constant spacing greater than one, each offset uses the smallest of 1, 2, 4 or 8 bytes that can hold the end of the literal. Irregular tags use a sorted word table and word offsets. Only used spellings require storage. The existing byte-view lifetime and refusal rules apply.
 
@@ -272,7 +279,9 @@ A window ending at bit 64 has no higher bits to mask.
 
 In a logical procedure, `~x` uses Core `xor` for a word or `int.xor`
 for a fixed-width integer. The second operand has all bits set in
-the first operand's type. Any widening follows the XOR.
+the first operand's type. For literal data, Surface determines the
+type from the enclosing operation or destination before choosing
+that mask. Any widening follows the XOR.
 
 A Surface read with a known integer destination can supply an
 `int.cast` if the destination interval contains the source interval.
@@ -389,9 +398,12 @@ Recursive components undergo ordinary admission after linking. An inference hole
 
 #### File-authored procedures
 
+The `pub` marker on a declaration family or fragment applies to its
+source name. Each generated procedure retains its own visibility.
 The Surface reader substitutes a declaration family's trailing defaults
 when the caller omits them. The resulting operands undergo the same name,
-type and ownership checks as explicitly supplied text. Only the expanded
+type and ownership checks as explicitly supplied text. A statement fragment
+requires `expand`. Ordinary calls never select fragments. Only the expanded
 procedures enter Core.
 
 The shared reader can substitute a comma-separated input list such as
@@ -436,11 +448,10 @@ In the example, `src` and `pos` are live at entry. The Surface body reads a big-
 A value expression can call a procedure in the same file, including a later or private declaration. It evaluates word arguments into temporaries and preserves the extent of borrowed views. A refused call follows the caller's failure exit. The checker resolves the signatures used by the body. For multiple incoming views and other result layouts, consult the corresponding [Surface call form](../../surface/spec/SPEC.md#resolved-frame-calls).
 
 Logical signatures retain the input modes and ordered results for both
-exits alongside the physical frame. For a built-in or capitalized type `U`, the
-Surface form `fn f(x:T) -> U` supplies one anonymous slot unless `U`
-already names a parameter or a place with a named default. Use
-`fn f(x:T): U` or `fn f(x:T) -> :U` to force the type. The anonymous
-slot is vacant on entry and live only on success. An imported call uses the declaring
+exits alongside the physical frame. `fn f(x:T):U` allocates one
+anonymous slot of type `U`, vacant on entry and live only on success.
+`fn f(x:T) -> U` names a place `U` whose type comes from the
+enclosing defaults. An imported call uses the declaring
 module's signature, including the order of a returned taken input among
 the results. A wildcard in a Surface input opens direct field paths after
 reserving the explicit parameter, result and field names of the header.
@@ -506,7 +517,7 @@ An owning result can carry an opaque resource or a named alternative. A stored p
 
 #### Constructing and matching variants
 
-A nominal variant declares named alternatives with zero or more typed fields. For example, `sealed variant Replacement<K> = Inserted | Displaced key:K | Refused key:K` lets the declaring module introduce cases and lets client modules match them. A public `variant` also exposes its constructors. A `private variant` restricts introduction and matching to its module.
+A nominal variant declares named alternatives with zero or more typed fields. A source header records whether `pub` exports the type name. Core separately checks access to fields and constructors at the module boundary. The physical header uses `private` for an opaque representation. For example, `sealed variant Replacement<K> = Inserted | Displaced key:K | Refused key:K` lets the declaring module introduce cases and lets client modules match them. A public `variant` also exposes its constructors. A `private variant` restricts introduction and matching to its module.
 
 Within one case, a type applies to the preceding untyped payload names. In `private variant Node = Leaf | Branch left right:Box<Node>`, a `Branch` holds two boxes in the order written. Each group must end in a type before the next `|` or the end of the declaration. Every field must be live and names must be unique within the case.
 
@@ -878,7 +889,7 @@ requires a parent of at least 16 bytes.
 
 A typed call may narrow a byte-view actual with `view[offset,count]`, as in `call decode input[pos,n] output[0,n] written else refused`. Bounds are live word registers or unsigned 64-bit literals, read from the caller before any actual is transferred. Each window requires `offset <= parent.len` and `count <= parent.len - offset`. Every window is checked before the callee runs; a failure follows the ordinary refusal edge with the original arguments and no callee effects. An empty window at the end is valid, including on an empty null-backed parent. The callee sees only the window and may narrow it again; either normal return restores the caller's complete parent descriptor while retaining completed writes.
 
-A Surface logical caller can compute both window coordinates as expressions, as in `shade(edit packet.tags[0,n])?`. It evaluates them before the Core call and supplies the resulting literals or word slots. Direct bounds can retain the same slot across adjacent windows, preserving Core's evidence for disjoint access.
+A Surface logical caller can compute both window coordinates as expressions, as in `shade(edit packet.tags[0,n])?`. It evaluates the coordinates and scalar inputs in written order. A scalar read before a later edit supplies its earlier value, including in an explicit `invoke`. Core receives the resulting literals or slots. Direct bounds can retain the same slot across adjacent windows, preserving Core's evidence for disjoint access.
 
 Multiple read-only byte formals may share one parent. If either formal writes, the caller can pass the whole parent and `view[offset,0]` in either argument order. The offset may equal the parent length. A larger offset refuses before the callee runs. A count held in a word does not supply this evidence even when its value is zero. The `empty_whole` procedure exercises both argument orders. [Core example](../bench/byte-windows/native.vive)
 
@@ -1162,9 +1173,8 @@ argument.
   their bodies after substitution. Non-scalar places retain their
   resource and view rules.
 - `(edit state:State)` binds a live input for updates to the
-  caller's place. Native exports pass an edited inline object by
-  address and require it to stay live on both exits. They reject
-  a scalar edit that a by-value input would discard. Unmarked
+  caller's place. Native exports pass an edited scalar or inline object by
+  address and require it to stay live on both exits. Unmarked
   physical places keep their existing write-back rules. Use `val`
   for a private copy. When a live slot shares a mode's name,
   attach its type as in `edit:word`.
@@ -1243,7 +1253,7 @@ Surface `struct` uses the ordinary Core record representation with
 compiled package clients receive the same record as with an
 explicit declaration.
 
-In a line-oriented storage product, consecutive field names may share the type on the last name. For example, `record Cursor repr C start count:word tag:u8 derive copy forget` declares two word fields followed by one byte. Each field keeps its position, layout and permissions. Every group must end in a typed field. All names must be distinct across the product.
+In a line-oriented storage product, consecutive field names may share the type on the last name. For example, `record Cursor repr C start count:word tag:u8 derive copy forget` declares two word fields followed by one byte. Each field keeps its position, layout and permissions. Each group reaches Core with a typed final field. Surface resolves an omitted type from `places: T` and expands a group such as `..Channels:u8` in collection order. All names must be distinct across the product.
 
 A child field can expose the names of selected members. In `bounds(start limit):Span`, both `start` and `limit` must be fields of `Span`, and neither may name another field or selection of the parent. A lone `*` in `bounds(*):Span` selects every directly stored field in declaration order. It excludes projections declared by `Span`, and the same uniqueness and visibility rules apply. Storage and construction use the single `bounds` field. A Surface access to `page.limit` resolves to the same checked path as `page.bounds.limit`.
 
@@ -2094,6 +2104,8 @@ A fallible `parallel` names five continuations. Four describe the possible pairs
 
 A graph supplied through `Compiler.fromFiles` with a program transformation must satisfy the slot conditions at the physical unstarted successor as well as the start successor. The unstarted edge carries the incoming state, including vacant results. An authored total fork directs both edges to the first worker. A transformed gate that jumps directly to a return requiring the workers’ results fails definite-initialization checking. [Refusal edges](../Vive/Core/Check/Refusals.lean) · [Typed dispatch](../../proofs/lean/ViveProofs/Execution/Image.lean)
 
+Surface [matches both exits](../../surface/spec/SPEC.md#join-two-procedures) by mapping each tag pair to one of these continuations. A pattern binds the result slots directly, including a taken input returned in its original slot.
+
 In the [two-worker example](examples/storage-parallel.vive), each worker adds one to its input. Starting the workers with 7 and 11 gives 8 and 12, so the joined branch returns 20. If the launch is refused, the parent receives its original inputs and returns `7 + 11 = 18`. The other three continuations share a label because the parent returns `err` when either worker refuses.
 
 | Continuation of `parallel` | Left frame available to parent | Right frame available to parent |
@@ -2727,17 +2739,16 @@ and field refinements. An edited object must be disjoint from every other
 borrowed input and each result pointer. The caller supplies a live object of
 the declared type for the duration of the call. [Object checks](../Vive/Core/Native/Object.lean) · [Wrapper generation](../Vive/Core/Native/HostABI.lean)
 
-Scalars pass by value. An edited scalar can cross this boundary when the
-compiler establishes that both ordinary exits preserve its original value.
+An `edit` scalar takes a writable pointer of the declared width, even
+if the worker only reads it. It has the same admission and write visibility
+rules as an edited product. The Rust caller supplies `&mut T`.
+Other scalar inputs pass by value.
 The mode follows the logical formal to its physical position, including after
-a flattened product or a rename and when loading a package archive. To publish
-a scalar edit, export a wrapper that takes a `val` input and returns the
-updated local. To publish it on refusal, handle the refusal in the wrapper and
-return a status and the value together. [Mixed implementation](../tests/integration/packages/interop_policies.py) · [Source and archive cases](../tests/integration/packages/native_ownership.py)
+a flattened product or a rename and when loading a package archive. [Mixed implementation](../tests/integration/packages/interop_calls.py) · [Source and archive cases](../tests/integration/packages/native_ownership.py)
 
 ##### Result publication and visible writes
 
-| Point reached | C status | Result pointers | Edited objects and mutable views |
+| Point reached | C status | Result pointers | Edited inputs and mutable views |
 | --- | --- | --- | --- |
 | Entry checks refuse the call | `false` | Untouched | Untouched |
 | Worker returns `ok` | `true` | Written in formal order | All completed writes are visible |
@@ -4649,7 +4660,9 @@ Core checks the captures, mobile types and ordinary exit states of joined worker
 <a id="vc-020"></a>
 ### VC-020 - Both layers evolve under one contract
 
-For changes to draft 490 programs and checkout commands, see the [source migration guide](../../docs/migration.md). Follow the [CPU compatibility policy](../../docs/spec/CPU.md) for source upgrades, native headers, archives and persistent data. Source edition, build target and native ABI are separate compatibility choices.
+Each Vive 1.x compiler and matching standard library MUST build every valid program from every earlier 1.x release unchanged. On the same supported target with the same application dependencies, grants and inputs, observable behavior MUST satisfy the earlier contract. This applies to Surface, handwritten Core and their supported host interfaces.
+
+Standalone files use language 1. Each source [package](../../core/design/packages.md#choose-a-language-and-compiler-release) MUST declare `language = "1"`. The package's own version and optional `min_compiler` have separate meanings. See the [source migration guide](../../docs/migration.md) for draft programs and the [CPU compatibility policy](../../docs/spec/CPU.md#compatibility-policy) for release obligations and the separate rules for native artifacts, archives and persistent data.
 
 The paired specs and shared manifest describe one reviewed contract revision. Any change to observable semantics, input/output contexts, capabilities, private visibility, host transport or supported admission paths requires a paired review and conformance update. Pure placement/performance changes may preserve the contract but must not inherit unrelated new proof claims.
 
@@ -4729,6 +4742,7 @@ The [release checks](../../docs/spec/CPU.md#release-checks) run these clients. T
 | [frame-places](../tests/integration/source_forms/frame_places.py) | [VC-002](#vc-002), [VC-003](#vc-003), [VC-004](#vc-004), [VC-005](#vc-005), [VC-012](#vc-012), [VC-013](#vc-013), [VC-015](#vc-015) |
 | [ieee-bits](../tests/integration/ieee_bits/check.py) | [VC-001](#vc-001), [VC-002](#vc-002), [VC-013](#vc-013), [VC-015](#vc-015) |
 | [package-signatures](../../surface/tests/component/test_package_signatures.py) | [VC-003](#vc-003), [VC-012](#vc-012), [VC-015](#vc-015), [VC-018](#vc-018), [VC-019](#vc-019) |
+| [source-1.0](../tests/integration/compatibility/1.0/check.py) | [VC-002](#vc-002), [VC-003](#vc-003), [VC-004](#vc-004), [VC-005](#vc-005), [VC-020](#vc-020) |
 <!-- compatibility:end -->
 
 ## Running the reference tools

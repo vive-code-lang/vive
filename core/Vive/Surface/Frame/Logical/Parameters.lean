@@ -101,9 +101,16 @@ def placeIndex : Parse Expr := do
     return .literal t (← Surface.number t)
   return .name (← parseName)
 
+def placeSubscript (index : Parse Expr) : Parse Expr := do
+  let t ← Surface.peek
+  if t.text == "@" then
+    discard Surface.take
+    return .unary t (← index)
+  index
+
 def indexedFields (index : Parse Expr := placeIndex) : Parse (Expr × Array Token) := do
   discard Surface.take
-  let i ← index
+  let i ← placeSubscript index
   Surface.expect "]"
   return (i, ← directFields)
 

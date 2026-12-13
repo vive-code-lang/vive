@@ -27,6 +27,7 @@ def package_host(work):
     view = provider / "decoder.vive"
     source = VIEW.read_text()
     (provider / "vive.toml").write_text("""[package]
+language = "1"
 name = "contract"
 version = "1"
 [[module]]
@@ -41,6 +42,7 @@ surface = ["decoder.vive"]
     src = HOST.read_text().replace('"decoder.vive"', "decoder as d").replace("Decoder", "d.Decoder")
     (consumer / "host.vive").write_text(src.replace("measure(", "d.measure("))
     (consumer / "vive.toml").write_text("""[package]
+language = "1"
 name = "host"
 version = "1"
 [dependencies]

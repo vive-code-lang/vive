@@ -57,7 +57,15 @@ structure Range where
   advance : Nat
   stop : Nat
   delivery : Delivery
+  inclusive : Bool
   deriving Repr
+
+/-- The mathematical end can be 2^64. The code compares the original
+    words and leaves on the last visit before incrementing the cursor. -/
+def endAt (inclusive : Bool) (upper : UInt64) : Nat :=
+  if inclusive then upper.toNat + 1 else upper.toNat
+
+def Range.lastTest (r : Range) (pc : Nat) := r.inclusive && pc+1 == r.advance
 
 def Range.item (r : Range) : Option Item :=
   match r.delivery with
@@ -105,7 +113,7 @@ def Range.rows (r : Range) (s : Order.Program) (size : Nat) : Prop :=
     r.limit < size ∧ row.dst < size ∧
     row.dst ≠ r.index ∧ row.dst ≠ r.limit ∧
     r.first ≠ .reg r.index ∧ r.first ≠ .reg r.limit ∧
-    privateSlot s.script row.dst ∧ onRegister (privateSlot s.script) r.first
+    privateSlot s.script row.dst ∧ onRegister (privateSlot s.script) r.first ∧ r.inclusive = false
 
 instance : Decidable (Range.rows r s size) := by unfold Range.rows; infer_instance
 
@@ -118,7 +126,7 @@ inductive RowPhase where
 /-- Only a successful test enters the body. A fallthrough or continue
     must run the increment before the test is ready again. -/
 inductive Phase where
-  | outside | ready | binding | running | row (pending : RowPhase)
+  | outside | ready | binding | running | advancing | row (pending : RowPhase)
   deriving DecidableEq, Hashable, Repr
 
 instance : BEq Phase := instBEqOfDecidableEq
@@ -171,6 +179,7 @@ def Range.directAfter (r : Range) (pc : Nat) (op : Op) (ok : Bool) (phase : Phas
   if pc = r.seed then .ready
   else if pc = r.test then if ok then (if r.delayed then .binding else .running) else .outside
   else if pc = r.advance then .ready
+  else if r.lastTest pc then if ok then .advancing else .outside
   else if pc = r.body ∧ r.item.isSome then if ok then .running else .outside
   else if r.stableAt op phase then phase else .outside
 
@@ -193,9 +202,12 @@ def Range.directControl (r : Range) (s : Order.Program) (pc : Nat) (phase : Phas
   if pc = r.seed then
     s.read pc = some (.step (.set r.index r.first) r.test r.test)
   else if pc = r.test then
-    phase = .ready ∧ s.read pc = some (.step (.cmp .lt (.reg r.index) (.reg r.limit)) r.body r.stop)
+    phase = .ready ∧ s.read pc = some (.step (.cmp (if r.inclusive then .le else .lt) (.reg r.index) (.reg r.limit)) r.body r.stop)
   else if pc = r.advance then
-    phase = .running ∧ s.read pc = some (.step (.bin .add r.index (.reg r.index) (.lit 1)) (pc+1) (pc+1))
+    phase = (if r.inclusive then .advancing else .running) ∧
+      s.read pc = some (.step (.bin .add r.index (.reg r.index) (.lit 1)) (pc+1) (pc+1))
+  else if r.lastTest pc then
+    phase = .running ∧ s.read pc = some (.step (.cmp .lt (.reg r.index) (.reg r.limit)) r.advance r.stop)
   else if pc = r.body then r.binding s phase
   else if pc = r.advance+1 then phase = .ready ∧ s.read pc = some (.jump r.test)
   else True

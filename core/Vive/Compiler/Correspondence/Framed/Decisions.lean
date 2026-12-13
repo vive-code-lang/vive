@@ -21,6 +21,12 @@ def Input.word (x : Input) : Read String :=
 def Input.wordInput (x : Input) : Read String :=
   x.readAs none (some "word") >>= boolWord x.term.site
 
+def Input.conditionInput (x : Input) : Read String := do
+  if Surface.Frame.booleanSyntax x.term then return ← x.wordInput
+  let src ← x.readAs none (some "bool")
+  unless ← boolPlace src do throw "expected a bool condition"
+  boolWord x.term.site src
+
 def Input.coordinateInput (x : Input) : Read String := do
   let src ← x.wordInput
   unless (← typeOf src).any (← read).source.environment.shapes.canBeNegative do return src
@@ -39,17 +45,27 @@ def Input.number (x other : Input) (dst : Option String) : Read String := do
     let target := (← dst.mapM floatPlace?).join
     if explicit then
       if let some ty := target then return ← x.eval (some (← temporary ty))
-    let peer ← other.typeHint
+    let peer ← other.typeHint true
     if let some peer := (← read).source.environment.shapes.floatName? peer then return ← x.eval (some (← temporary (target.getD peer)))
   if let some n := Surface.Frame.negatedInteger? x.term then
     if (← fixedDestination? dst).isSome ||
         (!Surface.Frame.integerAtom other.term && (← fixed (← other.typeHint true))) then
       return "-" ++ toString n
-    return ← x.wordInput
+    return ← if dst.isSome then x.wordInput else x.word
+  if !Surface.Frame.integerAtom x.term && Surface.Frame.contextualInteger x.term then
+    let ty ← if Surface.Frame.contextualInteger other.term then pure (← dst.mapM typeOf).join
+      else pure (some (← other.typeHint true))
+    if let some t := ty.filter (← read).source.environment.shapes.fixedInteger then
+      return ← x.eval (some (← temporary t))
   x.word
 
 def Input.pair (a b : Input) (dst : Option String := none) (compared := false)
-    (mixed := false) : Read (String × String) := do
+    (mixed := false) (shifted := false) : Read (String × String) := do
+  if shifted then
+    let held ← holdBefore a.term (← a.number a dst) b.term
+    let count ← b.word
+    consumes [held]
+    return (held.saved, count)
   if (compared || dst.isNone) && Surface.Frame.signedLiterals a.term b.term &&
       (← read).source.body.logical.isSome then
     let first ← a.eval (some (← temporary "i64"))
@@ -120,8 +136,8 @@ structure Test where
   lhs : String
   rhs : String
 
-def Test.nonzero (input : Input) : Read Test :=
-  return ⟨input.term.site, "!=", ⟨.eq, false, true⟩, ← input.wordInput, "0"⟩
+def Test.boolean (input : Input) : Read Test :=
+  return ⟨input.term.site, "!=", ⟨.eq, false, true⟩, ← input.conditionInput, "0"⟩
 
 abbrev Probe := (String × Bool) × Option Condition.Words
 
@@ -192,7 +208,7 @@ structure Term extends Input where
 def Term.branch (t : Term) : Decision := inspectCondition t.term t.inspect
 
 def scalarInput (input : Input) : Term :=
-  let test := Test.nonzero input
+  let test := Test.boolean input
   {toInput := input, test, inspect := inspectTest input.term test}
 
 def scalar (e : Expr) (eval : Option String → Read String) : Term :=
@@ -231,7 +247,7 @@ def compareTerms (e : Expr) (token : Token) (cmp : Comparison) (a b : Input) : T
 def negation (e : Expr) (arg : Term) : Term :=
   let inspect := fun ctx => arg.inspect (.negate ctx)
   let eval := predicateValue e inspect fun dst => do
-    let zero := Test.mk e.site "==" ⟨.eq, false, false⟩ (← arg.toInput.wordInput) "0"
+    let zero := Test.mk e.site "==" ⟨.eq, false, false⟩ (← arg.toInput.conditionInput) "0"
     zero.select dst 1 0
   {scalar e eval with inspect}
 

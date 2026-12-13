@@ -49,10 +49,11 @@ private def comparisonInput (t : Term) : Input :=
       else t.eval out}
   else t.toInput
 
-private def calculateTerms (t : Token) (lhs rhs : Term) (dst : Option String) (test := false)
+private def calculateTerms (t : Token) (lhs rhs : Term) (dst : Option String)
     (expected : Option String := none) : Read String := do
-  let (x, y) ← lhs.toInput.pair rhs.toInput dst (Surface.comparison? t.text).isSome (Surface.Frame.commonArithmetic t.text)
-  calculate t x y dst test expected
+  let (x, y) ← lhs.toInput.pair rhs.toInput dst (Surface.comparison? t.text).isSome
+    (Surface.Frame.commonArithmetic t.text) (Surface.IntegerOp.shift? t.text).isSome
+  calculate t x y dst expected
 
 /-- The mask names select codes, independently of any live places. Read
     each tagged condition with the ordinary literal selection and word OR. -/
@@ -100,10 +101,12 @@ def Term.callInput (arg : Term) : Read Input := do
 
 private def complement (e : Expr) (t : Token) (input : Term) : Term :=
   let value := contextualScalar e fun expected dst => do
-    let a ← input.eval none
-    let ty := (← typeOf a).getD (if input.term matches .boolean .. then "bool" else "word")
+    let a ← if Surface.Frame.contextualInteger input.term then input.toInput.number input.toInput dst else input.eval none
+    let context := (← dst.mapM typeOf).join <|> expected
+    let ty := ((← typeOf a) <|> context).getD "word"
     let shapes := (← read).source.environment.shapes
-    let some d := shapes.integerDomain? ty | throw "expected an integer"
+    let some d := shapes.integerDomain? (if input.term matches .boolean .. then "bool" else ty)
+      | throw "expected an integer"
     let ones := toString (d.rep.decode (UInt64.ofNat (UInt64.size - 1)))
     let xor := {t with text := "^"}
     if shapes.isWord ty then arithmetic xor a ones dst
@@ -125,7 +128,7 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
       w.open arg.site true dst
     {v with window? := input.window?, sequence? := some (sequencePlace arg input.coordinates),
             indexReads := input.coordinates.map Input.coordinateInput}
-  else if e.windowEnd?.isSome then scalar e fun _ => input.toInput.coordinateInput
+  else if e.windowEnd?.isSome || e.bytePosition?.isSome then scalar e fun _ => input.toInput.coordinateInput
   else if t.text == ".." then contextualScalar e fun expected dst => do
     let .literal site 0 := input.term | return ← input.eval dst
     let some ty := (← dst.mapM typeOf).join <|> expected | throw "..0 needs a destination type"
@@ -147,7 +150,7 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
         if (← fixedDestination? dst).isSome then return ← put t.toSite dst number
         if n != 0 && dst.isNone && expected.isNone && (← read).source.body.logical.isSome then
           return ← put t.toSite (some (← temporary "i64")) number
-      let v ← if contextualFloat (← read) input.term then input.toInput.number input.toInput dst else input.toInput.word
+      let v ← input.toInput.number input.toInput dst
       minus t v dst expected
     | other => throw s!"unsupported unary operator '{other}'"
 
@@ -239,7 +242,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
       return ← receiveNumber token.toSite ty dst expected fun out => do
         if ty == "f32" || ty == "f64" then
           discard <| floatConversion token.toSite ty arg (some out)
-        else if (arg.term matches .literal .. | .unary { text := "-", .. } (.literal ..)) ||
+        else if Surface.Frame.contextualInteger arg.term ||
             (Surface.Frame.predicateSyntax arg.term && (ctx.source.environment.shapes.predicateForm? ty).isSome) then
           discard <| arg.eval (some out)
         else castInto token.toSite out (← arg.word)
@@ -447,7 +450,7 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
       if let some ty ← heldDescriptor? e then return ty.spelling
       let [_,a,b] := inputs | throw "expected a ternary conditional"
       let shapes := (← read).source.environment.shapes
-      return (shapes.selectionType? true a.term b.term (← a.typeHint true) (← b.typeHint true)).getD "word"
+      return shapes.choiceType a.term b.term (← a.typeHint true) (← b.typeHint true)
     let receive := fun (checked : Bool) (dst : Option String) => do
       let [test, yes, no] := args | throw "expected a ternary conditional"
       let out ← if let some slot := dst then pure slot else temporary (← initialType (← hint) e)
@@ -481,16 +484,16 @@ private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
   else if let some cmp := Surface.comparison? t.text then
     compareTerms e t cmp (comparisonInput lhs) (comparisonInput rhs)
   else
-    let value := contextualScalar e fun expected dst => do
-      if t.text == "^" && (← dst.mapM boolPlace) == some true then
-        let a ← holdBefore lhs.term (← lhs.eval none) rhs.term
-        let b ← rhs.eval none
+    contextualScalar e fun expected dst => do
+      let ty := binaryType t lhs.term rhs.term (lhs.toInput.typeHint true) (rhs.toInput.typeHint true)
+      if t.text == "^" && ((← dst.mapM boolPlace) == some true || (dst.isNone && (← ty) == "bool")) then
+        let out ← result dst "bool"
+        let a ← holdBefore lhs.term (← lhs.toInput.pass "bool" none) rhs.term
+        let b ← rhs.toInput.pass "bool" none
         consumes [a]
-        effect t.toSite "bool-xor" [dst.get!, a.saved, b]
-        return dst.get!
-      calculateTerms t lhs rhs dst false expected
-    let test := contextualScalar e fun expected dst => calculateTerms t lhs rhs dst true expected
-    {value with inspect := test.inspect}
+        effect t.toSite "bool-xor" [out, a.saved, b]
+        return out
+      calculateTerms t lhs rhs dst expected
 
 private def readPacked (site : Site) (path : Surface.Token) (args : List Input) (index : Input)
     (dst : Option String) : Read String := do
@@ -499,7 +502,7 @@ private def readPacked (site : Site) (path : Surface.Token) (args : List Input) 
   packedRead site fmt.precision dst fun out =>
     withPackedSource src false fun base op => do
       let held ← holdBefore order.term (← order.wordInput) index.term
-      let i ← index.coordinateInput
+      let i ← byteOffset site (← index.coordinateInput) (if index.term.bytePosition?.isSome then 1 else fmt.bytes)
       consumes [held]
       packedOrder site fmt held.saved fun layout =>
         effect site op [out,base,i,layout] .propagate
@@ -553,7 +556,7 @@ def term (e : Expr) : Term :=
       let a := term lhs
       let b := term rhs
       let hint := fun p =>
-        let producing := p || Surface.Frame.commonArithmetic t.text
+        let producing := p || t.text == "^" || Surface.Frame.commonArithmetic t.text || (Surface.IntegerOp.shift? t.text).isSome
         binaryType t lhs rhs (a.toInput.typeHint producing) (b.toInput.typeHint producing)
       {binary e t a b with hint? := some hint}
   | .call t args => invokeTerm e t (args.map term).toList

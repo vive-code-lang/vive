@@ -40,18 +40,17 @@ def names := sequence parameter
 def indexedParameters := parameter ⋅ literal "," ⋅ adjacentItems parameter
 def localName := ref "fragment-local"
 def locals := literal "local" ⋅ localName ⋅ many (optional (literal ",") ⋅ localName)
-def definition (kind : Bool) :=
+def bareDefinition (kind : Bool) :=
   if kind then optional (literal "asm") ⋅ literal "fragment" ⋅ ref "template-head" ⋅ optional locals
   else literal "family" ⋅ ref "template-head"
+def definition (kind : Bool) := optional (literal "pub") ⋅ bareDefinition kind
 def templateUse := ident ⋅ ref "template-arguments"
 
 def use (kind : Bool) := literal (Declared.invocation kind) ⋅ (if kind then ref "template-use" else templateUse)
-def arithmeticMode := Rule.alt (literal "checked") (literal "wrapping") ⋅ optional (literal "ambient")
+def arithmeticMode := Rule.alt (literal "checked") (.alt (literal "wrapping") (literal "trap")) ⋅ optional (literal "ambient")
 def familyPolicy := literal "defaults" ⋅ literal ".." ⋅ ident ⋅ ref "template-arguments" ⋅ .optional (ref "arithmetic-mode")
 def definitionName (kind : Bool) := if kind then "fragment-header" else "family-header"
 def useName (kind : Bool) := if kind then "fragment-call" else "family-instance"
-
-def invocationName (kind short : Bool) := if short then "template-use" else useName kind
 
 def hole := literal "{" ⋅ Rule.token "CORE-NAME" ⋅ literal "}"
 def suffix := Rule.alt word (.alt (.token "INT") hole)

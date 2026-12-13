@@ -44,18 +44,7 @@ theorem supplied (run : Returned (validate d tab s) u i v) (hit : lookup p sym i
       obtain ⟨project,owner,read⟩ := Option.bind_eq_some.mp read
       obtain ⟨_,pkg,_,_,img,ok,owns,_,src,fn,mem,path,b⟩ := package read hit
       exact ⟨fn,.project owner pkg img ok owns src mem path,b⟩
-    · split at run
-      · obtain ⟨graph,t,modules,run⟩ := then_.mp run
-        split at run
-        · rename_i plain
-          obtain ⟨_,admit,fn,member,b⟩ := producer run hit
-          exact ⟨fn,.scalar modules plain admit member,b⟩
-        · rename_i frames
-          obtain ⟨_,_,same,⟨_,_,_,source⟩,fn,member,b⟩ := Navigation.physical run hit
-          cases Option.some.inj same
-          exact ⟨fn,.mixed modules frames source member,b⟩
-      · obtain ⟨_,_,bad,_⟩ := Navigation.physical run hit
-        cases bad
+    · simp [lookup,Navigation.physical run] at hit
   · cases (given.mp run).1
     simp [lookup] at hit
 

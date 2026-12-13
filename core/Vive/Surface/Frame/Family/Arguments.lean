@@ -219,6 +219,11 @@ def definition (statements : Bool) : Parse (Token × Array TemplateFormal × Opt
     syntaxError name "duplicate fragment name"
   return (name,args,some keys)
 
+def reader (statements assembly exported : Bool) : Parse (Token × Array TemplateFormal × Option (Array String)) := do
+  if exported then expect "pub"
+  if assembly then expect "asm"
+  definition statements
+
 def spelling (capture bare : Bool) : Parse String :=
   if capture then do
     valueSpan bare

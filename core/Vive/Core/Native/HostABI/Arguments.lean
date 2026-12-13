@@ -31,19 +31,19 @@ private def checkLenders (records : List Record) (d : Proc) (byValue : Bool)
       let some (parent,i) := lenders[root]? | throw missing
       if s.ty.isWindow then
         if parent.ty.isWindow then windows := windows.insert i
-        else unless Object.edited parent && owned.contains parent.ty && (parent.ty matches .named ..) do throw missing
+        else unless parent.hostEdit && owned.contains parent.ty && (parent.ty matches .named ..) do throw missing
       else if parent.ty matches .slice _ then windows := windows.insert i
       else unless parent.ty matches .ref _ | .slots _ | .buf _ do throw missing
   return windows
 
 private def hostInput? (s : Slot) (i : Nat) : Option Input :=
   if !s.live then none
-  else if s.ty == .boolean then some (.boolean i)
   else if let .host kind := s.ty then some (.host i kind)
   else if s.ty == .span then some (.span i)
   else if s.ty.isByteView then some (.bytes i s.ty.isExclusiveView)
   else if isState s.ty then some (.object i s.ty)
   else if let some (ty, writable) := Object.address? s then some (.address i ty writable)
+  else if s.ty == .boolean then some (.boolean i)
   else some (.object i s.ty)
 
 private def Input.parameter (layout : Layout) (hidden owned : Std.HashSet Ty) (windows : Std.HashSet Nat) : Input → Parameter
@@ -139,7 +139,7 @@ def Arguments.prepare (graph : Checked) (layout : Layout) (entry : Proc)
   let objects := objects ++ (opaqueDeclarations opaqueElems).map fun text => { text }
   let inputs := args.filterMap fun (s,i) => hostInput? s i
   let views := args.filter fun (s,_) =>
-    s.live && (s.ty.isMemoryView || s.ty.isHostBorrow || Object.isView s.ty || Object.edited s ||
+    s.live && (s.ty.isMemoryView || s.ty.isHostBorrow || Object.isView s.ty || s.hostEdit ||
       owned.contains s.ty || isState s.ty)
   let loans ← scopedInputs args layout hidden owned reborrow
   let parameters := inputs.map (Input.parameter layout hidden owned windows)

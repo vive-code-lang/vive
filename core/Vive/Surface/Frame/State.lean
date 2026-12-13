@@ -24,7 +24,7 @@ structure MatchContext where
 
 def CodeSymbols.valueNames? (members : CodeSymbols) (shapes : RecordShapes) (calls : Callables)
     (logical : Option LogicalExits) : Option ValueNames :=
-  if members.index matches .none then Option.none
+  if members matches .none then Option.none
   else some {
     find? := members.find?
     column? := members.column?
@@ -115,7 +115,6 @@ structure State where
   placeTypes : PlaceTypes := {}
   calls : Callables := {}
   missingCalls : Std.HashSet String := {}
-  missingTypes : Std.HashSet String := {}
   memberLookups : Std.HashSet (Core.Ty × String) := {}
   tables : Tables := {}
   matchStack : List MatchContext := []
@@ -130,7 +129,6 @@ structure State where
   file : Option String
   lines : Array Source.Line := #[]
   locals : Array String := #[]
-  conditionSlot : Option String := none
   bindings : Std.HashMap String String := {}
   labelPlaces : List (String × List (String × String)) := []
   labelCleanup : List (String × Source.LabelCleanup) := []
@@ -138,7 +136,6 @@ structure State where
   scope : Std.HashSet String := {}
   nested : Bool := false
   reserved : Std.HashSet String := {}
-  assignmentTargets : Option (Std.HashSet String) := none
   vacantOutputs? : Option VacantOutputs := none
   newlyDeclared : List String := (signature.formals.filter (!·.live)).map (·.name)
   pastLabel : Bool := false
@@ -148,6 +145,7 @@ structure State where
   retryLabel : Option Recovery := none
   cleanups : Std.HashMap (Nat × Recovery) String := {}
   cleanupBodies : Array (Array (String × Close) × String) := #[]
+  faults : Array (Site × String) := #[]
   serial : Nat := 0
   codes : Codes := {}
 
@@ -207,7 +205,7 @@ def State.bindPlace (s : State) (name : String) (target : Surface.NamedPlace) : 
       placeNames := s.cursor.placeNames.insert name
       fieldNames := s.cursor.fieldNames.insert name target}}
 
-def State.binding? (s : State) (key : String) := boundPlace? s.bindings s.cursor.procedureNames key
+def State.binding? (s : State) (key : String) := s.bindings[key]?
 
 /-- Resolve the root once, then follow any fields opened in this scope. -/
 def State.path (s : State) (name : String) : String := Id.run do

@@ -37,6 +37,7 @@ def main(work):
     library.mkdir()
     (library / loans.name).write_text(loans.read_text())
     (library / "vive.toml").write_text("""[package]
+language = "1"
 name = "weights"
 version = "1"
 sources = ["loans.vive"]
@@ -50,6 +51,7 @@ trust = ["weights@1/loans.vive"]
     lens = (HERE / "lens.vive").read_text()
     (work / "lens.vive").write_text(lens)
     (work / "vive.toml").write_text("""[package]
+language = "1"
 name = "lines"
 version = "1"
 sources = ["lens.vive", "rounding.vive"]

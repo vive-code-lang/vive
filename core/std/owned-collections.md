@@ -88,6 +88,7 @@ Choose the write operation by deciding what should happen when a key is already 
 
 | Operation | Existing key | Missing key |
 | --- | --- | --- |
+| `map_try_insert` | Refuse, keeping the resident pair and returning both offers. No implicit disposer is required. [Linear value example](tests/collections/insertion.vive) | Transfer both offers to the map. |
 | `map_insert` | Keep the resident pair, dispose of the offered pair and return `inserted = 0`. | Insert the offered pair and return `inserted = 1`. |
 | `map_get_or_insert` | Return a copy of the resident value. | Store and return the proposed value. |
 | `map_intern` | Return the word already assigned to the key. | Use the current entry count as its ID. |

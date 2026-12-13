@@ -50,6 +50,7 @@ named `store.vive` next to the manifest. [Package guide](../design/packages.md)
 
 ```toml
 [package]
+language = "1"
 name = "store"
 version = "1"
 
