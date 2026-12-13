@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Adapter.Projection
 import Vive.Core.Reference.Library.SetScan.Reader
+import Vive.Core.Reference.Library.OwnerSet.Borrow
 import Vive.Core.Reference.Library.SetInto.Methods
 import Vive.Core.Reference.Library.WordSet.Relation.Reader
 import Vive.Core.Reference.Library.WordSet.Init.Reader
@@ -60,6 +61,12 @@ def read (q : WordSet.Read.Query) (success : String) :=
     | _ => "Retains all inputs and memory"
   rule (raw++"Read.spec") model success refusal frame "slots below high water mark"
     (WordSet.Read.spec q) (WordSet.Read.certify? q)
+private def lookup (has : Bool) :=
+  let success := if has then "Returns 1 iff the query matches a resident" else "Borrows the resident matching the query"
+  rule "Vive.Core.Reference.Library.OwnerSet.Borrow.spec"
+    "Distinct owner contents and word-sized key lengths. Valid bucket and free-list links, with 3×capacity<2^64"
+    success (if has then "Always succeeds" else "Refuses an absent key") "Retains all inputs and memory"
+    "query length + (1 + query length) × skipped residents" (OwnerSet.Borrow.spec has) (OwnerSet.Borrow.certify? has)
 def relation (q : Relation.Query) :=
   let condition := match q with
     | .subset => "every left resident belongs to the right set"
@@ -121,6 +128,8 @@ def get : Registry
   | "set_get",[.word] => some (read .get "Borrows the resident matching the query")
   | "set_take",[.word] => some (read .take "Removes and returns the exact resident")
   | "set_erase",[.word] => some (read .erase "Removes the resident matching the borrowed key")
+  | "set_get",[.owner] => some (lookup false)
+  | "set_contains",[.owner] => some (lookup true)
   | "set_clear",[_] => some SetInto.Methods.clear
   | "set_len",[_] => some (SetInto.Methods.into .setLen)
   | "set_capacity",[_] => some (SetInto.Methods.into .capacity)

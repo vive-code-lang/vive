@@ -53,9 +53,7 @@ structure Valid (t : Table) : Prop where
 theorem Valid.search (v : t.Valid) (k : Key) : (t.search k).Valid := by
   refine ⟨home_lt v.layout k,fun nz => Nat.lt_of_le_of_lt v.load (v.layout.spare nz),?_,?_⟩
   · intro i j x y h g yes other
-    have e : x.key.cells.toList=k.cells.toList := of_decide_eq_true yes
-    have f : y.key.cells.toList=k.cells.toList := of_decide_eq_true other
-    exact v.unique i j x y h g (decide_eq_true (e.trans f.symm))
+    exact v.unique i j x y h g (Key.same_of_match yes other)
   · intro i x hit yes j inside near
     have eq : x.key.hash=k.hash := Key.same_hash yes
     apply v.reachable i x hit j inside

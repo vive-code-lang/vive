@@ -6,6 +6,11 @@ import Vive.Core.Reference.Library.OwnerKey.Fold
 namespace Vive.Core.Reference.Library.OwnerKey
 open Machine
 def Key.same (x y : Key) := decide (x.cells.toList = y.cells.toList)
+theorem Key.same_of_match {x y k : Key} (left : x.same k) (right : y.same k) : x.same y := by
+  have e : x.cells.toList=k.cells.toList := of_decide_eq_true left
+  have f : y.cells.toList=k.cells.toList := of_decide_eq_true right
+  exact decide_eq_true (e.trans f.symm)
+
 theorem Key.same_hash {x y : Key} (h : x.same y) : x.hash=y.hash := by
   have e : x.cells.toList=y.cells.toList := of_decide_eq_true h
   have size : x.cells.size=y.cells.size := by simpa using congrArg List.length e

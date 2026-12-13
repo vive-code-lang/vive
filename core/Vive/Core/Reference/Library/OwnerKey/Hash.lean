@@ -11,8 +11,10 @@ structure Input where
   key : Key
   policy : RunPolicy
   mem : Memory
-def spec (x : Input) : Call :=
-  ⟨#[some x.key.view,none],x.mem,x.policy,x.key.cells.size,true,#[some x.key.view,word x.key.hash],x.mem⟩
+def method (initial : Option UInt64) (x : Input) : Call :=
+  ⟨#[some x.key.view,initial.map Value.word],x.mem,x.policy,x.key.cells.size,true,#[some x.key.view,word x.key.hash],x.mem⟩
+
+def spec := method none
 
 private def values (x : Input) : Env Unit Unit where
   scalar _ := x.key.fold Digest.seed
@@ -34,9 +36,14 @@ private def calls [DecidableEq Instr] (p : Checked) : Summarize env p := fun q f
       exact Fold.Certificate.folds c.down x.key Digest.seed,by intro z;contradiction⟩
   none
 
-def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation spec p q) := do
+def read? [DecidableEq Instr] (initial : Option UInt64) (p : Checked) (q : CheckedProc) :
+    Option (Implementation (method initial) p q) := do
   let reader : Reader env p := {worker:=calls p,calculate:=Formula.calculate values}
-  let c ← reader.check q (args .vacant) (args (.word (.ref (Digest.finish folded)))) true
-  return ⟨c.cost,fun x => c.executes x⟩
+  let v := match initial with | none => Symbol.vacant | some n => .word (.lit n)
+  let c ← reader.check q (args v) (args (.word (.ref (Digest.finish folded)))) true
+  return ⟨c.cost,fun x => by cases initial <;> exact c.executes x⟩
+
+def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation spec p q) :=
+  read? none p q
 
 end Vive.Core.Reference.Library.OwnerKey.Hash

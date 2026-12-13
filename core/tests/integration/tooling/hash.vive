@@ -92,6 +92,13 @@ pub fn reversed_resident(map:&table.Map<owner,owner> query:&owner) -> key:&owner
 pub fn read_count(map:&table.Map<owner,word> query:&owner) -> count:word
   return table.copy(map,query)?
 
+pub fn member(set:&members.Set<owner> query:&owner) -> item:&owner@set
+  return members.get(set,query)?
+
+pub fn echo_query(set:&members.Set<owner> query:&owner) -> item:&owner@query
+  using resident := members.get(set,query)?
+  return &query
+
 pub fn walk(set:&members.Set<owner>) -> it:members.Iter<owner>@set
   it = members.iter(set)?
 

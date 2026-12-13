@@ -468,6 +468,17 @@ counts skipped buckets with the same digest. The
 [search proof](../Vive/Core/Reference/Library/MapProbe/Search.lean)
 relates the stopping position to a full scan by key contents.
 
+For a set of owners, select `member`. The
+[set lookup](../Vive/Core/Reference/Library/OwnerSet/Borrow.lean)
+proves `get` and `contains` for distinct contents, word-sized key
+lengths and a [consistent directory](../Vive/Core/Reference/Library/OwnerSet/Model.lean).
+Every resident must belong to its hash chain, each hole below the high
+water mark to the free list, and the directory must fit three words
+per capacity slot. The Reference bound uses `n + (1 + n) × d`,
+where `d` counts skipped residents in the selected chain. The whole
+set and its memory are preserved. A hit lends the resident allocation.
+The `echo_query` caller lends the query instead and omits the claim.
+
 ## Check shared set iteration
 
 Use `new_owned` in the same coverage command to check a set of owners.
