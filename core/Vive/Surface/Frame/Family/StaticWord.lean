@@ -561,7 +561,7 @@ def atLine (scope : Scope) (path : String) (tokens : Array Token) (site : Site) 
 /-- A whole `nameof` initializer supplies a code member's spelling. -/
 def nameOf? (ts : Array Token) : Option (Token × Nat) := do
   guard (ts[0]?.any (·.operandName.text == "nameof") && ts[1]?.any (·.text == "(") && ts.back?.any (·.text == ")"))
-  let (family,c) ← (Pass.finish reference {path := "",tokens := ts,pos := 2}).toOption
+  let (family,c) ← (Pass.finish catalogReference {path := "",tokens := ts,pos := 2}).toOption
   let comma := ts[c.pos]?.any (·.text == ",")
   guard (comma || !Template.adjacent ts (c.pos-1))
   return (family,if comma then c.pos+1 else c.pos)

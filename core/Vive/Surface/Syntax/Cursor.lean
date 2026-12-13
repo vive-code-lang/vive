@@ -126,6 +126,18 @@ def declaredName : Parse Token := readName (fun _ => validName)
   while ← accept "." do name := name ++ "." ++ (← read).text
   return name
 
+/-- Catalog members and import selections share the same spelling, even
+    when a keyword or a hyphen requires backticks in an expression. -/
+def Parser.memberName (kind := "a catalog") : Parse Token := do
+  let name := (← take).operandName.unquoted
+  unless Identifier.valid name.text true do
+    syntaxError name s!"expected {kind} name, found '{name.text}'"
+  return name
+
+def catalogReference : Parse Token := do
+  let root ← Parser.memberName
+  return {root with text := ← dottedFields Parser.memberName root.text}
+
 def referenceFields (root : String) := dottedFields declaredName root
 
 /-- A qualified argument label is a path ending in a colon. Stop at

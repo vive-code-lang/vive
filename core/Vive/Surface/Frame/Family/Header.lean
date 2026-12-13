@@ -122,7 +122,7 @@ def Scope.constants (s : Scope) : StaticWord.Scope :=
 def table (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
   if let some s := scope then
     unless (← peek).text == "[" do
-      let group ← reference
+      let group ← catalogReference
       match (s.atSite group.toSite).boundRows group.text (tuple || arity > 1) arity with
       | .ok rows => return rows
       | .error msg => syntaxError group msg

@@ -65,9 +65,10 @@ def matchKeyExpression (family : Option (String × CodeGroup)) : Parse Expr := d
         discard Surface.take
         return .literal t n
   if let some (name,group) := family then
-    if Identifier.valid t.text then
+    let key := t.operandName.unquoted.text
+    if Identifier.valid key true then
       discard Surface.take
-      match group.value name t.text with
+      match group.value name key with
       | .ok n => return .literal t n
       | .error why => Surface.syntaxError t why
   scopedValue do

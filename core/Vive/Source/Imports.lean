@@ -40,17 +40,12 @@ def label (d : FileImport) :=
 open Surface hiding Cursor
 
 def selection : Parse (String × String) := do
+  let member := Parser.memberName "an import member"
   let key ← member
   let local_ ← if ← accept "as" then member else pure key
   if Core.primitiveConversion local_.text then
     syntaxError local_ s!"'{local_.text}' names a primitive numeric conversion. Choose another import name."
   return (key.text,local_.text)
-where
-  member : Parse Token := do
-    let name := (← take).unquoted
-    unless Identifier.valid name.text true do
-      syntaxError name s!"expected an import member name, found '{name.text}'"
-    return name
 
 def filePath : Parse String := do
   let head ← take

@@ -64,13 +64,16 @@ private theorem boundClosed (h : RangeBound scope s n) : ClosedAt (afterBound sc
       · simp [last,token,hit]
       · simp [advance,last,afterBound,Frame.Family.rangeWidth,k,Nat.add_assoc]
 
-private theorem namedClosed (h : Vive.Surface.validName (token s).text) : ClosedAt (advance s) := by
+private theorem namedClosed (h : CatalogLabel s) : ClosedAt (advance s) := by
   refine ⟨_,⟨_,rfl,rfl⟩,?_⟩
   intro bad
-  have invalid : Vive.Identifier.valid "<eof>" = false := by decide +kernel
-  simp [bad,Vive.Surface.validName,invalid] at h
+  have plain : ¬Vive.Identifier.privateName (token s).text := by rw [bad]; decide +kernel
+  have invalid : Vive.Identifier.valid "<eof>" true = false := by decide +kernel
+  have first : "<eof>".front ≠ '`' := by decide +kernel
+  simp [CatalogLabel,operandName_self _ plain,Vive.Surface.Token.unquoted,bad,first,
+    ←Grammar.Lexical.name_iff,invalid] at h
 
-private theorem fieldsClosed (h : DeclaredFields s xs t) (first : ClosedAt s) : ClosedAt t := by
+private theorem fieldsClosed (h : Links (fun s _ => CatalogLabel s) s xs t) (first : ClosedAt s) : ClosedAt t := by
   induction h with
   | stop => exact first
   | cons _ name _ ih => exact ih (namedClosed name)

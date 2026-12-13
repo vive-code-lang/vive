@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Static.Members
-import ViveProofs.Parser.Path
+import ViveProofs.Parser.Path.Catalog
 import ViveProofs.Grammar.ByteLiterals
 import ViveProofs.Wire.Decimal
 
@@ -11,14 +11,14 @@ open Vive.Core.Result (bind_ok)
 
 def NameOf (ts : Array Token) (family : Token) (start : Nat) :=
   ts[0]?.any (·.operandName.text == "nameof") ∧ ts[1]?.any (·.text == "(") ∧ ts.back?.any (·.text == ")") ∧
-  ∃ c : Cursor, Path {path := "",tokens := ts,pos := 2} family c ∧
+  ∃ c : Cursor, CatalogPath {path := "",tokens := ts,pos := 2} family c ∧
     if ts[c.pos]?.any (·.text == ",") then start = c.pos + 1 else ¬Frame.Template.adjacent ts (c.pos-1) ∧ start = c.pos
 
 theorem nameOf_iff : nameOf? ts = some (family,start) ↔ NameOf ts family start := by
   unfold nameOf? NameOf
-  simp [guard,bind,Option.bind_eq_some,and_assoc,←reference_iff,←finish_iff]
+  simp [guard,bind,Option.bind_eq_some,and_assoc,←catalogReference_iff,←finish_iff]
   intro _ _ _
-  cases Pass.finish reference {path := "",tokens := ts,pos := 2} with
+  cases Pass.finish catalogReference {path := "",tokens := ts,pos := 2} with
   | error => simp [Except.toOption]
   | ok p =>
     obtain ⟨n,c⟩ := p

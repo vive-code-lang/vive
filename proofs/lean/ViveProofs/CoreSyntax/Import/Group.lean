@@ -3,7 +3,7 @@ import ViveProofs.CoreSyntax.Import.Grammar
 import ViveProofs.CoreSyntax.Import.Row
 import ViveProofs.Grammar.Literals.Strings
 import ViveProofs.Parser.Lists
-import ViveProofs.Parser.Path
+import ViveProofs.Parser.Path.Catalog
 
 /-! A file import binds a qualifier and an ordered list of explicit
     selections. The token sites locate each provider independently. -/
@@ -19,7 +19,7 @@ def Alias (s : Cursor) (initial name : String) (t : Cursor) : Prop :=
   else initial = name ∧ s = t
 
 def MemberName (s : Cursor) (name : String) :=
-  (token s).unquoted.text = name ∧ Grammar.Lexical.Name name true
+  (token s).operandName.unquoted.text = name ∧ Grammar.Lexical.Name name true
 
 def Selection (s : Cursor) (key : String × String) (t : Cursor) :=
   let next := advance s
@@ -30,8 +30,8 @@ def Selection (s : Cursor) (key : String × String) (t : Cursor) :=
 theorem selection_iff : Reads FileImport.selection s key t ↔ Selection s key t := by
   obtain ⟨name,local_⟩ := key
   by_cases alias : (token (advance s)).text = "as" <;>
-    simp [FileImport.selection,FileImport.selection.member,accept_bind,Selection,MemberName,
-      Grammar.Lexical.name_iff,alias,reads_ite,and_assoc,exists_and_left]
+    simp [FileImport.selection,memberName_iff,CatalogLabel,accept_bind,Selection,MemberName,
+      alias,reads_ite,and_assoc,exists_and_left]
   · constructor <;> rintro ⟨_,_,_,_,_,_⟩ <;> subst_vars <;> simp_all
   · constructor <;> rintro ⟨_,_,_,_,_⟩ <;> subst_vars <;> simp_all
 

@@ -252,6 +252,27 @@ pub fn caller(n:word) -> tag paid length:word
 """, [WORD])
         assert observe(fn, 23) == (2, 25, 9)
 
+    def test_static_catalog_and_match_share_imported_labels(self):
+        (self.work / "price.vive").write_text(
+            "pub variant `rate-kind` = Free | `unit-cost` value:word | Empty\n")
+        fn = self.export("""import price (`rate-kind` as Rate)
+fragment choose(arg) local Rate Free n
+  Rate := {arg}
+  Free := 0
+  static for key in price.`rate-kind`
+    Free |= Rate::{key}.mask
+  static name := nameof(Rate, 1)
+  n := price.`rate-kind`::{name}
+  match Rate as price.`rate-kind`
+    Free | `unit-cost` => return n, Free, 1
+    _ => return n, Free, 0
+pub fn caller(i:word) -> code mask picked:word
+  expand choose(i)
+""", [WORD])
+        assert observe(fn, 0) == (1, 7, 1)
+        assert observe(fn, 1) == (1, 7, 1)
+        assert observe(fn, 7) == (1, 7, 0)
+
     def test_case_defaults_follow_the_tag(self):
         data = self.work / "data.vive"
         data.write_text("""places: u16
