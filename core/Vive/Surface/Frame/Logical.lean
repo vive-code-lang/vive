@@ -257,13 +257,13 @@ def contextual (key : String) := Surface.reserved key || statementWords.contains
 
 def markedName (t : Token) (marks : LocalMarks) : Token := Id.run do
   if marks.isEmpty then return t
+  let compose := fun (_ : Unit) => RowBinding.compose t marks id fun name => (privateSymbol name,true)
   if let [(0,mark)] := marks then
-    if mark.width == t.text.length then
-      if let some key := mark.spelling? then
-        if contextual key then
-          return {t with text := key, role := .privateWord (privateSymbol t.text)}
-      return mark.token t
-  return RowBinding.compose t marks id fun name => (privateSymbol name,true)
+    let place := if mark.width == t.text.length then mark.token t else compose ()
+    if let some key := mark.word? t.text then
+      if contextual key then return {t with text := key,role := .privateWord place.text}
+    return place
+  return compose ()
 
 def privateTokens (sites : Array RowOrigin) (ts : Array Token) : Array Token :=
   if sites.isEmpty then ts else ts.map fun t =>

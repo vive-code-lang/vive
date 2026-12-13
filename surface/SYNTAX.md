@@ -1665,8 +1665,10 @@ The provider supplies both exits. Only nonempty input groups can be spliced.
 A family can supply the worker’s name. In `family Make name`, write
 `fn name:codec.Echo => x`, then use `instantiate Make echo`. In
 `fn name<Kind:ord>:Group:word` a family can supply the worker name,
-type parameter and input group. This also works in `fn:Group:word`
-inside a fragment or static loop. The colon in a call such as
+type parameter and input group. The keyword can be a composed name.
+For example, if `tail` is `n`, `f{tail}` gives the same header as `fn`.
+In a family or static loop, `f := Head:Group:word` can take
+`fn` from `Head` and the signature from `Group`. The colon in a call such as
 `f(Kind: value)?` keeps the label `Kind` literal.
 
 If a splice repeats a place already in the header, the diagnostic names
@@ -3510,6 +3512,8 @@ A name introduced by `edit rows[i] as n -> score:word?`
 is private. To name that destination at the call, pass `syntax out`
 and write `-> out:word?`. In `let x out:u8` or `out:u8 := read(out:x)?`,
 the destination uses the supplied name. The call labels its input `out`.
+This also works if a family supplies the statement word, for example
+`{prefix}et x out:u8` with `prefix` bound to `l`.
 In a static loop, `cell_{i}:word := i` makes `cell_` private.
 Inside the fragment, `{cell_}0` refers to the place created at
 `i = 0`. In a method call such as `cell_{i}.bump()?`, the receiver

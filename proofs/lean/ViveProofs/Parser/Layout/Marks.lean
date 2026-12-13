@@ -59,10 +59,11 @@ def token (sites : Array RowOrigin) (t : Token) :=
 
 @[simp] theorem whole (t : Token) :
     markedName t [(0,{width:=t.text.length})] = {t with text := privateSymbol t.text} := by
-  simp [markedName,LocalMark.token,Id.run]
+  simp [markedName,LocalMark.word?,LocalMark.token,Id.run]
 
 @[simp] theorem site : (token sites t).toSite = t.toSite := by
   unfold token markedName
+  dsimp only [Id.run]
   repeat' first | split | rfl
 
 theorem map : privateTokens sites ts = ts.map (token sites) := by

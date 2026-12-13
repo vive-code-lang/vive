@@ -3106,6 +3106,10 @@ and supplies interpolations such as `prefix_{name}` unless a braced
 binding is in scope. In `fn name<Kind:ord>:Group:word`, the worker
 name, bounded type parameter and signature can all bind. The same
 rule holds for `proc`, `signature` and the signature in `fn:Group:word`.
+A header keyword can itself be composed. With `tail` bound to `n`,
+`f{tail} name<Kind:ord>:Group:word` binds the same names. An
+anonymous initializer `f := Head:Group:word` can bind both `Head`
+and `Group`.
 Bare call labels stay literal. A braced parameter replaces only `{name}`,
 including inside longer names. Parameter names in the same header
 must be distinct even after removing the braces.
@@ -3323,7 +3327,10 @@ declaration name before its type. With `key` bound to `score`,
 `let other key:u8` declares `other` and `score`. In
 `key:word := read(key:n)?`, the destination is `score` and the input
 label is `key`. The same rule applies to typed `using` bindings and
-indexed edit results such as `-> key:word?`. To declare the literal
+indexed edit results such as `-> key:word?`. It also applies when
+the statement keyword is supplied or composed. For example, with
+`start` bound to `l`, `{start}et other key:u8` has the same two
+destinations as `let other key:u8`. To declare the literal
 name `key`, give the template input a different name or discard an
 unused static column with `_`.
 

@@ -65,26 +65,27 @@ def starts (ts : Array Token) (i : Nat) :=
 def follows (ts : Array Token) (i : Nat) :=
   adjacent ts (i-1) && (hole ts i || ts[i]!.text.toSubstring.all nameChar)
 
-def piece (ts : Array Token) (i : Nat) (out : String) :=
-  if hole ts i then (i+3,out ++ "{" ++ ts[i+1]!.text ++ "}") else (i+1,out ++ ts[i]!.text)
+@[inline] def piece (ts : Array Token) (i : Nat) (out : String) (word : String → String) :=
+  if hole ts i then (i+3,out ++ word ("{" ++ ts[i+1]!.text ++ "}"))
+  else (i+1,out ++ word ts[i]!.text)
 
-theorem piece_progress : i < (piece ts i out).1 := by unfold piece; split <;> simp
+theorem piece_progress : i < (piece ts i out word).1 := by unfold piece; split <;> simp
 
-def gather (ts : Array Token) (i : Nat) (out : String) : Nat × String :=
+@[specialize] def gather (ts : Array Token) (i : Nat) (out : String) (word : String → String := id) : Nat × String :=
   if i < ts.size then
-    let part := piece ts i out
-    if follows ts part.1 then gather ts part.1 part.2 else part
+    let part := piece ts i out word
+    if follows ts part.1 then gather ts part.1 part.2 word else part
   else (i,out)
 termination_by ts.size-i
-decreasing_by have := piece_progress (ts:=ts) (i:=i) (out:=out); omega
+decreasing_by have := piece_progress (ts:=ts) (i:=i) (out:=out) (word:=word); omega
 
-theorem gather_forward (ts) (i) (out) : i ≤ (gather ts i out).1 := by
+theorem gather_forward (ts) (i) (out) (word : String → String := id) : i ≤ (gather ts i out word).1 := by
   rw [gather]
   split
   · dsimp only
-    have advance := piece_progress (ts:=ts) (i:=i) (out:=out)
+    have advance := piece_progress (ts:=ts) (i:=i) (out:=out) (word:=word)
     split
-    · exact Nat.le_trans (Nat.le_of_lt advance) (gather_forward _ _ _)
+    · exact Nat.le_trans (Nat.le_of_lt advance) (gather_forward _ _ _ word)
     · exact Nat.le_of_lt advance
   · exact Nat.le_refl _
 termination_by ts.size-i
@@ -101,7 +102,7 @@ theorem progress (live : i < ts.size) : i < (entry ts i).1 := by
   split
   · rw [gather,if_pos live]
     dsimp only
-    have advance := piece_progress (ts:=ts) (i:=i) (out:="")
+    have advance := piece_progress (ts:=ts) (i:=i) (out:="") (word:=id)
     split
     · exact Nat.lt_of_lt_of_le advance (gather_forward _ _ _)
     · exact advance

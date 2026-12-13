@@ -14,6 +14,42 @@ open Vive.Surface
 open Vive.Surface.Frame (rowTemplate bindName bindRow)
 open Diagnostics.Substitution (parts Segment)
 
+private theorem piece_end (ts : Array Token) (i : Nat) (a b : String) (f g : String → String) :
+    (Frame.Template.piece ts i a f).1 = (Frame.Template.piece ts i b g).1 := by
+  unfold Frame.Template.piece
+  split <;> rfl
+
+private theorem gather_end (ts : Array Token) (i : Nat) (a b : String) (f g : String → String) :
+    (Frame.Template.gather ts i a f).1 = (Frame.Template.gather ts i b g).1 := by
+  conv => lhs; rw [Frame.Template.gather]
+  conv => rhs; rw [Frame.Template.gather]
+  split
+  · dsimp only
+    rw [piece_end ts i a b f g]
+    split
+    · exact gather_end ts _ _ _ f g
+    · exact piece_end ts i a b f g
+  · rfl
+termination_by ts.size-i
+decreasing_by have := Frame.Template.piece_progress (ts:=ts) (i:=i) (out:=b) (word:=g); omega
+
+/-- Substituting pieces of a keyword preserves the boundary of the
+    whole unjoined template word. -/
+theorem keyword_end (env : Frame.Substitution.Bindings) (locals : Option Frame.LocalRow)
+    (ts : Array Token) (i : Nat) :
+    (Frame.Substitution.keyword env locals ts i).1 = (Frame.Template.entry ts i).1 := by
+  unfold Frame.Substitution.keyword Frame.Template.entry
+  dsimp only
+  split
+  · exact gather_end ts i "" "" _ id
+  · rfl
+
+/-- An earlier composed keyword cannot provide the header context
+    for names inside an input list. -/
+theorem inputs_reset (q : Frame.Substitution.Qualifier) (word : Unit → String) :
+    q.after '(' word = .bare := by
+  cases q <;> rfl
+
 abbrev environment := Frame.Substitution.environment
 
 def substitution (env : Std.HashMap String String) (name : String) :=

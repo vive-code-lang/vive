@@ -41,14 +41,43 @@ def Qualifier.embedded (q : Qualifier) := q == .attached || q == .procedure || q
 @[inline] def Qualifier.replaced (q : Qualifier) (value : String) :=
   if q == .attached && procedureHead value then .procedure else q
 
-private def localAt (env : Bindings) (source : String) (remaining : Nat) : Bool := Id.run do
+/-- Resolve a statement word, including adjacent literal and bound pieces. -/
+def keyword (env : Bindings) (locals : Option LocalRow) (ts : Array Token) (i : Nat) :=
+  let resolve := fun k =>
+    let value := env[k]? <|> if k.front == '{' then env[Family.unbraced k]? else none
+    match value with
+    | none => k
+    | some v =>
+      match (locals.bind (·.keys.find? k)).map (·.marks) with
+      | some [(0,m)] => (m.word? v).getD v
+      | _ => v
+  if Template.starts ts i then Template.gather ts i "" resolve
+  else (i+1,resolve ts[i]!.text)
+
+/-- A legal header can start with a composed word even inside an
+    initializer. Replay the header context across complete words. -/
+private def headerAt (ts : Array Token) (i : Nat) (pick : Nat → Nat × String) : Bool := Id.run do
+  -- Opening the inputs ends any preceding header.
+  let marker := ts[:i].findRev? (fun t => t.text matches "(" | "{")
+  unless marker.any (·.text == "{") do return false
+  let mut first := 0
+  let mut q := Qualifier.bare
+  for j in [:i] do
+    if j < first then continue
+    let (next,word) := pick j
+    first := next
+    q := q.after word.front fun _ => word
+    if !Template.adjacent ts (next-1) then q := q.after ' ' fun _ => ""
+  return q.headerName
+
+private def localAt (env : Bindings) (locals : Option LocalRow) (source : String) (remaining : Nat) : Bool := Id.run do
   let pos := ⟨source.utf8ByteSize - remaining⟩
   if source.get (source.prev pos) == '(' then return false
   let .ok ts := lex "" source 1 | return false
-  let ts := rowTemplate ts
   let column := (source.extract 0 pos).length + 1
-  return (ts.findIdx? (·.column == column)).any fun i =>
-    localLabel ts i fun k => (env[k]? <|> env[Family.unbraced k]?).getD k
+  let some i := ts.findIdx? (·.column == column) | return false
+  let pick := keyword env locals ts
+  return localLabel ts i pick || headerAt ts i pick
 
 /-- Bare members and call labels are literal. A colon can also introduce the type
     of a private local. Preserve its identity and let the operand reader
@@ -61,7 +90,7 @@ private def localAt (env : Bindings) (source : String) (remaining : Nat) : Bool 
       let start := source.toSubstring.trimLeft
       start.bsize == remaining && FamilyDirective.starts start name
     (!invocation && q != .dot && q != .code && (q.headerName || !label () ||
-      (locals.bind (·.keys[name]?)).any (·.declared) || localAt env source remaining)) ||
+      (locals.bind (·.keys[name]?)).any (·.declared) || localAt env locals source remaining)) ||
       locals.any (·.supplied remaining)
 
 /-- A quoted place can name a private declaration. Quoted selectors

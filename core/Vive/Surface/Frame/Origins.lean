@@ -174,6 +174,11 @@ def LocalRow.supplied (row : LocalRow) (remaining : Nat) :=
   !row.inputs.isEmpty &&
     Replacement.supplied row.inputs (row.source.extract 0 ⟨row.source.utf8ByteSize - remaining⟩).length
 
+/-- A private root may have a literal or supplied suffix. -/
+@[inline] def LocalMark.word? (m : LocalMark) (value : String) :=
+  if m.width == value.length then m.spelling?
+  else m.spelling?.map (· ++ value.drop m.width)
+
 /-- Preserve an explicit quote even if the declaration used a bare spelling. -/
 def LocalMark.atKey (m : LocalMark) (key : String) :=
   if key.front == '`' then {m with spelling? := some key} else m

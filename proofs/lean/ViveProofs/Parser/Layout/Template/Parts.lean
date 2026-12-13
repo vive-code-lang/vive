@@ -95,9 +95,9 @@ theorem Part.exists_ (live : i < ts.size) : ∃ j, Part ts i j := by
   · exact ⟨_,.hole (hole_iff.mp p)⟩
   · exact ⟨_,.one live (mt hole_iff.mpr p)⟩
 
-theorem Part.read (p : Part ts i j) (acc : String) : piece ts i acc = (j, acc ++ spelling ts i j) := by
+theorem Part.read (p : Part ts i j) (acc : String) : piece ts i acc id = (j, acc ++ spelling ts i j) := by
   cases p with
-  | one live w => rw [piece,if_neg (mt hole_iff.mp w),single live]
+  | one live w => rw [piece,if_neg (mt hole_iff.mp w),single live,id_eq]
   | hole h => rw [piece,if_pos (hole_iff.mpr h),h.spelled]; simp [String.append_assoc]
 
 theorem Part.touch (p : Part ts i j) (start : i ≤ k) (end_ : k+1 < j) : Touch ts k := by

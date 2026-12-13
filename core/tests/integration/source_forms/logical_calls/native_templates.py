@@ -50,8 +50,22 @@ pub fn caller(val n:word) -> changed original result:word
             self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                                  "needs an input for 'n'")
 
+    def test_composed_using_owns_one_record(self):
+        fn = self.export("""record Pair item:u8 tag:word
+fragment Build(syntax tail, syntax part, syntax item, syntax dst)
+  l:u8 := 17
+  l{tail} item:u8
+  item = l
+  u{part}ing dst:Pair := Pair(item:item, tag:29)
+pub fn caller():word
+  expand Build(et, s, small, row)
+  return word(row.item) +% row.tag
+""", [])
+        self.assertEqual(observe(fn)[0], 46)
+        self.check_framed("sourceProgram")
+
     def test_typed_destinations_keep_call_labels(self):
-        fn = self.export("""fn read(item:u8):word => word(item) +% 1
+        source = """fn read(item:u8):word => word(item) +% 1
 family Build(declare, item)
   fn next(n:u8):word
     declare unused item:u8
@@ -68,9 +82,12 @@ pub fn caller(item:u8) -> first second third:word
     edit buffer[0] as entry -> key:word?
       yield read(item:entry)?
   return after, total, chosen
-""", [c.c_uint8])
-        self.assertEqual(observe(fn, 255), (256, 256, 18))
-        self.check_framed("sourceProgram")
+"""
+        split = source.replace("declare unused", "{declare}et unused").replace("Build(let,", "Build(l,")
+        for code in (source, split):
+            fn = self.export(code, [c.c_uint8])
+            self.assertEqual(observe(fn, 255), (256, 256, 18))
+            self.check_framed("sourceProgram")
 
     def test_quoted_fragment_inputs(self):
         (self.work / "provider.vive").write_text("""fragment Add(place `true`, `if`:word, place cell=`true`, step=`if`)
@@ -263,7 +280,7 @@ pub fn caller() -> a b c:word
         self.check_framed("sourceProgram")
 
     def test_bare_parameters_bind_in_typed_headers(self):
-        fn = self.export("""type Tag = u8
+        source = """type Tag = u8
 fn pair(x:word, Sig:word):word => x +% Sig
 signature Step(value:u8)
 family Make(Head, Name, Shape, Sig)
@@ -278,9 +295,13 @@ pub fn caller() -> direct wide selected:word
   static for Head Sig in [fn Step]
     f := {Head}:Sig:word => word(value +% 1)
     selected = pair(f(255)?, Sig: 0)?
-""", [])
-        self.assertEqual(observe(fn), (2, 259, 0))
-        self.check_framed("sourceProgram", "sourceEvaluation")
+"""
+        bare = source.replace("f := fn:", "f := move Head:").replace("f := {Head}:", "f := Head:")
+        split = source.replace("Head Name<", "f{Head} Name<").replace("Make(fn,", "Make(n,")
+        for code in (bare, split):
+            fn = self.export(code, [])
+            self.assertEqual(observe(fn), (2, 259, 0))
+            self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_template_parameters_preserve_foreign_nominals(self):
         (self.work / "provider.vive").write_text("""type Tag = u8

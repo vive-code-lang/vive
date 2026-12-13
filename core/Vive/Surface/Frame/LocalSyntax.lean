@@ -84,14 +84,18 @@ private def groupLabel (i : Nat) : Parse Bool := do
 /-- A colon can type an initializer or the final name of a declaration group.
     Read the groups before substituting names so an operand label in the
     same row keeps its literal spelling. -/
-def localLabel (ts : Array Token) (i : Nat) (keyword : String → String := id) : Bool := Id.run do
-  let head := Logical.Calls.inlineStart ts 0 (ts.size-1)
-  let start ← match keyword ts[head]!.text with
-    | "let" => pure (head+1)
+def localLabel (ts : Array Token) (i : Nat)
+    (keyword : Nat → Nat × String := fun j => (j+1,ts[j]!.text)) : Bool := Id.run do
+  -- An initializer can begin with an anonymous header such as fn:Sig.
+  let before := if i != 0 && ts[i-1]!.text == "move" then i-1 else i
+  if before != 0 && ts[before-1]!.text == ":=" then return true
+  let (next,op) := keyword (Logical.Calls.inlineStart ts 0 (ts.size-1))
+  let start ← match op with
+    | "let" => pure next
     | "edit" =>
-      let some arrow := (ts.extract head i).findIdx? (·.text == "->") | return false
-      pure (head+arrow+1)
-    | "using" => return i == Logical.Layout.Line.usingName ts head
+      let some arrow := (ts.extract next i).findIdx? (·.text == "->") | return false
+      pure (next+arrow+1)
+    | "using" => return i == Logical.Layout.Line.usingName ts (next-1)
     | _ => return ts.any (·.text == ":=") (i+2) && (Logical.typedInitializer? ts i).isSome
   return groupLabel i {path := "",tokens := ts,pos := start} matches .ok true _
 
