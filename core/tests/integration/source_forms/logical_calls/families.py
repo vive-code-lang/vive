@@ -221,7 +221,7 @@ fn caller(index) -> first second used
   x, y = 10, 20
   slots.put xs 0 x ?
   slots.put xs 1 y ?
-  EditPair xs x y
+  expand EditPair xs x y
     x += index
     y += x
   n = xs.len
@@ -330,7 +330,7 @@ fragment Pair dst seed local count
 fn caller start -> total left right
   total count tmp = start 8 9
   static expand n in [1 1 2]
-    Pair total n
+    expand Pair total n
   return total, count, tmp
 """, [WORD])
         assert observe(fn, 7) == (23, 8, 9)

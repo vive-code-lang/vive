@@ -48,28 +48,22 @@ theorem lead_span : Span s (lead kind s) := by
   · exact .advance
   · exact .refl
 
-def short (kind : Bool) (s : Cursor) := kind && (token s).text != "expand"
-
-def first (kind : Bool) (s : Cursor) := if short kind s then s else advance (lead kind s)
-theorem first_span : Span s (first kind s) := by
-  unfold first
-  split
-  · exact .refl
-  · exact lead_span.trans .advance
+def first (kind : Bool) (s : Cursor) := advance (lead kind s)
+theorem first_span : Span s (first kind s) := lead_span.trans .advance
 
 theorem afterFirst_span : Span s (advance (first kind s)) := first_span.trans .advance
 
-def introValid (kind : Bool) (s : Cursor) := short kind s ∨ (token (lead kind s)).text = keyword kind s
+def introValid (kind : Bool) (s : Cursor) := (token (lead kind s)).text = keyword kind s
 
 theorem callHead_iff : Reads (Frame.DeclarationFamily.callHead kind) s p t ↔
     introValid kind s ∧ p = requested kind s ∧ first kind s = t := by
-  unfold Frame.DeclarationFamily.callHead introValid first short lead keyword requested invocation
+  unfold Frame.DeclarationFamily.callHead introValid first lead keyword requested invocation
   cases kind
   · by_cases d : (token s).text = "defaults"
     · simp [d,and_assoc] <;> simp [and_comm]
     · have no : ((token s).text == "defaults") = false := by simp [d]
       simp [d,no,and_assoc] <;> simp [and_comm]
-  · by_cases e : (token s).text = "expand" <;> simp [e,and_assoc] <;> simp [and_comm]
+  · simp [and_assoc,and_comm]
 
 def Tail (policy : Bool) (s : Cursor) (mode : Option Vive.Source.ArithmeticMode) (t : Cursor)
     (declared : Option Vive.Source.ArithmeticMode) :=
