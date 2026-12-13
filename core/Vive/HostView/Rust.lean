@@ -9,19 +9,10 @@ open Core
 private def encodedName (name : String) : String :=
   String.intercalate "_" (name.toList.map fun c => toString c.toNat)
 
-private def reserved : Std.HashSet String := .ofList
-  ["_", "as", "async", "await", "become", "box", "break", "const", "continue",
-    "crate", "do", "dyn", "else", "enum", "extern", "false", "final", "fn", "for", "gen", "if",
-    "impl", "in", "let", "loop", "macro", "match", "mod", "move", "mut", "override", "priv",
-    "pub", "ref", "return", "safe", "self", "Self", "static", "struct", "super", "trait", "true",
-    "try", "type", "typeof", "union", "unsafe", "unsized", "use", "virtual", "where", "while", "yield"]
-
-private def rustName (name : String) : String :=
-  if name == "INLINE_TEXT" || name.startsWith "ViveEsc_" || reserved.contains name ||
-      !name.all (fun c => c.toNat < 128 && (c.isAlphanum || c == '_')) then
-    "ViveEsc_" ++ encodedName name
-  else name
-def associated := rustName
+def associated (name : String) : String :=
+  if ["_", "Self", "INLINE_TEXT"].contains name || rootName name || name.startsWith "ViveEsc_" ||
+      !Identifier.valid name then "ViveEsc_" ++ encodedName name
+  else rawName name
 
 def rawSlice (public_ : Bool) :=
   let k := if public_ then "pub " else ""
@@ -83,7 +74,7 @@ def bindings (schema : List Record) (requested : List Member) (label : String â†
     let mut accessors : Array FieldAccess := #[]
     for (f,j) in r.fields.zipIdx do
       let name := stem ++ f.name
-      let method := if counts[name]! == 1 then rustName name else
+      let method := if counts[name]! == 1 then associated name else
         "ViveEsc_" ++ encodedName publicName ++ "__" ++ encodedName f.name
       let key := Projection.fieldKey i j
       let selected := byField.lookup (r.name,f.name)
@@ -98,8 +89,8 @@ def bindings (schema : List Record) (requested : List Member) (label : String â†
 
 def ty : Kind â†’ String
   | .text => "&'call str"
-  | .record n => s!"&'call H::{rustName n}"
-  | .slice (.record n) => s!"&'call [H::{rustName n}]" | .slice .text => "&'call [String]"
+  | .record n => s!"&'call H::{associated n}"
+  | .slice (.record n) => s!"&'call [H::{associated n}]" | .slice .text => "&'call [String]"
 
 def protocol (schema : List RecordAccess) (comparesText := false) : String :=
   let records := schema.flatMap fun r =>

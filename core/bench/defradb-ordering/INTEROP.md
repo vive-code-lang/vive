@@ -135,10 +135,10 @@ Implement its `Host` trait for the existing Rust types and call
 `Ok(1)` for forward and `Ok(2)` for reverse. A refused call returns
 `Err(code)`. The host supplies the fields that Vive compares.
 
-Host names that conflict with Rust keywords or identifier syntax receive an
-encoded spelling. Accessors with colliding lowercase names encode the record
-and field separately. Ordinary names keep their spelling; the generated trait
-is the binding interface. No name conversion runs in the compiled program.
+Use a Rust raw identifier such as `r#type` for a keyword. Names Rust
+cannot spell receive an encoding. Accessors with colliding lowercase
+names encode the record and field separately. Ordinary names keep their
+spelling. The generated trait lists every accessor the caller must implement.
 
 `host_check.py` compares original-name cases using local structural fixtures
 and port sources from `./benchmarks/bench inputs defradb`. It runs

@@ -58,8 +58,8 @@ end
         subprocess.run([CORE / "tools/rust_host.py", "rustc", '--edition=2021','-Awarnings',str(rust),'-o',str(rust.with_suffix(''))],check=True)
         subprocess.run([str(rust.with_suffix(''))],check=True)
         generated = subprocess.check_output([str(CORE/'tools/rust_host.py'),'export',str(path),'names'],cwd=CORE,text=True)
-        types=re.findall(r'^type (\w+);$',generated,re.M)
-        methods=re.findall(r'^fn (\w+)<\x27call>\(x: &\x27call Self::(\w+)\) -> u64;$',generated,re.M)
+        types=re.findall(r'^type ((?:r#)?\w+);$',generated,re.M)
+        methods=re.findall(r'^fn (\w+)<\x27call>\(x: &\x27call Self::((?:r#)?\w+)\) -> u64;$',generated,re.M)
         implementation=['struct Binding;','impl Host for Binding {']
         implementation += [f'type {name} = ();' for name in types]
         implementation += [f"fn {method}<'call>(_: &'call Self::{name}) -> u64 {{ {i+1} }}" for i,(method,name) in enumerate(methods)]

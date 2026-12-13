@@ -1832,7 +1832,7 @@ int main() {
 - Build a dependency with `./vive package pack DIR -o codec.vpkg`. Select `codec = { artifact = "../codec.vpkg" }` and keep the same imports.
 - For an executable, `./vive build FILE --entry f --inputs 7 -o PROGRAM` fixes inputs. On Linux `./vive build-lib FILE --entry f --export-name vive_f -o NEWDIR` accepts runtime arguments. After `struct vive_f_result r = vive_f(7);`, read `r.out_v0` if `r.ok`.
 - `./vive emit-core-export FILE --entry f --export-name e -o low.vive` exports `e`. Between `= core` and `end`, spell slots like `price.base` and `` `else` ``. Use `= core(out)` for anonymous results. Print C with `./vive export low.vive e vive_f`. Grant copied C bindings with `--trust-foreign-module low.vive`.
-- `./vive bind-rust sizes.vive ffi pages vive_pages` emits C and Rust. Link `ffi/vive_pages.c` compiled with `-Icore/runtime`. Use `include!("ffi/vive_pages.rs");`. `evaluate(123,10)` gives `Some(13)`, zero divisor `None`. A refusal payload gives `Result<T,E>`. `values` names public copyable records and variants. Match `values::Reply::Ok(n)`. Edits take `&mut T`. A returned loan keeps its named inputs borrowed.
+- `./vive bind-rust sizes.vive ffi pages vive_pages` emits C and Rust. Link `ffi/vive_pages.c` compiled with `-Icore/runtime`. Use `include!("ffi/vive_pages.rs");`. `evaluate(123,10)` gives `Some(13)`, zero divisor `None`. A refusal payload gives `Result<T,E>`. `values` names public copyable records and variants. Match `values::Reply::Ok(n)`. Spell keywords like `r#type`. Edits take `&mut T`. A returned loan keeps its named inputs borrowed.
 
 ### Let Surface choose how to handle a Core refusal
 

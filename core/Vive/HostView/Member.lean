@@ -6,6 +6,12 @@ import Vive.Identifier
 namespace Vive.HostView
 open Core
 
+def Rust.rootName (name : String) := ["crate", "self", "super"].contains name
+
+/-- Rust keywords apart from Self are lowercase words. Path roots keep their syntax. -/
+def Rust.rawName (name : String) :=
+  if name.all Char.isLower && !rootName name then "r#" ++ name else name
+
 /-- The enum layout and constructor used by both sides of a Rust binding. -/
 structure RustVariant where
   rep : IntRep
@@ -17,6 +23,7 @@ private def RustVariant.parse (width name : String) : Except String RustVariant 
   let some rep@⟨false,_⟩ := IntRep.ofName? width | throw s!"expected an unsigned tag width: {width}"
   let parts := name.splitOn "::"
   unless parts.length ≥ 2 && parts.all (Identifier.valid ·) do throw s!"expected Rust enum variant: {name}"
+  let parts := parts.map Rust.rawName
   return ⟨rep,String.intercalate "::" parts.dropLast,parts.getLast!⟩
 
 /-- A concrete binding may implement a Core field by borrowing a Rust struct member.
@@ -38,7 +45,9 @@ def Member.parse (text : String) : Except String (List Member) := do
       | [name, path, "is", width, variant] => pure (name, path, some (width, variant))
       | _ => throw s!"expected Record.field member.path [is u8|u16|u32|u64 Type::Variant]: {line}"
     let some (record, field) := projectedField? qualified | throw s!"expected Record.field: {qualified}"
-    unless (path.splitOn ".").all (fun s => Identifier.valid s) do throw s!"invalid Rust member path: {path}"
+    let fields := path.splitOn "."
+    unless fields.all (Identifier.valid ·) do throw s!"invalid Rust member path: {path}"
+    let path := String.intercalate "." (fields.map Rust.rawName)
     let variant ← variant.mapM fun (width,v) => RustVariant.parse width v
     result := ⟨record, field, path, variant⟩ :: result
   return result.reverse

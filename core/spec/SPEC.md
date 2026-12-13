@@ -3518,6 +3518,12 @@ public methods implement those loads. A Rust type witness ties the native archiv
 to the caller's standard library. These choices concern physical transport inside
 the host binding. The checked operations and exit payloads retain their meanings.
 
+Use an ordinary Rust name or a raw identifier such as `r#type` for a keyword.
+The identifiers `_`, `crate`, `self`, `Self`, `super`, names beginning
+with `ViveEsc_` and names outside ASCII identifier syntax use `ViveEsc_`
+followed by decimal character values separated by underscores.
+In a `--members` mapping, spell each field or variant without `r#`.
+
 Generated Rust bindings reserve the associated name `INLINE_TEXT`. A canonical host record with that name therefore uses `ViveEsc_73_78_76_73_78_69_95_84_69_88_84` as its associated type, including exports without string comparisons. Its Core name and ordinary lowercase field-accessor names remain unchanged. Regenerate and update a Rust host implementation that used the former associated-type spelling. [Independent policy and naming checks](../tests/integration/host_text/README.md) Both Rust text settings use the same native comparison, selected by the observed byte length.
 
 #### Calling a C provider

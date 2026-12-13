@@ -24,7 +24,7 @@ The [equality client](driver.rs) uses Rust's complete byte-slice equality as the
 
 The host record is named `INLINE_TEXT`, which is also the name of the generated trait constant. To avoid the collision, the [binding generator](../../../Vive/HostView/Rust.lean) escapes the Rust associated type. The [second client](record_driver.rs) uses the same escaped name for a [record with a single word](record.vive), whose binding omits the constant. The two clients check that adding a text comparison preserves the associated type and ordinary accessor spellings.
 
-In the [accessor example](names.vive), both `A_b.c` and `A.b_c` would produce the method name `a_b_c`. The [Rust caller](names.rs) gives each escaped accessor a different calculation and checks that the worker calls the right one. See the [host export contract](../../../spec/SPEC.md#vc-013) for the generated names and caller obligations.
+In the [accessor example](names.vive), both `A_b.c` and `A.b_c` would produce the method name `a_b_c`. The [Rust caller](names.rs) gives each escaped accessor a different calculation and reads their difference from `values::r#abstract`. Its `r#type` field and the record itself use Rust keywords. See the [host export contract](../../../spec/SPEC.md#vc-013) for the generated names and caller obligations.
 
 The [lookup worker](results.vive) returns an exposed variant on each exit.
 The [Rust caller](results.rs) reads a nested fixed array and distinguishes

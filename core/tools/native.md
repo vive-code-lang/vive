@@ -186,7 +186,7 @@ VIVE_RUST_LIB_DIR="$out" python3 tools/rust_host.py rustc --edition=2021 "$out/m
 Ok(42)
 ```
 
-The [wrapper](../Vive/Core/Native/BorrowedABI.lean) returns `Result` when refusal has a payload and `Option` otherwise. Even when both exits return the same place, match `Ok(value)` or `Err(value)`. Logical results follow `->` or `!` order and include returned scalars taken by value. Physical frames select vacant formals live on the chosen exit in formal order. The interface can lend word slices, bytes, mutable bytes and text directly. The binding encapsulates unsafe FFI and can live in a separate crate.
+The [wrapper](../Vive/Core/Native/BorrowedABI.lean) returns `Result` when refusal has a payload and `Option` otherwise. Even when both exits return the same place, match `Ok(value)` or `Err(value)`. Logical results follow `->` or `!` order and include returned scalars taken by value. Physical frames select vacant formals live on the chosen exit in formal order. The interface can lend word slices, bytes, mutable bytes and text directly. The binding encapsulates unsafe FFI and can live in a separate crate. Use raw Rust identifiers for keywords, as in [`r#type`](../tests/integration/host_text/names.rs).
 
 For several entries, run `python3 tools/rust_host.py export-many SOURCE PROCEDURE MODULE.rs ...`.
 Repeat the three arguments for each entry and choose distinct output paths.
@@ -265,7 +265,7 @@ out=$(mktemp -d)
   --host super::MemberHost --members "$f/members.txt" "$f/members.vive" "$out" inspect vive_inspect
 ```
 
-- Add `--host super::Binding` before the source path to give the concrete host accessors and layout constants direct symbols. Follow it with `--members FILE` to map fields, for example `Row.label name` or `Row.ready phase is u16 super::Phase::Ready`. Rust checks types and supplies offsets. For unlisted fields, the [host adapter](../Vive/HostView/Rust/Adapter.lean) calls trait accessors.
+- Add `--host super::Binding` before the source path to give the concrete host accessors and layout constants direct symbols. Follow it with `--members FILE` to map fields, for example `Row.label name` or `member_fields.Payload.ready type is u16 super::Phase::Ready`. Write plain names in the map, even for a Rust field named `r#type`. Rust checks types and supplies offsets. For unlisted fields, the [host adapter](../Vive/HostView/Rust/Adapter.lean) calls trait accessors.
 - A single-field root lending a vector of records can pass the slice directly. Rust selects a specialized C worker at compile time when the observed stride and offsets match. The linker can discard unused entries through function sections.
 - The [standalone builder](rust_host.py) and [DefraDB's Cargo build](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/build_bindings.rs) use a target Rust library for `String` and `Vec<String>` member access. They use offsets when `rustc` lowers public pointer and length methods to direct loads. Distribute the matching `.rlib` with the archive because the binding depends on its exact `alloc` types. Ordinary runtime headers use the Rust getters. See the [member declarations](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/index_order_prefix/members.txt).
 

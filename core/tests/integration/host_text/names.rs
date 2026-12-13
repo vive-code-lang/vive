@@ -12,5 +12,6 @@ impl candidate::Host for Pair {
 }
 
 fn main() {
-    assert_eq!(candidate::evaluate::<Pair>(&10, &3), Some(5));
+    let diff: candidate::values::r#abstract = candidate::evaluate::<Pair>(&10, &3).unwrap();
+    assert_eq!(diff.r#type, 5);
 }

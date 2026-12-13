@@ -35,7 +35,7 @@ mod members { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/members.rs")); }
 #[repr(u16)]
 enum Phase { Waiting = 12, Ready = 513 }
 #[repr(C)]
-struct Values { prefix: u64, phase: Phase, amount: u64 }
+struct Values { prefix: u64, r#type: Phase, amount: u64 }
 #[repr(C)]
 struct Row {
     prefix: [usize; 3],
@@ -58,7 +58,7 @@ impl members::Host for MemberHost {
 }
 
 fn check_member_reads() {
-    let row = Row { prefix: [0; 3], values: Values { prefix: 13, phase: Phase::Ready, amount: 42 },
+    let row = Row { prefix: [0; 3], values: Values { prefix: 13, r#type: Phase::Ready, amount: 42 },
                     name: "α\0β".into(), visits: std::cell::Cell::new(1) };
     let mut group = Group { header: 71, rows: vec![row] };
     assert_eq!(members::evaluate(&group, &[], "other", 0), Err(7));
@@ -66,7 +66,7 @@ fn check_member_reads() {
     assert_eq!(members::evaluate(&group, &[], "α\0β", 0), Ok(43));
     let empty = Group { header: 14, rows: vec![] };
     assert_eq!(members::evaluate(&empty, std::slice::from_ref(&group), "α\0β", 0), Ok(44));
-    group.rows[0].values.phase = Phase::Waiting;
+    group.rows[0].values.r#type = Phase::Waiting;
     assert_eq!(members::evaluate(&group, &[], "α\0β", 0), Err(42));
     assert_eq!(group.rows[0].visits.get(), 3);
 }
