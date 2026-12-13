@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.ResidentEdit.Call
-import Vive.Compiler.Correspondence.ResidentEdit.Return
-import Vive.Compiler.Correspondence.ResidentEdit.Arguments
+import Vive.Compiler.Correspondence.ResidentEdit.Refusal
 
 /-! Recognize the actual selected resident adapter by checking its
     refusal before dispatch and each ordinary handler continuation. -/
@@ -9,11 +8,6 @@ namespace Vive.Compiler.Correspondence.ResidentEdit
 open Core Reference
 
 abbrev Available (kind : Kind) (n : Nat) := Case.mk kind n true
-abbrev Absent (kind : Kind) (n : Nat) := Case.mk kind n false
-
-abbrev Before (kind : Kind) (n : Nat) (q : CheckedProc) :=
-  let b := Absent kind n
-  Returned b q (Given.entry q) false b.args 0
 
 abbrev After {kind n} (c : Call (Available kind n) p q) (ok : Bool) :=
   Returned _ q (c.resume ok) ok (Available kind n).result kind.final
@@ -45,7 +39,7 @@ def Call.continuation? (call : Call (Available k n) p q) (ok : Bool) :
 def worker? (k : Kind) (n : Nat) (p : Checked) (q : CheckedProc) : Option (Worker k n p q) := do
   let absent := Absent k n
   let route ← enter absent p q
-  let miss ← route.returned? false absent.args 0
+  let miss ← route.miss?
   let call ← call? (Available k n) p q
   let yes ← call.continuation? true
   let no ← call.continuation? false

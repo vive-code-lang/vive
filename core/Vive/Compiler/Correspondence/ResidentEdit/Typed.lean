@@ -54,7 +54,7 @@ theorem Worker.live (w : Worker k n p q) (u : Given (Available k n))
 def Worker.behavior (w : Worker k n p q) (x : Input) (kind : x.owner.kind = k) (valid : x.owner.Well)
     (oracle : Provider.Oracle σ) (host : σ) (out : Machine.Stop) (m : Memory) (final : σ) :=
   if hit : x.read.isSome then Response w (x.given kind valid hit) oracle host out m final
-  else out = .returned false (x.args n) ∧ m = x.mem ∧ final = host
+  else Refusal k q x n host out m final
 
 /-- Projecting an execution to the public slots gives exactly the
     source operation. A refused selection has no handler. A present
@@ -70,6 +70,7 @@ theorem Worker.correct (w : Worker k n p q) (x : Input) (kind : x.owner.kind = k
     let u : Given (Available k n) := x.given kind valid hit
     exact w.responds u (w.live u cert found inputs supply)
   · rename_i absent
-    exact w.denied (x.given kind valid (Bool.eq_false_iff.mpr absent))
+    exact w.miss.execution (x.given kind valid (Bool.eq_false_iff.mpr absent))
+      (fun _ hit => discarded_live inputs hit)
 
 end Vive.Compiler.Correspondence.ResidentEdit

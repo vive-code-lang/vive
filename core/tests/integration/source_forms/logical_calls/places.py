@@ -80,6 +80,24 @@ pub fn caller(index:word) -> attempts status value:word
         assert observe(fn, 2) == (0, 2, 37)
         self.check_framed("sourceResidentEdit", "sourceOwnership")
 
+    def test_missing_resident_settles_consumed_owners(self):
+        fn = self.export("""pub fn caller(k:word):word
+  let cache ticket:owner
+  owner.from cache 6 ?
+  mark:word[2] := [7,8]
+  using on fail cache
+    owner.from ticket 9 ?
+  on fail return 100 +% mark[1]
+  edit mark[k] as n?
+    drop cache
+    drop ticket
+    n += 1
+    if k == 1 yield fail
+  return mark[k]
+""", [WORD])
+        assert [observe(fn, i)[0] for i in (0, 1, 2)] == [8, 109, 108]
+        self.check_framed("sourceResidentEdit", "sourceOwnership")
+
     def test_signed_coordinates(self):
         for policy in ("checked", "wrapping"):
             fn = self.export(f"""places: word

@@ -665,6 +665,12 @@ parent index once. The compiler and reader use the same
 [editor argument layout](../Vive/Surface/Frame/ResidentRows.lean).
 `sourceFramed` independently follows the index evaluations and checks
 each selected editor’s arguments and both exits.
+When selection fails, [`sourceResidentEdit`](../Vive/Compiler/Correspondence/ResidentEdit/Refusal.lean)
+checks every drop against the adapter's refusal exit. It proves that
+the serial Reference machine releases the omitted live inputs in
+reverse parameter order and returns the other inputs unchanged without
+calling the handler. The [two-owner example](../tests/integration/source_forms/logical_calls/places.py)
+distinguishes a missing resident from refusal after editing it.
 In [`shared_first`](../tests/integration/tooling/forward.vive), the
 first operand borrows `&b[j].first`. The reader checks that a later
 edit of `b[j].second` uses the same saved index, even though the

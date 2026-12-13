@@ -1,30 +1,22 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.ResidentEdit.Worker
-import Vive.Compiler.Correspondence.ResidentEdit.Answer
-import Vive.Core.Reference.Provider.Execution
 
 /-! Specify one selected wrapper by its invocation. A preflight
-    refusal preserves the entire public input. On either ordinary
+    refusal releases only captures omitted on that exit. On either ordinary
     handler exit, the wrapper restores the edited resident and state.
     A fault unwinds its saved resources directly. -/
 namespace Vive.Compiler.Correspondence.ResidentEdit
 open Core Reference
 variable {k : Kind} {n : Nat} {w : Worker k n p q} {oracle : Provider.Oracle σ}
 
-theorem Worker.denied (w : Worker k n p q) (u : Given (Absent k n)) :
+/-- Without consumed captures, preflight refusal preserves the whole
+    public frame, memory and provider state. -/
+theorem Worker.denied (w : Worker k n p q) (u : Given (Absent k n)) (kept : discarded k q.decl = []) :
     Public p q oracle u.x n host answer m final ↔
       answer = .returned false (u.x.args n) ∧ m = u.x.mem ∧ final = host := by
-  have effect := w.miss.outputs u
-  rw [u.args] at effect
-  have unique (result) := w.miss.execution (g:=p) (oracle:=oracle) (host:=host) (result:=result) (final:=m) (k:=final) u
-  change ∀ result, Provider.Execution p u.x.policy oracle (Machine.frame q (u.x.args n)) [] u.x.mem host result m final ↔
-    result = .returned false (w.miss.slots u) ∧ m = u.x.mem ∧ final = host at unique
-  constructor
-  · rintro ⟨r,done,rfl⟩
-    obtain ⟨rfl,mem,state⟩ := (unique _).mp done
-    exact ⟨published effect,mem,state⟩
-  · rintro ⟨rfl,mem,state⟩
-    exact ⟨_,(unique _).mpr ⟨rfl,mem,state⟩,published effect⟩
+  have run := w.miss.execution (p:=p) (oracle:=oracle) (host:=host) (reply:=answer)
+    (out:=m) (final:=final) u (by simp [kept])
+  simpa only [Refusal,kept,dispose] using run
 
 def Worker.faultMemory (w : Worker k n p q) (u : Given (Available k n)) (after : Memory) :=
   Machine.unwindStack [w.call.saved u] after

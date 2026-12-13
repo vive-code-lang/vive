@@ -1448,6 +1448,10 @@ adapter. For a call such as `change_color(edit store[0].pixels[i], color)?`,
 `sourceFramed` checks the saved indices in source order, the selected
 procedure, its ordered arguments and both exits. Each enclosing adapter
 recovers its resident even if an inner index check or the callee refuses.
+If selection fails, the handler never runs. The adapter drops any live
+captures omitted from its refusal exit, in reverse
+parameter order. It preserves the remaining arguments and provider
+state. If there are no such drops, memory is unchanged.
 An index check can refuse even when the handler always succeeds. In that
 case the proof checks the handler’s success continuation and proves the
 other return impossible.

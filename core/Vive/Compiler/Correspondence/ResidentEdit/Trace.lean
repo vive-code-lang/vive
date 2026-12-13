@@ -76,6 +76,9 @@ def follow (b : Case) (p : Checked) (q : CheckedProc) : Nat → (pc : Nat) → (
       if let some effect := (b.reader p).effect? op s m then
         let next ← follow b p q fuel (if effect.ok then y else n) effect.out effect.final
         return ⟨_,_,_,next.count+1,fun u => .step site (effect.sound u) (next.run u)⟩
+      -- A refused selection can release captured state before returning.
+      -- The refusal reader verifies this suffix against the exit mask.
+      if op matches .drop _ then return here
       if same : n = y then
         let out ← b.exchanged? op s m
         let next ← follow b p q fuel y out.val m
