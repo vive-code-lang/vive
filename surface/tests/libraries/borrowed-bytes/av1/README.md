@@ -1,5 +1,22 @@
 # Original AV1 header control
 
+The [typed header reader](../../../../../benchmarks/cases/surface/surface_av1_header/header.vive)
+borrows the supplied bytes and returns a `Header`. Try a two-byte header
+that declares four payload bytes.
+
+```sh
+./vive run benchmarks/cases/surface/surface_av1_header/header.vive header hex:0204
+./benchmarks/bench check surface-av1-header
+```
+
+The first command returns `Ok(6,4,0)`. The declared span includes payload
+bytes that need not be present. The [native case](../../../../../benchmarks/cases/surface/surface_av1_header/workload.cpp)
+checks all 4,381 tape rows against the Vive, C++ and Rust readers.
+`observe` returns the tag and three words. An invalid header returns four
+zeros. See the [draft cost comparison](costs/README.md) for the earlier compiler.
+
+## Historical provider and tape
+
 `headers.bin` and `headers.c` are byte-for-byte originals supplied by the Core
 team before a Surface borrowed-byte implementation. The checked endpoint is
 `av1_sized_obu_header` in [header.vive](https://github.com/vive-code-lang/vive/blob/ce08afb7ca1dcea49ce653ba40a387147d4e4110/ports/ffmpeg/av1_obu/header.vive),

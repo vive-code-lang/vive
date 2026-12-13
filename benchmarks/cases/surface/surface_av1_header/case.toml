@@ -1,12 +1,11 @@
-source = "surface/tests/libraries/borrowed-bytes/av1/costs/program.vive"
-source_builder = "source.py"
-procedure = "surface_export"
+source = "benchmarks/cases/surface/surface_av1_header/header.vive"
+procedure = "observe"
 cpp = "benchmarks/studies/surface/av1_header.cpp"
 rust = "benchmarks/studies/surface/av1_header.rs"
 cpp_symbol = "vive_source"
 rust_symbol = "vive_source"
 description = "Decode sized AV1 OBU headers through a Surface borrowed-byte wrapper."
-evidence = "surface/tests/libraries/borrowed-bytes/av1/costs/README.md"
+evidence = "surface/tests/libraries/borrowed-bytes/av1/README.md"
 
 [files]
 "headers.bin" = "surface/tests/libraries/borrowed-bytes/av1/headers.bin"

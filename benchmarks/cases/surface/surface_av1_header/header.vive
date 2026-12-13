@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub domain Span = 2..=2147483647
+pub domain Payload = 0..=2147483647
+pub domain Kind = 0..=15
+pub variant Header = Err | Ok span:Span payload:Payload kind:Kind derive copy forget
+
+pub fn header(input:bytes):Header
+  on fail return Err()
+  # The second byte is either the first size octet or an extension.
+  prefix := input.u16le[0]
+  guard prefix & 0x82 == 2
+  octet := prefix >> 8
+  at := 2
+  if prefix & 4 != 0
+    octet = input[2]
+    at = 3
+  size := octet & 127
+  shift := 0
+  # The eighth size group ends the field even if its high bit is set.
+  while octet >= 128 && shift < 49
+    octet = input[at]
+    at++
+    shift += 7
+    size |= (octet & 127) << shift
+  return Ok(Span(at + size), Payload(size), Kind((prefix >> 3) & 15))
+
+pub fn observe(input:bytes) -> tag span payload kind:word
+  match header(input)?
+    Ok(total, size, k) => return 1, word(total), word(size), word(k)
+    Err => return ..0
