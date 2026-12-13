@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.Interference.Residency.Reads
+import Vive.Core.Reference.Destruction.Inventory
 
 namespace ViveProofs.Concurrency.Interference.Residency
 open Vive.Core Reference
@@ -11,7 +12,7 @@ private theorem core (direct_ : direct i) (h : Confluence.instruction i) : Confl
   unfold Confluence.instruction at h
   split at h <;> first | contradiction | exact h
 
-private theorem classify (ok : bounded ins) (plain : direct ins) :
+private theorem classify (ok : Confluence.instruction ins || readOnly ins) (plain : direct ins) :
     Confluence.basic ins ∨ ∃ op y n, ins = .step op y n ∧ readOp op := by
   rcases Bool.or_eq_true_iff.mp ok with ok | r
   · exact .inl (core plain ok)
@@ -33,14 +34,24 @@ private theorem from_read {f : Machine.Frame} (pc : f.proc.code[f.pc]? = some (.
     cases op <;> try contradiction
     all_goals simp [Machine.advance,pc,h,val,bind,Except.bind,pure,Except.pure,Except.map,next,result,replace,memory]
 
+private theorem release_fill (v : Value) : release v (fill m) = fill (release v m) := by
+  obtain ⟨_, h⟩ := Destruction.inventory_exists v
+  rw [Destruction.release_inventory h,Destruction.release_inventory h]
+  rfl
+
 theorem machine {f : Machine.Frame} (pc : f.proc.code[f.pc]? = some ins) (ok : bounded ins) (plain : direct ins)
     (ran : Machine.advance p policy f ks m = .ok out) :
     Machine.advance p policy f ks (fill m) = .ok (next out) := by
-  rcases classify ok plain with basic_ | ⟨op,_,_,rfl,reader⟩
-  · have fit : f.proc.code[f.pc]?.any Confluence.basic := by simp [pc,basic_]
-    rw [Confluence.lifted fit ran,write,←(Confluence.machine fit ran m).2]
-    rfl
-  · rw [from_read pc reader,ran]
-    rfl
+  rcases bounded.cases ok with fit | ⟨slot,y,n,rfl⟩
+  · rcases classify fit plain with basic_ | ⟨op,_,_,rfl,reader⟩
+    · have fit : f.proc.code[f.pc]?.any Confluence.basic := by simp [pc,basic_]
+      rw [Confluence.lifted fit ran,write,←(Confluence.machine fit ran m).2]
+      rfl
+    · rw [from_read pc reader,ran]
+      rfl
+  · cases val : liveAt f.slots slot <;>
+      simp [Machine.advance,pc,runOp,val,bind,Except.bind,pure,Except.pure,Except.map] at ran
+    subst out
+    simp [Machine.advance,pc,runOp,val,release_fill,bind,Except.bind,pure,Except.pure,Except.map,next,replace,memory]
 
 end ViveProofs.Concurrency.Interference.Residency

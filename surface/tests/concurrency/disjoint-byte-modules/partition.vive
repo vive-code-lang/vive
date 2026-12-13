@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "paint.vive" (Mode, Value, paint)
+
+pub fn run(edit input:mutbytes, split:word, a b:Value, front back:Mode) -> denied total:word !{spawn}
+  match parallel paint(edit input[..split], a, front) | paint(edit input[split..], b, back)
+    ok(left_error, left), ok(right_error, right) =>
+      if split < input.len then input[0] = input[split]
+      flags := word(left_error) * 20000 + word(right_error) * 10000
+      return 0, word(u16(flags + left * 100 + right))
+    ok(_, _), err => fail
+    err, ok(_, _) => fail
+    err, err => fail
+    unstarted => return 1, 0

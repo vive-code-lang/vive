@@ -23,7 +23,18 @@ private def observed : Instr → Bool
 
 def readOnly (ins : Instr) := frameOnly ins || observed ins
 
-def bounded (i : Instr) := Confluence.instruction i || readOnly i
+/-- Parent disposal can change the owner logs and held capacity. It keeps
+    the byte regions intact. Simultaneous arms still use their own checks. -/
+def bounded (i : Instr) := Confluence.instruction i || match i with
+  | .step (.drop _) .. => true
+  | _ => readOnly i
+
+theorem bounded.cases (ok : bounded i) :
+    (Confluence.instruction i || readOnly i) ∨ ∃ slot y n, i = .step (.drop slot) y n := by
+  unfold bounded at ok
+  split at ok
+  · exact .inr ⟨_,_,_,rfl⟩
+  · exact .inl ok
 
 theorem localWrites {a : Thread} (pure_ : accepts a (fun _ => frameOnly)) : a.eligible ∧ a.write = none := by
   cases hit : a.frame.proc.code[a.frame.pc]? <;> simp only [accepts,hit,Option.any] at pure_
@@ -46,8 +57,10 @@ theorem readOnly.supported (ok : readOnly i) : allowed d i := by
   · cases i <;> try contradiction
     case step op _ _ => cases op <;> first | contradiction | rfl
 
-theorem bounded.supported (ok : bounded i) : allowed d i :=
-  (Bool.or_eq_true_iff.mp ok).elim Interference.supported readOnly.supported
+theorem bounded.supported (ok : bounded i) : allowed d i := by
+  rcases bounded.cases ok with h | ⟨_,_,_,rfl⟩
+  · exact (Bool.or_eq_true_iff.mp h).elim Interference.supported readOnly.supported
+  · rfl
 
 private theorem read (ok : readOp op) (raw : runOp policy s m op = .ok out) : out.mem = m := by
   cases op <;> try contradiction

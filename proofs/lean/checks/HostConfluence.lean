@@ -37,9 +37,14 @@ private def check (files : Vive.Source.Files) (root : String) (inputs : List Hos
       throw s!"unexpected schedule-independent result of {root}"
 
 run_cmd
-  let files ← Vive.Source.load "../../surface/tests/concurrency/disjoint-byte-modules/source.vive"
+  let files ← Vive.Source.load "../../surface/tests/concurrency/disjoint-byte-modules/partition.vive"
   discard <| IO.ofExcept (check files "run" (args 0) (output [0,204] #[#[33,17,33,33,33,33]]))
   discard <| IO.ofExcept (check files "run" (args 1) (output [0,10219] #[#[33,17,33,40,50,60]]))
+
+  -- On child refusal the parent discards the foreground payload and skips the copy.
+  discard <| IO.ofExcept (check files "run" (args 2) fun report regions =>
+    !report.ok && report.fault.isNone && report.outputs.isEmpty &&
+      regions.map ByteArray.data == #[#[17,17,33,40,50,60]])
 
   -- The caller faults in an imported clone after collecting both words.
   let joined ← Vive.Source.load "../../core/examples/joined-sibling-fault-receiver/joined.vive"
@@ -55,10 +60,10 @@ run_cmd
 
   -- Three returns, a launch and a collection take five scheduled turns.
   -- The two explicit calls bring the serial budget to six.
-  let empty := "private proc idle in - ok - err -
+  let empty := "proc idle in - ok - err -
   return ok
 end
-proc pair in - ok - err -
+pub proc pair in - ok - err - !{spawn}
   parallel idle | idle -> done done done done done
 done:
   return ok

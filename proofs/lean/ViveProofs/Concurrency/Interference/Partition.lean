@@ -9,16 +9,25 @@ namespace ViveProofs.Concurrency.Interference
 open Vive.Core Reference Interleaving
 open Confluence (Thread thread job)
 
-private theorem which (ok : accepts a (fun _ => bounded)) : a.eligible ∨ accepts a (fun _ => readOnly) := by
-  cases h : a.frame.proc.code[a.frame.pc]? <;> simp [Thread.eligible,accepts,h,bounded] at ok ⊢
-  exact ok
-
 theorem bounded.size {a : Thread} (ok : accepts a (fun _ => bounded)) (ran : advance p cfg policy a m = .ok (u,z)) :
     z.regions.size = m.regions.size := by
-  rcases which ok with fields | reader
-  · rw [vary fields ran]
-    cases a.write <;> simp [Confluence.apply]
-  · rw [same reader ran]
+  cases pc : a.frame.proc.code[a.frame.pc]? <;> simp only [accepts,pc,Option.any] at ok
+  · contradiction
+  rcases bounded.cases ok with fit | ⟨slot,y,n,rfl⟩
+  · rcases Bool.or_eq_true_iff.mp fit with fields | reader
+    · have h : a.eligible := by simpa [Thread.eligible,pc] using fields
+      rw [vary h ran]
+      cases a.write <;> simp [Confluence.apply]
+    · have h : accepts a (fun _ => readOnly) := by simpa [accepts,pc] using reader
+      rw [same h ran]
+  · simp only [advance,pc] at ran
+    cases val : liveAt a.frame.slots slot <;>
+      simp [Machine.advance,pc,runOp,val,bind,Except.bind,pure,Except.pure,Except.map] at ran
+    rename_i value
+    obtain ⟨rfl,rfl⟩ := ran
+    obtain ⟨_,h⟩ := Destruction.inventory_exists value
+    rw [Destruction.release_inventory h]
+    rfl
 
 private theorem extent (eff : Confluence.Effects p cfg policy w xs z) (ok : ∀ a ∈ xs, accepts a (fun _ => bounded)) :
     z.memory.regions.size = w.memory.regions.size := by

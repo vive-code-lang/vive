@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub domain Value = 0..=511
+pub domain Mode = 0..=2
+domain Small = 0..=7
+
+pub fn paint(edit lane:mutbytes, value:Value, mode:Mode) -> rejected:bool payload:word
+  for i in 0..lane.len
+    lane[i] = u8(value)
+    if mode == 1 return true, 19
+    if mode == 2
+      checked := Small(value)
+  return false, lane.len
