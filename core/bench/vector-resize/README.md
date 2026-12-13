@@ -8,7 +8,7 @@ On the measured 4,096-element fixtures, growing by one from a full vector took 2
 
 ## Check the partially produced vector
 
-The fixture compares the survivors and their payload releases after the producer stops. The output directory comes first and the compiler checkout comes second. From `core/`, follow the [collection setup](../collections/README.md#check-the-operation) and run the probe.
+The typed [fixture](trace.vive) recovers the vector after the producer stops and reads each surviving payload. The observer compares the digest and the order of releases. The output directory comes first and the compiler checkout comes second. From `core/`, follow the [collection setup](../collections/README.md#check-the-operation) and run the probe.
 
 ```sh
 lake env python3 bench/vector-resize/check.py "$(mktemp -d)/vector-resize" "$PWD"
