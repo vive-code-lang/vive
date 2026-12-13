@@ -545,6 +545,7 @@ own `instantiate` even if the provider has a declaration of the same name.
 A family can generate a private helper in each importing file. In
 `arithmetic.vive`, export the family and keep the generated function private.
 
+<!-- vive:check -->
 ```vive
 pub family Sum(name)
   fn name(x y:f32):f32 => x + y
@@ -565,6 +566,7 @@ C compiler can inline it.
 An outer row can name the table of choices for its inner loop.
 Here `prefix` gets widths 1 and 2, and `suffix` gets widths 4 and 8.
 
+<!-- vive:check -->
 ```vive
 static table Short
   1, 2
@@ -592,6 +594,7 @@ the expression uses the operator's usual precedence. Use a numeric
 operator in a local update by writing its name before `=`. Here
 `mix(4)` returns 22.
 
+<!-- vive:check -->
 ```vive
 static table Steps
   +% 1, *% 2, ^ 3
@@ -609,6 +612,7 @@ derive it once with `static table Name =`. In the
 [byte-pixel example](../examples/byte_pixels.vive), changing a channel's
 width updates both the encoder's guard and the decoder's mask.
 
+<!-- vive:check -->
 ```vive
 static table Fields
   red 5 3, green 2 3, blue 0 2
@@ -633,6 +637,7 @@ from the repository root to decode and re-encode 213.
 A unary function can compute a table of its first results at build time.
 The count can be a decimal integer or the length of a code family.
 
+<!-- vive:check -->
 ```vive
 codes Tile = Center Left Right Top Bottom
 pub record Point x y:i16 derive copy forget
@@ -661,6 +666,7 @@ the data can stay private to that unit.
 For example, a procedure can take a byte and return a record for each
 possible input.
 
+<!-- vive:check -->
 ```vive
 pub record Parts high low:u8 derive copy forget
 
@@ -730,7 +736,7 @@ lookup = "vive_lookup"
 
 In `lib.vive`, write the initializer as an ordinary function.
 
-```text
+```vive
 places: word
 
 pub fn fill(edit dst:mutbytes)
@@ -776,7 +782,8 @@ it in the loop. Editing the formula updates both the table and the loop.
 
 Declare the names in order. Values start at zero and continue across lines. Use `pub` on the family to share its codes and lookup with other files. A generated family or table uses `pub static codes` or `pub static table`.
 
-```text
+<!-- vive:check -->
+```vive
 pub codes Color c lookup read_color = Red Green Blue
 
 pub fn is_blue(tag:word):word
@@ -792,7 +799,8 @@ Use `u32[Color.len]` for one slot per member. Here the array has three slots. Yo
 
 For a wire format, assign values with `Name=number`. Each bare name takes the next value. Both names and values must be unique within a family. Values must fit an unsigned 64-bit word. An explicit value may be decimal or hexadecimal.
 
-```text
+<!-- vive:check -->
+```vive
 pub codes Event c VIVE_CODES_EVENT =
   Start=0x20 Pause Resume
   Stop=0xff
@@ -808,7 +816,7 @@ pub fn boundary(tag:word):bool => tag in Event::[Start, Stop]
 
 Use `nameof(Event, tag)` in a logical procedure to read the exact spelling as immutable bytes. For example, 255 selects `"Stop"`, while 35 refuses. This works with imported families and requires no C macro or `lookup` declaration.
 
-```text
+```vive
 pub fn event_length(tag:word):word
   text := nameof(Event, tag)
   return text.len
@@ -826,6 +834,7 @@ Write the member list once. A declaration loop can specialize a worker
 for each member. A loop inside a procedure can generate the matching
 calls from that same list.
 
+<!-- vive:check -->
 ```vive
 codes Color = Red Green Blue
 
@@ -852,7 +861,8 @@ selection works in `static expand` inside a procedure.
 To bind several names, give each row one cell per name. A comma
 separates rows, and the opening bracket can end the first line.
 
-```text
+<!-- vive:check -->
+```vive
 static for name bias in [plain 0, raised 2]
   pub fn {name}_level(x:word):word => x + bias
 ```
@@ -1010,7 +1020,7 @@ A different table `A` can declare a column `B_x` in the same module.
 Use `columns` to attach typed values to each member. This table uses
 the `Event` family above.
 
-```text
+```vive
 pub codes Action c VIVE_CODES_ACTION lookup action columns event:u8<Event> = Start cost:u16 label:bytes
   (Begin Open) 40 "begin stream"
   End event: Stop 12 "end stream"
@@ -1062,7 +1072,7 @@ the corresponding call for each count. For counts `[2, 3, 1]` the
 total is `2 × 40 + 3 × 40 + 1 × 12 = 212`. The call refuses if
 any count is missing or the arithmetic overflows.
 
-```text
+```vive
 static for (member, _, price, _) in Action
   fn cost_{member}(n:word):word => n * price
 
@@ -1109,7 +1119,8 @@ two columns with two entries each. `Price.unit[i]`
 returns an `f32` rounded at the declared precision, and `Price.group[i]`
 returns the unsigned group as a word. Both lookups refuse for `i >= 2`.
 
-```text
+<!-- vive:check -->
+```vive
 pub table Price
   columns unit:f32 group:u16
   -0.0 33
@@ -1120,7 +1131,8 @@ end
 A single floating table can place several values on each line. For example,
 `adjustment[1]` returns the `f64` value `0.25`. The unmarked table is local to the file.
 
-```text
+<!-- vive:check -->
+```vive
 table adjustment f64
   -0.0 0.25
 end
@@ -1153,7 +1165,8 @@ Use `static codes` with `member=value` to copy the assigned integers from an
 existing family. Here a typed `u8<OptionalKind>` column can use `Absent`,
 while the `Kind` C header exposes just `Read` and `Write`.
 
-```text
+<!-- vive:check -->
+```vive
 pub codes Kind c = Read=8 Write=42
 static codes OptionalKind =
   static for member value in Kind
@@ -1169,7 +1182,8 @@ specify the columns you want to keep. A long schema can place its fields
 indented below a bare `columns` header. This example sorts names across two
 groups while retaining the original group and wire values.
 
-```text
+<!-- vive:check -->
+```vive
 codes Kinds = Warm=4 Cool=9
 codes HueWarm = Red=12
 codes HueCool = Blue=64 Green
@@ -1194,6 +1208,7 @@ catalog substitutes the enclosing loop's names in the block before
 splicing it into the fragment. For example, `TextRows` in
 `std.catalog_rows` accepts a list of names and byte strings.
 
+<!-- vive:check -->
 ```vive
 import std.catalog_rows (TextRows)
 
@@ -2149,6 +2164,7 @@ explicit scalar name when the C declaration uses a different scalar type, such a
 function returning C `int`. The usual byte counts, floating-point
 representations and `len:T*` outputs apply.
 
+<!-- vive:check -->
 ```vive
 pub record Item repr C tag:u32 stamp:word derive copy forget
 extern c noescape fn apply_item(fp:word, item:Item) -> copy:Item extra:word = *fp(_, out:uint64_t*) value
@@ -2353,6 +2369,7 @@ A trusted storage provider can move a value into vacant storage and
 lend it back without copying it. These declarations require a
 `region:` grant for their defining module.
 
+<!-- vive:check -->
 ```vive
 pub opaque record Location<T> address:word
 extern region fn publish_at<T>(address:word, take value:T) -> dispose:word ! value = initialize
@@ -2375,6 +2392,7 @@ and returns a fresh mobile value with a disposer. The adapter checks the
 address before invoking the worker and passes the vacant storage as its
 result slot. Only success publishes the disposer.
 
+<!-- vive:check -->
 ```vive
 fn make_number(seed:&word) -> value:word
   n:word := seed
@@ -2387,6 +2405,7 @@ To measure the emitted type, including a variant, use an empty buffer
 to select its element type. The query reads no elements and needs no
 allocation.
 
+<!-- vive:check -->
 ```vive
 extern region fn native_layout<T>(witness:&buffer<T>) -> size alignment:word = layout
 
@@ -2422,6 +2441,7 @@ Use an [edit block](../../surface/spec/SPEC.md#edit-a-native-object-at-its-addre
 for a local operation. To reuse an existing worker, declare an adapter
 that substitutes an address word for each mobile object it edits.
 
+<!-- vive:check -->
 ```vive
 record Log entries:buffer<word>
 fn append(edit log:Log, value:word)
@@ -2477,6 +2497,7 @@ For a table of native objects, include the standard module `byte_views`.
 Once the host supplies the regions, one expression borrows the selected
 region without an element count or copy.
 
+<!-- vive:check -->
 ```vive
 import std.byte_views (byte_view)
 record Entry repr C key:word active:bool derive copy forget
@@ -2703,6 +2724,7 @@ A queued item can outlive the host call that created it. Keep the
 host object at a stable address and represent one retained reference
 with an opaque token. Only the token moves when the queue grows.
 
+<!-- vive:check -->
 ```vive
 import std.slot_state (state_store)
 methods state_store as store
@@ -2827,6 +2849,7 @@ The [job queue](../tests/integration/packages/queue/jobs.vive) stores
 several kinds of work in one contiguous allocation. Each row has a
 key and one active payload. Only the payloads need a C layout.
 
+<!-- vive:check -->
 ```vive
 import std.record_fields (BorrowCase)
 pub record Stamp repr C era tick:u32 derive copy forget
@@ -3574,6 +3597,7 @@ compiles that helper into the library. You can keep it private.
 The [queue client](../tests/integration/packages/queue/notes.vive)
 reads a value and then removes it.
 
+<!-- vive:check -->
 ```vive
 fn consume_note(edit notes:slots<word>)
   slots.take notes 0 item ?
