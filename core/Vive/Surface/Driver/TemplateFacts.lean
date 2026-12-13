@@ -3,6 +3,7 @@ import Vive.Source.Module.Files
 import Vive.Source.Rows.Tokens
 import Vive.Surface.Driver.CallJson
 import Vive.Surface.Driver.FrameSignature
+import Vive.Surface.Frame.Family.Named
 import Vive.Surface.Frame.Family.Render
 import Vive.Surface.Frame.Family.StaticWord
 
@@ -51,45 +52,68 @@ private def headerGroups (path : String) (ts : Array Token) (issuer : Frame.Issu
     if header[i]!.text == "<captured>" then names := names.push header[i+1]!
   return names
 
-private def fixedName (args : Std.HashMap String (Option String)) (name : String) :=
+private abbrev Origin := String × Nat
+private abbrev Captured := Std.HashMap String (Option (Origin × String))
+private abbrev Visited := Std.HashSet (Origin × List (String × Option (Origin × String)))
+
+private def fixedName (origin : Origin) (args : Captured) (name : String) :=
   let root := name.takeWhile (· != '.')
-  (args.getD root (some root)).map (· ++ name.drop root.length)
+  (args.getD root (some (origin,root))).map fun (site,n) => (site,n ++ name.drop root.length)
 
 /-- A generated worker can name an earlier private type directly or use
     a syntax default as its annotation. Its own type parameters shadow both. -/
-private def headerTypes (f : Frame.DeclarationFamily) (ts : Array Token) (owner : Frame.TypeNames)
-    (issued : Thunk (Array String)) (roles : Frame.PlaceTypes) : List String := Id.run do
-  if owner.isEmpty then return []
-  let .ok h := Frame.Logical.parseTokens f.file none ts {} roles | return []
-  let proc := h.declaration.procedure.get!
-  let declared := typeRoots (proc.frame.formals.filterMap (·.type))
-  let names := owner.shadow proc.name
+private def annotationTypes (f : Frame.DeclarationFamily) (owner : Frame.TypeNames) (passed : Captured)
+    (providers : String → Frame.TypeNames) (types : List String) (binder := "")
+    (issued : Thunk (Array String) := .pure #[]) : List String := Id.run do
+  let names := owner.shadow binder
   let bound := fun n => (names.nominal? n).toList
   let mut args : Std.HashMap String (List String) := {}
   for p in f.parameters do
-    let roots := typeRoots (p.default?.toList.map Frame.TypeNames.expandNotation)
-    args := args.insert p.key (roots.flatMap fun n => args.getD n (bound n))
-  return declared.flatMap fun n =>
+    let roots := match passed[p.key]? with
+      | some actual => actual.toList.flatMap fun (site,text) =>
+        let names := (providers site.1).shadow binder
+        (typeRoots [Frame.TypeNames.expandNotation text]).filterMap names.nominal?
+      | none =>
+        let roots := typeRoots (p.default?.toList.map Frame.TypeNames.expandNotation)
+        roots.flatMap fun n => args.getD n (bound n)
+    args := args.insert p.key roots
+  return (typeRoots types).flatMap fun n =>
     match args[n]? with
     | some ts => ts
     | none => if issued.get.contains n then [] else bound n
 
+private def nestedUse (templates : Source.FamilyMap) (origin : Origin) (args : Captured) :
+    Parse (Option Frame.DeclarationFamily.Use) := do
+  expect "expand"
+  let key ← reference
+  let some (site,name) := fixedName origin args key.text | return none
+  let defs := templates.getD site.1 {}
+  return some (← Frame.DeclarationFamily.applyTemplate defs true none {key with text := name})
+
+/-- Follow only known fragment calls. Remove the helper from this path
+    to stop recursion, and share identical calls across sibling paths. -/
 private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings)
-    (roles : Frame.PlaceTypes) (needed : Bool) : Array Frame.DeclarationFamily × List String := Id.run do
+    (roles : Frame.PlaceTypes) (needed : Bool) (templates : Thunk Source.FamilyMap)
+    (available : Thunk (Std.HashSet Origin)) (passed : Captured) :
+    StateM Visited (Array Frame.DeclarationFamily × List String) := do
   let scope := b.inputs?.getD {}
-  let groups := !(scope.imports.definitions.getD f.file {}).isEmpty
+  let groups := !passed.isEmpty || !(scope.imports.definitions.getD f.file {}).isEmpty
   let mut owner := if needed && f.body.any (·.contains ':') then b.providers f.file else {}
   -- Without defaults, a literal annotation must contain the first letter
   -- of a defining name. Avoid lexing unrelated template bodies.
   if !owner.isEmpty && !f.parameters.any (·.default?.isSome) then
     let initials := (owner.bindings.keys.map (·.front)).eraseDups
     unless f.body.any (fun row => initials.any row.contains) do owner := {}
-  if f.signature?.isSome || (!groups && owner.isEmpty) then return (#[],[])
+  if f.signature?.isSome then return (#[],[])
+  if !groups && owner.isEmpty then
+    unless f.body.any (fun s => Frame.FamilyDirective.starts s.toSubstring.trimLeft "expand") do
+      return (#[],[])
   let mut reads := #[]
   let mut types := []
-  let mut local_ : Std.HashMap String (Option String) := {}
+  let mut local_ : Captured := {}
   for p in f.parameters do
-    local_ := local_.insert p.key (p.default?.bind (fixedName local_))
+    let fallback := p.default?.bind (fixedName f.definitionId local_)
+    local_ := local_.insert p.key (passed.getD p.key fallback)
   let identity := Std.HashMap.ofList (f.names.toList.map fun n => (n,n))
   let rows := f.body.mapIdx fun i s => if s.contains '{' then (f.row i identity).text else s.drop f.indent
   let source := "\n".intercalate rows.toList
@@ -101,6 +125,26 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
     if row.number ≤ stop then continue
     let .ok (ts,last) := Source.Rows.tokens f.file row | continue
     stop := last.number
+    if ts[0]?.any (·.text == "expand") then
+      let parser := nestedUse templates.get f.definitionId local_
+      let .ok (some u,_) := Pass.finish parser {path := f.file,tokens := ts} | continue
+      if _found : u.family.definitionId ∈ available.get then
+        let supplied := u.family.parameters.foldl (init := ({} : Captured)) fun args p =>
+          if p.input.captured || u.omitted.any (·.1 == p.key) then args
+          else args.insert p.key (fixedName f.definitionId local_ (u.bindings.getD p.key ""))
+        let use := (u.family.definitionId,supplied.toList)
+        if (← get).contains use then continue
+        modify (·.insert use)
+        let annotations := u.family.parameters.toList.filterMap fun p => match p.input with
+          | .capture (.value (some ty)) => some (Frame.TypeNames.expandNotation ty.val)
+          | _ => none
+        unless annotations.isEmpty do
+          types := annotationTypes u.family (b.providers u.family.file) supplied b.providers annotations ++ types
+        let remaining := Thunk.pure (available.get.erase u.family.definitionId)
+        let (nested,hidden) ← headerReads u.family b roles true templates remaining supplied
+        reads := reads ++ nested
+        types := hidden ++ types
+      continue
     for i in [:ts.size] do
       let head := ts[i]!
       unless ["fn","proc","signature"].contains head.text do continue
@@ -108,9 +152,13 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
       let closure := head.text == "fn" && tail[0]?.any (fun n => ["(",":"].contains n.text)
       let pre := if closure then #[head,head.toSite.token "_"] else #[head]
       let ts := pre ++ tail
-      types := headerTypes f ts owner issued roles ++ types
+      if !owner.isEmpty || !passed.isEmpty then
+        if let .ok h := Frame.Logical.parseTokens f.file none ts {} roles then
+          let p := h.declaration.procedure.get!
+          let annotations := p.frame.formals.filterMap (·.type)
+          types := annotationTypes f owner passed b.providers annotations p.name issued ++ types
       unless groups do continue
-      let find? := fun n => (fixedName local_ n).bind (scope.before f.definitionId)
+      let find? := fun n => (fixedName f.definitionId local_ n).bind fun (site,name) => scope.before site name
       let issuer : Frame.IssuedSignatures := ⟨fun _ _ => some f.definitionId, fun _ n => do
         guard ((find? n.text).isSome || local_.contains (n.text.takeWhile (· != '.')))
         return {tokens := Frame.Logical.captured n}⟩
@@ -118,6 +166,13 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
         if let some d := find? t.text then reads := reads.push d
       if head.text == "signature" then local_ := local_.insert tail[0]!.text none
   return (reads,types)
+termination_by available.get.size
+decreasing_by
+  change (available.get.erase u.family.definitionId).size < available.get.size
+  rw [Std.HashSet.size_erase,if_pos _found]
+  have h := Std.HashSet.isEmpty_eq_false_iff_exists_mem.mpr ⟨_,_found⟩
+  simp only [Std.HashSet.isEmpty_eq_size_eq_zero,beq_eq_false_iff_ne] at h
+  omega
 
 /-- Both file and package views use the defining header reader. The package
     contract keeps canonical identities. File queries display lexical names. -/
@@ -126,10 +181,16 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
   if selected.isEmpty then return (Json.mkObj [],[])
   let spell := display?.elim id (·.resolve)
   let wanted := Std.HashSet.ofList selected.values
+  let typed := Thunk.mk fun _ =>
+    files.names.values.any (!·.nominals.isEmpty) || files.templateBindings.values.any (!·.nominals.isEmpty)
+  let scopes := Thunk.mk fun _ => files.templateScopes files.families
+  let available := Thunk.mk fun _ => Std.HashSet.ofList <| files.families.values.flatMap fun m =>
+    m.values.map (·.definitionId)
   let mut facts : Std.HashMap String Json := {}
   let mut types := []
   for (file,names) in files.names do
     if names.own.templates.isEmpty then continue
+    let templates := Thunk.mk fun _ => (scopes.get file).definitions
     let defs := files.families.getD file {}
     let groups := (files.frameImports.getD file {}).ownInputs
     let mut pending := Std.HashSet.ofList names.nominals.values
@@ -144,7 +205,8 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
       if f.assembly || display?.isNone then row := row.setObjVal! "assembly" (toJson f.assembly)
       let bindings := (files.readerInputs?.map (·.bindings file)).get!
       let roles ← bindings.enter (.family f.arithmetic f.definitionId f.roles) {}
-      let (reads,declared) := headerReads f bindings roles (f.file != file || !pending.isEmpty)
+      let (reads,declared) := if bindings.inputs?.isNone && !typed.get then (#[],[]) else
+        (headerReads f bindings roles (f.file != file || !pending.isEmpty) templates available {}).run' {}
       for ty in typeRoots declared do pending := pending.erase ty
       types := declared ++ types
       let mut signatures := #[]

@@ -296,7 +296,10 @@ defaults to their values, including masks, column cells and family lengths.
 These values and the types reached through the declarations contribute
 to the module fingerprint. A template’s `signatures` array describes
 literal contracts used in generated headers or closures, in order of
-use. A referenced private signature contributes its shape and types
+use. The query follows nested fragment calls once per set of fixed
+syntax arguments. A forwarded name keeps the scope of the file that
+supplied it. An explicit argument replaces the helper's default.
+A referenced private signature contributes its shape and types
 without adding a public spelling. Explicit type annotations in generated
 headers can also reach a private type, directly or through a syntax
 parameter’s default.

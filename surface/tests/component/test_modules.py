@@ -563,9 +563,11 @@ signature Group(n:Width=3)
 signature Whole(..Group):word
 pub family Build name
   pub fn {name}:Whole => word(n)
-pub fragment Read(place dst)
-  f := fn(..Group):word => word(n)
+fragment With(place dst, syntax Inputs)
+  f := fn(..Inputs):word => word(n)
   dst = f()?
+pub fragment Read(place dst)
+  expand With dst Group
 """
         shared = dict(path='root.vive', files={'data.vive': source})
         query = dict(shared, source='pub import data (Build, Read)')

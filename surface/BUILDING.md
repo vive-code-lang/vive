@@ -434,7 +434,8 @@ For example, `ViewHeapSort` in `std.view_sort` defaults to
 `HeapTies::KeepEqual`, whose value is 0.
 A family or fragment can use a private signature in a generated
 header or closure. Look under `signatures` for those inputs, defaults
-and exits. A signature supplied by a caller has no fixed shape here.
+and exits. This includes a signature passed by name to a nested helper.
+A signature supplied by a caller has no fixed shape here.
 For a family that declares `fn name(x:T)` with `T=Width`, look up
 the defining file’s `Width` in the module’s type declarations.
 

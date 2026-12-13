@@ -477,6 +477,20 @@ pub fragment Copy(v, place dest)
     assert capture(annotated) != capture(annotated.replace("u16", "u32"))
     for local in (annotated + "  type Width = word\n", annotated.replace("name(x:", "name<Width:integer>(x:")):
         assert capture(local) == capture(local.replace("u16", "u32"))
+    nested = """import widths as w
+fragment With(place dst, syntax T=w.Width)
+  f := fn(n:T):word => word(n)
+  dst = f(u16(3))?
+pub fragment Read(place dst)
+  expand With dst w.Width
+"""
+    explicit = nested.replace("expand With dst w.Width", "expand With dst u16")
+    widths = work / "widths.vive"
+    widths.write_text("pub type Width = u16\n")
+    before, fixed = capture(nested), capture(explicit)
+    widths.write_text("pub type Width = u32\n")
+    assert capture(nested)["referencedTypes"] != before["referencedTypes"]
+    assert capture(explicit) == fixed
     fragment = "type Width = u16\npub fragment Convert(place dst, input:Width)\n  dst = word(input)\n"
     assert capture(fragment) != capture(fragment.replace("u16", "u32"))
     supplied = fragment.replace("input:Width", "syntax Width, input:Width")
