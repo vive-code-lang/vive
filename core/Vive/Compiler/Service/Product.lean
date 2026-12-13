@@ -60,9 +60,9 @@ theorem Product.executable (selected : observe || Vive.Compiler.Service.selected
 
 /-- File aliases affect entry selection only. The chosen graph and worker
     execute with the same service options as a direct launch. -/
-theorem reference_selected (selected : flags? p args resolve = some flags)
+theorem reference_selected {names : String → Option String} (selected : flags? p args resolve = some flags)
     (picked : resolve "main" = .ok name) (reached : p.reachable name = .ok graph) :
-    Vive.Compiler.reference p args resolve = (RunOptions.parse {} flags >>= fun cfg => run graph cfg name) := by
+    Vive.Compiler.reference p args resolve names = (RunOptions.parse {} flags >>= fun cfg => run graph cfg name) := by
   simp only [Vive.Compiler.reference,selected,picked,reached,bind,Except.bind]
 
 theorem Product.reference (selected : Vive.Compiler.Service.flags? p args = some flags) :

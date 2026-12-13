@@ -80,9 +80,9 @@ pub fn other():word
             archive = root / "digits.vpkg"
             (root / "vive.toml").write_text('[package]\nlanguage="1"\nname="digits"\nversion="1"\nsources=["root.vive"]\n')
             subprocess.check_output([ROOT / "vive", "package", "pack", root, "--body", "*", "-o", archive])
-            for target in (src, root, archive):
-                bad = subprocess.run([ROOT / "vive", "run", target, "--entry", "choose", "--inputs", "10"],
-                                     capture_output=True, text=True)
+            calls = [[target, "--entry", "choose", "--inputs", "10"] for target in (src, root, archive)]
+            for args in [[src, "choose", "10"], *calls]:
+                bad = subprocess.run([ROOT / "vive", "run", *args], capture_output=True, text=True)
                 self.assertNotEqual(bad.returncode, 0)
                 self.assertIn("outside Number (0..=9)", bad.stderr)
 
@@ -192,6 +192,18 @@ pub fn other():word
                 self.assertNotEqual(bad.returncode, 0)
                 self.assertIn("entry.vive", bad.stderr)
                 self.assertIn("Hit, Miss", bad.stderr)
+
+    def test_positional_aggregates_and_scalar_carriers(self):
+        def run(*args):
+            return json.loads(subprocess.check_output([ROOT / 'vive', 'run', CALLS, *args]))
+
+        row = dict(count=str(2**64-1), temp='bits:4286578689', flags=[True, False])
+        hit = dict(tag='Hit', payload=[row])
+        self.assertEqual(run('echo', json.dumps(hit)), dict(status='ok', result=hit))
+        self.assertEqual(run('reset', '-0.0', 'false'),
+                         dict(status='ok', result=0, edits={'x': 2**63}))
+        self.assertEqual(run('mark', '{"labels":["é"]}', 'hex:ff', '"é"'),
+                         dict(status='ok', result=1, mutableBytes=[[1]]))
 
     def test_json_cannot_open_an_opaque_result(self):
         text = "pub opaque record Hidden value:word derive copy forget\npub fn make():Hidden\n  return Hidden(7)\n"

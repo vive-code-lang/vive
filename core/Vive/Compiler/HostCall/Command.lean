@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.HostCall
+import Vive.Compiler.HostCall.Typed
 
 namespace Vive.Compiler.HostCall
 open Core
@@ -31,13 +31,15 @@ def parseRunArgs (flags : List String) : Result RunArgs := do
   return ⟨positionals, (limits.lookup "--fuel").getD 100000, policy⟩
 
 /-- Run a positional host call with the supplied Reference limits. -/
-def runEntry (p : Checked) (flags : List String) (resolve : String → Result String) : Result String := do
+def runEntry (p : Checked) (flags : List String) (resolve : String → Result String)
+    (names : String → Option String := fun _ => none) : Result String := do
   let args ← parseRunArgs flags
   let (name, inputs) := match args.positionals with
     | [] => ("main", [])
     | proc :: inputs => (proc, inputs)
   let name ← resolve name
-  let call ← prepare p name inputs
-  return (Lean.toJson (← call.observeReference p name args.fuel args.policy)).compress
+  let entry ← prepareTyped p name
+  let bound ← bindPositional entry inputs names
+  return (← runTyped entry bound args.fuel args.policy (positional := true)).compress
 
 end Vive.Compiler.HostCall

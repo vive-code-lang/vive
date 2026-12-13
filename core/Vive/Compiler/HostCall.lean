@@ -17,10 +17,17 @@ def decodeWord (word : String) : Result UInt64 := do
   unless n < 2 ^ 64 do throw s!"word out of range: '{word}'"
   return n.toUInt64
 
-private def decodeInt (t : Ty) (d : IntDomain) (text : String) : Result UInt64 := do
+def domainLabel (names : String → Option String) (t : Ty) (d : IntDomain) :=
+  let range := s!"{d.lo}..={d.hi}"
+  let label := match t with
+    | .integer i => i.name?.elim (some i.spelling) names
+    | _ => some t.spelling
+  label.elim range fun n => s!"{n} ({range})"
+
+private def decodeInt (t : Ty) (d : IntDomain) (text : String) (names : String → Option String) : Result UInt64 := do
   if t == .word then return ← decodeWord text
-  let some n := decimalInt? text | throw s!"expected a decimal {t.spelling}, got '{text}'"
-  unless d.contains n do throw s!"'{text}' is outside {t.spelling}"
+  let some n := decimalInt? text | throw s!"expected a decimal {domainLabel names t d}, got '{text}'"
+  unless d.contains n do throw s!"'{text}' is outside {domainLabel names t d}"
   return intWord n
 
 private def decodeFloat (p : IEEE.Precision) (text : String) : Result (IEEE.Raw p) := do
@@ -89,9 +96,9 @@ def Argument.byteRegion (a : Argument) : Option Bool :=
   | .bytes _ writable => some writable
   | _ => none
 
-def Argument.prepare (s : Slot) (text : String) : Result Argument := do
+def Argument.prepare (s : Slot) (text : String) (names : String → Option String := fun _ => none) : Result Argument := do
   if let some d := s.ty.intDomain? then
-    let n ← decodeInt s.ty d text
+    let n ← decodeInt s.ty d text names
     return ⟨s.name,.word d.rep n⟩
   match s.ty with
   | .fp p => return ⟨s.name,.fp p (← decodeFloat p text)⟩
@@ -148,7 +155,7 @@ def prepareWith (p : Checked) (root : String) (inputs : List α)
   return ⟨args,outputs,errors,edits⟩
 
 def prepare (p : Checked) (root : String) (inputs : List String) : Result HostCall :=
-  prepareWith p root inputs Argument.prepare
+  prepareWith p root inputs (fun s x => Argument.prepare s x)
 
 /-- In pointer mode a refused call must leave the caller's sentinels intact. -/
 structure Observation where

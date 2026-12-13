@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
 import Vive.Compiler.Entries
+import Vive.Surface.Driver.SignatureJson
 
 namespace Vive.Compiler
 
@@ -23,6 +24,10 @@ def CommandSource.load (file : System.FilePath) (choices : Source.Implementation
 def CommandSource.resolve (input : CommandSource) (graph : Core.Checked) (name : String) : Core.Result String :=
   let file := input.files.texts.head!.1
   Entries.inFile graph file name (Entries.published input.files file)
+
+def CommandSource.typeLabel (input : CommandSource) (symbol : String) : Option String :=
+  let file := input.files.texts.head!.1
+  (Surface.Driver.preferredNames (input.files.names.getD file {}).nominals)[symbol]?
 
 def CommandSource.query (path : String)
     (render : Core.Checked → CommandSource → Core.Result String) : IO UInt32 := do

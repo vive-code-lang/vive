@@ -58,8 +58,16 @@ returned frame.
 
 For the [Core host ABI](../core/spec/SPEC.md#reference-execution-options),
 use `./vive run FILE NAME VALUE...`. That positional form and `opt probe`
-use numeric carriers, including 0 or 1 for Booleans and unsigned words for
-floating bits. For a closed service, use `./vive run FILE --observe` to
+print scalar results and edits as numbers, including 0 or 1 for Booleans
+and unsigned words for floating bits. The positional form accepts one JSON
+value per aggregate input. Records, arrays and variants use the same
+typed JSON on both calls, including their nested fields.
+
+```sh
+./vive run surface/spec/examples/observations.vive echo '{"tag":"Miss","payload":[]}'
+```
+
+For a closed service, use `./vive run FILE --observe` to
 see physical rows and protocol receipts.
 
 ## Pass inputs to an entry

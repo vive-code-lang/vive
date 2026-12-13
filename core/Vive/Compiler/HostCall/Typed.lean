@@ -8,13 +8,6 @@ import Vive.Surface.Driver.Wire
 namespace Vive.Compiler.HostCall
 open Core Lean
 
-private def domainLabel (names : String → Option String) (t : Ty) (d : IntDomain) :=
-  let range := s!"{d.lo}..={d.hi}"
-  let label := match t with
-    | .integer i => i.name?.elim (some i.spelling) names
-    | _ => some t.spelling
-  label.elim range fun n => s!"{n} ({range})"
-
 def Argument.ofJson (s : Slot) (v : Json) (names : String → Option String := fun _ => none) : Result Argument :=
   match s.ty.intDomain? with
   | some d =>
@@ -115,25 +108,32 @@ def prepareTyped (p : Checked) (root : String) : Result HostEntry := do
         throw s!"{d.location}:1: S_ENTRY: '{d.sourceName}' needs a public copyable {role} for a JSON call"
   return entry
 
-def bindTyped (entry : HostEntry) (inputs : Array Json) (names : String → Option String := fun _ => none) :
+private def bindInputs (entry : HostEntry) (inputs : List α) (names : String → Option String)
+    (atom : Slot → α → Result Argument) (object : α → Result Json) :
     Result (Reference.Slots × Reference.Memory) := do
   let d := entry.proc.decl
   let label := d.hostLabel
   let live := d.args.filter (·.live)
-  unless live.length == inputs.size do throw (inputArityError d.sourceName (live.map (label ·.name)) inputs.size)
-  entry.bindWith inputs.toList fun s v regions => do
+  unless live.length == inputs.length do throw (inputArityError d.sourceName (live.map (label ·.name)) inputs.length)
+  entry.bindWith inputs fun s v regions => do
     let s := {s with name := label s.name}
-    if s.ty.isHostBorrow then
-      let input ← hostInput entry.program.records s.name s.ty v
-      return ← bindHostInput entry.program s.ty input regions
     if s.ty.isScalar || s.ty.isMemoryView then
-      let arg ← Argument.ofJson s v names
-      return ← arg.input.bindAtom s.ty regions
-    return (← ofJson entry.program.records names s.name s.ty v,regions)
+      return ← (← atom s v).input.bindAtom s.ty regions
+    let json ← (object v).mapError fun why => s!"{s.name}: {why}"
+    if s.ty.isHostBorrow then
+      let input ← hostInput entry.program.records s.name s.ty json
+      return ← bindHostInput entry.program s.ty input regions
+    return (← ofJson entry.program.records names s.name s.ty json,regions)
+
+def bindTyped (entry : HostEntry) (inputs : Array Json) (names : String → Option String := fun _ => none) :=
+  bindInputs entry inputs.toList names (fun s v => Argument.ofJson s v names) Except.ok
+
+def bindPositional (entry : HostEntry) (inputs : List String) (names : String → Option String) :=
+  bindInputs entry inputs names (fun s text => Argument.prepare s text names) Json.parse
 
 /-- A fault unwinds the frame. Earlier writes to borrowed regions survive. -/
-def runTyped (entry : HostEntry) (bound : Reference.Slots × Reference.Memory) (fuel := 100000) :
-    Result Json := do
+def runTyped (entry : HostEntry) (bound : Reference.Slots × Reference.Memory) (fuel := 100000)
+    (policy : RunPolicy := {}) (positional := false) : Result Json := do
   let d := entry.proc.decl
   -- Nested host strings also occupy byte regions. Remember each mutable input's own region.
   let args := d.args.zipIdx
@@ -141,14 +141,19 @@ def runTyped (entry : HostEntry) (bound : Reference.Slots × Reference.Memory) (
     guard s.ty.isExclusiveView
     let .byteView view ← bound.1[i]! | none
     return view.region
-  let (stop,mem) ← entry.invoke bound.1 {} fuel bound.2
+  let (stop,mem) ← entry.invoke bound.1 policy fuel bound.2
   let regions := outputs.toArray.map fun r => mem.regions[r]!.data.map UInt8.toNat
   match stop with
-  | .fault _ =>
+  | .fault why =>
+    if positional then throw why
     return Json.mkObj ([("status",toJson "trap")] ++ (if regions.isEmpty then [] else [("mutableBytes",toJson regions)]))
   | .returned ok slots =>
     let results := d.hostResults (vacantParams args) (!borrowed ·)
-    let read := fun (s : Slot) i => do encoded entry.program.records s.ty (← Reference.liveAt slots i)
+    let read := fun (s : Slot) i => do
+      if positional then
+        if let some rep := s.ty.hostResultRep? then
+          return toJson (rep.decode (← Reference.readScalar slots i))
+      encoded entry.program.records s.ty (← Reference.liveAt slots i)
     let payload ← (if ok then results.yes else results.no).toArray.mapM fun (s,i) => read s i
     let label := d.hostLabel
     let edits ← (args.filter (·.1.hostEdit)).toArray.mapM fun (s,i) => do return (label s.name,← read s i)

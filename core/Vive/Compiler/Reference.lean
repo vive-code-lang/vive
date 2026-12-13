@@ -21,9 +21,10 @@ def Service.flags? (p : Core.Checked) (args : List String)
   simp [flags?,no]
 
 def reference (p : Core.Checked) (args : List String)
-    (resolve : String → Core.Result String := Except.ok) : Core.Result String :=
+    (resolve : String → Core.Result String := Except.ok)
+    (names : String → Option String := fun _ => none) : Core.Result String :=
   match Service.flags? p args resolve with
-  | none => HostCall.runEntry p args resolve
+  | none => HostCall.runEntry p args resolve names
   | some flags => do
     let options ← Vive.Runtime.Service.RunOptions.parse {} flags
     let name ← resolve "main"

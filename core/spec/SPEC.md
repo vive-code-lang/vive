@@ -4740,7 +4740,7 @@ positional CLI. A native executable still takes no live inputs.
 | Entry | Reference policy | Options |
 | --- | --- | --- |
 | [Service](../Vive/Compiler/Service.lean) | Alternates unfinished siblings, chooses the first external branch and allows 100,000 steps. Reports status, physical rows and any protocol observations. | `--branch-false`, `--allocation-fails`, `--lost-ack` and `--cancel` exercise environment choices. |
-| [Positional](../Vive/Compiler/HostCall/Command.lean) | Defaults to 100,000 instructions and 1,048,576 live owner words plus buffer slots. Reports status, scalar results on success and any edited byte regions. | `--fuel N` sets the instruction budget, `--max-elements N` sets the allocation budget and `--deny-allocation N` refuses allocation attempt `N`, starting at zero. |
+| [Positional](../Vive/Compiler/HostCall/Command.lean) | Defaults to 100,000 instructions and 1,048,576 live owner words plus buffer slots. Reports the selected exit, its payload and edits. | `--fuel N` sets the instruction budget, `--max-elements N` sets the allocation budget and `--deny-allocation N` refuses allocation attempt `N`, starting at zero. |
 
 For a positional call, pass the procedure name followed by its live
 arguments in declaration order. Use decimal integers, `true` or `false`
@@ -4748,7 +4748,10 @@ for Booleans, `hex:0123` for a byte view and `span:10,20` for a
 read-only word span. `hex:` and `span:` denote empty views. The driver
 checks integer domains. An `f32` or `f64` input accepts a decimal
 rounded once at the declared precision or `bits:WORD` with an
-unsigned decimal or hexadecimal bit pattern of that width. Fuel exhaustion reports a tool error. A
+unsigned decimal or hexadecimal bit pattern of that width. Pass each public
+copyable record, variant or array as one [JSON value](../../surface/BUILDING.md#pass-inputs-to-an-entry).
+Use the same encoding for borrowed host text, records and slices.
+Fuel exhaustion reports a tool error. A
 budget-based allocation refusal follows the procedure's ordinary failure
 edge. Native code uses the platform allocator. The reference service
 policy selects one schedule from those allowed by the formal model.
@@ -4781,14 +4784,16 @@ loan checking. [Signature query](../../surface/README.md)
 
 The Core `declarations` command writes the checked interface to standard output and exits 0 on success. Source parse or type rejection exits 65 and reports its diagnostic on standard error. File or import I/O failure exits 1, and invalid command usage exits 2. A failed query yields no interface. [Declaration command](../design/checked-declarations.md)
 
-A positional call with one result returns `{"status":"ok","result":N}`
+A positional call with one scalar result returns `{"status":"ok","result":N}`
 on success. Boolean `false` publishes 0 and `true` publishes 1.
 An `f32` or `f64` publishes its complete IEEE encoding as an unsigned
 integer, including the sign of zero and any NaN payload.
-With zero or several results, `result` is an array in success result order.
+A public aggregate uses its typed JSON representation, including all
+nested scalar fields. With zero or several results, `result` is an array
+in success result order.
 Ordinary refusal sets `status` to `err` and `result` to null. A nonempty
 refusal payload adds `error`, a single value or an ordered array.
-On either exit `edits` maps editable scalar names to their final values.
+On either exit `edits` maps editable inline inputs to their final values.
 `mutableBytes` lists editable byte arrays in argument order. Each field is
 absent without corresponding inputs.
 [CLI and host examples](../bench/host-results/README.md#compare-success-refusal-and-fault)

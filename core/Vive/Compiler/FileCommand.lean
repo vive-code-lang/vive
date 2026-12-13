@@ -29,7 +29,7 @@ def run (other : List String → IO UInt32) : List String → IO UInt32
   | ["ssa", path, name] => CommandSource.query path fun p input => do
     let proc ← p.entry (← Entries.inspectFile p input.files input.files.texts.head!.1 name)
     return proc.graph.format proc.decl
-  | "run" :: path :: flags => CommandSource.query path fun p input => reference p flags (input.resolve p)
+  | "run" :: path :: flags => CommandSource.query path fun p input => reference p flags (input.resolve p) input.typeLabel
   | "check" :: _ | "check-exe" :: _ | "ssa" :: _ | ["run"] => usage []
   | args => other args
 

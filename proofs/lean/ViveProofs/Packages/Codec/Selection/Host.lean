@@ -36,8 +36,8 @@ theorem abi (p : Checked) (root : String) (inputs : List String) :
   rfl
 
 theorem run_entry (tokens : Headers p) (flags : List String) (resolve : String → Result String) :
-    runEntry (graph p) flags resolve = runEntry p flags resolve := by
-  simp only [runEntry,abi,HostCall.observeReference,host tokens]
+    runEntry (graph p) flags resolve names = runEntry p flags resolve names := by
+  simp only [runEntry,HostCall.prepareTyped,host tokens]
 
 private theorem first_missing (us : List Image) :
     (((us.map image).flatMap (·.members)).find? (·.body.isNone)) = ((us.flatMap (·.members)).find? (·.body.isNone)).map member := by
