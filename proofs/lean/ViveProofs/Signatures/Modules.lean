@@ -3,7 +3,7 @@ import Vive.Surface.Package.Signature
 import Vive.Core.Result
 
 namespace ViveProofs.Signatures
-open Lean Vive.Surface Vive.Surface.Package Vive.Surface.Driver
+open Lean Vive.Surface Vive.Surface.Package
 
 /-- Each input map entry is decoded before projection. Its key identifies
     the package and module recovered by the decoder. -/

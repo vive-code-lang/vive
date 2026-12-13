@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Package.Signature
+import Vive.Surface.Driver.SignatureJson
 
 namespace ViveProofs.Signatures
-open Lean Vive.Surface Vive.Surface.Package Vive.Surface.Driver
+open Lean Vive.Surface Vive.Surface.Driver
 
 /-- Restrict the report to the requested qualified name, if supplied. -/
 def selected (entry : Option String) (rows : List SignatureInfo) :=
