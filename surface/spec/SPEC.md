@@ -5317,7 +5317,7 @@ A `scope` starts one or more children. Each `name := spawn f(inputs)?` binds an 
 ```vive
 fn square(x:word):word => x * x
 
-pub fn norm3(a b c:word):word
+pub fn norm3(a b c:word):word !{spawn}
   scope
     first := spawn square(a)?
     second := spawn square(b)?

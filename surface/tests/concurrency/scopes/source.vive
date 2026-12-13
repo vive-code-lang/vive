@@ -9,7 +9,7 @@ fn optional(n:word):Digit
     return Missing(0)
   return Present(digit(n)?)
 
-pub fn run(a b c d:word) -> tag value:word
+pub fn run(a b c d:word) -> tag value:word !{spawn}
   scope
     units := spawn digit(a)?
     tens := spawn optional(b)?
