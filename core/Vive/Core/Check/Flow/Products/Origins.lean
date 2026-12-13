@@ -94,7 +94,7 @@ theorem Matched.nested (h : Matched c g) (layout : g.fields (g.ty dst) = some ts
     simp [Env.fields,shape,same,Option.bind_eq_some,guard] at layout
     simp [layout.1.1]
   have position : (if r.anchorField.isNone then child = root
-    else Typing.Found (r.rootProjection? g.records) fun j => s[child]? = some (.borrowed root j.1)) →
+    else Typing.Found (r.rootProjection? g.records) fun j => s[child]? = some (.borrowed root (some (.member j.1)))) →
       Typing.Position g s dst ix i (.exact root none) := by
     intro valid
     refine ⟨child,by rw [own]; rfl,r,by rw [shape]; exact same,root,rfl,?_⟩

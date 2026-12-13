@@ -38,34 +38,4 @@ theorem unrooted (src : Source g) (one : direct op) (types : Shape g op) (copies
   have position := named_write (fun _ => src.typed) src.fields types (required src named missing) copy write
   cases position <;> first | contradiction | exact (fresh _ _ rfl).elim
 
-private theorem direct_parent {r : Roots} (h : some (.exact a none) = some r) : r = .choices r.first r.roots.tail none := by
-  cases Option.some.inj h
-  rfl
-
-private theorem no_projection (types : Shape g op) (write : (.write,i) ∈ (operands op).1) (win : (g.ty i).isWindow)
-    (hit : loanSource op (g.ty i) = some r) : r = .choices r.first r.roots.tail none := by
-  cases op
-  case' object inner | host inner | destination inner => cases inner
-  case' caseOf _ _ _ loan => cases loan
-  case host.table _ _ rows =>
-    cases Option.some.inj hit
-    cases rows <;> rfl
-  case host.get =>
-    dsimp only [loanSource] at hit
-    split at hit <;> first | contradiction | exact direct_parent hit
-  case borrow =>
-    have dest := write_edit write
-    delta_facts at dest
-    subst i
-    obtain ⟨_,_,eq⟩ := Option.map_eq_some.mp types
-    rw [←eq] at win
-    contradiction
-  all_goals first | exact direct_parent hit | cases hit
-
-theorem borrowed_eq (types : Shape g op) (write : (.write,i) ∈ (operands op).1) (origin : loanSource op (g.ty i) = some r) :
-    borrowed g i r = issued g i r := by
-  unfold borrowed issued
-  cases g.roots i <;> cases win : (g.ty i).isWindow <;> try rfl
-  exact congrArg SlotState.loan (no_projection types write win origin).symm
-
 end Vive.Core.Check.Flow.Creation

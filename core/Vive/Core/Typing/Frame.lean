@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Loans.Projection
 import Vive.Core.Loans.Rebase
 import Vive.Core.Loans.Homes
 import Vive.Analysis.Membership.Decide
@@ -203,9 +204,16 @@ def Access (g : Env) (f : Frame) (op : Op) (role : IR.Role) (i : Nat) : Prop :=
 
 instance : Decidable (Access g f op role i) := by cases role <;> unfold Access <;> infer_instance
 
+def CanBorrow (f : Frame) (root : Roots) : Prop :=
+  match root with
+  | .exact i (some (.range r)) => r.available f i
+  | _ => Available f root.first
+
+instance : Decidable (CanBorrow f root) := by unfold CanBorrow; split <;> infer_instance
+
 def ExclusiveReads (g : Env) (f : Frame) (op : Op) : Prop :=
   restoresOctets op ∨ ∀ h ∈ f.toList.zipIdx, (g.ty h.2).isExclusiveView →
-    ∀ a ∈ (operands op).1, (a.1 matches .read | .update | .address | .actual) → a.2 ∉ h.1.parents
+    ∀ a ∈ (operands op).1, (a.1 matches .read | .update | .address | .actual) → a.2 ∈ h.1.parents → op.projectsApart a.2 h.1
 
 /-- A place that may change must be available and disjoint from the
     other operands. Admission and typing supply their own overlap test. -/
@@ -257,8 +265,9 @@ def loanSource (op : Op) (ty : Ty := .word) : Option Roots := match op with
   | .host (.table _ home rows) => some (LoanOrigin.choices home rows none)
   | .host (.get _ a _) => if ty == .bytes then some (.exact a none) else none
   | .openSpan _ a .. | .openSlice _ a .. | .borrowCell _ a .. | .compactLast _ a
-  | .object (.lend _ a ..) | .object (.view _ a ..) | .object (.project _ a ..) | .lendOctets _ a | .caseOf a _ _ true => some (.exact a none)
-  | .borrow _ a path => some (.exact a path.fieldsRev.getLast?)
+  | .object (.lend _ a ..) | .object (.view _ a ..) | .lendOctets _ a | .caseOf a _ _ true => some (.exact a none)
+  | .object (.project _ a _ pr) => some (.exact a (some (.range pr.range)))
+  | .borrow _ a path => some (.exact a path.loanField)
   | .openWindow w => some (.exact w.source none)
   | .destination (.claim _ view _) => some (.exact view none)
   | _ => none
@@ -382,7 +391,7 @@ def Position (g : Env) (f : Frame) (wrapper field child : Nat) (src : Roots) : P
     Found (match g.ty wrapper with | .named n _ => g.record n | _ => none) fun r =>
     Found (r.fieldOrigin? field src) fun parent =>
       if directParent r then own = parent
-      else Found (r.rootProjection? g.records) fun ix => f[own]? = some (.borrowed parent ix.1)
+      else Found (r.rootProjection? g.records) fun ix => f[own]? = some (.borrowed parent (some (.member ix.1)))
 
 instance : Decidable (Position g f w i j src) := by unfold Position; infer_instance
 
@@ -437,7 +446,7 @@ def Reads (g : Env) (f : Frame) (op : Op) : Prop :=
   (∀ i ∈ (operands op).2, Holds f i true) ∧
   (∀ ref ∈ (operands op).1, Access g f op ref.1 ref.2 ∧
     ((ref.1 matches .write) → ∀ src ∈ (writeRoots g op ref.2).toList,
-      From g f ref.2 src ∧ ((g.ty ref.2).isExclusiveView → Available f src.first))) ∧
+      From g f ref.2 src ∧ ((g.ty ref.2).isExclusiveView → CanBorrow f src))) ∧
   Separates g f op ∧ Obligations g f op
 
 instance : Decidable (Reads g f op) := by unfold Reads; infer_instance

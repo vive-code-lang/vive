@@ -78,9 +78,9 @@ private theorem immediate (types : HasOperands g op) (write : (.write,i) ∈ (op
     exact one all_.1 (.inl (window_loan (WindowHomes.sharesOctets_read (source:=g.ty h) (target:=g.ty d) shape).1))
   case host.table dst home rows =>
     refine ⟨?_, .inl (by rw [shape.1]; rfl)⟩
-    have parents : (LoanOrigin.choices home rows (none : Option Nat)).roots = home :: rows := by cases rows <;> rfl
+    have parents : (LoanOrigin.choices home rows (none : Option LoanField)).roots = home :: rows := by cases rows <;> rfl
     intro j mem
-    change j ∈ (LoanOrigin.choices home rows (none : Option Nat)).roots at mem
+    change j ∈ (LoanOrigin.choices home rows (none : Option LoanField)).roots at mem
     rw [parents] at mem
     apply all_ .address
     rcases List.mem_cons.mp mem with rfl | hit <;> simp [*]

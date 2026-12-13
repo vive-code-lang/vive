@@ -8,8 +8,8 @@ import Vive.Core.Reference.Typing.Loans.Publication
 namespace Vive.Core.Reference.Typed.Loans
 open Typing
 
-inductive Makes : Op → Nat → Nat → Option Nat → Prop
-  | place : Makes (.borrow dst src path) dst src path.fieldsRev.getLast?
+inductive Makes : Op → Nat → Nat → Option LoanField → Prop
+  | place : Makes (.borrow dst src path) dst src path.loanField
   | cell : Makes (.borrowCell dst src index_) dst src none
   | slice : Makes (.openSlice dst src a n) dst src none
   | compact : Makes (.compactLast dst src) dst src none

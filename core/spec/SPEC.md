@@ -1523,6 +1523,13 @@ For a resident array or buffer of `u8`, `view.open` can open a byte window direc
 
 [An array window in Surface](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields)
 uses this projection for each subscript in `rows[i].data[..]`.
+
+Two projections of one live typed descriptor may coexist. If either
+is exclusive, their byte intervals within a single element MUST be
+disjoint. Each interval includes the entire selected array or field.
+The indices need not match. If a loan has lost its precise field
+origin, it reserves the whole lender. Ordinary reads of a parent with
+a live exclusive loan remain forbidden.
 In `rows[i].data[first,count]`, the final window narrows the projected descriptor.
 
 A live `mutview<T>` can lend a shared `view<T>` of the same element type to a call. A fresh destination requires the exact result type. `view.project` can also expose the selected field as `bytes` or `mutbytes` in native object order. The selected object, including nested arrays and records, must have zero padding and admit every bit pattern. The source element is checked in full, including restricted siblings. A mutable byte loan requires a mutable source and retains the original parent.

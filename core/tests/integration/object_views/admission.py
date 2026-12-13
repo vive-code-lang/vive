@@ -63,6 +63,14 @@ fn increment(edit rows:mutview<Item<word>>, i:word) -> value:word
                            (fields.replace('y:array<u32', 'y:array<u16'), False),
                            (array_loan, True)):
         check(text, accepted)
+    views = fields.replace('edit row:Row', 'edit rows:mutview<Row>, i j:word').replace(
+        'row.x, edit row.y', 'rows[i].x[..], edit rows[j].y[..]')
+    check(views, True)
+    check(views.replace('rows[j].y', 'rows[j].x'), False, 'live mutable window')
+    shared = views.replace('edit a:mutview', 'a:view').replace(
+        'a[0] = 3', 'guard a[0] == 3').replace('edit rows[i].x', 'rows[i].x')
+    check(shared, True)
+    check(shared.replace('rows[j].y', 'rows[j].x'), False)
     typed = """fn fill(src:view<u32>, edit dst:mutview<u32>)
   dst[0] = src[0]
 fn use(edit xs:mutview<u32>)

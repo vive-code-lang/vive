@@ -26,7 +26,7 @@ private theorem input (op : Op) : ∀ pair ∈ (operands op).1, inspectedRole pa
 
 private theorem checked_inputs (ok : access c pc s loans op = .ok ())
     (ordinary : restoresOctets op = false) (enabled : loans.mutableRoots.isEmpty = false) :
-    ∀ i ∈ inspectionInputs op, loans.exclusiveRoot? c.places op i = none := by
+    ∀ i ∈ inspectionInputs op, loans.exclusiveRoot? c.places c.slots s op i = none := by
   unfold access at ok
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   cases place : c.places <;> simp only [place] at ok
@@ -43,14 +43,14 @@ private theorem checked_inputs (ok : access c pc s loans op = .ok ())
       contradiction
     rename_i no
     cases ran
-    exact ⟨⟨_,rfl⟩,by cases h : loans.exclusiveRoot? c.places op i <;> simp_all⟩
+    exact ⟨⟨_,rfl⟩,by cases h : loans.exclusiveRoot? c.places c.slots s op i <;> simp_all⟩
 
-/-- An operation cannot inspect the root of a live exclusive view,
-    including through a partition or an overlapping field projection. -/
+/-- Inspection of an exclusive root can select only a disjoint
+    field. A different inspected place cannot overlap the lender. -/
 theorem exclusiveInput (ok : access c pc s loans op = .ok ()) (ordinary : restoresOctets op = false)
     (index : loans.Indexed c.places c.slots s) (src : i ∈ inspectionInputs op)
     (bound : k < s.size) (view : c.slots[k]!.ty.isExclusiveView) (parent : j ∈ s[k]!.parents) :
-    i ≠ j ∧ ∀ ps, c.places = some ps → ps.inspects op i j = false := by
+    (i = j → op.projectsApart i s[k]!) ∧ (i ≠ j → ∀ ps, c.places = some ps → ps.inspects op i j = false) := by
   have has := index.exclusive.mpr ⟨k,bound,view,parent⟩
   have nonempty : loans.mutableRoots.isEmpty = false := Bool.eq_false_iff.mpr fun empty => by
     rw [Std.HashMap.contains_of_isEmpty empty] at has
@@ -58,15 +58,21 @@ theorem exclusiveInput (ok : access c pc s loans op = .ok ()) (ordinary : restor
   have checked := checked_inputs ok ordinary nonempty i src
   unfold PlaceLoans.exclusiveRoot? at checked
   split at checked <;> try contradiction
-  have apart : i ≠ j := by rintro rfl; contradiction
-  refine ⟨apart,fun ps place => Bool.eq_false_iff.mpr fun hit => ?_⟩
+  rename_i permit
+  constructor
+  · rintro rfl
+    simp [has] at permit
+    exact permit.2 ⟨k,bound⟩ view parent
+  intro different ps place
+  apply Bool.eq_false_iff.mpr
+  intro hit
   rw [place] at index checked
   have test := index.overlap parent bound (Bool.and_eq_true_iff.mp hit).1
   simp only [Option.bind,test,if_true] at checked
-  exact List.find?_eq_none.mp checked j (Std.HashMap.mem_keys.mpr (Std.HashMap.mem_iff_contains.mpr has)) hit
+  exact List.find?_eq_none.mp checked j (Std.HashMap.mem_keys.mpr (Std.HashMap.mem_iff_contains.mpr has)) (by simp [different,hit])
 
 def Protected (c : Config) (s : Live) (op : Op) :=
-  ∀ i < s.size, c.slots[i]!.ty.isExclusiveView → ∀ pair ∈ (operands op).1, inspectedRole pair.1 → pair.2 ∉ s[i]!.parents
+  ∀ i < s.size, c.slots[i]!.ty.isExclusiveView → ∀ pair ∈ (operands op).1, inspectedRole pair.1 → pair.2 ∈ s[i]!.parents → op.projectsApart pair.2 s[i]!
 
 def held (c : Config) (s : Live) := if c.loanStates then SlotState.hasLoan s else fun _ => false
 

@@ -1,11 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.LenderNames
+import Vive.Core.Loans.Field
 import Vive.Core.Typing.Environment
 
 /-! Resolve lexical lenders in the caller's frame or at a call's actual positions. -/
 namespace Vive.Core.Typing
 
-abbrev Roots := LoanOrigin Nat (Option Nat)
+abbrev Roots := FrameLoan
 
 -- Build the name list only for a slot with origins and share it across those roots.
 @[macro_inline] def origins (names : List String) (where_ : Nat → Nat) (s : Slot) : Option Roots :=

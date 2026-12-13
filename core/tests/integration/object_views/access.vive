@@ -398,6 +398,31 @@ pub fn fill_pairs(dst:mutview<Pair>, first stop:word)
 
 pub record Packet repr C data:array<u32,3> tags:array<u8,2> id:u16 derive copy forget
 
+pub record Envelope repr C packet:Packet ready:bool derive copy forget
+
+fn set_data(edit xs:mutview<u32>)
+  xs[1] = 73
+
+fn set_tags(edit xs:mutview<u8>)
+  xs[1] = 91
+
+fn write_both(edit xs:mutview<u32>, edit tags:mutview<u8>)
+  xs[0] = 11
+  tags[0] = 22
+
+pub fn fork_fields(edit raw:mutbytes, first second:word):word !{spawn}
+  rows := byte_view_mut<Envelope>(raw)?
+  invoke parallel set_data(edit rows[first].packet.data[..]) | set_tags(edit rows[second].packet.tags[..])?
+  return rows.len
+
+pub fn edit_fields(edit raw:mutbytes, first second:word):word
+  rows := byte_view_mut<Envelope>(raw)?
+  steps := 0
+  on fail return steps
+  write_both(edit rows[column(edit steps, first)?].packet.data[..],
+             edit rows[column(edit steps, second)?].packet.tags[..])?
+  return 10 + steps
+
 fn byte_size(data:bytes) -> n:word => data.len
 
 pub fn shift_packet(edit raw:mutbytes, offset:word) -> result:word

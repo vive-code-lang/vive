@@ -76,8 +76,8 @@ theorem loan_eq {a b : Roots} (same : (a == b) = true) : a = b := by
     change (x == u && (y == v && xs == vs)) = true at same
     simp_all
 
-theorem Parents.borrow (h : Parents c g) (out : borrowState c s i first none rest = .ok v) :
-    v = issued g i (.choices first rest none) := by
+theorem Parents.borrow (h : Parents c g) (out : borrowState c s i first field rest = .ok v) :
+    v = issued g i (.choices first rest field) := by
   simp only [borrowState] at out
   cases eq : (c.slot i).origins <;> simp only [eq] at out
   · cases Except.ok.inj out

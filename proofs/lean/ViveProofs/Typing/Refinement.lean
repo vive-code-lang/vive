@@ -148,18 +148,30 @@ theorem access_of_fits (fit : Fits g a b) (h : Access g b op role i) : Access g 
     · exact .inl (allowed.imp_right (holds_of_fits fit))
     exact .inr ⟨part, partitioned_of_fits fit split⟩
 
+/-- A merge may forget an interval, but cannot introduce one. -/
+private theorem retainedField {op : Op} (weak : Weakens slot s t)
+    (used : op.projectsApart i t) : op.projectsApart i s := by
+  rcases weak with rfl | ⟨_,rfl,_⟩ | ⟨_,_,bad,_⟩
+  · exact used
+  all_goals
+    unfold Op.projectsApart at used
+    split at used <;> try contradiction
+    have sep := used.2
+    unfold SlotState.apart at sep
+    split at sep <;> contradiction
+
 private theorem parents_in_merged (fit : Fits g a b) (slot : (s, i) ∈ a.toList.zipIdx) :
-    ∃ t, (t, i) ∈ b.toList.zipIdx ∧ s.parents ⊆ t.parents := by
+    ∃ t, (t, i) ∈ b.toList.zipIdx ∧ Weakens (g.slot i) s t := by
   have hit := List.mem_zipIdx_iff_getElem?.mp slot
   rw [Array.getElem?_toList] at hit
   obtain ⟨t, target, weak⟩ := slot_in_merged fit hit
-  exact ⟨t, List.mem_zipIdx_iff_getElem?.mpr (by simpa using target), States.parents weak⟩
+  exact ⟨t, List.mem_zipIdx_iff_getElem?.mpr (by simpa using target), weak⟩
 
 theorem separates_of_fits (fit : Fits g a b) (h : Separates g b op) : Separates g a op := by
   refine ⟨h.1.imp_right ?_, h.2.imp_right (fun rest => rest.imp_right ?_)⟩
   · rintro separate ⟨s, i⟩ slot exclusive operand member role parent
     obtain ⟨t, merged, sub⟩ := parents_in_merged fit slot
-    exact separate (t, i) merged exclusive operand member role (sub parent)
+    exact retainedField sub (separate (t, i) merged exclusive operand member role (States.parents sub parent))
   · intro separate
     dsimp only [PlaceAccess] at separate ⊢
     intro operand member writing
@@ -168,7 +180,7 @@ theorem separates_of_fits (fit : Fits g a b) (h : Separates g b op) : Separates 
     intro s slot i parent
     obtain ⟨k, hit⟩ := List.mem_iff_getElem?.mp slot
     obtain ⟨t, merged, sub⟩ := parents_in_merged fit (s := s) (i := k) (List.mem_zipIdx_iff_getElem?.mpr hit)
-    exact parents t (List.fst_mem_of_mem_zipIdx merged) i (sub parent)
+    exact parents t (List.fst_mem_of_mem_zipIdx merged) i (States.parents sub parent)
 
 /-! ## Loan contracts at calls and returns -/
 
@@ -224,7 +236,7 @@ theorem path_formal_of_fits (fit : Fits g a b) (h : Formal g b q args i s) : Pat
   refine ⟨holds_of_fits fit held, fun h => available_of_fits fit (access h), ?_, ?_⟩
   · rintro writes ⟨state, j⟩ slot parent
     obtain ⟨t, merged, sub⟩ := parents_in_merged fit slot
-    exact mutable writes (t, j) merged (sub parent)
+    exact mutable writes (t, j) merged (States.parents sub parent)
   · intro src member
     have need := origins src member
     split <;> rename_i mode <;> simp only [mode, if_true, if_false] at need
@@ -466,7 +478,7 @@ theorem PathReads.formals (h : PathReads g f (.call name types args windows)) :
   h.obligations
 
 theorem PathReads.borrow (h : PathReads g f (.borrow dst parent path)) :
-    PathFrom g f dst (.exact parent path.fieldsRev.getLast?) := by
+    PathFrom g f dst (.exact parent path.loanField) := by
   apply h.backing
   intro t read
   have slot := (read.2.1 (.write, dst) (List.mem_cons_of_mem _ List.mem_cons_self)).2

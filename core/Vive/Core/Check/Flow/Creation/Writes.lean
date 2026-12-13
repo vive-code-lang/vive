@@ -37,12 +37,12 @@ private theorem created (src : Source g) (one : direct op) (types : HasOperands 
   rw [ordinary one child]
   have here := write_edit write
   have loaned (free : ∀ a d, op ≠ .move a d) :
-      (loanSource op (g.ty i)).elim .live (borrowed g i) =
+      (loanSource op (g.ty i)).elim .live (issued g i) =
       (loanSource op (g.ty i)).elim ((g.roots i).elim .live .loan) (issued g i) := by
     cases loan : loanSource op (g.ty i)
     · rw [unrooted src one types.1 copies free write loan]
       rfl
-    exact borrowed_eq types.1 write loan
+    rfl
   cases op
   case' destination inner => cases inner
   case move => rfl

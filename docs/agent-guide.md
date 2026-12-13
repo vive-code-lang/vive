@@ -396,7 +396,7 @@ pub fn second(x y:word): word
 
 `&T` grants shared access. Lending a stored `destinations<T>` arena requires an editable owner because the reference can reserve and fill slots. `&B@pair` borrows from the caller’s pair, even for owning B. Temporaries cannot back results. Given `r:&T`, **`return &r` lends T again**. `second` reads the returned integer into a word. `dup value r` requires copyable T.
 
-Keep parents live. End loans by scope or `drop` before moving, dropping, reallocating or editing the backing. Readers may overlap. Write disjoint fields or windows. `edit r:&T` edits the descriptor only.
+End loans before moving, dropping, reallocating or editing the parent. Readers may overlap. `fill(edit rows[i].x[..], edit rows[j].y[..])?` checks both rows and lends disjoint fields. `edit r:&T` edits the descriptor only.
 
 ### Sum types
 

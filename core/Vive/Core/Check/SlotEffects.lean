@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Loans.Projection
 import Vive.SystemViewCheck
 import Vive.Core.Check.Positions
 import Vive.Core.IR.ExitMasks
@@ -28,6 +29,9 @@ variable (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
 
 def requireAvailable (i : Nat) : Result Unit := do
   if held i then throw (loanConflict scope pc s i (·.retains i))
+
+def requireField (i : Nat) (r : FieldRange) : Result Unit := do
+  if held i && !r.available s i then throw (loanConflict scope pc s i fun slot => slot.retains i && !slot.apart r)
 
 /-- Moving or mutating a value requires exclusive access to the live slot. -/
 def requireExclusive (i : Nat) : Result Unit := do
@@ -194,10 +198,11 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
     return mark s ticket false
   | .object (.beginPrefix dst _) => unchanged do fresh dst; pure (mark s dst true)
   | .object (.write view idx src _) => unchanged do need view; word idx; read src; pure s
-  | .object (.project dst src index _) => unchanged do
+  | .object (.project dst src index pr) => unchanged do
     fresh dst; read src; word index
-    if (slot dst).ty.isExclusiveView then available src
-    pure (s.set! dst (← borrowState scope s dst src))
+    let r := pr.range
+    if (slot dst).ty.isExclusiveView then requireField scope pc held s src r
+    pure (s.set! dst (← borrowState scope s dst src (some (.range r))))
   | .object (.view dst src first count _) => unchanged do
     fresh dst; read src; word first; word count
     if (slot dst).ty.isExclusiveView then available src
@@ -257,7 +262,7 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
         return s.set! dst (.child src first)
     pure (s.set! dst (← borrowState scope s dst src))
   | .borrow dst src path => unchanged do
-    fresh dst; read src; pure (s.set! dst (← borrowState scope s dst src path.fieldsRev.getLast?))
+    fresh dst; read src; pure (s.set! dst (← borrowState scope s dst src path.loanField))
   | .compactLast dst src => unchanged do
     fresh dst; read src; pure (s.set! dst (← borrowState scope s dst src))
   | .borrowCell dst src idx => unchanged do

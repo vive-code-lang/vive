@@ -179,9 +179,9 @@ theorem pair_protects_both {slots : Array SlotState} {i left right : Nat}
 /-- Packing and unpacking a nested position both require a direct projection
     of the same field from the same outer view. A shared ancestor is insufficient. -/
 def checkField (held : SlotState) (root index : Nat) : Result Unit :=
-  if held = .borrowed root (some index) then .ok () else .error "scoped field belongs to a different projection"
+  if held = .borrowed root (some (.member index)) then .ok () else .error "scoped field belongs to a different projection"
 
-@[simp] theorem checkField_ok : checkField held root index = .ok () ↔ held = .borrowed root (some index) := by
+@[simp] theorem checkField_ok : checkField held root index = .ok () ↔ held = .borrowed root (some (.member index)) := by
   unfold checkField
   split <;> simp_all
 
@@ -189,7 +189,7 @@ theorem field_identifies_view_and_index {held : SlotState}
     (a : checkField held root index = .ok ()) (b : checkField held other field = .ok ()) :
     root = other ∧ index = field := by
   have same := LoanOrigin.exact.inj (SlotState.loan.inj ((checkField_ok.mp a).symm.trans (checkField_ok.mp b)))
-  exact ⟨same.1, Option.some.inj same.2⟩
+  exact ⟨same.1, LoanField.member.inj (Option.some.inj same.2)⟩
 
 end ScopedRecords
 end Vive.Core

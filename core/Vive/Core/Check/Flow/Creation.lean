@@ -10,29 +10,13 @@ import Vive.Core.Typing.Delta.Plain
 namespace Vive.Core.Check.Flow.Creation
 
 open Result
-open Typing (Env Roots changes applyChanges loanSource writeState)
-
-def borrowed (g : Env) (dst : Nat) (src : Roots) :=
-  match g.roots dst with
-  | none => SlotState.loan src
-  | some named => if (g.ty dst).isWindow then .fromOrigins src.first src.roots.tail else .loan named
-
-theorem issuance (p : Parents c g) (ok : borrowState c s dst src field others = .ok v) :
-    v = borrowed g dst (.choices src others field) := by
-  simp only [borrowState] at ok
-  cases eq : (c.slot dst).origins <;> simp only [eq] at ok
-  · rw [borrowed,p.none_ _ eq]
-    exact (Except.ok.inj ok).symm
-  obtain ⟨ns,declared,ok⟩ := bind_ok ok
-  rw [borrowed,p.named _ _ _ eq declared,←p.ty]
-  split at ok <;> try contradiction
-  split at ok <;> cases Except.ok.inj ok <;> cases others <;> simp [*,SlotState.fromOrigins,LoanOrigin.choices,LoanOrigin.first,LoanOrigin.roots]
+open Typing (Env Roots changes applyChanges loanSource issued writeState)
 
 def creates (g : Env) (op : Op) (i : Nat) : SlotState :=
   match op with
   | .move .. => (g.roots i).elim .live .loan
   | .destination (.claim _ view _) | .openSpan _ view .. => .borrowed view
-  | _ => (loanSource op (g.ty i)).elim .live (borrowed g i)
+  | _ => (loanSource op (g.ty i)).elim .live (issued g i)
 
 def noChild (d : Proc) : Op → Prop
   | .openSlice _ src start count => ChildLoans.window? d src start count = none
@@ -83,7 +67,7 @@ theorem produced (p : Parents c g) (fixed : Edits.repeated op = false) (apart : 
     | apply Edits.out
     | apply Edits.failed
     | apply Edits.with_result; intro _ _
-    | rename_i eq; rw [issuance p eq]
+    | rename_i eq; rw [p.borrow eq]
     | split
     | contradiction
 

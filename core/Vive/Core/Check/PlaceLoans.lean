@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Loans.Projection
 import Vive.Core.Check.PlaceKeys
 import Vive.Core.Check.Flow.Operands
 import Vive.Core.Loans.State
@@ -110,10 +111,16 @@ def Places.inspects (ps : Places) (op : Op) (i lender : Nat) : Bool :=
       b.covers selected || selected.covers b
     | _ => true
 
+def SeparateFields (slots : Array Slot) (s : Array SlotState) (op : Op) (i : Nat) : Prop :=
+  (op matches .object (.project ..)) ∧
+  ∀ k : Fin s.size, slots[k.val]!.ty.isExclusiveView → i ∈ s[k.val]!.parents → op.projectsApart i s[k.val]!
+
+instance : Decidable (SeparateFields slots s op i) := by unfold SeparateFields; infer_instance
+
 @[inline] def PlaceLoans.exclusiveRoot? (loans : PlaceLoans) (places : Option Places)
-    (op : Op) (i : Nat) : Option Nat :=
-  if loans.mutableRoots.contains i then some i else
+    (slots : Array Slot) (s : Array SlotState) (op : Op) (i : Nat) : Option Nat :=
+  if loans.mutableRoots.contains i && !decide (SeparateFields slots s op i) then some i else
     places.bind fun ps =>
-      if loans.overlaps ps i then loans.mutableRoots.keys.find? (ps.inspects op i) else none
+      if loans.overlaps ps i then loans.mutableRoots.keys.find? (fun j => i != j && ps.inspects op i j) else none
 
 end Vive.Core.Check

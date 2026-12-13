@@ -117,7 +117,7 @@ theorem Links.primitive [Resources] (links : Links g f s) (rule : Rule g f op) (
       have from_ := ((rule.reads.2.1 _ issue.port).2 rfl _ (Option.mem_toList.mpr made.source)).1
       exact links.publish (src := .exact j path) kept (made.retained rule direct ran) (made.derived rule empty ran status) from_
         (rule.published direct.independent kind issue made.source ne) kind ne
-    · let src := LoanOrigin.choices home rows (none : Option Nat)
+    · let src := LoanOrigin.choices home rows (none : Option LoanField)
       have source : writeRoots g (.host (.table i home rows)) i = some src := rfl
       have roots : src.roots = home :: rows := by cases rows <;> rfl
       have shape := rule.types.1

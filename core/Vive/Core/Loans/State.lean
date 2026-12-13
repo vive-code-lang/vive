@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Std.Data.HashSet.Lemmas
-import Vive.Core.IR.LoanOrigin
+import Vive.Core.Loans.Field
 
 namespace Vive.Core
 
@@ -10,7 +10,7 @@ inductive SlotState where
   | vacant | live | maybeScalar
   | partitioned (roots : List Nat) (resource : Bool)
   | child (owner first : Nat)
-  | loan (origin : LoanOrigin Nat (Option Nat))
+  | loan (origin : FrameLoan)
   /-- The empty set of possible lenders in the frame lattice. A
       checked release establishes a nonempty set for each rebase. -/
   | unresolved
@@ -20,7 +20,7 @@ inductive SlotState where
 instance : BEq SlotState := ⟨fun a b =>
   withPtrEq a b (fun _ => decide (a = b)) (by intro h; simp [h])⟩
 
-@[match_pattern] abbrev SlotState.borrowed (parent : Nat) (field : Option Nat := none) : SlotState :=
+@[match_pattern] abbrev SlotState.borrowed (parent : Nat) (field : Option LoanField := none) : SlotState :=
   .loan (.exact parent field)
 @[match_pattern] abbrev SlotState.alternatives (first second : Nat) (rest : List Nat) : SlotState :=
   .loan (.alternatives first second rest)
@@ -46,7 +46,7 @@ def SlotState.retains (state : SlotState) (origin : Nat) : Bool :=
 def SlotState.hasLoan (slots : Array SlotState) (origin : Nat) : Bool :=
   slots.any (·.retains origin)
 
-def SlotState.fromOrigins (first : Nat) (others : List Nat) (field : Option Nat := none) : SlotState :=
+def SlotState.fromOrigins (first : Nat) (others : List Nat) (field : Option LoanField := none) : SlotState :=
   .loan (.choices first others field)
 
 def SlotState.isRead : SlotState → Bool

@@ -75,20 +75,34 @@ theorem duties (one : simple op) (roots : Typing.Plain.Unbound g) :
   intro _ _ origin mem
   simp [roots b] at mem
 
-def guard (ty : Nat → Ty) : Op → Option Nat
-  | .lendOctets dst src | .openWindow ⟨dst,src,_,_,_⟩ => if (ty dst).byteCarrier == .mutbytes then some src else none
-  | .object (.lend dst src ..) | .object (.view dst src ..) | .object (.project dst src ..) => if (ty dst).isExclusiveView then some src else none
+def guard (ty : Nat → Ty) : Op → Option FrameLoan
+  | .lendOctets dst src | .openWindow ⟨dst,src,_,_,_⟩ => if (ty dst).byteCarrier == .mutbytes then some (.exact src none) else none
+  | .object (.lend dst src ..) | .object (.view dst src ..) => if (ty dst).isExclusiveView then some (.exact src none) else none
+  | .object (.project dst src _ pr) => if (ty dst).isExclusiveView then some (.exact src (some (.range pr.range))) else none
   | _ => none
 
 def Guarded (g : Env) (op : Op) :=
   ∀ pair ∈ (Typing.operands op).1, (pair.1 matches .write) → (g.ty pair.2).isExclusiveView →
-    ∀ src ∈ (Typing.writeRoots g op pair.2).toList, guard g.ty op = some src.first
+    ∀ src ∈ (Typing.writeRoots g op pair.2).toList, guard g.ty op = some src
 
 instance : Decidable (Guarded g op) := by unfold Guarded; infer_instance
 
-theorem guard_free (scope : TransferScope) (g : Env) (ty : ∀ i, g.ty i = (scope.slot i).ty)
+private theorem fieldAvailable (ok : requireField c pc (SlotState.hasLoan s) s i r = .ok u) :
+    r.available s i := by
+  by_cases active : SlotState.hasLoan s i
+  · unfold requireField at ok
+    split at ok <;> try contradiction
+    rename_i allowed
+    simpa [active] using allowed
+  · apply FieldRange.available_iff.mpr
+    intro state member parent
+    have free : Free s i := Bool.eq_false_iff.mpr active
+    have absent := free.available (w := none) state member parent
+    simp [Typing.Found] at absent
+
+theorem guard_available (scope : TransferScope) (g : Env) (ty : ∀ i, g.ty i = (scope.slot i).ty)
     (needed : guard g.ty op = some src) :
-    Ensures (fun _ => Free s src) (transfer scope pc (SlotState.hasLoan s) s op) := by
+    Ensures (fun _ => Typing.CanBorrow s src) (transfer scope pc (SlotState.hasLoan s) s op) := by
   cases op
   case' object a => cases a
   case' openWindow w => obtain ⟨_,_,_,_,series⟩ := w; cases series
@@ -101,7 +115,7 @@ theorem guard_free (scope : TransferScope) (g : Env) (ty : ∀ i, g.ty i = (scop
     rw [ty] at yes
     simp only [transfer,yes,if_true,bind_assoc,ensures_bind,ensures_pure]
     intros
-    exact available (by assumption)
+    first | exact fieldAvailable (by assumption) | exact (available (by assumption)).available
 
 def Sources (g : Env) (s : Live) (op : Op) :=
   ∀ ref ∈ (Typing.operands op).1, (ref.1 matches .write) →
@@ -117,7 +131,7 @@ theorem Sources.call : Sources g s (.call n ts args ws) := by
 
 theorem Queries.reads (queried : Queries c s op) (duty : Obligations g s op) (restore : restoresOctets op = false)
     (roots : Sources g s op) (reuse : Reuse c g) (width : s.size = g.slots.size)
-    (source : ∀ i, guard g.ty op = some i → Free s i) (types : HasOperands g op) (results : Guarded g op) (apart : Separates g s op) :
+    (source : ∀ src, guard g.ty op = some src → Typing.CanBorrow s src) (types : HasOperands g op) (results : Guarded g op) (apart : Separates g s op) :
     Reads g s op := by
   obtain ⟨words,queries⟩ := queried.operands
   refine ⟨fun i mem => (holds_iff (width ▸ (types.2.2 i mem).1)).mpr (words i mem),?_,apart,duty⟩
@@ -125,7 +139,7 @@ theorem Queries.reads (queried : Queries c s op) (duty : Obligations g s op) (re
   refine ⟨(queries _ mem).access restore reuse width (types.2.1 _ mem),fun writing src get => ?_⟩
   refine ⟨roots ref mem writing src get,?_⟩
   intro exclusive
-  exact (source _ (results ref mem writing exclusive src get)).available
+  exact source _ (results ref mem writing exclusive src get)
 
 theorem checked_reads (h : transfer c pc (SlotState.hasLoan s) s op = .ok out)
     (queried : Queries c s op) (duty : Obligations g s op) (restore : restoresOctets op = false)
@@ -134,7 +148,7 @@ theorem checked_reads (h : transfer c pc (SlotState.hasLoan s) s op = .ok out)
     Reads g s op := by
   refine queried.reads duty restore roots reuse width ?_ types results apart
   intro src needed
-  have ok := guard_free (s:=s) (pc:=pc) c g ty needed
+  have ok := guard_available (s:=s) (pc:=pc) c g ty needed
   unfold Ensures at ok
   exact ok _ h
 

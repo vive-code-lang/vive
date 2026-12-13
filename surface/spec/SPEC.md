@@ -1911,7 +1911,11 @@ The inferred type is `view<T>`, or `mutview<T>` with `edit` and a mutable parent
 An array of `u8` also accepts a declared `bytes` or `mutbytes` destination.
 Each subscript in the path is evaluated once, from left to right.
 Core checks and opens each projection at that point, before evaluating
-the next subscript, cut or call argument. A write through the window remains
+the next subscript, cut or call argument. A call or parallel launch
+can borrow several fields through the same view. Each edited field
+MUST be disjoint from every other borrowed field within a row. The indices may
+differ or have effects. Each selection still checks its entire row.
+A write through the window remains
 visible on refusal and fault. A bare `edit rows[i].data` uses the row
 snapshot and has no writeback on fault.
 [Both forms and their exits](../../core/tests/integration/object_views/access.vive)

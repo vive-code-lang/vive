@@ -25,7 +25,7 @@ theorem Check.readOpening_source (ok : readOpening d s i = .ok u) : requireState
 def Check.newValue (d : Proc) (slot : Nat → Slot) (s : Live) (i : Nat) : Result Unit := do
   unless (slot i).canForget do requireState d s i false
 
-def Check.borrowState (scope : TransferScope) (s : Live) (dst src : Nat) (field : Option Nat := none)
+def Check.borrowState (scope : TransferScope) (s : Live) (dst src : Nat) (field : Option LoanField := none)
     (otherSources : List Nat := []) : Result SlotState := do
   let slot := scope.slot dst
   let some declared := slot.origins | return .fromOrigins src otherSources field
@@ -36,7 +36,7 @@ def Check.borrowState (scope : TransferScope) (s : Live) (dst src : Nat) (field 
   -- Preserve the *immediate* descriptor while it is live. The declared
   -- root establishes where this result may escape, but lending through
   -- a temporary must also suspend the temporary until its last use.
-  if slot.ty.isWindow then return .fromOrigins src otherSources
+  if slot.ty.isWindow then return .fromOrigins src otherSources field
   return .loan origins
 
 /-- A nested position retains the wrapper's exact view or its declared field

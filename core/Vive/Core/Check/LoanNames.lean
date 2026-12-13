@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Loans.Field
 import Vive.Core.Check.SlotNames
 import Vive.Core.DeferredIndex
 import Vive.SourceSlots.Names
@@ -7,7 +8,7 @@ import Vive.SourceSlots.Names
     declaration order at entry, transfers and returns. -/
 namespace Vive.Core.Check
 
-abbrev LoanReader := LoanOrigin String → Result (LoanOrigin Nat (Option Nat))
+abbrev LoanReader := LoanOrigin String → Result FrameLoan
 
 def resultLabel (slot : Slot) : String :=
   if slot.name == SourceSlots.anonymousResult then s!"result of type {slot.ty.spelling}"
@@ -16,7 +17,7 @@ def resultLabel (slot : Slot) : String :=
 def wrongOrigin (slot : Slot) (origins : LoanOrigin String) : String :=
   s!"reference {resultLabel slot} must derive from '{String.intercalate "|" origins.roots}'"
 
-def declaredLoan (d : Proc) (origins : LoanOrigin String) : Result (LoanOrigin Nat (Option Nat)) :=
+def declaredLoan (d : Proc) (origins : LoanOrigin String) : Result FrameLoan :=
   origins.mapM (slotIndex d) (fun _ => none)
 
 /-- Procedures with no named origins never build this table. -/
@@ -51,7 +52,7 @@ end LoanNames
 
 /-- Resolve a formal origin into the caller's argument slots. -/
 def actualRoots (d : Proc) (args : List Nat) (ns : LoanOrigin String) :
-    Result (LoanOrigin Nat (Option Nat)) :=
+    Result FrameLoan :=
   ns.mapM (fun n => do return args[← slotIndex d n]!) (fun _ => none)
 
 /-- A call shares the formal-name table and actual positions among

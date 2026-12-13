@@ -137,7 +137,7 @@ theorem mapped (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out) (
   refine (queries h r s w).reads duty ((restore op r).trans plain) roots reuse width ?_ types guards sep
   intro i need
   rw [(preserved r op).guarded] at need
-  have free := guard_free (pc:=pc) (s:=f) c g ty need
+  have free := guard_available (pc:=pc) (s:=f) c g ty need
   unfold Result.Ensures at free
   exact free _ ok
 

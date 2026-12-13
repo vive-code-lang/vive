@@ -41,6 +41,19 @@ def byte_probe(dll, calls, name, result_type, *inputs):
 def inline_arrays(dll, probe):
     edit = probe('packet_edit', word, word, word)
     before = bytes(range(16))
+    envelope = before + bytes([1, 0xBA, 0xDB, 0xED])
+    malformed = before + bytes([2, 0xBA, 0xDB, 0xED])
+    paint = probe('fork_fields', word, word, word)
+    body = before[:4] + struct.pack('=I', 73) + before[8:]
+    paint(envelope, (0, 0), 1, body[:13] + bytes([91]) + envelope[14:])
+    paint(envelope + malformed, (0, 1), None, envelope + malformed)
+
+    write = probe('edit_fields', word, word, word)
+    left = struct.pack('=I', 11) + envelope[4:]
+    right = envelope[:12] + bytes([22]) + envelope[13:]
+    write(envelope * 2, (1, 0), 12, right + left)
+    write(envelope + malformed, (1, 0), 1, envelope + malformed)
+    write(envelope + malformed, (0, 1), 2, envelope + malformed)
     windows = probe('field_windows', word, word, word)
     initial = before * 2
     # Both the array view and the original tags overlap the destination.

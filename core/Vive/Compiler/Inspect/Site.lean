@@ -53,9 +53,9 @@ def Effects.report (e : Effects) (q : CheckedProc) (types : List Ty) : Value :=
     ("withoutRefusal", encode (e.withoutErr.contains q.decl.name)),
     ("grants", grantReport q)]
 
-private def origin (roots : LoanOrigin String (Option Nat)) : Value :=
+private def origin (roots : LoanOrigin String (Option LoanField)) : Value :=
   let kind := match roots with | .exact .. => "exact" | .alternatives .. => "any" | .product .. => "pair"
-  let field := match roots with | .exact _ f => f | _ => none
+  let field := match roots with | .exact _ (some (.member i)) => some i | _ => none
   object [("kind", encode kind), ("parents", encode roots.roots), ("field", encode field)]
 
 private def declaredOrigin (slot : Slot) (name : String → String := id) : Option Value :=

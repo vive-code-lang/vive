@@ -151,7 +151,7 @@ theorem promote_width (c : Config) (ins : Instr) (input : Payload) :
   -- whole loan group. Children in that group still retain the view.
   if !loans.mutableRoots.isEmpty && !(op matches .returnOctets .. | .object (.restore ..)) then
     for src in inspectionInputs op do
-      if let some i := loans.exclusiveRoot? c.places op src then
+      if let some i := loans.exclusiveRoot? c.places c.slots s op src then
         let note := c.scope.loanNote pc s (fun j st => c.slots[j]!.ty.isExclusiveView && st.retains i)
         d.atInstruction pc (throw s!"'{c.slots[i]!.name}' has a live mutable window{note}")
 
