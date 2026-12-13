@@ -30,7 +30,7 @@ theorem Separated.tail (h : Separated (x :: xs)) : Separated xs := by
 /-- Numeric pieces in a type argument have a complete numeric spelling. -/
 def Numbers (xs : List Token) := ∀ t ∈ xs, t.text.front.isDigit → vocabulary.token "INT" t ∨ vocabulary.token "FLOAT" t
 
-theorem Numbers.located (stream : Grammar.Lexer.LocatedStream mode site src ts) : Numbers ts := by
+theorem Numbers.located (stream : Grammar.Lexer.LocatedStream site src ts) : Numbers ts := by
   intro t member start
   rcases stream.member member with eof | lexeme
   · rw [eof] at start

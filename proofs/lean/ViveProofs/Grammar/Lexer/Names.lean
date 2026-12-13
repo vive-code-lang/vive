@@ -47,7 +47,7 @@ private theorem nameEnd_longest (i : Offset start) (h : Suffix s i.val cs) :
       exact ⟨[], _, Run.stop (fun v => miss ((continued c).mpr v)), rfl⟩
 
 theorem name_longest (h : Suffix s pos (c :: cs)) (first : Lexical.Initial c) :
-    Recognized Name (c :: cs) (word s mode pos (s.getUtf8Byte pos h.inside)) := by
+    Recognized Name (c :: cs) (word s pos (s.getUtf8Byte pos h.inside)) := by
   have small := initial_ascii first
   obtain ⟨w, tail, best, end_⟩ := nameEnd_longest (Offset.first pos) (h.forward small)
   have longest : Longest Name (c :: cs) (c :: w) tail :=

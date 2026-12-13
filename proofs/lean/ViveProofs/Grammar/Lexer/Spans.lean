@@ -92,7 +92,7 @@ theorem decimalEnd_bound (i : Offset start) (inside : i.val ≤ s.utf8ByteSize) 
     span of actual input bytes, including at the end of the document. -/
 theorem word_span {s : String} (inside : pos < s.utf8ByteSize)
     (alnum : letter (s.getUtf8Byte pos inside) ∨ digit (s.getUtf8Byte pos inside)) :
-    let (stop, text) := word s mode pos (s.getUtf8Byte pos inside)
+    let (stop, text) := word s pos (s.getUtf8Byte pos inside)
     pos < stop.val ∧ stop.val ≤ s.utf8ByteSize ∧ text = s.extract ⟨pos⟩ ⟨stop.val⟩ := by
   unfold word
   dsimp only

@@ -102,7 +102,7 @@ def rowTokens (path source : String) (pos line column depth : Nat) (out : Array 
   let done := fun stop => .ok (out.push (site.token "<eof>"),stop)
   if h : pos < source.utf8ByteSize then
     if depth == 0 && source.getUtf8Byte pos h == Lexer.ascii '\n' then done ⟨pos+1,line⟩
-    else Lexer.scanStep source path true pos line column h fun i l c spelling =>
+    else Lexer.scanStep source path pos line column h fun i l c spelling =>
       match spelling with
       | none => rowTokens path source i.val l c depth out
       | some word => rowTokens path source i.val l c (Frame.Logical.Rows.depthAfter word depth) (out.push (site.token word))

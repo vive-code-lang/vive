@@ -28,7 +28,7 @@ private theorem block_span (h : Suffix s pos ('/' :: '*' :: cs)) (l k : Nat) :
   exact blockEnd_spec ((Offset.first pos).add 1) ((h.forward (by decide)).forward (by decide)) l (k+2)
 
 private theorem blank (small : Ascii c) :
-    Consumed (Category.space.form mode c) (c :: cs) pos site ((Offset.first pos).val,tick site c) := by
+    Consumed (Category.space.form c) (c :: cs) pos site ((Offset.first pos).val,tick site c) := by
   refine ⟨[c], cs, ⟨rfl, rfl, ?_⟩, ?_⟩
   · intro w _ _ eq
     change w = [c] at eq
@@ -36,15 +36,15 @@ private theorem blank (small : Ascii c) :
     exact Nat.le_refl _
   · simp [Offset.first, small.size]
 
-def Before (kind : Category) (mode : Bool) (site : Site) (c : Char) (cs : List Char) (action : Leading pos) : Prop :=
+def Before (kind : Category) (site : Site) (c : Char) (cs : List Char) (action : Leading pos) : Prop :=
   match action with
   | .visible b => b = lead c ∧ kind =
-      if c = 'b' ∧ cs.head? = some '"' then .binary else if mode = true ∧ Quote c then .quoted else .token
-  | .skip i l k => kind.visible = false ∧ Consumed (kind.form mode c) (c :: cs) pos site (i.val,.atPosition l k)
+      if c = 'b' ∧ cs.head? = some '"' then .binary else if Quote c then .quoted else .token
+  | .skip i l k => kind.visible = false ∧ Consumed (kind.form c) (c :: cs) pos site (i.val,.atPosition l k)
   | .unfinished => kind = .block ∧ Missing Block (c :: cs)
 
-theorem leading_spec (h : Suffix s pos (c :: cs)) (mode : Bool) (line col : Nat) :
-    Before (select mode c cs) mode (.atPosition line col) c cs (leading s mode pos line col h.inside) := by
+theorem leading_spec (h : Suffix s pos (c :: cs)) (line col : Nat) :
+    Before (select c cs) (.atPosition line col) c cs (leading s pos line col h.inside) := by
   have linePair := h.pair_eq (a := '/') (b := '/') (by decide) (by decide) (by decide)
   have blockPair := h.pair_eq (a := '/') (b := '*') (by decide) (by decide) (by decide)
   rw [leading,h.getByte]
@@ -65,7 +65,7 @@ theorem leading_spec (h : Suffix s pos (c :: cs)) (mode : Bool) (line col : Nat)
     rcases space with rfl | rfl | rfl <;> exact ⟨rfl,blank (by decide)⟩
   split
   · rename_i comment
-    have plain : Plain c := by rcases comment with ⟨_, rfl⟩ | ⟨rfl,_⟩ <;> decide
+    have plain : Plain c := by rcases comment with rfl | ⟨rfl,_⟩ <;> decide
     have got := line_span h plain line col
     exact ⟨rfl,got⟩
   split

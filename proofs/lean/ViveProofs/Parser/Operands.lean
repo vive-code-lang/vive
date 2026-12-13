@@ -16,8 +16,8 @@ theorem Ended.of_back (eof : s.tokens.back?.map (·.text) = some "<eof>") (live 
     rw [input, List.getLast?_drop, if_neg (by simpa using (Nat.not_le.mpr live)), Array.getLast?_toList, found]
   exact ⟨last, List.mem_of_getLast? e, eq⟩
 
-theorem Walk.located (w : Walk stops stack xs last) (stream : LocatedStream mode site src s.tokens.toList)
-    (split : input s = xs ++ rest) : ∀ x ∈ xs, Located mode site src x := by
+theorem Walk.located (w : Walk stops stack xs last) (stream : LocatedStream site src s.tokens.toList)
+    (split : input s = xs ++ rest) : ∀ x ∈ xs, Located site src x := by
   obtain ⟨body,eq,located⟩ := stream
   intro x inside
   have seen : x ∈ input s := by rw [split]; exact List.mem_append.mpr (.inl inside)
@@ -29,15 +29,15 @@ theorem Walk.located (w : Walk stops stack xs last) (stream : LocatedStream mode
     subst x
     exact (w.no_eof _ inside rfl).elim
 
-/-- For the actual mixed lexer, the word has a nonempty prefix of
+/-- For the actual lexer, the word has a nonempty prefix of
     original, maximal, located tokens and their exact rendered spelling.
     The complete suffix remains available at the returned position. -/
-theorem mixed_word_iff (scanned : lexMixed s.path src line = .ok s.tokens) (live : s.pos < s.tokens.size) :
+theorem lex_word_iff (scanned : lex s.path src line = .ok s.tokens) (live : s.pos < s.tokens.size) :
     Reads (Frame.parseWord stops) s text t ↔
       ∃ xs next rest, input s = xs ++ next :: rest ∧ Compound stops xs next ∧
         text.toList = xs.flatMap spelling ∧ t = forward s xs.length ∧
-        ∀ x ∈ xs, Located true (.atPosition line 1) src.toList x := by
-  have stream := Grammar.Lexer.lexMixed_located scanned
+        ∀ x ∈ xs, Located (.atPosition line 1) src.toList x := by
+  have stream := Grammar.Lexer.lex_located scanned
   rw [word_iff (Ended.of_back stream.back live)]
   constructor
   · rintro ⟨xs,next,rest,eq,valid,rfl,rfl⟩

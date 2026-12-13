@@ -5,7 +5,7 @@ import ViveProofs.Grammar.Lexer.Classes
     names and numeric operands use ASCII; quoted operands keep the
     whole delimited span through tokenization. -/
 namespace ViveProofs.Grammar.Lexer
-open Vive.Surface (Token Site lexMixed)
+open Vive.Surface (Token Site lex)
 
 def WordChar (c : Char) := Lexical.Initial c ∨ Digit false c ∨ c ∈ ['+', '-', '.']
 
@@ -90,7 +90,7 @@ theorem class_form {t : Token} (word : kind ≠ "FRAGMENT-TOKEN")
   · exact .inl (name_bare ((Lexical.group_tail_iff t).mp h).1)
   · contradiction
 
-private theorem WordChar.route (piece : WordChar c) (all : Run WordChar (c :: rest)) : select true c rest = .token := by
+private theorem WordChar.route (piece : WordChar c) (all : Run WordChar (c :: rest)) : select c rest = .token := by
   have tail : rest.head? ≠ some '"' := by
     intro hit
     rw [List.head?_eq_getElem?] at hit
@@ -101,15 +101,15 @@ private theorem WordChar.route (piece : WordChar c) (all : Run WordChar (c :: re
   simp [specials] at diff
   simp [select, Quote, diff, tail]
 
-private theorem WordChar.single (piece : WordChar c) : Lexeme true [c] := by
+private theorem WordChar.single (piece : WordChar c) : Lexeme [c] := by
   rcases piece with init | digit | mark
   · exact .name ⟨init,by simp⟩
   · exact .number (.integer (.decimal ⟨digit,.nil⟩))
-  · exact .punctuation (.one (.inl ((by decide : ∀ x ∈ ['+', '-', '.'], x ∈ singles) _ mark)))
+  · exact .punctuation (.one ((by decide : ∀ x ∈ ['+', '-', '.'], x ∈ singles) _ mark))
 
 /-- A sequence entirely in the unquoted alphabet has a scan with
     no skipped trivia and its pieces concatenate to the original text. -/
-private theorem Scan.join (h : Scan true path site xs result) (all : Run WordChar xs) :
+private theorem Scan.join (h : Scan path site xs result) (all : Run WordChar xs) :
     ∃ body : List Token, result = .ok (body ++ [(advance site xs).token "<eof>"]) ∧
       xs = body.flatMap (fun t => t.text.toList) := by
   induction h with
@@ -133,15 +133,15 @@ private theorem Scan.join (h : Scan true path site xs result) (all : Run WordCha
 def endToken (line : Nat) (text : String) := (advance (.atPosition line 1) text.toList).token "<eof>"
 
 theorem BareWord.tokens (h : BareWord text) (path : String) (line : Nat) :
-    ∃ body : List Token, lexMixed path text line = .ok (body ++ [endToken line text]).toArray ∧ body ≠ [] ∧
+    ∃ body : List Token, lex path text line = .ok (body ++ [endToken line text]).toArray ∧ body ≠ [] ∧
       text.toList = body.flatMap (fun t => t.text.toList) := by
-  obtain ⟨body,ok,parts⟩ := ((lexMixed_iff (source := text) (line := line) (path := path)).mp rfl).join h.2
+  obtain ⟨body,ok,parts⟩ := ((lex_iff (source := text) (line := line) (path := path)).mp rfl).join h.2
   have full : body ≠ [] := fun e => h.1 (by rw [parts,e]; rfl)
-  exact ⟨body,lexMixed_ok_iff.mpr (lexMixed_iff.mp ok),full,parts⟩
+  exact ⟨body,lex_ok_iff.mpr (lex_iff.mp ok),full,parts⟩
 
 theorem Quoted.tokens (q : Quoted text) (path : String) (line : Nat) :
-    lexMixed path text line = .ok #[(Site.atPosition line 1).token text,endToken line text] := by
-  apply lexMixed_ok_iff.mpr
+    lex path text line = .ok #[(Site.atPosition line 1).token text,endToken line text] := by
+  apply lex_ok_iff.mpr
   cases q with
   | plain eq mark tail =>
     rw [←List.append_nil text.toList,eq,Scan.quoted_iff mark tail,←eq]

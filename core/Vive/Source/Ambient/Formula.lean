@@ -107,7 +107,7 @@ def readFormulas (allowGroup : Bool) : Surface.Parse (Surface.Expr × List Surfa
 
 def ambientFormulas (p : IEEE.Precision) (source : List String) (allowGroup : Bool) :
     Result (IEEE.Expression × List IEEE.Expression) := do
-  let tokens ← Surface.lexFrame "<ambient>" (String.intercalate " " source) 1
+  let tokens ← Surface.lex "<ambient>" (String.intercalate " " source) 1
   let (first,rest) := (← Surface.Pass.finish (readFormulas allowGroup) {path := "<ambient>",tokens}).1
   return (← ambientExpr p first, ← rest.mapM (ambientExpr p))
 

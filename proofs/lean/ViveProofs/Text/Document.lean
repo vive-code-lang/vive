@@ -11,14 +11,14 @@ namespace ViveProofs.Text.Document
 open Vive.Surface
 open Authoring (Document)
 
-open Grammar.Lexer (Located LocatedStream lex_located lexMixed_located)
+open Grammar.Lexer (Located LocatedStream lex_located)
 
 structure TokenAt (text : String) (t : Token) (i : Nat) : Prop where
   point : At text t.toSite i
   bound : i + t.text.length ≤ text.length
   spelling : fragment text i (i + t.text.length) = t.text
 
-theorem token {text : String} (read : Located mode (.atPosition 1 1) text.toList t) :
+theorem token {text : String} (read : Located (.atPosition 1 1) text.toList t) :
     ∃ i, TokenAt text t i := by
   obtain ⟨pre,c,cs,rest,seen,_,best,eq⟩ := read
   have parts : text.toList = pre ++ t.text.toList ++ rest := by rw [seen.split,best.split,List.append_assoc]
@@ -30,7 +30,7 @@ theorem token {text : String} (read : Located mode (.atPosition 1 1) text.toList
   rw [loc,← at_iff]
   exact position_of_parts seen.split (by simp)
 
-theorem stream {text : String} (h : LocatedStream mode (.atPosition 1 1) text.toList ts) (mem : t ∈ ts)
+theorem stream {text : String} (h : LocatedStream (.atPosition 1 1) text.toList ts) (mem : t ∈ ts)
     (real : t.text ≠ "<eof>") : ∃ i, TokenAt text t i := by
   obtain ⟨body,rfl,found⟩ := h
   rcases List.mem_append.mp mem with m | m
@@ -39,9 +39,6 @@ theorem stream {text : String} (h : LocatedStream mode (.atPosition 1 1) text.to
 
 theorem lex_token (ok : lex path text 1 = .ok ts) (mem : t ∈ ts) (real : t.text ≠ "<eof>") :
     ∃ i, TokenAt text t i := stream (lex_located ok) (Array.mem_toList.mpr mem) real
-
-theorem mixed_token (ok : lexMixed path text 1 = .ok ts) (mem : t ∈ ts) (real : t.text ≠ "<eof>") :
-    ∃ i, TokenAt text t i := stream (lexMixed_located ok) (Array.mem_toList.mpr mem) real
 
 theorem TokenAt.stop (tokenAt : TokenAt text t i) :
     width (text.toList.take (i+t.text.length)) = width (text.toList.take i) + t.text.utf8ByteSize := by

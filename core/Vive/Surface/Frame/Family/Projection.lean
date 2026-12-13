@@ -57,7 +57,7 @@ def selectTokens (codes : Codes) (path : String) (ts : Array Token) (env : Subst
 
 def select (codes : Codes) (path : String) (row : ExpandedRow) (env : Substitution.Bindings) :
     Except String Family := do
-  selectTokens codes path (← lexFrame path row.text row.origin.number) env
+  selectTokens codes path (← lex path row.text row.origin.number) env
 
 def indent (row : ExpandedRow) := FamilyBody.padding row.text
 

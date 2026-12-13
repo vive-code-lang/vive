@@ -26,15 +26,15 @@ def inlineBody (h : Header) :=
 
 inductive Input (h : Header) (path source : String) (firstLine : Nat) (sites : Array Frame.RowOrigin) : Array Token → Prop
   | physical (whole : h.expression.isEmpty = true) (tokens : Array Token)
-      (read : Grammar.Lexer.Scan true path (.atPosition firstLine 1) source.toList (.ok tokens.toList))
+      (read : Grammar.Lexer.Scan path (.atPosition firstLine 1) source.toList (.ok tokens.toList))
       : Input h path source firstLine sites (privateTokens sites tokens true)
-  | inline (whole : h.expression.isEmpty ≠ true) (trivia : Grammar.Lexer.Silent true source.toList) :
+  | inline (whole : h.expression.isEmpty ≠ true) (trivia : Grammar.Lexer.Silent source.toList) :
       Input h path source firstLine sites (inlineBody h).toArray
 
 theorem Input.marker (h : Input header path source firstLine sites raw) : EndMarker raw := by
   cases h with
   | physical _ _ read =>
-    exact Marks.marker (mixed_terminal (Grammar.Lexer.lexMixed_ok_iff.mpr read)).last
+    exact Marks.marker (lex_terminal (Grammar.Lexer.lex_ok_iff.mpr read)).last
   | inline =>
     unfold EndMarker
     rw [←Array.getLast?_toList]
@@ -349,7 +349,7 @@ def Body (h : Header) (path source : String) (firstLine : Nat) (codes : Frame.Fa
   ∃ raw, Input h path source firstLine sites raw ∧ Prepared path (Frame.Logical.bodyTables codes sites) h.codeNames raw tokens h
 
 theorem inline_iff (h : Header) (ne : h.expression.isEmpty ≠ true) :
-    h.body path source firstLine codes sites = .ok out ↔ Grammar.Lexer.Silent true source.toList ∧
+    h.body path source firstLine codes sites = .ok out ↔ Grammar.Lexer.Silent source.toList ∧
       Prepared path (Frame.Logical.bodyTables codes sites) h.codeNames (inlineBody h).toArray out h := by
   simp only [Frame.Logical.Header.body,if_neg ne,bind_result,←expression_iff]
   constructor
@@ -362,20 +362,20 @@ theorem inline_iff (h : Header) (ne : h.expression.isEmpty ≠ true) :
     exact ⟨ts,scan,by simpa [Nat.not_lt.mpr few] using body⟩
 
 theorem extra_after_inline {source : String} (h : Header) (inline_ : h.expression.isEmpty ≠ true)
-    (scan : Grammar.Lexer.Scan true path (.atPosition firstLine 1) source.toList (.ok (x::y::rest))) :
-    Grammar.Lexer.Located true (.atPosition firstLine 1) source.toList x ∧
+    (scan : Grammar.Lexer.Scan path (.atPosition firstLine 1) source.toList (.ok (x::y::rest))) :
+    Grammar.Lexer.Located (.atPosition firstLine 1) source.toList x ∧
       h.body path source firstLine codes sites = failAt path x.toSite "S_SYNTAX" "unexpected indented text after an inline body" := by
   have loc := scan.locations
   have found := (loc.tokens.2 x (by simp)).2
-  have read : lexFrame path source firstLine = .ok (x::y::rest).toArray := Grammar.Lexer.lexMixed_ok_iff.mpr scan
+  have read : lex path source firstLine = .ok (x::y::rest).toArray := Grammar.Lexer.lex_ok_iff.mpr scan
   refine ⟨found,?_⟩
   rw [Frame.Logical.Header.body,read]
   simp [bind,Except.bind,inline_]
 
 theorem malformed_body {source : String} (h : Header)
-    (scan : Grammar.Lexer.Scan true path (.atPosition firstLine 1) source.toList (.error msg)) :
+    (scan : Grammar.Lexer.Scan path (.atPosition firstLine 1) source.toList (.error msg)) :
     h.body path source firstLine codes sites = .error msg := by
-  have read : lexFrame path source firstLine = .error msg := Grammar.Lexer.lexMixed_error_iff.mpr scan
+  have read : lex path source firstLine = .error msg := Grammar.Lexer.lex_error_iff.mpr scan
   rw [Frame.Logical.Header.body,read]
   rfl
 
@@ -383,7 +383,7 @@ theorem body_iff (h : Header) : h.body path source firstLine codes sites = .ok r
     Body h path source firstLine codes sites result := by
   unfold Body
   by_cases empty : h.expression.isEmpty = true
-  · simp only [Frame.Logical.Header.body,if_pos empty,bind_result,lexFrame,Grammar.Lexer.lexMixed_ok_iff,prepare_iff]
+  · simp only [Frame.Logical.Header.body,if_pos empty,bind_result,Grammar.Lexer.lex_ok_iff,prepare_iff]
     constructor
     · rintro ⟨ts,read,prepared⟩
       exact ⟨_,.physical empty ts read,prepared⟩

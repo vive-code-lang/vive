@@ -26,7 +26,7 @@ def Input (env : Bindings) (s start : Cursor) (arg : Option String) :=
   let key := s.tokens[s.pos]!.text
   let src := env.getD key ""
   if src.front == '[' && s.tokens[s.pos+1]?.any (·.text == "<eof>") then
-    ∃ tokens, lexFrame key src 1 = .ok tokens ∧ {path := key,tokens} = start ∧ some key = arg
+    ∃ tokens, lex key src 1 = .ok tokens ∧ {path := key,tokens} = start ∧ some key = arg
   else s = start ∧ none = arg
 
 theorem selectionInput_iff : selectionInput env s = .ok (start,arg) ↔ Input env s start arg := by

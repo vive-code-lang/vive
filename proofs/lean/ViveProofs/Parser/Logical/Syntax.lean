@@ -125,11 +125,11 @@ theorem value_syntax (forms : Supplies g shapes) (input : Ranked s.tokens) (scop
 
 /-- A mixed source with valid name, byte and argument spellings
     derives the expression grammar checked by the shape certificates. -/
-theorem mixed_syntax (forms : Supplies g shapes) (args : Applications.ArgumentForms g)
-    (source : lexMixed path text line = .ok s.tokens)
+theorem lex_syntax (forms : Supplies g shapes) (args : Applications.ArgumentForms g)
+    (source : lex path text line = .ok s.tokens)
     (lexical : LexicalInput s) (low : 0 < m)
     (read : ReadExpr m s e t) : AngleSyntax g (.ref "logical-value") s t := by
-  have scope : Scope g s := Scope.of_mixed source lexical args
-  exact value_syntax forms (lexMixed_ranked source) scope low read
+  have scope : Scope g s := Scope.of_lex source lexical args
+  exact value_syntax forms (lex_ranked source) scope low read
 
 end ViveProofs.Parser.Logical

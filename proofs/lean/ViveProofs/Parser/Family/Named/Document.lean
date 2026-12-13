@@ -21,7 +21,7 @@ theorem readLine_iff {p : Parse α} {spec : Reading α}
   unfold readLine
   constructor
   · intro valid
-    cases got : lexFrame path row lineNum with
+    cases got : lex path row lineNum with
     | error => simp [got,bind,Except.bind] at valid
     | ok ts =>
       cases call : Pass.finish p {path,tokens:=ts} with

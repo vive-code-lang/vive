@@ -19,7 +19,7 @@ def gap (tail : Substring) :=
     scanner's maximal token and trivia spans. -/
 def nextWord (source : String) (stop pos : Nat) : Except String (Option String) :=
   if h : pos < source.utf8ByteSize ∧ pos < stop then
-    Lexer.scanStep source "" true pos 1 1 h.1 fun i _ _ text =>
+    Lexer.scanStep source "" pos 1 1 h.1 fun i _ _ text =>
       if i.val > stop then .ok none
       else if text.isSome then .ok text
       else nextWord source stop i.val
@@ -47,7 +47,7 @@ def operation (ts : Array Token) (i : Nat) :=
 def control? (row : Substring) : Option String := do
   let key ← keyword? row
   if key == "for" || staged (some key) then return key
-  let ts ← (lexFrame "" row.toString 1).toOption
+  let ts ← (lex "" row.toString 1).toOption
   guard (isBinding ts 0)
   return "let"
 

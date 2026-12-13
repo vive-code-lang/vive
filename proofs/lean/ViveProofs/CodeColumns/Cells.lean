@@ -137,12 +137,12 @@ def rounded (p : IEEE.Precision) (raw : String) : IEEE.Raw p :=
   if raw.startsWith "-" then IEEE.negate p n else n
 
 def Decimal (raw : String) : Prop :=
-  ∃ t eof, Vive.Surface.lexFrame "" (magnitude raw) 1 = .ok #[t,eof] ∧ t.text = magnitude raw ∧ t.isBase10
+  ∃ t eof, Vive.Surface.lex "" (magnitude raw) 1 = .ok #[t,eof] ∧ t.text = magnitude raw ∧ t.isBase10
 
 theorem decimal_iff : decimalBits? p raw = some bits ↔ Decimal raw ∧ bits = rounded p raw := by
   unfold decimalBits? Decimal rounded magnitude
   dsimp only
-  generalize Vive.Surface.lexFrame "" (if raw.startsWith "-" then raw.drop 1 else raw) 1 = tagged
+  generalize Vive.Surface.lex "" (if raw.startsWith "-" then raw.drop 1 else raw) 1 = tagged
   rcases tagged with err | ⟨_ | ⟨t, _ | ⟨eof, _ | ⟨last,rest⟩⟩⟩⟩
   · change none = some bits ↔ _
     simp
@@ -164,14 +164,14 @@ theorem decimal_iff : decimalBits? p raw = some bits ↔ Decimal raw ∧ bits = 
 /-- The two decimal numerals meet the slash with no intervening space.
     The optional minus belongs to the ratio, including a zero numerator. -/
 def Ratio (raw : String) (n d : Nat) : Prop :=
-  ∃ a slash b eof, Vive.Surface.lexFrame "" (magnitude raw) 1 = .ok #[a,slash,b,eof] ∧
+  ∃ a slash b eof, Vive.Surface.lex "" (magnitude raw) 1 = .ok #[a,slash,b,eof] ∧
     a.isBase10 ∧ b.isBase10 ∧ slash.text = "/" ∧ a.text ++ "/" ++ b.text = magnitude raw ∧
     Text.Natural (a.text.replace "_" "") n ∧ Text.Natural (b.text.replace "_" "") d ∧ 0 < d
 
 theorem ratio_iff : ratio? raw = some (n,d) ↔ Ratio raw n d := by
   unfold ratio? Ratio magnitude
   dsimp only
-  generalize Vive.Surface.lexFrame "" (if raw.startsWith "-" then raw.drop 1 else raw) 1 = toks
+  generalize Vive.Surface.lex "" (if raw.startsWith "-" then raw.drop 1 else raw) 1 = toks
   rcases toks with err | ⟨_ | ⟨a, _ | ⟨slash, _ | ⟨b, _ | ⟨eof, _ | ⟨last,rest⟩⟩⟩⟩⟩⟩
   all_goals try {change none = some (n,d) ↔ _; simp}
   change (do

@@ -9,13 +9,13 @@ namespace ViveProofs.Parser.Family
 open Vive.Surface
 open Frame.FamilyBody (next)
 open Frame.StaticBlock (closing)
-open Grammar.Lexer (Scan lexMixed_ok_iff)
+open Grammar.Lexer (Scan lex_ok_iff)
 
-def Scanned (path text : String) (line : Nat) (ts : Array Token) := Scan true path (.atPosition line 1) text.toList (.ok ts.toList)
+def Scanned (path text : String) (line : Nat) (ts : Array Token) := Scan path (.atPosition line 1) text.toList (.ok ts.toList)
 
-theorem scanned_iff : lexFrame path text line = .ok ts ↔ Scanned path text line ts := lexMixed_ok_iff
+theorem scanned_iff : lex path text line = .ok ts ↔ Scanned path text line ts := lex_ok_iff
 
-theorem Scanned.terminal (h : Scanned path text line ts) : Terminal ts := mixed_terminal (scanned_iff.mpr h)
+theorem Scanned.terminal (h : Scanned path text line ts) : Terminal ts := lex_terminal (scanned_iff.mpr h)
 
 namespace Block
 
@@ -39,7 +39,7 @@ theorem capture_iff (live : start < lines.size) :
   constructor
   · intro ok
     simp only [bind,Except.bind,pure,Except.pure] at ok
-    cases scan : lexFrame path lines[start]! (start+1) with
+    cases scan : lex path lines[start]! (start+1) with
     | error => simp [scan] at ok
     | ok initial =>
       have line := scanned_iff.mp scan
@@ -51,7 +51,7 @@ theorem capture_iff (live : start < lines.size) :
         split at ok
         · contradiction
         next inside =>
-          cases full : lexFrame path (source lines start (Frame.FamilyBody.next lines closing (start+1)+1)) (start+1) with
+          cases full : lex path (source lines start (Frame.FamilyBody.next lines closing (start+1)+1)) (start+1) with
           | error => unfold source at full; simp only [full] at ok; contradiction
           | ok tokens =>
             have read := scanned_iff.mp full

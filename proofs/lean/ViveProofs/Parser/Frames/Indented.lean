@@ -30,11 +30,10 @@ def Source (scope : Frame.HeaderScope) (file : Option String) (text : String) (f
   let path := file.getD "<source>"
   ∃ ts, Headers.Scanned path first text ts ∧ Members scope file (cursor path first ts) ds
 
-/-- The actual parser succeeds exactly when located tokens from the
-mixed scanner, delimited into logical rows, have an
-interface, implementation or dynamic binding derivation. -/
+/-- The parser succeeds exactly when the tokens grouped into logical
+    rows have an interface, implementation or dynamic binding derivation. -/
 theorem indented_iff : indented file text first scope = .ok ds ↔ Source scope file text first ds := by
-  simp only [Source,indented_eq,except_bind_ok_iff,lexFrame,Grammar.Lexer.lexMixed_ok_iff,Headers.Scanned,
+  simp only [Source,indented_eq,except_bind_ok_iff,Grammar.Lexer.lex_ok_iff,Headers.Scanned,
     Prod.exists,finish_iff,pure,Except.pure,Except.ok.injEq,exists_and_right,exists_and_left,
     exists_eq_right,read_iff]
 
@@ -90,11 +89,11 @@ theorem complete_iff (scan : Headers.Scanned (file.getD "<source>") first text t
     let s := start file first ts
     indented file text first scope = .ok ds ↔ ∃ t, Interfaces.Form scope file (visibility s) (head s) ds t ∧ t.pos+1 = s.tokens.size := by
   dsimp only
-  have read := Grammar.Lexer.lexMixed_ok_iff.mpr scan
+  have read := Grammar.Lexer.lex_ok_iff.mpr scan
   rw [indented_iff]
   constructor
   · rintro ⟨raw,lexed,t,form,eof⟩
-    cases Except.ok.inj ((Grammar.Lexer.lexMixed_ok_iff.mpr lexed).symm.trans read)
+    cases Except.ok.inj ((Grammar.Lexer.lex_ok_iff.mpr lexed).symm.trans read)
     exact ⟨t,form,(exact_end form (whole scan).2).mp eof⟩
   · rintro ⟨t,form,last⟩
     exact ⟨ts,scan,t,form,(exact_end form (whole scan).2).mpr last⟩

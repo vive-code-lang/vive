@@ -158,7 +158,7 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
   return ({s with calls,shapes},ds)
 
 def Context.tokens (ctx : Context) (r : Row) : Except String (Array Token) := do
-  let ts ← lexFrame ctx.path r.slice.toString r.number
+  let ts ← lex ctx.path r.slice.toString r.number
   return if ctx.types.isEmpty then ts else dimensionTokens ctx.types ts
 
 def checkAssemblyHeader (ts : Array Token) (h : Frame.Logical.Header) : Except String Unit := do
@@ -220,7 +220,7 @@ def Context.header (ctx : Context) (s : Scope) (r : Row) := do
 
 def Context.hiddenName? (ctx : Context) (r : Row) : Except String (Option String) := do
   unless ctx.exportedOnly && Bodies.privateHead r.slice do return none
-  let tokens ← Surface.lexFrame ctx.path r.slice.toString r.number
+  let tokens ← Surface.lex ctx.path r.slice.toString r.number
   if (coreBody? tokens).isSome || (Frame.Logical.siblingAt? tokens (Frame.Logical.argumentStart tokens)).isSome then return none
   return some tokens[1]!.text
 

@@ -10,7 +10,7 @@ open Source (Line Declaration)
     The optional leading sign belongs to the whole value. -/
 def ratio? (raw : String) : Option (Nat × Nat) := do
   let magnitude := if raw.startsWith "-" then raw.drop 1 else raw
-  let .ok #[a,slash,b,_] := lexFrame "" magnitude 1 | none
+  let .ok #[a,slash,b,_] := lex "" magnitude 1 | none
   guard (a.isBase10 && b.isBase10 && slash.text == "/" && a.text ++ "/" ++ b.text == magnitude)
   let n ← (a.text.replace "_" "").toNat?
   let d ← (b.text.replace "_" "").toNat?

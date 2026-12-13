@@ -50,7 +50,7 @@ private theorem quoted_iff (xs : List Char) : quotedSymbol xs ↔ Lexer.ThroughQ
   | case4 => exact ⟨fun h => by contradiction, fun h => by cases h⟩
 
 /-- Physical names admit hyphens, or enclose the symbol between
-    backticks with the same delimiter rule as the mixed lexer. -/
+    backticks with the same delimiter rule as the lexer. -/
 def PhysicalName (text : String) := Name text true ∨
   ∃ cs, text.toList = '`' :: cs ∧ Lexer.ThroughQuote '`' cs
 

@@ -48,16 +48,16 @@ theorem Result.finish (read : Preserves p s) : Result s.path (Pass.finish p s) :
   | ok _ => trivial
   | error _ => exact read.failure got
 
-theorem Result.scan (h : Grammar.Lexer.Scan mode path pos cs out) : Result path out := by
+theorem Result.scan (h : Grammar.Lexer.Scan path pos cs out) : Result path out := by
   induction h with
   | eof => trivial
   | @consume c cs x _ site rem best live tail ih => cases rem <;> first | trivial | exact ih
   | reject => exact Result.syntaxError _ _
 
-theorem Result.lexFrame (path src n) : Result path (Vive.Surface.lexFrame path src n) := by
-  cases read : Vive.Surface.lexFrame path src n with
+theorem Result.lex (path src n) : Result path (Vive.Surface.lex path src n) := by
+  cases read : Vive.Surface.lex path src n with
   | ok _ => trivial
-  | error msg => exact Result.scan (Grammar.Lexer.lexMixed_error_iff.mp read)
+  | error msg => exact Result.scan (Grammar.Lexer.lex_error_iff.mp read)
 
 open scoped Vive.Analysis.ResultOrder
 open Lean.Order

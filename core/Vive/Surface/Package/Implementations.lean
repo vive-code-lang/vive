@@ -22,7 +22,7 @@ structure Claim where
 def Claim.read (file : String) (row : Source.Rows.Row) : Result Claim := do
   if let "implements" :: name :: "in" :: actuals := Source.lineTokens row.slice then
     return {name,actuals,raw := true}
-  let tokens ← lexFrame file row.slice.toString row.number
+  let tokens ← lex file row.slice.toString row.number
   let parse : Parse Claim := do
     expect "implements"
     let name ← reference
@@ -82,7 +82,7 @@ def declarations (file src : String) (prepared : Source.FrameSource) : Result (S
     if contracts.contains n then throw s!"{file}:{row.number}: duplicate shared declaration '{n}'"
     let body := (Source.Rows.indented row).1
     let empty ← if body.trim.isEmpty then pure true else
-      (lexFrame file body (row.number+1)).map fun ts => ts[0]?.any (·.text == "<eof>")
+      (lex file body (row.number+1)).map fun ts => ts[0]?.any (·.text == "<eof>")
     unless h.declaration.words.head? == some "proc" && proc.frame.logical.isSome && h.expression.isEmpty && empty do
       throw s!"{file}:{row.number}: a shared function declares its signature without a body"
     (checkLenders proc.frame).mapError fun reason => s!"{file}:{row.number}: {reason}"

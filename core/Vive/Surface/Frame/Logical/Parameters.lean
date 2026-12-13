@@ -329,7 +329,7 @@ def placeDefaults (known : PlaceTypes) : Parse PlaceTypes := do
   namedDefaults known .places
 
 def placeTypes (path : String) (line : Nat) (text : String) (known : PlaceTypes) : Except String PlaceTypes := do
-  return (← Pass.finish (placeDefaults known) {path,tokens := ← lexFrame path text line}).1
+  return (← Pass.finish (placeDefaults known) {path,tokens := ← lex path text line}).1
 
 def frameState : Parse String := do
   Surface.expect "%"

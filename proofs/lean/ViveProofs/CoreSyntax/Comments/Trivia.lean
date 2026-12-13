@@ -12,15 +12,15 @@ open Vive.Surface.Lexer (LineInfo inspectLine)
 inductive Trivia : List Char → Nat → Prop
   | eof : Trivia [] 0
   | lf : Trivia ('\n'::cs) 0
-  | more (other : c ≠ '\n') (quiet : (select true c cs).visible = false)
-      (best : Longest ((select true c cs).form true c) (c::cs) piece rest)
+  | more (other : c ≠ '\n') (quiet : (select c cs).visible = false)
+      (best : Longest ((select c cs).form c) (c::cs) piece rest)
       (moves : piece ≠ []) (next_ : Trivia rest n) :
       Trivia (c::cs) (piece.count '\n'+n)
 
 private theorem visible (kind : Category) (piece : List Char) : (kind.emitted piece).isSome = kind.visible := by
   cases kind <;> rfl
 
-private theorem unseen : (included info pos c cs piece).visible = false ↔ info.visible = false ∧ (select true c cs).visible = false := by
+private theorem unseen : (included info pos c cs piece).visible = false ↔ info.visible = false ∧ (select c cs).visible = false := by
   simp [included,visible]
 
 private theorem Inspection.quiet (h : Inspection xs pos info result) (eq : result = some final)

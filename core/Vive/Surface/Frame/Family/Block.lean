@@ -93,12 +93,12 @@ def closing (line : String) := line.trimLeft.startsWith "]"
 
 def header (path : String) (lines : Array String) (start : Nat) : Except String (Array Token × Nat) := do
   let number := start+1
-  let tokens ← lexFrame path lines[start]! number
+  let tokens ← lex path lines[start]! number
   unless tokens[tokens.size-2]?.any (·.text == "[") do return (tokens,number)
   let stop := FamilyBody.next lines closing number
   if stop == lines.size then failAt path (Site.atPosition number 1) "S_SYNTAX" "unterminated family rows"
   let text := String.intercalate "\n" (lines.extract start (stop+1)).toList
-  return (← lexFrame path text number,stop+1)
+  return (← lex path text number,stop+1)
 
 def read (path : String) (lines : Array String) (start : Nat)
     (scope : Option Family.Scope := none) : Except String StaticBlock := do

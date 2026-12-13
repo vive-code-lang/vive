@@ -88,7 +88,7 @@ private theorem read_fragments (delims : ∀ d ∈ stops, Delimiter d)
     symbol contributes its enclosed text. -/
 theorem assemble (t : Token) (h : BareWord t.text ∨ Quoted t.text) (delims : ∀ d ∈ stops, Delimiter d)
     (path : String) (line : Nat) :
-    ∃ tokens, lexMixed path t.text line = .ok tokens ∧
+    ∃ tokens, lex path t.text line = .ok tokens ∧
       Reads (Frame.parseWord stops) {path,tokens} (Frame.symbolText t) {path,tokens,pos := tokens.size-1} := by
   let eof := endToken line t.text
   rcases h with bare | quoted
@@ -112,7 +112,7 @@ theorem assemble (t : Token) (h : BareWord t.text ∨ Quoted t.text) (delims : �
 /-- The operand reader recovers a complete name or literal up to EOF. -/
 theorem class_word {t : Token} (word : kind ≠ "FRAGMENT-TOKEN")
     (h : Grammar.Lexical.vocabulary.token kind t) (path : String) (line : Nat) :
-    ∃ tokens, lexMixed path t.text line = .ok tokens ∧
+    ∃ tokens, lex path t.text line = .ok tokens ∧
       Reads (Frame.parseWord [",",")"]) {path,tokens} (Frame.symbolText t) {path,tokens,pos := tokens.size-1} :=
   assemble t (Grammar.Lexer.class_form word h) (by decide) path line
 

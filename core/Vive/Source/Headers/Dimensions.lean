@@ -54,7 +54,7 @@ where
     let slot := (text.dropWhile (· != '<')).dropWhile (· != ',')
     let mark := fun (s : Substring) => s.dropWhile (fun c => !(c matches ':' | '.' | '+' | '-' | '*' | '/' | '%' | '('))
     unless (mark slot).contains '>' || (mark (text.dropWhile (· != '['))).contains ']' do return counts
-    let .ok ts := lexFrame "" r.slice.toString r.number | return counts
+    let .ok ts := lex "" r.slice.toString r.number | return counts
     return (Frame.Dimension.uses ts).foldl (fun acc (i,stop) => acc.push (ts.extract i stop)) counts
 
 def dimensionTokens (env : Frame.TypeNames) (ts : Array Token) : Array Token := Id.run do

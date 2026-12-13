@@ -8,7 +8,7 @@ namespace Vive.Surface
 def decimalBits? (p : IEEE.Precision) (raw : String) : Option (IEEE.Raw p) := do
   let negative := raw.startsWith "-"
   let magnitude := if negative then raw.drop 1 else raw
-  let .ok #[t,_] := lexFrame "" magnitude 1 | none
+  let .ok #[t,_] := lex "" magnitude 1 | none
   guard (t.text == magnitude && t.isBase10)
   let bits := IEEE.ofDecimal p magnitude
   return if negative then IEEE.negate p bits else bits

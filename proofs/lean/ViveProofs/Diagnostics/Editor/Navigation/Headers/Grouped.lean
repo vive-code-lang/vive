@@ -8,9 +8,9 @@ open Vive.Core
 namespace Navigation.Headers
 open Vive.Editor
 
-open Vive.Surface (Token lexFrame)
+open Vive.Surface (Token lex)
 open Position (Before Spelling)
-open Grammar.Lexer (lexMixed_located)
+open Grammar.Lexer (lex_located)
 
 def real (ts : List Token) := ts.filter (·.text != "<eof>")
 
@@ -18,7 +18,7 @@ def onLine (ts : List Token) (n : Nat) := ts.filter (·.line == n)
 
 def below (ts : List Token) (n : Nat) := ts.filter (·.line > n)
 
-theorem real_at {text : String} {ts : Array Token} (stream : Grammar.Lexer.LocatedStream mode (.atPosition 1 1) text.toList ts.toList)
+theorem real_at {text : String} {ts : Array Token} (stream : Grammar.Lexer.LocatedStream (.atPosition 1 1) text.toList ts.toList)
     (mem : t ∈ real ts.toList) : Nonempty (Spelling text t) := by
   obtain ⟨found,no⟩ := List.mem_filter.mp mem
   obtain ⟨body,eq,all_⟩ := stream
@@ -29,8 +29,8 @@ theorem real_at {text : String} {ts : Array Token} (stream : Grammar.Lexer.Locat
   change ("<eof>" != "<eof>") = true at no
   simp at no
 
-theorem real_token (lexed : lexFrame path text 1 = .ok ts) (mem : t ∈ real ts.toList) : Nonempty (Spelling text t) :=
-  real_at (lexMixed_located lexed) mem
+theorem real_token (lexed : lex path text 1 = .ok ts) (mem : t ∈ real ts.toList) : Nonempty (Spelling text t) :=
+  real_at (lex_located lexed) mem
 
 theorem line_mono (lt : Before t v) : t.line ≤ v.line := by
   change t.line < v.line ∨ t.line = v.line ∧ _ at lt

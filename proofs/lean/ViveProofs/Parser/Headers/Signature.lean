@@ -6,7 +6,7 @@ import ViveProofs.Parser.Headers.Defaults
 /-! A reusable named signature carries the checked portion after
     the name and before the sentinel. It introduces no expression. -/
 namespace ViveProofs.Parser.Headers
-open Vive.Surface (Token Cursor validName lexFrame)
+open Vive.Surface (Token Cursor validName lex)
 open Vive.Surface.Frame (PlaceTypes)
 open Vive.Surface.Frame.Logical (Header Signatures readSignature checkSignature signature signatureTokens)
 
@@ -69,7 +69,7 @@ private theorem template_iff :
 
 theorem reusable_iff :
     signature path line text defaults table = .ok out ↔ Reusable path line text defaults table out := by
-  simp only [signature, signatureTokens, except_bind_ok_iff, lexFrame, Grammar.Lexer.lexMixed_ok_iff,
+  simp only [signature, signatureTokens, except_bind_ok_iff, Grammar.Lexer.lex_ok_iff,
     Reusable, Scanned, grouped_iff, template_iff]
 
 theorem Template.valid (h : Template path defaults ts pair) : validName pair.1 := by

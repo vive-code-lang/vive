@@ -378,7 +378,7 @@ def elaborateDeclaration (calls : Callables) (shapes : RecordShapes) (d : Source
     else pure "."
   let defaults := String.join (fields.map fun (k,n) => s!", {k}: {n}")
   let text := s!"pub fn {calls.zeroFactory ty}() -> result:{ty} => {constructor}(..0{defaults})"
-  let tokens ← lexFrame path text d.header.number
+  let tokens ← lex path text d.header.number
   let h ← Logical.parseTokens path file tokens {} {} ""
   let h := {h with declaration := {h.declaration with emptyValue? := some (ty,fields)}}
   let helper ← Logical.lower path file h "" d.header.number shapes calls

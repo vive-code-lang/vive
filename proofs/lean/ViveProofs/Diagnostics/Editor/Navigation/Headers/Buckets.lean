@@ -8,20 +8,20 @@ open Vive.Core
 namespace Navigation.Headers
 open Vive.Editor
 
-open Vive.Surface (Token lexFrame)
+open Vive.Surface (Token lex)
 open Position (Before)
 
-theorem sorted (lexed : lexFrame path text 1 = .ok ts) : (real ts.toList).Pairwise Before :=
-  (Position.lexFrame_order lexed).tokens.filter _
+theorem sorted (lexed : lex path text 1 = .ok ts) : (real ts.toList).Pairwise Before :=
+  (Position.lex_order lexed).tokens.filter _
 
-theorem row_range (lexed : lexFrame path text 1 = .ok ts) (mem : t ∈ real ts.toList) :
+theorem row_range (lexed : lex path text 1 = .ok ts) (mem : t ∈ real ts.toList) :
     0 < t.line ∧ t.line ≤ (Document.parse path text).map.positions.size := by
   obtain ⟨s⟩ := real_token lexed mem
   have line := s.line
   have within := s.stored (path := path)
   omega
 
-theorem bucket (lexed : lexFrame path text 1 = .ok ts) (pos : 0 < n) (valid : n ≤ (Document.parse path text).map.positions.size) :
+theorem bucket (lexed : lex path text 1 = .ok ts) (pos : 0 < n) (valid : n ≤ (Document.parse path text).map.positions.size) :
     ((Document.parse path text).row n).toList = onLine (real ts.toList) n := by
   rw [Position.lexed lexed (by omega)]
   unfold onLine real
@@ -38,7 +38,7 @@ theorem bucket (lexed : lexFrame path text 1 = .ok ts) (pos : 0 < n) (valid : n 
 
 /-- All rows strictly after a point reconstruct the corresponding
     suffix of the original lexer stream in token order. -/
-theorem ordered_rows (lexed : lexFrame path text 1 = .ok ts) (row : Nat) :
+theorem ordered_rows (lexed : lex path text 1 = .ok ts) (row : Nat) :
     rows (Document.parse path text) row = below (real ts.toList) row := by
   by_cases h : row < (Document.parse path text).map.positions.size
   · rw [←first,rest,List.drop_zero,bucket lexed (by omega) (by omega),ordered_rows lexed (row+1),group (sorted lexed) row]

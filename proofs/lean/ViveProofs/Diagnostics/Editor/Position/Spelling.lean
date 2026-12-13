@@ -10,7 +10,7 @@ namespace Position
 open Vive.Editor
 open ViveProofs.Text (Suffix width)
 
-open Vive.Surface (Token Site lexFrame)
+open Vive.Surface (Token Site lex)
 open Grammar.Lexer (SingleLine Located advance tick)
 
 theorem parts (pre : List Char) : ∃ rows tail, Boundary rows ∧ SingleLine tail ∧ pre = rows ++ tail := by
@@ -35,11 +35,11 @@ private theorem origin (begins : Boundary rows) (same : SingleLine tail) :
 
 open Grammar.Lexer (Longest Lexeme)
 
-def CompleteToken (mode : Bool) (word rest : List Char) := Longest (Lexeme mode) (word ++ rest) word rest
+def CompleteToken (word rest : List Char) := Longest Lexeme (word ++ rest) word rest
 
-theorem location (h : Located mode site src t) :
+theorem location (h : Located site src t) :
     ∃ before rest, src = before ++ (t.text.toList ++ rest) ∧
-      t = (Grammar.Lexer.advance site before).token t.text ∧ CompleteToken mode t.text.toList rest := by
+      t = (Grammar.Lexer.advance site before).token t.text ∧ CompleteToken t.text.toList rest := by
   obtain ⟨p,_,_,r,seen,_,best,eq⟩ := h
   refine ⟨p,r,by rw [seen.split,best.split],eq,?_⟩
   unfold CompleteToken
@@ -63,34 +63,34 @@ structure Spelling (text : String) (t : Token) where
 /-- A maximal lexer token distinguished from a composite spelling. -/
 structure Scanned (text : String) (t : Token) extends Spelling text t where
   at_ : t = (Site.atPosition (rows.count '\n'+1) (before.length+1)).token t.text
-  maximal : ∃ mode, CompleteToken mode t.text.toList rest
+  maximal : CompleteToken t.text.toList rest
 
 def Scanned.make {t : Token} {text : String} (rows before rest : List Char)
     (eq : text.toList = rows ++ before ++ t.text.toList ++ rest)
     (boundary : Boundary rows) (clean : SingleLine before)
     (loc : t = (Site.atPosition (rows.count '\n'+1) (before.length+1)).token t.text)
-    (best : CompleteToken mode t.text.toList rest) : Scanned text t := by
+    (best : CompleteToken t.text.toList rest) : Scanned text t := by
   have nonempty : 0 < t.text.toList.length := by
     cases e : t.text.toList with
     | nil => exact (Lexeme.not_nil (e ▸ best.valid)).elim
     | cons => simp
   exact ⟨⟨rows,before,rest,eq,boundary,clean,best.valid.line,nonempty,congrArg (·.line) loc,congrArg (·.column) loc⟩,
-    loc,mode,best⟩
+    loc,best⟩
 
 theorem Scanned.identity (w : Scanned text t) :
     t = (Grammar.Lexer.advance (.atPosition 1 1) (w.rows ++ w.before)).token t.text := by
   rw [origin w.boundary w.prefix_]
   exact w.at_
 
-theorem scanned (h : Located mode (.atPosition 1 1) text.toList t) : Nonempty (Scanned text t) := by
+theorem scanned (h : Located (.atPosition 1 1) text.toList t) : Nonempty (Scanned text t) := by
   obtain ⟨pre,rest,split_,loc,best⟩ := location h
   obtain ⟨rows,before,start,old,rfl⟩ := parts pre
   rw [origin start old] at loc
   exact ⟨.make rows before rest (by simpa [List.append_assoc] using split_) start old loc best⟩
 
-theorem emitted_token (read : lexFrame path text 1 = .ok ts) (mem : t ∈ ts) (actual : t.text ≠ "<eof>") :
+theorem emitted_token (read : lex path text 1 = .ok ts) (mem : t ∈ ts) (actual : t.text ≠ "<eof>") :
     Nonempty (Scanned text t) := by
-  obtain ⟨body,eq,all⟩ := Grammar.Lexer.lexMixed_located read
+  obtain ⟨body,eq,all⟩ := Grammar.Lexer.lex_located read
   have found := Array.mem_toList.mpr mem
   rw [eq] at found
   rcases List.mem_append.mp found with old|last
@@ -101,10 +101,10 @@ theorem Scanned.exists_spelling (h : Nonempty (Scanned text t)) : Nonempty (Spel
   let ⟨v⟩ := h
   ⟨v.toSpelling⟩
 
-theorem spelling (h : Located mode (.atPosition 1 1) text.toList t) : Nonempty (Spelling text t) :=
+theorem spelling (h : Located (.atPosition 1 1) text.toList t) : Nonempty (Spelling text t) :=
   Scanned.exists_spelling (scanned h)
 
-theorem emitted (read : lexFrame path text 1 = .ok ts) (mem : t ∈ ts) (actual : t.text ≠ "<eof>") :
+theorem emitted (read : lex path text 1 = .ok ts) (mem : t ∈ ts) (actual : t.text ≠ "<eof>") :
     Nonempty (Spelling text t) :=
   Scanned.exists_spelling (emitted_token read mem actual)
 

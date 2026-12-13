@@ -53,12 +53,12 @@ def cursor (path : String) (_first : Nat) (ts : Array Token) : Cursor :=
 
 theorem indented_eq (file text first scope) : indented file text first scope = (do
     let path := file.getD "<source>"
-    let ts ← lexFrame path text first
+    let ts ← lex path text first
     let run := do Frame.Interface.parse file (!(← Vive.Surface.accept "pub")) scope <* Vive.Surface.expect "<eof>"
     return (← Pass.finish run (cursor path first ts)).1) := by
   unfold indented
   dsimp only
-  apply congrArg (fun f => lexFrame (file.getD "<source>") text first >>= f)
+  apply congrArg (fun f => lex (file.getD "<source>") text first >>= f)
   funext ts
   have rows := filled (eof := ts.back!) 0 #[] ts.pop.toList
   rw [Array.foldl_toList] at rows

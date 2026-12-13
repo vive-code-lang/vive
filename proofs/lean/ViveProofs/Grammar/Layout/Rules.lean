@@ -3,7 +3,7 @@ import Vive.Surface.Frame.Logical.Calls
 
 /-!
 The offside rule of the logical EBNF is stated on the located tokens of
-`lexMixed`, before expansion of families or statements. A token-bearing
+`lex`, before expansion of families or statements. A token-bearing
 line ends with NEWLINE unless an import list or an indented operand is open. Within an explicit static family table only
 the opening and closing brackets delimit lines. A deeper first token opens one
 level, and a return to an earlier column closes all intervening

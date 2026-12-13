@@ -33,8 +33,8 @@ theorem Input.next (h : Input s) (move : Span s t) : Input t :=
 theorem Input.ofLex (source : lex path text line = .ok s.tokens) (scope : s.hasPlace "<eof>" = false) : Input s :=
   ⟨lex_terminal source,by simp [scope]⟩
 
-theorem Input.ofMixed (source : lexMixed path text line = .ok s.tokens) (scope : s.hasPlace "<eof>" = false) :
-    Input s := ⟨mixed_terminal source,by simp [scope]⟩
+theorem Input.ofMixed (source : lex path text line = .ok s.tokens) (scope : s.hasPlace "<eof>" = false) :
+    Input s := ⟨lex_terminal source,by simp [scope]⟩
 
 /-- Each recursive subread follows a consumed leading token. The
     terminal case emits a diagnostic before entering such a subread. -/

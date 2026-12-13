@@ -3,48 +3,48 @@ import ViveProofs.Grammar.Lexer.Scanning
 
 /-! Reading token coordinates and failure sites from the source text.
     A visited boundary is reached by passing whole maximal spans, including
-    trivia. Both lexer profiles place the final marker at the end of the
+    trivia. The lexer places the final marker at the end of the
     actual source and every visible token at its original location. -/
 namespace ViveProofs.Grammar.Lexer
-open Vive.Surface (Site Token lex lexMixed failAt)
+open Vive.Surface (Site Token lex failAt)
 
 /-- The source preceding this boundary consists of complete lexical spans. -/
-inductive Visited (mode : Bool) : List Char → List Char → List Char → Prop
-  | start : Visited mode source [] source
-  | skip (best : Longest ((select mode c cs).form mode c) (c :: cs) piece rest)
-      (nonempty : piece ≠ []) (tail : Visited mode rest before remaining) :
-      Visited mode (c :: cs) (piece ++ before) remaining
+inductive Visited : List Char → List Char → List Char → Prop
+  | start : Visited source [] source
+  | skip (best : Longest ((select c cs).form c) (c :: cs) piece rest)
+      (nonempty : piece ≠ []) (tail : Visited rest before remaining) :
+      Visited (c :: cs) (piece ++ before) remaining
 
-theorem Visited.split (h : Visited mode src before rest) : src = before ++ rest := by
+theorem Visited.split (h : Visited src before rest) : src = before ++ rest := by
   induction h with
   | start => rfl
   | skip best _ _ ih => rw [best.split, ih, List.append_assoc]
 
-private theorem visible_form (h : kind.visible) (best : Longest (Category.form kind mode c) src w rest) :
-    Longest (Lexeme mode) src w rest := by
+private theorem visible_form (h : kind.visible) (best : Longest (Category.form kind c) src w rest) :
+    Longest Lexeme src w rest := by
   cases kind <;> first | contradiction | exact best | skip
   obtain ⟨_,rfl,_,rfl,tail⟩ := best.valid
   rw [best.split]
   exact Lexeme.binary_longest tail rest
 
 /-- A source token at the start of a maximal lexeme. -/
-def Located (mode : Bool) (site : Site) (source : List Char) (t : Token) :=
-  ∃ before c cs rest, Visited mode source before (c :: cs) ∧ (select mode c cs).visible ∧
-    Longest (Lexeme mode) (c :: cs) t.text.toList rest ∧ t = (advance site before).token t.text
+def Located (site : Site) (source : List Char) (t : Token) :=
+  ∃ before c cs rest, Visited source before (c :: cs) ∧ (select c cs).visible ∧
+    Longest Lexeme (c :: cs) t.text.toList rest ∧ t = (advance site before).token t.text
 
-theorem Located.form (h : Located mode site source t) : Lexeme mode t.text.toList := by
+theorem Located.form (h : Located site source t) : Lexeme t.text.toList := by
   obtain ⟨_, _, _, _, _, _, best, _⟩ := h
   exact best.valid
 
-theorem Located.source (h : Located mode site src t) :
+theorem Located.source (h : Located site src t) :
     ∃ before rest, src = before ++ (t.text.toList ++ rest) ∧ t = (advance site before).token t.text := by
   obtain ⟨p, _, _, r, seen, _, best, eq⟩ := h
   exact ⟨p, r, by rw [seen.split, best.split], eq⟩
 
-/-- The end marker is unique among tokens, including when mixed syntax
+/-- The end marker is unique among tokens, including when syntax
     contains a quoted spelling whose contents spell that marker. -/
-theorem Lexeme.not_eof : ¬Lexeme mode "<eof>".toList := by
-  change ¬Lexeme mode ['<','e','o','f','>']
+theorem Lexeme.not_eof : ¬Lexeme "<eof>".toList := by
+  change ¬Lexeme ['<','e','o','f','>']
   intro h
   cases h with
   | name n =>
@@ -52,21 +52,21 @@ theorem Lexeme.not_eof : ¬Lexeme mode "<eof>".toList := by
     exact no n.1
   | number n => exact (by decide : ¬Digit false '<') n.first
   | punctuation marks => cases marks
-  | quoted _ q _ => exact (by decide : ¬Quote '<') q
+  | quoted q _ => exact (by decide : ¬Quote '<') q
 
-def LocatedStream (mode : Bool) (site : Site) (source : List Char) (ts : List Token) :=
-  ∃ body, ts = body ++ [(advance site source).token "<eof>"] ∧ ∀ t ∈ body, Located mode site source t
+def LocatedStream (site : Site) (source : List Char) (ts : List Token) :=
+  ∃ body, ts = body ++ [(advance site source).token "<eof>"] ∧ ∀ t ∈ body, Located site source t
 
-theorem LocatedStream.member (s : LocatedStream mode site source ts) (h : t ∈ ts) :
-    t.text = "<eof>" ∨ Lexeme mode t.text.toList := by
+theorem LocatedStream.member (s : LocatedStream site source ts) (h : t ∈ ts) :
+    t.text = "<eof>" ∨ Lexeme t.text.toList := by
   obtain ⟨_, rfl, valid⟩ := s
   rcases List.mem_append.mp h with head | tail
   · exact .inr (valid _ head).form
   · exact .inl (by rw [List.mem_singleton.mp tail]; rfl)
 
-theorem LocatedStream.tokens (s : LocatedStream mode site source ts) :
+theorem LocatedStream.tokens (s : LocatedStream site source ts) :
     ts.getLast? = some ((advance site source).token "<eof>") ∧
-      ∀ t ∈ ts.dropLast, t.text ≠ "<eof>" ∧ Located mode site source t := by
+      ∀ t ∈ ts.dropLast, t.text ≠ "<eof>" ∧ Located site source t := by
   obtain ⟨body, rfl, all⟩ := s
   refine ⟨by simp, ?_⟩
   rw [List.dropLast_concat]
@@ -74,7 +74,7 @@ theorem LocatedStream.tokens (s : LocatedStream mode site source ts) :
   have present := all t m
   exact ⟨fun eq => Lexeme.not_eof (eq ▸ present.form), present⟩
 
-theorem LocatedStream.eof_at (s : LocatedStream mode site source ts) {i : Nat} (at_ : ts[i]? = some t) :
+theorem LocatedStream.eof_at (s : LocatedStream site source ts) {i : Nat} (at_ : ts[i]? = some t) :
     t.text = "<eof>" ↔ i + 1 = ts.length := by
   obtain ⟨body, rfl, all⟩ := s
   have inside := (List.getElem?_eq_some_iff.mp at_).1
@@ -90,16 +90,16 @@ theorem LocatedStream.eof_at (s : LocatedStream mode site source ts) {i : Nat} (
     have no : t.text ≠ "<eof>" := fun eq => Lexeme.not_eof (eq ▸ (all t member).form)
     simp [no, last]
 
-theorem LocatedStream.back (h : LocatedStream mode site src (Array.toList ts)) :
+theorem LocatedStream.back (h : LocatedStream site src (Array.toList ts)) :
     ts.back?.map (·.text) = some "<eof>" := by
   rw [←Array.getLast?_toList, h.tokens.1]
   rfl
 
-private theorem LocatedStream.next (best : Longest ((select mode c cs).form mode c) (c :: cs) piece rest)
-    (live : piece ≠ []) (tail : LocatedStream mode (advance site piece) rest ts) :
-    LocatedStream mode site (c :: cs) ((select mode c cs).keep site piece ++ ts) := by
+private theorem LocatedStream.next (best : Longest ((select c cs).form c) (c :: cs) piece rest)
+    (live : piece ≠ []) (tail : LocatedStream (advance site piece) rest ts) :
+    LocatedStream site (c :: cs) ((select c cs).keep site piece ++ ts) := by
   obtain ⟨body, rfl, all⟩ := tail
-  let kind := select mode c cs
+  let kind := select c cs
   refine ⟨kind.keep site piece ++ body, ?_, ?_⟩
   · have positions : advance (advance site piece) rest = advance site (c :: cs) := by
       rw [best.split, advance_append]
@@ -116,14 +116,14 @@ private theorem LocatedStream.next (best : Longest ((select mode c cs).form mode
     · obtain ⟨p, a, as, tail, after, keep, match_, eq⟩ := all t seen
       exact ⟨piece ++ p, a, as, tail, .skip best live after, keep, match_, by rw [advance_append]; exact eq⟩
 
-def RejectedAt (mode : Bool) (path : String) (site : Site) (src : List Char) (err : String) :=
-  ∃ before c cs, Visited mode src before (c :: cs) ∧ Missing ((select mode c cs).form mode c) (c :: cs) ∧
-    failAt path (advance site before) "S_SYNTAX" ((select mode c cs).message c) = (.error err : Except String Unit)
+def RejectedAt (path : String) (site : Site) (src : List Char) (err : String) :=
+  ∃ before c cs, Visited src before (c :: cs) ∧ Missing ((select c cs).form c) (c :: cs) ∧
+    failAt path (advance site before) "S_SYNTAX" ((select c cs).message c) = (.error err : Except String Unit)
 
-theorem Scan.locations (h : Scan mode path site source result) :
+theorem Scan.locations (h : Scan path site source result) :
     match result with
-    | .ok ts => LocatedStream mode site source ts
-    | .error err => RejectedAt mode path site source err := by
+    | .ok ts => LocatedStream site source ts
+    | .error err => RejectedAt path site source err := by
   induction h with
   | eof => exact ⟨[], rfl, by simp⟩
   | reject m => exact ⟨[], _, _, .start, m, rfl⟩
@@ -135,35 +135,19 @@ theorem Scan.locations (h : Scan mode path site source result) :
       exact ⟨piece ++ p, a, as, .skip best live visited, missing, by rw [advance_append]; exact detail⟩
 
 theorem lex_located (h : lex path source line = .ok ts) :
-    LocatedStream false (.atPosition line 1) source.toList ts.toList := (lex_ok_iff.mp h).locations
-
-theorem lexMixed_located (h : lexMixed path source line = .ok ts) :
-    LocatedStream true (.atPosition line 1) source.toList ts.toList := (lexMixed_ok_iff.mp h).locations
+    LocatedStream (.atPosition line 1) source.toList ts.toList := (lex_ok_iff.mp h).locations
 
 theorem lex_back (h : lex path source line = .ok ts) : ts.back?.map (·.text) = some "<eof>" :=
   (lex_located h).back
-
-theorem lexMixed_back (h : lexMixed path source line = .ok ts) : ts.back?.map (·.text) = some "<eof>" :=
-  (lexMixed_located h).back
 
 theorem lex_eof_iff (h : lex path source line = .ok ts) {i : Nat} (at_ : ts[i]? = some t) :
     t.text = "<eof>" ↔ i + 1 = ts.size :=
   (lex_located h).eof_at (by simpa using at_)
 
-theorem lexMixed_eof_iff (h : lexMixed path source line = .ok ts) {i : Nat} (at_ : ts[i]? = some t) :
-    t.text = "<eof>" ↔ i + 1 = ts.size :=
-  (lexMixed_located h).eof_at (by simpa using at_)
-
 theorem lex_member (h : lex path source line = .ok ts) (m : t ∈ ts.toList) :
-    t.text = "<eof>" ∨ Lexeme false t.text.toList := (lex_located h).member m
-
-theorem lexMixed_member (h : lexMixed path source line = .ok ts) (m : t ∈ ts.toList) :
-    t.text = "<eof>" ∨ Lexeme true t.text.toList := (lexMixed_located h).member m
+    t.text = "<eof>" ∨ Lexeme t.text.toList := (lex_located h).member m
 
 theorem lex_rejection (h : lex path source line = .error e) :
-    RejectedAt false path (.atPosition line 1) source.toList e := (lex_error_iff.mp h).locations
-
-theorem lexMixed_rejection (h : lexMixed path source line = .error e) :
-    RejectedAt true path (.atPosition line 1) source.toList e := (lexMixed_error_iff.mp h).locations
+    RejectedAt path (.atPosition line 1) source.toList e := (lex_error_iff.mp h).locations
 
 end ViveProofs.Grammar.Lexer

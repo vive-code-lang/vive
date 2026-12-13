@@ -8,14 +8,14 @@ import ViveProofs.CoreSyntax.Ebnf.Words
     literal in each copy. -/
 namespace ViveProofs.CoreSyntax.Composition.Template
 open Grammar (Rules Rule Derives Vocabulary)
-open Vive.Surface (Token lexMixed)
+open Vive.Surface (Token lex)
 
 def Bound (names : Array String) (a b : Vive.Surface.Token) := a.text = "{" → b.text ∈ names
 
 instance : Decidable (Bound names a b) := by unfold Bound; infer_instance
 
 def Name (sg : Rules) (names : Array String) (text : String) :=
-  ∃ ts, lexMixed "<name>" text 1 = .ok ts ∧ (∀ p ∈ ts.toList.zip ts.toList.tail, Bound names p.1 p.2) ∧
+  ∃ ts, lex "<name>" text 1 = .ok ts ∧ (∀ p ∈ ts.toList.zip ts.toList.tail, Bound names p.1 p.2) ∧
     Derives sg Grammar.Lexical.vocabulary (.ref "family-name") ts.toList.dropLast
 
 instance : Decidable (Name sg names text) := found _ _ (fun _ => inferInstance)

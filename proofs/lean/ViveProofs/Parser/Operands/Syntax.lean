@@ -28,21 +28,18 @@ def wordShapes : Rules :=
 
 private def Part (t : Token) := (∃ k ∈ frameClasses, vocabulary.token k t) ∨ t.text ∈ marks
 
-private theorem mark_of (ok : Punctuation true xs) (alphabet : Run WordChar xs) : String.mk xs ∈ marks := by
+private theorem mark_of (ok : Punctuation xs) (alphabet : Run WordChar xs) : String.mk xs ∈ marks := by
   cases ok with
   | one hit =>
-    have all : ∀ c ∈ Grammar.Lexer.singles ++ ['$'], WordChar c → String.mk [c] ∈ marks := by decide
-    apply all _ _ (alphabet _ (List.mem_cons_self ..))
-    rcases hit with present | ⟨_, h⟩
-    · exact List.mem_append_left _ present
-    · rw [h]; simp
+    have all : ∀ c ∈ Grammar.Lexer.singles, WordChar c → String.mk [c] ∈ marks := by decide
+    exact all _ hit (alphabet _ (List.mem_cons_self ..))
   | @two c d hit =>
     have all : ∀ p ∈ Grammar.Lexer.doubles, WordChar p.1 → WordChar p.2 → String.mk [p.1,p.2] ∈ marks := by decide
     exact all (c,d) hit (alphabet c (by simp)) (alphabet d (by simp))
   | three => exact ((by decide : ¬WordChar '%') (alphabet _ (by simp))).elim
   | inclusive => exact ((by decide : ¬WordChar '=') (alphabet _ (by simp))).elim
 
-private theorem part_of {t : Token} (ok : Lexeme true t.text.toList) (alphabet : Run WordChar t.text.toList) : Part t := by
+private theorem part_of {t : Token} (ok : Lexeme t.text.toList) (alphabet : Run WordChar t.text.toList) : Part t := by
   have physical := ok.physical
   generalize eq : t.text.toList = xs at ok alphabet
   cases ok with
@@ -60,7 +57,7 @@ private theorem part_of {t : Token} (ok : Lexeme true t.text.toList) (alphabet :
     rw [←eq] at allowed
     exact .inr allowed
   | binary _ => exact ((by decide : ¬WordChar '"') (alphabet _ (by simp))).elim
-  | quoted _ q tail =>
+  | quoted q tail =>
     have first := alphabet _ (List.mem_cons_self ..)
     rcases q with rfl | rfl <;> contradiction
 
@@ -84,7 +81,7 @@ private theorem parts (forms : Supplies g wordShapes) (live : body ≠ []) (part
     exact forms _ shape (by simp [wordShapes]) _ (.seq (head.derives forms) (rest ts tail))
 
 private theorem derived {t : Token} (forms : Supplies g wordShapes) (kind : k ∈ frameClasses) (valid : vocabulary.token k t)
-    (scanned : lexMixed path t.text line = .ok tokens) :
+    (scanned : lex path t.text line = .ok tokens) :
     Derives g vocabulary (.ref "frame-word") tokens.toList.dropLast := by
   rcases Grammar.Lexer.class_form (frame_spelling kind) valid with bare | quoted
   · obtain ⟨body,ok,live,eq⟩ := bare.tokens path line
@@ -92,7 +89,7 @@ private theorem derived {t : Token} (forms : Supplies g wordShapes) (kind : k �
     simp only [List.toList_toArray,List.dropLast_concat]
     apply parts forms live
     intro tok inside
-    have stream := Grammar.Lexer.lexMixed_located ok
+    have stream := Grammar.Lexer.lex_located ok
     refine part_of (stream.tokens.2 tok (by simpa using inside)).2.form ?_
     intro c raw
     apply bare.2 c
@@ -107,7 +104,7 @@ private theorem derived {t : Token} (forms : Supplies g wordShapes) (kind : k �
     reader consumes those same pieces and recovers their value. -/
 theorem frame_word {t : Token} (forms : Supplies g wordShapes) (kind : k ∈ frameClasses)
     (h : vocabulary.token k t) (path : String) (line : Nat) :
-    ∃ tokens, lexMixed path t.text line = .ok tokens ∧
+    ∃ tokens, lex path t.text line = .ok tokens ∧
       Derives g vocabulary (.ref "frame-word") tokens.toList.dropLast ∧
       Reads (Frame.parseWord [",",")"]) {path,tokens} (Frame.symbolText t) {path,tokens,pos := tokens.size-1} := by
   obtain ⟨tokens,scan,read⟩ := class_word (frame_spelling kind) h path line

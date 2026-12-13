@@ -9,7 +9,7 @@ open Vive.Core
 namespace Navigation.Headers
 open Vive.Editor
 
-open Vive.Surface (Token lexFrame)
+open Vive.Surface (Token lex)
 open Parser.Operands (render)
 
 private def ok (kw t : Token) := t.column >= kw.column && t.text != "pub" && t.text != "private"
@@ -34,7 +34,7 @@ theorem Alignment.start (h : Alignment d pre kw tail_) (cmd : kw.text = "proc") 
 /-- The keyword can occur anywhere in a source file, including after
     another declaration on the same row. Actual lexing determines
     its precise row index and the following normalized parts. -/
-theorem lexed (ok_ : lexFrame path text 1 = .ok ts) (split_ : real ts.toList = pre ++ kw :: tail_)
+theorem lexed (ok_ : lex path text 1 = .ok ts) (split_ : real ts.toList = pre ++ kw :: tail_)
     (proc : kw.text = "proc") (word : Word tail_ ident site) :
     After (Document.parse path text) ident kw.line kw.column site := by
   have cursor := aligned ok_ split_

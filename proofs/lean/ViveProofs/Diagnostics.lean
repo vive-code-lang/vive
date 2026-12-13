@@ -88,7 +88,9 @@ error. `Position.displayed` identifies the range encoded in the
 published diagnostic for a known path and positive line.
 `Position.inside` proves that a column inside an indexed token
 highlights its full spelling. A supplementary scalar occupies
-two UTF-16 units.
+two UTF-16 units. `Position.Scanned.unique` proves that two scans
+at the same UTF-16 start in a document recover the same complete
+token, including punctuation and quoted text.
 
 `Editor.Position.inverted` maps the LSP position of every scalar
 prefix back to its exact byte boundary. `Position.positioned` and

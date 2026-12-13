@@ -184,8 +184,8 @@ theorem Candidate.grammar (h : Candidate root s stop) (forms : ArgumentForms g)
   exact ⟨derivation forms.marked start h,plain (derivation forms.ordinary start h)⟩
 
 theorem Candidate.lexed_grammar (h : Candidate root s stop) (forms : ArgumentForms g)
-    (sep : Separated (slice s.tokens s.pos stop)) (source : lexMixed path text line = .ok s.tokens) :
+    (sep : Separated (slice s.tokens s.pos stop)) (source : lex path text line = .ok s.tokens) :
     Grammar.Angles.Derives g vocabulary (.ref "frame-type-arguments") (slice s.tokens s.pos stop) :=
-  h.grammar forms sep (Numbers.located (Grammar.Lexer.lexMixed_located source)).slice
+  h.grammar forms sep (Numbers.located (Grammar.Lexer.lex_located source)).slice
 
 end ViveProofs.Parser.Applications

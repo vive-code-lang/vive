@@ -24,7 +24,7 @@ private theorem site_line {s : Site} {xs : List Char} (clean : '\n' ∉ xs) : (G
 
 theorem same_line (scan : Scanned path text n ts) (clean : '\n' ∉ text.toList) (member : t ∈ ts.toList) :
     t.line = n := by
-  obtain ⟨_,shape,valid⟩ := Grammar.Lexer.lexMixed_located (scanned_iff.mpr scan)
+  obtain ⟨_,shape,valid⟩ := Grammar.Lexer.lex_located (scanned_iff.mpr scan)
   rw [shape] at member
   rcases List.mem_append.mp member with real|last_
   · obtain ⟨before,after_,partition,eq⟩ := (valid t real).source

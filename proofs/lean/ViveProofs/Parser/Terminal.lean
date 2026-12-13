@@ -17,9 +17,6 @@ structure Terminal (tokens : Array Token) : Prop where
 
 theorem lex_terminal (h : lex path source line = .ok ts) : Terminal ts := ⟨lex_back h,lex_eof_iff h⟩
 
-theorem mixed_terminal (h : lexMixed path source line = .ok ts) : Terminal ts :=
-  ⟨lexMixed_back h,lexMixed_eof_iff h⟩
-
 theorem EndMarker.back (last : EndMarker ts) : ts.back!.text = "<eof>" := by
   unfold EndMarker at last
   unfold Array.back? at last

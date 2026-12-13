@@ -186,7 +186,7 @@ def scopedSignature (s : HeaderScope) (path : String) (ts : Array Token) (resolv
 
 def signature (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) (table : Signatures) :
     Except String (String × Array Token) := do
-  signatureTokens path (← lexFrame path text line) defaults table
+  signatureTokens path (← lex path text line) defaults table
 
 def qualify (tokens : Array Token) (index : Nat) (qualifier : String) : Array Token :=
   if !qualifier.isEmpty && index+1 < tokens.size then
@@ -285,6 +285,6 @@ def localHeader (path : String) (file : Option String) (scope : HeaderScope)
 
 def header (path : String) (file : Option String) (line : Nat) (text : String)
     (signatures : Signatures := {}) (defaults : PlaceTypes := {}) (qualifier := "") : Except String Header := do
-  parseTokens path file (← lexFrame path text line) signatures defaults qualifier
+  parseTokens path file (← lex path text line) signatures defaults qualifier
 
 end Vive.Surface.Frame.Logical

@@ -45,14 +45,14 @@ private theorem ends (h : QuoteTail c esc cs) : ∃ before, cs = before ++ [c] :
 
 /-- For every mixed lexeme that begins with a backtick, the exact
     physical symbol text lies between the two matched delimiters. -/
-theorem quoted {t : Token} (h : Lexeme true t.text.toList) (q : t.text.toList.head? = some '`') :
+theorem quoted {t : Token} (h : Lexeme t.text.toList) (q : t.text.toList.head? = some '`') :
     t.text.toList = '`' :: (Frame.symbolText t).toList ++ ['`'] := by
   cases eq : t.text.toList with
   | nil => rw [eq] at q; contradiction
   | cons c cs =>
     simp only [eq, List.head?_cons, Option.some.injEq] at q
     subst c
-    rw [eq, Lexeme.quote_tail rfl (by decide)] at h
+    rw [eq, Lexeme.quote_tail (by decide)] at h
     obtain ⟨_,rfl⟩ := ends h
     rw [symbol_eq, spelling, eq]
     simp

@@ -9,7 +9,7 @@ namespace Position
 open Vive.Editor
 open ViveProofs.Text (Suffix width)
 
-open Vive.Surface (Token lexFrame)
+open Vive.Surface (Token lex)
 
 abbrev Buckets := Array (Array Token)
 
@@ -47,12 +47,12 @@ private theorem collected (ts : List Token) (bins : Buckets) (h : i < bins.size)
 
 def initial (d : Document) : Buckets := Array.replicate d.map.positions.size #[]
 
-private theorem rowsOf (ok : lexFrame path text 1 = .ok ts) :
+private theorem rowsOf (ok : lex path text 1 = .ok ts) :
     (Document.parse path text).rows = Id.run (forIn ts (initial (Document.parse path text)) move) := by
   simp only [Document.parse,Document.ofMap,mapSource,ok,initial,Id.run,bind,pure,Id.instMonad]
   rfl
 
-theorem lexed (ok : lexFrame path text 1 = .ok ts) (h : n-1 < (Document.parse path text).map.positions.size) :
+theorem lexed (ok : lex path text 1 = .ok ts) (h : n-1 < (Document.parse path text).map.positions.size) :
     ((Document.parse path text).row n).toList = ts.toList.filter (pick (n-1)) := by
   change cells (Document.parse path text).rows (n-1) = _
   rw [rowsOf ok,←Array.forIn_toList,collected _ _ (by simpa [initial])]
@@ -63,12 +63,12 @@ private theorem extent (ts : List Token) (bins : Buckets) : (Id.run (forIn ts bi
   | nil => rfl
   | cons t ts ih => rw [List.forIn_cons,moved,pure_bind,ih,size_same]
 
-theorem extent_eq (ok : lexFrame path text 1 = .ok ts) :
+theorem extent_eq (ok : lex path text 1 = .ok ts) :
     (Document.parse path text).rows.size = (Document.parse path text).map.positions.size := by
   rw [rowsOf ok,←Array.forIn_toList,extent]
   simp [initial]
 
-theorem found (ok : lexFrame path text 1 = .ok ts) (mem : t ∈ (Document.parse path text).row n) :
+theorem found (ok : lex path text 1 = .ok ts) (mem : t ∈ (Document.parse path text).row n) :
     t ∈ ts ∧ t.text ≠ "<eof>" ∧ t.line - 1 = n - 1 := by
   have h : n-1 < (Document.parse path text).rows.size := by
     by_cases hit : n-1 < (Document.parse path text).rows.size

@@ -13,7 +13,7 @@ open Ebnf (Reference)
 abbrev Lexeme := Sum Vive.Surface.Token Part
 
 def Lexed (sg : Rules) (path text : String) (out : List Vive.Surface.Token) :=
-  ∃ ts layout marks, Vive.Surface.lexMixed path text 1 = .ok ts ∧ ts.back?.map (·.text) = some "<eof>" ∧
+  ∃ ts layout marks, Vive.Surface.lex path text 1 = .ok ts ∧ ts.back?.map (·.text) = some "<eof>" ∧
     Grammar.Layout.Valid ts.toList.dropLast layout ∧ Grammar.Angles.Expansion layout marks ∧
     Derives (Grammar.Angles.rules sg) (Grammar.Angles.vocabulary Grammar.Layout.vocabulary) (.ref "logical-program") marks ∧
     Derives sg Grammar.Layout.vocabulary (.ref "logical-program") out ∧ out = marks.map Grammar.Angles.Mark.token

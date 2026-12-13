@@ -4,14 +4,8 @@ import ViveProofs.Grammar.Lexer.Locations
 
 /-! Classification of complete lexical tokens. Compound words can
     assemble several such tokens, as for a name
-    containing a hyphen. Quoted forms require the mixed lexer. -/
+    containing a hyphen. -/
 namespace ViveProofs.Grammar.Lexer
-
-theorem Lexeme.quoted_mode {text : String} (h : Lexeme mode text.toList)
-    (q : Lexical.stringLiteral text) : mode = true := by
-  obtain ⟨_,_,eq,_⟩ := (Lexical.text_literal_iff _).mp q
-  rw [eq] at h
-  exact h.mode_of_quote (by decide)
 
 private theorem ordinary {cs : List Char} (nm : ∀ x ∈ cs, Lexical.Subsequent x hyphen) :
     ¬(c = 'b' ∧ cs.head? = some '"') := by
@@ -30,11 +24,11 @@ theorem name_hyphen (h : Lexical.Name text) : Lexical.Name text true := by
     · contradiction
 
 /-- The physical names read in a single token. -/
-def SingleName (mixed : Bool) (text : String) :=
-  Lexical.Name text ∨ (mixed = true ∧ ∃ cs, text.toList = '`' :: cs ∧ ThroughQuote '`' cs)
+def SingleName (text : String) :=
+  Lexical.Name text ∨ (∃ cs, text.toList = '`' :: cs ∧ ThroughQuote '`' cs)
 
-theorem Lexeme.physical {text : String} (h : Lexeme mode text.toList) :
-    Lexical.PhysicalName text ↔ SingleName mode text := by
+theorem Lexeme.physical {text : String} (h : Lexeme text.toList) :
+    Lexical.PhysicalName text ↔ SingleName text := by
   constructor
   · rintro (name | ⟨cs,eq,body⟩)
     · apply Or.inl
@@ -44,21 +38,14 @@ theorem Lexeme.physical {text : String} (h : Lexeme mode text.toList) :
       | cons c cs =>
         rw [eq] at name h
         exact h.as_name name.1 (ordinary name.2)
-    · rw [eq] at h
-      exact .inr ⟨h.mode_of_quote (by decide),cs,eq,body⟩
-  · exact fun x => x.imp name_hyphen And.right
+    · exact .inr ⟨cs,eq,body⟩
+  · exact fun x => x.imp name_hyphen id
 
-/-- Complete tokens emitted by either scanner obey these profile
-    restrictions before physical operand assembly. -/
-theorem LocatedStream.classes (s : LocatedStream mode site src ts) (m : t ∈ ts.dropLast) :
-    (Lexical.vocabulary.token "FLOAT" t → ∀ profile, Lexeme profile t.text.toList) ∧
-    (Lexical.vocabulary.token "STRING" t → mode = true) ∧
-    (Lexical.vocabulary.token "CORE-NAME" t ↔ SingleName mode t.text) := by
-  have h := (s.tokens.2 _ m).2.form
-  rw [Lexical.float_iff,Lexical.core_name_iff]
-  exact ⟨fun fl _ => .number (.float fl),h.quoted_mode,h.physical⟩
+theorem LocatedStream.name (s : LocatedStream site src ts) (m : t ∈ ts.dropLast) :
+    Lexical.vocabulary.token "CORE-NAME" t ↔ SingleName t.text := by
+  rw [Lexical.core_name_iff, ((s.tokens.2 _ m).2.form).physical]
 
-theorem Lexeme.unquoted {text : String} (h : Lexeme mode text.toList) :
+theorem Lexeme.unquoted {text : String} (h : Lexeme text.toList) :
     Lexical.Name text true ↔ Lexical.Name text := by
   refine ⟨?_,name_hyphen⟩
   intro name_
@@ -66,11 +53,11 @@ theorem Lexeme.unquoted {text : String} (h : Lexeme mode text.toList) :
   · contradiction
   · exact h.as_name name_.1 (ordinary name_.2)
 
-theorem LocatedStream.group_name (s : LocatedStream mode site src ts) (m : t ∈ ts.dropLast) :
+theorem LocatedStream.group_name (s : LocatedStream site src ts) (m : t ∈ ts.dropLast) :
     Lexical.vocabulary.token "GROUP-NAME" t ↔ Lexical.Name t.text ∧ t.text ≠ "derive" ∧ t.text ∉ Lexical.groupMarkers := by
   rw [Lexical.group_name_iff,((s.tokens.2 _ m).2.form).unquoted]
 
-theorem LocatedStream.group_tail (s : LocatedStream mode site src ts) (m : t ∈ ts.dropLast) :
+theorem LocatedStream.group_tail (s : LocatedStream site src ts) (m : t ∈ ts.dropLast) :
     Lexical.vocabulary.token "GROUP-TAIL" t ↔ Lexical.Name t.text ∧ t.text ≠ "derive" := by
   rw [Lexical.group_tail_iff,((s.tokens.2 _ m).2.form).unquoted]
 

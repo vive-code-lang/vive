@@ -43,7 +43,7 @@ def LineInfo.add (info : LineInfo) (first stop line : Nat) (text : Option String
 def inspectLine (source : String) (pos column : Nat) (info : LineInfo) (origin := 0) : Except String LineInfo :=
   if inside : pos < source.utf8ByteSize then
     if source.getUtf8Byte pos inside == ascii '\n' then .ok info
-    else scanStep source "" true pos (origin+info.count) column inside fun i l c t =>
+    else scanStep source "" pos (origin+info.count) column inside fun i l c t =>
       inspectLine source i.val c (info.add pos i.val (l-origin) t (opensNote source pos)) origin
   else .ok info
 termination_by source.utf8ByteSize - pos

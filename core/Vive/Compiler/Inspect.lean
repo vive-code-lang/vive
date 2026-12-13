@@ -101,7 +101,7 @@ private def Point.inputLine? (site : Point) : Option (String × Array Surface.To
   let h ← site.header?
   guard (Source.Bodies.logicalHead h.slice && line.number ≤ (Source.Rows.endIndented h.slice.str h.after).number)
   let row := line.slice.toString
-  let tokens ← (Surface.lexFrame "" row line.number).toOption
+  let tokens ← (Surface.lex "" row line.number).toOption
   if h.number == line.number then
     let marker ← Surface.Authoring.inlineMarker? tokens
     return (row,tokens.filter (·.column > marker.column))

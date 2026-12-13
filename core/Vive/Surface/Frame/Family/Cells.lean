@@ -199,7 +199,7 @@ end Family
 
 /-- Read a complete declaration, call or table row at its source location. -/
 def DeclarationFamily.readLine (p : Parse α) (path line : String) (number : Nat) : Except String α := do
-  let tokens ← lexFrame path line number
+  let tokens ← lex path line number
   let (value,next) ← Pass.finish p {path,tokens}
   if next.pos+1 == tokens.size then return value
   let found := tokens[next.pos]!

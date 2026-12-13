@@ -56,8 +56,8 @@ theorem initial (h : Terminated ts) : ∃ x, Initial ts x ∧ (spelling ts)[0]? 
   · exact ⟨ts[0],.inl ⟨head,pub⟩,by simp [spelling,exported,head,pub]⟩
 
 theorem Scanned.terminated (h : Scanned path line text ts) : Terminated ts := by
-  have read := Grammar.Lexer.lexMixed_ok_iff.mpr h
-  exact ⟨Grammar.Lexer.lexMixed_back read,fun pos => Grammar.Lexer.lexMixed_eof_iff read pos⟩
+  have read := Grammar.Lexer.lex_ok_iff.mpr h
+  exact ⟨Grammar.Lexer.lex_back read,fun pos => Grammar.Lexer.lex_eof_iff read pos⟩
 
 theorem Source.site (h : Source path file line text table defaults qualifier out) :
     ∃ ts x, Scanned path line text ts ∧ Initial ts x ∧

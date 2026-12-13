@@ -10,7 +10,7 @@ import ViveProofs.Parser.Headers.Defaults
     substitution resolves the declared signature and its qualifier;
     the normalized token sequence supplies the checked procedure. -/
 namespace ViveProofs.Parser.Headers
-open Vive.Surface (Token Cursor lexFrame)
+open Vive.Surface (Token Cursor lex)
 open Vive.Surface.Frame (PlaceTypes)
 open Vive.Surface.Frame.Logical (Header Signatures headerCursor parseTokens header)
 
@@ -60,7 +60,7 @@ def Source (path : String) (file : Option String) (line : Nat) (text : String) (
 
 theorem header_iff : header path file line text table defaults qualifier = .ok h ↔
     Source path file line text table defaults qualifier h := by
-  simp only [header,except_bind_ok_iff,lexFrame,Grammar.Lexer.lexMixed_ok_iff,parseTokens_iff,Source,Scanned]
+  simp only [header,except_bind_ok_iff,Grammar.Lexer.lex_ok_iff,parseTokens_iff,Source,Scanned]
 
 theorem Source.checked (h : Source path file line text table defaults qualifier out) : Checked defaults out :=
   let ⟨_,_,tokens⟩ := h; tokens.checked

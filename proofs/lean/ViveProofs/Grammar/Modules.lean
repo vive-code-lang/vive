@@ -13,9 +13,6 @@ inductive Profile where
   | mixed
   | logical
 
-def Profile.lex (_ : Profile) (path text : String) (firstLine : Nat := 1) : Except String (Array Token) :=
-  Vive.Surface.lexFrame path text firstLine
-
 def Profile.Derivation (profile : Profile) (g : Rules) (rule : Rule) (xs : List Token) : Prop :=
   match profile with
   | .mixed => Angles.Derives g Lexical.vocabulary rule xs
@@ -24,7 +21,7 @@ def Profile.Derivation (profile : Profile) (g : Rules) (rule : Rule) (xs : List 
 /-- The entire stream, up to the final marker, derives from the chosen rule.
     A captured payload starts at its opening source line. -/
 def Sentence (g : Rules) (rule path text : String) (profile := Profile.logical) (firstLine : Nat := 1) : Prop :=
-  ∃ ts, profile.lex path text firstLine = .ok ts ∧ ts.back?.map (·.text) = some "<eof>" ∧
+  ∃ ts, Vive.Surface.lex path text firstLine = .ok ts ∧ ts.back?.map (·.text) = some "<eof>" ∧
     profile.Derivation g (.ref rule) ts.toList.dropLast
 
 private def angles (g : Rules) (v : Vocabulary Token) (rule : Rule) (xs : List Token) :
@@ -64,7 +61,7 @@ private theorem Profile.derive_complete (profile : Profile) (closed : Closed g)
     and layout constraints when relevant. -/
 def recognize (g : Rules) (rule path text : String) (profile := Profile.logical) (firstLine : Nat := 1) :
     Except String (PLift (Sentence g rule path text profile firstLine)) := do
-  match h : profile.lex path text firstLine with
+  match h : Vive.Surface.lex path text firstLine with
   | .error reason => throw reason
   | .ok ts =>
     if eof : ts.back?.map (·.text) = some "<eof>" then

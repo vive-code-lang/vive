@@ -31,7 +31,7 @@ def explicit (words : List String) := (Source.statement words).2 = ["fault"]
     statement. Confirm both the physical spelling at the emitted column
     and the lexed empty argument list at that position. -/
 def CallsFault (l : Source.Line) (text : String) : Prop :=
-  let ts := (Vive.Surface.lexFrame "" text l.number).toOption.getD #[]
+  let ts := (Vive.Surface.lex "" text l.number).toOption.getD #[]
   l.column > 0 ∧ (text.drop (l.column - 1)).take 5 = "fault" ∧
     ∃ i ∈ List.range ts.size, ts[i]?.map (·.column) = some l.column ∧
       ts[i]?.map (·.text) = some "fault" ∧ ts[i+1]?.map (·.text) = some "(" ∧

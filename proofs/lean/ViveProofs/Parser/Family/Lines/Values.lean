@@ -24,7 +24,7 @@ theorem stream (scan : Scanned path row n ts) : Stream {path,tokens:=ts} := by
   intro s eq
   have same : s.tokens = ts := eq
   have at_ : token s ∈ ts.toList := by rw [←same]; exact Terminal.member (same.symm ▸ scan.terminal)
-  rcases Grammar.Lexer.lexMixed_member (scanned_iff.mpr scan) at_ with eof | lex
+  rcases Grammar.Lexer.lex_member (scanned_iff.mpr scan) at_ with eof | lex
   · rw [eof]; exact (by decide : Single "<eof>")
   · exact fun h => lex.line _ h rfl
 

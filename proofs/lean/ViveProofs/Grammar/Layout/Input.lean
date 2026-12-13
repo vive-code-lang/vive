@@ -12,16 +12,16 @@ def Unmarked (ts : List Token) := ∀ t ∈ ts, marker t = false
 
 def Sorted (ts : List Token) := ts.Pairwise (fun a b => a.line ≤ b.line)
 
-private theorem angle (h : Lexer.Lexeme mode ('<'::cs)) : cs.length < 3 := by
+private theorem angle (h : Lexer.Lexeme ('<'::cs)) : cs.length < 3 := by
   cases h with
   | name n =>
     have impossible : ¬Lexical.Initial '<' := by unfold Lexical.Initial; decide
     exact (impossible n.1).elim
   | number n => exact ((by decide : ¬Lexer.Digit false '<') n.first).elim
   | punctuation p => cases p <;> simp
-  | quoted _ q _ => exact ((by decide : ¬Lexer.Quote '<') q).elim
+  | quoted q _ => exact ((by decide : ¬Lexer.Quote '<') q).elim
 
-private theorem unmarked (h : Lexer.Lexeme mode (t : Token).text.toList) : marker t = false := by
+private theorem unmarked (h : Lexer.Lexeme (t : Token).text.toList) : marker t = false := by
   apply Bool.eq_false_iff.mpr
   intro hit
   simp only [marker,Bool.or_eq_true,beq_iff_eq] at hit
@@ -34,7 +34,7 @@ private theorem in_order (h : Lexer.Window site src a b) : a.line ≤ b.line := 
   simp only [Lexer.advance_line,List.count_append,Vive.Surface.Token.toSite] at l r
   omega
 
-theorem scanned (h : Lexer.Scan mode path site src (.ok ts)) : Sorted ts.dropLast ∧ Unmarked ts.dropLast := by
+theorem scanned (h : Lexer.Scan path site src (.ok ts)) : Sorted ts.dropLast ∧ Unmarked ts.dropLast := by
   obtain ⟨body,split,items⟩ := h.locations
   have positions := h.windows
   change ts.Pairwise _ at positions

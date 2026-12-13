@@ -44,7 +44,7 @@ operators, rest arguments, conditionals, specialized calls and membership.
 of an attached specialization. `Decimals.iff` relates numeric tokens
 to the FLOAT grammar class.
 
-`Logical.mixed_syntax` projects the consumed expression onto the EBNF
+`Logical.lex_syntax` projects the consumed expression onto the EBNF
 with marked angle closers under the lexical conditions in `LexicalInput`.
 `Logical.certify` checks those conditions on a standalone source and
 returns the scan, AST and complete derivation.

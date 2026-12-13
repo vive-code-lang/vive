@@ -42,7 +42,7 @@ private theorem inline_row (h : Frame.Logical.Header) (ne : h.expression.isEmpty
   simp [inlineBody,all,mark]
 
 theorem Body.physical_sites (trace : Body h path source firstLine codes sites tokens) (physical : h.expression.isEmpty = true) :
-    ∃ scanned, Grammar.Lexer.Scan true path (.atPosition firstLine 1) source.toList (.ok scanned) ∧
+    ∃ scanned, Grammar.Lexer.Scan path (.atPosition firstLine 1) source.toList (.ok scanned) ∧
       Sites (SourceSite scanned) tokens.tokens.toList := by
   obtain ⟨raw,input,prepared⟩ := trace
   have locations := prepared.locations input.marker

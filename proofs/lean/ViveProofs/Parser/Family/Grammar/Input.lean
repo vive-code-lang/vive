@@ -51,7 +51,7 @@ private theorem generated {word : String} (h : (Codes.qualified? word).isSome) :
     next => contradiction
   · simp [guard,colon] at hit; contradiction
 
-theorem unbound {word : String} (atom : word = "<eof>" ∨ Lexeme mode word.toList) :
+theorem unbound {word : String} (atom : word = "<eof>" ∨ Lexeme word.toList) :
     Codes.qualified? word = none := by
   cases read : Codes.qualified? word with
   | none => rfl
@@ -67,7 +67,7 @@ theorem unbound {word : String} (atom : word = "<eof>" ∨ Lexeme mode word.toLi
 
 /-- The scanner leaves both field and index delimiters separate from
     an authored identifier. Only a bound cell can already contain them. -/
-private theorem notPath {word : String} (atom : word = "<eof>" ∨ Lexeme mode word.toList) :
+private theorem notPath {word : String} (atom : word = "<eof>" ∨ Lexeme word.toList) :
     ¬Frame.Family.pathCell word := by
   intro hit
   simp only [Frame.Family.pathCell,Bool.and_eq_true,Bool.or_eq_true] at hit
@@ -97,7 +97,7 @@ private theorem notPath {word : String} (atom : word = "<eof>" ∨ Lexeme mode w
   exact n.excludes other present
 
 open Grammar.Lexer in
-private theorem openingMark (h : Lexeme mode (c :: tail)) (mark : c = '[' ∨ c = '(') : tail = [] := by
+private theorem openingMark (h : Lexeme (c :: tail)) (mark : c = '[' ∨ c = '(') : tail = [] := by
   cases h with
   | name n =>
     have no : ¬Grammar.Lexical.Initial c := by rcases mark with rfl | rfl <;> unfold Grammar.Lexical.Initial <;> decide
@@ -106,7 +106,7 @@ private theorem openingMark (h : Lexeme mode (c :: tail)) (mark : c = '[' ∨ c 
     have no : ¬Digit false c := by rcases mark with rfl | rfl <;> decide
     exact (no n.first).elim
   | binary _ => simp at mark
-  | quoted _ q _ =>
+  | quoted q _ =>
     have no : ¬Quote c := by rcases mark with rfl | rfl <;> decide
     exact (no q).elim
   | punctuation p =>
@@ -118,7 +118,7 @@ private theorem openingMark (h : Lexeme mode (c :: tail)) (mark : c = '[' ∨ c 
     | three hit => rcases hit with rfl | rfl <;> simp at mark
     | inclusive => simp at mark
 
-private theorem notGroup {word : String} (atom : word = "<eof>" ∨ Lexeme mode word.toList) :
+private theorem notGroup {word : String} (atom : word = "<eof>" ∨ Lexeme word.toList) :
     ¬((word.front = '[' ∧ word.back = ']') ∨ (word.front = '(' ∧ word.back = ')')) := by
   intro group
   have mark : word.front = '[' ∨ word.front = '(' := group.imp And.left And.left
@@ -146,8 +146,8 @@ theorem Input.span (h : Input s) (move : Span s t) : Input t :=
 theorem Input.advance (h : Input s) : Input (advance s) := h.span .advance
 
 theorem input (h : Scanned path row lineNum ts) : Input {path,tokens:=ts} := by
-  have got := Grammar.Lexer.lexMixed_located (scanned_iff.mpr h)
-  refine ⟨lexMixed_ranked (scanned_iff.mpr h),?_⟩
+  have got := Grammar.Lexer.lex_located (scanned_iff.mpr h)
+  refine ⟨lex_ranked (scanned_iff.mpr h),?_⟩
   intro s eq
   have same : s.tokens = ts := eq
   have terminal := h.terminal

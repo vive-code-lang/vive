@@ -49,15 +49,15 @@ theorem Scope.next (h : Scope g s) (before : Span s t) : Scope g t :=
 
 theorem Scope.advance (h : Scope g s) : Scope g (Parser.advance s) := h.next .advance
 
-theorem Scope.of_mixed (scanned : lexMixed path text line = .ok s.tokens) (lexical : LexicalInput s)
+theorem Scope.of_lex (scanned : lex path text line = .ok s.tokens) (lexical : LexicalInput s)
     (forms : Applications.ArgumentForms g) : Scope g s := by
   have member {u} (span : Span s u) : token u ∈ s.tokens.toList := by
-    have last : Terminal u.tokens := span.tokens.symm ▸ mixed_terminal scanned
+    have last : Terminal u.tokens := span.tokens.symm ▸ lex_terminal scanned
     rw [←span.tokens]
     exact last.member
-  refine ⟨lexMixed_decimals scanned, ?_, ?_, ?_, ?_⟩
+  refine ⟨lex_decimals scanned, ?_, ?_, ?_, ?_⟩
   · intro u span
-    exact operandName_self _ (Family.private_inaccessible (Grammar.Lexer.lexMixed_member scanned (member span)))
+    exact operandName_self _ (Family.private_inaccessible (Grammar.Lexer.lex_member scanned (member span)))
   · intro u span n
     exact lexical.names _ (member span) (span.named.mp n)
   · exact fun span => lexical.bytes _ (member span)

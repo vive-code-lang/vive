@@ -50,7 +50,7 @@ theorem Tokens.keyword (h : Tokens path file ts table defaults qualifier out #[]
 
 def Spelling (path : String) (n : Nat) (text : String) (col : Nat) :=
   ∃ ts t pre tail, Scanned path n text ts ∧ Initial ts t ∧ Keyword t ∧
-    Located true (.atPosition n 1) text.toList t ∧ text.toList = pre ++ t.text.toList ++ tail ∧
+    Located (.atPosition n 1) text.toList t ∧ text.toList = pre ++ t.text.toList ++ tail ∧
     t.line = n ∧ t.column = col ∧ col = pre.length+1
 
 structure Point (path : String) (file : Option String) (n : Nat) (text : String) (row : Line) : Prop where
@@ -79,7 +79,7 @@ theorem Tokens.point (h : Tokens path file changed table defaults q out #[] type
   rw [site] at row col
   have kw := kind (h.keyword start)
   have ne : x.text ≠ "<eof>" := by intro e; simp [Keyword,e] at kw
-  have loc : Located true (.atPosition n 1) text.toList x := by
+  have loc : Located (.atPosition n 1) text.toList x := by
     obtain ⟨body,eq,all⟩ := Scan.locations raw
     have m := orig.member
     rw [eq] at m

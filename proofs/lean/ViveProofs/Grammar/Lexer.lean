@@ -7,14 +7,10 @@ import ViveProofs.Grammar.Lexer.Programs
 /-!
 # Surface lexical semantics
 
-`lex_iff` and `lexMixed_iff` characterize the production token streams
-and errors by a maximal-prefix judgment over Unicode scalars. The mixed
-profile adds quoted operands, hash comments and two physical marks.
-Both profiles recognize complete decimal fractions and exponents.
-`lexMixed_of_lex` proves that every successful ordinary scan yields
-the same tokens and positions in the mixed profile. Quoted operands
-retain their original escape sequences
-for the literal reader. `lex_located` and `lexMixed_located` give the
-source span of each token and the exact final position. `bytes_iff`
-and `sentence_bytes_iff` start from the UTF-8 bytes read from disk.
+`lex_iff` characterizes the production scanner by a maximal-prefix
+judgment over Unicode scalars. It includes quoted operands, line and
+block comments, and complete decimal fractions and exponents. Quoted
+operands retain their escape sequences for the literal reader.
+`lex_located` gives the source span of each token and the exact final
+position. `bytes_iff` and `sentence_bytes_iff` start from UTF-8 bytes.
 -/

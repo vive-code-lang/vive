@@ -30,7 +30,7 @@ patterns and all other results have their reference bits.
 
 `Decimal.ofDecimal_iff` specifies rounding from an original decimal
 spelling, including digit separators, a fractional part and a signed
-exponent. `Decimal.lexed` and `Decimal.mixed` apply to the lexer’s
+exponent. `Decimal.lexed` applies to the lexer’s
 floating tokens. `Decimal.floating_table` recovers the correctly
 rounded bit pattern at each issued code attribute row.
 

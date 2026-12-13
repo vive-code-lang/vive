@@ -315,7 +315,7 @@ theorem DomainSpec.alias (h : DomainSpec s name spec ty t) :
 def Normalized (h : Vive.Source.Line) (words : List String) (d : Vive.Source.Declaration) :=
   let path := h.file.getD "<source>"
   ∃ tokens cooked t,
-    Vive.Surface.lexFrame path (" ".intercalate words) h.number = .ok tokens ∧
+    Vive.Surface.lex path (" ".intercalate words) h.number = .ok tokens ∧
     Domain {path,tokens} cooked t ∧ (token t).text = "<eof>" ∧
     d = {header := {h with content := .text cooked}}
 

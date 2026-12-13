@@ -255,7 +255,7 @@ def bodyTables (tables : Family.Scope) (sites : Array RowOrigin) : Family.Scope 
 
 def Header.body (h : Header) (path source : String) (firstLine : Nat) (tables : Family.Scope := {})
     (sites : Array RowOrigin := #[]) : Except String ScopedBody := do
-  let tokens ← lexFrame path source firstLine
+  let tokens ← lex path source firstLine
   if h.expression.isEmpty then prepareBody path (privateTokens sites tokens true) (bodyTables tables sites) h.codeNames h
   else if _extra : tokens.size > 1 then
     failAt path tokens[0].toSite "S_SYNTAX" "unexpected indented text after an inline body"

@@ -85,16 +85,16 @@ theorem selection_iff (h : Suffix src i (row ++ rest)) : selection (window src i
   simp only [selection,beq_iff_eq,keyword_iff h,Selection]
 
 def BindingDirective (row : List Char) :=
-  ∃ ts : Array Vive.Surface.Token, Grammar.Lexer.Scan true "" (.atPosition 1 1) row (.ok ts.toList) ∧
+  ∃ ts : Array Vive.Surface.Token, Grammar.Lexer.Scan "" (.atPosition 1 1) row (.ok ts.toList) ∧
     ∃ marker, ts[if ts[1]!.text = "{" then 4 else 2]? = some marker ∧
       marker.text = ":=" ∧ marker.line = ts[0]!.line
 
 private theorem binding_form (row : List Char) :
-    BindingDirective row ↔ ∃ ts, Vive.Surface.lexFrame "" (String.mk row) 1 = .ok ts ∧ isBinding ts 0 := by
+    BindingDirective row ↔ ∃ ts, Vive.Surface.lex "" (String.mk row) 1 = .ok ts ∧ isBinding ts 0 := by
   unfold BindingDirective
   have scan (ts : Array Vive.Surface.Token) :
-      Vive.Surface.lexFrame "" (String.mk row) 1 = .ok ts ↔ Grammar.Lexer.Scan true "" (.atPosition 1 1) row (.ok ts.toList) :=
-    Grammar.Lexer.lexMixed_ok_iff
+      Vive.Surface.lex "" (String.mk row) 1 = .ok ts ↔ Grammar.Lexer.Scan "" (.atPosition 1 1) row (.ok ts.toList) :=
+    Grammar.Lexer.lex_ok_iff
   simp only [scan,isBinding,anyWord,Bool.and_eq_true,beq_iff_eq,Nat.zero_add]
 
 def Control (row rest : List Char) :=
@@ -109,7 +109,7 @@ theorem control_iff (h : Suffix src i (row ++ rest)) : control (window src i row
     by_cases known : key = "for" ∨ key ∈ ["let","if","else"]
     all_goals simp only [List.mem_cons,List.not_mem_nil,or_false,←or_assoc] at known
     · simp [staged,←or_assoc,known]
-    · cases Vive.Surface.lexFrame "" (String.mk row) 1 <;> simp [staged,←or_assoc,known,guard,Except.toOption] <;> split <;> simp_all
+    · cases Vive.Surface.lex "" (String.mk row) 1 <;> simp [staged,←or_assoc,known,guard,Except.toOption] <;> split <;> simp_all
 
 open CoreSyntax.Headers.Prefix (Word)
 

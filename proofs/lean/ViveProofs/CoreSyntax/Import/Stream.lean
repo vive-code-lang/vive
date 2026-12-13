@@ -22,10 +22,10 @@ inductive Tokens : List Char → Site → Nat → List Char → List Char → Li
   | end_ : Tokens [] site depth [] [] [site.token "<eof>"]
   | newline : Tokens ('\n'::cs) site 0 [] ('\n'::cs) [site.token "<eof>"]
   | next (open_ : ¬(depth = 0 ∧ c = '\n'))
-      (best : Longest ((select true c cs).form true c) (c::cs) piece rest)
+      (best : Longest ((select c cs).form c) (c::cs) piece rest)
       (live : piece ≠ []) (more : Tokens rest (advance site piece)
-        (nesting depth ((select true c cs).emitted piece)) pre tail ts) :
-      Tokens (c::cs) site depth (piece++pre) tail (emitted site ((select true c cs).emitted piece) ++ ts)
+        (nesting depth ((select c cs).emitted piece)) pre tail ts) :
+      Tokens (c::cs) site depth (piece++pre) tail (emitted site ((select c cs).emitted piece) ++ ts)
 
 theorem Tokens.span (scan : Tokens chars site depth pre tail ts) :
     chars = pre ++ tail ∧ (tail = [] ∨ tail.head? = some '\n') := by
@@ -72,13 +72,13 @@ theorem scanned (h : Suffix s pos chars) (scan : FileImport.rowTokens path s pos
     rw [if_neg e] at scan
     let site := Site.atPosition line col
     let k := continue_ path s site depth out
-    change Vive.Surface.Lexer.scanStep s path true pos line col _ (fun i => k i.val) = _ at scan
-    rcases scanStep_effect (path:=path) (mode:=true) (line:=line) (col:=col) h k with
+    change Vive.Surface.Lexer.scanStep s path pos line col _ (fun i => k i.val) = _ at scan
+    rcases scanStep_effect (path:=path) (line:=line) (col:=col) h k with
       ⟨_,fail⟩ | ⟨piece,rest,best,live,eq⟩
     · rw [fail] at scan; cases scan
     rw [eq] at scan
     let after_ := advance site piece
-    let word := (select true c cs).emitted piece
+    let word := (select c cs).emitted piece
     let more := word.elim out fun w => out.push (site.token w)
     have run : FileImport.rowTokens path s (pos+width piece) after_.line after_.column (nesting depth word) more = .ok (ts,stop) := by
       change k _ _ _ word = _ at scan
@@ -117,13 +117,13 @@ theorem Tokens.run (scan : Tokens chars site depth pre tail words) (h : Suffix t
     simp only [Bool.and_eq_true,beq_iff_eq,lead_eq (c:=c) (d:='\n') (by decide),if_neg open_]
     let site := Site.atPosition line col
     let k := continue_ path text site depth out
-    change Vive.Surface.Lexer.scanStep text path true pos line col _ (fun i => k i.val) = _
-    rcases scanStep_effect (path:=path) (mode:=true) (line:=line) (col:=col) h k with
+    change Vive.Surface.Lexer.scanStep text path pos line col _ (fun i => k i.val) = _
+    rcases scanStep_effect (path:=path) (line:=line) (col:=col) h k with
       ⟨miss,_⟩ | ⟨_,_,next_,_,eq⟩
     · exact (best.exists miss).elim
     obtain ⟨rfl,rfl⟩ := best.unique next_
     rw [eq,stopAt_append]
-    let word := (select true c cs).emitted piece
+    let word := (select c cs).emitted piece
     let more := word.elim out fun w => out.push (site.token w)
     have run := ih (Suffix.advance (best.split ▸ h)) (advance_origin line col piece).symm more
     change k _ _ _ word = .ok ((out.toList ++ (emitted site word ++ ts)).toArray,_)

@@ -12,8 +12,8 @@ open Vive.Surface.Lexer (continued joinedRows inspectLine lineInfo LineInfo mayO
 inductive Joined : List Char → Option Nat → Prop where
   | eof : Joined [] (some 0)
   | lf : Joined ('\n'::tail) (some 0)
-  | fail (other : c ≠ '\n') (miss : Missing ((select true c cs).form true c) (c::cs)) : Joined (c::cs) none
-  | more (other : c ≠ '\n') (best : Longest ((select true c cs).form true c) (c::cs) piece rest)
+  | fail (other : c ≠ '\n') (miss : Missing ((select c cs).form c) (c::cs)) : Joined (c::cs) none
+  | more (other : c ≠ '\n') (best : Longest ((select c cs).form c) (c::cs) piece rest)
       (live : piece ≠ []) (next : Joined rest n) : Joined (c::cs) (n.map (piece.count '\n' + ·))
 
 theorem Joined.unique (x : Joined src a) (y : Joined src b) : a = b := by

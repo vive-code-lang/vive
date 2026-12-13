@@ -201,14 +201,14 @@ theorem decode_iff : decode text = .ok bytes ↔ Literal text bytes.toList := by
       simp [decode,first,binary_iff.mpr ⟨_,eq⟩]
       exact (read_iff (i := ⟨2⟩) start.tail.tail).mpr body
 
-open Vive.Surface (lexMixed Site)
+open Vive.Surface (lex Site)
 
 /-- The physical operand is one located token, including when the next
     token starts immediately after its closing quote. The following
     column counts source scalars, independently of decoded byte count. -/
 theorem Token.scan (t : Token text payload) :
-    Lexer.Scan true path (.atPosition line col) (text.toList ++ rest) result ↔
-      ∃ after, Lexer.Scan true path (.atPosition line (col + text.length)) rest after ∧
+    Lexer.Scan path (.atPosition line col) (text.toList ++ rest) result ↔
+      ∃ after, Lexer.Scan path (.atPosition line (col + text.length)) rest after ∧
         result = after.map ((Site.atPosition line col).token text :: ·) := by
   cases t.2 with
   | text eq body =>
@@ -222,15 +222,15 @@ theorem Token.scan (t : Token text payload) :
     physical byte literal. -/
 theorem source_iff :
     Token text data.toList ↔
-      lexMixed path text line = .ok #[(Site.atPosition line 1).token text,
+      lex path text line = .ok #[(Site.atPosition line 1).token text,
         (Site.atPosition line (1 + text.length)).token "<eof>"] ∧ decode text = .ok data := by
   constructor
   · intro h
-    refine ⟨Lexer.lexMixed_ok_iff.mpr ?_, decode_iff.mpr h.2⟩
+    refine ⟨Lexer.lex_ok_iff.mpr ?_, decode_iff.mpr h.2⟩
     rw [←List.append_nil text.toList, h.scan]
     exact ⟨_, .eof, rfl⟩
   · rintro ⟨found, value⟩
-    have body := (Lexer.lexMixed_located found).tokens.2
+    have body := (Lexer.lex_located found).tokens.2
     exact ⟨(body ((Site.atPosition line 1).token text) (by simp)).2.form.line, decode_iff.mp value⟩
 
 /-- The EBNF class for a physical byte operand. -/

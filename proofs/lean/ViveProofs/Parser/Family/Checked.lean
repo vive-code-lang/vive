@@ -32,13 +32,13 @@ theorem Body.checked (path lines i) : Result path (Frame.FamilyBody.read path li
 
 private theorem headerChecked (path lines i) : Result path (Frame.StaticBlock.header path lines i) := by
   unfold Frame.StaticBlock.header
-  refine (Result.lexFrame ..).bind ?_
+  refine (Result.lex ..).bind ?_
   intro ts _
   dsimp only
   split
   · split
     · exact Result.syntaxError (Site.atPosition (i+1) 1) "unterminated family rows"
-    · exact (Result.lexFrame ..).bind (by intros; trivial)
+    · exact (Result.lex ..).bind (by intros; trivial)
   · trivial
 
 theorem Block.checked (live : i < lines.size) : Result path (Frame.StaticBlock.read path lines i scope) := by
@@ -122,10 +122,10 @@ private theorem use_end (fs kind origin) : Ends (Frame.DeclarationFamily.call fs
 
 private theorem checked (h : Ends p) : Result path (readLine p path text lineNum) := by
   unfold readLine
-  refine (Result.lexFrame ..).bind ?_
+  refine (Result.lex ..).bind ?_
   intro ts read
   let s : Cursor := {path,tokens:=ts}
-  have parsed := Result.finish (h (base:=s) (mixed_terminal read).last).start
+  have parsed := Result.finish (h (base:=s) (lex_terminal read).last).start
   refine parsed.bind ?_
   rintro ⟨v,last⟩ _
   dsimp only

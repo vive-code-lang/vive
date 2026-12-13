@@ -8,28 +8,24 @@ import ViveProofs.Grammar.Lexer.Locations
 namespace ViveProofs.Grammar.Lexer
 open Vive.Surface (Site Token)
 
-theorem profile_iff (profile : Profile) :
-    profile.lex path text = .ok ts ↔ Scan true path (.atPosition 1 1) text.toList (.ok ts.toList) :=
-  lexMixed_ok_iff
-
 def eof (text : String) : Token := (advance (.atPosition 1 1) text.toList).token "<eof>"
 
 /-- A sentence has a complete derivation over the maximal lexemes read
     from the original Unicode source. Only the final marker is removed. -/
 def Syntax (g : Rules) (rule path text : String) (profile := Profile.logical) : Prop :=
-  ∃ body, Scan true path (.atPosition 1 1) text.toList (.ok (body ++ [eof text])) ∧
+  ∃ body, Scan path (.atPosition 1 1) text.toList (.ok (body ++ [eof text])) ∧
     profile.Derivation g (.ref rule) body
 
 theorem sentence_iff :
     Grammar.Sentence g rule path text profile ↔ Syntax g rule path text profile := by
   constructor
   · rintro ⟨ts, ok, _, accepted⟩
-    have h := (profile_iff profile).mp ok
+    have h := lex_ok_iff.mp ok
     obtain ⟨body, eq, _⟩ := h.locations
     exact ⟨body, by rw [eq] at h; exact h, by simpa [eq] using accepted⟩
   · rintro ⟨body, h, accepted⟩
     let ts := (body ++ [eof text]).toArray
-    refine ⟨ts, (profile_iff profile).mpr h, ?_, ?_⟩
+    refine ⟨ts, lex_ok_iff.mpr h, ?_, ?_⟩
     · simp [ts, eof, Site.token]
     · simpa [ts] using accepted
 

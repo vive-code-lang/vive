@@ -12,7 +12,7 @@ namespace Vive.Surface.Frame
 /-- Named selectors and computed ranges consult the declarations at
     their use site. Literal tables may span several unindented rows. -/
 def StaticBlock.needsScope (line : String) : Bool :=
-  match lexFrame "" line 1 with
+  match lex "" line 1 with
   | .ok ts =>
     (ts.findIdx? (·.text == "in")).any fun i =>
       ts[i+1]?.any (Identifier.valid ·.text) || Family.Range.computed ts (i+1)
@@ -50,7 +50,7 @@ def logicalRows (body : Array String) : Array (Array Token) := Id.run do
   let mut pending := #[]
   let mut depth := 0
   for i in [:body.size] do
-    let .ok tokens := lexFrame "" body[i]! (i+1) | continue
+    let .ok tokens := lex "" body[i]! (i+1) | continue
     for t in tokens do depth := Logical.Rows.depthAfter t.text depth
     let row := if pending.isEmpty then tokens else pending ++ tokens
     if depth == 0 then

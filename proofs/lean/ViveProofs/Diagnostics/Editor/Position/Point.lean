@@ -67,6 +67,33 @@ theorem Spelling.segment (src : Spelling text t) : src.area = Position.segment (
   rw [Position.segment, row_point src.boundary src.prefix_,List.append_assoc,row_point src.boundary one]
   rfl
 
+theorem Spelling.part (w : Spelling text tok) : text.toList = (w.rows ++ w.before) ++ (tok.text.toList ++ w.rest) := by
+  simpa only [List.append_assoc] using w.exact_
+
+theorem Spelling.aligned (s : Spelling text t) (r : Spelling text u) (eq : s.area.start = r.area.start) :
+    s.rows ++ s.before = r.rows ++ r.before ∧ t.text.toList ++ s.rest = u.text.toList ++ r.rest := by
+  rw [s.segment,r.segment] at eq
+  change point (s.rows ++ s.before) = point (r.rows ++ r.before) at eq
+  have byte := congrArg (Document.offset (Document.fileMap text)) eq
+  rw [inverted s.part,inverted r.part] at byte
+  have left := Suffix.extract (s.part ▸ Suffix.start text)
+  have right := Suffix.extract (r.part ▸ Suffix.start text)
+  rw [String.Pos.mk.inj byte] at left
+  have pre := String.mk.inj (left.symm.trans right)
+  exact List.append_inj (s.part.symm.trans r.part) (congrArg List.length pre)
+
+/-- The starting UTF-16 position determines the entire token. -/
+theorem Scanned.unique (s : Scanned text t) (r : Scanned text u)
+    (eq : s.toSpelling.area.start = r.toSpelling.area.start) : t = u := by
+  obtain ⟨pre,tail⟩ := s.toSpelling.aligned r.toSpelling eq
+  have best := s.maximal
+  unfold CompleteToken at best
+  rw [tail] at best
+  have copy : t.text = u.text := String.ext (best.unique r.maximal).1
+  calc
+    t = _ := s.identity
+    _ = _ := by rw [pre,copy]
+    _ = u := r.identity.symm
 
 end Position
 

@@ -99,7 +99,7 @@ theorem Read.point (h : Read ctx s r raw) (one : '\n' ∉ r.slice.toString.toLis
   obtain ⟨tokens,lex,next_⟩ := bind_ok read
   cases next_
   have parsed := Parser.Headers.parseTokens_iff.mp reader
-  have scan := Grammar.Lexer.lexMixed_ok_iff.mp lex
+  have scan := Grammar.Lexer.lex_ok_iff.mp lex
   have same : ∀ x, Initial tokens x → Initial (if ctx.types.isEmpty then tokens else dimensionTokens ctx.types tokens) x := by
     intro x before
     split

@@ -12,7 +12,7 @@ open SyntaxJson (token span)
 def definitions (path source : String) : Except String (Std.HashMap (Nat × Nat) (Token × Bool × (Token × Token))) := do
   let doc := Document.ofString source
   let mut rows := Array.replicate doc.starts.size #[]
-  for t in ← lexFrame path source 1 do
+  for t in ← lex path source 1 do
     unless t.text == "<eof>" do rows := rows.modify (t.line-1) (·.push t)
   return doc.bodies rows
 
@@ -30,7 +30,7 @@ def outline (path source : String) : Except String Json := do
 /-- A replacement can start with an inline marker or indented statements.
     Admission of the resulting file checks its syntax, types and obligations. -/
 def fragment (path source : String) : Except String Unit := do
-  let tokens ← lexFrame path source 1
+  let tokens ← lex path source 1
   for t in tokens do
     if t.text == "<eof>" then break
     if t.column == 1 && !(t.line == 1 && t.text == "=>") then

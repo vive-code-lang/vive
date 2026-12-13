@@ -11,7 +11,7 @@ namespace Position
 open Vive.Editor
 open ViveProofs.Text (Suffix width)
 
-open Vive.Surface (Token lexFrame)
+open Vive.Surface (Token lex)
 
 /-- All real tokens in a single row are ordered, disjoint and
     spelled at their stated coordinates in the original text. -/
@@ -25,12 +25,12 @@ theorem Row.source (r : Row text line ts) (t) (mem : t ∈ ts) : Nonempty (Spell
 
 private theorem Row.empty : Row text n #[] := ⟨by simp,by simp⟩
 
-private theorem Row.lexed (ok : lexFrame path text 1 = .ok ts) :
+private theorem Row.lexed (ok : lex path text 1 = .ok ts) :
     Row text (i+1) ((Document.parse path text).row (i+1)) := by
   constructor
   · by_cases h : (i+1)-1 < (Document.parse path text).map.positions.size
     · rw [Position.lexed ok h]
-      exact (lexFrame_order ok).tokens.filter _
+      exact (lex_order ok).tokens.filter _
     rw [←extent_eq ok] at h
     unfold Document.row
     rw [getElem?_neg (Document.parse path text).rows ((i+1)-1) h]
@@ -45,11 +45,11 @@ private theorem Row.recovered (r : Fragment path text i ts) : Row text (i+1) ts 
   obtain ⟨piece⟩ := split_line part
   constructor
   · rw [Array.toList_pop,List.dropLast_eq_take]
-    exact (lexFrame_order ok).tokens.sublist (List.take_sublist ..)
+    exact (lex_order ok).tokens.sublist (List.take_sublist ..)
   · intro t mem
     have earlier := Array.mem_toList.mpr mem
     rw [Array.toList_pop] at earlier
-    exact piece.scanned ((Grammar.Lexer.lexMixed_located ok).tokens.2 _ earlier).2
+    exact piece.scanned ((Grammar.Lexer.lex_located ok).tokens.2 _ earlier).2
 
 /-- The document can contain unfinished tokens or syntax errors.
     Every token that the editor retained still has its original range. -/
@@ -57,7 +57,7 @@ theorem parsed (path text : String) (n : Nat) (pos : 0 < n) : Row text n ((Docum
   cases n with
   | zero => contradiction
   | succ i =>
-    cases got : lexFrame path text 1 with
+    cases got : lex path text 1 with
     | ok ts => exact Row.lexed got
     | error e => exact Row.recovered (fragment got (i+1))
 

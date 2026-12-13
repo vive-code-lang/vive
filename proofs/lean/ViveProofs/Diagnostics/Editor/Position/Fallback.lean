@@ -9,10 +9,10 @@ namespace Position
 open Vive.Editor
 open ViveProofs.Text (Suffix width)
 
-open Vive.Surface (Token lexFrame)
+open Vive.Surface (Token lex)
 
 def Fragment (path text : String) (i : Nat) (ts : Array Token) :=
-  ts = #[] ∨ ∃ line items, (text.splitOn "\n")[i]? = some line ∧ lexFrame path line (i+1) = .ok items ∧ ts = items.pop
+  ts = #[] ∨ ∃ line items, (text.splitOn "\n")[i]? = some line ∧ lex path line (i+1) = .ok items ∧ ts = items.pop
 
 private def Filled (path text : String) (groups : Buckets) := ∀ i, Fragment path text i (groups[i]?.getD #[])
 
@@ -32,7 +32,7 @@ private theorem place (h : Filled path text groups) (row : Fragment path text n 
   · exact h i
 
 private def row (path : String) (pair : String × Nat) (bins : Buckets) : Id (ForInStep Buckets) :=
-  if let .ok ts := lexFrame path pair.1 (pair.2+1) then pure (.yield (bins.set! pair.2 ts.pop)) else pure (.yield bins)
+  if let .ok ts := lex path pair.1 (pair.2+1) then pure (.yield (bins.set! pair.2 ts.pop)) else pure (.yield bins)
 
 private theorem fill (rows : List (String × Nat)) (seen : ∀ p ∈ rows, (text.splitOn "\n")[p.2]? = some p.1)
     (h : Filled path text bins) : Filled path text (Id.run (forIn rows bins (row path))) := by
@@ -42,18 +42,18 @@ private theorem fill (rows : List (String × Nat)) (seen : ∀ p ∈ rows, (text
     have known := seen p List.mem_cons_self
     have rest : ∀ z ∈ ps, (text.splitOn "\n")[z.2]? = some z.1 := fun t m => seen t (List.mem_cons_of_mem _ m)
     rw [List.forIn_cons]
-    cases ok : lexFrame path p.fst (p.snd+1) with
+    cases ok : lex path p.fst (p.snd+1) with
     | error => simp only [row,ok,pure_bind];exact ih rest h
     | ok ts =>
       simp only [row,ok,pure_bind]
       exact ih rest (place h (.inr ⟨_,_,known,ok,rfl⟩))
 
-private theorem rows (bad : lexFrame path text 1 = .error why) :
+private theorem rows (bad : lex path text 1 = .error why) :
     (Document.parse path text).rows = Id.run (forIn (text.splitOn "\n").zipIdx (initial (Document.parse path text)) (row path)) := by
   simp only [Document.parse,Document.ofMap,mapSource,bad,initial,Id.run,bind,pure,Id.instMonad]
   rfl
 
-theorem fragment (bad : lexFrame path text 1 = .error why) (n : Nat) :
+theorem fragment (bad : lex path text 1 = .error why) (n : Nat) :
     Fragment path text (n-1) ((Document.parse path text).row n) := by
   unfold Document.row
   rw [rows bad]

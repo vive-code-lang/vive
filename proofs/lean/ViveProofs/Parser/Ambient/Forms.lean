@@ -8,19 +8,19 @@ import ViveProofs.CoreSyntax.Types.Expression
     expression text, scan it, parse every expression and translate
     the resulting trees in order. The final sentinel is consumed. -/
 namespace ViveProofs.Parser.Ambient
-open Vive.Surface (Token Cursor Expr lexFrame)
+open Vive.Surface (Token Cursor Expr lex)
 open Vive.Source.Ambient (ambientFormulas ambientExpr)
 open Vive.IEEE (Precision)
 open CoreSyntax.Types (Each each_iff)
-open Grammar.Lexer (Scan lexMixed_ok_iff)
+open Grammar.Lexer (Scan lex_ok_iff)
 
 def input (ts : Array Token) : Cursor := {path := "<ambient>",tokens := ts}
 
 def scanned (words : List String) (ts : Array Token) :=
-  Scan true "<ambient>" (.atPosition 1 1) (String.intercalate " " words).toList (.ok ts.toList)
+  Scan "<ambient>" (.atPosition 1 1) (String.intercalate " " words).toList (.ok ts.toList)
 
 theorem scanned.ranked (h : scanned words ts) : Ranked (input ts).tokens :=
-  lexMixed_ranked (lexMixed_ok_iff.mpr h)
+  lex_ranked (lex_ok_iff.mpr h)
 
 def Forms (p : Precision) (words : List String) (grouped : Bool) (first : Vive.IEEE.Expression) (rest : List Vive.IEEE.Expression) :=
   ∃ ts a as t, scanned words ts ∧ Terms grouped (input ts) (a,as) t ∧ Formula p a first ∧ Each (Formula p) as rest
@@ -31,7 +31,7 @@ private theorem each_formula : xs.mapM (ambientExpr p) = .ok ys ↔ Each (Formul
 
 theorem forms_iff : ambientFormulas p words grouped = .ok (first,rest) ↔ Forms p words grouped first rest := by
   simp only [ambientFormulas,CoreSyntax.Header.bind_iff,result_map,result_pure,Except.ok.injEq,
-    lexFrame,lexMixed_ok_iff,Prod.exists,formula_iff,each_formula,finish_iff]
+    lex_ok_iff,Prod.exists,formula_iff,each_formula,finish_iff]
   constructor
   · rintro ⟨ts,scan,a,as,t,read,v,hv,vs,hvs,eq⟩
     cases eq

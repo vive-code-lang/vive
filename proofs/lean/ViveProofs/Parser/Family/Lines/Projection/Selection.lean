@@ -32,12 +32,12 @@ theorem whole {ts : Array Token} (all_ : ∀ x ∈ ts.toList, Single x.text) : S
     · rw [getElem!_pos ts _ bound]; exact all_ _ (Array.mem_toList_iff.mpr (Array.getElem_mem bound))
     · rw [getElem!_neg ts _ bound]; exact (by decide : Single "")
 
-theorem rejoined (scan : Vive.Surface.lexFrame p src n = .ok ts) : ∀ x ∈ (rowTemplate ts).toList, Single x.text := by
+theorem rejoined (scan : Vive.Surface.lex p src n = .ok ts) : ∀ x ∈ (rowTemplate ts).toList, Single x.text := by
   intro x mem lf
   have raw : '\n' ∈ letters (rowTemplate ts).toList := List.mem_flatMap.mpr ⟨x,mem,lf⟩
   rw [preserved] at raw
   obtain ⟨t,idx,bad⟩ := List.mem_flatMap.mp raw
-  rcases Grammar.Lexer.lexMixed_member scan idx with done | real
+  rcases Grammar.Lexer.lex_member scan idx with done | real
   · rw [done] at bad; exact (by decide : Single "<eof>") bad
   · exact real.line _ bad rfl
 

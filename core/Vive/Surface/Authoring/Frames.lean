@@ -43,7 +43,7 @@ private structure FrameDocument where
 private def frameDocument (path src : String) : Except String FrameDocument := do
   let doc := Document.ofString src
   let mut rows := Array.replicate doc.starts.size #[]
-  for t in ← lexFrame path src 1 do
+  for t in ← lex path src 1 do
     unless t.text == "<eof>" do rows := rows.modify (t.line-1) (·.push t)
   let families := Thunk.mk fun _ => familyRanges path src
   return {text := doc,ranges := doc.lineRanges rows,families}

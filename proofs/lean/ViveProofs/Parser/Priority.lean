@@ -74,14 +74,12 @@ local instance (c : Char) : Decidable (Grammar.Lexical.Initial c) := by
 private theorem different : ∀ c ∈ initials, ¬Grammar.Lexical.Initial c ∧ ¬Digit false c ∧ ¬Quote c := by
   decide +kernel
 
-private theorem on_punctuation (h : Punctuation mode xs) :
+private theorem on_punctuation (h : Punctuation xs) :
     power (String.mk xs) = priority (String.mk xs) := by
   cases h with
   | one inside =>
     have h₁ : ∀ c ∈ singles, power (String.mk [c]) = priority (String.mk [c]) := by decide +kernel
-    rcases inside with base | ⟨_, rfl⟩
-    · exact h₁ _ base
-    · decide
+    exact h₁ _ inside
   | two inside =>
     have h₂ : ∀ p ∈ doubles, power (String.mk [p.1,p.2]) = priority (String.mk [p.1,p.2]) := by decide +kernel
     exact h₂ _ inside
@@ -89,8 +87,8 @@ private theorem on_punctuation (h : Punctuation mode xs) :
   | inclusive => decide
 
 /-- The fast production dispatch and the explicit precedence table agree
-    on every lexeme in either profile. -/
-theorem lexeme_priority (h : Lexeme mode xs) : power (String.mk xs) = priority (String.mk xs) := by
+    on every lexeme. -/
+theorem lexeme_priority (h : Lexeme xs) : power (String.mk xs) = priority (String.mk xs) := by
   cases xs with
   | nil => exact (Lexeme.not_nil h).elim
   | cons c cs =>
@@ -99,7 +97,7 @@ theorem lexeme_priority (h : Lexeme mode xs) : power (String.mk xs) = priority (
     | number n => exact priority_initial (fun bad => (different c bad).2.1 n.first)
     | punctuation p => exact on_punctuation p
     | binary _ => exact priority_initial (by decide : 'b' ∉ initials)
-    | quoted _ mark _ => exact priority_initial (fun bad => (different c bad).2.2 mark)
+    | quoted mark _ => exact priority_initial (fun bad => (different c bad).2.2 mark)
 
 /-- All token positions of an array, with the same end-marker lookahead
     convention as the cursor. -/
@@ -109,12 +107,6 @@ def Ranked (tokens : Array Token) : Prop :=
 theorem lex_ranked (lexed : lex path text line = .ok ts) : Ranked ts := by
   intro tok h
   rcases lex_member lexed h with end_ | lexeme
-  · rw [end_]; decide
-  · exact lexeme_priority lexeme
-
-theorem lexMixed_ranked (lexed : lexMixed path text line = .ok ts) : Ranked ts := by
-  intro tok h
-  rcases lexMixed_member lexed h with end_ | lexeme
   · rw [end_]; decide
   · exact lexeme_priority lexeme
 

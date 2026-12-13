@@ -10,7 +10,7 @@ namespace Lexer
     first ASCII byte. Every occurrence shares its punctuation spelling. -/
 def symbols : Array (String × List (UInt8 × String)) := Id.run do
   let mut table := Array.replicate 128 ("",[])
-  for c in "{}();,:.+*<>=!?/%&|^[]-@~".toList do
+  for c in "{}();,:.+*<>=!?/%&|^[]-@~$".toList do
     table := table.set! c.toNat (String.singleton c,[])
   for s in ["+%","-%","*%","==",":=","!=","<=",">=","<<",">>","||","&&","..","->","=>"] do
     table := table.modify s.front.toNat fun (one,more) => (one,(byteAt s 1,s)::more)
@@ -106,7 +106,7 @@ decreasing_by have := i.next_gt s; omega
       (2,if two == "<<" then "<<%" else ">>%")
     else (1,two)
 
-@[inline] def word (s : String) (physical : Bool) (pos : Nat) (b : UInt8) : Offset pos × String :=
+@[inline] def word (s : String) (pos : Nat) (b : UInt8) : Offset pos × String :=
   let next := Offset.first pos
   if letter b then
     let stop := nameEnd s next
@@ -116,8 +116,6 @@ decreasing_by have := i.next_gt s; omega
     let stop := numberEnd s hex (if hex then next.add 1 else next)
     let stop := if hex then stop else decimalEnd s stop
     (stop,s.extract ⟨pos⟩ ⟨stop.val⟩)
-  else if physical && b == ascii '$' then
-    (next,s.extract ⟨pos⟩ ⟨next.val⟩)
   else
     let (count,symbol) := punctuation b (byteAt s next.val) (byteAt s (next.val+1))
     (next.add count,symbol)
@@ -129,17 +127,17 @@ inductive Leading (pos : Nat) where
   | visible (byte : UInt8)
   | unfinished
 
-@[inline] def lineComment (source : String) (physical : Bool) (pos : Nat) (byte : UInt8) :=
-  (physical && byte == ascii '#') || (byte == ascii '/' && byteAt source (pos+1) == ascii '/')
+@[inline] def lineComment (source : String) (pos : Nat) (byte : UInt8) :=
+  byte == ascii '#' || (byte == ascii '/' && byteAt source (pos+1) == ascii '/')
 
-@[inline] def leading (source : String) (physical : Bool) (pos line column : Nat)
+@[inline] def leading (source : String) (pos line column : Nat)
     (h : pos < source.utf8ByteSize) : Leading pos :=
   let b := source.getUtf8Byte pos h
   let next := Offset.first pos
   if b == ascii '\n' then .skip next (line+1) 1
   else if b == ascii ' ' || b == ascii '\t' || b == ascii '\r' then
     .skip next line (column+1)
-  else if lineComment source physical pos b then
+  else if lineComment source pos b then
     let (i,col) := lineEnd source next (column+1)
     .skip i line col
   else if b == ascii '/' && byteAt source next.val == ascii '*' then
@@ -150,17 +148,17 @@ inductive Leading (pos : Nat) where
 
 /-- Consume one maximal span. The continuation receives its endpoint,
     the next source coordinate and the spelling of a visible token. -/
-@[inline] def scanStep (source path : String) (physical : Bool) (pos line column : Nat)
+@[inline] def scanStep (source path : String) (pos line column : Nat)
     (h : pos < source.utf8ByteSize)
     (continueAt : Offset pos → Nat → Nat → Option String → Except String α) : Except String α :=
   let site := Site.atPosition line column
-  match leading source physical pos line column h with
+  match leading source pos line column h with
   | .skip i l c => continueAt i l c none
   | .unfinished => failAt path site "S_SYNTAX" "unterminated block comment"
   | .visible b =>
     let next := Offset.first pos
     let binary := b == ascii 'b' && byteAt source next.val == ascii '"'
-    if binary || (physical && (b == ascii '"' || b == ascii '`')) then
+    if binary || (b == ascii '"' || b == ascii '`') then
       let mark := if binary then ascii '"' else b
       let start := if binary then next.add 1 else next
       match quoteEnd source mark start (if binary then column+2 else column+1) false with
@@ -169,41 +167,24 @@ inductive Leading (pos : Nat) where
         continueAt i line col (some spelling)
       | none => failAt path site "S_SYNTAX" "unterminated quoted operand"
     else
-      let (i,spelling) := word source physical pos b
+      let (i,spelling) := word source pos b
       if spelling.isEmpty then failAt path site "S_SYNTAX" s!"unexpected character '{source.get ⟨pos⟩}'"
       else continueAt i line (column+(i.val-pos)) (some spelling)
 
-@[specialize] def scanMore (source path : String) (physical : Bool) (finish : Nat → Array Token → α)
-    (pos line column : Nat) (live : pos < source.utf8ByteSize) (out : Array Token) : Except String α :=
-  scanStep source path physical pos line column live fun i l c spelling =>
-    let site := Site.atPosition line column
-    let out := match spelling with | some s => out.push (site.token s) | none => out
-    if more : i.val < source.utf8ByteSize then
-      scanMore source path physical finish i.val l c more out
-    else .ok (finish pos (out.push ((Site.atPosition l c).token "<eof>")))
+def scanTokens (source path : String) (pos line column : Nat) (out : Array Token) :
+    Except String (Array Token) :=
+  if live : pos < source.utf8ByteSize then
+    scanStep source path pos line column live fun i l c spelling =>
+      let site := Site.atPosition line column
+      let out := match spelling with | some s => out.push (site.token s) | none => out
+      scanTokens source path i.val l c out
+  else .ok (out.push ((Site.atPosition line column).token "<eof>"))
 termination_by source.utf8ByteSize - pos
 decreasing_by have := i.property; omega
 
-/-- At EOF the caller can inspect the start of the last lexical span,
-    including a line comment that reaches the end of a fragment. -/
-@[inline] def scanWith (source path : String) (physical : Bool) (finish : Nat → Array Token → α)
-    (pos line column : Nat) (out : Array Token) : Except String α :=
-  if live : pos < source.utf8ByteSize then
-    scanMore source path physical finish pos line column live out
-  else .ok (finish pos (out.push ((Site.atPosition line column).token "<eof>")))
-
-def scanTokens (source path : String) (physical : Bool)
-    (pos line column : Nat) (out : Array Token) : Except String (Array Token) :=
-  scanWith source path physical (fun _ ts => ts) pos line column out
-
 end Lexer
 
-def lex (path source : String) (firstLine : Nat) : Except String (Array Token) := do
-  Lexer.scanTokens source path false 0 firstLine 1 #[]
-
-def lexMixed (path source : String) (firstLine : Nat) := do
-  Lexer.scanTokens source path true 0 firstLine 1 #[]
-
-def lexFrame (path source : String) (firstLine : Nat) := lexMixed path source firstLine
+def lex (path source : String) (firstLine : Nat) : Except String (Array Token) :=
+  Lexer.scanTokens source path 0 firstLine 1 #[]
 
 end Vive.Surface

@@ -19,20 +19,16 @@ actual C argument in the exported callback macro.
 namespace ViveProofs.Arithmetic.Floating.Decimal
 
 open Vive.IEEE (Precision Raw)
-open Vive.Surface (lex lexMixed Token decimalBits?)
+open Vive.Surface (lex Token decimalBits?)
 open Vive.Surface.Frame.CodeColumns
 
 theorem lexed (read : lex path input line = .ok ts) (mem : t ∈ ts.toList) (dec : t.isDecimal) :
     ∃ n e, Literal t.text.toList n e ∧ ∀ p sign, Result p sign n e (interpreted p sign t.text) :=
   lexical_spec (Parser.lex_decimals read t mem dec)
 
-theorem mixed (read : lexMixed path input line = .ok ts) (mem : t ∈ ts.toList) (dec : t.isDecimal) :
-    ∃ n e, Literal t.text.toList n e ∧ ∀ p sign, Result p sign n e (interpreted p sign t.text) :=
-  lexical_spec (Parser.lexMixed_decimals read t mem dec)
-
 open Grammar.Lexer
 
-private theorem base10_literal (h : Lexeme mode cs) (digit : (String.mk cs).front.isDigit)
+private theorem base10_literal (h : Lexeme cs) (digit : (String.mk cs).front.isDigit)
     (base : (String.mk cs).startsWith "0x" = false) : ∃ n e, Literal cs n e := by
   cases cs with
   | nil => exact (Lexeme.not_nil h).elim
@@ -48,10 +44,10 @@ private theorem base10_literal (h : Lexeme mode cs) (digit : (String.mk cs).fron
         rw [pre] at base
         contradiction
 
-theorem mixed_base10 (read : lexMixed path input line = .ok ts) (mem : t ∈ ts.toList) (dec : t.isBase10) :
+theorem mixed_base10 (read : lex path input line = .ok ts) (mem : t ∈ ts.toList) (dec : t.isBase10) :
     ∃ n e, Literal t.text.toList n e ∧ ∀ p sign, Result p sign n e (interpreted p sign t.text) := by
   simp only [Token.isBase10, Bool.and_eq_true, Bool.not_eq_true'] at dec
-  rcases lexMixed_member read mem with end_ | spelling
+  rcases lex_member read mem with end_ | spelling
   · rw [end_] at dec
     cases dec.1
   obtain ⟨n,e,form⟩ := base10_literal spelling dec.1 dec.2

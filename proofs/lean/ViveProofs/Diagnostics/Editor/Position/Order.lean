@@ -10,7 +10,7 @@ namespace Position
 open Vive.Editor
 open ViveProofs.Text (Suffix width)
 
-open Vive.Surface (Site Token lexFrame)
+open Vive.Surface (Site Token lex)
 open Grammar.Lexer (Scan tick Category)
 
 def Ahead (initial target : Site) (gap : Nat) := initial.line < target.line ∨
@@ -49,7 +49,7 @@ private theorem Ordered.keep (cat : Category) {ts : List Token} {part : List Cha
     exact before_
   · exact old
 
-theorem ordered (h : Scan mode path site chars result) :
+theorem ordered (h : Scan path site chars result) :
     match result with | .ok ts => Ordered site ts | .error _ => True := by
   induction h with
   | eof => exact ⟨by simp [marker],by simp⟩
@@ -59,8 +59,8 @@ theorem ordered (h : Scan mode path site chars result) :
     | ok ts => exact ih.keep _
     | error _ => exact True.intro
 
-theorem lexFrame_order (ok : lexFrame path text first = .ok ts) :
-    Ordered (.atPosition first 1) ts.toList := ordered (Grammar.Lexer.lexMixed_ok_iff.mp ok)
+theorem lex_order (ok : lex path text first = .ok ts) :
+    Ordered (.atPosition first 1) ts.toList := ordered (Grammar.Lexer.lex_ok_iff.mp ok)
 
 end Position
 

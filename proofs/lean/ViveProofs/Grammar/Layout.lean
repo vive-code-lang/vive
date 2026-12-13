@@ -5,7 +5,7 @@ import ViveProofs.Grammar.Layout.Table
 import ViveProofs.Grammar.Lexical
 
 /-! Token classes for the logical grammar. The located source tokens come
-from `lexMixed`, with virtual layout tokens justified by `Layout.Valid`.
+from `lex`, with virtual layout tokens justified by `Layout.Valid`.
 The compiler expands statements and families before lowering their bodies.
 The layout proof concerns the authored positions before those expansions. -/
 

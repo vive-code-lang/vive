@@ -28,7 +28,7 @@ private theorem before_line (h : SingleLine ys) (copy : xs ++ '\n' :: tail = ys 
       obtain ⟨suffix,copy⟩ := ih ok eq
       exact ⟨suffix,congrArg (List.cons c) copy⟩
 
-theorem CompleteToken.extend (h : CompleteToken mode word rest) (extra : Following tail) : CompleteToken mode word (rest ++ tail) := by
+theorem CompleteToken.extend (h : CompleteToken word rest) (extra : Following tail) : CompleteToken word (rest ++ tail) := by
   rcases extra with rfl | ⟨_,rfl⟩
   · simpa using h
   refine ⟨rfl,h.valid,?_⟩
@@ -82,7 +82,7 @@ theorem split_line {i : Nat} {text : String} (hit : (text.splitOn "\n")[i]? = so
     Nonempty (Piece text.toList i fragment) := part ((Text.splitOn_iff text '\n').mp rfl) hit
 
 theorem Piece.scanned {text : String} (seg : Piece text.toList i frag)
-    (found : Located true (.atPosition (i+1) 1) frag.toList t) : Nonempty (Scanned text t) ∧ t.line = i+1 := by
+    (found : Located (.atPosition (i+1) 1) frag.toList t) : Nonempty (Scanned text t) ∧ t.line = i+1 := by
   obtain ⟨pre,tail,eq,place,best⟩ := location found
   have clean : SingleLine pre := by
     intro x mem e
@@ -97,7 +97,7 @@ theorem Piece.scanned {text : String} (seg : Piece text.toList i frag)
   · rw [seg.number]; exact place
 
 theorem Piece.spelling {text : String} (seg : Piece text.toList i frag)
-    (found : Located true (.atPosition (i+1) 1) frag.toList t) : Nonempty (Spelling text t) ∧ t.line = i+1 :=
+    (found : Located (.atPosition (i+1) 1) frag.toList t) : Nonempty (Spelling text t) ∧ t.line = i+1 :=
   let ⟨v,n⟩ := seg.scanned found
   ⟨Scanned.exists_spelling v,n⟩
 

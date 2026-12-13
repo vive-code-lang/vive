@@ -3,7 +3,7 @@ import ViveProofs.Parser.Operands.Procedure
 import ViveProofs.Parser.Lists.Syntax
 import ViveProofs.Parser.Declarations.Sentinel
 
-/-! The mixed lexer places one final marker after the input. Physical
+/-! The lexer places one final marker after the input. Physical
     compound words, grouped arguments and parenthesized lists leave
     this marker in the unread suffix. -/
 namespace ViveProofs.Parser.Frames

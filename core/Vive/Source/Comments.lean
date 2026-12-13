@@ -17,7 +17,7 @@ def procedureRow (body : Bool) (row : Substring) : Bool :=
   else if Bodies.functionHead row then
     let tail := row.dropWhile (· != '=')
     !tail.isEmpty && (tail.drop 1).front != '>' &&
-      (Surface.lexFrame "" row.toString 1).toOption.any fun ts => (Headers.coreBody? ts).isSome
+      (Surface.lex "" row.toString 1).toOption.any fun ts => (Headers.coreBody? ts).isSome
   else
     row.front == 'p' && procHeads.any (RowHead.begins row) && !structuredSlots (lineTokens row)
 
@@ -31,7 +31,7 @@ structure Region where
 
 /-- A template syntax parameter can spell a Surface branch keyword. -/
 private def bindsInstructions (row : Rows.Row) : Bool :=
-  (Surface.lexFrame "" row.slice.toString row.number).toOption.any fun tokens =>
+  (Surface.lex "" row.slice.toString row.number).toOption.any fun tokens =>
     tokens.zipIdx.any fun (t,i) => t.text == "instructions" &&
       tokens[i-1]?.any fun prev => ["(", ",", "syntax"].contains prev.text
 

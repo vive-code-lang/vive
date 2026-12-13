@@ -7,7 +7,7 @@ import Std.Data.HashMap.Lemmas
 /-! Named type declarations extend a lexical scope. A descendant can
     replace an inherited binding once. A broad type sets the fallback. -/
 namespace ViveProofs.Parser.Headers
-open Vive.Surface (Cursor Token lexFrame)
+open Vive.Surface (Cursor Token lex)
 open Vive.Surface.Frame (PlaceTypes)
 open Vive.Surface.Frame.Logical (Parameter remember addDefaults shadow declarationGroups namedDefaults signatureDefaults placeDefaults placeTypes)
 open Operands (Operand operand_iff)
@@ -113,13 +113,13 @@ theorem places_iff : Reads (placeDefaults known) s vals t ↔ Places known s val
     | named kw no fields add => exact ⟨kw,.inl ⟨no,_,_,fields,_,add,rfl,rfl⟩⟩
 
 def Scanned (path : String) (line : Nat) (text : String) (ts : Array Token) :=
-  Grammar.Lexer.Scan true path (.atPosition line 1) text.toList (.ok ts.toList)
+  Grammar.Lexer.Scan path (.atPosition line 1) text.toList (.ok ts.toList)
 
 def Defaults (path : String) (line : Nat) (text : String) (known result : PlaceTypes) :=
   ∃ ts t, Scanned path line text ts ∧ Places known {path,tokens := ts} result t
 
 theorem defaults_iff : placeTypes path line text known = .ok result ↔ Defaults path line text known result := by
-  simp only [placeTypes,except_bind_ok_iff,lexFrame,Grammar.Lexer.lexMixed_ok_iff,Prod.exists,finish_iff,
+  simp only [placeTypes,except_bind_ok_iff,Grammar.Lexer.lex_ok_iff,Prod.exists,finish_iff,
     pure,Except.pure,Except.ok.injEq,places_iff,Defaults,Scanned,exists_and_right,exists_and_left,exists_eq_right]
 
 theorem shadow_keeps {n : String} (known : PlaceTypes) (xs : List Parameter)

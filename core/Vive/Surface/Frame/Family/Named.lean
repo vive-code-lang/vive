@@ -19,7 +19,7 @@ def forwarded (origin : Option RowOrigin) (values : List Operand) : LocalKeys :=
     the same private-name marks as an explicitly forwarded operand. -/
 def markedDefault (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (file : String) :=
   let row := Substitution.scan src env 0 0 ⟨"",{number := 0, file := some file, fragment := some {source:=src,keys}}⟩
-  let ts := (lexFrame "" row.text 0).toOption.getD #[]
+  let ts := (lex "" row.text 0).toOption.getD #[]
   let roles := ts.foldl (fun k t => tokenOrigin k row.origin t (t.column-1)) {}
   (row.text,roles)
 

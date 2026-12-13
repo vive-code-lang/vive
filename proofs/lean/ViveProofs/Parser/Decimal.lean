@@ -64,7 +64,7 @@ private theorem marked_float (h : Floating w) : marked w := by
 /-- Every EBNF float has the mark used by the production parser. -/
 theorem DecimalSpelling.marker (h : DecimalSpelling t) : t.isDecimal := marked_float h
 
-private theorem from_lexeme (h : Lexeme mode cs) (mark : marked (String.mk cs)) : Floating (String.mk cs) := by
+private theorem from_lexeme (h : Lexeme cs) (mark : marked (String.mk cs)) : Floating (String.mk cs) := by
   cases cs with
   | nil => exact (Lexeme.not_nil h).elim
   | cons c cs =>
@@ -77,7 +77,7 @@ private theorem from_lexeme (h : Lexeme mode cs) (mark : marked (String.mk cs)) 
       rw [not_marked n] at mark
       contradiction
 
-private theorem from_token (h : tok.text = "<eof>" ∨ Lexeme mode tok.text.toList)
+private theorem from_token (h : tok.text = "<eof>" ∨ Lexeme tok.text.toList)
     (mark : tok.isDecimal) : DecimalSpelling tok := by
   change marked tok.text = true at mark
   rcases h with end_ | spelling
@@ -87,9 +87,6 @@ private theorem from_token (h : tok.text = "<eof>" ∨ Lexeme mode tok.text.toLi
 
 theorem lex_decimals (input : lex path text line = .ok ts) : Decimals ts :=
   fun _ h => from_token (lex_member input h)
-
-theorem lexMixed_decimals (input : lexMixed path text line = .ok ts) : Decimals ts :=
-  fun _ h => from_token (lexMixed_member input h)
 
 theorem Decimals.at (numbers : Decimals s.tokens) : (token s).isDecimal → DecimalSpelling (token s) := by
   unfold token

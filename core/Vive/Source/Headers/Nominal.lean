@@ -79,7 +79,7 @@ def completeHeader (header : Line) (words : List String) : Except String Declara
   let (opaque_,_,kind :: raw :: tail) := recordModifiers words | return {header := build words}
   if kind == "domain" then
     let path := header.file.getD "<source>"
-    let tokens ← lexFrame path (" ".intercalate words) header.number
+    let tokens ← lex path (" ".intercalate words) header.number
     let (bound,_) ← Pass.finish (Parser.domainWords <* Surface.expect "<eof>") {path,tokens}
     return {header := {header with content := .text bound}}
   let variant := kind == "variant"

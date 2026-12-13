@@ -9,7 +9,7 @@ open Vive.Core
 namespace Navigation.Headers
 open Vive.Editor
 
-open Vive.Surface (Token lexFrame)
+open Vive.Surface (Token lex)
 open Position (Before)
 
 private theorem consumed {ts : List Token} (all_ : ∀ t ∈ ts, Before t kw) : below (ts ++ kw :: more) kw.line = below more kw.line := by
@@ -36,7 +36,7 @@ structure Alignment (d : Document) (pre : List Token) (kw : Token) (tail_ : List
   future : rest d (kw.line-1) ((onLine pre kw.line).length+1) = tail_
   lower : ∀ t ∈ onLine pre kw.line, t.column < kw.column
 
-theorem aligned {kw : Token} (lexed : lexFrame path text 1 = .ok ts) (split_ : real ts.toList = pre ++ kw :: xs) :
+theorem aligned {kw : Token} (lexed : lex path text 1 = .ok ts) (split_ : real ts.toList = pre ++ kw :: xs) :
     Alignment (Document.parse path text) pre kw xs := by
   have mem : kw ∈ real ts.toList := by simp [split_]
   obtain ⟨pos,bound⟩ := row_range lexed mem

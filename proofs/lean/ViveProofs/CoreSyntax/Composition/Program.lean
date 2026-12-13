@@ -10,7 +10,7 @@ open Grammar (Rules Closed Sentence)
 open Ebnf (Reference)
 
 def Trivia (path text : String) :=
-  ∃ ts, Vive.Surface.lexMixed path text 1 = .ok ts ∧ ts.toList.map (·.text) = ["<eof>"]
+  ∃ ts, Vive.Surface.lex path text 1 = .ok ts ∧ ts.toList.map (·.text) = ["<eof>"]
 
 instance : Decidable (Trivia path text) := found _ _ (fun _ => inferInstance)
 

@@ -23,14 +23,14 @@ structure Document where
 def Document.ofMap (path : String) (map : FileMap) : Document := Id.run do
   let text := map.source
   let mut rows := Array.replicate map.positions.size #[]
-  let tokens := Surface.lexFrame path text 1
+  let tokens := Surface.lex path text 1
   if let .ok ts := tokens then
     for t in ts do
       unless t.text == "<eof>" do rows := rows.modify (t.line-1) (·.push t)
   else
     -- Preserve completion on intact lines around an unfinished literal.
     for (line,i) in (text.splitOn "\n").zipIdx do
-      if let .ok ts := Surface.lexFrame path line (i+1) then rows := rows.set! i ts.pop
+      if let .ok ts := Surface.lex path line (i+1) then rows := rows.set! i ts.pop
   return {path,map,rows}
 
 def Document.parse (path text : String) : Document :=

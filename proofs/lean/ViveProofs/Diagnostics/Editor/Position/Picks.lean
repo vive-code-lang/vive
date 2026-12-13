@@ -11,9 +11,9 @@ namespace Position
 open Vive.Editor
 open ViveProofs.Text (Suffix width)
 
-open Vive.Surface (Token lexFrame)
+open Vive.Surface (Token lex)
 
-theorem token_iff (read : lexFrame path text 1 = .ok ts) (positive : 0 < n) :
+theorem token_iff (read : lex path text 1 = .ok ts) (positive : 0 < n) :
     t ∈ (Document.parse path text).row n ↔ t ∈ ts ∧ t.text ≠ "<eof>" ∧ t.line = n := by
   constructor
   · intro mem
@@ -60,7 +60,7 @@ theorem selected_token {t : Token} {xs : Array Token} (covers_ : covers t col)
 
 /-- A diagnostic naming a scalar of a lexer token selects precisely
     that token. Source order excludes all earlier same-line tokens. -/
-theorem covering (read : lexFrame path text 1 = .ok ts) (hit : t ∈ ts) (real : t.text ≠ "<eof>") (at_ : covers t col) :
+theorem covering (read : lex path text 1 = .ok ts) (hit : t ∈ ts) (real : t.text ≠ "<eof>") (at_ : covers t col) :
     ((Document.parse path text).row t.line).find? (reportAt col) = some t := by
   obtain ⟨s⟩ := emitted read hit real
   have pos : 0 < t.line := by rw [s.line];omega
@@ -70,13 +70,13 @@ theorem covering (read : lexFrame path text 1 = .ok ts) (hit : t ∈ ts) (real :
   · intro t mem
     exact ((token_iff read pos).mp (Array.mem_toList.mp mem)).2.2
   · rw [lexed read s.stored]
-    exact (lexFrame_order read).tokens.filter _
+    exact (lex_order read).tokens.filter _
 
 theorem Spelling.covers {t : Token} (src : Spelling text t) : Position.covers t t.column := by
   have := src.nonempty
   constructor <;> omega
 
-theorem picks (read : lexFrame path text 1 = .ok ts) (hit : t ∈ ts) (real : t.text ≠ "<eof>") :
+theorem picks (read : lex path text 1 = .ok ts) (hit : t ∈ ts) (real : t.text ≠ "<eof>") :
     ((Document.parse path text).row t.line).find? (reportAt t.column) = some t := by
   obtain ⟨s⟩ := emitted read hit real
   exact covering read hit real s.covers

@@ -36,7 +36,7 @@ def selectionInput (env : Substitution.Bindings) (s : Cursor) : Except String (C
   let key := s.tokens[s.pos]!.text
   let value := env.getD key ""
   if value.front == '[' && s.tokens[s.pos+1]?.any (·.text == "<eof>") then
-    let tokens ← lexFrame key value 1
+    let tokens ← lex key value 1
     return ({path := key,tokens},some key)
   return (s,none)
 
@@ -59,7 +59,7 @@ def whenEnabled (enabled : Bool) : Family := {names := #[], rows := if enabled t
 
 def read (path line : String) (number : Nat) (env : Substitution.Bindings)
     (books : DeclarationFamily.BookSource) (previous : Option Bool) : Except String Action := do
-  let tokens := rowTemplate (← lexFrame path line number)
+  let tokens := rowTemplate (← lex path line number)
   match operation tokens 0 with
   | "let" =>
     let (key,c) ← StaticWord.binder path tokens 0

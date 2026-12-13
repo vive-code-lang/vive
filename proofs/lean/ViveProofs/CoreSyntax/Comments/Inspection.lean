@@ -4,7 +4,7 @@ import ViveProofs.Grammar.Lexer.Transition
 import ViveProofs.Text.Window
 
 /-! Inspect one physical row through the first exposed LF. The
-    mixed lexer skips quoted and commented delimiters, counts
+    lexer skips quoted and commented delimiters, counts
     hidden line starts and records the ranges of complete block
     comments. -/
 namespace ViveProofs.CoreSyntax.Comments
@@ -14,14 +14,14 @@ open Vive.Surface.Lexer (LineInfo inspectLine lineInfo opensNote mayOpenNote)
 
 def included (info : LineInfo) (pos : Nat) (c : Char) (cs piece : List Char) : LineInfo :=
   { count := info.count + piece.count '\n'
-    visible := info.visible || ((select true c cs).emitted piece).isSome
+    visible := info.visible || ((select c cs).emitted piece).isSome
     ranges := if Mark c cs then info.ranges.push ⟨pos,pos+width piece⟩ else info.ranges }
 
 inductive Inspection : List Char → Nat → LineInfo → Option LineInfo → Prop
   | eof : Inspection [] pos info (some info)
   | lf : Inspection ('\n'::tail) pos info (some info)
-  | fail (other : c ≠ '\n') (miss : Missing ((select true c cs).form true c) (c::cs)) : Inspection (c::cs) pos info none
-  | more (other : c ≠ '\n') (best : Longest ((select true c cs).form true c) (c::cs) piece rest)
+  | fail (other : c ≠ '\n') (miss : Missing ((select c cs).form c) (c::cs)) : Inspection (c::cs) pos info none
+  | more (other : c ≠ '\n') (best : Longest ((select c cs).form c) (c::cs) piece rest)
       (live : piece ≠ []) (next_ : Inspection rest (pos+width piece) (included info pos c cs piece) result) :
       Inspection (c::cs) pos info result
 
@@ -54,12 +54,12 @@ private theorem observed (h : Suffix s pos src) (info : LineInfo) (col origin : 
     · subst c; rw [if_pos rfl]; exact .lf
     rw [if_neg e]
     let k : Grammar.Lexer.Continue LineInfo := fun i l c t => inspectLine s i c (info.add pos i (l-origin) t (opensNote s pos)) origin
-    rcases Grammar.Lexer.scanStep_effect (path:="") (mode:=true) (line:=origin+info.count) (col:=col) h k with
+    rcases Grammar.Lexer.scanStep_effect (path:="") (line:=origin+info.count) (col:=col) h k with
       ⟨miss,fail⟩ | ⟨piece,rest,best,live,eq⟩
     · rw [fail]; exact .fail e miss
     · rw [eq,Grammar.Lexer.resumed]
       let after := Grammar.Lexer.advance (.atPosition (origin+info.count) col) piece
-      let kind := select true c cs
+      let kind := select c cs
       have added : info.add pos (pos+width piece) (after.line-origin) (kind.emitted piece) (opensNote s pos) =
           included info pos c cs piece := by
         simp only [LineInfo.add,included,after,kind,Grammar.Lexer.advance_line,Vive.Surface.Site.atPosition,

@@ -78,7 +78,7 @@ private def selector? (path heading : String) (outer : Bool) : Option (String ×
     let (_,params) ← (readLine (header false) path heading 1).toOption
     return ("family-header", params.map (·.key))
   | "static"::"for"::_ =>
-    let tokens ← (lexFrame path heading 1).toOption
+    let tokens ← (lex path heading 1).toOption
     let (b,_) ← (Pass.finish (Frame.Family.binders true <* expect "in") {path,tokens,pos := 2}).toOption
     return ("static-header", b.names.filter (· != "_"))
   | _ => none
@@ -107,7 +107,7 @@ private def alternative (hd : String) (rows : List String) (i : Nat) :=
 
 private def localName? (path heading : String) : Option String := do
   guard ((words false heading).head? == some "static")
-  let tokens ← (lexFrame path heading 1).toOption
+  let tokens ← (lex path heading 1).toOption
   guard (Frame.FamilyDirective.operation tokens 0 == "let")
   let (key,_) ← (Frame.StaticWord.binder path tokens 0).toOption
   return key

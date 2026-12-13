@@ -22,7 +22,7 @@ theorem Window.extend (h : Window (advance base piece) tail a b) : Window base (
 def Ordered (site : Site) (src : List Char) (tokens : List Token) :=
   tokens.Pairwise fun a b => b.text ≠ "<eof>" → Window site src a b
 
-private theorem first {piece : List Char} (tail : LocatedStream mode (advance site piece) src ts)
+private theorem first {piece : List Char} (tail : LocatedStream (advance site piece) src ts)
     (mem : b ∈ ts) (real : b.text ≠ "<eof>") :
     Window site (piece++src) (site.token (String.mk piece)) b := by
   obtain ⟨body,rfl,loc⟩ := tail
@@ -36,7 +36,7 @@ private theorem first {piece : List Char} (tail : LocatedStream mode (advance si
       exact congrArg Token.toSite t
   · exact (real (by rw [List.mem_singleton.mp end_];rfl)).elim
 
-theorem Scan.windows (h : Scan mode path site src result) :
+theorem Scan.windows (h : Scan path site src result) :
     match result with
     | .ok ts => Ordered site src ts
     | .error _ => True := by
@@ -49,7 +49,7 @@ theorem Scan.windows (h : Scan mode path site src result) :
     | ok ts =>
       have keep : Ordered site (piece++rest) ts :=
         List.Pairwise.imp (fun seg real => (seg real).extend) ih
-      change Ordered site (c::cs) ((select mode c cs).keep site piece ++ ts)
+      change Ordered site (c::cs) ((select c cs).keep site piece ++ ts)
       rw [best.split]
       unfold Category.keep
       split

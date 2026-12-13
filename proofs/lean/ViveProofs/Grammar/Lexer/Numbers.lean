@@ -114,9 +114,9 @@ private theorem from_hex (h : Longest Numeral ('0' :: 'x' :: src) ('0' :: 'x' ::
     simp only [List.length_cons,List.length_nil] at *
     omega
 
-/-- Both profiles consume the longest complete integer or decimal token. -/
+/-- The scan consumes the longest complete integer or decimal token. -/
 theorem numeric_longest (h : Suffix s pos (c :: cs)) (first : Digit false c) :
-    Recognized Numeric (c :: cs) (word s mode pos (s.getUtf8Byte pos h.inside)) := by
+    Recognized Numeric (c :: cs) (word s pos (s.getUtf8Byte pos h.inside)) := by
   rw [h.getByte, word]
   dsimp only
   rw [if_neg (digit_not_letter first), if_pos ((lead_digit _).mpr first)]
@@ -149,9 +149,9 @@ theorem numeric_longest (h : Suffix s pos (c :: cs)) (first : Digit false c) :
     omega
 
 theorem integer_longest (h : Suffix s pos (c :: cs)) (first : Digit false c)
-    (int : ¬Floating (word s mode pos (s.getUtf8Byte pos h.inside)).2) :
-    Recognized Numeral (c :: cs) (word s mode pos (s.getUtf8Byte pos h.inside)) := by
-  obtain ⟨w,rest,best,stop,spelled⟩ := numeric_longest (mode := mode) h first
+    (int : ¬Floating (word s pos (s.getUtf8Byte pos h.inside)).2) :
+    Recognized Numeral (c :: cs) (word s pos (s.getUtf8Byte pos h.inside)) := by
+  obtain ⟨w,rest,best,stop,spelled⟩ := numeric_longest h first
   rw [spelled] at int
   cases best.valid with
   | float f => exact (int f).elim

@@ -64,7 +64,7 @@ def start (path : String) (ts : Array Token) : Cursor := {path,tokens := ts}
 
 structure Certificate (g : Rules) (path text : String) (line : Nat) where
   tokens : Array Token
-  scanned : Grammar.Lexer.Scan true path (.atPosition line 1) text.toList (.ok tokens.toList)
+  scanned : Grammar.Lexer.Scan path (.atPosition line 1) text.toList (.ok tokens.toList)
   expr : Expr
   stop : Cursor
   read : Pass.finish (expression 1) (start path tokens) = .ok (expr,stop)
@@ -72,11 +72,11 @@ structure Certificate (g : Rules) (path text : String) (line : Nat) where
   tree : Phrase 1 (start path tokens) expr stop
   grammar : Grammar.Angles.Derives g vocabulary (.ref "logical-value") tokens.toList.dropLast
 
-theorem source_syntax (forms : Schema g) (input : lexMixed path text line = .ok ts)
+theorem source_syntax (forms : Schema g) (input : lex path text line = .ok ts)
     (ok : LexicalInput (start path ts))
     (read : Pass.finish (expression 1) (start path ts) = .ok (expr,stop)) (end_ : stop.pos+1 = ts.size) :
     Grammar.Angles.Derives g vocabulary (.ref "logical-value") ts.toList.dropLast := by
-  have r := mixed_syntax (s := start path ts) (m := 1) forms.forms forms.arguments input ok
+  have r := lex_syntax (s := start path ts) (m := 1) forms.forms forms.arguments input ok
     (by decide) (finish_iff.mp read)
   have bound : stop.pos ≤ ts.size := by omega
   have full := r.slice bound
@@ -86,7 +86,7 @@ theorem source_syntax (forms : Schema g) (input : lexMixed path text line = .ok 
 /-- The certificate reuses the result of one production read and
     projects its grammar onto the tokens preceding the final marker. -/
 def certify (forms : Schema g) (path text : String) (line : Nat := 1) : Except String (Certificate g path text line) :=
-  match input : lexMixed path text line with
+  match input : lex path text line with
   | .error err => .error err
   | .ok ts =>
     let s := start path ts
@@ -95,7 +95,7 @@ def certify (forms : Schema g) (path text : String) (line : Nat := 1) : Except S
     | .ok (expr,stop) =>
       if full : stop.pos+1 = ts.size then
         if ok : eligible s then
-          .ok ⟨ts,Grammar.Lexer.lexMixed_ok_iff.mp input,expr,stop,read,full,
+          .ok ⟨ts,Grammar.Lexer.lex_ok_iff.mp input,expr,stop,read,full,
             (lexed_value_iff (s := s) input).mp read,
             source_syntax forms input (eligibility ok) read full⟩
         else .error "expected physical names, byte literals and separated type arguments"

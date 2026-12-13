@@ -9,7 +9,7 @@ namespace ViveProofs.Grammar.Lexer
 open ViveProofs.Text
 open Vive.Surface.Lexer
 
-def singles : List Char := "{}();,:.+*<>=!?/%&|^[]-@~".toList
+def singles : List Char := "{}();,:.+*<>=!?/%&|^[]-@~$".toList
 
 def doubles : List (Char × Char) :=
   [('+','%'), ('-','%'), ('*','%'), ('=','='), (':','='), ('!','='),
@@ -20,13 +20,11 @@ def shift (c : Char) := c = '<' ∨ c = '>'
 
 instance (c : Char) : Decidable (shift c) := by unfold shift; infer_instance
 
-def extra (mixed : Bool) (c : Char) := mixed = true ∧ c = '$'
-
-inductive Punctuation (mixed : Bool) : Spelling
-  | one (hit : c ∈ singles ∨ extra mixed c) : Punctuation mixed [c]
-  | two (hit : (c,d) ∈ doubles) : Punctuation mixed [c,d]
-  | three (hit : shift c) : Punctuation mixed [c,c,'%']
-  | inclusive : Punctuation mixed ['.','.','=']
+inductive Punctuation : Spelling
+  | one (hit : c ∈ singles) : Punctuation [c]
+  | two (hit : (c,d) ∈ doubles) : Punctuation [c,d]
+  | three (hit : shift c) : Punctuation [c,c,'%']
+  | inclusive : Punctuation ['.','.','=']
 
 private def first (b : UInt8) := (singles.find? (ascii · == b)).map String.singleton |>.getD ""
 
@@ -50,23 +48,18 @@ private theorem pair_shape (m : (c,d) ∈ doubles) : c ∈ singles ∧ d ∈ sin
 
 private theorem shift_pair (s : shift c) : (c,c) ∈ doubles := by rcases s with rfl | rfl <;> decide
 
-private theorem extra_shape (e : extra mixed c) : Plain c ∧ c ∉ singles := by
-  rw [e.2]; decide
-
-theorem Punctuation.begins (h : Punctuation mixed (c :: cs)) : c ∈ singles ∨ extra mixed c := by
+theorem Punctuation.begins (h : Punctuation (c :: cs)) : c ∈ singles := by
   cases h with
   | one g => exact g
-  | two g => exact .inl (pair_shape g).1
-  | three g => exact .inl (pair_shape (shift_pair g)).1
-  | inclusive => exact .inl (by decide)
+  | two g => exact (pair_shape g).1
+  | three g => exact (pair_shape (shift_pair g)).1
+  | inclusive => decide
 
-theorem Punctuation.plain (h : Punctuation mixed ts) : Run Plain ts := by
+theorem Punctuation.plain (h : Punctuation ts) : Run Plain ts := by
   cases h with
   | one g =>
     simp only [Run, List.mem_singleton, forall_eq]
-    rcases g with g | g
-    · exact (single_shape g).1
-    · exact (extra_shape g).1
+    exact (single_shape g).1
   | two g =>
     have ⟨a,b⟩ := pair_shape g
     simp [Run, (single_shape a).1, (single_shape b).1]
@@ -157,9 +150,9 @@ private theorem inclusive_test (h : Suffix s i (c :: d :: cs)) (pair : (c,d) ∈
   change (String.mk [c,d] = String.mk ['.','.'] ∧ _) ↔ _
   simp only [String.mk.injEq, List.cons.injEq, and_true, and_assoc]
 
-private theorem single_longest (single : c ∈ singles ∨ extra mode c)
+private theorem single_longest (single : c ∈ singles)
     (no : ∀ d ds, cs = d :: ds → (c,d) ∉ doubles) :
-    Longest (Punctuation mode) (c :: cs) [c] cs := by
+    Longest Punctuation (c :: cs) [c] cs := by
   refine ⟨rfl, .one single, ?_⟩
   intro w r eq good
   cases good with
@@ -176,7 +169,7 @@ private theorem single_longest (single : c ∈ singles ∨ extra mode c)
 
 private theorem pair_longest (pair : (c,d) ∈ doubles) (no : ¬(shift c ∧ d = c ∧ cs.head? = some '%'))
     (exclusive : ¬(c = '.' ∧ d = '.' ∧ cs.head? = some '=')) :
-    Longest (Punctuation mode) (c :: d :: cs) [c,d] cs := by
+    Longest Punctuation (c :: d :: cs) [c,d] cs := by
   refine ⟨rfl, .two pair, ?_⟩
   intro w r eq good
   cases good with
@@ -190,14 +183,14 @@ private theorem pair_longest (pair : (c,d) ∈ doubles) (no : ¬(shift c ∧ d =
     obtain ⟨rfl, rfl⟩ := List.cons.inj tail
     exact (exclusive ⟨rfl, rfl, rfl⟩).elim
 
-private theorem triple_longest (hit : shift c) : Longest (Punctuation mode) (c :: c :: '%' :: cs) [c,c,'%'] cs :=
+private theorem triple_longest (hit : shift c) : Longest Punctuation (c :: c :: '%' :: cs) [c,c,'%'] cs :=
   ⟨rfl, .three hit, by intros; rename_i valid; cases valid <;> simp⟩
 
-private theorem missing (no : c ∉ singles) (normal : ¬extra mode c) : Missing (Punctuation mode) (c :: cs) := by
+private theorem missing (no : c ∉ singles) : Missing Punctuation (c :: cs) := by
   rintro (_ | ⟨x,xs⟩) _ eq good
   · cases good
   · obtain ⟨rfl, _⟩ := List.cons.inj eq
-    exact good.begins.elim no normal
+    exact no good.begins
 
 /-- Either there is a longest spelling and the production result records
     it with its correct byte offset, or the reader returns its empty sentinel
@@ -205,9 +198,9 @@ private theorem missing (no : c ∉ singles) (normal : ¬extra mode c) : Missing
 def Tested (form : Spelling) (source : List Char) (result : Offset pos × String) :=
   Recognized form source result ∨ (result.2 = "" ∧ Missing form source)
 
-private theorem punct_longest (h : Suffix s pos (c :: cs)) (normal : ¬extra mode c) :
+private theorem punct_longest (h : Suffix s pos (c :: cs)) :
     let pair := punctuation (lead c) (byteAt s (pos+1)) (byteAt s (pos+2))
-    Tested (Punctuation mode) (c :: cs) ((Offset.first pos).add pair.1, pair.2) := by
+    Tested Punctuation (c :: cs) ((Offset.first pos).add pair.1, pair.2) := by
   unfold punctuation
   dsimp only
   rw [lookup]
@@ -217,10 +210,10 @@ private theorem punct_longest (h : Suffix s pos (c :: cs)) (normal : ¬extra mod
     split
     · rename_i m
       have no (d ds) (eq : cs = d :: ds) := no_pair (eq ▸ h) found
-      refine .inl ⟨_, _, single_longest (.inl m) no, ?_, rfl⟩
+      refine .inl ⟨_, _, single_longest m no, ?_, rfl⟩
       simp [Offset.first, Offset.add, (single_shape m).1.1.size]
     · rename_i m
-      exact .inr ⟨rfl, missing m normal⟩
+      exact .inr ⟨rfl, missing m⟩
   | some val =>
     obtain ⟨code,text⟩ := val
     obtain ⟨d, ds, rfl, pair, rfl⟩ := pair_of_hit h found
@@ -232,7 +225,7 @@ private theorem punct_longest (h : Suffix s pos (c :: cs)) (normal : ¬extra mod
       | nil => contradiction
       | cons p ps =>
         cases Option.some.inj front
-        have longest : Longest (Punctuation mode) ('.' :: '.' :: '=' :: ps) ['.','.','='] ps :=
+        have longest : Longest Punctuation ('.' :: '.' :: '=' :: ps) ['.','.','='] ps :=
           ⟨rfl, .inclusive, by intros; rename_i valid; cases valid <;> simp⟩
         exact .inl ⟨_, _, longest, rfl, rfl⟩
     rename_i exclusive
@@ -252,19 +245,10 @@ private theorem punct_longest (h : Suffix s pos (c :: cs)) (normal : ¬extra mod
 /-- Punctuation uses the longest applicable prefix among all single and
     double marks, the two wrapping shifts and the inclusive delimiter. -/
 theorem punctuation_longest (h : Suffix s pos (c :: cs)) (noName : ¬Lexical.Initial c) (noDigit : ¬Digit false c) :
-    Tested (Punctuation mode) (c :: cs) (word s mode pos (s.getUtf8Byte pos h.inside)) := by
+    Tested Punctuation (c :: cs) (word s pos (s.getUtf8Byte pos h.inside)) := by
   rw [h.getByte, word]
   dsimp only
   rw [if_neg (fun g => noName ((lead_letter _).mp g)), if_neg (fun g => noDigit ((lead_digit _).mp g))]
-  simp only [Bool.and_eq_true, beq_iff_eq, lead_eq (d := '$') (by decide)]
-  split
-  · rename_i special
-    have ⟨plain, absent⟩ := extra_shape special
-    have no (d ds) (_ : cs = d :: ds) (pair : (c,d) ∈ doubles) := absent (pair_shape pair).1
-    apply Or.inl
-    apply Longest.recognized (single_longest (.inr special) no) h
-    simp [plain.1.size, Offset.first]
-  · rename_i normal
-    exact punct_longest h normal
+  exact punct_longest h
 
 end ViveProofs.Grammar.Lexer

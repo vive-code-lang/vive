@@ -87,7 +87,7 @@ private theorem Tokens.sites (h : Tokens chars site depth pre tail ts) :
     have earlier : at_.line ≤ (Grammar.Lexer.advance at_ piece).line := by
       rw [Grammar.Lexer.advance_line]; omega
     have same := ih.earlier earlier
-    cases (Grammar.Lexer.select true c cs).emitted piece with
+    cases (Grammar.Lexer.select c cs).emitted piece with
     | none => exact same
     | some word =>
       have last : at_.line ≤ (Grammar.Lexer.advance (Grammar.Lexer.advance at_ piece) pre).line := by

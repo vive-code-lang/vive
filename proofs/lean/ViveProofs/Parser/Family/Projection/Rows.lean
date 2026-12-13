@@ -12,7 +12,7 @@ open Vive.Core.Result (bind_ok)
 /-- Projected rows use the same staged selector as assembly fragments. -/
 def Selected (codes : Codes) (path : String) (row : ExpandedRow)
     (env : Substitution.Bindings) (f : Family) :=
-  ∃ ts, lexFrame path row.text row.origin.number = .ok ts ∧
+  ∃ ts, lex path row.text row.origin.number = .ok ts ∧
     Staged.Loop (Thunk.pure (.ok codes)) path (rowTemplate ts) env f
 
 theorem selected_iff : select codes path row env = .ok f ↔ Selected codes path row env f := by

@@ -61,9 +61,9 @@ decreasing_by
   simp only [advance] at a
   omega
 
-theorem Logical.lexed_value_iff (input : lexMixed path text line = .ok s.tokens) :
+theorem Logical.lexed_value_iff (input : lex path text line = .ok s.tokens) :
     Pass.finish (expression m) s = .ok (e,t) ↔ Phrase m s e t := by
   rw [finish_iff]
-  exact phrase_iff (lexMixed_ranked input)
+  exact phrase_iff (lex_ranked input)
 
 end ViveProofs.Parser
