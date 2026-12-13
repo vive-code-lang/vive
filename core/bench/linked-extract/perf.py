@@ -6,9 +6,10 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-from core.bench.host_oracle import worker_declaration
+from core.bench.host_oracle import export_workers, worker_declaration
 
 cc = os.environ.get("CC", "/usr/bin/clang-18")
 cxx = os.environ.get("CXX", "/usr/bin/clang++-18")
@@ -20,8 +21,8 @@ cases = {"empty":(0,85,forever), "short-mixed":(16,85,forever), "keep-all":(6553
 roles = ("extract","cursor","rust","cpp")
 layouts = ("clock-first","clock-padded")
 
-def run(argv):
-    p = subprocess.run(argv, text=True, capture_output=True, env=os.environ | {"LD_BIND_NOW":"1"})
+def run(argv, *, env=None):
+    p = subprocess.run(argv, text=True, capture_output=True, env=env or os.environ | {"LD_BIND_NOW": "1"})
     if p.returncode:
         raise RuntimeError((list(map(str,argv)),p.returncode,p.stdout[-340:],p.stderr[-2000:]))
     return p.stdout
@@ -44,39 +45,31 @@ def digest(n, mask, limit):
 
 def native(role, path, here, issuer, previous):
     bins = issuer / ".lake/build/bin"
-    library = (here.parents[1] if role=="extract" else previous)/"std/linked_list.vive"
-    worker = here/("walk.vive.in" if role=="extract" else "cursor.vive.in")
-    src = path/"caller.vive"
-    src.write_text((here/"cost.vive.in").read_text().replace("@WORKER@",worker.read_text())
-                  .replace("@LIBRARY@",os.path.relpath(library,path)))
-    checked = run([bins/"vive","check",src]).strip()
-    body = run([bins/"nativeC","export",src,"measure_extract","vive_measure_extract"])
-    (path/"unit.c").write_text(body)
-    exported = body.split("bool vive_measure_extract(")[-1]
-    roots = re.findall(r"\b(vv_rt_p_\w+)\(", exported)
-    assert len(set(roots)) == 1, roots
-    root = roots[0]
-    definition = re.search(r"\bbool "+root+r"\([^\n]*\) \{\n(.*?)^\}",body,re.M|re.S)
-    assert definition, root
-    calls = [(m.group(1),m.group(2)) for m in re.finditer(r"\b(vv_rt_p_\w+)\((.*)\)\) goto ",definition[1])
-             if len(m.group(2).split(",")) == 4]
-    assert len(calls)==1,(root,calls,definition[1])
-    symbol,_ = calls[0]
+    library = (here.parents[1] if role == "extract" else previous).resolve()
+    src = here / ("walk.vive" if role == "extract" else "cursor.vive")
+    # Bind every std import, including the common caller's, to this arm's SDK.
+    with TemporaryDirectory() as root:
+        (Path(root) / "core").symlink_to(library, target_is_directory=True)
+        env = os.environ | {"VIVE_LIBRARY_ROOT": root, "LD_BIND_NOW": "1"}
+        checked = run([bins / "vive", "check", src], env=env).strip()
+        body, workers = export_workers(issuer, src, "measure_extract", "vive_measure_extract",
+                                       ("measure_extract", "measure_walk"), env=env)
+    (path / "unit.c").write_text(body)
+    symbol = workers["measure_walk"]
+    [actuals] = re.findall(rf"\b{symbol}\(([^()]*)\)\) goto", body)
     declaration, result, args = worker_declaration(body, symbol)
-    wrapper = ("extern void list_start(void), list_stop(void);\n"
-               f"__attribute__((noinline)) {result} extract_work({args});\n"
-               f"static inline {result} clock_walk({args}) {{ list_start(); {result} ok=extract_work(a0,a1,a2,a3); list_stop(); return ok; }}")
-    left,right = definition.span(1)
-    body = body[:left]+body[left:right].replace(symbol+"(","clock_walk(")+body[right:]
-    body = body.replace(declaration+";",wrapper,1)
-    head = declaration + " {"
-    assert body.count(head)==1
-    body = body.replace(head,f"__attribute__((noinline)) {result} extract_work({args}) {{",1)
-    profiled = path/"profiled.c"
+    outline = f"__attribute__((noinline)) {result} extract_work({args})"
+    wrapper = (f"extern void list_start(void), list_stop(void);\n{outline};\n"
+               f"static inline {result} {symbol}({args}) "
+               f"{{ list_start(); {result} ok=extract_work(a0,a1,a2,a3); list_stop(); return ok; }}")
+    body = body.replace(declaration + " {", outline + " {", 1)
+    body = body.replace(declaration + ";", wrapper, 1)
+    profiled = path / "profiled.c"
     profiled.write_text(body)
-    run([cc,*flags,"-std=c11","-I",issuer/"runtime","-c",profiled,"-o",path/"body.o"])
-    return {"source":str(library),"issuer":str(bins),"root":root,"worker":symbol,
-            "arguments":args,"call_arguments":calls[0][1],"checked":checked}
+    run([cc, *flags, "-std=c11", "-I", issuer / "runtime", "-c", profiled, "-o", path / "body.o"])
+    return {"source": str(library / "std/linked_list.vive"), "issuer": str(bins),
+            "root": workers["measure_extract"], "worker": symbol, "arguments": args,
+            "call_arguments": actuals, "checked": checked}
 
 
 def build(issuer, previous, out, *, source=None, revisions=None):

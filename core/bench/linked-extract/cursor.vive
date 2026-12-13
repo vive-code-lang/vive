@@ -1,0 +1,32 @@
+import "cost.vive" (Cost, visit_word)
+import std.linked_list (
+  LinkedList, list_cursor, list_cursor_close, list_cursor_open, list_cursor_remove,
+  list_cursor_step, list_visit_close
+)
+places: word
+arithmetic wrapping
+
+fn measure_walk edit list:LinkedList<word>, mask limit edit sum
+  selected, visited := 0, 0
+  cur := list_cursor(move list, 0)?
+  next:
+  guard selected < limit else close
+  invoke list_cursor_open<word> cur visit item else close
+  chosen := visit_word(edit item visited, mask)?
+  restore:
+  invoke list_visit_close visit item cur else restore
+  if chosen == 0
+    invoke list_cursor_step cur 0 -> next, close
+  invoke list_cursor_remove cur item else bad
+  sum = (sum * 33) ^ item
+  drop item
+  selected++
+  goto next
+  close:
+  invoke list_cursor_close cur list else close
+  return
+  bad:
+  invoke list_cursor_close cur list else bad
+  fail
+
+instantiate Cost measure_walk

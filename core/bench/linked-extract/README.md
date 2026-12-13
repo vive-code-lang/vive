@@ -19,7 +19,18 @@ The owning replay on `e94d0171`, issued by `1edbd3ab`, matched 1,500 Rust histor
 
 ## Native work
 
-The measured interval begins with a populated list. It includes predicate mutation, unlinking selected nodes, and folding their values. The survivor drain runs outside the interval, and its full digest still has to match for every executable. The Vive comparator uses the preexisting cursor and link operations on `1edbd3ab`. Both Vive workers share this compiler. Rust 1.88 uses `LinkedList::extract_if` and Clang++ 18 uses `std::list`. Two link layouts passed 56 whole-result controls.
+The [extraction](walk.vive) and [cursor](cursor.vive) workers share the
+[word predicate and list setup](cost.vive). The [driver](perf.py) binds
+the cursor and all its imports to the earlier SDK. The issuing compiler
+must accept that SDK's source. Set `RUSTC` to the Rust 1.88 compiler
+and `PREVIOUS_CORE` to the earlier checkout's `core/` directory. Run
+the driver from `core/` with Clang 18 and Valgrind installed.
+
+```sh
+python3 bench/linked-extract/perf.py "$PWD" "$PREVIOUS_CORE" "$(mktemp -d)/native"
+```
+
+The measured interval begins with a populated list. It includes predicate mutation, unlinking selected nodes, and folding their values. The survivor drain runs outside the interval, and its full digest still has to match for every executable. The archived comparison used the cursor and link operations on `1edbd3ab` and that revision's compiler for both Vive workers. Rust 1.88 used `LinkedList::extract_if` and Clang++ 18 used `std::list`. Two link layouts passed 56 whole-result controls.
 
 With 65,536 nodes, extracting half took 3,145,766 instructions against 3,506,221 using the previous Vive cursor and 5,308,296 in Rust. Extracting every node took 4,522,022 against 5,111,853 and 9,830,280. Keeping every node remained costly at 1,441,838 against Rust's 786,461. Stopping after eight extractions took 805 against the previous cursor's 901 and Rust's 1,172. These are inclusive worker instruction counts from the source at `1883e4d5`. [All 28 counts](results/instructions.tsv) · [Workload and native bindings](perf.py)
 

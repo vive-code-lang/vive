@@ -1,0 +1,24 @@
+import std.linked_list (list_init, list_pop_front, list_push_back)
+
+arithmetic wrapping
+places: word
+
+# Selection uses the original low bits, before mutating the resident.
+pub fn visit_word edit item visited, mask -> chosen
+  chosen = (mask >> (item & 7)) & 1
+  item += 256 + visited
+  visited++
+
+pub family Cost walk
+  arithmetic wrapping
+  places: word
+
+  pub fn measure_extract n mask limit -> digest
+    using list := list_init<word>(n + 1)?
+    for i in ..n
+      list_push_back(edit list, i + 1)?
+    sum := 0
+    walk(edit list, mask, limit, edit sum)?
+    while try invoke list_pop_front(edit list, item)
+      sum = (sum * 33) ^ item
+    return sum
