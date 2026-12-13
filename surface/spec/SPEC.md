@@ -3099,10 +3099,11 @@ Select the public entry whose inputs and exits match the caller. Its helpers can
 | Call the procedure with runtime inputs from another program | [Core source export](#s-export-001), [shared library](#s-build-002) or [native package](../../core/design/packages.md) |
 
 The standalone [`signature` query](../BUILDING.md#inspect-a-call)
-prefers the caller's visible type names. For a type outside that scope,
-it shows the declared module name and local type name. If the module
-name is absent or ambiguous, it uses the shortest chain of import
-qualifiers, breaking ties lexically. The chain adds no source bindings.
+prefers the caller's visible type names. The `api` query prefers public
+spellings. For types outside the caller's scope, both show the declared
+module name and local type name. If the module name is absent or
+ambiguous, they use the shortest chain of import qualifiers, breaking
+ties lexically. The chain adds no source bindings.
 
 ### Interpret a standalone outcome
 

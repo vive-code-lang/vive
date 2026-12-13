@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Module.TypeNames
 import Vive.Surface.Driver.FrameTypes
 import Vive.Surface.Driver.SignatureJson
 import Vive.Surface.Driver.Module
@@ -80,8 +81,10 @@ private def apiDeclaration (d : Source.Declaration) : Json := Id.run do
   return frame.setObjVal! "logical" logical
 
 private def frameApi (i : Input) (whole : Bool) : Array Source.Declaration → Json :=
-  let public_ := Source.preferredNames (i.files.exports.getD i.root.file.get! {}).nominals
-  let types := i.typeNames.insertMany public_
+  let file := i.root.file.get!
+  let public_ := Source.preferredNames (i.files.exports.getD file {}).nominals
+  let hidden : Frame.TypeNames := if i.dependencies.isEmpty then {} else i.files.hiddenTypeNames file
+  let types := (hidden.insertMany i.typeNames).insertMany public_
   let metadata := frameTypes i types whole
   let describe := fun (d : Source.Declaration) => apiDeclaration (types.declaration d.publicLabels)
   fun ds =>

@@ -123,6 +123,13 @@ pub fn copy(x:word) -> y:word => x
         rows = request('signature', path='root.vive', files=files, source=source)['signatures']
         self.assertEqual({row['name']: row['success'][0]['type'] for row in rows},
                          {'a.make': 'a.model.Item', 'b.make': 'b.model.Item'})
+        exports = 'pub import a (make as first)\npub import b (make as second)'
+        api = request('api', path='root.vive', files=files, source=exports)
+        self.assertEqual([r['name'] for r in api['nominals']], ['a.model.Item', 'b.model.Item'])
+        moved = {path.replace('/types.vive', '/rows.vive'): text.replace('/types.vive', '/rows.vive')
+                 for path, text in files.items()}
+        self.assertEqual(request('api', path='root.vive', files=moved, source=exports), api)
+
         files['a/types.vive'] = files['a/types.vive'].replace('module types', 'module z')
         source = 'import a\nimport "b/types.vive" as aa\nimport "b/types.vive" as z'
         row, = request('signature', path='root.vive', files=files, source=source, entry='a.make')['signatures']
