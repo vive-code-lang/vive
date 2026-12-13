@@ -118,12 +118,6 @@ private def Renaming.edgeOrder (r : Renaming s) (pc : Nat) : ST s (EdgeOrder r.c
   r.edges.modify (·.insert pc plan)
   return plan
 
-private abbrev Link (cfg : CFG) (first : Edge) (slot : Nat) :=
-  {e : Edge // ∀ v, Incoming cfg e slot v → Incoming cfg first slot v}
-
-private theorem Link.back (link : Link cfg first slot) (h : link.val = e) (proof : Incoming cfg e slot v) :
-    Incoming cfg first slot v := link.property v (h.symm ▸ proof)
-
 private abbrev Current (cfg : CFG) := Option (Sigma (Chain cfg))
 
 @[inline] private def Current.at? (c : Current cfg) (pc : Nat) : Option (Chain cfg pc) := do
@@ -287,50 +281,20 @@ private def close (e : Edge) (es : List Edge) (value : InputName cfg e slot)
   | some v => r.record pc slot ⟨v,.common _ next incoming.property.2 common⟩
   | none => return provisional
 
+@[inline] private def Recent.at? (last : Option (Recent cfg)) (pc slot : Nat) : Option (Name cfg pc slot) := do
+  let hit ← last
+  if known : hit.pc = pc ∧ hit.slot = slot then
+    some ⟨hit.value.val,by simpa only [known.1,known.2] using hit.value.property⟩
+  else none
+
 /-- Resolve reaching definitions and memoize only demanded homes and joins. -/
 private partial def Renaming.read (r : Renaming s) (chain : Current r.cfg) (pc slot : Nat) : ST s (Name r.cfg pc slot) := do
   if hold : r.cfg.fixedInputs[slot]! then return ⟨.input slot,.fixed hold⟩
   if let some v := ← r.find pc slot then return v
   let head := r.cfg.heads[pc]!
-  let follow : (e : Edge) → ST s (InputName r.cfg e slot) := fun first => do
-    let last := (← r.recent.get)[slot]!
-    let mut link : Link r.cfg first slot := ⟨first,fun _ proof => proof⟩
-    repeat
-      let route := link
-      match current : route.val with
-      | .entry => return ⟨if r.cfg.entry[slot]! then .input slot else .vacant,route.back current .entry⟩
-      | .from prev exit =>
-        match h : r.cfg.effects[prev]!.definition exit slot with
-        | some (.value v) => return ⟨v,route.back current (.write h)⟩
-        | some (.copy src) =>
-          let v ← Renaming.read r chain prev src
-          return ⟨v.val,route.back current (.copied h v.property)⟩
-        | none =>
-          -- An incoming operand can cross many unchanged edges. Only joins
-          -- and actual IR uses need a binding in the persistent SSA table.
-          if let some v := ← r.find prev slot then return ⟨v.val,route.back current (.kept h v.property)⟩
-          if let some prevUse := last then
-            if known : prevUse.pc = prev ∧ prevUse.slot = slot then
-              let value := prevUse.value
-              return ⟨value.val,route.back current (.kept h (by
-                simpa only [known.1,known.2] using value.property))⟩
-          match hit : r.cfg.previous prev slot with
-          | some (_, .value v) => return ⟨v,route.back current (.kept h (.write hit))⟩
-          | some (atPC, .copy src) =>
-            let v ← Renaming.read r chain atPC src
-            return ⟨v.val,route.back current (.kept h (.copied hit v.property))⟩
-          | none =>
-            let head := r.cfg.heads[prev]!
-            match one : r.cfg.predecessors[head]! with
-            | [_] =>
-              let origin := chain.origin head slot one
-              link := ⟨origin.val,fun _ src => route.back current (.kept h (.head hit (origin.property _ src)))⟩
-            | _ =>
-              let v ← Renaming.read r chain head slot
-              return ⟨v.val,route.back current (.kept h (.head hit v.property))⟩
-    return default
   let fromEdge : (e : Edge) → ST s (InputName r.cfg e slot) := fun first => do
-    let value ← follow first
+    let last := (← r.recent.get)[slot]!
+    let value ← follow first last first (fun proof => proof)
     if let some hit := Recent.refused? slot first value then
       r.recent.modify (·.set! slot (some hit))
     return value
@@ -354,6 +318,40 @@ private partial def Renaming.read (r : Renaming s) (chain : Current r.cfg) (pc s
         let v ← Renaming.read r chain prior.val slot
         return ← r.record pc slot ⟨v.val,prior.property _ v.property⟩
       r.join pc slot order fromEdge
+where
+  -- Walk unchanged single edges in tail position. The proof takes a name
+  -- at the current edge back to the one the caller requested.
+  follow (first : Edge) (last : Option (Recent r.cfg)) (edge : Edge)
+      (back : ∀ {v}, Incoming r.cfg edge slot v → Incoming r.cfg first slot v) :
+      ST s (InputName r.cfg first slot) := do
+    match edge with
+    | .entry => return ⟨if r.cfg.entry[slot]! then .input slot else .vacant,back .entry⟩
+    | .from prev exit =>
+      match h : r.cfg.effects[prev]!.definition exit slot with
+      | some (.value v) => return ⟨v,back (.write h)⟩
+      | some (.copy src) =>
+        let v ← Renaming.read r chain prev src
+        return ⟨v.val,back (.copied h v.property)⟩
+      | none =>
+        -- An incoming operand can cross many unchanged edges. Only joins
+        -- and actual IR uses need a binding in the persistent SSA table.
+        match (← r.find prev slot).orElse (fun _ => Recent.at? last prev slot) with
+        | some v => return ⟨v.val,back (.kept h v.property)⟩
+        | none =>
+          match hit : r.cfg.previous prev slot with
+          | some (_, .value v) => return ⟨v,back (.kept h (.write hit))⟩
+          | some (atPC, .copy src) =>
+            let v ← Renaming.read r chain atPC src
+            return ⟨v.val,back (.kept h (.copied hit v.property))⟩
+          | none =>
+            let head := r.cfg.heads[prev]!
+            match one : r.cfg.predecessors[head]! with
+            | [_] =>
+              let origin := chain.origin head slot one
+              follow first last origin.val (fun src => back (.kept h (.head hit (origin.property _ src))))
+            | _ =>
+              let v ← Renaming.read r chain head slot
+              return ⟨v.val,back (.kept h (.head hit v.property))⟩
 
 def nameValues (cfg : CFG) (size : Nat) : Renamed cfg × Parameter.Batch := runST fun s => do
   let effects := cfg.effects
