@@ -233,7 +233,8 @@ pub fn caller(on:Flag) -> narrow delta first:word
 pub fn caller(on:bool) -> matched total valid:word
   static start := u8(255) +% (-1 in -2..=1)
   x := word((-1 + 2) + on)
-  return start + ((on == true) in -1..=0), x, Positive(true) in Positive.min..=Positive.max
+  accepted := word(Positive(true) in Positive.min..=Positive.max).bits[0]
+  return start + ((on == true) in -1..=0), x, accepted
 """
         fn = self.export(text, [c.c_bool])
         assert observe(fn, False) == (1, 1, 1)
@@ -241,6 +242,8 @@ pub fn caller(on:bool) -> matched total valid:word
         self.check_framed()
         self.source.write_text(text.replace("Positive(true)", "true"))
         self.assert_rejected([VIVE, "check", self.source], "has type bool")
+        self.source.write_text(text.replace("word(Positive", "(Positive"))
+        self.assert_rejected([VIVE, "check", self.source], "Convert bool to word")
 
     def test_literal_extrema_take_the_peer_width(self):
         fn = self.export("""fn max(a b:word):word => a + b + 256

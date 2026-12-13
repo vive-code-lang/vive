@@ -1685,7 +1685,9 @@ In a logical expression, `if test then a else b` evaluates the test once and eva
 Integer choices use the common type of their arms, as do `min` and `max`. A typed arm sets the width of a literal expression in the other arm. If both arms are literal expressions they take the destination type, or default to `i64` if either contains a negative literal and `word` otherwise. A floating choice preserves the arms' common precision and gives a decimal literal that precision. Selecting a float needs no ambient grant. For example, if `x` is an `i8`, `pick := if ready then x else -2` binds an `i8`. [Conditional cases](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 
 An integer membership test evaluates its subject once. The subject
-can have a built-in integer type or a declared integer domain.
+can have a built-in integer type or a declared integer domain. The
+result is `bool`. To select bits, convert it first, as in
+`word(x in 0..9).bits[0]`.
 
 - In a list, each member is an integer constant. Write `x in [-128 0 127]`
   for the endpoints of `i8` and zero. A list of literals

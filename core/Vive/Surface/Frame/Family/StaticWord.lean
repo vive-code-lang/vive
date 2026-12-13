@@ -384,7 +384,8 @@ def project (path : String) (key : Token) (part : EncodingPart) (owner : Expr) (
     let special := floating? owner
     let ty := special.map Prod.fst <|> receiver.hint.stored?
     let some (offset,width) := ty.bind (encodingWindow? part)
-      | failAt path key.toSite "S_SYNTAX" "expected a fixed-width representation"
+      | failAt path key.toSite "S_SYNTAX" <|
+        if receiver.hint matches .boolean then booleanEncodingError else "expected a fixed-width representation"
     let n ← if let some raw := special then pure raw.2 else receiver.run none
     return (n / Core.IntegerBounds.pow2 offset) % Core.IntegerBounds.pow2 width⟩
 

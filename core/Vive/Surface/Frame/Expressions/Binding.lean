@@ -109,8 +109,11 @@ def numericConstructor? (t : Token) : Compile (Option String) := do
   let bound := if t.isConstructor then fun _ => pure false else hasCall
   s.shapes.numericConstructor? s.calls.nominals bound t.text
 
-def encodingType? (ty : String) : Compile (Option Core.Ty) := do
-  return (← get).shapes.bitType? ty
+def encodingType? (field : Token) (ty : String) : Compile (Option Core.Ty) := do
+  let shapes := (← get).shapes
+  if let some t := shapes.bitType? ty then return some t
+  if shapes.boolean ty then problem field booleanEncodingError
+  return none
 
 private def encodedWindow? : Expr → Option (Expr × Token × Expr × Expr)
   | .index (.field value field) site first =>
@@ -124,7 +127,7 @@ private def encodedWindow? : Expr → Option (Expr × Token × Expr × Expr)
 def bitField? (typeOf : Expr → Compile String) (e : Expr) : Compile (Option (Site × Expr × Option Expr × Expr)) := do
   let some (value,field,first,count) := encodedWindow? e | return none
   if (← indexedTable? (.field value field)).isSome then return none
-  unless (← encodingType? (← typeOf value)).isSome do return none
+  unless (← encodingType? field (← typeOf value)).isSome do return none
   let count ← match bitCount count with
     | .ok width => pure width
     | .error message => problem field message
@@ -170,7 +173,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       let owner ← bindingType base
       if let some (_,f) ← packedMember? base field (some owner) then
         if f.offset.isSome then return (PackedLayout.ofFormat f.format).valueType
-      if (EncodingPart.ofName? field.text).isSome && (← encodingType? owner).isSome then return "word"
+      if (EncodingPart.ofName? field.text).isSome && (← encodingType? field owner).isSome then return "word"
       if let .ok ty := (← get).shapes.project owner [field.text] then return ty
       if let some (_,ty) ← byteProjection? e (some owner) then return ty.spelling
   | .index base .. =>

@@ -363,6 +363,8 @@ range excludes either value, even a Boolean literal needs an explicit
 conversion. In `word((-1 + 2) + on)` both sums select signed operands
 before conversion of the result.
 
+Membership yields a Boolean. For `word(x in 0..9).bits[0]`,
+Surface converts that result to a word before selecting the bit.
 Byte membership uses the subject’s canonical word encoding.
 Sign extension keeps every negative subject distinct from every byte.
 The [encoding proof](../../proofs/lean/ViveProofs/Arithmetic/Widening.lean)

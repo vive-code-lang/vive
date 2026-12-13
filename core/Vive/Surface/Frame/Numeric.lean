@@ -18,6 +18,8 @@ def RecordShapes.isWord (shapes : RecordShapes) (ty : String) : Bool :=
 def RecordShapes.integerDomain? (shapes : RecordShapes) (ty : String) : Option Core.IntDomain :=
   (shapes.scalar? ty).bind Core.Ty.intDomain?
 
+def booleanEncodingError := "Convert bool to word before reading its numeric encoding."
+
 /-- Resolve the scalar carrier before interpreting the spelling as a bit
     projection. A record can itself have a field named `bits`. -/
 def RecordShapes.bitType? (shapes : RecordShapes) (name : String) : Option Core.Ty := do

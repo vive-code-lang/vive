@@ -195,10 +195,10 @@ def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
   if let some path ← indexedPath? e then return ← eval.readPath e path dest
   if let some part := EncodingPart.ofName? field.text then
     let inferred ← bindingType base
-    if (← encodingType? inferred).isSome then
+    if (← encodingType? field inferred).isSome then
       -- A call resolves its actual result type from the live inputs.
       let x ← eval.value base
-      let some src ← encodingType? ((← placeType x).getD inferred) | problem field "expected a numeric encoding"
+      let some src ← encodingType? field ((← placeType x).getD inferred) | problem field "expected a numeric encoding"
       return ← scalarProjection field part src x dest
   if let some row ← eval.rowReceiver? base then return ← eval.value (.field row field) dest
   if descriptorField field.text && (← indexedPath? base).isSome then
