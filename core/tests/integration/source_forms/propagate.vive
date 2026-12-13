@@ -1,4 +1,4 @@
-private proc acquire in mode:word out?:owner ok = out err =
+proc acquire in mode:word out?:owner ok = out err =
   locals temp:owner
   lt 0 mode ?
   owner.from temp 17 ?
@@ -9,7 +9,7 @@ success:
 explode:
   fault
 end
-private proc retain in item:owner mode:word ok = err =
+proc retain in item:owner mode:word ok = err =
   lt mode 3 ?
   return ok
 end
@@ -24,20 +24,20 @@ cleanup:
   drop owned
   return err
 end
-struct Entry number:word
+record Entry number:word derive copy forget
 
-private fn adjacent(n:word) -> left right:Entry
+fn adjacent(n:word) -> left right:Entry
   left = Entry(n)
   other := next_entry(n)?
   right = Entry(other)
 
-private fn next_entry(n:word) -> value:word
+fn next_entry(n:word) -> value:word
   value = advance(n)?
 
-private fn advance(n:word) -> value:word
+fn advance(n:word) -> value:word
   return n +% 1
 
-fn host(mode:word) -> result:word
+pub fn host(mode:word) -> result:word
   on fail return 99
   if mode <= 3 return work(mode)?
   if mode == 6

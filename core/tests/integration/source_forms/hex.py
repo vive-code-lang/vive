@@ -6,7 +6,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 VIVE = Path(__file__).resolve().parents[3] / ".lake/build/bin/vive"
-SOURCE = """proc bits in out?:word ok out err -
+SOURCE = """pub proc bits in out?:word ok out err -
   xor out 0X0f 0xF0
   add out out CONSTANT
   return ok

@@ -41,7 +41,7 @@ int main(void) {
 def long_refusal_chain(path):
     # Every guard joins the same refusal exit. Only the last one can reject
     # the second input. Both slot checking and SSA must handle the full chain.
-    path.write_text("proc count in val x:word out?:word ok = out err =\n"
+    path.write_text("pub proc count in val x:word out?:word ok = out err =\n"
                     "  locals s:word\n  set s x\n"
                     + "  le s 32767 ?\n  add s s 1\n" * 16384
                     + "  set out s\n  return ok\nend\n")
