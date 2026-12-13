@@ -3,7 +3,7 @@ language = "1"
 name = "ostest"
 version = "1"
 [dependencies]
-std = { modules = ["os", "byte_io"] }
+std = { modules = ["os", "byte_io", "byte_buffer"] }
 [test]
 io = "test_io"
 process = "test_process"

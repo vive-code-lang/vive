@@ -24,11 +24,12 @@ answer = "answer"
 decimal = "decimal"
 """)
     src = app / "lib.vive"
-    src.write_text("""places: word
-fn answer() -> status
-  ascii_decimal "42" 255 status ?
-fn decimal()
-  status = answer()?
+    src.write_text("""import std.ascii (ascii_decimal)
+places: word
+pub fn answer() -> status
+  return ascii_decimal("42", 255)?
+pub fn decimal()
+  status := answer()?
   guard status == 42
 """)
 
@@ -45,9 +46,9 @@ fn decimal()
     src.write_text(src.read_text().replace('"42"', '"43"'))
     command("test", 1)
     command("run", 43)
-    src.write_text("import std/ascii.vive\n" + src.read_text())
-    error = invoke(app, work / "cache", "check", error='Remove the file import')
-    assert '"ascii" in std.modules' in error, error
+    src.write_text(src.read_text().replace("std.ascii", '"std/ascii.vive"'))
+    error = invoke(app, work / "cache", "check", error='cannot load')
+    assert str(app / 'std/ascii.vive') in error, error
 
 
 def platform_programs(work):
@@ -63,9 +64,9 @@ def value_imports(work):
     cache = work / "cache"
     manifest = project / "vive.toml"
     source = manifest.read_text()
-    manifest.write_text(source.partition("[[module]]")[0])
-    error = invoke(project, cache, "check", error='"std.order"')
-    assert '[[module]]' in error, error
+    manifest.write_text(source.replace('modules = ["utf8"]', 'modules = ["ascii"]'))
+    error = invoke(project, cache, "check", error='std.utf8')
+    assert '"utf8" in std.modules' in error, error
     manifest.write_text(source)
     exported = work / "length.vive"
     exported.write_bytes(subprocess.check_output(
