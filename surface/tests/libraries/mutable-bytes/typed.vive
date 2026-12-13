@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.result (Result)
+
+pub domain Byte = 0..=255
+pub domain Code = 0..=31
+pub domain Count = 0..=4294967295
+pub domain Index = 0..=4294967295
+pub domain Value = 0..=511
+pub domain Word = 0..=65535
+pub domain Guard = 0..=15
+domain Small = 0..=7
+
+pub fn length(edit input:mutbytes):Result<Count,Code>
+  if try invoke byte_length(input, raw)
+    return Ok(Count(raw)?)
+  return Err(Code(raw)?)
+
+pub fn load(edit input:mutbytes, index:Index):Result<Byte,Code>
+  if try invoke load_byte(input, word(index)?, raw)
+    return Ok(Byte(raw)?)
+  return Err(Code(raw)?)
+
+pub fn store(edit input:mutbytes, index:Index, value:Value):Result<Byte,Code>
+  if try invoke store_byte(input, word(index)?, word(value)?, raw)
+    return Ok(Byte(raw)?)
+  return Err(Code(raw)?)
+
+pub fn refuse(edit input:mutbytes, index:Index, value:Value):Result<Byte,Code>
+  if try invoke write_then_refuse(input, word(index)?, word(value)?, raw)
+    return Ok(Byte(raw)?)
+  return Err(Code(raw)?)
+
+pub fn ordered(edit input:mutbytes, a b:Value):Result<Word,Code>
+  left := match store(edit input, 0, a)?
+    Err(code) => return Err(code)
+    Ok(value) => value
+  right := match store(edit input, 0, b)?
+    Err(code) => return Err(code)
+    Ok(value) => value
+  return Ok(Word(left)? * 100 + Word(right)?)
+
+pub fn later(edit input:mutbytes, index:Index, value:Value, guard:Guard):Result<Word,Code>
+  stored := match store(edit input, index, value)?
+    Err(code) => return Err(code)
+    Ok(n) => n
+  loaded := match load(edit input, index)?
+    Err(code) => return Err(code)
+    Ok(n) => n
+  small := Small(guard)?
+  return Ok(Word(stored)? * 100 + Word(loaded)? + Word(small)?)
+
+pub fn fill(edit input:mutbytes, count:Count, value:Value):Result<Count,Code>
+  for i in ..word(count)?
+    match store(edit input, Index(i)?, value)?
+      Err(code) => return Err(code)
+      Ok(n) => continue
+  return Ok(count)
+
+# Checked physical workers from the mutable-byte control.
+proc byte_length in input:mutbytes result?:word ok input result err input result
+  bytes.len result input
+  return ok
+end
+
+proc load_byte in input:mutbytes val index:word result?:word ok input index result err input index result
+  bytes.load result input index else rejected
+  return ok
+rejected:
+  set result 11
+  return err
+end
+
+proc store_byte in input:mutbytes val index:word val value:word result?:word ok input index value result err input index value result
+  bytes.store input index value else rejected
+  set result value
+  return ok
+rejected:
+  set result 7
+  return err
+end
+
+proc write_then_refuse in input:mutbytes val index:word val value:word result?:word ok input index value result err input index value result
+  bytes.store input index value else rejected
+  set result 19
+  return err
+rejected:
+  set result 7
+  return err
+end
