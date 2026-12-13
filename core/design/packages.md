@@ -4153,6 +4153,12 @@ If you read it directly, use a lookup with a default, such as
 A borrowed slot still carries its origins. `contract` and `signature`
 show the logical interface.
 
+An archived worker’s `capabilities` object is empty when no channel,
+publication or transaction grant is present on any boundary. Otherwise
+it contains all three grant sets (`entry`, `yes` and `no`).
+The [worker codec proof](../../proofs/lean/ViveProofs/Packages/Codec/Worker.lean)
+covers both representations.
+
 A source region's `nativeLeaf.region` object has `address` and `extent`
 strings. The extent is a field name, `"1"` for a single object, or `"-"`
 for an intrinsic. The codec writes a two-string array `[address, extent]`

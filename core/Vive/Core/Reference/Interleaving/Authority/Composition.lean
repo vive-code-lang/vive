@@ -69,17 +69,10 @@ theorem reversible : Reversible Standard.rules :=
   Reversible.link (show Reversible LinkProgram.rules from system.link channel)
     (Reversible.link publication.frame transaction.frame)
 
-private theorem empty {g : IR.Grants} (unused : g.used = false) : g = {} := by
-  rcases g with ⟨⟨tx,rx⟩,pub,txn⟩
-  simp [IR.Grants.used] at unused
-  obtain ⟨⟨⟨rfl,rfl⟩,rfl⟩,rfl⟩ := unused
-  rfl
-
 private theorem same {d : Proc} (unused : (!d.capabilities.used)) (ok : Bool) :
     d.capabilities.entry.model = Typing.exits d ok := by
-  simp [IR.CapabilityFrame.used] at unused
-  obtain ⟨⟨a,b⟩,c⟩ := unused
-  simp [Typing.exits,empty a,empty b,empty c]
+  have no : d.capabilities.used = false := by simpa using unused
+  simp [Typing.exits,IR.CapabilityFrame.empty_of_unused no]
 
 variable {id : Nat} {p : Checked} {plan : Plan p}
 

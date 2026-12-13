@@ -48,7 +48,18 @@ record_codec IR.Grants
 variant_codec IR.GrantSide
 record_codec IR.GrantCut
 payload_codec IR.GrantCut
-record_codec IR.CapabilityFrame
+instance : Roundtrip IR.CapabilityFrame where
+  restored x := by
+    cases use_ : x.used
+    · rw [IR.CapabilityFrame.empty_of_unused use_]; rfl
+    · conv => lhs; unpack_fields
+      simp only [use_,↓reduceIte]
+      let j := Json.mkObj [("entry",toJson x.entry),("yes",toJson x.yes),("no",toJson x.no)]
+      change (do
+        return IR.CapabilityFrame.mk (← j.getObjValAs? _ "entry")
+          (← j.getObjValAs? _ "yes") (← j.getObjValAs? _ "no")) = Except.ok x
+      simp [j,field,Roundtrip.restored,List.lookup_cons,Except.bind,bind,pure,Except.pure]
+
 variant_codec IR.WordWidth
 payload_codec IR.WordWidth
 

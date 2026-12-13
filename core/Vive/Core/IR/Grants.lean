@@ -42,4 +42,19 @@ instance : Inhabited CapabilityFrame := ⟨{}⟩
 
 def CapabilityFrame.used (c : CapabilityFrame) := c.entry.used || c.yes.used || c.no.used
 
+theorem Grants.empty_of_unused {g : Grants} (no : g.used = false) : g = {} := by
+  rcases g with ⟨⟨a,b⟩,s,t⟩
+  simp [Grants.used] at no
+  obtain ⟨⟨⟨rfl,rfl⟩,rfl⟩,rfl⟩ := no
+  rfl
+
+theorem CapabilityFrame.empty_of_unused {c : CapabilityFrame} (no : c.used = false) : c = {} := by
+  simp only [CapabilityFrame.used,Bool.or_eq_false_iff] at no
+  cases c
+  obtain ⟨⟨e,y⟩,n⟩ := no
+  cases Grants.empty_of_unused e
+  cases Grants.empty_of_unused y
+  cases Grants.empty_of_unused n
+  rfl
+
 end Vive.Core.IR

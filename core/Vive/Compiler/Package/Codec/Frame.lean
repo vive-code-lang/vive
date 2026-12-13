@@ -23,7 +23,16 @@ deriving instance ToJson, FromJson for Std.Library
 deriving instance ToJson, FromJson for Core.IR.Grants
 deriving instance ToJson, FromJson for Core.IR.GrantSide
 deriving instance ToJson, FromJson for Core.IR.GrantCut
-deriving instance ToJson, FromJson for Core.IR.CapabilityFrame
+/-- Most workers carry no protocol authority on any boundary. -/
+instance : ToJson Core.IR.CapabilityFrame where
+  toJson f := if f.used then
+    Json.mkObj [("entry",toJson f.entry),("yes",toJson f.yes),("no",toJson f.no)]
+    else Json.mkObj []
+
+instance : FromJson Core.IR.CapabilityFrame where
+  fromJson? j := do
+    if j matches .obj .leaf then return {}
+    return ⟨← j.getObjValAs? _ "entry",← j.getObjValAs? _ "yes",← j.getObjValAs? _ "no"⟩
 
 deriving instance ToJson, FromJson for Core.Field
 deriving instance ToJson, FromJson for Core.HostOwnedBinding

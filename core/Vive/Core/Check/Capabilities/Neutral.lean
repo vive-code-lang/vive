@@ -20,16 +20,6 @@ private theorem join_empty (c : IR.GrantCut) : Standard.rules.join c.model empty
 
 private theorem fits : Standard.rules.fits empty empty := Authority.grant_equal.mpr rfl
 
-private theorem unused (no : (g : IR.Grants).used = false) : g = {} := by
-  rcases g with ⟨⟨a,b⟩,s,t⟩
-  cases a <;> cases b <;> cases s <;> cases t <;> first | rfl | contradiction
-
-private theorem blank (no : (c : IR.CapabilityFrame).used = false) : c = {} := by
-  simp only [IR.CapabilityFrame.used,Bool.or_eq_false_iff] at no
-  cases c
-  obtain ⟨⟨e,y⟩,n⟩ := no
-  cases unused e; cases unused y; cases unused n; rfl
-
 private theorem exit (no : d.capabilities = {}) : exits d b = empty := by
   unfold exits
   rw [no]
@@ -76,7 +66,7 @@ def Blank (p : Checked) := ∀ q ∈ p.procs, q.decl.capabilities.used = false
 private theorem Blank.callee (ok : Blank p) (exists_ : (p.findProc? n).isSome) :
     ∃ q, p.findProc? n = some q ∧ q.decl.capabilities = {} := by
   obtain ⟨q,found⟩ := Option.isSome_iff_exists.mp exists_
-  exact ⟨q,found,blank (ok _ (findDecl?_member found).1)⟩
+  exact ⟨q,found,IR.CapabilityFrame.empty_of_unused (ok _ (findDecl?_member found).1)⟩
 
 private theorem Blank.fork (ok : Blank p) (edges : ForkTargets p q s) :
     Fork p q (claims q.code.size) s empty := by
@@ -117,7 +107,7 @@ private theorem Blank.step (ok : Blank p) (cap : q.decl.capabilities = {})
 theorem Blank.protocols (ok : Blank p) (mem : q ∈ p.procs)
     (links : ∀ loc ∈ q.code.toList.zipIdx, targets p q loc.2 loc.1) : ∃ held, Protocols p q held faults := by
   have unused_ := ok q mem
-  have eq := blank unused_
+  have eq := IR.CapabilityFrame.empty_of_unused unused_
   refine ⟨claims q.code.size,by simp [unused_],fun hi => ?_,?_⟩
   · rw [eq]; exact arrives _ hi
   intro pc bound g get
