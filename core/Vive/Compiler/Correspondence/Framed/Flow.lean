@@ -296,7 +296,7 @@ theorem readProgram_resident (made : readProgram s origin = .ok p)
   obtain ⟨scope,loc,_⟩ := complete.atScope
   have member := complete.2
   simp only [HasOrigin,generated,loc,Option.map_some,Option.getD_some] at member
-  exact ⟨outer,scope,body,prog,loc,member,source.parsed,source.targetAt,path_coordinates source.located⟩
+  exact ⟨outer,scope,body,prog,loc,member,source.parsed,source.targetAt,source.located.elim fun _ hit => path_coordinates hit⟩
 
 /-- Each projected formal comes from an indexed edit in the expanded
     invocation. Its handler belongs to the enclosing lexical scope. -/

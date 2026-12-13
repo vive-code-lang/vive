@@ -237,9 +237,6 @@ def byteElement? (ty : Core.Ty) : Option String := do
   guard ty.isByteView
   return ty.packedFormat?.elim "word" fun fmt => (PackedLayout.ofFormat fmt).valueType
 
-def projectsWindow (e : Expr) :=
-  e matches .index (.window ..) .. | .field (.window ..) {text := "len", ..}
-
 /-- Byte access on a lexical place opens the written layout. A computed
     source must supply the descriptor before that access can run. -/
 def directSelection? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))

@@ -127,16 +127,14 @@ private structure OctetTarget where
 
 /-- Save all selecting coordinates before evaluating the field subscript.
     The read side of a compound assignment uses the identical row. -/
-private def holdArray (base : Expr) : Read (Expr × Option OctetTarget) := do
-  let .field src tag := base | return (base,none)
-  let some p ← selected? src | return (base,none)
+private def holdArray (p : Selected) : Read (Expr × OctetTarget) := do
   let some (.array count .octet) := (← read).calls.storageType? p.ty | throw "expected an indexed octet array"
   request p.root .edit
   let coords ← p.path.coordinates.mapM fun e => do
     let x ← hold e (← coordinateInput e) true
     return (x.saved,← savedIndex e x.saved)
   let some old := p.path.atIndices (coords.reverse.map Prod.snd) | throw "missing indexed receiver"
-  return (.field old.val.rebuild tag,some ⟨p,count,coords.map Prod.fst⟩)
+  return (old.val.rebuild,⟨p,count,coords.map Prod.fst⟩)
 
 private def writeArray (site : Site) (origin : WrittenStore) (base : Expr) (dest : OctetTarget)
     (offset value : String) (select : (String → Read Unit) → Read Unit) : Read Unit := do
@@ -154,7 +152,10 @@ private def writeArray (site : Site) (origin : WrittenStore) (base : Expr) (dest
 def write (site : Site) (origin : WrittenStore) (block? : Option (String → Read Unit) := none) : Read Unit := do
   let target := requested origin.target
   let e := origin.value
-  if ← replaceCell? site origin block? then return
+  let path := if (Surface.Frame.Expressions.indexedWindow? target).isSome then (term target).resultPath? else none
+  let opened ← path.elim (pure none) (·.acquire true)
+  if ← replaceCell? site origin block? opened then return
+  let target := (opened.bind fun slot => path.map fun p => (p.select slot).term).getD target
   let target := (← fixedLocation? target).getD target
   match target with
   | .index receiver at_ index =>
@@ -165,12 +166,18 @@ def write (site : Site) (origin : WrittenStore) (block? : Option (String → Rea
         let src := ((← byteProjection? p.source).map Prod.fst).getD p.source
         pure (.field src p.tag, if index.bytePosition?.isSome then 1 else p.layout.bytes)
     let offset := index.bytePosition?.getD index
-    let (base,close) ← match base with
-      | .field range@(.window ..) key => do
+    let (base,close,packed) ← match base with
+      | .field range@(.window src loc first count) key => do
+        let range ← if let some (row,_) ← arrayField? src then
+          pure (.window (← holdArray row).1 loc first count)
+          else pure range
         let slot ← value (.unary (range.site.token "edit") range) (some (← temporary "mutbytes"))
-        pure (Expr.field (.name (range.site.token slot)) key, some range.site)
-      | _ => pure (base,none)
-    let (base,packed) ← holdArray base
+        pure (Expr.field (.name (range.site.token slot)) key, some range.site, none)
+      | .field src tag => do
+        let some row ← selected? src | pure (base,none,none)
+        let (saved,dest) ← holdArray row
+        pure (.field saved tag,none,some dest)
+      | _ => pure (base,none,none)
     let owner ← ownerField base
     let format := if owner then none else order.map (·.layout) <|> Surface.Frame.PackedLayout.access? base
     let endian ← order.mapM fun p => do hold p.order (← wordInput p.order) (mayWrite offset || block?.isSome || mayWrite e)

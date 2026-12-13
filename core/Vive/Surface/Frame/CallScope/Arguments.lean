@@ -89,12 +89,6 @@ def singleFreshResult (c : Callable) : Bool := c.frame.logical.any fun exits =>
 
 end Callable
 
-/-- A cut, possibly followed by selections, computes a new receiver. -/
-def clipped : Expr → Bool
-  | .window .. => true
-  | .field base _ => clipped base
-  | _ => false
-
 /-- A computed operand can initialize a fresh place. Borrow, edit and move
     expressions identify existing storage and retain their explicit modes. -/
 def computedInput : Expr → Bool

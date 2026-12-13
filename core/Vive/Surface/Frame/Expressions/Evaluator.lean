@@ -271,7 +271,7 @@ def Evaluator.valuePlace (eval : Evaluator) (e : Expr) : Compile String := do
 
 /-- Lower the producer once, at its usual operand position. Every
     subsequent projection reads the slot supplied on success. -/
-def Evaluator.selectProducer (eval : Evaluator) (e : Expr) (source : Expr × Expr) : Compile Expr := do
+def Evaluator.selectProducer (eval : Evaluator) (e : Expr) (source : Expr × Expr) (writing := false) : Compile Expr := do
   let (producer,first) := source
   if (← (← get).calls.directSelection? declaredByteType? first producer).isSome then return e
   -- Numeric selectors consume an expression directly. A record field
@@ -283,13 +283,13 @@ def Evaluator.selectProducer (eval : Evaluator) (e : Expr) (source : Expr × Exp
       let #[result] ← eval.callResults call (some #[.temporary]) | problem call.target "expected one result in this position"
       pure result
     | none =>
-      if (producer matches .window ..) && (e matches .unary {text := "edit", ..} _) then
+      if (producer matches .window ..) && (writing || (e matches .unary {text := "edit", ..} _)) then
         eval.valuePlace (.unary (producer.site.token "edit") producer)
       else eval.valuePlace producer
   return selectFrom (.name (producer.site.token slot)) e
 
 def Evaluator.prepareSelection (eval : Evaluator) (e : Expr) : Compile Expr :=
-  (producer? e).elim (pure e) (eval.selectProducer e)
+  (producer? e).elim (pure e) (fun src => eval.selectProducer e src)
 
 /-- Use the receiving width for literals. Calls can infer a missing type
     from the conversion, but publish only after producing a value. -/

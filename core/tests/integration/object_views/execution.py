@@ -75,6 +75,14 @@ def inline_arrays(dll, probe):
     raw = bytes([254, 255])
     for args, result in [((1, 1, 0), 256), ((0, 2, 0), 510), ((1, 2, 0), 0), ((1, 1, 1), 1)]:
         width(raw, args, result, raw)
+    update = probe('cut_update', word, word, word, word)
+    update(raw, (1, 1, 0), 12, bytes([254, 0]))
+    update(raw, (1, 2, 0), 0, raw)
+    update(raw, (1, 1, 1), 1, raw)
+    store = probe('cut_store', word, word, word)
+    typed = initial[:20] + struct.pack('=I', 42) + initial[24:]
+    store(initial, (0, 0), 1, typed[:29] + bytes([14]) + typed[30:])
+    store(initial, (0, 1), None, typed)
     fields = probe('window_fields', word, word, word, word)
     fields(initial, (1, 2, 0), 1, initial[:20] + struct.pack('=I', 93) + initial[24:])
     fields(initial, (1, 2, 1), None, initial)

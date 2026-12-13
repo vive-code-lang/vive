@@ -5360,6 +5360,14 @@ the same rules as they do on a named window. For example,
 typed view, `edit rows[first..stop][i].data[j..]` lends the suffix of
 an inline array in that row. The receiver window and field projection
 MUST both be writable. The row is checked before evaluating `j`.
+
+A typed write such as `rows[first..stop][i].key = value` MUST open
+the range once, with exclusive access, before its destination indices
+and right side. The remaining evaluation order and checks are those
+of a write through a named mutable view. In a compound update, a
+refused read skips the right side. `xs[first,count][i] +%= 1` wraps
+at the element width.
+[Typed window examples](../../core/tests/integration/object_views/access.vive) ·
 [Window selection and evaluation order](../../core/tests/integration/source_forms/logical_calls/windows.py)
 
 For a directly held `buffer<T>`, pass `items` to a `view<T>` input

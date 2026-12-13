@@ -536,6 +536,19 @@ pub fn cut_width(data:mutbytes, start count i:word):word
   wide := data[start,count][i] +% 1
   return wide + word(narrow +% 1)
 
+pub fn cut_update(edit raw:mutbytes, start count i:word):word
+  cells := byte_view_mut<u8>(raw)?
+  steps := 0
+  on fail return steps
+  cells[start,count][column(edit steps, i)?] +%= u8(column(edit steps, 1)?)
+  return 10 + steps
+
+pub fn cut_store(edit raw:mutbytes, i cut:word):word
+  packets := byte_view_mut<Packet>(raw)?
+  packets[1..][i].data[1] = u32(42)
+  packets[1..][i].tags[cut..].u16be[@0] += 1
+  return 1
+
 pub fn window_fields(edit raw:mutbytes, lo hi row:word):word
   packets := byte_view_mut<Packet>(raw)?
   n := byte_size(packets[lo..hi][row].tags[..1])?

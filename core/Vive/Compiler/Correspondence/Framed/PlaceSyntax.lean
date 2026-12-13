@@ -79,14 +79,14 @@ def requested : Expr → Expr
 structure ResidentSource extends WrittenStore where
   path : PlacePath
   indexed : 0 < path.coordinates.length
-  located : PlacePath.parse (requested target) = some path
+  located : ∃ slot, PlacePath.parse (requested target) slot = some path
 
 theorem ResidentSource.targetAt (s : ResidentSource) : s.path.rebuild = requested s.target :=
-  PlacePath.exact s.located
+  s.located.elim fun _ hit => PlacePath.exact hit
 
 def WrittenStore.resident (s : WrittenStore) : Except String ResidentSource :=
   match h : PlacePath.parse (requested s.target) with
-  | some (.index p site coordinate fs) => .ok ⟨s,.index p site coordinate fs,by simp [PlacePath.coordinates],h⟩
+  | some (.index p site coordinate fs) => .ok ⟨s,.index p site coordinate fs,by simp [PlacePath.coordinates],⟨none,h⟩⟩
   | _ => .error "expected a resident path"
 
 /-- A resident editor starts at one subscript of the original path.

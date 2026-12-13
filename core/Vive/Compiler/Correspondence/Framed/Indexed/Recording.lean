@@ -116,9 +116,10 @@ theorem field_recorded (parsed : PlacePath.parse (.field e tag) = some (.index p
 
 /-- The typed indexed assignment is recorded with the exact parser
     and source phrase that produced it. -/
-theorem indexed_recorded {origin : WrittenStore} (parsed : PlacePath.parse (requested origin.target) = some (.index base at_ x fields))
+theorem indexed_recorded {origin : WrittenStore}
+    (parsed : PlacePath.parse (requested origin.target) opened = some (.index base at_ x fields))
     (selected : ((PlacePath.resolve (.index base at_ x fields)).run ctx).run before = .ok (some place,state))
-    (wrote : ((replaceCell? site origin block?).run ctx).run before = .ok (ok,done)) :
+    (wrote : ((replaceCell? site origin block? opened).run ctx).run before = .ok (ok,done)) :
     ok = true ∧ ∃ store ∈ done.program.stores.toList, store.toWrittenStore = origin := by
   unfold replaceCell? at wrote
   dsimp only at wrote

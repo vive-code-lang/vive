@@ -167,20 +167,6 @@ def bitField? (typeOf : Expr → Compile String) (e : Expr) : Compile (Option (S
   let start := if first matches .literal _ 0 then none else some first
   return some (field.toSite,.field value field,start,count)
 
-private def isProducer : Expr → Bool
-  | .awaitTask .. | .call .. => true
-  | .propagate _ arg => isProducer arg
-  | _ => false
-
-/-- Select a field or index from a computed window or a producer's result. -/
-def producer? (e : Expr) : Option (Expr × Expr) :=
-  match e with
-  | .unary {text := "&", ..} arg => producer? arg
-  | .unary {text := "edit", ..} arg => if clipped arg then producer? arg else none
-  | .field base _ | .index base .. | .window base .. =>
-    if isProducer base || Callables.projectsWindow e then some (base,e) else producer? base
-  | _ => none
-
 def childEditHint (descriptor := false) : String :=
   "A mutslice window lends a shared slice. " ++ if descriptor then
     "Bind the slice to a local before passing it with 'edit'."

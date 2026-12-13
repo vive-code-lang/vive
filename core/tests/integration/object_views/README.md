@@ -195,6 +195,11 @@ In [`cut_width`](access.vive), two windows cover the same bytes.
 On a stored 255, `typed[start,count][i]` reads a `u8` and adding
 one with `+%` gives 0. The raw byte read yields a `word`, so the
 same addition gives 256. If the range fails, the index never runs.
+In [`cut_update`](access.vive), `+%=` stores 0 over the typed 255.
+The range opens once. An invalid index prevents the old value read,
+so the right side never runs. [`cut_store`](access.vive) writes
+a typed cell before updating a big-endian field. A short field window
+leaves the earlier cell write visible.
 
 In [`window_fields`](access.vive), `packets[lo..hi][row].tags[..1]`
 lends a byte from row `lo + row`. The next call edits a suffix

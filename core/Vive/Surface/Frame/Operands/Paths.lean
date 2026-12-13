@@ -54,6 +54,36 @@ def extremumCall (t : Token) (args : Array Expr) : Expr :=
 
 def catalogRoot (t : Token) := t.text.takeWhile (· != '.')
 
+/-- A cut, possibly followed by selections, computes a new receiver. -/
+def clipped : Expr → Bool
+  | .window .. => true
+  | .field base _ => clipped base
+  | _ => false
+
+def Callables.projectsWindow (e : Expr) :=
+  e matches .index (.window ..) .. | .field (.window ..) {text := "len", ..}
+
+namespace Expressions
+
+private def isProducer : Expr → Bool
+  | .awaitTask .. | .call .. => true
+  | .propagate _ arg => isProducer arg
+  | _ => false
+
+/-- Select a field or index from a computed window or a producer's result. -/
+def producer? (e : Expr) : Option (Expr × Expr) :=
+  match e with
+  | .unary {text := "&", ..} arg => producer? arg
+  | .unary {text := "edit", ..} arg => if clipped arg then producer? arg else none
+  | .field base _ | .index base .. | .window base .. =>
+    if isProducer base || Callables.projectsWindow e then some (base,e) else producer? base
+  | _ => none
+
+def indexedWindow? (e : Expr) :=
+  (producer? e).filter fun src => src matches (.window .., .index ..)
+
+end Expressions
+
 def residentRoot : Expr → Expr
   | .window root .. => root
   | arg => arg

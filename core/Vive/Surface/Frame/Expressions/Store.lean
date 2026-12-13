@@ -181,11 +181,10 @@ private def withFieldWriter (t : Token) (source : Expr)
     let input := selectedAt indices selected indices.size
     if path.steps[0]?.any (·.kind == "view") then
       if let .window _ site first width := source then
-        return ← evaluator.withPackedView input true fun whole _ => do
-          let window := Expr.window (.name (site.token whole)) site first width
-          evaluator.withPackedView window true fun view op => do
-            let put ← prepare (.name (site.token view))
-            put (writeField view op)
+        let window := Expr.window input site first width
+        return ← evaluator.withPackedView window true fun view op => do
+          let put ← prepare (.name (site.token view))
+          put (writeField view op)
       let put ← prepare input
       return ← evaluator.withPackedView input true fun view op => put (writeField view op)
     let (input,start,size) ← match source with
@@ -271,6 +270,7 @@ def store (supply : String → Compile Unit) : Compile Unit := do
       let (op,rhs) ← syntaxP Logical.Updates.writeValue
       expect ";"
       pure (op,some rhs)
+  let lhs ← (indexedWindow? lhs).elim (pure lhs) fun src => evaluator.selectProducer lhs src true
   if let some path ← indexedPath? lhs then
     return ← storeIndexed (← placeToken t path.base) lhs path op rhs? supply
   let lhs := (← fixedPacket? lhs).getD lhs

@@ -948,6 +948,12 @@ To edit `rows[first..stop][i].data[j..]`, the frame opens a mutable
 window of rows before the mutable field projection. The field cut
 uses the projected descriptor as its parent.
 
+A framed store such as `rows[first..stop][i].key = value` opens
+the mutable descriptor, saves the indices and then uses the usual
+typed store. A compound update reads its old value through the same
+descriptor at those indices. The indexed store proof retains the
+original range in the destination path.
+
 Assigning a span in framed source opens its entire range with `span.len`
 and `span.open`. A conditional can select a span or an owner window.
 Only the selected arm evaluates its bounds.

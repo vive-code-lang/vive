@@ -658,29 +658,37 @@ theorem index_term (hit : PlacePath.parse e = some path) :
   rw [term.eq_def]
   cases e <;> first | contradiction | simp [extendPath,term_written,hit]
 
-theorem index_coordinates (hit : PlacePath.parse e = some path) :
-    (term (.index e at_ i)).coordinates = (term e).coordinates.push (term i).toInput := by
-  rw [index_term hit]
-  rfl
+private theorem extendPath_coordinates (append : Term → Term) :
+    (extendPath t b append).coordinates = t.coordinates := by
+  unfold extendPath
+  split <;> first | rfl | split <;> rfl
 
-private theorem path_inputs (hit : PlacePath.parse e = some path) :
+theorem index_coordinates (hit : PlacePath.parse e opened = some path) :
+    (term (.index e at_ i)).coordinates = (term e).coordinates.push (term i).toInput := by
+  rw [term.eq_def]
+  cases e <;> first | contradiction | rw [extendPath_coordinates]; rfl
+
+private theorem path_inputs (hit : PlacePath.parse e opened = some path) :
     (term e).coordinates.toList = path.coordinates.map (fun x => (term x).toInput) := by
   induction e using PlacePath.parse.induct generalizing path with
   | case1 n => cases hit; rw [term.eq_def]; rfl
   | case2 e k ih =>
     obtain ⟨p,seen,rfl⟩ := Option.map_eq_some'.mp hit
-    rw [PlacePath.project_indices,term.eq_def]
-    simp only [extendPath,term_written,seen,Option.isSome_some,↓reduceIte]
+    rw [PlacePath.project_indices,term.eq_def,extendPath_coordinates]
     exact ih seen
   | case3 e s i ih =>
     obtain ⟨p,seen,rfl⟩ := Option.map_eq_some'.mp hit
     rw [index_coordinates seen]
     simp [PlacePath.coordinates,ih seen]
-  | case4 | case5 => simp [PlacePath.parse] at hit
+  | case4 =>
+    obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp hit
+    rw [term.eq_def,extendPath_coordinates]
+    rfl
+  | case5 => simp [PlacePath.parse] at hit
 
 /-- Nested reads and writes take their coordinates in the original
     lexical order, before deciding which required a saved value. -/
-theorem path_coordinates (hit : PlacePath.parse e = some path) :
+theorem path_coordinates (hit : PlacePath.parse e opened = some path) :
     (term e).coordinates.toList.map Input.term = path.coordinates := by
   rw [path_inputs hit, List.map_map]
   simp [Function.comp_def,term_written]
@@ -693,13 +701,14 @@ theorem edit_coordinates {t : Token} (hit : PlacePath.parse e = some path) (mark
   by_cases cut : clipped e = true <;>
     simp [extendPath,receiver?,Surface.Frame.Callables.projectsWindow,scalar,scalarInput,unaryTerm,mark,cut,term_written,hit,Surface.Frame.Logical.Updates.checkedField,path_inputs hit,Function.comp_def]
 
-def replaceCell? (site : Surface.Site) (origin : WrittenStore) (block? : Option (String → Read Unit)) : Read Bool := do
+def replaceCell? (site : Surface.Site) (origin : WrittenStore) (block? : Option (String → Read Unit))
+    (opened : Option String := none) : Read Bool := do
   let target := requested origin.target
-  match parsed : PlacePath.parse target with
+  match parsed : PlacePath.parse target opened with
   | some (.index base site_ x fields) =>
     let path := PlacePath.index base site_ x fields
     let some p ← path.resolve | return false
-    let source := ResidentSource.mk origin path (by simp [path,PlacePath.coordinates]) parsed
+    let source := ResidentSource.mk origin path (by simp [path,PlacePath.coordinates]) ⟨opened,parsed⟩
     let store := Indexed.Inputs.mk source (term origin.value).toInput (term_written origin.value)
       (term target).coordinates.toList (path_coordinates parsed)
     replaceCell @value site p store block?
