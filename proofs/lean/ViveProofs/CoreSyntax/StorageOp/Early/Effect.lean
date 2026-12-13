@@ -46,7 +46,7 @@ def Kind.verb : Kind → String
   | .swap => "slice.swap"
   | .reverse => "slice.reverse"
 
-def calls := ["call","edit.call","split.call","ranges.call"]
+def calls := ["call","edit.call","split.call","ranges.call","#window"]
 
 def verbs := [Kind.fill,Kind.view,Kind.exchange,Kind.swap,Kind.reverse].map Kind.verb
 
