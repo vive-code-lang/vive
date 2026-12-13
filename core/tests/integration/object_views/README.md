@@ -96,6 +96,14 @@ its `mutview<Entry>` to `row_stamp(rows:view<Entry>, index:word)` in
 count without copying records. After either ordinary exit, the caller keeps
 the mutable descriptor. A returned loan still restricts access until it ends.
 
+For a slice formed from storage, the statement reader checks the lender,
+any reference typedef and the complete range expression. Its input
+descriptor must cover the fixed array, initialized buffer or unread
+cursor suffix. A newly formed empty slice has a null address.
+Try `vive coverage surface/spec/examples/observations.vive suffix`.
+The refusal result lends the four elements at the start of the caller’s
+array. The indexed cut on success still checks its bounds.
+
 The same view can supply several read-only parameters of a logical call.
 In `advance_row`, the last argument updates the cursor before `matching_row`
 borrows `rows` twice. Both readers use the same descriptor.

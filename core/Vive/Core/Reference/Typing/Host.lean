@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Delta
 import Vive.Core.Reference.FrameOccupancy.Host
+import Vive.Core.Reference.FrameOccupancy.Slices
 import Vive.Core.Reference.FrameOccupancy.ArrayPrefix
 import Vive.Core.Reference.Typing.Simple
 import Vive.Core.Loans.Shared
@@ -101,12 +102,14 @@ theorem Realizes.objects (st : Realizes g f s) (shape : Typing.Object g op)
     obtain ⟨_,held,done⟩ := Result.bind_ok ran
     cases done
     apply st.write (writeState_occupied _ _ _)
-    have same : layout g.records (g.ty d) = layout g.records (g.ty src) := by
-      obtain ⟨a,b⟩ | ⟨a,b⟩ | ⟨_,a,b⟩ := Ty.whole_types shape
-      · rw [window_layout a,window_layout b]
-      all_goals rw [a,b]
-    rw [same]
-    exact (st.slot src).typed _ (source_slot held)
+    have input := (st.slot src).typed _ (source_slot held)
+    obtain ⟨a,b⟩ | ⟨a,b⟩ | ⟨_,a,b⟩ := Ty.whole_types shape
+    · rw [window_layout a, input.unchanged (.inl (window_layout b))]
+      rwa [window_layout b] at input
+    · rw [a,input.unchanged (.inr (by rw [b]; rfl))]
+      rwa [b] at input
+    · rw [a]
+      exact input.whole_resident (FrameOccupancy.Composition.whole_type b)
   case lend i src n elem =>
     obtain ⟨_,_,_,_,_,rfl⟩ := ElementLoan.lent ran
     apply st.write (writeState_occupied _ _ _)

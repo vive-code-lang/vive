@@ -73,7 +73,7 @@ theorem Frozen.update (h : Frozen ctx c outer pins) (change : Change c modified 
       exact ⟨decl,old.retain extends_ held⟩
 
 def origin : Core.Op → Option Nat
-  | .borrow _ src _ | .borrowCell _ src _ | .openSlice _ src .. => some src
+  | .borrow _ src _ | .borrowCell _ src _ | .openSlice _ src .. | .object (.reborrow _ src) => some src
   | _ => none
 
 def after (pins : List Nat) (op : Core.Op) (ok : Bool) :=

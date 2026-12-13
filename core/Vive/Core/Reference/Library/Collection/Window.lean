@@ -33,6 +33,15 @@ private theorem view {d : Store k} (h : viewable k share) (e : liveAt slots src 
     Bool.false_eq_true,↓reduceIte,bind,Except.bind,pure,Except.pure]
   all_goals rfl
 
+private theorem complete {d : Store k} (h : viewable k share)
+    (e : liveAt slots src = .ok (held share (Store.raw d))) :
+    runOp policy slots m (.object (.reborrow dst src)) =
+      .ok ⟨true,slots.set! dst (some (Store.slice (Store.range d))),m⟩ := by
+  simp only [runOp,objectOp,e,bind,Except.bind,pure,Except.pure]
+  cases k <;> cases share <;> try contradiction
+  all_goals simp [held,Store.raw,Store.slice,Store.range,Value.whole,Value.referent,
+    Array.toSubarray, Compaction.pending_size, Compaction.pending_toArray]
+
 private theorem opened {d : Store k} :
     projectRange (Store.range d) i n slots m dst = .ok ⟨Store.inside d i n,
       if Store.inside d i n then slots.set! dst (some (Store.part d i n)) else slots,m⟩ := by
@@ -80,6 +89,14 @@ def access? (b : Branch c) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Eff
       let val := Adapter.Formula.get i
       let ⟨ok,known⟩ ← ask b (.has l.source val)
       return ⟨ok,access f dst (element l.source val).ref ok,m,fun x => get x l h (wordValue x e) (known x)⟩
+    none
+  | .object (.reborrow dst src) => do
+    let l ← locate? f src
+    if h : viewable l.source.kind l.shared then
+      return ⟨true,access f dst (.atom (.whole l.source)) true,m,fun x => by
+        dsimp only
+        simp only [access,↓reduceIte,Adapter.Env.put]
+        exact complete h (l.live x)⟩
     none
   | .openSlice dst src a z => do
     let l ← locate? f src

@@ -13,8 +13,7 @@ def full (c : Cursor α) : View α :=
 
 def referenced (s : State α) := s.write tmp (.reference resident)
 def reported (s : State α) (c : Cursor α) := (referenced s).write dst (.word c.count.toUInt64)
-def measured (s : State α) (c : Cursor α) := (referenced s).write count (.word c.count.toUInt64)
-def borrowed (s : State α) (c : Cursor α) := (measured s c).write dst (.view (full c))
+def borrowed (s : State α) (c : Cursor α) := (referenced s).write dst (.view (full c))
 
 theorem fits64 (fit : l.Fits cap) (size : l.bits ≤ 64) (ok : n ≤ cap) : n < 2^64 := by
   have pos := Nat.mul_le_mul_left cap fit.positive
@@ -42,35 +41,24 @@ theorem reported_places (s : State α) (c : Cursor α) :
     reported s c dst = some (.word c.count.toUInt64) ∧ reported s c resident = s resident := by
   simp [reported,referenced,show resident ≠ dst by decide,show resident ≠ tmp by decide]
 
-private theorem open_view (ready : s resident = some (.cursor c)) (bound : c.count < 2^64) (inside : c.read ≤ c.storage.len) :
-    (Operation.slice dst (.deref tmp) zero (.load (.outer count)) ty).step (measured s c) "L5" "L6" =
-      some (.go "L5" (borrowed s c) []) := by
-  have arg : (measured s c).loadCursor (.deref tmp) = some c := by
-    simp [State.loadCursor,State.cursor,measured,referenced,show tmp ≠ count by decide,
-      show resident ≠ count by decide,show resident ≠ tmp by decide,ready]
-  have len : position (measured s c) (.load (.outer count)) = some c.count := by
-    simp only [position,measured,State.here,bind,Option.bind,word_eq bound]
-    rfl
+theorem Form.view (f : Form w t (.view p q)) (ready : s resident = some (.cursor c)) (inside : c.read ≤ c.storage.len) :
+    w.Completes lookup w.entry s ⟨true,borrowed s c,4,[]⟩ := by
   have all : c.view 0 c.count = some (full c) := by simp [Cursor.view,full,Cursor.count,inside]
-  simp [Operation.step,arg,len,show position (measured s c) zero = some 0 by rfl,all,borrowed]
-
-theorem Form.view (f : Form w t (.view p q)) (ready : s resident = some (.cursor c)) (bound : c.count < 2^64) (inside : c.read ≤ c.storage.len) :
-    w.Completes lookup w.entry s ⟨true,borrowed s c,5,[]⟩ := by
+  have loan : (Operation.whole dst (.deref tmp) t.element).step (referenced s) "L3" "L3" =
+      some (.go "L3" (borrowed s c) []) := by simp [Operation.step,deref ready,all,borrowed]
   let post := borrowed s c
-  have done : w.Completes lookup "L3" post ⟨true,post,1,[]⟩ := .ret f.fetch
-  have jump := done.jump (pc := "L5") f.fetch
-  have slice := jump.test (pc := "L2") f.fetch (open_view ready bound inside)
-  have size := slice.measure (pc := "L1") f.fetch (deref ready)
+  have done : w.Completes lookup "L2" post ⟨true,post,1,[]⟩ := .ret f.fetch
+  have jump := done.jump (pc := "L3") f.fetch
+  have slice := jump.test (pc := "L1") f.fetch loan
   rw [f.entry]
-  exact size.borrow f.fetch
+  exact slice.borrow f.fetch
 
 theorem borrowed_places (s : State α) (c : Cursor α) :
     borrowed s c dst = some (.view (full c)) ∧ borrowed s c resident = s resident ∧
-      ∀ p, p ≠ count → p ≠ tmp → p ≠ dst → borrowed s c p = s p := by
+      ∀ p, p ≠ tmp → p ≠ dst → borrowed s c p = s p := by
   refine ⟨State.here _,?_,?_⟩
-  · simp [borrowed,measured,referenced,show resident ≠ count by decide,show resident ≠ tmp by decide,
-      show resident ≠ dst by decide]
-  · intro p a b d; simp [borrowed,measured,referenced,a,b,d]
+  · simp [borrowed,referenced,show resident ≠ tmp by decide,show resident ≠ dst by decide]
+  · intro p b d; simp [borrowed,referenced,b,d]
 
 theorem view_window (model : c.Models cap logical) (fits : l.Fits cap) :
     (full c).len = logical.unread.length ∧ ((full c).first = none ↔ logical.unread = []) ∧

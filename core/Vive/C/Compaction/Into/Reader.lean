@@ -90,8 +90,7 @@ def params (t : Types) (m : Method) : List Variable :=
 
 def locals (direct : Bool) : Method → List Variable
   | .take _ => if direct then [] else [local_ "vv_compact" "s2"]
-  | .count _ p => [local_ p "s2"]
-  | .view _ p => [local_ p "s2",local_ "uint64_t" "s3"]
+  | .count _ p | .view _ p => [local_ p "s2"]
   | .release =>
     [local_ "vv_buffer" "s1",local_ "vv_compact" "s2",local_ "uint64_t" "s3"]
   | _ => [local_ "vv_compact" "s2"]
@@ -117,9 +116,8 @@ def blocks (t : Types) (m : Method) (direct : Bool) : List (String × Instructio
     [("L0",.test (.borrow tmp resident) "L1" "L1"),("L1",.test (.measure dst (.deref tmp)) "L2" "L2"),
      ("L2",.jump "L3"),("L3",.ret true)]
   | .view .. =>
-    [("L0",.test (.borrow tmp resident) "L1" "L1"),("L1",.test (.measure count (.deref tmp)) "L2" "L2"),
-     ("L2",.test (.slice dst (.deref tmp) zero (.load (.outer count)) t.element) "L5" "L6"),
-     ("L3",.ret true),("L4",.ret false),("L5",.jump "L3"),("L6",.jump "L4")]
+    [("L0",.test (.borrow tmp resident) "L1" "L1"),("L1",.test (.whole dst (.deref tmp) t.element) "L3" "L3"),
+     ("L2",.ret true),("L3",.jump "L2")]
   | .recover fn => [("L0",read),("L1",.invoke fn operands "L2" "L2"),("L2",.ret true)]
   | .release =>
     [("L0",.test (.copy tmp resident) "L1" "L1"),("L1",.test (.measure count tmp) "L2" "L2"),

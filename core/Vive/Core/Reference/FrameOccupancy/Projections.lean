@@ -26,10 +26,10 @@ inductive Projection : Value → Value → Prop where
       (opened : runOp policy s memory (.openSlice dst src first count) = .ok out)
       (success : out.ok = true) (value : out.slots[dst]! = some (.slice xs lo hi)) :
       Projection parent (.slice xs lo hi)
-  | whole {s : Slots} {src dst : Nat} (input : s[src]! = some (.slice xs lo hi))
+  | whole {s : Slots} {src dst : Nat} (input : s[src]! = some parent)
       (issued : runOp policy s memory (.object (.reborrow dst src)) = .ok out)
       (value : out.slots[dst]! = some (.slice xs lo hi)) :
-      Projection (.slice xs lo hi) (.slice xs lo hi)
+      Projection parent (.slice xs lo hi)
   | trans (outer : Projection parent mid) (inner : Projection mid child) : Projection parent child
 
 /-- A product or variant can hold several references to the same root.

@@ -73,6 +73,24 @@ pub fn caller(start i:word) -> direct selected width:word
         assert observe(fn, 3, 0) == (0, 0, 0)
         self.check_framed("sourceOwnership", "typing", "byteAuthority")
 
+    def test_cursor_slice_saves_length_before_later_edit(self):
+        fn = self.export("""fn advance(edit cur:compact<word>) -> item:word
+  compact.next cur item ?
+fn measure<T>(xs:T[], item:word):word => xs.len + item
+pub fn caller() -> first after n:word
+  let data:buffer<word>, cur:compact<word>
+  seed := 7
+  buffer.repeat data 3 seed ?
+  compact.open cur data
+  using cur
+  first = measure<word>(cur, 0)?
+  on fail return first, 0, cur.len
+  after = measure<word>(cur, advance(edit cur)?)?
+  return first, after, cur.len
+""", [])
+        assert observe(fn) == (3, 0, 2)
+        self.check_framed("typing", "sourceOwnership")
+
     def test_word_subspan(self):
         fn = self.export("""places: word
 fn head(xs:span):word

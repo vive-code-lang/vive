@@ -21,9 +21,9 @@ variable (f : Family g l ty) {layout : C.Compaction.Layout}
 /-- Both queries can be made on the current descriptor. The view
 retains its backing range and points to its first unread object. -/
 def Measurements (r : Request) (p : Token) :=
-  ∃ bound : r.value.pending.size < 2^64, ∀ s : Frame, s resident = some (.cursor p) →
+  r.value.pending.size < 2^64 ∧ ∀ s : Frame, s resident = some (.cursor p) →
     f.count.executes (VectorInto.Query.length.call r) s ⟨true,(referenced s).write dst (.word r.value.pending.size.toUInt64),4,[]⟩ ∧
-    f.view.executes (VectorInto.slice ⟨r,bound⟩) s ⟨true,borrowed s p,5,[]⟩
+    f.view.executes (VectorInto.slice r) s ⟨true,borrowed s p,4,[]⟩
 
 theorem bounded {r : Request} {p : Token} (fit : layout.Fits r.cap) (small : layout.bits ≤ 64)
     (m : p.Models r.cap r.value) : r.value.pending.size < 2^64 := by
@@ -34,7 +34,7 @@ theorem bounded {r : Request} {p : Token} (fit : layout.Fits r.cap) (small : lay
 private theorem measure {r : Request} {p : Token} (fit : layout.Fits r.cap) (small : layout.bits ≤ 64)
     (m : p.Models r.cap r.value) : f.Measurements r p := by
   refine ⟨bounded fit small m,fun s given => ?_⟩
-  obtain ⟨a,b,_⟩ := slice f.view.image f.view.method ⟨r,bounded fit small m⟩ m fit given
+  obtain ⟨a,b,_⟩ := slice f.view.image f.view.method r m fit given
   exact ⟨length f.count.image f.count.method r m given,a,b⟩
 
 /-- A success publishes one element. Refusal preserves the caller's

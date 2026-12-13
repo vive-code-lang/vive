@@ -67,11 +67,12 @@ structure ViewAt (h : Homes) (env : Inputs Value) (slots : Slots) (a : Nat) (v :
 def SourceAt (env : Inputs Value) (slots : Slots) (i : Nat) (p : Place) (s : ObjectShape) :=
   ∃ val, liveAt slots i = .ok val ∧ Incoming env p s val
 
-/-- Only incoming operands and physical storage conditions are
-    needed. An out-of-range write reaches its refusal before
-    evaluating the source value. -/
+/-- At a whole loan the descriptor operand denotes the source range.
+    For resident storage it starts at the first live element (unread
+    for a cursor), with a null address for an empty new slice.
+    An out-of-range write refuses before evaluating the value. -/
 inductive Operands (h : Homes) (env : Inputs Value) (slots : Slots) (m : Memory) : Op → Prop where
-  | whole (ref : liveAt slots src = .ok x) (input : (h.place src).bind env.descriptor = some v) (source : Descriptor x v) :
+  | whole (ref : liveAt slots src = .ok x) (input : (h.place src).bind env.descriptor = some v) (source : Descriptor x.whole v) :
       Operands h env slots m (.reborrow dst src)
   | fill (ref : liveAt slots src = .ok x) (input : (h.place src).bind env.element = some x) :
       Operands h env slots m (.fill dst src n)

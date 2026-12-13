@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Headers
+import Vive.C.Objects.Machine.References
 
 namespace Vive.C.Objects
 namespace Declarations
@@ -29,11 +30,12 @@ private def arrays (depth : Nat) : List String → List Fixed
 structure Table where
   objects : Registry
   fixed : List Fixed
+  refs : Thunk Machine.References
 
 def prepare (headers : List String) : Table :=
   let objects := registry headers
   let private_ := headers.flatMap (fun text => arrays 0 (text.splitOn "\n"))
-  ⟨objects,objects.filterMap fixed ++ private_⟩
+  ⟨objects,objects.filterMap fixed ++ private_,⟨fun _ => Machine.references headers⟩⟩
 
 def Table.array (table : Table) (name : String) := table.fixed.find? (·.name == name)
 

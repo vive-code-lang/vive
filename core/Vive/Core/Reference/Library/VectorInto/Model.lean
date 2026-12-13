@@ -49,8 +49,7 @@ def Query.call (q : Query) (r : Request) : Adapter.Call :=
     let (end_,result) := visit back r.value
     ⟨pair r.cap r.value none,r.mem,r.policy,0,result.isSome,pair r.cap end_ result,r.mem⟩
 
-def slice (x : Sized) : Adapter.Call :=
-  let r := x.val
+def slice (r : Request) : Adapter.Call :=
   let ref := some (.reference (iterator r.cap r.value))
   ⟨#[ref,none],r.mem,r.policy,0,true,#[ref,some (.slice r.value.unread.toArray 0 r.value.unread.length)],r.mem⟩
 

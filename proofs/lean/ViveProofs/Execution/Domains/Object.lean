@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Primitive.Frame
-import ViveProofs.Execution.Domains.State
+import ViveProofs.Execution.Domains.Views
 import Vive.Core.Reference.ElementLoan
 import Vive.Core.Reference.ObjectCodec.Declarations
 import Vive.Core.IR.Object.Proof
@@ -78,6 +78,20 @@ decreasing_by
     subst obj
     exact smaller
 
+private theorem Valid.whole (h : Valid rs t v) (ok : t.sliceElement? = some e) :
+    Valid rs (.slice e) v.whole := by
+  have data := h.children
+  cases t <;> try contradiction
+  case' ref t =>
+    cases data <;> try contradiction
+    rename_i item
+    have data := item.children
+    cases t <;> try contradiction
+  all_goals have items := data.items (t := e) (by
+    cases Option.some.inj ok; simp [layout,FrameOccupancy.Composition.elements])
+  all_goals cases data <;> try contradiction
+  all_goals exact .mk True.intro (.slice (by simpa [Items] using items) (by first | assumption | simp))
+
 variable {g : Env}
 
 theorem State.objects (h : State g s) (shape : Typing.Object g op)
@@ -89,7 +103,8 @@ theorem State.objects (h : State g s) (shape : Typing.Object g op)
     apply h.values.put
     rcases Ty.whole_types shape with ⟨window,_⟩ | ⟨d,a⟩ | ⟨_,d,a⟩
     · cases t : g.ty dst <;> rw [t] at window <;> first | contradiction | exact .plain rfl
-    all_goals rw [d,← a]; exact h.read read
+    · rw [d]; exact .plain rfl
+    · rw [d]; exact (h.read read).whole a
   case read =>
     obtain ⟨_,_,next⟩ := Result.bind_ok run
     obtain ⟨_,_,done⟩ := Result.bind_ok next

@@ -30,7 +30,7 @@ def length : Rule :=
     VectorInto.Query.length.call VectorInto.Query.length.certify?
 
 def borrowed : Rule :=
-  rule "VectorInto.slice" "A reference to an iterator with a representable unread count"
+  rule "VectorInto.slice" "A shared iterator reference"
     "Borrows exactly the unread sequence in order" "Always succeeds"
     "Retains the iterator reference and memory" "constant"
     VectorInto.slice VectorInto.view?

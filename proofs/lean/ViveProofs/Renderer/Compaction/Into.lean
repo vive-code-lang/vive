@@ -93,16 +93,15 @@ theorem length (method : im.input.kind = .query .length) (r : VectorInto.Request
   have eq : c.count = r.value.pending.size := model.unread
   exact ⟨(im.body method).down.executes r,by rw [←eq]; exact (im.implements method).length arg⟩
 
-theorem slice (method : im.input.kind = .view) (x : VectorInto.Sized)
-    (model : c.Models x.val.cap x.val.value) (fit : layout.Fits x.val.cap) (arg : s resident = some (.cursor c)) :
-    let items := x.val.value.unread
-    (VectorInto.slice x).runs g im.input.proc 5 ∧
-    im.worker.Completes im.lookup im.worker.entry s ⟨true,borrowed s c,5,[]⟩ ∧
+theorem slice (method : im.input.kind = .view) (x : VectorInto.Request)
+    (model : c.Models x.cap x.value) (fit : layout.Fits x.cap) (arg : s resident = some (.cursor c)) :
+    let items := x.value.unread
+    (VectorInto.slice x).runs g im.input.proc 4 ∧
+    im.worker.Completes im.lookup im.worker.entry s ⟨true,borrowed s c,4,[]⟩ ∧
     (full c).len = items.length ∧ ((full c).first = none ↔ items = []) ∧
     ∀ i v, items[i]? = some v → (full c).first = some ⟨c.storage,c.read⟩ ∧
-      c.storage.data (c.read+i) = some v ∧ layout.Access x.val.cap (c.read+i) := by
-  have fit_ : c.count < 2^64 := by rw [C.Compaction.Cursor.count,model.unread]; exact x.property
-  exact ⟨(im.body method).down.executes x,(im.implements method).view arg fit_ model.order.2.1,view_window model fit⟩
+      c.storage.data (c.read+i) = some v ∧ layout.Access x.cap (c.read+i) := by
+  exact ⟨(im.body method).down.executes x,(im.implements method).view arg model.order.2.1,view_window model fit⟩
 
 theorem remaining (method : im.input.kind = .recover fn) (r : VectorInto.Request)
     (model : c.Models r.cap r.value) (arg : s resident = some (.cursor c)) :

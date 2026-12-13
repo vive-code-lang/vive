@@ -68,13 +68,19 @@ theorem Realizes.object_cost (st : Realizes g f s) (perm : Discards g) (dups : D
   case reborrow dst src =>
     have facts := sources reads
     operand_facts at facts
-    have clean : disposable g.records (.data (layout g.records (g.ty dst))) ∧
-        disposable g.records (.data (layout g.records (g.ty src))) := by
+    have clean : disposable g.records (.data (layout g.records (g.ty dst))) := by
       rcases Ty.whole_types types.1 with ⟨d,a⟩ | ⟨d,a⟩ | ⟨_,d,a⟩
-      · rw [window_layout d,window_layout a]; exact ⟨rfl,rfl⟩
-      all_goals rw [d,a]; exact ⟨rfl,rfl⟩
-    have dst_ := row_disposable (st.write_bound types (i := dst) (by write_port)) clean.1
-    exact basis (by simp [FrameOccupancy.Composition.objects,dst_,facts,clean.2])
+      · rw [window_layout d]; rfl
+      all_goals rw [d]; rfl
+    have dst_ := row_disposable (st.write_bound types (i := dst) (by write_port)) clean
+    apply basis
+    simp only [FrameOccupancy.Composition.objects,dst_,facts,true_and]
+    rcases Ty.whole_types types.1 with ⟨d,a⟩ | ⟨d,a⟩ | ⟨e,d,a⟩
+    · rw [window_layout d,window_layout a]; rfl
+    · rw [d,a]; rfl
+    · rw [d]
+      simp [show layout g.records (.slice e) = .slice e from rfl,
+        FrameOccupancy.Composition.Fact.kind,FrameOccupancy.Composition.whole_type a]
   case write => exact basis rfl
   case restore d i n elem edit =>
     apply basis

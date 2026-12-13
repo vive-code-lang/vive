@@ -18,11 +18,24 @@ private theorem derived (from_ : ∀ v, Contains item v → Derived s[src]! v) :
   · exact ⟨src,by simp [sources,target],from_ v read.spec⟩
   · exact ⟨i,by simp [sources,other],.same old⟩
 
+private theorem exposed (seen : Contains parent.whole v) : Contains parent v := by
+  cases parent <;> try exact seen
+  case' reference item => cases item <;> try exact seen
+  all_goals
+    cases seen with
+    | slice hit _ _ inside =>
+      have member := Array.mem_of_getElem? hit
+      try apply Contains.ref
+      first
+      | exact .field (by simpa using member) inside
+      | exact .buffer member inside
+      | exact .compact (List.mem_append_right _ (by simpa [Compaction.unread] using member)) inside
+
 theorem Routed.reborrow (raw : runOp policy s m (.object (.reborrow dst src)) = .ok out) :
     Routed s out.slots i (sources dst src i) := by
   obtain ⟨_,read,done⟩ := Result.bind_ok raw
   cases done
-  exact derived (fun _ inside => .same ⟨_,source_slot read,inside⟩)
+  exact derived (fun _ inside => .same ⟨_,source_slot read,exposed inside⟩)
 
 theorem Routed.copy (raw : runOp policy s m (.scalar dst (.copy src)) = .ok out) :
     Routed s out.slots i (sources dst src i) := by
@@ -104,14 +117,8 @@ theorem Routed.openSlice (raw : runOp policy s m (.openSlice dst src start count
       have entire := wholeSlice project seen
       first
       | exact entire
-      | cases entire with
-        | slice hit _ _ inside =>
-          have member := Array.mem_of_getElem? hit
-          try apply Contains.ref
-          first
-          | exact .field (by simpa using member) inside
-          | exact .buffer member inside
-          | exact .compact (List.mem_append_right _ (by simpa [Compaction.unread] using member)) inside
+      | apply exposed
+        simpa [Value.whole,Value.referent] using entire
     · cases done; exact same
 
 theorem Routed.object {repr : ObjectShape.Layout} (width : 0 < repr.size)

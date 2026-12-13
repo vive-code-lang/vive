@@ -25,6 +25,7 @@ private def summary (l : Native.Lowering) (external_ profiles : Bool) : Value :=
      "Projection checks the enclosing value. A byte child spans the selected unrestricted member without padding. Reading a typed child selects the named field, and a representable write replaces it in the enclosing value. Sibling reads are preserved and disjoint stores commute",
      "Stores preserve destination padding. Empty windows retain the parent pointer. Array fill publishes the same repeated value"]
     ["At the selected block, initialized operands in the physical homes correspond to their Core slots and each view covers the declared extent in a live allocation",
+     "For a whole slice formed from storage, the descriptor operand supplies the address and count of initialized array or buffer elements or unread cursor elements. Its address is null if that range is empty",
      "LP64 little-endian native ABI with standard scalar sizes and alignment, active generated declarations, separate valid storage for memcpy and stable source values during fill",
      "Window opening uses representable addresses and a region base aligned to the element type. The absolute test characterizes other origins",
      "The claim concerns one reached block. Control flow to that block, C headers and macros, ABI realization, C compilation and machine execution are assumed"]

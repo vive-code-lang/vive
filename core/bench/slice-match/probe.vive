@@ -59,7 +59,7 @@ fn strip_owned(data:owner[], take vec:buffer<owner>, op) -> rest:owner[]@data
 
 pub fn match_trace n k offset shape mode op -> h
   using vec := build(n, n, 0, shape, 0)?
-  data:owner[] := vec[..]
+  data:owner[] := vec[..n]
   if mode == 3
     return query(data, data[offset,k], op)?
   pattern := build(n, k, offset, shape, mode)?

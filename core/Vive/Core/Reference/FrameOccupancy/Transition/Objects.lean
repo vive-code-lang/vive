@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.FrameOccupancy.Guard
+import Vive.Core.Reference.FrameOccupancy.Transition.Values
+import Vive.Core.Reference.FrameOccupancy.Ready.StorageInputs
 import Vive.Core.Typing.Objects
 
 /-! Frame transfers for host values and their object representations. -/
@@ -43,14 +45,22 @@ decreasing_by
   · have := List.sizeOf_lt_of_mem f.property
     simp; omega
 
+def wholeSource (rs : List Record) (e : Ty) (k : Layout) : Bool :=
+  match k with
+  | .reference t => StorageRead.window.accepts true (layout rs t) && elements e (layout rs t)
+  | _ => StorageRead.window.accepts false k && elements e k
+
 def objects (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Option Edges
   | .object (.reborrow dst src) =>
-    if disposable rs a[dst]! ∧ disposable rs a[src]! then
-      let child := match a[src]!.kind with
-        | some (.slice t) => a[src]!.borrow (.slice t)
-        | _ => a[src]!
-      some {yes := a.set! dst child}
-    else none
+    match typed dst with
+    | .slice t =>
+      if disposable rs a[dst]! ∧ a[src]!.kind.any (wholeSource rs t) then
+        some {yes := a.set! dst (a[src]!.borrow (.slice t))}
+      else none
+    | _ =>
+      if disposable rs a[dst]! ∧ disposable rs a[src]! ∧ (a[src]!.kind = some .bytes ∨ a[src]!.kind = some .span) then
+        some {yes := a.set! dst a[src]!}
+      else none
   | .object (.lend dst ..) =>
     if disposable rs a[dst]! then some {yes := a.set! dst .bytes} else none
   | .object (.restore dst _ n t edit) =>

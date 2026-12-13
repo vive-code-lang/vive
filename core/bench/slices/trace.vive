@@ -84,7 +84,7 @@ pub fn slice_fault n -> result
   for i in ..n
     using on fail item := make_key(i)?
       buffer.put vec item ?
-  view:owner[] := vec[..]
+  view:owner[] := vec[..n]
   on fail return 0
   element := &view[0]
   fault()

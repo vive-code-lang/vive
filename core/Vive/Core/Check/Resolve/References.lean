@@ -74,7 +74,7 @@ def resolveReferenceOp (p : Program) (d : OperandScope) (words : List String) : 
       let target := (d.slot (← i dstName)).ty
       if fields.isEmpty && ty.sharesOctets target then
         return .host (.shareBytes (← d.loan dstName target) src)
-      if fields.isEmpty && (ty.isView || ty.isLoanDescriptor) then
+      if fields.isEmpty && (ty.isView || ty.isLoanDescriptor || (target matches .slice _)) then
         unless target.acceptsWholeLoan ty do throw s!"cannot lend {ty.spelling} as {target.spelling}"
         return .object (.reborrow (← d.loan dstName target) src)
       return .borrow (← d.ref dstName t) src path

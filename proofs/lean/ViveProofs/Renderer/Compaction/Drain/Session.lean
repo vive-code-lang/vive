@@ -22,18 +22,18 @@ variable (f : Family g l ty) {layout : C.Compaction.Layout}
 The early close is available for disposable element types. -/
 structure Choices (layout : C.Compaction.Layout) (r : Request) (c : Token) : Prop where
   fit : r.value.pending.size < 2^64
-  slice : (VectorDrain.slice ⟨r,fit⟩).runs g f.view.image.input.proc 5
+  slice : (VectorDrain.slice r).runs g f.view.image.input.proc 4
   count : (VectorDrain.length r).runs g f.count.image.input.proc 4
   interval : Projection layout r c
   actions : ∀ s, s resident = some (.cursor c) →
-    Reads f.view.image.worker f.view.image.lookup s 5 (.view (full c)) ∧
+    Reads f.view.image.worker f.view.image.lookup s 4 (.view (full c)) ∧
     Reads f.count.image.worker f.count.image.lookup s 4 (.word r.value.pending.size.toUInt64) ∧
     Settlement f.recover.image ⟨r,fit⟩ c s ∧ ∀ d : Disposable g l ty, Disposal d.image d.method r c s
 
 theorem choices (r : Request) (c : Token) (fit : layout.Fits r.cap) (small : layout.bits ≤ 64) (m : c.Models r.cap r.value) :
     f.Choices layout r c := by
   have n : r.value.pending.size < 2^64 := C.Compaction.Into.fits64 fit small (by have := m.unread; have := m.order; omega)
-  let slice_ := fun (s : State) (v : s resident = some (.cursor c)) => slice f.view.image f.view.method ⟨r,n⟩ m fit v
+  let slice_ := fun (s : State) (v : s resident = some (.cursor c)) => slice f.view.image f.view.method r m fit v
   let count_ := fun (s : State) (v : s resident = some (.cursor c)) => length f.count.image f.count.method r m v
   let init : State := fun _ => some (.cursor c)
   refine ⟨n,(slice_ init rfl).1,(count_ init rfl).1,(slice_ init rfl).2.2,?_⟩

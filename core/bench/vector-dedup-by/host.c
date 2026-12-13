@@ -16,9 +16,14 @@ static struct block original(const vv_owner *x) {
 static bool snapshot(vv_slice *out, const void *data, size_t length, uint64_t start,
                      uint64_t amount, size_t stride) {
     assert(start == 0 && amount == length && stride == sizeof(vv_owner));
-    struct block b = live[index_of((void *)data)];
-    assert(!b.client && b.attempt == 0 && b.bytes == (n+2)*stride);
     const vv_owner *cells = data;
+    if (!snapshots && !length) {
+        /* The empty shared view omits the vector's reserved backing. */
+        assert(!data && count == 1);
+        cells = live[0].ptr;
+    }
+    struct block b = live[index_of((void *)cells)];
+    assert(!b.client && b.attempt == 0 && b.bytes == (n+2)*stride);
     if (!snapshots) {
         assert(length == n);
         backing = cells;

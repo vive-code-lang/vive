@@ -42,7 +42,7 @@ def count : Rule :=
     "Preserves the reference and memory" "constant" VectorDrain.length VectorInto.Query.length.certify?
 
 def view : Rule :=
-  rule "VectorDrain.slice" "A reference to a drain with a word count"
+  rule "VectorDrain.slice" "A shared drain reference"
     "Lends the unread residents in order" "Always succeeds"
     "Preserves the reference and memory" "constant" VectorDrain.slice VectorInto.view?
 

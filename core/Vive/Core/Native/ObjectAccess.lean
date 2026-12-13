@@ -2,6 +2,7 @@
 import Vive.Core.Native.Object
 import Vive.Core.Native.Operands
 import Vive.Core.Native.Scalar
+import Vive.Core.Native.Instructions.Storage
 
 namespace Vive.Core.Native.Object
 
@@ -105,8 +106,10 @@ def render (e : Emitter) (pc : Nat) (op : ObjectOp Nat Arg) (yes no : Nat) : Res
   match op with
   | .reborrow dst src =>
     let t := e.layout.ctype (← e.typeAt dst)
-    let value := if t == e.layout.ctype (← e.typeAt src) then r src
-      else "VV_LITERAL(" ++ t ++ "){" ++ r src ++ ".data, " ++ r src ++ ".len}"
+    let ty ← e.typeAt src
+    let value ← if t == e.layout.ctype ty then pure (r src)
+      else if ty.sliceElement?.isSome then pure ((← e.indexedStore src).unreadView t)
+      else pure ("VV_LITERAL(" ++ t ++ "){" ++ r src ++ ".data, " ++ r src ++ ".len}")
     return r dst ++ " = " ++ value ++ "; " ++ go yes
   | .lend dst src n _ =>
     let ty ← e.typeAt dst

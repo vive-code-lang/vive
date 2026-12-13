@@ -3325,7 +3325,7 @@
       "kind": "positive",
       "check": "check",
       "run": false,
-      "note": "The readers and tag check lend windows, octet slices, borrowed octet arrays and unread cursor ranges on their declared exits.",
+      "note": "The readers and tag check lend windows, slices, borrowed arrays and unread cursor ranges on their declared exits.",
       "contracts": [
         "VC-003",
         "VC-005"

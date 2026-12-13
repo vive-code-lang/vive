@@ -43,8 +43,28 @@ static bool inspect_slice(vv_slice *out, const vv_compact *c, uint64_t start,
     return true;
 }
 
-/* Observe only calls in the generated unit. The function above calls the
-   original runtime helper with the same arguments. */
+/* A whole loan builds a descriptor directly. Compare the descriptor passed
+   to scan with a checked projection of the cursor used to compute its length. */
+static const vv_compact *parent;
+
+static size_t remember(const vv_compact *c) {
+    parent = c;
+    return vv_compact_unread(c);
+}
+
+static bool inspect_child(vv_slice *out, const void *data, size_t len,
+                          uint64_t start, uint64_t length, size_t stride) {
+    if (parent) {
+        vv_slice expected;
+        bool ok = inspect_slice(&expected, parent, 0, vv_compact_unread(parent), stride);
+        assert(ok && data == expected.data && len == expected.len);
+        parent = NULL;
+    }
+    return vv_slice_open(out, data, len, start, length, stride);
+}
+
+#define vv_compact_unread remember
+#define vv_slice_open inspect_child
 #define vv_compact_slice_open inspect_slice
 #include "unit.c"
 
@@ -55,6 +75,7 @@ int main(int argc, char **argv) {
     while (scanf("%" SCNu64 " %" SCNu64 " %" SCNu64 " %" SCNu64 " %d",
                  &n, &a, &b, &c, &denied) == 5) {
         trace_begin(denied);
+        parent = NULL;
         uint64_t h = 0;
         bool ok = vive_shift(n, a, b, c, &h);
         assert(count == 0);

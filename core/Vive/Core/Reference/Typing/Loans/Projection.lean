@@ -91,13 +91,14 @@ theorem Makes.child [Resources] (m : Makes op i j path) (frame : Realizes g f s)
     · rw [read_window read] at window; contradiction
     · rw [span] at read; contradiction
     have issued := ran
-    obtain ⟨_,old,done⟩ := Result.bind_ok ran
+    obtain ⟨parent,old,done⟩ := Result.bind_ok ran
     cases done
     cases written_value held
     have input := source_slot old
-    have value := (frame.slot j).typed _ input
-    rw [ty,FrameOccupancy.Composition.layout] at value
-    cases value
+    have item := ((frame.slot j).typed _ input).whole_resident (FrameOccupancy.Composition.whole_type ty)
+    generalize eq : parent.whole = w at item
+    cases item
+    rw [eq] at issued held
     exact ⟨_,input,.whole input issued held⟩
   | slice => exact slice_read ran ok held
   | tag => exact payload ran empty held

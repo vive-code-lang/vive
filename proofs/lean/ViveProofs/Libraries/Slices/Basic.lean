@@ -61,7 +61,7 @@ private def derived (sound : CheckedRule c p q → P) : Option (PLift P) :=
     decision tree for a shared slice descriptor. -/
 def inspect (p : Checked) (q : CheckedProc) : (op : Basic) → Option (PLift (op.contract p q))
   | .region | .vector => (body? q Region.code 1).map fun g => ⟨fun _ _ _ _ _ _ => Region.sub g.down⟩
-  | .whole => (body? q Region.wholeBody 1).map fun g => ⟨fun _ _ _ _ => Region.whole g.down⟩
+  | .whole => (body? q Region.wholeBody 0).map fun g => ⟨fun _ _ _ _ => Region.whole g.down⟩
   | .get => derived fun g _ _ _ _ fit => Item.get g fit
   | .empty => derived fun g _ _ _ => Item.empty g
   | .first => derived fun g _ _ _ => Item.first g

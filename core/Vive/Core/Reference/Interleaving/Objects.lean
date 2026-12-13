@@ -135,15 +135,20 @@ theorem write_external (raw : runOp policy s mem (.object (.write dst index src 
   rw [refused_immutable view read external] at raw
   cases raw; contradiction
 
-theorem reborrowed (raw : runOp policy s mem (.object (.reborrow dst src)) = .ok out)
-    (held : out.slots[dst]! = some v) : s[src]! = some v := by
-  obtain ⟨_,read,done⟩ := Result.bind_ok raw
+theorem reborrowedValue (raw : runOp policy s mem (.object (.reborrow dst src)) = .ok out)
+    (held : out.slots[dst]! = some v) : ∃ parent, s[src]! = some parent ∧ parent.whole = v := by
+  obtain ⟨parent,read,done⟩ := Result.bind_ok raw
   cases done
   by_cases bound : dst < s.size
   · simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,bound] at held
-    cases held
-    exact source_slot read
+    exact ⟨parent,source_slot read,held⟩
   simp [Array.set!_eq_setIfInBounds,Array.setIfInBounds,bound,getElem!_neg] at held
+
+theorem reborrowed (raw : runOp policy s mem (.object (.reborrow dst src)) = .ok out)
+    (held : out.slots[dst]! = some (.byteView v)) : s[src]! = some (.byteView v) := by
+  obtain ⟨parent,read,eq⟩ := reborrowedValue raw held
+  unfold Value.whole at eq
+  split at eq <;> first | contradiction | exact eq ▸ read
 
 theorem written (raw : runOp policy s mem (.object (.write dst index src shape)) = .ok out)
     (fit : fits rs shape ty) (typed : ∀ v, s[src]! = some v → Shaped rs ty v) :

@@ -16,6 +16,7 @@ inductive Object where
   | arg (name : String)
   | source (s : Source)
   | item (s : Source) (i : Scalar)
+  | whole (s : Source)
   | part (s : Source) (i n : Scalar)
   | wordPart (s : Source) (i n : Scalar)
   | region (v : Region)
@@ -38,6 +39,7 @@ def Object.value (r : Input) : Object → Value
   | .arg n => r.object n
   | .source s => s.encode r
   | .item s i => (s.get r (index r i)).getD default
+  | .whole s => Store.slice (s.view r)
   | .part s i n => Store.part (r.store s) (index r i) (index r n)
   | .wordPart s i n => Store.wordPart (r.store s) (index r i) (index r n)
   | .region v => .byteView (v.view r)

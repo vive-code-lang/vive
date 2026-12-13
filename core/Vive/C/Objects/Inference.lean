@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Bindings
+import Vive.C.Objects.Tables
 import Vive.C.TranslationUnit
 
 namespace Vive.C.Objects
@@ -63,6 +64,7 @@ def infer (reg : Registry) (w : Worker) : Fragment → Option Context
     guard ((target == source && ["vv_bytes","vv_mutbytes","vv_slice","vv_span"].contains target) ||
       (target == "vv_bytes" && source == "vv_mutbytes"))
     return .reborrow (target != source)
+  | .whole .. => none
   | .fill .. => some .fill
   | .window dst _ _ _ ty .. => do return .window (← layout reg ty) (← binding reg w dst.dst).ty
   | .project dst _ _ addr .. => do return .project (← layout reg addr.unit) (← binding reg w dst.dst).ty
@@ -73,16 +75,31 @@ def infer (reg : Registry) (w : Worker) : Fragment → Option Context
     let ty := m.location.unit
     return .write (← layout reg ty) (← source reg w ty m.member)
 
-def operation (reg : Registry) (w : Worker) (label : String) : Option Command := do
+private def residentContext (table : Declarations.Table) (w : Worker) (dst src : Place)
+    (range : StorageRange) : Option Context := do
+  let var := binding table.objects w
+  guard ((← var dst).ty == "vv_slice")
+  let (indirect,name) ← match var src with
+    | some v => some (false,v.ty)
+    | none => do
+      let .deref ref := src | none
+      some (true,← table.refs.get.lookup (← var ref).ty)
+  match name,range with
+  | "vv_buffer",.initialized | "vv_compact",.unread _ => return .whole indirect range
+  | _,.fixed _ => return .whole indirect (.fixed (← table.array name).count)
+  | _,_ => none
+
+def operation (table : Declarations.Table) (w : Worker) (label : String) : Option Command := do
   let f ← Parser.fragment (← w.fetch label)
-  compile (← infer reg w f) f
+  if let .whole dst src range _ := f then return ← compile (← residentContext table w dst src range) f
+  compile (← infer table.objects w f) f
 
 /-- Read the named operation from a C translation unit. Declarations,
     local types, field offsets, loop bounds and branches are inputs
     of the emitted C text. -/
 def sourceCommand (u : TranslationUnit) (symbol label : String) : Option Command := do
   let worker ← locate u.definitions symbol
-  operation (Declarations.registry u.declarations) worker label
+  operation (Declarations.prepare u.declarations) worker label
 
 def step (u : TranslationUnit) (symbol label : String) (env : Inputs α) (m : Memory) :=
   (sourceCommand u symbol label).bind (Command.exec env m)

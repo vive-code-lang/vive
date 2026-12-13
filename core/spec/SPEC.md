@@ -1162,6 +1162,13 @@ enforces the lender, permission and lifetime of the loan. In the
 copies the parent address and length, even for an empty loan.
 A dynamic cut retains its bounds check and can refuse.
 
+A `slice<T>` destination can borrow all initialized elements of a
+named array or buffer of `T`, or all unread elements of a compaction
+cursor, directly or through a shared reference. Use `borrow.place`
+or pass the place as a `slice<T>` call argument. The total projection
+retains the lender. Native C uses a null pointer for a newly formed
+empty slice. Reborrowing an existing slice preserves its pointer.
+
 For a shared `bytes` or `view<u8>` destination, `borrow.place` can also
 lend all initialized octets of a named `slice<u8>`, octet array or octet
 buffer, or the unread octets of a `compact<u8>` cursor. The array, buffer

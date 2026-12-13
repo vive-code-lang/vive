@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.FrameOccupancy.Transition.Values
+import Vive.Core.Reference.FrameOccupancy.Transition.Objects
+import Vive.Core.TypeBindings
 import Vive.Core.Reference.FrameOccupancy.Dense
 import Vive.Core.Reference.FrameOccupancy.Projection
 
@@ -31,6 +32,30 @@ private theorem backed (shape : Shaped rs k v) (uniform : elements t k) (hit : x
     cases beq_iff_eq.mp uniform
     apply items
     exact List.mem_append_right _ (by simpa [backing] using hit)
+
+private theorem whole_sound (shape : Shaped rs k v) (items : elements t k)
+    (ok : StorageRead.window.accepts indirect k) :
+    Shaped rs (.slice t) (if indirect then .reference v else v).whole := by
+  have data := fun x hit => backed (x := x) shape items hit
+  cases shape <;> try contradiction
+  all_goals cases indirect <;> try contradiction
+  all_goals exact .slice data (by first | assumption | simp)
+
+theorem whole_type (ok : t.sliceElement? = some e) : wholeSource rs e (layout rs t) := by
+  cases t <;> try contradiction
+  case' ref t => cases t <;> try contradiction
+  all_goals cases Option.some.inj ok; simp [wholeSource,layout,StorageRead.accepts,elements]
+
+theorem Shaped.whole_resident (shape : Shaped rs k v) (src : wholeSource rs e k) :
+    Shaped rs (.slice e) v.whole := by
+  unfold wholeSource at src
+  split at src
+  · cases shape with
+    | reference val => exact whole_sound val (Bool.and_eq_true_iff.mp src).2 (Bool.and_eq_true_iff.mp src).1
+  · exact whole_sound shape (Bool.and_eq_true_iff.mp src).2 (Bool.and_eq_true_iff.mp src).1
+
+theorem Shaped.unchanged (shape : Shaped rs k v) (window : k = .bytes ∨ k = .span) : v.whole = v := by
+  rcases window with rfl|rfl <;> cases shape <;> rfl
 
 theorem Matches.backed (seen : Matches rs args a slots) (valid : Composition.residentOf rs a[i]! t)
     (read : liveAt slots i = .ok v) : ∀ x ∈ backing v.referent, Shaped rs (layout rs t) x := by

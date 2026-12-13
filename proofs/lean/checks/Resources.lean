@@ -130,6 +130,11 @@ run_cmd
       if q.decl.sourceName.startsWith "vector_into_" && !iter.any (·.1 == q.decl.name) then
         throwError "{root}: unrecognized {q.decl.sourceName}"
     for ⟨_,im⟩ in iter do
+      if im.input.kind = .view then
+        let stale := im.definition.val.text.replace ".read *" ".kept *"
+        if let some w := C.Compaction.worker stale then
+          if (C.Compaction.Into.certify w (im.input.types.native l) (im.input.kind.native im.input.types l)).isSome then
+            throwError "accepted an iterator slice starting before its unread range"
       if im.input.kind = .query (.pop false) then
         let stale := im.definition.val.text.replace ".read++" ".read"
         if let some w := C.Compaction.worker stale then

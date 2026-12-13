@@ -75,3 +75,7 @@ pub fn tagged(tag:&u8[2], src:u8[]) -> packet:bytes@src ! expected:bytes@tag
   on fail fail tag[..]
   guard src[..2] == tag[..]
   return src
+
+pub fn suffix(src:&u16[4], i:word) -> body:u16[] ! all:u16[]
+  on fail fail src
+  return src[i..]

@@ -22,6 +22,8 @@ def sub (s : Source) : Contract :=
   let n := high-low
   readOnly [root s,bits low,bits high] 1 <|
     .branch (.cmp .le low high) (openAt s low n (yes [part s low n])) no
+def initialized (s : Source) (source : Term) : Contract :=
+  readOnly [source] 1 (yes [.atom (.whole s)])
 def entire (s : Source) (source : Term) : Contract :=
   let n := length s
   readOnly [source] 1 (openAt s 0 n (yes [part s 0 n]))

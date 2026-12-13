@@ -18,6 +18,7 @@ theorem transfer (st : Match ctx base m s c) (pins_ : Frozen ctx c outer pins) (
     (a : free pins (Machine.writesSlot op)) (other : free pins (second op))
     (ran : runOp policy s m op = .ok out) : Follows ctx base m c outer pins op b out y n := by
   cases rule with
+  | whole shape dst count size => exact whole st pins_ shape a dst count size ran
   | incomingWindow _ src kind width dst first len => exact incomingWindow st pins_ src kind width a dst first len ran
   | incomingItem _ src kind width dst idx => exact incomingItem st pins_ src kind width a dst idx ran
   | window shape dst first len => exact opening st pins_ shape a dst first len ran

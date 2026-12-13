@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.FrameOccupancy.Transition.Objects
 import Vive.Core.Reference.FrameOccupancy.Host
+import Vive.Core.Reference.FrameOccupancy.Slices
 import Vive.Core.Reference.FrameOccupancy.ArrayPrefix
 import Vive.Core.Typing.Objects
 import Vive.Core.Reference.ElementLoan
@@ -231,23 +232,37 @@ theorem objects_sound (seen : Matches rs args a s)
   case object op =>
     cases op <;> dsimp only [objects] at check
     case reborrow dst src =>
-      split at check <;> cases check
-      rename_i clean
-      obtain ⟨_,read,done⟩ := Result.bind_ok raw
+      obtain ⟨parent,read,done⟩ := Result.bind_ok raw
       cases done
       have input := source_slot read
-      refine ⟨seen.put dst ?_,fun _ => preserved fun key => key.replace ?_⟩
-      · have fact := input ▸ seen.slot src
-        split
-        · rename_i t kind
-          obtain ⟨_,eq,valid⟩ := Fact.shaped fact (.inr kind)
-          cases eq
-          cases valid with
+      have fact := input ▸ seen.slot src
+      split at check
+      · rename_i t target
+        split at check <;> cases check
+        rename_i valid
+        cases kind : a[src]!.kind with
+        | none => simp [kind] at valid
+        | some k =>
+          have allowed : wholeSource rs t k := by simpa [kind] using valid.2
+          have value := (seen.value (.inr kind) read).whole_resident allowed
+          generalize eq : parent.whole = result at value
+          cases value with
           | slice cells fit =>
-            exact Fact.project fact (.whole input raw (by
-              simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,within seen clean.1])) (.slice cells fit)
-        · exact fact
-      · rw [←input,omitted key (seen.slot dst) clean.1,omitted key (seen.slot src) clean.2]
+            rename_i xs lo hi
+            have issue := Projection.whole (xs := xs) (lo := lo) (hi := hi) input raw (by
+              simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,within seen valid.1,eq])
+            refine ⟨seen.put dst ?_,fun _ => preserved fun key => key.replace ?_⟩
+            · exact Fact.project fact issue (.slice cells fit)
+            · simp [eq,omitted key (seen.slot dst) valid.1]
+      · split at check <;> cases check
+        rename_i clean
+        have eq : parent.whole = parent := by
+          rcases clean.2.2 with h|h
+          · exact (seen.value (.inr h) read).unchanged (.inl rfl)
+          · exact (seen.value (.inr h) read).unchanged (.inr rfl)
+        refine ⟨seen.put dst ?_,fun _ => preserved fun key => key.replace ?_⟩
+        · rw [eq]; exact fact
+        · rw [eq,←input,omitted key (seen.slot dst) clean.1,omitted key (seen.slot src) clean.2.1]
     case lend dst _ _ _ =>
       split at check <;> cases check
       rename_i clean

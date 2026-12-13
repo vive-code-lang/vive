@@ -72,13 +72,13 @@ private theorem copied {args : Slots} (checked : b.Worker q) (positions : b.Posi
     have pos := List.find?_some part
     have index : w.position = b.input := by simpa using pos
     obtain ⟨v,child,source,target,cut⟩ := all w (List.mem_of_find?_eq_some part)
-    exact ⟨v,child,by simpa [index,base] using source,index ▸ target,cut⟩
+    exact ⟨v,child,by simpa [index,base] using source,by rw [←index,target]; rfl,cut⟩
   | none =>
     obtain ⟨v,_,source,_⟩ := all anchor here
     have plain : ∀ w ∈ b.windows, w.position ≠ b.input := by simpa [part?] using part
     rw [prepare_value ready plain base]
     have held : s[b.parent]! = some (.byteView v) := by simpa [host] using source
-    exact ⟨v,v,held,held,rfl⟩
+    exact ⟨v,v,held,by rw [held]; rfl,rfl⟩
 
 /-- The caller sees a successful projection and the same child in
     the returned frame. Keep its coordinates until their use. -/

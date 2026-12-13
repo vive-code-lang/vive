@@ -81,11 +81,18 @@ structure Publication where
   type_ : String
   deriving Repr, DecidableEq
 
+inductive StorageRange where
+  | fixed (count : Nat)
+  | initialized
+  | unread (element : String)
+  deriving Repr, DecidableEq
+
 /-- A complete object statement after jump resolution. The syntax
     records both operands of each memcpy, each sizeof expression,
     all comparison constants and the scope of every loop. -/
 inductive Fragment where
   | reborrow (dst src : Place) (shared : Bool) (yes : String)
+  | whole (dst src : Place) (range : StorageRange) (yes : String)
   | fill (dst src : Place) (count : Nat) (yes : String)
   | window (dst : Publication) (src : Place) (off count : Expr) (unit : String) (mode : Core.ObjectShape.OpenMode) (yes no : String)
   | project (dst : Publication) (test : Guard) (validation : Option (Validation Inspection))

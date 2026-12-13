@@ -121,10 +121,35 @@ private def reborrow (ts : Tokens) : Option Fragment := do
   | .borrow false src => return .reborrow dst src true yes
   | _ => none
 
+private def unread (ts : Tokens) : Option (Place × Tokens) := do
+  let (src,.symbol ")" :: ts) ← exterior (← consume ["vv_compact_unread","(","&"] ts) | none
+  return (src,ts)
+
+def resident (ts : Tokens) : Option (Place × StorageRange × Tokens) := do
+  if let some (src,.symbol "," :: .number n :: rest) := field "data" ts then return (src,.fixed n,rest)
+  if let some (src,.symbol "?" :: rest) := field "len" ts then
+    let (base,rest) ← field "data" rest
+    let (count,rest) ← field "len" (← consume [":","NULL",","] rest)
+    guard (src == base && src == count)
+    return (src,.initialized,rest)
+  let (src,ts) ← unread ts
+  let ts ← consume ["?","(","const","uint8_t","*",")"] ts
+  let (.field base "storage",.symbol "+" :: ts) ← field "data" ts | none
+  let (pos,ts) ← field "read" ts
+  let .name elem :: ts ← consume ["*","sizeof","("] ts | none
+  let (count,ts) ← unread (← consume [")",":","NULL",","] ts)
+  guard (src == base && src == pos && src == count)
+  return (src,.unread elem,ts)
+
+def whole (ts : Tokens) : Option Fragment := do
+  let (⟨dst,"vv_slice"⟩,ts) ← publication ts | none
+  let (src,range,.symbol "}" :: .symbol ";" :: ts) ← resident ts | none
+  return .whole dst src range (← close ts)
+
 def fragment (ts : Tokens) : Option Fragment :=
   match indexed ts with
   | some (g,rest) => read g rest <|> project g rest <|> write g rest
-  | none => window ts <|> fill ts <|> reborrow ts
+  | none => window ts <|> fill ts <|> reborrow ts <|> whole ts
 
 def parse (text : String) := (Scalar.Lexer.tokenize text).bind fragment
 

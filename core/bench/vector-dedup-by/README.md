@@ -32,7 +32,7 @@ lake env python3 bench/vector-dedup-by/check.py "$(mktemp -d)/dedup" "$PWD"
 
 The runner compares the direct operations and the public cursor on the same Rust cases, recording every mutable visit and allocation release. `check_settlement.py --out OUTPUT` runs the mandatory resident and projected-key histories, then checks invalid policy and disposal combinations through Core admission, Reference and C export. Use a new output directory and point `RUSTC` at Rust 1.88.0 for both suites. The five-column `stock.inputs` file drives the Rust binary. The six-column `cases.tsv` and `cursor.inputs` files drive the native binary. Pipe a single saved row into `OUTPUT/observed/native` to replay it.
 
-Import `std/slice.vive` to borrow the whole initialized vector with `vector_as_slice`. The empty vector produces an empty slice with the same borrow lifetime. `vector_is_empty` reads the vector length through a shared reference.
+Import `std/slice.vive` to borrow the whole initialized vector with `vector_as_slice`. An empty result has the same borrow lifetime and a null native address, even if the vector holds reserved storage. The [replay](trace.vive) opens a child slice so the [observer](host.c) can check the returned descriptor against the original allocation. `vector_is_empty` reads the vector length through a shared reference.
 
 On Apple M5 Max, the direct operations and the explicit cursor produced identical results on all 2,412 native allocation schedules. Both matched 2,096 Rust cases, including 920 interruptions and 15,384 visits to the original mutable residents. Reference replayed 59 selected schedules per route. The 2,016 Rust rows and 2,332 native rows retained from the keyed-vector checkpoint also matched.
 

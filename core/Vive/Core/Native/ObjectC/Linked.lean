@@ -33,7 +33,7 @@ def link (index : Index u) (symbol : String) (e : Emitter) (pc : Nat) (op : Op) 
   | none => throw s!"missing parsed worker {symbol}"
   | some w =>
     let some physical := ABI.profile index.headers w e op | throw "missing C layout assertions or operand declaration"
-    if ready : C.Objects.operation index.headers.objects w (C.label pc) = some captured.emitted.certificate.command then
+    if ready : C.Objects.operation index.headers w (C.label pc) = some captured.emitted.certificate.command then
       have sel := (uniqueIndex index.workers).symm.trans found
       have ordered : C.Objects.sourceCommand u symbol (C.label pc) = some captured.emitted.certificate.command := by
         rw [C.Objects.sourceCommand,sel]

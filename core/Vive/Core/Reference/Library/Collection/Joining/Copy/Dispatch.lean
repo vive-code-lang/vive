@@ -6,9 +6,9 @@ import Vive.Core.Reference.Library.Collection.Joining.Copy.Rows
 namespace Vive.Core.Reference.Library.Collection.Joining.Copy
 
 def initial (r : Request) (gap length n copies total : Option Value := none) : Slots :=
-  #[some r.rows.value,some (Store.slice r.sep),none,gap,length,n,copies,total,none,none,none,none,none]
+  #[some r.rows.value,some (Store.slice r.sep),none,gap,length,n,copies,total,none,none,none,none]
 def sized (r : Request) := initial r (val (width r)) (val (size_ r))
-def ready (r : Request) := slots r none none none
+def ready (r : Request) := slots r none none
 def onlyGaps (r : Request) := count r ≠ 0 ∧ size_ r = cost r
 instance : Decidable (onlyGaps r) := inferInstanceAs (Decidable (_ ∧ _))
 abbrev out (r : Request) := (r.spec true).out
@@ -57,7 +57,7 @@ theorem dispatch (fit : fits r) :
     simp [onlyGaps,h]
 
 theorem allocate (fit : fits r) :
-    Returns p (policy r) (5+11*count r) ⟨q,10,ready r⟩ before (r.ok true) (out r) (mem r) := by
+    Returns p (policy r) (5+10*count r) ⟨q,10,ready r⟩ before (r.ok true) (out r) (mem r) := by
   have cap : readArg (ready r) (.reg 4) = .ok (size_ r).toUInt64 := rfl
   have req : Reference.request (policy r) before (size_ r) = (r.ok true, mem r) := (if_pos fit : r.result true=_).symm
   have alloc : op (ready r) before (.init 2 (.reg 4)) =

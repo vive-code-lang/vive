@@ -17,7 +17,7 @@ def Borrow (rs : List Record) (s : OperandScope) (dst src : String) (keys : List
   ∃ i path ty j, SystemOp.Place s route.1 i ∧ Fields.Route rs s.decl.layoutSite (s.slot i).ty route.2 path ty ∧
     SystemOp.Place s dst j ∧ Local s j ∧
     if route.2.isEmpty && (s.slot i).ty.sharesOctets (s.slot j).ty then Operation.host (.shareBytes j i) = op
-    else if route.2.isEmpty && ((s.slot i).ty.isView || (s.slot i).ty.isLoanDescriptor) then
+    else if route.2.isEmpty && ((s.slot i).ty.isView || (s.slot i).ty.isLoanDescriptor || ((s.slot j).ty matches .slice _)) then
       (s.slot j).ty.acceptsWholeLoan (s.slot i).ty ∧ Operation.object (.reborrow j i) = op
     else (s.slot j).ty = .ref ty ∧ Operation.borrow j i path = op
 

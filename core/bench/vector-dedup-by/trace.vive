@@ -115,7 +115,7 @@ refused:
 end
 
 pub proc dedup_trace in n:word shape:word method:word rule:word stop:word result?:word ok = result err =
-  locals vec:Vector<owner> later:owner pair_state:PairVisits r:ref<Vector<owner>> view:slice<owner> cap:word i:word tag:word alt:word second:word calls:word steps:word phase:word size:word h:word state:KeyVisits saved_rule:word saved_stop:word empty:word expected:word cursor_method:word
+  locals vec:Vector<owner> later:owner pair_state:PairVisits r:ref<Vector<owner>> view:slice<owner> cap:word i:word tag:word alt:word second:word calls:word steps:word phase:word size:word h:word state:KeyVisits saved_rule:word saved_stop:word empty:word expected:word cursor_method:word child:slice<owner>
   add cap n 2
   buffer.init vec cap else refused
   set i 0
@@ -139,6 +139,8 @@ open:
   eq empty expected -> snapshot initial_snapshot_failed
 snapshot:
   call vector_as_slice<owner> r view else initial_snapshot_failed
+  slice.open child view 0 n else initial_snapshot_failed
+  drop child
   drop view
   drop r
   set calls 0

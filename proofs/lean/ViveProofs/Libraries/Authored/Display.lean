@@ -62,6 +62,7 @@ def item : Object → String
   | .arg name => "value("++name++")"
   | .source s => form s.kind++"("++s.name++")"
   | .item s i => s.name++"["++scalar i++"]"
+  | .whole s => s.name++"[..]"
   | .region v => region v
   | .part s a n | .wordPart s a n => "window("++s.name++", "++scalar a++", "++scalar n++")"
   | .acquired d id => if d.creates=0 then demand d else demand d ++ s!" at owner(next+{id})"

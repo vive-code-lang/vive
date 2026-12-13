@@ -47,16 +47,16 @@ theorem space (r : Request) (ys more end_ : List Value) (h : ys++more++end_=xs r
   have := congrArg List.length h
   change _≤(xs r).length
   simp only [List.length_append] at this;omega
-def slots (r : Request) (dest i k : Option Value) (inner source : Option Value := none) :=
+def slots (r : Request) (dest i : Option Value) (inner source : Option Value := none) :=
   #[some r.rows.value,some (Store.slice r.sep),dest,val (width r),val (size_ r),val (count r),
     if count r = 0 then none else val (gaps r),if count r = 0 then none else val (cost r),
-    none,i,inner,source,k]
-def work (r : Request) (dest : List Value) (i : Nat) (k : Option Value) (inner source : Option Value := none) :=
-  slots r (some (r.vector true dest)) (val i) k inner source
-def frame (r : Request) := slots r (some (r.vector true [])) none none
+    none,i,inner,source]
+def work (r : Request) (dest : List Value) (i : Nat) (inner source : Option Value := none) :=
+  slots r (some (r.vector true dest)) (val i) inner source
+def frame (r : Request) := slots r (some (r.vector true [])) none
 theorem done (s : Reader p q) :
-    Returns p (policy r) 1 ⟨q,26,work r (xs r) i k⟩ (mem r) true (output r) (mem r) :=
-  ⟨_,ret (s.body.site 26),rfl⟩
+    Returns p (policy r) 1 ⟨q,25,work r (xs r) i⟩ (mem r) true (output r) (mem r) :=
+  ⟨_,ret (s.body.site 25),rfl⟩
 theorem extend (buf : liveAt st 2=.ok (r.vector true ys)) (src : liveAt st j=.ok (Store.slice view))
     (h : ys.length+view.size≤size_ r) :
     runOp (policy r) st (mem r) (.appendSlice 2 j)=
@@ -66,9 +66,9 @@ theorem extend (buf : liveAt st 2=.ok (r.vector true ys)) (src : liveAt st j=.ok
   rw [appendSlice_at buf src,Store.unpack]
   simp [h,Request.vector,cells,←List.append_toArray,size_]
 theorem appended (h : ys.length+width r≤size_ r) :
-    runOp (policy r) (work r ys i k) (mem r) (.appendSlice 2 1)=
-      .ok ⟨true,work r (ys++sep r) i k,mem r⟩ := by
-  let st := work r ys i k
+    runOp (policy r) (work r ys i) (mem r) (.appendSlice 2 1)=
+      .ok ⟨true,work r (ys++sep r) i,mem r⟩ := by
+  let st := work r ys i
   have src : liveAt st 1=.ok (Store.slice r.sep) := rfl
   have buf : liveAt st 2=.ok (r.vector true ys) := rfl
   change runOp _ st _ _=_

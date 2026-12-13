@@ -40,12 +40,9 @@ def Operation.step (op : Operation) (s : State α) (yes no : String) : Option (T
   | .measure dst src =>
     let c ← s.loadCursor src
     return .go yes (s.write dst (.word c.count.toUInt64)) []
-  | .slice dst src start count _ =>
+  | .whole dst src _ =>
     let c ← s.loadCursor src
-    let i ← position s start
-    let n ← position s count
-    let some v := c.view i n | return .go no s []
-    return .go yes (s.write dst (.view v)) []
+    return .go yes (s.write dst (.view (← c.view 0 c.count))) []
   | .zero p =>
     let .word n ← s p | none
     return .go (if n = 0 then yes else no) s []

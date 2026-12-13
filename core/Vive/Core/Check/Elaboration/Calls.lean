@@ -24,18 +24,12 @@ private def loanType (callee : Proc) (types : List Ty) (src formal : Slot) (w : 
   if types.isEmpty || (w.isNone && !(src.ty.referent matches .array .. | .slice .. | .buf .. | .compact .. | .named ..)) then formal.ty
   else formal.ty.subst (callee.params.zip types)
 
-/-- Span and slice projections open a local descriptor. Inline arrays also
-    have a known full extent when passed as a slice. -/
-private def rangeBounds? (slots : Array Slot) (source formal : Ty) (window : Option CallWindow) (live : Bool) :
-    Option (String × String) := do
-  guard live
-  if let some w := window then
-    guard (formal matches .span | .slice _)
-    let word : Arg → String := fun | .lit v => toString v | .reg i => slots[i]!.name
-    return (word w.start, word w.count)
-  let .slice _ := formal | none
-  let .array n _ := source.referent | none
-  return ("0", toString n)
+/-- An explicit cut or a whole resident sequence needs a local descriptor. -/
+private def opensRange (src dst : Ty) (w : Option CallWindow) : Bool :=
+  match dst with
+  | .span => w.isSome
+  | .slice _ => w.isSome || (src.referent matches .array .. | .buf .. | .compact ..)
+  | _ => false
 
 /-- Reuse an existing window only at the same element type. A scalar
     array can lend either its elements or the whole inline array. -/
@@ -71,7 +65,7 @@ private def elementForm? (src dst : Ty) (w : Option CallWindow) : Option LoanFor
 inductive PlaceStorage where
   | direct (stride : Nat)
   | shadow (src : Slot)
-  | range (src : Slot) (ty : Ty) (first count : String)
+  | range (src : Slot) (ty : Ty)
   | loan (src : Slot) (ty : Ty) (kind : Option LoanForm) (stride : Nat)
 
 /-- An omitted output needs only its scalar type. An explicit place
@@ -94,8 +88,7 @@ abbrev Operand.Storage : Operand → Type
     let src := slots[i]!
     if freshViewResult formal w && ResultSlots.overridden last.get i pos then return .shadow src
     let ty := loanType callee types src formal w
-    if let some (first,count) := rangeBounds? slots src.ty ty w formal.live then
-      return .range src ty first count
+    if formal.live && opensRange src.ty ty w then return .range src ty
     if src.ty.isWindow then
       if w.isSome then return .direct (← projectionStride records ty)
       return .direct 1
@@ -121,13 +114,18 @@ def CallArgs.issue (args : CallArgs) (line : Line) (pc : Nat) (edge : Continuati
   | .discard, ty => args.unused line pc pos ty none true
   | .place n i w, .direct stride => args.push n i (projection w stride)
   | .place .., .shadow src => args.unused line pc pos src.ty src.brand false
-  | .place .., .range src ty first count =>
+  | .place _ _ w, .range src ty =>
     let current := args.builder
     let j := current.slots.size
     let temp := s!"slice loan {j}"
-    let failure : Continuation := match edge.insertOnSuccess with | .next => .propagate | other => other
-    let op := if ty == .span then "span.open" else "slice.open"
-    let opener : Line := {location := line.location, content := [op,temp,src.name,first,count] ++ failure.words}
+    let content := match w with
+      | none => ["borrow.place",temp,src.name]
+      | some cut =>
+        let word : Arg → String := fun | .lit v => toString v | .reg i => current.slots[i]!.name
+        let failure : Continuation := match edge.insertOnSuccess with | .next => .propagate | other => other
+        let op := if ty == .span then "span.open" else "slice.open"
+        [op,temp,src.name,word cut.start,word cut.count] ++ failure.words
+    let opener : Line := {location := line.location, content}
     let descriptor : Slot := {name := temp, ty, location := some line.location}
     let builder := {current.push descriptor with viewInputs := true, before := current.before.push opener}
     {args.push temp j with builder}

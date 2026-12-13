@@ -14,6 +14,25 @@ variable (st : Match ctx base m s c) (pins_ : Frozen ctx c outer pins) (shape : 
 variable (write : free pins (some dst))
 
 include st pins_ shape write in
+theorem whole (dst_ : ctx.kind dst = .slice t) (count : e.count = some k) (size : 0 < k)
+    (ran : runOp policy s m (.object (.reborrow dst e.source.slot)) = .ok out) :
+    Follows ctx base m c outer pins (.object (.reborrow dst e.source.slot)) (.whole dst e y) out y n := by
+  obtain ⟨v,live,done⟩ := Result.bind_ok ran
+  cases done
+  obtain ⟨p,cells,source,read,root,view⟩ := resolve st pins_ shape live
+  have full : v.whole = .slice cells.array cells.start cells.stop := by
+    cases source <;> simp [Value.whole,Value.referent,Array.toSubarray]
+  have positive : 0 < p.length := by
+    simp [Elements.fetch,count,Option.bind_eq_some] at read
+    obtain ⟨_,_,rfl⟩ := read
+    exact size
+  have form : Machine.Holds ctx.alignments base m (ctx.kind dst) v.whole (.loan p) := by
+    rw [dst_,full]
+    exact .slice view (Nat.ne_of_gt positive)
+  have put := assigned st pins_ (by simp [dst_,Machine.Kind.points]) write (root positive) form
+  exact ⟨_,rfl,by simp [Action.eval,read,C.Objects.Locals.write,st.size,Machine.Scope.named dst_],put⟩
+
+include st pins_ shape write in
 theorem opening {count : Arg} (dst_ : ctx.kind dst = .slice t) (fst : ctx.words.arg i = some x) (snd : ctx.words.arg count = some a)
     (ran : runOp policy s m (.openSlice dst e.source.slot i count) = .ok out) :
     Follows ctx base m c outer pins (.openSlice dst e.source.slot i count) (.window dst e x a y n) out y n := by

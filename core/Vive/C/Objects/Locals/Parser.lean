@@ -35,7 +35,7 @@ def Block.gives (ok : Bool) : Block → Option Nat
   | .sequence (.window dst ..) | .sequence (.item dst ..) => if ok then some dst else none
   | .sequence (.exchange ..) | .sequence (.octets ..) => none
   | .copy .. | .build .. | .flag .. | .flagField .. | .integer .. => none
-  | .borrow dst .. => some dst
+  | .sequence (.whole dst ..) | .borrow dst .. => some dst
   | .cell dst .. => if ok then some dst else none
 
 namespace Parser

@@ -7,6 +7,7 @@ open Scalar (Expr Place)
 
 inductive Context where
   | reborrow (shared : Bool)
+  | whole (indirect : Bool) (range : StorageRange)
   | fill
   | window (element : Layout) (descriptor : String)
   | project (element : Layout) (descriptor : String)
@@ -71,6 +72,11 @@ def compile (ctx : Context) (f : Fragment) : Option Command := do
   | .reborrow required,.reborrow dst src shared yes =>
     guard (shared == required)
     return .reborrow dst src yes
+  | .whole indirect expected,.whole dst src range yes =>
+    guard (range == expected)
+    if !indirect then return .reborrow dst src yes
+    let .deref ref := src | none
+    return .reborrow dst ref yes
   | .fill,.fill dst src n yes => return .fill dst src n yes
   | .window l descriptor,.window dst src off count ty mode yes no =>
     guard (dst.type_ == descriptor && ty == l.name)

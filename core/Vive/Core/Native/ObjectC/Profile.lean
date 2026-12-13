@@ -97,15 +97,23 @@ def FixedArray (table : Table) (e : Emitter) (dst src n : Nat) :=
 
 instance : Decidable (FixedArray table e dst src n) := by unfold FixedArray; infer_instance
 
+def lender (table : Table) (e : Emitter) (src : Nat) : Bool :=
+  let ty := (types e).ty src
+  let name := e.layout.ctype ty.referent
+  (!(ty matches .ref _) || table.refs.get.lookup (e.layout.ctype ty) == some name) &&
+    match ty.referent with
+    | .array n t => table.array name == some ⟨name,e.layout.ctype t,n⟩
+    | _ => true
+
 def Spec (table : Table) (e : Emitter) : Op → Type
-  | .reborrow .. => Unit
+  | .reborrow _ a => PLift (lender table e a)
   | .fill d a n => PLift (FixedArray table e d a n)
   | op => Description table.objects e op
 
 def specification (table : Table) (e : Emitter) : (op : Op) → Option (Spec table e op)
   | .beginPrefix .. | .openPrefix .. | .closePrefix .. | .pushPrefix .. | .popPrefix ..
   | .lend .. | .restore .. => none
-  | .reborrow .. => some ()
+  | .reborrow _ a => if h : lender table e a then some ⟨h⟩ else none
   | .fill d a n => if h : FixedArray table e d a n then some ⟨h⟩ else none
   | .read d a i s => describe table.objects e (.read d a i s)
   | .write d i a s => describe table.objects e (.write d i a s)

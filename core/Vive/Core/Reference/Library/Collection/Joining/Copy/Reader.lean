@@ -11,17 +11,17 @@ local notation "before" => r.rows.mem
 
 include b
 private theorem publish (fit : fits r) :
-    Returns p (policy r) (10+11*count r) ⟨q,2,sized r⟩ before (r.ok true) (out r) (mem r) := by
+    Returns p (policy r) (10+10*count r) ⟨q,2,sized r⟩ before (r.ok true) (out r) (mem r) := by
   by_cases h : onlyGaps r
   · obtain ⟨n,short,go⟩ := dispatch (fuel:=15+6*gaps r) b fit
     rw [if_pos h] at go
     exact ((separators b h).before go).extend (by have := h.1;unfold gaps;omega)
-  · obtain ⟨n,short,go⟩ := dispatch (fuel:=5+11*count r) b fit
+  · obtain ⟨n,short,go⟩ := dispatch (fuel:=5+10*count r) b fit
     rw [if_neg h] at go
     exact ((allocate b fit).before go).extend (by omega)
 
 def build : Adapter.Implementation spec p q where
-  cost := ⟨b.measure.cert.cost.fixed+12,b.measure.cert.cost.rate+11⟩
+  cost := ⟨b.measure.cert.cost.fixed+12,b.measure.cert.cost.rate+10⟩
   executes r := by
     let a := r.measures true
     let start := initial r (val (width r))
@@ -34,7 +34,7 @@ def build : Adapter.Implementation spec p q where
     have restored : restoreArgs start [0,3,4] a.spec.out = f := by
       simp only [Measure.spec,Measure.args,w]
       rfl
-    have rest : Returns p (policy r) (10+11*count r) ⟨q,if a.okay then 2 else 13,f⟩
+    have rest : Returns p (policy r) (10+10*count r) ⟨q,if a.okay then 2 else 13,f⟩
         r.rows.mem (r.ok true) (out r) (mem r) := by
       have n : a.total = size_ r := r.measured true
       have ok_ : a.okay = decide (fits r) := by unfold Measure.okay;rw [n]
@@ -53,8 +53,8 @@ def build : Adapter.Implementation spec p q where
     have begins : Machine.frame q (r.args true none) = ⟨q,0,initial r⟩ := by
       rw [Machine.frame,entry_vacant_locals b.body.vacant]
       rfl
-    have bound : b.measure.cert.cost.bound (count r)+1+(10+11*count r)+1 ≤
-        b.measure.cert.cost.fixed+12+(b.measure.cert.cost.rate+11)*count r := by
+    have bound : b.measure.cert.cost.bound (count r)+1+(10+10*count r)+1 ≤
+        b.measure.cert.cost.fixed+12+(b.measure.cert.cost.rate+10)*count r := by
       unfold Adapter.Cost.bound;rw [Nat.add_mul];omega
     change Returns p (policy r) _ (Machine.frame q (r.args true none)) r.rows.mem (r.ok true) (out r) (mem r)
     rw [begins]
@@ -64,7 +64,7 @@ omit b
 def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) := do
   let measure ← Library.Worker.find? p q 1 (Measure.read? p)
   let copy_ ← Library.Worker.find? p q 7 (fun q=>body? q Cloning.Repeat.code 7)
-  let body ← body? q (code measure.name copy_.name) 10
+  let body ← body? q (code measure.name copy_.name) 9
   return build ⟨measure,copy_,body.down⟩
 
 end Vive.Core.Reference.Library.Collection.Joining.Copy

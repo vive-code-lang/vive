@@ -50,7 +50,7 @@ discard workers are available for disposable elements. -/
 structure Choices (r : Request) : Prop where
   fit : r.value.pending.size < 2^64
   count : w.count.runs (Library.VectorDrain.length r)
-  borrow : w.view.runs (slice ⟨r,fit⟩)
+  borrow : w.view.runs (slice r)
   finish : w.recover.runs (Library.VectorDrain.finish ⟨r,fit⟩)
   close : ∀ d : Disposable lib ty, d.runs (Library.VectorDrain.close r)
   discard : ∀ d : Finalizer lib ty, d.runs (Library.VectorDrain.discardAll r)
@@ -60,7 +60,7 @@ def Session (r : Request) : List (Event Value) → Cursor → Prop
   | (b,x)::rest,out => w.Choices r ∧ ∃ c, (w.take b).runs (response r c x) ∧ Session {r with value := c} rest out
 
 private theorem choices (r : Request) (fit : r.value.pending.size < 2^64) : w.Choices r :=
-  ⟨fit,w.count.executes r,w.view.executes ⟨r,fit⟩,w.recover.executes ⟨r,fit⟩,
+  ⟨fit,w.count.executes r,w.view.executes r,w.recover.executes ⟨r,fit⟩,
    fun d => d.executes r,fun d => d.executes r⟩
 
 theorem visits (r : Request) (bs : List Bool) (fit : r.value.pending.size < 2^64) :

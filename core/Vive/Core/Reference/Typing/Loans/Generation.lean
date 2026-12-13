@@ -89,7 +89,7 @@ theorem Makes.kind (m : Makes op i j path) (kind : readType (g.ty i)) (sig : Sig
     obtain ⟨window,_⟩ | ⟨span,_⟩ | ⟨_,_,src⟩ := Ty.whole_types shape
     · rw [read_window kind] at window; contradiction
     · rw [span] at kind; contradiction
-    · rw [src]; rfl
+    · cases h : g.ty j <;> rw [h] at src loan <;> first | contradiction | rfl
   case tag => exact variant_read shape.2
   all_goals
     have root := shape.1

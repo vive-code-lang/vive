@@ -14,17 +14,16 @@ def code (measure repeat_ : String) : List Instr := [
   .step (.cmp .eq (.reg 4) (.reg 7)) 7 10,.step (.call repeat_ [] [1,6,8] []) 8 13,
   .step (.move 8 2) 9 9,.ret true,.step (.init 2 (.reg 4)) 11 13,
   .jump 14,.step (.drop 2) 13 13,.ret false,
-  .step (.set 9 (.lit 0)) 15 15,.step (.cmp .lt (.reg 9) (.reg 5)) 16 26,
+  .step (.set 9 (.lit 0)) 15 15,.step (.cmp .lt (.reg 9) (.reg 5)) 16 25,
   .step (.cmp .eq (.reg 9) (.lit 0)) 18 17,.step (.appendSlice 2 1) 18 12,
-  .step (.borrowCell 10 0 (.reg 9)) 19 12,.step (.len 12 10) 20 20,
-  .step (.openSlice 11 10 (.lit 0) (.reg 12)) 21 27,.step (.appendSlice 2 11) 22 29,
-  .step (.bin .add 9 (.reg 9) (.lit 1)) 23 23,
-  .step (.drop 11) 24 24,.step (.drop 10) 25 25,.jump 15,.ret true,
-  .step (.drop 10) 28 28,.jump 12,.step (.drop 11) 30 30,.jump 27]
+  .step (.borrowCell 10 0 (.reg 9)) 19 12,.step (.object (.reborrow 11 10)) 20 20,
+  .step (.appendSlice 2 11) 21 26,.step (.bin .add 9 (.reg 9) (.lit 1)) 22 22,
+  .step (.drop 11) 23 23,.step (.drop 10) 24 24,.jump 15,.ret true,
+  .step (.drop 11) 27 27,.step (.drop 10) 28 28,.jump 12]
 
 structure Reader (p : Checked) (q : CheckedProc) where
   measure : Measure.Worker p
   copy_ : Library.Worker p (fun q=>PLift (Cloning.Repeat.Shape q))
-  body : Body q (code measure.name copy_.name) 10
+  body : Body q (code measure.name copy_.name) 9
 
 end Vive.Core.Reference.Library.Collection.Joining.Copy

@@ -438,8 +438,15 @@ theorem Setup.sound (step : Setup row op next refuses) (h : Fit o row s) :
   | @whole i d kind =>
     obtain ⟨_,len⟩ := (Shape.models o).length h kind
     obtain ⟨v,live,_⟩ := Result.bind_ok len
-    exact .inl ⟨_,by simp [runOp,objectOp,live,bind,Except.bind,pure,Except.pure] <;> rfl,
-      h.put d (liveAt_iff.mp live ▸ h.slot i)⟩
+    have held : Shape.holds o row[i]! (some v) := liveAt_iff.mp live ▸ h.slot i
+    have same : v.whole = v := by
+      cases eq : row[i]! <;> simp [eq,Shape.hasLength,Shape.words] at kind
+      all_goals simp only [eq,Shape.holds,Option.some.injEq] at held
+      · obtain ⟨_,_,_,rfl,_⟩ := held; rfl
+      · obtain ⟨_,rfl,_⟩ := held; rfl
+      · obtain ⟨_,rfl⟩ := held; rfl
+      · obtain ⟨_,_,rfl⟩ := held; rfl
+    exact .inl ⟨_,by simp [runOp,objectOp,live,same,bind,Except.bind,pure,Except.pure] <;> rfl,h.put d held⟩
   | @objects op d i parent child roots edit width proj kind src dst =>
     have cell := h.slot i
     rw [kind] at cell

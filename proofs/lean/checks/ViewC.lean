@@ -468,6 +468,20 @@ run_cmd
     if accepts {raw.unit with definitions} then throwError "accepted another lender's descriptor"
 
 run_cmd
+  let input ← IO.ofExcept (Vive.Compiler.fromSource "pub fn lookup(a b:&word[4], extra:view<word>, i:word):word
+  xs := a[..]
+  return xs[i] + b[i] + extra[0]")
+  let r : Request := {symbol := "vive_lookup"}
+  let graph ← IO.ofExcept (Objects.specialize r input "lookup")
+  let worker ← IO.ofExcept (r.prepare graph "lookup")
+  let raw ← IO.ofExcept (r.emit input "lookup")
+  let accepts := fun unit => (Objects.inspectProfiles worker.lowering "lookup" unit).isOk
+  unless accepts raw.unit do throwError "uncertified resident array loan"
+  for other in ["(*a1).data, 4","(*a0).data, 3"] do
+    let definitions := raw.unit.definitions.map (·.replace "(*a0).data, 4" other)
+    if accepts {raw.unit with definitions} then throwError "accepted altered array extent or lender"
+
+run_cmd
   let input ← Vive.Compiler.load "../../core/tests/integration/object_views/access.vive"
   let root := "copy_pairs"
   let r : Request := {symbol := "vive_entry"}

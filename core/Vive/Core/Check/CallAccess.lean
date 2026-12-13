@@ -37,18 +37,17 @@ def Ty.acceptsByteWindow (target parent : Ty) : Bool :=
 def Ty.acceptsWholeLoan (target parent : Ty) : Bool :=
   match target, parent with
   | .span, .span => true
-  | .slice t, .slice s => t == s
+  | .slice t, s => s.sliceElement? == some t
   | .view .., .view .. => target.acceptsCallArg parent
   | _, _ => target.isByteView && target.acceptsByteWindow parent
 
 theorem Ty.whole_types {dst src : Ty} (h : dst.acceptsWholeLoan src) :
     (dst.isWindow ∧ src.isWindow) ∨ (dst = .span ∧ src = .span) ∨
-      ∃ elem, dst = .slice elem ∧ src = .slice elem := by
+      ∃ elem, dst = .slice elem ∧ src.sliceElement? = some elem := by
   unfold Ty.acceptsWholeLoan at h
   split at h
   · exact .inr (.inl ⟨rfl,rfl⟩)
-  · cases eq_of_beq h
-    exact .inr (.inr ⟨_,rfl,rfl⟩)
+  · exact .inr (.inr ⟨_,rfl,eq_of_beq h⟩)
   · exact .inl ⟨rfl,rfl⟩
   · simp only [Ty.acceptsByteWindow,Bool.and_eq_true] at h
     exact .inl ⟨by simp [Ty.isWindow,h.1],by simp [Ty.isWindow,h.2.1.1]⟩

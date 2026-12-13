@@ -62,9 +62,18 @@ inductive Rule (reg : C.Objects.Declarations.Registry) (ctx : Scope) : Core.Op �
   | exchange {e : Elements} (shape : Matches reg ctx e t) (count : e.count = some k) (direct : e.source.indirect = false)
       (val : ctx.kind v = target t) (index_ : ctx.words.arg j = some a) :
       Rule reg ctx (.exchange e.source.slot j v) y n (.exchange e a v y n)
+  | whole {e : Elements} (shape : Matches reg ctx e t) (out : ctx.kind i = .slice t)
+      (count : e.count = some k) (size : 0 < k) :
+      Rule reg ctx (.object (.reborrow i e.source.slot)) y n (.whole i e y)
 
 def inspect (reg : C.Objects.Declarations.Registry) (ctx : Scope) (y n : String) :
     (op : Core.Op) → (act : Action) → Option (PLift (Rule reg ctx op y n act))
+  | .object (.reborrow d s), .whole i e yes => do
+    let ⟨t,shape⟩ ← matchElements reg ctx e
+    let k ← e.count
+    if h : d = i ∧ s = e.source.slot ∧ yes = y ∧ ctx.kind i = .slice t ∧ e.count = some k ∧ 0 < k then
+      return ⟨by obtain ⟨rfl,rfl,rfl,dst,count,size⟩ := h; exact .whole shape dst count size⟩
+    none
   | .openSlice d s first len, .window i e a b yes no => do
     if h : d = i ∧ s = e.source.slot ∧ yes = y ∧ no = n then
       if args : ctx.words.arg first = some a ∧ ctx.words.arg len = some b then

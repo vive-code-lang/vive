@@ -23,18 +23,23 @@ theorem Store.published (h : Match ctx base m slots c) (valid : ctx.object op) (
     cases seen with
     | @whole _ _ dst src descriptor =>
       have fit : dst < slots.size := h.width.symm ▸ Nat.lt_of_lt_of_le (Scope.bound place) h.fits
-      have seen := Interleaving.Objects.reborrowed (v := x) run
-        (by simp [ObjectOp.destination,CallInventory.value_eq_join,fit])
-      rw [CallInventory.value_eq_join] at seen
+      have result : (slots.set! dst (some x))[dst]! = some x := by
+        simp [CallInventory.value_eq_join,fit]
       have view := valid.2
       cases kind : ctx.kind src <;> rw [kind] at view <;> try contradiction
       simp only [ObjectOp.destination,valid.1,kind]
       cases descriptor with
-      | window => exact .view (h.resident kind (occupiedCells.full seen))
+      | window =>
+        have seen := Interleaving.Objects.reborrowed run result
+        rw [CallInventory.value_eq_join] at seen
+        exact .view (h.resident kind (occupiedCells.full seen))
       | span | slice =>
+        obtain ⟨_,seen,same⟩ := Interleaving.Objects.reborrowedValue run result
+        rw [CallInventory.value_eq_join] at seen
         obtain ⟨_,_,held⟩ := h.has (Scope.named kind) (occupiedCells.full seen)
         rw [kind] at held
         cases held
+        cases same
     | @window dst src off count layout =>
       have within := Interleaving.Objects.openedRange run
       simp only [ObjectOp.destination,valid.2.1]

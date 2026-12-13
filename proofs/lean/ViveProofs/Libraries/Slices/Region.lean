@@ -15,11 +15,7 @@ def code : List Instr :=
    .ret true,
    .ret false]
 
-def wholeBody : List Instr :=
-  [.step (.len 2 0) 1 1,
-   .step (.openSlice 1 0 (.lit 0) (.reg 2)) 2 3,
-   .ret true,
-   .ret false]
+def wholeBody : List Instr := [.step (.object (.reborrow 1 0)) 1 1,.ret true]
 
 def args (item : Value) (lo hi : Nat) (out : Option Value) := #[some item,reg lo,reg hi,out]
 def bounds (v : View) (lo hi : Nat) := if lo ≤ hi ∧ hi ≤ v.n then some (v.range lo (hi-lo)) else none
@@ -50,14 +46,16 @@ theorem sub {v : View} (body : Body q code 1) (from_ : v.Origin item) (first : l
 
 def unbounded (item : Value) (out : Option Value) := #[some item,out]
 
-theorem whole {v : View} (body : Body q wholeBody 1) (from_ : v.Origin item) :
+theorem whole {v : View} (body : Body q wholeBody 0) (from_ : v.Origin item) :
     Publishes p pol q m (unbounded item) v.slot := by
+  have eq : item.whole = v.value := by
+    cases from_ <;> simp [Value.whole,Value.referent,View.value,View.range,View.array]
+  let s := Bank.empty.set 0 (some item)
   apply Produces.returns
-  refine Produces.start body (s := Bank.empty.set 0 (some item)) (n := 3) ?_ rfl
-  refine lengthFrom (body.site 0) from_ rfl ?_
-  refine projectFrom (body.site 1) (i := 0) (by decide) v.sized from_ rfl rfl rfl ?_ (by omega)
-  intro _
-  exact At.finish (body.site 2) (unbounded item v.slot) rfl ⟨rfl,rfl,rfl⟩
+  refine Produces.start body (s := s) (n := 2) ?_ rfl
+  refine At.advance (after := m) (ok := true) (t := s.set 1 (some item.whole)) (body.site 0) rfl ?_
+  rw [eq]
+  exact At.finish (body.site 1) (unbounded item v.slot) rfl ⟨rfl,rfl,rfl⟩
 
 end Region
 

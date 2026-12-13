@@ -57,14 +57,13 @@ def Projection (layout : C.Compaction.Layout) (r : Request) (c : Token) :=
     ∀ i x, r.value.unread[i]? = some x → (full c).first = some ⟨c.storage,c.read⟩ ∧
       c.storage.data (c.read+i) = some x ∧ layout.Access r.cap (c.read+i)
 
-theorem slice (kind : im.input.kind = .view) (r : Sized) (model : c.Models r.val.cap r.val.value)
-    (fit : layout.Fits r.val.cap) (arg : s resident = some (.cursor c)) :
-    (VectorDrain.slice r).runs g im.input.proc 5 ∧ Reads im.worker im.lookup s 5 (.view (full c)) ∧
-      Projection layout r.val c := by
-  have size : c.count < 2^64 := by unfold C.Compaction.Cursor.count; rw [model.unread]; exact r.property
+theorem slice (kind : im.input.kind = .view) (r : Request) (model : c.Models r.cap r.value)
+    (fit : layout.Fits r.cap) (arg : s resident = some (.cursor c)) :
+    (VectorDrain.slice r).runs g im.input.proc 4 ∧ Reads im.worker im.lookup s 4 (.view (full c)) ∧
+      Projection layout r c := by
   have held := C.Compaction.Into.borrowed_places s c
   exact ⟨(im.body kind).down.executes r,
-    ⟨_,(im.implements kind).down.view arg size model.order.2.1,held.1,held.2.1⟩,C.Compaction.Into.view_window model fit⟩
+    ⟨_,(im.implements kind).down.view arg model.order.2.1,held.1,held.2.1⟩,C.Compaction.Into.view_window model fit⟩
 
 theorem survivors {cur : C.Compaction.Cursor α} (model : cur.Models cap logical) : cur.finish.Models cap logical.kept :=
   ⟨model.cap_eq,model.kept_eq,by have := model.order; change cur.kept ≤ cur.storage.cap; have := model.room; omega,model.front⟩

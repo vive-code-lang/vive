@@ -400,7 +400,7 @@ def InputViews.childWindow? (v : InputViews) (parent : Expr) : Option Expr := do
   guard (v.calls.sliceInput true (← v.lookup n.text))
   return fullWindow parent
 
-/-- A descriptor or a shared octet projection lends its full range. -/
+/-- A descriptor or a named sequence can lend its whole live range. -/
 def wholeRead? (s : Callables) (ty target : String) : Option String :=
   if ty == "word" then none else do
     let src ← s.storageType? ty
@@ -410,15 +410,15 @@ def wholeRead? (s : Callables) (ty target : String) : Option String :=
     | .slice _ => some "slice.open"
     | .span => some "span.open"
     | .view .. => if (s.storageType? target).any Core.Ty.isTypedView then some "view.open" else none
-    | _ => none
+    | _ => if src.sliceElement?.isSome && (s.storageType? target).any (·.acceptsWholeLoan src) then some "slice.open" else none
 
 /-- In these units the implicit count covers the whole named descriptor. -/
 def wholeCut (s : Callables) (parent first count : Expr) (src dst op : String) (stride : Nat) : Bool :=
   (parent matches .name _) && entireWindow first count &&
     stride == 1 && s.wholeRead? src dst == some op
 
-/-- A child lends from its own slice. A bare or explicitly shared
-    buffer place supplies a window over its initialized elements. -/
+/-- A child lends from its own slice. Capture a buffer's initialized
+    length or a cursor's unread length at the argument position. -/
 @[inline] def InputViews.cut? (views : InputViews) (formal : Option String) (arg : Expr) : Option Expr := do
   if let .window parent site first count := arg then
     let full ← views.childWindow? parent
@@ -428,7 +428,7 @@ def wholeCut (s : Callables) (parent first count : Expr) (src dst op : String) (
   guard (src matches .name .. | .field .. | .index ..)
   guard (formal.any views.slice)
   let ty ← views.calls.storageType? (← views.shapes.placeEvidence views.lookup src)
-  guard (ty.referent matches .buf _)
+  guard (ty.referent matches .buf _ | .compact _)
   return fullWindow src
 
 /-- An ordinary aggregate read can open a mutable parent at entry.

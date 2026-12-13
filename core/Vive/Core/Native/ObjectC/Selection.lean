@@ -20,7 +20,14 @@ def context (e : Emitter) (op : Op) : Option Context := do
   match op with
   | .beginPrefix .. | .openPrefix .. | .closePrefix .. | .pushPrefix .. | .popPrefix ..
   | .lend .. | .restore .. => none
-  | .reborrow d a => return .reborrow ((ty d).isExclusiveView != (ty a).isExclusiveView)
+  | .reborrow d a =>
+    let src := ty a
+    let whole := Context.whole (src matches .ref _)
+    return match src.referent with
+      | .array n _ => whole (.fixed n)
+      | .buf _ => whole .initialized
+      | .compact elem => whole (.unread (e.layout.ctype elem))
+      | _ => .reborrow ((ty d).isExclusiveView != src.isExclusiveView)
   | .fill .. => return .fill
   | .view dst src _ _ opening =>
     let .view _ elem := ty (if opening.mode = .toBytes then src else dst) | none

@@ -20,7 +20,10 @@ theorem borrow_iff : resolveReferenceOp p s ("borrow.place"::dst::src::keys) = .
       exists_congr fun j => and_congr_right fun place => ?_
   split
   · simp [bind_iff,loan_iff,Loan,SystemOp.Typed,SystemOp.Place,place,pure,Except.pure,and_assoc,exists_eq_left']
-  · split
+  · let full := (s.projection src keys).2.isEmpty &&
+      ((s.slot i).ty.isView || (s.slot i).ty.isLoanDescriptor || ((s.slot j).ty matches .slice _))
+    change (if full then _ else _) = Except.ok op ↔ Local s j ∧ (if full then _ else _)
+    split
     · split <;> rename_i fit
       · simp [fit,bind_iff,loan_iff,Loan,SystemOp.Typed,SystemOp.Place,place,pure,Except.pure,and_assoc,exists_eq_left']
       · simp [fit,throw,bind,Except.bind]

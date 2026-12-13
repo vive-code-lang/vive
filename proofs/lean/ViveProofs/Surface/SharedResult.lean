@@ -11,11 +11,19 @@ namespace ViveProofs.Surface.SharedResult
 open Vive.Core Vive.Compiler.Correspondence Framed Reference Frame.Order
 open FrameOccupancy.Composition (resident)
 
-/-- A complete loan takes its descriptor unchanged and cannot refuse. -/
-theorem whole (parent : liveAt s src = .ok descriptor) :
+/-- A live parent lends its complete descriptor or initialized sequence. -/
+theorem whole (parent : liveAt s src = .ok item) :
     runOp policy s m (.object (.reborrow dst src)) =
-      .ok ⟨true,s.set! dst (some descriptor),m⟩ := by
+      .ok ⟨true,s.set! dst (some item.whole),m⟩ := by
   simp [runOp,objectOp,parent,bind,Except.bind,pure,Except.pure]
+
+/-- A descriptor keeps its exact backing, start and count. -/
+theorem wholeDescriptor (parent : liveAt s src = .ok item)
+    (descriptor : item matches .span .. | .byteView .. | .slice ..) :
+    runOp policy s m (.object (.reborrow dst src)) =
+      .ok ⟨true,s.set! dst (some item),m⟩ := by
+  rw [whole parent]
+  cases item <;> first | rfl | contradiction
 
 structure Cursor where
   slot : Nat
@@ -24,7 +32,7 @@ structure Cursor where
 
 /-- One observed read. The flag distinguishes a retained image from its source. -/
 inductive Selection (s : Slots) : Op → Cursor → Cursor → Reference.Value → Reference.Value → Prop where
-  | whole : Selection s (.object (.reborrow dst src)) ⟨src,image⟩ ⟨dst,image⟩ raw raw
+  | whole : Selection s (.object (.reborrow dst src)) ⟨src,image⟩ ⟨dst,image⟩ raw raw.whole
   | field (read : Custody.select raw path = .ok item) :
       Selection s (.borrow dst src path) ⟨src,false⟩ ⟨dst,false⟩ raw (.reference item)
   | cell (pos : readArg s index = .ok i) (read : resident raw i.toNat = some item) :
@@ -184,7 +192,8 @@ theorem Trail.image (t : Trail g q policy initial root pc s log k v) (image : k.
     · cases step <;> try contradiction
       case whole =>
         obtain ⟨_,value,issued⟩ := ih image
-        exact ⟨_,value,issued.extend (.refl _)⟩
+        cases value
+        exact ⟨_,rfl,issued.extend (.refl _)⟩
       case retain read => exact ⟨_,rfl,.at_ before site act (by simp) read (.refl _)⟩
       case part _ _ part _ =>
         obtain ⟨_,eq,issued⟩ := ih rfl

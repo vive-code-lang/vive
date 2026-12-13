@@ -12,7 +12,7 @@ inductive Operation where
   | copy (dst src : Place)
   | borrow (dst src : Place)
   | measure (dst src : Place)
-  | slice (dst src : Place) (start count : Expr) (element : String)
+  | whole (dst src : Place) (element : String)
   | zero (word : Place)
   | release (buf : Place)
   | len (dst buf : Place)
@@ -40,6 +40,9 @@ private def assign (dst : Place) (ts : Tokens) : Option (Operation × Tokens) :=
   if let some rest := consume "vv_compact_unread(&" ts then
     let (src,tail) ← place rest
     return (.measure dst src,← consume ")" tail)
+  if let some rest := consume "VV_LITERAL(vv_slice){" ts then
+    let (src,.unread ty,tail) ← Objects.Parser.resident rest | none
+    return (.whole dst src ty,← consume "}" tail)
   match ← Scalar.Parser.expression {} ts with
   | (.binary op a b,ts) => return (.binary dst op a b,ts)
   | (.load (.outer (.field src "len")),ts) => return (.len dst src,ts)
@@ -47,13 +50,6 @@ private def assign (dst : Place) (ts : Tokens) : Option (Operation × Tokens) :=
   | _ => none
 
 private def condition (ts : Tokens) : Option (Operation × Tokens) := do
-  if let some rest := consume "vv_compact_slice_open(&" ts then
-    let (dst,ts) ← place rest
-    let (src,ts) ← place (← consume ", &" ts)
-    let (start,ts) ← Scalar.Parser.expression {} (← consume "," ts)
-    let (n,ts) ← Scalar.Parser.expression {} (← consume "," ts)
-    let .name t :: ts ← consume ", sizeof(" ts | none
-    return (.slice dst src start n t,← consume "))" ts)
   let (.binary op a b,ts) ← Scalar.Parser.expression {} ts | none
   match op,a,b with
   | .eq,.load (.outer v),.literal .u64 0 => return (.zero v,ts)

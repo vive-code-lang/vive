@@ -61,7 +61,11 @@ def Backing.entry (p : CheckedProc) (slots : Array Slot) (i : Nat) : Option Back
 def Backing.generated? (p : CheckedProc) (slots : Array Slot) (pc : Nat)
     (get : Nat → Option Backing) (op : Op) : Option (Nat × Backing) := do
   match op with
-  | .move src dst | .object (.reborrow dst src) => return (dst, ← get src)
+  | .move src dst => return (dst, ← get src)
+  | .object (.reborrow dst src) =>
+    match slots[src]!.ty.referent with
+    | .compact _ => return (dst,(← get src).subrange none none)
+    | _ => return (dst, ← get src)
   | .openSpan dst src a n | .openSlice dst src a n | .openWindow ⟨dst,src,a,n,none⟩ =>
     return (dst,(← get src).subrange (Backing.staticWord? p pc a) (Backing.staticWord? p pc n))
   | .openWindow ⟨dst,src,_,n,some _⟩ =>

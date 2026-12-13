@@ -38,7 +38,7 @@ variable (w : Family lib ty)
 
 def Observations (r : Request) :=
   w.count.runs (Library.VectorInto.Query.length.call r) ∧
-    ∃ bound : r.value.pending.size < 2^64, w.view.runs (slice ⟨r,bound⟩)
+    r.value.pending.size < 2^64 ∧ w.view.runs (slice r)
 
 def Session (r : Request) : List (Event Value) → Cursor → Prop
   | [],out => w.Observations r ∧ out = r.value
@@ -46,7 +46,7 @@ def Session (r : Request) : List (Event Value) → Cursor → Prop
       Session {r with value := c} rest out
 
 private theorem observe (r : Request) (fit : r.value.pending.size < 2^64) : w.Observations r :=
-  ⟨w.count.executes r,fit,w.view.executes ⟨r,fit⟩⟩
+  ⟨w.count.executes r,fit,w.view.executes r⟩
 
 theorem visits (r : Request) (choices : List Bool) (fit : r.value.pending.size < 2^64) :
     let trace := walk r.value choices

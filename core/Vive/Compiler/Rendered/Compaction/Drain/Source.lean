@@ -47,8 +47,7 @@ def variables (e : Ty) : Kind → List Ty
   | .rotate => [.word]
   | .begin_ => [.compact e,.word,.word,.word]
   | .pop _ => [.compact e]
-  | .count => [.ref (.compact e)]
-  | .view => [.ref (.compact e),.word]
+  | .count | .view => [.ref (.compact e)]
   | .finish => [.compact e,.word]
   | .close => [e]
 
@@ -94,7 +93,7 @@ def meaning? (g : Checked) (q : CheckedProc) (k : Kind) : Option (Meaning g q k)
   | .begin_ => VectorDrain.Begins.read? g q
   | .pop b => body? q (VectorInto.Query.pop b).code 1
   | .count => body? q VectorInto.Query.length.code 1
-  | .view => body? q VectorInto.viewCode 2
+  | .view => body? q VectorInto.viewCode 1
   | .finish => body? q VectorDrain.finishCode 2
   | .close => VectorDrain.Closes.read? g q
 

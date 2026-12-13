@@ -197,11 +197,21 @@ def returnElements (slots : Slots) (mem : Memory) (loan root : Nat) (extent : Lo
     | throw "reference: invalid element loan restoration"
   return (updated,after)
 
+/-- Keep a descriptor's range. For resident storage, lend only the live elements. -/
+def Value.whole (v : Value) : Value :=
+  match v.referent with
+  | .record fields =>
+    let cells := fields.toArray
+    .slice cells 0 cells.size
+  | .buffer _ xs => .slice xs 0 xs.size
+  | .compact _ cursor => .slice cursor.pending.toArray 0 cursor.pending.size
+  | _ => v
+
 def objectOp (slots : Slots) (mem : Memory) (op : ObjectOp Nat Arg) : Result Effect := do
   let refused : Effect := ⟨false,slots,mem⟩
   let publish := fun dst v => Effect.mk true (slots.set! dst (some v)) mem
   match op with
-  | .reborrow dst src => return publish dst (← liveAt slots src)
+  | .reborrow dst src => return publish dst (← liveAt slots src).whole
   | .lend view root count elem =>
     let (v,updated) ← lendElements slots mem root count elem
     return ⟨true,slots.set! view (some (.byteView v)),updated⟩

@@ -80,6 +80,9 @@ def readOctets (host : ByteIO.Host) (l : Core.ByteLayout) (p : Loan) (i : Nat) :
   (ByteIO.layout l).read host (fun k => p.captured[p.off+i+k]!)
 
 def Action.eval (vars : Machine.Vars) (s : Slots) (outer : List Slots) (base : Machine.Bases) (m : Memory) : Action → Option Frame
+  | .whole dst e y => do
+    let p ← e.fetch s outer
+    Locals.write s m dst (.loan p) y
   | .window dst e start count y n => do
     let env := Machine.env vars s base
     let i ← env.word start
@@ -116,9 +119,9 @@ def Action.eval (vars : Machine.Vars) (s : Slots) (outer : List Slots) (base : M
     else return ⟨n,s,m⟩
 
 theorem Action.heap {b : Action} (h : b.eval vars s outer base m = some f) : f.heap = m := by
-  cases b <;>
-    obtain ⟨_,_,tail⟩ := Option.bind_eq_some.mp h <;>
-    obtain ⟨_,_,tail⟩ := Option.bind_eq_some.mp tail
+  cases b <;> obtain ⟨_,_,tail⟩ := Option.bind_eq_some.mp h
+  case whole => exact Locals.write_kept tail
+  all_goals obtain ⟨_,_,tail⟩ := Option.bind_eq_some.mp tail
   case window =>
     obtain ⟨_,_,tail⟩ := Option.bind_eq_some.mp tail
     split at tail

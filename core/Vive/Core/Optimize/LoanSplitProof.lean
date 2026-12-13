@@ -69,15 +69,15 @@ private def copies (i j : Nat) : Op → Bool
   | .object (.reborrow dst src) => dst == j && src == i
   | _ => false
 
-/-- Follow an intact descriptor to a particular output on every success. -/
+/-- Follow a whole loan to a particular output on every success. -/
 def forwards (i j : Nat) (q : CheckedProc) :=
   (LoanSplit.mk i j j).checked (copies i j) q
 
 theorem forwarded (accepted : forwards i j q) (inside : j < initial.size)
     (run : Provider.History p policy grant q initial pc values) (exit : q.code[pc]? = some (.ret true)) :
-    values[j]! = initial[i]! := by
+    values[j]! = initial[i]!.map Value.whole := by
   have valid : Valid ⟨i,j,j⟩ p (copies i j)
-      (fun n x y _ => j < n → y = x) := by
+      (fun n x y _ => j < n → y = x.map Value.whole) := by
     intro _ _ op u v made executed room
     unfold copies at made
     split at made <;> try contradiction
@@ -88,7 +88,8 @@ theorem forwarded (accepted : forwards i j q) (inside : j < initial.size)
     | primitive raw _ =>
       obtain ⟨item,read,done⟩ := Result.bind_ok raw
       cases done
-      exact (liveAt_iff.mp (liveAt_set_self room item)).trans (liveAt_iff.mp read).symm
+      rw [liveAt_iff.mp read]
+      exact liveAt_iff.mp (liveAt_set_self room item.whole)
   exact succeeds _ valid accepted run exit inside
 
 def Descends (parent child : Option Value) (width := 1) : Prop :=

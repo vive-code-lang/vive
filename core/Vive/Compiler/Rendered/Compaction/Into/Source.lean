@@ -44,8 +44,7 @@ def Kind.parameters (m : Kind) (t : Types) : List (Ty × Bool) :=
 def Kind.locals (m : Kind) (t : Types) : List Ty :=
   let cursor := Ty.compact t.element
   match m with
-  | .query .length => [.ref cursor]
-  | .view => [.ref cursor,.word]
+  | .query .length | .view => [.ref cursor]
   | .release => [.buf t.element,cursor,.word]
   | _ => [cursor]
 
@@ -66,7 +65,7 @@ def inspect? (p : Checked) (q : CheckedProc) : Option (Σ m, Meaning p q m) := d
   if let some proof := body? q VectorInto.startCode 1 then return ⟨.begin_,proof⟩
   for k in [VectorInto.Query.length,.pop false,.pop true] do
     if let some proof := body? q k.code 1 then return ⟨.query k,proof⟩
-  if let some proof := body? q VectorInto.viewCode 2 then return ⟨.view,proof⟩
+  if let some proof := body? q VectorInto.viewCode 1 then return ⟨.view,proof⟩
   if let some proof := body? q VectorInto.releaseCode 3 then return ⟨.release,proof⟩
   let r ← VectorInto.Recovery.read? p q
   return ⟨.recover r.finish.name,⟨r,rfl⟩⟩

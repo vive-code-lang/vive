@@ -5615,6 +5615,14 @@ window. For packed bytes, `src[..]` selects complete cells, while
 An exclusive result needs an exclusive lender. Typed windows retain
 their element type.
 
+For a `T[]` destination, a named array, buffer or compaction cursor
+lends its live range in one step, also through a shared reference.
+The [suffix reader](examples/observations.vive) uses `on fail fail src`
+to return the entire borrowed array if the indexed cut refuses.
+A buffer or cursor passed as `T[]` saves its length when the argument
+is evaluated. If a later argument shortens the range, the saved cut
+can refuse before the callee runs.
+
 A `bytes` result can borrow a named `u8[]`, `&u8[N]`, `&buffer<u8>` or
 `&compact<u8>` on either exit. Use the name or `src[..]` to lend the
 whole range. A compaction cursor lends its unread octets. Bounds in

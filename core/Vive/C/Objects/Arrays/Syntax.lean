@@ -20,6 +20,7 @@ inductive Action where
   | item (dst : Nat) (e : Elements) (idx : Expr) (yes no : String)
   | exchange (e : Elements) (idx : Expr) (value : Nat) (yes no : String)
   | octets (dst : Place) (e : Elements) (idx : Expr) (layout : Core.ByteLayout) (yes no : String)
+  | whole (dst : Nat) (e : Elements) (yes : String)
   deriving DecidableEq, Repr
 
 namespace Parser
@@ -56,6 +57,12 @@ def window (c : Code) (ts : Tokens) : Option Action := do
       .symbol ")" :: .symbol ")" :: ts) ← operand ts | none
   let (yes,ts) ← Scalar.Parser.jump ts
   return .window (← Locals.put c dst "vv_slice" false) (← elements c base cap ty) off len yes (← jump ts)
+
+private def whole (c : Code) (ts : Tokens) : Option Action := do
+  let .whole dst base (.fixed n) yes ← Objects.Parser.whole ts | none
+  let src ← Locals.source c base
+  let .array ty _ := (← Declarations.lookup c.registry src.ty).form | none
+  return .whole (← Locals.put c dst "vv_slice" false) (← elements c base (.inl n) ty) yes
 
 private structure IndexGuard where
   index : Expr
@@ -125,7 +132,7 @@ private def octets (c : Code) (ts : Tokens) : Option Action := do
   let seq ← elements c t.view (.inr t.view) "uint8_t"
   return .octets dst seq t.index t.layout t.success no
 
-def action (c : Code) (ts : Tokens) := indexed c ts <|> window c ts <|> octets c ts
+def action (c : Code) (ts : Tokens) := indexed c ts <|> window c ts <|> octets c ts <|> whole c ts
 end Parser
 
 end Vive.C.Objects.Arrays
