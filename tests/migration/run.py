@@ -17,6 +17,7 @@ OUTCOMES = {
     "bindings": 524,
     "braced": 83,
     "call_order": 11,
+    "collections": 65,
     "conditions": 30,
     "delegation": 42,
     "domains": 28,
