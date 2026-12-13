@@ -12,18 +12,18 @@ sys.path.insert(0, str(CORE / "tools"))
 from native_artifacts import export_local, export_many
 from native_objects import assemble_archive, build_client, compile_object
 
-ENTRY = """import selected.vive
-proc score in val x:word value?:word tag?:word ok = value tag err =
+ENTRY = """import "selected.vive" (apply)
+pub proc score in val x:word value?:word tag?:word ok = value tag err =
   call apply x value ?
   set tag 77
   return ok
 end
 """
-HELPER = """proc apply in val x:word y?:word ok = y err =
+HELPER = """pub proc apply in val x:word y?:word ok = y err =
   call adjust x y ?
   return ok
 end
-private proc adjust in val x:word y?:word ok = y err =
+proc adjust in val x:word y?:word ok = y err =
   add y x {delta}
   return ok
 end
@@ -37,7 +37,7 @@ class NativeArtifacts(unittest.TestCase):
             project, library = root / "project", root / "library"
             project.mkdir()
             (project / "main.vive").write_text(
-                "module main;\nimport std.value;\npub run(x:word) -> word => value.score(x);\n")
+                "import std.value\npub fn run(x:word):word => value.score(x)?\n")
             (project / "std").mkdir()
             (project / "local").mkdir()
             (project / "std/value.vive").symlink_to("../local/std/value.vive")
@@ -45,28 +45,30 @@ class NativeArtifacts(unittest.TestCase):
             def install(directory, step):
                 path = directory / "std/value.vive"
                 path.parent.mkdir(parents=True)
-                path.write_text(f"module std.value;\npub score(x:word) -> word => x+{step};\n")
+                path.write_text(f"pub fn score(x:word):word => x + {step}\n")
                 return path
 
-            def selected():
-                metadata = export_many(CORE / ".lake/build/bin/nativeC", "main.vive", root / "out",
-                                       ["run", "vive_run"], cwd=project)
-                return next(Path(w["source"]) for w in metadata["exports"][0]["workers"]
+            def selected(entry="main.vive", proc="run"):
+                metadata = export_many(CORE / ".lake/build/bin/nativeC", entry, root / "out",
+                                       [proc, "vive_" + proc], cwd=project)
+                return next((project / w["source"]).resolve() for w in metadata["exports"][0]["workers"]
                             if w["procedure"] == "score")
 
             with patch.dict(os.environ, VIVE_LIBRARY_ROOT=str(library)):
                 core = install(library / "core", 1)
                 self.assertEqual(selected(), core)
+                explicit = ("std/value.vive", "score")
+                self.assertEqual(selected(*explicit), core)
                 (project / "local/unrelated.vive").touch()
                 with patch("native_artifacts.subprocess.run", side_effect=AssertionError("rechecked unchanged import")):
+                    self.assertEqual(selected(*explicit), core)
+                local = install(project / "local", 2)
+                self.assertEqual(selected(*explicit), local)
+                with patch("native_artifacts.subprocess.run", side_effect=AssertionError("local file shadowed std")):
                     self.assertEqual(selected(), core)
-                surface = install(library / "surface", 2)
-                self.assertEqual(selected(), surface)
                 other = install(root / "other/core", 3)
                 os.environ["VIVE_LIBRARY_ROOT"] = str(root / "other")
                 self.assertEqual(selected(), other)
-                local = install(project / "local", 4)
-                self.assertEqual(selected(), local)
 
     def test_response_edit(self):
         with tempfile.TemporaryDirectory() as d:
@@ -103,11 +105,11 @@ class NativeArtifacts(unittest.TestCase):
             out = Path(d) / 'out'
             native = CORE / '.lake/build/bin/nativeC'
             prefix = ['--public-prefix', 'vive_']
-            (modules / 'other.vive').write_text('fn keep(x:word) -> y:word = x\n')
-            export_many(native, 'std.other', out, prefix, cwd=d)
+            (modules / 'other.vive').write_text('pub fn keep(x:word):word => x\n')
+            export_many(native, 'std/other.vive', out, prefix, cwd=d)
             for name in ('one','two','Two'):
-                (modules / 'entry.vive').write_text(f'fn {name}(x:word) -> y:word = x\n')
-                export_many(native, 'std.entry', out, prefix, cwd=d)
+                (modules / 'entry.vive').write_text(f'pub fn {name}(x:word):word => x\n')
+                export_many(native, 'std/entry.vive', out, prefix, cwd=d)
                 self.assertEqual({p.name for p in out.glob('vive_*')},
                                  {f'vive_{name}.c', f'vive_{name}.abi.h', 'vive_keep.c', 'vive_keep.abi.h'})
 
