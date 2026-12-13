@@ -259,17 +259,14 @@ def forFile (s : Callables) (file : String) (scope : FileScope) : Callables := I
   return {s with peerCalls}
 
 def withImplementation (s : Callables) (d : Source.Declaration) : Callables := Id.run do
-  match d.words with
-  | "impl" :: name :: receiver :: params =>
-    let types := d.body.toList.filterMap fun l => match l.words with
-      | ["type",n,t] => some (n,t)
-      | _ => none
-    let key := if params.isEmpty then receiver else Source.Targets.name receiver
-    return {s with associated := s.associated.insert (.group name key) (.named types params)}
-  | ["dynamic",spec,receiver] | ["record",receiver,"dynamic",spec] =>
-    let .ok (name,args) := qualifiedApplication spec | return s
-    return {s with associated := s.associated.insert (.group name receiver) (.ordered args [] true)}
-  | _ => return s
+  let tuple? := match d.words with
+    | "impl" :: spec :: receiver :: params => some (spec,receiver,params,false)
+    | ["record",receiver,"dynamic",spec] => some (spec,receiver,[],true)
+    | _ => none
+  let some (spec,receiver,params,bound) := tuple? | return s
+  let .ok (name,args) := qualifiedApplication spec | return s
+  let key := if params.isEmpty then receiver else Source.Targets.name receiver
+  return {s with associated := s.associated.insert (.group name key) {args,params,bound}}
 
 /-- An importer can share a protocol's spelling without owning any of
     its implementations. Private groups belong to the declaring file. -/

@@ -230,15 +230,7 @@ def declaration (env : TypeNames) (d : Source.Declaration)
     return {d with header := {d.header with content := .text header}}
   if let "impl" :: name :: receiver :: params := words then
     let env := params.foldl (fun types n => types.erase n) env
-    let body := d.body.map fun l => match l.words with
-      | ["type",n,t] => {l with content := ["type",n,env.resolve t]}
-      | _ => l
-    return {d with header := {d.header with content := .text (["impl",name,env.resolve receiver] ++ params)},body}
-  if let ["dynamic",name,receiver] := words then
-    let body := d.body.map fun l => match l.words with
-      | [tag,t] => {l with content := [tag,env.resolve t]}
-      | _ => l
-    return {d with header := {d.header with content := ["dynamic",env.call name,env.resolve receiver]},body}
+    return {d with header := {d.header with content := .text (["impl",env.call name,env.resolve receiver] ++ params)}}
   if let ["bind",target,impl] := words then
     return {d with header := {d.header with content := ["bind",env.call target,env.call impl]}}
   return d

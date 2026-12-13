@@ -1,14 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Interface.Declaration
-import Vive.Surface.Frame.CallScope.Index
+import Vive.Surface.Frame.CallScope.Storage
 
 /-! An interface introduces ordinary logical methods. Their first parameter
     selects an implementation and the remaining parameters name its associated
     types. Core checks the substituted signatures and specializes the calls. -/
 namespace Vive.Surface.Frame.Interface
 
-/-- Line modules share the braced declaration grammar. Indentation supplies
-    the opening delimiter and line ends separate members. -/
+/-- Keep physical line boundaries distinct from punctuation inside signatures. -/
 def indented (file : Option String) (source : String) (first : Nat) (scope : HeaderScope) :
     Except String (Array Source.Declaration) := do
   let path := file.getD "<source>"
@@ -16,13 +15,11 @@ def indented (file : Option String) (source : String) (first : Nat) (scope : Hea
   let mut tokens := #[]
   for t in ts.pop do
     if let some prior := tokens.back? then
-      if prior.line != t.line then
-        tokens := tokens.push (prior.toSite.token (if prior.line == first then "{" else ";"))
+      if prior.line != t.line then tokens := tokens.push (prior.toSite.token "<line>")
     tokens := tokens.push t
-  if tokens.back?.any (·.line == first) then tokens := tokens.push (ts.back!.toSite.token "{")
-  else tokens := tokens.push (ts.back!.toSite.token ";")
-  tokens := (tokens.push (ts.back!.toSite.token "}")).push ts.back!
-  let run := do parse file (← Surface.accept "private") scope <* Surface.expect "<eof>"
+  let end_ := ts.back!
+  tokens := (tokens.push (end_.toSite.token "<line>")).push end_
+  let run := do parse file (!(← Surface.accept "pub")) scope <* Surface.expect "<eof>"
   return (← Pass.finish run {path,tokens}).1
 
 structure Contract where
@@ -41,59 +38,47 @@ def contract (calls : Callables) (site : Source.Line) (name : String) : Except S
     return (member,c)
   return ⟨first.typeParams.tail!,methods⟩
 
-/-- Associate each member with its defining module. These are storage and
-    dispatch hints. Elaboration checks the contract at the implementation site. -/
+/-- Siblings share one receiver and associated-type tuple in their defining module. -/
 def index (resolve : String → Option Callable) (entries shared : Associations) : Associations := Id.run do
   let mut shared := shared
   for (key,types) in entries.entries do
     let .group name receiver := key | continue
     let some first := resolve name | continue
-    let id := first.frame.member.get!
-    for member in id.siblings do
-      shared := shared.insert (.method first.modulePath id.protocol member receiver) types
+    shared := shared.insert (first.memberKey receiver) types
   return shared
 
 def binding (site : Source.Line) (method : String) (types : List String) (target : String) :
     Source.Declaration :=
   {header := {site with content := ["bind",applied method types,target]}}
 
-private def bindImpl (calls : Callables) (d : Source.Declaration) (name receiver : String) (params : List String) :
-    Except String (Array Source.Declaration) := do
-  let c ← contract calls d.header name
-  let mut entries : Std.HashMap String Source.Line := {}
-  for l in d.body do
-    let [kind,n,_] := l.words | l.problem "expected an interface member"
-    if entries.contains n then l.problem s!"duplicate implementation member '{n}'"
-    unless (if kind == "type" then c.associated.contains n else (c.methods.lookup n).isSome) do
-      l.problem s!"unknown {kind} '{name}.{n}'"
-    entries := entries.insert n l
-  let lookup := fun n => do
-    let some l := entries[n]? | d.header.problem s!"missing implementation of '{name}.{n}'"
-    return (l,l.words[2]!)
-  let args ← c.associated.mapM fun n => Prod.snd <$> lookup n
-  let mut ds := #[]
-  for (n,_) in c.methods do
-    let (site,target) ← lookup n
-    ds := ds.push (binding site (name ++ "_" ++ n) (receiver :: args) (applied target params))
-  return ds
+private def bindImpl (d : Source.Declaration) (name receiver : String)
+    (args params : List String) (c : Contract) : Except String (Array Source.Declaration) := do
+  let mut entries : Std.HashMap String (Source.Line × String) := {}
+  for site in d.body do
+    let [member,target] := site.words | site.problem "expected a method binding"
+    if entries.contains member then site.problem s!"duplicate implementation member '{member}'"
+    unless (c.methods.lookup member).isSome do site.problem s!"unknown method '{name}.{member}'"
+    entries := entries.insert member (site,target)
+  c.methods.toArray.mapM fun (member,_) => do
+    let some (site,target) := entries[member]? | d.header.problem s!"missing implementation of '{name}.{member}'"
+    return binding site (name ++ "_" ++ member) (receiver :: args) (applied target params)
 
 /-- Match a borrowed receiver by projection. For an owned receiver, move its
     selected payload into the call and rebuild the variant exactly on those
     exits that retain the receiver. All edges go through Core admission. -/
 private def dispatch (d : Source.Declaration) (name receiver member : String)
-    (args : List String) (c : Callable) : Except String (Array Source.Declaration) := do
+    (args params : List String) (cases : List (String × String)) (c : Callable) : Except String (Array Source.Declaration) := do
   let signature := (← c.specialize (receiver :: args)).frame
   let formals := signature.formals
   let self := c.inputs.head!
   let borrowed := self.type == some "ref<Self>"
   let retains := fun (e : Source.Exit) => e.inheritEntry || e.fields.contains self.name
   let method := name ++ "_" ++ member
-  let worker := "_dispatch_" ++ Identifier.component receiver ++ "_" ++ member
+  let worker := applied ("_dispatch_" ++ Identifier.component receiver ++ "_" ++ Identifier.component method) params
   let mut locals := #[]
   let mut arms := #[]
   let mut body := #[]
-  for (l,i) in d.body.toList.zipIdx do
-    let [tag,ty] := l.words | l.problem "expected an alternative and a receiver type"
+  for ((tag,ty),i) in cases.zipIdx do
     let mut slot := s!"_value{i}"
     while formals.any (·.name == slot) do slot := slot ++ "_"
     locals := locals.push (slot ++ ":" ++ (if borrowed then applied "ref" [ty] else ty))
@@ -101,7 +86,7 @@ private def dispatch (d : Source.Declaration) (name receiver member : String)
     arms := arms.push [tag,slot,"->",label]
     let actuals := formals.map fun f => if f.name == self.name then slot else f.name
     let target := applied method (ty :: args)
-    let emit := fun (ws : List String) => {l with content := .text ws}
+    let emit := fun (ws : List String) => {d.header with content := .text ws}
     body := body.push (emit [label ++ ":"])
     body := body.push (emit (["call",target] ++ actuals ++ ["->",label ++ "ok",label ++ "err"]))
     for (outcome,exit_) in [("ok",signature.ok),("err",signature.err)] do
@@ -141,6 +126,29 @@ private def openDispatch (d : Source.Declaration) (name receiver : String)
   let words := vis ++ ["record",receiver,"vtable"] ++ List.intercalate ["|"] rows.toList
   return #[{d with header := {d.header with content := .text words}}] ++ methods
 
+/-- Delegate in the declared tag order. Each alternative supplies its
+    sole payload as the receiver, with the variant's arguments substituted. -/
+private def alternatives (calls : Callables) (site : Source.Line) (receiver : String)
+    (params : List String) : Except String (List (String × String)) := do
+  let error := "a bodyless impl requires a variant with one payload per case"
+  let .named name args ← calls.typeScope.resolve params receiver | site.problem error
+  let some origin := (calls.typeOrigins.getD name []).head? | site.problem error
+  let (_,_, "variant" :: raw :: fields) := Source.recordModifiers origin.words | site.problem error
+  let (_,formals) ← Core.typeApplication raw
+  let sub := formals.zip (args.map Core.Ty.spelling)
+  (Core.Syntax.Variants.declaredArms (Source.recordMembers fields).fields).mapM fun row => do
+    let [tag,field] := row | site.problem error
+    let [_,ty] := field.splitOn ":" | site.problem error
+    return (tag, ← specializeType sub ty)
+
+private def specialized (calls : Callables) (site : Source.Line) (spec : String) :
+    Except String (String × List String × Contract) := do
+  let (name,args) ← qualifiedApplication spec
+  let c ← contract calls site name
+  unless c.associated.length == args.length do
+    site.problem s!"expected associated types {String.intercalate ", " c.associated} for '{name}'"
+  return (name,args,c)
+
 def elaborate (calls : Callables) (d : Source.Declaration) : Except String (Array Source.Declaration) := do
   match d.words with
   | "extern" :: _ =>
@@ -150,17 +158,17 @@ def elaborate (calls : Callables) (d : Source.Declaration) : Except String (Arra
       if let some error := calls.privateReason? resolved then d.header.problem error
       return resolved
     return #[decl]
-  | "impl" :: name :: receiver :: params => bindImpl calls d name receiver params
-  | ["record",receiver,"dynamic",spec] | ["dynamic",spec,receiver] =>
-    let (name,args) ← qualifiedApplication spec
-    let c ← contract calls d.header name
-    unless c.associated.length == args.length do
-      d.header.problem s!"expected associated types {String.intercalate ", " c.associated} for '{name}'"
-    if d.body.isEmpty then return ← openDispatch d name receiver args c
+  | "impl" :: spec :: receiver :: params =>
+    let (name,args,c) ← specialized calls d.header spec
+    if !d.body.isEmpty then return ← bindImpl d name receiver args params c
+    let cases ← alternatives calls d.header receiver params
     let mut result := #[]
     for (member,call) in c.methods do
-      result := result ++ (← dispatch d name receiver member args call)
+      result := result ++ (← dispatch d name receiver member args params cases call)
     return result
+  | ["record",receiver,"dynamic",spec] =>
+    let (name,args,c) ← specialized calls d.header spec
+    openDispatch d name receiver args c
   | _ => return #[d]
 
 end Vive.Surface.Frame.Interface

@@ -5630,22 +5630,35 @@ Imported and forwarded declarations retain their public bounds. A fixed package 
 
 An interface declares methods and associated types. The first input is `Self` or `ref<Self>`. The receiver's module owns the implementation, or the interface's module does for a primitive receiver. Each implementation supplies every member exactly once. The receiver fixes the associated types in declaration order, including output types absent from the inputs. After substitution, target and method must agree on types, by-value copying, both exit masks and loan origins. A method promising read access cannot select a target that needs edit access. Specialization checks the selected static requirements.
 
-An indented or braced logical interface can place a shared input group after
-its name, as in `interface Reader self:&Self` or `dynamic Sink(..Context)`.
-Each method starts with those inputs in the declared order and modes, followed
-by its own inputs. The shared group uses the same syntax as the inputs of a
-named signature. Its names are in scope for result annotations, including
-loans such as `@self`. The complete method must have distinct input names.
-An implementation receives the complete input list. A method can default a
-trailing input with or without parentheses. For example, given
-`interface Reader { read self:&Self step:word=5 -> word; }`,
-`reader.read()?` supplies 5 and `reader.read(3)?` supplies 3.
+Use `pub interface` to export a contract. Name its associated types in
+angle brackets, in declaration order. Each indented `fn` declares one
+method. Associated names, method names and the implicit `Self` must be
+distinct. The declaration needs at least one method.
 
-For example, `pub interface Accumulate { type Item; fn push(edit self:Self, item:Item); }` declares a method. `impl Accumulate for Total { type Item = word; push = add; }` binds its target. The caller writes `Accumulate.push(edit total,n)?;`. In an indented module, indent the members under their declaration. [Interface and dispatch examples](../../core/std/accumulate.md)
+```vive
+pub interface Accumulate<Item>
+  fn push(edit self:Self, item:Item)
 
-With `import accumulate as lib`, write `impl lib.Accumulate for Total`. Receiver calls and associated types refer to the interface exported by `accumulate` under any visible alias, in both standalone files and packages. An implementation of a private interface stays in its declaring file, even if another file exports an interface with the same name.
+impl Accumulate<word> for Total
+  push = add
+```
 
-A generic implementation such as `impl<T> Read for Cell<T>` applies the receiver constructor to all implementation parameters in order. Associated types can depend on those parameters. Targets correspond by parameter position. Generic and concrete implementations must be disjoint. After alias resolution, sibling methods must agree on the receiver and associated-type domain. The interface query reports the ordered members and method families.
+The caller writes `Accumulate.push(edit total,n)?`. Each receiver fixes
+one associated-type tuple. With `import accumulate as lib`, write
+`impl lib.Accumulate<word> for Total`. The binding refers to the defining
+interface under every visible alias. A private interface and its
+implementations stay in the declaring file. [Worked examples](../../core/std/accumulate.md)
+
+A shared input group follows the interface name and associated names,
+as in `interface Reader<Item>(self:&Self)` or `dynamic Sink(..Context)`.
+Each method takes those inputs first, in the declared order and modes.
+The shared names are in scope for result origins such as `@self`.
+The complete method must have distinct input names. An implementation
+receives the complete input list. With `fn read(step:word=5):Item`
+under that Reader, `Reader.read(&r)?` supplies 5 and
+`Reader.read(&r, 3)?` supplies 3.
+
+A generic implementation such as `impl<T> Read<T> for Cell<T>` applies the receiver constructor to all implementation parameters in order. Associated types can depend on those parameters. Targets correspond by parameter position. Generic and concrete implementations must be disjoint. After alias resolution, sibling methods must agree on the receiver and associated-type domain. The interface query reports the ordered members and method families.
 
 A receiver call `pair.advance(n)?` supplies `pair` as the first input. The file can select a declaration with `methods steps.increment as advance` or `methods Counter.advance` when `Counter` is an interface. A comma separates selections. Without `as`, the last component of the selected name becomes the method name. An unknown, inaccessible or repeated selection is an error at the directive, even if unused. A selection applies only to receiver calls in this file. It takes precedence over any inherent method and fixes the declaration before type checking. An incompatible receiver is an error. [Imported receiver tests](../../core/tests/integration/packages/import_methods.py)
 
@@ -5657,23 +5670,36 @@ The receiver can be a named place or a path through fields and indexed elements.
 
 #### Choosing a dynamic implementation
 
-**Closed alternatives.** `dynamic Op = Accumulate<word> { Sum:Total, Max:Largest }` declares a nominal variant. Each alternative satisfies the same associated-type tuple. Dispatch uses an exhaustive checked match. A shared receiver lends the selected payload. A consuming receiver restores its case on exits that retain it. Aliases and compiled packages preserve the defining identities, static bindings and required generic bodies.
+**Closed alternatives.** A bodyless `impl` delegates to an ordinary
+variant’s payloads. Each case must have one payload that implements
+the interface with the same associated types.
 
-**Inline receiver contract.** An open receiver can declare a method
-list under `dynamic Reader` or inside `dynamic Reader { … }`.
-This declares `interface Reader` and binds `dynamic Reader = Reader`.
+```vive
+variant Op
+  Sum total:Total
+  Max largest:Largest
+impl Accumulate<word> for Op
+```
+
+Each method dispatches through an exhaustive checked match. A shared
+receiver lends the selected payload. An owned receiver restores its
+case on each exit that retains it. The same variant can delegate
+multiple interfaces. Generic delegation substitutes the variant’s
+type arguments in its payload types. Aliases and compiled packages
+preserve the defining identities and required generic bodies.
+
+**Inline receiver contract.** Indent the method signatures under
+`dynamic Reader` to declare its interface and bind `dynamic Reader = Reader`.
 The same visibility applies to both declarations. In an inline open
 contract the first input defaults to `&Self` by position. An explicit
 type or a named place type takes precedence. A vacant `ref<T>` or
 `slice<T>` with an omitted origin borrows from that first input,
 including when an alias supplies the result type or another input
 is borrowed. The frontend resolves the type before applying this rule.
-It checks explicit origins and slot modes as declared. In an
-interface or inline dynamic receiver, `fn` is optional before
-a method name other than `type` or `fn`. Use a separate named
-contract to bind associated types or enumerate alternatives.
+It checks explicit origins and slot modes as declared. Use a separate
+named interface to fix associated types on an open receiver.
 
-**Open host table.** `pub dynamic Decoder = Decode<word>;` fixes the associated types and leaves the implementation to the host. Each method takes `ref<Self>`. A `ref<Decoder>` borrows a host-created descriptor containing an opaque state pointer and a pointer to a table of typed function pointers. The host owns the descriptor. The declaration query lists its table slots in declaration order under `openMethods`. Borrowed inputs follow the scoped C ABI. Besides `edit b:mutbytes`, a method may
+**Open host table.** `pub dynamic Decoder = Decode<word>` fixes the associated types and leaves the implementation to the host. Each method takes `ref<Self>`. A `ref<Decoder>` borrows a host-created descriptor containing an opaque state pointer and a pointer to a table of typed function pointers. The host owns the descriptor. The declaration query lists its table slots in declaration order under `openMethods`. Borrowed inputs follow the scoped C ABI. Besides `edit b:mutbytes`, a method may
 declare `edit value:T` for a `repr C` product or `edit rows:mutview<T>`
 for a contiguous range. Every scalar leaf of an editable object
 must admit all bit patterns. A record is passed by mutable pointer.

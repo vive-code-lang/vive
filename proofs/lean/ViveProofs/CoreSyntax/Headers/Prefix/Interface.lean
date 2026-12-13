@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Headers.Prefix.Phrase
 
-/-! Physical interfaces have at most one private modifier. A
+/-! Physical interfaces have an optional pub modifier. A
     generic implementation can place the opening angle directly
     after its keyword. -/
 namespace ViveProofs.CoreSyntax.Headers.Prefix
@@ -14,7 +14,7 @@ def Bare (xs : List Char) := (∃ tail, xs = "impl<".toList ++ tail) ∨
   ∃ k ∈ ["interface","impl","dynamic"], Phrase xs [k]
 
 def Interface (xs : List Char) :=
-  (¬Phrase xs ["private"] ∧ Bare xs) ∨ ∃ before body, Word "private" xs before body ∧ Bare body
+  (¬Phrase xs ["pub"] ∧ Bare xs) ∨ ∃ before body, Word "pub" xs before body ∧ Bare body
 
 private def check (s : Substring) := (s.dropPrefix? "impl<".toSubstring).isSome || keywords.any fun k => begins s [k]
 
@@ -26,12 +26,12 @@ private theorem bare_iff (h : Suffix src i (xs++rest)) : check (window src i xs)
 
 private theorem view (h : Suffix src i (xs++rest)) : starts (window src i xs) ↔ Interface xs := by
   let row := window src i xs
-  change check ((after? row "private").getD row) ↔ _
-  have seen (a b) (head : Word "private" xs a b) : Phrase xs ["private"] := ⟨a,b,head,True.intro⟩
-  have key : begins row ["private"] ↔ Phrase xs ["private"] := begins_iff h
-  cases prefix_ : after? row "private" with
+  change check ((after? row "pub").getD row) ↔ _
+  have seen (a b) (head : Word "pub" xs a b) : Phrase xs ["pub"] := ⟨a,b,head,True.intro⟩
+  have key : begins row ["pub"] ↔ Phrase xs ["pub"] := begins_iff h
+  cases prefix_ : after? row "pub" with
   | none =>
-    have no : ¬Phrase xs ["private"] := by rw [←key]; simp [begins,prefix_]
+    have no : ¬Phrase xs ["pub"] := by rw [←key]; simp [begins,prefix_]
     constructor
     · exact fun ok => .inl ⟨no,(bare_iff h).mp ok⟩
     · rintro (⟨_,body⟩|⟨_,_,bad,_⟩)

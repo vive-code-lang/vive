@@ -1,46 +1,58 @@
-module generic;
+pub interface Read<Item>
+  fn item(self:&Self) -> borrowed:&Item@self
 
-pub interface Read {
-    type Item;
-    fn item(self:ref<Self>) -> borrowed:ref<Item>@self;
-}
+pub record Cell<T> payload:T
 
-pub record Cell<T> { payload:T; }
+fn payload<U>(box:&Cell<U>) -> value:&U@box
+  return &box.payload
 
-fn payload<U>(box:ref<Cell<U>>) -> value:ref<U>@box {
-    return &box.payload;
-}
+impl<T> Read<T> for Cell<T>
+  item = payload
 
-impl<T> Read for Cell<T> {
-    type Item = T;
-    item = payload;
-}
+interface Version
+  fn item(self:&Self):word
 
-interface Once {
-    type Item;
-    fn take_value(take self:Self) -> value:Item;
-}
+fn version<U>(box:&Cell<U>):word => 1
+impl<T> Version for Cell<T>
+  item = version
 
-fn invoke_once<F,T>(take callback:F) -> result:T {
-    return Once.take_value(move callback)?;
-}
+variant Choice<T>
+  Data box:Cell<T>
+  Backup spare:Cell<T>
 
-pub fn round_trip<T>(take input:T) -> result:T {
-    forward:Once<T> := fn => move input;
-    return invoke_once(move forward)?;
-}
+impl<T> Read<T> for Choice<T>
+impl<T> Version for Choice<T>
 
-resource Job { id:word; }
+pub fn via_choice(seed:word) -> result:word
+  using c:Choice<word> := Backup(Cell(seed))
+  using x := Read.item(&c)?
+  revision := Version.item(&c)?
+  ref.word(result, x)
+  result = result +% revision
 
-pub fn exercise(seed:word) -> result:word {
-    let job:Job = Job(seed);
-    let returned:Job = round_trip(move job)?;
-    let id:word;
-    with move returned { id = returned.id; }
-    let c = Cell(id);
-    on fail { drop(c); fail; }
-    let view = Read.item(&c)?;
-    ref.word(result, view);
-    drop(view);
-    drop(c);
-}
+interface Once<Item>
+  fn take_value(take self:Self) -> value:Item
+
+fn invoke_once<F,T>(take callback:F) -> result:T
+  return Once.take_value(move callback)?
+
+pub fn round_trip<T>(take input:T) -> result:T
+  forward:Once<T> := fn => move input
+  return invoke_once(move forward)?
+
+resource Job id:word
+
+pub fn exercise(seed:word) -> result:word
+  job:Job := Job(seed)
+  returned:Job := round_trip(move job)?
+  let id:word
+  with move returned
+    id = returned.id
+  c := Cell(id)
+  on fail
+    drop(c)
+    fail
+  view := Read.item(&c)?
+  ref.word(result, view)
+  drop(view)
+  drop(c)

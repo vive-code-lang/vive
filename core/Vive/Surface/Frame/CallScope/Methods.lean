@@ -46,7 +46,7 @@ private def physicalName (root name : String) : Bool :=
 private def boundTarget? (s : Callables) (key : AssociationKey) (method : String) : Option String :=
   match key with
   | .group name _ => s.memberTarget? (name ++ "." ++ method)
-  | .method origin protocol _ _ =>
+  | .protocol origin protocol _ =>
     (s.interfaceNames protocol).findSome? fun alias => do
       let name ← s.memberTarget? (alias.qualifier ++ "." ++ method)
       let c ← s.find? name

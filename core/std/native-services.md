@@ -39,7 +39,7 @@ When you need the native error number, use `token code = lock_mutex(lock)?`. If 
 `make_once_bytes(count)?` creates independent slots. `peek_once(&table, i)?` loads the current publication with acquire ordering. `load_once(&table, i, &source, &request)?` calls the source when a slot is empty. The loader rechecks the slot under its lock before starting work. The source receives a reference to the writer that holds this lock. Different slots can load concurrently. A loader may reenter a published slot. A recursive load of the same empty slot would wait for its own lock. [Publication module](native/once_bytes.vive)
 
 ```vive
-private read_payload(source:&Source, path:&buffer<u8>, writer:&OnceWriter)
+fn read_payload(source:&Source, path:&buffer<u8>, writer:&OnceWriter)
   using stream := open_binary_z(path[..])?
   seek_end(&stream)?
   size := stream_position(&stream)?
@@ -48,8 +48,7 @@ private read_payload(source:&Source, path:&buffer<u8>, writer:&OnceWriter)
   read_from_start(&stream, edit output)?
   publish_bytes(writer, edit bytes)?
 
-impl ByteSource for Source
-  type Request = buffer<u8>
+impl ByteSource<buffer<u8>> for Source
   load = read_payload
 ```
 

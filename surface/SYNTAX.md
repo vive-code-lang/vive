@@ -1547,9 +1547,9 @@ The following declares the interface `Reader` and binds
 `dynamic Reader = Reader`.
 
 ```vive
-dynamic Reader cursor
-  begin start:word -> input:u8[]
-  finish
+pub dynamic Reader(cursor)
+  fn begin(start:word) -> input:u8[]
+  fn finish()
 ```
 
 Both methods take `cursor:&Self` first. In an inline open contract,
@@ -1561,9 +1561,11 @@ signature such as `..Session` can supply the shared inputs. Write each
 implementation with the complete parameter list.
 [Borrowed hash queries](../core/std/hash_buckets.vive)
 
-Method rows in both `interface` and inline `dynamic` bodies can begin
-with `fn` or the method name. Use `fn` before a method named
-`fn` or `type`. The receiver is the first input.
+Each method starts with `fn` and receives `Self` or `&Self` first.
+Declare associated types with `pub interface Read<Item>`. Bind each
+method to a procedure under `impl Read<word> for Counter`. For a
+variant whose cases each hold one receiver, omit the bindings to
+delegate through the active case. [Worked examples](../core/std/accumulate.md)
 
 If many methods borrow the same receiver, write `places self:&Self`
 once above the interfaces. With `places: word`, the method

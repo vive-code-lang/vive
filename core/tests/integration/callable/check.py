@@ -27,10 +27,10 @@ def reject(work, source, reason):
 
 def closures(work):
     source = (HERE / "closure.vive").read_text()
-    reject(work, source.replace("return finish()?;", "finish()?; return finish()?;"),
+    reject(work, source.replace("return finish()?", "finish()?\n  return finish()?"),
            "not definitely live")
-    reject(work, source.replace("count = count +% x;", "seed = seed +% x;"), "requires edit")
-    reject(work, source.replace("ref.word(result,current);", "with move task {} ref.word(result,current);"),
+    reject(work, source.replace("count = count +% x", "seed = seed +% x"), "requires edit")
+    reject(work, source.replace("ref.word(result,current)", "unpack task id\n  ref.word(result,current)"),
            "live read span or reference")
 
 
@@ -44,47 +44,50 @@ def implementations(work):
     generic = HERE / "generic.vive"
     reject(work, generic.read_text().replace("Once.take_value(move callback)", "callback.take_value()"),
            "pass the receiver first with 'move'")
-    reject(work, generic.read_text().replace("type Item = T;", "type Item = word;"),
+    reject(work, generic.read_text().replace("Read<T> for Cell<T>", "Read<word> for Cell<T>"),
            "slot 2 'value' has type ref<U>, expected ref<word>")
     reject(work, """
 interface Read
   fn item(self:ref<Self>, other:ref<Self>) -> value:ref<word>@self
 record Cell payload:word
-fn wrong(left:ref<Cell>, right:ref<Cell>) -> borrowed:ref<word>@right = &right.payload
+fn wrong(left:ref<Cell>, right:ref<Cell>) -> borrowed:ref<word>@right => &right.payload
 impl Read for Cell
   item = wrong
 """, "'borrowed' has a loan from slot 2, expected a loan from slot 1")
     fixture = HERE / "implement.vive"
     source = fixture.read_text().replace("../../../std/", os.path.relpath(CORE / "std", work) + "/")
-    reject(work, source.replace("fn => n;", "fn => move n;"),
+    reject(work, source.replace("fn => n", "fn => move n"),
            "requires a take receiver")
-    reject(work, source.replace("fn => n;", "fn => { n = 1; return n; };"), "requires a writable receiver")
+    reject(work, source.replace("fn => n", "fn\n    n = 1\n    return n"), "requires a writable receiver")
 
 
 def imported_client(work):
     (work / "accumulate.vive").write_text((CORE / "std/accumulate.vive").read_text())
-    generic = (HERE / "generic.vive").read_text().replace("Read.item(&c)", "Hidden.item(&c)")
+    generic = (HERE / "generic.vive").read_text().replace("view := Read.item(&c)", "view := Hidden.item(&c)")
     (work / "generic.vive").write_text(generic + """
-interface Hidden { type Item; fn item(self:ref<Self>) -> borrowed:ref<Item>@self; }
-impl<T> Hidden for Cell<T> { type Item = T; item = payload; }
+interface Hidden<Item>
+  fn item(self:&Self) -> borrowed:&Item@self
+impl<T> Hidden<T> for Cell<T>
+  item = payload
 """)
     client = work / "client.vive"
     # Only g.Read is both visible to the client and implemented for g.Cell.
     client.write_text((HERE / "client.vive").read_text() + """
-interface Read { fn item(self:&Self) -> value:word; }
-pub interface Hidden { fn item(self:&Self) -> value:word; }
+interface Read
+  fn item(self:&Self) -> value:word
+pub interface Hidden
+  fn item(self:&Self) -> value:word
 """)
     return client
 
 
 def compare(work, client):
     defaults = work / "defaults.vive"
-    defaults.write_text("""module methods;
-interface Reader { read self:&Self step:word=5 -> word; }
-pub fn add(n:word) -> word {
-    using c:Reader := fn => n +% step;
-    return c.read()? +% c.read(3)?;
-}
+    defaults.write_text("""interface Reader
+  fn read(self:&Self, step:word=5):word
+pub fn add(n:word):word
+  using c:Reader := fn => n +% step
+  return c.read()? +% c.read(3)?
 """)
     private = HERE / "private.vive"
     closure = HERE / "closure.vive"
@@ -99,6 +102,7 @@ pub fn add(n:word) -> word {
         Probe("run_job", [WORD], WORD, [(42, 42)], closure),
         Probe("borrowed", [WORD], WORD, [(17, 17)], closure),
         Probe("add", [WORD], WORD, [(3, 14)], defaults),
+        Probe("via_choice", [WORD], WORD, [(41, 42)], HERE / "generic.vive"),
         Probe("exercise", [WORD], WORD, [(0, 0), (42, 42)], HERE / "generic.vive"),
         Probe("read_twice", [WORD], WORD, [(21, 42)], implement),
         Probe("settle", [WORD], WORD, [(17, 17)], implement),
@@ -119,12 +123,14 @@ def receivers(work):
     receiver = source.replace("Accumulate.push(edit state,", "state.push(")
     reject(work, receiver, "methods Accumulate.push")
     reject(work, source.replace("  current = get_total", ""), "missing implementation")
-    reject(work, source.replace("type Item = word", "type Item = bool", 1),
+    reject(work, source.replace("Accumulate<word>", "Accumulate<bool>", 1),
            "'Accumulate.push' (slot 2 'item' has type word, expected bool)")
     reject(work, source.replace("item:word)", "edit item:word)", 1), "stronger access")
     reject(work, source.replace("  ref.word(result,current)", "  drop(state)\n  ref.word(result,current)", 1),
            "live read span or reference")
-    reject(work, source[:source.index("impl Accumulate for Largest")] + source[source.index("private dynamic"):],
+    reject(work, source.replace("Max value:Largest", "Max value:Largest tag:word"),
+           "one payload per case")
+    reject(work, source[:source.index("impl Accumulate<word> for Largest")] + source[source.index("variant Operation"):],
            "no implementation")
     other = """
 interface Current
@@ -138,7 +144,7 @@ impl Current for Total
     selected.write_text("methods Accumulate.push, Accumulate.current\n" + receiver + other)
     result = subprocess.check_output([BIN / "vive", "run", selected, "static_fold", "17", "25"])
     assert json.loads(result)["result"] == 42
-    begin = source.index("impl Accumulate for Total")
+    begin = source.index("impl Accumulate<word> for Total")
     reject(work, source[:begin] + "bind Accumulate_push<Total,word> plus\n",
            "same receivers and associated types")
 

@@ -25,10 +25,10 @@ name = "accum"
 version = "1"
 [[module]]
 name = "accumulate"
-surface = ["accumulate.vive"]
+sources = ["accumulate.vive"]
 [[module]]
 name = "generic"
-surface = ["generic.vive"]
+sources = ["generic.vive"]
 ''')
     package("pack", provider, "-o", work / "accum.vpkg")
     client = work / "app"
@@ -42,7 +42,7 @@ version = "1"
 accum = {artifact="../accum.vpkg"}
 [[module]]
 name = "app"
-surface = ["client.vive"]
+sources = ["client.vive"]
 [exports]
 "app.run" = "vive_accum"
 "app.generic" = "vive_generic"

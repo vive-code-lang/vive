@@ -37,9 +37,7 @@ For physical destinations, use `invoke parallel left(frame) | right(frame) ?` or
 Import `tasks.vive` and implement `Task` for a nominal job type. Its associated types describe what `run` returns on success and refusal. In the example below, `primary` takes the request, edits a cancellation token and returns the request on either exit. [Task library](tasks.vive) · [Complete client](tests/sync/tasks.vive)
 
 ```vive
-impl Task for Request
-  type Value = Request
-  type Error = Request
+impl Task<Request,Request> for Request
   run = primary
 ```
 

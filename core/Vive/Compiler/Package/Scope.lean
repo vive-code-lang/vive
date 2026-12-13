@@ -61,10 +61,10 @@ def dependencyCalls (deps : List Unit) (hasTemplates : Bool := false) : Result S
       for (name,family) in row.families do
         let key := c.memberKey name
         let types := family.associated.map Core.Ty.spelling
-        calls := {calls with associated := calls.associated.insert key (.ordered types family.params)}
+        calls := {calls with associated := calls.associated.insert key ⟨types,family.params,false⟩}
       for (types,target) in row.targets do
         let key := c.memberKey types.head!.spelling
-        calls := {calls with associated := calls.associated.insert key (.ordered (types.tail!.map Core.Ty.spelling) [] (indirect.contains target))}
+        calls := {calls with associated := calls.associated.insert key ⟨types.tail!.map Core.Ty.spelling,[],indirect.contains target⟩}
   return calls
 
 /-- Apply the same key and collision rules to imported and queried templates. -/

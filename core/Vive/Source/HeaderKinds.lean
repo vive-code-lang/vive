@@ -81,7 +81,7 @@ namespace Vive.Surface.Frame.Interface
 def keywords := ["interface", "impl", "dynamic"]
 
 def starts (s : Substring) :=
-  let row := (Source.RowHead.after? s "private").getD s
+  let row := (Source.RowHead.after? s "pub").getD s
   (row.dropPrefix? "impl<".toSubstring).isSome || keywords.any fun k => Source.RowHead.begins row [k]
 
 end Vive.Surface.Frame.Interface

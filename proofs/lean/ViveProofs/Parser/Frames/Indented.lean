@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Frames.Closing
+import ViveProofs.Parser.Frames.Interfaces
 import ViveProofs.Parser.Frames.Enclosure
 
 /-! Source grammar for an indented interface, implementation or dynamic
@@ -11,17 +11,17 @@ open Frame.Interface (indented)
 open Vive.Source (Declaration)
 open Declarations (except_bind_ok)
 
-def visibility (s : Cursor) := (token s).text == "private"
-def head (s : Cursor) := if visibility s then advance s else s
+def visibility (s : Cursor) := (token s).text != "pub"
+def head (s : Cursor) := if visibility s then s else advance s
 
 def Members (scope : Frame.HeaderScope) (file : Option String) (s : Cursor) (ds : Array Declaration) :=
   ∃ t, Interfaces.Form scope file (visibility s) (head s) ds t ∧ (token t).text = "<eof>"
 
 private theorem read_iff (s : Cursor) :
-    (∃ t, Reads (do Frame.Interface.parse file (← accept "private") scope <* expect "<eof>") s ds t) ↔ Members scope file s ds := by
+    (∃ t, Reads (do Frame.Interface.parse file (!(← accept "pub")) scope <* expect "<eof>") s ds t) ↔ Members scope file s ds := by
   unfold Members head visibility
-  have normalized : ((token s).text == "private") = decide ((token s).text = "private") := Bool.eq_iff_iff.mpr (by simp)
-  by_cases priv : (token s).text = "private" <;>
+  have normalized : ((token s).text != "pub") = decide ((token s).text ≠ "pub") := Bool.eq_iff_iff.mpr (by simp)
+  by_cases priv : (token s).text = "pub" <;>
     simp [priv,normalized,accept_bind,seqLeft_eq_bind,Interfaces.parse_iff,and_assoc,exists_and_left,exists_and_right]
   all_goals
     constructor
@@ -40,6 +40,36 @@ theorem indented_iff : indented file text first scope = .ok ds ↔ Source scope 
     Prod.exists,finish_iff,pure,Except.pure,Except.ok.injEq,exists_and_right,exists_and_left,
     exists_eq_right,read_iff]
 
+private def Ends (t : Cursor) := ∃ u, (token u).text = "<line>" ∧ advance u = t
+
+private theorem rowsEnd (h : Declarations.Series more (Interfaces.Row r) s xs t) : Ends s → Ends t := by
+  induction h with
+  | stop _ => exact id
+  | next _ row _ ih =>
+    obtain ⟨_,_,line,rfl⟩ := row
+    exact fun _ => ih ⟨_,line,rfl⟩
+
+private theorem groupEnd (h : Interfaces.Group r s xs t) : Ends t :=
+  rowsEnd h.2 ⟨_,h.1,rfl⟩
+
+private theorem protocolEnd (h : Interfaces.Protocol scope file vis s ds t) : Ends t := by
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,group,_⟩ := h
+  exact groupEnd group
+
+private theorem formEnd (h : Interfaces.Form scope file priv s ds t) : Ends t := by
+  unfold Interfaces.Form at h
+  split at h
+  · exact protocolEnd h
+  · obtain ⟨_,_,⟨_,_,_,_,_,_,_,_,_,_,_,group,_⟩,_⟩ := h
+    exact groupEnd group
+  · unfold Interfaces.Dynamic at h
+    split at h
+    · obtain ⟨_,methods,_⟩ := h
+      exact protocolEnd methods
+    · obtain ⟨_,_,_,_,_,_,_,line,_,_,rfl⟩ := h
+      exact ⟨_,line,rfl⟩
+  · contradiction
+
 private theorem token_origin (s : Cursor) : (head s).tokens = s.tokens := by
   unfold head
   split <;> rfl
@@ -48,7 +78,9 @@ theorem exact_end (form : Interfaces.Form scope file (visibility s) (head s) ds 
     (token t).text = "<eof>" ↔ t.pos+1 = s.tokens.size := by
   have eq := form.span.tokens.trans (token_origin s)
   have ok := eq.symm ▸ term
-  have bound := (form.close.live ok).inside
+  obtain ⟨u,line,rfl⟩ := formEnd form
+  have tag : (token u).text ≠ "<eof>" := by simp [line]
+  have bound := ((show Declarations.Terminated u.tokens from ok).at tag |>.take tag).inside
   rw [←eq]
   simpa [token,bound] using ok.index (Array.getElem?_eq_getElem bound)
 
@@ -69,8 +101,7 @@ theorem complete_iff (scan : Headers.Scanned (file.getD "<source>") first text t
   · rintro ⟨t,form,last⟩
     exact ⟨ts,scan,t,form,(exact_end form (whole scan).2).mpr last⟩
 
-/-- The selected alternatives determine the exact emitted declaration
-list, including the tag order of a closed dynamic receiver. -/
+/-- An open dynamic contract determines its descriptor and method headers. -/
 theorem dynamic_iff (scan : Headers.Scanned (file.getD "<source>") first text ts)
     (name : (token (head (start file first ts))).text = "dynamic") :
     let s := start file first ts

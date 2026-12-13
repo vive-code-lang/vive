@@ -1191,33 +1191,31 @@ Infer T in `fn first<T>(rows:T[]) -> item:&T@rows` from inputs and destinations 
 `weight.vive`
 
 ```vive
-interface Weight
-  type Item
-  fn cost(self:&Self, x:Item) -> word
+interface Weight<Item>
+  fn cost(self:&Self, x:Item):word
 
 record Rate factor:word derive copy forget
 record Fixed price:word derive copy forget
 
-private fn bill(r:&Rate, x:word): word = r.factor * x
-private fn flat(f:&Fixed, x:word): word = f.price
+fn bill(r:&Rate, x:word):word => r.factor * x
+fn flat(f:&Fixed, x:word):word => f.price
 
-impl Weight for Rate
-  type Item = word
+impl Weight<word> for Rate
   cost = bill
-impl Weight for Fixed
-  type Item = word
+impl Weight<word> for Fixed
   cost = flat
 
-private dynamic Plan = Weight<word>
-  Metered:Rate
-  Flat:Fixed
+variant Plan
+  Metered rate:Rate
+  Flat price:Fixed
+impl Weight<word> for Plan
 
-private fn twice<P>(policy:&P, val a b:word): word
+fn twice<P>(policy:&P, val a b:word):word
   return Weight.cost(policy, a)? + Weight.cost(policy, b)?
 
-fn total(mode n:word): word
+pub fn total(mode n:word):word
   let plan:Plan
-  if mode
+  if mode != 0
     plan = Metered(Rate(2))
   else
     plan = Flat(Fixed(3))
@@ -1225,16 +1223,16 @@ fn total(mode n:word): word
   return twice(&plan, n, 1)?
 ```
 
-`methods Weight.cost` enables `policy.cost(a)?` in this file. `methods bill as cost` would select `bill` even if Rate gained an inherent method. Rate dispatches statically. Plan chooses at runtime.
+Each receiver fixes one associated-type tuple. A bodyless `impl` delegates to the active case’s sole payload.
 
-In this open host table `source` defaults to `&Self`. `Catalog_labels` lends `bytes[]@source`. Shared references and aliases also inherit the receiver’s lifetime.
+An open host table uses `dynamic`. Here `source` defaults to `&Self`. `labels` lends `bytes[]@source`.
 
 `catalog.vive`
 
 ```vive
-dynamic Catalog source
-  labels id:word -> names:bytes[]
-  count -> n:word
+pub dynamic Catalog(source)
+  fn labels(id:word) -> names:bytes[]
+  fn count() -> n:word
 ```
 
 For arithmetic on T, generate width-specific implementations.
@@ -1242,23 +1240,22 @@ For arithmetic on T, generate width-specific implementations.
 `widths.vive`
 
 ```vive
+methods Extent.length
 record Range<T> lo hi:T derive copy forget
-interface Extent
-  type Width
-  fn length(self:&Self) -> Width
+interface Extent<Width>
+  fn length(self:&Self):Width
 
 static for T in [u8 u16 u32 word]
-  private fn length_{T}(r:&Range<T>) -> T = r.hi - r.lo
-  impl Extent for Range<T>
-    type Width = T
+  fn length_{T}(r:&Range<T>):T => r.hi - r.lo
+  impl Extent<T> for Range<T>
     length = length_{T}
 
-fn bytes_between(a b:u8): word
+pub fn bytes_between(a b:u8):word
   r := Range(a, b)
   return r.length()?
 ```
 
-`r.length()?` selects `Extent.length(&r)?` before a free `length`, even with explicit type arguments. Subtraction uses the instance width. `bytes_between(8,3)` refuses. To lend a field generically, bind `impl<T> Reader for Boxed<T>`.
+`r.length()?` calls the selected `Extent.length(&r)?`. `bytes_between(8,3)` refuses. A generic binding can use `impl<T> Reader<T> for Box<T>`.
 
 ### Capture a local operation
 

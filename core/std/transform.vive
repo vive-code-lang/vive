@@ -1,14 +1,9 @@
-// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-module transform;
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-// A transform may carry mutable state between calls.
-pub interface Transform {
-    type Item;
-    fn apply(edit self:Self, item:Item) -> value:Item;
-}
+# A transform may carry mutable state between calls.
+pub interface Transform<Item>
+  fn apply(edit self:Self, item:Item) -> value:Item
 
-pub fn transform_bytes<F>(edit policy:F, edit data:mutbytes) {
-    for i in 0..data.len {
-        data[i] = Transform.apply(edit policy, data[i])?;
-    }
-}
+pub fn transform_bytes<F>(edit policy:F, edit data:mutbytes)
+  for i in 0..data.len
+    data[i] = Transform.apply(edit policy, data[i])?

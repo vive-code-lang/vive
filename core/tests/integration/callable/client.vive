@@ -1,30 +1,29 @@
-module app;
-import accumulate as lib;
-import generic as g;
+import accumulate as lib
+import generic as g
+methods lib.Accumulate.current
 
-record Total { value:word; }
+record Total value:word
 
-fn add(edit t:Total, x:word) { with edit t { t.value = t.value +% x; } }
-fn current(t:ref<Total>) -> value:ref<word>@t { return &t.value; }
-impl lib.Accumulate for Total { type Item = word; push = add; current = current; }
-dynamic Op = lib.Accumulate<word> { Sum:Total }
+fn add(edit t:Total, x:word)
+  with edit t
+    t.value = t.value +% x
 
-pub fn run(src:bytes) -> value:word {
-    let state:Op = Sum(Total(0));
-    on fail { drop(state); fail; }
-    lib.accumulate_bytes(edit state,src)?;
-    let current = state.current()?;
-    ref.word(value,current);
-    drop(current);
-    drop(state);
-}
+fn current(t:&Total) -> value:&word@t => &t.value
+impl lib.Accumulate<word> for Total
+  push = add
+  current = current
 
-pub fn generic(n:word) -> result:word {
-    let c:g.Cell<word> = g.Cell(n);
-    let returned = g.round_trip(move c)?;
-    on fail { drop(returned); fail; }
-    let view = g.Read.item(&returned)?;
-    ref.word(result,view);
-    drop(view);
-    drop(returned);
-}
+variant Op = Sum value:Total
+impl lib.Accumulate<word> for Op
+
+pub fn run(src:bytes) -> value:word
+  using state:Op := Sum(Total(0))
+  lib.accumulate_bytes(edit state,src)?
+  using current := state.current()?
+  ref.word(value,current)
+
+pub fn generic(n:word) -> result:word
+  c:g.Cell<word> := g.Cell(n)
+  using returned := g.round_trip(move c)?
+  using view := g.Read.item(&returned)?
+  ref.word(result,view)

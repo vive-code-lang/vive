@@ -14,31 +14,29 @@ open Declarations (Terminated)
 
 /-- Insert a delimiter just after the token whose line ends. Its source
 location is that token's, even if intervening lines contain only comments. -/
-def separator (first : Nat) (previous : Option Token) (item : Token) : List Token := match previous with
+def separator (previous : Option Token) (item : Token) : List Token := match previous with
   | none => []
   | some prior => if prior.line = item.line then []
-                  else [prior.toSite.token (if prior.line = first then "{" else ";")]
+                  else [prior.toSite.token "<line>"]
 
-def ending (first : Nat) (previous : Option Token) (eof : Token) : List Token :=
-  let last := if previous.any (·.line == first) then "{" else ";"
-  [eof.toSite.token last,eof.toSite.token "}",eof]
+def ending (eof : Token) : List Token := [eof.toSite.token "<line>",eof]
 
-def spelling (first : Nat) (eof : Token) (previous : Option Token) : List Token → List Token
-  | [] => ending first previous eof
-  | t :: ts => separator first previous t ++ t :: spelling first eof (some t) ts
+def spelling (eof : Token) (previous : Option Token) : List Token → List Token
+  | [] => ending eof
+  | t :: ts => separator previous t ++ t :: spelling eof (some t) ts
 
-theorem kept (ts : List Token) : List.Sublist (ts ++ [eof]) (spelling first eof previous ts) := by
+theorem kept (ts : List Token) : List.Sublist (ts ++ [eof]) (spelling eof previous ts) := by
   induction ts generalizing previous with
   | nil => simp [spelling,ending]
   | cons t ts ih =>
     exact ((ih (previous := some t)).cons₂ t).trans (List.sublist_append_right ..)
 
-private def appendToken (first : Nat) (acc : Array Token) (t : Token) :=
-  ((acc.toList ++ separator first acc.back? t).toArray).push t
+private def appendToken (acc : Array Token) (t : Token) :=
+  ((acc.toList ++ separator acc.back? t).toArray).push t
 
 private theorem filled (acc : Array Token) (xs : List Token) :
-    let a := xs.foldl (appendToken first) acc
-    a.toList ++ ending first a.back? eof = acc.toList ++ spelling first eof acc.back? xs := by
+    let a := xs.foldl appendToken acc
+    a.toList ++ ending eof = acc.toList ++ spelling eof acc.back? xs := by
   induction xs generalizing acc with
   | nil => rfl
   | cons t ts ih =>
@@ -47,33 +45,31 @@ private theorem filled (acc : Array Token) (xs : List Token) :
     simp [appendToken,List.append_assoc]
 
 private theorem gather {ts : Array Token} {f : Token → Array Token → Except String (ForInStep (Array Token))}
-    (h : ∀ t a, f t a = pure (.yield (appendToken first a t))) :
-    forIn ts #[] f = pure (ts.foldl (appendToken first) #[]) := by
+    (h : ∀ t a, f t a = pure (.yield (appendToken a t))) :
+    forIn ts #[] f = pure (ts.foldl appendToken #[]) := by
   rw [show f = _ from funext fun t => funext (h t),Array.forIn_pure_yield_eq_foldl]
 
-def cursor (path : String) (first : Nat) (ts : Array Token) : Cursor :=
-  {path,tokens := (spelling first ts.back! none ts.toList.dropLast).toArray}
+def cursor (path : String) (_first : Nat) (ts : Array Token) : Cursor :=
+  {path,tokens := (spelling ts.back! none ts.toList.dropLast).toArray}
 
 theorem indented_eq (file text first scope) : indented file text first scope = (do
     let path := file.getD "<source>"
     let ts ← lexFrame path text first
-    let run := do Frame.Interface.parse file (← Vive.Surface.accept "private") scope <* Vive.Surface.expect "<eof>"
+    let run := do Frame.Interface.parse file (!(← Vive.Surface.accept "pub")) scope <* Vive.Surface.expect "<eof>"
     return (← Pass.finish run (cursor path first ts)).1) := by
   unfold indented
   dsimp only
   apply congrArg (fun f => lexFrame (file.getD "<source>") text first >>= f)
   funext ts
-  rw [gather (first := first)]
-  · have rows := filled (first := first) (eof := ts.back!) #[] ts.pop.toList
+  rw [gather]
+  · have rows := filled (eof := ts.back!) #[] ts.pop.toList
     dsimp only at rows
     simp only [Array.foldl_toList] at rows
     simp only [Array.toList_pop,show (#[] : Array Token).back? = none from rfl,List.nil_append] at rows
     rw [pure_bind]
     simp only [cursor]
     rw [←rows]
-    unfold ending
-    dsimp only
-    split <;> simp [Array.push,List.append_assoc]
+    simp [ending,Array.push,List.append_assoc]
   · intro t acc
     simp only [appendToken,separator]
     cases acc.back? with
@@ -82,24 +78,20 @@ theorem indented_eq (file text first scope) : indented file text first scope = (
 
 private def Clean (xs : List Token) := ∀ t ∈ xs, t.text ≠ "<eof>"
 
-private theorem gap (previous : Option Token) : Clean (separator first previous t) := by
+private theorem gap (previous : Option Token) : Clean (separator previous t) := by
   unfold separator
   cases previous <;> simp only
   · simp [Clean]
   · split
     · simp [Clean]
-    · split <;> simp [Clean,Site.token]
+    · simp [Clean,Site.token]
 
-private theorem ends (h : Clean raw) : ∃ ts, spelling first eof prev raw = ts ++ [eof] ∧ Clean ts := by
+private theorem ends (h : Clean raw) : ∃ ts, spelling eof prev raw = ts ++ [eof] ∧ Clean ts := by
   induction raw generalizing prev with
-  | nil =>
-    simp only [spelling,ending]
-    split
-    · exact ⟨[eof.toSite.token "{",eof.toSite.token "}"],rfl,by simp [Clean,Site.token]⟩
-    · exact ⟨[eof.toSite.token ";",eof.toSite.token "}"],rfl,by simp [Clean,Site.token]⟩
+  | nil => exact ⟨[eof.toSite.token "<line>"],rfl,by simp [Clean,Site.token]⟩
   | cons t ts ih =>
     obtain ⟨xs,spell,plain⟩ := ih (prev := some t) (fun _ m => h _ (.tail _ m))
-    refine ⟨separator first prev t ++ t :: xs,by simp [spelling,spell],?_⟩
+    refine ⟨separator prev t ++ t :: xs,by simp [spelling,spell],?_⟩
     exact List.forall_mem_append.mpr ⟨gap _,List.forall_mem_cons.mpr ⟨h t (.head _),plain⟩⟩
 
 private theorem terminal (h : Clean xs) (last : eof.text = "<eof>") : Terminated (xs ++ [eof]).toArray := by
@@ -127,7 +119,7 @@ theorem whole (scan : Headers.Scanned path first text ts) :
   rw [←last] at raw
   simp only [cursor,List.toList_toArray,raw,List.dropLast_concat]
   refine ⟨kept body,?_⟩
-  obtain ⟨xs,eq,plain⟩ := ends (first := first) (eof := ts.back!) (prev := none) clean
+  obtain ⟨xs,eq,plain⟩ := ends (eof := ts.back!) (prev := none) clean
   rw [eq]
   exact terminal plain (by rw [last]; rfl)
 end
