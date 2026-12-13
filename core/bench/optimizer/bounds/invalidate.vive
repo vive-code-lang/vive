@@ -1,5 +1,5 @@
 # Each stale index must take its checked error edge before the program can return 4.
-proc main in buf index value count ok count:word err -
+pub proc main in buf index value count ok count:word err -
   alloc buf 2 else failed
   set index 0
   set value 0
@@ -47,7 +47,7 @@ failed:
   return err
 end
 
-proc replace in buf:owner ok buf:owner err -
+pub proc replace in buf:owner ok buf:owner err -
   release buf
   alloc buf 0 else failed
   return ok

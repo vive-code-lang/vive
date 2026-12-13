@@ -1,8 +1,8 @@
-import channel
+import std.channel
 
 # Both outcomes enter the same successor. The first load seeds the digest
 # only if it succeeds. The store remains observable through the next load.
-proc probe in data:owner result i after ok data:owner result:word err data:owner result:word
+pub proc probe in data:owner result i after ok data:owner result:word err data:owner result:word
   set result 73
   set i 0
   set after 31
@@ -34,14 +34,14 @@ failed:
 end
 
 # A distinct procedure observes whether the proven store actually executed.
-proc readback in data:owner result:word ok = err =
+pub proc readback in data:owner result:word ok = err =
   load result data 0 else failed
   return ok
 failed:
   return err
 end
 
-proc main in data result i after ok result:word err -
+pub proc main in data result i after ok result:word err -
   alloc data 2 else denied
   branch first outside
 first:

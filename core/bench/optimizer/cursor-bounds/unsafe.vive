@@ -1,5 +1,5 @@
 # A stale output cursor looked below the input cursor before MAX+1 wrapped.
-proc wrap in data:owner result read kept ok data:owner result:word err data:owner result:word
+pub proc wrap in data:owner result read kept ok data:owner result:word err data:owner result:word
   set result 19
   set read 18446744073709551615
   set kept 0
@@ -17,7 +17,7 @@ bad:
 end
 
 # Only one incoming edge establishes kept <= read. A union at the join is wrong.
-proc missing in data:owner result read kept ok data:owner result:word err data:owner result:word
+pub proc missing in data:owner result read kept ok data:owner result:word err data:owner result:word
   set result 19
   set read 0
   set kept 0
@@ -40,7 +40,7 @@ bad:
 end
 
 # A successful load replaces its own index. The old successful address is stale.
-proc stale_index in data:owner result i ok data:owner result:word err data:owner result:word
+pub proc stale_index in data:owner result i ok data:owner result:word err data:owner result:word
   set result 19
   set i 0
   load i data i else bad
@@ -53,7 +53,7 @@ bad:
 end
 
 # The new scratch owner at the same slot is empty.
-proc stale_owner in data:owner result scratch i ok data:owner result:word err data:owner result:word
+pub proc stale_owner in data:owner result scratch i ok data:owner result:word err data:owner result:word
   set result 19
   set i 0
   alloc scratch 1 else failed
@@ -72,7 +72,7 @@ failed:
 end
 
 # The callee changes j after a successful read with i.
-proc cross_call in data:owner result i j ok data:owner result:word err data:owner result:word
+pub proc cross_call in data:owner result i j ok data:owner result:word err data:owner result:word
   set result 19
   set i 0
   set j i
@@ -89,7 +89,7 @@ bad:
   return err
 end
 
-proc new_index in data:owner result:word i:word j:word ok = err =
+pub proc new_index in data:owner result:word i:word j:word ok = err =
   load j data 0 else bad
   return ok
 bad:
@@ -97,7 +97,7 @@ bad:
 end
 
 # The join restores both child results. The right child changes j.
-proc cross_fork in data:owner result i j ok data:owner result:word err data:owner result:word
+pub proc cross_fork in data:owner result i j ok data:owner result:word err data:owner result:word !{spawn}
   set result 19
   set i 0
   set j i
@@ -114,11 +114,11 @@ bad:
   return err
 end
 
-proc keep_data in data:owner result:word ok = err =
+pub proc keep_data in data:owner result:word ok = err =
   return ok
 end
 
-proc step_cursor in i:word j:word ok = err =
+pub proc step_cursor in i:word j:word ok = err =
   add j j 1
   return ok
 end

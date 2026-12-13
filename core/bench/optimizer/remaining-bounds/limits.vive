@@ -1,5 +1,5 @@
 # A branch-selected limit fits even when the external limit is larger.
-proc limited in src:bytes cap:word out?:word ok = out err =
+pub proc limited in src:bytes cap:word out?:word ok = out err =
   locals size:word limit:word at:word room:word value:word sum:word
   bytes.len size src
   set at 0
@@ -31,7 +31,7 @@ done:
   return ok
 end
 
-private proc replace_limit in limit:word new:word ok = err =
+proc replace_limit in limit:word new:word ok = err =
   locals low:word
   set limit new
   and low new 1
@@ -43,7 +43,7 @@ accept:
 end
 
 # Both call outcomes replace a previously bounded limit.
-proc changed_limit in src:bytes new:word out?:word ok = out err =
+pub proc changed_limit in src:bytes new:word out?:word ok = out err =
   locals size:word limit:word at:word room:word value:word sum:word
   bytes.len size src
   set limit size
@@ -72,7 +72,7 @@ done:
 end
 
 # Replacing a zero cursor must not establish order for wrapping subtraction.
-proc changed_cursor in src:bytes new:word out?:word ok = out err =
+pub proc changed_cursor in src:bytes new:word out?:word ok = out err =
   locals limit:word at:word room:word value:word sum:word
   bytes.len limit src
   set at 0
@@ -99,7 +99,7 @@ done:
 end
 
 # Copy cycles and the opposite comparison ordering still carry a bound.
-proc copied_limit in src:bytes cap:word out?:word ok = out err =
+pub proc copied_limit in src:bytes cap:word out?:word ok = out err =
   locals size:word saved:word alias:word limit:word at:word room:word value:word sum:word
   set at 0
   bytes.len size src

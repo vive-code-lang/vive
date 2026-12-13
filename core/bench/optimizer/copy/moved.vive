@@ -1,6 +1,6 @@
 # The source bank moves to a different slot. Its overlapping dynamic copy
 # must snapshot the original words; the other copies are disjoint.
-proc main in source dest moved count result ok result:word err -
+pub proc main in source dest moved count result ok result:word err -
   set count 0
   set result 0
   alloc source 0 else none

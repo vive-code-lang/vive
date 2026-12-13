@@ -1,6 +1,6 @@
 # The loop uses its previous load as the next index. A failed load leaves
 # cursor unchanged, so both the final index and the prefix digest are visible.
-proc main in table cursor digest steps ok cursor:word digest:word steps:word err -
+pub proc main in table cursor digest steps ok cursor:word digest:word steps:word err -
   alloc table 3 else failed
   store table 0 2 else drop
   store table 1 5 else drop

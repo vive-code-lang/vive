@@ -1,6 +1,6 @@
 # A failed left sibling still joins the right child's work. The right child
 # re-enters with a saved word and its final call leaves another on error.
-proc main in left bank value seen ok value:word seen:word err value:word seen:word
+pub proc main in left bank value seen ok value:word seen:word err value:word seen:word !{spawn}
   set value 0
   set seen 0
   fork fail retry with left -> bad inspect
@@ -12,11 +12,11 @@ bad:
   return err
 end
 
-proc fail in left ok = err =
+pub proc fail in left ok = err =
   return err
 end
 
-proc retry in bank value:word seen:word ok = err =
+pub proc retry in bank value:word seen:word ok = err =
   restore value bank -> finish miss
 miss:
   eq seen 0 -> seed bad
@@ -32,7 +32,7 @@ bad:
   return err
 end
 
-proc leave in bank value:word seen:word ok = err =
+pub proc leave in bank value:word seen:word ok = err =
   save bank value
   return err
 end

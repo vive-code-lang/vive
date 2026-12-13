@@ -1,4 +1,4 @@
-proc fill in dst:mutbytes index:word stop:word value:word status?:word cursor?:word bound?:word ok = status cursor bound err =
+pub proc fill in dst:mutbytes index:word stop:word value:word status?:word cursor?:word bound?:word ok = status cursor bound err =
 loop:
   lt index stop -> write done
 write:

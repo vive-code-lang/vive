@@ -1,5 +1,5 @@
 # A saved word survives either a failed allocation or a successful release.
-proc main in bank result other guard ok result:word guard:word err result:word guard:word
+pub proc main in bank result other guard ok result:word guard:word err result:word guard:word
   set result 19
   set guard 3
   save other 91

@@ -1,6 +1,6 @@
 # The callee restores the caller's saved length after releasing the old owner.
 # A failed load on the replacement must preserve the caller's previous word.
-proc main in table length answer tag ok length:word answer:word tag:word err length:word answer:word tag:word
+pub proc main in table length answer tag ok length:word answer:word tag:word err length:word answer:word tag:word
   set answer 71
   set tag 0
   branch nonempty empty
@@ -32,7 +32,7 @@ refused:
   return err
 end
 
-proc replace in table:owner length:word ok = err length:word
+pub proc replace in table:owner length:word ok = err length:word
   release table
   set length 4
   restore length table else refused

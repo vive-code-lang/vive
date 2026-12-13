@@ -1,4 +1,4 @@
-private proc fields in words:span mode:word a:word b:word c:word d:word status:word ok = err =
+proc fields in words:span mode:word a:word b:word c:word d:word status:word ok = err =
   eq mode 1 -> second enter
 enter:
   span.load a words 2 else miss_a
@@ -22,7 +22,7 @@ miss_d:
   return err
 end
 
-proc observe in words:span mode:word out?:word ok = out err =
+pub proc observe in words:span mode:word out?:word ok = out err =
   locals a:word b:word c:word d:word status:word
   set a 11
   set b 22
@@ -46,7 +46,7 @@ digest:
 end
 
 # The two descriptors may refer to different prefixes of the same storage.
-proc extents in left:span right:span out?:word ok = out err =
+pub proc extents in left:span right:span out?:word ok = out err =
   locals a:word b:word c:word
   span.load a left 1 ?
   span.load b left 0 ?
@@ -59,7 +59,7 @@ proc extents in left:span right:span out?:word ok = out err =
   return ok
 end
 
-proc extreme in words:span out?:word ok = out err =
+pub proc extreme in words:span out?:word ok = out err =
   locals a:word b:word c:word
   set a 31
   set b 41
@@ -73,7 +73,7 @@ short:
   return ok
 end
 
-private proc may_fault in words:span out?:word ok = out err =
+proc may_fault in words:span out?:word ok = out err =
   locals a:word b:word c:word
   span.load a words 0 else refused
   span.load b words 1 else boom
@@ -89,7 +89,7 @@ boom:
   fault
 end
 
-proc nested in words:span out?:word ok = out err =
+pub proc nested in words:span out?:word ok = out err =
   locals first:owner second:owner
   owner.from first 7 ?
   owner.from second 8 else one
@@ -104,7 +104,7 @@ one:
   return err
 end
 
-proc owned in n:word out?:word ok = out err =
+pub proc owned in n:word out?:word ok = out err =
   locals data:owner a:word b:word c:word
   owner.new data n ?
   owner.load a data 2 else short
@@ -121,7 +121,7 @@ end
 
 # A branch can enter the middle of the run. A complete read has a different
 # continuation from a short read, and the first word is at a nonzero offset.
-proc picked in words:span middle:word out?:word ok = out err =
+pub proc picked in words:span middle:word out?:word ok = out err =
   locals value:word
   set value 29
   eq middle 1 -> part start
@@ -141,7 +141,7 @@ done:
   return ok
 end
 
-proc borrowed in n:word out?:word ok = out err =
+pub proc borrowed in n:word out?:word ok = out err =
   locals data:owner view:ref<owner> value:word
   owner.new data n ?
   ref.local view data

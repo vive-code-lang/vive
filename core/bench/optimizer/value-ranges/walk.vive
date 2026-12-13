@@ -1,4 +1,4 @@
-private proc write_word in target:word word:word refuse:word ok = err =
+proc write_word in target:word word:word refuse:word ok = err =
   set target word
   eq refuse 0 -> done failed
 done:
@@ -8,7 +8,7 @@ failed:
 end
 
 # The two return edges of the helper deliberately meet before the memory access.
-private proc update in cells:owner limit:word bad:word refuse:word ok = err =
+proc update in cells:owner limit:word bad:word refuse:word ok = err =
   locals i:word value:word scratch:word
   set i 0
   set scratch 0
@@ -29,7 +29,7 @@ failed:
 end
 
 # Observe both the status and all earlier stores, even when update refuses.
-proc run in n:word limit:word bad:word refuse:word digest?:word ok n limit bad refuse digest err n limit bad refuse
+pub proc run in n:word limit:word bad:word refuse:word digest?:word ok n limit bad refuse digest err n limit bad refuse
   locals cells:owner i:word v:word
   owner.new cells n else refused
   set i 0

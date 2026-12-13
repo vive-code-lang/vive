@@ -1,5 +1,5 @@
 # The first input word is the number of following words to fold.
-proc saved_digest in data:owner result count index item ok data:owner result:word err data:owner result:word
+pub proc saved_digest in data:owner result count index item ok data:owner result:word err data:owner result:word
   set result 0
   set count 0
   set index 1

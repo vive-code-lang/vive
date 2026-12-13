@@ -1,6 +1,6 @@
 # Fold a caller-selected interval. A short input returns the partial digest
 # mixed with the index at which the first read failed.
-proc scan in data:owner result cursor stop value ok data:owner result:word err data:owner result:word
+pub proc scan in data:owner result cursor stop value ok data:owner result:word err data:owner result:word
   set result 17
   set cursor 0
   set stop 0

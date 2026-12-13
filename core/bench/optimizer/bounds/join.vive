@@ -1,5 +1,5 @@
 # Only one edge has a successful store. The first load's two edges coincide.
-proc main in buf index result ok result:word err -
+pub proc main in buf index result ok result:word err -
   alloc buf 2 else failed
   set result 0
   branch known unknown

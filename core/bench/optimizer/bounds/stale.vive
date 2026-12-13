@@ -1,5 +1,5 @@
 # One incoming path overwrites the tested index; later the extent operand changes.
-proc main in buf n i score ok score:word err -
+pub proc main in buf n i score ok score:word err -
   branch small large
 small:
   set n 2

@@ -1,6 +1,6 @@
 # The loop count and both owners are established after entry. The returned
 # digest observes the first fault, its last value, and all completed stores.
-proc transform_frame in data:owner result src dst request sl dl i value reason j ok data:owner result:word err data:owner result:word
+pub proc transform_frame in data:owner result src dst request sl dl i value reason j ok data:owner result:word err data:owner result:word
   set result 0
   set request 0
   set sl 0

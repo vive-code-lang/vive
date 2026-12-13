@@ -1,5 +1,5 @@
 # Expose the original partial-write state at the first refused field.
-proc fill in dst:mutbytes index:word count:word value:word status?:word cursor?:word left?:word ok = status cursor left err =
+pub proc fill in dst:mutbytes index:word count:word value:word status?:word cursor?:word left?:word ok = status cursor left err =
 repeat:
   bytes.write dst index u16le value else short
   add index index 2

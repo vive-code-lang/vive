@@ -1,7 +1,7 @@
-import channel
+import std.channel
 
 # The two live allocations have different extents but the same first cell.
-proc probe in data:owner result scratch ok data:owner result:word err data:owner result:word
+pub proc probe in data:owner result scratch ok data:owner result:word err data:owner result:word
   set result 0
   branch small large
 small:
@@ -22,13 +22,13 @@ failed:
   return err
 end
 
-proc poll in data:owner result:word scratch:owner ok = err =
+pub proc poll in data:owner result:word scratch:owner ok = err =
   channel.peer-closed -> done done
 done:
   return ok
 end
 
-proc main in data result scratch ok result:word err -
+pub proc main in data result scratch ok result:word err -
   alloc data 0 else denied
   call probe -> done bad
 done:

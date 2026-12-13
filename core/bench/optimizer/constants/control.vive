@@ -1,6 +1,6 @@
 # A proven branch precedes a diamond with two distinct shift counts. The
 # loop's index changes on its backedge, and both call exits change x.
-proc main in x shift i total ok x:word total:word err -
+pub proc main in x shift i total ok x:word total:word err -
   set x 18446744073709551615
   add x x 1
   ctz shift x
@@ -34,7 +34,7 @@ impossible:
   return err
 end
 
-proc adjust in x:word ok x:word err x:word
+pub proc adjust in x:word ok x:word err x:word
   eq x 9 -> valid other
 valid:
   branch inc dec

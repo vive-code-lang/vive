@@ -1,8 +1,8 @@
-import channel
+import std.channel
 
 # A successful read of the original owner cannot exclude a failure on its
 # replacement. The failure edge queries the channel and must prevent export.
-proc probe in data:owner result spare ok data:owner result:word err data:owner result:word
+pub proc probe in data:owner result spare ok data:owner result:word err data:owner result:word
   set result 0
   load result data 0 else failed
   call replace -> read failed
@@ -17,7 +17,7 @@ failed:
   return err
 end
 
-proc replace in data:owner result:word spare ok = err =
+pub proc replace in data:owner result:word spare ok = err =
   alloc spare 0 else failed
   release data
   move spare data
@@ -26,7 +26,7 @@ failed:
   return err
 end
 
-proc main in data result spare ok result:word err result:word
+pub proc main in data result spare ok result:word err result:word
   alloc data 1 else denied
   call probe -> done failed
 done:

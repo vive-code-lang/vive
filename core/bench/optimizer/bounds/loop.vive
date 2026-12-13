@@ -1,5 +1,5 @@
 # The initial store establishes the dynamic index on every trip around the loop.
-proc main in buf index remaining total value ok total:word err -
+pub proc main in buf index remaining total value ok total:word err -
   alloc buf 4 else failed
   branch first last
 first:

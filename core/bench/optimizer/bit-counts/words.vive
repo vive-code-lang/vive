@@ -1,17 +1,17 @@
-proc count_ends in x:word high?:word low?:word ok = high low err =
+pub proc count_ends in x:word high?:word low?:word ok = high low err =
   clz high x
   ctz low x
   return ok
 end
 
-proc count_literals in high?:word low?:word ok = high low err =
+pub proc count_literals in high?:word low?:word ok = high low err =
   clz high 0
   ctz low 0x8000000000000000
   return ok
 end
 
 # In either loop order, both modified words are observable on return.
-proc shift_frame in x:word seed:word acc?:word leftover?:word ok = acc leftover err =
+pub proc shift_frame in x:word seed:word acc?:word leftover?:word ok = acc leftover err =
   set acc seed
   set leftover x
 loop:
@@ -24,7 +24,7 @@ done:
   return ok
 end
 
-proc jump_into_loop in x:word seed:word partial:word acc?:word leftover?:word ok = acc leftover err =
+pub proc jump_into_loop in x:word seed:word partial:word acc?:word leftover?:word ok = acc leftover err =
   set acc seed
   set leftover x
   eq partial 1 -> shift loop
@@ -41,7 +41,7 @@ done:
 end
 
 # An extra observable update keeps the source loop intact.
-proc observable_steps in x:word acc?:word parity?:word ok = acc parity err =
+pub proc observable_steps in x:word acc?:word parity?:word ok = acc parity err =
   set acc 0
   set parity 0
 loop:

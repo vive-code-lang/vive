@@ -1,6 +1,6 @@
 # Both paths enter pop. The adjacent push sees 73. The other predecessor
 # overwrites source, but must still pop the 37 saved before the branch.
-proc main in row source prior tag ok row:word source:word prior:word tag:word err -
+pub proc main in row source prior tag ok row:word source:word prior:word tag:word err -
   set row 11
   set source 37
   set prior 0

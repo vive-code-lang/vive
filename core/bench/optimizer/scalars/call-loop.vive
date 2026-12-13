@@ -1,4 +1,4 @@
-proc main in item index digest ok digest:word err -
+pub proc main in item index digest ok digest:word err -
   set item 0
   set index 0
   set digest 0
@@ -19,7 +19,7 @@ failed:
   return err
 end
 
-proc roundtrip in item:word ok item:word err item:word
+pub proc roundtrip in item:word ok item:word err item:word
   save item item
   restore item item -> done failed
 done:

@@ -1,5 +1,5 @@
 # Sum interior probes in a shrinking interval, then read a separately supplied index.
-private proc walk in data:owner n:word side:word last:word total?:word ok data n side last total err data n side last
+proc walk in data:owner n:word side:word last:word total?:word ok data n side last total err data n side last
   locals view:span base:word count:word half:word mid:word value:word
   span.open view data 0 n else empty
   set base 0
@@ -27,7 +27,7 @@ empty:
   return err
 end
 
-proc run in n:word side:word last:word total?:word ok n side last total err n side last
+pub proc run in n:word side:word last:word total?:word ok n side last total err n side last
   locals data:owner i:word value:word
   owner.new data n else refused
   set i 0

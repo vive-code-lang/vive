@@ -1,6 +1,6 @@
 # Accumulate the words observed before and after each carrier, index, owner,
 # or incoming edge changes. A failed access must leave its destination alone.
-proc main in data side idx carrier observed result ok result:word err -
+pub proc main in data side idx carrier observed result ok result:word err -
   set idx 0
   set carrier 7
   set observed 0
@@ -55,7 +55,7 @@ failed:
   return err
 end
 
-proc replace in data:owner side:owner ok = err =
+pub proc replace in data:owner side:owner ok = err =
   copy data 1 side 0 1 else failed
   return ok
 failed:

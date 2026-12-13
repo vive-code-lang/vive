@@ -1,5 +1,5 @@
 # Each tested success edge permits the first access through this (owner, index).
-proc main in buf n i value scratch ok value:word err -
+pub proc main in buf n i value scratch ok value:word err -
   branch small large
 small:
   set n 2

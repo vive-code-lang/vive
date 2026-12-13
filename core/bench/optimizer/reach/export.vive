@@ -1,8 +1,8 @@
-import channel
+import std.channel
 
 # At the export boundary the constant selects the plain load or its real
 # bounds error, while the runtime branch can actually reach the FIFO adapter.
-proc constant in data:owner result ok data:owner result:word err data:owner result:word
+pub proc constant in data:owner result ok data:owner result:word err data:owner result:word
   set result 7
   eq result 7 -> read peer
 read:
@@ -14,7 +14,7 @@ peer:
   tail poll
 end
 
-proc runtime in data:owner result ok data:owner result:word err data:owner result:word
+pub proc runtime in data:owner result ok data:owner result:word err data:owner result:word
   set result 7
   branch done peer
 done:
@@ -23,7 +23,7 @@ peer:
   tail poll
 end
 
-proc poll in data:owner result:word ok = err =
+pub proc poll in data:owner result:word ok = err =
   channel.peer-closed -> closed open
 closed:
   return ok
@@ -32,7 +32,7 @@ open:
 end
 
 # Save forwarding bypasses the restore and its failure edge.
-proc saved in data:owner result ok data:owner result:word err data:owner result:word
+pub proc saved in data:owner result ok data:owner result:word err data:owner result:word
   set result 0
   save result 73
   restore result result -> done peer
@@ -43,7 +43,7 @@ peer:
 end
 
 # A second predecessor can enter the same restore with an empty stack.
-proc shared_restore in data:owner result ok data:owner result:word err data:owner result:word
+pub proc shared_restore in data:owner result ok data:owner result:word err data:owner result:word
   set result 0
   branch push pop
 push:

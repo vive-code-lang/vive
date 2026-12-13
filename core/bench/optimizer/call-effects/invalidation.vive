@@ -1,4 +1,4 @@
-proc main in work index carrier kept result observed ok result:word err -
+pub proc main in work index carrier kept result observed ok result:word err -
   alloc work 1 else denied
   alloc kept 2 else one
   store kept 0 13 else two
@@ -28,7 +28,7 @@ end
 
 # The memory belongs to the caller on both exits, but the cell index and
 # an old result carrier are both in the callee's mutable argument prefix.
-proc exercise in work:owner index:word carrier:word kept:owner result:word observed:word ok = err =
+pub proc exercise in work:owner index:word carrier:word kept:owner result:word observed:word ok = err =
   load carrier kept 0 else failed
   load observed kept index else failed
   call mutate with work index carrier -> inspect inspect
@@ -45,7 +45,7 @@ failed:
   return err
 end
 
-proc mutate in work:owner index:word carrier:word ok = err =
+pub proc mutate in work:owner index:word carrier:word ok = err =
   branch normal rejected
 normal:
   set index 1

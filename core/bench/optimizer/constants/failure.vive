@@ -1,6 +1,6 @@
 # A failed load or restore leaves its old destination intact. Success
 # replaces the word, even when the optimizer knew its previous value.
-proc main in buf x index total ok x:word total:word err -
+pub proc main in buf x index total ok x:word total:word err -
   set x 13
   set index 0
   set total 0

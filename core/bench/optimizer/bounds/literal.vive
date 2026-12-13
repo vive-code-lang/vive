@@ -1,5 +1,5 @@
 # Successful allocation covers both endpoint cells, and excludes its exact length.
-proc main in buf result first ok result:word err -
+pub proc main in buf result first ok result:word err -
   alloc buf 2 else failed
   set result 0
   set first 0
