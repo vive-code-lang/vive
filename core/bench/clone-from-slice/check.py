@@ -86,21 +86,21 @@ for i,(case,line) in enumerate(zip(normal+denied,raw+faults,strict=True)):
         refs.append((row, call))
 count = check_history(issuer, src, out, refs)
 reference = f"{count} complete clone-from histories"
-lib=os.path.relpath(here.parents[1]/'std/slice_clone.vive',out)
+lib="std.slice_clone (CloneFrom, CloneFromVisit, slice_clone_from, slice_clone_from_next)\nimport std.owned_vector (Vector)"
 itemlib=os.path.relpath(here.parent/'slice-fill/item.vive',out)
 negatives={
-'crossed':('scoped record belongs to a different view','''proc bad in a:slice<word> b:slice<word> scan:CloneFrom<word>@a ok a b err a b
+'crossed':('scoped record belongs to a different view','''pub proc bad(a:slice<word>, b:slice<word>, scan:CloneFrom<word>@a) ok a b err a b
   locals visit:CloneFromVisit<word>@b old:word item:ref<word>
   call slice_clone_from_next<word> b scan visit old item else failed
   fault
 failed:
   fault
 end'''),
-'abandoned':('disposer','''proc bad in a:slice<FillItem> visit:CloneFromVisit<FillItem>@a ok a err a
+'abandoned':('disposer','''pub proc bad(a:slice<FillItem>, visit:CloneFromVisit<FillItem>@a) ok a err a
   drop visit
   return ok
 end'''),
-'aliased':('has a live read span or reference','''proc bad in vec:Vector<word> ok vec err vec
+'aliased':('has a live read span or reference','''pub proc bad(vec:Vector<word>) ok vec err vec
   locals src:slice<word> scan:CloneFrom<word>@src
   slice.open src vec 0 1 else failed
   call slice_clone_from<word> src vec 0 1 scan else failed
@@ -111,7 +111,7 @@ end''')}
 errors={}
 for name,(reason,body) in negatives.items():
     file=out/(name+'.vive')
-    file.write_text('import '+lib+'\nimport '+itemlib+'\n'+body+'\n')
+    file.write_text(f'import {lib}\nimport "{itemlib}" (FillItem)\n{body}\n')
     for check,argv in [('check',[bins/'vive','check',file]),('export',[bins/'nativeC','export',file,'bad','abi_bad'])]:
         p=subprocess.run(argv,capture_output=True,text=True)
         assert p.returncode==1 and reason in p.stderr,(name,check,p.stderr)

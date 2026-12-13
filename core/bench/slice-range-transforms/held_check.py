@@ -28,13 +28,14 @@ for i,((c,d),line) in enumerate(zip(trials,raw.splitlines(),strict=True)):
         v=json.loads(run(bins/"nativeC","reference",src,"held_ranges",*map(str,c),*flags,"--fuel","3000000"))
         assert v==dict(status="ok" if expected[0] else "err",result=expected[1] if expected[0] else None);refs.append((c,d,v))
 (out/"reference.json").write_text(json.dumps(refs)+"\n")
-lib=os.path.relpath(core/"std/slice_range_transfer.vive",out)
+lib=("std.slice_range_transfer (vector_copy_within, vector_swap_disjoint_slices, vector_swap_with_slice)\n"
+     "import std.owned_vector (Vector)")
 negative={
-    "same-owner":("duplicate slot in call","""proc bad in v:Vector<owner> a:word b:word c:word d:word ok = err =
+    "same-owner":("duplicate slot in call","""pub proc bad(v:Vector<owner>, a:word, b:word, c:word, d:word) ok = err =
   call vector_swap_with_slice<owner> v a b v c d ?
   return ok
 end"""),
-    "live-slice":("live","""proc bad in v:Vector<word> a:word b:word c:word d:word ok = err =
+    "live-slice":("live","""pub proc bad(v:Vector<word>, a:word, b:word, c:word, d:word) ok = err =
   locals part:slice<word>
   slice.open part v a b else refused
   call vector_swap_disjoint_slices<word> v a b c d else held
@@ -45,7 +46,7 @@ held:
 refused:
   return err
 end"""),
-    "copy-owner":("word","""proc bad in v:Vector<owner> a:word b:word d:word ok = err =
+    "copy-owner":("does not permit copying","""pub proc bad(v:Vector<owner>, a:word, b:word, d:word) ok = err =
   call vector_copy_within v a b d ?
   return ok
 end"""),

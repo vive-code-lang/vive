@@ -1,7 +1,7 @@
-import ../../std/slice_search_by.vive
+import std.slice_search_by (SearchProbe, SliceSearch, slice_binary_search_by, slice_partition_answer, slice_search_answer, slice_search_key_answer, slice_search_probe, slice_search_result)
 
 # Each allocated resident stores its projected key and its original index.
-private proc compare in raw:word needle:word mode:word step:word order?:word ok = order err =
+proc compare(raw:word, needle:word, mode:word, step:word, order?:word) ok = order err =
   locals key:word target:word reversed:word
   shr key raw 1
   select.eq key mode 2 key raw
@@ -25,7 +25,7 @@ end
 
 # Report the result and the requested ordinal of the comparison trace. Asking
 # for every ordinal lets the receiver compare each original index and decision.
-proc search_trace in n:word needle:word mode:word wanted:word out?:word ok = out err =
+pub proc search_trace(n:word, needle:word, mode:word, wanted:word, out?:word) ok = out err =
   locals cells:buffer<owner> data:slice<owner> scan:SliceSearch<owner>@data pending:SearchProbe<owner>@data item:ref<owner> key_ref:ref<word> target_ref:ref<word> box:owner i:word raw:word alt:word id:word order:word before:word step:word token:word packed:word bad:word pos:word found:word
   buffer.init cells n else refused
   set i 0

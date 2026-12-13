@@ -93,15 +93,15 @@ for word in (True,False):
                              partial=partial,releases=released,reference=len(refs))
 # A visit cannot be dropped, forged, or consumed with a loan to its seed outstanding.
 negatives={
-    'drop-visit':('disposer',"""proc bad in visit:SliceFillVisit<word> ok - err -
+    'drop-visit':('disposer',"""pub proc bad(visit:SliceFillVisit<word>) ok - err -
   drop visit
   return ok
 end"""),
-    'private-seed':('private',"""proc bad in edit:ref<SliceFillClone<word>> found?:ref<word>@edit ok = found err =
+    'private-seed':('private',"""pub proc bad(edit:ref<SliceFillClone<word>>, found?:ref<word>@edit) ok = found err =
   ref.field found edit seed
   return ok
 end"""),
-    'borrowed-seed':('live read span or reference',"""proc bad in visit:SliceFillCloneVisit<word> old:word edit?:SliceFillClone<word> ok edit err visit old
+    'borrowed-seed':('live read span or reference',"""pub proc bad(visit:SliceFillCloneVisit<word>, old:word, edit?:SliceFillClone<word>) ok edit err visit old
   locals anchor:ref<SliceFillCloneVisit<word>> seed:ref<word>
   ref.local anchor visit
   call slice_fill_seed<word> anchor seed else end_anchor
@@ -120,7 +120,8 @@ end"""),
 refusals={}
 for label,(expected,body) in negatives.items():
     src=OUT/(label+'.vive')
-    src.write_text('import '+os.path.relpath(CORE/'std/slice_fill.vive',OUT)+'\n'+body+'\n')
+    src.write_text('import std.slice_fill (SliceFillClone, SliceFillCloneVisit, SliceFillVisit, '
+                   'slice_fill_clone_put, slice_fill_seed)\n'+body+'\n')
     for action,args in [('check',[bins/'vive','check',src]),('export',[bins/'nativeC','export',src,'bad','bad'])]:
         result=sp.run(args,text=True,capture_output=True)
         assert result.returncode==1 and expected in result.stderr.lower(),(action,label,result.stderr)

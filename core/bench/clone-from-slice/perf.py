@@ -27,15 +27,15 @@ def run(argv):
     return p.stdout
 def write(name,data): (out/(name+'.json')).write_text(json.dumps(data,indent=2)+'\n')
 
-(out/'word_item.vive').write_text('''proc make_item in tag:word item?:word ok = item err =
+(out/'word_item.vive').write_text('''pub proc make_item(tag:word, item?:word) ok = item err =
   set item tag
   return ok
 end
-proc assign_item in old:word seed:ref<word> kind:word ok = err =
+pub proc assign_item(old:word, seed:ref<word>, kind:word) ok = err =
   ref.word old seed
   return ok
 end
-proc settle in item:word h:word ok h err h
+pub proc settle(item:word, h:word) ok h err h
   mul h h 33
   add h h item
   drop item

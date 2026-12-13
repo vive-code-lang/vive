@@ -1,6 +1,7 @@
-import ../../../std/slice_iter.vive
+import std.slice_iter (SliceIter, slice_iter, slice_iter_as_slice, slice_iter_clone, slice_iter_next, slice_iter_next_back, slice_iter_nth, slice_iter_nth_back)
+import std.owned_vector (Vector)
 
-private proc iter_walk<T:ord> in data:slice<T> iter:SliceIter<T>@data pivot:ref<T> mode:word h:word ok = err =
+proc iter_walk<T:ord>(data:slice<T>, iter:SliceIter<T>@data, pivot:ref<T>, mode:word, h:word) ok = err =
   locals item:ref<T> code:word back:word mixed:word stride:word
   select.eq back mode 2 1 0
   select.eq back mode 5 1 back
@@ -32,7 +33,7 @@ done:
   return ok
 end
 
-private proc iter_probe<T:ord> in data:slice<T> iter:SliceIter<T>@data pivot:ref<T> mode:word h:word ok = err =
+proc iter_probe<T:ord>(data:slice<T>, iter:SliceIter<T>@data, pivot:ref<T>, mode:word, h:word) ok = err =
   locals clone:SliceIter<T>@data item:ref<T> view:slice<T> len:word skip:word code:word
   eq mode 6 -> clone_one exhaust
 clone_one:
@@ -66,7 +67,7 @@ refused:
   return err
 end
 
-private proc traverse<T:ord> in data:slice<T> mode:word h?:word ok = h err =
+proc traverse<T:ord>(data:slice<T>, mode:word, h?:word) ok = h err =
   locals iter:SliceIter<T>@data pivot:ref<T> first:ref<T> n:word mid:word code:word
   set h 7
   slice.len n data
@@ -104,7 +105,7 @@ invalid:
   return err
 end
 
-proc iter_word in n:word mode:word h?:word ok = h err =
+pub proc iter_word(n:word, mode:word, h?:word) ok = h err =
   locals vec:Vector<word> i:word id:word item:word data:slice<word>
   buffer.init vec n else refused
   set i 0
@@ -133,7 +134,7 @@ bad_item:
   jump discard
 end
 
-proc iter_owner in n:word mode:word h?:word ok = h err =
+pub proc iter_owner(n:word, mode:word, h?:word) ok = h err =
   locals vec:Vector<owner> i:word id:word item:owner data:slice<owner> tail:word
   buffer.init vec n else refused
   set i 0

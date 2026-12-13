@@ -1,8 +1,9 @@
-import ../../std/slice_range_transfer.vive
+import std.slice_range_transfer (vector_swap_disjoint_slices, vector_swap_with_slice)
+import std.owned_vector (Vector)
 
-resource Duty payload:owner
+pub resource Duty payload:owner
 
-private proc make in tag:word item?:Duty ok = item err =
+proc make(tag:word, item?:Duty) ok = item err =
   locals data:owner tail:word
   xor tail tag 90
   owner.from data tag tail ?
@@ -10,7 +11,7 @@ private proc make in tag:word item?:Duty ok = item err =
   return ok
 end
 
-private proc settle in item:Duty h:word ok h err h
+proc settle(item:Duty, h:word) ok h err h
   locals data:owner tag:word
   unpack item data
   owner.load tag data 0 else malformed
@@ -23,7 +24,7 @@ malformed:
   return err
 end
 
-private proc make_range in vec:Vector<Duty> n:word base:word same:word ok = err =
+proc make_range(vec:Vector<Duty>, n:word, base:word, same:word) ok = err =
   locals i:word tag:word item:Duty h:word
   set i 0
 next:
@@ -46,7 +47,7 @@ done:
   return ok
 end
 
-private proc settle_range in vec:Vector<Duty> h:word ok h err h
+proc settle_range(vec:Vector<Duty>, h:word) ok h err h
   locals item:Duty
 next:
   buffer.take vec item else empty
@@ -57,7 +58,7 @@ done:
   return ok
 end
 
-proc held_ranges in n:word m:word a:word b:word c:word d:word mode:word same:word result?:word ok = result err =
+pub proc held_ranges(n:word, m:word, a:word, b:word, c:word, d:word, mode:word, same:word, result?:word) ok = result err =
   locals left:Vector<Duty> right:Vector<Duty> base:word h:word
   set h 0
   buffer.init left n else refused

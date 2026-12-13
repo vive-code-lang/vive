@@ -8,17 +8,14 @@ HERE = Path(__file__).resolve().parent
 def render(output, *, borrowed, word=False, clocks=""):
     source = (HERE / "owners.vive").read_text()
     if borrowed:
-        first = source.index("private proc assign_range")
-        last = source.index("private proc release_table")
+        first = source.index("proc assign_range")
+        last = source.index("proc release_table")
         provider = (HERE / "borrowed_range.vive.in").read_text()
         source = source[:first] + provider + "\n" + source[last:]
-        source = source.replace("import ../../std/slice_clone.vive",
-                                "import ../../std/slice_clone.vive\nimport ../../std/slice_clone_by.vive")
-    for module in ["slice_clone", "slice_clone_by"]:
-        name = f"../../std/{module}.vive"
-        source = source.replace("import " + name, "import " + os.path.relpath(HERE / name, output))
+        source = "import std.slice_clone_by (clone_resident_from, slice_clone_from_by)\n" + source
     item = "word_item.vive" if word else os.path.relpath(HERE.parent / "slice-fill/item.vive", output)
-    source = source.replace("import ../slice-fill/item.vive", "import " + item + "\n" + clocks)
+    source = source.replace('"../slice-fill/item.vive"', f'"{item}"')
+    source += "\n" + clocks + "\n"
     if word:
-        source = source.replace("FillItem", "word")
+        source = source.replace("(FillItem, ", "(").replace("FillItem", "word")
     return source

@@ -1,8 +1,9 @@
-import ../../std/slice_iter.vive
+import std.slice_iter (SliceIter, slice_iter, slice_iter_nth, slice_iter_nth_back)
+import std.owned_vector (Vector, vector_pop, vector_release_empty)
 
-resource Duty payload:owner
+pub resource Duty payload:owner
 
-private proc push in vec:Vector<Duty> id:word ok = err =
+proc push(vec:Vector<Duty>, id:word) ok = err =
   locals item:Duty box:owner tail:word
   xor tail id 90
   owner.from box id tail ?
@@ -17,7 +18,7 @@ end
 
 # The yielded element survives the iterator position. The vector still owns
 # both original obligations, which this client settles explicitly at the end.
-proc held_trace in a:word b:word skip:word back:word result?:word ok = result err =
+pub proc held_trace(a:word, b:word, skip:word, back:word, result?:word) ok = result err =
   locals vec:Vector<Duty> data:slice<Duty> it:SliceIter<Duty>@data item:Duty held:ref<Duty> box:owner payload:ref<owner> n:word h:word flag:word id:word
   set n 2
   set flag 0

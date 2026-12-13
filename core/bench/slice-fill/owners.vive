@@ -1,7 +1,8 @@
-import ../../std/slice_fill.vive
-import item.vive
+import std.slice_fill (SliceFill, SliceFillClone, SliceFillCloneVisit, slice_fill, slice_fill_cancel, slice_fill_clone_next, slice_fill_clone_put, slice_fill_finish, slice_fill_last, slice_fill_remaining, slice_fill_replace, slice_fill_seed, slice_fill_with)
+import std.owned_vector (Vector)
+import "item.vive" (FillItem, assign_item, make_item, settle)
 
-private proc generated in vec:Vector<FillItem> first:word stop:word halt:word edge:word visited:word ok = err =
+proc generated(vec:Vector<FillItem>, first:word, stop:word, halt:word, edge:word, visited:word) ok = err =
   locals scan:SliceFill<FillItem> anchor:ref<SliceFill<FillItem>> spare:word tag:word item:FillItem ignored:word
   set ignored 0
   call slice_fill_with<FillItem> vec first stop scan else invalid
@@ -38,7 +39,7 @@ done:
   return ok
 end
 
-private proc cloned in vec:Vector<FillItem> first:word stop:word halt:word mode:word edge:word visited:word ok = err =
+proc cloned(vec:Vector<FillItem>, first:word, stop:word, halt:word, mode:word, edge:word, visited:word) ok = err =
   locals edit:SliceFillClone<FillItem> visit:SliceFillCloneVisit<FillItem> old:FillItem seed:FillItem anchor:ref<SliceFillCloneVisit<FillItem>> source:ref<FillItem> tag:word ignored:word
   set ignored 0
   set tag 19
@@ -85,7 +86,7 @@ done:
   return ok
 end
 
-proc filled in n:word first:word stop:word mode:word halt:word result?:word ok = result err =
+pub proc filled(n:word, first:word, stop:word, mode:word, halt:word, result?:word) ok = result err =
   locals vec:Vector<FillItem> i:word tag:word h:word edge:word visited:word item:FillItem
   buffer.init vec n else refused
   set i 0

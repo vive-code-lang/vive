@@ -49,17 +49,17 @@ def sample_cases():
 
 
 def refusals(tmp):
-    imp = os.path.relpath(CORE/"std/slice_match.vive", tmp)
+    imp = 'std.slice_match (slice_equal, slice_strip_prefix, slice_strip_suffix)\nimport std.owned_vector (Vector)'
     bad = [
         ("record Item order rank:word payload:word derive copy forget\n"
-         "proc bad in a:slice<Item> b:slice<Item> same?:word ok = same err =\n"
+         "pub proc bad(a:slice<Item>, b:slice<Item>, same?:word) ok = same err =\n"
          "  call slice_equal<Item> a b same else miss\n  return ok", "key bound"),
-        ("proc bad in vec:Vector<word> ok = err =\n"
+        ("pub proc bad(vec:Vector<word>) ok = err =\n"
          "  locals data:slice<word> pat:slice<word> rest:slice<word> n:word\n"
          "  slice.open data vec 0 0 else no_data\n  slice.open pat vec 0 0 else no_pattern\n"
          "  call slice_strip_prefix<word> data pat rest else miss\n  drop pat\n"
          "  drop data\n  slice.len n rest\n  fault\nno_data:\n  fault\nno_pattern:\n  fault", "live read span or reference"),
-        ("proc bad in data:slice<word> pat:slice<word> rest?:slice<word>@pat ok = rest err =\n"
+        ("pub proc bad(data:slice<word>, pat:slice<word>, rest?:slice<word>@pat) ok = rest err =\n"
          "  call slice_strip_suffix<word> data pat rest else miss\n  return ok", "must derive from"),
     ]
     for src, reason in bad:

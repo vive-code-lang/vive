@@ -1,6 +1,7 @@
-import ../../std/slice_fill.vive
+import std.slice_fill (slice_fill, slice_fill_words)
+import std.owned_vector (Vector)
 
-proc fill_words in n:word first:word stop:word value:word result?:word ok = result err =
+pub proc fill_words(n:word, first:word, stop:word, value:word, result?:word) ok = result err =
   locals vec:Vector<word> i:word item:word h:word
   buffer.init vec n else refused
   set i 0

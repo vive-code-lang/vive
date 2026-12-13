@@ -1,6 +1,7 @@
-import ../../std/slice_iter.vive
+import std.slice_iter (SliceIter, slice_iter, slice_iter_as_slice, slice_iter_clone, slice_iter_len, slice_iter_next, slice_iter_next_back, slice_iter_nth, slice_iter_nth_back)
+import std.owned_vector (Vector)
 
-private proc read_borrow in item:ref<owner> h:word ok = err =
+proc read_borrow(item:ref<owner>, h:word) ok = err =
   locals tag:word tail:word
   ref.load tag item 0 ?
   ref.load tail item 1 ?
@@ -13,7 +14,7 @@ end
 
 # Hold the first item while advancing and dropping its cloned position.
 # The original position stays at its initial endpoint.
-private proc clone_read in data:slice<owner> iter:SliceIter<owner>@data h:word ok = err =
+proc clone_read(data:slice<owner>, iter:SliceIter<owner>@data, h:word) ok = err =
   locals copy:SliceIter<owner>@data held:ref<owner> last:ref<owner>
   call slice_iter_clone<owner> data iter copy ?
   call slice_iter_next<owner> data copy held else empty
@@ -32,7 +33,7 @@ bad:
   return err
 end
 
-private proc walk in data:slice<owner> skip:word mode:word h:word ok = err =
+proc walk(data:slice<owner>, skip:word, mode:word, h:word) ok = err =
   locals iter:SliceIter<owner>@data item:ref<owner> view:slice<owner> initial:slice<owner> remaining:word n:word step:word back:word
   call slice_iter<owner> data iter ?
   call clone_read data iter h else bad_iter
@@ -100,7 +101,7 @@ bad_held:
   return err
 end
 
-proc iter_trace in n:word first:word amount:word skip:word mode:word result?:word ok = result err =
+pub proc iter_trace(n:word, first:word, amount:word, skip:word, mode:word, result?:word) ok = result err =
   locals vec:Vector<owner> item:owner data:slice<owner> i:word tail:word h:word
   buffer.init vec n ?
   set i 0

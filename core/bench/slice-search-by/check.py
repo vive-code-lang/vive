@@ -53,20 +53,20 @@ def verify(row, value):
 
 def negatives(tmp):
     cases = {
-        "crossed": ("different view", """proc bad in a:slice<word> b:slice<word> p:SearchProbe<word>@a order:word ok = err =
+        "crossed": ("different view", """pub proc bad(a:slice<word>, b:slice<word>, p:SearchProbe<word>@a, order:word) ok = err =
   locals s:SliceSearch<word>@b
   call slice_search_answer<word> b p order s -> invalid invalid"""),
-        "crossed-key": ("different view", """proc bad in a:slice<word> b:slice<word> p:SearchProbe<word>@a k:ref<word> t:ref<word> ok = err =
+        "crossed-key": ("different view", """pub proc bad(a:slice<word>, b:slice<word>, p:SearchProbe<word>@a, k:ref<word>, t:ref<word>) ok = err =
   locals s:SliceSearch<word>@b
   call slice_search_key_answer<word,word> b p k t s -> invalid invalid"""),
-        "forged": ("private to its module", """proc bad in a:slice<word> base:word mid:word size:word p?:SearchProbe<word>@a ok a p err =
+        "forged": ("private to its module", """pub proc bad(a:slice<word>, base:word, mid:word, size:word, p?:SearchProbe<word>@a) ok a p err =
   pack p base mid size
   return ok"""),
-        "unfinished": ("expected SliceSearch", """proc bad in a:slice<word> p:SearchProbe<word>@a ok = err =
+        "unfinished": ("expected SliceSearch", """pub proc bad(a:slice<word>, p:SearchProbe<word>@a) ok = err =
   locals pos:word found:word
   call slice_search_result<word> a p pos found -> invalid invalid"""),
     }
-    lib = os.path.relpath(CORE / "std/slice_search_by.vive", tmp)
+    lib = 'std.slice_search_by (SearchProbe, SliceSearch, slice_search_answer, slice_search_key_answer, slice_search_result)'
     for name, (diagnostic, body) in cases.items():
         f = tmp / (name + ".vive")
         terminal = "\ninvalid:\n  fault" if name != "forged" else ""

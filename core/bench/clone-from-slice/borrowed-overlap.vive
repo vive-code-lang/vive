@@ -1,14 +1,14 @@
-import ../../std/slice_clone_by.vive
+import std.slice_clone_by (clone_resident_from, slice_clone_from_by)
 
 record Cloner count:word
-private proc clone_word in policy:Cloner src:ref<word> dst:word ok = err =
+proc clone_word(policy:Cloner, src:ref<word>, dst:word) ok = err =
   add policy.count policy.count 1
   dup dst src
   return ok
 end
 bind clone_resident_from<Cloner,word> clone_word
 
-private proc siblings in left:mutslice<word> right:mutslice<word> policy:Cloner ok = err =
+proc siblings(left:mutslice<word>, right:mutslice<word>, policy:Cloner) ok = err =
   locals src:slice<word>
   slice.view src right ?
   call slice_clone_from_by right src policy else held
@@ -19,7 +19,7 @@ held:
   return err
 end
 
-proc run in answer?:word ok answer err -
+pub proc run(answer?:word) ok answer err -
   locals data:buffer<word> cloner:Cloner n:word value:word last:word
   buffer.init data 4 ?
   set value 9

@@ -1,6 +1,6 @@
-resource FillItem payload:owner
+pub resource FillItem payload:owner
 
-proc make_item in tag:word item?:FillItem ok = item err =
+pub proc make_item(tag:word, item?:FillItem) ok = item err =
   locals data:owner tail:word
   xor tail tag 90
   owner.from data tag tail ?
@@ -8,7 +8,7 @@ proc make_item in tag:word item?:FillItem ok = item err =
   return ok
 end
 
-proc item_tag in item:ref<FillItem> tag:word ok = err =
+pub proc item_tag(item:ref<FillItem>, tag:word) ok = err =
   locals data:ref<owner>
   ref.field data item payload
   ref.load tag data 0 else failed
@@ -20,7 +20,7 @@ failed:
 end
 
 # One clone_from reuses the original allocation; the other creates a replacement.
-proc assign_item in old:FillItem seed:ref<FillItem> kind:word ok = err =
+pub proc assign_item(old:FillItem, seed:ref<FillItem>, kind:word) ok = err =
   locals tag:word tail:word data:owner other:FillItem
   set tag 0
   call item_tag seed tag else refused
@@ -44,7 +44,7 @@ refused:
   return err
 end
 
-proc settle in item:FillItem h:word ok h err h
+pub proc settle(item:FillItem, h:word) ok h err h
   locals data:owner tag:word
   unpack item data
   owner.load tag data 0 else failed

@@ -1,6 +1,7 @@
-import ../../std/slice_match.vive
+import std.slice_match (slice_contains, slice_ends_with, slice_is_sorted, slice_starts_with, slice_strip_prefix)
+import std.owned_vector (Vector)
 
-private proc dimensions in n:word mode:word k?:word base?:word ok = k base err =
+proc dimensions(n:word, mode:word, k?:word, base?:word) ok = k base err =
   set base 0
   shr k n 1
   eq mode 1 -> needle tail
@@ -23,7 +24,7 @@ empty:
   return ok
 end
 
-private proc key in i:word count:word base:word mode:word pattern:word v?:word ok = v err =
+proc key(i:word, count:word, base:word, mode:word, pattern:word, v?:word) ok = v err =
   locals next:word
   add v base i
   mul v v 33
@@ -42,7 +43,7 @@ done:
   return ok
 end
 
-private proc query<T:key> in data:slice<T> pat:slice<T> mode:word h?:word ok = h err =
+proc query<T:key>(data:slice<T>, pat:slice<T>, mode:word, h?:word) ok = h err =
   locals needle:ref<T> rest:slice<T> flag:word
   eq mode 0 -> control contains
 control:
@@ -87,7 +88,7 @@ bad:
   return err
 end
 
-private proc fill_word in vec:Vector<word> count:word base:word mode:word pattern:word ok = err =
+proc fill_word(vec:Vector<word>, count:word, base:word, mode:word, pattern:word) ok = err =
   locals i:word v:word item:word
   set i 0
 next:
@@ -106,7 +107,7 @@ done:
   return ok
 end
 
-private proc sum_word in data:slice<word> h?:word ok = h err =
+proc sum_word(data:slice<word>, h?:word) ok = h err =
   locals i:word n:word item:ref<word> value:word
   set h 0
   set i 0
@@ -126,7 +127,7 @@ invalid:
   return err
 end
 
-proc match_word in n:word mode:word result?:word ok = result err =
+pub proc match_word(n:word, mode:word, result?:word) ok = result err =
   locals vec:Vector<word> other:Vector<word> data:slice<word> pat:slice<word> k:word base:word zero:word source:word pattern:word sum:word h:word
   call dimensions n mode k base ?
   set zero 0
@@ -159,7 +160,7 @@ refused:
   return err
 end
 
-private proc fill_owner in vec:Vector<owner> count:word base:word mode:word pattern:word ok = err =
+proc fill_owner(vec:Vector<owner>, count:word, base:word, mode:word, pattern:word) ok = err =
   locals i:word v:word second:word item:owner
   set i 0
 next:
@@ -179,7 +180,7 @@ done:
   return ok
 end
 
-private proc sum_owner in data:slice<owner> h?:word ok = h err =
+proc sum_owner(data:slice<owner>, h?:word) ok = h err =
   locals i:word n:word item:ref<owner> value:word
   set h 0
   set i 0
@@ -201,7 +202,7 @@ invalid:
   return err
 end
 
-proc match_owner in n:word mode:word result?:word ok = result err =
+pub proc match_owner(n:word, mode:word, result?:word) ok = result err =
   locals vec:Vector<owner> other:Vector<owner> data:slice<owner> pat:slice<owner> k:word base:word zero:word source:word pattern:word sum:word h:word
   call dimensions n mode k base ?
   set zero 0

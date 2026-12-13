@@ -1,6 +1,8 @@
-import ../../std/slice_match.vive
+import std.slice_match (slice_contains, slice_ends_with, slice_equal, slice_is_sorted, slice_starts_with, slice_strip_prefix, slice_strip_suffix)
+import std.owned_vector (Vector)
+import std.slice (slice_first, slice_is_empty, slice_last)
 
-private proc rank in n:word i:word shape:word value?:word ok = value err =
+proc rank(n:word, i:word, shape:word, value?:word) ok = value err =
   locals last_i:word
   shr value i 1
   eq shape 1 -> reverse late
@@ -21,7 +23,7 @@ done:
   return ok
 end
 
-private proc fill in buf:Vector<owner> n:word count:word offset:word shape:word change:word ok = err =
+proc fill(buf:Vector<owner>, n:word, count:word, offset:word, shape:word, change:word) ok = err =
   locals i:word at:word last_i:word value:word second:word box:owner
   set i 0
   sub last_i count 1
@@ -53,7 +55,7 @@ done:
   return ok
 end
 
-private proc digest in rest:slice<owner> h?:word ok = h err =
+proc digest(rest:slice<owner>, h?:word) ok = h err =
   locals size:word i:word item:ref<owner> a:word b:word
   slice.len size rest
   add h size 97
@@ -79,7 +81,7 @@ bad:
   return err
 end
 
-private proc strip in data:slice<owner> pat:slice<owner> op:word rest?:slice<owner>@data ok = rest err =
+proc strip(data:slice<owner>, pat:slice<owner>, op:word, rest?:slice<owner>@data) ok = rest err =
   eq op 3 -> prefix suffix
 prefix:
   call slice_strip_prefix<owner> data pat rest ?
@@ -89,7 +91,7 @@ suffix:
   return ok
 end
 
-private proc query in data:slice<owner> pat:slice<owner> op:word h?:word ok = h err =
+proc query(data:slice<owner>, pat:slice<owner>, op:word, h?:word) ok = h err =
   locals needle:ref<owner> rest:slice<owner> flag:word
   eq op 0 -> contains prefix
 contains:
@@ -160,7 +162,7 @@ bad_rest:
   return err
 end
 
-private proc external in data:slice<owner> n:word k:word offset:word shape:word mode:word op:word h?:word ok = h err =
+proc external(data:slice<owner>, n:word, k:word, offset:word, shape:word, mode:word, op:word, h?:word) ok = h err =
   locals vec:Vector<owner> pat:slice<owner> rest:slice<owner>
   buffer.init vec k else refused
   call fill vec n k offset shape mode else discard
@@ -196,7 +198,7 @@ refused:
   return err
 end
 
-proc match_trace in n:word k:word offset:word shape:word mode:word op:word h?:word ok = h err =
+pub proc match_trace(n:word, k:word, offset:word, shape:word, mode:word, op:word, h?:word) ok = h err =
   locals vec:Vector<owner> data:slice<owner> pat:slice<owner> zero:word count:word kind:word
   buffer.init vec n else refused
   set zero 0
@@ -226,9 +228,9 @@ refused:
   return err
 end
 
-resource Ticket order rank:word payload:owner
+pub resource Ticket order rank:word payload:owner
 
-private proc settle in buf:Vector<Ticket> ok - err -
+proc settle(buf:Vector<Ticket>) ok - err -
   locals item:Ticket rank:word box:owner
 next:
   buffer.take buf item else empty
@@ -241,7 +243,7 @@ empty:
 end
 
 # Equal priority records own distinct payloads. The query only reads their ranks.
-proc ticket_order in n:word shape:word h?:word ok = h err =
+pub proc ticket_order(n:word, shape:word, h?:word) ok = h err =
   locals buf:Vector<Ticket> data:slice<Ticket> i:word priority:word check:word box:owner item:Ticket
   buffer.init buf n else refused
   set i 0

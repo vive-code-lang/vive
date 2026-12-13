@@ -1,7 +1,8 @@
-import ../../std/slice_clone.vive
-import ../slice-fill/item.vive
+import std.slice_clone (CloneFrom, CloneFromVisit, slice_clone_from, slice_clone_from_finish, slice_clone_from_next, slice_clone_from_put)
+import std.owned_vector (Vector, vector_push)
+import "../slice-fill/item.vive" (FillItem, assign_item, make_item, settle)
 
-private proc assign_range in source:slice<FillItem> dest:Vector<FillItem> first:word stop:word halt:word mode:word edge:word visits:word ok = err =
+proc assign_range(source:slice<FillItem>, dest:Vector<FillItem>, first:word, stop:word, halt:word, mode:word, edge:word, visits:word) ok = err =
   locals scan:CloneFrom<FillItem>@source visit:CloneFromVisit<FillItem>@source old:FillItem original:ref<FillItem>
   call slice_clone_from<FillItem> source dest first stop scan else mismatch
 next:
@@ -32,7 +33,7 @@ done:
   return ok
 end
 
-private proc release_table in vec:Vector<FillItem> ok - err -
+proc release_table(vec:Vector<FillItem>) ok - err -
   locals item:FillItem h:word
   set h 0
 more:
@@ -44,7 +45,7 @@ done:
   return ok
 end
 
-private proc table in n:word val base:word vec?:Vector<FillItem> ok n base vec err n base
+proc table in n:word val base:word vec?:Vector<FillItem> ok n base vec err n base
   locals i:word tag:word item:FillItem h:word
   buffer.init vec n else refused
   set i 0
@@ -66,7 +67,7 @@ done:
   return ok
 end
 
-private proc write_table in vec:Vector<FillItem> out:mutbytes first:word ok out first err out first
+proc write_table(vec:Vector<FillItem>, out:mutbytes, first:word) ok out first err out first
   locals n:word item:FillItem tag:word pos:word
   buffer.len n vec
 more:
@@ -89,7 +90,7 @@ failed:
   return err
 end
 
-proc clone_case in out:mutbytes n:word m:word first:word stop:word halt:word mode:word result?:word ok = result err =
+pub proc clone_case(out:mutbytes, n:word, m:word, first:word, stop:word, halt:word, mode:word, result?:word) ok = result err =
   locals dest:Vector<FillItem> inputs:Vector<FillItem> source:slice<FillItem> edge:word visits:word dest_start:word source_start:word
   call table n 2000 dest ?
   call table m 1000 inputs else release_dest

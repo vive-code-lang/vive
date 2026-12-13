@@ -18,15 +18,15 @@ from core.tests.integration.reference_cases import Call, check_calls, native_row
 
 
 def negative(tmp):
-    lib=os.path.relpath(CORE/'std/slice_iter.vive',tmp)
-    base='proc bad in data:slice<word> other:slice<word> ok = err =\n  locals it:SliceIter<word>@data item:ref<word>\n  call slice_iter<word> data it else fail\n'
-    local='proc bad in vec:Vector<word> n:word ok = err =\n  locals data:slice<word> it:SliceIter<word>@data item:ref<word>\n  slice.open data vec 0 n else no_view\n  call slice_iter<word> data it else no_iter\n'
+    lib='std.slice_iter (SliceIter, slice_iter, slice_iter_next)\nimport std.owned_vector (Vector)'
+    base='pub proc bad(data:slice<word>, other:slice<word>) ok = err =\n  locals it:SliceIter<word>@data item:ref<word>\n  call slice_iter<word> data it else fail\n'
+    local='pub proc bad(vec:Vector<word>, n:word) ok = err =\n  locals data:slice<word> it:SliceIter<word>@data item:ref<word>\n  slice.open data vec 0 n else no_view\n  call slice_iter<word> data it else no_iter\n'
     exits='\nno_view:\n  fault\nno_iter:\n  fault'
     cases=[
         (base+'  call slice_iter_next<word> other it item -> fail fail','different view'),
-        (local+'  drop data\n  fault'+exits,'live read span or reference'),
+        (local+'  drop data\n  drop it\n  fault'+exits,'live read span or reference'),
         (local+'  call slice_iter_next<word> data it item else fail\n  drop it\n  drop data\n  drop item\n  fault'+exits,'live read span or reference'),
-        ('proc bad in data:slice<word> low:word high:word it?:SliceIter<word>@data ok data it err data low high\n  pack it low high\n  return ok','private'),
+        ('pub proc bad(data:slice<word>, low:word, high:word, it?:SliceIter<word>@data) ok data it err data low high\n  pack it low high\n  return ok','private'),
     ]
     for text,expected in cases:
         p=tmp/'bad.vive';p.write_text('import '+lib+'\n'+text+'\nfail:\n  fault\nend\n')

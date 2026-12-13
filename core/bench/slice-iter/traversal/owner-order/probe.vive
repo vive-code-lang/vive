@@ -1,4 +1,4 @@
-private proc build in result?:owner n:word a:word b:word ok n a b result err n a b
+proc build(result?:owner, n:word, a:word, b:word) ok n a b result err n a b
   eq n 0 -> empty one
 empty:
   owner.from result ?
@@ -12,7 +12,7 @@ two:
   return ok
 end
 
-proc borrowed_order in nl:word nr:word la:word ra:word lb:word rb:word order?:word ok = order err =
+pub proc borrowed_order(nl:word, nr:word, la:word, ra:word, lb:word, rb:word, order?:word) ok = order err =
   locals a:owner b:owner l:ref<owner> r:ref<owner>
   call build a nl la lb else refused
   call build b nr ra rb else drop_a
