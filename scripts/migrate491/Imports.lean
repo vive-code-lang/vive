@@ -46,6 +46,15 @@ private def sourceNames (files : Source.Files) (families : Source.FamilyMap)
   if let some m := files.declaredModule? file then
     let (_,public_) := Source.FileNames.ofModule m ""
     names := (names.insertMany public_.procedures.keys).insertMany public_.types.bindings.keys
+    -- A braced frame publishes the protocol and the source type names.
+    -- Its declared module stores method workers and qualified records.
+    for d in m.declarations do
+      if d.isPrivate then continue
+      let some p := d.procedure | continue
+      if let some member := p.frame.member then
+        names := (names.erase (Source.Targets.name p.name)).insert member.protocol
+    for (name,symbol) in (files.names.getD file {}).types.bindings do
+      if public_.types.bindings.contains symbol then names := names.insert name
   let text := frame.expansion.elim source (·.source)
   return (Source.Rows.foldVisible text (fun seen row =>
     if Source.RowHead.begins row.slice ["layouts"] then seen.insert (Source.lineTokens row.slice)[1]!
@@ -78,6 +87,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
     else seen) used
   let words := Std.HashSet.ofList (text.split fun c => !c.isAlphanum && c != '_')
   let types := env.calls.nominals
+  let lexical := (files.names.getD path {}).types.bindings
   let names := {types with provider? := fun n => (env.codes.group? n).map Surface.Frame.CodeGroup.family <|> types.provider? n}
   let mut selected := #[]
   for name in words do
@@ -91,7 +101,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
         used := used.insert target
     if env.calls.contains name || (env.calls.firstMember? name).isSome || (env.codes.group? name).isSome ||
         (env.codes.namedRows? name).isSome || (env.templates.lookup? name).isSome ||
-        env.knowsType name || (env.inputTemplates.lookup? (".." ++ name)).isSome then
+        env.knowsType name || lexical.contains name || (env.inputTemplates.lookup? (".." ++ name)).isSome then
       used := used.insert name
   for alias in frame.localNames.aliases do used := used.insert alias.target
   let origins := used.toList.filterMap fun name => do

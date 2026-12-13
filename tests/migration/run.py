@@ -110,6 +110,22 @@ def rounding(work, draft, vive):
     assert list(map(int, values)) == [0, 0x3ff0000000000000, 0x8000000000000000, 0x7ff8000000000000]
 
 
+def imported_frames(work, draft, vive):
+    root = work / "frames"
+    caller = root / "tests/integration/callable"
+    caller.parent.mkdir(parents=True)
+    archived("core/std", root / "std", ("transform.vive",))
+    archived("core/tests/integration/callable", caller, ("implement.vive",))
+    target = caller / "implement.vive"
+    assert main(["--write", str(target)], draft=draft, vive=vive) == 0
+    result = run(vive, "run", target, "--entry", "mask", "--inputs", "hex:0102", "17")
+    assert result == {"status": "ok", "result": 2, "mutableBytes": [[19, 17]]}
+
+    # Hoisting a slot introduces the type Row from member_fields.
+    archived("core/tests/integration/checked_optimizer", root / "fields", ("member_fields.vive", "members.vive"))
+    assert main(["--write", str(root / "fields/members.vive")], draft=draft, vive=vive) == 0
+
+
 def imported_values(work, draft, vive):
     caller, provider = work / "buyer", work / "producer"
     for path, module in ((caller, "buyer"), (provider, "cap")):
@@ -252,6 +268,7 @@ def check(draft, vive):
         scopes.replay(Path(tmp), draft, vive)
         prefixes(Path(tmp), draft, vive)
         aliased_values(Path(tmp), draft, vive)
+        imported_frames(Path(tmp), draft, vive)
         imported_values(Path(tmp), draft, vive)
         path = Path(tmp) / "input.vive"
         packed_family(path, draft, vive)

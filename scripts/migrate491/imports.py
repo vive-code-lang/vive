@@ -9,6 +9,15 @@ import re
 from . import braced, collections, packages, products
 
 
+def used_names(src):
+    names = set(src.bindings["used"])
+    # A shared inferred slot becomes a typed declaration before its branch.
+    for _, slot in src.trace("assignments"):
+        if slot["shared"]:
+            names.update(re.findall(r"[A-Za-z_][\w.]*", slot["type"].partition("@")[0]))
+    return names
+
+
 def _visible(root, exports, edges):
     names = defaultdict(set)
     pending, seen = [root], set()
@@ -159,7 +168,7 @@ def rewrite(src):
     edges = dict(info["reexports"])
     originals = dict(info["origins"])
     own = set(exports.get(str(src.path), ()))
-    needed = set(info["used"]) - own
+    needed = used_names(src) - own
     available = {row["path"]: _visible(row["path"], exports, edges) for row in imports}
     selected = defaultdict(set, dependencies)
     public = defaultdict(set)

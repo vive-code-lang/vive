@@ -96,13 +96,14 @@ def providers(catalogs, packages, draft):
 def import_dependencies(src, routes, selection):
     """Spell dependency names that were available without an import."""
     from .collections import renamed
+    from .imports import used_names
 
     selected = defaultdict(set)
     explicit = {row["path"] for row in src.imports}
     local = {name for _, names in src.bindings["exports"] for name in names}
     owners = dict(src.bindings["origins"])
     # Package-level expansions run before the draft builds the file's call scope.
-    used = set(src.bindings["used"])
+    used = used_names(src)
     used.update(token.text for begin, token in zip(src.tokens, src.tokens[1:])
                 if begin.text in ("expand", "instantiate") and begin.line == token.line)
     implicit = {src.offset(line, col) for line, col, expand in src.trace("templates") if expand}
