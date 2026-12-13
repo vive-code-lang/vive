@@ -18,9 +18,10 @@ for Rust callback histories using these schemas.
 
 ## What crosses the boundary
 
-`ordering.vive` implements the whole `can_be_ordered_by_index` helper from Rust
-DefraDB `76e33a06a85d4e5108a59f2aac92070df70e51de`. It is a Core library procedure,
-not a complete executable or a port of the query engine. The
+[`ordering.vive`](ordering.vive) implements the `can_be_ordered_by_index` helper
+from Rust DefraDB `76e33a06a85d4e5108a59f2aac92070df70e51de`. Run
+`./benchmarks/bench check 'defradb-ordering-*'` to check the copied frame
+with the current compiler. The
 [candidate note](../../../docs/vive/research/defradb-substitution.md) explains
 why this is the first substitution and which larger components follow.
 
