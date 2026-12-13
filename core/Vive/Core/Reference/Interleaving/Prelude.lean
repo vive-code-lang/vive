@@ -359,27 +359,6 @@ private theorem Fit.length (h : Fit o a s) (valid : a[i]!.hasLength) :
   · obtain ⟨v,hv,_⟩ := cell
     exact ⟨v.length,by simp [readLength,liveAt_iff.mpr hv,bind,Except.bind,pure,Except.pure]⟩
 
-/-- Both ordinary windows and fields of a selected element change
-    the visible descriptor while keeping the enclosing byte region. -/
-inductive Projection (a : Shapes) : Op → Nat → Nat → Nat → Nat → Prop where
-  | window (start : word a x) (count : word a y) :
-      Projection a (.object (.view d i x y shape)) d i shape.parentStride shape.childStride
-  | field (index : word a x) (room : pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size) :
-      Projection a (.object (.project d i x pr)) d i pr.parent.layout.size pr.layout.size
-
-private theorem Projection.run (proj : Projection a op d i parent child) (h : Fit o a s) (read : readByteView s i = .ok v) :
-    let run := runOp policy s m op
-    run = .ok ⟨false,s,m⟩ ∨ ∃ w, run = .ok ⟨true,s.set! d (some (.byteView w)),m⟩ ∧
-      ByteOrigin.Within (Objects.scale v parent) (Objects.scale w child) := by
-  cases proj with
-  | window start count =>
-    obtain ⟨_,lo⟩ := h.word start
-    obtain ⟨_,len⟩ := h.word count
-    exact Objects.opening read lo len
-  | field index room =>
-    obtain ⟨_,idx⟩ := h.word index
-    exact Objects.projecting read idx room
-
 /-- An instruction before dispatch. Refusal preserves the incoming slots. -/
 inductive Setup (a : Shapes) : Op → Shapes → Bool → Prop where
   | data (h : Shape.slots.Rule a op e) : Setup a op e.1 e.2
@@ -390,12 +369,12 @@ inductive Setup (a : Shapes) : Op → Shapes → Bool → Prop where
       Setup a (.openSlice d i x y) (a.set! d (.slice t)) true
   | window (kind : a[i]!.origin?.isSome) (start : word a x) (count : word a y) :
       Setup a (.openWindow ⟨d,i,x,y,none⟩) (a.set! d a[i]!) true
-  | objects (proj : Projection a op d i parent child) (kind : a[i]! = .bytes roots edit width)
+  | objects (proj : Projection (fun x => word a x) op d i parent child) (kind : a[i]! = .bytes roots edit width)
       (src : max 1 width = parent) (dst : 1 ≤ child) :
       Setup a op (a.set! d (.bytes roots edit child)) true
   | release (kind : a[i]!.origin?.isSome) : Setup a (.drop i) (a.set! i .empty) false
 
-private def project? (proj : Projection a op d i parent child) :
+private def project? (proj : Projection (fun x => word a x) op d i parent child) :
     Option {next : Shapes × Bool // Setup a op next.1 next.2} :=
   match kind : a[i]! with
   | .bytes roots edit width =>
@@ -443,11 +422,9 @@ theorem Setup.sound (step : Setup row op next refuses) (h : Fit o row s) :
     have cell := h.slot i
     rw [kind] at cell
     obtain ⟨v,hv,bounds⟩ := cell
-    rcases proj.run (policy := policy) (m := m) h (readByteView_iff.mpr hv) with refusal | ⟨v',done,part⟩
+    rcases proj.run (policy := policy) (m := m) h.word src dst (readByteView_iff.mpr hv) with refusal | ⟨v',done,part⟩
     · exact .inr ⟨rfl,refusal⟩
-    have within : ByteOrigin.Within (extent width v) (extent child v') := by
-      simpa only [extent,src,Nat.max_eq_right dst] using part
-    exact .inl ⟨_,done,h.put _ ⟨v',rfl,bounds.narrow within⟩⟩
+    exact .inl ⟨_,done,h.put _ ⟨v',rfl,bounds.narrow part⟩⟩
   | length kind =>
     obtain ⟨n,seen⟩ := h.length kind
     exact .inl ⟨_,by simp [runOp,seen,bind,Except.bind,pure,Except.pure] <;> rfl,

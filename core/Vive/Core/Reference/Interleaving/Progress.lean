@@ -39,7 +39,8 @@ private theorem Frames.dormant {c : Worker p q} (stack : Frames c policy args ba
 inductive Access (sizes : Widths) (args : Slots) (m : Memory) : Task → Task → Memory → Prop
   | same : Access sizes args m before after m
   | write (site : a.frame.proc.code[a.frame.pc]? = some (.step op yes no)) (store : StoresTo op i width)
-      (live : a.frame.slots[i]! = some (.byteView v)) (root : args[k]! = some (.byteView v))
+      (live : a.frame.slots[i]! = some (.byteView v)) (root : args[k]! = some (.byteView base))
+      (inside : ByteOrigin.Within (extent (sizes k) base) (extent width v))
       (only : Confined (covers (extent width v)) m n)
       (others : ∀ j ≠ k, Untouched sizes [j] args m n) (parked : Dormant sizes args a.stack m n) :
       Access sizes args m (.active a) (.active b) n
@@ -50,20 +51,18 @@ inductive Access (sizes : Widths) (args : Slots) (m : Memory) : Task → Task �
       (caller : Retained sizes args a.frame.slots m n) (outer : Dormant sizes args a.stack m n) :
       Access sizes args m (.joining a site cut l r) (.joining a site cut l next) n
 
-private theorem Mutation.access {a : Activation} (step : Mutation grant row args m op n)
+private theorem Mutation.access {a : Activation} (step : Mutation grant args a.frame.slots m op n)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step op yes no))
-    (seen : Realizes args row a.frame.slots) (parked : Dormant sizes args a.stack m n) (apart : Separated sizes grant args) :
+    (parked : Dormant sizes args a.stack m n) (apart : Separated sizes grant args) :
     Access sizes args m (.active a) (.active b) n := by
   cases step with
   | refl => exact .same
-  | @write i width j v n store target right view only =>
-    have actual := seen.slot i
-    rw [target] at actual
-    obtain ⟨_,_,same⟩ := actual
-    refine .write site store (same.trans view) view only ?_ parked
+  | write store right root actual inside only =>
+    refine .write site store actual root ?_ only ?_ parked
+    · rwa [apart.width right]
     intro k different t member other held r pos hit
     cases List.mem_singleton.mp member
-    exact only.outside _ _ fun touched => apart _ _ v other (Ne.symm different) right view held r pos touched hit
+    exact only.outside _ _ fun touched => apart.disjoint _ _ _ other (Ne.symm different) right root held r pos (touched.inside inside) hit
 
 def Responds (sizes : Widths) (policy : RunPolicy) (c : Worker p q) (base : Scope) (f : CheckedProc) (args input : Slots)
     (t : Task) (world : World) (action : Result (Task × World)) :=
@@ -91,7 +90,7 @@ private theorem Cursor.progress {c : Worker p q} (here : Cursor c policy args ba
       have entered := closed _ (List.mem_filterMap.mpr ⟨_,edge,if_pos possible⟩)
       exact ⟨_,_,did,.running (.here entered frames actual (.op path atPC ran)),
         effect.confined.weaken (fun _ _ changed => frames.rights.writes changed),
-        effect.access atPC live (frames.dormant apart effect.confined) (apart.child frames.rights)⟩
+        effect.access atPC (frames.dormant apart effect.confined) (apart.child frames.rights)⟩
     | call callee cut partition =>
       obtain ⟨bs,v,did,same⟩ := enterCall (cfg := cfg) (policy := policy) (w := w)
         (slots := slots) (stack := stack) (banks := banks) (saved := saved) atPC (prepare_empty _ _) callee.found callee.plain cut

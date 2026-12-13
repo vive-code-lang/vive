@@ -24,6 +24,14 @@ theorem WordHome.readable (h : WordHome.holds home v) :
 
 deriving instance Hashable for ObjectShape
 
+/-- A local field or window can have a different stride from its input. -/
+structure Descriptor where
+  root : Nat
+  write : Bool
+  rootWidth : Nat
+  width : Nat
+  deriving DecidableEq, Hashable, Inhabited, Repr
+
 /-- An owner or loan carries its formal index across moves and
     product opening. A derived loan records the input it borrows. -/
 inductive Cell where
@@ -37,7 +45,7 @@ inductive Cell where
   | derived (i : Nat) (fields : Fields)
   | words (i : Nat) (home : WordHome)
   | bytes (i : Nat) (write : Bool) (width : Nat)
-  | alias (i width : Nat)
+  | alias (view : Descriptor)
   | owned (i : Nat)
   | boxed (i : Nat)
   | payload (i : Nat)
@@ -54,12 +62,14 @@ def Cell.fields? : Cell → Option Fields
   | .reference _ fields | .derived _ fields | .localRef fields => some fields
   | _ => none
 
-def Cell.view? : Cell → Option Nat
-  | .bytes i _ _ | .alias i _ => some i
+def Cell.view? : Cell → Option Descriptor
+  | .bytes i w n => some ⟨i,w,n,n⟩
+  | .alias v => some v
   | _ => none
 
 def Cell.capture? : Cell → Option Cell
-  | .bytes i false w | .alias i w => some (.alias i w)
+  | .bytes i false w => some (.alias ⟨i,false,w,w⟩)
+  | .alias v => some (.alias {v with write := false})
   | .words i .span | .words i .capture => some (.words i .capture)
   | _ => none
 
@@ -73,7 +83,8 @@ abbrev Row := Array Cell
 /-- The stored length of a typed descriptor counts objects. Permissions
     cover the full byte extent, even when a worker only reads one field. -/
 def Cell.width : Cell → Nat
-  | .bytes _ _ n | .alias _ n => n
+  | .bytes _ _ n => n
+  | .alias v => v.width
   | _ => 1
 
 abbrev Widths := Nat → Nat
@@ -91,7 +102,13 @@ theorem extent_within (n : Nat) (part : ByteOrigin.Within v w) :
     ByteOrigin.Within (extent n v) (extent n w) :=
   Objects.scaled part _ _ (by omega) (by omega)
 
-def tokens (a : Row) := a.toList.filterMap Cell.token
+/-- Enumerate the return tokens without allocating a list of all slots. -/
+def tokens (a : Row) := a.foldr (fun c rest => match c.token with | some i => i :: rest | none => rest) []
+
+theorem tokens_toList (a : Row) : tokens a = a.toList.filterMap Cell.token := by
+  rw [tokens,←Array.foldr_toList,←List.foldr_cons_nil (l := a.toList.filterMap Cell.token),List.foldr_filterMap]
+  congr 1
+  funext c rest; cases c.token <;> rfl
 
 def Scalar.integer (d : IntDomain) : Scalar := if d == .octet then .octet else .word
 
@@ -196,7 +213,9 @@ def Cell.holds (args : Slots) (value : Option Value) : Cell → Prop
       ∀ (index : Nat) v, (xs.toSubarray lo hi)[index]? = some v → fields.accepts v
   | .derived i fields => ∃ xs lo hi, ∃ (index : Nat) (x : Value), args[i]! = some (.slice xs lo hi) ∧ value = some (.reference x) ∧
       (xs.toSubarray lo hi)[index]? = some x ∧ fields.accepts x
-  | .bytes i _ _ | .alias i _ => ∃ v, args[i]! = some (.byteView v) ∧ value = args[i]!
+  | .bytes i _ _ => ∃ v, args[i]! = some (.byteView v) ∧ value = args[i]!
+  | .alias a => ∃ root current, args[a.root]! = some (.byteView root) ∧ value = some (.byteView current) ∧
+      ByteOrigin.Within (extent a.rootWidth root) (extent a.width current)
   | .words i home => value = args[i]! ∧ home.holds value
   | .owned i => value = args[i]! ∧ value.isSome = true
   | .boxed i => ∃ x, args[i]! = some (.record [x]) ∧ value = args[i]!
@@ -209,7 +228,8 @@ theorem Cell.occupation {cell : Cell} (h : cell.holds args v) : v.isSome = cell.
   case reference => obtain ⟨_,hv,rfl,_⟩ := h; simp [hv]
   case slice => obtain ⟨_,_,_,hv,rfl,_⟩ := h; simp [hv]
   case derived => obtain ⟨_,_,_,_,_,_,rfl,_⟩ := h; rfl
-  case bytes | alias => obtain ⟨_,hv,rfl⟩ := h; simp [hv]
+  case bytes => obtain ⟨_,hv,rfl⟩ := h; simp [hv]
+  case alias => obtain ⟨_,_,_,rfl,_⟩ := h; rfl
   case words => rcases WordHome.readable h.2 with ⟨_,rfl⟩|⟨_,_,rfl⟩ <;> rfl
   case owned => exact h.2
   case boxed => obtain ⟨_,hv,rfl⟩ := h; simp [hv]
@@ -244,6 +264,7 @@ theorem Realizes.incoming (ready : Realizes args (inputs p q) args)
     · rw [getElem!_neg args i h] at live; contradiction
   have cell := ready.slot i
   rw [live,getElem!_pos (inputs p q) i valid] at cell
+  rw [tokens_toList]
   refine List.mem_filterMap.mpr ⟨(inputs p q)[i],by simp,?_⟩
   simp only [inputs, Array.getElem_map, List.getElem_toArray, List.getElem_zipIdx, Nat.zero_add] at cell ⊢
   split at cell <;> rename_i occupied
@@ -295,12 +316,12 @@ theorem Realizes.enter (h : Realizes args a s) (valid : knownLocals q a) :
         rw [ty] at shape
         obtain ⟨v,hv,original⟩ := shape
         simp only [Cell.capture?,initialView,← CallInventory.value_eq_join,original,hv,Option.filter_some,Value.isView,ite_true]
-        exact ⟨v,hv,hv.symm⟩
+        exact ⟨v,v,hv,rfl,.refl _⟩
       case alias =>
         rw [ty] at shape
-        obtain ⟨v,hv,original⟩ := shape
-        simp only [initialView,← CallInventory.value_eq_join,original,hv,Option.filter_some,Value.isView,ite_true]
-        exact ⟨v,hv,hv.symm⟩
+        obtain ⟨_,v,hv,original,within⟩ := shape
+        simp only [initialView,← CallInventory.value_eq_join,original,Option.filter_some,Value.isView,ite_true]
+        exact ⟨_,v,hv,rfl,within⟩
 
 theorem Realizes.gather (h : Realizes args a s) (xs : List Nat) :
     Realizes args (gatherArgs a xs) (gatherArgs s xs) :=

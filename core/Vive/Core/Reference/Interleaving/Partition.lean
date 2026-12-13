@@ -4,7 +4,7 @@ import Vive.Core.Reference.Interleaving.Worker
 namespace Vive.Core.Reference.Interleaving
 
 @[simp] theorem tokens_append (a b : Row) : tokens (a ++ b) = tokens a ++ tokens b := by
-  simp [tokens,List.filterMap_append]
+  simp [tokens_toList,List.filterMap_append]
 
 theorem Conserves.replace (whole : Conserves input before) (same : (tokens after).Perm (tokens before)) :
     Conserves input after :=
@@ -41,6 +41,7 @@ theorem Scope.delegated {parent : Scope} {name : String} (grant : (parent.child 
   obtain ⟨bound,atPos⟩ := List.getElem?_eq_some_iff.mp found
   rw [List.getElem_zip] at atPos
   cases atPos
+  rw [tokens_toList]
   exact List.mem_filterMap.mpr ⟨_,List.getElem_mem _,tok⟩
 
 def Inherits (parent child : Scope) := ∀ (k : Nat) {n}, child.grants[k]! = .bytes k true n → parent.grants[k]! = .bytes k true n
@@ -49,13 +50,15 @@ theorem Inherits.child : Inherits parent (parent.child name q row) := fun _ _ h 
 
 /-- Distinct descriptors need disjoint bytes precisely when one owns
     write access. It is enough to establish this once at the root. -/
-def Separated (sizes : Widths) (grants : Row) (args : Slots) :=
-  ∀ (i j : Nat) {n} x y, i ≠ j → grants[i]! = .bytes i true n →
+structure Separated (sizes : Widths) (grants : Row) (args : Slots) : Prop where
+  width : ∀ {i n : Nat}, grants[i]! = .bytes i true n → sizes i = n
+  disjoint : ∀ (i j : Nat) {n} x y, i ≠ j → grants[i]! = .bytes i true n →
     args[i]! = some (.byteView x) → args[j]! = some (.byteView y) →
     ∀ r pos, covers (extent n x) r pos → ¬covers (extent (sizes j) y) r pos
 
 theorem Separated.child {k : Scope} (ok : Separated sizes k.grants args) (inherit : Inherits k branch) :
-    Separated sizes branch.grants args := fun i j _ x y neq grant => ok i j x y neq (inherit i grant)
+    Separated sizes branch.grants args :=
+  ⟨fun grant => ok.width (inherit _ grant),fun i j _ x y neq grant => ok.disjoint i j x y neq (inherit i grant)⟩
 
 theorem Inherits.writes {child : Scope} (allowed : Inherits parent child) (v : writes child.grants args i j) :
     writes parent.grants args i j := by
@@ -74,6 +77,6 @@ theorem Separated.others {parent : Scope} (safe : Separated sizes parent.grants 
   apply change.outside
   rintro ⟨i,_,x,permission,hx,access⟩
   obtain ⟨authorised,inChild⟩ := Scope.delegated permission
-  exact safe i j x v (others _ inChild _ member) authorised hx held r pos access byte
+  exact safe.disjoint i j x v (others _ inChild _ member) authorised hx held r pos access byte
 
 end Vive.Core.Reference.Interleaving

@@ -1010,6 +1010,9 @@ Some queries establish stronger or more specific results.
   changing the frame. The other worker can still write. In
   `swap_pairs`, the caller selects an inline array before launch.
   Each worker reads and rebuilds a record using its scalar fields.
+  In `save_history`, a worker projects an inline field itself.
+  The schedule proof confines the write to that field inside
+  the worker’s original window.
   `scheduledReturn` tracks caller obligations through the join.
   These individual readers can decline a program
   covered by the more general ownership proof.

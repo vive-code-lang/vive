@@ -30,6 +30,7 @@ structure Prepared (c : Certificate p name) (args : Slots) (m : Memory) : Prop w
 
 theorem Prepared.apart {c : Certificate p name} (ok : Prepared c args m) :
     Separated c.widths (inputs p c.proc) args := by
+  refine ⟨fun grant => grantWidth grant,?_⟩
   intro i j n x y ne right
   rw [←grantWidth right]
   exact ok.exclusive i j x y ne (inputs_mutable right)
@@ -107,6 +108,6 @@ theorem Invariant.shared {c : Certificate p name} (live : Invariant c policy arg
   apply live.memory.outside
   rintro ⟨j,_,w,grant,actual,touched⟩
   have diff : j ≠ k := by intro same; subst j; rw [shared] at grant; cases grant
-  exact live.prepared.apart j k w v diff grant actual atSource r i touched byte
+  exact live.prepared.apart.disjoint j k w v diff grant actual atSource r i touched byte
 
 end Vive.Core.Reference.Interleaving.Execution

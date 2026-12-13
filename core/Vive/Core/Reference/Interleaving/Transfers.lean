@@ -51,6 +51,7 @@ private theorem disjoint {c : Arm p arm} (capture : c.captures d) (right : Paral
 private theorem separateInputs {c : Arm p arm} (capture : c.captures d) (unique : arm.slots.Nodup)
     (same : Widths.passed sizes arm.slots c.widths)
     (allowed : ExclusiveOn sizes d s arm.slots) : Separated c.widths (inputs p c.proc) (gather s arm) := by
+  refine ⟨fun grant => grantWidth grant,?_⟩
   intro i j n x y different grant vx vy
   obtain ⟨l,lx⟩ := gather_origin vx
   obtain ⟨r,ry⟩ := gather_origin vy
@@ -89,6 +90,7 @@ theorem Inputs.ofCaller {c : Certificate p q pc} (backed : Backed sizes s m)
 theorem Conserves.position (kept : Conserves entry row) (incoming : k ∈ tokens entry) :
     ∃ j : Fin row.size, row[j.val]!.token = some k ∧
       ∀ i : Fin row.size, row[i.val]!.token = some k → i = j := by
+  rw [Conserves,tokens_toList row] at kept
   obtain ⟨cell,member,e⟩ := List.mem_filterMap.mp (kept.1.mem_iff.mpr incoming)
   obtain ⟨j,found⟩ := List.mem_iff_getElem?.mp member
   rw [Array.getElem?_toList] at found

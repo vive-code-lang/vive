@@ -16,6 +16,7 @@ theorem Rule.runs {a : Activation} (rule : Rule entry row op edges)
   have selected := hit atPC
   cases rule
   case' data action => cases action
+  case' objects => cases ‹Projection _ _ _ _ _ _›
   all_goals
     simp [Scheduler.active,Scheduler.advanceFrame,selected,Machine.advance,atPC,ran,bind,Except.bind,pure,Except.pure]
 

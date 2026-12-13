@@ -182,6 +182,14 @@ pub proc copy_history in data:mutbytes val index:word result?:i16 ok = result er
   return ok
 end
 
+fn save_first(edit rows:mutview<Entry>, column:word)
+  rows[0].row.history[column] = rows[0].row.history[0]
+
+pub fn save_history(edit data:mutbytes, cut column:word):word !{spawn}
+  rows := byte_view_mut<Entry>(data)?
+  invoke parallel save_first(edit rows[..cut], column) | save_first(edit rows[cut..], 1)?
+  return rows.len
+
 fn row_stamp(rows:view<Entry>, index:word) -> stamp:word
   return rows[index].stamp
 

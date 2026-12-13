@@ -257,6 +257,11 @@ def record_fields(dll, probe):
     shift(src, (0,), None, marked + marked + entry + other)
     padded = entry[:1] + b'\xcd' + entry[2:]
     shift(entry + invalid + padded + other, (2,), None, entry + invalid + other[:1] + padded[1:] + other)
+    save = probe('save_history', word, word, word)
+    saved = entry[:6] + entry[4:6] + entry[8:]
+    save(entry * 2, (1, 1), 2, saved * 2)
+    save(invalid + entry, (1, 1), None, invalid + saved)
+    save(entry * 2, (1, 2), None, entry + saved)
     for first, index, result, expected in [
         (entry, 0, 1, edited + other), (entry, 1, 2, entry + edited),
         (invalid, 0, None, invalid + other), (entry, 2, None, entry + other),

@@ -7,6 +7,29 @@ import Vive.Core.Reference.ObjectCodec.Scalar
 namespace Vive.Core.Reference.Interleaving
 open FrameOccupancy.Composition
 
+/-- Both ordinary windows and fields of a selected element change
+    the visible descriptor while keeping the enclosing byte region. -/
+inductive Projection (word : Arg → Prop) : Op → Nat → Nat → Nat → Nat → Prop where
+  | window (start : word x) (count : word y) :
+      Projection word (.object (.view d i x y shape)) d i shape.parentStride shape.childStride
+  | field (index : word x) (room : pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size) :
+      Projection word (.object (.project d i x pr)) d i pr.parent.layout.size pr.layout.size
+
+theorem Projection.run (proj : Projection word op d i parent child) (ready : ∀ {x}, word x → ∃ n, readArg s x = .ok n)
+    (src : max 1 width = parent) (dst : 1 ≤ child) (read : readByteView s i = .ok v) :
+    let run := runOp policy s m op
+    run = .ok ⟨false,s,m⟩ ∨ ∃ w, run = .ok ⟨true,s.set! d (some (.byteView w)),m⟩ ∧
+      ByteOrigin.Within (extent width v) (extent child w) := by
+  simp only [extent,src,Nat.max_eq_right dst]
+  cases proj with
+  | window start count =>
+    obtain ⟨_,lo⟩ := ready start
+    obtain ⟨_,len⟩ := ready count
+    exact Objects.opening read lo len
+  | field index room =>
+    obtain ⟨_,idx⟩ := ready index
+    exact Objects.projecting read idx room
+
 private def Scalar.asLayout : Scalar → Layout
   | .word => .word
   | .octet => .octet
