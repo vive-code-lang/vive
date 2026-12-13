@@ -30,6 +30,12 @@ pub fn close(take drain:table.Drain<word,word>) -> map:table.Map<word,word> ! dr
 pub fn finish(take map:table.Map<word,word>) ! map
   table.release_empty(move map)?
 
+pub fn shrink(edit set:members.Set<word>, minimum:word)
+  members.shrink_to(edit set, minimum)?
+
+pub fn fit(edit set:members.Set<word>)
+  members.shrink_to_fit(edit set)?
+
 pub fn present(set:&members.Set<word> key:&word) -> yes:word
   yes = members.contains(set,key)
 

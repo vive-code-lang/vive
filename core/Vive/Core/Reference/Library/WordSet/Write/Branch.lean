@@ -23,10 +23,10 @@ theorem held (k : Path b) (r : Request) : (result k r).mem.held=r.mem.held+4*((r
   by_cases yes : k.issued=true
   · simp only [result,source,initial,yes,↓reduceIte]
     have cap := Rehash.held (job b r)
-    change (proposal b r).mem.held = r.mem.held+(if (proposal b r).ok then 4*((width b r).value-r.t.cap) else 0) at cap
+    change (proposal b r).mem.held = if (proposal b r).ok then r.mem.held+4*(width b r).value-4*r.t.cap else r.mem.held at cap
     cases v : (proposal b r).ok
     · rw [denied v,cap]; simp [v]
-    · rw [approved v,cap,if_pos v]
+    · rw [approved v,cap,if_pos v]; have := (limit_ b r).1; omega
   · simp [result,source,initial,yes]
 theorem carries {k : Path false} (h : validPath r k) : decide (within r)=!k.carry := by
   cases k

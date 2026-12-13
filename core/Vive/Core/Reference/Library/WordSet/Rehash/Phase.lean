@@ -25,12 +25,14 @@ abbrev Point (d : Bool) := Sample (classify d)
 theorem known (x : Entry s) : Facts x.val s := by
   have h := facts x.val; rwa [x.property] at h
 theorem picked (x : Point d k) : x.val.pick=k.pick := (kind x.val).symm.trans (congrArg Kind.pick x.property)
-theorem ready (x : Entry (.move d)) : d → x.val.dense := by
-  cases d
+theorem ready (x : Entry (.move k)) : k.dense → x.val.dense := by
+  cases k
   · intro; contradiction
   · intro _; exact of_decide_eq_true ((known x).dense (by decide))
-theorem more (x : Entry s) (h : s≠.keep) : x.val.t.cap<x.val.cap := by
-  have le := x.val.enough; have ne := mt (known x).same.mpr h; omega
+theorem more (x : Entry s) (h : s.dense) : x.val.t.cap<x.val.cap := by
+  apply of_decide_eq_true
+  rw [(known x).grows]
+  cases s <;> first | rfl | contradiction | (rename_i k; cases k <;> first | rfl | contradiction)
 
 inductive Phase where
   | enter (s : Status)

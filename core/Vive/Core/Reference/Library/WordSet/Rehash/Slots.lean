@@ -66,8 +66,8 @@ def target : Phase → Flow.Target Frame Nat
   | .enter .keep => .done ⟨true,input,0⟩
   | .enter .dir => .done ⟨false,input,1⟩
   | .enter .row => .done ⟨false,input,3⟩
-  | .enter .alloc => .done ⟨false,input,2⟩
-  | .enter (.move d) => .more (mid d (if d then .src else .old) .cells .dir zero zero 2)
+  | .enter (.alloc _) => .done ⟨false,input,2⟩
+  | .enter (.move k) => .more (mid k.dense (if k.dense then .src else .old) .cells .dir zero zero 2)
   | .visit d .stop => .done ⟨true,finish d,2⟩
   | .visit false .gap => .more (mid false .src .cells .dir (reg .inc) (reg .j) 0)
   | .visit d .word => .more (mid d (if d then .src else .taken) .put .meta (reg .inc) (reg .add) 0)

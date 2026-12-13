@@ -14,16 +14,15 @@ def build (t : Table) : Cells → Table
 structure Building (t : Table) (rest : Cells) : Prop where
   valid : t.Valid
   dense : t.holes=[]
-  room : t.top+rest.length ≤ t.cap
+  room : t.top+(values rest).length ≤ t.cap
   distinct : (t.items++values rest).Nodup
 variable {t : Table} {xs : Cells}
 
-theorem starts (h : t.Valid) (n : Nat) (fit : n≤limit) (le : t.cap≤n) (id) :
+theorem starts (h : t.Valid) (n : Nat) (fit : n≤limit) (le : t.len≤n) (id) :
     Building (Table.blank n id) t.slots :=
-  ⟨Table.initial fit id,rfl,by change 0+t.top≤n; have := h.extent; omega,h.unique⟩
-theorem Building.spare (v : Building t (w::xs)) : t.top<t.cap := by
-  have le := v.room
-  simp only [List.length_cons] at le
+  ⟨Table.initial fit id,rfl,by change 0+t.len≤n; omega,h.unique⟩
+theorem Building.spare (v : Building t (some k::xs)) : t.top<t.cap := by
+  have le : t.top+((values xs).length+1)≤t.cap := v.room
   omega
 theorem Building.fresh (v : Building t (some k::xs)) : k∉t.items :=
   fun e => (List.pairwise_append.mp v.distinct).2.2 k e k (.head _) rfl
@@ -33,11 +32,10 @@ theorem Building.extent (v : Building t (some k::xs)) : (add t (some k)).top=t.t
 theorem Building.slots (v : Building t (some k::xs)) : (add t (some k)).slots=t.slots++[some k] := Supply.endSlot _ v.dense ..
 theorem Building.items (v : Building t (some k::xs)) : (add t (some k)).items=t.items++[k] := Supply.endItem _ v.dense ..
 theorem Building.next (v : Building t (w::xs)) : Building (add t w) xs := by
-  have le := v.room
-  simp only [List.length_cons] at le
   cases w with
-  | none => exact ⟨v.valid,v.dense,show t.top+xs.length≤t.cap by omega,v.distinct⟩
+  | none => exact ⟨v.valid,v.dense,v.room,v.distinct⟩
   | some k =>
+    have le : t.top+((values xs).length+1)≤t.cap := v.room
     refine ⟨Supply.valid v.valid (.inr v.spare) v.fresh,?_,?_,?_⟩
     · rw [add,Supply.holes,v.dense]; rfl
     · rw [v.extent,cap_add]; omega

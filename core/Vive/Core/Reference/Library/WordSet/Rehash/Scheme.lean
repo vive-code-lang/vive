@@ -12,14 +12,15 @@ private theorem positive (p) (x : Group p) : 1 ≤ scheme.invariant.potential �
   cases p
   · change 1 ≤ _+2; omega
   · exact Nat.le_add_left ..
-private theorem start_ (d : Bool) : case_ (.enter (.move d)) := by
+private theorem start_ (k : Mode) : case_ (.enter (.move k)) := by
   intro x s
+  let d := k.dense
   let r := x.val
   let y := begin_ r d (ready x) s
   refine ⟨visit y,next_policy y,next_result y,?_,?_⟩
   · change scheme.invariant.state (visit y) = (mid d (if d then .src else .old) .cells .dir zero zero 2).eval ((pre r d).withSaved s)
     rw [state,setup,began]
-    cases d <;> rfl
+    cases k <;> rfl
   · rw [next_cost]; change 1+(r.t.top+1) ≤ r.t.top+2; omega
 private theorem begin (v) : case_ (.enter v) := by
   cases v <;> first | exact start_ _ | exact fun x _ => ⟨rfl,positive _ x⟩

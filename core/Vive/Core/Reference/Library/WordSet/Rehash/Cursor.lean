@@ -85,7 +85,11 @@ theorem inRange (x : Cursor d) (h : x.pick≠.end_) : x.i < x.orig.cap := by
   have b := x.extent
   have old := x.src.valid.extent
   have dst := x.src.enough
-  unfold orig; split <;> simp only [image] <;> omega
+  unfold orig; split
+  · have full := (x.full (by assumption)).1
+    have e : x.src.t.len=x.src.t.top := Supply.size (Supply.full x.src.valid full)
+    simp only [image]; omega
+  · simp only [image]; omega
 theorem resident (x : Cursor d) (ok : x.pick=.word) : x.orig.cell x.i=some x.key := by
   have fetch (s : Cells) (y : Nat) (len : s.length=y) : (s++x.todo)[y]?.join=some x.key := by
     rw [List.getElem?_append_right (by omega),len,Nat.sub_self,x.word_ ok]; rfl

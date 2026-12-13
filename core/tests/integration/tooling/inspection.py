@@ -489,6 +489,7 @@ def owned_collections():
                            ("obtain", "map_copy_or_insert"), ("add", "set_try_insert"),
                            ("find", "map_get"), ("pop", "map_remove"), ("replace", "set_replace"),
                            ("close", "map_drain_close"), ("finish", "map_release_empty"),
+                           ("shrink", "set_shrink_to"), ("fit", "set_shrink_to_fit"),
                            ("present", "set_contains")):
         assert proofs[caller]["status"] == "proved" and proofs[caller]["operation"] == worker
     assert proofs["absent"] is None and proofs["held"] is None

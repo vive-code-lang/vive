@@ -3,6 +3,7 @@ import Vive.Core.Reference.Library.Adapter.Projection
 import Vive.Core.Reference.Library.WordSet.Read.Reader
 import Vive.Core.Reference.Library.WordSet.Init.Reader
 import Vive.Core.Reference.Library.WordSet.Clear.Reader
+import Vive.Core.Reference.Library.WordSet.Shrink.Reader
 import Vive.Core.Reference.Library.WordSet.Write.Replace
 
 /-! Core word-set operations on their raw slot frames. -/
@@ -30,6 +31,12 @@ private def offered := "Consumes the word on success. Reuses the first hole befo
 def reserve := write false (scalar 2)
   "Reserves capacity for the live count plus the increment, retaining all residents in order"
   noSpace "Retains the additional count and records exact allocation effects"
+def shrink (fit : Bool) := rule (raw++"Shrink.spec") (model++". Capacity is zero or a power of two of at least four")
+  (if fit then "Chooses the least legal capacity for all residents" else
+    "Keeps capacity if the floor is at least the current capacity. Otherwise chooses the least legal capacity for the residents and floor")
+  "Refuses denied allocation, keeping the original set"
+  "Preserves resident order and records exact allocation and release effects"
+  "slots below high water mark" (Shrink.spec (fit:=fit)) (fun p => (Shrink.paths p fit).certify?)
 def insert := write true (scalar 2 true [1])
   "Returns 1 on insertion and 0 on a duplicate" noSpace offered
 def tryInsert := write true {scalar 2 false [1] with status := .tag (.output 3) 1}
@@ -57,6 +64,8 @@ def get : Registry
   | "set_insert_if_absent",[.word] => some insert
   | "set_replace",[.word] => some replace
   | "set_reserve",[.word] => some reserve
+  | "set_shrink_to",[.word] => some (shrink false)
+  | "set_shrink_to_fit",[.word] => some (shrink true)
   | "set_is_empty",[.word] => some (rule (raw++"Clear.isEmpty") model
       "Returns 1 exactly when there are no residents" "Always succeeds" "Retains the shared set and memory"
       "constant" Clear.isEmpty Clear.isEmpty?)

@@ -23,10 +23,9 @@ private def reserve (s : Status) (f : Frame) (dense : s.dense) (grant : s.grante
     (before : f.object? i=some .old) (arg : f.number? a=some (.ref .cap)) :
     Adapter.Effect (startEnv s) (.reserve i a) f 1 :=
   ⟨s.moves,if s.moves then f.set! i (obj .src) else f,2,fun x => by
-    have e : s≠.keep := fun h => by cases h; contradiction
     have own : liveAt ((startEnv s x).slots f) i=.ok x.val.t.row.storage := (startEnv s x).held before
     have w : Image.Address ((startEnv s x).slots f) a x.val.cap := .ofWord ((startEnv s x).arg arg) (cap_fit x.val.fits)
-    have v := Image.grow (m:=x.val.directory) (policy:=x.val.policy) own w (more x e)
+    have v := Image.grow (m:=x.val.directory) (policy:=x.val.policy) own w (more x dense)
     change runOp _ _ _ _ = .ok ⟨x.val.grow.1,if x.val.grow.1 then _ else _,x.val.grow.2⟩ at v
     have mem : (startEnv s x).memory 2=x.val.grow.2 := by change x.val.staged s.dense=_; rw [dense]; rfl
     rw [(known x).second grant] at v

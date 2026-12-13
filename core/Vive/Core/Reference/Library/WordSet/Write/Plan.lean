@@ -19,7 +19,8 @@ theorem limit_ (insert : Bool) (r : Request) : r.t.cap ≤ (width insert r).valu
     · rename_i h; exact ⟨Nat.le_of_lt (Growth.larger ..),Growth.bounded h⟩
     · exact ⟨Nat.le_refl _,r.valid.fits⟩
 def job (insert : Bool) (r : Request) : Rehash.Input :=
-  ⟨r.t,r.valid,(width insert r).value,(limit_ insert r).1,(limit_ insert r).2,r.mem,r.policy⟩
+  ⟨r.t,r.valid,(width insert r).value,Nat.le_trans (Nat.le_trans r.t.length r.valid.extent) (limit_ insert r).1,
+    (limit_ insert r).2,r.mem,r.policy⟩
 def proposal (insert : Bool) (r : Request) := (job insert r).result
 theorem valid (b r) : (proposal b r).t.Valid := (Rehash.represents _).1
 @[simp] theorem items (b r) : (proposal b r).t.items=r.t.items := (Rehash.represents _).2

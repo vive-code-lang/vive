@@ -12,18 +12,29 @@ structure Input where
   t : Table
   valid : t.Valid
   cap : Nat
-  enough : t.cap ≤ cap
+  enough : t.len ≤ cap
   fits : cap ≤ limit
   mem : Memory
   policy : RunPolicy
-inductive Status where | keep | dir | row | alloc | move (dense : Bool)
+inductive Mode where | compact (growing : Bool) | extend
   deriving DecidableEq
+def Mode.dense : Mode → Bool | .extend => true | .compact _ => false
+
+inductive Status where | keep | dir | row | alloc (growing : Bool) | move (mode : Mode)
+  deriving DecidableEq
+def Status.grows : Status → Bool
+  | .keep => false
+  | .alloc b | .move (.compact b) => b
+  | _ => true
 def Status.moves : Status → Bool | .move _ => true | _ => false
 def Status.ok : Status → Bool | .keep | .move _ => true | _ => false
-def Status.dense : Status → Bool | .dir | .row => true | .move b => b | _ => false
-def Status.granted : Status → Bool | .row => true | .move b => b | _ => false
-def all : List Status := [.keep,.dir,.row,.alloc,.move true,.move false]
-theorem covers (s : Status) : s∈all := by cases s <;> simp [all]
+def Status.dense : Status → Bool | .dir | .row => true | .move k => k.dense | _ => false
+def Status.granted : Status → Bool | .row => true | .move k => k.dense | _ => false
+def all : List Status :=
+  [.keep,.dir,.row,.alloc true,.alloc false,.move .extend,.move (.compact true),.move (.compact false)]
+theorem covers (s : Status) : s∈all := by
+  cases s <;> simp [all]
+  case move k => cases k <;> simp
 
 structure Outcome where
   ok : Bool
@@ -37,9 +48,11 @@ def Input.dense (x : Input) := x.t.holes=[]
 instance (x : Input) : Decidable x.dense := inferInstanceAs (Decidable (_ = _))
 def Input.status (x : Input) : Status :=
   if x.cap=x.t.cap then .keep
-  else if x.dense then
-    if (Alloc.directory x.job).1 then if x.grow.1 then .move true else .row else .dir
-  else if Alloc.ok x.job then .move false else .alloc
+  else if x.t.cap<x.cap ∧ x.dense then
+    if (Alloc.directory x.job).1 then if x.grow.1 then .move .extend else .row else .dir
+  else
+    let growing := decide (x.t.cap<x.cap)
+    if Alloc.ok x.job then .move (.compact growing) else .alloc growing
 def Input.first (x : Input) (dense : Bool) :=
   if dense then Table.blank x.cap x.dir.id else Alloc.table x.job
 def Input.staged (x : Input) (dense : Bool) := if dense then x.grow.2 else Alloc.final x.job
@@ -50,8 +63,8 @@ def Input.outcome (x : Input) : Status → Outcome
   | .keep => ⟨true,x.t,x.mem⟩
   | .dir => ⟨false,x.t,x.directory⟩
   | .row => ⟨false,x.t,Reference.release x.dir.owner x.grow.2⟩
-  | .alloc => ⟨false,x.t,Alloc.final x.job⟩
-  | .move b => ⟨true,x.copied b,x.release b (x.staged b)⟩
+  | .alloc _ => ⟨false,x.t,Alloc.final x.job⟩
+  | .move k => ⟨true,x.copied k.dense,x.release k.dense (x.staged k.dense)⟩
 def Input.result (x : Input) := x.outcome x.status
 def args (t : Table) (cap : Nat) :=
   #[some t.row.storage,some t.dir.owner,word (mask t.cap),word t.top.toUInt64,word (t.links vacant),word cap.toUInt64]
@@ -68,7 +81,8 @@ theorem Input.slots (x : Input) (d) : (x.copied d).slots=x.t.items.map some := b
   rw [copied,order (x.starts d),x.blank d]; rfl
 structure Facts (x : Input) (s : Status) : Prop where
   same : s=.keep ↔ x.cap=x.t.cap
-  dense : s≠.keep → decide x.dense=s.dense
+  grows : decide (x.t.cap<x.cap)=s.grows
+  dense : s.grows → decide x.dense=s.dense
   first : s.dense → (Alloc.directory x.job).1=s.granted
   second : s.granted → x.grow.1=s.moves
   sparse : s≠.keep → s.dense=false → Alloc.ok x.job=s.moves
@@ -76,7 +90,7 @@ structure Facts (x : Input) (s : Status) : Prop where
 theorem facts (x : Input) : Facts x x.status := by
   unfold Input.status
   repeat' split
-  all_goals constructor <;> simp_all [Status.dense,Status.granted,Status.moves]
+  all_goals constructor <;> simp_all [Status.dense,Status.granted,Status.moves,Status.grows,Mode.dense]
 
 theorem same (x : Input) : x.status=.keep ↔ x.cap=x.t.cap := (facts x).same
 theorem keeps (x : Input) (h : x.cap=x.t.cap) : x.result=⟨true,x.t,x.mem⟩ := by rw [Input.result,(same x).mpr h]; rfl

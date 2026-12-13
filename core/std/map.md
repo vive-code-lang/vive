@@ -162,6 +162,14 @@ and release of partial storage. `finish` releases an empty map's
 backing. If any pair remains, it refuses and returns the same map with
 memory unchanged.
 
+`shrink` and `fit` preserve the order of set residents. When the
+minimum is below the current capacity, `shrink` selects the least
+legal capacity that accommodates both the minimum and the residents.
+Otherwise it leaves storage alone. `fit` uses a minimum of zero.
+If allocation fails, the caller keeps the original set. On a move,
+the loop skips holes and writes consecutive residents to the new
+storage. Its instruction bound counts visited slots, including holes.
+
 The `absent` caller inverts the membership result, so the membership
 contract does not apply. The `held` caller stores owners, outside the
 word model. Both omit this field. See [proof coverage](../design/checked-declarations.md#check-proof-coverage)
