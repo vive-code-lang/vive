@@ -14,5 +14,6 @@ pub fn main():word
   signed := (10 + x) + i16(-8)
   chosen := min(x, 255) +% 255
   mask:word := x ^ ~0
+  guard !(x in (254 +% 2)..u8(2))
   on fail return chosen + word(signed) + (mask >> 63)
   return 1 << u8(8)
