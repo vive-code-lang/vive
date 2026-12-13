@@ -5332,6 +5332,12 @@ window. For packed bytes, `src[..]` selects complete cells, while
 An exclusive result needs an exclusive lender. Typed windows retain
 their element type.
 
+A `bytes` result can borrow all of a named `u8[]`, `&u8[N]` or
+`&buffer<u8>` on either exit. Use the name or `src[..]` to lend its
+initialized octets. This projection is total. The
+[tag check](examples/observations.vive) returns the entire input
+on success and the expected tag on refusal, each from its own lender.
+
 A local window can name compatible lenders, for example
 `let part:view<word>@rows|backup`. Each assignment MUST derive from a
 declared lender. A writable window requires writable lenders.

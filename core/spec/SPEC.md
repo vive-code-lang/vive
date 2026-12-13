@@ -1113,6 +1113,13 @@ enforces the lender, permission and lifetime of the loan. In the
 copies the parent address and length, even for an empty loan.
 A dynamic cut retains its bounds check and can refuse.
 
+For a shared `bytes` or `view<u8>` destination, `borrow.place` can also
+lend all initialized octets of a named `slice<u8>`, octet array or octet
+buffer, including a reference to the array or buffer. This total
+[shared projection](../Vive/Core/Check/CallAccess.lean) keeps the lender
+live. Reference holds immutable octets. Native C points into the original
+storage. A returned loan still requires a compatible retained input.
+
 `bytes.window child parent first width pitch rows index ?` selects a row
 from a strided layout. Row `j` starts at byte `first + j * pitch` and
 has length `width`. Interpret `pitch` as a signed 64-bit displacement and

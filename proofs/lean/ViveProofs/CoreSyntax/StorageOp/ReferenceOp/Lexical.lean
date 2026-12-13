@@ -42,12 +42,9 @@ private theorem projected (name : Named s b)
 
 private theorem borrow (names : NamesOn s ("borrow.place"::a::b::keys)) (fields : FieldsNamed rs) (h : Borrow rs s a b keys op) :
     Operands [referenceOps] "borrow.place" (a::b::keys) := by
-  obtain ⟨_,_,_,src,route,h⟩ := h
+  obtain ⟨_,_,_,_,src,route,dst,_⟩ := h
   obtain ⟨place,sub⟩ := projected (names.get b) src
-  refine ⟨?_,place,fun n m => Fields.Route.names fields route n (sub m)⟩
-  split at h
-  · exact (names.get _).place h.choose_spec.1
-  · exact (names.get _).ref h.choose_spec.1
+  exact ⟨(names.get _).place dst,place,fun n m => Fields.Route.names fields route n (sub m)⟩
 
 private theorem read (names : NamesOn s ("read.place"::a::b::keys)) (fields : FieldsNamed rs) (h : Read rs s a b keys op) :
     Operands [referenceOps] "read.place" (a::b::keys) := by

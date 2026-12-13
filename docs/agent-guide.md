@@ -481,7 +481,7 @@ A `fn` infers a unique lender across field types. Choose `@src` or admit `@left|
 
 `fn prefix(row:&u8[4], n:word):bytes => row[..n]` and `fn first(rows:bytes[]):bytes => rows[0]` lend bytes. Inference prefers windows, then references or `u8[]`, then tables. Returned loans keep slice arguments live.
 
-Compute scalars before `return kind, stop, src[start,size]`. A bare window or slice lends its full range, even in `on fail fail src`.
+Compute scalars before `return kind, stop, src[start,size]`. `on fail fail src` lends the whole window, slice or borrowed octet array.
 
 ### Know the unit of every index
 

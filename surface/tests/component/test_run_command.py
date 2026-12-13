@@ -216,6 +216,8 @@ pub fn other():word
                                  dict(status="ok", result="hex:616263", edits={"pos": 5}))
                 self.assertEqual(run("packet", "hex:0004616263", "0"),
                                  dict(status="err", result=None, edits={"pos": 0}))
+                self.assertEqual(run("tagged", "[[5,7],[5,7,9]]"), dict(status="ok", result="hex:050709"))
+                self.assertEqual(run("tagged", "[[5,7],[]]"), dict(status="err", result=None, error="hex:0507"))
                 self.assertEqual(run("tail", json.dumps([[row, key, row], 1])),
                                  dict(status="ok", result=[key, [row]]))
                 # The second object's Boolean byte is invalid. Reading

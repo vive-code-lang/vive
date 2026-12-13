@@ -11,32 +11,21 @@ open Header (bind_iff)
 
 theorem borrow_iff : resolveReferenceOp p s ("borrow.place"::dst::src::keys) = .ok op ↔
     Borrow p.records s dst src keys op := by
-  constructor
-  · intro ok
-    obtain ⟨i,name,h⟩ := bind_iff.mp ok
-    simp only [show ("borrow.place" == "read.place") = false by decide, beq_self_eq_true,
-      Bool.false_eq_true,↓reduceIte,pure_bind] at h
-    obtain ⟨⟨path,t⟩,route,more⟩ := bind_iff.mp h
-    refine ⟨i,path,t,name,Fields.route_iff.mp route,?_⟩
-    split <;> rename_i whole <;> simp only [whole,↓reduceIte] at more
-    · obtain ⟨j,place,ok⟩ := bind_iff.mp more
-      split at ok
-      · rename_i fit
-        obtain ⟨k,loan,eq⟩ := bind_iff.mp ok
-        obtain ⟨⟨dst,_⟩,local_⟩ := loan_iff.mp loan
-        cases Except.ok.inj (place.symm.trans dst)
-        exact ⟨j,place,local_,fit,Except.ok.inj eq⟩
-      · cases ok
-    · obtain ⟨j,loan,eq⟩ := bind_iff.mp more
-      exact ⟨j,ref_iff.mp loan,Except.ok.inj eq⟩
-  · rintro ⟨i,path,t,name,route,result⟩
-    refine bind_iff.mpr ⟨i,name,?_⟩
-    split at result <;> rename_i whole
-    · obtain ⟨j,place,local_,fit,rfl⟩ := result
-      have loan := loan_iff.mpr (show Loan s dst (s.slot j).ty j from ⟨⟨place,rfl⟩,local_⟩)
-      simp [Fields.route_iff.mpr route,whole,show s.index dst = .ok j from place,fit,loan,bind,Except.bind,pure,Except.pure]
-    · obtain ⟨j,loan,rfl⟩ := result
-      simp [Fields.route_iff.mpr route,whole,ref_iff.mpr loan,bind,Except.bind,pure,Except.pure]
+  refine bind_iff.trans ?_
+  simp only [show ("borrow.place" == "read.place") = false by decide,
+    beq_self_eq_true,Bool.false_eq_true,↓reduceIte,pure_bind,Borrow,SystemOp.Place,
+    bind_iff,Prod.exists,Fields.route_iff,exists_and_left]
+  refine exists_congr fun i => and_congr_right fun _ =>
+    exists_congr fun path => exists_congr fun ty => and_congr_right fun _ =>
+      exists_congr fun j => and_congr_right fun place => ?_
+  split
+  · simp [bind_iff,loan_iff,Loan,SystemOp.Typed,SystemOp.Place,place,pure,Except.pure,and_assoc,exists_eq_left']
+  · split
+    · split <;> rename_i fit
+      · simp [fit,bind_iff,loan_iff,Loan,SystemOp.Typed,SystemOp.Place,place,pure,Except.pure,and_assoc,exists_eq_left']
+      · simp [fit,throw,bind,Except.bind]
+    · simp [bind_iff,ref_iff,Ref,Loan,SystemOp.Typed,SystemOp.Place,place,pure,Except.pure,and_assoc,exists_eq_left']
+      exact and_left_comm
 
 theorem field_iff : resolveReferenceOp p s ["ref.field",dst,src,key] = .ok op ↔
     Field p.records s dst src key op := by

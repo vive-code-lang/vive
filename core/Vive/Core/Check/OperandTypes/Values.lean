@@ -44,6 +44,7 @@ theorem Matched.references (m : Matched d g) (origin : d.decl.layoutSite = g.cal
       | (operandShape; exact ⟨by assumption, by rw [Typing.Env.record, ← lookup, ← show d.decl.origin = g.caller.origin from congrArg LayoutSite.file origin]; assumption⟩)
       | apply checkRead
       | (operandShape; change (g.ty _).acceptsWholeLoan (g.ty _) = true; simp_all only [])
+      | (operandShape; change (g.ty _).sharesOctets (g.ty _) = true; simp_all only [Bool.and_eq_true])
       | (operandShape; apply access)
       | (operandShape; assumption)
     all_goals try assumption

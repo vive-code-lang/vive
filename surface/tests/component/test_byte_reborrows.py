@@ -50,6 +50,11 @@ pub fn peek(x:bytes)
   x[0] = 3
   return saved[0]
 """,
+            """pub fn observe(edit x:u8[2]):word
+  saved:bytes := x
+  x[0] = 3
+  return saved[0]
+""",
         ]
         for source in invalid:
             with self.subTest(source=source), self.assertRaises(Diagnostic):

@@ -405,15 +405,16 @@ def InputViews.childWindow? (v : InputViews) (parent : Expr) : Option Expr := do
   guard (v.calls.sliceInput true (← v.lookup n.text))
   return fullWindow parent
 
-/-- Assigning a window, span or slice descriptor borrows its full range. -/
+/-- A descriptor or a shared octet projection lends its full range. -/
 def wholeRead? (s : Callables) (ty target : String) : Option String :=
-  if ty == "word" then none else
-    match (s.storageType? ty).map Core.Ty.byteCarrier with
-    | some .bytes | some .mutbytes => some "bytes.window"
-    | some (.slice _) => some "slice.open"
-    | some .span => some "span.open"
-    | some (.view ..) =>
-      if (s.storageType? target).any Core.Ty.isTypedView then some "view.open" else none
+  if ty == "word" then none else do
+    let src ← s.storageType? ty
+    if src.sharesOctets .bytes && (s.storageType? target).any src.sharesOctets then return "view.open"
+    match src.byteCarrier with
+    | .bytes | .mutbytes => some "bytes.window"
+    | .slice _ => some "slice.open"
+    | .span => some "span.open"
+    | .view .. => if (s.storageType? target).any Core.Ty.isTypedView then some "view.open" else none
     | _ => none
 
 /-- In these units the implicit count covers the whole named descriptor. -/
