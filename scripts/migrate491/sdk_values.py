@@ -7,7 +7,9 @@ from .draft import load_file
 
 
 def select(src, roots):
-    tree = src.request({"operation": "migration"})["tree"]
+    report = src.request({"operation": "migration"})
+    tree = report["tree"]
+    functions = report["checked"]["functions"]
     decls = {src.offset(*values.site(d["span"][0])): d["name"]["text"] for d in tree["declarations"]}
     groups = list(braced.declarations(src.tokens))
     rows = {decls[ts[0].start]: ts for ts in groups if ts[0].start in decls}
@@ -17,11 +19,14 @@ def select(src, roots):
         name = todo.pop()
         if name in rows and name not in live:
             live.add(name)
-            todo.extend(t.text for t in rows[name] if t.text in rows)
+            refs = {t.text for t in rows[name]} & rows.keys()
+            if name in functions:
+                # A parameter can share an unrelated function's spelling.
+                refs = refs.difference(functions).union(functions[name]["calls"])
+            todo.extend(refs)
     omitted = rows.keys() - live
     kept = [ts for ts in groups if decls.get(ts[0].start) not in omitted]
     # Preserve the license header and give retained functions their own paragraphs.
-    functions = {d["name"]["text"] for d in tree["declarations"] if d["kind"] == "function"}
     for left, right in zip(kept, kept[1:]):
         gap = "\n\n" if decls.get(right[0].start) in functions else "\n"
         src.replace(left[-1].end, right[0].start, gap)
