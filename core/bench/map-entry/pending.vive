@@ -1,179 +1,88 @@
-import std.owned_hash_map (HashMap, HashMapLookup, MapEntry, MapVacant, map_close, map_entry, map_init, map_occupied_key, map_occupied_remove, map_release_empty, map_remove_entry, map_vacant_close, map_vacant_insert, map_vacant_key)
+import std.owned_map_core (HashMap, map_close, map_entry, map_init, map_occupied_key, map_occupied_remove, map_release_empty, map_remove_entry, map_vacant_close, map_vacant_insert, map_vacant_key)
+import "../borrowed_lookup/inputs.vive" (borrow_pair)
 
 pub record EntryKey rank:word adjust:word
 pub resource EntryPending data:owner
+type Table = HashMap<EntryKey,EntryPending>
+places: word
+arithmetic wrapping
 
 # The first two distinct keys have the same full hash.
-proc make_key in rank:word key?:EntryKey ok rank key err rank
-  locals copy:word adjust:word
-  set copy rank
-  select.eq adjust rank 1 1099511628275 0
-  pack key copy adjust
-  return ok
-end
+fn make_key rank -> key:EntryKey
+  return EntryKey(rank, if rank == 1 then 1099511628275 else 0)
 
-proc make_pending in id:word item?:EntryPending ok id item err id
-  locals data:owner second:word
-  xor second id 90
-  owner.from data id second else refused
-  pack item data
-  return ok
-refused:
-  return err
-end
-
-proc settle in item:EntryPending h:word ok h err h
-  locals data:owner a:word b:word
+fn settle take item:EntryPending edit h
   unpack item data
-  owner.load a data 0 else release
-  owner.load b data 1 else release
-  mul h h 33
-  add h h a
-  mul h h 33
-  add h h b
-release:
-  drop data
-  return ok
-end
+  using data
+  on fail return
+  h = (h * 33 + data[0]) * 33 + data[1]
 
-proc observe in key:ref<EntryKey> h:word ok = err =
-  locals ref:ref<word> rank:word
-  ref.field ref key rank
-  ref.word rank ref
-  mul h h 33
-  add h h rank
-  drop ref
-  return ok
-end
+# Settle the replaced resident. On refusal, retry the same ticket or
+# recover the candidate and settle the offered value.
+fn place edit map:Table, rank id retry edit h
+  item := EntryPending(borrow_pair(id)?)
+  match map_entry(move map, make_key(rank))?
+    Occupied(ticket, old) =>
+      if try invoke map_occupied_key(&ticket, key)
+        using key
+        h = h * 33 + key.rank
+      settle(move old, edit h)
+      while !try invoke map_close(move ticket, move item, map)
+        continue
+    Vacant(ticket) =>
+      if try invoke map_vacant_key(&ticket, key)
+        using key
+        h = h * 33 + key.rank
+      if try invoke map_vacant_insert(move ticket, move item, map) return
+      h = h * 33 + 91
+      if retry != 0
+        if try invoke map_vacant_insert(move ticket, move item, map) return
+      while !try invoke map_vacant_close(move ticket, map, candidate)
+        continue
+      drop candidate
+      settle(move item, edit h)
 
-# Insert or replace, settling the old value on a hit. An insertion refusal
-# can retry the same ticket or recover the candidate and settle the input.
-proc place in map:HashMap<EntryKey,EntryPending> candidate:EntryKey item:EntryPending retry:word h:word ok map retry h err map retry h
-  locals occ:MapEntry<EntryKey,EntryPending> vac:MapVacant<EntryKey,EntryPending> old:EntryPending ov:ref<MapEntry<EntryKey,EntryPending>> vv:ref<MapVacant<EntryKey,EntryPending>> key:ref<EntryKey> selection:HashMapLookup<EntryKey,EntryPending>
-  call map_entry<EntryKey,EntryPending> map candidate selection ?
-  match selection Occupied occ old -> hit | Vacant vac -> miss
-hit:
-  ref.local ov occ
-  call map_occupied_key<EntryKey,EntryPending> ov key else release_occupied
-  call observe key h -> release_key release_key
-release_key:
-  drop key
-release_occupied:
-  drop ov
-  call settle old h -> replace replace
-replace:
-  call map_close<EntryKey,EntryPending> occ item map -> done replace
-miss:
-  ref.local vv vac
-  call map_vacant_key<EntryKey,EntryPending> vv key else release_vacant
-  call observe key h -> release_candidate release_candidate
-release_candidate:
-  drop key
-release_vacant:
-  drop vv
-  call map_vacant_insert<EntryKey,EntryPending> vac item map -> done denied
-denied:
-  mul h h 33
-  add h h 91
-  eq retry 0 -> cancel again
-again:
-  call map_vacant_insert<EntryKey,EntryPending> vac item map -> done cancel
-cancel:
-  call map_vacant_close<EntryKey,EntryPending> vac map candidate -> cancelled cancel
-cancelled:
-  drop candidate
-  call settle item h -> done done
-done:
-  return ok
-end
+fn inspect edit map:Table, rank erase edit h
+  match map_entry(move map, make_key(rank))?
+    Occupied(ticket, item) =>
+      h = h * 33 + 3
+      if erase == 0
+        while !try invoke map_close(move ticket, move item, map)
+          continue
+      else
+        while !try invoke map_occupied_remove(move ticket, map, candidate)
+          continue
+        drop candidate
+        settle(move item, edit h)
+    Vacant(ticket) =>
+      while !try invoke map_vacant_close(move ticket, map, candidate)
+        continue
+      drop candidate
+      h = h * 33 + 5
 
-# Exercise cancellation and occupied removal without allocating a value.
-proc inspect in map:HashMap<EntryKey,EntryPending> candidate:EntryKey erase:word h:word ok map erase h err map erase h
-  locals occ:MapEntry<EntryKey,EntryPending> vac:MapVacant<EntryKey,EntryPending> item:EntryPending selection:HashMapLookup<EntryKey,EntryPending>
-  call map_entry<EntryKey,EntryPending> map candidate selection ?
-  match selection Occupied occ item -> found | Vacant vac -> cancel
-found:
-  mul h h 33
-  add h h 3
-  eq erase 0 -> close remove
-close:
-  call map_close<EntryKey,EntryPending> occ item map -> done close
-remove:
-  call map_occupied_remove<EntryKey,EntryPending> occ map candidate -> removed remove
-removed:
-  drop candidate
-  call settle item h -> done done
-cancel:
-  call map_vacant_close<EntryKey,EntryPending> vac map candidate -> empty cancel
-empty:
-  drop candidate
-  mul h h 33
-  add h h 5
-done:
-  return ok
-end
+fn drain take map:Table, limit edit h
+  while true
+    for i in ..limit
+      using query := make_key(i)
+      if try invoke map_remove_entry(edit map, &query, original, value)
+        drop original
+        settle(move value, edit h)
+    if try map_release_empty(move map) return
 
-proc drain in map:HashMap<EntryKey,EntryPending> limit:word h:word ok limit h err limit h
-  locals i:word q:EntryKey original:EntryKey value:EntryPending
-start:
-  set i 0
-scan:
-  lt i limit else release
-  call make_key i q else advance
-  call map_remove_entry<EntryKey,EntryPending> map q original value -> take miss
-take:
-  drop original
-  call settle value h -> miss miss
-miss:
-  drop q
-advance:
-  add i i 1
-  jump scan
-release:
-  call map_release_empty<EntryKey,EntryPending> map -> done start
-done:
-  return ok
-end
+fn update edit map:Table, n target mode retry edit h
+  for i in ..n
+    place(edit map, i, i + 10, retry, edit h)?
+  if mode == 2
+    place(edit map, target, 1000, retry, edit h)?
+  else
+    inspect(edit map, target, mode, edit h)
 
-pub proc entry_trace in n:word target:word mode:word retry:word result?:word ok = result err =
-  locals map:HashMap<EntryKey,EntryPending> q:EntryKey item:EntryPending reserve:word i:word id:word h:word limit:word
-  set reserve 0
-  call map_init<EntryKey,EntryPending> map reserve else refused
-  set i 0
-  set h 7
-  select.lt limit n target target n
-  add limit limit 1
-fill:
-  lt i n else target_op
-  add id i 10
-  call make_pending id item else cleanup
-  call make_key i q else bad_item
-  call place map q item retry h -> advance advance
-advance:
-  add i i 1
-  jump fill
-target_op:
-  eq mode 2 -> assign visit
-assign:
-  set id 1000
-  call make_pending id item else cleanup
-  call make_key target q else bad_item
-  call place map q item retry h -> check_empty check_empty
-visit:
-  call make_key target q else cleanup
-  call inspect map q mode h -> check_empty check_empty
-check_empty:
-  call map_release_empty<EntryKey,EntryPending> map -> done populated
-populated:
-  mul h h 33
-  add h h 13
-cleanup:
-  call drain map limit h -> done done
-done:
-  set result h
-  return ok
-bad_item:
-  call settle item h -> cleanup cleanup
-refused:
-  return err
-end
+pub fn entry_trace n target mode retry -> result
+  map := map_init<EntryKey,EntryPending>(0)?
+  h := 7
+  if try update(edit map, n, target, mode, retry, edit h)
+    if try map_release_empty(move map) return h
+    h = h * 33 + 13
+  last := if n < target then target else n
+  drain(move map, last + 1, edit h)
+  return h

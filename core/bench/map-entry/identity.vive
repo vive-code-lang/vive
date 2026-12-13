@@ -1,72 +1,42 @@
-import std.owned_hash_map (HashMap, HashMapLookup, MapEntry, MapVacant, map_close, map_entry, map_init, map_occupied_key, map_occupied_remove, map_remove_entry, map_vacant_close, map_vacant_insert)
+import std.owned_map_core (map_close, map_entry, map_init, map_occupied_key, map_occupied_remove, map_remove_entry, map_vacant_close, map_vacant_insert)
+import "../borrowed_lookup/inputs.vive" (borrow_pair)
+
+places: word
+arithmetic wrapping
 
 # Equal candidates use distinct allocations. Observe which one is returned
 # by a vacant cancellation and by both occupied removal paths.
-pub proc key_identity in rank:word mode:word result?:word ok = result err =
-  locals map:HashMap<owner,word> occ:MapEntry<owner,word> vac:MapVacant<owner,word> key:owner stored:owner old:word value:word view:ref<MapEntry<owner,word>> original:ref<owner> second:word reserve:word selection:HashMapLookup<owner,word>
-  # Reserve one entry so allocation refusal below tests the key owners.
-  set reserve 1
-  call map_init<owner,word> map reserve else refused
-  xor second rank 90
-  owner.from key rank second else clear
-  call map_entry<owner,word> map key selection ?
-  match selection Occupied occ old -> broken_occ | Vacant vac -> first
-first:
-  eq mode 1 -> cancel insert
-cancel:
-  call map_vacant_close<owner,word> vac map key else broken_vac
-  owner.load result key 0 else broken_key
-  drop key
-  jump finish
-insert:
-  set value 13
-  call map_vacant_insert<owner,word> vac value map else broken_insert
-  owner.from key rank second else clear
-  call map_entry<owner,word> map key selection ?
-  match selection Occupied occ old -> hit | Vacant vac -> broken_vac
-hit:
-  ref.local view occ
-  call map_occupied_key<owner,word> view original else broken_view
-  ref.load result original 0 else broken_ref
-  drop original
-  drop view
-  mul result result 33
-  add result result old
-  eq mode 0 -> remove replace
-remove:
-  call map_occupied_remove<owner,word> occ map stored else broken_occ
+pub fn key_identity rank mode -> result
+  using map := map_init<owner,word>(1)?
+  match map_entry(move map, borrow_pair(rank)?)?
+    Occupied(ticket, old) => fault()
+    Vacant(ticket) =>
+      on fail fault()
+      if mode == 1
+        let key:owner
+        map key = map_vacant_close(move ticket)?
+        using key
+        on fail fault()
+        return key[0]
+      map = map_vacant_insert(move ticket, 13)?
+
+  h := 0
+  match map_entry(move map, borrow_pair(rank)?)?
+    Vacant(ticket) => fault()
+    Occupied(ticket, old) =>
+      on fail fault()
+      using original := map_occupied_key(&ticket)?
+        h = original[0] * 33 + old
+      if mode == 0
+        let stored:owner
+        map stored = map_occupied_remove(move ticket)?
+        drop stored
+        return h
+      map = map_close(move ticket, 17)?
+
+  query := borrow_pair(rank)?
+  on fail fault()
+  stored value := map_remove_entry(edit map, &query)?
+  drop query
   drop stored
-  jump finish
-replace:
-  set value 17
-  call map_close<owner,word> occ value map else broken_replace
-  owner.from key rank second else clear_result
-  call map_remove_entry<owner,word> map key stored value else broken_key
-  mul result result 33
-  add result result value
-  drop key
-  drop stored
-finish:
-  drop map
-  return ok
-clear_result:
-  drop result
-clear:
-  drop map
-refused:
-  return err
-broken_occ:
-  fault
-broken_vac:
-  fault
-broken_insert:
-  fault
-broken_view:
-  fault
-broken_ref:
-  fault
-broken_key:
-  fault
-broken_replace:
-  fault
-end
+  return h * 33 + value
