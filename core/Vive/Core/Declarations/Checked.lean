@@ -11,16 +11,16 @@ namespace Vive.Core.Declarations
 private def receiverBinding (params : List String) (procs : Std.HashMap String Proc) (entry : Ty × String) :
     Option ReceiverBinding := do
   let impl ← procs[entry.2]?
-  let required := fun (bounds : List String) =>
-    (params.zip impl.params).filterMap fun (source, target) => if bounds.contains target then some source else none
-  return ⟨entry.1, required impl.keyParams, required impl.orderParams⟩
+  let required := fun k =>
+    (params.zip impl.params).filterMap fun (source, target) => if impl.bounds.contains (k,target) then some source else none
+  return ⟨entry.1, required .key, required .order⟩
 
 def procedure (name : String) (d : Proc) (view : RequirementView) (explain : Bool) : Procedure :=
   let binding := view.methods.lookup d.name
   let uses := view.forProcedure d
   let unconditional := fun k n => uses.any fun u => u.selectedBody.isNone && u.goal == .property k (.var n)
-  let keys := d.params.filter fun n => d.keyParams.contains n || unconditional .key n
-  let orders := d.params.filter fun n => !keys.contains n && (d.orderParams.contains n || unconditional .order n)
+  let keys := d.params.filter fun n => d.bounds.contains (.key,n) || unconditional .key n
+  let orders := d.params.filter fun n => !keys.contains n && (d.bounds.contains (.order,n) || unconditional .order n)
   let requirements := uses.filter fun u => match u.selectedBody, u.goal with
     | none, .property .order (.var n) => !keys.contains n
     | _, _ => true

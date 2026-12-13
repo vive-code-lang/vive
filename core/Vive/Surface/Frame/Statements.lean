@@ -317,7 +317,7 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
     (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) (observe := false)
     (codes : Codes := {}) (members : CodeSymbols := .none) : Except String State := do
   let proc := declaration.procedure.get!
-  let calls := calls.enter proc.name
+  let (calls,shapes) := calls.enter proc.name shapes
   let signature := proc.frame
   let formals := signature.formals ++ groupFormals
   let scope := Std.HashSet.ofList (formals.map (·.name))

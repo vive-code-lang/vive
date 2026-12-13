@@ -87,6 +87,7 @@ def RecordShape.resolveSelectors (shape : RecordShape) (names : ChildNames) : Re
 /-- A file's own and directly imported declarations take precedence.
     Consult the transitive imports only when a name is missing. -/
 structure RecordShapes where
+  procedure? : Option Core.ProcedureName := none
   peerLayouts : List (String × Source.Declaration) := []
   selectedNames : Std.HashSet String := {}
   childNames? : Option ChildNames := none
@@ -95,7 +96,8 @@ structure RecordShapes where
   deriving Inhabited
 
 def RecordShapes.lookup? (scope : RecordShapes) (name : String) : Option RecordShape :=
-  scope.direct[name]? <|> scope.indirect.bind (· name)
+  if scope.procedure?.any (·.params.contains name) then none
+  else scope.direct[name]? <|> scope.indirect.bind (· name)
 
 /-- Field names and their order are independent of type arguments. -/
 def RecordShapes.product? (scope : RecordShapes) (name : String) : Option (List (String × String)) := do
@@ -202,18 +204,26 @@ private def RecordShapes.carrier? (shapes : RecordShapes) : Core.Ty → Option C
   | t => if t.isScalar || (t matches .host .text | .var _) then some t else none
 decreasing_by have := List.sizeOf_lt_of_mem arg.property; simp_wf; omega
 
+def RecordShapes.integerParam (shapes : RecordShapes) (name : String) :=
+  shapes.procedure?.any (·.bounds.contains (.integer,name))
+
 def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty := do
   if let some t := Core.TypeExpr.builtinAtom ty then return ← (some t).filter (·.isScalar)
   if !ty.endsWith ">" then
+    if shapes.integerParam ty then return .var ty
     return ← ((shapes.lookup? ty).bind (·.aliasAtom)).filter (·.isScalar)
   let head := ty.takeWhile (· != '<')
   guard (head == "range" || ((shapes.lookup? head).bind (·.aliasAtom)).isSome)
-  return ← (shapes.carrier? (← (Core.parseTy [] ty).toOption)).filter (·.isScalar)
+  let params := shapes.procedure?.elim [] (·.params)
+  let t ← shapes.carrier? (← (Core.parseTy params ty).toOption)
+  if let .var n := t then guard (shapes.integerParam n)
+  else guard t.isScalar
+  return t
 
 /-- A declared floating parameter has a scalar carrier at every instance.
     For other names, follow transparent aliases to a known scalar type. -/
 def RecordShapes.isScalar (shapes : RecordShapes) (ty : String) (floatParam : Option String) : Bool :=
-  floatParam == some ty || (shapes.scalar? ty).any Core.Ty.isScalar
+  floatParam == some ty || (shapes.scalar? ty).isSome
 
 def RecordShapes.dereference (shapes : RecordShapes) (app : String × List String) :
     Except String (String × List String) :=

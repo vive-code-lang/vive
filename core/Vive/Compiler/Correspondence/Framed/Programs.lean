@@ -124,6 +124,8 @@ structure Environment where
 abbrev Read := ReaderT Context (StateT Environment (Except String))
 
 def initial (source : Frame.Source) (origin : String) : Context × Environment := Id.run do
+  let (calls,shapes) := source.environment.calls.enter source.declaration.procedure.get!.name source.environment.shapes
+  let source := {source with environment := {source.environment with shapes}}
   let sig := source.signature
   let declared := sig.formals
   let types := declared.map (fun f => (f.name, source.types.resolve ((f.type <|> sig.resultType f.name).getD "word")))
@@ -133,7 +135,6 @@ def initial (source : Frame.Source) (origin : String) : Context × Environment :
     ["word", "bool"].contains ty || source.environment.shapes.fixedInteger ty
   let clearSuccess := source.body.logical.elim [] (fun l => l.clearSuccess.filter scalar)
   let clearFailure := source.body.logical.elim [] (fun l => l.clearFailure.filter scalar)
-  let calls := source.environment.calls.enter source.declaration.procedure.get!.name
   let scope : Scope := {
     ambient := source.body.logical.any (·.arithmetic.ambient)
     declared := Std.HashSet.ofList (declared.map (·.name))}

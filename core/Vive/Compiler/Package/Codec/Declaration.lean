@@ -122,6 +122,7 @@ deriving instance ToJson, FromJson for Core.Foreign.CType
 deriving instance ToJson, FromJson for Core.Foreign.CInput
 deriving instance ToJson, FromJson for Core.Foreign.CResult
 deriving instance ToJson, FromJson for Core.Foreign.CCall
+deriving instance ToJson, FromJson for Core.TypeBound
 deriving instance ToJson, FromJson for Core.Proc
 deriving instance ToJson, FromJson for Core.SliceInterface
 deriving instance ToJson, FromJson for Core.MethodBinding

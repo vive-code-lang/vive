@@ -14,7 +14,7 @@ open Header (bind_iff)
 
 def Binding (scope : TypeScope) (path : String) (line : Line) (out : MethodBinding) :=
   ∃ source impl args concrete, line.words = ["bind",source,impl] ∧ NameArgs source out.method args ∧
-    Arguments args concrete out.openArity ∧ Types.Declaration impl ⟨out.target,out.params,[],[],false⟩ ∧
+    Arguments args concrete out.openArity ∧ Types.Declaration impl ⟨out.target,out.params,[],false⟩ ∧
     Each (Denotes scope out.params) concrete out.types ∧ out.origin = path ∧ out.location = line.location
 
 theorem binding (scope : TypeScope) (h : readBinding scope.resolve path line = .ok out) : Binding scope path line out := by
