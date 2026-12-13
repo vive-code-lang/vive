@@ -1,86 +1,80 @@
-import unittest
+"""Admission and execution of nominal integer endpoints in ordinary functions."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import unittest
 
-from surface.tests.native import Diagnostic, check, export, load, request
+from surface.tools.native_frontend import Diagnostic, request
+
+
+def outcome(source, *inputs, entry="f", path="<source>"):
+    row = request("run", path=path, source=source, entry=entry, inputs=inputs)["observation"]
+    return row["status"], row["value"]
 
 
 class IntegerDomains(unittest.TestCase):
     def test_one_integer_declares_a_singleton(self):
-        source = "module sentinel; pub domain Missing = -1; pub miss()->Missing { return -1; }"
-        self.assertEqual(check(source).api("miss")["domains"], {"Missing": [-1, -1]})
-        with self.assertRaises(Diagnostic) as error:
-            check(source.replace("return -1", "return 0"))
-        self.assertEqual(error.exception.code, "S_CONSTANT")
+        source = "pub domain Missing = -1\npub fn f():Missing => -1\n"
+        self.assertEqual(outcome(source), ("ok", -1))
+        with self.assertRaisesRegex(Diagnostic, "outside"):
+            outcome(source.replace("=> -1", "=> 0"))
 
-    def test_checked_conversion_keeps_the_same_api_and_core(self):
-        source = """module bounds;
-pub domain Offset = i16;
-pub domain Size = word;
-pub length(n:Offset)->Size { return Size(n); }
+    def test_checked_conversion_uses_the_destination_range(self):
+        for bounds in ("i16", "-32768..=32767"):
+            source = f"""pub domain Offset = {bounds}
+pub domain Size = word
+pub fn f(n:Offset):Size => Size(n)
 """
-        explicit = source.replace("i16", "-32768..32767").replace("word", "0..18446744073709551615")
-        short, long = check(source), check(explicit)
-        self.assertEqual(short.api("length"), long.api("length"))
-        self.assertEqual(export(short, "length")[0], export(long, "length")[0])
+            self.assertEqual(outcome(source, 32767), ("ok", 32767))
+            self.assertEqual(outcome(source, -1), ("err", None))
 
     def test_equal_intervals_still_need_a_conversion(self):
-        with self.assertRaises(Diagnostic) as error:
-            check("module pair; domain Key = word; domain Index = u64; pub f(k:Key)->Index { return k; }")
-        self.assertEqual(error.exception.code, "S_TYPE")
+        source = "pub domain Key = word\npub domain Index = u64\npub fn f(k:Key):Index => k\n"
+        with self.assertRaisesRegex(Diagnostic, "Index"):
+            outcome(source, 3)
+        self.assertEqual(outcome(source.replace("=> k", "=> Index(k)"), 3), ("ok", 3))
 
     def test_restricted_domain_uses_the_exact_lower_limit(self):
-        source = "module limits; pub domain Below = i64.min..-1; pub low()->Below => Below.min;"
-        program = check(source)
-        result = request("run", **program.fields, entry="low", inputs=[])
-        self.assertEqual(int(result["observation"]["value"]), -(2**63))
-        with self.assertRaises(Diagnostic) as error:
-            check(source.replace("..-1", "..word.max"))
-        self.assertEqual(error.exception.code, "S_UNSUPPORTED")
+        source = "pub domain Below = i64.min..0\npub fn f():Below => Below.min\n"
+        self.assertEqual(outcome(source), ("ok", -(2**63)))
+        with self.assertRaisesRegex(Diagnostic, "exceeds i64"):
+            outcome(source.replace("..0", "..=word.max"))
+
+    def test_exclusive_limit_is_normalized_before_storage_selection(self):
+        source = "pub domain Last = word.max..18446744073709551616\npub fn f():Last => Last.max\n"
+        self.assertEqual(outcome(source), ("ok", 2**64 - 1))
+        with self.assertRaisesRegex(Diagnostic, "empty domain"):
+            outcome(source.replace("word.max..18446744073709551616", "i64.min..i64.min"))
 
     def test_signed_bounds_fold_in_the_destination_domain(self):
-        source = """module bounds;
-pub domain Delta = i16;
-pub width()->Delta { return Delta(i8.max) - i8.min; }
-"""
-        self.assertEqual(export(check(source), "width")[0],
-                         export(check(source.replace("Delta(i8.max) - i8.min", "255")), "width")[0])
-        with self.assertRaises(Diagnostic) as error:
-            check("module narrow; pub f()->u8 { return u16.max; }")
-        self.assertEqual(error.exception.code, "S_CONSTANT")
+        source = "pub domain Delta = i16\npub fn f():Delta => Delta(i8.max) - i8.min\n"
+        self.assertEqual(outcome(source), ("ok", 255))
+        with self.assertRaisesRegex(Diagnostic, "outside"):
+            outcome("pub fn f():u8 => u16.max\n")
 
     def test_bound_supplies_an_unconstrained_comparison_domain(self):
-        program = check("module equal; pub f()->Bool { return word.max == 18446744073709551615; }")
-        self.assertEqual(request("run", **program.fields, entry="f", inputs=[])["observation"],
-                         {"status": "ok", "value": True})
+        self.assertEqual(outcome("pub fn f():bool => word.max == 18446744073709551615\n"), ("ok", 1))
 
     def test_imported_bound_and_shadowing_record_path(self):
         with TemporaryDirectory() as folder:
             path = Path(folder)
-            (path / "limits.vive").write_text("module limits; pub domain N = 0..9;")
-            source = """module client;
-import limits as p;
-record Value { max:p.N; }
-record Box { N:Value; }
-pub remaining(n:p.N)->p.N {
-    top := p.N.max;
-    p := Box(Value(n));
-    return top - p.N.max;
-}
+            (path / "limits.vive").write_text("pub domain N = 0..=9\n")
+            source = """import limits as p
+record Value max:p.N derive copy forget
+record Box N:Value derive copy forget
+pub fn f(n:p.N):p.N
+  top:p.N := p.N.max
+  p := Box(Value(n))
+  return top - p.N.max
 """
-            program = load(path / "client.vive", source=source)
-            result = request("run", **program.fields, entry="remaining", inputs=[4])
-            self.assertEqual(result["observation"], {"status": "ok", "value": 5})
+            self.assertEqual(outcome(source, 4, path=path / "client.vive"), ("ok", 5))
 
-    def test_binder_shadows_builtin_and_uses_each_callers_interval(self):
-        program = check("""module limits;
-pub domain Small = 2..7;
-pub domain Negative = -9..-2;
-pub last[Word](x:Word)->Bool => x == Word.max;
-pub small(x:Small)->Bool => last(x);
-pub negative(x:Negative)->Bool => last(x);
-""")
+    def test_generic_bound_uses_each_callers_interval(self):
+        source = """pub domain Small = 2..=7
+pub domain Negative = -9..=-2
+fn last<Word:integer>(x:Word):bool => x == Word.max
+pub fn small(x:Small):bool => last(x)?
+pub fn negative(x:Negative):bool => last(x)?
+"""
         for entry, end in (("small", 7), ("negative", -2)):
             for x in (end - 1, end):
-                result = request("run", **program.fields, entry=entry, inputs=[x])
-                self.assertEqual(result["observation"], {"status": "ok", "value": x == end})
+                self.assertEqual(outcome(source, x, entry=entry), ("ok", int(x == end)))

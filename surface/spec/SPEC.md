@@ -3625,338 +3625,166 @@ depends on the [selected target](../../docs/spec/CPU.md).
 
 #### Built-in value types
 
-In a value function, `word` spans 0 through 2⁶⁴ − 1. For widths
-`w` of 8, 16, 32 and 64 bits, `u8` through `u64` span 0 through
-2ʷ − 1. Their signed counterparts `i8` through `i64` span −2ʷ⁻¹
-through 2ʷ⁻¹ − 1. Each is a distinct domain, including `word`
-and `u64`. The [value ABI](#s-numeric-005) carries each in a word.
-As with a declared domain, check every arithmetic intermediate.
-To subtract two `u8` values and retain a negative result, write
+`word` spans 0 through 2⁶⁴ − 1. For widths `w` of 8, 16, 32 and 64
+bits, `u8` through `u64` span 0 through 2ʷ − 1. Their signed
+counterparts `i8` through `i64` span −2ʷ⁻¹ through 2ʷ⁻¹ − 1.
+`word` and `u64` have distinct types. To subtract two `u8`
+values and retain a negative result, write
 [`i16(a) - i16(b)`](examples/value-widths.vive).
 
-The prelude accepts `word` or `Word`, `bool` or `Bool`, `bytes`
-or `Bytes`, and `words` or `Words`. Byte inputs require `view` or
-`edit`. Word spans require `view`. A lexical type parameter or
-nominal declaration shadows its exact spelling. The module reserves
-`Bool`, which remains available as a lexical type parameter. With
-`domain Word = 0..7;`, `Word(n)` checks that interval and `word`
-still spans the full unsigned range. A helper named `u8` takes
-precedence over the intrinsic conversion in its own module. Imported
-conversions and numeric type parameters keep their original meaning.
+Built-in integer names are lowercase. In a module declaring
+`domain Word = 0..=7`,
+`Word(n)` checks that interval and `word(n)` selects the unsigned
+64-bit type. A conversion resolves qualified and selected imports in the
+same scope as a type annotation. A visible procedure takes precedence
+when the call uses its name.
 
 #### Nominal integer domains
 
-`domain Name = lo..hi;` declares a distinct integer type. Both endpoints
-are inclusive compile-time integers and MUST satisfy `lo <= hi`. In the
-[triangle example](examples/sum.vive), `Count` bounds the number of
-iterations and `Total` bounds the accumulated sum. `Total(i)` converts
-the index explicitly. Even domains with identical endpoints retain their
-distinct names. A storage layout, wire format, signed transport or allocator
-requires a separate contract.
-
-An integer literal is exact until its context supplies a numeric type.
-An operation can use a literal as a constant without first storing it in
-the domain. Every stored, passed or returned value MUST fit. An unresolved
-runtime number is an inference error. The compiler MUST NOT choose a default
-width or allocate an arbitrary-precision integer to resolve it. Public
-numeric boundaries require declared contracts.
-
-Ordinary arithmetic checks each intermediate result in its resolved domain.
-Overflow, division by zero and invalid conversions trap at runtime in every
-build profile. The compiler rejects a provably invalid constant expression.
-Division truncates toward zero and the remainder is `a - trunc(a/b) * b`.
-For a built-in integer of width `w`, `+%`, `-%` and `*%` keep the low
-`w` bits of the result. A signed integer interprets those bits in two’s
-complement. The operators have the precedence of their checked counterparts.
-A named domain supports wrapping when it spans the full unsigned word.
-Saturation requires an operation with a saturation contract.
-
-A trap ends the computation under the host policy, which determines cleanup.
-Resource-sensitive code SHOULD use a library operation returning a checked
-outcome when it needs to recover. An optimization MUST preserve the first
-observable failure. To use a wrapping Core operation, the compiler must
-establish that the result fits or emit the required guard. For example,
-Core can compute both halves of a 64-bit product. The high half lets
-Surface detect overflow before publishing the low half.
-[Core word arithmetic](../../core/spec/SPEC.md#vc-001)
-
-The required S0 numeric family consists of bounded integer domains.
-Runtime exact integers, decimal types, units, floating-point value domains
-and automatic compact storage each require their own arithmetic, codec,
-layout and deployment contracts. The typed-procedure facilities below
-specify their representations explicitly. See [signed domains](#s-numeric-005)
-for word transport and [integer tool JSON](#s-tool-001) for exact CLI values.
+A `domain` gives an integer its own identity. Two domains with identical
+bounds and storage are distinct types. Crossing a nominal boundary requires
+an explicit conversion, even if every value fits. A `type` alias preserves
+the identity of its target.
+[Nominal integer calls](../../core/tests/integration/source_forms/logical_calls/domains.py)
 
 #### Declaring a numeric domain
 
-In a scalar-0 value function, the declaration `domain Name = lo..hi;` gives
-an integer a name and two inclusive bounds. Two domains with the same bounds
-are distinct types. The lower bound determines how to interpret a word during
-arithmetic, comparison and conversion.
+| Declaration | Legal values | Width for bit operations |
+| --- | --- | --- |
+| `domain Octet = u8` | 0 through 255 | 8 bits |
+| `domain Level = 0..256` | 0 through 255 | None |
+| `domain Rank = 1..=9` | 1 through 9 | None |
+| `domain Missing = -1` | −1 | None |
 
-A single integer sets both bounds. For example, `domain Done = 0;` and
-`domain Missing = -1;` each admit one value. The same carrier limits apply.
-
-For the full interval of a built-in integer, use `word`, `u8`, `i8`,
-`u16`, `i16`, `u32`, `i32`, `u64` or `i64` in place of the endpoints.
-For example, `domain Delta = i16;` is equivalent to
-`domain Delta = -32768..32767;`. The name after `=` specifies only the
-bounds. The new domain has its own nominal identity and uses the same
-word transport as the explicit interval.
-
-An interval endpoint or singleton can select `min` or `max` from
-one of those built-in intervals. For example, `domain NonZero = 1..word.max;`,
-`domain Below = i8.min..-1;` and `domain Last = u8.max;` declare
-1 through 2⁶⁴ − 1, −128 through −1 and the singleton 255.
-These declaration constants use the built-in bounds even when a body
-would resolve the same spelling to a local declaration.
-
-In a value function, `T.min` and `T.max` give the inclusive
-bounds of a visible integer domain. An import can supply the type, as in
-`clock.Tick.max`. A local value at the first name takes precedence over
-the type or import, including when a record has a field named `min` or
-`max`.
-
-A bound follows the [integer literal checks](../../proofs/lean/ViveProofs/Inference/Package/Intervals/Folding/Traversal.lean)
-in its numeric context. Without a contextual domain, it supplies `T`.
-When two bounds supply distinct domains, give the expression a domain or
-convert an operand. For example, `u16.max > u16(u8.max)` compares both
-bounds as `u16`. The following function returns 255.
-
-```vive
-pub domain Delta = i16;
-pub width()->Delta { return Delta(i8.max) - i8.min; }
-```
-
-The [record projection theorem](../../proofs/lean/ViveProofs/Inference/Bodies/Records/Term.lean)
-covers either selector when the receiver is a typed value.
-
-In a [numeric template](#s-infer-003), a bound of the type parameter
-uses the interval of each caller's exact nominal type. For example,
-`pub last[T](x:T)->Bool => x == T.max;` tests its upper bound.
-A [package scheme](#s-infer-005) may also use a fixed built-in
-integer bound if the name denotes that built-in in the defining module.
-The [substitution rule](../../proofs/lean/ViveProofs/Inference/Templates/Substitution.lean)
-preserves qualified names when the first name also spells the parameter.
+A built-in integer after `=` supplies its width, signedness and bounds.
+An interval includes its first endpoint. `..` excludes the second,
+and `..=` includes it. A single value declares a singleton. Each endpoint
+is an integer literal or a built-in limit such as `i16.min` or `word.max`.
+The compiler computes the last included value exactly before checking the
+interval. Empty intervals fail admission.
 
 <a id="s-numeric-001"></a>
 
-**S-NUMERIC-001 — Nonnegative domains.** The bounds MUST satisfy
-0 ≤ lo ≤ hi ≤ 2⁶⁴ − 1. Both `word` and `u64` specify this entire interval.
-The [tick example](examples/full-word-domain.vive) returns its input plus one.
-Calling it with the largest tick traps on addition.
-
-```vive
-pub domain Tick = word;
-pub next(n:Tick)->Tick { return n + 1; }
-```
+**S-NUMERIC-001 — Nonnegative domains.** An interval starting at or
+above zero uses unsigned 64-bit storage. Its inclusive bounds MUST
+satisfy 0 ≤ lo ≤ hi ≤ 2⁶⁴ − 1. For example, `domain NonZero = 1..=word.max`
+excludes zero. The [tick example](examples/full-word-domain.vive) refuses
+when adding one to the largest tick.
 
 <a id="s-numeric-005"></a>
 
-**S-NUMERIC-005 — Domains with negative values.** If lo < 0, the bounds
-MUST satisfy −2⁶³ ≤ lo ≤ hi ≤ 2⁶³ − 1. A domain containing both −1 and
-2⁶³ therefore fails admission. In the following example, `adjust(-5, 3)`
-returns −2. `adjust(-1000, -1)` traps because −1001 lies below the lower
-bound of `Balance`.
+**S-NUMERIC-005 — Domains with negative values.** An interval starting
+below zero uses signed 64-bit storage. Its inclusive bounds MUST satisfy
+−2⁶³ ≤ lo ≤ hi ≤ 2⁶³ − 1. For example, `domain Below = i8.min..0` admits
+−128 through −1. A domain containing both −1 and 2⁶³ fails admission.
 
 ```vive
-pub domain Balance = -1000..1000;
-pub adjust(value delta:Balance)->Balance { return value + delta; }
+pub domain Balance = -1000..=1000
+pub fn adjust(value delta:Balance):Balance => value + delta
 ```
 
-The scalar-0 native interface transports each integer as a `uint64_t`.
-A signed integer *x* travels as *x* modulo 2⁶⁴. For example, the word with
-all bits set represents −1 in `Balance` and 18446744073709551615 in `Tick`.
-The declared domain of each value determines its interpretation, including
-across branches, comparisons, recursive calls and native result publication.
-Core can order signed words by flipping the sign bit of each operand before
-an unsigned comparison. An explicit domain conversion evaluates its input,
-checks that the mathematical value fits the destination's signed or unsigned
-word, then checks the destination interval. Converting a negative integer
-to an unsigned domain or a value ≥ 2⁶³ to a signed domain fails.
+`adjust(-5, 3)` returns −2. `adjust(-1000, -1)` refuses. At a word
+interface a signed value `x` travels as `x` modulo 2⁶⁴. Typed native
+parameters use their declared storage. See [integer tool JSON](#s-tool-001)
+for exact CLI values.
 
-A stored value, argument or return value MUST fit its declared domain.
-A literal used directly as an operand may lie outside that interval if it
-fits the domain's signed or unsigned word. For example, a negative-only
-domain can multiply a value by the positive literal `2` if the product
-fits. A signed literal outside −2⁶³ through 2⁶³ − 1 gives `S_CONSTANT`.
-A nonnegative literal above 2⁶⁴ − 1 is unsupported. A runtime value needs a
-resolved domain even when its bits fit in a word. Raw operation arguments,
-count endpoints, allocation extents, collection capacities, byte windows,
-host inputs and resources have their own admission rules.
+In an expression, `T.min` and `T.max` give the first and last legal
+values. A concrete endpoint is a mathematical integer literal in the
+receiving context. For a [generic integer parameter](#s-infer-003), the
+endpoint has type `T` and uses the caller’s domain. An import can supply
+the type, as in `clock.Tick.max`. A local place named `clock` takes
+precedence at that path. [Endpoint and shadowing cases](../tests/component/test_integer_domains.py)
 
 #### Checking arithmetic and intermediate results
 
-Ordinary binary arithmetic evaluates the left operand once, then the right
-operand once. For each operation, check that the mathematical result fits
-the transport word and then the resolved domain before making it available
-to the next operation. An invalid intermediate in a constant expression
-gives `S_CONSTANT`. At runtime, the first failing check traps and follows
-the applicable capture or resource cleanup path. For instance,
-`(n + 1) - 1` traps at the upper bound of `n` even though the final
-mathematical value would equal `n`. Multiplication by zero and later
-conversions also preserve earlier failures. [Constant evaluation](../../core/Vive/Surface/Elaboration/Constants.lean)
+A stored value, argument or result MUST fit its type. A literal used directly
+as an operand need only fit the underlying representation. For example,
+`x * 2` in `domain Debt = -20..0` succeeds for −9 and gives −18,
+although storing 2 in a `Debt` is invalid.
 
-A numeric local, parameter or [single record field](#s-record-009) can be
-updated in place with any `numeric-op` followed by `=`. In
-`balance -= price + fee;`, compute `balance - (price + fee)` under the
-ordinary domain checks, then assign the result to `balance`. The previous
-value and the complete right-hand expression are each read once, in that
-order. `balance++;` means `balance += 1;` and `row.count--;` means
-`row.count -= 1;`. Both are statements. The two signs MUST be adjacent.
-For `row.bits <<%= count;`, the masked shift uses the field's
-integer width and the count's independent numeric domain. Indexed
-byte stores retain their [separate syntax and checks](#s-library-020).
-[Update cases](../tests/component/test_record_field_replacement.py)
+Under [checked arithmetic](#select-word-arithmetic-and-floating-precision),
+each operation checks its mathematical result before the next operation
+or conversion. In `(n + 1) - 1`, the addition refuses when `n` is at
+its upper bound. A later multiplication by zero also preserves an earlier
+refusal. An explicit conversion checks the completed operand against the
+destination’s bounds. A negative value cannot convert to an unsigned type.
 
-| Operation | Nonnegative domain | Domain with negative values |
-| --- | --- | --- |
-| Addition | The low word of the sum must be at least the left operand. A smaller word indicates carry. | The signed sum must fit −2⁶³ through 2⁶³ − 1. |
-| Subtraction | Require the right operand to be at most the left before subtracting. | The signed difference must fit −2⁶³ through 2⁶³ − 1. |
-| Multiplication | The high word of the product must be zero. | The high word must be the sign extension of the low word after signed correction. |
+Binary arithmetic reads each operand once, left to right. An update such as
+`balance -= price + fee` first reads `balance`, then computes `price + fee`
+and subtracts the sum. It publishes the new balance on success.
+[Place updates](#update-places-and-branch-on-a-condition)
 
-For unsigned addition and multiplication the compiler may omit the transport
-overflow check if sound upper bounds prove that the sum or product fits.
-Use the actual value of an unstored literal when establishing those bounds.
-Operand evaluation, intermediate failures and target-domain guards still
-apply. For signed negation, the literal `-9223372036854775808` is valid in
-a domain containing −2⁶³. Negating that value at runtime traps because 2⁶³
-exceeds the signed maximum.
+The compiler can eliminate a check it proves redundant. It MUST preserve
+the first observable failure and the applicable cleanup. For an unrestricted
+integer of width `w`, `+%`, `-%` and `*%` keep the low `w` bits.
+Signed integers interpret those bits in two’s complement. An interval
+declaration has no bit width, even when its bounds cover a full word.
+Convert to a type with a width before using wrapping arithmetic.
 
 <a id="s-numeric-006"></a>
 
-**S-NUMERIC-006 — Signed multiplication.** In the full signed domain,
-multiplying −2⁶³ by 0 gives 0, and multiplying it by 1 gives −2⁶³.
-Multiplying it by −1 or −2 traps, as does doubling 2⁶³ − 1.
-
-Core's adjacent `mul` and `mulhi` operations produce the low and high
-words of the unsigned product. Let `A` and `B` be the encoded input words,
-and `sa` and `sb` their sign bits (0 or 1). The signed product has the same
-low word and the corrected high word `(hi - sa*B - sb*A) mod 2^64`. It fits
-in one signed word exactly when the corrected high word is 0 for a clear
-low-word sign bit or 2⁶⁴ − 1 for a set sign bit. The correction uses
-wrapping Core arithmetic internally. Apply the declared domain guard to
-the low word after the sign-extension check. [Product derivation](../tests/numeric/signed/product/CONTRACT.md)
+**S-NUMERIC-006 — Signed multiplication.** For `i64`, multiplying
+−2⁶³ by 0 gives 0 and multiplying it by 1 gives −2⁶³. Checked
+multiplication by −1 or −2 refuses, as does doubling 2⁶³ − 1.
+Negating −2⁶³ also exceeds the signed maximum.
+[Integer evaluation model](../../proofs/lean/ViveProofs/Arithmetic/Evaluation.lean)
 
 #### Dividing integers and selecting the remainder
 
 <a id="s-numeric-002"></a>
 <a id="s-numeric-007"></a>
 
-**S-NUMERIC-002 and S-NUMERIC-007 — Division and remainder.** Both
-operands must resolve to the same nominal numeric domain. `/` selects the
-quotient *q* rounded toward zero, and `%` selects the remainder *r = a − q·b*.
-For nonnegative operands with *b* > 0, *q* = ⌊*a/b*⌋ and 0 ≤ *r* < *b*.
-For signed operands, a nonzero remainder has the sign of the dividend.
-Thus `-7 / 3` gives −2 and `-7 % 3` gives −1 in the full signed domain.
-Both operators have multiplicative precedence. A zero divisor gives
-`S_CONSTANT` when both operands are constant. With dynamic operands,
-including `x / 0`, a reached division by zero traps after evaluating the
-operands. Branches and short-circuit operators determine whether the
-division is reached.
+**S-NUMERIC-002 and S-NUMERIC-007 — Division and remainder.**
+For nonzero `b`, `a / b` gives the quotient `q` rounded toward
+zero. `a % b` gives `a − q·b`. A nonzero remainder has the sign
+of the dividend. For example, dividing −7 by 3 gives −2 with
+remainder −1. A reached division or remainder by zero refuses.
 
-Only the selected result must fit the word and the declared interval.
-In the full signed domain, dividing −2⁶³ by −1 traps because the quotient
-is 2⁶³. Taking the remainder gives 0. For the nonnegative domain
-2 through 2⁶⁴ − 1, the lower bound determines which operation succeeds.
+Only the selected result must fit. For `i64`, dividing −2⁶³ by −1
+refuses, but the remainder is zero. In `domain Large = 2..=word.max`,
+the lower bound determines which operation succeeds.
 
 | Operands | Quotient (`/`) | Remainder (`%`) |
 | --- | --- | --- |
-| 2 and 3 | 0 falls below 2, so division traps | 2 is in range |
-| 8 and 2 | 4 is in range | 0 falls below 2, so remainder traps |
-
-Core `divmod` takes unsigned magnitudes, including 2⁶³ for the signed
-minimum. Its quotient and remainder occupy distinct, initially vacant
-destinations. A zero divisor keeps both vacant on the trap path. On success,
-copy the selected magnitude and release both temporaries before checking
-the selected result. For a positive signed quotient, require a magnitude at
-most 2⁶³ − 1. Apply the quotient's sign for `/` or the dividend's sign
-for `%`, then check the domain. Expanding `a % b` into Surface operations
-on `a / b` would introduce a quotient check that could reject a valid
-remainder. Constant folding MUST use the same rounding and selection.
-[Nonnegative division cases](../tests/numeric/division/README.md) · [Signed division contract](../tests/numeric/signed/divmod/CONTRACT.md)
+| 2 and 3 | Refuses because 0 falls below 2 | 2 |
+| 8 and 2 | 4 | Refuses because 0 falls below 2 |
 
 #### Combining bits
 
 <a id="s-numeric-003"></a>
 <a id="s-numeric-008"></a>
 
-**S-NUMERIC-003 and S-NUMERIC-008 — Bitwise operations.** Binary `&`,
-`^` and `|` take operands of one nominal numeric domain and return a value
-of that domain. Use the literal's actual value, including outside the
-declared interval. On signed values, these operations have the semantics of
-infinite sign extension. The Core word operation represents the same result
-for all admitted operands, so only the nominal bounds need checking.
-For instance, `x ^ x` yields zero and traps in a negative-only domain.
-A signed mask can be written `-1`. The unsigned maximum exceeds the signed
-literal range.
+**S-NUMERIC-003 and S-NUMERIC-008 — Bitwise operations.** `&`, `^`,
+`|` and `~` require an unrestricted integer with a width. Both binary
+operands evaluate even in `0 & rhs` or `-1 | rhs`. Boolean `&&` and
+`||` short-circuit. [Precedence](#s-expr-001)
 
-Both operands evaluate once, left to right, even in `0 & rhs` or
-`-1 | rhs`. A failure in `rhs` is observable. Constant folding checks
-each intermediate. The logical operators `&&` and `||` take `Bool` and
-short-circuit. Numeric operators reject `Bool` and distinct nominal domains.
-Prefix `~x` flips the bits of the operand before any outer conversion.
-For an unsigned built-in of width `w`, it yields `2^w - 1 - x`.
-For a signed value, it yields `-1 - x`. A named unsigned domain uses
-a 64-bit carrier even when its interval is written as `domain Octet = u8;`.
-Use `~u8(x)` to flip eight bits. The nominal bounds apply to each
-result, including the inner `~x` in `~~x`.
-The parser uses `..` as a
-separator in count loops and byte windows. [Precedence](#s-expr-001) · [Nonnegative bitwise cases](../tests/numeric/bitwise/README.md) · [Sign-extension contract](../tests/numeric/signed/bits/CONTRACT.md)
+For unsigned width `w`, `~x` gives 2ʷ − 1 − `x`. For signed values
+it gives −1 − `x`. Complementing zero in `domain Octet = u8`
+gives 255. For `domain Level = 0..256`, write `Level(~u8(x))`
+to complement eight bits and check the result against the interval.
 
 #### Shifting by a checked count
 
 <a id="s-numeric-004"></a>
 <a id="s-numeric-009"></a>
 
-**S-NUMERIC-004 and S-NUMERIC-009 — Checked shifts.** The data determines
-the result domain and signedness. A computed count requires its own numeric
-domain, which an ordinary call constraint can supply. In `n << (1+2)`,
-the count has no such context and gives `S_INFERENCE`. An explicit
-`n << Count(1+2)` checks the addition in `Count`. A direct nonnegative
-integer literal, including a parenthesized literal, can serve as a count
-through the unsigned word maximum independently of the data domain. A direct
-negative count literal gives `S_UNSUPPORTED`. Both operands must be numeric.
+**S-NUMERIC-004 and S-NUMERIC-009 — Checked shifts.** The data
+determines the result type and width. The count has its own integer
+type. Checked shifts require 0 ≤ count < width, even when the data
+is zero. `x << k` multiplies by 2ᵏ and checks that the result fits.
+`x >> k` divides by 2ᵏ and rounds down. In `i64`, shifting −7
+right by 1 gives −4, while dividing it by 2 gives −3.
 
-Evaluate data then count once each. Require `0 ≤ count < width` even
-for zero data. Built-in integer data uses its declared width. A named
-interval uses 64 bits. With constant data and count, invalid counts, lost
-bits and results outside the domain give `S_CONSTANT` during folding.
-With a dynamic `x:u8`, `x >> 8` traps after evaluation. Widen before
-the shift, as in `word(x) >> 8`, to use a 64-bit carrier. Shifts associate
-left and bind more loosely than addition and more tightly than numeric `&`.
-[Precedence](#s-expr-001)
+With `x:u8`, `x >> 8` refuses. Convert the data first with
+`word(x) >> 8` to use a 64-bit width. At signed width 64, `-1 << 63`
+gives −2⁶³, while `1 << 63` exceeds the signed maximum.
 
-| Operator | Mathematical result | Core lowering after the count check |
-| --- | --- | --- |
-| `x >> k` | ⌊*x* / 2ᵏ⌋ | Use logical `shr` for unsigned data or `sar` at width 64 for signed data. |
-| `x << k` | *x* × 2ᵏ | For unsigned data, require `x <= (U >> k)` with *U* = 2⁶⁴ − 1 before shifting. For signed data, shift left and require that shifting the result arithmetically right by *k* recovers `x`. |
-
-Check the nominal interval after checking word fit. The unsigned threshold
-is an internal bound, and the signed recovery check detects lost bits. In
-the full signed domain, `-7 >> 1` gives −4 because right shift rounds down,
-while `-7 / 2` gives −3 because division rounds toward zero. Shifting
-−2⁶³ right by 63 gives −1, and `-1 << 63` gives −2⁶³. Both `1 << 63` and
-shifting −2⁶³ left by one overflow that domain. Ordinary shifts check the
-count before Core's masked shift operation. Rotations and modular counts
-lie outside these two operators. [Nonnegative shift cases](../tests/numeric/shifts/README.md) · [Signed shift contract](../tests/numeric/signed/shifts/CONTRACT.md)
-
-Use `<<%` and `>>%` on a built-in integer or a domain covering the full
-unsigned word. These operators take the low `w` data bits and shift by
-the count modulo the data width `w`. Left shift discards bits above that
-width. Right shift fills the high bits with zeros for unsigned data and
-with the sign bit for signed data. At width 64, `4 <<% 66` is 16. At
-width 8, shifting −128 right by 9 gives −64. The count has the same
-independent typing rules as for `<<` and `>>`. Convert a restricted
-interval to a built-in integer and convert back to check the result.
-In `x >> (k & 63)`, the intermediate result of `&` must fit
-the domain of `k`. For `k = 64` in `1..127`, that result is zero, so the
-expression traps before shifting. [Value function cases](../tests/component/test_shifts.py)
-
-The CRC-32 examples combine bitwise arithmetic and shifts with borrowed
-bytes, count loops and checked windows. The direct client reuses sixteen
-checksum and window expectations. Scripted provider refusals belong to
-the original client. [Provider client](../tests/algorithms/crc32/README.md) · [Direct client](../tests/algorithms/crc32/direct/README.md)
+`<<%` and `>>%` require an unrestricted integer. They reduce the
+count modulo the data width. Left shift discards high bits. Right shift
+fills with zero bits for unsigned data and with the sign bit for signed
+data. At width 64, `4 <<% 66` gives 16. At signed width 8, shifting
+−128 right by 9 with `>>%` gives −64.
 
 #### Carrying signed values through records, outcomes and loops
 
@@ -3966,19 +3794,18 @@ the original client. [Provider client](../tests/algorithms/crc32/README.md) · [
 <a id="s-numeric-013"></a>
 
 **S-NUMERIC-010 through S-NUMERIC-013 — Signed fields and loop bodies.**
-Signedness follows the declaration of each scalar through a call and at
-each transport boundary. A signed leaf and a full-range unsigned sibling
-can therefore share a record.
+Signedness follows each declared scalar through calls and updates.
 
 | Rule | Where the check applies |
 | --- | --- |
-| S-NUMERIC-010 | A copyable record field retains its own nominal domain. Native value functions encode signed fields modulo 2⁶⁴ and check each field's signed bounds. [Record cases](../tests/numeric/signed/records/CONTRACT.md) |
-| S-NUMERIC-011 | The outcome tag selects the payload to check. Inactive zero words are padding, even if zero falls outside the inactive domain. [Outcome cases](../tests/numeric/signed/outcomes/CONTRACT.md) |
-| S-NUMERIC-012 | A count loop can compute with signed values. Its endpoint domain starts at zero, and an index requires explicit conversion to a signed domain. [Count cases](../tests/numeric/signed/counts/CONTRACT.md) |
-| S-NUMERIC-013 | A count loop can carry copyable records and outcomes. Each reached intermediate and active leaf retains its own guard. [Compound loop cases](../tests/numeric/signed/copyable-counts/CONTRACT.md) |
+| S-NUMERIC-010 | Each record field retains its type. A signed field can share a record with an unsigned field spanning the full word. |
+| S-NUMERIC-011 | An outcome tag selects the active payload. An inactive field does not need a value in its domain. |
+| S-NUMERIC-012 | A count loop can compute with signed values. Convert the index explicitly when crossing a nominal boundary. |
+| S-NUMERIC-013 | A loop can carry copyable records and outcomes. Each reached intermediate and active field keeps its own bounds. |
 
-A host input, borrowed byte or word view, resource or provider keeps its
-own contract alongside these numeric values. [Signed arithmetic with borrowed bytes](../../core/tests/integration/packages/framed_files.py) · [Earlier numeric rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-numeric-010)
+In the [triangle example](examples/sum.vive), `Count` bounds the input
+and `Total` the accumulated sum. `Total(i)` converts the index.
+[Signed arithmetic with borrowed bytes](../../core/tests/integration/packages/framed_files.py)
 
 #### Evidence for signed arithmetic
 
@@ -4008,28 +3835,7 @@ The checker rejects empty intervals and intervals that exceed the chosen
 type. Type identity includes both the interval and its representation.
 The full interval of a fixed integer denotes that integer type.
 
-A `domain` gives an integer a nominal identity. For example,
-`domain Octet = u8` inherits the bounds, signedness and width of `u8`.
-`~x` at `x:Octet` complements eight bits. An explicit conversion is
-required between distinct nominal domains or between a nominal domain
-and a built-in integer. A `type` alias retains the identity of its target.
-A numeric conversion resolves imported type names in the same scope as
-an annotation. A visible procedure takes precedence at a call to its name.
-
-`domain T = a..b` includes `a` and excludes `b`. Write `a..=b` to
-include `b`, or a single value for a singleton. Each endpoint is a signed
-integer literal or a built-in integer limit such as `i16.min`. The interval
-must be nonempty and all values must fit signed 64-bit storage if the lower
-bound is negative, unsigned 64-bit storage otherwise. An interval has no
-bit width. Convert to an integer with a width before a bit selection,
-bitwise operation, shift or wrapping operation.
-[Nominal integer examples](../../core/tests/integration/source_forms/logical_calls/domains.py)
-
-In a logical function, `T.min` and `T.max` denote the inclusive endpoints
-of an integer type, including `word`, fixed integers, named ranges and their
-aliases. Each endpoint acts as a mathematical integer literal in the receiving
-context. For instance, `i64.min` fits an `i64` result and `u8.max` exceeds
-an `i8` result. A local place named `T` takes precedence for field access.
+[Nominal integer domains](#nominal-integer-domains) preserve a distinct type name.
 
 Without a destination or a typed peer, a negative integer literal
 infers `i64`. Both `low := i64.min` and `step := -2` bind signed
@@ -4041,7 +3847,7 @@ as `i64`, so `-1 < 0` holds even in wrapping arithmetic. The integer
 type Score = range<-40,100>
 type WideScore = range<-40,100,i32>
 
-fn update(x delta:Score) -> result:WideScore = x + delta
+pub fn update(x delta:Score):WideScore => x + delta
 ```
 
 `Score` fits in an `i8`. With inputs `90` and `10`, the intermediate
