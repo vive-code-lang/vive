@@ -12,16 +12,16 @@ pub extern c noescape ambient fn flushed_input_rows<W>(edit worker:W, edit dst:m
 # Resume in software only when the provider declines to enter the worker.
 pub fragment TryFlushed syntax driver
   let worked
-  if try driver(..)
+  if try invoke driver(.., worked)
     drop(worker)
-    guard worked
+    guard worked != 0
     return
   drop(worker)
 
 # Kernel reads and writes the three views, using its supplied update
 # for all floating arithmetic. The software update defines both exits.
 pub family FlushedProductRows(name, Kernel)
-  private {name}_product prior left right =>
+  fn {name}_product(prior left right:word):word
     a b := f32.from_bits(each [left right])?
     product := ambient_f32_mul(a b)?
     old := f32.from_bits(prior)?

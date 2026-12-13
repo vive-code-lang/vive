@@ -5,7 +5,7 @@ version = "1"
 sources = ["client.vive"]
 
 [dependencies]
-std = { modules = ["ambient_f32", "native/flushed_f32"] }
+std = { modules = ["ambient_f32", "flushed_f32", "native.flushed_f32"] }
 
 [native]
 separate = ["client.vive#unsigned_sample"]

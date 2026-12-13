@@ -1,57 +1,60 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 places: word
-imports formulas
+import "formulas.vive" (Sum)
+import std.ambient_f32 (ambient_f32_add, ambient_f32_from_i32)
+import std.flushed_f32 (f32_add_flushed_inputs, f32_bits_mul_then_add_flush)
+import std.native.flushed_f32 as native_flush (FlushedAddRows, FlushedProductRows)
 instantiate Sum(family_sum)
 
-fn ambient_sum(x y:f32) -> result:f32
+pub fn ambient_sum(x y:f32) -> result:f32
   result = ambient_f32_add(x, y)?
 
 arithmetic checked ambient
-private fn twice [checked] (value:f32) -> result:f32 = value + value
+fn twice [checked] (value:f32) -> result:f32 => value + value
 
-fn double_sum(x y:f32) -> result:f32
-  value = ambient_sum(x, y)?
+pub fn double_sum(x y:f32) -> result:f32
+  value := ambient_sum(x, y)?
   result = twice(value)?
 
-private fn bits32(value:f32) -> bits = value.bits
+fn bits32(value:f32) -> bits => value.bits
 
-fn constants() -> narrow wide tiny invalid
-  a = bits32(static((16777216 + 1) - 16777216))?
+pub fn constants() -> narrow wide tiny invalid
+  a := bits32(static((16777216 + 1) - 16777216))?
   b := static((16777216 + 1) - 16777216)
   c := static(-1 * 5e-324 / 2)
   d := static(0 / 0)
   return a, b.bits, c.bits, d.bits
 
-private ambient convert_unsigned f32.from_u32
-fn unsigned_sample raw:word -> result:f32
+ambient fn convert_unsigned = f32.from_u32
+pub fn unsigned_sample raw:word -> result:f32
   invoke convert_unsigned raw result ?
 
-fn convert_samples left right:word -> signed unsigned:f32
+pub fn convert_samples left right:word -> signed unsigned:f32
   return ambient_f32_from_i32(left)?, unsigned_sample(right)?
 
-fn sample raw:i64 -> :f32 = f32(raw)
+pub fn sample(raw:i64):f32 => f32(raw)
 
-fn sum_samples raw:i64 count:word -> :f32
-  let total:f32 = 0.0
+pub fn sum_samples(raw:i64, count:word):f32
+  total:f32 := 0.0
   for i in ..count
     total += sample(raw +% i64(i))?
   return total
 
-fragment Products dst x y update
+fragment Products place dst place x place y syntax update
   for left place acc place right in x.u32le dst.u32le y.u32le over ..x.u32le.len
     acc = update(acc, left, right)? & u32.max
 
 instantiate FlushedProductRows(flushed_products, Products)
 
-fn scalar_products edit dst:mutbytes x y:bytes
+pub fn scalar_products edit dst:mutbytes x y:bytes
   expand Products dst x y f32_bits_mul_then_add_flush
 
-fragment PairSums step dst src add
-  for i in ..(dst.len >> 2)
-    x y := src.f32le[step * i + each [0 4]]
-    dst.f32le[4 * i] = add(x y)?
+fragment PairSums step place dst place src syntax add
+  for i in ..dst.f32le.len
+    x y := src.f32le[step * i + each [0 1]]
+    dst.f32le[i] = add(x y)?
 
-instantiate FlushedAddRows(pair_sums, PairSums, 8)
+instantiate FlushedAddRows(pair_sums, PairSums, 2)
 
-fn scalar_sums edit dst:mutbytes src:bytes
-  expand PairSums 8 dst src f32_add_flushed_inputs
+pub fn scalar_sums edit dst:mutbytes src:bytes
+  expand PairSums 2 dst src f32_add_flushed_inputs

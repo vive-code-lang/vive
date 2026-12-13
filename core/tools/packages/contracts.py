@@ -1,6 +1,6 @@
 """Project checked images into caller contracts and native revision facts."""
 from .images import admission_bodies
-from .manifest import encode
+from .manifest import encode, public_names
 
 
 def declaration_name(spelling):
@@ -125,9 +125,11 @@ def public_interface(project):
         missing.difference_update(vocabulary)
     contracts["vocabulary"] = [vocabulary[n] for n in sorted(vocabulary)]
     contracts["bindings"] = public_bindings(project, public) if policies.intersection(public) else []
+    strict = {n for n, m in public.items() if m["abi"]["fp"]}
     return {"package": root.identity, "contracts": contracts, "modules": modules,
             **({"data": dict(data)} if (data := root.data_symbols) else {}),
-            "requires_default_fp": sorted(n for n, m in public.items() if m["abi"]["fp"]),
+            "requires_default_fp": sorted(label for label, key in public_names(root.identity, modules, "core")
+                                          if key in strict),
             "optimization": {n: m["effects"] for n, m in public.items()}}
 
 

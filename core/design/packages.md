@@ -1253,8 +1253,9 @@ when instantiated in `client.vive`. Its addition needs the grant for
 pin on `twice` selects ordinary floating addition within that procedure.
 
 Run `vive package interface PROJECT` to see which public procedures require
-default floating-point controls. The `requires_default_fp` list includes
-requirements inherited through calls. In this example it contains
+default floating-point controls. The `requires_default_fp` list uses the
+published procedure names, including aliases and module qualifiers. It
+includes requirements inherited through calls. In this example it contains
 `double_sum`. The report uses the checked package interface before native
 specialization, so a generic procedure’s requirements can depend on its
 eventual bindings. This command does not compile C.
@@ -1341,7 +1342,8 @@ ambient scalar operations, this driver runs synchronously under the
 calling thread's controls and is unavailable in a parallel worker. The kernel
 fragment receives the editable destination, two readable views and an
 update operation. It uses the supplied update for its floating-point
-arithmetic and chooses the layout and iteration order. The package
+arithmetic and chooses the layout and iteration order. Declare the views
+as `place` parameters and the operation as `syntax update`. The package
 above includes the required grants and maps the typed driver to
 `ieee_inputs.h`. [Row example](../tests/integration/packages/ambient/client.vive)
 and [package configuration](../tests/integration/packages/ambient/vive.toml)
