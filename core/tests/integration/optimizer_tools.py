@@ -338,7 +338,7 @@ def compare_passes(tmp):
     opt('reduce', source, 'load', *picked, '--keep', 'proved', '--out', small)
     # The selected procedure lives between unrelated declarations in an import.
     modules = json.loads(small.read_text())['modules']
-    headers = [line for m in modules for line in m['lines'] if 'pub proc ' in line]
+    headers = [line for m in modules for line in m['lines'] if 'proc ' in line]
     assert len(headers) == 1 and 'proc read_sized ' in headers[0], headers
     source.unlink()
     reduced = json.loads(opt('replay', small, 'load', '--json', *picked))
