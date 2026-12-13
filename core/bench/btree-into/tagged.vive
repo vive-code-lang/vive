@@ -1,119 +1,59 @@
-import std.btree_set (BTreeSet, BTreeSetIntoIter, btree_set_init, btree_set_into_drop, btree_set_into_iter, btree_set_into_next, btree_set_into_next_back, btree_set_try_insert)
-import std.btree (BTreeIntoIter, BTreeMap, btree_init, btree_into_drop, btree_into_iter, btree_into_next, btree_into_next_back, btree_try_insert)
+import std.btree (BTreeMap, btree_init, btree_into_drop, btree_into_iter, btree_into_next, btree_into_next_back, btree_try_insert)
+import std.btree_set (BTreeSet, btree_set_init, btree_set_into_drop, btree_set_into_iter, btree_set_into_next, btree_set_into_next_back, btree_set_try_insert)
 import std.key_value (KeyValue)
 
 pub record IntoKey rank:word tag:owner
+type Map = BTreeMap<IntoKey,owner>
+type Set = BTreeSet<IntoKey>
+type Pair = KeyValue<IntoKey,owner>
 
-proc tagged_key in rank:word key?:IntoKey ok = key err =
-  locals tag:owner id:word resident:word
-  mul id rank 2
-  owner.from tag id else bad
-  set resident rank
-  pack key resident tag
-  return ok
-bad:
-  return err
-end
+places: word
+arithmetic wrapping
 
-# Both the resident key and value own a distinguishable allocation. Reserve may
-# be odd, smaller than the input (grow), or larger than the actual occupancy.
-pub proc tagged_map in n:word cap:word mask:word limit:word result?:word ok = result err =
-  locals tree:BTreeMap<IntoKey,owner> iter:BTreeIntoIter<IntoKey,owner> key:IntoKey value:owner pair:KeyValue<IntoKey,owner> id:word rank:word i:word count:word shift:word side:word h:word tag:owner
-  call btree_init<IntoKey,owner> tree cap ?
-  set i 0
-fill:
-  lt i n else convert
-  sub rank n i
-  sub rank rank 1
-  call tagged_key rank key else bad_tree
-  mul id rank 2
-  add id id 1
-  owner.from value id else bad_key
-  call btree_try_insert<IntoKey,owner> tree key value else bad_value
-  add i i 1
-  jump fill
-convert:
-  call btree_into_iter<IntoKey,owner> tree iter else bad_tree
-  set count 0
-  set h 7
-next:
-  eq count limit -> close choose
-choose:
-  and shift count 63
-  shr side mask shift
-  and side side 1
-  eq side 0 -> first last
-first:
-  call btree_into_next<IntoKey,owner> iter pair else close
-  jump visit
-last:
-  call btree_into_next_back<IntoKey,owner> iter pair else close
-visit:
+fn token id -> data:owner
+  owner.from data id ?
+
+# Even allocation tags identify keys, odd tags identify values.
+fn insert_map edit tree:Map, rank
+  using on fail key := IntoKey(rank, token(rank * 2)?)
+  using on fail value := token(rank * 2 + 1)?
+  btree_try_insert(edit tree, move key, move value)?
+
+fn insert_set edit tree:Set, rank
+  using on fail key := IntoKey(rank, token(rank * 2)?)
+  btree_set_try_insert(edit tree, move key)?
+
+fn fold_map take pair:Pair edit h
   unpack pair key value
-  unpack key rank tag
-  mul h h 33
-  add h h rank
-  drop tag
-  drop value
-  add count count 1
-  jump next
-close:
-  call btree_into_drop<IntoKey,owner> iter else failed
-  set result h
-  return ok
-bad_value:
-  drop value
-bad_key:
-  drop key
-bad_tree:
-  drop tree
-failed:
-  return err
-end
+  h = h * 33 + key.rank
+  drop(key)
+  drop(value)
 
-pub proc tagged_set in n:word cap:word mask:word limit:word result?:word ok = result err =
-  locals tree:BTreeSet<IntoKey> iter:BTreeSetIntoIter<IntoKey> key:IntoKey rank:word i:word count:word shift:word side:word h:word tag:owner
-  call btree_set_init<IntoKey> tree cap ?
-  set i 0
-fill:
-  lt i n else convert
-  sub rank n i
-  sub rank rank 1
-  call tagged_key rank key else bad_tree
-  call btree_set_try_insert<IntoKey> tree key else bad_key
-  add i i 1
-  jump fill
-convert:
-  call btree_set_into_iter<IntoKey> tree iter else bad_tree
-  set count 0
-  set h 7
-next:
-  eq count limit -> close choose
-choose:
-  and shift count 63
-  shr side mask shift
-  and side side 1
-  eq side 0 -> first last
-first:
-  call btree_set_into_next<IntoKey> iter key else close
-  jump visit
-last:
-  call btree_set_into_next_back<IntoKey> iter key else close
-visit:
-  unpack key rank tag
-  mul h h 33
-  add h h rank
-  drop tag
-  add count count 1
-  jump next
-close:
-  call btree_set_into_drop<IntoKey> iter else failed
-  set result h
-  return ok
-bad_key:
-  drop key
-bad_tree:
-  drop tree
-failed:
-  return err
-end
+fn fold_set take key:IntoKey edit h
+  h = h * 33 + key.rank
+  drop(key)
+
+static table Collections
+  map btree Map Pair
+  set btree_set Set IntoKey
+
+static for kind prefix Tree Item in Collections
+  pub fn tagged_{kind} n cap mask limit -> result
+    tree:Tree := {prefix}_init(cap)?
+    for i in ..n
+      using on fail tree
+      insert_{kind}(edit tree, n - 1 - i)?
+    if !try invoke {prefix}_into_iter(move tree, iter)
+      drop(tree)
+      fail
+    h := 7
+    for count in ..limit
+      let item:Item
+      if ((mask >> (count & 63)) & 1) == 0
+        if !try invoke {prefix}_into_next(edit iter, item) break
+      else
+        if !try invoke {prefix}_into_next_back(edit iter, item) break
+      on fail {prefix}_into_drop(move iter)?
+      fold_{kind}(move item, edit h)?
+    {prefix}_into_drop(move iter)?
+    return h

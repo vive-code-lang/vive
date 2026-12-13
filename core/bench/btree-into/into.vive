@@ -1,151 +1,56 @@
 import "../btree-bounds/fixtures.vive" (bounds_map_fixture, bounds_set_fixture)
-import std.btree (BTreeIntoIter, BTreeMap, btree_into_drop, btree_into_iter, btree_into_len, btree_into_next, btree_into_next_back, btree_into_release_empty)
-import std.btree_set (BTreeSet, BTreeSetIntoIter, btree_set_into_drop, btree_set_into_iter, btree_set_into_len, btree_set_into_next, btree_set_into_next_back, btree_set_into_release_empty)
+import std.btree (btree_into_drop, btree_into_iter, btree_into_len, btree_into_next, btree_into_next_back, btree_into_release_empty)
+import std.btree_set (btree_set_into_drop, btree_set_into_iter, btree_set_into_len, btree_set_into_next, btree_set_into_next_back, btree_set_into_release_empty)
 import std.key_value (KeyValue)
 
-proc into_fold in pair:KeyValue<word,owner> h:word ok h err -
-  locals key:word data:owner first:word second:word
-  unpack pair key data
-  owner.load first data 0 else bad
-  owner.load second data 1 else bad
-  mul h h 33
-  add h h key
-  mul h h 33
-  add h h first
-  mul h h 33
-  add h h second
-  drop data
-  return ok
-bad:
-  drop data
-  drop h
-  return err
-end
+type Pair = KeyValue<word,owner>
 
-# mode chooses the insertion order, prune removes/reinserts into recycled slots.
-# At limit, empty-only close must refuse a nonempty iterator; retry then drains it.
-pub proc map_into_history in n:word mode:word prune:word pattern:word limit:word retry:word result?:word ok = result err =
-  locals tree:BTreeMap<word,owner> iter:BTreeIntoIter<word,owner> view:ref<BTreeIntoIter<word,owner>> left:word i:word direction:word shift:word h:word pair:KeyValue<word,owner>
-  call bounds_map_fixture n mode prune tree ?
-  call btree_into_iter<word,owner> tree iter else bad_tree
-  set h 7
-  set i 0
-next:
-  ref.local view iter
-  call btree_into_len<word,owner> view left else bad_view
-  drop view
-  mul h h 33
-  add h h left
-  eq left 0 -> check_empty limit_check
-limit_check:
-  eq i limit -> close choose
-close:
-  call btree_into_release_empty<word,owner> iter -> wrong retained
-retained:
-  mul h h 33
-  add h h 17
-  eq retry 0 -> partial choose
-partial:
-  call btree_into_drop<word,owner> iter else wrong
-  set result h
-  return ok
-choose:
-  and shift i 63
-  shr direction pattern shift
-  and direction direction 1
-  eq direction 0 -> front back
-front:
-  call btree_into_next<word,owner> iter pair else bad_iter
-  jump fold
-back:
-  call btree_into_next_back<word,owner> iter pair else bad_iter
-fold:
-  call into_fold pair h else bad_iter
-  add i i 1
-  drop left
-  jump next
-check_empty:
-  call btree_into_next<word,owner> iter pair -> unexpected check_back
-check_back:
-  call btree_into_next_back<word,owner> iter pair -> unexpected release
-release:
-  call btree_into_release_empty<word,owner> iter else bad_iter
-  set result h
-  return ok
-unexpected:
-  drop pair
-bad_iter:
-  call btree_into_drop<word,owner> iter -> wrong wrong
-wrong:
-  return err
-bad_view:
-  drop view
-  jump bad_iter
-bad_tree:
-  drop tree
-  return err
-end
+places: word
+arithmetic wrapping
 
-pub proc set_into_history in n:word mode:word prune:word pattern:word limit:word retry:word result?:word ok = result err =
-  locals tree:BTreeSet<word> iter:BTreeSetIntoIter<word> view:ref<BTreeSetIntoIter<word>> left:word i:word direction:word shift:word h:word key:word
-  call bounds_set_fixture n mode prune tree ?
-  call btree_set_into_iter<word> tree iter else bad_tree
-  set h 7
-  set i 0
-next:
-  ref.local view iter
-  call btree_set_into_len<word> view left else bad_view
-  drop view
-  mul h h 33
-  add h h left
-  eq left 0 -> check_empty limit_check
-limit_check:
-  eq i limit -> close choose
-close:
-  call btree_set_into_release_empty<word> iter -> wrong retained
-retained:
-  mul h h 33
-  add h h 17
-  eq retry 0 -> partial choose
-partial:
-  call btree_set_into_drop<word> iter else wrong
-  set result h
-  return ok
-choose:
-  and shift i 63
-  shr direction pattern shift
-  and direction direction 1
-  eq direction 0 -> front back
-front:
-  call btree_set_into_next<word> iter key else bad_iter
-  jump fold
-back:
-  call btree_set_into_next_back<word> iter key else bad_iter
-fold:
-  mul h h 33
-  add h h key
-  drop key
-  add i i 1
-  drop left
-  jump next
-check_empty:
-  call btree_set_into_next<word> iter key -> unexpected check_back
-check_back:
-  call btree_set_into_next_back<word> iter key -> unexpected release
-release:
-  call btree_set_into_release_empty<word> iter else bad_iter
-  set result h
-  return ok
-unexpected:
-  drop key
-bad_iter:
-  call btree_set_into_drop<word> iter -> wrong wrong
-wrong:
-  return err
-bad_view:
-  drop view
-  jump bad_iter
-bad_tree:
-  drop tree
-  return err
-end
+fn fold_map take pair:Pair edit h
+  using pair
+  using value := &pair.value
+  h = ((h * 33 + pair.key) * 33 + value[0]) * 33 + value[1]
+
+fn fold_set take key edit h
+  h = h * 33 + key
+
+static table Collections
+  map btree Pair
+  set btree_set word
+
+static for kind prefix Item in Collections
+  pub fn {kind}_into_history n mode prune pattern limit retry -> result
+    tree := bounds_{kind}_fixture(n, mode, prune)?
+    if !try invoke {prefix}_into_iter(move tree, iter)
+      drop(tree)
+      fail
+    on fail {prefix}_into_drop(move iter)?
+    h, i := 7, 0
+    while true
+      left := {prefix}_into_len(&iter)?
+      h = h * 33 + left
+      if left == 0 break
+      # A refused empty-only close must preserve both ends for retry.
+      if i == limit
+        if try {prefix}_into_release_empty(move iter) fail
+        h = h * 33 + 17
+        if retry == 0
+          if !try {prefix}_into_drop(move iter) fail
+          return h
+      let item:Item
+      if ((pattern >> (i & 63)) & 1) == 0
+        item = {prefix}_into_next(edit iter)?
+      else
+        item = {prefix}_into_next_back(edit iter)?
+      fold_{kind}(move item, edit h)?
+      i += 1
+    if try invoke {prefix}_into_next(edit iter, first)
+      drop(first)
+      guard false
+    if try invoke {prefix}_into_next_back(edit iter, last)
+      drop(last)
+      guard false
+    {prefix}_into_release_empty(move iter)?
+    return h

@@ -2,107 +2,80 @@ import std.btree (BTreeIntoIter, BTreeMap, btree_init, btree_into_iter, btree_in
 import std.key_value (KeyValue)
 
 pub resource IntoParcel contents:owner
+type Tree = BTreeMap<word,IntoParcel>
+type Iter = BTreeIntoIter<word,IntoParcel>
+type Pair = KeyValue<word,IntoParcel>
 
-proc settle in pair:KeyValue<word,IntoParcel> h:word ok h err h
-  locals key:word parcel:IntoParcel data:owner id:word
+places: word
+arithmetic wrapping
+
+fn settle take pair:Pair edit h
   unpack pair key parcel
   unpack parcel data
-  owner.load id data 0 else done
-  mul h h 33
-  add h h key
-  mul h h 33
-  add h h id
-done:
-  drop data
-  return ok
-end
+  using data
+  on fail return
+  id := data[0]
+  h = (h * 33 + key) * 33 + id
 
-# Empty-only close refuses until every obligation has moved to the caller.
-pub proc pending in n:word reverse:word result?:word ok = result err =
-  locals tree:BTreeMap<word,IntoParcel> iter:BTreeIntoIter<word,IntoParcel> pair:KeyValue<word,IntoParcel> parcel:IntoParcel data:owner cap:word i:word key:word id:word h:word
-  set cap 4
-  call btree_init<word,IntoParcel> tree cap ?
-  set i 0
-  set h 7
-fill:
-  lt i n else consume
-  sub key n i
-  add id key 100
-  owner.from data id else clear_tree
-  pack parcel data
-  call btree_try_insert<word,IntoParcel> tree key parcel else retained
-  add i i 1
-  jump fill
-retained:
-  unpack parcel data
-  drop data
-clear_tree:
-  call btree_release_empty<word,IntoParcel> tree -> refused clear_pair
-clear_pair:
-  call btree_pop_first<word,IntoParcel> tree pair else clear_tree
-  call settle pair h -> clear_tree clear_tree
-consume:
-  call btree_into_iter<word,IntoParcel> tree iter else clear_tree
-next:
-  call btree_into_release_empty<word,IntoParcel> iter -> done held
-held:
-  eq reverse 0 -> forward backward
-forward:
-  call btree_into_next<word,IntoParcel> iter pair else next
-  jump visit
-backward:
-  call btree_into_next_back<word,IntoParcel> iter pair else next
-visit:
-  call settle pair h -> next next
-done:
-  set result h
-  return ok
-refused:
-  return err
-end
+fn insert edit tree:Tree val key, id
+  let data:owner
+  owner.from data id ?
+  parcel := IntoParcel(move data)
+  on fail
+    unpack parcel data
+    drop(data)
+  btree_try_insert(edit tree, move key, move parcel)?
 
-# A yielded parcel belongs to its caller. The tree can be recovered while
-# that parcel is still live, and the caller settles it after recovery.
-pub proc pending_reuse in rank:word value:word result?:word ok = result err =
-  locals tree:BTreeMap<word,IntoParcel> iter:BTreeIntoIter<word,IntoParcel> held:KeyValue<word,IntoParcel> pair:KeyValue<word,IntoParcel> parcel:IntoParcel data:owner cap:word n:word h:word key:word id:word
-  set key rank
-  set id value
-  set h 7
-  set cap 4
-  call btree_init<word,IntoParcel> tree cap ?
-  owner.from data id else cleanup
-  pack parcel data
-  call btree_try_insert<word,IntoParcel> tree key parcel else retained
-  call btree_into_iter<word,IntoParcel> tree iter else cleanup
-  call btree_into_reuse_empty<word,IntoParcel> iter tree -> cleanup first
-first:
-  call btree_into_next<word,IntoParcel> iter held else drop_iter
-  call btree_into_reuse_empty<word,IntoParcel> iter tree -> recovered bad_held
-recovered:
-  call btree_len<word,IntoParcel> tree n else bad_tree
-  eq n 0 else bad_tree
-  call settle held h else cleanup
-  call btree_release_empty<word,IntoParcel> tree -> done cleanup
-done:
-  set result h
-  return ok
-bad_tree:
-  call settle held h -> cleanup cleanup
-bad_held:
-  call settle held h -> drop_iter drop_iter
-drop_iter:
-  call btree_into_release_empty<word,IntoParcel> iter -> failed more
-more:
-  call btree_into_next<word,IntoParcel> iter pair else drop_iter
-  call settle pair h -> drop_iter drop_iter
-retained:
-  unpack parcel data
-  drop data
-cleanup:
-  call btree_release_empty<word,IntoParcel> tree -> failed more_tree
-more_tree:
-  call btree_pop_first<word,IntoParcel> tree pair else cleanup
-  call settle pair h -> cleanup cleanup
-failed:
-  return err
-end
+fn clear take tree:Tree edit h
+  while !try btree_release_empty(move tree)
+    if try invoke btree_pop_first(edit tree, pair)
+      settle(move pair, edit h)?
+
+# Empty-only release refuses while any parcel still belongs to the iterator.
+fn drain take iter:Iter, reverse edit h
+  while !try btree_into_release_empty(move iter)
+    let pair:Pair
+    if reverse == 0
+      if !try invoke btree_into_next(edit iter, pair) continue
+    else
+      if !try invoke btree_into_next_back(edit iter, pair) continue
+    settle(move pair, edit h)?
+
+pub fn pending n reverse -> result
+  h := 7
+  tree:Tree := btree_init(4)?
+  let iter:Iter
+  scope
+    on fail clear(move tree, edit h)?
+    for i in ..n
+      key := n - i
+      insert(edit tree, key, key + 100)?
+    iter = btree_into_iter(move tree)?
+  drain(move iter, reverse, edit h)?
+  return h
+
+# Recover the same storage while the caller still owes one yielded parcel.
+pub fn pending_reuse rank value -> result
+  h := 7
+  tree:Tree := btree_init(4)?
+  let iter:Iter
+  scope
+    on fail clear(move tree, edit h)?
+    insert(edit tree, rank, value)?
+    iter = btree_into_iter(move tree)?
+  if try invoke btree_into_reuse_empty(move iter, tree)
+    clear(move tree, edit h)?
+    fail
+  let held:Pair
+  scope
+    on fail drain(move iter, 0, edit h)?
+    held = btree_into_next(edit iter)?
+    on fail settle(move held, edit h)?
+    tree = btree_into_reuse_empty(move iter)?
+  on fail clear(move tree, edit h)?
+  scope
+    on fail settle(move held, edit h)?
+    guard btree_len(&tree)? == 0
+  settle(move held, edit h)?
+  btree_release_empty(move tree)?
+  return h

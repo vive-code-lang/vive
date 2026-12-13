@@ -1,21 +1,7 @@
-import "into.vive"
+places: word
+arithmetic wrapping
 
-pub proc into_workload in n:word mode:word prune?:word pattern?:word limit?:word ok = prune pattern limit err =
-  select.eq prune mode 5 1 0
-  set pattern 0
-  eq mode 2 -> reverse mixed
-reverse:
-  set pattern 0xffffffffffffffff
-  jump stop
-mixed:
-  lt mode 3 -> stop alternate
-alternate:
-  set pattern 0xaaaaaaaaaaaaaaaa
-stop:
-  add limit n 1
-  eq mode 4 -> partial done
-partial:
-  shr limit n 2
-done:
-  return ok
-end
+pub fn into_workload n mode -> prune pattern limit
+  prune = if mode == 5 then 1 else 0
+  pattern = if mode < 2 then 0 else if mode == 2 then 0xffffffffffffffff else 0xaaaaaaaaaaaaaaaa
+  limit = if mode == 4 then n >> 2 else n + 1
