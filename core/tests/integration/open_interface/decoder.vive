@@ -1,21 +1,15 @@
-module decoder;
+pub record Counter repr C value:word derive copy forget
 
-pub record Counter repr C derive copy forget { value:word; }
+pub interface Decode<Value>(self:&Self)
+  fn active(n:word) -> ready:bool
+  fn weight(input:bytes) -> weight:Value
+  fn scale(value:Value) -> scaled:Value
+  fn accumulate(edit total:Counter, edit rows:mutview<Counter>) -> value:word
+  fn fields() -> factor:&Value@self, keys:slice<u8>@self
 
-pub interface Decode {
-    type Value;
-    active(self:ref<Self>, n:word) -> ready:bool;
-    weight(self:ref<Self>, input:bytes) -> weight:Value;
-    scale(self:ref<Self>, value:Value) -> scaled:Value;
-    accumulate(self:ref<Self>, edit total:Counter, edit rows:mutview<Counter>) -> value:word;
-    fields(self:ref<Self>) -> factor:ref<Value>@self, keys:slice<u8>@self;
-}
+pub dynamic Decoder = Decode<word>
 
-pub dynamic Decoder = Decode<word>;
-
-pub fn measure<D>(reader:ref<D>, input:bytes) -> value:word {
-    let weight:word = Decode.weight(reader, input)?;
-    let ready:bool = Decode.active<D,word>(reader, weight)?;
-    guard ready;
-    return Decode.scale(reader, weight)?;
-}
+pub fn measure<D>(reader:&D, input:bytes) -> value:word
+  weight:word := Decode.weight(reader, input)?
+  guard Decode.active<D,word>(reader, weight)?
+  return Decode.scale(reader, weight)?
