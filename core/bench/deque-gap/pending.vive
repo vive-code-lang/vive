@@ -1,255 +1,118 @@
 import std.owned_deque (Deque, deque_back, deque_front, deque_get, deque_init, deque_len, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_rotate_left, deque_rotate_right)
 
 pub resource RingPending payload:owner
+type Ring = Deque<RingPending>
+places: word
+arithmetic wrapping
 
-proc make_pending in id:word item?:RingPending ok id item err id
-  locals data:owner check:word
-  xor check id 90
-  owner.from data id check else refused
-  pack item data
-  return ok
-refused:
-  return err
-end
+fn make_pending id -> item:RingPending
+  return RingPending(owner.from(id, id ^ 90)?)
 
-proc settle in item:RingPending h:word ok h err h
-  locals data:owner id:word check:word
+fn settle take item:RingPending edit h
   unpack item data
-  owner.load id data 0 else free
-  owner.load check data 1 else free
-  mul h h 33
-  add h h id
-  mul h h 33
-  add h h check
-free:
-  drop data
-  return ok
-end
+  using data
+  on fail return
+  h = (h * 33 + data[0]) * 33 + data[1]
 
-proc drain in q:Deque<RingPending> h:word ok h err h
-  locals item:RingPending
-next:
-  call deque_pop_front<RingPending> q item else empty
-  call settle item h -> next next
-empty:
-  call deque_release_empty<RingPending> q else next
-  return ok
-end
+fn drain take q:Ring edit h
+  while true
+    while try invoke deque_pop_front(edit q, item)
+      settle(move item, edit h)
+    if try deque_release_empty(move q) return
 
-proc push in q:Deque<RingPending> item:RingPending front:word ok q front err q item front
-  eq front 0 -> back first
-back:
-  call deque_push_back<RingPending> q item else refused
-  return ok
-first:
-  call deque_push_front<RingPending> q item else refused
-  return ok
-refused:
-  return err
-end
+fn fill edit q:Ring, n edit h
+  for i in ..n
+    item := make_pending(i)?
+    on fail settle(move item, edit h)
+    deque_push_back(edit q, move item)?
 
-# Rotate a full ring, refuse or retry its growth, then discharge every item.
-pub proc ring_trace in cap:word steps:word front:word retry:word result?:word ok cap steps front retry result err cap steps front retry
-  locals q:Deque<RingPending> item:RingPending i:word id:word h:word
-  call deque_init<RingPending> q cap else refused
-  set i 0
-  set h 7
-fill:
-  lt i cap else filled
-  call make_pending i item else bad
-  call deque_push_back<RingPending> q item else bad_item
-  add i i 1
-  jump fill
-filled:
-  eq cap 0 -> make_new check_nonempty
-check_nonempty:
-  call deque_release_empty<RingPending> q -> refused rotate
-rotate:
-  eq steps 0 -> make_new turn
-turn:
-  call deque_pop_front<RingPending> q item else bad
-  call deque_push_back<RingPending> q item else bad_item
-  sub steps steps 1
-  jump rotate
-make_new:
-  add id cap 70
-  call make_pending id item else bad
-  call push q item front else held
-  jump finish
-held:
-  set h 11
-  eq retry 0 -> cancel again
-again:
-  call push q item front else bad_item
-  jump finish
-cancel:
-  call settle item h -> finish finish
-finish:
-  call drain q h else refused
-  set result h
-  return ok
-bad_item:
-  call settle item h -> bad bad
-bad:
-  call drain q h -> refused refused
-refused:
-  return err
-end
+# Advance the head without changing the length or the owners.
+fn spin edit q:Ring, steps edit h
+  repeat steps
+    item := deque_pop_front(edit q)?
+    on fail settle(move item, edit h)
+    deque_push_back(edit q, move item)?
 
-proc fold_pending in item:ref<RingPending> h:word ok = err =
-  locals data:ref<owner> x:word
-  ref.field data item payload
-  ref.load x data 0 else short
-  mul h h 33
-  add h h x
-  ref.load x data 1 else short
-  mul h h 33
-  add h h x
-  drop data
-  return ok
-short:
-  drop data
-  return err
-end
+fn push edit q:Ring take item:RingPending, front ! item
+  if front == 0
+    deque_push_back(edit q, move item)?
+  else
+    deque_push_front(edit q, move item)?
 
-# Keep both ends live during a possibly aliasing indexed read.
-proc inspect_ring in view:ref<Deque<RingPending>> index:word h:word ok = err =
-  locals first:ref<RingPending> last:ref<RingPending> chosen:ref<RingPending> n:word
-  call deque_len<RingPending> view n else failed
-  mul h h 33
-  add h h n
-  call deque_front<RingPending> view first else empty
-  call deque_back<RingPending> view last else bad_first
-  call fold_pending first h else bad_ends
-  call fold_pending last h else bad_ends
-  call deque_get<RingPending> view index chosen else miss
-  call fold_pending chosen h else bad_item
-  drop chosen
-  jump done
-miss:
-  mul h h 33
-  add h h 255
-done:
-  drop last
-  drop first
-  return ok
-empty:
-  call deque_back<RingPending> view last -> unexpected_last no_last
-no_last:
-  call deque_get<RingPending> view index chosen -> unexpected_item no_item
-no_item:
-  mul h h 33
-  add h h 251
-  return ok
-unexpected_item:
-  drop chosen
-  return err
-unexpected_last:
-  drop last
-  return err
-bad_item:
-  drop chosen
-bad_ends:
-  drop last
-bad_first:
-  drop first
-failed:
-  return err
-end
+# On refused growth either retry with the returned item or settle it.
+pub fn ring_trace cap steps front retry -> result
+  q := deque_init<RingPending>(cap)?
+  h := 7
+  on fail drain(move q, edit h)
+  fill(edit q, cap, edit h)?
+  if cap != 0
+    if try deque_release_empty(move q) fail
+    spin(edit q, steps, edit h)?
+  item := make_pending(cap + 70)?
+  if !try push(edit q, move item, front)
+    h = 11
+    if retry == 0
+      settle(move item, edit h)
+    else
+      on fail settle(move item, edit h)
+      push(edit q, move item, front)?
+  drain(move q, edit h)
+  return h
 
-pub proc ring_reads in n:word steps:word index:word front:word result?:word ok n steps index front result err n steps index front
-  locals q:Deque<RingPending> item:RingPending view:ref<Deque<RingPending>> i:word id:word h:word
-  call deque_init<RingPending> q n else refused
-  set h 7
-  set i 0
-fill:
-  lt i n else spin
-  call make_pending i item else bad
-  call deque_push_back<RingPending> q item else bad_item
-  add i i 1
-  jump fill
-spin:
-  eq n 0 -> inspect rotate
-rotate:
-  eq steps 0 -> inspect step
-step:
-  call deque_pop_front<RingPending> q item else bad
-  call deque_push_back<RingPending> q item else bad_item
-  sub steps steps 1
-  jump rotate
-inspect:
-  ref.local view q
-  call inspect_ring view index h else bad_view
-  drop view
-  add id n 70
-  call make_pending id item else bad
-  call push q item front else held
-  mul h h 33
-  add h h 1
-  ref.local view q
-  call inspect_ring view index h else bad_view
-  drop view
-  jump finish
-held:
-  mul h h 33
-  add h h 11
-  ref.local view q
-  call inspect_ring view index h else bad_held_view
-  drop view
-  call settle item h -> finish finish
-finish:
-  call drain q h else refused
-  set result h
-  return ok
-bad_held_view:
-  drop view
-bad_item:
-  call settle item h -> bad bad
-bad_view:
-  drop view
-bad:
-  call drain q h -> refused refused
-refused:
-  return err
-end
+fn fold item:&RingPending edit h
+  using data := &item.payload
+  h = (h * 33 + data[0]) * 33 + data[1]
 
-pub proc ring_rotate in n:word steps:word count:word reverse:word result?:word ok = result err =
-  locals q:Deque<RingPending> item:RingPending i:word h:word
-  call deque_init<RingPending> q n else refused
-  set i 0
-  set h 0
-fill:
-  lt i n else position
-  call make_pending i item else bad
-  call deque_push_back<RingPending> q item else held
-  add i i 1
-  jump fill
-position:
-  eq steps 0 -> direction turn
-turn:
-  call deque_pop_front<RingPending> q item else direction
-  call deque_push_back<RingPending> q item else held
-  sub steps steps 1
-  jump position
-direction:
-  eq reverse 0 -> left right
-left:
-  call deque_rotate_left<RingPending> q count -> success too_far
-right:
-  call deque_rotate_right<RingPending> q count -> success too_far
-success:
-  set h 7
-  jump finish
-too_far:
-  set h 11
-finish:
-  call drain q h else refused
-  set result h
-  return ok
-held:
-  call settle item h -> bad bad
-bad:
-  call drain q h -> refused refused
-refused:
-  return err
-end
+fn inspect view:&Ring, index edit h
+  h = h * 33 + deque_len(view)
+  if !try invoke deque_front(view, first)
+    if try invoke deque_back(view, last)
+      drop last
+      fail
+    if try invoke deque_get(view, index, chosen)
+      drop chosen
+      fail
+    h = h * 33 + 251
+    return
+  using first
+  using last := deque_back(view)?
+  fold(first, edit h)?
+  fold(last, edit h)?
+  if try invoke deque_get(view, index, chosen)
+    using chosen
+    fold(chosen, edit h)?
+  else
+    h = h * 33 + 255
+
+pub fn ring_reads n steps index front -> result
+  q := deque_init<RingPending>(n)?
+  h := 7
+  on fail drain(move q, edit h)
+  fill(edit q, n, edit h)?
+  if n != 0 then spin(edit q, steps, edit h)?
+  inspect(&q, index, edit h)?
+  item := make_pending(n + 70)?
+  if try push(edit q, move item, front)
+    h = h * 33 + 1
+    inspect(&q, index, edit h)?
+  else
+    on fail settle(move item, edit h)
+    h = h * 33 + 11
+    inspect(&q, index, edit h)?
+    settle(move item, edit h)
+  drain(move q, edit h)
+  return h
+
+pub fn ring_rotate n steps count reverse -> result
+  q := deque_init<RingPending>(n)?
+  h := 0
+  on fail drain(move q, edit h)
+  fill(edit q, n, edit h)?
+  if n != 0 then spin(edit q, steps, edit h)?
+  h = 11
+  if reverse == 0
+    if try deque_rotate_left(edit q, count) then h = 7
+  else
+    if try deque_rotate_right(edit q, count) then h = 7
+  drain(move q, edit h)
+  return h

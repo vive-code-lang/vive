@@ -1,62 +1,33 @@
 import std.sparse_gap (reserve_gap)
 
-# Reuse existing capacity on most calls. In growth mode, insert a gap before
-# the retained item every 256 iterations and check its final position.
-pub proc gap_loop in iterations:word growth:word result?:word ok = result err =
-  locals cells:slots<word> state:word i:word count:word cut:word cap:word tag:word
-  slots.init cells 16 else refused
-  set tag 41
-  slots.put cells 0 tag else item
-  set i 0
-  set state 19
-  set result 0
-loop:
-  lt i iterations else finish
-  mul state state 1664525
-  add state state 1013904223
-  shr count state 9
-  and count count 15
-  and cut state 31
-  eq growth 0 -> ask maybe
-maybe:
-  and cap i 255
-  eq cap 0 -> expand ask
-expand:
-  set cut 0
-  slots.capacity cap cells
-  add count cap 1
-ask:
-  call reserve_gap<word> cells count cut -> accepted retained
-accepted:
-  mul result result 33
-  add result result 1
-  jump advance
-retained:
-  mul result result 33
-advance:
-  add i i 1
-  jump loop
-finish:
-  slots.capacity cap cells
-  mul result result 33
-  add result result cap
-  set i 0
-scan:
-  lt i cap else done
-  slots.take cells i tag else miss
-  mul result result 33
-  add result result i
-  add result result tag
-  drop tag
-miss:
-  add i i 1
-  jump scan
-done:
-  drop cells
-  return ok
-item:
-  drop tag
-  drop cells
-refused:
-  return err
-end
+places: word
+arithmetic wrapping
+
+# Reuse capacity on most calls. In growth mode insert a gap before the
+# retained item every 256 iterations and check its final position.
+pub fn gap_loop iterations growth -> result
+  let cells:slots<word>
+  slots.init cells 16 ?
+  using cells
+  tag := 41
+  slots.put cells 0 tag ?
+  state := 19
+  h := 0
+  for i in ..iterations
+    state = state * 1664525 + 1013904223
+    count := (state >> 9) & 15
+    cut := state & 31
+    if growth != 0 && i & 255 == 0
+      cut = 0
+      count = cells.capacity + 1
+    if try reserve_gap(edit cells, edit count, cut)
+      h = h * 33 + 1
+    else
+      h *= 33
+
+  h = h * 33 + cells.capacity
+  for i in ..cells.capacity
+    if try slots.take(cells, i, tag)
+      h = h * 33 + i + tag
+      drop tag
+  return h
