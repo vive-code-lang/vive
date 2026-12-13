@@ -3,197 +3,120 @@ import std.owned_vector (Vector, vector_init, vector_pop, vector_push, vector_re
 import std.compaction (compact_finish)
 
 pub resource IterPending payload:owner
+places: word
+places vec:Vector<IterPending> iter:VectorIntoIter<IterPending>
+places item:IterPending cur:compact<IterPending>
+arithmetic wrapping
 
-proc make_item(id:word, item?:IterPending) ok id item err id
-  locals data:owner check:word
-  xor check id 90
-  owner.from data id check else refused
-  pack item data
-  return ok
-refused:
-  return err
-end
-
-proc settle(item:IterPending, h:word) ok h err h
-  locals data:owner id:word check:word
+fn settle take item edit h
   unpack item data
-  owner.load id data 0 else free
-  owner.load check data 1 else free
-  mul h h 33
-  add h h id
-  mul h h 33
-  add h h check
-free:
-  drop data
-  return ok
-end
+  using data
+  on fail return
+  h = (h * 33 + data[0]) * 33 + data[1]
 
-proc drain(vec:Vector<IterPending>, h:word) ok h err h
-  locals item:IterPending
-next:
-  call vector_pop<IterPending> vec item else empty
-  call settle item h -> next next
-empty:
-  call vector_release_empty<IterPending> vec else next
-  return ok
-end
+fn drain take vec edit h
+  while true
+    while try invoke vector_pop(edit vec, item)
+      settle(move item, edit h)
+    if try vector_release_empty(move vec) return
 
-proc filled(n:word, vec?:Vector<IterPending>) ok n vec err n
-  locals cap:word i:word item:IterPending h:word
-  add cap n 3
-  call vector_init<IterPending> vec cap else refused
-  set i 0
-fill:
-  lt i n else done
-  call make_item i item else cleanup
-  call vector_push<IterPending> vec item else held
-  add i i 1
-  jump fill
-held:
-  set h 0
-  call settle item h -> cleanup cleanup
-cleanup:
-  set h 0
-  call drain vec h -> refused refused
-refused:
-  return err
-done:
-  return ok
-end
+fn filled n -> vec
+  h := 0
+  vec = vector_init(n + 3)?
+  on fail drain(move vec, edit h)
+  for i in ..n
+    item := IterPending(owner.from(i, i ^ 90)?)
+    on fail settle(move item, edit h)
+    vector_push(edit vec, move item)?
 
-# Every requested step observes the exact remaining length, including after
-# exhaustion. Recover the interval as a vector or finish settling it forwards.
-pub proc iterator_trace(n:word, steps:word, pattern:word, mode:word, result?:word) ok = result err =
-  locals vec:Vector<IterPending> iter:VectorIntoIter<IterPending> item:IterPending left:word h:word side:word cap:word
-  call filled n vec else refused
-  call vector_into_iter<IterPending> vec iter else bad_vec
-  set h 7
-step:
-  call vector_into_len<IterPending> iter left else bad_iter
-  mul h h 33
-  add h h left
-  eq steps 0 -> stop choose
-choose:
-  drop left
-  sub steps steps 1
-  and side pattern 1
-  shr pattern pattern 1
-  eq side 0 -> front back
-front:
-  call vector_into_next<IterPending> iter item -> one miss
-back:
-  call vector_into_next_back<IterPending> iter item -> one miss
-one:
-  call settle item h -> step step
-miss:
-  mul h h 33
-  add h h 255
-  jump step
-stop:
-  eq mode 0 -> recover release
-recover:
-  call vector_into_remaining<IterPending> iter vec -> recovered recovered
-recovered:
-  buffer.capacity cap vec
-  mul h h 33
-  add h h cap
-  buffer.len left vec
-  mul h h 33
-  add h h left
-  call drain vec h -> done done
-release:
-  eq left 0 -> fused test_nonempty
-test_nonempty:
-  call vector_into_release_empty<IterPending> iter -> refused rest
-rest:
-  call vector_into_next<IterPending> iter item -> take_rest fused
-take_rest:
-  call settle item h -> rest rest
-fused:
-  call vector_into_next_back<IterPending> iter item -> bad_item still_empty
-still_empty:
-  call vector_into_next<IterPending> iter item -> bad_item close
-close:
-  call vector_into_release_empty<IterPending> iter else bad_iter
-done:
-  set result h
-  return ok
-bad_item:
-  call settle item h -> bad_iter bad_iter
-bad_iter:
-  call vector_into_remaining<IterPending> iter vec -> bad_vec bad_vec
-bad_vec:
-  set h 0
-  call drain vec h -> refused refused
-refused:
-  return err
-end
+fn start n -> iter
+  h := 0
+  vec := filled(n)?
+  on fail drain(move vec, edit h)
+  return vector_into_iter(move vec)?
 
-# Interleave either end with keep, so a back step may fill an old front hole
-# but cannot enable a new one. Read the last kept owner before finishing.
-pub proc compact_trace(n:word, steps:word, pattern:word, mode:word, result?:word) ok = result err =
-  locals vec:Vector<IterPending> cur:compact<IterPending> item:IterPending view:ref<IterPending> payload:ref<owner> id:word code:word h:word
-  call filled n vec else refused
+fn recover take iter -> vec
+  invoke vector_into_remaining iter vec either
+
+fn abandon take iter edit h
+  vec := recover(move iter)
+  drain(move vec, edit h)
+
+fn choose edit iter, bits -> item
+  if bits & 1 == 0 return vector_into_next(edit iter)?
+  return vector_into_next_back(edit iter)?
+
+# Observe exhaustion, then recover the unread interval or settle it forwards.
+pub fn iterator_trace n steps pattern mode -> result
+  h := 7
+  iter := start(n)?
+  on fail abandon(move iter, edit h)
+  bits := pattern
+  repeat steps
+    h = h * 33 + vector_into_len(&iter)?
+    if try invoke choose(edit iter, bits, item)
+      settle(move item, edit h)
+    else
+      h = h * 33 + 255
+    bits >>= 1
+  left := vector_into_len(&iter)?
+  h = h * 33 + left
+  if mode == 0
+    vec := recover(move iter)
+    h = (h * 33 + vec.capacity) * 33 + vec.len
+    drain(move vec, edit h)
+    return h
+  if left != 0
+    if try vector_into_release_empty(move iter) fail
+    while try invoke vector_into_next(edit iter, item)
+      settle(move item, edit h)
+  static for op in [vector_into_next_back, vector_into_next]
+    if try invoke op(edit iter, item)
+      settle(move item, edit h)
+      abandon(move iter, edit h)
+      fail
+  vector_into_release_empty(move iter)?
+  return h
+
+fn advance edit cur, code -> item
+  if code & 1 == 0
+    compact.next cur item ?
+  else
+    compact.next_back cur item ?
+
+fn last cur -> id
+  let view:&IterPending
+  if !try compact.last(view cur) return 254
+  using view
+  on fail return 253
+  return view.payload[0]
+
+fn finish take cur, mode edit h -> vec
+  if mode != 0
+    if try compact.close(vec cur)
+      h = h * 33 + 1
+      return
+    h = h * 33 + 2
+  invoke compact_finish cur vec either
+
+# A back step can fill a front vacancy. Keeping without a vacancy refuses.
+pub fn compact_trace n steps pattern mode -> result
+  vec := filled(n)?
+  let cur
   compact.open cur vec
-  set h 13
-step:
-  eq steps 0 -> observed select
-select:
-  sub steps steps 1
-  and code pattern 3
-  shr pattern pattern 2
-  and id code 1
-  eq id 0 -> front back
-front:
-  compact.next cur item -> taken miss
-back:
-  compact.next_back cur item -> taken miss
-taken:
-  lt code 2 -> settle_one try_keep
-try_keep:
-  compact.keep cur item -> step settle_one
-settle_one:
-  call settle item h -> step step
-miss:
-  mul h h 33
-  add h h 255
-  jump step
-observed:
-  compact.last view cur else no_last
-  ref.field payload view payload
-  ref.load id payload 0 else short
-  jump end_view
-short:
-  set id 253
-end_view:
-  drop payload
-  drop view
-  jump fold
-no_last:
-  set id 254
-fold:
-  mul h h 33
-  add h h id
-  eq mode 0 -> finish try_close
-try_close:
-  compact.close vec cur -> direct refused_close
-direct:
-  mul h h 33
-  add h h 1
-  jump drain
-refused_close:
-  mul h h 33
-  add h h 2
-finish:
-  call compact_finish<IterPending> cur vec -> drain drain
-drain:
-  buffer.capacity id vec
-  mul h h 33
-  add h h id
-  call drain vec h -> done done
-done:
-  set result h
-  return ok
-refused:
-  return err
-end
+  h := 13
+  bits := pattern
+  repeat steps
+    code := bits & 3
+    bits >>= 2
+    if !try invoke advance(edit cur, code, item)
+      h = h * 33 + 255
+      continue
+    if code >= 2
+      if try compact.keep(cur item) continue
+    settle(move item, edit h)
+  h = h * 33 + last(cur)
+  vec = finish(move cur, mode, edit h)
+  h = h * 33 + vec.capacity
+  drain(move vec, edit h)
+  return h
