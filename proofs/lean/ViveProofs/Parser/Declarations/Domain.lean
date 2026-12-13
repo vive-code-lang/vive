@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Number
-import Vive.Surface.Frame.Nominal
+import Vive.Source.Headers.Nominal
 import ViveProofs.CoreSyntax.Types.Intervals.Types
 import ViveProofs.CoreSyntax.Types.Rendering.Numbers
 import ViveProofs.Surface.Intrinsic
@@ -320,8 +320,8 @@ def Normalized (h : Vive.Source.Line) (words : List String) (d : Vive.Source.Dec
     d = {header := {h with content := .text cooked}}
 
 theorem normalization_iff (h : Vive.Source.Line) (match_ : Vive.Source.recordModifiers source = (a,b,"domain" :: n :: rest)) :
-    Vive.Surface.Frame.Nominal.declaration h source = .ok d ↔ Normalized h source d := by
-  unfold Vive.Surface.Frame.Nominal.declaration
+    Vive.Source.Headers.completeHeader h source = .ok d ↔ Normalized h source d := by
+  unfold Vive.Source.Headers.completeHeader
   simp only [match_,beq_self_eq_true,↓reduceIte]
   unfold Normalized
   constructor

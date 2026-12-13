@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Bodies.Dispatch
 import Vive.Surface.Frame.Family.Header
-import Vive.Surface.Frame.Nominal
+import Vive.Surface.Frame.Scalar
+import Vive.Surface.Syntax.Bounds
 import Vive.Core.Syntax.Alternatives
 
 /-! Expand each nominal header once into fields or ordered cases.
@@ -9,6 +10,96 @@ import Vive.Core.Syntax.Alternatives
 namespace Vive.Source.Headers
 open Surface hiding Cursor
 open Rows (Cursor Row)
+
+/-- Attach an initializer to its field group, whether adjacent or spaced. -/
+private def initializedFields (words : List String) (ty? : Option String) : List String :=
+  if !words.any (·.contains '=') then words else
+    join (words.flatMap fun w => ((w.replace "=" " = ").splitOn " ").filter (!·.isEmpty))
+where
+  field (name val : String) :=
+    let name := if name.contains ':' || name.startsWith ".." then name else ty?.elim name fun ty => name ++ ":" ++ ty
+    name ++ "=" ++ val
+  join : List String → List String
+    | key :: "=" :: "-" :: val :: rest => field key ("-" ++ val) :: join rest
+    | key :: "=" :: val :: rest => field key val :: join rest
+    | key :: rest => key :: join rest
+    | [] => []
+
+private def integerLiteral? (val : String) : Option Int := do
+  let neg := val.startsWith "-"
+  let n ← number.value? (if neg then val.drop 1 else val)
+  return if neg then -(n : Int) else n
+
+private def fieldDefault? (val : String) : Option Int :=
+  integerLiteral? val <|> Frame.integerMember? val
+
+private def initializer (header : Line) (field : String) : Except String (Option (String × Int)) := do
+  if !field.contains '=' then return none
+  let [member,value] := field.splitOn "=" | header.problem "invalid integer field default"
+  unless member.contains ':' do header.problem "a field default needs a type"
+  let some n := fieldDefault? value | header.problem "invalid integer field default"
+  return some (member.takeWhile (· != ':'),n)
+
+private def emptyMarker (s : String) := s == "zero" || s.startsWith "zero("
+
+/-- Named initializers here belong only to the declared empty value.
+    Ordinary constructors retain their declared field defaults. -/
+private def readEmpty (header : Line) (derives : List String) :
+    Except String (Option (List (String × Int)) × List String) := do
+  let (before, rest) := derives.span (!emptyMarker ·)
+  let arg :: tail := rest | return (none, derives)
+  let rest := fun after => if before ++ after == ["derive"] then [] else before ++ after
+  let spec := match arg,tail with
+    | "zero", opts :: next => if opts.startsWith "(" then ("zero" ++ opts) :: next else []
+    | "zero", [] => []
+    | _,_ => arg :: tail
+  if spec.isEmpty then return (some [], rest tail)
+  let (items, ends) := spec.span (fun item => !item.endsWith ")")
+  let end_ :: after := ends | header.problem "expected ')' after empty fields"
+  let body := ((" ".intercalate (items ++ [end_])).drop 5).dropRight 1
+  let values ← (body.splitOn ",").mapM fun t => do
+    let [k,v] := t.splitOn ":" | header.problem "expected name: literal in derive zero"
+    let k := k.trim
+    unless Identifier.valid k true do header.problem "expected a field name in derive zero"
+    let some n := fieldDefault? v.trim | header.problem "expected an integer literal in derive zero"
+    return (k,n)
+  return (some values, rest after)
+
+/-- Core uses a distinct field identity for each payload position. -/
+private def payloadFields (fields : List String) : List String :=
+  (Core.Syntax.Variants.alternatives (fields.drop 1)).flatMap fun arm => match arm with
+    | tag :: payload => groupTypes id (fun w suffix =>
+        tag ++ "." ++ (if w.contains ':' then w else w ++ suffix)) payload ""
+    | [] => []
+
+/-- Expand field groups for constructor metadata. Preserve the ordinary
+    declaration spelling for type resolution and layout admission. -/
+def completeHeader (header : Line) (words : List String) : Except String Declaration := do
+  let build := fun fields => {header with content := .text (Frame.TypeNames.dataNotation fields)}
+  let (opaque_,_,kind :: raw :: tail) := recordModifiers words | return {header := build words}
+  if kind == "domain" then
+    let path := header.file.getD "<source>"
+    let tokens ← lexFrame path (" ".intercalate words) header.number
+    let (bound,_) ← Pass.finish (Parser.domainWords <* Surface.expect "<eof>") {path,tokens}
+    return {header := {header with content := .text bound}}
+  let variant := kind == "variant"
+  let initialized := fun (w : String) => w != "=" && w.contains '='
+  unless (kind == "record" || kind == "resource" || variant) && tail.any (fun w => emptyMarker w || initialized w) do
+    return {header := build words}
+  let members := recordMembers tail
+  let (empty, derives) ← readEmpty header members.derives
+  if !variant && empty.isSome && (kind == "resource" || !opaque_ || members.allocator.isSome || members.anchor.isSome || members.paired.isSome) then
+    header.problem "derive zero needs an opaque owned product"
+  let settings := words.take (words.length - members.fields.length - members.derives.length)
+  let mut defaults := []
+  let mut fields := members.fields
+  if fields.any initialized then
+    let typed := if variant then payloadFields fields else members.productFields
+    defaults ← typed.filterMapM (initializer header)
+    fields := fields.map fun w => if w == "=" then w else w.takeWhile (· != '=')
+  return {header := build (settings ++ fields ++ derives),
+          fieldDefaults? := if defaults.isEmpty then none else some defaults,
+          emptyValue? := empty.map (raw, ·)}
 
 /-- Spread a table's first column or a code family's labels in source order.
     Publish typed fields so a label such as `read` cannot become a marker. -/
@@ -40,7 +131,7 @@ private def spreadFields (line : Line) (codes : Frame.Codes) (words : List Strin
 
 private def fieldGroup (line : Line) (words : List String) (ty : Option String) (codes : Frame.Codes) :
     Except String (List String) := do
-  let fields ← spreadFields line codes (Frame.Nominal.initializedFields words ty)
+  let fields ← spreadFields line codes (initializedFields words ty)
   return ty.elim fields (fun t => RecordMembers.defaultGroup t true fields)
 
 /-- The case name never receives a payload type or initializer. -/
@@ -87,7 +178,8 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
     return ((state.1 ++ words.toArray,[]),{})) start (#[],[])
   if kind == "packed" then
     unless traits.isEmpty do header.problem "a packed layout describes borrowed bytes"
-    return {header := {header with content := .text (Frame.Nominal.packedWords name (rest ++ fields.toList))}}
+    let layout := ["type",name,"packed"] ++ rest ++ fields.toList
+    return {header := {header with content := .text layout}}
   let members := recordMembers rest
   if !fields.isEmpty && !members.fields.isEmpty then
     header.problem s!"put {kind} fields on the header or in an indented block"
@@ -96,7 +188,7 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
   -- Early indices need case names before staged field sources are available.
   if indexOnly then return {header := {header with content := .text (settings ++ body)}}
   let body ← if kind == "variant" then variantBody header body defaultType codes else pure body
-  Frame.Nominal.declaration header (settings ++ body ++ members.derives ++ traits)
+  completeHeader header (settings ++ body ++ members.derives ++ traits)
 
 def indentedProduct (file : Option String) (text : String) (first : Nat) (defaultType : Option String)
     (codes : Frame.Codes := {}) (indexOnly := false) : Except String Declaration := do
