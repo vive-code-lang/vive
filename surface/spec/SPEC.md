@@ -2847,13 +2847,16 @@ ambient-bits = INT | "(", ambient-bits, ")" ;
 ambient-term = { "!" | "-" }, ( FLOAT | "bits", "(", ambient-bits, ")" | "(", ambient-expression, ")"
              | ambient-name, [ "(", ambient-expressions, ")" ] ) ;
 ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
-local-names = ( "types" | "calls" ), path, ":", ( IDENT, { IDENT } | "*" ), NEWLINE
-            | "private", "type", IDENT, "=", path, NEWLINE ;
+import-member = IDENT, [ "as", IDENT ] ;
+import-source = ( path | STRING ), [ "as", IDENT ] ;
+import-members = "(", import-member, { ",", import-member }, ")" ;
+import-item = import-source, [ import-members ] ;
+import-declaration = "import", ( "proc", CORE-NAME | import-item, { ",", import-item } ), NEWLINE
+                   | "pub", "import", import-source, import-members, { ",", import-source, import-members }, NEWLINE ;
 method = place-path, [ "as", CORE-NAME ] ;
 logical-declaration = "methods", method, { ",", method }, NEWLINE
-                    | local-names | ambient-declaration | logical-type-decl | code-declaration | numeric-table | code-default | column-default | static-code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
-                    | [ "pub" ], "imports", frame-word, { frame-word }, NEWLINE
-                    | "pub", "import", frame-word, NEWLINE
+                    | import-declaration | ambient-declaration | logical-type-decl | code-declaration
+                    | numeric-table | code-default | column-default | static-code-declaration
                     | "namespace", [ CORE-NAME ], NEWLINE
                     | "namespace", CORE-NAME, "for", CORE-NAME, NEWLINE
                     | "namespace", "types", IDENT, NEWLINE
@@ -3250,7 +3253,8 @@ logical-unit-update = frame-place, unit-op ;
 logical-call-update = frame-place, ".", "=", CORE-NAME, [ frame-type-arguments ], frame-arguments, [ "?" ] ;
 member-writes = "set", frame-place, "(", member-write, { ",", member-write }, ")", [ "?" ] ;
 member-write = CORE-NAME, [ ":", logical-value ] ;
-frame-window = [ logical-value ], "..", [ logical-value ] | logical-value, ",", logical-value ;
+frame-window = [ logical-value ], "..", [ logical-value ] | logical-value, ",", logical-value
+             | [ logical-value ], "..=", logical-value ;
 (* A leading "@" requires a scalar byte layout. The expression counts bytes. *)
 frame-index = [ "@" ], logical-value ;
 (* In logical bodies, the braces start with an adjacent opening parenthesis.
@@ -3436,7 +3440,7 @@ product-fields = product-field, { product-field }, [ default-fields ] | default-
 payload-fields = { CORE-NAME }, place-field ;
 payload-item = payload-fields | place-type ;
 place-case = CORE-NAME, [ "(", payload-item, { ",", payload-item }, ")" ] ;
-logical-type-decl = indented-interface | indented-impl | indented-dynamic | indented-variant | [ "private" | "pub" ], [ "mobile" ], record-header,
+logical-type-decl = indented-interface | indented-impl | indented-dynamic | indented-variant | [ "private" | "pub" ], [ "opaque" ], [ "mobile" ], record-header,
                     ( [ product-fields ], [ permissions ], NEWLINE
                     | NEWLINE, INDENT, { product-fields, NEWLINE },
                       [ permissions, NEWLINE ], DEDENT )
@@ -6696,7 +6700,7 @@ The [release checks](../../docs/spec/CPU.md#release-checks) run these clients. T
 | [frame-places](../../core/tests/integration/source_forms/frame_places.py) | [VC-002](#vc-002), [VC-003](#vc-003), [VC-004](#vc-004), [VC-005](#vc-005), [VC-012](#vc-012), [VC-013](#vc-013), [VC-015](#vc-015) |
 | [ieee-bits](../../core/tests/integration/ieee_bits/check.py) | [VC-001](#vc-001), [VC-002](#vc-002), [VC-013](#vc-013), [VC-015](#vc-015) |
 | [package-signatures](../tests/component/test_package_signatures.py) | [VC-003](#vc-003), [VC-012](#vc-012), [VC-015](#vc-015), [VC-018](#vc-018), [VC-019](#vc-019) |
-| [source-1.0](../../core/tests/integration/compatibility/1.0/check.py) | [VC-002](#vc-002), [VC-003](#vc-003), [VC-004](#vc-004), [VC-005](#vc-005), [VC-020](#vc-020) |
+| [source-1.0](../../core/tests/integration/compatibility/1.0/check.py) | [VC-002](#vc-002), [VC-003](#vc-003), [VC-004](#vc-004), [VC-005](#vc-005), [VC-012](#vc-012), [VC-020](#vc-020) |
 <!-- compatibility:end -->
 
 ## Resource coverage appendix

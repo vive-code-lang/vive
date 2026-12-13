@@ -19,13 +19,16 @@ ambient-bits = INT | "(", ambient-bits, ")" ;
 ambient-term = { "!" | "-" }, ( FLOAT | "bits", "(", ambient-bits, ")" | "(", ambient-expression, ")"
              | ambient-name, [ "(", ambient-expressions, ")" ] ) ;
 ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
-local-names = ( "types" | "calls" ), path, ":", ( IDENT, { IDENT } | "*" ), NEWLINE
-            | "private", "type", IDENT, "=", path, NEWLINE ;
+import-member = IDENT, [ "as", IDENT ] ;
+import-source = ( path | STRING ), [ "as", IDENT ] ;
+import-members = "(", import-member, { ",", import-member }, ")" ;
+import-item = import-source, [ import-members ] ;
+import-declaration = "import", ( "proc", CORE-NAME | import-item, { ",", import-item } ), NEWLINE
+                   | "pub", "import", import-source, import-members, { ",", import-source, import-members }, NEWLINE ;
 method = place-path, [ "as", CORE-NAME ] ;
 logical-declaration = "methods", method, { ",", method }, NEWLINE
-                    | local-names | ambient-declaration | logical-type-decl | code-declaration | numeric-table | code-default | column-default | static-code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
-                    | [ "pub" ], "imports", frame-word, { frame-word }, NEWLINE
-                    | "pub", "import", frame-word, NEWLINE
+                    | import-declaration | ambient-declaration | logical-type-decl | code-declaration
+                    | numeric-table | code-default | column-default | static-code-declaration
                     | "namespace", [ CORE-NAME ], NEWLINE
                     | "namespace", CORE-NAME, "for", CORE-NAME, NEWLINE
                     | "namespace", "types", IDENT, NEWLINE
@@ -422,7 +425,8 @@ logical-unit-update = frame-place, unit-op ;
 logical-call-update = frame-place, ".", "=", CORE-NAME, [ frame-type-arguments ], frame-arguments, [ "?" ] ;
 member-writes = "set", frame-place, "(", member-write, { ",", member-write }, ")", [ "?" ] ;
 member-write = CORE-NAME, [ ":", logical-value ] ;
-frame-window = [ logical-value ], "..", [ logical-value ] | logical-value, ",", logical-value ;
+frame-window = [ logical-value ], "..", [ logical-value ] | logical-value, ",", logical-value
+             | [ logical-value ], "..=", logical-value ;
 (* A leading "@" requires a scalar byte layout. The expression counts bytes. *)
 frame-index = [ "@" ], logical-value ;
 (* In logical bodies, the braces start with an adjacent opening parenthesis.
@@ -608,7 +612,7 @@ product-fields = product-field, { product-field }, [ default-fields ] | default-
 payload-fields = { CORE-NAME }, place-field ;
 payload-item = payload-fields | place-type ;
 place-case = CORE-NAME, [ "(", payload-item, { ",", payload-item }, ")" ] ;
-logical-type-decl = indented-interface | indented-impl | indented-dynamic | indented-variant | [ "private" | "pub" ], [ "mobile" ], record-header,
+logical-type-decl = indented-interface | indented-impl | indented-dynamic | indented-variant | [ "private" | "pub" ], [ "opaque" ], [ "mobile" ], record-header,
                     ( [ product-fields ], [ permissions ], NEWLINE
                     | NEWLINE, INDENT, { product-fields, NEWLINE },
                       [ permissions, NEWLINE ], DEDENT )
