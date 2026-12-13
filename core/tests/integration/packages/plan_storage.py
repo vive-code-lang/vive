@@ -13,16 +13,16 @@ def field_locations(work):
                                      '[native.reborrow]\nvive_other=["p"]\n')
     source = work / "lib.vive"
     body = """places: word
-private fn helper(n) -> y
+fn helper(n) -> y
   return n
-record Part repr C index:word derive copy forget
-fn first(n) -> y = helper(n)?
-fn other(p:ref<Part>) -> x = p.index +% 1
+pub record Part repr C index:word derive copy forget
+pub fn first(n) -> y => helper(n)?
+pub fn other(p:ref<Part>) -> x => p.index +% 1
 """
     source.write_text(body)
     emit(work, "warm")
     emit(work, "warm", "--debug-info")
-    source.write_text(body.replace("helper(n) -> y\n  return n", "helper(n base) -> y\n  v = n +% base\n  return v")
+    source.write_text(body.replace("helper(n) -> y\n  return n", "helper(n base) -> y\n  v := n +% base\n  return v")
                       .replace("helper(n)?", "helper(n, 5)?"))
     planned, files = emit(work, "warm")
     assert planned == ["vive_first"] and files == emit(work, "cold")[1]
@@ -30,7 +30,7 @@ fn other(p:ref<Part>) -> x = p.index +% 1
 
     # The helper now needs the bound worker's ordinary source entry.
     source.write_text(source.read_text().replace("  return v", "  return relay(v)?") +
-                      "private fn relay(n) -> y\n  row := Part(n)\n  return other(&row)?\n")
+                      "fn relay(n) -> y\n  row := Part(n)\n  return other(&row)?\n")
     lib = work / "linked.so"
     subprocess.check_output([driver, "build", work, "--cache", work / "warm", "-o", lib])
     assert value(ctypes.CDLL(str(lib)), "first", 7) == (True, 13)
@@ -38,23 +38,23 @@ fn other(p:ref<Part>) -> x = p.index +% 1
     # Restore a retired name after its caller, with a different body.
     source.write_text(body.replace("helper", "prior"))
     emit(work, "warm")
-    source.write_text(body.replace("private fn helper(n) -> y\n  return n\n", "") +
-                      "private fn helper(n) -> y = n +% 2\n")
+    source.write_text(body.replace("fn helper(n) -> y\n  return n\n", "") +
+                      "fn helper(n) -> y => n +% 2\n")
     assert emit(work, "warm", "--debug-info")[1] == emit(work, "fresh", "--debug-info")[1]
 
 
 def layout_only(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="inline"\nversion="1"\n'
                                     '[exports]\ncharge="vive_charge"\n')
-    (work / "lib.vive").write_text("""import entries.vive
-private fn stride<T>() -> size:word = sizeof<Entry<T>>()
-fn charge(n:word) -> total:word = n * stride<slots<u16>>()?
+    (work / "lib.vive").write_text("""import "entries.vive" (Entry)
+fn stride<T>() -> size:word => sizeof<Entry<T>>()
+pub fn charge(n:word) -> total:word => n * stride<slots<u16>>()?
 """)
     # Neither the signatures nor the symbolic width of Entry<T> changes.
     # Only the concrete layout gains padding before and after the descriptor.
     for i, (fields, width) in enumerate([("payload:T left right:u8", 40),
                                          ("left:u8 payload:T right:u8", 48)]):
-        (work / "entries.vive").write_text(f"record Entry<T> {fields}\n")
+        (work / "entries.vive").write_text(f"pub record Entry<T> {fields}\n")
         build(work, i)
         assert value(ctypes.CDLL(str(work / f"{i}.so")), "charge", 5) == (True, 5 * width)
 
@@ -71,13 +71,13 @@ def projected_fields(work):
     indices = (word * 3)(0, 1, 2)
     for field in ("first", "others[i]"):
         (work / "lib.vive").write_text(f"""places: word
-struct Item values:word[2]
-struct Store first:Item others:Item[2]
-fn charge item:&Item i =>
+pub record Item repr C values:word[2] derive copy forget
+pub record Store repr C first:Item others:Item[2] derive copy forget
+pub fn charge(item:&Item, i):word
   if i == 0 return 7
-  item.values[i - 1] +% i
-fn pick source:&Store i => charge(&source.{field}, i)?
-fn scan source:&Store indices:word[] -> total ! total
+  return item.values[i - 1] +% i
+pub fn pick(source:&Store, i):word => charge(&source.{field}, i)?
+pub fn scan(source:&Store, indices:word[]) -> total ! total
   total = 0
   for i in indices
     total +%= pick(source, i)?
@@ -85,7 +85,8 @@ fn scan source:&Store indices:word[] -> total ! total
         fixed = field == "first"
         plan = build(work, "projected" if fixed else "indexed")
         imports = plan["imported_bodies"]["vive_scan"]
-        assert any(name.endswith("_charge") for name in imports) == fixed
+        # scan calls only pick, which in turn calls only charge.
+        assert len(imports) == (2 if fixed else 1)
         scan = ctypes.CDLL(plan["output"]).vive_scan
         scan.argtypes = (ctypes.POINTER(Store), ctypes.POINTER(word), ctypes.c_size_t, ctypes.POINTER(word))
         scan.restype = ctypes.c_bool
@@ -102,16 +103,17 @@ def transparent_transfers(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="fields"\nversion="1"\nsources=["box.vive","lib.vive"]\n'
                                     '[dependencies]\nstd={modules=["swap"]}\n'
                                     '[exports]\nfirst="vive_first"\nsecond="vive_second"\nidle="vive_idle"\n')
-    (work / "lib.vive").write_text("""import box.vive
-fn first(x:word) -> y:word
+    (work / "lib.vive").write_text("""import "box.vive" (wrap, read_box)
+import std.swap (swap)
+pub fn first(x:word) -> y:word
   b := wrap(x)?
   return read_box(&b)?
-fn second(x:word) -> y:word
+pub fn second(x:word) -> y:word
   b := wrap(x)?
   next := wrap(x +% 1)?
-  swap(edit b next)?
+  swap(edit b, edit next)?
   return read_box(&b)?
-fn idle(x:word) -> y:word = x +% 2
+pub fn idle(x:word) -> y:word => x +% 2
 """)
     # Preserve the signature and effects as the field computation crosses
     # the import budget, then crosses it in the other direction.
@@ -121,9 +123,9 @@ fn idle(x:word) -> y:word = x +% 2
         ("(box.item & 31) +% ((box.item >> 5) & 31) +% 2", 2, False),
         ("box.item +% 3", 3, True),
     ]):
-        (work / "box.vive").write_text("private record Box item:word derive copy forget\n"
-                                       "fn wrap ?box:Box x:word -> box = Box(x)\n"
-                                       f"fn read_box(box:ref<Box>) -> item:word = {expr}\n")
+        (work / "box.vive").write_text("pub opaque record Box item:word derive copy forget\n"
+                                       "pub fn wrap(x:word) -> box:Box => Box(x)\n"
+                                       f"pub fn read_box(box:ref<Box>) -> item:word => {expr}\n")
         plan = build(work, f"transfer{i}")
         lib = ctypes.CDLL(plan["output"])
         for name, result in (("first", 10), ("second", 11)):
@@ -137,12 +139,12 @@ def literal_transfers(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="pairs"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\nsecond="vive_second"\n')
     source = work / "lib.vive"
-    header = "private record Pair lo hi:word derive copy forget\nfn pair() -> :Pair\n"
+    header = "pub opaque record Pair lo hi:word derive copy forget\npub fn pair():Pair\n"
     body = """  return .(13 29)
-fn first(x:word) -> n:word
+pub fn first(x:word) -> n:word
   p := pair()?
   return x +% p.lo
-fn second(x:word) -> n:word
+pub fn second(x:word) -> n:word
   p := pair()?
   return x +% p.hi
 """
@@ -162,16 +164,16 @@ def separate_view(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="views"\nversion="1"\n'
                                     '[exports]\na="vive_a"\nb="vive_b"\n'
                                     '[native]\nseparate=["read.vive"]\n')
-    (work / "lib.vive").write_text("""imports read
+    (work / "lib.vive").write_text("""import "read.vive" (byte_test)
 places: word
-fn a n => first(n)?
-fn b n => first(n)?
-fn first n =>
-  let row:u8[2] = ..0
-  byte_test(row[..n])?
+pub fn a(n):word => first(n)?
+pub fn b(n):word => first(n)?
+pub fn first(n):word
+  row:u8[2] := ..0
+  return byte_test(row[..n])?
 """)
     for i, expr in enumerate(("row[0] +% 1", "row[0] +% 2", "row.len")):
-        (work / "read.vive").write_text(f"places: word\nfn byte_test row:bytes => {expr}\n")
+        (work / "read.vive").write_text(f"places: word\npub fn byte_test(row:bytes):word => {expr}\n")
         planned, files = emit(work, "cache")
         if i == 1:
             assert len(planned) == 1
@@ -185,12 +187,12 @@ def fixed_windows(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="windows"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\ntotal="vive_total"\n')
     source = """places: word
-fn total n, values:view<word> =>
-  sum = 0
+pub fn total(n:word, values:view<word>):word
+  sum := 0
   for i in ..{limit}
     sum +%= values[i]
-  sum
-fn first n =>
+  return sum
+pub fn first(n):word
   let row:word[4]
   array.fill row n
   if n == 1 return total(n, row[..2])?
@@ -211,25 +213,23 @@ fn first n =>
 def resident_transfers(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="edits"\nversion="1"\nsources=["lib.vive","put.vive"]\n'
                                     '[exports]\nfirst="vive_first"\nfull="vive_full"\n')
-    (work / "lib.vive").write_text("""import put.vive
-family Append(name, size)
-  fn name(x:word) -> result:word
+    (work / "lib.vive").write_text("""import "put.vive" (push)
+static for (name, size) in [(first, 1), (full, 0)]
+  pub fn name(x:word) -> result:word
     let rows:buffer<buffer<word>>, row:buffer<word>
     buffer.init rows size ?
     using rows
     buffer.init row x ?
-    if try invoke push(rows, row)
+    if try push(edit rows, move row)
       return rows.len
-    count = row.capacity
+    count := row.capacity
     drop row
     return count
-instantiate Append(first, 1)
-instantiate Append(full, 0)
 """)
     # The signature, ownership effects and refusal remain the same. Adding
     # a guard must invalidate the primitive used by both previous callers.
     for i, guard in enumerate(("  guard rows.len > 0\n", "", "  guard rows.capacity > 1\n")):
-        (work / "put.vive").write_text("fn push<T>(edit rows:buffer<T>, take row:T) ! row\n"
+        (work / "put.vive").write_text("pub fn push<T>(edit rows:buffer<T>, take row:T) ! row\n"
                                        + guard + "  buffer.put rows row ?\n")
         plan = build(work, f"push{i}")
         lib = ctypes.CDLL(plan["output"])
@@ -242,11 +242,11 @@ def store_workers(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="store"\nversion="1"\n'
                                      '[exports]\nuse="vive_use"\n[native]\ninline=["vive_use"]\n')
     src = work / "lib.vive"
-    body = """fn amount(n:word) -> out:word = n + 1
-private fn adjust(edit rows:slots<word>, n:word) -> out:word
+    body = """pub fn amount(n:word) -> out:word => n + 1
+fn adjust(edit rows:slots<word>, n:word) -> out:word
   slots.reserve rows n ?
   return amount(n)?
-fn use(edit rows:slots<word>, n:word) -> out:word = adjust(edit rows, n)?
+pub fn use(edit rows:slots<word>, n:word) -> out:word => adjust(edit rows, n)?
 """
     src.write_text(body)
     emit(work, "warm")
@@ -263,19 +263,19 @@ def indexed_edits(work):
     manifest.write_text('[package]\nlanguage="1"\nname="edits"\nversion="1"\n[exports]\n'
                         'first="vive_first"\nlast="vive_last"\n')
     source = work / "lib.vive"
-    row = "record Row repr C items:array<word,2> derive copy forget\n"
-    shared = """private fn increment(edit x:word)
+    row = "pub record Row repr C items:array<word,2> derive copy forget\n"
+    shared = """fn increment(edit x:word)
   x +%= 1
-fn first(edit row:Row)
+pub fn first(edit row:Row)
   edit.call increment row.items 0 ?
-fn last(edit row:Row)
+pub fn last(edit row:Row)
   edit.call increment row.items 1 ?
 """
     source.write_text(row + shared)
     before = build(work, "initial")
-    source.write_text(row + """private fn reset(edit x:word)
+    source.write_text(row + """fn reset(edit x:word)
   x = 0
-fn clear_first(edit row:Row)
+pub fn clear_first(edit row:Row)
   edit.call reset row.items 0 ?
 """ + shared)
     manifest.write_text(manifest.read_text() + 'clear_first="vive_clear_first"\n')
@@ -285,12 +285,12 @@ fn clear_first(edit row:Row)
 
 def shared_resident(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="edits"\nversion="1"\n[exports]\nprobe="vive_probe"\n')
-    (work / "lib.vive").write_text("""struct Row rank:word payload:word[4]
-private fn first(edit rows:buffer<Row>)
+    (work / "lib.vive").write_text("""pub record Row repr C rank:word payload:word[4] derive copy forget
+fn first(edit rows:buffer<Row>)
   rows[0].rank = 1
-fn probe(i:word) -> rank:word
+pub fn probe(i:word) -> rank:word
   let rows:buffer<Row>
-  let seed:Row = ..0
+  seed:Row := ..0
   buffer.repeat rows 2 seed ?
   using rows
   first(edit rows)?
