@@ -10,6 +10,8 @@ from client import fixture
 
 here = Path(__file__).resolve().parent
 core = here.parents[1]
+sys.path.insert(0, str(core.parent))
+from core.bench.host_oracle import export_workers
 sys.path.insert(0, str(core / "bench/owned-vector"))
 from scoped_ir import read
 
@@ -46,9 +48,8 @@ def build(issuer, out, payloads, *, repeated_words=False):
             directory.mkdir()
             src = fixture(directory, kind, payload, interrupt=False, repeated_words=repeated_words)
             checked = run([bins/"vive", "check", src]).strip()
-            unit = run([bins/"nativeC", "export", src, "resize_trace", "vive_resize"])
-            sym = run(["lean", "--run", core/"bench/slice-match/query-only/Worker.lean", src,
-                       "resize_trace", "resizing"]).strip()
+            unit, names = export_workers(issuer, src, "resize_trace", "vive_resize", ["resizing"])
+            sym = names["resizing"]
             signature = "static inline bool " + sym + "("
             assert unit.count(signature) == 2
             unit = unit.replace(signature, "__attribute__((noinline)) bool resize_work(")

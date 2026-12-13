@@ -1,6 +1,7 @@
-import @LIB@
+import std.sequence_resize (ResizeClone, resize_clone_cancel, resize_clone_seed, @P@_resize, @P@_resize_clone_put, @P@_resize_last)
+@IMPORTS@
 
-private proc fill in seq:@C@ n:word pivot:word ok = err =
+proc fill in seq:@C@ n:word pivot:word ok = err =
   locals i:word id:word tail:word item:@T@
   set i 0
 next:
@@ -21,7 +22,7 @@ done:
   return ok
 end
 
-private proc seeded in seq:@C@ target:word stop:word phase:word calls:word ok = err =
+proc seeded in seq:@C@ target:word stop:word phase:word calls:word ok = err =
   locals seed:@T@ copy:@T@ edit:ResizeClone<@C@,@T@> view:ref<ResizeClone<@C@,@T@>> original:ref<@T@> left:word more:word tag:word tail:word
   set tag 60000
   @SEED@
@@ -68,7 +69,7 @@ no_space:
 @NO_SEED@
 end
 
-private proc generated in seq:@C@ target:word stop:word phase:word calls:word ok = err =
+proc generated in seq:@C@ target:word stop:word phase:word calls:word ok = err =
   locals growth:@G@ left:word more:word tag:word tail:word item:@T@
   call @P@_resize_with<@T@> seq target growth left else no_space
 next:
@@ -96,7 +97,7 @@ no_space:
   return ok
 end
 
-private proc resizing in seq:@C@ target:word stop:word method:word phase:word calls:word ok = err =
+proc resizing in seq:@C@ target:word stop:word method:word phase:word calls:word ok = err =
   @SEED_LOCALS@
   eq method 0 -> seed generate
 seed:
@@ -109,7 +110,7 @@ refused:
   return err
 end
 
-proc resize_trace in out:mutbytes n:word cap:word pivot:word target:word stop:word method:word result?:word ok = result err =
+pub proc resize_trace in out:mutbytes n:word cap:word pivot:word target:word stop:word method:word result?:word ok = result err =
   locals seq:@C@ item:@T@ calls:word phase:word length:word index:word offset:word tag:word@DRAIN_LOCALS@
   @INIT@
   call fill seq n pivot else discard

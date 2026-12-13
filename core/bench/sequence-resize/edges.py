@@ -8,7 +8,6 @@ here = Path(__file__).resolve().parent
 issuer,out = map(Path, sys.argv[1:])
 out.mkdir()
 bins = issuer/".lake/build/bin"
-lib = here.parents[1]/"std/sequence_resize.vive"
 for kind, collection, init, pop in [
     ("vector", "Vector<owner>", "buffer.init seq 4 else empty", "buffer.take seq offered else discard_seq"),
     ("deque", "Deque<owner>", "call deque_init<owner> seq 4 else empty", "call deque_pop_back<owner> seq offered else discard_seq"),
@@ -17,7 +16,8 @@ for kind, collection, init, pop in [
     directory.mkdir()
     src = directory/"edges.vive"
     source = (here/"edges.vive.in").read_text()
-    for name,value in dict(C=collection, P=kind, INIT=init, POP=pop, LIB=os.path.relpath(lib,directory)).items():
+    imports = "import std.owned_vector (Vector)" if kind == "vector" else "import std.owned_deque (Deque, deque_init, deque_pop_back)"
+    for name,value in dict(C=collection, P=kind, INIT=init, POP=pop, IMPORTS=imports).items():
         source = source.replace(f"@{name}@", value)
     src.write_text(source)
     subprocess.run([bins/"vive","check",src],check=True)

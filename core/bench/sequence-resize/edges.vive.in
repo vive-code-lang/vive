@@ -1,8 +1,9 @@
-import @LIB@
+import std.sequence_resize (ResizeClone, resize_clone_cancel, resize_clone_seed, @P@_resize, @P@_resize_clone_put, @P@_resize_last)
+@IMPORTS@
 
 # A premature final move, a refused clone, and cancellation all return the
 # original seed. Mode 3 also recovers the clone already appended.
-proc edges in mode:word result?:word ok = result err =
+pub proc edges in mode:word result?:word ok = result err =
   locals seq:@C@ edit:ResizeClone<@C@,owner> view:ref<ResizeClone<@C@,owner>> borrowed:ref<owner> seed:owner offered:owner target:word left:word more:word tag:word tail:word got:word copy:word
   @INIT@
   set tag 600

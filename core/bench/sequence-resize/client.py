@@ -1,13 +1,14 @@
 """Instantiate the same checked resize client for an ownership replay or successful-cost run."""
 from pathlib import Path
-import os
 
 here = Path(__file__).resolve().parent
-library = here.parents[1] / "std/sequence_resize.vive"
 
 def fixture(directory, kind, payload="owner", *, interrupt=True, repeated_words=False):
     if kind == "vector":
         fields = {
+            "IMPORTS": ("import std.owned_vector (Vector, vector_len, vector_push)\n"
+                        "import std.vector_resize (VectorResize, vector_resize_with, vector_resize_put, vector_resize_finish)\n"
+                        "import std.sequence_resize (vector_resize_words)"),
             "C": "Vector<@T@>", "G": "VectorResize<@T@>",
             "INIT": "buffer.init seq cap else refused", "FILL_POSITION": "jump build",
             "INSERT": "call vector_push<@T@> seq item -> placed discard",
@@ -15,6 +16,8 @@ def fixture(directory, kind, payload="owner", *, interrupt=True, repeated_words=
         }
     else:
         fields = {
+            "IMPORTS": ("import std.owned_deque (Deque, deque_init, deque_len, deque_push_front, deque_push_back, deque_pop_back, deque_resize_words)\n"
+                        "import std.sequence_resize (DequeResize, deque_resize_with, deque_resize_put, deque_resize_finish)"),
             "C": "Deque<@T@>", "G": "DequeResize<@T@>",
             "INIT": "call deque_init<@T@> seq cap else refused",
             "FILL_POSITION": "lt i pivot -> prepend build\nprepend:\n  sub id pivot i\n  sub id id 1",
@@ -26,7 +29,7 @@ def fixture(directory, kind, payload="owner", *, interrupt=True, repeated_words=
             return f"set {slot} {tag}"
         return f"xor tail {tag} 90\n  owner.from {slot} {tag} tail else {refusal}"
     fields.update(
-        LIB=os.path.relpath(library, directory), P=kind,
+        P=kind,
         FILL_ITEM=make("item", "id", "refused"), SEED=make("seed", "tag", "no_seed"),
         READ_SEED="ref.word tag original" if payload == "word" else "ref.load tag original 0 else bad_original",
         READ_FAILURE="" if payload == "word" else "bad_original:\n  drop original",
