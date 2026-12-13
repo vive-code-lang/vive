@@ -215,6 +215,15 @@ lists its typed `columns`. The `protocols` object maps each public
 interface to its method names in declaration order. Both orders
 contribute to the module fingerprint.
 
+The `templates` object describes each published family, fragment and
+input signature. An input signature uses its splice name, such as
+`..Row`. Each entry gives its `kind`, ordered `parameters` and
+`requires_body`. Assembly fragments also set `assembly` to true.
+A typed input and a syntax default supplying its type refer to the
+definition’s scope. Both `signature` and `api` display the caller’s
+name for that type. Syntax parameters keep their own names. Types
+reached through these declarations contribute to the module fingerprint.
+
 A module query lists functions by public name and includes every
 exported type. Moving a function within its file preserves the
 fingerprint. Order within each frame still matters. The API prefers a public

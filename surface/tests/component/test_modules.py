@@ -179,6 +179,31 @@ pub table labels u8 offsets bounds u16
         self.assertNotEqual(after['fingerprint'], before['fingerprint'])
         self.assertNotEqual(api(head.replace('Done=7', 'Done=8') + a + b)['fingerprint'], before['fingerprint'])
 
+    def test_fragment_captures_follow_the_defining_type_and_public_alias(self):
+        files = {'model.vive': """pub type Width = u16
+pub fragment Narrow(place dst, input:Width)
+  dst = word(input)
+pub fragment Default(place dst, input:T, syntax T=Width)
+  dst = word(input)
+pub signature Row n:Width
+"""}
+        fields = dict(path='root.vive', files=files, source='pub import model (Narrow, Default, Row, Width as Size)')
+        forms = request('api', **fields)['templates']
+        signature, = request('signature', entry='Narrow', **fields)['templates']
+        self.assertEqual(forms['Narrow']['parameters'], signature['parameters'])
+        self.assertEqual(signature['parameters'][1]['type'], 'Size')
+        self.assertEqual(forms['..Row']['parameters'][0]['type'], 'Size')
+        self.assertEqual(forms['Default']['parameters'][1]['type'], 'T')
+        self.assertEqual(forms['Default']['parameters'][2]['default'], 'Size')
+
+        fields['source'] = 'pub import model (Default)'
+        files['model.vive'] = files['model.vive'].replace('pub type', 'type')
+        before = request('api', **fields)
+        files['model.vive'] = files['model.vive'].replace('u16', 'u32')
+        after = request('api', **fields)
+        self.assertEqual(after['aliases']['model.Width']['resolved']['kind'], 'u32')
+        self.assertNotEqual(before['fingerprint'], after['fingerprint'])
+
     def test_bundled_owners_share_a_checked_import_closure(self):
         with tempfile.TemporaryDirectory() as directory:
             entry = Path(directory) / 'client.vive'

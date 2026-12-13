@@ -149,7 +149,7 @@ def checkedFrames (i : Input) (files : CapturedSources) (structured : Bool) : Ex
       let env := docs.get.scopes[file]?.bind (·.get.toOption)
       let c := env.bind (·.own[p.decl.sourceName]?)
       (p.decl.args ++ locals).map (·.ty) ++ c.elim [] fun d => aliases d.typeParams d.frame
-    reachableTypes i labels false roots
+    reachableTypes i labels false [] roots
   return ⟨members,selector,types⟩
 
 end Vive.Surface.Authoring

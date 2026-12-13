@@ -51,10 +51,10 @@ private def Input.typeNames (i : Input) : Frame.TypeNames :=
 private def Input.typeLabel (i : Input) (symbol : String) : Option String :=
   i.typeNames.bindings[symbol]?
 
-private def frameTypes (i : Input) (types : Frame.TypeNames) (whole : Bool) :
+private def frameTypes (i : Input) (types : Frame.TypeNames) (whole : Bool) (roots : List String) :
     Array Source.Declaration → List (String × Json) :=
   let frames := Std.HashMap.ofList (i.declarations.program.procs.map fun p => (p.name,p))
-  let describe := reachableTypes i types whole
+  let describe := reachableTypes i types whole roots
   let symbols := Compiler.Entries.published i.files i.root.file.get!
   let aliases := frameAliases i
   fun ds => describe <| ds.toList.flatMap fun d =>
@@ -87,8 +87,8 @@ private def frameApi (i : Input) (whole : Bool) : Array Source.Declaration → J
   let public_ := Source.preferredNames (i.files.exports.getD file {}).nominals
   let hidden : Frame.TypeNames := if i.dependencies.isEmpty then {} else i.files.hiddenTypeNames file
   let types := (hidden.insertMany i.typeNames).insertMany public_
-  let data := if whole then exportedData i else []
-  let metadata := frameTypes i types whole
+  let (data,roots) := if whole then exportedData i types else ([],[])
+  let metadata := frameTypes i types whole roots
   let describe := fun (d : Source.Declaration) => apiDeclaration (types.declaration d.publicLabels)
   fun ds =>
     let contract := json <| data ++ metadata ds ++

@@ -4,25 +4,18 @@ import Vive.Core.Declarations.Json
 import Vive.Core.Declarations.Names
 import Vive.Surface.Driver.CallJson
 import Vive.Surface.Driver.FrameInput
+import Vive.Surface.Driver.FrameSignature
 
 namespace Vive.Surface.Driver.FrameRequest
 open Lean
-
-private def names : Core.TypeExpr → List String
-  | .integer _ => []
-  | .array _ item => names item
-  | .app n args => n :: args.flatMap names
 
 /-- A transparent alias disappears from the checked type. Retain any
     spelling in the published frame, including inside a type argument. -/
 def frameAliases (i : Input) : List String → Source.Signature → List Core.Ty :=
   let calls := i.files.publicCalls
   if !calls.aliases.any (fun l => l.words matches ["type",_,"=",_]) then fun _ _ => []
-  else fun params sig => sig.formals.flatMap fun f => Id.run do
-    let some source := f.type | return []
-    let .ok ty := Core.TypeExpr.read (Frame.unanchored source) | return []
-    return (names ty).filterMap fun n =>
-      if !params.contains n && (calls.typeScope.alias? n).isSome then some (.named n []) else none
+  else fun params sig => (typeRoots (sig.formals.filterMap (·.type))).filterMap fun n =>
+    if !params.contains n && (calls.typeScope.alias? n).isSome then some (.named n []) else none
 
 private def packet (fields : Core.PackedFields) : Json := json <| fields.toList.map fun (name,f) =>
   let info := json [("layout",toJson f.format.spelling)]
@@ -58,7 +51,7 @@ private def constructorInfo (shapes : Frame.RecordShapes) (r : Core.Declarations
 
 /-- Index the external view once for the entire export group. The edges
     include readable fields and cases. Opaque fields have no outgoing edges. -/
-def reachableTypes (i : Input) (types : Frame.TypeNames) (whole : Bool) :
+def reachableTypes (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : List String) :
     List Core.Ty → List (String × Json) :=
   let declared := i.checked.records.map (Core.Declarations.nominal i.checked.records none)
   let calls := i.files.publicCalls
@@ -80,7 +73,7 @@ def reachableTypes (i : Input) (types : Frame.TypeNames) (whole : Bool) :
     if let some p := calls.packets[key]? then return ("packets",packet p)
     let (params,ty) ← scope.alias? key
     return aliasInfo preferred key params ty
-  let roots := exported.values
+  let roots := extra ++ exported.values
   fun args => Id.run do
     let reached := closure (roots ++ Core.Declarations.typeReferences args)
     let mut groups : Std.HashMap String (List (String × Json)) := {}

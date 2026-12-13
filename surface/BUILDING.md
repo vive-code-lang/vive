@@ -404,6 +404,12 @@ ordered interface methods in `protocols` and table dimensions. In the
 `tables.text.length` counts packed bytes. `tables.text.offsets.length`
 counts the row boundaries, including the end of the final row.
 
+Look in `templates` for a public family, fragment or input signature.
+For example, `templates["..Row"]` describes the inputs spliced by
+`..Row`. Select `signature --entry Row` for a call example. If you
+import a fragment’s parameter type as `Size`, both queries show `Size`.
+[Aliased fragment example](tests/component/test_modules.py)
+
 If an imported function returns a type your file cannot name, both
 queries show its declaring module. When that name is missing or
 ambiguous, they show the chain of import qualifiers leading to it. For

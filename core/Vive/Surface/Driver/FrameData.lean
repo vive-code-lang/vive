@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Driver.CallJson
 import Vive.Surface.Driver.FrameInput
+import Vive.Surface.Driver.FrameSignature
 
 namespace Vive.Surface.Driver.FrameRequest
 open Lean
@@ -37,7 +38,7 @@ private def codeFamily (g : Frame.CodeGroup) : Json :=
   let columns := g.attributes.bind fun a => Frame.CodeColumns.schema? a.declaration
   columns.elim info (fun fields => info.setObjVal! "columns" (toJson fields))
 
-def exportedData (i : Input) : List (String × Json) := Id.run do
+def exportedData (i : Input) (types : Frame.TypeNames) : List (String × Json) × List String := Id.run do
   let file := i.root.file.get!
   let names := i.files.exports.getD file {}
   let mut result := []
@@ -53,6 +54,20 @@ def exportedData (i : Input) : List (String × Json) := Id.run do
       let group ← catalog.group? label <|> catalog.provider? symbol
       return (label,codeFamily group)
     unless codes.isEmpty do result := ("codes",json codes) :: result
-  return result
+  if names.templates.isEmpty then return (result,[])
+  let env := i.files.frameImports.getD file {}
+  let families := env.templates.extend (i.files.families.getD file {})
+  let groups := env.inputTemplates
+  let mut forms := []
+  let mut roots := []
+  for name in names.templates.keys do
+    let some f := families.lookup? name <|> groups.lookup? name | continue
+    let captures := templateCaptures f (i.files.names.getD f.file {}).nominals
+    let schema := templateSchema f types (captures := captures)
+    let schema := if f.assembly then schema.setObjVal! "assembly" true else schema
+    forms := (name,schema) :: forms
+    if let some inputs := f.inputs? then roots := inputs.val.map (·.ty) ++ roots
+    roots := captures.values ++ roots
+  return (("templates",json forms) :: result,typeRoots roots)
 
 end Vive.Surface.Driver.FrameRequest
