@@ -1849,6 +1849,12 @@ drop helpers. This lets `tally.h` refer to `vv_obj_Item`. Use a header
 guard and C linkage in C++ builds. Each unit must declare every type
 the provider header uses.
 
+When importing a provider, its header can keep the public C names of
+the declaring package. For example, two dependencies can each use
+`vv_obj_Item` in their own headers while the application re-exports
+their types as `Light` and `Heavy`. The caller then uses `vv_obj_Light`
+and `vv_obj_Heavy`.
+
 Put the header beside `vive.toml` or add its directory to the C
 compiler’s include path. A staged build or caller of an inline entry
 needs the same path. The direct package build tracks included files

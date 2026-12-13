@@ -121,7 +121,11 @@ private instance : FromJson RenderPolicy where
     let sourceMembers := (j.getObjValAs? (List String) "sourceMembers").toOption.getD []
     let masked := (j.getObjValAs? (List String) "masked").toOption.getD []
     let aliases ← j.getObjValAs? (List (String × List String)) "productAliases"
-    return ⟨.ofList protect, .ofList workers, .ofList frames, .ofList rows, .ofList sourceMembers, .ofList masked, .ofList aliases⟩
+    let headers ← j.getObjValAs? (List (String × List (String × List String))) "providerAliases"
+    return { protect := .ofList protect, inlineWorkers := .ofList workers, frames := .ofList frames,
+             rows := .ofList rows, sourceMembers := .ofList sourceMembers, masked := .ofList masked,
+             productAliases := .ofList aliases,
+             providerAliases := .ofList (headers.map fun (path,names) => (path,Std.HashMap.ofList names)) }
 
 def writeNative (output : String) (product : NativeFiles) : IO PUnit := do
   IO.FS.writeFile output product.code

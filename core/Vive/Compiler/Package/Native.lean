@@ -10,10 +10,17 @@ open Core Lean
 /-- The final build names headers by the granted declaration's origin. -/
 abbrev ProviderHeaders := Std.HashMap String String
 
-private def includes (headers : ProviderHeaders) (layout : Native.Layout) (bodies : List Body) : List String := Id.run do
+private def includes (headers : ProviderHeaders) (policy : RenderPolicy) (p : Checked)
+    (layout : Native.Layout) (bodies : List Body) : List String := Id.run do
   if headers.isEmpty then return []
   let names := Std.HashSet.ofList ((providerOrigins bodies layout.storageOrigins).filterMap fun origin => headers[origin]?)
-  return names.toList.mergeSort.map fun path => "#include \"" ++ path ++ "\""
+  -- Two providers may use the same local name for different types. Scope
+  -- the dependency's spellings to its own include, including in inline C.
+  return names.toList.mergeSort.flatMap fun path =>
+    let aliases := (policy.providerAliases[path]?).toList.flatMap fun productAliases =>
+      Native.Object.aliasNames p {layout with productAliases} layout.types
+    aliases.map (fun (name,target) => s!"#define {name} {target}") ++
+      ["#include \"" ++ path ++ "\""] ++ aliases.map (fun (name,_) => s!"#undef {name}")
 
 private def publicWorker (l : Native.Lowering) (n symbol : String) : Result String := do
   let q ← l.graph.procedure n
@@ -169,7 +176,7 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders) (policy : R
   let wrapper ← Native.HostABI.exportWrapper l.toModule (recipe.hostWorker q) symbol
     {protectCancellation := false, embedded := true, byValue := recipe.valueLabels.isSome}
   let (unit,extents) ← (← localRecipe.emitted l).renderWithTypes (tables := localRecipe.tables graph) (wrappers := [wrapper.code]) (boundary := wrapper.snapshots ++ stores)
-    (providerIncludes := includes headers layout recipe.inlineBodies)
+    (providerIncludes := includes headers policy graph layout recipe.inlineBodies)
     (inlineWorkers := policy.inlineWorkers.getD symbol {})
     (tableReads := {image? := l.rowImage?})
   let providers ← Native.checkForeignSymbols l symbol
@@ -333,14 +340,14 @@ def Recipe.prepareUnit (recipe : Recipe) (policy : RenderPolicy) (coEntries : Li
 
 def render (recipe : Recipe) (headers : ProviderHeaders := {}) (options : RenderPolicy := {}) : Result NativeProduct := do
   let (graph,l) ← recipe.prepareUnit options
-  let types ← l.layout.emit l.graph (providerIncludes := includes headers l.layout recipe.bodies)
+  let types ← l.layout.emit l.graph (providerIncludes := includes headers options graph l.layout recipe.bodies)
   renderUnit recipe graph l types headers options
 
 /-- All entries are open optimizer roots and receive their original worker ABI. -/
 def renderWorkers (recipe : Recipe) (others : List Recipe) (headers : ProviderHeaders)
     (options : RenderPolicy) : Result NativeFiles := do
   let (graph,l) ← recipe.prepareUnit options (others.map (·.root))
-  let types ← l.layout.emit l.graph (providerIncludes := includes headers l.layout recipe.bodies)
+  let types ← l.layout.emit l.graph (providerIncludes := includes headers options graph l.layout recipe.bodies)
   return (← renderUnit recipe graph l types headers options {} others).files
 
 /-- Within one checked link, the local drop function identifies a retained
@@ -357,7 +364,7 @@ def stateProducts (entries : List Recipe) (headers : ProviderHeaders) (options :
   let layout ← Native.Layout.make graph types
   let layout ← layout.withMembers graph options.sourceMembers options.productAliases
   let layout := {layout with separate := true}
-  let decls ← layout.emit graph (providerIncludes := includes headers layout (entries.flatMap (·.bodies)))
+  let decls ← layout.emit graph (providerIncludes := includes headers options graph layout (entries.flatMap (·.bodies)))
   -- Release each decoded entry once its declaration scope and product are known.
   let (products,_) ← entries.zipIdx.foldlM (init := (#[], ({} : UnitDeclarations))) fun (products,seen) (entry,i) => do
     let (g,l) ← entry.prepare (owners := options.rows)

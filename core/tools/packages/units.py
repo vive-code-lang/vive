@@ -65,13 +65,18 @@ class ObjectPlan:
         return {origin: headers[origin] for n in members
                 for origin in self.workers[n]["foreign"] + self.workers[n]["inlineForeign"] if origin in headers}
 
-    def policy(self, symbol, members, owners, aliases):
+    def policy(self, symbol, members, owners, exports, bindings):
         named = []
         if owners:
             named = sorted({origin for n in members for origin in self.workers[n]["productSources"]
                             if origin.partition("/")[0] in owners})
-        selected = ({t for n in members for t in self.workers[n]["products"] if t in aliases}
-                    if aliases else ())
+        products = sorted({t for n in members for t in self.workers[n]["products"]})
+
+        def select(aliases):
+            return [(t, aliases[t]) for t in products if t in aliases]
+
+        providers = {path: select(names) for origin, path in bindings.items()
+                     if (names := exports.provider_aliases.get(origin.partition("/")[0]))}
         return dict(
             protect=[n for n in members if n in self.protected],
             masked=[n for n in members if n in self.masked],
@@ -79,7 +84,8 @@ class ObjectPlan:
             frames=sorted({item for n in members if n in self.layouts for item in self.layouts[n].items()}),
             rows=sorted(self.rows.get(symbol, {}).items()),
             sourceMembers=named,
-            productAliases=[(t, aliases[t]) for t in sorted(selected)],
+            productAliases=select(exports.product_aliases),
+            providerAliases=sorted(providers.items()),
         )
 
 
@@ -97,7 +103,7 @@ def unit_key(recipe, config, bindings, policy, declarations, adapters):
         inputs.append({"sourceMembers": policy["sourceMembers"]})
     if policy["inlineWorkers"]:
         inputs.append(policy["inlineWorkers"])
-    for key in ("frames", "rows", "productAliases"):
+    for key in ("frames", "rows", "productAliases", "providerAliases"):
         if policy[key]:
             inputs.append({key: policy[key]})
     return encode(inputs)
@@ -110,8 +116,8 @@ def prepare(session, tools, exports, plan, source_members, recipes, recent):
     for i, recipe in enumerate(plan.objects):
         name = recipe["symbol"]
         members = recipe.get("members", [name])
-        policy = plan.policy(name, members, owners, exports.product_aliases)
         bindings = plan.bindings(tools.headers, members)
+        policy = plan.policy(name, members, owners, exports, bindings)
         declarations = exports.declarations if bindings else ""
         adapters = [a for n in members for a in exports.adapters.get(n, ())]
         key = unit_key(recipe, tools.config, bindings, policy, declarations, adapters)

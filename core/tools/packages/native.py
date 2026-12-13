@@ -63,6 +63,8 @@ class NativeBuild:
             inputs.append({"c_abi": exports.raw})
         if exports.product_aliases:
             inputs.append({"productAliases": exports.product_aliases})
+        if exports.provider_aliases:
+            inputs.append({"providerAliases": exports.provider_aliases})
         if self.source_members:
             inputs.append({"sourceMembers": self.source_members})
         if workers.inline or workers.inline_in:

@@ -18,6 +18,7 @@ class Exports:
     raw: dict[str, str]
     adapters: dict[str, list[c_abi.Entry]]
     product_aliases: dict[str, list[str]]
+    provider_aliases: dict[str, dict[str, list[str]]]
 
     @cached_property
     def declarations(self):
@@ -295,4 +296,7 @@ def select(args, packages, images, installed, data):
     raw = root.c_abi if library else {}
     adapters = c_abi.entries(raw, entries.values(), {*data.versions, table})
     names = product_aliases(root, images.header(root)["logical"])
-    return Exports(entries, exports, inline, table, raw, adapters, names), workers
+    owners = {origin.partition("/")[0] for origin in root.headers}
+    providers = {p.identity: product_aliases(p, images.header(p)["logical"])
+                 for p in packages[:-1] if p.identity in owners}
+    return Exports(entries, exports, inline, table, raw, adapters, names, providers), workers

@@ -4018,6 +4018,11 @@ A re-exported alias names the defining module's C type. If two public
 module members share the same short name but designate different types,
 neither receives that short typedef.
 
+An included dependency provider header resolves these C type names
+within its own package. The preprocessor substitutes the canonical
+names for the duration of that include. Caller-facing typedefs use
+the exporting package's public names.
+
 With [`VIVE_CPP_NAMES`](../design/packages.md#use-source-names-in-c),
 C++17 callers can use `vive::types` aliases for public products and
 interfaces and `vive::codes` enums for exported code families. The

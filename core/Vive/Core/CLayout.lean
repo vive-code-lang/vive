@@ -225,17 +225,19 @@ def Declaration.ofType (l : Layout) (t : Ty) (text : String) : Declaration :=
 
 /-- Keep the nominal C type shared across modules. Each public spelling
     gives a typedef and, for an open interface, a name for its method table. -/
-def aliases (p : Checked) (l : Layout) (types : List Ty) : List Declaration :=
+def aliasNames (p : Checked) (l : Layout) (types : List Ty) : List (String × String) :=
   if l.productAliases.isEmpty then [] else types.flatMap fun t => Id.run do
     let .named n args := t | return []
     let some names := l.productAliases[n]? | return []
     if !l.isPublicObject t then return []
     let source := objectName t
     let dynamic := Foreign.isInterface p.records t
-    return names.map fun label =>
+    return names.flatMap fun label =>
       let target := objectName (.named label args)
-      let table := if dynamic then s!"\ntypedef {source}_vtable {target}_vtable;" else ""
-      ⟨s!"typedef {source} {target};" ++ table, some target⟩
+      (target,source) :: (if dynamic then [(target ++ "_vtable",source ++ "_vtable")] else [])
+
+def aliases (p : Checked) (l : Layout) (types : List Ty) : List Declaration :=
+  (aliasNames p l types).map fun (name,target) => ⟨s!"typedef {target} {name};", some name⟩
 
 /-- Declarations are separated by one newline. Only the bytes written
     by the public object writer participate in sharing. -/

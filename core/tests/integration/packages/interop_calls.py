@@ -1,11 +1,50 @@
 """Check linked calls, recursion and the shared interface for each implementation."""
 import ctypes
+import subprocess
 import sys
 
 from check import ROOT, invoke, run
+from scoped_imports import package
 
 sys.path.insert(0, str(ROOT / "python"))
 from vive.ffi import Bindings
+
+
+def provider_aliases(tmp):
+    """Each C header sees its own Item, even when both callbacks inline together."""
+    for name, ty in [("meter", "u8"), ("scale", "word")]:
+        package(tmp, name, f"""pub record Item repr C value:{ty} derive copy forget
+extern c noescape fn read(item:ref<Item>) -> value:word = read_{name}
+pub fn get(item:ref<Item>):word => read(item)?
+""")
+    app = package(tmp, "weights", """pub import meter (Item as Light, get as low)
+pub import scale (Item as Heavy, get as high)
+pub fn total(a:ref<Light>, b:ref<Heavy>):word => low(a)? + high(b)?
+""", "meter", "scale")
+    with (app / "vive.toml").open("a") as manifest:
+        manifest.write('''[exports]
+total = "vive_total"
+[native]
+inline = ["vive_total"]
+trust = ["meter@1/lib.vive", "scale@1/lib.vive"]
+headers = {"meter@1/lib.vive" = "meter.h", "scale@1/lib.vive" = "scale.h"}
+''')
+    for name in ("meter", "scale"):
+        (app / (name + ".h")).write_text(
+            f"static inline bool read_{name}(const vv_obj_Item *item, uint64_t *out) {{\n"
+            "    *out = item->field_value; return true;\n}\n")
+    lib = app / "total.a"
+    invoke(app, tmp / "weights-cache", "build", "--kind", "static", "-o", lib, "--header", app / "total.h")
+    (app / "client.c").write_text('''#include "total.h"
+int main(void) {
+    vv_obj_Light a = {.field_value = 1};
+    vv_obj_Heavy b = {.field_value = 512};
+    uint64_t total;
+    return !(vive_total(&a, &b, &total) && total == 513);
+}
+''')
+    subprocess.run(["cc", "-std=c11", "-I", ROOT / "core/runtime", app / "client.c", lib, "-o", app / "check"], check=True)
+    subprocess.run([app / "check"], check=True)
 
 
 def renamed_edit(tmp):
@@ -262,4 +301,4 @@ def signed_domain_calls(tmp):
 
 if __name__ == "__main__":
     run(renamed_edit, qualified_variant, package_recursion, package_spawn_permission, package_framed_peer, package_generated_peer,
-        signed_domain_calls)
+        signed_domain_calls, provider_aliases)
