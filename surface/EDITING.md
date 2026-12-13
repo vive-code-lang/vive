@@ -271,15 +271,19 @@ Use a [signature query](README.md#find-how-to-call-a-procedure) for call syntax.
 | `--core-library FILE` | Check provider declarations in the same frontend request as the client. Resource context includes declared access modes and trap finalizers. |
 | `--core-query interpreted` or `--core-query compiled` | Read declarations for `--core-library` with a separate Lake tool. `--lake PATH` or `LAKE` also selects an external query and defaults to interpreted mode. |
 
-To follow a standard library call into its provider, use the same module
-and file spellings as [`signature`](BUILDING.md#inspect-a-call). A local
-`std/search.vive` takes precedence. Write `./std/search.vive` to require
-the local file, including with `--core-library`. With the bundled library,
-the first command shows the value function and the second shows its Core provider.
+The structured reply includes integer `domains` reachable from the selected
+signatures, including their direct callees. As in `api`, an interval has
+inclusive `bounds` and a fixed-width domain has `storage`. A caller alias
+such as `u.Count` is the key when that is the visible spelling.
+
+To inspect a standard module, use its dotted name. The file spelling
+`std/search.vive` checks the working directory first, and
+`./std/search.vive` requires the local file. The installed
+`binary_search` calls `lower_bound`, which delegates to `search_bound`.
 
 ```sh
-./vive context std.search --entry lower
-./vive context std/search.vive --entry lower_bound
+./vive context std.search --entry binary_search
+./vive context std.search --entry lower_bound --expand search_bound
 ```
 
 The context query uses the same source snapshot for the selected bodies and the revision. When a Core file imports a value module, the snapshot includes the Core providers selected by that module. If the query reports `S_STALE`, a file or an import changed during the query. For example, a new local library can take precedence over a bundled one. Inspect again to read the new source.

@@ -395,8 +395,8 @@ For a physical module, `api` includes the entry slots and both exit clauses
 of each public procedure and method. Equivalent grouped and individually
 typed slots contribute the same frame to the fingerprint.
 
-To inspect a library directly, use the spelling from the import. A
-local `std/search.vive` in the working directory takes precedence.
+To inspect the installed library, use `std.search`. With the file spelling
+`std/search.vive`, a local file in the working directory takes precedence.
 Use `./std/search.vive` to require that file. This also applies to
 `./dev signature`, mapped probes and their `--core-library` arguments.
 The bundled lower bound takes a sorted `span` and a key.
@@ -555,5 +555,5 @@ In repository tools the Python client reuses a `serve` process and returns the u
 from surface.tools.native_frontend import request
 
 api = request("api", path="surface/spec/examples/sum.vive", entry="sum_to")
-print(api["domains"]["Count"])  # [0, 20]
+print(api["domains"]["Count"]["bounds"])  # [0, 20]
 ```

@@ -1,7 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Declarations.Checked
-import Vive.Core.Declarations.Names
-import Vive.Surface.Driver.FrameInput
+import Vive.Surface.Driver.FrameDomains
 import Vive.Surface.Driver.SignatureJson
 import Vive.Surface.Driver.Module
 import Vive.Surface.Driver.Native
@@ -51,33 +49,13 @@ private def Input.typeNames (i : Input) : Frame.TypeNames :=
 private def Input.typeLabel (i : Input) (symbol : String) : Option String :=
   i.typeNames.bindings[symbol]?
 
-/-- Index the checked graph once for an entire export group. Opaque fields
-    contribute only the types a caller is allowed to inspect. -/
 private def frameDomains (i : Input) (types : Frame.TypeNames) (whole : Bool) :
     Array Source.Declaration → List (String × Json) :=
   let frames := Std.HashMap.ofList (i.checked.procs.map fun p => (p.decl.name, p.decl.args))
-  let edges := Std.HashMap.ofList <| i.checked.records.map fun r =>
-    (r.name, (Core.Declarations.nominal i.checked.records none r).references)
-  let scope := i.files.publicCalls.typeScope
-  let exported := if whole then (i.files.exports.getD i.root.file.get! {}).nominals else {}
-  let aliases := exported.labels
-  let roots := exported.values
-  let bodies := roots.filterMap fun key => (scope.alias? key).map Prod.snd
-  fun ds => Id.run do
-    let args := ds.toList.flatMap fun d =>
-      let key := i.symbol (Source.Targets.name d.procedure.get!.name)
-      (frames.getD key []).map (·.ty)
-    let reached := Source.Reachable.visit edges {} (roots ++ Core.Declarations.typeReferences (bodies ++ args))
-    let mut domains := []
-    for key in reached do
-      let some (_, ty) := scope.alias? key | continue
-      let info ← match ty with
-        | .integer (.interval _ lo hi) => pure (json [("bounds", .arr #[integerJson lo, integerJson hi])])
-        | .integer (.fixed _ rep) => pure (json [("storage", toJson rep.spelling)])
-        | _ => continue
-      for name in types.bindings.getD key key :: aliases key do
-        domains := (name,info) :: domains
-    return domains
+  let domains := reachableDomains i types whole
+  fun ds => domains <| ds.toList.flatMap fun d =>
+    let key := i.symbol (Source.Targets.name d.procedure.get!.name)
+    (frames.getD key []).map (·.ty)
 
 /-- Physical slots retain access modes and exit masks. When a logical
     transfer reuses a slot, those masks alone cannot identify the results. -/
