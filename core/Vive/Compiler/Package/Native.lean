@@ -293,10 +293,10 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
       return workers ++ extra ++ frames
     pure (output.flatten, none, none)
   let needsRanges := !recipe.companions.isEmpty || host.all (·.needsRanges)
-  let mut decls := [l.layout.exportHeader l.fpEnvironment needsRanges]
-  if protect || cleanupFP then decls := decls ++ ["#include \"ieee_control.h\""]
-  if runtime then decls := "#include \"vive_frame.h\"" :: decls
-  if concurrent || !options.masked.isEmpty then decls := "#include <pthread.h>" :: decls
+  let decls := [l.layout.exportHeader l.fpEnvironment needsRanges]
+  let decls := if protect || cleanupFP then decls ++ ["#include \"ieee_control.h\""] else decls
+  let decls := if runtime then "#include \"vive_frame.h\"" :: decls else decls
+  let decls := if concurrent || !options.masked.isEmpty then "#include <pthread.h>" :: decls else decls
   let tableReads := Std.HashMap.ofList recipe.literalReads
   let definitions ← (if recipe.host then pure [] else
     if tableReads.contains root then (graph.procedure root).map fun q =>

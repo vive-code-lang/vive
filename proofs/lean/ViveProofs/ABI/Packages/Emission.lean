@@ -50,21 +50,16 @@ theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.
   unfold Vive.Compiler.Package.renderUnit at emitted
   obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
   rw [host] at emitted
-  obtain emitted|emitted := branch emitted <;>
-    obtain emitted|emitted := branch emitted <;>
-    obtain emitted|emitted := branch emitted
-  all_goals
-    rw [pure_bind] at emitted
-    obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
-    obtain ⟨q,selected,emitted⟩ := Result.bind_ok emitted
-    obtain ⟨w,built,emitted⟩ := Result.bind_ok emitted
-    obtain ⟨extra,made,emitted⟩ := Result.bind_ok emitted
-    simp only [Std.HashSet.contains_empty, Bool.true_and] at built made
-    obtain ⟨_,embedded,emitted⟩ := Result.bind_ok emitted
-    rw [pure_bind] at emitted
-    obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
-    obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
-    obtain emitted|emitted := branch emitted <;> obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
+  obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
+  obtain ⟨q,selected,emitted⟩ := Result.bind_ok emitted
+  obtain ⟨w,built,emitted⟩ := Result.bind_ok emitted
+  obtain ⟨extra,made,emitted⟩ := Result.bind_ok emitted
+  simp only [Std.HashSet.contains_empty, Bool.true_and] at built made
+  obtain ⟨_,embedded,emitted⟩ := Result.bind_ok emitted
+  rw [pure_bind] at emitted
+  obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
+  obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
+  obtain emitted|emitted := branch emitted <;> obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
   all_goals
     obtain ⟨_,rendered,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,_,last⟩ := Result.bind_ok emitted
@@ -90,8 +85,7 @@ theorem execute_in_unit (r member : Recipe) (worker : r.host = false)
   unfold Vive.Compiler.Package.renderUnit at emitted
   obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
   cases hp : policy.protect.contains r.symbol <;>
-    simp only [worker,hp,Std.HashSet.contains_empty,Bool.false_eq_true,Bool.false_and,Bool.or_false,↓reduceIte,pure_bind] at emitted <;>
-    split at emitted <;> split at emitted
+    simp only [worker,hp,Std.HashSet.contains_empty,Bool.false_eq_true,Bool.false_and,Bool.or_false,↓reduceIte,pure_bind] at emitted
   all_goals
     obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
     obtain ⟨output,generated,emitted⟩ := Result.bind_ok emitted
