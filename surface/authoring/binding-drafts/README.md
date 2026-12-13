@@ -1,30 +1,27 @@
-# Scalar binding drafts
+# Binding a scalar Core provider
 
-Use the [editing guide](../../EDITING.md) to edit a client of a Core provider.
-This [internal generator](../binding_drafts.py) drafts a Surface prototype
-from the provider and the parameter and result types you supply. It uses the real Lean parser and checked inquiry;
-`recheck` computes a fresh binding in the supplied surrounding module. The saved
-draft plan grants no authority.
+Give the provider a [typed header](../../CORE_INTERFACE.md) and import
+it by name. In the [working client](../../tests/component/test_binding_drafts.py),
+`pub fn probe(val mode n:word) -> out:word ! out = core` gives the Core
+body writable copies of both inputs. It returns the same output slot
+on success and refusal. The caller passes the selector first, keeps its
+original byte, and checks each returned word against the range for that exit.
 
-The initial slice requires retained scalar word inputs and one word per exit.
-It infers no numeric bounds, owner policy, finalizer, generic instance, effect or
-capability. Missing options refuse. The caller must still use normal provider
-source/closure checks for emission and actual Core/native execution.
-
-From the repository root, build the Surface compiler and run the
-[component tests](../../tests/component/test_binding_drafts.py). Expect
-`OK` after the tests check generated bindings and rejected drafts.
+Run the [seven independent cases](../../tests/authoring/binding-drafts/CASES.json)
+from the repository root. The component test keeps the original provider
+body, runs Reference and native C, and checks that refusal leaves the
+native output untouched. Expect `OK`.
 
 ```sh
-./dev build surfaceCompiler
+./dev build vive surfaceCompiler nativeC
 python3 -m unittest surface.tests.component.test_binding_drafts
 ```
 
-This is neither a public command nor new grammar. Generated prototypes and
-mapping/query/recheck costs must all be counted before claiming agent savings.
-See the [research and next gates](../../../docs/research/lean-surface-contract-derivation.md).
-
 ## First behavior and cost controls
+
+The [prototype generator](../binding_drafts.py) and its original runner
+use a retired inquiry. To reproduce that experiment, use the revisions below.
+See the [study](../../../docs/research/lean-surface-contract-derivation.md).
 
 Implementation `38dddf73b`; independent packet `034e3dce7`. The
 [seven-context replay](../../tests/authoring/binding-drafts/README.md) passes
