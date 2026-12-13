@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import crc32_step.vive
+import crc32_step (crc32_ieee_step8)
 
 # Continue a reflected IEEE CRC32. The caller chooses initial/final XOR values.
 pub fn crc32_ieee_update_portable src:bytes edit crc:word

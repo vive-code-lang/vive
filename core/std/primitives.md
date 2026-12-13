@@ -187,7 +187,7 @@ writing. A zero count permits an offset at the end of either view.
 
 ## Continue a checksum
 
-Pass the previous register to `crc32_ieee_update` for each borrowed buffer. The caller chooses the initial register and final XOR. For a custom loop, `crc32_ieee_step8` applies eight reflected shifts with polynomial `0xedb88320` to a word, including values above 255. For the unreflected IEEE polynomial, `crc32_ieee_msb_entry` computes the contribution of the low eight bits. Ogg and FFV1 combine that contribution with the previous register shifted left by eight. [CRC32](crc32.vive) · [Step functions](crc32_step.vive) · [Split checksums](../bench/bit-reader/check_le.py)
+Use `import std.crc32 (crc32_ieee_update)`. Pass the previous register to `crc32_ieee_update` for each borrowed buffer. The caller chooses the initial register and final XOR. For a custom loop, `crc32_ieee_step8` applies eight reflected shifts with polynomial `0xedb88320` to a word, including values above 255. For the unreflected IEEE polynomial, `crc32_ieee_msb_entry` computes the contribution of the low eight bits. Ogg and FFV1 combine that contribution with the previous register shifted left by eight. [CRC32](crc32.vive) · [Step functions](crc32_step.vive) · [Split checksums](../bench/bit-reader/check_le.py)
 
 The [native CRC-32 provider](native/crc32.vive) accepts the same
 register and arbitrary byte alignment. Pass chunks of any size without
