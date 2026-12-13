@@ -1,10 +1,9 @@
 """Measure peak RSS of native exports with a callback after the last host read."""
 import argparse
+import os
 import platform
-import re
 from pathlib import Path
 from statistics import median
-import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -14,9 +13,9 @@ FIXTURES = ROOT / 'core/tests/integration/checked_optimizer'
 def program(width):
     slots = ' '.join(f'r{i}:slice<Row>' for i in range(width))
     fields = ''.join(f'  field r{i} group Group.rows\n' for i in range(width))
-    return f"""import member_fields.vive
-private foreign trusted nounwind proc touch c touch_cache in key:word ok = err =
-proc wide in val group:Group val key:word result?:word ok = result err =
+    return f"""import member_fields (Payload as Detail, Row, Group)
+extern c proc touch = touch_cache in key:word ok = err =
+pub proc wide in val group:Group val key:word result?:word ok = result err =
   locals {slots}
 {fields}  len result r{width - 1}
   call touch key -> done done
@@ -27,13 +26,11 @@ end
 
 
 def peak(argv):
-    mac = platform.system() == 'Darwin'
-    flags = ['-l'] if mac else ['-f', '%M maximum resident set size']
-    run = subprocess.run(['/usr/bin/time', *flags, *argv], capture_output=True, text=True)
-    if run.returncode:
-        raise RuntimeError(run.stderr)
-    rss = int(re.search(r'(\d+)\s+maximum resident set size', run.stderr)[1])
-    return rss / (1048576 if mac else 1024)
+    pid = os.posix_spawn(argv[0], argv, os.environ)
+    _, status, usage = os.wait4(pid, 0)
+    if status:
+        raise RuntimeError(f'{argv[0]} exited with {os.waitstatus_to_exitcode(status)}')
+    return usage.ru_maxrss / (1048576 if platform.system() == 'Darwin' else 1024)
 
 
 def main():
