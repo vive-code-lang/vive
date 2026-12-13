@@ -31,6 +31,7 @@ structure Files where
   /-- All physical imports name sibling files directly. -/
   localImports : Bool := true
   names : Std.HashMap String FileNames := {}
+  catalogs : Array (String × LocalNames.Catalog) := #[]
   preambles : Std.HashMap String ImportHeader := {}
   owners : Symbols := {}
   interfaces : Std.HashSet String := {}
@@ -237,11 +238,14 @@ def Files.bindFileNames (files : Files)
   let files := {files with importPlan,families}
   let mut declarations : ExportIndex := {}
   let mut published : ExportIndex := {}
+  let mut catalogs := #[]
   for (file,src) in files.texts do
-    let (own,public_) := files.dataExports symbol file (LocalNames.inventory src)
+    let data := LocalNames.inventory src
+    catalogs := catalogs.push (file,data.catalog)
+    let (own,public_) := files.dataExports symbol file data
     declarations := declarations.insert file own
     published := published.insert file public_
-  files.bindExports declarations published
+  ({files with catalogs} : Files).bindExports declarations published
 
 /-- Dependency-first components of the captured file graph. -/
 def Files.importOrder (files : Files) : List (List String) :=

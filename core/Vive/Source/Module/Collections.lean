@@ -8,7 +8,7 @@ namespace Vive.Source
 
 /-- Collect named rows before generating declarations. Only visible rows
     from declaration sections contribute to the catalog. -/
-def codeHeaders (file : String) (rows : Array Headers.HeaderRow) (types : Surface.Frame.TypeNames)
+def codeHeaders (file : String) (rows : Array Rows.HeaderRow) (types : Surface.Frame.TypeNames)
     (expansion : Option Surface.Frame.Expansion := none) : Surface.Frame.Codes :=
   let qualify := fun n => types.getD n n
   rows.foldl (init := ({} : Surface.Frame.Codes)) fun state r => Id.run do
@@ -47,11 +47,10 @@ def FileNames.catalog (ns : FileNames) (index : Thunk Surface.Frame.Codes) (impo
    inheritedRows? := rows, provider? := fun id => index.get.group? id,
    providerRows? := fun id => index.get.namedRows? id}
 
-def readCatalog (file src : String) (ns : FileNames)
+def readCatalog (file : String) (rows : LocalNames.Catalog) (ns : FileNames)
     (expansion : Option Surface.Frame.Expansion := none) : Surface.Frame.Codes :=
   if ns.own.codes.isEmpty && ns.own.tables.isEmpty then {} else
-  let rows := Headers.declarations src
-  (codeHeaders file rows.groups ns.types expansion).includeDirect (codeHeaders file rows.localCases ns.types expansion)
+  (codeHeaders file rows.public_ ns.types expansion).includeDirect (codeHeaders file rows.private_ ns.types expansion)
 
 /-- Keep the authored text and the imported rows that produced its
     expansion together. An expansion error is reported by the header reader. -/
@@ -101,8 +100,8 @@ def Files.headerCatalog (files : Files) (index : Thunk Surface.Frame.Codes) (fil
 def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.TemplateScope)
     (external : Surface.Frame.Codes) (symbol : String → String → String) : Except String ExpandedFiles := do
   let pending := Std.HashMap.ofList (files.texts.filter fun (_,src) => Rows.any src declarations)
-  let literal := Thunk.mk fun _ => files.texts.foldl (init := external) fun acc (file,src) =>
-    acc.includeDirect (readCatalog file src (files.names.getD file {}))
+  let literal := Thunk.mk fun _ => files.catalogs.foldl (init := external) fun acc (file,rows) =>
+    acc.includeDirect (readCatalog file rows (files.names.getD file {}))
   let mut index := literal
   let mut bound := files
   let mut prepared : Std.HashMap String ExpandedSource := {}
@@ -115,20 +114,19 @@ def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.Te
         let codes := bound.headerCatalog index file
         let input := expand file src (templates file) codes
         prepared := prepared.insert file input
-        if let some e := input.expansion? then changes := changes.push (file,e)
+        if let some e := input.expansion? then changes := changes.push (file,e,LocalNames.inventory e.source)
       if changes.isEmpty then continue
       let mut own := bound.names.map fun _ names => names.own
       let mut published := bound.names.map fun _ names => names.published
-      for (file,e) in changes do
-        let data := LocalNames.inventory e.source
+      for (file,e,data) in changes do
         issued := issued.insert file (issuedDeclarations e data)
         let (local_,public_) := bound.dataExports symbol file data
         own := own.insert file local_
         published := published.insert file public_
       bound ← bound.bindExports own published
       let names := bound.names
-      index := index.map fun scope => changes.foldl (init := scope) fun acc (file,e) =>
-        let data := readCatalog file e.source (names.getD file {}) e
+      index := index.map fun scope => changes.foldl (init := scope) fun acc (file,e,declared) =>
+        let data := readCatalog file declared.catalog (names.getD file {}) e
         {acc with direct := acc.direct.insertMany data.direct, staticTables := acc.staticTables.insertMany data.staticTables}
   let sources := files.texts.map fun (file,src) =>
     match prepared[file]? with

@@ -44,39 +44,51 @@ def nameCodes (published : String → String) (header : Line) : Line :=
 /-- Name, visibility and row of each declaration. -/
 abbrev Members := Array (String × Bool × Nat)
 
+structure Catalog where
+  public_ : Array Rows.HeaderRow := #[]
+  private_ : Array Rows.HeaderRow := #[]
+
+def Catalog.add (rows : Catalog) (r : Rows.HeaderRow) (visible : Bool) :=
+  if visible then {rows with public_ := rows.public_.push r}
+  else {rows with private_ := rows.private_.push r}
+
 structure Inventory where
+  catalog : Catalog := {}
   nominal : Members := #[]
   codes : Members := #[]
   tables : Members := #[]
   inputs : Members := #[]
 
-def Inventory.add (found : Inventory) (site : Line) (public_ : Bool) : Inventory := Id.run do
-  let words := if site.words.head? == some "pub" then site.words.tail else site.words
+def Inventory.add (found : Inventory) (row : Rows.HeaderRow) : Inventory := Id.run do
+  let raw := lineTokens row.slice
+  let public_ := raw.head? == some "pub"
+  let words := if public_ then raw.tail else raw
   match words with
   | "signature" :: name :: rest =>
     let n := name.takeWhile fun c => c.isAlphanum || c == '_'
     if n.isEmpty || name.startsWith "edit:" || name == "edit" && rest.head?.any (·.startsWith ":") then return found
-    return {found with inputs := found.inputs.push (n,public_,site.number)}
+    return {found with inputs := found.inputs.push (n,public_,row.number)}
   | "codes" :: name :: _ | "static" :: "codes" :: name :: _ =>
-    return {found with codes := found.codes.push (name,public_,site.number)}
+    return {found with codes := found.codes.push (name,public_,row.number),catalog := found.catalog.add row public_}
   | "table" :: name :: _ :: "offsets" :: offsets :: _ =>
-    return {found with tables := (found.tables.push (name,public_,site.number)).push (offsets,public_,site.number)}
+    return {found with tables := (found.tables.push (name,public_,row.number)).push (offsets,public_,row.number)}
   | "table" :: name :: _ | "static" :: "table" :: name :: _ =>
-    return {found with tables := found.tables.push (name,public_,site.number)}
+    let catalog := if words.head? == some "static" then found.catalog.add row public_ else found.catalog
+    return {found with tables := found.tables.push (name,public_,row.number),catalog}
   | _ =>
-    let header := (nominalHeader site.words).2
+    let header := (nominalHeader raw).2
     let (_,_,kind :: raw :: _) := recordModifiers header | return found
     let some name := nominal? kind raw | return found
-    let found := {found with nominal := found.nominal.push (name,public_,site.number)}
+    let found := {found with nominal := found.nominal.push (name,public_,row.number)}
     if kind != "variant" then return found
     let visible := public_ && header.head? != some "private"
-    return {found with codes := found.codes.push (name,visible,site.number)}
+    -- A physical Core private variant has no Surface case family.
+    let catalog := if words.head? == some "private" then found.catalog else found.catalog.add row visible
+    return {found with codes := found.codes.push (name,visible,row.number),catalog}
 
 def inventory (src : String) :=
   Rows.foldHeaders src (fun (out : Inventory) row =>
-    if Bodies.functionHead row.slice then out else
-    let words := lineTokens row.slice
-    out.add ⟨row.number,words,none,1⟩ (words.head? == some "pub")) {}
+    if Bodies.functionHead row.slice then out else out.add row) {}
 
 end Vive.Source.LocalNames
 

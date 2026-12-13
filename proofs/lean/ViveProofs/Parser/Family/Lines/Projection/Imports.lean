@@ -35,7 +35,7 @@ private theorem replaced (old : Books base) (more : Books added) :
   rw [eq]
   exact overlay old more
 
-private theorem literal : Books (readCatalog f src ns e) := by
+private theorem literal : Books (readCatalog f rows ns e) := by
   unfold readCatalog
   split
   · exact init
@@ -104,10 +104,11 @@ private theorem finish {rows : HashMap String ExpandedSource} (known : Prepared 
 theorem declarationCodes (ok : Files.expandHeaders files templates external symbol = .ok out)
     (start : Books external) :
     Books out.catalog.get ∧ ∀ x ∈ out.sources, SourceRead files templates x := by
-  let initial := Thunk.mk fun _ => files.texts.foldl (init := external) fun acc (file,src) =>
-    acc.includeDirect (readCatalog file src (files.names.getD file {}))
+  let initial := Thunk.mk fun _ => files.catalogs.foldl (init := external) fun acc (file,rows) =>
+    acc.includeDirect (readCatalog file rows (files.names.getD file {}))
   have literals : Books initial.get := by
     dsimp only [initial,Thunk.get,Thunk.mk]
+    rw [←Array.foldl_toList]
     apply List.foldlRecOn (motive := Books)
     · exact start
     · intro acc kept item _
@@ -146,7 +147,7 @@ theorem declarationCodes (ok : Files.expandHeaders files templates external symb
     rw [←Array.foldl_toList]
     apply List.foldlRecOn (motive := Books)
     · exact books
-    · rintro acc got ⟨owner,image⟩ _
+    · rintro acc got ⟨owner,image,declared⟩ _
       exact replaced got literal
   exact ⟨checked.1,finish checked.2 checked.1 _⟩
 

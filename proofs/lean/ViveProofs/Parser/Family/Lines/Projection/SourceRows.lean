@@ -74,7 +74,7 @@ theorem codeBody_rows (input : Raw d.body) (read : codeBody text c d (depth:=dep
 termination_by text.utf8ByteSize - c.byte
 decreasing_by exact c.progress ‹_›
 
-private theorem header_words (row : Vive.Source.Headers.HeaderRow) : Written (lineTokens row.slice) := by
+private theorem header_words (row : Vive.Source.Rows.HeaderRow) : Written (lineTokens row.slice) := by
   obtain ⟨bound,ts,h,eq⟩ := (CoreSyntax.physicalLine_iff row.within).mp
     ⟨row.ends.symm,rfl⟩
   change ts.map (Token.text row.slice.str) = lineTokens row.slice at eq
@@ -98,7 +98,7 @@ private theorem remapped (e : Option Vive.Surface.Frame.Expansion) (d : Vive.Sou
   | none => exact ok
   | some img => exact located img ok
 
-private theorem publicWords (row : Vive.Source.Headers.HeaderRow) :
+private theorem publicWords (row : Vive.Source.Rows.HeaderRow) :
     Written (Vive.Source.catalogWords row.slice) := by
   unfold Vive.Source.catalogWords
   exact fun _ mem => header_words row _ (List.mem_of_mem_drop mem)

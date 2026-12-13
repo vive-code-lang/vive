@@ -1,45 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Source.LocalNames
 import Vive.Source.Comments
 import Vive.Source.Rows.Tokens
 import Vive.Surface.Frame.Dimensions
 import Vive.Surface.Frame.Logical.Header
-import Vive.Surface.Frame.VariantCodes
 
 /-! Index declarations that can supply symbolic array counts before
     binding a file's headers. Substitution retains each count's site. -/
 namespace Vive.Source.Headers
-open Surface hiding Cursor
-open Rows (Cursor Row)
-
-/-- Indexed headers keep their physical source interval even when
-    a catalog supplies its first row of fields on the header. -/
-structure HeaderRow extends Row where
-  within : slice.startPos.byteIdx ≤ slice.str.utf8ByteSize
-  ends : slice.stopPos.byteIdx = lineEnd slice.str slice.startPos.byteIdx
-
-instance : Inhabited HeaderRow := ⟨⟨Cursor.row {} "",Nat.le_refl _,rfl⟩⟩
-
-structure CodeRows where
-  localCases : Array HeaderRow := #[]
-  groups : Array HeaderRow := #[]
-
-/-- Collect declarations while skipping instruction labels in physical bodies. -/
-def declarations (src : String) : CodeRows := Id.run do
-  let mut info : CodeRows := {}
-  let mut cursor : Cursor := {}
-  let mut section_ := Rows.Section.declarations
-  while live : cursor.byte < src.utf8ByteSize do
-    let r : HeaderRow := ⟨cursor.row src,Nat.le_of_lt live,rfl⟩
-    cursor := r.toRow.after
-    let (next,header) := section_.advance r.slice
-    let group := header && (codesHead r.slice || staticTable r.slice || staticCodes r.slice || Frame.variantHead r.slice)
-    section_ := next
-    if group then
-      if !RowHead.begins r.slice ["pub"] || RowHead.begins r.slice ["pub","opaque"] then info := {info with localCases := info.localCases.push r}
-      else info := {info with groups := info.groups.push r}
-  return info
-
+open Surface
+open Rows (Row)
 open Surface.Lexer (ascii)
 
 /-- Check for a possible count before lexing the complete logical row.

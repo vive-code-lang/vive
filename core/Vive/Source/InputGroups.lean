@@ -22,10 +22,10 @@ def provider? (file source : String) (bindings : HeaderBindings) (expansion : Op
     Except String (Option Provider) := do
   let bindings := expansion.elim bindings bindings.expanded
   let ctx : Headers.Context := {bindings with file := some file,locate := id,exportedOnly := true}
-  let select := fun (rows : Array (Bool × Rows.Row)) (r : Rows.Row) =>
+  let select := fun (rows : Array (Bool × Rows.Row)) (r : Rows.HeaderRow) =>
     let places := Bodies.isPlaceDeclaration r.slice
     if places || Bodies.isSignatureDeclaration r.slice || Bodies.isNamespace r.slice || Bodies.isNamespaceEnd r.slice then
-      rows.push (places,r) else rows
+      rows.push (places,r.toRow) else rows
   let mut directives := #[]
   let mut names : Frame.DeclarationFamilies := {}
   for (places,r) in Rows.foldHeaders source select #[] do
