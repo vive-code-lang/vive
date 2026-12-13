@@ -64,9 +64,9 @@ def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValu
   let header := if embedded then [] else [l.layout.exportHeader l.fpEnvironment]
   let header := (if runtime then ["#include \"vive_frame.h\""] else []) ++ header
   let header := if concurrent then header ++ ["#include <pthread.h>"] else header
-  let results := decl.decl.args.countP fun s => !s.live && s.ty.isScalar &&
-    (decl.decl.liveOnExit true s || decl.decl.liveOnExit false s)
-  let fuse := results > 1 && !l.frames.banked proc
+  let d := decl.decl
+  let fuse := !l.frames.banked proc && d.withExitMasks d.args.length fun yes no =>
+    d.args.countP (fun s => !s.live && s.ty.isScalar && (yes s.name || no s.name)) > 1
   return ⟨l,wrapper,providers,header,runtime,fuse⟩
 
 end Vive.Core
