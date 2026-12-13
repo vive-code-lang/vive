@@ -8,14 +8,15 @@ import ViveProofs.Parser.Headers.Defaults
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Site Token Cursor validName lex)
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Header Signatures headerCursor readSignature checkSignature signature signatureTokens)
+open Vive.Surface.Frame.Logical (Header Signatures headerParams headerCursor readSignature checkSignature signature signatureTokens)
 
 def label (ts : Array Token) := ts[1]?.getD ts.back!
 def parametersOf (ts : Array Token) := ts.extract 2 (ts.size-1)
 
 def SignatureOnly (path : String) (defaults : PlaceTypes) (ts : Array Token) (h : Header)
     (typeName? : Option Vive.Surface.TypeLookup := none) :=
-  ∃ t, Procedure false none defaults (headerCursor path ts typeName?) h t ∧ t.pos = t.tokens.size
+  ∃ t, Procedure false none (defaults.bindParams (headerParams path ts))
+    (headerCursor path ts (typeName?.map Vive.Surface.Frame.deferred)) h t ∧ t.pos = t.tokens.size
 
 theorem readSignature_iff : readSignature path ts defaults types? = .ok h ↔ SignatureOnly path defaults ts h types? := by
   simp only [readSignature,SignatureOnly,except_bind_ok_iff,Prod.exists,finish_iff,parseHeader_iff]
@@ -252,5 +253,52 @@ theorem contract_input (sig : SignatureTemplate) (caller : PlaceTypes) (name : T
     (bound : name.role = .signatureInput i) :
     (sig.bind caller).groups.at? name = sig.bound[i]?.map Except.ok := by
   simp only [InputScope.at?,bound,SignatureTemplate.bind]
+
+open Vive.Surface.Frame (TypeNames deferred)
+
+/-- A client cannot declare the identity of a free type variable. -/
+theorem variable_private (name : String) : ¬ Vive.Identifier.valid (Vive.Core.TypeExpr.parameterPrefix ++ name) true := by
+  intro valid
+  have first := ((Grammar.Lexical.name_iff _ true).mp valid).initial
+  change Grammar.Lexical.Initial '#' at first
+  exact (show ¬ Grammar.Lexical.Initial '#' by unfold Grammar.Lexical.Initial; decide) first
+
+theorem free_variable (env : TypeNames) (valid : Vive.Identifier.valid name true)
+    (free : env.lookup? name = none) (ordinary : Vive.Core.reservedTypeName name = false) :
+    env.captureName name raw = Vive.Core.TypeExpr.parameterPrefix ++ name := by
+  simp [TypeNames.captureName, TypeNames.variable?, valid, free, ordinary]
+
+theorem nominal_capture (env : TypeNames) (known : env.lookup? name = some key)
+    (ordinary : Vive.Core.reservedTypeName name = false) :
+    env.captureName name raw = key := by
+  simp [TypeNames.captureName, known, ordinary]
+
+theorem deferred_scope (resolve : Vive.Surface.TypeLookup) (site : Site) (known : resolve site name = some key) :
+    (deferred resolve).counts = resolve.counts ∧ deferred resolve site name = some key := by
+  refine ⟨rfl,?_⟩
+  change (resolve site name <|> TypeNames.variable? name) = _
+  rw [known]; rfl
+
+theorem deferred_variable (resolve : Vive.Surface.TypeLookup) (site : Site)
+    (missing : resolve site name = none) :
+    deferred resolve site name = TypeNames.variable? name := by
+  change (resolve site name <|> TypeNames.variable? name) = _
+  rw [missing]; rfl
+
+theorem bound_variable (params : List String) (v : Substring)
+    (marked : name.dropPrefix? Vive.Core.TypeExpr.parameterPrefix = some v) :
+    TypeNames.bindVariable params name raw = if v.toString ∈ params then v.toString else raw := by
+  simp [TypeNames.bindVariable, marked]
+
+theorem bound_type_token (params : List String) (t : Token) (marked : t.role = .signatureType key) :
+    Vive.Surface.Frame.Logical.boundTypeToken params t =
+      {t with role := .signatureType (TypeNames.bindVariable params key key)} := by
+  simp [Vive.Surface.Frame.Logical.boundTypeToken,marked]
+
+/-- Instantiation preserves every other input property and their order. -/
+theorem bound_inputs (params : List String) (ps : List Vive.Surface.Frame.Logical.Parameter) :
+    Vive.Surface.Frame.Logical.bindInputs params ps =
+      ps.map (fun p => {p with ty := TypeNames.instantiate params p.ty}) := by
+  cases params <;> simp [Vive.Surface.Frame.Logical.bindInputs, TypeNames.instantiate]
 
 end ViveProofs.Parser.Headers

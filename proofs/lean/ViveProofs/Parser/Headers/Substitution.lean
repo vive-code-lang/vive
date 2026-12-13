@@ -27,7 +27,8 @@ def Replaced (table : Signatures) (defaults : Vive.Surface.Frame.PlaceTypes) (to
   if word tokens i = some ":" then
     ∃ sig, groupTokens? table defaults (signatureAt tokens (i+1)).1 = some sig ∧
       ¬(word tokens (nameIndex tokens+1) = some "<" ∧ word sig 0 = some "<") ∧
-      out = namedPrefix tokens i sig ++ namedBody (tokens.extract (i+2+(signatureAt tokens (i+1)).2) tokens.size)
+      out = namedPrefix tokens i (Vive.Surface.Frame.Logical.boundSignature defaults tokens i sig) ++
+        namedBody (tokens.extract (i+2+(signatureAt tokens (i+1)).2) tokens.size)
   else out = tokens
 
 theorem replaced_iff : expandNamed path table defaults tokens i = .ok out ↔ Replaced table defaults tokens i out := by

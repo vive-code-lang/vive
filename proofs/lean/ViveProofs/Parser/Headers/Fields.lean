@@ -193,8 +193,19 @@ theorem Annotation.span (h : Annotation stop s ty t) : Span s t := by
   | inferred => exact .refl
   | given _ read => exact Span.advance.trans read.span
 
+theorem bound_type (d : PlaceTypes) (ty : Option String) :
+    d.bindType ty = ty.map (Vive.Surface.Frame.TypeNames.instantiate d.parameters) := by
+  unfold PlaceTypes.bindType
+  split
+  · cases ty <;> simp [Vive.Surface.Frame.TypeNames.instantiate, *]
+  · rfl
+
+theorem named_type (d : PlaceTypes) (name : String) :
+    d.named? name = d.named[name]?.map (Vive.Surface.Frame.TypeNames.instantiate d.parameters) := by
+  rw [PlaceTypes.named?,bound_type]
+
 def lookup (part : HeaderPart) (defaults : PlaceTypes) (supplied : Option String) (n : String) :=
-  supplied <|> part.declaredType? n <|> (defaults.named[n]? <|> defaults.defaultType)
+  supplied <|> part.declaredType? n <|> (defaults.named[n]? <|> defaults.defaultType).map (Vive.Surface.Frame.TypeNames.instantiate defaults.parameters)
 
 inductive Typed (part : HeaderPart) (defaults : PlaceTypes) (supplied : Option String) :
     List (String × String) → List Parameter → Prop
@@ -204,8 +215,9 @@ inductive Typed (part : HeaderPart) (defaults : PlaceTypes) (supplied : Option S
 
 theorem parameter_iff : Reads (parameter part defaults m ann n) s p t ↔
     ∃ ty, lookup part defaults ann n = some ty ∧ p = ⟨[],n,ty,inputMode part defaults m ann n,inheritedOpening part defaults m ann n,none,false⟩ ∧ s = t := by
-  unfold parameter lookup Vive.Surface.Frame.HeaderRoles.lookup
-  cases ann <|> part.declaredType? n <|> (defaults.named[n]? <|> defaults.defaultType) <;> simp [eq_comm]
+  unfold parameter lookup Vive.Surface.Frame.PlaceTypes.lookup Vive.Surface.Frame.HeaderRoles.lookup
+  rw [bound_type]
+  cases ann <|> part.declaredType? n <|> (defaults.named[n]? <|> defaults.defaultType).map (Vive.Surface.Frame.TypeNames.instantiate defaults.parameters) <;> simp [eq_comm]
 
 theorem typed_iff {ns : List (String × String)} :
     Reads (ns.mapM fun (n,m) => parameter part defaults m ann n) s ps t ↔ Typed part defaults ann ns ps ∧ s = t := by

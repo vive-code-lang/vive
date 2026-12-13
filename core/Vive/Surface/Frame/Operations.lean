@@ -30,7 +30,7 @@ private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
   unless needed do return (c,formals)
   let mut evidence := (← get).calls.residentEvidence c (← store.mapM nameType).join
   for (f,n) in args do
-    if let some ty := (← nameType n) <|> (← get).placeTypes.named[n]? then
+    if let some ty := (← nameType n) <|> (← get).placeTypes.named? n then
       evidence := evidence.push (f,ty)
   let c ← liftM ((← get).calls.inferStorage c evidence)
   return (c,c.frame.formals.drop (if store.isSome then 1 else 0))
@@ -48,7 +48,7 @@ def declareCallOutputs (start : Token) (c : Callable) (formals : List Source.For
       let spelling := f.type <|> c.frame.resultType f.name
       let ty := spelling.getD "word"
       let ty ← if needsTypeArgument c.typeParams (unanchored ty) then
-        ((← get).placeTypes.named[n]?).elim
+        ((← get).placeTypes.named? n).elim
           (problem start s!"declare '{n}' or supply the call's type arguments") pure
         else pure ty
       -- Only scoped records need substitution. Earlier destinations
@@ -103,7 +103,7 @@ private def declarePrimitiveOutputs (site : Site) (op : String) (args : List Str
     if ← dsts.anyM needsPlace then
       if let some types := shape.types? (← get).calls (← get).shapes (← nameType src) then
         for (dst,ty) in dsts.zip types do
-          if ← needsPlace dst then discard <| declare (site.token dst) ((← get).placeTypes.named.getD dst ty)
+          if ← needsPlace dst then discard <| declare (site.token dst) (((← get).placeTypes.named? dst).getD ty)
   for dst in args.take (wordResults op) do
     if simpleDestination dst && !(← get).cursor.hasPlace dst then
       discard <| declare (site.token dst) "word"

@@ -18,7 +18,7 @@ def memberHeader (scope : HeaderScope) (file : Option String) (shared : Array To
   let tokens := #[first] ++ tail.push ((← Surface.peek).toSite.token "<eof>")
   let s ← get
   let typeName? := s.typeName?.map (TypeLookup.shadow types)
-  let h ← liftM <| Logical.parseTokens s.path file tokens scope.signatures scope.defaults "" shared typeName?
+  let h ← liftM <| Logical.parseTokens s.path file tokens scope.signatures {scope.defaults with parameters := types} "" shared typeName?
   let name := h.declaration.procedure.get!.name
   unless Identifier.valid name && h.expression.isEmpty && !Logical.hasBodyMarker tokens do
     Surface.syntaxError first "expected an interface method signature"

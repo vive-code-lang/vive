@@ -148,7 +148,7 @@ theorem namedGroup_iff : Reads (namesGroup stop part defaults m) u ps t ↔ Name
 /-- A reader borrows one named type, retaining the role's field
     selection without its edit permission or an ambient type. -/
 def Borrowed (d : PlaceTypes) (s : Cursor) (p : Parameter) (t : Cursor) :=
-  (token s).text = "&" ∧ ∃ n, Symbol (advance s) n t ∧ ∃ ty, d.named[n]? = some ty ∧
+  (token s).text = "&" ∧ ∃ n, Symbol (advance s) n t ∧ ∃ ty, d.named? n = some ty ∧
     {name := n, ty := "ref<" ++ ty ++ ">", opening? := d.inputOpenings[n]?} = p
 
 theorem borrowed_iff : Reads (borrowedParameter d) s p t ↔ Borrowed d s p t := by
@@ -156,7 +156,7 @@ theorem borrowed_iff : Reads (borrowedParameter d) s p t ↔ Borrowed d s p t :=
   intro _
   constructor
   · rintro ⟨n,u,name,read⟩
-    cases e:d.named[n]? with
+    cases e:d.named? n with
     | none => simp [e] at read
     | some ty =>
       simp [e] at read
@@ -166,7 +166,7 @@ theorem borrowed_iff : Reads (borrowedParameter d) s p t ↔ Borrowed d s p t :=
     exact ⟨n,t,name,by simp [known]⟩
 
 theorem Borrowed.role (h : Borrowed d s p t) :
-    ∃ ty, d.named[p.name]? = some ty ∧ p.ty = "ref<" ++ ty ++ ">" ∧
+    ∃ ty, d.named? p.name = some ty ∧ p.ty = "ref<" ++ ty ++ ">" ∧
       p.mode = "" ∧ p.opening? = d.inputOpenings[p.name]? := by
   obtain ⟨_,_,_,ty,known,rfl⟩ := h
   exact ⟨ty,known,rfl,rfl,rfl⟩
@@ -182,10 +182,10 @@ theorem ordinaryGroup_iff : Reads (ordinaryGroup stop part defaults) s ps t ↔ 
   unfold ordinaryGroup
   cases part <;> simp [OrdinaryGroup,borrowed_iff,opensInput,startsSelector,mode_iff,opened_iff,namedGroup_iff,reads_ite,and_assoc,exists_and_left]
 
-def Captured (scope : Vive.Surface.Frame.InputScope) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
-  ∃ inputs, scope.at? (token (advance s)) = some (.ok inputs) ∧ inputs.val = ps ∧ advance (advance s) = t
+def Captured (scope : Vive.Surface.Frame.InputScope) (params : List String) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
+  ∃ inputs, scope.at? (token (advance s)) = some (.ok inputs) ∧ Vive.Surface.Frame.Logical.bindInputs params inputs.val = ps ∧ advance (advance s) = t
 
-theorem captured_iff : Reads (capturedGroup scope) s ps t ↔ Captured scope s ps t := by
+theorem captured_iff : Reads (capturedGroup scope params) s ps t ↔ Captured scope params s ps t := by
   unfold capturedGroup Captured
   simp [and_assoc,exists_and_left]
   cases eq : scope.at? (token (advance s)) with
@@ -202,7 +202,7 @@ theorem captured_iff : Reads (capturedGroup scope) s ps t ↔ Captured scope s p
 
 def Group (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
   let captured := part = .inputs ∧ (token s).text = "<captured>"
-  (captured ∧ Captured defaults.groups s ps t) ∨ (¬captured ∧ OrdinaryGroup stop part defaults s ps t)
+  (captured ∧ Captured defaults.groups defaults.parameters s ps t) ∨ (¬captured ∧ OrdinaryGroup stop part defaults s ps t)
 
 theorem group_iff : Reads (parameterGroup stop part defaults) s ps t ↔ Group stop part defaults s ps t := by
   unfold parameterGroup

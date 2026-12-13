@@ -116,8 +116,9 @@ private def Plan.contract (p : Plan) (defaults : Frame.PlaceTypes) (h : Frame.Lo
   let sig := h.signature (p.tokens.extract 2 (p.tokens.size-1)) defaults.toHeaderRoles
   let roles := (sig.bind {}).toHeaderRoles
   let types := p.bindings.types.shadow h.declaration.procedure.get!.name
-  let named := roles.named.map fun _ ty => types.resolve ty
-  let resolve := (Frame.Logical.headerCursor p.key.1 p.tokens p.bindings.typeName?).typeName?
+  let named := roles.named.map fun _ ty => types.capture ty
+  let params := Frame.Logical.headerParams p.key.1 p.tokens
+  let resolve := (Frame.Logical.headerCursor p.key.1 p.tokens p.bindings.typeName? params).typeName?
   let mut tokens := #[]
   let mut bound := #[]
   for i in [:sig.tokens.size] do
@@ -130,6 +131,7 @@ private def Plan.contract (p : Plan) (defaults : Frame.PlaceTypes) (h : Frame.Lo
     let name := (Frame.Logical.signatureAt sig.tokens i).1.text
     let value := (resolve.bind fun r => r t.toSite name).getD name
     let key := if value != name then some value else types.nominal? name
+    let key := key <|> if params.contains name || Core.reservedTypeName name then none else Frame.TypeNames.variable? name
     tokens := tokens.push (key.elim t fun k => {t with role := .signatureType k})
   return {sig with tokens,bound,defaults := {roles with named}}
 
@@ -144,7 +146,7 @@ def Plan.capture (p : Plan) (earlier : Captures) : Except String Frame.CapturedS
   if p.whole then
     let h ← Frame.Logical.readSignature p.key.1 p.tokens defaults p.bindings.typeName?
     return .whole (p.contract defaults h)
-  return .inputs (← Frame.Logical.publishInputs p.key.1 p.tokens defaults p.bindings.types.resolve p.bindings.typeName?)
+  return .inputs (← Frame.Logical.publishInputs p.key.1 p.tokens defaults p.bindings.types.capture p.bindings.typeName?)
 
 def resolve (plans : Array Plan) : Except String Captures := do
   let ids := Std.HashMap.ofList (plans.toList.map (·.key)).zipIdx

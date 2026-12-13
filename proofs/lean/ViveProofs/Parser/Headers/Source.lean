@@ -12,15 +12,16 @@ import ViveProofs.Parser.Headers.Defaults
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor lex)
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Header Signatures headerCursor headerDefaults parseTokens header)
+open Vive.Surface.Frame.Logical (Header Signatures headerParams headerCursor headerDefaults parseTokens header)
 
 def Tokens (path : String) (file : Option String) (ts : Array Token) (table : Signatures)
     (defaults : PlaceTypes) (qualifier : String) (out : Header) (shared : Array Token := #[])
     (types? : Option Vive.Surface.TypeLookup := none) :=
   ∃ prep, Preparation path ts prep ∧ ∃ norm, Substituted prep.tokens table defaults qualifier norm ∧
-    ∃ h t, Procedure (exported ts) file (headerDefaults prep.tokens table defaults)
-      (headerCursor path (Vive.Surface.Frame.Logical.InputGroup.prepend shared norm) types?) h t ∧
-      Finished prep {h with headers := ⟨table,defaults⟩} out
+    let input := Vive.Surface.Frame.Logical.InputGroup.prepend shared norm
+    let scope := defaults.bindParams (headerParams path input)
+    ∃ h t, Procedure (exported ts) file (headerDefaults prep.tokens table scope)
+      (headerCursor path input types?) h t ∧ Finished prep {h with headers := ⟨table,scope⟩} out
 
 theorem parseTokens_iff : parseTokens path file ts table defaults qualifier shared types? = .ok result ↔
     Tokens path file ts table defaults qualifier result shared types? := by
@@ -28,9 +29,19 @@ theorem parseTokens_iff : parseTokens path file ts table defaults qualifier shar
     parseHeader_iff,finished_iff,Tokens,exported]
 
 theorem Tokens.headers (h : Tokens path file ts table defaults qualifier out shared types?) :
-    out.headers = ⟨table,defaults⟩ := by
-  obtain ⟨_,_,_,_,_,_,_,done⟩ := h
+    ∃ prep norm, Preparation path ts prep ∧ Substituted prep.tokens table defaults qualifier norm ∧
+      out.headers = ⟨table,defaults.bindParams (headerParams path (Vive.Surface.Frame.Logical.InputGroup.prepend shared norm))⟩ := by
+  obtain ⟨prep,valid,norm,sub,_,_,_,done⟩ := h
+  refine ⟨prep,norm,valid,sub,?_⟩
   cases done <;> rfl
+
+theorem Tokens.scope (h : Tokens path file ts table defaults qualifier out shared types?) :
+    out.headers.signatures = table ∧ {out.headers.defaults with parameters := defaults.parameters} = defaults := by
+  obtain ⟨_,_,_,_,bound⟩ := h.headers
+  rw [bound]
+  refine ⟨rfl,?_⟩
+  unfold PlaceTypes.bindParams
+  split <;> rfl
 
 theorem Tokens.unique (a : Tokens path file ts table defaults qualifier x) (b : Tokens path file ts table defaults qualifier y) :
     x = y := Except.ok.inj ((parseTokens_iff.mpr a).symm.trans (parseTokens_iff.mpr b))
@@ -49,9 +60,12 @@ def Checked (defaults : PlaceTypes) (h : Header) :=
         q.frame.logical = some (contract ps))
 
 theorem Tokens.checked (h : Tokens path file ts table defaults qualifier out shared types?) :
-    ∃ prep, Preparation path ts prep ∧ Checked (headerDefaults prep.tokens table defaults) out := by
-  obtain ⟨prep,valid,_,_,_,_,proc,posted⟩ := h
+    ∃ prep, Preparation path ts prep ∧ Checked (headerDefaults prep.tokens table out.headers.defaults) out := by
+  obtain ⟨prep,valid,norm,_,_,_,proc,posted⟩ := h
   refine ⟨prep,valid,?_⟩
+  have scope : out.headers.defaults = defaults.bindParams (headerParams path (Vive.Surface.Frame.Logical.InputGroup.prepend shared norm)) := by
+    cases posted <;> rfl
+  rw [scope]
   obtain ⟨p,i,o,e,expr⟩ := posted.keeps
   unfold Checked
   rw [p,i,o,e,expr]
@@ -66,7 +80,7 @@ theorem header_iff : header path file line text table defaults qualifier = .ok h
   simp only [header,except_bind_ok_iff,Grammar.Lexer.lex_ok_iff,parseTokens_iff,Source,Scanned]
 
 theorem Source.checked (h : Source path file line text table defaults qualifier out) :
-    ∃ ts prep, Scanned path line text ts ∧ Preparation path ts prep ∧ Checked (headerDefaults prep.tokens table defaults) out := by
+    ∃ ts prep, Scanned path line text ts ∧ Preparation path ts prep ∧ Checked (headerDefaults prep.tokens table out.headers.defaults) out := by
   obtain ⟨ts,scan,tokens⟩ := h
   obtain ⟨prep,valid,read⟩ := tokens.checked
   exact ⟨ts,prep,scan,valid,read⟩

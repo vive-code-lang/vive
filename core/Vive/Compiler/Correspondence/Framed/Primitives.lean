@@ -32,7 +32,7 @@ def freshResults (site : Site) (callee : Callable) (args : List String) (store :
   let formals := slots.drop skip
   let mut evidence := c.calls.residentEvidence callee (← store.mapM nameType).join
   for (f, key) in formals.zip args do
-    if let some ty := (← nameType key) <|> c.source.defaults.named[key]? then
+    if let some ty := (← nameType key) <|> c.source.defaults.named? key then
       evidence := evidence.push (f, ty)
   let callee := (c.calls.inferStorage callee evidence).toOption.getD callee
   let named := (formals.map (·.name)).zip args
@@ -133,7 +133,7 @@ private def parts (op : String) (args : List String) (range? : Option RangeScope
     if let some types := shape.types? c.calls c.source.environment.shapes (← nameType src) then
       for (dst,ty) in dsts.zip types do
         if (← needsPlace dst) then
-          discard <| introduce dst (c.source.defaults.named.getD dst ty)
+          discard <| introduce dst ((c.source.defaults.named? dst).getD ty)
     return args
   if op != "pack" && op != "unpack" then return args
   let root :: actual := args | return args

@@ -209,7 +209,7 @@ def borrowedParameter (defaults : PlaceTypes) : Parse Parameter := do
   Surface.expect "&"
   let atName ← Surface.peek
   let n ← symbol
-  let some ty := defaults.named[n]? | Surface.syntaxError atName s!"missing named type for borrowed input '{n}'"
+  let some ty := defaults.named? n | Surface.syntaxError atName s!"missing named type for borrowed input '{n}'"
   return {name := n, ty := "ref<" ++ ty ++ ">", opening? := defaults.inputOpenings[n]?}
 
 def ordinaryGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
@@ -219,16 +219,19 @@ def ordinaryGroup (stop : List String) (part : HeaderPart) (defaults : PlaceType
     return [← openedParameter stop part mode defaults]
   namesGroup stop part defaults mode
 
-def capturedGroup (scope : InputScope) : Parse (List Parameter) := do
+def bindInputs (params : List String) (ps : List Parameter) :=
+  if params.isEmpty then ps else ps.map fun p => {p with ty := TypeNames.instantiate params p.ty}
+
+def capturedGroup (scope : InputScope) (params : List String) : Parse (List Parameter) := do
   discard Surface.take
   let name ← Surface.take
   let some result := scope.at? name | Surface.syntaxError name s!"unknown signature '{name.text}'"
   match result with
   | .error why => Surface.syntaxError name why
-  | .ok ps => pure ps.val
+  | .ok ps => pure (bindInputs params ps.val)
 
 def parameterGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
-  if (part matches .inputs) && (← Surface.peek).text == "<captured>" then capturedGroup defaults.groups
+  if (part matches .inputs) && (← Surface.peek).text == "<captured>" then capturedGroup defaults.groups defaults.parameters
   else ordinaryGroup stop part defaults
 
 def Parameter.qualified (group : String) (p : Parameter) : Parameter :=
@@ -324,13 +327,17 @@ def namedDefaults (known : PlaceTypes) (part : HeaderPart) (edit := false) : Par
 def isDefaults (ts : Array Token) :=
   ts[1]?.any (·.text == ":") || ts[1]?.any (·.text == "edit") && ts[2]?.any (·.text == ":")
 
+def roleCursor (s : Cursor) := {s with typeName? := s.typeName?.map deferred}
+
 def signatureDefaults (known : PlaceTypes) : Parse PlaceTypes := do
+  modify roleCursor
   Surface.expect "signature"
   let edit ← Surface.accept "edit"
   Surface.expect ":"
   namedDefaults known .roles edit
 
 def placeDefaults (known : PlaceTypes) : Parse PlaceTypes := do
+  modify roleCursor
   Surface.expect "places"
   if ← Surface.accept ":" then
     if known.defaultHere then

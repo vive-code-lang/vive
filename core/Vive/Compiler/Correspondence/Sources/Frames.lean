@@ -177,7 +177,7 @@ def candidate (doc : Document) (target : Proc) (resolve : String → Option Stri
     signature := d.frame,body := ⟨body,logical⟩,types,resolve,params := sig.params
     expansion := doc.snapshot.expansion
     declaration := h.declaration,environment
-    defaults := scope.defaults,imports := scope.imports}
+    defaults := scope.defaults.forBody.bindParams sig.params,imports := scope.imports}
   let source ← bindLayouts doc.schemas doc.file source
   let source := if source.signature.hasElseSlot then source.operandNames else source
   if own then return some source

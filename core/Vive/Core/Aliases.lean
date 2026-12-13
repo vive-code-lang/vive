@@ -117,6 +117,8 @@ def TypeScope.packetInput? (scope : TypeScope) (name : String) (ts : List Ty) : 
   guard (scope.aliases.contains (id.val))
   return id
 
+def TypeExpr.parameterPrefix := "#`param_"
+
 def TypeScope.resolveApp (scope : TypeScope) (bound : List (String × Ty)) (n : String) (ts : List Ty) : Result Ty := do
   if let some t := bound.lookup n then
     arity n 0 ts.length
@@ -139,6 +141,8 @@ def TypeScope.resolveApp (scope : TypeScope) (bound : List (String × Ty)) (n : 
     return if params.isEmpty then template else instantiate (params.zip ts) template
   if let some records := scope.records then
     let some count := records[n]? |
+      if let some p := n.dropPrefix? TypeExpr.parameterPrefix then
+        throw s!"'{p}' is not in the template's defining scope. Declare '{p}' as a type parameter on this procedure."
       if ts.isEmpty then throw s!"unknown record '{n}'" else throw s!"unknown type constructor '{n}'"
     arity n count ts.length
   return .named n ts

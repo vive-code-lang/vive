@@ -52,7 +52,11 @@ private def arguments (c : Callable) (paths : Paths) (defaults : Std.HashMap Str
       args := args.push (if named then name ++ ": " ++ operand else operand)
   return args.toList
 
+private def displayType (ty : String) :=
+  if ty.contains '#' then ty.replace Core.TypeExpr.parameterPrefix "" else ty
+
 private def display (paths : Paths) (name ty : String) :=
+  let ty := displayType ty
   (spelling paths name, if paths.isEmpty then ty else mapAnchors ty (spelling paths))
 
 private def slot (paths : Paths) (f : Source.Formal) :=
@@ -87,7 +91,7 @@ private def entryText (paths : Paths) (physical : Bool) : Source.Field → Strin
   | .group n | .capability n => n
 
 private def exitText (paths : Paths) (token : String) : String :=
-  if paths.isEmpty then displayPlace token else
+  if paths.isEmpty then displayType (displayPlace token) else
     match token.splitOn ":" with
     | [name,ty] =>
       let (name,ty) := display paths name ty

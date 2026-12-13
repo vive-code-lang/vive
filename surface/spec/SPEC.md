@@ -424,6 +424,11 @@ The contract keeps type parameters, lenders, scratch slots and both exits.
 A `%Frame` or `@grant` still requires the frame or grant at the implementation.
 Core callers use the resulting physical signature directly.
 
+An unbound type in a shared signature or place names a type parameter
+of the consuming declaration. For example, `pub signature Item(x:T)`
+works in `fn copy<T:integer>(..Item):T => x`. A client alias named
+`T` cannot supply that parameter. Unused places require no binding.
+
 Only a nonempty input group can be spliced. Write `..q.Read` to splice its
 inputs or `..left:q.Read` to prefix their names with `left.`. The import
 qualifier names the provider. Lenders refer to the resulting input paths.

@@ -1182,6 +1182,33 @@ pub fn caller(seed) -> small edited wide
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                              "'Lane' is not in the template's defining scope")
 
+    def test_shared_type_parameter(self):
+        (self.work / "firm.vive").write_text("""fn initial<X:integer>():X => 7
+places temp extra:T
+pub signature Args(value:T)
+pub signature Echo(value:T):T
+pub family Pick
+  pub fn pick<T:integer>(..Args):T
+    let temp
+    temp = value
+    extra := initial()?
+    return temp +% extra
+  pub fn offset():word => 9
+""")
+        fn = self.export("""import firm (Echo, Pick)
+type T = u16
+instantiate Pick
+pub fn own<T:integer>:Echo => value
+pub fn caller(x:word) -> copied direct offset:word
+  return pick<word>(x)?, own<word>(x +% 1)?, offset()?
+""", [WORD])
+        self.assertEqual(observe(fn, 70000), (70007, 70001, 9))
+        self.check_framed("sourceProgram")
+        for decl in ("caller(..Args):word => word(value)", "caller:Echo => value"):
+            self.source.write_text(f"import firm (Args, Echo)\ntype T = u16\npub fn {decl}\n")
+            self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                                 "Declare 'T' as a type parameter")
+
     def test_template_signature_names(self):
         (self.work / "items.vive").write_text("""pub signature Item(n:word=3)
 pub fragment Probe(place dst, syntax a, syntax b)

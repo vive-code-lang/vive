@@ -9,7 +9,7 @@ import Std.Data.HashMap.Lemmas
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor Token lex)
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Parameter remember addDefaults shadow declarationGroups namedDefaults signatureDefaults placeDefaults placeTypes)
+open Vive.Surface.Frame.Logical (Parameter remember addDefaults shadow declarationGroups roleCursor namedDefaults signatureDefaults placeDefaults placeTypes)
 open Operands (Operand operand_iff)
 open Std (HashMap)
 
@@ -67,7 +67,7 @@ theorem Extension.distinct (h : Extension a xs b) : (xs.map Parameter.name).Nodu
     rw [eq] at no
     simp at no
 
-private theorem modified : Reads (modify declarationGroups) s u t ↔ declarationGroups s = t := by
+private theorem modified (f : Cursor → Cursor) : Reads (modify f) s u t ↔ f s = t := by
   cases u
   exact reads_modify _
 
@@ -82,22 +82,23 @@ theorem named_defaults_iff : Reads (namedDefaults d .roles edit) s out t ↔ Add
   · rintro ⟨xs,groups,table,add,eq⟩; exact ⟨xs,t,groups,table,add,rfl,eq⟩
 
 def SignatureDefaults (d : PlaceTypes) (s : Cursor) (out : PlaceTypes) (t : Cursor) :=
+  let s := roleCursor s
   let edit := (token (advance s)).text == "edit"
   let sep := if edit then advance (advance s) else advance s
   (token s).text = "signature" ∧ (token sep).text = ":" ∧ AddedDefaults d edit (advance sep) out t
 
 theorem signature_defaults_iff : Reads (signatureDefaults d) s out t ↔ SignatureDefaults d s out t := by
-  by_cases ed : (token (advance s)).text = "edit" <;>
-    simp [signatureDefaults,SignatureDefaults,accept_bind,ed,named_defaults_iff,and_assoc,exists_and_left]
+  by_cases ed : (token (advance (roleCursor s))).text = "edit" <;>
+    simp [signatureDefaults,SignatureDefaults,modified,accept_bind,ed,named_defaults_iff,and_assoc,exists_and_left]
   intro _ colon
   simp [colon]
 
 inductive Places (known : PlaceTypes) (s : Cursor) : PlaceTypes → Cursor → Prop
   | fallback (kw : (token s).text = "places") (colon : (token (advance s)).text = ":")
-      (fresh : known.defaultHere = false) (ty : TypeWord ["<eof>"] (advance (advance s)) type_ t) :
+      (fresh : known.defaultHere = false) (ty : TypeWord ["<eof>"] (advance (advance (roleCursor s))) type_ t) :
       Places known s {known with defaultType := some type_,defaultHere := true} t
   | named (kw : (token s).text = "places") (no : (token (advance s)).text ≠ ":")
-      (fields : Groups ["<eof>"] .places {} (declarationGroups (advance s)) xs t)
+      (fields : Groups ["<eof>"] .places {} (declarationGroups (advance (roleCursor s))) xs t)
       (add : Extension (shadow known xs).named xs table) :
       Places known s (Vive.Surface.Frame.Logical.addPlaces (shadow known xs) xs table) t
 

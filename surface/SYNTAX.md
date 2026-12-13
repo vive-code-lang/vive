@@ -1524,6 +1524,10 @@ fn value:Input:T => x
 fn named:Input -> y:T => x
 ```
 
+To splice generic inputs, put the type parameter on the procedure.
+For `signature Item(x:T)`, write `fn copy<T:integer>(..Item):T => x`.
+If the defining file has no type named `T`, a client alias cannot supply it.
+
 [Core exports](spec/SPEC.md#s-export-001) preserve these labels.
 An emitted `= core(out)` names an anonymous result inside the
 instructions. With named outputs, `= core` needs no local alias.

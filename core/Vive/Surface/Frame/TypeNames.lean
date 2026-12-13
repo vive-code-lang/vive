@@ -110,13 +110,10 @@ private def atom (env : TypeNames) (name raw : String) : String := Id.run do
     if let some target := env.nominal? (name.extract slice.endPos name.endPos) then return slice ++ target
   return raw
 
-/-- Substitute constructors, leaving place names after @ untouched. The
-    underlying type parser still checks applications in the resolved scope. -/
-def resolve (env : TypeNames) (ty : String) : String := Id.run do
-  if env.isEmpty then return ty
+@[specialize] private def mapAtoms (env : TypeNames) (rename : String → String → String) (ty : String) : String := Id.run do
   let inName := fun c => c != '<' && c != '>' && c != ',' && c != '@'
   let mut i := Text.scan ty inName
-  if i == ty.utf8ByteSize then return env.atom ty.trim ty
+  if i == ty.utf8ByteSize then return rename ty.trim ty
   let qualified := Text.scan ty (fun c => c != ':' && c != '.' && c != ',') != ty.utf8ByteSize
   let mut first := 0
   let mut arrays := []
@@ -128,7 +125,7 @@ def resolve (env : TypeNames) (ty : String) : String := Id.run do
     let name := raw.trim
     let dimension := c == '>' && arrays.head? == some true
     let value := if dimension then env.getD (dimensionKey name) raw
-      else if !qualified || !name.contains ':' then env.atom name raw else raw
+      else if !qualified || !name.contains ':' then rename name raw else raw
     if qualified then
       if c == '<' then arrays := (name == "array") :: arrays
       if c == '>' then arrays := arrays.drop 1
@@ -137,7 +134,33 @@ def resolve (env : TypeNames) (ty : String) : String := Id.run do
     first := i + 1
     i := Text.scan ty inName first
   let raw := ty.extract ⟨first⟩ ⟨i⟩
-  return result ++ env.atom raw.trim raw ++ ty.extract ⟨i⟩ ty.endPos
+  return result ++ rename raw.trim raw ++ ty.extract ⟨i⟩ ty.endPos
+
+/-- Substitute constructors, leaving place names after @ untouched. -/
+def resolve (env : TypeNames) (ty : String) : String :=
+  if env.isEmpty then ty else mapAtoms env env.atom ty
+
+/-- A free variable in a reusable header cannot name a client's nominal type. -/
+def variable? (name : String) : Option String :=
+  if Identifier.valid name true then some (Core.TypeExpr.parameterPrefix ++ name) else none
+
+def captureName (env : TypeNames) (name raw : String) : String :=
+  if Core.reservedTypeName name then raw else
+  match env.lookup? name <|> variable? name with
+  | some key => key
+  | none => env.atom name raw
+
+def capture (env : TypeNames) (ty : String) : String :=
+  mapAtoms env env.captureName ty
+
+def bindVariable (params : List String) (name raw : String) : String :=
+  match name.dropPrefix? Core.TypeExpr.parameterPrefix with
+  | some v => if params.contains v.toString then v.toString else raw
+  | none => raw
+
+def instantiate (params : List String) (ty : String) : String :=
+  if params.isEmpty || !ty.contains '#' then ty else
+    mapAtoms {} (bindVariable params) ty
 
 /-- Stored type names are declaration identities. A name missing from
     the defining file cannot fall through to a client alias. -/

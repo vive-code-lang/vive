@@ -221,7 +221,12 @@ private theorem Group.fields (h : Group stop part defaults s ps t) :
     ∀ x ∈ ps, Valid part x := by
   rcases h with ⟨⟨rfl,_⟩,fields,_,rfl,_⟩ | ⟨_,h⟩
   · intro x mem
-    have valid := List.all_eq_true.mp fields.property x mem
+    have valid : x.validInput := by
+      unfold Vive.Surface.Frame.Logical.bindInputs at mem
+      split at mem
+      · exact List.all_eq_true.mp fields.property x mem
+      · obtain ⟨y,inside,rfl⟩ := List.mem_map.mp mem
+        exact List.all_eq_true.mp fields.property y inside
     by_cases empty : x.inputPath.isEmpty <;>
       simpa [Parameter.validInput,Valid,empty,FieldLabel,permitted,Grammar.Lexical.name_iff] using valid
   rcases h with ⟨⟨rfl,_⟩,_,⟨_,_,name,_,_,rfl⟩,rfl⟩ | ⟨_,h⟩

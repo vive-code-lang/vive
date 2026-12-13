@@ -47,7 +47,7 @@ def Method (scope : HeaderScope) (file : Option String) (shared : Array Token) (
     (s : Cursor) (d : Declaration) (t : Cursor) :=
   (token s).text = "fn" ∧ ∃ tail : Array Token, TokenPrefix inHeader (advance s) tail.toList t ∧
     let tokens := #[token s] ++ tail.push ((token t).toSite.token "<eof>")
-    ∃ h, Headers.Tokens t.path file tokens scope.signatures scope.defaults "" h shared (t.typeName?.map (Vive.Surface.TypeLookup.shadow types)) ∧
+    ∃ h, Headers.Tokens t.path file tokens scope.signatures {scope.defaults with parameters := types} "" h shared (t.typeName?.map (Vive.Surface.TypeLookup.shadow types)) ∧
       Vive.Identifier.valid h.declaration.procedure.get!.name ∧ h.expression.isEmpty ∧ ¬ Logical.hasBodyMarker tokens ∧
       h.inputs.head?.any (fun x => ["Self","ref<Self>"].contains x.ty) ∧ h.declaration = d
 

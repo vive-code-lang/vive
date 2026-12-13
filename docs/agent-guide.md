@@ -1119,7 +1119,7 @@ Groups flatten in order. `source.origin` selects one place, `..source` three. `r
 | `f(a, .., z)?` | Fill the gap. Keep the comma before z. |
 | `f(..row, n: limit)?`, `invoke f(..row, out)?` | Read fields by path (`row.group.x`) or use defaults. A shared loan allows other scalar reads. Labels override. Name frame destinations. |
 | `f(..0)?`, `return ..0` | Initialize each missing place independently. |
-| `signature Pair(edit a b:word)` | Splice `..Pair` into an input list. Types and permissions come from the signature’s definition. |
+| `signature Pair(edit a b:T)` | `fn swap<T>(..Pair)` binds free `T` and inherits both edit modes. |
 | `signature Read(x:word)` | Write `fn peek:Read:word => x`. Move `:word` to the signature to share the result. |
 | `lo hi := ..r` | Copy by field name. |
 | `a b c := each [x y z] * 2` | Evaluate once per destination in order. |

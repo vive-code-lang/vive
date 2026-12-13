@@ -332,29 +332,36 @@ pub fn run() -> result:word
 
 
 def whole_signatures(work):
-    lib = package(work, "contracts", "pub import owner (P as Code, Add, Choose, Echo)\n")
+    lib = package(work, "contracts", "pub import owner (P as Code, Add, Choose, Echo, Generic)\n")
     (lib / "owner.vive").write_text("""pub domain P = 3..=12
 signature Delta(n:u16=8)
 pub signature Add(..Delta) -> count:u16, fee:u8=2 ! code:u8
 pub signature Choose(n out?:P) ok(=,out) err(=)
 pub signature Echo<T> cold(x:T):T
+places data:T
+pub signature Generic(data) -> answer:T
 """)
     client = """import contracts as q (Choose)
 domain P = 0..=2
+type T = u16
 fn add:q.Add
   if n == 0 fail 7
   return n
 proc choose:Choose
   return ok(out = n)
 fn echo:q.Echo => x
+fn copy<T:integer>:q.Generic => data
+pub fn typed():word => copy<word>(70000)?
 pub fn run():word
   count, fee := add()?
   return word(count) + word(fee) + word(choose(echo<q.Code>(q.Code(7)?)?)?)
 """
     app = package(work, "use_contracts", client, "contracts")
     assert invoke(app, "run", "--entry", "run")["result"] == 17
+    assert invoke(app, "run", "--entry", "typed")["result"] == 70000
     report = invoke(lib, "signature")
-    add, choose, echo = report["templates"]
+    add, choose, echo, generic = report["templates"]
+    assert generic["frame"]["ok"] == ["data:T", "answer:T"]
     assert add["result_defaults"] == {"fee": "2"} and add["failure"] == [{"name": "code", "type": "u8"}]
     assert choose["frame"]["entry"] == ["n:Code", "out?:Code"]
     assert choose["calls"][-1]["text"] == "proc worker:contracts.Choose"
@@ -362,6 +369,7 @@ pub fn run():word
     pack_dependency(lib, app)
     assert invoke(work / "contracts.vpkg", "signature") == report
     assert invoke(app, "run", "--entry", "run", cache="packed")["result"] == 17
+    assert invoke(app, "run", "--entry", "typed", cache="packed")["result"] == 70000
     (app / "lib.vive").write_text("import contracts\nfn split(..contracts.Add):u16 => n\n")
     invoke(app, error="expected a nonempty signature with inputs only")
 
