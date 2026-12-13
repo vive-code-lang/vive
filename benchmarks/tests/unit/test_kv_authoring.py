@@ -11,7 +11,7 @@ from benchmarks.studies.kv_authoring import run
 class TeamTrial(unittest.TestCase):
     def test_failed_teammate_repair_and_review_share_one_budget(self):
         path = "wire/wire.vive"
-        edit = dict(path=path, before="module wire;", after="module wire; // proposal")
+        edit = dict(path=path, before="module wire", after="module wire // proposal")
 
         def submit(args, role, source, feedback, directory):
             if role == "review":
