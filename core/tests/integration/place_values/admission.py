@@ -45,6 +45,31 @@ fn conflict(edit src:mutbytes, row:word):word
         rejected(root, 'overwrite', copy_only.replace('buffer.extend_within rows 0 1',
                  'buffer.copy_within rows 0 1 2'), 'requires explicit transfer or disposal')
         base = SOURCE.read_text()
+        # A byte table leaves the existing u8[] lender unambiguous.
+        example = root / "lenders.vive"
+        example.write_text('''
+fn borrow(src:u8[], rows:bytes[], i:word) -> octets:bytes, row:bytes@rows
+  row = rows[i]
+  on fail drop(row)
+  octets = src[..]
+''')
+        subprocess.check_output([VIVE, 'check', example])
+        rejected(root, 'rebound_row', '''
+proc overwrite in src:bytes rows:slice<bytes> i:word ok src rows i err src rows i
+  slice.get src rows i ?
+  return ok
+end
+''', 'cannot be rebound')
+        rejected(root, 'wrong_row', '''
+fn wrong(src other:bytes[], i:word) -> part:bytes@src => other[i]
+''', "must derive from 'src'")
+        rejected(root, 'edited_selected_row', base + '''
+fn conflict(edit src:mutbytes):word
+  table:bytes[] := [src[..]]
+  part := selected(table, 0)?
+  src[0] = 1
+  return part[0]
+''', 'live read span or reference')
         rejected(root, 'ended_lender', '''
 record Table row:buffer<u8>
 fn invalid(edit table:Table):bytes@table

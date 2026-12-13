@@ -247,6 +247,14 @@ end
 
 pub type Columns = bytes[]
 
+pub fn selected(parts:Columns, i:word):bytes => parts[i]
+
+pub fn read_selected(left right:bytes, i:word):word
+  parts:Columns := [left right]
+  row := selected(parts, i)?
+  if row.len == 0 return 0
+  return row[0]
+
 fn read_first(parts:bytes[]):word
   return parts[0].u32le[@0]
 

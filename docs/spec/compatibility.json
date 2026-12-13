@@ -3310,7 +3310,7 @@
       "kind": "positive",
       "check": "check",
       "run": false,
-      "note": "Admit disjoint fields, partially initialized products, stored mandatory payloads, rooted alternatives and validated byte descriptors. The integration receiver also executes both alternatives and checks rejected transfers.",
+      "note": "Admit disjoint fields, partially initialized products, stored mandatory payloads, rooted alternatives, validated byte descriptors and loans of selected byte rows. The integration receiver also executes both alternatives and checks rejected transfers.",
       "contracts": [
         "VC-003",
         "VC-005",

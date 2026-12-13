@@ -43,7 +43,10 @@ def rows():
     yield Probe('prefixes', [word, word], word, [
         (0, 1, 42), (3, 0, 13), (3, 1, 7), (4, 1, 13), (5, 0, None), (3, 2, None)])
     left, right = bytes([11, 0, 0, 0]), bytes([23, 0, 0, 0])
-    # The positional reader takes bytes but does not bind the typed u8[] input.
+    yield Probe('read_selected', [*view, *view, word], word, [
+        (left, right, 0, 11), (left, right, 1, 23), (b'', right, 1, 23),
+        (b'', right, 0, 0), (left, right, 2, None), (left, right, limit, None)])
+    # The referenceCases client takes byte windows but does not bind u8[].
     yield Probe('assembled', [*view, *view, word], word, [], native_only=(
         (left, right, 0, 23), (left, right, 1, 11),
         (left[:3], right, 0, None), (left, right[:3], 0, None), (left, right, 2, None)))

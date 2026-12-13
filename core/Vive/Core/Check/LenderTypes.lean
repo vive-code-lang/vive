@@ -24,7 +24,9 @@ def loanSource? (sources : List Field) : Option (Ty → Option String) := do
       match (if ty.isExclusiveView then mutable else raw), typed.getD ty [] with
       | [], xs | xs, [] => unique xs
       | _, _ => none
-    else if ty == .bytes && shared.isEmpty then unique (refs.filter (·.ty.storedByteRoot))
+    else if ty == .bytes && shared.isEmpty then
+      let storage := refs.filter (·.ty.storedByteRoot)
+      unique (if storage.isEmpty then refs.filter (·.ty == .slice .bytes) else storage)
     else if ty.isWindow then unique (if ty.isExclusiveView then writable else shared)
     else unique refs
 

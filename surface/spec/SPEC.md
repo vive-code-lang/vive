@@ -4777,7 +4777,10 @@ A [private expression](#s-infer-004) can infer both the result type and its lend
 | Byte window, including a packed layout | Any byte or typed window, with exclusive access if the result is writable |
 | Typed window | The exact same typed window, or a byte window with exclusive access if the result is writable |
 
-For a plain read-only `bytes` result, a shared reference or `u8[]` may also lend initialized octets. Inference considers these inputs only when no window qualifies. Explicit origins may name both kinds of input. The checker verifies the projection at each return.
+For a plain read-only `bytes` result, consider windows first, shared
+references and `u8[]` second, then `bytes[]` tables. Inference uses
+the first nonempty group if it has one member. Explicit origins can
+name inputs across groups. The checker verifies each returned projection.
 
 A local `bytes` place can name several shared lenders, for example `let part:bytes@src|rows`. Each lender MUST be a retained read-only input or a shared local reference initialized before it lends. Each assignment MUST project a window from one of them. A conditional initializer can infer these names when at least one branch selects stored octets. Intermediate field and slot borrows can end after the projection. Every named lender MUST stay live until the last use of `part`. Naming a local reference in this way does not allow returning a loan into local storage.
 
@@ -4935,6 +4938,12 @@ expression checks the row index once and reads through the resulting
 descriptor. An invalid row skips the byte index. A failed byte access
 preserves edits made while computing either index.
 [Ordered reads and refusals](../../core/tests/integration/source_forms/logical_calls/packed.py)
+
+An input table can lend a selected row as a result.
+`fn selected(rows:bytes[], i:word):bytes => rows[i]` infers `@rows`.
+An out-of-range index refuses. A valid empty row returns an empty
+window. Keep the table and its backing storage live through the last
+use of the result. [Caller with two rows](../../core/tests/integration/place_values/values.vive)
 
 For `rows:bytes[]`, `rows[i][..n]` selects the byte descriptor at `i`
 before evaluating `n`. The selection uses the same parent loan and

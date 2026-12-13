@@ -44,11 +44,11 @@ def Ty.sharesOctets (source target : Ty) : Bool :=
   (target == .bytes || target == .view false .octet) &&
     (source matches .slice .octet | .ref (.buf .octet) | .ref (.array _ .octet) | .buf .octet | .array _ .octet)
 
-/-- A byte result may originate at a typed window. The projecting
-    instruction establishes the byte layout and the actual bounds. -/
+/-- A table lends an existing byte row. Only a stored byte root can
+    supply a new immutable image. The projection checks bounds. -/
 def Ty.acceptsByteOrigin (target parent : Ty) : Bool :=
   (parent.isWindow && (!target.isExclusiveView || parent.isExclusiveView)) ||
-    (target == .bytes && parent.storedByteRoot)
+    (target == .bytes && (parent.storedByteRoot || parent == .slice .bytes))
 
 def Ty.isLoanResult (ty : Ty) : Bool := (ty matches .ref _ | .slice _) || ty.isWindow
 
