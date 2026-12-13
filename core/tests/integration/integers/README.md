@@ -16,26 +16,27 @@ For a generic helper, choose a distinct type parameter such as
 `T:integer`. An invalid parameter or unknown bound produces `S_TYPE`
 at the declaration.
 
-For a Boolean procedure argument, pass `true` or `false`. The external
-result is 1 or 0. Equal flags give a successful false result.
+Pass Boolean arguments as JSON `true` or `false`. Equal flags give
+a successful `false` result. The `status` field distinguishes that
+answer from a refused comparison.
 
 <!-- vive:run -->
 ```sh
-./vive run core/tests/integration/integers/kernels.vive flags_differ true true
+./vive run core/tests/integration/integers/kernels.vive --entry flags_differ --inputs '[true, true]'
 ```
 
 ```json
-{"status":"ok","result":0}
+{"status":"ok","result":false}
 ```
 
 ## Observe a refused update
 
-From the repository root, use the [Core toolchain](../../../README.md#try-it) to build the tools with `./dev build vive nativeC`. Then run the same entry twice.
+From the repository root, run the same entry twice.
 
 <!-- vive:run -->
 ```sh
-core/.lake/build/bin/vive run core/tests/integration/integers/kernels.vive update 34 -40
-core/.lake/build/bin/vive run core/tests/integration/integers/kernels.vive update 100 1
+./vive run core/tests/integration/integers/kernels.vive --entry update --inputs '[34, -40]'
+./vive run core/tests/integration/integers/kernels.vive --entry update --inputs '[100, 1]'
 ```
 
 ```text
