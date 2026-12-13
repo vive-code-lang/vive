@@ -559,7 +559,7 @@ static table Groups
   prefix Short, suffix Wide
 
 family Offset name amount
-  fn name x:word -> :word = x +% amount
+  fn name(x:word):word => x +% amount
 
 static for group sizes in Groups
   static for size in sizes
@@ -581,7 +581,7 @@ operator in a local update by writing its name before `=`. Here
 static table Steps
   +% 1, *% 2, ^ 3
 
-fn mix val n:word -> result:word
+pub fn mix(n:word) -> result:word
   result = n
   static for combine amount in Steps
     result combine= amount +% 1
@@ -620,9 +620,9 @@ The count can be a decimal integer or the length of a code family.
 
 ```vive
 codes Tile = Center Left Right Top Bottom
-struct Point x y:i16
+pub record Point x y:i16 derive copy forget
 
-fn origin index:i32 -> :Point
+pub fn origin(index:i32):Point
   tabulate Tile.len
   return Point(i16(index) - 4, i16(index) + 2)
 ```
@@ -647,9 +647,9 @@ For example, a procedure can take a byte and return a record for each
 possible input.
 
 ```vive
-struct Parts high low:u8
+pub record Parts high low:u8 derive copy forget
 
-fn split code:u8 -> :Parts
+pub fn split(code:u8):Parts
   tabulate 256
   return Parts(code >> 4, code & 15)
 ```
@@ -718,11 +718,11 @@ In `lib.vive`, write the initializer as an ordinary function.
 ```text
 places: word
 
-fn fill(edit dst:mutbytes)
+pub fn fill(edit dst:mutbytes)
   for i in 0..dst.len
     dst[i] = 2 * i
 
-fn lookup(i) -> level
+pub fn lookup(i) -> level
   static bytes vive_levels as levels
   return levels[i]
 ```
@@ -762,14 +762,12 @@ it in the loop. Editing the formula updates both the table and the loop.
 Declare the names in order. Values start at zero and continue across lines. Use `pub` on the family to share its codes and lookup with other files. A generated family or table uses `pub static codes` or `pub static table`.
 
 ```text
-pub codes Color c lookup read_color
-  Red Green Blue
-end
+pub codes Color c lookup read_color = Red Green Blue
 
-fn is_blue(tag:word) -> yes:word
+pub fn is_blue(tag:word):word
   match tag
-    Color::Red | Color::Green => 0
-    Color::Blue => 1
+    Color::Red | Color::Green => return 0
+    Color::Blue => return 1
     _ => fail
 ```
 
@@ -780,25 +778,24 @@ Use `u32[Color.len]` for one slot per member. Here the array has three slots. Yo
 For a wire format, assign values with `Name=number`. Each bare name takes the next value. Both names and values must be unique within a family. Values must fit an unsigned 64-bit word. An explicit value may be decimal or hexadecimal.
 
 ```text
-codes Event c VIVE_CODES_EVENT
+pub codes Event c VIVE_CODES_EVENT =
   Start=0x20 Pause Resume
   Stop=0xff
-end
 
-fn event_count() -> count:word = Event.len
-fn known tag:word -> yes:word = tag in Event::*
-fn boundary tag:word -> yes:word = tag in Event::[Start, Stop]
+pub fn event_count():word => Event.len
+pub fn known(tag:word):bool => tag in Event::*
+pub fn boundary(tag:word):bool => tag in Event::[Start, Stop]
 ```
 
 `Event.len` is the word literal 4. It counts all members even if the tags have gaps or a member is named `count`. It also works on projected and imported code families. A local value named `Event` keeps its usual field or length access.
 
-`known` accepts 32, 33, 34 and 255. `boundary` accepts only 32 and 255. Each C macro row and each successful name lookup returns the assigned value. For sparse codes, a string table in declaration order cannot be indexed by that value.
+`known` returns true for 32, 33, 34 and 255. `boundary` returns true only for 32 and 255. Each C macro row and each successful name lookup returns the assigned value. For sparse codes, a string table in declaration order cannot be indexed by that value.
 
 Use `nameof(Event, tag)` in a logical procedure to read the exact spelling as immutable bytes. For example, 255 selects `"Stop"`, while 35 refuses. This works with imported families and requires no C macro or `lookup` declaration.
 
 ```text
-fn event_length tag:word -> count:word
-  text = nameof(Event, tag)
+pub fn event_length(tag:word):word
+  text := nameof(Event, tag)
   return text.len
 ```
 
@@ -815,14 +812,12 @@ for each member. A loop inside a procedure can generate the matching
 calls from that same list.
 
 ```vive
-codes Color
-  Red Green Blue
-end
+codes Color = Red Green Blue
 
 static for name in Color
-  private fn shade_{name}(sample:word) -> rgb:word = (sample & 255) << (8 * Color::{name})
+  fn shade_{name}(sample:word):word => (sample & 255) << (8 * Color::{name})
 
-fn shade(tag sample:word) -> rgb:word
+pub fn shade(tag sample:word):word
   static for name in Color
     if tag == Color::name
       return shade_{name}(sample)?
@@ -844,7 +839,7 @@ separates rows, and the opening bracket can end the first line.
 
 ```text
 static for name bias in [plain 0, raised 2]
-  fn {name}_level(x:word) -> value:word = x + bias
+  pub fn {name}_level(x:word):word => x + bias
 ```
 
 Here the two workers are `plain_level` and `raised_level`. Use the
@@ -1001,18 +996,16 @@ Use `columns` to attach typed values to each member. This table uses
 the `Event` family above.
 
 ```text
-codes Action c VIVE_CODES_ACTION lookup action
-  columns event:u8<Event> = Start cost:u16 label:bytes
+pub codes Action c VIVE_CODES_ACTION lookup action columns event:u8<Event> = Start cost:u16 label:bytes
   (Begin Open) 40 "begin stream"
   End event: Stop 12 "end stream"
-end
 
-fn event_for name:bytes -> code:word
-  row = action(name)?
+pub fn event_for(name:bytes):word
+  row := action(name)?
   return Action.event[row]
 
-fn label_length row:word -> length:word
-  text = Action.label[row]
+pub fn label_length(row:word):word
+  text := Action.label[row]
   return text.len
 ```
 
@@ -1056,9 +1049,9 @@ any count is missing or the arithmetic overflows.
 
 ```text
 static for (member, _, price, _) in Action
-  private fn cost_{member}(n:word) -> ticks:word = n * price
+  fn cost_{member}(n:word):word => n * price
 
-fn total_cost(counts:slice<word>) -> total:word
+pub fn total_cost(counts:word[]):word
   amount := 0
   static for member in Action
     amount += cost_{member}(counts[Action::{member}])?
@@ -1096,8 +1089,8 @@ Indexing returns a floating value of that precision. The package keeps
 its exact bits and exposes a numeric constant in the C99 or C++17 macro.
 
 For data addressed by its row number, a numeric `table` can group related
-columns. The first row has index zero. The following declaration defines
-`Price_unit` and `Price_group` with two entries each. `Price.unit[i]`
+columns. The first row has index zero. The following table declares
+two columns with two entries each. `Price.unit[i]`
 returns an `f32` rounded at the declared precision, and `Price.group[i]`
 returns the unsigned group as a word. Both lookups refuse for `i >= 2`.
 
@@ -1146,12 +1139,11 @@ existing family. Here a typed `u8<OptionalKind>` column can use `Absent`,
 while the `Kind` C header exposes just `Read` and `Write`.
 
 ```text
-codes Kind c = Read=8 Write=42
-static codes OptionalKind
+pub codes Kind c = Read=8 Write=42
+static codes OptionalKind =
   static for member value in Kind
     member=value
   Absent=255
-end
 ```
 
 The copied values use ordinary code rules. If a new member of `Kind` takes
@@ -1163,26 +1155,18 @@ indented below a bare `columns` header. This example sorts names across two
 groups while retaining the original group and wire values.
 
 ```text
-codes Kinds
-  Warm=4 Cool=9
-end
-codes HueWarm
-  Red=12
-end
-codes HueCool
-  Blue=64 Green
-end
-static codes Hue c VIVE_CODES_HUE lookup hue
-  columns group:u8<Kinds> wire:u16
+codes Kinds = Warm=4 Cool=9
+codes HueWarm = Red=12
+codes HueCool = Blue=64 Green
+pub static codes Hue c VIVE_CODES_HUE lookup hue columns group:u8<Kinds> wire:u16
   order by name
   static for kind in Kinds
     static for member in Hue{kind}
       member kind Hue{kind}::{member}
-end
 ```
 
 Here `hue("Blue")?` returns 0. `Hue::Blue.group` is 9 and
-`Hue::Blue.wire` is 64. Use `Hue_wire[i]` when you have a computed index.
+`Hue::Blue.wire` is 64. Use `Hue.wire[i]` when you have a computed index.
 Without `order by name`, the first row is `Red`. A group such as
 `(alias_{member} member)` creates two rows with the same cells. Sorting
 places each name independently. Duplicates are errors in either order.
@@ -1193,10 +1177,10 @@ Later projections and importers see the same rows. [Imported table example](../t
 A fragment invoked in a static catalog can take an indented block. The
 catalog substitutes the enclosing loop's names in the block before
 splicing it into the fragment. For example, `TextRows` in
-`std/catalog_rows` accepts a list of names and byte strings.
+`std.catalog_rows` accepts a list of names and byte strings.
 
 ```vive
-import std/catalog_rows.vive
+import std.catalog_rows (TextRows)
 
 static codes Problem columns message:bytes
   expand TextRows "Could not allocate " " object!"
