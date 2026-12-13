@@ -72,9 +72,13 @@ private def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) (raw : Bool
   meaning := meaning q raw
   reader := reader p q
 
+def raw? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) :
+    Option (Implementation (q.spec true) p proc) :=
+  (cases_ p q true).certify? proc
+
 def provider? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Provider p q proc) :=
   if h : proc.decl.args.map (fun s => (s.ty,s.live)) = q.formals then
-    ((cases_ p q true).certify? proc).map (Provider.mk h)
+    (raw? p proc q).map (Provider.mk h)
   else none
 
 def observer? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Observer p q proc) :=

@@ -22,8 +22,8 @@ def owner (b : Bool) (m : Mark) : Slot := .object (.tuple [.atom b,.word (.ref m
 def input : Frame := #[drain,.vacant]
 def output (b : Bool) (h : Mark) : Frame := #[.vacant,owner b h]
 def mid (q : Bool) (h a b n : Mark) (stride : Number Mark) : Frame :=
-  #[.vacant,.vacant,obj q,reg h,.saved 4,.saved 5,.saved 6,.saved 7,.saved 8,.saved 9,.saved 10,
-    reg .cap,reg a,.saved 13,reg b,reg n,.word stride]
+  #[.vacant,.vacant,.saved 2,reg .cap,reg a,reg b,reg n,.word stride,obj q,reg h,
+    .saved 10,.saved 11,.saved 12,.saved 13,.saved 14,.saved 15,.saved 16]
 def head : Side → Mark | .front => .moved | .back => .head
 def sizeKey : Side → Mark | .front => .first | .back => .suffix
 def speed : Side → Number Mark | .front => .ref .stride | .back => .lit 1
@@ -81,8 +81,8 @@ def scheme : Flow.Scheme Input Mark (Payload Mark Bool) where
   potential := potential
 
 def view (x : Context) (store : Value) (h src dst n st : UInt64) (slots : Slots) : Flow.Site Slots Memory :=
-  ⟨23,#[none,none,some store,word h,slots[4]!,slots[5]!,slots[6]!,slots[7]!,slots[8]!,slots[9]!,slots[10]!,
-    word x.d.v.cap.toUInt64,word src,slots[13]!,word dst,word n,word st],x.mem⟩
+  ⟨23,#[none,none,slots[2]!,word x.d.v.cap.toUInt64,word src,word dst,word n,word st,some store,word h,
+    slots[10]!,slots[11]!,slots[12]!,slots[13]!,slots[14]!,slots[15]!,slots[16]!],x.mem⟩
 theorem render (k : Phase) (x : Input k) (o : Bool) (h a b n : Mark) (st : Number Mark) (slots : Slots) :
     let e := env k x
     (Flow.Site.mk 23 (mid o h a b n st) 0).eval (e.withSaved slots) =

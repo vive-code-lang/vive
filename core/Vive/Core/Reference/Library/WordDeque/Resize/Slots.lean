@@ -23,8 +23,8 @@ def pack (k : State) : Slot := .object (.tuple [.atom k,.word (.ref k.head)])
 def args (k : Kind) (s : State) : Frame :=
   if k = .cut then #[pack s,reg .target] else #[pack s,reg .target,reg .value]
 def mid (k : Kind) (s : State) (p : Number Mark) (n : Mark) : Frame := match k with
-  | .cut => #[.vacant,reg .target,.saved 2,obj s,reg s.head,.saved 5,reg s.cap,.word p,reg n]
-  | .resize => #[.vacant,reg .target,reg .value,obj s,reg s.head,.saved 5,reg n,reg s.cap,.word p,.saved 9,.saved 10]
+  | .cut => #[.vacant,reg .target,.word p,.saved 3,obj s,reg s.head,.saved 6,reg s.cap,reg n]
+  | .resize => #[.vacant,reg .target,reg .value,.word p,obj s,reg s.head,.saved 6,reg n,reg s.cap,.saved 9,.saved 10]
 def forward (wrap : Bool) : Number Mark := if wrap then .lit 0 else .ref .inc
 
 def site (k : Kind) : Phase → Flow.Site Frame Nat
@@ -84,8 +84,8 @@ def scheme (k : Kind) : Flow.Scheme (Input k) Mark (Payload Mark State) where
 
 def view (k : Kind) (r : Request) (store : Value) (h c p n : UInt64) (slots : Slots) (m : Memory) : Flow.Site Slots Memory :=
   let f := match k with
-    | .cut => #[none,word r.a,slots[2]!,some store,word h,slots[5]!,word c,word p,word n]
-    | .resize => #[none,word r.a,word r.b,some store,word h,slots[5]!,word n,word c,word p,slots[9]!,slots[10]!]
+    | .cut => #[none,word r.a,word p,slots[3]!,some store,word h,slots[6]!,word c,word n]
+    | .resize => #[none,word r.a,word r.b,word p,some store,word h,slots[6]!,word n,word c,slots[9]!,slots[10]!]
   ⟨k.pc,f,m⟩
 
 theorem render (k : Kind) (s : Phase) (x : Input k s) (t : State) (p : Number Mark) (n : Mark) (slots : Slots) (m : Nat) :

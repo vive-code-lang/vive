@@ -95,7 +95,7 @@ def clear := project (model "Resize.Operation.spec" "Removes all items and reset
 def acquire (q : Acquire.Operation) : Rule :=
   ⟨model "Acquire.Operation.spec" (if q=.iter then "Borrows the whole sequence" else "Borrows the requested half-open interval")
     (if q=.iter then always else "Refuses reversed or out-of-range endpoints") readOnly,
-    _,.counted,q.spec true,fun p proc => (Acquire.provider? p proc q).map (fun c => c.worker)⟩
+    _,.counted,q.spec true,fun p proc => Acquire.raw? p proc q⟩
 def iter (q : Iter.Operation) (success : String) :=
   project (model "Iter.Operation.spec" success (if q=.len then always else exhausted)
     "Retains the underlying ring and memory, returning the precise remaining window"

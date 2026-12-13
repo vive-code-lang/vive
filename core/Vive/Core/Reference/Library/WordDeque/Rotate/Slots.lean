@@ -19,9 +19,9 @@ def atom (b : Bool) : Slot := .object (.atom b)
 def owner (a : Mark) : Slot := .object (.tuple [.atom false,.word (.ref a)])
 def args (q : Operation) (a : Mark) : Frame := #[owner a,reg .input,lit q.reverse]
 def mid (q d : Operation) (b : Bool) (head : Number Mark) (k : Mark) : Frame :=
-  #[.vacant,reg .input,lit q.reverse,atom b,.word head,reg .len,
-    if d = .left then reg k else .saved 6,
-    if d = .right then reg k else .saved 7,reg .cap,.saved 9,.saved 10]
+  #[.vacant,reg .input,lit q.reverse,.saved 3,.saved 4,
+    if d = .left then reg k else .saved 5, if d = .right then reg k else .saved 6,
+    atom b,.word head,reg .len,reg .cap]
 
 def selected (q dir : Operation) := if q = dir then Mark.input else .rest
 def changedHead (d : Operation) (edge : Bool) : Number Mark :=
@@ -75,9 +75,9 @@ theorem selected_val (q d : Operation) (k : Phase) (x : Input q k) :
   · rfl
 
 def view (q d : Operation) (r : Request) (store : Value) (h n : UInt64) (scratch : Slots) : Flow.Site Slots Memory :=
-  ⟨phasePc d,#[none,word r.a,word q.reverse,some store,word h,word r.deq.len.toUInt64,
-    if d = .left then word n else scratch[6]!,if d = .right then word n else scratch[7]!,
-    word r.deq.cap.toUInt64,scratch[9]!,scratch[10]!],r.mem⟩
+  ⟨phasePc d,#[none,word r.a,word q.reverse,scratch[3]!,scratch[4]!,
+    if d = .left then word n else scratch[5]!, if d = .right then word n else scratch[6]!,
+    some store,word h,word r.deq.len.toUInt64,word r.deq.cap.toUInt64],r.mem⟩
 
 theorem render (q d : Operation) (k : Phase) (x : Input q k) (b : Bool) (h : Number Mark) (m : Mark) (slots : Slots) :
     (Flow.Site.mk (phasePc d) (mid q d b h m) 0).eval ((env q k x).withSaved slots) =

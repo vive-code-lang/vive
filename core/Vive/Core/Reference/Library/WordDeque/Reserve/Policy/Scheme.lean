@@ -35,7 +35,7 @@ def public_ (e k : Bool) := #[owner k,reg .additional,lit (flag e)]
 private def entering (e : Bool) :=
   #[owner false,reg .additional,lit (flag e),.vacant,.vacant,.vacant,.vacant,.vacant,.vacant]
 private def mid (e : Bool) (n : Mark) :=
-  #[.vacant,reg .additional,lit (flag e),atom false,reg .head,reg .len,reg .need,reg .cap,reg n]
+  #[.vacant,reg .additional,lit (flag e),reg n,atom false,reg .head,reg .len,reg .need,reg .cap]
 
 def source : Phase → Flow.Site Frame Nat
   | .begin_ e _ => ⟨0,entering e,0⟩
@@ -77,8 +77,8 @@ private theorem stay (h : b ≠ .grow) : phase (.begin_ e b) := by
   rw [outcome,eq]; rfl
 
 private def state (pc : Nat) (e : Bool) (r : Request) (n : UInt64) : Flow.Site Slots Memory :=
-  ⟨pc,#[none,word r.a,word (flag e),some r.deq.image.storage,word r.deq.head.toUInt64,word r.deq.len.toUInt64,
-          word (need r).toUInt64,word r.deq.cap.toUInt64,word n],r.mem⟩
+  ⟨pc,#[none,word r.a,word (flag e),word n,some r.deq.image.storage,word r.deq.head.toUInt64,
+          word r.deq.len.toUInt64,word (need r).toUInt64,word r.deq.cap.toUInt64],r.mem⟩
 
 private theorem render (pc : Nat) (e : Bool) (k : Phase) (x : Input k) (u : Mark) :
     (Flow.Site.mk pc (mid e u) 0).eval (env k x) = state pc e (request k x) ((values k x).scalar u) := rfl
