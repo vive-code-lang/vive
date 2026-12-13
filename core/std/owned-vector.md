@@ -174,6 +174,14 @@ the slice and grows the outer vector as needed. Later changes to
 the source leave the saved row alone. On refusal the previous rows
 survive and the new allocation is released.
 
+For length at most capacity and both capacity and source length below
+$2^{64}$, the selected Reference contracts account for allocation and
+cleanup on both exits. [Extension](../Vive/Core/Reference/Library/Collection/Dense/Batch/Extend.lean)
+takes at most 19 steps and [saving one row](../Vive/Core/Reference/Library/Collection/Dense/Batch/Rows.lean)
+at most 37. [Assignment](../Vive/Core/Reference/Library/Collection/Dense/Batch/Assign.lean)
+takes at most $14+3k$ for $k$ cleared residents. The machine counts
+a bulk copy as one step regardless of the number of values copied.
+
 To join a slice of those vectors, import `slice_join_copy` from
 [`std.slice_join`](slice_join.vive) and call `joined := slice_join_copy(rows[..], sep)?`.
 Each pair of adjacent rows gets a copy of `sep`, even if either row is empty.
@@ -263,6 +271,12 @@ If the range runs past the end, it extends the vector up to
 `at + src.len` for a copy or `at + count` for a fill. A gap,
 an overflowing end or insufficient capacity leaves the vector
 unchanged. A slice used as the source must come from distinct storage.
+
+The [typed slice write model](../Vive/Core/Reference/Library/Collection/Dense/Batch/Window.lean)
+uses the mathematical sum of the index and slice length. Its
+selected Reference bound is $20+3k$ for $k$ residents discarded
+when the write extends the vector. An in-place or refused write
+discards none.
 
 Starting with four live bytes `abcd` and capacity six,
 `vector_write_bytes_reserved(edit data, 2, "xyz")?` yields `abxyz`.

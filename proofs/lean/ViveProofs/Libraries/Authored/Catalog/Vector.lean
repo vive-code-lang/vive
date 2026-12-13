@@ -8,6 +8,10 @@ import Vive.Core.Reference.Library.WordVector.Transfer.Reader
 import Vive.Core.Reference.Library.BufferRepeat.Resize.Reader
 import Vive.Core.Reference.Library.Compaction.Clear
 import Vive.Core.Reference.Library.Collection.Dense.Insert.Indexed
+import Vive.Core.Reference.Library.Collection.Dense.Batch.Extend
+import Vive.Core.Reference.Library.Collection.Dense.Batch.Rows
+import Vive.Core.Reference.Library.Collection.Dense.Batch.Assign
+import Vive.Core.Reference.Library.Collection.Dense.Batch.Write
 import Vive.Core.Reference.Library.WordVector.Dedup.Reader
 import Vive.Core.Reference.Library.WordVector.Capacity.Reader
 
@@ -79,6 +83,35 @@ def offer (indexed reserved : Bool) :=
       (invalid ++ "Refuses unrepresentable growth or denied allocation")
       (frame ++ "Tracks capacity and memory across geometric growth.") "shifted residents"
       (Library.Collection.Dense.Insert.ordinary indexed) (Library.Collection.Dense.Insert.ordinary? indexed)
+open Library.Collection.Dense.Batch in
+def extend :=
+  rule "Vive.Core.Reference.Library.Collection.Dense.Batch.Request.extend"
+    "A valid vector and a slice of copyable elements with length below 2^64"
+    "Appends the slice in order after the ordinary reserve for its length"
+    "A length overflow or allocation denial keeps the vector"
+    "Preserves the source and accounts for the capacity request" "constant" Request.extend extend?
+open Library.Collection.Dense.Batch in
+def pushSlice :=
+  rule "Vive.Core.Reference.Library.Collection.Dense.Batch.Request.pushSlice"
+    "A valid outer vector and a slice of copyable elements with length below 2^64"
+    "Appends an independent row with capacity equal to the slice length"
+    "Either refusal keeps the earlier rows. If outer growth refuses, releases the fresh row"
+    "Preserves the source and accounts for both requests and cleanup" "constant" Request.pushSlice pushSlice?
+open Library.Collection.Dense.Batch in
+def assign :=
+  rule "Vive.Core.Reference.Library.Collection.Dense.Batch.Request.assign"
+    "A valid vector and a slice of copyable, forgettable elements with length below 2^64"
+    "Replaces all residents with the slice. Equal lengths select an in-place copy"
+    "A denied exact capacity request retains the vector"
+    "Preserves the source and accounts for any capacity increase and clear" "cleared residents" Request.assign assign?
+open Library.Collection.Dense.Batch in
+def write :=
+  rule "Vive.Core.Reference.Library.Collection.Dense.Batch.Window.spec"
+    "A valid vector, an index and a slice of copyable, forgettable elements with length below 2^64"
+    "Writes the slice at the index, preserving the prefix and any surviving suffix"
+    "A gap, length overflow or insufficient capacity leaves the vector intact"
+    "Preserves the source and capacity. Releases the replaced suffix on extension"
+    "discarded residents" Window.spec write?
 def clear :=
   rule "Vive.Core.Reference.Library.Compaction.Truncate.clear"
     "A buffer of disposable residents"
@@ -116,6 +149,10 @@ def get : Registry
   | "vector_insert",[_] => some (offer true false)
   | "vector_push_reserved",[_] => some (offer false true)
   | "vector_insert_reserved",[_] => some (offer true true)
+  | "vector_extend",[_] => some extend
+  | "vector_push_slice",[_] => some pushSlice
+  | "vector_assign",[_] => some assign
+  | "vector_write_reserved",[_] => some write
   | "vector_remove",[.word] => some (erase .remove 2 "Returns and removes the selected word, shifting the suffix left")
   | "vector_truncate",[_] => some trim
   | "vector_clear",[_] => some clear
