@@ -156,13 +156,15 @@ def primitiveOperation (start : Token) (op : String) : Compile (List String) := 
   if op == "call" || op.startsWith "call." then
     problem start "use 'invoke' for a physical call"
   let st ← get
-  let args ← syntaxP (st.calls.primitiveArguments op (st.operand [",",")"]))
-  let raw ← primitiveOperands start op args
-  let hasScope := !(← get).logical.qualifier.isEmpty
-  let words ← if hasScope then Source.Targets.mapM (op :: raw) callTarget else pure (op :: raw)
   -- A private procedure can share a primitive's spelling. Mention
   -- it only when the operands cannot form the primitive.
-  let words ← try resolveOperands words catch error =>
+  let words ← try
+    let args ← syntaxP (st.calls.primitiveArguments op (st.operand [",",")"]))
+    let raw ← primitiveOperands start op args
+    let words ← if st.logical.qualifier.isEmpty then pure (op :: raw)
+      else Source.Targets.mapM (op :: raw) callTarget
+    resolveOperands words
+  catch error =>
     requireVisibleCall (start.toSite.token op)
     throw error
   if op == "tabulate" then return words.map (← get).codes.extent
