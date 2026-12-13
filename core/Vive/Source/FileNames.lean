@@ -77,6 +77,7 @@ def bindLine (calls : Surface.Frame.Callables) (site : Line) (resolve : String â
     itself. A place or a field can use the same spelling independently. -/
 def linkDeclaration (names : FileNames) (calls : Surface.Frame.Callables) (d : Declaration) :
     Except String Declaration := do
+  if d.words.head? == some "frame" then return d
   let privateId? := fun n => (Targets.bound? n).filter calls.privateCalls.contains
   let resolve := fun (site : Line) (n : String) => do
     if let some id := privateId? n then return id.takeWhile (Â· != '@')

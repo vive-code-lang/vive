@@ -72,6 +72,21 @@ pub fn choose(x:word) -> result:word
     app = work / "client.vive"
     app.write_text(source)
     run_native_and_reference(work, app, "choose", [(1, 15)])
+    frame = work / "fields.vive"
+    frame.write_text("""import bridge (get)
+frame Slots dispose via get
+end
+proc write in %Slots.empty x:word ok get x err x
+  set get x
+  return ok
+end
+pub proc fields in x:word out?:word ok = out err =
+  locals a:word b:word
+  call write a b out x ?
+  return ok
+end
+""")
+    run_native_and_reference(work, frame, "fields", [(19, 19)])
     with (work / "high.vive").open("a") as provider:
         provider.write("pub fn min(a b:word) -> out:word\n  return a\n")
     observed = subprocess.check_output([BIN / "vive", "run", app, "choose", "1"])
