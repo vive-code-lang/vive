@@ -139,8 +139,8 @@ def main(project):
     user, physical = reports
     assert user["uri"] == second.as_uri() and user["version"] == 18, user
     issue = user["diagnostics"][0]
-    assert issue["range"] == {"start": at(8, 2), "end": at(8, 7)}, issue
-    assert "unknown slot 'unknown'" in issue["message"], issue
+    assert issue["range"] == {"start": at(8, 17), "end": at(8, 24)}, issue
+    assert "unknown place 'unknown'" in issue["message"], issue
     assert physical["uri"] == doc(core)["uri"] and physical["version"] == 19, physical
     assert "missing" in physical["diagnostics"][0]["message"], physical
 
