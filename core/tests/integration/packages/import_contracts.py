@@ -765,6 +765,10 @@ pub fn visit<W>(edit worker:W)
         index = selected["tables"]["sample"]["header"][-2]
         assert selected["referencedTables"][index]["cells"] == expected["starts"]["cells"]
 
+    held = (METHODS / "callbacks.vive").read_text().replace("pub proc forwarded", "proc forwarded")
+    call, = capture(held)["procedures"]["hold"]["applications"]
+    assert {"kind": "disposeOnFault", "parameter": "T"} in call["requires"]
+
     # The fallback has a different resource path from the exact worker.
     source = """extern c threadsafe fn flush(id:word) = external_flush effect sync@id
 pub record Pair

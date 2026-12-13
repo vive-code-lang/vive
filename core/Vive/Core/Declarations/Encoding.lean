@@ -84,7 +84,13 @@ def requirementAs (label : String → String) (explain : Bool) (use : Requiremen
   describeUse label explain true use
 
 /-- The enclosing method application supplies the name and the type tuple. -/
-def applicationRequirement := describeUse id false false
+def applicationRequirement (u : Requirements.Use) : Value :=
+  match u.goal with
+  | .disposeOnFault _ (.var n) => object [("kind", encode "disposeOnFault"),("parameter",encode n)]
+  -- Admission reduces structural disposal to parameters. Any remaining
+  -- resident has no implicit disposer, even if its name is private.
+  | .disposeOnFault .. => object [("kind",encode "faultFree")]
+  | _ => describeUse id false false u
 
 def requirement := requirementAs id
 

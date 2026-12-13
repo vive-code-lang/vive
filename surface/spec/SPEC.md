@@ -265,6 +265,12 @@ on the selected application. Overlapping paths or an unresolved
 origin can leave just `workerSafe` on the application. The enclosing
 call keeps its concrete check.
 
+An application's `faultFree` duty means that a live resource has
+no implicit disposer. If disposal depends on a type parameter,
+the application lists `disposeOnFault` with the caller's `parameter`.
+The parameter needs a disposer only if the selected worker can fault.
+A later call after the resource is consumed can have a different duty.
+
 A function or choice can list `faultFree`, `workerSafe` or `isolated`
 in `bodyExcludes` if its own instructions or ordinary callees rule
 out that guarantee. The scan stops at the next method selection.

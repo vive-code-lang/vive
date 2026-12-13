@@ -143,6 +143,37 @@ pub fn answer():word !{{spawn}}
             with self.assertRaisesRegex(Diagnostic, 'threadsafe'):
                 request('check', files={'model.vive': changed}, **fields)
 
+    def test_held_resource_constrains_only_the_first_method_call(self):
+        model = """resource Ticket id:word
+proc work<T> in - ok - err -
+  return ok
+end
+proc bad in - ok - err -
+  fault
+end
+bind work<u32> bad
+pub proc visit<A,B> in id:word ok = err =
+  locals n:word ticket:Ticket
+  set n id
+  pack ticket n
+  call work<A> -> pass pass
+pass:
+  unpack ticket n
+  drop n
+  call work<B> ?
+  return ok
+end
+"""
+        buyer = 'import model (visit)\npub proc answer in n:word ok = err =\n  call visit<word,u32> n ?\n  return ok\nend'
+        flipped = model.replace('work<A>', 'work<B>').replace('work<B> ?', 'work<A> ?')
+        fields = dict(path='main.vive', source=buyer, entry='answer')
+        request('check', files={'model.vive': model}, **fields)
+        with self.assertRaisesRegex(Diagnostic, 'no implicit disposer'):
+            request('check', files={'model.vive': flipped}, **fields)
+        before = request('api', path='model.vive', source=model)
+        self.assertEqual(before, request('api', path='model.vive', source=model.replace('Ticket', 'Receipt')))
+        self.assertNotEqual(before['bindings'], request('api', path='model.vive', source=flipped)['bindings'])
+
     def test_method_effects_and_grants_count_one_public_slot_per_slice(self):
         model = """extern c threadsafe fn flush(id:word) = external_flush effect sync@id
 pub record Pair

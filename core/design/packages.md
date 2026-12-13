@@ -4228,6 +4228,13 @@ on that input becomes a grant on slot 0 of the selected method.
 An unresolved input can leave only the `workerSafe` duty on the
 application. The enclosing call still has to pass its concrete check.
 
+If a caller holds a resource without an implicit disposer across
+the call, the application requires `faultFree`. If disposal depends
+on a type parameter, `disposeOnFault` names that `parameter`.
+For example, a caller can hold a resource across `work<A>`, consume
+it, then call `work<B>`. Only the first selection has to protect
+that resource. The report follows this duty through private helpers.
+
 The `ensures` list accounts for all registered overrides. An unsafe override
 can keep `workerSafe` out of that list even if the default is safe to spawn.
 For a default or a caller that selects a method, `bodyExcludes` lists the

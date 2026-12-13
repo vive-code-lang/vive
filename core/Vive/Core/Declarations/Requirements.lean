@@ -124,20 +124,24 @@ private def permissionCall? (u : Use) : Option ProcInstance :=
   | none, .workerSafe a | none, .isolated a | none, .restricted a _ => some a
   | _, _ => none
 
+/-- A disposer or an unconditional safety duty settles the corresponding
+    conditional requirement. Apply the same rule to a selected method's role. -/
+private def pending (uses : List Use) : List Use := Id.run do
+  unless uses.any (fun u => u.goal matches .disposeOnFault ..) do return uses
+  let drops := uses.filterMap fun u => match u.selectedBody, u.goal with
+    | none, .property .dispose t => some t | _, _ => none
+  let safe := Std.HashSet.ofList (uses.filterMap permissionCall?)
+  return uses.filter fun u => match u.selectedBody, u.goal with
+    | none, .disposeOnFault app t => !drops.contains t && !safe.contains app
+    | _, _ => true
+
 private def RequirementView.duties (v : RequirementView) (d : Proc) : List Use := Id.run do
   let uses := (v.rows[d.name]?.getD []).reverse
   -- The solver leaves only parameter obligations for these two predicates.
   if uses.all (fun u => u.selectedBodies.isEmpty && u.goal matches .property .. | .integerLimit ..) then return uses
   let root := ProcInstance.mk d.name (d.params.map Ty.var)
   let expanded := ((uses.mapM (v.expand root [])).run' {}).flatten
-  let drops := expanded.filterMap fun u => match u.selectedBody, u.goal with
-    | none, .property .dispose t => some t | _, _ => none
-  -- These stronger requirements imply the absence of faults. Keep the
-  -- disposal evidence in the solver but omit impossible duties from the API.
-  let safe := Std.HashSet.ofList (expanded.filterMap permissionCall?)
-  let rows := expanded.filterMap fun u => match u.selectedBody, u.goal with
-    | none, .disposeOnFault app t => if drops.contains t || safe.contains app then none else some (v.publish root u)
-    | _, _ => some (v.publish root u)
+  let rows := (pending expanded).map (v.publish root)
   return (rows.foldl Use.insertReported []).reverse
 
 def parameterBound (d : Proc) (uses : List Use) (kind : TypeBound) (n : String) :=
@@ -227,8 +231,11 @@ private def permissions (v : RequirementView) (via : ProcInstance → List ProcI
     (project : ProcInstance → List Effects.Permit → Grants) (name : String) :
     Std.HashMap ProcInstance (List Use) := Id.run do
   let mut out := {}
-  for u in v.rows.getD name [] do
-    let some call := permissionCall? u | continue
+  for u in pending (v.rows.getD name []) do
+    let target := match u.selectedBody, u.goal with
+      | none, .disposeOnFault a _ => some a
+      | _, _ => permissionCall? u
+    let some call := target | continue
     let grants := deferredIndex fun _ => match u.goal with
       | .restricted _ (.allows limits) => project call limits
       | _ => {}

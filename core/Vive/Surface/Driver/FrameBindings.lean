@@ -174,10 +174,12 @@ def apiBindings (i : Input) (types : Frame.TypeNames) (whole : Bool) (ds : Array
   for n in Std.HashSet.ofList workers do
     let some p := view.procedures[n]? | continue
     let duties := Core.deferredIndex fun _ => selections.permissions n
+    let hidden := if names.contains n then [] else p.params.zip (params p)
     for (a,j) in (view.applications n selections).zipIdx do
       if (view.methods.lookup a.name).isNone then continue
       let uses := duties.get.getD a []
-      let a := if names.contains n then a else a.subst (p.params.zip (params p))
+      let uses := if hidden.isEmpty then uses else uses.map (·.subst hidden)
+      let a := if hidden.isEmpty then a else a.subst hidden
       let site : Selection := {worker := n, public? := names[n]?, types := a.types, uses, position := j}
       calls := calls.alter a.name fun xs => some (site :: xs.getD [])
   let choice := fun (kind target : String) (ts : List Core.Ty) =>
