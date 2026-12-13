@@ -98,6 +98,7 @@ theorem lexeme_priority (h : Lexeme mode xs) : power (String.mk xs) = priority (
     | name n => exact priority_initial (fun bad => (different c bad).1 n.1)
     | number n => exact priority_initial (fun bad => (different c bad).2.1 n.first)
     | punctuation p => exact on_punctuation p
+    | binary _ => exact priority_initial (by decide : 'b' ∉ initials)
     | quoted _ mark _ => exact priority_initial (fun bad => (different c bad).2.2 mark)
 
 /-- All token positions of an array, with the same end-marker lookahead

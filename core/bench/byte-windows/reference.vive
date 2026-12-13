@@ -178,6 +178,6 @@ fn tag(src:mutbytes, at n:word) -> code:word
   match field
     "OK" => 1
     "" => 2
-    "O\x00" => 3
+    b"O\x00" => 3
     "O" => 4
     _ => 0

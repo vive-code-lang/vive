@@ -326,7 +326,7 @@ where
     | _ => view
 
 private def valuePlace (site : Site) (value : String) : Read String := do
-  if value.startsWith "\"" then return ← put site (some (← temporary "bytes")) value
+  if Core.ByteLiterals.quoted value then return ← put site (some (← temporary "bytes")) value
   return value
 
 private def windowTerm (e base : Expr) (root : Term) (site : Site) (i n : Expr)

@@ -4,20 +4,54 @@ import Vive.Core.ByteLiterals.Hex
 
 namespace Vive.Core.ByteLiterals
 
+@[inline] def binary (token : String) := token.front == 'b' && token.get ⟨1⟩ == '"'
+
+@[inline] def quoted (token : String) := token.front == '"' || binary token
+
 /-- Each of the short escapes supplies a single byte. -/
 def shortEscape : Char → Option UInt8
   | '"' => some 34 | '\\' => some 92
   | 'n' => some 10 | 'r' => some 13 | 't' => some 9 | '0' => some 0
   | _ => none
 
-/-- Scan the quoted UTF-8 string without allocating a character list.
-    A hex escape supplies one byte, including non-text values. There is
-    no terminator in the result. -/
-def decode (token : String) : Result (Array UInt8) :=
-  if token.front == '"' then read ⟨1⟩ #[]
-  else throw "expected a quoted byte literal"
+@[inline] def pushScalar (bytes : Array UInt8) (c : Char) :=
+  if c.toNat < 128 then bytes.push c.toNat.toUInt8
+  else (String.utf8EncodeChar c).foldl Array.push bytes
+
+/-- Read the braced hexadecimal scalar after a text escape. -/
+def unicode (token : String) (start : String.Pos) :
+    Result (Char × {stop : String.Pos // start.byteIdx < stop.byteIdx}) :=
+  if token.get start == '{' then digits (token.next start) (token.lt_next start) none
+  else throw "expected { after \\u"
 where
-  read (pos : String.Pos) (bytes : Array UInt8) : Result (Array UInt8) :=
+  digits (i : String.Pos) (advanced : start.byteIdx < i.byteIdx) (value : Option Nat) :
+      Result (Char × {stop : String.Pos // start.byteIdx < stop.byteIdx}) :=
+    if h : token.atEnd i then throw "unterminated Unicode escape" else
+    let c := token.get' i h
+    let next := token.next' i h
+    have moved : start.byteIdx < next.byteIdx := Nat.lt_trans advanced (token.lt_next i)
+    if c == '}' then
+      match value with
+      | none => throw "expected a hex digit in Unicode escape"
+      | some n =>
+        if n.isValidChar then pure (Char.ofNat n,⟨next,moved⟩)
+        else throw "invalid Unicode scalar"
+    else
+      match hex c with
+      | none => throw "expected a hex digit or } in Unicode escape"
+      | some d => digits next moved (some (value.getD 0 * 16 + d))
+  termination_by token.utf8ByteSize - i.byteIdx
+  decreasing_by
+    exact Nat.sub_lt_sub_left (by simpa [String.atEnd] using h) (token.lt_next i)
+
+/-- Text emits UTF-8. A b-prefixed literal can supply arbitrary octets.
+    Neither form adds a terminator. -/
+def decode (token : String) : Result (Array UInt8) :=
+  if token.front == '"' then read false ⟨1⟩ #[]
+  else if binary token then read true ⟨2⟩ #[]
+  else throw "expected a text or byte literal"
+where
+  read (octets : Bool) (pos : String.Pos) (bytes : Array UInt8) : Result (Array UInt8) :=
     if h : token.atEnd pos then throw "unterminated byte literal" else
     let c := token.get' pos h
     let next := token.next' pos h
@@ -28,26 +62,31 @@ where
       let escape := token.get' next slash
       let after := token.next' next slash
       if escape == 'x' then
+        if !octets then throw "use b\"...\" for a \\x byte escape" else
         if h₁ : token.atEnd after then throw "unknown byte escape '\\x'" else
         let low := token.next' after h₁
         if h₂ : token.atEnd low then throw "unknown byte escape '\\x'" else
         match hex (token.get' after h₁), hex (token.get' low h₂) with
-        | some hi, some lo => read (token.next' low h₂) (bytes.push (16 * hi + lo).toUInt8)
+        | some hi, some lo => read octets (token.next' low h₂) (bytes.push (16 * hi + lo).toUInt8)
         | _, _ => throw "expected two hex digits after \\x"
+      else if escape == 'u' then
+        if octets then throw "use \"...\" for a \\u Unicode escape" else
+        match unicode token after with
+        | .error msg => throw msg
+        | .ok (scalar,stop) => read octets stop.val (pushScalar bytes scalar)
       else
         match shortEscape escape with
-        | some b => read after (bytes.push b)
+        | some b => read octets after (bytes.push b)
         | none => throw s!"unknown byte escape '\\{escape}'"
-    else
-      let bytes := if c.toNat < 128 then bytes.push c.toNat.toUInt8
-        else (String.utf8EncodeChar c).foldl Array.push bytes
-      read next bytes
+    else if c == '\n' then throw "line break in quoted literal"
+    else read octets next (pushScalar bytes c)
   termination_by token.utf8ByteSize - pos.byteIdx
   decreasing_by
     all_goals
       have live : pos.byteIdx < token.utf8ByteSize := by simpa [String.atEnd] using h
       apply Nat.sub_lt_sub_left live
-      simp only [String.next'_eq]
+      try apply Nat.lt_trans _ stop.property
+      simp +zetaDelta only [String.next'_eq]
       repeat first | exact token.lt_next _ | apply Nat.lt_trans _ (token.lt_next _)
 
 end Vive.Core.ByteLiterals

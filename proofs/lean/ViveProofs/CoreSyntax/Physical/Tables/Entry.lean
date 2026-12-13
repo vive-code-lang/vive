@@ -42,7 +42,7 @@ theorem Entry.emit {data : Array UInt64} (h : Entry w token ns) (room : data.siz
     apply Array.toList_inj.mp; simp
   | bytes src =>
     simp only [List.length_map] at room
-    simp [appendEntry,quoted src,u8,decode_list.mpr src,Nat.not_lt_of_ge room,
+    simp [appendEntry,src.quoted,u8,decode_list.mpr src,Nat.not_lt_of_ge room,
       Except.mapError,bind,Except.bind,pure,Except.pure]
     apply gather
 
@@ -51,7 +51,7 @@ theorem entry_iff {data : Array UInt64} (init : data.size ≤ maxCount) :
       ∃ vs, Entry w token vs ∧ data.size + vs.length ≤ maxCount ∧ out = append data vs := by
   constructor
   · intro ok
-    by_cases str : token.startsWith "\""
+    by_cases str : Vive.Core.ByteLiterals.quoted token
     · by_cases byte : w = .u8
       · subst w
         cases e : decode token with

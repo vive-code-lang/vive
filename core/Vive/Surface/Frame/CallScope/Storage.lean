@@ -14,7 +14,7 @@ namespace Vive.Surface.Frame
 def RecordShapes.placeType? (shapes : RecordShapes) (types : Std.HashMap String String)
     (name : String) : Option String := do
   if let some ty := types[name]? then return ty
-  if name.front == '"' then
+  if Core.ByteLiterals.quoted name then
     guard (name.back == '"')
     return "bytes"
   guard (name.contains '.')

@@ -423,7 +423,7 @@ Import `std/option.vive` for `Option<T>`, `Some(...)`, `None()`. `option_ref(&op
 
 ## 6. Parse and write bytes
 
-Borrow `bytes` or write through `edit dst:mutbytes`. Pass a literal directly or bind `src := "A\x00é"`. Here `src.len` is four bytes, no terminator. Compare whole views with `==` or `!=`. `src[i]` reads a word. `src[i] in ":"` tests for 58. Stores above 255 refuse. Mask explicitly for truncation.
+Borrow `bytes` or write through `edit dst:mutbytes`. `"\u{ff}"` is UTF-8 (C3 BF) and `b"\xff"` is one byte (FF). `.len` counts bytes without a terminator. Compare whole views with `==` or `!=`. `src[i]` reads a word. `src[i] in ":"` tests for 58. Stores above 255 refuse. Mask explicitly for truncation.
 
 ### Separate validation from commitment
 
@@ -2002,7 +2002,7 @@ fn test_codes()
   fp := reader_address()?
   guard indirect(fp, 34)? == 2
   if try indirect(0, 34, unexpected) fail
-  guard channel("\x00")? == 0
+  guard channel("\0")? == 0
   if try channel("ab", value) fail
 ```
 

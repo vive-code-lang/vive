@@ -18,7 +18,7 @@ def maxWord (width : WordWidth) := ((2 ^ width.bits : Nat) - 1).toUInt64
 
 def byteEntry (width : WordWidth) (token : String) : Result UInt64 := do
   unless token.startsWith "be\"" do throw s!"expected a word literal, got '{token}'"
-  let bytes ← ByteLiterals.decode (token.drop 2)
+  let bytes ← ByteLiterals.decode ("b" ++ token.drop 2)
   let count := width.bits / 8
   unless bytes.size == count do
     throw s!"big-endian entry has {bytes.size} bytes, expected {count} for u{width.bits}"
@@ -39,7 +39,7 @@ def appendEntry (name location : String) (width : WordWidth) (max : UInt64) (dat
     (token : String) : Result (Array UInt64) := do
   let i := data.size
   let atRow := fun msg => s!"{location}: table '{name}'[{i}]: {msg}"
-  if token.startsWith "\"" then
+  if ByteLiterals.quoted token then
     unless width == .u8 do throw <| atRow "a quoted byte sequence requires a u8 table"
     let bytes ← (ByteLiterals.decode token).mapError atRow
     if i + bytes.size > TableSpec.maxCount then throw <| atRow s!"more than {TableSpec.maxCount} entries"

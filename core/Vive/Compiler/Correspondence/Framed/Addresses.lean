@@ -30,7 +30,7 @@ def storagePath (script : Frame.Script) (path : String × List String) :=
 
 /-- A quoted byte operand has a static descriptor but no lexical owner. -/
 def literal? : Surface.Expr → Option String
-  | .unary { text := "edit", .. } (.name t) => if t.text.startsWith "\"" then some t.text else none
+  | .unary { text := "edit", .. } (.name t) => if Core.ByteLiterals.quoted t.text then some t.text else none
   | _ => none
 
 def direct (script : Frame.Script) (scope : PlaceScope) : Surface.Expr → Option (String × List String)

@@ -124,7 +124,7 @@ theorem Qualified.span (q : Qualified bare stem s v t) : Span s t := by
     exact ((Span.advance.trans .advance).trans .advance).trans fields.span
   · exact q.span
 
-def Quoted (word : String) := word.startsWith "\""
+abbrev Quoted := Vive.Core.ByteLiterals.quoted
 def NumericOrBound (word : String) :=
   (word.front.isDigit ∨ (Frame.Codes.qualified? word).isSome) ∨
     (word.front = '[' ∧ word.back = ']') ∨ (word.front = '(' ∧ word.back = ')')
@@ -139,7 +139,7 @@ def Value (s : Cursor) (v : String) (t : Cursor) (bare := false) : Prop :=
 theorem value_iff : Reads (Frame.Family.value bare) s v t ↔ Value s v t bare := by
   simp only [Frame.Family.value,Value,Quoted,NumericOrBound,reads_bind,reads_take]
   simp only [and_assoc,exists_and_left,exists_eq_left']
-  by_cases q : (token s).text.startsWith "\""
+  by_cases q : Vive.Core.ByteLiterals.quoted (token s).text
   · simp only [q,↓reduceIte]
     cases Vive.Core.ByteLiterals.decode (token s).text <;> simp [Except.isOk,Except.toBool]
   · simp only [if_neg q,pure_bind]

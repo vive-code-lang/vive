@@ -8,7 +8,7 @@ namespace ViveProofs.Parser.Layout.Emission
 open Vive.Surface
 open Vive.Surface.Frame.Logical.Layout.Line (byteKeys byteChoices alternatives)
 
-def Quoted (t : Token) := t.text.startsWith "\""
+def Quoted (t : Token) := Vive.Core.ByteLiterals.quoted t.text
 
 inductive Keys : List Token → List Token → Prop
   | last (key : Quoted k) : Keys [k] [k]

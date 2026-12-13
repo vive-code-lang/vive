@@ -159,8 +159,11 @@ inductive Leading (pos : Nat) where
   | .unfinished => failAt path site "S_SYNTAX" "unterminated block comment"
   | .visible b =>
     let next := Offset.first pos
-    if physical && (b == ascii '"' || b == ascii '`') then
-      match quoteEnd source b next (column+1) false with
+    let binary := b == ascii 'b' && byteAt source next.val == ascii '"'
+    if binary || (physical && (b == ascii '"' || b == ascii '`')) then
+      let mark := if binary then ascii '"' else b
+      let start := if binary then next.add 1 else next
+      match quoteEnd source mark start (if binary then column+2 else column+1) false with
       | some (i,col) =>
         let spelling := source.extract ⟨pos⟩ ⟨i.val⟩
         continueAt i line col (some spelling)

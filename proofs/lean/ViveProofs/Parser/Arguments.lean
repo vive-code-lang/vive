@@ -232,7 +232,7 @@ private theorem ite_bind {cond : Prop} (p q : Parse α) (f : α → Parse β) [D
 def headWords := ["[", ".", "..", "if", "!", "-", "~", "match", "await", "spawn", "true", "false", "("]
 
 private theorem implementation {word : String} (name : word ∉ headWords) (digit : tok.text.front.isDigit = false)
-    (plain : (mode && tok.text.startsWith "\"") = false) :
+    (plain : (mode && Vive.Core.ByteLiterals.quoted tok.text) = false) :
     primary tok mode word = (do
       let root ← applicationName (← identifier)
       let xs ← loop field #[]
@@ -349,7 +349,7 @@ private theorem member_iff (xs s y t) : Reads (field xs) s y t ↔ Member xs s y
     | more dot part => exact .inl ⟨dot,part.1,_,part.2,rfl⟩
 
 theorem qualified_iff {word : String} (ordinaryName : word ∉ headWords)
-    (digit : (token s).text.front.isDigit = false) (plain : (mode && (token s).text.startsWith "\"") = false) :
+    (digit : (token s).text.front.isDigit = false) (plain : (mode && Vive.Core.ByteLiterals.quoted (token s).text) = false) :
     Reads (primary (token s) mode word) s e t ↔ Qualified mode ReadExpr s e t := by
   rw [implementation ordinaryName digit plain]
   simp only [reads_bind,reads_identifier,application_iff,loop_iff,Steps.congr member_iff,reads_record,arguments_iff,

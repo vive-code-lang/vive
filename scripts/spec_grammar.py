@@ -24,7 +24,7 @@ META = re.compile(
 )
 SOURCE = re.compile(
     r'(?P<skip>\s+|#[^\n]*|//[^\n]*|/\*[\s\S]*?\*/)'
-    r'|(?P<quoted>"(?:[^"\\\n]|\\(?:["\\nrt0]|x[0-9A-Fa-f]{2}|u\{[0-9A-Fa-f]+\}))*")'
+    r'|(?P<quoted>b?"(?:[^"\\\n]|\\(?:["\\nrt0]|x[0-9A-Fa-f]{2}|u\{[0-9A-Fa-f]+\}))*")'
     rf'|(?P<FLOAT>{DIGITS}(?:\.{DIGITS}(?:{EXPONENT})?|{EXPONENT}))'
     rf'|(?P<INT>0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*|{DIGITS})'
     rf'|(?P<IDENT>{IDENT.pattern})'
@@ -56,23 +56,17 @@ class Token(NamedTuple):
 
 def string_kind(word, offset):
     """Classify a quoted spelling after SOURCE checks each escape's shape."""
-    has_bytes = False
-    has_scalars = False
+    binary = word.startswith('b')
     for digits, escape in re.findall(r'\\(?:u\{([0-9A-Fa-f]+)\}|(.))', word):
         if digits:
+            if binary:
+                raise SourceError(offset, 'Unicode escape in byte literal')
             scalar = int(digits, 16)
             if scalar > 0x10FFFF or 0xD800 <= scalar <= 0xDFFF:
                 raise SourceError(offset, 'invalid Unicode scalar in source string')
-            has_scalars = True
-        elif escape == 'x':
-            has_bytes = True
-    if has_bytes and has_scalars:
-        raise SourceError(offset, 'mixed byte and scalar escapes in source string')
-    if has_bytes:
-        return 'BYTE-STRING'
-    if has_scalars:
-        return 'STRING'
-    return 'quoted'
+        elif escape == 'x' and not binary:
+            raise SourceError(offset, 'byte escape in text literal')
+    return 'BYTE-STRING' if binary else 'quoted'
 
 
 def pieces(pattern, text):

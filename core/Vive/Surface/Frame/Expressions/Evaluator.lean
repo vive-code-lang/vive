@@ -197,7 +197,7 @@ private def selectFrom (slot : Expr) : Expr → Expr
     refer to its extent or address. Reuse any existing result place. -/
 def Evaluator.valuePlace (eval : Evaluator) (e : Expr) : Compile String := do
   let value ← eval.value e
-  if value.startsWith "\"" then return ← assignSlot e.site (some (← freshSlot "bytes")) value
+  if Core.ByteLiterals.quoted value then return ← assignSlot e.site (some (← freshSlot "bytes")) value
   return value
 
 /-- Lower the producer once, at its usual operand position. Every

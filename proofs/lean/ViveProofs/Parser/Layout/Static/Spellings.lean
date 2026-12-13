@@ -142,7 +142,7 @@ theorem computed_iff :
     initializer supplies an unsigned word or the member named by that word. -/
 def Initializer (books : Frame.DeclarationFamily.BookSource) (path : String) (ts : Array Token)
     (site : Site) (text : String) :=
-  if ts.size == 1 && ts[0]!.text.startsWith "\"" then
+  if ts.size == 1 && Vive.Core.ByteLiterals.quoted ts[0]!.text then
     text = ts[0]!.text ∧ ∃ bytes, Grammar.ByteLiterals.Literal text bytes
   else ∃ n, Fits n ∧ BindingValue books path ts site n text
 

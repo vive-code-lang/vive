@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ByteLiterals.Decode
 import Vive.Surface.Frame.Logical.Conditional
 import Vive.Surface.Frame.Family.Private
 import Vive.Surface.IntegerOp
@@ -115,12 +116,12 @@ def transfer (line : Array Token) (opens indented : Bool) :=
 
 def byteKeys (seen : List Token) : List Token → Option (List Token)
   | [] => none
-  | [key] => if key.text.startsWith "\"" then some (key :: seen).reverse else none
+  | [key] => if Core.ByteLiterals.quoted key.text then some (key :: seen).reverse else none
   | key :: bar :: rest =>
-    if key.text.startsWith "\"" && bar.text == "|" then byteKeys (key :: seen) rest else none
+    if Core.ByteLiterals.quoted key.text && bar.text == "|" then byteKeys (key :: seen) rest else none
 
 def byteChoices (line : Array Token) (i : Nat) :=
-  if line[0]!.text.startsWith "\"" && i > 1 && line.size == i+2 && line.back!.text.front.isDigit then
+  if Core.ByteLiterals.quoted line[0]!.text && i > 1 && line.size == i+2 && line.back!.text.front.isDigit then
     byteKeys [] (line.extract 0 i).toList
   else none
 
