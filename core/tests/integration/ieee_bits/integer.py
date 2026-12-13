@@ -110,6 +110,7 @@ def saturating_integer(lib):
     policies = [
         ('f32_bits_to_saturating_int', 'f', 23, 127, 64, False),
         ('f64_bits_to_saturating_int', 'd', 52, 1023, 64, False),
+        ('saturate32', 'f', 23, 127, 32, False),
         ('flush_high', 'f', 23, 127, 32, True),
     ]
     for name, fmt, fraction, bias, carrier, flush_high in policies:
@@ -122,7 +123,7 @@ def saturating_integer(lib):
         for x in (0.5, 1.5, 2.5, 127.5, 255.5, 2**fraction, 2**(fraction + 1), 2**31, 2**32, 2**63, 2**64):
             bits = int.from_bytes(struct.pack('<' + fmt, x), 'little')
             values.update((bits - 1, bits, bits + 1))
-        widths = (1, 8, 32, 64, fraction, fraction + 1, fraction + 2)
+        widths = {1, 8, 32, carrier, fraction, fraction + 1, fraction + 2}
         destinations = [(8, 1)] if flush_high else list(product(widths, (0, 1)))
         for mag, negative in product(values, (0, sign)):
             bits = mag | negative
@@ -141,7 +142,7 @@ def saturating_integer(lib):
                     out = C.c_uint64()
                     args = (bits, direction) if flush_high else (bits, count, signed, direction)
                     assert fn(*args, out)
-                    assert out.value == value % (1 << carrier), (fmt, hex(bits), count, signed, direction)
+                    assert out.value == value % (1 << carrier), (name, hex(bits), count, signed, direction)
                     if fmt == 'f' and not flush_high and count == 8 and signed:
                         result = C.c_int8()
                         assert byte(bits, direction, result) and result.value == value

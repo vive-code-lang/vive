@@ -18,7 +18,7 @@ pub fragment BinaryFloatParts syntax precision syntax fraction syntax carrier sy
   one = (inf - normal) >> 1
   bias = one >> fraction
   encoded := carrier(raw & carrier.max)
-  neg := (encoded >> carrier(precision - 1)) & 1
+  neg := (encoded >> (precision - 1)) & 1
   mag := encoded & carrier(sign - 1)
 
 pub fragment OutwardDirection syntax negative place away
@@ -149,15 +149,15 @@ static for convert up in [f64_ceil_u64 1, f64_trunc_u64 0]
     guard (bits ^ f64.msb_mask) < one
     return 0
 
-pub fragment SaturateIntegerBits bits width signed direction place value syntax format syntax carrier syntax flush_subnormals syntax nan_to_max syntax truncating local fraction capacity sign normal inf nan one bias neg mag top exponent fixed shift mask adjustment away rounded tiny upper carry sign_mask
+pub fragment SaturateIntegerBits bits width signed direction place value syntax format syntax carrier syntax flush_subnormals syntax nan_to_max syntax truncating local fraction capacity sign normal inf nan one bias neg mag top exponent fixed shift mask adjustment away rounded tiny upper overflow sign_mask
   let away bias inf nan normal one sign:word
   fraction := format.fraction_bits
   capacity := carrier.bit_width
   expand BinaryFloatParts format.bit_width fraction carrier bits ..
   # Reserve one bit for a rounding carry.
   top := capacity - 2 + truncating
-  exponent := mag >> carrier(fraction)
-  fixed := ((mag & carrier(normal - 1)) | carrier(normal)) << carrier(top - fraction)
+  exponent := mag >> fraction
+  fixed := ((mag & carrier(normal - 1)) | carrier(normal)) << (top - fraction)
   shift := (carrier(bias + top) -% exponent) & carrier(capacity - 1)
   mask := (carrier(1) << shift) - 1
   adjustment := (mask >> 1) + ((fixed >> shift) & 1)
@@ -167,23 +167,21 @@ pub fragment SaturateIntegerBits bits width signed direction place value syntax 
   rounded := (fixed +% adjustment) >> shift
   # The low exponent threshold is 0.5 for rounding and 1 for truncation.
   if exponent < bias - 1 + truncating
-    tiny := if flush_subnormals then word(exponent) else word(mag)
+    tiny := if flush_subnormals then exponent else mag
     rounded = if tiny != 0 && direction == away then 1 else 0
   # The upper half of the unsigned carrier has no representable fractions.
   if truncating == 0 && signed == 0 && exponent == bias + top + 1 then rounded = fixed << 1
 
-  upper := (carrier(carrier.max) >> carrier(capacity - width)) >> carrier(signed)
-  # An integer with more value bits than source fraction bits cannot round
-  # across its upper bound. Only the exponent threshold below can overflow.
-  carry := word(truncating == 0 && width <= fraction + signed && rounded > upper)
+  upper := (carrier.max >> (capacity - width)) >> signed
+  # Below the exponent limit, only rounding a fraction can overflow.
+  overflow := (truncating == 0 && width <= fraction + signed && rounded > upper) || exponent >= bias + width - signed
   sign_mask := 0 -% neg
   rounded = (rounded ^ sign_mask) -% sign_mask
-  if carry != 0 || exponent >= carrier(bias + width - signed)
-    # At full signed width the two endpoint encodings are adjacent.
-    rounded = if truncating == 0 && width == capacity then upper +% neg else upper ^ sign_mask
+  # For signed results the complement of upper is the sign-extended lower bound.
+  if overflow then rounded = upper ^ sign_mask
   if neg != 0 && signed == 0 then rounded = 0
-  if mag > carrier(inf) then rounded = if nan_to_max then upper else 0
-  value = word(rounded)
+  if mag > inf then rounded = if nan_to_max then upper else 0
+  value = rounded
 
 pub family SaturatingInteger convert format carrier flush_subnormals nan_to_max
   pub fn convert(bits width signed direction:word) -> value:word
