@@ -42,10 +42,8 @@ pub family BinaryOrder fp sign mask
   # A single NaN yields the numeric operand. Two NaNs yield the canonical quiet NaN.
   static for kind minimum in [min 1, max 0]
     pub fn {fp}_bits_{kind}_number left right -> bits
-      let x y:word
-      x y = each [left right] & mask
-      let ax ay:word
-      ax ay = each [x y] & (sign -% 1)
+      x y := each [left right] & mask
+      ax ay := each [x y] & (sign -% 1)
       expand SelectFloatExtremum bits x y sign mask fp minimum
       select.lt other fp.inf.bits ax fp.nan.bits x
       select.lt bits fp.inf.bits ax y bits
@@ -63,13 +61,7 @@ static for F in [f32, f64]
 # Maximum unsigned key wins. Invert the order for a minimum.
 pub family FloatNumberKey method U inf
   pub fn method bits reverse:U -> key:U
-    static top := U.bit_width - 1
-    static low := U.msb_mask - 1
-    let magnitude flip missing:U
-    magnitude = bits & low
-    flip = (0 -% (bits >>% top) & low) | U.msb_mask
-    key = bits ^ flip ^ reverse
-    # Both magnitudes fit below the sign bit. The high bit of their
-    # difference therefore marks a NaN, whose key must lose either way.
-    missing = (inf -% magnitude) >>% top
-    key &= missing -% 1
+    top:U := U.bit_width -% 1
+    negative := 0 -% (bits >>% top)
+    ordered := bits ^ (U.msb_mask | negative) ^ reverse
+    return if (bits & ~U.msb_mask) > inf then 0 else ordered

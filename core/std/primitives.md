@@ -589,8 +589,8 @@ In both directions, a NaN contributes zero. If the sequence is empty
 or contains only NaNs, the example returns a canonical NaN. Negative
 zero ranks immediately below positive zero.
 
-The family takes the name of the key function, the unsigned storage
-type and the encoding of positive infinity. For example, use
+The family takes the name of the key function, an unsigned storage
+type or its alias, and the encoding of positive infinity. For example, use
 `instantiate FloatNumberKey half u16 0x7c00` for binary16.
 The sign must occupy the top bit, and larger magnitudes than infinity
 must denote NaNs. Supply zero or the storage type's maximum as the
@@ -602,6 +602,8 @@ Each reads its input once and masks it to the width of `F`. Choose
 `u16` for raw binary16 or bfloat16 encodings.
 
 Use [ieee_bits.vive](ieee_bits.vive) to classify encodings with integer operations.
+`f64_bits_ge(x, y)` returns 1 when `f64.from_bits(x) >= f64.from_bits(y)`
+and 0 otherwise. Both zeros compare equal and either NaN makes it false.
 `f32_bits_is_nan(raw)` returns 1 for a quiet or signaling NaN and 0 otherwise.
 `f32_bits_canonical(raw)` replaces any NaN with `f32.nan.bits`. It returns
 the original word for every other encoding, including both zeros and both

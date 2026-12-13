@@ -17,6 +17,7 @@ def order(lib, width, infinity, quiet):
     noise = 0xdeadbeef00000000 if width == 32 else 0
     out = C.c_uint64()
 
+    ge = word_op(lib, 'f64_bits_ge', 2) if width == 64 else None
     key = word_op(lib, f'f{width}_bits_sort_key')
     restore = word_op(lib, f'f{width}_bits_from_sort_key')
     rank = getattr(lib, f'vive_rank{width}')
@@ -57,6 +58,8 @@ def order(lib, width, infinity, quiet):
                     y if b < a else x, y if a < b else x]
         assert compare(x, y, *results) and [v.value for v in results] == expected, (width, x, y)
         assert not_less(x, y) == (not a < b)
+        if ge:
+            assert ge(x, y, out) and out.value == (a >= b)
         if math.isnan(a) or math.isnan(b):
             lo = hi = quiet if math.isnan(a) and math.isnan(b) else y if math.isnan(a) else x
         elif a == b == 0:

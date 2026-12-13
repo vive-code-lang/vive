@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.ieee_order (FloatNumberKey)
-instantiate FloatNumberKey rank32 u32 f32.inf.bits
+type Bits32 = u32
+instantiate FloatNumberKey rank32 Bits32 f32.inf.bits
 instantiate FloatNumberKey rank64 u64 f64.inf.bits
 
 type Sample<T> = T

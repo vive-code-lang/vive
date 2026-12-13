@@ -7,9 +7,7 @@ places: word
 static for F I fraction in IEEEFormats
   static infinity := I.msb_mask - (1 << fraction)
   static quiet := infinity | (1 << (fraction - 1))
-  pub fn {F}_bits_is_finite bits -> yes
-    exponent := bits & infinity
-    select.eq yes exponent infinity 0 1
+  pub fn {F}_bits_is_finite bits -> yes => (bits & infinity) != infinity
 
   # Inspect the integer representation, including signaling NaNs. Keep
   # all input bits on other encodings, including infinities and signed zeros.
@@ -40,26 +38,8 @@ pub fn f32_bits_flush bits -> value
   sign := bits & f32.msb_mask
   select.lt value magnitude 0x800000 sign bits
 
-# Finite magnitudes are ordered as unsigned words. Negative encodings reverse
-# that order. Both zero encodings compare equal and neither NaN compares true.
-pub fn f64_bits_ge left right -> yes
-  a := left & i64.max
-  guard f64.inf.bits >= a else miss
-  b := right & i64.max
-  guard f64.inf.bits >= b else miss
-  a |= b
-  guard a != 0 else hit
-  if left < f64.msb_mask
-    guard right < f64.msb_mask -> ascending, hit
-  guard right < f64.msb_mask -> miss, descending
-  ascending:
-  guard left < right -> miss, hit
-  descending:
-  guard right >= left else miss
-  hit:
-  return 1
-  miss:
-  yes = 0
+# Compare the stored encodings without consulting the host FP environment.
+pub fn f64_bits_ge left right -> yes => f64.from_bits(left) >= f64.from_bits(right)
 
 # Test the complete little-endian binary32 fields in a byte view. Ignore the
 # final one to three bytes, which cannot contribute an arithmetic operand.
