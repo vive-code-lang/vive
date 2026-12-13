@@ -445,6 +445,9 @@ signatures the reader can resolve before instantiation. A heading such as
 default for `x`. Query the instantiated worker to see its concrete name.
 For `signature Args(x:word=3)`, look for `..Args` even if the family
 declares no worker. The caller can splice the group into its own worker.
+For `frame Counter n:word x:word`, compare `frames.Counter.names`
+as well as `slots`. Swapping two word slots changes which value a
+positional call receives first.
 `data` lists the family’s readable type and code declarations in order,
 with the same placeholders. For example, `CompactFloatCodec` shows the
 fields of the `Decoder` and `Encoder` records it generates.

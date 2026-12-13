@@ -38,14 +38,10 @@ private abbrev Captured := Std.HashMap String (Option Fixed)
 private abbrev UseId := Origin × List (String × Option Fixed) × List String
 private abbrev Operand := Frame.DeclarationFamily.Operand
 
-private structure Reads where
+private structure Reads extends Generated where
   visited : Std.HashSet UseId := {}
   reports : Std.HashMap UseId Json := {}
   signatures : Array Frame.DeclarationFamily := #[]
-  scopes : Scopes := {}
-  headers : Array Heading := #[]
-  data : Array Source.Declaration := #[]
-  patterns : Array (Nat × String) := #[]
   types : List String := []
   expansions : Array Json := #[]
 
@@ -337,10 +333,14 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
     let local_ := region.inputs
     if let some row := rows[j]? then
       if Source.Rows.topLevel row.slice && dataHead row.slice then
-        let .ok (next,.group _ ds) := ctx.get.plan env row | do
+        let .ok (next,entry) := ctx.get.plan env row | do
           unread := j :: region.settings ++ unread
           continue
         regions := regions.set! k {region with env := next}
+        let .group _ ds := entry | do
+          if let frame :: _ := next.frames then
+            modify fun r => {r with frames := r.frames.push (j,frame)}
+          continue
         let types := if !needed then [] else ds.toList.flatMap fun d =>
           let (name,ts) := dataTypes d
           annotationTypes f (b.providers f.file) passed b.providers (ts.map Frame.TypeNames.expandNotation)
@@ -502,7 +502,7 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
         types := contract.types ++ types
         signatures := signatures.push contract.data
       unless signatures.isEmpty do row := row.setObjVal! "signatures" (.arr signatures)
-      row := reads.scopes.report row f (display?.getD {}) reads.headers reads.data reads.patterns
+      row := reads.toGenerated.report row f (display?.getD {})
       unless reads.expansions.isEmpty do row := row.setObjVal! "expansions" (.arr reads.expansions)
       let constants := templateConstants f bindings (decls? := some reads)
       unless constants.isEmpty do row := row.setObjVal! "constants" (Json.mkObj constants)

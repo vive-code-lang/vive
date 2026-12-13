@@ -400,9 +400,13 @@ labels show their numbers. The reader expands shared field types and
 normalizes spacing in type arguments. Field types,
 borrow origins and alias targets can reach private types. Code reads
 in their dimensions contribute to `constants`.
+A family's `frames` lists the layouts it generates. Each layout
+adds `names` in slot order because the instantiating file owns every
+field, including those it does not expose. Layouts with interpolated
+members or states appear in `patterns`.
 `selections` lists declaration-level `static for`, `static if`,
 `static else` and `namespace` blocks in source order. Each shows the
-`selector` and its own `headers`, `data`, `patterns` and nested `selections`.
+`selector` and its own `headers`, `data`, `frames`, `patterns` and nested `selections`.
 Worker names in a namespace heading are local. For example, `read` in
 `namespace scale` publishes `scale_read`. An input group named `Args`
 in that block is still `..Args`. A child can replace

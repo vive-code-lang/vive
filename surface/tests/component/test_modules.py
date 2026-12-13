@@ -792,6 +792,30 @@ pub family Build name
             with self.assertRaises(Diagnostic):
                 request('run', **call)
 
+    def test_generated_frame_slot_order_affects_a_positional_call(self):
+        source = """pub family Build name
+  frame {name} n:word x:word
+    state ready n x
+"""
+        args = dict(path='root.vive', files={'data.vive': source})
+        query = dict(args, source='pub import data (Build)')
+        call = dict(args, entry='answer', source="""import data (Build)
+instantiate Build Counter
+proc fill(%Counter.empty) -> %Counter.ready
+  n = 42
+  x = 3
+pub fn answer():word
+  let first:word
+  let second:word
+  invoke fill(first, second)?
+  return first
+""")
+        before = request('api', **query)['fingerprint']
+        self.assertEqual(request('run', **call)['observation']['result'], 42)
+        args['files']['data.vive'] = source.replace('n:word x:word', 'x:word n:word')
+        self.assertNotEqual(before, request('api', **query)['fingerprint'])
+        self.assertEqual(request('run', **call)['observation']['result'], 3)
+
     def test_family_exports_a_constructor_with_a_private_field_type(self):
         source = """type Width = word
 pub family Build name

@@ -4221,6 +4221,9 @@ even if the selected exports do not use them. For `%Deque.capacity`,
 to zero-based positions, and `states.capacity` lists the live positions.
 Removing an exposed field or a state can break a caller without changing
 any procedure’s entry or exit.
+A layout inside a family or a selection also lists the slot `names`.
+The file that instantiates it owns the layout and can use unexposed
+fields. Look under `patterns` for interpolated members and states.
 
 Procedure facts include the defining owner and name in `definition`.
 Each method binding reports the obligations, effects and guarantees of

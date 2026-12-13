@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.FrameFacts
 import Vive.Source.Headers
 import Vive.Source.Headers.Render
 import Vive.Surface.Driver.FrameSignature
@@ -145,7 +146,7 @@ def Scopes.line (g : Scopes) (f : Frame.DeclarationFamily) (identity : Thunk Fra
   else s.drop indent
 
 def dataHead (row : Substring) :=
-  Source.Headers.productHead row || Source.codesHead row || Source.staticTable row
+  Source.Headers.productHead row || Source.codesHead row || Source.staticTable row || Source.RowHead.begins row ["frame"]
 
 def dataTypes (d : Source.Declaration) : String × List String :=
   match (Source.recordModifiers d.header.words).2.2 with
@@ -230,8 +231,16 @@ def patternTypes (text : String) (bindings : Frame.Substitution.Bindings) : Stri
     if let .ok (some ty,_) := Pass.finish read {path := "",tokens,pos := i} then out := ty :: out
   return (declarationKey text,out)
 
+structure Generated where
+  scopes : Scopes := {}
+  headers : Array Heading := #[]
+  data : Array Source.Declaration := #[]
+  frames : Array (Nat × FrameSyntax.Frame) := #[]
+  patterns : Array (Nat × String) := #[]
+
 private structure Declarations where
   headers : Array Json := #[]
+  frames : List (String × Json) := []
   data : Array String := #[]
   patterns : Array String := #[]
   selections : List Json := []
@@ -241,14 +250,15 @@ private def Declarations.addTo (d : Declarations) (row : Json) (defs : Array Str
   let mut out := row
   unless defs.isEmpty do out := out.setObjVal! "bindings" (toJson defs)
   unless d.headers.isEmpty do out := out.setObjVal! "headers" (.arr d.headers)
+  unless d.frames.isEmpty do out := out.setObjVal! "frames" (Json.mkObj d.frames)
   unless d.data.isEmpty do out := out.setObjVal! "data" (toJson d.data)
   unless d.patterns.isEmpty do out := out.setObjVal! "patterns" (toJson d.patterns)
   unless d.selections.isEmpty do out := out.setObjVal! "selections" (toJson d.selections)
   return out
 
-def Scopes.report (g : Scopes) (row : Json) (f : Frame.DeclarationFamily) (spell : Frame.TypeNames) (headers : Array Heading)
-    (data : Array Source.Declaration) (patterns : Array (Nat × String)) : Json := Id.run do
-  if headers.isEmpty && data.isEmpty && patterns.isEmpty then return row
+def Generated.report (issued : Generated) (row : Json) (f : Frame.DeclarationFamily) (spell : Frame.TypeNames) : Json := Id.run do
+  let ⟨g,headers,data,frames,patterns⟩ := issued
+  if headers.isEmpty && data.isEmpty && frames.isEmpty && patterns.isEmpty then return row
   let display := fun site =>
     let bound := fun key => (g.at? site).elim (f.names.contains key) (·.bindings.contains key)
     spelling bound f.body[site]!
@@ -267,6 +277,16 @@ def Scopes.report (g : Scopes) (row : Json) (f : Frame.DeclarationFamily) (spell
     let site := decl.header.number-1
     let group := g.sites[site]?.getD 0
     output := output.modify group fun d => {d with data := d.data.push (dataText (display site) decl)}
+  for (site,frame) in frames do
+    let rows := declarationRows f.body site true
+    let fields := (Source.nominalTokens rows[0]!.toSubstring).drop 2
+    if fields.any (·.contains '{') || (rows.extract 1 rows.size).any (·.contains '{') then
+      if let some row := pattern f.body site then patterns := patterns.push row
+      continue
+    -- The instantiating file owns the layout and can name even unexposed fields.
+    let names := toJson (frame.fields.map (·.name))
+    let item := (display site frame.name,(Compiler.frameLayout frame).setObjVal! "names" names)
+    output := output.modify (g.sites[site]?.getD 0) fun d => {d with frames := item :: d.frames}
   for (site,text) in patterns.qsort (fun a b => a.1 < b.1) do
     output := output.modify (g.sites[site]?.getD 0) fun d => {d with patterns := d.patterns.push text}
   for j in [1:g.groups.size] do

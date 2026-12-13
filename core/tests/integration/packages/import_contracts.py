@@ -485,6 +485,11 @@ pub fragment Copy(v, place dest)
         "slots": ["owner", "word", "vacant"], "exposed": {"n": 1}, "states": {"ready": [0, 1]}}
     assert layout == capture(frame.replace("n data", "data n").replace("data", "private_slot"))
     assert layout != capture(frame.replace("ready n data", "ready n"))
+    generated = "pub family PoolLayout\n" + "".join("  " + row for row in frame.splitlines(True)[:3])
+    old = capture(generated)
+    assert old == capture(generated.replace("n data", "data n"))
+    # The instantiating file can use every field of its generated layout.
+    assert old != capture(generated.replace("data", "private_slot"))
 
     # A generated header uses the defining file's defaults and private aliases.
     typed = "type Width = u16\nsignature: x:Width\npub family Typed name\n  pub fn name(x):word => word(x)\n"

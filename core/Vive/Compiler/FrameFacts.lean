@@ -7,7 +7,7 @@ open Lean
 
 /-- A client can name the exposed fields and every declared state.
     Ordinals describe the storage without revealing private field names. -/
-private def layout (f : FrameSyntax.Frame) : Json :=
+def frameLayout (f : FrameSyntax.Frame) : Json :=
   let positions := fun (names : List String) => f.fields.zipIdx.filter fun (field,_) => names.contains field.name
   let exposed := (positions f.exposed).map fun (field,n) => (field.name,toJson n)
   let states := f.states.map fun (name,live) => (name,toJson ((positions live).map Prod.snd))
@@ -21,7 +21,7 @@ def namedFrameFacts (files : Source.Files) (modules : List Source.Module) : Exce
   let frames ← match bound with
     | some imports => pure imports.frames.values
     | none => Frontend.Layouts.frames modules -- A physical file can skip the header pass.
-  return frames.map fun f => (f.name,layout f)
+  return frames.map fun f => (f.name,frameLayout f)
 
 def frameSection (frames : List (String × Json)) (entries? : Option (Array Source.Declaration) := none) :
     List (String × Json) := Id.run do
