@@ -23,7 +23,8 @@ open C.Service.Body.Scheduling (Granularity)
 open C.Service.Body.Parser (Selection select)
 variable {c : Product p trusted opts}
 
-def fromSelection (u : C.TranslationUnit) (src : Selection) : Backend :=
+/-- Inlining lets the order and history checks share the same parsed definitions. -/
+@[inline] def fromSelection (u : C.TranslationUnit) (src : Selection) : Backend :=
   ⟨src.observe,C.Service.Body.Parser.compile u src⟩
 
 def backendFor (u : C.TranslationUnit) (target : Profile) := fromSelection u (select u target)
