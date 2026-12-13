@@ -1,11 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Objects.Integer
+import ViveProofs.Renderer.Words.Narrow
+import ViveProofs.Renderer.Words.Progress
 import Vive.Core.Native.ObjectC.Partition.Transfer
 
 namespace ViveProofs.Renderer.Objects.Member
 open Vive Core Reference Native ObjectC.Machine
 open C.Objects.Locals (Member)
-open ObjectC.Partition (homes inputs Calculation Ready)
+open ObjectC.Partition (homes inputs Ready)
 open C.Objects (encode memcpy)
 open Arithmetic (InRange meaning meaning_range)
 
@@ -123,32 +125,6 @@ private theorem facts (st : Match ctx base m s c) (hidden : ctx.vars.length ≤ 
     (operand st hidden old types.2.2 rhs (right_domain ctx op y))
   exact ⟨a,b,eq,target,fun decls => ⟨l decls,r decls⟩⟩
 
-private theorem runs (st : Match ctx base m s c) (hidden : ctx.vars.length ≤ slot) (old : Prior f slot s c v) (types : inputs ctx slot f op x y)
-    (step_ : Calculation ctx slot d op x y yes no f body)
-    (writable_ : Writable (f.store ctx.vars c) (f.address ctx.vars) place op.dst.rep)
-    (home : (homes ctx slot f).place d = some place)
-    (ran : runOp policy s m (.scalar d (.integer op x y)) = .ok out) :
-    let store := f.store ctx.vars c
-    let addr := f.address ctx.vars
-    ∃ a b, out = resultOf d op.dst s m (meaning op a b) ∧
-      body.exec addr store = some (finish store addr place op.dst.rep (C.label yes) (C.label no) (meaning op a b)) := by
-  obtain ⟨value,writes⟩ := writable_
-  cases step_ with
-  | checked same cert =>
-    obtain ⟨a,b,eq,target,reads⟩ := facts st hidden old types cert.inputs home ran
-    rw [←target] at writes
-    have ready : Reads (f.store ctx.vars c) (f.address ctx.vars) cert.args op.src op.rightRep op.dst.rep a b :=
-      ⟨(reads _).1,(reads _).2,value,writes⟩
-    have did := block_correct (yes := C.label yes) (no := C.label no) cert.selected (commonType same) types.1 ready
-    rw [←Option.some.inj cert.parsed,target] at did
-    exact ⟨a,b,eq,did⟩
-  | plain common cert =>
-    obtain ⟨a,b,eq,target,reads⟩ := facts st hidden old types cert.inputs home ran
-    rw [←target] at writes
-    obtain ⟨v,ans,did⟩ := Plain.runs (yes := C.label yes) cert.selected common (fun _ => rfl) (reads []).1 (reads []).2 writes
-    rw [←Option.some.inj cert.parsed,target] at did
-    exact ⟨a,b,eq,by rw [ans];exact did⟩
-
 private theorem restore (size : c.size = vs.length) (value : C.Scalar.Cell) :
     C.Objects.Machine.restore c (C.Scalar.put (C.Objects.Machine.project vs c) vs.length value) = c := by
   apply Array.ext
@@ -162,14 +138,127 @@ private theorem put (store : C.Scalar.Store) (i : Nat) (old fresh : C.Scalar.Cel
   funext j
   by_cases same : i = j <;> simp [C.Scalar.put,same]
 
+/-- The same word expression may name both the in-place member
+    and declared scalar cells of this activation. -/
+private theorem wordValue (st : Match ctx base m s c) (old : Prior f slot s c v)
+    (wide : f.rep = IntDomain.word.rep)
+    (expr : (ObjectC.Partition.wordHomes ctx slot f).arg a = some e) (got : readArg s a = .ok w) :
+    Workers.WordVal ((C.Scalar.State.enter [] (f.store ctx.vars c)).lookup (f.address ctx.vars)) e w := by
+  cases a with
+  | lit bits =>
+    cases expr
+    cases got
+    exact eval_literal (word_range w)
+  | reg i =>
+    obtain ⟨u,live,eq⟩ := Result.bind_ok got
+    cases u <;> cases eq
+    obtain ⟨p,at_,end_⟩ := Option.bind_eq_some.mp expr
+    cases end_
+    by_cases member_ : i = slot
+    · subst i
+      simp [ObjectC.Partition.wordHomes] at at_
+      subst p
+      have read_ : readInteger s (.reg slot) = .ok w := by simp [readInteger,live,bind,Except.bind,pure,Except.pure]
+      have repr := old.value _ read_
+      have fits : InRange IntDomain.word.rep v := wide ▸ old.range
+      have same : (w.toNat : Int) = v := repr ▸ Workers.decoded v fits
+      simp [ObjectC.Partition.wordHomes,Workers.WordVal,Renderer.Eval,C.Scalar.Expr.eval,C.Scalar.State.lookup,C.Scalar.State.enter,
+        Member.address,Member.store,C.Scalar.put,old.initial,wide,same]
+      rfl
+    · simp only [ObjectC.Partition.wordHomes,if_neg member_] at at_
+      obtain ⟨home,shape⟩ := Scope.access at_
+      obtain ⟨_,pos,has⟩ := st.live (Scope.bound home) live
+      rw [shape.1] at has
+      cases has with
+      | number item _ =>
+        cases item
+        obtain ⟨_,_,store⟩ := projected (c := c) shape home
+        have apart : p ≠ f.place := by rintro rfl; exact Scope.direct home rfl
+        have small := Scope.bound home
+        simp [ObjectC.Partition.wordHomes,Workers.WordVal,Renderer.Eval,C.Scalar.Expr.eval,C.Scalar.State.enter,C.Scalar.State.lookup,
+          Member.address,apart,Scope.index home,Member.store,C.Scalar.put,show ctx.vars.length ≠ i by omega,
+          store,pos,C.Objects.Machine.unpack,C.Objects.Machine.ctype,
+          show C.Scalar.CType.fixed IntDomain.word.rep = .u64 from rfl,Workers.word_cast,intWord_nat]
+
+open ObjectC.Partition (MemberUpdate)
+open ScalarC.Workers (Formula)
+
+private theorem evaluated (st : Match ctx base m s c) (hidden : ctx.vars.length ≤ slot) (old : Prior f slot s c v)
+    (trace : Reference.History p policy q init pc s) (available : ∀ form : Formula, action = form.source d → Words.Readable s form)
+    (step_ : MemberUpdate ctx q pc slot d yes no f domain action body)
+    (writable_ : Writable (f.store ctx.vars c) (f.address ctx.vars) place domain.rep)
+    (home : (homes ctx slot f).place d = some place)
+    (ran : runOp policy s m action = .ok out) :
+    let store := f.store ctx.vars c
+    let addr := f.address ctx.vars
+    ∃ value, out = resultOf d domain s m value ∧ (∀ n, value = some n → InRange domain.rep n) ∧
+      body.exec addr store = some (finish store addr place domain.rep (C.label yes) (C.label no) value) := by
+  cases step_ with
+  | @integer op _ _ _ types calc_ =>
+    obtain ⟨value,writes⟩ := writable_
+    cases calc_ with
+    | checked same cert =>
+      obtain ⟨a,b,eq,target,reads⟩ := facts st hidden old types cert.inputs home ran
+      rw [←target] at writes
+      have ready : Reads (f.store ctx.vars c) (f.address ctx.vars) cert.args op.src op.rightRep op.dst.rep a b :=
+        ⟨(reads _).1,(reads _).2,value,writes⟩
+      have did := block_correct (yes := C.label yes) (no := C.label no) cert.selected (commonType same) types.1 ready
+      rw [←Option.some.inj cert.parsed,target] at did
+      exact ⟨_,eq,fun _ h => meaning_range types.1 h,did⟩
+    | plain common cert =>
+      obtain ⟨a,b,eq,target,reads⟩ := facts st hidden old types cert.inputs home ran
+      rw [←target] at writes
+      obtain ⟨v,ans,did⟩ := Plain.runs (yes := C.label yes) cert.selected common (fun _ => rfl) (reads []).1 (reads []).2 writes
+      rw [←Option.some.inj cert.parsed,target] at did
+      exact ⟨_,eq,fun _ h => meaning_range types.1 h,by rw [ans];exact did⟩
+  | word form wide target expr =>
+    cases Option.some.inj (target.symm.trans home)
+    obtain ⟨num,value⟩ := Words.formula_reads_of (available form rfl)
+    have reads : Words.OperandValues (ObjectC.Partition.wordHomes ctx slot f)
+        ((C.Scalar.State.enter [] (f.store ctx.vars c)).lookup (f.address ctx.vars)) s form :=
+      fun _ _ _ _ arg read => wordValue st old wide arg read
+    obtain ⟨ty,got⟩ := Words.Narrow.rendered_of (fun plan => plan.upper_on_visit trace.toRaw) reads
+      (fun _ pos _ _ place read => ⟨.u64,reads _ pos place read⟩) expr value
+    have fit : InRange IntDomain.word.rep num.toNat := word_range num
+    rw [Words.formula_run value] at ran
+    cases ran
+    refine ⟨some num.toNat,?_,fun _ eq => Option.some.inj eq ▸ fit,?_⟩
+    · rw [resultOf,intWord_nat]
+      rfl
+    · unfold Renderer.Eval at got
+      rw [C.Scalar.Fragment.exec_specified, execute_cons, C.Scalar.Action.exec, got]
+      simp only [bind,Option.bind]
+      rw [write_outer (s := C.Scalar.State.enter [] (f.store ctx.vars c)) writable_ fit]
+      rfl
+
+theorem test (st : Match ctx base m s c) (held : Ready ctx (some row) s c)
+    (read : ¬f.writing) (wide : f.rep = IntDomain.word.rep) (site : ObjectC.Partition.position row slot f)
+    (form : ObjectC.Partition.test ctx slot f fn a b yes no = some body) (ran : runOp policy s m (.cmp fn a b) = .ok out) :
+    out.mem = m ∧ out.slots = s ∧ (C.Objects.Locals.Block.integer f body).eval ctx.vars c outer base m.regions =
+      some ⟨if out.ok then C.label yes else C.label no,c,m.regions⟩ := by
+  obtain ⟨root,⟨⟨leaf,off⟩,idx⟩,member_,rfl,rfl,rep⟩ := site
+  obtain ⟨ty,rfl⟩ : ∃ ty, leaf = .scalar ty := by cases leaf <;> first | exact ⟨_,rfl⟩ | contradiction
+  obtain ⟨_,v,old⟩ := prior held root member_ rep
+  obtain ⟨_,left,more⟩ := Option.bind_eq_some.mp form
+  obtain ⟨_,right,end_⟩ := Option.bind_eq_some.mp more
+  cases end_
+  obtain ⟨x,l,rest⟩ := Result.bind_ok ran
+  obtain ⟨z,r,choose⟩ := Result.bind_ok rest
+  cases choose
+  have term := Words.cmp fn (wordValue st old wide left l) (wordValue st old wide right r)
+  refine ⟨rfl,rfl,?_⟩
+  rw [C.Objects.Locals.Block.eval,C.Scalar.Fragment.exec_specified,execute_cons,branch_exec term]
+  cases fn.eval x z <;> simp [execute_nil,C.Scalar.State.enter,Member.commit,read,Member.store,restore st.size]
+
 open ObjectC.Partition (Ready destination phase)
 open ObjectC.Locals (Frozen)
 
 /-- Interpret the checked arithmetic on the physical field. On success
     the parent contains the new bytes. On refusal all fields survive. -/
 theorem transfer (st : Match ctx base m s c) (held : Ready ctx (some row) s c) (frozen : Frozen ctx c outer pins)
-    (dest : destination plan pins yes no row d f op) (types : inputs ctx d f op x y)
-    (step_ : Calculation ctx d d op x y yes no f body) (ran : runOp policy s m (.scalar d (.integer op x y)) = .ok out) :
+    (dest : destination plan pins yes no row d f domain)
+    (trace : Reference.History p policy q init pc s) (available : ∀ form : Formula, action = form.source d → Words.Readable s form)
+    (step_ : MemberUpdate ctx q pc d d yes no f domain action body) (ran : runOp policy s m action = .ok out) :
     out.mem = m ∧ ∃ vals, Match ctx base m out.slots vals ∧
       Ready ctx (phase plan (if out.ok then yes else no)) out.slots vals ∧ Frozen ctx vals outer pins ∧
       (C.Objects.Locals.Block.integer f body).eval ctx.vars c outer base m.regions =
@@ -179,11 +268,11 @@ theorem transfer (st : Match ctx base m s c) (held : Ready ctx (some row) s c) (
   have ok := (held.2 row rfl).shape
   obtain ⟨hidden,v,old⟩ := prior held root member_ rep
   have limit : row.owner < c.size := st.size.symm ▸ ok.visible
-  have writable_ : Writable (f.store ctx.vars c) (f.address ctx.vars) f.place op.dst.rep :=
+  have writable_ : Writable (f.store ctx.vars c) (f.address ctx.vars) f.place domain.rep :=
     ⟨some v,by simp [Member.address,Member.store,C.Scalar.put,writing,typed,old.initial]⟩
-  obtain ⟨a,b,rfl,did⟩ := runs st hidden old types step_ writable_ (by simp [homes]) ran
+  obtain ⟨value,rfl,fits,did⟩ := evaluated st hidden old trace available step_ writable_ (by simp [homes]) ran
   simp only [C.Objects.Locals.Block.eval,did,Option.some_bind]
-  cases ans : meaning op a b with
+  cases value with
   | none =>
     refine ⟨rfl,c,st,fail_.symm ▸ held,frozen,?_⟩
     obtain ⟨bytes,edit,same⟩ := old.same
@@ -191,8 +280,8 @@ theorem transfer (st : Match ctx base m s c) (held : Ready ctx (some row) s c) (
     simp [resultOf,finish,Member.commit,writing,Member.store,restore st.size,C.Scalar.put,old.initial,
       edit,same,C.Objects.Locals.write,root ▸ limit]
   | some value =>
-    have fit := meaning_range types.1 ans
-    have stored : ObjectC.Machine.Leaf ty (integerValue op.dst (intWord value)) (intWord value) := by
+    have fit := fits value rfl
+    have stored : ObjectC.Machine.Leaf ty (integerValue domain (intWord value)) (intWord value) := by
       refine ⟨carrier (Workers.stored fit).1,?_⟩
       intro k sel
       cases Option.some.inj (sel.symm.trans rep)
@@ -214,11 +303,13 @@ theorem transfer (st : Match ctx base m s c) (held : Ready ctx (some row) s c) (
 /-- A conversion can read the same field into a separate numeric
     result. The opened record and every other cell survive. -/
 theorem convert (st : Match ctx base m s c) (held : Ready ctx (some row) s c)
-    (src : ObjectC.Partition.source ctx row slot d f op) (types : inputs ctx slot f op x y)
-    (step_ : Calculation ctx slot d op x y yes no f body) (ran : runOp policy s m (.scalar d (.integer op x y)) = .ok out) :
-    out.mem = m ∧ ∃ vals, Match ctx base m out.slots vals ∧ Change c (some d) none vals ∧
+    (src : ObjectC.Partition.source ctx row slot d f domain)
+    (trace : Reference.History p policy q init pc s) (available : ∀ form : Formula, action = form.source d → Words.Readable s form)
+    (step_ : MemberUpdate ctx q pc slot d yes no f domain action body) (ran : runOp policy s m action = .ok out) :
+    out.mem = m ∧ ∃ vals, Match ctx base m out.slots vals ∧ Change c (writesSlot action) none vals ∧
       (C.Objects.Locals.Block.integer f body).eval ctx.vars c outer base m.regions =
         some ⟨if out.ok then C.label yes else C.label no,vals,m.regions⟩ := by
+  rw [step_.writes]
   obtain ⟨writing,cell,mutable_,root,⟨⟨leaf,off⟩,idx⟩,member_,rfl,rfl,rep⟩ := src
   obtain ⟨ty,rfl⟩ : ∃ ty, leaf = .scalar ty := by cases leaf <;> first | exact ⟨_,rfl⟩ | contradiction
   obtain ⟨hidden,v,old⟩ := prior held root member_ rep
@@ -227,18 +318,18 @@ theorem convert (st : Match ctx base m s c) (held : Ready ctx (some row) s c)
   have apart : p ≠ f.place := by rintro rfl; exact Scope.direct home rfl
   have loc : f.address ctx.vars p = d := by simp [Member.address,apart,Scope.index home]
   have valid : (homes ctx idx f).place d = some p := by simp [homes,home,show d ≠ idx by omega]
-  have writable_ : Writable (f.store ctx.vars c) (f.address ctx.vars) p op.dst.rep := by
+  have writable_ : Writable (f.store ctx.vars c) (f.address ctx.vars) p domain.rep := by
     obtain ⟨u,ok⟩ := writable (c := c) cell mutable_ home
     refine ⟨u,?_⟩
     simpa [loc,Member.store,C.Scalar.put,position home,show ctx.vars.length ≠ d by omega] using ok
-  obtain ⟨a,b,rfl,did⟩ := runs st hidden old types step_ writable_ valid ran
+  obtain ⟨value,rfl,fits,did⟩ := evaluated st hidden old trace available step_ writable_ valid ran
   simp only [C.Objects.Locals.Block.eval,did,Option.some_bind]
-  cases ans : meaning op a b with
+  cases value with
   | none =>
     refine ⟨rfl,c,st,.same,?_⟩
     simp [resultOf,finish,Member.commit,writing,Member.store,restore st.size]
   | some value =>
-    have fit := meaning_range types.1 ans
+    have fit := fits value rfl
     refine ⟨rfl,_,updatedInteger st cell home fit fit,.set trivial,?_⟩
     simp [resultOf,finish,written,Member.commit,writing,loc,C.Objects.Machine.inserted,Member.store,restore st.size]
 

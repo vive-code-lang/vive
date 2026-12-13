@@ -484,12 +484,17 @@ run_cmd
           (if fast then bad else text) ++ "\n#else\n" ++ (if fast then text else bad) ++ "\n#endif"
     if accepts {raw.unit with definitions} then
       throwError "accepted a shifted pair store in one optimization profile"
-  for name in ["copy_frames","cut_store","window_method","lookup_pair"] do
+  for name in ["copy_frames","cut_store","window_method","lookup_pair","advance_stamp"] do
     let graph ← IO.ofExcept (Objects.specialize r input name)
     let worker ← IO.ofExcept (r.prepare graph name)
     let raw ← IO.ofExcept (r.emit input name)
     let read := ObjectExports.readArtifact graph worker.lowering name r.symbol
     discard <| IO.ofExcept (read (.ok raw))
+    if name == "advance_stamp" then
+      for (a,b) in [(".field_stamp <= ", ".field_stamp < "),(".field_stamp + ", ".field_stamp - ")] do
+        let definitions := raw.unit.definitions.map (·.replace a b)
+        if (read (.ok {raw with unit := {raw.unit with definitions}})).isOk then
+          throwError "accepted a different checked stamp update"
     if name == "lookup_pair" then
       let definitions := raw.unit.definitions.map (·.replace ".data[1] =" ".data[0] =")
       if (read (.ok {raw with unit := {raw.unit with definitions}})).isOk then

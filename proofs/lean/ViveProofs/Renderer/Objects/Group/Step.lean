@@ -103,13 +103,24 @@ theorem progress (cur : Current im notes policy base m f init pc s c ls) (st : S
     have pass := cur.frozen.update edit pin.1 (ObjectC.Locals.retained _) signal
     exact indexed cur st pos ran mem next read kept (pass.extend (pin.2 out.ok))
       (ObjectC.Partition.carry cur.fields keep ran edit)
-  | numeric row slot hit site args action =>
+  | test row slot hit read wide site form flow =>
     obtain ⟨out,ran,next⟩ := Locals.active (m := m) (by exact ⟨rfl,fun _ _ => trivial,fun _ _ _ => trivial⟩) typed cur.typed pos im
+    obtain ⟨mem,same,did⟩ := Objects.Member.test cur.store (hit ▸ cur.fields) read wide site form ran
+    refine indexed cur st pos ran mem next did (same.symm ▸ cur.store) ?_ (ObjectC.Partition.carry cur.fields flow.2 ran (ObjectC.Machine.Change.same (origin := none)))
+    exact (cur.frozen.extend (ObjectC.Locals.retained _)).extend (flow.1.2 out.ok)
+  | @numeric d _ _ op _ _ _ row slot hit site action =>
+    have ordinary : Locals.Ordinary op := by
+      cases action with
+      | integer => exact ⟨rfl,fun _ _ => trivial,fun _ _ _ => trivial⟩
+      | word form => cases form <;> exact ⟨rfl,fun _ _ => trivial,fun _ _ _ => trivial⟩
+    have available (form : ScalarC.Workers.Formula) (eq : op = form.source d) :=
+      Views.Group.formulaReadable typed cur.typed form (eq ▸ pos)
+    obtain ⟨out,ran,next⟩ := Locals.active (m := m) ordinary typed cur.typed pos im
     rcases site with ⟨rfl,dest,keep⟩ | ⟨src,flow⟩
     · obtain ⟨mem,vals,stored,pending,pins,read⟩ := Objects.Member.transfer cur.store (hit ▸ cur.fields)
-        cur.frozen dest args action ran
+        cur.frozen dest cur.history available action ran
       exact indexed cur st pos ran mem next read stored (pins.extend (keep out.ok)) pending
-    · obtain ⟨mem,vals,stored,edit,read⟩ := Objects.Member.convert cur.store (hit ▸ cur.fields) src args action ran
+    · obtain ⟨mem,vals,stored,edit,read⟩ := Objects.Member.convert cur.store (hit ▸ cur.fields) src cur.history available action ran
       refine indexed cur st pos ran mem next read stored ?_ (ObjectC.Partition.carry cur.fields flow.2 ran edit)
       apply ObjectC.Locals.Frozen.extend _ (flow.1.2 out.ok)
       exact cur.frozen.update edit flow.1.1 (ObjectC.Locals.retained _) (ObjectC.Locals.silent rfl)

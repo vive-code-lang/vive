@@ -28,10 +28,10 @@ abbrev sibling (f : Member p u) (pc : Nat) (op : Core.Op) := freeAt f pc (Arrays
 /-- A member write must keep the layout on both edges. A separate
     result must preserve the opened record and outstanding loans. -/
 abbrev memberStep (ctx : Machine.Scope) (all : List (Member p u)) (f : Member p u) (pc : Nat)
-    (row : Partition.Layout) (slot d : Nat) (x : C.Objects.Locals.Member) (op : IntOp) (a b : Arg) (y n : Nat) :=
-  (slot = d ∧ Partition.destination f.aliases (guards f.anchors pc) y n row d x op ∧
+    (row : Partition.Layout) (slot d : Nat) (x : C.Objects.Locals.Member) (domain : IntDomain) (op : Core.Op) (y n : Nat) :=
+  (slot = d ∧ Partition.destination f.aliases (guards f.anchors pc) y n row d x domain ∧
     ∀ ok : Bool, guards f.anchors pc ⊆ guards f.anchors (if ok then y else n)) ∨
-  (Partition.source ctx row slot d x op ∧ retains all f pc (.step (.scalar d (.integer op a b)) y n))
+  (Partition.source ctx row slot d x domain ∧ retains all f pc (.step op y n))
 
 inductive Rule (root : String) (all : List (Member p u)) (f : Member p u) (pc : Nat) : Instr → Statement → Prop where
   | simple (form : extra (f.scope (alignments all)) y n t op) (next : retains all f pc (.step op y n)) :
@@ -46,10 +46,14 @@ inductive Rule (root : String) (all : List (Member p u)) (f : Member p u) (pc : 
       (keep : Partition.retains (f.scope (alignments all)) f.aliases pc (.step (.borrowCell i slot j) y n)) :
       Rule root all f pc (.step (.borrowCell i slot j) y n) (.local_ (.cell i x term count t.layout.size (C.label y) (C.label n)))
   | numeric (row : Partition.Layout) (slot : Nat) (hit : Partition.phase f.aliases pc = some row)
-      (site : memberStep (f.scope (alignments all)) all f pc row slot d x op a b y n)
-      (args : Partition.inputs (f.scope (alignments all)) slot x op a b)
-      (step_ : Partition.Calculation (f.scope (alignments all)) slot d op a b y n x frag) :
-      Rule root all f pc (.step (.scalar d (.integer op a b)) y n) (.local_ (.integer x frag))
+      (site : memberStep (f.scope (alignments all)) all f pc row slot d x domain op y n)
+      (step_ : Partition.MemberUpdate (f.scope (alignments all)) f.proc pc slot d y n x domain op frag) :
+      Rule root all f pc (.step op y n) (.local_ (.integer x frag))
+  | test (row : Partition.Layout) (slot : Nat) (hit : Partition.phase f.aliases pc = some row)
+      (read : ¬x.writing) (wide : x.rep = IntDomain.word.rep) (site : Partition.position row slot x)
+      (form : Partition.test (f.scope (alignments all)) slot x fn a b y n = some frag)
+      (keep : retains all f pc (.step (.cmp fn a b) y n)) :
+      Rule root all f pc (.step (.cmp fn a b) y n) (.local_ (.integer x frag))
   | field (part : Partition.Rule (f.scope (alignments all)) f.aliases pc (guards f.anchors pc) op y stmt)
       (keep : guards f.anchors pc ⊆ guards f.anchors y) : Rule root all f pc (.step op y n) stmt
   | packed (plan : ViewC.Group.AccessPlan p root f.proc) (ok : permitted plan (f.scope (alignments all)) pc t y n op)
@@ -77,6 +81,42 @@ private def Frame.retention (frame : Frame root all f) (pc : Nat) (i : Instr) : 
   decidable_of_iff (flow f.anchors pc i ∧ Partition.retains frame.scope f.aliases pc i)
     (by simp only [frame.exact,retains])
 
+private def memberRule (frame : Frame root all f) (pc y n : Nat) (row : Partition.Layout) (slot : Nat)
+    (hit : Partition.phase f.aliases pc = some row) (x : C.Objects.Locals.Member) (op : Core.Op) (body : C.Scalar.Fragment) :
+    Option (PLift (Rule root all f pc (.step op y n) (.local_ (.integer x body)))) :=
+  letI := frame.retention
+  match op,body with
+  | .scalar d (.integer op a b),frag => do
+    if h : memberStep frame.scope all f pc row slot d x op.dst (.scalar d (.integer op a b)) y n ∧
+        Partition.inputs frame.scope slot x op a b then
+      let valid ← Partition.calculate frame.scope slot d op a b y n x frag
+      return ⟨.numeric row slot hit (frame.exact ▸ h.1) (frame.exact ▸ .integer h.2 valid.down)⟩
+    none
+  | .cmp fn a b,frag => do
+    if h : ¬x.writing ∧ x.rep = IntDomain.word.rep ∧ Partition.position row slot x ∧
+        Partition.test frame.scope slot x fn a b y n = some frag ∧ retains all f pc (.step (.cmp fn a b) y n) then
+      return ⟨.test row slot hit h.1 h.2.1 h.2.2.1 (frame.exact ▸ h.2.2.2.1) h.2.2.2.2⟩
+    none
+  | op,frag => words op frag
+where
+  words (op : Core.Op) (frag : C.Scalar.Fragment) :
+      Option (PLift (Rule root all f pc (.step op y n) (.local_ (.integer x frag)))) :=
+    letI := frame.retention
+    match frag with
+    | ⟨[],[.assign (.outer dst) value],label⟩ => do
+      let w ← ScalarC.Workers.writes op
+      if h : memberStep frame.scope all f pc row slot w.dst x .word op y n ∧
+          x.rep = IntDomain.word.rep ∧ (Partition.homes frame.scope slot x).place w.dst = some dst ∧ C.label y = label then
+        let homes := Partition.wordHomes frame.scope slot x
+        let expr ← ScalarC.Workers.checkTarget frame.analysis.bounds pc homes homes w.formula value
+        return ⟨.numeric row slot hit (frame.exact ▸ h.1) (frame.exact ▸ (by
+          rw [←h.2.2.2]
+          obtain ⟨d,form,e⟩ := w
+          cases e
+          exact .word form h.2.1 h.2.2.1 expr.down))⟩
+      none
+    | _ => none
+
 private def ordinary (frame : Frame root all f) (pc : Nat) (ins : Instr) (body : Statement) :
     Result (PLift (Rule root all f pc ins body)) :=
   letI := frame.retention
@@ -94,16 +134,13 @@ private def ordinary (frame : Frame root all f) (pc : Nat) (ins : Instr) (body :
       | some ok => .ok ⟨.array h.1 h.2 (frame.exact ▸ ok.down)⟩
       | none => .error "different array extent or element"
     else .error "array access could overwrite a borrowed home"
-  | .local_ (.integer x frag),.step (.scalar d (.integer op a b)) y n =>
+  | .local_ (.integer x frag),.step op y n =>
     match hit : Partition.phase f.aliases pc with
     | none => .error "missing record partition"
-    | some row =>
-      let slot := match x.writing,a with | false,.reg i => i | _,_ => d
-      if h : memberStep frame.scope all f pc row slot d x op a b y n ∧ Partition.inputs frame.scope slot x op a b then
-        match Partition.calculate frame.scope slot d op a b y n x frag with
-        | some valid => .ok ⟨.numeric row slot hit (frame.exact ▸ h.1) (frame.exact ▸ h.2) (frame.exact ▸ valid.down)⟩
-        | none => .error "different integer member operation"
-      else .error "different member or borrowed record"
+    | some row => do
+      let some slot := Partition.fieldSlot? row x | throw "different record member"
+      let some rule := memberRule frame pc y n row slot hit x op frag | throw "different operation or borrowed member"
+      return rule
   | .local_ b,.step op y n =>
     if next : retains all f pc (.step op y n) then
       match Locals.inspect frame.scope (C.label y) (C.label n) op b with

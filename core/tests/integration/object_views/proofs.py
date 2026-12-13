@@ -55,6 +55,7 @@ if __name__ == '__main__':
     prove(PACKED, 'duplicate')
     for name in ('history_read', 'copy_cell', 'field_windows', 'mark_split', 'split_pairs', 'read_pair', 'order_ties'):
         prove(SOURCE, name)
+    prove(SOURCE, 'advance_stamp', 'renderedWorker', 'renderedExport')
     prove(SOURCE, 'lookup_pair', 'renderedWorker', 'renderedExport')
     prove(SOURCE, 'field_choice', 'sourceOwnership')
     prove(SOURCE, 'field_suffix', 'sourceOwnership')

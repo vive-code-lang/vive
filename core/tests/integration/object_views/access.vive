@@ -195,6 +195,14 @@ pub fn save_history(edit data:mutbytes, cut column:word):word !{spawn}
   invoke parallel save_first(edit rows[..cut], column) | save_first(edit rows[cut..], 1)?
   return rows.len
 
+fn Entry_advance(edit item:Entry, delta:word):word
+  item.stamp += delta
+  return item.stamp
+
+pub fn advance_stamp(edit data:mutbytes, index delta:word):word
+  entries := byte_view_mut<Entry>(data)?
+  return entries[index].advance(delta)?
+
 fn row_stamp(rows:view<Entry>, index:word) -> stamp:word
   return rows[index].stamp
 

@@ -204,6 +204,12 @@ overflow check after reading the 16-bit field. The [worker proof](../../../../pr
 recovers that branch’s destination. The stored value still has to fit
 in 16 bits.
 
+[`advance_stamp`](access.vive) adds a word to the stamp of one
+entry. Overflow refuses and leaves the stamp unchanged. The
+[member proof](../../../../proofs/lean/ViveProofs/Renderer/Objects/Member.lean)
+checks the addition, comparison and store while the stamp remains
+inside the C record.
+
 [`lookup_pair`](access.vive) builds a table of two fixed pairs.
 The row and column select one of four words. A missing row returns
 zero. Its [C reader](../../../Vive/C/Objects/Locals/Parser.lean)

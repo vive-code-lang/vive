@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ObjectC.Partition.Plan
 import Vive.Core.Native.ObjectC.Machine.Integers
+import Vive.Core.Native.ScalarC.Words
 import Vive.C.Objects.Group.Bindings
 import Vive.Core.Native.ObjectC.Locals.Stability
 
@@ -34,8 +35,10 @@ inductive Rule (ctx : Scope) (p : Plan) (pc : Nat) (pins : List Nat) : Core.Op �
   | flag (row : Layout) (decl : valid ctx row) (open_ : phase p pc = some row) (next : phase p y = some row)
       (edit : row.owner ∉ pins) (slot : maps row field off) :
       Rule ctx p pc pins (.scalar field (.boolSet b)) y (.local_ (.flagField row.owner off b (C.label y)))
+  | word (copy : Rule ctx p pc pins (.scalar dst (.copy src)) y stmt) :
+      Rule ctx p pc pins (.set dst (.reg src)) y stmt
 
-def check (ctx : Scope) (p : Plan) (pc : Nat) (pins : List Nat) (y : Nat) :
+private def aggregate (ctx : Scope) (p : Plan) (pc : Nat) (pins : List Nat) (y : Nat) :
     (op : Core.Op) → (stmt : Statement) → Option (PLift (Rule ctx p pc pins op y stmt))
   | .unpack i fields,.atom (.jump label) =>
     match hit : phase p y with
@@ -69,6 +72,12 @@ def check (ctx : Scope) (p : Plan) (pc : Nat) (pins : List Nat) (y : Nat) :
       else none
   | _,_ => none
 
+def check (ctx : Scope) (p : Plan) (pc : Nat) (pins : List Nat) (y : Nat)
+    (op : Core.Op) (stmt : Statement) : Option (PLift (Rule ctx p pc pins op y stmt)) :=
+  match op with
+  | .set d (.reg src) => (aggregate ctx p pc pins y (.scalar d (.copy src)) stmt).map fun ok => ⟨.word ok.down⟩
+  | op => aggregate ctx p pc pins y op stmt
+
 open C.Objects.Locals (Member)
 
 def homes (ctx : Scope) (slot : Nat) (x : Member) : ScalarC.Homes :=
@@ -78,12 +87,12 @@ abbrev position (row : Layout) (slot : Nat) (x : Member) :=
   row.owner = x.home.slot ∧ ∃ e ∈ (parts row.shape).zip row.slots,
     e.2 = slot ∧ e.1.2 = x.home.offset ∧ stage e.1.1 = some (.integer x.rep)
 
-abbrev destination (p : Plan) (pins : List Nat) (y n : Nat) (row : Layout) (dst : Nat) (x : Member) (op : IntOp) :=
-  x.writing ∧ x.rep = op.dst.rep ∧ phase p y = some row ∧ phase p n = some row ∧
+abbrev destination (p : Plan) (pins : List Nat) (y n : Nat) (row : Layout) (dst : Nat) (x : Member) (domain : IntDomain) :=
+  x.writing ∧ x.rep = domain.rep ∧ phase p y = some row ∧ phase p n = some row ∧
     row.owner ∉ pins ∧ position row dst x
 
-abbrev source (ctx : Scope) (row : Layout) (slot d : Nat) (x : Member) (op : IntOp) :=
-  ¬x.writing ∧ ctx.cell (.integer op.dst.rep) d ∧ Machine.mutable ctx d ∧ position row slot x
+abbrev source (ctx : Scope) (row : Layout) (slot d : Nat) (x : Member) (domain : IntDomain) :=
+  ¬x.writing ∧ ctx.cell (.integer domain.rep) d ∧ Machine.mutable ctx d ∧ position row slot x
 
 abbrev operand (ctx : Scope) (f : Member) (d : Nat) (src target : IntRep) (x : Arg) :=
   ctx.integer src x ∨ (x = .reg d ∧ target = f.rep)
@@ -108,5 +117,34 @@ def calculate (ctx : Scope) (slot d : Nat) (op : IntOp) (a b : Arg) (y n : Nat) 
   else if same : op.fn == .cast ∨ op.src = op.dst.rep then
     return ⟨.checked same (← ScalarC.certify? h op a b d (C.label y) (C.label n) (some f))⟩
   else none
+
+open ScalarC.Workers (Formula Rendered)
+
+def wordHomes (ctx : Scope) (slot : Nat) (x : Member) : ScalarC.Homes :=
+  ⟨fun i => if i = slot then some x.place else ctx.address i,fun _ => false⟩
+
+def fieldSlot? (row : Layout) (x : Member) :=
+  ((parts row.shape).zip row.slots).findSome? fun (part,i) =>
+    if part.2 == x.home.offset then some i else none
+
+inductive MemberUpdate (ctx : Scope) (q : CheckedProc) (pc slot d y n : Nat) (x : Member) :
+    IntDomain → Core.Op → C.Scalar.Fragment → Prop where
+  | integer (types : inputs ctx slot x op a b) (valid : Calculation ctx slot d op a b y n x f) :
+      MemberUpdate ctx q pc slot d y n x op.dst (.scalar d (.integer op a b)) f
+  | word (form : Formula) (wide : x.rep = IntDomain.word.rep)
+      (target : (homes ctx slot x).place d = some dst)
+      (expr : Rendered q pc (wordHomes ctx slot x) (wordHomes ctx slot x) form rhs) :
+      MemberUpdate ctx q pc slot d y n x .word (form.source d) ⟨[],[.assign (.outer dst) rhs],C.label y⟩
+
+theorem MemberUpdate.writes (step_ : MemberUpdate ctx q pc slot d yes no f domain action body) :
+    Machine.writesSlot action = some d := by
+  cases step_ with
+  | integer => rfl
+  | word form => cases form <;> rfl
+
+def test (ctx : Scope) (slot : Nat) (x : Member) (cmp : Cmp) (a b : Arg) (y n : Nat) : Option C.Scalar.Fragment := do
+  let h := wordHomes ctx slot x
+  let cond := ScalarC.Workers.compare cmp (← h.arg a) (← h.arg b)
+  return ⟨[],[.branch cond (C.label y)],C.label n⟩
 
 end Vive.Core.Native.ObjectC.Partition

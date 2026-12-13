@@ -116,18 +116,24 @@ private def flag (c : Code) (ts : Tokens) : Option Block := do
   guard (!v.constant && v.ty == "bool")
   return .flag i (b == "true") (← jump rest)
 
-/-- Identify the member written by an assignment or read by a cast,
-    including a checked cast through a temporary. -/
-private def numeric (c : Code) (dst : Scalar.Place) (rhs : Expr) (body : List Scalar.Action) : Option Member := do
-  let (base,key,writing) ← match dst,rhs with
-    | .field base key,_ => some (base,key,true)
-    | _,.cast _ (.cast _ (.load (.outer (.field base key)))) => some (base,key,false)
+private def fieldRead? : Expr → Option Scalar.Place
+  | .load (.outer p@(.field ..)) => some p
+  | .cast _ x | .unary _ x | .wordCount _ x => fieldRead? x
+  | .binary _ a b | .wordExtreme _ a b | .wordLanes _ _ a b => fieldRead? a <|> fieldRead? b
+  | .wordSelect t a b | .cond t a b => fieldRead? t <|> fieldRead? a <|> fieldRead? b
+  | _ => none
+
+/-- Interpret one named integer member as a scalar cell. A checked
+    conversion can read the member through a private temporary. -/
+private def numeric (c : Code) (dst : Option Scalar.Place) (rhs : Expr) (body : List Scalar.Action) : Option Member := do
+  let (place,writing) ← match dst,rhs with
+    | some p@(.field ..),_ => some (p,true)
     | _,.load (.temp i) => body.findSome? fun
-        | .assign (.temp j) (.cast _ (.load (.outer (.field base key)))) =>
-          if i == j then some (base,key,false) else none
+        | .assign (.temp j) x => if i == j then (fieldRead? x).map (·,false) else none
         | _ => none
-    | _,_ => none
-  let x ← source c (.field base key)
+    | _,_ => (fieldRead? rhs).map (·,false)
+  let .field base key := place | none
+  let x ← source c place
   let parent ← c.worker.vars[x.slot]?
   guard (!x.indirect && !(writing && parent.constant))
   let some (.integer r) := Storage.named x.ty | none
@@ -135,11 +141,14 @@ private def numeric (c : Code) (dst : Scalar.Place) (rhs : Expr) (body : List Sc
 
 def integer? (c : Code) : Machine.Block → Option Block
   | .assign dst rhs y => do
-    let x ← numeric c dst rhs []
+    let x ← numeric c (some dst) rhs []
     return .integer x ⟨[],[.assign (.outer dst) rhs],y⟩
+  | .branch test y n => do
+    let x ← numeric c none test []
+    return .integer x ⟨[],[.branch test y],n⟩
   | .fragment f => do
     let some (.assign (.outer dst) rhs) := f.body.getLast? | none
-    return .integer (← numeric c dst rhs f.body) f
+    return .integer (← numeric c (some dst) rhs f.body) f
   | _ => none
 
 def parse (c : Code) (ts : Tokens) :=

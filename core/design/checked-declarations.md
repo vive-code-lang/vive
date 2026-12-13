@@ -1202,6 +1202,13 @@ gives that destination on every visit. The [object worker proof](../../proofs/le
 rules out all incoming edges to the omitted refusal label. The packed
 write still checks that the sum fits in the field.
 
+`advance_stamp` edits a `word` field in an indexed record. The C worker
+adds the delta and compares the sum with the original field. Overflow
+refuses before the store. The [member proof](../../proofs/lean/ViveProofs/Renderer/Objects/Member.lean)
+checks the emitted expression and both jumps against the selected
+operations. It can read or update one in-place scalar member per
+instruction.
+
 With `lookup_pair`, the [C reader](../Vive/C/Objects/Locals/Parser.lean)
 follows the element stores that build a nested fixed array. The
 [construction proof](../Vive/Core/Native/ObjectC/Locals/Assembly.lean)

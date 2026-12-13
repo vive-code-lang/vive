@@ -51,7 +51,13 @@ theorem transfer (rule : Rule ctx plan pc pins op y stmt) (st : Match ctx base m
     out.ok = true ∧ out.mem = m ∧ ∃ vals, Match ctx base m out.slots vals ∧ Ready ctx (phase plan y) out.slots vals ∧
       Frozen ctx vals outer pins ∧
       perform id resolve base code ⟨C.label pc,c,m.regions⟩ ks (some stmt) = .go code ⟨C.label y,vals,m.regions⟩ ks := by
-  cases rule with
+  induction rule with
+  | word _ ih =>
+    apply ih
+    obtain ⟨w,live,step⟩ := Result.bind_ok ran
+    obtain ⟨v,src,read⟩ := Result.bind_ok live
+    cases v <;> cases read
+    simpa [runOp,scalarResult,src,bind,Except.bind,pure,Except.pure] using step
   | unpack row ok before after_ =>
     obtain ⟨v,src,rest⟩ := Result.bind_ok ran
     cases v <;> try contradiction

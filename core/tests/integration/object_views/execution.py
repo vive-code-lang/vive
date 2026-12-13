@@ -314,6 +314,9 @@ def record_fields(dll, probe):
     edited = b'\x01' + row[1:] + (42).to_bytes(8, 'little')
     invalid = entry[:2] + b'\xff\x7f' + entry[4:]
     marked = row + (7).to_bytes(8, 'little')
+    advance = probe('advance_stamp', word, word, word)
+    advance(entry + marked, (1, 2), 9, entry + row + (9).to_bytes(8, 'little'))
+    advance(marked, (0, 2**64 - 1), None, marked)
     copy = probe('copy_entry', word, word)
     copy(entry + marked + other, (1,), 3, entry + entry + other)
     copy(entry + marked, (1,), 12, entry + entry)
