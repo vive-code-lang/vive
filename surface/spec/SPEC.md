@@ -4765,8 +4765,9 @@ A [private expression](#s-infer-004) can infer both the result type and its lend
 | Result | Compatible inputs |
 | --- | --- |
 | Reference or slice | Any reference or slice, regardless of element type |
-| Byte window, including a packed layout | Any byte or typed window, with exclusive access if the result is writable |
-| Typed window | The exact same typed window, or a byte window with exclusive access if the result is writable |
+| Byte, packed or typed window | Any byte or typed window, with exclusive access if the result is writable |
+
+For a typed result, inference first considers byte carriers and typed inputs of the exact result type. If none qualify, a single remaining compatible window can lend the result. For example, a [projected array field](../../core/tests/integration/object_views/access.vive) can name its enclosing row as its lender. Naming a lender does not allow reinterpreting unrelated element layouts.
 
 For a plain read-only `bytes` result, consider windows first, shared
 references and `u8[]` second, then `bytes[]` tables. Inference uses

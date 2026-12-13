@@ -177,6 +177,11 @@ occupies element zero. A mutable projection requires a mutable parent.
 Opening the projection checks the index and any restricted values in the
 parent. It requires no copy permission on the parent.
 
+A procedure can return the projected field. In [`copy_history`](access.vive),
+`history_of` returns `rows[i].row.history[..]` as `mutview<i16>@rows`. Then
+`first_cell` returns a shared `view<i16>` of one cell. Finish reading
+that cell before editing the history again.
+
 In [`history_read`](access.vive), each subscript advances a counter.
 If the outer row is invalid, the inner subscript and later call argument
 never run. The framed reader checks these projections in order and

@@ -44,20 +44,15 @@ def Ty.sharesOctets (source target : Ty) : Bool :=
   (target == .bytes || target == .view false .octet) &&
     (source matches .slice .octet | .ref (.buf .octet) | .ref (.array _ .octet) | .buf .octet | .array _ .octet)
 
-/-- A table lends an existing byte row. Only a stored byte root can
-    supply a new immutable image. The projection checks bounds. -/
-def Ty.acceptsByteOrigin (target parent : Ty) : Bool :=
-  (parent.isWindow && (!target.isExclusiveView || parent.isExclusiveView)) ||
-    (target == .bytes && (parent.storedByteRoot || parent == .slice .bytes))
-
 def Ty.isLoanResult (ty : Ty) : Bool := (ty matches .ref _ | .slice _) || ty.isWindow
 
 /-- Which borrowed inputs can back this result. The projecting operation
     separately checks the actual element type, bounds and permission. -/
 def Ty.acceptsLoanOrigin (target parent : Ty) : Bool :=
-  if target.isTypedView then
-    parent == target || (if target.isExclusiveView then parent.byteCarrier == .mutbytes else parent.isByteView)
-  else if target.isByteView then target.acceptsByteOrigin parent else parent matches .ref _ | .slice _
+  if target.isWindow then
+    (parent.isWindow && (!target.isExclusiveView || parent.isExclusiveView)) ||
+      (target == .bytes && (parent.storedByteRoot || parent == .slice .bytes))
+  else parent matches .ref _ | .slice _
 
 /-- A named slice reborrows the original shared inputs. A byte window
     keeps its immediate parents and can also name a local reference. -/

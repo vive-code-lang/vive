@@ -115,6 +115,23 @@ fn size(rows:view<Pair<u32>>) -> n:word
 """
     check(pair, True)
     reject(pair.replace('Pair<u32>', 'Pair<u8>'), 'unrestricted fields and no padding')
+    field = '''record Row repr C tag:u8 history:word[2] derive copy forget
+fn history(rows:view<Row>, indices:u8[]) -> cells:view<word>
+  return rows[word(indices[0])].history[..]
+'''
+    check(field, True)
+    check("fn exact(a:view<u8>, b:view<word>) -> out:view<word> => b[..]\n", True)
+    reject(field.replace('indices:u8[]', 'indices:view<u8>'), 'needs an explicit origin')
+    reject('''fn cast(rows:view<word>) -> cells:view<u8>@rows
+  view.open cells rows 0 1 ?
+''', "requires a child of 'word'")
+    reject('''fn borrow(edit rows:mutview<word>) -> item:view<word>@rows
+  return rows[..]
+fn misuse(edit rows:mutview<word>):word
+  item := borrow(edit rows)?
+  rows[0] = 1
+  return item[0]
+''', 'live read span or reference')
     reject('''proc region in data:mutbytes out?:view<u32>@data ok = out err =
   view.open out data 0 1 ?
   return ok

@@ -154,12 +154,18 @@ proc singleton<T> in rows:mutview<T> index:word out?:mutview<T>@rows ok = out er
   return ok
 end
 
+fn history_of(edit rows:mutview<Entry>, i:word) -> values:mutview<i16>@rows
+  return rows[i].row.history[..]
+
+fn first_cell<T>(edit rows:mutview<T>) -> cell:view<T>
+  return rows[..1]
+
 pub proc copy_history in data:mutbytes val index:word result?:i16 ok = result err =
   locals rows:mutview<Entry> history:mutview<i16> one:mutview<i16> cell:view<i16> value:i16
   view.open rows data 0 2 ?
-  view.project history rows index row history ?
+  call history_of rows index history ?
   call singleton<i16> history index one ?
-  view.project cell one 0 ?
+  call first_cell<i16> one cell ?
   set index 0
   view.read value cell index ?
   drop cell

@@ -4,8 +4,8 @@ import Vive.Core.Check.CallAccess
 /-! Resolve the lender of a view whose declaration omits its origin. -/
 namespace Vive.Core
 
-/-- All refs and slices have the same possible parents. A typed window
-    additionally distinguishes its exact type from a raw byte carrier. -/
+/-- For a typed result, prefer an exact descriptor or a byte carrier.
+    A unique remaining window may lend a projected field. -/
 def loanSource? (sources : List Field) : Option (Ty → Option String) := do
   let first :: rest := sources | none
   if rest.isEmpty then return fun t => if t.acceptsLoanOrigin first.ty then some first.name else none
@@ -22,6 +22,7 @@ def loanSource? (sources : List Field) : Option (Ty → Option String) := do
   return fun ty =>
     if ty.isTypedView then
       match (if ty.isExclusiveView then mutable else raw), typed.getD ty [] with
+      | [], [] => unique (if ty.isExclusiveView then writable else shared)
       | [], xs | xs, [] => unique xs
       | _, _ => none
     else if ty == .bytes && shared.isEmpty then
