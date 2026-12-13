@@ -48,20 +48,15 @@ template-declaration = logical-declaration | "ambient", "fn", ambient-name, "=",
                      | static-binding, NEWLINE
                      | "static", "if", logical-value, NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT,
                        [ "static", "else", NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT ] ;
-(* Each name takes the next integer starting from zero unless the author
-   assigns Name = value on the same row. A column schema introduces
-   one name and its attributes per row. "end" occupies its own line. *)
+(* Each bare member takes the next integer, starting at zero.
+   Inline members follow "=". Indented rows end at dedent. *)
 code-declaration = [ "pub" ], "codes", code-name, [ "c", [ code-name ] ], [ "lookup", code-name, [ "by", code-name ] ],
-                   ( code-layout | "=", code-member, { code-member }, NEWLINE | NEWLINE, ( code-rows | code-attributes ), "end", NEWLINE ) ;
+                   ( code-layout | "=", code-member, { code-member }, NEWLINE ) ;
 static-code-declaration = [ "pub" ], "static", "codes", code-name, [ "c", [ code-name ] ],
-                          [ "lookup", code-name, [ "by", code-name ] ], ( projected-layout | NEWLINE,
-                          INDENT, [ "columns", projected-columns ],
-                          [ "order", "by", "name", NEWLINE ], projected-rows, DEDENT, "end", NEWLINE ) ;
-(* A catalog on the next row ends at dedent. An equals sign
-   introduces names. A column list introduces row attributes. *)
-code-layout = "=", NEWLINE, INDENT, code-rows, DEDENT
+                          [ "lookup", code-name, [ "by", code-name ] ], projected-layout ;
+code-layout = NEWLINE, INDENT, ( code-rows | code-attributes ), DEDENT
             | "columns", column-line, INDENT, code-entries, DEDENT ;
-projected-layout = ( "=", NEWLINE | "columns", column-line ), INDENT,
+projected-layout = ( NEWLINE, INDENT, [ "columns", projected-columns ] | "columns", column-line, INDENT ),
                    [ "order", "by", "name", NEWLINE ], projected-rows, DEDENT ;
 projected-columns = column-line | NEWLINE, INDENT, column-line, { column-line }, DEDENT ;
 column-line = code-column, { code-column }, NEWLINE ;
@@ -85,8 +80,7 @@ relative-code = ":", ":", ( code-name | family-name ) ;
 code-number = INT | code-value | relative-code ;
 (* In logical bodies, nameof(Family, expression) uses ordinary call syntax. *)
 code-set = [ catalog-name ], ":", ":", ( "*" | "[", [ code-name, { ",", code-name } ], "]" ) ;
-code-attributes = "columns", code-column, { code-column }, NEWLINE, code-entries
-                | INDENT, code-attributes, DEDENT ;
+code-attributes = "columns", column-line, code-entries ;
 column-width = "u8" | "u16" | "u32" | "u64" | "word" ;
 column-family = column-width, "<", catalog-name, [ ".", "mask" ] ;
 column-type = column-width | column-family, ">" | "f32" | "f64" | "bytes" ;
