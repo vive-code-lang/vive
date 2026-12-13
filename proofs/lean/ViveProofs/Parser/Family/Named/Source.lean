@@ -31,7 +31,7 @@ theorem Document.resolves (h : Document (Application source fs statements) path 
   rw [key] at lookup
   exact ⟨lookup,tag⟩
 
-def origin (r : Frame.ExpandedRow) := if r.origin.fragment.isSome || !r.origin.caller.isEmpty then some r.origin else none
+def origin (r : Frame.ExpandedRow) := if r.origin.file.isSome || r.origin.fragment.isSome || !r.origin.caller.isEmpty then some r.origin else none
 
 theorem invocation_iff : Frame.DeclarationFamily.invoke path r fs kind = .ok u ↔
     Document (Application (origin r) fs kind) path r.text r.origin.number u :=

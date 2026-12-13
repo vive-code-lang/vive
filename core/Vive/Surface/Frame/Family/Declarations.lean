@@ -74,7 +74,7 @@ structure Capture where
   formal : String
   start : Nat
   stop : Nat
-  supplied? : Option (String × LocalMarks) := none
+  supplied? : Option (String × LocalKey) := none
   binding : TemplateBinding
 
 abbrev BookSource := Thunk (Except String Codes)

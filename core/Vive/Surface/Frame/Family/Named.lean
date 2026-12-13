@@ -8,11 +8,11 @@ import Vive.Surface.Frame.Family.Block
 namespace Vive.Surface.Frame.DeclarationFamily
 
 def forwarded (origin : Option RowOrigin) (values : List Operand) : LocalKeys :=
-  if let some row := origin.filter (·.fragment.isSome) then
+  if let some row := origin then
     values.foldl (fun (keys : LocalKeys) x =>
       if x.input.captured then keys else
       let roles := x.supplied?.getD (marks row x.begin_ x.last x.text)
-      if roles.isEmpty then keys else keys.insert x.key {marks:=roles}) {}
+      if roles.marks.isEmpty && roles.modules.isEmpty then keys else keys.insert x.key {roles with declared:=false}) {}
   else {}
 
 def bound (name : String) (family : DeclarationFamily) (args : List Operand) (origin : Option RowOrigin) : Use :=
@@ -41,7 +41,7 @@ def application (path line : String) (number : Nat) (families : TemplateScope) (
   readLine (call families statements) path line number
 
 def invoke (path : String) (r : ExpandedRow) (fs : TemplateScope) (statements := true) :=
-  let origin := if r.origin.fragment.isSome || !r.origin.caller.isEmpty then some r.origin else none
+  let origin := if r.origin.file.isSome || r.origin.fragment.isSome || !r.origin.caller.isEmpty then some r.origin else none
   readLine (call fs statements origin) path r.text r.origin.number
 
 /-- Root positions are physical ordinals after declarations expand.
@@ -70,11 +70,10 @@ def Use.scoped (u : Use) (first : Nat) (active : Active) : Use :=
 
 /-- Expand a default under the preceding parameters' final bindings, retaining
     the same private-name marks as an explicitly forwarded operand. -/
-def markedDefault (src : String) (env : Substitution.Bindings) (keys : LocalKeys) :=
-  let row := Substitution.scan src env 0 0 ⟨"",{number := 0, fragment := some {source:=src,keys}}⟩
+def markedDefault (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (file : String) :=
+  let row := Substitution.scan src env 0 0 ⟨"",{number := 0, file := some file, fragment := some {source:=src,keys}}⟩
   let ts := (lexFrame "" row.text 0).toOption.getD #[]
-  let roles := ts.toList.filterMap fun t =>
-    (row.origin.privateMark? t.column t.text).map fun mark => (t.column-1,mark)
+  let roles := ts.foldl (fun k t => tokenOrigin k row.origin t (t.column-1)) {}
   (row.text,roles)
 
 def scopedArguments (u : Use) : Substitution.Bindings × LocalKeys := Id.run do
@@ -85,10 +84,10 @@ def scopedArguments (u : Use) : Substitution.Bindings × LocalKeys := Id.run do
   let mut bindings := u.bindings
   let mut keys := u.keys
   for (name,src) in u.omitted do
-    let (value,roles) := markedDefault src env keys
+    let (value,roles) := markedDefault src env keys u.family.file
     env := env.insert name value
     bindings := bindings.insert name value
-    if !roles.isEmpty then keys := keys.insert name {marks:=roles}
+    if !roles.marks.isEmpty || !roles.modules.isEmpty then keys := keys.insert name roles
   return (bindings,keys)
 
 def Use.completed (u : Use) : Use :=

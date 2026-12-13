@@ -82,7 +82,7 @@ def captured (site : ExpandedRow) (env : Inputs) (v : DeclarationFamily.Capture)
   let key := (scope.source.drop (site.origin.column (pad.length+1)-1)).take removed
   let keys := match v.supplied? with
     | none => scope.keys
-    | some (_,roles) => scope.keys.insert (if v.start == v.stop then "" else "..") {marks:=roles}
+    | some (_,roles) => scope.keys.insert (if v.start == v.stop then "" else "..") roles
   let start := (introducer v.binding).length
   let marked := {scope with keys := keys.insert key {marks:=[(start,{width:=name.length})]}}
   let p := ExpandedRow.mk pad {site.origin with fragment := some marked}
@@ -100,7 +100,7 @@ def withDefault (u : Use) (v : DeclarationFamily.Capture) :=
     let locals : Array String := u.family.locals?.getD #[]
     let later := u.family.names.toList.dropWhile (· != v.formal)
     let env := (locals.toList ++ later).foldl (·.erase ·) u.bindings
-    {v with supplied? := v.supplied?.map fun x => DeclarationFamily.markedDefault x.1 env u.keys}
+    {v with supplied? := v.supplied?.map fun x => DeclarationFamily.markedDefault x.1 env u.keys u.family.file}
 
 def initializers (u : Use) (site : ExpandedRow) :=
   let textual : Thunk (Std.HashSet String) := Thunk.mk fun _ =>

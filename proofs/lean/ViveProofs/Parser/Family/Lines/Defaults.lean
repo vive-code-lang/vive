@@ -118,8 +118,8 @@ theorem Omitted.scoped (h : Omitted u) : Omitted (u.scoped n active) := by
   dsimp only
   split <;> exact h
 
-theorem marking (src : String) (env : Substitution.Bindings) (keys : LocalKeys) :
-    (DeclarationFamily.markedDefault src env keys).1 = Substitution.text src env := by
+theorem marking (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (file : String) :
+    (DeclarationFamily.markedDefault src env keys file).1 = Substitution.text src env := by
   simp only [DeclarationFamily.markedDefault,Substitution.text,Diagnostics.Substitution.scan_eq]
   apply String.ext
   simp only [Diagnostics.Substitution.fold_text]
@@ -148,7 +148,7 @@ theorem completed (h : Environment u.bindings) (srcs : Omitted u) :
     cases step with
     | done => exact prev
     | yield st =>
-      have one : Single (DeclarationFamily.markedDefault x.2 st.2.1 st.2.2).1 := by
+      have one : Single (DeclarationFamily.markedDefault x.2 st.2.1 st.2.2 u.family.file).1 := by
         rw [marking]; exact substituted_text (srcs _ mem) prev.2
       dsimp only
       split <;> exact ⟨prev.1.insert _ one,prev.2.insert _ one⟩
