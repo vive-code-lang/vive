@@ -67,6 +67,9 @@ def value_imports(work):
     manifest.write_text(source.replace('modules = ["utf8"]', 'modules = ["ascii"]'))
     error = invoke(project, cache, "check", error='std.utf8')
     assert '"utf8" in std.modules' in error, error
+    (project / "shadow.vive").write_text("pub fn utf8_validate(data:bytes):word => data.len\n")
+    manifest.write_text(source + '\n[[module]]\nname="std.utf8"\nsources=["shadow.vive"]\n')
+    invoke(project, cache, "check", error="'std.utf8' is reserved for the standard library")
     manifest.write_text(source)
     exported = work / "length.vive"
     exported.write_bytes(subprocess.check_output(

@@ -60,6 +60,8 @@ def Inputs.importUses (i : Inputs) (files : Source.Files) (dependencies : List (
   for (file,imports) in files.dependencies do
     for name in imports do
       let some owner := i.scope.names[name]? | continue
+      if name.startsWith "std." && aliases[name]? != some owner then
+        throw s!"{file}: '{name}' is reserved for the standard library. Rename the local module or dependency in vive.toml."
       if i.scope.modules[owner]!.package == i.identity then continue
       used := used.insert ("module/" ++ owner)
       let mut label := ""

@@ -212,8 +212,10 @@ p=core/tests/integration/packages/value_imports
 
 The first call returns 1. The second returns 0 because the bytes are
 invalid UTF-8. `vive.lock` records the selected standard modules and
-SDK revision under `std@1`. A local file named `std/utf8.vive` does
-not replace the bundled module.
+SDK revision under `std@1`. Dotted names under `std.` select the
+installed library. Give local modules and dependencies distinct names.
+To import a local namesake, quote its path, for example
+`import "std/utf8.vive" as local`.
 
 ### Select a native standard module
 
