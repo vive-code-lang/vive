@@ -139,7 +139,7 @@ pub family Float16Rows Providers Splits=[] Wideners=[] Transcoders=[] Narrowers=
         static if finite != 0
           invalid |= (bits & i16.max.bits) >= 0x7c00
         expand EncodeHalfBfloat bits result
-        dst.u16le[@i << 1] = result
+        dst.u16le[i] = result
       guard invalid == 0
 
   pub fn f32_to_f16_row dst src
