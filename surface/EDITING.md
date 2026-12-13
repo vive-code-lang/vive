@@ -257,10 +257,10 @@ A standalone file uses the filename without the extension. For example,
 a finalizer from `provider.vive` can take a `provider.Ticket` even if
 the caller imports only the operations.
 
-Use a [signature query](README.md#find-how-to-call-a-procedure) for call syntax. In a source checkout, use `./vive context` to read a function and its helpers. It checks the module and returns the selected body, parameter and result contracts, direct callee signatures, caller names and relevant nominal types. For example, `combine` calls the private helper `join` in the [parameter fixture](tests/parameters/program.vive).
+Use a [signature query](README.md#find-how-to-call-a-procedure) for call syntax. In a source checkout, use `./vive context` to read a function and its helpers. It checks the module and returns the selected body, parameter and result contracts, direct callee signatures, caller names and relevant nominal types. For example, `combine` calls the private helper `join` in the [parameter fixture](tests/parameters/checked.vive).
 
 ```sh
-./vive context surface/tests/parameters/program.vive --entry combine --expand join
+./vive context surface/tests/parameters/checked.vive --entry combine --expand join
 ```
 
 | Option | Information returned |
@@ -272,13 +272,16 @@ Use a [signature query](README.md#find-how-to-call-a-procedure) for call syntax.
 | `--core-library FILE` | Check provider declarations in the same frontend request as the client. Resource context includes declared access modes and trap finalizers. |
 | `--core-query interpreted` or `--core-query compiled` | Read declarations for `--core-library` with a separate Lake tool. `--lake PATH` or `LAKE` also selects an external query and defaults to interpreted mode. |
 
-The structured reply includes integer `domains` reachable from the selected
-signatures, including their direct callees. As in `api`, an interval has
-inclusive `bounds` and a fixed-width domain has `storage`. A caller alias
-such as `u.Count` is the key when that is the visible spelling. The
-`nominals` array describes records, variants and resources in those
-signatures. It uses the same external view as `api`, including ordered
-readable fields and cases. Opaque fields stay hidden.
+The structured reply describes the types in each signature and the named
+types of checked intermediate values in each selected body. For example, if a
+callee narrows an integer through a private domain, expand its body to see
+that domain. Omitted bodies contribute only their signatures.
+
+As in `api`, an entry in `domains` gives inclusive `bounds` for an interval or
+`storage` for a fixed-width domain. A visible caller alias such as `u.Count`
+is the key. The `nominals` array describes records, variants and resources
+with their readable fields and cases in declaration order. Opaque fields
+and internal task tickets stay hidden.
 
 To inspect a standard module, use its dotted name. The file spelling
 `std/search.vive` checks the working directory first, and

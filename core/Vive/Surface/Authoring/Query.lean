@@ -17,7 +17,7 @@ structure FrameMember where
 structure CheckedFrames where
   members : Std.HashMap String FrameMember
   selector : String → String
-  types : Std.HashSet String → List (String × Json)
+  types : (selected bodies : Std.HashSet String) → List (String × Json)
 
 /-- Auto requests both views. Source alone still checks every selector. -/
 structure ContextQuery where

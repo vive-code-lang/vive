@@ -133,10 +133,19 @@ def checkedFrames (i : Input) (files : CapturedSources) (structured : Bool) : Ex
   let selector := fun name =>
     if members.contains name || !scope.contains name then name
     else resolve path name
-  let types := fun (selected : Std.HashSet String) =>
-    let args := i.checked.procs.flatMap fun p =>
-      if selected.contains (names.get! p.decl.name) then p.decl.args.map (·.ty) else []
-    reachableTypes i docs.get.types false args
+  let types := fun (selected bodies : Std.HashSet String) =>
+    let labels := docs.get.types
+    -- Include named intermediates from visible bodies. Compiler-only
+    -- carriers such as task observation tickets have no source label.
+    let named := fun (slot : Core.Slot) =>
+      let refs := Core.Declarations.typeReferences [slot.ty]
+      !refs.isEmpty && refs.all labels.bindings.contains
+    let roots := i.checked.procs.flatMap fun p =>
+      let name := names.get! p.decl.name
+      if !selected.contains name then [] else
+      let locals := if bodies.contains name then p.decl.locals.filter named else []
+      (p.decl.args ++ locals).map (·.ty)
+    reachableTypes i labels false roots
   return ⟨members,selector,types⟩
 
 end Vive.Surface.Authoring
