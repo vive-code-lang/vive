@@ -13,7 +13,7 @@
       "source": "import outcomes as a\nimport other as c\npub fn run(n:a.N):a.Report => c.make(c.N(n))?",
       "files": {},
       "diagnostic": "S_CORE_REJECTED",
-      "mentions": "other",
+      "mentions": "c.Report",
       "at": "entry.vive"
     },
     {

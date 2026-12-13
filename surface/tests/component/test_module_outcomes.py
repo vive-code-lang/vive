@@ -82,7 +82,7 @@ pub fn probe(n:word) -> initial changed nested returned fresh explicit:word
         interface = selected(HERE/'entry.vive', '--within')
         report, = interface['nominals']
         self.assertEqual(report['name'], 'a.Report')
-        self.assertEqual([(case['name'], [t['kind'] for t in case['payload']]) for case in report['alternatives']],
+        self.assertEqual([(case['name'], [t['name'] for t in case['payload']]) for case in report['alternatives']],
                          [('Value', ['a.N']), ('Fault', ['a.Code']), ('Pair', ['a.Code', 'a.Code']), ('Empty', [])])
 
     def test_relocation_and_aliases_keep_case_order(self):
