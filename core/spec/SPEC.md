@@ -1338,9 +1338,9 @@ Start top-level declarations in column 1. Blank lines and indented comments are 
 `repr C` fixes a record's object layout. Copy and forget are independent
 permissions. To request both for a C product, write
 `pub record Point repr C x y:word derive copy forget`.
-The checker verifies each requested permission on every field. Emitted
-Core text restores the published type name, the field defaults and any
-`derive zero` initializers. A physical call such as `call ..0<Counter> out ?`
+The checker verifies each requested permission on every field. Emitted type,
+static table and code family declarations preserve public visibility.
+Type headers also retain field defaults and any `derive zero` initializers. A physical call such as `call ..0<Counter> out ?`
 resolves the type, including aliases and generic arguments, to its
 declared empty constructor. Without the grant the call is rejected.
 The checked worker is internal to the declaration.

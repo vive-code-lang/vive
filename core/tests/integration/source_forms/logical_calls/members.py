@@ -112,8 +112,9 @@ pub fn caller(n:word) -> tag a b:word
     def test_case_defaults_follow_the_tag(self):
         data = self.work / "data.vive"
         data.write_text("""places: u16
-static table Names
+pub static table Names
   a, b
+pub codes Bit = Clear Set
 pub variant Setting
   Low a b = 9
   High ..Names:u16=13
@@ -126,12 +127,14 @@ pub fn value(take s:Setting):word
         target = self.work / "emitted.vive"
         subprocess.run([SURFACE, "emit-core-export", data, "--entry", "value", "-o", target], check=True)
         for provider in (data, target):
-            fn = self.export(f"""import "{provider.name}" (Setting, value)
+            fn = self.export(f"""import "{provider.name}" as cfg
+record Pair ..cfg.Names:u16 derive forget
 pub fn caller() -> low high zero:word
-  x := Setting.Low(1)
-  y := Setting.High()
-  z:Setting := ..0
-  return value(move x)?, value(move y)?, value(move z)?
+  pair := Pair(0, cfg.Bit::Set)
+  x := cfg.Setting.Low(pair.b)
+  y := cfg.Setting.High()
+  z:cfg.Setting := ..0
+  return cfg.value(move x)?, cfg.value(move y)?, cfg.value(move z)?
 """, [])
             assert observe(fn) == (10, 26, 0)
         data.write_text(data.read_text().replace("=13", "=65536"))

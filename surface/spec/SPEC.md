@@ -1409,8 +1409,9 @@ With `T(..)`, required fields come from visible places and optional
 fields use their declared defaults. `T(..row)` takes each field from
 `row` if present and applies defaults for missing fields. A named
 override takes precedence. `T(..0)` supplies explicit zeros.
-An imported declaration preserves its defaults, including when the
-provider was emitted as Core text. Constructor defaults and explicit
+Imported types preserve their constructor defaults. Emitting a type,
+static table or code family declaration as Core text also preserves its
+public visibility. Constructor defaults and explicit
 `derive zero` initializers remain independent. Deriving an empty value
 leaves existing procedure names available. The generated constructor may
 be used through the type's zero initializer only. It adds no procedure
