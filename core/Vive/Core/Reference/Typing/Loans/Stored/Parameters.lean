@@ -59,8 +59,8 @@ theorem input {g : Env} (sig : Signature (g.withProc d)) (mark : tracks names ((
   obtain ⟨_,found⟩ := Option.isSome_iff_exists.mp (local_.1.trans live)
   have legal := local_.2
   rw [found] at legal
-  have window : ((g.withProc d).ty i).isWindow := ByteSource.window legal
-  cases h : (g.withProc d).ty i <;> rw [h] at window mark <;> contradiction
+  have view : ((g.withProc d).ty i).isView := ByteSource.view legal
+  cases h : (g.withProc d).ty i <;> rw [h] at view mark <;> contradiction
 
 theorem Bound.initial (sig : Signature (g.withProc d)) (claimed : Bound names d args args) :
     Carriers names (g.withProc d) (entry (g.withProc d)) args := by
