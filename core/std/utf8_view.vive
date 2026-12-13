@@ -488,7 +488,7 @@ namespace utf8
     return Utf8Lines(first, stop)
 
   pub fn str_lines_any ..Text -> iter
-    invoke str_lines .. ?
+    return str_lines(..)?
 
   pub fn lines_clone text ..iter -> copy:Utf8Lines@text
     return Utf8Lines(front, back)
@@ -502,82 +502,56 @@ namespace line
     guard count != 0
     width := min(count, 8)
     rest := count -% width
-    base := start +% rest
-    select.nz base reverse base start
-    word := utf8_string_prefix_word(.., base)?
-    invoke word_byte_equal_lanes word 0x0a0a0a0a0a0a0a0a mask ?
+    base := if reverse == 0 then start else start +% rest
+    block := utf8_string_prefix_word(text, base)?
+    mask := word_byte_equal_lanes(block, 0x0a0a0a0a0a0a0a0a)?
     let lane:word
     if reverse == 0
       clz lane mask
       lane >>= 3
-      guard lane >= width else matched
+      if lane < width return lane
       guard rest != 0
-      drop(lane)
-      base = start +% width
-      lane = utf8_string_find_byte(.., base, rest, 10, 0)?
-      return width +% lane
-    shift := 8 -% width <<% 3
-    mask >>%= shift
+      return width +% utf8_string_find_byte(text, start +% width, rest, 10, 0)?
+    mask >>%= (8 -% width) <<% 3
     if mask != 0
       ctz lane mask
-      lane >>= 3
-      offset = count -% 1 -% lane
-      return
+      return count -% 1 -% (lane >> 3)
     guard rest != 0
-    return utf8_string_find_byte(.., start, rest, 10, 1)?
-    matched:
-    return lane
+    return utf8_string_find_byte(text, start, rest, 10, 1)?
 
-namespace line
   arithmetic wrapping
-  fn step text edit iter val reverse -> item
-    let offset byte
-    unpack iter ..
-    guard front < back else empty
-    let next_back next_front:word
-    next_front, next_back = front, back
-    let first count end terminated:word
+  fn step text edit ..iter val reverse -> item
+    guard front < back
+    first := front
+    end := back
+    let offset
     if reverse == 0
-      first = front
-      count = back - front
-      invoke feed text front count 0 offset else final
-      end = front + offset
-      next_front = end + 1
-      terminated = 1
-      goto clip
-      final:
-      next_front = end = back
-      goto yield
-    last := back - 1
-    invoke utf8_string_byte text last byte else empty
-    terminated = byte == 10
-    select.eq end byte 10 last back
-    drop(byte)
-    count = end - front
-    invoke feed text front count 1 offset else only
-    first = front + offset + 1
-    next_back = first
-    goto clip
-    only:
-    next_back = first = front
-    clip:
-    guard terminated != 0, first < end else yield
-    last = end - 1
-    invoke utf8_string_byte text last byte else empty
-    select.eq end byte 13 last end
-    yield:
-    pack item first end
-    pack iter next_front next_back
-    return
-    empty:
-    pack iter ..
-    fail
+      if try invoke feed(text, front, back - front, 0, offset)
+        end = front + offset
+      else
+        item = Utf8Str(front, back)
+        front = back
+        return
+    else
+      if utf8_string_byte(text, back - 1)? == 10
+        end--
+      if try invoke feed(text, front, end - front, 1, offset)
+        first = front + offset + 1
+    limit := end
+    # A final CR belongs to the line unless followed by LF.
+    if (reverse == 0 || end < back) && first < end && utf8_string_byte(text, end - 1)? == 13
+      limit--
+    item = Utf8Str(first, limit)
+    if reverse == 0
+      front = end + 1
+    else
+      back = first
 
 namespace utf8_lines
   arithmetic wrapping
   static for step reverse in IterSteps
     pub fn step text edit iter -> item
-      invoke line_step .. reverse item ?
+      return line_step(text, edit iter, reverse)?
 
 namespace unicode
   arithmetic wrapping
