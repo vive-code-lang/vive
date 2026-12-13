@@ -78,8 +78,10 @@ pub fn apply(edit dst:Area, src:word) -> answer:word
     source.write_text(physical.replace("asm fn put:Write", "asm proc put in dst:Area src:word answer?:word ok = answer err ="))
     assert subprocess.check_output(command) == typed
     direct = """asm fn put:Write
-  static enabled := true
-  static if enabled
+  static enabled := (
+    1 + 1)
+  static if (enabled ==
+    2)
     target x86_64
     | movq %[src], (%[dst])
     | movq %[src], %[answer]
@@ -114,7 +116,9 @@ instantiate Store CopyTo
     # The caller supplies the instruction block. Its operand keeps its
     # name even when it matches the fragment's length parameter.
     source.write_text("""asm fragment Add src
-  static for i in ..src
+  static for i in (
+    0)..(
+    src)
     add %[result], %[src], #(8*{i})
 asm fragment Arm arch
   target arch

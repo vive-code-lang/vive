@@ -7,8 +7,8 @@ namespace ViveProofs.Parser.Family.Assembly
 open Vive.Surface.Frame (DeclarationFamily)
 
 theorem literal_row (d : DeclarationFamily) :
-    d.expandLiteral i env pad keys = result ↔
-      LiteralOutcome d.file (Collection.site d i keys) d.body[i]! d.indent env pad result :=
+    d.expandLiteral i env pad keys indent = result ↔
+      LiteralOutcome d.file (Collection.site d i keys) d.body[i]! indent env pad result :=
   literal_iff
 
 end ViveProofs.Parser.Family.Assembly

@@ -101,12 +101,12 @@ private def DeclarationFamily.origin (family : DeclarationFamily) (j : Nat) (key
 
 def DeclarationFamily.expandRow (family : DeclarationFamily) (j : Nat)
     (bindings : Bindings) (indentation := "") (keys : LocalKeys := {}) (privateRoots : PrivateRoots := .pure {})
-    (instance? : Option Nat := none) :=
-  expandLine family.file {family.origin j keys with caller := bindings,privateRoots,instance?} family.body[j]! family.indent
-    (Assembly.bindings family.literal family.indent j bindings) indentation
+    (instance? : Option Nat := none) (indent := family.indent) :=
+  expandLine family.file {family.origin j keys with caller := bindings,privateRoots,instance?} family.body[j]! indent
+    (Assembly.bindings family.literal indent j bindings) indentation
 
 def DeclarationFamily.expandLiteral (family : DeclarationFamily) (j : Nat)
-    (bindings : Bindings) (indentation := "") (keys : LocalKeys := {}) :=
-  Assembly.expandLiteral family.file (family.origin j keys) family.body[j]! family.indent bindings indentation
+    (bindings : Bindings) (indentation := "") (keys : LocalKeys := {}) (indent := family.indent) :=
+  Assembly.expandLiteral family.file (family.origin j keys) family.body[j]! indent bindings indentation
 
 end Vive.Surface.Frame

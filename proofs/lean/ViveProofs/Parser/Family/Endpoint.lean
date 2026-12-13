@@ -15,7 +15,7 @@ private theorem closes {ts : Array Token} {line i : Nat} {tail : List String} {j
   · rename_i live
     dsimp only at hit
     split at hit <;> try contradiction
-    have more {next} (h : Frame.elementEnd? ts line (i+1) next = some j) :
+    have more {next} (h : Frame.elementEnd? ts ts[i].line (i+1) next = some j) :
         i ≤ j ∧ ∃ t, ts[j]? = some t ∧ t.text ≠ "<eof>" := by
       obtain ⟨later,valid⟩ := closes h
       exact ⟨by omega,valid⟩

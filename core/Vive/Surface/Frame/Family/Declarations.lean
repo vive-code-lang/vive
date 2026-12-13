@@ -4,6 +4,7 @@ import Vive.Surface.Syntax.Scope
 import Vive.Surface.Frame.Codes.Data
 import Vive.Surface.Frame.Origins
 import Vive.Surface.Frame.Family.Directive
+import Vive.Surface.Frame.Family.Group
 
 /-! Template definitions, their providers and the bindings retained for an expansion. -/
 namespace Vive.Surface.Frame
@@ -30,11 +31,15 @@ structure TemplateFormal where
   default? : Option String := none
   deriving Inhabited
 
-/-- Repeated assembly expansions share selector tokens. A lexical error
+def selectorInput (file : String) (first : Nat) (body : Array String) (i : Nat) :=
+  let (stop,text) := FamilyBody.group body i
+  (stop,lex file text (first+i))
+
+/-- Repeated assembly expansions share selector tokens and their physical extent. A lexical error
     is reported only when expansion selects the row. -/
 def selectorInputs (file : String) (first : Nat) (body : Array String) (asm : Bool) :=
   if asm then body.mapIdx fun i row =>
-    if FamilyDirective.starts row.toSubstring.trimLeft "static" then some (lex file row (first+i)) else none
+    if FamilyDirective.starts row.toSubstring.trimLeft "static" then some (selectorInput file first body i) else none
   else #[]
 
 inductive CapturedSignature where
@@ -63,21 +68,19 @@ structure DeclarationFamily where
 def DeclarationFamily.selector (d : DeclarationFamily) (i : Nat) :=
   match d.selectors.val[i]? with
   | some (some result) => result
-  | _ => lex d.file d.body[i]! (d.firstLine+i)
+  | _ => selectorInput d.file d.firstLine d.body i
 
 theorem DeclarationFamily.selector_eq (d : DeclarationFamily) (i : Nat) :
-    d.selector i = lex d.file d.body[i]! (d.firstLine+i) := by
+    d.selector i = selectorInput d.file d.firstLine d.body i := by
   unfold selector
   rw [d.selectors.property]
   unfold selectorInputs
   by_cases h : d.assembly
   · rw [if_pos h,Array.getElem?_mapIdx]
-    cases e : d.body[i]? with
+    cases d.body[i]? with
     | none => rfl
     | some row =>
-      obtain ⟨live,rfl⟩ := Array.getElem?_eq_some_iff.mp e
-      rw [getElem!_pos d.body i live]
-      by_cases ok : FamilyDirective.starts d.body[i].toSubstring.trimLeft "static" <;> simp [ok]
+      by_cases ok : FamilyDirective.starts row.toSubstring.trimLeft "static" <;> simp [ok]
   · simp [h]
 
 def DeclarationFamily.inputs? (s : DeclarationFamily) :=

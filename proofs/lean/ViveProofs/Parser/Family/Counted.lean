@@ -46,7 +46,7 @@ abbrev RangeMark (t : Token) := t.text = ".." ∨ t.text = "..="
 
 def ExplicitRange (s : Cursor) (scope : Option Frame.Family.Scope := none) :=
   let dots := token s (Frame.Family.rangeWidth scope s)
-  RangeMark dots ∧ (token s).line = dots.line
+  RangeMark dots ∧ (token s (Frame.Family.rangeWidth scope s - 1)).line = dots.line
 
 def RangeStart (scope : Option Frame.Family.Scope) (s : Cursor) (lo : Nat) (dots : Cursor) :=
   if RangeMark (token s) then 0 = lo ∧ s = dots
@@ -93,14 +93,16 @@ private theorem mark_iff : Frame.Family.rangeMark t ↔ RangeMark t := by
   simp [Frame.Family.rangeMark,RangeMark]
 
 private theorem explicit_iff :
-    Frame.Family.explicitRange (token s) (token s (Frame.Family.rangeWidth scope s)) ↔ ExplicitRange s scope := by
+    Frame.Family.explicitRange (token s (Frame.Family.rangeWidth scope s - 1))
+      (token s (Frame.Family.rangeWidth scope s)) ↔ ExplicitRange s scope := by
   simp [Frame.Family.explicitRange,ExplicitRange,mark_iff]
 
 theorem selectRows_iff :
     Reads (Frame.Family.selection scope tuple n) s rows t ↔ SelectRows scope tuple n s rows t := by
   by_cases fromZero : Frame.Family.rangeMark (token s) = true
   · simp [Frame.Family.selection,SelectRows,Counted,RangeStart,←mark_iff,fromZero,rangeBound_iff,reads_ite,and_assoc,exists_and_left]
-  · cases start : Frame.Family.explicitRange (token s) (token s (Frame.Family.rangeWidth scope s))
+  · cases start : Frame.Family.explicitRange (token s (Frame.Family.rangeWidth scope s - 1))
+      (token s (Frame.Family.rangeWidth scope s))
     all_goals simp [Frame.Family.selection,SelectRows,Counted,RangeStart,←mark_iff,fromZero,←explicit_iff,start,
       rangeBound_iff,reads_ite,table_iff,and_assoc,exists_and_left]
     constructor

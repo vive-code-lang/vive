@@ -444,7 +444,9 @@ A true `static if` includes its body. A false condition selects the
 optional `static else` at the same margin. Write `static name := expression`
 to bind a constant for the following siblings. Nested selectors can use
 enclosing bindings. To select individual instructions, put the directives
-inside `instructions`. Each block has its own scope.
+inside `instructions`. Each block has its own scope. To split a condition,
+constant initializer or range bound across lines, enclose it in parentheses.
+Indent the body relative to the line that starts the selector.
 
 ```text
 asm fragment ReadCell(index)

@@ -8,7 +8,7 @@ namespace Vive.Surface.Frame.Family
 def rangeMark (t : Token) := t.text == ".." || t.text == "..="
 
 /-- A following row can start with a splice after a named selection. -/
-def explicitRange (first next : Token) := rangeMark next && first.line == next.line
+def explicitRange (last next : Token) := rangeMark next && last.line == next.line
 
 namespace Range
 
@@ -44,7 +44,7 @@ def dots? (ts : Array Token) (i : Nat) : Option Nat := do
   let t ← ts[i]?
   if rangeMark t then return i
   let j := next ts i
-  guard (ts[j]?.any (explicitRange t))
+  guard (ts[j]?.any (explicitRange ts[j-1]!))
   return j
 
 /-- Computed endpoints can read the code families visible at this site. -/

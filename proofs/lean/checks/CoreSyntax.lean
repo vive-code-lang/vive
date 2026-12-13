@@ -42,7 +42,8 @@ private def checkAssemblyChoice (pair : CoreSyntax.Composition.Reference sg cg) 
   let choose := "family Select enabled\n  static if enabled\n    static for x in [0 7]\n" ++
     "      static if x != 0\n        asm fn value -> n:word\n          target x86_64\n          |> movq ${x}, %[n]\n        end\n" ++
     "  static else\n    asm fn value -> n:word\n      target x86_64\n      | movq $9, %[n]\n    end\n"
-  let direct := "family Select enabled\n  asm fn value -> n:word\n    static if enabled\n" ++
+  let direct := "family Select enabled\n  asm fn value -> n:word\n" ++
+    "    static selected := (\n      enabled)\n    static if (\n      selected)\n" ++
     "      static for x isa count in [7 sse2 2]\n        target x86_64 cpu.{isa}\n" ++
     "        clobber xmm[0..{count}]\n        |> movq ${x}, %[n]\n" ++
     "    static else\n      target x86_64\n      | movq $9, %[n]\n  end\n"

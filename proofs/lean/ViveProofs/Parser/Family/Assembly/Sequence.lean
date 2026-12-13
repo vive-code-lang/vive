@@ -57,13 +57,13 @@ def sequence (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat) 
     else
       match ← FamilyAssembly.request block u bindings i previous with
       | .binding key value =>
-        sequence u (bindings.insert key value) (i+1) stop indent none keep
+        sequence u (bindings.insert key value) (resume family i) stop indent none keep
       | .rows selection test =>
-        let first := FamilyBody.next family.body FamilyBody.content (i+1)
+        let first := FamilyBody.next family.body FamilyBody.content (resume family i)
         let width := FamilyBody.padding (family.body[first]?.getD "")
         if first >= stop || width <= pad then
           failAt family.file (Site.atPosition number (pad+1)) "S_SYNTAX" "expected an indented static body"
-        let limit := FamilyBody.next family.body (fun s => FamilyBody.content s && FamilyBody.padding s <= pad) (first+1)
+        let limit := (boundary family pad first).val
         let part := copies (fun row =>
           sequence u (bindings.insertMany (Substitution.columns selection.names row)) first limit width none (if block then keep.enter line (width-indent) else keep)) selection.rows.toList
         before (if block then [p] else []) (cat part (sequence u bindings limit stop indent test keep))
@@ -72,8 +72,11 @@ termination_by u.family.body.size - i
 decreasing_by
   all_goals try omega
   all_goals
-    have earlier := FamilyBody.next_ge family.body FamilyBody.content (i+1)
-    have later := FamilyBody.next_ge family.body (fun s => FamilyBody.content s && FamilyBody.padding s <= pad) (first+1)
+    have progress := resume_gt u.family live.2
+    try omega
+  all_goals
+    have earlier := FamilyBody.next_ge family.body FamilyBody.content (resume family i)
+    have later := (boundary family pad first).property
     dsimp only [pad,line,first,family] at earlier later
     omega
 

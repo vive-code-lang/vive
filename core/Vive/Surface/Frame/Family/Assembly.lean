@@ -55,9 +55,35 @@ def leafUse (path : String) (lines : Array String) (i stop : Nat) (codes : Codes
     family := { parameters := #[], file := path, firstLine, body := lines.extract i stop,
                 indent, arithmetic := .checked, statements := true, assembly := true } }
 
+def resume (d : DeclarationFamily) (i : Nat) :=
+  match d.selectors.val[i]? with
+  | some (some row) => row.1
+  | _ => i+1
+
+theorem resume_gt (d : DeclarationFamily) (live : i < d.body.size) : i < resume d i := by
+  unfold resume
+  split
+  · rename_i row hit
+    have eq := d.selector_eq i
+    simp only [DeclarationFamily.selector,hit] at eq
+    rw [eq]
+    exact (FamilyBody.group_bounds live).1
+  · exact Nat.lt_succ_self _
+
+/-- A nested selector's continuation cannot close the enclosing block. -/
+def boundary (d : DeclarationFamily) (pad i : Nat) : {j : Nat // i ≤ j} :=
+  if live : i < d.body.size then
+    let row := d.body[i]
+    if FamilyBody.padding row <= pad && FamilyBody.content row then ⟨i,Nat.le_refl i⟩ else
+    let stop := boundary d pad (resume d i)
+    ⟨stop.val,Nat.le_trans (Nat.le_of_lt (resume_gt d live)) stop.property⟩
+  else ⟨i,Nat.le_refl i⟩
+termination_by d.body.size - i
+decreasing_by have := resume_gt d live; omega
+
 def request (block : Bool) (u : Use) (env : Substitution.Bindings) (i : Nat) (previous : Option Bool) :=
   if block then .ok (.rows (FamilyDirective.whenEnabled true) none)
-  else FamilyDirective.read u.family.file (u.family.selector i) env u.books previous
+  else FamilyDirective.read u.family.file (u.family.selector i).2 env u.books previous
 
 /-- Traverse the declared intervals in source order. An inactive body
     contributes no picks and evaluates no nested directive. -/
@@ -78,13 +104,13 @@ def plan (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat)
     else
       match ← FamilyAssembly.request block u bindings i previous with
       | .binding key value =>
-        plan u (bindings.insert key value) (i+1) stop indent out none keep
+        plan u (bindings.insert key value) (resume family i) stop indent out none keep
       | .rows selection test =>
-        let first := FamilyBody.next family.body FamilyBody.content (i+1)
+        let first := FamilyBody.next family.body FamilyBody.content (resume family i)
         let width := FamilyBody.padding (family.body[first]?.getD "")
         if first >= stop || width <= pad then
           failAt family.file (Site.atPosition number (pad+1)) "S_SYNTAX" "expected an indented static body"
-        let limit := FamilyBody.next family.body (fun s => FamilyBody.content s && FamilyBody.padding s <= pad) (first+1)
+        let limit := (boundary family pad first).val
         let next ← selection.rows.foldlM (init := if block then out.push p else out) fun acc row =>
           plan u (bindings.insertMany (Substitution.columns selection.names row)) first limit width acc none (if block then keep.enter line (width-indent) else keep)
         plan u bindings limit stop indent next test keep
@@ -93,8 +119,11 @@ termination_by u.family.body.size - i
 decreasing_by
   all_goals try omega
   all_goals
-    have earlier := FamilyBody.next_ge family.body FamilyBody.content (i+1)
-    have later := FamilyBody.next_ge family.body (fun s => FamilyBody.content s && FamilyBody.padding s <= pad) (first+1)
+    have progress := resume_gt u.family live.2
+    try omega
+  all_goals
+    have earlier := FamilyBody.next_ge family.body FamilyBody.content (resume family i)
+    have later := (boundary family pad first).property
     dsimp only [pad,line,first,family] at earlier later
     omega
 
@@ -114,10 +143,10 @@ def instruction (d : DeclarationFamily) (j : Nat) : Bool :=
       !["asm", "target", "clobber", "operand", "instructions", "..body"].contains head
 
 def Pick.line (pad : String) {u : Use} (p : Pick u) :=
-  let d := {u.family with indent := p.indent}
+  let d := u.family
   let j := p.slot.val
-  if instruction u.family j then d.expandLiteral j p.env pad u.keys
-  else d.expandRow j p.env pad u.keys
+  if instruction u.family j then d.expandLiteral j p.env pad u.keys p.indent
+  else d.expandRow j p.env pad u.keys (indent := p.indent)
 
 def render (u : Use) (pad : String) : Except String (List ExpandedRow) := do
   (← schedule u).toList.mapM (Pick.line pad)

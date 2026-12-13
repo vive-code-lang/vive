@@ -111,7 +111,8 @@ def Syntax (sg cg : Rules) (path : String) (names : Array String) : Command → 
   | .alternative => True
   | .loop s => Sentence sg "static-header" path s .mixed
   | .predicate s => Sentence sg "logical-value" path s .mixed
-  | .local_ s => Sentence sg (if bodyMarker s then "logical-line" else "family-declaration") path s .logical
+  | .local_ s => if bodyMarker s then Sentence sg "logical-line" path s .logical
+                 else Sentence sg "static-binding" path s .mixed
   | .call s => Sentence sg "fragment-call" path s .mixed
   | .member s => Clause cg names s
 
@@ -121,12 +122,27 @@ def syntax_ (c : Closed sg) (cg : Rules) (path : String) (names : Array String) 
   · exact sentence c _ _ _ _
   · exact sentence c _ _ _ _
   · infer_instance
-  · exact sentence c _ _ _ _
+  · dsimp only; split <;> exact sentence c _ _ _ _
   · exact sentence c _ _ _ _
   · infer_instance
 
+/-- Read every authored operand while hiding its continuation rows
+    from the instruction block's physical indentation scan. -/
+def groups (source : List String) : List (String × String) := Id.run do
+  let input := source.toArray
+  let mut next := 0
+  let mut out := []
+  for (raw,i) in source.zipIdx do
+    if i < next then out := ("","") :: out
+    else
+      let (stop,authored) := if Frame.FamilyDirective.control raw.toSubstring.trimLeft then
+          Frame.FamilyBody.group input i else (i+1,raw)
+      next := stop
+      out := (authored,raw) :: out
+  return out.reverse
+
 def commands (source normalized : List String) :=
-  (source.zip normalized).filterMap fun (raw,text) =>
+  ((groups source).zip normalized).filterMap fun ((raw,_),text) =>
     if (words true raw).isEmpty then none
     else some (raw.length - raw.trimLeft.length,command raw text)
 
@@ -203,8 +219,10 @@ def assemblyRows (rows : List String) (supplied := false) : InstructionRows := I
   let call (s : String) := supplied && Vive.Surface.Frame.FamilyDirective.invokes s.toSubstring
   let opens (s : String) := Vive.Source.AssemblyText.header s.toSubstring || call s
   unless rows.any opens do return {rows}
-  let text := String.intercalate "\n" rows
-  let mut out := rows.toArray
+  let physical := (Staged.groups rows).map Prod.snd
+  let text := String.intercalate "\n" physical
+  let src := rows.toArray
+  let mut out := physical.toArray
   let mut selections := []
   for r in Vive.Source.Rows.all text do
     let head := out[r.number-1]!
@@ -212,7 +230,7 @@ def assemblyRows (rows : List String) (supplied := false) : InstructionRows := I
     let .ok roles := Vive.Source.AssemblyText.prepare r.slice | continue
     let (stop,body) := Vive.Source.AssemblyText.read roles text (Vive.Source.AssemblyText.width r.slice) none r.after #[]
     if body.isEmpty then continue
-    let payload := out.extract r.number stop.number
+    let payload := src.extract r.number stop.number
     -- An indented body supplied to expand can inherit instructions
     -- from the fragment. Keep the call and check every nested selector.
     let inherited := call head
