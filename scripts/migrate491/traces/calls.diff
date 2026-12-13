@@ -51,12 +51,15 @@
          return ← discard <| evaluator.callResults call (some slots)
 --- a/core/Vive/Surface/Frame/Expressions/Control.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Control.lean
-@@ -16,4 +16,8 @@
+@@ -16,4 +16,11 @@
    modify fun s => {s with cursor := next}
    let (inputs,outputs) ← liftM (call.callee.testedInputs call.args)
 +  if !outputs.isEmpty then
 +    let site := ((← get).cursor.path,t.line,t.column)
 +    let event := Lean.Json.arr #[Lean.toJson "calls",Lean.toJson site,Lean.toJson "receiver"]
 +    dbg_trace ("VIVE491 " ++ event.compress)
++    let roles := (call.callee.inputs.length,outputs.map Prod.fst)
++    let info := Lean.Json.arr #[Lean.toJson "tested_receiver",Lean.toJson site,Lean.toJson roles]
++    dbg_trace ("VIVE491 " ++ info.compress)
    discard <| evaluator.callResults {call with args := inputs} none (test? := some ⟨outputs,yes,no⟩)
    return true

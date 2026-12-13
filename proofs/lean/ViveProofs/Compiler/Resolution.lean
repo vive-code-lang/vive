@@ -27,6 +27,7 @@ theorem resolved_same (h : Check.resolveInteger scope fn out args = .ok (.scalar
   simp only [Check.integerSource, hc, hd, cast, Bool.false_or, Bool.false_eq_true, ↓reduceIte] at origin
   cases origin
   simp only [Check.integerTarget, hc, Bool.false_eq_true, ↓reduceIte] at domain
+  split at domain <;> try contradiction
   cases Except.ok.inj (found.symm.trans domain)
   rfl
 

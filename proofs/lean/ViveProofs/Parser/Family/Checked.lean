@@ -109,8 +109,13 @@ private theorem use_end (fs kind origin) : Ends (Frame.DeclarationFamily.call fs
   unfold Frame.DeclarationFamily.call
   apply Total.After.bind _ _ (Total.After.expect _)
   intro _
-  apply Total.After.bind _ _ Total.After.identifier
+  have target : Total.After base reference := by
+    have tail := Total.After.referenceFields (base:=base) term
+    unfold reference
+    resolve tail
+  apply Total.After.bind _ _ target
   intro name
+  unfold Frame.DeclarationFamily.applyTemplate
   cases fs.lookup? name.text <;> resolve values
 
 private theorem checked (h : Ends p) : Result path (readLine p path text lineNum) := by

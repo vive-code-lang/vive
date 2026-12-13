@@ -12,7 +12,7 @@ open Check (OperandScope integerTarget integerDomain)
 inductive Domain : Ty → IntDomain → Prop where
   | word : Domain .word .word
   | octet : Domain .octet .octet
-  | integer : Domain (.integer d) d
+  | integer : Domain (.integer d) d.storage
 
 theorem domain_iff : integerDomain t = .ok d ↔ Domain t d := by
   constructor
@@ -22,7 +22,7 @@ theorem domain_iff : integerDomain t = .ok d ↔ Domain t d := by
     cases h <;> rfl
 
 def ResultDomain (fn : IntFn) (t : Ty) (dst : IntDomain) :=
-  if fn.compares then t = .boolean ∧ dst = .word else Domain t dst
+  if fn.compares then t = .boolean ∧ dst = .word else Check.widthAllowed t fn ∧ Domain t dst
 
 theorem result_iff : integerTarget s fn i = .ok dst ↔ ResultDomain fn (s.slot i).ty dst := by
   unfold integerTarget ResultDomain
@@ -31,7 +31,7 @@ theorem result_iff : integerTarget s fn i = .ok dst ↔ ResultDomain fn (s.slot 
     constructor
     · rintro ⟨⟨⟩,h,rfl⟩; exact ⟨SystemOp.expected.mp h,rfl⟩
     · rintro ⟨h,rfl⟩; exact ⟨(),SystemOp.expected.mpr h,rfl⟩
-  · exact domain_iff
+  · by_cases width : Check.widthAllowed (s.slot i).ty fn <;> simp [width,domain_iff] <;> intro bad <;> cases bad
 
 def Enabled (fn : IntFn) (dst : IntDomain) :=
   fn.checked ∨ fn = .set ∨ dst = .full dst.rep

@@ -70,6 +70,7 @@ instance : ToJson Core.Line where
     Json.opt "literalTable" x.literalTable ++
     Json.opt "grantCut" x.grantCut ++
     Json.opt "effectLimit" x.effectLimit ++
+    (if x.requiresSpawn then [("requiresSpawn",toJson true)] else []) ++
     (if x.keySnapshot then [("keySnapshot",toJson true)] else []) ++
     [("location",toJson x.location), ("words",toJson x.words),
      ("isolatedCall",toJson x.isolatedCall), ("totalFork",toJson x.totalFork),
@@ -81,6 +82,7 @@ instance : FromJson Core.Line where
       location := ← j.getObjValAs? _ "location",
       content := .text (← j.getObjValAs? (List String) "words"),
       keySnapshot := (← j.getObjValAs? (Option Bool) "keySnapshot").getD false,
+      requiresSpawn := (← j.getObjValAs? (Option Bool) "requiresSpawn").getD false,
       issuedIn := ← j.getObjValAs? _ "issuedIn",
       resolvedCall := ← j.getObjValAs? _ "resolvedCall",
       literalTable := ← j.getObjValAs? _ "literalTable",

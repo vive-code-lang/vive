@@ -15,7 +15,7 @@ def source(padded):
     init = '  set pad 0\n' if padded else ''
     # The provider name also occurs as a worker parameter.
     return f"""record Box value:word{field}
-private foreign trusted nounwind proc adjust c a0 in x:word out?:word ok = out err =
+extern c proc adjust = a0 in x:word out?:word ok = out err =
 proc work in x:word out?:word ok = out err =
   locals box:Box value:word{field}
   sar value x 1 8
@@ -160,7 +160,7 @@ fn a_p_0(x:word) -> out:word
         for options in ([], ['--host-prototypes'], ['--inline-root', 'vive_a_p_0']):
             refused(generate(*options, *first, '--from', *second[:3], '--trust-foreign-module', left), 'requires host trust')
 
-        right.write_text("""private foreign trusted nounwind proc take c a0 in out?:word ok out err -
+        right.write_text("""extern c proc take = a0 in out?:word ok out err -
 proc work in out?:word ok out err -
   call take out ?
   return ok
@@ -168,7 +168,7 @@ end
 """)
         assert generate(*second).returncode == 0
         refused(generate(*first, '--from', *second), 'incompatible declarations across exports')
-        right.write_text(right.read_text().replace('c a0', 'c vive_a'))
+        right.write_text(right.read_text().replace('= a0', '= vive_a'))
         assert generate(*second).returncode == 0
         refused(generate(*first, '--from', *second), 'conflicts with a local export')
     print('Embedded private layouts, signed shifts, providers, refusals and grant isolation passed.')

@@ -85,14 +85,11 @@ private theorem operands (valid : Schema g) (h : Declared.Supplied origin params
 
 theorem invocation (valid : Schema g) (raw : Input s) (h : Declared.Application origin fs kind s out t) :
     Syntax g (ref (useName kind)) s t := by
-  obtain ⟨⟨tag,id⟩,_,_,_,_,args,_⟩ := h
+  obtain ⟨tag,_,_,⟨id,_,fields,_⟩,_,_,_,_,args,_⟩ := h
   have name_ := Syntax.ident (g:=g) (raw.advance.plain _ id)
-  have cells := operands valid args
-  have body : Syntax g templateUse (advance s) t := name_.seq cells
-  have shape : Syntax g (use kind) s t := by
-    cases kind with
-    | false => exact (Syntax.literal tag).seq body
-    | true => exact (Syntax.literal tag).seq (body.grant (valid.forms _ _ (by simp [named])))
+  have tail := fields.grammar (g:=g) raw.advance.advance.plain
+  have body : Syntax g templateUse (advance s) t := name_.seq (tail.seq (operands valid args))
+  have shape : Syntax g (use kind) s t := (Syntax.literal tag).seq (body.grant (valid.forms _ _ (by simp [named])))
   exact shape.grant (valid.forms _ _ (by cases kind <;> simp [named]))
 
 theorem whole (h : Syntax g rule {path,tokens:=ts} t) (last : t.pos+1=ts.size) :

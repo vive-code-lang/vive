@@ -56,7 +56,7 @@ fill:
   call make_read_key i k else bad
   xor x i 90
   owner.from v i x else bad_key
-  call map_insert<ReadKey,owner> table k v inserted else bad_pair
+  call map_insert_if_absent<ReadKey,owner> table k v inserted else bad_pair
   drop inserted
   add i i 1
   jump fill
@@ -105,7 +105,7 @@ proc read_set in n:word target:word result?:word ok n target result err n target
 fill:
   lt i n else lookup
   call make_read_key i k else bad
-  call set_insert<ReadKey> table k inserted else bad_key
+  call set_insert_if_absent<ReadKey> table k inserted else bad_key
   drop inserted
   add i i 1
   jump fill

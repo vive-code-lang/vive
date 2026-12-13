@@ -104,8 +104,8 @@ same_disjoint:
   call btree_set_is_disjoint<word> a alias out ?
   return ok
 sizes:
-  call btree_set_read_len<word> a n ?
-  call btree_set_read_len<word> b m ?
+  call btree_set_len<word> a n ?
+  call btree_set_len<word> b m ?
   call btree_set_is_empty<word> a empty ?
   mul h n 33
   add h h m

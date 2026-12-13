@@ -17,7 +17,7 @@ private def tuple (items : List String) : String := match items with
   | xs => "(" ++ String.intercalate ", " xs ++ ")"
 
 private def rustType : Ty → String
-  | .integer d => d.rep.spelling
+  | .integer d => d.storage.rep.spelling
   | .fp p => p.hostRep.spelling
   | .octet => "u8"
   | .boolean => "bool"
@@ -67,25 +67,7 @@ private def argument (layout : Layout) (roots : List (String × String)) (s : Sl
       cInit := ["  " ++ layout.ctype s.ty ++ " " ++ x ++ " = {" ++ cast ++ s!"p{i}, n{i}" ++ extra ++ "};"] }
   return { params := [⟨layout.ctype s.ty ++ " " ++ x, x ++ ": " ++ rustType s.ty, x⟩] }
 
-/-- The public C struct contains the union in formal order. Each outcome
-    selects the same lanes for C initialization and the Rust return value. -/
-private structure Outputs where
-  fields : List (Slot × Nat) := []
-  yes : List (Slot × Nat) := []
-  no : List (Slot × Nat) := []
-
-private def Outputs.select (decl : Proc) (vacant : List (Slot × Nat)) : Outputs :=
-  let width := vacant.length
-  decl.withHostExit true width fun yes =>
-  decl.withHostExit false width fun no =>
-    vacant.foldr (fun x out =>
-      let y := yes x.1
-      let n := no x.1
-      { fields := if y || n then x :: out.fields else out.fields,
-        yes := if y then x :: out.yes else out.yes,
-        no := if n then x :: out.no else out.no }) {}
-
-private def rustResult (outputs : Outputs) : String × String := Id.run do
+private def rustResult (outputs : HostResults) : String × String := Id.run do
   let types := fun (xs : List (Slot × Nat)) => xs.map fun (s, _) => rustType s.ty
   let values := fun (xs : List (Slot × Nat)) => xs.map fun (_, i) => s!"out.f{i}"
   let yes := outputs.yes
@@ -134,7 +116,7 @@ def finish (protect : Bool) (prefix_ : List String) (target ty yes no : String) 
   else String.intercalate "\n" (prefix_ ++ ["  if (" ++ target ++ ") return " ++ yes ++ ";","  return " ++ no ++ ";"])
 
 private def checkedOutputs (m : Module) (proc : CheckedProc) (symbol : String)
-    (request : Request) : Result Outputs := do
+    (request : Request) : Result HostResults := do
   let decl := proc.decl
   HostABI.checkSymbol symbol
   if !m.layout.allocators.isEmpty || m.graph.procs.any (·.decl.needsHost) then throw "a safe Rust binding cannot call a foreign provider"
@@ -143,7 +125,7 @@ private def checkedOutputs (m : Module) (proc : CheckedProc) (symbol : String)
   if m.frames.banked decl.name || m.faulty.contains decl.name then throw "Rust bindings require an ordinary return without scheduler banks or faults"
   if request.host.isSome && m.layout.hostViews.isEmpty then throw "a concrete host binding needs a declared host record"
   Member.validate request.members m.graph.records
-  return Outputs.select decl vacant
+  return decl.hostResults vacant
 
 def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Request := {})
     (protect := Mask.required m.graph) : Result HostABI.Wrapper := do
@@ -177,7 +159,7 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   -- substitute its getters throughout the worker even when several entries share it.
   let signature := fun name => "struct " ++ resultName ++ " " ++ name ++ "(" ++ HostABI.cParameters (params.map (·.c)) ++ ")"
   let invalid := inputs.flatMap fun (s,i) => match s.ty with
-    | .integer d => Integer.invalid d (Object.inputValue s i)
+    | .integer d => Integer.invalid d.storage (Object.inputValue s i)
     | _ => []
   let inlineCall := if shapes.isEmpty then [] else ["#if defined(__clang__)", "  [[clang::always_inline]]", "#endif"]
   let end_ := finish protect inlineCall target ("struct " ++ resultName) (ret true) (ret false)

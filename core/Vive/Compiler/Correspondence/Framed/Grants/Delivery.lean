@@ -31,16 +31,18 @@ private theorem repeated {slot raw dst size : Nat} (a : Published (.window size)
   rw [Custody.read_select,first] at raw_
   cases raw_
   cases image with
-  | window hx sx vx =>
+  | bytes hx ax sx vx =>
     cases other with
-    | window hy sy vy =>
+    | bytes hy ay sy vy =>
+      cases ax
+      cases ay
       rcases src with same | other
       · cases same
         cases hy
         cases Except.ok.inj (sx.symm.trans sy)
         have eq := twice vx vy
         rw [←eq] at last
-        exact ⟨v,_,_,_,_,read,ref,.window hx sx vx,noted,last⟩
+        exact ⟨v,_,_,_,_,read,ref,.bytes hx rfl sx vx,noted,last⟩
       · rw [hy] at other
         contradiction
 

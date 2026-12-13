@@ -214,25 +214,27 @@ private def exitCases (site : Site) (subject : Phrase) (arms : List Arm) (parall
       | throw "missing exit arm"
     pure target
   let selector ← liftM (subject.read ctx Surface.Frame.valueExpression)
-  let frames ← if parallel then do
+  let (frames,unstarted) ← if parallel then do
       let .binary op lhs rhs := selector | throw "expected two workers"
       unless op.text == "|" do throw "expected worker separator"
-      let (a,_,l) ← matchFrame lhs
+      let (a,first,l) ← matchFrame lhs
       let left ← workerSlots a.target.toSite a.target.text l.signature l.row
-      let (b,_,r) ← matchFrame rhs
+      let (b,second,r) ← first.preparing (matchFrame rhs)
       let right ← workerSlots b.target.toSite b.target.text r.signature r.row
       effect site "parallel" (left ++ ["|"] ++ right ++ ["->"] ++ targets)
-      pure [l,r]
+      pure ([l,r],second.untilEntry ++ first.untilEntry)
     else do
       let (c,args,f) ← matchFrame selector
       let inputs := args.inputs.map fun v => (v.formal,v.bounds?.getD v.actual)
       effect c.target.toSite "call" (c.target.text :: {f with inputs}.row) (.branch targets[0]! targets[1]!)
-      pure [f]
+      pure ([f],[])
   let done_ ← label
   for (arm,(tags,target)) in arms.zip bindings do
     mark site target
     nested do
-      if tags != [("unstarted",[])] then
+      if tags == [("unstarted",[])] then
+        for step in unstarted do effect step.site step.words.head! step.words.tail
+      else
         for (frame,(tag,names)) in frames.zip tags do bindExit site frame tag names
       scopedBody arm.body
       if ← fallsThrough then goto site done_
@@ -249,7 +251,7 @@ def dispatch (site : Site) (subject : Phrase) (arms : List Arm) : Read Unit := d
     if Surface.Frame.placeName next.val.text && ["try","parallel"].contains marker.val.text then
       return ← exitCases site rest arms (marker.val.text == "parallel")
   let (expr,family) ← liftM (subject.read (← syntaxContext) matchSubject)
-  let ty ← valueType expr
+  let ty := Surface.Frame.unanchored (← (term expr).toInput.typeHint true)
   if ty == "bytes" || ty == "mutbytes" then return ← byteCases site (← word expr) arms
   if let some (record, shared) := (← read).source.environment.shapes.variant? ty then
     return ← variantCases site (← word expr) record shared arms

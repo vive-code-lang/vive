@@ -24,22 +24,17 @@ structure ResolvedCall where
 def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall) := do
   unless (← get).logical.isSome do return none
   let calls := (← get).calls
-  let observe (receiver : Core.Ty) (method : String) : Compile Unit :=
-    modify fun s => {s with memberLookups := s.memberLookups.insert (receiver,method)}
-  let findCall (name : String) : Compile (Option String) := do
-    let target ← callTarget name
-    return if ← hasCall (Source.Targets.name target) then some target else none
   if let some method := t.indexedMethod? then
     let some place := args[0]? | return none
     let some path ← indexedPath? place | return none
-    let some target ← calls.methodTarget? (← get).cursor.path t.toSite path.ty method true findCall observe | return none
+    let target ← liftM <| calls.requireMethod (← get).cursor.path t.toSite path.ty method
     let token := {t with text := target}
     return (← lookupCall token).map fun c =>
       let mode := calls.receiverMode c path.ty
       let arg := if mode.isEmpty then place else Expr.unary (place.site.token mode) place
       ⟨token,args.set! 0 arg,c⟩
   let indexedType := fun place => do return (← indexedPath? place).map (·.ty)
-  let some (receiver,target) ← calls.receiverTarget? t (← get).cursor nameType indexedType findCall observe | return none
+  let some (receiver,target) ← calls.receiverTarget? t (← get).cursor nameType indexedType | return none
   let token := {t with text := target}
   return (← lookupCall token).map fun c =>
     let (recv,mode) := calls.receiverInput c receiver
@@ -86,6 +81,22 @@ def ResolvedCall.operands (call : ResolvedCall) : Compile (Array Expr) := do
   return args
 
 namespace Expressions
+
+def observation (op : Token) (arg : Expr) : Compile Observation := do
+  let .name name := arg | problem op "await requires a scoped task name"
+  let st ← get
+  let some obs := st.observations[st.path name.text]?
+    | problem name s!"'{name.text}' is not a task observation in this scope"
+  return obs
+
+def consumeObservation (obs : Observation) (op : Token) : Compile (List String) := do
+  emit op.toSite ["unpack",obs.ticket]
+  return obs.results
+
+def awaitResult (op : Token) (arg : Expr) : Compile (String × String) := do
+  let obs ← observation op arg
+  let [result] := obs.results | problem op "bind all task results together"
+  return (obs.ticket, result)
 
 def intrinsicAvailable (name : String) : Compile Bool := do
   let s ← get
@@ -158,7 +169,7 @@ def bitField? (typeOf : Expr → Compile String) (e : Expr) : Compile (Option (S
   return some (field.toSite,.field value field,start,width)
 
 private def isProducer : Expr → Bool
-  | .propagate _ (.call ..) => true
+  | .awaitTask .. | .propagate _ (.call ..) => true
   | .propagate _ arg => isProducer arg
   | e@(.call ..) => (PackedLayout.access? e).isNone
   | _ => false
@@ -187,6 +198,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
   if (← bitField? bindingType e).isSome then return "word"
   if let some ty ← hostType? e then return ty
   match e with
+  | .awaitTask op arg => return (← placeType (← awaitResult op arg).2).get!
   | .propagate _ v => return ← bindingType v
   | .window parent site .. | .unary { text := "edit", .. } (.window parent site ..) =>
     if let some w ← arrayWindow? e then

@@ -26,7 +26,7 @@ mutual
 inductive Binding (rs : List Record) : Ty → HostInput → Nat → Value → Array ByteArray → Prop where
   | fp : Binding rs (.fp p) (.fp p bits) start (.fp p bits) #[]
   | word : Binding rs .word (.word n) start (.word n) #[]
-  | integer (valid : Encodable d n) : Binding rs (.integer d) (.word n) start (integerValue d n) #[]
+  | integer {d : IntType} (valid : Encodable d.storage n) : Binding rs (.integer d) (.word n) start (integerValue d.storage n) #[]
   | octet (valid : Encodable .octet n) : Binding rs .octet (.word n) start (.octet n.toUInt8) #[]
   | boolean : Binding rs .boolean (.boolean b) start (.word (if b then 1 else 0)) #[]
   | span : Binding rs .span (.span words) start (.span words) #[]
@@ -132,7 +132,7 @@ private theorem atom_bound {x : HostInput} (ran : x.bindAtom ty rs = .ok (v,resu
     cases ran
     refine ⟨#[], ?_, by simp⟩
     first
-    | exact .integer (encoded.mp ok)
+    | exact Binding.integer (d := d) (encoded.mp ok)
     | simpa [integerValue] using (Binding.octet (rs := records) (start := rs.size) (encoded.mp ok))
   all_goals cases ran; exact ⟨_, by constructor, by simp⟩
 

@@ -55,7 +55,7 @@ def value (codes : Codes) (s : Cursor) (size : Nat) : Except String Nat := do
   let site := s.tokens[s.pos]!.toSite
   let ts := s.tokens.extract s.pos (s.pos + size)
   let (n,_) ← StaticWord.atLine (.pure (.ok codes)) s.path (ts.push (site.token "<eof>")) site 0
-  return n.toNat
+  return n.number.toNat
 
 end Range
 end Vive.Surface.Frame.Family

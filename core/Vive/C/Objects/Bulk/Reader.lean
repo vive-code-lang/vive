@@ -110,7 +110,7 @@ def readCycle (c : Code) (g : Gate) (given : Nat → Option Core.ObjectShape) : 
   let .atom (.object (.write tmp b _ ty _ inc)) := write.val | none
   let temp ← Machine.index c.worker.vars tmp
   let shape ← match ty with
-    | some (.integer r) => some (Core.ObjectShape.scalar (.integer (.full r)))
+    | some (.integer r) => some (Core.ObjectShape.scalar (.integer (.structural (.full r))))
     | _ => given temp
   let increment ← seek c inc c.blocks.length
   let .atom (.assign _ _ back) := increment.val | none

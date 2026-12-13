@@ -68,7 +68,7 @@ def Layout.integer (d : IntDomain) : Layout := if d == .octet then .octet else .
 def layout (records : List Record) : Ty → Layout
   | .word | .boolean | .destination _ => .word
   | .octet => .octet
-  | .integer d => .integer d
+  | .integer d => .integer d.storage
   | .fp p => .fp p
   | .owner => .owner
   | .destinations t => .pool t

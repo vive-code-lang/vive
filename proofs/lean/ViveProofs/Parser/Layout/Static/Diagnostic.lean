@@ -27,7 +27,12 @@ theorem checked_header (term : EndMarker ts) : Result path (Frame.Logical.Static
   · exact (bindingResult _ path ts i).bind (by rintro ⟨_,_,_⟩ _; trivial)
   simp only [pure_bind]
   split
-  · exact (atLineResult ..).bind (by rintro ⟨_,_⟩ _; trivial)
+  · apply (atLineResult ..).bind
+    rintro ⟨n,_⟩ _
+    dsimp only [Frame.StaticWord.Constant.condition]
+    split
+    · trivial
+    · exact (Total.Result.syntaxError _ _).bind (by intros; trivial)
   split
   · trivial
   · exact (family term).bind (by rintro ⟨_,_⟩ _; trivial)

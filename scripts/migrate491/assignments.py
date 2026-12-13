@@ -47,6 +47,7 @@ def _body_start(rows, header):
 def _assignments(src, rows):
     for offset, slot in src.trace("assignments"):
         file, (row, col) = slot["site"]
+        file = src.locate(file)
         path, line, _ = src.authored(file, row, col)
         origins = src.origins.get(file)
         caller = origins[row - 1][4] if origins else {}
@@ -73,12 +74,77 @@ def _assignments(src, rows):
         yield header, line, name, slot["type"], slot["shared"]
 
 
-def rewrite(src):
-    if not src.trace("assignments"):
+def _group_types(src, names, types, end, pad):
+    first = names[0]
+    split = len(set(types)) > 1 or first.text == "view" and len(names) > 1
+    if not split:
+        if types:
+            src.replace(names[-1].end, names[-1].end, ":" + types[0])
         return
+    # A draft group could copy a narrow result into a wider sibling.
+    # "view x := ..." would instead be read as a host capture.
+    if types and len(names) != len(types) or pad.strip():
+        src.review(first.start, "split the grouped initializer into separate binds")
+        return
+    annotations = [":" + ty for ty in types] if types else [""] * len(names)
+    src.replace(first.end, names[-1].end, annotations[0])
+    siblings = zip(names[1:], annotations[1:])
+    copies = "".join(f"\n{pad}{t.text}{ty} := {first.text}" for t, ty in siblings)
+    src.replace(end, end, copies)
+
+
+def _initializers(src, rows):
+    indices = {t.start: i for i, t in enumerate(src.tokens)}
+    for offset, groups in src.trace("initializers"):
+        head = indices.get(offset)
+        if head is None or src.tokens[head].text != "let":
+            continue  # A fragment capture has no authored declaration.
+        pad = src.text[src.offset(src.position(offset)[0]):offset]
+        if len(groups) > 1 and pad.strip():
+            src.review(offset, "split the local initializers inside this statement")
+            continue
+        previous = False
+        for i, ((file, (line, col)), initialized, types, last) in enumerate(groups):
+            _, row, column = src.authored(file, line, col)
+            start = indices[src.offset(row, column)]
+            name = src.tokens[start]
+            if i == 0 and initialized:
+                src.replace(offset, name.start, "")
+            elif i > 0 and (initialized or previous):
+                split = "\n" + pad + ("" if initialized else "let ")
+                src.replace(src.tokens[start-1].start, name.start, split)
+            if initialized:
+                eq = next(j for j in range(start, len(src.tokens)) if src.tokens[j].text == "=")
+                if types or name.text == "view":
+                    stop = next((j for j in range(start, eq) if src.tokens[j].text == ":"), eq)
+                    _, r, c = src.authored(file, *last)
+                    end = src.tokens[indices[src.offset(r, c)]].end
+                    _group_types(src, src.tokens[start:stop], types, end, pad)
+                src.replace(src.tokens[eq].start, src.tokens[eq].end, ":=")
+            previous = initialized
+
+    for ts in rows.values():
+        words = [t.text for t in ts]
+        if words[0] not in ("let", "using"):
+            continue
+        if words[0] == "let" and words[2:3] == ["?"]:
+            src.replace(ts[2].start, ts[2].end, "")
+        if "=" not in words:
+            continue
+        eq = words.index("=")
+        if words[0] == "let" and (words[eq+1:eq+2] == ["fn"] or words[eq+1:eq+3] == ["move", "fn"]):
+            src.replace(ts[0].start, ts[1].start, "")
+        elif words[0] != "using" or ":" not in words[:eq]:
+            continue
+        src.replace(ts[eq].start, ts[eq].end, ":=")
+
+
+def rewrite(src):
     rows = defaultdict(list)
     for token in src.tokens:
         rows[token.line].append(token)
+    _initializers(src, rows)
+    calls = {src.position(offset)[0] for offset, _ in src.trace("tuple_calls")}
     groups = defaultdict(set)
     locations = defaultdict(set)
     for header, line, name, ty, shared in _assignments(src, rows):
@@ -103,7 +169,8 @@ def rewrite(src):
                 rhs = words[eq+1:]
                 # Tuple and spread assignments may widen a narrow value to word.
                 scalar = len(lhs) == 1 and set(lhs) == names
-                if scalar and rhs and rhs[0] != ".." and "=" not in rhs and "=>" not in rhs:
+                call = line in calls and set(lhs) - {","} == names
+                if call or scalar and rhs and rhs[0] != ".." and "=" not in rhs and "=>" not in rhs:
                     src.replace(ts[eq].start, ts[eq].end, ":=")
                     continue
         start = _body_start(rows, header)

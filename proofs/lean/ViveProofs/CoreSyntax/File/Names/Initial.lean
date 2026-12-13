@@ -9,7 +9,7 @@ open Vive.Source (Declaration recordModifiers)
 open Vive.Surface.Frame (TypeNames)
 
 def Modifiers (pre : List String) :=
-  pre ∈ [[],["private"],["mobile"],["sealed"],["private","mobile"]]
+  pre ∈ [[],["private"],["mobile"],["sealed"],["private","mobile"],["sealed","mobile"]]
 
 private def mobile (data_ : Bool × List String) :=
   let (priv,ws) := data_
@@ -21,8 +21,11 @@ theorem mods (ws : List String) (hit : recordModifiers ws = (v,mob,tail)) :
     ∃ pre, Modifiers pre ∧ ws = pre ++ tail := by
   change mobile _ = _ at hit
   split at hit
-  · cases hit
-    exact ⟨["sealed"],by simp [Modifiers],by simp_all⟩
+  · unfold mobile at hit
+    dsimp only at hit
+    split at hit <;> cases hit
+    · exact ⟨["sealed","mobile"],by simp [Modifiers],by simp_all⟩
+    · exact ⟨["sealed"],by simp [Modifiers],by simp_all⟩
   · unfold mobile at hit
     dsimp only at hit
     split at hit <;> cases hit
@@ -57,7 +60,7 @@ private theorem nominal_words (before : Modifiers flags) (word : kind ∈ TypeNa
     (expected : Stable k) :
     headOf (flags ++ kind :: tail) ≠ some k := by
   simp only [Modifiers,TypeNames.dataKinds,List.mem_cons,List.not_mem_nil,or_false] at before word
-  rcases before with rfl | rfl | rfl | rfl | rfl <;> rcases word with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+  rcases before with rfl | rfl | rfl | rfl | rfl | rfl <;> rcases word with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
     simp [headOf] <;> intro eq <;> simp_all [Stable,TypeNames.dataKinds]
 
 private theorem named_tail (layout : recordModifiers ws = (v,m,kind::name::args))

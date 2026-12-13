@@ -16,50 +16,21 @@ structure InterfaceAlias where
   qualifier : String
   first : String
 
-/-- A namespace offers a method under one visible procedure name. -/
-structure ProviderAlias where
-  name : String
-  origin : String
-
-/-- Cache the tables themselves in the thunk. Each alias retains its
-    position among the candidates of the same method. -/
-structure ProviderIndex where
-  exacts : Std.HashMap Core.Ty (List (Nat × ProviderAlias)) := {}
-  heads : Std.HashMap UInt64 (List (Nat × ProviderAlias)) := {}
-  anyType : List (Nat × ProviderAlias) := []
-
 structure MemberNames where
   protocols : Std.HashMap String (List InterfaceAlias) := {}
-  /-- All protocols that declare each spelling, including later members. -/
-  declaring : Std.HashMap String (Std.HashSet String) := {}
-  providers : Std.HashMap String (List ProviderAlias) := {}
-  indexes : Thunk (Std.HashMap String (Thunk ProviderIndex)) := Thunk.pure {}
   privateProtocols : Std.HashSet String := {}
-
-instance : Inhabited MemberNames := ⟨{}⟩
-
-def MemberNames.addProvider (ns : MemberNames) (method name origin : String) : MemberNames :=
-  let names := ns.providers.getD method []
-  {ns with providers := ns.providers.insert method (⟨name,origin⟩ :: names), indexes := Thunk.pure {}}
+  deriving Inhabited
 
 def MemberNames.add (ns : MemberNames) (name : String) (c : Callable) : MemberNames := Id.run do
-  if let some method := c.frame.providerMethod? then
-    return ns.addProvider method name (c.modulePath.getD "")
   let some id := c.frame.member | return ns
   if id.siblings.head? != some id.name then return ns
   let qualifier := name.dropRight (id.name.length + 1)
   let names := ns.protocols.getD id.protocol []
-  let declaring := id.siblings.foldl (fun m method =>
-    m.insert method ((m.getD method {}).insert id.protocol)) ns.declaring
-  return {ns with protocols := ns.protocols.insert id.protocol (⟨qualifier,id.name⟩ :: names), declaring}
+  return {ns with protocols := ns.protocols.insert id.protocol (⟨qualifier,id.name⟩ :: names)}
 
-/-- Local declarations precede imports. Index the combined method groups
-    only after the lexical scope is complete. -/
 def MemberNames.withLocals (shared own : MemberNames) : MemberNames :=
   let protocols := own.protocols.fold (fun m k names => m.insert k (names ++ m.getD k [])) shared.protocols
-  let providers := own.providers.fold (fun m k names => m.insert k (names ++ m.getD k [])) shared.providers
-  let declaring := own.declaring.fold (fun m k names => m.insert k ((m.getD k {}).union names)) shared.declaring
-  {protocols,declaring,providers, privateProtocols := own.privateProtocols}
+  {own with protocols}
 
 /-- Scope updates share the package lookups. A function field
     directly on the scope can capture the previous scope on each update. -/
@@ -68,7 +39,7 @@ structure PackageResolver where
   hidden : String → Option Source.Line
   members : Thunk MemberNames
   qualifier : String → Bool
-  symbol? : String → Option String
+  typeName? : String → Option String
 
 /-- A public procedure reached through file paths. Keep the module
     names so a conflicting short call can name its alternatives. -/
@@ -98,7 +69,8 @@ private def FileScope.namespaceImport (scope : FileScope) (path : String) : Bool
     procedures in its compilation unit. A package resolves interface names
     through its lexical import map. A private declaration shadows both. -/
 structure Callables where
-  emptyOwners : Std.HashSet String := {}
+  /-- Each empty-value grant carries the selected provider worker. -/
+  emptyOwners : Std.HashMap String String := {}
   /-- Plain products this file can fill directly. An importing peer
       may have access to fewer of their nested fields. -/
   localFills : List String := []
@@ -137,13 +109,14 @@ def withType (s : Callables) (d : Source.Declaration) : Callables := Id.run do
         | (_,_, "record" :: _ :: members) =>
           if fields.isEmpty && (Source.recordMembers members).disposer.isNone then name :: s.localFills else s.localFills
         | _ => s.localFills
-      {s with emptyOwners := s.emptyOwners.insert name, localFills}
+      let worker := d.procedure.elim ("__vive_empty_" ++ name) (Source.Targets.name ·.name)
+      {s with emptyOwners := s.emptyOwners.insert name worker, localFills}
   let some name := declared | return s
   let origins := s.typeOrigins.getD name []
   -- Sibling binary imports may carry the same transitive type header.
   if origins.any (fun h => h.file == d.header.file && h.number == d.header.number && h.words == d.words) then return s
   let typeOrigins := s.typeOrigins.insert name (d.header :: origins)
-  let aliases := if d.words.head? == some "type" then d.header :: s.aliases else s.aliases
+  let aliases := if d.words.head? matches some "type" | some "domain" then d.header :: s.aliases else s.aliases
   let hostNames := if d.words.head? == some "host" then name :: s.hostNames else s.hostNames
   return {s with aliases,hostNames,typeOrigins}
 
@@ -238,9 +211,9 @@ def privateReason? (s : Callables) (name : String) : Option String := do
   let origin ← s.hidden? stem
   if s.contains stem then none else
     let location := s!"{origin.file.getD "<source>"}:{origin.number}:{origin.column}"
-    if origin.words.head? == some "extern" then
+    if let "private" :: "extern" :: kind :: _ := origin.words then
       some (Source.privateMemberMessage "procedure" stem location
-        s!"Use 'pub extern {origin.words[1]!}' to export the binding or expose a public wrapper in the declaring module.")
+        s!"Use 'pub extern {kind}' to export the binding or expose a public wrapper in the declaring module.")
     else some (Source.privateMemberMessage "procedure" stem location)
 
 def memberTarget? (s : Callables) (name : String) : Option String := do
@@ -322,7 +295,7 @@ def withImplementation (s : Callables) (d : Source.Declaration) : Callables := I
     return {s with associated := s.associated.insert (.group name key) (.named types params)}
   | ["dynamic",spec,receiver] | ["record",receiver,"dynamic",spec] =>
     let .ok (name,args) := qualifiedApplication spec | return s
-    return {s with associated := s.associated.insert (.group name receiver) (.ordered args)}
+    return {s with associated := s.associated.insert (.group name receiver) (.ordered args [] true)}
   | _ => return s
 
 /-- An importer can share a protocol's spelling without owning any of
@@ -341,7 +314,7 @@ def publish (scope declarations : Callables) (symbol : String → String := id) 
   let grants := declarations.grants.fold (fun index file entries =>
     let names := entries.map fun (n,c) => (symbol n,c)
     index.insert file (names ++ index.getD file [])) scope.grants
-  let emptyOwners := scope.emptyOwners.union declarations.emptyOwners
+  let emptyOwners := scope.emptyOwners.insertMany declarations.emptyOwners.toList
   let scope := {scope with grants,typeOrigins,emptyOwners,aliases := declarations.aliases ++ scope.aliases,
                             hostNames := declarations.hostNames ++ scope.hostNames,
                             associated := scope.associated.combine declarations.publicBindings}
@@ -350,7 +323,7 @@ def publish (scope declarations : Callables) (symbol : String → String := id) 
     if c.origin.words.head? == some "private" then s.hide (symbol n) (declarations.hidden[n]?.getD c.origin)
     else
       let target := symbol n
-      let members := if c.frame.providerMethod?.isSome || c.frame.member.any (fun m => target == m.protocol ++ "_" ++ m.name)
+      let members := if c.frame.member.any (fun m => target == m.protocol ++ "_" ++ m.name)
         then s.members.add target c else s.members
       {s with shared := s.shared.insert target c, members}) scope
 
@@ -369,8 +342,9 @@ def withLocals (s declarations : Callables) :=
     {s with aliases := declarations.aliases, hostNames := declarations.hostNames}.bindAliases
   let members := s.members.withLocals declarations.members
   let nominals := if declarations.nominals.isEmpty then s.nominals else s.nominals.insertMany declarations.nominals
-  let emptyOwners := declarations.localFills.foldl Std.HashSet.erase (s.emptyOwners.union declarations.emptyOwners)
-  let s := {s with own := declarations.own, emptyOwners, bindings := declarations.bindings, members,nominals,
+  let emptyOwners := s.emptyOwners.insertMany declarations.emptyOwners.toList
+  let s := {s with own := declarations.own, emptyOwners, localFills := declarations.localFills,
+                   bindings := declarations.bindings, members,nominals,
                    localTargets := declarations.localTargets}
   {s with associated := s.localBindings declarations.associated}
 

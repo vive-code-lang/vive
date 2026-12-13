@@ -188,7 +188,7 @@ def declarations (modules : List Vive.Source.Module) : Result SourceDeclarations
 def Vocabulary.retains (d : Vive.Source.Declaration) : Bool :=
   let tag := d.words.headD ""
   if tag == "static" then d.words[1]? == some "table"
-  else ["codes","frame","host","record","resource","mobile","variant","sealed","opaque","type","layouts","bytefields","import"].contains tag
+  else ["codes","frame","host","record","resource","mobile","variant","sealed","opaque","type","domain","layouts","bytefields","import"].contains tag
 
 /-- Providers publish their resolved source vocabulary and frame headers. Their
     procedure bodies and method bindings have already passed Core admission. -/
@@ -207,7 +207,7 @@ def packageDeclarations (modules imports : List Vive.Source.Module) :
     let some p ← d.procedure? | return none
     return some {d with
       procedure := some p, body := #[], labelCleanup? := none
-      missingCalls? := none, memberLookups? := none}
+      missingCalls? := none}
   let headers ← own.mapM fun m => do return {m with declarations := ← m.declarations.filterMapM header}
   return (← parseLinked (own ++ imported), headers)
 

@@ -235,7 +235,7 @@ fn set_reserve<K,P>(edit set, extra)
   with edit set as ..
     map_reserve .. ?
 
-fn set_insert<K,P> edit set take key -> inserted ! key
+fn set_insert_if_absent<K,P> edit set take key -> inserted ! key
   let map:PolicyMap<K,SetMember,P>, member:SetMember, duplicate
   unpack set map
   pack(member)

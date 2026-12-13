@@ -17,6 +17,7 @@ deriving instance ToJson, FromJson for IEEE.Precision
 deriving instance ToJson, FromJson for Core.IR.WordWidth
 deriving instance ToJson, FromJson for Core.IntRep
 deriving instance ToJson, FromJson for Core.IntDomain
+deriving instance ToJson, FromJson for Core.IntType
 
 namespace Compiler.Package.TypeCodec
 open Core (Ty)

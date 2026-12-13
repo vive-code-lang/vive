@@ -76,7 +76,7 @@ proc main in result?:word ok result err -
   call map_put<word,Packet> map id packet else lose_both
   call set_init<word> seen cap else lose_map
   set id 7
-  call set_insert<word> seen id first else lose_set
+  call set_insert_if_absent<word> seen id first else lose_set
   drop seen
   set id 7
   call lookup map id result else failed

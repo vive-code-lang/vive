@@ -43,7 +43,7 @@ theorem test_scalar {t : Ty} (ok : t.isScalar) :
   cases t <;> try contradiction
   case fp => rfl
   case boolean => by_cases h : raw ≤ 1 <;> simp [tests,Test.accepts,decode,guard,h]
-  case integer d => rw [integer_some (d := d) rfl,tests,restricted]
+  case integer d => rw [integer_some (d := d.storage) rfl,tests,restricted]
   case word => rw [integer_some (d := .word) rfl]; exact (full _).symm
   case octet => rw [integer_some (d := .octet) rfl]; exact (full _).symm
 

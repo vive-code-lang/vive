@@ -35,10 +35,10 @@ def prepare(out,kind,*,clock=None):
     elif is_map:
         setup.append("xor word i 90")
     value="item" if owned else "word"
-    setup.append(f"call {family}_insert{types} table "+(("key "+value) if is_map else ("item" if owned else "key"))+" added else retained")
+    setup.append(f"call {family}_insert_if_absent{types} table "+(("key "+value) if is_map else ("item" if owned else "key"))+" added else retained")
     recover=(["drop key"] if is_map or not owned else [])+(["drop "+value] if is_map or owned else [])
     values=dict(MODULE="owned_hash_"+family,TABLE=table,KIND=kind,INSERT="\n  ".join(setup),RECOVER="\n  ".join(recover),
-                INIT=family+"_init"+types,LEN=family+"_len"+types,CLEAR=family+"_clear"+types,CAP=family+"_capacity_ref"+types)
+                INIT=family+"_init"+types,LEN=family+"_len"+types,CLEAR=family+"_clear"+types,CAP=family+"_capacity"+types)
     # Both studies compile the same checked setup, observations and disposal.
     # The region study brackets only clear, including an empty bracket in mode zero.
     if clock:

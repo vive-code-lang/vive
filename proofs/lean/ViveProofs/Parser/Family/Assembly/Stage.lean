@@ -27,7 +27,7 @@ theorem instruction_iff (d : Vive.Surface.Frame.DeclarationFamily) (j : Nat) :
         (j ∈ Vive.Source.AssemblyText.literalRows d.body ∨
          Vive.Surface.Frame.FamilyBody.content line ∧ row.front ≠ '|' ∧
          (row.takeWhile fun c => !c.isWhitespace).toString ∉
-           ["private", "target", "clobber", "operand", "instructions", "..body"]) := by
+           ["asm", "target", "clobber", "operand", "instructions", "..body"]) := by
   simp only [Vive.Surface.Frame.FamilyAssembly.instruction,d.literal.property]
   split <;> simp_all [Std.HashSet.mem_iff_contains,and_assoc]
 

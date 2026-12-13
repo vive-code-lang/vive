@@ -12,20 +12,20 @@ open Vive.Source
 open Vive.Core (ForeignMode NativeLeaf)
 
 def providerMode : ForeignMode → List String
-  | .localCall => ["nounwind"]
-  | .threadSafe => ["threadsafe","nounwind"]
+  | .localCall => []
+  | .threadSafe => ["threadsafe"]
   | .noescape threadSafe ambient =>
-    (if threadSafe then ["threadsafe"] else []) ++ ["nounwind","noescape"] ++ (if ambient then ["ambient"] else [])
-  | .defaultFP threadSafe => (if threadSafe then ["threadsafe"] else []) ++ ["nounwind","noescape","default_fp"]
-  | .savedFP threadSafe => (if threadSafe then ["threadsafe"] else []) ++ ["nounwind","noescape","saved_fp"]
-  | .transport => ["transfer","nounwind"]
+    (if threadSafe then ["threadsafe"] else []) ++ ["noescape"] ++ (if ambient then ["ambient"] else [])
+  | .defaultFP threadSafe => (if threadSafe then ["threadsafe"] else []) ++ ["noescape","default_fp"]
+  | .savedFP threadSafe => (if threadSafe then ["threadsafe"] else []) ++ ["noescape","saved_fp"]
+  | .transport => ["transfer"]
 
 inductive ForeignHead (mode : ForeignMode) (name : String) (tail : List String) :
     List String → NativeLeaf → Prop where
   | external : ForeignHead mode name tail
-      (["foreign","trusted"] ++ providerMode mode ++ ["proc",name,"c",symbol] ++ tail) (.external symbol)
+      (["extern","c"] ++ providerMode mode ++ ["proc",name,"=",symbol] ++ tail) (.external symbol)
   | indirect : ForeignHead mode name tail
-      (["foreign","trusted"] ++ providerMode mode ++ ["proc",name,"vtable",member] ++ tail) (.indirect member)
+      (["extern","vtable"] ++ providerMode mode ++ ["proc",name,"=",member] ++ tail) (.indirect member)
 
 /-- A bound prefix occupies one comma-separated physical word. -/
 def callbackWords : Option (String × List String) → List String
@@ -51,27 +51,33 @@ def annotations (cb : Option (String × List String)) (eff : Option (Bool × Str
 inductive Foreign (words : List String) : ForeignBinding → Prop where
   | provider (head : ForeignHead mode name (annotations callback effect abi ++ body) words target)
       (split : Separated callback) (frame : Frame body sig) : Foreign words ⟨⟨name,sig,false⟩, target, mode, callback, effect, abi⟩
-  | region (head : words = ["foreign","trusted","nounwind","noescape","proc",name,"region",address,extent] ++ callbackWords cb ++ body)
+  | region (head : words = ["extern","region","proc",name,"=",address,extent] ++ callbackWords cb ++ body)
       (clean : Separated cb) (frame : Frame body sig) : Foreign words ⟨⟨name,sig,false⟩,.region (.ofFields address extent),.noescape,cb,none,none⟩
 
 open ForeignBinding (readMode readTarget readCallback readEffect readABI)
 
-private theorem prefix_mode (h : readMode d = .ok (mode,ws)) :
-    d.words = ["foreign","trusted"] ++ providerMode mode ++ ws := by
+private theorem prefix_mode (h : readMode words = (mode,ws)) :
+    words = providerMode mode ++ ws := by
   unfold readMode at h
   split at h
-  · rename_i tail hp
+  · rename_i tail eq
     unfold ForeignBinding.readScope at h
-    split at h <;> cases h <;> simpa [providerMode] using hp
-  · rename_i tail hp
-    unfold ForeignBinding.readScope at h
-    split at h <;> cases h <;> simpa [providerMode] using hp
-  · cases h; assumption
-  · cases h
+    split at h <;> cases h <;> simp [providerMode]
+  · cases h; rfl
+  · unfold ForeignBinding.readScope at h
+    split at h <;> cases h <;> simp_all [providerMode]
 
-private theorem ForeignHead.of_parse (h : readMode d = .ok (mode,"proc" :: name :: kind :: sym :: tail))
+private theorem mode_read (mode : ForeignMode) (tail : List String) :
+    readMode (providerMode mode ++ "proc" :: tail) = (mode, "proc" :: tail) := by
+  cases mode <;> try rfl
+  case savedFP t => cases t <;> rfl
+  case defaultFP t => cases t <;> rfl
+  case noescape t a => cases t <;> cases a <;> rfl
+
+private theorem ForeignHead.of_parse {d : Declaration} (src : d.words = "extern" :: kind :: words)
+    (h : readMode words = (mode,"proc" :: name :: "=" :: sym :: tail))
     (target_ : readTarget d.header kind sym = .ok target) : ForeignHead mode name tail d.words target := by
-  rw [prefix_mode h]
+  rw [src, prefix_mode h]
   unfold readTarget at target_
   split at target_ <;> cases target_
   · simpa [List.append_assoc] using
@@ -79,27 +85,16 @@ private theorem ForeignHead.of_parse (h : readMode d = .ok (mode,"proc" :: name 
   · simpa [List.append_assoc] using
       (ForeignHead.indirect (mode := mode) (name := name) (tail := tail) (member := sym))
 
-private theorem ForeignHead.read (h : ForeignHead mode name tail d.words target) :
-    ∃ kind symbol, readMode d = .ok (mode, "proc" :: name :: kind :: symbol :: tail) ∧
+private theorem ForeignHead.read {d : Declaration} (h : ForeignHead mode name tail d.words target) :
+    ∃ kind symbol words, d.words = "extern" :: kind :: words ∧
+      readMode words = (mode, "proc" :: name :: "=" :: symbol :: tail) ∧
       readTarget d.header kind symbol = .ok target := by
   generalize src : d.words = words at h
   cases h with
   | @external symbol =>
-    refine ⟨"c",symbol,?_,rfl⟩
-    unfold readMode
-    rw [src]
-    cases mode <;> try rfl
-    case savedFP t => cases t <;> rfl
-    case defaultFP t => cases t <;> rfl
-    case noescape t a => cases t <;> cases a <;> rfl
+    exact ⟨"c",symbol,_,by simp [List.append_assoc],mode_read ..,rfl⟩
   | @indirect member =>
-    refine ⟨"vtable",member,?_,rfl⟩
-    unfold readMode
-    rw [src]
-    cases mode <;> try rfl
-    case savedFP t => cases t <;> rfl
-    case defaultFP t => cases t <;> rfl
-    case noescape t a => cases t <;> cases a <;> rfl
+    exact ⟨"vtable",member,_,by simp [List.append_assoc],mode_read ..,rfl⟩
 
 private theorem callback_split (ws : List String) :
     callbackWords (readCallback ws).1 ++ (readCallback ws).2 = ws ∧ Separated (readCallback ws).1 := by
@@ -129,39 +124,34 @@ private theorem abi_split (ws : List String) :
 private theorem from_binding (raw : d.procedure = none) (read : Declaration.foreignBinding d = .ok b) :
     Foreign d.words b := by
   unfold Declaration.foreignBinding at read
+  split at read <;> try contradiction
+  rename_i kind words src
+  by_cases region_ : kind = "region"
+  · subst kind
+    simp only [beq_self_eq_true,↓reduceIte] at read
+    split at read <;> try contradiction
+    rename_i name address rest
+    split at read <;> try contradiction
+    rename_i extent body
+    simp only [raw,Declaration.readSignature,bind_iff,pure,Except.pure,Except.ok.injEq] at read
+    obtain ⟨_,⟨frame,parsed,rfl⟩,rfl⟩ := read
+    refine Foreign.region ?_ (callback_split body).2 (body := (readCallback body).2) ?_
+    · simpa [List.append_assoc,(callback_split body).1] using src
+    apply signature_iff.mp
+    cases h : Signature.parse (readCallback body).2 <;> simp_all [Except.mapError]
+  simp only [beq_iff_eq,region_,↓reduceIte,pure_bind] at read
+  split at read <;> try contradiction
+  rename_i name symbol sig choice
   rw [bind_iff] at read
-  obtain ⟨⟨mode,words⟩,mode_,rest⟩ := read
-  dsimp only at rest
-  split at rest
-  · rename_i name kind symbol sig
-    split at rest
-    · rename_i tag
-      split at rest <;> try contradiction
-      simp only [pure_bind] at rest
-      split at rest <;> try contradiction
-      rename_i extent body
-      have contract : mode = .noescape := beq_iff_eq.mp (by assumption)
-      subst mode
-      have kind_ : kind = "region" := beq_iff_eq.mp tag
-      subst kind
-      simp only [raw,Declaration.readSignature,bind_iff,pure,Except.pure,Except.ok.injEq] at rest
-      obtain ⟨_,⟨frame,parsed,rfl⟩,rfl⟩ := rest
-      refine Foreign.region ?_ (callback_split body).2 (body := (readCallback body).2) ?_
-      · simpa [providerMode,List.append_assoc,(callback_split body).1] using prefix_mode mode_
-      apply signature_iff.mp
-      cases h : Signature.parse (readCallback body).2 <;> simp_all [Except.mapError]
-    simp only [pure_bind] at rest
-    rw [bind_iff] at rest
-    obtain ⟨target,decoded,parsed⟩ := rest
-    have head := ForeignHead.of_parse mode_ decoded
-    rw [raw] at parsed
-    simp only [Declaration.readSignature,bind_iff,pure,Except.pure,Except.ok.injEq] at parsed
-    obtain ⟨_,⟨frame,read,rfl⟩,rfl⟩ := parsed
-    have result : Signature.parse (readABI (readEffect (readCallback sig).2).2).2 = .ok frame := by
-      cases e : Signature.parse (readABI (readEffect (readCallback sig).2).2).2 <;> simp_all [Except.mapError]
-    apply Foreign.provider _ (callback_split sig).2 (signature_iff.mp result)
-    simpa [annotations,List.append_assoc,abi_split,effect_split,(callback_split sig).1] using head
-  · contradiction
+  obtain ⟨target,decoded,parsed⟩ := read
+  have head := ForeignHead.of_parse (mode := (readMode words).1) src (Prod.ext rfl choice) decoded
+  rw [raw] at parsed
+  simp only [Declaration.readSignature,bind_iff,pure,Except.pure,Except.ok.injEq] at parsed
+  obtain ⟨_,⟨frame,read,rfl⟩,rfl⟩ := parsed
+  have result : Signature.parse (readABI (readEffect (readCallback sig).2).2).2 = .ok frame := by
+    cases e : Signature.parse (readABI (readEffect (readCallback sig).2).2).2 <;> simp_all [Except.mapError]
+  apply Foreign.provider _ (callback_split sig).2 (signature_iff.mp result)
+  simpa [annotations,List.append_assoc,abi_split,effect_split,(callback_split sig).1] using head
 
 private theorem callback_read (cb : Option (String × List String)) (eff : Option (Bool × String)) (abi : Option String)
     (clean : Separated cb) (frame : Frame body s) : readCallback (annotations cb eff abi ++ body) =
@@ -198,9 +188,9 @@ theorem foreignBinding_iff (raw : d.procedure = none) : Declaration.foreignBindi
   intro parsed
   cases parsed with
   | provider head clean frame =>
-    obtain ⟨kind,sym,mode,target⟩ := head.read
+    obtain ⟨kind,sym,words,src,mode,target⟩ := head.read
     have ordinary : kind ≠ "region" := by intro e; subst kind; contradiction
-    simp only [Declaration.foreignBinding,mode,beq_iff_eq,ordinary,↓reduceIte,bind,Except.bind,target,raw,
+    simp only [Declaration.foreignBinding,src,mode,beq_iff_eq,ordinary,↓reduceIte,bind,Except.bind,target,raw,
       Declaration.readSignature,callback_read _ _ _ clean frame,effect_read _ _ frame,abi_read _ frame,frame.read,Except.mapError,pure,Except.pure]
   | region head clean frame =>
     have cb := callback_read _ none none clean frame

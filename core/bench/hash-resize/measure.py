@@ -32,7 +32,7 @@ def source(tmp,kind):
     values=dict(KIND=kind,TABLE=("HashMap" if family=="map" else "HashSet")+ty,
                 FILL="fill_owners" if owned else "put_range",CUT="cut_owners" if owned else "remove_range")
     values.update({k:family+"_"+op+ty for k,op in
-                   (("INIT","init"),("CAP","capacity_ref"),("LEN","len"),("RESERVE","reserve"),
+                   (("INIT","init"),("CAP","capacity"),("LEN","len"),("RESERVE","reserve"),
                     ("FIT","shrink_to_fit"),("SHRINK","shrink_to"))})
     text=(HERE/"lifecycle.vive.in").read_text()
     for k,v in values.items():text=text.replace("@"+k+"@",v)

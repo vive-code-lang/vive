@@ -135,7 +135,7 @@ def emitCall (site : Site) (target : String) (args : List String) (edge : Core.C
   let mut continuation := edge
   if edge matches .propagate then
     if let some label ← failureTarget then continuation := .otherwise label
-  append site (.invoke ⟨target,Source.Call.parse args,continuation⟩)
+  append site (.invoke ⟨target,Source.Call.parse ("with" :: args),continuation⟩)
 
 def emit (site : Site) (words : List String) : Compile Unit := do
   if words.getLast? == some "?" then
@@ -246,7 +246,6 @@ def State.procedureBody (s : State) (declaration : Source.Declaration) : Source.
     labelPlaces := s.labelPlaces
     labelCleanup? := if s.labelCleanup.isEmpty then none else some s.labelCleanup
     wordArithmetic := s.logical.map (·.arithmetic)
-    missingCalls? := if s.missingCalls.isEmpty then none else some s.missingCalls.toList
-    memberLookups? := if s.memberLookups.isEmpty then none else some s.memberLookups.toList}
+    missingCalls? := if s.missingCalls.isEmpty then none else some s.missingCalls.toList}
 
 end Vive.Surface.Frame

@@ -17,7 +17,7 @@ private theorem step (src : Entry w item vals) :
   cases src with
   | one s _ => simp [advance,s.unquoted,pure,Except.pure,bind,Except.bind]
   | bytes src =>
-    simp [advance,spelling,quoted src,decode_list.mpr src,Except.mapError,bind,Except.bind,pure,Except.pure]
+    simp [advance,spelling,src.quoted,decode_list.mpr src,Except.mapError,bind,Except.bind,pure,Except.pure]
 
 theorem count (src : Series (Entry w) tokens vals) (pos : Nat) :
     tokens.foldlM (advance (spelling w) loc) pos = .ok (pos + vals.length) := by

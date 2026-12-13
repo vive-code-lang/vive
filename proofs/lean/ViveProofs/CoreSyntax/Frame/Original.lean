@@ -70,7 +70,13 @@ theorem heading (frame : (d : Declaration).words = "frame"::n::fs) (shared : !d.
 theorem Original.header (src : Original text file f) :
     ∃ spec, Located text (Heading f.name spec) ∧ Layouts.Matches Spells spec f.fields := by
   obtain ⟨rows,stop,d,doc,site,spec,form,public_,body⟩ := src
-  exact ⟨spec,located doc (site.positions doc).1 (heading form public_),body.header.2.2⟩
+  obtain ⟨r,idx,auth,eq⟩ := (site.positions doc).1
+  have words := heading form public_
+  have same : d.header.words = File.written r :=
+    Header.stable_words (congrArg Vive.Source.Line.words eq) (congrArg List.head? form) (by simp)
+  refine ⟨spec,⟨r,?_,auth,File.written r,(Unicode.tokens_iff _).mp rfl,same ▸ words⟩,body.header.2.2⟩
+  rw [←doc.all,eq] at idx
+  simpa [File.headerAt,File.located] using idx
 
 theorem Original.member {i : Nat} (src : Original text file f) (hit : f.fields[i]? = some x) :
     ∃ specs token, Located text (Heading f.name specs) ∧ specs[i]? = some token ∧ Spells token x := by

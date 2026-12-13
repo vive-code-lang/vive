@@ -63,7 +63,7 @@ theorem checked_inference (ok : checkBindings p mode finish imports memo exclude
     ∃ safety visits table, Safety unit safety visits ∧
       Requirements.infer safety visits imports.requirements = .ok table ∧
       finish unit (if specializes unit.checked then some safety else none) table = result := by
-  obtain ⟨g,table,hit,_,eq⟩ := checked_graph ok chosen
+  obtain ⟨g,table,hit,_,_,eq⟩ := checked_graph ok chosen
   exact ⟨g.safety,g.visits,table,g.selection,hit,eq⟩
 
 def Authorized (p : Checked) (visits : List ProcInstance) (seed : List Requirements.Fact) :=

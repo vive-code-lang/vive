@@ -51,7 +51,7 @@ private theorem nonowning (a : Asset) (ids : List Nat) (vs : List Value) (s : Sl
       | .choice tags => tags[tag]?
       | _ => none := by
   cases ty <;> try rfl
-  case integer d => by_cases h : d = .octet <;> simp [layout,Layout.integer,h,borrowedPayload?]
+  case integer d => by_cases h : d.storage = .octet <;> simp [layout,Layout.integer,h,borrowedPayload?]
   case host k => cases k <;> rfl
   case named name args =>
     simp only [layout,borrowedPayload?]

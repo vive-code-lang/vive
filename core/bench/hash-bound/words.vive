@@ -115,12 +115,12 @@ fill:
   lt i n else grow
   mul key i 31
   add key key 7
-  call policy_set_insert<word,P> set key inserted else failed
+  call policy_set_insert_if_absent<word,P> set key inserted else failed
   eq inserted 1 else bad_new
   drop inserted
   mul key i 31
   add key key 7
-  call policy_set_insert<word,P> set key inserted else failed
+  call policy_set_insert_if_absent<word,P> set key inserted else failed
   eq inserted 0 else bad_duplicate
   drop inserted
   add i i 1

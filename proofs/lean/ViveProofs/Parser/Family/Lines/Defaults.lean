@@ -100,7 +100,7 @@ def Omitted (u : Use) := ∀ x ∈ u.omitted, Single x.2
 
 theorem omitted (doc : Declared.Document (Declared.Application origin fs mode) path source n u) : Omitted u := by
   obtain ⟨ts,scan,t,spec,_⟩ := doc
-  obtain ⟨xs,⟨_,hs,_⟩,eq⟩ := spec.2.2.2.2
+  obtain ⟨_,_,_,name,_,_,_,xs,⟨_,hs,_⟩,eq⟩ := spec
   rw [eq]
   intro x m
   simp only [DeclarationFamily.bound] at m

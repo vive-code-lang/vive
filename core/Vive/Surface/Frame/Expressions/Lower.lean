@@ -34,6 +34,13 @@ private def ResolvedCall.bind (call : ResolvedCall) (targets : Array Token) (dec
   discard <| evaluator.callResults call (some (targets.map (Destination.bind · declaration)))
 
 def bindCall? (targets : Array Token) (expr : Expr) (declaration := false) : Compile Bool := do
+  if let .awaitTask t arg := expr then
+    let results ← consumeObservation (← observation t arg) t
+    unless targets.size == results.length do problem t s!"await needs {results.length} destinations"
+    for n in targets, src in results do
+      if declaration then nameLocal n src false
+      else publishResult n.toSite (← writablePlace n) src
+    return true
   let some call ← expressionCall? expr (targets.size == 1) | return false
   call.bind targets declaration
   return true
@@ -52,6 +59,13 @@ def declareTuple (names : Array Token) (values : Array Expr) : Compile Unit := d
   for (n,slot) in names.zip slots do nameLocal n slot false
 
 def returnCall? (destinations : List String) (expr : Expr) (scalarPrefix := false) : Compile Bool := do
+  if let .awaitTask t arg := expr then
+    let obs ← observation t arg
+    if scalarPrefix && obs.results.length == 1 then return false
+    let results ← consumeObservation obs t
+    unless destinations.length == results.length do problem t "task result and return arity differ"
+    for dst in destinations, src in results do publishResult t.toSite dst src
+    return true
   let some call ← expressionCall? expr (scalarPrefix || destinations.length == 1) | return false
   if scalarPrefix && call.callee.successResults.length == 1 then return false
   discard <| evaluator.callResults call (some (destinations.toArray.map Destination.place))
@@ -61,13 +75,15 @@ def expressionValue (e : Expr) := evaluator.word e
 
 def expressionIndex (e : Expr) := evaluator.coordinateInput e
 
-def invokeExpression (e : Expr) : Compile Unit := do
-  if forwardsTuple e then
-    if let some call ← expressionCall? e then
-      if let some names := call.callee.tupleNames? then
-        let slots := names.toArray.map fun n => Destination.forwarded (call.target.toSite.token n)
-        return ← discard <| evaluator.callResults call (some slots)
-  discard <| expressionValue e
+/-- Unprefixed procedure statements and tests supply only live inputs.
+    A primitive keeps its own operand grammar. -/
+def logicalCall? (tested := false) : Compile (Option ResolvedCall) := do
+  let cursor := (← get).cursor
+  let .ok e next := valueExpression 1 cursor | return none
+  if tested && !(e matches .call ..) then return none
+  let some call ← expressionCall? e | return none
+  modify fun s => {s with cursor := next}
+  return some call
 
 def expressionTo (dest : String) (e : Expr) : Compile Unit := do
   if let .unary marker rhs := e then

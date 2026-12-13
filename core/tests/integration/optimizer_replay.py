@@ -26,7 +26,7 @@ def edit_anonymous_result(tmp):
 
 def edit_call_policy(tmp):
     source = tmp/'reader.vive'
-    source.write_text('private foreign trusted threadsafe nounwind proc read_fd c reader effect read@fd in fd:word ok = err =\n'
+    source.write_text('extern c threadsafe proc read_fd = reader effect read@fd in fd:word ok = err =\n'
                       'proc entry in fd:word ok = err =\n  call read_fd fd ?\n  return ok\nend\n')
     saved = tmp/'reader.vir'
     opt('repro', source, 'entry', '--out', saved)

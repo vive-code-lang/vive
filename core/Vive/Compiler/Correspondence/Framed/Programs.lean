@@ -104,7 +104,6 @@ structure Scope where
 
 structure Environment where
   scope : Scope := {}
-  vacantOutputs? : Option Surface.Frame.VacantOutputs := none
   newlyDeclared : List String := []
   pastLabel : Bool := false
   types : Std.HashMap String String := {}

@@ -36,7 +36,7 @@ REJECTED = {
     "duplicate_use": ("'item' is not definitely live", """
         proc bad in s:HashSet<Ticket> item:Ticket ok s err s item
           locals added:word
-          call set_insert<Ticket> s item added else refused
+          call set_insert_if_absent<Ticket> s item added else refused
           drop item
           return ok
         refused:
@@ -60,7 +60,7 @@ REJECTED = {
     "lost_refused_item": ("'item' must be vacant", """
         proc bad in s:HashSet<Ticket> item:Ticket ok s err s
           locals added:word
-          call set_insert<Ticket> s item added else refused
+          call set_insert_if_absent<Ticket> s item added else refused
           return ok
         refused:
           return err

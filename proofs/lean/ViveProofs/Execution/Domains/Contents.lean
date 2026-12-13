@@ -46,7 +46,7 @@ theorem Valid.plain (h : relevant rs t = false) : Valid rs t v := by
 
 theorem Valid.integer (valid : Denotes (.integer d) v) : Valid rs (.integer d) v := by
   apply Valid.mk valid (.plain ?_)
-  cases e : d == IntDomain.octet <;> simp [layout,Layout.integer,e,structured]
+  cases e : d.storage == IntDomain.octet <;> simp [layout,Layout.integer,e,structured]
 
 theorem Valid.boolean (valid : Denotes .boolean v) : Valid rs .boolean v := .mk valid (.plain rfl)
 
@@ -54,7 +54,7 @@ theorem Valid.ofContents (children : Contents rs (layout rs t) v) (nested : stru
   refine .mk ?_ children
   cases t <;> first | trivial | contradiction | skip
   rename_i d
-  cases e : d == IntDomain.octet <;> simp [layout,Layout.integer,e,structured] at nested
+  cases e : d.storage == IntDomain.octet <;> simp [layout,Layout.integer,e,structured] at nested
 
 theorem Valid.from (ty : layout rs t = k) (nested : structured k) (data : Contents rs k v) : Valid rs t v :=
   .ofContents (ty.symm ▸ data) (ty.symm ▸ nested)

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Logical.Infix
 
-/-! Logical expression dispatch. An unshadowed ownership operator
+/-! Logical expression dispatch. An ownership operator
     before a place takes a single tightly bound operand. In the other
     forms the reader assembles a primary and its postfixes and then
     continues at the requested infix level. -/
@@ -11,7 +11,9 @@ open Vive.Surface
 namespace Logical
 
 def ownership (s : Cursor) : Bool :=
-  ["edit","move","&"].contains (keyword s) && (token s 1).text != "("
+  let word := (token s).text
+  let next := (token s 1).text
+  (word == "&" && next != "(") || ((word == "edit" || word == "move") && Frame.placeName next)
 
 def Layer (child : ExprRule) (body : BlockRule) (m : Nat) (s : Cursor) (e : Expr) (t : Cursor) (score := level) :=
   if ownership s then ∃ x, child 12 (advance s) x t ∧ e = .unary (token s) x
@@ -42,7 +44,7 @@ theorem layerAt_iff (logical : s.logicalFrame = true) (source : Weighs score s.t
     Bool.true_and]
   unfold Layer
   by_cases own : ownership s = true
-  all_goals simp only [ownership,keyword] at own ⊢
+  all_goals simp only [ownership,accessPrefix,transferWord,keyword] at own ⊢
   all_goals simp only [own,Bool.false_eq_true,↓reduceIte]
   · simp [reads_bind,reads_discard,ReadExpr,and_assoc,exists_and_left,eq_comm]
   · simp only [reads_bind,head_iff,postfix_iff,pure_bind]
