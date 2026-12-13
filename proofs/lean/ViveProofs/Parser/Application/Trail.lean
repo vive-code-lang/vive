@@ -199,10 +199,10 @@ theorem Candidate.trail (h : Candidate root s stop) (sep : Separated (slice s.to
     (numbers : Numbers (slice s.tokens s.pos stop)) :
     ∃ start tail, marks (slice s.tokens s.pos stop) = .raw start :: tail ∧
       start.text = "<" ∧ TrailParts 1 false tail := by
-  have call := h.call
+  have range := h.extent
   have live : s.pos < s.tokens.size := by omega
   have begin_ : s.tokens[s.pos].text = "<" := by simpa [token,live] using h.2.1
-  rw [slice_cons _ live call.1] at sep numbers ⊢
+  rw [slice_cons _ live range.1] at sep numbers ⊢
   have walk := (h.2.2.1.trail (by decide)).parts sep (List.forall_mem_cons.mp numbers).2
   simp [ready,begin_,Pending] at walk
   refine ⟨s.tokens[s.pos],_,?_,begin_,walk⟩

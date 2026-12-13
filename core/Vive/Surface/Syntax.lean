@@ -77,7 +77,7 @@ open Lean.Order in
     (read : Parse Expr) : Parse Expr := do
   unless base.methodCandidate (← peek) do return .field base field
   let method ← Parser.applicationName field
-  unless ← accept "(" do return .field base field
+  unless ← accept "(" do return .field base method
   return .call method.methodSuffix (#[base] ++ (← Parser.arguments read))
 
 open Lean.Order in

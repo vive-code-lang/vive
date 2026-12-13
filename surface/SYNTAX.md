@@ -3132,6 +3132,11 @@ them and `F.msb_mask` selects the top bit. These properties also work
 on integer types. For a signed endpoint, `i8.min.bits` gives the
 sign-extended word and `i8.min.bits & i8.bit_mask` gives 128.
 
+Apply a generic type alias before selecting a member. Given
+`type Sample<T> = T`, `Sample<u16>.msb_mask` gives 32768 and
+`Sample<f32>.inf.bits` gives `0x7f800000`. The opening `<` touches
+the name. A space before it selects comparison.
+
 In a generic function, the same properties produce words at
 specialization. For example, `fn one<F:float>():word => F.exponent_bias << F.fraction_bits`
 returns the encoding of 1. `one<f32>()?` gives `0x3f800000` and

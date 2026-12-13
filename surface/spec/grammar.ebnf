@@ -329,9 +329,9 @@ logical-membership-set = code-set | plain-set | BYTE-STRING | "[", [ logical-set
 (* A braced operator in a template must expand to a single infix-op. *)
 logical-value = frame-prefix, { ( infix-op | "{", CORE-NAME, "}" ), frame-prefix | "in", ( logical-membership-set | logical-bound, ( ".." | "..=" ), logical-bound ) } ;
 logical-bound = frame-prefix, { numeric-op, frame-prefix } ;
-(* In an expression call, the opening "<" touches the callee name. *)
+(* Type arguments touch the preceding name and end before "(" or ".". *)
 frame-prefix = { prefix-op }, frame-primary,
-               { ( [ frame-type-arguments ], "(", [ frame-value-arguments ], ")" | ".", CORE-NAME | "[", ( frame-window | frame-index ), "]" | "?" ) | ".", family-name } ;
+               { ( "(", [ frame-value-arguments ], ")" | ".", CORE-NAME, [ frame-type-arguments ] | "[", ( frame-window | frame-index ), "]" | "?" ) | ".", family-name, [ frame-type-arguments ] } ;
 frame-value-arguments = static-elements | frame-value-argument, { ",", frame-value-argument } ;
 (* In a logical body, gaps delimit simple operands between commas.
    A range keeps its source: ".. value" reads the same way as "..value".
@@ -364,7 +364,10 @@ tuple-column = "each", finite-column ;
 static-elements = "static", "for", family-parameters, "in",
                   ( family-rows | catalog-name | family-name ), "=>", logical-value ;
 frame-primary = "[", static-elements, "]"
-              | tuple-column | column-test | family-name | [ [ catalog-name ], ":", ":" ], computed-word | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
+              | tuple-column | column-test | family-name, [ frame-type-arguments ]
+              | [ [ catalog-name ], ":", ":" ], computed-word, [ frame-type-arguments ]
+              | atom | code-value | relative-code | BYTE-STRING | CORE-NAME, [ frame-type-arguments ]
+              | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
               | ".", "(", [ frame-value-arguments ], ")"
               | "(", [ logical-values ], ")" | "[", { logical-value, [ "," ] }, "]" ;
 logical-field-offset = "edit", CORE-NAME | logical-value ;

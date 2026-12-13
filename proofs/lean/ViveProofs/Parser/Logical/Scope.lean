@@ -62,7 +62,7 @@ theorem Scope.of_lex (scanned : lex path text line = .ok s.tokens) (lexical : Le
     exact lexical.names _ (member span) (span.named.mp n)
   · exact fun span => lexical.bytes _ (member span)
   · intro root u stop span h
-    obtain ⟨next,inside,_⟩ := h.call
+    obtain ⟨next,inside,_⟩ := h.extent
     have move : Span u {u with pos := stop} := ⟨rfl,Nat.le_of_lt next⟩
     apply AngleSyntax.of_slice move (Nat.le_of_lt inside)
     have separated : Applications.Separated u.tokens.toList := by simpa only [span.tokens] using lexical.separated

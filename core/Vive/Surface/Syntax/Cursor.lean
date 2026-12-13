@@ -212,14 +212,13 @@ def Parser.angleDepth (prior word : String) (depth : Nat) (inCount : Bool) : Opt
   | ">>" => match depth with | d+2 => some d | _ => none
   | _ => if Identifier.valid word || word.front.isDigit || [",",".","-","["].contains word then some depth else none
 
-/-- Look ahead through balanced arguments. A call begins exactly at
-    the first parenthesis following the last closing angle. -/
+/-- Type arguments touch a name and end before a call or a member. -/
 def Parser.angleEnd (tokens : Array Token) (pos depth : Nat) (inCount := false) : Option Nat :=
   if h : pos < tokens.size then
     let word := tokens[pos].text
     match Parser.angleDepth tokens[pos-1].text word depth inCount with
     | none => none
-    | some 0 => if tokens[pos+1]?.any (·.text == "(") then some (pos+1) else none
+    | some 0 => if tokens[pos+1]?.any (fun t => t.text == "(" || t.text == ".") then some (pos+1) else none
     | some (n+1) => Parser.angleEnd tokens (pos+1) (n+1) (if inCount then word != "]" else word == "[")
   else none
 termination_by tokens.size - pos
@@ -274,7 +273,7 @@ def typeArguments (resolve? : Option TypeLookup) (args : List Token) : Except To
   | some resolve => bindTypeNames resolve args
   | none => .ok (String.join (args.map (·.callee.text)))
 
-/-- Form a specialized callee from the consumed tokens, at the root
+/-- Form a specialized name from the consumed tokens, at the root
     name's source location. Failed lookahead leaves the comparison
     operator for the expression reader. -/
 def Parser.applicationName (root : Token) : Parse Token := do

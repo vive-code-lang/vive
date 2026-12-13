@@ -32,14 +32,15 @@ def member := literal "in" ⋅ alt (ref "logical-membership-set") interval
 def tail := alt binary member
 def expr := pref ⋅ many tail
 def high := pref ⋅ many numeric
-def call := optional spec ⋅ literal "(" ⋅ optional args ⋅ literal ")"
+def typedName := core ⋅ optional spec
+def call := literal "(" ⋅ optional args ⋅ literal ")"
 def field := literal "." ⋅ core
 def window := alt (optional value ⋅ literal ".." ⋅ optional value)
   (alt (value ⋅ literal "," ⋅ value) (optional value ⋅ literal "..=" ⋅ value))
 def position := optional (literal "@") ⋅ value
 def selection := alt (ref "frame-window") (ref "frame-index")
 def index := literal "[" ⋅ selection ⋅ literal "]"
-def suffix := alt call (alt field (alt index (literal "?")))
+def suffix := alt call (alt (literal "." ⋅ typedName) (alt index (literal "?")))
 def pre := many (ref "prefix-op") ⋅ head ⋅ many suffix
 def choose := literal "if" ⋅ value ⋅ literal "then" ⋅ value ⋅ literal "else" ⋅ value
 def zero := literal ".." ⋅ literal "0"
@@ -66,7 +67,7 @@ def shapes : Rules := ValueShapes.operators ++ [
   ("prefix-op",literal "move"), ("prefix-op",literal "edit"), ("prefix-op",literal "&"),
   ("logical-value",expr), ("logical-bound",high), ("frame-prefix",pre), ("frame-window",window), ("frame-index",position),
   ("frame-primary",ref "atom"),
-  ("frame-primary",core), ("frame-primary",bytes), ("frame-primary",choose), ("frame-primary",group), ("frame-primary",zero),
+  ("frame-primary",typedName), ("frame-primary",bytes), ("frame-primary",choose), ("frame-primary",group), ("frame-primary",zero),
   ("frame-primary",contextual), ("frame-primary",bracket),
   ("logical-values",value), ("logical-set-member",ref "logical-bound"),
   ("logical-membership-set",bytes), ("logical-membership-set",set),

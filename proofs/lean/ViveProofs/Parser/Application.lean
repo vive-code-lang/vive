@@ -1,9 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Cursor
 
-/-! Tentative type arguments on a logical callee. Each closing angle
-    requires an outstanding opener. The first balanced prefix must
-    lead directly to an argument list before the cursor can advance. -/
+/-! A name's type arguments consume a balanced prefix with a call or
+    a member immediately after it. -/
 namespace ViveProofs.Parser.Applications
 open Vive.Surface
 open Vive.Surface.Parser (applicationEnd applicationName angleDepth angleEnd splitNumber? checkNumerals)
@@ -37,16 +36,20 @@ theorem depth_iff : angleDepth prior w before inCount = some after ↔ Depth pri
     | succ n => cases n <;> simp
   · split <;> simp_all [piece,or_assoc]
 
+def Follower (t : Option Token) : Prop :=
+  t.map (·.text) = some "(" ∨ t.map (·.text) = some "."
+
 /-- The last angle ends a nonempty run at its first return to depth
     zero. Every preceding step leaves a positive depth. -/
 inductive Look (ts : Array Token) : Nat → Nat → Bool → Nat → Prop
   | close (i : p < ts.size) (step : Depth ts[p-1].text ts[p].text d 0 inCount)
-      (call : ts[p+1]?.map (·.text) = some "(") : Look ts p d inCount (p+1)
+      (after : Follower ts[p+1]?) : Look ts p d inCount (p+1)
   | next (i : p < ts.size) (step : Depth ts[p-1].text ts[p].text d (n+1) inCount)
       (rest : Look ts (p+1) (n+1) (if inCount then ts[p].text != "]" else ts[p].text == "[") end_) : Look ts p d inCount end_
 
-private theorem call_iff (x : Option Token) :
-    x.any (·.text == "(") = true ↔ x.map (·.text) = some "(" := by cases x <;> simp
+private theorem follower_iff (x : Option Token) :
+    x.any (fun t => t.text == "(" || t.text == ".") = true ↔ Follower x := by
+  cases x <;> simp [Follower]
 
 private theorem sound (h : angleEnd ts p d inCount = some stop) : Look ts p d inCount stop := by
   rw [angleEnd] at h
@@ -59,7 +62,7 @@ private theorem sound (h : angleEnd ts p d inCount = some stop) : Look ts p d in
       split at h
       · rename_i ok
         cases h
-        exact .close i (depth_iff.mp eq) ((call_iff _).mp ok)
+        exact .close i (depth_iff.mp eq) ((follower_iff _).mp ok)
       · contradiction
     · rename_i n eq
       exact .next i (depth_iff.mp eq) (sound h)
@@ -68,18 +71,18 @@ termination_by ts.size - p
 
 private theorem complete (h : Look ts p d inCount stop) : angleEnd ts p d inCount = some stop := by
   induction h with
-  | close at_ step call => rw [angleEnd,dif_pos at_]; dsimp only; rw [depth_iff.mpr step]; simp [(call_iff _).mpr call]
+  | close at_ step after => rw [angleEnd,dif_pos at_]; dsimp only; rw [depth_iff.mpr step]; simp [(follower_iff _).mpr after]
   | next at_ step _ ih => rw [angleEnd,dif_pos at_]; dsimp only; rw [depth_iff.mpr step]; exact ih
 
 theorem angleEnd_iff : angleEnd ts p d inCount = some stop ↔ Look ts p d inCount stop := ⟨sound,complete⟩
 
-theorem Look.extent (h : Look ts p d inCount stop) : p < stop ∧ stop < ts.size ∧ ts[stop]?.map (·.text) = some "(" := by
+theorem Look.extent (h : Look ts p d inCount stop) : p < stop ∧ stop < ts.size ∧ Follower ts[stop]? := by
   induction h with
-  | @close p d dim _ _ call =>
-    refine ⟨by omega, ?_, call⟩
+  | @close p d dim _ _ after =>
+    refine ⟨by omega, ?_, after⟩
     by_cases last : p+1 < ts.size
     · exact last
-    · simp [Array.getElem?_eq_none (Nat.le_of_not_gt last)] at call
+    · simp [Follower,Array.getElem?_eq_none (Nat.le_of_not_gt last)] at after
   | next _ _ _ ih => exact ⟨by omega,ih.2⟩
 
 def words (ts : Array Token) (start stop : Nat) : List String :=
@@ -159,8 +162,8 @@ theorem Candidate.balanced (h : Candidate root s stop) :
     rw [words_cons pos before,eq,opens_cons,closes_cons]
     simpa [starts,ends] using tail.before (by decide) before after
 
-theorem Candidate.call (h : Candidate root s stop) :
-    s.pos < stop ∧ stop < s.tokens.size ∧ s.tokens[stop]?.map (·.text) = some "(" := by
+theorem Candidate.extent (h : Candidate root s stop) :
+    s.pos < stop ∧ stop < s.tokens.size ∧ Follower s.tokens[stop]? := by
   obtain ⟨a,b,c⟩ := h.2.2.1.extent
   exact ⟨by omega,b,c⟩
 

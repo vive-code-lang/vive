@@ -656,6 +656,7 @@ pub fn caller(x) -> low wide signed
 
     def test_float_endpoints(self):
         fn = self.export("""places: word
+type Lane<T> = T
 type LaneSample = f32
 type Sample = LaneSample
 type Index = range<0,7,u16>
@@ -669,11 +670,11 @@ instantiate Exponent(exponent32, Sample)
 instantiate Exponent(exponent64, f64)
 pub fn caller(x) -> a b c
   guard Index.bit_width == 16, word.bit_width == 64, Sample.bit_width == 32
-  guard Index.bit_mask == u16.max, Offset.msb_mask == 32768
+  guard Lane<Index>.bit_mask == u16.max, Offset.msb_mask == 32768
   guard i8.min.bits == i8(-128).bits, Offset.max.bits == 7
   guard Offset.is_signed != 0, Index.is_signed == 0, Raw.is_signed == 0
   guard Raw.from_bits(x).bits == x
-  guard exponent32(Sample.inf)? == 255, exponent64(1.0)? == f64.exponent_bias
+  guard exponent32(Lane<Sample>.inf)? == 255, exponent64(1.0)? == Lane<Lane<f64>>.exponent_bias
   narrow := -Sample.inf
   wide := f64.nan
   Sample := Tag(x, Sample.nan.bits)
@@ -687,6 +688,7 @@ pub fn caller(x) -> a b c
 
     def test_bit_constructors(self):
         fn = self.export("""places: word
+type Lane<T> = T
 type LaneSample = f32
 type Sample = LaneSample
 type LaneOffset = i64
@@ -697,7 +699,7 @@ fn mark(edit data:mutbytes, n) -> raw
   data[0] = 1
   return n
 pub fn caller(edit data:mutbytes, n, wide:u64, integer) -> a b c
-  sample := Sample.from_bits(mark(edit data, n)?)?
+  sample := Lane<Sample>.from_bits(mark(edit data, n)?)?
   Sample := View(5, sample)
   offset := Offset.from_bits(integer)
   low := i8.from_bits(integer)

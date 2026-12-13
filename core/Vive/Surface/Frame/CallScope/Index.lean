@@ -264,7 +264,7 @@ def protocolScope? (s : Callables) (protocol : String) (owner? : Option ModuleSi
   if (s.firstTarget? protocol none).any (fun (key,_) => s.issued key owner) then none else s.scopeOf? owner
 
 def lookup (s : Callables) (target : String) : Except String (Option Callable) := do
-  if !target.contains '<' then return s.find? target
+  if target.back != '>' then return s.find? target
   let (name,args) ← qualifiedApplication target
   (s.find? name).mapM fun c => c.specialize args name
 

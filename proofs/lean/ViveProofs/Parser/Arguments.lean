@@ -233,7 +233,7 @@ inductive Selection (child : ExprRule) (base : Expr) (field : Token) (s : Cursor
   | plain (disabled : base.methodCandidate (token s) = false) :
       Selection child base field s (.field base field) s
   | field (enabled : base.methodCandidate (token s) = true) (name : Applied field s n t) (end_ : (token t).text ≠ "(") :
-      Selection child base field s (.field base field) t
+      Selection child base field s (.field base n) t
   | method (enabled : base.methodCandidate (token s) = true) (name : Applied field s n u) (open_ : (token u).text = "(")
       (args : Arguments (CallActual child) (advance u) vals t) :
       Selection child base field s (.call n.methodSuffix (#[base] ++ vals)) t
