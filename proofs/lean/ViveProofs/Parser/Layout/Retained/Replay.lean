@@ -24,7 +24,7 @@ structure AuthoredAt (capturedText : FramedText) (file : String) (tables : Frame
   ambientExits : h.exits (ambient capturedText.text row.number) (prefixAt file capturedText.text row.number) = body.logical
 
 theorem Captured.authored (capture : Captured capturedText file proc codes resolve s) :
-    ∃ row h, AuthoredAt capturedText file (h.collections (codes h) s.environment.shapes capturedText.names.types) row h s.body := by
+    ∃ row h, AuthoredAt capturedText file (h.collections (codes h) s.environment.shapes (headerTypes capturedText h)) row h s.body := by
   obtain ⟨line,h,owner,stored,at_,route⟩ := capture
   obtain ⟨row,_,key,number,_⟩ := at_.interval
   have exact_ : contents capturedText.text line = (indented row).1 := by simp [contents,key]
