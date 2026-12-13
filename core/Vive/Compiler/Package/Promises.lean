@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std.Data.TreeMap.Basic
-import Vive.Compiler.Package.Promises.Integer
+import Vive.Compiler.Package.Promises.Types
 import Vive.Compiler.Package.Slices
 import Vive.Compiler.Package.Promises.Frame
 import Vive.Core.Requirements.Predicate
@@ -31,16 +30,12 @@ def frame (d : Core.Proc) (logical : Option Json) : Json :=
   let row := if let some value := logical then row.setObjVal! "logical" value else row
   row
 
-def unique (items : List Json) : Json :=
-  .arr ((Std.TreeMap.ofList (items.map fun x => (x.compress,x))).toList.map Prod.snd).toArray
-
 def requirement (u : Core.Requirements.Use) : Json :=
   let pred := match u.goal with
     | .binding call =>
         Json.mkObj [("binding",Json.mkObj [("method",toJson call.name),("types",toJson call.types)])]
     | goal => toJson goal
-  if u.selectedBodies.isEmpty then pred
-  else Json.mkObj [("goal",pred),("when",unique (u.selectedBodies.map toJson))]
+  guarded pred u.selectedBodies
 
 def needs (m : Member) : List Json :=
   let bounds := (Core.Requirements.bounds (clientSignature m.signature)).map fun (k,n) =>
@@ -131,10 +126,10 @@ def included (xs ys : Json) (message : String) : Result _root_.Unit := do
     unless known.contains (item value) do throw (message ++ value.compress)
 
 def checkNeeds (old current : Json) (message : String) : Result _root_.Unit := do
-  let prior := IntegerNeed.partition (← old.getArr?)
-  let next := IntegerNeed.partition (← current.getArr?)
+  let prior := Need.partition (← old.getArr?)
+  let next := Need.partition (← current.getArr?)
   included next.1 prior.1 message
-  IntegerNeed.check prior.2 next.2 message
+  Need.check prior.2 next.2 message
 
 def checkField (name key : String) (old current : Json) : Result _root_.Unit := do
   let field := name ++ "." ++ key

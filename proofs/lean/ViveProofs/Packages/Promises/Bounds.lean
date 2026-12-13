@@ -111,57 +111,57 @@ private theorem sameKey (a : Obligations m i) (b : Obligations n j) (eq : Promis
   · rw [left] at eq; contradiction
   · exact Promises.Item.document.inj (left.symm.trans (eq.trans right))
 
-open Promises (IntegerNeed)
+open Promises (Need)
 
 private theorem partition (xs : Array Json) :
-    IntegerNeed.partition xs =
-      (.arr (xs.toList.filter (fun j => (IntegerNeed.read? j).isNone)).toArray,
-       (xs.toList.filterMap IntegerNeed.read?).reverse) := by
-  let step : Array Json × List IntegerNeed → Json → Array Json × List IntegerNeed := fun (a,b) j =>
-    match IntegerNeed.read? j with
+    Need.partition xs =
+      (.arr (xs.toList.filter (fun j => (Need.read? j).isNone)).toArray,
+       (xs.toList.filterMap Need.read?).reverse) := by
+  let step : Array Json × List Need → Json → Array Json × List Need := fun (a,b) j =>
+    match Need.read? j with
     | none => (a.push j,b)
     | some n => (a,n :: b)
-  have fold (js : List Json) (a : Array Json) (b : List IntegerNeed) :
+  have fold (js : List Json) (a : Array Json) (b : List Need) :
       js.foldl step (a,b) =
-        ((a.toList ++ js.filter (fun j => (IntegerNeed.read? j).isNone)).toArray,
-         (js.filterMap IntegerNeed.read?).reverse ++ b) := by
+        ((a.toList ++ js.filter (fun j => (Need.read? j).isNone)).toArray,
+         (js.filterMap Need.read?).reverse ++ b) := by
     induction js generalizing a b with
     | nil => simp
     | cons j js ih =>
       rw [List.foldl_cons]
-      cases eq : IntegerNeed.read? j <;> simp [step,eq,ih,List.append_assoc]
-  unfold IntegerNeed.partition
+      cases eq : Need.read? j <;> simp [step,eq,ih,List.append_assoc]
+  unfold Need.partition
   rw [← Array.foldl_toList]
   change (let t := xs.toList.foldl step (#[],[]); (Json.arr t.1,t.2)) = _
   rw [fold]
   simp
 
-/-- Every new obligation has the same published spelling as an old one,
-    or denotes integer limits implied by old obligations for that dispatch. -/
+/-- New obligations either keep their published spelling or follow from
+    the prior typed requirements under the applicable default selections. -/
 theorem Replaces.required (h : Replaces m x n y) (use : Obligations n j) :
     (∃ k, Obligations m k ∧ k.compress = j.compress) ∨
-    (∃ k limit, Obligations n k ∧ k.compress = j.compress ∧ IntegerNeed.read? k = some limit ∧
-      Integer.Entails ((Promises.needs m).filterMap IntegerNeed.read?) limit) := by
-  obtain ⟨a,b,old,cur,exact_,limits⟩ := h.requirements
+    (∃ k need, Obligations n k ∧ k.compress = j.compress ∧ Need.read? k = some need ∧
+      Typed.Entails ((Promises.needs m).filterMap Need.read?) need) := by
+  obtain ⟨a,b,old,cur,exact_,typed⟩ := h.requirements
   cases Json.arr.inj old
   cases Json.arr.inj cur
-  simp only [partition,arrays,items,List.toList_toArray,List.mem_reverse] at exact_ limits
+  simp only [partition,arrays,items,List.toList_toArray,List.mem_reverse] at exact_ typed
   obtain ⟨k,mem,key⟩ := present (obligations.mpr use)
   have hit := obligations.mp (inside mem)
-  cases eq : IntegerNeed.read? k with
+  cases eq : Need.read? k with
   | none =>
     left
     have select := exact_ (List.mem_map.mpr ⟨k,List.mem_filter.mpr ⟨mem,by simp [eq]⟩,rfl⟩)
     obtain ⟨i,known,same⟩ := List.mem_map.mp select
     have prior := obligations.mp (inside (List.mem_filter.mp known).1)
     exact ⟨i,prior,(sameKey prior hit same).trans key⟩
-  | some limit =>
+  | some need =>
     right
-    refine ⟨k,limit,hit,key,eq,?_⟩
-    intro r c applies
-    obtain ⟨d,before,reason⟩ := limits limit (List.mem_filterMap.mpr ⟨k,mem,eq⟩) r c applies
+    refine ⟨k,need,hit,key,eq,?_⟩
+    apply Typed.Entails.trans _ (typed need (List.mem_filterMap.mpr ⟨k,mem,eq⟩))
+    intro d before
     obtain ⟨i,known,read⟩ := List.mem_filterMap.mp (List.mem_reverse.mp before)
-    exact ⟨d,List.mem_filterMap.mpr ⟨i,inside known,read⟩,reason⟩
+    exact Typed.member (List.mem_filterMap.mpr ⟨i,inside known,read⟩)
 
 def publicEvent (e : Effects.Event) :=
   {e with resource := Promises.external e.resource, mode := Promises.external e.mode}

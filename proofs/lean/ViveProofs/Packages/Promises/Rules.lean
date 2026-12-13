@@ -2,7 +2,7 @@
 import Vive.Compiler.Package.Promises
 import Vive.Core.Result
 import ViveProofs.Packages.Promises.Frame
-import ViveProofs.Packages.Promises.Integer
+import ViveProofs.Packages.Promises.Types
 import ViveProofs.Wire.Object
 import ViveProofs.Wire.Decimal
 
@@ -79,25 +79,25 @@ theorem included : Promises.included old cur msg = .ok () ↔ Subset old cur := 
 
 def Relaxes (old cur : Json) :=
   ∃ a b, old = .arr a ∧ cur = .arr b ∧
-    let prior := Promises.IntegerNeed.partition a
-    let next := Promises.IntegerNeed.partition b
-    Subset next.1 prior.1 ∧ ∀ n ∈ next.2, Integer.Entails prior.2 n
+    let prior := Promises.Need.partition a
+    let next := Promises.Need.partition b
+    Subset next.1 prior.1 ∧ ∀ n ∈ next.2, Typed.Entails prior.2 n
 
 theorem Relaxes.trans (a : Relaxes old mid) (b : Relaxes mid cur) : Relaxes old cur := by
-  obtain ⟨x,y,rfl,rfl,first,limits⟩ := a
+  obtain ⟨x,y,rfl,rfl,first,typed⟩ := a
   obtain ⟨y',z,same,rfl,second,more⟩ := b
   cases same
-  exact ⟨x,z,rfl,rfl,second.trans first,fun n hn => Integer.Entails.trans limits (more n hn)⟩
+  exact ⟨x,z,rfl,rfl,second.trans first,fun n hn => Typed.Entails.trans typed (more n hn)⟩
 
 theorem checkNeeds : Promises.checkNeeds old cur msg = .ok () ↔ Relaxes old cur := by
   constructor
   · intro h
     obtain ⟨a,left,h⟩ := Result.bind_ok h
     obtain ⟨b,right,h⟩ := Result.bind_ok h
-    obtain ⟨⟨⟩,literal_,limits⟩ := Result.bind_ok h
-    exact ⟨a,b,array_of_get left,array_of_get right,included.mp literal_,Integer.checked.mp limits⟩
-  · rintro ⟨a,b,rfl,rfl,literal_,limits⟩
-    simp only [Promises.checkNeeds,Json.getArr?,pure_bind,included.mpr literal_,Integer.checked.mpr limits]
+    obtain ⟨⟨⟩,literal_,typed⟩ := Result.bind_ok h
+    exact ⟨a,b,array_of_get left,array_of_get right,included.mp literal_,Typed.checked.mp typed⟩
+  · rintro ⟨a,b,rfl,rfl,literal_,typed⟩
+    simp only [Promises.checkNeeds,Json.getArr?,pure_bind,included.mpr literal_,Typed.checked.mpr typed]
     rfl
 
 def Preserves (key : String) (old cur : Json) : Prop := match key with

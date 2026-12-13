@@ -19,6 +19,8 @@ fn wrapped<T>(n:T):word => dispatch(n)?
 fn special(n:word):word => 0
 bind wrapped<word> special
 pub fn inspect<T>(n:T):word => wrapped(n)?
+fn pair<T>(a b:T):word => 1
+pub fn tally<N:integer,F:float,T>(n:N, f:F, x:T):word => 2
 """
     lib = package(work, "integers", source)
     (lib / "api.json").write_text(json.dumps(invoke(lib, "contract")))
@@ -26,14 +28,21 @@ pub fn inspect<T>(n:T):word => wrapped(n)?
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
     body = lib / "lib.vive"
     # Every carrier holds 2. Every interval containing 3 and 9 holds 5.
-    body.write_text(source.replace("+ 1", "+ 2").replace("if flag then 3 else 9", "5").replace("== 1", "== 2"))
+    body.write_text(source.replace("+ 1", "+ 2").replace("if flag then 3 else 9", "5")
+                    .replace("== 1", "== 2").replace("=> 2", "=> pair(n,n)? +% pair(f,f)?"))
     invoke(lib)
     for before, after, entry in (("+ 1", "+ 128", "step"), ("+ 1", "+% 1", "step"),
                                  ("3 else 9", "2 else 9", "select"), ("== 1", "== 128", "inspect"),
-                                 # Bypassing the inner selection excludes its f64 implementation.
-                                 ("=> dispatch(n)?", "=> test(n)?", "inspect")):
+                                 ("=> 2", "=> pair(x,x)?", "tally")):
         body.write_text(source.replace(before, after))
         invoke(lib, error=f"{entry}.requires now needs")
+
+    # Bypassing the inner selection excludes f64. Restoring it adds a valid caller.
+    body.write_text(source.replace("=> dispatch(n)?", "=> test(n)?"))
+    invoke(lib, error="inspect.requires now needs")
+    (lib / "api.json").write_text(json.dumps(invoke(lib, "contract")))
+    body.write_text(source)
+    invoke(lib)
 
 
 def imported_result(work):
