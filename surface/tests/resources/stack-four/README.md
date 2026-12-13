@@ -1,5 +1,27 @@
 # Four ordinary opaque acquisitions
 
+The [scan](program.vive) finds the least byte among three or four files.
+Failure handlers close the files in reverse order. After an ordinary
+provider refusal the first error survives later valid cleanup errors.
+A malformed ordinary cleanup result still refuses the call.
+
+```sh
+./vive check surface/tests/resources/stack-four/observe.vive
+python3 -m unittest surface.tests.component.test_owner_stack
+```
+
+The [client](observe.vive) adapts both scans to the shared C test harness.
+Its two names select the harness slots for three and four files. The
+[provider](../compound-failure-scopes/provider.vive) and [observer](observer.c)
+record each read, close and live file. The suite compares the scripted
+Reference and native C results with all 29 [file histories](CASES.json)
+and both [invalid inputs](ENTRY-GUARDS.json). Swapping the first two
+reads preserves the minimum but changes the recorded events.
+The [transfer example](transfer.vive) retains the middle input while a
+helper takes the two other owners.
+
+## Historical qualification
+
 The #408 packet was frozen before changing the ordinary acquisition cap from two
 to four. The
 actual Core wrapper checks12 procedures; Source rejects the third acquisition

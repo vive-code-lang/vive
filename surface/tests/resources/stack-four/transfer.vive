@@ -1,0 +1,19 @@
+fn settle(take a b:owner)
+  drop b
+  drop a
+
+fn relay(take a:owner, view kept:owner, take b:owner):word
+  settle(move a, move b)?
+  return kept[0]
+
+pub fn run():word
+  let kept:owner
+  owner.from kept 7 ?
+  using kept
+  let a:owner
+  owner.from a 1 ?
+  on fail drop a
+  let b:owner
+  owner.from b 2 ?
+  on fail fail
+  return relay(move a, kept, move b)?
