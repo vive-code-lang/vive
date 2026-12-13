@@ -160,7 +160,7 @@ Read only places live on every path. Restore loans and owners before looping. Fr
 
 `+ - *`, unary minus and shifts check by default. Zero divisors refuse. Signed division truncates toward zero, arithmetic right shift rounds down. Signed minimum divided by −1 overflows. Its remainder is zero. Group comparisons like `(a < b) == expected`. `& | ^` operate on bits, `!` negates a condition. Compare signed and unsigned in a common domain.
 
-`arithmetic wrapping` or `arithmetic checked` applies to subsequent logical bodies in this file. `defaults word checked` sets both defaults. Override with `fn name [wrapping] ...` or `[checked]`. Wrapping still checks bounds and divisors. Keep sizes checked.
+Set `arithmetic checked`, `wrapping` or `trap` for subsequent functions. Override after the name, e.g. `fn f [checked]`. Under `[trap]`, failed integer operations and conversions fault past `on fail`. Bounds still refuse.
 
 `sizes.vive`
 

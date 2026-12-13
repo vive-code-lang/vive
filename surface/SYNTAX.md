@@ -3012,6 +3012,17 @@ the call once and zero skips it. Write `!enabled` to test for zero.
 
 ### Choose arithmetic defaults
 
+By default a failed integer operation or conversion refuses. To end the
+computation on such a failure, pin the function to `[trap]`.
+
+```vive
+pub fn step [trap] (n:u8):u8 => n + 1
+```
+
+`step(254)` returns 255. At 255 the addition faults and unwinds the call
+stack, bypassing `on fail`. An explicit `+%` still wraps. A failed bounds
+check or a refused call inside `step` would still use its refusal handler.
+
 To set both the type of unannotated places and the arithmetic mode, write
 `defaults word wrapping`. This is equivalent to `places: word` followed by
 `arithmetic wrapping`. For example, `previous(0)` returns the maximum word.

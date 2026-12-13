@@ -19,6 +19,7 @@ def keyword := "arithmetic"
 def word : WordArithmetic → String
   | .checked => "checked"
   | .wrapping => "wrapping"
+  | .trap => "trap"
 
 def words (mode : ArithmeticMode) :=
   word mode.word :: (if mode.ambient then ["ambient"] else [])
@@ -83,6 +84,7 @@ private theorem body (mode : ArithmeticMode) : Sentence mode.text.toList (words 
     cases w
     · exact .word (prefix_ .checked _) (.gap (by decide) suffix)
     · exact .word (prefix_ .wrapping _) (.gap (by decide) suffix)
+    · exact .word (prefix_ .trap _) (.gap (by decide) suffix)
 
 theorem marker (mode : ArithmeticMode) : arithmeticMode? (arithmeticLine mode).toSubstring = some mode := by
   rw [selects_iff]

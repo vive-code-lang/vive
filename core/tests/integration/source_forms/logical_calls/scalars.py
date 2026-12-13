@@ -16,6 +16,29 @@ pub fn caller(x k:u8) -> mask stride wrapped:word
         assert observe(fn, 1, 8) == (254, 256, 1)
         self.check_framed()
 
+    def test_trapping_numeric_checks(self):
+        fn = self.export("""fn nonzero(x:word):word
+  guard x != 0
+  return x
+
+pub fn caller [trap] (edit dst:mutbytes, x:word) -> wide next low:word
+  on fail return 8, 9, 10
+  dst[0] = 7
+  y := nonzero(x)? + 1
+  z := u8(y)?
+  return y, word(z + 1), word(z +% 2)
+""", [BYTE, c.c_size_t, WORD])
+        dst = (c.c_uint8 * 1)()
+        assert observe(fn, dst, 0, 253) == (8, 9, 10)
+        assert observe(fn, dst, 1, 0) == (8, 9, 10)
+        assert observe(fn, dst, 1, 253) == (254, 255, 0)
+        for n in (254, 255, 2**64 - 1):
+            self.assert_rejected([VIVE, "run", self.source, "caller", "hex:00", str(n)], "fault in procedure")
+            dst[0] = 0
+            outputs = [WORD(999) for _ in range(3)]
+            assert not fn(dst, 1, n, *(c.byref(x) for x in outputs))
+            assert dst[0] == 7 and all(x.value == 999 for x in outputs)
+
     def test_independently_typed_shift_count(self):
         source = """fn caller(x:i8,k:word) -> masked wide accepted:word
   on fail return 0 0 0
