@@ -86,7 +86,7 @@ def reachableTypes (i : Input) (types : Frame.TypeNames) (whole : Bool) :
     let mut groups : Std.HashMap String (List (String × Json)) := {}
     for key in reached do
       let some (kind,info) := info? key | continue
-      for name in preferred key :: (labels key).erase (preferred key) do
+      for name in preferred key :: (labels.spellings key).erase (preferred key) do
         groups := groups.alter kind fun rows => some ((name,info) :: rows.getD [])
     return groups.toList.map fun (kind,rows) =>
       if kind == "nominals" || kind == "byteLayouts" then
