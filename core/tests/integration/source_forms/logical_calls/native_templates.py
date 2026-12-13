@@ -295,7 +295,7 @@ static for name scale in [(caller,100)]
     def test_explicit_fragment(self):
         (self.work / "rules.vive").write_text("""fragment bump dst
   dst +%= 7
-fragment twice dst
+pub fragment twice dst
   expand bump dst
   expand bump dst
 """)

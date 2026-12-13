@@ -1353,7 +1353,7 @@ static table Limits =
     static mask := (1 << bits) - 1
     (size, mask)
 
-family Caps(rows)
+pub family Caps(rows)
   static for size limit in rows
     fn cap_{size}(n:word) -> result:word
       expand Clamp(result, n, limit)
@@ -1363,7 +1363,7 @@ instantiate Caps(Limits)
 fn both(n:word) -> low high:word = cap_small(n)?, cap_large(n)?
 ```
 
-Input 40 yields 15 and 40. Use `expand` for every fragment. Its statements share the caller’s refusal path. An ordinary call never selects a fragment.
+Input 40 yields 15 and 40. Use `pub family` or `pub fragment` to export a template. Use `expand` for every fragment. Its statements share the caller’s refusal path. An ordinary call never selects a fragment.
 
 - Untyped parameters substitute syntax, repeating effects. `input:expr` or `input:word` captures once. Parenthesize compound arguments. `local ..` hides simple assignment targets, declarations and loop binders. List private destinations written only by calls. Expose outputs as parameters. `width = row.width` keeps the field spelling. In `fragment Add rows i local {row}`, `edit rows[i] as {row}_0?` preserves the caller’s `row_0`.
 - `..body` inserts an indented block including its exits. `expand Foo(..)` and `instantiate Bar(..)` forward matching arguments. Pass `(base:word, delta:u8)` as one text argument.

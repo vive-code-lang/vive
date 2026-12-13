@@ -43,6 +43,7 @@ structure DeclarationFamily where
   inputs? : Option PublishedInputs := none
   /-- An expansion can publish a declaration authored in a separate file. -/
   sourceSite? : Option (String × Nat) := none
+  exported : Bool := false
 
 def DeclarationFamily.declarationSite (d : DeclarationFamily) : String × Nat × Nat :=
   let (path,column) := d.sourceSite?.getD (d.file,1)

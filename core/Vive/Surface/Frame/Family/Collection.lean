@@ -154,16 +154,17 @@ def validate (path : String) (body : FamilyBody) : Except String Unit := do
 
 def publish (path : String) (lines : Array String) (statements : Bool) (s : State) : Except String State := do
   let first := s.pos+1
-  let asm := FamilyDirective.assembly lines[s.pos]!.toSubstring
-  let defn := DeclarationFamily.definition statements
-  let (n,args,locals) ← DeclarationFamily.readLine (if asm then Surface.expect "asm" *> defn else defn) path lines[s.pos]! first
+  let row := lines[s.pos]!
+  let asm := FamilyDirective.assembly row.toSubstring
+  let exported := FamilyDirective.starts row.toSubstring "pub"
+  let (n,args,locals) ← DeclarationFamily.readLine (DeclarationFamily.reader statements asm exported) path row first
   if s.families.contains n.text then failAt path n.toSite "S_SYNTAX" s!"duplicate family '{n.text}'"
   let body ← FamilyBody.read path lines first
   validate path body
   if statements && (body.rows.filter bodyMarker).size > 1 then
     failAt path n.toSite "S_SYNTAX" "a fragment can contain only one ..body"
   let locals := FragmentLocals.resolve args body.rows locals
-  let family := ⟨args,body.rows,path,first+1,body.indent,statements,s.arithmetic,body.literal,locals,asm,s.modeUse?,none,none⟩
+  let family := ⟨args,body.rows,path,first+1,body.indent,statements,s.arithmetic,body.literal,locals,asm,s.modeUse?,none,none,exported⟩
   return {s with pos := body.stop, families := s.families.insert n.text family}
 
 def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s : State) : Except String State := do

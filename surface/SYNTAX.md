@@ -2349,7 +2349,9 @@ and value functions. If two modules publish `value`, import one with
 `left.value(x)?` or `right.value(x)?` from a line-based body.
 [Example with both calls](../core/tests/integration/typed_modules/check.py)
 
-You can publish families and fragments the same way. A local or directly
+Mark a template for export with `pub family`, `pub fragment` or
+`pub asm fragment`. The marker applies to the template name. Each
+generated declaration has its own visibility. A local or directly
 imported template takes precedence. If two public paths lead to the same
 definition, you can use it once by name. If they lead to different definitions
 with the same name, import the one you want directly. The template expands
