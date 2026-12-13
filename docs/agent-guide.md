@@ -1187,7 +1187,7 @@ pub fn visit(i:word) -> mask hits:word
   return m, rows[0].hits
 ```
 
-Run `./vive package pack data -o data.vpkg` then `./vive run cache --entry visit --inputs 1`. Inspect the archive with `./vive package signature data.vpkg --entry ReadMask`. To re-export a group, select it in a `pub import`.
+Run `./vive package pack data -o data.vpkg` then `./vive run cache --entry visit --inputs 1`. The result is `["18446744073709551615",0]`. Typed JSON uses a decimal string for integers that binary64 cannot represent exactly. Inspect the archive with `./vive package signature data.vpkg --entry ReadMask`. To re-export a group, select it in a `pub import`.
 
 `derive zero` accepts integers or constants in field order. Other fields use `..0`. Aliases inherit this empty value. A physical procedure can use `call ..0<Index<word>> out ?`. Shift defaults to 0. Only row 1 was hit, yielding `word.max,0`. Constructors keep ordinary defaults. `using bins:buffer<word>[4] := ..0` builds independent owners. Pass `edit bins[i]` to grow one. Edits survive refusal.
 
