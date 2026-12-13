@@ -7,13 +7,13 @@ class Review(ValueError):
     pass
 
 
-def rewrite(src):
+def rewrite(src, public=()):
     if not src.libraries:
         return
     imports = {row["path"]: row["alias"] for row in src.imports}
     exports = dict(src.bindings["exports"])
     origins = dict(src.bindings["origins"])
-    delegated = {p["callee"] for p in src.provider_plans.values()}
+    delegated = {p["callee"].partition("<")[0] for p in src.provider_plans.values()}
     used = set(src.bindings["used"]) - delegated
     names = {t.text for t in src.tokens}
     lines = []
@@ -28,11 +28,13 @@ def rewrite(src):
         label = json.dumps(os.path.relpath(path, src.path.parent), ensure_ascii=False)
         selected = sorted(n for n in exports.get(path, ()) if n in used and
                           origins.get(n, path) == path)
-        suffix = " (" + ", ".join(selected) + ")" if selected else ""
+        private = [n for n in selected if n not in public]
+        suffix = " (" + ", ".join(private) + ")" if private else ""
         lines.append(f"import {label} as {alias}{suffix}")
+        lines.extend(f"pub type {name} = {alias}.{name}" for name in selected if name in public)
     for p in src.provider_plans.values():
         callee = p["callee"]
-        alias = imports.get(origins.get(callee))
+        alias = imports.get(origins.get(callee.partition("<")[0]))
         if alias:
             p["qualified"] = alias + "." + callee
     if lines:

@@ -24,11 +24,11 @@ LINE_RULES = (assignments, builtins, interfaces, loops, native, policies, produc
 
 
 def rewrite(src):
-    providers.rewrite(src)
     for rule in FRAME_RULES:
         rule.rewrite(src)
     if src.braced:
         return values.rewrite(src)
+    providers.rewrite(src)
     for rule in LINE_RULES:
         rule.rewrite(src)
     return ()
@@ -102,7 +102,7 @@ def compare_signatures(src, signatures, prefix=""):
         if not new:
             src.review(pos, f"the public declaration {name} is missing")
             continue
-        if old["kind"] == "function":
+        if old["kind"] in ("function", "provider"):
             module = module or values.Module(src.request({"operation": "migration"}), src.signatures)
             params = []
             for field in old["parameters"]:

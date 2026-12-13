@@ -137,6 +137,9 @@ class Function:
         self.duties = providers.Duties(self)
 
     def fresh(self, name):
+        # An unnamed provider result has an internal Core slot name.
+        if not name.isidentifier():
+            name = "result"
         trial = name
         i = 0
         while trial in self.names:
@@ -524,6 +527,8 @@ def rewrite(src):
         return
     assignments.initializers(src, braced.statements(src.tokens))
     report = src.request({"operation": "migration"})
+    public = {d["name"]["text"] for d in report["tree"]["declarations"] if d["kind"] == "resource" and d["public"]}
+    providers.rewrite(src, public)
     report["providers"] = src.provider_plans
     module = Module(report, src.signatures)
     module.names = {t.text for t in src.tokens}

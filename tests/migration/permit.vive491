@@ -1,8 +1,10 @@
 module client;
 domain Small = 0..2;
-resource Permit using close;
-open(n:word)->Result[Permit,word] = create_permit;
-close(take permit:Permit)->Result[word,word] = close_permit;
+pub resource Permit using close;
+domain Zero = 0..0;
+relay(n:word)->Result[word,Zero] = identity[word];
+pub open(n:word)->Result[Permit,word] = create_permit;
+pub close(take permit:Permit)->Result[word,word] = close_permit;
 keep(n:word, abort:bool)->Result[word,word] {
     using keep permit := open(n);
     small := Small(n);
@@ -22,4 +24,7 @@ pub score(n:word)->word {
     c := match replace(n, false) { Ok(x)=>0; Err(e)=>e; };
     return 100 * a + 10 * b + c;
 }
-pub main()->word => score(0) + score(1) + score(2);
+pub main()->word {
+    total := score(0) + score(1) + score(2);
+    return match relay(total) { Ok(n)=>n; Err(e)=>0; };
+}

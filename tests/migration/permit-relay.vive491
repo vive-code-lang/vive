@@ -1,0 +1,14 @@
+module relay;
+import client as p;
+pub consume(take permit:p.Permit)->Result[word,word] => p.close(permit);
+pub main()->word {
+  match p.open(1) {
+    Ok(permit) => {
+      match consume(permit) {
+        Ok(done) => { return p.main() + done; }
+        Err(e) => { return e; }
+      }
+    }
+    Err(e) => { return e; }
+  }
+}
