@@ -45,8 +45,7 @@ fn windows(vec:&buffer<SliceDebt>, start count inner length index) -> result
   return observe(c, h)?
 
 pub fn trace n start count inner length index -> result
-  let vec:buffer<SliceDebt>
-  buffer.init vec n ?
+  vec := buffer.init<SliceDebt>(n)?
   scope
     on fail settle(move vec)?
     for i in ..n
@@ -66,9 +65,7 @@ fn edge(part:word[], first:bool, h) -> result
   return (h * 33 + item) * 33 + rest.len
 
 pub fn splits n start end mid -> result
-  let vec:buffer<word>
-  buffer.init vec n ?
-  using vec
+  using vec := buffer.init<word>(n)?
   for i in ..n
     value := i * 29 + 5
     buffer.put vec value ?
@@ -83,9 +80,7 @@ pub fn splits n start end mid -> result
 
 # Exercise fault unwinding after borrowing the first element through a slice.
 pub fn slice_fault n -> result
-  let vec:buffer<owner>
-  buffer.init vec n ?
-  using vec
+  using vec := buffer.init<owner>(n)?
   for i in ..n
     using on fail item := make_key(i)?
       buffer.put vec item ?

@@ -51,9 +51,7 @@ instantiate Drain drain SliceChunks slice_chunks slice_rchunks false
 instantiate Drain drain_exact SliceChunksExact slice_chunks_exact slice_rchunks_exact true
 
 pub fn chunks_trace n first length width kind pattern -> h
-  let vec:buffer<owner>
-  buffer.init vec n ?
-  using vec
+  using vec := buffer.init<owner>(n)?
   for i in ..n
     using on fail item := make_key(i)?
       buffer.put vec item ?

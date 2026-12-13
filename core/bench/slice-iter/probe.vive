@@ -45,9 +45,7 @@ fn walk(data:owner[], skip mode) -> h
   return sum * 33 + initial.len
 
 pub fn iter_trace n first amount skip mode -> result
-  let vec:buffer<owner>
-  buffer.init vec n ?
-  using vec
+  using vec := buffer.init<owner>(n)?
   for i in ..n
     using on fail item := make_key(i)?
       buffer.put vec item ?

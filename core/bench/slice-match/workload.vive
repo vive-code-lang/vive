@@ -32,8 +32,7 @@ fn word_key id -> tag => id
 
 family Lifecycle K key_of element
   fn build_{K} count base mode pattern -> vec:buffer<K>
-    buffer.init vec count ?
-    using on fail vec
+    using on fail vec = buffer.init(count)?
     for i in ..count
       using on fail item := key_of(key(..)?)?
         buffer.put vec item ?

@@ -14,8 +14,7 @@ fn rank n i shape -> value
   return i >> 1
 
 fn build n count offset shape change -> vec:buffer<owner>
-  buffer.init vec count ?
-  using on fail vec
+  using on fail vec = buffer.init(count)?
   for i in ..count
     tag := rank(n, offset + i, shape)?
     if (change == 1 && i == 0) || (change == 2 && i == count - 1)
@@ -86,8 +85,7 @@ fn settle(take buf:buffer<Ticket>)
 
 # Equal ranks own distinct payloads. Sorting only reads their ranks.
 pub fn ticket_order n shape -> h
-  let buf:buffer<Ticket>
-  buffer.init buf n ?
+  buf := buffer.init<Ticket>(n)?
   scope
     on fail settle(move buf)?
     for i in ..n

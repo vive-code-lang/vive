@@ -46,8 +46,7 @@ fn retained(data:Duty[]) -> h
   return observe(held, sum)?
 
 pub fn held_split x y z -> result
-  let vec:buffer<Duty>
-  buffer.init vec 3 ?
+  vec := buffer.init<Duty>(3)?
   scope
     on fail drain(move vec)?
     push(edit vec, x)?
