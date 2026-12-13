@@ -2,7 +2,8 @@
 # (path length, first field symbol, descending), then index pairs
 # (field symbol, descending). One exact-name symbol table covers both sides.
 # Result: 0 cannot order, 1 forward, 2 reverse. The input owner is returned.
-proc can_be_ordered_by_index in data:owner result order_len index_len cursor order_pos index_pos path field order_dir index_field index_dir mismatches ok data:owner result:word err data:owner result:word
+pub proc can_be_ordered_by_index(data:owner, result?:word) ok data result err data result
+  locals order_len:word index_len:word cursor:word order_pos:word index_pos:word path:word field:word order_dir:word index_field:word index_dir:word mismatches:word
   set result 0
   set order_len 0
   set index_len 0

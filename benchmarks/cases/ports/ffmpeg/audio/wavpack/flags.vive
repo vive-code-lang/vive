@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ../../../../../../core/std/bit_reader_le.vive
+import std.bit_reader_le (bits_read_le)
 
 # The leading 1 retains the exact prefix, including any zero bits, on refusal.
-proc residual_flags in data:bytes pos:word gaps:word complete?:word flags?:word next?:word ok = complete flags next err =
+pub proc residual_flags(data:bytes, pos:word, gaps:word, complete?:word, flags?:word, next?:word) ok = complete flags next err =
   locals i:word packed:word bit?:word skip:word
   set i 0
   set packed 1

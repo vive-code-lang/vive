@@ -1,8 +1,8 @@
-import queue.vive
+import queue (mkv_queue_push, mkv_queue_pop, mkv_queue_clear)
 
 # Drain two adjacent packet nodes, including a nonempty append and removal.
 # A failed second insertion clears the first node before returning.
-proc mkv_packet_pair in a:word b:word x:word y:word moved?:word ok = moved err =
+pub proc mkv_packet_pair(a:word, b:word, x:word, y:word, moved?:word) ok = moved err =
   locals h1?:word t1?:word s1?:word h2?:word t2?:word s2?:word h3?:word t3?:word f3?:word h4?:word t4?:word f4?:word empty?:word
   call mkv_queue_push 0 0 a 0xfffffffffffffff4 h1 t1 s1 ?
   eq s1 0 ?

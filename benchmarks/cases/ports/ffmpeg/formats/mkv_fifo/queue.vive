@@ -6,21 +6,21 @@
 resource EmptyEntry h:word
 resource HeldEntry h:word
 
-private foreign trusted nounwind proc allocate c vmqd_allocate in h?:word ok h err -
-private foreign trusted nounwind proc cancel c vmqd_cancel in h:word ok - err -
-private foreign trusted nounwind proc fill c vmqd_fill in h:word source:word why?:word ok = err = why
-private foreign trusted nounwind proc link c vmqd_link in from:word to:word ok = err =
-private foreign trusted nounwind proc take c vmqd_take in h:word dest:word next?:word ok dest next err dest next
-private foreign trusted nounwind proc release c vmqd_release in h:word next?:word ok next err next
+extern c proc allocate = vmqd_allocate(h?:word) ok h err -
+extern c proc cancel = vmqd_cancel(h:word) ok - err -
+extern c proc fill = vmqd_fill(h:word, source:word, why?:word) ok = err = why
+extern c proc link = vmqd_link(from:word, to:word) ok = err =
+extern c proc take = vmqd_take(h:word, dest:word, next?:word) ok dest next err dest next
+extern c proc release = vmqd_release(h:word, next?:word) ok next err next
 
-private proc new_entry in slot?:EmptyEntry ok slot err -
+proc new_entry(slot?:EmptyEntry) ok slot err -
   locals h:word
   call allocate h ?
   pack slot h
   return ok
 end
 
-private proc store_packet in slot:EmptyEntry source:word held?:HeldEntry why?:word ok source held err slot source why
+proc store_packet(slot:EmptyEntry, source:word, held?:HeldEntry, why?:word) ok source held err slot source why
   locals h:word
   unpack slot h
   call fill h source why else failed
@@ -31,14 +31,14 @@ failed:
   return err
 end
 
-private proc cancel_entry in slot:EmptyEntry ok - err -
+proc cancel_entry(slot:EmptyEntry) ok - err -
   locals h:word
   unpack slot h
   call cancel h -> done done
 done: return ok
 end
 
-proc mkv_queue_push in first:word last:word source:word oom:word front?:word back?:word status?:word ok = front back status err =
+pub proc mkv_queue_push(first:word, last:word, source:word, oom:word, front?:word, back?:word, status?:word) ok = front back status err =
   locals empty:EmptyEntry held:HeldEntry h:word head:word tail:word err:word why?:word
   set head first
   set tail last
@@ -69,21 +69,21 @@ end
 # The root words in the Matroska context persist between calls. Closing an
 # input releases any entries still rooted there. A delivered AVPacket may
 # outlive its input because the queue moves the entire native reference.
-private proc deliver_entry in entry:HeldEntry dest:word next?:word ok dest next err dest next
+proc deliver_entry(entry:HeldEntry, dest:word, next?:word) ok dest next err dest next
   locals h:word
   unpack entry h
   call take h dest next -> done done
 done: return ok
 end
 
-private proc release_entry in entry:HeldEntry next?:word ok next err next
+proc release_entry(entry:HeldEntry, next?:word) ok next err next
   locals h:word
   unpack entry h
   call release h next -> done done
 done: return ok
 end
 
-proc mkv_queue_pop in first:word last:word dest:word front?:word back?:word found?:word ok = front back found err =
+pub proc mkv_queue_pop(first:word, last:word, dest:word, front?:word, back?:word, found?:word) ok = front back found err =
   locals entry:HeldEntry h:word next?:word tail:word read:word
   set tail last
   set read 0
@@ -107,7 +107,7 @@ result:
   return ok
 end
 
-proc mkv_queue_clear in first:word empty?:word ok = empty err =
+pub proc mkv_queue_clear(first:word, empty?:word) ok = empty err =
   locals cursor:word entry:HeldEntry next?:word
   set cursor first
 scan:
