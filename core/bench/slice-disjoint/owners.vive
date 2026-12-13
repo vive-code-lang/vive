@@ -1,9 +1,9 @@
-import ../../std/slice_disjoint_mut.vive
+import std.slice_disjoint_mut (slice_get_disjoint_inclusive_mut, slice_get_disjoint_indices_mut, slice_get_disjoint_mut, slice_split_first_mut, slice_split_last_mut, visit_disjoint_mut)
 
-resource Ticket box:owner
-resource PairState spare:Ticket calls:word halt:word
+pub resource Ticket box:owner
+pub resource PairState spare:Ticket calls:word halt:word
 
-private proc flip in child:mutslice<Ticket> state:PairState ok = err =
+proc flip(child:mutslice<Ticket>, state:PairState) ok = err =
   locals spare:Ticket calls:word halt:word len:word
   unpack state spare calls halt
   add calls calls 1
@@ -22,14 +22,14 @@ refused:
   return err
 end
 
-private proc flip_pair in first:mutslice<Ticket> second:mutslice<Ticket> state:PairState ok = err =
+proc flip_pair(first:mutslice<Ticket>, second:mutslice<Ticket>, state:PairState) ok = err =
   call flip first state ?
   call flip second state ?
   return ok
 end
 bind visit_disjoint_mut<PairState,Ticket> flip_pair
 
-private proc select_pair in child:mutslice<Ticket> guard:mutslice<Ticket> a:word b:word c:word d:word kind:word state:PairState code:word ok = err =
+proc select_pair(child:mutslice<Ticket>, guard:mutslice<Ticket>, a:word, b:word, c:word, d:word, kind:word, state:PairState, code:word) ok = err =
   eq kind 0 -> ranges select
 ranges:
   call slice_get_disjoint_mut child a b c d state -> accepted refused
@@ -55,12 +55,12 @@ refused:
   return ok
 end
 
-private proc trim_tail in prefix:mutslice<Ticket> tail:mutslice<Ticket> length:word a:word b:word c:word d:word kind:word state:PairState code:word ok = err =
+proc trim_tail(prefix:mutslice<Ticket>, tail:mutslice<Ticket>, length:word, a:word, b:word, c:word, d:word, kind:word, state:PairState, code:word) ok = err =
   split.call select_pair tail length a b c d kind state code ?
   return ok
 end
 
-private proc settle in root:buffer<Ticket> ok - err -
+proc settle(root:buffer<Ticket>) ok - err -
   locals item:Ticket box:owner
 next:
   buffer.take root item else done
@@ -73,7 +73,7 @@ finished:
   return ok
 end
 
-proc range_case in n:word first:word end:word a:word b:word c:word d:word kind:word halt:word result?:word ok = result err =
+pub proc range_case(n:word, first:word, end:word, a:word, b:word, c:word, d:word, kind:word, halt:word, result?:word) ok = result err =
   locals root:buffer<Ticket> item:Ticket box:owner i:word value:word count:word trigger:word code:word span:word state:PairState
   buffer.init root n ?
   set i 0

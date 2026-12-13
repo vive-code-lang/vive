@@ -1,9 +1,9 @@
-import ../../std/slice_disjoint_mut.vive
+import std.slice_disjoint_mut (slice_get_disjoint_mut, visit_disjoint_mut)
 
-private foreign trusted nounwind proc meter c rotation_meter in active:word ok = err =
-private record Count visits:word
+extern c proc meter = rotation_meter in active:word ok = err =
+pub opaque record Count visits:word
 
-private proc reverse_both in first:mutslice<word> second:mutslice<word> state:Count ok = err =
+proc reverse_both(first:mutslice<word>, second:mutslice<word>, state:Count) ok = err =
   locals visits:word
   slice.reverse first ?
   slice.reverse second ?
@@ -14,17 +14,17 @@ private proc reverse_both in first:mutslice<word> second:mutslice<word> state:Co
 end
 bind visit_disjoint_mut<Count,word> reverse_both
 
-private proc visit_nested in child:mutslice<word> suffix:mutslice<word> a:word b:word c:word d:word state:Count ok = err =
+proc visit_nested(child:mutslice<word>, suffix:mutslice<word>, a:word, b:word, c:word, d:word, state:Count) ok = err =
   call slice_get_disjoint_mut child a b c d state ?
   return ok
 end
 
-private proc trim in prefix:mutslice<word> tail:mutslice<word> size:word a:word b:word c:word d:word state:Count ok = err =
+proc trim(prefix:mutslice<word>, tail:mutslice<word>, size:word, a:word, b:word, c:word, d:word, state:Count) ok = err =
   split.call visit_nested tail size a b c d state ?
   return ok
 end
 
-proc measure_pair in n:word a:word b:word c:word d:word nested:word result?:word ok = result err =
+pub proc measure_pair(n:word, a:word, b:word, c:word, d:word, nested:word, result?:word) ok = result err =
   locals root:buffer<word> state:Count visits:word i:word item:word size:word
   buffer.init root n ?
   set i 0
