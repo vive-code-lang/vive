@@ -112,6 +112,32 @@ pub fn visit<T>(n:T):word => outerA(n)? +% outerB(n)?
         with self.assertRaisesRegex(Diagnostic, 'outside i8'):
             request('check', files={'model.vive': changed}, **caller)
 
+    def test_unsafe_override_does_not_hide_new_exclusions_on_the_default(self):
+        model = """extern c threadsafe fn query() -> out:word = first
+extern c fn other() -> out:word = second
+fn foreign():word => other()?
+fn read<T>():word => query()?
+bind read<u32> foreign
+pub fn visit<A>():word => read<A>()?
+pub fn plain():word => query()?
+"""
+        changed = model.replace('threadsafe ', '')
+        for entry, call in [('visit', 'visit<word>'), ('plain', 'plain')]:
+            before = request('api', path='model.vive', source=model, entry=entry)
+            after = request('api', path='model.vive', source=changed, entry=entry)
+            self.assertNotEqual(before['fingerprint'], after['fingerprint'])
+            caller = f"""import model ({entry})
+pub fn answer():word !{{spawn}}
+  scope
+    h := spawn {call}()?
+    result := await h
+    return result
+"""
+            fields = dict(path='main.vive', source=caller, entry='answer')
+            request('check', files={'model.vive': model}, **fields)
+            with self.assertRaisesRegex(Diagnostic, 'threadsafe'):
+                request('check', files={'model.vive': changed}, **fields)
+
     def test_key_supplies_order_through_a_private_helper(self):
         head = 'fn ordered<O:ord>(v:O):word => 0\npub fn visit<K:key>(x:K):word => '
         self.assertEqual(request('api', path='model.vive', source=head + '0'),

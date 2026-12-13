@@ -216,15 +216,23 @@ lists its `kind`, matching `types` and implementation's `requires`.
 An `exact` tuple takes precedence over a fixed `receiver`, a receiver
 `family` or an ordinary generic's `default` body. A generic with
 overrides lists the default body's requirements on its function row.
-An empty `choices`
-list means the method needs an implementation. A `selectedCall` whose
+An empty `choices` list means the method needs an implementation.
+A `selectedCall` whose
 `procedure` is null refers to that choice's own hidden implementation.
 A choice that makes further selections has a `worker`. Its value
 matches `caller` on the applications made by that implementation.
 A private worker receives a label such as `#1` within the report.
 Private types and each worker's type parameters are numbered separately.
-These labels cannot be used in source. The fingerprint includes the selections and
-obligations. It does not cover implementation behavior.
+These labels cannot be used in source.
+
+A function or choice can list `faultFree`, `workerSafe` or `isolated`
+in `bodyExcludes` if its own instructions or ordinary callees rule
+out that guarantee. The scan stops at the next method selection.
+For a generic with overrides, the function row describes the default
+body. Check the selected choice and any further calls for the actual
+type tuple. An absent exclusion does not certify a concrete call.
+The fingerprint includes these exclusions, selections and obligations.
+It does not cover implementation behavior.
 
 The `domains` object describes named integer domains in the public frames
 and reachable field types. Each interval has inclusive `bounds`. Each

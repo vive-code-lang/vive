@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Module.TypeNames
+import Vive.Surface.Driver.FrameBindings
 import Vive.Surface.Driver.FrameData
 import Vive.Surface.Driver.FrameTypes
 import Vive.Surface.Driver.SignatureJson
@@ -78,7 +79,8 @@ private def apiDeclaration (types : Frame.TypeNames) (name : String) (d : Source
 
 /-- Project the checked requirements into the same vocabulary as the frame.
     Include types that appear only in a forwarded method or property. -/
-private def apiFunction (i : Input) (types : Frame.TypeNames) (metadata : FrameMetadata) :
+private def apiFunction (i : Input) (types : Frame.TypeNames) (metadata : FrameMetadata)
+    (excluded : String → List String) :
     Option (String × String) → Source.Declaration → Json × List Core.Ty :=
   let (symbols,view) := i.requirements.get
   fun method? d => Id.run do
@@ -86,6 +88,7 @@ private def apiFunction (i : Input) (types : Frame.TypeNames) (metadata : FrameM
     let name := Source.Targets.name proc.name
     let row := apiDeclaration types (method?.elim name Prod.snd) d.publicLabels
     let some p := view.procedures[symbols.getD name name]? | return (row,[])
+    let row := withExclusions row (excluded p.name)
     let row := (Compiler.providerFacts? p).elim row (row.setObjVal! "provider")
     let used := p.args.map (·.ty) ++ metadata.aliases p.params proc.frame
     if p.params.isEmpty then return (row,used)
@@ -136,11 +139,14 @@ private def frameApi (i : Input) (whole : Bool) : Except String (Array Source.De
     (hidden.insertMany own).insertMany (Source.preferredNames names.nominals)
   let (data,roots) ← if whole then exportedData i types else pure ([],[])
   let metadata := frameMetadata i types whole roots
-  let describe := apiFunction i types metadata
+  let excluded ← i.bodyExcludes
+  let describe := apiFunction i types metadata excluded
   let (methods,used) := if whole then inherentMethods i names describe else ([],[])
   return fun ds =>
     let entries := ds.map (describe none)
-    let contract := json <| data ++ methods ++ metadata.fields (some ds) (used ++ entries.toList.flatMap Prod.snd) ++
+    let bindings := apiBindings i types whole ds excluded
+    let extra := metadata.fields (some bindings) (used ++ entries.toList.flatMap Prod.snd)
+    let contract := json <| data ++ methods ++ extra ++
       [("profile",Json.str "frame"),("module",.str i.name),("functions",.arr (entries.map Prod.fst))]
     contract.setObjVal! "fingerprint" (toJson (apiFingerprint contract))
 

@@ -1,6 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Declarations.Checked
-import Vive.Surface.Driver.FrameBindings
+import Vive.Core.Declarations.Json
+import Vive.Surface.Driver.CallJson
+import Vive.Surface.Driver.FrameInput
+import Vive.Surface.Driver.FrameSignature
 
 namespace Vive.Surface.Driver.FrameRequest
 open Lean
@@ -37,10 +40,12 @@ private def constructorInfo (shapes : Frame.RecordShapes) (r : Core.Declarations
     unless labels.isEmpty do row := row.setObjVal! "payloadNames" (json labels)
   return row
 
+abbrev BindingFields := Source.Reachable.Paths → List (String × Json) × List String
+
 structure FrameMetadata where
   -- A transparent alias can remain in the authored frame after checking.
   aliases : List String → Source.Signature → List Core.Ty
-  fields : Option (Array Source.Declaration) → List Core.Ty → List (String × Json)
+  fields : Option BindingFields → List Core.Ty → List (String × Json)
 
 /-- Index the external view once for the entire export group. The edges
     include readable fields and cases. Opaque fields have no outgoing edges. -/
@@ -71,9 +76,9 @@ def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : 
     if !calls.aliases.any (fun l => l.words matches ["type",_,"=",_]) then fun _ _ => []
     else fun params sig => (typeRoots (sig.formals.filterMap (·.type))).filterMap fun n =>
       if !params.contains n && (scope.alias? n).isSome then some (.named n []) else none
-  let fields := fun (entries? : Option (Array Source.Declaration)) args => Id.run do
+  let fields := fun (select? : Option BindingFields) args => Id.run do
     let reached := closure (roots ++ Core.Declarations.typeReferences args)
-    let (bindings,more) := entries?.elim ([],[]) fun ds => apiBindings i types whole ds reached
+    let (bindings,more) := select?.elim ([],[]) (· reached)
     let reached := if more.isEmpty then reached else closure (reached.toList ++ more)
     let mut groups : Std.HashMap String (List (String × Json)) := {}
     for key in reached do

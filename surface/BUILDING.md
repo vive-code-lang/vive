@@ -511,8 +511,9 @@ tuple and the fingerprint change, even though the `choices` stay the same.
 For a nested call, match a choice's `worker` to `caller` in the
 next binding. A label such as `#1` names a private implementation
 only within this report.
-An override can also make a spawned call reach a foreign function without
-a `threadsafe` promise even when its type requirements are empty.
+A choice that calls a foreign function without a `threadsafe` promise
+lists `workerSafe` in `bodyExcludes`. A spawned call using that
+choice can fail admission even when `requires` is empty.
 Check the [selection rules](spec/SPEC.md#methods-and-associated-types) and try the concrete caller
 to confirm which implementation it uses.
 

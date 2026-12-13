@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Checked
 import Vive.Core.Declarations.Json
 import Vive.Core.Declarations.Names
 import Vive.Surface.Driver.CallJson
@@ -28,6 +29,17 @@ def apiRequirements (types : Frame.TypeNames) (view : RequirementView) (p : Core
   let uses := view.forProcedure p
   (obligations (fun n => types.bindings.getD n n) uses,uses.flatMap Core.Declarations.requirementTypes)
 
+/-- Project the permissions of an implementation under its authored name.
+    Each additional method selection has a separate choice row. -/
+def Input.bodyExcludes (i : Input) : Except String (String → List String) := do
+  let c := i.checked
+  let policies ← Core.Declarations.bodyRestrictions c.procs c.methods c.records
+  let workers := Std.HashMap.ofList (i.workerNames.toList.map Prod.swap)
+  return fun n => Core.Declarations.bodyExcludes policies (workers.getD n n)
+
+def withExclusions (row : Json) (excluded : List String) :=
+  if excluded.isEmpty then row else row.setObjVal! "bodyExcludes" (toJson excluded)
+
 private def named (key : String) (name : Option String) :=
   name.toList.map fun n => (key,toJson n)
 
@@ -38,6 +50,7 @@ private structure Selection where
   kind? : Option String := none
   uses : List Core.Requirements.Use := []
   position : Nat := 0
+  excluded : List String := []
 
 private def Selection.references (s : Selection) :=
   Core.Declarations.typeReferences (s.types ++ s.uses.flatMap Core.Declarations.requirementTypes)
@@ -50,7 +63,7 @@ private def Selection.describe (label : String → String) (workers : Source.Sym
     | some kind =>
       let hidden := if s.public?.isSome then none else some s.worker
       ("kind",toJson kind) :: ("requires",obligations label s.uses hidden) :: named "worker" worker
-  json (("types",toJson tuple) :: fields)
+  withExclusions (json (("types",toJson tuple) :: fields)) s.excluded
 
 private structure Policy where
   name? : Option String
@@ -138,7 +151,7 @@ private def workerLabels (label : String → String) (rows : List Policy) : Sour
 /-- A selected entry or receiver can bring a policy into scope without
     publishing the worker. Its applications include forwarded substitutions. -/
 def apiBindings (i : Input) (types : Frame.TypeNames) (whole : Bool) (ds : Array Source.Declaration)
-    (reached : Source.Reachable.Paths) : List (String × Json) × List String := Id.run do
+    (excluded : String → List String) (reached : Source.Reachable.Paths) : List (String × Json) × List String := Id.run do
   let (symbols,view) := i.requirements.get
   let some ⟨_,names,some publicTypes⟩ := view.caller | return ([],[])
   let entries := ds.toList.map fun d =>
@@ -174,7 +187,7 @@ def apiBindings (i : Input) (types : Frame.TypeNames) (whole : Bool) (ds : Array
     let uses := if public?.isSome then uses else
       let subst := p.params.zip (params p)
       uses.map (·.subst subst)
-    ({worker := target,public?,types := ts,kind? := some kind,uses} : Selection)
+    ({worker := target,public?,types := ts,kind? := some kind,uses,excluded := excluded target} : Selection)
   let mut rows := []
   for (d,b) in policies do
     let exact := b.targets.map fun (ts,n) => choice "exact" n ts
