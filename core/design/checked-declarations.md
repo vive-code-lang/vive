@@ -285,9 +285,9 @@ and the [independent cursor expectations](../../surface/tests/resources/interfac
 From the repository root, try two alternatives at a [deque read](../bench/sequence-reads/deque_reads.vive).
 
 ```sh
-./dev inspect core/bench/sequence-reads/deque_reads.vive deque_reads_run line:22 \
-  --try 'call deque_front<owner> view last else broken' \
-  --try 'call owned_deque.deque_pop_front<owner> q item else broken'
+./dev inspect core/bench/sequence-reads/deque_reads.vive deque_reads_run line:18 \
+  --try 'using last := deque_front(view)?' \
+  --try 'using last := owned_deque.deque_pop_front(edit q)?'
 ```
 
 Find the site where `call.sourceName` is `deque_back` and look in its `slots` array.

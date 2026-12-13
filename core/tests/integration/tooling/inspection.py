@@ -326,9 +326,9 @@ def check():
 
 def deque_trials():
     reads = "bench/sequence-reads/deque_reads.vive"
-    point = inspect(reads, "deque_reads_run", "call deque_back<owner> view last else broken",
-                    "call deque_front<owner> view last else broken",
-                    "call owned_deque.deque_pop_front<owner> q item else broken")
+    point = inspect(reads, "deque_reads_run", "using last := deque_back(view)?",
+                    "using last := deque_front(view)?",
+                    "using last := owned_deque.deque_pop_front(edit q)?")
     site, = (s for s in point["sites"] if s["call"])
     frame = {s["name"]: s for s in site["slots"]}
     assert site["owners"] == ["q"] and frame["q"]["heldBy"] == ["view"]
