@@ -218,7 +218,7 @@ private def Input.linked (i : Input) (out : FilePath) : Source.Declaration → S
       line := d.header.number,kind := .publish,
       selected := #[(Source.Targets.name d.procedure.get!.name,Source.Targets.name alias)]}
     let pick := {header := {d.header with content := importWords row path} : Source.Declaration}
-    Export.render alias (providers.push pick)
+    ⟨alias,providers.push pick⟩
 
 /-- Emit a portable frame or publish one name from its original file. -/
 private def product (i : Input) (out : FilePath) (name : String) (alias : Option String) : Except String Export.Product := do
@@ -252,7 +252,7 @@ private def Input.caller (i : Input) (name : String) (inputs : Except String (Ar
   return ({i.root with declarations := captured}, fun out =>
     if physical.retainSource || symbol != name then
       let wrapper := (i.linkedTypes out).coreBody (main ("_source." ++ name))
-      .ok (Export.render "main" ((i.launchImports out root d).push wrapper))
+      .ok ⟨"main",(i.launchImports out root d).push wrapper⟩
     else render i "main" (relocated i out captured))
 
 /-- Body inspection also works before a faulty body has been repaired. -/
