@@ -15,8 +15,8 @@ run_cmd
     throwError "expected ordering by page followed by line"
   let extra := "
 record TimedKey repr C order time:i16 flags:u32 derive copy forget
-record Envelope repr C ignored:f32 order header:TimedKey order score:u8 derive copy forget
-pub fn order_nested(edit rows:mutview<Envelope>)
+record TimedEnvelope repr C ignored:f32 order header:TimedKey order score:u8 derive copy forget
+pub fn order_nested(edit rows:mutview<TimedEnvelope>)
   view_sort_unstable(edit rows)?
 "
   let nested ← Vive.Source.load path [(path.toString,text ++ extra)]
