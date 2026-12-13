@@ -2440,6 +2440,11 @@ A worker may publish that an index fits a particular view and width on success o
 
 An expression reads scalar operands in source order. Surface can infer a specialized input slot's type from a later expression. A numeric literal, a `.(...)` constructor or an array of such literals uses that slot's type. When a `u16` result and a literal add with `+%` in that domain, an inferred local receives the `u16` sum. A declared `word` local receives the widened sum. A later edit or move cannot change an earlier operand, including a call argument or a store index. A call can omit ordinary refusal only if every possible implementation permits it. A replaceable default alone cannot justify the omission.
 
+Surface emits a checked `drop` when a private input copy requires
+explicit disposal. Both ordinary exits leave that copy with the caller.
+A computed transfer remains with the caller through preparation. On
+propagated refusal, the caller drops it only if the exit returns it.
+
 Header inference unfolds local and imported aliases with the same substitution rules as final type checking. A generic result can therefore name a public alias such as `Index<T>` for a map of records. Inference preserves the underlying nominal identities and origins. The caller of a lookup can release a temporary text query while the returned field still borrows the collection.
 
 Local type declarations and explicit specializations in physical procedures use the same defining identities as logical procedures, including across imports. In a value-compatible frame with input `x` and fresh word output `y`, the exits `ok(x,y) err(x)` retain `x` just as `ok(=,y) err(=)` does.

@@ -22,8 +22,9 @@ def condition (yes no : String) : Compile Unit := do
         if let some call ← logicalCall? true then
           discard <| evaluator.callResults call none (test? := some ⟨accepted,refused⟩)
           return
+        let enclosing := (← get).closing
         let (site,words) ← operationHead callOperands
-        return ← emitBranch site words accepted refused
+        return ← branchInputs site enclosing (emitBranch site words) accepted refused
   evaluator.branch (← syntaxP valueExpression) yes no
 
 private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := do

@@ -6,6 +6,10 @@ import Vive.Surface.Frame.TypeAnnotation
 
 namespace Vive.Surface.Frame
 
+/-- A relay only lends a value. The final callee makes the private copy. -/
+def relaySlot (f : Source.Formal) : Source.Field :=
+  .slot (if f.byValue then {f with mode := .read} else f)
+
 inductive CallMode where
   | read | edit | take | value | output | frame
   deriving BEq, Inhabited

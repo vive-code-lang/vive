@@ -108,7 +108,7 @@ def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edg
       if !outputs.isEmpty then freshResults site callee.signature frame.row
       let vacant ← outputs.mapM fun (key,place) => do return (key,← name place)
       pure {frame with vacant}
-  callee.directCall site args.val {frame with inputs:=row} (← args.val.testedEdge edge)
+  args.val.dispatch site edge (callee.directCall site args.val {frame with inputs:=row})
 
 def Callee.inputAt (c : Callee) (site : Site) (f : Source.Formal) (arg : Surface.Frame.CallOperand)
     (parent? : Option Surface.Expr := none) :=

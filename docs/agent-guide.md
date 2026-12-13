@@ -270,7 +270,7 @@ In `following`, overflow or an invalid prefix propagates before entry. Only a fa
 
 ### Evaluate once, publish deliberately
 
-Calls read scalars and `val` inputs left to right, including in `invoke`. To pass an updated value, finish the edit first.
+Calls read scalars and `val` inputs left to right, including in `invoke`. The caller releases saved copies on either exit. Edit first to pass the new value.
 
 Swap with `a b = b a` or `r.x, r.y = r.y, r.x`. Tuples stage values. `set r(...)` writes in sequence. In `x y := f(a)?, g(b)?` edits by f survive g’s refusal. Validate in locals or publish progress on both exits.
 

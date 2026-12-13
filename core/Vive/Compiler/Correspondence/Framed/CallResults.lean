@@ -174,8 +174,9 @@ private def CallFrame.invoke (cs : CallFrame) (t : Surface.Token) (inputs : List
   mark site ready
   return ⟨span,some ⟨failed,refused,last⟩⟩
 
-private def CallFrame.accepted (cs : CallFrame) (site : Site) : Read CallOutputs := do
+private def CallFrame.accepted (cs : CallFrame) (site : Site) (args : Arguments) : Read CallOutputs := do
   let first ← checkpoint site
+  releaseInputs args.untilEntry
   let saved ← cs.signature.successResults.mapM fun f => do
     let src := cs.slot f
     if !f.live then return src
@@ -214,7 +215,7 @@ def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Dest
   let supplied ← callee.evaluate given false (resultHints dest expected)
   let frame ← CallFrame.prepare callee.target.toSite callee.signature supplied.val.row dest expected declared [] edge.isSome
   let span ← supplied.val.invoke (frame.invoke callee.target supplied.val.inputs (edge.getD .propagate))
-  let results ← frame.accepted callee.target.toSite
+  let results ← frame.accepted callee.target.toSite supplied.val
   unless results.names = callee.signature.successResults.map (·.name) ∧
       CallOutputs.roles span.failure? = failureRoles callee.signature results dest.isSome do
     throw "logical call result arity"
@@ -260,12 +261,28 @@ private def EditCall.Relay.worker (r : EditCall.Relay) (inner? : Option String) 
     modify fun s => {s with workers := s.workers.push (w.declaration,r.program s.program.scopePath child)}
   return w.target
 
-def Arguments.testedEdge (args : Arguments) (edge : Core.Check.Continuation) : Read Core.Check.Continuation := do
-  let .branch yes no := edge | return edge
-  let some steps := args.onRefusal | return edge
+def Arguments.dispatch (args : Arguments) (site : Surface.Site) (edge : Core.Check.Continuation)
+    (enter : Core.Check.Continuation → Read Unit) : Read Unit := do
+  let some steps := args.onRefusal | return ← enter edge
   let keep := markOf (← get).scope.rescue.closing
-  let route := Rescue.mk (some no) (steps.takeWhile (·.id != keep))
-  return .branch yes (← route.route)
+  let captured := steps.takeWhile (·.id != keep)
+  if captured.isEmpty then return ← enter edge
+  let refused := fun no => (Rescue.mk (some no) captured).route
+  let branch := fun yes no => do
+    let err ← refused no
+    if captured.any (·.onSuccess) then
+      let ready ← label
+      enter (.branch ready err)
+      mark site ready
+      releaseInputs captured
+      goto site yes
+    else enter (.branch yes err)
+  match edge with
+  | .branch yes no => return ← branch yes no
+  | .target both => return ← branch both both
+  | .otherwise no => enter (.otherwise (← refused no))
+  | _ => args.invoke (enter edge)
+  releaseInputs captured
 
 def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option (List Destination))
     (expected : Option String) (edge : Option Core.Check.Continuation) :
@@ -315,10 +332,11 @@ def EditCall.Plan.dispatch (plan : EditCall.Plan) (edge : Core.Check.Continuatio
 def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List Destination))
     (expected : Option String) (edge : Option Core.Check.Continuation := none) : Read (List String) := do
   let (args,frame,plan) ← callee.prepareResident given dest expected edge
-  let route ← args.testedEdge (edge.getD .propagate)
-  args.invoke (plan.dispatch route)
-  if edge.isSome then return []
-  return (← frame.accepted plan.site).results
+  if let some direct := edge then
+    args.dispatch plan.site direct plan.dispatch
+    return []
+  args.invoke (plan.dispatch .propagate)
+  return (← frame.accepted plan.site args).results
 
 def residentOperand (x : Input) : Read Bool := return (← x.resident?).isSome
 

@@ -22,7 +22,7 @@ private def helper (site : Site) (entry : List Source.Formal) (body : List (List
   let s ← get
   let line := fun words => ({number := site.line,content := .text words,file := s.file,column := site.column} : Source.Line)
   let outputs := (entry.filter (!·.live)).map (·.name)
-  let frame := {entry := entry.map .slot,ok := ⟨true,outputs⟩,err := ⟨true,[]⟩ : Source.Signature}
+  let frame := {entry := entry.map relaySlot,ok := ⟨true,outputs⟩,err := ⟨true,[]⟩ : Source.Signature}
   let worker := s.workerName .task (toString s.helpers.size)
   let decl := Source.Declaration.worker (line []) worker.declaration frame (body.map line).toArray
   modify fun st => {st with helpers := st.helpers.push decl}
@@ -195,6 +195,8 @@ def scope (head : Token) (statement block : Compile Unit) : Compile Unit := do
       jobs := jobs.push child
     if jobs.isEmpty then problem head "scope must begin with 'name := spawn worker(inputs)?'"
     let front ← job? "foreground"
+    let enclosing := (← get).closing
+    let keep := (← get).mark
     let arms ← prepareJobs (jobs ++ front.toArray)
     let children := jobs.zip arms
     let initial : Arm ← match arms[jobs.size]? with
@@ -205,7 +207,11 @@ def scope (head : Token) (statement block : Compile Unit) : Compile Unit := do
     left ← splitWindows left fun entry target args =>
       helper site entry [["call",target] ++ args ++ ["?"],["return","ok"]]
     emit site ["set",denied,"0"]
-    emitCall site left.target ((← actuals site left) ++ [denied]) (.otherwise failed)
+    let refused ← recoveryTarget ⟨failed,keep⟩
+    emitCall site left.target ((← actuals site left) ++ [denied]) (.otherwise refused)
+    if keep != (← get).mark then
+      closeTo keep
+      modify fun s => {s with closing := enclosing}
     let ty ← ticketType site
     for (child,arm) in children do observe child.names[0]! arm ty
     if let some job := front then

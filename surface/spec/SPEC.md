@@ -699,7 +699,10 @@ on either exit of `combine`.
 When a later argument can edit an earlier input of type `T`, saving
 that value requires a copy. The compiler infers this requirement from
 the declared permissions, including forwarded inputs and captured edits.
-An unrelated owner passed to the same call can remain borrowed.
+The caller releases a private copy after either exit or if preparation
+refuses. A record can derive `copy` alone when its fields permit
+explicit disposal. An unrelated owner can remain borrowed.
+[Copy and transfer examples](../../core/tests/integration/source_forms/logical_calls/arguments.py)
 Edits, transfers and physical places without a read or value mode
 retain their storage identity. To read the updated scalar, evaluate the
 edit in a separate statement before the call.

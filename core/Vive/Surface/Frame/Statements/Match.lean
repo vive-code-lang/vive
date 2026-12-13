@@ -237,9 +237,8 @@ private def callMatch (site : Site) (parallel : Bool) (block : Compile Unit) : C
         key := key ++ ", " ++ second.text
         bindings := bindings ++ (← exitPattern right second)
     mark first.toSite targets[order.idxOf key]!
-    if key == "unstarted" then
-      right?.forM PreparedCall.unstarted
-      left.unstarted
+    right?.forM (·.release (key == "unstarted"))
+    left.release (key == "unstarted")
     for (label,slot) in bindings do
       if label.text == "_" then emit label.toSite ["drop",slot]
       else nameLocal label slot false

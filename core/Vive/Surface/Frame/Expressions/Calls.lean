@@ -200,15 +200,16 @@ private def Evaluator.callInput (eval : Evaluator) (t : Token) (callee : Callabl
     return ← resolve (".".intercalate (n.text :: fields))
   eval.input a (some ((← get).shapes.inputType a f hint)) hint
 
-/-- Until the call starts, refusal must release each computed take input.
-    At the call edge only owners promised back on refusal need cleanup. -/
+/-- Private copies stay with the caller on either exit. A computed
+    transfer needs cleanup only until entry or if returned on refusal. -/
 private structure TemporaryOwner where
   formal : String
   site : Site
   place : String
+  retained : Bool
 
-private def TemporaryOwner.dropOnRefusal (owner : TemporaryOwner) : Compile Unit :=
-  closeOnExit owner.site ["drop",owner.place] false
+private def TemporaryOwner.protect (owner : TemporaryOwner) : Compile Unit :=
+  closeOnExit owner.site ["drop",owner.place] owner.retained
 
 /-- Issue siblings together. Core can prove that two call windows are
     disjoint even when separate opens would both need exclusive access
@@ -337,6 +338,8 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       continue
     if mayEdit a then saved := {}
     let hint := callee.inputHint f <|> hints[f.name]?
+    let prior ← get
+    let before := if f.byValue && !hint.any prior.isScalar then some prior.types else none
     let temporary ← if mode.isEmpty && (computedInput arg || bits) && callee.mode f == .take then do
       if let some v ← eval.application? arg hint none then pure (some v)
       else
@@ -365,11 +368,12 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       let s ← get
       views := views.add s.calls callee f s.types value i
     names := names.insert f.name value
-    if temporary.isSome then
+    let retained := snap?.isSome || (before.any (!·.contains value) && (← get).types.contains value)
+    if temporary.isSome || retained then
       let s ← get
       unless (← placeType value).any (s.calls.canForget s.shapes) do
-        let owner : TemporaryOwner := ⟨f.name,a.site,value⟩
-        owner.dropOnRefusal
+        let owner : TemporaryOwner := ⟨f.name,a.site,value,retained⟩
+        owner.protect
         owners := owners.push owner
   -- A later operand can edit the parent. Open the loans after it finishes.
   for (_,formal,ty) in views.windows do
@@ -450,7 +454,7 @@ def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Opti
   let success := callee.successResults
   if test?.isSome then
     for owner in owners do
-      if success.any (·.name == owner.formal) then
+      if !owner.retained && success.any (·.name == owner.formal) then
         problem (owner.site.token owner.formal) s!"bind '{owner.formal}' before this test and pass it with 'move' to recover it on success"
   let mut destinations := #[]
   let mut bound : Std.HashMap String String := {}
@@ -500,8 +504,33 @@ def PreparedCall.worker (call : PreparedCall) (t : Token) : Compile (List String
 def PreparedCall.fields (p : PreparedCall) (ok : Bool) : List (String × String) :=
   (if ok then p.success else p.callee.failureResults).map fun f => (f.name, p.names.get! f.name)
 
-def PreparedCall.unstarted (p : PreparedCall) : Compile Unit := do
-  for owner in p.owners.reverse do emit owner.site ["drop", owner.place]
+def PreparedCall.release (p : PreparedCall) (unstarted := false) : Compile Unit := do
+  for owner in p.owners.reverse do
+    if unstarted || owner.retained then emit owner.site ["drop", owner.place]
+
+private def entered (enclosing : List Close) (owners : Array TemporaryOwner)
+    (failure : Std.HashSet String) : Compile Unit := do
+  let returned := fun (owner : TemporaryOwner) => owner.retained || failure.contains owner.formal
+  unless owners.all returned do
+    modify fun s => {s with closing := enclosing}
+    for owner in owners do
+      if returned owner then owner.protect
+
+/-- A test observes the callee's exits. Before the test, propagation
+    still unwinds every input that has already been evaluated. -/
+def branchInputs (site : Site) (enclosing : List Close) (enter : String → String → Compile Unit)
+    (yes no : String) : Compile Unit := do
+  let keep := (enclosing.head?.map (·.id)).getD 0
+  if keep == (← get).mark then return ← enter yes no
+  let refused ← recoveryTarget ⟨no,keep⟩
+  if ((← get).closing.takeWhile (·.id != keep)).any (·.onSuccess) then
+    let ready ← freshLabel
+    enter ready refused
+    mark site ready
+    closeTo keep
+    jump site yes
+  else enter yes refused
+  modify fun s => {s with closing := enclosing}
 
 def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option (Array Destination))
     (expected : Option String := none)
@@ -512,20 +541,12 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
   let ⟨⟨names,_,_,owners,_⟩,callee,success,_,fresh,bound,destinations⟩ := prepared
   let t := call.target
   let failure := Std.HashSet.ofList ((callee.failureResults).map (·.name))
-  -- At the call, keep only the temporaries the refusal exit returns.
-  if owners.any (fun owner => !failure.contains owner.formal) then
-    modify fun s => {s with closing := enclosing}
-    for owner in owners do
-      if failure.contains owner.formal then owner.dropOnRefusal
-  -- Only a refusal from the call goes to the test. Keep the surrounding
-  -- cleanup active for operands and unwind returned temporaries before branching.
-  let edge ← match test? with
-    | none => pure Core.Check.Continuation.propagate
-    | some test => do
-      let keep := (enclosing.head?.map (·.id)).getD 0
-      pure (.branch test.accepted (← recoveryTarget ⟨test.refused,keep⟩))
+  entered enclosing owners failure
+  if let some test := test? then
+    branchInputs t.toSite enclosing (fun yes no => prepared.enter t (.branch yes no)) test.accepted test.refused
+    return #[]
   let refused := fresh.filter fun (f,_) => failure.contains f.name
-  if test?.isSome || refused.isEmpty then prepared.enter t edge
+  if refused.isEmpty then prepared.enter t .propagate
   else
     let ok ← freshLabel
     let err ← freshLabel
@@ -536,8 +557,9 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
       else emit t.toSite ["drop",tmp]
     emitFailure t.toSite
     mark t.toSite ok
-  unless owners.isEmpty do modify fun s => {s with closing := enclosing}
-  if test?.isSome then return #[]
+  unless owners.isEmpty do
+    modify fun s => {s with closing := enclosing}
+    prepared.release
   publishSuccess t callee success names destinations expected
 
 /-- A frame operand carries a textual place path. Recover an explicit
@@ -603,7 +625,9 @@ def Evaluator.callOperands (eval : Evaluator) (target : Token) (known : Option C
     else
       let .place n := arg | problem target s!"{f.name} requires a vacant place"
       outputs := outputs.push (f.name,n)
-  let ⟨places,windows,residents,_,_⟩ ← eval.captureInputs target c inputs {} separate true
+  let enclosing := (← get).closing
+  let ⟨places,windows,residents,owners,_⟩ ← eval.captureInputs target c inputs {} separate true
+  unless owners.isEmpty do entered enclosing owners (Std.HashSet.ofList (c.failureResults.map (·.name)))
   let names := outputs.foldl (fun m (k,v) => m.insert k v) places
   let actuals := formals.map fun f => windows.getD f.name (names.get! f.name)
   if residents.rows.isEmpty then return .places actuals

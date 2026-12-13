@@ -334,10 +334,10 @@ def Callee.Written (c : Callee) (given : List Input) (a : Arguments) :=
 private def closing (steps : List Surface.Frame.Close) : Read Unit :=
   modify fun s => {s with scope.rescue.closing := steps}
 
-private def keepUntilTaken (site : Surface.Site) (place : String) : Read Unit :=
+private def keepInput (site : Surface.Site) (place : String) (retained : Bool) : Read Unit :=
   modify fun s =>
     let id := s.lastClose + 1
-    {s with lastClose := id, scope.rescue := s.scope.rescue.enter ⟨id,["drop",place],false,site⟩}
+    {s with lastClose := id, scope.rescue := s.scope.rescue.enter ⟨id,["drop",place],retained,site⟩}
 
 private def withClosing (steps : List Surface.Frame.Close) (op : Read α) : Read α := do
   let outer := (← get).scope.rescue.closing
@@ -351,6 +351,10 @@ private def withClosing (steps : List Surface.Frame.Close) (op : Read α) : Read
 def Arguments.preparing (args : Arguments) (op : Read α) : Read α := do
   if args.untilEntry.isEmpty then return ← op
   withClosing (args.untilEntry ++ (← get).scope.rescue.closing) op
+
+def releaseInputs (steps : List Surface.Frame.Close) (unstarted := false) : Read Unit := do
+  for step in steps do
+    if unstarted || step.onSuccess then effect step.site step.words.head! step.words.tail
 
 /-- After entry only the returned inputs still need refusal cleanup. -/
 def Arguments.invoke (args : Arguments) (op : Read α) : Read α :=
@@ -543,10 +547,12 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       let hint := c.signature.inputHint f <|> hints[f.name]?
       let later := pending > 0 || (cuts?.isSome && arg.window?.isSome)
       let (v, next) ← parameter scope c.signature f arg hint later changes actual.size held
-      if c.signature.mode f == .take && Surface.Frame.computedInput arg.term then
+      let saved := !ctx.calls.parameters.isEmpty && v.read?.any (fun r => r.access.isNone && r.place != v.actual)
+      let retained := saved || (f.byValue && !scope.types.contains v.actual && (← get).types.contains v.actual)
+      if retained || (c.signature.mode f == .take && Surface.Frame.computedInput arg.term) then
         unless (← typeOf v.actual).any ((← read).calls.canForget scope.shapes) do
-          keepUntilTaken arg.term.site v.actual
-          owners := owners.push (f.name,arg.term.site,v.actual)
+          keepInput arg.term.site v.actual retained
+          owners := owners.push (if retained then none else some f.name,arg.term.site,v.actual)
       if v.grant?.isNone then
         views := views.add (← read).calls c.signature f (← get).types v.actual actual.size
       actual := actual.push v
@@ -577,10 +583,10 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let mut onRefusal := none
     if !owners.isEmpty then
       let restored := Std.HashSet.ofList (c.signature.failureResults.map (·.name))
-      unless owners.all (fun o => restored.contains o.1) do
+      unless owners.all (fun o => o.1.all restored.contains) do
         closing outer
         for (f,site,place) in owners do
-          if restored.contains f then keepUntilTaken site place
+          if f.all restored.contains then keepInput site place f.isNone
       onRefusal := some (← get).scope.rescue.closing
       closing outer
     let inputs := actual.toList

@@ -14,14 +14,14 @@ namespace Vive.Surface.Frame
 open Expressions (mark jump)
 open Statements
 
-private def continuation : Compile (List String) := do
+private def continuation (keep : Nat) : Compile (List String) := do
   if ← accept "?" then return ["?"]
   if ← accept "or" then
     let site ← peek
     expect "retry"
     let some target := (← get).retryLabel | problem site "retry target outside a retry block"
     return ["else",← recoveryTarget target]
-  if ← accept "else" then return ["else",(← name).text]
+  if ← accept "else" then return ["else",← recoveryTarget ⟨(← name).text,keep⟩]
   if ← accept "->" then
     let mut labels := #[(← name).text]
     while ← accept "," do labels := labels.push (← name).text
@@ -43,19 +43,22 @@ private def readCleanup (t : Token) : Compile Unit := do
   cleanupPlaces t.toSite t.text places.toList
 
 private def operation : Compile Unit := do
+  let enclosing := (← get).closing
+  let keep := (← get).mark
   let (site,words) ← operationHead callOperands
   let codes := (← get).codes
   let words := if words.head? == some "tabulate" then words.map codes.extent else words
   if let op :: places := words then
     if ["drop","clear"].contains op && places.length > 1 && (← get).logical.isSome then
       return ← cleanupPlaces site op places
+  let branch := Expressions.branchInputs site enclosing (emitBranch site words)
   if ← accept "either" then
     expect ";"
     let next ← freshLabel
-    emitBranch site words next next
+    branch next next
     mark site next
   else
-    let suffix ← continuation
+    let suffix ← continuation keep
     expect ";"
     match words.head?, suffix with
     | some "parallel", ["?"] =>
@@ -69,8 +72,13 @@ private def operation : Compile Unit := do
       let yes ← freshLabel
       emitBranch site words yes no
       mark site yes
-    | some "parallel", ["->",yes,no] => emitBranch site words yes no
+    | _, ["->",yes,no] => branch yes no
+    | _, ["->",both] =>
+      if keep == (← get).mark then emit site (words ++ suffix) else branch both both
     | _, _ => emit site (words ++ suffix)
+    if keep != (← get).mark then
+      closeTo keep
+      modify fun s => {s with closing := enclosing}
 
 private def installRecovery (label : String) : Compile Unit :=
   modify fun s => {s with recoveryLabel := some ⟨label,s.mark⟩}

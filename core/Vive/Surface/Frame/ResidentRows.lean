@@ -51,7 +51,7 @@ structure ResidentFrame where
   whole : Bool
 
 def ResidentFrame.signature (frame : ResidentFrame) (callee : Callable) : Source.Signature :=
-  {entry := frame.slots.map Source.Field.slot,
+  {entry := frame.slots.map relaySlot,
    ok := callee.editorExit frame.slots, err := callee.editorExit frame.slots false}
 
 def ResidentFrame.identity (frame : ResidentFrame) (action : List String) :=
