@@ -2162,6 +2162,13 @@ together. A packed transpose has a separate cost for the interleaves
 and for the remaining strips. The rectangle pays for the extent checks
 once, even when it is too narrow to contain a complete tile.
 
+Use checked element indices in a [padded transpose](../../benchmarks/cases/ports/ffmpeg/video/transpose/rgba.vive).
+The planner uses the row and column bounds to show that each product,
+sum and conversion to bytes fits in a word. It replays the arithmetic
+checks before selecting a packed copy. An unresolved check rules out
+this copy. A short source or destination uses the original traversal so
+a refusal leaves the same prefix of completed writes.
+
 A known trip count and a stable descriptor can move repeated checks to the loop entry. A proven stride can separate writes and allow groups of iterations. A legal affine schedule can reorder a nest. A contiguous nest with a known outer trip and a single latch can also stay a C loop that Clang may unroll. The [historical implementation walkthrough](https://github.com/vive-code-lang/vive/blob/55943b26ed1de6a2b16035995934688ecf4091a6/core/design/loop-optimizer.md#what-additional-loop-structure-buys) traces transfer, map, collection and affine cases at its recorded revision.
 
 The `ordered` affine schedule visits every column in source order. Even when

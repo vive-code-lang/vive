@@ -42,7 +42,7 @@ private def Plan.packable (p : Plan proc) (copy : Transpose) : Option Unit := do
     | .step (.bin _ (.value h ..) ..) .. | .step (.set (.value h ..) _) ..
     | .step (.select _ (.value h ..) ..) .. | .step (.byteLoad (.value h ..) ..) .. =>
       if some h != stage.row && h != stage.column then scratch := h :: scratch
-    | .step (.byteStore ..) .. => pure ()
+    | .step (.byteStore ..) .. | .step (.cmp ..) .. => pure ()
     | _ => return ← none
   guard (Optimizer.hiddenAt proc p.exit scratch)
 

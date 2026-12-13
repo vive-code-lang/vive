@@ -35,11 +35,14 @@ private def walk (p : CheckedProc) (loop : Loops.Region) (start stop : Nat)
     | .jump dst => pc := dst
     | .step op yes no =>
       if let some (cmp,a,b) := comparison? op then
-        pc := if cmp.eval (← valueAt? pc a) (← valueAt? pc b) then yes else no
-      else
-        guard (!op.canTakeFailure || yes == no || !loop.contains no)
-        sites := sites.push pc
-        pc := yes
+        if let some answer := cmp.eval <$> valueAt? pc a <*> valueAt? pc b then
+          pc := if answer then yes else no
+          continue
+      -- Keep unresolved side tests. Point projection and replay must
+      -- both show that no coordinate can take their failure edge.
+      guard (!op.canTakeFailure || yes == no || !loop.contains no)
+      sites := sites.push pc
+      pc := yes
     | _ => return ← none
   return sites
 where
@@ -181,6 +184,24 @@ private def Projection.read (q : Projection) (arg : Arg) := word q.words arg
 private def Projection.assign (q : Projection) (i : Nat) (v : Word) :=
   {q with words := q.words.set! i v}
 
+/-- Scalar intervals resolve checks such as a zero high product. An
+    addend is also bounded by the sum if neither operand changed and
+    the largest possible sum fits in a word. -/
+private def Projection.checkHolds (q : Projection) (p : CheckedProc) (pc : Nat)
+    (cmp : Cmp) (x y : Arg) : Bool := Id.run do
+  let upper := fun a => StoredWord.ceiling (q.read a).maximum
+  if cmp.onIntervals (StoredWord.minimum x) (upper x) (StoredWord.minimum y) (upper y) == some true then
+    return true
+  unless cmp == .le do return false
+  let .reg i := y | return false
+  let some (.result sum _ true) := p.graph.valueAt? pc i | return false
+  let .step (.bin .add d a b) next _ := p.code[sum]! | return false
+  -- The other addend need not be a live SSA operand of the comparison.
+  -- Require consecutive sites of one block and a separate result home.
+  return next == pc && p.graph.heads[pc]! != pc && i == d &&
+    (x == a || x == b) && a != y && b != y &&
+    (q.read a).maximum + (q.read b).maximum < UInt64.size
+
 /-- Capture the index before writing a destination that may hold it.
     Width is in the storage descriptor's units. -/
 private def Projection.access (q : Projection) (view : Nat) (index : Arg)
@@ -219,6 +240,9 @@ private def projectStep (frame : Projector p) (q : Projection) (pc : Nat) :
   match op with
   | .set d a => return q.assign d (q.read a)
   | .bin op d a b => return q.assign d ((q.read a).binary op (q.read b))
+  | .cmp cmp x y =>
+    guard (q.checkHolds p pc cmp x y)
+    return q
   | .select cmp d a b l r =>
     if let some x := (q.read a).constant then
       if let some y := (q.read b).constant then

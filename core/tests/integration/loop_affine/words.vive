@@ -1,6 +1,5 @@
 # Two odd dimensions, independent byte origins and padded rows.
 places: word
-arithmetic wrapping
 
 fragment Permute(place src, place dst, syntax layout, static width, place value)
   for row in 0..19

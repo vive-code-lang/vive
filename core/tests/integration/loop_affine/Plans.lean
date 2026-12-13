@@ -27,7 +27,20 @@ private def checkPairBudget (planes : Nat) (expected : Option String) : IO Unit 
   unless reordered == expected.isNone && expected.all (fun why => assessments.any (·.reason == why)) do
     throw (IO.userError s!"incorrect unrolled-plane schedule for {planes} planes")
 
+private def checkPacked (file : System.FilePath) : IO Unit := do
+  let g ← Vive.Compiler.load file
+  let effects := EffectPlan.build g (InputPlan.analyze g)
+  for (name,expected) in [("permute",true),("permute_last",false)] do
+    let p ← IO.ofExcept (g.procedure name)
+    let info := Loops.discover p
+    let defs := Loops.Definitions.build p effects info
+    let projection : Loops.Affine.Projector p := ⟨effects,defs.slotTable⟩
+    let plans := projection.select info (info.regions.map defs.facts)
+    let packed := plans.any fun a => a.validates info projection && a.transposeCopy?.isSome
+    unless packed == expected do throw (IO.userError s!"incorrect packed copy eligibility for {name}")
+
 def LoopPlanCases.affine (file : String) : IO Unit := do
+  checkPacked ((System.FilePath.mk file).withFileName "words.vive")
   let g ← Vive.Compiler.load file
   let effects := EffectPlan.build g (InputPlan.analyze g)
   for (name,kind) in [("transpose_band","tile"),("fill_columns","interchange"),
