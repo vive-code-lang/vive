@@ -3275,7 +3275,8 @@ Boolean literals in expressions. Declaring either as a place requires
 backticks. The quotes preserve the name in the public interface. For
 example, `` fn read(`true`:word):word => `true` `` accepts `read(true: 9)?`
 and returns 9. Quote a place such as `` `if` `` when an expression would
-otherwise start with a keyword.
+otherwise start with a keyword. A quoted callee keeps its name in a test,
+even in `` if !try `in`(x) fail ``.
 [Field and destination names](../../core/tests/integration/source_forms/logical_calls/places.py)
 
 `C-BASE` is an unquoted ASCII C identifier excluding C11 keywords, or one of `char`, `void`, `short`, `int`, `long`, `unsigned`, `signed`, `float` and `double`. It names the type pointed to by a C argument.

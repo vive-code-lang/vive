@@ -13,14 +13,14 @@ def condition (yes no : String) : Compile Unit := do
   let negated := (← peek).text == "!"
   let i := if negated then 1 else 0
   if (← peekAt i).text == "try" then
-    let op := (← peekAt (i+1)).text
-    if placeName op && !(negated && op == "in") then
+    if testedOperation (← peekAt (i+1)) negated then
       if negated then discard take
       discard take
       let (accepted,refused) := if negated then (no,yes) else (yes,no)
-      if let some call ← logicalCall? true then
-        discard <| evaluator.callResults call none (test? := some ⟨accepted,refused⟩)
-        return
+      if callOpening (← peekAt 1).text then
+        if let some call ← logicalCall? true then
+          discard <| evaluator.callResults call none (test? := some ⟨accepted,refused⟩)
+          return
       return ← (← evaluator.operationHead).branch accepted refused
   evaluator.branch (← syntaxP valueExpression) yes no
 

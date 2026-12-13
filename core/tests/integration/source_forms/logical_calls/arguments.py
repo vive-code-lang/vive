@@ -19,6 +19,22 @@ class Arguments(Caller):
             self.source.write_text(source.replace(mode + "q)", mode + " q)"))
             self.assert_rejected([VIVE, "check", self.source], "procedure signature for 'set'")
 
+    def test_quoted_outcome_test(self):
+        fn = self.export("""fn `guard-value`(n:word)
+  guard n == 4
+fn `in`(n:word)
+  `guard-value`(n)?
+pub fn caller(n:word) -> yes no original:word
+  yes = 0
+  no = 0
+  if try `guard-value`(n) then yes = 1
+  if !try `in`(n) then no = 1
+  return yes, no, n
+""", [WORD])
+        assert observe(fn, 4) == (1, 0, 4)
+        assert observe(fn, 7) == (0, 1, 7)
+        self.check_framed("sourceEvaluation")
+
     def test_consumed_argument(self):
         fn = self.export("""fn choose(edit key:word, take offered:word) -> id:word ! offered
   if key == 0

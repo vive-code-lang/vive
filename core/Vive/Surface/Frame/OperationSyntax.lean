@@ -17,6 +17,13 @@ def permitActual (args : List String) (item : String) : Except String Core.Effec
         return ← Core.Effects.parsePermit args (label ++ "@" ++ toString i ++ path.drop actual.length)
   Core.Effects.parsePermit args item
 
+/-- Calls start with an argument list, type argument, member or indexed receiver.
+    A physical prefix followed by a target needs no expression read. -/
+def callOpening (next : String) := ["(","<",".","["].contains next
+
+def testedOperation (t : Token) (negated : Bool) :=
+  (placeName t.text || t.text.front == '`') && !(negated && t.text == "in")
+
 /-- A procedure’s physical frame is selected by invoke. -/
 inductive CallPrefix where
   | primitive

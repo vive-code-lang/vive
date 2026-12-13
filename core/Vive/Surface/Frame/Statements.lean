@@ -236,7 +236,7 @@ mutual
       problem t "use indentation for blocks. Indent a standalone block under 'scope'."
     else if ← structured? t block itemBody then pure ()
     else
-      if ["(","<","."].contains next then
+      if callOpening next then
         if let some call ← logicalCall? then return ← callStatement call
       operation
 

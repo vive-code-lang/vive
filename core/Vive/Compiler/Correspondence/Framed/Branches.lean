@@ -6,6 +6,7 @@ namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr)
 
 private def logicalBranch? (ctx : SyntaxContext) (tokens : Phrase) (edge : Core.Check.Continuation) : Read Bool := do
+  unless tokens[1]?.any (fun t => Surface.Frame.callOpening t.val.text) do return false
   let .ok (.call t xs) := tokens.read ctx Surface.Frame.valueExpression | return false
   let some c ← callee? t xs[0]? | return false
   let inputs ← c.writtenInputs (xs.toList.map term)
@@ -20,7 +21,7 @@ def condition (tokens : Phrase) (yes no : String) : Read Unit := do
   let (test,accepted,refused) := match tokens with
     | mark :: attempt :: op :: tail =>
       if mark.val.text == "!" && attempt.val.text == "try" &&
-          Surface.Frame.placeName op.val.text && op.val.text != "in" then
+          Surface.Frame.testedOperation op.val true then
         (attempt :: op :: tail,no,yes)
       else (tokens,yes,no)
     | _ => (tokens,yes,no)
