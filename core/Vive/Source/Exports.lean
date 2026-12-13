@@ -112,8 +112,9 @@ def ImportPlan.add (plan : ImportPlan) (file owner : String)
     if scope.qualifiers[alias]?.any (· != source) then throw s!"{site}: duplicate import qualifier '{alias}'"
     scope := {scope with qualifiers := scope.qualifiers.insert alias source}
     for (name,local_) in row.selected do
-      if taken.contains local_ then throw s!"{site}: duplicate import selection '{local_}'"
-      taken := taken.insert local_
+      let (used,next) := taken.containsThenInsert local_
+      taken := next
+      if used then throw s!"{site}: duplicate import selection '{local_}'"
       let member : Selection := {source,name,local_,site}
       scope := {scope with selected := scope.selected.push member}
       if row.public_ && !member.sameMember owner then forwarding := forwarding.push (owner,member)
@@ -123,10 +124,11 @@ def ImportPlan.order (plan : ImportPlan) : Except String ImportPlan := do
   if plan.forwarding.isEmpty then return plan
   let mut keys : Std.HashMap (String × String) Nat := {}
   for ((owner,d),i) in plan.forwarding.zipIdx do
-    let key := (owner,d.local_)
-    if keys.contains key then throw s!"{d.site}: duplicate export '{d.local_}'"
-    keys := keys.insert key i
+    let (used,next) := keys.containsThenInsert (owner,d.local_) i
+    keys := next
+    if used then throw s!"{d.site}: duplicate export '{d.local_}'"
   let graph := plan.forwarding.map fun (_,d) => keys[(d.source,d.name)]?.toList
+  if graph.all List.isEmpty then return plan
   let mut forwarding := #[]
   for group in (ControlFlow.components? graph).get! do
     let i := group.head!
