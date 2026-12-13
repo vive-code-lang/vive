@@ -31,6 +31,11 @@ A package declares `language = "1"` in `[package]`. Its own version stays the sa
 
 File imports list the declarations the caller uses. When two dependencies have the same short name, the patch can introduce an alias such as `std.native.flushed_f32 as native_flushed_f32`. For example, `types Lane: Box` and `calls lane: measure` can become `import "lane.vive" (LaneBox as Box, lane_measure as measure)`. For a wildcard, migration selects the names resolved by the draft reader. A public import lists the names previously re-exported. A separate private import can shorten them inside that file. Review generated names in templates with the callers you intend to support.
 
+For an indexed column, migration selects the table or code family that declared it.
+The [column example](../tests/migration/columns.vive491) changes a
+fragment's default from `Tags_val` to `Tags.val`. A local byte view
+named `Tags_val` keeps its original subscript.
+
 If a standalone draft caller needed a provider on the command line, select that same file with `./vive migrate client.vive --core-library provider.vive`. Repeat `--core-library` for additional providers. The patch names the providers in source imports and includes changes to their local files. Package manifests already select their providers.
 
 For a [caller with a scoped owner](../tests/migration/permit.vive491), the draft checker identifies which [provider slot](../tests/migration/permit-provider.vive491) holds the owner and which holds the error on each exit. The patch settles live owners in reverse order. `keep` preserves the earlier error. `replace` uses the finalizer’s error if it refuses. Check acquisition failure, early return and explicit release, including a failing finalizer. The tool requests review for provider mappings it cannot express.

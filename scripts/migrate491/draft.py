@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 from typing import NamedTuple
 
+from . import columns
 from .assignments import relocate
 from .edits import Source
 
@@ -48,10 +49,11 @@ class Draft(Source):
         self.value_modules = {label.removesuffix(".vive").replace("/", "."): "std." + Path(file).stem
                               for label, file in self.labels.items() if Path(file).parent == draft / "surface/std"}
         self.bindings = report["bindings"]
+        self.column_scopes = report["columns"], self.bindings["columns"]
         self.origins = report["origins"]
         self.indents = {}
-        self.arguments = {(file, line, col): (Path(dest), row, offset)
-                          for (file, (line, col)), (dest, (row, offset)) in report["arguments"]}
+        self.arguments = {(file, line, col): (single, (Path(dest), row, offset))
+                          for (file, (line, col)), (single, (dest, (row, offset))) in report["arguments"]}
         self.signatures = report["signatures"]
         self.shared_roles = {}
         self.spawn = report["spawn"]
@@ -67,12 +69,14 @@ class Draft(Source):
         path = self.labels.get(str(name), name)
         return os.path.normpath(self.path.parent / path)
 
-    def authored(self, filename, line, column, *, argument=False):
+    def authored(self, filename, line, column, *, argument=False, single=False):
         """Follow the compiler's reverse substitution history for an expanded row."""
         filename = self.locate(filename)
         column += self.indents.get((filename, line), 0)
         if argument and (loc := self.arguments.get((filename, line, column))):
-            return loc
+            name, position = loc
+            if single or not name:
+                return position
         rows = self.origins.get(filename)
         if rows:
             file, line, changes, _, _ = rows[line - 1]
@@ -107,7 +111,7 @@ class Draft(Source):
             else:
                 argument = isinstance(site, dict)
                 filename, (line, column) = site["argument"] if argument else site
-                path, line, column = self.authored(filename, line, column, argument=argument)
+                path, line, column = self.authored(filename, line, column, argument=argument, single=name == "columns")
                 src = sources.get(path)
                 if src:
                     payload = src.offset(line, column), payload
@@ -151,6 +155,8 @@ def collect(sources, events):
         src.indents = indents
     if sources:
         next(iter(sources.values())).collect(events, sources)
+    for src in sources.values():
+        columns.rewrite(src)
 
 
 def observe_files(paths, draft: Path, libraries=()):

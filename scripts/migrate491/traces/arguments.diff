@@ -4,7 +4,7 @@
    source : String
    keys : LocalKeys
 +
-+abbrev ArgumentSites := List (Nat × String × Nat × Nat)
++abbrev ArgumentSites := List (Nat × Bool × String × Nat × Nat)
 +abbrev ArgumentMap := Std.HashMap String ArgumentSites
  
  /-- The template owning a generated row. Replaying replacements in
@@ -46,11 +46,11 @@
  def Use.privateKeys (u : Use) :=
 --- a/core/Vive/Surface/Frame/Family/Named.lean
 +++ b/core/Vive/Surface/Frame/Family/Named.lean
-@@ -16,4 +16,28 @@
+@@ -16,4 +16,29 @@
    else {}
  
-+/-- Keep the token origins of compound operands. A nested invocation can
-+    forward one of these expressions or incorporate it into another. -/
++/-- A nested invocation can forward a generated name or an expression.
++    Mark single names so ordinary expression rewrites stay at the use site. -/
 +private def argumentMap (origin : Option RowOrigin) (args : List Operand) : ArgumentMap := Id.run do
 +  let row := origin.getD {number := 0}
 +  let inherited := row.argumentSites
@@ -60,13 +60,14 @@
 +    if x.supplied?.isSome then
 +      if let some sites := row.arguments[x.key]? then out := out.insert x.key sites
 +      continue
-+    if x.last.pos <= x.begin_.pos + 1 || x.text != tokenText x.begin_ x.last.pos then continue
++    let single := x.last.pos <= x.begin_.pos + 1
++    if (single && !x.text.contains '_') || x.text != tokenText x.begin_ x.last.pos then continue
 +    let mut sites : ArgumentSites := []
 +    let mut offset := 0
 +    let mut past := x.site.column
 +    for t in x.begin_.tokens[x.begin_.pos:x.last.pos] do
 +      if t.column > past then offset := offset+1
-+      let loc := (inherited.lookup (t.column-1)).getD (x.begin_.path,t.line,row.column t.column)
++      let loc := (inherited.lookup (t.column-1)).getD (single,x.begin_.path,t.line,row.column t.column)
 +      sites := (offset,loc) :: sites
 +      offset := offset+t.text.length
 +      past := t.endColumn
@@ -75,7 +76,7 @@
 +
  def bound (name : String) (family : DeclarationFamily) (args : List Operand) (origin : Option RowOrigin)
      (after? : Option Source.ArithmeticMode := none) (scope : TemplateScope := {}) : Use :=
-@@ -26,5 +50,5 @@
+@@ -26,5 +51,5 @@
      else none
    ⟨name,family,Std.HashMap.ofList (family.names.toList.zip (args.map (·.text))),
 -    keys, values, Thunk.pure (.ok {}),after?,omitted,scope,.pure {}⟩

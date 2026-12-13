@@ -7,12 +7,38 @@ import Vive.Surface.Driver.FileSignature
 namespace Migration
 open Vive Lean
 
+/-- Keep the schema owner when a draft lookup used the generated name.
+    Numeric workers and byte columns can have identical spellings. -/
+private def columns (frame : Source.FrameSource) (local_ : Bool) : Array (String × String × Bool) := Id.run do
+  let mut result := #[]
+  -- A flat table can shadow a dependency column or match a draft dotted read.
+  let names := frame.scope.tables.keys ++ (if local_ then frame.privateTables.keys else [])
+  for n in names do
+    if n.contains '_' then result := result.push (n,n,false)
+  for (_,_,_,decls) in frame.interfaces do
+    for d in decls do
+      if !local_ && d.isPrivate then continue
+      let fields ← match d.words with
+        | ["table",n] =>
+          let row := d.body[0]!
+          pure (Surface.Frame.CodeColumns.readColumns n row (row.words.drop 1))
+        | "codes" :: _ => pure (Surface.Frame.CodeColumns.columns d id)
+        | _ => continue
+      for col in fields.toOption.getD #[] do
+        result := result.push (col.name,d.words[1]!,col.encoding matches .bytes)
+  return result
+
+def fileColumns (files : Source.Files) : List (String × String × Bool) :=
+  files.preparedFrames.toList.flatMap fun (_,f) => (columns f false).toList
+
 private def sourceNames (files : Source.Files) (families : Source.FamilyMap)
     (file source : String) : List String := Id.run do
   let frame := files.preparedFrames.getD file {}
   let own := frame.scope
   let mut names := Std.HashSet.ofList (own.calls.typeOrigins.keys ++ own.codes.direct.keys ++
     own.codes.staticTables.keys ++ own.tables.keys ++ (families.getD file {}).keys)
+  for (worker,owner,bytes) in columns frame false do
+    if !bytes && owner != worker then names := (names.erase worker).insert owner
   for (n,c) in own.calls.own do
     if c.origin.words.head? != some "private" then
       names := names.insert (c.frame.member.elim n (·.protocol))
@@ -75,6 +101,6 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
     return (name,origin)
   return Json.mkObj [("exports",toJson exports), ("reexports",toJson files.publicEdges.toList),
     ("origins",toJson origins),
-    ("selected",toJson selected), ("used",toJson used.toList)]
+    ("selected",toJson selected), ("used",toJson used.toList), ("columns",toJson (columns frame true))]
 
 end Migration

@@ -1,0 +1,19 @@
+table Points
+  columns size_in:u16
+  500
+end
+codes Tags columns val:u8 txt:bytes hi_val:bytes
+  A 3 "cat" "ABC"
+codes Tags_hi columns val:bytes
+  A "12345"
+private fn shadow(Tags_val:bytes):word => Tags_val[0]
+fragment Read dst items=Tags_val
+  dst = items[0]
+fn main():word
+  size cost := ..0
+  Read size Points_size_in
+  Read cost
+  size += 10 * Tags.hi_val[0].len + Tags_hi.val[0].len
+  static for names in [Tags_txt]
+    size += names[0].len
+  return size + cost + shadow("X")?

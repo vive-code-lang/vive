@@ -160,7 +160,9 @@ def observe_project(path: Path, draft: Path, features=()):
     dependencies = {}
     for package, report in zip(local, reports, strict=True):
         manifest = Path(package["manifest"])
-        dependencies[manifest] = providers(report.pop("dependencies"), packages, draft)
+        catalogs = report.pop("dependencies")
+        report["columns"][:0] = [entry for dep in catalogs.values() for entry in dep["columns"]]
+        dependencies[manifest] = providers(catalogs, packages, draft)
         units = {}
         for dep in package["imports"]:
             for unit in packages[dep]["logicalModules"]:

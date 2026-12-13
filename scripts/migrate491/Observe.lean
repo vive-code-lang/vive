@@ -76,7 +76,7 @@ private def tokens (path source : String) : Except String Json := do
 private def shared (files : Source.Files) (checked : Core.Checked) : Json :=
   let sites := files.preparedFrames.toList.filterMap fun (file,frame) =>
     frame.expansion.map fun e => (file,origins e.sites)
-  Json.mkObj [("sources",toJson (files.sourceTexts.map Prod.fst)),
+  Json.mkObj [("sources",toJson (files.sourceTexts.map Prod.fst)), ("columns",toJson (fileColumns files)),
     ("spawn",toJson (spawn checked)), ("arguments",argumentOrigins files), ("origins",Json.mkObj sites)]
 
 private def fileReport (files : Source.Files) (checked : Core.Checked) (path source label : String)
@@ -203,7 +203,7 @@ def packages (requests : Array Compiler.Package.SourceRequest) : IO Json := do
       let name := Source.Targets.name proc.name
       guard (d.sourceName?.getD name == name)
       return (r.directory ++ "/" ++ file.drop home.length,name)
-    let catalog := Json.mkObj [("members",toJson members),
+    let catalog := Json.mkObj [("members",toJson members), ("columns",toJson (fileColumns input.files)),
       ("exports",toJson exports), ("edges",toJson input.files.publicEdges.toList)]
     catalogs := catalogs.insert r.identity catalog
     unless bundled do
