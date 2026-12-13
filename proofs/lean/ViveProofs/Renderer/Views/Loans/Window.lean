@@ -25,11 +25,23 @@ private theorem rights (get : C.Views.readView c j = some parent)
     assumption
   · exact ⟨k,u,ty,by simpa [eq] using held,hit⟩
 
+theorem whole (h : Storage vars.length m s c homes)
+    (ok : ViewC.Group.descriptorLoan vars dst src b) (full : b.bounds? = none)
+    (read : readByteView s src = .ok v) :
+    Follows (.window b (C.label y) label) vars m c y n ⟨true,s.set! dst (some (.byteView v)),m⟩ homes := by
+  obtain ⟨write,kind,which,allowed⟩ := ok
+  obtain ⟨d,seen,enc,backed⟩ := h.view read
+  obtain ⟨_,slot,_⟩ := Option.map_eq_some.mp kind
+  refine ⟨_,?_,h.updated (List.getElem?_eq_some_iff.mp slot).1 (.view enc backed),rights seen allowed (fun _ _ hit => hit)⟩
+  simp [Block.eval,C.Views.Call.ByteWindow.child?,C.Views.getView,full,which,seen,write]
+
 theorem openWindow (h : Storage vars.length m s c homes) [Named homes vars]
     (rule : ViewC.Group.windowLoan vars w b) (ran : runOp policy s m (.openWindow w) = .ok out) :
     Follows (.window b (C.label y) (C.label n)) vars m c y n out homes := by
   obtain ⟨dst,src,at_,num,series⟩ := w
-  obtain ⟨single,write,kind,which,allowed,start,count⟩ := rule
+  obtain ⟨single,⟨write,kind,which,allowed⟩,picked⟩ := rule
+  cases bounds : b.bounds? <;> simp only [bounds,Option.any_none,Option.any_some,Bool.false_eq_true] at picked
+  obtain ⟨start,count⟩ := of_decide_eq_true picked
   cases series <;> try contradiction
   obtain ⟨v,base,more⟩ := Result.bind_ok ran
   obtain ⟨k,len,more⟩ := Result.bind_ok more
@@ -55,14 +67,14 @@ theorem openWindow (h : Storage vars.length m s c homes) [Named homes vars]
     have bound := (List.getElem?_eq_some_iff.mp slot).1
     have seen : C.Views.readView c src = some d := by simpa [C.Views.getView,which] using get
     refine ⟨_,?_,h.updated bound holds,rights seen allowed sub⟩
-    simp [Block.eval,C.Views.Call.ByteWindow.child?,get,size,offset,a,l,made,write]
+    simp [Block.eval,C.Views.Call.ByteWindow.child?,bounds,get,size,offset,a,l,made,write]
   · have rejected : v.window i.toNat k.toNat = none := by simp [ByteView.window,Nat.lt_of_not_ge inside]
     simp only [Option.bind,rejected,pure,Except.pure,Except.ok.injEq] at more
     cases more
     refine ⟨c,?_,h,.refl⟩
     by_cases large : k>d.len
-    · simp [Block.eval,C.Views.Call.ByteWindow.child?,get,size,large]
+    · simp [Block.eval,C.Views.Call.ByteWindow.child?,bounds,get,size,large]
     · have outside : i>d.len-k := Classical.byContradiction fun small => inside (fits.mp ⟨large,small⟩)
-      simp [Block.eval,C.Views.Call.ByteWindow.child?,get,size,offset,large,outside]
+      simp [Block.eval,C.Views.Call.ByteWindow.child?,bounds,get,size,offset,large,outside]
 
 end ViveProofs.Renderer.Views.Loans

@@ -10,7 +10,7 @@ import Vive.C.Views.Worker.Dispatch
 namespace ViveProofs.Renderer.Views.Forever
 open Vive.C Vive.C.Views
 open Scalar (Tokens)
-open Vive.C.Views.Parser.Forever (header rows transfer skip)
+open Vive.C.Views.Parser.Forever (header rows transfer skip descriptor)
 
 private theorem inverted (get : Scalar.Lookup) (e : Scalar.Expr) :
     test get (.unary .logicalNot e) = (test get e).map (!·) := by
@@ -48,19 +48,19 @@ theorem item (got : transfer stack ts = some (b,rest)) : Item stack ts b rest :=
       exact .restart
   · exact .statement got
 
-inductive Scoped : List String → Tokens → List (String × Block) → Prop where
-  | done : Scoped [] [.symbol "}"] []
-  | close (rest : Scoped stack (skip after_) blocks) : Scoped (l::stack) (.symbol "}" :: after_) blocks
+inductive Scoped (vars : Vars) : List String → Tokens → List (String × Block) → Prop where
+  | done : Scoped vars [] [.symbol "}"] []
+  | close (rest : Scoped vars stack (skip after_) blocks) : Scoped vars (l::stack) (.symbol "}" :: after_) blocks
   | start (opened : Scalar.Parser.loopHeader? ts = some body)
-      (stmt : Item (l::stack) body block after_) (rest : Scoped (l::stack) after_ blocks) :
-      Scoped stack (.name l :: .symbol ":" :: ts) ((l,header block) :: blocks)
-  | region (got : (Parser.Motion.region l ts <|> Parser.Iteration.region l ts) = some (part,tail)) (rest : Scoped stack (skip tail) blocks) :
-      Scoped stack (.name l :: .symbol ":" :: ts) (part ++ blocks)
+      (stmt : Item (l::stack) body block after_) (rest : Scoped vars (l::stack) after_ blocks) :
+      Scoped vars stack (.name l :: .symbol ":" :: ts) ((l,header (descriptor vars block)) :: blocks)
+  | region (got : (Parser.Motion.region l ts <|> Parser.Iteration.region l ts) = some (part,tail)) (rest : Scoped vars stack (skip tail) blocks) :
+      Scoped vars stack (.name l :: .symbol ":" :: ts) (part ++ blocks)
   | ordinary (outside : Scalar.Parser.loopHeader? ts = none)
-      (stmt : Item stack ts block after_) (rest : Scoped stack after_ blocks) :
-      Scoped stack (.name l :: .symbol ":" :: ts) ((l,block) :: blocks)
+      (stmt : Item stack ts block after_) (rest : Scoped vars stack after_ blocks) :
+      Scoped vars stack (.name l :: .symbol ":" :: ts) ((l,descriptor vars block) :: blocks)
 
-theorem decoded (got : rows k stack ts = some result_) : Scoped stack ts result_ := by
+theorem decoded (got : rows vars k stack ts = some result_) : Scoped vars stack ts result_ := by
   induction k using Nat.strongRecOn generalizing stack ts result_ with
   | ind k ih =>
     unfold rows at got
@@ -89,7 +89,7 @@ theorem decoded (got : rows k stack ts = some result_) : Scoped stack ts result_
 theorem issued (read : Parser.callable text = some f) :
     ∃ tokens start w, Packed.tokens text = some tokens ∧
       Scalar.Parser.beginning Parser.prologue Parser.declarations (Vive.C.Floating.Parser.expandLimits tokens) = some start ∧
-      Scoped [] start.rest w.blocks ∧ f.worker = proposals w := by
+      Scoped (start.args ++ start.locals) [] start.rest w.blocks ∧ f.worker = proposals w := by
   obtain ⟨⟨w,p⟩,got,rfl⟩ := Option.map_eq_some'.mp read
   obtain ⟨ts,first,_,tok,hdr,got⟩ := Scalar.Parser.bodyWith (Option.filter_eq_some.mp got).1
   obtain ⟨steps,read,eq⟩ := Option.map_eq_some'.mp got

@@ -59,6 +59,10 @@ where
       if let some op := Counted.Statement.scalar f then return (op.block,tail)
       if let some d := Calculation.read f then return (.calculation d,tail)
       if let some prod := Product.read f then return (.product prod,tail)
+    if let some (.outer dst,.symbol "=" :: expr) := Scalar.Parser.object {} ts then
+      if let some (.borrow false src,.symbol ";" :: rest) := Call.Parser.operand expr then
+        let (label,tail) ← Scalar.Parser.jump rest
+        return (.window ⟨dst,false,src,none⟩ label label,tail)
     if let some code := comparison Block.equal ts then return code
     let (f,tail) ← Floating.Parser.fragment ts
     return (.calculation (.numeric f),tail)
@@ -185,30 +189,39 @@ def transfer (enclosing : List String) : Tokens → Option (Block × Tokens)
     return (.jump (← enclosing.head?),skip rest)
   | ts => labeled ts
 
+/-- An assignment from a declared byte descriptor copies the complete
+    struct. Keep scalar expressions on the ordinary assignment path. -/
+def descriptor (vars : Vars) : Block → Block
+  | b@(.assign dst (.load (.outer src)) label) =>
+    match (index? vars src).bind (vars[·]?) with
+    | some {mode := {kind := .bytes edit, ..}, ..} => .window ⟨dst,edit,src,none⟩ label label
+    | _ => b
+  | b => b
+
 /-- A bare for loop begins at its label. Each continue in its
     lexical scope transfers to that label. Every parsed label
     includes a complete control transfer. -/
-def rows : Nat → List String → Tokens → Option (List (String × Block))
+def rows (vars : Vars) : Nat → List String → Tokens → Option (List (String × Block))
   | _,[],[.symbol "}"] => some []
-  | n+1,_::outer,.symbol "}" :: rest => rows n outer (skip rest)
+  | n+1,_::outer,.symbol "}" :: rest => rows vars n outer (skip rest)
   | n+1,scope,.name l :: .symbol ":" :: ts => do
     guard (Scalar.Lexer.identifier l)
     match Motion.region l ts <|> Iteration.region l ts with
-    | some (region,tail) => return region ++ (← rows n scope (skip tail))
+    | some (region,tail) => return region ++ (← rows vars n scope (skip tail))
     | none =>
       match Scalar.Parser.loopHeader? ts with
       | some body =>
         let (b,tail) ← transfer (l::scope) body
-        return (l,header b) :: (← rows n (l::scope) tail)
+        return (l,header (descriptor vars b)) :: (← rows vars n (l::scope) tail)
       | none =>
         let (b,tail) ← transfer scope ts
-        return (l,b) :: (← rows n scope tail)
+        return (l,descriptor vars b) :: (← rows vars n scope tail)
   | _,_,_ => none
 
 end Forever
 
-def contents (_ : Vars) (ts : Tokens) : Option (Scalar.Parser.Contents Block Variable) :=
-  (Forever.rows ts.length [] ts).map ([],·)
+def contents (vars : Vars) (ts : Tokens) : Option (Scalar.Parser.Contents Block Variable) :=
+  (Forever.rows vars ts.length [] ts).map ([],·)
 
 def worker (text : String) : Option Worker := Scalar.Parser.readFunction declarations contents text Floating.Parser.expandLimits Packed.tokens
 end Parser

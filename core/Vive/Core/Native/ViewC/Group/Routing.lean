@@ -83,11 +83,13 @@ def member (p : Checked) (t : Index texts) (key : Key) (gates : Gates := []) : R
 def editable (vars : Vars) (i : Nat) := (vars[i]?).map (·.mode.kind) = some (.bytes true)
 instance : Decidable (editable vars i) := by unfold editable; infer_instance
 
+abbrev descriptorLoan (vars : Vars) (dst src : Nat) (b : C.Views.Call.ByteWindow) :=
+  C.Views.view? vars b.dst = some dst ∧ (vars[dst]?).map (·.mode.kind) = some (.bytes b.edit) ∧
+  C.Views.view? vars b.parent = some src ∧ (editable vars dst → editable vars src)
+
 def windowLoan (vars : Vars) (src : WindowBorrow Nat Arg) (b : C.Views.Call.ByteWindow) :=
-  src.series?.isNone ∧ C.Views.view? vars b.dst = some src.dst ∧
-  (vars[src.dst]?).map (·.mode.kind) = some (.bytes b.edit) ∧
-  C.Views.view? vars b.parent = some src.source ∧ (editable vars src.dst → editable vars src.source) ∧
-  reads vars src.start b.start ∧ reads vars src.count b.count
+  src.series?.isNone ∧ descriptorLoan vars src.dst src.source b ∧
+    b.bounds?.any (fun bounds => decide (reads vars src.start bounds.1 ∧ reads vars src.count bounds.2))
 instance : Decidable (windowLoan vars src b) := by unfold windowLoan; infer_instance
 
 def loan (q : CheckedProc) (vars : Vars) (y n : Nat) : Op → C.Views.Block → Prop
@@ -97,6 +99,8 @@ def loan (q : CheckedProc) (vars : Vars) (y n : Nat) : Op → C.Views.Block → 
   | .scalar dst (.project src ⟨true,[]⟩),.assign p (.load (.outer (.deref a))) label =>
       C.Views.word? vars p = some dst ∧ C.Views.loan? vars a = some src ∧
         C.Views.number? vars (.deref a) = none ∧ label = C.label y
+  | .object (.reborrow dst src),.window a yes _ =>
+      yes = C.label y ∧ a.bounds? = none ∧ (q.decl.slots[src]?).any (·.ty.isByteView) ∧ descriptorLoan vars dst src a
   | .openWindow w,.window a yes no => yes = C.label y ∧ no = C.label n ∧ windowLoan vars w a
   | .endLoans _,.jump label => label = C.label y
   | _,_ => False

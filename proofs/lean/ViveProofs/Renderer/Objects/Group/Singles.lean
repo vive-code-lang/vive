@@ -12,7 +12,7 @@ open Renderer.Views (integer)
 open Library.Bytes.Access (Probe)
 variable {ctx : Scope} {s : Slots} {m : Memory} {t : C.Views.Transfer}
 
-theorem permittedOne (h : ObjectC.Group.extra ctx y n body op) : Objects.atomic op := by
+theorem permittedOne (h : ObjectC.Group.extra ctx y n body op) : Views.atom op := by
   unfold ObjectC.Group.extra at h
   split at h
   · obtain ⟨_,_,form⟩ := h

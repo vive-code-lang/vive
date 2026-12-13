@@ -50,32 +50,8 @@ theorem readWordUse (typed : WellTyped p root notes) (here : Typed.Active p root
 
 private theorem ready (good : atom op) (sig : Signature g) (types : HasOperands g op) (reads : Vive.Core.Typing.Reads g f op) :
     Ready g.records (row g f) op := by
-  cases op <;> try contradiction
-  case scalar => exact scalar_inputs types reads
-  case openWindow => exact .inr (.inl (series_inputs types reads))
-  case equalViews => exact .inr (.inl (equal_views types reads))
-  all_goals
-    have refs := sources reads
-    have args := wordArgs types reads rfl
-    have shape := types.1
-    operand_facts at refs args
-    simp only [Vive.Core.Typing.Shape] at shape
-    simp only [Ready, WordOperands, ByteOperands, ProductOperands, DenseOperands, SparseOperands, SequenceOperands,
-      or_false, false_or, or_true, true_or]
-  case borrow d i path =>
-    obtain ⟨_,hit,_⟩ := Option.map_eq_some.mp shape
-    have field : (row g f)[i]! = .data (layout g.records (g.ty i)) := by
-      cases indirect : path.indirect <;> simpa [indirect] using refs
-    rw [field,project_layout hit]
-    rfl
-  case byteStore => rw [refs,mutable_byte_layout shape]; exact ⟨data_fits,args.2,args.1⟩
-  case byteLoad => rw [refs, byte_layout shape.2]; exact ⟨data_fits, args⟩
-  case len => exact storage_input refs (length_input sig types)
-  case lookup => simp [WordOperand,refs,shape,layout,data_fits]
-  case divmod => exact ⟨args.2,args.1⟩
-  all_goals first
-    | exact args
-    | simp [args, refs, shape, Fact.present, Fact.kind, layout, StorageOperand, StorageRead.accepts, data_fits]
+  apply Typed.ready _ sig types reads
+  all_goals cases op <;> first | contradiction | rfl | exact fun impossible => False.elim (Bool.false_ne_true impossible)
 
 private theorem preserve (good : atom op) : Preserves g op := by
   intro f s policy m out st types reads ran
@@ -83,6 +59,7 @@ private theorem preserve (good : atom op) : Preserves g op := by
   · exact st.refused ran pass
   cases op <;> try contradiction
   case scalar => simpa only [pass] using st.scalar types reads ran
+  case object => exact st.objects types.1 ran pass reads (by unfold Fresh; intros; trivial)
   case borrow => exact st.views types reads ran pass rfl
   all_goals exact st.simple types.1 reads ran pass rfl (by unfold Fresh; intros; trivial)
 

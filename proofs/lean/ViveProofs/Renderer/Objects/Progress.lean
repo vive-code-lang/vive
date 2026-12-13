@@ -53,7 +53,7 @@ theorem progress (fit : Instructions q p.records w) (typed : Core.Typing.WellTyp
     simp only [C.Objects.Machine.step,found,Option.some_bind,Block.eval,Option.getD_some]
     exact .next (here.jump typed call selected) (.jump trace selected) store
   | step op y n =>
-    obtain ⟨effect,ran,act⟩ := active (m := m) (allowed rule) typed call here selected
+    obtain ⟨effect,ran,act⟩ := Views.activeStep (m := m) (allowed rule) typed call here selected
     obtain ⟨src,step,matched,_⟩ := transfer store trace typed here selected rule ran
     have label : (if effect.ok then C.label y else C.label n) = C.label (if effect.ok then y else n) := by split <;> rfl
     rw [label] at step

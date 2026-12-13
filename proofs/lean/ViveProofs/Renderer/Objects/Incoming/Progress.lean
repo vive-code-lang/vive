@@ -60,7 +60,7 @@ private theorem action (typed : Core.Typing.WellTyped p root notes)
   obtain ⟨here,trace,st⟩ := cur
   cases at_ with
   | atom rule ok =>
-    obtain ⟨effect,run,act⟩ := Objects.active (m := m) (allowed rule) typed (dispatch im) here ins
+    obtain ⟨effect,run,act⟩ := Views.activeStep (m := m) (allowed rule) typed (dispatch im) here ins
     obtain ⟨src,step,match_,_,change⟩ := Objects.transfer st.store trace typed here ins rule run
     rw [label] at step
     have ⟨ready,edit⟩ := Ready.ordinary st ok here run change

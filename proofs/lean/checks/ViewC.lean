@@ -415,6 +415,20 @@ run_cmd
   if (read {raw.unit with definitions}).isSome then throwError "accepted exchanged byte literals"
 
 run_cmd
+  let src ← IO.ofExcept (Vive.Compiler.fromSource "fn pair(edit a b:mutbytes) -> x:mutbytes@a, y:bytes@b
+  return a, b
+pub fn relay(edit a b:mutbytes):word
+  x y := pair(edit a, edit b)?
+  x[0] = y[0]
+  return x.len")
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "relay")
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "relay" src)
+  for (before,after) in [("= a0;", "= a1;"),("a1.data","a0.data"),("a1.len","a0.len")] do
+    let definitions := a.product.unit.definitions.map (·.replace before after)
+    if (Native.ViewC.Group.readGroup a.graph "relay" a.header.wrapper.target {a.product.unit with definitions}).isOk then
+      throwError "accepted a changed descriptor assignment at {before}"
+
+run_cmd
   let input ← IO.ofExcept (Vive.Compiler.fromSource "pub fn two(edit a b:mutview<u16>) -> l:view<u16>@a, r:view<u16>@b
   return a, b")
   let r : Request := {symbol := "vive_two"}

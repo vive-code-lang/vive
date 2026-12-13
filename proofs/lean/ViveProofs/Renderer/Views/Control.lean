@@ -8,8 +8,9 @@ open Vive Vive.Core Reference Native
 open C.Views (Vars Block Worker)
 variable {vars : Vars} {m : Memory} {s : Slots} {c : C.Views.Slots} {b : Block} {q : CheckedProc} {w : Worker}
 
+/-- Primitives with a typed Reference successor in both byte and object workers. -/
 def atom : Op → Bool
-  | .endLoans .. | .borrow .. | .scalar .. | .equalViews .. | .openWindow .. => true
+  | .object .. | .endLoans .. | .borrow .. | .scalar .. | .equalViews .. | .openWindow .. => true
   | .move .. | .drop .. | .clear .. | .cmp .. | .set .. | .bin .. | .divmod .. | .lookup .. | .select .. | .countZeros .. | .len .. | .byteLoad .. | .byteStore .. => true
   | _ => false
 

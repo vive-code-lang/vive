@@ -28,13 +28,14 @@ private theorem variant_input (kind : Variant rs ty tags borrowed) : accepts rs 
     rw [eq]
     rfl
 
-theorem ready (forms : RecordForms g.records) (sig : Signature g)
+/-- Only host primitives and variant selection depend on global record layouts. -/
+theorem ready (forms : (op matches .host .. | .caseOf ..) → RecordForms g.records) (sig : Signature g)
     (types : HasOperands g op) (reads : Reads g f op) (plain : direct op) (text_ : readsText op = false) :
     Ready g.records (row g f) op := by
   cases op <;> try contradiction
   case scalar => exact scalar_inputs types reads
   case destination => exact destination_inputs types reads
-  case host => exact host_inputs forms types reads text_
+  case host => exact host_inputs (forms rfl) types reads text_
   case object => exact .inr (.inl (object_inputs types reads))
   case lendOctets => exact .inr (.inl (lend_inputs types reads))
   case returnOctets => exact .inr (.inl (loan_inputs types reads))
@@ -51,7 +52,7 @@ theorem ready (forms : RecordForms g.records) (sig : Signature g)
   case pack | inject => intro i mem; rw [refs i mem]; rfl
   case unpack => rw [refs, product_layout shape.2]; rfl
   case caseOf _ _ _ borrowed =>
-    obtain ⟨_, _, kind, _⟩ := payload_layout forms shape.2
+    obtain ⟨_, _, kind, _⟩ := payload_layout (forms rfl) shape.2
     apply storage_input _ (variant_input kind)
     cases borrowed <;> simpa using refs
   case borrow d i path =>
@@ -121,7 +122,7 @@ theorem Realizes.runs (forms : RecordForms g.records) (sig : Signature g) (befor
     (types : HasOperands g op) (reads : Reads g f op) (plain : direct op) (text_ : TextRegions s mem op) :
     ∃ out, runOp policy s mem op = .ok out := by
   cases text : readsText op
-  · exact (before.forget.facts (args := #[])).runs (ready forms sig types reads plain text)
+  · exact (before.forget.facts (args := #[])).runs (ready (fun _ => forms) sig types reads plain text)
   · cases op <;> try contradiction
     case host request =>
       cases request <;> try contradiction

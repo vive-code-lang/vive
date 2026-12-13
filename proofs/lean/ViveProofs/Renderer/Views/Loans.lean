@@ -66,6 +66,17 @@ theorem transfer (typed : WellTyped p root notes) (here : Typed.Active p root no
     refine assigned state dst (integer ?_)
     simp [Workers.WordVal,Eval,C.Scalar.Expr.eval,C.Views.lookup,no,src,pins.deref loc]
     rfl
+  · rename_i dst src b yes no
+    obtain ⟨rfl,full,kind,loan⟩ := rule
+    cases hit : q.decl.slots[src]? <;> simp only [hit,Option.any_none,Option.any_some,Bool.false_eq_true] at kind
+    obtain ⟨_,read,done⟩ := Result.bind_ok ran
+    cases done
+    have shape := (here.physical.slot src).typed _ (liveAt_iff.mp read)
+    have bytes : ((Typing.env p q.decl notes.plan).ty src).isByteView := by
+      simpa [Typing.Env.ty,Typing.Env.slot,Typing.env,hit] using kind
+    rw [Typed.byte_layout bytes] at shape
+    cases shape
+    exact whole state loan full (readByteView_iff.mpr (liveAt_iff.mp read))
   · obtain ⟨rfl,rfl,window⟩ := rule
     exact openWindow state window ran
   · cases ran

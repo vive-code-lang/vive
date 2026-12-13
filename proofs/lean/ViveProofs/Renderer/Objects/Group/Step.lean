@@ -17,13 +17,13 @@ variable (typed : Core.Typing.WellTyped p root notes)
 
 include typed in
 private theorem primitive (cur : Current im notes policy base m f init pc s c ls) (st : Stack im notes policy base m f init ks ls)
-    (free : retains im.all f pc (.step op y n)) (allowed : Objects.atomic op)
+    (free : retains im.all f pc (.step op y n)) (allowed : Views.atom op)
     (pos : f.proc.code[pc]? = some (.step op y n)) {b : Block}
     (matching : ∀ out, runOp policy s m op = .ok out → ObjectC.Machine.Follows (im.context f) base m c
       (ObjectC.Machine.writesSlot op) out (C.label y) (C.label n) (b.eval (im.context f).vars c m.regions base)) :
     ∃ next, Machine.advance p policy ⟨f.proc,pc,s⟩ ks m = .ok next ∧ Together im notes policy base next
       (C.Objects.Group.update f.worker ls ((b.eval f.worker.worker.vars c m.regions base).getD .undefined)) := by
-  obtain ⟨out,ran,next⟩ := Objects.active (m := m) allowed typed (dispatch im) cur.typed pos
+  obtain ⟨out,ran,next⟩ := Views.activeStep (m := m) allowed typed (dispatch im) cur.typed pos
   obtain ⟨vals,read,kept,valid,changes⟩ := matching _ ran
   have label : (if out.ok then C.label y else C.label n) = C.label (if out.ok then y else n) := by split <;> rfl
   rw [label] at read

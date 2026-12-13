@@ -203,9 +203,10 @@ def packed (profile : ByteIO.Host) (vars : Vars) (s : Slots) (m : Heap) (t : Pac
 
 def Call.ByteWindow.child? (w : Call.ByteWindow) (vars : Vars) (s : Slots) (m : Heap) : Option (Option Descriptor) := do
   let d ← getView vars s w.parent
-  let count ← value (lookup vars s) w.count
+  let some (first,size) := w.bounds? | return some d
+  let count ← value (lookup vars s) size
   if count > d.len then return none
-  let offset ← value (lookup vars s) w.start
+  let offset ← value (lookup vars s) first
   if offset > d.len - count then return none
   return some (← d.child? m offset count)
 

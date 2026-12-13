@@ -16,13 +16,12 @@ structure Window where
   stride : Nat
   deriving DecidableEq, Repr
 
-/-- A local byte view with an offset and length measured in bytes. -/
+/-- A local descriptor assignment. A cut carries its byte offset and count. -/
 structure ByteWindow where
   dst : Place
   edit : Bool
   parent : Place
-  start : Expr
-  count : Expr
+  bounds? : Option (Expr × Expr)
   deriving DecidableEq, Repr
 
 def Window.bounds (size a b : Expr) : List Expr :=
@@ -107,7 +106,7 @@ def byteWindow (ts : Tokens) : Option (ByteWindow × String × String × Tokens)
   let (.child false edit child,.symbol ";" :: ts) ← operand ts | none
   guard (child.stride == 1 && terms outside == child.tests)
   let (accepted,ts) ← Scalar.Parser.jump ts
-  return (⟨dst,edit,child.parent,child.start,child.count⟩,accepted,refused,ts)
+  return (⟨dst,edit,child.parent,some (child.start,child.count)⟩,accepted,refused,ts)
 
 def call (ts : Tokens) : Option (Site × Tokens) := do
   if let some (site,rest) := Scalar.Parser.invocationWith operand ts then return (⟨site,none⟩,rest)

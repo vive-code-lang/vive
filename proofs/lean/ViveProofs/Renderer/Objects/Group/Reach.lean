@@ -11,7 +11,7 @@ variable {p : Checked} {unit : C.TranslationUnit} {pc : Nat}
 theorem source (f : Member p texts) : p.procs.find? (·.decl.name == f.key.1) = some f.proc := by
   simpa using f.found
 
-theorem supported (pass : permitted a ctx pc t y n op) : Objects.atomic op := by
+theorem supported (pass : permitted a ctx pc t y n op) : Views.atom op := by
   obtain ⟨_,_,h,_⟩ := pass
   have form := h.2.2.2
   unfold field at form
