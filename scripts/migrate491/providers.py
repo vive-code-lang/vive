@@ -72,8 +72,9 @@ def wrapper(fn, plan):
     """Project each exit by its checked slot index, including returned inputs."""
     arms = fn.module.alternatives(fn.checked["result"])
     variant = plan["stored"]
-    if plan.get("resident") or plan.get("wordViews") or (not variant and arms.keys() != {"Ok", "Err"}):
+    if plan.get("resident") or (not variant and arms.keys() != {"Ok", "Err"}):
         raise Review(f"adapt the provider mapping of {fn.name}")
+    words = plan.get("wordViews", ())
     args = [None] * len(plan["formals"])
     for (name, ty), i in zip(fn.checked["parameters"], plan["inputs"]):
         wrapped = fn.ty(ty) in fn.module.backing
@@ -85,11 +86,11 @@ def wrapper(fn, plan):
                 fn.emit(1, f"unpack {name} {args[i]}")
             else:
                 args[i] = name + ".backing"
-        elif plan["formals"][i]["type"] == "word":
+        elif i in words or plan["formals"][i]["type"] == "word":
             saved = fn.fresh(name + "_arg")
             value = fn.module.slot_value(name, fn.ty(ty), "word")
             fn.emit(1, f"{saved} := {value}")
-            args[i] = saved
+            args[i] = "&" + saved if i in words else saved
         else:
             args[i] = name
     for i, formal in enumerate(plan["formals"]):
@@ -128,17 +129,25 @@ class Duties:
             self.live = live
             self.recovery(depth, live)
 
+    selectors = {"field": "root", "index": "position"}
+
     def arguments(self, expr):
-        return list(zip(expr["args"], self.fn.modes(expr)))
+        args = expr["args"]
+        return list(zip(args, self.fn.modes(expr) or [None] * len(args)))
 
     def transfers(self, arg, mode, owners):
         if arg["kind"] == "name":
             return mode == "take" and arg["name"]["text"] in owners
+        if key := self.selectors.get(arg["kind"]):
+            return self.transfers(arg[key], None, owners)
         return arg["kind"] == "call" and any(
             self.transfers(a, m, owners) for a, m in self.arguments(arg))
 
     def prepare(self, depth, expr, site=None):
         live = self.entries.get(site, self.live)
+        if live and expr and (key := self.selectors.get(expr["kind"])):
+            self.track(depth, live)
+            return {**expr, key: self.prepare(depth, expr[key])}
         if live and expr and expr["kind"] == "call":
             written = self.arguments(expr)
             consumed = {arg["name"]["text"] for arg, mode in written
@@ -153,11 +162,18 @@ class Duties:
                     self.track(depth, live)
                     args = list(expr["args"])
                     for i, (arg, mode) in enumerate(written[:last + 1]):
-                        if mode in ("take", "edit", "view"):
-                            if arg["kind"] != "name":
-                                raise Review("name the place before transferring this duty")
-                        elif arg["kind"] not in ("literal", "boolean"):
+                        if arg["kind"] == "name" and mode in ("take", "edit", "view"):
+                            continue
+                        if mode in ("edit", "view"):
+                            raise Review("name the place before transferring this duty")
+                        if arg["kind"] not in ("literal", "boolean"):
                             args[i] = self.fn.save(depth, self.prepare(depth, arg))
+                            if mode == "take":
+                                # A later failure now settles the computed owner.
+                                name = args[i]["name"]["text"]
+                                ty = self.fn.expressions[arg["site"]["line"], arg["site"]["column"]]
+                                self.track(depth, [*self.live, (name, ty, None)])
+                                consumed.add(name)
                     expr = dict(expr, args=args)
                     live = self.live
                 live = [d for d in live if d[0] not in consumed]

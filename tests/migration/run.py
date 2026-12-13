@@ -132,6 +132,22 @@ def archived(source, directory, files):
         (directory / name).write_bytes(original)
 
 
+def composed_owners(work, draft, vive):
+    directory = work / "composition"
+    archived("surface/tests/modules/composition", directory,
+             ("entry.vive", "capture.vive", "boxes.vive", "provider.vive", "host-provider.vive"))
+    entry, capture = directory / "entry.vive", directory / "capture.vive"
+    assert main(["--write", str(entry), str(capture), "--core-library", str(directory / "host-provider.vive")],
+                draft=draft, vive=vive) == 0
+    assert run(vive, "run", entry, "--entry", "compute", "--inputs", "hex:0003", "2")["result"] == {
+        "tag": "Ok", "payload": [-3]}
+    for proc in ("throughPair", "throughBatch"):
+        assert run(vive, "run", entry, "--entry", proc, "--inputs", "-7")["result"] == -7
+        assert run(vive, "run", entry, "--entry", proc, "--inputs", "127")["status"] == "err"
+    tree = '{"groups":[{"members":[{"value":3},{"value":11}]}]}'
+    assert run(vive, "run", capture, "--entry", "run", "--inputs", tree, "0")["result"] == 11
+
+
 def stored_delivery(work, draft, vive):
     directory = work / "origin"
     archived("surface/tests/context/owner-origin", directory, ("source.vive", "provider.vive"))
@@ -553,6 +569,7 @@ def check(draft, vive):
         value_results(Path(tmp), draft, vive)
         rounding(Path(tmp), draft, vive)
         mixed_packet(Path(tmp), draft, vive)
+        composed_owners(Path(tmp), draft, vive)
         stored_delivery(Path(tmp), draft, vive)
         window_arguments(Path(tmp), draft, vive)
         collection_owners(Path(tmp), draft, vive)

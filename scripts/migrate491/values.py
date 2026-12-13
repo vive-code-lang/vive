@@ -610,8 +610,10 @@ class Function:
                 pass
             case "forwarding":
                 target = d["body"]["target"]["text"]
-                args = [".."] if f["parameters"] else []
+                moves = {name: "move " + name for name, mode in f["access"].items() if mode == "take"}
+                args = [".."] if len(f["parameters"]) > len(moves) else []
                 fixed = {b["formal"]["text"]: self.expr(b["value"]) for b in d["body"]["bindings"]}
+                fixed.update(moves)
                 formals = self.module.modes[self.module.target(target)]
                 args.extend(label + ": " + fixed[label] for label in formals if label in fixed)
                 return f"{header} => {target}({', '.join(args)})?"

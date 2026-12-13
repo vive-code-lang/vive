@@ -107,7 +107,13 @@ settle that vector on failure. The `Err` arm has no owner to settle.
 
 The [buffer example](../tests/migration/buffer.vive491) gives a growable buffer a nominal resource type. Its checked bindings borrow, edit or unpack the backing inside the defining module. The [caller](../tests/migration/buffer-relay.vive491) evaluates checked value arguments in written order before transferring the owner. If an argument refuses, the caller still settles the owner. After transfer, the helper settles it. In `total(before, p.finish(x, word(Limit(n))))`, migration saves `before`, evaluates the limit while the caller still owns `x` and passes the stored reply from `finish` to `total`. If a private terminal must run in a caller, migration looks for a public helper with the same owner type and checked provider mapping. Otherwise it requests review.
 
-The same example’s `advance` function transfers a ticket to a provider.
+In the [draft pair caller](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/modules/composition/entry.vive),
+`finishPair(pack(first,second,n), n + 1)` constructs the pair first.
+If the addition refuses, the caller opens the pair and settles its
+owners. On success it moves the pair into `finishPair`. A provider
+that borrows a scalar gets a reference to the converted word.
+
+The buffer example’s `advance` function transfers a ticket to a provider.
 Success returns a new owner. Refusal returns the original ticket and a
 bounded error code. Migration takes each field from its checked exit slot
 and checks the code before moving the ticket. If the check fails, it
@@ -123,7 +129,7 @@ derive `copy` or `forget`.
 | Braced values | A bare `return;` refuses with `fail`. A stored `Result` projection becomes a match. Earlier arguments run first, and `&&` and `||` inspect the right operand only when needed. A copyable named result remains available for later reads. |
 | Mixed package calls | A shared declaration keeps its nominal parameter and result types. When a physical body implements a mapped variant, a private helper retains the original slots and `match try` constructs the declared tag and payload on each exit. For a physical call of a value body, a helper converts between the slot and value types. Review any changed frame that is also a native export. |
 | Window arguments in value calls | In `read_at(input[first..last], later(mode)?)`, the patch saves the checked window before matching the later result. An invalid window refuses before `later` runs. When the bounds themselves propagate errors, the first runs before the second. Earlier byte edits survive refusal. |
-| Value forwarders | A declaration such as `pub fixed = a.encode(right: 0, left: 1)` becomes a function over the remaining inputs. Its call forwards those names with `..` and lists fixed arguments in the target’s declaration order. |
+| Value forwarders | A declaration such as `pub fixed = a.encode(right: 0, left: 1)` becomes a function over the remaining inputs. Its call forwards shared names with `..` and lists fixed arguments and explicit moves in the target’s declaration order. |
 | Record fields | Destructuring evaluates the record once, even when every field is ignored. The named bindings read their fields from this snapshot. |
 | [Pattern bindings](../tests/migration/patterns.vive491) | The patch matches a stored value or tests its tag when all fields are ignored. On a miss, the old `else` runs before the new names enter scope. Repeated matches can read the original copyable value. |
 | Package variants | When a value body implements a mapped interface, its callers match the stored variant. The patch keeps the public launch grant and selects `result` in the package's standard modules when needed. Mapped native exports and physical providers need an adapter preserving each exit. |
