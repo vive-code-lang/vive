@@ -107,7 +107,10 @@ which variant this constructs.
 
 A *place* is a typed location that can hold a value or be vacant. The signature describes its state at entry and on each exit. Consider `pair` in the [logical call examples](../core/tests/integration/source_forms/logical_calls.vive). The file sets the default place type to `word`.
 
+<!-- vive:check -->
 ```vive
+places: word
+
 pub proc pair(low?, val x, high?) -> low high ! low high
   low = x
   high = x +% 1
@@ -649,12 +652,16 @@ its constructor in the call. With `owned_hash_map` and `slot_state`
 in your [package](../core/design/packages.md), both of these procedures
 infer the arguments to `map_init`.
 
+<!-- vive:check -->
 ```vive
+import std.owned_hash_map (HashMap, map_init, map_capacity)
+import std.slot_state (state_install)
+
 type Counts = HashMap<word,word>
 
 fn room(n:word) -> count:word
   using counts:Counts := map_init(n)?
-  return map_capacity_ref(&counts)?
+  return map_capacity(&counts)?
 
 fn install(edit state:slots<Counts>)
   state_install(edit state, map_init(0)?)?
@@ -2539,9 +2546,9 @@ value and a bare `i` keeps its outer meaning.
 
 #### Use the field visitors
 
-For the common cases, select `std = { modules = ["record_fields"] }` in
-your package dependencies or import [record_fields.vive](../core/std/record_fields.vive)
-by file. Given `emit(name:bytes, value:word)` and the `Cursor` above,
+Import the visitors from [`std.record_fields`](../core/std/record_fields.vive).
+In a package, also select `std = { modules = ["record_fields"] }`.
+Given `emit(name:bytes, value:word)` and the `Cursor` above,
 these statements report all fields, choose two external labels and
 update just two fields of another cursor.
 
@@ -2606,12 +2613,16 @@ representable total to a Vive caller. Run it from the repository root.
 To name a comparison or select a subset of fields, instantiate a
 function at module scope.
 
+<!-- vive:check -->
 ```vive
+import std.record_fields (EqualFields)
+record Cursor repr C start count:word tag:u8 derive copy forget
+
 instantiate EqualFields same_cursor Cursor Cursor
 ```
 
-Call `same_cursor(&a, &b)?` to compare each field until the first
-difference. For just two fields, use the list form
+`same_cursor(&a, &b)?` returns 0 at the first mismatch and 1 if
+all fields match. For just two fields, use the list form
 `instantiate EqualFields(same_cursor, Cursor, [start, count])`.
 Each selected field must support `!=`.
 Integer arrays and slices compare by length and contents. Comparing
@@ -2656,7 +2667,11 @@ result. Fill the fields in the order you want, then use `pack result ..`
 to transfer them in declaration order. Changing a field type updates
 the corresponding local, including when the type depends on `T`.
 
+<!-- vive:check -->
 ```vive
+import std.acquire (Acquire)
+import std.bit_indices (EachBit)
+
 record Selection<T> indices:buffer<word> rows:slots<T>
 
 fn select_rows<T>(mask limit:word) -> result:Selection<T>
@@ -2668,16 +2683,15 @@ fn select_rows<T>(mask limit:word) -> result:Selection<T>
   pack result ..
 ```
 
-Select `std = { modules = ["acquire", "bit_indices"] }` or import
-[acquire.vive](../core/std/acquire.vive) and
-[bit_indices.vive](../core/std/bit_indices.vive). `Acquire` calls the
-named initializer, then installs `on fail drop` for its destination.
+In a package, select `std = { modules = ["acquire", "bit_indices"] }`.
+[`Acquire`](../core/std/acquire.vive) calls the named initializer,
+then sets up cleanup on refusal for its destination.
 If a later operation refuses, the handlers release the owners in
 reverse order. Transfer them at the end of the scope so they remain
 available to those handlers.
 
-Use `EachBit` to visit set bits from lowest to highest. The fragment
-starts with a private word, even if the mask is a byte. An input like
+Use [`EachBit`](../core/std/bit_indices.vive) to visit set bits from lowest to
+highest. The fragment starts with a private word, even if the mask is a byte.
 `expand EachBit i mask & enabled` evaluates the intersection once.
 A zero mask skips the body. See the
 [complete selection example](../core/tests/integration/packages/record-client.vive).
@@ -2835,17 +2849,18 @@ tracks both element bounds and the checked conversion to bytes, even when a
 later argument changes a bound.
 
 Give a byte sequence a named layout when the same storage has several
-interpretations. Put the declaration in a module shared by its readers
-and writers.
+interpretations. Save these files together. The first exports the
+layout and the second imports it.
 
 ```vive
 # wire.vive
-packed Packet words:u32le halves:u16be marker:u16be[3]
+pub packed Packet words:u32le halves:u16be marker:u16be[3]
 ```
 
 ```vive
 # update.vive
-import wire.vive
+import wire (Packet)
+
 fn update(edit data:mutbytes<Packet>, payload:word)
   data.words[0] = payload
   data.marker ^= 0x0101
@@ -3956,7 +3971,10 @@ cleanup. Mark that position with `..body` on its own line.
 The [slot helper](../core/std/acquire.vive) does this so other
 operations can use the store while an item is away.
 
+<!-- vive:check -->
 ```vive
+import std.acquire (UpdateSlot)
+
 fn erase(edit rows:slots<buffer<u8>>, i at:word)
   expand UpdateSlot rows i row
     row[at] = 0
@@ -4072,7 +4090,11 @@ enclosing scope. It accepts the same names, tuples and record fields
 as `static for`. For example, these differently sized buffers need
 cleanup through the final `pack`.
 
+<!-- vive:check -->
 ```vive
+import std.acquire (Acquire)
+record Frame samples:buffer<u8> offsets:buffer<word>
+
 fn make_frame(count rows:word) -> frame:Frame
   let ..frame
   static expand (field, size) in [(samples, count), (offsets, rows)]
