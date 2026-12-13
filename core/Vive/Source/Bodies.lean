@@ -146,7 +146,7 @@ def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
   | some (.instructions decl) => ctx.instructions row state decl
   | some .arithmetic =>
     let some mode := Surface.Frame.arithmeticMode? row.slice
-      | Surface.failAt ctx.path (Surface.Site.atPosition row.number 1) "S_SYNTAX" "expected arithmetic checked or wrapping, optionally followed by ambient"
+      | Surface.failAt ctx.path (Surface.Site.atPosition row.number 1) "S_SYNTAX" "expected arithmetic checked, wrapping or trap, optionally followed by ambient"
     return ({state with arithmetic := mode},{})
   | some (.note n) => return (state,row.after.extent (afterNote row n))
   | some .metadata => return (state,{})

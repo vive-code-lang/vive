@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Surface.Frame.CallScope.Methods
+import Vive.Surface.Frame.Conditions
 import Vive.Surface.Frame.Expressions.Place
 import Vive.Surface.Frame.Expressions.Constructor
 import Vive.Surface.Frame.Host
@@ -178,6 +179,7 @@ def extremumOperands (t : Token) (args : Array Expr) : Array Expr :=
     #[left,args.back!]
 
 partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
+  if booleanSyntax e then return "bool"
   let projecting := projecting || (producer? e).isSome
   let bindingType := bindingHint projecting
   if let some selected ← fixedPacket? e then return ← bindingType selected
@@ -206,7 +208,8 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       if let .ok ty := (← get).shapes.project owner [field.text] then return ty
       if let some (_,ty) ← byteProjection? e (some owner) then return ty.spelling
   | .index base .. =>
-    if let some (_,fmt) ← cellLayout? base then return fmt.valueType
+    if let some (_,ty) ← indexedBytes? base then
+      return ty.packedFormat?.elim "word" fun fmt => (PackedLayout.ofFormat fmt).valueType
     if let some item ← indexedTable? base then return item.valueType
     if let some ty ← fieldType? base then
       if let some (_,elem) := (← get).shapes.indexed? ty then return elem
@@ -217,14 +220,18 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       if let some fmt ← cellFormat? (some ty) then return (PackedLayout.ofFormat fmt).valueType
       if let some (_,elem) := (← get).shapes.indexed? ty then return elem
   | .binary op x y =>
-    if (comparison? op.text).isNone then
-      let operand := bindingHint (projecting || commonArithmetic op.text)
-      return (← get).shapes.operandType x y (← operand x) (← operand y) (commonArithmetic op.text)
+    if (IntegerOp.shift? op.text).isSome then return ← bindingHint true x
+    let operand := bindingHint (projecting || commonArithmetic op.text || op.text == "^")
+    let left ← operand x
+    let right ← operand y
+    let shapes := (← get).shapes
+    if op.text == "^" && shapes.boolean left && shapes.boolean right then return "bool"
+    return shapes.operandType x y left right (commonArithmetic op.text)
   | .call t args =>
     if let some ty ← heldDescriptor? e then return ty.spelling
     if t.text == "if word" then
       let #[_,a,b] := args | problem t "expected two conditional values"
-      return ((← get).shapes.selectionType? true a b (← bindingHint true a) (← bindingHint true b)).getD "word"
+      return (← get).shapes.choiceType a b (← bindingHint true a) (← bindingHint true b)
     if ← staticFloat t then return "f64"
     let target ← callTarget t.text
     if (← floatIntrinsic? target).isSome then return ← floatInputType (bindingHint true) args
@@ -268,12 +275,5 @@ def canBeNegative (e : Expr) : Compile Bool :=
 end Expressions
 
 def bindingType := bindingHint false
-
-/-- An implicit assignment can give a slot its type even when an earlier
-    raw instruction writes it. Core checks occupancy at each use. -/
-def assignmentPlace (n : Token) (e : Expr) : Compile String := do
-  let s ← get
-  if s.logical.isSome && !s.cursor.hasPlace n.text then bindLocal n (← bindingType e)
-  else writablePlace n
 
 end Vive.Surface.Frame

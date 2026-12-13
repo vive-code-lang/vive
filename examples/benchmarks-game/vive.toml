@@ -1,4 +1,5 @@
 [package]
+language = "1"
 name = "benchmarks-game"
 version = "1"
 sources = ["main.vive"]

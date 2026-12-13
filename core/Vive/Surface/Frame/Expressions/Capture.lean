@@ -10,16 +10,9 @@ namespace Vive.Surface.Frame
     evaluating a later operand could write that place. Compound values
     already have temporary storage. Edit, move and loan operands retain
     their identity across evaluation of the other arguments. -/
-private def namesScalar : Expr → Bool
-  | .name t => !t.isDecimal
-  | .window (.field _ {text := "bits", ..}) _ (.literal {text := "..", ..} 0) (.literal _ 64) => true
-  | .field .. => true
-  | .propagate _ e => namesScalar e
-  | .call n _ => wordConstructor n.text
-  | _ => false
-
 private def snapshot (e : Expr) (src : String) (later : Bool) : Compile String := do
-  unless later && namesScalar e do return src
+  unless later do return src
+  unless ← (← get).shapes.namesScalar callTarget e do return src
   let some ty ← placeType src | return src
   unless (← get).isScalar ty do return src
   let dst ← freshSlot ty

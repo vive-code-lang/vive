@@ -69,7 +69,7 @@ private theorem operands_end (params origin policy) : Ends (Frame.DeclarationFam
   intro base term
   have one (b f) : Total.After base (Frame.DeclarationFamily.operand f b) := by
     have mark := valueSpan_end (b || f.key == "..") term
-    have syntactic := textual_end (b || f.key == "..") term
+    have syntactic := textual_end term
     unfold Frame.DeclarationFamily.operand Frame.DeclarationFamily.spelling
     resolve syntactic
   have values (p sep fs) : Total.After base (Frame.DeclarationFamily.actuals p sep fs) := by

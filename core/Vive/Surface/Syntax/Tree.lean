@@ -93,7 +93,8 @@ abbrev StatementHeads := Std.HashMap (Nat × Nat) Token
 def Expr.bareName? : Expr → Option Token
   | .name n => some (n.toSite.token n.tagName)
   | .field _ f => f.constructorName.map f.toSite.token
-  | .index _ site (.name idx) | .index _ site (.literal idx _) =>
+  | .index _ site (.name idx) | .index _ site (.literal idx _) |
+    .index _ site (.unary idx@{text := "@", ..} _) =>
     if idx.line == site.line && idx.column == site.column then idx.constructorName.map site.token else none
   | _ => none
 
@@ -115,6 +116,13 @@ def Expr.windowEnd (dots : Token) (stop : Expr) : Expr :=
 def Expr.windowEnd? : Expr → Option Expr
   | .unary {text := "window end", ..} stop => some stop
   | _ => none
+
+/-- A byte address applies to the entire subscript, including its effects. -/
+def Expr.bytePosition? : Expr → Option Expr
+  | .unary {text := "@", ..} pos => some pos
+  | _ => none
+
+def Expr.atByte (pos : Expr) := Expr.unary (pos.site.token "@") pos
 
 /-- An indexed method keeps the written suffix as its callee token.
     The indexed place is the first argument, including its original

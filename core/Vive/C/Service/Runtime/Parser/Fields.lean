@@ -16,7 +16,7 @@ open Storage (Term Arguments)
 
 def field : Term → Option Field
   | .name "blocking" => some .blocking
-  | .name "vive_channel_io_ok" => some .io
+  | .name "vv_rt_channel_io_ok" => some .io
   | .name "value" => some .value
   | .name "word" => some .word
   | .name "decimal" => some .decimal

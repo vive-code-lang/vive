@@ -129,7 +129,7 @@ theorem policy_tail_iff {m : ArithmeticMode} : Reads Vive.Surface.Frame.Logical.
   · rintro ⟨u,mode,term,done⟩; exact ⟨m,u,mode,term,done,rfl⟩
 
 def Policy (s : Cursor) (ty : String) (mode : ArithmeticMode) (t : Cursor) :=
-  (token s).text = "defaults" ∧ ∃ u, TypeWord ["checked","wrapping"] (advance s) ty u ∧ PolicyTail u mode t
+  (token s).text = "defaults" ∧ ∃ u, TypeWord ["checked","wrapping","trap"] (advance s) ty u ∧ PolicyTail u mode t
 
 theorem policy_iff {mode : ArithmeticMode} : Reads typePolicy s (ty,mode) t ↔ Policy s ty mode t := by
   simp [typePolicy,Policy,typeWord_iff,policy_tail_iff,and_assoc,exists_and_left]

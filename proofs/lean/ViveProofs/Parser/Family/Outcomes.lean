@@ -90,7 +90,7 @@ theorem parameters_end (tuple) (joined selection := false) : Ends (Frame.Family.
   unfold Frame.Family.parameters
   resolve Total.After.expect
 
-private theorem formalList_end (kind) (argument : Ends (Frame.DeclarationFamily.textual true)) :
+private theorem formalList_end (kind) (argument : Ends Frame.DeclarationFamily.textual) :
     Ends (Frame.DeclarationFamily.formals kind) := by
   intro base term
   have mark : Ends Frame.DeclarationFamily.moreParameters := by
@@ -148,48 +148,11 @@ private theorem value (bare := false) : Ends (Frame.Family.value bare) := by
   intro t
   cases Vive.Core.ByteLiterals.decode t.text <;> resolve Total.After.referenceFields, label
 
-private theorem grouped (left right) (entry : Ends item) (bare := false) :
-    Ends (Frame.DeclarationFamily.grouped left right item bare) := by
-  intro base term
-  have scalar := value bare term
-  have seq := comma_end entry term
-  unfold Frame.DeclarationFamily.grouped
-  resolve seq, scalar, Total.After.expect
-
 private theorem rowValue : Ends Frame.Family.rowValue := by
   intro base term
   have scalar := value false term
   unfold Frame.Family.rowValue
   resolve scalar
-
-private theorem argumentRow : Ends Frame.DeclarationFamily.argumentRow := by
-  intro base term
-  have more : Ends Frame.DeclarationFamily.moreCells := by
-    intro base _; unfold Frame.DeclarationFamily.moreCells; resolve Total.After.expect
-  have cells := series_progress rowValue more (by
-    intro s x u t marker one next
-    obtain ⟨live,rfl⟩ := moreCells_iff.mp next
-    simp at live
-    obtain ⟨span,lt⟩ := (rowValue_iff.mp one).span
-    have upper := (marker.next span).smaller live.2 (Span.refl (s:=advance u))
-    unfold remaining at upper ⊢
-    rw [span.tokens] at upper ⊢
-    omega) term
-  have tuple := grouped "(" ")" rowValue false term
-  unfold Frame.DeclarationFamily.argumentRow
-  resolve cells, tuple
-
-theorem argument_end (bare := false) : Ends (Frame.DeclarationFamily.argument bare) := by
-  intro base term s earlier
-  unfold Total.Preserves Frame.DeclarationFamily.argument
-  simp only [bind,EStateM.bind,show (get : Parse Cursor) s = .ok s s from rfl]
-  cases found : Frame.DeclarationFamily.composed? s.tokens s.pos with
-  | none => exact grouped "[" "]" argumentRow bare term s earlier
-  | some part =>
-    rcases part with ⟨j,w⟩
-    have moved : Span s {s with pos := j} := ⟨rfl,Nat.le_of_lt (composed found).progress⟩
-    have fields := Total.After.referenceFields term w _ (earlier.trans moved)
-    exact Total.Outcome.prepend moved fields
 
 theorem valueSpan_end (bare) : Ends (Frame.DeclarationFamily.valueSpan bare) := by
   intro base term s earlier
@@ -200,15 +163,15 @@ theorem valueSpan_end (bare) : Ends (Frame.DeclarationFamily.valueSpan bare) := 
     exact Total.After.syntaxError (α:=Unit) (token s) "expected a fragment input" s earlier
   · exact (Declared.run s bare).span
 
-theorem textual_end (bare) : Ends (Frame.DeclarationFamily.textual bare) := by
+theorem textual_end : Ends Frame.DeclarationFamily.textual := by
   intro base term
   have grouped := comma_end (valueSpan_end false) term
-  have scalar := argument_end bare term
+  have scalar := valueSpan_end true term
   unfold Frame.DeclarationFamily.textual
   resolve scalar
 
 theorem formals_end (kind) : Ends (Frame.DeclarationFamily.formals kind) :=
-  formalList_end kind (textual_end true)
+  formalList_end kind textual_end
 
 theorem separated_end {parser : Parse α} (entry : Ends parser) (n : Nat) (out : Array α) (comma : Bool) : Ends (Frame.Family.cells parser n out comma) := by
   intro base term

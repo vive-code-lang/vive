@@ -14,7 +14,7 @@ namespace Vive.Surface.Driver.FrameRequest
 open Lean _root_.System
 
 def parse (path : FilePath) (text : String) (r : Json) : IO Json := do
-  let (files,_) ← capture path (.raw text) r
+  let (files,_) ← capture path text r
   let (origin,source) :: _ := files.texts | throw (IO.userError "missing frame module")
   let m ← IO.ofExcept (files.moduleAt origin source)
   let name := Frame.moduleName path.toString text
@@ -55,12 +55,6 @@ private def api (i : Input) (name : Option String) : Except String Json := do
 
 private def entryInput (d : Source.Declaration) : Except String α → Except String α :=
   inputResult (d.header.file.getD "<source>") (Site.atPosition d.header.number d.header.column)
-
-/-- Mixed modules retain the authored types of public value entries. -/
-private def Input.valueEntry? (i : Input) (name : String) : Except String (Option (TypeEnv × CheckedFunction)) := do
-  let some p := i.values? | return none
-  unless p.linked.publicNames.contains name do return none
-  return some (p.checked.types, ← (interface {toFrontend := p} {}).hostEntry name)
 
 private def Physical.publishes (m : Physical) (name : String) :=
   (m.locals[name]?).any (!·.isPrivate)
@@ -194,9 +188,7 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
   let declarations := if linked then physical.dependencies (i.imports out) root else relocated i out
   if let some values := bound then
     let values ← entryInput root values
-    let args ← match ← i.valueEntry? name with
-      | some (types,fn) => boundWords types fn values
-      | none => entryInput root <| values.mapM fun a => Compiler.HostCall.decodeWord (frameInputText a)
+    let args ← entryInput root <| values.mapM fun a => Compiler.HostCall.decodeWord (frameInputText a)
     if i.exposesMain then
       throw "The fixed-input caller needs its own 'main'. Rename this file's public 'main' or declare it in a typed module."
     let inner ← Export.boundName physical.imported physical.occupied "_frame_main"
@@ -213,18 +205,12 @@ private def graph (i : Input) : IO Json := do
     json [("name",json [("text",p.name),("line",toJson d.header.number),("column",toJson d.header.column)]),
           ("public",toJson (!d.isPrivate)),("body",.null)]
   let outline := json [("module",i.name),("functions",.arr functions),("imports",sources.imports)]
-  let (path,src) := i.files.texts.head!
-  let roots := if i.providers.isEmpty && i.files.surfaceCaptures.contains path then
-    i.files.providerRoots path (i.files.importsAt path src).size else []
   return json [("profile","frame"),("root",outline),("files",sources.filesJson libraries),("limits",json []),
-               ("inferredProviders",toJson roots),("capture",toJson sources.capture)]
+               ("capture",toJson sources.capture)]
 
 private def Input.reference (i : Input) (entry : String) (r : Json) : Except String Json := do
   let decl ← entryDecl i.root entry
   let args ← entryInput decl (requestInputs r)
-  if let some (types,fn) ← i.valueEntry? entry then
-    let target := ValueEntry.ofFunction fn
-    return ← target.run types i.checked entry (← target.bind types args)
   let abi ← entryInput decl (Compiler.HostCall.prepare i.checked entry (args.toList.map frameInputText))
   return frameObservation (← abi.reference i.checked entry)
 
@@ -257,7 +243,7 @@ private def groupEntries (i : Input) (out : FilePath) (entries : Array String)
       else i.aliased declarations d n qualifier
     return describe (productJson p mapped) n pos
 
-def handle (path : String) (source : FileInput) (op : String) (r : Json) (mapped : Bool) : IO Json := do
+def handle (path : String) (source : String) (op : String) (r : Json) (mapped : Bool) : IO Json := do
   let i ← load path source r
   match op with
   | "authoring-graph" => graph i

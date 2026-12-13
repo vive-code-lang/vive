@@ -23,7 +23,7 @@ def contracts(selected):
         work = Path(tmp)
         manifest = work / "vive.toml"
         for name in selected:
-            manifest.write_text('[package]\nname = "client"\nversion = "1"\nsources = []\n'
+            manifest.write_text('[package]\nlanguage = "1"\nname = "client"\nversion = "1"\nsources = []\n'
                                 f'[dependencies]\nstd = {{modules = [{json.dumps(name)}]}}\n')
             std, _ = resolve(manifest, [])
             request = write(work / "request", dict(std.source_request(), imports=[]))

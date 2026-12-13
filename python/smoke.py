@@ -24,7 +24,7 @@ def sdk_package(work):
     provider = Path("packages/adjust")
     lib = sdk / provider
     lib.mkdir(parents=True)
-    (lib / "vive.toml").write_text('[package]\nname = "adjust"\nversion = "1"\nsources = ["adjust.vive"]\n')
+    (lib / "vive.toml").write_text('[package]\nlanguage = "1"\nname = "adjust"\nversion = "1"\nsources = ["adjust.vive"]\n')
     source = ("extern c noescape offset x:word -> y:word = offset_value value\n"
               "fn adjust x:word -> y:word = offset(x)? + 1\n")
     header = "static inline uint64_t offset_value(uint64_t x) { return x + 2; }\n"
@@ -34,6 +34,7 @@ def sdk_package(work):
     client.mkdir()
     (client / "client.vive").write_text("fn number() -> y:word = adjust(3)?\n")
     (client / "vive.toml").write_text('''[package]
+language = "1"
 name = "adjusted"
 version = "1"
 sources = ["client.vive"]
@@ -53,7 +54,7 @@ number = "vive_sample"
     standard = work / "standard"
     standard.mkdir()
     revision = (sdk / "revision").read_text().strip()
-    (standard / "vive.toml").write_text('[package]\nname = "standard"\nversion = "1"\nsources = []\n'
+    (standard / "vive.toml").write_text('[package]\nlanguage = "1"\nname = "standard"\nversion = "1"\nsources = []\n'
                                        f'[dependencies]\nstd = {{ modules = ["ascii", "std.utf8", "utf8"], revision = "{revision}" }}\n')
 
     def run(action, *args, project=client):
@@ -271,7 +272,7 @@ def check_std_import(work):
     assert signature(values, "greatest")["success"][0]["type"] == "b.Count"
     subprocess.run([*cli, "check", values], cwd=work, check=True)
     manifest = work / "vive.toml"
-    manifest.write_text('[package]\nname="client"\nversion="1"\n'
+    manifest.write_text('[package]\nlanguage="1"\nname="client"\nversion="1"\n'
                         '[dependencies]\nstd={modules="std.bytes std.order"}\n'
                         '[[module]]\nname="values"\nsurface=["values.vive"]\n')
     archive = work / "client.vpkg"
@@ -292,7 +293,7 @@ fn decode src table:bytes shape:&Grid edit dst:mutbytes
     def shorten():
         return json.loads(subprocess.check_output(
             [sys.executable, "-I", "-m", "vive", "inspect", draft, "decode", "line:5", "--shorten"]))
-    line = "byte_lookup_rows(..shape .., edit dst)?"
+    line = "byte_lookup_rows(src, table, ..shape, edit dst)?"
     assert shorten()["shorter"]["trial"]["line"].strip() == line
     # The same edit would typecheck but read the wrong pitch.
     draft.write_text(draft.read_text().replace("&Grid edit", "&Grid pitch edit")
@@ -339,6 +340,7 @@ def channel_layouts(work):
     src.mkdir()
     (src / "vive.toml").write_text("""
 [package]
+language = "1"
 name = "channels"
 version = "1"
 [dependencies]
@@ -378,7 +380,7 @@ def check_replacements(work):
     # Either edit keeps a word increment. Together they narrow it to a byte.
     src = work / "price"
     src.mkdir()
-    (src / "vive.toml").write_text('[package]\nname="price"\nversion="1"\n')
+    (src / "vive.toml").write_text('[package]\nlanguage="1"\nname="price"\nversion="1"\n')
     body = "# €\nfn price(x:u8) -> due:word\n  let amount:word = word(x)\n  amount += 1\n  return amount\n"
     (src / "lib.vive").write_text(body)
     edits = []
@@ -401,7 +403,7 @@ def retype_export(work):
     src = work / "identity"
     src.mkdir()
     (src / "vive.toml").write_text(
-        '[package]\nname="identity"\nversion="1"\n[exports]\nsame="vive_same"\n'
+        '[package]\nlanguage="1"\nname="identity"\nversion="1"\n[exports]\nsame="vive_same"\n'
         '[native]\nsignatures="identity_api"\n')
     types = {"vv_obj_Pair": Pair, "vv_obj_Pair *": C.POINTER(Pair)}
     for ty, value in (("word", Word(91)), ("Pair", Pair(3, 1 << 48))):
@@ -432,7 +434,7 @@ def resize_owner(work):
     src = work / "palette"
     src.mkdir()
     (src / "vive.toml").write_text(
-        '[package]\nname="palette"\nversion="1"\n[dependencies]\nstd={modules=["owned_vector"]}\n[exports]\n'
+        '[package]\nlanguage="1"\nname="palette"\nversion="1"\n[dependencies]\nstd={modules=["owned_vector"]}\n[exports]\n'
         'create="vive_create"\nadd="vive_add"\nborrow="vive_borrow"\ncount="vive_count"\nretire="vive_retire"\n'
         '[native]\nsignatures="palette_api"\n')
     # The owner size and field offset change. The native signatures stay the same.
@@ -474,7 +476,7 @@ def package_cleanup(work):
         src = work / f"ticket{tag}"
         src.mkdir()
         (src / "vive.toml").write_text(
-            f'[package]\nname="{src.name}"\nversion="1"\n[exports]\nrun="vive_ticket"\n'
+            f'[package]\nlanguage="1"\nname="{src.name}"\nversion="1"\n[exports]\nrun="vive_ticket"\n'
             f'[native]\ntrust=["{src.name}@1/lib.vive"]\n')
         (src / "lib.vive").write_text(f"""places: word
 private record Ticket dispose via finish callback:word

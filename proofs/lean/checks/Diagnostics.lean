@@ -66,7 +66,7 @@ run_cmd
   let dep := "proc stop<T> in - ok - err -\n\n  # a note\n  doomed: fault\nend"
   let raw := Diagnostics.Captured.snapshot [("main.vive",main),("dep.vive",dep)]
     (Std.HashMap.ofList [("main.vive",["dep.vive"])])
-  let files ← IO.ofExcept (raw.restore #[])
+  let files ← IO.ofExcept (raw.bindFrameImports)
   unless files.preparedFrames.contains "dep.vive" && files.frameImports.contains "dep.vive" &&
       raw.texts.all (fun (_,s) => CoreSyntax.File.standalone s) do throwError "expected prepared physical files"
   let g ← IO.ofExcept (Vive.Compiler.fromFiles files)
@@ -130,7 +130,7 @@ run_cmd
   let snapshot : Vive.Source.Files := {
     texts := [("caller.vive",caller),("template.vive",unit)]
     dependencies := Std.HashMap.ofList [("caller.vive",["template.vive"])] }
-  let files ← IO.ofExcept (snapshot.restore #[])
+  let files ← IO.ofExcept (snapshot.bindFrameImports)
   let .error msg := Vive.Compiler.fromFiles files
     | throwError "accepted malformed imported fragment"
   unless msg == s!"template.vive:2:13: {cause}" do throwError "shifted source token {msg}"

@@ -69,28 +69,29 @@ theorem defined (valid : Schema g) (src : Input s) (h : Declared.Definition kind
       vis.seq (mark.seq ((Syntax.literal first.1.1).seq ((headSyntax valid from_ first).seq added)))
     exact shape.grant (valid.forms _ _ (by simp [named]))
 
-private theorem operands (valid : Schema g) (raw : Input s) (h : Declared.Supplied origin params s xs t policy) :
+private theorem operands (valid : Schema g) (h : Declared.Supplied origin params s xs t policy) :
     Syntax g (ref "template-arguments") s t := by
   obtain ⟨v,arranged,end_⟩ := h
   obtain ⟨_,_,cells⟩ := arranged.raw
   by_cases left : (token s).text = "(" <;> simp [Declared.opening,Declared.paren,left,Required] at cells end_
   · obtain ⟨close,rfl⟩ := end_
     have args : Syntax g arguments s (advance v) :=
-      (Syntax.literal left).seq ((actuals valid raw.advance cells).seq (Syntax.literal close))
+      (Syntax.literal left).seq ((actuals valid cells).seq (Syntax.literal close))
     exact args.grant (valid.forms _ _ (by simp [named]))
   · have bare : ((token s).text == "(") = false := by simpa using left
     rw [bare] at cells
     subst t
-    exact (plain_actuals valid raw cells).grant (valid.forms _ _ (by simp [named]))
+    exact (plain_actuals valid cells).grant (valid.forms _ _ (by simp [named]))
 
 private theorem arithmeticSyntax (valid : Schema g) (h : Headers.ArithmeticPolicy s m t) :
     Syntax g (ref "arithmetic-mode") s t := by
   obtain ⟨word_,rfl⟩ := h
-  have op : Syntax g (.alt (.literal "checked") (.literal "wrapping")) s (advance s) := by
+  have op : Syntax g (.alt (.literal "checked") (.alt (.literal "wrapping") (.literal "trap"))) s (advance s) := by
     unfold Vive.Source.ArithmeticMode.read? at word_
     split at word_
     · exact (Syntax.literal (by assumption)).left
-    · exact (Syntax.literal (by assumption)).right
+    · exact (Syntax.literal (by assumption)).left.right
+    · exact (Syntax.literal (by assumption)).right.right
     · cases word_
   have suffix_ : Syntax g (.optional (.literal "ambient")) (advance s)
       (if (token (advance s)).text == "ambient" then advance (advance s) else advance s) := by
@@ -104,7 +105,7 @@ theorem invocation (valid : Schema g) (raw : Input s) (h : Declared.Application 
   obtain ⟨⟨tag,id⟩,_,_,_,_,end_,args,tail,_⟩ := h
   have input_ := raw.span (Declared.first_span (kind:=kind))
   have name_ := Syntax.ident (g:=g) (input_.plain _ id)
-  have cells := operands valid input_.advance args
+  have cells := operands valid args
   by_cases p : Declared.requested kind s
   · have head_ : kind = false ∧ (token s).text = "defaults" := by simpa [Declared.requested] using p
     obtain ⟨rfl,start_⟩ := head_

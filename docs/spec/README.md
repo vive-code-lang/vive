@@ -39,14 +39,14 @@ Edit the prose outside the marked generated blocks in `SPEC.md`. For a generated
 From the repository root, run `make setup` once to install the pinned documentation dependencies. After an editorial change, regenerate the pair. This command checks both readers before writing and leaves unchanged files alone.
 
 ```sh
-.venv/bin/python scripts/specs.py --write --readers
+make specs
 ```
 
-To check a checkout without writing files, run `.venv/bin/python scripts/specs.py --readers`. It verifies generated content, edition and rule IDs, local targets, fragments within the paired HTML, coverage tables and grammar examples. Both commands work offline after setup. Read the generated diff before committing. If the check reports stale HTML, regenerate from the authored sources.
+To check a checkout without writing files, run `make spec-check`. It verifies generated content, edition and rule IDs, local targets, fragments within the paired HTML, coverage tables and grammar examples. Both commands work offline after setup. Read the generated diff before committing. If the check reports stale HTML, regenerate from the authored sources.
 
 The grammar probe reports the file, line and column of an undefined production or a rejected example. For a fenced example, the position is in the Markdown file. For a JSON case, the probe names the case and gives the position in its source string.
 
-The full `make spec-check` also [checks retained research receipts](../../scripts/spec_research.py) against the contracts and independent cases, restoring the `research` artifact group on demand. `make specs` regenerates the pair and runs that full check. For a missing receipt, see [evidence restoration](../artifacts/README.md#restore-evidence).
+For draft 491 and earlier research, use the [original manifest](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/spec/compatibility.json) and [verification procedure](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/spec/README.md#normal-commands). Run `make spec-check` in an isolated checkout of `909abda2` to restore the research receipts and check them against the corresponding draft grammar and independent expectations. The current manifest lists the rules and clients for this edition.
 
 ### Run executable cases
 

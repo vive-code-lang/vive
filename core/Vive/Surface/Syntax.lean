@@ -55,19 +55,8 @@ def Parser.rangeSource : Parse Expr := do
   while ← accept "." do source := .field source (← identifier)
   return source
 
-/-- In `..a ..b`, the second marker belongs to the next operand.
-    A suffix as in `..a..` requests lexical fallback. -/
-def Parser.hasFallback (s : Cursor) (marker : Token) : Bool :=
-  marker.text == ".." &&
-    let prev := s.tokens[s.pos-1]!
-    (prev.line == marker.line && prev.endColumn >= marker.column) ||
-      !s.tokens[s.pos+1]?.any fun next =>
-        next.line == marker.line && next.column == marker.endColumn && Identifier.valid next.text
-
 def Parser.projectedArgument (gap : Token) : Parse Expr := do
-  let source ← Parser.rangeSource
-  if Parser.hasFallback (← get) (← peek) then return .binary gap source (.name (← take))
-  return .field source gap
+  return .field (← Parser.rangeSource) gap
 
 def Parser.windowPrefix? (logical : Bool) : Parse (Option Token) := do
   if logical && (← peek).text == ".." then return some (← take)
@@ -264,19 +253,18 @@ mutual
   partial_fixpoint
 
   def Parser.operators (logical : Bool) (minimum : Nat) (lhs : Expr)
-      (comparisons : Array Nat := #[]) : Parse Expr := do
+      (compared := false) : Parse Expr := do
     let op ← peek
     let membership := logical && op.text == "in"
     let power := if membership then 4 else Parser.power op.text
     if power < minimum then return lhs
-    let compare := power == 3 || power == 4
-    if compare && comparisons.contains power then
+    let compare := power == 4
+    if compare && compared then
       syntaxError op "comparison operators require explicit grouping"
-    let comparisons := if compare then comparisons.push power else comparisons
     discard take
     let next ← if membership then Parser.membership op lhs
       else do pure (.binary op lhs (← expression (power+1)))
-    Parser.operators logical minimum next comparisons
+    Parser.operators logical minimum next compare
   partial_fixpoint
 
   def Parser.membership (op : Token) (lhs : Expr) : Parse Expr := do

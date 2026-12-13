@@ -71,7 +71,7 @@ def functionBinding (line : Array Token) (eq : Nat) :=
 
 def arrow (line : Array Token) : Option Nat :=
   if word line 1 "=>" then some 1
-  else if word line 1 "|" || word line 1 "(" then line.findIdx? (·.text == "=>")
+  else if word line 1 "|" || word line 1 "," || word line 1 "(" then line.findIdx? (·.text == "=>")
   else none
 
 def usingName (ts : Array Token) (i : Nat) :=
@@ -104,7 +104,7 @@ def recovery (line : Array Token) (opens : Bool) :=
 
 def assignment (line : Array Token) :=
   (line.findIdx? (·.text == "=")).filter fun i =>
-    word line (i+1) "if" && (i == 1 || word line 1 "," || word line 1 ".")
+    word line (i+1) "if" && (line.extract 0 i).any (·.text == ",")
 
 /-- With an indented body a transfer name can occur as a place in
     the condition. -/

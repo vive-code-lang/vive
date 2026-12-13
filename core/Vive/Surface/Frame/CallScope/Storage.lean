@@ -57,11 +57,6 @@ def RecordShapes.usesSelectors (shapes : RecordShapes) (names : Std.HashSet Stri
   else if keys.isEmpty then false
   else if keys.size ≤ names.size then keys.any names.contains else names.any keys.contains
 
-/-- Lexical bindings shadow procedure-wide slots. Ordinary implicit places
-    already have their physical spelling. -/
-def boundPlace? (lexical procedure : Std.HashMap String String) (key : String) : Option String :=
-  lexical[key]? <|> if privateName key then procedure[key]? else none
-
 namespace Callables
 
 /-- The prepared aliases are shared across callers and provider declarations.

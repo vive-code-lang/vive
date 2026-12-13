@@ -131,8 +131,9 @@ def main(sanitize):
             'vacant_discard': ('proc bad in ticket:BTreeVacant<owner,OrderedPending> ok - err -\n'
                                '  drop ticket\n  return ok\nend\n', 'no implicit disposer'),
             'entry_loan': ('proc bad in e:BTreeOccupied<owner,word> value:word tree?:BTreeMap<owner,word> ok = err =\n'
-                           '  locals r:ref<BTreeOccupied<owner,word>>\n  ref.local r e\n'
-                           '  call btree_occupied_close<owner,word> e value tree else bad\n  fault\nbad:\n  fault\nend\n',
+                           '  locals r:ref<BTreeOccupied<owner,word>> k:ref<owner>\n  ref.local r e\n'
+                           '  call btree_occupied_close<owner,word> e value tree else bad\n'
+                           '  call btree_occupied_key<owner,word> r k else bad\n  fault\nbad:\n  fault\nend\n',
                            'live read span or reference'),
             'discard': ('proc bad in tree:BTreeMap<owner,OrderedPending> ok - err -\n  drop tree\n  return ok\nend\n',
                         'no implicit disposer'),
