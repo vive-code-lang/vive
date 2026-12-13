@@ -224,9 +224,11 @@ definition. Package implementations use their package binding environment.
 
 A [code family](../../surface/spec/SPEC.md#s-frame-003) assigns word values to names, starting at zero and incrementing unless a member supplies an explicit value. Write `Blue=7` or `Blue = 7` on the same row. In an indented logical body, `Color::Blue` supplies its assigned value as a word literal. A file or body can select `codes: Color` and use `::Blue` for that literal. When it selects several families, the member must be unambiguous after static substitution. Each importing module can use the authored rows to generate its own workers. An optional C macro, with a conventional or explicit name, exposes the same members and values in the generated package header. Choose the integer carrier for a field independently. [Code families in packages](../design/packages.md#share-integer-codes-with-a-c-or-c-caller)
 
-An indexed Surface selection supplies its position as a decimal literal in each generated declaration or statement. For `static for i, name in Color`, the first member gives `i` the value 0. A reference to `Color::name` supplies that member’s assigned code. The Core checker sees both substituted values.
+An indexed Surface selection supplies its position as a decimal literal in each generated declaration or statement. For `static for i, name in Color`, the first member gives `i` the value 0. A reference to `Color::{name}` supplies that member’s assigned code. With `static for i, n in 3..=4`, the pairs are `(0, 3)` and `(1, 4)`. The Core checker sees both substituted values.
 
 In an indented or braced logical procedure, `n +%= step` reads `n`, adds `step` with wrapping arithmetic and writes the result to the same place. A static row can substitute an infix operator. Core checks the resulting expression or update under the same operand types, arithmetic policy and refusal rules as the written operator.
+
+Under the [Surface trap policy](../../surface/spec/SPEC.md#select-word-arithmetic-and-floating-precision), a failed integer check runs pending scope cleanup and reaches `fault` at the operator or conversion. Core checks the disposal obligations there and in calling frames. There is no ordinary return or refusal from this edge. A scalar C export returns false and leaves fresh output pointers untouched. [Reference and native cases](../tests/integration/source_forms/logical_calls/scalars.py)
 
 A logical `nameof(Color, tag)` uses an immutable byte literal and a checked window. For equally spaced tags, [the index](../../proofs/lean/ViveProofs/Codes/Spelling/Rows.lean#L38) is the distance from the first tag divided by the spacing. A nonzero remainder or an out-of-range index takes the refusal path. Consecutive tags use eight-byte spelling offsets. For a constant spacing greater than one, each offset uses the smallest of 1, 2, 4 or 8 bytes that can hold the end of the literal. Irregular tags use a sorted word table and word offsets. Only used spellings require storage. The existing byte-view lifetime and refusal rules apply.
 
@@ -272,7 +274,9 @@ A window ending at bit 64 has no higher bits to mask.
 
 In a logical procedure, `~x` uses Core `xor` for a word or `int.xor`
 for a fixed-width integer. The second operand has all bits set in
-the first operand's type. Any widening follows the XOR.
+the first operand's type. For literal data, Surface determines the
+type from the enclosing operation or destination before choosing
+that mask. Any widening follows the XOR.
 
 A Surface read with a known integer destination can supply an
 `int.cast` if the destination interval contains the source interval.
@@ -391,7 +395,8 @@ Recursive components undergo ordinary admission after linking. An inference hole
 
 The Surface reader substitutes a declaration family's trailing defaults
 when the caller omits them. The resulting operands undergo the same name,
-type and ownership checks as explicitly supplied text. Only the expanded
+type and ownership checks as explicitly supplied text. A statement fragment
+requires `expand`. Ordinary calls never select fragments. Only the expanded
 procedures enter Core.
 
 The shared reader can substitute a comma-separated input list such as
@@ -436,11 +441,10 @@ In the example, `src` and `pos` are live at entry. The Surface body reads a big-
 A value expression can call a procedure in the same file, including a later or private declaration. It evaluates word arguments into temporaries and preserves the extent of borrowed views. A refused call follows the caller's failure exit. The checker resolves the signatures used by the body. For multiple incoming views and other result layouts, consult the corresponding [Surface call form](../../surface/spec/SPEC.md#resolved-frame-calls).
 
 Logical signatures retain the input modes and ordered results for both
-exits alongside the physical frame. For a built-in or capitalized type `U`, the
-Surface form `fn f(x:T) -> U` supplies one anonymous slot unless `U`
-already names a parameter or a place with a named default. Use
-`fn f(x:T): U` or `fn f(x:T) -> :U` to force the type. The anonymous
-slot is vacant on entry and live only on success. An imported call uses the declaring
+exits alongside the physical frame. `fn f(x:T):U` allocates one
+anonymous slot of type `U`, vacant on entry and live only on success.
+`fn f(x:T) -> U` names a place `U` whose type comes from the
+enclosing defaults. An imported call uses the declaring
 module's signature, including the order of a returned taken input among
 the results. A wildcard in a Surface input opens direct field paths after
 reserving the explicit parameter, result and field names of the header.
@@ -506,7 +510,7 @@ An owning result can carry an opaque resource or a named alternative. A stored p
 
 #### Constructing and matching variants
 
-A nominal variant declares named alternatives with zero or more typed fields. For example, `sealed variant Replacement<K> = Inserted | Displaced key:K | Refused key:K` lets the declaring module introduce cases and lets client modules match them. A public `variant` also exposes its constructors. A `private variant` restricts introduction and matching to its module.
+A nominal variant declares named alternatives with zero or more typed fields. A source header records whether `pub` exports the type name. Core separately checks access to fields and constructors at the module boundary. The physical header uses `private` for an opaque representation. For example, `sealed variant Replacement<K> = Inserted | Displaced key:K | Refused key:K` lets the declaring module introduce cases and lets client modules match them. A public `variant` also exposes its constructors. A `private variant` restricts introduction and matching to its module.
 
 Within one case, a type applies to the preceding untyped payload names. In `private variant Node = Leaf | Branch left right:Box<Node>`, a `Branch` holds two boxes in the order written. Each group must end in a type before the next `|` or the end of the declaration. Every field must be live and names must be unique within the case.
 
@@ -1243,7 +1247,7 @@ Surface `struct` uses the ordinary Core record representation with
 compiled package clients receive the same record as with an
 explicit declaration.
 
-In a line-oriented storage product, consecutive field names may share the type on the last name. For example, `record Cursor repr C start count:word tag:u8 derive copy forget` declares two word fields followed by one byte. Each field keeps its position, layout and permissions. Every group must end in a typed field. All names must be distinct across the product.
+In a line-oriented storage product, consecutive field names may share the type on the last name. For example, `record Cursor repr C start count:word tag:u8 derive copy forget` declares two word fields followed by one byte. Each field keeps its position, layout and permissions. Each group reaches Core with a typed final field. Surface resolves an omitted type from `places: T` and expands a group such as `..Channels:u8` in collection order. All names must be distinct across the product.
 
 A child field can expose the names of selected members. In `bounds(start limit):Span`, both `start` and `limit` must be fields of `Span`, and neither may name another field or selection of the parent. A lone `*` in `bounds(*):Span` selects every directly stored field in declaration order. It excludes projections declared by `Span`, and the same uniqueness and visibility rules apply. Storage and construction use the single `bounds` field. A Surface access to `page.limit` resolves to the same checked path as `page.bounds.limit`.
 
@@ -4649,7 +4653,9 @@ Core checks the captures, mobile types and ordinary exit states of joined worker
 <a id="vc-020"></a>
 ### VC-020 - Both layers evolve under one contract
 
-For changes to draft 490 programs and checkout commands, see the [source migration guide](../../docs/migration.md). Follow the [CPU compatibility policy](../../docs/spec/CPU.md) for source upgrades, native headers, archives and persistent data. Source edition, build target and native ABI are separate compatibility choices.
+Each Vive 1.x compiler and matching standard library MUST build every valid program from every earlier 1.x release unchanged. On the same supported target with the same application dependencies, grants and inputs, observable behavior MUST satisfy the earlier contract. This applies to Surface, handwritten Core and their supported host interfaces.
+
+Standalone files use language 1. Each source [package](../../core/design/packages.md#choose-a-language-and-compiler-release) MUST declare `language = "1"`. The package's own version and optional `min_compiler` have separate meanings. See the [source migration guide](../../docs/migration.md) for draft programs and the [CPU compatibility policy](../../docs/spec/CPU.md#compatibility-policy) for release obligations and the separate rules for native artifacts, archives and persistent data.
 
 The paired specs and shared manifest describe one reviewed contract revision. Any change to observable semantics, input/output contexts, capabilities, private visibility, host transport or supported admission paths requires a paired review and conformance update. Pure placement/performance changes may preserve the contract but must not inherit unrelated new proof claims.
 

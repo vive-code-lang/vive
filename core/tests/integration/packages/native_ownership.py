@@ -11,8 +11,8 @@ def ownership(work):
     owner, client = work/"owner", work/"caller"
     owner.mkdir()
     client.mkdir()
-    (owner/"vive.toml").write_text('[package]\nname="owners"\nversion="1"\n')
-    (client/"vive.toml").write_text('[package]\nname="caller"\nversion="1"\n[dependencies]\nowners={path="../owner"}\n')
+    (owner/"vive.toml").write_text('[package]\nlanguage="1"\nname="owners"\nversion="1"\n')
+    (client/"vive.toml").write_text('[package]\nlanguage="1"\nname="caller"\nversion="1"\n[dependencies]\nowners={path="../owner"}\n')
     consume = owner/"lib.vive"
     consume.write_text("proc consume in token:owner x:word ok x err token x\n  drop token\n  return ok\nend\n")
     (client/"lib.vive").write_text("proc finish in token:owner x:word ok x err x\n  call consume token x ?\n  return ok\nend\n")
@@ -28,7 +28,7 @@ def partial_write(work):
     provider, client = work/"getter", work/"observer"
     provider.mkdir()
     client.mkdir()
-    (provider/"vive.toml").write_text('[package]\nname="getter"\nversion="1"\n')
+    (provider/"vive.toml").write_text('[package]\nlanguage="1"\nname="getter"\nversion="1"\n')
     (provider/"lib.vive").write_text("""proc read in data:bytes count:word out?:word ok = out err =
   locals value:word
   bytes.load value data 0 ?
@@ -57,6 +57,7 @@ failed: fault
 end
 """)
     manifest = ('''[package]
+language="1"
 name="observer"
 version="1"
 [exports]
@@ -133,7 +134,7 @@ def logical_results(work):
     provider, app, cache = work/"update", work/"counter", work/"counter-cache"
     provider.mkdir()
     app.mkdir()
-    (provider/"vive.toml").write_text('[package]\nname="update"\nversion="1"\n')
+    (provider/"vive.toml").write_text('[package]\nlanguage="1"\nname="update"\nversion="1"\n')
     step = provider/"lib.vive"
     step.write_text("""places: word
 fn step(?right, edit count, ?left) -> left right ! left
@@ -149,7 +150,7 @@ fn observe(n) -> first second count
   on fail return
   first, second = step(edit count)?
 """)
-    manifest = '[package]\nname="counter"\nversion="1"\n[exports]\nobserve="vive_observe"\n[dependencies]\n'
+    manifest = '[package]\nlanguage="1"\nname="counter"\nversion="1"\n[exports]\nobserve="vive_observe"\n[dependencies]\n'
     invoke(provider, cache, "pack", "-o", work/"update.vpkg")
     for mode, dependency in (("source", 'path="../update"'), ("archive", 'artifact="../update.vpkg"')):
         config = manifest + 'update={' + dependency + '}\n'
@@ -178,9 +179,9 @@ def split_frames(work):
     cuts, user = work/"cuts", work/"lend"
     cuts.mkdir()
     user.mkdir()
-    (cuts/"vive.toml").write_text('[package]\nname="cuts"\nversion="1"\n')
+    (cuts/"vive.toml").write_text('[package]\nlanguage="1"\nname="cuts"\nversion="1"\n')
     (cuts/"lib.vive").write_text("proc visit in left:mutslice<word> right:mutslice<word> out?:word ok = out err =\n  slice.len out right\n  return ok\nend\n")
-    (user/"vive.toml").write_text('[package]\nname="lend"\nversion="1"\n[dependencies]\ncuts={artifact="../cuts.vpkg"}\n')
+    (user/"vive.toml").write_text('[package]\nlanguage="1"\nname="lend"\nversion="1"\n[dependencies]\ncuts={artifact="../cuts.vpkg"}\n')
     (user/"lib.vive").write_text("""proc split_reader in data:buffer<word> cut:word out?:word ok = out err =
   split.call visit data cut out ?
   return ok
@@ -234,7 +235,7 @@ def resident_queue(work):
 def saved_move(work):
     src = work/"saved-move"
     src.mkdir()
-    (src/"vive.toml").write_text('[package]\nname="banks"\nversion="1"\n[bin]\nsaved="main"\n')
+    (src/"vive.toml").write_text('[package]\nlanguage="1"\nname="banks"\nversion="1"\n[bin]\nsaved="main"\n')
     (src/"lib.vive").write_text("""proc relay in src:f64 dst?:f64 ok dst err =
   move src dst
   return ok
@@ -255,7 +256,7 @@ end
     subprocess.run([exe], check=True)
 
     # Swapping private values alone cannot observe a caller's saved stack.
-    (src/"vive.toml").write_text('[package]\nname="banks"\nversion="1"\n[exports]\nrotate="vive_rotate"\n')
+    (src/"vive.toml").write_text('[package]\nlanguage="1"\nname="banks"\nversion="1"\n[exports]\nrotate="vive_rotate"\n')
     (src/"lib.vive").write_text("""private fn swap(a b:f32) -> x y:f32
   x = b
   y = a

@@ -240,23 +240,23 @@ def arithmetic (t : Token) (x y : String) (dest : Option String := none)
     return out
   let some parsed := IntegerOp.parse? t.text | problem t "expected an integer operator"
   let op := if (← get).logical.any (·.arithmetic.word == .wrapping) then parsed.wrapping else parsed
+  let checked := op matches .add | .sub | .mul | .div | .rem | .shiftL | .shiftR
   if !wordOnly then
     let types := (← get).shapes
     let left ← placeType x
     let right ← placeType y
-    let operand := types.fixedOperation? t.text left right
-    if let some ty := operand <|> (← dest.mapM integerType?).join then
+    let context := (← dest.mapM placeType).join <|> expected
+    if let some ty := types.fixedOperation? t.text left right context then
       let opcode := op.fixedOpcode
-      let checked := (Core.IntFn.parse? opcode).any (·.checked)
       let compute := fun dst a b => emit s ([opcode,dst,a,b] ++ if checked then ["?"] else [])
-      return ← scalarResult s ty dest expected fun dst => do
+      return ← scalarResult s ty dest expected fun dst => numericChecks s checked do
         if (IntegerOp.shift? t.text).isSome then
           let shift := if types.isWord ty then fun out a b => do
             discard <| Observe.calculate t a b (wordArithmetic s op a b (some out))
           else compute
           types.shift checked ty left right dst x y freshSlot (integerInto s) shift
         else compute dst x y
-  Observe.calculate t x y (wordArithmetic s op x y dest)
+  numericChecks s checked (Observe.calculate t x y (wordArithmetic s op x y dest))
 
 /-- The byte operation checks the entire field. Its implicit offset must
     still be an exact product in a wrapping arithmetic scope. -/

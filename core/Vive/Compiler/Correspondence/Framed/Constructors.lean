@@ -63,10 +63,10 @@ def recordItems (site : Site) (args : List Input) (ty : String) (record : Surfac
   let s ← get
   let expand := fun fields defaults => do
     let target := Surface.Frame.constructorCall? defaults
-    let args ← liftM (Input.grouped (inputGroups ctx) target args fields (·.1) (fun _ _ => "") (visibleInput s))
+    let args ← liftM (Input.grouped (inputGroups ctx) target args fields (·.1) (fun _ _ => ""))
     let args ← liftM (Input.constructorOperands site defaults fields args)
     if let some gap := args.find? (fun x => x.spelling == "..") then
-      let field ← liftM <| Input.inferred s.scope.fieldNames (sourceFields ctx s) args gap.term.site target (visibleInput s)
+      let field := Input.inferred s.scope.fieldNames (sourceFields ctx s) args gap.term.site target
       liftM (forwarded (Input.positional args) (fields.map fun f => field f.1 (fun _ => "") true) Input.spelling)
     else pure args
   record.prepare ty (operandHints ctx s) expand

@@ -59,7 +59,7 @@ fragment add_fields(item:Point, sum)
 fn caller(n:word) -> x y total:word
   let p:Point = .(n, 7)
   sum := 0
-  add_fields(p, sum)
+  expand add_fields(p, sum)
   let q:Point = .(static for field in [p.y p.x] => field)
   return q.x, q.y, sum
 """, [WORD])
@@ -107,20 +107,22 @@ instantiate Total(Span::Last.stop)
 
     def test_computed_static_bounds(self):
         fn = self.export("""codes Level = A B C
-static for i in Level::B..Level.len
+static for i in Level::B..=Level::C
   fn param_{i} -> out:word = i
 static codes Items =
-  static for i in ..(Level.len + 1)
+  static for i in ..=Level.len
     Item{i}=i
 fn pair(x y:word) -> out:word = x *% 10 +% y
 fn caller -> count pairValue total:word
   static n := 4
-  acc := 0
+  acc := 1
+  static for i in u64.max..=u64.max
+    acc +%= i
   static for n in ..(if n > 0 then n - 1 else 1 / 0)
     acc +%= n
   static for k in Level.len..(2 + n)
     acc +%= k
-  result := pair(static for k in (Level.len - 1)..n => k)?
+  result := pair(static for k in (Level.len - 1)..=(n - 1) => k)?
   return Items::Item3, result, param_2()? +% acc
 """, [])
         assert observe(fn) == (3, 23, 17)
@@ -216,13 +218,13 @@ fragment Visit item total
     total +%= amount
 fragment Outer(index:word, dest) local items
   let items:word[2] = [7 9]
-  Visit(items[index], dest)
+  expand Visit(items[index], dest)
 fn caller(i:word) -> first second third:word
   sum := 0
-  Outer(i, sum)
+  expand Outer(i, sum)
   prior := sum
   static n := 3
-  Visit(n, sum)
+  expand Visit(n, sum)
   return prior, sum, generated()?
 """, [WORD])
         assert observe(fn, 0) == (11, 18, 54)
@@ -295,84 +297,26 @@ static for name scale in [(caller,100)]
         site.write_text(source.replace("score, .., step", "score, .., .., step"))
         self.assert_rejected([NATIVE, "export", site, "caller", "vive_caller"], f"{site}:6:")
 
-    def test_static_callee_scope(self):
-        fn = self.export("""codes Ops = chosen
-private fn chosen()
-  return
-fragment pick()
-  x +%= 1
-fn caller() -> a b c:word
-  x := 0
-  static if 1
-    static pick := nameof(Ops, 0)
-    pick()
-  a = x
-  pick()
-  b = x
-  static for {pick} in [1]
-    pick()
-  return a, b, x
-""", [])
-        assert observe(fn) == (0, 1, 2)
-
-    def test_direct_fragments(self):
-        (self.work / "provider.vive").write_text("""fragment step dst amount
-  dst += 2 * amount
-fragment Rows entries columns
-  static for columns in entries
-    ..body
-fragment nested left right amount
-  expand step left amount
-  step right amount
+    def test_explicit_fragment(self):
+        (self.work / "rules.vive").write_text("""fragment bump dst
+  dst +%= 7
+fragment twice dst
+  expand bump dst
+  expand bump dst
 """)
-        source = """imports provider
-places: word
-fragment plus dst amount
-  dst += amount
-fragment set dst amount
-  dst += 3 * amount
-fragment Install dst
-  if dst > 0
-    let plus = fn(seed amount:word)
-      dst = dst +% seed +% amount
-    ..body
-fragment Twice dst amount
-  plus(dst, amount)
-  expand plus dst amount
-fragment Finish
-  return result, left, right
-private step dst amount
-  guard amount != 0
-
-fn caller val n -> final used good
-  result := 0
-  set result 1
-  plus result n
-  step result n ?
-  expand step result n
-  expand set result n
-  static for item in [
-    plus step
-  ]
-    result += 1
-  left := 1
-  right := 1
-  nested(left, right, n)
-  Install(left)
-    plus right n
-    Twice right n
-  plus right n
-  let Twice = fn(a b:word) /* This binding shadows
-                              the earlier fragment. */
-    result = result +% a +% b
-  Twice(left, right)
-  Rows [3 9, 4 1, 4 2] (key, increment)
-    if key == n
-      result += increment
-  Finish()
+        source = """imports rules
+private fn bump(edit dst:word)
+  dst +%= 1
+fn caller(n:word) -> before after last:word
+  out := n
+  bump(edit out)?
+  first := out
+  expand twice out
+  return n, first, out
 """
-        fn = self.export(source, [WORD])
-        assert observe(fn, 4) == (58, 19, 9)
+        assert observe(self.export(source, [WORD]), 2) == (2, 3, 17)
+        self.source.write_text(source.replace("expand twice out", "twice(out)"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "twice")
 
     def test_static_masks(self):
         (self.work / "flags.vive").write_text("codes Role = Busy=3 Ready=9 Last=63\n")

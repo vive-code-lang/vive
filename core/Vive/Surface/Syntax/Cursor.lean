@@ -16,7 +16,6 @@ structure Cursor where
   recordHeads : Bool := false
   statementHeads : StatementHeads := {}
   placeNames : Std.HashSet String := {}
-  procedureNames : Std.HashMap String String := {}
   collectedCalls : Option (List String) := none
   logicalFrame : Bool := false
   fieldNames : NamedPlaces := {}
@@ -31,7 +30,7 @@ def Cursor.placeExpr (c : Cursor) (t : Token) : Expr :=
   | some path => path.expression t
 
 def Cursor.hasPlace (c : Cursor) (name : String) :=
-  c.placeNames.contains name || c.procedureNames.contains name
+  c.placeNames.contains name
 
 /-- Field labels and vacant arguments can be place names before any
     local of that name exists. Expression heads still use `hasPlace`

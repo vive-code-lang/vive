@@ -18,25 +18,18 @@ structure ItemBinder where
   mode : ItemMode := .fresh
 
 def itemBinder : Parse ItemBinder := do
-  if let some (item,fields) ← openingBefore? none then return {item,fields}
-  if (← Surface.peekAt 1).text != "in" then
-    if ← Surface.accept "set" then return {item := ← parseName, mode := .assign}
-    if ← Surface.accept "place" then
-      if let some (item,fields) ← openingBefore? none then return {item,fields,mode := .place}
-      return {item := ← parseName, mode := .place}
-  return {item := ← parseName}
+  let next := (← Surface.peekAt 1).text
+  let mode ← if next == "in" || next == "(" then pure ItemMode.fresh
+    else if ← Surface.accept "set" then pure .assign
+    else if ← Surface.accept "place" then pure .place
+    else pure .fresh
+  if let some (item,fields) ← openingBefore? none then return {item,fields,mode}
+  return {item := ← parseName, mode}
 
-/-- An item mode introduces a group, like a mode in a parameter list. -/
+/-- Each mode belongs to the item that follows it. -/
 def traversalItems : Parse (ItemBinder × Array ItemBinder) := do
   let first ← itemBinder
-  if (← Surface.peek).text == "in" then return (first,#[])
-  let items ← manyWhile (·.text != "in") itemBinder
-  let mut mode := first.mode
-  let mut rest := #[]
-  for item in items do
-    if item.mode != .fresh then mode := item.mode
-    rest := rest.push {item with mode}
-  return (first,rest)
+  return (first,← manyWhile (·.text != "in") itemBinder)
 
 private def collectionOperand (names : Std.HashSet String) : Parse Expr := do
   let marker ← Surface.peek

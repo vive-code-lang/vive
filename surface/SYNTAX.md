@@ -435,10 +435,9 @@ In `fn fault(kind:word, detail:word=0)`, a call to
 `fault(kind)?` supplies zero for the detail. Use `fault(kind, pc)?`
 to include a location. A group such as `low high:u8=u8.max` supplies
 255 for each omitted value. `fault(..)?` takes `kind` from the caller and
-uses a visible `detail` or its declared default. If `..p:Inputs`
-contains only `kind`, `fault(..p)?` uses that same default.
-`fault(..p detail: pc)?` overrides it. A range over a record still
-requires each selected field. For a single named result, a binding
+uses zero for `detail`. If the record or input group `p` contains
+only `kind`, `fault(..p)?` uses that same default.
+`fault(..p, detail: pc)?` overrides it. For a single named result, a binding
 such as `sold = quote(..)?` selects the logical inputs and their defaults.
 A physical invocation supplies its full frame. In a braced `proc`,
 `(val x y:word, low? high?:word)` passes two words by value and
@@ -452,11 +451,11 @@ In a logical call, you can name inputs after any positional inputs.
 Write each name once, in declaration order. With
 `fn price(seed:word, fee:word=7, scale:word=2)`,
 `price(seed, scale: 5)?` uses a fee of 7 even if the caller has a local
-`fee`. Write `price(seed, .., scale: 5)?` to use that local.
+`fee`. Write `price(.., fee: fee, scale: 5)?` to use that local.
 
 ### Give record fields a default
 
-An ordinary `record` or `struct` can declare the usual value of an
+A `record`, `resource` or `struct` can declare the usual value of an
 integer field. Here `stride` defaults to one for a contiguous span.
 The caller supplies `first` and names `count` after the omitted field.
 
@@ -480,15 +479,16 @@ declaration. In `Span<T>`, `stride` has the known `word` domain, and
 
 A group shares its default. Given `struct Cursor index offset:word=0`,
 write `Cursor()` or `let cursor:Cursor = .()` to start with both fields
-zero. `Cursor(..)` uses a visible `index` or `offset` before its default.
-`Cursor(..row)` takes those values from `row`. `Cursor(..0)` explicitly
-supplies zeros even when the declaration gives other defaults.
+zero. `Cursor(..row)` takes each field from `row` if present.
+Missing fields use their defaults. `Cursor(..0)` explicitly supplies
+zeros even when the declaration gives other defaults.
 
 ### Forward arguments by name
 
 A standalone logical call such as `add_to(.., word(n), field.x)?`
-forwards matching input names, including their declared modes, then
-evaluates the supplied arguments. For a procedure with only inputs,
+forwards required names, including edits and borrows, then
+evaluates the supplied arguments. Write `item: move item` to transfer
+an existing place. For a procedure with only inputs,
 the short call can widen a value or read a field before its owner is
 edited. For example, these two calls have the same meaning.
 
@@ -513,12 +513,10 @@ For `fn count(data:&buffer<u8>, limit:word) -> n:word`,
 `limit`. The same rule applies to `count(..)` when `data` is a local
 owner or an opened field. An existing reference passes through unchanged.
 
-`count(..packet ..)?` looks for each input among the fields of `packet`.
-The trailing `..` supplies a caller's place when the field is missing.
-A stored `packet.limit` takes precedence over a local `limit`. If
-`packet.limit` [names a nested field](#declare-a-record-layout) and
-a local `limit` names a different place, the compiler asks you to
-choose. Write `count(..packet .., limit: limit)?` to keep the local.
+`count(..packet)?` uses `packet.data` and `packet.limit`, including
+[selected nested fields](#declare-a-record-layout). Write
+`count(..packet, limit: limit)?` to use the local `limit`. A missing
+required field needs an explicit argument.
 
 Ranges and overrides with simple values can share a group. For example,
 `count(.. limit: n)?` forwards the local `data` and supplies `n` for
@@ -529,7 +527,6 @@ compound operands, as in `count(..packet, limit: n + 1)?`.
 
 For two signature groups, write `score(..a ..b)?` or
 `score(..a, ..b)?`. The space before `..b` starts a new operand.
-Keep a fallback marker with its source, as in `..a..`.
 
 To pass the same literal to several inputs, write `..3` or `..0`.
 For a method with four scalar inputs, `pair.score(..3 5)?` means
@@ -634,7 +631,8 @@ captured position.
 
 With [byte layouts](../core/std/byte_layouts.vive) imported, use
 `place next = data.LE16[i + 1]` to name the next 16-bit cell.
-`place next = data.u16le[i + 1]` starts one **byte** past offset `i`.
+`data.u16le[i + 1]` selects the same cell. Use
+`place next = data.u16le[@i + 1]` to start one **byte** past offset `i`.
 See [worked examples](../core/tests/integration/source_forms/logical_calls/places.py).
 
 To pass a different step without writing `meter.counter.step`, use
@@ -644,8 +642,8 @@ order. You can rename an output on either exit the same way.
 You can also name trailing operands without `..`. Supply every destination.
 For `fn read(x:word, scale:word=2) -> value:word ! code:word`,
 `if try read(x, value: n, code: reason)` uses scale 2 and binds `n` on
-success or `reason` on refusal. With `if try read(x, .., value: n, code: reason)`,
-a visible `scale` takes precedence over 2. The same defaults and labels
+success or `reason` on refusal. A bare range also supplies 2. Write
+`scale: scale` to pass a visible place. The same defaults and labels
 work in a tested method such as `if try meter.read(x, value: n, code: reason)`.
 Names such as `view` can denote a field in `page.view` or a fresh
 destination in `if try page.read(value: view)`.
@@ -770,24 +768,20 @@ it. Use `move row` to transfer an existing local.
 
 ### Return one value
 
-Write `-> word` or `-> Point` to return one unnamed value.
+For one unnamed result, put its type after the closing parenthesis.
 
 ```vive
-struct Point x y:word
-fn point x y:word -> Point = .(..)
-fn origin(): Point = point(0, 0)?
+record Point x y:word derive copy forget
+fn point(x y:word):Point => .(..)
+pub fn origin():Point => point(0, 0)?
 ```
 
-A single builtin type, capitalized name or compound type such as
-`&Point@src` works after `->`. A declared place wins if it has the
-same name. Use `-> :T` to force a type, including a lowercase alias.
-With parenthesized inputs, `): T` also works. Use `=>` for the default
-place type. A framed call supplies an unnamed destination by position.
+`origin()` returns a point with both coordinates zero. A physical
+invocation supplies the unnamed destination by position.
 
-Use `-> count:word` to name a result that callers can forward. Under
-`places: word`, `-> count` is enough. If an older procedure used
-`-> bytes` to name a word count, write `-> bytes:word` to keep its
-name and type.
+Use `-> count:word` to name a result. Under `places: word`, `-> count`
+is enough. Even `-> Point` names a word result in that scope. To
+return a borrowed point, write `(src:&Point):&Point@src`.
 
 `vive signature` leaves the result unnamed. In its call examples
 it chooses a fresh destination, even when an input is named `result`.
@@ -797,7 +791,7 @@ computes it. To share the result type, write `signature Read(x): word`
 and `fn peek: Read = x` under `places: word`.
 
 After a result written in the header, use `=` or `=>` for an inline
-body. For example, `fn next n:word -> word => n +% 1` wraps at the
+body. For example, `fn next(n:word):word => n +% 1` wraps at the
 largest word. A named signature such as `fn next: Step` uses `=`.
 
 An indented function with one anonymous result can end with a value
@@ -958,10 +952,24 @@ remaining inputs by name. A computed argument works too, as in
 `dimensions(x + 1, y, ..)?`. Use an explicit assignment when the
 caller needs different names.
 
-With `=`, different branches can fill the same procedure-local places.
-With `:=`, the names belong to the current block. Spaces can separate
-simple destination names in both braced and indented functions. In a
-braced body, write `a b := pair(x 3)?;` to bind two fresh results.
+Use `=` for a place already in scope, including a vacant output.
+To share a local across branches, declare it before the branch.
+
+```vive
+pub fn choose(n:word):word
+  let answer:word
+  if n == 0
+    answer = 7
+  else
+    answer = n
+  return answer
+```
+
+Both paths initialize `answer`. Writing `answer := 7` in the first
+branch would bind an inner local and leave the outer place vacant.
+A misspelling such as `anser = n` is an error.
+
+Use `a b := pair(x 3)?` to bind two fresh results in the current block.
 On the right, and after `return` or `fail`,
 use the same positional groups as in calls. For example, `a b = b a`
 reads both values before swapping them. This works for [records with
@@ -981,11 +989,11 @@ independent positions.
 
 ```vive
 fn read_rgb(src:bytes, r g b:word) -> red green blue:f32
-  red green blue = f32.from_bits(src.u32le[4 * each [r g b]])?
+  red green blue = f32.from_bits(src.u32le[each [r g b]])?
 ```
 
 This reads positions `r`, `g` and `b` in order. In the
-[dot product](../core/std/dot_product.vive), `each [a b].u16(big)[at]`
+[dot product](../core/std/dot_product.vive), `each [a b].u16(big)[@at]`
 reads two buffers at one position in the selected byte order. With two columns,
 `each [x y] + each [dx dy]` means `x + dx, y + dy`. Give each
 destination one cell in every column. A cell can be a name, a field
@@ -1021,8 +1029,8 @@ Use `place` when you need to keep referring to the original fields.
 
 One name works the same way. If `row.count` is a `u8`,
 `count := ..row` binds a local `u8`. With `count = ..row`,
-an existing destination keeps its type. A fresh destination is a
-`word`, so adding one to 255 gives 256. [Worked example](../core/tests/integration/tooling/forward.vive)
+the destination keeps its type. To add one to 255 and get 256,
+bind `count := word(row.count)`. [Worked example](../core/tests/integration/tooling/forward.vive)
 
 ### Construct records from named inputs
 
@@ -1268,7 +1276,7 @@ Given `signature Offer(take box:buffer<word>)`, a procedure with
 `(..left:Offer, ..right:Offer) -> left.box ! right.box` returns the
 left buffer on success and the right buffer on refusal. The caller
 gets each buffer back in its original place. If a path also names an
-imported type, write `-> :module.Type` to select the type. In the body,
+imported type, write `(inputs):module.Type` to select the type. In the body,
 `let value:m.Row = m.Row(m.Row)` selects the type, its constructor,
 and the input in that order.
 
@@ -1417,32 +1425,33 @@ If you previously opened `job(start limit)`, those names follow each new
 value. An empty loop leaves `job` unchanged.
 
 To read corresponding items from several collections, give the item names
-and the collection paths in the same order. The first source sets the
-default extent. Put `where` after the inputs and any bounds to run the
-body only when a condition holds.
+and the collection paths in the same order. Without `over`, a length
+mismatch refuses before the first visit. Put `where` after the inputs
+and any bounds to filter visits.
 
 ```vive
 fn apply samples factors:word[] edit dst:mutview<word>
-  for sample factor place output in samples factors dst where sample
+  for sample factor place output in samples factors dst where sample != 0
     output = sample *% factor
 ```
 
 Both inputs are read before the condition. A zero sample skips the
-output access, even when `dst` ends before `samples`. If a zero should
-also skip the factor read, use `for sample place factor output` instead.
+output access. Use `for sample place factor place output` to defer
+both the factor read and the output write.
 The filter can use any condition you would put in an `if`, including
 `where try find key value` to bind a result for the body.
 
 Use `for i, sample factor in samples factors` to name the absolute index.
-Each reached read or write checks its own bounds. When a later item is
-missing, previous writes survive. Use `set` to assign existing locals or
-`place` to select elements lazily. A mode applies to the items that
-follow it, so `for set x y in left right` assigns `x` then `y`.
+Use `over ..samples.len` to visit all samples even when lengths differ.
+Each reached read or write checks its own bounds. If an access refuses,
+previous writes survive. A mode applies to one item, so
+`for set x y in left right` assigns the existing `x` and creates a fresh `y`.
 [Paired traversal](../core/tests/integration/source_forms/logical_calls/traversal.py)
 
 With byte storage, choose a layout for each collection. For example,
 `for delta place balance in changes.u16le totals.u32be` reads each
-two-byte change. A body of `if delta != 0 then balance += delta` reads and
+two-byte change. The lengths count complete cells in each layout. A body
+of `if delta != 0 then balance += delta` reads and
 writes the corresponding four-byte total only for nonzero changes.
 The [product loop](../core/tests/integration/packages/ambient/client.vive)
 uses this form with three layouts.
@@ -1467,7 +1476,7 @@ in bytes and signed byte pitch.
 
 ```vive
 for i in ..rows
-  ByteWindows rows i
+  expand ByteWindows rows i
     bytes src inputs start width pitch,
     mutbytes dst outputs 0 width width
   for j in ..width
@@ -1848,6 +1857,8 @@ callers cursors and disjoint edits. [Access checks](../core/tests/integration/pa
 
 ### Declare a record layout
 
+Use `pub` to publish a type name. For example, `pub opaque record Meter read stamp:word secret:word` lets a client read the stamp on a meter it receives. It cannot create a meter, change its stamp or read its secret. A `pub sealed variant` lets a client match cases that only the defining file can construct. Use `pub opaque variant` when clients must go through your operations to inspect a case.
+
 Consecutive fields in a [place record](spec/SPEC.md#open-records-and-borrow-their-fields)
 can share one type. In `record Cursor repr C start count:word tag:u8`,
 the two words keep their names and positions in the C layout. A leading
@@ -1864,8 +1875,7 @@ To give a nested field a name on its parent, list it after the child name.
 For `struct Page bounds(start limit):Span tag:u8`, an edit to `page.limit`
 writes `page.bounds.limit`. The constructor takes a span and a tag.
 A call such as `resize(..page)` can take its `limit` from that nested field.
-If you also have a local `limit`, choose `resize(..page .., limit: page.limit)`
-or `resize(..page .., limit: limit)`.
+To use a local `limit` instead, write `resize(..page, limit: limit)`.
 A package that imports `Page` sees the same field names. Removing
 a selection requires updating callers that use its short name.
 
@@ -1879,15 +1889,16 @@ field groups below it. Put any `derive` clause on the last indented line.
 
 ```vive
 places: word
-struct Cursor
+record Cursor repr C
   start count
   tag:u8
+  derive copy forget
 ```
 
 The `places:` default supplies the type for the last group on each
-`struct` line when the annotation is omitted. Here `start` and
+record or resource line when the annotation is omitted. Here `start` and
 `count` are words, and `tag` is a byte. You could also write
-`struct Cursor start count:word tag:u8` on one line.
+`record Cursor repr C start count:word tag:u8 derive copy forget` on one line.
 
 When a static table already lists the fields in layout order, use its
 first column directly. For example, the [pixel encoder](../core/examples/byte_pixels.vive)
@@ -1897,13 +1908,13 @@ uses the same names to declare the record and to pack each channel.
 static table Fields
   red 5 3, green 2 3, blue 0 2
 
-struct Pixel ..Fields:u8
+record Pixel repr C ..Fields:u8 derive copy forget
 ```
 
 This declares `red green blue:u8`. A code family supplies its labels
 in declaration order, even when their numeric values are out of order.
 Use an earlier or imported collection and give the group an explicit
-type. Each label must be a field name unique within the struct.
+type. Each label must be a field name unique within the record or resource.
 Changing the row order changes the C layout and positional constructor.
 
 `struct Cursor` requests the layout and permissions of
@@ -2365,8 +2376,8 @@ Each copy is checked against the actual field type.
 
 For numbered names, `static for i in ..4` binds `i` to 0, 1, 2 and
 3. Write `w{i}` to select `w0` through `w3` in order. Use `1..4`
-to start at `w1`. The upper bound is always exclusive. A code or property
-can supply either bound, as in `Span::First..Span::Last` or `1..Color.len`.
+to start at `w1`. Write `1..=4` to include `w4`. A code or property
+can supply either bound, as in `Span::First..=Span::Last` or `1..Color.len`.
 Put calculations in parentheses, as in `static for j in ..(width / 2)`.
 For the next word in a ring, use `w{(i + 1) % 4}`.
 Without a name, `{(4 * i)}`
@@ -2933,18 +2944,17 @@ from index zero. The byte window opens once, before the loop. Use
 `src[start,size].bytes` to visit every byte, including the tail.
 [Executable example](../core/tests/integration/source_forms/logical_calls/windows.py)
 
-For a sequence of `u8`, write `data.u32le[at]` to read four bytes at
+For a sequence of `u8`, write `data.u32le[@at]` to read four bytes at
 byte offset `at` as one little-endian word. Use it on an array, a
 buffer, a borrowed slice or a view. An editable array, buffer or view
-also accepts `data.u32le[at] = value`. No copy of the sequence is needed.
+also accepts `data.u32le[@at] = value`. No copy of the sequence is needed.
 If `value` is a `u32`, write it directly. The store can also use a
 fresh result such as `data[at] = encode(pixel)?`. Arithmetic keeps its
 original width, and a value too large for the field still refuses.
 
-If your index counts whole cells, import
-[byte_layouts.vive](../core/std/byte_layouts.vive) and use `data.LE32[i]`.
-Cell 1 starts at byte 4. If the starting position is measured in bytes,
-use `src.LE32[@pos + stride]`. The entire sum is a byte offset. With a
+Use `data.u32le[i]` to count cells. Cell 1 starts at byte 4.
+The aliases in [byte_layouts.vive](../core/std/byte_layouts.vive) keep
+the same units. In `src.LE32[@pos + stride]`, the entire sum is a byte offset. With a
 parameter `row:LE32`, write `row[pos]` for a cell or `row[@pos]` for a
 byte offset. On `01 02 03 04 05`, `row[@1]` reads `0x05040302`.
 `row[1]` and `row[@2]` both refuse because fewer than four bytes remain.
@@ -3002,6 +3012,17 @@ to test for zero.
 [Integer conditions](../core/tests/integration/integers/kernels.vive)
 
 ### Choose arithmetic defaults
+
+By default a failed integer operation or conversion refuses. To end the
+computation on such a failure, pin the function to `[trap]`.
+
+```vive
+pub fn step [trap] (n:u8):u8 => n + 1
+```
+
+`step(254)` returns 255. At 255 the addition faults and unwinds the call
+stack, bypassing `on fail`. An explicit `+%` still wraps. A failed bounds
+check or a refused call inside `step` would still use its refusal handler.
 
 To set both the type of unannotated places and the arithmetic mode, write
 `defaults word wrapping`. This is equivalent to `places: word` followed by
@@ -3136,9 +3157,9 @@ Without a receiving type, `delta := -4` and `low := i64.min` bind an
 Vive evaluates inputs in order. In `digits(state, word(x))`, the
 conversion cannot change `state`. In `digits(state, word(Tick(edit state)))`,
 the first input keeps its original value because `Tick` can change it.
-If a visible procedure uses a type’s name, the procedure takes precedence
-in a call. Both logical `fn` and physical `proc` expressions support
-`word(x)` and `Word(x)`. Use the unbound spelling for the conversion.
+Use `word(x)` for an unsigned 64-bit conversion. A transparent alias
+such as `type Count = word` gives `Count(x)` the same conversion.
+The name `Word` refers to your own declaration.
 
 You can widen both the arguments and the result of a call.
 
@@ -3189,7 +3210,11 @@ Each copy of the loop body uses the literals for its own format.
 Use `flags & ~mask` to clear the bits selected by `mask`.
 The complement keeps the operand’s width. With a `u8` called `b`,
 `word(~b)` flips eight bits and then widens. `~word(b)` flips all
-64 bits. With a signed integer, `~x` equals `-1 - x`.
+64 bits. Literal arithmetic takes its width from a typed peer or
+destination. For example, `b ^ ~0` uses the same mask as `b ^ 255`.
+A shift count is independent. In `step := 1 << b` the data defaults
+to a word, so `b = 8` gives 256. With a signed integer, `~x` equals
+`-1 - x`.
 The [library's finiteness test](../core/std/ieee_bits.vive) uses
 `F.inf.bits` to test for an all-ones exponent.
 
@@ -3217,12 +3242,12 @@ Select a range first when the **whole record** must fit.
 
 ```vive
 fn increment(edit data:buffer<u8>, start:word)
-  data[start,12].u16be[2] += 1
+  data[start,12].u16be[@2] += 1
 ```
 
 This checks all 12 bytes before reading the two-byte field at offset 2.
 It leaves the record unchanged on a short input or a value above 65,535.
-A direct store such as `data.u32le[0] = data.u32le[4]` reads its value
+A direct store such as `data.u32le[0] = data.u32le[1]` reads its value
 before taking an exclusive loan for the write.
 
 For consecutive fields, use `read data[at] u16be(a, b)` or
@@ -3333,16 +3358,14 @@ fragment Count(row, size)
   row.bytes_seen += size
 
 fn observe(edit total:Tally, edit rows:mutview<Tally>, i size:word)
-  Count(total, size)
-  Count(rows[i], size)
+  expand Count(total, size)
+  expand Count(rows[i], size)
 ```
 
-In a logical function, write `Count(total, size)` or `Count total size`
-on its own row. Use `Name()` for a fragment without arguments. Omit
-the trailing `?`. The inserted statements use the caller’s refusal path.
-A procedure, local function or bare static binding of the same name
-takes precedence. Use `expand` for shared or computed names and in
-reusable templates.
+Write `expand Count(total, size)` on its own row. For a fragment
+without arguments, write `expand Name()`. The inserted statements
+use the caller's refusal path. An ordinary procedure call and an
+expansion can use the same name without changing each other's meaning.
 
 In the second expansion each statement reads the current `i` and
 updates one field of the borrowed row. Earlier writes survive a later

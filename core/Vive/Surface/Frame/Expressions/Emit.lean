@@ -121,7 +121,7 @@ def readInteger (site : Site) (dst src : String) (r : IntegerRead) : Compile Uni
     let cell ← freshSlot ty
     emit site ["dup",cell,src]
     return cell
-  integerInto site r.fit.promotion? dst value
+  numericChecks site (r.fit matches .checked) (integerInto site r.fit.promotion? dst value)
 
 def castInto (site : Site) (dst src : String) : Compile Unit := do
   let s ← get

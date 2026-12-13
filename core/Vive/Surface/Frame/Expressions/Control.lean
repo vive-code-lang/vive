@@ -125,6 +125,7 @@ private def loopBody (stop next : String) (block : Compile Unit) : Compile Unit 
 private structure Traversal where
   start : Expr
   limit : Expr
+  equalLengths : Array Expr
   bindItem : String → String → Compile Unit
 
 private structure Elements where
@@ -140,60 +141,36 @@ private def elements? (ordinal : Option Token) (binding : Logical.ItemBinder)
   let (loan,source) := match input with
     | .unary op src => if op.text == "&" then (some op,src) else (none,input)
     | _ => (none,input)
-  let source ← match source with
-    | .field owner tag => do
-      if let some (base,member) ← packedMember? owner tag then
-        if member.offset.isNone then
-          pure (.field base {tag with text := member.format.spelling})
-        else pure source
-      else pure source
-    | _ => pure source
   let ty ← fieldType? source
-  let packed ← match source,ty with
-    | .field base fmt, none => do
-      -- An explicit layout traverses the backing bytes, even when the
-      -- binding normally counts complete fields of a different width.
-      let raw := if (← cellFormat? (← fieldType? base)).isSome then
-          Expr.field base (base.site.token "bytes") else base
-      pure ((PackedLayout.parse? fmt.text).map (fun l => (raw,l.bytes)))
-    | _,_ => pure none
-  let layout ← cellFormat? ty
-  if mode == .fresh && !required && ordinal.isNone && loan.isNone && packed.isNone && layout.isNone &&
+  let packed ← indexedBytes? source
+  if mode == .fresh && !required && ordinal.isNone && loan.isNone && packed.isNone &&
       (ty.bind (← get).shapes.indexed?).isNone then return none
-  let cells ← if mode == .place && packed.isSome then
-    (← get).calls.cellPlace? declaredByteType? source else pure none
-  let collection := cells.elim source Prod.fst
-  let some (root,path) := (placePath collection).orElse (fun _ => collection.namedSelector?)
+  let some (root,path) := (placePath source).orElse (fun _ => source.namedSelector?)
     | problem item "expected a named collection"
   if item.text == root.text || ordinal.any (fun n => n.text == root.text || n.text == item.text) then
     problem item "traversal needs distinct index, item and collection names"
   let s := source.site
-  let length := match packed with
-    | none => Expr.field source (s.token "len")
-    | some (base,width) => .binary (s.token "/") (.field base (s.token "len")) (.literalAt s width)
-  let (elements,width) := match layout with
-    | some fmt => (Expr.field source (s.token (if fmt.isPacket then "u8" else fmt.spelling)),fmt.layout.bytes)
-    | none => (source,packed.elim 1 Prod.snd)
+  let length := Expr.field source (s.token "len")
+  let width := (packed.bind (·.2.packedFormat?)).elim 1 (·.layout.bytes)
   let bindItem := fun bounded visible counter => do
     if mode == .place then
       if loan.isSome then problem item "expected an indexed place for a place binder"
-      return ← bindPlaceNames (PlaceBinding.element root path item) [.saved counter] (cells.map Prod.snd)
+      return ← bindPlaceNames (PlaceBinding.element root path item) [.saved counter]
     let i := Expr.name (ordinal.getD {item with text := visible})
     let at_ := fun key =>
-      let cell := Expr.index elements s key
+      let cell := Expr.index source s key
       loan.elim cell fun op => Expr.unary op cell
-    let dst ← if mode == .assign then bindLocal item (← bindingType (at_ i))
+    let dst ← if mode == .assign then writablePlace item
       else declare item (← bindingType (at_ i))
     -- A full traversal supplies i < byteLength / width. This makes its
     -- product exact. An independent range needs a checked conversion.
-    let key ← if width == 1 then pure i
-      else if bounded then pure (Expr.name (s.token (← cellOffset s width visible)))
-      else pure (.binary (s.token "*%") i (.literalAt s width))
+    let key := if width == 1 || bounded then i
+      else (Expr.binary (s.token "*%") i (.literalAt s width)).atByte
     expressionTo dst (at_ key)
   return some ⟨s,length,bindItem⟩
 
-/-- The first collection sets the extent. Its companions use the same
-    absolute index and keep their own selection checks. -/
+/-- A whole traversal requires equal element counts. An explicit range
+    leaves each access to check the index when it is reached. -/
 private def traversal? (inputs : Logical.TraversalHead) (input : Expr) : Compile (Option Traversal) := do
   if inputs.extent matches .interval .. then return none
   let {ordinal,first,companions,extent,..} := inputs
@@ -207,8 +184,9 @@ private def traversal? (inputs : Logical.TraversalHead) (input : Expr) : Compile
     more := more.push next
   let bindItem := fun visible counter => do
     head.bindItem bounded visible counter
-    for next in more do next.bindItem true visible counter
-  return some ⟨start,limit,bindItem⟩
+    for next in more do next.bindItem bounded visible counter
+  let equalLengths := if bounded then #[] else more.map (·.length)
+  return some ⟨start,limit,equalLengths,bindItem⟩
 
 /-- Emit the selected body and return the label for the alternative. -/
 private def conditionalBody (site : Site) (block : Compile Unit) : Compile String := do
@@ -221,7 +199,7 @@ private def conditionalBody (site : Site) (block : Compile Unit) : Compile Strin
 
 def refreshSelections : Compile Unit := do
   if (← get).cursor.values?.any (·.selected?.isSome) then
-    modify fun s => {s with cursor := {s.cursor with values? := s.shapes.withSelections s.calls s.cursor.values? s.types s.bindings s.cursor.fieldNames s.cursor.procedureNames}}
+    modify fun s => {s with cursor := {s.cursor with values? := s.shapes.withSelections s.cursor.values? s.types s.bindings s.cursor.fieldNames}}
 
 def filteredBody (body : Compile Unit) : Compile Unit := do
   let key ← peek
@@ -335,6 +313,9 @@ partial def structured? (block : Compile Unit) (itemBody : List PlaceBinding →
         | problem index "expected a byte or word view"
       emit s [kind ++ ".len",upper,lower]
       pure ("0",some (kind,lower))
+    if let some w := walk then
+      for length in w.equalLengths do
+        emit length.site ["eq",upper,← expressionValue length,"?"]
     withScope do
       let visible ← if hidden then freshWord else declare index "word"
       let i ← if hidden then pure visible else freshWord

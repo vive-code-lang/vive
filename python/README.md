@@ -196,10 +196,10 @@ VIVE
 vive inspect decode.vive decode line:5 --shorten
 ```
 
-Look for `byte_lookup_rows(..shape .., edit dst)?` under
-`shorter.trial.line`. The first four grid properties come from
-`shape`. The other inputs come from local names. The explicit edit
-remains visible. Vive offers the edit only if the checked frame and
+Look for `byte_lookup_rows(src, table, ..shape, edit dst)?` under
+`shorter.trial.line`. The range supplies four fields from `shape`.
+The two byte inputs and the destination stay explicit.
+Vive offers the edit only if the checked frame and
 instructions stay the same. The [inspection command](../core/design/checked-declarations.md#inspect-a-call)
 also accepts your own replacement with `--try LINE` and leaves the file alone.
 
@@ -222,6 +222,7 @@ Save this manifest as `packet/vive.toml`. Its export binds the procedure
 
 ```toml
 [package]
+language = "1"
 name = "packet"
 version = "1"
 sources = ["reader.vive"]
@@ -324,6 +325,7 @@ In `palette/vive.toml`, select the vector library and export the operations.
 
 ```toml
 [package]
+language = "1"
 name = "palette"
 version = "1"
 [dependencies]

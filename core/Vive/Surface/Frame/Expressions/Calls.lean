@@ -68,13 +68,15 @@ private def Destination.locate (d : Destination) (ty : String) : Compile String 
     let s ← get
     if s.shapes.convertsToWord s.calls.storageType? ty then freshSlot ty else pure n
   | .bind token true => declare token ty
-  | .forwarded token | .bind token false => bindLocal token ty
+  | .bind token false => writablePlace token
+  | .forwarded token => outputPlace token ty
 
 private def Destination.expectedType : Destination → Compile (Option String)
   | .temporary => pure none
   | .place name | .word name => placeType name
   | .bind t true => do return (← get).placeTypes.named[t.text]?
-  | .forwarded t | .bind t false => do return (← nameType t.text) <|> (← get).placeTypes.named[t.text]?
+  | .bind t false => nameType t.text
+  | .forwarded t => do return (← nameType t.text) <|> (← get).placeTypes.named[t.text]?
 
 private structure Residents where
   rows : Array ResidentRow := #[]
@@ -342,9 +344,19 @@ private def publishSuccess (t : Token) (callee : Callable) (success : List Sourc
   for (src,dst) in published.zip destinations do publishResult t.toSite dst src
   return destinations
 
-def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option (Array Destination))
+/-- Physical slots after evaluating the inputs and substituting loan origins.
+    Computed owners still unwind on any refusal before entry. -/
+structure PreparedCall extends SuppliedInputs where
+  callee : Callable
+  success : List Source.Formal
+  actuals : Array String
+  fresh : Array (Source.Formal × String)
+  bound : Std.HashMap String String
+  destinations : Array String
+
+def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Option (Array Destination))
     (expected : Option String := none)
-    (test? : Option TestedCall := none) : Compile (Array String) := do
+    (test? : Option TestedCall := none) : Compile PreparedCall := do
   let ⟨t,_,callee⟩ := call
   let args ← call.operands
   let hints ← if !callee.typeParams.isEmpty then do
@@ -356,7 +368,6 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
   -- A result may borrow a later input, so evaluate all supplied actuals
   -- before allocating vacant result storage and substituting loan origins.
   let declared := (← get).newlyDeclared
-  let enclosing := (← get).closing
   let ⟨places,windows,residents,owners⟩ ← eval.captureInputs t callee args hints
   let mut names := places
   let callee ← inferResultStorage residents t callee names dests expected
@@ -409,6 +420,31 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
       names := names.insert f.name tmp
       fresh := fresh.push (f,tmp)
       actuals := actuals.push tmp
+  return {names,windows,residents,owners,callee,success,actuals,fresh,bound,destinations}
+
+def PreparedCall.enter (p : PreparedCall) (t : Token) (edge : Core.Check.Continuation) : Compile Unit := do
+  if p.residents.rows.isEmpty then emitCall t.toSite t.text p.actuals.toList edge
+  else emit t.toSite ((← p.residents.operation t p.callee p.actuals.toList) ++ edge.words)
+
+def PreparedCall.workerFrame (p : PreparedCall) (t : Token) : Compile (String × List (Source.Formal × String)) := do
+  unless p.residents.rows.isEmpty && p.windows.isEmpty do
+    problem t "pass an incoming view to a parallel worker"
+  Frame.workerFrame t.toSite t.text p.callee p.actuals.toList
+
+/-- A returned take is already in the original input slot. -/
+def PreparedCall.fields (p : PreparedCall) (ok : Bool) : List (String × String) :=
+  (if ok then p.success else p.callee.failureResults).map fun f => (f.name, p.names.get! f.name)
+
+def PreparedCall.unstarted (p : PreparedCall) : Compile Unit := do
+  for owner in p.owners.reverse do emit owner.site ["drop", owner.place]
+
+def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option (Array Destination))
+    (expected : Option String := none)
+    (test? : Option TestedCall := none) : Compile (Array String) := do
+  let enclosing := (← get).closing
+  let prepared ← eval.prepareCall call dests expected test?
+  let ⟨⟨names,windows,_,owners⟩,callee,success,_,fresh,bound,destinations⟩ := prepared
+  let t := call.target
   let failure := Std.HashSet.ofList ((callee.failureResults).map (·.name))
   -- At the call, keep only the temporaries the refusal exit returns.
   if owners.any (fun owner => !failure.contains owner.formal) then
@@ -423,13 +459,11 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
       let keep := (enclosing.head?.map (·.id)).getD 0
       pure (.branch test.accepted (← recoveryTarget ⟨test.refused,keep⟩))
   let refused := fresh.filter fun (f,_) => failure.contains f.name
-  if !residents.rows.isEmpty then
-    emit t.toSite ((← residents.operation t callee actuals.toList) ++ edge.words)
-  else if refused.isEmpty then emitCall t.toSite t.text actuals.toList edge
+  if refused.isEmpty then prepared.enter t edge
   else
     let ok ← freshLabel
     let err ← freshLabel
-    emitCall t.toSite t.text actuals.toList (.branch ok err)
+    prepared.enter t (.branch ok err)
     mark t.toSite err
     for (f,tmp) in refused do
       if let some dst := refusalBinding? bound[f.name]? then publishResult t.toSite dst tmp

@@ -69,6 +69,7 @@ fn missing(''', 'private to its module'),
         probe = self.root / 'observer'
         probe.mkdir()
         (probe/'vive.toml').write_text('''[package]
+language = "1"
 name = "observer"
 version = "1"
 [[module]]

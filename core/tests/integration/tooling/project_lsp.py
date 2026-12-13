@@ -149,7 +149,7 @@ def main(project):
     modules = ["arithmetic", "middle"]
     for name in modules:
         shutil.copy(HERE / f"{name}.vive", project)
-    manifest.write_text('[package]\nname = "aliases"\nversion = "1"\n' + "".join(
+    manifest.write_text('[package]\nlanguage = "1"\nname = "aliases"\nversion = "1"\n' + "".join(
         f'[[module]]\nname = "{name}"\nsurface = ["{name}.vive"]\n' for name in modules))
     with (project / "middle.vive").open("a") as src:
         src.write("pub a(x:Bool) -> Bool { return x; }\npub use_a(x:Bool) -> Bool { return a(x); }\n")
@@ -221,6 +221,7 @@ end
     # File-private helpers also take precedence after another file
     # publishes a procedure with the same spelling.
     (project / "vive.toml").write_text("""[package]
+language = "1"
 name = "helpers"
 version = "1"
 
@@ -270,6 +271,7 @@ end
     # Diagnostic headers start at the keyword. Definition links point
     # to the name, even after intervening comments or a line break.
     (project / "vive.toml").write_text("""[package]
+language = "1"
 name = "headers"
 version = "1"
 
@@ -299,7 +301,7 @@ pub proc score(val x:word, out?:word) ok(=,out) err(=) { return ok(out = adjust(
             assert values[id] == {"uri": doc("braces")["uri"], "range": {"start": start, "end": end}}, values[id]
 
     # Short procedure names shadow the enclosing file only in their namespace.
-    manifest.write_text('[package]\nname = "names"\nversion = "1"\nsources = ["names.vive"]\n')
+    manifest.write_text('[package]\nlanguage = "1"\nname = "names"\nversion = "1"\nsources = ["names.vive"]\n')
     names = """fn value(x:word) -> y:word = x
 namespace alpha
 fn value(value:word) -> y:word = value
@@ -360,7 +362,7 @@ fn observe(x:word) -> y:word = x.read()?
         assert values[14]["range"]["start"] == at(19, len("private fn ")), values[14]
 
     # Header discovery for a manifest root must see its unsaved imports.
-    manifest.write_text('[package]\nname="buffers"\nversion="1"\n'
+    manifest.write_text('[package]\nlanguage="1"\nname="buffers"\nversion="1"\n'
                         '[[module]]\nname="app"\ncore=["caller.vive"]\n')
     (project / "caller.vive").write_text("fn use(x:word) -> word = x\n")
     use = "fn use(x:word) -> word = plus(x)?"
@@ -426,7 +428,7 @@ fn observe(x:word) -> y:word = x.read()?
     }
     for name, body in files.items():
         (project / (name + ".vive")).write_text(f"module {name};\n{body}\n")
-    manifest.write_text('[package]\nname="rows"\nversion="1"\n' + "".join(
+    manifest.write_text('[package]\nlanguage="1"\nname="rows"\nversion="1"\n' + "".join(
         f'[[module]]\nname="{name}"\nsurface=["{name}.vive"]\n' for name in files))
     for values in both_modes([
         message("initialize", {"capabilities": {}}, 1), open_file("main"),
@@ -456,7 +458,7 @@ fn observe(x:word) -> y:word = x.read()?
     leaf.mkdir()
     (project / "leaf.vive").rename(leaf / "leaf.vive")
     unit = '[[module]]\nname="leaf"\nsurface=["leaf.vive"]\n'
-    (leaf / "vive.toml").write_text('[package]\nname="leaf"\nversion="1"\n' + unit)
+    (leaf / "vive.toml").write_text('[package]\nlanguage="1"\nname="leaf"\nversion="1"\n' + unit)
     subprocess.run([HERE.parents[3] / "vive", "package", "pack", leaf, "--cache", leaf / "cache",
                     "-o", project / "leaf.vpkg"], check=True, stdout=subprocess.DEVNULL)
     manifest.write_text(manifest.read_text().replace(unit, '[dependencies]\nleaf="leaf.vpkg"\n'))
@@ -485,7 +487,7 @@ fn observe(x:word) -> y:word = x.read()?
     assert values[3]["contents"]["value"] == "x: word", values
 
     # Lowering replaces the child inputs with one owner and two bounds each.
-    manifest.write_text('[package]\nname="cuts"\nversion="1"\nsources=["cuts.vive"]\n')
+    manifest.write_text('[package]\nlanguage="1"\nname="cuts"\nversion="1"\nsources=["cuts.vive"]\n')
     public = "fn choose(edit left right:mutslice<word>) -> count:word = right.len"
     private = "private fn more(edit child:mutslice<word>, extra:word) -> count:word = extra +% child.len"
     (project / "cuts.vive").write_text(public + "\n" + private + "\n")
@@ -504,7 +506,7 @@ fn observe(x:word) -> y:word = x.read()?
 
     # A retained shared reference can pass through a range. A loan of
     # a copy must stay distinct from borrowing the original field.
-    manifest.write_text('[package]\nname = "places"\nversion = "1"\nsources = ["forward.vive"]\n')
+    manifest.write_text('[package]\nlanguage = "1"\nname = "places"\nversion = "1"\nsources = ["forward.vive"]\n')
     source = (HERE / "forward.vive").read_text()
     source += "fn inline_copy(src:&Pair) -> result:word = joined(src.first, src.second)?\n"
     inline = len(source.splitlines())

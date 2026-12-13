@@ -208,7 +208,8 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       if let .ok ty := (← get).shapes.project owner [field.text] then return ty
       if let some (_,ty) ← byteProjection? e (some owner) then return ty.spelling
   | .index base .. =>
-    if let some (_,fmt) ← cellLayout? base then return fmt.valueType
+    if let some (_,ty) ← indexedBytes? base then
+      return ty.packedFormat?.elim "word" fun fmt => (PackedLayout.ofFormat fmt).valueType
     if let some item ← indexedTable? base then return item.valueType
     if let some ty ← fieldType? base then
       if let some (_,elem) := (← get).shapes.indexed? ty then return elem
@@ -219,6 +220,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       if let some fmt ← cellFormat? (some ty) then return (PackedLayout.ofFormat fmt).valueType
       if let some (_,elem) := (← get).shapes.indexed? ty then return elem
   | .binary op x y =>
+    if (IntegerOp.shift? op.text).isSome then return ← bindingHint true x
     let operand := bindingHint (projecting || commonArithmetic op.text || op.text == "^")
     let left ← operand x
     let right ← operand y
@@ -273,12 +275,5 @@ def canBeNegative (e : Expr) : Compile Bool :=
 end Expressions
 
 def bindingType := bindingHint false
-
-/-- An implicit assignment can give a slot its type even when an earlier
-    raw instruction writes it. Core checks occupancy at each use. -/
-def assignmentPlace (n : Token) (e : Expr) : Compile String := do
-  let s ← get
-  if s.logical.isSome && !s.cursor.hasPlace n.text then bindLocal n (← bindingType e)
-  else writablePlace n
 
 end Vive.Surface.Frame

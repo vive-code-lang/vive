@@ -106,68 +106,27 @@ def Files.planHeaders (files : Files) (available : FamilyMap) (callers : List St
 def ExpandedSource.headers (input : ExpandedSource) (exportedOnly : Bool) (bindings : HeaderBindings) :=
   expandedHeaders input.source (some input.file) exportedOnly bindings input.expansion.get input.codes
 
-/-- Share the first header read between name publication and statement
-    selection. A repeated source path retains each provisional frame until
-    the last applicable declaration enters the cache. -/
-inductive HeaderDraft where
-  | declared (unit : Module)
-  | logical (source : String) (bindings : HeaderBindings) (codes : Surface.Frame.Codes)
-      (initial : Thunk (Except String FrameSource))
-
-def Files.headerDrafts (files : Files) (sources : List ExpandedSource) (plans : HeaderScopes) : List (String × HeaderDraft) :=
-  sources.map fun input =>
-    let draft := match files.declaredModule? input.file with
-      | some m => HeaderDraft.declared (m.bindCounts (plans input.file).types)
-      | none =>
-        let bindings := plans input.file
-        .logical input.source bindings input.codes (Thunk.mk fun _ => input.headers false bindings)
-    (input.file,draft)
-
-def HeaderDraft.provider : HeaderDraft → Except String FrameInterface
-  | .declared m => FrameInterface.ofModule m true
-  | .logical _ _ _ initial => FrameSource.scope <$> initial.get
-
-def statementRule? (src : String) (templates : Surface.Frame.TemplateScope) (local_ : Surface.Frame.DeclarationFamilies)
-    (env? : Option FrameInterface) (initial : FrameSource) : Option Surface.Frame.StatementRule := do
-  let env ← env?
-  let text := (initial.expansion.map (·.source)).getD src
-  unless Rows.any text (Surface.Frame.FamilyFragment.Direct.possible (templates.extend local_)) do none
-  let env := env.includeProvider initial.localScope
-  return env.calls.indexProviders.permitsFragment env.shapes
-
-def finishHeader (file src : String) (templates : Surface.Frame.TemplateScope) (bindings : HeaderBindings)
-    (codes : Surface.Frame.Codes) (select : FrameSource → Option Surface.Frame.StatementRule)
-    (draft : Except String FrameSource) : Except String FrameSource := do
-  let initial ← draft
-  let some rule := select initial | return initial
-  prepareFrame src (some file) (templates.withRule (some rule)) false bindings codes
-
-def bindStatements (available : FamilyMap) (select : String → Surface.Frame.TemplateScope)
-    (imports : Std.HashMap String FrameInterface) (drafts : List (String × HeaderDraft)) :
-    Except String (Std.HashMap String FrameSource) := do
-  let mut result := {}
-  for (file,draft) in drafts do
-    let .logical src bindings codes initial := draft | continue
-    let templates := select file
-    let choose := statementRule? src templates (available.getD file {}) imports[file]?
-    let p ← finishHeader file src templates bindings codes choose initial.get
-    result := result.insert file p
-  return result
-
 /-- The defining file publishes a common call index and retains the
     lexical fields and origins needed by each importer. -/
 structure HeaderProviders where
   calls : Surface.Frame.Callables
   headers : Std.HashMap String FrameInterface := {}
+  preparedFrames : Std.HashMap String FrameSource := {}
   codes : CodeOrigins := {}
   shapes : Origins Surface.Frame.RecordShape := {}
 
 def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
     (symbol : String → String → String) (available : FamilyMap)
-    (drafts : List (String × HeaderDraft)) : Except String HeaderProviders := do
+    (sources : List ExpandedSource) (plans : HeaderScopes) : Except String HeaderProviders := do
   let initial : HeaderProviders × Array (FileNames × Surface.Frame.Associations) := ({calls := seed},#[])
-  let (providers,pending) ← drafts.foldlM (init := initial) fun (out,pending) (file,draft) => do
-    let provider ← draft.provider
+  let (providers,pending) ← sources.foldlM (init := initial) fun (out,pending) input => do
+    let file := input.file
+    let names := plans file
+    let (provider,preparedFrames) ← match files.declaredModule? file with
+      | some m => pure (← FrameInterface.ofModule (m.bindCounts names.types) true, out.preparedFrames)
+      | none => do
+        let p ← input.headers false names
+        pure (p.scope,out.preparedFrames.insert file p)
     let lexical := files.names[file]?
     let rename := lexical.elim (symbol file) fun names => (symbol file) ∘ names.declarationSymbol
     let header := {provider with calls := {}, families := available.getD file {}}
@@ -177,7 +136,7 @@ def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
       | none => (provider.calls,pending)
       | some names => ({provider.calls with associated := {}}, pending.push (names,provider.calls.publicBindings))
     return ({calls := out.calls.publish publicCalls rename,
-             headers := out.headers.insert file header,
+             headers := out.headers.insert file header,preparedFrames,
              codes := out.codes.addProvider file provider,
              shapes := provider.shapes.direct.fold (fun index n s => index.insert n (file,s)) out.shapes},pending)
   -- Resolve each group's qualifier in the file that wrote it, now that
@@ -258,14 +217,12 @@ def Files.bindHeaders (files : Files) (focus : Option String)
   -- Repeated imports can offer different local names for one declaration.
   let seedCalls := ({} : Surface.Frame.Callables).publish seed
   let members := {seedCalls.members with providers := seedCalls.members.providers.insertMany seed.members.providers}
-  let drafts := files.headerDrafts plan.sources plan.bindings
-  let providers ← files.readProviders {seedCalls with members} symbol available drafts
+  let providers ← files.readProviders {seedCalls with members} symbol available plan.sources plan.bindings
   let imported := providers.imports files plan seed
-  let preparedFrames ← bindStatements available plan.templates imported drafts
   let readerInputs? : Option ReaderInputs := if retainReaderTypes then
     some ⟨plan.bindings, .ofList (plan.sources.map fun input => (input.file,input.codes))⟩
     else none
-  return {files with frameImports := imported, preparedFrames, publicCalls := providers.calls, readerInputs?}
+  return {files with frameImports := imported, preparedFrames := providers.preparedFrames, publicCalls := providers.calls, readerInputs?}
 
 /-- A file sees the public declarations in its own import closure.
     A package can additionally supply explicit implementation bindings. -/

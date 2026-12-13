@@ -255,14 +255,14 @@ fn score(n:Count) -> :word = n +% 1
 def projected_inputs(work):
     source = "struct Limits start spare:word\nfn read_limits() -> row:Limits = Limits(3, 9)\n"
     lib = package(work, "limits", source)
-    app = package(work, "rates", """fn charge(start rate:word) -> n:word = start * rate
+    app = package(work, "rates", """fn charge(start:word, rate:word=2) -> n:word = start * rate
 fn total(rate:word) -> n:word
   limits := read_limits()?
-  first := charge(..limits ..)?
-  return first + charge(..limits .., rate: rate)?
+  first := charge(..limits)?
+  return first + charge(..limits, rate: rate)?
 """, "limits")
     args = ("run", "--entry", "total", "--inputs", "7")
-    assert invoke(app, *args)["result"] == 42
+    assert invoke(app, *args)["result"] == 27
     (lib / "lib.vive").write_text(source.replace("spare", "rate"))
     for cache in ("cache", "cold"):
         assert invoke(app, *args, cache=cache)["result"] == 48

@@ -3,60 +3,10 @@ import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Surface.Frame.Forwarding
 import Vive.Surface.Frame.Parser
 import Vive.Surface.Frame.OperationSyntax
-import Vive.Surface.IntegerOp
 
 /-! Elaborate physical calls, worker launches and primitive operations.
     A logical caller can use a fresh destination of the inferred type. -/
 namespace Vive.Surface.Frame
-
-/-- A nested physical call can initialize a place assigned later on a
-    different edge. Index assignment targets once on the first such call.
-    Only the normalized statement heads matter, never RHS expressions. -/
-private def assignmentTargets (tokens : Array Token) : Std.HashSet String := Id.run do
-  let mut names := {}
-  let token := fun (i : Nat) => (tokens[i]?.map Token.text).getD ""
-  for i in [1:tokens.size] do
-    let head := token i
-    if head == "=" then
-      let mut j := if (IntegerOp.parse? (token (i-1))).isSome then i-2 else i-1
-      repeat
-        let annotation := token (j-1) == ":" && tokens[j-1]!.line == tokens[j]!.line
-        if !placeName (token j) || [".","let"].contains (token (j-1)) || annotation then break
-        names := names.insert (token j)
-        if j < 2 || token (j-1) != "," then break
-        j := j-2
-    if !["{","}",";",":"].contains (token (i-1)) then continue
-    if head == "for" then
-      let j := if token (i+2) == "," then i+3 else i+1
-      if token j == "set" && token (j+1) != "in" && token (j+2) == "in" then
-        names := names.insert (symbolText tokens[j+1]!)
-    if head == "read" && token (i+2) == "[" then
-      let mut j := i+3
-      let mut depth := 1
-      while j < tokens.size && token j != ";" do
-        if token j == "[" then depth := depth+1
-        if token j == "]" then depth := depth-1
-        if depth == 0 && ["(",","].contains (token (j-1)) then names := names.insert (token j)
-        j := j+1
-    let dotted := token (i+1) == "."
-    let pos := if dotted then i+3 else i+1
-    if token pos == "(" then
-      let op := if dotted then head ++ "." ++ token (i+2) else head
-      for j in [:wordResults op] do names := names.insert (token (pos+1+2*j))
-  return names
-
-private def bindOutput (name : Token) (ty : String) (callResult := false) : Compile String := do
-  if !(← get).nested then return ← declare name ty
-  let targets ← match (← get).assignmentTargets with
-    | some names => pure names
-    | none => do
-      let names := assignmentTargets (← get).cursor.tokens
-      modify fun s => {s with assignmentTargets := some names}
-      pure names
-  let before := (← get).locals.size
-  let slot ← if targets.contains name.text then bindLocal name ty else declare name ty
-  if callResult && (← get).locals.size != before then beginResult name.toSite slot ty
-  return slot
 
 private def needsPlace (key : String) : Compile Bool := do
   unless simpleDestination key do return false
@@ -112,7 +62,8 @@ def declareCallOutputs (start : Token) (c : Callable) (formals : List Source.For
         match receiver? <|> operands.get[root]? with
         | some arg => Id.run (mapArgument (pure ∘ s.path) arg)
         | none => root
-      discard <| bindOutput (start.toSite.token n) place.ty true
+      let dst ← declare (start.toSite.token n) place.ty
+      if s.nested then beginResult start.toSite dst place.ty
 
 /-- An editor's first formal comes from the indexed store. The remaining
     places use the same forwarding and output inference as an ordinary call. -/
@@ -160,10 +111,10 @@ private def declarePrimitiveOutputs (site : Site) (op : String) (args : List Str
     if ← dsts.anyM needsPlace then
       if let some types := shape.types? (← get).calls (← get).shapes (← nameType src) then
         for (dst,ty) in dsts.zip types do
-          if ← needsPlace dst then discard <| bindOutput (site.token dst) ((← get).placeTypes.named.getD dst ty)
+          if ← needsPlace dst then discard <| declare (site.token dst) ((← get).placeTypes.named.getD dst ty)
   for dst in args.take (wordResults op) do
     if simpleDestination dst && !(← get).cursor.hasPlace dst then
-      discard <| bindLocal (site.token dst) "word"
+      discard <| declare (site.token dst) "word"
 
 private def recordOperands (start : Token) (args : List String) (unpack : Bool) : Compile (List String) := do
   let declareFields := unpack && (← get).logical.isSome
@@ -180,7 +131,7 @@ private def recordOperands (start : Token) (args : List String) (unpack : Bool) 
   let names ← forwardActuals start parts fields Prod.fst (fun _ => !unpack)
   if declareFields then
     for (n,(_,ty)) in names.zip fields do
-      if ← needsPlace n then discard <| bindOutput (start.toSite.token n) ty
+      if ← needsPlace n then discard <| declare (start.toSite.token n) ty
   return record :: names
 
 private def primitiveOperands (start : Token) (op : String) (args : List String) : Compile (List String) := do
@@ -216,16 +167,28 @@ private def workerArgument (site : Site) (mode : CallMode) (x : String)
   emit site [if scalar == .word then "set" else "dup",tmp,x]
   return tmp
 
+/-- The dispatcher receives the written frame followed by the lexical
+    captures. Hidden roles are named for their enclosing places. -/
+def workerFrame (site : Site) (target : String) (c : Callable) (args : List String) :
+    Compile (String × List (Source.Formal × String)) := do
+  let actuals ← (c.frame.formals.zip args).mapM fun (f,x) => do
+    return (f, ← workerArgument site (c.mode f) x f.type)
+  let some closure := (← get).localCalls[target]? | return (target, actuals)
+  let hidden ← closure.actuals.mapM fun (x,mode) => do
+    let f : Source.Formal := {
+      name := x, type := ← placeType x, live := true
+      mode := if mode == .read then .read else if mode == .edit then .edit else .place}
+    return (f, ← workerArgument site mode x f.type)
+  return (closure.target, actuals ++ hidden)
+
+def workerWords (row : String × List (Source.Formal × String)) := row.1 :: row.2.map Prod.snd
+
 private def workerCall (callArgs : Token → Compile CallArguments) : Compile (List String) := do
   let (site,words) ← singleOperation callArgs true
   let _ :: target :: args := words | return words.drop 1
   let some c ← lookupCall (site.token target) | return target :: args
-  let fs := c.frame.formals
-  unless fs.length == args.length do return target :: args
-  let actuals ← (fs.zip args).mapM fun (f,x) => workerArgument site (c.mode f) x f.type
-  let some closure := (← get).localCalls[target]? | return target :: actuals
-  let hidden ← closure.actuals.mapM fun (x,mode) => workerArgument site mode x
-  return closure.target :: actuals ++ hidden
+  unless c.frame.formals.length == args.length do return target :: args
+  return workerWords (← workerFrame site target c args)
 
 def operationHead (callArgs : Token → Compile CallArguments := fun _ => CallArguments.places <$> arguments) : Compile (Site × List String) := do
   if (← peek).text != "parallel" || (← peekAt 1).text == "(" then return ← singleOperation callArgs

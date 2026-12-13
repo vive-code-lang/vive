@@ -56,14 +56,14 @@ family CodeLookupSingle(operation, group, by_length, layout, factor, offset_mask
       bucket = n - shortest
       salt = {group}_selectors[bucket]
       p = salt & offset_mask
-      mix = name.{layout}[p] + 8 * name.{layout}[last] + salt
+      mix = name.{layout}[@p] + 8 * name.{layout}[@last] + salt
     static if !by_length
-      center = n + name.{layout}[last >> 1]
+      center = n + name.{layout}[@last >> 1]
       bucket = (center * factor) >> dir_shift
       salt = {group}_selectors[bucket]
       p = (last * (salt & 15)) >> 4
       q = last - ((last * (salt >> 4)) >> 4)
-      mix = name.{layout}[p] + 211 * name.{layout}[q] + n + salt
+      mix = name.{layout}[@p] + 211 * name.{layout}[@q] + n + salt
     i = (mix * factor) >> shift
     row = {group}_rows[i]
     guard n == (row & size_mask)

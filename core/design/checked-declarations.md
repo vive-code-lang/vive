@@ -321,9 +321,9 @@ Add `--shorten` to look for a shorter spelling in a function body.
 If the first statement shares a line with the header, the edit starts
 after `{`, `=` or `=>`. Its columns still refer to the full source line.
 In a logical function, `choose(mode, bits)` can become
-`choose(..)` if those are the names of the inputs in that order. Names from one record,
-such as `row.mode, row.bits`, can become `..row`. If one run mixes
-record fields and local variables, the tool can propose `..row ..`.
+`choose(..)` if those are the names of the required inputs in that order.
+Consecutive fields from one record, such as `row.mode, row.bits`,
+can become `..row`. Operands from other sources stay outside the range.
 The tool reads the call with the Surface argument parser. It considers
 adjacent names, fields widened with a conversion and repeated scalar
 literals. In the [method example](../tests/integration/tooling/forward.vive),

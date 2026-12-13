@@ -65,6 +65,17 @@ private def failureTarget : Compile (Option String) := do
 def State.refusal? (s : State) : Option String :=
   ((Pass.finish failureTarget s).toOption.bind (·.1))
 
+/-- Select a fault only for the operation on already evaluated operands.
+    Leave the enclosing refusal handler in force for calls and bounds checks. -/
+@[inline] def numericChecks (site : Site) (checked : Bool) (action : Compile α) : Compile α := do
+  unless checked && (← get).logical.any (·.arithmetic.word == .trap) do return ← action
+  let saved := (← get).recoveryLabel
+  let label ← freshLabel
+  modify fun s => {s with recoveryLabel := some ⟨label,0⟩, faults := s.faults.push (site,label)}
+  let result ← action
+  modify fun s => {s with recoveryLabel := saved}
+  return result
+
 /-- Repeated uses can strengthen a shared capture to exclusive access or
     ownership. Only places resolved in the enclosing lexical scope participate. -/
 def captureUse (n : String) (mode : CallMode) : Compile Unit := do
@@ -198,17 +209,6 @@ def declare (name : Token) (ty : String) (source : Option String := none) : Comp
   let n ← localStorage name ty source
   nameLocal name n false
   return n
-
-/-- A first assignment introduces a procedure-wide name. A generated
-    private name receives fresh storage, like a block-local shadow. -/
-def implicitLocal (n : Token) (dst ty : String) : Compile String := do
-  let place ← if privateName n.text then fresh else pure dst
-  localSlot place ty
-  modify fun s => {s with
-    newlyDeclared := place :: s.newlyDeclared
-    scope := if s.nested then s.scope else s.scope.insert n.text
-    cursor := {s.cursor with procedureNames := s.cursor.procedureNames.insert n.text place}}
-  return place
 
 def fallsThrough : Compile Bool := do
   let some line := (← get).lines.back? | return true

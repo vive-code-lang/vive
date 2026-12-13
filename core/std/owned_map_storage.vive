@@ -20,7 +20,7 @@ namespace
 
 fn map_init<K,V> ?map:HashMap<K,V> reserve -> map
   let cells:slots<Bucket<K,V>>
-  AllocateBuckets hm_buckets
+  expand AllocateBuckets hm_buckets
   pack map ..
 
 places map:HashMap<K,V> key stored:K entry:MapEntry<K,V>
@@ -128,6 +128,11 @@ namespace map for HashMap
 
 fn put<K,V> edit map take key value ! key value
   map_merge<ReplaceValue,K,V> .. ?
+
+fn try_insert<K,V> edit map take key value ! key value
+  with edit map as ..
+    if try hm_probe(..) fail
+    hm_insert_at .. ?
 
 fn insert<K,V> edit map take key value -> inserted ! key value
   with edit map as ..

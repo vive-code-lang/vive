@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+imports std/owned_map_core std/btree
+
+resource Ticket number:word
+
+fn tickets()
+  table := map_init<word,Ticket>(1)?
+  recovered := false
+  for i in 1..3
+    offer := Ticket(i)
+    key := word(8)
+    if !try map_try_insert(edit table, move key, move offer)
+      unpack offer number
+      recovered = key == 8 && number == 2
+  resident := word(0)
+  query := word(8)
+  empty:
+  if try map_remove table query item
+    unpack item number
+    resident = number
+  invoke map_release_empty table else empty
+  guard resident == 1, recovered
+
+record Priority order rank:word serial:word derive copy forget
+record Amount n:word derive copy forget
+
+fn main()
+  tickets()?
+  using tree := btree_init<Priority,Amount>(16)?
+  for i in 0..14
+    guard btree_insert_if_absent(edit tree, Priority(i, 1), Amount(i))? == 1
+  # The duplicate sits at the median of a full child.
+  query := Priority(9, 2)
+  guard btree_insert_if_absent(edit tree, Priority(9, 2), Amount(83))? == 0
+  before := btree_copy(&tree, &query)?
+  btree_put(edit tree, Priority(9, 3), Amount(55))?
+  pair := btree_get_key_value(&tree, &query)?
+  guard before.n == 9, pair.key.serial == 1, pair.value.n == 55
+  guard btree_len(&tree)? == 14

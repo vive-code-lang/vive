@@ -255,14 +255,13 @@ def tupleAssign : Compile Unit := do
     exprs ← resultOperands names[0]! first (names.toList.map tupleRole)
   unless exprs.size == names.size do problem names[0]! "tuple assignment arity mismatch"
   if declaration then return ← declareTuple names exprs
-  if let #[n] := names then return ← expressionTo (← bindLocal n "word") exprs[0]!
   let destinations ← names.mapM fun n => writablePlace n
+  if let #[dst] := destinations then return ← expressionTo dst exprs[0]!
   let values ← stageValues destinations.toList exprs.toList fun dst e _ => do
     let tmp ← freshSlot ((← placeType dst).getD "word")
     expressionTo tmp e
     return tmp
-  for (n,tmp) in names.toList.zip values.toList do
-    let dst ← bindLocal n "word"
+  for n in names, dst in destinations, tmp in values do
     let ty := (← placeType dst).getD "word"
     if ty == "word" then emit n.toSite ["set",dst,tmp]
     else
@@ -289,12 +288,11 @@ def assignLocals (first : Token) : Compile Unit := do
     initialValue first (← bindingType e) e
     expect ";"
     return
-  if targets.size == 1 then expressionTo (← assignmentPlace first e) e
+  if targets.size == 1 then expressionTo (← writablePlace first) e
   else
     targets := targets.reverse
-    let existing ← targets.findSomeM? fun n => nameType n.text
-    let ty ← existing.elim (bindingType e) pure
-    let destinations ← targets.mapM fun n => if logical then bindLocal n ty else writablePlace n
+    let destinations ← targets.mapM fun n => writablePlace n
+    let ty := (← placeType destinations[0]!).getD "word"
     let simple := e matches .name _ | .literal .. | .boolean ..
     let value ← if ty == "word" && simple then expressionValue e else do
       let staged ← freshSlot ty

@@ -276,7 +276,7 @@ fn read(edit row:Row) -> out:word
 
 def file_imports(work):
     work.mkdir()
-    (work / "vive.toml").write_text('[package]\nname="math"\nversion="1"\nsources=["app.vive"]\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="math"\nversion="1"\nsources=["app.vive"]\n'
                                     '[features.more]\nsources=["extra.vive"]\n')
     (work / "extra.vive").write_text("fn inc(x:word) -> y:word = x +% 1\n")
     path = work / "app.vive"
@@ -304,7 +304,7 @@ pub pair(low high:t.N) -> t.Pair => ??pair;
 pub choose(p:t.Pair) -> t.Choice => ??choice;
 pub result(n:t.N) -> Result[t.N,t.N] => ??result;
 """)
-    (work / "vive.toml").write_text('[package]\nname="pairs"\nversion="1"\n' + "".join(
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="pairs"\nversion="1"\n' + "".join(
         f'[[module]]\nname="{name}"\nsurface=["{name}.vive"]\n' for name in ("client", "helper", "types")))
     for context in ((), ("--project", work)):
         pair, choice, result = query(path, *context)
