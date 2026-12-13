@@ -1,6 +1,6 @@
-import protocol.vive
+import "protocol.vive" (Ready, close_ready)
 
-proc retire in slot:slice<word> ready:Ready@slot ok slot err slot
+proc retire(slot:slice<word>, ready:Ready@slot) ok slot err slot
   call close_ready slot ready -> done done
 done:
   return ok

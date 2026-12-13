@@ -1,6 +1,6 @@
-import protocol.vive
+import "protocol.vive" (Ack, Both, LateAck, Read, Receipt, Target, target_first)
 
-proc complete in left:slice<word> right:slice<word> both:Read<Both>@left notice:Receipt<Target>@left value:word data?:buffer<word> late?:LateAck@left ok left right value data late err left right both value
+proc complete(left:slice<word>, right:slice<word>, both:Read<Both>@left, notice:Receipt<Target>@left, value:word, data?:buffer<word>, late?:LateAck@left) ok left right value data late err left right both value
   call target_first left both notice value data late else refused
   return ok
 refused:

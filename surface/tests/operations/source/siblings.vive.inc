@@ -1,6 +1,6 @@
 # Append to the unmodified protocol only in this issuer-authorized test module.
 # Adapted from Core's owned-read exclusion control; both views are empty.
-proc siblings in out?:word ok out err -
+proc siblings(out?:word) ok out err -
   locals home:buffer<word> a:slice<word> b:slice<word> data:buffer<word> one:word ready:Ready@a op:Read<Submitted>@a tag:Receipt<Target>@a done:Settled@a
   buffer.init home 0 ?
   slice.open a home 0 0 else no_a
