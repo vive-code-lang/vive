@@ -40,6 +40,7 @@ class Draft(Source):
         self.braced = report["braced"]
         self._migration = report.get("migration")
         self.imports = report["imports"]
+        self.bindings = report["bindings"]
         self.origins = report["origins"]
         self.indents = {}
         self.signatures = report["signatures"]

@@ -50,6 +50,8 @@ def observe_project(path: Path, draft: Path, features=()):
                 proc["origin"] = locate(proc["origin"])
                 for op in proc["body"]:
                     op["location"] = locate(op["location"])
+            for origin in info["bindings"]["origins"]:
+                origin[1] = locate(origin[1])
             for sig in info["signatures"]:
                 site = sig["declaration"]
                 site["file"] = locate(site["file"])
