@@ -14,8 +14,8 @@ open Vive.Core
 open Vive.Compiler.Service.Worker (fuel)
 open ViveProofs.Concurrency.Communication.Service
 
-private def raceAfter (setup : String) := "import channel
-proc main in packet @tx @rx ok packet:word err packet:word
+private def raceAfter (setup : String) := "import std.channel
+pub proc main in packet @tx @rx ok packet:word err packet:word !{spawn}
 " ++ setup ++ "
   fork offer cancel with packet @tx -> offered closed
 offered:
@@ -82,7 +82,7 @@ open Vive.Compiler.Service
 
 /-- Both arms begin without private rows. The first nested call to issue
     receives the denied identity, so the result identifies that arm. -/
-private def program := "private proc issue cold in result:word ok result err result
+private def program := "proc issue cold in result:word ok result err result
   locals data:owner
   owner.from data 11 else refused
   drop data
@@ -92,13 +92,13 @@ refused:
   set result 0
   return err
 end
-private proc forward cold in result:word ok result err result
+proc forward cold in result:word ok result err result
   call issue result -> next next
 next:
   add result result 1
   return ok
 end
-proc main in left?:word right?:word ok left right err left right
+pub proc main in left?:word right?:word ok left right err left right !{spawn}
   set left 0
   set right 0
   fork forward forward with left -> done done
