@@ -1,5 +1,12 @@
 module ops;
-pub fn new(n:word):word => n +% 10;
+pub record Row { n:word; }
+pub fn Row_from(row:Row, x:word):word => row.n +% x;
+pub fn new(n:word):word {
+  owner := Row(n);
+  result := owner.from(10)?;
+  drop owner;
+  return result;
+}
 pub fn from(x y:word):word => x *% y;
 pub fn avg(a b bits:word):word => a +% b +% bits;
 pub fn from_bits(n:word):word => n +% 100;

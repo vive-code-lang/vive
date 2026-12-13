@@ -171,8 +171,15 @@ def report (root : String) (libraries : List String) : IO Json := do
     (name,p.toJson.setObjVal! "copiedWord" (toJson p.copiedWord))
   let inherited := snapshot.inherited.toList.map fun (file,roots) =>
     (file,toJson (roots.map System.FilePath.toString))
+  let symbols := files.names.toList.filterMap fun (file,names) => do
+    let unit ← files.declaredModule? file
+    let (own,_) := Source.FileNames.ofModule unit ""
+    let entries := (names.procedures.toList ++ names.types.bindings.toList).filterMap fun (name,worker) => do
+      guard (worker != name && (own.procedures.contains name || own.types.bindings.contains worker))
+      return (worker,toJson name)
+    return (file,Json.mkObj entries)
   return ((shared files checked).mergeObj report).mergeObj <|
-    Json.mkObj [("inherited",Json.mkObj inherited),("providerPlans",Json.mkObj plans)]
+    Json.mkObj [("moduleSymbols",Json.mkObj symbols),("inherited",Json.mkObj inherited),("providerPlans",Json.mkObj plans)]
 
 private def visibleSymbols (m : Surface.Package.Interface) (qualifier : String) :=
   let members := (m.members.keys ++ m.types.keys).map fun n => (n,Surface.Package.memberName m.package m.name n)

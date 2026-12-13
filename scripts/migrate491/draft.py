@@ -142,6 +142,18 @@ def locate_site(site, locate):
 def load_file(path, draft, libraries=()):
     report, events = _run(draft, "observe491", path, *libraries)
     src = Draft(path, draft, report)
+    for kind, site, row in events:
+        if kind == "methods":
+            method, target, origin, mode, receiver, protocol = row
+            symbols = report["moduleSymbols"].get(origin)
+            if symbols and site[0] == origin and not protocol:
+                # An aliased import and a standalone visit observe the same
+                # provider method through different checked worker names.
+                def local(name):
+                    stem, mark, args = name.partition("<")
+                    return symbols.get(stem, stem) + mark + args
+
+                row[:] = [method, local(target), origin, mode, local(receiver), protocol]
     return src, [(name, locate_site(site, src.locate), data) for name, site, data in events]
 
 
