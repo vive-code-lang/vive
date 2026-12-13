@@ -7,7 +7,7 @@ import ViveProofs.CoreSyntax.Linked.Source
 namespace ViveProofs.Diagnostics.Captured
 open Vive.Core
 
-open Vive.Source (Files Module Declaration parse parseCore FileNames)
+open Vive.Source (Files Module Declaration parse parseCore)
 open CoreSyntax.Linked (Physical)
 
 /-- The physical parser branch of the snapshot reader, selected
@@ -20,30 +20,35 @@ def parseAt (files : Files) (path text : String) :=
   | none => parse text (some path)
   | some imports => parseCore text (some path) imports files.preparedFrames[path]?
 
-private theorem attach (names : Option FileNames) (raw : Module) (deps : List String) :
-    Linked raw {(names.elim raw (·.link raw)) with dependencies := deps} := by
-  cases names with
-  | none => exact ⟨rfl,(Linked.refl raw).each⟩
-  | some names => exact ⟨(link names raw).file,(link names raw).each⟩
+def callsAt (files : Files) (path : String) :=
+  let env := (files.frameImports.getD path {}).calls
+  (files.preparedFrames[path]?).elim env fun p => env.withLocals p.scope.calls
 
-def relink (files : Files) (path : String) (raw : Module) : Module :=
-  {(files.names[path]?).elim raw (·.link raw) with dependencies := files.dependencies[path]?.getD []}
+def Relinked (files : Files) (path : String) (raw unit : Module) :=
+  ∃ linked, files.names[path]?.elim (.ok raw) (·.link raw (callsAt files path)) = .ok linked ∧
+    unit = {linked with dependencies := files.dependencies[path]?.getD []}
 
 theorem moduleAt_linked (reader : Reads files path) (read : files.moduleAt path text = .ok unit) :
-    ∃ raw, parseAt files path text = .ok raw ∧ unit = relink files path raw := by
-  cases imp : files.frameImports[path]? <;>
-    simp only [Files.moduleAt,reader.frame,Option.isNone_none,if_true,imp,pure_bind] at read
+    ∃ raw, parseAt files path text = .ok raw ∧ Relinked files path raw unit := by
+  cases found : files.frameImports[path]? <;>
+    simp only [Files.moduleAt,reader.frame,found,bind_assoc,pure_bind] at read
   all_goals
-    obtain ⟨raw,input,remaining⟩ := Result.bind_ok read
-    refine ⟨raw,by simpa [parseAt,imp] using input,?_⟩
-    try obtain ⟨_,_,remaining⟩ := Result.bind_ok remaining
-    cases Except.ok.inj remaining
-    rfl
+    obtain ⟨raw,parsed,run⟩ := Result.bind_ok read
+    obtain ⟨linked,ok,done⟩ := Result.bind_ok run
+    exact ⟨raw,by simpa only [parseAt,found] using parsed,linked,ok,(Except.ok.inj done).symm⟩
+
+theorem Relinked.rows (h : Relinked files path raw unit) : Linked raw unit := by
+  obtain ⟨linked,ok,rfl⟩ := h
+  have kept : Linked raw linked := by
+    cases names : files.names[path]? <;> rw [names] at ok
+    · cases Except.ok.inj ok; exact .refl _
+    · exact link ok
+  exact ⟨kept.file,kept.each⟩
 
 theorem moduleAt (reader : Reads files path) (read : files.moduleAt path text = .ok unit) :
     ∃ raw, parseAt files path text = .ok raw ∧ Linked raw unit := by
-  obtain ⟨raw,source,rfl⟩ := moduleAt_linked reader read
-  exact ⟨raw,source,attach _ _ _⟩
+  obtain ⟨raw,parsed,ok⟩ := moduleAt_linked reader read
+  exact ⟨raw,parsed,ok.rows⟩
 
 /-- The issuing declaration and instruction prior to lexical name
     substitution, with the original ordinal inside the declaration. -/

@@ -62,16 +62,17 @@ theorem original_reader (fmt : originalFile files path text) (read : files.modul
       Vive.Source.parseCore text (some path) imports prep = .ok raw ∧ m.declarations = raw.declarations := by
   simp only [originalFile,Bool.and_eq_true,Option.isNone_iff_eq_none] at fmt
   obtain ⟨⟨⟨format,noFrame⟩,names⟩,imports⟩ := fmt
-  obtain ⟨source,parsed,rfl⟩ := Captured.moduleAt_linked ⟨noFrame⟩ read
-  have ds : (Captured.relink files path source).declarations = source.declarations := by simp [Captured.relink,names]
+  obtain ⟨source,parsed,_,linked,rfl⟩ := Captured.moduleAt_linked ⟨noFrame⟩ read
+  rw [names] at linked
+  cases Except.ok.inj linked
   have physical := format
   unfold originalImports at imports
   unfold Captured.parseAt at parsed
   cases h : files.frameImports[path]? <;> rw [h] at parsed imports
   · rw [Vive.Source.parse] at parsed
-    exact ⟨{},none,_,physical,Original.none,rfl,parsed,ds⟩
+    exact ⟨{},none,_,physical,Original.none,rfl,parsed,rfl⟩
   · obtain ⟨raw,empty⟩ := Bool.and_eq_true_iff.mp imports
-    exact ⟨_,_,_,physical,original_cache raw,empty,parsed,ds⟩
+    exact ⟨_,_,_,physical,original_cache raw,empty,parsed,rfl⟩
 
 theorem loaded (fmt : originalFile files path text) (read : files.moduleAt path text = .ok m)
     (mem : d ∈ m.declarations.toList) (single : ¬Block d) : ∃ r, Here text (some path) d r := by

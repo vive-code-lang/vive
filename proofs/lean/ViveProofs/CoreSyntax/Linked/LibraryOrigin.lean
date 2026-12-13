@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Linked.QualifiedImport
+import ViveProofs.Diagnostics.Captured.Read
 import ViveProofs.CoreSyntax.File.Immediate.Site
 import ViveProofs.CoreSyntax.Protocol.Source
 
@@ -39,13 +40,19 @@ private theorem literal (input : Textual files path text) (parse : Diagnostics.C
   rw [Header.stable_words source kind (by simp)]
   exact (site.position.words _).mp site.position.written
 
+private theorem reference (reader : Diagnostics.Captured.Reads files path) (read_ : files.moduleAt path text = .ok m)
+    (scope_ : Scope m libs) (need : lib ∈ libs) :
+    ∃ raw, Diagnostics.Captured.parseAt files path text = .ok raw ∧
+      ∃ d ∈ raw.declarations.toList, Reference files.names[path]? lib d.header.words := by
+  obtain ⟨raw,parse,_,ok,same⟩ := Diagnostics.Captured.moduleAt_linked reader read_
+  obtain ⟨d,mem,hit⟩ := scope_.member.mp need
+  rw [same] at mem
+  exact ⟨raw,parse,relinked ok mem hit⟩
+
 theorem source (input : Textual files path text) (read_ : files.moduleAt path text = .ok m)
     (scope_ : Scope m libs) (need : lib ∈ libs) :
     ∃ ws, At text ws ∧ Reference files.names[path]? lib ws := by
-  obtain ⟨raw,parse,relink⟩ := Diagnostics.Captured.moduleAt_linked input.toReads read_
-  obtain ⟨d,mem,hit⟩ := scope_.member.mp need
-  rw [relink] at mem
-  obtain ⟨d₀,member,ref⟩ := relinked mem hit
+  obtain ⟨raw,parse,d₀,member,ref⟩ := reference input.toReads read_ scope_ need
   exact ⟨_,literal input parse member (tag ref),ref⟩
 
 theorem unqualified (input : Textual files path text) (read_ : files.moduleAt path text = .ok m)

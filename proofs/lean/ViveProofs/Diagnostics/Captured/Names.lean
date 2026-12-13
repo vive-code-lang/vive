@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Captured.Identity
-import Vive.Source.FileNames
+import ViveProofs.Diagnostics.Captured.Rebound
+import ViveProofs.CoreSyntax.Linked.Renames
 import ViveProofs.CoreSyntax.Linked.Ordinary
 
 /-! Locate original procedure declarations and rows before import alias substitution. -/
@@ -31,7 +32,7 @@ private theorem unchanged (w : String) (ws : List String) (ne : w ≠ k) :
   rw [List.idxOf_cons,h]
   cases ws <;> rfl
 
-private theorem restore {ws : List String} (key : k = "proc" ∨ k = "method")
+private theorem restore {ws : List String} (key : k ≠ "private" ∧ k ≠ "policy")
     (now : Physical (ws.set (ws.idxOf k + 1) name)) : Physical ws := by
   cases ws with
   | nil => cases now
@@ -40,7 +41,7 @@ private theorem restore {ws : List String} (key : k = "proc" ∨ k = "method")
     rw [plain] at now ⊢
     rcases now with h | ⟨head,tail⟩
     · exact .inl h
-    have ne : w ≠ k := by rcases head with rfl|rfl <;> rcases key with rfl|rfl <;> decide
+    have ne : w ≠ k := by rcases head with rfl|rfl <;> simp_all [Ne.symm key.1,Ne.symm key.2]
     exact .inr ⟨head,(unchanged w ws ne).symm.trans tail⟩
 
 private theorem renamed {d : Declaration} (h : Physical (d.renameProcedure sym).header.words) : Physical d.header.words :=
@@ -71,13 +72,86 @@ theorem Body.rows (h : Body before after_) (i : Nat) (row : Vive.Source.Line) (h
   obtain ⟨r,pos,s⟩ := h.lines.index (i := i) (by simpa using hit)
   exact ⟨r,by simpa using pos,s⟩
 
-private def rename (names : FileNames) (l : Vive.Source.Line) :=
-  {l with content := Id.run (Vive.Source.Targets.mapInstruction l.content (pure ∘ names.symbol))}
+private theorem late {ws : List String} (now : Physical (ws.set i name)) (hi : 2 ≤ i) : Physical ws := by
+  cases i with
+  | zero => omega
+  | succ j =>
+    cases j with
+    | zero => omega
+    | succ j =>
+      cases ws with
+      | nil => cases now
+      | cons w ws =>
+        change Physical (w :: ws.set (j+1) name) at now
+        rw [plain] at now ⊢
+        cases ws <;> exact now
 
-private theorem renamedRows {rows : Array Vive.Source.Line} (names : FileNames) :
-    Matches Row rows.toList (rows.map (rename names)).toList := by
-  rw [Array.toList_map]
-  exact Matches.map (fun l => ⟨rfl,rfl,instruction l.content _⟩) _
+private theorem callback {resolve : String → Except String String}
+    (read : Declaration.mapCallback d resolve = .ok out) :
+    (Physical out.header.words → Physical d.header.words) ∧ out.body = d.body ∧
+    out.header.file = d.header.file ∧ out.header.number = d.header.number ∧ out.sourceName? = d.sourceName? ∧
+    out.procedure = d.procedure := by
+  unfold Declaration.mapCallback at read
+  dsimp only at read
+  repeat' first
+    | split at read <;> try simp only [pure_bind] at read
+    | obtain ⟨_,_,read⟩ := Result.bind_ok read
+    | (cases read; exact ⟨id,rfl,rfl,rfl,rfl,rfl⟩)
+  all_goals cases read; exact ⟨fun now => late now (by omega),rfl,rfl,rfl,rfl,rfl⟩
+
+private theorem rewriteRow (run : FileNames.bindLine calls site resolve = .ok out) : Row site out := by
+  obtain ⟨g,rfl⟩ := rebound run
+  exact ⟨rfl,rfl,rebind_same site g⟩
+
+private theorem declaration (run : FileNames.linkDeclaration names calls d = .ok out) : Body d out := by
+  unfold FileNames.linkDeclaration at run
+  dsimp only at run
+  split at run
+  · cases run; exact .refl _
+  split at run
+  · cases run
+    exact ⟨fun _ h => by have bad := (plain "import" _).mp h; simp at bad,rfl,rfl,(Body.refl d).lines,fun h => h,rfl⟩
+  split at run
+  · cases run
+    exact ⟨fun _ h => by have bad := (plain "import" _).mp h; simp at bad,rfl,rfl,(Body.refl d).lines,fun h => h,rfl⟩
+  split at run
+  · cases run
+    exact ⟨fun _ h => restore (k := "table") (by decide) h,rfl,rfl,(Body.refl d).lines,fun h => h,rfl⟩
+  simp only [pure_bind] at run
+  obtain ⟨q,updated,run⟩ := Result.bind_ok run
+  obtain ⟨form,original,file,number,name,sig⟩ := callback updated
+  split at run
+  case' isFalse => obtain ⟨sites,_,run⟩ := Result.bind_ok run
+  all_goals
+    obtain ⟨lines,bound,run⟩ := Result.bind_ok run
+    have kept : Matches Row d.body.toList lines.toList := by
+      rw [←original]
+      exact Matches.array (fun _ _ h => rewriteRow h) bound
+    obtain ⟨frame,read,run⟩ := Result.bind_ok run
+    split at run
+    · rename_i p picked
+      split at run <;> cases run
+      · exact ⟨fun _ => form,number,file,kept,SameName.read name sig,congrArg _ sig⟩
+      · refine ⟨fun _ h => form (renamed h),number,file,kept,?_,?_⟩
+        · cases parsed : q.procedure with
+          | none => intro n h; simp [Name,Declaration.renameProcedure,parsed] at h
+          | some old =>
+            simp [Declaration.procedure?,parsed] at read
+            cases read
+            exact SameName.renamed (sig ▸ parsed) (by simp [name])
+        · simp [Declaration.renameProcedure,←sig,Option.map_map,Function.comp_def]
+    · rename_i missing
+      obtain ⟨site,moved,run⟩ := Result.bind_ok run
+      cases run
+      have absent : q.procedure = none := by
+        cases parsed : q.procedure with
+        | none => rfl
+        | some old =>
+          simp only [Declaration.procedure?,parsed] at read
+          exact (missing old (Except.ok.inj read).symm).elim
+      have at_ := rewriteRow moved
+      exact ⟨fun bad => by simp [absent] at bad,at_.number.trans number,at_.file.trans file,kept,
+        SameName.read name sig,congrArg _ sig⟩
 
 structure Linked (before after_ : Module) : Prop where
   file : after_.file = before.file
@@ -85,28 +159,11 @@ structure Linked (before after_ : Module) : Prop where
 
 theorem Linked.refl (unit : Module) : Linked unit unit := ⟨rfl,fun d m => ⟨d,m,.refl d⟩⟩
 
-theorem link (names : FileNames) (unit : Module) : Linked unit (names.link unit) := by
-  refine ⟨rfl,?_⟩
-  intro d m
-  simp only [FileNames.link,Id.run,pure,bind,Id.instMonad,Array.toList_map] at m
-  obtain ⟨raw,mem,rfl⟩ := List.mem_map.mp m
-  refine ⟨raw,mem,?_⟩
-  split
-  · refine ⟨?_,rfl,rfl,(Body.refl raw).lines,fun h => h,rfl⟩
-    intro _ imp
-    have bad := (plain "import" _).mp imp
-    simp at bad
-  split
-  · rename_i p parsed
-    split
-    · exact ⟨fun _ h => h,rfl,rfl,renamedRows (names.inModule unit),fun h => h,rfl⟩
-    · exact ⟨fun _ h => renamed h,rfl,rfl,renamedRows (names.inModule unit),SameName.renamed parsed rfl,
-        by simp [Declaration.renameProcedure,parsed]⟩
-  refine ⟨?_,rfl,rfl,renamedRows (names.inModule unit),fun h => h,rfl⟩
-  rename_i none_
-  intro impossible
-  change raw.procedure.isSome at impossible
-  obtain ⟨p,h⟩ := Option.isSome_iff_exists.mp impossible
-  exact (none_ p h).elim
+theorem link (done : FileNames.link names unit calls = .ok out) : Linked unit out := by
+  obtain ⟨file,each⟩ := CoreSyntax.Linked.link_rows done
+  refine ⟨file,?_⟩
+  intro d member
+  obtain ⟨raw,original,run⟩ := each.member member
+  exact ⟨raw,original,declaration run⟩
 
 end ViveProofs.Diagnostics.Captured
