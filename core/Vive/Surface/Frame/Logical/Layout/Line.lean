@@ -71,7 +71,7 @@ def functionBinding (line : Array Token) (eq : Nat) :=
 
 def arrow (line : Array Token) : Option Nat :=
   if word line 1 "=>" then some 1
-  else if word line 1 "|" || word line 1 "(" then line.findIdx? (·.text == "=>")
+  else if word line 1 "|" || word line 1 "," || word line 1 "(" then line.findIdx? (·.text == "=>")
   else none
 
 def usingName (ts : Array Token) (i : Nat) :=

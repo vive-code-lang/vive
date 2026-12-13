@@ -235,6 +235,7 @@ Within `with ambient`, covered floating operators use the host thread’s enviro
 
 | Form | Use |
 | --- | --- |
+| `match try parse(src)` | Bind both exits in `ok(y) => …` and `err(code) => …`. Omit parentheses for an empty exit. |
 | `y := parse(src)?` | Bind one result or propagate refusal. |
 | `lo hi := split(x)?` | Bind in `->` order. `return split(x)?` forwards compatible results. |
 | `put(edit dst, x)?` or `put edit dst x ?` | No success result. |
@@ -1442,18 +1443,18 @@ fn main()
 `workers.vive`
 
 ```vive
-places: word
+fn square(n:word):word => n * n
 
-private fn square(n) -> value = n * n
-
-fn norm(a b) =>
-  parallel square(a, x) | square(b, y) ?
-  return x + y
+pub fn norm(a b:word):word
+  match parallel square(a) | square(b)
+    ok(x), ok(y) => return x + y
+    ok(_), err => fail
+    err, ok(_) => fail
+    err, err => fail
+    unstarted => return square(a)? + square(b)?
 ```
 
-Include all destinations. Both workers join before the reads. `norm(3,4)` returns 25. Measure launch and join natively.
-
-`parallel left(a, x, e) | right(b, y, f) -> both, first, second, neither, unstarted` delivers `(x,y)`, `(x,f)`, `(e,y)`, `(e,f)` or the **original jobs** `(a,b)` respectively. Name a returned input once, e.g. `left(a, x)` for `take a:owner -> x:word ! a`. Indent `first:` and subsequent statements equally. Propagate with `?` only if all paths meet your contract.
+`norm(3,4)` returns 25. Both workers join before the selected arm runs. Only `unstarted` keeps both incoming frames untouched. A worker can refuse after an edit.
 
 **Pass incoming views** to `parallel`. For local windows call `both(src[..cut], src[cut..])?`, then launch inside `fn both(a b:bytes)`. Repeat incoming immutable `bytes` freely. Give scalars distinct slots and edits or transfers disjoint storage. Private types need compatible fields and `mobile` for transfer or `derive share` for sharing. Check provider thread safety. Cancellation cannot undo writes.
 

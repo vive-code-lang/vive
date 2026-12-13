@@ -434,9 +434,13 @@ def PreparedCall.enter (p : PreparedCall) (t : Token) (edge : Core.Check.Continu
   else emit t.toSite ((← p.residents.operation t p.callee p.actuals.toList) ++ edge.words)
 
 def PreparedCall.workerFrame (p : PreparedCall) (t : Token) : Compile (String × List (Source.Formal × String)) := do
-  unless p.residents.rows.isEmpty && p.windows.isEmpty do
+  unless p.residents.rows.isEmpty do
     problem t "pass an incoming view to a parallel worker"
   Frame.workerFrame t.toSite t.text p.callee p.actuals.toList
+
+def PreparedCall.worker (call : PreparedCall) (t : Token) : Compile (List String) := do
+  unless call.windows.isEmpty do problem t "pass an incoming view to a parallel worker"
+  return workerWords (← call.workerFrame t)
 
 /-- A returned take is already in the original input slot. -/
 def PreparedCall.fields (p : PreparedCall) (ok : Bool) : List (String × String) :=
