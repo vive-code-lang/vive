@@ -1,78 +1,58 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Loader.Header
 import ViveProofs.Parser.Family.Loader.Cache
-import ViveProofs.Parser.Family.Lines.Projection.Imports
-import ViveProofs.Diagnostics.Captured.Binding
+import ViveProofs.Parser.Family.Loader.Interface
 
-/-! A newly installed frame comes from a retained input file
-    and its template scope. Binding nominal identities preserves
-    the text inventory, direct imports and public routes. -/
-namespace ViveProofs.Parser.Family
-open Vive.Source (Files Texts FrameSource FrameInterface FamilyMap prepareFrame)
-open Vive.Surface.Frame (TypeNames Callables DeclarationFamilies)
-open Vive.Core.Result (bind_ok)
-namespace Loader
-open Diagnostics.Captured (Installed installed)
+/-! A fresh frame records the text, bindings and expansion catalog
+    observed by the provider pass. Later names do not rebind a template. -/
+namespace ViveProofs.Parser.Family.Loader
+open Vive.Source (Files FrameSource ExpandedSource prepareFrame)
+open Lines.Projection (Books)
+open Diagnostics.Captured (installed)
 
-private theorem available (h : Installed before after_) : after_.availableFamilies = before.availableFamilies := by
-  unfold Files.availableFamilies
-  rw [h.1.1]
-
-private theorem imports (h : Installed before after_) :
-    after_.importedFamilies table path = before.importedFamilies table path := by
-  simp only [Files.importedFamilies,Files.publishedTemplates,Files.directFamilies,h.2.1,h.publicImports]
-
-def fileCodes (files : Files) (path : String) :=
-  (files.bindFileNames.toOption.getD files).declarationCodes {} path
-
-/-- A textual source inventory needs no additional premise on imported rows. -/
-theorem text_books {f : Files} (frames : f.frames.isEmpty)
-    (path : String) : Lines.Projection.Books (fileCodes f path) := by
-  have bind_ : f.bindFileNames = .ok f := by simp [Files.bindFileNames,frames,pure,Except.pure]
-  unfold fileCodes
-  rw [bind_]
-  change Lines.Projection.Books (f.declarationCodes {} path)
-  apply Lines.Projection.declarationCodes _ Lines.Projection.init
-  intro file m h
-  simp [Files.declaredModule?,Std.HashMap.getElem?_of_isEmpty frames] at h
-
-structure Stored (files : Files) (table : FamilyMap) (path src : String) (ty : Vive.Source.HeaderBindings) (p : FrameSource) : Prop where
-  inventory : files.availableFamilies = .ok table
+structure Stored (files : Files) (table : Snapshot) (path src : String) (ty : Vive.Source.HeaderBindings) (p : FrameSource) : Prop where
+  inventory : (table.lexical files).availableFamilies = .ok table.families
   present : (path,src) ∈ files.texts
-  ready : Ready src (some path) (files.importedFamilies table path) false ty p (fileCodes files path)
+  ready : Ready src (some path) (table.imports files path) false ty p table.codes
+  books : Books table.codes
 
 theorem Stored.imports (s : Stored files table path src ty p) :
-    Scope.Imports files path (files.importedFamilies table path) :=
-  fun _ _ => Scope.imported_iff s.inventory
+    Scope.Imports (table.lexical files) path (table.imports files path) := Scope.imports s.inventory
 
 def Selected (files : Files) (path : String) (p : FrameSource) := ∃ env src types, Stored files env path src types p
 
-private theorem selected (bound_ : start.bindFileNames = .ok linked) (loaded : linked.availableFamilies = .ok env)
-    (chosen : Prepared linked env ty key p) : Selected start key p := by
-  obtain ⟨⟨file,src⟩,mem,eq,_,ready⟩ := Scope.Last.hit chosen
-  cases eq
-  have names := installed bound_
-  rw [available names] at loaded
-  rw [names.1.1] at mem
-  rw [imports names] at ready
-  refine ⟨env,src,ty file,loaded,mem,?_⟩
-  unfold fileCodes
-  rw [bound_]
-  exact ready
+private theorem selected (backed : SourceBacked files)
+    (names : files.bindFileNames symbol = .ok linked)
+    (built : linked.planHeaders keys {} {} types symbol = .ok plan)
+    (hit : ∃ i ∈ plan.sources, i.file = key ∧ i.headers false (plan.bindings key) = .ok p) :
+    Selected files key p := by
+  obtain ⟨i,member,rfl,parsed⟩ := hit
+  obtain ⟨known,text,defs⟩ := inventory names backed
+  have source_ := planned built Lines.Projection.init i member
+  let table : Snapshot := ⟨linked.names,linked.families,i.codes⟩
+  refine ⟨table,i.source,plan.bindings i.file,?_,text ▸ source_.present,?_,source_.books⟩
+  · unfold Files.availableFamilies at known ⊢
+    rw [text] at known
+    exact known
+  have env : plan.templates i.file = table.imports files i.file := by
+    rw [(scopes built).2]
+    simp only [Snapshot.imports,Snapshot.lexical,Files.templateScopes,table,defs]
+  rw [ExpandedSource.headers,source_.expansion,env] at parsed
+  exact prepare_iff.mp parsed
 
 theorem cached {files : Files} {key : String} (binding : files.bindFrameImports focus seed symbol types = .ok result)
-    (hit : result.preparedFrames[key]? = some p) :
+    (hit : result.preparedFrames[key]? = some p) (backed : SourceBacked files) :
     files.preparedFrames[key]? = some p ∨ Selected files key p := by
   obtain ⟨_,linked,keep|fresh⟩ := bound binding
   · rw [keep.2,(installed linked).1.2.1] at hit
     exact .inl hit
-  · obtain ⟨_,_,env,table,_⟩ := fresh
-    exact .inr (selected linked env ((table key p).mp hit))
+  · obtain ⟨_,_,plan,table,_⟩ := fresh
+    exact .inr (selected backed linked plan (table key p hit))
 
 theorem fresh {files : Files} {key : String} (binding : files.bindFrameImports focus seed symbol types = .ok result)
-    (empty : files.preparedFrames[key]? = none) (hit : result.preparedFrames[key]? = some p) : Selected files key p := by
-  rcases cached binding hit with kept|taken
-  · rw [empty] at kept; cases kept
-  · exact taken
+    (empty : files.preparedFrames[key]? = none) (hit : result.preparedFrames[key]? = some p)
+    (backed : SourceBacked files) : Selected files key p :=
+  (cached binding hit backed).resolve_left (by simp [empty])
 
 private theorem needs (req : Directive.Requested src) : Vive.Source.needsFrameImports src := by
   obtain ⟨rs,pos,doc⟩ := CoreSyntax.File.Document.exists src
@@ -93,28 +73,30 @@ theorem populated {files : Files} (member : (name,src) ∈ files.texts) (req : D
   contradiction
 
 theorem requested {files : Files} {key : String} (binding : files.bindFrameImports focus seed symbol types = .ok result)
-    (member : (name,src) ∈ files.texts) (req : Directive.Requested src) (hit : result.preparedFrames[key]? = some p) :
-    Selected files key p := by
+    (member : (name,src) ∈ files.texts) (req : Directive.Requested src) (hit : result.preparedFrames[key]? = some p)
+    (backed : SourceBacked files) : Selected files key p := by
   obtain ⟨_,linked,keep|fresh⟩ := bound binding
-  · have text := (installed linked).1.1
-    rw [←text] at member
+  · rw [←(installed linked).1.1] at member
     exact (populated member req keep.1).elim
-  · obtain ⟨_,_,env,table,_⟩ := fresh
-    exact selected linked env ((table key p).mp hit)
+  · obtain ⟨_,_,plan,table,_⟩ := fresh
+    exact selected backed linked plan (table key p hit)
 
 theorem imported_iff {files : Files} (binding : files.bindFrameImports focus seed symbol types = .ok result)
-    (member : (file,src) ∈ files.texts) (req : Directive.Requested src) :
-    (result.frameImports.getD file {}).templates.lookup? name = some d ↔ Scope.Visible files file name d := by
-  obtain ⟨linked,installed_,choice⟩ := bound binding
-  have names := installed installed_
-  rw [←names.1.1] at member
+    (member : (file,src) ∈ files.texts) (req : Directive.Requested src)
+    (names : files.bindFileNames symbol = .ok linked) (backed : SourceBacked files) :
+    (result.frameImports.getD file {}).templates.lookup? name = some d ↔ Scope.Visible linked file name d := by
+  obtain ⟨_,set,choice⟩ := bound binding
+  cases Except.ok.inj (names.symm.trans set)
+  obtain ⟨read,same,_⟩ := inventory names backed
+  rw [←same] at member
   have called : file ∈ callers linked focus seed := invoked member req
-  rcases choice with ⟨none_,_⟩ | ⟨_,env,loaded,_,shared⟩
+  rcases choice with ⟨none_,_⟩ | ⟨_,plan,built,_,p,base,views⟩
   · rw [none_] at called; contradiction
-  · have initial := (available names).symm.trans loaded
-    rw [shared.lookup_iff,←Scope.imported_iff loaded,imports names,Scope.imported_iff initial]
-    simp only [called,true_and]
+  have issued := published p base plan seed symbol file
+  obtain ⟨keys,env⟩ := scopes built
+  rw [←views,keys,if_pos called,env] at issued
+  obtain ⟨scope,found,eq⟩ := Option.map_eq_some.mp issued
+  rw [Std.HashMap.getD_eq_getD_getElem?,found,Option.getD_some,eq]
+  exact Scope.imported_iff read
 
-end Loader
-
-end ViveProofs.Parser.Family
+end ViveProofs.Parser.Family.Loader

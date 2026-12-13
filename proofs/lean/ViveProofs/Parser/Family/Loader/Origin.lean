@@ -15,8 +15,8 @@ open Expansion (Reached)
 
 theorem Stored.addresses_iff (h : Stored files table path text ty p) (generated : p.expansion = some e) :
     e.site? (i+1) = some origin ↔ ∃ addr r,
-      Reached (some path) text (files.importedFamilies table path) i addr r (fileCodes files path) ∧ r.origin = origin ∧
-        ∀ hop ∈ addr.hops, Authored files path text hop := by
+      Reached (some path) text (table.imports files path) i addr r table.codes ∧ r.origin = origin ∧
+        ∀ hop ∈ addr.hops, Authored (table.lexical files) path text hop := by
   rw [h.ready.addresses_iff generated]
   constructor
   · rintro ⟨addr,r,hit,eq⟩
@@ -25,8 +25,8 @@ theorem Stored.addresses_iff (h : Stored files table path text ty p) (generated 
 
 def Location (files : Files) (path : String) (p : FrameSource) (i : Nat) (origin : RowOrigin) :=
   ∃ table src ty, Stored files table path src ty p ∧ ∃ addr r,
-    Reached (some path) src (files.importedFamilies table path) i addr r (fileCodes files path) ∧ r.origin = origin ∧
-      ∀ hop ∈ addr.hops, Authored files path src hop
+    Reached (some path) src (table.imports files path) i addr r table.codes ∧ r.origin = origin ∧
+      ∀ hop ∈ addr.hops, Authored (table.lexical files) path src hop
 
 theorem Selected.site_iff (h : Selected files path p) (has_ : p.expansion = some e) :
     e.site? (i+1) = some origin ↔ Location files path p i origin := by
@@ -39,9 +39,9 @@ theorem Selected.site_iff (h : Selected files path p) (has_ : p.expansion = some
 
 theorem loaded_iff {files : Files} {path : String} (run : files.bindFrameImports focus seed symbol types = .ok result)
     (empty : files.preparedFrames[path]? = none) (installed : result.preparedFrames[path]? = some p)
-    (expanded : p.expansion = some e) :
+    (expanded : p.expansion = some e) (backed : SourceBacked files) :
     e.site? (i+1) = some origin ↔ Location files path p i origin :=
-  (fresh run empty installed).site_iff expanded
+  (fresh run empty installed backed).site_iff expanded
 
 end Loader
 

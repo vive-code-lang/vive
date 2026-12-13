@@ -56,7 +56,8 @@ theorem bound {start : Files}
     ∃ f, start.bindFileNames symbol = .ok f ∧
       ((callers f focus seed = [] ∧ result = f) ∨
        (callers f focus seed ≠ [] ∧ ∃ plan, f.planHeaders (callers f focus seed) templates codes types symbol = .ok plan ∧
-          Cached plan result.preparedFrames)) := by
+          Cached plan result.preparedFrames ∧
+          ∃ (p : HeaderProviders) (files : Files), result.frameImports = p.imports files plan seed symbol)) := by
   unfold Files.bindFrameImports at bind_
   obtain ⟨linked,names,h⟩ := bind_ok bind_
   unfold Files.bindHeaders at h
@@ -74,6 +75,6 @@ theorem bound {start : Files}
     obtain ⟨_,_,h⟩ := bind_ok h
     obtain ⟨_,_,h⟩ := bind_ok h
     cases Except.ok.inj h
-    exact .inr ⟨mt List.isEmpty_iff.mpr any_,plan,planned,completed (providers := p) read⟩
+    exact .inr ⟨mt List.isEmpty_iff.mpr any_,plan,planned,completed (providers := p) read,_,_,rfl⟩
 
 end ViveProofs.Parser.Family.Loader

@@ -219,12 +219,16 @@ text from different calls. `Fragment.Chain.depth` bounds the path
 by the number of unused definitions. `Edge.grammar` and
 `Authored.grammar` yield EBNF witnesses for the selected call and
 definition, with a source-column map for the chosen child.
-`Family.Loader.bound` characterizes both cache and visibility
-after the actual file loader. Each cached frame comes from the
-last physical provider for its path. `imported_iff` gives the
-precise direct-import visibility for a file requesting expansion.
-`loaded_iff` follows a freshly installed site through both passes
-to the selected files and columns in the original inventory.
+`Family.Loader.bound` distinguishes a reused cache from a fresh
+header plan. `prepared` identifies the last provider read for a
+path. `published` gives the exact template view of each caller.
+For a loader using source templates and codes, `imported_iff`
+explains the selected names using the first lexical name table.
+`loaded_iff` and `loaded_row` trace freshly installed sites and
+rows to the files and columns that supplied them. The input must
+be unbound or already carry the family inventory of its retained
+texts (`SourceBacked`). Each `Stored` frame supplies the proof
+that the catalog used during expansion has single-line rows.
 `Captured.authored` identifies the exact indexed LF-delimited source
 interval. `AuthoredAt.step` shows that a forward loader with the same
 header and expansion sites uses the tokens in the retained catalog.
