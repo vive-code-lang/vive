@@ -1,5 +1,43 @@
 # Failure scopes in private resource modules
 
+[The entry module](entry.vive) imports two workers with the same domain
+and helper names. They specialize one [cleanup policy](policy.vive).
+Each settles the second owner before the first. The
+[replacing worker](worker.vive) reports the last cleanup error.
+The [other worker](mirror.vive) keeps the earlier error, including zero.
+Both validate the finalizer’s reply. If the reply is out of range, the
+caller still releases its remaining owner before refusing.
+
+Before transferring an owner to a consumer, the worker writes
+`on fail fail` to stop the previous handler from settling that owner a
+second time. The enclosing caller still handles refusal of the worker.
+See the [scalar observer](observe.vive) for the checked conversions,
+case tag and payload returned to the C caller.
+
+Run from the repository root with the Core tools built.
+
+```sh
+./vive check surface/tests/resources/failure-scope/modules/observe.vive
+python3 -m unittest surface.tests.component.test_module_failure_scopes
+python3 surface/tests/resources/failure-scope/modules/check.py
+python3 surface/tests/resources/failure-scope/modules/check.py --migrated
+```
+
+The last command runs the [draft migration](../../../../../docs/migration.md)
+on the original imported clients and their archived provider. Each replay
+compares 35 replacement and 14 preservation histories with the same
+[frozen expectations](cases.json). The scripted Reference provider checks
+events, results, carrier allocations and release. The C observer measures
+real descriptor order, allocation sizes and untouched outputs at O0, O2
+and with address and undefined-behavior sanitizers. These finite comparisons
+do not prove the two providers equivalent. Set `CC` to choose the compiler.
+
+## Earlier scope syntax and qualification
+
+The following commands and measurements belong to the draft revisions
+cited below. The [last draft sources](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/resources/failure-scope/modules)
+retain the earlier internal and normal admission tools.
+
 **Normal admission is published in paired `5616ea4a`, contract78.** Private
 resource implementations may use failure bindings behind closed copyable
 wrappers. The [qualification receipts](#normal-candidate-qualification)

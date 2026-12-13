@@ -1,4 +1,5 @@
 import Vive.Compiler.Load
+import Vive.Compiler.Entries
 import Vive.Core.KeyLower
 import Vive.Core.Run
 
@@ -36,7 +37,8 @@ def main (args : List String) : IO Unit := do
     | throw (IO.userError "expected source entry; rows on stdin: a b x y flow denied")
   let checked ← Vive.Compiler.load source
   let names ← IO.ofExcept ((["open", "release", "primary"] : List String).mapM fun name => do
-    let target ← findProc checked ("observe_" ++ name)
+    let key ← Vive.Compiler.Entries.select checked.procs "scripted provider" ("observe_" ++ name)
+    let target ← findProc checked key
     return (target.decl.location, name))
   let p ← IO.ofExcept (lowerKeys checked entry)
   if p.procs.any (·.decl.foreignSymbol.isSome) then

@@ -1,0 +1,58 @@
+import std.result (Result)
+import "../../stored-choice/lossless/provider.vive" as p (HeldChoice)
+
+pub family ScopedWorker replace
+  pub domain Arm = 0..=1
+  pub domain Value = 0..=255
+  pub domain Total = 0..=65790
+  pub domain Flow = 0..=3
+  pub domain Code = 0..=4
+  domain Zero = 0
+  type Outcome = Result<Total,Code>
+  variant Step = Popped value:Value | Finished result:Outcome derive copy forget
+
+  fn settle(take owner:HeldChoice, val prior:Outcome):Outcome
+    if try invoke p.close_choice(owner, done, issue)
+      checked := Zero(done)
+      return prior
+    code := Code(issue)
+    if replace || prior.tag == Result::Ok return Err(code)
+    return prior
+
+  fn primary(flow:Flow):Outcome
+    code:word := 0
+    if flow == 1
+      code = 2
+    if try invoke p.fail_work(code, result)
+      return Ok(Total(Code(result)))
+    return Err(Code(result))
+
+  fn next(b:Arm, x y:Value, flow:Flow):Step
+    if try invoke p.make_choice(word(b), word(y), 4, second, error)
+      on fail
+        invoke p.close_choice(second, done, issue) either
+      if flow == 1 || flow == 3
+        result := primary(flow)?
+        on fail fail
+        return Finished(settle(move second, result)?)
+      if flow == 2
+        checked := Zero(x)
+      on fail fail
+      if try invoke p.take_choice(second, raw, code)
+        return Popped(Value(raw))
+      return Finished(Err(Code(code)))
+    return Finished(Err(Code(error)))
+
+  pub fn run(a b:Arm, x y:Value, flow:Flow):Result<Total,Code>
+    if try invoke p.make_choice(word(a), word(x), 3, first, error)
+      on fail
+        invoke p.close_choice(first, done, issue) either
+      step := next(b, x, y, flow)?
+      on fail fail
+      match step
+        Finished(prior) => return settle(move first, prior)?
+        Popped(right) =>
+          if try invoke p.take_choice(first, raw, code)
+            return Ok(Total(Value(raw)) * 257 + Total(right))
+          return Err(Code(code))
+    return Err(Code(error))

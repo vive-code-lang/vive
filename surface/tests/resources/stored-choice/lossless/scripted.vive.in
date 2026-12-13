@@ -1,21 +1,21 @@
-import @CHOICE_IMPORT@
+import "@CHOICE_IMPORT@" (Choice, choose, left_choice, right_choice)
 
 # A finite scripted environment, not an OS/foreign-provider implementation.
 resource ScriptFile identity:word value:word
 resource ScriptPair identity:word value:word extra:word
-resource HeldChoice value:Choice<ScriptFile,ScriptPair> cleanup_code:word
+pub resource HeldChoice value:Choice<ScriptFile,ScriptPair> cleanup_code:word
 
-proc observe_open in identity:word outcome:word ok = err =
+pub proc observe_open in identity:word outcome:word ok = err =
   return ok
 end
-proc observe_release in identity:word value:word refused:word ok = err =
+pub proc observe_release in identity:word value:word refused:word ok = err =
   return ok
 end
-proc observe_primary in code:word ok = err =
+pub proc observe_primary in code:word ok = err =
   return ok
 end
 
-private proc issue_file in identity:word value:word file?:ScriptFile ok identity value file err identity value
+proc issue_file in identity:word value:word file?:ScriptFile ok identity value file err identity value
   locals stored_identity:word stored_value:word outcome:word
   eq identity @FAIL_OPEN@ -> refused acquired
 acquired:
@@ -33,7 +33,7 @@ failed:
   return err
 end
 
-private proc issue_pair in identity:word value:word pair?:ScriptPair ok identity value pair err identity value
+proc issue_pair in identity:word value:word pair?:ScriptPair ok identity value pair err identity value
   locals stored_identity:word stored_value:word extra:word outcome:word
   eq identity @FAIL_OPEN@ -> refused acquired
 acquired:
@@ -52,7 +52,7 @@ failed:
   return err
 end
 
-private proc release_fields in identity:word value:word refused?:word ok identity value refused err identity value refused
+proc release_fields in identity:word value:word refused?:word ok identity value refused err identity value refused
   set refused @FAIL_FIRST_OWNER@
   eq identity 1 -> observed second
 second:
@@ -70,7 +70,7 @@ done:
   return ok
 end
 
-private proc use_file in file:ScriptFile value?:word ok value err -
+proc use_file in file:ScriptFile value?:word ok value err -
   locals identity:word refused:word
   unpack file identity value
   call release_fields identity value refused -> decided decided
@@ -83,7 +83,7 @@ failed:
   return err
 end
 
-private proc use_pair in pair:ScriptPair value?:word ok value err -
+proc use_pair in pair:ScriptPair value?:word ok value err -
   locals identity:word extra:word refused:word
   unpack pair identity value extra
   call release_fields identity value refused -> decided decided
@@ -96,14 +96,14 @@ failed:
   return err
 end
 
-proc fail_work in code:word result?:word ok code result err code result
+pub proc fail_work in code:word result?:word ok code result err code result
   call observe_primary code -> done done
 done:
   set result code
   return err
 end
 
-proc make_choice in arm:word tag:word cleanup:word owner?:HeldChoice code?:word ok arm tag cleanup owner err arm tag cleanup code
+pub proc make_choice in arm:word tag:word cleanup:word owner?:HeldChoice code?:word ok arm tag cleanup owner err arm tag cleanup code
   locals file:ScriptFile pair:ScriptPair choice:Choice<ScriptFile,ScriptPair> ignored:word failure:word identity:word
   set failure cleanup
   sub identity cleanup 2
@@ -127,7 +127,7 @@ failed:
   return err
 end
 
-private proc consume in choice:Choice<ScriptFile,ScriptPair> value?:word ok value err -
+proc consume in choice:Choice<ScriptFile,ScriptPair> value?:word ok value err -
   locals file:ScriptFile pair:ScriptPair
   call choose<ScriptFile,ScriptPair> choice file pair -> file_arm pair_arm
 file_arm:
@@ -138,7 +138,7 @@ pair_arm:
   return ok
 end
 
-proc take_choice in owner:HeldChoice value?:word code?:word ok value err code
+pub proc take_choice in owner:HeldChoice value?:word code?:word ok value err code
   locals choice:Choice<ScriptFile,ScriptPair> failure:word
   unpack owner choice failure
   call consume choice value -> done refused
@@ -149,7 +149,7 @@ refused:
   return err
 end
 
-proc close_choice in owner:HeldChoice done?:word code?:word ok done err code
+pub proc close_choice in owner:HeldChoice done?:word code?:word ok done err code
   locals choice:Choice<ScriptFile,ScriptPair> failure:word value:word
   unpack owner choice failure
   call consume choice value -> completed refused

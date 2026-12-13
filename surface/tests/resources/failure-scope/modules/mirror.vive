@@ -1,0 +1,3 @@
+module mirror
+import policy (ScopedWorker)
+instantiate ScopedWorker false

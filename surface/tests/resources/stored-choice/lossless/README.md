@@ -1,5 +1,13 @@
 # Observe errors before adding scope cleanup
 
+For a current replay of all 31 histories, use the
+[imported worker example](../../failure-scope/modules/README.md).
+It reads these expectations, the native host and the scripted provider.
+The [draft revision](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/resources/stored-choice/lossless)
+retains the original sources and qualification commands described below.
+
+## Earlier observations
+
 The [design review](../surface/REVIEW.md) identified a limitation in the earlier
 native observer: its scalar adapter merges an ordinary error and a trap. This
 new corpus freezes 31 lossless histories before any observer, provider or syntax

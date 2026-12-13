@@ -1,11 +1,11 @@
-import ../../../../../core/bench/resource/escaping-choice/choice.vive
-import ../../../../../core/bench/resource/escaping-choice/handles.vive
+import "../../../../../core/bench/resource/escaping-choice/choice.vive" (Choice, choose, left_choice, right_choice)
+import "../../../../../core/bench/resource/escaping-choice/handles.vive" (HeldFile, SocketPair, hold_file, hold_pair, use_file, use_pair)
 
 # The failure code belongs to this fixture's explicitly selected finalizer policy.
-resource HeldChoice value:Choice<HeldFile,SocketPair> cleanup_code:word
-private foreign trusted nounwind proc raw_primary c sc_primary in code:word result?:word ok code result err code result
+pub resource HeldChoice value:Choice<HeldFile,SocketPair> cleanup_code:word
+extern c proc raw_primary = sc_primary in code:word result?:word ok code result err code result
 
-proc fail_work in code:word result?:word ok code result err code result
+pub proc fail_work in code:word result?:word ok code result err code result
   call raw_primary code result -> completed refused
 completed:
   return ok
@@ -13,7 +13,7 @@ refused:
   return err
 end
 
-proc make_choice in arm:word tag:word cleanup:word owner?:HeldChoice code?:word ok arm tag cleanup owner err arm tag cleanup code
+pub proc make_choice in arm:word tag:word cleanup:word owner?:HeldChoice code?:word ok arm tag cleanup owner err arm tag cleanup code
   locals file:HeldFile pair:SocketPair choice:Choice<HeldFile,SocketPair> ignored:word failure:word
   set failure cleanup
   eq arm 0 -> file_arm pair_arm
@@ -36,7 +36,7 @@ failed:
   return err
 end
 
-private proc consume in choice:Choice<HeldFile,SocketPair> value?:word ok value err -
+proc consume in choice:Choice<HeldFile,SocketPair> value?:word ok value err -
   locals file:HeldFile pair:SocketPair
   call choose<HeldFile,SocketPair> choice file pair -> file_arm pair_arm
 file_arm:
@@ -47,7 +47,7 @@ pair_arm:
   return ok
 end
 
-proc take_choice in owner:HeldChoice value?:word code?:word ok value err code
+pub proc take_choice in owner:HeldChoice value?:word code?:word ok value err code
   locals choice:Choice<HeldFile,SocketPair> failure:word
   unpack owner choice failure
   call consume choice value -> completed refused
@@ -58,7 +58,7 @@ refused:
   return err
 end
 
-proc close_choice in owner:HeldChoice done?:word code?:word ok done err code
+pub proc close_choice in owner:HeldChoice done?:word code?:word ok done err code
   locals choice:Choice<HeldFile,SocketPair> failure:word value:word
   unpack owner choice failure
   call consume choice value -> completed refused
