@@ -114,6 +114,10 @@ Follow a declaration to its exact hypotheses. For a link under `core/Vive/`, imp
 | [VC-019 Checking cost](../../core/spec/SPEC.md#vc-019) · [Surface](../../surface/spec/SPEC.md#vc-019) | [`edges`](ViveProofs/Cost/Precision.lean#L174) | The typing solver bounds successor demands by control-flow edges and slot capabilities. [`Cost.Admission.certified`](ViveProofs/Cost/Replay.lean#L52) accounts for stages of a certified body with distinct method bindings. [`Imports.work_iff`](ViveProofs/Imports/Cost.lean#L74) counts one worklist pop for the root and one per edge from every reachable file. [`Cost.Admission.fromFiles`](ViveProofs/Cost/Issuance.lean#L147) obtains the flow-check bounds for each procedure in a successfully admitted file closure. [`Cost.Cache.edited`](ViveProofs/Cost/Cache/Package.lean#L107) gives the same package production result as a cold check after an edit with the same descriptor and authentic cache history. [`Cost.Cache.typed_edit`](ViveProofs/Cost/Cache/Typed.lean#L142) permits other bodies to change given public dependencies, matching typed keys for reused workers and identical records. |
 | [VC-020 Editions](../../core/spec/SPEC.md#vc-020) · [Surface](../../surface/spec/SPEC.md#vc-020) | [`Closed.entry_congr`](ViveProofs/Grammar/Closure.lean#L109) | A grammar extension retaining the original productions and vocabulary preserves every original derivation. [`Codes.compatibility`](ViveProofs/Codes/Header.lean#L109) preserves existing tags when a valid family appends members, including after explicit assignments. |
 
+For a fixed record table, [`NativeLayout.snapshot_iff`](ViveProofs/Cost/NativeLayout/Snapshot.lean)
+shows that the host admits a snapshot exactly when the type permits both
+copying and forgetting and has an inline host layout.
+
 ### Worker schedules and waits
 
 #### Results and elapsed turns

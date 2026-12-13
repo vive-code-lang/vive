@@ -4,6 +4,7 @@ import Vive.Core.Typing.Anchors
 import Vive.Core.Typing.Delta.Inputs
 import Vive.Core.Requirements.Permissions
 import ViveProofs.Cost.Inline.Checked
+import ViveProofs.Cost.NativeLayout.Snapshot
 
 /-! A checked method accepts objects, byte ranges and opaque handles for
     disposable stores and private owners. Lexical declarations distinguish vtables from C products. -/
@@ -53,13 +54,13 @@ theorem OwnerShape.of_header (layout : Inline.Sized rs t) (h : Foreign.headerVal
       exact .array (ih _ (.head _) (all elem (.head _)))
     | named n args =>
       cases row : rs.find? (·.name == n) with
-      | none => simp [ParamStep.children,Foreign.headerStep,row] at read
+      | none => simp [ParamStep.children,Foreign.headerStep,findDecl?_eq,row] at read
       | some r =>
         have selected {b : Bool} (got : ParamStep.children
             (fun _ => do guard b; return .fields (r.fieldsAt args)) (.named n args) = .ok parts) :
             b ∧ (r.fieldsAt args).map Field.ty = parts := by
           cases b <;> simp_all [ParamStep.children,guard,failure]
-        simp only [ParamStep.children,Foreign.headerStep,row,bind,Option.some_bind] at read
+        simp only [ParamStep.children,Foreign.headerStep,findDecl?_eq,row,bind,Option.some_bind] at read
         obtain ⟨accepted,rfl⟩ := selected read
         simp only [Bool.and_eq_true,List.isEmpty_iff] at accepted
         refine .record row accepted.1.2 fun u m => ?_

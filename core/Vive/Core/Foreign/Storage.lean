@@ -5,12 +5,13 @@ import Vive.Core.Requirements.Structural
     layouts private. Duplicable values and owners have different lifetimes. -/
 namespace Vive.Core.Foreign
 
-def headerStep (records : List Record) (stores : Bool) : Ty → Option ParamStep
+def headerStep (records : List Record) (stores : Bool) (snapshot := false) : Ty → Option ParamStep
   | .buf _ | .slots _ => if stores then some (.done []) else none
   | .array _ elem => some (.element elem)
   | .named name args => do
-    let r ← records.find? (·.name == name)
-    guard (!r.isResource && !r.isHostOwned && !r.isHostView && !r.isScoped &&
+    let r ← findDecl? records Record.name name
+    guard ((!snapshot || (r.derives.contains .duplicate && r.derives.contains .forget)) &&
+      !r.isResource && !r.isHostOwned && !r.isHostView && !r.isScoped &&
       r.vtable.isEmpty && r.allocator.isNone)
     return .fields (r.fieldsAt args)
   | t => if t.isScalar then some (.done []) else none
@@ -26,8 +27,7 @@ def snapshotRecords (records : List Record) (input : Bool) :=
   records.filter fun r => r.canOpenFrom none || (!input && r.openCases)
 
 def admitsSnapshot (records : List Record) (t : Ty) : Bool :=
-  (t.useParams records .duplicate).isSome && (t.useParams records .forget).isSome &&
-  headerValue records t true
+  (t.collectParams (headerStep records false (snapshot := true))).isSome
 
 def admitsOwner (records : List Record) (t : Ty) : Bool :=
   headerValue records t true && t.collectParams (ThreadAccess.transfer.step records) == some [] &&
