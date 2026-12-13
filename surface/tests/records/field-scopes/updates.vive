@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module scoped_field_replace
+import std.owned_vector as v
+import std.result (Result)
+pub domain Wide = 0..=63
+pub domain Flow = 0..=1
+pub domain Code = 0
+domain Item = 0..=17
+domain Small = 0..=3
+record Pair left:Item ready:bool derive copy forget
+record State pair:Pair stamp:Wide derive copy forget
+
+fn prepare(edit owner:v.Vector<Item>, n:Wide, flow:Flow):bool
+  item := Item(n)
+  if try v.vector_push(edit owner,move item)
+    if flow == 1
+      checked := Small(n)
+    return true
+  return false
+
+fn read(edit owner:v.Vector<Item>, force:bool):Item
+  guard !force
+  return v.vector_pop(edit owner)?
+
+fn read_pair(edit owner:v.Vector<Item>, force:bool):Pair
+  return Pair(read(edit owner,force)?,true)
+
+pub fn keep(n:Wide, force:bool, flow:Flow):Result<Wide,Code>
+  state := Pair(0,false)
+  saved := state
+  using owner := v.vector_init<Item>(0)?
+  if !prepare(edit owner,n,flow)?
+    return Err(0)
+  on fail return Err(0)
+  state.left = read(edit owner,force)?
+  return Ok(Wide(state.left) + Wide(saved.left))
+
+pub fn replace(n:Wide, force:bool, flow:Flow):Result<Wide,Code>
+  state := State(Pair(0,false),2)
+  saved := state
+  using owner := v.vector_init<Item>(0)?
+  if !prepare(edit owner,n,flow)?
+    return Err(0)
+  on fail return Err(0)
+  state.pair = read_pair(edit owner,force)?
+  return Ok(Wide(state.pair.left) + Wide(saved.pair.left) + state.stamp - 2)
+
+# Export the two observed words on success. Keep caller storage on refusal.
+fn words(take reply:Result<Wide,Code>) -> tag value:word
+  match reply
+    Ok(x) => return 0,word(x)
+    Err(x) => return 1,word(x)
+
+pub fn keep_words(n:Wide, force:word, flow:Flow) -> tag value:word
+  guard force <= 1
+  return words(keep(n,force != 0,flow)?)?
+pub fn replace_words(n:Wide, force:word, flow:Flow) -> tag value:word
+  guard force <= 1
+  return words(replace(n,force != 0,flow)?)?

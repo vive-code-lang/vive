@@ -1,28 +1,12 @@
-# Field results inside checked cleanup scopes
+# Update a field after a fallible read
 
-```vive
-using keep owner := acquire(0);
-state.pair = read_pair(owner,force)?;
+In [the typed example](updates.vive), `keep` updates one scalar and `replace` updates a whole pair. Both save a copy of the original record, open a vector and pop one value. `using` releases the vector on either exit. The `on fail` handler turns a refused read into a stored `Err(0)`. Refused vector growth returns the same stored error before the optional range check. A failed narrowing inside `prepare` refuses the call before that handler is installed.
+
+```sh
+./vive run surface/tests/records/field-scopes/updates.vive --entry keep --inputs 7 false 0
+./dev check surface --test component.test_record_field_scopes
 ```
 
-A complete field RHS? runs once. Only Ok publishes the copied field and continues;
-Err follows the existing cleanup policy. Preserve the target root/field tokens,
-snapshots and ordinary custody. Final checking rebuilds record constructors and
-field contracts from raw syntax. Nested-expression?, owning fields/loans,
-pending/operation/host/view profiles and public facts remain excluded.
+The first call returns `Ok(7)`. The test replays [six recorded histories](CASES.json) in Reference and through both native scalar exports. Nesting the read inside a conversion preserves the result. Popping twice empties the vector and returns `Err(0)` instead. Neither change affects the public signature.
 
-[Six literal histories](CASES.json) were frozen709c74258 before code.
-[Native qualification](QUALIFIED.json) at3f82b0fd6 passes12Reference/24pointer/
-24value observations, three static refusals and both products of one admitted
-duplicate-pop fault. The unchanged Ok7 oracle rejects Err0. All65 expected statuses
-and runner/supervisor0;162imports/tools stable. Ordinary Err0 is outertrue[1,0],
-distinct from a native trap. All twelve Reference histories end heap-empty;
-allocation/native-free counts and finalizer-error precedence are unclaimed.
-Ten owned ELF outputs retired212,992 allocated bytes after all consumers finished.
-
-Affected134Source methods pass normal/-O, including seven new synthetic-provider
-controls. First Source record-recheck and broader scope-diagnostic failures remain
-recorded without changing the original packet. The fresh full Source checkpoint passes2,057 methods in336.849seconds, exit0,
-preserving the prior2050-method failure separately. [Raw87-member retention](../../../../docs/research/results/record-field-scopes-linux.json)
-is verified after download, isolated restore and optimized saved inspection. The local incremental build association is not clean-room/native proof;
-existing Core calls, cleanup and word ABI remain.
+The [draft source](source.vive), [contract](CONTRACT.md) and [qualification](QUALIFIED.json) describe the earlier compiler. Its [replay instructions](https://github.com/vive-code-lang/vive/blob/909abda2/surface/tests/records/field-scopes/README.md) include the original nested-expression refusal.

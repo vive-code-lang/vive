@@ -1,98 +1,59 @@
-"""Synthetic-provider Source controls; real provider and runtime are separate gates."""
-import hashlib
+"""A fallible field update preserves the snapshot and publishes only on success."""
 import json
-from pathlib import Path
-import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, declarations, export, load, request
-from surface.tests.fixtures.collection_provider import provider
+from core.tests.integration.reference_cases import Call, check_calls
+from surface.tests.fixtures.packages import ROOT, workspace
+from surface.tests.numeric.exports import check_exports, workers
+from surface.tools.native_frontend import Diagnostic, request
 
-
-HERE = Path(__file__).resolve().parents[1] / 'records/field-scopes'
+HERE = ROOT / 'surface/tests/records/field-scopes'
+SOURCE = HERE / 'updates.vive'
+PACKET = json.loads((HERE / 'CASES.json').read_text())
+UPDATE = 'state.left = read(edit owner,force)?'
 
 
 class RecordFieldScopes(unittest.TestCase):
-    def setUp(self):
-        directory = tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
-        self.path = Path(directory.name) / 'source.vive'
-        self.source = (HERE / 'source.vive').read_text()
-        self.packet = json.loads((HERE / 'CASES.json').read_text())
+    def replay(self, path, lib, row, words):
+        n, force, flow = row['physical_inputs']
+        inputs = [n, bool(force), flow]
+        result = request('run', path=path, entry=row['entry'], inputs=inputs)['observation']
+        if words:
+            tag, value = words
+            self.assertEqual(result, dict(status='ok', result=dict(tag=['Ok', 'Err'][tag], payload=[value])))
+        else:
+            self.assertEqual(result, dict(status='err', result=None))
+        check_exports(self, lib, row['entry'] + '_words', row['physical_inputs'], words, width=2)
 
-    def checked(self, source=None):
-        self.path.write_text(self.source if source is None else source)
-        return load(self.path, provider())
+    def test_saved_fields_and_cleanup_on_both_exits(self):
+        with workspace() as work:
+            lib = workers(work, SOURCE, ['keep_words', 'replace_words'])
+            for row in PACKET['cases']:
+                with self.subTest(row=row['id']):
+                    self.replay(SOURCE, lib, row, row['expected']['physical_words'])
 
-    def reject_actor(self, identity):
-        actor = next(c for c in self.packet['static_controls'] if c['id'] == identity)
-        self.assertEqual(self.source.count(actor['old']), 1)
-        with self.assertRaises(Diagnostic) as caught:
-            self.checked(self.source.replace(actor['old'], actor['new']))
-        self.assertEqual(caught.exception.code, actor['expected_code'])
+    def test_refused_growth_precedes_the_checked_narrowing(self):
+        calls = [Call(entry, (7, 0, 1), [1, 0], deny=0, attempts=1)
+                 for entry in ('keep_words', 'replace_words')]
+        check_calls(SOURCE, calls, ROOT / 'core')
 
-    def test_both_policies_keep_complete_scalar_result_api_and_both_emitters(self):
-        checked = self.checked()
-        for entry in ('keep', 'replace'):
-            with self.subTest(entry=entry):
-                expected = {'profile': 'scalar-0', 'module': 'scoped_field_replace',
-                            'domains': {'Code': [0, 0], 'Flow': [0, 1], 'Wide': [0, 63]},
-                            'functions': {entry: {'parameters': [['n', 'Wide'], ['force', 'Bool'],
-                                                                ['flow', 'Flow']],
-                                                  'result': {'Result': ['Wide', 'Code']}}}}
-                wire = json.dumps(expected, sort_keys=True, separators=(',', ':')).encode()
-                self.assertEqual(checked.api(entry), dict(expected, fingerprint=hashlib.sha256(wire).hexdigest()))
-                for emit in (lambda: export(checked, entry),
-                             lambda: export(checked, entry, calls='shared')):
-                    core, mapping = emit()
-                    self.assertIn('call vector_drop<word> ', core)
-                    self.assertTrue(mapping)
+    def test_field_assignment_requires_the_success_type(self):
+        for old, new, reason in [('state.left = read', 'state.ready = read', 'expected Item, found bool'),
+                                 ('state.pair = read_pair', 'state.pair = read', 'expected Item, found Pair')]:
+            with self.subTest(new=new), self.assertRaisesRegex(Diagnostic, reason):
+                request('check', path=SOURCE, source=SOURCE.read_text().replace(old, new))
 
-    def test_field_updates_use_the_success_payload_and_the_declared_field_type(self):
-        program = self.checked()
-        tree = declarations(self.source)
-        for entry, record, field, kind, callee in [
-            ('keep', 'Pair', 'left', 'Item', 'read'),
-            ('replace', 'State', 'pair', 'Pair', 'read_pair'),
+    def test_nested_read_and_duplicate_pop_have_distinct_outcomes(self):
+        fault = PACKET['admitted_fault']
+        row = next(r for r in PACKET['cases'] if r['id'] == fault['case_id'])
+        source = SOURCE.read_text()
+        public = request('api', path=SOURCE, entry='keep')
+        for update, words in [
+            ('state.left = Item(read(edit owner,force)?)', fault['unchanged_expected_words']),
+            ('ignored := read(edit owner,false)?\n  ' + UPDATE, fault['manual_mutant_words']),
         ]:
-            with self.subTest(entry=entry):
-                body = tree[entry]['body']['statements']
-                update, = (s for s in body if s['kind'] == 'assignField')
-                self.assertEqual((update['name']['text'], update['field']['text']), ('state', field))
-                self.assertEqual(update['value']['kind'], 'propagate')
-                self.assertEqual(update['value']['arg']['name']['text'], callee)
-                self.assertEqual(dict(program.observation['records'][record])[field], kind)
-                self.assertEqual(program.functions[callee]['result']['Result'][0], kind)
-
-    def test_snapshot_reads_the_parent_before_the_field_update(self):
-        inspected = request('inspect', **self.checked().fields, observations=True)
-        functions = declarations(self.source)
-        for entry, record in [('keep', 'Pair'), ('replace', 'State')]:
-            with self.subTest(entry=entry):
-                body = functions[entry]['body']['statements']
-                by_name = {s['name']['text']: s for s in body if s['kind'] == 'bind'}
-                saved = by_name['saved']
-                self.assertEqual(saved['value']['name']['text'], 'state')
-                self.assertEqual(by_name['state']['value']['name']['text'], record)
-                site = saved['value']['site']
-                expr, = (e for e in inspected['functions'][entry]['expressions']
-                         if (e['line'], e['column']) == (site['line'], site['column']))
-                self.assertEqual(expr['type'], record)
-                self.assertLess(body.index(saved), next(i for i, s in enumerate(body) if s['kind'] == 'assignField'))
-
-    def test_scalar_field_rejects_success_payload_of_wrong_bool_type(self):
-        self.reject_actor('scalar-field-wrong-bool-type')
-
-    def test_record_field_rejects_scalar_success_payload(self):
-        self.reject_actor('record-field-wrong-scalar-type')
-
-    def test_duplicate_pop_fault_admits_without_changing_public_api(self):
-        fault = self.packet['admitted_fault']
-        self.assertEqual(self.source.count(fault['old']), 1)
-        original = self.checked()
-        mutant = self.checked(self.source.replace(fault['old'], fault['new']))
-        for entry in ('keep', 'replace'):
-            self.assertEqual(original.api(entry), mutant.api(entry))
-            self.assertTrue(export(mutant, entry)[0])
-            self.assertTrue(export(mutant, entry, calls='shared')[0])
-        # Admission does not claim the runtime Ok7-versus-Err0 discrimination.
+            with self.subTest(update=update), workspace() as work:
+                path = work / SOURCE.name
+                path.write_text(source.replace(UPDATE, update))
+                self.assertEqual(request('api', path=path, entry='keep'), public)
+                self.replay(path, workers(work, path, ['keep_words']), row, words)
