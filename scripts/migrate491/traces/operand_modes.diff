@@ -1,0 +1,30 @@
+--- a/core/Vive/Surface/Syntax/Cursor.lean
++++ b/core/Vive/Surface/Syntax/Cursor.lean
+@@ -170,7 +170,14 @@
+   transferWord mode.text &&
+     let gap := (c.tokens[i+1]?).getD c.tokens.back!
+     gap.text == "," && c.tokens[i+2]?.any fun owner =>
+-      gap.insertedBefore owner && c.logicalFrame && !c.shadows mode.text && c.shadows owner.text
++      gap.insertedBefore owner && c.logicalFrame &&
++        let marked := !c.shadows mode.text && c.shadows owner.text
++        if Identifier.valid owner.text || Identifier.privateName owner.text then
++          let site := Lean.toJson (c.path, mode.line, mode.column)
++          let action := if marked then "keep" else "comma"
++          dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "modes", site, .str action]).compress)
++          marked
++        else marked
+ 
+ def Cursor.openedMember? (c : Cursor) (name : String) : Except String (Option Nat) :=
+   if c.shadows name then .ok none
+--- a/core/Vive/Surface/Frame/Operands.lean
++++ b/core/Vive/Surface/Frame/Operands.lean
+@@ -192,6 +192,9 @@
+   let mode ← if ["edit","move","take"].contains head.text && placeName next.text then
+     some <$> Surface.take
+   else pure none
++  if mode.any (·.text == "take") then
++    let site := Lean.toJson (c.path, head.line, head.column)
++    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "modes", site, .str "move"]).compress)
+   return (mode, ← parseCallOperand operand)
+ 
+ def frameActual (operand : List String → Parse String) : Parse FrameActual := do

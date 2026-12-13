@@ -81,6 +81,29 @@ def _plan(tokens, index, projected, offset, kind, roles):
     return tuple(edits)
 
 
+def _modes(src, index):
+    actions = set(map(tuple, src.trace("modes")))
+    for offset, change in sorted(actions):
+        if change == "keep":
+            continue
+        if (offset, "keep") in actions or offset not in index:
+            src.review(offset, "disambiguate the generated mode and place")
+            continue
+        i = index[offset]
+        t = src.tokens[i]
+        if change == "move" and t.text == "take":
+            src.replace(offset, t.end, "move")
+        elif change == "comma" and t.text in ("edit", "move"):
+            # In a shorthand call the comma joins two positional spellings.
+            stop = src.tokens[i + 1].start
+            if src.text[t.end:stop].isspace():
+                src.replace(t.end, stop, ",")
+            else:
+                src.review(offset, "separate the positional operands with a comma")
+        else:
+            src.review(offset, "spell out the generated operand mode")
+
+
 def rewrite(src):
     sites = defaultdict(set)
     projected = set()
@@ -89,6 +112,7 @@ def rewrite(src):
         if kind in ("mixed", "fields"):
             projected.add(offset)
     index = {t.start: i for i, t in enumerate(src.tokens)}
+    _modes(src, index)
     for offset, alternatives in sites.items():
         try:
             plans = {_plan(src.tokens, index, projected, offset, kind, roles) for kind, roles in alternatives}
