@@ -8,55 +8,70 @@ open Vive.Core Reference Library IndexedSort
 
 namespace IndexPlan
 
-def code (combine : String) : List Instr :=
-  [.step (.set 12 (.reg 4)) 1 1,
-   .step (.set 6 (.lit 0)) 2 2,
-   .step (.cmp .lt (.reg 6) (.reg 4)) 3 6,
-   .step (.store 2 (.reg 6) (.reg 6)) 4 26,
-   .step (.bin .add 6 (.reg 6) (.lit 1)) 5 5,
-   .jump 2,
-   .step (.set 7 (.lit 1)) 7 7,
-   .step (.set 8 (.lit 0)) 8 8,
-   .step (.cmp .lt (.reg 8) (.reg 4)) 9 18,
-   .step (.bin .sub 9 (.reg 4) (.reg 8)) 10 10,
-   .step (.select .lt 10 (.reg 7) (.reg 9) (.reg 7) (.reg 9)) 11 11,
-   .step (.bin .add 10 (.reg 8) (.reg 10)) 12 12,
-   .step (.bin .sub 9 (.reg 4) (.reg 10)) 13 13,
-   .step (.select .lt 11 (.reg 7) (.reg 9) (.reg 7) (.reg 9)) 14 14,
-   .step (.bin .add 11 (.reg 10) (.reg 11)) 15 15,
-   .step (.call combine [] [0, 1, 2, 3, 8, 10, 11] []) 16 26,
-   .step (.set 8 (.reg 11)) 17 17,
-   .jump 8,
-   .step (.move 2 5) 19 19,
-   .step (.move 3 2) 20 20,
-   .step (.move 5 3) 21 21,
-   .step (.bin .sub 9 (.reg 4) (.reg 7)) 22 22,
-   .step (.cmp .lt (.reg 7) (.reg 9)) 23 25,
-   .step (.bin .add 7 (.reg 7) (.reg 7)) 24 24,
-   .jump 7,
-   .ret true,
-   .ret false]
+open IndexMerge (Reader withPolicy)
+
+/-- The vector worker allocates both buffers. The slice caller supplies them. -/
+def pc (policy : Bool) (i : Nat) := if policy then i else 7+i
+def failurePC (policy : Bool) := if policy then 25 else 33
+
+def code (policy : Bool) (combine : String) : List Instr :=
+  let s := withPolicy policy
+  let at_ := pc policy
+  let step := fun (i : Nat) op => (.step op (at_ i) (at_ i) : Instr)
+  let params := if policy then [0,1,2,3,8,10,11] else [0,1,2,7,9,10]
+  (if policy then [] else
+    [.step (.len 3 0) 1 1,
+     .step (.alloc 1 (.reg 3)) 2 5,
+     .step (.cmp .lt (.lit 1) (.reg 3)) 3 32,
+     .jump 6, .step (.drop 1) 5 5, .ret false,
+     .step (.alloc 2 (.reg 3)) 7 4]) ++
+  [step 1 (.set (s 5) (.lit 0)),
+   .step (.cmp .lt (.reg (s 5)) (.reg (s 3))) (at_ 2) (at_ 5),
+   .step (.store (s 1) (.reg (s 5)) (.reg (s 5))) (at_ 3) (failurePC policy),
+   step 4 (.bin .add (s 5) (.reg (s 5)) (.lit 1)),
+   .jump (at_ 1),
+   step 6 (.set (s 6) (.lit 1)),
+   step 7 (.set (s 7) (.lit 0)),
+   .step (.cmp .lt (.reg (s 7)) (.reg (s 3))) (at_ 8) (at_ 17),
+   step 9 (.bin .sub (s 8) (.reg (s 3)) (.reg (s 7))),
+   step 10 (.select .lt (s 9) (.reg (s 6)) (.reg (s 8)) (.reg (s 6)) (.reg (s 8))),
+   step 11 (.bin .add (s 9) (.reg (s 7)) (.reg (s 9))),
+   step 12 (.bin .sub (s 8) (.reg (s 3)) (.reg (s 9))),
+   step 13 (.select .lt (s 10) (.reg (s 6)) (.reg (s 8)) (.reg (s 6)) (.reg (s 8))),
+   step 14 (.bin .add (s 10) (.reg (s 9)) (.reg (s 10))),
+   .step (.call combine [] params []) (at_ 15) (failurePC policy),
+   step 16 (.set (s 7) (.reg (s 10))),
+   .jump (at_ 7),
+   step 18 (.move (s 1) (s 4)),
+   step 19 (.move (s 2) (s 1)),
+   step 20 (.move (s 4) (s 2)),
+   step 21 (.bin .sub (s 8) (.reg (s 3)) (.reg (s 6))),
+   .step (.cmp .lt (.reg (s 6)) (.reg (s 8))) (at_ 22) (at_ 24),
+   step 23 (.bin .add (s 6) (.reg (s 6)) (.reg (s 6))),
+   .jump (at_ 6)] ++
+  (if policy then [.ret true, .ret false] else [.step (.drop 2) 32 32, .ret true, .step (.drop 2) 34 34, .jump 4])
 
 structure Layout (p : Checked) (q : CheckedProc) where
   target : Target p
   merge : Merge.Layout p target.proc
-  body : Body q (code target.name) 8
+  body : Body q (code true target.name) 7
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
-  let worker ← target p q 15
-  let body ← body? q (code worker.name) 8
+  let worker ← target p q 14
+  let body ← body? q (code true worker.name) 7
   return ⟨worker,← Merge.inspect p worker.proc,body.down⟩
 
 def args (w : Window) (a b : Indices) : Slots :=
   #[w.slice w.initial,w.policyRef,a.slot,b.slot,reg w.n]
 
-def base (w : Window) (a b : Indices) (s : Bank) :=
-  let data := (((s.set 0 (w.slice w.initial)).set 1 w.policyRef).set 2 a.slot).set 3 b.slot
-  (data.set 4 (reg w.n)).set 5 none
+def base (w : Reader policy) (a b : Indices) (s : Bank) :=
+  let input := (s.set 0 w.data).set 1 w.extra
+  let data := (input.set (w.offset 1) a.slot).set (w.offset 2) b.slot
+  (data.set (w.offset 3) (reg w.n)).set (w.offset 4) none
 
-def seed (w : Window) (a b : Indices) (i : Nat) (s : Bank) := (base w a b s).set 6 (reg i)
-def pass (w : Window) (a b : Indices) (width : Nat) (s : Bank) := (base w a b s).set 7 (reg width)
-def state (w : Window) (a b : Indices) (width k : Nat) (s : Bank) := (pass w a b width s).set 8 (reg k)
+def seed (w : Reader policy) (a b : Indices) (i : Nat) (s : Bank) := (base w a b s).set (w.offset 5) (reg i)
+def pass (w : Reader policy) (a b : Indices) (width : Nat) (s : Bank) := (base w a b s).set (w.offset 6) (reg width)
+def state (w : Reader policy) (a b : Indices) (width k : Nat) (s : Bank) := (pass w a b width s).set (w.offset 7) (reg k)
 
 def Matches (a b c d : Indices) := (a.Same c ∧ b.Same d) ∨ (a.Same d ∧ b.Same c)
 
@@ -80,23 +95,44 @@ structure Response (w : Window) (a b c d : Indices) (ok : Bool) : Prop where
 def result (w : Window) (a b : Indices) (m : Memory) : Post := fun ok out final_ =>
   ∃ c d, out = args w c d ∧ final_ = m ∧ Response w a b c d ok
 
-abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) := At p pol q 13
-
 structure Setup (p : Checked) (q : CheckedProc) (w : Window) (a b : Indices) extends Layout p q where
   valid : w.Valid w.initial
   comparison : Compares Window.sharedArgs p merge.cmp.proc w
   length_a : w.n ≤ a.size
   length_b : w.n ≤ b.size
 
-abbrev Written (w : Window) := Indices.Written (Merge.ordering w) w.n
+variable {policy : Bool} (w : Reader policy)
 
-def NextPass (p : Checked) (pol : RunPolicy) (q : CheckedProc) (m : Memory) (w : Window) (a b : Indices) (width : Nat) :=
-  ∀ src dst, Matches a b src dst → Runs (Merge.ordering w) src.map w.n width 0 → ∀ s,
-    PC p pol q 7 m (pass w src dst width s) (result w a b m)
+abbrev ordering := IndexMerge.ordering w
+abbrev Written := Indices.Written (ordering w) w.n
+abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) (i : Nat) :=
+  At p pol q (w.offset 11) (pc policy i)
 
-def Sweep (p : Checked) (pol : RunPolicy) (q : CheckedProc) (m : Memory) (w : Window) (a b : Indices) (width k : Nat) :=
-  ∀ src dst, Matches a b src dst → Runs (Merge.ordering w) src.map w.n width k →
-    Written w (width+width) k dst → ∀ s, PC p pol q 8 m (state w src dst width k s) (result w a b m)
+/-- Both callers use the same two buffers until a comparison refuses
+    or the final merge covers the input. Each caller settles them at its own exit. -/
+structure Planner (p : Checked) (pol : RunPolicy) (q : CheckedProc) (m : Memory) (a b : Indices) (P : Post) where
+  length_a : w.n ≤ a.size
+  length_b : w.n ≤ b.size
+  target : Target p
+  body : Body q (code policy target.name) (if policy then 7 else 9)
+  cmp : Target p
+  merge : Body target.proc (IndexMerge.code policy cmp.name) 6
+  reads : IndexMerge.Compares w p cmp.proc pol m
+  done : ∀ {src dst}, Matches a b src dst → Run (ordering w) src.map 0 w.n → ∀ s,
+    PC w p pol q 24 m (base w src dst s) P
+  refused : ∀ {src dst}, Matches a b src dst → w.mayRefuse → ∀ s,
+    At p pol q (w.offset 11) (failurePC policy) m (base w src dst s) P
+
+theorem Planner.site {w : Reader policy} (g : Planner w p pol q m a b P) (i : Nat) :
+    q.code[pc policy i]? = (code policy g.target.name)[pc policy i]? := g.body.site _
+
+def NextPass (p : Checked) (pol : RunPolicy) (q : CheckedProc) (m : Memory) (a b : Indices) (P : Post) (width : Nat) :=
+  ∀ src dst, Matches a b src dst → Runs (ordering w) src.map w.n width 0 → ∀ s,
+    PC w p pol q 6 m (pass w src dst width s) P
+
+def Sweep (p : Checked) (pol : RunPolicy) (q : CheckedProc) (m : Memory) (a b : Indices) (P : Post) (width k : Nat) :=
+  ∀ src dst, Matches a b src dst → Runs (ordering w) src.map w.n width k →
+    Written w (width+width) k dst → ∀ s, PC w p pol q 7 m (state w src dst width k s) P
 
 end IndexPlan
 

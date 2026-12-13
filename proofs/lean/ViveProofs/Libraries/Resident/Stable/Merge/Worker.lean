@@ -28,13 +28,16 @@ structure Valid (w : Window) (src : Indices) (lo mid hi : Nat) : Prop where
   input : hi ≤ src.size
   pair : Pair (ordering w) src.map lo mid hi
 
+theorem reads (valid : w.Valid w.initial) (cmp : Compares Window.sharedArgs p q w) :
+    IndexMerge.Compares (reader w) p q pol m := by
+  intro i j a b _
+  obtain ⟨fuel,r,run,post⟩ := cmp pol m w.initial valid i j a b
+  exact ⟨fuel,r,run,by cases r <;> exact post⟩
+
 theorem worker (g : Layout p q) (h : Valid w src lo mid hi) (fits : hi ≤ dst.size)
     (cmp : Compares Window.sharedArgs p g.cmp.proc w) :
     ∃ fuel ok ys, Returns p pol fuel (Machine.frame q (args w src dst lo mid hi)) m ok
       (args w src ys lo mid hi) m ∧ Response w dst ys lo hi ok := by
-  refine IndexMerge.worker g.body ⟨h.below,h.input,h.pair⟩ fits ?_
-  intro i j a b _
-  obtain ⟨fuel,r,run,post⟩ := cmp pol m w.initial h.valid i j a b
-  exact ⟨fuel,r,run,by cases r <;> exact post⟩
+  exact IndexMerge.worker g.body ⟨h.below,h.input,h.pair⟩ fits (reads h.valid cmp)
 
 end ViveProofs.Libraries.Resident.Stable.Merge

@@ -91,41 +91,45 @@ pub fn vector_key_run_direction<K,V> vec -> direction
   mixed:
   direction = 2
 
-# Return original indices in stable key order. No resident moves.
-pub fn vector_key_permutation<K,V> vec -> p:owner
-  let q tmp:owner
-  n := vec.len
-  owner.new p n ?
+# Start with the identity order and double the run width after each
+# pass. The last pass leaves the sorted indices in p.
+pub fragment IndexedPlan place p place q place n syntax first syntax middle syntax end
+  let temp:owner
   i := 0
   while i < n
-    owner.store p i i else release_p
+    p[i] = i
     i++
+  width := 1
+  pass:
+  first := 0
+  let room
+  while first < n
+    room = n - first
+    middle := min(width, room)
+    middle = first + middle
+    room = n - middle
+    end := min(width, room)
+    end = middle + end
+    ..body
+    first = end
+  expand Swap p q temp
+  room = n - width
+  if room > width
+    width += width
+    goto pass
+
+# Return original indices in stable key order. No resident moves.
+pub fn vector_key_permutation<K,V> vec -> p:owner
+  let q:owner
+  n := vec.len
+  owner.new p n ?
+  # A zero-filled plan already indexes an empty or singleton vector.
   if n > 1
-    owner.new q n else release_p
-    width := 1
-    pass:
-    first := 0
-    while first < n
-      room := n - first
-      middle := min(width, room)
-      middle = first + middle
-      room = n - middle
-      end := min(width, room)
-      end = middle + end
-      invoke sort_merge vec p q .. else release_both
-      first = end
-    expand Swap p q tmp
-    # This pass is final when two runs of this width cover the array.
-    if n - width > width
-      width += width
-      goto pass
-    drop(q)
-  return
-  release_both:
-  drop(q)
-  release_p:
-  drop(p)
-  fail
+    using on fail p
+    owner.new q n ?
+    using q
+    expand IndexedPlan ..
+      invoke sort_merge vec p q first middle end ?
 
 # Both scratch allocations precede all payload moves. Allocation refusal
 # preserves the original vector in its original order.

@@ -400,8 +400,15 @@ For key-value rows, [stable_sort](stable_sort.vive) provides
 use `using p := vector_key_permutation(rows)?`. Each `p[i]` is the
 original position of the row that belongs at sorted position `i`.
 
-The vector and [slice](slice_stable_by.vive) sorters share two fragments
-from this module. `expand IndexedMerge ..` merges sorted runs
+The vector and [slice](slice_stable_by.vive) sorters share three fragments
+from this module. `expand IndexedPlan ..` starts with live word owners `p` and
+`q`, each with room for `n > 0` indices. It fills `p` with the original
+positions. Its body merges adjacent runs from `p` to `q` at the
+bounds `first`, `middle` and `end`. After each pass the owners swap.
+On success `p` holds the permutation. If a merge refuses, both owners are
+live when its refusal handler runs. Their positions and contents may have changed.
+
+`expand IndexedMerge ..` merges sorted runs
 `src[first..middle]` and `src[middle..end]` into the corresponding
 range of `dst`. Its body compares the original positions `left` and
 `right` and writes 0, 1 or 2 to the live word `order`. Ties go left.
