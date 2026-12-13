@@ -112,9 +112,14 @@ def forwarded_role(work):
 
 
 def exclusive_defaults(work):
-    source = "pub fn quantity(edit child:mutslice<word>, n:word=7):word\n  return n\n"
+    source = """pub fn quantity(edit child:mutslice<word>, n:word=7):word
+  return n
+pub fn add(edit left right:mutslice<f32>)
+  left[0] = left[0] + right[0]
+"""
     provider = package(work, "quantity", source, module="api")
     caller = package(work, "split", """import quantity.api as m
+pub import quantity.api (add as sum)
 pub fn nested(edit left right:mutslice<word>) -> out:word
   return m.quantity(edit left)?
 pub fn test() -> out:word
@@ -136,6 +141,11 @@ pub fn test() -> out:word
     manifest = caller / "vive.toml"
     manifest.write_text(manifest.read_text().replace('"../quantity"', '{artifact="../quantity.vpkg"}'))
     assert invoke(caller, *args)["result"] == 8
+    for lib, name in [(provider, "api.add"), (caller, "main.sum")]:
+        assert invoke(lib, "interface")["requires_default_fp"] == [name]
+        root, = invoke(lib, "calls", "--entry", name)["roots"]
+        details = invoke(lib, "inspect", "--entry", name)
+        assert details["worker"] == root and details["default_fp_path"][-1]["procedure"] == "api.add"
 
 
 def shared_numeric_predicate(work):

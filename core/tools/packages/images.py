@@ -12,6 +12,11 @@ def physical_unit(header):
     return {field: value for field, value in header.items() if field in UNIT_FIELDS}
 
 
+def bounded_worker(group):
+    """The empty suffix selects the worker that all slice adapters call."""
+    return dict(group["entries"])[""]
+
+
 def code_declarations(image):
     return (d for file in image["headers"] for d in file["declarations"]
             if d["header"]["words"][:1] == ["codes"])

@@ -21,6 +21,7 @@ from .admission import admit, installed_wheel, source_request, wheel_identity
 from .cache import CacheRace, Store, publish, stamp
 from .compiler import package_compiler, write
 from .contracts import declaration_name, public_interface
+from .images import bounded_worker
 from .manifest import SDK_ROOT, lock, manifest_path, exported_member, public_names, resolve
 from .regions import Regions
 
@@ -67,6 +68,9 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     entry = args.entry
     if entry and args.action in ("run", "inspect", "calls"):
         entry = exported_member(root, images.header(root), entry)
+        if args.action in ("inspect", "calls"):
+            slices = (s for pkg in reversed(packages) for s in images.header(pkg)["slices"])
+            entry = next((bounded_worker(s) for s in slices if s["source"]["name"] == entry), entry)
     if args.action == "calls":
         return images.call_graph(packages, entry), None
     if args.action in ("contract", "signature"):
@@ -128,7 +132,7 @@ def declaration_query(packages, images, entry, *, contract):
         if contract:
             # An exclusive worker has hidden coordinate slots. The compiler
             # projects its grants and effects onto the public slice arguments.
-            workers = names | {dict(s["entries"])[""] for s in slices}
+            workers = names | {bounded_worker(s) for s in slices}
             request["members"].extend(m for m in image["members"] if m["signature"]["name"] in workers)
             request["slices"].extend(slices)
         request["frames"].extend(d for file in image["headers"] for d in file["declarations"]

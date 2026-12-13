@@ -411,6 +411,8 @@ Package and file calls with `--entry` use the same
 the declared roles and `inspect` shows the checked frame. In `calls`,
 follow `roots` and each node's `calls` through `nodes[id]`. Its
 `sourceName` and `origin` identify the procedure and its defining file.
+For a procedure taking exclusive slices, `inspect` and `calls` select
+the bounded worker. Use the published name, including any re-export alias.
 `sourceSlots` relates local slot names to declared labels. For an
 edited group member, the JSON `edits` key is the full path such as
 `price.base`, even if the implementation names that place `acc`.

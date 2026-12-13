@@ -1,5 +1,5 @@
 """Project checked images into caller contracts and native revision facts."""
-from .images import admission_bodies
+from .images import admission_bodies, bounded_worker
 from .manifest import encode, public_names
 
 
@@ -107,6 +107,7 @@ def public_interface(project):
     contracts = {"module/" + k: m for k, m in modules.items()}
     public, vocabulary = {}, {}
     policies = set()
+    strict = set()
     for pkg in reversed(project.packages):
         if not missing:
             break
@@ -114,18 +115,24 @@ def public_interface(project):
         policies.update(name for name, _ in index["bindings"])
         found = wanted & index.keys()
         contracts.update((k, index[k]) for k in sorted(found))
+        bounded = {}
         for row in index["vocabulary"]:
             if (name := vocabulary_name(row)) in missing:
                 vocabulary[name] = row
-        if any(k.startswith("proc/") for k in found):
+                if isinstance(row, dict):
+                    bounded[bounded_worker(row)] = name
+        if bounded or any(k.startswith("proc/") for k in found):
             for member in project.images.header(pkg)["members"]:
                 if "proc/" + (name := member["signature"]["name"]) in found:
                     public[name] = member
+                elif name not in bounded:
+                    continue
+                if member["abi"]["fp"]:
+                    strict.add(bounded.get(name, name))
         missing.difference_update(k.split("/", 1)[1] for k in found)
         missing.difference_update(vocabulary)
     contracts["vocabulary"] = [vocabulary[n] for n in sorted(vocabulary)]
     contracts["bindings"] = public_bindings(project, public) if policies.intersection(public) else []
-    strict = {n for n, m in public.items() if m["abi"]["fp"]}
     return {"package": root.identity, "contracts": contracts, "modules": modules,
             **({"data": dict(data)} if (data := root.data_symbols) else {}),
             "requires_default_fp": sorted(label for label, key in public_names(root.identity, modules, "core")
