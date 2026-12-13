@@ -24,10 +24,8 @@ namespace deque
     refused:
     fail
 
-  pub fn mut_slices_lengths<T>(edit pair:&DequeMutSlices<T>) -> first second
-    let field:&word
-    static for item in [first, second]
-      item = pair.{item}
+  pub fn mut_slices_lengths<T>(pair:&DequeMutSlices<T>) -> first second
+    return pair.first pair.second
 
   fn mut_slice_open<T> take pair val side index -> held:DequeMutSliceVisit<T>, item:T ! pair
     let pos, entry:DequeEntry<T>

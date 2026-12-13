@@ -58,14 +58,14 @@ pub fn run():word
     def test_a_borrowed_lookup_identifies_the_actual_ring(self):
         source = """import std.owned_deque as d
 type Ring = d.Deque<word>
-pub fn lend(edit left:&Ring, edit right:&Ring, index:word) -> item:&word@left
-  return d.deque_get(edit left,index)?
+pub fn lend(left:&Ring, right:&Ring, index:word) -> item:&word@left
+  return d.deque_get(left,index)?
 """
         with tempfile.TemporaryDirectory() as directory:
             file = Path(directory) / 'borrow.vive'
             file.write_text(source)
             subprocess.check_output([ROOT / 'vive', 'check', file])
-            for old, new, reason in [('get(edit left', 'get(edit right', "must derive from 'left'"),
+            for old, new, reason in [('get(left', 'get(right', "must derive from 'left'"),
                                      ('@left', '', 'explicit origin')]:
                 with self.subTest(reason=reason):
                     file.write_text(source.replace(old, new))

@@ -10,13 +10,13 @@ type Queue = d.Deque<word>
 type Cursor = d.DequeIter<word>
 opaque record Alternate anchored Queue front cap left:word
 
-fn other(edit q:&Queue) -> it:Alternate@q
+fn other(q:&Queue) -> it:Alternate@q
   return Alternate(0,0,0)
 
-pub fn choose(edit q:&Queue, ranged:bool) -> it:Cursor@q
+pub fn choose(q:&Queue, ranged:bool) -> it:Cursor@q
   if ranged
-    return d.deque_range(edit q,0,0)?
-  return d.deque_iter(edit q)?
+    return d.deque_range(q,0,0)?
+  return d.deque_iter(q)?
 """
 
 
@@ -26,7 +26,7 @@ class AnchoredProviderCarriers(unittest.TestCase):
             client = Path(work) / 'client.vive'
             client.write_text(SOURCE)
             subprocess.check_output([VIVE, 'check', client])
-            client.write_text(SOURCE.replace('d.deque_iter(edit q)', 'other(edit q)'))
+            client.write_text(SOURCE.replace('d.deque_iter(q)', 'other(q)'))
             run = subprocess.run([VIVE, 'check', client], capture_output=True, text=True)
             self.assertEqual(run.returncode, 1, run)
             self.assertIn('Alternate', run.stderr)

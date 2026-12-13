@@ -15,12 +15,12 @@ import deque_view (Queue, step)
 
 fn scan(edit q:Queue, first past:word) -> count front back:word
   using parent := &q
-  using cursor := d.deque_range(edit parent, first, past)?
-  n := d.deque_iter_len(parent, edit cursor)?
+  using cursor := d.deque_range(parent, first, past)?
+  n := d.deque_iter_len(parent, cursor)?
   if n == 0
     return 0,0,0
-  value := step(edit parent, edit cursor)?
-  item := d.deque_iter_next_back(edit parent, edit cursor)?
+  value := step(parent, edit cursor)?
+  item := d.deque_iter_next_back(parent, edit cursor)?
   return n, value, item
 
 pub fn run(start:word) -> count first last more second third:word
@@ -73,8 +73,8 @@ class AnchoredIteratorGates(unittest.TestCase):
         imports = 'import deque_view (Queue, Iter)\nimport std.owned_deque as d\n'
         for declaration, reason in [
             ('record Keepsake item:Iter', 'cannot be stored'),
-            ('pub fn escape(edit q:&Queue):Iter => d.deque_iter(edit q)?', 'must name its shared view'),
-            ('pub fn forge(edit q:&Queue) -> it:Iter@q => Iter(1,2,3)', 'no visible product fields'),
+            ('pub fn escape(q:&Queue):Iter => d.deque_iter(q)?', 'must name its shared view'),
+            ('pub fn forge(q:&Queue) -> it:Iter@q => Iter(1,2,3)', 'no visible product fields'),
             ('domain Key = word\npub fn wrong(q:&d.Deque<Key>, edit it:Iter@q):word => 0',
              'needs ref<d.Deque<word>>'),
         ]:
@@ -89,10 +89,10 @@ class AnchoredIteratorGates(unittest.TestCase):
         for x, expected in [(1,124), (5,0), (2**64-1,None)]:
             self.observe(x, expected)
         for old, new, reason in [
-            ('read(edit q,edit spare', 'read(edit spare,edit q', 'different view'),
-            ('step(edit q,edit b)', 'step(edit other,edit b)', 'different view'),
+            ('read(q,spare', 'read(spare,q', 'different view'),
+            ('step(q,edit b)', 'step(other,edit b)', 'different view'),
             ('b:Iter@q', 'b:Iter', 'must name its shared view'),
-            ('edit b:Iter', 'b:Iter', "Declare 'edit b'"),
+            ('edit b:Iter', 'b:Iter', "'b' is read-only"),
             ('edit outer,edit inner', 'edit outer,edit outer', 'duplicate slot'),
         ]:
             with self.subTest(new=new):

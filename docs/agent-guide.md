@@ -962,7 +962,7 @@ The set consumes duplicates. Popping yields 4. Empty pop refuses. `set_try_inser
 
 `Vector<T>` aliases `buffer<T>`. Pass indices, lengths and extra capacities directly. Reserve known counts once. Precheck all indices for atomic swaps. `vector_push(edit xs, Row(..))?` disposes of a rejected temporary.
 
-For FIFO use `std.owned_deque`, `deque_init(n)?`, `deque_len(&q)?`, `deque_push_back(edit q, move item)?`, `deque_pop_front(edit q)?`. `deque_get(&q, i)?` lends in logical order. Store `opaque record Window q:Deque<u8> total:word` in `slots<Window>`. Subtract evictions, compute the new total, append, then commit.
+For FIFO use `std.owned_deque`, `deque_init(n)?`, `deque_len(&q)?`, `deque_push_back(edit q, move item)?`, `deque_pop_front(edit q)?`. `deque_get(&q, i)?` lends in logical order. Advance with `deque_iter_next(view, edit cursor)?`. Store `opaque record Window q:Deque<u8> total:word` in `slots<Window>`. Subtract evictions, compute the new total, append, then commit.
 
 ### Maps
 

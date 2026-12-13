@@ -93,6 +93,10 @@ file that shadowed the SDK keeps its file import.
   in the [manifest](../examples/stdlib/vive.toml). The
   [vector](../examples/stdlib/vector.vive) and [map](../examples/stdlib/hashmap.vive)
   callers show who owns the collection after each operation.
+- Pass shared deque and list views directly to queries. Use
+  `deque_iter_len(view, cursor)?` to read a cursor and
+  `deque_iter_next(view, edit cursor)?` to advance it.
+  For membership, use `list_contains(&list, &key)?`.
 - Replace the old order and word helpers with comparisons or a loop over
   the span. For endian reads and writes, preserve the byte width, offset
   and short-input behavior.

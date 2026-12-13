@@ -353,77 +353,48 @@ namespace list
 
 namespace
   arithmetic checked
-  pub fn list_contains<K:key> edit list:LinkedList<K> edit query:K -> found
-    let order, needle candidate:&K
-    let direction next node:word
-    with edit list as ..
-      needle = &query
-      node, direction, next = first, 1, 0
-      again:
-      if node != 0
-        index := node -% 1
-        slots.borrow candidate entries index else invalid
-        ref.cmp order candidate needle
-        drop(candidate)
-        if order != 1
-          invoke list_neighbor .. next else invalid
-          node = next
-          goto again
-        found = 1
-        goto done
-      found = 0
-      done:
-      return
-      invalid:
-      fail
+  pub fn list_contains<K:key> list:&LinkedList<K> query:&K -> found
+    node := list.first
+    let entries:&slots<K>, links:&owner
+    entries = &list.entries
+    links = &list.links
+    while node != 0
+      index := node -% 1
+      let candidate:&K, equal
+      slots.borrow candidate entries index ?
+      ref.eq equal candidate query
+      drop(candidate)
+      if equal == 1 return 1
+      # Each occupied index has two links. The capacity is at most i64.max.
+      node = links[index *% 2 +% 1]?
+    return 0
 
   pub fn list_is_empty<T>(list:&LinkedList<T>) -> empty => list_len(list)? == 0
 
-  fn list_read_node<T> edit list:&LinkedList<T> node -> item:&T
-    let entries:&slots<T>
-    if node != 0
-      entries = &list.entries
-      index := node -% 1
-      if try slots.borrow(item, entries, index) return
-    fail
+  fn list_read_node<T> list:&LinkedList<T> node -> item:&T
+    guard node != 0
+    item = &list.entries[node -% 1]
 
   static for kind _ variant in SequenceEnds
-    pub fn list_{kind}<T>(edit list:&LinkedList<T>) -> item:&T
-      let field:&word, node
-      ref.field field list variant
-      ref.word node field
-      drop(field)
-      invoke list_read_node list node item?
+    pub fn list_{kind}<T>(list:&LinkedList<T>) -> item:&T
+      return list_read_node(list, list.{variant})?
 
 namespace list
-  arithmetic checked
-  pub fn cursor_current<T>(edit cur:&ListCursor<T>) -> item:&T
-    let node
-    list := &cur.list
-    node = cur.node
-    if try invoke read_node(..) return
-    fail
+  pub fn cursor_current<T>(cur:&ListCursor<T>) -> item:&T
+    return read_node(&cur.list, cur.node)?
 
 # A shared walk follows list links even when freed arena slots have been reused.
 pub opaque record ListIter<T> anchored LinkedList<T> front back left:word
 
 namespace list
   arithmetic checked
-  pub fn iter<T>(edit list:&LinkedList<T>) -> iter:ListIter<T>@list
-    let field:&word, front back
-    field = &list.first
-    ref.word front field
-    field = &list.last
-    ref.word back field
-    invoke len list left?
-    pack iter ..
+  pub fn iter<T>(list:&LinkedList<T>) -> iter:ListIter<T>@list
+    return .(list.first, list.last, list.entries.len)
 
-  pub fn iter_len<T> list:&LinkedList<T> edit iter:ListIter<T>@list -> n
-    with edit iter as ..
-      n = left
+  pub fn iter_len<T> list:&LinkedList<T> iter:ListIter<T>@list -> n => iter.left
 
 namespace list
-  fn iter_step<T> edit list:&LinkedList<T> edit iter:ListIter<T>@list reverse -> item:&T
+  fn iter_step<T> list:&LinkedList<T> edit iter:ListIter<T>@list reverse -> item:&T
     let neighbor, links:&owner
     with edit iter as ..
       guard left != 0 else empty
@@ -442,7 +413,7 @@ namespace list
       fail
 
 static for step reverse in IterSteps
-  pub fn list_iter_{step}<T> edit list:&LinkedList<T> edit iter:ListIter<T>@list -> item:&T
+  pub fn list_iter_{step}<T> list:&LinkedList<T> edit iter:ListIter<T>@list -> item:&T
     invoke list_iter_step .. reverse item ?
 
 # The two ends share a remaining count. Each visit holds the list until the
@@ -458,8 +429,7 @@ pub fn list_iter_mut<T> take list -> iter ! list
   pack list ..
   pack iter ..
 
-pub fn list_iter_mut_len<T>(iter:&ListIterMut<T>) -> n
-  n = iter.left
+pub fn list_iter_mut_len<T>(iter:&ListIterMut<T>) -> n => iter.left
 
 fn list_iter_mut_step<T> take iter, reverse -> held, item ! iter
   let visit, entries, links, first last top free

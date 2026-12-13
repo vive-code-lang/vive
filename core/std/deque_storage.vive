@@ -5,8 +5,7 @@ signature edit: deq:Deque<T>
 places cells:slots<T> item:T
 
 pub family DequeScope
-  signature Reader edit deq:&Deque<T>
-  signature View deq:&Deque<T>
+  signature Reader deq:&Deque<T>
 
   # A base plus one logical offset lies in [0, 2*capacity). Capacities are
   # bounded by 2^63, so the largest possible sum fits in one word.
@@ -154,7 +153,7 @@ namespace deque
     pub fn operation<T> deq, additional
       reserve_policy .. value ?
 
-  pub fn len<T> ..View -> size => deq.cells.len
+  pub fn len<T> ..Reader -> size => deq.cells.len
 
   # Move out an indexed item, keeping the sole deque in a ticket until the
   # slot is filled again. Dropping the ticket destroys the remaining items.
@@ -189,9 +188,9 @@ namespace deque
     with move deq as ..
       slots.release_empty cells ?
 
-  pub fn is_empty<T> ..View -> empty => len(..)? == 0
+  pub fn is_empty<T> ..Reader -> empty => len(..)? == 0
 
-  pub fn capacity_ref<T> ..View -> cap => deq.cells.capacity
+  pub fn capacity_ref<T> ..Reader -> cap => deq.cells.capacity
 
   pub fn get<T> ..Reader index -> item:&T
     cells := &deq.cells

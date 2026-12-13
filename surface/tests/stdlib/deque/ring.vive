@@ -3,8 +3,7 @@ import std.owned_deque as d
 pub type Ring = d.Deque<word>
 
 pub fn at(q:Ring, index:word):word
-  using view := &q
-  item := d.deque_get(edit view, index)?
+  item := d.deque_get(&q, index)?
   return item
 
 pub fn size(q:Ring):word

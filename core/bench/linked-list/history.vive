@@ -1,5 +1,7 @@
 import std.linked_list (LinkedList, ListCursor, ListVisit, list_append, list_back, list_contains, list_cursor, list_cursor_close, list_cursor_current, list_cursor_insert, list_cursor_open, list_cursor_remove, list_cursor_step, list_front, list_init, list_len, list_pop_back, list_pop_front, list_push_back, list_push_front, list_release_empty, list_reserve, list_split_off, list_visit_close)
 
+fn member(list:LinkedList<word>, query:word):word => list_contains(&list, &query)?
+
 proc emit in out:mutbytes pos:word value:word ok = err =
   bytes.write out pos u16le value else invalid
   add pos pos 2
@@ -105,7 +107,7 @@ split:
   call list_append<word> donor suffix else invalid_suffix
   call list_release_empty<word> suffix -> success invalid_suffix
 member:
-  call list_contains<word> list value n else miss
+  call member list value n else miss
   set old n
   jump success
 reserve:

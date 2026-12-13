@@ -7,12 +7,10 @@ import std.owned_deque (
 
 pub variant Report = Ok size first:word | InitRefused | Unexpected derive copy forget
 
-fn read_first(edit root:&Deque<word>):word
-  using walk := deque_iter(edit root)?
-  using item := deque_iter_next(edit root, edit walk)?
-  let first:word
-  dup first item
-  return first
+fn read_first(root:&Deque<word>):word
+  using walk := deque_iter(root)?
+  using item := deque_iter_next(root, edit walk)?
+  return item
 
 # Close the iterator before changing the deque.
 pub fn run():Report

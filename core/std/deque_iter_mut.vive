@@ -25,13 +25,7 @@ namespace deque
     first := 0
     pack iter ..
 
-  pub fn iter_mut_len<T>(edit iter:&DequeIterMut<T>) -> n
-    let bound:&word, first end
-    bound = &iter.first
-    ref.word first bound
-    bound = &iter.end
-    ref.word end bound
-    n = end -% first
+  pub fn iter_mut_len<T>(iter:&DequeIterMut<T>) -> n => iter.end -% iter.first
 
   # deque_open takes the resident out of its actual ring slot. The cursor
   # advances only after a successful open, and cannot be used while held.
