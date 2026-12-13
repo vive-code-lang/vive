@@ -53,7 +53,7 @@ Choose the source context before starting a session. In VS Code, set `vive.langu
 | Source context | Installed `vive` | Built `viveLsp` |
 | --- | --- | --- |
 | Standalone file and its imports | `["lsp"]` | `[]` |
-| Standalone value or mixed module with an explicit Core provider | `["lsp", "--core-library", "/path/to/provider.vive"]` | `["--core-library", "/path/to/provider.vive"]` |
+| Standalone file with an explicit Core provider | `["lsp", "--core-library", "/path/to/provider.vive"]` | `["--core-library", "/path/to/provider.vive"]` |
 | Package with a `vive.toml` manifest | `["lsp", "--project", "/path/to/project"]` | `["--project", "/path/to/project"]` |
 
 Append `"--feature", "NAME"` for each enabled package feature. A project session invokes the build's Python manifest resolver at startup. Reload after editing a manifest or replacing an archive. Source dependencies allow navigation into implementations. Object-only dependencies supply signatures.
@@ -64,14 +64,14 @@ The server checks open buffers together, including the selected Core provider an
 
 | Editor action | What the server uses |
 | --- | --- |
-| Definition and hover | Visible imported members, signatures and places. In a [mixed module](../../core/tests/integration/typed_modules/mixed.vive), `round` keeps its `Temp` input and result. Imported value functions show their checked types and requirements such as `!{spawn}` and link to the original declaration. Frame signatures and fields show the shortest visible type alias. Each alias links to the same declaration. Surface variable uses resolve to their binding even under shadowing. Frame uses resolve to checked slot declarations. In `fn value(value:word)`, `value(value)` and `call value value out ?`, the first name selects the procedure and the second selects the slot. |
-| Completion and signature help | Value functions use source spellings such as `view data: Bytes` and `max[T]`. Logical calls show input modes and defaults. A forwarded group highlights the first parameter it supplies. A label such as `right.y:` highlights that member. `invoke`, `if try` and a call that labels a vacant destination show the full frame, including both exits. During an incomplete edit the server can draw on the last successful check. |
-| Document symbols and references | Declarations in the selected file for symbols, uses across open documents for references. On a Surface module name, references include the qualifiers its importers chose. A package qualifier links to the module header in its interface or, if none is declared, the first Surface file in the manifest. This includes modules containing only frame procedures. |
+| Definition and hover | Visible imported members, signatures and places. In a [mixed module](../../core/tests/integration/typed_modules/mixed.vive), `round` keeps its `Temp` input and result. Imported functions show their checked types and requirements such as `!{spawn}` and link to the original declaration. Frame signatures and fields show the shortest visible type alias. Each alias links to the same declaration. Surface variable uses resolve to their binding even under shadowing. Frame uses resolve to checked slot declarations. In `fn value(value:word)`, `value(value)` and `call value value out ?`, the first name selects the procedure and the second selects the slot. |
+| Completion and signature help | Signatures show the visible type names, input modes and defaults, including `&T` for a loan and `T[N]` for a fixed array. A forwarded group highlights the first parameter it supplies. A label such as `right.y:` highlights that member. `invoke`, `if try` and a call that labels a vacant destination show the full frame, including both exits. During an incomplete edit the server can draw on the last successful check. |
+| Document symbols and references | Declarations in the selected file for symbols, uses across open documents for references. Select a name in a `module` header to find imports and uses under each local qualifier. A package qualifier links to the module header in its interface or, if none is declared, the first Surface file in the manifest. This includes modules containing only frame procedures. |
 | Diagnostics | The first compiler error for each checked root, reported at its source location. |
 
 For [standard modules](../../core/std/modules.md), use the standalone file settings. After `import std.utf8 (utf8_validate as validate)`, follow `validate` to its declared name in the installed module. References include qualified calls from open importers.
 
-In a project file with `imports west` and `import east as d`, `d.value` leads to the definition in `east`. The short name `value` leads to the caller’s own manifest module if it declares that name, otherwise to `west`. If a record parameter is also named `d`, the first `d.value` in `d.value(d.value)` selects the imported procedure. The argument selects the parameter’s field. With a packed dependency, hovering over the qualifier shows the module name. There is no source location for the module.
+In a project file with `import west (value)` and `import east as d`, `d.value` leads to the definition in `east`. The short name `value` leads to the caller’s own manifest module if it declares that name, otherwise to `west`. If a record parameter is also named `d`, the first `d.value` in `d.value(d.value)` selects the imported procedure. The argument selects the parameter’s field. With a packed dependency, hovering over the qualifier shows the module name. There is no source location for the module.
 
 In the [B-tree library](../../core/std/btree.vive), use **Go to Definition** on `len` inside `read_len`. Both are in `namespace btree`. A member named `namespace` inside a `codes` block leaves this scope unchanged. The outline shows `btree_len` and selects `len` in the source. **Find All References** follows short and full names across open files, including [names selected by `calls`](../../surface/SYNTAX.md#select-calls-from-a-procedure-family). For procedures generated by `static for`, a definition selects the template name, while references distinguish the generated procedures.
 
@@ -81,11 +81,13 @@ If you import `box as q` and `q.Row` has a field of type `leaf.Row`, hover shows
 
 In a procedure, type `input.` on a `bytes` parameter for `len` and `stride`. If `record Box<T> data:T` holds a buffer, typing `box.data.` on a `&Box<buffer<u8>>` offers `len` and `capacity`. Hover shows `data: buffer<u8>`. If `data` holds a record, you can follow its fields to their declarations. In `record Row count:word word:word`, `row.word` links to the second field. A variant offers `tag` when its cases are visible.
 
-A mutable child offers `len`. In `fn choose(edit left right:mutslice<word>) -> count:word = right.len`, **Go to Definition** on `right` selects the second child. Hover shows `right: mutslice<word>` in a standalone file or a package.
+A mutable child offers `len`. In `fn choose(edit left right:mutslice<word>) -> count:word => right.len`, **Go to Definition** on `right` selects the second child. Hover shows `right: mutslice<word>` in a standalone file or a package.
+
+After `import std.byte_layouts (LE32)`, type `raw.LE` on a byte view to complete `raw.LE32`. Hover shows the byte order and stride. **Go to Definition** selects the [template that declares the layout](../../core/std/byte_layouts.vive).
 
 For a [named packed layout](../../surface/SYNTAX.md#read-or-edit-packed-fields-in-place), type `data.` on a `bytes<Packet>` view or `raw.Packet.` on raw bytes to see the fields. The same suggestions follow a cut such as `data[..4].` or a call such as `borrow(data)?.` with a single declared result. Keep the receiver on the same line as the dot. Hover shows the scalar type, format and byte offset for each access. Go to Definition selects the field in its layout.
 
-In `if try read(x: x, value: value, code: why)`, **Go to Definition**
+In `if try invoke read(x: x, value: value, code: why)`, **Go to Definition**
 on the first `value` selects the named result in the header of `read`.
 If the second `value` is a fresh destination, later uses in the caller
 link to that second name. **Find All References** keeps the two places
@@ -131,7 +133,7 @@ vive holes "$draft/route.vive" --fill send 'move x' --fill keep x
 
 Each command starts from the saved draft and tries all its fills together in memory. Apply the edits to the source to build it. Both complete and incomplete queries exit 0. A rejected fill exits 2 with the compiler's `reason` on stderr.
 
-For a standalone value or mixed module, add `--core-library FILE` to select its Core provider. For a package file, add `--project DIR` and any `--feature NAME` arguments. If a feature adds a source file, the caller still needs any required import to see its procedures in the suggestions. In the editor, completions and `vive/holes` use the session’s source context, including unsaved provider edits.
+For a standalone file, add `--core-library FILE` to select its Core provider. For a package file, add `--project DIR` and any `--feature NAME` arguments. If a feature adds a source file, the caller still needs any required import to see its procedures in the suggestions. In the editor, completions and `vive/holes` use the session’s source context, including unsaved provider edits.
 
 Give each hole a unique name within its file. A bare `??` gets its one-based line and column as a name, such as `3:12`. In Surface value expressions, use a marker where the solver can infer a type.
 
