@@ -153,7 +153,7 @@ A logical call to the same contract supplies the live input alone. For example, 
 
 A generic physical call uses the instantiated frame. For example, `invoke take_payload<word>(box, item) else clean` selects a worker with word payloads. The mode of `box` and the live set on each exit determine what the caller owns at `clean`. [Generic owner and split exits](../../core/tests/integration/source_forms/frame_places.vive)
 
-For direct control of retained storage, list the physical slots and their live sets in `ok(…)` and `err(…)`. These masks have no logical result roles. A shared signature can supply both masks.
+For direct control of retained storage, list the physical slots and their live sets in `ok(…)` and `err(…)`. These masks have no logical result roles. A shared signature can supply both masks. A named frame state or grant can appear between complete typed groups. In the [channel example](../../core/spec/examples/typed-grants.vive), `(edit n:word, @tx, %Message.empty)` declares an editable number, a sending grant and a vacant message. Both exits return the updated number, grant and filled message, even if sending refuses.
 
 <!-- vive:check -->
 ```vive

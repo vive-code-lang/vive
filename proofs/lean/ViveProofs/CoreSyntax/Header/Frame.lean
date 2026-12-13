@@ -88,7 +88,7 @@ inductive Frame : List String → Signature → Prop
   | grouped (noClose : ")" ∉ raw) (noErr : "err" ∉ yes)
       (places : GroupedEntry raw formals)
       (success : ExitClause yes ok) (failure : ExitClause (refusal no) err) :
-      Frame ("(" :: (raw ++ ")" :: "ok" :: (yes ++ "err" :: no))) {entry := formals.map Field.slot, ok, err, spawn? := authority? no}
+      Frame ("(" :: (raw ++ ")" :: "ok" :: (yes ++ "err" :: no))) {entry := formals, ok, err, spawn? := authority? no}
 
 theorem Frame.read (h : Frame words f) : Signature.parse words = .ok f := by
   cases h with
@@ -104,7 +104,7 @@ theorem Frame.read (h : Frame words f) : Signature.parse words = .ok f := by
     have b := splitClause_iff.mpr (show Split "err" (yes ++ "err" :: no) yes no from ⟨rfl,noErr⟩)
     simp [Signature.parse,splitSpawn_eq, Signature.readEntry, authority?, a, b, grouped_iff.mpr places,
       exit_iff.mpr success, bind, Except.bind, pure, Except.pure]
-    change (Signature.exit (refusal no) >>= fun e => pure ({entry := formals.map Field.slot,ok,err := e,spawn? := authority? no} : Signature)) = _
+    change (Signature.exit (refusal no) >>= fun e => pure ({entry := formals,ok,err := e,spawn? := authority? no} : Signature)) = _
     rw [exit_iff.mpr failure]; rfl
 
 theorem signature_iff : Signature.parse words = .ok f ↔ Frame words f := by
@@ -154,13 +154,13 @@ theorem Entry.names (h : Entry tokens items) (member : Field.slot f ∈ items) :
     · exact head.slot.1
     · exact ih after
 
-theorem TypedEntry.names (h : TypedEntry mode words slots) (member : f ∈ slots) : Name f.name := by
+theorem TypedEntry.names (h : TypedEntry mode words slots) (member : Field.slot f ∈ slots) : Name f.name := by
   induction h with
   | done => cases member
   | marked _ _ ih => exact ih member
   | share _ name _ ih =>
-    rcases List.mem_cons.mp member with rfl | after
-    · exact name.1
+    rcases List.mem_cons.mp member with eq | after
+    · cases eq; exact name.1
     · exact ih after
   | typed _ slot _ _ ih =>
     rcases List.mem_cons.mp member with rfl | after
@@ -172,6 +172,6 @@ theorem Frame.names (h : Frame words sig) (member : f ∈ sig.formals) : Name f.
   cases field <;> cases result
   cases h with
   | frame _ _ _ entry => exact entry.names here
-  | grouped _ _ entry => exact entry.slots.names (by simpa using here)
+  | grouped _ _ entry => exact entry.slots.names here
 
 end ViveProofs.CoreSyntax.Header

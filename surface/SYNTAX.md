@@ -248,6 +248,8 @@ to update a retained object in the caller’s storage.
 With `ok(=, low, high) err(=, low)`, finish by writing
 `return ok(low = x, high = y)` or `return err(low = 7)`.
 Both exits keep live inputs. Refusal leaves `high` vacant.
+A grant or frame state can share the list, as in
+[`(edit n:word, @tx, %Message.empty)`](../core/spec/examples/typed-grants.vive).
 [Physical frame example](spec/SPEC.md#physical-frame-procedures)
 
 In a logical call, you can name inputs after any positional inputs.

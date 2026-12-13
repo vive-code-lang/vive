@@ -33,11 +33,14 @@ def block := token "NL" ⋅ many (ref "line") ⋅ literal "end" ⋅ token "NL"
 def prefixName := name ⋅ Rule.optional (literal "?")
 def typedName := name ⋅ Rule.optional (literal "?") ⋅ literal ":" ⋅ token "TYPE" ⋅ Rule.optional (literal ",")
 def groupMode := Rule.optional (literal "val" ∥ literal "read" ∥ literal "edit")
-def slotGroup := groupMode ⋅ many prefixName ⋅ typedName
+def slotGroup := groupMode ⋅ many prefixName ⋅ typedName ∥ special ⋅ Rule.optional (literal ",")
 def entryClause := literal "in" ⋅ ref "signature-list" ∥ literal "(" ⋅ many (ref "typed-slot-group") ⋅ literal ")"
-def args := entryClause ⋅ literal "ok" ⋅ ref "exit-list" ⋅ literal "err" ⋅ ref "exit-list" ⋅ MethodRules.authority ⋅ block
+def args := entryClause ⋅ literal "ok" ⋅ ref "exit-list" ⋅ literal "err" ⋅ ref "exit-list" ⋅ MethodRules.authority
 def flags := Rule.optional (literal "cold") ⋅ Rule.optional (literal "deadlock_free") ⋅ args
-def procedure := Rule.optional (literal "pub") ⋅ literal "proc" ⋅ name ⋅ flags
+def visibility := Rule.optional (literal "pub" ⋅ Rule.optional (literal "policy"))
+def rawHeader := visibility ⋅ literal "proc" ⋅ name ⋅ flags
+def procedure := (ref "raw-header" ∥ token "ROLE-HEADER" ⋅ literal "=" ⋅ literal "core" ⋅
+  Rule.optional (literal "(" ⋅ name ⋅ literal ")")) ⋅ block
 
 end Ordinary
 
@@ -49,6 +52,7 @@ structure OrdinaryRules (g : Rules) : Prop where
   exits : g.lookup "exit-list" = some Ordinary.exits
   line : g.lookup "line" = some Ordinary.line
   slotGroup : g.lookup "typed-slot-group" = some Ordinary.slotGroup
+  rawHeader : g.lookup "raw-header" = some Ordinary.rawHeader
   procedure : g.lookup "procedure" = some Ordinary.procedure
 
 instance : Decidable (OrdinaryRules g) := decidable_of_iff
@@ -59,8 +63,9 @@ instance : Decidable (OrdinaryRules g) := decidable_of_iff
     g.lookup "exit-list" = some Ordinary.exits ∧
     g.lookup "line" = some Ordinary.line ∧
     g.lookup "typed-slot-group" = some Ordinary.slotGroup ∧
+    g.lookup "raw-header" = some Ordinary.rawHeader ∧
     g.lookup "procedure" = some Ordinary.procedure)
-  ⟨fun ⟨a,b,c,d,e,f,g,h⟩ => ⟨a,b,c,d,e,f,g,h⟩,
-    fun h => ⟨h.formal,h.entryItem,h.signature,h.exitItem,h.exits,h.line,h.slotGroup,h.procedure⟩⟩
+  ⟨fun ⟨a,b,c,d,e,f,g,h,i⟩ => ⟨a,b,c,d,e,f,g,h,i⟩,
+    fun h => ⟨h.formal,h.entryItem,h.signature,h.exitItem,h.exits,h.line,h.slotGroup,h.rawHeader,h.procedure⟩⟩
 
 end ViveProofs.CoreSyntax.Ebnf

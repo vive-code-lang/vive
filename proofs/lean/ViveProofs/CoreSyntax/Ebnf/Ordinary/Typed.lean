@@ -8,6 +8,7 @@ namespace ViveProofs.CoreSyntax.Ebnf.Ordinary
 open Grammar (Rules)
 open Grammar.Rule (literal ref many)
 open Vive.Source.Signature (groupWords)
+open Vive.Source (Field)
 
 theorem groupWords_pack (w : String) : pack (groupWords w) = w :=
   congrArg String.mk (Header.Commas.restore w)
@@ -26,10 +27,10 @@ private theorem earlier (slot : Header.SlotName w n v) : Packed g prefixName w :
   apply String.ext
   cases v <;> simpa [pack,Header.vacancy] using slot.2
 
-private theorem last (colon : ':' ∈ w.toList) (slot : Header.EntryItem w role (.slot f))
+private theorem last (closed : Header.Annotated w) (slot : Header.EntryItem w role (.slot f))
     (ok : Allowed (.slot f)) (sep : Bool) :
     ∃ ts, Blocks (w :: Header.comma sep) ts ∧ Accepts g typedName ts := by
-  obtain ⟨n,t,v,known,src,eq⟩ := Header.typed_source colon slot
+  obtain ⟨n,t,v,known,src,eq⟩ := Header.typed_source closed slot
   have ty := declared (eq ▸ ok)
   let ts := [n] ++ (if v then ["?"] else []) ++ [":"] ++ [t]
   have printed : w = pack ts := by
@@ -49,7 +50,7 @@ private def Pending (g : Rules) (xs : List String) := ∃ names final rest,
 private theorem Pending.finish (h : Pending g xs) (link : Syntax g) (lead : Accepts g groupMode prefix_) :
     Groups g (prefix_ ++ xs) := by
   obtain ⟨names,final,rest,rfl,first,final_,more⟩ := h
-  have grp : Accepts g slotGroup (prefix_ ++ (names ++ final)) := .seq lead (.seq first final_)
+  have grp : Accepts g slotGroup (prefix_ ++ (names ++ final)) := .left (.seq lead (.seq first final_))
   rw [←List.append_assoc]
   exact .more (.ref link.rules.slotGroup grp) more
 
@@ -65,12 +66,21 @@ private theorem Pending.follows (s : Syntax g) (p : Pending g xs) (mode : Option
   · exact p.finish s .absent
   · exact p
 
+private theorem alternatives (link : Syntax g) (slot : Header.EntryItem w role f) (ok : Allowed f) :
+    (∃ arg, f = Field.slot arg) ∨ (role = .place ∧ Packed g special w ∧ ∀ arg, f ≠ .slot arg) := by
+  cases slot with
+  | bare => exact .inl ⟨_,rfl⟩
+  | typed => unfold Header.typed; split <;> exact .inl ⟨_,rfl⟩
+  | capability => exact .inr ⟨rfl,link.special_iff.mpr (.inr ok),by simp⟩
+  | group => exact .inr ⟨rfl,link.special_iff.mpr (.inl ok),by simp⟩
+
 private theorem groups (link : Syntax g) (h : Header.TypedEntry mode ws fs)
-    (ok : ∀ f ∈ fs, Allowed (.slot f)) : ∃ ts, Blocks ws ts ∧ Follows g mode ts := by
+    (ok : ∀ f ∈ fs, Allowed f) (shared : mode = some .place → ∃ arg, fs.head? = some (.slot arg)) :
+    ∃ ts, Blocks ws ts ∧ Follows g mode ts := by
   induction h with
   | done => exact ⟨[],Blocks.plain _,.nil⟩
   | @marked w _ _ _ key _ ih =>
-    obtain ⟨ts,spell,p⟩ := ih ok
+    obtain ⟨ts,spell,p⟩ := ih ok (by cases key <;> simp)
     have lead : Accepts g groupMode [w] := by
       cases key
       · exact .present (.left (literal_iff.mpr rfl))
@@ -79,14 +89,26 @@ private theorem groups (link : Syntax g) (h : Header.TypedEntry mode ws fs)
     exact ⟨_,(Blocks.plain [w]).append spell,Pending.finish p link lead⟩
   | share _ name _ ih =>
     obtain ⟨_,rest⟩ := List.forall_mem_cons.mp ok
-    obtain ⟨ts,spell,p⟩ := ih rest
+    obtain ⟨ts,spell,p⟩ := ih rest (fun _ => ⟨_,rfl⟩)
     obtain ⟨ns,pre,rfl⟩ := earlier (g := g) name
     exact ⟨_,(Blocks.packed ns).append spell,Pending.follows link (Pending.share p pre) _⟩
-  | typed colon slot sep _ ih =>
+  | @typed w f _ _ mode closed slot sep _ ih =>
     obtain ⟨first,rest⟩ := List.forall_mem_cons.mp ok
-    obtain ⟨ts,spell,more⟩ := ih rest
-    obtain ⟨ns,written,final⟩ := last (g := g) colon slot first sep
-    exact ⟨_,written.append spell,Pending.follows link ⟨[],_,_,rfl,.nil,final,more⟩ _⟩
+    obtain ⟨ts,spell,more⟩ := ih rest (by simp)
+    rcases alternatives link slot first with ⟨_,rfl⟩ | ⟨role,⟨ns,form,rfl⟩,other⟩
+    · obtain ⟨_,written,final⟩ := last (g := g) closed slot first sep
+      exact ⟨_,written.append spell,Pending.follows link ⟨[],_,_,rfl,.nil,final,more⟩ _⟩
+    · have fresh : mode = none := by
+        cases mode with
+        | none => rfl
+        | some m =>
+          cases role
+          obtain ⟨arg,eq⟩ := shared rfl
+          exact (other arg (Option.some.inj eq)).elim
+      subst mode
+      have grp : Accepts g slotGroup (ns ++ Header.comma sep) := .right (.seq form (flag sep ","))
+      exact ⟨_,((Blocks.packed ns).append (Blocks.plain _)).append spell,
+        .more (.ref link.rules.slotGroup grp) more⟩
 
 theorem Syntax.entry (s : Syntax g) (h : (c : Segments).Entry fs) (ok : ∀ f ∈ fs, Allowed f) :
     Written g entryClause c.inputs := by
@@ -95,8 +117,7 @@ theorem Syntax.entry (s : Syntax g) (h : (c : Segments).Entry fs) (ok : ∀ f �
   split at h
   · rename_i typed
     rw [if_pos typed]
-    obtain ⟨_,read,rfl⟩ := h
-    obtain ⟨ts,spell,accepted⟩ := groups s read.slots (fun f mem => ok _ (List.mem_map_of_mem mem))
+    obtain ⟨ts,spell,accepted⟩ := groups s h.slots ok (by simp)
     obtain ⟨parts,original,rfl⟩ := (split_blocks c.entry).trans spell
     rw [←original]
     exact ((Written.lit "(").seq ((Written.ofParts accepted).seq (Written.lit ")"))).right

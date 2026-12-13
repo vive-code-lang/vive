@@ -35,7 +35,7 @@ private theorem body (r : Reference md) (site : File.Interval file hd rows d) (w
     obtain ⟨row,pos,rfl⟩ := List.mem_map.mp mem
     exact Represented.ofWords (writtenRow r w site all commands row pos)
   open Ebnf.StorageProc in
-  exact Represented.ref (r.procedures "storage-body" Ebnf.StorageProc.body (by simp [shapes])) (initial.seq lines).left
+  exact Represented.ref (r.procedures "storage-body" Ebnf.StorageProc.body (by simp [shapes])) (initial.seq lines)
 
 structure Parameters (d : Proc) : Prop where
   values : d.valueInputs = []

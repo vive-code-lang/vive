@@ -27,7 +27,7 @@ def groups (s : Segments) :=
 def canonical (s : Segments) := (if s.grouped then ")" else "ok") ∉ s.entry ∧ "err" ∉ s.yes
 
 def Entry (s : Segments) (fields : List Vive.Source.Field) :=
-  if s.grouped then ∃ fs, Header.GroupedEntry s.entry fs ∧ fields = fs.map Vive.Source.Field.slot
+  if s.grouped then Header.GroupedEntry s.entry fields
   else Slots s.entry fields
 
 def Forms (s : Segments) (f : Signature) :=
@@ -47,9 +47,8 @@ theorem frame (ok : s.canonical) (h : Forms s f) : Header.Frame s.words f := by
   cases g : s.grouped <;> simp only [canonical,Entry,words,inputs,g,Bool.false_eq_true,↓reduceIte] at *
   · obtain ⟨_,names,slots⟩ := entry
     exact .frame ok.1 ok.2 names slots yes no
-  · obtain ⟨_,slots,rfl⟩ := entry
-    simp only [List.append_assoc,List.cons_append,List.nil_append]
-    exact .grouped ok.1 ok.2 slots yes no
+  · simp only [List.append_assoc,List.cons_append,List.nil_append]
+    exact .grouped ok.1 ok.2 entry yes no
 
 theorem frame_iff : Header.Frame ws f ↔ ∃ s : Segments, s.canonical ∧ Forms s f ∧ ws = s.words := by
   constructor
@@ -58,7 +57,7 @@ theorem frame_iff : Header.Frame ws f ↔ ∃ s : Segments, s.canonical ∧ Form
     | frame noOk noErr names slots yes no =>
       exact ⟨⟨_,_,_,false⟩,⟨noOk,noErr⟩,⟨_,_,_,⟨_,names,slots⟩,yes,no,rfl⟩,rfl⟩
     | grouped noClose noErr slots yes no =>
-      exact ⟨⟨_,_,_,true⟩,⟨noClose,noErr⟩,⟨_,_,_,⟨_,slots,rfl⟩,yes,no,rfl⟩,by simp [words,inputs]⟩
+      exact ⟨⟨_,_,_,true⟩,⟨noClose,noErr⟩,⟨_,_,_,slots,yes,no,rfl⟩,by simp [words,inputs]⟩
   · rintro ⟨_,ok,forms,rfl⟩
     exact frame ok forms
 
@@ -81,13 +80,10 @@ theorem form (link : MethodRules g) (s : Segments) :
       (∃ y, Header.ExitClause s.yes y) ∧ ∃ n, Header.ExitClause (Header.refusal s.no) n :=
     ⟨fun ⟨_,_,_,_,x,y,z,_⟩ => ⟨⟨_,x⟩,⟨_,y⟩,⟨_,z⟩⟩,
      fun ⟨⟨_,x⟩,⟨_,y⟩,⟨_,z⟩⟩ => ⟨_,_,_,_,x,y,z,rfl⟩⟩
-  have typed : (∃ fields fs, Header.GroupedEntry s.entry fs ∧ fields = fs.map Vive.Source.Field.slot) ↔
-      ∃ fs, Header.GroupedEntry s.entry fs :=
-    ⟨fun ⟨_,_,h,_⟩ => ⟨_,h⟩,fun ⟨_,h⟩ => ⟨_,_,h,rfl⟩⟩
   rw [Grouped.reference link.signature_,form]
   cases kind : s.grouped <;>
     simp [signature,Segments.groups,kind,Grouped.choice,Grouped.reassoc,Grouped.word,Grouped.next,
-          authority_end,Grouped.slots,Grouped.typed,Grouped.live,Segments.Entry,typed]
+          authority_end,Grouped.slots,Grouped.typed,Grouped.live,Segments.Entry]
 
 theorem signature_iff (link : MethodRules g) : (∃ f, Signature.parse words = .ok f) ↔
     ∃ s : Segments, s.words = words ∧ s.canonical ∧ Grouped g (ref "storage-signature") s.groups := by

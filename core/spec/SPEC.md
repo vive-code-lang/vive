@@ -107,7 +107,8 @@ entry-item = formal | frame-ref | capability ;
 signature-list = "-" | entry-item, { entry-item } ;
 exit-item = NAME, [ ":", TYPE ] | frame-ref | capability ;
 exit-list = "-" | "=", { exit-item } | exit-item, { exit-item } ;
-typed-slot-group = [ "val" | "read" | "edit" ], { NAME, [ "?" ] }, NAME, [ "?" ], ":", TYPE, [ "," ] ;
+typed-slot-group = [ "val" | "read" | "edit" ], { NAME, [ "?" ] }, NAME, [ "?" ], ":", TYPE, [ "," ]
+                 | ( frame-ref | capability ), [ "," ] ;
 procedure = ( raw-header | ROLE-HEADER, "=", "core", [ "(", NAME, ")" ] ), NL, { line }, "end", NL ;
 raw-header = [ "pub", [ "policy" ] ], "proc", NAME, [ "cold" ], [ "deadlock_free" ],
              ( "in", signature-list | "(", { typed-slot-group }, ")" ),
@@ -1287,7 +1288,11 @@ argument.
   attach its type as in `edit:word`.
 - With `in`, each annotation applies to one slot. `in x y:word`
   starts `x` vacant and `y` live. `(x y:word)` starts both live.
-  Use `in` for untyped places, frame references and protocol grants.
+  Use `in` for bare vacant places. Either form can include a frame
+  state or grant between complete groups. In
+  [`(edit n:word, @tx, %Message.empty)`](examples/typed-grants.vive),
+  the frame starts vacant. The sending worker fills it and returns
+  the updated number, the grant and the filled frame on both exits.
 - Both spellings use the same `ok` and `err` clauses. The storage
   grammar uses `GROUPED-SLOTS` for the sequence of typed groups in
   parentheses. [Two byte-order results](examples/borrowed-fields.vive)

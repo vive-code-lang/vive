@@ -37,8 +37,8 @@ theorem contents_iff (r : Ruleset g) : Accepts g (ref "document") ts ↔ Content
 /-- Use the same packed slot, frame, label and permit conventions as
     the procedure reader. Dependency names occupy one whole token. -/
 def groups (ws : List String) : List (List String) := match ws.head? with
-  | some "private" | some "frame" | some "proc" => ws.map (Ordinary.splitWord true) ++ [["\n"]]
-  | some "import" | some "imports" | some "pub" => (printed ws).map (fun s => [s])
+  | some "pub" | some "frame" | some "proc" => ws.map (Ordinary.splitWord true) ++ [["\n"]]
+  | some "import" => (printed ws).map (fun s => [s])
   | _ => Ordinary.lineParts ws
 
 theorem groups_pack (ws) : (groups ws).map pack = printed ws := by

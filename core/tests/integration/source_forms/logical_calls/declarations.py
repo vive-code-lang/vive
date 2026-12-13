@@ -4,7 +4,7 @@ import json
 import subprocess
 import unittest
 
-from caller import BYTE, Caller, NATIVE, OUT, SURFACE, VIVE, WORD, observe
+from caller import BYTE, CORE, Caller, NATIVE, OUT, SURFACE, VIVE, WORD, observe
 
 
 class Declarations(Caller):
@@ -100,6 +100,15 @@ pub fn caller(go:word) -> a b c:word
         assert observe(fn, 1) == (17, 18, 11)
         assert observe(fn, 0) == (11, 17, 18)
         assert self.signature("increment")["success"] == [{"name": "", "type": "word"}]
+
+    def test_emit_typed_frame_and_grant(self):
+        sample = CORE / "spec/examples/typed-grants.vive"
+        subprocess.run([SURFACE, "emit-core-export", sample, "--entry", "main", "-o", self.source], check=True)
+        for args, status, messages in [([], "ok", [73]), (["--channel-io-error"], "err", [])]:
+            run = json.loads(subprocess.check_output([VIVE, "run", self.source, *args]))
+            assert run["status"] == status
+            assert [row["word"] for row in run["rows"]] == [73, 73]
+            assert run["channel"]["sent"] == run["channel"]["received"] == messages
 
     def test_import_emitted_provider(self):
         self.source.write_text("pub extern c noescape fn magnitude(n:i8=-7):u8 = abs(_) value effect pure\n")

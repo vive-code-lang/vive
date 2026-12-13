@@ -41,8 +41,8 @@ where
 
 /-- In parentheses the last name supplies a group's type. A leading
     mode applies to the group and each `?` applies only to its own name.
-    A pending mode means the group still needs an annotation. -/
-def typedFields (pending : Option SlotMode) : List String → Result (List Formal)
+    A frame state or grant occupies its own entry position. -/
+def typedFields (pending : Option SlotMode) : List String → Result (List Field)
   | [] =>
     if pending.isSome then throw "expected a type at the end of the slot group"
     else pure []
@@ -51,16 +51,16 @@ def typedFields (pending : Option SlotMode) : List String → Result (List Forma
       if pending.isSome then throw s!"expected a typed slot before '{token}'"
       return ← typedFields (some mode) rest
     let mode := pending.getD .place
-    if token.contains ':' then
-      let .slot f ← field token mode | throw "use 'in' for frame groups and grants"
+    if token.contains ':' || hasMarker token '@' || hasMarker token '%' then
+      let f ← field token mode
       let more ← match rest with
         | "," :: tail => typedFields none tail
         | tail => typedFields none tail
       return f :: more
     let (name,vacant) ← SourceSlots.storageSlotName token
     let more ← typedFields (some mode) rest
-    let next := more.head!
-    return {next with name, live := next.type.isSome && !vacant} :: more
+    let .slot next :: _ := more | throw s!"expected a type for '{token}' before the frame or grant"
+    return .slot {next with name, live := next.type.isSome && !vacant} :: more
 
 def grouped (words : List String) := typedFields none (words.flatMap groupWords)
 
@@ -75,7 +75,7 @@ def readEntry : List String → Result (List Field × List String)
   | "(" :: rest => do
     let (args,tail) ← splitClause ")" rest
     let "ok" :: rest := tail | throw "expected 'ok' after ')'"
-    return ((← grouped args).map Field.slot,rest)
+    return (← grouped args,rest)
   | _ => throw "expected 'in <slots>' or '(<typed slots>)', then 'ok <slots> err <slots>'"
 
 def parse (words : List String) : Result Signature := do

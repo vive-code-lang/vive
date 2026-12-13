@@ -57,29 +57,34 @@ theorem Syntax.body (s : Syntax g) (lines : ∀ ws ∈ rows, BodyRow g ws) : Wri
     exact s.row (lines _ mem)
   exact Written.nl.seq ((Written.repeated all).seq ((Written.lit "end").seq Written.nl))
 
-theorem Syntax.clauses (s : Syntax g) (header : (c : Segments).Forms sig) (allowed : Admissible sig)
-    (tail_ : Written g block rest) : Written g args (c.words ++ rest) := by
+theorem Syntax.clauses (s : Syntax g) (header : (c : Segments).Forms sig) (allowed : Admissible sig) :
+    Written g args c.words := by
   obtain ⟨_,_,_,items,yes,no,rfl⟩ := header
   have a := s.entry items allowed.1
   have b := s.outputs yes allowed.2.1
   have d := s.outputs no allowed.2.2
-  have end_ := (Written.authority (Header.authority? c.no)).seq tail_
+  have end_ := Written.authority (g := g) (Header.authority? c.no)
   unfold args Segments.words
   rw [←Header.suffix c.no]
-  simp only [List.append_assoc,List.cons_append]
   exact a.seq ((Written.lit "ok").seq (b.seq ((Written.lit "err").seq (d.seq end_))))
 
 theorem Syntax.derives (s : Syntax g) (p : ProcedureLine) (valid : Name p.name) (spec : p.args.Forms sig)
     (ok : Admissible sig) (lines : ∀ ws ∈ rows, BodyRow g ws) :
     Written g (ref "procedure") (Vive.Source.sourceHeader (p.words "proc") ++ FrameRules.block rows) := by
-  have rest := s.clauses spec ok (s.body lines)
+  have rest := s.clauses spec ok
   have modifiers := (Written.flag "cold" p.cold).seq ((Written.flag "deadlock_free" p.deadlockFree).seq rest)
   have head := (Written.lit "proc").seq ((Written.name valid).seq modifiers)
-  refine .ref s.rules.procedure ?_
-  have out := (Written.flag "pub" (!p.hidden)).seq head
-  cases h : p.hidden <;>
-    simpa [ProcedureLine.words,ProcedureLine.start,Header.modifiers,ProcedureLine.visibility,h,
-      Vive.Source.sourceHeader,Vive.Source.usesPublicMarker,List.append_assoc] using out
+  have showPub : Written g visibility (if p.hidden then [] else ["pub"]) := by
+    cases p.hidden
+    · exact ((Written.lit "pub").seq Written.absent).present
+    · exact Written.absent
+  have raw : Written g (ref "raw-header") (Vive.Source.sourceHeader (p.words "proc")) := by
+    refine .ref s.rules.rawHeader ?_
+    have out := showPub.seq head
+    cases h : p.hidden <;>
+      simpa [ProcedureLine.words,ProcedureLine.start,Header.modifiers,ProcedureLine.visibility,h,
+        Vive.Source.sourceHeader,Vive.Source.usesPublicMarker,List.append_assoc] using out
+  exact .ref s.rules.procedure (raw.left.seq (s.body lines))
 
 def words (d : Declaration) := Vive.Source.sourceHeader d.header.words ++ FrameRules.block (d.body.toList.map Line.words)
 

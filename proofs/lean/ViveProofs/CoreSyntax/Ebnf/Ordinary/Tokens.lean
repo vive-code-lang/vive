@@ -49,21 +49,30 @@ private theorem annotation_packs (w : String) : pack (annotated w) = w := by
       apply String.ext; simpa [pack,String.toList] using e
   · exact trailing_packs _ _
 
-def splitWord (header : Bool) (w : String) := match w.toList with
+private def part (header : Bool) (w : String) := match w.toList with
   | '%' :: xs => "%" :: state (String.mk xs)
-  | _ => if header then (Vive.Source.Signature.groupWords w).flatMap annotated else Restricted.terminals w
+  | _ => if header then annotated w else Restricted.terminals w
 
-theorem split_packs (header : Bool) (w : String) : pack (splitWord header w) = w := by
-  unfold splitWord
+private theorem part_packs (header : Bool) (w : String) : pack (part header w) = w := by
+  unfold part
   split
   · rename_i xs eq
     change pack (["%"] ++ state _) = _
     rw [pack_append,pack_one,state_packs]
     exact congrArg String.mk eq.symm
   · split
-    · rw [List.flatMap,pack_flatten]
-      simp [List.map_map,Function.comp_def,annotation_packs,groupWords_pack]
+    · exact annotation_packs w
     · exact Restricted.preserves w
+
+def splitWord (header : Bool) (w : String) :=
+  if header then (Vive.Source.Signature.groupWords w).flatMap (part true) else part false w
+
+theorem split_packs (header : Bool) (w : String) : pack (splitWord header w) = w := by
+  unfold splitWord
+  split
+  · rw [List.flatMap,pack_flatten]
+    simp [List.map_map,Function.comp_def,part_packs,groupWords_pack]
+  · exact part_packs _ _
 
 private theorem original (header : Bool) (ws : List String) : (ws.map (splitWord header)).map pack = ws := by
   simp [List.map_map,Function.comp_def,split_packs]
