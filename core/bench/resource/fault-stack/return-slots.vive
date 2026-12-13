@@ -1,11 +1,11 @@
-opaque File
-private record Packet first:owner second:owner
+pub opaque File
+pub opaque record Packet first:owner second:owner
 
-private proc inspect in data:bytes ok = err =
+proc inspect(data:bytes) ok = err =
   return ok
 end
 
-private proc exchange in packet:Packet a:bytes b:bytes mode:word ok = err =
+proc exchange(packet:Packet, a:bytes, b:bytes, mode:word) ok = err =
   locals fresh1:owner fresh2:owner old1:owner old2:owner
   call inspect "lit" -> decide decide
 decide:
@@ -24,7 +24,7 @@ refuse:
   return err
 end
 
-proc replace_with_windows in file:File packet:Packet data:bytes mode:word ok = err =
+pub proc replace_with_windows(file:File, packet:Packet, data:bytes, mode:word) ok = err =
   call exchange packet data[0,2] data[1,2] mode -> yes no
 yes:
   return ok
@@ -32,12 +32,12 @@ no:
   return err
 end
 
-private proc consume in packet:Packet ok packet err -
+proc consume(packet:Packet) ok packet err -
   drop packet
   return err
 end
 
-proc consume_packet in file:File packet:Packet data:bytes ok = err file data
+pub proc consume_packet(file:File, packet:Packet, data:bytes) ok = err file data
   call consume packet -> yes no
 yes:
   return ok

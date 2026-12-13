@@ -85,7 +85,7 @@ end
 end
 """, "must be vacant")
     # A call on another place preserves vacancy, even if its window preflight refuses.
-    check("window-refusal", """private proc view in bytes:bytes ok = err =
+    check("window-refusal", """proc view(bytes:bytes) ok = err =
   return ok
 end
 proc fill in src:bytes a:Ticket cells?:slots<Ticket> ok src cells err src a

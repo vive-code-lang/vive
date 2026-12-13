@@ -1,6 +1,6 @@
-private record Pair first:owner second:owner
+pub opaque record Pair first:owner second:owner
 
-private proc descend in depth:word crash:word trace:mutbytes ok = err =
+proc descend(depth:word, crash:word, trace:mutbytes) ok = err =
   locals first:owner second:owner pair:Pair next:word
   owner.from first depth else refused
   owner.from second depth else drop_first
@@ -23,7 +23,7 @@ drop_first:
   return err
 end
 
-proc fault_stack in depth:word crash:word trace:mutbytes ok = err =
+pub proc fault_stack(depth:word, crash:word, trace:mutbytes) ok = err =
   call descend depth crash trace -> returned returned
 returned:
   bytes.store trace 0 85 else done

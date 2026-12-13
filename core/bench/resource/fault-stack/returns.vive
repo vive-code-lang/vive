@@ -1,4 +1,4 @@
-private proc choose in item:owner replace:word ok item replace err replace
+proc choose(item:owner, replace:word) ok item replace err replace
   drop item
   eq replace 0 -> consumed make
 make:
@@ -8,7 +8,7 @@ consumed:
   return err
 end
 
-proc main in result?:word ok result err -
+pub proc main(result?:word) ok result err -
   locals keeper:owner item:owner mode:word observed:word base:word
   owner.from keeper 7 ?
   owner.from item 11 else drop_keeper

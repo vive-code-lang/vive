@@ -20,7 +20,7 @@ The [driver](check.py) checks a direct drop, a drop through two generic calls, a
 
 ## Code size of the type rule
 
-We compiled the [transaction client](../../examples/resource/client.vive) twice on Linux x86-64-v3. The second copy used `private record` in place of the two `resource` declarations in [its library](../../examples/resource/transaction.vive). Both versions performed the same allocation and checked both reply tags. Inside each toolchain, the exported function's instructions and relocation entries were identical. Clang 18.1.3 emitted 108 bytes and GCC 13.3 emitted 124 bytes. The resource version emitted one structural drop helper in its C text for the ordinary receipt. The private-record control emitted two more for the unsettled states. The C compiler eliminated the unused helpers from the control.
+We compiled the [transaction client](../../examples/resource/client.vive) twice on Linux x86-64-v3. The control replaces the two public resources with opaque records in [its library](../../examples/resource/transaction.vive). Both versions performed the same allocation and checked both reply tags. Inside each toolchain, the exported function's instructions and relocation entries were identical. The earlier comparison measured 108 bytes with Clang 18.1.3 and 124 with GCC 13.3. Running the recipe below with the Vive 1.0 compiler at `b5cd0ffa46` and the same C compilers gives 109 and 140 bytes, respectively. Each pair still has identical instructions and relocations. The resource version emitted one structural drop helper in its C text for the ordinary receipt. The opaque-record control emitted two more for the unsettled states. The C compiler eliminated the unused helpers from the control.
 
 Reproduce from `core/` on Linux with GNU binutils.
 
@@ -29,7 +29,7 @@ out=$(mktemp -d)
 mkdir "$out/resource" "$out/plain"
 cp examples/resource/*.vive "$out/resource/"
 cp examples/resource/client.vive "$out/plain/"
-sed 's/^resource /private record /' examples/resource/transaction.vive > "$out/plain/transaction.vive"
+sed 's/^pub resource /pub opaque record /' examples/resource/transaction.vive > "$out/plain/transaction.vive"
 for kind in resource plain; do
   d="$out/$kind"
   lake exe nativeC export "$d/client.vive" query vive_probe > "$d/query.c"
