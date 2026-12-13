@@ -259,6 +259,20 @@ pub fn caller() -> a b c:word
         self.assertEqual(observe(fn), (4294967295, 8, 256))
         self.check_framed("sourceProgram")
 
+    def test_opened_worker_formal_shadows_a_catalog(self):
+        fn = self.export("""codes Tag = A B
+record Row repr C Tag:word[3] derive copy forget
+signature Whole(x(..):Row) -> result:word
+fragment Read(place dst)
+  f := fn:Whole => Tag.len
+  dst = f(Row([1 2 3]))?
+pub fn caller() -> result:word
+  Tag := [4 5 6 7]
+  expand Read(result)
+""", [])
+        self.assertEqual(observe(fn)[0], 3)
+        self.check_framed("sourceProgram")
+
     def test_fragment_places_shadow_catalogs_at_their_use_site(self):
         (self.work / "provider.vive").write_text("""codes Tag columns cost:u8
   A 31

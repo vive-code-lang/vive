@@ -29,7 +29,7 @@ def inherited (s : Environment) (ctx : Context) (site : Surface.Site) (h : Surfa
   let scope : Scope := {declared := formals.union inputs.visible, names := {projections}}
   let scope := inputs.fields.foldl (fun acc (alias,path) => acc.bindPlace alias path) scope
   let h := Surface.Frame.Closure.capturedLoans h inputs.fields
-  let targets := ctx.calls.inWorker site h.declaration.procedure.get!.frame.formals shadow
+  let targets := Surface.Frame.Closure.workerCalls ctx.calls site h ctx.source.environment.shapes shadow
   (h,⟨inputs.captures,inputs.outer,inputs.calls,scope,targets⟩)
 
 def Inherited.enter (r : Inherited) (child : Environment) : Environment :=

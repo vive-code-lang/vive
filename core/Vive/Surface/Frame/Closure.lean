@@ -21,7 +21,7 @@ private def body (run : Compile Unit) (at_ : Site) (h : Logical.Header) (tokens 
   let projections := projections.insertMany h.inputGroups.members
   let types := Std.HashMap.ofList (sig.formals.map fun f => (f.name,f.type.getD "word"))
   let types := captureTypes types captures
-  let calls := s.calls.inWorker at_ sig.formals shadow
+  let calls := workerCalls s.calls at_ h s.shapes shadow
   let child : State := {
     calls
     observed := s.observed.map fun _ => {}

@@ -2571,7 +2571,8 @@ or constructor named `maskof` takes precedence.
 
 In an indented logical procedure, `Family.len` gives the number of members of a visible code family as a word literal. It counts every member, including those of a projected family, regardless of assigned values. A place named `Family` takes precedence if it is visible at that
 site. In a fragment, `Family.len` and `Family.field[i]` can select a
-private local or an input. For example, opening the caller's fields
+private local or an input. A local function can also use fields opened
+by its own signature. Opening the caller's fields
 with `place row(..)` leaves a fragment's `Family.len` and `Size.max.bits`
 unchanged. Pass the field as an input to use it there. In
 `Family::Member.field` and the count of `u8[Family.len]`, the name

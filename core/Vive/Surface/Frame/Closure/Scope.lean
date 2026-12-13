@@ -2,6 +2,7 @@
 import Vive.Surface.Frame.Closure.Environment
 import Vive.Surface.Frame.Declaration
 import Vive.Surface.Frame.LocalSyntax
+import Vive.Surface.Frame.PlaceBinding
 
 /-! Resolve the header and enclosing places of a lexical closure before
     the lowerer or the source reader visits its body. -/
@@ -183,6 +184,22 @@ def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls :
       pure (← Pass.finish parse {path := origin,tokens := b.params,typeName? := calls.typeName?}).1
     else Logical.localHeader origin site.file scope b.fn worker b.params calls.typeName?
   return enclose {h with declaration := calls.nominals.declaration h.declaration h.resolved}
+
+/-- Openings in the worker's signature introduce lexical names in the
+    fragment that wrote the worker. Captures and caller aliases do not. -/
+def workerCalls (calls : Callables) (site : Site) (h : Logical.Header) (shapes : RecordShapes)
+    (shadow : String → Bool) : Callables := Id.run do
+  let formals := h.declaration.procedure.get!.frame.formals
+  let calls := calls.inWorker site formals shadow
+  let some own := calls.fragment? site | return calls
+  let openings := h.bindings
+  if openings.isEmpty then return calls
+  let types := Std.HashMap.ofList (formals.map fun f => (f.name,f.type.getD "word"))
+  let mut names := calls.workerFormals
+  for b in openings do
+    let .ok fields := b.resolve calls shapes types {} b.path [] | continue
+    for (key,_) in fields do names := names.insert key.text own.definition
+  return {calls with workerFormals := names}
 
 structure Enclosing where
   visible : List String
