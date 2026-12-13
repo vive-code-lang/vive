@@ -11,6 +11,11 @@ _SCALARS = {
 }
 
 
+class View(C.Structure):
+    """Address and element count of a borrowed window or slice. Keep the lender live."""
+    _fields_ = [("data", C.c_void_p), ("len", C.c_size_t)]
+
+
 class Reader(C.Structure):
     """A borrowed Vive record. Keep its owner live and unchanged while using it."""
     _fields_ = [("value", C.c_void_p), ("domain", C.c_void_p)]

@@ -304,6 +304,33 @@ If the declaration returns values on refusal, check `reply.refused` before
 reading them. Faults and input rejection clear both flags. Supply a matching
 type for a product nested in the result just as for a by-value argument.
 
+To borrow a returned slice or window, use the pointer interface. Add
+[`packet` and its `BE16` alias](../surface/spec/examples/observations.vive)
+to `packet/reader.vive`. Add `packet = "vive_packet"` under `[exports]`.
+Leave `vive_packet` out of `value_roots`.
+
+```python
+import ctypes as C
+import vive
+from vive.ffi import Bindings, View
+
+vive.build("packet", "loans.so", cc="clang")
+packet = Bindings(C.CDLL("./loans.so"), "packet_api").bind("vive_packet")
+data = (C.c_uint8 * 5)(0, 3, 65, 0, 66)
+pos = C.c_uint64(0)
+body = View()
+assert packet(data, len(data), C.byref(pos), C.byref(body))
+assert body.data == C.addressof(data) + 2 and pos.value == 5
+saved = C.string_at(body.data, body.len)
+assert saved == b"A\0B"
+```
+
+`View` holds an address and a count. For `bytes` or `mutbytes`, the count
+is in bytes. For `T[]`, `view<T>` or `mutview<T>`, it is in elements.
+The descriptor keeps no Python object alive. Keep the lender alive and
+unchanged while using a shared view. Access a mutable interval exclusively
+through the view. Here `saved` owns a copy of the selected bytes.
+
 The [binding module](vive/ffi.py) uses only the Python standard library.
 To deploy without the compiler, copy the installed `vive.ffi.__file__`
 to `vive_ffi.py` in your application at build time. Ship it with your

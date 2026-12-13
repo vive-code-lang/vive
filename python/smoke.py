@@ -12,9 +12,10 @@ import traceback
 import zlib
 
 import vive
-from vive.ffi import Bindings, Reader
+from vive.ffi import Bindings, Reader, View
 
-FIXTURES = Path(__file__).resolve().parents[1] / "core/tests/integration"
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURES = ROOT / "core/tests/integration"
 CC = os.environ.get("CC", "clang")
 Word = C.c_uint64
 
@@ -200,6 +201,7 @@ def exercise(work):
     channel_layouts(work)
     check_replacements(work)
     retype_export(work)
+    loan_results(work)
     resize_owner(work)
     package_cleanup(work)
     print("Mixed package, warm cache, borrowed bytes, C++ ownership, staged build, installed map and IEEE rows passed.")
@@ -434,6 +436,36 @@ def retype_export(work):
         assert error.stderr.rstrip() in "".join(traceback.format_exception(error))
     else:
         raise AssertionError("an undeclared slot compiled")
+
+
+def loan_results(work):
+    src = work / "loans"
+    src.mkdir()
+    (src / "vive.toml").write_text(
+        '[package]\nlanguage="1"\nname="loans"\nversion="1"\n'
+        '[exports]\npacket="vive_packet"\ntrim="vive_trim"\n[native]\nsignatures="api"\n')
+    example = ROOT / "surface/spec/examples/observations.vive"
+    (src / "lib.vive").write_text(example.read_text() +
+        "\npub fn trim(edit xs:mutview<u32>, i:word) -> rest:mutview<u32>@xs => xs[i..]\n")
+    product = work / "loans.so"
+    vive.build(src, product, cc=CC, cache=work / "cache")
+    api = Bindings(C.CDLL(str(product)), "api")
+    packet = api.bind("vive_packet")
+    data = (C.c_uint8 * 10)(0, 3, 65, 0, 66, 0, 0, 0, 2, 1)
+    pos, body, empty = Word(), View(), View()
+    assert packet(data, len(data), C.byref(pos), C.byref(body))
+    assert (body.data, body.len, pos.value) == (C.addressof(data) + 2, 3, 5)
+    assert packet(data, len(data), C.byref(pos), C.byref(empty))
+    assert (empty.len, pos.value) == (0, 7)
+    assert not packet(data, len(data), C.byref(pos), C.byref(body))
+    assert pos.value == 7 and C.string_at(body.data, body.len) == b"A\0B"
+
+    cells = (C.c_uint32 * 3)(12, 34, 56)
+    rest = View()
+    assert api.bind("vive_trim")(cells, len(cells), 1, C.byref(rest))
+    assert rest.len == 2 and rest.data == C.addressof(cells) + 4
+    C.c_uint32.from_address(rest.data).value = 123
+    assert list(cells) == [12, 123, 56]
 
 
 def resize_owner(work):
