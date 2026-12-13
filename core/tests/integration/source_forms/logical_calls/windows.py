@@ -696,7 +696,7 @@ pub fn caller(cut lo hi:word) -> first last seen:word
             assert not fn(2, lo, hi, *(c.byref(WORD()) for _ in range(3)))
         self.check_framed("sourceOwnership", "sourceSlicePair")
 
-    def test_single_child_window(self):
+    def test_child_window_transfer(self):
         # Invalid bounds keep the ticket. An entered refusal consumes it and keeps the edits.
         text = """type Child = mutslice<word>
 fn turn<T>(edit part:mutslice<T>)
@@ -732,14 +732,53 @@ pub fn caller(size:word) -> entered middle last:word
     return 1, rows[2], rows[4]
   return 0, rows[2], rows[4]
 """
-        fn = self.export(text, [WORD])
-        assert observe(fn, 3) == (1, 4, 2)
-        assert observe(fn, 2) == (1, 3, 4)
-        assert observe(fn, 0) == (1, 2, 4)
-        for size in (4, 2**64 - 1):
-            assert observe(fn, size) == (0, 2, 4)
+        pair = text.replace("edit part:Child,", "edit part spare:Child,").replace(
+            "right[1,size],", "right[1,size], edit right[..1],")
+        for program in (text, pair):
+            fn = self.export(program, [WORD])
+            assert observe(fn, 3) == (1, 4, 2)
+            assert observe(fn, 2) == (1, 3, 4)
+            assert observe(fn, 0) == (1, 2, 4)
+            for size in (4, 2**64 - 1):
+                assert observe(fn, size) == (0, 2, 4)
         self.source.write_text(text.replace("left[..]", "right[..]"))
         self.assert_rejected([VIVE, "check", self.source], "'right' has a live read")
+
+    def test_disjoint_child_windows(self):
+        text = """type Part = mutslice<word>
+fn turn<T>(edit left right:mutslice<T>, edit step:word)
+  step = 1
+  slice.reverse left ?
+  guard right.len != 1
+  slice.reverse right ?
+
+fn reset(edit first:word, count:word):word
+  first = 0
+  return count
+
+fn inside(edit part:Part, a b c d:word, edit step:word)
+  first := a
+  if try turn(edit part[first..b], edit part[c,reset(edit first, d)?], edit step)
+    step = 2
+
+pub fn caller(a b c d:word) -> entered middle last:word
+  using rows:buffer<word> := ..0
+  buffer.reserve rows 5 ?
+  for i in ..5
+    x := i
+    buffer.put rows x ?
+  step := 0
+  if try inside(edit rows[1..], a, b, c, d, edit step)
+    return step, rows[2], rows[4]
+  return 0, rows[2], rows[4]
+"""
+        fn = self.export(text, [WORD] * 4)
+        self.check_framed("sourceOwnership", "sourceSlicePair")
+        assert observe(fn, 2, 4, 0, 2) == (2, 1, 3)
+        assert observe(fn, 0, 2, 2, 1) == (1, 1, 4)
+        assert observe(fn, 0, 0, 0, 4) == (2, 3, 1)
+        for bounds in ((1, 4, 0, 2), (2, 2, 0, 4), (2, 4, 3, 2**64-1)):
+            assert observe(fn, *bounds) == (0, 2, 4)
 
     def test_child_window_grants(self):
         header = """type Child = mutslice<word>

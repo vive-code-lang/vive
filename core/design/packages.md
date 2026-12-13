@@ -4400,7 +4400,9 @@ An exclusive-slice function also keeps its public signature in source and
 compiled packages. For example, if `quantity` accepts `edit child:mutslice<word>`
 and `n:word=7`, a caller can pass a whole child with `quantity(edit child)?`
 or select a window with `quantity(edit data[lo..hi])?` from a buffer or
-child. A change to the default takes effect on the next build.
+child. A two-child provider can receive
+`visit(edit data[a..b], edit data[c..d])?` from the same parent.
+A change to a trailing default takes effect on the next build.
 Each saved source slot carries a `mode` of `place`, `read`, `edit` or `value`.
 Core derives the required readonly positions from those slots after
 expanding the layout. If a compiled package cannot be decoded, the

@@ -83,10 +83,14 @@ private def Destination.expectedType : Destination → Compile (Option String)
   | .bind t true => do return (← get).placeTypes.named? t.text
   | .bind t false => nameType t.text
 
+private inductive ChildCall where
+  | window (first count : String)
+  | ranges (first stop other end_ : String)
+
 private structure Residents where
   rows : Array ResidentRow := #[]
   windows : ResidentWindows := {}
-  child? : Option (String × String) := none
+  child? : Option ChildCall := none
 
 private def Residents.isEmpty (r : Residents) := r.rows.isEmpty && r.child?.isNone
 
@@ -152,13 +156,14 @@ private def ResidentFrame.worker (frame : ResidentFrame) (t : Token) (callee : C
 
 private def Residents.operation (inputs : Residents) (t : Token) (callee : Callable)
     (actuals : List String) : Compile (List String) := do
-  if let some (first,count) := inputs.child? then
+  if let some child := inputs.child? then
     unless inputs.rows.isEmpty && callee.failureResults.all (·.live) do
-      problem t "a child window requires a single edit with no fresh outputs on refusal"
-    -- Only ordinary call syntax emits this private storage request.
+      problem t "child windows cannot be combined with a resident edit or fresh outputs on refusal"
     let supplied : Source.Call := ⟨some actuals,[]⟩
     let (target,bound) := (← lexicalCall t.text supplied).getD (t.text,supplied)
-    return ["#window",target,actuals.head!,first,count] ++ bound.operands.get!.tail
+    return match child with
+      | .window first count => ["#window",target,actuals.head!,first,count] ++ bound.operands.get!.tail
+      | .ranges a b c d => ["ranges.call",target,actuals.head!,a,b,c,d] ++ bound.operands.get!.drop 2
   if !callee.preflightRefusal || (← get).localCalls.contains t.text then
     problem t "indexed edits require a logical procedure with no fresh outputs on refusal"
   let some plan := ResidentCall.layout? inputs.rows inputs.windows callee actuals
@@ -180,7 +185,7 @@ private def inferResultStorage (residents : Residents) (t : Token) (c : Callable
     let name := args.get! f.name
     if let some ty ← placeType name then
       let mut kind := ty
-      if residents.child?.isSome && evidence.isEmpty then
+      if residents.child?.isSome && f.type.any (← get).inputViews.child then
         if let some (.buf elem) := (← get).calls.storageType? ty then
           kind := (Core.Ty.named "mutslice" [elem]).spelling
       evidence := evidence.push (f,kind)
@@ -276,6 +281,30 @@ private def lendArguments (t : Token) (slots : List (Source.Formal × String))
     places := places.set! i dst
   return places
 
+/-- Check before transferring inputs when refusal has its own continuation.
+    Otherwise the adapter performs the checks. A wrapped end is below its start. -/
+private def ChildCall.prepare (site : Site) (parent : String) (cuts : Array (String × String))
+    (separate : Bool) : Compile ChildCall := do
+  if separate then
+    let size ← freshWord
+    emit site (Core.FieldProjection.words size parent ["len"])
+    for (lo,n) in cuts do
+      emit site ["le",lo,size,"?"]
+      let room ← arithmetic (site.token "-%") size lo
+      emit site ["le",n,room,"?"]
+  let (a,n) := cuts[0]!
+  let some (c,m) := cuts[1]? | return .window a n
+  let b ← arithmetic (site.token "+%") a n
+  let d ← arithmetic (site.token "+%") c m
+  if separate then
+    let pass ← freshLabel
+    let other ← freshLabel
+    emit site ["le",b,c,"->",pass,other]
+    mark site other
+    emit site ["le",d,a,"?"]
+    mark site pass
+  return .ranges a b c d
+
 private structure SuppliedInputs where
   names : Std.HashMap String String
   windows : Extents
@@ -289,6 +318,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     (captures? : Option WindowCaptures := none) : Compile SuppliedInputs := Observe.group do
   let mut owners : Array TemporaryOwner := #[]
   let mut residents : Residents := {}
+  let mut children : Array (String × String) := #[]
   let mut names : Std.HashMap String String := {}
   let mut windows : Extents := {}
   let mut reads : Callables.InputReads := {}
@@ -358,9 +388,11 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       names := names.insert f.name name
       let child := (← get).inputViews.child
       if f.type.any child then
-        unless i == 0 && !callee.inputs.tail.any (fun arg => arg.type.any child) do
-          problem t "a window supplies one leading mutslice parameter. Use 'ranges.call' for two children."
-        residents := {residents with child? := some (lo,n)}
+        unless i == children.size && i < 2 do
+          problem t "supply one or two leading child windows together"
+        if i == 1 && name != names.get! callee.inputs.head!.name then
+          problem t "both mutable windows must come from the same buffer or child"
+        children := children.push (lo,n)
       else windows := windows.insert f.name (lo,n)
       continue
     if !saved.isEmpty then saved ← InputEdits.survivingCuts (← get).path (editedOperands none) a saved
@@ -427,13 +459,13 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
         emit t.toSite [op,dst,src,a,n,"?"]
         emit t.toSite ["drop",dst]
       emit t.toSite ["drop",loan]
-  if separate then
-    if let some (lo,n) := residents.child? then
-      let size ← freshWord
-      emit t.toSite (Core.FieldProjection.words size (names.get! callee.inputs.head!.name) ["len"])
-      emit t.toSite ["le",lo,size,"?"]
-      let room ← arithmetic (t.toSite.token "-%") size lo
-      emit t.toSite ["le",n,room,"?"]
+  if !children.isEmpty then
+    let child := (← get).inputViews.child
+    unless children.size == (callee.inputs.takeWhile (fun f => f.type.any child)).length do
+      problem t "supply both leading child windows together"
+    let parent := names.get! callee.inputs.head!.name
+    let grant ← ChildCall.prepare t.toSite parent children separate
+    residents := {residents with child? := some grant}
   if separate && !windows.isEmpty then
     let slots := callee.inputs.map fun f => (f,names.get! f.name)
     let places ← lendArguments t slots (fun _ f => windows[f.name]?)

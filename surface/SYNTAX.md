@@ -3862,8 +3862,15 @@ It refuses if the child has fewer than three. If a helper edits a
 To edit residents, end any conflicting loan and pass the range to a
 helper with one leading `edit part:mutslice<T>` parameter. For example,
 `turn(edit right[1..3])?` edits the same two residents. A live
-`buffer<T>` can supply the window too. Use `split.call` to lend two
-adjacent children. The coordinates are relative to the parent.
+`buffer<T>` can supply the window too.
+
+For a helper with two leading children, write
+`visit(edit data[a..b], edit data[c..d], edit state)?`. Both windows
+select residents of the same parent. They can appear in either order if
+`b <= c` or `d <= a`. The helper receives them in argument order.
+Invalid bounds and overlap refuse before entry. If the helper edits a
+resident and then refuses, the edit remains. Use `split.call` for two
+halves at one cut.
 [Window and swap example](../core/tests/integration/source_forms/logical_calls/windows.py)
 
 Given `data:&buffer<u8>`, write `part:view<u8> := data[first,count]`

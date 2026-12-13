@@ -36,10 +36,9 @@ def ChildFrame.worker (f : ChildFrame) (d : Proc) (n : Names) (rows : Array Line
 def ChildFrame.wrapper (f : ChildFrame) (d : Proc) (n : Names) (form : PairForm) : Wrapper :=
   let ordinary := d.args.drop (children d).length
   let early := n.refusal ++ "_bounds"
-  let cleanup := if form matches .child .window | .owner .window then
+  let cleanup := if form matches .owner .ranges then [] else
     let drops := AdapterBody.drops (Std.HashSet.ofList d.no) ordinary
     if drops.isEmpty then [] else (drops ++ [op "return" "err"]).modify 0 (·.named early)
-    else []
   let build := fun (params locals : List String) before target coordinates =>
     let head := liveSlot n.root (.buf f.elem) :: params.map fun key => liveSlot key .word
     let args := head ++ ordinary

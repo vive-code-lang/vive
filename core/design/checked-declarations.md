@@ -671,7 +671,9 @@ keeps the remaining inputs and results in their physical positions.
 
 For `flip(edit right[lo..hi], 1)?`, `sourceFramed` checks the adapter's
 receiver, relative offset, count and remaining operands. The same check
-applies to a window of an owning buffer. The
+applies to a window of an owning buffer. For two leading children,
+`visit(edit right[a..b], edit right[c..d])?` checks the common parent
+and four relative endpoints in argument order. The
 [grant proof](../Vive/Compiler/Correspondence/SlicePair/Caller.lean)
 behind `sourceSlicePair` checks bounds, the exact absolute window,
 callback selection and both replies in the Reference machine. A window

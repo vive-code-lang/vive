@@ -590,12 +590,12 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       let dst ← temporary ty
       effect c.target.toSite op [dst,v.actual]
       actual := actual.set! pos {v with actual := dst}
+    let extent? : String → Option (String × String) := fun name => do
+      let x ← actual.find? (·.formal == name)
+      let (a,n) ← x.grant?.bind Grant.extent?
+      return (a.saved,n.saved)
+    let site := c.target.toSite
     if separate then
-      let extent? : String → Option (String × String) := fun name => do
-        let x ← actual.find? (·.formal == name)
-        let (a,n) ← x.grant?.bind Grant.extent?
-        return (a.saved,n.saved)
-      let site := c.target.toSite
       for probe in Surface.Frame.residentChecks ctx.calls site residents extent? do
         let loan ← (Input.fromPlace probe.item probe.mode).eval none
         for (keys,a,n) in probe.windows do
@@ -606,15 +606,30 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           effect site op [dst,parent,a,n] .propagate
           effect site "drop" [dst]
         effect site "drop" [loan]
-      if (fields.head?.bind (·.type)).any buffers.child then
-        if let some (a,n) := extent? fields.head!.name then
-          let size ← temporary
-          effect site "read.place" [size,actual[0]!.actual,"len"]
-          effect site "le" [a,size] .propagate
-          let room ← temporary
-          effect site "sub" [room,size,a]
-          effect site "le" [n,room] .propagate
-      actual ← lend site fields actual residents
+    let children := (fields.takeWhile (fun f => f.type.any buffers.child)).filterMap fun f => extent? f.name
+    if separate && !children.isEmpty then
+      let size ← temporary
+      effect site "read.place" [size,actual[0]!.actual,"len"]
+      for (a,n) in children do
+        effect site "le" [a,size] .propagate
+        let room ← temporary
+        effect site "sub" [room,size,a]
+        effect site "le" [n,room] .propagate
+    let mut childStops? := none
+    if let [(a,n),(c,m)] := children then
+      let b ← temporary
+      let d ← temporary
+      effect site "add" [b,a,n]
+      effect site "add" [d,c,m]
+      if separate then
+        let pass ← label
+        let other ← label
+        effect site "le" [b,c] (.branch pass other)
+        mark site other
+        effect site "le" [d,a] .propagate
+        mark site pass
+      childStops? := some (b,d)
+    if separate then actual ← lend site fields actual residents
     consumes held.reads.toList
     let mut onRefusal := none
     if !owners.isEmpty then
@@ -635,7 +650,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       have read := congrArg (Except.map (List.map Input.term)) selected.2.1
       have suppliedEq := congrArg (List.map Input.term) selected.1.symm
       let args : Arguments := ⟨written,inferred,authored,forwarded,fields,buffers,original,rfl,
-        inputs,h.1,h.2.1,scope,h.2.2,onRefusal,residents,owners.reverse.toList⟩
+        inputs,h.1,h.2.1,scope,h.2.2,onRefusal,residents,owners.reverse.toList,childStops?⟩
       return (⟨args,⟨suppliedEq,read,rfl⟩,rfl⟩,{slots := held.slots})
     else throw s!"input arity of '{c.target.text}'"
 

@@ -172,6 +172,8 @@ def forwarded_role(work):
 def exclusive_defaults(work):
     source = """pub fn quantity(edit child:mutslice<word>, n:word=7):word
   return n
+pub fn paired(edit left right:mutslice<word>, n:word=7):word
+  return n
 pub fn add(edit left right:mutslice<f32>)
   left[0] = left[0] + right[0]
 """
@@ -188,9 +190,13 @@ pub fn test() -> out:word
 pub fn test():word
   using data:buffer<word> := ..0
   return m.quantity(edit data[..])?
+pub fn pair():word
+  using data:buffer<word> := ..0
+  return m.paired(edit data[..], edit data[..])?
 """, "quantity", module="main")
     args = ("run", "--entry", "main.test")
     assert invoke(caller, *args)["result"] == invoke(window, *args)["result"] == 7
+    assert invoke(window, "run", "--entry", "main.pair")["result"] == 7
     (provider / "lib.vive").write_text(source.replace("word=7", "word=8"))
     assert invoke(caller, *args)["result"] == 8
     archive = work / "quantity.vpkg"
@@ -205,6 +211,7 @@ pub fn test():word
         manifest = client / "vive.toml"
         manifest.write_text(manifest.read_text().replace('"../quantity"', '{artifact="../quantity.vpkg"}'))
         assert invoke(client, *args)["result"] == 8
+    assert invoke(window, "run", "--entry", "main.pair")["result"] == 8
     for lib, name in [(provider, "api.add"), (caller, "main.sum")]:
         assert invoke(lib, "interface")["requires_default_fp"] == [name]
         root, = invoke(lib, "calls", "--entry", name)["roots"]

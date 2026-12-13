@@ -287,20 +287,28 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
   let separate := edge.any (fun route => !(route matches .propagate)) || !callee.signature.retainsOnRefusal
   let args := (← callee.evaluate given true (resultHints dest expected) separate).val
   let ctx ← read
-  if (callee.signature.inputs.head?.bind (·.type)).any (args.scope.inputViews ctx).child then
+  let children := callee.signature.inputs.takeWhile fun f => f.type.any (args.scope.inputViews ctx).child
+  if !children.isEmpty then
     let first := args.inputs.head!
     if let some (a,n) := first.grant?.bind Grant.extent? then
       let site := callee.written.toSite
       let hint := (← typeOf first.actual).bind ctx.calls.residentType?
-      let hints := hint.toList.map fun elem => (first.formal,"mutslice<" ++ elem ++ ">")
+      let hints := hint.toList.flatMap fun elem => children.map fun f => (f.name,"mutslice<" ++ elem ++ ">")
       let frame ← CallFrame.prepare site callee.signature args.row dest expected declared hints edge.isSome
-      let cuts := args.inputs.tail.filterMap fun x => x.bounds?.map (x.formal,·)
-      let state := frame.signature.frame.formals.tail.map fun f => (cuts.lookup f.name).getD (frame.slot f)
+      let cuts := (args.inputs.drop children.length).filterMap fun x => x.bounds?.map (x.formal,·)
+      let state := (frame.signature.frame.formals.drop children.length).map fun f => (cuts.lookup f.name).getD (frame.slot f)
+      let (verb,more) ← if children.length == 2 then do
+          let next := args.inputs[1]!
+          unless next.actual == first.actual do throw "different mutable window parents"
+          let some (c,_) := next.grant?.bind Grant.extent? | throw "missing sibling window"
+          let some (b,d) := args.childStops? | throw "missing sibling endpoints"
+          pure ("ranges.call",[b,c.saved,d])
+        else pure ("#window",[n.saved])
       let key ← checkpoint site
       let captures := (ctx.localCalls[callee.target.text]?.map (·.actuals)).getD []
       for (place,mode) in captures do request place mode
-      let suffix := n.saved :: state ++ captures.map Prod.fst
-      let plan ← liftM (relayPlan site (callee.symbol ctx) first.actual a.saved suffix key (verb := "#window"))
+      let suffix := more ++ state ++ captures.map Prod.fst
+      let plan ← liftM (relayPlan site (callee.symbol ctx) first.actual a.saved suffix key (verb := verb))
       return (args,frame,plan)
   let paths := EditCall.paths args
   let selections := EditCall.selections args
@@ -342,9 +350,13 @@ def EditCall.Plan.dispatch (plan : EditCall.Plan) (edge : Core.Check.Continuatio
   modify fun s => {s with program := {s.program with editors := s.program.editors.push plan}}
 
 def EditCall.Plan.grant (plan : EditCall.Plan) (edge : Core.Check.Continuation) : Read Unit := do
-  unless plan.op.target == "#window" do return ← plan.dispatch edge
-  effect plan.site "#window" plan.request edge
-  modify fun s => {s with program := {s.program with pairs := s.program.pairs.push ⟨plan,.window⟩}}
+  let mode? : Option Core.ExclusiveSlices.PairKind := match plan.op.target with
+    | "#window" => some .window
+    | "ranges.call" => some .ranges
+    | _ => none
+  let some mode := mode? | return ← plan.dispatch edge
+  effect plan.site plan.op.target plan.request edge
+  modify fun s => {s with program := {s.program with pairs := s.program.pairs.push ⟨plan,mode⟩}}
 
 def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List Destination))
     (expected : Option String) (edge : Option Core.Check.Continuation := none) : Read (List String) := do

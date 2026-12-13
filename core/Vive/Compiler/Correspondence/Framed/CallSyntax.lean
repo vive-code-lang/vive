@@ -174,6 +174,7 @@ structure Arguments where
   onRefusal : Option (List Surface.Frame.Close)
   residents : Array Surface.Frame.ResidentRow := #[]
   owners : List (Surface.Frame.TemporaryOwner × Surface.Frame.Close) := []
+  childStops? : Option (String × String) := none
 
 def Arguments.untilEntry (a : Arguments) := a.owners.map Prod.snd
 
