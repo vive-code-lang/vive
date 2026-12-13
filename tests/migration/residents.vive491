@@ -1,0 +1,22 @@
+private fn increment(edit a b:word, accept:word)
+  a += 1
+  guard accept != 0
+  b += 3
+
+fn run(i accept:word):word
+  let dense:word[2] = ..0
+  let sparse:slots<word>
+  slots.init sparse 2 ?
+  using sparse
+  n := 7
+  slots.put sparse 0 n ?
+  if try increment(edit dense[i], edit sparse[i], accept)
+    return sparse[0]
+  return 20 + dense[0]
+
+fn main():word
+  a := run(0, 1)?
+  b := run(0, 0)?
+  c := run(1, 1)?
+  d := run(2, 1)?
+  return ((a * 100 + b) * 100 + c) * 100 + d

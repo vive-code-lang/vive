@@ -46,6 +46,7 @@ For a [caller with a scoped owner](../tests/migration/permit.vive491), the draft
 | Layout selected a return or inline call | An explicit `return` or local `yield` at the original transfer. A physical call uses `invoke`. |
 | An empty frame call or parallel arm selected the first caller slots | Pass those places in order, or use `..` when the names agree. `()` now supplies no places. |
 | A frame read an input after an argument edited it | The required reads and edits are ordered explicitly. Check the caller's storage on refusal as well as success. |
+| A tested call handled a missing item or invalid window locally | The caller checks bounds or occupancy before entering the test. [This example](../tests/migration/residents.vive491) checks a dense array and a sparse slot. When the tool requests review, preserve earlier argument edits and settle any offers the callee never received. |
 | A local filled a defaulted argument through `..` | An explicit override preserves the old argument. Omitting an optional argument uses the callee's default. |
 | A literal, shift or generic expression took its width from another operand | Explicit conversions preserve the draft's calculation width. Check the largest and smallest values that occur in your program. |
 | A fragment argument was evaluated repeatedly | Check the number of evaluations and their side effects. An uninstantiated template may need a caller to reveal the old selection. |
