@@ -1170,6 +1170,9 @@ The same groups work in explicit returns on either exit, as in
 `return 1 row.low row.high` and `fail start stop, length - start`.
 If the first destination is a statement keyword, use commas throughout
 its list, as in `read, write = flags(x)?`.
+`permit[i] = n` is an indexed write. A place named `permit` leaves
+`permit[] invoke f(x)?` unchanged. Likewise, `return [a, b]` and
+`fail [a, b]` provide array values even when those keywords name places.
 
 For one local, `x:T := expression` supplies the type of the new place. The
 initializer can read an outer `x`. End a label's line at the colon
