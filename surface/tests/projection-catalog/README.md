@@ -1,53 +1,46 @@
-# Private checked projection groups
+# Checked host counts
 
-A private group names provider procedures that share one Surface result
-contract. In [the fixture](program.vive), both getters return a count, but
-one borrows an `Order` and the other borrows an `Index`.
+[The count selector](counts.vive) reads either an order or an index. Each
+[Core getter](../host-ordering/algorithm/provider.vive) publishes a
+`word` on success. A private function converts the word to `u32` before
+constructing `CountRead.Ok`. Getter refusal produces `CountRead.Err`.
+If the conversion fails, the selector itself refuses.
 
-```vive
-domain Count = 0..4294967295;
-sum CountRead { Err, Ok(Count) }
-core {host_order_count,host_index_count}->CountRead;
-```
+Use a direct field read such as `u32(order.conditions.len)` when the
+source owns the policy. This fixture imports callable providers so the
+tests can change one getter at a time. See [host selections](../../spec/SPEC.md#s-catalog-001)
+and the [ordering policy](../host-ordering/README.md#run-the-policy).
 
-The [provider](../host-ordering/algorithm/provider.vive) supplies each
-getter’s input name, nominal host type and success-only word output.
-Surface supplies the meaning of that word through `CountRead` and checks
-the `Count` bound even when the caller discards the result. See
-[S-CATALOG-001](../../spec/SPEC.md#s-catalog-001) for the exact signature rules.
+## Run a selection
 
-## Source to native output
-
-From the repository root, after `./dev build`, check the group against its
-provider and run the focused compiler tests.
+After `./dev build`, run these commands from the repository root.
 
 ```sh
-./surface/vive check surface/tests/projection-catalog/program.vive \
-  --core-library surface/tests/host-ordering/algorithm/provider.vive --core-query compiled
+./vive run surface/tests/projection-catalog/counts.vive --entry select \
+  --inputs '[3,{"conditions":[]},{"fields":[]}]'
 python3 -m unittest surface.tests.unit.test_projection_catalog \
   surface.tests.component.test_projection_catalog_source
 ```
 
-The CLI should report `status: checked` and `core_admission: not-run`.
-The tests compare the group with explicit prototypes, exercise
-[refusals](rejections.json) and inspect the derived signatures in context.
-Each signature points back to its group. Editing targets the declaration
-in source. For Core admission and Rust execution, use the replay below.
+The example returns `Ok(0)` without calling the index getter.
 
-## Reproduce
+| Mode | What the selector does |
+| --- | --- |
+| 0 | Return the order count. |
+| 1 | Return the index count. |
+| 2 | Read and check the order count, discard it, then return `Ok(0)`. |
+| 3 | Read the order count. Query the index only after a nonzero successful count. |
 
-The [runtime runner](runtime.py) reads the frozen inputs from Git, checks
-the provider and generated Core, then executes the Reference and Rust
-observers. Use a clean checkout with its compiler tools built, Rust on
-`PATH`, `LAKE` set to the absolute path of Core’s pinned Lake executable
-and `CORE_BUILD_REVISION` set to the full commit that built the tools.
-The artifact directory must be new and ignored by Git.
+The component suite replays the [13 original cases](cases.json) in
+Reference. It substitutes individual [provider bodies](../host-ordering/algorithm/controlled-source-plan.json)
+in a temporary copy of the source tree. The tests distinguish ordinary
+getter refusal from an overflow, including overflow in a discarded value.
 
-```sh
-python3 surface/tests/projection-catalog/runtime.py \
-  --artifacts .local/object-model-research/projection-catalog-runtime-fresh \
-  --lake "$LAKE" --core-tools-built-from "$CORE_BUILD_REVISION"
-```
+## Original qualification
+
+The [original source](program.vive) used a private group declaration.
+The [runner](runtime.py) and the results below belong to the cited
+revisions.
 
 To validate an existing receipt, [restore the research inputs](../../../docs/artifacts/README.md#restore-evidence)
 and run `python3 -m unittest surface.tests.retained_evidence.test_projection_catalog_evidence`.

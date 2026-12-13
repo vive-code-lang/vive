@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "../../../core/bench/defradb-ordering/host.vive" (Order, Index)
+import "provider.vive" as raw
+
+pub variant Read<T> = Err value:T | Ok value:T derive copy forget
+
+family Checked name worker Width
+  pub fn name(order:Order):Read<Width>
+    match try worker(order)
+      ok(n) => return Read.Ok<Width>(Width(n))
+      err(n) => return Read.Err<Width>(Width(n))
+
+instantiate Checked first7_reply raw.first_desc7 u8
+instantiate Checked first0_reply raw.first_desc0 u8
+instantiate Checked success_wide_narrow raw.success_wide u8
+instantiate Checked error_wide_narrow raw.error_wide u8
+instantiate Checked success_max_narrow raw.success_max u8
+instantiate Checked error_max_narrow raw.error_max u8
+instantiate Checked success_wide_allowed raw.success_wide u32
+instantiate Checked error_wide_allowed raw.error_wide u32
+
+family Discard name worker
+  pub fn name(order:Order):bool
+    ignored := worker(order)?
+    return true
+
+instantiate Discard ignore_first7 first7_reply
+instantiate Discard ignore_success_wide success_wide_narrow
+instantiate Discard ignore_error_wide error_wide_narrow
+
+pub fn unused_roots(order:Order, index:Index):bool => true

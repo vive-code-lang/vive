@@ -1,12 +1,20 @@
 # Direct-field ordering policy
 
+Run `direct` in [ordering.vive](../ordering.vive) with the
+[current replay commands](../README.md#run-the-policy).
+
+## Original qualification
+
+The following measurements describe the compiler and inputs at the cited
+revisions.
+
 The [21-line candidate](candidate.vive) expresses the ordering policy through
 checked host lengths/indexed fields/text comparison/Bool/count loops, without
 Core getter prototypes. It preserves module `host_algorithm` and the original
 public `Reply { Err(Code), Ok(Code) }` contract. This is composition of delivered
 features, not a new grammar or compiler change.
 
-## Frozen behavior and actual replay
+### Frozen behavior and actual replay
 
 [Contract/Source](CONTRACT.md) `fa3af7ef2` and [case mapping](CASES.json)
 `e640f6cb2` precede execution. All36 original `4dcb3af2d` IDs, input objects,
@@ -40,7 +48,7 @@ generated inputs/Core/C/Rust, outputs and reports are in the
 bytes; allocated blocks were not measured. No Cargo cache/new Core build was
 created. Shared Core Lean outputs remain for active consumers.
 
-## Exact source-count diagnostic
+### Exact source-count diagnostic
 
 [Recorded counts](results/source-counts.json) and [counter](source_counts.py) pin
 all UTF-8 inputs and tiktoken0.12.0. Each file is tokenized separately.
@@ -64,7 +72,7 @@ negative accounting; do not hide setup or multiply repeated clients to win.
 Teaching/context/tools/repairs/failures, actual model cost, runtime speed and
 complete deployment size remain unmeasured.
 
-## Limits and next step
+### Limits and next step
 
 This replay covers stable immutable-member versions of the original36 only.
 Repeated Source paths can add callbacks relative to Core prefetched slices;

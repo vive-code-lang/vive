@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "../../../core/bench/defradb-ordering/host.vive" (Order, Condition, Index, IndexField, ordering_host)
+
+pub domain Code = 0..=2
+pub variant Reply = Err code:Code | Ok code:Code derive copy forget
+
+pub fn through_core(order:Order, index:Index):Reply
+  match try ordering_host(order, index)
+    ok(code) => return Reply.Ok(Code(code))
+    err(code) => return Reply.Err(Code(code))
+
+fragment Prefix syntax requested syntax available
+  n := u32(requested.len)
+  if n == 0 return Reply.Ok(0)
+  if n > u32(available.len) return Reply.Ok(0)
+  reversed := false
+  for i in 0..n
+    if u32(requested[i].fields.len) != 1 return Reply.Ok(0)
+    if requested[i].fields[0] != available[i].name return Reply.Ok(0)
+    delta := requested[i].desc != available[i].desc
+    if i != 0 && delta != reversed return Reply.Ok(0)
+    reversed = delta
+  if reversed return Reply.Ok(2)
+  return Reply.Ok(1)
+
+pub fn direct(order:Order, index:Index):Reply
+  expand Prefix order.conditions index.fields
+
+pub fn captured(order:Order, index:Index):Reply
+  conditions := order.conditions
+  fields := index.fields
+  expand Prefix conditions fields

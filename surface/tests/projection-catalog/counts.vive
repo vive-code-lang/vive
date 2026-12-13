@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "../../../core/bench/defradb-ordering/host.vive" (Order, Index)
+import "../host-ordering/algorithm/provider.vive" (host_order_count, host_index_count)
+
+pub domain Case = 0..=3
+pub variant CountRead = Err | Ok count:u32 derive copy forget
+
+family Read name Root worker
+  fn name(input:Root):CountRead
+    match try worker(input)
+      ok(n) => return CountRead.Ok(u32(n))
+      err => return CountRead.Err()
+
+instantiate Read requested Order host_order_count
+instantiate Read available Index host_index_count
+
+pub fn select(mode:Case, order:Order, index:Index):CountRead
+  if mode == 1 return available(index)?
+  count := requested(order)?
+  if mode == 0 return count
+  if mode == 2 return CountRead.Ok(0)
+  match count
+    Err => return CountRead.Err()
+    Ok(n) =>
+      if n == 0 return CountRead.Ok(0)
+      return available(index)?

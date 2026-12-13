@@ -1,11 +1,19 @@
 # Captured-root ordering policy
 
+Run `captured` in [ordering.vive](../ordering.vive) with the
+[current replay commands](../README.md#run-the-policy).
+
+## Original qualification
+
+The following measurements describe the compiler and inputs at the cited
+revisions.
+
 The [23-line policy](candidate.vive) composes checked function-leading captures
 with the existing ordering algorithm. It selects `order.conditions` and
 `index.fields` once before guards, then uses their typed descriptors through the
 count loop. This adds no compiler grammar, Core operation or public ABI.
 
-## Exact frozen replay
+### Exact frozen replay
 
 [Inputs](CONTRACT.md) `7ddff90dc` preserve all 36 original `4dcb3af2d` cases,
 objects, strings, IDs and expected decisions unchanged. New independent histories:
@@ -30,7 +38,7 @@ fields/text/directions retain their separate reads. The original 36-row decision
 not establish callback schedules, getter purity, deep snapshots, old getter Err0,
 lying-provider, unrestricted-word or full retained-Core ordering parity.
 
-## Which getters run?
+### Which getters run?
 
 Explicit root captures change the calls a Rust host sees. The [untimed observer](getter_trace.py) runs three unchanged rows from the 36-case corpus through the real generated safe Rust binding. The host logs each getter call and returns its original immutable data. Parentheses show root and nested getter counts.
 
@@ -48,7 +56,7 @@ M5 Max, Apple Clang 21 and rustc 1.96 matched the exact traces in inline and sha
 python3 surface/tests/host-ordering/captured/getter_trace.py --lake /path/to/pinned/lake
 ```
 
-## Source-count diagnostic
+### Source-count diagnostic
 
 [Exact pinned counts](results/source-counts.json), using tiktoken 0.12.0:
 
@@ -64,7 +72,7 @@ standalone artifact; the full file contains an extra entry. Captured and uncaptu
 schedules differ. None of these counts establishes a matched whole-agent minimum
 2× result, speed, deployment size or a reason to make getters implicitly pure.
 
-## Replay and recovery
+### Replay and recovery
 
 [Runtime](runtime.py) and [saved inspection](review_saved.py) retain separate
 execution and offline checks. Exact per-phase producers, inputs, emitted Core,

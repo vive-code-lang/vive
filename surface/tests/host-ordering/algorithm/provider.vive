@@ -1,20 +1,20 @@
-import ../../../../core/bench/defradb-ordering/host.vive
+import "../../../../core/bench/defradb-ordering/host.vive" (Order, Condition, Index, IndexField)
 
-proc host_order_count in val order:Order result?:word ok = result err =
+pub proc host_order_count in val order:Order result?:word ok = result err =
   locals conditions:slice.Condition
   field conditions order Order.conditions
   len result conditions
   return ok
 end
 
-proc host_index_count in val index:Index result?:word ok = result err =
+pub proc host_index_count in val index:Index result?:word ok = result err =
   locals fields:slice.IndexField
   field fields index Index.fields
   len result fields
   return ok
 end
 
-proc host_order_path_length in val order:Order val condition:word result?:word ok = result err =
+pub proc host_order_path_length in val order:Order val condition:word result?:word ok = result err =
   locals conditions:slice.Condition selected:Condition path:slice.str
   field conditions order Order.conditions
   get selected conditions condition else refused
@@ -25,7 +25,7 @@ refused:
   return err
 end
 
-proc host_names_equal in val order:Order val index:Index val condition:word val segment:word val field:word result?:word ok = result err =
+pub proc host_names_equal in val order:Order val index:Index val condition:word val segment:word val field:word result?:word ok = result err =
   locals conditions:slice.Condition selected:Condition path:slice.str name:str fields:slice.IndexField indexed:IndexField indexed_name:str
   field conditions order Order.conditions
   get selected conditions condition else refused
@@ -45,7 +45,7 @@ refused:
   return err
 end
 
-proc host_order_desc in val order:Order val condition:word result?:word ok = result err =
+pub proc host_order_desc in val order:Order val condition:word result?:word ok = result err =
   locals conditions:slice.Condition selected:Condition descending:bool
   field conditions order Order.conditions
   get selected conditions condition else refused
@@ -56,7 +56,7 @@ refused:
   return err
 end
 
-proc host_index_desc in val index:Index val field:word result?:word ok = result err =
+pub proc host_index_desc in val index:Index val field:word result?:word ok = result err =
   locals fields:slice.IndexField selected:IndexField descending:bool
   field fields index Index.fields
   get selected fields field else refused
