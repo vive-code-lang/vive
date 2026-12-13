@@ -30,20 +30,25 @@ def levelAt (ts : Array Token) (i j : Nat) (e : Emission) :=
 def parentsAt (ts : Array Token) (i : Nat) (e : Emission) (stack : List Nat) :=
   if e.ending.opens then col ts i :: stack else stack
 
-def remaining (ts : Array Token) (i : Nat) (values : List Nat) :=
-  values.dropWhile (· > col ts i)
+def remaining (ts : Array Token) (i : Nat) (values : MatchStack) :=
+  values.dropWhile (·.1 > col ts i)
 
-def directArm (ts : Array Token) (i : Nat) (values : List Nat) :=
-  (remaining ts i values).head? == some (col ts i)
+def directArm (ts : Array Token) (i : Nat) (values : MatchStack) :=
+  match (remaining ts i values).head? with
+  | some (c,kind) => if c == col ts i then kind else .statement
+  | none => .statement
 
-def valuesAt (ts : Array Token) (i j : Nat) (e : Emission) (values : List Nat) :=
+def valuesAt (ts : Array Token) (i j : Nat) (e : Emission) (values : MatchStack) :=
   let outer := remaining ts i values
-  if e.ending.opens && Frame.Logical.Layout.Line.valueHeader e.tokens then levelAt ts i j e :: outer else outer
+  if !e.ending.opens then outer
+  else if Frame.Logical.Layout.Line.valueHeader e.tokens then (levelAt ts i j e,.valueArm) :: outer
+  else if Frame.Logical.Layout.Line.word e.tokens 0 "match" then (levelAt ts i j e,.arm) :: outer
+  else outer
 
 /-- Valid indentation and the exact ordered output, starting at a
     token boundary. The last array entry is the end marker. -/
 inductive Rows (path : String) (ts : Array Token) (codes : Frame.Codes) :
-    Nat → Nat → List Nat → List Nat → List Token → Prop
+    Nat → Nat → List Nat → MatchStack → List Token → Prop
   | done (last : ts.size ≤ i+1) :
       Rows path ts codes i level parents values (closes ts.back! parents.length ++ [brace ts.back!,ts.back!])
   | delimiter (live : i+1 < ts.size) (pops : aligned ts[i]! level parents k stack)
@@ -57,14 +62,16 @@ inductive Rows (path : String) (ts : Array Token) (codes : Frame.Codes) :
 private theorem delimiter_iff : (x.text == "{" || x.text == "}" || x.text == "\n") = true ↔ Delimiter x := by
   simp [Delimiter,or_assoc]
 
-private theorem armsAt_eq (c : Nat) (cs : List Nat) :
-    armsAt c cs = cs.dropWhile (· > c) := by
+private theorem armsAt_eq (c : Nat) (cs : MatchStack) :
+    armsAt c cs = cs.dropWhile (·.1 > c) := by
   induction cs with
   | nil => rfl
-  | cons d ds ih => by_cases h : c < d <;> simp [armsAt,List.dropWhile,ih,h]
+  | cons d ds ih => by_cases h : c < d.1 <;> simp [armsAt,List.dropWhile,ih,h]
 
-private theorem isArm_eq (c : Nat) (cs : List Nat) :
-    isArm c cs = (cs.head? == some c) := by cases cs <;> rfl
+private theorem rowKind_eq (cs : MatchStack) (c : Nat) :
+    rowKind c cs = match cs.head? with
+      | some (d,kind) => if d == c then kind else .statement
+      | none => .statement := by cases cs <;> rfl
 
 private theorem step_iff (live : i+1 < ts.size) : walk path ts codes i level parents values acc = .ok result ↔
     ∃ k stack out, aligned ts[i]! level parents k stack ∧ out.toList = acc.toList ++ closes ts[i]! k ∧
@@ -75,7 +82,7 @@ private theorem step_iff (live : i+1 < ts.size) : walk path ts codes i level par
   dsimp only
   have inside : i < ts.size := by omega
   rw [←getElem!_pos ts i inside,bind_result]
-  simp only [armsAt_eq,isArm_eq,Prod.exists,align_iff,delimiter_iff,← print_iff live,aligned,closes,directArm,valuesAt,remaining,levelAt,parentsAt,col]
+  simp only [armsAt_eq,rowKind_eq,enter,Prod.exists,align_iff,delimiter_iff,← print_iff live,aligned,closes,directArm,valuesAt,remaining,levelAt,parentsAt,col]
   split <;> simp_all only [bind_result,not_false_eq_true,not_true_eq_false,true_and,false_and,or_false,false_or]
   all_goals
     constructor

@@ -9,7 +9,7 @@ import ViveProofs.Parser.Priority
     destination, operator and operand together. -/
 namespace ViveProofs.Parser.Layout.Emission
 open Vive.Surface
-open Vive.Surface.Frame.Logical.Layout (Emission Ending emitStatement emit inlineStatement?)
+open Vive.Surface.Frame.Logical.Layout (Emission Ending RowKind armBody emitStatement emit inlineStatement?)
 open Vive.Surface.Frame.Logical.Layout.Line
 
 def recoveryTokens (ts : Array Token) (i : Nat) :=
@@ -89,26 +89,26 @@ theorem statement_iff : emitStatement path ts deep = .ok e ↔ Statement ts deep
   simp only [←child_iff,←read_iff,←enclose_iff (path:=path)]
   cases inlineStatement? ts deep <;> simp
 
-def Arm (ts : Array Token) (i : Nat) (e : Emission) :=
+def Arm (ts : Array Token) (kind : RowKind) (i : Nat) (e : Emission) :=
   if i+1 < ts.size then
-    ∃ child, Statement (ts.extract (i+1) ts.size) false child ∧ Enclosed ts i child e
+    ∃ child, Statement (armBody ts i kind) false child ∧ Enclosed ts i child e
   else e.tokens.toList = pattern ts i ∧ e.ending = .block ts[0]!
 
-def Emitted (ts : Array Token) (deep : Bool) (e : Emission) :=
-  ((∀ i, ¬Arrow ts i) ∧ Statement ts deep e) ∨ ∃ i, Arrow ts i ∧ Arm ts i e
+def Emitted (ts : Array Token) (deep : Bool) (kind : RowKind) (e : Emission) :=
+  ((∀ i, ¬Arrow ts kind i) ∧ Statement ts deep e) ∨ ∃ i, Arrow ts kind i ∧ Arm ts kind i e
 
-theorem emit_iff : emit path ts deep = .ok e ↔ Emitted ts deep e := by
+theorem emit_iff : emit path ts deep kind = .ok e ↔ Emitted ts deep kind e := by
   unfold emit Emitted
   simp only [←arrow_iff,←statement_iff (path:=path)]
-  cases arrow ts with
+  cases arrow ts kind with
   | none => simp
   | some i =>
     simp only [Option.some.injEq,exists_eq_left',Arm,←statement_iff (path:=path),←enclose_iff (path:=path)]
     split
-    · cases h : emitStatement path (ts.extract (i+1) ts.size) false <;> simp [h,bind,Except.bind]
+    · cases h : emitStatement path (armBody ts i kind) false <;> simp [h,bind,Except.bind]
     · rw [Except.ok.injEq,immediate,caseHead_eq]; simp
 
-theorem Emitted.unique (a : Emitted ts deep e) (b : Emitted ts deep f) : e = f :=
+theorem Emitted.unique (a : Emitted ts deep kind e) (b : Emitted ts deep kind f) : e = f :=
   Except.ok.inj (((emit_iff (path:="")).mpr a).symm.trans (emit_iff.mpr b))
 
 end ViveProofs.Parser.Layout.Emission

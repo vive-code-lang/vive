@@ -6,7 +6,7 @@ import ViveProofs.Parser.Layout.Emission.Output
     token. The role's index bounds also cover inline match bodies. -/
 namespace ViveProofs.Parser.Layout.Emission
 open Vive.Surface
-open Vive.Surface.Frame.Logical.Layout (Ending)
+open Vive.Surface.Frame.Logical.Layout (Ending armBody)
 open Vive.Surface.Frame.Logical.Layout.Line (Form)
 
 private theorem handler_sites (src : Sites p ts.toList) (hit : i+1 < ts.size) : Sites p (recoveryTokens ts i) := by
@@ -48,7 +48,7 @@ theorem Statement.anchored (h : Statement ts deep e) : Anchored ts e.ending := b
   · rw [out.2]; exact uses_head ts _
   · rw [closed.1]; trivial
 
-theorem Emitted.anchored (h : Emitted ts deep e) : Anchored ts e.ending := by
+theorem Emitted.anchored (h : Emitted ts deep kind e) : Anchored ts e.ending := by
   rcases h with ⟨_,statement⟩ | ⟨_,_,arm⟩
   · exact statement.anchored
   unfold Arm at arm
@@ -64,11 +64,12 @@ private theorem closed_sites (h : Closed ending tail) (at_ : Anchored ts ending)
   · rw [h,at_]; simpa using src.item ne
 
 private theorem enclosed_sites (closed : Enclosed ts i child e)
-    (inside : 0 < (ts.extract (i+1) ts.size).size) (src : Sites p ts.toList) (ne : 0 < ts.size)
-    (body : Sites p child.tokens.toList) (own : Anchored (ts.extract (i+1) ts.size) child.ending) :
+    {input : Array Token} (inside : 0 < input.size) (parts : Sites p input.toList)
+    (src : Sites p ts.toList) (ne : 0 < ts.size)
+    (body : Sites p child.tokens.toList) (own : Anchored input child.ending) :
     Sites p e.tokens.toList := by
   obtain ⟨_,tail,last,eq⟩ := closed
-  have tailSites := closed_sites last own (src.extract _ _) inside
+  have tailSites := closed_sites last own parts inside
   have front : Sites p (inlineHead ts i) := by
     unfold inlineHead pattern
     split
@@ -81,10 +82,10 @@ theorem Statement.sites (h : Statement ts deep e) (src : Sites p ts.toList) (ne 
     Sites p e.tokens.toList := by
   rcases h with ⟨_,_,role,out⟩ | ⟨i,_,head,⟨form,role,out⟩,closed⟩
   · exact out.1.sites role.bounded src ne
-  · exact enclosed_sites closed head.nonempty src ne
+  · exact enclosed_sites closed head.nonempty (src.extract _ _) src ne
       (out.1.sites role.bounded (src.extract _ _) head.nonempty) (out.2.symm ▸ uses_head _ form)
 
-theorem Emitted.sites (h : Emitted ts deep e) (src : Sites p ts.toList) (ne : 0 < ts.size) :
+theorem Emitted.sites (h : Emitted ts deep kind e) (src : Sites p ts.toList) (ne : 0 < ts.size) :
     Sites p e.tokens.toList := by
   rcases h with ⟨_,statement⟩ | ⟨i,_,arm⟩
   · exact statement.sites src ne
@@ -93,7 +94,15 @@ theorem Emitted.sites (h : Emitted ts deep e) (src : Sites p ts.toList) (ne : 0 
   · rename_i bound
     obtain ⟨_,statement,closed⟩ := arm
     have inside : 0 < (ts.extract (i+1) ts.size).size := by simpa using Nat.sub_pos_of_lt bound
-    exact enclosed_sites closed inside src ne (statement.sites (src.extract _ _) inside) statement.anchored
+    have items := src.extract (i+1) ts.size
+    have parts : 0 < (armBody ts i kind).size ∧ Sites p (armBody ts i kind).toList := by
+      simp only [armBody]
+      split
+      · refine ⟨by simp; omega, ?_⟩
+        rw [Array.toList_append,Sites.append]
+        exact ⟨Sites.cons.mpr ⟨items.item inside,Sites.nil⟩,items⟩
+      · exact ⟨inside,items⟩
+    exact enclosed_sites closed parts.1 parts.2 src ne (statement.sites parts.2 parts.1) statement.anchored
   · rw [arm.1]
     exact Sites.cons.mpr ⟨src.item ne,src.extract _ _⟩
 

@@ -554,6 +554,23 @@ namespace
         assert observe(fn, 2, 13) == (1, 1, 1)
         self.check_framed()
 
+    def test_computed_match_keys_run_in_order(self):
+        fn = self.export("""fn bump(edit k:word):word
+  k = k +% 10
+  return 1
+pub fn caller(x:word):word
+  k := x
+  match x
+    (1 | 4) => k = 7
+  n := match k
+    3 +% 4 => 8
+    2 +% bump(edit k)? => 9
+    _ => 0
+  return k *% 100 +% n
+""", [WORD])
+        self.check_framed()
+        assert [observe(fn, k)[0] for k in (1, 3, 4, 5, 7)] == [1100, 1309, 1400, 708, 708]
+
     def test_open_statement_matches(self):
         source = """places: word
 codes Tag = Start=1001 Sample=1004 Skip=1008 Tick=1016 End=1032 Last=1064

@@ -9,6 +9,7 @@ import ViveProofs.Grammar.Identifier
     nesting of conditional expressions. -/
 namespace ViveProofs.Parser.Layout.Emission
 open Vive.Surface
+open Vive.Surface.Frame.Logical.Layout (RowKind)
 open Vive.Surface.Frame.Logical.Layout.Line
 
 def Has (ts : Array Token) (i : Nat) (w : String) := (ts[i]?.map Token.text) = some w
@@ -30,20 +31,15 @@ def First (ts : Array Token) (w : String) (i : Nat) :=
 theorem first_iff {ts : Array Token} : ts.findIdx? (·.text == w) = some i ↔ First ts w i := by
   simp only [Array.findIdx?_eq_some_iff_getElem,First,beq_iff_eq]
 
-def Arrow (ts : Array Token) (i : Nat) :=
-  if Has ts 1 "=>" then i = 1 else ((Has ts 1 "|" ∨ Has ts 1 ",") ∨ Has ts 1 "(") ∧ First ts "=>" i
+def Arrow (ts : Array Token) (kind : RowKind) (i : Nat) :=
+  kind ≠ .statement ∧ First ts "=>" i
 
-theorem arrow_iff : arrow ts = some i ↔ Arrow ts i := by
-  simp only [arrow,word_iff,Bool.or_eq_true,Arrow]
-  split
-  · simp [eq_comm]
-  · split <;> simp_all [first_iff]
+theorem arrow_iff : arrow ts kind = some i ↔ Arrow ts kind i := by
+  cases kind <;> simp [arrow,Arrow,first_iff]
 
-theorem Arrow.index (h : Arrow ts i) : i < ts.size := by
-  unfold Arrow at h
-  split at h
-  · rename_i arrow_; rw [h]; exact arrow_.index
-  · obtain ⟨pos,_⟩ := h.2; exact pos
+theorem Arrow.index (h : Arrow ts kind i) : i < ts.size := by
+  obtain ⟨at_,_⟩ := h.2
+  exact at_
 
 def Control (ts : Array Token) :=
   ¬(Has ts 1 "=" ∨ Has ts 1 ":=" ∨ Has ts 2 "=") ∧ ts[0]!.text ∈ controls ∧

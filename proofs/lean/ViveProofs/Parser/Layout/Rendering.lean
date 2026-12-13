@@ -23,9 +23,9 @@ def Deeper (ts : Array Token) (pos stop : Nat) :=
 instance : Decidable (Deeper ts pos stop) := by unfold Deeper; infer_instance
 
 theorem render_iff (raw : Line ts i j) (live : i+1 < ts.size) :
-    render path ts codes i j hit value = .ok e ↔
+    render path ts codes i j hit kind = .ok e ↔
       ∃ line, Resolved codes path hit (ts.extract i j) line ∧
-        emit path (armRow (placeFilterCall line) value) (decide (Deeper ts i j)) = .ok e ∧ (e.ending.opens → Deeper ts i j) := by
+        emit path (placeFilterCall line) (decide (Deeper ts i j)) kind = .ok e ∧ (e.ending.opens → Deeper ts i j) := by
   unfold render
   dsimp only
   rw [bind_result]
@@ -38,7 +38,7 @@ theorem render_iff (raw : Line ts i j) (live : i+1 < ts.size) :
   have first := congrArg Site.column eq
   rw [first]
   simp only [Deeper, Bool.decide_and]
-  cases emit path (armRow (placeFilterCall line) value) (decide (j+1 < ts.size) && decide (ts[i]!.column < ts[j]!.column)) with
+  cases emit path (placeFilterCall line) (decide (j+1 < ts.size) && decide (ts[i]!.column < ts[j]!.column)) kind with
   | error _ => simp [bind,Except.bind]
   | ok value =>
     rcases value with ⟨tokens,ending⟩
@@ -67,16 +67,16 @@ theorem Emission.Enclosed.writes (b : Emission.Enclosed line pos child e) :
   cases h : child.ending <;> simp only [h,Emission.Closed] at last
   all_goals simp only [spelling,done,h,opened,semi,tokens,last,List.append_assoc,List.append_nil]
 
-structure Printed (path : String) (ts : Array Token) (codes : Frame.Codes) (value : Bool)
+structure Printed (path : String) (ts : Array Token) (codes : Frame.Codes) (kind : RowKind)
     (i j : Nat) (e : Emission) : Prop where
   extent : Line ts i j
   expanded : ∃ hit line, (hit = true ↔ Qualified ts i j) ∧
-    Resolved codes path hit (ts.extract i j) line ∧ Emission.Emitted (armRow (placeFilterCall line) value) (decide (Deeper ts i j)) e
+    Resolved codes path hit (ts.extract i j) line ∧ Emission.Emitted (placeFilterCall line) (decide (Deeper ts i j)) kind e
   child : e.ending.opens → Deeper ts i j
 
 theorem print_iff (live : i+1 < ts.size) :
     (let row := scan ts ts[i]!.line true i false
-     row.1 = j ∧ render path ts codes i j row.2 value = .ok e) ↔ Printed path ts codes value i j e := by
+     row.1 = j ∧ render path ts codes i j row.2 kind = .ok e) ↔ Printed path ts codes kind i j e := by
   cases eq : scan ts ts[i]!.line true i false with
   | mk k hit =>
     dsimp only

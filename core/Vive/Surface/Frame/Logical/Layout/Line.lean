@@ -9,6 +9,12 @@ import Vive.Surface.IntegerOp
     needs a semicolon. A block header opens a brace at its source site. -/
 namespace Vive.Surface.Frame.Logical.Layout
 
+inductive RowKind where
+  | statement
+  | arm
+  | valueArm
+  deriving BEq
+
 inductive Ending where
   | complete
   | semi (site : Site)
@@ -61,10 +67,10 @@ def functionBody (ts : Array Token) (start : Nat) (bodyFollows := false) : Bool 
 def functionBinding (line : Array Token) (eq : Nat) :=
   word line eq "=" && functionBody line (eq+1)
 
-def arrow (line : Array Token) : Option Nat :=
-  if word line 1 "=>" then some 1
-  else if word line 1 "|" || word line 1 "," || word line 1 "(" then line.findIdx? (·.text == "=>")
-  else none
+def arrow (line : Array Token) (kind : RowKind) : Option Nat :=
+  match kind with
+  | .statement => none
+  | _ => line.findIdx? (·.text == "=>")
 
 def usingName (ts : Array Token) (i : Nat) :=
   if word ts (i+1) "on" && word ts (i+2) "fail" then i+3 else i+1
@@ -199,13 +205,22 @@ def emitStatement (path : String) (line : Array Token) (indented : Bool) : Excep
   | none => .ok (Line.read line indented)
   | some i => encloseStatement path line i (Line.read (line.extract (i+1) line.size) false)
 
-/-- Both spellings of a match arm run an ordinary scoped statement. -/
-def emit (path : String) (line : Array Token) (indented : Bool) : Except String Emission :=
-  match Line.arrow line with
+/-- An inline value arm can supply its result without a transfer keyword.
+    Indented arms and explicit transfers keep their own statements. -/
+def armBody (line : Array Token) (i : Nat) (kind : RowKind) :=
+  let body := line.extract (i+1) line.size
+  let first := body[0]!
+  if kind == .valueArm && !Line.transfers.contains first.text then
+    #[first.toSite.token "yield"] ++ body
+  else body
+
+def emit (path : String) (line : Array Token) (indented : Bool) (kind : RowKind := .statement) :
+    Except String Emission :=
+  match Line.arrow line kind with
   | none => emitStatement path line indented
   | some i =>
     if i+1 < line.size then do
-      let child ← emitStatement path (line.extract (i+1) line.size) false
+      let child ← emitStatement path (armBody line i kind) false
       encloseStatement path line i child
     else .ok ⟨Line.caseHead line i,.block line[0]!⟩
 

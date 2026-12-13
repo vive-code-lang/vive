@@ -724,6 +724,9 @@ addition and leaves it at 12. The guard in arm 2 refuses a zero count.
 An unmatched integer falls through to the addition.
 [Complete example](../core/tests/integration/source_forms/match_calls.vive)
 
+A computed integer label such as `base +% 1` runs only if earlier arms
+missed. In a label, `1 | 4` matches 1 or 4 and `(1 | 4)` matches 5.
+
 For a variant, give each tag one arm. The compiler points to `match`
 when a tag is missing and to the label when a tag is unknown or repeated.
 
