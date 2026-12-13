@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Cells
+import Vive.Surface.Frame.Family.Integer
 
 /-! A place remains a single cell through nested substitutions. Restore
     its selector delimiters before reading a static or runtime expression. -/
@@ -16,16 +17,21 @@ namespace Selector
 def inName (c : Char) :=
   c.isAlphanum || c == '_' || c == '-' || c == '#' || c == '`' || c == '@'
 
-def joined (x y : Char) := inName x && inName y
+def joined (number : Bool) (x y : Char) :=
+  inName x && inName y && !(number && x == '-')
 
-def words (s : String) := (s.toList.splitBy joined).map String.mk
+def words (s : String) :=
+  (s.toList.splitBy (joined (s.front == '(' || s.front == '-'))).map String.mk
 
 end Selector
+
+def Family.operandCell (s : String) :=
+  pathCell s || (integerCell? s).isSome
 
 /-- Each part carries the position of the substituted name. Give the
     last part its width to preserve adjacency to the next token. -/
 def selectorParts (t : Token) : List Token :=
-  if Family.pathCell t.text then
+  if Family.operandCell t.text then
     let words := Selector.words t.text
     let count := words.length
     words.mapIdx fun i text => {t with text, width := if i+1 == count then t.width else 0}
@@ -33,7 +39,7 @@ def selectorParts (t : Token) : List Token :=
   else [t]
 
 private def selected (ts : Array Token) :=
-  ts.any fun t => privateMember t || Family.pathCell t.text
+  ts.any fun t => privateMember t || Family.operandCell t.text
 
 /-- An initializer or a condition contains no trailing source marker. -/
 def selectOperands (ts : Array Token) :=

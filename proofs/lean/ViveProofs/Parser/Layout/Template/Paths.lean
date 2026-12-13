@@ -13,7 +13,7 @@ private theorem singleton (b : Char) : [b] ≠ "<eof>".toList := by
   have size := congrArg List.length eq
   simp at size
 
-private theorem extended (next : joined b a) : (a :: r).reverse ≠ "<eof>".toList := by
+private theorem extended (next : joined numeric b a) : (a :: r).reverse ≠ "<eof>".toList := by
   intro eq
   have h := congrArg List.getLast? eq
   have last : a = '>' := by simpa using h
@@ -22,12 +22,12 @@ private theorem extended (next : joined b a) : (a :: r).reverse ≠ "<eof>".toLi
 
 private theorem pieces (xs : List Char) (b : Char) (buf : List Char) (acc : List (List Char))
     (current : (b::buf).reverse ≠ "<eof>".toList) (earlier : "<eof>".toList ∉ acc) :
-    "<eof>".toList ∉ List.splitBy.loop joined xs b buf acc := by
+    "<eof>".toList ∉ List.splitBy.loop (joined numeric) xs b buf acc := by
   induction xs generalizing b buf acc with
   | nil => simpa [List.splitBy.loop] using And.intro earlier (Ne.symm current)
   | cons a xs ih =>
     rw [List.splitBy.loop]
-    cases h : joined b a
+    cases h : joined numeric b a
     · exact ih a [] _ (singleton a) (by simpa only [List.mem_cons,not_or] using And.intro (Ne.symm current) earlier)
     · exact ih _ _ _ (extended h) earlier
 

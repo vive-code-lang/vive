@@ -47,7 +47,7 @@ def token (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) : Segment :=
     else ⟨c::name,q.binding? env key (fun _ => label (cs.dropWhile identifier))⟩
   else if c == '{' then
     if (cs.dropWhile identifier).head? == some '}' then
-      match interpolation env (String.mk name) with
+      match interpolation env (String.mk name) (q == .attached) with
       | some v => ⟨c::name ++ ['}'],some v⟩
       | none => ⟨c::name,none⟩
     else ⟨c::name,none⟩
@@ -65,18 +65,30 @@ theorem consumes (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) :
   simp only [token]
   repeat' first | split | solve | simp [word,quoted_prefix] | simp_all
 
-/-- A replacement stands for the exact name (possibly braced) that
-    resolved to the supplied value. This also covers longer bindings. -/
+theorem interpolation_keys (hit : interpolation env name embedded = some word) :
+    ∃ cell, (env[name]? = some cell ∨ env["{" ++ name ++ "}"]? = some cell) ∧
+      Vive.Surface.Frame.Substitution.spelling embedded cell = word := by
+  unfold interpolation at hit
+  obtain ⟨cell,found,rfl⟩ := Option.map_eq_some.mp hit
+  refine ⟨cell,?_,rfl⟩
+  cases key : env["{" ++ name ++ "}"]? with
+  | none => left; simpa [key] using found
+  | some v => right; simpa [key] using found
+
+/-- Bare names keep their typed cell. Braced names use its spelling. -/
+inductive Replaced (env : Bindings) : Chars → String → Prop
+  | bare (key : String) (hit : env[key]? = some v) : Replaced env key.data v
+  | braced (key : String) (hit : interpolation env key embedded = some v) :
+      Replaced env ('{'::key.data ++ ['}']) v
+
 theorem symbol (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (matched : (token q env c cs).value? = some v) :
-    ∃ name : String, env[name]? = some v ∧
-      ((token q env c cs).original = name.data ∨ (token q env c cs).original = '{'::name.data ++ ['}']) := by
+    Replaced env (token q env c cs).original v := by
   simp only [token] at *
   repeat' first | split | simp_all only [ite_true,ite_false,Bool.false_eq_true,reduceCtorEq,Option.some.injEq]
-  · refine ⟨_,?_,.inl rfl⟩
-    exact (Option.filter_eq_some.mp matched).1
-  · cases h : env["{" ++ String.mk (cs.takeWhile identifier) ++ "}"]? with
-    | none => refine ⟨String.mk (cs.takeWhile identifier),?_,Or.inr ?_⟩ <;> simp_all [interpolation]
-    | some v => refine ⟨"{" ++ String.mk (cs.takeWhile identifier) ++ "}",?_,Or.inl ?_⟩ <;> simp_all [interpolation]
+  · exact .bare _ (Option.filter_eq_some.mp matched).1
+  · have opening : c = '{' := by simp_all
+    subst c
+    exact .braced _ (by assumption)
 
 theorem word (h : Suffix s i cs) : nameEnd s ⟨i⟩ = ⟨i + width (cs.takeWhile identifier)⟩ := by
   induction cs generalizing i with
@@ -172,7 +184,8 @@ theorem step_eq (q : Qualifier) (env : Bindings) (input : Suffix s i (c::cs)) :
   · dsimp only [name,more] at *
     split
     · rename_i yes
-      cases interpolation env (String.mk (cs.takeWhile identifier)) <;> simp [Segment.atByte,j,Nat.add_assoc]
+      cases interpolation env (String.mk (cs.takeWhile identifier)) (q == .attached) <;>
+        simp [Segment.atByte,j,Nat.add_assoc]
       have yes' := beq_iff_eq.mp yes
       obtain ⟨rest,eq⟩ := List.head?_eq_some_iff.mp yes'
       have next := part.advance

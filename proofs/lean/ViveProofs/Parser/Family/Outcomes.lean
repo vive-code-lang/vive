@@ -261,7 +261,10 @@ private theorem table (scope) (tuple) (arity) : Ends (Frame.Family.table scope t
 
 private theorem rangeValue (codes) (s : Cursor) (size) : Total.Result s.path (Frame.Family.Range.value codes s size) := by
   unfold Frame.Family.Range.value
-  exact (Layout.Static.atLineResult ..).bind (by rintro ⟨_,_⟩ _; trivial)
+  apply (Layout.Static.atLineResult ..).bind
+  rintro ⟨_,_⟩ _
+  dsimp only
+  split <;> first | trivial | exact Total.Result.syntaxError _ _
 
 private theorem rangeEnd (scope part) : Ends (Frame.Family.rangeBound scope part) := by
   intro base _

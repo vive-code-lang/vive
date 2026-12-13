@@ -17,8 +17,7 @@ theorem ordinary (row_ : Single row) (pad_ : Single pad) (bindings : Environment
     intro seg mem v val
     rcases List.mem_cons.mp mem with rfl | in_
     · cases Option.some.inj val; exact pad_
-    · obtain ⟨name,hit,_⟩ := binding in_ val
-      exact bindings name v hit
+    · exact replaced bindings (binding in_ val)
   apply inserted.output
   rw [originals]
   exact row_
@@ -32,7 +31,7 @@ private theorem assembled (h : Assembly.Parts staged path line env col raw (.ok 
     | raw _ => contradiction
     | replaced _ bound =>
       cases Option.some.inj val
-      rcases bound.keys with hit | hit <;> exact bindings _ _ hit
+      exact interpolated bindings bound.1
   exact ins.output (source.symm ▸ src)
 
 private theorem joined {ps : List Segment} {r : ExpandedRow} (first : Single r.text) (rest : '\n' ∉ ps.flatMap Segment.output) :

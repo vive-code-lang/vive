@@ -23,9 +23,14 @@ private theorem constant (v : Vive.Surface.Frame.StaticWord.Constant) : Single v
   unfold Vive.Surface.Frame.StaticWord.Constant.spelling
   split
   · cases v.number != 0 <;> decide
-  · cases v.number with
-    | ofNat x => exact number x
-    | negSucc x => exact (by decide : Single "-").append (number (x+1))
+  · have digits := integer v.number
+    cases v.hint <;> dsimp only
+    case fixed r rep =>
+      have ty : Single (if r == "word" then "word" else rep.spelling) := by
+        unfold Vive.Core.IntRep.spelling
+        repeat' first | apply Single.append | exact number _ | decide | split
+      repeat' first | exact ty | exact digits | apply Single.append | decide
+    all_goals split <;> repeat' first | exact digits | apply Single.append | decide
 
 theorem directiveValues (read : Staged.Request path line n env books previous d) (h : Environment env) (available : Projection.Available books) : DirectiveValues d := by
   obtain ⟨ts,scan,start⟩ := read
@@ -44,7 +49,7 @@ theorem directiveValues (read : Staged.Request path line n env books previous d)
     cases assigned with
     | word => exact constant _
     | name _ tag loaded scope lookup =>
-      exact (available _ loaded _ _ scope).names _ (Layout.Static.namedMember _ tag.fits lookup)
+      exact (available _ loaded _ _ scope).names _ (Layout.Static.namedMember _ _ lookup)
   · obtain ⟨v,_,_,rfl⟩ := start
     exact conditional _ _
   · obtain ⟨_,b,_,rfl⟩ := start

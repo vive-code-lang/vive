@@ -13,8 +13,8 @@ import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Frame.Scalar
 import Vive.Surface.IntegerConstant
 
-/-! Resolve scalar widths after row substitution. A static row receives
-    an unsigned word, even when its initializer uses signed intermediates. -/
+/-! Resolve scalar widths after row substitution. Keep a conversion's
+    integer type when its value passes through another row. -/
 namespace Vive.Surface.Frame.StaticWord
 
 def otherwise (path : String) (site : Site) : Option Bool → Except String Bool
@@ -52,9 +52,6 @@ def property (books : DeclarationFamily.BookSource) (e : Expr) : Core.Result Int
   let codes ← books.get
   let some group := codes.groupAt? name | throw (Codes.unknownFamily name.text)
   return .ofNat group.members.size
-
-def integer? (name : String) : Option Core.IntRep :=
-  if name == "word" then some ⟨false,.u64⟩ else Core.IntRep.ofName? name
 
 /-- A literal expression can still receive a width from its enclosing
     operation. A conversion fixes the width at its own boundary. -/
@@ -214,8 +211,13 @@ decreasing_by
     | exact Nat.lt_of_le_of_lt (operand_size ..) (Nat.lt_of_lt_of_le
         (Array.sizeOf_lt_of_mem (Array.getElem_mem (xs:=args) i.isLt)) (by simp))
 
-def eval (books : DeclarationFamily.BookSource) (path : String) (e : Expr) : Except String Int := do
-  checked path e.site (← (plan books path e).run none)
+def Hint.rep : Hint → Core.IntRep
+  | .fixed _ r => r
+  | .literal signed => ⟨signed,.u64⟩
+  | .conflict .. => ⟨false,.u64⟩
+
+def eval (path : String) (site : Site) (p : Plan) : Except String Int := do
+  checkRep path site p.hint.rep (← p.run none)
 
 /-- Only a mask call can contain positional columns in a static word. -/
 def arguments (ts : Array Token) :=
@@ -224,9 +226,17 @@ def arguments (ts : Array Token) :=
 structure Constant where
   number : Int
   boolean : Bool
+  hint : Hint
 
 def Constant.spelling (v : Constant) : String :=
-  if v.boolean then toString (v.number != 0) else toString v.number
+  if v.boolean then toString (v.number != 0)
+  else
+    let digits := toString v.number
+    match v.hint with
+    | .fixed name rep =>
+      let ty := if name == "word" then "word" else rep.spelling
+      "(" ++ ty ++ "(" ++ digits ++ "))"
+    | _ => if v.number < 0 then "(" ++ digits ++ ")" else digits
 
 def expectedBool (path : String) (at_ : Site) : Except String α :=
   failAt path at_ "S_SYNTAX" "Expected a bool condition. Compare an integer with zero using != 0 or == 0."
@@ -267,7 +277,9 @@ def value (books : DeclarationFamily.BookSource) (path : String) (tokens : Array
   let (e,_) ← Pass.finish (expression <* expect "<eof>")
     {path,tokens := (arguments tokens).push (eof.token "<eof>"), logicalFrame := true}
   match isBoolean e with
-  | .ok b => return ⟨← eval books path e,b⟩
+  | .ok b =>
+    let p := plan books path e
+    return ⟨← eval path e.site p,b,p.hint⟩
   | .error at_ => expectedBool path at_
 
 def column (codes : Codes) (group : CodeGroup) (table : String) (index : Nat) : Except String String := do

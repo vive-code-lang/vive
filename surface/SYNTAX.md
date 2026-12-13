@@ -2378,14 +2378,15 @@ You can also write `static let wide = n > 1` followed by `static if wide`.
 The ordinary `if` above selects the read at run time.
 
 Write `static name := expression` or `static let name = expression`
-to calculate a Boolean or word during expansion. Both forms work in a procedure,
+to calculate a Boolean or integer during expansion. Both forms work in a procedure,
 a declaration template, a generated table or an assembly fragment.
 Use the result in names, loop limits and expressions.
-The initializer can compute at a narrower width. For example,
-`static byte := u8(255) +% 1` binds zero. With ordinary `+` the
-addition overflows and expansion stops. Keep the final result in
-the word range. To test a signed intermediate, write
-`static hit := word(i8(-128) >>% u16(9) == -64)`, which binds 1.
+After `static top := u8(255)`, `static byte := top +% 1` binds zero.
+With ordinary `+` the addition overflows and expansion stops.
+At run time `top` still has type `u8`. Inside a name, `wrap{top}`
+spells `wrap255`. A signed binding can be negative. For example,
+after `static floor := i8(-128)`, `floor >>% 9` yields −64.
+Use a nonnegative value for a loop limit.
 A quoted initializer names a byte literal without opening a loan.
 For example, after `static marker := "A\0é"`, `marker.len` is 4.
 Each use acts as if you wrote the literal there. Use `static n := marker.len`

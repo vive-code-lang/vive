@@ -72,6 +72,26 @@ pub fn caller(x:u64, key:word, ch:i16) -> listed bounded quoted:word
         self.source.write_text(source.replace("+% 1", "+ 1"))
         self.assert_rejected([VIVE, "check", self.source], "outside u8")
 
+    def test_static_integer_bindings_keep_their_width(self):
+        source = """family Mask(arg)
+  static top := u8(255)
+  fn wrap{top}():word
+    guard {arg} +% 1 == 0
+    return top +% 1
+instantiate Mask((u8(255)))
+
+pub fn caller() -> low sign wide:word
+  static floor := i8(-128)
+  static shifted := floor >>% 9
+  static n := word(1)
+  values:word[n] := [wrap255()?]
+  return values[0], shifted.bits, n +% u8(255)
+"""
+        assert observe(self.export(source, [])) == (0, WORD(-64).value, 256)
+        self.check_framed()
+        self.source.write_text(source.replace("static n := word(1)", "static for i in ..floor\n    fail"))
+        self.assert_rejected([VIVE, "check", self.source], "negative static range bound")
+
     def test_contextual_integer_width(self):
         fn = self.export("""fn first<T>(a b:T) -> value:T => a
 pub fn caller(x k:u8) -> mask stride wrapped:word

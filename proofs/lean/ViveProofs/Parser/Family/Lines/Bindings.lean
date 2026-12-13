@@ -62,12 +62,25 @@ theorem Inserted.output (h : Inserted ps) (src : '\n' ∉ ps.flatMap Segment.ori
   · exact src (List.mem_flatMap.mpr ⟨seg,hit,where_⟩)
   · exact h _ hit _ state where_
 
+theorem interpolated {name : String} (bindings : Environment env)
+    (hit : Vive.Surface.Frame.Substitution.interpolation env name embedded = some word) : Single word := by
+  obtain ⟨cell,key,rfl⟩ := Diagnostics.Substitution.interpolation_keys hit
+  have one : Single cell := by rcases key with key | key <;> exact bindings _ _ key
+  unfold Vive.Surface.Frame.Substitution.spelling
+  split
+  · cases Vive.Surface.Frame.integerCell? cell <;> first | exact one | exact integer _
+  · exact one
+
+theorem replaced (scope : Environment env) (hit : Diagnostics.Substitution.Replaced env raw v) : Single v := by
+  cases hit with
+  | bare _ hit => exact scope _ _ hit
+  | braced _ hit => exact interpolated scope hit
+
 theorem substituted_text (clean : Single s) (scope : Environment env) : Single (text s env) := by
   rw [text_eq]
   have terms : Inserted (parts env s.toList) := by
     intro p mem v eq
-    obtain ⟨_,hit,_⟩ := parts_symbol _ _ mem eq
-    exact scope _ _ hit
+    exact replaced scope (parts_symbol _ _ mem eq)
   exact terms.output (by rw [parts_source]; exact clean)
 
 end Lines

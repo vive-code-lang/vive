@@ -24,16 +24,24 @@ private theorem term_iff (logical : s.logicalFrame = true) :
   · rintro ⟨u,expr,end_⟩; exact ⟨_,u,(parsed _).mpr expr,end_,rfl⟩
 
 def Value (books : Frame.DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) (v : Constant) :=
-  ∃ e, Term (input path ts site) e ∧ isBoolean e = .ok v.boolean ∧ Evaluates books path e v.number
+  ∃ e, Term (input path ts site) e ∧ isBoolean e = .ok v.boolean ∧ hint e = v.hint ∧ Evaluates books path e v.number
 
 theorem value_iff : value books path ts site = .ok v ↔ Value books path ts site v := by
   change (Pass.finish (expression <* expect "<eof>") (input path ts site) >>= _) = .ok v ↔ _
   simp only [bind_result,Prod.exists,exists_and_right,term_iff (s:=input path ts site) rfl,Value]
   refine exists_congr fun e => and_congr_right fun _ => ?_
   cases v
-  cases isBoolean e <;> simp [expectedBool,failAt,bind_result,eval_iff,pure,Except.pure,and_comm,and_assoc,exists_and_left]
+  cases isBoolean e <;> simp [expectedBool,failAt,bind_result,eval_iff,plan_hint,pure,Except.pure]
+  constructor
+  · rintro ⟨_,v,rfl,b,rep⟩
+    exact ⟨b,rep,v⟩
+  · rintro ⟨b,rep,v⟩
+    exact ⟨_,v,rfl,b,rep⟩
 
-theorem Value.fits (h : Value books path ts site v) : Fits v.number := h.choose_spec.2.2.fits
+theorem Value.fits (h : Value books path ts site v) : FitsRep v.hint.rep v.number := by
+  obtain ⟨_,_,_,ty,read⟩ := h
+  rw [←ty]
+  exact read.fits
 
 theorem condition_iff (v : Constant) :
     v.condition path site = .ok b ↔ v.boolean ∧ (v.number != 0) = b := by

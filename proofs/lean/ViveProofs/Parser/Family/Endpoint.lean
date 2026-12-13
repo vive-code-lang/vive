@@ -80,7 +80,7 @@ theorem extra_end {ts : Array Token} (h : Frame.Family.Range.extra? ts i = some 
     cases h
     refine ⟨head,first,?_⟩
     intro bad
-    have no : (Frame.Family.pathCell "<eof>" || "<eof>".contains ':') = false := by
+    have no : (Frame.Family.operandCell "<eof>" || "<eof>".contains ':') = false := by
       rw [(Text.contains_false _ _).mpr (by decide : ':' ∉ "<eof>".toList)]
       decide +kernel
     simp_all

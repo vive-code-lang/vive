@@ -2252,7 +2252,7 @@ supplies the caller’s `byte_translate` and `translate_row_blocks` procedures.
 
 Every statement fragment invocation requires `expand`, including in another fragment, an assembly block or a generated procedure. An ordinary call never selects a fragment. Adding a procedure, local function or constructor with the same name leaves an explicit expansion unchanged.
 
-An `asm fragment` or an `instructions` block in an assembly declaration or assembly fragment can select source rows. Each instruction block introduces a scope and inherits the enclosing bindings, including those of a declaration family. A selected `expand` call receives its enclosing bindings, and an inactive branch makes no calls. At each scope’s margin, `static for` visits a literal list, range or named table in order. A parameter may supply a literal list or a table name from the expanded module, including its imports. `static if` and `static else` use the same condition and indentation rules as in a procedure. `static let` binds a Boolean, a checked unsigned word or a code member’s name for subsequent siblings in that scope. Nested selectors can use the enclosing bindings. In an `instructions` block, including rows supplied by a fragment, a bound `{name}` interpolates even after an immediate marker such as `#`. Register roles, named operands and unbound braces retain their machine syntax. Call the fragment with `expand`. See the [native assembly guide](../../core/tools/native.md) for a complete example.
+An `asm fragment` or an `instructions` block in an assembly declaration or assembly fragment can select source rows. Each instruction block introduces a scope and inherits the enclosing bindings, including those of a declaration family. A selected `expand` call receives its enclosing bindings, and an inactive branch makes no calls. At each scope’s margin, `static for` visits a literal list, range or named table in order. A parameter may supply a literal list or a table name from the expanded module, including its imports. `static if` and `static else` use the same condition and indentation rules as in a procedure. `static let` binds a Boolean, a checked integer or a code member’s name for subsequent siblings in that scope. Nested selectors can use the enclosing bindings. In an `instructions` block, including rows supplied by a fragment, a bound `{name}` interpolates even after an immediate marker such as `#`. Register roles, named operands and unbound braces retain their machine syntax. Call the fragment with `expand`. See the [native assembly guide](../../core/tools/native.md) for a complete example.
 
 Families, fragments and static loops accept both `name` and `{name}`
 as parameters. A bare parameter replaces whole occurrences of `name`
@@ -2597,7 +2597,7 @@ its snapshot back only on an ordinary exit.
 
 A declaration family starts in the [word arithmetic mode](#select-word-arithmetic-and-floating-precision) in effect at its definition. Use a separate indented namespace to change the policy of a group of procedures. For example, a family defined under `arithmetic wrapping` computes `0 - 1` as the maximum word even when the importing file uses checked arithmetic. Place or arithmetic defaults set inside a declaration family apply within that instance. Defaults in a declaration-level static loop apply within each iteration. Afterward, the enclosing place types and arithmetic resume. A statement fragment uses the mode of the procedure that expands it. [Importer and family cases](../../core/tests/integration/source_forms/logical_calls/native_templates.py)
 
-Write `static name := expression` or `static let name = expression` to bind a Boolean, an unsigned word, a code member’s name or a byte literal. Both forms work in logical procedures, declaration families, generated tables, projected codes and assembly directives. In either form, `{name}` restricts substitution to explicit interpolation. The initializer can refer to enclosing template parameters and earlier static bindings. The binding is visible to the following statements at the same or deeper indentation, up to the end of the enclosing block. An inner binding can shadow a name and use its outer value in the initializer. This substitution adds no runtime scope or storage.
+Write `static name := expression` or `static let name = expression` to bind a Boolean, an integer, a code member’s name or a byte literal. Both forms work in logical procedures, declaration families, generated tables, projected codes and assembly directives. In either form, `{name}` restricts substitution to explicit interpolation. The initializer can refer to enclosing template parameters and earlier static bindings. The binding is visible to the following statements at the same or deeper indentation, up to the end of the enclosing block. An inner binding can shadow a name and use its outer value in the initializer. This substitution adds no runtime scope or storage.
 
 A whole quoted initializer such as `static marker := "A\0é"` supplies the
 same byte literal at each use. The binding checks its spelling and opens
@@ -2624,7 +2624,12 @@ or intervals. For example, `x in Op::[Read Write]` compares with two
 assigned values and `x in Op::*` uses the full family.
 Each operation follows the [operand width and widening rules](#fixed-integers-and-ranges).
 For example, `u8(255) +% 1` yields 0 and `1 << u8(8)` yields 256.
-Intermediate results can be signed. A numeric result must fit a word.
+Each numeric result must fit its resolved integer type. A binding
+with a fixed primitive type keeps that type in later static and runtime
+expressions. A literal without a fixed type takes the width of its use.
+After `static top := u8(255)`, `top +% 1` yields 0. Inside a name,
+`wrap{top}` spells `wrap255`. A whole operand `{top}` retains its type.
+A signed result can be negative. Static range bounds must be nonnegative.
 Ordinary arithmetic is checked regardless of file policy. Failure on
 an evaluated path rejects the expansion. The reader checks Boolean
 conditions on both paths and evaluates only the selected arm. `&&`
@@ -2633,8 +2638,8 @@ call a procedure.
 
 An initializer can read the [numeric properties](#fixed-integers-and-ranges)
 of a built-in type after substitution of enclosing static bindings.
-For example, if a row binds `T` to `u16`, `T.bit_width` is 16. The
-result must fit a word. Use `i64.min.bits` or `f32.nan.bits` to read
+For example, if a row binds `T` to `u16`, `T.bit_width` is 16.
+Use `i64.min.bits` or `f32.nan.bits` to read
 the encoding of a negative integer or a floating endpoint. Runtime
 places, type aliases and unbound generic parameters are outside this scope.
 

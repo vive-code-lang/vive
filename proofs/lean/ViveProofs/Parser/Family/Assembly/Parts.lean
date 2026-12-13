@@ -20,13 +20,6 @@ def Usable (word : String) := Name word ∨ word.front.isDigit
 
 def Bound (env : HashMap String String) (name word : String) := interpolation env name = some word ∧ Usable word
 
-theorem Bound.keys (h : Bound env name word) :
-    env[name]? = some word ∨ env["{" ++ name ++ "}"]? = some word := by
-  have hit := h.1
-  cases key : env["{" ++ name ++ "}"]? with
-  | none => left; simpa [interpolation,key] using hit
-  | some v => right; simpa [interpolation,key] using hit
-
 inductive Fault (env : HashMap String String) (name : String) : String → Prop
   | missing (no : interpolation env name = none) : Fault env name s!"unknown assembly parameter '{name}'"
   | invalid (got : interpolation env name = some word) (bad : ¬Usable word) :

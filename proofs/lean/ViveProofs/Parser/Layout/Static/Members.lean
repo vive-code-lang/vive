@@ -106,7 +106,7 @@ theorem named_iff : named books path ts site = .ok v ↔ NamedValue books path t
     cases books.get <;> simp [Except.mapError,atPath,failAt]
   · simp only [bind_pure,value_iff]
 
-theorem NamedValue.fits (h : NamedValue books path ts site v) : Fits v.number := by
+theorem NamedValue.fits (h : NamedValue books path ts site v) : FitsRep v.hint.rep v.number := by
   simp only [NamedValue] at h
   split at h
   · obtain ⟨_,_,_,_,read⟩ := h; exact read.fits

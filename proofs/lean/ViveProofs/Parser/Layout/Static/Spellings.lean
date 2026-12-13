@@ -88,12 +88,25 @@ theorem spelling_iff (g : Frame.CodeGroup) (known : Codes.Indexed g.byName g.mem
     exact congrArg some (List.Pairwise.forall_of_forall_of_flip (fun _ _ _ => rfl) forward back found mem rfl)
 
 /-- The dense and sparse searches both return a member with the computed tag. -/
-theorem namedMember (g : Frame.CodeGroup) (fit : Fits n)
+private theorem negativeTag (n : Nat) : (toString (Int.negSucc n)).toNat? = none := by
+  obtain ⟨cs, form, _⟩ := (Wire.decimal_iff (Int.negSucc n) _).mpr rfl
+  rw [form]
+  let s := String.mk ('-' :: cs)
+  have start : Text.Suffix s 0 ('-' :: cs) := Text.Suffix.start _
+  have no : ¬s.isNat := by
+    intro ok
+    have all_ := (Bool.and_eq_true_iff.mp ok).2
+    have digit := ((start.all (i:=0) Char.isDigit).mp (by simpa [String.all,String.any] using all_)) '-' (by simp)
+    contradiction
+  change s.toNat? = none
+  simp [String.toNat?,no]
+
+theorem namedMember (g : Frame.CodeGroup) (n : Int)
     (got : g.spelling? (toString n) = some s) : (s,n.toNat) ∈ g.members.toList := by
   have parse : (toString n).toNat? = some n.toNat := by
     cases n with
     | ofNat x => exact (Wire.Numeral.rendered x).parse
-    | negSucc x => unfold Fits at fit; omega
+    | negSucc x => simp [Frame.CodeGroup.spelling?,negativeTag] at got
   exact spellingMember g parse got
 
 inductive BindingValue (books : Frame.DeclarationFamily.BookSource) (path : String)
@@ -105,9 +118,9 @@ inductive BindingValue (books : Frame.DeclarationFamily.BookSource) (path : Stri
       (lookup : g.spelling? (toString n.number) = some text) :
       BindingValue books path ts site n.number text
 
-theorem BindingValue.fits (h : BindingValue books path ts site n text) : Fits n := by
+theorem BindingValue.fits (h : BindingValue books path ts site n text) : ∃ r, FitsRep r n := by
   cases h with
-  | word _ v | name _ v _ _ _ => exact v.fits
+  | word _ v | name _ v _ _ _ => exact ⟨_,v.fits⟩
 
 theorem computed_iff :
     computed books path ts site = .ok text ↔ ∃ n, BindingValue books path ts site n text := by
@@ -142,12 +155,12 @@ theorem computed_iff :
       simp [computed,nameOf_iff.mpr form,named_iff.mpr tag,loaded,Except.mapError,Frame.Logical.CodeScope.atPath,scope,lookup,bind,Except.bind,pure,Except.pure]
 
 /-- A quoted initializer supplies one checked byte token. Every other
-    initializer supplies an unsigned word or the member named by that word. -/
+    initializer supplies a scalar or the member named by an integer tag. -/
 def Initializer (books : Frame.DeclarationFamily.BookSource) (path : String) (ts : Array Token)
     (site : Site) (text : String) :=
   if ts.size == 1 && Vive.Core.ByteLiterals.quoted ts[0]!.text then
     text = ts[0]!.text ∧ ∃ bytes, Grammar.ByteLiterals.Literal text bytes
-  else ∃ n, Fits n ∧ BindingValue books path ts site n text
+  else ∃ n, (∃ r, FitsRep r n) ∧ BindingValue books path ts site n text
 
 theorem initializer_iff : initializer books path ts site = .ok text ↔ Initializer books path ts site text := by
   unfold initializer Initializer

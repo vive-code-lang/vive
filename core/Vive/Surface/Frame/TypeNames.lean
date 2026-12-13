@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.TypeNames.Scope
+import Vive.Surface.Frame.Family.Integer
 import Vive.Surface.Lexer.ASCII
 import Vive.Core.Aliases
 import Vive.Identifier.Qualified
@@ -36,7 +37,8 @@ where
   termination_by ty.utf8ByteSize - i
 
 private def arrayType (item width : String) : String :=
-  let count := if width.front.isDigit && !width.isNat then (number.value? width).elim width toString else width
+  let count := if width.front.isDigit && !width.isNat then (number.value? width).elim width toString
+    else (integerCell? width).elim width toString
   "array<" ++ item ++ "," ++ count ++ ">"
 
 /-- A prefix loan borrows the complete following type. A trailing dimension

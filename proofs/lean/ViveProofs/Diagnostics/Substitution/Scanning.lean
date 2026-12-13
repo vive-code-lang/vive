@@ -36,8 +36,7 @@ termination_by xs.length
 decreasing_by all_goals subst_vars; apply shorter
 
 theorem parts_symbol (env : Bindings) (xs : Chars) (member : seg ∈ parts env xs q) (bind : seg.value? = some v) :
-    ∃ name : String, env[name]? = some v ∧
-      (seg.original = name.data ∨ seg.original = '{'::name.data ++ ['}']) := by
+    Replaced env seg.original v := by
   cases xs with
   | nil => simp [parts] at member
   | cons c cs =>

@@ -3,7 +3,7 @@ import ViveProofs.Parser.Layout.Static.Mask
 import ViveProofs.Grammar.ByteLiterals
 import ViveProofs.Parser.Infix
 
-/-! Static rows publish words. Each selected operation is checked at its
+/-! Static rows publish integers. Each selected operation is checked at its
     integer width. Boolean operators may omit the right operand. -/
 namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
@@ -277,12 +277,12 @@ theorem evalIn_iff : (plan books path e).run ctx = .ok v ↔ EvaluatesIn books p
     | ok n => by_cases same : n = v <;> simp [hit,checkRep_iff,same]
 
 def Evaluates (books : Frame.DeclarationFamily.BookSource) (path : String) (e : Expr) (v : Int) :=
-  EvaluatesIn books path none e v ∧ Fits v
+  EvaluatesIn books path none e v ∧ FitsRep (hint e).rep v
 
-theorem eval_iff : eval books path e = .ok v ↔ Evaluates books path e v := by
-  simp [eval,bind_result,checked_iff,evalIn_iff,Evaluates]
+theorem eval_iff : eval path e.site (plan books path e) = .ok v ↔ Evaluates books path e v := by
+  simp [eval,bind_result,checkRep_iff,evalIn_iff,Evaluates,plan_hint]
 
-theorem Evaluates.fits (h : Evaluates books path e v) : Fits v := h.2
+theorem Evaluates.fits (h : Evaluates books path e v) : FitsRep (hint e).rep v := h.2
 
 open Total (Result)
 
@@ -313,12 +313,6 @@ private theorem appliedResult {read : Fin n → Except String Int} (ok : ∀ i, 
   · apply (ok _).bind; intro w _; dsimp only; split <;> exact ok _
   · apply (all_ _).bind; intro xs _; dsimp only
     cases includes t.text xs <;> first | exact Result.syntaxError _ _ | trivial
-
-private theorem checkResult (path site n) : Result path (checked path site n) := by
-  unfold checked
-  split
-  · trivial
-  · exact Result.syntaxError _ _
 
 theorem evalInResult (books path ctx e) : Result path ((plan books path e).run ctx) := by
   induction e using Frame.StaticWord.plan.induct generalizing ctx with
@@ -369,7 +363,7 @@ theorem evalInResult (books path ctx e) : Result path ((plan books path e).run c
     dsimp only
     split <;> first | exact checkRepResult .. | exact Result.syntaxError _ _
 
-theorem evalResult (books path e) : Result path (eval books path e) :=
-  (evalInResult books path none e).bind fun _ _ => checkResult ..
+theorem evalResult (books path e) : Result path (eval path e.site (plan books path e)) :=
+  (evalInResult books path none e).bind fun _ _ => checkRepResult ..
 
 end ViveProofs.Parser.Layout.Static

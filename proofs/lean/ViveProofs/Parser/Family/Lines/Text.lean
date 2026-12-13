@@ -70,6 +70,11 @@ theorem number (n : Nat) : Single (toString n) := by
   rw [show '\n'.isDigit = false by decide] at digit
   contradiction
 
+theorem integer (n : Int) : Single (toString n) := by
+  cases n with
+  | ofNat x => exact number x
+  | negSucc x => exact (by decide : Single "-").append (number (x+1))
+
 theorem name (h : Grammar.Lexical.Name s allow) : Single s :=
   h.excludes (by cases allow <;> unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial <;> decide)
 

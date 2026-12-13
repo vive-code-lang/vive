@@ -1371,7 +1371,7 @@ Input 40 yields 15 and 40. Export with `pub`. Fragments require `expand` and sha
 - `..body` inserts an indented block including its exits. `expand Foo(..)` and `instantiate Bar(..)` forward required names and keep defaults. Pass `(base:word, delta:u8)` as one text argument.
 - Inline forms `a:word[4] := [static for i in ..4 => base + i]` and `rows:bytes[] := [static for i in ..4 => data[i,1]]` evaluate once per selected row, in order until refusal. `v{i}` names an earlier binding.
 - `static for i in 1..4` scopes 1, 2, 3 separately. `1..=4` includes 4. Try `..Color.len` or `..(2 * n)`. Use `lane{i}`, `{(4 * i)}` or `row.{field}`. In `static for bits in [4]`, `x.bits[..bits]` reads four low bits. Bind shifts outside braces. `static expand` keeps generated locals in one scope.
-- Iterate rows, tables or codes. Use `static wide := n > 1`, `static if wide`, `static else`. Static integers use operand widths and yield words, e.g. `static x := u8(255) +% 1` gives 0. `instantiate Family(word)` uses the arithmetic policy at the family definition.
+- Iterate rows, tables or codes. Use `static wide := n > 1`, `static if wide`, `static else`. After `static top := u8(255)`, `top +% 1` gives 0 and `mask{top}` spells `mask255`. `instantiate Family(word)` uses the arithmetic policy at the family definition.
 - Indent `pub fn read` under `namespace wire` to publish `wire_read`. Declare `places:` and `arithmetic` once per scope. A child may shadow a named place type. Dedenting restores the parent’s settings. An unnamed `namespace` keeps the prefix. A caller can write `import io (wire_read as read)`.
 
 ## 12. Write a native command and join work

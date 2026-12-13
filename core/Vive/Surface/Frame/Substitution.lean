@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteLiterals.Decode
+import Vive.Surface.Frame.Family.Integer
 import Vive.Surface.Frame.Origins
 import Vive.Surface.Lexer.ASCII
 
@@ -19,13 +20,14 @@ namespace Substitution
     code qualifier separately. Only a single dot or a colon pair
     selects a member. -/
 inductive Qualifier where
-  | bare | dot | colon | code
+  | bare | dot | colon | code | attached
   deriving BEq
 
 def Qualifier.after (q : Qualifier) (c : Char) : Qualifier :=
   if c == '.' then if q == .dot then .bare else .dot
   else if c == ':' then if q == .colon then .code else .colon
-  else if c.isWhitespace then q else .bare
+  else if c.isWhitespace then if q == .attached then .bare else q
+  else if c.isAlpha || c == '_' || c == '{' then .attached else .bare
 
 @[inline] def Qualifier.binding? (q : Qualifier) (env : Bindings) (name : String) (label : Unit → Bool) :=
   env[name]?.filter fun v => memberSpelling v || !(q == .dot || q == .code || label ())
@@ -37,10 +39,13 @@ def columns (names values : Array String) : List (String × String) :=
 def environment (names values : Array String) : Bindings :=
   Std.HashMap.ofList (columns names values)
 
-/-- A braced-only parameter has a separate key. Unbraced parameters
-    continue to allow interpolation. -/
-def interpolation (env : Bindings) (name : String) : Option String :=
-  env["{" ++ name ++ "}"]? <|> env[name]?
+/-- A name fragment uses the digits of a constant. An expression
+    retains the integer conversion in the original cell. -/
+def spelling (embedded : Bool) (v : String) :=
+  if embedded then (integerCell? v).elim v toString else v
+
+def interpolation (env : Bindings) (name : String) (embedded := true) : Option String :=
+  (env["{" ++ name ++ "}"]? <|> env[name]?).map (spelling embedded)
 
 def nameEnd (s : String) (i : String.Pos) : String.Pos :=
   if _h : i.byteIdx < s.utf8ByteSize then
@@ -95,7 +100,7 @@ def step (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier) : Step :
     let stop := nameEnd s j
     let name := s.extract j stop
     if s.get stop == '}' then
-      match interpolation env name with
+      match interpolation env name (q == .attached) with
       | some v => ⟨s.next stop, some (name.length+2,v)⟩
       | none => {stop}
     else {stop}

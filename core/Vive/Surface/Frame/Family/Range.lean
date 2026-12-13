@@ -35,7 +35,7 @@ def extra? (ts : Array Token) (i : Nat) : Option Nat := do
     let close ← elementEnd? ts t.line (i+1) [")"]
     return close-i
   if let some last := memberEnd? ts t.line (i+1) then return last-i
-  if pathCell t.text || t.text.contains ':' then return 0
+  if operandCell t.text || t.text.contains ':' then return 0
   none
 
 def next (ts : Array Token) (i : Nat) := i + (extra? ts i).getD 0 + 1
@@ -55,7 +55,8 @@ def value (codes : Codes) (s : Cursor) (size : Nat) : Except String Nat := do
   let site := s.tokens[s.pos]!.toSite
   let ts := s.tokens.extract s.pos (s.pos + size)
   let (n,_) ← StaticWord.atLine (.pure (.ok codes)) s.path (ts.push (site.token "<eof>")) site 0
-  return n.number.toNat
+  if n.number < 0 then failAt s.path site "S_SYNTAX" "negative static range bound"
+  else return n.number.toNat
 
 end Range
 end Vive.Surface.Frame.Family

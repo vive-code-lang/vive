@@ -316,9 +316,10 @@ Sign extension keeps every negative subject distinct from every byte.
 The [encoding proof](../../proofs/lean/ViveProofs/Arithmetic/Widening.lean)
 relates `int.bits` to equality in the source representation.
 
-Static row expressions can use built-in integer conversions and
-signed intermediates. Surface checks each selected operation at its
-resolved width and substitutes the resulting word before Core admission.
+Surface evaluates static row expressions before Core admission. A
+built-in integer conversion fixes the type for later uses of a binding.
+Each selected operation is checked at its resolved width. A signed
+result can be negative. A static loop bound must be nonnegative.
 
 An implicit Surface widening preserves signedness and storage width
 or increases the width. A conversion to a containing interval

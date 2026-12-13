@@ -22,8 +22,7 @@ theorem originals (text : String) (indent : Nat) (env : Bindings) (pad : String)
   split <;> simp [parts_source]
 
 theorem binding (member : seg ∈ body env text) (inserted : seg.value? = some v) :
-    ∃ name : String, env[name]? = some v ∧
-      (seg.original = name.data ∨ seg.original = '{'::name.data ++ ['}']) := by
+    Replaced env seg.original v := by
   unfold body at member
   split at member
   · simp at member
