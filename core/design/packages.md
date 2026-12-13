@@ -3998,6 +3998,10 @@ archive=$(mktemp -d)
 
 Place the archive beside the client directory and change the dependency to `wire = { artifact = "../wire.vpkg" }`. The interface and native objects are trusted compiler outputs. Editable sources and VIR go through admission.
 
+For a module worker, `sourceEntry` preserves the public labels and modes
+alongside its positional slots. If `select(..)` forwards a local `x` and
+the provider changes the required input from `x` to `y`, the next build
+resolves the call again against `y`, even if both slots have the same type.
 Each saved source slot carries a `mode` of `place`, `read`, `edit` or `value`.
 Core derives the required readonly positions from those slots after
 expanding the layout. If a compiled package cannot be decoded, the
