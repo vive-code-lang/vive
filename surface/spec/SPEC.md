@@ -4493,7 +4493,7 @@ In the [returned-match example](examples/returned-match.vive), `choose(0)` retur
 
 #### Bind the two exits of a call
 
-`match try f(inputs)` evaluates one call. Supply its live inputs in the usual modes. Write one `ok` arm and one `err` arm in either order. Within each arm, bind the results in the order declared on that exit, including any returned taken inputs. The bindings are local to the arm. Use `..` to fill named roles and `_` to drop a result if its type permits disposal. An empty exit uses the bare tag.
+`match try f(inputs)` evaluates one call. Supply its live inputs in the usual modes. Write one `ok` arm and one `err` arm in either order. Within each arm, bind the results in the order declared on that exit, including any returned taken inputs. The bindings are local to the arm. Use `..` to fill named roles and `_` to drop a result if its type permits disposal. An empty exit uses the bare tag. In `match try(x)` and `match parallel(x)`, the parenthesized argument belongs to a procedure named `try` or `parallel`. The match selects on its returned value.
 
 For `fn classify(take job:Job, reject:word) -> accepted:word ! reason:word, job`, the refusal returns the job in its original slot. The [caller](../../core/tests/integration/source_forms/logical_calls/results.py) binds it under a new name.
 

@@ -6,6 +6,19 @@ from caller import BYTE, Caller, HERE, NATIVE, VIVE, WORD, observe
 
 
 class Results(Caller):
+    def test_match_contextual_names(self):
+        fn = self.export("""fn try(n:word):word => n
+fn parallel(n:word):word => n
+pub fn caller(n:word):word
+  match try(n)
+    0 => return 11
+  match parallel(n)
+    1 => return 22
+    _ => return 33
+""", [WORD])
+        assert [observe(fn, n)[0] for n in range(3)] == [11, 22, 33]
+        self.check_framed()
+
     def test_matched_refusal(self):
         source = """resource Job id:word
 
