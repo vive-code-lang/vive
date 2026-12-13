@@ -153,9 +153,9 @@ def grouped_cut(work):
     source = """frame State data:word held:word
   expose data
 end
-fn adjust(%State)
+proc adjust(%State)
   data +%= held
-fn via(%State)
+proc via(%State)
   invoke adjust(..)?
 pub fn placed(seed:word):word
   held := seed
