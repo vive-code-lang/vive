@@ -16,3 +16,13 @@ def make(d,kind):
     for k,v in replacements.items():s=s.replace("@"+k+"@",v)
     if not words:s=s.replace("done:\n  drop vec","malformed:\n  drop value\n  drop vec\n  return err\ndone:\n  drop vec")
     p=d/"trace.vive";p.write_text(s);return p
+
+
+def copy_case(kind, measured=""):
+    fixture = (here.parent / "slice-join/bulk/case.vive.in").read_text()
+    case = (here / "copy_from.vive.in").read_text()
+    source = "\n".join(("import std.slice_range_transfer (vector_copy_from)", fixture, measured, case))
+    convert = {"word": "set item bits", "f32": "fp.from_bits item bits else discard", "f64": "fp.from_bits item bits"}
+    return (source.replace("@T@", kind).replace("@COPY@", "measured" if measured else "vector_copy_from")
+            .replace("@FROM_BITS@", convert[kind])
+            .replace("@TO_BITS@", "set bits item" if kind == "word" else "fp.bits bits item"))

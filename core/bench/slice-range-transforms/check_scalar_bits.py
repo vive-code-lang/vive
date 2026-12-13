@@ -8,6 +8,7 @@ import sys
 
 issuer, out = map(Path, sys.argv[1:])
 here = Path(__file__).resolve().parent
+os.environ["VIVE_LIBRARY_ROOT"] = str(here.parents[2])
 bins = issuer / '.lake/build/bin'
 out.mkdir()
 def invoke(argv, data=None):
@@ -35,9 +36,8 @@ for width, patterns_for_width in patterns.items():
     d = out / str(width)
     d.mkdir()
     source = d/'bits.vive'
-    lib = os.path.relpath(here.parents[1]/'std/slice_range_transfer.vive', d)
     template = (here/'scalar_bits.vive.in').read_text()
-    source.write_text(template.replace('@LIB@', lib).replace('@T@', f'f{width}')
+    source.write_text(template.replace('@T@', f'f{width}')
                           .replace('@DENY@', ' else failed' if width == 32 else ''))
     (d/'checked.stdout').write_text(invoke([bins/'vive', 'check', source]))
     unit = invoke([bins/'nativeC', 'export', source, 'bits', 'vive_bits'])
@@ -80,7 +80,7 @@ for width, patterns_for_width in patterns.items():
 # Measure the explicit instruction against a straight-line body with the same cleanup and exit.
 fuel_source = out/'fuel.vive'
 def body(name,copy):
-    return f"""proc {name} in first:word stop:word dst:word result?:word ok = result err =
+    return f"""pub proc {name} in first:word stop:word dst:word result?:word ok = result err =
   locals vec:buffer<word>
   buffer.init vec 0 else init_failed
 {copy}  set result 1

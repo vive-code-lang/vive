@@ -1,8 +1,8 @@
-import @LIB@
+import std.slice_range_transfer (vector_copy_within)
 
 # Inspect one logical element after copying. At index n, report the copy edge.
-proc bits in n:word first:word stop:word dst:word index:word a:word b:word c:word d:word result?:word ok = result err =
-  locals vec:Vector<@T@> item:@T@ i:word k:word raw:word status:word
+pub proc bits in n:word first:word stop:word dst:word index:word a:word b:word c:word d:word result?:word ok = result err =
+  locals vec:buffer<@T@> item:@T@ i:word k:word raw:word status:word
   buffer.init vec n else refused
   set i 0
 fill:

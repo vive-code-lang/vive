@@ -1,4 +1,4 @@
-proc copy_case in input:bytes out:mutbytes n:word cap:word m:word lo:word count:word first:word stop:word result?:word ok = result err =
+pub proc copy_case in input:bytes out:mutbytes n:word cap:word m:word lo:word count:word first:word stop:word result?:word ok = result err =
   locals dst:buffer<@T@> backing:buffer<@T@> root:ref<buffer<@T@>> view:slice<@T@> length:word flag:word
   call load_words input 0 n cap dst ?
   call load_words input n m m backing else bad_dst

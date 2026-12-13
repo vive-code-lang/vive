@@ -6,8 +6,10 @@ from pathlib import Path
 import struct
 import subprocess
 import sys
+from client import copy_case
 
 here=Path(__file__).resolve().parent
+os.environ["VIVE_LIBRARY_ROOT"] = str(here.parents[2])
 issuer,out=map(Path,sys.argv[1:])
 out.mkdir()
 bins=issuer/'.lake/build/bin'
@@ -31,15 +33,10 @@ version=run([rust,'--version']).strip()
 assert version.startswith('rustc 1.88.0 ')
 run([rust,'--edition=2021','-O',here/'copy_from.rs','-o',out/'stock'])
 summary={}
-fixture=(here.parent/'slice-join/bulk/case.vive.in').read_text()
 for kind,bits in patterns.items():
     path=out/kind;path.mkdir()
     src=path/'copy.vive'
-    lib=os.path.relpath(here.parents[1]/'std/slice_range_transfer.vive',path)
-    tail=(here/'copy_from.vive.in').read_text().replace('@COPY@','vector_copy_from')
-    convert={'word':'set item bits','f32':'fp.from_bits item bits else discard','f64':'fp.from_bits item bits'}[kind]
-    src.write_text(('import '+lib+'\n'+fixture+'\n'+tail).replace('@T@',kind).replace('@FROM_BITS@',convert)
-                   .replace('@TO_BITS@','set bits item' if kind=='word' else 'fp.bits bits item'))
+    src.write_text(copy_case(kind))
     checked=run([bins/'vive','check',src]).strip()
     (path/'unit.c').write_text(run([bins/'nativeC','export',src,'copy_case','vive_copy_case']))
     for name,flags in [('release',['-O3']),('fatal',['-O2','-fsanitize=address,undefined','-fno-sanitize-recover=all'])]:

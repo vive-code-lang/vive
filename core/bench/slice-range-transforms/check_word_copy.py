@@ -2,7 +2,6 @@
 from itertools import product
 from pathlib import Path
 import json
-import os
 import subprocess as sp
 import sys
 
@@ -39,7 +38,6 @@ for c,line in zip(cases,raw,strict=True):
     assert ref==dict(status='ok',result=check[1])
     references.append((c,marks,ref))
 (out/'full-width.json').write_text(json.dumps(references)+'\n')
-lib=os.path.relpath(core/'std/slice_range_transfer.vive',out)
 invalid={
     'owning':("does not permit copying",'''resource Duty payload:owner
 proc bad in vec:Vector<Duty> first:word stop:word dest:word ok = err =
@@ -74,7 +72,7 @@ end'''),
 diags=[]
 for label,(expect,s) in invalid.items():
     path=out/(label+'.vive')
-    path.write_text('import '+lib+'\n'+s+'\n')
+    path.write_text('import std.owned_vector (Vector)\n'+s+'\n')
     for mode,argv in [('check',[bins/'vive','check',path]),('export',[bins/'nativeC','export',path,'bad','bad'])]:
         p=sp.run(argv,text=True,capture_output=True)
         (out/(label+'-'+mode+'.stderr')).write_text(p.stderr)

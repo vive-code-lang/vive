@@ -4,8 +4,10 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from client import copy_case
 
 here=Path(__file__).resolve().parent
+os.environ["VIVE_LIBRARY_ROOT"] = str(here.parents[2])
 issuer,out=map(Path,sys.argv[1:]);out.mkdir()
 cc,cxx,rust=os.environ['CC'],os.environ.get('CXX','clang++-18'),os.environ['RUSTC']
 flags=['-O3','-march=x86-64-v3']
@@ -30,13 +32,11 @@ def image(kind,n,first,count):
 expected={str(i):image(*args) for i,args in enumerate(cases.values())}
 objects=[]
 invocations={}
-lib=os.path.relpath(here.parents[1]/'std/slice_range_transfer.vive',out)
-template=(here.parent/'slice-join/bulk/case.vive.in').read_text()
 measured='''extern c proc tick = copy_clock_start in i:word ok = err =
 extern c proc tock = copy_clock_stop in i:word ok = err =
-private proc measured in dst:buffer<@T@> val first:word val stop:word src:slice<@T@> ok = err =
+proc measured in dst:buffer<@T@> val first:word val stop:word src:slice<@T@> ok = err =
   call tick first ?
-  call @LIBRARY@ dst first stop src -> copied refused
+  call vector_copy_from dst first stop src -> copied refused
 copied:
   call tock first ?
   return ok
@@ -47,11 +47,7 @@ end
 '''
 for kind in kinds:
     name='vector_copy_from'
-    convert={'word':'set item bits','f32':'fp.from_bits item bits else discard','f64':'fp.from_bits item bits'}[kind]
-    source=('import '+lib+'\n'+template+'\n'+measured.replace('@LIBRARY@',name)+'\n'+
-            (here/'copy_from.vive.in').read_text().replace('@COPY@','measured'))
-    source=source.replace('@T@',kind).replace('@FROM_BITS@',convert).replace('@TO_BITS@','set bits item' if kind=='word' else 'fp.bits bits item')
-    vive=out/(kind+'.vive');vive.write_text(source)
+    vive=out/(kind+'.vive');vive.write_text(copy_case(kind, measured))
     checked=run([issuer/'.lake/build/bin/vive','check',vive]).strip()
     unit=out/(kind+'.c')
     unit.write_text(run([issuer/'.lake/build/bin/nativeC','export',vive,'copy_case','vive_copy_'+kind,'--trust-foreign-module',vive]))
