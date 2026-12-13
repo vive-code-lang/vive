@@ -3160,6 +3160,10 @@ binder shadows only the braced spelling. After `static {n} := 9`
 and `static n := 3`, `{n}` is still 9 and `n` is 3. A dedented
 statement restores the outer bindings. An open parenthesis keeps the
 current bindings through a line break. A literal list can refer to outer parameters.
+In a declaration, `in {rows}` can select a list or a qualified table
+name. It uses the braced binding if present and otherwise the bare
+binding. Each list cell keeps its own scope. A table name resolves
+once at the selector’s site.
 A named static table supplies the tokens stored at its definition.
 The selector does not substitute template arguments or local static
 bindings into them. For a cell spelled `amount`, a generated read

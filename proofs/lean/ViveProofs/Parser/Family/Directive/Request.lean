@@ -14,6 +14,30 @@ open Vive.Surface.Frame.FamilyDirective
 open Frame.Substitution (Bindings)
 open Frame.DeclarationFamily (BookSource)
 
+/-- One whole interpolation supplies a single binding. Its source site
+    survives, and lists retain the key used to slice each cell. -/
+theorem whole_binding {ts : Array Token} {env : Bindings} {i : Nat}
+    (live : i < ts.size) (braced : Frame.Family.bracedName ts[i]!.text)
+    (done : ts[i+1]?.any (·.text == "<eof>"))
+    (supplied : Frame.Substitution.interpolation env (Frame.Family.unbraced ts[i]!.text) false = some value) :
+    let key := if value.front == '[' then ts[i]!.text else Frame.Family.unbraced ts[i]!.text
+    let s := selector sources env ts i
+    s.tokens[i]? = some {ts[i]! with text := key} ∧ s.env[key]? = some value ∧
+      ∀ j : Nat, i ≠ j → s.tokens[j]? = ts[j]? := by
+  have invalid : Vive.Identifier.valid ts[i]!.text = false := by
+    apply Bool.eq_false_iff.mpr
+    intro valid
+    have first := ((Grammar.Lexical.name_iff _).mp valid).initial
+    simp only [Frame.Family.bracedName,Bool.and_eq_true,beq_iff_eq] at braced
+    rw [braced.1.1] at first
+    exact (by unfold Grammar.Lexical.Initial; decide : ¬ Grammar.Lexical.Initial '{') first
+  simp only [selector,invalid,braced,done,supplied,Bool.false_and,Bool.true_and,
+    Bool.false_eq_true,if_false,if_true]
+  split
+  · simp [getElem!_pos ts i live,live]
+  · simp [Array.getElem?_setIfInBounds_self_of_lt live]
+    exact fun j ne => Array.getElem?_setIfInBounds_ne ne
+
 def Supply (books : BookSource) (env : Bindings) (name : String) (computed : Bool) (codes : Frame.Codes) :=
   if computed || Vive.Identifier.valid name && (env.getD name name).front != '[' then books.get = .ok codes else codes = {}
 
@@ -38,9 +62,10 @@ theorem selectionInput_iff : selectionInput env s = .ok (start,arg) ↔ Input en
     authored row after binding the selector, leaving the prefix intact. -/
 def Loop (books : BookSource) (path : String) (ts : Array Token) (env : Bindings) (f : Frame.Family) (sources : Array Frame.RowOrigin := #[]) :=
   ∃ b t codes start arg rows last selected, LoopHead true false {path,tokens:=ts} b t ∧
-    Supply books env (selectionTokens sources env ts t.pos)[t.pos]!.text (Frame.Family.Range.computed (selectionTokens sources env ts t.pos) t.pos) codes ∧
-    Input env {t with tokens:=selectionTokens sources env ts t.pos} start arg ∧
-    let scope := some (Frame.Family.Scope.inRows codes env)
+    let s := selector sources env ts t.pos
+    Supply books s.env s.tokens[t.pos]!.text (Frame.Family.Range.computed s.tokens t.pos) codes ∧
+    Input s.env {t with tokens:=s.tokens} start arg ∧
+    let scope := some (Frame.Family.Scope.inRows codes s.env)
     HeaderRows scope b.tuple b.fields.size start rows last ∧ (token last).text = "<eof>" ∧
       Delivered scope b start last rows selected ∧ {selected with argument? := arg} = f
 

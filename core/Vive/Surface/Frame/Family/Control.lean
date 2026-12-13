@@ -20,11 +20,25 @@ def operands (sources : Array RowOrigin) (env : Substitution.Bindings) (tokens :
   let fields := tokens.extract start (tokens.size-1)
   fields.mapIdx (bindToken sources env fields)
 
-/-- Retain a collection name for the shared header reader. Values in
-    a local literal or range still use the current row's bindings. -/
-def selectionTokens (sources : Array RowOrigin) (env : Substitution.Bindings) (tokens : Array Token) (start : Nat) :=
-  if Identifier.valid tokens[start]!.text && (Family.Range.dots? tokens start).isNone then tokens
-  else tokens.mapIdx fun i t => if i < start then t else bindToken sources env tokens i t
+structure Selector where
+  tokens : Array Token
+  env : Substitution.Bindings
+
+/-- Keep a whole collection symbolic until the header reader selects it.
+    Lists retain their original key for cell locations. A catalog reference
+    uses an identifier at the authored site, bound only for this selector. -/
+def selector (sources : Array RowOrigin) (env : Substitution.Bindings) (tokens : Array Token)
+    (start : Nat) : Selector :=
+  let first := tokens[start]!
+  if Identifier.valid first.text && (Family.Range.dots? tokens start).isNone then ⟨tokens,env⟩
+  else if Family.bracedName first.text && tokens[start+1]?.any (·.text == "<eof>") then
+    let name := Family.unbraced first.text
+    match Substitution.interpolation env name false with
+    | none => ⟨tokens,env⟩
+    | some value =>
+      if value.front == '[' then ⟨tokens,env.insert first.text value⟩
+      else ⟨tokens.set! start {first with text := name},env.insert name value⟩
+  else ⟨tokens.mapIdx (fun i t => if i < start then t else bindToken sources env tokens i t),env⟩
 
 def selectionScope (books : DeclarationFamily.BookSource) (env : Substitution.Bindings)
     (name : String) (computed : Bool) : Except String Family.Scope := do
@@ -46,9 +60,9 @@ def selectionInput (env : Substitution.Bindings) (s : Cursor) : Except String (C
 def loop (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token)
     (env : Substitution.Bindings) (sources : Array RowOrigin := #[]) : Except String Family := do
   let (b,c) ← Pass.finish (Family.loopHead true false) {path,tokens}
-  let ts := selectionTokens sources env tokens c.pos
-  let scope ← selectionScope books env ts[c.pos]!.text (Family.Range.computed ts c.pos)
-  let (input,argument?) ← selectionInput env {c with tokens := ts}
+  let s := selector sources env tokens c.pos
+  let scope ← selectionScope books s.env s.tokens[c.pos]!.text (Family.Range.computed s.tokens c.pos)
+  let (input,argument?) ← selectionInput s.env {c with tokens := s.tokens}
   let (f,_) ← Pass.finish (b.select (some scope) <* expect "<eof>") input
   return {f with argument?}
 

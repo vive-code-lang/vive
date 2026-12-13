@@ -49,6 +49,20 @@ def _static_rows(tokens):
     return rows
 
 
+def _selectors(src):
+    """An interpolated table name could itself name a second input in 491."""
+    choices = defaultdict(set)
+    for pos, (hole, rebound) in src.trace("selector_binding"):
+        choices[src.offset(*pos), hole].add(rebound)
+    for (start, hole), bindings in choices.items():
+        if bindings == {None}:
+            continue
+        if len(bindings) != 1 or not src.text.startswith(hole, start):
+            src.review(start, "pass the final collection to this selector at each invocation")
+        else:
+            src.replace(start, start + len(hole), bindings.pop())
+
+
 def _late_names(src, expansions, choices):
     """Keep template operands that the draft expanded a second time in a static row."""
     ts = src.tokens
@@ -152,6 +166,7 @@ def separate_inputs(files, fragments, rows, gaps):
 
 
 def rewrite(src):
+    _selectors(src)
     members = _members(src.tokens)
     choices = defaultdict(set)
     captures = defaultdict(set)

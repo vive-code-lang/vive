@@ -182,10 +182,13 @@ def tableName : Parse (Bool × Token) := do
   expect "table"
   return (exported, ← declaredName)
 
+def bracedName (key : String) :=
+  key.front == '{' && key.back == '}' && validName (unbraced key)
+
 /-- An enclosing expansion can join a braced name into one token
     or supply the private symbol of a statement fragment. -/
-def joinedName (key : String) : Bool :=
-  privateName key || (key.front == '{' && key.back == '}' && validName (unbraced key))
+def joinedName (key : String) :=
+  privateName key || bracedName key
 
 def parameter (joined : Bool) : Parse String := do
   if ← accept "{" then

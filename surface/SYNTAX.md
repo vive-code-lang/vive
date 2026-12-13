@@ -2384,13 +2384,14 @@ Here `step_left(10)` returns 12 and `step_right(10)` returns 15.
 
 <!-- vive:check -->
 ```vive
-family Steps(rows)
-  static for side delta in rows
-    fn step_{side}(n:word):word => n + delta
+family Steps({rows})
+  static for side delta in {rows}
+    fn step_{side}(rows:word):word => rows + delta
 instantiate Steps([(left, 2), (right, 5)])
 ```
 
-Pass a visible table name to use the same rows at several instances.
+Braces keep the procedure input `rows` literal. Pass a visible table
+name such as `weights.Steps` to reuse its rows at several instances.
 If a family selects operations with `static for op in [Read callback]`,
 it looks up `Read` in its own file and `callback` where that argument
 was written. An inner loop can pass `op` to another template without

@@ -133,6 +133,12 @@ the default `slot=field` creates one place per member. Passing `value{i}`
 names the places by index. The patch writes `syntax slot={field}` and
 `static expand {i}, {field} in Names` so both calls bind each row’s own names.
 
+In the same example, the draft read `in {rows}` as `in Units`, then
+used the argument `Units=[1000]`. A whole collection argument now
+resolves once. Migration writes `in Units` to keep the factor 1000.
+If different instantiations need different bindings at that selector,
+pass the final table or list explicitly at each call.
+
 For a [named frame](../tests/migration/named_frame.vive491), the patch
 indents `expose` and `state` under the header and removes the closing
 `end`. Keep the `end` on a raw procedure or assembly instruction block.

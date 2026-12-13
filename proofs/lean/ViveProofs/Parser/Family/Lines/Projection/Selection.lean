@@ -14,7 +14,7 @@ open Vive.Source (Line)
 namespace Projection
 open Vive.Surface (Token)
 open Vive.Surface.Frame (rowTemplate bindName)
-open Vive.Surface.Frame.FamilyDirective (bindToken operands selectionTokens)
+open Vive.Surface.Frame.FamilyDirective (bindToken operands selector)
 open Parser.Layout.Template (letters preserved)
 open Parser.Family.Projection (Selected)
 
@@ -77,19 +77,33 @@ private theorem supplied {nm : String} (s : Staged.Supply src env nm computed co
   · rw [s]
     exact init
 
-private theorem selector (s : Scanned path line n ts) (h : Environment env) (start : Nat) :
-    Stream {path,tokens := selectionTokens sources env (rowTemplate ts) start} := by
-  unfold selectionTokens
+private theorem prepared (s : Scanned path line n ts) (h : Environment env) (start : Nat) :
+    Stream {path,tokens := (selector sources env (rowTemplate ts) start).tokens} := by
+  have all_ := rejoined (scanned_iff.mpr s)
+  unfold selector
+  dsimp only
   split
-  · exact whole (rejoined (scanned_iff.mpr s))
-  · apply whole
-    rw [Array.toList_mapIdx]
-    intro x mem
-    obtain ⟨i,hi,rfl⟩ := List.mem_mapIdx.mp mem
-    have clean := rejoined (scanned_iff.mpr s) _ (List.getElem_mem hi)
+  · exact whole all_
+  split
+  · next braced =>
     split
-    · exact clean
-    · exact boundToken h clean
+    · exact whole all_
+    split
+    · exact whole all_
+    apply whole
+    intro x mem
+    rcases Array.mem_or_eq_of_mem_setIfInBounds (Array.mem_toList_iff.mp mem) with old | rfl
+    · exact all_ _ (Array.mem_toList_iff.mpr old)
+    simp only [Vive.Surface.Frame.Family.bracedName,Vive.Surface.validName,Bool.and_eq_true] at braced
+    exact name ((Grammar.Lexical.name_iff _).mp braced.1.2.1)
+  apply whole
+  rw [Array.toList_mapIdx]
+  intro x mem
+  obtain ⟨i,hi,rfl⟩ := List.mem_mapIdx.mp mem
+  have clean := all_ _ (List.getElem_mem hi)
+  split
+  · exact clean
+  · exact boundToken h clean
 
 theorem loopValues (h : Staged.Loop books path (rowTemplate ts) env f sources) (scan : Scanned path line n ts)
     (available : Available books) (bounds : Environment env) : ∀ vs ∈ f.rows.toList, Written vs.toList := by
@@ -101,7 +115,7 @@ theorem loopValues (h : Staged.Loop books path (rowTemplate ts) env f sources) (
     · obtain ⟨_,read,rfl,_⟩ := src
       exact stream (scanned_iff.mp read)
     · obtain ⟨rfl,_⟩ := src
-      exact ⟨(selector (sources:=sources) scan bounds t.pos).safe⟩
+      exact ⟨(prepared (sources:=sources) scan bounds t.pos).safe⟩
   change ∀ vs ∈ sel.rows.toList, Written vs.toList
   rw [delivered.value.2]
   apply positions b
