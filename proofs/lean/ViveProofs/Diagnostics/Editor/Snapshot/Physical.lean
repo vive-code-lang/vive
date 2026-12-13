@@ -25,13 +25,11 @@ theorem Loaded.overlay (h : Loaded (lookup tab.toList) choices dir paths texts) 
     precedence throughout its import closure. -/
 structure Accepted (doc : Document) (tab : Table) (library? : Option FilePath := none) where
   providers : List FilePath
-  graph : Option Vive.Surface.ModuleGraph
-  values : Option Vive.Surface.Frontend
   initial : IO.RealWorld
   files : Files
   final_ : IO.RealWorld
   selection : ∃ u, Returned (Vive.Surface.ModuleGraph.providerPaths library?.toList tab) u providers initial
-  load : Returned (Vive.Source.loadEntry doc.path tab.toList graph providers) initial (files,values) final_
+  load : Returned (Vive.Source.loadEntry doc.path tab.toList providers) initial files final_
   directory : FilePath
   ready : Loaded tab {} directory [doc.path] files.texts
   program : Checked
@@ -52,18 +50,18 @@ theorem Accepted.root (h : Accepted doc tab library?) :
 
 private theorem finish {library? : Option FilePath}
     (selected : Returned (Vive.Surface.ModuleGraph.providerPaths library?.toList tab) start providers u)
-    (a : Returned (Vive.Source.loadEntry doc.path tab.toList graph providers) u (files,values) v)
+    (a : Returned (Vive.Source.loadEntry doc.path tab.toList providers) u files v)
     (read : files.modules = .ok units) (parse : Vive.Frontend.declarations units = .ok ds)
     (checked : Vive.Core.check ds.program = .ok output) : Nonempty (Accepted doc tab library?) := by
-  obtain ⟨dir,_,_,input⟩ := (loadEntry a).1
-  refine ⟨⟨providers,_,_,_,_,_,⟨_,selected⟩,a,_,input.overlay,output,?_⟩⟩
+  obtain ⟨dir,_,_,input⟩ := loadEntry a
+  refine ⟨⟨providers,_,_,_,⟨_,selected⟩,a,_,input.overlay,output,?_⟩⟩
   simp [Vive.Compiler.fromFiles,Vive.Compiler.check,read,parse,checked,bind,Except.bind,pure,Except.pure]
 
-theorem physical (run : Returned (Vive.Editor.physical doc tab graph library?) u idx v) (admitted : idx.error = none) :
+theorem physical (run : Returned (Vive.Editor.physical doc tab library?) u idx v) (admitted : idx.error = none) :
     Nonempty (Accepted doc tab library?) := by
   unfold Vive.Editor.physical at run
   obtain ⟨providers,_,selected,run⟩ := then_.mp run
-  obtain ⟨⟨files,values⟩,_,roots,run⟩ := then_.mp run
+  obtain ⟨files,_,roots,run⟩ := then_.mp run
   simp only [proceed] at run
   obtain ⟨infos,_,_,run⟩ := then_.mp run
   split at run

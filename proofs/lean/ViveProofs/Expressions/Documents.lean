@@ -20,7 +20,7 @@ def Documents.capture (f : Vive.Source.Files) : Documents :=
 
 def Documents.files (d : Documents) : Result Vive.Source.Files :=
   let src : Vive.Source.Files := {texts := d.texts, dependencies := d.dependencies, lexicalTexts := d.lexicalTexts}
-  src.restore d.imports.toList.toArray
+  src.bindFrameImports
 
 def Documents.declarations (d : Documents) : Result Program := do
   let src ← d.files

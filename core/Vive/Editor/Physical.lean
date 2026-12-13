@@ -436,19 +436,18 @@ def fileModules (doc : Document) (edges : Array (Source.FileImport × String))
   return idx.importSites imports
 
 def physical (doc : Document) (files : Std.HashMap String String)
-    (graph : Option Surface.ModuleGraph := none) (library? : Option _root_.System.FilePath := none) : IO Index := do
+    (library? : Option _root_.System.FilePath := none) : IO Index := do
   let providers ← Surface.ModuleGraph.providerPaths library?.toList files
-  let (input,values) ← Source.loadEntry doc.path files.toList graph providers
+  let input ← Source.loadEntry doc.path files.toList providers
   let docs := Std.HashMap.ofList (input.sourceTexts.map fun (path,src) =>
     (path,if path == doc.path then doc else Document.parse path src))
   let names := input.names.getD doc.path {}
-  let locals := if (graph.isSome || !names.imports.isEmpty) && values.isNone then
-    fileModules doc (input.importsAt doc.path doc.map.source) (fun path => docs[path]?) graph.isSome else #[]
+  let locals := if !names.imports.isEmpty then
+    fileModules doc (input.importsAt doc.path doc.map.source) (fun path => docs[path]?) false else #[]
   let idx : Index := {doc,locals,files := Analysis.toMapArray input.sourcePaths fun path => (path,path)}
   let calls ← IO.ofExcept (input.callScope doc.path)
-  let authored := Surface.Driver.AuthoredFrames.ofFiles input values doc.path calls
+  let authored := Surface.Driver.AuthoredFrames.ofFiles input calls
   let idx := {idx with calls, typeNames := (Surface.Driver.fileTypeNames input calls).bindings}.headers docs names authored.entries
-  let idx := values.elim idx idx.frameValues
   let units ← match input.modules with
     | .error e => return {idx with error := some e}
     | .ok modules => pure modules
