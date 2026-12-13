@@ -110,12 +110,16 @@ def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (d
 /-- Reading a computed selection places the producer at the evaluation
     point of this operand. The remainder only needs its slot name. -/
 structure ResultPath (α : Type) where
-  acquire : Read (Option String)
+  /-- Carry an edit request through the selectors to the window root. -/
+  acquire : Bool → Read (Option String)
   select : String → α
   parentType : Read String
 
 def ResultPath.map (p : ResultPath α) (f : α → β) : ResultPath β :=
   ⟨p.acquire, f ∘ p.select, p.parentType⟩
+
+def ResultPath.prepare? (p : ResultPath α) (edit := false) : Read (Option α) := do
+  return (← p.acquire edit).map p.select
 
 structure Input where
   term : Expr
@@ -132,9 +136,8 @@ structure Input where
 def Input.typeHint (x : Input) (producer := false) : Read String :=
   x.hint?.elim (typeFor x.term) (· producer)
 
-def Input.prepare? (x : Input) : Read (Option Input) := do
-  let some p := x.resultPath? | return none
-  return (← p.acquire).map p.select
+def Input.prepare? (x : Input) : Read (Option Input) :=
+  x.resultPath?.bindM fun p => p.prepare?
 
 def Input.prepared (x : Input) : Read Input := do return (← x.prepare?).getD x
 

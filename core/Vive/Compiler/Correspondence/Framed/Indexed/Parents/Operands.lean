@@ -58,7 +58,7 @@ theorem Single.read (kind : Single x p worker.proc l m) (width : Residents.Width
 
 def Root (x : Cells.Query) (p : Frame.Order.Program) (policy : RunPolicy) (oracle : Provider.Oracle σ)
     (worker : Entry σ) (v : Visit σ) (raw : Reference.Value) :=
-  ∃ key fs, PlacePath.parse x.owner = some (.root key fs) ∧
+  ∃ key fs, PlacePath.parse x.owner = some (.root key fs none) ∧
     Residents.Parent (primary x key fs) p policy oracle worker v (material raw)
 
 theorem Named.root (src : Named x p worker.proc l) (width : Residents.Width worker)

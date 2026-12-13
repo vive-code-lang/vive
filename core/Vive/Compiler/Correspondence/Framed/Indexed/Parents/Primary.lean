@@ -8,15 +8,15 @@ namespace Vive.Compiler.Correspondence.Framed.Indexed.Parents
 open Core
 
 def primary (x : Cells.Query) (key : Surface.Token) (fields : List Surface.Token) : PathRead :=
-  ⟨.root key fields,x.coordinate.scope.names,[],rfl,x.input,x.first,x.first⟩
+  ⟨.root key fields none,x.coordinate.scope.names,[],rfl,x.input,x.first,x.first⟩
 
 def Named (x : Cells.Query) (p : Frame.Order.Program) (q : CheckedProc) (l : Cells.Layout) :=
-  ∃ key fs, PlacePath.parse x.owner = some (.root key fs) ∧ Residents.Origin (primary x key fs) p q l.pc l.src
+  ∃ key fs, PlacePath.parse x.owner = some (.root key fs none) ∧ Residents.Origin (primary x key fs) p q l.pc l.src
 
 def named (x : Cells.Query) (p : Frame.Order.Program) (q : CheckedProc) (sites : Sites p q) (l : Cells.Layout) :
     Result (PLift (Named x p q l)) :=
   match h : PlacePath.parse x.owner with
-  | some (.root key fs) => do
+  | some (.root key fs none) => do
     let src ← Residents.origin (primary x key fs) p q sites l.pc
     if home : src.val = l.src then return ⟨key,fs,h,home ▸ src.property⟩
     else throw "different enclosing storage place"

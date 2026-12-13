@@ -784,6 +784,13 @@ the caller’s next invocation intact. In the [matched copy](../tests/integratio
 an oversized range takes the caller’s failure path before the copy starts.
 If the copy writes before refusing, its error arm sees both the error and the write.
 
+In [`window_fields`](../tests/integration/object_views/access.vive),
+the caller opens `packets[lo..hi]` and projects a field of that view.
+For a [resident in a buffer window](../tests/integration/source_forms/logical_calls/windows.py),
+the [grant reader](../Vive/Compiler/Correspondence/Framed/Grants/Path.lean)
+uses the opened slot as the receiver. Rebuilding the path recovers
+the written range, subscript and field selectors.
+
 Typed call windows count elements. [Preflight](../Vive/Core/Reference/Preparation.lean)
 bounds each projected interval in bytes given the descriptor’s stride.
 [Sibling separation](../Vive/Core/Reference/WindowSeparation.lean)

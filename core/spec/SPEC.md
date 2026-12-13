@@ -933,6 +933,9 @@ such as `rows[first..stop][i]` opens the checked descriptor before
 evaluating the subscript. It uses the same relative index, loan and
 element type as a read through a named descriptor. In particular,
 a typed octet read yields `u8` and a raw byte read yields `word`.
+To edit `rows[first..stop][i].data[j..]`, the frame opens a mutable
+window of rows before the mutable field projection. The field cut
+uses the projected descriptor as its parent.
 
 Assigning a span in framed source opens its entire range with `span.len`
 and `span.open`. A conditional can select a span or an owner window.

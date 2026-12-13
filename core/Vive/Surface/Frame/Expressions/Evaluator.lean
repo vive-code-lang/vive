@@ -281,7 +281,10 @@ def Evaluator.selectProducer (eval : Evaluator) (e : Expr) (source : Expr × Exp
     | some call => do
       let #[result] ← eval.callResults call (some #[.temporary]) | problem call.target "expected one result in this position"
       pure result
-    | none => eval.valuePlace producer
+    | none =>
+      if (producer matches .window ..) && (e matches .unary {text := "edit", ..} _) then
+        eval.valuePlace (.unary (producer.site.token "edit") producer)
+      else eval.valuePlace producer
   return selectFrom (.name (producer.site.token slot)) e
 
 def Evaluator.prepareSelection (eval : Evaluator) (e : Expr) : Compile Expr :=

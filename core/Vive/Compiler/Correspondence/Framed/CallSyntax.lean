@@ -66,6 +66,8 @@ structure Grant where
   bounds? : Option (Windows.Coordinate × Windows.Coordinate) := none
   bytes? : Option (Windows.Coordinate × Windows.Coordinate) := none
   opened? : Option String := none
+  /-- The result of an earlier window in this operand's indexed path. -/
+  windowRoot? : Option String := none
 
 def Grant.extent? (g : Grant) := g.bytes? <|> g.bounds?
 

@@ -196,6 +196,11 @@ On a stored 255, `typed[start,count][i]` reads a `u8` and adding
 one with `+%` gives 0. The raw byte read yields a `word`, so the
 same addition gives 256. If the range fails, the index never runs.
 
+In [`window_fields`](access.vive), `packets[lo..hi][row].tags[..1]`
+lends a byte from row `lo + row`. The next call edits a suffix
+of that row’s `data` array. Its `edit` applies to the row window and
+the selected field. The two loans end independently.
+
 In [`field_suffix`](access.vive), a conditional selects one array as
 a shared `view<u32>`. After its last read, `edit packets[row].data[1..]`
 lends a writable suffix. Index zero in the helper is index one in the

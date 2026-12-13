@@ -5253,7 +5253,10 @@ element type as a read through a named window. In particular, a
 
 Fields and shared references follow
 the same rules as they do on a named window. For example,
-`&rows[first..stop][i]` borrows the selected resident.
+`&rows[first..stop][i]` borrows the selected resident. For a mutable
+typed view, `edit rows[first..stop][i].data[j..]` lends the suffix of
+an inline array in that row. The receiver window and field projection
+MUST both be writable. The row is checked before evaluating `j`.
 [Window selection and evaluation order](../../core/tests/integration/source_forms/logical_calls/windows.py)
 
 For a directly held `buffer<T>`, pass `items` to a `view<T>` input

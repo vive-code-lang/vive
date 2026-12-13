@@ -70,6 +70,10 @@ def inline_arrays(dll, probe):
     raw = bytes([254, 255])
     for args, result in [((1, 1, 0), 256), ((0, 2, 0), 510), ((1, 2, 0), 0), ((1, 1, 1), 1)]:
         width(raw, args, result, raw)
+    fields = probe('window_fields', word, word, word, word)
+    fields(initial, (1, 2, 0), 1, initial[:20] + struct.pack('=I', 93) + initial[24:])
+    fields(initial, (1, 2, 1), None, initial)
+    fields(initial, (1, 3, 0), None, initial)
     suffix = probe('field_suffix', word, word, word)
     changed = before[:4] + struct.pack('=I', 93) + before[8:13] + bytes([7]) + before[14:]
     suffix(initial, (0, 1), struct.unpack('=I', before[4:8])[0], changed + before)

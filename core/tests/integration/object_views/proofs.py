@@ -36,8 +36,14 @@ pub fn read_cell(rows:view<Row>, i j:word):word
   n := 0
   on fail return n
   return word(rows[column(edit n, i)?].values[next(edit n, j)?])
+record Page repr C cells:Row[2] derive copy forget
+pub fn edit_cell(edit pages:mutview<Page>, i j:word):word
+  data := edit pages[..][i].cells[1..][j].values[..]
+  data[0] = u16(301)
+  return word(data[0])
 """)
     prove(probe, 'read_cell', 'sourceOwnership')
+    prove(probe, 'edit_cell', 'sourceOwnership')
 
 
 if __name__ == '__main__':
@@ -46,6 +52,7 @@ if __name__ == '__main__':
         prove(SOURCE, name)
     prove(SOURCE, 'field_choice', 'sourceOwnership')
     prove(SOURCE, 'field_suffix', 'sourceOwnership')
+    prove(SOURCE, 'window_fields', 'sourceOwnership')
     prove(SOURCE, 'edit_fields', 'sourceOwnership', 'selectedLink', 'renderedObjects')
     prove(SOURCE, 'cut_width', 'sourceOwnership')
     prove(SOURCE, 'copy_entry', 'renderedObjects', 'renderedDestruction')

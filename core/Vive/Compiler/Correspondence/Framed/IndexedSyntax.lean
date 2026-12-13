@@ -7,7 +7,7 @@ import Vive.Compiler.Correspondence.Framed.PlaceSyntax
 namespace Vive.Compiler.Correspondence.Framed
 
 def PlacePath.receiver : PlacePath → String
-  | .root key fields => ".".intercalate (key.text :: fields.reverse.map Surface.Token.text)
+  | .root key fields _ => ".".intercalate (key.text :: fields.reverse.map Surface.Token.text)
   | .index parent .. => parent.receiver
 
 def PlacePath.selectors : PlacePath → List (List String)
@@ -22,7 +22,7 @@ theorem PlacePath.lengths (p : PlacePath) : p.selectors.length = p.coordinates.l
 def PlacePath.atIndices (p : PlacePath) (xs : List Surface.Expr) :
     Option {q : PlacePath // q.receiver = p.receiver ∧ q.selectors = p.selectors ∧ q.coordinates = xs.reverse} :=
   match p, xs with
-  | .root key fs, [] => some ⟨.root key fs,rfl,rfl,rfl⟩
+  | .root key fs _, [] => some ⟨.root key fs none,rfl,rfl,rfl⟩
   | .index parent site _ fs, i :: rest => do
     let q ← parent.atIndices rest
     return ⟨.index q.val site i fs, by
@@ -74,11 +74,11 @@ structure Query where
   ready : String
 
 def Query.owner (q : Query) := match q.path with
-  | .root t _ => Surface.Expr.name t
+  | .root t _ opened => opened.getD (.name t)
   | .index p site i _ => Surface.Expr.index p.rebuild site i
 
 def Query.names (q : Query) := match q.path with
-  | .root _ fields | .index _ _ _ fields => fields.reverse.map Surface.Token.text
+  | .root _ fields _ | .index _ _ _ fields => fields.reverse.map Surface.Token.text
 
 end Fields
 

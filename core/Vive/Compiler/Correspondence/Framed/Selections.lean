@@ -20,12 +20,12 @@ structure Selected where
 abbrev Selected.Follows (s : Selected) (p : PlacePath) := s.steps.toList.map Subscript.fields = p.selectors ∧ s.path = p
 
 private def PlacePath.bind : (p : PlacePath) → Read (Option {s // Selected.Follows s p})
-  | .root key fields => do
+  | .root key fields opened => do
     if key.isColumn then return none
     let place := ".".intercalate (key.text :: fields.reverse.map Token.text)
     let root ← name place
     let some ty ← typeOf root | return none
-    return some ⟨⟨.root key fields,root,#[],ty⟩,rfl,rfl⟩
+    return some ⟨⟨.root key fields opened,root,#[],ty⟩,rfl,rfl⟩
   | .index p site idx fields => do
     let some ⟨base,known⟩ ← p.bind | return none
     let shapes := (← read).source.environment.shapes

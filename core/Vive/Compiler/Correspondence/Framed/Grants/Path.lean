@@ -26,7 +26,7 @@ structure PlaceRead (scope : PlaceScope) (expr : Surface.Expr) (input : NamedInp
 
 def readPath (scope : PlaceScope) (expr : Surface.Expr) (input : NamedInput) (grant : Grant) :
     Result (PlaceRead scope expr input) :=
-  match h : Framed.PlacePath.parse (parent expr) with
+  match h : Framed.PlacePath.parse (parent expr) grant.windowRoot? with
   | some path => do
     let coords ← coordinates path.coordinates grant.indices
     let search := PathRead.mk path scope.names coords.val coords.property input.actual input.ready input.first

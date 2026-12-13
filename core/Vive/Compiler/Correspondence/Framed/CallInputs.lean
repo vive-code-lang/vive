@@ -290,6 +290,9 @@ private def parameter (scope : PlaceScope)
   let selected := arg.window?.bind fun w =>
     Surface.Frame.Callables.selectedWindow? w.parent <|> (scope.inputViews ctx).childWindow? w.parent
   let bound ← arg.prepare?
+  let windowRoot? := bound.bind fun input => do
+    let w ← input.window?
+    return (← PlacePath.parse w.parent).receiver
   let latest ← if bound.isSome then do pure (← get).program.calls.back? else pure none
   let arg := bound.getD arg
   let saved := if bound.isSome then {saved with slots := {}} else saved
@@ -301,7 +304,7 @@ private def parameter (scope : PlaceScope)
       let origin := scope.path? ((arg.window?.map (·.parent)).getD e)
       call.resultPlace? ((origin.map Prod.fst).getD where_)
     let ready ← checkpoint arg.term.site
-    return (NamedInput.mk f.name where_ none first ready (some {request with producer?}),state)
+    return (NamedInput.mk f.name where_ none first ready (some {request with producer?,windowRoot?}),state)
   if let some w := arg.window? then
     let edit := arg.term matches .unary {text := "edit", ..} _
     let saved := if mayWrite w.parent then {saved with slots := {}} else saved

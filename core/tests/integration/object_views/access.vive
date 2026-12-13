@@ -515,6 +515,12 @@ pub fn cut_width(data:mutbytes, start count i:word):word
   wide := data[start,count][i] +% 1
   return wide + word(narrow +% 1)
 
+pub fn window_fields(edit raw:mutbytes, lo hi row:word):word
+  packets := byte_view_mut<Packet>(raw)?
+  n := byte_size(packets[lo..hi][row].tags[..1])?
+  fill_field(edit packets[lo..hi][row].data[n..], 0)?
+  return n
+
 pub fn field_suffix(edit raw:mutbytes, row cut:word):word
   let packets:mutview<Packet>
   view.open packets raw 0 2 ?

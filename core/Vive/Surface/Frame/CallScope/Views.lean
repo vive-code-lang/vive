@@ -378,15 +378,9 @@ def argumentWindow? (s : Callables) (src : String) (f : Source.Formal) : Option 
 def fullWindow (arg : Expr) : Expr :=
   .window arg arg.site (.literalAt arg.site 0) (.name (arg.site.token ".."))
 
-/-- Open the selected range once after a conditional or a window
-    lookup. Its loan stays live while later arguments run. -/
+/-- Hold the selected descriptor while later arguments run. -/
 def selectedWindow? (e : Expr) : Option Expr :=
-  if (e matches .call {text := "if word", ..} _) || indexed e then some (fullWindow e) else none
-where
-  indexed : Expr → Bool
-    | .index (.window ..) .. => true
-    | .field base _ | .index base .. => indexed base
-    | _ => false
+  if e matches .call {text := "if word", ..} _ then some (fullWindow e) else none
 
 /-- Only a type alias can hide the shared or exclusive slice constructor. -/
 private def sliceInput (s : Callables) (edit : Bool) (ty : String) : Bool := Id.run do

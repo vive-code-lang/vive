@@ -3598,6 +3598,8 @@ Read a window directly with `rows[first..stop].len` or
 `rows[first..stop][i].key`. The compiler checks the range before
 evaluating `i`. Index zero selects the first row in that range.
 Use `&rows[first..stop][i]` to lend the row without copying it.
+On a mutable typed view, `edit rows[first..stop][i].data[j..]`
+lends a writable suffix of the selected row’s inline array.
 The window keeps the element type. For example, if `xs` holds
 typed octets, write `word(xs[first..stop][i])` for word arithmetic.
 

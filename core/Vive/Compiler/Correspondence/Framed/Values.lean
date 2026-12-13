@@ -33,7 +33,7 @@ private def comparisonInput (t : Term) : Input :=
       let ctx ← read
       if (ctx.calls.comparableProduct? ctx.source.environment.shapes (← t.toInput.typeHint)).isSome then
         if let some path := t.path? then
-          if let some slot ← path.acquire then return ← (path.select slot).borrow t.term.site out
+          if let some value ← path.prepare? then return ← value.borrow t.term.site out
         t.borrow t.term.site out
       else t.eval out}
   else t.toInput
@@ -361,7 +361,13 @@ private def selectionHint (e : Expr) (ty : String) : Read String := do
 
 private def receiver? (e : Expr) (base : Term) : Option (ResultPath Term) :=
   if Surface.Frame.Callables.projectsWindow e then
-    some ⟨some <$> base.eval none,fun slot => named (base.term.site.token slot),base.toInput.typeHint true⟩
+    let acquire := fun edit => do
+      if edit then
+        let base := (← base.path?.bindM (·.prepare? true)).getD base
+        let mark := base.term.site.token "edit"
+        return some (← (unaryTerm (.unary mark base.term) mark base.term base).eval none)
+      return some (← base.eval none)
+    some ⟨acquire,fun slot => named (base.term.site.token slot),base.toInput.typeHint true⟩
   else base.path?
 
 /-- A path reads its producer once at the operand position. Selectors
@@ -377,15 +383,15 @@ private def extendPath (ordinary base : Term) (append : Term → Term) : Term :=
       | _ => false
     let parentType := base.toInput.typeHint true
     let direct : Read _ := do (← read).calls.directSelection? declaredType? ordinary.term base.term
-    let acquire := do
+    let acquire := fun edit => do
       if (← direct).isSome then return none
       if numeric then
         if (← encodingType? (← parentType)).isSome then return none
-      p.acquire
+      p.acquire (edit || (ordinary.term matches .unary {text := "edit", ..} _))
     let path := {p.map append with acquire,parentType}
     let input := path.map Term.toInput
     let eval := fun dst => do
-      if let some slot ← acquire then return ← (input.select slot).eval dst
+      if let some value ← input.prepare? then return ← value.eval dst
       ordinary.eval dst
     let read := scalar ordinary.term eval
     let hint := fun (_ : Bool) => do
@@ -422,7 +428,7 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
       let some ty ← heldDescriptor? e | return none
       let dst ← temporary (← initialType ty.spelling e)
       return some (← receive none (some dst))
-    let path := ResultPath.mk acquire (fun slot => named (e.site.token slot)) hint
+    let path := ResultPath.mk (fun _ => acquire) (fun slot => named (e.site.token slot)) hint
     {contextualScalar e receive with hint? := some (fun _ => hint), path? := some path}
   else
     let receive := application t args checked
@@ -433,7 +439,7 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
       return some (← valuePlace e.site (← receive none none))
     let hint := callHint e t inputs
     let bind := fun slot => named (e.site.token slot)
-    let path := ResultPath.mk acquire bind (hint true)
+    let path := ResultPath.mk (fun _ => acquire) bind (hint true)
     {contextualScalar e receive with path? := some path, hint? := some hint}
 
 private def selectNumber (token : Token) (a b : Input) (expected dst : Option String) : Read String := do
@@ -670,7 +676,7 @@ private theorem path_inputs (hit : PlacePath.parse e = some path) :
     obtain ⟨p,seen,rfl⟩ := Option.map_eq_some'.mp hit
     rw [index_coordinates seen]
     simp [PlacePath.coordinates,ih seen]
-  | case4 => simp [PlacePath.parse] at hit
+  | case4 | case5 => simp [PlacePath.parse] at hit
 
 /-- Nested reads and writes take their coordinates in the original
     lexical order, before deciding which required a saved value. -/
