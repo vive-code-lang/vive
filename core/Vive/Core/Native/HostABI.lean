@@ -276,8 +276,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
       b.bindSignature ++ " {\n" ++ String.intercalate "\n" prepare ++ "\n}\n"
     let admit := admit []
     let code := if dispatch then
-        let uses := fun n => readsEdits || host.dispatchInputs.contains n
-        let run := b.live ++ b.load uses ++ admit ++ state.prepare
+        let run := b.live ++ b.load host.dispatchInputs.contains ++ admit ++ state.prepare
         snapshotStates ++ (if sharedFrame then "" else b.declaration storageDeclared) ++ bind ++ b.runSignature ++
           " {\n" ++ String.intercalate "\n" run ++ "\n" ++ b.forward
       else
@@ -309,7 +308,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let early := if protectCancellation && publication.lanes.isEmpty && !byValue &&
       module.debugInfo.isNone && form == .ordinary then
     ((module.effects.summary entry.name).earlySuccess?).toList.map fun e =>
-      let word := C.word value
+      let word := C.word (fun i => Object.inputValue slots[i]! i)
       let test := C.compare e.op (word e.left) (word e.right)
       let test := if e.whenTrue then test else "!(" ++ test ++ ")"
       s!"  if ({test}) return true;"
