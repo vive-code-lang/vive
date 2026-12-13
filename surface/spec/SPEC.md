@@ -1517,7 +1517,8 @@ Parentheses in a `family` or `fragment` header and in an `instantiate`
 argument list allow line breaks. The indented definition starts after
 the closing parenthesis. Within a template or namespace, a continuation
 inside parentheses can start at any column. Its first word remains an operand
-even if it spells a file directive.
+even if it spells a file directive. A leading `|` in the group is the
+bitwise operator and the following names retain their bindings.
 
 `instantiate Name args` emits the declarations of a family. Its functions
 use the mode in effect at their definition sites. Instantiation leaves the

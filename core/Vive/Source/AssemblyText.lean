@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Line
 import Vive.Source.AssemblyRoles
-import Vive.Source.Rows
+import Vive.Source.Rows.Indented
 
 /-! Literal rows share the ordinary GNU template and operand checks.
     An explicit pipe keeps the author's template spelling. -/
@@ -64,14 +64,25 @@ def Roles.start (roles : Roles) (file : Option String) (number : Nat) (out : Arr
   if roles.clobbers.isEmpty then out
   else out.push {number, file, content := .text ("clobber" :: roles.clobbers.toList)}
 
-/-- Mark unescaped instruction rows once at template definition time. -/
+/-- Distinguish a literal pipe from an operator inside parentheses. Only
+    templates with pipe rows need the walk over the preceding operands. -/
 def literalRows (rows : Array String) : Std.HashSet Nat := Id.run do
-  let mut found := {}
+  let mut found : Std.HashSet Nat := {}
   let mut start : Option Nat := none
+  let mut cursor := 0
+  let mut depth := 0
   for i in [:rows.size] do
     let row := rows[i]!.toSubstring
+    let left := row.trimLeft
+    if left.front == '|' then
+      for j in [cursor:i] do
+        if !found.contains j then depth := Rows.nesting rows[j]!.toSubstring depth
+      cursor := i
+      if depth == 0 then
+        if (left.drop 1).front != '>' then found := found.insert i
+        cursor := i+1
     if start.any (inside row) then
-      if !blank row && row.trimLeft.front != '|' then found := found.insert i
+      if !blank row && left.front != '|' then found := found.insert i
       continue
     match header? row with
     | none => start := none

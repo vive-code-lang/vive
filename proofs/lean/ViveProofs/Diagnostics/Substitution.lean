@@ -10,7 +10,7 @@ open Vive.Surface.Frame ViveProofs.Text
 open Vive.Surface.Frame.Substitution (Bindings instantiate)
 
 def body (env : Bindings) (xs : Chars) (locals : Option LocalRow) :=
-  if (String.mk xs).trimLeft.startsWith "|" then [Segment.mk xs none]
+  if env.isEmpty then [Segment.mk xs none]
   else parts env xs .bare locals
 
 def plan (text : String) (indent : Nat) (env : Bindings) (pad : String) (locals : Option LocalRow := none) :=

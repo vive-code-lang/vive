@@ -23,12 +23,14 @@ theorem instruction_iff (d : Vive.Surface.Frame.DeclarationFamily) (j : Nat) :
     Vive.Surface.Frame.FamilyAssembly.instruction d j ↔
       let line := d.body[j]!
       let row := line.toSubstring.trimLeft
-      ¬Vive.Surface.Frame.FamilyDirective.invokes line.toSubstring ∧
+      ¬Vive.Surface.Frame.FamilyDirective.invokes line.toSubstring ∧ row.front ≠ '|' ∧
         (j ∈ Vive.Source.AssemblyText.literalRows d.body ∨
-         Vive.Surface.Frame.FamilyBody.content line ∧ row.front ≠ '|' ∧
+         Vive.Surface.Frame.FamilyBody.content line ∧
          (row.takeWhile fun c => !c.isWhitespace).toString ∉
            ["asm", "target", "clobber", "operand", "instructions", "..body"]) := by
   simp only [Vive.Surface.Frame.FamilyAssembly.instruction,d.literal.property]
+  by_cases pipe : d.body[j]!.toSubstring.trimLeft.front = '|'
+  · simp [pipe]
   split <;> simp_all [Std.HashSet.mem_iff_contains,and_assoc]
 
 def Emits {u : Use} (p : Pick u) (pad : String) (result : Except String ExpandedRow) :=

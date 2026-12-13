@@ -134,12 +134,12 @@ def schedule (u : Use) := plan u u.bindings 0 u.family.body.size u.family.indent
     rendering outside an authored block. -/
 def instruction (d : DeclarationFamily) (j : Nat) : Bool :=
   let line := d.body[j]!
-  if FamilyDirective.invokes line.toSubstring then false
+  let row := line.toSubstring.trimLeft
+  if FamilyDirective.invokes line.toSubstring || row.front == '|' then false
   else if d.literal.val.contains j then true
   else
-    let row := line.toSubstring.trimLeft
     let head := (row.takeWhile fun c => !c.isWhitespace).toString
-    FamilyBody.content line && row.front != '|' &&
+    FamilyBody.content line &&
       !["asm", "target", "clobber", "operand", "instructions", "..body"].contains head
 
 def Pick.line (pad : String) {u : Use} (p : Pick u) :=

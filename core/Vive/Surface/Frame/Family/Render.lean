@@ -63,10 +63,12 @@ decreasing_by
     A fragment call inside an instruction block receives the enclosing
     bindings, as does the declaration margin or a bound `instructions`. -/
 def bindings (raw : Source.AssemblyText.Literals rows) (indent i : Nat) (env : Bindings) : Bindings :=
-  if raw.val.contains i && !env.contains "instructions" &&
-      !FamilyDirective.invokes rows[i]!.toSubstring &&
-      ((rows[i]!.drop indent).front.isWhitespace ||
-       (rows[i]!.drop indent).toList.takeWhile (fun c => c.isAlphanum || c == '_') == "instructions".toList)
+  if raw.val.contains i &&
+      (let line := rows[i]!
+       line.toSubstring.trimLeft.front == '|' ||
+         !env.contains "instructions" && !FamilyDirective.invokes line.toSubstring &&
+         ((line.drop indent).front.isWhitespace ||
+          (line.drop indent).toList.takeWhile (fun c => c.isAlphanum || c == '_') == "instructions".toList))
   then {} else env
 
 def expandLiteral (file : String) (origin : RowOrigin) (row : String) (indent : Nat)

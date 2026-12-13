@@ -17,22 +17,10 @@ private theorem white (row : String) (n : Nat) : ∀ c ∈ (spaces row).drop n, 
   intro c mem
   exact List.all_eq_true.mp List.all_takeWhile _ (List.mem_of_mem_drop mem)
 
-theorem Pipe.drop (src : Pipe row) (within : indent ≤ (spaces row).length) : Pipe (row.drop indent) := by
-  obtain ⟨tail,mark⟩ := src
-  have eq : row.toList = spaces row ++ '|' :: tail := by
-    rw [←mark]; exact (List.takeWhile_append_dropWhile ..).symm
-  refine ⟨tail,?_⟩
-  rw [show (row.drop indent).toList = row.toList.drop indent from Text.drop_eq ..,eq,
-    List.drop_append_of_le_length within,List.dropWhile_append_of_pos (white row indent)]
-  rfl
-
-theorem pipe_iff (row : String) : row.trimLeft.startsWith "|" ↔ Pipe row := by
-  rw [Text.startsWith_iff,Text.trimLeft]; rfl
-
 def literal (origin : RowOrigin) (line : String) (indent : Nat) (pad : String) : ExpandedRow :=
   { (ExpandedRow.mk "" origin).replace indent pad with text := pad ++ line.drop indent }
 
-theorem raw (h : Pipe row) (plain : PlainRow row) :
+theorem copied {env : Vive.Surface.Frame.Substitution.Bindings} (empty : env.isEmpty) (plain : PlainRow row) :
     expandLine file o row indent env pad = .ok (literal o row (min indent (spaces row).length) pad) := by
   rw [regular_eq plain]
   let n := min indent (spaces row).length
@@ -47,8 +35,15 @@ theorem raw (h : Pipe row) (plain : PlainRow row) :
     change (row.data.takeWhile _).length + _ = row.data.length at extent
     change n ≤ (row.data.takeWhile _).length at bound
     omega
-  rw [instantiate,if_pos ((pipe_iff _).mpr (h.drop bound)),removed]
+  rw [instantiate,if_pos empty,removed]
   rfl
+
+theorem raw (indices : Vive.Source.AssemblyText.Literals rows) (marked : indices.val.contains i)
+    (pipe : rows[i]!.toSubstring.trimLeft.front = '|') (plain : PlainRow rows[i]!) :
+    expandLine file o rows[i]! indent (Vive.Surface.Frame.Assembly.bindings indices indent i env) pad =
+      .ok (literal o rows[i]! (min indent (spaces rows[i]!).length) pad) := by
+  apply copied _ plain
+  simp [Vive.Surface.Frame.Assembly.bindings,marked,pipe]
 
 theorem marked (payload : Payload row input) (read : expandLine file o row n env "" = .ok r) : Pipe r.text := by
   have h := expandLine_iff.mp read

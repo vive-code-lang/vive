@@ -133,7 +133,7 @@ def instantiate (origin : RowOrigin) (authored : String) (indent : Nat)
     (env : Bindings) (indentation := "") : ExpandedRow :=
   let source := authored.drop indent
   let row := (ExpandedRow.mk "" origin).replace (authored.length - source.length) indentation
-  if source.trimLeft.startsWith "|" then {row with text := row.text ++ source}
+  if env.isEmpty then {row with text := row.text ++ source}
   else scan source env 0 0 row
 
 end Substitution

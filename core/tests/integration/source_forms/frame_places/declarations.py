@@ -101,8 +101,8 @@ pub fn probe(n:word):word => forward(n)?
 )
   pub fn output(import:word):word
     return (
-  import +%
-amount)
+  import +% (0
+| amount))
 pub fragment Finish(
   syntax value
 )
