@@ -106,9 +106,7 @@ def productHead (row : Substring) : Bool :=
   let r := (RowHead.after? row "pub").getD row
   let r := (RowHead.after? r "private").getD r
   let r := (RowHead.after? r "mobile").getD r
-  !RowHead.begins row ["private","type"] &&
-    (("packed" :: Frame.TypeNames.dataKinds).any (fun kind => RowHead.begins r [kind]) ||
-      RowHead.begins r ["sealed"])
+  ("packed" :: "sealed" :: Frame.TypeNames.dataKinds).any (fun kind => RowHead.begins r [kind])
 
 def indentedHead (row : Substring) :=
   staticTable row || Frame.Interface.starts row || productHead row

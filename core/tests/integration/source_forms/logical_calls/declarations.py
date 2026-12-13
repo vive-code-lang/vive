@@ -20,6 +20,26 @@ pub fn caller x:word -> a b c:word => x, next(x)?, x +% 2
         fn = self.export(source, [WORD])
         assert observe(fn, 2**64 - 1) == (2**64 - 1, 0, 1)
 
+    def test_import_emitted_product_defaults(self):
+        self.source.write_text("""pub record Stats repr C x y:word=2 derive copy forget
+pub opaque record Counter read n:word derive forget zero(n: 7)
+pub fn __vive_empty_Counter():word => 40
+pub fn sample(n:word):word
+  t := Stats(n)
+  c:Counter := ..0
+  return t.x + t.y + c.n
+""")
+        target = self.work / "roundtrip.vive"
+        subprocess.run([SURFACE, "emit-core-export", self.source, "--entry", "sample", "-o", target],
+                       check=True)
+        fn = self.export("""import "roundtrip.vive"
+pub fn caller(n:word) -> a b c:word
+  t := Stats(n)
+  z:Counter := ..0
+  return t.x, t.y, z.n
+""", [WORD])
+        assert observe(fn, 41) == (41, 2, 7)
+
     def test_type_limits_fill_omitted_inputs_and_fields(self):
         source = """struct Meter initial:word=u16.max
 private fn step n:word = u8.max -> word => n

@@ -24,7 +24,8 @@ def start (text : String) (file : Option String) (exports : Bool) (types : Heade
 
 def frame (out : State) (localNames : Scope) : FrameSource :=
   let s := out.scope
-  let calls := {s.calls with nominals := localNames.types, localTargets := localNames.targets}
+  let calls := {s.calls with nominals := localNames.types, localTargets := localNames.targets,
+                              emptyOwners := Vive.Source.bindFactories s.calls}
   {localNames,headers := out.headers,interfaces := out.interfaces,privateTables := s.privateTables,
    privateCases := s.privateCases,
    scope := {calls,shapes := s.shapes,tables := s.tables,codes := s.codes}}

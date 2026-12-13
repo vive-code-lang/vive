@@ -1374,7 +1374,7 @@ and [checked example](../../core/tests/integration/source_forms/logical_calls/pl
 
 ### Open records and borrow their fields
 
-An ordinary private record can name a sibling file that implements additional operations on its fields. In `row.vive`, write `private record Row open in edit-row.vive value:word`. In `edit-row.vive`, use `pub imports row` to give callers the original API and add operations that construct, open or edit `Row`. Importing `row.vive` alone loads just the original implementation. The grant applies to declarations authored in the named sibling of the same package, including a local anchored position, when the record is in the compilation scope. It imports neither file. Imported declaration families, clients of either file and equally named files elsewhere retain ordinary caller permissions. The stem must be a `CORE-NAME`. [Package example](../../core/tests/integration/packages/import_files.py) · [Core visibility rules](../../core/spec/SPEC.md#named-frames-and-private-representations)
+An opaque record can name a sibling file that implements additional operations on its fields. In `row.vive`, write `pub opaque record Row open in edit-row.vive value:word`. In `edit-row.vive`, use `pub imports row` to give callers the original API and add operations that construct, open or edit `Row`. Importing `row.vive` alone loads just the original implementation. The grant applies to declarations authored in the named sibling of the same package, including a local anchored position, when the record is in the compilation scope. It imports neither file. Imported declaration families, clients of either file and equally named files elsewhere retain ordinary caller permissions. The stem must be a `CORE-NAME`. [Package example](../../core/tests/integration/packages/import_files.py) · [Core visibility rules](../../core/spec/SPEC.md#named-frames-and-private-representations)
 
 To share a private procedure with one sibling, add `open in` after
 the procedure name and any type parameters. For example, `row.vive`
@@ -1413,8 +1413,10 @@ With `T(..)`, required fields come from visible places and optional
 fields use their declared defaults. `T(..row)` takes each field from
 `row` if present and applies defaults for missing fields. A named
 override takes precedence. `T(..0)` supplies explicit zeros.
-An imported source header carries the defaults, so the caller
-supplies the chosen values when constructing the ordinary record.
+An imported declaration preserves its defaults, including when the
+provider was emitted as Core text. Constructor defaults and explicit
+`derive zero` initializers remain independent. Deriving an empty value
+leaves existing procedure names available.
 
 In a `record` or `resource`, the declaring file's preceding `places: T`
 supplies the type of an unannotated final field group on the header or
@@ -5152,7 +5154,7 @@ that record as bytes is rejected.
 
 #### Keeping a host allocation alive
 
-A private declaration such as `private record Pin dispose c unpin key:word`
+A private declaration such as `opaque record Pin dispose c unpin key:word`
 calls a C function on disposal. Write `dispose via unpin` to call a
 Vive procedure in a native package. It takes the current field values
 as input words, returns no values and must complete cleanup even if
@@ -6207,8 +6209,8 @@ Both ordinary exits preserve the owners. A fault disables editable
 handles until reset. Residents must support disposal and cannot hold
 call-scoped loans. A buffer exposes its initialized elements to a
 host span only when they have an unrestricted C layout. Other
-residents stay opaque. A procedure can lend a public part of a
-private record or an active variant payload.
+residents stay opaque. A procedure can lend a public part of an
+opaque record or an active variant payload.
 [Handle lifecycle](../../core/spec/SPEC.md#copying-a-buffer-or-keeping-a-slot-store)
 
 A result such as `part:slice<Item>@store` or `head:ref<Item>@store`
