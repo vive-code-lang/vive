@@ -61,13 +61,13 @@ fn check_member_reads() {
     let row = Row { prefix: [0; 3], values: Values { prefix: 13, phase: Phase::Ready, amount: 42 },
                     name: "α\0β".into(), visits: std::cell::Cell::new(1) };
     let mut group = Group { header: 71, rows: vec![row] };
-    assert_eq!(members::evaluate(&group, &[], "other", 0), (false, 7));
-    assert_eq!(members::evaluate(&group, &[], "α\0β", 1), (false, 7));
-    assert_eq!(members::evaluate(&group, &[], "α\0β", 0), (true, 43));
+    assert_eq!(members::evaluate(&group, &[], "other", 0), Err(7));
+    assert_eq!(members::evaluate(&group, &[], "α\0β", 1), Err(7));
+    assert_eq!(members::evaluate(&group, &[], "α\0β", 0), Ok(43));
     let empty = Group { header: 14, rows: vec![] };
-    assert_eq!(members::evaluate(&empty, std::slice::from_ref(&group), "α\0β", 0), (true, 44));
+    assert_eq!(members::evaluate(&empty, std::slice::from_ref(&group), "α\0β", 0), Ok(44));
     group.rows[0].values.phase = Phase::Waiting;
-    assert_eq!(members::evaluate(&group, &[], "α\0β", 0), (false, 42));
+    assert_eq!(members::evaluate(&group, &[], "α\0β", 0), Err(42));
     assert_eq!(group.rows[0].visits.get(), 3);
 }
 
@@ -139,17 +139,17 @@ fn main() {
     assert_eq!(recursive::evaluate(3), Some(()));
     assert_eq!(names::evaluate("field\0α", "field\0β"), Some(0));
     assert_eq!(names::evaluate("field\0α", "field\0α"), Some(1));
-    assert_eq!(scan::evaluate(&[3, 17, 200, 2], 4), (false, 2, 200));
-    assert_eq!(scan::evaluate(&[3, 17], 4), (false, 2, 17));
-    assert_eq!(scan::evaluate(&[], 0), (true, 0, 999));
+    assert_eq!(scan::evaluate(&[3, 17, 200, 2], 4), Err((2, 200)));
+    assert_eq!(scan::evaluate(&[3, 17], 4), Err((2, 17)));
+    assert_eq!(scan::evaluate(&[], 0), Ok((0, 999)));
     for i in [15, 16, 31, 32] {
         let mut bytes = [65; 48];
         bytes[i] = 200;
-        assert_eq!(scan::evaluate(&bytes, 48), (false, i as u64, 200));
+        assert_eq!(scan::evaluate(&bytes, 48), Err((i as u64, 200)));
     }
-    assert_eq!(scan::evaluate(&[65; 33], 48), (false, 33, 65));
-    assert_eq!(window::evaluate(&[6]), (false, 6, 888, 999));
-    assert_eq!(window::evaluate(&[6, 7, 8]), (true, 6, 7, 8));
+    assert_eq!(scan::evaluate(&[65; 33], 48), Err((33, 65)));
+    assert_eq!(window::evaluate(&[6]), Err((6, 888, 999)));
+    assert_eq!(window::evaluate(&[6, 7, 8]), Ok((6, 7, 8)));
     assert_eq!(observed::evaluate(0), Some(7));
     assert_eq!(observed::evaluate(8), Some(17));
     assert_eq!(split::evaluate(0), Err(7));

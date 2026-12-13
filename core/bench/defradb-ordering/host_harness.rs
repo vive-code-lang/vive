@@ -24,9 +24,7 @@ fn rust_early(order: &OrderBy, index: &IndexDescription) -> u64 {
     1 + u64::from(polarity)
 }
 fn direct<const SHORT: bool>(order: &OrderBy, index: &IndexDescription) -> u64 {
-    let (ok, value) = if SHORT { short::evaluate(order, index) } else { plain::evaluate(order, index) };
-    assert!(ok);
-    value
+    if SHORT { short::evaluate(order, index) } else { plain::evaluate(order, index) }.unwrap()
 }
 fn unhex(text: &str) -> String {
     let bytes: Vec<_> = text.as_bytes()[1..].chunks_exact(2).map(|p| {
@@ -59,7 +57,7 @@ fn check(case: &Case, expected: u64) {
     assert_eq!(direct::<false>(q, index), expected);
     assert_eq!(direct::<true>(q, index), expected);
     let schema = Schema::new(index);
-    assert_eq!(keys::evaluate(&schema.order(q), &schema.tokens), (true, expected));
+    assert_eq!(keys::evaluate(&schema.order(q), &schema.tokens), Ok(expected));
 }
 
 fn clock(case: &Case, n: usize, kind: &str, repeats: usize, calls: usize) {
@@ -77,8 +75,8 @@ fn clock(case: &Case, n: usize, kind: &str, repeats: usize, calls: usize) {
                 2 => sample(calls, || direct::<false>(black_box(q), black_box(index))),
                 3 => if short { sample(calls, || direct::<true>(black_box(q), black_box(index))) }
                      else { sample(calls, || direct::<false>(black_box(q), black_box(index))) },
-                4 => sample(calls, || keys::evaluate(black_box(&order), black_box(&schema.tokens)).1),
-                _ => sample(calls, || keys::evaluate(&black_box(&schema).order(black_box(q)), &schema.tokens).1),
+                4 => sample(calls, || keys::evaluate(black_box(&order), black_box(&schema.tokens)).unwrap_or_else(std::convert::identity)),
+                _ => sample(calls, || keys::evaluate(&black_box(&schema).order(black_box(q)), &schema.tokens).unwrap_or_else(std::convert::identity)),
             };
             println!("{n},{kind},{method},{repeat},{elapsed}");
         }

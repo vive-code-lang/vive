@@ -87,7 +87,6 @@ private def rustResult (payload : Values) (outputs : HostResults) : String × St
   let fields := fun (xs : List (Slot × Nat)) => (xs.map fun (s,i) => field payload s i).unzip
   let (types,values) := fields outputs.yes
   if outputs.no.isEmpty then return ("Option<" ++ tuple types ++ ">", "if out.ok { Some(" ++ tuple values ++ ") } else { None }")
-  if outputs.yes.map Prod.snd == outputs.no.map Prod.snd then return (tuple ("bool" :: types), tuple ("out.ok" :: values))
   let (errors,refusal) := fields outputs.no
   return ("Result<" ++ tuple types ++ ", " ++ tuple errors ++ ">",
     "if out.ok { Ok(" ++ tuple values ++ ") } else { Err(" ++ tuple refusal ++ ") }")

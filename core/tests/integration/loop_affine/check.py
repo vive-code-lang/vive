@@ -118,7 +118,7 @@ fn main() {
             let expected = a.iter().zip(&b[..extent]).take(n)
                 .map(|(x, y)| u64::from(x ^ y)).sum();
             assert_eq!(pairs::evaluate(&a, &b[..extent], n as u64),
-                       (n <= extent, expected));
+                       if n <= extent { Ok(expected) } else { Err(expected) });
         }
     }
     for (rows, cols) in [(0, 4), (4, 0), (1, 1), (4, 2), (3, 3), (9, 5), (8, 7)] {
@@ -132,7 +132,7 @@ fn main() {
                     last = u64::from(a[at]);
                 }
             }
-            assert_eq!(columns::evaluate(&a[..extent], rows as u64, cols as u64), (ok, last));
+            assert_eq!(columns::evaluate(&a[..extent], rows as u64, cols as u64), if ok { Ok(last) } else { Err(last) });
             let mut sum = 0;
             let mut ok = true;
             'scan: for row in 0..rows {
@@ -145,7 +145,7 @@ fn main() {
                     }
                 }
             }
-            assert_eq!(volume::evaluate(&a[..extent], rows as u64, cols as u64), (ok, sum));
+            assert_eq!(volume::evaluate(&a[..extent], rows as u64, cols as u64), if ok { Ok(sum) } else { Err(sum) });
         }
     }
 }

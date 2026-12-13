@@ -164,7 +164,7 @@ impl Host for Binding {
 fn main() {
     for n in [0, 1, 42, u64::MAX] {
         let p = Point { value: n };
-        assert_eq!(evaluate::<Binding>(&p), (true, n));
+        assert_eq!(evaluate::<Binding>(&p), Ok(n));
     }
 }
 '''

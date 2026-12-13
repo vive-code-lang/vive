@@ -63,7 +63,7 @@ end
         implementation=['struct Binding;','impl Host for Binding {']
         implementation += [f'type {name} = ();' for name in types]
         implementation += [f"fn {method}<'call>(_: &'call Self::{name}) -> u64 {{ {i+1} }}" for i,(method,name) in enumerate(methods)]
-        implementation += ['}',f"fn main() {{ assert_eq!(evaluate::<Binding>({', '.join('&()' for _ in records)}), (true,{expected})); }}"]
+        implementation += ['}',f"fn main() {{ assert_eq!(evaluate::<Binding>({', '.join('&()' for _ in records)}), Ok({expected})); }}"]
         rust=Path(tmp)/'names.rs';binary=Path(tmp)/'names'
         rust.write_text(generated+'\n'+'\n'.join(implementation))
         subprocess.run([CORE / "tools/rust_host.py", "rustc", '--edition=2021','-Awarnings',str(rust),'-o',str(binary)],check=True)

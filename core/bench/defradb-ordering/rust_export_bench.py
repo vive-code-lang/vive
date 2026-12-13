@@ -25,14 +25,14 @@ fn main() {
             let order=schema.order(&c.order);
             let mut words=vec![order.len() as u64,schema.tokens.len() as u64];
             words.extend(&order); words.extend(&schema.tokens);
-            assert_eq!(evaluate(&words),(true,compact(&order,&schema.tokens)));
+            assert_eq!(evaluate(&words),Ok(compact(&order,&schema.tokens)));
             for repeat in 0..7 {
                 for j in 0..3 {
                     let method=(j+repeat)%3;
                     let ns=match method {
                         0=>sample(2000000,||code(can_be_ordered_by_index(black_box(&c.order),black_box(&c.index)))),
                         1=>sample(2000000,||compact(black_box(&order),black_box(&schema.tokens))),
-                        _=>sample(2000000,||evaluate(black_box(&words)).1),
+                        _=>sample(2000000,||evaluate(black_box(&words)).unwrap_or_else(std::convert::identity)),
                     };
                     println!("{n},{kind},{method},{repeat},{ns}");
                 }

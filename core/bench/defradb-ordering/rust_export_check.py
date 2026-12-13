@@ -65,12 +65,12 @@ end
         (root / "main.rs").write_text('''include!("nested.rs");
 mod divergent { include!("divergent.rs"); }
 fn main() {
-    let _: fn() -> (bool, u64) = divergent::evaluate;
-    assert_eq!(evaluate(&[], 0), (true, 0));
-    assert_eq!(evaluate(&[7, 11], 2), (true, 12));
-    assert_eq!(evaluate(&[u64::MAX, u64::MAX], 2), (true, 0));
-    assert_eq!(evaluate(&[7], 2), (false, 7));
-    assert_eq!(evaluate(&[], 1), (false, 0));
+    let _: fn() -> Result<u64, u64> = divergent::evaluate;
+    assert_eq!(evaluate(&[], 0), Ok(0));
+    assert_eq!(evaluate(&[7, 11], 2), Ok(12));
+    assert_eq!(evaluate(&[u64::MAX, u64::MAX], 2), Ok(0));
+    assert_eq!(evaluate(&[7], 2), Err(7));
+    assert_eq!(evaluate(&[], 1), Err(0));
 }
 ''')
         subprocess.run([CORE / "tools/rust_host.py", "rustc", "--edition=2021", "-Awarnings", "-Copt-level=3",

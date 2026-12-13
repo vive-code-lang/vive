@@ -3419,8 +3419,7 @@ declaration order. The Rust return type depends on the two ordered lists.
 | Result slots | Rust return |
 | --- | --- |
 | Refusal has no result | `Option<Success>`, including `Option<()>` when both lists are empty |
-| Both exits have the same nonempty list of slots | A tuple beginning with the boolean status, followed by those values |
-| Refusal has results and the lists differ | `Result<Success, Refusal>` |
+| Refusal has results | `Result<Success, Refusal>`, even when the same slots supply both payloads |
 
 An inline result can be a scalar, fixed array, record or variant. Every nested
 type must admit copying and forgetting. Record fields must be open to the

@@ -117,13 +117,12 @@ shared reference. The supplied DefraDB bindings are direct field projections;
 the compiler does not establish this property for arbitrary host code.
 There is no new Lean proof of native correspondence or general Rust ABI layout.
 
-From the repository root, fetch the pinned DefraDB sources, then export the checked ordering worker.
+From the repository root, export the bundled [ordering worker](host.vive).
 
 ```sh
-./benchmarks/bench inputs defradb
 cd core
 lake build nativeC
-tools/rust_host.py export ../ports/defradb/index_order_prefix/ordering.vive ordering_host > generated.rs
+tools/rust_host.py export bench/defradb-ordering/host.vive ordering_host > generated.rs
 ```
 
 If the pinned Lean distribution's bundled linker produces an executable that
@@ -132,16 +131,17 @@ distribution's `lib` directory on `LIBRARY_PATH`. This uses the system linker;
 it does not change the generated Rust or its runtime dependencies.
 
 Implement its `Host` trait for the existing Rust types and call
-`evaluate::<YourHost>(order, index)`. The returned pair is execution success
-and the existing decision code: 0 rejects, 1 is forward, 2 is reverse. The host
-implementation only exposes fields; it does not compute that decision.
+`evaluate::<YourHost>(order, index)`. Match `Ok(0)` for an unsuitable index,
+`Ok(1)` for forward and `Ok(2)` for reverse. A refused call returns
+`Err(code)`. The host supplies the fields that Vive compares.
 
 Host names that conflict with Rust keywords or identifier syntax receive an
 encoded spelling. Accessors with colliding lowercase names encode the record
 and field separately. Ordinary names keep their spelling; the generated trait
 is the binding interface. No name conversion runs in the compiled program.
 
-`host_check.py` compares original-name cases using local structural fixtures;
+`host_check.py` compares original-name cases using local structural fixtures
+and port sources from `./benchmarks/bench inputs defradb`.
 `host_admission_check.py` exercises type, bounds-edge, write and borrow-escape
 rejections. Actual query-crate integration and root/child planner measurements
 are maintained separately by the DefraDB workstream. Prepared-input timing

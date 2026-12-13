@@ -52,8 +52,7 @@ def install(storage, route, port, writer):
     reader = (control(port / "uvarint/read.vive", "read_uvarint")
               if route == "core" else (HERE / "source.vive", "read"))
     module = generate(bindings, "vive_key_read", *reader)
-    decode = ('let (complete, width, value) = vive_key_read::evaluate(buf);\n'
-              '    complete.then_some((width as usize, value))' if route == "core" else
+    decode = ('vive_key_read::evaluate(buf).ok().map(|(width, value)| (width as usize, value))' if route == "core" else
               'let (tag, width, value) = vive_key_read::evaluate(buf).expect("checked key reader trapped");\n'
               '    (tag == 1).then_some((width as usize, value))')
     signature = "pub(crate) fn read_uvarint(buf: &[u8]) -> Option<(usize, u64)>"
@@ -63,7 +62,9 @@ def install(storage, route, port, writer):
             modules = generate(bindings, "vive_key_encode", *control(port / "uvarint/encode.vive", "encode_uvarint"))
             host = (port / "uvarint/binding.rs").read_text()
             start = host.index("pub fn encode_uvarint_ascending(")
-            encode = host[start:host.index("\n}", start) + 2].replace("encode::evaluate", "vive_key_encode::evaluate")
+            encode = host[start:host.index("\n}", start) + 2].replace(
+                "(_, prefix, payload, width) = encode::evaluate(value)",
+                "(prefix, payload, width) = vive_key_encode::evaluate(value).unwrap()")
         else:
             modules = "\n".join(generate(bindings, "vive_key_" + name, HERE / "writer/source.vive", name)
                                 for name in ("width", "write"))
