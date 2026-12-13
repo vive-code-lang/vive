@@ -135,7 +135,16 @@ theorem qualified {s : Callables} {t : Surface.Token}
     (owned : s.scopeAt? t.toSite = some scope)
     (bound : scope.imports.contains root) :
     s.receiverTarget? (m := Except String) t cursor typeOf indexedType = .ok none := by
-  simp [Callables.receiverTarget?,member,parts,owned,bound]
+  simp [Callables.receiverTarget?,Callables.moduleQualifier,member,parts,owned,bound]
   rfl
+
+/-- The same qualification prevents a nested call from writing to a local byte view. -/
+theorem qualified_write {s : Callables} {t : Surface.Token}
+    (parts : t.text.splitOn "." = [root,"write"])
+    (owned : s.scopeAt? t.toSite = some scope)
+    (bound : scope.imports.contains root) :
+    s.byteWriter? (m := Except String) t place typeOf = .ok none := by
+  by_cases writer : t.text.endsWith ".write"
+  all_goals simp [Callables.byteWriter?,Callables.moduleQualifier,writer,parts,owned,bound] <;> rfl
 
 end ViveProofs.CoreSyntax.Import.Methods

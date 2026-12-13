@@ -90,7 +90,7 @@ def requireMethod (s : Callables) (path : String) (site : Site) (ty method : Str
 def writesBytes (s : Callables) (site : Site) (ty method : String) : Bool :=
   method == "write" && s.storageType? ty == some .mutbytes && (s.selectedMethod? (s.scopeAt? site) method).isNone
 
-private def moduleQualifier (s : Callables) (site : Site) (root : String) : Bool :=
+def moduleQualifier (s : Callables) (site : Site) (root : String) : Bool :=
   match s.scopeAt? site with
   | some scope => scope.imports.contains root
   | none => s.fileScope.any (·.qualifiers.contains root)
