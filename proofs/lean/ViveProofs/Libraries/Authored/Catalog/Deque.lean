@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Catalog.Projection
+import ViveProofs.Libraries.Authored.DequeTransfer.Append
+import ViveProofs.Libraries.Authored.DequeTransfer.Split
 import Vive.Compiler.Correspondence.Equality
 import Vive.Core.Reference.Library.WordDeque.Init.Reader
 import Vive.Core.Reference.Library.WordDeque.Reserve.Reader
@@ -45,6 +47,17 @@ def init := project (model "Init.Request.spec" "Creates an empty ring at the lea
 def reserve (q : Reserve.Operation) (mode : String) : Rule :=
   ⟨model "Reserve.Operation.spec" ("Reserves the additional room with "++mode++" growth") alloc account,
     _,.counted,q.spec true,fun p proc => Reserve.worker? p proc q⟩
+def append := rule "ViveProofs.Libraries.Authored.DequeTransfer.Append.spec"
+  "Two valid word rings with independently wrapped allocations"
+  "Concatenates the sequences, retaining the emptied donor's head and capacity"
+  "An unrepresentable length or allocation denial preserves both rings"
+  "Accounts for receiver growth before moving any resident" "donor length"
+  DequeTransfer.Append.spec DequeTransfer.Append.read?
+def splitOff := rule "ViveProofs.Libraries.Authored.DequeTransfer.Split.spec" ring
+  "Keeps the prefix in place and returns the suffix in a fresh ring"
+  "An invalid position or allocation denial retains the entire ring"
+  "Accounts for the suffix allocation and preserves the split index" "suffix length"
+  DequeTransfer.Split.spec DequeTransfer.Split.read?
 def read (q : Read.Query) (result : String) (layout : Layout) :=
   project (model "Read.Query.spec" result (if q=.get then bad else always) (if q=.release then dispose else readOnly))
     layout q.spec (fun p => Read.cases_ p q)
@@ -131,6 +144,8 @@ def discard := project (model "Drain.discard" "Consumes remaining items, closes 
 
 def base : String → Option Rule
   | "deque_init" => some init
+  | "deque_append" => some append
+  | "deque_split_off" => some splitOff
   | "deque_reserve" => some (reserve .reserve "geometric")
   | "deque_reserve_exact" => some (reserve .exact "exact")
   | "deque_len" => some (read .len "Returns the length" (scalar 1 true))

@@ -15,6 +15,7 @@ import ViveProofs.Libraries.Authored.Joining
 import ViveProofs.Libraries.Authored.Decision
 import ViveProofs.Libraries.Authored.DequeProtocol.Family
 import ViveProofs.Libraries.Authored.DequeFilter.Family
+import ViveProofs.Libraries.Authored.DequeTransfer.Family
 import ViveProofs.Libraries.Authored.Separator
 import ViveProofs.Libraries.Authored.MutableRing
 import ViveProofs.Libraries.Authored.FixedRows
@@ -369,6 +370,12 @@ constructors with their exact representability checks.
     ring contains the kept values followed by the untouched originals
     in logical order. Early close takes at most seven Reference
     instructions plus eight per original moved across a gap.
+
+    `DequeTransfer` covers the checked word append and split workers,
+    including capacity selection, refused allocation and every move
+    between the two circular backings. `Family.restore` appends a
+    newly split suffix back into the prefix. This recovers the original
+    ring and leaves the suffix allocation empty without further growth.
 
     `DequeKeys.Member.run` follows the checked calls to split the deque
     and search its two physical runs. It returns 1 exactly when a logical

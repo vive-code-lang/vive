@@ -35,7 +35,7 @@ private theorem route (b : Kernel q) (c : Cursor) :
   have test : runOp pol (state s s.left) m (.cmp .eq (.reg 4) (.reg 5))=
       .ok ⟨decide (s.src=s.dst),state s s.left,m⟩ := by
     change Except.ok (Effect.mk (IR.Cmp.eq.eval s.src.toUInt64 s.dst.toUInt64) _ _)=_
-    rw [compare (Scan.bounded _ v.bound) (Scan.bounded _ (Nat.le_trans v.order v.bound))]
+    rw [WordDeque.equals (Scan.bounded _ v.bound) (Scan.bounded _ (Nat.le_trans v.order v.bound))]
   by_cases eq : s.src=s.dst
   · have no : ¬(s.active ∧ s.gap) := fun h => ((v.moving h.1).mpr h.2) eq
     have clear : runOp pol (state s s.left) m (.set 6 (.lit 0))=.ok ⟨true,state s 0,m⟩ := rfl

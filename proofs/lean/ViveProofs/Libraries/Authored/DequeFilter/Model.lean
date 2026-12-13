@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Collection.Ring.Request
+import ViveProofs.Libraries.Authored.RingAdvance
 
 /-! Read and write are logical offsets from the original head. Their
     difference counts vacancies between the retained prefix and the
@@ -62,11 +63,8 @@ theorem Valid.limit : s.count≤s.ring.len := by
 
 omit v in
 theorem follows (r : Ring.Request) (a : i<r.ring.len) :
-    Cycle.next r.ring.cap (r.ring.bucket i)=r.ring.bucket (i+1) := by
-  have h := r.valid.headed a
-  have l := r.valid.length
-  unfold Cycle.next Ring.Data.bucket Cycle.after
-  split <;> split <;> split <;> omega
+    Cycle.next r.ring.cap (r.ring.bucket i)=r.ring.bucket (i+1) :=
+  RingAdvance.follows (r.valid.headed a) (Nat.lt_of_lt_of_le a r.valid.length)
 omit v in
 theorem bounded (r : Ring.Request) (a : i≤r.ring.len) : r.ring.bucket i<2^64 := by
   have h := r.valid.head_le
