@@ -183,7 +183,8 @@ list. The list includes declared bounds and inferred obligations on the
 caller, including those forwarded by private helpers. Requirements and
 the types they expose contribute to the fingerprint. An obligation that
 depends on a hidden implementation can name the public call as
-`selectedCall`.
+`selectedCall`. The header-only `signature` query reports any written
+bounds on remaining parameters in `type_bounds`.
 
 The `domains` object describes named integer domains in the public frames
 and reachable field types. Each interval has inclusive `bounds`. Each

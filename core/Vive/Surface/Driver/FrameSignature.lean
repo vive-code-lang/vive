@@ -3,6 +3,8 @@ import Vive.Identifier.Fresh
 import Vive.Identifier.Qualified
 import Vive.Frontend.Header
 import Vive.Surface.Spelling
+import Vive.Core.Requirements.Predicate
+import Vive.Source.Targets
 import Vive.Surface.Frame.Family.Collection
 import Vive.Surface.Frame.CallScope
 import Vive.Surface.Frame.Logical.Header
@@ -157,6 +159,8 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
     file := orig.file.getD "<source>"
     line := orig.number, column := orig.column
     typeParams := c.typeParams
+    typeBounds := c.declaredBounds.filterMap fun (k,n) =>
+      if c.typeParams.contains n then some (n,(Core.Requirements.propertyOf k).name) else none
     effects := if c.frame.spawn? == some true then ["spawn"] else []
     parameters := c.inputs.map fun f =>
       let (name,ty) := visible f

@@ -34,6 +34,7 @@ structure Callable where
   instance? : Option Nat := none
   typeParams : List String
   frame : Source.Signature
+  declaredBounds : List (Core.TypeBound × String) := []
   deriving Inhabited
 
 /-- The receiver fixes these arguments, in the interface's declaration order. -/
@@ -78,7 +79,7 @@ def ofProcedure (origin : Source.Line) (proc : Source.Procedure) : Except String
     | .ok d => pure d
     | .error reason => declarationError origin "S_TYPE" reason
   checkName origin d.name
-  return (d.name, {modulePath := origin.file,origin,typeParams := d.params,frame := proc.frame})
+  return (d.name, {modulePath := origin.file,origin,typeParams := d.params,frame := proc.frame,declaredBounds := d.bounds})
 
 def logical (c : Callable) := c.frame.logical.isSome
 

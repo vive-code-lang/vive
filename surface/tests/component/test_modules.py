@@ -30,6 +30,11 @@ class Modules(unittest.TestCase):
         fields['files']['model.vive'] = fields['files']['model.vive'].replace('inspect', 'helper')
         self.assertEqual(request('api', entry='query', **fields), after)
 
+    def test_signature_keeps_declared_bounds_while_a_body_is_unfinished(self):
+        fields = dict(path='draft.vive', source='pub fn cast<X:integer,Y:float>(x:X):Y => missing(x)?')
+        sig, = request('signature', entry='cast', **fields)['signatures']
+        self.assertEqual(sig['type_bounds'], {'X': 'integer', 'Y': 'float'})
+
     def test_imported_value_helpers_preserve_local_frame_names(self):
         fields = dict(path='root.vive', files={
             'helpers.vive': 'pub fn identity(b:bool):bool => b',

@@ -478,6 +478,8 @@ For `pub fn raw<T:integer>(x:T):word => x.bits`, choose `--entry raw`.
 The function lists `T` in `type_params`. Its `requires` list includes
 both `integer` and `integerWidth`, so a widthless interval cannot call
 it. Forwarding through a private helper carries the same requirement.
+While editing, `signature FILE --entry raw` shows the written bound in
+`type_bounds` without checking the body.
 
 The `domains` object gives integer bounds or storage. The
 `nominals` array shows readable fields, ordered variant cases and whether
