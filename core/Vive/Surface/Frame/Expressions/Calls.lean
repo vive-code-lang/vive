@@ -319,7 +319,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       names := names.insert f.name f.name
       continue
     if let some (.window root site first count) := range then
-      unless (← get).cursor.logicalFrame && (mode.isEmpty || mode == "edit") do
+      unless mode.isEmpty || mode == "edit" do
         problem (site.token "[") "expected a window argument with offset and count"
       discard <| callInputPlace? t callee f a.site arg mode
       let projected := (root matches .window ..) || (← heldDescriptor? root).isSome || (← byteProjection? root).isSome

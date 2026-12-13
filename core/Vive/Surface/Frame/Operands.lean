@@ -107,7 +107,7 @@ def movedOutput? : Parse (Option Token) := do
 
 def resultOperand : Parse Expr := do
   unless ← expandsAt 0 do return ← valueExpression
-  let e ← scopedValue (Surface.Parser.argument true)
+  let e ← scopedValue Surface.Parser.argument
   if operandRange? e matches some .scope then
     Surface.syntaxError (e.site.token "..") "expected a scalar literal or source place after '..'"
   return e
@@ -137,21 +137,20 @@ def parsePlaceOperand (operand : List String → Parse String) : Parse CallOpera
   let start ← Surface.peek
   let root ← operand ["[",",",")"]
   unless ← Surface.accept "[" do return .place root
-  let sub ← Parser.subscript true Surface.expression <* Surface.expect "]"
+  let sub ← Parser.subscript Surface.expression <* Surface.expect "]"
   match sub with
   | .window first count => return .window root first count
   | .index i =>
     let parts := root.splitOn "."
     let base := parts.tail.foldl (fun e n => Expr.field e (start.toSite.token n))
       ((← get).placeExpr (start.toSite.token parts.head!))
-    return .resident (← Parser.postfix true (.index base start.toSite i))
+    return .resident (← Parser.postfix (.index base start.toSite i))
 
 /-- Recognize a complete expression between operand separators. Names
     and their existing selectors use the place grammar. -/
 def computedOperand? : Parse (Option Expr) := do
-  unless (← get).logicalFrame &&
-      (![",",")"].contains (← Surface.peekAt 1).text || booleanWord (← Surface.peek).text) do return none
-  let e ← if (← Surface.peek).text == ".." then Parser.argument true else Surface.expression
+  unless (![",",")"].contains (← Surface.peekAt 1).text || booleanWord (← Surface.peek).text) do return none
+  let e ← if (← Surface.peek).text == ".." then Parser.argument else Surface.expression
   if [",",")"].contains (← Surface.peek).text &&
       (compoundOperand e || (operandRange? e matches some (.fields ..))) then return some e
   return none
@@ -173,7 +172,7 @@ def parseMarkedOperand (operand : List String → Parse String := parseWord) : P
 
 def frameActual (operand : List String → Parse String) : Parse FrameActual := do
   let cursor ← get
-  let label ← if cursor.logicalFrame && cursor.hasOperandLabel then do
+  let label ← if cursor.hasOperandLabel then do
       let (key,_) ← Parser.operandLabel
       pure (some key)
     else pure none

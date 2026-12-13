@@ -1,15 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Total.Bodies
+import ViveProofs.Parser.Total.Loops
 
 /-! Finiteness of primary forms, suffix chains and membership lists
-    when their recursive value and block reads are defined. -/
+    when their recursive expression reads are defined. -/
 namespace ViveProofs.Parser.Total
 open Vive.Surface
 open scoped Pass.Recursion
 
-private theorem After.literalHead (tok : Token) (flag : Bool)
+private theorem After.literalHead (tok : Token)
     (allowed : tok.text.front.isDigit ∨ tok.text = "true" ∨ tok.text = "false") :
-    After base (Vive.Surface.Parser.primary tok flag tok.text) := by
+    After base (Vive.Surface.Parser.primary tok tok.text) := by
   rcases allowed with digit | word | word
   · rw [Vive.Surface.Parser.primary] <;> try solve | intro h; rw [h] at digit; contradiction
     simp only [digit,↓reduceIte]
@@ -20,7 +20,7 @@ private theorem After.rangeSource (term : Terminal base.tokens) : After base Viv
   unfold Vive.Surface.Parser.rangeSource
   resolve After.repeatedEnd, term.last
 
-private theorem After.argument (term : Terminal base.tokens) (reads : Readers base) (flag) : After base (Vive.Surface.Parser.argument flag) := by
+private theorem After.argument (term : Terminal base.tokens) (reads : Readers base) : After base (Vive.Surface.Parser.argument) := by
   have e := reads.value 1 (by decide)
   rw [Vive.Surface.Parser.argument]
   apply After.bind _ _ After.get
@@ -55,7 +55,7 @@ private theorem After.argument (term : Terminal base.tokens) (reads : Readers ba
       by_cases valid : (tok.text.front.isDigit || (!neg && (tok.text == "true" || tok.text == "false"))) = true
       · simp only [valid, ↓reduceIte, pure_bind]
         simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at valid
-        have h := literalHead tok flag (base:=base) (valid.imp_right And.right)
+        have h := literalHead tok (base:=base) (valid.imp_right And.right)
         exact After.bind _ _ h (fun _ => After.pure _)
       · simp only [valid, ↓reduceIte]
         intro s hs
@@ -89,15 +89,14 @@ private theorem After.brackets (term : Terminal base.tokens) (val : After (Parse
   · intro items; exact After.pure _
 
 theorem After.primary (term : Terminal base.tokens) (reads : Readers (Parser.advance base))
-    (tok flag word) : After base (Vive.Surface.Parser.primary tok flag word) := by
+    (tok word) : After base (Vive.Surface.Parser.primary tok word) := by
   have inside : Terminal (Parser.advance base).tokens := term
   have e := reads.value 1 (by decide)
   have x := reads.value 12 (by decide)
-  have b := reads.body
   rw [Vive.Surface.Parser.primary.eq_def]
   unfold Vive.Surface.Parser.arguments Vive.Surface.Parser.commaList
   split
-  all_goals try solve | resolve leading, After.arms, After.argument, forward.argument, After.brackets
+  all_goals try solve | resolve leading, After.argument, forward.argument, After.brackets
   split
   · resolve After.number
   split
@@ -106,7 +105,7 @@ theorem After.primary (term : Terminal base.tokens) (reads : Readers (Parser.adv
   · resolve After.number
   apply namedStart
   intro _
-  resolve After.application, After.recordCall, After.argument, forward.argument
+  resolve After.application, After.argument, forward.argument
 
 theorem After.membership (term : Terminal base.tokens) (reads : Readers base)
     (tok lhs) : After base (Vive.Surface.Parser.membership tok lhs) := by
@@ -127,10 +126,10 @@ private theorem Shortens.select (word : String) (yes no : Token → Parse (ForIn
   · exact other s a t term ((reads_bind ..).mpr ⟨_,_,reads_peek.mpr ⟨rfl,rfl⟩,h⟩)
 
 theorem After.postfix (term : Terminal base.tokens) (reads : Readers base)
-    (logical value) : After base (Vive.Surface.Parser.postfix logical value) := by
+    (value) : After base (Vive.Surface.Parser.postfix value) := by
   have val := reads.value 1 (by decide)
   rw [Vive.Surface.Parser.postfix]
   unfold Vive.Surface.Parser.subscript Vive.Surface.Parser.windowPrefix? Vive.Surface.Parser.selectMember Vive.Surface.Parser.arguments Vive.Surface.Parser.commaList
-  resolve seqLeft_eq_bind, Option.forall, and_self, Shortens.select, Consumes.first, After.application, After.recordCall, After.argument, forward.argument, advances_recordCall, advances_application
+  resolve seqLeft_eq_bind, Option.forall, and_self, Shortens.select, Consumes.first, After.application, After.argument, forward.argument, advances_application
 
 end ViveProofs.Parser.Total

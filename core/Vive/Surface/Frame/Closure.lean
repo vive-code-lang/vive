@@ -28,7 +28,7 @@ private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token
     editor?, blockValue? := editor?.map fun _ => .resident
     reserved := s.reserved.union outer, logical, calls := s.calls
     tables := s.tables, codes := s.codes, shapes := s.shapes, placeTypes := s.placeTypes
-    cursor := {path := s.cursor.path,tokens,placeNames := scope.union lexical,logicalFrame := true,
+    cursor := {path := s.cursor.path,tokens,placeNames := scope.union lexical,
                values? := s.cursor.values?, scalarEndpoint? := s.cursor.scalarEndpoint?}
   }
   let child := fields.foldl (fun st (alias,path) => st.bindPlace alias path) child

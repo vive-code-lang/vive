@@ -23,7 +23,7 @@ private def initializer : Parse Expr := do
   valueExpression
 
 def writeValue : Parse (Option Token × Expr) := do
-  let op ← Surface.Parser.assignmentOp false
+  let op ← Surface.Parser.assignmentOp
   return (op,← initializer)
 
 structure Span where
@@ -156,7 +156,7 @@ def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token)
   if i < ts.size then
     if ts[i]!.text == "." && ts[i+1]?.any (·.text == "=") then
       let start := statementStart ts i
-      match callAssignment i {path,tokens:=ts,pos:=start,logicalFrame:=true} with
+      match callAssignment i {path,tokens:=ts,pos:=start} with
       | .error e _ => .error e
       | .ok (target,indices,args) c =>
         let (dest,initial) := capture ts target #[] (out ++ ts.extract copied start) indices
@@ -168,7 +168,7 @@ def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token)
       let acc := ((out ++ ts.extract copied (i+1)).push (token "=")).push (token "1")
       scan path ts (i+2) (i+2) acc
     else if Calls.recordUpdate ts i ts.size && atHead ts i then
-      match read {path,tokens:=ts,pos:=i,logicalFrame:=true} with
+      match read {path,tokens:=ts,pos:=i} with
       | .error e _ => .error e
       | .ok fields c => do
         let (dest,initial) := capture ts fields.target #[] (out ++ ts.extract copied i) fields.indices

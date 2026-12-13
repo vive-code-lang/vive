@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Grammar.Shapes
-import ViveProofs.Parser.TypeSyntax
+import ViveProofs.Parser.Path.Syntax
 
 /-! A constant is a byte, number, or a possibly qualified symbol.
     Static rows can also contain individual infix operators.
@@ -26,7 +26,7 @@ private theorem keySyntax (h : IndexKey s v t) (valid : Schema g) (src : Input s
   split at h
   · obtain ⟨family,_,_,fields,colon,second,member,_,rfl⟩ := h
     have suffix := (Syntax.literal colon).seq ((Syntax.literal second).seq (name valid member))
-    have path := (name valid family).seq (fields.grammar src.plain.advance)
+    have path := (name valid family).seq (fields.grammar)
     have book := path.grant (valid.cells "catalog-name" symbol (by simp [values]))
     have label := book.seq (suffix.grant (valid.cells "relative-code" _ (by simp [values])))
     have full := label.grant (valid.cells "code-value" _ (by simp [values]))
@@ -58,7 +58,7 @@ private theorem selections (h : Indices bare stem s v t) (valid : Schema g) (inp
     obtain ⟨_,address,pos⟩ := indexSyntax index valid input.advance
     have start := (input.advance.span index.span).advance
     exact ((Syntax.literal mark).seq (address.seq (pos.seq ((Syntax.literal close).seq
-      (fields.grammar start.plain))))).more (ih (start.span fields.span))
+      (fields.grammar))))).more (ih (start.span fields.span))
 
 private theorem reference (valid : Schema g) (input : Input u) (stem : Syntax g symbol s u) (q : Qualified bare key u v t) :
     Syntax g (ref "family-symbol") s t := by
@@ -66,7 +66,7 @@ private theorem reference (valid : Schema g) (input : Input u) (stem : Syntax g 
   split at q
   next mark =>
     obtain ⟨colon,member,_,fields,_⟩ := q
-    have suffix := fields.grammar (g:=g) input.plain.advance.advance.advance
+    have suffix := fields.grammar (g:=g)
     rcases member with star | id
     · have form := stem.seq ((Syntax.literal mark).seq ((Syntax.literal colon).seq ((Syntax.literal star).seq suffix)))
       exact form.grant (valid.cells _ (qualified (literal "*")) (by simp [values]))
@@ -85,7 +85,7 @@ theorem value (valid : Schema g) (input : Input s) (h : Value s v t bare) : Synt
   next id =>
     obtain ⟨xs,u,fields,member⟩ := h
     simp [Vive.Surface.Frame.Family.placeCell,atom.separate] at id
-    have key := (name valid (atom.name (by simp [Vive.Surface.Frame.Family.indexSymbol,id]))).seq (fields.grammar input.plain.advance)
+    have key := (name valid (atom.name (by simp [Vive.Surface.Frame.Family.indexSymbol,id]))).seq (fields.grammar)
     exact (reference valid (input.advance.span fields.span) key member).grant (valid.cells _ _ (by simp [values]))
   next =>
     rw [←h.2.2]

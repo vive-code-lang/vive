@@ -9,7 +9,7 @@ import ViveProofs.Parser.Arguments.Fill
 
 namespace ViveProofs.Parser
 open Vive.Surface
-open Vive.Surface.Parser (applicationName primary recordCall)
+open Vive.Surface.Parser (applicationName primary)
 open Pass.Recursion (loop)
 open scoped Pass.Recursion
 
@@ -19,18 +19,9 @@ inductive Arguments (child : ExprRule) (s : Cursor) : Array Expr → Cursor → 
   | nonempty (first : (token s).text ≠ ")") (items : Separated (child 1) s args.toList t)
       (close : (token t).text = ")") : Arguments child s args (advance t)
 
-def recording (name : Token) (s : Cursor) :=
-  {s with collectedCalls := s.collectedCalls.map (name.text :: ·)}
-
-theorem recording_span (name : Token) (s : Cursor) : Span s (recording name s) := ⟨rfl, Nat.le_refl _⟩
-
 /-- Reading a qualified spelling preserves resolution from its first token. -/
 theorem Span.fieldExpr (h : Span s t) (n : Token) (xs : Array Token) (after : Nat) :
     t.fieldExpr n xs after = s.fieldExpr n xs after := congrArg (·.fieldExpr n xs after) h.same
-
-private theorem ordinary_fields {s : Cursor} (h : s.logicalFrame = false) (n : Token) (xs : Array Token) :
-    s.fieldExpr n xs after = xs.foldl Expr.field (s.placeExpr n) := by
-  simp [Cursor.fieldExpr, Cursor.endpoint?, h, Id.run]
 
 theorem place_shadows_endpoint {s : Cursor} (n : Token) (xs : Array Token)
     (place : s.hasPlace n.text = true) :
@@ -40,7 +31,7 @@ theorem place_shadows_endpoint {s : Cursor} (n : Token) (xs : Array Token)
 /-- Resolved endpoints expand at the use site. Integer endpoints synthesize
     a signed literal, and floating endpoints preserve their width and bits. -/
 theorem endpoint_literal {s : Cursor} (n key : Token) (v : ScalarEndpoint)
-    (logical : s.logicalFrame = true) (free : s.hasPlace n.text = false)
+    (free : s.hasPlace n.text = false)
     (member : NumericMember.named? key.text = some property)
     (endpoint : s.scalarEndpoint? n.text property = some v)
     (direct : key.text ≠ "bits") :
@@ -88,15 +79,6 @@ theorem place_bare (s : Cursor) (t : Token) :
           simp [PlaceIndex.expression,Expr.bareName?,alias,Token.toSite,Token.constructorName]
     exact items path.items _ (keep path.fields _ rfl)
 
-inductive Reference (child : ExprRule) (s : Cursor) : Expr → Cursor → Prop
-  | fields (root : Named s (token s).text) (links : Fields (advance s) xs t)
-      (end_ : (token t).text ≠ "(") :
-      Reference child s (xs.foldl Expr.field (s.placeExpr (token s))) t
-  | call (root : Named s (token s).text) (links : Fields (advance s) xs u)
-      (open_ : (token u).text = "(")
-      (values : Arguments child (recording (callName (token s) xs.toArray) (advance u)) args t) :
-      Reference child s (.call (callName (token s) xs.toArray) args) t
-
 theorem Lifts.arguments {child other : ExprRule} (f : Lifts (child 1) (other 1) lo hi) :
     Lifts (Arguments child) (Arguments other) lo hi := by
   intro s x t h
@@ -105,90 +87,12 @@ theorem Lifts.arguments {child other : ExprRule} (f : Lifts (child 1) (other 1) 
   | nonempty start args close =>
     exact ((f.separated args).after .advance).map fun xs => .nonempty start xs close
 
-theorem Lifts.reference {child other : ExprRule} (f : Lifts (child 1) (other 1) (advance lo) hi) :
-    Lifts (Reference child) (Reference other) lo hi := by
-  intro s x t h
-  cases h with
-  | fields root names end_ => exact .known (Span.advance.trans names.span) (.fields root names end_)
-  | call root names open_ args =>
-    exact ((f.arguments args).before ((names.span.trans .advance).trans (recording_span _ _))).lead.map
-      fun values => .call root names open_ values
-
-private theorem ordinary (h : s.logicalFrame = false) : applicationName root s = .ok root s := by
-  simp only [applicationName, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, peek_eq, h]
-  rfl
-
-private theorem recording_eq (s : Cursor) : recordCall name s = .ok () (recording name s) := by
-  simp only [recordCall, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get]
-  cases hit : s.collectedCalls
-  · simp only [recording, hit, Option.map_none]
-    cases s
-    cases hit
-    rfl
-  · simp only [recording, hit, Option.map_some]
-    rfl
-
 private def field (xs : Array Token) : Parse (ForInStep (Array Token)) := do
   if ← accept "." then return .yield (xs.push (← applicationName (← identifier)))
   return .done xs
 
-private theorem field_iff (plain : s.logicalFrame = false) :
-    Reads (field xs) s result t ↔
-      if (token s).text = "." then
-        Named (advance s) (token (advance s)).text ∧ result = .yield (xs.push (token (advance s))) ∧
-          t = advance (advance s)
-      else result = .done xs ∧ t = s := by
-  have same (root) : applicationName root (advance (advance s)) = .ok root (advance (advance s)) :=
-    ordinary plain
-  unfold field
-  rw [accept_bind]
-  simp only [reads_bind, accept_bind, reads_identifier, reads_pure, pure_bind, ↓reduceIte,
-    Bool.false_eq_true, and_assoc, exists_and_left, exists_eq_left']
-  by_cases dot : (token s).text = "." <;>
-    simp [dot, Reads, same, and_assoc, exists_and_left] <;> simp [and_assoc, and_comm, and_left_comm, eq_comm]
-
-private theorem fields_sound (steps : Steps (fun xs => Reads (field xs)) first s xs t)
-    (plain : s.logicalFrame = false) : ∃ rest, Fields s rest t ∧ xs.toList = first.toList ++ rest := by
-  induction steps with
-  | done stop =>
-    have h := (field_iff plain).mp stop
-    split at h
-    · simp at h
-    · rename_i end_
-      obtain ⟨eq, rfl⟩ := h
-      cases ForInStep.done.inj eq
-      exact ⟨[], .stop end_, by simp⟩
-  | more step _ ih =>
-    have h := (field_iff plain).mp step
-    split at h
-    · rename_i dot
-      obtain ⟨name, eq, rfl⟩ := h
-      cases ForInStep.yield.inj eq
-      obtain ⟨rest, tail, same⟩ := ih plain
-      exact ⟨_, .cons dot name tail, by simpa [List.append_assoc] using same⟩
-    · simp at h
-
-private theorem Fields.complete (h : Fields s rest t) (first : Array Token) (plain : s.logicalFrame = false) :
-    Steps (fun xs => Reads (field xs)) first s (first.toList ++ rest).toArray t := by
-  induction h generalizing first with
-  | stop e => simpa using Steps.done ((field_iff plain).mpr (by simp [e]))
-  | @cons s _ _ dot name _ ih =>
-    have next := ih (first.push (token (advance s))) plain
-    simpa [List.append_assoc] using Steps.more ((field_iff plain).mpr (by simp [dot, name])) next
-
-private theorem fields_iff (plain : s.logicalFrame = false) :
-    Reads (loop field #[]) s xs t ↔ Fields s xs.toList t := by
-  rw [loop_iff]
-  constructor
-  · intro h
-    obtain ⟨_, tail, eq⟩ := fields_sound h plain
-    rw [eq]
-    exact tail
-  · intro h
-    simpa using h.complete #[] plain
-
-theorem Lifts.callActual {child other : ExprRule} (f : Lifts (child 1) (other 1) lo hi) (mode) :
-    Lifts (CallActual mode child 1) (CallActual mode other 1) lo hi := by
+theorem Lifts.callActual {child other : ExprRule} (f : Lifts (child 1) (other 1) lo hi) :
+    Lifts (CallActual child 1) (CallActual other 1) lo hi := by
   intro s x t h
   unfold CallActual at h ⊢
   split <;> rename_i selected <;> simp only [selected,Bool.false_eq_true,↓reduceIte] at h
@@ -198,13 +102,13 @@ theorem Lifts.callActual {child other : ExprRule} (f : Lifts (child 1) (other 1)
   · exact .known h.span h
   · exact f h
 
-private theorem list_iff : Reads (Parser.commaList (Parser.argument mode)) s xs t ↔
-    Separated (CallActual mode ReadExpr 1) s xs.toList t := by
+private theorem list_iff : Reads (Parser.commaList Parser.argument) s xs t ↔
+    Separated (CallActual ReadExpr 1) s xs.toList t := by
   rw [commaList_iff]
   exact ⟨fun h => h.map (fun _ _ _ => argument_iff.mp), fun h => h.map (fun _ _ _ => argument_iff.mpr)⟩
 
-private theorem arguments_iff : Reads (Parser.arguments (Parser.argument mode)) s xs t ↔
-    Arguments (CallActual mode ReadExpr) s xs t := by
+private theorem arguments_iff : Reads (Parser.arguments Parser.argument) s xs t ↔
+    Arguments (CallActual ReadExpr) s xs t := by
   simp [Parser.arguments, list_iff, and_assoc, exists_and_left]
   constructor
   · rintro (⟨start,_,_,items,close,rfl,rfl⟩ | ⟨close,rfl,rfl⟩)
@@ -222,70 +126,36 @@ private theorem ite_bind {cond : Prop} (p q : Parse α) (f : α → Parse β) [D
 def headWords := ["[", ".", "..", "if", "!", "-", "~", "match", "await", "spawn", "true", "false", "("]
 
 private theorem implementation {word : String} (name : word ∉ headWords) (digit : tok.text.front.isDigit = false)
-    (plain : (mode && Vive.Core.ByteLiterals.quoted tok.text) = false) :
-    primary tok mode word = (do
+    (plain : Vive.Core.ByteLiterals.quoted tok.text = false) :
+    primary tok word = (do
       let root ← applicationName (← identifier)
       let xs ← loop field #[]
       if ← accept "(" then
-        let fn := callName root xs
-        recordCall fn
-        return .call fn (← Parser.arguments (Parser.argument mode))
+        return .call (callName root xs) (← Parser.arguments Parser.argument)
       return (← get).fieldExpr root xs) := by
   rw [primary] <;> try solve | intro h; subst word; simp [headWords] at name
   unfold field
   simp only [Token.isDecimal,Token.isBase10, digit, plain, Bool.false_and, Bool.false_eq_true, ↓reduceIte, bind_assoc, ite_bind,
     pure_bind, forIn_eq]
 
-private theorem reads_record {u : Unit} : Reads (recordCall name) s u t ↔ recording name s = t := by
-  cases u
-  simp [Reads, recording_eq]
-
-theorem primary_reference_iff {word : String} (value : s.logicalFrame = false) (ordinaryName : word ∉ headWords)
-    (digit : (token s).text.front.isDigit = false) :
-    Reads (primary (token s) false word) s e t ↔ Reference ReadExpr s e t := by
-  have app (u v t) : Reads (applicationName u) (advance s) v t ↔ u = v ∧ advance s = t := by
-    simp [Reads, ordinary (s := advance s) value]
-  have fields (names t) := fields_iff (xs := names) (t := t) (s := advance s) value
-  rw [implementation ordinaryName digit (by rfl)]
-  simp only [reads_bind, reads_identifier, reads_pure, reads_get, reads_record, reads_ite, pure_bind,
-    and_assoc, exists_and_left, exists_eq_left', app, fields, arguments_iff]
-  simp [and_assoc, exists_and_left]
-
-  constructor
-  · rintro ⟨root, xs, u, links, ⟨stop, rfl, rfl⟩ | ⟨start, args, values, rfl⟩⟩
-    · rw [(Span.advance.trans links.span).fieldExpr, ordinary_fields value]
-      simpa using Reference.fields (child := ReadExpr) root links stop
-    · have h : Arguments ReadExpr (recording (callName (token s) xs.toList.toArray) (advance u)) args t := by
-        simpa using values
-      simpa using Reference.call root links start h
-  · intro h
-    cases h with
-    | @fields names out root links stop =>
-      exact ⟨root, names.toArray, _, by simpa using links,
-        .inl ⟨stop, by simp [(Span.advance.trans links.span).fieldExpr, ordinary_fields value], rfl⟩⟩
-    | @call names u args t root links start values =>
-      exact ⟨root, names.toArray, _, by simpa using links, .inr ⟨start, _, values, rfl⟩⟩
-
-
 namespace Applications
 
 def Contextual (child : ExprRule) (s : Cursor) (e : Expr) (t : Cursor) :=
   (token (advance s)).text = "(" ∧ ∃ args,
-    Arguments (CallActual true child) (advance (advance s)) args t ∧ e = .call (token s) args
+    Arguments (CallActual child) (advance (advance s)) args t ∧ e = .call (token s) args
 
 theorem contextual_lifts {child other : ExprRule} (f : Lifts (child 1) (other 1) (advance lo) hi) :
     Lifts (Contextual child) (Contextual other) lo hi := by
   rintro s e t ⟨start,args,vals,eq⟩
-  have pass : Lifts (CallActual true child 1) (CallActual true other 1) (advance lo) hi := f.callActual true
+  have pass : Lifts (CallActual child 1) (CallActual other 1) (advance lo) hi := f.callActual
   exact ((pass.arguments vals).before .advance).lead.map fun xs => ⟨start,args,xs,eq⟩
 
-theorem contextual_iff : Reads (primary (token s) true ".") s e t ↔ Contextual ReadExpr s e t := by
-  have impl : primary (token s) true "." = (do
+theorem contextual_iff : Reads (primary (token s) ".") s e t ↔ Contextual ReadExpr s e t := by
+  have impl : primary (token s) "." = (do
       discard take
       expect "("
-      return .call (token s) (← Parser.arguments (Parser.argument true))) := by
+      return .call (token s) (← Parser.arguments Parser.argument)) := by
     rw [primary]
-    simp only [Bool.false_eq_true,↓reduceIte,bind_assoc,ite_bind,pure_bind,forIn_eq]
   rw [impl]
   simp [Contextual,reads_bind,reads_discard,arguments_iff,and_assoc,exists_and_left,eq_comm]
 
@@ -297,12 +167,12 @@ inductive Member (xs : Array Token) (s : Cursor) : ForInStep (Array Token) → C
   | done (stop : (token s).text ≠ ".") : Member xs s (.done xs) s
   | more (dot : (token s).text = ".") (read : Component (advance s) n t) : Member xs s (.yield (xs.push n)) t
 
-inductive Qualified (mode : Bool) (child : ExprRule) (s : Cursor) : Expr → Cursor → Prop
+inductive Qualified (child : ExprRule) (s : Cursor) : Expr → Cursor → Prop
   | fields (root : Component s n u) (rest : Steps Member #[] u xs t) (end_ : (token t).text ≠ "(") :
-      Qualified mode child s (s.fieldExpr n xs t.pos) t
+      Qualified child s (s.fieldExpr n xs t.pos) t
   | call (root : Component s n u) (rest : Steps Member #[] u xs v) (open_ : (token v).text = "(")
-      (args : Arguments (CallActual mode child) (recording (callName n xs) (advance v)) vals t) :
-      Qualified mode child s (.call (callName n xs) vals) t
+      (args : Arguments (CallActual child) (advance v) vals t) :
+      Qualified child s (.call (callName n xs) vals) t
 
 theorem members_span (h : Steps Member xs s ys t) : Span s t := by
   induction h with
@@ -312,15 +182,15 @@ theorem members_span (h : Steps Member xs s ys t) : Span s t := by
     | more _ n => exact ((Span.advance.trans .advance).trans n.2.span).trans ih
 
 theorem substitute {child other : ExprRule} (f : Lifts (child 1) (other 1) (advance lo) hi) :
-    Lifts (Qualified mode child) (Qualified mode other) lo hi := by
+    Lifts (Qualified child) (Qualified other) lo hi := by
   intro s x t h
   cases h with
   | fields root rest stop =>
     exact .known ((Span.advance.trans root.2.span).trans (members_span rest)) (.fields root rest stop)
   | call root rest start vals =>
     have before := (root.2.span.trans (members_span rest)).trans .advance
-    have pass : Lifts (CallActual mode child 1) (CallActual mode other 1) (advance lo) hi := f.callActual mode
-    exact ((pass.arguments vals).before (before.trans (recording_span _ _))).lead.map
+    have pass : Lifts (CallActual child 1) (CallActual other 1) (advance lo) hi := f.callActual
+    exact ((pass.arguments vals).before before).lead.map
       fun args => .call root rest start args
 
 private theorem member_iff (xs s y t) : Reads (field xs) s y t ↔ Member xs s y t := by
@@ -339,10 +209,10 @@ private theorem member_iff (xs s y t) : Reads (field xs) s y t ↔ Member xs s y
     | more dot part => exact .inl ⟨dot,part.1,_,part.2,rfl⟩
 
 theorem qualified_iff {word : String} (ordinaryName : word ∉ headWords)
-    (digit : (token s).text.front.isDigit = false) (plain : (mode && Vive.Core.ByteLiterals.quoted (token s).text) = false) :
-    Reads (primary (token s) mode word) s e t ↔ Qualified mode ReadExpr s e t := by
+    (digit : (token s).text.front.isDigit = false) (plain : Vive.Core.ByteLiterals.quoted (token s).text = false) :
+    Reads (primary (token s) word) s e t ↔ Qualified ReadExpr s e t := by
   rw [implementation ordinaryName digit plain]
-  simp only [reads_bind,reads_identifier,application_iff,loop_iff,Steps.congr member_iff,reads_record,arguments_iff,
+  simp only [reads_bind,reads_identifier,application_iff,loop_iff,Steps.congr member_iff,arguments_iff,
     reads_ite,reads_get,reads_pure,pure_bind,and_assoc,exists_and_left,exists_eq_left']
   simp [and_assoc,exists_and_left]
   constructor
@@ -359,31 +229,31 @@ theorem qualified_iff {word : String} (ordinaryName : word ∉ headWords)
 
 /-- The selected field can acquire type arguments and a call frame when
     its receiver contains a subscript. The arguments follow that receiver. -/
-inductive Selection (mode : Bool) (child : ExprRule) (base : Expr) (field : Token) (s : Cursor) : Expr → Cursor → Prop
-  | plain (disabled : base.methodCandidate mode (token s) = false) :
-      Selection mode child base field s (.field base field) s
-  | field (enabled : base.methodCandidate mode (token s) = true) (name : Applied field s n t) (end_ : (token t).text ≠ "(") :
-      Selection mode child base field s (.field base field) t
-  | method (enabled : base.methodCandidate mode (token s) = true) (name : Applied field s n u) (open_ : (token u).text = "(")
-      (args : Arguments (CallActual mode child) (recording n.methodSuffix (advance u)) vals t) :
-      Selection mode child base field s (.call n.methodSuffix (#[base] ++ vals)) t
+inductive Selection (child : ExprRule) (base : Expr) (field : Token) (s : Cursor) : Expr → Cursor → Prop
+  | plain (disabled : base.methodCandidate (token s) = false) :
+      Selection child base field s (.field base field) s
+  | field (enabled : base.methodCandidate (token s) = true) (name : Applied field s n t) (end_ : (token t).text ≠ "(") :
+      Selection child base field s (.field base field) t
+  | method (enabled : base.methodCandidate (token s) = true) (name : Applied field s n u) (open_ : (token u).text = "(")
+      (args : Arguments (CallActual child) (advance u) vals t) :
+      Selection child base field s (.call n.methodSuffix (#[base] ++ vals)) t
 
 theorem selection_lifts {child other : ExprRule} (f : Lifts (child 1) (other 1) lo hi) :
-    Lifts (Selection mode child base key) (Selection mode other base key) lo hi := by
+    Lifts (Selection child base key) (Selection other base key) lo hi := by
   intro s x t h
   cases h with
   | plain off => exact .known .refl (.plain off)
   | field on name stop => exact .known name.span (.field on name stop)
   | method on name open_ vals =>
-    have pass : Lifts (CallActual mode child 1) (CallActual mode other 1) lo hi := f.callActual mode
-    exact ((pass.arguments vals).before ((name.span.trans .advance).trans (recording_span _ _))).map
+    have pass : Lifts (CallActual child 1) (CallActual other 1) lo hi := f.callActual
+    exact ((pass.arguments vals).before (name.span.trans .advance)).map
       fun args => .method on name open_ args
 
 theorem selection_iff :
-    Reads (Parser.selectMember base key mode (Parser.argument mode)) s e t ↔ Selection mode ReadExpr base key s e t := by
+    Reads (Parser.selectMember base key Parser.argument) s e t ↔ Selection ReadExpr base key s e t := by
   unfold Parser.selectMember
   simp only [reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
-  cases active : base.methodCandidate mode (token s)
+  cases active : base.methodCandidate (token s)
   · simp only [Bool.false_eq_true,↓reduceIte,reads_pure]
     constructor
     · rintro ⟨rfl,rfl⟩
@@ -392,9 +262,9 @@ theorem selection_iff :
       cases h with
       | plain => exact ⟨rfl,rfl⟩
       | field on | method on => simp [active] at on
-  · simp only [↓reduceIte,reads_bind,application_iff,accept_bind,reads_record,arguments_iff,reads_pure,
+  · simp only [↓reduceIte,reads_bind,application_iff,accept_bind,arguments_iff,reads_pure,
       pure_bind,Bool.false_eq_true,and_assoc,exists_and_left,exists_eq_left']
-    simp [and_assoc,exists_and_left,reads_record,arguments_iff]
+    simp [and_assoc,exists_and_left,arguments_iff]
     constructor
     · rintro ⟨_,_,name,⟨stop,rfl,rfl⟩ | ⟨start,_,args,rfl⟩⟩
       · exact .field active name stop

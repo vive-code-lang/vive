@@ -44,42 +44,41 @@ private theorem valid (v : validName x) : x ≠ "[" := by
   rw [no] at v
   contradiction
 
-private theorem param (h : Binder false s name t) (plain : PlainNames s) (tail : NoOpening t) : NoOpening s := by
+private theorem param (h : Binder false s name t) (tail : NoOpening t) : NoOpening s := by
   have good := h.1
   rw [←h.2.2] at tail
   unfold binderEnd at tail
   split at tail
   next mark =>
     simp only [mark,↓reduceIte] at good
-    exact ((tail.head (by simp [good.2])).head (valid (plain.advance _ good.1))).head (by simp [mark])
+    exact ((tail.head (by simp [good.2])).head (valid good.1)).head (by simp [mark])
   next normal =>
     simp [normal] at good
-    exact tail.head (valid (plain _ good))
+    exact tail.head (valid good)
 
 private theorem names (h : Series (Binder false) (MoreNames tuple true) s ns t)
-    (plain : PlainNames s) (tail : NoOpening t) : NoOpening s := by
+    (tail : NoOpening t) : NoOpening s := by
   induction h with
-  | last x cap => exact param x plain (more cap tail)
+  | last x cap => exact param x (more cap tail)
   | next x cap _ ih =>
-    exact param x plain (more cap (ih (plain.span (x.span.1.trans cap.span)) tail))
+    exact param x (more cap (ih tail))
 
-theorem params (h : Parameters tuple s ns t false true) (plain : PlainNames s) (tail : NoOpening t) : NoOpening s := by
+theorem params (h : Parameters tuple s ns t false true) (tail : NoOpening t) : NoOpening s := by
   obtain ⟨_,u,items,mark⟩ := h
-  apply names items plain
+  apply names items
   cases tuple
   · rwa [mark]
   · rw [←mark.2] at tail; exact tail.head (by simp [mark.1])
 
-theorem bindings (h : Head false s b t) (plain : PlainNames s) (tail : NoOpening t) : NoOpening s := by
+theorem bindings (h : Head false s b t) (tail : NoOpening t) : NoOpening s := by
   obtain ⟨_,_,op,index,ps,_⟩ := h
-  have p := plain.span op.span
-  have rest := params ps (p.span index.span) tail
+  have rest := params ps tail
   apply probe op (by decide)
   unfold Ordinal at index
   split at index
   · rwa [index.2]
   · obtain ⟨_,_,idx,comma,_,rfl⟩ := index
-    exact param idx p (rest.head (by simp [comma]))
+    exact param idx (rest.head (by simp [comma]))
 
 private theorem bound (h : RangeBound none s n) : (token s).text ≠ "[" := by
   intro bad

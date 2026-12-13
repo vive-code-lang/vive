@@ -23,7 +23,7 @@ def Parser.wholeInterval? (name next : Token) : Option Core.IntRep :=
 /-- Normalize endpoints as exact integers before choosing their carrier. -/
 def Parser.domainWords : Parse (List String) := do
   expect "domain"
-  let name ← identifier
+  let name ← declaredName
   expect "="
   if let some rep := wholeInterval? (← peek) (← peekAt 1) then
     discard take

@@ -5,7 +5,7 @@ import ViveProofs.Parser.Region
 /-! Nonempty comma lists and possibly empty parenthesized lists.
 The comma commits the reader to another item. -/
 namespace ViveProofs.Parser
-open Vive.Surface (Cursor Parse Token accept identifier)
+open Vive.Surface (Cursor Parse Token accept declaredName)
 open Vive.Surface.Parser (commaList parens namesInParens)
 open scoped Vive.Surface.Pass.Recursion
 
@@ -129,16 +129,16 @@ theorem Parens.mapWithin (h : Parens r s xs t) (move : Framed r)
   | items op start body cl => exact .items op start ((lift.separated body).useAt .advance .advance) cl
 
 inductive LocatedName (s : Cursor) : Token → Cursor → Prop
-  | token (valid : Named s (Parser.token s).text) : LocatedName s (Parser.token s) (advance s)
+  | token (valid : Vive.Surface.validName (Parser.token s).text) : LocatedName s (Parser.token s) (advance s)
 
-theorem locatedName_iff : Reads identifier s n t ↔ LocatedName s n t := by
-  rw [reads_identifier]
+theorem locatedName_iff : Reads declaredName s n t ↔ LocatedName s n t := by
+  rw [reads_declaredName]
   exact ⟨fun ⟨e,v,t⟩ => by cases e; cases t; exact .token v,
     fun h => by cases h; exact ⟨rfl,by assumption,rfl⟩⟩
 
 theorem LocatedName.span (h : LocatedName s n t) : Span s t := by cases h; exact .advance
 
-theorem names_iff : Reads (commaList identifier) s xs t ↔ Separated LocatedName s xs.toList t := by
+theorem names_iff : Reads (commaList declaredName) s xs t ↔ Separated LocatedName s xs.toList t := by
   rw [commaList_iff]
   exact ⟨fun h => h.map (fun _ _ _ => locatedName_iff.mp), fun h => h.map (fun _ _ _ => locatedName_iff.mpr)⟩
 

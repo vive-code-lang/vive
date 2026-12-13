@@ -2,8 +2,8 @@
 import ViveProofs.Parser.Total.Operators
 import ViveProofs.Parser.Total.Boundary
 
-/-! Definedness of the mutually recursive production parsers in either
-    input profile. The terminal marker and the name scope are the only
+/-! Definedness of the mutually recursive production expression parsers.
+    The terminal marker and the name scope are the only
     input hypotheses. The proof counts remaining tokens and includes
     malformed syntax. A diagnostic preserves the input context and
     ending cursor just as a successful read does. -/
@@ -11,10 +11,10 @@ namespace ViveProofs.Parser.Total
 open Vive.Surface Lean.Order
 open scoped Pass.Recursion
 
-private theorem termStart (tok flag word) (q : Expr → Parse α) (terminal : Terminal base.tokens)
+private theorem termStart (tok word) (q : Expr → Parse α) (terminal : Terminal base.tokens)
     (kids : Readers (advance base)) (f : ∀ x, After (advance base) (q x)) :
-    After base (Vive.Surface.Parser.primary tok flag word >>= q) :=
-  After.consumed _ _ (After.primary terminal kids _ _ _) (consumes_primary _ _ _) f
+    After base (Vive.Surface.Parser.primary tok word >>= q) :=
+  After.consumed _ _ (After.primary terminal kids _ _) (consumes_primary _ _) f
 
 theorem After.expression (term : Terminal base.tokens) (reads : Readers (Parser.advance base))
     (m) (positive : 0 < m) : After base (Vive.Surface.expression m) := by
@@ -36,35 +36,25 @@ theorem Input.ofLex (source : lex path text line = .ok s.tokens) (scope : s.hasP
 theorem Input.ofMixed (source : lexMixed path text line = .ok s.tokens) (scope : s.hasPlace "<eof>" = false) :
     Input s := ⟨mixed_terminal source,by simp [scope]⟩
 
-structure Results (s : Cursor) : Prop where
-  value : ∀ m, 0 < m → Preserves (expression m) s
-  stmt : Preserves statement s
-  body : Preserves block s
-
 /-- Each recursive subread follows a consumed leading token. The
     terminal case emits a diagnostic before entering such a subread. -/
-theorem results (input : Input s) : Results s := by
+theorem results (input : Input s) (m) (pos : 0 < m) : Preserves (expression m) s := by
   by_cases last : (token s).text = "<eof>"
   · have b : Boundary s := ⟨last,input.scope⟩
-    exact ⟨fun m _ => (b.value m).preserves, b.stmt.preserves,b.body.preserves⟩
-  have ih (u) (span : Span (advance s) u) : Results u := by
+    exact (b.value m).preserves
+  have children : Readers (advance s) := by
+    constructor
+    intro n positive u span
     have smaller := input.terminal.smaller last span
-    exact results (input.next (Span.advance.trans span))
-  have children : Readers (advance s) :=
-    ⟨fun m pos u span => (ih u span).value m pos, fun u span => (ih u span).stmt, fun u span => (ih u span).body⟩
-  exact ⟨fun m pos => (After.expression input.terminal children m pos).start,
-    (After.statement input.terminal children).start,(After.block input.terminal children).start⟩
+    exact results (input.next (Span.advance.trans span)) n positive
+  exact (After.expression input.terminal children m pos).start
 termination_by remaining s
 
 theorem Input.readers (input : Input s) : Readers s :=
-  ⟨fun m pos _ move => (results (input.next move)).value m pos,fun _ move => (results (input.next move)).stmt,
-    fun _ move => (results (input.next move)).body⟩
+  ⟨fun m pos _ move => results (input.next move) m pos⟩
 
-/-- These parser results differ from the bottom value of the flat
-    order defining the recursive group, including diagnostic results. -/
-theorem defined (input : Input s) (pos : 0 < floor) :
-    expression floor s ≠ ⊥ ∧ statement s ≠ ⊥ ∧ block s ≠ ⊥ :=
-  let ok := results input
-  ⟨(ok.value _ pos).defined input.terminal,ok.stmt.defined input.terminal,ok.body.defined input.terminal⟩
+/-- Even a diagnostic differs from the bottom value of the flat order. -/
+theorem defined (input : Input s) (pos : 0 < floor) : expression floor s ≠ ⊥ :=
+  (results input _ pos).defined input.terminal
 
 end ViveProofs.Parser.Total

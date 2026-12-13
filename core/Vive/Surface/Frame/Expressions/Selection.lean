@@ -152,7 +152,6 @@ def Evaluator.readByteView (eval : Evaluator) (e base : Expr) (ty : Core.Ty)
 def Evaluator.readWindow (eval : Evaluator) (e parent : Expr) (site : Site)
     (first count : Expr) (dest expected : Option String) : Compile String := do
   let token := site.token "["
-  unless (← get).cursor.logicalFrame do problem token "expected a window with offset and count"
   let target ← dest.elim (pure none) placeType
   if let some w ← arrayWindow? e then
     return ← w.openView site eval.coordinateInput (e matches .unary ..) dest expected

@@ -336,7 +336,7 @@ def setMember (path : String) (e : Expr) : Except String Int := do
 def value (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token) (site : Site) : Except String Constant := do
   let eof := (tokens.back?.map Token.toSite).getD site
   let (e,_) ← Pass.finish (expression <* expect "<eof>")
-    {path,tokens := (arguments tokens).push (eof.token "<eof>"), logicalFrame := true, scalarEndpoint?}
+    {path,tokens := (arguments tokens).push (eof.token "<eof>"), scalarEndpoint?}
   match isBoolean e with
   | .ok b =>
     let p := plan books path e

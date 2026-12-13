@@ -129,7 +129,6 @@ private def bindFrame (site : Token) (args : List FrameActual) (c : Callable) (v
     member. Its enclosing record need not be taken apart. -/
 private def inputAtom? (cursor : Cursor) (site : Site) (views : Callables.InputViews)
     (f : Source.Formal) (ty name : String) : Option Expr := do
-  guard cursor.logicalFrame
   if !name.front.isDigit then
     guard (name.contains '.' && (f.mode == .read || f.byValue))
     let root :: keys := name.splitOn "." | none

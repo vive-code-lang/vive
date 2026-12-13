@@ -15,8 +15,7 @@ inductive LocalHead where
     the names bind successive results. A keyword retains its statement. -/
 def localHead (c : Cursor) : LocalHead := Id.run do
   let ts := c.tokens
-  if c.logicalFrame then
-    if let some i := Logical.viewInitializer? c.tokens c.pos then return .typed i
+  if let some i := Logical.viewInitializer? c.tokens c.pos then return .typed i
   let next := c.pos+1
   let stop := Logical.Calls.through ts.size (fun j => placeName ts[j]!.text) next
   let typed := Logical.typedInitializer? ts (stop-1)
@@ -46,7 +45,7 @@ def localNames (key : Parse Token) : Parse (Token × List Token) := do
 
 def localGroup (compact : Bool) : Parse LocalGroup := do
   let c ← get
-  if compact && c.logicalFrame && (Logical.viewInitializer? c.tokens c.pos).isSome then
+  if compact && (Logical.viewInitializer? c.tokens c.pos).isSome then
     discard Surface.take
     let name ← parseName
     let ty ← localAnnotation

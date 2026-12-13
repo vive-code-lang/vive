@@ -179,7 +179,7 @@ private def Document.receiver? (doc : Document) (dot : Position) : Option Surfac
   let (j,stop) ← doc.receiverBounds? dot
   let row := doc.row (dot.line + 1)
   let tokens := (row.extract j stop).push {row[stop]! with text := "<eof>"}
-  let (e,c) ← ((Surface.expression 1).finish {path := doc.path,tokens,logicalFrame := true}).toOption
+  let (e,c) ← ((Surface.expression 1).finish {path := doc.path,tokens}).toOption
   guard (c.pos == stop-j)
   return e
 

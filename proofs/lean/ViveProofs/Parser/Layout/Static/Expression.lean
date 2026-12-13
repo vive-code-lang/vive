@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Static.Mask
 import ViveProofs.Grammar.ByteLiterals
-import ViveProofs.Parser.Infix
+import ViveProofs.Parser.State
+import ViveProofs.Parser.Priority
 
 /-! Static rows publish integers. Each selected operation is checked at its
     integer width. Boolean operators may omit the right operand. -/

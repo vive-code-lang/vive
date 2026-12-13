@@ -84,18 +84,13 @@ theorem DeclaredKeywords.reserved_iff (valid : DeclaredKeywords g) (t : Token) :
     Derives g vocabulary (.ref "reserved-word") [t] ↔ reserved t.text := by
   simp [valid.derives]
 
-/-- Fresh identifiers have the ASCII name shape. In the ordinary value
-    grammar they also exclude its reserved words. A known place in scope
-    can be named in either grammar. Every successful read advances by
-    one token. -/
+/-- A declaration name excludes exactly the grammar's reserved words. -/
 theorem DeclaredKeywords.identifier_iff (valid : DeclaredKeywords g) (c : Vive.Surface.Cursor)
     (site : c.tokens[c.pos]? = some t) :
-    Vive.Surface.identifier.finish c = .ok (u, next) ↔
-      ((Lexical.Name t.text ∧ (c.logicalFrame ∨ ¬Derives g vocabulary (.ref "reserved-word") [t])) ∨
-        (c.logicalFrame ∧ t.text.front = '`') ∨ c.hasPlace t.text) ∧
+    Vive.Surface.declaredName.finish c = .ok (u, next) ↔
+      (Lexical.Name t.text ∧ ¬Derives g vocabulary (.ref "reserved-word") [t]) ∧
         t = u ∧ {c with pos := c.pos + 1} = next := by
-  rw [Lexical.identifier_iff c site, Lexical.ident_iff, valid.reserved_iff, Lexical.reserved_eq,
+  rw [Lexical.declaredName_iff c site, Lexical.ident_iff, valid.reserved_iff, Lexical.reserved_eq,
     List.contains_iff_mem]
-  cases c.logicalFrame <;> simp [or_assoc]
 
 end ViveProofs.Grammar

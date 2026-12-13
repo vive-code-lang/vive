@@ -543,7 +543,6 @@ def term (e : Expr) : Term :=
         binaryType t lhs rhs (a.toInput.typeHint producing) (b.toInput.typeHint producing)
       {binary e t a b with hint? := some hint}
   | .call t args => invokeTerm e t (args.map term).toList
-  | _ => scalar e fun _ => throw s!"unsupported value at line {e.site.line}"
 termination_by sizeOf e
 
 def valueType (e : Expr) := (term e).toInput.typeHint

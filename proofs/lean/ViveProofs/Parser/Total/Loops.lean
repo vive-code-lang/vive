@@ -55,13 +55,12 @@ theorem After.repeated (step : Unit → β → Parse (ForInStep β)) (x) (each :
     After base (forIn Lean.Loop.mk x step) := After.repeatedEnd _ x each short term.last
 
 scoped macro "resolve" extra:term,* : tactic =>
-  `(tactic| preserves After.expect, After.identifier, After.close, After.number, After.repeated,
+  `(tactic| preserves After.expect, After.identifier, After.declaredName, After.number, After.repeated,
     Shortens.bind, Shortens.accept, Shortens.expect, Shortens.done, Shortens.cond,
     Shortens.error, Shortens.syntaxError, Advances.bind, Advances.cond, Advances.loop, Advances.pure,
     Advances.lift, Advances.get, Advances.peek, Advances.peekAt, Advances.take, Advances.accept, Advances.expect,
-    Advances.identifier, Advances.error, Advances.syntaxError, Advances.discard, advances_heads, advances_number,
-    advances_application, advances_recordCall, advances_payloads, advances_close, forward.expression, forward.block,
-    forward.statement, Bool.false_eq_true, Bool.not_false, Bool.not_true, String.reduceEq, ne_eq, not_false_eq_true,
+    Advances.identifier, Advances.declaredName, Advances.error, Advances.syntaxError, Advances.discard, advances_number,
+    advances_application, forward.expression, Bool.false_eq_true, Bool.not_false, Bool.not_true, String.reduceEq, ne_eq, not_false_eq_true,
     $[$extra:term],*)
 
 theorem After.referenceFields (term : EndMarker base.tokens) (n : String) : After base (Vive.Surface.referenceFields n) := by
@@ -73,19 +72,11 @@ theorem After.reference (term : Terminal base.tokens) : After base Vive.Surface.
   unfold Vive.Surface.reference
   resolve tail
 
-theorem After.payloads (term : Terminal base.tokens) : After base Vive.Surface.Parser.patternPayloads := by
-  unfold Vive.Surface.Parser.patternPayloads Vive.Surface.Parser.commaList
-  resolve
-
-theorem After.typeRef (term : Terminal base.tokens) : After base Vive.Surface.typeRef := by
-  unfold Vive.Surface.typeRef
-  resolve After.reference
-
 theorem After.application (root : Token) : After base (Vive.Surface.Parser.applicationName root) := by
   intro s before
   unfold Preserves
   rw [Applications.application_step]
-  cases hit : Applications.find root s with
+  cases hit : Vive.Surface.Parser.applicationEnd s.tokens s.pos root (token s) with
   | none => exact .refl
   | some stop =>
     dsimp only
@@ -93,13 +84,15 @@ theorem After.application (root : Token) : After base (Vive.Surface.Parser.appli
     | none => exact (Applications.Applied.typed (root := root) (Applications.find_iff.mp hit) ((splitNumber_iff ..).mp gap)).span
     | some t => exact After.syntaxError t _ s before
 
-theorem After.recordCall (name : Token) : After base (Vive.Surface.Parser.recordCall name) := by
-  unfold Vive.Surface.Parser.recordCall
-  apply After.bind _ _ After.get
-  intro s
-  split
-  · intro t _
-    exact ⟨rfl,Nat.le_refl _⟩
-  · exact After.pure _
+theorem leading (q : Unit → Parse α) (next_ : ∀ x, After (advance base) (q x)) :
+    After base (discard take >>= q) :=
+  After.consumed _ _ (After.discard _ After.take) (Consumes.discard _ Consumes.take) next_
+
+theorem namedStart (q : Token → Parse α) (next_ : ∀ x, After (advance base) (q x)) :
+    After base (identifier >>= q) :=
+  After.consumed _ _ After.identifier Consumes.identifier next_
+
+structure Readers (base : Cursor) : Prop where
+  value : ∀ m, 0 < m → After base (expression m)
 
 end ViveProofs.Parser.Total

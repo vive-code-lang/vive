@@ -2,6 +2,7 @@
 import Vive.Core.Result
 import Vive.IEEE.Formula
 import Vive.Surface.Syntax
+import Vive.Surface.Lexer
 import Vive.IEEE.Decimal
 import Vive.Source.Float
 

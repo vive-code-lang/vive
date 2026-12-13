@@ -15,17 +15,17 @@ theorem token_advance (s : Cursor) (n : Nat) : token (advance s) n = token s (n+
   simp [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm]
 
 /-- The maximal dotted suffix following the first name. -/
-inductive Fields : Cursor → List Token → Cursor → Prop
-  | stop (end_ : (token s).text ≠ ".") : Fields s [] s
-  | cons (dot : (token s).text = ".") (field : Named (advance s) (token (advance s)).text)
-      (tail : Fields (advance (advance s)) xs t) : Fields s (token (advance s) :: xs) t
+inductive Links (allowed : Cursor → String → Prop) : Cursor → List Token → Cursor → Prop
+  | stop (end_ : (token s).text ≠ ".") : Links allowed s [] s
+  | cons (dot : (token s).text = ".") (field : allowed (advance s) (token (advance s)).text)
+      (tail : Links allowed (advance (advance s)) xs t) : Links allowed s (token (advance s) :: xs) t
 
-theorem Fields.boundary (h : Fields s xs t) : (token t).text ≠ "." := by
+theorem Links.boundary (h : Links allowed s xs t) : (token t).text ≠ "." := by
   induction h with
   | stop end_ => exact end_
   | cons _ _ _ ih => exact ih
 
-theorem Fields.endCursor (h : Fields s xs t) : t = {s with pos := s.pos + 2*xs.length} := by
+theorem Links.endCursor (h : Links allowed s xs t) : t = {s with pos := s.pos + 2*xs.length} := by
   induction h with
   | stop => simp
   | cons _ _ _ ih =>
@@ -34,8 +34,8 @@ theorem Fields.endCursor (h : Fields s xs t) : t = {s with pos := s.pos + 2*xs.l
 
 /-- Recover a field, its separator and its lexical authority from their
     offsets relative to the start of the suffix. -/
-theorem Fields.at (h : Fields s xs t) (inside : i < xs.length) :
-    (token s (2*i)).text = "." ∧ token s (2*i+1) = xs[i] ∧ Named s xs[i].text := by
+theorem Links.at (h : Links allowed s xs t) (inside : i < xs.length) :
+    (token s (2*i)).text = "." ∧ token s (2*i+1) = xs[i] ∧ allowed {s with pos := s.pos + 2*i+1} xs[i].text := by
   induction h generalizing i with
   | stop => simp at inside
   | @cons s xs t dot field tail ih =>
@@ -44,13 +44,18 @@ theorem Fields.at (h : Fields s xs t) (inside : i < xs.length) :
     | succ i =>
       have there := ih (i := i) (by simpa using inside)
       simp only [token_advance, Nat.mul_succ, Nat.add_assoc] at there ⊢
-      exact there
+      refine ⟨there.1,there.2.1,?_⟩
+      rw [show s.pos + (2*i+(2+1)) = (advance (advance s)).pos + (2*i+1) by dsimp [advance]; omega]
+      exact there.2.2
+
+abbrev Fields := Links Named
+abbrev DeclaredFields := Links (fun _ name => validName name)
 
 def spelling (root : String) (fields : List Token) : String :=
   fields.foldl (fun text field => text ++ "." ++ field.text) root
 
 def Path (s : Cursor) (n : Token) (t : Cursor) : Prop :=
-  Named s (token s).text ∧ ∃ xs, Fields (advance s) xs t ∧
+  validName (token s).text ∧ ∃ xs, DeclaredFields (advance s) xs t ∧
     n = {token s with text := spelling (token s).text xs}
 
 theorem Path.site (h : Path s n t) : n.toSite = (token s).toSite := by
@@ -61,7 +66,7 @@ theorem Path.boundary (h : Path s n t) : (token t).text ≠ "." := by
   obtain ⟨_, _, fields, _⟩ := h
   exact fields.boundary
 
-theorem Fields.span (h : Fields s xs t) : Span s t := by
+theorem Links.span (h : Links allowed s xs t) : Span s t := by
   induction h with
   | stop _ => exact .refl
   | cons _ _ _ ih => exact (Span.advance.trans .advance).trans ih
@@ -71,30 +76,36 @@ theorem Path.span (h : Path s n t) : Span s t ∧ s.pos < t.pos := by
   rw [fields.endCursor]
   exact ⟨⟨rfl, by dsimp [advance]; omega⟩, by dsimp [advance]; omega⟩
 
-def fieldStep (add : α → Token → α) (name : α) : Parse (ForInStep α) := do
-  if ← accept "." then return .yield (add name (← identifier))
+def fieldStep (read : Parse Token) (add : α → Token → α) (name : α) : Parse (ForInStep α) := do
+  if ← accept "." then return .yield (add name (← read))
   return .done name
 
-private theorem step_eq (add : α → Token → α) (name : α) : Reads (fieldStep add name) s result t ↔
-    if (token s).text = "." then Named (advance s) (token (advance s)).text ∧
+def ReaderOf (read : Parse Token) (allowed : Cursor → String → Prop) :=
+  ∀ s n t, Reads read s n t ↔ token s = n ∧ allowed s n.text ∧ advance s = t
+
+variable {read : Parse Token}
+
+private theorem step_eq (keys : ReaderOf read allowed) (add : α → Token → α) (name : α) : Reads (fieldStep read add name) s result t ↔
+    if (token s).text = "." then allowed (advance s) (token (advance s)).text ∧
       result = .yield (add name (token (advance s))) ∧ t = advance (advance s)
     else result = .done name ∧ t = s := by
+  unfold ReaderOf at keys
   simp only [fieldStep, reads_bind]
   by_cases dot : (token s).text = "." <;>
-    simp [dot, and_assoc, exists_and_left] <;> simp [eq_comm, and_left_comm, and_comm, and_assoc]
+    simp [dot, keys, and_assoc, exists_and_left] <;> simp [eq_comm, and_left_comm, and_comm, and_assoc]
 
-private theorem steps_fields (add : α → Token → α) (h : Steps (fun name => Reads (fieldStep add name)) name s value t) :
-    ∃ xs, Fields s xs t ∧ xs.foldl add name = value := by
+private theorem steps_fields (keys : ReaderOf read allowed) (add : α → Token → α) (h : Steps (fun name => Reads (fieldStep read add name)) name s value t) :
+    ∃ xs, Links allowed s xs t ∧ xs.foldl add name = value := by
   induction h with
   | done last =>
-    have end_ := (step_eq add _).mp last
+    have end_ := (step_eq keys add _).mp last
     split at end_
     · simp at end_
     · rename_i stop
       obtain ⟨same, rfl⟩ := end_
       exact ⟨[], .stop stop, (ForInStep.done.inj same).symm⟩
   | more first tail ih =>
-    have begin := (step_eq add _).mp first
+    have begin := (step_eq keys add _).mp first
     split at begin
     · rename_i dot
       obtain ⟨field, same, rfl⟩ := begin
@@ -103,29 +114,38 @@ private theorem steps_fields (add : α → Token → α) (h : Steps (fun name =>
       exact ⟨_, .cons dot field rest, result⟩
     · simp at begin
 
-private theorem Fields.steps (h : Fields s xs t) (add : α → Token → α) (name : α) :
-    Steps (fun first => Reads (fieldStep add first)) name s (xs.foldl add name) t := by
+private theorem Links.steps (h : Links allowed s xs t) (keys : ReaderOf read allowed) (add : α → Token → α) (name : α) :
+    Steps (fun first => Reads (fieldStep read add first)) name s (xs.foldl add name) t := by
   induction h generalizing name with
-  | stop end_ => exact .done ((step_eq add _).mpr (by simp [end_]))
+  | stop end_ => exact .done ((step_eq keys add _).mpr (by simp [end_]))
   | cons dot field _ ih =>
-    exact .more ((step_eq add _).mpr (by simp [dot, field])) (ih _)
+    exact .more ((step_eq keys add _).mpr (by simp [dot, field])) (ih _)
 
-theorem fieldLoop_iff (add : α → Token → α) : Reads (loop (fieldStep add) root) s value t ↔
-    ∃ xs, Fields s xs t ∧ xs.foldl add root = value := by
+theorem fieldLoop_iff (keys : ReaderOf read allowed) (add : α → Token → α) : Reads (loop (fieldStep read add) root) s value t ↔
+    ∃ xs, Links allowed s xs t ∧ xs.foldl add root = value := by
   rw [loop_iff]
-  exact ⟨steps_fields add,fun ⟨_,h,eq⟩ => eq ▸ h.steps add root⟩
+  exact ⟨steps_fields keys add,fun ⟨_,h,eq⟩ => eq ▸ h.steps keys add root⟩
 
-theorem referenceFields_iff : Reads (referenceFields name) s value t ↔ ∃ xs, Fields s xs t ∧ spelling name xs = value := by
+theorem dottedFields_iff (keys : ReaderOf read allowed) :
+    Reads (dottedFields read name) s value t ↔ ∃ xs, Links allowed s xs t ∧ spelling name xs = value := by
   let add := fun (s : String) (t : Token) => s ++ "." ++ t.text
-  have eq : referenceFields name = loop (fieldStep add) name := by
-    unfold referenceFields dottedFields fieldStep
+  have eq : dottedFields read name = loop (fieldStep read add) name := by
+    unfold dottedFields fieldStep
     simp only [pure_bind,bind_pure]
     rfl
-  rw [eq,fieldLoop_iff]
+  rw [eq,fieldLoop_iff keys]
   rfl
 
+theorem referenceFields_iff :
+    Reads (referenceFields name) s value t ↔ ∃ xs, DeclaredFields s xs t ∧ spelling name xs = value :=
+  dottedFields_iff (fun _ _ _ => reads_declaredName)
+
+theorem selectorFields_iff :
+    Reads (dottedFields identifier name) s value t ↔ ∃ xs, Fields s xs t ∧ spelling name xs = value :=
+  dottedFields_iff (fun _ _ _ => reads_identifier)
+
 theorem reference_iff : Reads reference s n t ↔ Path s n t := by
-  simp only [reference,reads_bind,reads_identifier,referenceFields_iff,reads_pure]
+  simp only [reference,reads_bind,reads_declaredName,referenceFields_iff,reads_pure]
   constructor
   · rintro ⟨_,_,⟨rfl,named,rfl⟩,_,_,⟨xs,fields,rfl⟩,rfl,rfl⟩
     exact ⟨named,xs,fields,rfl⟩

@@ -210,14 +210,14 @@ inductive DomainSpec (s : Cursor) (name : String) : List String → IntType → 
       DomainSpec s name [toString lo,"..=",toString (upperEnd u hi)] (.interval name lo (upperEnd u hi)) t
 
 def Domain (s : Cursor) (words : List String) (t : Cursor) :=
-  (token s).text = "domain" ∧ Named (advance s) (token (advance s)).text ∧
+  (token s).text = "domain" ∧ Vive.Surface.validName (token (advance s)).text ∧
   (token (advance (advance s))).text = "=" ∧
   ∃ spec ty, DomainSpec (advance (advance (advance s))) (token (advance s)).text spec ty t ∧
     words = "domain" :: (token (advance s)).text :: "=" :: spec
 
 theorem domain_iff : Reads domainWords s words t ↔ Domain s words t := by
   unfold domainWords Domain
-  simp only [reads_bind,reads_expect,reads_identifier,reads_peek,reads_peekAt,and_assoc,exists_and_left,exists_eq_left']
+  simp only [reads_bind,reads_expect,reads_declaredName,reads_peek,reads_peekAt,and_assoc,exists_and_left,exists_eq_left']
   generalize advance (advance (advance s)) = u
   cases lookup : wholeInterval? (token u) (token u 1) with
   | some rep =>
@@ -248,11 +248,11 @@ theorem domain_iff : Reads domainWords s words t ↔ Domain s words t := by
       | single low end_ => exact ⟨_,_,low,.inr ⟨end_.1,end_.2,rfl,rfl⟩⟩
       | interval low dots high => exact ⟨_,_,low,.inl ⟨dots,_,high,rfl⟩⟩
 
-theorem Domain.syntax (h : Domain s words t) (plain : PlainNames s) (forms : Supplies g domainShapes) :
+theorem Domain.syntax (h : Domain s words t) (forms : Supplies g domainShapes) :
     Syntax g (ref "domain-decl") s t := by
   obtain ⟨kw,id,eq,_,_,spec,_⟩ := h
   apply Syntax.grant (r := domainShape) (ok := forms _ _ (by simp [domainShapes]))
-  refine (Syntax.literal kw).seq ((Syntax.ident (plain.advance _ id)).seq ((Syntax.literal eq).seq ?_))
+  refine (Syntax.literal kw).seq ((Syntax.ident id).seq ((Syntax.literal eq).seq ?_))
   cases spec with
   | integer fixed => exact (fixed.syntax forms).right
   | single low => exact ((low.syntax forms).seq Syntax.absent).left

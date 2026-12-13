@@ -51,9 +51,9 @@ theorem pieces (valid : StaticSchema g) (src : Input s) (h : Header none s f t) 
   · right
     intro tail
     have rest := (NoOpening.count counted tail).head (by simp [mark])
-    have names := NoOpening.bindings params src.plain.advance.advance rest
+    have names := NoOpening.bindings params rest
     exact (names.head (by simp [b])).head (by simp [a])
-  · have ns := selectionHead valid.toSchema src.plain.advance.advance params
+  · have ns := selectionHead valid.toSchema params
     have start : Syntax g leading s (advance v) := (Syntax.literal a).seq ((Syntax.literal b).seq (ns.seq (Syntax.literal mark)))
     left
     exact start.seq (extracted valid (src.advance.advance.span params.span.1).advance lit params.fields)

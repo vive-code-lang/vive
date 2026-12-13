@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Ambient.Formula
-import ViveProofs.Parser.Statement
+import ViveProofs.Parser.Expression
 import ViveProofs.Parser.Lists.Syntax
 
 /-! A formula contains one expression. Native calls may instead use
@@ -10,7 +10,7 @@ open Vive.Surface (Cursor Token Expr expression)
 open Vive.Source.Ambient (moreTerms expressions readFormulas)
 
 abbrev Child := Cursor → Expr → Cursor → Prop
-abbrev Tree := Value 1
+abbrev Tree := Phrase 1
 abbrev Raw := Reads (expression 1)
 
 private theorem more_iff : Reads moreTerms s xs t ↔ Commas Raw s xs t := by
@@ -42,45 +42,43 @@ private theorem row_iff : Reads (expressions group) s out t ↔ Row Raw s group 
     · intro h
       cases h with | group a b close eof => exact ⟨_,_,a,_,_,b,close,eof,rfl,rfl⟩
 
-private theorem tree_iff (ok : Ordinary s) : Raw s e t ↔ Tree s e t := value_iff ok (by decide) (by decide)
+private theorem tree_iff (ok : Ranked s.tokens) : Raw s e t ↔ Tree s e t := phrase_iff ok
 
-private theorem commas_iff (ok : Ordinary s) : Commas Raw s xs t ↔ Commas Tree s xs t := by
+private theorem commas_iff (ok : Ranked s.tokens) : Commas Raw s xs t ↔ Commas Tree s xs t := by
   constructor
   · intro h
     induction h with
     | stop no => exact .stop no
     | more yes first _ ih =>
-      have next := ok.next .advance
-      exact .more yes ((tree_iff next).mp first) (ih (next.next (readExpr_framed 1 first)))
+      exact .more yes ((tree_iff (s:=advance _) ok).mp first) (ih ((readExpr_framed 1 first).tokens.symm ▸ ok))
   · intro h
     induction h with
     | stop no => exact .stop no
     | more yes first _ ih =>
-      have next := ok.next .advance
-      have read := (tree_iff next).mpr first
-      exact .more yes read (ih (next.next (readExpr_framed 1 read)))
+      have read := (tree_iff (s:=advance _) ok).mpr first
+      exact .more yes read (ih ((readExpr_framed 1 read).tokens.symm ▸ ok))
 
-private theorem row_tree (ok : Ordinary s) : Row Raw s b out t ↔ Row Tree s b out t := by
+private theorem row_tree (ok : Ranked s.tokens) : Row Raw s b out t ↔ Row Tree s b out t := by
   constructor
   · intro h
     cases h with
     | single first eof => exact .single ((tree_iff ok).mp first) eof
     | group first rest close end_ =>
-      exact .group ((tree_iff ok).mp first) ((commas_iff (ok.next (readExpr_framed 1 first))).mp rest) close end_
+      exact .group ((tree_iff ok).mp first) ((commas_iff ((readExpr_framed 1 first).tokens.symm ▸ ok)).mp rest) close end_
   · intro h
     cases h with
     | single first eof => exact .single ((tree_iff ok).mpr first) eof
     | group first rest close end_ =>
       have read := (tree_iff ok).mpr first
-      exact .group read ((commas_iff (ok.next (readExpr_framed 1 read))).mpr rest) close end_
+      exact .group read ((commas_iff ((readExpr_framed 1 read).tokens.symm ▸ ok)).mpr rest) close end_
 
 def Terms (allow : Bool) (s : Cursor) (out : Expr × List Expr) (t : Cursor) :=
   if allow ∧ (token s).text = "[" then Row Tree (advance s) true out t else Row Tree s false out t
 
-theorem terms_iff (ok : Ordinary s) : Reads (readFormulas allow) s out t ↔ Terms allow s out t := by
+theorem terms_iff (ok : Ranked s.tokens) : Reads (readFormulas allow) s out t ↔ Terms allow s out t := by
   unfold Terms
   cases allow <;> by_cases open_ : (token s).text = "[" <;>
-    simp [readFormulas,open_,accept_bind,row_iff,row_tree ok,row_tree (ok.next .advance)]
+    simp [readFormulas,open_,accept_bind,row_iff,row_tree ok,row_tree (s:=advance s) ok]
 
 theorem Terms.single (h : Terms false s row t) : row.2 = [] := by
   have only : Row Tree s false row t := by simpa [Terms] using h

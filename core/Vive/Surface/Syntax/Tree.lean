@@ -1,67 +1,22 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Token
 
-/-! Located expressions and statements used by elaboration and lowering. -/
+/-! Located expressions shared by lowering and the independent reader. -/
 namespace Vive.Surface
 
-inductive TypeRef where
-  | named (token : Token)
-  | host (token : Token)
-  | result (ok err : Token)
+inductive Expr where
+  | literal (token : Token) (value : Nat)
+  | boolean (site : Site) (value : Bool)
+  | name (token : Token)
+  | unary (op : Token) (arg : Expr)
+  | binary (op : Token) (lhs rhs : Expr)
+  | call (name : Token) (args : Array Expr)
+  | field (root : Expr) (name : Token)
+  | index (root : Expr) (site : Site) (position : Expr)
+  | window (root : Expr) (site : Site) (first stop : Expr)
+  | propagate (token : Token) (arg : Expr)
+  | awaitTask (token : Token) (arg : Expr)
   deriving Inhabited, Repr
-
-def TypeRef.spelling : TypeRef → String
-  | .named n => n.text | .host n => "host " ++ n.text
-  | .result ok err => "Result[" ++ ok.text ++ "," ++ err.text ++ "]"
-
-/-- Rename lexical type references. A host record belongs to its foreign catalog. -/
-@[inline] def TypeRef.mapNamesM [Monad m] (f : Token → m Token) : TypeRef → m TypeRef
-  | .named n => do return .named (← f n)
-  | .host n => pure (.host n)
-  | .result ok err => do return .result (← f ok) (← f err)
-
-/-- Recover both payload names from a local binding's compact Result annotation. -/
-def TypeRef.resultNames? (name : String) : Option (String × String) := do
-  let rest ← name.toSubstring.dropPrefix? "Result[".toSubstring
-  let body ← rest.dropSuffix? "]".toSubstring
-  let [ok,err] := body.splitOn "," | none
-  return (ok.toString,err.toString)
-
-mutual
-  inductive Expr where
-    | literal (token : Token) (value : Nat)
-    | boolean (site : Site) (value : Bool)
-    | name (token : Token)
-    | unary (op : Token) (arg : Expr)
-    | binary (op : Token) (lhs rhs : Expr)
-    | call (name : Token) (args : Array Expr)
-    | matchValue (keyword : Token) (scrutinee : Expr) (arms : Array (Token × Array Token × Token × Expr))
-    | field (root : Expr) (name : Token)
-    | index (root : Expr) (site : Site) (position : Expr)
-    | window (root : Expr) (site : Site) (first stop : Expr)
-    | propagate (token : Token) (arg : Expr)
-    | spawn (group : Token) (body : Array Stmt)
-    | awaitTask (token : Token) (arg : Expr)
-    deriving Inhabited, Repr
-
-  inductive Stmt where
-    | bind (name : Token) (annotation : Option Token) (value : Expr)
-    | assign (name : Token) (value : Expr)
-    | store (name : Token) (index value : Expr)
-    | ret (s : Site) (value : Option Expr)
-    | branch (condition : Expr) (yes no : Array Stmt)
-    | loop (condition : Expr) (body : Array Stmt)
-    | count (name : Token) (bound : Expr) (body : Array Stmt)
-    | transfer (token : Token)
-    | matchValue (token : Token) (value : Expr) (arms : Array (Token × Array Token × Array Stmt))
-    | patternBind (tag : Token) (names : Array Token) (value : Expr) (failure : Array Stmt)
-    | unpack (token : Token) (names : Array Token) (value : Expr)
-    | assignField (name field : Token) (value : Expr)
-    | capture (name : Token) (value : Expr)
-    | taskScope (group : Token) (body : Array Stmt)
-    | usingOwner (policy name : Token) (value : Expr)
-    deriving Inhabited, Repr
-end
 
 def inclusiveRange? : String → Option Bool
   | "in .." => some false
@@ -77,16 +32,7 @@ def Expr.site : Expr → Site
   | .literal t _ => t.toSite
   | .boolean s _ | .index _ s _ | .window _ s .. => s
   | .name t | .unary t _ | .binary t .. | .call t _ | .field _ t |
-    .propagate t _ | .spawn t _ | .awaitTask t _ | .matchValue t .. => t.toSite
-
-def Stmt.site : Stmt → Site
-  | .ret s _ => s
-  | .branch e .. | .loop e _ => e.site
-  | .bind t .. | .assign t _ | .store t .. | .count t .. | .transfer t | .matchValue t .. |
-    .patternBind t .. | .unpack t .. | .assignField t .. | .capture t _ | .taskScope t _ |
-    .usingOwner t .. => t.toSite
-
-abbrev StatementHeads := Std.HashMap (Nat × Nat) Token
+    .propagate t _ | .awaitTask t _ => t.toSite
 
 /-- Recover a bare spelling when a place alias is also a code name. An
     explicitly dotted field has no such spelling. -/
@@ -145,8 +91,8 @@ private def Expr.afterIndex : Expr → Bool
   | .field owner _ => owner.afterIndex
   | _ => false
 
-def Expr.methodCandidate (base : Expr) (logical : Bool) (next : Token) : Bool :=
-  logical && (next.text == "(" || next.text == "<") && base.afterIndex
+def Expr.methodCandidate (base : Expr) (next : Token) : Bool :=
+  (next.text == "(" || next.text == "<") && base.afterIndex
 
 def Expr.indexedMethodCall : Expr → Bool
   | .call t _ | .propagate _ (.call t _) => t.indexedMethod?.isSome

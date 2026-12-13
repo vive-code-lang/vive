@@ -1,9 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.State
 
-/-! Successful primary, expression, statement and block reads each
-    consume at least one token. These bounds hold in either profile
-    for every input cursor, including cursors without a lexical proof. -/
+/-! Each successful expression consumes at least one token, even if
+    the input cursor has no lexical proof. -/
 namespace ViveProofs.Parser
 open Vive.Surface
 open scoped Pass.Recursion
@@ -50,6 +49,11 @@ theorem identifier : Consumes identifier := by
   obtain ⟨_,_,rfl⟩ := reads_identifier.mp h
   exact .refl
 
+theorem declaredName : Consumes declaredName := by
+  intro s x t h
+  obtain ⟨_,_,rfl⟩ := reads_declaredName.mp h
+  exact .refl
+
 theorem error (t : Token) (code msg : String) : Consumes (parseError t code msg : Parse α) :=
   fun _ _ _ h => (reads_error h).elim
 
@@ -60,18 +64,14 @@ end Consumes
 
 local macro "consuming" extra:term,* : tactic =>
   `(tactic| parser_motion [Consumes.first, Consumes.next, Consumes.cond, Consumes.discard, Consumes.take,
-    Consumes.expect, Consumes.identifier, Consumes.error, Consumes.syntaxError, forward.expression, forward.argument,
-    forward.block, forward.branchBody, forward.statement, forward.operators, forward.postfixes, $[$extra:term],*])
+    Consumes.expect, Consumes.identifier, Consumes.declaredName, Consumes.error, Consumes.syntaxError, forward.expression, forward.argument,
+    forward.operators, forward.postfixes, $[$extra:term],*])
 
 theorem consumes_reference : Consumes reference := by
   unfold reference referenceFields dottedFields
   consuming
 
-theorem consumes_typeRef : Consumes typeRef := by
-  unfold typeRef
-  consuming consumes_reference, advances_reference
-
-theorem consumes_primary (tok mode word) : Consumes (Vive.Surface.Parser.primary tok mode word) := by
+theorem consumes_primary (tok word) : Consumes (Vive.Surface.Parser.primary tok word) := by
   rw [Vive.Surface.Parser.primary.eq_def]
   simp only [Vive.Surface.Parser.brackets]
   split <;> consuming
@@ -79,19 +79,5 @@ theorem consumes_primary (tok mode word) : Consumes (Vive.Surface.Parser.primary
 theorem consumes_expression (m) : Consumes (expression m) := by
   rw [expression]
   consuming consumes_primary
-
-theorem consumes_statementFrom (tok) : Consumes (statementFrom tok) := by
-  rw [statementFrom.eq_def]
-  simp only [Vive.Surface.Parser.replacement, Vive.Surface.Parser.assignmentOp]
-  split <;> consuming
-
-theorem consumes_statement : Consumes statement := by
-  rw [statement]
-  consuming consumes_statementFrom
-
-theorem consumes_block : Consumes block := by
-  rw [block]
-  unfold Vive.Surface.Parser.braces
-  consuming
 
 end ViveProofs.Parser

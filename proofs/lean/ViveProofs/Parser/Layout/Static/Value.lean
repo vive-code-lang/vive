@@ -11,14 +11,14 @@ open Frame.StaticWord (value eval Constant isBoolean expectedBool)
 
 def input (path : String) (ts : Array Token) (site : Site) : Cursor :=
   {path, tokens := (Frame.StaticWord.arguments ts).push (((ts.back?.map Token.toSite).getD site).token "<eof>"),
-   logicalFrame := true, scalarEndpoint? := Frame.StaticWord.scalarEndpoint?}
+   scalarEndpoint? := Frame.StaticWord.scalarEndpoint?}
 
 def Term (s : Cursor) (e : Expr) :=
-  ∃ t, Logical.Layer ReadExpr (Reads block) 1 s e t Logical.weight ∧ (token t).text = "<eof>"
+  ∃ t, Logical.Layer ReadExpr 1 s e t Logical.weight ∧ (token t).text = "<eof>"
 
-private theorem term_iff (logical : s.logicalFrame = true) :
+private theorem term_iff :
     (∃ t, Pass.finish (expression <* expect "<eof>") s = .ok (e,t)) ↔ Term s e := by
-  have parsed (u : Cursor) := Logical.layerAt_iff (t:=u) (m:=1) (score:=Logical.weight) (e:=e) logical (fun _ _ => rfl)
+  have parsed (u : Cursor) := Logical.layerAt_iff (t:=u) (m:=1) (score:=Logical.weight) (s:=s) (e:=e) (fun _ _ => rfl)
   simp only [Family.end_check, Term]
   constructor
   · rintro ⟨_,u,raw,end_,_⟩; exact ⟨u,(parsed _).mp raw,end_⟩
@@ -29,7 +29,7 @@ def Value (books : Frame.DeclarationFamily.BookSource) (path : String) (ts : Arr
 
 theorem value_iff : value books path ts site = .ok v ↔ Value books path ts site v := by
   change (Pass.finish (expression <* expect "<eof>") (input path ts site) >>= _) = .ok v ↔ _
-  simp only [bind_result,Prod.exists,exists_and_right,term_iff (s:=input path ts site) rfl,Value]
+  simp only [bind_result,Prod.exists,exists_and_right,term_iff (s:=input path ts site),Value]
   refine exists_congr fun e => and_congr_right fun _ => ?_
   cases v
   cases isBoolean e <;> simp [expectedBool,failAt,bind_result,eval_iff,plan_hint,pure,Except.pure]

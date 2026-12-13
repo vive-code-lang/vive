@@ -74,7 +74,7 @@ def cell (g : Group) : Parse Nat := do
   let s ← get
   if (← peek).text == ".." then
     if g.named s.tokens (s.pos+1) then discard take
-    else discard (Parser.argument true)
+    else discard Parser.argument
   else
     if g.named s.tokens s.pos then discard Parser.operandLabel
     payload

@@ -88,8 +88,8 @@ def words (ts : Array Token) (start stop : Nat) : List String :=
 /-- The opener touches the authored name. Generated tokens at the
     same site can share a column. No declarations affect this choice. -/
 def Candidate (root : Token) (s : Cursor) (stop : Nat) :=
-  s.logicalFrame = true ∧ (token s).text = "<" ∧ Look s.tokens (s.pos+1) 1 false stop ∧
-    (token s).line = root.line ∧ ((token s).column = root.endColumn ∨ (token s).column = root.column)
+  (token s).line = root.line ∧ (token s).text = "<" ∧ Look s.tokens (s.pos+1) 1 false stop ∧
+    ((token s).column = root.endColumn ∨ (token s).column = root.column)
 
 private theorem words_cons (here : p < ts.size) (end_ : p < stop) :
     words ts p stop = ts[p].text :: words ts (p+1) stop := by
@@ -172,7 +172,7 @@ def nameAt (root : Token) (s : Cursor) (stop : Nat) :=
   {root.unquoted.callee with text := root.unquoted.callee.text ++ suffix}
 
 def plainName (root : Token) (s : Cursor) :=
-  if !s.logicalFrame then root else if (token s).text == "(" then root.unquoted.callee else root.unquoted
+  if (token s).text == "(" then root.unquoted.callee else root.unquoted
 
 /-- A call uses its authored name and explicit type arguments. A place
     keeps its slot identity and leaves any following infix operator unread. -/
@@ -180,35 +180,30 @@ inductive Applied (root : Token) (s : Cursor) : Token → Cursor → Prop
   | same (absent : ¬∃ stop, Candidate root s stop) : Applied root s (plainName root s) s
   | typed (args : Candidate root s stop) (whole : WholeNumbers s.tokens s.pos stop) : Applied root s (nameAt root s stop) {s with pos := stop}
 
-def find (root : Token) (s : Cursor) :=
-  if s.logicalFrame then applicationEnd s.tokens s.pos root (token s) else none
-
-theorem find_iff : find root s = some stop ↔ Candidate root s stop := by
-  unfold find Candidate applicationEnd
+theorem find_iff : applicationEnd s.tokens s.pos root (token s) = some stop ↔ Candidate root s stop := by
+  unfold Candidate applicationEnd
   split <;> simp_all [←angleEnd_iff,and_assoc,and_comm,and_left_comm]
 
 theorem application_step :
     applicationName root s =
-      match find root s with
+      match applicationEnd s.tokens s.pos root (token s) with
       | none => .ok (plainName root s) s
       | some stop =>
         match splitNumber? s.tokens s.pos stop with
         | none => .ok (nameAt root s stop) {s with pos := stop}
         | some t => syntaxError t "write one integer or separate terms with an operator" s := by
-  simp only [applicationName,bind,EStateM.bind,get,getThe,MonadStateOf.get,EStateM.get,peek_eq,find,plainName]
-  cases s.logicalFrame
+  simp only [applicationName,bind,EStateM.bind,get,getThe,MonadStateOf.get,EStateM.get,peek_eq,plainName]
+  cases hit : applicationEnd s.tokens s.pos root (token s)
   · rfl
-  · cases hit : applicationEnd s.tokens s.pos root (token s)
-    · rfl
-    · rename_i pos
-      cases gap : splitNumber? s.tokens s.pos pos <;>
-        simp [nameAt,Array.toList_extract,List.extract,checkNumerals,gap] <;> rfl
+  · rename_i pos
+    cases gap : splitNumber? s.tokens s.pos pos <;>
+      simp [nameAt,Array.toList_extract,List.extract,checkNumerals,gap] <;> rfl
 
 theorem application_iff : Reads (applicationName root) s name t ↔ Applied root s name t := by
   unfold Reads
   rw [application_step]
   constructor
-  · cases hit : find root s with
+  · cases hit : applicationEnd s.tokens s.pos root (token s) with
     | none =>
       intro eq
       cases eq
@@ -224,7 +219,7 @@ theorem application_iff : Reads (applicationName root) s name t ↔ Applied root
   · intro form
     cases form with
     | same no =>
-      cases hit : find root s with
+      cases hit : applicationEnd s.tokens s.pos root (token s) with
       | none => rfl
       | some stop => exact (no ⟨stop,find_iff.mp hit⟩).elim
     | typed h whole => simp only [find_iff.mpr h,(splitNumber_iff ..).mpr whole]

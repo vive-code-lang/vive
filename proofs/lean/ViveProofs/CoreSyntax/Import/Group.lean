@@ -33,7 +33,7 @@ def ModuleName (s : Cursor) (name : String) (t : Cursor) :=
   Named s (token s).text ∧ ∃ xs, Fields (advance s) xs t ∧ spelling (token s).text xs = name
 
 theorem moduleName_iff : Reads FileImport.moduleName s name t ↔ ModuleName s name t := by
-  simp [FileImport.moduleName,referenceFields_iff,ModuleName,and_assoc,exists_and_left]
+  simp [FileImport.moduleName,selectorFields_iff,ModuleName,and_assoc,exists_and_left]
 
 def FilePath (s : Cursor) (path : String) (t : Cursor) :=
   TextLiteral (token s).text path ∧ (System.FilePath.mk path).isRelative ∧
@@ -128,7 +128,7 @@ open Vive.Source.Rows (Row Extent)
 def Written (shape : Cursor → α → Cursor → Prop) (path text : String) (r : Row) (value : α) (skip : Extent) :=
   ∃ chars tokens stop rest, Text.Suffix text r.slice.startPos.byteIdx chars ∧
     Scanned r.slice.startPos.byteIdx (.atPosition r.number 1) 0 chars #[] tokens stop ∧
-    shape {path,tokens,logicalFrame := true} value rest ∧ skip = r.after.extent stop
+    shape {path,tokens} value rest ∧ skip = r.after.extent stop
 
 abbrev WrittenGroup := Written Group
 

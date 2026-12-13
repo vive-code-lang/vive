@@ -89,7 +89,7 @@ structure SyntaxContext where
 def Phrase.cursor (ctx : SyntaxContext) (words : Phrase) : Cursor :=
   let tokens := words.tokens.toArray
   let eof := (tokens.back?.getD default).toSite.token "<eof>"
-  {values? := ctx.values?,path := ctx.path, tokens := tokens.push eof, placeNames := ctx.places, logicalFrame := true,
+  {values? := ctx.values?,path := ctx.path, tokens := tokens.push eof, placeNames := ctx.places,
    typeName? := ctx.views.calls.typeName?, fieldNames := ctx.fieldNames,
    scalarEndpoint? := ctx.scalarEndpoint?}
 

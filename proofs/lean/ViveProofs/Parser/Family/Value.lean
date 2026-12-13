@@ -17,7 +17,7 @@ def IndexKey (s : Cursor) (v : String) (t : Cursor) :=
   let key := (token s).text
   let next := advance s
   if (token next).text = "." ∨ (token next).text = ":" then
-    Vive.Identifier.valid key ∧ ∃ xs u, Fields next xs u ∧
+    Vive.Identifier.valid key ∧ ∃ xs u, DeclaredFields next xs u ∧
       (token u).text = ":" ∧ (token (advance u)).text = ":" ∧
       Vive.Identifier.valid (token (advance (advance u))).text ∧
       spelling key xs ++ "::" ++ (token (advance (advance u))).text = v ∧ advance (advance (advance u)) = t
@@ -73,7 +73,7 @@ private theorem nextIndex_iff : Reads (Frame.Family.nextIndex bare) s v t ↔
 def IndexStep (bare : Bool) (stem : String) (s : Cursor) (v : ForInStep String) (t : Cursor) :=
   if OpenIndex bare s then
     ∃ index u, Index (advance s) index u ∧ (token u).text = "]" ∧
-      ∃ xs, Fields (advance u) xs t ∧ .yield (spelling (stem ++ "[" ++ index ++ "]") xs) = v
+      ∃ xs, DeclaredFields (advance u) xs t ∧ .yield (spelling (stem ++ "[" ++ index ++ "]") xs) = v
   else .done stem = v ∧ s = t
 
 abbrev Indices (bare : Bool) := Steps (IndexStep bare)
@@ -119,7 +119,7 @@ def Qualified (bare : Bool) (stem : String) (s : Cursor) (value : String) (t : C
   if (token s).text = ":" then
     let word := (token (advance (advance s))).text
     (token (advance s)).text = ":" ∧ Member word ∧
-      ∃ fs, Fields (advance (advance (advance s))) fs t ∧ spelling (stem ++ "::" ++ word) fs = value
+      ∃ fs, DeclaredFields (advance (advance (advance s))) fs t ∧ spelling (stem ++ "::" ++ word) fs = value
   else Indices bare stem s value t
 
 theorem qualified_iff : Reads (Frame.Family.qualified stem bare) s v t ↔ Qualified bare stem s v t := by
@@ -142,7 +142,7 @@ def Value (s : Cursor) (v : String) (t : Cursor) (bare := false) : Prop :=
   let w := (token s).text
   if Quoted w then (Vive.Core.ByteLiterals.decode w).isOk ∧ w = v ∧ advance s = t
   else if Vive.Surface.Frame.Family.placeCell w then
-    ∃ fields u, Fields (advance s) fields u ∧ Qualified bare (spelling w fields) u v t
+    ∃ fields u, DeclaredFields (advance s) fields u ∧ Qualified bare (spelling w fields) u v t
   else NumericOrBound w ∧ w = v ∧ advance s = t
 
 theorem value_iff : Reads (Frame.Family.value bare) s v t ↔ Value s v t bare := by

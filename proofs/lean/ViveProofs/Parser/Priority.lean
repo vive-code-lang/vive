@@ -128,4 +128,6 @@ theorem Ranked.at (h : Ranked s.tokens) : power (token s i).text = priority (tok
     | none => decide
     | some t => exact h _ (Array.mem_toList.mpr (Array.mem_of_getElem? last))
 
+def Infix.comparison (p : Nat) : Bool := p == 4
+
 end ViveProofs.Parser

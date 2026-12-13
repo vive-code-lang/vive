@@ -29,7 +29,7 @@ private instance : ToJson (Std.HashSet String) where
 private instance : FromJson (Std.HashSet String) where
   fromJson? j := Std.HashSet.ofList <$> fromJson? j
 deriving instance ToJson, FromJson for Surface.Site, Surface.ColumnName, Surface.TokenRole, Surface.Token
-deriving instance ToJson, FromJson for Surface.Expr, Surface.Stmt
+deriving instance ToJson, FromJson for Surface.Expr
 deriving instance ToJson, FromJson for Surface.Frame.PlaceNames, Surface.Frame.PlaceBinding
 deriving instance ToJson, FromJson for Surface.Frame.Logical.Parameter
 

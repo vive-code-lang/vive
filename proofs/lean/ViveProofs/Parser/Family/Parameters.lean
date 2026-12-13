@@ -35,9 +35,9 @@ theorem Probe.span (h : Probe enabled symbol s b t) : Span s t := by
   · exact .refl
 
 def Name (s : Cursor) (word : String) (t : Cursor) :=
-  Named s (token s).text ∧ (token s).text = word ∧ advance s = t
+  Vive.Surface.validName (token s).text ∧ (token s).text = word ∧ advance s = t
 
-theorem name_iff : Reads (do return (← identifier).text) s word t ↔ Name s word t := by
+theorem name_iff : Reads (do return (← declaredName).text) s word t ↔ Name s word t := by
   simp [Name,and_assoc,exists_and_left]
   exact fun _ => and_comm
 
@@ -54,8 +54,8 @@ def binderEnd (s : Cursor) :=
 /-- An expanded static row can bind a rejoined name or a fragment-private symbol. -/
 def Binder (joined : Bool) (s : Cursor) (key : String) (t : Cursor) :=
   (if (token s).text = "{" then
-    Named (advance s) (token (advance s)).text ∧ (token (advance (advance s))).text = "}"
-  else Named s (token s).text ∨ joined ∧ Frame.Family.joinedName (token s).text) ∧
+    Vive.Surface.validName (token (advance s)).text ∧ (token (advance (advance s))).text = "}"
+  else Vive.Surface.validName (token s).text ∨ joined ∧ Frame.Family.joinedName (token s).text) ∧
   binderKey s = key ∧ binderEnd s = t
 
 theorem binder_iff : Reads (Frame.Family.parameter joined) s key t ↔ Binder joined s key t := by

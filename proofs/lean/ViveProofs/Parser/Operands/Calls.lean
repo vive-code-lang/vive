@@ -66,16 +66,16 @@ def residentBase (scope : Cursor) (site : Site) (root : String) (i : Expr) : Exp
 inductive Place (name : Relation String) (expr : ExprRule) : Relation Frame.CallOperand
   | place (root : name s n u) (plain : (token u).text ≠ "[") : Place name expr s (.place n) u
   | window (root : name s n u) (left : (token u).text = "[")
-      (part : Bracket true expr (advance u) (.window i len) v) : Place name expr s (.window n i len) v
+      (part : Bracket expr (advance u) (.window i len) v) : Place name expr s (.window n i len) v
   | resident (root : name s n u) (left : (token u).text = "[")
-      (part : Bracket true expr (advance u) (.index i) v)
-      (suffix : Suffix true expr (residentBase v (token s).toSite n i) v arg t) :
+      (part : Bracket expr (advance u) (.index i) v)
+      (suffix : Suffix expr (residentBase v (token s).toSite n i) v arg t) :
       Place name expr s (.resident arg) t
 
 def Computed (expr : ExprRule) (s : Cursor) (e : Expr) (t : Cursor) :=
   let group := (token s).text == ".."
-  s.logicalFrame ∧ ((token s 1).text ∉ [",",")"] ∨ booleanWord (token s).text) ∧
-    (if group then CallActual true expr 1 s e t else expr 1 s e t) ∧
+  ((token s 1).text ∉ [",",")"] ∨ booleanWord (token s).text) ∧
+    (if group then CallActual expr 1 s e t else expr 1 s e t) ∧
     (token t).text ∈ [",",")"] ∧
     (Frame.compoundOperand e || (Frame.operandRange? e matches some (.fields ..)))
 
@@ -148,7 +148,7 @@ theorem marked_iff : Reads Frame.parseMarkedOperand s x t ↔ MarkedCall s x t :
   marked_using operand_iff
 
 def Actual (rule : Relation String) (s : Cursor) (x : Frame.FrameActual) (t : Cursor) :=
-  if s.logicalFrame && s.hasOperandLabel then
+  if s.hasOperandLabel then
     ∃ key u, OperandLabel s key u ∧ x.label? = some key.1 ∧ Marked rule u (x.mode?,x.value) t
   else x.label? = none ∧ Marked rule s (x.mode?,x.value) t
 
@@ -156,8 +156,8 @@ theorem actual_using (root : ReadsRoot read rule) :
     Reads (Frame.frameActual read) s x t ↔ Actual rule s x t := by
   cases x
   unfold Frame.frameActual Actual
-  by_cases logical : s.logicalFrame = true <;> by_cases label : s.hasOperandLabel = true <;>
-    simp [logical,label,reads_ite,operandLabel_iff,marked_using root,Prod.exists,and_assoc,exists_and_left]
+  by_cases label : s.hasOperandLabel = true <;>
+    simp [label,reads_ite,operandLabel_iff,marked_using root,Prod.exists,and_assoc,exists_and_left]
   · constructor
     · rintro ⟨_,_,_,key,_,_,arg,rfl,rfl,at_⟩; exact ⟨_,_,_,key,at_.symm,arg⟩
     · rintro ⟨_,_,_,key,at_,arg⟩; exact ⟨_,_,_,key,_,_,arg,rfl,rfl,at_.symm⟩

@@ -31,7 +31,7 @@ def memberHeader (scope : HeaderScope) (file : Option String) (shared : Array To
 
 def parameters : Parse (List String) := do
   unless ← Surface.accept "<" do return []
-  let names ← commaList Surface.identifier
+  let names ← commaList Surface.declaredName
   Surface.expect ">"
   return names.toList.map (·.text)
 
@@ -55,7 +55,7 @@ def common (scope : HeaderScope) (name : Token) : Parse (Array Token) := do
   return (Logical.InputGroup.contents sig).toArray
 
 def protocol (scope : HeaderScope) (file : Option String) (vis : List String) : Parse (Array Source.Declaration) := do
-  let name ← Surface.identifier
+  let name ← Surface.declaredName
   let types := "Self" :: (← parameters)
   let shared ← common scope name
   let declarations := (← rows (memberHeader scope file shared)).toList
@@ -65,7 +65,7 @@ def protocol (scope : HeaderScope) (file : Option String) (vis : List String) : 
   return (declarations.map (method vis name.text types members scope.defaults.inlineOpen)).toArray
 
 def assignment (file : Option String) : Parse Source.Line := do
-  let name ← Surface.identifier
+  let name ← Surface.declaredName
   Surface.expect "="
   let target ← parseWord ["<line>"]
   return declarationLine file name [name.text,target]
@@ -83,7 +83,7 @@ def descriptor (file : Option String) (vis : List String) (name : Token) (contra
   {exported := vis.isEmpty, header := declarationLine file name (vis ++ ["record",name.text,"dynamic",TypeNames.expandNotation contract])}
 
 def namedDynamic (file : Option String) (vis : List String) : Parse (Array Source.Declaration) := do
-  let name ← Surface.identifier
+  let name ← Surface.declaredName
   Surface.expect "="
   let contract ← typeOperand <| parseWord ["<line>"]
   Surface.expect "<line>"

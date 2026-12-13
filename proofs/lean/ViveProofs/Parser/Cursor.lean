@@ -64,10 +64,10 @@ theorem accept_bind (f : Bool → Parse α) :
 /-- Logical fields and fresh places use the physical identifier alphabet.
     A declared name may also carry a private expansion marker. -/
 def Named (s : Cursor) (n : String) : Prop :=
-  (if s.logicalFrame then Vive.Identifier.valid n || n.front == '`' else validName n) ∨ s.hasPlace n
+  Vive.Identifier.valid n ∨ n.front = '`' ∨ s.hasPlace n
 
 theorem acceptsName_iff : s.acceptsName n ↔ Named s n := by
-  simp [Cursor.acceptsName,Named]
+  simp [Cursor.acceptsName,Named,or_assoc]
 
 @[simp] theorem named_eof : Named s "<eof>" ↔ s.hasPlace "<eof>" := by
   have invalid : Vive.Identifier.valid "<eof>" = false := by decide +kernel
@@ -76,16 +76,20 @@ theorem acceptsName_iff : s.acceptsName n ↔ Named s n := by
 
 @[simp] theorem reads_identifier : Reads identifier s n t ↔
     token s = n ∧ Named s n.text ∧ advance s = t := by
-  unfold identifier
+  unfold identifier readName
   simp only [reads_bind, reads_take, reads_get, and_assoc, exists_and_left, exists_eq_left']
   have same : (advance s).acceptsName (token s).text = s.acceptsName (token s).text := rfl
   rw [same, ← acceptsName_iff]
   by_cases eq : token s = n <;> split <;> simp_all
 
-/-- The fields a read-only view of the input fixes. The mutable fields
-    collect positions, calls, statement heads and uses of opened members. -/
-def context (s : Cursor) : Cursor :=
-  {s with pos := 0, frameHeaders := {}, collectedCalls := none, statementHeads := {}, usedMembers := {}}
+@[simp] theorem reads_declaredName : Reads declaredName s n t ↔
+    token s = n ∧ validName n.text ∧ advance s = t := by
+  unfold declaredName readName
+  simp only [reads_bind, reads_take, reads_get, and_assoc, exists_and_left, exists_eq_left']
+  by_cases eq : token s = n <;> split <;> simp_all
+
+/-- Reads can advance and record uses of opened members. -/
+def context (s : Cursor) := {s with pos := 0, usedMembers := {}}
 
 structure Span (s t : Cursor) : Prop where
   same : context t = context s
@@ -102,11 +106,8 @@ theorem path (h : Span s t) : t.path = s.path := by
 theorem tokens (h : Span s t) : t.tokens = s.tokens := by
   have e := congrArg Cursor.tokens h.same
   exact e
-theorem logical (h : Span s t) : t.logicalFrame = s.logicalFrame := by
-  have e := congrArg Cursor.logicalFrame h.same
-  exact e
 theorem names (h : Span s t) : t.hasPlace n = s.hasPlace n := congrArg (·.hasPlace n) h.same
-theorem named (h : Span s t) : Named t n ↔ Named s n := by simp [Named,h.names,h.logical]
+theorem named (h : Span s t) : Named t n ↔ Named s n := by simp [Named,h.names]
 end Span
 
 /-- A numeral ends at a type delimiter or operator, or at the end of the span. -/

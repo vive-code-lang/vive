@@ -60,12 +60,12 @@ private def Document.argumentSites? (d : Document) (p : Position) (site : OpenCa
   if last.text == "," || last.text == ":" then raw := raw.push (end_.token "0")
   raw := (raw.push (end_.token ")")).push (end_.token "<eof>")
   let tokens := Frame.Logical.markedInputs raw
-  let cursor : Surface.Cursor := {path := d.path,tokens,pos := 2,logicalFrame := true}
+  let cursor : Surface.Cursor := {path := d.path,tokens,pos := 2}
   let read : Surface.Parse (Position × Surface.Expr) := do
     let sep := tokens[(← get).pos-1]!
     let t ← Surface.peek
     let start := if sep.toSite == t.toSite then d.start t else d.stop sep
-    return (start,← Surface.Parser.argument true)
+    return (start,← Surface.Parser.argument)
   let (args,_) ← ((Surface.Parser.arguments read).finish cursor).toOption
   return ⟨cursor,args⟩
 

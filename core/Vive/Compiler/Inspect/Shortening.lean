@@ -71,8 +71,8 @@ private def bestRange? (args : Array Operand) (names : List String) (call : Bool
 
 private def inputRange? (tokens : Array Surface.Token) (fields : List String) : Option RangeEdit := do
   let left ← tokens.findIdx? (·.text == "(")
-  let parser := Surface.Parser.arguments (located (Surface.Parser.argument true))
-  let (args,_) ← (parser.finish {path:="",tokens,pos:=left+1,logicalFrame:=true}).toOption
+  let parser := Surface.Parser.arguments (located Surface.Parser.argument)
+  let (args,_) ← (parser.finish {path:="",tokens,pos:=left+1}).toOption
   -- Omitted defaults follow the written inputs. A receiver can
   -- account for one additional role before them.
   bestRange? args fields true <|> do
@@ -85,7 +85,7 @@ private def tupleRange? (tokens : Array Surface.Token) : Option RangeEdit := do
   let leaves := ["return","fail"].contains (← tokens[0]?).text
   let head ← if leaves then some 0 else tokens.findIdx? fun t => t.text == "=" || t.text == ":="
   let parser := Surface.Parser.commaList (located Surface.Frame.resultOperand)
-  let (values,_) ← (parser.finish {path:="",tokens,pos:=head+1,logicalFrame:=true}).toOption
+  let (values,_) ← (parser.finish {path:="",tokens,pos:=head+1}).toOption
   let names := if leaves then List.replicate values.size "" else
     ((tokens.extract 0 head).toList.map (·.text)).filter (· != ",")
   guard (values.size == names.length)
@@ -131,7 +131,7 @@ private def updateEdit? (ts : Array Surface.Token) : Option RangeEdit := do
   if (Surface.IntegerOp.parse? last.text).isSome then
     return ← unitStep? ts (← ts[eq-2]?) last (eq+1)
   let rhs := eq+1
-  let (.binary op ..,_) ← ((Surface.expression 1).finish {path:="",tokens:=ts,pos:=rhs,logicalFrame:=true}).toOption | none
+  let (.binary op ..,_) ← ((Surface.expression 1).finish {path:="",tokens:=ts,pos:=rhs}).toOption | none
   guard (Surface.IntegerOp.parse? op.text).isSome
   let at_ ← ts.findIdx? (·.column == op.column)
   let width := at_ - rhs

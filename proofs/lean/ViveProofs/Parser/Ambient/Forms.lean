@@ -19,8 +19,8 @@ def input (ts : Array Token) : Cursor := {path := "<ambient>",tokens := ts}
 def scanned (words : List String) (ts : Array Token) :=
   Scan true "<ambient>" (.atPosition 1 1) (String.intercalate " " words).toList (.ok ts.toList)
 
-theorem scanned.ordinary (h : scanned words ts) : Ordinary (input ts) :=
-  Ordinary.ofMixed (lexMixed_ok_iff.mpr h) rfl
+theorem scanned.ranked (h : scanned words ts) : Ranked (input ts).tokens :=
+  lexMixed_ranked (lexMixed_ok_iff.mpr h)
 
 def Forms (p : Precision) (words : List String) (grouped : Bool) (first : Vive.IEEE.Expression) (rest : List Vive.IEEE.Expression) :=
   ∃ ts a as t, scanned words ts ∧ Terms grouped (input ts) (a,as) t ∧ Formula p a first ∧ Each (Formula p) as rest
@@ -35,9 +35,9 @@ theorem forms_iff : ambientFormulas p words grouped = .ok (first,rest) ↔ Forms
   constructor
   · rintro ⟨ts,scan,a,as,t,read,v,hv,vs,hvs,eq⟩
     cases eq
-    exact ⟨ts,a,as,t,scan,(terms_iff (scanned.ordinary scan)).mp read,hv,hvs⟩
+    exact ⟨ts,a,as,t,scan,(terms_iff (scanned.ranked scan)).mp read,hv,hvs⟩
   · rintro ⟨ts,a,as,t,scan,read,hv,hvs⟩
-    exact ⟨ts,scan,a,as,t,(terms_iff scan.ordinary).mpr read,first,hv,rest,hvs,rfl⟩
+    exact ⟨ts,scan,a,as,t,(terms_iff scan.ranked).mpr read,first,hv,rest,hvs,rfl⟩
 
 theorem Forms.single (h : Forms p words false x xs) : xs = [] := by
   obtain ⟨_,a,as,_,_,terms,_,rest⟩ := h

@@ -64,20 +64,18 @@ private theorem boundClosed (h : RangeBound scope s n) : ClosedAt (afterBound sc
       · simp [last,token,hit]
       · simp [advance,last,afterBound,Frame.Family.rangeWidth,k,Nat.add_assoc]
 
-private theorem namedClosed (h : Named s (token s).text) (plain : s.hasPlace "<eof>" = false) :
-    ClosedAt (advance s) := by
+private theorem namedClosed (h : Vive.Surface.validName (token s).text) : ClosedAt (advance s) := by
   refine ⟨_,⟨_,rfl,rfl⟩,?_⟩
   intro bad
-  simp [bad,plain] at h
+  have invalid : Vive.Identifier.valid "<eof>" = false := by decide +kernel
+  simp [bad,Vive.Surface.validName,invalid] at h
 
-private theorem fieldsClosed (h : Fields s xs t) (first : ClosedAt s) (plain : s.hasPlace "<eof>" = false) :
-    ClosedAt t := by
+private theorem fieldsClosed (h : DeclaredFields s xs t) (first : ClosedAt s) : ClosedAt t := by
   induction h with
   | stop => exact first
-  | cons _ name _ ih => exact ih (namedClosed name plain) plain
+  | cons _ name _ ih => exact ih (namedClosed name)
 
-theorem Header.ends (h : Header scope s f t)
-    (plain : scope.isSome → s.hasPlace "<eof>" = false := by simp) : ClosedAt t := by
+theorem Header.ends (h : Header scope s f t) : ClosedAt t := by
   obtain ⟨_,_,_,v,_,head,_,tb,_⟩ := h
   rcases tb.kind with count | lit | ⟨_,rfl,_,_,path,_⟩
   · obtain ⟨_,_,_,_,_,high,rfl,_⟩ := count
@@ -90,9 +88,7 @@ theorem Header.ends (h : Header scope s f t)
       obtain ⟨u,end_⟩ := values.closing
       exact separator_end end_
   · obtain ⟨named,_,fields,_⟩ := path
-    have same := (Span.advance.trans .advance).trans (head.span.1.trans .advance)
-    have clear : (advance v).hasPlace "<eof>" = false := by simp [same.names,plain rfl]
-    exact fieldsClosed fields (namedClosed named clear) clear
+    exact fieldsClosed fields (namedClosed named)
 
 def Whole {α} (syntax_ : Reading α) (path : String) (ts : Array Token) (value : α) :=
   ∃ t, syntax_ {path,tokens:=ts} value t ∧ t.pos+1=ts.size
@@ -121,6 +117,6 @@ theorem whole_iff {p : Parse α} {spec : Reading α} {word : String}
 theorem whole_header (term : Terminal ts) :
     (∃ u, Pass.finish (Frame.familyHeader scope <* expect "<eof>") {path,tokens:=ts} = .ok (f,u)) ↔
       Whole (Header scope) path ts f :=
-  whole_closed header_iff (fun h => ⟨h.span.1,h.ends (by simp [Cursor.hasPlace])⟩) term
+  whole_closed header_iff (fun h => ⟨h.span.1,h.ends⟩) term
 
 end ViveProofs.Parser.Family

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Total.Bodies
+import ViveProofs.Parser.Total.Loops
 import ViveProofs.Text.Prefix
 
 /-! A reader at the final marker emits a diagnostic. In a scope
@@ -45,7 +45,7 @@ theorem Boundary.name (b : Boundary s) : Rejects identifier s := by
   rw [b.marker] at hit
   exact b.notName hit
 
-theorem Boundary.primary (b : Boundary s) (flag) : Rejects (Vive.Surface.Parser.primary (token s) flag "<eof>") s := by
+theorem Boundary.primary (b : Boundary s) : Rejects (Vive.Surface.Parser.primary (token s) "<eof>") s := by
   rw [Vive.Surface.Parser.primary] <;> try decide
   simp only [Token.isDecimal,Token.isBase10,b.marker,nonnumeric,unquoted,Bool.false_and,Bool.and_false,Bool.false_eq_true,
     ↓reduceIte,pure_bind,bind_assoc]
@@ -53,34 +53,8 @@ theorem Boundary.primary (b : Boundary s) (flag) : Rejects (Vive.Surface.Parser.
 
 theorem Boundary.value (b : Boundary s) (m) : Rejects (expression m) s := by
   have head (next) : accessPrefix "<eof>" next = false := by simp [accessPrefix,transferWord]
-  have getEq : (get : Parse Cursor) s = .ok s s := rfl
-  rw [expression,atStart (peek_eq _),atStart getEq,atStart (peekAt_eq _)]
+  rw [expression,atStart (peek_eq _),atStart (peekAt_eq _)]
   simp only [b.marker,Bool.false_eq_true,↓reduceIte,head,Bool.and_false,Bool.false_and,pure_bind]
-  exact (b.primary s.logicalFrame).bind _
-
-private theorem Boundary.command (b : Boundary s) : Rejects (statementFrom (token s)) s := by
-  rw [statementFrom.eq_def,b.marker]
-  simp only
-  by_cases reserved_ : reserved "<eof>" = true
-  · simp only [reserved_,Bool.true_or,↓reduceIte]
-    exact ⟨_,_,rfl,(After.error _ "S_UNSUPPORTED" _ (by simp [Code])).start⟩
-  · have brace : ("<eof>" == "{") = false := by decide
-    simp only [reserved_,brace,Bool.or_false,Bool.false_eq_true,↓reduceIte,pure_bind]
-    exact b.name.bind _
-
-theorem Boundary.stmt (b : Boundary s) : Rejects statement s := by
-  rw [statement,atStart (peek_eq _)]
-  exact b.command.bind _
-
-theorem Boundary.body (b : Boundary s) : Rejects block s := by
-  have start : Rejects (expect "{") s := by
-    apply reject (After.expect _).start
-    intro x t h
-    have head := (reads_expect.mp h).1
-    simp [b.marker] at head
-  rw [block]
-  unfold Vive.Surface.Parser.braces
-  rw [atStart (peek_eq _)]
-  exact start.bind _
+  exact b.primary.bind _
 
 end ViveProofs.Parser.Total

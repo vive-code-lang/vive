@@ -54,7 +54,7 @@ def filePath : Parse String := do
   return path
 
 def moduleName : Parse String := do
-  referenceFields (← identifier).text
+  dottedFields identifier (← identifier).text
 
 def defaultAlias (d : FileImport) :=
   if d.relative then (System.FilePath.mk d.name).fileStem.getD "" else Identifier.short d.name
@@ -112,7 +112,7 @@ decreasing_by all_goals have := i.property; omega
 
 @[inline] def parseRow (read : Parse α) (path : String) (row : Rows.Row) : Except String (α × Rows.Extent) := do
   let (ts,stop) ← rowTokens path row.slice.str row.slice.startPos.byteIdx row.number 1 0 #[]
-  let (value,_) ← Pass.finish read {path,tokens := ts,logicalFrame := true}
+  let (value,_) ← Pass.finish read {path,tokens := ts}
   return (value,row.after.extent stop)
 
 def moduleDeclaration : Parse String := do

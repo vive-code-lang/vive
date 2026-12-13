@@ -14,7 +14,7 @@ open Text (Suffix)
 def Read (read : Parse α) (path text : String) (r : Row) (value : α) (skip : Extent) :=
   ∃ chars tokens stop rest, Suffix text r.slice.startPos.byteIdx chars ∧
     Scanned r.slice.startPos.byteIdx (.atPosition r.number 1) 0 chars #[] tokens stop ∧
-    Pass.finish read {path,tokens,logicalFrame := true} = .ok (value,rest) ∧ skip = r.after.extent stop
+    Pass.finish read {path,tokens} = .ok (value,rest) ∧ skip = r.after.extent stop
 
 variable {read : Parse α} {value : α}
 

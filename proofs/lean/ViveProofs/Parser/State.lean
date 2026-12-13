@@ -16,82 +16,47 @@ private theorem all_admissible {α β : Type} [CCPO β] {P : β → Prop} (h : a
 private theorem advances_admissible (α : Type) : admissible (Advances (α := α)) :=
   sound_admissible _
 
-theorem advances_heads (key : Nat × Nat) (tok : Token) :
-    Advances (modify fun c => {c with statementHeads := c.statementHeads.insert key tok}) :=
-  Advances.modify _ fun _ => ⟨rfl, Nat.le_refl _⟩
-
-private theorem calls (xs : List String) :
-    Advances (modify fun c => {c with collectedCalls := some xs}) :=
-  Advances.modify _ fun _ => ⟨rfl, Nat.le_refl _⟩
-
-theorem advances_recordCall (name : Token) : Advances (Vive.Surface.Parser.recordCall name) := by
-  unfold Vive.Surface.Parser.recordCall
-  apply Advances.bind _ _ Advances.get
-  intro s
-  split
-  · exact calls _
-  · exact Advances.pure _
-
 theorem advances_operandLabel : Advances Vive.Surface.Parser.operandLabel := by
   unfold Vive.Surface.Parser.operandLabel dottedFields Vive.Surface.Parser.fieldLabel
   cursor_motion
 
-theorem advances_located (head st) : Advances (Vive.Surface.Parser.locatedStatement head st) := by
-  unfold Vive.Surface.Parser.locatedStatement
-  cursor_motion advances_heads
-
-theorem advances_returned (head read) (ok : Advances read) : Advances (Vive.Surface.Parser.returned head read) := by
-  unfold Vive.Surface.Parser.returned
-  cursor_motion advances_arms, advances_located
-
-theorem advances_selected (base field logical read) (ok : Advances read) :
-    Advances (Vive.Surface.Parser.selectMember base field logical read) := by
+theorem advances_selected (base field read) (ok : Advances read) :
+    Advances (Vive.Surface.Parser.selectMember base field read) := by
   unfold Vive.Surface.Parser.selectMember
-  cursor_motion advances_application, advances_recordCall, advances_arguments
+  cursor_motion advances_application, advances_arguments
 
 scoped macro "parser_motion" "[" extra:term,* "]" : tactic =>
-  `(tactic| cursor_motion Option.forall, and_self, advances_typeRef, advances_number, advances_payloads, advances_close,
-    advances_application, advances_heads, advances_recordCall, advances_operandLabel, advances_arguments,
-    advances_brackets, advances_braces, advances_arms, advances_located, advances_returned, advances_selected, $[$extra:term],*)
+  `(tactic| cursor_motion Option.forall, and_self, advances_number, advances_application,
+    advances_operandLabel, advances_arguments, advances_brackets, advances_selected, $[$extra:term],*)
 
 /-- Each parser in the recursive group works inside the same input snapshot. -/
 structure Forward : Prop where
   expression : ∀ p, Advances (Vive.Surface.expression p)
-  operators : ∀ l p e seen, Advances (Vive.Surface.Parser.operators l p e seen)
+  operators : ∀ p e seen, Advances (Vive.Surface.Parser.operators p e seen)
   membership : ∀ t e, Advances (Vive.Surface.Parser.membership t e)
-  postfixes : ∀ l e, Advances (Vive.Surface.Parser.postfix l e)
-  primary : ∀ t l spelling, Advances (Vive.Surface.Parser.primary t l spelling)
-  argument : ∀ l, Advances (Vive.Surface.Parser.argument l)
-  block : Advances Vive.Surface.block
-  branchBody : Advances Vive.Surface.branchBody
-  statement : Advances Vive.Surface.statement
-  statementFrom : ∀ t, Advances (Vive.Surface.statementFrom t)
+  postfixes : ∀ e, Advances (Vive.Surface.Parser.postfix e)
+  argument : Advances Vive.Surface.Parser.argument
+  primary : ∀ t spelling, Advances (Vive.Surface.Parser.primary t spelling)
 
 theorem forward : Forward := by
   refine' match expression.fixpoint_induct
     (fun f => ∀ p, Advances (f p))
-    (fun f => ∀ l p e seen, Advances (f l p e seen))
+    (fun f => ∀ p e seen, Advances (f p e seen))
     (fun f => ∀ t e, Advances (f t e))
-    (fun f => ∀ l e, Advances (f l e))
-    (fun f => ∀ l, Advances (f l))
-    (fun f => ∀ t l spelling, Advances (f t l spelling))
-    Advances Advances (fun f => ∀ t, Advances (f t)) Advances
-    (all_admissible (advances_admissible _))
-    (all_admissible (all_admissible (all_admissible (all_admissible (advances_admissible _)))))
-    (all_admissible (all_admissible (advances_admissible _)))
-    (all_admissible (all_admissible (advances_admissible _)))
+    (fun f => ∀ e, Advances (f e))
+    Advances
+    (fun f => ∀ t spelling, Advances (f t spelling))
     (all_admissible (advances_admissible _))
     (all_admissible (all_admissible (all_admissible (advances_admissible _))))
-    (advances_admissible _) (advances_admissible _) (all_admissible (advances_admissible _)) (advances_admissible _)
+    (all_admissible (all_admissible (advances_admissible _)))
+    (all_admissible (advances_admissible _))
+    (advances_admissible _)
+    (all_admissible (all_admissible (advances_admissible _)))
     .. with
-    | ⟨expr, op, member, post, arg, atom, block, stmt, from_, branch⟩ =>
-      ⟨expr, op, member, post, atom, arg, block, branch, stmt, from_⟩
+    | ⟨expr, op, member, post, arg, atom⟩ => ⟨expr, op, member, post, arg, atom⟩
   all_goals intros
-  all_goals try parser_motion [Vive.Surface.Parser.replacement, Vive.Surface.Parser.assignmentOp,
-    seqLeft_eq_bind, Vive.Surface.Parser.subscript, Vive.Surface.Parser.windowPrefix?, Vive.Surface.Parser.projectedArgument,
-    Vive.Surface.Parser.rangeSource, Vive.Surface.Parser.fieldLabel]
-  -- Bind the leading token before splitting a branch reader.
-  all_goals try (apply Advances.bind _ _ Advances.peek; intro t)
+  all_goals try parser_motion [seqLeft_eq_bind, Vive.Surface.Parser.subscript, Vive.Surface.Parser.windowPrefix?,
+    Vive.Surface.Parser.projectedArgument, Vive.Surface.Parser.rangeSource, Vive.Surface.Parser.fieldLabel]
   all_goals intros; split <;> parser_motion []
 
 end ViveProofs.Parser

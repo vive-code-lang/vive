@@ -288,7 +288,6 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
       return ← eval.value (.name (op.toSite.token result)) dest expected
     publishResult op.toSite dst result
     return dst
-  | .matchValue t .. => problem t "scalar match values require ordinary Source expressions"
   | .propagate _ arg => eval.value arg dest expected true
   | .window parent site first count | .unary { text := "edit", .. } (.window parent site first count) =>
     eval.readWindow e parent site first count dest expected

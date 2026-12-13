@@ -172,16 +172,16 @@ theorem After.expect (word) : After base (Vive.Surface.expect word) := by
   preserves
 
 theorem After.identifier : After base Vive.Surface.identifier := by
-  unfold Vive.Surface.identifier
+  unfold Vive.Surface.identifier readName
+  preserves
+
+theorem After.declaredName : After base Vive.Surface.declaredName := by
+  unfold Vive.Surface.declaredName readName
   preserves
 
 theorem After.number (tok) : After base (Vive.Surface.number tok) := by
   unfold Vive.Surface.number
   dsimp only
   split <;> preserves
-
-theorem After.close (opening : Token) : After base (Vive.Surface.Parser.closeBlock opening) := by
-  unfold Vive.Surface.Parser.closeBlock
-  preserves
 
 end ViveProofs.Parser.Total

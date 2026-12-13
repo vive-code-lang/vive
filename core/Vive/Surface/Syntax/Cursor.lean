@@ -14,14 +14,9 @@ structure Cursor where
   path : String
   tokens : Array Token
   pos : Nat := 0
-  recordHeads : Bool := false
-  statementHeads : StatementHeads := {}
   placeNames : Std.HashSet String := {}
-  collectedCalls : Option (List String) := none
-  logicalFrame : Bool := false
   fieldNames : NamedPlaces := {}
   scalarEndpoint? : String → NumericMember → Option ScalarEndpoint := fun _ _ => none
-  frameHeaders : Frame.HeaderScope := {}
   typeName? : Option (Site → String → String) := none
   deriving Inhabited
 
@@ -43,13 +38,12 @@ def Cursor.hasPlace (c : Cursor) (name : String) :=
 /-- Field labels and vacant arguments can be place names before any
     local of that name exists. -/
 @[inline] def Cursor.acceptsName (c : Cursor) (name : String) :=
-  (if c.logicalFrame then Identifier.valid name || name.front == '`' else validName name) || c.hasPlace name
+  Identifier.valid name || name.front == '`' || c.hasPlace name
 
 /-- A place shadows a type in a dotted expression. -/
 @[inline] def Cursor.endpoint? (c : Cursor) (root field : String) (typeName : Unit → String) : Option ScalarEndpoint :=
-  if !c.logicalFrame then none else
-    (NumericMember.named? field).bind fun member =>
-      if c.hasPlace root then none else c.scalarEndpoint? (typeName ()) member
+  (NumericMember.named? field).bind fun member =>
+    if c.hasPlace root then none else c.scalarEndpoint? (typeName ()) member
 
 open scoped Pass.Recursion
 
@@ -87,11 +81,17 @@ def Token.operandName (t : Token) : Token :=
   unless Identifier.valid label.text do syntaxError label "expected a field name"
   return label
 
-def identifier : Parse Token := do
+@[inline] def readName (valid : Cursor → String → Bool) : Parse Token := do
   let t ← take
-  unless (← get).acceptsName t.text do
+  unless valid (← get) t.text do
     syntaxError t s!"expected an identifier, found '{t.text}'"
   return t
+
+/-- Fields, places and import selections use contextual keyword spellings. -/
+def identifier : Parse Token := readName Cursor.acceptsName
+
+/-- A declaration requires the unreserved IDENT token. -/
+def declaredName : Parse Token := readName (fun _ => validName)
 
 /-- Read the maximal dotted suffix of a previously accepted name. -/
 @[inline] def dottedFields (read : Parse Token) (root : String) : Parse String := do
@@ -99,7 +99,7 @@ def identifier : Parse Token := do
   while ← accept "." do name := name ++ "." ++ (← read).text
   return name
 
-def referenceFields (root : String) := dottedFields identifier root
+def referenceFields (root : String) := dottedFields declaredName root
 
 /-- A qualified argument label is a path ending in a colon. Stop at
     the first token that cannot continue the path without consuming it. -/
@@ -121,25 +121,8 @@ def Parser.operandLabel : Parse (Token × Token) := do
   return ({root with text := key},colon)
 
 def reference : Parse Token := do
-  let start ← identifier
+  let start ← declaredName
   return {start with text := ← referenceFields start.text}
-
-def typeRef : Parse TypeRef := do
-  if (← peek).text == "host" && validName (← peekAt 1).text then
-    discard take
-    let n ← reference
-    if ["[","<"].contains (← peek).text then parseError (← peek) "S_UNSUPPORTED" "host types require a monomorphic reference"
-    return .host n
-  let n ← reference
-  unless ← accept "[" do return .named n
-  if n.text != "Result" then parseError (← peek) "S_UNSUPPORTED" "only scalar Result contracts are supported"
-  let ok ← reference
-  if (← peek).text == "[" then parseError (← peek) "S_UNSUPPORTED" "nested Result payloads are not supported"
-  expect ","
-  let err ← reference
-  if (← peek).text == "[" then parseError (← peek) "S_UNSUPPORTED" "nested Result payloads are not supported"
-  expect "]"
-  return .result ok err
 
 def Parser.power (s : String) : Nat :=
   if s == "<<%" || s == ">>%" then 9 else if s.utf8ByteSize > 2 then 0 else
@@ -216,8 +199,7 @@ def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) (after :
       return value.expr root
     -- Keep the longest resolved endpoint (such as f32.nan.bits)
     -- before applying representation selectors in source order.
-    if fields.size > 1 && (EncodingPart.ofName? fields.back!.text).isSome &&
-        c.logicalFrame && !c.hasPlace root.text then
+    if fields.size > 1 && (EncodingPart.ofName? fields.back!.text).isSome && !c.hasPlace root.text then
       for drop in [1:fields.size] do
         let n := fields.size - drop
         unless (EncodingPart.ofName? fields[n]!.text).isSome do break
@@ -296,7 +278,6 @@ def bindTypeNames (resolve : Site → String → String) (ts : List Token) : Str
 def Parser.applicationName (root : Token) : Parse Token := do
   let c ← get
   let next ← peek
-  if !c.logicalFrame then return root
   let n := root.unquoted
   let some pos := Parser.applicationEnd c.tokens c.pos root next
     | return if next.text == "(" then n.callee else n
@@ -308,9 +289,5 @@ def Parser.applicationName (root : Token) : Parse Token := do
   set {c with pos}
   let name := n.callee
   return {name with text := name.text ++ suffix}
-
-@[inline] def Parser.recordCall (name : Token) : Parse Unit := do
-  if let some calls := (← get).collectedCalls then
-    modify fun st => {st with collectedCalls := some (name.text :: calls)}
 
 end Vive.Surface

@@ -123,7 +123,7 @@ def tableName : Parse (Bool × Token) := do
   let exported ← accept "pub"
   expect "static"
   expect "table"
-  return (exported, ← identifier)
+  return (exported, ← declaredName)
 
 /-- An enclosing expansion can join a braced name into one token
     or supply the private symbol of a statement fragment. -/
@@ -132,11 +132,11 @@ def joinedName (key : String) : Bool :=
 
 def parameter (joined : Bool) : Parse String := do
   if ← accept "{" then
-    let name ← identifier
+    let name ← declaredName
     expect "}"
     return "{" ++ name.text ++ "}"
   if joined && joinedName (← peek).text then return (← take).text
-  return (← identifier).text
+  return (← declaredName).text
 
 def boundNames (selection : Bool) (names : List String) : List String :=
   if selection then names.filter (· != "_") else names

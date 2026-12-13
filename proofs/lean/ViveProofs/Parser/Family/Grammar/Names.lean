@@ -8,7 +8,7 @@ open Grammar.Rule (seq ref literal many optional)
 
 namespace Form
 
-private theorem first (valid : Schema g) (plain : PlainNames s) (h : Binder false s key t) :
+private theorem first (valid : Schema g) (h : Binder false s key t) :
     Syntax g parameter s t := by
   rw [←h.2.2]
   have ok := h.1
@@ -17,54 +17,51 @@ private theorem first (valid : Schema g) (plain : PlainNames s) (h : Binder fals
   next mark =>
     simp only [mark,↓reduceIte] at ok
     have name_ : Syntax g ident (advance s) (advance (advance s)) :=
-      Syntax.ident (plain.advance _ ok.1)
+      Syntax.ident ok.1
     exact ((Syntax.literal mark).seq (name_.seq (Syntax.literal ok.2))).grant
       (valid.forms _ braced (by simp [named]))
   next no =>
     simp [no] at ok
-    exact (Syntax.ident (plain _ ok)).grant (valid.forms _ ident (by simp [named]))
+    exact (Syntax.ident ok).grant (valid.forms _ ident (by simp [named]))
 
-private theorem list {P : Reading α} {A : Vive.Surface.Cursor → Prop}
-    (move : ∀ {s t}, A s → Span s t → A t)
-    (render : ∀ {s x t}, A s → P s x t → Syntax g rule s t)
-    (step : ∀ {s x t}, P s x t → Span s t ∧ s.pos < t.pos)
-    (plain : A s) (h : Series P (Probe true ",") s xs t) :
+private theorem list {P : Reading α} (render : ∀ {s x t}, P s x t → Syntax g rule s t)
+    (h : Series P (Probe true ",") s xs t) :
     ∃ u, Syntax g rule s u ∧ Syntax g (many (seq (literal ",") rule)) u t := by
   induction h with
   | last one end_ =>
     unfold Probe at end_
     split at end_
     · cases end_.1
-    · rw [←end_.2]; exact ⟨_,render plain one,.none⟩
+    · rw [←end_.2]; exact ⟨_,render one,.none⟩
   | next one more _ ih =>
     unfold Probe at more
     split at more
     next mark =>
       obtain ⟨_,rfl⟩ := more
       simp only [Bool.true_and,beq_iff_eq] at mark
-      obtain ⟨u,name_,tail⟩ := ih (move plain ((step one).1.trans .advance))
-      exact ⟨_,render plain one,((Syntax.literal mark).seq name_).more tail⟩
+      obtain ⟨u,name_,tail⟩ := ih
+      exact ⟨_,render one,((Syntax.literal mark).seq name_).more tail⟩
     next => cases more.1
 
-theorem local_names (valid : Schema g) (plain : PlainNames s) (h : Declared.LocalNames s ns t) :
+theorem local_names (valid : Schema g) (h : Declared.LocalNames s ns t) :
     ∃ u, Syntax g parameter s u ∧ Syntax g (many (seq (optional (literal ",")) parameter)) u t := by
   induction h with
   | last one stop =>
     rw [←stop.2]
-    exact ⟨_,first valid plain one,.none⟩
+    exact ⟨_,first valid one,.none⟩
   | next one more _ ih =>
     obtain ⟨_,_,p⟩ := more
-    obtain ⟨_,next,tail⟩ := ih ((plain.span one.span.1).span p.span)
-    refine ⟨_,first valid plain one,(Syntax.seq ?_ next).more tail⟩
+    obtain ⟨_,next,tail⟩ := ih
+    refine ⟨_,first valid one,(Syntax.seq ?_ next).more tail⟩
     unfold Probe at p
     split at p <;> rw [←p.2]
     · rename_i comma
       exact (Syntax.literal (beq_iff_eq.mp (Bool.and_eq_true_iff.mp comma).2)).present
     · exact .absent
 
-theorem formals (valid : Schema g) (plain : PlainNames s) (h : Series (Binder false) (Probe true ",") s ns t) :
+theorem formals (valid : Schema g) (h : Series (Binder false) (Probe true ",") s ns t) :
     Syntax g (ref "family-names") s t := by
-  obtain ⟨_,start_,tail⟩ := list PlainNames.span (first valid) Binder.span plain h
+  obtain ⟨_,start_,tail⟩ := list (first valid) h
   exact (start_.seq tail).grant (valid.forms _ names (by simp [named]))
 
 private theorem modifier (h : Declared.Mode k s m t) : Syntax g (optional mode) s t := by
@@ -79,10 +76,10 @@ private theorem modifier (h : Declared.Mode k s m t) : Syntax g (optional mode) 
     · exact .absent
   · rw [←h.2]; exact .absent
 
-private theorem marked (valid : Schema g) (src : Input s) (h : Declared.Formal kind s f t) :
+private theorem marked (valid : Schema g) (h : Declared.Formal kind s f t) :
     Syntax g formal s t := by
   obtain ⟨m,p,u,w,chosen,n,tag,tail⟩ := h
-  have start_ := first valid (src.span chosen.span).plain n
+  have start_ := first valid n
   have ty : Syntax g (optional annotation) u w := by
     unfold Declared.Input at tag
     split at tag
@@ -103,31 +100,31 @@ private theorem marked (valid : Schema g) (src : Input s) (h : Declared.Formal k
       exact .absent
   exact ((modifier chosen).seq (start_.seq (ty.seq suffix_))).grant (valid.forms _ _ (by simp [named]))
 
-theorem optional_names (valid : Schema g) (plain : Input s)
+theorem optional_names (valid : Schema g)
     (h : if (token s).text = ")" then ns = #[] ∧ advance s = t else Declared.Members kind true s ns t) :
     Syntax g (seq (optional (ref "template-names")) (literal ")")) s t := by
   split at h
   · rename_i close
     rw [←h.2]; exact Syntax.absent.seq (Syntax.literal close)
   · obtain ⟨_,_,u,items,mark,rfl⟩ := h
-    obtain ⟨_,one,rest⟩ := list Input.span (marked valid) Declared.Formal.span plain items
+    obtain ⟨_,one,rest⟩ := list (marked valid) items
     have form_ : Syntax g (ref "template-names") s u :=
       (one.seq rest).grant (valid.forms _ _ (by simp [named,sequence]))
     exact form_.present.seq (Syntax.literal mark)
 
-private theorem grouped (valid : Schema g) (plain : PlainNames s)
+private theorem grouped (valid : Schema g)
     (h : Series (Binder false) (MoreNames false selecting) s xs t) :
     ∃ u, Syntax g parameter s u ∧ Syntax g (many parameter) u t := by
   induction h with
   | last one end_ =>
     rw [←end_.same]
-    exact ⟨_,first valid plain one,.none⟩
+    exact ⟨_,first valid one,.none⟩
   | next one more _ ih =>
     cases more.same
-    obtain ⟨_,name_,rest⟩ := ih (plain.span one.span.1)
-    exact ⟨_,first valid plain one,name_.more rest⟩
+    obtain ⟨_,name_,rest⟩ := ih
+    exact ⟨_,first valid one,name_.more rest⟩
 
-theorem binder (valid : Schema g) (plain : PlainNames s) (mark : Probe true "(" s tuple u)
+theorem binder (valid : Schema g) (mark : Probe true "(" s tuple u)
     (ns : Parameters tuple u xs t false selecting) :
     Syntax g (ref "family-parameters") s t := by
   unfold Probe at mark
@@ -136,22 +133,22 @@ theorem binder (valid : Schema g) (plain : PlainNames s) (mark : Probe true "(" 
     obtain ⟨rfl,rfl⟩ := mark
     simp only [Bool.true_and,beq_iff_eq] at op
     obtain ⟨_,v,params,close,rfl⟩ := ns
-    have p := (Syntax.literal op).seq ((formals valid plain.advance params).seq (Syntax.literal close))
+    have p := (Syntax.literal op).seq ((formals valid params).seq (Syntax.literal close))
     exact p.grant (valid.forms _ (paren (ref "family-names")) (by simp [named]))
   next =>
     obtain ⟨rfl,rfl⟩ := mark
     obtain ⟨_,v,params,rfl⟩ := ns
-    obtain ⟨_,one,rest⟩ := grouped valid plain params
+    obtain ⟨_,one,rest⟩ := grouped valid params
     exact (one.seq rest).grant (valid.forms _ (adjacentItems parameter) (by simp [named]))
 
 
-theorem selectionHead (valid : Schema g) (plain : PlainNames s) (h : Head false s b t) :
+theorem selectionHead (valid : Schema g) (h : Head false s b t) :
     Syntax g (ref "family-parameters") s t := by
   obtain ⟨u,v,op,index,params,_⟩ := h
   unfold Ordinal at index
   split at index
   · cases index.2
-    exact binder valid plain op params
+    exact binder valid op params
   · rename_i yes
     have flat : b.tuple = false := by
       cases kind : b.tuple
@@ -166,24 +163,24 @@ theorem selectionHead (valid : Schema g) (plain : PlainNames s) (h : Head false 
     cases same
     obtain ⟨_,_,idx,comma,_,rfl⟩ := index
     obtain ⟨_,_,values,rfl⟩ := params
-    obtain ⟨_,one,rest⟩ := grouped valid (plain.span idx.span.1).advance values
-    exact ((first valid plain idx).seq ((Syntax.literal comma).seq (one.seq rest))).grant
+    obtain ⟨_,one,rest⟩ := grouped valid values
+    exact ((first valid idx).seq ((Syntax.literal comma).seq (one.seq rest))).grant
       (valid.forms _ indexedParameters (by simp [named]))
 
-private theorem plainSeries (valid : Schema g) (plain : Input s)
+private theorem plainSeries (valid : Schema g)
     (h : Series (Declared.Formal kind) Declared.More s ns t) : Syntax g (many formal) s t := by
   induction h with
-  | last item end_ => rw [←end_.2]; exact (marked valid plain item).more .none
+  | last item end_ => rw [←end_.2]; exact (marked valid item).more .none
   | next item more _ ih =>
     obtain ⟨_,rfl⟩ := more
-    exact (marked valid plain item).more (ih (plain.span item.span.1))
+    exact (marked valid item).more ih
 
-theorem plain_names (valid : Schema g) (plain : Input s)
+theorem plain_names (valid : Schema g)
     (h : if Declared.more s then Declared.Members kind false s ns t else ns = #[] ∧ s = t) :
     Syntax g (many formal) s t := by
   split at h
   · obtain ⟨_,_,u,vs,rfl⟩ := h
-    exact plainSeries valid plain vs
+    exact plainSeries valid vs
   · rw [←h.2]; exact .none
 
 end Form

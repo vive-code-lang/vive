@@ -138,19 +138,16 @@ structure Atom (t : Token) : Prop where
 
 structure Input (s : Cursor) : Prop where
   ranked : Ranked s.tokens
-  plain : PlainNames s
   at_ : ∀ {t : Cursor}, t.tokens = s.tokens → Atom (token t)
 
 theorem Input.span (h : Input s) (move : Span s t) : Input t :=
-  ⟨move.tokens.symm ▸ h.ranked,h.plain.span move,fun eq => h.at_ (eq.trans move.tokens)⟩
+  ⟨move.tokens.symm ▸ h.ranked,fun eq => h.at_ (eq.trans move.tokens)⟩
 
 theorem Input.advance (h : Input s) : Input (advance s) := h.span .advance
 
 theorem input (h : Scanned path row lineNum ts) : Input {path,tokens:=ts} := by
   have got := Grammar.Lexer.lexMixed_located (scanned_iff.mpr h)
-  refine ⟨lexMixed_ranked (scanned_iff.mpr h),?_,?_⟩
-  · intro n named
-    simpa [Named,Cursor.hasPlace] using named
+  refine ⟨lexMixed_ranked (scanned_iff.mpr h),?_⟩
   intro s eq
   have same : s.tokens = ts := eq
   have terminal := h.terminal

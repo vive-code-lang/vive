@@ -12,16 +12,6 @@ open Vive.Surface (Token Cursor validName)
 open Grammar (Rule Rules Derives)
 open Grammar.Lexical (vocabulary)
 
-/-- In a value declaration, names already in scope have ordinary
-    identifier spellings. The initial value cursor has an empty scope. -/
-def PlainNames (s : Cursor) : Prop := ∀ n, Named s n → validName n
-
-theorem PlainNames.span (h : PlainNames s) (step : Span s t) : PlainNames t := by
-  intro n named
-  exact h n (step.named.mp named)
-
-theorem PlainNames.advance (h : PlainNames s) : PlainNames (advance s) := h.span .advance
-
 /-- The consecutive tokens seen by the actual cursor. -/
 inductive Segment (ts : Array Token) : Nat → List Token → Nat → Prop
   | nil : Segment ts i [] i
@@ -115,10 +105,9 @@ theorem slice (h : Syntax g r s t) (stop : t.pos ≤ s.tokens.size) :
 
 end Syntax
 
-/-- A judgment over the consumed segment of each read. Plain names are
-    stable within that segment because a read preserves the scope. -/
+/-- A judgment over the consumed segment of each read. -/
 def Yields (p : ReadRule α) (shape : Cursor → Cursor → Prop) :=
-  ∀ {s x t}, PlainNames s → p s x t → Span s t ∧ shape s t
+  ∀ {s x t}, p s x t → Span s t ∧ shape s t
 
 def Produces (g : Rules) (r : Rule) (p : ReadRule α) := Yields p (Syntax g r)
 

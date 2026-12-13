@@ -79,6 +79,11 @@ theorem identifier : Advances identifier := by
   obtain ⟨_, _, rfl⟩ := reads_identifier.mp h
   exact .advance
 
+theorem declaredName : Advances declaredName := by
+  intro s a t h
+  obtain ⟨_, _, rfl⟩ := reads_declaredName.mp h
+  exact .advance
+
 theorem error (t : Token) (code msg : String) : Advances (parseError t code msg : Parse α) :=
   fun _ _ _ h => (reads_error h).elim
 
@@ -104,7 +109,7 @@ end Advances
 scoped macro "cursor_motion" extra:term,* : tactic =>
   `(tactic| simp (config := { maxDischargeDepth := 64 }) only
     [*, Advances.bind, Advances.cond, Advances.loop, Advances.pure, Advances.lift, Advances.get,
-      Advances.peek, Advances.peekAt, Advances.take, Advances.accept, Advances.expect, Advances.identifier,
+      Advances.peek, Advances.peekAt, Advances.take, Advances.accept, Advances.expect, Advances.identifier, Advances.declaredName,
       Advances.error, Advances.syntaxError, Advances.discard, implies_true, $[$extra:term],*])
 
 theorem advances_number (t : Token) : Advances (number t) := by
@@ -120,20 +125,8 @@ theorem advances_reference : Advances reference := by
   unfold reference referenceFields dottedFields
   cursor_motion
 
-theorem advances_close (opening : Token) : Advances (Vive.Surface.Parser.closeBlock opening) := by
-  unfold Vive.Surface.Parser.closeBlock
-  cursor_motion
-
-theorem advances_payloads : Advances Vive.Surface.Parser.patternPayloads := by
-  unfold Vive.Surface.Parser.patternPayloads Vive.Surface.Parser.commaList
-  cursor_motion
-
 theorem advances_application (root : Token) : Advances (Vive.Surface.Parser.applicationName root) :=
   fun _ _ _ h => (Applications.application_iff.mp h).span
-
-theorem advances_typeRef : Advances typeRef := by
-  unfold typeRef
-  cursor_motion advances_reference
 
 theorem advances_arguments (read : Parse α) (ok : Advances read) :
     Advances (Vive.Surface.Parser.arguments read) := by
@@ -144,16 +137,5 @@ theorem advances_brackets (read : Parse Expr) (ok : Advances read) :
     Advances (Vive.Surface.Parser.brackets read) := by
   unfold Vive.Surface.Parser.brackets
   cursor_motion
-
-theorem advances_braces (item : Parse α) (ok : Advances item) :
-    Advances (Vive.Surface.Parser.braces item) := by
-  unfold Vive.Surface.Parser.braces
-  cursor_motion advances_close
-
-theorem advances_arms (body : Token → Array Token → Token → Parse α)
-    (ok : ∀ tag names arrow, Advances (body tag names arrow)) :
-    Advances (Vive.Surface.Parser.matchArms body) := by
-  unfold Vive.Surface.Parser.matchArms
-  cursor_motion advances_braces, advances_payloads
 
 end ViveProofs.Parser

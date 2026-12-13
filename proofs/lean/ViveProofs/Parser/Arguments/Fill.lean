@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Infix
+import ViveProofs.Parser.State
+import ViveProofs.Parser.Priority
 import ViveProofs.Parser.Region
 import ViveProofs.Parser.Path
 import ViveProofs.Parser.Number
@@ -28,12 +29,12 @@ def RangeSource (s : Cursor) (e : Expr) (t : Cursor) : Prop :=
 theorem rangeSource_iff : Reads Parser.rangeSource s e t ↔ RangeSource s e t := by
   have eq : Parser.rangeSource = (do
       let root ← take
-      Pass.Recursion.loop (fieldStep Expr.field) ((← get).placeExpr root)) := by
+      Pass.Recursion.loop (fieldStep identifier Expr.field) ((← get).placeExpr root)) := by
     unfold Parser.rangeSource fieldStep
     simp only [pure_bind,bind_pure]
     rfl
   rw [eq]
-  simp only [reads_bind,reads_take,reads_get,fieldLoop_iff,and_assoc,exists_and_left,exists_eq_left']
+  simp only [reads_bind,reads_take,reads_get,fieldLoop_iff (fun _ _ _ => reads_identifier),and_assoc,exists_and_left,exists_eq_left']
   rfl
 
 def ProjectedArgument (gap : Token) (s : Cursor) (e : Expr) (t : Cursor) :=
@@ -64,7 +65,7 @@ theorem Remaining.afterHead (h : Remaining s e t) : Span (advance s) t := by
 theorem Remaining.span (h : Remaining s e t) : Span s t := Span.advance.trans h.afterHead
 
 private theorem numeric (d : (token s).text.front.isDigit) :
-    Reads (primary (token s) true (token s).text) s e t ↔
+    Reads (primary (token s) (token s).text) s e t ↔
       (if (token s).isDecimal then e = .name (token s)
        else ∃ n, Integer (token s).text n ∧ e = .literal (token s) n) ∧ t = advance s := by
   have unquoted : Vive.Core.ByteLiterals.quoted (token s).text = false := by
@@ -79,11 +80,11 @@ private def permitted (negative : Bool) (s : Cursor) :=
   (token s).text.front.isDigit || (!negative && ((token s).text == "true" || (token s).text == "false"))
 
 private theorem truth (h : (token s).text = "true" ∨ (token s).text = "false") :
-    Reads (primary (token s) true (token s).text) s e t ↔
+    Reads (primary (token s) (token s).text) s e t ↔
       e = .boolean (token s).toSite ((token s).text == "true") ∧ t = advance s := by
   rcases h with h | h <;> rw [h,primary] <;> simp [h,eq_comm,and_comm]
 
-private theorem fill_iff : permitted negative s ∧ Reads (primary (token s) true (token s).text) s e t ↔
+private theorem fill_iff : permitted negative s ∧ Reads (primary (token s) (token s).text) s e t ↔
     FillLiteral negative s e ∧ t = advance s := by
   simp only [permitted,Bool.or_eq_true,Bool.and_eq_true,Bool.not_eq_true',beq_iff_eq]
   constructor
@@ -174,12 +175,12 @@ theorem operandLabel_iff : Reads Parser.operandLabel s key t ↔ OperandLabel s 
   · rintro ⟨_,_,valid,fields,colon,rfl,rfl⟩
     exact ⟨valid,_,_,fields,colon,rfl,(),rfl⟩
 
-def CallActual (logical : Bool) (child : ExprRule) : ExprRule := fun m s e t =>
-  if logical && s.hasOperandLabel then
+def CallActual (child : ExprRule) : ExprRule := fun m s e t =>
+  if s.hasOperandLabel then
     ∃ key u, OperandLabel s key u ∧ ∃ value, child m u value t ∧ e = .binary key.2 (.name key.1) value
-  else if logical && (token s).text == ".." then Remaining s e t else child m s e t
+  else if (token s).text == ".." then Remaining s e t else child m s e t
 
-theorem argument_iff : Reads (Parser.argument mode) s e t ↔ CallActual mode ReadExpr 1 s e t := by
+theorem argument_iff : Reads Parser.argument s e t ↔ CallActual ReadExpr 1 s e t := by
   rw [Parser.argument]
   simp only [CallActual,reads_bind,reads_get,and_assoc,exists_and_left,exists_eq_left']
   split
@@ -188,8 +189,6 @@ theorem argument_iff : Reads (Parser.argument mode) s e t ↔ CallActual mode Re
   simp only [pure_bind,reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
   split
   · rename_i dots
-    have := (Bool.and_eq_true_iff.mp dots).1
-    subst mode
     simp only [pure_bind, reads_bind, reads_take, reads_peek, and_assoc, exists_and_left, exists_eq_left']
     rw [reads_ite, reads_ite, accept_bind]
     simp only [reads_ite,reads_bind,reads_peek,reads_syntaxError,reads_pure,projectedArgument_iff,bind_pure,
