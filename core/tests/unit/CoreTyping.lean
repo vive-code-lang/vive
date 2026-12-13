@@ -36,8 +36,8 @@ end" | return false
 /-- A configured tag table used to admit an injection with its two
     scoped operands reversed, losing both declared dependencies. -/
 private def forgedPair : Bool :=
-  let source := "private record Position anchored word offset:word
-private variant Pair paired left right = Both left:Position right:Position
+  let source := "opaque record Position anchored word offset:word
+opaque variant Pair paired left right = Both left:Position right:Position
 proc subject in a:ref<word> b:ref<word> x:Position@a y:Position@b ok a b err =
   locals pair:Pair@a&b
   inject pair Both y x
@@ -46,7 +46,9 @@ proc subject in a:ref<word> b:ref<word> x:Position@a y:Position@b ok a b err =
 end"
   let configure (p : Program) := {p with records := p.records.map fun r =>
     if r.pairedFields.isSome then {r with pairedFields := some ("Both.left","Both.right")} else r}
-  !(Vive.Compiler.fromFiles {texts := [("pair.vive",source)]} (pure ∘ configure)).isOk
+  match Vive.Compiler.fromFiles {texts := [("pair.vive",source)]} (pure ∘ configure) with
+  | .error why => (why.splitOn "only an ordinary record can pair position fields").length > 1
+  | .ok _ => false
 
 #guard forgedPair
 
@@ -84,7 +86,7 @@ private def retained : Bool := Id.run do
 /-- A literal byte conversion cannot reach the table mutation on
     refusal. Its caller can still insert into the known vacant slot. -/
 private def preservedTable : Result Bool := do
-  let p ← Vive.Compiler.fromSource "private proc inspect in cells:slots<word> ok = err =
+  let p ← Vive.Compiler.fromSource "proc inspect in cells:slots<word> ok = err =
   locals byte:u8 item:word
   u8.from_word byte 1 -> done take
 take:
@@ -138,7 +140,7 @@ end"
 -- An in-place unpack vacates the aggregate slot while a reader of its
 -- storage can survive. Taking another element into that slot needs
 -- the ordinary write permission as well as a vacant destination.
-private def replaceBorrowed := "private record Box x:word
+private def replaceBorrowed := "opaque record Box x:word
 proc main in result?:word ok = result err =
   locals p:Box item:Box z:word f:ref<Box> t:ref<word> buf:buffer<Box>
   buffer.init buf 1 ?
@@ -211,7 +213,7 @@ private def sharedField (source : String) : Result Checked := do
   let procs := p.procs.map fun d => {d with args := d.args.map place, locals := d.locals.map place}
   Admission.checkBindings {p with procs} true (fun unit _ _ => unit.checked)
 
-private def heldAlias := "private record Box x:word
+private def heldAlias := "opaque record Box x:word
 proc main in p:Box result?:word ok = result err =
   locals x:word y:word f:ref<word>
   set x 52
@@ -227,7 +229,7 @@ end"
 
 -- The copy into x reads z. SSA must preserve that permission when
 -- y already occupies x’s physical home.
-private def renamedAlias := "private record Box x:f64
+private def renamedAlias := "opaque record Box x:f64
 proc main in p:Box y:f64 out?:f64 ok = out err =
   locals x:f64 z:f64
   dup z y
@@ -363,7 +365,7 @@ private def joinedParents : Bool := Id.run do
 
 #guard joinedParents
 
-private def closeBoth := "import channel
+private def closeBoth := "import std.channel
 proc finish in flag:word @tx ok flag:word err flag:word
   eq flag 0 -> left right
 left:
@@ -436,7 +438,7 @@ private def recursivePermissions : Except String Bool := do
 /-- A generic call forces rechecking of the staged result. The
     selected entry must publish its result under its source name. -/
 private def stagedName : Result Bool := do
-  let p ← Vive.Compiler.fromSource "private proc pass<T> in x:T ok x err x
+  let p ← Vive.Compiler.fromSource "proc pass<T> in x:T ok x err x
   return ok
 end
 proc root in x:word answer?:word ok x answer err x
@@ -455,7 +457,7 @@ end"
 private def disjointMethod : Result Bool := do
   let p ← Vive.Compiler.fromSource "method visit_siblings<T> in left:mutslice<T> right:mutslice<T> ok = err =
 
-private proc view_and_swap in left:mutslice<word> right:mutslice<word> ok = err =
+proc view_and_swap in left:mutslice<word> right:mutslice<word> ok = err =
   locals view:slice<word>
   slice.view view left ?
   slice.swap right 0 0 else refused
@@ -512,7 +514,7 @@ end"
 end
 bind key<word> refuse
 "
-  let extensible := "policy fn key<T>(tag:ref<T>) -> digest:word = 5\n"
+  let extensible := "pub policy fn key<T>(tag:ref<T>) -> digest:word => 5\n"
   let .ok library := Vive.Compiler.fromSource (extensible ++ wrapping) | return false
   if library.withoutErr.contains "key" then return false
   let ordinary := "proc key<T> in tag:ref<T> digest?:word ok = digest err =

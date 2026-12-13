@@ -7,7 +7,7 @@ import Vive.Core.Reference.FrameOccupancy.Execution
 open Vive.Core Reference
 
 private def source := "record Pair first:owner second:owner
-private proc package in a:owner b:owner pair?:Pair ok pair err =
+proc package in a:owner b:owner pair?:Pair ok pair err =
   pack pair a b
   return ok
 end
@@ -63,7 +63,7 @@ private def projected : Bool := Id.run do
 private def wrapped := "record Point x:word
 sealed variant Found anchored Point = Missing | Present field:ref<word>
 
-private proc find_x in point:ref<Point> choice?:Found@point ok = choice err =
+proc find_x in point:ref<Point> choice?:Found@point ok = choice err =
   locals x:ref<word>
   ref.local x point.x
   return choice Present x
