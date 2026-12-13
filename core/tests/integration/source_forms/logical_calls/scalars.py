@@ -206,6 +206,22 @@ pub fn caller() -> bits count root:word
         assert observe(fn) == (0x4000000000000003, 11, 21)
         self.check_framed()
 
+    def test_constructor_binding_can_shadow_a_word_operation(self):
+        (self.work / "bits.vive").write_text("""pub record Choice n:word derive copy forget
+pub fragment Rank(place result)
+  result = clz(1) + min(4, 7)
+""")
+        fn = self.export("""import bits (Choice as min, Rank)
+type clz = u8
+pub fn caller(x:word) -> built scalar field:word
+  n := 0
+  expand Rank n
+  value := min(x)
+  return n, clz(x), value.n
+""", [WORD])
+        assert observe(fn, 7) == (67, 7, 7)
+        self.check_framed()
+
     def test_independently_typed_shift_count(self):
         source = """pub fn caller(x:i8,k:word) -> masked wide accepted:word
   on fail return 0 0 0

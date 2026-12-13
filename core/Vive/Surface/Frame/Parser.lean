@@ -155,8 +155,8 @@ def CodeSymbols.valueNames? (members : CodeSymbols) (shapes : RecordShapes) (cal
         let target := (calls.resolveTarget qualifier n).1
         guard (extremum target && !calls.contains target)
       else
-        guard (Callables.reflectionBuiltin n && !calls.contains n &&
-          (shapes.lookup? (calls.nominals.resolve n)).isNone && (qualifier.isEmpty || !calls.lexical (qualifier ++ n)))
+        guard (Callables.reflectionBuiltin n && !calls.contains n && (qualifier.isEmpty || !calls.lexical (qualifier ++ n)))
+      guard (shapes.lookup? (calls.nominals.resolve n)).isNone
       return t }
 
 def callAt (t : Token) : Compile String := do

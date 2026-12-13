@@ -214,7 +214,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       let some book := catalogName? args[0]! | problem t "nameof expects a code family and its numeric value"
       return ← codeSpelling t book (← eval.wordInput args[1]!) dest
     problem t "nameof expects a field or a code family and its numeric value"
-  if Callables.wordBuiltin t.text && (t.isIntrinsic || !(← hasCall t.text)) then
+  if Callables.wordBuiltin t.text && (← intrinsicAvailable t) then
     if extremum t.text then problem t "min and max require at least two operands"
     let args ← eval.operands args
     let r ← resultPlace dest

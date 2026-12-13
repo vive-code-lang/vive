@@ -211,7 +211,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
   if args.isEmpty then
     let name := Source.Targets.name target
     if let some query := Source.LayoutQuery.fromCall? name then
-      if reflectionAvailable ctx {token with text := name} then
+      if intrinsicAvailable ctx {token with text := name} then
         let (_, [ty]) ← liftM (Core.nameArg target) | throw "expected a type argument"
         let out ← result dst
         effect token.toSite query.op [out,ty]
@@ -222,7 +222,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     let ty ← context.elim (floatInputType args) pure
     let inputs ← inputValues args fun arg => arg.pass ty (some ty)
     return ← floatArithmetic token.toSite ty target inputs dst
-  if target == "maskof" && reflectionAvailable ctx resolved then return ← flagMask token terms dst
+  if target == "maskof" && intrinsicAvailable ctx resolved then return ← flagMask token terms dst
   if intrinsicName ctx resolved then
     match args with
     | [arg] => return ← fieldName token.toSite arg.term dst
@@ -234,7 +234,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     let [arg] := args | throw "expected one bit payload"
     let bits ← if kind matches .fp .. then arg.wordInput else arg.word
     return ← fromRawBits token.toSite ty kind bits dst expected
-  if Surface.Frame.Callables.wordBuiltin target && (token.isIntrinsic || !ctx.calls.contains target) then
+  if Surface.Frame.Callables.wordBuiltin target && intrinsicAvailable ctx resolved then
     return ← builtin token.toSite target (← inputValues args) dst
   if let some ty := ctx.numericConstructor? target then
     let [arg] := args | throw "expected one numeric conversion input"

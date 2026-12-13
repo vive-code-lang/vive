@@ -2982,7 +2982,9 @@ In `min(255 +% 1, 2, x)`, the first two operands also take the
 width of `x`. The sum wraps to zero and the minimum is zero.
 If an imported fragment uses the built-in `min`, defining your own
 `min` leaves that operation intact. Pass `min` as a syntax argument
-to let the fragment call your procedure.
+to let the fragment call your procedure. A visible constructor also
+takes precedence over a word operation. With `import bits (Choice as min)`,
+`min(7)` constructs a `Choice`.
 For a `u8` field and two words `x` and `y`,
 `set level(value: min(x y))?` checks the **selected** word.
 

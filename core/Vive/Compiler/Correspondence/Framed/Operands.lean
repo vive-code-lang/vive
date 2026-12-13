@@ -122,11 +122,11 @@ def hostStorage? (e : Expr) : Read (Option String) :=
   return (← hostPath? e).bind (Surface.Host.storage ·.type)
 
 def staticFloat (ctx : Context) (t : Surface.Token) : Bool :=
-  t.text == "static" && (ctx.targetAt t).toOption == some "static" && reflectionAvailable ctx t
+  t.text == "static" && (ctx.targetAt t).toOption == some "static" && intrinsicAvailable ctx t
 
 def floatIntrinsic? (ctx : Context) (t : Surface.Token) : Option Source.FloatIntrinsic := do
   let op ← Source.FloatIntrinsic.ofName? t.text
-  guard (reflectionAvailable ctx t)
+  guard (intrinsicAvailable ctx t)
   return op
 
 def contextualFloat (ctx : Context) : Expr → Bool
