@@ -45,6 +45,11 @@ For a batch of reference calls, the [reference tape guide](tests/cross_layer/REA
 
 Start with the family guide for the affected behavior. Each fixture owns its input corpus, replay command, tool requirements and evidence at the tested revision. Check today’s rule in the [Surface specification](spec/SPEC.md) and the [Core specification](../core/spec/SPEC.md).
 
+The [current test adapter](tests/native.py) selects provider files and
+asks the compiler for their checked frames. To repeat a dated comparison
+of inline and shared calls or an experimental admission profile, run the
+compiler and test adapter from the recorded Git revision.
+
 | Change | Start here |
 | --- | --- |
 | Arithmetic, signed transport or inference | [Scalar oracle](tests/oracles.py), [domain conversions](tests/conversions/README.md), [signed values](tests/numeric/signed/README.md), [numeric schemes across packages](tests/inference/package-numeric-schemes/QUALIFIED.md) |

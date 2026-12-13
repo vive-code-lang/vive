@@ -23,7 +23,7 @@ class ByteTypeIdentity(unittest.TestCase):
             root = Path(directory)
             source, provider = root / 'source.vive', root / 'provider.vive'
             provider.write_text('')
-            selected = Provider.for_source(provider, {'procedures': [], 'nominals': []}, root)
+            selected = Provider(provider, output_directory=root)
             for row in cases['cases']:
                 with self.subTest(case=row['id']):
                     source.write_text(TYPES[row['id']] + f'\npub fn {entry}(value:Bytes):Bytes => value\n')

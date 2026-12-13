@@ -4,7 +4,7 @@ import json
 import subprocess
 
 from surface.tests.fixtures.mutable_views import ByteCalls, MUTABLE, ROOT, Snapshot, native
-from surface.tests.native import Diagnostic, Provider, check, load, request
+from surface.tests.native import Diagnostic, check, request
 
 HERE = MUTABLE.parent / 'byte-reborrows'
 CASES = json.loads((HERE / 'CASES.json').read_text())
@@ -62,10 +62,9 @@ pub fn peek(x:bytes)
             for kind in ('mutbytes', 'bytes'):
                 for proc in decls['procedures']:
                     proc['formals'][0]['ty']['kind'] = kind
-                metadata = Provider.for_source(provider, decls, path.parent)
                 with self.subTest(actor=actor['id'], claimed=kind):
                     with self.assertRaisesRegex(Diagnostic, 'expected mutbytes, found bytes'):
-                        load(path, metadata)
+                        request('check', path=path, providerFiles=[provider], providerInterface=decls)
 
     def test_shared_and_mutable_roots_can_coexist(self):
         source = """fn unused(input:bytes):bool => true

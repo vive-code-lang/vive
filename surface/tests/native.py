@@ -10,28 +10,10 @@ from surface.tools.native_frontend import Diagnostic, request
 
 
 class Provider:
-    """The supplied declaration projection and its explicit admission options."""
-
-    def __init__(self, path, interface, output_directory=None, **options):
-        fields = {
-            'experimental_word_outcomes': 'experimentalWordOutcomes',
-            'experimental_byte_views': 'experimentalByteViews',
-            'source_byte_bindings': 'sourceByteBindings',
-            'source_span_bindings': 'sourceSpanBindings',
-            'source_host_bindings': 'sourceHostBindings',
-        }
-        translated = {fields[name]: value for name, value in options.items()}
-        if output_directory is not None:
-            translated['outputDirectory'] = str(output_directory)
+    def __init__(self, path, interface=None, output_directory=None):
         self.entry = Path(path).resolve()
         self.interface = interface
-        self.options = translated
-
-    @classmethod
-    def for_source(cls, path, interface, output_directory=None):
-        return cls(path, interface, output_directory, experimental_word_outcomes=True,
-                   source_byte_bindings=True, source_span_bindings=True,
-                   source_host_bindings=True)
+        self.output_directory = output_directory
 
 
 class Program:
@@ -61,29 +43,27 @@ def declarations(source):
     return {d['name']['text']: d for d in parse(source)['declarations']}
 
 
-def _program(path, source, library, source_profile, features):
-    fields = {'path': str(path), 'profile': source_profile}
+def _program(path, source, library):
+    fields = {'path': str(path)}
     if source is not None:
         fields['source'] = source
     if library is not None:
-        fields.update(providerFiles=[str(library.entry)], providerInterface=library.interface)
-        if 'outputDirectory' in library.options:
-            fields['outputDir'] = library.options['outputDirectory']
-    if features:
-        fields['features'] = features
+        fields['providerFiles'] = [str(library.entry)]
+        if library.output_directory is not None:
+            fields['outputDir'] = str(library.output_directory)
     return Program(fields)
 
 
-def check(source, library=None, *, source_profile='control', **features):
-    return _program('<source>', source, library, source_profile, features)
+def check(source, library=None):
+    return _program('<source>', source, library)
 
 
-def load(path, library=None, *, source=None, source_profile='readonly-bytes', **features):
-    return _program(Path(path).resolve(), source, library, source_profile, features)
+def load(path, library=None, *, source=None):
+    return _program(Path(path).resolve(), source, library)
 
 
-def export(program, entry, *, calls='inline', export_name=None):
-    fields = {'entry': entry, 'calls': calls}
+def export(program, entry, *, export_name=None):
+    fields = {'entry': entry}
     if export_name is not None:
         fields['exportName'] = export_name
     return program.generate('emit-core-export', **fields)
