@@ -18,9 +18,9 @@ structure Header (d : Proc) : Prop where
 private theorem parameter (mode : d.foreignMode = .noescape) (asm : d.nativeLeaf = some (.assembly vs))
     (run : Foreign.checkedParam d s rs = .ok out) : ¬s.ty.owns := by
   intro owns
-  have bad : ¬s.ty.isByteView ∧ s.ty ≠ .word ∧ ¬Foreign.assemblyView s.ty := by
+  have bad : ¬s.ty.isByteView ∧ ¬Foreign.assemblyInteger s.ty ∧ ¬Foreign.assemblyView s.ty := by
     cases ty : s.ty <;> simp [ty,Ty.owns] at owns
-    all_goals simp [Ty.isByteView,Foreign.assemblyView]
+    all_goals simp [Ty.isByteView,Foreign.assemblyView,Foreign.assemblyInteger,Ty.intDomain?]
   simp [Foreign.checkedParam,mode,asm,ForeignMode.borrowsBytes,bad.1,bad.2.1,bad.2.2] at run
   contradiction
 
