@@ -11,24 +11,22 @@ namespace Endpoint
 def code (cmp decode : String) (fallible : Bool) : List Instr :=
   [.step (.set 11 (.reg 2)) 1 1,
    .step (.set 12 (.reg 3)) 2 2,
-   .step (.set 9 (.lit 0)) 3 3,
-   .step (.set 10 (.lit 1)) 4 4,
-   .step (.cmp .lt (.reg 10) (.reg 2)) 5 15,
-   .step (.borrowCell 5 0 (.reg 10)) 6 19,
-   .step (.borrowCell 6 0 (.reg 9)) 7 18,
-   .step (.call cmp [] [1, 5, 6, 7] []) 8 (if fallible then 17 else 8),
-   .step (.drop 6) 9 9,
-   .step (.drop 5) 10 10,
-   .step (.call decode [] [7, 8] []) 11 11,
-   .step (.select .eq 9 (.reg 8) (.reg 3) (.reg 10) (.reg 9)) 12 12,
-   .step (.drop 8) 13 13,
-   .step (.bin .add 10 (.reg 10) (.lit 1)) 14 14,
+   .step (.set 5 (.lit 0)) 3 3,
+   .step (.set 6 (.lit 1)) 4 4,
+   .step (.cmp .lt (.reg 6) (.reg 2)) 5 13,
+   .step (.borrowCell 7 0 (.reg 6)) 6 15,
+   .step (.borrowCell 8 0 (.reg 5)) 7 16,
+   .step (.call cmp [] [1, 7, 8, 9] []) 17 (if fallible then 18 else 17),
+   .step (.clear 10) 9 9,
+   .step (.call decode [] [9, 10] []) 10 10,
+   .step (.select .eq 5 (.reg 10) (.reg 3) (.reg 6) (.reg 5)) 11 11,
+   .step (.bin .add 6 (.reg 6) (.lit 1)) 12 12,
    .jump 4,
-   .step (.set 4 (.reg 9)) 16 16,
-   .ret true,
-   .step (.drop 6) 18 18,
-   .step (.drop 5) 19 19,
-   .ret false]
+   .step (.set 4 (.reg 5)) 14 14,
+   .ret true, .ret false,
+   .step (.endLoans [7]) 15 15,
+   .step (.endLoans [7, 8]) 8 8,
+   .step (.endLoans [7, 8]) 15 15]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   cmp : Target p
@@ -44,7 +42,7 @@ private def entry (w : Window) (xs : Storage) (edge : Side) (s : Bank) :=
   ((((s.set 0 (w.slice xs)).set 1 w.policyRef).set 2 (reg w.n)).put 3 edge.wanted).set 4 none
 
 private def state (w : Window) (xs : Storage) (edge : Side) (i best : Nat) (t : Bank) :=
-  ((((entry w xs edge t).set 7 none).set 8 none).set 9 (reg best)).set 10 (reg i)
+  (((entry w xs edge t).set 9 none).set 5 (reg best)).set 6 (reg i)
 
 def Result (w : Window) (xs : Storage) (edge : Side) : Option Nat → Prop
   | some best => Extreme edge w.order (w.read xs) w.n best
@@ -69,23 +67,22 @@ private theorem advance (good : Extreme edge w.order (w.read xs) i best) (low : 
   refine borrow (body.site 6) live previous rfl rfl ?_
   obtain ⟨_,r,ran,answer⟩ := cmp pol m x y (live.members i low) (live.members best previous)
   obtain ⟨answer,permit⟩ := allowedReply answer
-  refine At.call layout.cmp (body.site 7) (·.set 7 (tag r)) ran rfl
+  refine At.call layout.cmp (body.site 7) (·.set 9 (tag r)) ran rfl
     (restore_set rfl) ?_
   cases r with
   | none =>
     rw [permit rfl]
-    refine dropRef (body.site 17) y rfl ?_
-    refine dropRef (body.site 18) x rfl ?_
-    exact At.finish (body.site 19) (args w xs edge none) rfl ⟨none,rfl,rfl,rfl,answer⟩
+    refine At.endLoans (body.site 18) rfl ?_
+    exact At.finish (body.site 15) (args w xs edge none) rfl ⟨none,rfl,rfl,rfl,answer⟩
   | some r =>
-    refine dropRef (body.site 8) y rfl ?_
-    refine dropRef (body.site 9) x rfl ?_
-    refine At.call layout.decode (body.site 10) (fun s => (s.set 7 none).put 8 r) (Natural.decode layout.decoder r)
+    refine At.endLoans (body.site 17) rfl ?_
+    refine At.clear (body.site 8) 10 ?_ ?_
+    · simp only [runOp,packed_set,pure,Except.pure]
+    refine At.call layout.decode (body.site 9) (fun s => (s.set 9 none).put 10 r) (Natural.decode layout.decoder r)
       rfl (restore_pair rfl) ?_
-    refine choose (body.site 11) (x := r) (v := edge.wanted) (i := i) (j := best) rfl rfl rfl rfl ?_
-    refine At.drop (body.site 12) r rfl ?_
-    refine At.bin (body.site 13) (inc i) rfl ?_
-    refine At.jump (body.site 14) ?_
+    refine choose (body.site 10) (x := r) (v := edge.wanted) (i := i) (j := best) rfl rfl rfl rfl ?_
+    refine At.bin (body.site 11) (inc i) rfl ?_
+    refine At.jump (body.site 12) ?_
     exact At.rebase (next _ (good.step answer)) rfl
 
 include cmp live in
@@ -99,8 +96,8 @@ private theorem scan (good : Extreme edge w.order (w.read xs) i best) (end_ : i 
     exact fun k established s => scan established lt s
   · intro ge
     have last : i = w.n := by omega
-    refine At.set (body.site 15) best.toUInt64 rfl ?_
-    exact At.finish (body.site 16) (args w xs edge (some best)) rfl ⟨some best,rfl,rfl,rfl,by rw [last] at good; exact good⟩
+    refine At.set (body.site 13) best.toUInt64 rfl ?_
+    exact At.finish (body.site 14) (args w xs edge (some best)) rfl ⟨some best,rfl,rfl,rfl,by rw [last] at good; exact good⟩
 termination_by w.n-i
 
 include cmp live in
