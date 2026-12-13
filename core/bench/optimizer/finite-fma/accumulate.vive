@@ -1,4 +1,4 @@
-private proc lane in acc:f32 ys:bytes offset:word xs:bytes ok = err =
+proc lane in acc:f32 ys:bytes offset:word xs:bytes ok = err =
   locals xbits:word ybits:word x:f32 y:f32
   bytes.read xbits xs offset u32le ?
   bytes.read ybits ys offset u32le ?
@@ -8,7 +8,7 @@ private proc lane in acc:f32 ys:bytes offset:word xs:bytes ok = err =
   return ok
 end
 
-private proc group in a:f32 xs:bytes d:f32 e:f32 ys:bytes h:f32 b:f32 f:f32 c:f32 g:f32 ok = err =
+proc group in a:f32 xs:bytes d:f32 e:f32 ys:bytes h:f32 b:f32 f:f32 c:f32 g:f32 ok = err =
   locals offset:word
   set offset 0
   call lane c ys offset xs ?
@@ -29,7 +29,7 @@ private proc group in a:f32 xs:bytes d:f32 e:f32 ys:bytes h:f32 b:f32 f:f32 c:f3
   return ok
 end
 
-private proc accumulate in ys:bytes xs:bytes state:mutbytes start:word other:word groups:word ok = err =
+proc accumulate in ys:bytes xs:bytes state:mutbytes start:word other:word groups:word ok = err =
   locals i:word j:word count:word a:f32 b:f32 c:f32 d:f32 e:f32 f:f32 g:f32 h:f32 bits:word
   set i start
   set j other
@@ -81,7 +81,7 @@ save:
   return ok
 end
 
-proc repeat_rows in xs:bytes ys:bytes state:mutbytes repeats:word start:word other:word groups:word done?:word ok = done err =
+pub proc repeat_rows in xs:bytes ys:bytes state:mutbytes repeats:word start:word other:word groups:word done?:word ok = done err =
   locals pass:word
   set pass 0
 next: lt pass repeats else finish
