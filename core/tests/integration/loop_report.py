@@ -115,7 +115,8 @@ map swap u16le u16be mix with word
 
         rows = Path(tmp) / "rows.vive"
         # All rows are edge strips. A single rectangle preflight still wins.
-        rows.write_text("""defaults word wrapping
+        rows.write_text("""places: word
+arithmetic wrapping
 fn permute src:bytes edit dst:mutbytes
   for x in ..7
     for y in ..13
@@ -145,7 +146,8 @@ fn minimum edit bank:mutbytes src dst limit how =>
         assert any(o["kind"] == "lanes" for o in selected(binary, rows, "minimum"))
         # A separate indirect lookup does not invalidate the row bounds.
         for guard in ("", "  guard src.len == 288, dst.len == 144, lut.len == 256"):
-            rows.write_text(f"""defaults word wrapping
+            rows.write_text(f"""places: word
+arithmetic wrapping
 private fn difference a b => a ^ b
 fn combine src lut:bytes edit dst:mutbytes
 {guard}

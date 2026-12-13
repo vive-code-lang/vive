@@ -145,19 +145,19 @@ def session(work):
     ask(29, "signatureHelp", "counter", 7, len("  invoke count(.. limit: "))
     ask(30, "hover", "counter", 1, 3)
     rate = "fn probe(x) => rate(x, fee: 5)?"
-    open_file("rates", "defaults word wrapping\nfn rate(x, base fee=2) => x + base + fee\n" + rate)
+    open_file("rates", "places: word\nfn rate(x, base fee=2) => x +% base +% fee\n" + rate)
     ask(36, "signatureHelp", "rates", 2, rate.index("5"))
     qualified = "fn probe ..left:Pair ..right:Pair => score(.., right.y: 5)?"
     frame = "  invoke score(seed 2 3, right.y: 4, value: result, code: why)?"
     bundle = "fn bundle ..a:Pair ..b:Pair => score(..a, ..b, y: 6, 5)?"
     method = "  if try invoke Box_n(task.item, value: v, code: why)"
-    open_file("groups", "defaults word wrapping\nsignature Pair x y\n"
+    open_file("groups", "places: word\nsignature Pair x y\n"
               "fn score(..left:Pair, ..right:Pair, fee=3) -> value ! code\n"
-              "  if !left.x fail 9\n  return left.x + right.y + fee\n"
+              "  if !left.x fail 9\n  return left.x +% right.y +% fee\n"
               f"{qualified}\nfn propagate seed -> result\n{frame}\n{bundle}\n"
               "struct Box n:word\nsignature Work item:Box\nfn peek ..task:Work => task.item.n\n"
               "private fn Box_n(box:Box, fee=2) -> value ! code\n"
-              "  if !box.n fail 8\n  return box.n + fee\n"
+              "  if !box.n fail 8\n  return box.n +% fee\n"
               f"fn fetch ..task:Work =>\n{method}\n"
               "    let boxes:Box[1] = [task.item]\n    return boxes[0].n(3)?\n  return why\n")
     ask(86, "signatureHelp", "groups", 5, qualified.index("5"))
@@ -172,9 +172,9 @@ def session(work):
     ask(95, "signatureHelp", "groups", 16, method.index("why"))
     ask(96, "signatureHelp", "groups", 18, len("    return boxes[0].n("))
     ask(97, "references", "groups", 12, len("private fn "), context={"includeDeclaration": False})
-    row = "  return id.read()? + x.read()?"
-    open_file("ids", "defaults word wrapping\ntype ID = word\n"
-              "private fn ID_read(x:ID) => x + 3\nprivate fn word_read(x:word) => x + 7\n"
+    row = "  return id.read()? +% x.read()?"
+    open_file("ids", "places: word\ntype ID = word\n"
+              "private fn ID_read(x:ID) => x +% 3\nprivate fn word_read(x:word) => x +% 7\n"
               f"fn result x =>\n  let id:ID = x\n{row}\n")
     ask(98, "definition", "ids", 6, row.index("read"))
     ask(99, "definition", "ids", 6, row.rindex("read"))

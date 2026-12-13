@@ -39,9 +39,7 @@ private theorem inline_row (h : Frame.Logical.Header) (ne : h.expression.isEmpty
   have all := Sites.original h.expression.toList
   have exists_ : h.expression.size ≠ 0 := mt Array.isEmpty_iff_size_eq_zero.mpr ne
   have mark := all.item (ts:=h.expression) (i:=0) (by omega)
-  unfold inlineBody
-  dsimp only
-  split <;> simp [all,mark]
+  simp [inlineBody,all,mark]
 
 theorem Body.physical_sites (trace : Body h path source firstLine codes sites tokens) (physical : h.expression.isEmpty = true) :
     ∃ scanned, Grammar.Lexer.Scan true path (.atPosition firstLine 1) source.toList (.ok scanned) ∧
@@ -49,12 +47,8 @@ theorem Body.physical_sites (trace : Body h path source firstLine codes sites to
   obtain ⟨raw,input,prepared⟩ := trace
   have locations := prepared.locations input.marker
   cases input with
-  | physical _ ts scan marked =>
-    refine ⟨ts.toList,scan,fromSites (Marks.locations (sites:=sites) (defer:=true)) ?_⟩
-    intro t mem
-    obtain ⟨u,src,line,ord,col⟩ := locations t mem
-    obtain ⟨v,loc,same⟩ := marked.sites.1 u src
-    exact ⟨v,loc,line.trans same.line,ord.trans same.ordinal,Nat.le_trans col same.column⟩
+  | physical _ ts scan =>
+    exact ⟨ts.toList,scan,fromSites (Marks.locations (sites:=sites) (defer:=true)) locations⟩
   | inline ne => contradiction
 
 theorem Body.inline_sites (trace : Body h path source firstLine codes sites tokens) (ne : h.expression.isEmpty ≠ true) :

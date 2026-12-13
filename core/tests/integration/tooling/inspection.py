@@ -142,7 +142,7 @@ def forward_inputs():
     # The same call can continue or leave the match early. A policy can
     # also change while the two executable instructions remain identical.
     match = "tests/integration/source_forms/match_calls.vive"
-    early, = inspect(match, "visit", "1 => invoke tick(edit count)?", "1 => tick(edit count)?")["trials"]
+    early, = inspect(match, "visit", "1 => tick(edit count)?", "1 => return tick(edit count)?")["trials"]
     assert early["admitted"] and not early["sameBody"] and "return" in early["difference"]
     policy, = inspect(match, "caller", "visit(edit early, 0)?", "isolated visit(edit early, 0)?")["trials"]
     assert policy["admitted"] and not policy["sameBody"] and policy["calls"][0]["requiresIsolation"]
@@ -323,7 +323,7 @@ private fn idle()
   return
 fn enclosing() -> n
   shared_release(1, n) either
-  parallel idle() | idle() -> done, done, done, done, done
+  invoke parallel idle() | idle() -> done, done, done, done, done
   done:
   return n
 """)

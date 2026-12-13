@@ -90,7 +90,7 @@ def check(bins):
         assert not subprocess.check_output([bins / "nativeC", "tables", lib], text=True).strip()
         invalid(bins, src, "import data.vive\n" + wrapper("hidden"), 3, "is private")
         invalid(bins, lib, "policy table data u8 offsets ends u8\n  12 34\nend\n", 1, "expected an import")
-        lib.write_text('table bytes u8 offsets ends u16\n  0 "é # "\n  ""\n  "\\xFF\\0"\nend\n')
+        lib.write_text('table bytes u8 offsets ends u16\n  0 "é # "\n  ""\n  b"\\xFF\\0"\nend\n')
         rows = subprocess.check_output([bins / "nativeC", "tables", lib], text=True).splitlines()
         assert rows[0].split() == ["bytes", "8", "0", "195", "169", "32", "35", "32", "255", "0"]
         assert rows[1].split() == ["ends", "16", "0", "6", "6", "8"]
@@ -137,7 +137,9 @@ end
         for token, reason in [("256", "does not fit in u8"), ("0xGG", "malformed hexadecimal"),
                               ("word", "expected a word literal"), ("0x10000000000000000", "out of range"),
                               ('be""', "0 bytes, expected 1"), ('be"é"', "2 bytes, expected 1"),
-                              (r'be"\xGG"', "expected two hex digits")]:
+                              (r'be"\xGG"', "expected two hex digits"),
+                              (r'"\xff"', 'use b"..."'), (r'"\u{d800}"', "invalid Unicode scalar"),
+                              (r'"\u{110000}"', "invalid Unicode scalar")]:
             invalid(bins, src, f"private table bad u8\n  1 2\n  3 {token}\nend", 3, reason)
 
         size = 65536

@@ -37,7 +37,7 @@ signature: return ok
 end
 codes Channel c VIVE_CODES_CHANNEL lookup channel by label columns kind = Large fallback label = one
   First Small Other
-  Second Other label: ("\\xff" "A\\0" "7")
+  Second Other label: (b"\\xff" "A\\0" "7")
 codes ChannelKey lookup io_key by spelling
   columns spelling:bytes
   (input output) ("io/" .. "\\0")
@@ -114,8 +114,8 @@ family Select operation
     (tags/'labels.vive').write_text('''frame module labels;
 codes(Pieces) {
   columns(value:bytes);
-  Initial("\\xffA");
-  Ending("\\x007");
+  Initial(b"\\xffA");
+  Ending(b"\\x007");
 }
 codes(Labels) {
   columns(label:bytes,ordinal:u16<Labels> = First);
@@ -163,7 +163,7 @@ fn reported() -> value:word
   guard Index_group[0] == 3 && Index_id[0] == 1
   guard index_key(Index_label[2])? == 2
   guard io_key("io/input\\0")? == 0, io_key("io/output\\0")? == 1
-  guard key_reported("second/one\\xffA\\x007\\x007")? == 1
+  guard key_reported(b"second/one\\xffA\\x007\\x007")? == 1
   guard Index_group[2] == 17 && Tokens_row[2] == 2
   static for (_,left) in Groups
     static for (_,right) in Groups
@@ -299,11 +299,11 @@ fn sample(id:word) -> gain:word, delay:word
     invoke(tags, cache, 'check', error="missing type for code column 'kind'")
     getter.write_text(original.replace('= Large fallback', '= MultiwordTestCode fallback'))
     invoke(tags, cache, 'check', error="Channel_kind: 'Kind::MultiwordTestCode' does not fit u8")
-    for value, error in (('ky', "fragment 'ky': expected a quoted byte literal"),
-                         (r'"\x4" "1"', 'expected two hex digits')):
+    for value, error in (('ky', "fragment 'ky': expected a text or byte literal"),
+                         (r'b"\x4" "1"', 'expected two hex digits')):
         getter.write_text(original.replace('"io/" ..', '"io/" ' + value))
         invoke(tags, cache, 'check', error=error)
-    for key, error in ((r'"\xff\x41\07"', "duplicate"), ('""', "empty")):
+    for key, error in ((r'b"\xff\x41\07"', "duplicate"), ('""', "empty")):
         getter.write_text(original.replace('label = one', 'label = ' + key))
         invoke(tags, cache, 'check', error=error + " lookup key")
     for invalid in ('1e-', '0x80000000', '1/0', '-2/-3', '1.5/3'):

@@ -186,11 +186,12 @@ fn caller(x:i8) -> total high bits:word
         self.check_framed()
 
     def test_extremum_order(self):
-        fn = self.export("""defaults word wrapping
+        fn = self.export("""places: word
+arithmetic wrapping
 private fn max(edit trace:mutview<word>, id x) =>
   trace[0] = 10 * trace[0] + id
   if !x fail
-  x
+  return x
 fn caller(edit trace:mutview<word>, a b c) -> selected nested order
   chosen = min(max(edit trace, 1 a)?, max(edit trace, 2 b)?, max(edit trace, 3 c)?)
   return chosen, min(min(a b), c), trace[0]
@@ -322,15 +323,15 @@ signature edit: saved:word
 private fn remember(value, saved)
   saved = value
 
-defaults Count wrapping
+places: Count
+arithmetic wrapping
 family Sample operation
-  defaults Count checked
+  arithmetic checked
   fn operation n => n - 1
 instantiate Sample inner
 
-private defaults n => n - 1
+fn defaults n => n - 1
 
-defaults Count checked
 proc physical in val x:word out?:word ok = out err =
   set out 0
   call remember x out -> done done
@@ -339,7 +340,7 @@ done:
   return ok
 end
 
-fn caller n tag -> inside outside manual
+pub fn caller [checked] n tag -> inside outside manual
   inside = word(tag)
   if try inner n hit
     inside = hit
@@ -410,6 +411,8 @@ fn caller n other, data:bytes -> ordinal priority payload
         fn = self.export(source, [WORD])
         self.check_framed()
         assert observe(fn, 1) == (2, 12, 11)
+        indented = source.replace("1 => tick", "1 =>\n      tick")
+        assert observe(self.export(indented, [WORD]), 1) == (2, 12, 11)
         assert not fn(0, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
 
     def test_word_conversion_and_shadow(self):
@@ -496,7 +499,7 @@ fn caller(edit data:mutbytes, n, wide:u64, integer) -> a b c
   data[1] = u8.from_bits(low.bits).bits
   let rows:array<View,1> = ..0
   rows[0].value = Sample.value
-  return rows[0].value.bits, f64.from_bits(wide).bits, Sample.from_bits(offset.bits ^ low.bits)?
+  return rows[0].value.bits, f64.from_bits(wide.bits).bits, Sample.from_bits(offset.bits ^ low.bits)?
 """, [BYTE, c.c_size_t, WORD, WORD, WORD])
         data = (c.c_uint8 * 2)()
         mask = (1 << 64) - 1

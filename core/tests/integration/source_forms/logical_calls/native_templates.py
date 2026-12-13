@@ -8,15 +8,16 @@ from caller import BYTE, Caller, NATIVE, WORD, observe
 class NativeTemplates(Caller):
     def test_static_byte_literals(self):
         fn = self.export(r"""static codes Label columns message:bytes
-  static marker := "A\0é\xff"
+  static marker := b"A\0é\xff"
   static if marker.len == 5 && marker.stride == 1
     Greeting marker
 private fn size() -> n:word ! reason:word
-  static marker := "A\0é\xff"
+  static marker := b"A\0é\xff"
   return marker.len
 fn caller() -> length last blank:word
   static {empty} := ""
   msg := Label::Greeting.message
+  guard msg[..4] == "A\0\u{e9}"
   return size()?, msg[4], {empty}.len
 """, [])
         assert observe(fn) == (5, 255, 0)
@@ -232,7 +233,7 @@ fragment Apply worker inputs
 places: word
 
 instantiate Named offset (base:word, delta:u8)
-  base + word(delta)
+  return base + word(delta)
 
 fn shifted base =>
   expand Apply offset (base, u8(7))

@@ -54,9 +54,9 @@ def Evaluator.conditionInput (eval : Evaluator) (e : Expr) : Compile String := d
     before requiring a nonnegative word for the access. -/
 def Evaluator.coordinateInput (eval : Evaluator) (e : Expr) : Compile String := do
   let src ← eval.wordInput e
-  unless (← placeType src).any (← get).shapes.canBeNegative do return src
+  unless (← placeType src).any (← get).shapes.fixedInteger do return src
   let dst ← freshWord
-  integerInto e.site none dst src
+  castInto e.site dst src
   return dst
 
 def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest : Option String := none) : Compile String := do
@@ -215,7 +215,7 @@ private def selectFrom (slot : Expr) : Expr → Expr
     refer to its extent or address. Reuse any existing result place. -/
 def Evaluator.valuePlace (eval : Evaluator) (e : Expr) : Compile String := do
   let value ← eval.value e
-  if value.startsWith "\"" then return ← assignSlot e.site (some (← freshSlot "bytes")) value
+  if Core.ByteLiterals.quoted value then return ← assignSlot e.site (some (← freshSlot "bytes")) value
   return value
 
 /-- Lower the producer once, at its usual operand position. Every

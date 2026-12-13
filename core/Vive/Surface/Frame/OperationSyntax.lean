@@ -27,19 +27,31 @@ inductive CallPrefix where
 /-- A procedure called `isolated` or `permit` is still an ordinary
     target when immediately followed by its operands. -/
 def CallPrefix.parse (worker := false) : Parse CallPrefix := do
+  if worker then return .invoke
   let first := (← Surface.peek).text
-  if !worker && first == "permit" && (← Surface.peekAt 1).text == "[" then
+  if first == "permit" && (← Surface.peekAt 1).text == "[" then
     discard Surface.take
     Surface.expect "["
     let items ← if (← Surface.peek).text == "]" then pure [] else (·.splitOn ",") <$> parseWord ["]"]
     Surface.expect "]"
     Surface.expect "invoke"
     return .permit items
-  if !worker && first == "isolated" && placeName (← Surface.peekAt 1).text then
+  if first == "isolated" && placeName (← Surface.peekAt 1).text then
     discard Surface.take
     Surface.expect "invoke"
     return .isolated
   return if ← Surface.accept "invoke" then .invoke else .primitive
+
+/-- One invocation supplies both physical frames. Parentheses immediately
+    after `parallel` instead belong to a procedure with that name. -/
+def parallelHead : Parse (Option Site) := do
+  let t ← Surface.peek
+  if t.text == "parallel" && placeName (← Surface.peekAt 1).text then
+    Surface.syntaxError t "use 'match parallel' for exit patterns or 'invoke parallel' for physical frames"
+  unless t.text == "invoke" && (← Surface.peekAt 1).text == "parallel" &&
+      placeName (← Surface.peekAt 2).text do return none
+  discard Surface.take
+  return some (← Surface.take).toSite
 
 structure CallHead where
   start : Token

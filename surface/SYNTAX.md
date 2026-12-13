@@ -590,92 +590,55 @@ After a result written in the header, use `=` or `=>` for an inline
 body. For example, `fn next(n:word):word => n +% 1` wraps at the
 largest word. A named signature such as `fn next: Step` uses `=`.
 
-In a statement body, use `return` to return the value of a call.
-An anonymous result is live only on success. To use a partial result
-on refusal, bind it to a named place.
+In an indented body, write `return` to supply a result, including on
+the last line. A result call such as `return lookup(key)?` propagates
+refusal. Bind a partial result to a named place to use it on refusal.
 
 ```vive
-fn half(x:word):word => x >> 1
-
-pub fn quarter(x:word):word
-  y := half(x)?
-  return half(y)?
+pub fn cell_bytes(x:word):word
+  if x <= u8.max return 1
+  if x <= u16.max return 2
+  if x <= u32.max return 4
+  return 8
 ```
 
-For an ordered choice, put each condition and its result on one line.
-End with the value to use if all conditions are false.
-
-```vive
-fn cell_bytes(x:word) -> :word
-  x <= u8.max => 1
-  x <= u16.max => 2
-  x <= u32.max => 4
-  8
-```
-
-A rule `condition => result` returns the result when the condition is true.
-It can appear before another statement or inside a block. A false condition
-continues to the next statement. The result can be a tuple and can omit
-defaulted outputs.
-
-```vive
-fn find_offset(data:bytes, key:word) -> at:word, found:word=0
-  key > u8.max => data.len
-  for i, byte in data
-    byte == key => i, 1
-  return data.len
-```
-
-Both the condition and the chosen result may call a fallible expression
-with `?`. A refusal takes the same path as in an explicit conditional return.
-Inside a `match`, each outer row selects a pattern. A statement within an
-arm can use a return rule. See the [example with effects](../core/tests/integration/source_forms/ordered_value.vive).
+Each condition runs only if execution reaches it. A return can supply
+several values and omit defaulted outputs. [Example with effects](../core/tests/integration/source_forms/ordered_value.vive)
 
 ### Continue after a call in a match
 
-A single expression after `=>` returns from the procedure. Write `invoke`
-before a call to continue after the match on success. You can also put
-the call on its own indented line.
+An inline statement and an indented statement have the same effect.
+Use `return` to leave the function.
 
 ```vive
-places: word
-private fn tick(edit count)
+fn tick(edit count:word)
   count++
 
-private fn visit(edit count, op)
+fn visit(edit count:word, op:word)
   match op
-    0 => tick(edit count)?
-    1 => invoke tick(edit count)?
-    2 => guard count
+    0 => return tick(edit count)?
+    1 => tick(edit count)?
+    2 => guard count != 0
   count += 10
 ```
 
-Starting at 1, `op = 0` leaves the count at 2. `op = 1` also runs the
+Starting at 1, arm 0 leaves the count at 2. Arm 1 also runs the
 addition and leaves it at 12. The guard in arm 2 refuses a zero count.
-[Complete example](../core/tests/integration/source_forms/match_calls.vive).
+An unmatched integer falls through to the addition.
+[Complete example](../core/tests/integration/source_forms/match_calls.vive)
 
 ### Assign the first matching value
 
-An assignment or update can take a guarded value on the same line.
-`flags |= active => mask` checks `active` before updating `flags`.
-For several alternatives, indent the rules under the same destination.
-The first true condition selects a value and ends the group.
-
 ```vive
-places: word
-fn schedule high ready -> priority dispatch
+pub fn schedule(high ready:bool) -> priority:word
   priority = 1
-  priority =
-    high => 3
-    ready => 2
-  dispatch = priority > 1
+  if high then priority = 3
+  else if ready then priority = 2
 ```
 
-If both inputs are set, `high` wins. With both inputs zero, `priority`
-keeps its initial value of 1. To initialize a fresh place on all paths,
-remove the initial assignment and add `_ => 1` as the last row. A
-destination such as `ready[i]` checks its index on the selected branch.
-A tuple such as `rank time =` assigns both places from the same row.
+If both inputs are true, `high` wins. If both are false, `priority`
+keeps its initial value. In `if active then flags[i] |= mask`, the
+index is checked only if `active` is true.
 [Effects and refusals](../core/tests/integration/source_forms/ordered_assignment.vive)
 
 ### Bind and return several results
@@ -1066,7 +1029,8 @@ Use an indexed edit when the caller has a sequence of updates for one
 resident. The body names the item and captures the outer places it uses.
 
 ```vive
-defaults word wrapping
+places: word
+arithmetic wrapping
 record Score repr C points derive copy forget
 
 fn add(edit rows:slots<Score>, at, edit attempts, amount) -> total
@@ -1637,7 +1601,7 @@ callers cursors and disjoint edits. [Access checks](../core/tests/integration/pa
 
 ### Declare a record layout
 
-Use `pub` to publish a type name. For example, `pub opaque record Meter read stamp:word secret:word` lets a client read the stamp on a meter it receives. It cannot create a meter, change its stamp or read its secret. A `pub sealed variant` lets a client match cases that only the defining file can construct. Use `pub opaque variant` when clients must go through your operations to inspect a case.
+You can use a record or variant before its declaration. A transparent alias shares its target’s constructor and field permissions. Use `pub` to publish a type name. For example, `pub opaque record Meter read stamp:word secret:word` lets a client read the stamp on a meter it receives. It cannot create a meter, change its stamp or read its secret. A `pub sealed variant` lets a client match cases that only the defining file can construct. Use `pub opaque variant` when clients must go through your operations to inspect a case.
 
 Consecutive fields in a [place record](spec/SPEC.md#open-records-and-borrow-their-fields)
 can share one type. In `record Cursor repr C start count:word tag:u8`,
@@ -2456,6 +2420,8 @@ See the [signed samples and byte flags](../core/tests/integration/packages/recor
 Use `==` or `!=` on two byte ranges, including quoted byte literals.
 For example, `guard data[..4] == "RIFF"` checks a four-byte prefix.
 It refuses if the window is too short or any byte differs.
+Use `"\u{ff}"` for the Unicode scalar U+00FF (two UTF-8 bytes, C3 BF)
+and `b"\xff"` for the single byte FF. Neither form adds a terminator.
 To measure a literal or take its suffix, count decoded bytes.
 `"é.\0".len` is 4, and `"é.\0"[2..]` selects the dot and the zero byte.
 Pass that range directly to a reader with `read("é.\0"[2..])?`.
@@ -2790,23 +2756,18 @@ pub fn step [trap] (n:u8):u8 => n + 1
 stack, bypassing `on fail`. An explicit `+%` still wraps. A failed bounds
 check or a refused call inside `step` would still use its refusal handler.
 
-To set both the type of unannotated places and the arithmetic mode, write
-`defaults word wrapping`. This is equivalent to `places: word` followed by
-`arithmetic wrapping`. For example, `previous(0)` returns the maximum word.
+Choose the default type and arithmetic policy independently.
+Here `previous(0)` returns the maximum word.
 
 ```vive
-defaults word wrapping
-fn previous n => n - 1
+places: word
+arithmetic wrapping
+pub fn previous n => n - 1
 ```
 
-A family can define the place types and signatures shared by several files.
-Use `defaults ..Counters word wrapping` to instantiate `Counters` with the
-argument `word` and select wrapping arithmetic for subsequent declarations.
-If `family Counters T` begins with `defaults T wrapping`, write
-`defaults ..Counters word` for the same effect. An explicit mode overrides
-the family's choice for the caller. Use `instantiate Counters word` to
-keep the caller's current arithmetic mode. Procedures inside `Counters`
-use the mode where they were defined.
+Use `instantiate Counters word` to emit the declarations in a family.
+Each function uses the policy where it was defined. Your own policy stays
+in effect after instantiation.
 [Example with checked and wrapping subtraction](../core/tests/integration/source_forms/logical_calls/families.py)
 
 ### Use the caller’s floating-point environment
@@ -2868,8 +2829,8 @@ floating environment and requires the module's ambient grant.
 
 ### Widen a value and keep the original arithmetic
 
-A declared integer destination can accept a narrower integer when
-every value of its type fits. Here both the comparison and the assignment
+A declared integer destination can accept a narrower integer of
+the same signedness when every value fits. Here the comparison and assignment
 widen `floor` to `i16`. Neither can refuse.
 
 ```vive
@@ -2880,14 +2841,14 @@ fn raise_floor(floor:i8, score:i16) -> result:i16
 ```
 
 Two typed operands can also share an integer domain for arithmetic
-and bitwise operations. In `(raw + 1) + base`, if `raw` is a `u8`
+and bitwise operations. In `i16(raw + 1) + base`, if `raw` is a `u8`
 and `base` an `i16`, the inner addition still refuses at 255.
 Its result then widens to `i16` for the outer addition. A literal,
 a shift count or a wider assignment target leaves the operand’s
 domain unchanged. A call with a literal argument still supplies its
 result type. For `v:u8` equal to 255, `1 +% v` yields 0 and `word(1) +% v`
-yields 256. For equal bounds with different representations,
-arithmetic keeps the left operand’s type. Wrapping and bitwise
+yields 256. When bounds and signedness agree, choose the wider
+representation. Convert explicitly between `u64` and `word`. Wrapping and bitwise
 operations still require an unrestricted result.
 
 If `result` is an `i16`, write `result = floor +% 1`. The addition

@@ -24,13 +24,13 @@ private theorem pool (g : CodeGroup) :
   simp only [labels,Array.foldl_toList]
   rfl
 
-private theorem raw_body (cs : List Char) (mark : '"' ∉ cs) (slash : '\\' ∉ cs) :
-    Body (cs ++ ['"']) (cs.flatMap String.utf8EncodeChar) := by
+private theorem raw_body (cs : List Char) (mark : '"' ∉ cs) (slash : '\\' ∉ cs) (lf : '\n' ∉ cs) :
+    Body false (cs ++ ['"']) (cs.flatMap String.utf8EncodeChar) := by
   induction cs with
   | nil => exact .endMark
   | cons c cs ih =>
-    simp at mark slash
-    exact .raw (Ne.symm mark.1) (Ne.symm slash.1) (ih mark.2 slash.2)
+    simp at mark slash lf
+    exact .raw (Ne.symm mark.1) (Ne.symm slash.1) (Ne.symm lf.1) (ih mark.2 slash.2 lf.2)
 
 private theorem clean (rows : List Entry) (c : Char) (invalid : ¬ Grammar.Lexical.Subsequent c false)
     (valid : ∀ entry ∈ rows, Grammar.Lexical.Name entry.1) (r : String × Array Nat)
@@ -47,13 +47,12 @@ private theorem clean (rows : List Entry) (c : Char) (invalid : ¬ Grammar.Lexic
 private theorem encoded {rows : List Entry} (valid : ∀ entry ∈ rows, Grammar.Lexical.Name entry.1) :
     let text := (labels rows).1
     Vive.Core.ByteLiterals.decode ("\"" ++ text ++ "\"") = .ok text.toUTF8.data := by
-  have notQuote : '"' ∉ (labels rows).1.toList :=
-    clean _ _ (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) valid _ (by simp)
-  have notSlash : '\\' ∉ (labels rows).1.toList :=
-    clean _ _ (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) valid _ (by simp)
+  have safe (c : Char) (no : ¬Grammar.Lexical.Subsequent c false) :=
+    clean rows c no valid ("",#[0]) (by simp)
   apply decode_iff.mpr
-  refine ⟨(labels rows).1.toList ++ ['"'],rfl,?_⟩
-  simpa [String.toUTF8] using raw_body _ notQuote notSlash
+  refine .text (cs := (labels rows).1.toList ++ ['"']) rfl ?_
+  apply raw_body
+  all_goals apply safe; unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide
 
 private theorem width (s : String) : s.toUTF8.data.size = s.utf8ByteSize := by
   change (s.toList.flatMap String.utf8EncodeChar).toArray.size = Text.width s.toList

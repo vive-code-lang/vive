@@ -6,7 +6,8 @@ from caller import BIN, check_framed, run, run_cases
 
 def named_exits(work):
     path = work / 'named.vive'
-    path.write_text("""defaults word wrapping
+    path.write_text("""places: word
+arithmetic wrapping
 private fn read(x, scale=2, bias:u8=1) -> value ! code
   if !x fail 9
   return x * scale + word(bias)
@@ -47,7 +48,8 @@ fn measured n -> out
 
 def qualified_inputs(work):
     path = work / 'groups.vive'
-    source = """defaults word wrapping
+    source = """places: word
+arithmetic wrapping
 signature Point x view
 private fn score ..left:Point ..right:Point -> total ! code
   if !left.x fail 9
@@ -80,7 +82,8 @@ fn labels seed -> out
 
 def typed_inputs(work):
     path = work / 'literals.vive'
-    source = """defaults word wrapping
+    source = """places: word
+arithmetic wrapping
 type Tag = u8
 private fn decode(x, tag:Tag, unit:f32, ready:bool) -> value
   guard x, ready, unit.bits == 0x40200000

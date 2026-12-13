@@ -27,7 +27,7 @@ end
 
 private proc increment_word in w:word ok = err =
   locals one:word
-  call first_byte "\x01" one ?
+  call first_byte b"\x01" one ?
   add w w one
   return ok
 end

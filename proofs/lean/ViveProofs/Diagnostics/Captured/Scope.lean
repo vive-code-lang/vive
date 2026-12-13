@@ -11,7 +11,7 @@ open Vive.Core.Result
 
 def Named (before after_ : Files) :=
   after_.texts = before.texts ∧ after_.preparedFrames = before.preparedFrames ∧
-    after_.surfaceModules = before.surfaceModules ∧ ∀ k : String, before.frames[k]? = none → after_.frames[k]? = none
+    after_.aliases = before.aliases ∧ ∀ k : String, before.frames[k]? = none → after_.frames[k]? = none
 
 theorem Named.refl (fs : Files) : Named fs fs := ⟨rfl,rfl,rfl,fun _ x => x⟩
 
@@ -37,7 +37,6 @@ private theorem update (h : Installed fs acc) (original : fs.frames[key]? = some
 theorem Installed.publicImports (h : Installed before after_) : after_.publicImports = before.publicImports := by
   have declared (k : String) : (after_.declaredModule? k).isNone = (before.declaredModule? k).isNone := by
     unfold Files.declaredModule?
-    rw [h.1.2.2.1]
     have same := h.2.2 k
     cases a : after_.frames[k]? <;> cases b : before.frames[k]? <;> simp_all
   simp only [Files.publicImports,Files.publicEdges,Files.importOrder,h.1.1,h.2.1,declared]
@@ -68,7 +67,7 @@ private theorem choice {cond : Prop} [Decidable cond] {l r : Except String α}
     when a package supplies code families and retains editor inputs. -/
 theorem bound_headers (ok : Files.bindHeaders start focus calls symbol types codes templates retain = .ok out) :
     out.names = start.names ∧ out.texts = start.texts ∧
-      out.frames = start.frames ∧ out.surfaceModules = start.surfaceModules := by
+      out.frames = start.frames ∧ out.aliases = start.aliases := by
   unfold Files.bindHeaders at ok
   rcases choice ok with done | ok
   · cases Except.ok.inj done; exact ⟨rfl,rfl,rfl,rfl⟩
@@ -78,7 +77,7 @@ theorem bound_headers (ok : Files.bindHeaders start focus calls symbol types cod
 
 theorem bound_scope (ok : Files.bindFrameImports start focus calls symbol types = .ok out) :
     ∃ linked, start.bindFileNames = .ok linked ∧ out.names = linked.names ∧ out.texts = start.texts ∧
-      out.frames = linked.frames ∧ out.surfaceModules = linked.surfaceModules := by
+      out.frames = linked.frames ∧ out.aliases = linked.aliases := by
   unfold Files.bindFrameImports at ok
   obtain ⟨linked,names,ok⟩ := bind_ok ok
   obtain ⟨symbols,text,frames,modules⟩ := bound_headers ok

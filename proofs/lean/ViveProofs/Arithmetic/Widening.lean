@@ -45,8 +45,8 @@ theorem identity_exact (shapes : RecordShapes) (same : shapes.integerFit (some u
     exact Option.some.inj (source.symm.trans target)
   by_cases types : a = b
   · exact types
-  by_cases fits : y.lo ≤ x.lo ∧ x.hi ≤ y.hi <;>
-    simp [RecordShapes.integerFit, Id.run, names, source, target, types, left, right, fits] at same
+  simp [RecordShapes.integerFit, Id.run, names, source, target, types, left, right] at same
+  repeat' first | contradiction | split at same
 
 /-- Pairing compares only declared operand types. It runs at most one
     conversion, into the other operand's domain. -/

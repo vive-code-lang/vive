@@ -21,8 +21,6 @@ def logicalHeader (file : Option String) (modifier : List String) : Parse Logica
 def logicalBody (path : String) (h : Logical.Header) : Parse (Array Token) := do
   if h.expression.isEmpty then
     let tokens ← bracedBody h.declaration.procedure.get!.name
-    let tokens ← liftM <| Logical.AssignmentRules.braced path tokens
-    let tokens ← liftM <| Logical.ResultRules.expand path tokens true
     let bound ← liftM <| Logical.InputGroup.bind path h tokens true
     liftM <| Logical.normalizeBody path (Logical.markedInputs bound)
   else

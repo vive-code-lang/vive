@@ -7,7 +7,6 @@ import Vive.Source.FrameSource
 import Vive.Surface.Frame.Family.Collection
 import Vive.Surface.Frame.Heads
 import Vive.Surface.Frame.Pending
-import Vive.Surface.ModuleGraph.Capture
 import Vive.ControlFlow.Forest
 
 /-! A snapshot retains physical files, lexical dependencies and their original
@@ -29,80 +28,35 @@ structure Files where
   aliases : Array (String × String) := #[]
   /-- All physical imports name sibling files directly. -/
   localImports : Bool := true
-  /-- A logical Surface import closure elaborates into its owning physical Core module. -/
-  surfaceModules : Std.HashMap String Surface.Frontend.LinkedModule := {}
   frames : Std.HashMap String Surface.Frame.Pending := {}
   names : Std.HashMap String FileNames := {}
-  surfaceCaptures : Std.HashMap String Surface.ModuleCapture := {}
-  lexicalTexts : Std.HashMap String String := {}
   preparedFrames : Std.HashMap String FrameSource := {}
   /-- Retain the original header scope only for source replacement trials. -/
   readerInputs? : Option ReaderInputs := none
   frameImports : Std.HashMap String FrameInterface := {}
   publicCalls : Surface.Frame.Callables := {}
 
-/-- Qualify projected records when reading a value module's physical
-    declarations. The captured lexical module keeps its original names. -/
-def Files.valueUnit (files : Files) (path : String) (unit : Module) : Module := Id.run do
-  let some names := files.names[path]? | return unit
-  if names.types.isEmpty then return unit
-  let declarations := unit.declarations.map fun d =>
-    if d.words.head? == some "record" then names.types.declaration d else d
-  return {unit with declarations}
-
 def Files.declaredModule? (files : Files) (path : String) : Option Module :=
-  files.frames[path]?.map (·.unit) <|> files.surfaceModules[path]?.map (files.valueUnit path ·.unit)
+  files.frames[path]?.map (·.unit)
 
-/-- Include lexical dependencies once without treating them as independently linked Core modules. -/
-def Files.sourceTexts (files : Files) : Texts := Id.run do
-  if files.lexicalTexts.isEmpty then return files.texts
-  let mut seen := Std.HashSet.ofList (files.texts.map Prod.fst)
-  let mut extra := []
-  for (root,_) in files.texts do
-    let some capture := files.surfaceCaptures[root]? | continue
-    for (_,path) in capture.logicalFiles do
-      unless seen.contains path do
-        extra := (path,files.lexicalTexts.get! path) :: extra
-        seen := seen.insert path
-  return files.texts ++ extra.reverse
+abbrev Files.sourceTexts := Files.texts
 
-private def Files.lexicalPaths (files : Files) (root : String) : Array (String × String) := Id.run do
-  let some capture := files.surfaceCaptures[root]? | return #[]
-  let dir := labelRoot root capture.entry
-  return capture.logicalFiles.map fun (label,path) => ((dir / label).toString, path)
-
-/-- Copying siblings must preserve namespace directories used by an
-    imported value module or by a frame's own named imports. -/
+/-- Keep namespace directories when copying named imports. -/
 def Files.moduleRoots (files : Files) : Array String := Id.run do
-  if (files.localImports || files.frames.isEmpty) && files.lexicalTexts.isEmpty then return #[]
+  if files.localImports || files.frames.isEmpty then return #[]
   let mut roots := #[]
   for (file,_) in files.texts do
+    unless files.dependencies.contains file do continue
     let dir := (System.FilePath.mk file).parent.getD "."
-    let owner := files.frames[file]?.bind (·.sourceModule)
-    let root := if owner.isSome && files.dependencies.contains file then moduleRoot dir owner
-      else (files.surfaceCaptures[file]?).elim dir fun c => labelRoot file c.entry
+    let root := moduleRoot dir (files.frames[file]?.bind (·.sourceModule))
     if dir != root && !roots.contains root.toString then roots := roots.push root.toString
   return roots
 
-/-- Keep exact texts and redirected imports together when checking freshness.
-    An import can switch between two files already in the captured texts. -/
-def Files.sourceSnapshot (files : Files) : Texts × Array (String × String) := Id.run do
-  let mut aliases := files.aliases
-  unless files.lexicalTexts.isEmpty do
-    for (root,_) in files.texts do
-      for (logical,path) in files.lexicalPaths root do
-        if logical != path then aliases := aliases.push (logical,path)
-  return (files.sourceTexts,aliases)
+/-- A symlink can switch between two files already in the captured texts. -/
+def Files.sourceSnapshot (files : Files) := (files.texts,files.aliases)
 
-/-- Rebuild tracking includes symlink names as well as their current physical destinations. -/
-def Files.sourcePaths (files : Files) : Array String := Id.run do
-  let mut paths := files.aliases.map Prod.fst
-  for (root,_) in files.texts do
-    paths := paths.push root
-    for (logical,path) in files.lexicalPaths root do
-      paths := paths.push path
-      if logical != path then paths := paths.push logical
-  return paths
+def Files.sourcePaths (files : Files) : Array String :=
+  files.texts.foldl (fun paths row => paths.push row.1) (files.aliases.map Prod.fst)
 
 /-- Recover import rows, qualifiers and selected paths from the snapshot. -/
 def Files.importsAt (files : Files) (file src : String) : Array (FileImport × String) :=
@@ -191,7 +145,7 @@ private def Files.openedProcedures (files : Files) (imports : ImportBindings)
 /-- Resolve nominal identities before binding calls. The saved dependency
     order also reconstructs aliases on replay without consulting the disk. -/
 def Files.bindFileNames (files : Files) : Except String Files := do
-  if !files.names.isEmpty || (files.frames.isEmpty && files.surfaceModules.isEmpty) || files.dependencies.isEmpty then
+  if !files.names.isEmpty || files.frames.isEmpty || files.dependencies.isEmpty then
     return files
   let imports := files.moduleImports
   let providers := files.moduleNames imports
@@ -289,32 +243,15 @@ def templateIndex (available : FamilyMap) : TemplateIndex :=
   available.fold (fun byName _ defs =>
     defs.fold (fun idx n d => idx.insert n (d :: idx.getD n [])) byName) {}
 
-private def exportedTemplates (imports : Reachable.Imports) (published : Thunk PublicImports)
-    (candidates : Thunk TemplateIndex) (file : String) : Surface.Frame.PublishedTemplates :=
-  let deps := imports.getD file []
+def Files.publishedTemplates (files : Files) (available : FamilyMap)
+    (published := Thunk.mk fun _ => files.publicImports)
+    (candidates := Thunk.mk fun _ => templateIndex available) (file : String) : Surface.Frame.PublishedTemplates :=
+  let deps := files.dependencies.getD file []
   {candidates,visible := fun origin => origin != file && published.get.reexports deps origin}
-
-/-- Share the candidate index and each lazy defining scope across all importing
-    files. A policy at a family header can refer to a later declaration. -/
-def Files.templateProviders (files : Files) (templates : Surface.Frame.DeclarationFamilies) (available : FamilyMap)
-    (published : Thunk PublicImports := Thunk.mk fun _ => files.publicImports)
-    (candidates := Thunk.mk fun _ => templateIndex available)
-    (scopes := Thunk.mk fun _ => available.map fun file defs => Thunk.mk fun _ =>
-      let exports := exportedTemplates files.dependencies published candidates file
-      let scope : Surface.Frame.TemplateScope := ⟨files.directFamilies available file templates,exports⟩
-      scope.extend defs) : String → Surface.Frame.PublishedTemplates :=
-  let definitionMode? := fun (f : Surface.Frame.DeclarationFamily) => do
-    let scope ← scopes.get[f.file]?
-    f.definitionMode? scope.get
-  fun file => {exportedTemplates files.dependencies published candidates file with definitionMode?}
-
-abbrev Files.publishedTemplates (files : Files) (available : FamilyMap)
-    (published : Thunk PublicImports := Thunk.mk fun _ => files.publicImports) :=
-  files.templateProviders {} available published
 
 def Files.importedFamilies (files : Files) (available : FamilyMap) (file : String)
     (templates : Surface.Frame.DeclarationFamilies := {})
-    (published := files.templateProviders templates available) : Surface.Frame.TemplateScope :=
+    (published := files.publishedTemplates available) : Surface.Frame.TemplateScope :=
   ⟨files.directFamilies available file templates, published file⟩
 
 end Vive.Source

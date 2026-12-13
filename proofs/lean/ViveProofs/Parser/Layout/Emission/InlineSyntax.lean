@@ -21,7 +21,7 @@ instance : Decidable (Declared g) := by unfold Declared; infer_instance
 
 private theorem marks (h : Inline ts deep pos) :
     Has ts (start ts) "if" ∧ Has ts pos "then" ∧ start ts < pos := by
-  obtain ⟨_,first,i,_,found,word,_,_,at_⟩ := h
+  obtain ⟨_,first,i,_,found,word,_,at_⟩ := h
   have lower := found.2.2.1
   refine ⟨first,?_,by omega⟩
   have inside := word.index

@@ -186,57 +186,18 @@ example, `-> pair.left.box ! pair.right.box` returns the left owner on
 success and the right owner on refusal. Use `fn f():m.Item` to return
 a value of the qualified type. [Returned buffers](../../core/tests/integration/source_forms/frame_places.py)
 
-With several named results, the last outermost line may supply the
-values in order. A comma after the first expression begins a tuple.
-For instance, `fn window pos size -> start stop` can end with
-`pos, pos + size`. Callers can bind the results by their declared names.
-
-To return a single call result in a statement body, write
-`return lookup(key)?`, `return key.lookup()?` or `return lookup(..)?`.
-A statement call continues on success, including at the end of a body.
-If the callee refuses, a named destination can receive a partial result.
-An anonymous result must permit forgetting. Its slot is vacant when
-the refusal handler runs.
-
-A conditional success can use a return rule. Other explicit exits use
-`return` or `fail`. Evaluation, refusal and cleanup follow the ordinary
-exit rules. [Located tail result](../../proofs/lean/ViveProofs/Parser/Layout/Terminal.lean) · [Executable cases](../../core/tests/integration/source_forms/logical_calls/results.py)
-
-A rule `condition => result` is a successful conditional return. Write
-the predicate and its result on one line wherever a procedure accepts
-a statement. End the rule with a semicolon in a braced body. It returns
-the result when the predicate is true and continues with the next
-statement when false. For an anonymous result, a final outer sequence
-of rules can end in a fallback expression.
+Use `return` to supply success values in order or `fail` to supply refusal values. A statement body that reaches its end succeeds with its named places in their current states. Every required result must be live. The last statement has the same meaning as every other statement.
 
 ```vive
-places: word
-fn extent origin size limit =>
-  origin >= limit => 0
-  size <= limit - origin => size
-  limit - origin
+pub fn extent(origin size limit:word):word
+  if origin >= limit return 0
+  if size <= limit - origin return size
+  return limit - origin
 ```
 
-The first true predicate supplies the result. For instance,
-`origin >= limit => 0` evaluates as `if origin >= limit return 0`.
-A call in the predicate or the selected result can be fallible, as in
-`valid(key)? => lookup(key)?`. Each refusal follows its usual handler.
-A tuple result can omit defaulted outputs. References, captures and
-cleanup follow the same rules as a written return. In a `match`, the
-outer rows select patterns and each arm can contain return rules.
-[Located return rules](../../proofs/lean/ViveProofs/Parser/Layout/ResultRules.lean) · [Effectful conditions and outcomes](../../core/tests/integration/source_forms/ordered_value.vive)
+Each condition runs once if execution reaches it. Only a selected return evaluates its operands. For example, `if valid(key)? return lookup(key)?` propagates refusal from either call. An unnamed result exists only on success. A partial result on refusal must permit forgetting when the caller discards it. Bind it to a named place to observe it in a handler. [Calls and effects](../../core/tests/integration/source_forms/ordered_value.vive)
 
-An assignment or update accepts one rule on its header line or a group of
-indented rules. For example, `flags |= active => mask` tests `active` and,
-if true, performs `flags |= mask`. The first true condition selects the
-ordinary store, including the destination's index checks, conversions and
-any refusal. A refusal takes the surrounding handler. If every condition
-is false, execution continues with the destination in its prior state.
-A final `_ => values` supplies the assignment on that path. A fresh place
-must be initialized on every path that reaches a read. Braced bodies use
-`destination = condition => values;` or
-`destination = { condition => values; _ => values; }`.
-[Ordered assignments](../SYNTAX.md#assign-the-first-matching-value) · [Located stores](../../proofs/lean/ViveProofs/Parser/Layout/AssignmentRules.lean)
+Use `if` and `else if` to choose among updates. Only the selected statement evaluates the destination's indices and the new value. Without an `else`, all conditions can be false and leave the destination in its prior state. [Ordered updates](../SYNTAX.md#assign-the-first-matching-value)
 
 A `?place:Type` parameter reserves a vacant position anywhere in the caller’s frame. Its inclusion in each exit determines whether that exit publishes a value. A reserved place omitted from both exits provides scratch storage. The list after `!` names outputs or consumed inputs that must be live on refusal. A typed place after `!` introduces a fresh failure-only output. For example, B-tree entry returns an occupied handle and its value on success, and a vacant handle on refusal.
 
@@ -599,8 +560,7 @@ For example, `record Packet repr C tag:word derive copy forget` declares `LanePa
 directive binds each of its declarations to
 its written name throughout the file. An explicit selection of the same
 target agrees with that binding. A conflicting selection is an error.
-An earlier signature can use the short name for a later type. A record
-constructor needs the preceding record layout under either spelling.
+A signature or a constructor can name a type declared later in the same file.
 The two spellings denote the same type or vocabulary in constructors,
 field spreads, column values, array dimensions and static loops. An
 importing file uses the public spelling or its own local selection.
@@ -1217,8 +1177,8 @@ value. Each remaining name receives a copy of `a`. The initializer
 must supply one value, and its type must permit copying. An explicit
 `let` can declare additional groups after a comma.
 
-An integer input or call result can widen to a declared type that
-admits every value of its domain. To narrow a `word` to a `u32`, use
+An integer input or call result can widen to a [containing integer
+type](#fixed-integers-and-ranges) of the same signedness. To narrow a `word` to a `u32`, use
 `x y:u32 := u32(n)?` or `x y:u32 := u32(read(n)?)?`. The initializer
 checks the conversion once. On refusal neither local is initialized.
 [Typed call example](../../core/tests/integration/source_forms/logical_calls/declarations.py)
@@ -1267,9 +1227,9 @@ In an `if`, `while` or `until` condition, `try` runs the operation once and test
 
 A logical statement match over an integer or a byte view requires at least one arm. The final `_` arm is optional. When the selector misses all arms, execution continues after the match with its current places. A result must be live on every path that reads it. A byte match accepts exact quoted byte strings. Matching includes the length and every byte, including embedded zeroes. The first equal arm executes. Empty views match `""`. The view may be mutable. Word and byte matches can give several literals the same arm.
 
-A single expression arm returns its result from the enclosing procedure, even if the expression is a call with no result. An assignment, transfer, explicit `invoke` or `guard` in an arm is a statement. For example, `Tag => invoke save(edit item)?` continues after the match on success and propagates refusal. An indented arm body can write `save(edit item)?` on its own line with the same effect.
+In a statement match, a complete statement after `=>` has the same meaning as that statement on an indented line. For example, `Tag => save(edit item)?` propagates refusal and continues after the match on success. Write `Tag => return save(edit item)?` to exit on success. [Arm layout](../../proofs/lean/ViveProofs/Parser/Layout/Rendering.lean)
 
-A guard can test several predicates in order, as in `guard start <= end, end <= src.len else short`. The first false predicate takes the named refusal edge. Effects from earlier predicates remain observable. A failure while evaluating a predicate follows its own continuation. For example, `2 | 5 | 6 => 1` selects one result for three color-space identifiers, and `"Blob" | "Boolean" => 1` classifies either type name. The subject is evaluated once, the first matching arm runs once, and the default occupies its own arm.
+A guard can test several predicates in order, as in `guard start <= end, end <= src.len else short`. The first false predicate takes the named refusal edge. Effects from earlier predicates remain observable. A failure while evaluating a predicate follows its own continuation. For example, `2 | 5 | 6 => return 1` selects one result for three color-space identifiers, and `"Blob" | "Boolean" => return 1` classifies either type name. The subject is evaluated once, the first matching arm runs once, and the default occupies its own arm.
 
 Conditions in `if`, `while`, `until`, `where` and `guard` require `bool`, as do operands of `!`, `&&` and `||`. Write `n != 0` or `n == 0` to test an integer. Each reached operand is evaluated once. A predicate or a choice between two Booleans infers `bool` in an untyped local. A numeric destination that admits both 0 and 1 can receive a predicate as 0 for false or 1 for true. `if !ready()?` negates the returned Boolean and propagates refusal. `if !try ready()` tests for refusal.
 
@@ -1277,29 +1237,13 @@ Conditions in `if`, `while`, `until`, `where` and `guard` require `bool`, as do 
 
 ### Select word arithmetic and floating precision
 
-The declaration `defaults Type mode` has the same effect as `places: Type`
-followed by `arithmetic mode`. For example, `defaults Count wrapping` uses
-the type `Count` for unannotated places and wrapping word arithmetic in
-subsequent logical bodies. The mode may include `ambient`. Each setting
-has the same scope and precedence as its separate declaration, including
-within a declaration family.
+Declare the default type for unannotated places with `places: Type`.
+Use `arithmetic mode` to select the arithmetic policy independently.
 
-The declaration `defaults ..Name args mode` instantiates the named family
-with its ordinary arguments and selects `mode` for the following declarations.
-For example, `defaults ..Counters word wrapping` applies `instantiate Counters word`
-followed by `arithmetic wrapping`. Procedures in the family use the modes
-at their definition sites. The final mode may include `ambient`.
-
-When the first declaration in a family is `defaults T mode`, its caller can
-omit the mode. For example, a family `Counters T` beginning with `defaults T
-wrapping` gives `defaults ..Counters word` the same effect as `defaults
-..Counters word wrapping`. The family supplies this default from its leading
-declaration after substituting the arguments. An explicit suffix selects the
-caller's mode. In a bare argument list, a complete trailing mode takes
-precedence over optional operands. To pass an optional argument named
-`wrapping`, write `defaults ..Name(wrapping)`. An attached member such as
-`Method::wrapping` is one operand. Plain `instantiate` restores the mode
-in effect before the instance. [Source examples](../../core/tests/integration/source_forms/logical_calls/families.py)
+`instantiate Name args` emits the declarations of a family. Its functions
+use the mode in effect at their definition sites. Instantiation leaves the
+caller's arithmetic policy unchanged. An operand called `wrapping` is an
+ordinary argument. [Source examples](../../core/tests/integration/source_forms/logical_calls/families.py)
 
 Logical procedures use checked word arithmetic by default. A file can select `arithmetic wrapping` or `arithmetic checked` for subsequent logical procedure bodies. The setting applies to unary minus, addition, subtraction, multiplication and shifts, including compound assignments. Wrapping operations use unsigned 64-bit results modulo 2⁶⁴ and take the shift count modulo 64. The explicit wrapping operator forms retain their meaning in either setting. Division by zero, byte bounds, call outcomes and ownership keep their existing checking rules. An imported procedure follows the setting in its own source file.
 
@@ -1435,7 +1379,7 @@ An ordinary local or public binding takes precedence. If the lookup
 needs a grant and two imported helpers grant the same name, the
 call is ambiguous.
 
-Use `pub` to export a type name. The declaration separately controls access to its representation. With `pub opaque record Meter read stamp:word secret:word`, a caller can read `stamp` but cannot write fields, inspect `secret`, construct a meter or unpack one. For a `pub resource`, the defining file controls construction and settlement. Clients can construct and match a `pub variant`, only match a `pub sealed variant`, and do neither with a `pub opaque variant`.
+Use `pub` to export a type name. A body can use records, resources, variants and transparent aliases declared later in the file. An alias preserves the target’s permissions and constructor defaults. The declaration separately controls access to its representation. With `pub opaque record Meter read stamp:word secret:word`, a caller can read `stamp` but cannot write fields, inspect `secret`, construct a meter or unpack one. For a `pub resource`, the defining file controls construction and settlement. Clients can construct and match a `pub variant`, only match a `pub sealed variant`, and do neither with a `pub opaque variant`.
 
 A record or resource header with no fields or permissions may introduce an indented block. Keep layout and origin modifiers on the header. Each field line must contain one or more complete typed groups. Any `derive` clause occupies the last line of the block. The next unindented declaration ends the block. A declaration keyword at the start of a field line must carry its own type, as in `record:word`. Field order, permissions and layout are the same as if the lines appeared in order on one header.
 
@@ -2183,7 +2127,7 @@ A local place named `Family` takes precedence. Otherwise the family follows
 the same visibility and short-name rules as a qualified member. The index
 is evaluated once. An out-of-range read refuses.
 
-Each unsigned column generates a `Family_column` table in source row order. The procedure `event_for` returns 255 on `"End"` and refuses on an unknown name. A `bytes` column takes a [physical byte literal](#s-lex-001), including embedded zero and hexadecimal escapes. Indexing borrows the selected literal as immutable `bytes`. The result accepts the usual byte selectors and windows directly, as in `Action.label[row].len`, `Action::End.label[0]` or `Action.label[row][1..]`. The row is selected before the next coordinate is evaluated. The spelling `Family_column[row]` also works. For that spelling, a place or numeric table of the same name takes precedence over a byte column. If two byte columns have that name, use the dotted form to select the family. The exported header records the exact bytes. A C macro row carries the member name, dense index and all attributes in schema order. A byte attribute supplies a C string literal there. [C++ example](../../core/design/packages.md#attach-attributes-to-named-codes)
+Each unsigned column generates a `Family_column` table in source row order. The procedure `event_for` returns 255 on `"End"` and refuses on an unknown name. A `bytes` column takes a [text or byte literal](#s-lex-001), including embedded zero and hexadecimal escapes. Indexing borrows the selected literal as immutable `bytes`. The result accepts the usual byte selectors and windows directly, as in `Action.label[row].len`, `Action::End.label[0]` or `Action.label[row][1..]`. The row is selected before the next coordinate is evaluated. The spelling `Family_column[row]` also works. For that spelling, a place or numeric table of the same name takes precedence over a byte column. If two byte columns have that name, use the dotted form to select the family. The exported header records the exact bytes. A C macro row carries the member name, dense index and all attributes in schema order. A byte attribute supplies a C string literal there. [C++ example](../../core/design/packages.md#attach-attributes-to-named-codes)
 
 Write `codes Action c VIVE_CODES_ACTION lookup action by label` to select the `label:bytes` column as the lookup key. With this header, `event_for` returns 255 on `"end stream"`. Each key must be nonempty and distinct after decoding the literal. UTF-8 text and escapes contribute their exact bytes, including zero and values outside UTF-8. Lookup compares the complete sequence and returns the row number. A miss refuses with the output vacant. Other byte columns can contain empty or repeated labels. [All-input lookup theorem](../../proofs/lean/ViveProofs/Codes/Lookup.lean) · [Column keys](../../proofs/lean/ViveProofs/Codes/Lookup/Labels.lean)
 
@@ -2819,7 +2763,7 @@ A hexadecimal prefix needs a digit after `0x`, and a separator needs a digit aft
 
 `INT` is a decimal integer or `0x` hexadecimal integer; underscores may occur only between digits. A leading minus is a separate operator. `FLOAT` contains a decimal point with digits on both sides, or an exponent `e`/`E` with optional sign and digits. Both lexers consume the complete decimal literal, including the exponent. Two consecutive dots start a range. `STRING` uses double quotes, valid Unicode scalars and escapes `\\`, `\"`, `\n`, `\r`, `\t`, `\0`, `\u{hex}`. Invalid escapes, surrogates and values above `0x10FFFF` are errors. There is no implicit Unicode normalization.
 
-`BYTE-STRING` is a double-quoted physical byte operand. Raw Unicode scalars contribute their UTF-8 bytes. The short escapes are `\\`, `\"`, `\n`, `\r`, `\t` and `\0`. The escape `\xHH` consumes exactly two hexadecimal digits and emits one byte, so `"\xff"` contains the single byte 255. A raw line feed is invalid. Unicode scalar escapes of the form `\u{hex}` belong to the `STRING` token. Family constants, membership sets and physical byte-match arms use the byte spelling. [Core operands](../../core/spec/SPEC.md#quoted-byte-arguments) · [Decoder proof](../../proofs/lean/ViveProofs/Grammar/ByteLiterals.lean)
+`BYTE-STRING` accepts text (`STRING`) or a byte literal written `b"..."`. A raw scalar contributes its UTF-8 bytes in both forms. The short escapes are `\\`, `\"`, `\n`, `\r`, `\t` and `\0`. Only text accepts `\u{hex}`. Only byte literals accept `\xHH`, which consumes two hexadecimal digits and emits one octet. For example, `"\u{ff}"` equals `b"\xc3\xbf"`, and `b"\xff"` has length one. Both forms end on the same line and add no terminator. Family constants, membership sets, match arms and byte operands use these rules. [Core operands](../../core/spec/SPEC.md#quoted-byte-arguments) · [Decoder proof](../../proofs/lean/ViveProofs/Grammar/ByteLiterals.lean)
 
 In the value grammar, `IDENT` excludes exactly the spellings in `reserved-word`, including `view`, `true` and `false`. Other quoted words can serve as identifiers outside the productions that give them a special meaning. At the start of a declaration, `sum` followed by a type name introduces a sum type. A function, local or field named `sum` leaves the interpretation of record declarations unchanged. The function `safe` takes a parameter named `fail` and binds a local named `checked` in the [match example](examples/match-result-inference.vive). Library and built-in type names follow ordinary name resolution.
 
@@ -4019,8 +3963,11 @@ publishes the result only on success.
 [Integer operations and examples](../../core/tests/integration/integers/README.md)
 
 An integer read, arithmetic result or conversion can fill a known
-integer destination when the destination admits the entire source
-interval. This includes value arguments, constructor fields, results,
+integer destination of the same type. An implicit widening preserves
+signedness, admits the entire source interval and cannot reduce the
+storage width. At least one of the interval and width must grow.
+In particular, converting between `word` and `u64` requires an explicit
+conversion. These rules cover arguments, constructor fields, results,
 word indices and integer byte stores. A frame call widens
 the input read at its argument position. A byte store still checks
 whether the value fits its layout.
@@ -4049,8 +3996,8 @@ This rule does not apply to a returned input or a result shared by both exits.
 
 When two typed integer operands have different types, comparisons,
 `+`, `-`, `*`, `/`, `%`, `+%`, `-%`, `*%`, `&`, `|` and `^` can use
-one operand’s type if its interval contains the other interval.
-For arithmetic, equal bounds retain the left operand’s type. Wrapping
+one operand’s type if the other widens to it. For equal bounds
+and signedness, choose the wider representation. Wrapping
 and bitwise operations still require an unrestricted result. An integer
 literal, a code member used as a literal, a shift count or the assignment
 destination MUST NOT widen a typed operand. An arithmetic expression with
@@ -4061,9 +4008,8 @@ the data defaults to a word, so a count of 8 yields 256.
 A conversion or procedure call supplies its resolved result type even
 when its argument is a literal. At `v:u8` equal to 255, `1 +% v`
 wraps to 0 and `word(1) +% v` widens `v` and yields 256.
-For example, comparing a `u8` with an `i16` uses signed 16-bit order
-because every byte fits an `i16`. To compare a `u8` with an `i8`,
-choose a common type explicitly. Transparent integer aliases follow
+For example, compare a byte `b:u8` with `n:i16` by writing `i16(b) < n`.
+To compare it with `k:i8`, use `i16(b) < i16(k)`. Transparent integer aliases follow
 the same rule. If the destination is a full integer type that
 represents every possible source value, the conversion is total.
 This holds for both implicit promotion and an explicit conversion,
@@ -4452,7 +4398,7 @@ In the [returned-match example](examples/returned-match.vive), `choose(0)` retur
 
 #### Bind the two exits of a call
 
-`match try f(inputs)` evaluates one call. Supply its live inputs in the usual modes. Write one `ok` arm and one `err` arm in either order. Within each arm, bind the results in the order declared on that exit, including any returned taken inputs. The bindings are local to the arm. Use `..` to fill named roles and `_` to drop a result if its type permits disposal. An empty exit uses the bare tag.
+`match try f(inputs)` evaluates one call. Supply its live inputs in the usual modes. Write one `ok` arm and one `err` arm in either order. Within each arm, bind the results in the order declared on that exit, including any returned taken inputs. The bindings are local to the arm. Use `..` to fill named roles and `_` to drop a result if its type permits disposal. An empty exit uses the bare tag. In `match try(x)` and `match parallel(x)`, the parenthesized argument belongs to a procedure named `try` or `parallel`. The match selects on its returned value.
 
 For `fn classify(take job:Job, reject:word) -> accepted:word ! reason:word, job`, the refusal returns the job in its original slot. The [caller](../../core/tests/integration/source_forms/logical_calls/results.py) binds it under a new name.
 
@@ -5750,7 +5696,7 @@ In the [two-job example](../../core/std/tests/sync/results.vive), the parent cal
 
 A refused launch leaves both named inputs in the caller's custody and disposes of computed owner temporaries. Edits during preparation remain visible. Once either worker starts, a fault cannot select `unstarted`.
 
-For explicit frame destinations, `parallel left(frame) | right(frame) -> both, first, second, neither, refused` uses the table's row order. A two-label continuation, `if try`, `?`, `else` or `either` can group outcomes if the continuation accounts for the live places on every incoming path. Workers can recurse and can be lexical functions.
+For explicit frame destinations, `invoke parallel left(frame) | right(frame) -> both, first, second, neither, refused` uses the table's row order. A two-label continuation, `if try`, `?`, `else` or `either` can group outcomes if the continuation accounts for the live places on every incoming path. Workers can recurse and can be lexical functions.
 
 A total `fork` has no ordinary unstarted continuation. The Reference interpreter runs both workers of a total fork even when its launch policy would refuse a fallible `parallel`. For native total forks, serial fallback requires both workers to be isolated. [Core worker admission and launch behavior](../../core/spec/SPEC.md#vc-008)
 
@@ -6331,7 +6277,7 @@ A Surface declaration describes the values and places a call requires. Core chec
 | A Surface call to a public Core procedure | [Binding a Core provider](#binding-a-core-provider) for input names, result slots and explicit instances |
 | Bytes or words in caller-owned memory | [Borrowed bytes and word spans](#borrowed-bytes-and-word-spans) for access modes, windows, indexed operations and search |
 | A collection used through a checked provider | [Word vectors](#word-vectors), [word deques](#word-deques), [word hash maps](#word-hash-maps) and [binding collections to Core](#binding-collections-to-core) |
-| A record owned by the application | [Borrowing host records](#borrowing-host-records) for value functions or [framed procedures](#borrowing-application-records-in-framed-procedures) for a typed place |
+| A record owned by the application | [Borrowing host records](#borrowing-host-records) and [field selection](#borrowing-application-records-in-framed-procedures) |
 | A call out to C, possibly with a call back into Vive | [C providers and synchronous callbacks](#c-providers-and-synchronous-callbacks) |
 | A public entry called from Core, C or Rust | [Exporting callable entries](#exporting-callable-entries), [native target admission](#native-wrapper-and-target-admission) and [Rust bindings](#rust-bindings-and-owned-values) |
 
@@ -6340,1285 +6286,146 @@ For commands that build a program or a host library, follow the [build guide](..
 ### Binding a Core provider
 
 <a id="s-library-001"></a>
-**S-LIBRARY-001 - Explicit checked Core word bindings.** Supply `--core-library FILE` to bind a private, bodyless Surface prototype to a public procedure in a checked Core file. By default, the names match. For the word interface, every prototype MUST declare its scalar input domains and its outcome, even if the module never calls it. Use `Result[A,E]` with scalar payloads or a named sum with exactly the alternatives `Ok` and `Err`. Its fields are numeric or `Bool`. The target name `surface_export` is reserved. For a named or generic target, see [S-LIBRARY-002](#s-library-002).
-
-```vive
-module word_client;
-pub domain N = 0..9;
-pub sum Answer { Err(N), Ok(N,N) }
-deliver(n:N) -> Answer;
-pub run(n:N) -> Answer { return deliver(n); }
-```
-
-In this module `deliver` must take a live Core word named `n`. Success must supply two words for `Ok`, and refusal one word for `Err`. The declaration places `Err` first, so success selects the second alternative. Each active payload must fit `0..9`.
-
-**Mapping arguments.** The compiler queries the provider's public interface. After any explicit instantiation, the word binding requires plain words without loans. Surface parameter names MUST match the live Core inputs exactly. Evaluate arguments once, from left to right in Surface order. Repeated uses of a binding get distinct copies. Place those copies in the Core frame by name. The callee may retain, edit or consume each copy on either exit. An input that survives the call is still an input. The selected payload comes from places that were vacant on entry.
-
-**Mapping results.** Read the selected exit's newly live words in Core declaration order. Names such as `value` and `error` have no special meaning. The exits may share a vacant formal. Every vacant formal must be accounted for.
-
-| Declared outcome | Required payload on the selected exit |
-| --- | --- |
-| Scalar `Result[A,E]` | One fresh word. If the declared domain contains exactly one value, the word may be absent and the caller reconstructs that value, including a nonzero singleton. A present word always requires a domain check. `Bool` has two values. |
-| Named `Ok` or `Err` alternative | One fresh word per field, including singleton fields. An empty alternative requires zero words. Success constructs `Ok` and refusal constructs `Err`. Alternative order determines the tag. The carrier reserves space for the widest alternative and fills inactive words with zero. |
-
-Copy all active payloads before restoring or dropping call-local storage. Each field MUST satisfy its own domain, including `0` or `1` for `Bool`. A call with zero arguments or an ignored result still executes and checks the payload. Invalid Surface inputs or payloads trap. A Core fault unwinds the program. An ordinary refusal constructs the declared outcome. At the native scalar boundary, a false call status leaves caller outputs untouched and carries no Reference diagnostic. [Word admission qualification](../tests/libraries/multi-output/admission/CANDIDATE.md) · [Scalar bridge](../tests/libraries/README.md) · [Singleton cases](../tests/libraries/singletons/README.md) · [Consumed input copies](../tests/libraries/consumed-words/README.md)
-
-**Selecting an entry.** With `--core-library FILE`, a scalar entry can use the provider inside its body. `emit-core`, `run` and `build` bind the arguments from `--inputs` in a generated `main` with the provider import. In the [two-map example](../RESOURCES.md#follow-two-owners-through-a-lookup), `get` returns a word, so it can run this way. To expose the structured `Result[Found,Code]` returned by the same module’s `run` procedure, select it with `emit-core-export --entry run` and supply arguments at call time. The linked program requires Core admission. Native foreign calls also require a grant for the module declaring each leaf. Selecting a Core provider supplies its definitions without granting foreign authority.
-
-**Resolving the provider.** Surface resolves a relative provider path from the working directory when loading the program. Core resolves the generated `.vive` import from the emitted file’s directory. For `emit-core` on standard output, Surface uses the working directory as the import base. For `emit-core-export` with a provider, supply `--output FILE` to set the base. The import path must fit one Core token. Moving the generated file MUST preserve the requested provider identity and lexical symlink spelling.
-
-The checker, API query, context inspector and provider-bound editor use the same provider contract. An inspection can return a diagnostic for repairable source in a successful tool response. An API fingerprint describes the public Surface contract. An edit revision covers the full loaded Surface and Core files, including private and unused declarations, and their canonical targets. After a dependency changes, regenerate and recheck the linked program. [Provider selection](../../core/Vive/Surface/Provider.lean) · [Binding preparation](../../core/Vive/Surface/Provider/Prepare.lean)
-
 <a id="s-library-002"></a>
-**S-LIBRARY-002 - Explicit private Core instances.** Add `= procedure[word]` to a typed prototype to select a particular public Core procedure. Supply one explicit `word` per type parameter. Omit brackets for a nongeneric target. The provider checker substitutes the actual type into each formal and checks its requirements. A `word` can satisfy a key requirement. Order and floating constraints require a separate binding. Empty brackets, a missing or extra argument, an inaccessible procedure and the reserved target `surface_export` reject. In this excerpt the finalizer fixes the representation of `Numbers`. The [complete client](https://github.com/vive-code-lang/vive/blob/50d3a459cd11cf65a49d6e76bdda22db9c6a9303/surface/tests/collections/direct/candidate.surface.vive) includes the numeric domains.
+**S-LIBRARY-001 and S-LIBRARY-002 - Checked calls.** Import the public declaration of the function or procedure you need. The caller and the worker share one checked contract. It fixes the type arguments, input modes, live places on both exits and origins of borrowed results. A logical call supplies inputs. An explicit `invoke` supplies the physical frame, including its initially vacant places. Neither form grants authority to call a foreign provider.
 
-```vive
-resource Numbers using release;
-acquire(cap:Count) -> Result[Numbers,Refused] = vector_init[word];
-push(edit numbers:Numbers, item:Item) -> Result[Done,Refused] = vector_push[word];
-pop(edit numbers:Numbers) -> Result[Item,Empty] = vector_pop[word];
-release(take numbers:Numbers) -> Result[Done,Done] = vector_drop[word];
-```
+These rules replace the draft's separate word prototypes, singleton reconstruction and `= provider[word]` bindings. An ordinary refusal selects the declared refusal exit. A variant such as `Reply` is data. Returning its error alternative can still be an ordinary success. Use [outcome handling](#vc-003) to construct the alternative you want on each exit.
 
-For this explicit owner binding, the finalizer MUST take one live owner and consume it on both ordinary exits. Its type uniquely determines either `buffer<word>` or a closed, opaque Core nominal with word arguments. Exposed, borrowed, anchored, paired, slice-attached and host-owned representations fall outside this binding. Every operation on the resource MUST name an explicit target with that same carrier and the declared acquisition, edit or take behavior. Resolve the finalizer independently of declaration order. Two Surface resources that use the same carrier still have distinct identities and defining-module finalizers.
-
-Apply the [ownership rules](#vc-004) at joins, loop edges, helper calls, ordinary cleanup and modeled traps. [S-MODULE-005](#s-module-005) describes public resource operations in the defining module. The public word ABI transports scalar values and outcomes. Explicit instance calls use the argument copies and result mapping of [S-LIBRARY-001](#s-library-001), restoring vacant temporaries before payload checks. Implicit owner and transition profiles have their own input-retention requirements. [Collection qualification](../tests/collections/direct/README.md#surface-qualification)
-
-**Earlier byte-window adapter.** The internal read-only byte experiment passed a whole descriptor to a private Core adapter and transported either provider outcome through its success slots. A window check that failed before provider entry took the caller's trap edge. The [window-outcome regression](../tests/libraries/borrowed-bytes/window-outcomes/README.md) exercises both exits and ignored invalid payloads. The [private byte candidate](../tests/libraries/borrowed-bytes/admission/CANDIDATE.md) resolved declared types named `Bytes` before the builtin. The public interface is described under [borrowed bytes and word spans](#borrowed-bytes-and-word-spans).
+The library rule IDs below identify the corresponding operations on typed places. The [draft 491 provider and collection contracts](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/spec/SPEC.md#binding-a-core-provider) record the older word-only interfaces and their qualification results.
 
 ### Borrowed bytes and word spans
 
-A value function can borrow a caller's storage for a synchronous call. Choose
-the parameter type by the unit of indexing and the mode by the access the
-function needs.
-
-| Parameter | Core input | Index and length unit | Access |
-| --- | --- | --- | --- |
-| `view input:Bytes` | `bytes` | Byte | Shared read |
-| `edit input:Bytes` | `mutbytes` | Byte | Exclusive read and write |
-| `view input:Words` | `span` | Unsigned 64-bit word | Shared read |
-
 <a id="s-library-003"></a>
 <a id="s-library-004"></a>
-**S-LIBRARY-003 and S-LIBRARY-004 - Read-only inputs.** The caller owns
-the backing storage. Its descriptor must be live on entry and retained on
-both ordinary exits. A helper, including an imported public helper, may
-forward the descriptor or a window for the duration of a call. It cannot
-rebind, store, consume or return the descriptor as an owner. These rules
-apply to the built-in types. A nominal declaration named `Bytes` or `Words`
-keeps its declared identity.
-
-For an explicit binding, match each argument to the checked Core formal by
-name. Evaluate arguments once in source order and obtain each output from
-the position declared for the active outcome. A provider can return an
-ordinary error, including `Err(0)`. A failed domain or range check traps.
-At a host boundary, the caller supplies initialized storage throughout the
-call. Before entry the wrapper checks that the extent is representable and
-that regions requiring separate backing are disjoint.
-[Borrowed-input tests](../tests/component/test_count_resource_views.py) ·
-[Earlier input rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-library-003)
-
-#### Passing a window to a helper
+**S-LIBRARY-003 and S-LIBRARY-004 - Read-only inputs.** A borrowed view describes a region of an existing allocation. Its length and indexes count elements of the view. A read-only parameter keeps the allocation live and grants no permission to write to it. Copying a view copies its descriptor and retains its dependency on the same backing.
 
 <a id="s-library-012"></a>
-**S-LIBRARY-012 - Editable bytes.** Pass `edit input:Bytes` when the
-callee needs exclusive access to the caller's bytes. Only an editable
-input can satisfy an edit parameter.
-
 <a id="s-library-013"></a>
-**S-LIBRARY-013 - Editable byte windows.** In a braced scalar procedure, the argument
-`input[first..last]` gives a helper or provider the bytes from `first`
-up to, but excluding, `last`. Evaluate `first` once, then `last` once,
-and save both values. Check `first <= last <= input.len` before evaluating
-the next argument or entering the callee. An empty window at the end is
-valid, including `[0..0]` on empty storage.
-
-The callee indexes from zero within its window. A nested window uses its
-immediate parent's extent. Either ordinary exit closes the window and
-restores the caller's original extent. A write through the window changes
-the backing storage as it happens, so a later refusal or trap preserves
-completed writes.
-
 <a id="s-library-014"></a>
-**S-LIBRARY-014 - Passing editable bytes for reading.** A helper or
-provider with a `view` parameter can receive an editable input or a window
-of it. The call uses a checked read-only Core frame. The caller regains
-edit access on return.
-
 <a id="s-library-015"></a>
 <a id="s-library-016"></a>
 <a id="s-library-017"></a>
-**S-LIBRARY-015 through S-LIBRARY-017 - Read-only word windows.** Word
-windows use the same endpoint evaluation order, bounds and lifetime as
-byte windows, with indices measured in elements. A window may supply a
-provider's retained Core span (S-LIBRARY-015), a Surface helper's
-`view input:Words` parameter (S-LIBRARY-016), or an imported library
-function with that contract (S-LIBRARY-017). Forwarding preserves the
-selected function's access mode.
-[Import rules](#s-module-011) · [Core byte windows](../../core/spec/SPEC.md#vc-005) ·
-[Earlier window rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-library-012)
-
-#### Reading and writing an element
+**S-LIBRARY-012 through S-LIBRARY-017 - Windows.** A half-open window `data[first..past]` includes `first` and excludes `past`. A window `data[first,count]` starts at `first` and contains `count` elements. An empty window at the end is valid. Subwindow indexes are relative to the selected region. An editable view can lend its storage for a shared read. An editable loan must exclude conflicting access to the same storage. Check each required window before entering the callee.
 
 <a id="s-library-018"></a>
 <a id="s-library-019"></a>
-**S-LIBRARY-018 and S-LIBRARY-019 - Checked reads.** For a word span
-(S-LIBRARY-018) or byte input (S-LIBRARY-019), write
-`Value(input[index])` to load one element into the declared numeric domain
-`Value`. The index must be a literal that fits an unsigned word or an
-expression with its own numeric domain. Evaluate the index once, check the
-bounds, load the element and check that it fits `Value`. This establishes
-a domain guarantee for the selected element only. Use `Count(input.len)`
-to check that the extent fits the declared domain `Count`. A failed check
-traps without publishing a result.
-
-A raw read takes its numeric domain from ordinary type constraints. In a
-function returning `Value`, both `return input[index];` and
-`n := input[index]; return n;` check the element against `Value`.
-In `total += input[index];` the element must fit the domain of `total`
-before addition. In `input.len < end` the length must fit the domain of
-`end`. This rule also applies to packed byte reads, host words and lengths,
-and private resident words. A signed destination requires the unsigned
-value to fit its signed carrier. A typed field keeps its declared type.
-
-The raw bits supply no default domain. If no use determines one, add an
-annotation or a conversion. For example, `input[index] == 0` needs a
-domain such as `Value(input[index]) == 0`. The index and the count of a
-shift have independent types. Keep an explicit conversion when a narrower
-check is needed before widening, as in `Wide(Digit(input[index]))`.
-[Byte cases](../tests/component/test_byte_values.py) ·
-[Word cases](../tests/component/test_word_values.py)
-
 <a id="s-library-020"></a>
-**S-LIBRARY-020 - Checked byte stores.** In the normal development profile
-`input[index] = value;` MAY write through an incoming built-in
-`edit input:Bytes`, including one received as a window. The rule applies
-only to that type and mode. A read-only view, word span, nominal type or host
-carrier cannot satisfy the assignment. The raw and internal profiles cannot
-grant this access.
-
-1. Evaluate the index once, check its numeric domain and save it. If this
-   evaluation traps, the value expression is skipped.
-2. Evaluate the value once, check its numeric domain and save it.
-3. Execute Core `bytes.store` with the saved operands. Check the index
-   against the selected extent and the value against `0..255`. Write the
-   destination byte only if both checks pass.
-
-A position literal must fit an unsigned word. A value literal MUST fit
-`0..255`. Other expressions MUST have their own numeric domains, which may
-be wider than a byte. The destination only supplies context for a literal.
-Boolean and compound operands are rejected.
-
-The timing of the bounds check matters if computing the value writes to
-the buffer. Those writes survive even if the final store traps. The
-failed store itself writes no byte and publishes no result. An earlier
-scalar read keeps its saved value. A provider's explicit `Result` refusal
-follows its own recoverable contract.
-[Store contract](../tests/libraries/byte-stores/CONTRACT.md) · [26 independent cases](../tests/libraries/byte-stores/CASES.json)
-
-#### Comparing and editing byte sequences
+**S-LIBRARY-018 through S-LIBRARY-020 - Indexed access.** A read or store requires the whole element to fit. An out-of-bounds access refuses. Earlier successful stores remain visible. The [packet example](#a-complete-source-example) shows both the byte offset of a packed integer and the contents of a short destination after refusal.
 
 <a id="s-library-042"></a>
-**S-LIBRARY-042 - Byte operations.** The public `std.bytes` functions
-operate on the selected extent. For example, `b.fill(input[0..3], first)`
-writes three bytes starting at index zero. The caller can then pass
-`input[0..3]` and `input[3..6]` to `b.equal` for a read-only comparison.
-[Module](../std/bytes.vive) · [Complete client](../tests/stdlib/bytes-comparison/application.vive)
-
-| Function | Result and effects |
-| --- | --- |
-| `equal(view a:Bytes,view b:Bytes)->Bool` | True precisely when the lengths match and every corresponding byte is equal. |
-| `compare(view a:Bytes,view b:Bytes)->Count` | Unsigned lexicographic order. Returns 0 for less, 1 for equal and 2 for greater. If one input is a proper prefix of the other, the shorter input is less. |
-| `fill(edit input:Bytes,value:Byte)->Count` | Writes `value` to each selected byte and returns the selected length. |
-| `reverse(edit input:Bytes)->Count` | Reverses the selected bytes in place and returns the selected length. A singleton keeps its byte. |
-
-For the two comparisons, the module MAY bind the private prototypes
-`byte_equal(view left:Bytes,view right:Bytes)->Comparison` and
-`byte_compare(view left:Bytes,view right:Bytes)->Ordering` to the Core
-procedures with the same names. Each binding MUST retain both exact views
-on its single ordinary exit and return a fresh word for the answer. The
-declared nullary `Err` cases are unreachable with this provider. Both
-queries are allocation-free. Checking a module importing `std.bytes` MUST
-supply the byte-order provider even if the client only calls `fill` or
-`reverse`.
-[Core provider](../../core/std/byte_order.vive) · [Comparison cases](../tests/stdlib/bytes-comparison/QUALIFIED.md)
-
-The edits use Surface byte stores. An empty window returns zero without a
-store. The caller checks window bounds and the fill value's `Byte` domain
-before entering the edit, so failure there preserves all previous writes.
-[Edit cases](../tests/stdlib/bytes/EVIDENCE.md)
+**S-LIBRARY-042 - Byte operations.** Equality compares both the length and every byte. Lexicographic comparison uses unsigned bytes and puts a proper prefix before the longer sequence. A fill or reversal edits only the selected region. [Byte order](../../core/std/byte_order.vive)
 
 #### UTF-8 validation of borrowed bytes
 
-`std.utf8.validate(view input:Bytes)->Validation` calls the explicitly
-selected read-only Core provider. Its `Count` fields measure bytes from
-the start of the selected view and span the full unsigned word range.
-`Step` ranges from 0 through 3.
-[Surface module](../std/utf8.vive) · [Core provider](../../core/std/utf8.vive)
-
-| Outcome | Meaning |
-| --- | --- |
-| `Ok(length)` | The entire view encodes Unicode scalars. `length` is its byte length. |
-| `Err(prefix,0)` | The view ends in a truncated encoding. |
-| `Err(prefix,1)` | The leading byte or first continuation byte is invalid. |
-| `Err(prefix,2)` or `Err(prefix,3)` | The second or third continuation byte, respectively, is invalid. |
-
-In each error, `prefix` counts the bytes of complete encodings before the
-invalid fragment. Validation rejects overlong encodings, surrogates and
-values above U+10FFFF. `valid(view input:Bytes)->Bool` returns true exactly
-for `Ok`. Invalid window bounds or malformed provider output trap before
-either function publishes a result. These queries only check scalar
-encoding. Normalization, grapheme counting and acquiring an owned string
-require separate operations.
-[Standalone and module cases, including the Boolean projection](../tests/libraries/utf8/README.md)
-
-#### Searching a sorted word span
+The [UTF-8 validator](../../core/std/utf8.vive) publishes the byte length of the valid prefix on both exits. On success it equals the input length. On refusal, an error step of zero denotes truncation. Steps 1, 2 and 3 distinguish failures at the leading or first continuation byte, the second continuation byte and the third continuation byte.
 
 <a id="s-library-044"></a>
-**S-LIBRARY-044 - Search queries.** The caller supplies words sorted in
-nondecreasing unsigned order. All returned indices are relative to the
-selected span. A module that imports `std.search` supplies its Core
-provider when checking or exporting the module. The checker validates
-imports, windows and private prototypes at their use sites.
-[Surface module](../std/search.vive) · [Core provider](../../core/std/search.vive) · [S-MODULE-011](#s-module-011)
+**S-LIBRARY-044 - Sorted search.** For ascending words, the lower bound is the first index with a value at least the key. The upper bound is the first index with a greater value. Either bound can equal the length. If the key is absent, the bounds coincide at the insertion index. [Search procedures](../../core/std/search.vive)
 
-| Query | Result |
-| --- | --- |
-| `lower(input,key)` | First index with a value greater than or equal to `key`, or the span length if none qualifies. |
-| `upper(input,key)` | First index with a value greater than `key`, or the span length if none qualifies. |
-| `find(input,key)` | `Ok(lower)` for the first match, or `Err(lower)` with the insertion index. |
-| `bounds(input,key)` | `Found(lower,upper)` for the half-open range of matches, or `Missing(lower,upper)` with both indices equal to the insertion index. |
+### Binding collections to Core
 
-An empty window has insertion index zero, even if its starting offset in
-the caller's storage is nonzero. A window with invalid endpoints traps
-before the search.
-[Search cases](../tests/stdlib/search-provider/QUALIFIED.md)
+<a id="s-library-024"></a>
+<a id="s-library-026"></a>
+<a id="s-library-029"></a>
+**S-LIBRARY-024, S-LIBRARY-026 and S-LIBRARY-029 - Reading a resident.** A copied result requires permission to copy the element. A borrowed result names the owning collection as its origin. The caller can use the borrow while the resident stays live at that location. Removing, replacing or relocating it requires ending the loan first.
+
+<a id="s-library-021"></a>
+<a id="s-library-022"></a>
+**S-LIBRARY-021 and S-LIBRARY-022 - Editing two collections.** Two retained edit parameters require distinct, nonconflicting places. Each owner remains live on both ordinary exits. An operation can move elements between them. The operation's contract determines which edits precede a refusal.
 
 ### Word vectors
 
 <a id="s-library-023"></a>
-**S-LIBRARY-023 - The checked std.vector Source module.** A program using
-[`std.vector`](../std/vector.vive) MUST include the module in its Source graph
-and supply [its Core provider](../../core/std/vector_transfer.vive). The module
-defines an opaque owner, `Vector`, whose finalizer is `release`. Its two
-full-word domains, `Count` and `Value`, both range from 0 through
-18446744073709551615. Each has its own nominal identity, as do the three
-singleton domains `Done`, `Refused` and `Empty`, whose only value is zero.
-Public API bounds use the decimal encoding in [S-TOOL-001](#s-tool-001).
-
-A `view` call reads the vector. An `edit` call keeps the owner live on success
-and refusal, and a `take` call transfers custody according to the declared
-exit. After a successful `split_off`, the caller has **two** vectors to settle.
-After a successful `append`, the caller still owns the emptied donor. The
-[split client](../tests/stdlib/vector/application.vive) shows how to handle both
-exits and release each live owner.
-
-| Operation | Result | Effect |
-| --- | --- | --- |
-| `init(cap:Count)` | `Result[Vector,Refused]` | Create an empty owner on success. |
-| `push(edit vec:Vector,item:Value)` | `Result[Done,Refused]` | Add a copy of `item` at the end, growing the backing if necessary. |
-| `pop(edit vec:Vector)` | `Result[Value,Empty]` | Remove and return the last word, or report `Empty`. |
-| `reserve(edit vec:Vector,additional:Count)` | `Result[Done,Refused]` | Make room for `additional` words beyond the live length. Growth may reserve spare slots. |
-| `reserve_exact(edit vec:Vector,additional:Count)` | `Result[Done,Refused]` | If growth is needed, request the live length plus `additional`. |
-| `shrink_to(edit vec:Vector,minimum:Count)` | `Result[Done,Refused]` | Reduce spare capacity subject to the minimum and the live length. |
-| `shrink_to_fit(edit vec:Vector)` | `Result[Done,Refused]` | Request contraction to the live length. |
-| `split_off(edit vec:Vector,at:Count)` | `Result[Vector,Refused]` | Keep the prefix in `vec` and return the suffix starting at `at` on success. Refusal preserves `vec`. |
-| `append(edit vec:Vector,edit donor:Vector)` | `Result[Done,Refused]` | Reserve room in `vec`, then move the donor's words in order. The owners must be distinct. |
-| `release(take vec:Vector)` | `Result[Done,Done]` | Consume the vector on either ordinary exit. |
-
-The private `append_impl` binds two Core buffers under
-[S-LIBRARY-021](#s-library-021). The public `append` forwards to it under
-[S-LIBRARY-022](#s-library-022). Each binding preserves the declaring module's
-types, finalizer and checked map of live places on each exit. These signatures
-apply to Source callers. A native entry must separately satisfy
-[host admission](#vc-013).
+<a id="s-library-025"></a>
+**S-LIBRARY-023 and S-LIBRARY-025 - Storage.** Specialize the [owned vector](../../core/std/owned-vector.md) with `word` for a contiguous sequence of words. Length counts live elements. Capacity includes space reserved for future pushes. A push takes the offered value on success and returns it on refusal. A pop returns the last live element or refuses if empty.
 
 #### Reading and searching a vector
 
-[`len`](#s-library-024) reports the number of initialized words. A valid
-zero-based index is strictly below that length. [`get`](#s-library-026) copies
-the word at a valid index and returns `Err(Empty(0))` otherwise. For example,
-a vector holding `[7, 9, 7]` with capacity four has three readable words.
-Index three is available for insertion and yields `Empty` on lookup.
-
-<a id="s-library-025"></a>
-**S-LIBRARY-025 - Checked word-vector capacity queries.**
-`capacity(view vec:Vector)->Result[Count,Refused]` binds
-`vector_capacity[word]`. It reports the number of element slots in the backing
-allocation, including spare slots. The binding MUST satisfy
-[S-LIBRARY-024](#s-library-024) with one finalized word-buffer owner, one
-immutable reference retained on both exits, no additional inputs or loans, and
-a scalar word or singleton result. The adapter drops its temporary reference
-on both continuations before payload guards, publication or cleanup. Reading
-capacity preserves the owner's custody and performs no allocation or write.
-
 <a id="s-library-027"></a>
-**S-LIBRARY-027 - Ordinary Source vector search.** The public sum
-`Search { Found(Count), Missing, ReadRefused }` and its `Count` payload belong
-to `std.vector`. Each search retains the caller's vector and its contents and
-capacity. The query allocates no storage, and no element reference escapes.
-
-| Query | Successful observation | Refusal |
-| --- | --- | --- |
-| `find(view vec:Vector,key:Value)->Search` | `Found(index)` for the first equal word, or `Missing` when the vector is empty or the scan reaches the end. | `ReadRefused` if length or an indexed read refuses. |
-| `contains(view vec:Vector,key:Value)->Result[Bool,Refused]` | Map `Found` to `Ok(true)` and `Missing` to `Ok(false)`. | Map `ReadRefused` to `Err(0)`. |
-| `is_empty(view vec:Vector)->Result[Bool,Refused]` | Return `Ok(length == 0)` after a successful `len`. | Forward the length refusal. |
-
-In the example above, searching for 7 returns `Found(0)`. Searching for 8
-returns `Missing` after three successful reads. The result tag distinguishes
-a successful false answer from a refusal even when both payloads encode zero.
-
-The [library implementation](../std/vector.vive) reads the length, then
-scans from index zero with `while index < length`. This bound keeps the next
-index representable in `Count`. Private `find_word` binds `vector_get[word]`
-and lends a `FindWord` resident inside the success arm. The comparison reads
-`Value(resident.value)` there, and the loan ends when the arm exits, including
-early return. [Lexical resident loans](#s-loan-003) govern this path. Public
-`get` uses the copying helper `vector_read_word`. The counted loop has its own
-[rules](#s-iter-004) and [custody checks](#s-iter-005).
-
-#### Editing vector elements
-
 <a id="s-library-028"></a>
-**S-LIBRARY-028 - Indexed word-vector mutations.** The bindings below keep
-the same edited `Vector` on both ordinary exits. The Source caller can reuse
-its scalar arguments. Core receives snapshots in the declared formal order.
-An insert consumes its private item snapshot on success and retains it on
-refusal. A remove may edit its private index but MUST preserve the caller's
-index. Successful removals publish a fresh copied word. The adapter reconstructs
-singleton payloads from their declared domains. These operations require
-`edit` authority.
-
-| Source operation | Core binding | Result and order |
-| --- | --- | --- |
-| `insert(edit vec:Vector,index:Count,item:Value)` | `vector_insert[word]` | `Result[Done,Refused]`. Insert before `index` or at the live end, preserving order. An index beyond the end refuses before growth. Refused growth preserves all live words. |
-| `remove(edit vec:Vector,index:Count)` | `vector_remove[word]` | `Result[Value,Empty]`. Return the selected word and shift the suffix left. |
-| `swap_remove(edit vec:Vector,index:Count)` | `vector_swap_remove[word]` | `Result[Value,Empty]`. Return the selected word, fill its slot from the last position and shorten the vector by one. |
-
-Both removals return `Err(Empty(0))` for an index outside the live prefix,
-including on an empty vector. For example, removing index zero from
-`[4, 5, 6]` returns 4. `remove` leaves `[5, 6]` and `swap_remove` leaves
-`[6, 5]`.
-
 <a id="s-library-031"></a>
-**S-LIBRARY-031 - Concrete word-vector replacement.**
-`replace(edit vec:Vector,index:Count,item:Value)->Result[Value,Empty]` binds
-`vector_replace_word`. At a live index it stores `item` and returns the
-displaced word. Length, capacity and every other element keep their values.
-An index outside the live prefix returns `Err(Empty(0))` without a write.
-The helper copies the index and item into private words, performs the checked
-exchange, and writes the displaced word to a fresh output only on success.
-The owner and the caller's scalar inputs survive both exits. The call requires
-edit authority and allocates no storage. Provider maps, vacancy checks, scalar
-guards and trap cleanup still apply. The refusal guarantee covers the exchange
-itself. Subsequent caller guards and effects have their own contracts.
-
 <a id="s-library-039"></a>
-**S-LIBRARY-039 - Checked vector edit verbs.** The facade MAY bind the
-following operations to their checked word frames. Each returns
-`Result[Done,Refused]` with the exact singleton payload `Done(0)` or
-`Refused(0)`. The mapping MUST retain the original vector and scalar snapshots
-on both exits. Scalar parameters match the Core names `i`, `j` and `length`.
-
-| Operation | Core binding | Behavior |
-| --- | --- | --- |
-| `swap(edit vec:Vector,i:Count,j:Count)` | `vector_swap[word]` | Exchange two live words. If either index is outside the live length, refuse before mutation, preserving contents, length and capacity. |
-| `clear(edit vec:Vector)` | `vector_clear[word]` | Truncate to zero and keep the backing for reuse without allocation. |
-| `truncate(edit vec:Vector,length:Count)` | `vector_truncate[word]` | Drop the suffix in increasing index order. A requested length at or above the live length succeeds without mutation. |
-
-The checked word providers for `clear` and `truncate` always take the ordinary
-success exit. See [sequence operations](#vc-007) for adjacent `dedup` and
-fill-based `resize`.
-
-#### Word-vector qualification
-
-| Contract | Recorded coverage |
-| --- | --- |
-| Construction, splitting and release | The [original module packet](../../surface/tests/stdlib/vector/README.md) checked all its bindings. Its [ten independent histories](../../surface/tests/stdlib/vector/CASES.json) [exercised](../../surface/tests/stdlib/vector/QUALIFIED.md) init, push, pop, split and release. Reserve, append and shrink had binding coverage in that packet. Its observer required nondecreasing resize requests. |
-| Contraction | [Eight shrink histories](../../surface/tests/stdlib/vector-shrink/QUALIFIED.md) used an observer that supports contraction, including refusal, no-op, minimum, growth and trap paths. Both call modes ran at O0/O2 and O1 with ASan/UBSan. Observations include returned words, resize events and zero live blocks at cleanup. |
-| Capacity | [Capacity histories](../../surface/tests/stdlib/vector-capacity/QUALIFIED.md) covered empty, reserve, spare, shrink and refusal cases with a separately pinned provider. |
-| Search | [Eight search histories](../../surface/tests/stdlib/vector-find/QUALIFIED.md) include full-word keys. The [resident implementation replay](../../surface/tests/stdlib/vector-find-resident/QUALIFIED.md) reused those inputs. At its pinned revision the loop copied a word, closed the loan, then compared it. The historical graph-wide owner limit for counted loops was superseded by [per-call custody](#s-module-023). The normal provider runs left `ReadRefused` unexercised. |
-| Boolean queries | The [Boolean query replay](../../surface/tests/stdlib/vector-bool-queries/QUALIFIED.md) reused the eight search inputs. Four additional scenarios with a checked length-refusal fixture covered Source, Core and Reference. Native refusal coverage remains open for that fixture. |
-| Indexed changes | [Twelve mutation histories](../../surface/tests/stdlib/vector-mutations/QUALIFIED.md) checked order, query masks and scalar reuse, including growth refusal and a maximum-word index. [Eight replacement histories](../../surface/tests/stdlib/vector-replace/QUALIFIED.md) compared a concrete provider with frozen literal outcomes. |
-| Swap and truncation | [Edit histories](../tests/stdlib/vector-edits/QUALIFIED.md) covered swap, refused swap, clear and reuse, truncation within and beyond the prefix, and allocation refusal. |
-
-Each record identifies the implementation and inputs its observations cover.
-Repeating a history across modes measures the same input. Maximum-word indices
-exercise bounds checks. Full-size allocation, finalizer order and backing
-addresses require their own evidence. These contracts concern copied words and
-the named providers. Generic owning elements, escaping loans, native owner
-entries, performance, size, token cost and native refinement each require
-separate qualification.
+**S-LIBRARY-027, S-LIBRARY-028, S-LIBRARY-031 and S-LIBRARY-039 - Queries and edits.** An indexed operation addresses the live prefix. Sorted search requires the caller's ordering. Replacing a word returns the displaced word. Removal shortens the live prefix and transfers the removed element. An edit that discards elements requires permission to settle them. [Vector operations](../../core/std/owned_vector.vive)
 
 ### Word deques
 
 <a id="s-library-030"></a>
-**S-LIBRARY-030 - The ordinary std.deque word module.** Programs MAY use
-`std.deque` to keep words in a ring and add or remove them at either end.
-Include the [Surface module](../std/deque.vive) in the source graph and supply
-the [Core provider](../../core/std/deque_into_iter.vive). The provider imports
-the [ring operations](../../core/std/owned_deque.vive) and defines the consuming
-iterator operations. The checker resolves the entire module, including when a
-client uses only borrowed operations.
-
-`Deque` is opaque. Successful `init` creates one owner with `release` as its
-finalizer. The module defines `Count` and `Value` over
-`0..18446744073709551615` and `Done`, `Refused` and `Empty` over `0..0`.
-Each name identifies a distinct type in `std.deque`, including when a
-`std.vector` type has identical bounds. Each value travels as a word.
-[S-TOOL-001](#s-tool-001) specifies how tools encode large bounds as decimal
-strings.
-
-| Surface operation | Checked binding | Result |
-| --- | --- | --- |
-| `init(cap:Count)` | `deque_init[word]` | `Result[Deque,Refused]` |
-| `len(view deq:Deque)` | `deque_len_ref[word]` | `Result[Count,Refused]` |
-| `capacity(view deq:Deque)` | `deque_capacity_ref[word]` | `Result[Count,Refused]` |
-| `get(view deq:Deque,index:Count)` | Private `deque_word` over `deque_get[word]` | `Result[Value,Empty]` |
-| `push_front(edit deq:Deque,item:Value)` | `deque_push_front[word]` | `Result[Done,Refused]` |
-| `push_back(edit deq:Deque,item:Value)` | `deque_push_back[word]` | `Result[Done,Refused]` |
-| `pop_front(edit deq:Deque)` | `deque_pop_front[word]` | `Result[Value,Empty]` |
-| `pop_back(edit deq:Deque)` | `deque_pop_back[word]` | `Result[Value,Empty]` |
-| `release(take deq:Deque)` | `deque_drop[word]` | `Result[Done,Done]` |
-
-`len` counts live words. `capacity` counts slots in the backing store.
-For example, requesting three slots from `init` produces an empty deque
-with capacity four if the allocation succeeds. Arithmetic or allocation can
-refuse the request. The length and capacity queries borrow the exact
-[checked carrier](#s-library-029) under the [call-scoped view](#s-library-024)
-and [scalar result](#s-library-026) rules.
-
-Indices count from the logical front, including when the ring wraps.
-`get` returns `Err(Empty(0))` if `index >= len`. Otherwise its private
-`deque_word` binding opens a checked `DequeWord` borrow, copies the word
-and closes the borrow and adapter before returning. A later edit leaves
-the saved copy intact. Push passes a private copy of `item`, so the caller
-can reuse the value. Pop returns the removed word or `Err(Empty(0))` for
-an empty deque. Push and pop retain the original owner on both ordinary
-exits and preserve the order of existing survivors across wrap and growth.
-`release` consumes the owner.
-
-The [module qualification](../../surface/tests/stdlib/deque/QUALIFIED.md)
-checks an imported client against eight independently specified histories.
-The [lookup qualification](../../surface/tests/stdlib/deque-get/QUALIFIED.md)
-reuses all eight inputs and expected outputs. It reads the first, last,
-past-end and maximum indices and checks an empty deque. It also changes
-the front to 99, reads it back and restores it while checking the saved
-copy and the original drain, allocation and refusal outcomes. The direct
-provider and nominal-view studies have their own revision pins. The public
-API exposes operations on an opaque owner. Host entry admission and generic
-borrowed results require separate contracts.
-
 <a id="s-library-038"></a>
-**S-LIBRARY-038 - Checked deque capacity reservation.** The module MAY bind
-`reserve(edit deq:Deque,additional:Count)` to `deque_reserve[word]` and
-`reserve_exact(edit deq:Deque,additional:Count)` to
-`deque_reserve_exact[word]`. Both return `Result[Done,Refused]` and MUST
-retain the original deque and the scalar snapshot on both ordinary exits.
-
-The required capacity is `len + additional`. Both calls reject word overflow
-and a required capacity above 2⁶³ before rounding or allocating. If the
-existing capacity suffices, the call succeeds without allocating. For growth,
-`reserve` rounds up under the ring's growth policy and `reserve_exact`
-requests exactly the required capacity. Success returns `Ok(Done(0))`.
-Refusal returns `Err(Refused(0))` with the original ring, capacity and
-logical contents. To change the live length, use [`resize`](#vc-007).
-The [reservation qualification](../tests/stdlib/deque-reserve/QUALIFIED.md)
-covers wrapped growth, the exact target, a request that already fits,
-arithmetic boundaries and refusal.
-
 <a id="s-library-040"></a>
-**S-LIBRARY-040 - Checked deque edit verbs.** The module MAY bind the
-following indexed edits. Each binding MUST retain the original owner and
-the scalar snapshots on both ordinary exits. Core matches `left`, `right`,
-`index` and `item` by name.
-
-| Surface operation | Checked binding | Result and behavior |
-| --- | --- | --- |
-| `swap(edit deq:Deque,left:Count,right:Count)` | `deque_swap[word]` | `Result[Done,Refused]`. Validate both indices against the live length before writing. Exchange the two words without allocating or moving the head. Equal live indices succeed. |
-| `insert(edit deq:Deque,index:Count,item:Value)` | `deque_insert[word]` | `Result[Done,Refused]`. Insert at any index through the live end. An index above the length refuses before growth or movement. Refusal preserves the item and deque. |
-| `remove(edit deq:Deque,index:Count)` | `deque_remove[word]` | `Result[Value,Empty]`. Return the removed word or `Err(Empty(0))` for a missing index. Shift the gap toward the nearer end to preserve order. Moving the prefix advances the head. |
-
-The [indexed edit qualification](../tests/stdlib/deque-edits/QUALIFIED.md)
-covers swaps, both removal branches, accepted and refused insertions,
-composed edits and guard failures.
-
 <a id="s-library-041"></a>
-**S-LIBRARY-041 - Checked deque remainder verbs.** The module MAY bind
-the following operations. Each binding MUST retain the original deque and
-the scalar snapshots on both ordinary exits. A successful swap removal
-publishes the displaced word as a fresh value.
-
-| Surface operation | Checked binding | Result and behavior |
-| --- | --- | --- |
-| `rotate_left(edit deq:Deque,count:Count)` | `deque_rotate_left[word]` | `Result[Done,Refused]`. Move the first `count` words to the back in order. |
-| `rotate_right(edit deq:Deque,count:Count)` | `deque_rotate_right[word]` | `Result[Done,Refused]`. Move the last `count` words to the front in order. |
-| `make_contiguous(edit deq:Deque)` | `deque_make_contiguous[word]` | `Result[Done,Refused]`. Arrange the live words in one physical run in place, preserving their logical order. |
-| `swap_remove_front(edit deq:Deque,index:Count)` | `deque_swap_remove_front[word]` | `Result[Value,Empty]`. Swap the selected word with the front and pop the front. |
-| `swap_remove_back(edit deq:Deque,index:Count)` | `deque_swap_remove_back[word]` | `Result[Value,Empty]`. Swap the selected word with the back and pop the back. |
-| `truncate(edit deq:Deque,length:Count)` | `deque_truncate[word]` | `Result[Done,Refused]`. Drop the suffix without moving the prefix. A requested length at or above the current length succeeds with the original contents. |
-| `clear(edit deq:Deque)` | `deque_clear[word]` | `Result[Done,Refused]`. Truncate to zero, reset the head and retain the backing store. |
-
-Both rotations refuse `count > len` before mutation. On a full ring, rotation
-only moves the head. Swap removal returns `Err(Empty(0))` if the index is
-outside the live range. Use [`remove`](#s-library-040) when survivor order
-matters. The checked word bindings for `make_contiguous` and `clear` have
-unreachable ordinary refusal arms. These edits use the existing provider
-and ABI, with no public loan. The [ring edit qualification](../tests/stdlib/deque-remainder/QUALIFIED.md)
-covers rotation, swap removal, contiguity, truncation, clearing and refusal.
+**S-LIBRARY-030, S-LIBRARY-038, S-LIBRARY-040 and S-LIBRARY-041 - Ring storage.** Index zero denotes the front. The logical sequence can occupy two contiguous runs. Growth, rotation and removal account for both runs. The [deque procedures](../../core/std/owned_deque.vive) specify which edits retain the sequence and which transfer a resident to the caller.
 
 #### Borrowed word-deque iteration
 
-`std.deque.iter(view deq:Deque)` and `range(view deq:Deque,start:Count,stop:Count)`
-return `Result[Iter,Refused]`. Use `iter` for the whole deque or `range` for
-the half-open interval `[start, stop)`. A range refuses when `start > stop`
-or `stop > len`. Acquisition borrows the deque without allocating. Match the
-result directly and use the cursor within the `Ok` arm.
-
-| Operation inside the acquisition arm | Result | Effect |
-| --- | --- | --- |
-| `iter_len(view deq:Deque,edit iter:Iter)` | `Result[Count,Refused]` | Count unvisited words without advancing. |
-| `iter_next(view deq:Deque,edit iter:Iter)` | `Result[Value,Empty]` | Copy the first unvisited word and advance the front. |
-| `iter_next_back(view deq:Deque,edit iter:Iter)` | `Result[Value,Empty]` | Copy the last unvisited word and retreat the back. |
-
-Both ends share one unvisited interval, including across ring wrap. At
-exhaustion either step returns `Err(Empty(0))` and leaves both the cursor
-and deque in place. Returned words are independent copies.
-
-The cursor is anchored to the exact deque that issued it. During the arm,
-the caller may view that deque and must defer editing or taking it until
-the loan closes. Another deque with identical contents cannot supply the
-anchor. The cursor cannot be rebound, stored or returned. Ordinary arm
-exit closes the loan even before exhaustion, with no explicit close or
-consuming finalizer. The caller regains access and still owns the deque,
-which it must settle on ordinary return.
-
-The [frozen Source histories](../tests/stdlib/deque-iter/QUALIFIED.md) and
-[Linux native replay](../tests/stdlib/deque-iter/NATIVE.md) cover a wrapped
-word ring, mixed ends, exhaustion, reacquisition and parent reuse after
-early close. Invalid ranges and an empty parent were outside the native
-replay. This interface exposes a lexical cursor and copied words. Generic
-element references and freestanding native cursors need separate bindings.
+The cursor identifies an interval of the original deque. Moving through the wrap preserves logical order. A returned loan keeps the corresponding resident live. Copy a word before changing its backing.
 
 #### Owning word-deque traversal
 
-Use `drain` to remove a range and recover the surviving deque, or
-`into_iter` to consume the entire ring. Both constructors take the deque
-without allocating. Success transfers the backing store to the returned
-owner. The refusal contract returns the original deque in `Err`. Rebind
-and settle the owner returned by the selected arm.
-
-| Operation | Result | Effect |
-| --- | --- | --- |
-| `drain(take deq:Deque,first:Count,stop:Count)` | `Result[Drain,Deque]` | Select `[first, stop)`. If `first > stop` or `stop > len`, return the original deque. |
-| `drain_len(view drain:Drain)` | `Result[Count,Refused]` | Count unread words in the selected interval. |
-| `drain_next(edit drain:Drain)` | `Result[Value,Empty]` | Remove the first unread word. |
-| `drain_next_back(edit drain:Drain)` | `Result[Value,Empty]` | Remove the last unread word. |
-| `drain_finish_empty(take drain:Drain)` | `Result[Deque,Drain]` | After exhaustion, return the ordered survivors on the original backing. While words remain, return the original drain. |
-| `release_drain(take drain:Drain)` | `Result[Done,Done]` | Finalize the drain and destroy the backing, including survivors outside the selected range. |
-| `into_iter(take deq:Deque)` | `Result[IntoIter,Deque]` | Move the whole ring into the iterator. The current word provider always takes the success exit. |
-| `into_len(edit iter:IntoIter)` | `Result[Count,Refused]` | Count remaining words. |
-| `into_next(edit iter:IntoIter)` | `Result[Value,Empty]` | Remove the first remaining word. |
-| `into_next_back(edit iter:IntoIter)` | `Result[Value,Empty]` | Remove the last remaining word. |
-| `release_into(take iter:IntoIter)` | `Result[Done,Done]` | Finalize the iterator, discard unread words and release the backing. |
-
-Both step directions use the same unread interval. At exhaustion either
-returns `Err(Empty(0))` without advancing. The iterator or drain still
-owns the backing. To keep the survivors, finish an exhausted drain with
-`drain_finish_empty` and settle the returned deque. The two release
-operations destroy the backing.
-
-The [range-drain replay](../tests/stdlib/deque-drain/QUALIFIED.md#maintained-native-replay-2026-11-23)
-includes refusal to finish a partial drain followed by release. The
-[consuming-iterator replay](../tests/stdlib/deque-into/NATIVE.md) includes
-early release and confirms that allocation denial has no effect during
-conversion. These histories cover the word facade. Disposal of generic
-elements requires its own evidence.
-
-### Binding collections to Core
-
-A collection call has two contracts. The Surface signature identifies the
-resource and the access the caller grants. The selected Core procedure
-determines which physical places must be live at entry, on success and on
-refusal. The binder checks that the two agree. A *carrier* is the Core
-type that holds a Surface value. Two Surface resources can share a carrier
-and still have distinct types and finalizers. Each live owner has a *duty*
-that identifies the particular binding whose caller must eventually settle it.
-[Owner transitions](#s-owner-002) · [Retained and taking inputs](#s-owner-004)
-
-| To implement | Surface parameters | Core places at the call |
-| --- | --- | --- |
-| [Read the length](#s-library-024) | `view vec:Vector` | One shared reference to the vector. |
-| [Copy one element](#s-library-026) | `view vec:Vector,index:Count` | A shared reference and a separate index word. Only a successful read produces a value word. |
-| [Query an opaque deque](#s-library-029) | `view deq:Deque` | A shared reference to the exact deque type selected from the Core catalog. |
-| [Append one vector to another](#s-library-021) | `edit vec:Vector,edit donor:Vector` | Both buffers are live before the call and on each exit. |
-| [Expose append through a module](#s-library-022) | The wrapper forwards both `edit` parameters. | The defining module selects the provider. Each forwarding call preserves the two original bindings. |
-
-#### Reading a collection through a shared reference
-
-<a id="s-library-024"></a>
-**S-LIBRARY-024 - Call-scoped immutable resource queries.** A query
-MAY take one `view` of an ordinary resource with a finalizer and return
-a `Result` with scalar payloads. For example, the vector module binds
-`len(view vec:Vector)->Result[Count,Refused] = vector_len[word]`.
-A successful call returns the live element count in the module's `Count`
-domain. The caller keeps the vector on either exit. Its finalizer is still
-the caller's responsibility. [Capacity](#s-library-025) · [Indexed read](#s-library-026)
-
-The binder MUST derive the carrier from the exact Surface resource and
-finalizer. The original query takes a word buffer through a single
-immutable Core reference. The reference MUST be live on entry and on
-both exits. The frame must be free of loan, alternate-origin and
-paired-origin metadata. In the length query every other formal starts
-vacant. Each exit selects one freshly initialized word or reconstructs
-the sole member of its declared singleton domain. The indexed query
-below also accepts scalar inputs. S-LIBRARY-029 covers opaque named
-carriers. Stored variants and transfers of ownership use their own
-bindings.
-
-When the argument is an owned place, lowering opens a temporary
-immutable reference using `ref.local`. It MUST drop that temporary
-on **both** ordinary exits before checking payload ranges, publishing a
-result, editing the owner or running cleanup. If the caller already
-holds the required view, lowering reuses the view for the call and
-preserves its enclosing lifetime. The temporary is private to the call.
-A Surface function can forward its incoming `view` to another reader.
-Forwarding it to an `edit` or `take` parameter is forbidden, even under
-a different local name. The emitted Core must pass Core admission,
-including its loan, effect and grant checks.
-[View lowering](../../core/Vive/Surface/Ownership/Lower.lean)
-
-The [resource-view qualification](../../surface/tests/stdlib/vector-views/QUALIFIED.md)
-covers the length query and its read-only enforcement. The earlier split
-and shrink studies exercised other calls. The lifetime rule above covers
-ordinary exits. Global purity, callee faults and native transport of an
-owner require separate evidence.
-
-<a id="s-library-026"></a>
-**S-LIBRARY-026 - Nonescaping indexed word reads.**
-`get(view vec:Vector,index:Count)->Result[Value,Empty] = vector_read_word`
-returns a copy of the word at a live index. The Core helper borrows the
-element, copies its word and closes the element loan before returning.
-For `index >= len(vec)`, including an index inside spare capacity, the
-call returns `Err(Empty(0))` without opening an element loan. Both paths
-preserve the vector and use its existing allocation. A saved `Value`
-remains valid after the vector changes.
-
-The query uses the single resource reference from S-LIBRARY-024. Additional
-parameters MUST be scalars in value mode. Each maps by exact name to one
-incoming Core word retained on both exits. Every checked input MUST be
-mapped exactly once, and the frame must satisfy the same origin and
-vacant-output rules as the length query. The parameter order in the
-Core call follows the checked declaration. The plan's `ownerViews`
-contains only the physical reference index. Scalar inputs use private
-word snapshots. The plan query omits `ownerViews` when the list is
-empty. Inputs that require another owner, a composite value or another
-view, and results that carry an owner or borrow, need a different
-binding. The [indexed-read qualification](../../surface/tests/stdlib/vector-get/QUALIFIED.md)
-records the checked headers, independent expected values and observations
-from emitted Core, Reference and native execution.
-
-<a id="s-library-029"></a>
-**S-LIBRARY-029 - Immutable queries over ordinary nominal resources.**
-The same query can read a resource such as `Deque<word>` when its
-catalog declaration is opaque and ordinary. The binder MUST check the
-declaration's arity and require every type argument to be `word`.
-Host-owned, constructible, anchored and paired declarations are excluded.
-This check also applies when a carrier mapping has been supplied in advance.
-The checked reference MUST point to the exact carrier. S-LIBRARY-024
-and S-LIBRARY-026 govern its lifetime, scalar inputs and result.
-
-For instance, two modules may each declare an opaque resource whose
-representation is `Deque<word>`. Their declarations, finalizers and
-live duties remain distinct. A query in one module requires the
-resource named in its signature and respects the defining module's
-visibility. The caller receives a scalar, and the resource fields stay
-private. The binder validates the catalog entry and Core checks the
-lowered procedure. The [nominal-view qualification](../../surface/tests/resources/nominal-views/QUALIFIED.md)
-covers eight independent histories using deque construction, release,
-length and capacity. It records the catalog review separately from
-the runtime observations.
-
-#### Editing two collections in one call
-
-<a id="s-library-021"></a>
-**S-LIBRARY-021 - Two retained word-collection calls.** A private
-provider may accept two ordinary synchronous resources with finalizers,
-both in `edit` mode. For example, `vector_append[word]` takes the
-destination `vec` and the source `donor`. Both vectors stay live on
-success and on refusal. The provider defines what happens to their
-contents. In this binding each arm of the Surface `Result` is a numeric
-singleton, so the caller reconstructs its payload from the selected
-exit. The Surface effect set is empty.
-
-The binder MUST instantiate the actual checked Core procedure. For
-this pair the frame has exactly two incoming word buffers, each retained
-on both exits, without additional inputs, outputs or loan dependencies.
-Since both carriers have the same type, each Surface parameter MUST
-match the name and type of a distinct Core formal. A reversed Surface
-declaration preserves Surface argument evaluation order. The binder
-puts the resulting places in Core formal order. Single-owner bindings
-can select the unique matching carrier directly.
-[Provider binding](../../core/Vive/Surface/Provider/Prepare.lean)
-
-After evaluating the arguments, the ownership checker resolves each
-name to a live duty. The two duties MUST be distinct and have the
-declared Surface types, finalizers and edit authority. For example,
-`append(vec,vec)` fails this check. A second name for the same duty
-also fails. Editing leaves both duties in their original positions in
-the caller's cleanup order. Local `keep` and `replace` policies continue
-to apply, with cleanup in reverse acquisition order on ordinary and
-raw trap paths. Disjoint backing storage supplied by foreign code
-remains a condition at the foreign boundary.
-[Ownership at a call](../../core/Vive/Surface/Ownership/Check.lean)
-
-The first pair profile accepted two locally owned names with no staged
-operands. S-LIBRARY-022 first qualified forwarding of retained inputs.
-The current composition rule checks the actual modes and duties at
-each call, including calls through wrappers. [S-MODULE-023](#s-module-023)
-
-The original pair study records the checked frame separately from
-collection results and cleanup. [Proposal](../../surface/tests/collections/retained-pair/PROPOSAL.md) ·
-[Checked frames](../../surface/tests/collections/retained-pair/CHECKED-FRAMES.json) ·
-[Manual cases](../../surface/tests/collections/retained-pair/CASES.json) ·
-[Refusals](../../surface/tests/collections/retained-pair/FENCES.json) ·
-[Qualification](../../surface/tests/collections/retained-pair/QUALIFIED.md)
-
-<a id="s-library-022"></a>
-**S-LIBRARY-022 - Strict checked retained-pair Surface forwarders.**
-A module can expose a private provider through a public wrapper. In
-the vector module the wrapper preserves the two `edit` parameters and
-the exact singleton domains of the provider's result.
-
-```vive
-append_impl(edit vec:Vector,edit donor:Vector)->Result[Done,Refused] = vector_append[word];
-pub append(edit vec:Vector,edit donor:Vector)->Result[Done,Refused] {
-  return append_impl(vec,donor);
-}
-```
-
-Each argument resolves to a distinct original formal. A permutation
-must satisfy the target's parameter types. Public signatures require
-public resources and domains. For a module imported as `bag`, the
-shorthand `pub append = bag.append();` forwards through the immediate
-target with distinct generated parameters. The defining module retains
-the provider binding. Native export also requires an admitted layout
-for the selected entry. A Surface-only signature yields `S_ENTRY`.
-[Wrapper and re-export example](../tests/collections/retained-forwarders/alias/bridge.vive)
-
-The original strict profile required a single direct return-call with
-two `edit` formals and empty declared and inferred Surface effects.
-Certification followed checked calls back to a prepared private
-provider, processing each reverse edge once. Only the certified call
-site could forward two retained resource parameters. Prototypes,
-cycles without a provider and additional statements were outside that
-profile. [S-MODULE-023](#s-module-023) supersedes the historical
-body and caller limits. Wrapper authors must still supply both
-distinct live bindings with the target's exact types and modes.
-
-The direct, wrapper and alias routes reused the same ten literal
-histories. Their reports describe results for those three compositions
-of one case set. [Original forwarding contract](../../surface/tests/collections/retained-forwarders/PROPOSAL.md) ·
-[Reused cases](../../surface/tests/collections/retained-forwarders/CASE-REF.json) ·
-[Refusals](../../surface/tests/collections/retained-forwarders/FENCES.json) ·
-[Qualification](../../surface/tests/collections/retained-forwarders/QUALIFIED.md)
+An owning iterator takes custody of the allocation. Each successful step transfers one element. A caller that stops early must account for the remaining elements and the allocation. [Owning iterator](../../core/std/deque_into_iter.vive)
 
 ### Word hash maps
 
-[std.hashmap](../std/hashmap.vive) stores unsigned word keys and values. Use
-`insert` to keep the first value for a key or `upsert` to replace it.
-`get` copies the stored value. `remove` also deletes the entry. To recover
-the stored key along with its value, use [entry removal](#s-library-043).
-The [example client](../tests/stdlib/hashmap-upsert/application.vive) checks
-the stored value after each of a duplicate insertion and a replacement.
-
 <a id="s-library-032"></a>
-**S-LIBRARY-032 - Map ownership and basic operations.** `Count`, `Key` and
-`Value` each span `0..18446744073709551615`. `Inserted` spans `0..1`.
-`Done` and `Refused` each contain only zero. Each type keeps its identity
-from the declaring module. The opaque `Map` owns its backing and names
-`release` as its finalizer.
-
-The Surface module MAY bind the [Core map procedures](../../core/std/owned_hash_map.vive)
-at `[word,word]`. This table gives the public signatures and the selected
-procedures before specialization.
-
-| Surface operation | Core procedure | Result and effect |
-| --- | --- | --- |
-| `init(reserve:Count)` | `map_init` | `Result[Map,Refused]`. Requests room for at least `reserve` entries. Only success publishes an owner. |
-| `len(view map:Map)` | `map_len` | `Result[Count,Refused]`. Returns the number of stored entries. |
-| `capacity(view map:Map)` | `map_capacity_ref` | `Result[Count,Refused]`. Returns the number of entries the backing can hold before growth. |
-| `insert(edit map:Map,key:Key,value:Value)` | `map_insert` | `Result[Inserted,Refused]`. A new key returns `Ok(Inserted(1))`. A duplicate returns `Ok(Inserted(0))` and keeps the stored pair. |
-| `get(view map:Map,key:Key)` | `map_get` through private `map_word` | `Result[Value,Empty]`. A hit copies the value out of the borrowed cell. A miss returns `Err(Empty(0))`. |
-| `release(take map:Map)` | `map_drop` | `Result[Done,Done]`. Consumes the owner. |
-
-An `edit` binding MUST retain the caller's exact map on both ordinary
-exits. It snapshots each scalar argument so the caller can reuse the
-original. If insertion requires growth and growth is refused, the map
-retains its entries. The binding publishes only declared result payloads.
-A physical input word retained on return stays an input. Nominal identity,
-the selected finalizer, the checked representation and disposal of temporary
-references MUST match the provider contract. These bindings expose owners
-within Surface. Their signatures confer no native owner ABI.
-
-The [five original map histories](../../surface/tests/stdlib/hashmap/QUALIFIED.md)
-cover insertion, duplicate status, capacity, scalar snapshots and allocation
-refusal. The original client checked the duplicate's status only.
-The [upsert client](../tests/stdlib/hashmap-upsert/QUALIFIED.md) reads the
-value after the duplicate.
-
 <a id="s-library-034"></a>
-**S-LIBRARY-034 - Insert or replace.**
-`upsert(edit map:Map,key:Key,value:Value)->Result[Done,Refused]` MAY bind
-`map_put[word,word]`. For a present key, it replaces the value in place,
-preserving length and capacity without allocating. For an absent key, it
-inserts one entry under the same growth policy as `insert`. Both successes
-return `Ok(Done(0))`. Refusal returns `Err(Refused(0))` and preserves the
-original contents. Both exits MUST retain the map and the key and value
-snapshots. [Insertion and replacement cases](../tests/stdlib/hashmap-upsert/QUALIFIED.md)
-
 <a id="s-library-035"></a>
-**S-LIBRARY-035 - Membership and emptiness.**
-`contains(edit map:Map,key:Key)` MAY bind `map_contains[word,word]`. The
-Core probe requires editable access and MUST retain the map and the key
-snapshot. The result is `Bool(1)` for a present key and `Bool(0)` for a
-miss. `is_empty(view map:Map)` MAY bind `map_is_empty[word,word]`. It MUST
-retain the view and returns true when the map holds zero entries. Both
-queries return `Result[Bool,Refused]` without allocating. As with `len`
-and `capacity`, only the `Ok` exit is reachable for these providers.
-The declared error payload is `Refused(0)`.
-[Membership cases](../tests/stdlib/hashmap-membership/QUALIFIED.md) ·
-[Probe placement by revision](../tests/stdlib/hashmap-membership/QUALIFIED.md#placement-correction-2026-11-23)
+**S-LIBRARY-032, S-LIBRARY-034 and S-LIBRARY-035 - Lookup and insertion.** A map owns its stored keys and values. Choose the write operation by what should happen when a key is already present.
 
-#### Removing map entries
+| Write | Equal key already present |
+| --- | --- |
+| `try_insert` | Refuse and return the offered pair. |
+| `insert` | Keep the resident pair, dispose of the offered pair and report that no insertion occurred. |
+| `put` | Keep the resident key, install the offered value and dispose of the offered key and displaced value. |
+
+A successful write to a missing key stores the offered pair. A refusal returns the offered inputs. The disposal requirements differ. See the [map guide](../../core/std/map.md) for the input modes, copy and borrow operations, and text-key validation.
 
 <a id="s-library-033"></a>
-**S-LIBRARY-033 - Remove and return a value.**
-`remove(edit map:Map,key:Key)->Result[Value,Empty]` MAY bind
-`map_remove[word,word]`. On a hit it deletes one entry, keeps all
-remaining keys reachable and returns the removed value. A stored zero
-returns `Ok(Value(0))`. A miss returns `Err(Empty(0))` and preserves the
-contents. Both exits MUST retain the map and key snapshot. Removal keeps
-the usable capacity and requires no allocation.
-[Removal cases](../tests/stdlib/hashmap-remove/QUALIFIED.md) ·
-[Earlier probe placement](../tests/stdlib/hashmap-remove/QUALIFIED.md#placement-correction-2026-11-23) ·
-[Wrapped probes with the revised provider](../tests/stdlib/hashmap-remove-entry/QUALIFIED.md#placement-correction-2026-11-23)
-
 <a id="s-library-043"></a>
-**S-LIBRARY-043 - Remove and return a pair.** The named outcome
-`Removal` declares `Ok(Key,Value)` first and `Err(Empty)` second.
-`remove_entry(edit map:Map,query:Key)->Removal` MAY bind
-`map_remove_entry[word,word]`, passing a retained `ref<word>` to a
-separate snapshot of the query with no outstanding loans.
-`take_entry(edit map:Map,key:Key)->Removal` MAY bind
-`map_take_entry[word,word]`, passing the query word directly.
-A hit MUST publish two fresh words in formal order, the stored key
-followed by its value. A miss returns `Err(Empty(0))`. Both procedures
-retain the map and scalar snapshots on both exits and require no allocation.
-[Pair removal cases](../tests/stdlib/hashmap-remove-entry/QUALIFIED.md)
-
-An explicit provider binding that retains an owner can receive several
-numeric arguments alongside views. Bind the exact formal names and give
-each numeric reference its own snapshot. On either exit, release every
-temporary reference and snapshot before resuming the caller.
-
-#### Managing map capacity
+**S-LIBRARY-033 and S-LIBRARY-043 - Removal.** Removing a value disposes of the stored key. Taking an entry returns the stored key and value together. Either operation refuses for an absent key. The edited map remains live on both exits.
 
 <a id="s-library-036"></a>
-**S-LIBRARY-036 - Reserve or shrink.** Capacity counts usable entries.
-The Core provider allows six entries in eight buckets and doubles the
-bucket count for larger tables. A request can fail even when its argument
-fits `Count`.
-
-| Surface operation | Permitted Core binding | Requested capacity |
-| --- | --- | --- |
-| `reserve(edit map:Map,additional:Count)` | `map_reserve[word,word]` | Room for the current entries plus `additional`. Overflow refuses. |
-| `shrink_to(edit map:Map,minimum:Count)` | `map_shrink_to[word,word]` | If the current capacity exceeds `minimum`, shrink toward the larger of the current length and `minimum`. Otherwise retain the backing. |
-| `shrink_to_fit(edit map:Map)` | `map_shrink_to_fit[word,word]` | Shrink toward the current length. An empty map can release its backing. |
-
-Each operation returns `Result[Done,Refused]` and MUST retain the exact map
-and any scalar snapshot on both exits. A nonempty backing has at least
-eight buckets. If the selected bucket count equals the current count,
-the provider keeps the backing without allocating. A resize preserves
-all entries through rehashing. Success returns `Ok(Done(0))`. Refusal
-returns `Err(Refused(0))` and keeps both contents and capacity.
-[Growth, shrink and refusal cases](../tests/stdlib/hashmap-capacity/QUALIFIED.md)
-
 <a id="s-library-037"></a>
-**S-LIBRARY-037 - Clear for reuse.**
-`clear(edit map:Map)->Result[Done,Refused]` MAY bind
-`map_clear[word,word]`. It removes every entry and MUST retain the exact
-map, its backing and its usable capacity. Clearing requires no allocation.
-The only reachable ordinary result is `Ok(Done(0))`. The declared error
-payload is `Refused(0)`. [Clear and reuse cases](../tests/stdlib/hashmap-clearing/QUALIFIED.md)
+**S-LIBRARY-036 and S-LIBRARY-037 - Capacity.** Reservation and shrinking preserve the entries. Clearing disposes of all entries and retains storage for reuse.
 
 #### Owning word-map resource operations
 
-`drain` and `into_iter` transfer the whole map and its backing to a new
-owner without allocating. Their declared refusal would return the map.
-Only success is reachable for the concrete constructors. The caller must
-settle the returned owner even when it reads zero entries.
-
-| Public operation | Ordinary result | Effect |
-| --- | --- | --- |
-| `drain(take map:Map)` | `Result[Drain,Map]` | Transfer ownership to a drain. |
-| `drain_len(view drain:Drain)` | `Result[Count,Refused]` | Read the remaining count. |
-| `drain_finish_empty(take drain:Drain)` | `Result[Map,Drain]` | Recover an empty map with its original capacity. For a nonempty drain, refusal returns the drain intact. |
-| `release_drain(take drain:Drain)` | `Result[Done,Done]` | Dispose of remaining entries and release the backing. |
-| `into_iter(take map:Map)` | `Result[MapInto,Map]` | Transfer ownership to a consuming iterator. |
-| `into_len(edit iter:MapInto)` | `Result[Count,Refused]` | Read the remaining count without advancing. |
-| `release_into(take iter:MapInto)` | `Result[Done,Done]` | Dispose of remaining entries and release the backing. |
-
-The public word module has no operation for advancing either owner. To
-recover a map through `drain_finish_empty`, empty it **before** calling
-`drain`. For example, `clear` removes the entries and retains the capacity.
-The [public allocator replay](../tests/stdlib/HASH-NATIVE.md#results)
-checks both owners. The [private pair replay](../tests/stdlib/hashmap-pair/QUALIFIED.md)
-binds `drain_next` and `into_next` inside the defining module for testing.
-For a public interface with typed pair operations, see
-[typed std.map](../../core/std/map.md).
+A drain takes custody of the map. Each step returns an owned key and value. Finishing an empty drain returns the map. Attempting to finish it while unread entries remain returns the drain on refusal. Closing it early requires permission to dispose of unread entries.
 
 #### Checking map provider requirements
 
-Under [S-LIBRARY-032](#s-library-032), provider selection MUST preserve
-word arity, parameter order and float-family restrictions, and MUST
-reject an unbound key parameter. To discharge a key bound, Core checks
-the required property on the concrete word substitution. Only an
-unconditional property on a known parameter whose actual word type
-passes this check MAY be removed. Conditional disposal, methods,
-bindings, selected calls and nominal obligations MUST remain represented.
-Selected calls retain their own obligations and keep private goals opaque.
-
-A saved checked declaration MUST decode the requirements it carries,
-including supported properties, bindings, opaque selected calls and
-disposal required on fault. Unknown kinds, unknown fields and malformed
-types reject the entry. Malformed data MUST NOT erase obligations.
-Where older declarations omit explanatory metadata, explicit defaults
-stand in for the missing metadata. Exact source origins require the
-original source. Decoding is a trusted step and Core still checks the
-selected declaration.
+A specialization must satisfy the selected operation's key, value and disposal requirements. An entry with a mandatory value can be transferred to a caller that settles it. A key collision cannot silently discard a mandatory value. [Collection storage and requirements](../../core/std/owned-collections.md)
 
 ### Borrowing host records
 
-A value function can inspect a record owned by its caller during a synchronous call. Declare the input as `view row:host Row`. The selected Core provider supplies the schema for `Row`, and the caller keeps its backing storage valid for the call. Each expression starts from the incoming record and follows the fields written in the source. To select a child once for several expressions, bind a [leading capture](#s-library-010).
-
-| What the function needs | Expression | Rule |
-| --- | --- | --- |
-| Pass the original record to a helper | `ordering_host(order, index)` | [Host parameters](#s-library-005) |
-| Read a word or Bool | `Count(row.value)`, `row.ready` | [Scalar fields](#s-library-006) |
-| Follow fields through another record | `Count(row.primary.value)` | [Nested paths](#s-library-007) |
-| Read a slice length or an indexed field | `Length(order.conditions.len)`, `order.conditions[i].desc` | [Slices](#s-library-008) |
-| Compare borrowed text | `order.conditions[i].fields[0] == index.fields[j].name` | [Text equality](#s-library-009) |
-| Retain a child record or slice for this call | `view rows := store.rows;`, `view row := store.rows[i];` | [Field captures](#s-library-010), [indexed captures](#s-library-011) |
-| Bind several provider getters to one result type | `core {host_order_count,host_index_count}->CountRead;` | [Private projection groups](#s-catalog-001) |
-
 <a id="s-library-005"></a>
-#### S-LIBRARY-005 - Declaring a synchronous host input
-
-In a value function, `host Record` names the provider's public record. The keyword `host` has this meaning in a type expression. An ordinary Surface domain named `Record` has its own identity. Public functions and private helpers with authored parameter lists MUST spell out both `view` and the host type. A [private projection group](#s-catalog-001) may derive a bodyless signature from the checked provider.
-
-A helper argument MUST name the original incoming host binding. The same call may carry byte views, word views and resources under the selected declaration's modes and aliasing rules. The host record stays with its caller throughout the call. This profile excludes host construction, inference of a host parameter from its callers, ordinary local storage, rebinding, returns and outcome payloads containing the record.
-
-A private prototype may bind a provider procedure of the same name and return a named scalar outcome. In the following declaration, `ordering_host` takes two borrowed roots and produces a `Code` on either exit.
-
-```vive
-pub domain Code = 0..2;
-pub sum Reply { Err(Code), Ok(Code) }
-ordering_host(view order:host Order, view index:host Index)->Reply;
-pub run(view order:host Order, view index:host Index)->Reply {
-  return ordering_host(order, index);
-}
-```
-
-Each host parameter MUST match the checked formal's name and nominal type. The formal MUST have `valueInput: true`, be live on entry and on both ordinary exits, and have no loan or paired origin. Other inputs and selected outputs in this prototype are words. On each exit the caller preserves the selected words in payload order and checks their declared domains, even for a discarded result. A success carrying zero produces `Ok(0)`. On refusal the caller captures the retained error word before publishing `Err`. Tag numbers follow the order of the alternatives in the sum declaration.
-
-**Schema requirements.** The checker follows every record reachable from the root. Each MUST be nongeneric with its complete public fields and the JSON Boolean `hostView: true`. A missing, false or malformed marker fails this check. The field types are Core word, Bool, text, host records and read-only slices of text or host records. Declaration order matters for both fields and provider procedures. A field read requires the incoming binding and its exact checked schema. A matching layout, an opaque name or a metadata flag such as `constructible` alone grants neither construction nor field access. The checker relies on the provider for the authenticity of the reply.
-
-The public API describes the parameter using `{"host":"Record"}` and its access mode. Its `hosts` catalogue contains every public host schema reachable from the returned signatures. These schemas contribute to the portable fingerprint, which excludes private provider bodies and absolute paths. A selected context carries the schemas that its signatures need. A full-source context carries every host schema advertised by its files. Provider-bound edit revisions also identify the source closure and the selected provider, so retargeting an equivalent interface changes the edit revision.
-
-**Calling from Rust.** Use `emit-core-export` to emit the callable procedure, check the linked Core program, then select its entry with `nativeC bind-rust`. Lowering passes the borrowed roots in typed Core `val` slots. Their backing records stay with the caller. Even an unused root needs its schema import. Standalone emission, execution, builds and grouped C exports reject an entry with these host inputs before publishing an artifact.
-
-The safe Rust binding requires a worker that can return without faults or scheduler banks. It rejects a provider allocator and reachable external, indirect or ambient leaves, even with a grant. For a C provider that needs a grant, a [Rust companion for a C value root](../../core/spec/SPEC.md#returning-a-c-struct) exposes an unsafe call under its own admission rules.
-
-The [Rust return type](../../core/spec/SPEC.md#borrowing-application-records-from-rust) follows the fresh result slots live on each Core exit. In the [ordering example](../tests/host-ordering/algorithm/source.vive), the generated `evaluate` returns `Option<(u64, u64)>`. An ordinary Surface `Reply` produces `Some((tag, code))`, with tag 0 for `Err` and tag 1 for `Ok` in declaration order. A trap takes the Core refusal exit with no fresh results and produces `None`.
-
 <a id="s-library-006"></a>
-#### S-LIBRARY-006 - Reading a word or Bool field
-
-A public word field requires a [determined numeric domain](#s-library-018). Both `Count(row.value)` and `value:Count := row.value;` check the bounds of `Count` at the read site. The raw word supplies neither a default domain nor a range or length contract. A public Bool field already has type `Bool` and follows the usual Bool conversion rules.
-
-```vive
-pub domain Count = 2..17;
-pub domain Total = 0..63;
-pub read(view row:host Row)->Total {
-  value := Count(row.value);
-  if row.ready { return Total(value) + 1; }
-  return Total(value);
-}
-```
-
-Here the guard on `row.value` runs before the read of `row.ready`. If the value falls outside `2..17`, the function traps before reading `ready`. Otherwise `value` holds the checked scalar for either branch. The checker resolves each field against the original nominal binding and the provider's current public schema. It rejects unknown fields, non-scalar leaves in scalar expressions, host aliases in ordinary locals and writes to borrowed fields. Copyable Surface records follow their own rules.
-
-Both callable strategies lower a field read to Core `field`. A word read is followed by its interval guard. A Bool read uses a vacant typed temporary, converts it with `bool-word`, then clears the temporary. Each written occurrence performs its own read and guard. Skipped branches perform neither. Rust getters may have observable effects or return different values across calls. The [field tests](../tests/host-fields/README.md) record static Reference results, safe Rust results, raw carriers and native callback histories. Callback traces describe getter calls. Physical loads and performance require separate measurements.
-
 <a id="s-library-007"></a>
-#### S-LIBRARY-007 - Following nested record fields
-
-A path may follow any finite sequence of public host-record fields from an incoming root. Every intermediate MUST have the exact host-record type required by the next step. A scalar ends the path. Word and Bool leaves follow [the scalar field rules](#s-library-006). The intermediate records are temporary handles. Their use is restricted to following the path or selecting a [leading capture](#s-library-010). Storing, returning, rebinding, packing or passing an intermediate to a helper is outside this profile.
-
-```vive
-pub domain Count = 2..17;
-pub domain Wide = 0..63;
-pub read(view row:host Root)->Wide {
-  first := Count(row.primary.value);
-  if row.primary.ready { return Wide(first) + 1; }
-  return Wide(first);
-}
-```
-
-The first expression reads `primary`, reads its `value`, then checks `Count`. If the guard succeeds, the condition reads `primary` again before reading `ready`. The second getter may select a different child. The scalar `first` still holds the result of the first read. This evaluation order also applies to repeated or skipped paths.
-
-For each intermediate, lowering creates a vacant Core local of the exact record type. After the leaf read, it clears the Bool temporary if present, then clears the intermediate handles in reverse order before a numeric guard can trap. Clearing a handle ends local access and leaves the incoming root and its backing live. Core checks the typed operations. The Rust adapter requires each borrowed child to remain valid for the call.
-
-Count the finite path before allocating its descriptor or temporary slots. It checks every field and conversion against the reachable schemas. A complete recursive schema can authorize a finite path without expanding a recursive layout by value. Missing schema information fails admission. The [path tests](../tests/host-fields/paths/README.md) distinguish shared one-hop cases, asymmetric and deeper paths, and native callback traces for both lowering strategies. The recursive-schema cases exercise Surface checking only.
-
 <a id="s-library-008"></a>
-#### S-LIBRARY-008 - Reading slice lengths and indexed fields
-
-Use `.len` on a host slice to read its length. This works for text slices without reading their elements. On a record, `len` names an ordinary field and requires an exact schema match. A path can index successive slices of host records and end at a word, Bool or slice length.
-
-```vive
-Length(order.conditions.len)
-order.conditions[position(n)].desc
-Length(order.conditions[position(n)].fields.len)
-Item(store.rows[position(n)].value)
-```
-
-Each record field and indexed element requires its precise public schema. The intermediate handles are read-only and local to the path. A [capture](#s-library-010) can retain a selected record or slice within the function. A text element is available only for [direct equality](#s-library-009). A word or length requires a [determined numeric domain](#s-library-018) and its full interval guard. A Bool leaf retains its type.
-
-A nonliteral index MUST have a determined numeric domain. A Bool index is a type error, and an unresolved parameter is an inference error. A plain unsigned literal, including a parenthesized literal, denotes a position from `0` through `18446744073709551615`. A larger literal gives `S_CONSTANT`. This contextual rule applies to a literal position, including the ordinary Bytes operand case. Compound expressions need a numeric domain. Half-open Bytes windows have their own postfix and admission rules.
-
-For `store.rows[position(n)].value`, evaluation proceeds in this order.
-
-1. Read `store.rows`, then evaluate `position(n)` once and retain the resulting index. If the index expression traps, settle its own temporaries and then the live receiver handles.
-2. Perform a checked `get` using that index. On refusal, the destination stays vacant. Clear the live handles and take the modeled Surface trap.
-3. On success, read the leaf and clear Bool, record and slice handles in reverse order before checking the terminal numeric domain. Skipping the expression skips every step. Another occurrence starts again from the root.
-
-Core checks the typed `field`, `get`, `len` and `clear` operations. The Rust adapter borrows slices of the original objects, whose backing must remain valid. The [slice tests](../tests/host-fields/slices/README.md) cover static Reference and native cases, reused callback controls and Surface-only literal and loop cases. The handwritten Core comparison includes path accessor code in its cost. The study records the reserved-local correction, the initial import-layout failure and the corrected Root test header.
-
 <a id="s-library-009"></a>
-#### S-LIBRARY-009 - Comparing borrowed text
-
-Use `==` or `!=` with two direct host paths ending in text. Either path may traverse several slices of host records and end with an index into a text slice. Every field and element requires its exact public schema. Both leaves MUST be text. The operation produces a Bool and keeps the text borrowed within the expression. This profile excludes a public Text type, string literals, storing or returning the text, aliases, helper arguments, ordered comparisons and mutation.
-
-```vive
-pub domain N = 0..63;
-pub same(view order:host Order,view index:host Index,i:N,j:N)->Bool {
-  return order.conditions[i].fields[0] == index.fields[j].name;
-}
-```
-
-Equality compares the exact bytes of two valid UTF-8 strings, including empty strings and embedded NULs. It performs no normalization, locale conversion or case folding. Unequal strings produce an ordinary false (`0`). The `!=` operator inverts the Bool while preserving evaluation order and failure behavior.
-
-The checker selects the text or scalar rule from the path types, then validates each written index once without evaluating or rewriting it. At runtime the entire left path is evaluated first. Each receiver is read before its index. The left path and its text stay live during the right read. If a right index traps or a checked `get` fails, clear all live handles from both paths, leave the vacant destination alone and take the enclosing trap. On either comparison result, select the Bool bit, join the branches and clear all handles in reverse order before publishing the Bool. A failed host entry publishes no result.
-
-Surface lowers the comparison to Core `field`, checked `get` and `str-eq` using call-scoped Rust references. Repeating the same path evaluates both occurrences. A provider may return two different strings, each with valid backing. The [text tests](../tests/host-fields/text/README.md) exercise static UTF-8 comparisons and native getter histories, including repeated reads returning different text. The [JSON transport counterexample](../tests/host-fields/text/JSON-TRANSPORT.md) concerns the pinned input tool. Direct UTF-8 tapes preserve the original bytes.
-
 <a id="s-library-010"></a>
-#### S-LIBRARY-010 - Capturing a host field
-
-Use `view name := field_path;` to select a borrowed record or slice once at
-function entry. In the [field capture example](examples/host-captures.vive),
-`rows` retains the slice selected by the first call to the `store.rows`
-getter. Reading `rows.len` uses that selection. Reading `store.rows.len`
-again calls the getter again, which may select a different slice.
-
-```vive
-pub domain Count = 0..63;
-pub count(view store:host Store)->Count {
-  view rows := store.rows;
-  return Count(rows.len);
-}
-```
-
-Captures MUST form a consecutive group at the start of the function's outer
-block. Each initializer MUST start at an explicitly declared incoming
-read-only host parameter and follow at least one checked field. The selected
-field MUST have an exact host-record or host-slice type, including
-`slice.str`. Parentheses may group the path. This declaration takes no type
-annotation. A bare name, a call or a computed value cannot supply the
-receiver. The usual rules for duplicate names, shadowing and unreachable
-statements apply. [S-LIBRARY-011](#s-library-011) permits indexed steps.
-
-A capture has an internal descriptor that records the selected type and the
-incoming root's schema. Its only use is as the root of a checked path for a
-field, length, index, scalar read or direct text comparison. It cannot be
-constructed, copied, rebound, mutated, packed, returned or passed to a
-helper. The structured context can show the descriptor, but it has no
-public type or signature entry. The host retains the backing data and MUST
-keep it valid for the synchronous call. Capturing a record fixes the selected
-record. Each subsequent leaf read still invokes the corresponding getter
-and must satisfy the applicable UTF-8, domain and bounds checks.
-
-The compiler allocates an initially vacant, typed host slot for each capture
-and evaluates initializers once in declaration order. Field selection has no
-modeled refusal. After selecting the final handle, the compiler clears the
-intermediate handles. A capture's slot needs no numeric initialization, and
-cleanup of a path expression MUST retain the slot. Its lifetime spans loop
-entry, back edges, `break` and `continue`, including a loop that runs zero
-times.
-
-On return, evaluate and check the result before clearing the function's
-captures in reverse declaration order. A modeled trap, including one during
-result evaluation, clears the live captures in that order before following
-the failure continuation. An inlined callee clears its own captures before
-resuming its caller. On a trap, callee cleanup precedes caller cleanup.
-Shared procedures enforce the same lifetime through checked frames. Clearing
-a descriptor ends its local borrow. The incoming root and its backing data
-remain live. Native callback unwinding falls outside the modeled cleanup.
-
-The [field capture tests](../tests/host-fields/captures/README.md) compare
-lifetimes and getter traces with handwritten Core and stable results with
-Surface accessors. Core admission and source maps provide the cleanup
-evidence. Grouped field chains and `slice.str` examples have Surface-only
-coverage. The original profile excluded mixtures with resources and built-in
-`Bytes` or `Words`. [S-MODULE-023](#s-module-023) governs composition in
-the current edition.
-
 <a id="s-library-011"></a>
-#### S-LIBRARY-011 - Capturing an indexed host record
-
-A leading capture can select a record from a host slice and continue through
-more fields or record indices. The final selection MUST be a host record or
-slice, including a slice of strings. In the [indexed capture
-example](examples/indexed-host-captures.vive), the body can read `row.value`
-only after the checked selection of `row` succeeds.
-
-```vive
-view row := store.rows[position(n)];
-view names := order.conditions[position(n)].fields;
-```
-
-The receiver MUST start at an incoming host parameter. An earlier capture
-can supply a scalar used in an index, but cannot serve as the receiver of
-another capture. A text element cannot be captured. Resolve each schema
-step before validating the corresponding index once, using the literal and
-domain rules in [S-LIBRARY-008](#s-library-008). At execution, the receiver
-getters run first, followed by the index expression, its guards and the
-checked element access.
-
-Publish a capture only after its entire initializer succeeds. If initializer
-`k` traps while computing the index, checking a guard or fetching an element,
-only the first `k−1` captures are live. Clear the current receiver temporaries,
-then the earlier captures in reverse declaration order. A refused fetch
-leaves its destination vacant, so cleanup MUST skip that slot. The failure
-continuation receives no ordinary error payload, and later initializers never
-run. On success, subsequent field steps have no modeled refusal. Clear unused
-intermediate handles after selecting the final handle. The body and its
-callees follow the [function lifetime rules](#s-library-010).
-
-The [indexed capture tests](../tests/host-fields/captures/indexed/README.md)
-compare partial initialization traces with handwritten Core and stable values
-with accessors. Core admission and maps check which slots are live. Indices
-computed from earlier captures and paths ending in a string slice have
-Surface checking and emission coverage. In the frozen refusal fixture,
-the initializer now succeeds and the subsequent use of a `Row` as a slice
-raises `S_TYPE`.
-
 <a id="s-catalog-001"></a>
-#### S-CATALOG-001 - Declaring a group of private host getters
-
-When several checked Core getters share a Surface result type, name them in
-a private `core {…}->Result;` declaration. Surface derives each receiver from
-the selected provider. The author supplies the result contract. A
-[public wrapper](examples/projection-group.vive) can call the resulting
-private function.
-
-```vive
-domain Count = 0..4294967295;
-sum CountRead { Err, Ok(Count) }
-core {host_order_count,host_index_count}->CountRead;
-```
-
-The parser recognizes `core` as a group marker only before `{` in declaration
-position. Functions and domains may still be named `core`, and `= core` can
-still name an explicit target. The group MUST list at least one bare provider
-name. Each member reserves its name across the module, including later
-declarations and other groups. The marker itself reserves no name. Qualified
-names, aliases, wildcards, generic selection and `pub` groups are unsupported.
-
-Each name MUST resolve to exactly one public, nongeneric procedure in the
-currently checked provider. The procedure MUST have two distinct formal
-names, in the provider's declared order, with no loan or paired origin.
-
-| Formal | Required type and mode | Live on |
-| --- | --- | --- |
-| Receiver | Exact host record, `valueInput: true`, with a valid, nonreserved Surface parameter name | Entry, success and refusal |
-| Output | Ordinary word in a vacant slot, with no value-input mode | Success only |
-
-[S-LIBRARY-005](#s-library-005) requires a complete public `hostView: true`
-schema for the receiver and every reachable host record. The group accepts
-no extra inputs or outputs, owners, writable views or procedure families.
-
-Each member expands to a private bodyless function with the exact Core
-target, the provider's receiver name and type, explicit `view` access and
-the authored result annotation. The result MUST be a closed scalar outcome
-with a nullary `Err` and an `Ok` carrying one numeric-domain value or Bool.
-The declaration order determines the tags. In the example, the `Count`
-annotation requires a range check on the returned word, even if the caller
-discards it. A getter's name supplies no bound or purity guarantee. Ordinary
-refusal produces `Err`. A failed payload guard takes the Surface trap path.
-
-Parsing records the member names and result syntax. Every check MUST expand
-the group against the current provider before host preflight, profile
-selection and signature inference. Expand every parsed module before linking,
-including unused groups in unreachable imports. An import-free check expands
-its groups after parsing. A cached expansion or reconstructed Core source
-cannot supply the required current interface. Missing, duplicate or
-incompatible metadata MUST cause refusal before publication. The ordinary
-declaration, graph and compiler-work rules apply.
-
-Linking resolves nominal identities and preserves the exact private targets.
-The structured context identifies each derived signature as a Core binding
-at its authored member and group location. It has no editable synthetic
-body or separate API fingerprint. Public wrappers use the ordinary API
-closure and fingerprint. Provider-bound edit revisions cover the full
-Surface graph and ordered provider source snapshot, including private
-declarations and comments. The compiler trusts the provider to supply
-authentic metadata. Calls still require Core admission and validation of the
-selected backend.
-
-The [frozen contract](../tests/projection-catalog/CONTRACT.md) at
-`9bdabd7ed6c9713dd8d4bb913df891afc35eacac` records expected results,
-admission, malformed metadata and freshness checks. The [paired
-replay](../tests/projection-catalog/README.md) at matching Surface and Core
-revision `7856338a35da40cf8fd55fe1b848b29c2759f520` checked grouped and
-explicit declarations on 13 histories, yielding 52 reference and 104 native
-observations. A public-tool replay at Surface `a329020d1` and Core
-`e69828444` checked stale edits after a provider comment changed and refusal
-of an unreachable imported resource. The [source cost
-comparison](../tests/projection-catalog/accounting/README.md) at Surface
-`eff5a75c2` and Core `22e66a487` checked 23 histories, including the
-original 13, against handwritten Core. It recorded 115 reference and 230
-native observations. The complete source counts fell short of the 2×
-target. Broader editor behavior, getter traces and whole-agent costs remain
-open.
+**S-LIBRARY-005 through S-LIBRARY-011 and S-CATALOG-001 - Host selections.** Declare the fields a procedure needs in a `host` schema. Nested fields, slice lengths, indexed records and comparisons of borrowed text use ordinary selections. The schema and its mapping replace the draft's separate catalogue of private getters. The host must supply live storage that satisfies the mapped layout and lifetime.
 
 #### Borrowing application records in framed procedures
 
-Declare or import a `host` record with the fields the procedure needs. Put typed groups on the header or on indented lines. In a braced module, write `pub host Group { rows:Row[]; }`. The field types `Row[]`, `slice<Row>` and `slice.Row` select the same borrowed sequence. A field or local capture may use an alias of its type, including an applied alias such as `Items<Row>` for `type Items<T> = T[]`. Here, a group contains rows, and each row has an embedded detail. The helper reads that detail through the incoming borrow.
+Put typed groups on the header or on indented lines. The type `Row[]` describes a borrowed sequence of rows. A field or local capture can use an alias such as `Items<Row>` for `type Items<T> = T[]`.
 
+<!-- vive:check -->
 ```vive
-host Detail amount:word ready:bool
-host Row label:str detail:Detail visits:word
-host Group rows:Row[]
+pub host Detail amount:word ready:bool
+pub host Row label:str detail:Detail visits:word
+pub host Group rows:Row[]
 
 fn checked_amount(val detail:Detail) -> amount:word ! amount
   amount = detail.amount
   guard detail.ready
+
+pub fn read_amount(view group:Group, index:word):word
+  row := group.rows[index]
+  return checked_amount(row.detail)?
 ```
 
-In the caller, `row = group.rows[index]` yields a borrowed `Row`. An index outside `group.rows.len` takes the current refusal continuation. `row.label == needle` compares complete byte strings, including embedded zeros. `amount = checked_amount(row.detail)?` passes the borrowed detail to the helper. Both exits publish `amount` because the assignment precedes the guard and the signature includes `amount` on both sides of `!`. The `ready` field selects the exit. [Declarations](../../core/tests/integration/checked_optimizer/member_fields.vive) · [Caller](../../core/tests/integration/checked_optimizer/members.vive)
+`row := group.rows[index]` lends a row to the caller. An index outside `group.rows.len` refuses. `checked_amount` reads a nested field. Both exits publish `amount` because the assignment precedes the guard and the signature includes `amount` on both sides of `!`. The `ready` field selects the exit. The caller returns the amount on success and propagates refusal without publishing it. A comparison such as `row.label == needle` uses the complete byte strings, including embedded zeros. [Declarations](../../core/tests/integration/checked_optimizer/member_fields.vive) · [Caller](../../core/tests/integration/checked_optimizer/members.vive)
 
 In a logical procedure, `view row := group.rows[index]` and
 `view rows:Row[] := group.rows` each bind one host descriptor. The

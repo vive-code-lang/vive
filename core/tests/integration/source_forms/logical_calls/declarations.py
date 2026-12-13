@@ -82,7 +82,7 @@ signature Region src:view<word> i, edit dst:mutview<word>
 
 private fn bump edit dst:mutview<word>, i, src:view<word> =>
   dst[i] += src[0]
-  dst[i]
+  return dst[i]
 
 private fn current dst:mutview<word>, i => dst[i]
 
@@ -91,7 +91,7 @@ private fn pair ..a:Region ..b:Region =>
     return bump(..a, i: 0)?
   before = update()?
   after = bump(..b)?
-  before + after
+  return before + after
 
 fn caller ..left:Region ..right:Region -> total first second
   x = pair(..left, ..right)?
