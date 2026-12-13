@@ -216,14 +216,14 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
     unless step.content == .descriptor do return none
     return some (← root.eval none)
   if let some row ← Surface.Frame.ByteTable.selectRow? capture base.term then
-    if let some pos := index then return ← load e.site row pos.coordinateInput dst
+    if let some pos := index then return ← load e.site row pos.coordinateInput dst pos.term.bytePosition?.isSome
     if let .field _ key := e then return ← projection (.field row key) dst
   let held := (root.term matches .window ..) || (← Surface.Frame.readsByteColumn indexedTable? root.term)
   if let some (src,ty) ← byteProjection? base.term then
     if let some array@(.array _ .octet) ← declaredType? src then
       let whole := (← selected? src).map fun p => wholeArray src p base.coordinates
       if let some pos := index then
-        let (wire,width) ← byteAccess base.term
+        let (wire,width) ← byteAccess base.term pos.term.bytePosition?.isSome
         if let some fmt := Surface.Frame.PackedLayout.access? wire then
           let position := do byteOffset e.site (← pos.coordinateInput) width
           if affects false src pos.term then return ← readSnapshot (affects true src) e.site src base array fmt position dst
@@ -233,7 +233,7 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
           if let some w := whole then return ← extent e.site w ty (key.text == "stride") dst
   if let .field _ key := e then
     if held then
-      if let some (.index src site (.literal _ offset)) ← fixedLocation? e then
+      if let some (.index src site (.unary _ (.literal _ offset))) ← fixedLocation? e then
         let some fmt := Surface.Frame.PackedLayout.access? src | throw "unknown packed field"
         return ← readWindow site root fmt (pure (toString offset)) dst
       if let some (src,ty) ← byteProjection? e then
@@ -263,10 +263,10 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
   let some pos := index | projection e dst
   if let some bits ← bitSlice? base.toInput pos (.literalAt e.site 1) then return ← bits.eval dst
   if held then
-    let (typed,width) ← byteAccess base.term
+    let (typed,width) ← byteAccess base.term pos.term.bytePosition?.isSome
     if let some fmt := Surface.Frame.PackedLayout.access? typed then
       return ← readWindow e.site root fmt (do byteOffset e.site (← pos.coordinateInput) width) dst
-  load e.site base.term pos.coordinateInput dst
+  load e.site base.term pos.coordinateInput dst pos.term.bytePosition?.isSome
 
 private def readPlace (affects : Bool → Expr → Expr → Bool) (e : Expr) (base : Term) (index : Option Input) (coordinates : Array Input)
     (dst : Option String) : Read String := do

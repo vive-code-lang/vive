@@ -40,7 +40,7 @@ def Start.choose (l r : Nat) (right : Bool) : Start :=
 
 def Start.render (entry : Start) (pair symbol : String) (args : List String) : String :=
   let invoke := fun target params => target ++ "(" ++ String.intercalate ", " params ++ ")"
-  let read := "vive_pair_first(&" ++ pair ++ ")"
+  let read := "vv_rt_pair_first(&" ++ pair ++ ")"
   match entry with
   | .direct => invoke symbol args
   | .claim => "(" ++ read ++ ", " ++ invoke symbol args ++ ")"

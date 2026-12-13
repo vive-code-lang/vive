@@ -1,0 +1,4 @@
+pub fn select(first second:bytes, left:bool) -> item:bytes@first
+  if left
+    return first
+  return second

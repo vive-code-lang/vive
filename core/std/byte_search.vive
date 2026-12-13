@@ -6,10 +6,10 @@ places: word
 places src:bytes
 
 # Return the first equal byte at or after start, or the view length.
-fn byte_find src start value -> at
-  n = src.len
+pub fn byte_find src start value -> at
+  n := src.len
   guard value < 256 else absent
-  pos = start
+  pos := start
   scan:
   guard pos < n else absent
   if src[pos] != value
@@ -20,23 +20,23 @@ fn byte_find src start value -> at
   at = n
 
 # Return the first position after the run of leading copies of value.
-fn byte_trim_start src value -> at
+pub fn byte_trim_start src value -> at
   for i in ..src.len where src[i] != value
     return i
   return src.len
 
 # Return the length after removing trailing copies of value.
-fn byte_trim_end src value -> used
-  n = src.len
+pub fn byte_trim_end src value -> used
+  n := src.len
   guard n != 0 else done
-  pos = n -% 1
+  pos := n -% 1
   guard src[pos] == value else done
-  repeated = value *% 0x0101010101010101
+  repeated := value *% 0x0101010101010101
   trimmed:
   n = pos
   if n >= 8
     pos = n -% 8
-    lanes = src.u64le[pos]
+    lanes := src.u64le[@pos]
     lanes ^= repeated
     guard lanes != 0 else trimmed
     # The last byte is the high lane of this little-endian word.
@@ -53,19 +53,19 @@ fn byte_trim_end src value -> used
 
 # Return the last equal byte, or the view length. Each high bit in hits
 # marks an exactly equal lane. The masked addition cannot carry between bytes.
-fn byte_rfind src value -> at
-  n = src.len
+pub fn byte_rfind src value -> at
+  n := src.len
   guard value < 256 else absent
-  end = n
+  end := n
   guard end != 0 else absent
-  pos = end -% 1
+  pos := end -% 1
   guard src[pos] != value else found
-  repeated = value *% 0x0101010101010101
+  repeated := value *% 0x0101010101010101
   word:
   if end >= 8
     pos = end -% 8
-    lanes = src.u64le[pos]
-    hits = word_byte_equal_lanes(lanes, repeated)?
+    lanes := src.u64le[@pos]
+    hits := word_byte_equal_lanes(lanes, repeated)?
     if hits == 0
       drop(hits)
       advance:

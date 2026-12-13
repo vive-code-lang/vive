@@ -15,7 +15,7 @@ def ownership (s : Cursor) : Bool :=
 
 def Layer (child : ExprRule) (body : BlockRule) (m : Nat) (s : Cursor) (e : Expr) (t : Cursor) (score := level) :=
   if ownership s then ∃ x, child 12 (advance s) x t ∧ e = .unary (token s) x
-  else ∃ x u, Atom child body s x u ∧ ChainAt score child m #[] x u e t
+  else ∃ x u, Atom child body s x u ∧ ChainAt score child m false x u e t
 
 theorem layer_lifts (f : Substitution child other body body' lo hi) (m) :
     Lifts (Layer child body m) (Layer other body' m) lo hi := by

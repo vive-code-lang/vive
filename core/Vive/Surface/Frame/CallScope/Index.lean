@@ -224,32 +224,9 @@ def wordBuiltin (name : String) :=
 
 def reflectionBuiltin (name : String) := name == "nameof" || name == "maskof"
 
-/-- Value spellings that keep their meaning when a procedure family is opened. -/
+/-- Builtin operations that produce a value. -/
 def reservedValue (name : String) :=
   wordBuiltin name || reflectionBuiltin name || name == "static" || (Source.LayoutQuery.fromCall? name).isSome
-
-/-- A bare instruction stays an instruction when a procedure family is
-    opened. Explicit selectors keep their ordinary lexical priority. -/
-private def intrinsic (stem : String) :=
-  Core.reservedTypeName stem || reservedValue stem ||
-    (Core.IR.Bin.common? stem).isSome || (Core.IR.Cmp.parse? stem).isSome ||
-    ["Word","set","divmod","alloc","grow","release","len","capacity","load","store",
-     "field","get","clear","dup","move","drop","pack","unpack","case","inject","call","branch","jump","fault","return"].contains stem
-
-/-- One visible procedure can abbreviate a call. Observe missing candidates so
-    adding a declaration invalidates the same short spelling on reload. -/
-def prefixTarget (s : Callables) (shapes : RecordShapes) (sig : Source.Signature)
-    (name : String) : Except String (String × List String) := do
-  if s.localTargets.prefixes.isEmpty then return (name,[])
-  let stem := Source.Targets.name name
-  if !Surface.validName stem || s.contains stem || intrinsic stem || sig.formals.any (·.name == stem) ||
-      s.parameters.contains stem || (shapes.lookup? (s.nominals.resolve stem)).isSome then return (name,[])
-  let candidates := s.localTargets.prefixes.map (· ++ stem)
-  let (visible,missing) := candidates.partition s.contains
-  match visible with
-  | [] => return (name,missing)
-  | [n] => return (n ++ name.drop stem.length,stem :: missing)
-  | a :: b :: _ => throw s!"ambiguous procedure '{stem}' from '{a}' and '{b}'. Use its full name"
 
 def get! (s : Callables) (name : String) := (s.find? name).get!
 def hidden? (s : Callables) (name : String) := (s.package.bind fun pkg => pkg.hidden name) <|> s.hidden[name]?
@@ -272,30 +249,16 @@ def memberTarget? (s : Callables) (name : String) : Option String := do
   guard ((s.find? flat).any fun c => c.frame.member.any (·.name == member))
   return flat ++ args
 
-/-- Missing spellings are dependencies too. Publishing one can change
-    the meaning of a short call without editing its caller. -/
-structure ResolvedTarget where
-  name : String
-  missingCalls : List String := []
-  missingType? : Option String := none
-
-/-- Explicit bindings and interface members precede the current namespace
-    and opened procedure families. Keep type arguments on the chosen name. -/
-def resolveTarget (s : Callables) (shapes : RecordShapes) (sig : Source.Signature)
-    (qualifier spelling : String) : Except String ResolvedTarget := do
+/-- An explicit selection or interface member wins over the active namespace.
+    Preserve the missing namespace candidate for incremental builds. -/
+def resolveTarget (s : Callables) (qualifier spelling : String) : String × Option String := Id.run do
   let name := s.nominals.call spelling
-  if let some target := s.localTarget? name <|> s.memberTarget? name then
-    return {name := target}
-  let mut missing := []
-  unless qualifier.isEmpty do
-    let stem := Source.Targets.name name
-    unless stem.startsWith qualifier do
-      let qualified := qualifier ++ stem
-      if s.lexical qualified then return {name := qualifier ++ name}
-      missing := [qualified]
-  if s.localTargets.prefixes.isEmpty then return {name, missingCalls := missing}
-  let (target,absent) ← s.prefixTarget shapes sig name
-  return ⟨target, missing ++ absent, if target == name then none else some (Source.Targets.name name)⟩
+  if let some target := s.localTarget? name <|> s.memberTarget? name then return (target,none)
+  let stem := Source.Targets.name name
+  if qualifier.isEmpty || stem.startsWith qualifier then return (name,none)
+  let qualified := qualifier ++ stem
+  if s.lexical qualified then return (qualifier ++ name,none)
+  return (name,some qualified)
 
 def memberNames (s : Callables) (select : MemberNames → List α) : List α :=
   let names := select s.members
@@ -420,18 +383,6 @@ def toList (s : Callables) : List (String × Callable) :=
 def mapOrigins (s : Callables) (locate : Source.Line → Source.Line) :=
   {s with own := s.own.map fun _ (c : Callable) => {c with origin := locate c.origin},
           hidden := s.hidden.map fun _ line => locate line}
-
-/-- Retain all spellings that an ordinary call could select. -/
-def permitsFragment (s : Callables) (shapes : RecordShapes) (qualifier name : String) : Bool :=
-  !intrinsic name && !["isolated","permit","invoke","edit","save","restore","copy","views","cleanup","tabulate"].contains name &&
-    !s.contains name && (s.localTarget? name).isNone && (s.memberTarget? name).isNone &&
-    (qualifier.isEmpty || !s.lexical (qualifier ++ name)) &&
-    !s.localTargets.prefixes.any (fun p => s.contains (p ++ name)) &&
-    !s.parameters.contains name &&
-    let nominal := s.nominals.resolve name
-    -- Package records can shadow a fragment before their fields are imported.
-    (shapes.lookup? nominal).isNone && !s.fileScope.any (fun scope =>
-      (scope.packageTypes.getD nominal []).any fun h => h.words.head? != some "private")
 
 end Callables
 

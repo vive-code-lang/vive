@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 pub imports owned_map_storage
 imports map_projections
-types HashMap: *
-types Hm: *
+types HashMap: Drain Filter FilterVisit IntoIter IntoProjection Iter IterMut MutEntry Projection
+types Hm: Bucket DisjointKey
 places: word
 places map:HashMap<K,V> drain:HashMapDrain<K,V>
 places scan:HashMapFilter<K,V> visit:HashMapFilterVisit<K,V>

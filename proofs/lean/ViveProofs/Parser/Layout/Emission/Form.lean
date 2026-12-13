@@ -44,7 +44,7 @@ theorem Classified.bounded (h : Classified ts deep f) : Bounded ts f := by
   rcases role with ⟨i,found,rfl⟩ | ⟨_,role⟩
   · exact found.2.2.index
   rcases role with ⟨i,found,rfl⟩ | ⟨_,role⟩
-  · exact found.2.2.index
+  · exact found.2.1.index
   rcases role with ⟨i,found,rfl⟩ | ⟨_,role⟩
   · exact found.2.2.2.1
   · rw [←role]; trivial

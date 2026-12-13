@@ -4,7 +4,7 @@ import ViveProofs.Parser.Layout.Conditional.Arms
 import ViveProofs.Grammar.Identifier
 
 /-! Candidate spans within one line. A recovery uses the first 'or'
-    followed by 'return', and a conditional assignment uses the first
+    followed by 'return', and a conditional tuple assignment uses the first
     '=' followed by 'if'. Inline conditional exits additionally
     respect the nesting of conditional expressions. -/
 namespace ViveProofs.Parser.Layout.Emission
@@ -74,10 +74,11 @@ def Open (ts : Array Token) (deep : Bool) :=
   (deep = true ∧ ts[0]!.text = "using" ∧ ScopedBinding ts) ∨
   (ts[0]!.text = "on" ∧ ts.size = 2 ∧ ts.back!.text = "fail")
 
+private theorem marked (ts : Array Token) (keyword : String) : ts.any (·.text == keyword) ↔ keyword ∈ ts.toList.map Token.text := by
+  rw [←Array.any_toList]
+  simp only [List.any_eq_true,List.mem_map,beq_iff_eq]
+
 theorem pending_iff : pending ts deep ↔ Open ts deep := by
-  have marked (ts : Array Token) (keyword : String) : ts.any (·.text == keyword) ↔ keyword ∈ ts.toList.map Token.text := by
-    rw [←Array.any_toList]
-    simp only [List.any_eq_true,List.mem_map,beq_iff_eq]
   simp only [Open,Control,pending,usingBlock_iff,marked,word_iff,Bool.and_eq_true,Bool.or_eq_true,
     Bool.not_eq_true',beq_iff_eq,bne_iff_ne,List.contains_iff_mem,and_assoc,or_assoc]
   simp only [Bool.eq_false_iff,ne_eq,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq,word_iff,or_assoc]
@@ -89,10 +90,10 @@ theorem recovery_iff : recovery ts opens = some i ↔ Recovery ts opens i := by
   cases opens <;> simp [recovery,Recovery,first_iff,word_iff]
 
 def Assignment (ts : Array Token) (i : Nat) :=
-  Has ts 1 "," ∧ First ts "=" i ∧ Has ts (i+1) "if"
+  First ts "=" i ∧ Has ts (i+1) "if" ∧ "," ∈ (ts.extract 0 i).toList.map Token.text
 
 theorem assignment_iff : assignment ts = some i ↔ Assignment ts i := by
-  by_cases comma : Has ts 1 "," <;> simp [assignment,Assignment,first_iff,word_iff,comma]
+  simp only [assignment, Assignment, Option.filter_eq_some, Option.mem_iff, first_iff, Bool.and_eq_true, word_iff, marked]
 
 def exits (deep : Bool) := "then" :: if deep then ["return","fail"] else transfers
 

@@ -1,4 +1,5 @@
 [package]
+language = "1"
 name = "text"
 version = "1"
 

@@ -31,13 +31,13 @@ def decimal (ls : List String) : Option Decimal := do
   return ⟨lo.toUInt32,hi.toUInt32,base⟩
 
 private def field : Tokens → Option (Bit × Tokens)
-  | .name "vive_branch" :: rest => some (.branch,rest)
-  | .name "vive_cancel" :: rest => some (.cancel,rest)
-  | .name "vive_ack" :: rest => some (.ack,rest)
-  | .name "vive_delivered" :: rest => some (.deliver,rest)
-  | .name "vive_channel_io_ok" :: rest => some (.channelIO,rest)
-  | .name "vive_allocation_policy" :: .symbol "." :: .name "fail_all" :: rest => some (.failAll,rest)
-  | .name "vive_allocation_policy" :: .symbol "." :: .name "deny_identity" :: rest => some (.denyIdentity,rest)
+  | .name "vv_rt_branch" :: rest => some (.branch,rest)
+  | .name "vv_rt_cancel" :: rest => some (.cancel,rest)
+  | .name "vv_rt_ack" :: rest => some (.ack,rest)
+  | .name "vv_rt_delivered" :: rest => some (.deliver,rest)
+  | .name "vv_rt_channel_io_ok" :: rest => some (.channelIO,rest)
+  | .name "vv_rt_allocation_policy" :: .symbol "." :: .name "fail_all" :: rest => some (.failAll,rest)
+  | .name "vv_rt_allocation_policy" :: .symbol "." :: .name "deny_identity" :: rest => some (.denyIdentity,rest)
   | _ => none
 
 def assignment (tokens : Tokens) : Option (Assignment × Tokens) := do

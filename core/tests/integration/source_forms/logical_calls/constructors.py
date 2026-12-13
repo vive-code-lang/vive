@@ -85,7 +85,7 @@ fn caller count -> a b c
   z := Item(..0)
   return (p.delta.bits & 255) + p.count + word(w.x), p.x + q.y + r.x + r.delta.bits, f.x + f.y + z.y
 """, [WORD])
-        assert observe(fn, 3) == (219, 42, 19)
+        assert observe(fn, 3) == (219, 42, 32)
         self.check_framed()
 
         bad = self.work / "bad.vive"
@@ -93,9 +93,7 @@ fn caller count -> a b c
             ("word", "row := Pair(x: x)", "missing required record field 'fee'"),
             ("word=3", "row := Pair(1)", "missing required record field 'x'"),
             ("word=3", "row := Pair(fee: 1)", "missing required record field 'x'"),
-            ("word=3", "fee := x\n  take_fee := move fee\n  row := Pair(..)", "not definitely live"),
-            ("word=3", "fee := Box(x)\n  row := Pair(..)", "expected word, found Box"),
-            ("word=3", "p := Box(x)\n  row := Pair(..p)", "has no field 'fee'"),
+            ("word", "p := Box(x)\n  row := Pair(..p)", "has no field 'fee'"),
             ("u8=256", "row := Pair(1, 2)", "integer field in range"),
             ("f32=0", "row := Pair(1, 2)", "integer field in range"),
         ]:

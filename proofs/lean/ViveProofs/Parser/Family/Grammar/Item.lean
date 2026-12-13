@@ -10,7 +10,8 @@ open Grammar.Rule (ref literal optional many)
 local infixr:60 " ⋅ " => Rule.seq
 namespace Form
 
-def counted := optional (ref "family-bound") ⋅ literal ".." ⋅ ref "family-bound"
+def rangeOp := Rule.alt (literal "..") (literal "..=")
+def counted := optional (ref "family-bound") ⋅ rangeOp ⋅ ref "family-bound"
 def bracket := literal "[" ⋅ optional (ref "family-lines") ⋅ literal "]"
 def staticHead := literal "static" ⋅ literal "for" ⋅ ref "family-parameters" ⋅ literal "in" ⋅ ref "family-rows"
 

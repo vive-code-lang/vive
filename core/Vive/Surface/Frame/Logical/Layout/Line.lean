@@ -95,8 +95,8 @@ def recovery (line : Array Token) (opens : Bool) :=
 /-- A tuple assignment stages the values of one selected branch. A
     single destination uses the ordinary conditional expression. -/
 def assignment (line : Array Token) :=
-  if word line 1 "," then (line.findIdx? (·.text == "=")).filter fun i => word line (i+1) "if"
-  else none
+  (line.findIdx? (·.text == "=")).filter fun i =>
+    word line (i+1) "if" && (line.extract 0 i).any (·.text == ",")
 
 /-- With an indented body a transfer name can occur as a place in
     the condition. -/

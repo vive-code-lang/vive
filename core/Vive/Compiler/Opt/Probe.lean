@@ -54,7 +54,7 @@ private def ReferenceProbe.run (ref : ReferenceProbe) (entry : Root) (r : Reques
     let caller := dir / "caller.c"
     let exe := dir / "probe"
     IO.FS.writeFile c code
-    IO.FS.writeFile caller abi.caller
+    IO.FS.writeFile caller (abi.caller (← IO.ofExcept <| entry.program.entry r.root).decl)
     let sources := #[c.toString,caller.toString]
     let sources := if unit.runtime then sources.push (System.FilePath.mk runtime / "runtime.c").toString else sources
     let beginCC ← IO.monoNanosNow

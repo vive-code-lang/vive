@@ -68,6 +68,7 @@ structure CountLoop where
   stop : String
   item : Option (RangeItem String)
   tables : Option (String × String)
+  inclusive : Bool := false
   deriving Repr
 
 structure Observed where

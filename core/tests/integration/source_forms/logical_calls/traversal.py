@@ -6,6 +6,28 @@ from caller import BYTE, Caller, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Traversal(Caller):
+    def test_inclusive_range(self):
+        fn = self.export("""pub fn caller(first last:word, src:bytes) -> count:word sum:word first_two:word
+  visits := 0
+  total := 0
+  for i in first..=last
+    visits += 1
+    total +%= i
+    if i == 0 break
+    i = 0
+    continue
+  pair := 0
+  for x in src over ..=1
+    pair += x
+  return visits, total, pair
+""", [WORD, WORD, BYTE, c.c_size_t])
+        self.check_framed("sourceTraversal")
+        data = (c.c_uint8 * 3)(3, 5, 9)
+        top = (1 << 64) - 1
+        assert observe(fn, 5, 4, data, 3) == (0, 0, 8)
+        assert observe(fn, 4, 4, data, 3) == (1, 4, 8)
+        assert observe(fn, top - 1, top, data, 3) == (2, top - 2, 8)
+
     def test_prefix_count(self):
         source = """places: word
 arithmetic wrapping
@@ -40,10 +62,11 @@ signature Rows left right:word[] edit out:mutview<word>
 
 private update ..Rows -> count total ! count total
   count total = ..0
-  for i, a b place target in left right out
-    if !a continue
+  for i, a place target b in left out right
+    if a == 0 continue
     i = 99
-    target = a + b
+    b += a
+    target = b
     count += 1
     total += target
 
@@ -57,20 +80,18 @@ fn caller ..Rows -> count total complete
         assert observe(fn, left, 3, right, 3, out, 3) == (2, 23, 1)
         assert list(out) == [6, 99, 17]
         out[0] = 0
-        assert observe(fn, left, 2, right, 3, out, 1) == (1, 6, 1)
-        assert out[0] == 6
-        out[0] = 0
-        assert observe(fn, left, 3, right, 1, out, 3) == (1, 6, 0)
-        assert out[0] == 6
+        for a, b, n in [(2, 2, 1), (3, 1, 3), (0, 3, 0)]:
+            assert observe(fn, left, a, right, b, out, n) == (0, 0, 0)
+            assert list(out) == [0, 99, 17]
         self.check_framed()
 
-        fn = self.export("""defaults word wrapping
+        source = """defaults word wrapping
 type LE32 = bytes<u32le>
 signature Rows edit dst:mutbytes src:bytes first limit skip
 
 private update ..Rows -> count total ! count total
   count total = ..0
-  for i, place x y in dst.u16be src.LE32 over first..limit
+  for i, place x place y in dst.u16be src.LE32 over first..limit
     if i == skip continue
     i = 0
     x += y
@@ -80,7 +101,9 @@ private update ..Rows -> count total ! count total
 fn caller ..Rows -> count total complete
   if try update .. then complete = 1
   else complete = 0
-""", [BYTE, c.c_size_t] * 2 + [WORD] * 3)
+"""
+        args = [BYTE, c.c_size_t] * 2 + [WORD] * 3
+        fn = self.export(source, args)
         self.check_framed()
         dst = (c.c_uint8 * 5)(0, 1, 1, 2, 99)
         src = (c.c_uint8 * 8)(4, 0, 0, 0, 6, 0, 0, 0)
@@ -90,6 +113,12 @@ fn caller ..Rows -> count total complete
         large = 1 << 63
         assert observe(fn, dst, 5, src, 8, large, large + 1, large) == (0, 0, 1)
         assert observe(fn, dst, 5, src, 8, large, large + 1, 0) == (0, 0, 0)
+
+        fn = self.export(source.replace(" over first..limit", ""), args)
+        self.check_framed()
+        assert observe(fn, dst, 5, src, 7, 0, 0, 1) == (0, 0, 0)
+        assert observe(fn, dst, 5, src, 8, 0, 0, 2) == (2, 283, 1)
+        assert bytes(dst) == bytes([0, 13, 1, 14, 99])
 
         bad = self.work / "mixed_range.vive"
         bad.write_text("""places: word
@@ -107,10 +136,11 @@ signature Scan rows:Row[] edit where:mutbytes
 
 private update ..Scan -> n total ! n total
   n total = ..0
-  for i, set row place cell in rows where.u16be where row.live
+  let row:Row
+  for i, set row(value) place cell in rows where.u16be over ..rows.len where row.live != 0
     i = 0
-    if !row.value break
-    cell += row.value
+    if value == 0 break
+    cell += value
     n += 1
     total += cell
 
@@ -237,7 +267,7 @@ fn caller(edit data:mutbytes, rows:Flags, first limit) -> sum last before
   for i, v in data.u24be over first..limit
     if !v break
     if i == 0 && data.len >= 6
-      data.u24be[3] = 4
+      data.u24be[1] = 4
     total += v
   n = 0
   for i, flag in rows

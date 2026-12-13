@@ -1,7 +1,7 @@
 #include "runtime.h"
 
 struct task {
-    vive_procedure run;
+    vv_rt_procedure run;
     struct vive_row *rows;
     uint64_t *words;
     bool result;
@@ -13,11 +13,11 @@ static void *run_task(void *ptr) {
     return NULL;
 }
 
-uint8_t fork_status(vive_procedure left, vive_procedure right,
+uint8_t fork_status(vv_rt_procedure left, vv_rt_procedure right,
                     struct vive_row *rows, uint64_t *words, size_t cut) {
     struct task a = {left, rows, words, false};
     struct task b = {right, rows + cut, words + cut, false};
-    vive_parallel(run_task, &a, &b, false);
+    vv_rt_parallel(run_task, &a, &b, false);
 #if defined(COLLAPSE)
     return a.result && b.result;
 #elif defined(EAGER)

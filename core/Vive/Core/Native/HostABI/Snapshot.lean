@@ -16,7 +16,7 @@ private def aggregate? (s : Slot) : Option Ty := do
 def type? (l : Layout) (s : Slot) := (aggregate? s).filter (!l.isPublicObject ·)
 
 def hasValueInput (s : Slot) :=
-  s.live && !Object.edited s && (s.ty matches .named .. | .array ..)
+  s.live && !s.hostEdit && (s.ty matches .named .. | .array ..)
 
 def take (l : Layout) (s : Slot) := hasValueInput s && !l.isPublicObject s.ty
 

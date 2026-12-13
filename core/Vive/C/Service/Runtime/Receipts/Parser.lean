@@ -59,7 +59,7 @@ private def push (ls : List String) : Option Nat := do
   return fail
 
 private def append (ls : List String) : Option (Field × Field × Nat) := do
-  let ts ← definition ls "void vive_record_receipt" "uint64_t bank, uint64_t epoch"
+  let ts ← definition ls "void vv_rt_record_receipt" "uint64_t bank, uint64_t epoch"
   let ts ← consume "struct receipt *entry = malloc(sizeof *entry);" ts
   let .number fail :: ts ← consume "if (!entry) _Exit(" ts | none
   let (bankField,ts) ← member (← consume "); *entry = (struct receipt){" ts)
@@ -70,7 +70,7 @@ private def append (ls : List String) : Option (Field × Field × Nat) := do
   return (bankField,epochField,fail)
 
 private def collect (ls : List String) : Option (Field × Field) := do
-  let ts ← definition ls "void vive_collect_receipts" "struct vive_row *rows, size_t count"
+  let ts ← definition ls "void vv_rt_collect_receipts" "struct vive_row *rows, size_t count"
   let ts ← consume "while (receipts) { struct receipt *entry = receipts; receipts = entry->next;" ts
   let ts ← consume "for (size_t i = 0; i < count; ++i) {" ts
   let (key,ts) ← member (← consume "if (rows[i].bank == entry->" ts)

@@ -27,9 +27,7 @@ private def typeMismatch (slot : Slot) (ty : Ty) : String :=
   let expected := showTy ty
   let found := showTy slot.ty
   if slot.name == SourceSlots.anonymousResult then
-    let hint := if Identifier.valid found then
-      s!" If '{found}' names the result, write '-> {found}:{expected}'." else ""
-    s!"The unnamed result has type {found}, but this operation requires {expected}.{hint}"
+    s!"The unnamed result has type {found}, but this operation requires {expected}."
   else s!"'{slot.name}': expected {expected}, found {found}"
 
 def Check.expectTy (slot : Slot) (ty : Ty) : Result Unit := do

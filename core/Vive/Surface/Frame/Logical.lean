@@ -210,11 +210,10 @@ end InputGroup
 def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (names : List CodeSelection) (h : Header := default) :
     Except String ScopedBody := do
   let (groups,scopedBody) ← CodeScope.read path tokens tables.codes names
-  let expanded ← Static.expandWithQueries tables path (placeCalls scopedBody)
-  let qualified ← CodeScope.resolve path groups (← InputGroup.bind path h (selectPaths expanded.tokens))
+  let expanded ← expandStatic tables path (placeCalls scopedBody)
+  let qualified ← CodeScope.resolve path groups (← InputGroup.bind path h (selectPaths expanded))
   let result ← normalizeBody path (← Layout.read path (markedInputs qualified) tables.codes)
-  let keys := CodeScope.queries tables.codes groups qualified expanded.queries
-  return ⟨result,⟨CodeScope.symbols groups result,keys⟩⟩
+  return ⟨result,CodeScope.symbols groups result⟩
 
 def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope := {}) : Except String ScopedBody := do
   let s := h.expression[0]!.toSite

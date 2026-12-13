@@ -6,6 +6,37 @@ from caller import BYTE, Caller, HERE, NATIVE, VIVE, WORD, observe
 
 
 class Results(Caller):
+    def test_matched_refusal(self):
+        source = """resource Job id:word
+
+fn classify(take job:Job, reject:word) -> accepted:word ! reason:word, job
+  if reject != 0
+    reason = reject
+    fail
+  unpack job accepted
+
+pub fn caller(reject:word):word
+  let offer:Job
+  n := 40
+  pack offer n
+  match try classify(move offer, reject)
+    err(code, recovered) =>
+      unpack recovered n
+      return n +% code
+    ok(id) => return id
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 0)[0] == 40
+        assert observe(fn, 2)[0] == 42
+        self.check_framed()
+        for old, new, reason in [
+            ("ok(id) => return id", "", "missing exit arm"),
+            ("ok(id) => return id", "ok(id) => return code", "code"),
+            ("err(code, recovered)", "err(code)", "binding for each field"),
+        ]:
+            self.source.write_text(source.replace(old, new))
+            self.assert_rejected([VIVE, "check", self.source], reason)
+
     def test_repeated_result(self):
         source = """places: word
 arithmetic wrapping
