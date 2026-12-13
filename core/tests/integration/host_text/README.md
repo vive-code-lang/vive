@@ -64,6 +64,9 @@ of padded records with boolean fields. A possible byte lender in
 For [`skip`](../../../../surface/spec/examples/observations.vive),
 the Rust caller checks that an invalid cut returns the original byte
 slice and a valid cut returns the suffix, both in the input storage.
+In the same file, `tagged` lends the packet on success and the expected
+two-byte tag on refusal. The caller uses each result after the unrelated
+input leaves scope.
 [`byte_split_mut`](../../../std/byte_views.vive) returns two mutable slices.
 The Rust caller writes through both, checks the original bytes at every split
 point and verifies refusal past the end.

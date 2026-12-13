@@ -28,6 +28,7 @@ mod swap { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/swap.rs")); }
 mod ones { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/ones.rs")); }
 mod cells { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/cells.rs")); }
 mod skip { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/skip.rs")); }
+mod tagged { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/tagged.rs")); }
 mod halves { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/halves.rs")); }
 mod root32 { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/root32.rs")); }
 mod recursive { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/recursive.rs")); }
@@ -125,6 +126,18 @@ fn main() {
     let packet = b"a\0bc";
     assert!(std::ptr::eq(skip::evaluate(packet, 1).unwrap(), &packet[1..]));
     assert!(std::ptr::eq(skip::evaluate(packet, 5).unwrap_err(), &packet[..]));
+
+    let tag = tagged::Array { data: *b"a\0" };
+    let matched = {
+        let local = tag;
+        tagged::evaluate(&local, packet).unwrap()
+    };
+    assert!(std::ptr::eq(matched, &packet[..]));
+    let expected = {
+        let local = *b"b\0";
+        tagged::evaluate(&tag, &local).unwrap_err()
+    };
+    assert!(std::ptr::eq(expected, &tag.data[..]));
 
     let mut bytes = [0; 4];
     for cut in 0..=4 {
