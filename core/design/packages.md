@@ -170,11 +170,14 @@ bound calls for the same worker keep their status and pointer interfaces.
 The signature table's
 `results` maps each struct's C spelling to ordered `[member, type]` pairs.
 
-When these exports accept [opaque owners](#own-a-private-record-in-the-caller),
-`owners` lists their C carrier names. The target C compiler fills one
+When these exports accept [opaque owners](#own-a-private-record-in-the-caller)
+or [snapshots](#keep-a-value-after-its-store-changes), `owners` lists
+their C carrier names. The target C compiler fills one
 row per name in `vv_owners_packet_api`. Each row holds three `size_t`
 values in order. They give the size and alignment of the whole carrier
-and the byte offset of its disposer. The value starts at offset zero.
+and the byte offset of its live state. For `vv_owned_T`, that field is
+the disposer pointer. For `vv_snapshot_T`, it is the `uint8_t` readiness
+flag. The value starts at offset zero.
 [Python uses this table](../../python/README.md#keep-a-vive-value-between-calls)
 to allocate, lend and release a record without knowing its fields.
 Use the header for other layouts and auxiliary entry points. For a public

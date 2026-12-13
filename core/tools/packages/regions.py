@@ -70,8 +70,9 @@ class Regions:
             for t in map(spelling, args):
                 if t not in types:
                     types[t] = len(types)
-                    if t.startswith("vv_owned_") and t.endswith(" *"):
-                        owners[t[:-2]] = unit
+                    carrier = t.removeprefix("const ")
+                    if carrier.startswith(("vv_owned_", "vv_snapshot_")) and carrier.endswith(" *"):
+                        owners[carrier[:-2]] = unit
                 row.append(types[t])
             functions[symbol] = row
         document = dict(types=list(types), functions=functions)
@@ -91,7 +92,8 @@ class Regions:
             lines = [self.store.get("entry-header", unit).decode() for unit in key["headers"]]
             lines.append(f"const size_t vv_owners_{name}[][3] = {{")
             for t in owners:
-                lines.append(f"  {{sizeof({t}), _Alignof({t}), offsetof({t}, drop)}},")
+                field = "ready" if t.startswith("vv_snapshot_") else "drop"
+                lines.append(f"  {{sizeof({t}), _Alignof({t}), offsetof({t}, {field})}},")
             return "\n".join([*lines, "};", ""])
 
         payload = encode(document).encode() + b"\0"

@@ -17,7 +17,7 @@ class Reader(C.Structure):
 
 
 class _Owner:
-    __slots__ = ("_lib", "_layout", "_storage", "_address", "_reader", "_drop", "_drop_type")
+    __slots__ = ("_lib", "_layout", "_storage", "_address", "_reader", "_state", "_drop_type")
 
     def __init__(self, library, layout):
         storage, align, offset, self._drop_type = layout
@@ -28,19 +28,20 @@ class _Owner:
         addr += -addr % align
         self._address = C.c_void_p(addr)
         domain = addr + offset
-        self._reader = Reader(addr, domain)
-        self._drop = C.c_void_p.from_address(domain)
+        self._reader = Reader(addr, domain) if self._drop_type else None
+        self._state = (C.c_void_p if self._drop_type else C.c_uint8).from_address(domain)
 
     @property
     def live(self):
         """Whether this carrier currently owns a value."""
-        return bool(self._drop)
+        return bool(self._state)
 
     def close(self):
-        if self._drop:
-            release = self._drop_type(self._drop.value)
-            self._drop.value = None
-            release(self._address)
+        if self._state:
+            value = self._state.value
+            self._state.value = 0
+            if self._drop_type:
+                self._drop_type(value)(self._address)
         self._address.value = None
 
 
@@ -81,11 +82,15 @@ class Bindings:
             prototype = C.PYFUNCTYPE if isinstance(library, C.PyDLL) else C.CFUNCTYPE
             drop_type = prototype(None, C.c_void_p)
             for name, (size, align, offset) in zip(names, layouts):
-                label = name.removeprefix("vv_owned_")
-                layout = (C.c_char * (size + align - 1), align, offset, drop_type)
+                _, kind, label = name.split("_", 2)
+                owned = kind == "owned"
+                layout = (C.c_char * (size + align - 1), align, offset, drop_type if owned else None)
                 self._owners[label] = layout
-                self._types[name + " *"] = _OwnerArgument(layout, False)
-                self._types["vv_read_" + label] = _OwnerArgument(layout, True)
+                self._types[name + " *"] = address = _OwnerArgument(layout, False)
+                if owned:
+                    self._types["vv_read_" + label] = _OwnerArgument(layout, True)
+                else:
+                    self._types["const " + name + " *"] = address
         self._types.update(types or {})
 
     @property

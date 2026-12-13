@@ -442,12 +442,21 @@ def resize_owner(work):
     (src / "vive.toml").write_text(
         '[package]\nlanguage="1"\nname="palette"\nversion="1"\n[dependencies]\nstd={modules=["owned_vector"]}\n[exports]\n'
         'create="vive_create"\nadd="vive_add"\nborrow="vive_borrow"\ncount="vive_count"\nretire="vive_retire"\n'
+        'capture="vive_capture"\nsize="vive_size"\nmatch_size="vive_match_size"\n'
         '[native]\nsignatures="palette_api"\n')
     # The owner size and field offset change. The native signatures stay the same.
     for i, extra in enumerate(["", "label:word "]):
         (src / "lib.vive").write_text(f"""import std.owned_vector (vector_push)
 pub record Colors data:buffer<u32>
 pub record Palette {extra}colors:Colors
+pub opaque record Summary {extra}size:word derive copy forget
+pub fn capture(p:&Palette) -> s:Summary
+  s = Summary(..0)
+  s.size = p.colors.data.len
+pub fn size(s:Summary):word => s.size
+pub fn match_size(take s:Summary, expected:word) ! s
+  guard s.size == expected
+  drop(s)
 pub fn create() -> p:Palette => .(..0)
 pub fn add(edit p:Palette, val color:u32)
   vector_push(edit p.colors.data, move color)?
@@ -463,15 +472,19 @@ pub fn retire(take p:Palette, expected:word) ! p
         vive.build(src, product, cc=CC, cache=work / "cache")
         api = Bindings(C.CDLL(str(product)), "palette_api")
         n = Word()
-        with api.owner("Palette") as p:
+        with api.owner("Palette") as p, api.owner("Summary") as info:
             assert api.bind("vive_create")(p)
             assert api.bind("vive_add")(p, 0xabcdef)
             colors = Reader()
             assert api.bind("vive_borrow", release_gil=False)(p, C.byref(colors))
             assert api.bind("vive_count")(colors, C.byref(n)) and n.value == 1
+            assert api.bind("vive_capture")(p, info) and info.live
             retire = api.bind("vive_retire")
             assert not retire(p, 2) and p.live
             assert not retire(p, 0) and not p.live
+            assert api.bind("vive_size")(info, C.byref(n)) and n.value == 1
+            assert not api.bind("vive_match_size")(info, 2) and info.live
+            assert api.bind("vive_match_size")(info, 1) and not info.live
             assert api.bind("vive_create")(p)
 
 

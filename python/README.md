@@ -387,6 +387,14 @@ that value to Vive. Check `p.live` after the call to see if the owner
 still holds a value. A `False` status can mean a guard returned the
 value or a fault released it. See [how each exit affects ownership](../core/design/packages.md#give-the-owner-back-to-vive).
 
+Use the same scope for a [copyable opaque snapshot](../core/design/packages.md#keep-a-value-after-its-store-changes).
+For example, `with api.owner("Summary") as info:` starts with a vacant
+snapshot. Pass `info` as the result of a producer and then as the input
+to a reader. `info.live` tracks whether the carrier holds a value.
+The snapshot has no disposer and can outlive its source.
+See the [palette example](smoke.py) for a snapshot that survives release
+of the original palette.
+
 A `Reader` holds [two pointers](../core/design/packages.md#read-a-field-without-creating-another-owner).
 It does not keep the owner alive. Finish using all borrowed results
 before editing, transferring or closing their owner. The Python binding
