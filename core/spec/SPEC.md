@@ -192,6 +192,9 @@ entry type to use it. For an ordinary name, [`entryBinding` and
 `shadowedNominal`](../../proofs/lean/ViveProofs/CoreSyntax/Headers/Frame.lean)
 show how lexical bindings take precedence and how a type parameter
 can shadow the entry type.
+For a generic procedure, [`Tokens.headers`](../../proofs/lean/ViveProofs/Parser/Headers/Source.lean)
+ties the body's parameter scope to the parsed declaration. Written
+types and inherited slots use the same parameters.
 For template literals, [`builtinType` and `literalConversion`](../../proofs/lean/ViveProofs/CoreSyntax/Headers/Frame.lean)
 show that built-in type and numeric conversion names retain their spelling.
 

@@ -115,7 +115,7 @@ private def Plan.contract (p : Plan) (defaults : Frame.PlaceTypes) (h : Frame.Lo
     Except String Frame.Logical.SignatureTemplate := do
   let sig := h.signature (p.tokens.extract 2 (p.tokens.size-1)) defaults.toHeaderRoles
   let roles := (sig.bind {}).toHeaderRoles
-  let params := Frame.Logical.headerParams p.key.1 p.tokens
+  let params := h.headers.defaults.parameters
   let types := params.foldl (fun env n => env.insert n n) p.bindings.types
   -- A qualified type must resolve here, before the caller supplies any
   -- names. A dotted slice can still contain an ordinary type parameter.
@@ -125,7 +125,7 @@ private def Plan.contract (p : Plan) (defaults : Frame.PlaceTypes) (h : Frame.Lo
         if let .error reason := Core.TypeExpr.read (types.resolve (ty.takeWhile (· != '@'))) then
           failAt p.key.1 p.tokens[1]!.toSite "S_TYPE" reason
   let named := roles.named.map fun _ ty => types.capture ty
-  let resolve := (Frame.Logical.headerCursor p.key.1 p.tokens p.bindings.typeName? params).typeName?
+  let resolve := Frame.Logical.shadowTypes params p.bindings.typeName?
   let mut tokens := #[]
   let mut bound := #[]
   for i in [:sig.tokens.size] do

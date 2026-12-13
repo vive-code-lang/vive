@@ -67,16 +67,12 @@ theorem Extension.distinct (h : Extension a xs b) : (xs.map Parameter.name).Nodu
     rw [eq] at no
     simp at no
 
-private theorem modified (f : Cursor → Cursor) : Reads (modify f) s u t ↔ f s = t := by
-  cases u
-  exact reads_modify _
-
 def AddedDefaults (d : PlaceTypes) (edit : Bool) (s : Cursor) (out : PlaceTypes) (t : Cursor) :=
   ∃ xs table, Groups ["<eof>"] .roles {} (declarationGroups s) xs t ∧
     Extension (shadow d xs).named xs table ∧ addDefaults (shadow d xs) xs table edit = out
 
 theorem named_defaults_iff : Reads (namedDefaults d .roles edit) s out t ↔ AddedDefaults d edit s out t := by
-  simp [namedDefaults,AddedDefaults,modified,parameters_iff,extension_iff,and_assoc,exists_and_left]
+  simp [namedDefaults,AddedDefaults,parameters_iff,extension_iff,and_assoc,exists_and_left]
   constructor
   · rintro ⟨xs,_,groups,table,add,rfl,eq⟩; exact ⟨xs,groups,table,add,eq⟩
   · rintro ⟨xs,groups,table,add,eq⟩; exact ⟨xs,t,groups,table,add,rfl,eq⟩
@@ -89,7 +85,7 @@ def SignatureDefaults (d : PlaceTypes) (s : Cursor) (out : PlaceTypes) (t : Curs
 
 theorem signature_defaults_iff : Reads (signatureDefaults d) s out t ↔ SignatureDefaults d s out t := by
   by_cases ed : (token (advance (roleCursor s))).text = "edit" <;>
-    simp [signatureDefaults,SignatureDefaults,modified,accept_bind,ed,named_defaults_iff,and_assoc,exists_and_left]
+    simp [signatureDefaults,SignatureDefaults,accept_bind,ed,named_defaults_iff,and_assoc,exists_and_left]
   intro _ colon
   simp [colon]
 
@@ -103,7 +99,7 @@ inductive Places (known : PlaceTypes) (s : Cursor) : PlaceTypes → Cursor → P
       Places known s (Vive.Surface.Frame.Logical.addPlaces (shadow known xs) xs table) t
 
 theorem places_iff : Reads (placeDefaults known) s vals t ↔ Places known s vals t := by
-  simp [placeDefaults,namedDefaults,addDefaults,reads_ite,modified,accept_bind,typeWord_iff,parameters_iff,extension_iff,and_assoc,exists_and_left]
+  simp [placeDefaults,namedDefaults,addDefaults,reads_ite,accept_bind,typeWord_iff,parameters_iff,extension_iff,and_assoc,exists_and_left]
   constructor
   · rintro ⟨kw,(⟨no,_,_,fields,_,add,rfl,rfl⟩ | ⟨colon,fresh,_,ty,rfl⟩)⟩
     · exact .named kw no fields add

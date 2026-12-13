@@ -12,16 +12,15 @@ import ViveProofs.Parser.Headers.Defaults
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor lex)
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Header Signatures headerParams headerCursor headerDefaults parseTokens header)
+open Vive.Surface.Frame.Logical (Header Signatures declaredParams headerDefaults parseTokens header)
 
 def Tokens (path : String) (file : Option String) (ts : Array Token) (table : Signatures)
     (defaults : PlaceTypes) (qualifier : String) (out : Header) (shared : Array Token := #[])
     (types? : Option Vive.Surface.TypeLookup := none) :=
   ∃ prep, Preparation path ts prep ∧ ∃ norm, Substituted prep.tokens table defaults qualifier norm ∧
     let input := Vive.Surface.Frame.Logical.InputGroup.prepend shared norm
-    let scope := defaults.bindParams (headerParams path input)
-    ∃ h t, Procedure (exported ts) file (headerDefaults prep.tokens table scope)
-      (headerCursor path input types?) h t ∧ Finished prep {h with headers := ⟨table,scope⟩} out
+    ∃ h t, Procedure (exported ts) file ⟨table,defaults⟩ (headerDefaults prep.tokens table)
+      {path,tokens := input,typeName? := types?} h t ∧ Finished prep h out
 
 theorem parseTokens_iff : parseTokens path file ts table defaults qualifier shared types? = .ok result ↔
     Tokens path file ts table defaults qualifier result shared types? := by
@@ -29,16 +28,13 @@ theorem parseTokens_iff : parseTokens path file ts table defaults qualifier shar
     parseHeader_iff,finished_iff,Tokens,exported]
 
 theorem Tokens.headers (h : Tokens path file ts table defaults qualifier out shared types?) :
-    ∃ prep norm, Preparation path ts prep ∧ Substituted prep.tokens table defaults qualifier norm ∧
-      out.headers = ⟨table,defaults.bindParams (headerParams path (Vive.Surface.Frame.Logical.InputGroup.prepend shared norm))⟩ := by
-  obtain ⟨prep,valid,norm,sub,_,_,_,done⟩ := h
-  refine ⟨prep,norm,valid,sub,?_⟩
-  cases done <;> rfl
+    out.headers = ⟨table,defaults.bindParams (declaredParams out.declaration.procedure.get!.name)⟩ := by
+  obtain ⟨_,_,_,_,_,_,proc,done⟩ := h
+  cases done <;> exact proc.headers
 
 theorem Tokens.scope (h : Tokens path file ts table defaults qualifier out shared types?) :
     out.headers.signatures = table ∧ {out.headers.defaults with parameters := defaults.parameters} = defaults := by
-  obtain ⟨_,_,_,_,bound⟩ := h.headers
-  rw [bound]
+  rw [h.headers]
   refine ⟨rfl,?_⟩
   unfold PlaceTypes.bindParams
   split <;> rfl
@@ -61,9 +57,9 @@ def Checked (defaults : PlaceTypes) (h : Header) :=
 
 theorem Tokens.checked (h : Tokens path file ts table defaults qualifier out shared types?) :
     ∃ prep, Preparation path ts prep ∧ Checked (headerDefaults prep.tokens table out.headers.defaults) out := by
-  obtain ⟨prep,valid,norm,_,_,_,proc,posted⟩ := h
+  obtain ⟨prep,valid,_,_,val,_,proc,posted⟩ := h
   refine ⟨prep,valid,?_⟩
-  have scope : out.headers.defaults = defaults.bindParams (headerParams path (Vive.Surface.Frame.Logical.InputGroup.prepend shared norm)) := by
+  have scope : out.headers.defaults = val.headers.defaults := by
     cases posted <;> rfl
   rw [scope]
   obtain ⟨p,i,o,e,expr⟩ := posted.keeps

@@ -15,24 +15,11 @@ def signatureHeader (path : String) (ts : Array Token) : Except String (Array To
     failAt path name.toSite "S_SIGNATURE" "expected a named procedure signature"
   return ts
 
-def headerParams (path : String) (tokens : Array Token) : List String := Id.run do
-  let i := nameIndex tokens
-  unless tokens[i+1]?.any (·.text == "<") do return []
-  let .ok (name,_) _ := procedureName {path,tokens,pos := i} | return []
-  let .ok fn := Core.declaredProc name | return []
-  return fn.params
-
-def headerCursor (path : String) (tokens : Array Token) (typeName? : Option TypeLookup)
-    (params := headerParams path tokens) : Cursor :=
-  let typeName? := if params.isEmpty then typeName? else typeName?.map (TypeLookup.shadow params)
-  {path,tokens,typeName?}
-
 /-- The header parser consumes the sentinel for a declaration and stops
     at the body marker for an implementation. Defaults belong to the header. -/
 def readSignature (path : String) (tokens : Array Token) (defaults : PlaceTypes)
     (typeName? : Option TypeLookup := none) : Except String Header := do
-  let params := headerParams path tokens
-  let (h,c) ← Pass.finish (parseHeader none (defaults.bindParams params)) (headerCursor path tokens (typeName?.map deferred) params)
+  let (h,c) ← Pass.finish (parseHeader none {defaults} id) {path,tokens,typeName? := typeName?.map deferred}
   unless c.pos == c.tokens.size do
     failAt path tokens[1]!.toSite "S_SIGNATURE" "signature cannot have a body"
   return h
@@ -102,25 +89,13 @@ def signatureAt (tokens : Array Token) (i : Nat) : Token × Nat := Id.run do
     used := used + 2
   return (root,used)
 
-def boundTypeToken (params : List String) (t : Token) :=
-  match t.role with
-  | .signatureType key => {t with role := .signatureType (TypeNames.instantiate params key)}
-  | _ => t
-
-/-- A shared header can borrow a type parameter from the procedure or
-    its enclosing interface or function. Its known nominals stay fixed. -/
-def boundSignature (defaults : PlaceTypes) (tokens : Array Token) (i : Nat) (sig : Array Token) :=
-  let params := if tokens[nameIndex tokens+1]?.any (·.text == "<") then
-    headerParams "" (namedPrefix tokens i sig) else defaults.parameters
-  if params.isEmpty then sig else sig.map (boundTypeToken params)
-
 def expandNamed (path : String) (table : Signatures) (defaults : PlaceTypes) (tokens : Array Token) (i : Nat) : Except String (Array Token) := do
   unless tokens[i]?.any (·.text == ":") do return tokens
   let (site,suffix) := signatureAt tokens (i+1)
   let some sig := groupTokens? table defaults site | failAt path site.toSite "S_SIGNATURE" s!"unknown signature '{site.text}'"
   if tokens[nameIndex tokens+1]?.any (·.text == "<") && sig[0]?.any (·.text == "<") then
     failAt path site.toSite "S_SIGNATURE" s!"signature '{site.text}' already supplies the procedure's type parameters"
-  return namedPrefix tokens i (boundSignature defaults tokens i sig) ++ namedBody (tokens.extract (i+2+suffix) tokens.size)
+  return namedPrefix tokens i sig ++ namedBody (tokens.extract (i+2+suffix) tokens.size)
 
 namespace InputGroup
 
@@ -310,11 +285,9 @@ def parseTokens (path : String) (file : Option String) (input : Array Token)
     (shared : Array Token := #[]) (typeName? : Option TypeLookup := none) : Except String Header := do
   let prepared ← prepareHeader path input
   let tokens := InputGroup.prepend shared (← substitute path prepared.tokens signatures defaults qualifier)
-  let params := headerParams path tokens
-  let defaults := defaults.bindParams params
-  let roles := headerDefaults prepared.tokens signatures defaults
-  let h := (← Pass.finish (parseHeader file roles (input[0]?.any (·.text == "pub"))) (headerCursor path tokens typeName? params)).1
-  completeHeader path tokens prepared {h with headers := ⟨signatures,defaults⟩}
+  let roles := headerDefaults prepared.tokens signatures
+  let reader := parseHeader file {signatures,defaults} roles (input[0]?.any (·.text == "pub"))
+  completeHeader path tokens prepared (← Pass.finish reader {path,tokens,typeName?}).1
 
 /-- The lexical type pass has already run for published inputs. -/
 def Header.resolved (h : Header) : Option (Std.HashSet String) :=

@@ -162,7 +162,8 @@ theorem Slots.span (h : Slots stop part m s xs t) : Span s t := by
 
 def TypeWord (stop : List String) (s : Cursor) (ty : String) (t : Cursor) :=
   ∃ raw, Operands.TypeOperand stop s raw t ∧ ∃ bound,
-    Vive.Surface.Frame.boundWord s t.pos raw = .ok bound ∧ Vive.Surface.Frame.TypeNames.expandNotation bound = ty
+    Vive.Surface.Frame.boundWord s t.pos raw = .ok bound ∧
+      Vive.Surface.Frame.TypeNames.instantiate s.typeParams (Vive.Surface.Frame.TypeNames.expandNotation bound) = ty
 
 theorem typeWord_iff : Reads (typeWord stop) s ty t ↔ TypeWord stop s ty t := by
   simp [typeWord,TypeWord,Operands.typeOperand_iff,and_assoc,exists_and_left]

@@ -17,6 +17,7 @@ structure Cursor where
   fieldNames : NamedPlaces := {}
   scalarEndpoint? : Option Token → String → NumericMember → Option ScalarEndpoint := fun _ _ _ => none
   typeName? : Option TypeLookup := none
+  typeParams : List String := []
   deriving Inhabited
 
 def Cursor.placeExpr (c : Cursor) (t : Token) : Expr :=

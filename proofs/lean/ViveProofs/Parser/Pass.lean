@@ -39,7 +39,8 @@ theorem finish_iff : Pass.finish p s = .ok (a,t) ↔ Reads p s a t := by
   change EStateM.Result.ok () u = .ok () t ↔ _
   simp
 
-@[simp] theorem reads_modify (f : σ → σ) : Reads (modify f) s () t ↔ f s = t := by
+@[simp] theorem reads_modify (f : σ → σ) {u : Unit} : Reads (modify f) s u t ↔ f s = t := by
+  cases u
   exact reads_set (s := s)
 
 @[simp] theorem reads_discard (p : Pass σ α) {u : Unit} : Reads (discard p) s u t ↔ ∃ a, Reads p s a t := by

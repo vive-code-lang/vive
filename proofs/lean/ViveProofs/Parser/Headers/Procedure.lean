@@ -6,8 +6,8 @@ import ViveProofs.Parser.Headers.Frames
     Every result contains a procedure with the declared name and hint. -/
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor)
-open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Header access parseHeader)
+open Vive.Surface.Frame (PlaceTypes HeaderScope)
+open Vive.Surface.Frame.Logical (Header access declaredParams shadowTypes headerBody parseHeader)
 open Operands (NamedProcedure procedure_segment_iff)
 
 def Access (exported : Bool) (s : Cursor) (vis : List String) (t : Cursor) :=
@@ -43,24 +43,37 @@ theorem Body.span (h : Body kind file defaults site vis name cold s val t) : Spa
   | physical _ _ read => exact read.span
   | places _ _ read => exact Span.advance.trans read.span
 
-inductive Procedure (exported : Bool) (file : Option String) (defaults : PlaceTypes) (s : Cursor) : Header → Cursor → Prop
-  | proc (mark : Access exported s vis u) (name : NamedProcedure (advance u) n cold v)
-      (body : Body (token u) file defaults (token s) vis n cold v h t) :
-      Procedure exported file defaults s h t
-
-theorem parseHeader_iff : Reads (parseHeader file defaults exported) s h t ↔ Procedure exported file defaults s h t := by
-  simp only [parseHeader,reads_bind,reads_get,reads_peek,reads_peekAt,reads_take,reads_expect,Prod.exists,access_iff,kind_iff,
-    procedure_segment_iff,reads_ite,pure_bind,bind_pure,physical_iff,individual_iff,
-    beq_iff_eq,and_assoc,exists_and_left,exists_eq_left',exists_const]
+theorem headerBody_iff : Reads (headerBody file site vis n cold defaults kind) s h t ↔
+    Body kind file defaults site vis n cold s h t := by
+  simp only [headerBody,reads_bind,reads_get,reads_peekAt,reads_expect,kind_iff,reads_ite,pure_bind,bind_pure,
+    physical_iff,individual_iff,beq_iff_eq,and_assoc,exists_and_left,exists_eq_left',exists_const]
   constructor
-  · rintro ⟨_,_,mark,_,_,_,name,(⟨yes,style,states⟩ | ⟨no,open_,slots⟩)⟩
-    · exact .proc mark name (.physical yes style states)
-    · exact .proc mark name (.places no open_ slots)
-  · rintro ⟨mark,name,body⟩
-    refine ⟨_,_,mark,_,_,_,name,?_⟩
+  · rintro (⟨yes,style,states⟩ | ⟨no,open_,slots⟩)
+    · exact .physical yes style states
+    · exact .places no open_ slots
+  · intro body
     cases body with
     | physical yes style states => exact .inl ⟨yes,style,states⟩
     | places no open_ slots => exact .inr ⟨no,open_,slots⟩
+
+inductive Procedure (exported : Bool) (file : Option String) (scope : HeaderScope)
+    (roles : PlaceTypes → PlaceTypes) (s : Cursor) : Header → Cursor → Prop
+  | proc (mark : Access exported s vis u) (name : NamedProcedure (advance u) n cold v)
+      (body : Body (token u) file (roles (scope.defaults.bindParams (declaredParams n))) (token s) vis n cold
+        {v with typeName? := shadowTypes (declaredParams n) v.typeName?,
+                typeParams := (scope.defaults.bindParams (declaredParams n)).parameters} h t) :
+      Procedure exported file scope roles s {h with headers := {scope with defaults := scope.defaults.bindParams (declaredParams n)}}
+        {v with pos := t.pos}
+
+theorem parseHeader_iff : Reads (parseHeader file scope roles exported) s h t ↔
+    Procedure exported file scope roles s h t := by
+  simp only [parseHeader,reads_bind,reads_get,reads_modify,reads_peek,reads_take,reads_pure,Prod.exists,access_iff,
+    procedure_segment_iff,headerBody_iff,and_assoc,exists_and_left,exists_eq_left',exists_const]
+  constructor
+  · rintro ⟨_,_,mark,_,_,_,name,_,_,body,rfl,rfl⟩
+    exact .proc mark name body
+  · rintro ⟨mark,name,body⟩
+    exact ⟨_,_,mark,_,_,_,name,_,_,body,rfl,rfl⟩
 
 theorem Body.keyword (h : Body kind file defaults site vis name cold s val t) :
     kind.text ∈ ["fn","proc","signature"] := by
@@ -72,8 +85,8 @@ theorem Body.keyword (h : Body kind file defaults site vis name cold s val t) :
   | physical _ style _ => exact ok style
   | places _ _ slots => cases slots with | declared _ style => exact ok style
 
-theorem Procedure.span (h : Procedure exported file defaults s val t) : Span s t := by
-  cases h with | proc vis name body => exact ((vis.span.trans .advance).trans name.span).trans body.span
+theorem Procedure.span (h : Procedure exported file scope roles s val t) : Span s t := by
+  cases h with | proc vis name body => exact ((vis.span.trans .advance).trans name.span).trans ⟨rfl,body.span.forward⟩
 
 theorem Body.procedure (h : Body kind file defaults site vis name cold s val t) :
     ∃ frame, val.declaration.procedure = some ⟨name,frame,cold⟩ ∧ val.declaration.header.file = file ∧
@@ -82,7 +95,7 @@ theorem Body.procedure (h : Body kind file defaults site vis name cold s val t) 
   | physical _ _ head => cases head; exact ⟨_,rfl,rfl,rfl,rfl⟩
   | places _ _ head => cases head; exact ⟨_,rfl,rfl,rfl,rfl⟩
 
-theorem Procedure.procedure (h : Procedure exported file defaults s val t) :
+theorem Procedure.procedure (h : Procedure exported file scope roles s val t) :
     ∃ q, val.declaration.procedure = some q ∧ val.declaration.header.file = file ∧
       val.declaration.header.number = (token s).line ∧ val.declaration.header.column = (token s).column := by
   cases h with
@@ -90,7 +103,16 @@ theorem Procedure.procedure (h : Procedure exported file defaults s val t) :
     obtain ⟨_,spec⟩ := read.procedure
     exact ⟨_,spec⟩
 
-theorem Procedure.contract (h : Procedure exported file defaults s val t) :
+theorem Procedure.headers (h : Procedure exported file scope roles s val t) :
+    val.headers = {scope with defaults := scope.defaults.bindParams (declaredParams val.declaration.procedure.get!.name)} := by
+  cases h with
+  | proc _ _ body =>
+    obtain ⟨_,yes,_⟩ := body.procedure
+    simp only [yes]
+    rfl
+
+theorem Procedure.contract (h : Procedure exported file scope roles s val t) :
+    let defaults := roles val.headers.defaults
     ∃ q, val.declaration.procedure = some q ∧
       ((val.inputs = [] ∧ val.outputs = [] ∧ val.failure = [] ∧ val.expression = #[]) ∨
         ∃ ps u v, Declared defaults u ps v ∧ Legal (ps.schema defaults) ∧

@@ -8,15 +8,15 @@ import ViveProofs.Parser.Headers.Defaults
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Site Token Cursor validName lex)
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Header Signatures headerParams headerCursor readSignature checkSignature signature signatureTokens)
+open Vive.Surface.Frame.Logical (Header Signatures readSignature checkSignature signature signatureTokens)
 
 def label (ts : Array Token) := ts[1]?.getD ts.back!
 def parametersOf (ts : Array Token) := ts.extract 2 (ts.size-1)
 
 def SignatureOnly (path : String) (defaults : PlaceTypes) (ts : Array Token) (h : Header)
     (typeName? : Option Vive.Surface.TypeLookup := none) :=
-  ∃ t, Procedure false none (defaults.bindParams (headerParams path ts))
-    (headerCursor path ts (typeName?.map Vive.Surface.Frame.deferred)) h t ∧ t.pos = t.tokens.size
+  ∃ t, Procedure false none {defaults} id
+    {path,tokens := ts,typeName? := typeName?.map Vive.Surface.Frame.deferred} h t ∧ t.pos = t.tokens.size
 
 theorem readSignature_iff : readSignature path ts defaults types? = .ok h ↔ SignatureOnly path defaults ts h types? := by
   simp only [readSignature,SignatureOnly,except_bind_ok_iff,Prod.exists,finish_iff,parseHeader_iff]
@@ -31,6 +31,7 @@ theorem readSignature_iff : readSignature path ts defaults types? = .ok h ↔ Si
 
 theorem SignatureOnly.plain (read : SignatureOnly path defaults ts h types?) : h.expression = #[] := by
   obtain ⟨_,⟨_,_,body⟩,last⟩ := read
+  have same := body.span.tokens
   cases body with
   | physical _ _ states => cases states; rfl
   | places _ _ slots =>
@@ -38,8 +39,8 @@ theorem SignatureOnly.plain (read : SignatureOnly path defaults ts h types?) : h
     cases tail with
     | end_ _ => rfl
     | expression _ =>
-      simp only [advance] at last
-      simp [assembly,last]
+      simp only [advance] at last same
+      simp [assembly,last,same]
 
 def Template (path : String) (defaults : PlaceTypes) (ts : Array Token) (out : String × Array Token) :=
   validName (label ts).text ∧ ∃ h,
@@ -297,11 +298,6 @@ theorem bound_variable (params : List String) (v : Substring)
     (marked : name.dropPrefix? Vive.Core.TypeExpr.parameterPrefix = some v) :
     TypeNames.bindVariable params name raw = if v.toString ∈ params then v.toString else raw := by
   simp [TypeNames.bindVariable, marked]
-
-theorem bound_type_token (params : List String) (t : Token) (marked : t.role = .signatureType key) :
-    Vive.Surface.Frame.Logical.boundTypeToken params t =
-      {t with role := .signatureType (TypeNames.instantiate params key)} := by
-  simp [Vive.Surface.Frame.Logical.boundTypeToken,marked]
 
 /-- Instantiation preserves every other input property and their order. -/
 theorem bound_inputs (params : List String) (ps : List Vive.Surface.Frame.Logical.Parameter) :

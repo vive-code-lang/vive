@@ -86,11 +86,8 @@ def portHeader (file : Option String) (site : Token) (vis : List String) (n : St
   checkKind kind (schema.declared.any (·.mode == "out"))
   schema.header file site vis n cold
 
-def parseHeader (file : Option String) (defaults : PlaceTypes) (exported := false) : Parse Header := do
-  let site ← Surface.peek
-  let vis ← access exported
-  let kind ← Surface.take
-  let (n,cold) ← procedureName
+def headerBody (file : Option String) (site : Token) (vis : List String) (n : String)
+    (cold : Bool) (defaults : PlaceTypes) (kind : Token) : Parse Header := do
   let c ← get
   let masked := kind.text != "fn" && hasMasks c.tokens c.pos
   if masked || (← Surface.peekAt 1).text == "%" then
@@ -98,5 +95,27 @@ def parseHeader (file : Option String) (defaults : PlaceTypes) (exported := fals
     return ← physicalHeader file site vis n cold masked
   Surface.expect "("
   portHeader file site vis n cold defaults kind
+
+def declaredParams (name : String) :=
+  if name.contains '<' then ((Core.declaredProc name).toOption.map (·.params)).getD [] else []
+
+def shadowTypes (params : List String) (types? : Option TypeLookup) :=
+  if params.isEmpty then types? else types?.map (TypeLookup.shadow params)
+
+/-- The name supplies the binder for the slots and the procedure body.
+    A shared signature supplies roles only while reading those slots. -/
+@[specialize] def parseHeader (file : Option String) (scope : HeaderScope)
+    (roles : PlaceTypes → PlaceTypes) (exported := false) : Parse Header := do
+  let site ← Surface.peek
+  let vis ← access exported
+  let kind ← Surface.take
+  let (n,cold) ← procedureName
+  let params := declaredParams n
+  let defaults := scope.defaults.bindParams params
+  let initial ← get
+  modify fun s => {s with typeName? := shadowTypes params initial.typeName?, typeParams := defaults.parameters}
+  let h ← headerBody file site vis n cold (roles defaults) kind
+  modify fun s => {initial with pos := s.pos}
+  return {h with headers := {scope with defaults}}
 
 end Vive.Surface.Frame.Logical

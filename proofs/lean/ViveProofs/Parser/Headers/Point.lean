@@ -5,7 +5,6 @@ import ViveProofs.Parser.Headers.Origin
     after the optional public marker. On one source line its
     recorded position is the exact Unicode column of that token. -/
 namespace ViveProofs.Parser.Headers
-open Vive.Surface.Frame.Logical (headerCursor)
 open Vive.Source (Line)
 open Vive.Surface (Site Token)
 open Grammar.Lexer (Located Scan advance)
@@ -24,7 +23,7 @@ theorem Initial.spelled (h : Initial ts x) : (spelling ts)[0]? = some x := by
   simp [spelling,exported,at_,eq,Array.getElem?_extract,live,hit]
   exact (Array.getElem?_eq_some_iff.mp hit).2
 
-theorem Procedure.keyword (h : Procedure public_ file defs s val t) : Keyword (token s) := by
+theorem Procedure.keyword (h : Procedure public_ file scope roles s val t) : Keyword (token s) := by
   cases h with
   | proc access _ body =>
     unfold Access at access
@@ -44,9 +43,9 @@ theorem Tokens.keyword (h : Tokens path file ts table defaults qualifier out #[]
   by_cases ext : x.text = "extern"
   · simp [Keyword,ext]
   obtain ⟨_,prep,norm,subst,_,_,read,_⟩ := h
-  change Procedure (exported ts) file _ (headerCursor path norm types?) _ _ at read
+  change Procedure (exported ts) file _ _ {path,tokens := norm,typeName? := types?} _ _ at read
   have some_ : norm[0]? = some x := subst.first (kept prep start ext)
-  simpa [token,headerCursor,some_] using read.keyword
+  simpa [token,some_] using read.keyword
 
 def Spelling (path : String) (n : Nat) (text : String) (col : Nat) :=
   ∃ ts t pre tail, Scanned path n text ts ∧ Initial ts t ∧ Keyword t ∧

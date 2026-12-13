@@ -26,7 +26,8 @@ namespace Logical
 def typeWord (stop : List String) : Parse String := do
   let start ← get
   let raw ← typeOperand (parseWord stop)
-  return TypeNames.expandNotation (← typeSpelling (boundWord start (← get).pos raw))
+  let ty := TypeNames.expandNotation (← typeSpelling (boundWord start (← get).pos raw))
+  return TypeNames.instantiate start.typeParams ty
 
 end Logical
 end Vive.Surface.Frame
