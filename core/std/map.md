@@ -435,11 +435,38 @@ for the other guarantees and native trust assumptions.
 
 The [Lean check](../../proofs/lean/checks/WordHash.lean) covers the
 registered word and owner workers and their direct callers, including
-maps from words to owners. From `proofs/lean`, run
+maps from words to owners and from owners to words. From `proofs/lean`, run
 
 ```sh
 VIVE_LIBRARY_ROOT=$(cd ../.. && pwd) lake lean checks/WordHash.lean
 ```
+
+## Check lookup by an owner key
+
+Run this command from the repository root.
+
+```sh
+core/.lake/build/bin/vive coverage core/tests/integration/tooling/hash.vive find_resident
+```
+
+In `proofs.librarySemantics`, the [lookup model](../Vive/Core/Reference/Library/OwnerMap/Borrow.lean)
+compares the words in the query with the contents of each key.
+`get_key_value` lends the stored key and value even if the query
+is a separate allocation. `get` lends just the value. `contains`
+reports membership. Select `read_count` for a word copied from
+a map with owner keys. All four preserve the map, query and memory.
+`reversed_resident` swaps the two loans and omits the claim.
+
+The [table invariant](../Vive/Core/Reference/Library/OwnerMap/Model.lean)
+requires distinct key contents, word-sized lengths, correct cached hashes,
+legal capacity, bounded load and reachability from each key’s home bucket.
+The [probe](../Vive/Core/Reference/Library/OwnerMap/Probe.lean) keeps
+searching past a different key with the same digest. Its Reference
+instruction bound uses `n + d + (1 + n) × c`, where `n` is the number
+of words in the query, `d` is the number of skipped buckets and `c`
+counts skipped buckets with the same digest. The
+[search proof](../Vive/Core/Reference/Library/MapProbe/Search.lean)
+relates the stopping position to a full scan by key contents.
 
 ## Check shared set iteration
 

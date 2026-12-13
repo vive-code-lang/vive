@@ -4,6 +4,7 @@ import Vive.Core.Reference.Library.MapScan.Shared
 import Vive.Core.Reference.Library.MapInto.Methods
 import Vive.Core.Reference.Library.Adapter.Projection
 import Vive.Core.Reference.Library.WordMap.Borrow
+import Vive.Core.Reference.Library.OwnerMap.Borrow
 import Vive.Core.Reference.Library.WordMap.Physical
 import Vive.Core.Reference.Library.WordMap.Size.Read
 import Vive.Core.Reference.Library.WordMap.Init.Read
@@ -100,15 +101,24 @@ private def iterate (kind : MapScan.Query) : Contract :=
     "Retains the map, every pair and memory" "new 64-bucket groups through the next pair"
     (MapScan.Request.shared kind) (MapScan.Shared.certify? kind)
 
-private def borrow (kind : Borrow.Query) : Contract :=
+private def borrow (kind : Borrow.Query) (owners := false) : Contract :=
   let (success,refusal) := match kind with
     | .has => ("Returns one exactly when the key is present",always)
     | .copy => ("Returns a copy of the resident word",miss)
     | .get => ("Lends the resident value matching the query",miss)
     | .pair => ("Lends the stored key and its matching value",miss)
-  rule "Vive.Core.Reference.Library.WordMap.Borrow.spec"
-    ((if kind=.copy then valid else keyedTable) ++ ". A shared word query")
-    success refusal "Retains both inputs, all residents and memory" "skipped buckets" (Borrow.spec kind) (Borrow.certify? kind)
+  let frame := "Retains both inputs, all residents and memory"
+  if owners then
+    let values := if kind=.copy then "word values" else "arbitrary values"
+    rule "Vive.Core.Reference.Library.OwnerMap.Borrow.spec"
+      ("Owner keys with distinct contents and "++values++
+        " in a table with legal width, bounded load and reachable entries. All key lengths fit in a word")
+      success refusal frame "query length + skipped buckets + (1 + query length) × earlier equal digests"
+      (OwnerMap.Borrow.spec kind) (OwnerMap.Borrow.certify? kind)
+  else
+    rule "Vive.Core.Reference.Library.WordMap.Borrow.spec"
+      ((if kind=.copy then valid else keyedTable) ++ ". A shared word query")
+      success refusal frame "skipped buckets" (Borrow.spec kind) (Borrow.certify? kind)
 
 def get : Registry
   | "map_occupied_key",[_,_] | "map_vacant_key",[_,_] => some (entryRule .key)
@@ -140,6 +150,10 @@ def get : Registry
   | "map_get",[.word,_] => some (borrow .get)
   | "map_get_key_value",[.word,_] => some (borrow .pair)
   | "map_contains",[.word,_] => some (borrow .has)
+  | "map_copy",[.owner,.word] => some (borrow .copy true)
+  | "map_get",[.owner,_] => some (borrow .get true)
+  | "map_get_key_value",[.owner,_] => some (borrow .pair true)
+  | "map_contains",[.owner,_] => some (borrow .has true)
   | "map_init",[_,_] => some init
   | name,types => MapInto.Methods.get name types
 

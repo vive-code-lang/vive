@@ -12,7 +12,8 @@ run_cmd
     let lib ← IO.ofExcept (discover (← Vive.Source.load ("../../core/std/" ++ file ++ ".vive")))
     let values : List (String × Vive.Core.Ty × Vive.Core.Ty) :=
       [("word",.word,.word),("owner",.owner,.owner)]
-    let profiles := if file == "owned_hash_set" then values else values ++ [("word-owner",.word,.owner)]
+    let profiles := if file == "owned_hash_set" then values else
+      values ++ [("word-owner",.word,.owner),("owner-word",.owner,.word)]
     for (profile,key,value) in profiles do
       let rows := (requests lib).map fun q =>
         {q with types := q.types.mapIdx fun i _ => if i=0 then key else value}

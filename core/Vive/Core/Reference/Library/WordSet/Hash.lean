@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.WordHash
+import Vive.Core.Reference.Library.Digest
 import Vive.Core.Reference.Library.Adapter.Formula.Reader
 import Vive.Core.Reference.Library.Adapter.Structure
 
@@ -7,17 +7,14 @@ import Vive.Core.Reference.Library.Adapter.Structure
     references through the same seeded fold and final mixer. -/
 namespace Vive.Core.Reference.Library.WordSet
 
-def hash (key : UInt64) : UInt64 := Vive.Collections.mixKey ((14695981039346656037 ^^^ key)*1099511628211)
+def hash (key : UInt64) : UInt64 := Vive.Collections.mixKey (Digest.update Digest.seed key)
 
 namespace Hash
 open Adapter
 abbrev Term := Formula Unit
 def key : Term := .var ()
 def result : Term :=
-  let x := Formula.binary .mul (14695981039346656037 ^^^ key) 1099511628211
-  let x := Formula.binary .mul (x ^^^ (x >>> 30)) 13787848793156543929
-  let x := Formula.binary .mul (x ^^^ (x >>> 27)) 10723151780598845931
-  x ^^^ (x >>> 31)
+  Digest.finish (Formula.binary .mul (Formula.lit Digest.seed ^^^ key) 1099511628211)
 theorem formula (w : UInt64) : result.eval (fun _ => w)=hash w := rfl
 
 structure Input where
