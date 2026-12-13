@@ -235,7 +235,7 @@ private def Input.consumed (arg : Input) (hint : Option String) : Read String :=
   let ty ← hint.elim (arg.typeHint) pure
   arg.readAs (some (← temporary ty))
 
-private def argument (begin_ : String) (views : Surface.Frame.Callables.InputReads) (scope : PlaceScope) (c : Callable) (f : Source.Formal)
+private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : Source.Formal)
     (arg : Input) (hint : Option String) (later worker : Bool) (changes : Thunk (Core.Result InputEdits)) (i : Nat) :
     Read (NamedInput × Option Surface.Frame.ScalarRead) := do
   let finish (name : String) (read_ : Option InputRead) (held : Option Surface.Frame.ScalarRead) := do
@@ -270,8 +270,7 @@ private def argument (begin_ : String) (views : Surface.Frame.Callables.InputRea
       pure ((← liftM changes.get).changesAfter i value)
     else pure false
   let retained := worker && aggregate && scope.types.contains value && !actual.any ((← read).calls.canForget scope.shapes)
-  let repeated := generic && views.repeated c f value && actual.any (← read).isScalar
-  if copy || capture || retained || repeated then
+  if copy || capture || retained then
     let start := (← get).program.commands.size
     let dst ← temporary (if copy then "word" else actual.getD "")
     effect arg.term.site (if copy then "set" else "dup") [dst, value]
@@ -279,7 +278,7 @@ private def argument (begin_ : String) (views : Surface.Frame.Callables.InputRea
   let held ← hold arg.term value later
   finish held.saved trace (some held)
 
-private def parameter (views : Surface.Frame.Callables.InputReads) (scope : PlaceScope)
+private def parameter (scope : PlaceScope)
     (c : Callable) (f : Source.Formal) (arg : Input) (hint : Option String) (later worker : Bool)
     (changes : Thunk (Core.Result InputEdits)) (i : Nat) (saved : Windows.Saved) : Read (NamedInput × Windows.Saved) := do
   let first ← checkpoint arg.term.site
@@ -326,7 +325,7 @@ private def parameter (views : Surface.Frame.Callables.InputReads) (scope : Plac
     let ty := (← read).calls.storageType? (f.type.getD "")
     if ty.any (fun t => t.isWindow || (t matches .slice _)) then
       if let some src ← read_ then return ← issued src.name {indices := src.indices} next
-  let (v,seen) ← argument first views scope c f arg hint later worker changes i
+  let (v,seen) ← argument first scope c f arg hint later worker changes i
   return (v,{next with reads := seen.elim next.reads next.reads.push})
 
 abbrev Bindings := List (String × String)
@@ -550,7 +549,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           continue
       let hint := c.signature.inputHint f <|> hints[f.name]?
       let later := pending > 0 || (cuts?.isSome && arg.window?.isSome)
-      let (v, next) ← parameter views scope c.signature f arg hint later cuts?.isSome changes actual.size held
+      let (v, next) ← parameter scope c.signature f arg hint later cuts?.isSome changes actual.size held
       let saved := !ctx.calls.parameters.isEmpty && v.read?.any (fun r => r.access.isNone && r.place != v.actual)
       let retained := saved || (f.byValue && !scope.types.contains v.actual && (← get).types.contains v.actual)
       if retained || (c.signature.mode f == .take && Surface.Frame.computedInput arg.term) then
@@ -558,12 +557,17 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           let o : Surface.Frame.TemporaryOwner := ⟨f.name,arg.term.site,v.actual,retained⟩
           owners := owners.push (o,← keepInput o)
       if v.grant?.isNone then
-        views := views.add (← read).calls c.signature f (← get).types v.actual actual.size
+        views := views.add (← read).calls scope.shapes c.signature f (← get).types v.actual actual.size
       actual := actual.push v
       held := next
-    for (pos,_,ty) in views.windows do
-      let some v := actual[pos]? | throw "missing view input"
-      let dst ← openWholeView c.target.toSite v.actual ty
+    for (pos,_,action) in views.pending do
+      let some v := actual[pos]? | throw "missing repeated input"
+      let dst ← match action with
+        | .window ty => openWholeView c.target.toSite v.actual ty
+        | .copy ty => do
+          let dst ← temporary ty
+          effect c.target.toSite "dup" [dst,v.actual]
+          pure dst
       actual := actual.set! pos {v with actual := dst}
     if separate then
       let extent? : String → Option (String × String) := fun name => do

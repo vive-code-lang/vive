@@ -49,6 +49,53 @@ pub fn caller(n:word) -> sent accepted result:word
         assert observe(fn, 17) == (17, 1, 18)
         self.check_framed()
 
+    def test_repeated_record_reads_and_values_across_a_later_edit(self):
+        fn = self.export("""record Row x:word derive copy forget
+fn revise(edit r:Row):word
+  r.x = 9
+  return 1
+fn values(val before:Row, a b:Row, tick:word) -> old left right:word
+  return before.x + tick, a.x, b.x
+pub fn caller(n:word) -> old left right:word
+  r := Row(n)
+  return values(r, r, r, revise(edit r)?)?
+""", [WORD])
+        assert observe(fn, 2) == (3, 9, 9)
+        self.check_framed()
+        self.source.write_text("""record Row x:word derive copy forget
+fn revise(edit a b:Row):word
+  a.x = 1
+  return b.x
+pub fn caller():word
+  r := Row(7)
+  return revise(edit r, edit r)?
+""")
+        self.assert_rejected([VIVE, "check", self.source], "duplicate slot")
+
+    def test_repeated_generic_inputs_require_copy_and_forget(self):
+        fn = self.export("""record Box<T> value:T derive copy forget
+fn second<T>(a b:T) => b
+fn relay<T>(x:T) => second(x,x)?
+fn boxed<T>(x:Box<T>) => second(x,x)?
+pub fn caller(n:word) -> a b c:word
+  row := Box(n)
+  left := relay(row)?
+  right := boxed(row)?
+  array:word[2] := [n,3]
+  copied := second(array,array)?
+  return left.value, right.value, copied[1]
+""", [WORD])
+        assert observe(fn, 91) == (91, 91, 3)
+        self.check_framed("sourceContract", "sourceProgram")
+        self.source.write_text("""import std.vector as v
+fn count<T>(a b:T):word => 1
+fn relay<T>(a:T):word => count(a,a)?
+pub fn caller():word
+  using items := v.init<word>(2)?
+  return relay(items)?
+""")
+        self.assert_rejected([VIVE, "check", self.source], "requires explicit transfer or disposal")
+
     def test_copy_only_value_across_disjoint_edit(self):
         fn = self.export("""record Row value:word derive copy
 fn step(edit n:word):word

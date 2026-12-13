@@ -357,9 +357,6 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     if captures?.isSome && before.any (·.contains v) then
       let s ← get
       snap? := (← placeType v).filter (!s.calls.canForget s.shapes ·)
-    if !prior.calls.parameters.isEmpty && mode.isEmpty && views.repeated callee f v then
-      if let some ty ← placeType v then
-        if prior.calls.abstractInput ty && prior.isScalar ty then snap? := some ty
     if snap?.isNone && mode.isEmpty && i < last && (f.byValue || !(← get).calls.parameters.isEmpty) then
       if let some ty ← placeType v then
         if (f.byValue && !(← get).isScalar ty) || (← get).calls.abstractInput ty then
@@ -373,7 +370,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       else if mode.isEmpty then hold arg v (i < last) else pure v
     if mode.isEmpty then
       let s ← get
-      views := views.add s.calls callee f s.types value i
+      views := views.add s.calls s.shapes callee f s.types value i
     names := names.insert f.name value
     let retained := snap?.isSome || (before.any (!·.contains value) && (← get).types.contains value)
     if temporary.isSome || retained then
@@ -382,9 +379,14 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
         let owner : TemporaryOwner := ⟨f.name,a.site,value,retained⟩
         protect owner
         owners := owners.push owner
-  -- A later operand can edit the parent. Open the loans after it finishes.
-  for (_,formal,ty) in views.windows do
-    let dst ← openWholeView t.toSite (names.get! formal) ty
+  for (_,formal,action) in views.pending do
+    let src := names.get! formal
+    let dst ← match action with
+      | .window ty => openWholeView t.toSite src ty
+      | .copy ty => do
+        let dst ← freshSlot ty
+        emit t.toSite ["dup",dst,src]
+        pure dst
     names := names.insert formal dst
   if separate && !residents.rows.isEmpty then
     let calls := (← get).calls

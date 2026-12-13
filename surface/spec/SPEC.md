@@ -708,6 +708,13 @@ whose types are aliases or parameters. In
 retain their earlier values. The edits remain visible to the caller
 on either exit of `combine`.
 
+A record, variant or fixed array with copy and forget permission can
+supply more than one read or value input. An ordinary aggregate read
+denotes its place at entry. For example, in `values(r, r, r, revise(edit r)?)?`
+with `fn values(val before:Row, a b:Row, tick:word)`, `before` keeps the
+earlier value. Both `a` and `b` see the revised row. This rule does
+not grant duplicate editing or consuming access.
+
 When a later argument can edit an earlier input of type `T`, saving
 that value requires a copy. The compiler infers this requirement from
 the declared permissions, including forwarded inputs and captured edits.

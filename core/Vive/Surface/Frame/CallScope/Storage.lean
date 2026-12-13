@@ -117,22 +117,26 @@ def emptyConstructor? (calls : Callables) (ty : String) : Except String (Option 
 
 /-- Structural uses can inspect a nominal declaration even when this file
     has no permission to project its fields. -/
-private def canUse (calls : Callables) (shapes : RecordShapes)
-    (permitted : RecordShape → Bool) (ty : Core.Ty) : Bool :=
-  ty.isScalar || (ty.useFields fun name args => do
+private def useParams? (calls : Callables) (shapes : RecordShapes)
+    (permitted : RecordShape → Bool) (ty : Core.Ty) : Option (List String) :=
+  if ty.isScalar then some [] else ty.useFields fun name args => do
     let shape ← shapes.lookup? name <|> (calls.typeOrigins.getD name []).findSome? fun header =>
       (({} : RecordShapes).add header.words).lookup? name
     guard (permitted shape)
     let bindings := shape.parameters.zip args
     (← shape.payloadTypes.get).mapM fun (field,t) => do
-      return {name := field, ty := ← (calls.typeScope.resolveExpr bindings t).toOption}) == some []
+      return {name := field, ty := ← (calls.typeScope.resolveExpr bindings t).toOption}
+
+/-- Parameters still requiring copy and forget permissions for a snapshot. -/
+def snapshotParams? (calls : Callables) (shapes : RecordShapes) (ty : Core.Ty) :=
+  calls.useParams? shapes (fun r => r.duplicate && r.forget) ty
 
 def zeroLayout (calls : Callables) (shapes : RecordShapes) (ty : String) : Except String ZeroShape :=
   shapes.zeroShape ty calls.emptyConstructor? fun element =>
-    (calls.storageType? element).any (calls.canUse shapes fun r => r.duplicate && r.forget)
+    (calls.storageType? element).bind (calls.snapshotParams? shapes) == some []
 
 def canForget (calls : Callables) (shapes : RecordShapes) (ty : String) : Bool :=
-  (calls.storageType? ty).any (calls.canUse shapes RecordShape.forget)
+  (calls.storageType? ty).bind (calls.useParams? shapes RecordShape.forget) == some []
 
 /-- A backedge can revisit a fresh scalar place or an unbound, forgettable
     value. Core checks that all loans have ended before the clear. -/

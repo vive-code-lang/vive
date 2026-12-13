@@ -356,27 +356,33 @@ def InputViews.cut? (views : InputViews) (formal : Option String) (arg : Expr) :
   guard (ty.referent matches .buf _)
   return fullWindow src
 
+inductive RepeatedRead where
+  | window (ty : String)
+  | copy (ty : String)
+
 structure InputReads where
   first : Std.HashMap String Source.Formal := {}
-  windows : Array (Nat × String × String) := #[]
+  pending : Array (Nat × String × RepeatedRead) := #[]
 
-/-- Two reads may need distinct slots while the scalar type is still
-    abstract. Editing and consuming arguments keep their original places. -/
-def InputReads.repeated (reads : InputReads) (c : Callable) (f : Source.Formal) (src : String) : Bool :=
-  let input := fun x => c.mode x matches .read | .value
-  (reads.first[src]?).any input && input f
-
-/-- Reopen whole typed descriptors only at repeated shared positions.
-    Resolve aliases and the caller's element type only on a repeat. -/
-def InputReads.add (reads : InputReads) (s : Callables) (c : Callable) (f : Source.Formal)
+/-- A repeated read needs its own slot. By-value inputs edited by later
+    operands were captured earlier. Other reads see the value at entry. -/
+def InputReads.add (reads : InputReads) (s : Callables) (shapes : RecordShapes) (c : Callable) (f : Source.Formal)
     (types : Std.HashMap String String) (src : String) (pos : Nat) : InputReads := Id.run do
   let formal := f.type.getD "word"
   if formal == "word" || formal == "bytes" then return reads
   let some prior := reads.first[src]? | return {reads with first := reads.first.insert src f}
-  let some (.view _ elem) := types[src]?.bind s.storageType? | return reads
-  let shared := fun x => c.mode x == .read && (x.type.bind s.storageType? matches some (.view false _))
-  unless shared prior && shared f do return reads
-  return {reads with windows := reads.windows.push (pos,f.name,(Core.Ty.view false elem).spelling)}
+  let some name := types[src]? | return reads
+  let deferRead := fun action => {reads with pending := reads.pending.push (pos,f.name,action)}
+  match s.storageType? name with
+  | some (.view _ elem) =>
+    let shared := fun x => c.mode x == .read && (x.type.bind s.storageType? matches some (.view false _))
+    unless shared prior && shared f do return reads
+    return deferRead (.window (Core.Ty.view false elem).spelling)
+  | some ty@(.named ..) | some ty@(.array ..) | some ty@(.var _) =>
+    let read := fun x => c.mode x matches .read | .value
+    if read prior && read f && (s.snapshotParams? shapes ty).isSome then return deferRead (.copy name)
+    return reads
+  | _ => return reads
 
 /-- Keep these arguments as places. Core checks the layout and access mode. -/
 def viewStorage (s : Callables) (ty : String) : Bool :=
