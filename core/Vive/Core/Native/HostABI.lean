@@ -248,7 +248,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     return ← copiedBuffer layout entry symbol target options mayFault module.entryFP module.frames
   if workspace then throw "workspace export requires a copied owner input"
   let vacant ← entry.hostEntryResults (objects := true)
-  let outputs := (entry.hostResults vacant layout.isPublicObject).yes
+  let outputs := entry.hostResults vacant layout.isPublicObject
   let publication := Publication.ofSlots symbol byValue outputs
   let host ← Arguments.prepare module.graph layout entry publication form reborrow
   let snapshotStates := host.snapshotStates layout
@@ -296,7 +296,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let api : Prototype := ⟨symbolName, ret, params⟩
   let signature := api.declare embedded
   let typeDecl := if byValue then
-    resultType symbol (publication.fields.map fun l => "  " ++ layout.ctype l.carrier ++ " " ++ l.name ++ ";")
+    resultType symbol ((publication.members layout.ctype).map fun (n,t) => s!"  {t} {n};")
     else ""
   let descriptors := host.descriptors layout false
   let ranges := match site with
@@ -319,8 +319,8 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     start ++ String.intercalate "\n" (admit ranges ++ early ++ active.prepare ++ descriptors ++ active.locals) ++ "\n" ++ active.finish
   let data := site.elim "" fun p => p.storage symbol ++ "\n"
   let head := data ++ typeDecl ++ definition entry embedded signature ++ " {\n"
-  let project := form == .ordinary && !byValue && !outputs.isEmpty &&
-    outputs.all (fun (s,_) => s.ty.isLoan || layout.isPublicObject s.ty)
+  let project := form == .ordinary && !byValue && !outputs.yes.isEmpty &&
+    outputs.yes.all (fun (s,_) => s.ty.isLoan || layout.isPublicObject s.ty)
   let projectionRanges := if embedded && project then
     some (guardHostRanges layout host.owned host.views [] false module.fixedReads minimum failure)
     else none
@@ -361,7 +361,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     else some (typedHeader.getD (resultIncludes ++ cLinkage (signature ++ ";")) ++ adapter)
   return { code, signature, prototype? := some api, typedHeader, typeExtents, snapshots := host.snapshots, emitHeader, inlineBorrowed := if embedded then adapter else "",
            valueSignature := if byValue && !embedded then
-             some ⟨host.inputs, publication.fields.map (fun l => (l.name, Object.rustType l.carrier)), host.rustObjects⟩ else none }
+             some ⟨host.inputs, publication.members Object.rustType, host.rustObjects⟩ else none }
 
 /-- A companion shares the standard admission, invocation and publication
     rules. Only flat address ranges can be reused across calls. -/

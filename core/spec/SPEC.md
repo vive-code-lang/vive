@@ -2815,20 +2815,30 @@ suitable storage remain the caller's responsibility.
 ##### Returning a C struct
 
 Select `--value-root SYMBOL` in the current source group to return
-`struct SYMBOL_result` by value. The first member is `bool ok`. The remaining
-members correspond to the ordered success results. A word
+`struct SYMBOL_result` by value. The first member is `bool ok`. An entry
+with a refusal payload also has `bool refused`. Next come success results
+in order, then refusal results that do not reuse those slots. A word
 or boolean result uses `uint64_t`. Other admitted value types use their
 generated C representations. The member name is `out_NAME` for a source name
-matching `[A-Za-z_][A-Za-z0-9_]*`, or `outN` using its zero-based result
-index. A root with zero results has only the status field.
+matching `[A-Za-z_][A-Za-z0-9_]*`, or `outN` using the zero-based position
+of its first occurrence in the success list followed by the refusal list.
+Both exits use the same member for a shared slot.
 
-Success sets `ok` and fills the result fields. Refusal or fault returns a
-zero-initialized struct. Edited objects and mutable views follow the publication table above.
+Success sets `ok`. Ordinary refusal with a payload sets `refused`.
+Each publishes the fields live on that exit and zeros the rest. A fault,
+entry failure or refusal without a payload returns a zero-initialized struct.
+Edited inputs and mutable views follow the publication table above.
 The struct can contain admitted value types. Borrowed references and owning
 handles require their own interfaces. `export-many` writes a matching header
 and removes its generated value header when the symbol returns to pointer
 mode. `export-local` embeds the type in its generated unit.
 [Host result fixture](../bench/host-results/README.md) · [Object declarations](../Vive/Core/Native/Object.lean)
+
+Given a worker status and slots matching a checked Reference outcome,
+[`ABI.callable_exit`](../../proofs/lean/ViveProofs/ABI/Publication.lean)
+establishes which live slots the issued wrapper plan reads. A fault reads
+none. The C compiler, worker correspondence and caller storage have separate
+obligations.
 
 With `nativeC export-many --rust-bindings`, each value root also emits
 `SYMBOL.rs`. Its `call` returns a `#[repr(C)] Output` with the same status

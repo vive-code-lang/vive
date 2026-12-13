@@ -46,10 +46,14 @@ cat "$out/vive_three.h"
 The type `struct vive_three_result` contains `bool ok` followed by one
 `uint64_t` per success result. The members are `out_a`,
 `out_b` and `out_c` for `three`. A name containing a hyphen uses `outN`, where
-`N` is its zero-based position among the results. On success the fields hold
-the checked words. Refusal, fault or invalid input ranges return `ok == false`
-with all result words zero. Incoming view permissions and writes performed
-before failure have the same behavior as the pointer form.
+`N` is its zero-based position. On success the fields hold the checked words.
+
+The `frame_shape` fixture also returns `pcm` on refusal. Its struct has
+`bool refused` after `bool ok`. With a rate of 0, `refused` is true and
+`out_pcm` contains the returned count. With a rate of 1 the worker faults.
+Both flags are false and every result field is zero. An invalid input range
+also returns zeros. Edits made before a refusal or fault remain visible.
+The [C caller](host.c) and [Rust caller](host.rs) check all three worker outcomes.
 
 Link the generated C and include the Rust file to call `vive_three::call(seed)`. Its `Output` has the same `ok` and named fields as the C result. The Rust binding lends a `&[u8]`, `&mut [u8]` or `&[u64]` for a `bytes`, `mutbytes` or `span` argument and supplies the pointer and length. An entry with foreign providers exposes an `unsafe` call because the caller must uphold their additional preconditions. Regenerating the symbol without Rust bindings removes its generated Rust file. [Native export manual](../../tools/native.md)
 
