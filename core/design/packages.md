@@ -3924,8 +3924,9 @@ archive=$(mktemp -d)
 
 Place the archive beside the client directory and change the dependency to `wire = { artifact = "../wire.vpkg" }`. The interface and native objects are trusted compiler outputs. Editable sources and VIR go through admission.
 
-For a module worker, `sourceEntry` preserves the public labels and modes
-alongside its positional slots. If `select(..)` forwards a local `x` and
+For a shared declaration, `logicalCall.formals` preserves its public
+labels and modes even when the implementation renames its slots.
+If `select(..)` forwards a local `x` and
 the provider changes the required input from `x` to `y`, the next build
 resolves the call again against `y`, even if both slots have the same type.
 An exclusive-slice function also keeps its public signature in source and
