@@ -384,10 +384,12 @@ def joined_workers():
     moved, = query("coverage", "std/tests/sync/closures.vive", "settle")["exports"]
     jobs["settle"] = moved["proofs"]
     for name in ("outcomes", "sum_byte", "sum_point", "word_pair", "snapshot_point", "joined_steps", "split_heads",
-                 "split_marks", "distribute", "paint_jobs", "weighted_pair", "four_words", "two_terms", "settle"):
+                 "split_marks", "distribute", "paint_jobs", "weighted_pair", "four_words", "two_terms", "indexed_pair", "settle"):
         for key in ("workerSeparation", "typing", "selectedLink", "referenceFrame", "interleaving", "dispatchEntry",
                     "scheduledReturn"):
             assert jobs[name][key]["status"] == "proved", (name, key, jobs[name][key])
+    loaded, = query("coverage", "bench/optimizer/cursor-bounds/unsafe.vive", "cross_fork")["exports"]
+    assert loaded["proofs"]["dispatchEntry"]["status"] == "proved", loaded["proofs"]["dispatchEntry"]
     vector, = query("coverage", "bench/concurrency/joined-scalar-views/vector.vive", "joined_vector")["exports"]
     assert vector["proofs"]["interleaving"]["status"] == "proved", vector["proofs"]["interleaving"]
     with tempfile.TemporaryDirectory() as temp:

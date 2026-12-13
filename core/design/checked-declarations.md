@@ -1043,11 +1043,15 @@ Some queries establish stronger or more specific results.
 - `parallelExecution` proves that every modeled step can run and
   preserves worker ownership and backing. `dispatchEntry` checks
   setup through the first launch. `interleaving` records all five
-  outcomes at each site. Both checks use [the same transfers for scalar
-  data and whole slots](../Vive/Core/Reference/Interleaving/DataSlots.lean).
-  For example, [`joined_steps`](../std/tests/sync/results.vive) can refuse
-  a checked addition before launch or inside a worker. A refused addition
-  leaves its frame unchanged. In `paint_jobs` and `snapshot_point`, the
+  outcomes at each site. Both checks use [the same rules](../Vive/Core/Reference/Interleaving/DataSlots.lean)
+  for scalar data, whole slots, lengths, sequence reads and scalar fields.
+  In [`indexed_pair`](../std/tests/sync/results.vive), the caller reads
+  a 16-bit little-endian index at byte offset `pos` and selects a
+  record from `rows`. Either lookup can refuse before launch. Each
+  worker then reads the word in `xs` selected by its field of the
+  record. In `joined_steps`, a checked addition can refuse before
+  launch or inside a worker. A refused addition leaves its frame
+  unchanged. In `paint_jobs` and `snapshot_point`, the
   worker proof follows scalar records through moves, copies, field reads
   and unpacking. In [`settle`](../std/tests/sync/closures.vive), a closure
   consumes a mobile `Job` with one word field. The source checker enforces

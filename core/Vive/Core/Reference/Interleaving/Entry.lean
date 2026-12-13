@@ -156,7 +156,7 @@ private def route (steps : Nat) (exit : Scope σ p q done)
               throw (error "window arguments lack a backed, exclusive origin")
             throw (error "entry calls a foreign, granted or initialized frame before dispatch")
         | op, .setup =>
-          let some rule := setup? row op | throw (error "unsupported preparation before dispatch")
+          let some rule := setup? p q row op | throw (error "unsupported preparation before dispatch")
           let rejected ← failure n rule.val.2
           let next ← route rest exit frame y rule.val.1
           return ⟨.op site rule.property rejected.down next.down⟩

@@ -336,6 +336,9 @@ def Shape.slots : DataSlots Shape where
   value := .value
   ref := .reference
   data? | .value d => some d | _ => none
+  fields? | .reference t => some t.readable | _ => none
+  sequence? | .span | .owner => some .words | .bytes _ _ n => some (.bytes n) | .slice .. => some .slice | _ => none
+  item? obj ty := (Cell.item obj ty).data?.map .value
   present s := s != .empty
 
 theorem Shape.models (o : Frames) : Shape.slots.Models (Shape.holds o) where
@@ -346,6 +349,22 @@ theorem Shape.models (o : Frames) : Shape.slots.Models (Shape.holds o) where
     exact seen
   write := fun valid => ⟨_,rfl,valid⟩
   borrow := fun valid => ⟨_,rfl,valid⟩
+  sequence := by
+    intro c v t seen kind
+    cases c <;> cases kind
+    case span => exact .inl seen
+    case owner => exact .inr seen
+    case bytes => obtain ⟨_,held,_⟩ := seen; exact ⟨_,held⟩
+    case slice => obtain ⟨_,_,_,held,_⟩ := seen; exact ⟨_,_,_,held⟩
+  item := by
+    intro rs obj ty data off v c typed read hit
+    obtain ⟨_,kind,rfl⟩ := Option.map_eq_some.mp hit
+    exact (Cell.models #[]).read (readItem typed read) kind
+  target := by
+    intro c v t seen hit
+    cases c <;> cases hit
+    obtain ⟨_,held,ok⟩ := seen
+    exact ⟨_,held,Entry.Data.canRead ok⟩
   occupied := by
     intro c v seen
     cases c <;> simp [Shape.holds] at seen <;> simp [Shape.slots]
@@ -356,39 +375,16 @@ def word (a : Shapes) (x : Arg) := decide (Shape.slots.word a x)
 theorem Fit.word (h : Fit o a s) (valid : word a x) : ∃ v, readArg s x = .ok v :=
   ((Shape.models o).scalars h).word (of_decide_eq_true valid)
 
-def Shape.words (v : Shape) := v matches .span | .owner
-def Shape.hasLength (v : Shape) := v.words || (v matches .bytes .. | .slice ..)
-
-private theorem Fit.words (h : Fit o a s) (valid : a[i]!.words) :
-    ∃ xs n, readWords s i = .ok xs ∧ readLength s i = .ok n := by
-  have cell := h.slot i
-  cases eq : a[i]! <;> simp [eq,Shape.words] at valid <;> rw [eq] at cell
-  · exact readWords_length (.inl cell)
-  · exact readWords_length (.inr cell)
-
-private theorem Fit.length (h : Fit o a s) (valid : a[i]!.hasLength) :
-    ∃ n, readLength s i = .ok n := by
-  rcases Bool.or_eq_true_iff.mp valid with words | other
-  · obtain ⟨_,_,_,ok⟩ := h.words words
-    exact ⟨_,ok⟩
-  have cell := h.slot i
-  cases eq : a[i]! <;> simp [eq] at other <;> rw [eq] at cell
-  · obtain ⟨_,lo,hi,hv,_⟩ := cell
-    exact ⟨hi-lo,by simp [readLength,liveAt_iff.mpr hv,bind,Except.bind,pure,Except.pure]⟩
-  · obtain ⟨v,hv,_⟩ := cell
-    exact ⟨v.length,by simp [readLength,liveAt_iff.mpr hv,bind,Except.bind,pure,Except.pure]⟩
-
 /-- An instruction before dispatch. Refusal preserves the incoming slots. -/
 inductive Setup (a : Shapes) : Op → Shapes → Bool → Prop where
   | data (h : Shape.slots.Rule a op e) : Setup a op e.1 e.2
-  | length (kind : a[i]!.hasLength) : Setup a (.len d i) (a.set! d (.value (.scalar .word))) false
-  | span (kind : a[i]!.words) (start : word a x) (count : word a y) :
+  | span (kind : Shape.slots.sequence? a[i]! = some .words) (start : word a x) (count : word a y) :
       Setup a (.openSpan d i x y) (a.set! d .span) true
   | slice (kind : a[i]! = .slice t) (start : word a x) (count : word a y) :
       Setup a (.openSlice d i x y) (a.set! d (.slice t)) true
   | window (kind : a[i]!.origin?.isSome) (start : word a x) (count : word a y) :
       Setup a (.openWindow ⟨d,i,x,y,none⟩) (a.set! d a[i]!.narrow) true
-  | whole (kind : a[i]!.hasLength) : Setup a (.object (.reborrow d i)) (a.set! d a[i]!) false
+  | whole (kind : (Shape.slots.sequence? a[i]!).isSome) : Setup a (.object (.reborrow d i)) (a.set! d a[i]!) false
   | objects (proj : Projection (fun x => word a x) op d i parent child) (kind : a[i]! = .bytes roots edit width)
       (src : max 1 width = parent) (dst : 1 ≤ child) :
       Setup a op (a.set! d (.bytes (roots.advance (Coordinate.ofOp op)) edit child)) true
@@ -402,9 +398,8 @@ private def project? (proj : Projection (fun x => word a x) op d i parent child)
       some ⟨(a.set! d (.bytes (roots.advance (Coordinate.ofOp op)) edit child),true),.objects proj kind fits.1 fits.2⟩ else none
   | _ => none
 
-def setup? (a : Shapes) : (op : Op) → Option {next : Shapes × Bool // Setup a op next.1 next.2}
-  | .len d i => if h : a[i]!.hasLength then some ⟨(a.set! d (.value (.scalar .word)),false),.length h⟩ else none
-  | .openSpan d i x y => if h : a[i]!.words ∧ word a x ∧ word a y then
+def setup? (p : Checked) (q : CheckedProc) (a : Shapes) : (op : Op) → Option {next : Shapes × Bool // Setup a op next.1 next.2}
+  | .openSpan d i x y => if h : Shape.slots.sequence? a[i]! = some .words ∧ word a x ∧ word a y then
       some ⟨(a.set! d .span,true),.span h.1 h.2.1 h.2.2⟩ else none
   | .openSlice d i x y =>
     match kind : a[i]! with
@@ -414,15 +409,15 @@ def setup? (a : Shapes) : (op : Op) → Option {next : Shapes × Bool // Setup a
   | .openWindow ⟨d,i,x,y,none⟩ => if h : a[i]!.origin?.isSome ∧ word a x ∧ word a y then
       some ⟨(a.set! d a[i]!.narrow,true),.window h.1 h.2.1 h.2.2⟩ else none
   | .object (.reborrow d i) =>
-    if h : a[i]!.hasLength then some ⟨(a.set! d a[i]!,false),.whole h⟩ else none
+    if h : (Shape.slots.sequence? a[i]!).isSome then some ⟨(a.set! d a[i]!,false),.whole h⟩ else none
   | .object (.view _ _ x y _) =>
     if ok : word a x ∧ word a y then project? (.window ok.1 ok.2) else none
   | .object (.project _ _ index field) =>
     if ok : word a index ∧ field.offset + field.count * field.layout.size ≤ field.parent.layout.size then
       project? (.field ok.1 ok.2) else none
   | .drop i => if h : a[i]!.origin?.isSome then some ⟨(a.set! i .empty,false),.release h⟩
-      else (Shape.slots.rule? a (.drop i)).map fun r => ⟨r.val,.data r.property⟩
-  | op => (Shape.slots.rule? a op).map fun r => ⟨r.val,.data r.property⟩
+      else (Shape.slots.rule? p q a (.drop i)).map fun r => ⟨r.val,.data r.property⟩
+  | op => (Shape.slots.rule? p q a op).map fun r => ⟨r.val,.data r.property⟩
 
 theorem Setup.sound (step : Setup row op next refuses) (h : Fit o row s) :
     (∃ out, runOp policy s m op = .ok ⟨true,out,m⟩ ∧ Fit o next out) ∨
@@ -441,7 +436,7 @@ theorem Setup.sound (step : Setup row op next refuses) (h : Fit o row s) :
     · exact .inl ⟨_,by simp [runOp,readWindowStart,seen,hi,hn,cut,bind,Except.bind,pure,Except.pure] <;> rfl,
         h.put _ (narrow _ (ByteView.window_within cut))⟩
   | @whole i d kind =>
-    obtain ⟨_,len⟩ := h.length kind
+    obtain ⟨_,len⟩ := (Shape.models o).length h kind
     obtain ⟨v,live,_⟩ := Result.bind_ok len
     exact .inl ⟨_,by simp [runOp,objectOp,live,bind,Except.bind,pure,Except.pure] <;> rfl,
       h.put d (liveAt_iff.mp live ▸ h.slot i)⟩
@@ -452,10 +447,6 @@ theorem Setup.sound (step : Setup row op next refuses) (h : Fit o row s) :
     rcases proj.run (policy := policy) (m := m) h.word src dst (readByteView_iff.mpr hv) with refusal | ⟨v',done,part,position⟩
     · exact .inr ⟨rfl,refusal⟩
     exact .inl ⟨_,done,h.put _ ⟨v',rfl,bounds.advance part position⟩⟩
-  | length kind =>
-    obtain ⟨n,seen⟩ := h.length kind
-    exact .inl ⟨_,by simp [runOp,seen,bind,Except.bind,pure,Except.pure] <;> rfl,
-      h.put _ ⟨.word n.toUInt64,rfl,True.intro⟩⟩
   | @slice j _ _ _ _ kind start count =>
     have source := h.slot j
     rw [kind] at source
@@ -470,7 +461,7 @@ theorem Setup.sound (step : Setup row op next refuses) (h : Fit o row s) :
       rw [Span.restore_endpoints,Span.read_project cut] at seen
       split at seen <;> first | exact valid _ _ seen | contradiction
   | span kind start count =>
-    obtain ⟨xs,_,seen,_⟩ := h.words kind
+    obtain ⟨xs,_,seen,_⟩ := (Shape.models o).words h kind
     obtain ⟨i,hi⟩ := h.word start
     obtain ⟨n,hn⟩ := h.word count
     cases cut : Span.project xs i.toNat n.toNat

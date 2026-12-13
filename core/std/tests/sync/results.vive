@@ -108,6 +108,13 @@ pub fn word_pair(xs:span):word !{spawn}
   invoke parallel word_at(xs, 0, x) | word_at(xs, 1, y)?
   return x +% y
 
+record Indices repr C left:word right:word derive copy forget
+
+pub fn indexed_pair(xs:span, rows:view<Indices>, keys:bytes, pos:word):word !{spawn}
+  pair := rows[keys.u16le[@pos]]
+  invoke parallel word_at(xs, pair.left, x) | word_at(xs, pair.right, y)?
+  return x +% y
+
 pub fn four_words(xs:span):word !{spawn}
   invoke parallel word_pair(xs[..2], a) | word_pair(xs[2..4], b)?
   return a +% b

@@ -86,11 +86,11 @@ theorem Values.release (items : Values ks vs) : Reference.release (.record vs) m
     simp only [List.foldr_cons,ih]
     cases k <;> cases v <;> first | contradiction | simp [Reference.release]
 
-theorem target (h : liveAt s i = .ok x) : readPlace s i ⟨false,[]⟩ = .ok x := by
+theorem target (via : Bool) (h : liveAt s i = .ok (if via then .reference x else x)) :
+    readPlace s i ⟨via,[]⟩ = .ok x := by
   unfold readPlace
   change ((do let v ← liveAt s i; _) >>= _) = _
-  simp [h,bind,Except.bind,pure,Except.pure]
-  rfl
+  cases via <;> simp [h,bind,Except.bind,pure,Except.pure] <;> rfl
 
 theorem Values.collect {types : Nat → Option Scalar} {xs : List Nat} (valid : xs.mapM types = some ks)
     (read : ∀ i k, types i = some k → ∃ x, liveAt s i = .ok x ∧ k.accepts x) :

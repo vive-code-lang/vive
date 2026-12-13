@@ -66,7 +66,7 @@ private def route (p : Checked) (q : CheckedProc) : (n pc : Nat) → (row : Shap
         none
       | _,_ => none
     | some (.step op y _) =>
-      let rule ← setup? row op
+      let rule ← setup? p q row op
       if safe : rule.val.2 = false then
         return ⟨.step site (safe ▸ rule.property) (← route p q fuel y rule.val.1).down⟩
       none
