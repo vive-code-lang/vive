@@ -18,7 +18,13 @@ def type? (l : Layout) (s : Slot) := (aggregate? s).filter (!l.isPublicObject ·
 def hasValueInput (s : Slot) :=
   s.live && !s.hostEdit && (s.ty matches .named .. | .array ..)
 
-def take (l : Layout) (s : Slot) := hasValueInput s && !l.isPublicObject s.ty
+def privateInput (l : Layout) (s : Slot) := hasValueInput s && !l.isPublicObject s.ty
+
+def copies (d : Proc) (s : Slot) (i : Nat) :=
+  hasValueInput s && (d.requiredReadOnly.contains i || d.valueInputs.contains s.name)
+
+def take (l : Layout) (d : Proc) (s : Slot) (i : Nat) :=
+  privateInput l s && !copies d s i
 
 /-- Once the worker has admitted the transfer, only a physical return
     in the original slot can give its disposer back to the caller. -/
@@ -61,8 +67,8 @@ def objects (p : Checked) (l : Layout) (d : Proc) (owned : Std.HashSet Ty) (byVa
   if byValue then throw "an opaque value uses the status ABI"
   for (s,i) in args do
     if let some t := type? l s then
-      if take l s then
-        unless owned.contains t && !d.requiredReadOnly.contains i && !d.valueInputs.contains s.name do
+      if hasValueInput s then
+        if owned.contains t && copies d s i then
           throw s!"'{s.name}' needs a reference to its opaque value"
       else if s.live then
         unless d.liveOnExit true s && d.liveOnExit false s do
@@ -104,7 +110,7 @@ def readOutput (l : Layout) (t : Ty) (i : Nat) : List String :=
   let (domain, setup) := readerDomain l t s!"domain{i}"
   setup ++ [s!"  {reader t} x{i}; x{i}.domain = &{domain};"]
 
-def localArg (l : Layout) (owned : Std.HashSet Ty) (s : Slot) (i : Nat) : List String :=
+def localArg (l : Layout) (owned : Std.HashSet Ty) (d : Proc) (s : Slot) (i : Nat) : List String :=
   match type? l s with
   | none => if s.live then [] else [s!"  {l.ctype s.ty} x{i};"]
   | some t =>
@@ -117,11 +123,12 @@ def localArg (l : Layout) (owned : Std.HashSet Ty) (s : Slot) (i : Nat) : List S
     else if !s.live then
       let live := if owns then "drop = " ++ l.dropName t else "ready = 1"
       [s!"  {carrier t owns} x{i}; x{i}.{live};"]
+    else if copies d s i then [s!"  {l.ctype t} r{i} = x{i}->value;"]
     else []
 
-def argument (i : Nat) (s : Slot) (byValue : Bool) : String :=
+def argument (d : Proc) (i : Nat) (s : Slot) (byValue : Bool) : String :=
   if !s.live then s!"&x{i}.value"
-  else if s.ty matches .ref _ then (if byValue then "" else "&") ++ s!"r{i}"
+  else if (s.ty matches .ref _) || copies d s i then (if byValue then "" else "&") ++ s!"r{i}"
   else s!"&x{i}->value"
 
 end Vive.Core.Native.HostABI.Snapshot

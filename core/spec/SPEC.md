@@ -2994,12 +2994,14 @@ Refusal leaves earlier results in the caller's output slots untouched.
 [Typed projection](../design/packages.md#grow-a-buffer-and-lend-its-contents)
 
 A fresh result may be a private product, variant or fixed array of
-copyable, forgettable values. The status ABI stores the snapshot in
-caller storage and accepts it back by shared reference or retained edit. It cannot
-contain a resource, loan or open interface. The entry validates readiness,
-the active case and its scalar domains before invoking the worker.
-A fault during an edit invalidates the snapshot. Its lifetime is independent
-of the store from which it was taken.
+copyable, forgettable values. The status ABI stores the snapshot in caller
+storage, with a lifetime independent of the original store. It cannot
+contain a resource, loan or open interface. Before entry,
+the wrapper validates readiness, the active case and its scalar domains.
+A logical read or `val` passes a copy to the worker. A shared reference
+lends the stored value. An edit retains writes on either ordinary exit
+and invalidates the snapshot on fault. A take clears readiness on entry
+and restores it only when the worker returns the same slot live.
 [Snapshot example](../design/packages.md#keep-a-value-after-its-store-changes)
 
 A private product, variant or fixed array that requires disposal can

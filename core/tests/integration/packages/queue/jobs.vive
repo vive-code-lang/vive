@@ -36,3 +36,9 @@ pub fn deadline(body:&Payload) -> tick:word
   match body
     static for (choice, field) in [(Mark, tick), (Sweep, last)]
       choice(item) => return item.{field}
+
+pub fn claim(accept:bool, val backup:Payload, take item:Payload) -> tick:word ! item
+  backup, item = item, backup
+  guard accept
+  tick = deadline(&backup)?
+  drop item

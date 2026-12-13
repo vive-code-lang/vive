@@ -127,7 +127,7 @@ structure Issued (w : Wrapper) (p : Publication) (m : Native.Module) (d : Proc)
     (protect : Bool) : Prop where
   suffix : ∃ init,
     let banked := m.frames.banked d.name
-    let invoke := workerCall m d.name d.args.zipIdx (bankFrame banked d.args.length).2
+    let invoke := workerCall m d d.args.zipIdx (bankFrame banked d.args.length).2
     let dispose := if banked then m.frames.dispose d.name "rows" 0 d.args.length else []
     let state := frameBinding m d
     w.code = init ++ p.finish (frameStatus m d) invoke protect banked (state.retire ++ dispose) state.take
@@ -266,8 +266,8 @@ theorem Declared.opaque_loan (decl : Declared d host p) (status : p.resultType =
       else
         [s!"  static void (*const {localName})({host.ctype t} *) = {host.dropName t};",
          s!"  {Snapshot.reader t} x{i}; x{i}.domain = &{localName};"]
-    Snapshot.localArg host owned l.formal i = setup ∧
-    Snapshot.argument i l.formal byValue = s!"&x{i}.value" ∧
+    Snapshot.localArg host owned d l.formal i = setup ∧
+    Snapshot.argument d i l.formal byValue = s!"&x{i}.value" ∧
     s!"  *{l.name} = x{i};" ∈ p.writes := by
   have fresh : l.formal.live = false := by
     simpa [ref_,Native.Layout.isPublicObject,Ty.isScalar] using (decl.slot true lane).2.1
@@ -326,14 +326,17 @@ theorem Reports.allows (h : Reports faulty code result) :
 theorem owner_plan (m : Native.Module) (d : Proc) (part : BoundPart) :
     let state := frameBinding m d part
     ∃ xs : List (Slot × Nat), xs.Sublist d.args.zipIdx ∧
-      (∀ s i, (s,i) ∈ xs ↔ part ≠ .dispatch ∧ d.args[i]? = some s ∧ Snapshot.take m.layout s) ∧
-      state.take = xs.map (fun (_,i) => s!"  x{i}->drop = NULL;") ∧
-      let saved := xs.filterMap fun (s,i) =>
+      (∀ s i, (s,i) ∈ xs ↔ part ≠ .dispatch ∧ d.args[i]? = some s ∧ Snapshot.take m.layout d s i) ∧
+      let (snapshots,owners) := xs.partition (Foreign.admitsSnapshot m.graph.records ·.1.ty)
+      state.take = snapshots.map (fun (_,i) => s!"  x{i}->ready = 0;") ++ owners.map (fun (_,i) => s!"  x{i}->drop = NULL;") ∧
+      let returning := fun (args : List (Slot × Nat)) => args.filterMap fun (s,i) =>
         (Snapshot.restore d s (m.faulty.contains d.name)).map fun test => (s.ty,i,test)
+      let saved := returning owners
       ∃ init other,
         state.prepare = init ++ saved.map (fun (t,i,_) => s!"  void (*drop{i})({m.layout.ctype t} *) = x{i}->drop;") ∧
-        state.retire = other ++ saved.map (fun (_,i,test) => s!"  if ({test}) x{i}->drop = drop{i};") := by
-  let xs := if part == .dispatch then [] else d.args.zipIdx.filter fun (s,_) => Snapshot.take m.layout s
+        state.retire = (other ++ (returning snapshots).map (fun (_,i,test) => s!"  if ({test}) x{i}->ready = 1;")) ++
+          saved.map (fun (_,i,test) => s!"  if ({test}) x{i}->drop = drop{i};") := by
+  let xs := if part == .dispatch then [] else d.args.zipIdx.filter fun (s,i) => Snapshot.take m.layout d s i
   refine ⟨xs,?_,?_,rfl,_,_,rfl,rfl⟩
   · unfold xs; split <;> first | exact List.nil_sublist _ | exact List.filter_sublist
   · intro s i
@@ -353,7 +356,7 @@ def restoresOwner (code : Int) (ok : Bool) : Option String → Option Bool
     when that slot is occupied. The owner cannot also be a result lane. -/
 theorem owner_exit (done : Execution.Exit rs d args before result after)
     (reported : Reports faulty code result) (slot : d.args[i]? = some s)
-    (moved : Snapshot.take host s) (decl : Declared d host p) :
+    (moved : Snapshot.take host d s i) (decl : Declared d host p) :
     restoresOwner code (allows (.of faulty persistent) code) (Snapshot.restore d s faulty) =
       some (result.any fun r => r.2[i]?.join.isSome) ∧ ∀ ok l, l ∈ selected p ok → l.index ≠ i := by
   constructor
@@ -373,14 +376,14 @@ theorem owner_exit (done : Execution.Exit rs d args before result after)
     obtain ⟨pos,fresh,_⟩ := decl.slot ok hit
     rw [same,slot] at pos
     cases Option.some.inj pos
-    simp [Snapshot.take,Snapshot.hasValueInput] at moved
-    simp [moved.1.1.1,moved.2] at fresh
+    simp [Snapshot.take,Snapshot.privateInput,Snapshot.hasValueInput] at moved
+    simp [moved.1.1.1.1,moved.1.2] at fresh
 
 /-- The wrapper saves the incoming pointer when it has a restore branch.
     A live return recovers that exact pointer, including across worker units. -/
 theorem owner_disposer {i : Nat} (done : Execution.Exit rs d args before result after)
     (reported : Reports faulty code result) (slot : d.args[i]? = some s)
-    (moved : Snapshot.take host s) (decl : Declared d host p) (ptr : α) :
+    (moved : Snapshot.take host d s i) (decl : Declared d host p) (ptr : α) :
     let test := Snapshot.restore d s faulty
     let saved := test.map fun _ => ptr
     (restoresOwner code (allows (.of faulty persistent) code) test).map (fun keep => if keep then saved else none) =

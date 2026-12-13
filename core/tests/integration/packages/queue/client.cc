@@ -768,6 +768,11 @@ static void check_jobs() {
     invalid.ready = 1;
     invalid.value.tag = 2;
     assert(!vive_deadline(&invalid, &tick) && tick == 24);
+    assert(!v::vive_claim(true, body, std::move(body), &tick));
+    assert(!v::vive_claim(false, saved, std::move(body), &tick));
+    assert(v::vive_deadline(saved, &tick) && tick == 24);
+    assert(v::vive_claim(true, saved, std::move(body), &tick) && tick == 24);
+    assert(!v::vive_deadline(body, &tick));
 }
 
 extern "C" void check_c_frames(void);

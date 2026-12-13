@@ -167,11 +167,11 @@ def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : String)
   return {code := definition entry embedded signature ++ " {\n" ++ String.intercalate "\n" lines ++ "\n" ++ finish ++ "\n}",
           signature, prototype? := some api, typedHeader, emitHeader := !embedded}
 
-def workerCall (m : Module) (name : String) (formals : List (Slot × Nat))
+def workerCall (m : Module) (entry : Proc) (formals : List (Slot × Nat))
     (bankArgs : List String) (prepared := false) (loans : Std.HashSet String := {}) : String :=
-  workerInvocation m name bankArgs formals Prod.snd fun (s, i) byValue =>
+  workerInvocation m entry.name bankArgs formals Prod.snd fun (s, i) byValue =>
     if isState s.ty then stateArgument s.ty i byValue
-    else if (Snapshot.type? m.layout s).isSome then Snapshot.argument i s byValue
+    else if (Snapshot.type? m.layout s).isSome then Snapshot.argument entry i s byValue
     else
       let arg := s!"x{i}"
       let bound := prepared && s.live && hasDescriptor s.ty && !loans.contains arg
@@ -190,15 +190,18 @@ def frameBinding (m : Module) (entry : Proc) (part := BoundPart.whole) : StateBi
     return s!"    x{i}->{field};"
   else []
   let state := stateBinding m.layout (stateSlots entry) (m.inputs.getD entry.name []) fault part retired.toArray
-  let taking := if part == .dispatch then [] else entry.args.zipIdx.filter fun (s,_) => Snapshot.take m.layout s
-  let take := taking.map fun (_,i) => s!"  x{i}->drop = NULL;"
+  let taking := if part == .dispatch then [] else entry.args.zipIdx.filter fun (s,i) => Snapshot.take m.layout entry s i
+  let (snapshots,owners) := taking.partition (Foreign.admitsSnapshot m.graph.records ·.1.ty)
+  let take := snapshots.map (fun (_,i) => s!"  x{i}->ready = 0;") ++ owners.map (fun (_,i) => s!"  x{i}->drop = NULL;")
   -- A split worker can have a local copy of the destructor. Keep the
   -- exact function pointer that the public entry checked.
-  let retained := taking.filterMap fun (s,i) =>
+  let returning := fun (xs : List (Slot × Nat)) => xs.filterMap fun (s,i) =>
     (Snapshot.restore entry s fault).map fun test => (s.ty, i, test)
+  let ready := (returning snapshots).map fun (_,i,test) => s!"  if ({test}) x{i}->ready = 1;"
+  let retained := returning owners
   let save := retained.map fun (t,i,_) => s!"  void (*drop{i})({m.layout.ctype t} *) = x{i}->drop;"
   let restore := retained.map fun (_,i,test) => s!"  if ({test}) x{i}->drop = drop{i};"
-  let retire := state.retire ++ restore
+  let retire := (state.retire ++ ready) ++ restore
   let status := if fault && !retire.isEmpty then ["  int state_status;"] else []
   { prepare := status ++ state.prepare ++ save, take, retire }
 
@@ -215,9 +218,9 @@ private def activation (module : Module) (entry : Proc) (options : WrapperOption
   let mayFault := module.faulty.contains entry.name
   let args := entry.args.zipIdx
   let (bankInit,bankArgs) := bankFrame banked entry.args.length
-  let invocation := workerCall module entry.name args bankArgs options.form.prepared host.loans
+  let invocation := workerCall module entry args bankArgs options.form.prepared host.loans
   let status := Publication.Status.of mayFault (!state.retire.isEmpty)
-  let locals := args.flatMap fun (s,i) => Snapshot.localArg module.layout host.owned s i
+  let locals := args.flatMap fun (s,i) => Snapshot.localArg module.layout host.owned entry s i
   let dispose := if banked then module.frames.dispose entry.name "rows" 0 entry.args.length else []
   -- A disposer has no caller to handle a preflight refusal. Run it in
   -- the required mode and restore controls before reenabling cancellation.

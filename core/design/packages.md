@@ -2901,10 +2901,20 @@ return v::vive_deadline(body, &tick);
 Use the status ABI and `VIVE_CPP_SPANS` for the C++20 adapter.
 C callers zero-initialize a `vv_snapshot_Payload` and pass its
 address. A fresh snapshot cannot be read until a producer writes it.
-Refusal preserves the previous result unless the signature declares a
-failure output. Products, variants and arrays must support copying and
-forgetting all their contents. An edited snapshot stays usable on
-ordinary refusal. A fault during the edit invalidates it.
+Products, variants and arrays must support copying and forgetting all
+their contents.
+
+For `body:Payload` or `val body:Payload`, the worker receives a copy.
+`body:&Payload` lends the value in place. `edit body:Payload` changes
+that value even on ordinary refusal. A fault during the edit invalidates it.
+
+For `take body:Payload`, pass its address in C or `std::move(body)` in C++.
+The carrier is usable again only on exits that return the slot. In the
+[queue example](../tests/integration/packages/queue/jobs.vive),
+`v::vive_claim(accept, backup, std::move(item), &tick)` consumes `item`
+on success. On refusal the worker returns `item` with the backup value.
+The caller’s `backup` stays unchanged. If the wrapper rejects the call
+before entry, both inputs and `tick` stay unchanged.
 
 ### Own a private record in the caller
 

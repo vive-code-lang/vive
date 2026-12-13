@@ -59,8 +59,8 @@ private def Input.parameter (layout : Layout) (hidden owned : Std.HashSet Ty) (w
   | .object i (.slice e) => .range ("const " ++ layout.ctype e) i false (windows.contains i)
   | .object i ty =>
     if isState ty then stateParameter hidden ty i
-    else if owned.contains ty then
-      .consumed (Snapshot.carrier ty true ++ " *") ("vv_val_" ++ Snapshot.label ty) s!"x{i}"
+    else if !layout.isPublicObject ty then
+      .consumed (Snapshot.carrier ty (owned.contains ty) ++ " *") ("vv_val_" ++ Snapshot.label ty) s!"x{i}"
     else .single (layout.ctype ty ++ " ") s!"x{i}"
   | .span i => .range "const uint64_t" i
   | .bytes i w => .range (if w then "uint8_t" else "const uint8_t") i true (windows.contains i)
@@ -91,7 +91,7 @@ private def scopedInputs (args : List (Slot × Nat)) (layout : Layout) (hidden o
     (indices : List Nat) : Result (Std.HashSet String) := do
   -- A binding can remember a carrier address, but each handoff is a new call.
   let mut loans := Std.HashSet.ofList (args.filterMap fun (s,i) =>
-    if Snapshot.take layout s then some s!"x{i}" else none)
+    if Snapshot.privateInput layout s then some s!"x{i}" else none)
   if indices.isEmpty then return loans
   let slots := args.toArray
   for i in indices do
@@ -137,11 +137,15 @@ def Arguments.prepare (graph : Checked) (layout : Layout) (entry : Proc)
   let windows ← checkLenders graph.records entry byValue owned
   let (objects,rustObjects) ← Snapshot.objects graph layout entry owned byValue snaps exposed
   let objects := objects ++ opaqueDeclarations layout opaqueElems
-  let inputs := args.filterMap fun (s,i) => hostInput? s i
-  let views := args.filter fun (s,_) =>
+  -- The caller lends a snapshot while the worker receives an independent value.
+  let supplied := if snaps.isEmpty then args else args.map fun (s,i) =>
+    if Snapshot.privateInput layout s && Snapshot.copies entry s i then ({s with ty := .ref s.ty},i)
+    else (s,i)
+  let inputs := supplied.filterMap fun (s,i) => hostInput? s i
+  let views := supplied.filter fun (s,_) =>
     s.live && (s.ty.isMemoryView || s.ty.isHostBorrow || Object.isView s.ty || s.hostEdit ||
-      owned.contains s.ty || isState s.ty)
-  let loans ← scopedInputs args layout hidden owned reborrow
+      Snapshot.privateInput layout s || isState s.ty)
+  let loans ← scopedInputs supplied layout hidden owned reborrow
   let parameters := inputs.map (Input.parameter layout hidden owned windows)
   let destinations := publication.pointers.map (Lane.parameter layout owned)
   let failure := publication.decline

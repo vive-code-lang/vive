@@ -112,7 +112,7 @@ private def inputRegions (layout : Layout) (owned : Std.HashSet Ty) (minimum : O
     let domain := x ++ ".domain"
     return input [unaligned value ty, unaligned domain s!"void (*)({ty} *)"]
       [.object false value, .object false domain]
-  let address := if owned.contains s.ty then some (s.ty, true) else Object.address? s
+  let address := if s.ty matches .named .. | .array .. then some (s.ty, true) else Object.address? s
   if let some (elem, writable) := address then
     let carrier := if owned.contains elem then Snapshot.carrier elem true else layout.ctype elem
     return input [unaligned x carrier] [.object writable x]
