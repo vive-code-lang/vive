@@ -67,7 +67,7 @@ static for op in [exchange, fetch_add]
 fn consume(x)
   return
 fn convert(x) -> y
-  let get = fn() -> out:word
+  get := fn() -> out:word
     return x
   consume x>>1 ?
   return get()?
