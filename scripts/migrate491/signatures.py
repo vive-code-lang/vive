@@ -203,6 +203,9 @@ def _result(src, h):
         marker = h.body[0]
         if len(h.body) == 1:
             # A trailing => used the default result type for a statement body.
+            if marker.text == "=>" and not types:
+                src.review(marker.start, "include a caller that expands this implicit result")
+                return
             if arrow is None and types and None not in types and not any(
                 t.text == ")" and u.text == ":" for t, u in zip(tokens, tokens[1:])
             ):
