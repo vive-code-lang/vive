@@ -3,7 +3,7 @@
 places: word
 
 # Repeat a constant lane across a word. The checked product rejects a lane that is too wide.
-fragment WordSplat name T value
+pub fragment WordSplat name T value
   static name := word.max / T.bit_mask * (value)
 
 # Each low seven-bit sum stays within its own byte. The remaining high bits

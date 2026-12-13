@@ -3,7 +3,7 @@ places: word
 
 # FNV-1a consumes whole words. Apply SplitMix64 once at the end.
 codes Fnv64 = Offset=14695981039346656037 Prime=1099511628211
-fragment FoldWord state value
+pub fragment FoldWord state value
   state ^= value
   state *%= Fnv64::Prime
 
@@ -15,7 +15,7 @@ pub fn hash_finish(edit result)
   expand SplitMix64 result result shifted
 
 # The compiler specializes this fold call for each requested record type.
-private structural_hash_pipeline(edit key:&word, edit result)
+fn structural_hash_pipeline(edit key:&word, edit result)
   hash_seed result either
   fold_ref_word key result either
   hash_finish result either

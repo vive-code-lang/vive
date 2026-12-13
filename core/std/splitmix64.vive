@@ -9,7 +9,7 @@ fragment ProbeFrom slot key mask occupied stored destination candidate check loc
     home := slot
   static for {row} in destination
     {row} = candidate
-  while occupied && stored != key
+  while occupied != 0 && stored != key
     slot = (slot + 1) & mask
     static if check
       guard slot != home
@@ -17,7 +17,7 @@ fragment ProbeFrom slot key mask occupied stored destination candidate check loc
       {row} = candidate
 
 # Find a key or vacancy in a power-of-two table.
-fragment FindBucket slot key:word capacity:word occupied stored=occupied destination=[] candidate=0 local mask hash
+pub fragment FindBucket slot key:word capacity:word occupied stored=occupied destination=[] candidate=0 local mask hash
   mask := capacity -% 1
   guard capacity != 0, capacity & mask == 0
   hash := key *% Golden::Step
@@ -25,13 +25,13 @@ fragment FindBucket slot key:word capacity:word occupied stored=occupied destina
   expand ProbeFrom .. 1
 
 # The caller guarantees a vacancy and keeps shift and mask ready.
-fragment FindBucketWithRoom slot key shift mask occupied stored=occupied destination=[] candidate=0
+pub fragment FindBucketWithRoom slot key shift mask occupied stored=occupied destination=[] candidate=0
   slot = (key *% Golden::Step) >> shift
   expand ProbeFrom .. 0
 
 # Share the permutation with the two hash procedures. The final shift
 # is observable through the hash map's scratch argument.
-fragment SplitMix64 input mixed shifted
+pub fragment SplitMix64 input mixed shifted
   shifted = input >> 30
   mixed = input ^ shifted
   static for factor shift in [0xbf58476d1ce4e5b9 27, 0x94d049bb133111eb 31]
