@@ -1681,8 +1681,10 @@ initializer creates a fresh empty store with the ordinary checked
 zero-capacity operation. It needs no value of `T`.
 
 On a variant, `derive zero` makes a typed `..0` initialize the first
-case. Each field of that case must admit its own typed empty value.
-Typed `..0` supplies those values even when the case declares defaults.
+case. As on an opaque record, named integer overrides in the grant
+apply in field order. For example, `variant Level = Active n:range<1,9> | Off derive zero(n: 1)`
+uses `Active(1)` for a typed `..0`. Every other field must admit its own
+typed empty value, even if it declares a constructor default.
 The initializer selects the case
 directly, even when a callable has the same name. Importing the
 initializer does not grant access to a private representation.

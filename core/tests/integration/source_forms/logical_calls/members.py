@@ -118,7 +118,7 @@ pub codes Bit = Clear Set
 pub variant Setting
   Low a b = 9
   High ..Names:u16=13
-  derive copy forget zero
+  derive copy forget zero(a: 5)
 pub fn value(take s:Setting):word
   match s
     Low(..) => return word(a) + word(b)
@@ -136,7 +136,7 @@ pub fn caller() -> low high zero:word
   z:cfg.Setting := ..0
   return cfg.value(move x)?, cfg.value(move y)?, cfg.value(move z)?
 """, [])
-            assert observe(fn) == (10, 26, 0)
+            assert observe(fn) == (10, 26, 5)
         data.write_text(data.read_text().replace("=13", "=65536"))
         self.assert_rejected([VIVE, "check", data], "for 'High.a' requires an integer field in range")
 

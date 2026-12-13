@@ -1326,7 +1326,10 @@ on either return edge.
 An empty buffer or slot store uses its checked `init`
 operation with zero capacity. A private Surface product can grant an
 empty value through `derive zero`. A variant with this permission
-constructs the empty value of each payload field and injects its first case. Where a representation is hidden
+injects its first case. Named integer overrides in `derive zero` apply
+to that case, and each remaining field takes its own typed empty value.
+A trusted region edit that faults restores the same first case and overrides.
+Where a representation is hidden
 or requires special initializers, the fill calls a checked procedure
 from its declaring module. A constructor stages unnamed owned
 fields and drops them in reverse order on a later propagated refusal.

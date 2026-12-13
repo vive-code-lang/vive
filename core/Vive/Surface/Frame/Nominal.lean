@@ -206,9 +206,7 @@ def declaration (header : Source.Line) (words : List String) : Except String Sou
     return {header := build words}
   let members := Source.recordMembers tail
   let (empty, derives) ← readEmpty header members.derives
-  if variant then
-    if empty.any (!·.isEmpty) then header.problem "derive zero fills the first case of a variant"
-  else if empty.isSome && (kind == "resource" || !opaque_ || members.allocator.isSome || members.anchor.isSome || members.paired.isSome) then
+  if !variant && empty.isSome && (kind == "resource" || !opaque_ || members.allocator.isSome || members.anchor.isSome || members.paired.isSome) then
     header.problem "derive zero needs an opaque owned product"
   let settings := words.take (words.length - members.fields.length - members.derives.length)
   let mut defaults := []

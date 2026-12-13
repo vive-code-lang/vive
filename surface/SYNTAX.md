@@ -1017,6 +1017,8 @@ A variant can share a type within a case. The
 Field groups, `places:`, static field spreads and integer defaults
 work separately in each case. With `variant Delay = Short ticks:u16=5 | Long ticks:u16=9`,
 `Delay.Long()` supplies 9. Use `Delay.Long(..0)` for zero ticks.
+Add `derive zero(ticks: 1)` to the variant and `d:Delay := ..0` gives
+`Short(1)`, the first case with the specified override.
 
 A variant gives each case a zero-based ordinal. In the
 [queue example](../core/tests/integration/packages/queue/jobs.vive),
